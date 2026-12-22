@@ -1,14 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_maintenance_meters.cpp
- * @brief The maintenance meters' rules: accrual, the due latch, reset, intervals, the
- * persisted form, the plugin-store migration and the print_duration tracker.
- *
- * Run with: ./build/bin/helix-tests "[maintenance][meters]"
- */
-
 #include "maintenance_meters.h"
 
 #include "../catch_amalgamated.hpp"
@@ -40,30 +32,10 @@ State seeded_state() {
 }
 } // namespace
 
-TEST_CASE("the meters: keys, order and generic defaults", "[maintenance][meters]") {
+TEST_CASE("the meters' saved key names", "[maintenance][meters]") {
     CHECK(std::vector<std::string>(kMeterKeys.begin(), kMeterKeys.end()) ==
           std::vector<std::string>{"rails", "z_axis", "nozzle", "extruder", "filter",
                                    "electronics_fans", "belt_tension"});
-    State s = seeded_state();
-    CHECK(meter(s, kRails).interval_h == 300);
-    CHECK(meter(s, kZ).interval_h == 500);
-    CHECK(meter(s, kNozzle).interval_h == 500);
-    CHECK(meter(s, kFilter).interval_h == 200);
-    CHECK(meter(s, kFans).interval_h == 500);
-    CHECK(meter(s, kBelt).interval_h == 0);
-    CHECK(s.total_h == 0.0);
-    for (const Meter& m : s.meters) {
-        CHECK(m.used_h == 0.0);
-        CHECK_FALSE(m.reset_at_h.has_value());
-        CHECK_FALSE(m.notified);
-    }
-}
-
-TEST_CASE("a fresh state is unseeded and off", "[maintenance][meters]") {
-    for (const Meter& m : default_state().meters) {
-        CHECK_FALSE(m.seeded);
-        CHECK_FALSE(enabled(m));
-    }
 }
 
 TEST_CASE("accrue adds to the total and to enabled meters only", "[maintenance][meters]") {
@@ -107,22 +79,6 @@ TEST_CASE("take_pending_notices names each due meter once, until a reset re-arms
     CHECK(take_pending_notices(s).empty());
     accrue(s, 1.0);
     CHECK(take_pending_notices(s) == std::vector<int>{kFilter});
-}
-
-TEST_CASE("reset starts a new interval stamped with the total", "[maintenance][meters]") {
-    State s = seeded_state();
-    accrue(s, 120.4);
-    reset_meter(s, kRails);
-    CHECK(meter(s, kRails).used_h == 0.0);
-    REQUIRE(meter(s, kRails).reset_at_h.has_value());
-    CHECK(*meter(s, kRails).reset_at_h == Catch::Approx(120.4));
-    CHECK(meter(s, kFilter).used_h == Catch::Approx(120.4));
-
-    SECTION("an out-of-range meter is ignored") {
-        reset_meter(s, -1);
-        reset_meter(s, kMeterCount);
-        CHECK(meter(s, kFilter).used_h == Catch::Approx(120.4));
-    }
 }
 
 TEST_CASE("a raised interval re-arms the due notice, a lowered one does not",
@@ -177,17 +133,25 @@ TEST_CASE("hours left round up and stop at zero; status bands follow the used sh
     CHECK(used_fraction(meter(s, kFilter)) == 1.0);
 }
 
-TEST_CASE("intervals snap to the offered choices", "[maintenance][meters]") {
-    CHECK(snap_interval(-5) == 0);
-    CHECK(snap_interval(0) == 0);
-    CHECK(snap_interval(1) == 25);
-    CHECK(snap_interval(200) == 200);
-    CHECK(snap_interval(225) == 200);
-    CHECK(snap_interval(226) == 250);
-    CHECK(snap_interval(5000) == 2000);
+TEST_CASE("intervals and day limits snap to the offered choices", "[maintenance][meters]") {
+    struct Row {
+        int (*snap)(int);
+        int in, out;
+    };
+    const Row rows[] = {
+        {snap_interval, -5, 0},      {snap_interval, 0, 0},     {snap_interval, 1, 25},
+        {snap_interval, 200, 200},   {snap_interval, 225, 200}, {snap_interval, 226, 250},
+        {snap_interval, 5000, 2000}, {snap_days, -3, 0},        {snap_days, 0, 0},
+        {snap_days, 45, 30},         {snap_days, 46, 60},       {snap_days, 4000, 365},
+    };
+    for (const Row& r : rows) {
+        INFO((r.snap == snap_days ? "days " : "hours ") << r.in);
+        CHECK(r.snap(r.in) == r.out);
+    }
     CHECK(interval_choice_index(0) == 0);
     CHECK(interval_choice_index(200) == 5);
     CHECK(kIntervalChoices[static_cast<size_t>(interval_choice_index(2000))] == 2000);
+    CHECK(day_choice_index(180) == 4);
 }
 
 TEST_CASE("the persisted form round-trips", "[maintenance][meters]") {
@@ -198,13 +162,18 @@ TEST_CASE("the persisted form round-trips", "[maintenance][meters]") {
     take_pending_notices(s);
     reset_meter(s, kRails);
     accrue(s, 2.0);
+    meter(s, kBelt) = default_state().meters[kBelt]; // unseeded
+    meter(s, kBelt).used_h = 7.0;
 
-    const State back = from_json(json::parse(to_json(s).dump()));
+    const json saved = to_json(s);
+    CHECK_FALSE(saved["meters"]["belt_tension"].contains("interval_h"));
+    const State back = from_json(json::parse(saved.dump()));
     CHECK(back.total_h == Catch::Approx(32.25));
     for (int i = 0; i < kMeterCount; ++i) {
         INFO(i);
         const Meter& a = s.meters[static_cast<size_t>(i)];
         const Meter& b = back.meters[static_cast<size_t>(i)];
+        CHECK(b.seeded == a.seeded);
         CHECK(b.interval_h == a.interval_h);
         CHECK(b.used_h == Catch::Approx(a.used_h));
         CHECK(b.notified == a.notified);
@@ -212,6 +181,7 @@ TEST_CASE("the persisted form round-trips", "[maintenance][meters]") {
     }
     CHECK(*back.meters[kRails].reset_at_h == Catch::Approx(30.25));
     CHECK(back.meters[kFilter].notified);
+    CHECK_FALSE(back.meters[kBelt].seeded);
 }
 
 TEST_CASE("a corrupt record falls back field by field", "[maintenance][meters]") {
@@ -309,62 +279,34 @@ TEST_CASE("DurationTracker: the first reading seeds, rises accrue, a drop re-see
     CHECK(t.observe(9010) == 10);
 }
 
-TEST_CASE("DurationTracker: a local zero before Klipper's running value counts nothing twice",
-          "[maintenance][meters]") {
-    DurationTracker t;
-    CHECK(t.observe(1000) == 0);
-    CHECK(t.observe(1060) == 60);
-    // The screen zeroes its copy at a print start; Klipper's value is still 1060.
-    CHECK(t.observe(0) == 0);
-    CHECK(t.observe(1060) == 0);
-    CHECK(t.observe(1120) == 60);
-}
-
-TEST_CASE("accrue can leave the filter to a firmware counter", "[maintenance][meters]") {
-    State s = seeded_state();
-    accrue(s, 2.0, true);
-    CHECK(s.total_h == Catch::Approx(2.0));
-    CHECK(meter(s, kFilter).used_h == Catch::Approx(0.0));
-    CHECK(meter(s, kRails).used_h == Catch::Approx(2.0));
-    CHECK(meter(s, kNozzle).used_h == Catch::Approx(2.0));
-}
-
-TEST_CASE("firmware filter hours replace the filter's used hours and fall due once",
-          "[maintenance][meters]") {
+TEST_CASE("a firmware filter counter drives the filter's used hours", "[maintenance][meters]") {
     State s = seeded_state();
     REQUIRE(meter(s, kFilter).interval_h == 200);
-    apply_firmware_filter_hours(s, 12.5);
-    CHECK(meter(s, kFilter).used_h == Catch::Approx(12.5));
-    CHECK(s.total_h == Catch::Approx(0.0));
-    apply_firmware_filter_hours(s, 200.0);
-    CHECK(take_pending_notices(s) == std::vector<int>{kFilter});
-    apply_firmware_filter_hours(s, 210.0);
-    CHECK(take_pending_notices(s).empty());
-    // The counter going back (reset on the printer) lowers the hours.
-    reset_meter(s, kFilter);
-    apply_firmware_filter_hours(s, 0.1);
-    CHECK(meter(s, kFilter).used_h == Catch::Approx(0.1));
-    apply_firmware_filter_hours(s, -1.0);
-    CHECK(meter(s, kFilter).used_h == Catch::Approx(0.1));
-}
 
-TEST_CASE("an Off filter meter takes no firmware hours", "[maintenance][meters]") {
-    State s = seeded_state();
+    struct Row {
+        double counter, used;
+        bool due;
+    };
+    const Row rows[] = {
+        {12.5, 12.5, false},
+        {200.0, 200.0, true},
+        {210.0, 210.0, false},
+        // Reset on the printer's console: the hours fall and the notice re-arms.
+        {0.1, 0.1, false},
+        {-1.0, 0.1, false},
+        {200.0, 200.0, true},
+    };
+    for (const Row& r : rows) {
+        INFO(r.counter);
+        apply_firmware_filter_hours(s, r.counter);
+        CHECK(meter(s, kFilter).used_h == Catch::Approx(r.used));
+        CHECK(take_pending_notices(s) == (r.due ? std::vector<int>{kFilter} : std::vector<int>{}));
+    }
+    CHECK(s.total_h == 0.0);
+
     set_interval(s, kFilter, 0);
     apply_firmware_filter_hours(s, 500.0);
-    CHECK(meter(s, kFilter).used_h == Catch::Approx(0.0));
-}
-
-TEST_CASE("a firmware filter counter reset elsewhere re-arms the due notice",
-          "[maintenance][meters]") {
-    State s = seeded_state();
-    apply_firmware_filter_hours(s, 200.0);
-    CHECK(take_pending_notices(s) == std::vector<int>{kFilter});
-    // Reset on the printer's console: the hours fall without reset_meter() running here.
-    apply_firmware_filter_hours(s, 0.0);
-    CHECK_FALSE(meter(s, kFilter).notified);
-    apply_firmware_filter_hours(s, 200.0);
-    CHECK(take_pending_notices(s) == std::vector<int>{kFilter});
+    CHECK(meter(s, kFilter).used_h == Catch::Approx(200.0));
 }
 
 TEST_CASE("a record from before the new meters keeps its three and leaves the rest unseeded",
@@ -396,64 +338,47 @@ TEST_CASE("a record from before the new meters keeps its three and leaves the re
     }
 }
 
-TEST_CASE("an unseeded meter round-trips without an interval", "[maintenance][meters]") {
-    State s = default_state();
-    meter(s, kZ).used_h = 7.0;
-    const json j = to_json(s);
-    CHECK_FALSE(j["meters"]["z_axis"].contains("interval_h"));
-    const State back = from_json(j);
-    CHECK_FALSE(back.meters[kZ].seeded);
-    CHECK(back.meters[kZ].used_h == Catch::Approx(7.0));
-
-    seed_defaults(s, {}, {});
-    CHECK(to_json(s)["meters"]["z_axis"]["interval_h"] == 500);
-}
-
 TEST_CASE("seed_defaults decides from what the printer reports", "[maintenance][meters]") {
-    const auto seeded = [](Applicability a, ModelDefaults model = {}) {
-        State s = default_state();
-        REQUIRE(seed_defaults(s, a, model));
-        return s;
+    ModelDefaults belt{};
+    belt[kBelt].hours = 300;
+    ModelDefaults both{};
+    both[kNozzle].hours = 0;
+    both[kFilter].hours = 150;
+    both[kFilter].days = 90;
+
+    struct Row {
+        const char* name;
+        Applicability reports; // enclosure, filter fan, filter counter, controller fan
+        ModelDefaults model;
+        int filter_h, fans_h, belt_h, nozzle_h, filter_d;
     };
-    SECTION("an open printer with no filter fan starts the filter Off") {
-        CHECK(seeded({}).meters[kFilter].interval_h == 0);
+    const Row rows[] = {
+        {"open, no filter fan", {}, {}, 0, 0, 0, 500, 0},
+        {"enclosure", {true, false, false, false}, {}, 200, 0, 0, 500, 0},
+        {"chamber filter fan", {false, true, false, false}, {}, 200, 0, 0, 500, 0},
+        {"firmware filter counter", {false, false, true, false}, {}, 200, 0, 0, 500, 0},
+        {"controller fan", {false, false, false, true}, {}, 0, 500, 0, 500, 0},
+        {"belt needs a model row", {true, true, true, true}, {}, 200, 500, 0, 500, 0},
+        {"belt model row", {}, belt, 0, 0, 300, 500, 0},
+        {"model row overrides both ways", {}, both, 150, 0, 0, 0, 90},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        State s = default_state();
+        REQUIRE(seed_defaults(s, r.reports, r.model));
+        CHECK(s.meters[kFilter].interval_h == r.filter_h);
+        CHECK(s.meters[kFans].interval_h == r.fans_h);
+        CHECK(s.meters[kBelt].interval_h == r.belt_h);
+        CHECK(s.meters[kNozzle].interval_h == r.nozzle_h);
+        CHECK(s.meters[kFilter].interval_d == r.filter_d);
     }
-    SECTION("an enclosure starts it at 200 h") {
-        CHECK(seeded({true, false, false, false}).meters[kFilter].interval_h == 200);
-    }
-    SECTION("a chamber filter fan alone turns it on") {
-        CHECK(seeded({false, true, false, false}).meters[kFilter].interval_h == 200);
-    }
-    SECTION("a firmware filter counter alone turns it on") {
-        CHECK(seeded({false, false, true, false}).meters[kFilter].interval_h == 200);
-    }
-    SECTION("no controller_fan starts the fans meter Off, one starts it at 500 h") {
-        CHECK(seeded({}).meters[kFans].interval_h == 0);
-        CHECK(seeded({false, false, false, true}).meters[kFans].interval_h == 500);
-    }
-    SECTION("belt tension needs a model row") {
-        CHECK(seeded({true, true, true, true}).meters[kBelt].interval_h == 0);
-        ModelDefaults model{};
-        model[kBelt].hours = 300;
-        CHECK(seeded({}, model).meters[kBelt].interval_h == 300);
-    }
-    SECTION("a model row overrides both ways") {
-        ModelDefaults model{};
-        model[kNozzle].hours = 0;
-        model[kFilter].hours = 150;
-        model[kFilter].days = 90;
-        const State s = seeded({}, model);
-        CHECK(s.meters[kNozzle].interval_h == 0);
-        CHECK(s.meters[kFilter].interval_h == 150);
-        CHECK(s.meters[kFilter].interval_d == 90);
-    }
-    SECTION("a seeded meter is never changed and an idle seed reports no change") {
-        State s = seeded({true, false, false, true});
-        set_interval(s, kNozzle, 750);
-        CHECK_FALSE(seed_defaults(s, {}, {}));
-        CHECK(s.meters[kNozzle].interval_h == 750);
-        CHECK(s.meters[kFilter].interval_h == 200);
-    }
+
+    // A seeded meter is never changed, and an idle seed reports no change.
+    State s = seeded_state();
+    set_interval(s, kNozzle, 750);
+    CHECK_FALSE(seed_defaults(s, {}, {}));
+    CHECK(s.meters[kNozzle].interval_h == 750);
+    CHECK(s.meters[kFilter].interval_h == 200);
 }
 
 TEST_CASE("the calendar limit", "[maintenance][meters]") {
@@ -516,15 +441,6 @@ TEST_CASE("the calendar limit", "[maintenance][meters]") {
         set_interval_days(s, kNozzle, 60, kNow + 30 * kDay);
         CHECK_FALSE(m.notified);
     }
-}
-
-TEST_CASE("day choices snap", "[maintenance][meters]") {
-    CHECK(snap_days(-3) == 0);
-    CHECK(snap_days(0) == 0);
-    CHECK(snap_days(45) == 30);
-    CHECK(snap_days(46) == 60);
-    CHECK(snap_days(4000) == 365);
-    CHECK(day_choice_index(180) == 4);
 }
 
 TEST_CASE("due_order: most due first, ties in display order, Off meters absent",

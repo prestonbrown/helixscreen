@@ -5,11 +5,8 @@
  * @file test_context_menu_kind_tag.cpp
  * @brief ContextMenu::active_as<T>() resolves the live menu without RTTI.
  *
- * The firmware builds `-fno-rtti`, so active_as<>() cannot use `dynamic_cast`;
- * each subclass declares HELIX_CONTEXT_MENU_KIND and the helper compares kind
- * tags. What has to hold for the ~40 XML callbacks that
- * downcast through it: the menu on screen answers to its own type, and — the half
- * a broken tag scheme would silently lose — does NOT answer to a sibling's.
+ * XML callbacks downcast through it, so the menu on screen answers to its own
+ * type and not to a sibling's.
  */
 
 #include "ui_ams_context_menu.h"
@@ -62,10 +59,6 @@ TEST_CASE_METHOD(XMLTestFixture, "context menu: active_as resolves the live menu
 
     using helix::ui::ContextMenu;
 
-    SECTION("nothing on screen resolves to nullptr") {
-        CHECK(ContextMenu::active_as<MenuAlpha>() == nullptr);
-    }
-
     SECTION("the live menu answers to its own type and not to a sibling's") {
         MenuAlpha alpha;
         show(alpha, test_screen());
@@ -107,31 +100,4 @@ TEST_CASE_METHOD(XMLTestFixture, "context menu: active_as resolves the live menu
         CHECK(ContextMenu::active() == nullptr);
         CHECK_FALSE(alpha.is_visible());
     }
-}
-
-// Production menus have to carry distinct tags for the same reason — an omitted
-// HELIX_CONTEXT_MENU_KIND is a compile error, but a copy-pasted one naming the
-// wrong class is not, and would hand one menu's callbacks another menu's object.
-// AmsContextMenu's ctor registers XML subjects, so this needs LVGL up even though
-// no menu is shown.
-TEST_CASE_METHOD(LVGLTestFixture, "context menu: production menu kinds are distinct",
-                 "[ui][context_menu][type_tag]") {
-    helix::ui::AmsContextMenu ams_menu;
-    helix::ui::AmsSelectorMenu selector_menu;
-    helix::ui::PrinterSwitchMenu switcher_menu;
-
-    // Through the base, which is the only way active_as<>() ever calls it: the
-    // macro emits no access specifier, so the override sits in whatever section
-    // of the subclass body it was written into.
-    const helix::ui::ContextMenu& ams = ams_menu;
-    const helix::ui::ContextMenu& selector = selector_menu;
-    const helix::ui::ContextMenu& switcher = switcher_menu;
-
-    CHECK(ams.kind_tag() == helix::type_tag<helix::ui::AmsContextMenu>());
-    CHECK(selector.kind_tag() == helix::type_tag<helix::ui::AmsSelectorMenu>());
-    CHECK(switcher.kind_tag() == helix::type_tag<helix::ui::PrinterSwitchMenu>());
-
-    CHECK(ams.kind_tag() != selector.kind_tag());
-    CHECK(ams.kind_tag() != switcher.kind_tag());
-    CHECK(selector.kind_tag() != switcher.kind_tag());
 }

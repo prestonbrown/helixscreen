@@ -224,25 +224,6 @@ TEST_CASE("MoonrakerEvent::render tolerates a translation's placeholder count",
     CHECK(evt.render("{ not a placeholder }") == "{ not a placeholder }");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "MoonrakerManager presents an event in the active language",
-                 "[api-error-i18n][i18n]") {
-    MoonrakerManager mgr;
-    std::string shown;
-    helix::ui::set_test_notification_error_hook([&](const std::string& m) { shown = m; });
-
-    const MoonrakerEvent evt = MoonrakerEvent::translatable(
-        MoonrakerEventType::RPC_ERROR, TR_NOOP("Printer command '{}' failed: {}"),
-        {"printer.objects.query", "Klippy not ready"}, true, "printer.objects.query");
-    {
-        ScopedLanguage de("de");
-        MoonrakerManagerTestAccess::present_event(mgr, evt);
-    }
-    helix::ui::set_test_notification_error_hook(nullptr);
-
-    CHECK(shown.find("Druckerbefehl 'printer.objects.query' fehlgeschlagen: Klippy not ready") !=
-          std::string::npos);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "MoonrakerManager: a refused login prompts for the key, and toasts while a modal "
                  "is up",

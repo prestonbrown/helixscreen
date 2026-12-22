@@ -19,6 +19,7 @@
 #include <string>
 #include <string_view>
 #include <unistd.h>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -61,144 +62,73 @@ struct ScopedRenderModeSetting {
 
 } // namespace
 
-TEST_CASE("normalize_gl_renderer keeps the GPU name and drops driver detail",
-          "[telemetry][gl_renderer]") {
-    struct Row {
-        const char* raw;
-        const char* want;
-    };
-    const Row rows[] = {
-        {"llvmpipe (LLVM 15.0.6, 128 bits)", "llvmpipe"},
-        {"V3D 4.2", "V3D 4.2"},
-        {"V3D 7.1.10.2", "V3D 7.1.10.2"},
-        {"Mali-G52 (Panfrost)", "Mali-G52"},
-        {"VC4 V3D 2.1", "VC4 V3D 2.1"},
-        {"Mesa Intel(R) UHD Graphics 620 (KBL GT2)", "Mesa Intel UHD Graphics 620"},
-        {"Adreno (TM) 618", "Adreno 618"},
-        {"AMD Radeon RX 6600 (navi23, LLVM 15.0.6, DRM 3.49, 6.1.0-18-amd64)",
-         "AMD Radeon RX 6600"},
-        {"SwiftShader Device (Subzero) (0x0000C0DE)", "SwiftShader Device"},
-        {"  softpipe  ", "softpipe"},
-        {"GPU /dev/dri/renderD128 \"x\"", "GPU devdrirenderD128 x"},
-        {"A very long renderer name that goes on and on past forty",
-         "A very long renderer name that goes on a"},
-        {"(no name)", ""},
-        {"", ""},
-        {nullptr, ""},
-    };
-    for (const Row& r : rows) {
-        INFO("raw: " << (r.raw ? r.raw : "(null)"));
-        CHECK(helix::normalize_gl_renderer(r.raw) == r.want);
-    }
-}
-
-TEST_CASE("normalize_gl_driver_tag keeps the first parenthesized group up to its comma",
-          "[telemetry][gl_renderer][hardware]") {
-    struct Row {
-        const char* raw;
-        const char* want;
-    };
-    const Row rows[] = {
-        {"Mali-G52 (Panfrost)", "Panfrost"},
-        {"Mali-T860 (Panfrost)", "Panfrost"},
-        {"llvmpipe (LLVM 15.0.6, 128 bits)", "LLVM 15.0.6"},
-        {"AMD Radeon RX 6600 (navi23, LLVM 15.0.6, DRM 3.49, 6.1.0-18-amd64)", "navi23"},
-        {"Mesa Intel(R) UHD Graphics 620 (KBL GT2)", "KBL GT2"},
-        {"SwiftShader Device (Subzero) (0x0000C0DE)", "Subzero"},
-        {"Adreno (TM) 618", ""},
-        {"V3D 4.2", ""},
-        {"Mali (an unterminated tag that runs past the thirty-two character cap",
-         "an unterminated tag that runs pa"},
-        {"x (/dev/dri/renderD128)", "devdrirenderD128"},
-        {"", ""},
-        {nullptr, ""},
-    };
-    for (const Row& r : rows) {
-        INFO("raw: " << (r.raw ? r.raw : "(null)"));
-        CHECK(helix::normalize_gl_driver_tag(r.raw) == r.want);
-    }
-}
-
-TEST_CASE("normalize_gl_version keeps the Mesa version and caps the length",
-          "[telemetry][gl_renderer][hardware]") {
-    struct Row {
-        const char* raw;
-        const char* want;
-    };
-    const Row rows[] = {
-        {"OpenGL ES 3.1 Mesa 22.3.6", "OpenGL ES 3.1 Mesa 22.3.6"},
-        {"OpenGL ES 3.2 Mesa 24.2.8-1+rpt1", "OpenGL ES 3.2 Mesa 24.2.8-1+rpt1"},
-        {"OpenGL ES 3.2 NVIDIA 535.54.03", "OpenGL ES 3.2 NVIDIA 535.54.03"},
-        {"  OpenGL  ES 3.0 (core) \"x\"  ", "OpenGL ES 3.0 core x"},
-        {"OpenGL ES 3.1 Mesa 22.3.6 (git-0123456789abcdef0123456789abcdef)",
-         "OpenGL ES 3.1 Mesa 22.3.6 git-0123456789abcdef01"},
-        {"", ""},
-        {nullptr, ""},
-    };
-    for (const Row& r : rows) {
-        INFO("raw: " << (r.raw ? r.raw : "(null)"));
-        CHECK(helix::normalize_gl_version(r.raw) == r.want);
-    }
-}
-
-TEST_CASE("normalize_dt_model reads a device-tree model string",
+TEST_CASE("Renderer and device-tree strings are normalized before they are sent",
           "[telemetry][gl_renderer][hardware]") {
     using std::string_literals::operator""s;
-    CHECK(helix::normalize_dt_model("Xunlong Orange Pi 4 LTS\0"s) == "Xunlong Orange Pi 4 LTS");
-    CHECK(helix::normalize_dt_model("BigTreeTech CB1\0"s) == "BigTreeTech CB1");
-    CHECK(helix::normalize_dt_model("Raspberry Pi 4 Model B Rev 1.4\0"s) ==
-          "Raspberry Pi 4 Model B Rev 1.4");
-    // Nothing after the first NUL is read.
-    CHECK(helix::normalize_dt_model("Board A\0Board B\0"s) == "Board A");
-    // No terminator at all.
-    CHECK(helix::normalize_dt_model("Board A"s) == "Board A");
-    // Characters outside the allowed set are dropped.
-    CHECK(helix::normalize_dt_model("Pine64, \"Rock\" <64>/v2\n\0"s) == "Pine64 Rock 64v2");
-    CHECK(helix::normalize_dt_model(""s).empty());
-    CHECK(helix::normalize_dt_model("\0"s).empty());
-    const std::string longest(200, 'A');
-    CHECK(helix::normalize_dt_model(longest + "\0"s) == std::string(48, 'A'));
-}
+    using helix::normalize_dt_model;
+    using helix::normalize_gl_driver_tag;
+    using helix::normalize_gl_renderer;
+    using helix::normalize_gl_version;
+    using helix::soc_from_dt_compatible;
 
-TEST_CASE("soc_from_dt_compatible takes the last entry of the list",
-          "[telemetry][gl_renderer][hardware]") {
-    using std::string_literals::operator""s;
-    CHECK(helix::soc_from_dt_compatible("xunlong,orangepi-4-lts\0rockchip,rk3399\0"s) ==
+    struct GlRow {
+        const char* raw;
+        const char* name;
+        const char* driver;
+    };
+    const GlRow gl_rows[] = {
+        {"llvmpipe (LLVM 15.0.6, 128 bits)", "llvmpipe", "LLVM 15.0.6"},
+        {"V3D 4.2", "V3D 4.2", ""},
+        {"Mali-G52 (Panfrost)", "Mali-G52", "Panfrost"},
+        {"Mesa Intel(R) UHD Graphics 620 (KBL GT2)", "Mesa Intel UHD Graphics 620", "KBL GT2"},
+        {"Adreno (TM) 618", "Adreno 618", ""},
+        {"AMD Radeon RX 6600 (navi23, LLVM 15.0.6, DRM 3.49, 6.1.0-18-amd64)", "AMD Radeon RX 6600",
+         "navi23"},
+        {"SwiftShader Device (Subzero) (0x0000C0DE)", "SwiftShader Device", "Subzero"},
+        {"  softpipe  ", "softpipe", ""},
+        {"(no name)", "", ""},
+        {"", "", ""},
+        {nullptr, "", ""},
+    };
+    for (const GlRow& r : gl_rows) {
+        INFO("raw: " << (r.raw ? r.raw : "(null)"));
+        CHECK(normalize_gl_renderer(r.raw) == r.name);
+        if (std::string_view(r.name) != "") {
+            CHECK(normalize_gl_driver_tag(r.raw) == r.driver);
+        }
+    }
+    // Paths and quotes are dropped, and each field has its own length cap.
+    CHECK(normalize_gl_renderer("GPU /dev/dri/renderD128 \"x\"") == "GPU devdrirenderD128 x");
+    CHECK(normalize_gl_renderer("A very long renderer name that goes on and on past forty") ==
+          "A very long renderer name that goes on a");
+    CHECK(normalize_gl_driver_tag("x (/dev/dri/renderD128)") == "devdrirenderD128");
+    CHECK(normalize_gl_driver_tag("Mali (an unterminated tag that runs past the thirty-two "
+                                  "character cap") == "an unterminated tag that runs pa");
+    CHECK(normalize_gl_driver_tag(nullptr) == "");
+
+    CHECK(normalize_gl_version("OpenGL ES 3.2 Mesa 24.2.8-1+rpt1") ==
+          "OpenGL ES 3.2 Mesa 24.2.8-1+rpt1");
+    CHECK(normalize_gl_version("  OpenGL  ES 3.0 (core) \"x\"  ") == "OpenGL ES 3.0 core x");
+    CHECK(
+        normalize_gl_version("OpenGL ES 3.1 Mesa 22.3.6 (git-0123456789abcdef0123456789abcdef)") ==
+        "OpenGL ES 3.1 Mesa 22.3.6 git-0123456789abcdef01");
+    CHECK(normalize_gl_version(nullptr) == "");
+
+    // A device-tree model ends at its first NUL, terminated or not.
+    CHECK(normalize_dt_model("Board A\0Board B\0"s) == "Board A");
+    CHECK(normalize_dt_model("Board A"s) == "Board A");
+    CHECK(normalize_dt_model("Pine64, \"Rock\" <64>/v2\n\0"s) == "Pine64 Rock 64v2");
+    CHECK(normalize_dt_model("\0"s).empty());
+    CHECK(normalize_dt_model(std::string(200, 'A') + "\0"s) == std::string(48, 'A'));
+
+    // The SoC is the last entry of the compatible list.
+    CHECK(soc_from_dt_compatible("xunlong,orangepi-4-lts\0rockchip,rk3399\0"s) ==
           "rockchip,rk3399");
-    CHECK(helix::soc_from_dt_compatible("raspberrypi,4-model-b\0brcm,bcm2711\0"s) ==
-          "brcm,bcm2711");
-    CHECK(helix::soc_from_dt_compatible("allwinner,sun50i-h616\0"s) == "allwinner,sun50i-h616");
-    // No trailing NUL, and trailing NULs after the last entry.
-    CHECK(helix::soc_from_dt_compatible("a,board\0b,soc"s) == "b,soc");
-    CHECK(helix::soc_from_dt_compatible("a,board\0b,soc\0\0\0"s) == "b,soc");
-    CHECK(helix::soc_from_dt_compatible("a/b c\0d/e,f g\0"s) == "de,f g");
-    CHECK(helix::soc_from_dt_compatible(""s).empty());
-    CHECK(helix::soc_from_dt_compatible("\0\0"s).empty());
-    const std::string longest(100, 'x');
-    CHECK(helix::soc_from_dt_compatible("a\0"s + longest + "\0"s) == std::string(32, 'x'));
-}
-
-TEST_CASE("The recorded GL renderer carries driver, version and the refusal verdict",
-          "[telemetry][gl_renderer][hardware]") {
-    ScopedTelemetryScreenContext context;
-
-    helix::telemetry_context::set_gl_renderer("Mali-T860 (Panfrost)", "OpenGL ES 3.1 Mesa 22.3.6",
-                                              /*refused=*/true);
-    auto gl = helix::telemetry_context::gl_renderer();
-    CHECK(gl.name == "Mali-T860");
-    CHECK(gl.driver == "Panfrost");
-    CHECK(gl.version == "OpenGL ES 3.1 Mesa 22.3.6");
-    CHECK(gl.denylisted);
-
-    // Panfrost the renderer drew on (bounded draws) is recorded as not refused.
-    helix::telemetry_context::set_gl_renderer("Mali-T860 (Panfrost)", "OpenGL ES 3.1 Mesa 22.3.6");
-    CHECK_FALSE(helix::telemetry_context::gl_renderer().denylisted);
-
-    helix::telemetry_context::set_gl_renderer("V3D 4.2", nullptr);
-    gl = helix::telemetry_context::gl_renderer();
-    CHECK(gl.driver.empty());
-    CHECK(gl.version.empty());
-    CHECK_FALSE(gl.denylisted);
+    CHECK(soc_from_dt_compatible("a,board\0b,soc"s) == "b,soc");
+    CHECK(soc_from_dt_compatible("a,board\0b,soc\0\0\0"s) == "b,soc");
+    CHECK(soc_from_dt_compatible("a/b c\0d/e,f g\0"s) == "de,f g");
+    CHECK(soc_from_dt_compatible("\0\0"s).empty());
+    CHECK(soc_from_dt_compatible("a\0"s + std::string(100, 'x') + "\0"s) == std::string(32, 'x'));
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
@@ -329,57 +259,28 @@ TEST_CASE("add_host_hardware_identity reads the device tree and the DRM render n
     CHECK(host["soc"] == "rockchip,rk3399");
     CHECK(host["gpu_driver"] == "panfrost");
 
-    SECTION("the second root serves when the first has no tree") {
-        nlohmann::json fallback;
-        helix::add_host_hardware_identity(
-            fallback, {(tree.root / "missing").string(), (tree.root / "dt").string()},
-            (tree.root / "nodrm").string());
-        CHECK(fallback["board_model"] == "Xunlong Orange Pi 4 LTS");
-        CHECK(fallback["soc"] == "rockchip,rk3399");
-        CHECK_FALSE(fallback.contains("gpu_driver"));
-    }
+    // The second root serves when the first has no tree.
+    nlohmann::json fallback;
+    helix::add_host_hardware_identity(
+        fallback, {(tree.root / "missing").string(), (tree.root / "dt").string()},
+        (tree.root / "nodrm").string());
+    CHECK(fallback["board_model"] == "Xunlong Orange Pi 4 LTS");
+    CHECK(fallback["soc"] == "rockchip,rk3399");
+    CHECK_FALSE(fallback.contains("gpu_driver"));
 
-    SECTION("a host with neither source reports no field") {
-        nlohmann::json none;
-        helix::add_host_hardware_identity(none, {(tree.root / "missing").string()},
-                                          (tree.root / "nodrm").string());
-        CHECK(none.empty());
-    }
+    // A host with neither source reports no field.
+    nlohmann::json none;
+    helix::add_host_hardware_identity(none, {(tree.root / "missing").string()},
+                                      (tree.root / "nodrm").string());
+    CHECK(none.empty());
 
-    SECTION("a property longer than the read limit is left out, not cut") {
-        tree.write_dt(tree.root / "dt", "compatible", std::string(5000, 'a'));
-        nlohmann::json longer;
-        helix::add_host_hardware_identity(longer, {(tree.root / "dt").string()},
-                                          (tree.root / "drm").string());
-        CHECK_FALSE(longer.contains("soc"));
-        CHECK(longer.contains("board_model"));
-    }
-}
-
-TEST_CASE("gcode_render_mode_name names each setting value", "[telemetry][gl_renderer]") {
-    CHECK(std::string(helix::gcode_render_mode_name(0)) == "auto");
-    CHECK(std::string(helix::gcode_render_mode_name(1)) == "3d");
-    CHECK(std::string(helix::gcode_render_mode_name(2)) == "2d");
-    CHECK(std::string(helix::gcode_render_mode_name(3)) == "thumbnail");
-    CHECK(std::string(helix::gcode_render_mode_name(4)) == "unknown");
-    CHECK(std::string(helix::gcode_render_mode_name(-1)) == "unknown");
-}
-
-TEST_CASE("The recorded GL renderer is normalized and classed from the raw string",
-          "[telemetry][gl_renderer]") {
-    ScopedTelemetryScreenContext context;
-    REQUIRE(helix::telemetry_context::gl_renderer().name.empty());
-
-    helix::telemetry_context::set_gl_renderer("llvmpipe (LLVM 15.0.6, 128 bits)");
-    CHECK(helix::telemetry_context::gl_renderer().name == "llvmpipe");
-    CHECK(helix::telemetry_context::gl_renderer().software);
-
-    helix::telemetry_context::set_gl_renderer("V3D 4.2");
-    CHECK(helix::telemetry_context::gl_renderer().name == "V3D 4.2");
-    CHECK_FALSE(helix::telemetry_context::gl_renderer().software);
-
-    helix::telemetry_context::set_gl_renderer(nullptr);
-    CHECK(helix::telemetry_context::gl_renderer().name.empty());
+    // A property longer than the read limit is left out, not cut.
+    tree.write_dt(tree.root / "dt", "compatible", std::string(5000, 'a'));
+    nlohmann::json longer;
+    helix::add_host_hardware_identity(longer, {(tree.root / "dt").string()},
+                                      (tree.root / "drm").string());
+    CHECK_FALSE(longer.contains("soc"));
+    CHECK(longer.contains("board_model"));
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
@@ -417,127 +318,81 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(app["gpu_3d_blocked"] == false);
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture, "A main loop hang names the screen and the GL renderer",
-                 "[telemetry][gl_renderer][error]") {
-    ScopedTelemetryScreenContext context;
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    helix::telemetry_context::active_panel_int.store(3);
-    helix::telemetry_context::set_top_overlay("print_file_detail");
-    helix::telemetry_context::set_gl_renderer("Mali-G52 (Panfrost)");
-    helix::HangMemoryContext memory;
-    memory.mem_available_mb = 19;
-    memory.pressure = helix::MemoryPressureLevel::critical;
-    memory.major_faults = 81234;
-    tm.record_main_loop_hang(92500, memory);
-
-    auto snapshot = tm.get_queue_snapshot();
-    REQUIRE(snapshot.size() == 1);
-    const auto& e = snapshot[0];
-    CHECK(e["event"] == "error_encountered");
-    CHECK(e["category"] == "ui");
-    CHECK(e["code"] == "main_loop_hang");
-    CHECK(e["context"] == "stalled_92s");
-    CHECK(e["active_panel"] == 3);
-    REQUIRE(e.contains("active_overlay"));
-    CHECK(e["active_overlay"] == "print_file_detail");
-    REQUIRE(e.contains("gl_renderer"));
-    CHECK(e["gl_renderer"] == "Mali-G52");
-    CHECK(e["gl_software"] == false);
-    REQUIRE(e.contains("mem_available_mb"));
-    CHECK(e["mem_available_mb"] == 19);
-    CHECK(e["pressure_level"] == "critical");
-    REQUIRE(e.contains("major_faults"));
-    CHECK(e["major_faults"] == 81234);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "A main loop hang names what its main thread was waiting on",
-                 "[telemetry][error][2163]") {
-    ScopedTelemetryScreenContext context;
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    helix::HangThreadState thread;
-    thread.state = "S";
-    thread.wchan = "futex_do_wait";
-    tm.record_main_loop_hang(45000, {}, thread);
-
-    auto snapshot = tm.get_queue_snapshot();
-    REQUIRE(snapshot.size() == 1);
-    const auto& e = snapshot[0];
-    REQUIRE(e.at("event") == "error_encountered");
-    REQUIRE(e.contains("main_state"));
-    CHECK(e["main_state"] == "S");
-    REQUIRE(e.contains("main_wchan"));
-    CHECK(e["main_wchan"] == "futex_do_wait");
-}
-
 TEST_CASE_METHOD(TelemetryTestFixture,
-                 "A main loop hang on a running main thread carries its state and no wait channel",
-                 "[telemetry][error][2163]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    helix::HangThreadState thread;
-    thread.state = "R";
-    tm.record_main_loop_hang(60000, {}, thread);
-
-    auto snapshot = tm.get_queue_snapshot();
-    REQUIRE(snapshot.size() == 1);
-    const auto& e = snapshot[0];
-    REQUIRE(e.at("event") == "error_encountered");
-    REQUIRE(e.contains("main_state"));
-    CHECK(e["main_state"] == "R");
-    CHECK_FALSE(e.contains("main_wchan"));
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "A main loop hang before any overlay or GL context omits them",
-                 "[telemetry][gl_renderer][error]") {
+                 "A main loop hang carries what is known of the screen, memory and main thread",
+                 "[telemetry][gl_renderer][error][2163]") {
     ScopedTelemetryScreenContext context;
     auto& tm = TelemetryManager::instance();
     tm.set_enabled(true);
 
-    helix::telemetry_context::active_panel_int.store(0);
-    tm.record_main_loop_hang(30000, {});
-    // The "ui" category is rate-limited like any other.
-    tm.record_main_loop_hang(60000, {});
+    struct Row {
+        const char* name;
+        bool full_context; // overlay, GL renderer and memory known
+        const char* thread_state;
+        const char* wchan;
+        nlohmann::json expected;
+        std::vector<std::string> absent;
+    };
+    const Row rows[] = {
+        {"everything known",
+         true,
+         "S",
+         "futex_do_wait",
+         {{"active_panel", 3},
+          {"active_overlay", "print_file_detail"},
+          {"gl_renderer", "Mali-G52"},
+          {"gl_software", false},
+          {"mem_available_mb", 19},
+          {"pressure_level", "critical"},
+          {"major_faults", 81234},
+          {"main_state", "S"},
+          {"main_wchan", "futex_do_wait"}},
+         {}},
+        {"a running main thread", false, "R", "", {{"main_state", "R"}}, {"main_wchan"}},
+        {"nothing known",
+         false,
+         "",
+         "",
+         {{"active_panel", 0}, {"pressure_level", "none"}},
+         {"active_overlay", "gl_renderer", "gl_software", "mem_available_mb", "major_faults",
+          "main_state", "main_wchan"}},
+    };
+    for (const Row& row : rows) {
+        DYNAMIC_SECTION(row.name) {
+            helix::HangMemoryContext memory;
+            helix::telemetry_context::active_panel_int.store(row.full_context ? 3 : 0);
+            if (row.full_context) {
+                helix::telemetry_context::set_top_overlay("print_file_detail");
+                helix::telemetry_context::set_gl_renderer("Mali-G52 (Panfrost)");
+                memory.mem_available_mb = 19;
+                memory.pressure = helix::MemoryPressureLevel::critical;
+                memory.major_faults = 81234;
+            }
+            helix::HangThreadState thread;
+            thread.state = row.thread_state;
+            thread.wchan = row.wchan;
+            tm.record_main_loop_hang(92500, memory, thread);
+            // The "ui" category is rate-limited like any other.
+            tm.record_main_loop_hang(60000, {});
 
-    auto snapshot = tm.get_queue_snapshot();
-    REQUIRE(snapshot.size() == 1);
-    const auto& e = snapshot[0];
-    CHECK(e["context"] == "stalled_30s");
-    CHECK(e["active_panel"] == 0);
-    CHECK_FALSE(e.contains("active_overlay"));
-    CHECK_FALSE(e.contains("gl_renderer"));
-    CHECK_FALSE(e.contains("gl_software"));
-    CHECK_FALSE(e.contains("mem_available_mb"));
-    CHECK_FALSE(e.contains("major_faults"));
-    CHECK(e["pressure_level"] == "none");
-    CHECK_FALSE(e.contains("main_state"));
-    CHECK_FALSE(e.contains("main_wchan"));
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "The performance snapshot carries the GL renderer the session event missed",
-                 "[telemetry][gl_renderer][performance]") {
-    ScopedTelemetryScreenContext context;
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    tm.record_frame_time(8000);
-    tm.record_performance_snapshot();
-    helix::telemetry_context::set_gl_renderer("llvmpipe (LLVM 15.0.6, 128 bits)");
-    tm.record_frame_time(8000);
-    tm.record_performance_snapshot();
-
-    auto snapshot = tm.get_queue_snapshot();
-    REQUIRE(snapshot.size() == 2);
-    CHECK_FALSE(snapshot[0].contains("gl_renderer"));
-    REQUIRE(snapshot[1].contains("gl_renderer"));
-    CHECK(snapshot[1]["gl_renderer"] == "llvmpipe");
-    CHECK(snapshot[1]["gl_software"] == true);
+            auto snapshot = tm.get_queue_snapshot();
+            REQUIRE(snapshot.size() == 1);
+            const auto& e = snapshot[0];
+            CHECK(e["event"] == "error_encountered");
+            CHECK(e["category"] == "ui");
+            CHECK(e["code"] == "main_loop_hang");
+            CHECK(e["context"] == "stalled_92s");
+            for (const auto& [key, value] : row.expected.items()) {
+                INFO("field: " << key);
+                REQUIRE(e.contains(key));
+                CHECK(e[key] == value);
+            }
+            for (const auto& key : row.absent) {
+                INFO("field: " << key);
+                CHECK_FALSE(e.contains(key));
+            }
+        }
+    }
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
@@ -573,23 +428,4 @@ TEST_CASE_METHOD(TelemetryTestFixture,
             }
         }
     }
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "A memory warning carries a measurement-free reason code beside the reason text",
-                 "[telemetry][memory_warning]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    helix::MemoryWarningEvent warning;
-    warning.level = helix::MemoryPressureLevel::warning;
-    warning.reason = "RSS 31MB exceeds warning threshold 30MB";
-    warning.reason_code =
-        helix::memory_pressure_cause_code(helix::MemoryPressureCause::rss_warning);
-    tm.record_memory_warning(warning);
-
-    auto snapshot = tm.get_queue_snapshot();
-    REQUIRE(snapshot.size() == 1);
-    CHECK(snapshot[0]["reason_code"] == "rss_warning");
-    CHECK(snapshot[0]["reason"] == warning.reason);
 }

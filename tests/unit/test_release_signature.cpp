@@ -58,46 +58,43 @@ bool holds_key(const std::string& pub) {
 
 } // namespace
 
-TEST_CASE("release signature: a prehashed signature by the key verifies", "[release_signature]") {
+TEST_CASE("release signature: only an untouched prehashed signature by the key verifies",
+          "[release_signature]") {
     const std::string manifest = fixture("manifest.json");
     const std::string pub = fixture("test.pub");
-    const std::string sig = fixture("good.minisig");
+    const std::string good = fixture("good.minisig");
 
-    CHECK(verify(manifest, sig, pub) == Verdict::Ok);
-    CHECK(verify(manifest, sig, key_line(pub)) == Verdict::Ok);
-}
+    std::string changed = manifest;
+    const auto version = changed.find("99.0.0");
+    REQUIRE(version != std::string::npos);
+    changed[version] = '8';
+    std::string edited_comment = good;
+    const auto channel = edited_comment.find("channel:dev");
+    REQUIRE(channel != std::string::npos);
+    edited_comment.replace(channel, 11, "channel:stb");
 
-TEST_CASE("release signature: a manifest changed after signing is refused", "[release_signature]") {
-    std::string manifest = fixture("manifest.json");
-    const auto pos = manifest.find("99.0.0");
-    REQUIRE(pos != std::string::npos);
-    manifest[pos] = '8';
-    CHECK(verify(manifest, fixture("good.minisig"), fixture("test.pub")) == Verdict::BadSignature);
-
-    CHECK(verify(fixture("manifest.json") + "\n", fixture("good.minisig"), fixture("test.pub")) ==
-          Verdict::BadSignature);
-}
-
-TEST_CASE("release signature: a signature by another key is refused", "[release_signature]") {
-    const std::string manifest = fixture("manifest.json");
-    // Signed by the other key, checked against the test key.
-    CHECK(verify(manifest, fixture("other.minisig"), fixture("test.pub")) == Verdict::WrongKey);
-    // Signed by the test key, checked against the other key.
-    CHECK(verify(manifest, fixture("good.minisig"), fixture("other.pub")) == Verdict::WrongKey);
-}
-
-TEST_CASE("release signature: a legacy (not prehashed) signature is refused",
-          "[release_signature]") {
-    CHECK(verify(fixture("manifest.json"), fixture("legacy.minisig"), fixture("test.pub")) ==
-          Verdict::LegacySignature);
-}
-
-TEST_CASE("release signature: an edited trusted comment is refused", "[release_signature]") {
-    std::string sig = fixture("good.minisig");
-    const auto pos = sig.find("channel:dev");
-    REQUIRE(pos != std::string::npos);
-    sig.replace(pos, 11, "channel:stb");
-    CHECK(verify(fixture("manifest.json"), sig, fixture("test.pub")) == Verdict::BadSignature);
+    struct Row {
+        const char* name;
+        std::string manifest;
+        std::string sig;
+        std::string key;
+        Verdict verdict;
+    };
+    const Row rows[] = {
+        {"the key file", manifest, good, pub, Verdict::Ok},
+        {"its key line", manifest, good, key_line(pub), Verdict::Ok},
+        {"a changed byte", changed, good, pub, Verdict::BadSignature},
+        {"an added byte", manifest + "\n", good, pub, Verdict::BadSignature},
+        {"signed by another key", manifest, fixture("other.minisig"), pub, Verdict::WrongKey},
+        {"checked against another key", manifest, good, fixture("other.pub"), Verdict::WrongKey},
+        {"legacy, not prehashed", manifest, fixture("legacy.minisig"), pub,
+         Verdict::LegacySignature},
+        {"edited trusted comment", manifest, edited_comment, pub, Verdict::BadSignature},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(verify(row.manifest, row.sig, row.key) == row.verdict);
+    }
 }
 
 TEST_CASE("release signature: malformed inputs are refused, never accepted",
@@ -134,64 +131,47 @@ TEST_CASE("release signature: the dev key is trusted on the dev channel only",
     const TestKey dev(2);
     const std::string release_pub = release.pub();
     const std::string dev_pub = dev.pub();
-    const ChannelKeys keys{release_pub, dev_pub};
     const std::string manifest = R"({"version":"9.9.9","assets":{}})";
     const std::string tampered = R"({"version":"9.9.8","assets":{}})";
+    constexpr auto kOk = Verdict::Ok;
+    constexpr auto kKey = Verdict::WrongKey;
+    constexpr auto kChannel = Verdict::WrongChannel;
+    constexpr auto kBad = Verdict::BadSignature;
 
     struct Row {
         const TestKey* key;
-        const char* signer;
-        const char* channel;
+        const char* signed_for;
+        const char* checked_on;
+        bool dev_trusted;
         Verdict valid;
         Verdict changed;
     };
     const Row rows[] = {
-        {&release, "release", "stable", Verdict::Ok, Verdict::BadSignature},
-        {&release, "release", "beta", Verdict::Ok, Verdict::BadSignature},
-        {&release, "release", "dev", Verdict::Ok, Verdict::BadSignature},
-        {&dev, "dev", "stable", Verdict::WrongKey, Verdict::WrongKey},
-        {&dev, "dev", "beta", Verdict::WrongKey, Verdict::WrongKey},
-        {&dev, "dev", "dev", Verdict::Ok, Verdict::BadSignature},
+        {&release, "stable", "stable", true, kOk, kBad},
+        {&release, "beta", "beta", true, kOk, kBad},
+        {&release, "dev", "dev", true, kOk, kBad},
+        // The release key's dev manifest replayed onto stable or beta.
+        {&release, "dev", "stable", true, kChannel, kBad},
+        {&release, "dev", "beta", true, kChannel, kBad},
+        {&dev, "stable", "stable", true, kKey, kKey},
+        {&dev, "beta", "beta", true, kKey, kKey},
+        {&dev, "dev", "stable", true, kKey, kKey},
+        {&dev, "stable", "dev", true, kChannel, kBad},
+        {&dev, "dev", "dev", true, kOk, kBad},
+        // With no dev key, the dev channel trusts the release key alone.
+        {&dev, "dev", "dev", false, kKey, kKey},
+        {&release, "dev", "dev", false, kOk, kBad},
     };
     for (const auto& row : rows) {
-        INFO(row.signer << " key, " << row.channel << " channel");
-        const std::string sig = row.key->sign(manifest, channel_comment(row.channel));
-        CHECK(verify_channel_manifest(manifest, sig, row.channel, keys) == row.valid);
-        CHECK(verify_channel_manifest(tampered, sig, row.channel, keys) == row.changed);
+        INFO((row.key == &dev ? "dev" : "release")
+             << " key, signed for " << row.signed_for << ", checked on " << row.checked_on
+             << (row.dev_trusted ? "" : ", no dev key"));
+        const ChannelKeys keys{release_pub,
+                               row.dev_trusted ? std::string_view(dev_pub) : std::string_view()};
+        const std::string sig = row.key->sign(manifest, channel_comment(row.signed_for));
+        CHECK(verify_channel_manifest(manifest, sig, row.checked_on, keys) == row.valid);
+        CHECK(verify_channel_manifest(tampered, sig, row.checked_on, keys) == row.changed);
     }
-}
-
-TEST_CASE("release signature: the dev key cannot sign for another channel", "[release_signature]") {
-    const TestKey release(1);
-    const TestKey dev(2);
-    const std::string release_pub = release.pub();
-    const std::string dev_pub = dev.pub();
-    const ChannelKeys keys{release_pub, dev_pub};
-    const std::string manifest = R"({"version":"9.9.9","assets":{}})";
-
-    // The release key's dev manifest replayed onto stable or beta.
-    const std::string release_dev = release.sign(manifest, channel_comment("dev"));
-    CHECK(verify_channel_manifest(manifest, release_dev, "stable", keys) == Verdict::WrongChannel);
-    CHECK(verify_channel_manifest(manifest, release_dev, "beta", keys) == Verdict::WrongChannel);
-
-    // The dev key naming stable in its own comment is still the wrong key for stable.
-    const std::string dev_as_stable = dev.sign(manifest, channel_comment("stable"));
-    CHECK(verify_channel_manifest(manifest, dev_as_stable, "stable", keys) == Verdict::WrongKey);
-    CHECK(verify_channel_manifest(manifest, dev_as_stable, "dev", keys) == Verdict::WrongChannel);
-}
-
-TEST_CASE("release signature: with no dev key, the dev channel trusts the release key alone",
-          "[release_signature]") {
-    const TestKey release(1);
-    const TestKey dev(2);
-    const std::string release_pub = release.pub();
-    const ChannelKeys keys{release_pub, ""};
-    const std::string manifest = R"({"version":"9.9.9","assets":{}})";
-
-    CHECK(verify_channel_manifest(manifest, dev.sign(manifest, channel_comment("dev")), "dev",
-                                  keys) == Verdict::WrongKey);
-    CHECK(verify_channel_manifest(manifest, release.sign(manifest, channel_comment("dev")), "dev",
-                                  keys) == Verdict::Ok);
 }
 
 TEST_CASE("release signature: a malformed key is named as the key it is", "[release_signature]") {

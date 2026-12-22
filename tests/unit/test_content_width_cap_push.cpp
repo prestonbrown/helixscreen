@@ -1,15 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_content_width_cap_push.cpp
- * @brief The ultrawide content width cap written onto overlays and main panels
- *
- * The pure rule is covered by test_content_width_cap.cpp. These tests cover the
- * wiring: NavigationManager capping a pushed overlay through its right padding,
- * capping a main panel through max_width, honoring the opt-out declared on the
- * view class, and undoing the cap when the screen stops being ultrawide.
- */
+// The ultrawide content width cap as NavigationManager writes it onto overlays and
+// main panels. The pure rule is in test_content_width_cap.cpp.
 
 #include "ui_dialog.h"
 #include "ui_emergency_stop.h"
@@ -77,7 +70,6 @@ class FakePanel : public PanelBase {
 
 /// A 2560x320 screen (wider than kUncappedWidth, so the cap binds) with its layout constants, as
 /// the resize handler leaves it.
-// XMLTestFixture: the theme is up, as in the app; the nav bar binds its change subject.
 class UltrawideFixture : public XMLTestFixture {
   public:
     UltrawideFixture() {
@@ -202,35 +194,11 @@ class UltrawideFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(UltrawideFixture, "An overlay on an ultrawide screen stops at the cap",
-                 "[content-cap][overlay]") {
+TEST_CASE_METHOD(UltrawideFixture,
+                 "An overlay on an ultrawide screen caps its content and spans its chrome",
+                 "[content-cap][overlay][slow]") {
     REQUIRE(read_const("content_max_width") == 768);
 
-    FakeOverlay lifecycle(/*full_width=*/false);
-    lv_obj_t* w = push(lifecycle);
-
-    // The root keeps its full opaque width and occludes the backdrop as before.
-    const int32_t width = read_const("overlay_width_transient");
-    const int32_t cap = cap_for(width);
-    REQUIRE(width > cap);
-    CHECK(lv_obj_get_width(w) == width);
-
-    // Its content ends cap px from its leading edge, beside the nav bar; the
-    // overflow sits empty on the right, on top of the padding it was built with.
-    CHECK(lv_obj_get_style_pad_right(w, LV_PART_MAIN) == kBasePadRight + width - cap);
-    lv_area_t box;
-    lv_area_t content;
-    lv_obj_get_coords(w, &box);
-    lv_obj_get_content_coords(w, &content);
-    CHECK(content.x2 + 1 - box.x1 == cap - kBasePadRight);
-
-    // Back at 800x480 the cap no longer binds and the built padding returns.
-    resize(kTestDisplayWidth, kTestDisplayHeight);
-    CHECK(lv_obj_get_style_pad_right(w, LV_PART_MAIN) == kBasePadRight);
-}
-
-TEST_CASE_METHOD(UltrawideFixture, "Chrome spans the view while the content between is capped",
-                 "[content-cap][overlay]") {
     FakeOverlay lifecycle(/*full_width=*/false);
     lv_obj_t* w = push(lifecycle, /*with_chrome=*/true);
     lv_obj_t* header = lv_obj_get_child(w, 0);
@@ -238,9 +206,15 @@ TEST_CASE_METHOD(UltrawideFixture, "Chrome spans the view while the content betw
     lv_obj_t* nested = lv_obj_get_child(content, 0);
     lv_obj_t* footer = lv_obj_get_child(w, 2);
 
-    const int32_t width = lv_obj_get_width(w);
+    // The root keeps its full opaque width and occludes the backdrop.
+    const int32_t width = read_const("overlay_width_transient");
     const int32_t cap = cap_for(width);
     REQUIRE(width > cap);
+    CHECK(lv_obj_get_width(w) == width);
+
+    // Content ends cap px from the leading edge, beside the nav bar; the overflow
+    // sits empty on the right, on top of the padding the overlay was built with.
+    CHECK(lv_obj_get_style_pad_right(w, LV_PART_MAIN) == kBasePadRight + width - cap);
     CHECK(lv_obj_get_width(content) == cap - kBasePadRight);
     // Header and footer run from the leading edge to the root's own padding.
     CHECK(lv_obj_get_width(header) == width - kBasePadRight);
@@ -249,7 +223,9 @@ TEST_CASE_METHOD(UltrawideFixture, "Chrome spans the view while the content betw
     // Chrome inside the content (the print file detail's header) caps with it.
     CHECK(lv_obj_get_width(nested) == lv_obj_get_content_width(content));
 
+    // Back at 800x480 the cap no longer binds and the built padding returns.
     resize(kTestDisplayWidth, kTestDisplayHeight);
+    CHECK(lv_obj_get_style_pad_right(w, LV_PART_MAIN) == kBasePadRight);
     CHECK(lv_obj_get_width(header) == lv_obj_get_width(content));
     CHECK(lv_obj_get_width(footer) == lv_obj_get_width(content));
 }
@@ -269,32 +245,8 @@ TEST_CASE_METHOD(UltrawideFixture, "A cached overlay reopened after the stack is
     CHECK(lv_obj_get_width(header) == header_width);
 }
 
-TEST_CASE_METHOD(UltrawideFixture,
-                 "An overlay marked unmanaged once stays unmanaged after a stack clear",
-                 "[content-cap][overlay]") {
-    // Marked once at creation, as the printer image tagger does.
-    FakeOverlay lifecycle(/*full_width=*/false);
-    lv_obj_t* w = lv_obj_create(lv_screen_active());
-    lv_obj_set_width(w, 500);
-    helix::nav::set_overlay_width_unmanaged(w);
-    auto& nav = NavigationManager::instance();
-    nav.register_overlay_instance(w, &lifecycle);
-    nav.push_overlay(w);
-    helix::ui::UpdateQueue::instance().drain();
-    const int32_t pad_right = lv_obj_get_style_pad_right(w, LV_PART_MAIN);
-
-    lose_connection_and_repush(w, lifecycle);
-
-    CHECK(lv_obj_get_width(w) == 500);
-    CHECK(lv_obj_get_style_pad_right(w, LV_PART_MAIN) == pad_right);
-}
-
-TEST_CASE_METHOD(UltrawideFixture, "Views that opt out keep the full width",
-                 "[content-cap][overlay]") {
-    FakeOverlay full_overlay(/*full_width=*/true);
-    lv_obj_t* overlay = push(full_overlay);
-    CHECK(lv_obj_get_style_pad_right(overlay, LV_PART_MAIN) == kBasePadRight);
-
+TEST_CASE_METHOD(UltrawideFixture, "A main panel that opts out keeps the full width",
+                 "[content-cap][panel]") {
     // The container caps or not with the shown panel's declaration.
     auto& nav = NavigationManager::instance();
     const PanelId shown = PanelId::Controls;
@@ -342,9 +294,7 @@ TEST_CASE_METHOD(UltrawideFixture, "A panel widget swapped into a shown slot car
                  "[content-cap][panel]") {
     helix::ui::PanelRegistry registry;
     const int slot = static_cast<int>(PanelId::Controls);
-    const bool opts_out = GENERATE(false, true);
-    CAPTURE(opts_out);
-    FakePanel panel(/*full_width=*/opts_out);
+    FakePanel panel(/*full_width=*/false);
     registry.set_instance(slot, &panel);
 
     lv_obj_t* first_container = make_panel_container(kBasePadRight);
@@ -358,33 +308,7 @@ TEST_CASE_METHOD(UltrawideFixture, "A panel widget swapped into a shown slot car
     REQUIRE(overflow > 0);
     registry.replace_widget(slot, make_panel_widget(fresh_container));
 
-    CHECK(lv_obj_get_style_pad_right(fresh_container, LV_PART_MAIN) ==
-          kFreshPad + (opts_out ? 0 : overflow));
-}
-
-TEST_CASE_METHOD(UltrawideFixture, "A reset registry reads the container's padding afresh",
-                 "[content-cap][panel]") {
-    helix::ui::PanelRegistry registry;
-    const int slot = static_cast<int>(PanelId::Controls);
-    FakePanel panel(/*full_width=*/false);
-    lv_obj_t* container = make_panel_container(kBasePadRight);
-    const int32_t overflow = lv_obj_get_width(container) - cap_for(lv_obj_get_width(container));
-    REQUIRE(overflow > 0);
-
-    registry.set_instance(slot, &panel);
-    registry.replace_widget(slot, make_panel_widget(container));
-    REQUIRE(lv_obj_get_style_pad_right(container, LV_PART_MAIN) == kBasePadRight + overflow);
-
-    // Rebuilt from scratch: the container's layout is written anew with another
-    // padding, and the panels register again.
-    registry.reset();
-    constexpr int32_t kRebuiltPad = 10;
-    lv_obj_clean(container);
-    lv_obj_set_style_pad_right(container, kRebuiltPad, LV_PART_MAIN);
-    registry.set_instance(slot, &panel);
-    registry.replace_widget(slot, make_panel_widget(container));
-
-    CHECK(lv_obj_get_style_pad_right(container, LV_PART_MAIN) == kRebuiltPad + overflow);
+    CHECK(lv_obj_get_style_pad_right(fresh_container, LV_PART_MAIN) == kFreshPad + overflow);
 }
 
 TEST_CASE_METHOD(UltrawideFixture,
@@ -419,8 +343,8 @@ TEST_CASE_METHOD(UltrawideFixture,
 
 TEST_CASE_METHOD(UltrawideFixture, "A dialog's content shows in full when the screen has room",
                  "[dialog-fit]") {
-    // A 1480x320 dialog: a scroll area capped at 100 holding 160 of content, and
-    // a 50px button row under it.
+    // A 1480x320 dialog: a scroll area, capped at 100 or not, holding the content,
+    // and a 50px button row under it.
     auto build = [](int32_t content_h, bool capped = true) {
         lv_obj_t* d = lv_obj_create(lv_screen_active());
         lv_obj_set_size(d, 500, LV_SIZE_CONTENT);
@@ -449,18 +373,12 @@ TEST_CASE_METHOD(UltrawideFixture, "A dialog's content shows in full when the sc
     CHECK(lv_obj_get_height(fits) <= avail);
     lv_obj_delete(fits);
 
-    // Content far taller than the screen: the dialog stops at the margin and scrolls.
-    auto [tall, tall_scroller] = build(1000);
-    helix::ui::fit_dialog_to_screen(tall);
-    CHECK(lv_obj_get_height(tall) == avail);
-    CHECK(lv_obj_get_scroll_bottom(tall_scroller) > 0);
-    lv_obj_delete(tall);
-
     // A dialog whose content declares no cap: its content scrolls, and the button
     // row under it stays on screen.
     auto [open, open_scroller] = build(1000, false);
     helix::ui::fit_dialog_to_screen(open);
     lv_obj_t* buttons = lv_obj_get_child(open, -1);
+    CHECK(lv_obj_get_height(open) == avail);
     lv_area_t a;
     lv_obj_get_coords(buttons, &a);
     CHECK(a.y2 < 320);

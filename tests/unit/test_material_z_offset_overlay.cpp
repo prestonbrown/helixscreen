@@ -71,35 +71,27 @@ struct MaterialSetupFixture : public LVGLUITestFixture {
 TEST_CASE_METHOD(MaterialSetupFixture, "material Z offset setup: each step shows until it is done",
                  "[material_zoffset][material_setup][pa_mutation]") {
     REQUIRE(root_ != nullptr);
-
-    // Nothing installed: all three steps.
-    set(0, 1, 1);
-    CHECK(shown("group_setup"));
-    CHECK(shown("step_install"));
-    CHECK(shown("step_print_start"));
-    CHECK(shown("step_slicer"));
-
-    // The macros are in, PRINT_START does not call them yet: the group stays.
-    set(2, 1, 1);
-    CHECK(shown("group_setup"));
-    CHECK_FALSE(shown("step_install"));
-    CHECK(shown("step_print_start"));
-    CHECK(shown("step_slicer"));
-
-    // PRINT_START calls the helper; the slicer step is still to do.
-    set(2, 0, 1);
-    CHECK(shown("group_setup"));
-    CHECK_FALSE(shown("step_print_start"));
-    CHECK(shown("step_slicer"));
-
-    // The owner said the slicer passes the material, PRINT_START does not
-    // call the helper yet.
-    set(2, 1, 0);
-    CHECK(shown("group_setup"));
-    CHECK(shown("step_print_start"));
-    CHECK_FALSE(shown("step_slicer"));
-
-    // Every step done: the group goes.
-    set(2, 0, 0);
-    CHECK_FALSE(shown("group_setup"));
+    struct Row {
+        const char* name;
+        int status, print_start, slicer;              // what set() takes
+        bool group, install, start_step, slicer_step; // what shows
+    };
+    const Row rows[] = {
+        {"nothing installed", 0, 1, 1, true, true, true, true},
+        {"macros in, PRINT_START does not call them", 2, 1, 1, true, false, true, true},
+        {"PRINT_START calls the helper", 2, 0, 1, true, false, false, true},
+        {"the owner said the slicer passes the material", 2, 1, 0, true, false, true, false},
+        {"every step done", 2, 0, 0, false, false, false, false},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        set(r.status, r.print_start, r.slicer);
+        CHECK(shown("group_setup") == r.group);
+        // With the group gone, its steps are not on screen whatever their own flags say.
+        if (r.group) {
+            CHECK(shown("step_install") == r.install);
+            CHECK(shown("step_print_start") == r.start_step);
+            CHECK(shown("step_slicer") == r.slicer_step);
+        }
+    }
 }

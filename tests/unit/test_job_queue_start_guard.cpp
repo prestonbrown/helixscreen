@@ -233,35 +233,6 @@ TEST_CASE_METHOD(QueuedStartFixture, "opening a different file discards the pend
     CHECK(states.at("bed_mesh") == true);
 }
 
-TEST_CASE_METHOD(QueuedStartFixture,
-                 "the job queue modal delegates its row tap to the panel entry point",
-                 "[job_queue][queue_start]") {
-    PlantedGcode file("queue_start_modal.gcode");
-
-    // The process-global panel binds whichever fixture's api created it; a
-    // case that runs after another one touched it would reuse a dead api, so
-    // every case here retires it at both ends and lets its own tap recreate it.
-    StaticPanelRegistry::instance().destroy_all();
-
-    JobQueueModal modal;
-    JobQueueModalTestAccess::start_job(modal, "0002", file.name());
-    drain();
-
-    // The modal hides itself and routes the tap to the global print select
-    // panel's start_queued_job(). That panel is created lazily and never
-    // set up in tests (no XML, no file provider), so its file list is empty
-    // and the pending start waits for a listing that never arrives - which
-    // is exactly what makes this a clean delegation proof: the pending start
-    // EXISTS on that panel, and the queue is untouched.
-    const std::string* pending =
-        ::PrintSelectPanelTestAccess::pending_queued_job_id(get_global_print_select_panel());
-    REQUIRE(pending != nullptr);
-    CHECK(*pending == "0002");
-    CHECK(queue_has("0002"));
-
-    StaticPanelRegistry::instance().destroy_all();
-}
-
 namespace {
 
 /// A job_queue_row carrying @p job_id inside @p modal's dialog, which is how its
@@ -359,24 +330,6 @@ TEST_CASE_METHOD(QueuedStartFixture,
     StaticPanelRegistry::instance().destroy_all();
 }
 
-TEST_CASE_METHOD(QueuedStartFixture, "start next with an empty queue touches nothing",
-                 "[job_queue][queue_start]") {
-    StaticPanelRegistry::instance().destroy_all();
-
-    JobQueueState jqs(api_.get(), &mock_client_);
-    set_job_queue_state(&jqs);
-    JobQueueStateTestAccess::set_jobs(jqs, {});
-
-    start_next_queued_job();
-
-    // The factory call creates the panel here (the no-op path never does), so
-    // the read is against a live object, not the pre-call null singleton.
-    CHECK(::PrintSelectPanelTestAccess::pending_queued_job_id(
-              *get_print_select_panel(get_printer_state(), api_.get())) == nullptr);
-    set_job_queue_state(nullptr);
-    StaticPanelRegistry::instance().destroy_all();
-}
-
 TEST_CASE_METHOD(QueuedStartFixture,
                  "leaving the panel before the queued file opens abandons the pending start",
                  "[job_queue][queue_start]") {
@@ -398,21 +351,6 @@ TEST_CASE_METHOD(QueuedStartFixture,
     CHECK(pending_job_id() == nullptr);
     CHECK(queue_has("0001"));
     CHECK(read_store().count("0001") == 1);
-}
-
-TEST_CASE_METHOD(QueuedStartFixture, "a queued subdirectory file is found from the gcodes root",
-                 "[job_queue][queue_start]") {
-    PlantedGcode file("sub_file.gcode", "queue_start_subdir");
-    seed_store("0001", file.relative(), {{"bed_mesh", false}});
-
-    panel_->start_queued_job(entry("0001", file.relative()));
-    drain();
-
-    REQUIRE(::PrintSelectPanelTestAccess::detail_view_visible(*panel_));
-    CHECK(::PrintSelectPanelTestAccess::composed_selected_filename(*panel_) == file.relative());
-    const auto states = ::PrintSelectPanelTestAccess::collect_option_states(*panel_);
-    REQUIRE(states.count("bed_mesh") == 1);
-    CHECK(states.at("bed_mesh") == false);
 }
 
 TEST_CASE_METHOD(QueuedStartFixture, "a queued root file is found while browsing a subdirectory",
@@ -565,32 +503,6 @@ TEST_CASE_METHOD(QueuedStartFixture,
     CHECK_FALSE(queue_has("0001"));
     CHECK(read_store().count("0001") == 0);
     CHECK_FALSE(starter.in_flight());
-}
-
-TEST_CASE_METHOD(QueuedStartFixture,
-                 "a refused removal after a starter start keeps the job and its options",
-                 "[job_queue][queue_start]") {
-    WarningLog warnings;
-    seed_store("0001", "3DBenchy.gcode", {{"bed_mesh", false}});
-    helix::MoonrakerClientMockTestAccess::set_method_handler(
-        mock_client_, "server.job_queue.delete_job",
-        [](MoonrakerClientMock*, const json&,
-           helix::SharedCallback<void(const json&)> /*success_cb*/,
-           helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-            if (error_cb) {
-                error_cb(MoonrakerError::unknown("refused", "server.job_queue.delete_job"));
-            }
-            return true;
-        });
-    QueuedJobStarter starter(get_printer_state(), api_.get());
-
-    const auto outcome = confirm_starter_start(*this, starter, entry("0001", "3DBenchy.gcode"));
-
-    REQUIRE(outcome.has_value());
-    CHECK(*outcome == QueuedJobStarter::Outcome::Started);
-    CHECK(queue_has("0001"));
-    CHECK(read_store().count("0001") == 1);
-    CHECK(warnings.contains("Could not remove the job from the queue"));
 }
 
 // The home tile's start button

@@ -72,6 +72,8 @@ class ConnectionDotFixture : public XMLTestFixture {
 TEST_CASE_METHOD(ConnectionDotFixture,
                  "Printers list: only the connected printer's row has a dot, in its live color",
                  "[multi-printer][printer_list]") {
+    // A printer added by address has no name until it connects.
+    helix::ConfigTestAccess::data(*cfg_)["printers"]["printer-2"]["moonraker_host"] = "10.0.0.9";
     helix::ui::PrinterListOverlay overlay;
     lv_obj_t* root = overlay.create(test_screen());
     REQUIRE(root != nullptr);
@@ -82,7 +84,7 @@ TEST_CASE_METHOD(ConnectionDotFixture,
     CHECK_FALSE(lv_obj_is_hidden(alpha_dot));
     CHECK(lv_obj_is_hidden(dot_of(root, "beta")));
 
-    // The active row alone shows its check; with two printers both offer Delete.
+    // The active row alone shows its check; with several printers each offers Delete.
     auto part_hidden = [&](const char* printer_id, const char* name) {
         lv_obj_t* part = lv_obj_find_by_name(lv_obj_find_by_name(root, printer_id), name);
         REQUIRE(part != nullptr);
@@ -92,9 +94,14 @@ TEST_CASE_METHOD(ConnectionDotFixture,
     CHECK(part_hidden("beta", "active_check"));
     CHECK_FALSE(part_hidden("alpha", "delete_btn"));
     CHECK_FALSE(part_hidden("beta", "delete_btn"));
-    lv_obj_t* beta_name = lv_obj_find_by_name(lv_obj_find_by_name(root, "beta"), "printer_name");
-    REQUIRE(beta_name != nullptr);
-    CHECK(std::string(lv_label_get_text(beta_name)) == "Beta");
+    const auto name_of = [&](const char* printer_id) {
+        lv_obj_t* row = lv_obj_find_by_name(root, printer_id);
+        lv_obj_t* name = lv_obj_find_by_name(row, "printer_name");
+        REQUIRE(name != nullptr);
+        return std::string(lv_label_get_text(name));
+    };
+    CHECK(name_of("beta") == "Beta");
+    CHECK(name_of("printer-2") == "10.0.0.9"); // its host, never its id
 
     lv_subject_t* state =
         get_printer_state().network_state().get_printer_connection_state_subject();
@@ -107,23 +114,6 @@ TEST_CASE_METHOD(ConnectionDotFixture,
     helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(lv_color_eq(lv_obj_get_style_bg_color(alpha_dot, LV_PART_MAIN),
                       helix::ui::connection_dot_color(2)));
-}
-
-TEST_CASE_METHOD(ConnectionDotFixture,
-                 "Printers list: a printer not yet identified shows its host, not its id",
-                 "[multi-printer][printer_list]") {
-    helix::ConfigTestAccess::data(*cfg_)["printers"]["printer-2"]["moonraker_host"] = "10.0.0.9";
-    helix::ui::PrinterListOverlay overlay;
-    lv_obj_t* root = overlay.create(test_screen());
-    REQUIRE(root != nullptr);
-    overlay.on_activate();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    lv_obj_t* row = lv_obj_find_by_name(root, "printer-2");
-    REQUIRE(row != nullptr);
-    lv_obj_t* name = lv_obj_find_by_name(row, "printer_name");
-    REQUIRE(name != nullptr);
-    CHECK(std::string(lv_label_get_text(name)) == "10.0.0.9");
 }
 
 // A repopulation clears and rebuilds the rows inside the overlay's own call; queued

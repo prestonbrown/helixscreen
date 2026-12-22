@@ -23,104 +23,107 @@ const LedStripInfo SB = dev("neopixel sb_leds", LedBackendType::NATIVE);
 
 } // namespace
 
-TEST_CASE("resolve_chamber_light: every spelling matches", "[led][devices]") {
-    CHECK(resolve_chamber_light({SB, dev("neopixel chamber_light", LedBackendType::NATIVE)},
-                                "fb") == "neopixel chamber_light");
-    CHECK(resolve_chamber_light({SB, dev("led chamber_LED", LedBackendType::NATIVE)}, "fb") ==
-          "led chamber_LED");
-    CHECK(resolve_chamber_light({SB, dev("neopixel case_light", LedBackendType::NATIVE)}, "fb") ==
-          "neopixel case_light");
-    CHECK(resolve_chamber_light({SB, dev("output_pin caselight", LedBackendType::OUTPUT_PIN)},
-                                "fb") == "output_pin caselight");
-}
-
-TEST_CASE("resolve_chamber_light: a plural name is the same light", "[led][devices]") {
-    const LedStripInfo corners = dev("neopixel Turtle_Corner_Indicators", LedBackendType::NATIVE);
-    CHECK(resolve_chamber_light({corners, SB, dev("neopixel case_lights", LedBackendType::NATIVE)},
-                                "fb") == "neopixel case_lights");
-    CHECK(resolve_chamber_light({dev("neopixel chamber_lights", LedBackendType::NATIVE)}, "fb") ==
-          "neopixel chamber_lights");
-    CHECK(resolve_chamber_light({dev("led chamber_LEDs", LedBackendType::NATIVE)}, "fb") ==
-          "led chamber_LEDs");
-    CHECK(resolve_chamber_light({dev("output_pin caselights", LedBackendType::OUTPUT_PIN)}, "fb") ==
-          "output_pin caselights");
-}
-
-TEST_CASE("resolve_chamber_light: case does not matter", "[led][devices]") {
-    CHECK(resolve_chamber_light({dev("neopixel Chamber_Light", LedBackendType::NATIVE)}, "fb") ==
-          "neopixel Chamber_Light");
-    CHECK(resolve_chamber_light({dev("led CASELIGHT", LedBackendType::NATIVE)}, "fb") ==
-          "led CASELIGHT");
-}
-
-TEST_CASE("resolve_chamber_light: spelling order is preference order", "[led][devices]") {
-    const std::vector<LedStripInfo> both = {dev("led caselight", LedBackendType::NATIVE),
-                                            dev("neopixel chamber_light", LedBackendType::NATIVE)};
-    CHECK(resolve_chamber_light(both, "fb") == "neopixel chamber_light");
-}
-
-TEST_CASE("resolve_chamber_light: only whole object names are chamber spellings",
-          "[led][devices]") {
-    // chamber_light_bar names a light by its words, so the exact spelling still wins.
-    CHECK(resolve_chamber_light({dev("neopixel chamber_light_bar", LedBackendType::NATIVE),
-                                 dev("led case_light", LedBackendType::NATIVE)},
-                                "fb") == "led case_light");
-    CHECK(resolve_chamber_light({dev("neopixel my_caselight", LedBackendType::NATIVE)}, "fb") ==
-          "fb");
-}
-
-TEST_CASE("resolve_chamber_light: a light named by its words beats a status strip",
-          "[led][devices][2244]") {
-    CHECK(resolve_chamber_light({SB, dev("led Frame_Light", LedBackendType::NATIVE)},
-                                "neopixel sb_leds") == "led Frame_Light");
-    CHECK(
-        resolve_chamber_light({SB, dev("output_pin enclosure-lights", LedBackendType::OUTPUT_PIN)},
-                              "fb") == "output_pin enclosure-lights");
-    // WLED and macro devices are not Klipper objects for this tier either.
-    CHECK(resolve_chamber_light({SB, dev("frame_light", LedBackendType::WLED)}, "fb") == "fb");
-}
-
-TEST_CASE("resolve_chamber_light: the user's auto-state choice before the first strip",
-          "[led][devices][2244]") {
-    const LedStripInfo bar = dev("neopixel bar", LedBackendType::NATIVE);
-    CHECK(resolve_chamber_light({SB, bar}, "neopixel sb_leds", {"neopixel gone", "neopixel bar"}) ==
-          "neopixel bar");
-    // A named light still outranks it.
-    CHECK(resolve_chamber_light({SB, bar, dev("led Frame_Light", LedBackendType::NATIVE)}, "fb",
-                                {"neopixel bar"}) == "led Frame_Light");
-    CHECK(resolve_chamber_light({SB, bar}, "fb", {"neopixel gone"}) == "fb");
-}
-
-TEST_CASE("resolve_chamber_light: macros and WLED are not Klipper objects", "[led][devices]") {
-    CHECK(resolve_chamber_light({dev("macro:chamber_light", LedBackendType::MACRO),
-                                 dev("chamber_light", LedBackendType::WLED)},
-                                "fb") == "fb");
-}
-
-TEST_CASE("resolve_chamber_light: fallback, and no devices at all", "[led][devices]") {
-    CHECK(resolve_chamber_light({SB}, "neopixel sb_leds") == "neopixel sb_leds");
-    CHECK(resolve_chamber_light({}, "").empty());
+TEST_CASE("resolve_chamber_light: which device is the chamber light", "[led][devices][2244]") {
+    constexpr auto kKlipper = LedBackendType::NATIVE;
+    const auto pin = [](const char* id) { return dev(id, LedBackendType::OUTPUT_PIN); };
+    const auto neo = [&](const char* id) { return dev(id, kKlipper); };
+    const LedStripInfo bar = neo("neopixel bar");
+    struct Row {
+        const char* name;
+        std::vector<LedStripInfo> devices;
+        const char* fallback;
+        std::vector<std::string> saved; // the user's auto-state choice
+        const char* chamber;
+    };
+    const Row rows[] = {
+        {"chamber_light", {SB, neo("neopixel chamber_light")}, "fb", {}, "neopixel chamber_light"},
+        {"chamber_LED", {SB, neo("led chamber_LED")}, "fb", {}, "led chamber_LED"},
+        {"case_light", {SB, neo("neopixel case_light")}, "fb", {}, "neopixel case_light"},
+        {"caselight pin", {SB, pin("output_pin caselight")}, "fb", {}, "output_pin caselight"},
+        {"plural, over another named light",
+         {neo("neopixel Turtle_Corner_Indicators"), SB, neo("neopixel case_lights")},
+         "fb",
+         {},
+         "neopixel case_lights"},
+        {"chamber_lights", {neo("neopixel chamber_lights")}, "fb", {}, "neopixel chamber_lights"},
+        {"chamber_LEDs", {neo("led chamber_LEDs")}, "fb", {}, "led chamber_LEDs"},
+        {"caselights pin", {pin("output_pin caselights")}, "fb", {}, "output_pin caselights"},
+        {"mixed case", {neo("neopixel Chamber_Light")}, "fb", {}, "neopixel Chamber_Light"},
+        {"upper case", {neo("led CASELIGHT")}, "fb", {}, "led CASELIGHT"},
+        {"spelling order is preference order",
+         {neo("led caselight"), neo("neopixel chamber_light")},
+         "fb",
+         {},
+         "neopixel chamber_light"},
+        {"an exact spelling over a longer name",
+         {neo("neopixel chamber_light_bar"), neo("led case_light")},
+         "fb",
+         {},
+         "led case_light"},
+        {"part of a name is no spelling", {neo("neopixel my_caselight")}, "fb", {}, "fb"},
+        {"a named light over a status strip",
+         {SB, neo("led Frame_Light")},
+         "neopixel sb_leds",
+         {},
+         "led Frame_Light"},
+        {"a named pin",
+         {SB, pin("output_pin enclosure-lights")},
+         "fb",
+         {},
+         "output_pin enclosure-lights"},
+        {"WLED is not named this way",
+         {SB, dev("frame_light", LedBackendType::WLED)},
+         "fb",
+         {},
+         "fb"},
+        {"saved choice before the first strip",
+         {SB, bar},
+         "neopixel sb_leds",
+         {"neopixel gone", "neopixel bar"},
+         "neopixel bar"},
+        {"a named light over the saved choice",
+         {SB, bar, neo("led Frame_Light")},
+         "fb",
+         {"neopixel bar"},
+         "led Frame_Light"},
+        {"a saved choice that is gone", {SB, bar}, "fb", {"neopixel gone"}, "fb"},
+        {"macros and WLED are not Klipper objects",
+         {dev("macro:chamber_light", LedBackendType::MACRO),
+          dev("chamber_light", LedBackendType::WLED)},
+         "fb",
+         {},
+         "fb"},
+        {"fallback", {SB}, "neopixel sb_leds", {}, "neopixel sb_leds"},
+        {"no devices", {}, "", {}, ""},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(resolve_chamber_light(row.devices, row.fallback, row.saved) == row.chamber);
+    }
 }
 
 TEST_CASE("resolve_light_targets: each key shape", "[led][devices]") {
     const std::vector<std::string> sw = {"neopixel a", "neopixel b", "macro:Lamp"};
-    CHECK(resolve_light_targets("", sw, "neopixel a") == std::vector<std::string>{"neopixel a"});
-    CHECK(resolve_light_targets(kLightButtonAll, sw, "neopixel a") == sw);
-    CHECK(resolve_light_targets("macro:Lamp", sw, "neopixel a") ==
-          std::vector<std::string>{"macro:Lamp"});
-}
-
-TEST_CASE("resolve_light_targets: an unknown id falls back to the chamber light",
-          "[led][devices]") {
-    const std::vector<std::string> sw = {"neopixel a"};
-    CHECK(resolve_light_targets("neopixel gone", sw, "neopixel a") ==
-          std::vector<std::string>{"neopixel a"});
-}
-
-TEST_CASE("resolve_light_targets: nothing to drive", "[led][devices]") {
-    CHECK(resolve_light_targets("", {}, "").empty());
-    CHECK(resolve_light_targets(kLightButtonAll, {}, "").empty());
-    CHECK(resolve_light_targets("neopixel gone", {}, "").empty());
+    struct Row {
+        const char* name;
+        std::string key;
+        std::vector<std::string> switchable;
+        const char* chamber;
+        std::vector<std::string> targets;
+    };
+    const Row rows[] = {
+        {"unset", "", sw, "neopixel a", {"neopixel a"}},
+        {"all", kLightButtonAll, sw, "neopixel a", sw},
+        {"one id", "macro:Lamp", sw, "neopixel a", {"macro:Lamp"}},
+        {"an unknown id", "neopixel gone", sw, "neopixel a", {"neopixel a"}},
+        {"unset, nothing to drive", "", {}, "", {}},
+        {"all, nothing to drive", kLightButtonAll, {}, "", {}},
+        {"unknown, nothing to drive", "neopixel gone", {}, "", {}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(resolve_light_targets(row.key, row.switchable, row.chamber) == row.targets);
+    }
 }
 
 TEST_CASE("union_light_targets: union in first-seen order, chamber when no buttons",
@@ -133,49 +136,61 @@ TEST_CASE("union_light_targets: union in first-seen order, chamber when no butto
           std::vector<std::string>{"neopixel b", "neopixel a", "neopixel c"});
 }
 
-TEST_CASE("next_power_on: any on turns everything off", "[led][devices]") {
-    CHECK_FALSE(next_power_on({PowerState::Off, PowerState::On}, false));
-    CHECK_FALSE(next_power_on({PowerState::Unknown, PowerState::On}, false));
+TEST_CASE("next_power_on: any on turns off, else known off turns on, else alternate",
+          "[led][devices]") {
+    struct Row {
+        const char* name;
+        std::vector<PowerState> states;
+        bool last_sent_on;
+        bool next;
+    };
+    const Row rows[] = {
+        {"off and on", {PowerState::Off, PowerState::On}, false, false},
+        {"unknown and on", {PowerState::Unknown, PowerState::On}, false, false},
+        {"off and unknown", {PowerState::Off, PowerState::Unknown}, true, true},
+        {"off", {PowerState::Off}, true, true},
+        {"unreadable, last sent off", {PowerState::Unknown}, false, true},
+        {"unreadable, last sent on", {PowerState::Unknown, PowerState::Unknown}, true, false},
+        {"nothing", {}, false, true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(next_power_on(row.states, row.last_sent_on) == row.next);
+    }
 }
 
-TEST_CASE("next_power_on: known off with none on turns on", "[led][devices]") {
-    CHECK(next_power_on({PowerState::Off, PowerState::Unknown}, true));
-    CHECK(next_power_on({PowerState::Off}, true));
-}
-
-TEST_CASE("next_power_on: unreadable state alternates on what was last sent", "[led][devices]") {
-    CHECK(next_power_on({PowerState::Unknown}, false));
-    CHECK_FALSE(next_power_on({PowerState::Unknown, PowerState::Unknown}, true));
-    CHECK(next_power_on({}, false));
-}
-
-TEST_CASE("plan_selection_migration: one device", "[led][migration]") {
-    const auto m = plan_selection_migration({"neopixel a"}, {"neopixel a", "neopixel b"});
-    CHECK(m.light_button == "neopixel a");
-    CHECK(m.auto_state_strips == std::vector<std::string>{"neopixel a"});
-}
-
-TEST_CASE("plan_selection_migration: every switchable device", "[led][migration]") {
-    const auto m =
-        plan_selection_migration({"neopixel b", "neopixel a"}, {"neopixel a", "neopixel b"});
-    CHECK(m.light_button == kLightButtonAll);
-    CHECK(m.auto_state_strips == std::vector<std::string>{"neopixel b", "neopixel a"});
-}
-
-TEST_CASE("plan_selection_migration: an undiscovered extra id still means every device",
-          "[led][migration]") {
-    const auto m = plan_selection_migration({"neopixel a", "printer_led"}, {"neopixel a"});
-    CHECK(m.light_button == kLightButtonAll);
-}
-
-TEST_CASE("plan_selection_migration: anything else goes to auto-state only", "[led][migration]") {
-    const auto m = plan_selection_migration({"neopixel a", "neopixel b"},
-                                            {"neopixel a", "neopixel b", "neopixel c"});
-    CHECK(m.light_button.empty());
-    CHECK(m.auto_state_strips == std::vector<std::string>{"neopixel a", "neopixel b"});
-}
-
-TEST_CASE("plan_selection_migration: nothing selected", "[led][migration]") {
+TEST_CASE("plan_selection_migration: where a saved selection goes", "[led][migration]") {
+    struct Row {
+        const char* name;
+        std::vector<std::string> selected;
+        std::vector<std::string> switchable;
+        std::string light_button;
+        std::vector<std::string> auto_state;
+    };
+    const Row rows[] = {
+        {"one device", {"neopixel a"}, {"neopixel a", "neopixel b"}, "neopixel a", {"neopixel a"}},
+        {"every switchable device",
+         {"neopixel b", "neopixel a"},
+         {"neopixel a", "neopixel b"},
+         kLightButtonAll,
+         {"neopixel b", "neopixel a"}},
+        {"an undiscovered extra id still means every device",
+         {"neopixel a", "printer_led"},
+         {"neopixel a"},
+         kLightButtonAll,
+         {"neopixel a", "printer_led"}},
+        {"anything else goes to auto-state only",
+         {"neopixel a", "neopixel b"},
+         {"neopixel a", "neopixel b", "neopixel c"},
+         "",
+         {"neopixel a", "neopixel b"}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto m = plan_selection_migration(row.selected, row.switchable);
+        CHECK(m.light_button == row.light_button);
+        CHECK(m.auto_state_strips == row.auto_state);
+    }
     CHECK(plan_selection_migration({}, {"neopixel a"}) == SelectionMigration{});
 }
 

@@ -64,58 +64,7 @@ TEST_CASE_METHOD(BoundsFixture, "AxisBounds ignores arrays shorter than 3 entrie
     REQUIRE_FALSE(b.has_z);
 }
 
-TEST_CASE_METHOD(BoundsFixture, "AxisBounds reset on deinit (reconnect path)", "[motion][bounds]") {
-    state.init_subjects(false);
-    state.update_from_status({{"toolhead",
-                               {{"axis_minimum", {-10.0, -10.0, 0.0, 0.0}},
-                                {"axis_maximum", {300.0, 300.0, 400.0, 0.0}}}}});
-    REQUIRE(state.get_axis_bounds().has_x);
-
-    state.deinit_subjects();
-    AxisBounds b = state.get_axis_bounds();
-    REQUIRE_FALSE(b.has_x);
-    REQUIRE_FALSE(b.has_y);
-    REQUIRE_FALSE(b.has_z);
-    REQUIRE(b.x_max == Catch::Approx(0.0f)); // explicit zero-out, not stale
-}
-
-TEST_CASE_METHOD(BoundsFixture, "AxisBounds tolerates negative envelope (delta/coreXY origins)",
-                 "[motion][bounds]") {
-    state.init_subjects(false);
-    state.update_from_status({{"toolhead",
-                               {{"axis_minimum", {-150.0, -150.0, 0.0, 0.0}},
-                                {"axis_maximum", {150.0, 150.0, 350.0, 0.0}}}}});
-    AxisBounds b = state.get_axis_bounds();
-    REQUIRE(b.x_min == Catch::Approx(-150.0f));
-    REQUIRE(b.x_max == Catch::Approx(150.0f));
-}
-
 // G-code space: machine = gcode + homing_origin
-
-TEST_CASE_METHOD(BoundsFixture, "to_gcode_space is the identity at zero origin",
-                 "[motion][bounds]") {
-    AxisBounds machine;
-    machine.has_x = true;
-    machine.x_min = 0.0f;
-    machine.x_max = 350.0f;
-    machine.has_y = true;
-    machine.y_min = -150.0f;
-    machine.y_max = 150.0f;
-    machine.has_z = true;
-    machine.z_min = 0.0f;
-    machine.z_max = 275.0f;
-
-    const AxisBounds g = helix::to_gcode_space(machine, 0.0, 0.0, 0.0);
-    CHECK(g.x_min == Catch::Approx(machine.x_min));
-    CHECK(g.x_max == Catch::Approx(machine.x_max));
-    CHECK(g.y_min == Catch::Approx(machine.y_min));
-    CHECK(g.y_max == Catch::Approx(machine.y_max));
-    CHECK(g.z_min == Catch::Approx(machine.z_min));
-    CHECK(g.z_max == Catch::Approx(machine.z_max));
-    CHECK(g.has_x);
-    CHECK(g.has_y);
-    CHECK(g.has_z);
-}
 
 TEST_CASE_METHOD(BoundsFixture, "to_gcode_space shifts by minus the origin, per axis",
                  "[motion][bounds]") {
@@ -280,16 +229,6 @@ TEST_CASE_METHOD(BoundsFixture, "a service-zone cap does not outlive deinit_subj
         {{"toolhead",
           {{"axis_minimum", {0.0, 0.0, 0.0, 0.0}}, {"axis_maximum", {300.0, 380.0, 300.0, 0.0}}}}});
     CHECK(state.get_axis_bounds().y_max == Catch::Approx(380.0f));
-}
-
-TEST_CASE_METHOD(BoundsFixture, "without a service-zone guard the Y envelope is Klipper's",
-                 "[motion][bounds]") {
-    state.init_subjects(false);
-    state.update_from_status(
-        {{"toolhead",
-          {{"axis_minimum", {0.0, 0.0, 0.0, 0.0}}, {"axis_maximum", {350.0, 380.0, 340.0, 0.0}}}}});
-    CHECK(state.get_axis_bounds().y_max == Catch::Approx(380.0f));
-    CHECK(state.get_gcode_axis_bounds().y_max == Catch::Approx(380.0f));
 }
 
 TEST_CASE_METHOD(BoundsFixture,

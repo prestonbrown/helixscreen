@@ -33,80 +33,80 @@ constexpr auto ANY = MacroLedType::TOGGLE; // ignored unless the device is a mac
 
 } // namespace
 
-TEST_CASE("page: Klipper LED, RGBW", "[led][page]") {
-    CHECK(
-        classify_device_page(native(true, true), ANY, true) ==
-        DevicePage{LampControl::PowerAndBrightness, WhiteMode::WChannel, true, ListKind::Effects});
-    CHECK(classify_device_page(native(true, true), ANY, false) ==
-          DevicePage{LampControl::PowerAndBrightness, WhiteMode::WChannel, true, ListKind::None});
-}
-
-TEST_CASE("page: Klipper LED, RGB", "[led][page]") {
-    CHECK(classify_device_page(native(true, false), ANY, true) ==
-          DevicePage{LampControl::PowerAndBrightness, WhiteMode::Mixed, true, ListKind::Effects});
-    CHECK(classify_device_page(native(true, false), ANY, false) ==
-          DevicePage{LampControl::PowerAndBrightness, WhiteMode::Mixed, true, ListKind::None});
-}
-
-TEST_CASE("page: Klipper LED, single channel", "[led][page]") {
-    CHECK(
-        classify_device_page(native(false, false), ANY, false) ==
-        DevicePage{LampControl::PowerAndBrightness, WhiteMode::None, false, ListKind::LevelChips});
-    CHECK(classify_device_page(native(false, false), ANY, true) ==
-          DevicePage{LampControl::PowerAndBrightness, WhiteMode::None, false, ListKind::Effects});
-}
-
-TEST_CASE("page: WLED", "[led][page]") {
-    CHECK(classify_device_page(of(LedBackendType::WLED), ANY, true) ==
-          DevicePage{LampControl::PowerAndBrightness, WhiteMode::None, false, ListKind::None});
-}
-
-TEST_CASE("page: output pin, PWM", "[led][page]") {
-    CHECK(
-        classify_device_page(of(LedBackendType::OUTPUT_PIN, true), ANY, false) ==
-        DevicePage{LampControl::PowerAndBrightness, WhiteMode::None, false, ListKind::LevelChips});
-}
-
-TEST_CASE("page: output pin, on/off", "[led][page]") {
-    CHECK(classify_device_page(of(LedBackendType::OUTPUT_PIN, false), ANY, false) ==
-          DevicePage{LampControl::PowerOnly, WhiteMode::None, false, ListKind::None});
-}
-
-TEST_CASE("page: macro ON_OFF", "[led][page]") {
-    CHECK(classify_device_page(of(LedBackendType::MACRO), MacroLedType::ON_OFF, false) ==
-          DevicePage{LampControl::OnOffButtons, WhiteMode::None, false, ListKind::None});
-}
-
-TEST_CASE("page: macro TOGGLE", "[led][page]") {
-    CHECK(classify_device_page(of(LedBackendType::MACRO), MacroLedType::TOGGLE, false) ==
-          DevicePage{LampControl::ToggleButton, WhiteMode::None, false, ListKind::None});
-}
-
-TEST_CASE("page: macro PRESET", "[led][page]") {
-    CHECK(classify_device_page(of(LedBackendType::MACRO), MacroLedType::PRESET, false) ==
-          DevicePage{LampControl::None, WhiteMode::None, false, ListKind::Presets});
-}
-
-TEST_CASE("page: an effect is not a device", "[led][page]") {
-    CHECK(classify_device_page(of(LedBackendType::LED_EFFECT), ANY, true) == DevicePage{});
-}
-
-TEST_CASE("white_tone: the W channel carries white on RGBW", "[led][page]") {
-    const Rgbw n = white_tone(WhiteTone::Neutral, WhiteMode::WChannel);
-    CHECK(n.w == Catch::Approx(1.0));
-    CHECK(n.r + n.g + n.b == Catch::Approx(0.0));
-    for (auto t : {WhiteTone::Cool, WhiteTone::Warm}) {
-        CHECK(white_tone(t, WhiteMode::WChannel).w == Catch::Approx(1.0));
+TEST_CASE("page: each kind of device gets its own controls", "[led][page]") {
+    constexpr auto kDim = LampControl::PowerAndBrightness;
+    constexpr auto kW = WhiteMode::WChannel;
+    constexpr auto kMixed = WhiteMode::Mixed;
+    constexpr auto kNoWhite = WhiteMode::None;
+    struct Row {
+        const char* name;
+        LedStripInfo device;
+        MacroLedType macro;
+        bool has_effects;
+        DevicePage page;
+    };
+    const Row rows[] = {
+        {"RGBW with effects", native(true, true), ANY, true, {kDim, kW, true, ListKind::Effects}},
+        {"RGBW", native(true, true), ANY, false, {kDim, kW, true, ListKind::None}},
+        {"RGB with effects",
+         native(true, false),
+         ANY,
+         true,
+         {kDim, kMixed, true, ListKind::Effects}},
+        {"RGB", native(true, false), ANY, false, {kDim, kMixed, true, ListKind::None}},
+        {"single channel",
+         native(false, false),
+         ANY,
+         false,
+         {kDim, kNoWhite, false, ListKind::LevelChips}},
+        {"single channel with effects",
+         native(false, false),
+         ANY,
+         true,
+         {kDim, kNoWhite, false, ListKind::Effects}},
+        {"WLED", of(LedBackendType::WLED), ANY, true, {kDim, kNoWhite, false, ListKind::None}},
+        {"PWM output pin",
+         of(LedBackendType::OUTPUT_PIN, true),
+         ANY,
+         false,
+         {kDim, kNoWhite, false, ListKind::LevelChips}},
+        {"on/off output pin",
+         of(LedBackendType::OUTPUT_PIN),
+         ANY,
+         false,
+         {LampControl::PowerOnly, kNoWhite, false, ListKind::None}},
+        {"ON_OFF macro",
+         of(LedBackendType::MACRO),
+         MacroLedType::ON_OFF,
+         false,
+         {LampControl::OnOffButtons, kNoWhite, false, ListKind::None}},
+        {"TOGGLE macro",
+         of(LedBackendType::MACRO),
+         MacroLedType::TOGGLE,
+         false,
+         {LampControl::ToggleButton, kNoWhite, false, ListKind::None}},
+        {"PRESET macro",
+         of(LedBackendType::MACRO),
+         MacroLedType::PRESET,
+         false,
+         {LampControl::None, kNoWhite, false, ListKind::Presets}},
+        {"an effect is not a device", of(LedBackendType::LED_EFFECT), ANY, true, {}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(classify_device_page(row.device, row.macro, row.has_effects) == row.page);
     }
 }
 
-TEST_CASE("white_tone: RGB strips mix white and never touch W", "[led][page]") {
+TEST_CASE("white_tone: W carries white on RGBW, RGB mixes it, cool is bluer than warm",
+          "[led][page]") {
     for (auto t : {WhiteTone::Cool, WhiteTone::Neutral, WhiteTone::Warm}) {
+        CAPTURE(static_cast<int>(t));
+        CHECK(white_tone(t, WhiteMode::WChannel).w == Catch::Approx(1.0));
         CHECK(white_tone(t, WhiteMode::Mixed).w == Catch::Approx(0.0));
     }
-}
-
-TEST_CASE("white_tone: cool is bluer than warm", "[led][page]") {
+    const Rgbw n = white_tone(WhiteTone::Neutral, WhiteMode::WChannel);
+    CHECK(n.r + n.g + n.b == Catch::Approx(0.0));
     for (auto mode : {WhiteMode::WChannel, WhiteMode::Mixed}) {
         const Rgbw cool = white_tone(WhiteTone::Cool, mode);
         const Rgbw warm = white_tone(WhiteTone::Warm, mode);

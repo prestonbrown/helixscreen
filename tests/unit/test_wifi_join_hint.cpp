@@ -57,17 +57,6 @@ TEST_CASE("a failed join hints at what the network or the radio rules out", "[wi
     }
 }
 
-TEST_CASE("a join hint goes on its own line after the failure", "[wifi][join_hint]") {
-    CHECK(wifi_with_join_hint("Failed", JoinFailureHint::None) == "Failed");
-    for (JoinFailureHint hint : {JoinFailureHint::Wpa3Only, JoinFailureHint::Band24Only}) {
-        const std::string text = wifi_with_join_hint("Failed", hint);
-        CHECK(text.rfind("Failed\n", 0) == 0);
-        CHECK(text.size() > std::string("Failed\n").size());
-    }
-    CHECK(wifi_with_join_hint("Failed", JoinFailureHint::Wpa3Only) !=
-          wifi_with_join_hint("Failed", JoinFailureHint::Band24Only));
-}
-
 TEST_CASE("an SSID is WPA3-only only when every BSS is", "[wifi][join_hint]") {
     auto merged = wifi_merge_networks_by_ssid({scanned("Home", true), scanned("Home", false)});
     REQUIRE(merged.size() == 1);

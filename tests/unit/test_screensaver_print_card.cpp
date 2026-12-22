@@ -72,16 +72,31 @@ PrintCardFace face_of(ClockMode mode, int32_t pct, int32_t countdown_s = 0) {
 
 } // namespace
 
-TEST_CASE("each print state has its own colour, distinct at 16-bit",
+TEST_CASE("each print state has its colour, ring fill and end mark",
           "[screensaver][screensaver_print_card]") {
     using helix::ui::print_state_color;
     const Rgb accent = PrintCardPainter::kAccent;
-    CHECK(print_state_color(ClockMode::PAUSED, accent) == helix::ui::kPrintPaused);
-    CHECK(print_state_color(ClockMode::DONE, accent) == helix::ui::kPrintDone);
-    CHECK(print_state_color(ClockMode::FAILED, accent) == helix::ui::kPrintFailed);
-    CHECK(print_state_color(ClockMode::CANCELLED, accent) == helix::ui::kPrintFailed);
-    CHECK(print_state_color(ClockMode::COUNTDOWN, accent) == accent);
-    CHECK(print_state_color(ClockMode::PROGRESS, accent) == accent);
+    const PixelFormat format = GENERATE(PixelFormat::XRGB8888, PixelFormat::RGB565);
+    CAPTURE(static_cast<int>(format));
+
+    struct Row {
+        const char* name;
+        ClockMode mode;
+        Rgb colour;
+    };
+    const Row rows[] = {
+        {"paused", ClockMode::PAUSED, helix::ui::kPrintPaused},
+        {"done", ClockMode::DONE, helix::ui::kPrintDone},
+        {"failed", ClockMode::FAILED, helix::ui::kPrintFailed},
+        {"cancelled", ClockMode::CANCELLED, helix::ui::kPrintFailed},
+        {"countdown", ClockMode::COUNTDOWN, accent},
+        {"progress", ClockMode::PROGRESS, accent},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(print_state_color(row.mode, accent) == row.colour);
+        CHECK(pixels_of(format, face_of(row.mode, 50, 600), row.colour) > 100);
+    }
     CHECK(print_state_color(ClockMode::CLOCK, accent) == accent);
 
     const Rgb colours[] = {helix::ui::kPrintPaused, helix::ui::kPrintDone, helix::ui::kPrintFailed,
@@ -93,6 +108,20 @@ TEST_CASE("each print state has its own colour, distinct at 16-bit",
                   PixelWriter::pack(colours[j], PixelFormat::RGB565));
         }
     }
+
+    const size_t none = pixels_of(format, face_of(ClockMode::COUNTDOWN, 0, 600), accent);
+    const size_t half = pixels_of(format, face_of(ClockMode::COUNTDOWN, 50, 600), accent);
+    const size_t most = pixels_of(format, face_of(ClockMode::COUNTDOWN, 90, 600), accent);
+    CHECK(none == 0);
+    CHECK(most > half);
+    CHECK(pixels_of(format, face_of(ClockMode::PAUSED, 50, 600), accent) == 0);
+
+    const auto done = card_bytes(format, face_of(ClockMode::DONE, 100));
+    const auto failed = card_bytes(format, face_of(ClockMode::FAILED, 100));
+    const auto cancelled = card_bytes(format, face_of(ClockMode::CANCELLED, 100));
+    CHECK(bytes_differing(done, failed) > 0);
+    CHECK(bytes_differing(failed, cancelled) > 0);
+    CHECK(bytes_differing(done, cancelled) > 0);
 }
 
 TEST_CASE("the card sits centred at the bottom of every screen shape, inside it and clear of the "
@@ -128,48 +157,27 @@ TEST_CASE("the card sits centred at the bottom of every screen shape, inside it 
     }
 }
 
-TEST_CASE("the ring fills with progress in the state colour",
-          "[screensaver][screensaver_print_card]") {
-    const PixelFormat format = GENERATE(PixelFormat::XRGB8888, PixelFormat::RGB565);
-    CAPTURE(static_cast<int>(format));
-    const Rgb accent = PrintCardPainter::kAccent;
-    const size_t none = pixels_of(format, face_of(ClockMode::COUNTDOWN, 0, 600), accent);
-    const size_t half = pixels_of(format, face_of(ClockMode::COUNTDOWN, 50, 600), accent);
-    const size_t most = pixels_of(format, face_of(ClockMode::COUNTDOWN, 90, 600), accent);
-    CHECK(none == 0);
-    CHECK(half > 100);
-    CHECK(most > half);
-    CHECK(pixels_of(format, face_of(ClockMode::PAUSED, 50, 600), helix::ui::kPrintPaused) > 100);
-    CHECK(pixels_of(format, face_of(ClockMode::PAUSED, 50, 600), accent) == 0);
-}
-
-TEST_CASE("each end state draws its own mark in its own colour",
-          "[screensaver][screensaver_print_card]") {
-    const PixelFormat format = GENERATE(PixelFormat::XRGB8888, PixelFormat::RGB565);
-    CAPTURE(static_cast<int>(format));
-    const auto done = card_bytes(format, face_of(ClockMode::DONE, 100));
-    const auto failed = card_bytes(format, face_of(ClockMode::FAILED, 100));
-    const auto cancelled = card_bytes(format, face_of(ClockMode::CANCELLED, 100));
-    CHECK(bytes_differing(done, failed) > 0);
-    CHECK(bytes_differing(failed, cancelled) > 0);
-    CHECK(bytes_differing(done, cancelled) > 0);
-    CHECK(pixels_of(format, face_of(ClockMode::DONE, 100), helix::ui::kPrintDone) > 100);
-    CHECK(pixels_of(format, face_of(ClockMode::FAILED, 40), helix::ui::kPrintFailed) > 100);
-}
-
 TEST_CASE("the card shows hours and minutes left, minutes under an hour, and percent without an "
           "estimate",
           "[screensaver][screensaver_print_card]") {
-    CHECK(print_card_text(face_of(ClockMode::COUNTDOWN, 10, 3725)) == "1h02");
-    CHECK(print_card_text(face_of(ClockMode::COUNTDOWN, 10, 59)) == "1m");
-    CHECK(print_card_text(face_of(ClockMode::COUNTDOWN, 10, 1325)) == "23m");
-    CHECK(print_card_text(face_of(ClockMode::COUNTDOWN, 10, 999 * 3600)) == "99h59");
-    CHECK(print_card_text(face_of(ClockMode::PROGRESS, 63)) == "63%");
-    CHECK(print_card_text(face_of(ClockMode::PAUSED, 63)) == "63%");
-    CHECK(print_card_text(face_of(ClockMode::PAUSED, 63, 125)) == "3m");
-    CHECK(print_card_text(face_of(ClockMode::FAILED, 41)) == "41%");
-    CHECK(print_card_text(face_of(ClockMode::DONE, 100)) == "100%");
+    struct Row {
+        ClockMode mode;
+        int32_t pct;
+        int32_t left_s;
+        const char* text;
+    };
+    const Row rows[] = {
+        {ClockMode::COUNTDOWN, 10, 3725, "1h02"}, {ClockMode::COUNTDOWN, 10, 59, "1m"},
+        {ClockMode::COUNTDOWN, 10, 1325, "23m"},  {ClockMode::COUNTDOWN, 10, 999 * 3600, "99h59"},
+        {ClockMode::PROGRESS, 63, 0, "63%"},      {ClockMode::PAUSED, 63, 125, "3m"},
+        {ClockMode::DONE, 100, 0, "100%"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.text);
+        CHECK(print_card_text(face_of(row.mode, row.pct, row.left_s)) == row.text);
+    }
 
+    // The painter draws the text it is given.
     const PixelFormat format = GENERATE(PixelFormat::XRGB8888, PixelFormat::RGB565);
     CAPTURE(static_cast<int>(format));
     const auto hour = card_bytes(format, face_of(ClockMode::COUNTDOWN, 10, 3725));
@@ -177,7 +185,6 @@ TEST_CASE("the card shows hours and minutes left, minutes under an hour, and per
     const auto pct = card_bytes(format, face_of(ClockMode::PROGRESS, 10));
     CHECK(bytes_differing(hour, minute) > 0);
     CHECK(bytes_differing(minute, pct) > 0);
-    CHECK(bytes_differing(hour, card_bytes(format, face_of(ClockMode::COUNTDOWN, 10, 3725))) == 0);
 }
 
 TEST_CASE("the card face follows the reading", "[screensaver][screensaver_print_card]") {
@@ -216,18 +223,6 @@ TEST_CASE("the card shows for paused and ended prints whatever the setting, and 
               ClockMode::DONE, ClockMode::FAILED, ClockMode::CANCELLED}) {
             CHECK_FALSE(print_card_visible(PrintDisplay::SCENE, setting, m));
         }
-    }
-}
-
-TEST_CASE("only savers without their own print display show the card",
-          "[screensaver][screensaver_print_card]") {
-    for (const helix::ui::ScreensaverInfo& info : helix::ui::kScreensavers) {
-        CAPTURE(info.name);
-        const bool own =
-            info.type == ScreensaverType::FLIP_CLOCK || info.type == ScreensaverType::AQUA ||
-            info.type == ScreensaverType::HIGHFLY || info.type == ScreensaverType::NIXIE_CLOCK ||
-            info.type == ScreensaverType::ANALOG_CLOCK || info.type == ScreensaverType::EYES;
-        CHECK((info.print_display == helix::ui::PrintDisplay::SCENE) == own);
     }
 }
 

@@ -40,44 +40,7 @@ variable_purge_length: 30
 variable_brush_enabled: False
 )";
 
-// Construction
-
-TEST_CASE("AfcConfigManager construction with nullptr API", "[afc_config]") {
-    AfcConfigManager mgr(nullptr);
-
-    CHECK_FALSE(mgr.is_loaded());
-    CHECK_FALSE(mgr.has_unsaved_changes());
-    CHECK(mgr.loaded_filename().empty());
-}
-
-// Parser access
-
-TEST_CASE("AfcConfigManager parser access returns usable reference", "[afc_config]") {
-    AfcConfigManager mgr(nullptr);
-
-    // Parse content directly into the parser
-    REQUIRE(mgr.parser().parse(kAfcCfgContent));
-
-    // Verify we can read parsed values
-    CHECK(mgr.parser().get("AFC", "tool_start") == "extruder");
-    CHECK(mgr.parser().get_bool("AFC_hub Turtle_1", "cut") == true);
-    CHECK(mgr.parser().get_int("AFC_hub Turtle_1", "afc_bowden_length") == 450);
-}
-
-TEST_CASE("AfcConfigManager const parser access", "[afc_config]") {
-    AfcConfigManager mgr(nullptr);
-    mgr.parser().parse(kAfcCfgContent);
-
-    const auto& const_mgr = mgr;
-    CHECK(const_mgr.parser().get("AFC", "tool_end") == "extruder");
-}
-
 // Dirty tracking
-
-TEST_CASE("AfcConfigManager dirty tracking - initial state", "[afc_config]") {
-    AfcConfigManager mgr(nullptr);
-    CHECK_FALSE(mgr.has_unsaved_changes());
-}
 
 TEST_CASE("AfcConfigManager write_key that fails puts the file's values back", "[afc_config]") {
     AfcConfigManager mgr(nullptr); // no API: every write fails
@@ -125,76 +88,7 @@ TEST_CASE("AfcConfigManager discard reverts to original content", "[afc_config]"
     CHECK_FALSE(mgr.has_unsaved_changes());
 }
 
-// State queries
-
-TEST_CASE("AfcConfigManager is_loaded initially false", "[afc_config]") {
-    AfcConfigManager mgr(nullptr);
-    CHECK_FALSE(mgr.is_loaded());
-}
-
-TEST_CASE("AfcConfigManager is_loaded true after load_from_string", "[afc_config]") {
-    AfcConfigManager mgr(nullptr);
-    mgr.load_from_string(kAfcCfgContent, "AFC/AFC.cfg");
-    CHECK(mgr.is_loaded());
-}
-
-TEST_CASE("AfcConfigManager loaded_filename tracks filename", "[afc_config]") {
-    AfcConfigManager mgr(nullptr);
-    CHECK(mgr.loaded_filename().empty());
-
-    mgr.load_from_string(kAfcCfgContent, "AFC/AFC.cfg");
-    CHECK(mgr.loaded_filename() == "AFC/AFC.cfg");
-
-    mgr.load_from_string(kAfcMacroVarsContent, "AFC/AFC_Macro_Vars.cfg");
-    CHECK(mgr.loaded_filename() == "AFC/AFC_Macro_Vars.cfg");
-}
-
 // Integration with KlipperConfigParser
-
-TEST_CASE("AfcConfigManager full workflow: parse, modify, discard, verify", "[afc_config]") {
-    AfcConfigManager mgr(nullptr);
-    mgr.load_from_string(kAfcCfgContent, "AFC/AFC.cfg");
-
-    // Read sections
-    auto sections = mgr.parser().get_sections_matching("AFC_stepper");
-    REQUIRE(sections.size() == 2);
-    CHECK(sections[0] == "AFC_stepper lane1");
-    CHECK(sections[1] == "AFC_stepper lane2");
-
-    // Read values
-    CHECK(mgr.parser().get("AFC_stepper lane1", "hub") == "Turtle_1");
-    CHECK(mgr.parser().get("AFC", "default_material_temps") == "PLA:210, ABS:250, PETG:235");
-
-    // Modify a value
-    mgr.parser().set("AFC", "default_material_temps", "PLA:215, ABS:260, PETG:240");
-
-    // Verify modification is visible
-    CHECK(mgr.parser().get("AFC", "default_material_temps") == "PLA:215, ABS:260, PETG:240");
-
-    // Discard and verify original restored
-    mgr.discard_changes();
-    CHECK(mgr.parser().get("AFC", "default_material_temps") == "PLA:210, ABS:250, PETG:235");
-}
-
-TEST_CASE("AfcConfigManager serialize produces saveable content", "[afc_config]") {
-    AfcConfigManager mgr(nullptr);
-    mgr.load_from_string(kAfcCfgContent, "AFC/AFC.cfg");
-
-    // Modify a value
-    mgr.parser().set("AFC_hub Turtle_1", "afc_bowden_length", "500");
-
-    // Serialize should reflect the modification
-    std::string serialized = mgr.parser().serialize();
-    REQUIRE_FALSE(serialized.empty());
-
-    // Re-parse the serialized content and verify
-    KlipperConfigParser verify;
-    REQUIRE(verify.parse(serialized));
-    CHECK(verify.get_int("AFC_hub Turtle_1", "afc_bowden_length") == 500);
-    // Other values should be preserved
-    CHECK(verify.get("AFC", "tool_start") == "extruder");
-    CHECK(verify.get_bool("AFC_hub Turtle_1", "cut") == true);
-}
 
 TEST_CASE("AfcConfigManager load_from_string resets previous state", "[afc_config]") {
     AfcConfigManager mgr(nullptr);

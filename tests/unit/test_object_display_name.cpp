@@ -31,53 +31,61 @@ constexpr const char* kCyrillic = "\xD0\x9A\xD1\x83\xD0\xB1_1";      // Куб_1
 
 } // namespace
 
-TEST_CASE("font_renders_text accepts text whose every glyph the font has",
+TEST_CASE("font_renders_text needs every glyph, in the font or its fallbacks",
           "[object_display_name][ui_text]") {
-    CHECK(font_renders_text(kFont, "Cube_id_1 copy (2)"));
-    CHECK(font_renders_text(kFont, kCyrillic));
-    CHECK(font_renders_text(kFont, ""));
-    CHECK(font_renders_text(kFont, "two\nlines\t"));
-    CHECK(font_renders_text(nullptr, kCjk));
-}
-
-TEST_CASE("font_renders_text rejects text with any glyph the font lacks",
-          "[object_display_name][ui_text]") {
-    CHECK_FALSE(font_renders_text(kFont, kCjk));
-    CHECK_FALSE(font_renders_text(kFont, kMixed));
-}
-
-TEST_CASE("font_renders_text rejects malformed UTF-8", "[object_display_name][ui_text]") {
-    CHECK_FALSE(font_renders_text(kFont, "Pi\xE8"
-                                         "ce"));       // lead byte with no continuation
-    CHECK_FALSE(font_renders_text(kFont, "Part\x80")); // lone continuation byte
-}
-
-TEST_CASE("font_renders_text follows the font's fallback chain", "[object_display_name][ui_text]") {
-    // A copy whose own glyph table has nothing, falling back to the real font.
+    // A copy whose own glyph table has nothing.
     lv_font_t empty = noto_sans_14;
     empty.get_glyph_dsc = [](const lv_font_t*, lv_font_glyph_dsc_t*, uint32_t, uint32_t) {
         return false;
     };
     empty.fallback = nullptr;
-    CHECK_FALSE(font_renders_text(&empty, "A"));
+    lv_font_t backed = empty;
+    backed.fallback = kFont;
 
-    empty.fallback = kFont;
-    CHECK(font_renders_text(&empty, "A"));
-    CHECK_FALSE(font_renders_text(&empty, kCjk));
+    struct Row {
+        const char* name;
+        const lv_font_t* font;
+        const char* text;
+        bool renders;
+    };
+    const Row rows[] = {
+        {"ascii", kFont, "Cube_id_1 copy (2)", true},
+        {"cyrillic", kFont, kCyrillic, true},
+        {"empty", kFont, "", true},
+        {"controls", kFont, "two\nlines\t", true},
+        {"no font", nullptr, kCjk, true},
+        {"CJK", kFont, kCjk, false},
+        {"partly CJK", kFont, kMixed, false},
+        {"lead byte, no continuation", kFont,
+         "Pi\xE8"
+         "ce",
+         false},
+        {"lone continuation byte", kFont, "Part\x80", false},
+        {"no glyphs, no fallback", &empty, "A", false},
+        {"glyph from the fallback", &backed, "A", true},
+        {"missing from the fallback too", &backed, kCjk, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(font_renders_text(row.font, row.text) == row.renders);
+    }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "object_display_name keeps a name the font draws",
+TEST_CASE_METHOD(LVGLTestFixture, "object_display_name keeps a drawable name, else numbers it",
                  "[object_display_name]") {
-    CHECK(object_display_name("Cube_id_1", 0, kFont) == "Cube_id_1");
-    CHECK(object_display_name(kCyrillic, 4, kFont) == kCyrillic);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "object_display_name numbers a name the font cannot draw",
-                 "[object_display_name]") {
-    CHECK(object_display_name(kCjk, 0, kFont) == "Object 1");
-    CHECK(object_display_name(kMixed, 2, kFont) == "Object 3");
-    CHECK(object_display_name("", 1, kFont) == "Object 2");
-    CHECK(object_display_name(kCjk, -1, kFont) == "Object");
+    struct Row {
+        const char* name;
+        int index;
+        const char* shown;
+    };
+    const Row rows[] = {
+        {"Cube_id_1", 0, "Cube_id_1"}, {kCyrillic, 4, kCyrillic}, {kCjk, 0, "Object 1"},
+        {kMixed, 2, "Object 3"},       {"", 1, "Object 2"},       {kCjk, -1, "Object"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.name, row.index);
+        CHECK(object_display_name(row.name, row.index, kFont) == row.shown);
+    }
 
     ScopedZeroLaneNumbering zero; // printed objects are counted, not numbered positions
     CHECK(object_display_name(kCjk, 0, kFont) == "Object 1");
@@ -89,6 +97,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "object_display_name numbers by position in th
     CHECK(object_display_name(defined, "Cube_id_0", kFont) == "Cube_id_0");
     CHECK(object_display_name(defined, kCjk, kFont) == "Object 2");
     CHECK(object_display_name(defined, kMixed, kFont) == "Object 3");
+    // Klipper upper-cases names; a viewer-cased one still finds its place.
+    CHECK(object_display_name({"CONE_ID_0", "CUBE_\xE7\xAB\x8B\xE6\x96\xB9"}, kMixed, kFont) ==
+          "Object 2");
     CHECK(object_display_name(defined, "\xE6\x9C\xAA\xE7\x9F\xA5", kFont) == "Object"); // 未知
 }
 
@@ -100,11 +111,4 @@ TEST_CASE("defined_object_index matches names case-insensitively, as Klipper sto
     CHECK(defined_object_index(defined, kMixed) == 1);
     CHECK(defined_object_index(defined, "Cylinder") == -1);
     CHECK(defined_object_index({}, "Cone_id_0") == -1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "object_display_name numbers a viewer-cased name Klipper upper-cased",
-                 "[object_display_name]") {
-    const std::vector<std::string> defined = {"CONE_ID_0", "CUBE_\xE7\xAB\x8B\xE6\x96\xB9"};
-    CHECK(object_display_name(defined, kMixed, kFont) == "Object 2");
 }

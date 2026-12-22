@@ -55,30 +55,27 @@ void settle(LVGLTestFixture& fx) {
 
 TEST_CASE_METHOD(LVGLUITestFixture, "a default button hook is an answer, not a dismissal",
                  "[modal][dismiss][on_dismissed]") {
-    CountingModal modal;
-    REQUIRE(modal.show(test_screen()));
-
-    SECTION("ok") {
-        modal.on_ok();
+    struct Button {
+        const char* name;
+        void (CountingModal::*press)();
+    };
+    const Button buttons[] = {
+        {"ok", &CountingModal::on_ok},
+        {"cancel", &CountingModal::on_cancel},
+        {"tertiary", &CountingModal::on_tertiary},
+        {"quaternary", &CountingModal::on_quaternary},
+        {"quinary", &CountingModal::on_quinary},
+        {"senary", &CountingModal::on_senary},
+    };
+    for (const Button& button : buttons) {
+        CAPTURE(button.name);
+        CountingModal modal;
+        REQUIRE(modal.show(test_screen()));
+        (modal.*button.press)();
+        CHECK_FALSE(modal.is_visible());
+        CHECK(modal.dismissed == 0);
+        settle(*this);
     }
-    SECTION("cancel") {
-        modal.on_cancel();
-    }
-    SECTION("tertiary") {
-        modal.on_tertiary();
-    }
-    SECTION("quaternary") {
-        modal.on_quaternary();
-    }
-    SECTION("quinary") {
-        modal.on_quinary();
-    }
-    SECTION("senary") {
-        modal.on_senary();
-    }
-    CHECK_FALSE(modal.is_visible());
-    CHECK(modal.dismissed == 0);
-    settle(*this);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "a close no button answered reports one dismissal",

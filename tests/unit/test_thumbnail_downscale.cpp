@@ -23,7 +23,7 @@ std::vector<uint8_t> solid(int w, int h, uint8_t r, uint8_t g, uint8_t b, uint8_
     return px;
 }
 
-uint16_t colour_at(const std::vector<uint8_t>& out, ThumbnailDims d, int x, int y) {
+uint16_t color_at(const std::vector<uint8_t>& out, ThumbnailDims d, int x, int y) {
     uint16_t c;
     std::memcpy(&c, out.data() + (static_cast<size_t>(y) * d.w + x) * 2, 2);
     return c;
@@ -64,56 +64,44 @@ TEST_CASE("fit_thumbnail keeps aspect inside the box and never upscales",
     CHECK(helix::rgb565a8_size({kBoxW, kBoxH}) == 294060);
 }
 
-TEST_CASE("downscale packs RGB565 then an alpha plane", "[thumbnail][downscale]") {
-    const auto src = solid(4, 4, 255, 0, 0, 255);
-    const ThumbnailDims d{2, 2};
-    std::vector<uint8_t> out(helix::rgb565a8_size(d), 0xAA);
-    helix::downscale_rgba_to_rgb565a8(src.data(), 4, 4, d, out.data());
-    for (int y = 0; y < 2; ++y) {
-        for (int x = 0; x < 2; ++x) {
-            CHECK(colour_at(out, d, x, y) == 0xF800);
-            CHECK(alpha_at(out, d, x, y) == 255);
+TEST_CASE("downscale packs RGB565 and alpha, averaging each box by alpha",
+          "[thumbnail][downscale]") {
+    struct Row {
+        const char* name;
+        int src_w, src_h;
+        std::vector<uint8_t> src;
+        ThumbnailDims out;
+        std::vector<uint16_t> colors; ///< empty: not asserted
+        uint8_t alpha;
+    };
+    // Left half black, right half white.
+    std::vector<uint8_t> halves;
+    for (int i = 0; i < 4 * 2; ++i) {
+        const uint8_t v = i % 4 < 2 ? 0 : 255;
+        halves.insert(halves.end(), {v, v, v, 255});
+    }
+    const Row rows[] = {
+        {"red", 4, 4, solid(4, 4, 255, 0, 0, 255), {2, 2}, {0xF800, 0xF800, 0xF800, 0xF800}, 255},
+        {"green", 2, 2, solid(2, 2, 0, 255, 0, 255), {2, 2}, {0x07E0, 0x07E0, 0x07E0, 0x07E0}, 255},
+        {"blue, half alpha", 2, 2, solid(2, 2, 0, 0, 255, 128), {1, 1}, {0x001F}, 128},
+        // Color stays white rather than graying toward the transparent neighbor.
+        {"white beside clear", 2, 1, {255, 255, 255, 255, 0, 0, 0, 0}, {1, 1}, {0xFFFF}, 127},
+        {"fully clear", 2, 1, {10, 20, 30, 0, 40, 50, 60, 0}, {1, 1}, {}, 0},
+        {"each pixel reads its own box", 4, 2, halves, {2, 1}, {0x0000, 0xFFFF}, 255},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        std::vector<uint8_t> out(helix::rgb565a8_size(row.out), 0xAA);
+        helix::downscale_rgba_to_rgb565a8(row.src.data(), row.src_w, row.src_h, row.out,
+                                          out.data());
+        for (int y = 0; y < row.out.h; ++y) {
+            for (int x = 0; x < row.out.w; ++x) {
+                if (!row.colors.empty()) {
+                    CHECK(color_at(out, row.out, x, y) ==
+                          row.colors[static_cast<size_t>(y * row.out.w + x)]);
+                }
+                CHECK(alpha_at(out, row.out, x, y) == row.alpha);
+            }
         }
     }
-
-    const auto green = solid(2, 2, 0, 255, 0, 255);
-    std::vector<uint8_t> g_out(helix::rgb565a8_size({2, 2}));
-    helix::downscale_rgba_to_rgb565a8(green.data(), 2, 2, {2, 2}, g_out.data());
-    CHECK(colour_at(g_out, {2, 2}, 1, 1) == 0x07E0);
-
-    const auto blue = solid(2, 2, 0, 0, 255, 128);
-    std::vector<uint8_t> b_out(helix::rgb565a8_size({1, 1}));
-    helix::downscale_rgba_to_rgb565a8(blue.data(), 2, 2, {1, 1}, b_out.data());
-    CHECK(colour_at(b_out, {1, 1}, 0, 0) == 0x001F);
-    CHECK(alpha_at(b_out, {1, 1}, 0, 0) == 128);
-}
-
-TEST_CASE("downscale averages each box, weighting colour by alpha", "[thumbnail][downscale]") {
-    // 2x1 source: an opaque white pixel next to a fully transparent black one.
-    const std::vector<uint8_t> src = {255, 255, 255, 255, 0, 0, 0, 0};
-    std::vector<uint8_t> out(helix::rgb565a8_size({1, 1}));
-    helix::downscale_rgba_to_rgb565a8(src.data(), 2, 1, {1, 1}, out.data());
-    // Colour stays white rather than greying toward the transparent neighbour.
-    CHECK(colour_at(out, {1, 1}, 0, 0) == 0xFFFF);
-    CHECK(alpha_at(out, {1, 1}, 0, 0) == 127);
-
-    // Fully transparent box.
-    const std::vector<uint8_t> clear = {10, 20, 30, 0, 40, 50, 60, 0};
-    helix::downscale_rgba_to_rgb565a8(clear.data(), 2, 1, {1, 1}, out.data());
-    CHECK(alpha_at(out, {1, 1}, 0, 0) == 0);
-
-    // Each output pixel reads only its own box: left half black, right half white.
-    std::vector<uint8_t> halves(4 * 2 * 4);
-    for (int y = 0; y < 2; ++y) {
-        for (int x = 0; x < 4; ++x) {
-            uint8_t* p = halves.data() + (y * 4 + x) * 4;
-            const uint8_t v = x < 2 ? 0 : 255;
-            p[0] = p[1] = p[2] = v;
-            p[3] = 255;
-        }
-    }
-    std::vector<uint8_t> h_out(helix::rgb565a8_size({2, 1}));
-    helix::downscale_rgba_to_rgb565a8(halves.data(), 4, 2, {2, 1}, h_out.data());
-    CHECK(colour_at(h_out, {2, 1}, 0, 0) == 0x0000);
-    CHECK(colour_at(h_out, {2, 1}, 1, 0) == 0xFFFF);
 }

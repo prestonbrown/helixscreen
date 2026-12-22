@@ -8,23 +8,12 @@
  * AmsBackend::slot_is_actively_loaded()'s legacy default derives a per-slot
  * answer from the aggregate pair (current_slot, filament_loaded). AFC publishes
  * the truth per lane — AFC_stepper.<lane>.tool_loaded — and the two disagree
- * whenever our derivation of the aggregate lags or names the wrong lane. Every
- * affordance built on the predicate then inherits the wrong answer: Load stayed
- * enabled on a lane AFC already considered loaded (#1183), and the context menu
- * offered Recover on a lane that only reached the hub.
- *
- * Backends now declare per-slot authority explicitly; AFC claims it, so the
- * predicate reads SlotStatus::LOADED — which apply_lane_status already derives
- * from tool_loaded — instead of the aggregate.
- *
- * Fixture values are the live BoxTurtle at 192.168.1.112: lane1 tool_loaded
- * true / status "Tooled", lanes 2-4 tool_loaded false / status "None" with
- * prep+load set, AFC_extruder.lane_loaded "lane1" with both toolhead sensors
- * tripped.
+ * whenever our derivation of the aggregate lags or names the wrong lane. Load,
+ * Recover and every other affordance built on the predicate needs the lane's own
+ * answer (#1183).
  */
 
 #include "ams_backend_afc.h"
-#include "ams_backend_mock.h"
 #include "ams_tool_topology.h"
 #include "ams_types.h"
 #include "test_helpers/afc_test_access.h"
@@ -99,163 +88,59 @@ nlohmann::json idle_lane() {
 
 } // namespace
 
-// The authority seam
-
-TEST_CASE("Per-slot load authority is opt-in at the AmsBackend seam", "[ams][afc][1194]") {
-    SECTION("AFC claims it — its parse carries tool_loaded per lane") {
-        AfcPerSlotLoadedHelper afc;
-        CHECK(afc.has_per_slot_loaded_authority());
-    }
-
-    SECTION("backends without per-slot truth keep the aggregate default") {
-        // The mock never marks a non-active slot LOADED, so switching it to the
-        // per-slot rule would silently blank its active-lane highlight. The
-        // default must stay false for every backend that has not opted in.
-        AmsBackendMock mock;
-        CHECK_FALSE(mock.has_per_slot_loaded_authority());
-
-        mock.start();
-        REQUIRE(mock.is_filament_loaded());
-        REQUIRE(mock.get_current_slot() == 0);
-        CHECK(mock.slot_is_actively_loaded(0));
-        CHECK_FALSE(mock.slot_is_actively_loaded(1));
-        mock.stop();
-    }
-}
-
-// slot_is_actively_loaded — per-lane tool_loaded outranks the aggregate
-
-TEST_CASE("AFC slot_is_actively_loaded follows the lane AFC seated, not current_slot",
+TEST_CASE("AFC per-lane loaded and at-toolhead answers come from the lane and its head",
           "[ams][afc][1194][1183]") {
-    AfcPerSlotLoadedHelper afc;
-
-    afc.feed_stepper("lane1", tooled_lane());
-    afc.feed_stepper("lane2", idle_lane());
-    afc.feed_stepper("lane3", idle_lane());
-    afc.feed_stepper("lane4", idle_lane());
-
-    REQUIRE(afc.get_slot_info(0).status == SlotStatus::LOADED);
-    REQUIRE(afc.get_slot_info(1).status == SlotStatus::AVAILABLE);
-
-    SECTION("aggregate agreeing changes nothing") {
-        afc.force_aggregate(0, true);
-        CHECK(afc.slot_is_actively_loaded(0));
-        CHECK_FALSE(afc.slot_is_actively_loaded(1));
-        CHECK_FALSE(afc.slot_is_actively_loaded(2));
-        CHECK_FALSE(afc.slot_is_actively_loaded(3));
-    }
-
-    SECTION("aggregate naming the WRONG lane loses — the #1183 trigger") {
-        // AFC has lane1 at the toolhead; our derived aggregate says lane3.
-        // The legacy default answered false for lane1, which left Load enabled
-        // on a lane AFC would refuse to load.
-        afc.force_aggregate(2, true);
-        CHECK(afc.slot_is_actively_loaded(0));
-        CHECK_FALSE(afc.slot_is_actively_loaded(2));
-    }
-
-    SECTION("aggregate gone stale-empty loses too") {
-        // current_load goes null mid-toolchange while the lane stays seated.
-        afc.force_aggregate(-1, false);
-        CHECK(afc.slot_is_actively_loaded(0));
-    }
-
-    SECTION("hub-loaded is not toolhead-loaded even when the aggregate says so") {
-        // AFC's lane status "Loaded" means loaded-to-hub. Answering true here is
-        // what offered Recover/Reset on a lane that never reached the extruder.
-        afc.feed_stepper("lane1", hub_loaded_lane());
-        REQUIRE(afc.get_slot_info(0).status == SlotStatus::AVAILABLE);
-
-        afc.force_aggregate(0, true);
-        CHECK_FALSE(afc.slot_is_actively_loaded(0));
-    }
-
-    SECTION("unload clears it on the lane, not just on the aggregate") {
-        afc.feed_stepper("lane1", idle_lane());
-        afc.force_aggregate(0, true); // aggregate not yet caught up
-        CHECK_FALSE(afc.slot_is_actively_loaded(0));
-    }
-
-    SECTION("out-of-range slots are false, not a crash") {
-        CHECK_FALSE(afc.slot_is_actively_loaded(-1));
-        CHECK_FALSE(afc.slot_is_actively_loaded(99));
+    struct Row {
+        const char* name;
+        nlohmann::json lane1;
+        nlohmann::json extruder; // AFC_extruder frame, null when none arrives
+        int current_slot;        // the aggregate, which must not decide the answer
+        bool filament_loaded;
+        int loaded_slot; // the only lane actively loaded, -1 for none
+        int head_slot;   // the only lane with filament at the head, -1 for none
+    };
+    auto head = [](bool start, bool end, const nlohmann::json& lane) {
+        return nlohmann::json{
+            {"tool_start_status", start}, {"tool_end_status", end}, {"lane_loaded", lane}};
+    };
+    const nlohmann::json none;
+    const Row rows[] = {
+        {"aggregate agrees", tooled_lane(), none, 0, true, 0, -1},
+        {"aggregate names the wrong lane", tooled_lane(), none, 2, true, 0, -1},
+        {"aggregate stale-empty", tooled_lane(), none, -1, false, 0, -1},
+        {"hub-loaded is not at the toolhead", hub_loaded_lane(), none, 0, true, -1, -1},
+        {"unloaded before the aggregate caught up", idle_lane(), none, 0, true, -1, -1},
+        {"both sensors", tooled_lane(), head(true, true, "lane1"), 0, true, 0, 0},
+        {"entry sensor alone", tooled_lane(), head(true, false, "lane1"), 0, true, 0, 0},
+        {"exit sensor alone", tooled_lane(), head(false, true, "lane1"), 0, true, 0, 0},
+        {"both clear", tooled_lane(), head(false, false, "lane1"), 0, true, 0, -1},
+        {"no lane named", tooled_lane(), head(true, true, nullptr), 0, true, 0, -1},
+        {"unknown lane named", tooled_lane(), head(true, true, "lane9"), 0, true, 0, -1},
+        {"head names another lane", tooled_lane(), head(true, true, "lane2"), 0, true, 0, 1},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        AfcPerSlotLoadedHelper afc;
+        afc.feed_stepper("lane1", row.lane1);
+        for (const char* lane : {"lane2", "lane3", "lane4"}) {
+            afc.feed_stepper(lane, idle_lane());
+        }
+        if (!row.extruder.is_null()) {
+            nlohmann::json params;
+            params["AFC_extruder extruder"] = row.extruder;
+            afc.feed(params);
+        }
+        afc.force_aggregate(row.current_slot, row.filament_loaded);
+        for (int slot : {-1, 0, 1, 2, 3, 99}) {
+            CAPTURE(slot);
+            // -1 marks "no lane" in a row, and slot -1 itself answers false.
+            CHECK(afc.slot_is_actively_loaded(slot) == (slot >= 0 && slot == row.loaded_slot));
+            CHECK(afc.slot_has_filament_at_toolhead(slot) == (slot >= 0 && slot == row.head_slot));
+        }
     }
 }
 
 // slot_has_filament_at_toolhead — the extruder sensors, attributed by lane
-
-TEST_CASE("AFC slot_has_filament_at_toolhead reports the extruder sensors for the loaded lane",
-          "[ams][afc][1194]") {
-    AfcPerSlotLoadedHelper afc;
-
-    afc.feed_stepper("lane1", tooled_lane());
-    afc.feed_stepper("lane2", idle_lane());
-
-    auto extruder = [](bool start, bool end, const nlohmann::json& lane) {
-        nlohmann::json params;
-        params["AFC_extruder extruder"] = nlohmann::json{
-            {"tool_start_status", start}, {"tool_end_status", end}, {"lane_loaded", lane}};
-        return params;
-    };
-
-    SECTION("tripped sensor attributes to the lane the extruder names") {
-        afc.feed(extruder(true, true, "lane1"));
-        CHECK(afc.slot_has_filament_at_toolhead(0));
-        CHECK_FALSE(afc.slot_has_filament_at_toolhead(1));
-        CHECK_FALSE(afc.slot_has_filament_at_toolhead(2));
-    }
-
-    SECTION("entry sensor alone is enough — filament is past the extruder inlet") {
-        afc.feed(extruder(true, false, "lane1"));
-        CHECK(afc.slot_has_filament_at_toolhead(0));
-    }
-
-    SECTION("exit sensor alone is enough — a start sensor may not be configured") {
-        afc.feed(extruder(false, true, "lane1"));
-        CHECK(afc.slot_has_filament_at_toolhead(0));
-    }
-
-    SECTION("both sensors clear means nothing is at the head") {
-        afc.feed(extruder(false, false, "lane1"));
-        CHECK_FALSE(afc.slot_has_filament_at_toolhead(0));
-    }
-
-    SECTION("no lane named — never fabricate an attribution") {
-        // A tripped sensor with no owning lane could be any lane's filament.
-        // Reporting it on all of them (or on slot 0) would be a fabrication;
-        // the base default of false is the honest answer.
-        afc.feed(extruder(true, true, nullptr));
-        CHECK_FALSE(afc.slot_has_filament_at_toolhead(0));
-        CHECK_FALSE(afc.slot_has_filament_at_toolhead(1));
-    }
-
-    SECTION("a lane AFC does not know about attributes to nobody") {
-        afc.feed(extruder(true, true, "lane9"));
-        CHECK_FALSE(afc.slot_has_filament_at_toolhead(0));
-        CHECK_FALSE(afc.slot_has_filament_at_toolhead(1));
-    }
-
-    SECTION("attribution follows the extruder across a lane change") {
-        afc.feed(extruder(true, true, "lane1"));
-        REQUIRE(afc.slot_has_filament_at_toolhead(0));
-
-        afc.feed(extruder(true, true, "lane2"));
-        CHECK(afc.slot_has_filament_at_toolhead(1));
-        CHECK_FALSE(afc.slot_has_filament_at_toolhead(0));
-    }
-
-    SECTION("no AFC_extruder object at all — stays at the safe default") {
-        AfcPerSlotLoadedHelper bare;
-        bare.feed_stepper("lane1", tooled_lane());
-        CHECK_FALSE(bare.slot_has_filament_at_toolhead(0));
-    }
-
-    SECTION("out-of-range slots are false, not a crash") {
-        afc.feed(extruder(true, true, "lane1"));
-        CHECK_FALSE(afc.slot_has_filament_at_toolhead(-1));
-        CHECK_FALSE(afc.slot_has_filament_at_toolhead(99));
-    }
-}
 
 // Which lane each head holds (prestonbrown/helixscreen#1811)
 

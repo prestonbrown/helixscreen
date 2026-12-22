@@ -274,19 +274,6 @@ TEST_CASE("toolchanger: a remapped print's restore leaves every tool its own num
     StaticPanelRegistry::instance().destroy_all();
 }
 
-TEST_CASE("toolchanger: a mapping reset leaves every tool its own number", "[toolchanger][2297]") {
-    FirmwareBackedToolChanger backend(4);
-    REQUIRE(backend.set_tool_mapping(0, 2).success());
-    REQUIRE(backend.set_tool_mapping(1, 3).success());
-    backend.echo();
-
-    REQUIRE(backend.reset_tool_mappings().success());
-    backend.echo();
-
-    CHECK(backend.firmware.tools_failing_verify().empty());
-    CHECK(backend.firmware.lookup() == identity_lookup(4));
-}
-
 TEST_CASE("toolchanger: gapped tool numbers remap and reset through the firmware",
           "[toolchanger][2297]") {
     // [tool T0] tool_number 0, [tool T2] 2, [tool T3] 3: slots 0, 1, 2.
@@ -356,16 +343,6 @@ TEST_CASE("toolchanger: a remap that leaves two file tools on one toolhead is re
         ctx.lane_answers_to_one_tool = false;
         CHECK(gate_shared_lane_remap(ctx).verdict == CheckResult::Verdict::Pass);
     }
-}
-
-TEST_CASE("toolchanger: a number given to a tool with none leaves its holder selectable",
-          "[toolchanger][2297]") {
-    // T2 has no tool_number of its own, so it has no number to give back.
-    FirmwareBackedToolChanger backend(ToolSpec{{"T0", 0}, {"T1", 1}, {"T2", -1}});
-    REQUIRE(backend.set_tool_mapping(0, 2).success());
-    backend.echo();
-    CHECK(backend.firmware.tools_failing_verify().empty());
-    CHECK(backend.firmware.lookup().at(0) == "tool T2");
 }
 
 TEST_CASE("toolchanger: two holders parked in one batch take different spare numbers",

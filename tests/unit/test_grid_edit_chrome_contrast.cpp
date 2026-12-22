@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_grid_edit_chrome_contrast.cpp
- * @brief The edit-mode selection's actions: the tile callout's rows and the
- * navbar's delete-page request
- */
+// The edit-mode selection's actions: the tile callout's rows and the navbar's delete-page
+// request.
 
 #include "../test_fixtures.h"
 #include "../test_helpers/grid_edit_mode_test_access.h"

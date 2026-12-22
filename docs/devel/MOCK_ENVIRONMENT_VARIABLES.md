@@ -211,7 +211,7 @@ Make the mock file server drop every `Range` header, answering `200` with the wh
 | **Default** | unset (ranges honoured: `206` slices, `416` for unsatisfiable) |
 | **File** | `src/mock/mock_http_file_server.cpp` (`range_ignore_enabled`, applied in `apply_range`) |
 
-This is the server half of the Qidi Q2 single-file freeze (prestonbrown/helixscreen#1706): a range-ignoring server turned the bounded thumbnail-header fetch into a whole-file download per list entry. Set it to reproduce that class of failure against the client-side clamps, which live in `download_file_partial` / `download_file_tail` (`src/api/moonraker_file_transfer_api.cpp`) and are pinned by `tests/unit/test_moonraker_transfer_range.cpp`. The server's own Range behaviour is pinned by `tests/unit/test_mock_http_file_server_range.cpp`.
+This is the server half of the Qidi Q2 single-file freeze (prestonbrown/helixscreen#1706): a range-ignoring server turned the bounded thumbnail-header fetch into a whole-file download per list entry. Set it to reproduce that class of failure against the client-side clamps, which live in `download_file_partial` / `download_file_tail` (`src/api/moonraker_file_transfer_api.cpp`) and are pinned by `tests/unit/test_moonraker_transfer_range.cpp`.
 
 ```bash
 HELIX_MOCK_REMOTE_THUMBS=1 HELIX_MOCK_RANGE_IGNORE=1 \
@@ -1185,7 +1185,7 @@ print once the swap succeeds, and it refuses with `MHC_RESUME: heat T<n> above 1
 resuming` while that nozzle is at or below 190C. The mock's secondary nozzles hold fixed
 readings (extruder1 150C, extruder2 248C, extruder3 200C, the rest 25C), so a recovery to T1
 is refused and one to T2 goes through. A manual pause with the target still mounted resumes
-at once. `tests/unit/test_mock_medusahc_controller.cpp` pins these.
+at once.
 
 A swap's `printer.gcode.script` reply waits for the swap to end, as the controller's
 `_wait_for_tool()` blocks the command: lines after the swap run only then. A failure with no
@@ -1359,7 +1359,7 @@ HELIX_MOCK_PRINTER=k2 HELIX_MOCK_CFS_FORK=1 HELIX_MOCK_CFS_CLOG=counting ./build
 
 **Multi-extruder and tool testing:** Setting `HELIX_MOCK_AMS=toolchanger` also creates multiple tool definitions and extruders in the mock environment. Multiple extruders (extruder, extruder1, etc.) and tools are auto-discovered from Klipper objects at runtime, so no separate env var is needed to control extruder count. The toolchanger mock provides a complete multi-tool, multi-extruder test environment.
 
-**Per-tool offsets:** each `tool T{n}` serves live `gcode_x_offset` / `gcode_y_offset` / `gcode_z_offset`, seeded distinct per tool *and* per axis (T{n}: x = 0.100·n, y = −0.050·n, z = −0.025·n; T0 is zero everywhere) so a display that shows every tool the same number, or X where Z belongs, cannot look right. `SET_TOOL_PARAMETER T=<n> PARAMETER=gcode_{x,y,z}_offset VALUE=<mm>` moves one axis live and republishes only that field; `SAVE_TOOL_PARAMETER` stages it under `configfile.save_config_pending_items["tool T<n>"]`; `SAVE_CONFIG` commits and restarts; a restart (`RESTART` or `printer.restart`) reverts anything not committed. `tests/unit/test_mock_save_config.cpp` pins all of it.
+**Per-tool offsets:** each `tool T{n}` serves live `gcode_x_offset` / `gcode_y_offset` / `gcode_z_offset`, seeded distinct per tool *and* per axis (T{n}: x = 0.100·n, y = −0.050·n, z = −0.025·n; T0 is zero everywhere) so a display that shows every tool the same number, or X where Z belongs, cannot look right. `SET_TOOL_PARAMETER T=<n> PARAMETER=gcode_{x,y,z}_offset VALUE=<mm>` moves one axis live and republishes only that field; `SAVE_TOOL_PARAMETER` stages it under `configfile.save_config_pending_items["tool T<n>"]`; `SAVE_CONFIG` commits and restarts; a restart (`RESTART` or `printer.restart`) reverts anything not committed.
 
 **Automatic tool offset calibration:** the toolchanger persona also advertises
 `gcode_macro CALIBRATE_TOOL_OFFSETS` (and `tools_calibrate`), so the Tool Offsets calibration
@@ -1373,7 +1373,7 @@ staged for SAVE_CONFIG). The macro's `gcode_macro` section, `description:` inclu
 `configfile.config`, so `MacroParamCache` carries the panel's instruction text as it does every
 other macro description.
 `HELIX_MOCK_TOOL_CAL_FAIL=<n>` makes tool `n`'s pass fail with the probe tolerance error, for
-the failure path. `tests/unit/test_mock_tool_offset_calibration.cpp` pins it.
+the failure path.
 
 **Snapmaker U1 toolhead offset calibration:** the `snapmaker_u1` persona lists the
 `_EXTRUDER_OFFSET_ACTION_*` hook macros, so the **Tool Offsets** entry (Advanced, and the
@@ -1718,8 +1718,7 @@ HELIX_MOCK_SPOOLMAN=0 ./build/bin/helix-screen --test
 Pad the mock Spoolman inventory with deterministic synthetic spools, so search/filter
 cost in the spool pickers can be measured at realistic inventory sizes. The hand-written
 inventory tops out at 19 spools; real Spoolman databases run to hundreds. Padding only
-extends the inventory - the curated spools the mock backends link against keep their ids
-(`tests/unit/test_mock_spool_consistency.cpp` pins those).
+extends the inventory - the curated spools the mock backends link against keep their ids.
 
 | Property | Value |
 |----------|-------|
@@ -1882,7 +1881,7 @@ HELIX_MOCK_TMC_OVERTEMP=stepper_z ./build/bin/helix-screen --test -vv
 
 ### `HELIX_MOCK_PRINTER`
 
-Select which printer the mock Moonraker client impersonates. Drives the mock's reported identity, kinematics defaults, bed dimensions, hardware objects, and the printer type detection resolves. Each named persona is asserted to auto-detect as its printer by `tests/unit/test_mock_persona_detection.cpp`.
+Select which printer the mock Moonraker client impersonates. Drives the mock's reported identity, kinematics defaults, bed dimensions, hardware objects, and the printer type detection resolves.
 
 | Property | Value |
 |----------|-------|

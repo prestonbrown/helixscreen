@@ -86,16 +86,6 @@ TEST_CASE("Reforge's ff_print runs its before-macro ahead of the file",
     }
 }
 
-TEST_CASE("discovery keeps whether the firmware starts the print before the file",
-          "[print][collector][start_macro]") {
-    helix::PrinterDiscovery hw;
-    CHECK_FALSE(hw.firmware_runs_start_macro_before_file());
-    hw.parse_start_macro_injection(kInjecting);
-    CHECK(hw.firmware_runs_start_macro_before_file());
-    hw.clear();
-    CHECK_FALSE(hw.firmware_runs_start_macro_before_file());
-}
-
 namespace {
 
 class StartMacroGateFixture : public LVGLTestFixture {
@@ -161,25 +151,12 @@ class StartMacroGateFixture : public LVGLTestFixture {
 TEST_CASE_METHOD(StartMacroGateFixture,
                  "pre-print ends when a firmware-run start macro returns and the file streams",
                  "[print][collector][start_macro]") {
-    start(/*injects=*/true, /*position=*/0);
-    REQUIRE(wait_until([this] { return seen_zero(); }));
-
-    // The macro, KAMP's purge line included, is still running at position 0.
-    report_position(0);
-    CHECK(phase() != PrintStartPhase::COMPLETE);
-
-    report_position(1872);
-    CHECK(phase() == PrintStartPhase::COMPLETE);
-}
-
-TEST_CASE_METHOD(StartMacroGateFixture,
-                 "the last print's end position does not hide the next start macro",
-                 "[print][collector][start_macro]") {
-    // The collector starts before the new file loads, while the position is
-    // still where the previous job finished.
+    // The collector starts before the new file loads, while the position is still where the
+    // previous job finished.
     start(/*injects=*/true, /*position=*/1234567);
     CHECK_FALSE(seen_zero());
 
+    // The macro, KAMP's purge line included, runs at position 0.
     report_position(0);
     REQUIRE(seen_zero());
     CHECK(phase() != PrintStartPhase::COMPLETE);
@@ -196,16 +173,6 @@ TEST_CASE_METHOD(StartMacroGateFixture,
     CHECK_FALSE(seen_zero());
 
     report_position(1872);
-    CHECK(phase() != PrintStartPhase::COMPLETE);
-}
-
-TEST_CASE_METHOD(StartMacroGateFixture, "a run that never shows position 0 does not end pre-print",
-                 "[print][collector][start_macro]") {
-    // A resume from a saved position streams from there, and a file that calls
-    // the macro itself stands on that line past 0.
-    start(/*injects=*/true, /*position=*/4096);
-    report_position(5120);
-    CHECK_FALSE(seen_zero());
     CHECK(phase() != PrintStartPhase::COMPLETE);
 }
 

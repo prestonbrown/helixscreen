@@ -122,6 +122,12 @@ TEST_CASE("network bundle section carries link fields and no identifiers",
     for (const char* banned : {"ssid", "bssid", "mac", "address"}) {
         CHECK(dump.find(banned) == std::string::npos);
     }
+
+    // An unknown frequency stays out of the section, which says so when the backend has none.
+    LinkHistory no_freq(3);
+    no_freq.push(sample(1, true, 0, -50));
+    CHECK(link_history_to_json(no_freq, false)["frequency_available"] == false);
+    CHECK(link_history_to_json(no_freq, true)["frequency_available"] == true);
 }
 
 TEST_CASE("/proc/net/wireless picks the managed interface row", "[wifi][link]") {
@@ -137,14 +143,7 @@ TEST_CASE("/proc/net/wireless picks the managed interface row", "[wifi][link]") 
     CHECK(*parse_proc_net_wireless(two)->tx_retries == 99);
 }
 
-TEST_CASE("network section states when frequency is unavailable", "[wifi][link]") {
-    LinkHistory h(3);
-    h.push(sample(1, true, 0, -50));
-    CHECK(link_history_to_json(h, false)["frequency_available"] == false);
-    CHECK(link_history_to_json(h, true)["frequency_available"] == true);
-}
-
-TEST_CASE("a status WiFi control could not read makes no link sample", "[wifi][link]") {
+TEST_CASE("a link sample comes only from a status that was read", "[wifi][link]") {
     WifiBackend::ConnectionStatus st;
     st.connected = true;
     st.frequency_mhz = 2437;
@@ -156,18 +155,15 @@ TEST_CASE("a status WiFi control could not read makes no link sample", "[wifi][l
     CHECK(live->frequency_mhz == 2437);
     CHECK(live->radio.rssi_dbm == -52);
 
+    // A disconnected status samples no radio row.
+    st.connected = false;
+    const auto down = link_sample_from_status(st, 7, kProcSample, "wlan0");
+    REQUIRE(down.has_value());
+    CHECK_FALSE(down->connected);
+    CHECK(down->frequency_mhz == 0);
+    CHECK_FALSE(down->radio.rssi_dbm.has_value());
+
     // The cached answer of a wedged lane: recording it would log a stale link.
     st.unresponsive = true;
     CHECK_FALSE(link_sample_from_status(st, 43, kProcSample, "wlan0").has_value());
-}
-
-TEST_CASE("a disconnected status samples no radio row", "[wifi][link]") {
-    WifiBackend::ConnectionStatus st;
-    st.connected = false;
-    st.frequency_mhz = 2437;
-    const auto s = link_sample_from_status(st, 7, kProcSample, "wlan0");
-    REQUIRE(s.has_value());
-    CHECK_FALSE(s->connected);
-    CHECK(s->frequency_mhz == 0);
-    CHECK_FALSE(s->radio.rssi_dbm.has_value());
 }

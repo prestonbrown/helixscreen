@@ -150,40 +150,6 @@ TEST_CASE_METHOD(RecoveryFixture,
 }
 
 TEST_CASE_METHOD(RecoveryFixture,
-                 "Recovery: a failing local script after a startup error is an error",
-                 "[recovery]") {
-    install_script(3);
-    api_->statuses = {kKey298};
-
-    recover();
-    run_to_end();
-
-    REQUIRE(script_runs() == 1);
-    REQUIRE_FALSE(outcome_.has_value());
-    REQUIRE(error_.has_value());
-    REQUIRE(error_->code == 3);
-    REQUIRE(api_->service_restarts == 0);
-}
-
-TEST_CASE_METHOD(RecoveryFixture, "Recovery: accepted restart that comes back ready is verified",
-                 "[recovery]") {
-    install_script(0);
-    api_->statuses = {{"startup", ""}, {"ready", "Printer is ready"}};
-
-    recover();
-
-    // Accepting the restart is not success on its own.
-    process_lvgl(20);
-    REQUIRE_FALSE(finished());
-
-    run_to_end();
-
-    REQUIRE(outcome_ == RecoveryOutcome::KLIPPY_READY);
-    REQUIRE(script_runs() == 0);
-    REQUIRE(api_->service_restarts == 0);
-}
-
-TEST_CASE_METHOD(RecoveryFixture,
                  "Recovery: accepted restart never ready within the window runs the script",
                  "[recovery]") {
     install_script(0);
@@ -267,42 +233,30 @@ TEST_CASE_METHOD(RecoveryFixture,
     REQUIRE(error_->user_message().find("not allowed") == std::string::npos);
 }
 
-TEST_CASE_METHOD(RecoveryFixture,
-                 "Recovery: a service restart that loses the connection keeps that error",
+TEST_CASE_METHOD(RecoveryFixture, "Recovery: a failed service restart keeps its error type",
                  "[recovery]") {
     api_->firmware_error = MoonrakerError{MoonrakerErrorType::UNKNOWN,
                                           503,
                                           "Klippy Host not connected",
                                           "printer.firmware_restart",
                                           {}};
-    api_->service_error = MoonrakerError::connection_lost("machine.services.restart");
+    // A dropped connection may mean the restart is running; the caller keeps its restart window
+    // open on exactly that type. A full queue never reached Moonraker, so a retry can work.
+    const MoonrakerError rows[] = {
+        MoonrakerError::connection_lost("machine.services.restart"),
+        {MoonrakerErrorType::QUEUE_FULL, 0, "request queue full", "machine.services.restart", {}},
+    };
+    for (const auto& service_error : rows) {
+        CAPTURE(service_error.message);
+        api_->service_error = service_error;
+        error_.reset();
 
-    recover();
-    run_to_end();
+        recover();
+        run_to_end();
 
-    // A dropped connection may mean the restart is running; the caller keeps
-    // its restart window open on exactly this type.
-    REQUIRE(error_.has_value());
-    REQUIRE(error_->type == MoonrakerErrorType::CONNECTION_LOST);
-}
-
-TEST_CASE_METHOD(RecoveryFixture,
-                 "Recovery: a service restart that never left a full queue keeps that error",
-                 "[recovery]") {
-    api_->firmware_error = MoonrakerError{MoonrakerErrorType::UNKNOWN,
-                                          503,
-                                          "Klippy Host not connected",
-                                          "printer.firmware_restart",
-                                          {}};
-    api_->service_error = MoonrakerError{
-        MoonrakerErrorType::QUEUE_FULL, 0, "request queue full", "machine.services.restart", {}};
-
-    recover();
-    run_to_end();
-
-    // The request never reached Moonraker, so a retry can still work: no power-cycle advice.
-    REQUIRE(error_.has_value());
-    REQUIRE(error_->type == MoonrakerErrorType::QUEUE_FULL);
+        REQUIRE(error_.has_value());
+        CHECK(error_->type == service_error.type);
+    }
 }
 
 TEST_CASE_METHOD(RecoveryFixture,
@@ -419,7 +373,11 @@ TEST_CASE_METHOD(RecoveryFixture, "Recovery: one chain at a time, and the slot f
     api_->hold_firmware_restart = false;
     api_->held_firmware_ok();
     run_to_end();
+    REQUIRE(script_runs() == 1);
+    REQUIRE_FALSE(outcome_.has_value());
     REQUIRE(error_.has_value());
+    REQUIRE(error_->code == 3);
+    REQUIRE(api_->service_restarts == 0);
 
     // ...and the next recovery is accepted.
     error_.reset();

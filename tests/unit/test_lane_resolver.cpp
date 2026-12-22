@@ -12,175 +12,42 @@ using helix::SlotInfo;
 using helix::ams::Observation;
 using helix::ams::ObservationSource;
 
-TEST_CASE("Observation distinguishes an unobserved field from an empty one", "[lane][resolver]") {
-    Observation obs(ObservationSource::Sensed);
-
-    // Nothing observed yet. This is the whole point of the type: "I have no
-    // reading" must not be spelled the same as "the value is blank", which is
-    // what every sentinel check (!= 0, !empty(), >= 0.0f) conflates today.
-    CHECK_FALSE(obs.color_rgb.has_value());
-    CHECK_FALSE(obs.material.has_value());
-    CHECK_FALSE(obs.present.has_value());
-
-    obs.material = "";
-    CHECK(obs.material.has_value());
-    CHECK(obs.material->empty());
-}
-
-TEST_CASE("LaneSources keeps one record per source", "[lane][resolver]") {
-    helix::ams::LaneSources lane;
-
-    Observation spool(ObservationSource::Spoolman);
-    spool.color_rgb = 0xA4B2BC;
-    spool.material = "PETG";
-    lane.apply(spool);
-
-    Observation sensed(ObservationSource::Sensed);
-    sensed.present = false;
-    lane.apply(sensed);
-
-    // Writing one source leaves every other untouched. There is no shared
-    // destination, so no writer can clobber another's value.
-    REQUIRE(lane.spoolman.has_value());
-    CHECK(lane.spoolman->color_rgb == 0xA4B2BC);
-    REQUIRE(lane.sensed.has_value());
-    CHECK(lane.sensed->present == false);
-
-    // Re-applying a source REPLACES that source's record, whole: a field the
-    // newer observation says nothing about does not survive from the old one.
-    Observation newer(ObservationSource::Spoolman);
-    newer.color_rgb = 0x00FF00;
-    lane.apply(newer);
-    CHECK(lane.spoolman->color_rgb == 0x00FF00);
-    CHECK_FALSE(lane.spoolman->material.has_value());
-    CHECK(lane.sensed->present == false);
-
-    // Applying a VendorCache observation touches only the vendor_cache slot:
-    // there is no shared destination, so no writer can reach another
-    // source's field.
-    Observation cache(ObservationSource::Firmware);
-    cache.color_rgb = 0x112233;
-    lane.apply(cache);
-    REQUIRE(lane.firmware.has_value());
-    CHECK(lane.firmware->color_rgb == 0x112233);
-    CHECK(lane.spoolman->color_rgb == 0x00FF00);
-
-    // Dropping one source leaves every other source's record standing: this
-    // pins that a lane's sources are independent, not slots into one shared
-    // struct a clear could cross-contaminate.
-    lane.drop(ObservationSource::Spoolman);
-    CHECK_FALSE(lane.spoolman.has_value());
-    REQUIRE(lane.sensed.has_value());
-    CHECK(lane.sensed->present == false);
-}
-
-TEST_CASE("Presence comes from the sensor and nothing else", "[lane][resolver]") {
-    helix::ams::LaneSources lane;
-
-    SECTION("identity metadata never implies presence") {
-        // A cache that still remembers the last spool is not evidence a spool
-        // is there. Vendor stores keep colour across an eject by design.
+TEST_CASE("Presence and docking come from the sensor and nothing else", "[lane][resolver]") {
+    using B = std::optional<bool>;
+    constexpr auto kNone = std::nullopt;
+    struct Row {
+        const char* name;
+        B present; // what the sensor states
+        B docked;
+    };
+    const Row rows[] = {
+        {"filament sensed", true, kNone},
+        // Engaged and false: the sensor looked and found the lane empty.
+        {"lane sensed empty", false, kNone},
+        // A toolhead in the dock says nothing about the filament in it.
+        {"toolhead docked", kNone, true},
+        {"toolhead removed", kNone, false},
+        {"a sensor record with no reading", kNone, kNone},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        helix::ams::LaneSources lane;
+        // A cache that still remembers the last spool is not evidence one is there.
         Observation cache(ObservationSource::Firmware);
-        cache.color_rgb = 0x8000FF;
         cache.material = "PLA";
         lane.apply(cache);
-
-        Observation spool(ObservationSource::Spoolman);
-        spool.spoolman_id = 7;
-        spool.material = "PETG";
-        lane.apply(spool);
-
-        // No sensor spoke, so there is no presence reading to report. That is
-        // a third answer, distinct from both "occupied" and "empty".
-        CHECK_FALSE(helix::ams::resolve(lane).present.has_value());
-    }
-
-    SECTION("the sensor decides, in both directions") {
         Observation sensed(ObservationSource::Sensed);
-        sensed.present = true;
+        sensed.present = row.present;
+        sensed.tool_docked = row.docked;
+        sensed.color_rgb = 0xED2C2C;
         lane.apply(sensed);
-        CHECK(helix::ams::resolve(lane).present == true);
 
-        sensed.present = false;
-        lane.apply(sensed);
-        // Engaged and false: the sensor looked and found the lane empty, which
-        // is a reading and not the absence of one.
-        CHECK(helix::ams::resolve(lane).present == false);
+        const auto r = helix::ams::resolve(lane);
+        CHECK(r.present == row.present);
+        CHECK(r.tool_docked == row.docked);
+        // A sensed color is no identity and never reaches the resolved lane.
+        CHECK_FALSE(r.color_rgb.has_value());
     }
-}
-
-TEST_CASE("A docked toolhead is a reading of its own, never a filament presence",
-          "[lane][resolver]") {
-    helix::ams::LaneSources lane;
-
-    // A physical tool changer senses a toolhead in the dock and nothing about
-    // the filament in it, so the dock answer must reach a consumer as itself:
-    // filing it as presence would make every docked tool read as a loaded bay.
-    Observation sensed(ObservationSource::Sensed);
-    sensed.tool_docked = true;
-    lane.apply(sensed);
-
-    const auto r = helix::ams::resolve(lane);
-    CHECK(r.tool_docked == true);
-    CHECK_FALSE(r.present.has_value());
-
-    sensed.tool_docked = false;
-    lane.apply(sensed);
-    CHECK(helix::ams::resolve(lane).tool_docked == false);
-}
-
-TEST_CASE("A weight refresh cannot disturb presence or identity", "[lane][resolver]") {
-    // A Metered observation reaches only the weight fields of its own record,
-    // so no number of weight writes can reach presence or identity. There is no
-    // shared destination for them to pass through.
-    helix::ams::LaneSources lane;
-
-    Observation sensed(ObservationSource::Sensed);
-    sensed.present = false;
-    lane.apply(sensed);
-
-    Observation cache(ObservationSource::Firmware);
-    cache.material = "PETG";
-    cache.color_rgb = 0xED2C2C;
-    lane.apply(cache);
-
-    const auto before = helix::ams::resolve(lane);
-    // Engaged and false. Spelled against the value rather than the optional,
-    // because REQUIRE_FALSE on an optional<bool> asks whether anything was
-    // observed and would pass just as happily on a lane nobody sensed.
-    REQUIRE(before.present == false);
-
-    for (int i = 0; i < 100; ++i) {
-        Observation weight(ObservationSource::Metered);
-        weight.remaining_weight_g = static_cast<float>(200 - i);
-        lane.apply(weight);
-
-        const auto after = helix::ams::resolve(lane);
-        REQUIRE(after.present == false);
-        REQUIRE(after.material == "PETG");
-        REQUIRE(after.color_rgb == 0xED2C2C);
-    }
-}
-
-TEST_CASE("A sensor that reports no presence reading is not a present lane", "[lane][resolver]") {
-    // Three states are distinct and only one of them means occupied: no sensor
-    // record at all, a record that observed something other than presence, and
-    // a record that observed presence. Collapsing the middle one into "present"
-    // is how a lane with a live sensor but no reading resurrects.
-    helix::ams::LaneSources lane;
-
-    Observation sensed(ObservationSource::Sensed);
-    sensed.color_rgb = 0xED2C2C;
-    REQUIRE_FALSE(sensed.present.has_value());
-    lane.apply(sensed);
-
-    REQUIRE(lane.sensed.has_value());
-    const auto r = helix::ams::resolve(lane);
-    CHECK_FALSE(r.present.has_value());
-    // A sensed reading carries no identity: presence is sensed, identity is
-    // declared, and this colour never reaches the resolved lane. Unobserved
-    // rather than grey, so a reader can leave the backend's colour alone.
-    CHECK_FALSE(r.color_rgb.has_value());
 }
 
 namespace {
@@ -364,50 +231,53 @@ TEST_CASE("A lane's pressure advance resolves from the strongest source that sta
 TEST_CASE(
     "Changing a lane's material or spool drops its pressure advance unless the same save sets one",
     "[lane][resolver][lane_pa]") {
-    SlotInfo original;
-    original.material = "PLA";
-    original.spoolman_id = 4;
-    original.pressure_advance = 0.03f;
-    original.pressure_advance_nozzle_mm = 0.4;
-    original.pressure_advance_source = "calibration";
-
-    const auto dropped = [](const Observation& obs) {
-        return obs.pressure_advance.has_value() && !obs.pressure_advance->has_value() &&
-               obs.pressure_advance_nozzle_mm.has_value() &&
-               !obs.pressure_advance_nozzle_mm->has_value() &&
-               obs.pressure_advance_source == std::optional<std::string>("");
+    using Edited = void (*)(SlotInfo&);
+    using K = std::optional<float>;
+    enum class Want { Untouched, Dropped, Stated };
+    struct Row {
+        const char* name;
+        int spoolman_id;
+        Edited edit;
+        Want want;
+        K k; // for Stated
     };
+    const Row rows[] = {
+        {"a material change", 0, [](SlotInfo& s) { s.material = "PETG"; }, Want::Dropped, {}},
+        {"another spool", 4, [](SlotInfo& s) { s.spoolman_id = 9; }, Want::Dropped, {}},
+        {"spool and material kept",
+         4,
+         [](SlotInfo& s) { s.brand = "Polymaker"; },
+         Want::Untouched,
+         {}},
+        {"a K set with the material change", 4,
+         [](SlotInfo& s) {
+             s.material = "PETG";
+             s.pressure_advance = 0.05f;
+         },
+         Want::Stated, 0.05f},
+        {"an entry cleared by hand", 4, [](SlotInfo& s) { s.pressure_advance.reset(); },
+         Want::Stated, std::nullopt},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        SlotInfo original;
+        original.material = "PLA";
+        original.spoolman_id = row.spoolman_id;
+        original.pressure_advance = 0.03f;
+        original.pressure_advance_nozzle_mm = 0.4;
+        original.pressure_advance_source = "calibration";
+        SlotInfo edited = original;
+        row.edit(edited);
 
-    SECTION("a material change") {
-        original.spoolman_id = 0;
-        SlotInfo edited = original;
-        edited.material = "PETG";
-        CHECK(dropped(helix::ams::user_edit_observation(original, edited)));
-    }
-    SECTION("another spool") {
-        SlotInfo edited = original;
-        edited.spoolman_id = 9;
-        CHECK(dropped(helix::ams::user_edit_observation(original, edited)));
-    }
-    SECTION("an edit that keeps the spool and material leaves it alone") {
-        SlotInfo edited = original;
-        edited.brand = "Polymaker";
-        CHECK_FALSE(
-            helix::ams::user_edit_observation(original, edited).pressure_advance.has_value());
-    }
-    SECTION("a save that sets a K with the material change keeps that K") {
-        SlotInfo edited = original;
-        edited.material = "PETG";
-        edited.pressure_advance = 0.05f;
         const Observation obs = helix::ams::user_edit_observation(original, edited);
-        REQUIRE(obs.pressure_advance.has_value());
-        CHECK(*obs.pressure_advance == std::optional<float>(0.05f));
-    }
-    SECTION("an entry cleared by hand states none") {
-        SlotInfo edited = original;
-        edited.pressure_advance.reset();
-        const Observation obs = helix::ams::user_edit_observation(original, edited);
-        REQUIRE(obs.pressure_advance.has_value());
-        CHECK_FALSE(obs.pressure_advance->has_value());
+        REQUIRE(obs.pressure_advance.has_value() == (row.want != Want::Untouched));
+        if (row.want == Want::Untouched)
+            continue;
+        CHECK(*obs.pressure_advance == row.k);
+        if (row.want == Want::Dropped) {
+            REQUIRE(obs.pressure_advance_nozzle_mm.has_value());
+            CHECK_FALSE(obs.pressure_advance_nozzle_mm->has_value());
+            CHECK(obs.pressure_advance_source == std::optional<std::string>(""));
+        }
     }
 }

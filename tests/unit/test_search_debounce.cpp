@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//
-// Unit tests for SearchDebounce, the shared search-input debounce. The
-// behaviour that matters: a burst of keystrokes triggers the callback ONCE
-// (after the delay), clearing fires immediately, cancel drops a pending
-// trigger, and a destroyed owner never fires.
 
 #include "ui_search_debounce.h"
 
@@ -29,19 +24,21 @@ class DebounceFixture : public LVGLUITestFixture {
 
 TEST_CASE("SearchDebounce coalesces a keystroke burst into one fire", "[ui][debounce]") {
     DebounceFixture f;
-    REQUIRE(f.fired.empty());
 
-    for (const char* q : {"p", "po", "pol", "poly", "polym", "polyma", "polymak", "polymaker"}) {
+    for (const char* q : {"p", "po", "pol", "poly", "polym", "polyma", "polymak"}) {
         f.debounce->schedule(q);
-        // Fast typists must never see a synchronous render mid-burst.
+        // Fast typists never see a synchronous render mid-burst.
         CHECK(f.fired.empty());
     }
     CHECK(f.debounce->pending());
 
-    f.process_lvgl(kDelayMs - 10);
+    // Each keystroke restarts the countdown.
+    f.process_lvgl(kDelayMs - 50);
+    f.debounce->schedule("polymaker");
+    f.process_lvgl(kDelayMs - 60);
     CHECK(f.fired.empty());
 
-    f.process_lvgl(20);
+    f.process_lvgl(100);
     REQUIRE(f.fired.size() == 1);
     CHECK(f.fired[0] == "polymaker");
     CHECK_FALSE(f.debounce->pending());
@@ -49,35 +46,15 @@ TEST_CASE("SearchDebounce coalesces a keystroke burst into one fire", "[ui][debo
 
 TEST_CASE("SearchDebounce empty query applies immediately", "[ui][debounce]") {
     DebounceFixture f;
-    f.debounce->schedule("poly");
-    f.process_lvgl(kDelayMs);
+    f.debounce->schedule("");
     REQUIRE(f.fired.size() == 1);
+    CHECK(f.fired[0].empty());
 
-    // Clearing the filter shows everything again - no debounce wait.
+    f.debounce->schedule("poly");
     f.debounce->schedule("");
     REQUIRE(f.fired.size() == 2);
     CHECK(f.fired[1].empty());
     CHECK_FALSE(f.debounce->pending());
-}
-
-TEST_CASE("SearchDebounce empty query fires immediately with nothing pending", "[ui][debounce]") {
-    DebounceFixture f;
-    f.debounce->schedule("");
-    REQUIRE(f.fired.size() == 1);
-    CHECK(f.fired[0].empty());
-}
-
-TEST_CASE("SearchDebounce reschedule extends the countdown", "[ui][debounce]") {
-    DebounceFixture f;
-    f.debounce->schedule("a");
-    f.process_lvgl(kDelayMs - 50);
-    f.debounce->schedule("ab");
-    // Only 250ms since the last keystroke: must not fire yet.
-    f.process_lvgl(kDelayMs - 60);
-    CHECK(f.fired.empty());
-    f.process_lvgl(100);
-    REQUIRE(f.fired.size() == 1);
-    CHECK(f.fired[0] == "ab");
 }
 
 TEST_CASE("SearchDebounce cancel drops the pending trigger", "[ui][debounce]") {

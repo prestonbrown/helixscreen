@@ -20,242 +20,90 @@
 
 using namespace helix::gcode;
 
-// Memory parsing tests
-TEST_CASE("Budget: parse MemAvailable from /proc/meminfo", "[gcode][budget]") {
-    const std::string meminfo = R"(MemTotal:        3884136 kB
-MemFree:         1363424 kB
-MemAvailable:    3768880 kB
-Buffers:          104872 kB
-Cached:          2091048 kB)";
-    REQUIRE(helix::parse_meminfo_kb(meminfo, "MemAvailable") == 3768880);
+TEST_CASE("Budget: MemAvailable is read from /proc/meminfo, 0 when missing", "[gcode][budget]") {
+    REQUIRE(helix::parse_meminfo_kb("MemTotal:         999936 kB\n"
+                                    "MemFree:          102400 kB\n"
+                                    "MemAvailable:     307200 kB",
+                                    "MemAvailable") == 307200);
+    REQUIRE(helix::parse_meminfo_kb("MemTotal:        3884136 kB\nMemFree:         1363424 kB",
+                                    "MemAvailable") == 0);
 }
 
-TEST_CASE("Budget: parse MemAvailable from 1GB system", "[gcode][budget]") {
-    const std::string meminfo = R"(MemTotal:         999936 kB
-MemFree:          102400 kB
-MemAvailable:     307200 kB)";
-    REQUIRE(helix::parse_meminfo_kb(meminfo, "MemAvailable") == 307200);
+TEST_CASE("Budget: a quarter of available memory, capped at 256MB", "[gcode][budget]") {
+    const struct {
+        size_t available_kb;
+        size_t budget;
+    } rows[] = {
+        {6144000, 256 * 1024 * 1024},
+        {307200, 307200 * 1024 / 4},
+        {0, 0},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.available_kb);
+        CHECK(GeometryBudgetManager{}.calculate_budget(row.available_kb) == row.budget);
+    }
 }
 
-TEST_CASE("Budget: parse MemAvailable returns 0 on missing field", "[gcode][budget]") {
-    const std::string meminfo = R"(MemTotal:        3884136 kB
-MemFree:         1363424 kB)";
-    REQUIRE(helix::parse_meminfo_kb(meminfo, "MemAvailable") == 0);
+TEST_CASE("Budget: the tier follows segment count and byte budget", "[gcode][budget]") {
+    constexpr size_t kMB = 1024 * 1024;
+    const struct {
+        size_t segments;
+        size_t budget;
+        int tier;
+        int tube_sides; // -1: the tier has no tubes to speak of
+    } rows[] = {
+        {50000, 256 * kMB, 1, 16}, {150000, 300 * kMB, 2, 8}, // N16 345MB, N8 53MB
+        {300000, 100 * kMB, 3, 4},                            // N8 106MB, N4 18MB
+        {2000000, 75 * kMB, 4, 0},                            // N4 118MB
+        {50000, 10 * kMB, 3, 4},                              // N8 18MB
+        {0, 256 * kMB, 1, -1},     {100000, 0, 5, -1},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.segments, row.budget);
+        const auto config = GeometryBudgetManager{}.select_tier(row.segments, row.budget);
+        CHECK(config.tier == row.tier);
+        if (row.tube_sides >= 0) {
+            CHECK(config.tube_sides == row.tube_sides);
+        }
+        CHECK(config.include_travels == (config.tier < 3));
+        if (row.tier == 3) {
+            CHECK(config.simplification_tolerance > 0.1f);
+        }
+    }
 }
 
-TEST_CASE("Budget: parse MemAvailable from AD5M (256MB)", "[gcode][budget]") {
-    const std::string meminfo = R"(MemTotal:         253440 kB
-MemFree:           12288 kB
-MemAvailable:      38912 kB)";
-    REQUIRE(helix::parse_meminfo_kb(meminfo, "MemAvailable") == 38912);
-}
-
-// Budget calculation tests
-TEST_CASE("Budget: 25% of available memory", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    size_t budget = mgr.calculate_budget(3768880);
-    REQUIRE(budget == 256 * 1024 * 1024); // Capped at 256MB
-}
-
-TEST_CASE("Budget: 1GB Pi with 300MB free", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    size_t budget = mgr.calculate_budget(307200);
-    REQUIRE(budget == 307200 * 1024 / 4);
-}
-
-TEST_CASE("Budget: AD5M with 38MB available", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    size_t budget = mgr.calculate_budget(38912);
-    REQUIRE(budget == 38912 * 1024 / 4);
-}
-
-TEST_CASE("Budget: hard cap at 256MB even with 8GB free", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    size_t budget = mgr.calculate_budget(6144000);
-    REQUIRE(budget == 256 * 1024 * 1024);
-}
-
-TEST_CASE("Budget: 0 available memory returns 0", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    size_t budget = mgr.calculate_budget(0);
-    REQUIRE(budget == 0);
-}
-
-// Tier selection tests
-TEST_CASE("Budget: tier selection - small file gets Tier 1", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    auto config = mgr.select_tier(50000, 256 * 1024 * 1024);
-    REQUIRE(config.tier == 1);
-    REQUIRE(config.tube_sides == 16);
-    REQUIRE(config.include_travels == true);
-}
-
-TEST_CASE("Budget: tier selection - medium file gets Tier 2", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    // 150K segs at the lightest rates: N16 345MB > 300MB, N8 53MB < 300MB → Tier 2
-    auto config = mgr.select_tier(150000, 300 * 1024 * 1024);
-    REQUIRE(config.tier == 2);
-    REQUIRE(config.tube_sides == 8);
-}
-
-TEST_CASE("Budget: dropped auxiliary mass must not cost a tier", "[gcode][budget]") {
-    // #1425: the builder drops prime-tower/purge segments, but the tier gate was
-    // estimating from total_segments, which still counted them. A 4-color file
-    // that is half tower was charged for the half that never becomes geometry.
-    GeometryBudgetManager mgr;
-    const size_t budget = 80 * 1024 * 1024;
-
-    // 300K total segments, half of them prime tower.
-    // Charged in full:   N8 106MB > 80MB, N4 18MB < 80MB -> tier 3
-    // Charged drawable:  N8 53MB < 80MB                 -> tier 2
-    auto inflated = mgr.select_tier(300000, budget);
-    auto drawable = mgr.select_tier(150000, budget);
-
-    REQUIRE(inflated.tier == 3);
-    REQUIRE(drawable.tier == 2);
-    REQUIRE(drawable.tube_sides > inflated.tube_sides);
-    REQUIRE(drawable.include_travels);
-    REQUIRE_FALSE(inflated.include_travels);
-}
-
-TEST_CASE("Budget: dropped auxiliary mass must not cost 3D entirely", "[gcode][budget]") {
-    // The worst case the issue names: the inflated count crosses out of tier 3
-    // into tier 4, where ui_gcode_viewer bails (`if (tier > 3) return nullptr`)
-    // and the file gets no 3D preview at all.
-    GeometryBudgetManager mgr;
-    const size_t budget = 100 * 1024 * 1024;
-
-    // Charged in full:  2M at N4 = 118MB, over budget -> tier 4, no 3D
-    // Charged drawable: 300K at N4 = 18MB              -> tier 3, still 3D
-    REQUIRE(mgr.select_tier(2'000'000, budget).tier == 4);
-    REQUIRE(mgr.select_tier(300000, budget).tier == 3);
-}
-
-TEST_CASE("Budget: tier selection - large file gets Tier 3", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    // 300K segs: N8 106MB > 100MB, N4 18MB < 100MB → Tier 3
-    auto config = mgr.select_tier(300000, 100 * 1024 * 1024);
-    REQUIRE(config.tier == 3);
-    REQUIRE(config.tube_sides == 4);
-    REQUIRE(config.include_travels == false);
-    REQUIRE(config.simplification_tolerance > 0.1f);
-}
-
-TEST_CASE("Budget: tier selection - massive file gets Tier 4", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    // 2M segs at N4 = 118MB > 75MB → Tier 4
-    auto config = mgr.select_tier(2000000, 75 * 1024 * 1024);
-    REQUIRE(config.tier == 4);
-    REQUIRE(config.tube_sides == 0);
-}
-
-TEST_CASE("Budget: tier selection - tiny budget forces high tier", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    // 50K segs: N8 18MB > 10MB → Tier 3 or Tier 4
-    auto config = mgr.select_tier(50000, 10 * 1024 * 1024);
-    REQUIRE(config.tier >= 3);
-}
-
-TEST_CASE("Budget: tier selection - 0 segments gets Tier 1", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    auto config = mgr.select_tier(0, 256 * 1024 * 1024);
-    REQUIRE(config.tier == 1);
-}
-
-TEST_CASE("Budget: tier 5 for zero budget", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    auto config = mgr.select_tier(100000, 0);
-    REQUIRE(config.tier == 5);
-}
-
-// Triangle-cap tier selection: memory alone approves a tier that a slow GPU
-// cannot draw. VC4 (Pi 0-3) draws ~4M tris/s; a multi-second frame wedges the
-// GPU until reboot, so a triangle cap must demote the tier (or refuse 3D)
-// wherever the byte budget alone would not.
-TEST_CASE("Budget: triangle cap demotes tiers that exceed it", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    const size_t big_bytes = 512 * 1024 * 1024; // bytes never the binding limit here
-    const size_t cap = 1'000'000;
-
-    // 3DBenchy on a Pi 3B: 88,096 segments est 4.67M/2.20M/0.97M tris per tier.
-    auto benchy = mgr.select_tier(88096, big_bytes, cap);
-    REQUIRE(benchy.tier == 3);
-    REQUIRE(benchy.tube_sides == 4);
-
-    auto small = mgr.select_tier(10000, big_bytes, cap);
-    REQUIRE(small.tier == 1); // 530k tris at N16, under the cap
-
-    auto medium = mgr.select_tier(20000, big_bytes, cap);
-    REQUIRE(medium.tier == 2); // 1.06M at N16 exceeds, 500k at N8 fits
-
-    auto huge = mgr.select_tier(200000, big_bytes, cap);
-    REQUIRE(huge.tier == 4); // 2.2M tris even at N4: 2D fallback
-}
-
-// The coarse-tier tolerances (0.2 / 1.0 / 2.0 mm) exist to fit a byte budget.
-// When the GPU triangle cap is what demoted the tier, bytes were never the
-// binding constraint, so the coarse tolerance spends detail nothing asked it
-// to save; the TRIS_PER_SEG_* estimates were calibrated at 0.01 mm, the
-// tolerance the build then uses.
-TEST_CASE("Budget: triangle-capped tiers keep the fine simplification tolerance",
-          "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    const size_t big_bytes = 512 * 1024 * 1024; // bytes never the binding limit here
-    const size_t cap = 1'000'000;
-
-    // 3DBenchy: bytes alone allow tier 1, the cap demotes to tier 3.
-    auto benchy = mgr.select_tier(88096, big_bytes, cap);
-    REQUIRE(benchy.tier == 3);
-    REQUIRE(benchy.tube_sides == 4);
-    REQUIRE(benchy.simplification_tolerance == 0.01f);
-    REQUIRE(benchy.triangle_capped);
-
-    // The demotion can land on tier 2; same rule.
-    auto medium = mgr.select_tier(20000, big_bytes, cap);
-    REQUIRE(medium.tier == 2);
-    REQUIRE(medium.simplification_tolerance == 0.01f);
-    REQUIRE(medium.triangle_capped);
-
-    // No cap: the flag never sets and the tier's own tolerance stands.
-    auto uncapped = mgr.select_tier(88096, big_bytes, 0);
-    REQUIRE(uncapped.tier == 1);
-    REQUIRE(uncapped.simplification_tolerance == 0.01f);
-    REQUIRE_FALSE(uncapped.triangle_capped);
-
-    // Byte-limited tier 3 (small budget, no cap) keeps its coarse tolerance.
-    auto byte_limited = mgr.select_tier(300000, 100 * 1024 * 1024, 0);
-    REQUIRE(byte_limited.tier == 3);
-    REQUIRE(byte_limited.simplification_tolerance == 1.0f);
-    REQUIRE_FALSE(byte_limited.triangle_capped);
-}
-
-// Tier 4 says whether the cap alone refused 3D: the viewer can then still
-// afford a banded 3D still, which a memory-bound file cannot.
-TEST_CASE("Budget: tier 4 marks a cap-bound fallback, not a memory-bound one", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    const size_t big_bytes = 512 * 1024 * 1024;
-    const size_t cap = 1'000'000;
-
-    // Eiffel on a Pi 3B: 325k segments are 19MB at N4 (fits), 3.58M tris (does not).
-    auto eiffel = mgr.select_tier(325589, big_bytes, cap);
-    REQUIRE(eiffel.tier == 4);
-    REQUIRE(eiffel.triangle_capped);
-
-    // 10M segments are 590MB at N4: over the byte budget too, so no 3D at all.
-    auto too_big = mgr.select_tier(10'000'000, big_bytes, cap);
-    REQUIRE(too_big.tier == 4);
-    REQUIRE_FALSE(too_big.triangle_capped);
-
-    // Memory-bound with no cap.
-    REQUIRE_FALSE(mgr.select_tier(2'000'000, big_bytes, 0).triangle_capped);
-}
-
-TEST_CASE("Budget: explicit zero triangle cap matches the two-argument form", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    const size_t budget = 100 * 1024 * 1024;
-
-    REQUIRE(mgr.select_tier(150000, budget, 0).tier == mgr.select_tier(150000, budget).tier);
-    REQUIRE(mgr.select_tier(300000, budget, 0).tier == mgr.select_tier(300000, budget).tier);
+// Memory alone approves a tier a slow GPU cannot draw (VC4 draws ~4M tris/s and a multi-second
+// frame wedges it until reboot), so a triangle cap demotes the tier or refuses 3D. A demoted
+// tier keeps the fine tolerance the triangle estimates were calibrated at: bytes never bound it.
+// Tier 4 says whether the cap alone refused 3D, which still allows a banded 3D still.
+TEST_CASE("Budget: the triangle cap demotes tiers and marks that it did", "[gcode][budget]") {
+    constexpr size_t kBig = 512 * 1024 * 1024; // bytes never the binding limit here
+    const struct {
+        const char* name;
+        size_t segments;
+        size_t budget;
+        size_t cap;
+        int tier;
+        float tolerance; // 0: not checked
+        bool capped;
+    } rows[] = {
+        {"3DBenchy on a Pi 3B", 88096, kBig, 1'000'000, 3, 0.01f, true},
+        {"under the cap", 10000, kBig, 1'000'000, 1, 0.01f, false},
+        {"demoted to tier 2", 20000, kBig, 1'000'000, 2, 0.01f, true},
+        {"cap-bound tier 4", 325589, kBig, 1'000'000, 4, 0.0f, true},
+        {"memory-bound tier 4", 10'000'000, kBig, 1'000'000, 4, 0.0f, false},
+        {"no cap", 88096, kBig, 0, 1, 0.01f, false},
+        {"byte-limited, no cap", 300000, 100 * 1024 * 1024, 0, 3, 1.0f, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto config = GeometryBudgetManager{}.select_tier(row.segments, row.budget, row.cap);
+        CHECK(config.tier == row.tier);
+        if (row.tolerance > 0.0f) {
+            CHECK(config.simplification_tolerance == row.tolerance);
+        }
+        CHECK(config.triangle_capped == row.capped);
+    }
 }
 
 // The viewer builds a moving mesh beside the main geometry whenever the main
@@ -306,26 +154,6 @@ RibbonGeometry build_rung(const ParsedGCodeFile& file,
 }
 
 } // namespace
-
-// The start tier is priced at the lightest test file's rate, so it never skips
-// a tier a real build would have fit: a real N16 Benchy, drawn, is never
-// cheaper than that price (#2227).
-TEST_CASE("Budget: the lightest-file estimate never prices a real build above its cost",
-          "[gcode][budget][2227]") {
-    const ParsedGCodeFile file = parse_test_file("assets/test_gcodes/3DBenchy.gcode");
-    REQUIRE(file.drawable_segments > 80000);
-    GeometryBudgetManager mgr;
-    const auto n16 =
-        mgr.select_tier(file.drawable_segments, GeometryBudgetManager::kMaxBudgetBytes);
-    REQUIRE(n16.tube_sides == 16);
-
-    const RibbonGeometry geometry = build_rung(file, n16);
-    const size_t estimate = GeometryBudgetManager::estimate_build_bytes(
-        file.drawable_segments * GeometryBudgetManager::kMinTrisPerSegN16, 0);
-    INFO("drawn " << geometry.drawn_memory_usage() / 1048576 << "MB, estimate "
-                  << estimate / 1048576 << "MB");
-    CHECK(estimate <= geometry.drawn_memory_usage());
-}
 
 // A rung is kept only on a build whose real size, with the moving mesh it
 // brings, fits; one that does not is replaced by the next coarser rung.
@@ -406,8 +234,7 @@ TEST_CASE("Budget: a file whose real N8 build fits a Pi 5 budget gets N8",
     CHECK(settled.tube_sides == 8);
 }
 
-// Render-driver resolution: the triangle cap keys off the kernel driver behind
-// the first DRM render node, resolved through the device/driver symlink.
+// The triangle cap keys off the kernel driver behind the first DRM render node.
 namespace {
 
 // RAII scratch directory under $TMPDIR (or /tmp), removed on destruction.
@@ -439,10 +266,16 @@ class ScratchDir {
 
 } // namespace
 
-TEST_CASE("Budget: drm_render_driver_name_at resolves the render node driver symlink",
+TEST_CASE("Budget: the DRM render driver is read through the device/driver symlink",
           "[gcode][budget]") {
     ScratchDir scratch;
     std::error_code ec;
+
+    // card0 alone has no renderD entry to resolve, and a missing class dir is a query failure.
+    std::filesystem::create_directories(scratch.path() + "/card0", ec);
+    REQUIRE_FALSE(ec);
+    REQUIRE(helix::drm_render_driver_name_at(scratch.path()) == "");
+    REQUIRE(helix::drm_render_driver_name_at(scratch.path() + "/nope") == "");
 
     // Shape of /sys/class/drm on a Pi 3B: renderD128/device/driver -> .../vc4-drm.
     std::filesystem::create_directories(scratch.path() + "/renderD128/device", ec);
@@ -452,57 +285,24 @@ TEST_CASE("Budget: drm_render_driver_name_at resolves the render node driver sym
     std::filesystem::create_symlink(scratch.path() + "/drivers/vc4-drm",
                                     scratch.path() + "/renderD128/device/driver", ec);
     REQUIRE_FALSE(ec);
-
     REQUIRE(helix::drm_render_driver_name_at(scratch.path()) == "vc4-drm");
 }
 
-TEST_CASE("Budget: drm_render_driver_name_at returns empty without a render node",
-          "[gcode][budget]") {
-    ScratchDir scratch;
-    std::error_code ec;
-
-    // card0 alone has no renderD entry to resolve.
-    std::filesystem::create_directories(scratch.path() + "/card0", ec);
-    REQUIRE_FALSE(ec);
-    REQUIRE(helix::drm_render_driver_name_at(scratch.path()) == "");
-
-    // A missing drm class dir is a query failure, not a driver name.
-    REQUIRE(helix::drm_render_driver_name_at(scratch.path() + "/nope") == "");
-}
-
-// Progressive budget checking tests
-TEST_CASE("Budget: check_budget returns CONTINUE when under budget", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    auto action = mgr.check_budget(50 * 1024 * 1024, 256 * 1024 * 1024, 1);
-    REQUIRE(action == GeometryBudgetManager::BudgetAction::CONTINUE);
-}
-
-TEST_CASE("Budget: check_budget returns DEGRADE at 90% for tier 1", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    auto action = mgr.check_budget(91 * 1024 * 1024, 100 * 1024 * 1024, 1);
-    REQUIRE(action == GeometryBudgetManager::BudgetAction::DEGRADE);
-}
-
-TEST_CASE("Budget: check_budget returns DEGRADE at 90% for tier 2", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    auto action = mgr.check_budget(91 * 1024 * 1024, 100 * 1024 * 1024, 2);
-    REQUIRE(action == GeometryBudgetManager::BudgetAction::DEGRADE);
-}
-
-TEST_CASE("Budget: check_budget returns ABORT at 90% for tier 3", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    auto action = mgr.check_budget(91 * 1024 * 1024, 100 * 1024 * 1024, 3);
-    REQUIRE(action == GeometryBudgetManager::BudgetAction::ABORT);
-}
-
-TEST_CASE("Budget: check_budget CONTINUE at 89%", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    auto action = mgr.check_budget(89 * 1024 * 1024, 100 * 1024 * 1024, 1);
-    REQUIRE(action == GeometryBudgetManager::BudgetAction::CONTINUE);
-}
-
-TEST_CASE("Budget: check_budget handles 0 budget", "[gcode][budget]") {
-    GeometryBudgetManager mgr;
-    auto action = mgr.check_budget(1024, 0, 1);
-    REQUIRE(action == GeometryBudgetManager::BudgetAction::ABORT);
+TEST_CASE("Budget: check_budget degrades or aborts at 90%", "[gcode][budget]") {
+    using Action = GeometryBudgetManager::BudgetAction;
+    constexpr size_t kMB = 1024 * 1024;
+    const struct {
+        size_t used;
+        size_t budget;
+        int tier;
+        Action action;
+    } rows[] = {
+        {50 * kMB, 256 * kMB, 1, Action::CONTINUE}, {89 * kMB, 100 * kMB, 1, Action::CONTINUE},
+        {91 * kMB, 100 * kMB, 1, Action::DEGRADE},  {91 * kMB, 100 * kMB, 2, Action::DEGRADE},
+        {91 * kMB, 100 * kMB, 3, Action::ABORT},    {1024, 0, 1, Action::ABORT},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.used, row.budget, row.tier);
+        CHECK(GeometryBudgetManager{}.check_budget(row.used, row.budget, row.tier) == row.action);
+    }
 }

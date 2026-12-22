@@ -28,22 +28,9 @@
 
 using namespace helix::system;
 
-TEST_CASE_METHOD(LVGLTestFixture, "a config editor safe edit marks its restart as expected",
-                 "[pa_tuner][expected_restart]") {
+TEST_CASE_METHOD(LVGLTestFixture, "a config editor's restarts are announced as expected",
+                 "[pa_tuner][expected_restart][pa_mutation]") {
     auto& estop = EmergencyStopOverlay::instance();
-    EmergencyStopOverlayTestAccess::reset_suppression(estop);
-    REQUIRE_FALSE(estop.is_expected_restart());
-
-    helix::PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-    api.set_config_files({
-        {"printer.cfg", "[printer]\nkinematics: corexy\n[extruder]\npressure_advance: 0.04\n"},
-    });
-    helix::MoonrakerClientTestAccess::force_connection_state(client,
-                                                             helix::ConnectionState::CONNECTED);
-    client.set_simulation_speedup(1000.0);
-
     ToastManager::instance().init();
     std::vector<std::string> toasts;
     helix::ui::set_test_toast_hook([&toasts](ToastSeverity, const std::string& message, uint32_t) {
@@ -56,36 +43,60 @@ TEST_CASE_METHOD(LVGLTestFixture, "a config editor safe edit marks its restart a
         }
     } hook_reset;
 
-    KlipperConfigEditor editor;
-    editor.set_restart_poll_interval(std::chrono::milliseconds(1));
-    // The caller's own words announce the restart, not a generic line.
-    editor.set_restart_announcement("Saving the extruder section... Klipper will restart.");
-    bool succeeded = false;
-    std::string error;
-    editor.safe_multi_edit(
-        api, "extruder", {{ConfigEdit::Type::ADD_KEY, "pressure_advance_model", "tanh"}},
-        [&]() { succeeded = true; }, [&](const std::string& err) { error = err; },
-        /*restart_timeout_ms=*/300);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    // Klippy refusing the edited config makes the editor restore the backup and restart again.
+    for (bool refused : {false, true}) {
+        CAPTURE(refused);
+        EmergencyStopOverlayTestAccess::reset_suppression(estop);
+        REQUIRE_FALSE(estop.is_expected_restart());
 
-    // The monitor holds `api` and `editor` by reference: join it before return.
-    REQUIRE(wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; }, 15000));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(error.empty());
-    REQUIRE(succeeded);
+        helix::PrinterState state;
+        MoonrakerClientMock client;
+        MoonrakerAPIMock api(client, state);
+        api.set_config_files({
+            {"printer.cfg", "[printer]\nkinematics: corexy\n[extruder]\npressure_advance: 0.04\n"},
+        });
+        helix::MoonrakerClientTestAccess::force_connection_state(client,
+                                                                 helix::ConnectionState::CONNECTED);
+        client.set_simulation_speedup(1000.0);
+        if (refused)
+            client.set_restart_outcome(MoonrakerClientMock::KlippyState::ERROR);
 
-    // The restart went out under the expected-restart window: neither the
-    // recovery dialog nor the disconnect modal reads it as a fault.
-    CHECK(estop.is_recovery_suppressed());
-    CHECK(api.suppress_disconnect_modal_calls() >= 1);
-    process_lvgl(50);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(std::find(toasts.begin(), toasts.end(),
-                    "Saving the extruder section... Klipper will restart.") != toasts.end());
+        KlipperConfigEditor editor;
+        editor.set_restart_poll_interval(std::chrono::milliseconds(1));
+        // The caller's own words announce the restart, not a generic line.
+        if (!refused)
+            editor.set_restart_announcement("Saving the extruder section... Klipper will restart.");
+        bool succeeded = false;
+        std::string error;
+        editor.safe_multi_edit(
+            api, "extruder", {{ConfigEdit::Type::ADD_KEY, "pressure_advance_model", "tanh"}},
+            [&]() { succeeded = true; }, [&](const std::string& err) { error = err; },
+            /*restart_timeout_ms=*/300);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        // The monitor holds `api` and `editor` by reference: join it before return.
+        REQUIRE(
+            wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; }, 15000));
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(succeeded != refused);
+        CHECK(error.empty() != refused);
 
-    process_lvgl(1200);
-    helix::ui::UpdateQueue::instance().drain();
-    EmergencyStopOverlayTestAccess::reset_suppression(estop);
+        if (refused) {
+            // One announcement per restart: the edit's and the revert's.
+            CHECK(api.suppress_disconnect_modal_calls() == 2);
+        } else {
+            // Neither the recovery dialog nor the disconnect modal reads it as a fault.
+            CHECK(estop.is_recovery_suppressed());
+            CHECK(api.suppress_disconnect_modal_calls() >= 1);
+            process_lvgl(50);
+            helix::ui::UpdateQueue::instance().drain();
+            CHECK(std::find(toasts.begin(), toasts.end(),
+                            "Saving the extruder section... Klipper will restart.") !=
+                  toasts.end());
+        }
+        process_lvgl(1200);
+        helix::ui::UpdateQueue::instance().drain();
+        EmergencyStopOverlayTestAccess::reset_suppression(estop);
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -105,46 +116,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_tick_inc(helix::recovery_suppression::EXTRA - helix::recovery_suppression::LONG);
     CHECK_FALSE(estop.is_recovery_suppressed());
 
-    helix::ui::UpdateQueue::instance().drain();
-    EmergencyStopOverlayTestAccess::reset_suppression(estop);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a config editor's revert restart is announced as expected too",
-                 "[pa_tuner][expected_restart][pa_mutation]") {
-    auto& estop = EmergencyStopOverlay::instance();
-    EmergencyStopOverlayTestAccess::reset_suppression(estop);
-
-    helix::PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-    api.set_config_files({
-        {"printer.cfg", "[printer]\nkinematics: corexy\n[extruder]\npressure_advance: 0.04\n"},
-    });
-    helix::MoonrakerClientTestAccess::force_connection_state(client,
-                                                             helix::ConnectionState::CONNECTED);
-    client.set_simulation_speedup(1000.0);
-    // Klippy refuses the edited config, so the editor restores the backup and
-    // restarts a second time.
-    client.set_restart_outcome(MoonrakerClientMock::KlippyState::ERROR);
-
-    KlipperConfigEditor editor;
-    editor.set_restart_poll_interval(std::chrono::milliseconds(1));
-    bool succeeded = false;
-    std::string error;
-    editor.safe_multi_edit(
-        api, "extruder", {{ConfigEdit::Type::ADD_KEY, "pressure_advance_model", "tanh"}},
-        [&]() { succeeded = true; }, [&](const std::string& err) { error = err; },
-        /*restart_timeout_ms=*/300);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; }, 15000));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(succeeded);
-    REQUIRE_FALSE(error.empty());
-
-    // One announcement per restart: the edit's and the revert's.
-    CHECK(api.suppress_disconnect_modal_calls() == 2);
-
-    process_lvgl(1200);
     helix::ui::UpdateQueue::instance().drain();
     EmergencyStopOverlayTestAccess::reset_suppression(estop);
 }

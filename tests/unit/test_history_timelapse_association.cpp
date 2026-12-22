@@ -3,18 +3,7 @@
 
 /**
  * @file test_history_timelapse_association.cpp
- * @brief Regression test for timelapse<->job association on non-.gcode jobs.
- *
- * HistoryListPanel::associate_timelapse_files() derives a job's base name and
- * looks for it inside each timelapse video's filename. A base name hand-rolled
- * as `rfind(".gcode")`:
- *   - misses .gco / .g / .3mf entirely, and
- *   - is case-sensitive, so "PART.GCODE" keeps its extension.
- *
- * The leftover extension then never appears in the video filename, so the match
- * silently fails: the job shows no timelapse and nothing is logged as an error.
- * helix::gcode::get_display_filename() does basename + case-insensitive strip of
- * all four extensions and is the single source of truth for this.
+ * @brief A job finds its timelapse video by base name, whatever its gcode extension.
  */
 
 #include "ui_panel_history_list.h"
@@ -47,83 +36,31 @@ FileInfo video(const std::string& filename) {
     return f;
 }
 
-PrintHistoryJob find_job(HistoryListPanel& panel, const std::string& filename) {
-    auto& jobs = HistoryListPanelTestAccess::jobs(panel);
-    for (const auto& j : jobs) {
-        if (j.filename == filename)
-            return j;
-    }
-    FAIL("job not found: " << filename);
-    return {};
-}
-
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "History timelapse association handles every gcode extension",
+TEST_CASE_METHOD(XMLTestFixture, "History timelapse association matches a job to its video",
                  "[history][timelapse][filename]") {
-    HistoryListPanel panel;
-
-    HistoryListPanelTestAccess::set_jobs(panel, {
-                                                    job("classic.gcode"), // control: worked before
-                                                    job("benchy.3mf"),    // 3MF job
-                                                    job("PART.GCODE"),    // uppercase extension
-                                                    job("sub/dir/tower.gco"), // .gco + subdirectory
-                                                    job("bracket.g"),         // bare .g
-                                                });
-
-    std::vector<FileInfo> videos = {
-        video("classic_20260101-120000.mp4"), video("benchy_20260102-120000.mp4"),
-        video("part_20260103-120000.mp4"),    video("tower_20260104-120000.mp4"),
-        video("bracket_20260105-120000.mp4"),
+    const struct {
+        const char* job;
+        const char* file;
+        const char* expected; // empty: left unmatched
+    } rows[] = {
+        {"classic.gcode", "classic_20260101-120000.mp4", "timelapse/classic_20260101-120000.mp4"},
+        {"benchy.3mf", "benchy_20260102-120000.mp4", "timelapse/benchy_20260102-120000.mp4"},
+        {"PART.GCODE", "part_20260103-120000.mp4", "timelapse/part_20260103-120000.mp4"},
+        {"sub/dir/tower.gco", "tower_20260104-120000.mp4", "timelapse/tower_20260104-120000.mp4"},
+        {"bracket.g", "bracket_20260105-120000.mp4", "timelapse/bracket_20260105-120000.mp4"},
+        {"lonely.3mf", "something_else_20260101.mp4", ""},
+        {"benchy.3mf", "benchy_20260102-120000.jpg", ""},
     };
+    for (const auto& row : rows) {
+        INFO(row.job << " beside " << row.file);
+        HistoryListPanel panel;
+        HistoryListPanelTestAccess::set_jobs(panel, {job(row.job)});
+        panel.associate_timelapse_files({video(row.file)});
 
-    panel.associate_timelapse_files(videos);
-
-    // Control — a plain .gcode job always matched.
-    CHECK(find_job(panel, "classic.gcode").has_timelapse);
-    CHECK(find_job(panel, "classic.gcode").timelapse_filename ==
-          "timelapse/classic_20260101-120000.mp4");
-
-    // .3mf jobs: rfind(".gcode") leaves "benchy.3mf", which is absent from the
-    // video name, so the association was silently dropped.
-    CHECK(find_job(panel, "benchy.3mf").has_timelapse);
-    CHECK(find_job(panel, "benchy.3mf").timelapse_filename ==
-          "timelapse/benchy_20260102-120000.mp4");
-
-    // Uppercase extension: the strip must be case-insensitive.
-    CHECK(find_job(panel, "PART.GCODE").has_timelapse);
-    CHECK(find_job(panel, "PART.GCODE").timelapse_filename == "timelapse/part_20260103-120000.mp4");
-
-    // .gco behind a subdirectory: basename + extension strip both required.
-    CHECK(find_job(panel, "sub/dir/tower.gco").has_timelapse);
-    CHECK(find_job(panel, "sub/dir/tower.gco").timelapse_filename ==
-          "timelapse/tower_20260104-120000.mp4");
-
-    // Bare .g.
-    CHECK(find_job(panel, "bracket.g").has_timelapse);
-    CHECK(find_job(panel, "bracket.g").timelapse_filename ==
-          "timelapse/bracket_20260105-120000.mp4");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "History timelapse association leaves unmatched jobs alone",
-                 "[history][timelapse][filename]") {
-    HistoryListPanel panel;
-
-    HistoryListPanelTestAccess::set_jobs(panel, {job("lonely.3mf")});
-    panel.associate_timelapse_files({video("something_else_20260101.mp4")});
-
-    const auto j = find_job(panel, "lonely.3mf");
-    CHECK_FALSE(j.has_timelapse);
-    CHECK(j.timelapse_filename.empty());
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "History timelapse association ignores non-video files",
-                 "[history][timelapse][filename]") {
-    HistoryListPanel panel;
-
-    HistoryListPanelTestAccess::set_jobs(panel, {job("benchy.3mf")});
-    // A stray thumbnail in the timelapse root must not be associated.
-    panel.associate_timelapse_files({video("benchy_20260102-120000.jpg")});
-
-    CHECK_FALSE(find_job(panel, "benchy.3mf").has_timelapse);
+        const PrintHistoryJob matched = HistoryListPanelTestAccess::jobs(panel).front();
+        CHECK(matched.has_timelapse == (row.expected[0] != '\0'));
+        CHECK(matched.timelapse_filename == row.expected);
+    }
 }

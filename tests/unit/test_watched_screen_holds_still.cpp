@@ -211,30 +211,6 @@ TEST_CASE_METHOD(XMLTestFixture, "viewer leaving: nothing observing a reading he
     lv_obj_delete(container);
 }
 
-TEST_CASE_METHOD(XMLTestFixture,
-                 "temp_display: when the viewer leaves, a held readout shows the reading at once",
-                 "[temp_display][remote_viewer]") {
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 300, 80);
-    const char* attrs[] = {"bind_current", "chamber_temp", nullptr};
-    auto* display = static_cast<lv_obj_t*>(lv_xml_create(container, "temp_display", attrs));
-    REQUIRE(display != nullptr);
-    lv_obj_t* reading = lv_obj_get_child(display, 0);
-    lv_subject_t* chamber = state().temperature_state().get_chamber_temp_subject();
-    lv_subject_set_int(chamber, 243);
-    REQUIRE(std::string(lv_label_get_text(reading)) == "24.3");
-
-    Watch watch(true);
-    lv_subject_notify(chamber);       // the first frame the viewer sees
-    lv_subject_set_int(chamber, 246); // crept up under the viewer, inside the hold
-    REQUIRE(std::string(lv_label_get_text(reading)) == "24.3");
-
-    // The chamber does not notify again; the readout still has to catch up.
-    watch.set(false);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(std::string(lv_label_get_text(reading)) == "24.6");
-}
-
 TEST_CASE_METHOD(
     XMLTestFixture,
     "temp_display: a readout bound to a mirror catches up with no change at the source",

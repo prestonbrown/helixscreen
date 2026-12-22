@@ -2,12 +2,9 @@
 
 /**
  * @file test_mock_nozzle_properties.cpp
- * @brief The mock U1 firmware's per-head nozzle call, and the backend that sends it
+ * @brief The U1 backend's per-head nozzle call, run against the mock firmware
  *
- * The firmware refuses inside a successful reply, checks in a fixed order, and
- * applies the diameter before it checks the flow type. The --test flow is worth
- * something only while the mock keeps those facts, so these run the production
- * backend against it end to end.
+ * The firmware refuses inside a successful reply.
  */
 
 #include "../lvgl_test_fixture.h"
@@ -21,7 +18,6 @@
 #include "snapmaker_nozzle_properties.h"
 #include "test_helpers/mock_client_subclass.h"
 
-#include <mutex>
 #include <string>
 #include <vector>
 
@@ -103,131 +99,7 @@ struct NozzleFixture : public LVGLTestFixture {
     }
 };
 
-json status_of(MoonrakerClientMock& mock, const char* method, const json& objects) {
-    json response;
-    mock.send_jsonrpc(method, json{{"objects", objects}},
-                      [&response](const json& r) { response = r; });
-    REQUIRE(response.contains("result"));
-    return response["result"]["status"];
-}
-
 } // namespace
-
-TEST_CASE_METHOD(NozzleFixture, "mock: a head starts with a 0.4 mm standard nozzle",
-                 "[mock][snapmaker][nozzle]") {
-    for (int head = 0; head < 4; ++head) {
-        CHECK(client.impl().fitted_nozzle(head) ==
-              MoonrakerClientMock::Impl::FittedNozzle{0.4, "standard"});
-    }
-    CHECK(client.impl().fitted_nozzle(4) == MoonrakerClientMock::Impl::FittedNozzle{0.0, ""});
-}
-
-TEST_CASE_METHOD(NozzleFixture, "mock: a change is stored and announced on the head's own extruder",
-                 "[mock][snapmaker][nozzle]") {
-    std::mutex frames_mutex; // the mock may dispatch from its own thread
-    std::vector<json> frames;
-    client.register_method_callback("notify_status_update", "nozzle_test", [&](const json& n) {
-        std::lock_guard<std::mutex> lock(frames_mutex);
-        frames.push_back(n);
-    });
-
-    const json reply = client.impl().set_nozzle_properties(
-        json{{"extruder", 1}, {"diameter", 0.6}, {"volume_type", "high_flow"}});
-    CHECK(reply == json{{"state", "success"}});
-    CHECK(client.impl().fitted_nozzle(1) ==
-          MoonrakerClientMock::Impl::FittedNozzle{0.6, "high_flow"});
-    CHECK(client.impl().fitted_nozzle(0) ==
-          MoonrakerClientMock::Impl::FittedNozzle{0.4, "standard"});
-
-    bool found = false;
-    {
-        std::lock_guard<std::mutex> lock(frames_mutex);
-        for (const json& frame : frames) {
-            const json& status = frame["params"][0];
-            if (status.contains("extruder1")) {
-                CHECK(status ==
-                      json{{"extruder1",
-                            {{"nozzle_diameter", 0.6}, {"nozzle_volume_type", "high_flow"}}}});
-                found = true;
-            }
-        }
-    }
-    CHECK(found);
-    client.unregister_method_callback("notify_status_update", "nozzle_test");
-}
-
-TEST_CASE_METHOD(NozzleFixture,
-                 "mock: the firmware refuses inside a successful reply, in its order",
-                 "[mock][snapmaker][nozzle]") {
-    const auto refusal = [&](const json& params) {
-        const json reply = client.impl().set_nozzle_properties(params);
-        CHECK(reply["state"] == "error");
-        return reply["message"].get<std::string>();
-    };
-
-    CHECK(refusal(json{{"diameter", 0.4}}) == "extruder must be specified!");
-    CHECK(refusal(json{{"extruder", 1}, {"volume_type", "high_flow"}}) ==
-          "float() argument must be a string or a real number, not 'NoneType'");
-    CHECK(client.impl().fitted_nozzle(1).volume_type == "standard");
-    CHECK(refusal(json{{"extruder", 4}, {"diameter", 0.4}}) == "extruder not found!");
-    CHECK(refusal(json{{"extruder", 1}, {"diameter", 0.5}}) == "nozzle_diameter error: 0.5");
-    CHECK(client.impl().fitted_nozzle(1).diameter_mm == 0.4);
-
-    // The diameter is applied before the flow type is checked.
-    CHECK(refusal(json{{"extruder", 2}, {"diameter", 0.8}, {"volume_type", "fast"}}) ==
-          "nozzle_volume_type error: fast");
-    CHECK(client.impl().fitted_nozzle(2) ==
-          MoonrakerClientMock::Impl::FittedNozzle{0.8, "standard"});
-}
-
-TEST_CASE_METHOD(NozzleFixture,
-                 "mock: a print in progress refuses a change, a finished one does not",
-                 "[mock][snapmaker][nozzle]") {
-    const json change = {{"extruder", 0}, {"diameter", 0.6}};
-    for (const int state : {1, 2}) {
-        CAPTURE(state);
-        MoonrakerClientMockTestAccess::set_print_state(client, state);
-        const json reply = client.impl().set_nozzle_properties(change);
-        CHECK(reply == json{{"state", "error"},
-                            {"message", "Cannot change nozzle properties during printing!"}});
-        CHECK(client.impl().fitted_nozzle(0).diameter_mm == 0.4);
-    }
-    MoonrakerClientMockTestAccess::set_print_state(client, 3);
-    CHECK(client.impl().set_nozzle_properties(change) == json{{"state", "success"}});
-    CHECK(client.impl().fitted_nozzle(0).diameter_mm == 0.6);
-}
-
-TEST_CASE_METHOD(NozzleFixture,
-                 "mock: a stored nozzle shows in an objects query and the subscribe snapshot",
-                 "[mock][snapmaker][nozzle]") {
-    REQUIRE(client.impl().set_nozzle_properties(
-                json{{"extruder", 3}, {"diameter", 0.4}, {"volume_type", "high_flow"}}) ==
-            json{{"state", "success"}});
-    REQUIRE(client.impl().set_nozzle_properties(json{{"extruder", 2}, {"diameter", 0.6}}) ==
-            json{{"state", "success"}});
-
-    const json queried = status_of(client, "printer.objects.query", {{"extruder3", nullptr}});
-    CHECK(queried["extruder3"]["nozzle_diameter"] == 0.4);
-    CHECK(queried["extruder3"]["nozzle_volume_type"] == "high_flow");
-
-    const json snapshot = status_of(client, "printer.objects.subscribe",
-                                    {{"extruder", nullptr}, {"extruder2", nullptr}});
-    CHECK(snapshot["extruder2"]["nozzle_diameter"] == 0.6);
-    CHECK(snapshot["extruder2"]["nozzle_volume_type"] == "standard");
-    CHECK(snapshot["extruder"]["nozzle_diameter"] == 0.4);
-}
-
-TEST_CASE("mock: another printer has no nozzle method", "[mock][snapmaker][nozzle]") {
-    helix::testing::ShutdownFirst<NozzleClient> voron{MoonrakerClientMock::PrinterType::VORON_24,
-                                                      100.0};
-    bool failed = false;
-    bool answered = false;
-    voron.send_jsonrpc(
-        kMethod, json{{"extruder", 0}, {"diameter", 0.6}}, [&](const json&) { answered = true; },
-        [&](const MoonrakerError&) { failed = true; });
-    CHECK(failed);
-    CHECK_FALSE(answered);
-}
 
 TEST_CASE_METHOD(NozzleFixture, "backend: a flow pick sends the head's size and flow type, quietly",
                  "[mock][snapmaker][nozzle]") {

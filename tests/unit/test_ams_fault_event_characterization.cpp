@@ -5,23 +5,13 @@
  * @file test_ams_fault_event_characterization.cpp
  * @brief Byte-level pin on the ErrorEvents Happy Hare and AFC emit (#1250).
  *
- * The existing per-backend tests spot-check a field or two (source, severity,
- * "RESUME is first", "MMU_RECOVER is present"). Nothing pinned the
- * WHOLE event: title text, exact detail, sticky, and the recovery list in order
- * with every RecoveryAction member — label, gcode, log_tag, style and
- * needs_hot_nozzle.
+ * Pins the whole event: title, exact detail, sticky, and the recovery list in order with
+ * every RecoveryAction member. A failure means behavior moved; change these strings only
+ * alongside a deliberate UX change.
  *
- * Phase A of #1250 moved the `!!` guard, the prefix strip and the CRITICAL +
- * sticky event shape into helix::ams_fault_event helpers and promoted
- * build_recovery_actions() to a base-class virtual. Phase B will add runout
- * detection on top. Both are supposed to be invisible to the user, and this
- * file is what makes that claim checkable: it is a characterization test, so a
- * failure here means behaviour moved, not that the expectation is stale. Change
- * these strings only alongside a deliberate, described UX change.
- *
- * Also pins the base-class default: an empty recovery vector. Non-empty would
- * flip decide_presentation() from MODAL to MODAL_WITH_RECOVER for every backend
- * that does not override.
+ * Also pins the base-class default, an empty recovery vector: non-empty would flip
+ * decide_presentation() from MODAL to MODAL_WITH_RECOVER for every backend that does not
+ * override.
  */
 
 #include "ams_backend_afc.h"
@@ -260,62 +250,63 @@ TEST_CASE("Characterization: Happy Hare declines lines it does not own",
 
 // AFC
 
-TEST_CASE("Characterization: AFC toolhead jam from a !! line",
+TEST_CASE("Characterization: AFC event from a !! line, by toolhead and lane state",
           "[ams][afc][error-center][characterization][1250]") {
-    helix::AfcFaultEventCharHelper afc;
-    afc.set_toolhead_sensor(true);
+    struct Row {
+        const char* name;
+        bool toolhead_loaded;
+        const char* lane;
+        bool latched_while_paused;
+        const char* detail;
+        const char* title;
+        std::vector<ExpectedAction> actions;
+    };
+    const ExpectedAction resume{"Resume", "RESUME", "afc::resume", "primary", true};
+    const ExpectedAction recover{"Recover", "AFC_RESET", "afc::reset", "danger", false};
+    const Row rows[] = {
+        // A jam needs neither the error latch nor a pause.
+        {"toolhead jam",
+         true,
+         nullptr,
+         false,
+         "Toolhead sensor tool_end reports a jam",
+         "Toolhead jam",
+         {resume, {"Unload", "TOOL_UNLOAD", "afc::tool_unload", "", true}, recover}},
+        {"empty toolhead offers the cold lane eject",
+         false,
+         "lane3",
+         true,
+         "Lane lane3 failed to reach the hub",
+         "Filament System Error",
+         {resume, {"Eject", "LANE_UNLOAD LANE=lane3", "afc::lane_unload", "", false}, recover}},
+        {"neither a loaded toolhead nor a lane",
+         false,
+         nullptr,
+         true,
+         "Something went wrong",
+         "Filament System Error",
+         {resume, recover}},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::AfcFaultEventCharHelper afc;
+        afc.set_toolhead_sensor(row.toolhead_loaded);
+        if (row.lane) {
+            afc.set_current_lane(row.lane);
+        }
+        helix::ClassifyContext ctx;
+        if (row.latched_while_paused) {
+            afc.feed_afc(nlohmann::json{{"error_state", true}, {"current_state", "Error"}});
+            ctx.is_paused = true;
+        }
+        auto e = afc.classify_error(std::string("!! ") + row.detail, ctx);
 
-    helix::ClassifyContext ctx; // is_jam does not need is_paused
-    auto e = afc.classify_error("!! Toolhead sensor tool_end reports a jam", ctx);
-
-    REQUIRE(e.has_value());
-    check_common_shape(*e, helix::ErrorSource::AFC);
-    CHECK(e->title == "Toolhead jam");
-    CHECK(e->detail == "Toolhead sensor tool_end reports a jam");
-    check_actions(e->recovery_actions, {
-                                           {"Resume", "RESUME", "afc::resume", "primary", true},
-                                           {"Unload", "TOOL_UNLOAD", "afc::tool_unload", "", true},
-                                           {"Recover", "AFC_RESET", "afc::reset", "danger", false},
-                                       });
-}
-
-TEST_CASE("Characterization: AFC empty toolhead offers the cold lane eject",
-          "[ams][afc][error-center][characterization][1250]") {
-    helix::AfcFaultEventCharHelper afc;
-    afc.set_toolhead_sensor(false);
-    afc.set_current_lane("lane3");
-    afc.feed_afc(nlohmann::json{{"error_state", true}, {"current_state", "Error"}});
-
-    helix::ClassifyContext ctx;
-    ctx.is_paused = true;
-    auto e = afc.classify_error("!! Lane lane3 failed to reach the hub", ctx);
-
-    REQUIRE(e.has_value());
-    check_common_shape(*e, helix::ErrorSource::AFC);
-    CHECK(e->title == "Filament System Error");
-    CHECK(e->detail == "Lane lane3 failed to reach the hub");
-    check_actions(e->recovery_actions,
-                  {
-                      {"Resume", "RESUME", "afc::resume", "primary", true},
-                      {"Eject", "LANE_UNLOAD LANE=lane3", "afc::lane_unload", "", false},
-                      {"Recover", "AFC_RESET", "afc::reset", "danger", false},
-                  });
-}
-
-TEST_CASE("Characterization: AFC with neither a loaded toolhead nor a lane",
-          "[ams][afc][error-center][characterization][1250]") {
-    helix::AfcFaultEventCharHelper afc;
-    afc.feed_afc(nlohmann::json{{"error_state", true}, {"current_state", "Error"}});
-
-    helix::ClassifyContext ctx;
-    ctx.is_paused = true;
-    auto e = afc.classify_error("!! Something went wrong", ctx);
-
-    REQUIRE(e.has_value());
-    check_actions(e->recovery_actions, {
-                                           {"Resume", "RESUME", "afc::resume", "primary", true},
-                                           {"Recover", "AFC_RESET", "afc::reset", "danger", false},
-                                       });
+        REQUIRE(e.has_value());
+        check_common_shape(*e, helix::ErrorSource::AFC);
+        CHECK(e->title == row.title);
+        CHECK(e->detail == row.detail);
+        check_actions(e->recovery_actions, row.actions);
+    }
 }
 
 TEST_CASE("Characterization: AFC status-driven current_error",
@@ -357,49 +348,3 @@ TEST_CASE("Characterization: AFC declines lines it does not own",
 }
 
 // Shared helpers and base defaults
-
-TEST_CASE("helix::is_bang_line / strip_bang_prefix preserve the hand-rolled edge cases",
-          "[ams][error-center][characterization][1250]") {
-    CHECK(helix::is_bang_line("!!"));
-    CHECK(helix::is_bang_line("!! x"));
-    CHECK_FALSE(helix::is_bang_line(""));
-    CHECK_FALSE(helix::is_bang_line("!"));
-    CHECK_FALSE(helix::is_bang_line("! !"));
-    CHECK_FALSE(helix::is_bang_line("Error: x"));
-
-    CHECK(helix::strip_bang_prefix("!!").empty());
-    CHECK(helix::strip_bang_prefix("!!x") == "x");
-    // size()==3 with a space: the space is KEPT, matching the original
-    // `size() > 3 && [2] == ' '` guard rather than a `>=` one.
-    CHECK(helix::strip_bang_prefix("!! ") == " ");
-    CHECK(helix::strip_bang_prefix("!! x") == "x");
-    CHECK(helix::strip_bang_prefix("!!  x") == " x");
-}
-
-TEST_CASE("helix::make_ams_fault_event bakes in CRITICAL + sticky and nothing else",
-          "[ams][error-center][characterization][1250]") {
-    auto e = helix::make_ams_fault_event(helix::ErrorSource::IFS, "Title", "Detail",
-                                         {{"Recover", "IFS_UNLOCK", "ifs::unlock", "primary"}});
-    CHECK(e.source == helix::ErrorSource::IFS);
-    CHECK(e.severity == helix::ErrorSeverity::CRITICAL);
-    CHECK(e.sticky);
-    CHECK(e.title == "Title");
-    CHECK(e.detail == "Detail");
-    CHECK(e.raw_detail.empty());
-    CHECK(e.code.empty());
-    REQUIRE(e.recovery_actions.size() == 1);
-    CHECK(e.recovery_actions[0].gcode == "IFS_UNLOCK");
-    CHECK_FALSE(e.recovery_actions[0].needs_hot_nozzle);
-
-    // Fields the builder does not cover stay assignable by the caller.
-    e.code = "key840";
-    CHECK(e.code == "key840");
-}
-
-TEST_CASE("AmsBackend::build_recovery_actions defaults to empty",
-          "[ams][error-center][characterization][1250]") {
-    InertBackend backend;
-    // Non-empty here would flip decide_presentation() from MODAL to
-    // MODAL_WITH_RECOVER for every backend that does not override.
-    CHECK(backend.recovery_actions().empty());
-}

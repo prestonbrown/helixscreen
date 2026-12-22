@@ -33,96 +33,6 @@
 
 using namespace helix;
 
-// AsyncLifetimeGuard Integration Tests
-// These test the lifetime-token-based callback safety that replaced the old
-// cleanup_called_ + connection_generation_ + m_alive pattern (#827).
-
-class WizardConnectionLifetimeFixture : public LVGLTestFixture {
-  public:
-    WizardConnectionLifetimeFixture() {
-        ui_wizard_init_subjects(); // defines connection_test_passed (idempotent)
-        step = get_wizard_connection_step();
-        step->init_subjects();
-    }
-    ~WizardConnectionLifetimeFixture() {
-        step->cleanup();
-    }
-    WizardConnectionStep* step = nullptr;
-};
-
-TEST_CASE_METHOD(WizardConnectionLifetimeFixture,
-                 "Connection step: IP and port subjects carry the seeded defaults",
-                 "[wizard][connection]") {
-    // Regression: seeding the string subject from its own buffer aliased
-    // snprintf's source and destination and left both fields blank.
-    lv_subject_t* ip = lv_xml_get_subject(nullptr, "connection_ip");
-    lv_subject_t* port = lv_xml_get_subject(nullptr, "connection_port");
-    REQUIRE(ip != nullptr);
-    REQUIRE(port != nullptr);
-    CHECK(std::string(lv_subject_get_string(ip)).find_first_not_of(" ") != std::string::npos);
-    CHECK(std::string(lv_subject_get_string(port)) == "7125");
-}
-
-TEST_CASE_METHOD(WizardConnectionLifetimeFixture,
-                 "Connection step: cleanup expires lifetime tokens",
-                 "[wizard][connection][lifetime]") {
-    auto tok = step->lifetime_token_for_test();
-    REQUIRE_FALSE(tok.expired());
-
-    step->cleanup();
-    REQUIRE(tok.expired());
-
-    // tok.defer should be silently skipped (no crash, no side effects)
-    bool callback_ran = false;
-    tok.defer("test_after_cleanup", [&callback_ran]() { callback_ran = true; });
-
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(callback_ran);
-}
-
-TEST_CASE_METHOD(WizardConnectionLifetimeFixture,
-                 "Connection step: retry invalidates previous attempt tokens",
-                 "[wizard][connection][lifetime]") {
-    // First "attempt"
-    auto tok1 = step->lifetime_token_for_test();
-    REQUIRE_FALSE(tok1.expired());
-
-    // Simulate the invalidation that happens at the start of a new attempt
-    step->cleanup();
-
-    REQUIRE(tok1.expired());
-
-    // Re-init for new attempt (as wizard framework does on re-navigation)
-    step->init_subjects();
-    auto tok2 = step->lifetime_token_for_test();
-    REQUIRE_FALSE(tok2.expired());
-
-    // Old token still expired, new token valid
-    REQUIRE(tok1.expired());
-    REQUIRE_FALSE(tok2.expired());
-}
-
-TEST_CASE_METHOD(WizardConnectionLifetimeFixture,
-                 "Connection step: deferred callback runs when token valid",
-                 "[wizard][connection][lifetime]") {
-    auto tok = step->lifetime_token_for_test();
-
-    bool callback_ran = false;
-    tok.defer("test_valid_token", [&callback_ran]() { callback_ran = true; });
-
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(callback_ran);
-}
-
-// Klipper-down dead end (Moonraker up, Klippy in `error`)
-// The connection step never skips, the Next/Finish buttons bind to
-// connection_test_passed, and this step raises no Skip button — so gating the
-// gate on hardware discovery made the single most common first-boot state
-// (Moonraker running, Klipper down on a bad printer.cfg) an unbypassable
-// full-screen wall: no Next, no Skip, Back hidden at the first visible step,
-// and no way into the app's own Klipper error surface. Only --skip-wizard or
-// hand-editing settings.json got the user out.
-
 extern helix::Subject connection_test_passed;
 
 class WizardConnectionGateFixture : public LVGLTestFixture {
@@ -138,35 +48,33 @@ class WizardConnectionGateFixture : public LVGLTestFixture {
     WizardConnectionStep* step = nullptr;
 };
 
-TEST_CASE_METHOD(WizardConnectionGateFixture, "Connection step: entering the step gates Next off",
-                 "[wizard][connection][gate]") {
-    REQUIRE(lv_subject_get_int(&connection_test_passed) == 0);
+TEST_CASE_METHOD(WizardConnectionGateFixture,
+                 "Connection step: IP and port subjects carry the seeded defaults",
+                 "[wizard][connection]") {
+    // Regression: seeding the string subject from its own buffer aliased
+    // snprintf's source and destination and left both fields blank.
+    lv_subject_t* ip = lv_xml_get_subject(nullptr, "connection_ip");
+    lv_subject_t* port = lv_xml_get_subject(nullptr, "connection_port");
+    REQUIRE(ip != nullptr);
+    REQUIRE(port != nullptr);
+    CHECK(std::string(lv_subject_get_string(ip)).find_first_not_of(" ") != std::string::npos);
+    CHECK(std::string(lv_subject_get_string(port)) == "7125");
 }
 
+// Klipper-down dead end: the step never skips and raises no Skip button, so a Next gated on
+// hardware discovery walls in a printer with Moonraker up and Klipper in `error`.
 TEST_CASE_METHOD(WizardConnectionGateFixture,
-                 "Connection step: Moonraker up + Klipper down still allows Next",
+                 "Connection step: Klipper down still allows Next, until the step is re-entered",
                  "[wizard][connection][gate][regression]") {
     REQUIRE(lv_subject_get_int(&connection_test_passed) == 0);
 
-    // Reached only after the WebSocket connected, i.e. Moonraker answered on
-    // the entered address; discovery then aborted because klippy_state was
-    // "error"/"startup".
+    // Moonraker answered on the entered address; discovery then aborted on klippy_state.
     step->allow_continue_without_klipper();
-
     REQUIRE(lv_subject_get_int(&connection_test_passed) == 1);
-
-    // Still explicitly NOT a full validation — discovery never ran, so the
-    // hardware lists are empty and nothing downstream should assume otherwise.
+    // Not a full validation: discovery never ran, so the hardware lists are empty.
     REQUIRE_FALSE(step->is_validated());
-}
 
-TEST_CASE_METHOD(WizardConnectionGateFixture, "Connection step: re-entering the step re-gates Next",
-                 "[wizard][connection][gate]") {
-    step->allow_continue_without_klipper();
-    REQUIRE(lv_subject_get_int(&connection_test_passed) == 1);
-
-    // Navigating away and back must not inherit the previous pass (same
-    // cleanup/re-init sequence the wizard framework runs on a revisit).
+    // The same cleanup and re-init the wizard runs on a revisit.
     step->cleanup();
     step->init_subjects();
     REQUIRE(lv_subject_get_int(&connection_test_passed) == 0);
@@ -335,8 +243,10 @@ struct SavedMoonrakerAddress {
 struct RestoreDefaultPortField {
     WizardConnectionStep* step;
     ~RestoreDefaultPortField() {
-        step->cleanup();
+        // Writing the field reads as a typed port while the screen is up, so
+        // cleanup() comes after and forgets that.
         lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_port"), "7125");
+        step->cleanup();
     }
 };
 
@@ -360,8 +270,10 @@ void click_test(lv_obj_t* root) {
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Connection step: nothing on the default port, Moonraker found on port 80",
+                 "Connection step: Moonraker found on port 80 is connected to and saved",
                  "[wizard][connection][port_fallback]") {
+    const bool auto_probe = GENERATE(false, true);
+    CAPTURE(auto_probe);
     SavedMoonrakerAddress saved;
     helix::test::FakeMoonrakerClient client;
     ScopedMoonrakerClient installed(&client);
@@ -371,7 +283,13 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::test::ScopedFakeConnectionTest net;
     net.answer("10.9.9.9:80");
     lv_obj_t* root = create_step_and_test(step, test_screen());
-    click_test(root);
+    if (auto_probe) {
+        step->arm_auto_probe_timer_for_test();
+        process_lvgl(150);
+        helix::ui::UpdateQueue::instance().drain();
+    } else {
+        click_test(root);
+    }
     CHECK(net.asked == std::vector<std::string>{"10.9.9.9:7125", "10.9.9.9:80"});
 
     // The live client goes straight to the port that answered, for discovery.
@@ -388,49 +306,83 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(saved.cfg->get<std::string>(saved.host_key, "") == "10.9.9.9");
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Connection step: a typed port is the only port tried",
-                 "[wizard][connection][port_fallback]") {
-    helix::test::FakeMoonrakerClient client;
-    ScopedMoonrakerClient installed(&client);
-    helix::test::ScopedFakeConnectionTest net;
-    WizardConnectionStep* step = get_wizard_connection_step();
-    RestoreDefaultPortField restore{step};
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Connection step: a chosen port is tried alone, an untouched one falls back to 80",
+                 "[wizard][connection][port_fallback][lan_sweep]") {
+    enum class How { Typed, TypedThenLeft, Discovered };
+    struct Row {
+        const char* name;
+        How how;
+        std::vector<std::string> asked;
+    };
+    const Row rows[] = {
+        {"a typed port", How::Typed, {"10.9.9.9:7125"}},
+        {"typed, then away and back", How::TypedThenLeft, {"10.9.9.9:7125", "10.9.9.9:80"}},
+        {"a discovered printer on 7125", How::Discovered, {"192.168.1.112:7125"}},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::test::FakeMoonrakerClient client;
+        ScopedMoonrakerClient installed(&client);
+        WizardConnectionStep* step = get_wizard_connection_step();
+        RestoreDefaultPortField restore{step};
+        helix::test::ScopedFakeConnectionTest net;
+        lv_obj_t* root = nullptr;
 
-    lv_obj_t* root = create_step_and_test(step, test_screen());
-    lv_obj_t* port_input = lv_obj_find_by_name(root, "port_input");
-    REQUIRE(port_input != nullptr);
-    lv_textarea_set_text(port_input, "7125");
-    click_test(root);
+        if (row.how == How::Discovered) {
+            step->init_subjects();
+            step->register_callbacks();
+            auto mock = std::make_unique<MockMdnsDiscovery>();
+            MockMdnsDiscovery* mdns = mock.get();
+            step->set_mdns_discovery(std::move(mock));
+            root = step->create(test_screen());
+            REQUIRE(root != nullptr);
+            mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
+            mdns->simulate_discovery();
+            lv_obj_t* dropdown = lv_obj_find_by_name(root, "printer_dropdown");
+            REQUIRE(dropdown != nullptr);
+            lv_dropdown_set_selected(dropdown, 1);
+            lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
+        } else {
+            root = create_step_and_test(step, test_screen());
+            lv_obj_t* port_input = lv_obj_find_by_name(root, "port_input");
+            REQUIRE(port_input != nullptr);
+            lv_textarea_set_text(port_input, "7125");
+            if (row.how == How::TypedThenLeft) {
+                // The field still says 7125, now as the app's own default.
+                step->cleanup();
+                root = create_step_and_test(step, test_screen());
+            }
+        }
+        click_test(root);
+        CHECK(net.asked == row.asked);
 
-    CHECK(net.asked == std::vector<std::string>{"10.9.9.9:7125"});
-    lv_obj_t* status = lv_obj_find_by_name(root, "connection_status_text");
-    REQUIRE(status != nullptr);
-    CHECK(std::string(lv_label_get_text(status)) == connect_failure_status(net.failure, {7125}));
+        lv_obj_t* status = lv_obj_find_by_name(root, "connection_status_text");
+        REQUIRE(status != nullptr);
+        if (row.how == How::Typed) {
+            CHECK(std::string(lv_label_get_text(status)) ==
+                  connect_failure_status(net.failure, {7125}));
+        }
+        lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_ip"), "127.0.0.1");
+    }
 }
 
 // Printer discovery (mDNS and the LAN sweep)
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Connection step: with no discovery source the section stays hidden",
-                 "[wizard][connection][mdns][lan_sweep]") {
-    helix::set_printer_discovery_source(nullptr);
-    WizardConnectionStep* step = get_wizard_connection_step();
-    step->init_subjects();
-    step->set_mdns_discovery(nullptr);
-
-    lv_obj_t* root = step->create(test_screen());
-    REQUIRE(root != nullptr);
-    lv_obj_t* section = lv_obj_find_by_name(root, "discovery_section");
-    REQUIRE(section != nullptr);
-    CHECK(lv_obj_is_hidden(section));
-    step->cleanup();
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Connection step: discovery runs on open and a pick fills host and port",
                  "[wizard][connection][mdns][lan_sweep]") {
     WizardConnectionStep* step = get_wizard_connection_step();
     RestoreDefaultPortField restore{step};
+    // With no discovery source the section stays hidden.
+    helix::set_printer_discovery_source(nullptr);
+    step->init_subjects();
+    step->set_mdns_discovery(nullptr);
+    lv_obj_t* sourceless = step->create(test_screen());
+    REQUIRE(sourceless != nullptr);
+    REQUIRE(lv_obj_is_hidden(lv_obj_find_by_name(sourceless, "discovery_section")));
+    step->cleanup();
+
     step->init_subjects();
     step->register_callbacks();
     auto mock = std::make_unique<MockMdnsDiscovery>();
@@ -471,55 +423,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_t* port_input = lv_obj_find_by_name(root, "port_input");
     REQUIRE(port_input != nullptr);
     CHECK(std::string(lv_textarea_get_text(port_input)) == "80");
-    lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_ip"), "127.0.0.1");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Connection step: leaving the step forgets that the port was typed",
-                 "[wizard][connection][port_fallback]") {
-    helix::test::FakeMoonrakerClient client;
-    ScopedMoonrakerClient installed(&client);
-    WizardConnectionStep* step = get_wizard_connection_step();
-    RestoreDefaultPortField restore{step};
-
-    lv_obj_t* root = create_step_and_test(step, test_screen());
-    lv_obj_t* port_input = lv_obj_find_by_name(root, "port_input");
-    REQUIRE(port_input != nullptr);
-    lv_textarea_set_text(port_input, "7125");
-
-    // Away and back: the field still says 7125, now as the app's own default.
-    step->cleanup();
-    root = create_step_and_test(step, test_screen());
-    helix::test::ScopedFakeConnectionTest net;
-    click_test(root);
-    CHECK(net.asked == std::vector<std::string>{"10.9.9.9:7125", "10.9.9.9:80"});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Connection step: a discovered printer on 7125 is tried on 7125 alone",
-                 "[wizard][connection][port_fallback][lan_sweep]") {
-    helix::test::FakeMoonrakerClient client;
-    ScopedMoonrakerClient installed(&client);
-    WizardConnectionStep* step = get_wizard_connection_step();
-    RestoreDefaultPortField restore{step};
-    step->init_subjects();
-    step->register_callbacks();
-    auto mock = std::make_unique<MockMdnsDiscovery>();
-    MockMdnsDiscovery* mdns = mock.get();
-    step->set_mdns_discovery(std::move(mock));
-    lv_obj_t* root = step->create(test_screen());
-    REQUIRE(root != nullptr);
-    mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
-    mdns->simulate_discovery();
-
-    lv_obj_t* dropdown = lv_obj_find_by_name(root, "printer_dropdown");
-    REQUIRE(dropdown != nullptr);
-    lv_dropdown_set_selected(dropdown, 1);
-    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
-    helix::test::ScopedFakeConnectionTest net;
-    click_test(root);
-
-    CHECK(net.asked == std::vector<std::string>{"192.168.1.112:7125"});
     lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_ip"), "127.0.0.1");
 }
 
@@ -606,13 +509,15 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Connection step: editing the address drops a test still running",
-                 "[wizard][connection][port_fallback]") {
+                 "Connection step: a test still running is dropped by an edit or by leaving",
+                 "[wizard][connection][port_fallback][connection_test]") {
+    const bool leave = GENERATE(false, true);
+    CAPTURE(leave);
     helix::test::FakeMoonrakerClient client;
     ScopedMoonrakerClient installed(&client);
     WizardConnectionStep* step = get_wizard_connection_step();
     RestoreDefaultPortField restore{step};
-    // A worker that has not run yet when the user types.
+    // A worker that has not run yet when the user acts.
     std::function<void()> pending;
     helix::set_connection_test_seams_for_test(
         [](const std::string&, uint16_t, const std::string&) { return MoonrakerProbe(true); },
@@ -624,45 +529,24 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_t* root = create_step_and_test(step, test_screen());
     click_test(root);
     REQUIRE(pending);
-    lv_obj_t* ip_input = lv_obj_find_by_name(root, "ip_input");
-    REQUIRE(ip_input != nullptr);
-    lv_textarea_set_text(ip_input, "10.9.9.8");
+    if (leave) {
+        step->cleanup();
+    } else {
+        lv_obj_t* ip_input = lv_obj_find_by_name(root, "ip_input");
+        REQUIRE(ip_input != nullptr);
+        lv_textarea_set_text(ip_input, "10.9.9.8");
+    }
 
     pending();
     helix::ui::UpdateQueue::instance().drain();
     helix::set_connection_test_seams_for_test(nullptr, nullptr);
 
-    // The answer was for the old address: no live connect, Next stays shut.
+    // The answer was for an address the user moved on from: no live connect.
     CHECK(client.connect_urls.empty());
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "connection_testing")) == 0);
+    if (!leave) {
+        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "connection_testing")) == 0);
+    }
     lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_ip"), "127.0.0.1");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Connection step: the auto-probe finds Moonraker on 80 and connects there",
-                 "[wizard][connection][port_fallback]") {
-    SavedMoonrakerAddress saved;
-    helix::test::FakeMoonrakerClient client;
-    ScopedMoonrakerClient installed(&client);
-    helix::test::ScopedFakeConnectionTest net;
-    WizardConnectionStep* step = get_wizard_connection_step();
-    RestoreDefaultPortField restore{step};
-    lv_obj_t* root = create_step_and_test(step, test_screen());
-    net.answer("10.9.9.9:80");
-
-    step->arm_auto_probe_timer_for_test();
-    process_lvgl(150);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(net.asked == std::vector<std::string>{"10.9.9.9:7125", "10.9.9.9:80"});
-    REQUIRE(client.connect_urls == std::vector<std::string>{"ws://10.9.9.9:80/websocket"});
-
-    REQUIRE(client.fire_connected());
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "connection_port"))) ==
-          "80");
-    lv_obj_t* port_input = lv_obj_find_by_name(root, "port_input");
-    REQUIRE(port_input != nullptr);
-    CHECK(std::string(lv_textarea_get_text(port_input)) == "80");
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -685,32 +569,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
     REQUIRE_FALSE(net.asked.empty());
     CHECK(client.disconnect_calls == 0);
-    CHECK(client.connect_urls.empty());
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Connection step: leaving the step drops a test still running",
-                 "[wizard][connection][connection_test]") {
-    helix::test::FakeMoonrakerClient client;
-    ScopedMoonrakerClient installed(&client);
-    WizardConnectionStep* step = get_wizard_connection_step();
-    RestoreDefaultPortField restore{step};
-    std::function<void()> pending;
-    helix::set_connection_test_seams_for_test(
-        [](const std::string&, uint16_t, const std::string&) { return MoonrakerProbe(true); },
-        [&pending](size_t, const LanSweepLimits&, std::function<void()> body) {
-            pending = std::move(body);
-            return LanSweepWorkers{nullptr, 1};
-        });
-
-    lv_obj_t* root = create_step_and_test(step, test_screen());
-    click_test(root);
-    REQUIRE(pending);
-    step->cleanup();
-
-    pending();
-    helix::ui::UpdateQueue::instance().drain();
-    helix::set_connection_test_seams_for_test(nullptr, nullptr);
-
     CHECK(client.connect_urls.empty());
 }
 

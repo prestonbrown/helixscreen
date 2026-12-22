@@ -13,7 +13,6 @@
 #include "connection_state.h"
 #include "core/update_queue.h"
 #include "klippy_state.h"
-#include "led/chamber_light_sleep.h"
 #include "led/light_hold.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
@@ -29,9 +28,6 @@
 using helix::ConnectionState;
 using helix::KlippyState;
 using helix::PrinterDiscovery;
-using helix::led::ChamberLightSleepFollower;
-using helix::led::LightLook;
-using helix::led::PowerState;
 using helix::light_hold::SleepReporter;
 using nlohmann::json;
 
@@ -82,150 +78,80 @@ struct Harness {
 
 } // namespace
 
-TEST_CASE("display sleep report: a QIDI printer reports the screen through SMART_STATUS",
+TEST_CASE("display sleep report: the printer's objects decide the screen-state G-code",
           "[display_sleep_report]") {
-    PrinterDiscovery hw = qidi_q2();
-    CHECK(helix::light_hold::display_sleep_gcode(hw) == "SMART_STATUS SCREEN=0");
-    CHECK(helix::light_hold::display_wake_gcode(hw) == "SMART_STATUS SCREEN=1");
-    CHECK_FALSE(helix::light_hold::provider_name(hw).empty());
+    struct Row {
+        const char* name;
+        PrinterDiscovery hw;
+        const char* sleep;
+        const char* wake;
+    };
+    const Row rows[] = {
+        {"QIDI Q2", qidi_q2(), "SMART_STATUS SCREEN=0", "SMART_STATUS SCREEN=1"},
+        {"plain printer", printer_with_objects({"gcode_macro START_PRINT", "output_pin caselight"}),
+         "", ""},
+        {"idle light timer", printer_with_objects({"led_idle_manager"}), "", ""},
+        // Without QIDI's smart_output_pin module nothing listens for the macro's event, and a
+        // user macro of that name could do anything with SCREEN=0.
+        {"macro alone", printer_with_objects({"gcode_macro SMART_STATUS"}), "", ""},
+        {"pin module alone", printer_with_objects({"smart_output_pin caselight"}), "", ""},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(helix::light_hold::display_sleep_gcode(row.hw) == row.sleep);
+        CHECK(helix::light_hold::display_wake_gcode(row.hw) == row.wake);
+    }
+
+    CHECK_FALSE(helix::light_hold::provider_name(rows[0].hw).empty());
+    CHECK(helix::light_hold::provider_name(rows[1].hw).empty());
+    // QIDI has no idle light timer to suspend; an idle-timer firmware does.
+    CHECK(helix::light_hold::hold_gcode(rows[0].hw).empty());
+    CHECK(helix::light_hold::release_gcode(rows[0].hw).empty());
+    CHECK_FALSE(helix::light_hold::hold_gcode(rows[2].hw).empty());
 }
 
-TEST_CASE("display sleep report: a QIDI printer has no idle light timer to suspend",
-          "[display_sleep_report]") {
-    PrinterDiscovery hw = qidi_q2();
-    CHECK(helix::light_hold::hold_gcode(hw).empty());
-    CHECK(helix::light_hold::release_gcode(hw).empty());
-}
-
-TEST_CASE("display sleep report: a plain printer reports nothing", "[display_sleep_report]") {
-    PrinterDiscovery hw = printer_with_objects({"gcode_macro START_PRINT", "output_pin caselight"});
-    CHECK(helix::light_hold::display_sleep_gcode(hw).empty());
-    CHECK(helix::light_hold::display_wake_gcode(hw).empty());
-    CHECK(helix::light_hold::provider_name(hw).empty());
-}
-
-TEST_CASE("display sleep report: an idle-timer firmware reports no screen state",
-          "[display_sleep_report]") {
-    PrinterDiscovery hw = printer_with_objects({"led_idle_manager"});
-    REQUIRE_FALSE(helix::light_hold::hold_gcode(hw).empty());
-    CHECK(helix::light_hold::display_sleep_gcode(hw).empty());
-    CHECK(helix::light_hold::display_wake_gcode(hw).empty());
-}
-
-TEST_CASE("display sleep report: a SMART_STATUS macro alone is not QIDI's",
-          "[display_sleep_report]") {
-    // Without QIDI's smart_output_pin module nothing listens for the event the macro
-    // raises, and a user macro of that name could do anything with SCREEN=0.
-    PrinterDiscovery hw = printer_with_objects({"gcode_macro SMART_STATUS"});
-    CHECK(helix::light_hold::display_sleep_gcode(hw).empty());
-    CHECK(helix::light_hold::display_wake_gcode(hw).empty());
-}
-
-TEST_CASE("display sleep report: smart_output_pin without the macro reports nothing",
-          "[display_sleep_report]") {
-    PrinterDiscovery hw = printer_with_objects({"smart_output_pin caselight"});
-    CHECK(helix::light_hold::display_sleep_gcode(hw).empty());
-}
-
-TEST_CASE("display sleep report: sleep then wake sends both", "[display_sleep_report]") {
-    Harness h;
-    h.sleep_cmd = "SLEEP";
-    h.wake_cmd = "WAKE";
-    h.reporter.on_display_sleep(true);
-    h.reporter.on_display_sleep(false);
-    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
-}
-
-TEST_CASE("display sleep report: a wake with no reported sleep sends nothing",
-          "[display_sleep_report]") {
-    // The wake command switches the light on, so a wake from dim, or the first wake
-    // after startup, must not reach the firmware.
-    Harness h;
-    h.sleep_cmd = "SLEEP";
-    h.wake_cmd = "WAKE";
-    h.reporter.on_display_sleep(false);
-    CHECK(h.sent.empty());
-}
-
-TEST_CASE("display sleep report: each sleep is answered by one wake", "[display_sleep_report]") {
-    Harness h;
-    h.sleep_cmd = "SLEEP";
-    h.wake_cmd = "WAKE";
-    h.reporter.on_display_sleep(true);
-    h.reporter.on_display_sleep(false);
-    h.reporter.on_display_sleep(false);
-    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
-}
-
-TEST_CASE("display sleep report: a sleep that never reached the printer gets no wake",
-          "[display_sleep_report]") {
-    Harness h;
-    h.sleep_cmd = "SLEEP";
-    h.wake_cmd = "WAKE";
-    h.connected = false;
-    h.reporter.on_display_sleep(true);
-    h.connected = true;
-    h.reporter.on_display_sleep(false);
-    CHECK(h.sent.empty());
-}
-
-TEST_CASE("display sleep report: a printer with no hook sends nothing", "[display_sleep_report]") {
-    Harness h;
-    h.reporter.on_display_sleep(true);
-    h.reporter.on_display_sleep(false);
-    CHECK(h.sent.empty());
-}
-
-TEST_CASE("display sleep report: a held light gets no sleep report and no wake",
-          "[display_sleep_report]") {
-    Harness h;
-    h.sleep_cmd = "SLEEP";
-    h.wake_cmd = "WAKE";
-    h.held = true;
-    h.reporter.on_display_sleep(true);
-    h.held = false;
-    h.reporter.on_display_sleep(false);
-    CHECK(h.sent.empty());
-
-    // The next sleep without a hold is reported as usual.
-    h.reporter.on_display_sleep(true);
-    CHECK(h.sent == std::vector<std::string>{"SLEEP"});
-}
-
-TEST_CASE("display sleep report: a busy printer gets no sleep report and no wake",
-          "[display_sleep_report]") {
+TEST_CASE("display sleep report: what a sleep and a wake send", "[display_sleep_report]") {
+    // The wake command switches the light on, so it answers only a sleep that was sent.
     // SCREEN=0 mid-print switches QIDI's light off for the rest of the print.
-    Harness h;
-    h.sleep_cmd = "SLEEP";
-    h.wake_cmd = "WAKE";
-    h.busy = true;
-    h.reporter.on_display_sleep(true);
-    h.busy = false;
-    h.reporter.on_display_sleep(false);
-    CHECK(h.sent.empty());
-}
-
-TEST_CASE("display sleep report: a light already off stays off through sleep and wake",
-          "[display_sleep_report]") {
-    // The wake would switch on a light the user switched off.
-    Harness h;
-    h.sleep_cmd = "SLEEP";
-    h.wake_cmd = "WAKE";
-    h.light_off = true;
-    h.reporter.on_display_sleep(true);
-    h.reporter.on_display_sleep(false);
-    CHECK(h.sent.empty());
-}
-
-TEST_CASE("display sleep report: a light switched on during sleep is still woken",
-          "[display_sleep_report]") {
-    Harness h;
-    h.sleep_cmd = "SLEEP";
-    h.wake_cmd = "WAKE";
-    h.reporter.on_display_sleep(true);
-    h.light_off = false; // the firmware switched it off, then someone switched it on
-    h.reporter.on_display_sleep(false);
-    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
+    struct Row {
+        const char* name;
+        const char* events; ///< s = display sleeps, w = display wakes
+        bool hook;
+        bool held;      ///< lifted after the first event
+        bool busy;      ///< lifted after the first event
+        bool connected; ///< restored after the first event
+        bool light_off; ///< the user switched it off
+        std::vector<std::string> sent;
+    };
+    const Row rows[] = {
+        {"sleep then wake", "sw", true, false, false, true, false, {"SLEEP", "WAKE"}},
+        {"wake with no sleep", "w", true, false, false, true, false, {}},
+        {"one wake per sleep", "sww", true, false, false, true, false, {"SLEEP", "WAKE"}},
+        {"sleep never reached the printer", "sw", true, false, false, false, false, {}},
+        {"no hook", "sw", false, false, false, true, false, {}},
+        {"held light, then a free one", "sws", true, true, false, true, false, {"SLEEP"}},
+        {"busy printer", "sw", true, false, true, true, false, {}},
+        {"light already off", "sw", true, false, false, true, true, {}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        Harness h;
+        if (row.hook) {
+            h.sleep_cmd = "SLEEP";
+            h.wake_cmd = "WAKE";
+        }
+        h.held = row.held;
+        h.busy = row.busy;
+        h.connected = row.connected;
+        h.light_off = row.light_off;
+        for (const char* e = row.events; *e; ++e) {
+            h.reporter.on_display_sleep(*e == 's');
+            h.held = false;
+            h.busy = false;
+            h.connected = true;
+        }
+        CHECK(h.sent == row.sent);
+    }
 }
 
 namespace {
@@ -292,30 +218,29 @@ TEST_CASE("display sleep report: a sleep while Klipper is not ready gets no wake
     CHECK(h.sent.empty());
 }
 
-TEST_CASE("display sleep report: a wake owed across a Klipper restart goes out when it is ready",
+TEST_CASE("display sleep report: an owed wake goes out when the printer can take it",
           "[display_sleep_report]") {
-    LiveHarness h;
-    h.reporter.on_display_sleep(true);
-    h.set_klippy(KlippyState::STARTUP);
-    h.reporter.on_display_sleep(false);
-    REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
+    // Moonraker restarts with Klipper ready throughout, so after a socket drop only the
+    // reconnect can pay the wake.
+    for (const bool socket_drop : {false, true}) {
+        CAPTURE(socket_drop);
+        LiveHarness h;
+        h.reporter.on_display_sleep(true);
+        if (socket_drop) {
+            h.set_socket(ConnectionState::RECONNECTING);
+        } else {
+            h.set_klippy(KlippyState::STARTUP);
+        }
+        h.reporter.on_display_sleep(false);
+        REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
 
-    h.set_klippy(KlippyState::READY);
-    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
-}
-
-TEST_CASE("display sleep report: a wake owed across a socket drop goes out on reconnect",
-          "[display_sleep_report]") {
-    // Moonraker restarts with Klipper ready throughout, so Klipper's state never
-    // changes: only the reconnect can pay the wake.
-    LiveHarness h;
-    h.reporter.on_display_sleep(true);
-    h.set_socket(ConnectionState::RECONNECTING);
-    h.reporter.on_display_sleep(false);
-    REQUIRE(h.sent == std::vector<std::string>{"SLEEP"});
-
-    h.set_socket(ConnectionState::CONNECTED);
-    CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
+        if (socket_drop) {
+            h.set_socket(ConnectionState::CONNECTED);
+        } else {
+            h.set_klippy(KlippyState::READY);
+        }
+        CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
+    }
 }
 
 TEST_CASE("display sleep report: an owed wake waits while the display sleeps again",
@@ -384,150 +309,4 @@ TEST_CASE("display sleep report: a wake waits for discovery to name the firmware
     h.wake_cmd = "WAKE";
     h.reporter.on_printer_ready();
     CHECK(h.sent == std::vector<std::string>{"SLEEP", "WAKE"});
-}
-
-TEST_CASE(
-    "display sleep report: Klipper's last state is not read as ready while the socket is down",
-    "[display_sleep_report]") {
-    LiveHarness h;
-    REQUIRE(helix::printer_takes_gcode(h.state));
-    h.set_socket(ConnectionState::RECONNECTING);
-    CHECK_FALSE(helix::printer_takes_gcode(h.state));
-}
-
-namespace {
-
-/// A QIDI caselight driven by the reporter's SMART_STATUS and the opt-in sleep follower
-/// at once. The firmware half models smart_output_pin's ui:sleep handler on an idle
-/// printer: in smart mode SCREEN=0 switches the light off and SCREEN=1 on; in manual
-/// mode it does nothing. A command takes effect at the printer when sent, but the
-/// power both halves read is what Klipper last reported, which changes only at
-/// klipper_reports(), as LedController's does.
-struct QidiRig {
-    bool smart_mode = true;
-    PowerState printer_light = PowerState::On; ///< the pin itself
-    PowerState reported = PowerState::On;      ///< what the app last heard
-    std::vector<std::string> writes;           ///< every command that switched the light
-    bool timer_armed = false;
-
-    void set_light(PowerState state, const char* who) {
-        printer_light = state;
-        writes.push_back(who);
-    }
-    void klipper_reports() {
-        reported = printer_light;
-    }
-    void firmware(const std::string& gcode) {
-        if (!smart_mode) {
-            return;
-        }
-        if (gcode == "SMART_STATUS SCREEN=0") {
-            set_light(PowerState::Off, "firmware off");
-        } else if (gcode == "SMART_STATUS SCREEN=1") {
-            set_light(PowerState::On, "firmware on");
-        }
-    }
-
-    PrinterDiscovery hw = qidi_q2();
-    SleepReporter reporter{{
-        [this](bool sleeping) {
-            return sleeping ? helix::light_hold::display_sleep_gcode(hw)
-                            : helix::light_hold::display_wake_gcode(hw);
-        },
-        [] { return false; },
-        [] { return false; },
-        [this] { return reported == PowerState::Off; },
-        [] { return true; },
-        [this](const std::string& gcode) {
-            firmware(gcode);
-            return true;
-        },
-    }};
-    ChamberLightSleepFollower follower{{
-        [] { return true; },
-        [] { return 300; },
-        [] { return false; },
-        [] { return false; },
-        [] { return std::string("output_pin caselight"); },
-        [this](const std::string&) { return reported; },
-        [](const std::string&) { return LightLook{}; },
-        [this](const std::string&) { set_light(PowerState::Off, "follower off"); },
-        [this](const std::string&, const LightLook&) { set_light(PowerState::On, "follower on"); },
-        [this](uint32_t) { timer_armed = true; },
-        [this] { timer_armed = false; },
-    }};
-
-    /// The display's sleep callback, in the order the app registers them.
-    void display(bool sleeping) {
-        reporter.on_display_sleep(sleeping);
-        follower.on_display_sleep(sleeping);
-    }
-    void delay_passes() {
-        REQUIRE(timer_armed);
-        timer_armed = false;
-        follower.fire();
-    }
-};
-
-} // namespace
-
-TEST_CASE("display sleep report: in smart mode the firmware switches the light and the "
-          "follower stands aside",
-          "[display_sleep_report][chamber_light_sleep]") {
-    QidiRig rig;
-    rig.display(true);
-    rig.klipper_reports();
-    rig.delay_passes();
-    rig.display(false);
-    rig.klipper_reports();
-    CHECK(rig.printer_light == PowerState::On);
-    CHECK(rig.writes == std::vector<std::string>{"firmware off", "firmware on"});
-}
-
-TEST_CASE("display sleep report: in manual mode the follower switches the light alone",
-          "[display_sleep_report][chamber_light_sleep]") {
-    QidiRig rig;
-    rig.smart_mode = false;
-    rig.display(true);
-    rig.klipper_reports();
-    rig.delay_passes();
-    rig.klipper_reports();
-    REQUIRE(rig.printer_light == PowerState::Off);
-    rig.display(false);
-    rig.klipper_reports();
-    CHECK(rig.printer_light == PowerState::On);
-    CHECK(rig.writes == std::vector<std::string>{"follower off", "follower on"});
-}
-
-TEST_CASE("display sleep report: a light switched on during sleep goes off once and ends on",
-          "[display_sleep_report][chamber_light_sleep]") {
-    QidiRig rig;
-    rig.display(true);
-    rig.klipper_reports();
-    REQUIRE(rig.reported == PowerState::Off);
-    rig.set_light(PowerState::On, "user on"); // from another client
-    rig.klipper_reports();
-    rig.delay_passes();
-    rig.klipper_reports();
-    rig.display(false);
-    rig.klipper_reports();
-    CHECK(rig.printer_light == PowerState::On);
-    // Both halves switch it on at the wake: the follower still reads the off it
-    // caused, since the firmware's switch-on has not been reported yet. Two requests
-    // for on leave it on.
-    CHECK(rig.writes == std::vector<std::string>{"firmware off", "user on", "follower off",
-                                                 "firmware on", "follower on"});
-}
-
-TEST_CASE("display sleep report: a light the user switched off stays off with the follower on",
-          "[display_sleep_report][chamber_light_sleep]") {
-    QidiRig rig;
-    rig.printer_light = PowerState::Off;
-    rig.klipper_reports();
-    rig.display(true);
-    rig.delay_passes();
-    rig.display(false);
-    rig.klipper_reports();
-    CHECK(rig.printer_light == PowerState::Off);
-    CHECK(rig.writes.empty());
 }

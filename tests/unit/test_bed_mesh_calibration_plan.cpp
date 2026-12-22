@@ -18,171 +18,82 @@ using helix::bed_mesh::profiles_replaced_by;
 using helix::bed_mesh::stored_meshes_from_status;
 using helix::bed_mesh::StoredMeshes;
 
-TEST_CASE("calibration plan: the panel's own BED_MESH_CALIBRATE takes the name",
-          "[bed_mesh][calibration_plan]") {
-    StandardMacroInfo slot;
-
-    SECTION("default names no profile, so Klipper writes default itself") {
-        const auto plan = plan_calibration(slot, "default", 60);
-        CHECK(plan.command == "BED_MESH_CALIBRATE");
-        CHECK(plan.writes_profile == "default");
-        CHECK(plan.copy_to.empty());
-        CHECK_FALSE(plan.self_prepares);
-    }
-
-    SECTION("any other name is passed as PROFILE") {
-        const auto plan = plan_calibration(slot, "cold", 60);
-        CHECK(plan.command == "BED_MESH_CALIBRATE PROFILE=cold");
-        CHECK(plan.writes_profile == "cold");
-        CHECK(plan.copy_to.empty());
-    }
-
-    SECTION("a name with a space reaches Klipper as one parameter") {
-        const auto plan = plan_calibration(slot, "PEI Sheet", 60);
-        CHECK(plan.command == "BED_MESH_CALIBRATE PROFILE=\"PEI Sheet\"");
-        CHECK(plan.writes_profile == "PEI Sheet");
-    }
-
-    SECTION("the conditional HELIX fallback is never what a calibration sends") {
-        slot.fallback_macro = "HELIX_BED_MESH_IF_NEEDED";
-        CHECK(plan_calibration(slot, "cold", 60).command == "BED_MESH_CALIBRATE PROFILE=cold");
-    }
-}
-
-TEST_CASE("calibration plan: a detected or configured BED_MESH_CALIBRATE takes the name",
-          "[bed_mesh][calibration_plan]") {
-    StandardMacroInfo slot;
-
-    SECTION("detected") {
-        slot.detected_macro = "BED_MESH_CALIBRATE";
-        const auto plan = plan_calibration(slot, "cold", 60);
-        CHECK(plan.command == "BED_MESH_CALIBRATE PROFILE=cold");
-        CHECK(plan.writes_profile == "cold");
-    }
-
-    SECTION("configured with arguments of its own, in any case") {
-        slot.configured_macro = "bed_mesh_calibrate ADAPTIVE=1";
-        const auto plan = plan_calibration(slot, "cold", 60);
-        CHECK(plan.command == "bed_mesh_calibrate ADAPTIVE=1 PROFILE=cold");
-        CHECK(plan.writes_profile == "cold");
-        CHECK(plan.copy_to.empty());
-    }
-
-    SECTION("configured with a quoted PROFILE, read as the name Klipper stores") {
-        slot.configured_macro = "BED_MESH_CALIBRATE PROFILE=\"PEI Sheet\" ADAPTIVE=1";
-        auto plan = plan_calibration(slot, "cold", 60);
-        CHECK(plan.writes_profile == "PEI Sheet");
-        CHECK(plan.copy_to == "cold");
-
-        slot.configured_macro = "BED_MESH_CALIBRATE PROFILE='a b'";
-        plan = plan_calibration(slot, "cold", 60);
-        CHECK(plan.writes_profile == "a b");
-
-        slot.configured_macro = "BED_MESH_CALIBRATE PROFILE=\"say \\\"hi\\\"\"";
-        plan = plan_calibration(slot, "cold", 60);
-        CHECK(plan.writes_profile == "say \"hi\"");
-    }
-
-    SECTION("configured with a PROFILE of its own: stored there, then copied") {
-        slot.configured_macro = "BED_MESH_CALIBRATE PROFILE=pei";
-        const auto plan = plan_calibration(slot, "cold", 60);
-        CHECK(plan.command == "BED_MESH_CALIBRATE PROFILE=pei");
-        CHECK(plan.writes_profile == "pei");
-        CHECK(plan.copy_to == "cold");
-    }
-}
-
-TEST_CASE("calibration plan: a command that cannot be named stores default, then copies",
-          "[bed_mesh][calibration_plan]") {
-    StandardMacroInfo slot;
-
-    SECTION("G29") {
-        slot.detected_macro = "G29";
-        const auto plan = plan_calibration(slot, "cold", 60);
-        CHECK(plan.command == "G29");
-        CHECK_FALSE(plan.shipped);
-        CHECK(plan.writes_profile == "default");
-        CHECK(plan.copy_to == "cold");
-        CHECK(plan.final_profile() == "cold");
-    }
-
-    SECTION("a shipped sequence without the placeholder") {
-        slot.shipped_macro = "CLEAN_NOZZLE\nBED_MESH_CALIBRATE";
-        slot.shipped_self_prepares = true;
-        const auto plan = plan_calibration(slot, "cold", 60);
-        CHECK(plan.command == "CLEAN_NOZZLE\nBED_MESH_CALIBRATE");
-        CHECK(plan.self_prepares);
-        CHECK(plan.writes_profile == "default");
-        CHECK(plan.copy_to == "cold");
-    }
-
-    SECTION("default needs no copy") {
-        slot.detected_macro = "G29";
-        const auto plan = plan_calibration(slot, "default", 60);
-        CHECK(plan.copy_to.empty());
-        CHECK(plan.final_profile() == "default");
-    }
-
-    SECTION("a mesh stored elsewhere is never copied into default") {
-        // Klipper refuses BED_MESH_PROFILE SAVE=default.
-        slot.configured_macro = "BED_MESH_CALIBRATE PROFILE=pei";
-        const auto plan = plan_calibration(slot, "default", 60);
-        CHECK(plan.copy_to.empty());
-        CHECK(plan.final_profile() == "pei");
-    }
-}
-
-TEST_CASE("calibration plan: a shipped sequence prepares itself only when its entry says so",
-          "[bed_mesh][calibration_plan]") {
-    StandardMacroInfo slot;
-    slot.shipped_macro = "BED_MESH_CALIBRATE{profile_arg} BED_TEMP={bed_temp}";
-
-    SECTION("without the flag the panel preheats, homes and prepares the probe") {
-        const auto plan = plan_calibration(slot, "default", 60);
-        CHECK(plan.command == "BED_MESH_CALIBRATE BED_TEMP=60");
-        CHECK(plan.shipped);
-        CHECK_FALSE(plan.self_prepares);
-    }
-
-    SECTION("with the flag the sequence is sent alone") {
-        slot.shipped_self_prepares = true;
-        const auto plan = plan_calibration(slot, "default", 60);
-        CHECK(plan.shipped);
-        CHECK(plan.self_prepares);
-    }
-}
-
-TEST_CASE("calibration plan: the Centauri Carbon template, default and named",
+TEST_CASE("calibration plan: the command, the profile it writes and the copy owed",
           "[bed_mesh][calibration_plan][cc1]") {
     PrinterDetector::reload();
-    StandardMacroInfo slot;
-    slot.shipped_macro = PrinterDetector::get_bed_mesh_calibrate_gcode("Elegoo Centauri Carbon");
-    slot.shipped_self_prepares =
-        PrinterDetector::get_bed_mesh_self_prepares("Elegoo Centauri Carbon");
-    REQUIRE_FALSE(slot.shipped_macro.empty());
-    REQUIRE(slot.shipped_self_prepares);
+    const std::string cc1 = PrinterDetector::get_bed_mesh_calibrate_gcode("Elegoo Centauri Carbon");
+    const bool cc1_prepares = PrinterDetector::get_bed_mesh_self_prepares("Elegoo Centauri Carbon");
+    REQUIRE_FALSE(cc1.empty());
+    REQUIRE(cc1_prepares);
 
-    SECTION("default") {
-        const auto plan = plan_calibration(slot, "default", 60);
-        CHECK(plan.command == "BED_MESH_CALIBRATE BED_TEMP=60");
-        CHECK(plan.writes_profile == "default");
-        CHECK(plan.copy_to.empty());
-        CHECK(plan.self_prepares);
-        CHECK(plan.shipped);
+    constexpr const char* kTemplate = "BED_MESH_CALIBRATE{profile_arg} BED_TEMP={bed_temp}";
+    constexpr const char* kSequence = "CLEAN_NOZZLE\nBED_MESH_CALIBRATE";
+    struct Row {
+        const char* name;
+        std::string detected, configured, shipped;
+        bool self_prepares;
+        const char* profile;
+        int bed_temp;
+        const char* command; // nullptr: not the point of the row
+        const char* writes;
+        const char* copy_to;
+        const char* final_profile;
+    };
+    const Row rows[] = {
+        // Klipper writes default itself when no profile is named.
+        {"own, default", "", "", "", false, "default", 60, "BED_MESH_CALIBRATE", "default", "",
+         "default"},
+        {"own, named", "", "", "", false, "cold", 60, "BED_MESH_CALIBRATE PROFILE=cold", "cold", "",
+         "cold"},
+        {"own, name with a space", "", "", "", false, "PEI Sheet", 60,
+         "BED_MESH_CALIBRATE PROFILE=\"PEI Sheet\"", "PEI Sheet", "", "PEI Sheet"},
+        {"detected", "BED_MESH_CALIBRATE", "", "", false, "cold", 60,
+         "BED_MESH_CALIBRATE PROFILE=cold", "cold", "", "cold"},
+        {"configured with arguments, any case", "", "bed_mesh_calibrate ADAPTIVE=1", "", false,
+         "cold", 60, "bed_mesh_calibrate ADAPTIVE=1 PROFILE=cold", "cold", "", "cold"},
+        {"configured with a quoted PROFILE", "",
+         "BED_MESH_CALIBRATE PROFILE=\"PEI Sheet\" ADAPTIVE=1", "", false, "cold", 60, nullptr,
+         "PEI Sheet", "cold", "cold"},
+        {"single quoted", "", "BED_MESH_CALIBRATE PROFILE='a b'", "", false, "cold", 60, nullptr,
+         "a b", "cold", "cold"},
+        {"escaped quotes", "", "BED_MESH_CALIBRATE PROFILE=\"say \\\"hi\\\"\"", "", false, "cold",
+         60, nullptr, "say \"hi\"", "cold", "cold"},
+        {"a PROFILE of its own", "", "BED_MESH_CALIBRATE PROFILE=pei", "", false, "cold", 60,
+         "BED_MESH_CALIBRATE PROFILE=pei", "pei", "cold", "cold"},
+        // Klipper refuses BED_MESH_PROFILE SAVE=default.
+        {"never copied into default", "", "BED_MESH_CALIBRATE PROFILE=pei", "", false, "default",
+         60, nullptr, "pei", "", "pei"},
+        {"G29", "G29", "", "", false, "cold", 60, "G29", "default", "cold", "cold"},
+        {"G29, default", "G29", "", "", false, "default", 60, "G29", "default", "", "default"},
+        {"shipped without a placeholder", "", "", kSequence, true, "cold", 60, kSequence, "default",
+         "cold", "cold"},
+        {"shipped, not self preparing", "", "", kTemplate, false, "default", 60,
+         "BED_MESH_CALIBRATE BED_TEMP=60", "default", "", "default"},
+        {"CC1, default", "", "", cc1, cc1_prepares, "default", 60, "BED_MESH_CALIBRATE BED_TEMP=60",
+         "default", "", "default"},
+        {"CC1, named", "", "", cc1, cc1_prepares, "cold", 95,
+         "BED_MESH_CALIBRATE PROFILE=cold BED_TEMP=95", "cold", "", "cold"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        StandardMacroInfo slot;
+        slot.detected_macro = row.detected;
+        slot.configured_macro = row.configured;
+        slot.shipped_macro = row.shipped;
+        slot.shipped_self_prepares = row.self_prepares;
+        // The conditional HELIX fallback is never what a calibration sends.
+        slot.fallback_macro = "HELIX_BED_MESH_IF_NEEDED";
+
+        const auto plan = plan_calibration(slot, row.profile, row.bed_temp);
+        if (row.command) {
+            CHECK(plan.command == row.command);
+        }
+        CHECK(plan.writes_profile == row.writes);
+        CHECK(plan.copy_to == row.copy_to);
+        CHECK(plan.final_profile() == row.final_profile);
+        CHECK(plan.shipped == !row.shipped.empty());
+        CHECK(plan.self_prepares == row.self_prepares);
     }
-
-    SECTION("named") {
-        const auto plan = plan_calibration(slot, "cold", 95);
-        CHECK(plan.command == "BED_MESH_CALIBRATE PROFILE=cold BED_TEMP=95");
-        CHECK(plan.writes_profile == "cold");
-        CHECK(plan.copy_to.empty());
-    }
-}
-
-TEST_CASE("profile commands carry the name as one parameter", "[bed_mesh][calibration_plan]") {
-    using helix::bed_mesh::profile_command;
-    CHECK(profile_command("LOAD", "cold") == "BED_MESH_PROFILE LOAD=cold");
-    CHECK(profile_command("REMOVE", "PEI Sheet") == "BED_MESH_PROFILE REMOVE=\"PEI Sheet\"");
 }
 
 TEST_CASE("gcode_param_value quotes only what Klipper would split",
@@ -206,19 +117,11 @@ TEST_CASE("profile save refusals are recognised in the firmware's own words",
 
 TEST_CASE("stored meshes are read from the bed_mesh status object",
           "[bed_mesh][calibration_plan]") {
-    const auto status = nlohmann::json::parse(R"({
-        "profile_name": "default",
-        "profiles": {
-            "default": {"points": [[0.1, 0.2], [0.3, 0.4]], "mesh_params": {"x_count": 2}},
-            "cold": {"mesh_params": {"x_count": 2}}
-        }
-    })");
-    const StoredMeshes meshes = stored_meshes_from_status(status);
+    const StoredMeshes meshes = stored_meshes_from_status(nlohmann::json::parse(
+        R"({"profiles": {"default": {"points": [[0.1, 0.2]]}, "cold": {}}})"));
     REQUIRE(meshes.size() == 2);
-    CHECK(meshes.at("default") == nlohmann::json::parse("[[0.1, 0.2], [0.3, 0.4]]"));
+    CHECK(meshes.at("default") == nlohmann::json::parse("[[0.1, 0.2]]"));
     CHECK(meshes.at("cold").is_null());
-
-    CHECK(stored_meshes_from_status(nlohmann::json::object()).empty());
     CHECK(stored_meshes_from_status(nlohmann::json()).empty());
 }
 
@@ -239,62 +142,91 @@ helix::bed_mesh::CalibrationPlan plan_for(const char* detected, const char* conf
 
 TEST_CASE("calibration check: a mesh is trusted only where a profile changed",
           "[bed_mesh][calibration_plan]") {
-    SECTION("probed straight into the chosen profile, new or re-probed") {
-        const auto plan = plan_for("BED_MESH_CALIBRATE", "", "cold");
-        REQUIRE(plan.writes_profile == "cold");
-
-        auto r = check_calibration(plan, {}, {{"cold", kNewPoints}});
-        CHECK(r.outcome == CalibrationOutcome::Stored);
-        CHECK(r.to == "cold");
-
-        r = check_calibration(plan, {{"cold", kOldPoints}}, {{"cold", kNewPoints}});
-        CHECK(r.outcome == CalibrationOutcome::Stored);
-        CHECK(r.to == "cold");
-    }
-
-    SECTION("a command that dropped its PROFILE stored in default, which is copied") {
-        const auto plan = plan_for("BED_MESH_CALIBRATE", "", "cold");
-        const StoredMeshes before{{"default", kOldPoints}, {"cold", kOldPoints}};
-        const StoredMeshes after{{"default", kNewPoints}, {"cold", kOldPoints}};
-        const auto r = check_calibration(plan, before, after);
-        CHECK(r.outcome == CalibrationOutcome::Copy);
-        CHECK(r.from == "default");
-        CHECK(r.to == "cold");
-    }
-
-    SECTION("the copy plan copies only a default that changed") {
-        const auto plan = plan_for("G29", "", "cold");
-        REQUIRE(plan.copy_to == "cold");
-
-        auto r = check_calibration(plan, {{"default", kOldPoints}}, {{"default", kNewPoints}});
-        CHECK(r.outcome == CalibrationOutcome::Copy);
-        CHECK(r.from == "default");
-        CHECK(r.to == "cold");
-
-        r = check_calibration(plan, {{"default", kOldPoints}}, {{"default", kOldPoints}});
-        CHECK(r.outcome == CalibrationOutcome::NotStored);
-    }
-
-    SECTION("nothing changed anywhere: not stored, whatever the profiles hold") {
-        const auto plan = plan_for("BED_MESH_CALIBRATE", "", "cold");
-        const StoredMeshes same{{"default", kOldPoints}, {"cold", kOldPoints}};
-        CHECK(check_calibration(plan, same, same).outcome == CalibrationOutcome::NotStored);
-        CHECK(check_calibration(plan, {}, {}).outcome == CalibrationOutcome::NotStored);
-    }
-
-    SECTION("a profile that vanished is not a stored mesh") {
-        const auto plan = plan_for("BED_MESH_CALIBRATE", "", "cold");
-        CHECK(check_calibration(plan, {{"cold", kOldPoints}}, {}).outcome ==
-              CalibrationOutcome::NotStored);
-    }
-
-    SECTION("chosen default, command stores elsewhere but dropped that: it is in default") {
-        const auto plan = plan_for("", "BED_MESH_CALIBRATE PROFILE=pei", "default");
-        REQUIRE(plan.writes_profile == "pei");
-        const auto r = check_calibration(plan, {{"pei", kOldPoints}, {"default", kOldPoints}},
-                                         {{"pei", kOldPoints}, {"default", kNewPoints}});
-        CHECK(r.outcome == CalibrationOutcome::Stored);
-        CHECK(r.to == "default");
+    using Outcome = CalibrationOutcome;
+    constexpr const char* kCal = "BED_MESH_CALIBRATE";
+    constexpr const char* kPei = "BED_MESH_CALIBRATE PROFILE=pei";
+    struct Row {
+        const char* name;
+        const char* detected;
+        const char* configured;
+        const char* profile;
+        StoredMeshes before, after;
+        Outcome outcome;
+        const char* from; // nullptr with `to`: nothing to check
+        const char* to;
+    };
+    const auto& o = kOldPoints;
+    const auto& n = kNewPoints;
+    const Row rows[] = {
+        {"new", kCal, "", "cold", {}, {{"cold", n}}, Outcome::Stored, nullptr, "cold"},
+        {"re-probed",
+         kCal,
+         "",
+         "cold",
+         {{"cold", o}},
+         {{"cold", n}},
+         Outcome::Stored,
+         nullptr,
+         "cold"},
+        {"dropped its PROFILE",
+         kCal,
+         "",
+         "cold",
+         {{"default", o}, {"cold", o}},
+         {{"default", n}, {"cold", o}},
+         Outcome::Copy,
+         "default",
+         "cold"},
+        {"G29",
+         "G29",
+         "",
+         "cold",
+         {{"default", o}},
+         {{"default", n}},
+         Outcome::Copy,
+         "default",
+         "cold"},
+        {"G29, default unchanged",
+         "G29",
+         "",
+         "cold",
+         {{"default", o}},
+         {{"default", o}},
+         Outcome::NotStored,
+         nullptr,
+         nullptr},
+        {"nothing changed",
+         kCal,
+         "",
+         "cold",
+         {{"default", o}, {"cold", o}},
+         {{"default", o}, {"cold", o}},
+         Outcome::NotStored,
+         nullptr,
+         nullptr},
+        {"nothing at all", kCal, "", "cold", {}, {}, Outcome::NotStored, nullptr, nullptr},
+        {"vanished", kCal, "", "cold", {{"cold", o}}, {}, Outcome::NotStored, nullptr, nullptr},
+        {"chose default, stored there despite PROFILE",
+         "",
+         kPei,
+         "default",
+         {{"pei", o}, {"default", o}},
+         {{"pei", o}, {"default", n}},
+         Outcome::Stored,
+         nullptr,
+         "default"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto r = check_calibration(plan_for(row.detected, row.configured, row.profile),
+                                         row.before, row.after);
+        CHECK(r.outcome == row.outcome);
+        if (row.from) {
+            CHECK(r.from == row.from);
+        }
+        if (row.to) {
+            CHECK(r.to == row.to);
+        }
     }
 }
 

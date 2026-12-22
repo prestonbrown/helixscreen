@@ -75,7 +75,7 @@ TEST_CASE("VtSwitch: refused VT_SETMODE leaves the controller doing nothing", "[
     REQUIRE(vt.owns_display());
 }
 
-TEST_CASE("VtSwitch: release suspends, drops master, then lets the switch go", "[vt_switch]") {
+TEST_CASE("VtSwitch: a release and an acquire hand the display over and back", "[vt_switch]") {
     FakeVtOps ops;
     VtSwitchController vt(ops);
     REQUIRE(vt.start());
@@ -85,15 +85,8 @@ TEST_CASE("VtSwitch: release suspends, drops master, then lets the switch go", "
     REQUIRE(ops.calls == Calls{"suspend", "drop_master", "allow_release"});
     REQUIRE(vt.state() == VtState::Released);
     REQUIRE_FALSE(vt.owns_display());
-}
 
-TEST_CASE("VtSwitch: acquire sets master, acknowledges, then repaints", "[vt_switch]") {
-    FakeVtOps ops;
-    VtSwitchController vt(ops);
-    vt.start();
-    vt.service(true, false);
     ops.calls.clear();
-
     REQUIRE(vt.service(false, true) == VtTransition::Acquired);
     REQUIRE(ops.calls == Calls{"set_master", "ack_acquire", "resume"});
     REQUIRE(vt.state() == VtState::Active);

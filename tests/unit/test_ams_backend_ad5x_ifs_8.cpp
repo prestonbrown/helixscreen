@@ -1,10 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Cases 265 to 293 of test_ams_backend_ad5x_ifs.cpp before it was split, in its order. Mostly
-// [ad5x_ifs][lane_truth], [ad5x_ifs][1199], [ad5x][ad5x_ifs][lane_data][1632], [ad5x][routing],
-// [ad5x_ifs][1710], and more
-
 #include "ui_insert_notice.h"
 
 #include "../lvgl_test_fixture.h"
@@ -58,215 +54,180 @@ using helix::Ad5xIfsTestAccess;
 using helix::AmsAction;
 using helix::AmsBackend;
 using helix::AmsBackendAd5xIfs;
-using helix::AmsBackendAfc;
-using helix::AmsError;
-using helix::AmsErrorHelper;
 using helix::AmsResult;
-using helix::AmsState;
-using helix::AmsSystemInfo;
-using helix::AmsType;
 using helix::kAmsDefaultSlotColor;
-using helix::PathSegment;
-using helix::PathTopology;
 using helix::SlotInfo;
 using helix::SlotStatus;
-using helix::StepOperationType;
 
-using helix::test::Ad5xHomingGuardBackend;
-using helix::test::Ad5xHomingGuardFixture;
 using helix::test::Ad5xIfsTmpCacheDir;
-using helix::test::Ad5xIfsTmpJsonFile;
 using helix::test::Ad5xRunoutFixture;
-using helix::test::Ad5xRunoutOpBackend;
-using helix::test::Ad5xRunoutOpFixture;
 using helix::test::boot_from_lane_data;
-using helix::test::drain_queue;
 using helix::test::firmware_states_slot0;
-using helix::test::FrameRig;
 using helix::test::GcodeCapturingBackend;
-using helix::test::identity_tool_map;
 using helix::test::IfsLaneTruth;
 using helix::test::json;
-using helix::test::kZmodMaterials;
-using helix::test::kZmodPalette;
-using helix::test::lane_record_reread_lands;
 using helix::test::less_waste_vars;
 using helix::test::lesswaste_frame;
 using helix::test::lesswaste_ready;
-using helix::test::LiveAckAd5xIfsBackend;
 using helix::test::macro_changes_state;
-using helix::test::macro_error;
-using helix::test::make_auto_mirror_override;
-using helix::test::make_extruder;
 using helix::test::make_head_sensor;
-using helix::test::make_ifs_frame;
-using helix::test::make_ifs_vars_macro;
-using helix::test::make_locked_override;
-using helix::test::make_motion_sensor;
 using helix::test::make_port_sensor;
-using helix::test::make_routing_backend;
 using helix::test::make_save_variables;
-using helix::test::make_zcolor;
-using helix::test::make_zmod_head_sensor;
-using helix::test::make_zmod_motion_sensor;
-using helix::test::material_button;
 using helix::test::outside_lane_record;
 using helix::test::outside_tool_change_zcolor;
-using helix::test::palette_button;
-using helix::test::plugin_rig_frame;
-using helix::test::QuietRunningAd5xIfs;
 using helix::test::RegisteredAd5xIfs;
-using helix::test::RunningAd5xIfs;
 using helix::test::seat_slot0;
-using helix::test::seat_unrecorded_zmod;
 using helix::test::seed_standard_colors;
-using helix::test::slot_row;
 using helix::test::standard_variables;
-using helix::test::TestableAd5xIfsBackend;
-using helix::test::unload_routed_to_toolhead;
 using helix::test::WiredAd5xIfs;
-using helix::test::wrap_notification;
 using helix::test::zmod_change_frame;
 using json = nlohmann::json;
 
-// The runout detail is assembled from several translatable pieces. Each piece
-// is a whole sentence with the variable part as `{}`, so translators can reorder
-// it; a subject glued on in C++ plus a fragment starting mid-clause ("is
-// installed but ...", "matches.") cannot be reordered and stays untranslated.
-//
-// These assertions pin the assembled ENGLISH only. They deliberately do not
-// claim to catch a relapse into concatenation: `who + " " + lv_tr("will switch
-// ...")` produces a byte-identical English string, so no assertion on the
-// output can tell the two apart (verified by mutating it back -- this test
-// still passed). What differs is the CATALOG, and that is guarded elsewhere:
-// re-splitting the sentence makes the whole-sentence key obsolete and the
-// fragments new, which the translation coverage gate
-// (qc_translation_coverage in scripts/quality-checks.sh) fails on.
+// The detail is assembled from translatable pieces, each a whole sentence with
+// the variable part as `{}`, so translators can reorder it. ZMOD's own Infinite
+// Spool Mode runs on every head runout, so stock never claims no switchover.
 TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS runout detail reads as whole sentences",
-                 "[ams][ad5x_ifs][runout][i18n]") {
+                 "[ams][ad5x_ifs][runout][i18n][1250]") {
+    struct Row {
+        const char* name;
+        const char* prefix; // nullptr = no plugin
+        std::optional<bool> backup;
+        bool backup_lane;
+        std::vector<const char*> says;
+    };
+    const Row rows[] = {
+        {"stock ZMOD",
+         nullptr,
+         std::nullopt,
+         false,
+         {"Infinite Spool Mode will switch to a slot", "No slot currently matches.", "type",
+          "color", "port sensor"}},
+        {"a matching backup lane", nullptr, std::nullopt, true, {"Slot 3 matches."}},
+        {"plugin setting unreadable",
+         "bambufy",
+         std::nullopt,
+         false,
+         {"bambufy is installed, but its Endless Spool setting could not be read"}},
+        {"plugin backup off",
+         "less_waste",
+         false,
+         false,
+         {"lessWaste is installed but its Endless Spool setting is turned off"}},
+        {"plugin backup on", "bambufy", true, false, {"bambufy", "type", "color", "port sensor"}},
+    };
     Ad5xIfsTestAccess::set_port_presence(backend, 0, true);
     Ad5xIfsTestAccess::set_material(backend, 0, "PLA");
     Ad5xIfsTestAccess::set_color(backend, 0, "FF0000");
-
-    const auto contains = [](const std::string& haystack, const char* needle) {
-        return haystack.find(needle) != std::string::npos;
-    };
-
-    SECTION("stock zMod names Infinite Spool Mode as the subject") {
-        Ad5xIfsTestAccess::set_runout_state(backend, 0, /*has_ifs_vars=*/false, std::nullopt);
+    Ad5xIfsTestAccess::set_material(backend, 2, "PLA");
+    Ad5xIfsTestAccess::set_color(backend, 2, "FF0000");
+    for (const auto& row : rows) {
+        INFO(row.name);
+        Ad5xIfsTestAccess::set_port_presence(backend, 2, row.backup_lane);
+        if (row.prefix) {
+            Ad5xIfsTestAccess::set_var_prefix(backend, row.prefix);
+        }
+        Ad5xIfsTestAccess::set_runout_state(backend, 0, row.prefix != nullptr, row.backup);
         const std::string detail = Ad5xIfsTestAccess::runout_detail(backend);
-
-        // Subject adjacent to its verb is exactly what concatenation could not
-        // guarantee once a translator moved either one.
-        REQUIRE(contains(detail, "Infinite Spool Mode will switch to a slot"));
-        REQUIRE(contains(detail, "No slot currently matches."));
-    }
-
-    SECTION("a matching backup slot is named in one sentence, not three pieces") {
-        Ad5xIfsTestAccess::set_port_presence(backend, 2, true);
-        Ad5xIfsTestAccess::set_material(backend, 2, "PLA");
-        Ad5xIfsTestAccess::set_color(backend, 2, "FF0000");
-        Ad5xIfsTestAccess::set_runout_state(backend, 0, /*has_ifs_vars=*/false, std::nullopt);
-
-        REQUIRE(contains(Ad5xIfsTestAccess::runout_detail(backend), "Slot 3 matches."));
-    }
-
-    SECTION("an unreadable plugin setting names the plugin as the subject") {
-        Ad5xIfsTestAccess::set_var_prefix(backend, "bambufy");
-        Ad5xIfsTestAccess::set_runout_state(backend, 0, /*has_ifs_vars=*/true, std::nullopt);
-
-        REQUIRE(contains(Ad5xIfsTestAccess::runout_detail(backend),
-                         "bambufy is installed, but its Endless Spool setting could not be read"));
-    }
-
-    SECTION("backup switching turned off names the plugin as the subject") {
-        Ad5xIfsTestAccess::set_var_prefix(backend, "lessWaste");
-        Ad5xIfsTestAccess::set_runout_state(backend, 0, /*has_ifs_vars=*/true, false);
-
-        REQUIRE(contains(Ad5xIfsTestAccess::runout_detail(backend),
-                         "lessWaste is installed but its Endless Spool setting is turned off"));
+        for (const char* text : row.says) {
+            CAPTURE(text, detail);
+            CHECK(detail.find(text) != std::string::npos);
+        }
+        CHECK(detail.find("will not change to a backup spool") == std::string::npos);
+        CHECK(detail.find("No auto-switchover plugin") == std::string::npos);
     }
 }
 
 // Endless spool: the shared abstraction over the plugin state
 
-TEST_CASE("AD5X IFS endless spool capabilities", "[ams][ad5x_ifs][endless_spool][1250]") {
+// ZMOD's own "Infinite Spool Mode" (ANALOG_PRUTOK) runs on every head runout
+// with no toggle. A plugin has one, variable_backup, which HelixScreen only
+// reads: writing it rides a latch that can silently stop working. Unread is
+// Unknown, never Off.
+TEST_CASE("AD5X IFS plugin detection names the provider and its backup state",
+          "[ams][ad5x_ifs][endless_spool][runout][1250]") {
     using namespace helix::printer;
+    using B = AmsBackendAd5xIfs;
+    struct Row {
+        const char* name;
+        const char* saved;  // the plugin's save_variables row, nullptr = none
+        bool macro_present; // _IFS_VARS seen; rows of an uninstalled plugin linger
+        B::IfsPlugin plugin;
+        int backup;
+        const char* provider;
+        EndlessSpoolRestriction restriction;
+    };
+    const Row rows[] = {
+        {"stock", nullptr, false, B::IfsPlugin::None, B::kBackupOn, "zmod",
+         EndlessSpoolRestriction::FirmwareManaged},
+        {"lessWaste", "less_waste_tools", true, B::IfsPlugin::LessWaste, B::kBackupUnknown,
+         "lessWaste", EndlessSpoolRestriction::PluginReadOnly},
+        {"bambufy", "bambufy_tools", true, B::IfsPlugin::Bambufy, B::kBackupUnknown, "bambufy",
+         EndlessSpoolRestriction::PluginReadOnly},
+        {"stale rows, no macro", "less_waste_tools", false, B::IfsPlugin::None, B::kBackupOn,
+         "zmod", EndlessSpoolRestriction::FirmwareManaged},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::test::StartedBackend<B> backend;
+        if (row.macro_present) {
+            Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
+        }
+        if (row.saved) {
+            backend.fire_status(make_save_variables(json{{row.saved, json::array({1, 2, 3, 4})}}));
+        }
+        CHECK(backend.get_plugin() == row.plugin);
+        CHECK_FALSE(backend.plugin_backup_enabled().has_value());
+        CHECK(Ad5xIfsTestAccess::backup_state(backend) == row.backup);
 
-    SECTION("stock zMod: Available + FirmwareManaged, ANALOG_PRUTOK always-on") {
-        // The matrix a source read of zmod_ifs.py:cmd_ANALOG_PRUTOK +
-        // ad5x_display_off.cfg:39-44 establishes (corroborated on-device). Stock zMod
-        // has its own switchover — "Infinite Spool Mode" — with no toggle. That is
-        // Available/FirmwareManaged/provider="zmod", not RequiresPlugin/PluginMissing.
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_has_ifs_vars(backend, false);
+        const auto caps = backend.get_endless_spool_capabilities();
+        CHECK(caps.availability == EndlessSpoolAvailability::Available);
+        CHECK(caps.enabled == (row.backup == B::kBackupOn ? EndlessSpoolEnabled::On
+                                                          : EndlessSpoolEnabled::Unknown));
+        CHECK(caps.editability == EndlessSpoolEditability::ReadOnly);
+        CHECK(caps.restriction == row.restriction);
+        CHECK(caps.provider == row.provider);
+        CHECK(caps.available());
+        CHECK_FALSE(caps.editable());
+    }
+}
 
-        auto caps = backend.get_endless_spool_capabilities();
-        REQUIRE(caps.availability == EndlessSpoolAvailability::Available);
-        REQUIRE(caps.availability != EndlessSpoolAvailability::RequiresPlugin);
-        REQUIRE(caps.availability != EndlessSpoolAvailability::Unsupported);
-        REQUIRE(caps.enabled == EndlessSpoolEnabled::On);
-        REQUIRE(caps.enabled != EndlessSpoolEnabled::Off);
-        REQUIRE(caps.editability == EndlessSpoolEditability::ReadOnly);
-        REQUIRE(caps.restriction == EndlessSpoolRestriction::FirmwareManaged);
-        REQUIRE(caps.provider == "zmod");
-        REQUIRE(caps.available());
-        REQUIRE_FALSE(caps.editable());
+TEST_CASE("AD5X IFS reads variable_backup from the plugin's macro and never writes it",
+          "[ams][ad5x_ifs][endless_spool][runout][1250]") {
+    using namespace helix::printer;
+    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
+    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
+
+    // A dict without the variable, or Klipper's empty "no such object", is no answer.
+    CHECK_FALSE(macro_changes_state(backend, json{{"variable_tools", json::array({1, 2, 3, 4})}}));
+    CHECK_FALSE(macro_changes_state(backend, json::object()));
+    CHECK_FALSE(backend.plugin_backup_enabled().has_value());
+
+    struct Step {
+        json value; // int or bool
+        bool changes;
+        bool on;
+    };
+    const Step steps[] = {{0, true, false},
+                          {1, true, true},
+                          {false, true, false},
+                          {0, false, false},
+                          {1, true, true}};
+    for (const auto& step : steps) {
+        CAPTURE(step.value.dump());
+        CHECK(macro_changes_state(backend, json{{"variable_backup", step.value}}) == step.changes);
+        CHECK(backend.plugin_backup_enabled() == std::optional<bool>{step.on});
+        CHECK(backend.get_endless_spool_capabilities().enabled ==
+              (step.on ? EndlessSpoolEnabled::On : EndlessSpoolEnabled::Off));
     }
 
-    SECTION("plugin installed but variable_backup unreadable: Unknown, never Off") {
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-        Ad5xIfsTestAccess::set_var_prefix(backend, "less_waste");
-        REQUIRE_FALSE(backend.plugin_backup_enabled().has_value());
-
-        auto caps = backend.get_endless_spool_capabilities();
-        REQUIRE(caps.availability == EndlessSpoolAvailability::Available);
-        REQUIRE(caps.enabled == EndlessSpoolEnabled::Unknown);
-        REQUIRE(caps.enabled != EndlessSpoolEnabled::Off);
-        REQUIRE(caps.provider == "lessWaste");
-    }
-
-    SECTION("variable_backup on/off maps to On/Off, and names the provider") {
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-        Ad5xIfsTestAccess::set_var_prefix(backend, "bambufy");
-
-        backend.fire_status(make_ifs_vars_macro(json{{"variable_backup", 1}}));
-        REQUIRE(backend.get_endless_spool_capabilities().enabled == EndlessSpoolEnabled::On);
-        REQUIRE(backend.get_endless_spool_capabilities().provider == "bambufy");
-
-        backend.fire_status(make_ifs_vars_macro(json{{"variable_backup", 0}}));
-        REQUIRE(backend.get_endless_spool_capabilities().enabled == EndlessSpoolEnabled::Off);
-    }
-
-    SECTION("read-only even with a plugin, and writes are refused") {
-        // `backup` is never written today and write_ifs_var() rides the _IFS_VARS
-        // unknown-command latch, so an editable toggle would silently stop working.
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-        backend.fire_status(make_ifs_vars_macro(json{{"variable_backup", 1}}));
-
-        auto caps = backend.get_endless_spool_capabilities();
-        REQUIRE(caps.editability == EndlessSpoolEditability::ReadOnly);
-        REQUIRE(caps.restriction == EndlessSpoolRestriction::PluginReadOnly);
-
-        auto result = backend.set_endless_spool_backup(0, 1);
-        REQUIRE_FALSE(result.success());
-        REQUIRE(result.result == AmsResult::NOT_SUPPORTED);
-        REQUIRE(result.user_msg ==
-                endless_spool_restriction_text(EndlessSpoolRestriction::PluginReadOnly));
-        REQUIRE_FALSE(backend.reset_endless_spool().success());
-    }
-
-    SECTION("no per-slot relation: the firmware computes the match at runout time") {
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-        backend.fire_status(make_ifs_vars_macro(json{{"variable_backup", 1}}));
-        seed_standard_colors(backend);
-
-        REQUIRE(backend.get_endless_spool_config().empty());
-    }
+    const auto result = backend.set_endless_spool_backup(0, 1);
+    CHECK(result.result == AmsResult::NOT_SUPPORTED);
+    CHECK(result.user_msg ==
+          endless_spool_restriction_text(EndlessSpoolRestriction::PluginReadOnly));
+    CHECK_FALSE(backend.reset_endless_spool().success());
+    // The firmware picks the backup lane at runout time: no per-slot relation.
+    seed_standard_colors(backend);
+    CHECK(backend.get_endless_spool_config().empty());
 }
 
 TEST_CASE_METHOD(RegisteredAd5xIfs,
@@ -514,118 +475,64 @@ TEST_CASE("AD5X IFS echo guard refuses to arm without a presence boundary (#1633
     CHECK(vendor->material == "PLA");
 }
 
-TEST_CASE("AD5X IFS insert with no tag evidence offers Clear (#1710)", "[ams][ad5x_ifs][1710]") {
-    // The IFS reads nothing off a spool: its colour and material are its own
-    // memory of the last write. Every insert is therefore No evidence under
-    // the slot spec's insert rule, so everything is kept and the user is
-    // asked whether it is the same spool.
+// The IFS reads nothing off a spool, so every sensor insert is No evidence and
+// asks whether it is the same spool. Pre-SILENT zmod has only the file's color
+// for presence, and our own edit writes it: a rise read there asks nothing, or
+// Clear would wipe the user's fresh edit.
+TEST_CASE("AD5X IFS offers Clear on a sensor insert, never on a file reading",
+          "[ams][ad5x_ifs][1710]") {
+    const bool from_file = GENERATE(false, true);
+    CAPTURE(from_file);
     Ad5xIfsTmpCacheDir tmp("ifs_insert_notice");
     MockPrinter mock_printer;
-    auto& api = mock_printer.api;
 
-    helix::test::RegisteredWired<AmsBackendAd5xIfs> backend_reg(&api);
+    helix::test::RegisteredWired<AmsBackendAd5xIfs> backend_reg(&mock_printer.api);
     auto& backend = *backend_reg;
-    auto store = std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "ifs");
-    Ad5xIfsTestAccess::inject_override_store(backend, std::move(store));
+    Ad5xIfsTestAccess::inject_override_store(
+        backend, std::make_unique<helix::ams::FilamentSlotOverrideStore>(&mock_printer.api, "ifs"));
 
-    std::vector<std::pair<ToastSeverity, std::string>> toasts;
+    std::vector<ToastSeverity> toasts;
     helix::ui::reset_insert_offers_for_test();
-    helix::ui::set_test_toast_hook([&](ToastSeverity severity, const std::string& msg, uint32_t) {
-        toasts.emplace_back(severity, msg);
-    });
+    helix::ui::set_test_toast_hook(
+        [&](ToastSeverity severity, const std::string&, uint32_t) { toasts.push_back(severity); });
+    auto asked = [&] {
+        helix::ui::UpdateQueue::instance().drain();
+        return toasts.size();
+    };
+    auto sensor = [&](bool present) {
+        backend.fire_status(make_port_sensor(1, present));
+        return asked();
+    };
+    auto poll = [&](const char* color, const char* type) {
+        Ad5xIfsTestAccess::parse_adventurer_json(
+            backend, json{{"FFMInfo", {{"ffmColor1", color}, {"ffmType1", type}}}}.dump());
+        return asked();
+    };
 
-    // Boot with a spool seated: the first presence observation is the
-    // session's baseline, never an insert edge, so nothing is asked.
-    backend.fire_status(make_port_sensor(1, true));
-    Ad5xIfsTestAccess::parse_adventurer_json(backend, R"({
-        "FFMInfo": {"ffmColor1": "#00FF00", "ffmType1": "PETG"}
-    })");
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(toasts.empty());
+    if (from_file) {
+        Ad5xIfsTestAccess::set_local_adventurer_json_path(
+            backend, (tmp.path / "Adventurer5M.json").string());
+        Ad5xIfsTestAccess::set_zcolor_supported(backend, false);
+        CHECK(poll("", "") == 0);
+        SlotInfo edit;
+        edit.color_rgb = 0x7EC8E3;
+        edit.material = "PLA";
+        helix::test::edit_slot_as_user(backend, 0, edit);
+        CHECK(asked() == 0);
+        // A stale poll reads the lane ejected, the next returns our write.
+        CHECK(poll("", "") == 0);
+        CHECK(poll("#7EC8E3", "PLA") == 0);
+    } else {
+        // A spool seated at boot is the baseline, not an insert.
+        CHECK(sensor(true) == 0);
+        CHECK(poll("#00FF00", "PETG") == 0);
+    }
 
-    // Pulling the spool is not an insert either.
-    backend.fire_status(make_port_sensor(1, false));
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(toasts.empty());
-
-    // A spool going in IS the edge, and it carries no evidence.
-    backend.fire_status(make_port_sensor(1, true));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(toasts.size() == 1);
-    CHECK(toasts[0].first == ToastSeverity::INFO);
-
-    // Re-stating presence with no removal in between is not a new edge.
-    toasts.clear();
-    backend.fire_status(make_port_sensor(1, true));
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(toasts.empty());
-
-    helix::ui::set_test_toast_hook(nullptr);
-}
-
-TEST_CASE("AD5X JSON-inferred presence is not an insert edge (#1710)", "[ams][ad5x_ifs][1710]") {
-    // Pre-SILENT zmod has no silk-truth query, so Adventurer5M.json's colour
-    // is the only presence source. The file latches identity across an eject
-    // and our own edit writes it, so a rising edge read out of the file is as
-    // likely to be the write coming back as a spool going in, and the insert
-    // notice would land on the user's own fresh edit, where Clear wipes it.
-    Ad5xIfsTmpCacheDir tmp("ifs_json_presence_no_notice");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    helix::test::RegisteredWired<AmsBackendAd5xIfs> backend_reg(&api);
-    auto& backend = *backend_reg;
-    auto store = std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "ifs");
-    Ad5xIfsTestAccess::inject_override_store(backend, std::move(store));
-    Ad5xIfsTestAccess::set_local_adventurer_json_path(backend,
-                                                      (tmp.path / "Adventurer5M.json").string());
-    // No per-port sensors, no IFS_STATUS Ports, GET_ZCOLOR SILENT refused:
-    // the file is the only presence source this session has.
-    Ad5xIfsTestAccess::set_zcolor_supported(backend, false);
-
-    std::vector<std::pair<ToastSeverity, std::string>> toasts;
-    helix::ui::reset_insert_offers_for_test();
-    helix::ui::set_test_toast_hook([&](ToastSeverity severity, const std::string& msg, uint32_t) {
-        toasts.emplace_back(severity, msg);
-    });
-
-    // Boot with the lane empty: the first file reading is the session's
-    // baseline, never an edge.
-    const char* empty_lane = R"({
-        "FFMInfo": {"ffmColor1": "", "ffmType1": ""}
-    })";
-    Ad5xIfsTestAccess::parse_adventurer_json(backend, empty_lane);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(toasts.empty());
-
-    // The user assigns an identity to the empty lane.
-    SlotInfo edit;
-    edit.color_rgb = 0x7EC8E3;
-    edit.material = "PLA";
-    helix::test::edit_slot_as_user(backend, 0, edit);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(toasts.empty());
-
-    // A poll still carrying the pre-edit file reads the lane as ejected (empty
-    // colour while IDLE); the next poll returns the write and presence rises
-    // again. Neither file reading is a spool going in: no notice either time.
-    Ad5xIfsTestAccess::parse_adventurer_json(backend, empty_lane);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(toasts.empty());
-    Ad5xIfsTestAccess::parse_adventurer_json(backend, R"({
-        "FFMInfo": {"ffmColor1": "#7EC8E3", "ffmType1": "PLA"}
-    })");
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(toasts.empty());
-
-    // A sensor-backed edge still names the physical occupant and asks.
-    backend.fire_status(make_port_sensor(1, false));
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(toasts.empty());
-    backend.fire_status(make_port_sensor(1, true));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(toasts.size() == 1);
-    CHECK(toasts[0].first == ToastSeverity::INFO);
+    CHECK(sensor(false) == 0);
+    REQUIRE(sensor(true) == 1);
+    CHECK(toasts[0] == ToastSeverity::INFO);
+    // Presence restated with no removal is no new edge.
+    CHECK(sensor(true) == 1);
 
     helix::ui::set_test_toast_hook(nullptr);
 }
@@ -736,32 +643,21 @@ TEST_CASE("AD5X IFS a spool linked over an outside tool's lane keeps its name th
 
 TEST_CASE("AD5X IFS boot reads the binding an outside tool left in lane_data",
           "[ams][ad5x][ad5x_ifs][lane_data][1632]") {
+    const int spool = GENERATE(77, 0); // 0 = the tool unbound it
+    CAPTURE(spool);
     Ad5xIfsTmpCacheDir tmp("outside_binding_at_boot");
     MockPrinter mock_printer;
-
-    SECTION("rebound to another spool") {
-        mock_printer.client.mock_db_set("lane_data", "lane1",
-                                        outside_lane_record(0, "#0055FF", "PETG", "Blue PETG", 77));
-        helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(&mock_printer.api, nullptr);
-        AmsBackendAd5xIfs& backend = *backend_reg;
-        boot_from_lane_data(backend, mock_printer, tmp.path);
-        firmware_states_slot0(backend, "0055FF", "PETG");
-        const SlotInfo info = backend.get_slot_info(0);
-        CHECK(info.spoolman_id == 77);
-        CHECK(info.color_rgb == 0x0055FFu);
-        CHECK(info.material == "PETG");
-    }
-    SECTION("unbound") {
-        mock_printer.client.mock_db_set("lane_data", "lane1",
-                                        outside_lane_record(0, "#0055FF", "PETG", "Blue PETG", 0));
-        helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(&mock_printer.api, nullptr);
-        AmsBackendAd5xIfs& backend = *backend_reg;
-        boot_from_lane_data(backend, mock_printer, tmp.path);
-        firmware_states_slot0(backend, "0055FF", "PETG");
-        const SlotInfo info = backend.get_slot_info(0);
-        CHECK(info.spoolman_id == 0);
-        CHECK(info.color_rgb == 0x0055FFu);
-        CHECK(info.material == "PETG");
+    mock_printer.client.mock_db_set("lane_data", "lane1",
+                                    outside_lane_record(0, "#0055FF", "PETG", "Blue PETG", spool));
+    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(&mock_printer.api, nullptr);
+    AmsBackendAd5xIfs& backend = *backend_reg;
+    boot_from_lane_data(backend, mock_printer, tmp.path);
+    firmware_states_slot0(backend, "0055FF", "PETG");
+    const SlotInfo info = backend.get_slot_info(0);
+    CHECK(info.spoolman_id == spool);
+    CHECK(info.color_rgb == 0x0055FFu);
+    CHECK(info.material == "PETG");
+    if (spool == 0) {
         CHECK(info.spool_name == "Blue PETG");
     }
     helix::ui::UpdateQueue::instance().drain();
@@ -769,111 +665,62 @@ TEST_CASE("AD5X IFS boot reads the binding an outside tool left in lane_data",
 
 // The parse contract the authority flag depends on
 
-TEST_CASE("AD5X IFS stamps LOADED on the seated lane", "[ams][ad5x_ifs][1199]") {
-    helix::test::StartedBackend<AmsBackendAd5xIfs> ifs;
-    lesswaste_ready(ifs);
-    seat_slot0(ifs);
-
-    REQUIRE(ifs.get_system_info().current_slot == 0);
-    REQUIRE(ifs.is_filament_loaded());
-
-    SECTION("the seated lane is LOADED and every other lane is not") {
-        CHECK(ifs.get_slot_info(0).status == SlotStatus::LOADED);
-        CHECK(ifs.slot_is_actively_loaded(0));
-
-        // Slot 2 has a spool but is not at the head — AVAILABLE, never LOADED.
-        CHECK(ifs.get_slot_info(2).status == SlotStatus::AVAILABLE);
-        CHECK_FALSE(ifs.slot_is_actively_loaded(2));
-        // Slot 1 has no spool at all.
-        CHECK(ifs.get_slot_info(1).status == SlotStatus::EMPTY);
-        CHECK_FALSE(ifs.slot_is_actively_loaded(1));
-        CHECK_FALSE(ifs.slot_is_actively_loaded(3));
-    }
-
-    SECTION("an empty head clears it even while the lane keeps its spool") {
-        ifs.fire_status(make_head_sensor(false));
-
-        REQUIRE_FALSE(ifs.is_filament_loaded());
-        CHECK(ifs.get_slot_info(0).status == SlotStatus::AVAILABLE);
-        CHECK_FALSE(ifs.slot_is_actively_loaded(0));
-    }
-
-    SECTION("out-of-range slots are false, not a crash") {
-        CHECK_FALSE(ifs.slot_is_actively_loaded(-1));
-        CHECK_FALSE(ifs.slot_is_actively_loaded(99));
-    }
-}
-
-// The runout the per-slot rule must survive (#995)
-
-TEST_CASE("AD5X IFS keeps the seated lane loaded through a port-sensor runout",
+// The head sensor alone decides which lane is LOADED: a port sensor that empties
+// on runout must not blank the highlight mid-recovery, and ZMOD-only hardware
+// publishes no port sensors at all.
+TEST_CASE("AD5X IFS stamps LOADED on the seated lane and only there",
           "[ams][ad5x_ifs][1199][995]") {
     helix::test::StartedBackend<AmsBackendAd5xIfs> ifs;
     lesswaste_ready(ifs);
     seat_slot0(ifs);
-    REQUIRE(ifs.get_slot_info(0).status == SlotStatus::LOADED);
-
-    // Runout on hardware WITH per-port sensors: the spool leaves the lane
-    // sensor, but the filament it already fed is still at the extruder, so the
-    // head switch stays tripped and the firmware still names slot 0 active.
-    ifs.fire_status(make_port_sensor(1, false));
+    auto loaded_lane = [&](int lane) {
+        for (int i = 0; i < 4; ++i) {
+            CAPTURE(i);
+            CHECK(ifs.slot_is_actively_loaded(i) == (i == lane));
+            CHECK((ifs.get_slot_info(i).status == SlotStatus::LOADED) == (i == lane));
+        }
+        CHECK_FALSE(ifs.slot_is_actively_loaded(-1));
+        CHECK_FALSE(ifs.slot_is_actively_loaded(99));
+    };
 
     REQUIRE(ifs.get_system_info().current_slot == 0);
-    REQUIRE(ifs.is_filament_loaded()); // the aggregate pair still says loaded
+    loaded_lane(0);
+    CHECK(ifs.get_slot_info(2).status == SlotStatus::AVAILABLE);
+    CHECK(ifs.get_slot_info(1).status == SlotStatus::EMPTY);
 
-    // The head sensor alone decides: reading the port sensor here would report
-    // the lane unloaded and blank the highlight mid-recovery.
-    CHECK(ifs.get_slot_info(0).status == SlotStatus::LOADED);
-    CHECK(ifs.slot_is_actively_loaded(0));
+    ifs.fire_status(make_head_sensor(false));
+    CHECK_FALSE(ifs.is_filament_loaded());
+    CHECK(ifs.get_slot_info(0).status == SlotStatus::AVAILABLE);
+    loaded_lane(-1);
+    ifs.fire_status(make_head_sensor(true));
 
-    // The #995 unload gate and the highlight agree.
-    CHECK(ifs.can_unload_from_toolhead(0));
+    ifs.fire_status(lesswaste_frame(less_waste_vars(2))); // T2 -> slot 2
+    REQUIRE(ifs.get_system_info().current_slot == 2);
+    CHECK(ifs.get_slot_info(0).status == SlotStatus::AVAILABLE);
+    loaded_lane(2);
 
-    // The runout does not spill onto any other lane.
-    CHECK_FALSE(ifs.slot_is_actively_loaded(1));
-    CHECK_FALSE(ifs.slot_is_actively_loaded(2));
+    ifs.fire_status(make_port_sensor(3, false));
+    CHECK(ifs.get_system_info().current_slot == 2);
+    CHECK(ifs.is_filament_loaded());
+    CHECK(ifs.can_unload_from_toolhead(2));
+    loaded_lane(2);
+
+    helix::test::StartedBackend<AmsBackendAd5xIfs> bare;
+    lesswaste_ready(bare);
+    json frame = lesswaste_frame(less_waste_vars(1)); // T1 -> slot 1
+    frame.update(make_head_sensor(true));
+    bare.fire_status(frame);
+    REQUIRE(bare.get_system_info().current_slot == 1);
+    CHECK(bare.get_slot_info(1).status == SlotStatus::LOADED);
+    CHECK(bare.slot_is_actively_loaded(1));
+    CHECK(bare.get_slot_info(0).status == SlotStatus::EMPTY);
 }
+
+// The runout the per-slot rule must survive (#995)
 
 // Hardware without per-port sensors is unaffected
 
-TEST_CASE("AD5X IFS marks the seated lane loaded with no port sensors at all",
-          "[ams][ad5x_ifs][1199]") {
-    // The ZMOD-only variant publishes no _ifs_port_sensor_* objects, so
-    // port_presence_ stays false for every lane; the rule keys on the head
-    // sensor, so the seated lane is still LOADED.
-    helix::test::StartedBackend<AmsBackendAd5xIfs> ifs;
-    lesswaste_ready(ifs);
-
-    json frame = lesswaste_frame(less_waste_vars(1)); // T1 -> port 2 -> slot 1
-    frame.update(make_head_sensor(true));
-    ifs.fire_status(frame);
-
-    REQUIRE(ifs.get_system_info().current_slot == 1);
-    CHECK(ifs.get_slot_info(1).status == SlotStatus::LOADED);
-    CHECK(ifs.slot_is_actively_loaded(1));
-    CHECK(ifs.get_slot_info(0).status == SlotStatus::EMPTY);
-    CHECK_FALSE(ifs.slot_is_actively_loaded(0));
-}
-
 // A toolchange moves the stamp with the firmware's active-lane pointer
-
-TEST_CASE("AD5X IFS moves the LOADED stamp on a toolchange", "[ams][ad5x_ifs][1199]") {
-    helix::test::StartedBackend<AmsBackendAd5xIfs> ifs;
-    lesswaste_ready(ifs);
-    seat_slot0(ifs);
-    REQUIRE(ifs.slot_is_actively_loaded(0));
-
-    // T2 becomes active (-> port 3 -> slot 2); slot 2's spool is already there.
-    ifs.fire_status(lesswaste_frame(less_waste_vars(2)));
-
-    REQUIRE(ifs.get_system_info().current_slot == 2);
-    CHECK(ifs.get_slot_info(2).status == SlotStatus::LOADED);
-    CHECK(ifs.slot_is_actively_loaded(2));
-    // The lane we left must not keep a stale LOADED — two highlighted lanes is
-    // exactly the failure the per-slot rule cannot self-correct.
-    CHECK(ifs.get_slot_info(0).status == SlotStatus::AVAILABLE);
-    CHECK_FALSE(ifs.slot_is_actively_loaded(0));
-}
 
 // Purge over the bin: zMod's stock _G28 + _GOTO_TRASH ahead of a purge
 

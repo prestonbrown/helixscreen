@@ -5,14 +5,8 @@
  * @file test_network_settings_teardown_uaf.cpp
  * @brief The overlay must leave no modal DELETE hook behind when it dies
  *
- * NetworkSettingsOverlay watches every modal it opens so a modal the modal
- * system closes on its own leaves a null behind (#1341). The mirror image is
- * the overlay dying first: ~NetworkSettingsOverlay() closes any still-open
- * modal with modal_hide(), which only starts an exit ANIMATION, and the modal
- * tree is deleted after the destructor has returned. The overlay is owned by
- * StaticPanelRegistry, whose destroy_all() runs before lv_deinit(), so the
- * modal tree routinely outlives it, and a hook still installed would then
- * write through freed memory (#1298).
+ * The destructor closes an open modal with an exit animation, so the modal tree
+ * outlives the overlay and must not keep a hook into it (#1298, #1341).
  *
  * Tested by reading LVGL's event list rather than triggering the crash, so it
  * fails in a plain build.
@@ -65,10 +59,7 @@ TEST_CASE_METHOD(NetworkOverlayTeardownFixture,
     Access::password_modal(*overlay) = password;
     Access::test_modal(*overlay) = test_modal;
     Access::step_widget(*overlay) = step;
-
-    // Guards against the test passing for the wrong reason: with no hook armed,
-    // its absence after destruction would prove nothing. Each hook carries the
-    // address of its handle, which lives inside the overlay.
+    // Each hook carries the address of its handle, which lives inside the overlay.
     const void* dead_password = &Access::password_modal(*overlay);
     const void* dead_test = &Access::test_modal(*overlay);
     const void* dead_step = &Access::step_widget(*overlay);
@@ -76,47 +67,18 @@ TEST_CASE_METHOD(NetworkOverlayTeardownFixture,
     REQUIRE(event_hook_installed(test_modal, dead_test));
     REQUIRE(event_hook_installed(step, dead_step));
 
-    overlay.reset();
+    // The modal system kills one while the overlay is still alive; its hook clears
+    // that slot and the destructor must walk past it (#1341).
+    lv_obj_delete(password);
+    REQUIRE(Access::password_modal(*overlay) == nullptr);
 
-    CHECK_FALSE(event_hook_installed(password, dead_password));
+    overlay.reset();
     CHECK_FALSE(event_hook_installed(test_modal, dead_test));
     CHECK_FALSE(event_hook_installed(step, dead_step));
 
-    // The modals outlive the overlay exactly as they do when animate_exit()
-    // completes after destroy_all(). A hook still installed would write into
-    // the freed overlay here.
-    lv_obj_delete(password);
+    // These outlive the overlay, as they do when an exit animation ends after
+    // destroy_all(); a hook still installed would write into freed memory.
     lv_obj_delete(test_modal);
     lv_obj_delete(step);
     process_lvgl(50);
-    SUCCEED("modals torn down after the overlay without touching freed memory");
-}
-
-TEST_CASE_METHOD(NetworkOverlayTeardownFixture,
-                 "A modal that died first leaves the overlay destructor nothing to uninstall",
-                 "[network_settings][teardown][uaf]") {
-    auto overlay = make_overlay();
-
-    lv_obj_t* early = watched_modal();
-    lv_obj_t* survivor = watched_modal();
-    Access::password_modal(*overlay) = early;
-    Access::test_modal(*overlay) = survivor;
-
-    // The #1341 ordering: the modal system kills one modal while the overlay
-    // is still alive, and the hook clears that slot.
-    lv_obj_delete(early);
-    REQUIRE(Access::password_modal(*overlay) == nullptr);
-    REQUIRE(Access::test_modal(*overlay) == survivor);
-
-    // The destructor has to walk past the nulled handle rather than into it,
-    // and still disarm the one that is left.
-    const void* dead = &Access::test_modal(*overlay);
-    REQUIRE(event_hook_installed(survivor, dead));
-    overlay.reset();
-
-    CHECK_FALSE(event_hook_installed(survivor, dead));
-
-    lv_obj_delete(survivor);
-    process_lvgl(50);
-    SUCCEED("mixed live/dead modal set torn down without touching freed memory");
 }

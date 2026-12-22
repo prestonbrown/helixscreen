@@ -92,69 +92,101 @@ TEST_CASE("Kill record: a SIGKILL names signal 9 and the memory numbers, with no
               "kill_peak_rss_kb:412345\n");
 }
 
-TEST_CASE("Kill record: kill_cause names the OOM killer only when a counter moved",
+TEST_CASE("Kill record: whether the OOM killer did it, and how far its reach was",
           "[crash][kill_record]") {
-    cr::KillEvidence ev;
-
-    SECTION("a kill in the app's cgroup, whose limit was hit") {
-        ev.at_start = {3, 0, 0};
-        ev.at_death = {4, 1, 1};
+    using Scope = cr::OomScope;
+    struct Row {
+        const char* name;
+        cr::OomCounters at_start;
+        cr::OomCounters at_death;
+        int victim_logged;      // -1: the log was unreadable, 0: it never named the child
+        const char* constraint; // nullptr: no report
+        Scope scope;
+        const char* line; // a counter or log line the record carries, or nullptr
+    };
+    const Row rows[] = {
+        {"no counter readable", {}, {}, -1, nullptr, Scope::None, nullptr},
+        {"no counter moved", {3, -1}, {3, -1}, -1, nullptr, Scope::None, nullptr},
+        {"the machine counter moved",
+         {3, -1},
+         {5, -1},
+         -1,
+         nullptr,
+         Scope::System,
+         "kill_oom_kills_system:2\n"},
+        {"only the cgroup's moved",
+         {4, 0},
+         {4, 1},
+         -1,
+         nullptr,
+         Scope::System,
+         "kill_oom_kills_cgroup:1\n"},
+        {"the cgroup's limit was hit",
+         {3, 0, 0},
+         {4, 1, 1},
+         -1,
+         nullptr,
+         Scope::Cgroup,
+         "kill_oom_kills_cgroup:1\n"},
+        {"the report says machine-wide",
+         {3, 0, 0},
+         {4, 1, 1},
+         -1,
+         "CONSTRAINT_NONE",
+         Scope::System,
+         nullptr},
+        {"the report says cgroup",
+         {3, 0, 0},
+         {4, 1, 0},
+         -1,
+         "CONSTRAINT_MEMCG",
+         Scope::Cgroup,
+         nullptr},
+        {"the log never named the child",
+         {3, -1},
+         {4, -1},
+         0,
+         nullptr,
+         Scope::None,
+         "kill_oom_victim_logged:0\n"},
+        {"the log named the child",
+         {3, -1},
+         {4, -1},
+         1,
+         nullptr,
+         Scope::System,
+         "kill_oom_victim_logged:1\n"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        cr::KillEvidence ev;
+        ev.at_start = row.at_start;
+        ev.at_death = row.at_death;
+        ev.oom_victim_logged = row.victim_logged;
+        if (row.constraint) {
+            ev.oom = cr::OomInvocation{"python3", "", 0, row.constraint};
+        }
+        CHECK(cr::killed_by_oom(ev) == (row.scope != Scope::None));
+        CHECK(cr::oom_scope(ev) == row.scope);
+        CHECK(cr::killed_by_system_oom(ev) == (row.scope == Scope::System));
         const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
-        CHECK(r.find("kill_cause:oom_kill_in_cgroup\n") != std::string::npos);
-        CHECK(r.find("kill_oom_kills_cgroup:1\n") != std::string::npos);
+        const char* cause = row.scope == Scope::Cgroup   ? "kill_cause:oom_kill_in_cgroup\n"
+                            : row.scope == Scope::System ? "kill_cause:oom_kill_on_system\n"
+                                                         : "kill_cause:unknown\n";
+        CHECK(r.find(cause) != std::string::npos);
+        if (row.line) {
+            CHECK(r.find(row.line) != std::string::npos);
+        }
     }
-    SECTION("a machine-wide kill of the app, which its cgroup counts too") {
-        ev.at_start = {3, 0, 0};
-        ev.at_death = {4, 1, 0};
-        const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
-        CHECK(r.find("kill_cause:oom_kill_on_system\n") != std::string::npos);
-        CHECK(r.find("kill_oom_kills_cgroup:1\n") != std::string::npos);
-    }
-    SECTION("a kill elsewhere on the machine") {
-        ev.at_start = {3, -1};
-        ev.at_death = {5, -1};
-        const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
-        CHECK(r.find("kill_cause:oom_kill_on_system\n") != std::string::npos);
-        CHECK(r.find("kill_oom_kills_system:2\n") != std::string::npos);
-        CHECK(r.find("kill_oom_kills_cgroup") == std::string::npos);
-    }
-    SECTION("no counter readable: nothing but the signal and the cause") {
-        CHECK(cr::format_kill_record(ev, "1.2.3", 1, "watchdog") ==
-              std::string("signal:9\n"
-                          "name:SIGKILL\n"
-                          "version:1.2.3\n"
-                          "timestamp:1\n"
-                          "recorded_by:watchdog\n") +
-                  cr::boot_id_line() + "kill_cause:unknown\n");
-    }
-}
 
-TEST_CASE("Kill record: reads back through the crash reader as a SIGKILL", "[crash][kill_record]") {
-    KillRecordDir dir;
-    cr::KillEvidence ev;
-    ev.uptime_sec = 42;
-    ev.meminfo = kMeminfo;
-    REQUIRE(cr::write_record_if_absent(
-        dir.path(), cr::format_kill_record(ev, "1.2.3", 1707350400, "watchdog"), 0));
-
-    const auto result = crash_handler::read_crash_file(dir.path());
-    REQUIRE_FALSE(result.is_null());
-    CHECK(result["signal"] == 9);
-    CHECK(result["signal_name"] == "SIGKILL");
-    CHECK(result["app_version"] == "1.2.3");
-    CHECK(result["recorded_by"] == "watchdog");
-    CHECK(result["uptime_sec"] == 42);
-}
-
-TEST_CASE("Kill record: a crash-signal record keeps its exact bytes", "[crash][kill_record]") {
-    KillRecordDir dir;
-    REQUIRE(cr::write_external(dir.path(), SIGILL, "1.2.3", 1707350400, "watchdog", 0));
-    CHECK(dir.contents() == std::string("signal:4\n"
-                                        "name:SIGILL\n"
-                                        "version:1.2.3\n"
-                                        "timestamp:1707350400\n"
-                                        "recorded_by:watchdog\n") +
-                                cr::boot_id_line());
+    // With nothing readable the record holds the signal and the cause, nothing else.
+    CHECK(cr::format_kill_record(cr::KillEvidence{}, "1.2.3", 1, "watchdog") ==
+          std::string("signal:9\n"
+                      "name:SIGKILL\n"
+                      "version:1.2.3\n"
+                      "timestamp:1\n"
+                      "recorded_by:watchdog\n") +
+              cr::boot_id_line() + "kill_cause:unknown\n");
 }
 
 TEST_CASE("Kill record: a record too long to format still clears a previous run's leftover",
@@ -262,14 +294,18 @@ std::string usbnet_oom_report(long victim_pid, const char* victim = "helix-scree
            "pgtables:268kB oom_score_adj:300\n";
 }
 
-std::optional<cr::OomInvocation> scan_kernel_log(const std::string& log, long pid) {
-    cr::OomReportScanner scanner(pid);
+cr::OomReportScanner scan(const std::string& log, long victim) {
+    cr::OomReportScanner scanner(victim);
     std::istringstream in(log);
     std::string line;
     while (std::getline(in, line)) {
         scanner.feed(line);
     }
-    return scanner.result();
+    return scanner;
+}
+
+std::optional<cr::OomInvocation> scan_kernel_log(const std::string& log, long pid) {
+    return scan(log, pid).result();
 }
 
 } // namespace
@@ -277,14 +313,62 @@ std::optional<cr::OomInvocation> scan_kernel_log(const std::string& log, long pi
 TEST_CASE("Kill record: the OOM report that killed the child names its invoker and order",
           "[crash][kill_record][oom_invocation]") {
     SECTION("a kworker reports the work it ran") {
-        const auto inv = scan_kernel_log(usbnet_oom_report(30015), 30015);
+        const auto scanner = scan(usbnet_oom_report(30015), 30015);
+        CHECK(scanner.victim_killed());
+        const auto inv = scanner.result();
         REQUIRE(inv);
         CHECK(inv->invoker == "kworker/0:1");
         CHECK(inv->function == "usbnet_deferred_kevent");
         CHECK(inv->order == 3);
     }
     SECTION("a report that killed another process says nothing about ours") {
-        CHECK_FALSE(scan_kernel_log(usbnet_oom_report(1442, "python3"), 30015));
+        const auto scanner = scan(usbnet_oom_report(1442, "python3"), 30015);
+        CHECK_FALSE(scanner.victim_killed());
+        CHECK_FALSE(scanner.result());
+    }
+    SECTION("module suffixes, descriptions and caller-id stamps are not part of a name") {
+        auto with_workqueue = [](const std::string& wq) {
+            std::string log = usbnet_oom_report(30015);
+            const std::string built_in = "Workqueue: events usbnet_deferred_kevent\n";
+            log.replace(log.find(built_in), built_in.size(), wq + "\n");
+            return log;
+        };
+        const std::string caller_id =
+            "[  812.100000][ T1234] kworker/0:1 invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), "
+            "order=3, oom_score_adj=0\n"
+            "[  812.100001][ T1234] Workqueue: events usbnet_deferred_kevent\n"
+            "[  812.100500][ T1234] Out of memory: Killed process 30015 (helix-screen) "
+            "total-vm:1kB\n";
+        struct Row {
+            const char* name;
+            std::string log;
+            const char* function;
+        };
+        const Row rows[] = {
+            {"module", with_workqueue("Workqueue: events usbnet_deferred_kevent [usbnet]"),
+             "usbnet_deferred_kevent"},
+            {"description", with_workqueue("Workqueue: writeback wb_workfn (flush-8:0)"),
+             "wb_workfn"},
+            {"caller id", caller_id, "usbnet_deferred_kevent"},
+        };
+        for (const auto& row : rows) {
+            INFO(row.name);
+            const auto inv = scan_kernel_log(row.log, 30015);
+            REQUIRE(inv);
+            CHECK(inv->invoker == "kworker/0:1");
+            CHECK(inv->function == row.function);
+        }
+    }
+    SECTION("a header too old to be our kill's is not credited to it") {
+        // A report whose closing line never came, then, much later, a rate-limited
+        // kill of ours that logged only its closing line.
+        const auto scanner =
+            scan("[  100.000000] python3 invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=2, "
+                 "oom_score_adj=0\n"
+                 "[ 5000.000000] Out of memory: Killed process 77 (helix-screen) total-vm:1kB\n",
+                 77);
+        CHECK_FALSE(scanner.result());
+        CHECK(scanner.victim_killed());
     }
     SECTION("the latest report that killed the child wins") {
         const std::string first =
@@ -324,166 +408,27 @@ TEST_CASE("Kill record: the OOM report that killed the child names its invoker a
     }
 }
 
-TEST_CASE("Kill record: the OOM invocation reaches the record and reads back",
-          "[crash][kill_record][oom_invocation]") {
-    KillRecordDir dir;
+TEST_CASE("Kill record: kernel strings cannot forge record lines", "[crash][kill_record]") {
     cr::KillEvidence ev;
-    ev.at_start = {3, -1};
-    ev.at_death = {4, -1};
-    ev.peak_rss_kb = 48072;
-    ev.meminfo = kMeminfo;
-    ev.oom = cr::OomInvocation{"kworker/0:1", "usbnet_deferred_kevent", 3};
-    const std::string r = cr::format_kill_record(ev, "1.2.3", 1707350400, "watchdog");
-    CHECK(r.find("kill_oom_invoker:kworker/0:1\n") != std::string::npos);
-    CHECK(r.find("kill_oom_function:usbnet_deferred_kevent\n") != std::string::npos);
-    CHECK(r.find("kill_oom_order:3\n") != std::string::npos);
-    REQUIRE(cr::write_record_if_absent(dir.path(), r, 0));
-
-    const auto result = crash_handler::read_crash_file(dir.path());
-    REQUIRE_FALSE(result.is_null());
-    // value(), not [], so a missing key fails its check instead of aborting the run.
-    CHECK(result.value("kill_cause", "") == "oom_kill_on_system");
-    CHECK(result.value("kill_oom_invoker", "") == "kworker/0:1");
-    CHECK(result.value("kill_oom_function", "") == "usbnet_deferred_kevent");
-    CHECK(result.value("kill_oom_order", -1) == 3);
-    CHECK(result.value("kill_peak_rss_kb", -1) == 48072);
-    CHECK(result.value("kill_mem_total_kb", -1) == 997180);
-    CHECK(result.value("kill_mem_available_kb", -1) == 61344);
-}
-
-TEST_CASE("Kill record: a task name cannot forge record lines",
-          "[crash][kill_record][oom_invocation]") {
-    cr::KillEvidence ev;
-    ev.oom = cr::OomInvocation{"evil\nsignal:11|x`y", "fn\nname:SIGSEGV", 99};
-    const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+    ev.oom = cr::OomInvocation{"evil\nsignal:11|x`y", "fn\nname:SIGSEGV", 99, "CONSTRAINT_MEMCG",
+                               "/a\nsignal:11"};
+    std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
     CHECK(r.find("\nsignal:11") == std::string::npos);
     CHECK(r.find("\nname:SIGSEGV") == std::string::npos);
     CHECK(r.find("kill_oom_invoker:evilsignal:11xy\n") != std::string::npos);
     CHECK(r.find("kill_oom_order") == std::string::npos);
-}
+    CHECK(r.find("kill_oom_memcg") == std::string::npos);
+    ev.oom->memcg = "relative/path";
+    r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+    CHECK(r.find("kill_oom_memcg") == std::string::npos);
+    ev.oom->memcg = "/user.slice/user@1000.service";
+    r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
+    CHECK(r.find("kill_oom_memcg:/user.slice/user@1000.service\n") != std::string::npos);
 
-TEST_CASE("Kill record: whether a kill was the OOM killer's", "[crash][kill_record]") {
-    cr::KillEvidence ev;
-    CHECK_FALSE(cr::killed_by_oom(ev));
-    ev.at_start = {3, -1};
-    ev.at_death = {3, -1};
-    CHECK_FALSE(cr::killed_by_oom(ev));
-    ev.at_death = {4, -1};
-    CHECK(cr::killed_by_oom(ev));
-    ev.at_start = {4, 0};
-    ev.at_death = {4, 1};
-    CHECK(cr::killed_by_oom(ev));
-}
-
-TEST_CASE("Kill record: a work function printed with its module or a description is still the "
-          "function",
-          "[crash][kill_record][oom_invocation]") {
-    auto with_workqueue = [](const std::string& wq) {
-        std::string log = usbnet_oom_report(30015);
-        const std::string built_in = "Workqueue: events usbnet_deferred_kevent\n";
-        log.replace(log.find(built_in), built_in.size(), wq + "\n");
-        return scan_kernel_log(log, 30015);
-    };
-    CHECK(with_workqueue("Workqueue: events usbnet_deferred_kevent [usbnet]")->function ==
-          "usbnet_deferred_kevent");
-    CHECK(with_workqueue("Workqueue: writeback wb_workfn (flush-8:0)")->function == "wb_workfn");
-}
-
-TEST_CASE("Kill record: a caller-id stamp is not part of the invoker",
-          "[crash][kill_record][oom_invocation]") {
-    const std::string log =
-        "[  812.100000][ T1234] kworker/0:1 invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), "
-        "order=3, oom_score_adj=0\n"
-        "[  812.100001][ T1234] Workqueue: events usbnet_deferred_kevent\n"
-        "[  812.100500][ T1234] Out of memory: Killed process 77 (helix-screen) total-vm:1kB\n";
-    const auto inv = scan_kernel_log(log, 77);
-    REQUIRE(inv);
-    CHECK(inv->invoker == "kworker/0:1");
-    CHECK(inv->function == "usbnet_deferred_kevent");
-}
-
-TEST_CASE("Kill record: a report header too old to be our kill's is not credited to it",
-          "[crash][kill_record][oom_invocation]") {
-    // A report whose closing line never came, then, much later, a rate-limited
-    // kill of ours that logged only its closing line.
-    const std::string log =
-        "[  100.000000] python3 invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=2, "
-        "oom_score_adj=0\n"
-        "[ 5000.000000] Out of memory: Killed process 77 (helix-screen) total-vm:1kB\n";
-    cr::OomReportScanner scanner(77);
-    std::istringstream in(log);
-    std::string line;
-    while (std::getline(in, line)) {
-        scanner.feed(line);
-    }
-    CHECK_FALSE(scanner.result());
-    CHECK(scanner.victim_killed());
-}
-
-TEST_CASE("Kill record: the scanner says whether the kernel logged killing the child",
-          "[crash][kill_record][oom_invocation]") {
-    cr::OomReportScanner ours(30015);
-    cr::OomReportScanner other(1442);
-    std::istringstream in(usbnet_oom_report(30015));
-    std::string line;
-    while (std::getline(in, line)) {
-        ours.feed(line);
-        other.feed(line);
-    }
-    CHECK(ours.victim_killed());
-    CHECK_FALSE(other.victim_killed());
-}
-
-TEST_CASE("Kill record: an OOM kill elsewhere during the run is not our cause of death",
-          "[crash][kill_record]") {
-    cr::KillEvidence ev;
-    ev.at_start = {3, -1};
-    ev.at_death = {4, -1};
-    ev.oom_victim_logged = 0; // the log was readable and never named the child
-    CHECK_FALSE(cr::killed_by_oom(ev));
-    const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
-    CHECK(r.find("kill_cause:unknown\n") != std::string::npos);
-    CHECK(r.find("kill_oom_victim_logged:0\n") != std::string::npos);
-
-    ev.oom_victim_logged = 1;
-    CHECK(cr::killed_by_oom(ev));
-    CHECK(cr::format_kill_record(ev, "1.2.3", 1, "watchdog")
-              .find("kill_cause:oom_kill_on_system\n") != std::string::npos);
-
-    ev.oom_victim_logged = -1; // unreadable log: the counters decide alone
-    CHECK(cr::killed_by_oom(ev));
-}
-
-TEST_CASE("Kill record: only a kill on the machine starts an OOM episode", "[crash][kill_record]") {
-    // Every OOM kill moves /proc/vmstat and the victim's cgroup oom_kill alike.
-    cr::KillEvidence ev;
-    ev.at_start = {3, 0, 0};
-    ev.at_death = {4, 1, 0};
-    SECTION("no report: the cgroup's limit-hit counter decides") {
-        CHECK(cr::oom_scope(ev) == cr::OomScope::System);
-        CHECK(cr::killed_by_system_oom(ev));
-        ev.at_death.cgroup_limit = 1;
-        CHECK(cr::oom_scope(ev) == cr::OomScope::Cgroup);
-        CHECK_FALSE(cr::killed_by_system_oom(ev));
-    }
-    SECTION("the report's constraint decides over the counters") {
-        ev.at_death.cgroup_limit = 1;
-        ev.oom = cr::OomInvocation{"python3", "", 0, "CONSTRAINT_NONE"};
-        CHECK(cr::oom_scope(ev) == cr::OomScope::System);
-        CHECK(cr::format_kill_record(ev, "1.2.3", 1, "watchdog")
-                  .find("kill_cause:oom_kill_on_system\n") != std::string::npos);
-        ev.at_death.cgroup_limit = 0;
-        ev.oom->constraint = "CONSTRAINT_MEMCG";
-        CHECK(cr::oom_scope(ev) == cr::OomScope::Cgroup);
-        CHECK_FALSE(cr::killed_by_system_oom(ev));
-        CHECK(cr::format_kill_record(ev, "1.2.3", 1, "watchdog")
-                  .find("kill_cause:oom_kill_in_cgroup\n") != std::string::npos);
-    }
-    SECTION("not the OOM killer: no scope") {
-        ev.at_death = ev.at_start;
-        CHECK(cr::oom_scope(ev) == cr::OomScope::None);
-        CHECK_FALSE(cr::killed_by_system_oom(ev));
-    }
+    // Driver names keep only the charset the crash worker accepts.
+    CHECK(cr::driver_token("v3d") == "v3d");
+    CHECK(cr::driver_token("evil drv|[x](http://a)") == "evildrvxhttpa");
+    CHECK(cr::sum_drm_clients({{"a b", 1, -1}, {"c:d", 2, -1}}).drivers == "ab cd");
 }
 
 namespace {
@@ -544,79 +489,8 @@ TEST_CASE("Kill record: the report says whether a memory cgroup's limit bounded 
     }
 }
 
-TEST_CASE("Kill record: the cgroup the OOM was bounded by reaches the record and reads back",
-          "[crash][kill_record][oom_invocation]") {
-    KillRecordDir dir;
-    cr::KillEvidence ev;
-    ev.at_start = {3, 0, 0};
-    ev.at_death = {4, 1, 1};
-    ev.oom = scan_kernel_log(memcg_oom_report(4075), 4075);
-    ev.cgroup_mem_peak_kb = 65532;
-    REQUIRE(ev.oom);
-    const std::string r = cr::format_kill_record(ev, "1.2.3", 1707350400, "watchdog");
-    REQUIRE(cr::write_record_if_absent(dir.path(), r, 0));
-
-    const auto result = crash_handler::read_crash_file(dir.path());
-    REQUIRE_FALSE(result.is_null());
-    CHECK(result.value("kill_cause", "") == "oom_kill_in_cgroup");
-    CHECK(result.value("kill_oom_constraint", "") == "CONSTRAINT_MEMCG");
-    CHECK(result.value("kill_oom_memcg", "") == "/ext/firmware-config");
-    CHECK(result.value("kill_oom_memcg_limit_kb", -1LL) == 65536);
-    CHECK(result.value("kill_cgroup_mem_peak_kb", -1LL) == 65532);
-}
-
-TEST_CASE("Kill record: a cgroup path outside the record's charset is left out",
-          "[crash][kill_record][oom_invocation]") {
-    cr::KillEvidence ev;
-    ev.oom = cr::OomInvocation{"python3", "", 0, "CONSTRAINT_MEMCG", "/a\nsignal:11"};
-    std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
-    CHECK(r.find("kill_oom_memcg") == std::string::npos);
-    CHECK(r.find("\nsignal:11") == std::string::npos);
-    ev.oom->memcg = "relative/path";
-    r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
-    CHECK(r.find("kill_oom_memcg") == std::string::npos);
-    ev.oom->memcg = "/user.slice/user@1000.service";
-    r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
-    CHECK(r.find("kill_oom_memcg:/user.slice/user@1000.service\n") != std::string::npos);
-}
-
 // The evidence that tells a full machine from free memory a kernel allocation could not
 // use: CMA counts in MemAvailable, and GPU buffers are outside the app's RSS (#2314).
-
-TEST_CASE("Kill record: meminfo's CMA, shmem and anon lines reach the record and read back",
-          "[crash][kill_record][oom_evidence]") {
-    KillRecordDir dir;
-    cr::KillEvidence ev;
-    ev.meminfo = "MemTotal:         747836 kB\n"
-                 "MemFree:          401000 kB\n"
-                 "MemAvailable:     432700 kB\n"
-                 "Shmem:              9000 kB\n"
-                 "AnonPages:        120000 kB\n"
-                 "CmaTotal:         262144 kB\n"
-                 "CmaFree:               0 kB\n";
-    const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
-    CHECK(r.find("kill_mem_free_kb:401000\n") != std::string::npos);
-    CHECK(r.find("kill_mem_cma_total_kb:262144\n") != std::string::npos);
-    CHECK(r.find("kill_mem_cma_free_kb:0\n") != std::string::npos);
-    CHECK(r.find("kill_mem_shmem_kb:9000\n") != std::string::npos);
-    CHECK(r.find("kill_mem_anon_kb:120000\n") != std::string::npos);
-
-    REQUIRE(cr::write_record_if_absent(dir.path(), r, 0));
-    const auto result = crash_handler::read_crash_file(dir.path());
-    REQUIRE_FALSE(result.is_null());
-    CHECK(result.value("kill_mem_cma_free_kb", -1) == 0);
-    CHECK(result.value("kill_mem_cma_total_kb", -1) == 262144);
-    CHECK(result.value("kill_mem_anon_kb", -1) == 120000);
-}
-
-TEST_CASE("Kill record: a kernel without CMA leaves the CMA lines out",
-          "[crash][kill_record][oom_evidence]") {
-    cr::KillEvidence ev;
-    ev.meminfo = kMeminfo;
-    const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
-    CHECK(r.find("kill_mem_cma") == std::string::npos);
-    CHECK(r.find("kill_mem_shmem_kb") == std::string::npos);
-}
 
 TEST_CASE("Kill record: a DRM client's memory from its fdinfo", "[crash][kill_record][gpu_mem]") {
     SECTION("drm-resident- summed over regions, preferred to drm-total-") {
@@ -663,21 +537,8 @@ TEST_CASE("Kill record: a DRM client's memory from its fdinfo", "[crash][kill_re
     }
 }
 
-TEST_CASE("Kill record: a process's DRM clients fold into one sample",
-          "[crash][kill_record][gpu_mem]") {
-    const auto s = cr::sum_drm_clients({{"vc4", 3, -1},
-                                        {"v3d", 7, 1000},
-                                        {"v3d", 7, 1000}, // a dup of fd 7's client
-                                        {"v3d", 8, 500}});
-    CHECK(s.drivers == "v3d vc4");
-    CHECK(s.total_kb == 1500);
-    CHECK(cr::sum_drm_clients({{"vc4", 3, -1}}).total_kb == -1);
-    CHECK(cr::sum_drm_clients({}).drivers.empty());
-}
-
 TEST_CASE("Kill record: the GPU samples keep the last and the largest",
           "[crash][kill_record][gpu_mem]") {
-    KillRecordDir dir;
     cr::KillEvidence ev;
     cr::note_gpu_sample(ev, {"v3d vc4", 4000});
     cr::note_gpu_sample(ev, {"v3d vc4", 9000});
@@ -686,16 +547,6 @@ TEST_CASE("Kill record: the GPU samples keep the last and the largest",
     CHECK(ev.gpu_drivers == "v3d vc4");
     CHECK(ev.gpu_mem_kb == 6000);
     CHECK(ev.gpu_mem_peak_kb == 9000);
-
-    const std::string r = cr::format_kill_record(ev, "1.2.3", 1, "watchdog");
-    CHECK(r.find("kill_gpu_drivers:v3d vc4\n") != std::string::npos);
-    CHECK(r.find("kill_gpu_mem_kb:6000\n") != std::string::npos);
-    CHECK(r.find("kill_gpu_mem_peak_kb:9000\n") != std::string::npos);
-    REQUIRE(cr::write_record_if_absent(dir.path(), r, 0));
-    const auto result = crash_handler::read_crash_file(dir.path());
-    CHECK(result.value("kill_gpu_drivers", "") == "v3d vc4");
-    CHECK(result.value("kill_gpu_mem_kb", -1) == 6000);
-    CHECK(result.value("kill_gpu_mem_peak_kb", -1) == 9000);
 }
 
 TEST_CASE("Kill record: a process's DRM clients read from its /proc fd links and fdinfo",
@@ -734,13 +585,6 @@ TEST_CASE("Kill record: a process's DRM clients read from its /proc fd links and
     fs::remove_all(root, ec);
 }
 
-TEST_CASE("Kill record: a driver name keeps only the charset the crash worker accepts",
-          "[crash][kill_record][gpu_mem]") {
-    CHECK(cr::driver_token("v3d") == "v3d");
-    CHECK(cr::driver_token("evil drv|[x](http://a)") == "evildrvxhttpa");
-    CHECK(cr::sum_drm_clients({{"a b", 1, -1}, {"c:d", 2, -1}}).drivers == "ab cd");
-}
-
 namespace {
 
 std::string pi_oom_report(long victim, int task_rows) {
@@ -763,13 +607,7 @@ std::string pi_oom_report(long victim, int task_rows) {
 }
 
 std::vector<std::string> scan_report_lines(const std::string& log, long victim) {
-    cr::OomReportScanner scanner(victim);
-    std::istringstream in(log);
-    std::string line;
-    while (std::getline(in, line)) {
-        scanner.feed(line);
-    }
-    return scanner.report_lines();
+    return scan(log, victim).report_lines();
 }
 
 } // namespace

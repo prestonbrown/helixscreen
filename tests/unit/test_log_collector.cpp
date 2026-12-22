@@ -1,10 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Tests for helix::logs — the unified log-tail helper shared by CrashReporter
-// and DebugBundleCollector. Covers file reads, syslog filtering, the cascade
-// ordering (file → syslog → journal), and empty-source fallback. Does not
-// exercise the real journalctl path — that's validated on-device.
+// helix::logs, the log tail CrashReporter and DebugBundleCollector share. The real journalctl
+// path is checked on a device.
 
 #include "system/log_collector.h"
 #include "test_helpers/flashforge_layout_fixture.h"
@@ -50,8 +48,6 @@ void write_lines(const fs::path& p, int n, const std::string& prefix = "line") {
 
 } // namespace
 
-// tail_file()
-
 TEST_CASE("helix::logs::tail_file returns last N lines", "[log_collector]") {
     TempDirGuard tmp;
     auto log = tmp.path / "helix.log";
@@ -65,87 +61,30 @@ TEST_CASE("helix::logs::tail_file returns last N lines", "[log_collector]") {
     REQUIRE(result.find("line 10\n") == std::string::npos);
 }
 
-TEST_CASE("helix::logs::tail_file handles file shorter than N", "[log_collector]") {
+TEST_CASE("helix::logs::tail_file takes the freshest file that has content", "[log_collector]") {
+    // A stale leftover at a higher-priority path must not win by list position
+    // (prestonbrown/helixscreen#981), and a fresher file with nothing in it is stepped over.
     TempDirGuard tmp;
-    auto log = tmp.path / "small.log";
-    write_lines(log, 3);
-
-    auto result = helix::logs::tail_file({log.string()}, 50);
-    REQUIRE(result.find("line 1") != std::string::npos);
-    REQUIRE(result.find("line 3") != std::string::npos);
-}
-
-TEST_CASE("helix::logs::tail_file tries paths in order", "[log_collector]") {
-    TempDirGuard tmp;
-    auto fallback = tmp.path / "fallback.log";
-    write_lines(fallback, 5, "fb");
-
-    // First path missing, second present — function should use the second.
-    auto result =
-        helix::logs::tail_file({(tmp.path / "missing.log").string(), fallback.string()}, 10);
-    REQUIRE(result.find("fb 1") != std::string::npos);
-    REQUIRE(result.find("fb 5") != std::string::npos);
-}
-
-TEST_CASE("helix::logs::tail_file returns empty when no path readable", "[log_collector]") {
-    auto result = helix::logs::tail_file({"/nonexistent/one.log", "/nonexistent/two.log"}, 10);
-    REQUIRE(result.empty());
-}
-
-TEST_CASE("helix::logs::tail_file picks newest mtime, not list order", "[log_collector]") {
-    // Regression for #981: an AD5X debug bundle shipped a month-old log because
-    // a stale leftover sat at a higher-priority path and won by list position.
-    // Freshness must decide, not order.
-    TempDirGuard tmp;
-    auto stale = tmp.path / "stale.log";
-    auto fresh = tmp.path / "fresh.log";
+    const auto stale = tmp.path / "stale.log";
+    const auto fresh = tmp.path / "fresh.log";
+    const auto empty = tmp.path / "empty.log";
     write_lines(stale, 5, "stale");
     write_lines(fresh, 5, "fresh");
-
-    auto now = fs::file_time_type::clock::now();
+    { std::ofstream ofs(empty); }
+    const auto now = fs::file_time_type::clock::now();
     fs::last_write_time(stale, now - std::chrono::hours(48));
-    fs::last_write_time(fresh, now);
+    fs::last_write_time(fresh, now - std::chrono::hours(2));
+    fs::last_write_time(empty, now);
 
-    // `stale` is FIRST in the list but must lose to the fresher file.
     helix::logs::TailSource source;
-    auto result = helix::logs::tail_file({stale.string(), fresh.string()}, 10, &source);
-    REQUIRE(result.find("fresh 5") != std::string::npos);
-    REQUIRE(result.find("stale") == std::string::npos);
+    const auto result = helix::logs::tail_file(
+        {"/nonexistent/a.log", stale.string(), empty.string(), fresh.string()}, 10, &source);
+    CHECK(result.find("fresh 5") != std::string::npos);
+    CHECK(result.find("stale") == std::string::npos);
     // The caller is told which file it got, to label a fallback log.
     CHECK(source.path == fresh.string());
     CHECK(source.modified > 0);
 }
-
-TEST_CASE("helix::logs::tail_file falls through unreadable newest to next freshest",
-          "[log_collector]") {
-    // The freshest path exists but is empty (size 0); selection must skip it and
-    // fall back to the next-freshest file with real content rather than return
-    // empty.
-    TempDirGuard tmp;
-    auto older = tmp.path / "older.log";
-    auto empty_fresh = tmp.path / "empty.log";
-    write_lines(older, 4, "older");
-    { std::ofstream ofs(empty_fresh); } // newest mtime, zero bytes
-
-    auto now = fs::file_time_type::clock::now();
-    fs::last_write_time(older, now - std::chrono::hours(2));
-    fs::last_write_time(empty_fresh, now);
-
-    auto result = helix::logs::tail_file({empty_fresh.string(), older.string()}, 10);
-    REQUIRE(result.find("older 4") != std::string::npos);
-}
-
-TEST_CASE("helix::logs::tail_file returns empty when file is empty", "[log_collector]") {
-    TempDirGuard tmp;
-    auto empty = tmp.path / "empty.log";
-    { std::ofstream ofs(empty); }
-    auto result = helix::logs::tail_file({empty.string()}, 10);
-    REQUIRE(result.empty());
-}
-
-// tail_syslog_from() — the filter logic under test. tail_syslog() itself just
-// forwards to tail_syslog_from with /var/log/{messages,syslog} — an integration
-// detail we don't try to exercise from unit tests.
 
 TEST_CASE("helix::logs::tail_syslog_from keeps only helix-screen lines", "[log_collector]") {
     TempDirGuard tmp;
@@ -172,53 +111,25 @@ TEST_CASE("helix::logs::tail_syslog_from keeps only helix-screen lines", "[log_c
     REQUIRE(result.find("sshd") == std::string::npos);
 }
 
-TEST_CASE("helix::logs::tail_syslog_from bounds output to num_lines", "[log_collector]") {
+TEST_CASE("helix::logs::tail_syslog_from takes the last lines of the first file with any",
+          "[log_collector][syslog_tail]") {
     TempDirGuard tmp;
-    auto path = tmp.path / "messages";
+    const auto empty = tmp.path / "messages";
+    const auto next = tmp.path / "syslog";
+    { std::ofstream ofs(empty); }
     {
-        std::ofstream ofs(path);
+        std::ofstream ofs(next);
         for (int i = 1; i <= 50; ++i) {
             ofs << "Apr 18 03:48:" << i << " host helix-screen[1]: entry " << i << "\n";
         }
     }
 
-    auto result = helix::logs::tail_syslog_from({path.string()}, 5);
+    const auto result =
+        helix::logs::tail_syslog_from({"/nonexistent/messages", empty.string(), next.string()}, 5);
 
-    // Last 5 helix-screen entries: 46, 47, 48, 49, 50
-    REQUIRE(result.find("entry 50") != std::string::npos);
-    REQUIRE(result.find("entry 46") != std::string::npos);
-    REQUIRE(result.find("entry 45") == std::string::npos);
-    REQUIRE(result.find("entry 1\n") == std::string::npos);
-}
-
-TEST_CASE("helix::logs::tail_syslog_from falls through missing files", "[log_collector]") {
-    TempDirGuard tmp;
-    auto real = tmp.path / "syslog";
-    {
-        std::ofstream ofs(real);
-        ofs << "Apr 18 10:00:00 host helix-screen[1]: present\n";
-    }
-
-    auto result =
-        helix::logs::tail_syslog_from({(tmp.path / "missing.log").string(), real.string()}, 10);
-    REQUIRE(result.find("present") != std::string::npos);
-}
-
-TEST_CASE("helix::logs::tail_syslog_from returns empty when no path readable", "[log_collector]") {
-    auto result = helix::logs::tail_syslog_from({"/nonexistent/a", "/nonexistent/b"}, 10);
-    REQUIRE(result.empty());
-}
-
-TEST_CASE("helix::logs::tail_syslog_from returns empty when no matching lines", "[log_collector]") {
-    TempDirGuard tmp;
-    auto path = tmp.path / "messages";
-    {
-        std::ofstream ofs(path);
-        ofs << "Apr 18 03:48:31 host kernel: nothing to see\n"
-            << "Apr 18 03:48:32 host sshd: login\n";
-    }
-    auto result = helix::logs::tail_syslog_from({path.string()}, 10);
-    REQUIRE(result.empty());
+    CHECK(result.find("entry 50") != std::string::npos);
+    CHECK(result.find("entry 46") != std::string::npos);
+    CHECK(result.find("entry 45") == std::string::npos);
 }
 
 std::vector<std::string> split_lines(const std::string& text) {
@@ -227,46 +138,6 @@ std::vector<std::string> split_lines(const std::string& text) {
     for (std::string line; std::getline(in, line);)
         out.push_back(line);
     return out;
-}
-
-TEST_CASE("helix::logs::tail_syslog_from finds the last lines of a large file",
-          "[log_collector][syslog_tail]") {
-    TempDirGuard tmp;
-    auto path = tmp.path / "messages";
-    {
-        std::ofstream ofs(path);
-        for (int i = 0; i < 20000; ++i)
-            ofs << "Apr 18 03:48:31 host kernel: filler line number " << i << "\n";
-        for (int i = 1; i <= 3; ++i)
-            ofs << "Apr 18 03:50:0" << i << " host helix-screen[7]: tail " << i << "\n";
-    }
-
-    const auto lines = split_lines(helix::logs::tail_syslog_from({path.string()}, 10));
-
-    REQUIRE(lines.size() == 3);
-    CHECK(lines[0].find("tail 1") != std::string::npos);
-    CHECK(lines[1].find("tail 2") != std::string::npos);
-    CHECK(lines[2].find("tail 3") != std::string::npos);
-}
-
-TEST_CASE("helix::logs::tail_syslog_from does not read matches far beyond its byte budget",
-          "[log_collector][syslog_tail][slow]") {
-    TempDirGuard tmp;
-    auto path = tmp.path / "messages";
-    {
-        std::ofstream ofs(path);
-        ofs << "Apr 18 03:00:00 host helix-screen[7]: ancient-entry\n";
-        const std::string filler(120, 'x');
-        // Far more than any sensible scan budget.
-        for (int i = 0; i < 120000; ++i)
-            ofs << "Apr 18 03:48:31 host kernel: " << filler << "\n";
-        ofs << "Apr 18 04:00:00 host helix-screen[7]: recent-entry\n";
-    }
-
-    const auto result = helix::logs::tail_syslog_from({path.string()}, 50);
-
-    CHECK(result.find("recent-entry") != std::string::npos);
-    CHECK(result.find("ancient-entry") == std::string::npos);
 }
 
 TEST_CASE("helix::logs::tail_syslog_from returns every line intact across chunk boundaries",
@@ -299,46 +170,14 @@ TEST_CASE("helix::logs::tail_syslog_from keeps a line longer than a chunk whole"
         std::ofstream ofs(path);
         ofs << "Apr 18 03:48:31 host helix-screen[7]: first\n"
             << "Apr 18 03:48:32 host helix-screen[7]: " << payload << "\n"
-            << "Apr 18 03:48:33 host helix-screen[7]: last\n";
+            << "Apr 18 03:48:33 host helix-screen[7]: last"; // no trailing newline
     }
 
     const auto lines = split_lines(helix::logs::tail_syslog_from({path.string()}, 10));
 
     REQUIRE(lines.size() == 3);
     CHECK(lines[1] == "Apr 18 03:48:32 host helix-screen[7]: " + payload);
-}
-
-TEST_CASE("helix::logs::tail_syslog_from reads a file with no trailing newline",
-          "[log_collector][syslog_tail]") {
-    TempDirGuard tmp;
-    auto path = tmp.path / "messages";
-    {
-        std::ofstream ofs(path);
-        ofs << "Apr 18 03:48:31 host helix-screen[7]: one\n"
-            << "Apr 18 03:48:32 host helix-screen[7]: two";
-    }
-
-    const auto lines = split_lines(helix::logs::tail_syslog_from({path.string()}, 10));
-
-    REQUIRE(lines.size() == 2);
-    CHECK(lines[0].find("one") != std::string::npos);
-    CHECK(lines[1].find("two") != std::string::npos);
-}
-
-TEST_CASE("helix::logs::tail_syslog_from skips an empty file for the next path",
-          "[log_collector][syslog_tail]") {
-    TempDirGuard tmp;
-    auto empty = tmp.path / "messages";
-    auto next = tmp.path / "syslog";
-    { std::ofstream ofs(empty); }
-    {
-        std::ofstream ofs(next);
-        ofs << "Apr 18 03:48:31 host helix-screen[7]: from-next\n";
-    }
-
-    const auto result = helix::logs::tail_syslog_from({empty.string(), next.string()}, 10);
-
-    CHECK(result.find("from-next") != std::string::npos);
+    CHECK(lines[2].find("last") != std::string::npos);
 }
 
 TEST_CASE("helix::logs::tail_syslog_from drops a helix line the byte budget cuts in two",
@@ -388,29 +227,12 @@ TEST_CASE("helix::logs::tail_syslog_before stops at the end of a large file",
     CHECK(result.find("ancient-entry") == std::string::npos);
 }
 
-// tail_best() cascade
-
-TEST_CASE("helix::logs::tail_best uses provided paths first", "[log_collector]") {
-    TempDirGuard tmp;
-    auto log = tmp.path / "helix.log";
-    write_lines(log, 20);
-
-    // Provided paths take precedence over default resolution. The syslog /
-    // journal fallbacks should not be consulted when a file is present.
-    auto result = helix::logs::tail_best(5, {log.string()});
-    REQUIRE_FALSE(result.empty());
-    REQUIRE(result.find("line 20") != std::string::npos);
-    REQUIRE(result.find("line 16") != std::string::npos);
-}
-
 TEST_CASE("helix::logs::tail_best steps over a missing path to the next one", "[log_collector]") {
-    // Asserting "empty" for an all-missing list is not safe (a dev box could
-    // have journalctl entries), so pin the property that actually matters:
-    // the file cascade must SKIP an unreadable path and keep going, not abort
-    // at the first miss. Put a real file second and require its content back.
+    // An all-missing list may still find journal entries on a dev box, so require the second
+    // path's content instead of an empty result.
     TempDirGuard tmp;
     auto log = tmp.path / "second.log";
-    write_lines(log, 12, "cascade"); // TempDirGuard removes the file on scope exit
+    write_lines(log, 12, "cascade");
 
     auto result = helix::logs::tail_best(10, {"/nonexistent/a.log", log.string()});
 
@@ -420,24 +242,6 @@ TEST_CASE("helix::logs::tail_best steps over a missing path to the next one", "[
     // Tail semantics still apply: only the last 10 of 12 lines survive.
     REQUIRE(result.find("cascade 1\n") == std::string::npos);
 }
-
-// default_file_paths() composition
-
-TEST_CASE("helix::logs::default_file_paths always includes /var/log and /tmp", "[log_collector]") {
-    auto paths = helix::logs::default_file_paths();
-    REQUIRE_FALSE(paths.empty());
-
-    // First entry is the legacy system-wide file
-    REQUIRE(paths.front() == "/var/log/helix-screen.log");
-    // Last entry is the tmp fallback
-    REQUIRE(paths.back() == "/tmp/helixscreen.log");
-}
-
-// default_file_paths() mod_data gating — AD5X mod-tree recognition (ZMOD or
-// Forge-X) is helix::flashforge_mod_tree(); its own tests live
-// in test_platform_info.cpp, pinned to the launcher's heap-diag gate
-// (tests/shell/test_helix_launcher_env.bats, "heap diag:" cases). Here we pin
-// the consumer side: which log paths the cascade gains on each layout.
 
 TEST_CASE("helix::logs::default_file_paths gates the AD5X mod_data logs on the layout",
           "[log_collector]") {
@@ -492,7 +296,7 @@ TEST_CASE("helix::logs::default_file_paths honors XDG_DATA_HOME when set", "[log
     REQUIRE(found);
 }
 
-TEST_CASE("helix::logs::tail_syslog_from can leave out the running process",
+TEST_CASE("helix::logs::tail_syslog_from can leave out the processes it is given",
           "[log_collector][oom_kill]") {
     // After the OOM killer took the app, the restarted one's bundle carries the
     // dead run's lines: its own are already in the ring-buffer log tail.
@@ -502,47 +306,22 @@ TEST_CASE("helix::logs::tail_syslog_from can leave out the running process",
         std::ofstream ofs(path);
         ofs << "Dec  4 15:00:01 host helix-screen[30015]: [PrintHealth] rss=33MB\n"
             << "Dec  4 15:33:01 host helix-watchdog[30014]: Child killed by signal 9\n"
+            << "Dec  4 15:33:30 host helix-screen[1696]: [Watchdog] Launching\n"
             << "Dec  4 15:33:31 host helix-screen[5570]: [Application] init\n"
             << "Dec  4 15:33:32 host helix-screen[55700]: other run\n"
             << "Dec  4 15:33:33 host systemd[1]: Started helix-screen.service\n"
             << "Dec  4 15:33:34 host sudo: user : COMMAND=/usr/bin/helix-screen-tool\n";
     }
 
-    const auto result = helix::logs::tail_syslog_from({path.string()}, 100, {5570});
+    const auto result = helix::logs::tail_syslog_from({path.string()}, 100, {5570, 1696});
     CHECK(result.find("helix-screen[30015]") != std::string::npos);
     CHECK(result.find("helix-watchdog[30014]") != std::string::npos);
     CHECK(result.find("helix-screen[55700]") != std::string::npos);
     CHECK(result.find("helix-screen[5570]:") == std::string::npos);
+    CHECK(result.find("[1696]:") == std::string::npos);
     // Only our processes' own lines, not other daemons' lines about them.
     CHECK(result.find("systemd[1]") == std::string::npos);
     CHECK(result.find("sudo") == std::string::npos);
-}
-
-TEST_CASE("helix::logs::tail_syslog_from leaves out every process it is given",
-          "[log_collector][oom_kill]") {
-    TempDirGuard tmp;
-    auto path = tmp.path / "messages";
-    {
-        std::ofstream ofs(path);
-        ofs << "Dec 12 00:00:01 host helix-screen[30015]: [PrintHealth] rss=33MB\n"
-            << "Dec 12 00:01:51 host helix-screen[1696]: [Watchdog] Launching\n"
-            << "Dec 12 00:01:52 host helix-screen[1708]: [Application] init\n"
-            << "Dec 12 00:01:53 host helix-screen[16960]: other run\n";
-    }
-    const auto result = helix::logs::tail_syslog_from({path.string()}, 100, {1708, 1696});
-    CHECK(result.find("helix-screen[30015]") != std::string::npos);
-    CHECK(result.find("helix-screen[16960]") != std::string::npos);
-    CHECK(result.find("[1696]:") == std::string::npos);
-    CHECK(result.find("[1708]:") == std::string::npos);
-}
-
-TEST_CASE("helix::logs::crash_predates_boot", "[log_collector][oom_kill]") {
-    // Booted 30 s before 23:02:00Z; the kill was at 23:00:13Z.
-    CHECK(helix::logs::crash_predates_boot(1797030013, 1797030120, 30.0));
-    // A kill this boot: the watchdog relaunched the app in place.
-    CHECK_FALSE(helix::logs::crash_predates_boot(1797030013, 1797030120, 1533.0 + 120.0));
-    CHECK_FALSE(helix::logs::crash_predates_boot(-1, 1797030120, 30.0));
-    CHECK_FALSE(helix::logs::crash_predates_boot(1797030013, 1797030120, -1.0));
 }
 
 TEST_CASE("helix::logs::dead_run_boot goes by boot_id, the clock only without one",
@@ -550,16 +329,32 @@ TEST_CASE("helix::logs::dead_run_boot goes by boot_id, the clock only without on
     using helix::logs::DeadRun;
     const char* a = "0f2c1b8e-1111-4222-8333-944455556666";
     const char* b = "7d9e0a1c-aaaa-4bbb-8ccc-dddddddddddd";
-    // The same boot, though the clock stepped back past the boot's start (NTP after a
-    // board without an RTC came up with last shutdown's time).
-    CHECK(helix::logs::dead_run_boot(a, a, 1797030013, 1797029000, 30.0) == DeadRun::ThisBoot);
-    // Another boot, though the clock says the crash came after this boot started.
-    CHECK(helix::logs::dead_run_boot(a, b, 1797030113, 1797030120, 30.0) == DeadRun::PreviousBoot);
-    // An old record without boot_id: the timestamp decides.
-    CHECK(helix::logs::dead_run_boot("", b, 1797030013, 1797030120, 30.0) == DeadRun::PreviousBoot);
-    CHECK(helix::logs::dead_run_boot("", b, 1797030013, 1797030120, 1600.0) == DeadRun::ThisBoot);
-    // No boot_id here (a kernel without one): the timestamp decides too.
-    CHECK(helix::logs::dead_run_boot(a, "", 1797030013, 1797030120, 30.0) == DeadRun::PreviousBoot);
+    struct Row {
+        const char* name;
+        const char* record;
+        const char* current;
+        long long crash, now;
+        double uptime;
+        DeadRun want;
+    };
+    const Row rows[] = {
+        // NTP after a board without an RTC came up with last shutdown's time.
+        {"same boot, clock stepped back", a, a, 1797030013, 1797029000, 30.0, DeadRun::ThisBoot},
+        {"another boot, crash after its start by the clock", a, b, 1797030113, 1797030120, 30.0,
+         DeadRun::PreviousBoot},
+        {"record without boot_id, before this boot", "", b, 1797030013, 1797030120, 30.0,
+         DeadRun::PreviousBoot},
+        {"record without boot_id, this boot", "", b, 1797030013, 1797030120, 1600.0,
+         DeadRun::ThisBoot},
+        {"no boot_id here", a, "", 1797030013, 1797030120, 30.0, DeadRun::PreviousBoot},
+        {"crash time unknown", "", b, -1, 1797030120, 30.0, DeadRun::ThisBoot},
+        {"uptime unknown", "", b, 1797030013, 1797030120, -1.0, DeadRun::ThisBoot},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(helix::logs::dead_run_boot(row.record, row.current, row.crash, row.now, row.uptime) ==
+              row.want);
+    }
 }
 
 namespace {

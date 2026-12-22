@@ -50,26 +50,7 @@ TEST_CASE_METHOD(HelixTestFixture, "lazy_global builds one instance per type on 
 }
 
 TEST_CASE_METHOD(HelixTestFixture,
-                 "destroy_all frees a lazy_global and the next use builds a fresh one",
-                 "[lazy_global]") {
-    StaticPanelRegistry::instance().destroy_all();
-    g_events.clear();
-
-    lazy_global<Probe>("Probe");
-    StaticPanelRegistry::instance().destroy_all();
-    CHECK(lazy_global_if_exists<Probe>() == nullptr);
-    CHECK(g_events == std::vector<std::string>{"construct", "destroy"});
-
-    // A printer switch: the re-created instance registers again, so the next
-    // destroy_all frees it too.
-    lazy_global<Probe>("Probe");
-    CHECK(StaticPanelRegistry::instance().count() == 1);
-    StaticPanelRegistry::instance().destroy_all();
-    CHECK(g_events == std::vector<std::string>{"construct", "destroy", "construct", "destroy"});
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "a subject deinit after destroy_all sees no instance and builds none",
+                 "destroy_all frees a lazy_global, and only the next use builds a fresh one",
                  "[lazy_global]") {
     StaticPanelRegistry::instance().destroy_all();
     g_events.clear();
@@ -82,7 +63,14 @@ TEST_CASE_METHOD(HelixTestFixture,
     // Application::shutdown() order: panels first, then core subjects.
     StaticPanelRegistry::instance().destroy_all();
     REQUIRE(StaticSubjectRegistry::instance().deinit_one("LazyGlobalProbe"));
-
-    CHECK(g_events == std::vector<std::string>{"construct", "destroy", "deinit: gone"});
     CHECK(lazy_global_if_exists<Probe>() == nullptr);
+    CHECK(g_events == std::vector<std::string>{"construct", "destroy", "deinit: gone"});
+
+    // A printer switch: the re-created instance registers again, so the next
+    // destroy_all frees it too.
+    g_events.clear();
+    lazy_global<Probe>("Probe");
+    CHECK(StaticPanelRegistry::instance().count() == 1);
+    StaticPanelRegistry::instance().destroy_all();
+    CHECK(g_events == std::vector<std::string>{"construct", "destroy"});
 }

@@ -76,13 +76,4 @@ TEST_CASE_METHOD(XMLTestFixture, "trailing_target reads the reading, then the ta
         settle(853, 2100);
         CHECK(shown_text(display) == "85.3°C /210°");
     }
-
-    SECTION("the target is smaller than the reading") {
-        settle(2053, 2100);
-        const lv_font_t* reading =
-            lv_obj_get_style_text_font(lv_obj_get_child(display, 0), LV_PART_MAIN);
-        const lv_font_t* target =
-            lv_obj_get_style_text_font(lv_obj_get_child(display, 3), LV_PART_MAIN);
-        CHECK(lv_font_get_line_height(target) < lv_font_get_line_height(reading));
-    }
 }

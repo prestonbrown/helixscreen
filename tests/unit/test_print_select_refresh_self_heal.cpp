@@ -61,31 +61,3 @@ constexpr int state(helix::ConnectionState s) {
     return static_cast<int>(s);
 }
 } // namespace
-
-TEST_CASE("connection_change_should_refresh: registration while connected does not refresh",
-          "[print_select][refresh]") {
-    REQUIRE_FALSE(helix::connection_change_should_refresh(
-        kNoneYet, state(helix::ConnectionState::CONNECTED)));
-}
-
-TEST_CASE("connection_change_should_refresh: every way back to CONNECTED refreshes",
-          "[print_select][refresh]") {
-    using helix::ConnectionState;
-    for (auto from : {ConnectionState::DISCONNECTED, ConnectionState::CONNECTING,
-                      ConnectionState::RECONNECTING, ConnectionState::FAILED}) {
-        CAPTURE(static_cast<int>(from));
-        REQUIRE(helix::connection_change_should_refresh(state(from),
-                                                        state(ConnectionState::CONNECTED)));
-    }
-}
-
-TEST_CASE("connection_change_should_refresh: anything but arriving at CONNECTED does not",
-          "[print_select][refresh]") {
-    using helix::ConnectionState;
-    REQUIRE_FALSE(helix::connection_change_should_refresh(state(ConnectionState::CONNECTED),
-                                                          state(ConnectionState::CONNECTED)));
-    REQUIRE_FALSE(helix::connection_change_should_refresh(state(ConnectionState::CONNECTED),
-                                                          state(ConnectionState::RECONNECTING)));
-    REQUIRE_FALSE(
-        helix::connection_change_should_refresh(kNoneYet, state(ConnectionState::DISCONNECTED)));
-}

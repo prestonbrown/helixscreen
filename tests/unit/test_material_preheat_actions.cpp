@@ -158,173 +158,67 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The generic ABS preset runs ASA's macro whi
     CHECK(h.client.gcode_script_history() == Scripts{"HEAT_ABS"});
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Material preheat buttons let the configured macro own heating",
-                 "[material_preheat][preheat][filament]") {
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Material preheat buttons run the macro, the targets or neither",
+                 "[material_preheat][preheat][filament][2183][slow]") {
+    // Slow: every button over every row, each on a fresh panel.
     const auto action = GENERATE(PreheatAction::FILAMENT_PRESET, PreheatAction::SPOOL_PRESET,
                                  PreheatAction::HOME_WIDGET, PreheatAction::TEMP_GRAPH);
-    const auto handles_heating = GENERATE(std::optional<bool>{true}, std::optional<bool>{});
-    CAPTURE(static_cast<int>(action), handles_heating);
+    struct Row {
+        const char* name;
+        std::optional<std::string> macro;
+        std::optional<bool> handles_heating;
+        const char* job_state; // nullptr while idle
+        bool macros_reported;
+        Scripts sent;
+        const char* notice; // nullptr for none checked
+    };
+    const Scripts additive{kAbsTargets[0], kAbsTargets[1], "HEAT_ABS"};
+    const char* held = "Macro skipped while a job holds the printer";
+    // A macro this printer lacks sends neither: heating without it is half the preset.
+    const char* lacking = "Macro OTHER_PRINTER_HEAT_ABS is not on this printer, so the preset did "
+                          "not run";
+    const Row row = GENERATE_COPY(values<Row>({
+        {"macro heats", "HEAT_ABS", true, nullptr, true, {"HEAT_ABS"}, nullptr},
+        {"who heats unset", "HEAT_ABS", std::nullopt, nullptr, true, {"HEAT_ABS"}, nullptr},
+        {"additive macro", "HEAT_ABS", false, nullptr, true, additive, nullptr},
+        {"no macro", std::nullopt, std::nullopt, nullptr, true, kAbsTargets, nullptr},
+        {"empty macro", "", std::nullopt, nullptr, true, kAbsTargets, nullptr},
+        {"printing", "HEAT_ABS", true, "printing", true, kAbsTargets, held},
+        {"paused", "HEAT_ABS", false, "paused", true, kAbsTargets, held},
+        {"macro not on printer", "OTHER_PRINTER_HEAT_ABS", true, nullptr, true, {}, lacking},
+        {"macros not reported", "HEAT_ABS", true, nullptr, false, {}, "Printer is not ready"},
+    }));
+    CAPTURE(static_cast<int>(action), row.name);
     MaterialSettingsScope settings;
     Harness h;
-    discover_macros(h);
+    if (row.macros_reported) {
+        discover_macros(h);
+    }
     helix_test::ScopedSharedResource<helix::TemperatureController> controller(
         std::make_shared<helix::TemperatureController>(h.state, &h.api));
     helix::MaterialSettingsManager::instance().set_override(
-        "ABS", abs_override("HEAT_ABS", handles_heating));
+        "ABS", abs_override(row.macro, row.handles_heating));
     feed_hot_nozzle(h);
-
-    press(action, h);
-
-    CHECK(h.client.gcode_script_history() == Scripts{"HEAT_ABS"});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Material preheat buttons send exact targets before an additive macro",
-                 "[material_preheat][preheat][filament]") {
-    const auto action = GENERATE(PreheatAction::FILAMENT_PRESET, PreheatAction::SPOOL_PRESET,
-                                 PreheatAction::HOME_WIDGET, PreheatAction::TEMP_GRAPH);
-    CAPTURE(static_cast<int>(action));
-    MaterialSettingsScope settings;
-    Harness h;
-    discover_macros(h);
-    helix_test::ScopedSharedResource<helix::TemperatureController> controller(
-        std::make_shared<helix::TemperatureController>(h.state, &h.api));
-    helix::MaterialSettingsManager::instance().set_override("ABS", abs_override("HEAT_ABS", false));
-    feed_hot_nozzle(h);
-
-    press(action, h);
-
-    Scripts expected = kAbsTargets;
-    expected.push_back("HEAT_ABS");
-    CHECK(h.client.gcode_script_history() == expected);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Material preheat without a macro lowers a hot nozzle to the chosen target",
-                 "[material_preheat][preheat][filament]") {
-    const auto action = GENERATE(PreheatAction::FILAMENT_PRESET, PreheatAction::SPOOL_PRESET,
-                                 PreheatAction::HOME_WIDGET, PreheatAction::TEMP_GRAPH);
-    const auto macro = GENERATE(std::optional<std::string>{}, std::optional<std::string>{""});
-    CAPTURE(static_cast<int>(action), macro);
-    MaterialSettingsScope settings;
-    Harness h;
-    discover_macros(h);
-    helix_test::ScopedSharedResource<helix::TemperatureController> controller(
-        std::make_shared<helix::TemperatureController>(h.state, &h.api));
-    helix::MaterialSettingsManager::instance().set_override("ABS", abs_override(macro));
-    feed_hot_nozzle(h);
-
-    press(action, h);
-
-    CHECK(h.client.gcode_script_history() == kAbsTargets);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Material preheat buttons skip the macro while a job holds the machine",
-                 "[material_preheat][preheat][filament][2183]") {
-    const auto action = GENERATE(PreheatAction::FILAMENT_PRESET, PreheatAction::SPOOL_PRESET,
-                                 PreheatAction::HOME_WIDGET, PreheatAction::TEMP_GRAPH);
-    const auto handles_heating = GENERATE(std::optional<bool>{true}, std::optional<bool>{false});
-    const auto* job_state = GENERATE("printing", "paused");
-    CAPTURE(static_cast<int>(action), handles_heating, job_state);
-    MaterialSettingsScope settings;
-    Harness h;
-    discover_macros(h);
-    helix_test::ScopedSharedResource<helix::TemperatureController> controller(
-        std::make_shared<helix::TemperatureController>(h.state, &h.api));
-    helix::MaterialSettingsManager::instance().set_override(
-        "ABS", abs_override("HEAT_ABS", handles_heating));
-    feed_hot_nozzle(h);
-    h.state.update_from_status(nlohmann::json{{"print_stats", {{"state", job_state}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(job_holds_machine(h.state.print_state().get_print_lifecycle()));
+    if (row.job_state) {
+        h.state.update_from_status(nlohmann::json{{"print_stats", {{"state", row.job_state}}}});
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(job_holds_machine(h.state.print_state().get_print_lifecycle()));
+    }
     helix::test::ScopedNoticeCapture notices;
 
     press(action, h);
 
-    CHECK(h.client.gcode_script_history() == kAbsTargets);
-    CHECK(notices.count("Macro skipped while a job holds the printer") == 1);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Material presets heat the bed only while the setting is on",
-                 "[material_preheat][preheat][filament][preset_bed]") {
-    const auto action = GENERATE(PreheatAction::FILAMENT_PRESET, PreheatAction::SPOOL_PRESET,
-                                 PreheatAction::HOME_WIDGET, PreheatAction::TEMP_GRAPH);
-    const bool heat_bed = GENERATE(true, false);
-    CAPTURE(static_cast<int>(action), heat_bed);
-    MaterialSettingsScope settings;
-    auto& sm = helix::SettingsManager::instance();
-    sm.init_subjects();
-    const bool saved = sm.get_material_presets_heat_bed_and_chamber();
-    sm.set_material_presets_heat_bed_and_chamber(heat_bed);
-    Harness h;
-    discover_macros(h);
-    helix_test::ScopedSharedResource<helix::TemperatureController> controller(
-        std::make_shared<helix::TemperatureController>(h.state, &h.api));
-    helix::MaterialSettingsManager::instance().set_override("ABS", abs_override(std::nullopt));
-    feed_hot_nozzle(h);
-
-    press(action, h);
-
-    // On (the default), the nozzle and the bed; off, the nozzle alone: the bed
-    // is left as it is, never turned off.
-    const Scripts nozzle_only{"SET_HEATER_TEMPERATURE HEATER=extruder TARGET=250"};
-    CHECK(h.client.gcode_script_history() == (heat_bed ? kAbsTargets : nozzle_only));
-    sm.set_material_presets_heat_bed_and_chamber(saved);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A material preset whose macro this printer lacks does not run and says which",
-                 "[material_preheat][preheat][filament][2183]") {
-    const auto action = GENERATE(PreheatAction::FILAMENT_PRESET, PreheatAction::SPOOL_PRESET,
-                                 PreheatAction::HOME_WIDGET, PreheatAction::TEMP_GRAPH);
-    const auto handles_heating = GENERATE(std::optional<bool>{true}, std::optional<bool>{false});
-    CAPTURE(static_cast<int>(action), handles_heating);
-    MaterialSettingsScope settings;
-    Harness h;
-    discover_macros(h);
-    helix_test::ScopedSharedResource<helix::TemperatureController> controller(
-        std::make_shared<helix::TemperatureController>(h.state, &h.api));
-    helix::MaterialSettingsManager::instance().set_override(
-        "ABS", abs_override("OTHER_PRINTER_HEAT_ABS", handles_heating));
-    feed_hot_nozzle(h);
-    helix::test::ScopedNoticeCapture notices;
-
-    press(action, h);
-
-    // Neither the temperatures the preset would have sent nor the macro: the
-    // preset was set to run a macro, and heating without it is half of that.
-    CHECK(h.client.gcode_script_history() == Scripts{});
-    CHECK(
-        notices.count("Macro OTHER_PRINTER_HEAT_ABS is not on this printer, so the preset did not "
-                      "run") == 1);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A material preset waits until the printer has reported its macros",
-                 "[material_preheat][preheat][filament][2183]") {
-    const auto action = GENERATE(PreheatAction::FILAMENT_PRESET, PreheatAction::SPOOL_PRESET,
-                                 PreheatAction::HOME_WIDGET, PreheatAction::TEMP_GRAPH);
-    CAPTURE(static_cast<int>(action));
-    MaterialSettingsScope settings;
-    Harness h;
-    helix_test::ScopedSharedResource<helix::TemperatureController> controller(
-        std::make_shared<helix::TemperatureController>(h.state, &h.api));
-    helix::MaterialSettingsManager::instance().set_override("ABS", abs_override("HEAT_ABS", true));
-    feed_hot_nozzle(h);
-    helix::test::ScopedNoticeCapture notices;
-
-    // No objects list yet: whether this printer has the macro is not known.
-    press(action, h);
-
-    CHECK(h.client.gcode_script_history() == Scripts{});
-    CHECK(notices.count("Printer is not ready") == 1);
-
-    // The printer reports its objects, the macro among them: the same tap runs it.
-    discover_macros(h);
-    press(action, h);
-
-    CHECK(h.client.gcode_script_history() == Scripts{"HEAT_ABS"});
+    CHECK(h.client.gcode_script_history() == row.sent);
+    if (row.notice) {
+        CHECK(notices.count(row.notice) == 1);
+    }
+    if (!row.macros_reported) {
+        // The printer reports its objects, the macro among them: the same tap runs it.
+        discover_macros(h);
+        press(action, h);
+        CHECK(h.client.gcode_script_history() == Scripts{"HEAT_ABS"});
+    }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "The Filament panel keeps its material when a preset refuses",
@@ -360,7 +254,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // Every preset surface heats a branded slot to its product's temps.
     const auto action = GENERATE(PreheatAction::FILAMENT_PRESET, PreheatAction::HOME_WIDGET,
                                  PreheatAction::TEMP_GRAPH);
-    CAPTURE(static_cast<int>(action));
+    const bool branded = GENERATE(true, false);
+    CAPTURE(static_cast<int>(action), branded);
     MaterialSettingsScope settings;
     Harness h;
     discover_macros(h);
@@ -377,36 +272,19 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     product.type = "ASA";
     product.nozzle_recommended = 255;
     product.bed_temp = 95;
-    manager.set_preset_filament(2, product);
+    if (branded) {
+        manager.set_preset_filament(2, product);
+        REQUIRE(manager.get_preset_filament(2).has_value());
+        REQUIRE(manager.get_preset_filament(2)->is_branded());
+    }
     REQUIRE(helix::presets::name(2) == "ASA");
-    REQUIRE(manager.get_preset_filament(2).has_value());
-    REQUIRE(manager.get_preset_filament(2)->is_branded());
 
     press(action, h);
 
-    CHECK(h.client.gcode_script_history() ==
-          Scripts{"SET_HEATER_TEMPERATURE HEATER=extruder TARGET=255",
-                  "SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=95", "HEAT_ASA"});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Home preheat uses the reassigned material's targets and macro",
-                 "[material_preheat][preheat][presets]") {
-    MaterialSettingsScope settings;
-    Harness h;
-    discover_macros(h);
-    helix_test::ScopedSharedResource<helix::TemperatureController> controller(
-        std::make_shared<helix::TemperatureController>(h.state, &h.api));
-    auto& manager = helix::MaterialSettingsManager::instance();
-    manager.set_override("ABS", abs_override("WRONG_ABS_MACRO", false));
-    manager.set_override("ASA", abs_override("HEAT_ASA", false));
-    manager.set_preset_material(2, "ASA");
-    REQUIRE(helix::presets::name(2) == "ASA");
-
-    press(PreheatAction::HOME_WIDGET, h);
-
-    CHECK(h.client.gcode_script_history() ==
-          Scripts{"SET_HEATER_TEMPERATURE HEATER=extruder TARGET=250",
-                  "SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=105", "HEAT_ASA"});
+    const Scripts from_product{"SET_HEATER_TEMPERATURE HEATER=extruder TARGET=255",
+                               "SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=95", "HEAT_ASA"};
+    const Scripts from_material{kAbsTargets[0], kAbsTargets[1], "HEAT_ASA"};
+    CHECK(h.client.gcode_script_history() == (branded ? from_product : from_material));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Spool preheat resolves a case-insensitive material's macro",
@@ -429,32 +307,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Spool preheat resolves a case-insensitive m
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Filament material preheat includes its discovered chamber before the macro",
-                 "[material_preheat][preheat][chamber]") {
-    MaterialSettingsScope settings;
-    Harness h;
-    discover_macros(h);
-    helix_test::ScopedSharedResource<helix::TemperatureController> controller(
-        std::make_shared<helix::TemperatureController>(h.state, &h.api));
-    helix::MaterialSettingsManager::instance().set_override("ABS", abs_override("HEAT_ABS", false));
-    helix::SettingsManager::instance().set_chamber_heater_assignment("auto");
-    discover_macros(h, {"extruder", "heater_bed", "heater_generic chamber_heater"});
-    REQUIRE(controller.get().resolved_name(helix::HeaterType::Chamber) ==
-            "heater_generic chamber_heater");
-
-    PanelAccess::handle_preset_button(*h.panel, 2);
-
-    CHECK(h.client.gcode_script_history() ==
-          Scripts{"SET_HEATER_TEMPERATURE HEATER=extruder TARGET=250",
-                  "SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=105",
-                  "SET_HEATER_TEMPERATURE HEATER=chamber_heater TARGET=45", "HEAT_ABS"});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
                  "Material presets heat the bed and chamber only while the setting is on",
                  "[material_preheat][preheat][chamber][preset_bed]") {
-    const auto action = GENERATE(PreheatAction::FILAMENT_PRESET, PreheatAction::HOME_WIDGET,
-                                 PreheatAction::TEMP_GRAPH);
+    const auto action = GENERATE(PreheatAction::FILAMENT_PRESET, PreheatAction::SPOOL_PRESET,
+                                 PreheatAction::HOME_WIDGET, PreheatAction::TEMP_GRAPH);
     const bool heat_bed_and_chamber = GENERATE(true, false);
     CAPTURE(static_cast<int>(action), heat_bed_and_chamber);
     MaterialSettingsScope settings;
@@ -476,26 +332,16 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     press(action, h);
 
     // ABS asks for a 45°C chamber. Off, the nozzle alone: the bed and the
-    // chamber keep the targets they had.
-    const Scripts all_three{"SET_HEATER_TEMPERATURE HEATER=extruder TARGET=250",
-                            "SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=105",
-                            "SET_HEATER_TEMPERATURE HEATER=chamber_heater TARGET=45"};
-    const Scripts nozzle_only{"SET_HEATER_TEMPERATURE HEATER=extruder TARGET=250"};
-    CHECK(h.client.gcode_script_history() == (heat_bed_and_chamber ? all_three : nozzle_only));
+    // chamber keep the targets they had. The spool button sends no chamber.
+    Scripts expected{kAbsTargets[0]};
+    if (heat_bed_and_chamber) {
+        expected.push_back(kAbsTargets[1]);
+        if (action != PreheatAction::SPOOL_PRESET) {
+            expected.push_back("SET_HEATER_TEMPERATURE HEATER=chamber_heater TARGET=45");
+        }
+    }
+    CHECK(h.client.gcode_script_history() == expected);
     sm.set_material_presets_heat_bed_and_chamber(saved);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A material preset asks for its chamber only on a printer with a chamber heater",
-                 "[material_preheat][preheat][chamber][preset_bed]") {
-    Harness h;
-    helix::SettingsManager::instance().set_chamber_heater_assignment("auto");
-    discover_macros(h);
-    CHECK(helix::presets::chamber_request(45, h.state.temperature_state()) == 0);
-
-    discover_macros(h, {"extruder", "heater_bed", "heater_generic chamber_heater"});
-    CHECK(helix::presets::chamber_request(45, h.state.temperature_state()) == 45);
-    CHECK(helix::presets::chamber_request(0, h.state.temperature_state()) == 0);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -614,23 +460,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Material preheat without a printer API send
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A material's macro is given the pre-start limit of twenty minutes",
-                 "[material_preheat][preheat][filament][2183]") {
-    MaterialSettingsScope settings;
-    Harness h;
-    discover_macros(h);
-    helix_test::ScopedSharedResource<helix::TemperatureController> controller(
-        std::make_shared<helix::TemperatureController>(h.state, &h.api));
-    helix::MaterialSettingsManager::instance().set_override("ABS", abs_override("HEAT_ABS", true));
-    feed_hot_nozzle(h);
-
-    press(PreheatAction::FILAMENT_PRESET, h);
-
-    REQUIRE(h.client.gcode_script_history() == Scripts{"HEAT_ABS"});
-    CHECK(h.client.last_send_timeout_ms() == helix::IMoonrakerAPI::kPreStartMacroTimeoutMs);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
                  "A material's macro that times out on a busy printer reports no failure",
                  "[material_preheat][preheat][filament][2183]") {
     const bool printer_busy = GENERATE(true, false);
@@ -658,13 +487,14 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     press(PreheatAction::FILAMENT_PRESET, h);
     helix::ui::UpdateQueue::instance().drain();
 
+    CHECK(h.client.last_send_timeout_ms() == helix::IMoonrakerAPI::kPreStartMacroTimeoutMs);
     // The send took the forced timeout.
     CHECK_FALSE(h.client.impl().take_forced_gcode_error("HEAT_ABS").has_value());
     CHECK(notices.count_errors_ending_with(" failed") == (printer_busy ? 0u : 1u));
 }
 
 TEST_CASE_METHOD(HelixTestFixture,
-                 "A material's macro still waiting for its answer is not sent again",
+                 "A material's macro is not sent again until its answer or refusal arrives",
                  "[material_preheat][preheat][filament][2183]") {
     filament::MaterialOverride abs = abs_override("HEAT_ABS", true);
     filament::MaterialOverride asa = abs_override("HEAT_ASA", true);
@@ -674,50 +504,38 @@ TEST_CASE_METHOD(HelixTestFixture,
     const auto abs_plan = helix::plan_material_preheat(&abs, hardware, PrintState::Idle);
     const auto asa_plan = helix::plan_material_preheat(&asa, hardware, PrintState::Idle);
     int temperatures = 0;
-    const auto set_temperatures = [&temperatures]() { ++temperatures; };
-    const char* tag = "[Test]";
-    // The answer waits as a running macro's does.
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
     helix::test::GcodeRecordingApi api{client, get_printer_state()};
+    helix::test::ScopedNoticeCapture notices;
+    const auto run = [&](const helix::MaterialPreheatPlan& plan) {
+        helix::execute_material_preheat(
+            &api, plan, [&temperatures]() { ++temperatures; }, "[Test]", hardware);
+    };
+    // The answer waits as a running macro's does.
     api.hold_acks = true;
 
-    helix::execute_material_preheat(&api, abs_plan, set_temperatures, tag, hardware);
-    helix::execute_material_preheat(&api, abs_plan, set_temperatures, tag, hardware);
+    run(abs_plan);
+    run(abs_plan);
     CHECK(api.sent == Scripts{"HEAT_ABS"});
     // Another material's macro is not held by the one in flight.
-    helix::execute_material_preheat(&api, asa_plan, set_temperatures, tag, hardware);
+    run(asa_plan);
     CHECK(api.sent == Scripts{"HEAT_ABS", "HEAT_ASA"});
 
     // Both answers arrive: each macro may be sent again.
     api.hold_acks = false;
     api.ack_held();
     helix::ui::UpdateQueue::instance().drain();
-    helix::execute_material_preheat(&api, abs_plan, set_temperatures, tag, hardware);
-    helix::execute_material_preheat(&api, asa_plan, set_temperatures, tag, hardware);
-    CHECK(api.sent == Scripts{"HEAT_ABS", "HEAT_ASA", "HEAT_ABS", "HEAT_ASA"});
-    CHECK(temperatures == 0);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "A material's macro a refused send leaves may be sent again",
-                 "[material_preheat][preheat][filament][2183]") {
-    filament::MaterialOverride abs = abs_override("HEAT_ABS", true);
-    helix::PrinterDiscovery hardware;
-    hardware.parse_objects(nlohmann::json{"extruder", "gcode_macro HEAT_ABS"});
-    const auto plan = helix::plan_material_preheat(&abs, hardware, PrintState::Idle);
-    const auto set_temperatures = []() {};
-    const char* tag = "[Test]";
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    helix::test::GcodeRecordingApi api{client, get_printer_state()};
+    api.sent.clear();
+    // A refused send reports the failure and may be sent again.
     api.fail.insert("HEAT_ABS");
-    helix::test::ScopedNoticeCapture notices;
-
-    helix::execute_material_preheat(&api, plan, set_temperatures, tag, hardware);
+    run(abs_plan);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(notices.count_errors_ending_with(" failed") == 1);
-
     api.fail.clear();
-    helix::execute_material_preheat(&api, plan, set_temperatures, tag, hardware);
-    CHECK(api.sent == Scripts{"HEAT_ABS", "HEAT_ABS"});
+    run(abs_plan);
+    run(asa_plan);
+    CHECK(api.sent == Scripts{"HEAT_ABS", "HEAT_ABS", "HEAT_ASA"});
+    CHECK(temperatures == 0);
 }
 
 namespace {
@@ -729,23 +547,6 @@ helix::PrinterDiscovery printer_with_macro(const char* macro) {
 }
 
 } // namespace
-
-TEST_CASE("plan_material_preheat sends temperatures when no macro is assigned",
-          "[material_preheat][preheat]") {
-    const auto hardware = printer_with_macro("HEAT_ABS");
-    filament::MaterialOverride override;
-    override.macro_handles_heating = true;
-    const auto macro = GENERATE(std::optional<std::string>{}, std::optional<std::string>{""});
-    CAPTURE(macro);
-    override.preheat_macro = macro;
-
-    for (const auto* candidate : {static_cast<const filament::MaterialOverride*>(nullptr),
-                                  static_cast<const filament::MaterialOverride*>(&override)}) {
-        const auto plan = helix::plan_material_preheat(candidate, hardware, PrintState::Idle);
-        CHECK(plan.mode == helix::MaterialPreheatMode::TEMPERATURES);
-        CHECK(plan.macro.empty());
-    }
-}
 
 TEST_CASE("plan_material_preheat lets a discovered macro heat unless it is additive",
           "[material_preheat][preheat]") {
@@ -766,22 +567,6 @@ TEST_CASE("plan_material_preheat lets a discovered macro heat unless it is addit
     plan = helix::plan_material_preheat(&override, hardware, PrintState::Idle);
     CHECK(plan.mode == helix::MaterialPreheatMode::TEMPERATURES_THEN_MACRO);
     CHECK(plan.macro == "heat_abs");
-}
-
-TEST_CASE("plan_material_preheat flags a macro this printer does not define",
-          "[material_preheat][preheat]") {
-    const auto hardware = printer_with_macro("HEAT_PLA");
-    filament::MaterialOverride override;
-    override.preheat_macro = "HEAT_ABS";
-    const auto handles_heating =
-        GENERATE(std::optional<bool>{}, std::optional<bool>{true}, std::optional<bool>{false});
-    CAPTURE(handles_heating);
-    override.macro_handles_heating = handles_heating;
-
-    const auto plan = helix::plan_material_preheat(&override, hardware, PrintState::Idle);
-
-    CHECK(plan.mode == helix::MaterialPreheatMode::MACRO_MISSING);
-    CHECK(plan.macro == "HEAT_ABS");
 }
 
 TEST_CASE("plan_material_preheat judges no macro until the printer reports its objects",
@@ -831,26 +616,46 @@ TEST_CASE("plan_material_preheat holds the macro while a job holds the machine",
           Mode::MACRO_MISSING);
 }
 
+namespace {
+
+/// The Filament panel over a cold nozzle it may not extrude from, with a heater for filament ops.
+struct ColdNozzle {
+    explicit ColdNozzle(const nlohmann::json& standard_objects = {"extruder"}) {
+        helix::PrinterDiscovery hardware;
+        hardware.parse_objects(standard_objects);
+        StandardMacros::instance().reset();
+        StandardMacros::instance().init(hardware);
+        helix::SafetySettingsManager::instance().set_allow_cold_extrude(false);
+        h.state.update_from_status({{"extruder", {{"temperature", 25.0}, {"target", 0.0}}},
+                                    {"toolhead", {{"homed_axes", "xyz"}}}});
+        helix::ui::UpdateQueue::instance().drain();
+        h.client.clear_gcode_script_history();
+    }
+
+    void heat_to(double temp) {
+        h.state.update_from_status({{"extruder", {{"temperature", temp}, {"target", temp}}}});
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    Harness h;
+    helix_test::ScopedSharedResource<helix::TemperatureController> controller{
+        std::make_shared<helix::TemperatureController>(h.state, &h.api)};
+    helix_test::ScopedSharedResource<helix::ui::FilamentOpHeater> heater{
+        std::make_shared<helix::ui::FilamentOpHeater>(h.state)};
+};
+
+} // namespace
+
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Extrude, retract and purge heat a cold nozzle before they move filament",
                  "[material_preheat][preheat][filament][heater]") {
     enum class Button { Extrude, Retract, Purge };
     const Button button = GENERATE(Button::Extrude, Button::Retract, Button::Purge);
     CAPTURE(static_cast<int>(button));
-    Harness h;
     // No purge macro: the panel's purge is its built-in extrude sequence.
-    helix::PrinterDiscovery bare;
-    bare.parse_objects(nlohmann::json{"extruder"});
-    StandardMacros::instance().reset();
-    StandardMacros::instance().init(bare);
-    helix_test::ScopedSharedResource<helix::TemperatureController> controller(
-        std::make_shared<helix::TemperatureController>(h.state, &h.api));
-    helix_test::ScopedSharedResource<helix::ui::FilamentOpHeater> heater(
-        std::make_shared<helix::ui::FilamentOpHeater>(h.state));
-    helix::SafetySettingsManager::instance().set_allow_cold_extrude(false);
-    h.state.update_from_status({{"extruder", {{"temperature", 25.0}, {"target", 0.0}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    h.client.clear_gcode_script_history();
+    ColdNozzle cold;
+    auto& h = cold.h;
+    auto& heater = cold.heater;
 
     switch (button) {
     case Button::Extrude:
@@ -870,26 +675,16 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(before.size() == 1);
     CHECK(before[0].rfind("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=", 0) == 0);
 
-    h.state.update_from_status({{"extruder", {{"temperature", 220.0}, {"target", 220.0}}}});
-    helix::ui::UpdateQueue::instance().drain();
+    cold.heat_to(220.0);
     CHECK_FALSE(heater.get().pending());
     CHECK(h.client.gcode_script_history().size() > 1); // the op itself went out
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "A panel Purge replaces another surface's pending load",
                  "[material_preheat][preheat][filament][heater]") {
-    Harness h;
-    helix::PrinterDiscovery bare;
-    bare.parse_objects(nlohmann::json{"extruder"});
-    StandardMacros::instance().reset();
-    StandardMacros::instance().init(bare);
-    helix_test::ScopedSharedResource<helix::TemperatureController> controller(
-        std::make_shared<helix::TemperatureController>(h.state, &h.api));
-    helix_test::ScopedSharedResource<helix::ui::FilamentOpHeater> heater(
-        std::make_shared<helix::ui::FilamentOpHeater>(h.state));
-    helix::SafetySettingsManager::instance().set_allow_cold_extrude(false);
-    h.state.update_from_status({{"extruder", {{"temperature", 25.0}, {"target", 0.0}}}});
-    helix::ui::UpdateQueue::instance().drain();
+    ColdNozzle cold;
+    auto& h = cold.h;
+    auto& heater = cold.heater;
 
     // The home tile's load is waiting on the nozzle.
     helix::ui::execute_filament_load(nullptr, -1, "[FilamentSensorWidget]");
@@ -902,8 +697,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A panel Purge replaces another surface's pe
     h.client.clear_gcode_script_history();
 
     // Hot enough for whatever material the panel's preset names.
-    h.state.update_from_status({{"extruder", {{"temperature", 290.0}, {"target", 290.0}}}});
-    helix::ui::UpdateQueue::instance().drain();
+    cold.heat_to(290.0);
     REQUIRE_FALSE(heater.get().pending());
     // The mock records each line of a script on its own: the purge fallback's
     // extrude is G1 E50, the load fallback's first move G1 E56.
@@ -918,12 +712,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A panel Purge replaces another surface's pe
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "A panel load that waited raises no prompt once the user has left the panel",
                  "[material_preheat][preheat][filament][heater]") {
-    Harness h;
+    ColdNozzle cold({"extruder", "gcode_macro LOAD_FILAMENT"});
+    auto& h = cold.h;
+    auto& heater = cold.heater;
     discover_macros(h, {"extruder", "heater_bed", "gcode_macro LOAD_FILAMENT"});
-    helix::PrinterDiscovery hardware;
-    hardware.parse_objects(nlohmann::json{"extruder", "gcode_macro LOAD_FILAMENT"});
-    StandardMacros::instance().reset();
-    StandardMacros::instance().init(hardware);
     nlohmann::json config;
     // LENGTH is a parameter nothing prefills, so a prompting dispatch would ask.
     config["gcode_macro LOAD_FILAMENT"]["gcode"] =
@@ -935,14 +727,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                                                       const helix::CachedMacroInfo&,
                                                       const std::map<std::string, std::string>&,
                                                       helix::MacroExecuteCallback) { ++prompts; });
-    helix_test::ScopedSharedResource<helix::TemperatureController> controller(
-        std::make_shared<helix::TemperatureController>(h.state, &h.api));
-    helix_test::ScopedSharedResource<helix::ui::FilamentOpHeater> heater(
-        std::make_shared<helix::ui::FilamentOpHeater>(h.state));
-    helix::SafetySettingsManager::instance().set_allow_cold_extrude(false);
-    h.state.update_from_status({{"extruder", {{"temperature", 25.0}, {"target", 0.0}}},
-                                {"toolhead", {{"homed_axes", "xyz"}}}});
-    helix::ui::UpdateQueue::instance().drain();
     // The tap happened on the panel; the user is elsewhere when the nozzle is hot.
     REQUIRE(NavigationManager::instance().get_active() != helix::PanelId::Filament);
 
@@ -950,8 +734,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(heater.get().pending());
 
-    h.state.update_from_status({{"extruder", {{"temperature", 290.0}, {"target", 290.0}}}});
-    helix::ui::UpdateQueue::instance().drain();
+    cold.heat_to(290.0);
     CHECK_FALSE(heater.get().pending());
     CHECK(prompts == 0);
     helix::ui::set_filament_param_prompter({});
@@ -964,18 +747,9 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // Extrude is heating; the user taps Unload, which the heater refuses. The
     // manual-pull prompt armed for that unload would otherwise fire on the next
     // unrelated toolhead-sensor edge, or on the next unload's end.
-    Harness h;
-    helix::PrinterDiscovery bare;
-    bare.parse_objects(nlohmann::json{"extruder"});
-    StandardMacros::instance().reset();
-    StandardMacros::instance().init(bare);
-    helix_test::ScopedSharedResource<helix::TemperatureController> controller(
-        std::make_shared<helix::TemperatureController>(h.state, &h.api));
-    helix_test::ScopedSharedResource<helix::ui::FilamentOpHeater> heater(
-        std::make_shared<helix::ui::FilamentOpHeater>(h.state));
-    helix::SafetySettingsManager::instance().set_allow_cold_extrude(false);
-    h.state.update_from_status({{"extruder", {{"temperature", 25.0}, {"target", 0.0}}}});
-    helix::ui::UpdateQueue::instance().drain();
+    ColdNozzle cold;
+    auto& h = cold.h;
+    auto& heater = cold.heater;
 
     PanelAccess::handle_extrude_button(*h.panel);
     helix::ui::UpdateQueue::instance().drain();

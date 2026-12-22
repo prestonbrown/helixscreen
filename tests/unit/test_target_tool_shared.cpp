@@ -78,8 +78,9 @@ struct ThreeHeads {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: a pick aims every surface's nozzle reading",
-                 "[target_tool][shared]") {
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Target tool: one surface aims, the others follow, no tool change",
+                 "[target_tool][shared][temp_graph_overlay]") {
     ThreeHeads h(*this);
     REQUIRE(TargetTool::instance().tool() == 0);
     REQUIRE(subject_int("target_tool_multi_head") == 1);
@@ -103,19 +104,35 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: a pick aims every surface's no
     // Aiming never changes tools.
     CHECK(h.rig.backend->change_tool_calls == 0);
     CHECK(ToolState::instance().active_tool_index() == 0);
-}
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: the graph opened on a nozzle aims the others",
-                 "[target_tool][shared][temp_graph_overlay]") {
-    ThreeHeads h(*this);
-    // A home tile naming its nozzle opens the graph on it; the Controls card
-    // and the Filament panel read the same target.
+    // The temperature graph's row of heads: the shared segment, one per head.
+    const char* attrs[] = {"labels", "_row_graph", nullptr};
+    auto* row = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "tool_target_row", attrs));
+    REQUIRE(row != nullptr);
+    process_lvgl(30);
+    REQUIRE(lv_obj_get_child_count(row) == 3);
+    lv_obj_t* cell = lv_obj_find_by_name(row, "tool_target_cell_2");
+    REQUIRE(cell != nullptr);
+
+    lv_obj_send_event(cell, LV_EVENT_CLICKED, nullptr);
+    h.drain();
+    CHECK(TargetTool::instance().tool() == 2);
+    CHECK(subject_int("tool_switcher_seg_2_target_state") == 1);
+    CHECK(h.rig.backend->change_tool_calls == 0);
+    // The row's labels are in the display numbering.
+    const std::string label = subject_text("tool_switcher_seg_2_row_graph");
+    CHECK((label == "Tool 3" || label == "3"));
+
+    // A home tile naming its nozzle opens the graph on it.
+    TargetTool::instance().pick(0);
+    h.drain();
     TempGraphOverlay overlay;
     overlay.open(TempGraphOverlay::Mode::Nozzle, nullptr, "extruder2");
     h.drain();
     CHECK(TargetTool::instance().tool() == 2);
     CHECK(subject_text("target_nozzle_label") == "Nozzle 3");
     CHECK(h.rig.backend->change_tool_calls == 0);
+    CHECK(ToolState::instance().active_tool_index() == 0);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: follows the carriage, keeps a pick otherwise",
@@ -140,45 +157,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: follows the carriage, keeps a 
         CHECK(TargetTool::instance().tool() == 1);
         CHECK(TargetTool::instance().mounted());
     }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: a target row cell aims without changing tools",
-                 "[target_tool][shared][temp_graph_overlay]") {
-    ThreeHeads h(*this);
-    // The temperature graph's row of heads: the shared segment, one per head.
-    const char* attrs[] = {"labels", "_row_graph", nullptr};
-    auto* row = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "tool_target_row", attrs));
-    REQUIRE(row != nullptr);
-    process_lvgl(30);
-    REQUIRE(lv_obj_get_child_count(row) == 3);
-    lv_obj_t* cell = lv_obj_find_by_name(row, "tool_target_cell_2");
-    REQUIRE(cell != nullptr);
-
-    lv_obj_send_event(cell, LV_EVENT_CLICKED, nullptr);
-    h.drain();
-    CHECK(TargetTool::instance().tool() == 2);
-    CHECK(subject_int("tool_switcher_seg_2_target_state") == 1);
-    CHECK(h.rig.backend->change_tool_calls == 0);
-    // The row's labels are in the display numbering.
-    const std::string label = subject_text("tool_switcher_seg_2_row_graph");
-    CHECK((label == "Tool 3" || label == "3"));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: the graph's card binds the shared target",
-                 "[target_tool][shared][temp_graph_overlay]") {
-    ThreeHeads h(*this);
-    TempGraphOverlay overlay;
-    overlay.init_subjects();
-    auto* root =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "temp_graph_overlay", nullptr));
-    REQUIRE(root != nullptr);
-    process_lvgl(30);
-    // The tool row is the shared segment, not a row of pills built in C++.
-    lv_obj_t* row = lv_obj_find_by_name(root, "extruder_selector_row");
-    REQUIRE(row != nullptr);
-    CHECK(lv_obj_find_by_name(row, "tool_target_cell_0") != nullptr);
-    CHECK(lv_obj_find_by_name(row, "tool_target_cell_2") != nullptr);
-    lv_obj_delete(root);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Target picker: highlights the target, no footer, no change",

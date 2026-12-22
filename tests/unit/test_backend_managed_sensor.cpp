@@ -1,17 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Oracle tests for backend-owned filament-sensor ownership (#1054).
-//
-// Each backend recognizes its own conventionally-named filament sensors (the
-// ones that do NOT carry an AMS keyword in their name, e.g. Happy Hare's bare
-// "extruder"/"toolhead"), so PrinterHardware::is_ams_sensor() needs no switch
-// on AmsType and a new backend never edits printer_hardware.
-//
-// These tests pin the EXACT set of bare sensor names each backend recognizes so
-// the per-backend predicate cannot silently regress
-// runout/error detection. The substring fallback (keyword-bearing names) is the
-// type-independent path and is exercised separately.
+// Which bare filament-sensor names each backend owns (#1054), including the ones without
+// a filament-system keyword, such as Happy Hare's "extruder".
 
 #include "ams_backend.h"
 #include "ams_types.h"
@@ -99,67 +90,6 @@ bool is_ams(const std::string& bare, const helix::PrinterDiscovery& d) {
 
 } // namespace
 
-// Happy Hare: bare extruder / toolhead / filament_tension / filament_compression
-TEST_CASE("backend-managed sensor: Happy Hare named sensors", "[ams][sensor-ownership]") {
-    auto hh = make_discovery(AmsType::HAPPY_HARE);
-    REQUIRE(hh.mmu_type() == AmsType::HAPPY_HARE);
-
-    CHECK(is_ams("extruder", hh));
-    CHECK(is_ams("toolhead", hh));
-    CHECK(is_ams("filament_tension", hh));
-    CHECK(is_ams("filament_compression", hh));
-    // v3 and v4 per-gate names.
-    CHECK(is_ams("mmu_pre_gate_0", hh));
-    CHECK(is_ams("mmu_entry_0", hh));
-    CHECK(is_ams("mmu_exit_3", hh));
-
-    // Names HH does NOT own (and that carry no AMS keyword) stay visible.
-    CHECK_FALSE(is_ams("my_runout", hh));
-    CHECK_FALSE(is_ams("door_sensor", hh));
-    // AFC-only names are NOT owned by HH.
-    CHECK_FALSE(is_ams("tool_start", hh));
-    CHECK_FALSE(is_ams("tool_end", hh));
-}
-
-// AFC: tool_start/tool_end, <lane>_prep/_load/_selector,
-//      <buffer>_expanded/_compressed, *_home_pin
-TEST_CASE("backend-managed sensor: AFC named + per-lane + per-buffer sensors",
-          "[ams][sensor-ownership]") {
-    auto afc = make_discovery(AmsType::AFC);
-    REQUIRE(afc.mmu_type() == AmsType::AFC);
-    REQUIRE(afc.afc_lane_names().size() == 2);
-
-    // Fixed extruder sensors.
-    CHECK(is_ams("tool_start", afc));
-    CHECK(is_ams("tool_end", afc));
-
-    // Per-lane sensors for each discovered lane.
-    for (const auto& lane : afc.afc_lane_names()) {
-        CHECK(is_ams(lane + "_prep", afc));
-        CHECK(is_ams(lane + "_load", afc));
-        CHECK(is_ams(lane + "_selector", afc));
-    }
-
-    // Per-buffer sensors for each discovered buffer.
-    REQUIRE_FALSE(afc.afc_buffer_names().empty());
-    for (const auto& buf : afc.afc_buffer_names()) {
-        CHECK(is_ams(buf + "_expanded", afc));
-        CHECK(is_ams(buf + "_compressed", afc));
-    }
-
-    // HTLF home-pin suffix, regardless of unit name.
-    CHECK(is_ams("anything_home_pin", afc));
-    CHECK(is_ams("turtle1_home_pin", afc));
-
-    // A per-lane sensor for a lane name that is NOT discovered (and carries no
-    // AMS keyword) is NOT owned — only the discovered lanes' sensors match.
-    CHECK_FALSE(is_ams("xyz_prep", afc));
-    CHECK_FALSE(is_ams("xyz_load", afc));
-    // HH-only names are NOT owned by AFC.
-    CHECK_FALSE(is_ams("toolhead", afc));
-    CHECK_FALSE(is_ams("filament_tension", afc));
-}
-
 // A Box Turtle's object list as Klipper publishes it. AFC_hub registers its
 // switch as <hub>_Hub, and AFC itself registers quiet_mode; neither is a runout
 // sensor the user may toggle.
@@ -201,61 +131,6 @@ TEST_CASE("backend-managed sensor: AFC hub and quiet_mode switches on a Box Turt
     CHECK_FALSE(is_ams("quiet_mode", make_no_mmu_discovery()));
 }
 
-// AFC registers each [AFC_extruder <name>]'s toolhead sensors as
-// <name>_tool_start / <name>_tool_end. With `pin_tool_start: virtual` the
-// tool_start entry is a software switch whose ENABLE means "filament is loaded",
-// so a generic sensor toggle would rewrite AFC's toolhead load state.
-TEST_CASE("backend-managed sensor: AFC per-extruder toolhead sensors", "[ams][sensor-ownership]") {
-    auto afc = make_discovery(AmsType::AFC);
-    REQUIRE(afc.mmu_type() == AmsType::AFC);
-    REQUIRE(afc.afc_extruder_names() == std::vector<std::string>{"extruder", "extruder1"});
-
-    for (const auto& ext : afc.afc_extruder_names()) {
-        CHECK(is_ams(ext + "_tool_start", afc));
-        CHECK(is_ams(ext + "_tool_end", afc));
-    }
-
-    // An extruder AFC does not manage keeps its sensors visible.
-    CHECK_FALSE(is_ams("extruder2_tool_start", afc));
-    CHECK_FALSE(is_ams("extruder2_tool_end", afc));
-    // Other suffixes on a managed extruder are not AFC's.
-    CHECK_FALSE(is_ams("extruder_runout", afc));
-
-    // Without an MMU nothing is suppressed, whatever the name.
-    auto plain = make_no_mmu_discovery();
-    CHECK_FALSE(is_ams("extruder_tool_start", plain));
-}
-
-// AD5X IFS: ifs_motion_sensor, head_switch_sensor,
-//           _ifs_port_sensor_N, _ifs_motion_sensor_N
-TEST_CASE("backend-managed sensor: AD5X IFS named sensors", "[ams][sensor-ownership]") {
-    auto ifs = make_discovery(AmsType::AD5X_IFS);
-    REQUIRE(ifs.mmu_type() == AmsType::AD5X_IFS);
-
-    CHECK(is_ams("ifs_motion_sensor", ifs));
-    CHECK(is_ams("head_switch_sensor", ifs));
-    CHECK(is_ams("_ifs_port_sensor_1", ifs));
-    CHECK(is_ams("_ifs_port_sensor_4", ifs));
-    CHECK(is_ams("_ifs_motion_sensor_2", ifs));
-
-    // Not owned.
-    CHECK_FALSE(is_ams("head_runout", ifs));
-    CHECK_FALSE(is_ams("ifs_port_sensor_1", ifs)); // missing leading underscore
-}
-
-// CFS: bare "filament_sensor"
-TEST_CASE("backend-managed sensor: CFS toolhead sensor", "[ams][sensor-ownership]") {
-    auto cfs = make_discovery(AmsType::CFS);
-    REQUIRE(cfs.mmu_type() == AmsType::CFS);
-
-    CHECK(is_ams("filament_sensor", cfs));
-
-    // CFS owns only that one bare name.
-    CHECK_FALSE(is_ams("extruder", cfs));
-    CHECK_FALSE(is_ams("toolhead", cfs));
-    CHECK_FALSE(is_ams("tool_start", cfs));
-}
-
 TEST_CASE("backend-managed sensor: a named claim lapses once the backend reports no hardware",
           "[ams][sensor-ownership][1904]") {
     auto cfs = make_discovery(AmsType::CFS);
@@ -268,54 +143,69 @@ TEST_CASE("backend-managed sensor: a named claim lapses once the backend reports
     CHECK(PrinterHardware::is_ams_sensor("filament_switch_sensor lane1", cfs, true));
 }
 
-// Backends with NO named-sensor case in the switch (default → substring only).
-// "filament_sensor" must NOT be suppressed for these; "extruder" must NOT be.
-TEST_CASE("backend-managed sensor: ACE/ToolChanger have no named-sensor ownership",
+TEST_CASE("backend-managed sensor: each backend owns its own names and no others",
           "[ams][sensor-ownership]") {
-    for (AmsType t : {AmsType::ACE, AmsType::TOOL_CHANGER}) {
-        auto d = make_discovery(t);
-        // These backends recognized no bare named sensors in the original switch.
-        CHECK_FALSE(is_ams("filament_sensor", d)); // CFS-only name, not owned here
-        CHECK_FALSE(is_ams("extruder", d));        // HH-only name, not owned here
-        CHECK_FALSE(is_ams("toolhead", d));
-        CHECK_FALSE(is_ams("tool_start", d)); // AFC-only name, not owned here
+    struct Row {
+        AmsType type;
+        std::vector<std::string> owned;
+        std::vector<std::string> not_owned;
+    };
+    const Row rows[] = {
+        {AmsType::HAPPY_HARE,
+         {"extruder", "toolhead", "filament_tension", "filament_compression",
+          // v3 and v4 per-gate names.
+          "mmu_pre_gate_0", "mmu_entry_0", "mmu_exit_3"},
+         {"my_runout", "door_sensor", "tool_start", "tool_end"}},
+        // Fixed, per-lane, per-buffer and per-AFC_extruder sensors, and the HTLF home pin.
+        // With `pin_tool_start: virtual` a toggle of <extruder>_tool_start would rewrite
+        // AFC's load state.
+        {AmsType::AFC,
+         {"tool_start", "tool_end", "lane1_prep", "lane1_load", "lane1_selector", "lane2_prep",
+          "lane2_load", "lane2_selector", "TN_expanded", "TN_compressed", "anything_home_pin",
+          "turtle1_home_pin", "extruder_tool_start", "extruder_tool_end", "extruder1_tool_start",
+          "extruder1_tool_end"},
+         {"xyz_prep", "xyz_load", "toolhead", "filament_tension", "extruder2_tool_start",
+          "extruder2_tool_end", "extruder_runout"}},
+        {AmsType::AD5X_IFS,
+         {"ifs_motion_sensor", "head_switch_sensor", "_ifs_port_sensor_1", "_ifs_port_sensor_4",
+          "_ifs_motion_sensor_2"},
+         {"head_runout", "ifs_port_sensor_1"}},
+        {AmsType::CFS, {"filament_sensor"}, {"extruder", "toolhead", "tool_start"}},
+        {AmsType::ACE, {}, {"filament_sensor", "extruder", "toolhead", "tool_start"}},
+        {AmsType::TOOL_CHANGER, {}, {"filament_sensor", "extruder", "toolhead", "tool_start"}},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(static_cast<int>(row.type));
+        const auto hw = make_discovery(row.type);
+        REQUIRE(hw.mmu_type() == row.type);
+        for (const auto& name : row.owned) {
+            CAPTURE(name);
+            CHECK(is_ams(name, hw));
+        }
+        for (const auto& name : row.not_owned) {
+            CAPTURE(name);
+            CHECK_FALSE(is_ams(name, hw));
+        }
     }
 }
 
-// Substring fallback is type-independent and fires even with NO MMU detected.
-// This path is unchanged by the refactor — guard it so we don't regress it.
-TEST_CASE("backend-managed sensor: keyword substring path is type-independent",
+// The keyword path does not depend on a detected backend, and a bare backend name on a
+// plain printer is that printer's own runout switch.
+TEST_CASE("backend-managed sensor: keywords alone claim a name with nothing detected",
           "[ams][sensor-ownership]") {
-    auto none = make_no_mmu_discovery();
-    REQUIRE_FALSE(none.has_mmu());
-
-    // Keyword-bearing names are AMS sensors regardless of detected backend.
-    CHECK(PrinterHardware::is_ams_sensor("filament_switch_sensor lane1", none, false));
-    CHECK(PrinterHardware::is_ams_sensor("filament_switch_sensor mmu_gate", none, false));
-    CHECK(PrinterHardware::is_ams_sensor("filament_switch_sensor afc_whatever", none, false));
-    CHECK(PrinterHardware::is_ams_sensor("filament_switch_sensor gate_2", none, false));
-    CHECK(PrinterHardware::is_ams_sensor("filament_switch_sensor hub_sensor", none, false));
-
-    // Backend-named sensors WITHOUT a keyword stay visible when no MMU detected
-    // (a plain printer's "extruder" runout switch must not be hidden).
-    CHECK_FALSE(PrinterHardware::is_ams_sensor("filament_switch_sensor extruder", none, false));
-    CHECK_FALSE(PrinterHardware::is_ams_sensor("filament_switch_sensor toolhead", none, false));
-    CHECK_FALSE(
-        PrinterHardware::is_ams_sensor("filament_switch_sensor filament_sensor", none, false));
-}
-
-TEST_CASE("backend-managed sensor: each system's own keywords, with nothing detected",
-          "[ams][sensor-ownership]") {
-    auto none = make_no_mmu_discovery();
+    const auto none = make_no_mmu_discovery();
     REQUIRE_FALSE(none.has_mmu());
 
     for (const char* bare :
-         {"ercf_gear", "tradrack_sel", "boxturtle_1", "happy_sensor", "hare_sensor", "AFC_prep"}) {
+         {"lane1", "mmu_gate", "afc_whatever", "gate_2", "hub_sensor", "ercf_gear", "tradrack_sel",
+          "boxturtle_1", "happy_sensor", "hare_sensor", "AFC_prep"}) {
         CAPTURE(bare);
-        CHECK(PrinterHardware::is_ams_sensor(std::string("filament_switch_sensor ") + bare, none,
-                                             false));
+        CHECK(is_ams(bare, none));
     }
-    // The question itself is the backends' and type-independent.
+    for (const char* bare : {"extruder", "toolhead", "filament_sensor", "extruder_tool_start"}) {
+        CAPTURE(bare);
+        CHECK_FALSE(is_ams(bare, none));
+    }
     CHECK(helix::AmsBackend::sensor_name_names_filament_system("ercf_gear"));
     CHECK(helix::AmsBackend::sensor_name_names_filament_system("my_afc_hub"));
     CHECK_FALSE(helix::AmsBackend::sensor_name_names_filament_system("runout"));

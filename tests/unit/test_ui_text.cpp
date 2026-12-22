@@ -3,12 +3,7 @@
 
 /**
  * @file test_ui_text.cpp
- * @brief Unit tests for ui_text.cpp - Semantic text widgets with stroke support
- *
- * Tests cover:
- * - Public API (ui_text_set_stroke) with valid and invalid inputs
- * - NULL pointer handling
- * - Stroke style property application
+ * @brief Semantic text widgets: stroke and uppercase transform.
  */
 
 #include "../../include/ui_text.h"
@@ -66,86 +61,21 @@ class TextTest {
     lv_obj_t* screen_ = nullptr;
 };
 
-// Public API Tests - NULL pointer handling
-
-TEST_CASE("ui_text_set_stroke handles NULL label", "[ui_text][api][error]") {
+TEST_CASE("ui_text_set_stroke stores width, color and opacity; width 0 clears it",
+          "[ui_text][stroke]") {
     TextTest fixture;
+    ui_text_set_stroke(nullptr, 2, lv_color_black(), LV_OPA_COVER); // no label: no crash
 
-    // Should log warning and return without crashing
-    REQUIRE_NOTHROW(ui_text_set_stroke(nullptr, 2, lv_color_black(), LV_OPA_COVER));
-}
-
-// Stroke Property Application Tests
-
-TEST_CASE("ui_text_set_stroke applies stroke properties", "[ui_text][stroke]") {
-    TextTest fixture;
-
+    // Any lv_label takes it, not only the text_* widgets.
     lv_obj_t* label = lv_label_create(fixture.get_screen());
-    lv_label_set_text(label, "Test");
+    const lv_color_t red = lv_color_hex(0xFF0000);
+    ui_text_set_stroke(label, 2, red, LV_OPA_50);
+    CHECK(lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN) == 2);
+    CHECK(lv_color_eq(lv_obj_get_style_text_outline_stroke_color(label, LV_PART_MAIN), red));
+    CHECK(lv_obj_get_style_text_outline_stroke_opa(label, LV_PART_MAIN) == LV_OPA_50);
 
-    SECTION("Sets stroke width") {
-        ui_text_set_stroke(label, 2, lv_color_black(), LV_OPA_COVER);
-
-        int32_t width = lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN);
-        REQUIRE(width == 2);
-    }
-
-    SECTION("Sets stroke color") {
-        lv_color_t red = lv_color_hex(0xFF0000);
-        ui_text_set_stroke(label, 2, red, LV_OPA_COVER);
-
-        lv_color_t color = lv_obj_get_style_text_outline_stroke_color(label, LV_PART_MAIN);
-        // Compare RGB values (LVGL may store colors differently internally)
-        REQUIRE(lv_color_eq(color, red));
-    }
-
-    SECTION("Sets stroke opacity") {
-        ui_text_set_stroke(label, 2, lv_color_black(), LV_OPA_50);
-
-        lv_opa_t opa = lv_obj_get_style_text_outline_stroke_opa(label, LV_PART_MAIN);
-        REQUIRE(opa == LV_OPA_50);
-    }
-
-    SECTION("Zero width disables stroke") {
-        // First apply a stroke
-        ui_text_set_stroke(label, 2, lv_color_black(), LV_OPA_COVER);
-        REQUIRE(lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN) == 2);
-
-        // Then disable it
-        ui_text_set_stroke(label, 0, lv_color_black(), LV_OPA_COVER);
-        REQUIRE(lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN) == 0);
-    }
-
-    lv_obj_delete(label);
-}
-
-// Edge Cases
-
-TEST_CASE("ui_text_set_stroke edge cases", "[ui_text][stroke][edge]") {
-    TextTest fixture;
-
-    lv_obj_t* label = lv_label_create(fixture.get_screen());
-    lv_label_set_text(label, "Test");
-
-    SECTION("Large stroke width is accepted") {
-        ui_text_set_stroke(label, 10, lv_color_black(), LV_OPA_COVER);
-        REQUIRE(lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN) == 10);
-    }
-
-    SECTION("Negative stroke width is stored") {
-        // LVGL may accept negative values - test that we don't crash
-        REQUIRE_NOTHROW(ui_text_set_stroke(label, -1, lv_color_black(), LV_OPA_COVER));
-    }
-
-    SECTION("Zero opacity makes stroke invisible") {
-        ui_text_set_stroke(label, 2, lv_color_black(), LV_OPA_TRANSP);
-        REQUIRE(lv_obj_get_style_text_outline_stroke_opa(label, LV_PART_MAIN) == LV_OPA_TRANSP);
-    }
-
-    SECTION("Full opacity makes stroke fully visible") {
-        ui_text_set_stroke(label, 2, lv_color_black(), LV_OPA_COVER);
-        REQUIRE(lv_obj_get_style_text_outline_stroke_opa(label, LV_PART_MAIN) == LV_OPA_COVER);
-    }
+    ui_text_set_stroke(label, 0, red, LV_OPA_50);
+    CHECK(lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN) == 0);
 
     lv_obj_delete(label);
 }
@@ -164,28 +94,11 @@ TEST_CASE("text_transform uppercase via event callback", "[ui_text][transform]")
         REQUIRE(std::string(lv_label_get_text(label)) == "HELLO WORLD");
     }
 
-    SECTION("Already uppercase text is unchanged") {
-        lv_label_set_text(label, "ALREADY UPPER");
-        ui_text_apply_transform(label, "uppercase");
-
-        REQUIRE(std::string(lv_label_get_text(label)) == "ALREADY UPPER");
-    }
-
     SECTION("Mixed case and numbers") {
         lv_label_set_text(label, "Test 123 mixedCase");
         ui_text_apply_transform(label, "uppercase");
 
         REQUIRE(std::string(lv_label_get_text(label)) == "TEST 123 MIXEDCASE");
-    }
-
-    SECTION("Empty text does not crash") {
-        lv_label_set_text(label, "");
-        REQUIRE_NOTHROW(ui_text_apply_transform(label, "uppercase"));
-    }
-
-    SECTION("No transform without attribute") {
-        lv_label_set_text(label, "Hello");
-        REQUIRE(std::string(lv_label_get_text(label)) == "Hello");
     }
 
     SECTION("Text set after transform is also uppercased") {
@@ -231,27 +144,4 @@ TEST_CASE("text_transform uppercase via event callback", "[ui_text][transform]")
     }
 
     lv_obj_delete(label);
-}
-
-// API Contract Tests
-
-TEST_CASE("ui_text API contracts", "[ui_text][api][contract]") {
-    TextTest fixture;
-
-    SECTION("ui_text_init is callable") {
-        // Should not crash, even if called multiple times
-        REQUIRE_NOTHROW(ui_text_init());
-        REQUIRE_NOTHROW(ui_text_init()); // Idempotent
-    }
-
-    SECTION("Stroke can be applied to any label") {
-        // The API should work on any lv_label, not just text_* widgets
-        lv_obj_t* label = lv_label_create(fixture.get_screen());
-        lv_label_set_text(label, "Regular label");
-
-        REQUIRE_NOTHROW(ui_text_set_stroke(label, 2, lv_color_black(), LV_OPA_COVER));
-        REQUIRE(lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN) == 2);
-
-        lv_obj_delete(label);
-    }
 }

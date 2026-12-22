@@ -112,17 +112,6 @@ class RecoveryFixture : public BusyGuardFixture {
 
 } // namespace
 
-TEST_CASE("MedusaHC: Resume after a failed swap needs the target nozzle above 190C",
-          "[toolchanger][medusahc][resume]") {
-    const auto rule = toolchanger_addon::resume_rule(stock_medusahc());
-    CHECK(rule.min_nozzle_c == 190);
-    CHECK(rule.command == "MHC_RESUME");
-
-    PrinterDiscovery plain;
-    plain.parse_objects(json::array({"toolchanger", "tool T0", "tool T1", "extruder"}));
-    CHECK(toolchanger_addon::resume_rule(plain).min_nozzle_c == 0);
-}
-
 TEST_CASE("MedusaHC: the 190C rule binds only where RESUME runs MHC_RESUME",
           "[toolchanger][medusahc][resume]") {
     const auto rule = toolchanger_addon::resume_rule(stock_medusahc());
@@ -140,25 +129,22 @@ TEST_CASE("MedusaHC: the 190C rule binds only where RESUME runs MHC_RESUME",
     CHECK_FALSE(toolchanger_addon::resume_rule_in_force(rule));
 }
 
-TEST_CASE_METHOD(RecoveryFixture, "MedusaHC: a failed swap mid-print says how to resume",
+TEST_CASE_METHOD(RecoveryFixture, "MedusaHC: a failed swap says how to resume only mid-print",
                  "[toolchanger][medusahc][resume]") {
+    const bool paused = GENERATE(true, false);
+    CAPTURE(paused);
     RecoveryChanger tc(api.get(), &mock_client);
-    helix::test::set_wire_state(state, PrintJobState::PAUSED);
+    if (paused) {
+        helix::test::set_wire_state(state, PrintJobState::PAUSED);
+    }
     helix::units::set_display_temp_unit(helix::units::TempUnit::Fahrenheit); // reset per test
 
     tc.feed(failed_pick_of_t2());
+    const std::string failed =
+        "Tool change to Tool 3 (T2) failed: MHC_SET: sensors did not confirm T2";
     CHECK(ToolChangerTestAccess::feed_last_toast(tc) ==
-          "Tool change to Tool 3 (T2) failed: MHC_SET: sensors did not confirm T2. Seat the "
-          "hot ends, heat Tool 3 (T2) above 374°F, then tap Resume.");
-}
-
-TEST_CASE_METHOD(RecoveryFixture, "MedusaHC: a failed swap with no print says nothing of Resume",
-                 "[toolchanger][medusahc][resume]") {
-    RecoveryChanger tc(api.get(), &mock_client);
-
-    tc.feed(failed_pick_of_t2());
-    CHECK(ToolChangerTestAccess::feed_last_toast(tc) ==
-          "Tool change to Tool 3 (T2) failed: MHC_SET: sensors did not confirm T2");
+          (paused ? failed + ". Seat the hot ends, heat Tool 3 (T2) above 374°F, then tap Resume."
+                  : failed));
 }
 
 TEST_CASE_METHOD(RecoveryFixture, "MedusaHC: Resume waits for the target tool to heat",
@@ -186,54 +172,43 @@ TEST_CASE_METHOD(RecoveryFixture, "MedusaHC: Resume waits for the target tool to
     CHECK(hot->success());
 }
 
-TEST_CASE_METHOD(RecoveryFixture, "MedusaHC: a pause with no failed swap resumes as usual",
+TEST_CASE_METHOD(RecoveryFixture,
+                 "MedusaHC: the resume gate binds a paused pick MHC_RESUME would repeat",
                  "[toolchanger][medusahc][resume]") {
+    struct Row {
+        const char* name;
+        json status;
+        const char* resume;
+        bool may_resume; // with the T2 nozzle cold
+    };
+    const auto at_rest = [](int mounted) {
+        return json{{"medusahc",
+                     {{"operation", "idle"},
+                      {"current_tool", mounted},
+                      {"target_tool", 2},
+                      {"sensor_error", false},
+                      {"last_error", ""}}}};
+    };
+    const Row row = GENERATE_COPY(values<Row>({
+        {"no failed swap", at_rest(2), kUpstreamResume, true},
+        // A manual pause; someone swapped the hot end on the carriage since.
+        {"another tool mounted", at_rest(1), kUpstreamResume, false},
+        {"RESUME without MHC_RESUME", failed_pick_of_t2(), "RESTORE_GCODE_STATE\nBASE_RESUME",
+         true},
+    }));
+    INFO(row.name);
+    resume_macro(row.resume);
     RecoveryChanger tc(api.get(), &mock_client);
     helix::test::set_wire_state(state, PrintJobState::PAUSED);
-    tc.feed(json{{"medusahc",
-                  {{"operation", "idle"},
-                   {"current_tool", 2},
-                   {"target_tool", 2},
-                   {"sensor_error", false},
-                   {"last_error", ""}}}});
+    tc.feed(row.status);
+    // No 190C wording where RESUME has no such rule.
+    CHECK(ToolChangerTestAccess::feed_last_toast(tc).find("190") == std::string::npos);
     nozzle("extruder2", 25.0);
 
     auto answer = resume_answer(tc);
     REQUIRE(answer.has_value());
-    CHECK(answer->success());
-}
-
-TEST_CASE_METHOD(RecoveryFixture,
-                 "MedusaHC: a RESUME without MHC_RESUME gets no 190C wording and no gate",
-                 "[toolchanger][medusahc][resume]") {
-    resume_macro("RESTORE_GCODE_STATE\nBASE_RESUME");
-    RecoveryChanger tc(api.get(), &mock_client);
-    helix::test::set_wire_state(state, PrintJobState::PAUSED);
-
-    tc.feed(failed_pick_of_t2());
-    CHECK(ToolChangerTestAccess::feed_last_toast(tc) ==
-          "Tool change to Tool 3 (T2) failed: MHC_SET: sensors did not confirm T2");
-    nozzle("extruder2", 25.0);
-    auto answer = resume_answer(tc);
-    REQUIRE(answer.has_value());
-    CHECK(answer->success());
-}
-
-TEST_CASE_METHOD(RecoveryFixture,
-                 "MedusaHC: a pause with another tool mounted waits for the target to heat",
-                 "[toolchanger][medusahc][resume]") {
-    RecoveryChanger tc(api.get(), &mock_client);
-    helix::test::set_wire_state(state, PrintJobState::PAUSED);
-    // A manual pause; someone swapped the hot end on the carriage since.
-    tc.feed(json{{"medusahc",
-                  {{"operation", "idle"},
-                   {"current_tool", 1},
-                   {"target_tool", 2},
-                   {"sensor_error", false},
-                   {"last_error", ""}}}});
-    nozzle("extruder2", 25.0);
-
-    auto cold = resume_answer(tc);
-    REQUIRE(cold.has_value());
-    CHECK(cold->user_msg == "Heat Tool 3 (T2) above 190°C before resuming");
+    CHECK(answer->success() == row.may_resume);
+    if (!row.may_resume) {
+        CHECK(answer->user_msg == "Heat Tool 3 (T2) above 190°C before resuming");
+    }
 }

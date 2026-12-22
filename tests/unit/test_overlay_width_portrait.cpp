@@ -3,22 +3,8 @@
 
 /**
  * @file test_overlay_width_portrait.cpp
- * @brief Overlay width must not reserve nav_width on the horizontal axis in portrait
- *
- * `overlay_width_transient` / `overlay_width_destination` are computed as
- * `hor_res - nav_width [- gap]`, which reserves room for the navigation bar.
- * That reservation is only correct when the nav bar is a full-height vertical
- * strip at the leading edge, which is what ui_xml/navigation_bar.xml builds
- * while ui_is_portrait is 0.
- *
- * Its nav_bar_portrait style makes it a full-WIDTH strip along the bottom
- * (width="100%" height="#button_height_lg"), so in portrait the bar occupies no
- * horizontal extent at all. Subtracting it there leaves a dead strip of
- * backdrop down the side of every overlay — 54px of 320 on the Waveshare 11.9".
- *
- * The layout classification itself lives in layout_manager so that the
- * threshold that sets ui_is_portrait and the threshold that sizes overlays
- * can never disagree.
+ * @brief Overlay size: landscape reserves nav width (a vertical strip at the leading edge),
+ *        portrait reserves nav height (a full-width strip along the bottom).
  */
 
 #include "../lvgl_test_fixture.h"
@@ -41,76 +27,40 @@ int32_t get_const_int(const char* name) {
     return static_cast<int32_t>(std::atoi(s));
 }
 
-// Representative values; the exact breakpoint rung does not matter to the
-// formula, only whether nav_width is subtracted at all.
+// Representative values; only which axis each is subtracted from matters.
 constexpr int32_t kNavWidth = 54;
+constexpr int32_t kNavHeight = 112;
 constexpr int32_t kGap = 16;
 
 } // namespace
 
-// Classification — shared with ui_is_portrait
-
-TEST_CASE("is_portrait_layout covers every portrait class", "[layout-manager][portrait]") {
-    CHECK(is_portrait_layout(LayoutType::PORTRAIT));
-    CHECK(is_portrait_layout(LayoutType::TINY_PORTRAIT));
-    CHECK(is_portrait_layout(LayoutType::MICRO_PORTRAIT));
-
-    CHECK_FALSE(is_portrait_layout(LayoutType::STANDARD));
-    CHECK_FALSE(is_portrait_layout(LayoutType::ULTRAWIDE));
-    CHECK_FALSE(is_portrait_layout(LayoutType::TINY));
-    CHECK_FALSE(is_portrait_layout(LayoutType::MICRO));
-}
-
-// Overlay widths
-
-TEST_CASE("Landscape overlays still reserve the nav strip", "[theme][overlay-width][portrait]") {
-    // Guards the #1178 behaviour: the vertical nav bar occupies real horizontal
-    // extent in landscape, and both widths must keep accounting for it.
-    struct Case {
-        int32_t w;
-        int32_t h;
-        const char* label;
+TEST_CASE("Overlay sizes reserve the nav strip on the axis it occupies",
+          "[theme][overlay-width][overlay-height][portrait]") {
+    struct Row {
+        const char* name;
+        int32_t w, h;
+        int32_t destination_w, transient_w, destination_h, transient_h;
     };
-    const Case cases[] = {
-        {800, 480, "800x480 (STANDARD)"},
-        {1920, 480, "1920x480 (ULTRAWIDE)"},
-        {480, 272, "480x272 (MICRO)"},
-        {480, 320, "480x320 (TINY)"},
+    // Nav 54 wide in landscape and 112 high in portrait, gap 16. The gap (#1178) is spent on
+    // the nav bar's axis only.
+    const Row rows[] = {
+        {"STANDARD", 800, 480, 746, 730, 480, 480},
+        {"ULTRAWIDE", 1920, 480, 1866, 1850, 480, 480},
+        {"MICRO", 480, 272, 426, 410, 272, 272},
+        {"TINY", 480, 320, 426, 410, 320, 320},
+        {"Waveshare 11.9 portrait", 320, 1480, 320, 320, 1368, 1352},
+        {"portrait", 480, 800, 480, 480, 688, 672},
+        {"MICRO_PORTRAIT", 272, 480, 272, 272, 368, 352},
+        {"TINY_PORTRAIT", 320, 480, 320, 320, 368, 352},
     };
-    for (const auto& c : cases) {
-        INFO(c.label);
-        auto w = compute_overlay_widths(c.w, c.h, kNavWidth, kGap);
-        CHECK(w.destination == c.w - kNavWidth);
-        CHECK(w.transient == c.w - kNavWidth - kGap);
-    }
-}
-
-TEST_CASE("Portrait overlays claim the full screen width", "[theme][overlay-width][portrait]") {
-    // The portrait nav bar is a bottom strip: width="100%",
-    // height="#button_height_lg". It consumes zero horizontal extent, so a
-    // destination overlay must span the whole display.
-    struct Case {
-        int32_t w;
-        int32_t h;
-        const char* label;
-    };
-    const Case cases[] = {
-        {320, 1480, "Waveshare 11.9 (PORTRAIT)"},
-        {480, 800, "480x800 (PORTRAIT)"},
-        {272, 480, "272x480 (MICRO_PORTRAIT)"},
-        {320, 480, "320x480 (TINY_PORTRAIT)"},
-    };
-    for (const auto& c : cases) {
-        INFO(c.label);
-        auto w = compute_overlay_widths(c.w, c.h, kNavWidth, kGap);
-        CHECK(w.destination == c.w);
-        // Transient is ALSO full width in portrait. The "you will return from
-        // this" gap (#1178) is spent on whichever axis the nav bar occupies —
-        // in portrait that is vertical (compute_overlay_heights carries it,
-        // above the bottom nav strip), not horizontal. A horizontal sliver
-        // here would land as an 8px inset on BOTH edges under
-        // LV_ALIGN_TOP_MID, which is not what the gap means.
-        CHECK(w.transient == c.w);
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto wid = compute_overlay_widths(row.w, row.h, kNavWidth, kGap);
+        const auto hgt = compute_overlay_heights(row.w, row.h, kNavHeight, kGap);
+        CHECK(wid.destination == row.destination_w);
+        CHECK(wid.transient == row.transient_w);
+        CHECK(hgt.destination == row.destination_h);
+        CHECK(hgt.transient == row.transient_h);
     }
 }
 

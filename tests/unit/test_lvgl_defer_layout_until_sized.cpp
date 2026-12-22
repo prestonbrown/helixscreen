@@ -2,16 +2,9 @@
 // TEST_MIRROR_OK: exercises LVGL's textarea and image with
 // patches/lvgl_defer_layout_until_sized.patch, no HelixScreen header
 
-/**
- * @file test_lvgl_defer_layout_until_sized.cpp
- * @brief A text area or image that no layout has sized yet forces no layout of the screen.
- *
- * Stock LVGL forces a layout of the whole screen to scroll a new text area's cursor
- * into view, and to scale an inner-aligned image; on a slow printer each forced layout
- * of a big screen costs tens of ms. patches/lvgl_defer_layout_until_sized.patch leaves
- * both to the first layout, and these cases pin what the user sees after it: the cursor
- * in view, the image scaled to fit.
- */
+// Stock LVGL lays out the whole screen to scroll a new text area's cursor into view and to scale an
+// inner-aligned image, tens of ms each on a slow printer.
+// patches/lvgl_defer_layout_until_sized.patch leaves both to the first layout.
 
 #include "ui_work_counter.h"
 
@@ -97,41 +90,30 @@ std::string many_lines() {
 
 } // namespace
 
-TEST_CASE_METHOD(DeferLayoutFixture, "a text area built and filled forces no layout",
+TEST_CASE_METHOD(DeferLayoutFixture,
+                 "text areas filled before their first layout force none and show their cursor",
                  "[lvgl][textarea][ui_work]") {
-    const uint32_t forced = forced_layouts_during([this] {
-        lv_obj_t* one = make_textarea(true);
+    lv_obj_t* one = nullptr;
+    lv_obj_t* multi = nullptr;
+    const uint32_t forced = forced_layouts_during([&] {
+        one = make_textarea(true);
         lv_textarea_set_text(one, long_line().c_str());
-        lv_obj_t* multi = make_textarea(false);
+        multi = make_textarea(false);
         lv_textarea_set_text(multi, many_lines().c_str());
+        // Mid-text, so neither end of the scroll range happens to show it.
+        lv_textarea_set_cursor_pos(multi, kMidTextCursor);
         // The accepted-characters path adds the text a character at a time.
         lv_obj_t* digits = make_textarea(true);
         lv_textarea_set_accepted_chars(digits, "0123456789");
         lv_textarea_set_text(digits, "1234567890123456789012345678901234567890");
     });
     CHECK(forced == 0);
-}
 
-TEST_CASE_METHOD(DeferLayoutFixture,
-                 "a one-line text area filled before its first layout shows its cursor",
-                 "[lvgl][textarea]") {
-    lv_obj_t* ta = make_textarea(true);
-    lv_textarea_set_text(ta, long_line().c_str());
     settle();
-    REQUIRE(lv_obj_get_scroll_x(ta) > 0);
-    CHECK(cursor_in_view(ta));
-}
-
-TEST_CASE_METHOD(DeferLayoutFixture,
-                 "a multi-line text area filled before its first layout shows its cursor",
-                 "[lvgl][textarea]") {
-    lv_obj_t* ta = make_textarea(false);
-    lv_textarea_set_text(ta, many_lines().c_str());
-    // Mid-text, so neither end of the scroll range happens to show it.
-    lv_textarea_set_cursor_pos(ta, kMidTextCursor);
-    settle();
-    REQUIRE(lv_obj_get_scroll_y(ta) > 0);
-    CHECK(cursor_in_view(ta));
+    REQUIRE(lv_obj_get_scroll_x(one) > 0);
+    CHECK(cursor_in_view(one));
+    REQUIRE(lv_obj_get_scroll_y(multi) > 0);
+    CHECK(cursor_in_view(multi));
 }
 
 TEST_CASE_METHOD(DeferLayoutFixture,

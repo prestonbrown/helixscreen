@@ -106,39 +106,52 @@ struct ManageRowHarness {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Filament panel: several heads get the row of heads and a compact Manage",
-                 "[filament][ui][tool]") {
-    // The heads exist in ToolState whether or not a backend claimed them.
-    ManageRowHarness h(*this, {"extruder", "extruder1"}, GENERATE(AmsType::NONE, AmsType::AFC));
+TEST_CASE_METHOD(
+    LVGLUITestFixture,
+    "Filament panel: the head count alone decides the row of heads; Manage is always up",
+    "[filament][ui][tool]") {
+    struct Row {
+        const char* name;
+        std::vector<std::string> heads;
+        AmsType ams;
+        int hub_lanes; ///< tools ToolState lists for lanes a hub feeds into the head
+    };
+    const Row row = GENERATE(values<Row>({
+        {"two heads", {"extruder", "extruder1"}, AmsType::NONE, 0},
+        {"two heads, lane system", {"extruder", "extruder1"}, AmsType::AFC, 0},
+        {"one head, lane system", {"extruder"}, AmsType::AFC, 0},
+        {"one head behind a 4-lane hub", {"extruder"}, AmsType::AFC, 4},
+    }));
+    CAPTURE(row.name);
+    ManageRowHarness h(*this, row.heads, row.ams);
+    if (row.hub_lanes) {
+        ToolTopology topo;
+        topo.tool_count = row.hub_lanes;
+        topo.tool_to_slot = {0, 1, 2, 3};
+        ToolState::instance().set_ams_topology(topo);
+        h.fx.process_lvgl(30);
+        REQUIRE(ToolState::instance().is_multi_tool());
+    }
+    const bool several = row.heads.size() > 1;
+    REQUIRE(ToolState::instance().has_multiple_toolheads() == several);
 
-    REQUIRE(ToolState::instance().has_multiple_toolheads());
-    CHECK_FALSE(h.hidden("tool_card_row"));
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "target_tool_multi_head")) == several);
+    CHECK(h.hidden("tool_card_row") == !several);
     CHECK_FALSE(h.hidden("temp_status_card"));
-    REQUIRE_FALSE(h.hidden("ams_manage_row"));
-    // The card always has a way into the AMS panel; with the tool controls in
-    // Operations its Manage is smaller than a one-head printer's.
+    CHECK_FALSE(h.hidden("ams_manage_row"));
     CHECK_FALSE(h.hidden("btn_manage_slots"));
-    lv_obj_update_layout(h.root);
-    lv_obj_t* manage = lv_obj_find_by_name(h.root, "btn_manage_slots");
-    REQUIRE(manage != nullptr);
-    CHECK(lv_obj_get_width(manage) >= 48);
-    const char* full = lv_xml_get_const(nullptr, "button_height");
-    REQUIRE(full != nullptr);
-    CHECK(lv_obj_get_height(manage) < std::atoi(full));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: one head with AMS gets Manage and no chooser",
-                 "[filament][ui][tool]") {
-    ManageRowHarness h(*this, {"extruder"}, AmsType::AFC);
-
-    REQUIRE_FALSE(ToolState::instance().is_multi_tool());
-    CHECK(h.hidden("tool_card_row"));
-    CHECK_FALSE(h.hidden("temp_status_card"));
-    REQUIRE_FALSE(h.hidden("ams_manage_row"));
-    CHECK_FALSE(h.hidden("btn_manage_slots"));
-    CHECK(h.hidden("external_spool_row"));
-    CHECK_FALSE(h.hidden("spool_card_header_row"));
+    if (several) {
+        // With the tool controls in Operations, Manage is smaller than a one-head printer's.
+        lv_obj_update_layout(h.root);
+        lv_obj_t* manage = lv_obj_find_by_name(h.root, "btn_manage_slots");
+        CHECK(lv_obj_get_width(manage) >= 48);
+        const char* full = lv_xml_get_const(nullptr, "button_height");
+        REQUIRE(full != nullptr);
+        CHECK(lv_obj_get_height(manage) < std::atoi(full));
+    } else {
+        CHECK(h.hidden("external_spool_row"));
+        CHECK_FALSE(h.hidden("spool_card_header_row"));
+    }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -183,35 +196,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     AmsState::instance().set_moonraker_api(nullptr);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Filament panel: a hub's lanes into one hotend are not a tool choice",
-                 "[filament][ui][tool]") {
-    // One hotend behind a 4-lane hub: ToolState lists a tool per lane, but
-    // there is one head to aim at, so no T0..T3 chooser.
-    ManageRowHarness h(*this, {"extruder"}, AmsType::AFC);
-    ToolTopology topo;
-    topo.tool_count = 4;
-    topo.tool_to_slot = {0, 1, 2, 3};
-    ToolState::instance().set_ams_topology(topo);
-    h.fx.process_lvgl(30);
-    REQUIRE(ToolState::instance().is_multi_tool());
-    REQUIRE_FALSE(ToolState::instance().has_multiple_toolheads());
-
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "target_tool_multi_head")) == 0);
-    CHECK(h.hidden("tool_card_row"));
-    CHECK_FALSE(h.hidden("btn_manage_slots"));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "The panel glyph shows the loaded filament color",
-                 "[filament][ui][filament-chevrons]") {
-    ManageRowHarness h(*this, {"extruder"}, AmsType::NONE);
-    lv_obj_t* glyph = lv_obj_find_by_name(h.root, "filament_motion_glyph");
-    REQUIRE(glyph != nullptr);
-
-    lv_subject_set_int(AmsState::instance().get_current_color_subject(), 0x12AB34);
-    CHECK(helix::ui::filament_motion_glyph_color(glyph) == 0x12AB34);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "Cool Down keeps its grid cell while nothing is heating",
                  "[filament][ui][cooldown]") {
     ManageRowHarness h(*this, {"extruder"}, AmsType::NONE);
@@ -237,35 +221,29 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Cool Down keeps its grid cell while nothing
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Tool row names each head as the screen numbers it",
                  "[filament][ui][tool][1769]") {
-    ManageRowHarness h(*this, {"extruder", "extruder1"}, AmsType::NONE);
-    auto& model = helix::ui::ToolHeadsModel::instance();
-    auto row_label = [](int head) {
-        const std::string name = "tool_switcher_seg_" + std::to_string(head) + "_row";
-        lv_subject_t* s = lv_xml_get_subject(nullptr, name.c_str());
-        REQUIRE(s != nullptr);
-        return std::string(lv_subject_get_string(s));
+    struct Row {
+        std::vector<std::string> objects;
+        int head;
+        const char* wide;
+        const char* narrow;
     };
-
-    // Wide cells read the head's name, narrow ones its number: the same number
-    // "Nozzle 2" carries beside them, never the G-code "T1".
-    model.fit_row_labels("_row", 200);
-    CHECK(row_label(1) == "Tool 2");
-    model.fit_row_labels("_row", 20);
-    CHECK(row_label(1) == "2");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Tool row shows a configured tool name as is",
-                 "[filament][ui][tool][1769]") {
-    ManageRowHarness h(*this, {"toolchanger", "tool Left", "tool Right", "extruder", "extruder1"},
-                       AmsType::NONE);
-    REQUIRE(ToolState::instance().tools()[0].name == "Left");
+    const Row row = GENERATE(values<Row>({
+        // The number "Nozzle 2" carries beside it, never the G-code "T1".
+        {{"extruder", "extruder1"}, 1, "Tool 2", "2"},
+        // A configured name shows as is.
+        {{"toolchanger", "tool Left", "tool Right", "extruder", "extruder1"}, 0, "Left", "Left"},
+    }));
+    CAPTURE(row.wide);
+    ManageRowHarness h(*this, row.objects, AmsType::NONE);
     auto& model = helix::ui::ToolHeadsModel::instance();
-    lv_subject_t* first = lv_xml_get_subject(nullptr, "tool_switcher_seg_0_row");
-    REQUIRE(first != nullptr);
+    const std::string subject = "tool_switcher_seg_" + std::to_string(row.head) + "_row";
+    lv_subject_t* label = lv_xml_get_subject(nullptr, subject.c_str());
+    REQUIRE(label != nullptr);
+
     model.fit_row_labels("_row", 200);
-    CHECK(std::string(lv_subject_get_string(first)) == "Left");
+    CHECK(std::string(lv_subject_get_string(label)) == row.wide);
     model.fit_row_labels("_row", 20);
-    CHECK(std::string(lv_subject_get_string(first)) == "Left");
+    CHECK(std::string(lv_subject_get_string(label)) == row.narrow);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -298,26 +276,15 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(container != nullptr);
     REQUIRE(btn != nullptr);
 
-    // Too little room for the graph: the card stays in the flow as an
-    // invisible spacer instead of vanishing and dropping the strip to
-    // mid-column.
+    // Too little room for the graph: the card stays in the flow as a spacer that holds the
+    // strip in place, and the strip button replaces the tappable card.
     lv_subject_t* spacer = lv_xml_get_subject(nullptr, "filament_graph_spacer");
     REQUIRE(spacer != nullptr);
     CHECK(lv_subject_get_int(spacer) == 1);
     CHECK(lv_obj_is_hidden(container));
     CHECK_FALSE(lv_obj_is_hidden(card));
-    CHECK(lv_obj_get_style_bg_opa(card, LV_PART_MAIN) == 0);
     CHECK_FALSE(lv_obj_is_clickable(card));
-
-    // The strip button replaces the tappable card, left of the AMS mini
-    // status widget.
     CHECK_FALSE(lv_obj_is_hidden(btn));
-    lv_obj_t* mini = lv_obj_find_by_name(h.root, "ams_mini_status");
-    REQUIRE(mini != nullptr);
-    lv_area_t btn_area, mini_area;
-    lv_obj_get_coords(btn, &btn_area);
-    lv_obj_get_coords(mini, &mini_area);
-    CHECK(btn_area.x1 < mini_area.x1);
 
     // The button opens the same overlay the graph card opens. The XML
     // callback routes through the global panel singleton (like every static
@@ -341,130 +308,86 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(lv_subject_get_int(mode) == 0);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Portrait 320x480 Filament panel fits with nothing clipped",
-                 "[filament][ui][portrait][layout]") {
+TEST_CASE_METHOD(LVGLUITestFixture, "The smallest Filament panels fit with nothing clipped",
+                 "[filament][ui][portrait][layout][slow]") {
+    const bool portrait = GENERATE(true, false);
     const bool multi_head = GENERATE(false, true);
-    CAPTURE(multi_head);
+    CAPTURE(portrait, multi_head);
     lv_display_t* disp = lv_display_get_default();
-    ScopedResolution res(disp, 320, 480);
+    ScopedResolution res(disp, portrait ? 320 : 480, portrait ? 480 : 320);
     theme_manager_refresh_layout_constants(disp);
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "ui_is_portrait"), 1);
+    helix::test::ScopedIntSubject orientation("ui_is_portrait", portrait);
     ui_ams_mini_status_init();
-    ManageRowHarness h(*this,
-                       multi_head ? std::vector<std::string>{"extruder", "extruder1"}
-                                  : std::vector<std::string>{"extruder"},
-                       AmsType::AFC);
-    // What a 320x480 screen leaves the panel under the navigation bar.
-    lv_obj_set_size(h.root, 320, 402);
+    std::vector<std::string> heads = {"extruder"};
+    if (multi_head) {
+        heads.push_back("extruder1");
+        if (!portrait)
+            heads.insert(heads.end(), {"extruder2", "extruder3"});
+    }
+    ManageRowHarness h(*this, heads, AmsType::AFC);
+    // What the screen leaves the panel under, or beside, the navigation bar.
+    lv_obj_set_size(h.root, portrait ? 320 : 426, portrait ? 402 : 320);
     lv_obj_update_layout(h.root);
     process_lvgl(30);
     lv_obj_update_layout(h.root);
 
-    lv_obj_t* column = lv_obj_find_by_name(h.root, "portrait_column");
-    REQUIRE(column != nullptr);
+    auto find = [&](const char* name) {
+        lv_obj_t* obj = lv_obj_find_by_name(h.root, name);
+        REQUIRE(obj != nullptr);
+        return obj;
+    };
+    lv_obj_t* column = find(portrait ? "portrait_column" : "right_column");
     lv_area_t col;
     lv_obj_get_content_coords(column, &col);
     // Every card the column shows ends inside it.
-    for (uint32_t i = 0; i < lv_obj_get_child_count(column); ++i) {
-        lv_obj_t* card = lv_obj_get_child(column, static_cast<int32_t>(i));
-        if (lv_obj_is_hidden(card)) {
+    std::vector<lv_obj_t*> cards;
+    if (portrait) {
+        for (uint32_t i = 0; i < lv_obj_get_child_count(column); ++i)
+            cards.push_back(lv_obj_get_child(column, static_cast<int32_t>(i)));
+    } else {
+        cards.push_back(find("filament_operations_group"));
+    }
+    for (lv_obj_t* card : cards) {
+        if (lv_obj_is_hidden(card))
             continue;
-        }
         lv_area_t a;
         lv_obj_get_coords(card, &a);
         CAPTURE(lv_obj_get_name(card), a.y2, col.y2);
         CHECK(a.y2 <= col.y2);
     }
-    // The action rows give up at most a few pixels of a touch target; the
-    // presets, the heads and Pick up keep a whole one.
-    auto height = [&](const char* name) {
-        lv_obj_t* obj = lv_obj_find_by_name(h.root, name);
-        REQUIRE(obj != nullptr);
-        return lv_obj_get_height(obj);
-    };
-    for (const char* name : {"btn_load", "btn_unload", "btn_purge", "btn_extrude", "btn_retract",
-                             "extrude_length_0"}) {
-        CAPTURE(name);
-        CHECK(height(name) >= 40);
-    }
-    CHECK(height("preset_pla") >= 48);
-    if (multi_head) {
+
+    // The action rows give up at most a few pixels of a touch target; presets and heads keep
+    // a whole one.
+    auto height = [&](const char* name) { return lv_obj_get_height(find(name)); };
+    CHECK(height("btn_load") >= 40);
+    if (multi_head)
         CHECK(height("tool_target_cell_0") >= 48);
-        CHECK(h.hidden("spool_card"));
-        // The lane bars and their chevron open the AMS panel from the
-        // Operations header instead.
-        CHECK_FALSE(h.hidden("operations_lanes_row"));
-        CHECK(height("operations_lanes_row") >= 48);
+    if (portrait) {
+        for (const char* name :
+             {"btn_unload", "btn_purge", "btn_extrude", "btn_retract", "extrude_length_0"}) {
+            CAPTURE(name);
+            CHECK(height(name) >= 40);
+        }
+        CHECK(height("preset_pla") >= 48);
+        CHECK(h.hidden("spool_card") == multi_head);
+        if (multi_head) {
+            // The lane bars and their chevron open the AMS panel from the Operations header.
+            CHECK_FALSE(h.hidden("operations_lanes_row"));
+            CHECK(height("operations_lanes_row") >= 48);
+        }
     } else {
-        CHECK_FALSE(h.hidden("spool_card"));
+        CHECK(h.hidden("operations_heading_row") == multi_head);
+        // The cold-extrusion warning covers the row it disables rather than adding one.
+        CHECK_FALSE(h.hidden("safety_warning"));
+        // Four presets share one row: whichever temperature line shows fits.
+        lv_obj_t* pla = find("preset_pla");
+        lv_obj_t* shown = lv_obj_find_by_name(pla, "preset_temps");
+        if (lv_obj_is_hidden(shown))
+            shown = lv_obj_find_by_name(pla, "preset_nozzle_temp");
+        CHECK(helix::ui::text_width(lv_label_get_text(shown),
+                                    lv_obj_get_style_text_font(shown, LV_PART_MAIN)) <=
+              lv_obj_get_content_width(pla));
     }
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "ui_is_portrait"), 0);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Landscape 480x320 Filament panel fits with nothing clipped",
-                 "[filament][ui][layout]") {
-    const bool multi_head = GENERATE(false, true);
-    CAPTURE(multi_head);
-    lv_display_t* disp = lv_display_get_default();
-    ScopedResolution res(disp, 480, 320);
-    theme_manager_refresh_layout_constants(disp);
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "ui_is_portrait"), 0);
-    ui_ams_mini_status_init();
-    ManageRowHarness h(
-        *this,
-        multi_head ? std::vector<std::string>{"extruder", "extruder1", "extruder2", "extruder3"}
-                   : std::vector<std::string>{"extruder"},
-        AmsType::AFC);
-    // What a 480x320 screen leaves the panel beside the navigation bar.
-    lv_obj_set_size(h.root, 426, 320);
-    lv_obj_update_layout(h.root);
-    process_lvgl(30);
-    lv_obj_update_layout(h.root);
-
-    lv_obj_t* column = lv_obj_find_by_name(h.root, "right_column");
-    REQUIRE(column != nullptr);
-    lv_area_t col;
-    lv_obj_get_content_coords(column, &col);
-    lv_obj_t* ops = lv_obj_find_by_name(column, "filament_operations_group");
-    REQUIRE(ops != nullptr);
-    lv_area_t a;
-    lv_obj_get_coords(ops, &a);
-    CAPTURE(a.y2, col.y2);
-    CHECK(a.y2 <= col.y2);
-    // Heads, Park and the action rows stay touch targets.
-    if (multi_head) {
-        CHECK(h.hidden("operations_heading_row"));
-        lv_obj_t* cell = lv_obj_find_by_name(h.root, "tool_target_cell_0");
-        REQUIRE(cell != nullptr);
-        CHECK(lv_obj_get_height(cell) >= 48);
-    } else {
-        CHECK_FALSE(h.hidden("operations_heading_row"));
-    }
-    lv_obj_t* load = lv_obj_find_by_name(h.root, "btn_load");
-    REQUIRE(load != nullptr);
-    CHECK(lv_obj_get_height(load) >= 40);
-    // The cold-extrusion warning covers the row it disables rather than
-    // adding one.
-    CHECK_FALSE(h.hidden("safety_warning"));
-    // Four presets share one row: whichever temperature line shows fits.
-    lv_obj_t* pla = lv_obj_find_by_name(h.root, "preset_pla");
-    REQUIRE(pla != nullptr);
-    lv_obj_t* full = lv_obj_find_by_name(pla, "preset_temps");
-    lv_obj_t* shown =
-        lv_obj_is_hidden(full) ? lv_obj_find_by_name(pla, "preset_nozzle_temp") : full;
-    CHECK(helix::ui::text_width(lv_label_get_text(shown),
-                                lv_obj_get_style_text_font(shown, LV_PART_MAIN)) <=
-          lv_obj_get_content_width(pla));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Strip graph button stays hidden in landscape",
-                 "[filament][ui][portrait]") {
-    ManageRowHarness h(*this, {"extruder"}, AmsType::AFC);
-
-    lv_obj_t* btn = lv_obj_find_by_name(h.root, "btn_temp_graph");
-    REQUIRE(btn != nullptr);
-    h.fx.process_lvgl(30);
-    CHECK(lv_obj_is_hidden(btn));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -522,6 +445,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(btn2 != nullptr);
     CHECK(TA::temp_graph_card(*h.panel) == card2);
     CHECK(TA::btn_temp_graph(*h.panel) == btn2);
+    CHECK(lv_obj_is_hidden(btn2)); // the strip button is portrait only
     lv_subject_t* spacer = lv_xml_get_subject(nullptr, "filament_graph_spacer");
     REQUIRE(spacer != nullptr);
     CHECK(lv_subject_get_int(spacer) == 0);

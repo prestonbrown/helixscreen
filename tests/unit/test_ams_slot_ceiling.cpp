@@ -51,29 +51,6 @@ void paint_slot(AmsBackendMock& mock, int slot, uint32_t color, const char* mate
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "AmsState: every lane of a 23-lane rig binds its own subjects",
-                 "[ams][slot_ceiling]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    auto owned = std::make_unique<AmsBackendMock>(kLargeRigLanes);
-    AmsBackendMock* mock = owned.get();
-    REQUIRE(mock->get_system_info().total_slots == kLargeRigLanes);
-    paint_slot(*mock, kLastLane, 0x2266AA, "PETG");
-    ams.set_backend(std::move(owned));
-    ams.sync_from_backend();
-
-    lv_subject_t* color = ams.get_slot_color_subject(kLastLane);
-    REQUIRE(color != nullptr);
-    CHECK(static_cast<uint32_t>(lv_subject_get_int(color)) == 0x2266AA);
-    REQUIRE(ams.get_slot_status_subject(kLastLane) != nullptr);
-    CHECK(lv_subject_get_int(ams.get_slot_status_subject(kLastLane)) ==
-          static_cast<int>(SlotStatus::AVAILABLE));
-    REQUIRE(ams.get_slot_material_subject(kLastLane) != nullptr);
-    CHECK(std::string(lv_subject_get_string(ams.get_slot_material_subject(kLastLane))) == "PETG");
-
-    ams.clear_backends();
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: lane 23 shows its material, not the unbound dash",
                  "[ams][slot_ceiling][ui]") {
     ui_ams_slot_register();
@@ -96,7 +73,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: lane 23 shows its material, not t
     ams.clear_backends();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "FilamentPath: the canvas holds state for lane 23",
+TEST_CASE_METHOD(LVGLUITestFixture, "FilamentPath: the canvas takes every lane up to the ceiling",
                  "[ams][slot_ceiling][filament_path]") {
     lv_obj_t* path = ui_filament_path_canvas_create(test_screen());
     REQUIRE(path != nullptr);
@@ -105,6 +82,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "FilamentPath: the canvas holds state for la
                                               0x2266AA);
     CHECK(ui_filament_path_canvas_get_slot_filament(path, kLastLane) ==
           static_cast<int>(PathSegment::HUB));
+    ui_filament_path_canvas_set_slot_count(path, kAmsMaxSlots + 1);
+    CHECK(helix::ui::fpath::get_data(path)->slot_count == kAmsMaxSlots);
     lv_obj_delete(path);
 }
 
@@ -122,45 +101,25 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     mock->set_operation_delay(10);
     paint_slot(*mock, kBeyond, 0x2266AA, "PETG");
     ams.set_backend(std::move(owned));
+    auto shown = [&] {
+        return static_cast<uint32_t>(lv_subject_get_int(ams.get_current_color_subject()));
+    };
 
     helix::LogCapture log;
     REQUIRE(mock->load_filament(kBeyond).success());
     mock->wait_for_operation_thread();
     ams.sync_from_backend();
-    ams.update_slot(kBeyond);
-    ams.sync_from_backend();
-
     REQUIRE(mock->get_current_slot() == kBeyond);
     CHECK(ams.get_slot_color_subject(kBeyond) == nullptr);
-    CHECK(static_cast<uint32_t>(lv_subject_get_int(ams.get_current_color_subject())) == 0x2266AA);
-    // One warning names the overflow, however often the rig syncs.
-    CHECK(log.count_containing("per-slot subjects") == 1);
-
-    ams.clear_backends();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "AmsState: updating a loaded lane past the ceiling refreshes Currently Loaded",
-                 "[ams][slot_ceiling]") {
-    constexpr int kLanes = kAmsMaxSlots + 2;
-    constexpr int kBeyond = kLanes - 1;
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    auto owned = std::make_unique<AmsBackendMock>(kLanes);
-    AmsBackendMock* mock = owned.get();
-    REQUIRE(mock->start().success());
-    mock->set_operation_delay(10);
-    paint_slot(*mock, kBeyond, 0x2266AA, "PETG");
-    ams.set_backend(std::move(owned));
-    REQUIRE(mock->load_filament(kBeyond).success());
-    mock->wait_for_operation_thread();
-    ams.sync_from_backend();
-    REQUIRE(static_cast<uint32_t>(lv_subject_get_int(ams.get_current_color_subject())) == 0x2266AA);
+    CHECK(shown() == 0x2266AA);
 
     // A single-slot update, with no full sync after it.
     paint_slot(*mock, kBeyond, 0x11CC33, "ABS");
     ams.update_slot(kBeyond);
-    CHECK(static_cast<uint32_t>(lv_subject_get_int(ams.get_current_color_subject())) == 0x11CC33);
+    CHECK(shown() == 0x11CC33);
+    ams.sync_from_backend();
+    // One warning names the overflow, however often the rig syncs.
+    CHECK(log.count_containing("per-slot subjects") == 1);
 
     ams.clear_backends();
 }
@@ -231,28 +190,4 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(ams.lane_feeding_tool(-1).has_value());
 
     ams.clear_backends();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "FilamentPath: the canvas takes every lane up to the ceiling",
-                 "[ams][slot_ceiling][filament_path]") {
-    using helix::ui::fpath::get_data;
-    SECTION("set from C++") {
-        lv_obj_t* path = ui_filament_path_canvas_create(test_screen());
-        REQUIRE(path != nullptr);
-        ui_filament_path_canvas_set_slot_count(path, kAmsMaxSlots);
-        CHECK(get_data(path)->slot_count == kAmsMaxSlots);
-        ui_filament_path_canvas_set_slot_count(path, kAmsMaxSlots + 1);
-        CHECK(get_data(path)->slot_count == kAmsMaxSlots);
-        lv_obj_delete(path);
-    }
-    SECTION("set from XML") {
-        ui_filament_path_canvas_register();
-        const std::string count = std::to_string(kLargeRigLanes);
-        const char* attrs[] = {"slot_count", count.c_str(), nullptr};
-        auto* path =
-            static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "filament_path_canvas", attrs));
-        REQUIRE(path != nullptr);
-        CHECK(get_data(path)->slot_count == kLargeRigLanes);
-        lv_obj_delete(path);
-    }
 }

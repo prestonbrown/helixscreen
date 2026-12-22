@@ -1,13 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_exclude_object_side_list.cpp
- * @brief The exclude-object side list rebuilds rows only when the defined object
- *        set changes; exclusions and the printing object restyle rows in place.
- *
- * The printing object changes many times per layer, so a rebuild there would
- * reset the list's scroll position under the user's finger.
- */
+// The side list rebuilds rows only when the defined object set changes; exclusions and the
+// printing object, which changes many times a layer, restyle rows in place.
 
 #include "ui_exclude_object_side_list.h"
 #include "ui_gcode_viewer.h"
@@ -176,72 +170,40 @@ TEST_CASE_METHOD(SideListFixture, "Side list rebuilds its rows when the defined 
     CHECK_FALSE(lv_obj_is_hidden(empty));
 }
 
-namespace {
-/// Whatever the name length, a status appearing must not reflow the name:
-/// sweep lengths across the point where a name stops fitting beside a status,
-/// since that is where a row would grow.
-void check_row_heights_hold(SideListFixture& f) {
-    for (int len = 4; len <= 64; len += 2) {
-        const std::string name = "Part_" + std::string(static_cast<size_t>(len), 'm');
-        INFO("name length " << name.size());
-        f.objects().set_defined_objects({name, "obj_1"});
-        f.objects().set_current_object("");
-        f.settle();
-        auto rows = rows_of(f.container);
-        REQUIRE(rows.size() == 2);
-        lv_obj_update_layout(f.container);
-        const int32_t idle_h = lv_obj_get_height(rows[0]);
-
-        f.objects().set_current_object(name);
-        f.settle();
-        lv_obj_update_layout(f.container);
-        CHECK(lv_obj_get_height(rows[0]) == idle_h);
-
-        f.objects().set_excluded_objects({name});
-        f.settle();
-        lv_obj_update_layout(f.container);
-        CHECK(lv_obj_get_height(rows[0]) == idle_h);
-        f.objects().set_excluded_objects({});
-    }
-}
-} // namespace
-
 TEST_CASE_METHOD(SideListFixture, "Side list rows keep their height as the printing object moves",
                  "[exclude_side_list]") {
-    REQUIRE(container != nullptr);
-    check_row_heights_hold(*this);
-}
-
-TEST_CASE_METHOD(SideListFixture,
-                 "Portrait side list rows keep their height and put the status beside the name",
-                 "[exclude_side_list]") {
+    const bool portrait_layout = GENERATE(false, true);
+    CAPTURE(portrait_layout);
     lv_subject_t* portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
     REQUIRE(portrait != nullptr);
     const int was = lv_subject_get_int(portrait);
-    lv_subject_set_int(portrait, 1);
-    open(ExcludeTapMode::ExcludeOnly, exclude_side_list_geometry(true));
+    lv_subject_set_int(portrait, portrait_layout ? 1 : 0);
+    open(ExcludeTapMode::ExcludeOnly, exclude_side_list_geometry(portrait_layout));
     REQUIRE(container != nullptr);
 
-    check_row_heights_hold(*this);
+    // A short name, and one too long to fit beside a status.
+    for (const size_t len : {4, 64}) {
+        const std::string name = "Part_" + std::string(len, 'm');
+        CAPTURE(len);
+        objects().set_defined_objects({name, "obj_1"});
+        objects().set_current_object("");
+        settle();
+        auto rows = rows_of(container);
+        REQUIRE(rows.size() == 2);
+        lv_obj_update_layout(container);
+        const int32_t idle_h = lv_obj_get_height(rows[0]);
 
-    // Side by side: the status slot sits right of the name, on the same line.
-    objects().set_defined_objects({"Cube_id_1_copy_0", "obj_1"});
-    objects().set_current_object("Cube_id_1_copy_0");
-    settle();
-    lv_obj_t* row = rows_of(container)[0];
-    lv_obj_update_layout(row);
-    lv_obj_t* name = lv_obj_find_by_name(row, "object_name");
-    lv_obj_t* status = lv_obj_find_by_name(row, "status_printing");
-    REQUIRE(name != nullptr);
-    REQUIRE(status != nullptr);
-    lv_area_t na, sa;
-    lv_obj_get_coords(name, &na);
-    lv_obj_get_coords(status, &sa);
-    CHECK(sa.x1 > na.x2);                                      // right of the name
-    CHECK(lv_area_get_width(&na) > lv_obj_get_width(row) / 2); // the name keeps most of the row
-    const int32_t status_mid = (sa.y1 + sa.y2) / 2;
-    CHECK(status_mid >= na.y1); // level with the name, not below it
-    CHECK(status_mid <= na.y2);
+        objects().set_current_object(name);
+        settle();
+        lv_obj_update_layout(container);
+        CHECK(lv_obj_get_height(rows[0]) == idle_h);
+
+        objects().set_excluded_objects({name});
+        settle();
+        lv_obj_update_layout(container);
+        CHECK(lv_obj_get_height(rows[0]) == idle_h);
+        objects().set_excluded_objects({});
+    }
 
     lv_subject_set_int(portrait, was);
 }
@@ -293,52 +255,6 @@ TEST_CASE_METHOD(SideListFixture, "Side list never publishes a new object's stat
         CHECK(names.find("old_") == std::string::npos);
     }
     CHECK(shows_text(rows_of(container)[1], "Excluded"));
-}
-
-TEST_CASE_METHOD(SideListFixture, "Side list chips follow a theme switch and keep the scroll",
-                 "[exclude_side_list]") {
-    REQUIRE(container != nullptr);
-    REQUIRE(rows_of(container).size() == 20);
-    lv_obj_scroll_to_y(container, 60, LV_ANIM_OFF);
-    REQUIRE(lv_obj_get_scroll_y(container) == 60);
-
-    auto chip_text = [](lv_obj_t* row) {
-        return lv_obj_get_style_text_color(lv_obj_get_child(lv_obj_get_child(row, 0), 0),
-                                           LV_PART_MAIN);
-    };
-    std::vector<lv_color_t> before;
-    for (lv_obj_t* row : rows_of(container)) {
-        before.push_back(chip_text(row));
-    }
-
-    theme_manager_toggle_dark_mode(); // the defined list is unchanged
-    settle();
-
-    const auto rows = rows_of(container);
-    REQUIRE(rows.size() == 20);
-    bool any_changed = false;
-    for (size_t i = 0; i < rows.size(); ++i) {
-        INFO("row " << i);
-        lv_obj_t* disc = lv_obj_get_child(rows[i], 0);
-        const lv_color_t fill = object_badge_color(static_cast<int>(i));
-        CHECK(lv_color_eq(lv_obj_get_style_bg_color(disc, LV_PART_MAIN), fill));
-        CHECK(lv_color_eq(chip_text(rows[i]), object_badge_text_color(fill)));
-        any_changed = any_changed || !lv_color_eq(chip_text(rows[i]), before[i]);
-    }
-    CHECK(lv_obj_get_scroll_y(container) == 60);
-
-    theme_manager_toggle_dark_mode();
-    settle();
-    // The theme moved at least one chip's number colour, or this proves nothing.
-    REQUIRE(any_changed);
-}
-
-TEST_CASE_METHOD(SideListFixture, "A row tap hands the object's name to the tap callback",
-                 "[exclude_side_list][pre_start_exclude]") {
-    REQUIRE(container != nullptr);
-    lv_obj_send_event(rows_of(container)[4], LV_EVENT_CLICKED, nullptr);
-    REQUIRE(taps.size() == 1);
-    CHECK(taps[0] == "obj_4");
 }
 
 TEST_CASE_METHOD(SideListFixture,

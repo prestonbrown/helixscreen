@@ -37,51 +37,31 @@
 
 #include "../catch_amalgamated.hpp"
 
-TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailCache marshals a bg-thread callback to the main thread",
+TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailCache delivers every callback on the main thread",
                  "[assets][cache][threading][960][1202]") {
     ThumbnailCache cache;
-
-    std::atomic<bool> fired{false};
-    std::atomic<bool> fired_before_drain{false};
-    std::thread::id cb_thread{};
-
     const std::thread::id main_id = std::this_thread::get_id();
     REQUIRE(helix::ui::is_main_thread());
 
-    std::thread worker([&] {
-        // Null api reaches the "No API available" error without touching HTTP,
-        // the filesystem or the processor pool.
-        cache.fetch(nullptr, "does/not/exist/thumb.png", nullptr,
-                    [&](const std::string& /*error*/) {
-                        cb_thread = std::this_thread::get_id();
-                        fired.store(true, std::memory_order_release);
-                    });
-    });
+    std::atomic<bool> fired{false};
+    std::thread::id cb_thread{};
+    // A null api reaches the error without HTTP, the filesystem or the processor pool.
+    const auto probe = [&] {
+        cache.fetch(nullptr, "does/not/exist/thumb.png", nullptr, [&](const std::string&) {
+            cb_thread = std::this_thread::get_id();
+            fired.store(true);
+        });
+    };
+
+    std::thread worker(probe);
     worker.join();
-
-    // The whole point: the worker has finished and the callback must NOT have
-    // run on it. Without the boundary wrapper this is already true here, and
-    // cb_thread is the worker's id.
-    fired_before_drain.store(fired.load(std::memory_order_acquire));
-    CHECK_FALSE(fired_before_drain.load());
-
+    CHECK_FALSE(fired.load()); // not on the worker
     helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(fired.load(std::memory_order_acquire));
+    REQUIRE(fired.load());
     CHECK(cb_thread == main_id);
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailCache still delivers synchronously on the main thread",
-                 "[assets][cache][threading][960][1202]") {
-    // Marshalling unconditionally would push every cache hit a tick later.
-    // run_on_main() runs inline when already on the main thread precisely so
-    // this stays true; if that regresses, thumbnails start applying a frame
-    // late everywhere and nothing else would catch it.
-    ThumbnailCache cache;
-
-    bool fired = false;
-    cache.fetch(nullptr, "does/not/exist/thumb.png", nullptr,
-                [&](const std::string& /*error*/) { fired = true; });
-
-    CHECK(fired); // before any drain
+    // A main-thread caller is answered inline: a cache hit must not slip a frame.
+    fired.store(false);
+    probe();
+    CHECK(fired.load());
 }

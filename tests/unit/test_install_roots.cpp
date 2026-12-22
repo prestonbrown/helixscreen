@@ -54,34 +54,38 @@ bool is_state_root(const std::string& root) {
 
 } // namespace
 
-TEST_CASE("every platform's install root is searchable", "[install-roots][manifest]") {
+TEST_CASE("every root the platform manifest names is one the app looks in",
+          "[install-roots][manifest]") {
     const json manifest = load_manifest();
+    const auto platforms = manifest.find("platforms");
+    REQUIRE(platforms != manifest.end());
 
-    for (auto it = manifest["platforms"].begin(); it != manifest["platforms"].end(); ++it) {
+    for (auto it = platforms->begin(); it != platforms->end(); ++it) {
         const json& storage = it.value()["storage"];
-        const std::string root = storage.value("root", "");
+        CAPTURE(it.key());
 
-        // A discovered root is resolved at runtime and has nothing fixed to list.
-        if (root.empty() || root[0] != '/')
-            continue;
-
-        INFO("platform " << it.key() << " installs at " << root);
-        REQUIRE(searchable(root));
-    }
-}
-
-TEST_CASE("firmware-conditional install roots are searchable too", "[install-roots][manifest]") {
-    const json manifest = load_manifest();
-
-    for (auto it = manifest["platforms"].begin(); it != manifest["platforms"].end(); ++it) {
-        const json& storage = it.value()["storage"];
+        // A relocated platform leaves devices at previous_root until each is migrated. A
+        // discovered root is resolved at runtime and has nothing fixed to list.
+        for (const char* key : {"root", "previous_root"}) {
+            const std::string root = storage.value(key, "");
+            if (root.empty() || root[0] != '/')
+                continue;
+            CAPTURE(key, root);
+            CHECK(searchable(root));
+        }
+        for (const char* key : {"state_root", "previous_state_root"}) {
+            const std::string root = storage.value(key, "");
+            if (root.empty() || root[0] != '/')
+                continue;
+            CAPTURE(key, root);
+            CHECK(is_state_root(root));
+        }
         if (!storage.contains("root_by_firmware"))
             continue;
-
         for (auto fw = storage["root_by_firmware"].begin(); fw != storage["root_by_firmware"].end();
              ++fw) {
-            // Values may describe a conditional ("X if that dir exists, else Y"),
-            // so pull out every absolute path that names an install tree.
+            // Values may describe a conditional ("X if that dir exists, else Y"), so pull
+            // out every absolute path that names an install tree.
             const std::string value = fw.value().get<std::string>();
             size_t pos = 0;
             while ((pos = value.find('/', pos)) != std::string::npos) {
@@ -90,84 +94,24 @@ TEST_CASE("firmware-conditional install roots are searchable too", "[install-roo
                 pos = (end == std::string::npos) ? value.size() : end;
                 if (candidate.size() > 12 &&
                     candidate.rfind("/helixscreen") == candidate.size() - 12) {
-                    INFO("platform " << it.key() << " firmware " << fw.key() << " -> "
-                                     << candidate);
-                    REQUIRE(searchable(candidate));
+                    CAPTURE(fw.key(), candidate);
+                    CHECK(searchable(candidate));
                 }
             }
         }
     }
-}
 
-TEST_CASE("the searchable roots hold no duplicates", "[install-roots]") {
-    std::vector<std::string> roots(std::begin(helix::kInstallRoots),
-                                   std::end(helix::kInstallRoots));
-    std::vector<std::string> sorted = roots;
-    std::sort(sorted.begin(), sorted.end());
-    REQUIRE(std::adjacent_find(sorted.begin(), sorted.end()) == sorted.end());
-
-    for (const char* home : helix::kHomeInstallRoots) {
-        INFO("home root " << home);
-        REQUIRE_FALSE(searchable(home));
-    }
-}
-
-TEST_CASE("a superseded root stays searchable", "[install-roots][manifest]") {
-    // A platform that has relocated leaves devices behind at the old path until
-    // each one is migrated. Dropping it from the list is a device whose logs and
-    // crash reports cannot be recovered from a debug bundle.
-    const json manifest = load_manifest();
-
-    for (auto it = manifest["platforms"].begin(); it != manifest["platforms"].end(); ++it) {
-        const json& storage = it.value()["storage"];
-        const std::string previous = storage.value("previous_root", "");
-        if (previous.empty() || previous[0] != '/')
-            continue;
-
-        INFO("platform " << it.key() << " was installed at " << previous);
-        REQUIRE(searchable(previous));
-    }
-}
-
-TEST_CASE("every declared state root is one the app looks in", "[install-roots][manifest]") {
-    const json manifest = load_manifest();
-
-    for (auto it = manifest["platforms"].begin(); it != manifest["platforms"].end(); ++it) {
-        const json& storage = it.value()["storage"];
-        for (const char* key : {"state_root", "previous_state_root"}) {
-            const std::string root = storage.value(key, "");
-            if (root.empty() || root[0] != '/')
-                continue;
-
-            INFO("platform " << it.key() << " keeps " << key << " at " << root);
-            REQUIRE(is_state_root(root));
-        }
-    }
-}
-
-TEST_CASE("state on the gcodes-shared partition hides behind a dot-entry",
-          "[install-roots][manifest]") {
-    // The AD5M symlinks its whole /data partition into Moonraker's gcodes
-    // root, so anything this manifest puts there is an entry in the
-    // print-file picker unless its top directory is a dot-entry, which the
-    // listing skips. The property is the dotted first segment and everything
-    // living under it, not the spelling of any path.
-    const json manifest = load_manifest();
-    const auto platforms = manifest.find("platforms");
-    REQUIRE(platforms != manifest.end());
+    // The AD5M symlinks its whole /data partition into Moonraker's gcodes root, so anything
+    // put there shows in the print-file picker unless its top directory is a dot-entry.
     const auto ad5m = platforms->find("ad5m");
     REQUIRE(ad5m != platforms->end());
     const json& storage = ad5m->at("storage");
-
     const std::string state_root = storage.value("state_root", "");
     const size_t last_slash = state_root.find_last_of('/');
     INFO("ad5m state_root " << state_root);
     REQUIRE(last_slash != std::string::npos);
-    REQUIRE(state_root[last_slash + 1] == '.');
-
-    const std::string cache_dir = storage.value("cache_dir", "");
-    INFO("ad5m cache_dir " << cache_dir);
-    REQUIRE(cache_dir.rfind(state_root + "/", 0) == 0);
+    CHECK(state_root[last_slash + 1] == '.');
+    CHECK(storage.value("cache_dir", "").rfind(state_root + "/", 0) == 0);
 
     for (auto it = storage.at("log_file_by_firmware").begin();
          it != storage.at("log_file_by_firmware").end(); ++it) {
@@ -177,6 +121,6 @@ TEST_CASE("state on the gcodes-shared partition hides behind a dot-entry",
         if (log_path.rfind("/data/", 0) != 0)
             continue; // firmware variants may log outside the shared partition
         INFO("ad5m log (" << it.key() << ") " << log_path);
-        REQUIRE(log_path.rfind(state_root + "/", 0) == 0);
+        CHECK(log_path.rfind(state_root + "/", 0) == 0);
     }
 }

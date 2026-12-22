@@ -10,14 +10,10 @@
  * carry the last complete snapshot: not a half-written one, and not none.
  */
 
+#include "crash_test_fixture.h"
 #include "system/crash_handler.h"
 
-#include <chrono>
 #include <csignal>
-#include <filesystem>
-#include <string>
-#include <sys/wait.h>
-#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -26,56 +22,23 @@
 
 namespace {
 
-namespace fs = std::filesystem;
-
 /// A resident size no real process has while running this test's child.
 constexpr long kMarkerRssKb = 0x5a5a5a;
-
-class HeapSnapshotFixture {
-  public:
-    HeapSnapshotFixture() {
-        temp_dir_ = fs::temp_directory_path() /
-                    ("helix_crash_heap_" +
-                     std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-        fs::create_directories(temp_dir_);
-        crash_path_ = (temp_dir_ / "crash.txt").string();
-    }
-    ~HeapSnapshotFixture() {
-        std::error_code ec;
-        fs::remove_all(temp_dir_, ec);
-    }
-
-    [[nodiscard]] std::string crash_path() const {
-        return crash_path_;
-    }
-
-  private:
-    fs::path temp_dir_;
-    std::string crash_path_;
-};
 
 } // namespace
 
 TEST_CASE_METHOD(
-    HeapSnapshotFixture,
+    CrashTestFixture,
     "Crash: a crash in the middle of a refresh records the last complete heap snapshot",
     "[telemetry][crash][heap_snapshot][subprocess]") {
-    pid_t pid = fork();
-
-    if (pid == 0) {
+    const int status = run_child([this] {
         crash_handler::install(crash_path());
         crash_handler::refresh_heap_snapshot();
         // The next refresh, stopped after one field of its storage.
         crash_handler::detail::open_heap_snapshot_update().rss_kb = kMarkerRssKb;
         raise(SIGABRT);
-        _exit(99);
-    }
-    REQUIRE(pid > 0);
-
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    REQUIRE(WIFEXITED(status));
-    REQUIRE(WEXITSTATUS(status) == 128 + SIGABRT);
+    });
+    require_crash_exit(status, SIGABRT);
 
     auto result = crash_handler::read_crash_file(crash_path());
     REQUIRE(result.contains("heap_rss_kb"));
@@ -86,12 +49,10 @@ TEST_CASE_METHOD(
 
 // A crash on one thread does not stop the main loop on another. Once the crash
 // has started to read the snapshot, a refresh must leave it alone.
-TEST_CASE_METHOD(HeapSnapshotFixture,
+TEST_CASE_METHOD(CrashTestFixture,
                  "Crash: no refresh replaces the heap snapshot a crash has started to read",
                  "[telemetry][crash][heap_snapshot][subprocess]") {
-    pid_t pid = fork();
-
-    if (pid == 0) {
+    const int status = run_child([this] {
         crash_handler::install(crash_path());
         auto& slot = crash_handler::detail::open_heap_snapshot_update();
         slot.ts_ms = 1234;
@@ -100,14 +61,8 @@ TEST_CASE_METHOD(HeapSnapshotFixture,
         crash_handler::detail::hold_heap_snapshot();
         crash_handler::refresh_heap_snapshot();
         raise(SIGABRT);
-        _exit(99);
-    }
-    REQUIRE(pid > 0);
-
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    REQUIRE(WIFEXITED(status));
-    REQUIRE(WEXITSTATUS(status) == 128 + SIGABRT);
+    });
+    require_crash_exit(status, SIGABRT);
 
     auto result = crash_handler::read_crash_file(crash_path());
     REQUIRE(result.contains("heap_rss_kb"));

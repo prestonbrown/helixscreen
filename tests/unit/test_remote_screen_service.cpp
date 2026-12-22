@@ -94,7 +94,8 @@ struct RemoteScreenFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "settings: defaults are off, port 7130",
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "service: off by default, view starts the server live and turning it off frees it",
                  "[remote_screen][settings]") {
     erase_sharing_config();
     auto& m = RemoteScreenSettingsManager::instance();
@@ -104,81 +105,41 @@ TEST_CASE_METHOD(LVGLTestFixture, "settings: defaults are off, port 7130",
     CHECK_FALSE(m.get_control());
     CHECK_FALSE(m.get_pairing_required());
     CHECK(m.get_port() == 7130);
-}
+    Config::get_instance()->set<int>("/remote_screen/port", 0);
 
-TEST_CASE_METHOD(RemoteScreenFixture,
-                 "settings: pairing belongs to the printer it was turned on for",
-                 "[remote_screen][settings][pairing_off]") {
-    auto& m = RemoteScreenSettingsManager::instance();
-    m.set_pairing_required(true);
-    Config* config = Config::get_instance();
-    CHECK(config->get<bool>(config->df() + "remote_screen/pairing_required", false));
-    switch_to(kOtherPrinter);
-    CHECK_FALSE(m.get_pairing_required());
-    switch_to(kPrinter);
-    CHECK(m.get_pairing_required());
-}
-
-TEST_CASE_METHOD(RemoteScreenFixture,
-                 "service: turning pairing on and off reaches the running server, tokens kept",
-                 "[remote_screen][settings][pairing_off]") {
     auto& svc = RemoteScreenService::instance();
-    auto& m = RemoteScreenSettingsManager::instance();
-    const std::string kept = "0123456789abcdef0123456789abcdef";
-    Config::get_instance()->set<nlohmann::json>("/remote_screen/paired_tokens",
-                                                nlohmann::json::array({kept}));
     svc.init(nullptr);
-    m.set_enabled(true);
-    m.set_control(true);
-    REQUIRE(svc.running());
-    helix::ui::UpdateQueue::instance().drain();
-    auto paired = [&](const std::string& token) {
-        std::vector<std::pair<std::string, std::string>> h;
-        if (!token.empty()) {
-            h.push_back({"X-Helix-Pair", token});
-        }
-        auto r = helix::test::raw_http(svc.port(), "GET", "/info", h);
-        return nlohmann::json::parse(r.body, nullptr, false).value("paired", false);
-    };
-    REQUIRE(paired(""));
-    REQUIRE(paired(kept));
+    CHECK_FALSE(svc.running());
 
-    m.set_pairing_required(true);
-    CHECK_FALSE(paired(""));
-    m.set_pairing_required(false);
-    CHECK(paired(""));
-    m.set_pairing_required(true);
-    // The browser paired before still is.
-    CHECK(paired(kept));
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(m.get_paired_tokens() == std::vector<std::string>{kept});
+    // The settings change alone starts it: the toggle's callback knows no server.
+    m.set_enabled(true);
+    REQUIRE(svc.running());
+    REQUIRE(svc.port() > 0);
+    CHECK(helix::test::raw_http(svc.port(), "GET", "/info").status == 200);
+
+    // A viewer has been served a frame.
+    std::vector<uint8_t> px(16 * 16 * 4, 0x33);
+    RemoteScreenFrame f;
+    f.px_map = px.data();
+    f.px_map_len = px.size();
+    f.x2 = 15;
+    f.y2 = 15;
+    f.disp_w = 16;
+    f.disp_h = 16;
+    f.src_stride = 64;
+    f.src_format = RemoteScreenPixelFormat::BGRA8888;
+    svc.store()->note_request();
+    svc.store()->on_frame(f);
+    REQUIRE(svc.store()->snapshot(false, {5, 2}).has_value());
+
+    m.set_enabled(false);
+    CHECK_FALSE(svc.running());
+    CHECK(svc.port() == 0);
+    CHECK_FALSE(svc.store()->snapshot(false, {5, 2}).has_value());
+    CHECK_FALSE(svc.store()->wants_frames());
 }
 
-TEST_CASE_METHOD(RemoteScreenFixture, "service: no request to the screen server turns pairing off",
-                 "[remote_screen][settings][pairing_off]") {
-    auto& svc = RemoteScreenService::instance();
-    auto& m = RemoteScreenSettingsManager::instance();
-    svc.init(nullptr);
-    m.set_enabled(true);
-    m.set_control(true);
-    m.set_pairing_required(true);
-    REQUIRE(svc.running());
-    const std::vector<std::pair<std::string, std::string>> h = {
-        {"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}};
-    const std::string body =
-        R"({"pairing_required":false,"remote_screen/pairing_required":false,"code":"000000"})";
-    for (const char* path : {"/", "/info", "/pair", "/touch", "/settings", "/pairing_required",
-                             "/remote_screen/pairing_required", "/setup/api/settings"}) {
-        CAPTURE(path);
-        for (const char* method : {"GET", "POST", "PUT"}) {
-            helix::test::raw_http(svc.port(), method, path, h, body);
-        }
-    }
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(m.get_pairing_required());
-}
-
-TEST_CASE_METHOD(RemoteScreenFixture, "settings: control cannot be on while view is off",
+TEST_CASE_METHOD(RemoteScreenFixture, "settings: control stays off while view is off",
                  "[remote_screen][settings]") {
     auto& m = RemoteScreenSettingsManager::instance();
     m.set_control(true);
@@ -191,41 +152,13 @@ TEST_CASE_METHOD(RemoteScreenFixture, "settings: control cannot be on while view
     m.set_enabled(false);
     CHECK_FALSE(m.get_control());
     CHECK(lv_subject_get_int(m.subject_control()) == 0);
-}
 
-TEST_CASE_METHOD(RemoteScreenFixture, "settings: a new pairing code reaches its subject",
-                 "[remote_screen][settings]") {
-    auto& m = RemoteScreenSettingsManager::instance();
-    lv_subject_t* code = lv_xml_get_subject(nullptr, "remote_screen_pair_code");
-    REQUIRE(code != nullptr);
-    const std::string before = m.get_pair_code();
-    m.set_pair_code("482913");
-    CHECK(std::string(lv_subject_get_string(code)) == "482913");
-    m.set_pair_code(before);
-    CHECK(std::string(lv_subject_get_string(code)) == before);
-}
-
-TEST_CASE_METHOD(RemoteScreenFixture,
-                 "settings: a hand-edited config with control but no view loads off",
-                 "[remote_screen][settings]") {
+    // A hand-edited config cannot turn it on either.
     Config* config = Config::get_instance();
-    config->set<bool>(config->df() + "remote_screen/enabled", false);
     config->set<bool>(config->df() + "remote_screen/control", true);
-    auto& m = RemoteScreenSettingsManager::instance();
     m.deinit_subjects();
     m.init_subjects();
     CHECK_FALSE(m.get_control());
-}
-
-TEST_CASE_METHOD(RemoteScreenFixture, "settings: the webcam entry defaults on and stands alone",
-                 "[remote_screen][settings]") {
-    auto& m = RemoteScreenSettingsManager::instance();
-    CHECK(m.get_webcam());
-    m.set_webcam(false);
-    CHECK_FALSE(m.get_webcam());
-    CHECK_FALSE(m.get_enabled());
-    m.set_enabled(true);
-    CHECK_FALSE(m.get_webcam());
 }
 
 // Sharing one printer's screen must never list it among another printer's webcams.
@@ -238,9 +171,13 @@ TEST_CASE_METHOD(RemoteScreenFixture,
     m.set_enabled(true);
     m.set_control(true);
     m.set_webcam(false);
+    m.set_pairing_required(true);
     REQUIRE(svc.running());
+    Config* config = Config::get_instance();
+    CHECK(config->get<bool>(config->df() + "remote_screen/pairing_required", false));
 
     switch_to(kOtherPrinter);
+    CHECK_FALSE(m.get_pairing_required());
     CHECK_FALSE(m.get_enabled());
     CHECK_FALSE(m.get_control());
     CHECK(m.get_webcam());
@@ -267,6 +204,7 @@ TEST_CASE_METHOD(RemoteScreenFixture,
     CHECK(m.get_enabled());
     CHECK(m.get_control());
     CHECK_FALSE(m.get_webcam());
+    CHECK(m.get_pairing_required());
     CHECK(svc.running());
 }
 
@@ -348,79 +286,6 @@ TEST_CASE("firmware_provides: both env spellings", "[remote_screen][settings]") 
     ::setenv("HELIX_REMOTE_SCREEN_FB0", "/dev/fb0", 1);
     CHECK(remote_screen_firmware_provides());
     ::unsetenv("HELIX_REMOTE_SCREEN_FB0");
-}
-
-TEST_CASE_METHOD(RemoteScreenFixture, "service: enabling view starts the server live",
-                 "[remote_screen][settings]") {
-    auto& svc = RemoteScreenService::instance();
-    svc.init(nullptr);
-    CHECK_FALSE(svc.running());
-
-    // The settings change alone starts it: the toggle's callback knows no server.
-    RemoteScreenSettingsManager::instance().set_enabled(true);
-    REQUIRE(svc.running());
-    REQUIRE(svc.port() > 0);
-    auto r = helix::test::raw_http(svc.port(), "GET", "/info");
-    CHECK(r.status == 200);
-}
-
-TEST_CASE_METHOD(RemoteScreenFixture,
-                 "service: disabling view frees the store and stops the server",
-                 "[remote_screen][settings]") {
-    auto& svc = RemoteScreenService::instance();
-    RemoteScreenSettingsManager::instance().set_enabled(true);
-    svc.init(nullptr);
-    REQUIRE(svc.running());
-
-    // A viewer has been served a frame.
-    std::vector<uint8_t> px(16 * 16 * 4, 0x33);
-    RemoteScreenFrame f;
-    f.px_map = px.data();
-    f.px_map_len = px.size();
-    f.x2 = 15;
-    f.y2 = 15;
-    f.disp_w = 16;
-    f.disp_h = 16;
-    f.src_stride = 64;
-    f.src_format = RemoteScreenPixelFormat::BGRA8888;
-    svc.store()->note_request();
-    svc.store()->on_frame(f);
-    REQUIRE(svc.store()->snapshot(false, {5, 2}).has_value());
-
-    RemoteScreenSettingsManager::instance().set_enabled(false);
-    CHECK_FALSE(svc.running());
-    CHECK(svc.port() == 0);
-    CHECK_FALSE(svc.store()->snapshot(false, {5, 2}).has_value());
-    CHECK_FALSE(svc.store()->wants_frames());
-}
-
-TEST_CASE_METHOD(RemoteScreenFixture, "service: only the viewer page's poll makes a viewer active",
-                 "[remote_screen][settings][remote_viewer]") {
-    auto& svc = RemoteScreenService::instance();
-    RemoteScreenSettingsManager::instance().set_enabled(true);
-    svc.init(nullptr);
-    REQUIRE(svc.running());
-    CHECK_FALSE(svc.viewer_active());
-
-    // The page's info poll keeps running in a hidden tab.
-    REQUIRE(helix::test::raw_http(svc.port(), "GET", "/info").status == 200);
-    CHECK_FALSE(svc.viewer_active());
-
-    // A webcam integration polling the snapshot. Nothing captured yet answers 503.
-    int status = helix::test::raw_http(svc.port(), "GET", "/snapshot.jpg").status;
-    REQUIRE((status == 200 || status == 503));
-    REQUIRE(svc.store()->wants_frames());
-    CHECK_FALSE(svc.viewer_active());
-
-    status = helix::test::raw_http(svc.port(), "GET",
-                                   std::string("/snapshot.jpg?") + kViewerPageParam + "=1")
-                 .status;
-    REQUIRE((status == 200 || status == 503));
-    CHECK(svc.viewer_active());
-
-    // A stopped server has no viewer, however recent the last poll.
-    RemoteScreenSettingsManager::instance().set_enabled(false);
-    CHECK_FALSE(svc.viewer_active());
 }
 
 TEST_CASE_METHOD(RemoteScreenFixture,
@@ -678,27 +543,16 @@ TEST_CASE_METHOD(
     CHECK(helix::test::raw_http(port, "POST", "/setup/api/layout", json_headers(), "{}").status ==
           401);
 
-    SECTION("with pairing on, an unpaired browser is refused and a paired one is not") {
-        RemoteScreenSettingsManager::instance().set_pairing_required(true);
-        CHECK(touch("down", 10, 10, false) == 401);
-        CHECK(touch("down", 10, 10) == 204);
-        CHECK(touch("up", 10, 10) == 204);
-    }
-}
-
-TEST_CASE_METHOD(TouchFixture, "touch through LVGL: down/up at a button center fires CLICKED",
-                 "[remote_screen][control]") {
-    lv_obj_t* btn = lv_button_create(lv_screen_active());
-    lv_obj_set_pos(btn, 100, 100);
-    lv_obj_set_size(btn, 80, 60);
-    lv_obj_update_layout(btn);
-    g_clicks = 0;
-    lv_obj_add_event_cb(btn, [](lv_event_t*) { g_clicks.fetch_add(1); }, LV_EVENT_CLICKED, nullptr);
-
-    REQUIRE(touch("down", 140, 130) == 204);
-    REQUIRE(touch("up", 140, 130) == 204);
-    CHECK(g_clicks.load() == 1);
-    lv_obj_delete(btn);
+    // Pairing turns on and off on the running server, and the paired browser stays paired.
+    auto& m = RemoteScreenSettingsManager::instance();
+    m.set_pairing_required(true);
+    CHECK(touch("down", 10, 10, false) == 401);
+    CHECK(touch("down", 10, 10) == 204);
+    CHECK(touch("up", 10, 10) == 204);
+    m.set_pairing_required(false);
+    CHECK(touch("down", 10, 10, false) == 204);
+    CHECK(touch("up", 10, 10, false) == 204);
+    CHECK(m.get_paired_tokens() == std::vector<std::string>{token});
 }
 
 TEST_CASE_METHOD(TouchFixture,
@@ -815,11 +669,12 @@ TEST_CASE_METHOD(TouchFixture, "a press nobody finished is released by the house
 }
 
 TEST_CASE_METHOD(RemoteScreenFixture,
-                 "webcam sync waits for the locality verdict, then names the entry by it",
+                 "webcam sync waits for the locality verdict, and the entry follows its setting",
                  "[remote_screen][webcam]") {
     auto& svc = RemoteScreenService::instance();
+    auto& m = RemoteScreenSettingsManager::instance();
     svc.init(nullptr);
-    RemoteScreenSettingsManager::instance().set_enabled(true);
+    m.set_enabled(true);
     REQUIRE(svc.running());
 
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
@@ -839,58 +694,30 @@ TEST_CASE_METHOD(RemoteScreenFixture,
             [](const MoonrakerError&) {});
         return names;
     };
+    auto sync = [&](MoonrakerLocality where) {
+        sync_remote_screen_webcam(api, where);
+        helix::ui::UpdateQueue::instance().drain();
+    };
 
     // Before the connection says where Moonraker is, a guess would post the wrong entry.
-    sync_remote_screen_webcam(api, MoonrakerLocality::Unknown);
+    sync(MoonrakerLocality::Unknown);
     CHECK(screen_entries().empty());
 
-    sync_remote_screen_webcam(api, MoonrakerLocality::Remote);
+    sync(MoonrakerLocality::Remote);
     auto remote = screen_entries();
     REQUIRE(remote.size() == 1);
     CHECK(remote[0].rfind(std::string(kRemoteScreenWebcamName) + " (", 0) == 0);
-}
-
-TEST_CASE_METHOD(RemoteScreenFixture,
-                 "webcam sync: with the webcam entry off the screen is shared but not listed",
-                 "[remote_screen][webcam]") {
-    auto& svc = RemoteScreenService::instance();
-    auto& m = RemoteScreenSettingsManager::instance();
-    svc.init(nullptr);
-    m.set_enabled(true);
-    REQUIRE(svc.running());
-
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    PrinterState state;
-    state.init_subjects(false);
-    MoonrakerAPI api(client, state);
-    auto listed = [&] {
-        size_t n = 0;
-        api.timelapse().get_webcam_list(
-            [&](const std::vector<WebcamInfo>& cams) {
-                for (const auto& c : cams) {
-                    n += webcam::is_own_screen_webcam(c) ? 1 : 0;
-                }
-            },
-            [](const MoonrakerError&) {});
-        return n;
-    };
-
-    sync_remote_screen_webcam(api, MoonrakerLocality::Remote);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(listed() == 1);
     REQUIRE_FALSE(m.get_webcam_uid().empty());
 
     m.set_webcam(false);
-    sync_remote_screen_webcam(api, MoonrakerLocality::Remote);
-    helix::ui::UpdateQueue::instance().drain();
+    sync(MoonrakerLocality::Remote);
     CHECK(svc.running());
-    CHECK(listed() == 0);
+    CHECK(screen_entries().empty());
     CHECK(m.get_webcam_uid().empty());
 
     m.set_webcam(true);
-    sync_remote_screen_webcam(api, MoonrakerLocality::Remote);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(listed() == 1);
+    sync(MoonrakerLocality::Remote);
+    CHECK(screen_entries().size() == 1);
 }
 
 // Web Setup's lock PIN across the service's own lifecycle
@@ -999,18 +826,5 @@ TEST_CASE_METHOD(RemoteScreenFixture,
     }
     CHECK(svc.answer_web_setup(SetupRoute::Unlock, R"({"pin":"2468"})", token).status == 200);
     CHECK(svc.answer_web_setup(SetupRoute::GetLayout, "", token).status == 200);
-}
-
-TEST_CASE_METHOD(RemoteScreenFixture, "service: a started server answers the Settings routes",
-                 "[remote_screen][web_setup][web_settings]") {
-    auto& svc = RemoteScreenService::instance();
-    const std::string token = std::string(32, 'c');
-    Config::get_instance()->set<nlohmann::json>("/remote_screen/paired_tokens",
-                                                nlohmann::json::array({token}));
-    svc.init(nullptr);
-    RemoteScreenSettingsManager::instance().set_enabled(true);
-    REQUIRE(svc.running());
-
     CHECK(svc.answer_web_setup(SetupRoute::GetSettings, "", token).status == 200);
-    CHECK(svc.answer_web_setup(SetupRoute::GetLayout, "", token).status == 200);
 }

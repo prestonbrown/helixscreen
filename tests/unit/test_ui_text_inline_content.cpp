@@ -20,14 +20,14 @@
 // `<text_muted>Some string</text_muted>` in ui_xml/ would silently render blank
 // and nothing in the engine suite would notice.
 //
-// These two tests pin both halves of that forwarding contract:
+// The first case pins both halves of that forwarding contract:
 //   - text=            : the literal reaches lv_label_set_text()
 //   - translation_tag= : the SYNTHESIZED TAG is stored on the label, not merely
 //                        applied as a literal. With no pack registered lv_tr()
 //                        falls back to the tag string itself, so the two are
 //                        indistinguishable by reading the text -- proving it
 //                        takes a real pack and a language switch under a built
-//                        tree, which is what the second test does.
+//                        tree.
 
 #include "../test_fixtures.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
@@ -49,49 +49,27 @@ lv_obj_t* create_and_find(XMLTestFixture& fx, const char* comp_name, const char*
     return lv_obj_find_by_name(root, child_name);
 }
 
-} // namespace
-
-TEST_CASE_METHOD(XMLTestFixture, "text_muted forwards inline text down to its label",
-                 "[xml][inline_text][ui_text]") {
-    const char* xml = R"(<component>
-  <view extends="lv_obj" width="300" height="300">
-    <text_muted name="msg">Hello world</text_muted>
-  </view>
-</component>)";
-    lv_obj_t* msg = create_and_find(*this, "it_semantic", xml, "msg");
-    REQUIRE(msg != nullptr);
-    CHECK(lv_streq(lv_label_get_text(msg), "Hello world"));
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "text_muted forwards the synthesized translation tag, not just the literal",
-                 "[xml][inline_text][ui_text][translation]") {
-    // Pack lifetime note: LVGLTestFixture calls lv_init_safe() once via
-    // std::call_once (tests/lvgl_test_fixture.cpp) and is never torn down with
-    // lv_deinit() between test cases -- LVGL, and any dynamic translation pack
-    // registered into it, persists for the lifetime of the whole test binary.
-    // LVGL's translation module has no "remove one pack" API (see
-    // include/translation_loader.h) and lv_translation_deinit() nukes every
-    // registered pack process-wide, which would be unsafe to call here since
-    // other tests may load the real app translation catalog. So this pack is
-    // deliberately left registered rather than partially/unsafely torn down.
-    // That's safe: lv_translation_get() walks packs most-recently-added
-    // first, so it only intercepts lookups for the exact tag below, and the
-    // tag is a deliberately mangled nonsense string, not a near-miss of a real
-    // catalog entry -- a real key differing only by case (e.g. "Print speed"
-    // vs. the catalog's "Print Speed") would still pass today because
-    // lv_streq()/expat comparisons are case-sensitive, but that's isolation by
-    // accident: a future catalog addition matching this test's exact case
-    // would silently shadow real UI strings for the rest of the run.
+// Registers a pack holding one English key and its German text, and selects "en". The
+// pack stays registered for the life of the binary: LVGL cannot remove one pack.
+void add_probe_pack(const char* key, const char* german) {
     lv_translation_pack_t* pack = lv_translation_add_dynamic();
     REQUIRE(pack != nullptr);
     lv_translation_add_language(pack, "en");
     lv_translation_add_language(pack, "de");
-    lv_translation_tag_dsc_t* tag = lv_translation_add_tag(pack, "Zz inline i18n probe zZ");
+    lv_translation_tag_dsc_t* tag = lv_translation_add_tag(pack, key);
     REQUIRE(tag != nullptr);
-    lv_translation_set_tag_translation(pack, tag, 0, "Zz inline i18n probe zZ");
-    lv_translation_set_tag_translation(pack, tag, 1, "Zz fake Deutsch probe zZ");
+    lv_translation_set_tag_translation(pack, tag, 0, key);
+    lv_translation_set_tag_translation(pack, tag, 1, german);
     lv_translation_set_language("en");
+}
+
+} // namespace
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "text_muted forwards the synthesized translation tag, not just the literal",
+                 "[xml][inline_text][ui_text][translation]") {
+    // The key is mangled nonsense, so the leftover pack shadows no catalog string.
+    add_probe_pack("Zz inline i18n probe zZ", "Zz fake Deutsch probe zZ");
 
     const char* xml = R"(<component>
   <view extends="lv_obj" width="300" height="300">
@@ -108,27 +86,15 @@ TEST_CASE_METHOD(XMLTestFixture,
     process_lvgl(50);
     CHECK(lv_streq(lv_label_get_text(msg), "Zz fake Deutsch probe zZ"));
 
-    // Restore the global language selection so it doesn't bleed into
-    // whatever test runs next in this process (packs themselves are left
-    // registered -- see note above).
     lv_translation_set_language("en");
 }
 
 // A literal text= with no translation_tag= is its own tag (the engine implies
 // it), so it must reach ui_text_apply() and ui_button's apply the same way the
-// inline form does. Same pack-lifetime caveat as the test above.
+// inline form does.
 TEST_CASE_METHOD(XMLTestFixture, "a literal text attribute with no tag is translated",
                  "[xml][ui_text][translation]") {
-    const char* probe = "Zz implied i18n probe zZ";
-    lv_translation_pack_t* pack = lv_translation_add_dynamic();
-    REQUIRE(pack != nullptr);
-    lv_translation_add_language(pack, "en");
-    lv_translation_add_language(pack, "de");
-    lv_translation_tag_dsc_t* tag = lv_translation_add_tag(pack, probe);
-    REQUIRE(tag != nullptr);
-    lv_translation_set_tag_translation(pack, tag, 0, probe);
-    lv_translation_set_tag_translation(pack, tag, 1, "Zz implied Deutsch zZ");
-    lv_translation_set_language("en");
+    add_probe_pack("Zz implied i18n probe zZ", "Zz implied Deutsch zZ");
 
     const char* xml = R"(<component>
   <view extends="lv_obj" width="300" height="300">
@@ -165,15 +131,7 @@ TEST_CASE_METHOD(XMLTestFixture, "a literal text attribute with no tag is transl
 // rejects keeps its text even when some pack happens to carry it as a key.
 TEST_CASE_METHOD(XMLTestFixture, "a non-key literal implies no translation tag",
                  "[xml][ui_text][translation][implied_tags]") {
-    lv_translation_pack_t* pack = lv_translation_add_dynamic();
-    REQUIRE(pack != nullptr);
-    lv_translation_add_language(pack, "en");
-    lv_translation_add_language(pack, "de");
-    lv_translation_tag_dsc_t* tag = lv_translation_add_tag(pack, "-7.25");
-    REQUIRE(tag != nullptr);
-    lv_translation_set_tag_translation(pack, tag, 0, "-7.25");
-    lv_translation_set_tag_translation(pack, tag, 1, "Zz non-key leaked zZ");
-    lv_translation_set_language("en");
+    add_probe_pack("-7.25", "Zz non-key leaked zZ");
 
     const char* xml = R"(<component>
   <view extends="lv_obj" width="300" height="300">

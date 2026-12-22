@@ -40,67 +40,29 @@ PanelWidgetConfig load_panel(const std::string& panel_id, const nlohmann::json& 
 
 } // namespace
 
-TEST_CASE_METHOD(HelixTestFixture, "home_light_button_keys: a configured button reads its key",
+TEST_CASE_METHOD(HelixTestFixture, "home_light_button_keys: the key of each placed button",
                  "[led][light_button]") {
-    auto pc = load_panel("t_lb_keys",
-                         nlohmann::json::array({entry("led", true, {{"led", "neopixel a"}})}));
-    CHECK(home_light_button_keys(pc, "all") == std::vector<std::string>{"neopixel a"});
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "home_light_button_keys: an unconfigured button reads pending",
-                 "[led][light_button]") {
-    auto pc = load_panel("t_lb_pending", nlohmann::json::array({entry("led", true)}));
-    CHECK(home_light_button_keys(pc, "all") == std::vector<std::string>{"all"});
-    CHECK(home_light_button_keys(pc, "") == std::vector<std::string>{""});
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "home_light_button_keys: an unplaced button does not count",
-                 "[led][light_button]") {
-    auto pc = load_panel("t_lb_unplaced", nlohmann::json::array({entry("led", false)}));
-    CHECK(home_light_button_keys(pc, "all").empty());
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "adopt_pending_light_button: fills unset buttons once",
-                 "[led][light_button]") {
-    auto* cfg = Config::get_instance();
-    auto pc = load_panel("t_lb_adopt", nlohmann::json::array({entry("led", true)}));
-    cfg->set(cfg->df() + led::kLightButtonPendingPath, std::string("neopixel a"));
-
-    CHECK(adopt_pending_light_button(*cfg, pc));
-    CHECK(pc.get_widget_config("led")["led"] == "neopixel a");
-    CHECK(cfg->try_get_json(cfg->df() + led::kLightButtonPendingPath)->is_null());
-    CHECK_FALSE(adopt_pending_light_button(*cfg, pc));
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "adopt_pending_light_button: never overwrites a choice",
-                 "[led][light_button]") {
-    auto* cfg = Config::get_instance();
-    auto pc = load_panel("t_lb_keep",
-                         nlohmann::json::array({entry("led", true, {{"led", "neopixel b"}})}));
-    cfg->set(cfg->df() + led::kLightButtonPendingPath, std::string("all"));
-    CHECK_FALSE(adopt_pending_light_button(*cfg, pc));
-    CHECK(pc.get_widget_config("led")["led"] == "neopixel b");
+    struct Row {
+        const char* panel;
+        nlohmann::json button;
+        const char* pending;
+        std::vector<std::string> keys;
+    };
+    const Row rows[] = {
+        {"t_lb_keys", entry("led", true, {{"led", "neopixel a"}}), "all", {"neopixel a"}},
+        {"t_lb_pending", entry("led", true), "all", {"all"}},
+        {"t_lb_pending_none", entry("led", true), "", {""}},
+        {"t_lb_unplaced", entry("led", false), "all", {}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.panel);
+        auto pc = load_panel(row.panel, nlohmann::json::array({row.button}));
+        CHECK(home_light_button_keys(pc, row.pending) == row.keys);
+    }
 }
 
 TEST_CASE_METHOD(HelixTestFixture,
-                 "adopt_pending_light_button: clears pending even with no light buttons on "
-                 "the home layout",
-                 "[led][light_button]") {
-    auto* cfg = Config::get_instance();
-    auto pc = load_panel("t_lb_nobuttons", nlohmann::json::array({}));
-    cfg->set(cfg->df() + led::kLightButtonPendingPath, std::string("neopixel a"));
-
-    CHECK_FALSE(adopt_pending_light_button(*cfg, pc));
-    CHECK(cfg->try_get_json(cfg->df() + led::kLightButtonPendingPath)->is_null());
-
-    // A button added after the pass sees no pending value left to adopt, so it
-    // reads as the chamber-light default, not the stale staged value.
-    auto pc2 = load_panel("t_lb_nobuttons", nlohmann::json::array({entry("led", true)}));
-    CHECK(home_light_button_keys(pc2, "") == std::vector<std::string>{""});
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "adopt_pending_light_button: two placed buttons, only the unset one adopts",
+                 "adopt_pending_light_button: fills unset buttons once, never a chosen one",
                  "[led][light_button]") {
     auto* cfg = Config::get_instance();
     nlohmann::json second = entry("led:1", true, {{"led", "neopixel b"}});
@@ -110,6 +72,14 @@ TEST_CASE_METHOD(HelixTestFixture,
 
     cfg->set(cfg->df() + led::kLightButtonPendingPath, std::string("neopixel a"));
     CHECK(adopt_pending_light_button(*cfg, pc));
+    CHECK(pc.get_widget_config("led")["led"] == "neopixel a");
+    CHECK(pc.get_widget_config("led:1")["led"] == "neopixel b");
+    CHECK(cfg->try_get_json(cfg->df() + led::kLightButtonPendingPath)->is_null());
+    CHECK_FALSE(adopt_pending_light_button(*cfg, pc));
+
+    // With every button chosen, a staged selection changes nothing.
+    cfg->set(cfg->df() + led::kLightButtonPendingPath, std::string("all"));
+    CHECK_FALSE(adopt_pending_light_button(*cfg, pc));
     CHECK(pc.get_widget_config("led")["led"] == "neopixel a");
     CHECK(pc.get_widget_config("led:1")["led"] == "neopixel b");
 }

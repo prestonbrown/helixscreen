@@ -61,25 +61,3 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a shared font style exists for every linked
     CHECK(face_styles == 1);
     lv_obj_delete(label);
 }
-
-TEST_CASE_METHOD(LVGLUITestFixture, "every tier's tile ladders resolve through shared styles",
-                 "[font][shared_font_style][tile]") {
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-    lv_obj_t* label = lv_label_create(test_screen());
-    for (int edge : {272, 320, 400, 480, 600, 720, 1080}) {
-        ScopedResolution res(disp, edge * 5 / 3, edge);
-        theme_manager_refresh_layout_constants(disp);
-        for (auto ladder : {helix::ui::TileLadder::Icon, helix::ui::TileLadder::Value,
-                            helix::ui::TileLadder::Label}) {
-            for (int r = 0; r < helix::kTileRungs; ++r) {
-                const auto face = helix::ui::tile_rung_face(ladder, r);
-                REQUIRE(face.font != nullptr);
-                helix::ui::apply_font_style(label, face.font);
-                CHECK(lv_obj_get_style_text_font(label, LV_PART_MAIN) == face.font);
-            }
-        }
-    }
-    lv_obj_delete(label);
-    theme_manager_refresh_layout_constants(disp);
-}

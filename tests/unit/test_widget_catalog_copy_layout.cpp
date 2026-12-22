@@ -193,18 +193,6 @@ TEST_CASE_METHOD(CopyLayoutFixture, "copy layout confirm imports and notifies",
     CHECK(WidgetCatalogOverlay::active_root() == nullptr);
 }
 
-TEST_CASE_METHOD(CopyLayoutFixture, "copy layout cancel leaves the layout alone",
-                 "[widget_catalog][copy_layout]") {
-    set_locality(true);
-    client_.mock_db_set(home_layout::kNamespace, home_layout::kKey, published_layout());
-
-    tap_copy();
-    answer_modal("btn_secondary");
-
-    CHECK(seats() == edited_);
-    CHECK(rebuilds_ == 0);
-}
-
 TEST_CASE_METHOD(CopyLayoutFixture,
                  "copy layout with nothing published: no modal, layout unchanged",
                  "[widget_catalog][copy_layout]") {
@@ -238,6 +226,8 @@ TEST_CASE_METHOD(CopyLayoutFixture, "copy layout ignores a second tap while the 
     REQUIRE(dialog != nullptr);
     answer_modal("btn_secondary");
     CHECK(ModalStack::instance().top_dialog() == nullptr);
+    CHECK(seats() == edited_);
+    CHECK(rebuilds_ == 0);
 
     // The flag cleared with the reply: a later tap fetches again.
     tap_copy();

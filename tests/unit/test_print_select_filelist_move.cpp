@@ -87,8 +87,7 @@ TEST_CASE_METHOD(PrintSelectFilelistFixture, "A move out of the gcodes root refr
     REQUIRE_FALSE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
 }
 
-TEST_CASE_METHOD(PrintSelectFilelistFixture,
-                 "A move confined to foreign roots does not re-fetch the listing",
+TEST_CASE_METHOD(PrintSelectFilelistFixture, "Foreign-root filelist frames leave the listing alone",
                  "[print_select][filelist][1575]") {
     PlantedGcode file("filelist_move_foreign.gcode");
     REQUIRE(file.on_disk());
@@ -97,75 +96,38 @@ TEST_CASE_METHOD(PrintSelectFilelistFixture,
     REQUIRE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
     REQUIRE(file.remove_from_disk());
 
+    // A move within the config root, and an upload or delete there (no source_item). The
+    // cached list keeps naming the removed file, which is the price of filtering.
     fire(PrintSelectFilelistFixture::move_frame("config", "config"));
-    // No refresh: the cached list still names a file the directory no longer
-    // has, which is the price of filtering — one the config-root storm makes
-    // worth paying.
     REQUIRE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
-
-    // The callback is live, not silently dead: the same panel, with no
-    // further refresh_files(true), still refreshes when a frame names gcodes.
-    fire(PrintSelectFilelistFixture::move_frame("config", "gcodes"));
-    REQUIRE_FALSE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
-}
-
-TEST_CASE_METHOD(PrintSelectFilelistFixture,
-                 "A foreign-root frame without source_item does not re-fetch the listing",
-                 "[print_select][filelist][1575]") {
-    PlantedGcode file("filelist_move_nosrc.gcode");
-    REQUIRE(file.on_disk());
-    panel_->refresh_files(true);
-    drain();
-    REQUIRE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
-    REQUIRE(file.remove_from_disk());
-
-    // Uploads, creates and deletes carry no source_item at all; one of those
-    // shaped like a foreign-root item must not refresh.
     fire(PrintSelectFilelistFixture::move_frame("config", nullptr));
     REQUIRE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
 
+    // The callback is live: a frame naming gcodes still refreshes.
     fire(PrintSelectFilelistFixture::move_frame("config", "gcodes"));
     REQUIRE_FALSE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
 }
 
 // Payload shapes the parse must survive before the filter can run
 
-TEST_CASE_METHOD(PrintSelectFilelistFixture, "A filelist frame with null fields reaches the filter",
-                 "[print_select][filelist][1575]") {
-    PlantedGcode file("filelist_null_fields.gcode");
-    REQUIRE(file.on_disk());
-    panel_->refresh_files(true);
-    drain();
-    REQUIRE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
-    REQUIRE(file.remove_from_disk());
-
-    // Moonraker declares these fields as strings, but a JSON null is legal on
-    // the wire and nlohmann's value(key, default) returns the default only for
-    // an ABSENT key - a present null goes through get<std::string>() and
-    // throws. The client catches per callback, so the throw would cost the
-    // panel the whole frame and leave the listing stale.
-    fire(frame(json{{"action", nullptr},
-                    {"item", {{"root", nullptr}, {"path", nullptr}}},
-                    {"source_item", {{"root", nullptr}, {"path", nullptr}}}}));
-
-    // An item root that parses to empty is the fail-safe case: refresh rather
-    // than trust a payload shape we do not recognise.
-    REQUIRE_FALSE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
-}
-
+// A JSON null is legal where Moonraker declares a string, and reading a field off a payload
+// that is not an object throws. Either would cost the panel the frame, so both refresh.
 TEST_CASE_METHOD(PrintSelectFilelistFixture,
-                 "A filelist frame whose payload is not an object reaches the filter",
+                 "A filelist frame with null fields or payload still refreshes",
                  "[print_select][filelist][1575]") {
-    PlantedGcode file("filelist_scalar_payload.gcode");
-    REQUIRE(file.on_disk());
-    panel_->refresh_files(true);
-    drain();
-    REQUIRE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
-    REQUIRE(file.remove_from_disk());
+    const json nulls{{"action", nullptr},
+                     {"item", {{"root", nullptr}, {"path", nullptr}}},
+                     {"source_item", {{"root", nullptr}, {"path", nullptr}}}};
+    for (const json& payload : {nulls, json(nullptr)}) {
+        CAPTURE(payload.dump());
+        PlantedGcode file("filelist_odd_frame.gcode");
+        REQUIRE(file.on_disk());
+        panel_->refresh_files(true);
+        drain();
+        REQUIRE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
+        REQUIRE(file.remove_from_disk());
 
-    // params[0] is an object on every frame Moonraker documents; reading
-    // fields off one that is not throws before the filter ever runs.
-    fire(frame(json(nullptr)));
-
-    REQUIRE_FALSE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
+        fire(frame(payload));
+        REQUIRE_FALSE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
+    }
 }

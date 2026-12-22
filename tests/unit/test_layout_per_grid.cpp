@@ -7,18 +7,10 @@
 // different track count per scale (1080x2400 is 12x24 unscaled, 8x18 at 125%,
 // 6x14 at 158%). Restoring a config onto other hardware moves it too.
 //
-// Before this, a layout carried no record of the grid it meant, and
-// populate_widgets() wrote its computed positions straight back over the saved
-// entries. So the first populate on a different grid replaced the user's
-// arrangement with that grid's clamped-and-auto-placed fallback, permanently -
-// switching back did not bring it back, because there was nothing left to come
-// back to. Spans were already protected from exactly this (#1216, "a property
-// of the current screen, not of the user's layout"); positions were not.
-//
 // The layout is keyed by grid signature. The active grid's arrangement sits
 // where readers expect it, so every existing reader is unchanged; the others are
-// parked alongside it. These tests pin the property that makes it worth doing:
-// an arrangement survives a round trip through another grid untouched.
+// parked alongside it. An arrangement survives a round trip through
+// another grid untouched.
 
 #include "../test_helpers/config_dir_guard.h"
 #include "config.h"
@@ -104,6 +96,8 @@ TEST_CASE_METHOD(PerGridFixture,
 
     PanelWidgetConfig cfg("home", config);
     cfg.load();
+    // A rebuild on the grid already active changes nothing.
+    cfg.switch_to_grid(6, 14);
     REQUIRE(cfg.grid_signature() == "6x14");
     REQUIRE(pos_of(cfg, "printer_image") == std::pair<int, int>{0, 0});
     REQUIRE(pos_of(cfg, "print_status") == std::pair<int, int>{0, 6});
@@ -131,6 +125,14 @@ TEST_CASE_METHOD(PerGridFixture,
     // And the 12x24 edit is still there on its own grid.
     cfg.switch_to_grid(12, 24);
     CHECK(pos_of(cfg, "printer_image") == std::pair<int, int>{8, 20});
+
+    // The parked grids outlive the process.
+    PanelWidgetConfig reloaded("home", config);
+    reloaded.load();
+    CHECK(reloaded.grid_signature() == "12x24");
+    CHECK(pos_of(reloaded, "printer_image") == std::pair<int, int>{8, 20});
+    reloaded.switch_to_grid(6, 14);
+    CHECK(pos_of(reloaded, "printer_image") == std::pair<int, int>{0, 0});
 }
 
 TEST_CASE_METHOD(PerGridFixture,
@@ -182,46 +184,4 @@ TEST_CASE_METHOD(PerGridFixture,
     cfg.switch_to_grid(12, 24);
     CHECK(cfg.grid_signature() == "12x24");
     CHECK(pos_of(cfg, "printer_image") == std::pair<int, int>{2, 4});
-}
-
-TEST_CASE_METHOD(PerGridFixture, "per-grid layout: switching to the active grid is a no-op",
-                 "[layout][per_grid]") {
-    // populate_widgets() runs on every rebuild, so the common case by far is
-    // "already on this grid". It must not churn storage or reseat anything.
-    write_and_init({widget("printer_image", 0, 0, 4, 4)}, json{{"grid", "6x14"}});
-
-    PanelWidgetConfig cfg("home", config);
-    cfg.load();
-    cfg.switch_to_grid(6, 14);
-
-    CHECK(cfg.grid_signature() == "6x14");
-    CHECK(pos_of(cfg, "printer_image") == std::pair<int, int>{0, 0});
-}
-
-TEST_CASE_METHOD(PerGridFixture, "per-grid layout: a parked arrangement survives reload from disk",
-                 "[layout][per_grid]") {
-    // The parked grids are only worth anything if they outlive the process. A
-    // fresh PanelWidgetConfig over the same Config must see them.
-    write_and_init({widget("printer_image", 0, 0, 4, 4)}, json{{"grid", "6x14"}});
-
-    {
-        PanelWidgetConfig cfg("home", config);
-        cfg.load();
-        cfg.switch_to_grid(12, 24);
-        for (auto& e : cfg.mutable_entries()) {
-            if (e.id == "printer_image") {
-                e.col = 6;
-                e.row = 10;
-            }
-        }
-        cfg.save();
-    }
-
-    PanelWidgetConfig reloaded("home", config);
-    reloaded.load();
-    CHECK(reloaded.grid_signature() == "12x24");
-    CHECK(pos_of(reloaded, "printer_image") == std::pair<int, int>{6, 10});
-
-    reloaded.switch_to_grid(6, 14);
-    CHECK(pos_of(reloaded, "printer_image") == std::pair<int, int>{0, 0});
 }

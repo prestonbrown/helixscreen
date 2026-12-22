@@ -44,7 +44,7 @@ PrintEndLatch running_latch(PrintLatchInput& in) {
 
 } // namespace
 
-TEST_CASE("a print that ends while running latches its end",
+TEST_CASE("a print that ends while running latches its end and the progress it reached",
           "[screensaver][screensaver_print_latch]") {
     const ClockPrintPhase end =
         GENERATE(ClockPrintPhase::COMPLETE, ClockPrintPhase::FAILED, ClockPrintPhase::CANCELLED);
@@ -52,9 +52,10 @@ TEST_CASE("a print that ends while running latches its end",
     PrintEndLatch latch = running_latch(in);
     CHECK(latch.latched() == ClockPrintPhase::NONE);
 
-    in.host.phase = end;
+    in.host = {end, -1, 0};
     CHECK(after(latch, in, 16) == end);
     CHECK(latch.latched() == end);
+    CHECK(latch.latched_progress_pct() == 64);
     CHECK(idle_minutes(latch, in, 9) == end);
 }
 
@@ -83,23 +84,37 @@ TEST_CASE("an end the latch never saw running reads as no print",
 
 TEST_CASE("input after the end acknowledges it, input before does not",
           "[screensaver][screensaver_print_latch]") {
-    PrintLatchInput in;
-    PrintEndLatch latch = running_latch(in);
-    in.host.phase = ClockPrintPhase::COMPLETE;
-    after(latch, in, 16);
-    // Five idle minutes since the end, ten since the last input: the input came before it.
-    idle_minutes(latch, in, 5);
-    REQUIRE(latch.latched() == ClockPrintPhase::COMPLETE);
+    struct Row {
+        const char* name;
+        uint32_t end_ms;
+        int idle_min;
+        uint32_t advance_ms;
+        uint32_t inactive_ms;
+    };
+    const Row rows[] = {
+        // Five idle minutes since the end, ten since the last input: the input came before it.
+        {"a touch after minutes idle", 16, 5, 1000, 0},
+        {"a touch moments after the end", 250, 0, 250, 150},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        PrintLatchInput in;
+        PrintEndLatch latch = running_latch(in);
+        in.host.phase = ClockPrintPhase::COMPLETE;
+        after(latch, in, row.end_ms);
+        idle_minutes(latch, in, row.idle_min);
+        REQUIRE(latch.latched() == ClockPrintPhase::COMPLETE);
 
-    // A touch: the display has been idle for less time than the end has been latched.
-    in.inactive_ms = 0;
-    CHECK(after(latch, in, 1000) == ClockPrintPhase::NONE);
-    CHECK(latch.latched() == ClockPrintPhase::NONE);
-    // The printer still reports complete: it stays acknowledged.
-    CHECK(idle_minutes(latch, in, 30) == ClockPrintPhase::NONE);
+        in.now_ms += row.advance_ms;
+        in.inactive_ms = row.inactive_ms;
+        CHECK(latch.step(in) == ClockPrintPhase::NONE);
+        CHECK(latch.latched() == ClockPrintPhase::NONE);
+        // The printer still reports complete: it stays acknowledged.
+        CHECK(idle_minutes(latch, in, 30) == ClockPrintPhase::NONE);
+    }
 }
 
-TEST_CASE("a new print, a reconnect and a printer going idle clear the latch",
+TEST_CASE("a new print, a reconnect, a printer going idle and reset clear the latch",
           "[screensaver][screensaver_print_latch]") {
     PrintLatchInput in;
     PrintEndLatch latch = running_latch(in);
@@ -128,34 +143,18 @@ TEST_CASE("a new print, a reconnect and a printer going idle clear the latch",
         in.host.phase = ClockPrintPhase::FAILED;
         CHECK(after(latch, in, 16) == ClockPrintPhase::NONE);
     }
+    SECTION("reset") {
+        latch.reset();
+        CHECK(latch.latched() == ClockPrintPhase::NONE);
+        CHECK(after(latch, in, 16) == ClockPrintPhase::NONE);
+    }
 }
 
-TEST_CASE("a touch moments after the end acknowledges it",
+TEST_CASE("an end nobody acknowledges lets go after the hold, across the clock wrapping",
           "[screensaver][screensaver_print_latch]") {
     PrintLatchInput in;
     PrintEndLatch latch = running_latch(in);
-    in.host.phase = ClockPrintPhase::COMPLETE;
-    after(latch, in, 250);
-    REQUIRE(latch.latched() == ClockPrintPhase::COMPLETE);
-    // Touched 100 ms later; the next step comes another 150 ms on.
-    in.now_ms += 250;
-    in.inactive_ms = 150;
-    CHECK(latch.step(in) == ClockPrintPhase::NONE);
-}
-
-TEST_CASE("an end keeps the progress the print reached", "[screensaver][screensaver_print_latch]") {
-    PrintLatchInput in;
-    PrintEndLatch latch = running_latch(in);
-    in.host = {ClockPrintPhase::CANCELLED, -1, 0};
-    after(latch, in, 16);
-    CHECK(latch.latched() == ClockPrintPhase::CANCELLED);
-    CHECK(latch.latched_progress_pct() == 64);
-}
-
-TEST_CASE("an end nobody acknowledges lets go after the hold",
-          "[screensaver][screensaver_print_latch]") {
-    PrintLatchInput in;
-    PrintEndLatch latch = running_latch(in);
+    in.now_ms = UINT32_MAX - 60000;
     in.host.phase = ClockPrintPhase::COMPLETE;
     after(latch, in, 16);
     // The printer keeps reporting complete throughout, as Klipper does until the next print.
@@ -163,28 +162,6 @@ TEST_CASE("an end nobody acknowledges lets go after the hold",
     CHECK(after(latch, in, 1) == ClockPrintPhase::NONE);
     CHECK(latch.latched() == ClockPrintPhase::NONE);
     CHECK(idle_minutes(latch, in, 60) == ClockPrintPhase::NONE);
-}
-
-TEST_CASE("the hold survives the millisecond clock wrapping",
-          "[screensaver][screensaver_print_latch]") {
-    PrintLatchInput in;
-    PrintEndLatch latch = running_latch(in);
-    in.now_ms = UINT32_MAX - 60000;
-    in.host.phase = ClockPrintPhase::COMPLETE;
-    latch.step(in);
-    REQUIRE(latch.latched() == ClockPrintPhase::COMPLETE);
-    CHECK(idle_minutes(latch, in, 9) == ClockPrintPhase::COMPLETE);
-    CHECK(idle_minutes(latch, in, 1) == ClockPrintPhase::NONE);
-}
-
-TEST_CASE("reset forgets the latch and what it saw", "[screensaver][screensaver_print_latch]") {
-    PrintLatchInput in;
-    PrintEndLatch latch = running_latch(in);
-    in.host.phase = ClockPrintPhase::COMPLETE;
-    after(latch, in, 16);
-    latch.reset();
-    CHECK(latch.latched() == ClockPrintPhase::NONE);
-    CHECK(after(latch, in, 16) == ClockPrintPhase::NONE);
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER

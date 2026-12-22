@@ -44,6 +44,25 @@ void capture_label_tasks(lv_event_t* e) {
     out->push_back({dsc->text ? dsc->text : "", dsc->text_local, dsc->color});
 }
 
+/// The label tasks of one full redraw of @p pad.
+std::vector<LabelTaskInfo> draw_label_tasks(lv_obj_t* pad) {
+    std::vector<LabelTaskInfo> tasks;
+    // LV_EVENT_DRAW_TASK_ADDED is sent only for objects carrying this flag
+    // (lv_draw.c gates on it), and no widget sets it by default.
+    lv_obj_set_send_draw_task_events(pad, true);
+    lv_obj_add_event_cb(pad, capture_label_tasks, LV_EVENT_DRAW_TASK_ADDED, &tasks);
+    // Some displays in this suite are created without a flush callback, so a
+    // refresh of one never completes. Give this one a callback that reports the
+    // flush done, matching test_label_scroll_motion.cpp's helper.
+    lv_display_t* display = lv_obj_get_display(pad);
+    lv_display_set_flush_cb(
+        display, [](lv_display_t* d, const lv_area_t*, uint8_t*) { lv_display_flush_ready(d); });
+    lv_obj_invalidate(pad);
+    lv_refr_now(display);
+    lv_obj_remove_event_cb_with_user_data(pad, capture_label_tasks, &tasks);
+    return tasks;
+}
+
 } // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture, "ui_jog_pad_set_enabled toggles LV_STATE_DISABLED",
@@ -78,22 +97,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Jog pad label draw tasks own their text", "[j
     lv_obj_set_size(pad, 200, 200);
     ui_jog_pad_set_mode(pad, helix::JogMode::Coarse);
 
-    std::vector<LabelTaskInfo> tasks;
-    // LV_EVENT_DRAW_TASK_ADDED is sent only for objects carrying this flag
-    // (lv_draw.c gates on it), and no widget sets it by default.
-    lv_obj_set_send_draw_task_events(pad, true);
-    lv_obj_add_event_cb(pad, capture_label_tasks, LV_EVENT_DRAW_TASK_ADDED, &tasks);
-
-    // Some displays in this suite are created without a flush callback, so a
-    // refresh of one never completes. Give this one a callback that reports the
-    // flush done, matching test_label_scroll_motion.cpp's helper.
-    lv_display_t* display = lv_obj_get_display(pad);
-    lv_display_set_flush_cb(
-        display, [](lv_display_t* d, const lv_area_t*, uint8_t*) { lv_display_flush_ready(d); });
-    lv_obj_invalidate(pad);
-    lv_refr_now(display);
-
-    lv_obj_remove_event_cb_with_user_data(pad, capture_label_tasks, &tasks);
+    const std::vector<LabelTaskInfo> tasks = draw_label_tasks(pad);
 
     // The draw callback must actually have run. Without this the rest of the
     // assertions pass vacuously on an empty vector.
@@ -131,15 +135,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Jog pad distance labels read on their own r
     lv_obj_set_size(pad, 200, 200);
     ui_jog_pad_set_mode(pad, helix::JogMode::Coarse);
 
-    std::vector<LabelTaskInfo> tasks;
-    lv_obj_set_send_draw_task_events(pad, true);
-    lv_obj_add_event_cb(pad, capture_label_tasks, LV_EVENT_DRAW_TASK_ADDED, &tasks);
-    lv_display_t* display = lv_obj_get_display(pad);
-    lv_display_set_flush_cb(
-        display, [](lv_display_t* d, const lv_area_t*, uint8_t*) { lv_display_flush_ready(d); });
-    lv_obj_invalidate(pad);
-    lv_refr_now(display);
-    lv_obj_remove_event_cb_with_user_data(pad, capture_label_tasks, &tasks);
+    const std::vector<LabelTaskInfo> tasks = draw_label_tasks(pad);
 
     // The two distance labels can carry the same text, so tell them apart by
     // draw order: each pass draws the inner one, then the outer one.

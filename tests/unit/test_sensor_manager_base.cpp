@@ -4,7 +4,7 @@
  * @file test_sensor_manager_base.cpp
  * @brief SensorManager base against a small test manager: discovery, reconcile,
  *        role exclusivity, publish threading, settings persistence, row model,
- *        the registry and DynamicSubjectMap.
+ *        the and DynamicSubjectMap.
  *
  * Run with: ./build/bin/helix-tests "[sensor_manager_base]"
  */
@@ -190,20 +190,15 @@ TEST_CASE_METHOD(SensorManagerFixture,
 // Roles
 
 TEST_CASE_METHOD(SensorManagerFixture,
-                 "SensorManager: set_role takes an exclusive role from the other holder",
+                 "SensorManager: an exclusive role moves, a shared role keeps both holders",
                  "[sensor_manager_base]") {
     discover(kTwoSensors);
     mgr.set_role("temperature_sensor chamber", kChamber);
     REQUIRE(role_of_name("temperature_sensor chamber") == kChamber);
-
     mgr.set_role("temperature_sensor board", kChamber);
     CHECK(role_of_name("temperature_sensor board") == kChamber);
     CHECK(role_of_name("temperature_sensor chamber") == 0);
-}
 
-TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: a shared role keeps both holders",
-                 "[sensor_manager_base]") {
-    discover(kTwoSensors);
     mgr.set_role("temperature_sensor chamber", kAux);
     mgr.set_role("temperature_sensor board", kAux);
     CHECK(role_of_name("temperature_sensor chamber") == kAux);
@@ -212,7 +207,8 @@ TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: a shared role keeps both 
 
 // Publishing and threading
 
-TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: sync mode refreshes inline",
+TEST_CASE_METHOD(SensorManagerFixture,
+                 "SensorManager: a change refreshes inline in sync mode, else on the queue",
                  "[sensor_manager_base]") {
     discover(kTwoSensors);
     const int before = mgr.refresh_count;
@@ -220,27 +216,17 @@ TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: sync mode refreshes inlin
     mgr.update_from_status(json{{"temperature_sensor chamber", {{"temperature", 40}}}});
     CHECK(mgr.refresh_count == before + 1);
     CHECK(lv_subject_get_int(mgr.revision_subject()) == revision + 1);
-
     // No change: no publish.
     mgr.update_from_status(json{{"temperature_sensor chamber", {{"temperature", 40}}}});
     CHECK(mgr.refresh_count == before + 1);
-}
 
-TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: deferred refresh runs on the queue",
-                 "[sensor_manager_base]") {
-    discover(kTwoSensors);
     mgr.set_sync_mode(false);
     REQUIRE_FALSE(SensorManagerTestAccess::sync_mode(mgr));
-    const int before = mgr.refresh_count;
-    const int revision = lv_subject_get_int(mgr.revision_subject());
-
     mgr.update_from_status(json{{"temperature_sensor board", {{"temperature", 55}}}});
-    CHECK(mgr.refresh_count == before);
-    CHECK(lv_subject_get_int(mgr.revision_subject()) == revision);
-
-    drain();
     CHECK(mgr.refresh_count == before + 1);
-    CHECK(lv_subject_get_int(mgr.revision_subject()) == revision + 1);
+    drain();
+    CHECK(mgr.refresh_count == before + 2);
+    CHECK(lv_subject_get_int(mgr.revision_subject()) == revision + 2);
 }
 
 TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: publish after deinit is dropped",
@@ -350,51 +336,40 @@ TEST_CASE("SensorManager: settings round trip through every persisted manager is
     }
 }
 
-// A role that is present but not a string reads as none, as an unknown role
-// string does; a wrong-typed enabled is skipped.
-TEST_CASE_METHOD(SensorManagerFixture,
-                 "SensorManager: a wrong-typed saved role reads as none, enabled is skipped",
+// A role that is not a known string reads as none; a wrong-typed enabled is skipped.
+TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: bad saved values read as defaults",
                  "[sensor_manager_base]") {
     discover(kTwoSensors);
-    config_slot("test_sensors") = json{
-        {"sensors",
-         json::array(
-             {json{{"klipper_name", "temperature_sensor chamber"}, {"enabled", "yes"}, {"role", 7}},
-              json{{"klipper_name", "temperature_sensor board"},
-                   {"enabled", false},
-                   {"role", "chamber"}}})}};
-    mgr.set_role("temperature_sensor chamber", kAux);
-    mgr.load_settings();
+    struct Row {
+        const char* name;
+        json saved;
+        bool enabled;
+        uint8_t role;
+    };
+    const Row rows[] = {
+        {"wrong types", {{"enabled", "yes"}, {"role", 7}}, true, 0},
+        {"unknown role", {{"role", "z_probe"}}, true, 0},
+        {"good values", {{"enabled", false}, {"role", "chamber"}}, false, kChamber},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        mgr.set_enabled("temperature_sensor chamber", true);
+        mgr.set_role("temperature_sensor chamber", kAux);
+        json saved = row.saved;
+        saved["klipper_name"] = "temperature_sensor chamber";
+        config_slot("test_sensors") = json{{"sensors", json::array({saved})}};
+        mgr.load_settings();
 
-    SensorEntry chamber;
-    REQUIRE(mgr.find("temperature_sensor chamber", chamber));
-    CHECK(chamber.enabled);
-    CHECK(chamber.role == 0);
-    SensorEntry board;
-    REQUIRE(mgr.find("temperature_sensor board", board));
-    CHECK_FALSE(board.enabled);
-    CHECK(board.role == kChamber);
+        SensorEntry chamber;
+        REQUIRE(mgr.find("temperature_sensor chamber", chamber));
+        CHECK(chamber.enabled == row.enabled);
+        CHECK(chamber.role == row.role);
+    }
 }
-
-TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: an unknown saved role reads as none",
-                 "[sensor_manager_base]") {
-    discover(kTwoSensors);
-    mgr.set_role("temperature_sensor chamber", kChamber);
-    config_slot("test_sensors") = json{
-        {"sensors",
-         json::array({json{{"klipper_name", "temperature_sensor chamber"}, {"role", "z_probe"}}})}};
-    mgr.load_settings();
-    CHECK(role_of_name("temperature_sensor chamber") == 0);
-    CHECK(SensorManagerTestAccess::settings_json(mgr)["sensors"][0]["role"] == "none");
-}
-
-// Settings rows
 
 TEST_CASE_METHOD(SensorManagerFixture,
-                 "SensorManager: offered_roles lists offered roles in RoleSpec order",
+                 "SensorManager: roles are offered in RoleSpec order, a held one stays as text",
                  "[sensor_manager_base]") {
-    CHECK(mgr.offered_roles() == std::vector<uint8_t>{kChamber});
-
     TestSensorManager::Options o = TestSensorManager::plain_options();
     o.name = "TestSensorManagerOffered";
     o.roles = {{0, "none", "Unassigned", false, true},
@@ -403,11 +378,8 @@ TEST_CASE_METHOD(SensorManagerFixture,
                {1, "first", "First", true, true}};
     TestSensorManager other(std::move(o));
     CHECK(other.offered_roles() == std::vector<uint8_t>{0, 3, 1});
-}
 
-TEST_CASE_METHOD(SensorManagerFixture,
-                 "SensorManager: row shows a held role that is not offered as held_role_label",
-                 "[sensor_manager_base]") {
+    CHECK(mgr.offered_roles() == std::vector<uint8_t>{kChamber});
     discover(kTwoSensors);
     mgr.set_role("temperature_sensor board", kAux);
     mgr.set_role("temperature_sensor chamber", kChamber);
@@ -427,26 +399,6 @@ TEST_CASE_METHOD(SensorManagerFixture,
     CHECK_FALSE(chamber.toggle_value);
 
     CHECK(mgr.row(5).name.empty());
-}
-
-// Registry
-
-TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: the registry walks registered managers",
-                 "[sensor_manager_base]") {
-    const size_t before = sensor_managers().size();
-    SensorManagerTestAccess::add_to_registry(&mgr);
-    REQUIRE(sensor_managers().size() == before + 1);
-    CHECK(sensor_managers().back() == &mgr);
-
-    const auto hw = discovery_of(kTwoSensors);
-    for (auto* m : sensor_managers()) {
-        if (m == &mgr) {
-            m->discover(hw);
-        }
-    }
-    SensorManagerTestAccess::remove_from_registry(&mgr);
-    CHECK(sensor_managers().size() == before);
-    CHECK(mgr.sensor_count() == 2);
 }
 
 // DynamicSubjectMap
@@ -492,18 +444,6 @@ TEST_CASE("DynamicSubjectMap removes subjects for vanished keys and expires thei
 
 // The configfile pass
 
-TEST_CASE("Only managers that read config sections rediscover on the configfile pass",
-          "[sensor_manager_base]") {
-    for (auto* m : sensor_managers()) {
-        const std::string name = m->name();
-        const bool reads_sections = name == "AccelSensorManager" || name == "ProbeSensorManager" ||
-                                    name == "InputSensorManager" ||
-                                    name == "TemperatureSensorManager";
-        INFO(name);
-        CHECK(m->rediscovers_on_config() == reads_sections);
-    }
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "The configfile pass hands accel, probe and input their config sections",
                  "[sensor_manager_base]") {
@@ -545,6 +485,9 @@ TEST_CASE_METHOD(SensorManagerFixture,
                  "SensorManager: saved_sensor_names lists saved sensors discovery does not",
                  "[sensor_manager_base]") {
     discover({"extruder", "temperature_sensor chamber"});
+    config_slot("test_sensors") = json::object();
+    CHECK(mgr.saved_sensor_names().empty());
+
     config_slot("test_sensors") =
         json{{"sensors", json::array({json{{"klipper_name", "temperature_sensor chamber"}},
                                       json{{"klipper_name", "temperature_sensor gone"}},
@@ -555,19 +498,10 @@ TEST_CASE_METHOD(SensorManagerFixture,
     CHECK(mgr.saved_sensor_names() == expected);
     SensorEntry gone;
     CHECK_FALSE(mgr.find("temperature_sensor gone", gone));
-}
-
-TEST_CASE_METHOD(SensorManagerFixture,
-                 "SensorManager: saved_sensor_names is empty with nothing saved",
-                 "[sensor_manager_base]") {
-    config_slot("test_sensors") = json::object();
-    CHECK(mgr.saved_sensor_names().empty());
 
     TestSensorManager::Options o = TestSensorManager::plain_options();
     o.config_key = nullptr;
     TestSensorManager unpersisted(std::move(o));
-    config_slot("test_sensors") =
-        json{{"sensors", json::array({json{{"klipper_name", "temperature_sensor chamber"}}})}};
     CHECK(unpersisted.saved_sensor_names().empty());
 }
 

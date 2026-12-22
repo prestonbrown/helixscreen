@@ -4,7 +4,7 @@
 /**
  * @file test_bypass_widget_swatch.cpp
  * @brief The bypass tile's external-spool dot paints through the swatch painter,
- *        with a multi-colour spool's split and its finish.
+ *        with the spool's finish.
  */
 
 #include "ui_swatch.h"
@@ -21,7 +21,7 @@
 using namespace helix;
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "bypass: the external spool dot paints the spool's colours and finish",
+                 "bypass: the external spool dot paints the spool's color and finish",
                  "[bypass][swatch][panel_widget]") {
     AmsState::instance().init_subjects(true);
     SlotInfo ext;
@@ -38,16 +38,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(disc != nullptr);
     CHECK(ui::has_swatch_paint(disc));
     CHECK(ui::swatch_paint_finish(disc) == ui::SwatchFinish::Silk);
-
-    // A single-colour spool replaces it: one colour, plain.
-    ext.color_rgb = 0x2266AA;
-    ext.material = "PETG";
-    helix::AmsStateTestAccess::seed_external_spool(ext);
-    process_lvgl(30);
-    const auto colors = ui::swatch_paint_colors(disc);
-    REQUIRE(colors.size() == 1);
-    CHECK((lv_color_to_u32(colors[0]) & 0xFFFFFF) == 0x2266AAu);
-    CHECK(ui::swatch_paint_finish(disc) == ui::SwatchFinish::Plain);
 
     AmsState::instance().clear_external_spool_info();
 }

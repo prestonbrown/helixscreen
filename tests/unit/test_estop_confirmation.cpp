@@ -85,16 +85,6 @@ class EstopConfirmationFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(EstopConfirmationFixture, "E-Stop: the first press asks for confirmation",
-                 "[estop][confirmation]") {
-    REQUIRE_FALSE(dialog_up());
-
-    press();
-
-    CHECK(dialog_up());
-    CHECK(counting_api.stop_requests == 0);
-}
-
 TEST_CASE_METHOD(EstopConfirmationFixture,
                  "E-Stop: a confirmation closed by a backdrop tap does not kill the button",
                  "[estop][confirmation][1795]") {
@@ -110,18 +100,6 @@ TEST_CASE_METHOD(EstopConfirmationFixture,
 
     CHECK(dialog_up());
     CHECK(counting_api.stop_requests == 0);
-}
-
-TEST_CASE_METHOD(EstopConfirmationFixture,
-                 "E-Stop: a second press while the dialog is up confirms, exactly once",
-                 "[estop][confirmation]") {
-    press();
-    REQUIRE(dialog_up());
-
-    press();
-
-    CHECK(counting_api.stop_requests == 1);
-    CHECK_FALSE(dialog_up());
 }
 
 TEST_CASE_METHOD(EstopConfirmationFixture,

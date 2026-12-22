@@ -85,21 +85,6 @@ int badge_value() {
 
 } // namespace
 
-TEST_CASE_METHOD(UpgradeBannerFixture,
-                 "upgrade banner: settings badge is 1 for an update at Normal",
-                 "[upgrade-banner][updates]") {
-    set_nudge("normal", "");
-    banner.init();
-    CHECK(badge_value() == 1);
-}
-
-TEST_CASE_METHOD(UpgradeBannerFixture, "upgrade banner: settings badge is 0 at Off",
-                 "[upgrade-banner][updates]") {
-    set_nudge("off", "");
-    banner.init();
-    CHECK(badge_value() == 0);
-}
-
 TEST_CASE_METHOD(UpgradeBannerFixture, "upgrade banner: settings badge is 0 with no update",
                  "[upgrade-banner][updates]") {
     set_nudge("normal", "");

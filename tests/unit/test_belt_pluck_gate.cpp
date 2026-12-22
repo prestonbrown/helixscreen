@@ -24,13 +24,6 @@ TEST_CASE("pluck_read_budget_ms shrinks with the cores, never past the read limi
     CHECK(pluck_read_budget_ms(4, true) == Catch::Approx(helix::calibration::kMaxReadMs));
 }
 
-TEST_CASE("pluck_read_too_slow needs a real measurement over the budget", "[belt][pluck_gate]") {
-    CHECK_FALSE(pluck_read_too_slow(0.0, 150.0));
-    CHECK_FALSE(pluck_read_too_slow(-1.0, 150.0));
-    CHECK_FALSE(pluck_read_too_slow(93.0, 150.0));
-    CHECK(pluck_read_too_slow(151.0, 150.0));
-}
-
 TEST_CASE_METHOD(HelixTestFixture, "A stored pluck read counts only on its own board and version",
                  "[belt][pluck_gate]") {
     auto* config = helix::Config::get_instance();

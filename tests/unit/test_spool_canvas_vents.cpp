@@ -45,55 +45,32 @@ constexpr int32_t kBackSlotX = 29;
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "spool_canvas: a full spool shows its filament through the slots",
+TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: the slots and core follow the fill",
                  "[spool_canvas][spool_vents]") {
     REQUIRE(helix::ui::spool_vent_detail(kSpool) == helix::ui::SpoolVentDetail::Slots);
     lv_obj_t* canvas = ui_spool_canvas_create(test_screen(), kSpool);
     REQUIRE(canvas != nullptr);
-    ui_spool_canvas_set_fill_level(canvas, 1.0f);
     ui_spool_canvas_set_color(canvas, lv_color_hex(0xD02020));
 
+    ui_spool_canvas_set_fill_level(canvas, 1.0f);
     CHECK(reddish(px(canvas, kSlotX, kSlotY)));
     CHECK(grey(px(canvas, kFlangeX, kSlotY)));
-}
 
-TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: an empty spool's slots are dark, front and back",
-                 "[spool_canvas][spool_vents]") {
-    lv_obj_t* canvas = ui_spool_canvas_create(test_screen(), kSpool);
-    REQUIRE(canvas != nullptr);
+    // Nearly empty: the slots are dark, front and back.
     ui_spool_canvas_set_fill_level(canvas, 0.02f);
-    ui_spool_canvas_set_color(canvas, lv_color_hex(0xD02020));
-
     const lv_color32_t slot = px(canvas, kSlotX, kSlotY);
     CHECK(grey(slot));
     CHECK(brightness(slot) + 60 < brightness(px(canvas, kFlangeX, kSlotY)));
     CHECK(brightness(px(canvas, kBackSlotX, kSlotY)) + 40 <
           brightness(px(canvas, kBackSlotX + 4, kSlotY)));
-}
+    // The back flange is centred at x = 26, the core spanning y = 32..48 there.
+    REQUIRE(reddish(px(canvas, 32, 40)));
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "spool_canvas: an empty spool shows its core between the flanges",
-                 "[spool_canvas]") {
-    // An 80 px spool's back flange is centred at x = 26; the core spans
-    // y = 32..48 there, and the front flange's left edge is at x = 39. A
-    // nearly empty spool of the same colour renders first, so a cached render
-    // of it must not stand in for the empty one.
-    lv_obj_t* low = ui_spool_canvas_create(test_screen(), kSpool);
-    REQUIRE(low != nullptr);
-    ui_spool_canvas_set_color(low, lv_color_hex(0xD02020));
-    ui_spool_canvas_set_fill_level(low, 0.02f);
-    REQUIRE(reddish(px(low, 32, 40)));
-
-    lv_obj_t* canvas = ui_spool_canvas_create(test_screen(), kSpool);
-    REQUIRE(canvas != nullptr);
+    // Empty: the core shows between the flanges.
     ui_spool_canvas_set_fill_level(canvas, 0.0f);
-    ui_spool_canvas_set_color(canvas, lv_color_hex(0xD02020));
-
     const lv_color32_t core = px(canvas, 32, 40);
-    const lv_color32_t back_flange = px(canvas, 32, 26);
     CHECK(grey(core));
-    CHECK(brightness(core) > brightness(back_flange) + 30);
+    CHECK(brightness(core) > brightness(px(canvas, 32, 26)) + 30);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: a small spool keeps a solid flange",
@@ -132,66 +109,31 @@ lv_obj_t* front_spool(lv_obj_t* parent, float fill) {
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "spool_canvas: the front view smokes the flange over the filament",
                  "[spool_canvas][spool_vents]") {
+    // A side render of the same size, color and fill is cached first and must not
+    // be served to the front view.
+    lv_obj_t* side = ui_spool_canvas_create(test_screen(), kSpool);
+    REQUIRE(side != nullptr);
+    ui_spool_canvas_set_fill_level(side, 1.0f);
+    ui_spool_canvas_set_color(side, lv_color_hex(0xD02020));
+    CHECK(grey(px(side, kFrontWebX, kFrontWebY))); // solid flange from the side
+
     lv_obj_t* canvas = front_spool(test_screen(), 1.0f);
     ui_spool_canvas_set_color(canvas, lv_color_hex(0xD02020));
-
     const lv_color32_t slot = px(canvas, kFrontSlotX, kFrontSlotY);
     const lv_color32_t smoke = px(canvas, kFrontWebX, kFrontWebY);
     CHECK(reddish(slot));
     CHECK(smoke.red > smoke.green + 15); // the filament reads through the smoke
     CHECK(slot.red > smoke.red);         // and reads clearest through a slot
-}
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "spool_canvas: the front view's slots go dark past the filament",
-                 "[spool_canvas][spool_vents]") {
-    lv_obj_t* canvas = front_spool(test_screen(), 0.1f);
-    ui_spool_canvas_set_color(canvas, lv_color_hex(0xD02020));
-
+    // The slots go dark past the filament.
+    ui_spool_canvas_set_fill_level(canvas, 0.1f);
     CHECK(grey(px(canvas, kFrontSlotX, kFrontSlotY)));
-}
 
-TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: a front view keeps the multi-colour split",
-                 "[spool_canvas][spool_vents]") {
-    lv_obj_t* canvas = front_spool(test_screen(), 1.0f);
+    ui_spool_canvas_set_fill_level(canvas, 1.0f);
     helix::ui::spool_canvas_set_filament(canvas, 0xFF0000, "#FF0000,#0000FF",
                                          helix::ui::SwatchFinish::Plain);
-
     const lv_color32_t upper_left = px(canvas, 19, 28);
     const lv_color32_t lower_right = px(canvas, 60, 51);
     CHECK(upper_left.red > upper_left.blue + 40);
     CHECK(lower_right.blue > lower_right.red + 40);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: the view is part of the rendered spool",
-                 "[spool_canvas][spool_vents]") {
-    // Same size, colour and fill: a side render cached first must not be
-    // served to the front view.
-    lv_obj_t* side = ui_spool_canvas_create(test_screen(), kSpool);
-    REQUIRE(side != nullptr);
-    ui_spool_canvas_set_fill_level(side, 1.0f);
-    ui_spool_canvas_set_color(side, lv_color_hex(0xD02020));
-
-    lv_obj_t* front = front_spool(test_screen(), 1.0f);
-    ui_spool_canvas_set_color(front, lv_color_hex(0xD02020));
-
-    // (67, 40) is solid flange from the side and smoked filament face-on.
-    CHECK(grey(px(side, kFrontWebX, kFrontWebY)));
-    CHECK_FALSE(grey(px(front, kFrontWebX, kFrontWebY)));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "spool_canvas: the key light reaches the tube floor short of the rim's shadow",
-                 "[spool_canvas][spool_vents]") {
-    // 240 px: the hub hole is centred at (155, 120), 10 px across and 24 px
-    // tall. Six rows below the axis, the right of the hole sees the tube wall
-    // 2 px deep, in the light; the left sees it 18 px deep, past the 12 px the
-    // 45 degree light reaches before the top rim shades it.
-    lv_obj_t* canvas = ui_spool_canvas_create(test_screen(), 240);
-    REQUIRE(canvas != nullptr);
-    ui_spool_canvas_set_fill_level(canvas, 1.0f);
-
-    const lv_color32_t lit = px(canvas, 163, 126);
-    const lv_color32_t shaded = px(canvas, 147, 126);
-    CHECK(brightness(lit) > brightness(shaded) + 60);
 }

@@ -50,7 +50,7 @@ class PrinterBadgeFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PrinterBadgeFixture, "Switch and add callbacks run when triggered",
+TEST_CASE_METHOD(PrinterBadgeFixture, "Switch and add callbacks run until shutdown drops them",
                  "[navigation][printer_badge]") {
     PrinterBadgeMenu badge;
     std::string switched_to;
@@ -59,22 +59,14 @@ TEST_CASE_METHOD(PrinterBadgeFixture, "Switch and add callbacks run when trigger
 
     badge.trigger_switch("printer_2");
     badge.trigger_add();
-
     CHECK(switched_to == "printer_2");
     CHECK(adds == 1);
-}
-
-TEST_CASE_METHOD(PrinterBadgeFixture, "Shutdown drops the callbacks",
-                 "[navigation][printer_badge]") {
-    PrinterBadgeMenu badge;
-    int calls = 0;
-    badge.set_callbacks([&](const std::string&) { ++calls; }, [&] { ++calls; });
 
     badge.shutdown();
-    badge.trigger_switch("printer_2");
+    badge.trigger_switch("printer_3");
     badge.trigger_add();
-
-    CHECK(calls == 0);
+    CHECK(switched_to == "printer_2");
+    CHECK(adds == 1);
 }
 
 TEST_CASE_METHOD(PrinterBadgeFixture, "The navbar's dot follows the connection state",

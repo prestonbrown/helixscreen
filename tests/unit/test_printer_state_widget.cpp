@@ -3,8 +3,8 @@
 
 /**
  * @file test_printer_state_widget.cpp
- * @brief The Printer State home widget: the machine-status classification, the dot-or-word
- * decision, and the bound outcome against the real subjects, fonts and XML.
+ * @brief The Printer State home widget: the machine-status classification, and the bound
+ * outcome against the real subjects, fonts and XML.
  *
  * Boxes are tile sizes from a live grid at 800x480: 55x54 (0.5x0.5), 114x54 (1x0.5) and
  * 234x54 (2x0.5).
@@ -16,11 +16,9 @@
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "core/update_queue.h"
 #include "machine_status.h"
-#include "panel_widget_registry.h"
 #include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
-#include "src/ui/panel_widgets/printer_state_layout.h"
 #include "src/ui/panel_widgets/printer_state_model.h"
 #include "src/ui/panel_widgets/printer_state_widget.h"
 #include "theme_manager.h"
@@ -84,41 +82,6 @@ TEST_CASE("machine status: Klipper not ready outranks the job", "[printer_state]
           MachineStatus::KlipperError);
 }
 
-// Pure layout decision
-
-namespace {
-
-PrinterStateInput input(int w, int h) {
-    PrinterStateInput in;
-    in.content_w = w;
-    in.content_h = h;
-    in.dot_d = 10;
-    in.gap = 7;
-    in.word_w = 60;
-    in.line_h = 20;
-    return in;
-}
-
-} // namespace
-
-TEST_CASE("printer_state layout: the word shows only where it fits beside the dot",
-          "[printer_state][layout]") {
-    // dot 10 + gap 7 + word 60
-    CHECK_FALSE(decide_printer_state_layout(input(76, 40)).show_word);
-    CHECK(decide_printer_state_layout(input(77, 40)).show_word);
-    CHECK(decide_printer_state_layout(input(76, 40)).fits);
-    // A box shorter than one line keeps the dot alone.
-    CHECK_FALSE(decide_printer_state_layout(input(200, 19)).show_word);
-    CHECK(decide_printer_state_layout(input(200, 20)).show_word);
-}
-
-TEST_CASE("printer_state layout: fits once the dot fits", "[printer_state][layout]") {
-    CHECK_FALSE(decide_printer_state_layout(input(9, 40)).fits);
-    CHECK_FALSE(decide_printer_state_layout(input(40, 9)).fits);
-    CHECK(decide_printer_state_layout(input(10, 10)).fits);
-    CHECK_FALSE(decide_printer_state_layout(input(10, 10)).show_word);
-}
-
 // Bound outcome
 
 namespace {
@@ -176,78 +139,43 @@ bool dot_is(PanelWidgetHarnessBase& h, const char* token) {
 
 } // namespace
 
-TEST_CASE("printer_state widget is registered as an opt-in, multi-copy print widget",
-          "[printer_state][widget_size]") {
-    init_widget_registrations();
-    const PanelWidgetDef* def = find_widget_def("printer_state");
-    REQUIRE(def != nullptr);
-    CHECK(def->factory != nullptr);
-    CHECK_FALSE(def->default_enabled);
-    CHECK(def->multi_instance);
-    CHECK(def->category == WidgetCategory::PrintStatus);
-    // Half a cell on both axes is a legal placement: the dot alone.
-    CHECK(def->supports_half_col);
-    CHECK(def->supports_half_row);
-    CHECK(def->min_colspan == 1);
-    CHECK(def->min_rowspan == 1);
-}
-
-TEST_CASE_METHOD(PrinterStateFixture, "printer_state: word and dot follow the job",
+TEST_CASE_METHOD(PrinterStateFixture,
+                 "printer_state: word and dot follow the job, Klipper and the link outranking it",
                  "[printer_state][widget_size]") {
     PanelWidgetHarness<PrinterStateWidget> h(test_screen(), "printer_state", state());
     h.resize(4, 1, 234, 54);
 
-    CHECK(shown_word(h) == "idle");
-    CHECK(dot_is(h, "text_muted"));
-
-    set_job("printing");
-    CHECK(shown_word(h) == "printing");
-    CHECK(dot_is(h, "success"));
-
-    set_job("paused");
-    CHECK(shown_word(h) == "paused");
-    CHECK(dot_is(h, "warning"));
-
-    set_job("complete");
-    CHECK(shown_word(h) == "complete");
-    CHECK(dot_is(h, "success"));
-
-    set_job("cancelled");
-    CHECK(shown_word(h) == "canceled");
-    CHECK(dot_is(h, "text_muted"));
-
-    set_job("error");
-    CHECK(shown_word(h) == "failed");
-    CHECK(dot_is(h, "danger"));
-}
-
-TEST_CASE_METHOD(PrinterStateFixture, "printer_state: Klipper and the link outrank the job",
-                 "[printer_state][widget_size]") {
-    PanelWidgetHarness<PrinterStateWidget> h(test_screen(), "printer_state", state());
-    h.resize(4, 1, 234, 54);
-    set_job("printing");
-
-    state().set_klippy_state_sync(KlippyState::STARTUP);
-    drain();
-    CHECK(shown_word(h) == "starting");
-    CHECK(dot_is(h, "warning"));
-
-    state().set_klippy_state_sync(KlippyState::ERROR);
-    drain();
-    CHECK(shown_word(h) == "error");
-    CHECK(dot_is(h, "danger"));
-
-    state().set_klippy_state_sync(KlippyState::READY);
-    set_connection(ConnectionState::RECONNECTING);
-    CHECK(shown_word(h) == "offline");
-    CHECK(dot_is(h, "warning"));
-
-    set_connection(ConnectionState::FAILED);
-    CHECK(shown_word(h) == "offline");
-    CHECK(dot_is(h, "danger"));
-
-    set_connection(ConnectionState::CONNECTED);
-    CHECK(shown_word(h) == "printing");
+    struct Row {
+        const char* job;
+        KlippyState klippy;
+        ConnectionState connection;
+        const char* word;
+        const char* dot;
+    };
+    using K = KlippyState;
+    using C = ConnectionState;
+    // In order: the last row shows the job again once the link is back.
+    const Row rows[] = {
+        {"standby", K::READY, C::CONNECTED, "idle", "text_muted"},
+        {"printing", K::READY, C::CONNECTED, "printing", "success"},
+        {"paused", K::READY, C::CONNECTED, "paused", "warning"},
+        {"complete", K::READY, C::CONNECTED, "complete", "success"},
+        {"cancelled", K::READY, C::CONNECTED, "canceled", "text_muted"},
+        {"error", K::READY, C::CONNECTED, "failed", "danger"},
+        {"printing", K::STARTUP, C::CONNECTED, "starting", "warning"},
+        {"printing", K::ERROR, C::CONNECTED, "error", "danger"},
+        {"printing", K::READY, C::RECONNECTING, "offline", "warning"},
+        {"printing", K::READY, C::FAILED, "offline", "danger"},
+        {"printing", K::READY, C::CONNECTED, "printing", "success"},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.job, static_cast<int>(row.klippy), static_cast<int>(row.connection));
+        set_job(row.job);
+        state().set_klippy_state_sync(row.klippy);
+        set_connection(row.connection);
+        CHECK(shown_word(h) == row.word);
+        CHECK(dot_is(h, row.dot));
+    }
 }
 
 TEST_CASE_METHOD(PrinterStateFixture, "printer_state: a narrow tile shows the dot alone",

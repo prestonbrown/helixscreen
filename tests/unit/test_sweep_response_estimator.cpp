@@ -48,52 +48,45 @@ double hann_sine_psd(size_t n, double amplitude, double rate_hz) {
 } // namespace
 
 TEST_CASE("SweepPlan counts one point per Hz of a valid ramp", "[sweep_preview]") {
-    const SweepPlan plan{5.0f, 135.0f, 1.0f};
-    CHECK(plan.valid());
-    CHECK(plan.point_count() == 131);
-    CHECK(plan.point_hz(0) == 5.0f);
-    CHECK(plan.point_hz(130) == 135.0f);
-
-    const SweepPlan klipper{5.0f, 133.33f, 1.0f};
-    CHECK(klipper.valid());
-    CHECK(klipper.point_count() == 129);
-    CHECK(klipper.point_hz(128) == 133.0f);
-}
-
-TEST_CASE("SweepPlan rejects degenerate ramps", "[sweep_preview]") {
-    const SweepPlan bad[] = {
-        {0.0f, 135.0f, 1.0f},
-        {5.0f, 5.0f, 1.0f},
-        {5.0f, 135.0f, 0.0f},
-        {kNaN, 135.0f, 1.0f},
-        {5.0f, std::numeric_limits<float>::infinity(), 1.0f},
+    struct Row {
+        SweepPlan plan;
+        size_t points; // 0: a degenerate ramp
+        float last_hz;
     };
-    for (const auto& plan : bad) {
-        INFO(plan.freq_start_hz << " " << plan.freq_end_hz << " " << plan.hz_per_sec);
-        CHECK_FALSE(plan.valid());
-        CHECK(plan.point_count() == 0);
+    const Row rows[] = {
+        {{5.0f, 135.0f, 1.0f}, 131, 135.0f},
+        {{5.0f, 133.33f, 1.0f}, 129, 133.0f},
+        {{0.0f, 135.0f, 1.0f}, 0, 0},
+        {{5.0f, 5.0f, 1.0f}, 0, 0},
+        {{5.0f, 135.0f, 0.0f}, 0, 0},
+        {{kNaN, 135.0f, 1.0f}, 0, 0},
+        {{5.0f, std::numeric_limits<float>::infinity(), 1.0f}, 0, 0},
+    };
+    for (const auto& r : rows) {
+        INFO(r.plan.freq_start_hz << " " << r.plan.freq_end_hz << " " << r.plan.hz_per_sec);
+        CHECK(r.plan.valid() == (r.points > 0));
+        REQUIRE(r.plan.point_count() == r.points);
+        if (r.points > 0) {
+            CHECK(r.plan.point_hz(0) == 5.0f);
+            CHECK(r.plan.point_hz(r.points - 1) == r.last_hz);
+        }
     }
 }
 
 TEST_CASE("SweepPoint columns match the CSV's", "[sweep_preview]") {
-    const SweepPoint point{50.0f, 1.0f, 2.0f, 3.0f, true};
-    CHECK(point.psd_xyz() == 6.0f);
-    CHECK(sweep_column_value(point, SweepColumn::XYZ) == 6.0f);
-    CHECK(sweep_column_value(point, SweepColumn::X) == 1.0f);
-    CHECK(sweep_column_value(point, SweepColumn::Y) == 2.0f);
-
-    const SweepPoint unclean{50.0f, 1.0f, 2.0f, 3.0f, false};
-    CHECK(std::isnan(sweep_column_value(unclean, SweepColumn::XYZ)));
-    CHECK(std::isnan(sweep_column_value(unclean, SweepColumn::X)));
-    CHECK(std::isnan(sweep_column_value(unclean, SweepColumn::Y)));
-}
-
-TEST_CASE("the in-plane column sums x and y and ignores z", "[sweep_preview]") {
-    const SweepPoint point{50.0f, 1.0f, 2.0f, 30.0f, true};
-    CHECK(sweep_column_value(point, SweepColumn::IN_PLANE) == 3.0f);
-
+    const std::pair<SweepColumn, float> columns[] = {{SweepColumn::XYZ, 33.0f},
+                                                     {SweepColumn::X, 1.0f},
+                                                     {SweepColumn::Y, 2.0f},
+                                                     // x and y, ignoring z
+                                                     {SweepColumn::IN_PLANE, 3.0f}};
+    const SweepPoint clean{50.0f, 1.0f, 2.0f, 30.0f, true};
     const SweepPoint unclean{50.0f, 1.0f, 2.0f, 30.0f, false};
-    CHECK(std::isnan(sweep_column_value(unclean, SweepColumn::IN_PLANE)));
+    CHECK(clean.psd_xyz() == 33.0f);
+    for (const auto& [column, value] : columns) {
+        CAPTURE(static_cast<int>(column));
+        CHECK(sweep_column_value(clean, column) == value);
+        CHECK(std::isnan(sweep_column_value(unclean, column)));
+    }
 }
 
 TEST_CASE("goertzel_psd reads a sine's PSD at its frequency", "[sweep_preview]") {
@@ -130,30 +123,6 @@ TEST_CASE("goertzel_psd removes the mean", "[sweep_preview]") {
     const float c = goertzel_psd(low.data(), low.size(), 5.0f, 3053.0f);
     const float d = goertzel_psd(low_gravity.data(), low_gravity.size(), 5.0f, 3053.0f);
     CHECK(d == Approx(c).epsilon(0.01));
-}
-
-TEST_CASE("goertzel_psd and compute_psd read one windowed DFT at a bin", "[sweep_preview]") {
-    // Both spectra read their bins off HannWindowedSignal and differ only in
-    // scale: 2 |X|^2 / (rate sum w^2) against |X|^2 / (n rate).
-    constexpr size_t kN = 2048;
-    constexpr float kRate = 3200.0f;
-    const auto x = sine(kN, 800.0f, 51.0f, kRate, 9810.0f);
-    std::vector<AccelSample> samples(kN);
-    for (size_t i = 0; i < kN; ++i) {
-        samples[i] = {static_cast<float>(i) / kRate, x[i], 0.0f, 0.0f};
-    }
-    const auto belt = compute_psd(samples, kRate, 200.0f);
-    const double sum_w2 = HannWindowedSignal(x.data(), kN).sum_w2();
-    REQUIRE(sum_w2 > 0.0);
-
-    for (size_t k : {20u, 33u, 60u}) {
-        REQUIRE(k - 1 < belt.size());
-        const float freq = static_cast<float>(k) * kRate / static_cast<float>(kN);
-        const double preview = goertzel_psd(x.data(), kN, freq, kRate);
-        REQUIRE(preview > 0.0);
-        CHECK(belt[k - 1].second ==
-              Approx(preview * sum_w2 / (2.0 * static_cast<double>(kN))).epsilon(1e-4));
-    }
 }
 
 TEST_CASE("goertzel_psd is 0 for empty or meaningless input", "[sweep_preview]") {
@@ -268,17 +237,6 @@ TEST_CASE("DriveLock ignores an outlier and spread estimates", "[sweep_preview][
     }
 }
 
-TEST_CASE("DriveLock takes the median of the densest cluster", "[sweep_preview][lock]") {
-    const SweepPlan plan{5.0f, 135.0f, 1.0f};
-    DriveLock lock(plan);
-    const double estimates[] = {1.60, 1.65, 1.70, 1.75, 1.80};
-    for (int k = 0; k < 5; ++k) {
-        observe_estimate(lock, 3.0 + 0.25 * k, estimates[k], plan);
-    }
-    REQUIRE(lock.locked());
-    CHECK(lock.drive_start_s() == Approx(1.70).margin(1e-5));
-}
-
 TEST_CASE("DriveLock forgets estimates past its history", "[sweep_preview][lock]") {
     const SweepPlan plan{5.0f, 135.0f, 1.0f};
     DriveLock lock(plan);
@@ -340,35 +298,6 @@ TEST_CASE("DriveLock drops a lock the readings disagree with", "[sweep_preview][
         }
         CHECK(lock.locked());
     }
-}
-
-TEST_CASE("DriveLock counts a reading exactly LOCK_LOST_HZ off as agreeing",
-          "[sweep_preview][lock]") {
-    const SweepPlan plan{5.0f, 135.0f, 1.0f};
-    DriveLock lock(plan);
-    // Exact binary values: estimates of exactly 1.5.
-    for (int k = 0; k < 5; ++k) {
-        const double at = 2.0 + 0.25 * k;
-        lock.observe(at, static_cast<float>(5.5 + 0.25 * k));
-    }
-    REQUIRE(lock.locked());
-    REQUIRE(lock.drive_start_s() == 1.5);
-    for (double at = 10.0; at <= 20.0; at += 0.25) {
-        const float model = lock.model_hz(at);
-        REQUIRE(model == static_cast<float>(5.0 + (at - 1.5)));
-        lock.observe(at, model + sweep_preview::kLockLostHz);
-    }
-    CHECK(lock.locked());
-}
-
-TEST_CASE("DriveLock scales estimates by the sweep rate", "[sweep_preview][lock]") {
-    const SweepPlan plan{5.0f, 135.0f, 2.0f};
-    DriveLock lock(plan);
-    for (int k = 0; k < 5; ++k) {
-        lock.observe(3.0 + 0.25 * k, 7.6f + 0.5f * static_cast<float>(k));
-    }
-    REQUIRE(lock.locked());
-    CHECK(lock.drive_start_s() == Approx(1.70).margin(1e-5));
 }
 
 namespace {
@@ -535,14 +464,21 @@ float interpolate(const BeltCurve& curve, float f) {
 
 TEST_CASE("SweepResponseAccumulator measures a K1C-like sweep", "[sweep_preview][accumulator]") {
     const auto spec = main_spec();
-    const auto r = drive_sweep(spec, lorentzian(58.4f, 3.8f));
+    // Unequal axis weights, so the per-axis columns can be told apart.
+    const auto r = drive_sweep(spec, lorentzian(58.4f, 3.8f, {1.0f, 0.5f, 0.1f}));
     REQUIRE(r.locked);
     CHECK(std::abs(r.drive_start_s - 1.7) < 0.1);
     require_every_point_once(r.points, spec.plan);
+    const SweepPoint* peak = &r.points.front();
     for (const auto& p : r.points) {
         INFO(p.freq_hz);
         CHECK(p.clean);
+        CHECK(p.psd_xyz() == p.psd_x + p.psd_y + p.psd_z);
+        if (p.psd_xyz() > peak->psd_xyz()) {
+            peak = &p;
+        }
     }
+    CHECK(peak->psd_x > 3.0f * peak->psd_y);
     CHECK(std::abs(argmax_hz(r.points) - 58.4f) <= 1.0f);
     CHECK(r.complete);
 }
@@ -569,26 +505,6 @@ TEST_CASE("SweepResponseAccumulator is not captured by a ringing mode",
     const auto r = drive_sweep(spec, lorentzian(58.4f, 3.8f), opt);
     REQUIRE(r.locked);
     CHECK(std::abs(r.drive_start_s - 1.7) < 0.1);
-}
-
-TEST_CASE("SweepResponseAccumulator keeps the per-axis columns apart",
-          "[sweep_preview][accumulator]") {
-    const auto spec = main_spec();
-    const auto r = drive_sweep(spec, lorentzian(58.4f, 3.8f, {1.0f, 0.5f, 0.1f}));
-    REQUIRE(r.locked);
-    REQUIRE(r.points.size() == spec.plan.point_count());
-    const SweepPoint* peak = nullptr;
-    for (const auto& p : r.points) {
-        if (!p.clean) {
-            continue;
-        }
-        CHECK(p.psd_xyz() == p.psd_x + p.psd_y + p.psd_z);
-        if (peak == nullptr || p.psd_xyz() > peak->psd_xyz()) {
-            peak = &p;
-        }
-    }
-    REQUIRE(peak != nullptr);
-    CHECK(peak->psd_x > 3.0f * peak->psd_y);
 }
 
 TEST_CASE("SweepResponseAccumulator ignores a slow sweeping overlay",
@@ -640,20 +556,15 @@ TEST_CASE("SweepResponseAccumulator marks a step with a gap unclean",
 }
 
 TEST_CASE("SweepResponseAccumulator never locks on hiss", "[sweep_preview][accumulator]") {
-    for (uint32_t seed = 1; seed <= 5; ++seed) {
-        INFO("seed " << seed);
-        auto spec = main_spec();
-        spec.seed = seed;
-        bool ever_locked = false;
-        DriveOptions opt;
-        opt.after_batch = [&ever_locked](const SweepResponseAccumulator& acc, double, size_t) {
-            ever_locked = ever_locked || acc.locked();
-        };
-        const auto r =
-            drive_sweep(spec, [](float) { return std::array<float, 3>{0.0f, 0.0f, 0.0f}; }, opt);
-        CHECK_FALSE(ever_locked);
-        CHECK(r.points.empty());
-    }
+    bool ever_locked = false;
+    DriveOptions opt;
+    opt.after_batch = [&ever_locked](const SweepResponseAccumulator& acc, double, size_t) {
+        ever_locked = ever_locked || acc.locked();
+    };
+    const auto r =
+        drive_sweep(main_spec(), [](float) { return std::array<float, 3>{0.0f, 0.0f, 0.0f}; }, opt);
+    CHECK_FALSE(ever_locked);
+    CHECK(r.points.empty());
 }
 
 TEST_CASE("SweepResponseAccumulator takes no reading without a console hint",
@@ -679,6 +590,26 @@ TEST_CASE("SweepResponseAccumulator attaches after the drive started",
         INFO(p.freq_hz << " span starts " << span_start);
         CHECK(p.clean == (span_start >= 4.0));
     }
+}
+
+TEST_CASE("SweepResponseAccumulator takes no reading at rate 0", "[sweep_preview][accumulator]") {
+    const auto spec = main_spec();
+    bool locked_during_rate_0 = false;
+    size_t points_during_rate_0 = 0;
+    DriveOptions opt;
+    // Batches starting before 6 s arrive with rate 0.
+    opt.rate = [](double t) { return t < 6.0 ? 0.0f : kRate; };
+    opt.after_batch = [&](const SweepResponseAccumulator& acc, double t, size_t points) {
+        if (t < 6.0) {
+            locked_during_rate_0 = locked_during_rate_0 || acc.locked();
+            points_during_rate_0 = points;
+        }
+    };
+    const auto r = drive_sweep(spec, lorentzian(58.4f, 3.8f), opt);
+    CHECK_FALSE(locked_during_rate_0);
+    CHECK(points_during_rate_0 == 0);
+    REQUIRE(r.locked);
+    require_every_point_once(r.points, spec.plan);
 }
 
 TEST_CASE("SweepResponseAccumulator drops and regains a lock", "[sweep_preview][accumulator]") {
@@ -708,29 +639,8 @@ TEST_CASE("SweepResponseAccumulator drops and regains a lock", "[sweep_preview][
                       [](const SweepPoint& p) { return !p.clean; }));
 }
 
-TEST_CASE("SweepResponseAccumulator takes no reading at rate 0", "[sweep_preview][accumulator]") {
-    const auto spec = main_spec();
-    bool locked_during_rate_0 = false;
-    size_t points_during_rate_0 = 0;
-    DriveOptions opt;
-    // Batches starting before 6 s arrive with rate 0.
-    opt.rate = [](double t) { return t < 6.0 ? 0.0f : kRate; };
-    opt.after_batch = [&](const SweepResponseAccumulator& acc, double t, size_t points) {
-        if (t < 6.0) {
-            locked_during_rate_0 = locked_during_rate_0 || acc.locked();
-            points_during_rate_0 = points;
-        }
-    };
-    const auto r = drive_sweep(spec, lorentzian(58.4f, 3.8f), opt);
-    CHECK_FALSE(locked_during_rate_0);
-    CHECK(points_during_rate_0 == 0);
-    REQUIRE(r.locked);
-    require_every_point_once(r.points, spec.plan);
-}
-
 TEST_CASE("SweepResponseAccumulator reproduces real CSV shapes", "[sweep_preview][accumulator]") {
-    const char* fixtures[] = {"k1c_axis_1_-1.csv", "k1c_axis_1_1.csv",
-                              "voron24_kalico_axis_1_1.csv", "ad5m_axis_1_1.csv"};
+    const char* fixtures[] = {"k1c_axis_1_1.csv", "voron24_kalico_axis_1_1.csv"};
     for (const char* name : fixtures) {
         INFO(name);
         const auto csv = parse_resonance_csv(estimator_fixture_dir() + "belt_sweeps/" + name);

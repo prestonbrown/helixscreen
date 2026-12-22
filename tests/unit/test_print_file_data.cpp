@@ -14,138 +14,42 @@
 
 #include "../catch_amalgamated.hpp"
 
-// PrintFileData::from_moonraker_file() Tests
+TEST_CASE("print file factories fill the display strings and metadata state", "[print_file_data]") {
+    FileInfo remote;
+    remote.filename = "test_model.gcode";
+    remote.size = 1024 * 1024;
+    remote.modified = 1735000000.0;
+    const UsbGcodeFile usb("/mnt/usb/model.gcode", "model.gcode", 512 * 1024, 1735000000);
 
-TEST_CASE("from_moonraker_file creates PrintFileData from FileInfo", "[print_file_data]") {
-    FileInfo file;
-    file.filename = "test_model.gcode";
-    file.is_dir = false;
-    file.size = 1024 * 1024; // 1 MB
-    file.modified = 1735000000.0;
-
-    PrintFileData data = PrintFileData::from_moonraker_file(file, "A:/placeholder.bin");
-
-    SECTION("copies basic fields correctly") {
-        REQUIRE(data.filename == "test_model.gcode");
-        REQUIRE(data.is_dir == false);
-        REQUIRE(data.file_size_bytes == 1024 * 1024);
-        REQUIRE(data.modified_timestamp == 1735000000);
-        REQUIRE(data.thumbnail_path == "A:/placeholder.bin");
+    struct Row {
+        const char* name;
+        PrintFileData data;
+        bool is_dir;
+        const char *thumbnail, *size, *time, *filament, *height;
+        bool fetched;
+    };
+    const Row rows[] = {
+        {"printer file", PrintFileData::from_moonraker_file(remote, "A:/placeholder.bin"), false,
+         "A:/placeholder.bin", "1.0 MB", "", "0.0 g", "", false},
+        {"USB file", PrintFileData::from_usb_file(usb, "A:/usb.bin"), false, "A:/usb.bin",
+         "512.0 KB", "--", "--", "--", false},
+        {"folder", PrintFileData::make_directory("subfolder", "A:/folder.bin", false), true,
+         "A:/folder.bin", "Folder", "", "", "", true},
+        {"parent folder", PrintFileData::make_directory("..", "A:/folder_up.bin", true), true,
+         "A:/folder_up.bin", "", "", "", "", true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(row.data.is_dir == row.is_dir);
+        CHECK(row.data.thumbnail_path == row.thumbnail);
+        CHECK(row.data.size_str == row.size);
+        CHECK(row.data.print_time_str == row.time);
+        CHECK(row.data.filament_str == row.filament);
+        CHECK(row.data.print_height_str == row.height);
+        CHECK(row.data.metadata_fetched == row.fetched);
     }
-
-    SECTION("initializes metadata fields to defaults") {
-        REQUIRE(data.print_time_minutes == 0);
-        REQUIRE(data.filament_grams == 0.0f);
-        REQUIRE(data.metadata_fetched == false);
-    }
-
-    SECTION("formats only the display strings that do not translate") {
-        REQUIRE(data.size_str == "1.0 MB");
-        REQUIRE(data.print_time_str.empty());
-        REQUIRE(data.filament_str == "0.0 g");
-    }
-
-    SECTION("initializes optional fields to empty") {
-        REQUIRE(data.print_height_str.empty());
-        REQUIRE(data.original_thumbnail_url.empty());
-    }
-}
-
-TEST_CASE("from_moonraker_file handles directory", "[print_file_data]") {
-    FileInfo dir;
-    dir.filename = "subfolder";
-    dir.is_dir = true;
-    dir.size = 0;
-    dir.modified = 1735000000.0;
-
-    PrintFileData data = PrintFileData::from_moonraker_file(dir, "A:/folder.bin");
-
-    REQUIRE(data.filename == "subfolder");
-    REQUIRE(data.is_dir == true);
-    REQUIRE(data.thumbnail_path == "A:/folder.bin");
-}
-
-TEST_CASE("from_moonraker_file handles edge cases", "[print_file_data]") {
-    SECTION("zero-size file") {
-        FileInfo file;
-        file.filename = "empty.gcode";
-        file.is_dir = false;
-        file.size = 0;
-        file.modified = 0;
-
-        PrintFileData data = PrintFileData::from_moonraker_file(file, "");
-
-        REQUIRE(data.file_size_bytes == 0);
-        REQUIRE(data.size_str == "0 B");
-    }
-}
-
-// PrintFileData::from_usb_file() Tests
-
-TEST_CASE("from_usb_file creates PrintFileData from UsbGcodeFile", "[print_file_data]") {
-    UsbGcodeFile file("/mnt/usb/model.gcode", "model.gcode", 512 * 1024, 1735000000);
-
-    PrintFileData data = PrintFileData::from_usb_file(file, "A:/usb_placeholder.bin");
-
-    SECTION("copies basic fields correctly") {
-        REQUIRE(data.filename == "model.gcode");
-        REQUIRE(data.is_dir == false);
-        REQUIRE(data.file_size_bytes == 512 * 1024);
-        REQUIRE(data.modified_timestamp == 1735000000);
-        REQUIRE(data.thumbnail_path == "A:/usb_placeholder.bin");
-    }
-
-    SECTION("formats the size") {
-        REQUIRE(data.size_str == "512.0 KB");
-    }
-
-    SECTION("uses placeholder for unavailable metadata") {
-        REQUIRE(data.print_time_str == "--");
-        REQUIRE(data.filament_str == "--");
-        REQUIRE(data.print_height_str == "--");
-    }
-
-    SECTION("initializes other fields") {
-        REQUIRE(data.print_time_minutes == 0);
-        REQUIRE(data.filament_grams == 0.0f);
-        REQUIRE(data.metadata_fetched == false);
-        REQUIRE(data.original_thumbnail_url.empty());
-    }
-}
-
-// PrintFileData::make_directory() Tests
-
-TEST_CASE("make_directory creates directory entry", "[print_file_data]") {
-    SECTION("normal directory") {
-        PrintFileData data = PrintFileData::make_directory("subfolder", "A:/folder.bin", false);
-
-        REQUIRE(data.filename == "subfolder");
-        REQUIRE(data.is_dir == true);
-        REQUIRE(data.thumbnail_path == "A:/folder.bin");
-        REQUIRE(data.size_str == "Folder");
-        REQUIRE(data.metadata_fetched == true);
-    }
-
-    SECTION("parent directory") {
-        PrintFileData data = PrintFileData::make_directory("..", "A:/folder_up.bin", true);
-
-        REQUIRE(data.filename == "..");
-        REQUIRE(data.is_dir == true);
-        REQUIRE(data.thumbnail_path == "A:/folder_up.bin");
-        REQUIRE(data.size_str.empty()); // Parent dirs show empty size
-        REQUIRE(data.metadata_fetched == true);
-    }
-
-    SECTION("directory has empty metadata fields") {
-        PrintFileData data = PrintFileData::make_directory("test", "icon.bin", false);
-
-        REQUIRE(data.file_size_bytes == 0);
-        REQUIRE(data.modified_timestamp == 0);
-        REQUIRE(data.print_time_minutes == 0);
-        REQUIRE(data.filament_grams == 0.0f);
-        REQUIRE(data.print_time_str.empty());
-        REQUIRE(data.filament_str.empty());
-    }
+    CHECK(rows[0].data.file_size_bytes == 1024 * 1024);
+    CHECK(rows[0].data.modified_timestamp == 1735000000);
 }
 
 TEST_CASE("format_unfetched_print_times fills only files waiting for metadata",

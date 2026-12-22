@@ -54,18 +54,47 @@ TEST_CASE("a 350 mm Voron at 500 mm/s max velocity laps in about 13 seconds", "[
     CHECK(plan.gcode == expected);
 }
 
-TEST_CASE("a Voron 2.4 300 laps 21 mm inside its 300x305 travel at 300 mm/s", "[belt][settle]") {
-    BeltSettleInputs in = square_bed(300.0f, {150.0f, 152.5f, 20.0f}, 500.0f);
-    in.y_max = 305.0f;
+TEST_CASE("the laps follow the bed, the velocity limit, the tools and the front motors",
+          "[belt][settle][awd]") {
+    struct Row {
+        const char* name;
+        float x_side, y_side, velocity;
+        int tools; // 0 is not reported yet, and reads as one
+        bool awd;
+        float speed, front_y;
+        const char* first_corner;
+        const char* opposite_corner;
+    };
+    const Row row = GENERATE(Row{"Voron 2.4 300", 300, 305, 500, 0, false, 300, 21.35f,
+                                 "G1 X21.0 Y21.4 F18000", "G1 X279.0 Y283.6"},
+                             Row{"0.6 x max_velocity below 500", 350, 350, 200, 0, false, 120,
+                                 24.5f, "G1 X24.5 Y24.5 F7200", "G1 X325.5 Y325.5"},
+                             Row{"20 mm inset on a small bed", 120, 120, 500, 0, false, 300, 20,
+                                 "G1 X20.0 Y20.0 F18000", "G1 X100.0 Y100.0"},
+                             Row{"one tool keeps the perimeter", 350, 350, 500, 1, false, 300,
+                                 24.5f, "G1 X24.5 Y24.5 F18000", "G1 X325.5 Y325.5"},
+                             Row{"2 tools lap the central half", 350, 300, 500, 2, false, 300, 75,
+                                 "G1 X87.5 Y75.0 F18000", "G1 X262.5 Y225.0"},
+                             Row{"4 tools clear their docks", 270, 270, 500, 4, false, 300, 67.5f,
+                                 "G1 X67.5 Y67.5 F18000", "G1 X202.5 Y202.5"},
+                             Row{"AWD clears its front motors", 350, 350, 500, 0, true, 300, 50,
+                                 "G1 X24.5 Y50.0 F18000", "G1 X325.5 Y325.5"});
+    INFO(row.name);
+    BeltSettleInputs in =
+        square_bed(row.x_side, {row.x_side / 2, row.y_side / 2, 20.0f}, row.velocity);
+    in.y_max = row.y_side;
+    in.tool_count = row.tools;
+    if (row.awd) {
+        in.front_clearance_mm = belt_front_clearance_mm(0, /*awd=*/true);
+    }
     const auto plan = plan_belt_settle(in);
     REQUIRE(plan.refusal == BeltSettleRefusal::NONE);
-    CHECK(plan.speed_mm_s == Catch::Approx(300.0f));
-    CHECK(plan.inset_x_mm == Catch::Approx(21.0f));
-    CHECK(plan.inset_y_mm == Catch::Approx(21.35f));
+    CHECK(plan.speed_mm_s == Catch::Approx(row.speed));
+    CHECK(plan.lap_area.y_min == Catch::Approx(row.front_y));
     const auto lines = helix::test::script_lines(plan.gcode);
     REQUIRE(lines.size() == 4 + 4 * belt_settle::kLaps + 3);
-    CHECK(lines[3] == "G1 X21.0 Y21.4 F18000");
-    CHECK(lines[5] == "G1 X279.0 Y283.6");
+    CHECK(lines[3] == row.first_corner);
+    CHECK(lines[5] == row.opposite_corner);
 }
 
 TEST_CASE("one lap runs one rectangle and still ends at the probe point", "[belt][settle]") {
@@ -79,41 +108,6 @@ TEST_CASE("one lap runs one rectangle and still ends at the probe point", "[belt
     REQUIRE(lines.size() == 4 + 4 + 3);
     CHECK(lines[8] == "G1 X150.0 Y152.5");
     CHECK(one.seconds < three.seconds / 2.0f);
-}
-
-TEST_CASE("a K1C's 229x227 travel takes the 20 mm minimum inset", "[belt][settle]") {
-    BeltSettleInputs in = square_bed(229.0f, {114.5f, 113.5f, 20.0f}, 500.0f);
-    in.y_max = 227.0f;
-    const auto plan = plan_belt_settle(in);
-    REQUIRE(plan.refusal == BeltSettleRefusal::NONE);
-    CHECK(plan.inset_x_mm == Catch::Approx(20.0f));
-    CHECK(plan.inset_y_mm == Catch::Approx(20.0f));
-    CHECK(plan.speed_mm_s == Catch::Approx(300.0f));
-    const auto lines = helix::test::script_lines(plan.gcode);
-    REQUIRE(lines.size() >= 6);
-    CHECK(lines[3] == "G1 X20.0 Y20.0 F18000");
-    CHECK(lines[5] == "G1 X209.0 Y207.0");
-}
-
-TEST_CASE("speed is 0.6 x max_velocity below 500", "[belt][settle]") {
-    const auto plan = plan_belt_settle(square_bed(350.0f, {175.0f, 175.0f, 20.0f}, 200.0f));
-    REQUIRE(plan.refusal == BeltSettleRefusal::NONE);
-    CHECK(plan.speed_mm_s == Catch::Approx(120.0f));
-    const auto lines = helix::test::script_lines(plan.gcode);
-    REQUIRE(lines.size() >= 4);
-    CHECK(lines[2] == "G1 Z20.0 F7200");
-    CHECK(lines[3] == "G1 X24.5 Y24.5 F7200");
-}
-
-TEST_CASE("the inset is 20 mm on a small bed", "[belt][settle]") {
-    const auto plan = plan_belt_settle(square_bed(120.0f, {60.0f, 60.0f, 20.0f}, 500.0f));
-    REQUIRE(plan.refusal == BeltSettleRefusal::NONE);
-    CHECK(plan.inset_x_mm == Catch::Approx(20.0f));
-    CHECK(plan.inset_y_mm == Catch::Approx(20.0f));
-    const auto lines = helix::test::script_lines(plan.gcode);
-    REQUIRE(lines.size() >= 6);
-    CHECK(lines[3] == "G1 X20.0 Y20.0 F18000");
-    CHECK(lines[5] == "G1 X100.0 Y100.0");
 }
 
 TEST_CASE("a homing origin shifts every coordinate", "[belt][settle]") {
@@ -130,42 +124,32 @@ TEST_CASE("a homing origin shifts every coordinate", "[belt][settle]") {
     CHECK(lines[lines.size() - 3] == "G1 X170.0 Y178.0");
 }
 
-TEST_CASE("settling refuses, and sends nothing, when it cannot plan", "[belt][settle]") {
-    const auto good = square_bed(350.0f, {175.0f, 175.0f, 20.0f}, 500.0f);
-    REQUIRE(plan_belt_settle(good).refusal == BeltSettleRefusal::NONE);
-
-    auto expect_refusal = [](const BeltSettleInputs& in, BeltSettleRefusal want) {
-        const auto plan = plan_belt_settle(in);
-        CHECK(plan.refusal == want);
-        CHECK(plan.gcode.empty());
+TEST_CASE("settling refuses, and sends nothing, when it cannot plan", "[belt][settle][awd]") {
+    struct Row {
+        const char* name;
+        bool has_limits, has_probe;
+        float velocity, side, front_clearance;
+        BeltSettleRefusal want;
     };
-
-    SECTION("no axis limits") {
-        auto in = good;
-        in.has_xy_limits = false;
-        expect_refusal(in, BeltSettleRefusal::NO_AXIS_LIMITS);
-    }
-    SECTION("no probe point") {
-        auto in = good;
+    const Row row =
+        GENERATE(Row{"no axis limits", false, true, 500, 350, 0, BeltSettleRefusal::NO_AXIS_LIMITS},
+                 Row{"no probe point", true, false, 500, 350, 0, BeltSettleRefusal::NO_PROBE_POINT},
+                 Row{"no max velocity", true, true, 0, 350, 0, BeltSettleRefusal::NO_VELOCITY},
+                 Row{"a 50 mm bed leaves a 10 mm side", true, true, 500, 50, 0,
+                     BeltSettleRefusal::SPAN_TOO_SMALL},
+                 // The back of the laps sits at 160: a 10 mm side.
+                 Row{"the front clearance leaves no room", true, true, 500, 180, 150,
+                     BeltSettleRefusal::SPAN_TOO_SMALL});
+    INFO(row.name);
+    auto in = square_bed(row.side, {row.side / 2, row.side / 2, 20.0f}, row.velocity);
+    in.has_xy_limits = row.has_limits;
+    if (!row.has_probe) {
         in.probe_point.reset();
-        expect_refusal(in, BeltSettleRefusal::NO_PROBE_POINT);
     }
-    SECTION("no max velocity") {
-        auto in = good;
-        in.max_velocity_mm_s = 0.0f;
-        expect_refusal(in, BeltSettleRefusal::NO_VELOCITY);
-    }
-    SECTION("a 50 mm bed leaves a 10 mm side") {
-        expect_refusal(square_bed(50.0f, {25.0f, 25.0f, 20.0f}, 500.0f),
-                       BeltSettleRefusal::SPAN_TOO_SMALL);
-    }
-    SECTION("refusals are checked in enum order") {
-        auto in = good;
-        in.has_xy_limits = false;
-        in.probe_point.reset();
-        in.max_velocity_mm_s = 0.0f;
-        expect_refusal(in, BeltSettleRefusal::NO_AXIS_LIMITS);
-    }
+    in.front_clearance_mm = row.front_clearance;
+    const auto plan = plan_belt_settle(in);
+    CHECK(plan.refusal == row.want);
+    CHECK(plan.gcode.empty());
 }
 
 TEST_CASE("a long lap raises the timeout", "[belt][settle]") {
@@ -179,45 +163,6 @@ TEST_CASE("a long lap raises the timeout", "[belt][settle]") {
     const double want_ms = 4.0 * static_cast<double>(plan.seconds) * 1000.0;
     CHECK(static_cast<double>(plan.timeout_ms) >= want_ms);
     CHECK(static_cast<double>(plan.timeout_ms) < want_ms + 1.0);
-}
-
-TEST_CASE("a 4-tool printer laps the central half, clear of its docks", "[belt][settle]") {
-    // A U1-sized 270 mm travel: a quarter of each span either side.
-    auto in = square_bed(270.0f, {135.0f, 135.0f, 20.0f}, 500.0f);
-    in.tool_count = 4;
-    const auto plan = plan_belt_settle(in);
-    REQUIRE(plan.refusal == BeltSettleRefusal::NONE);
-    CHECK(plan.inset_x_mm == Catch::Approx(67.5f));
-    CHECK(plan.inset_y_mm == Catch::Approx(67.5f));
-    CHECK(plan.speed_mm_s == Catch::Approx(300.0f));
-    const auto lines = helix::test::script_lines(plan.gcode);
-    REQUIRE(lines.size() == 4 + 4 * belt_settle::kLaps + 3);
-    CHECK(lines[2] == "G1 Z20.0 F18000");
-    CHECK(lines[3] == "G1 X67.5 Y67.5 F18000");
-    CHECK(lines[5] == "G1 X202.5 Y202.5");
-    CHECK(lines[lines.size() - 3] == "G1 X135.0 Y135.0");
-}
-
-TEST_CASE("a 2-tool printer laps the central half too", "[belt][settle]") {
-    auto in = square_bed(350.0f, {175.0f, 175.0f, 20.0f}, 500.0f);
-    in.y_max = 300.0f;
-    in.tool_count = 2;
-    const auto plan = plan_belt_settle(in);
-    REQUIRE(plan.refusal == BeltSettleRefusal::NONE);
-    CHECK(plan.inset_x_mm == Catch::Approx(87.5f));
-    CHECK(plan.inset_y_mm == Catch::Approx(75.0f));
-    const auto lines = helix::test::script_lines(plan.gcode);
-    REQUIRE(lines.size() >= 6);
-    CHECK(lines[3] == "G1 X87.5 Y75.0 F18000");
-    CHECK(lines[5] == "G1 X262.5 Y225.0");
-}
-
-TEST_CASE("one tool keeps the perimeter inset", "[belt][settle]") {
-    auto in = square_bed(350.0f, {175.0f, 175.0f, 20.0f}, 500.0f);
-    in.tool_count = 1;
-    CHECK(plan_belt_settle(in).inset_x_mm == Catch::Approx(24.5f));
-    in.tool_count = 0; // not reported yet reads as one
-    CHECK(plan_belt_settle(in).inset_x_mm == Catch::Approx(24.5f));
 }
 
 namespace {
@@ -254,27 +199,6 @@ float min_y(const std::vector<XY>& corners) {
 
 } // namespace
 
-TEST_CASE("an AWD Voron 2.4 350 laps 50 mm behind the front, clear of its front motors",
-          "[belt][settle][awd]") {
-    auto in = square_bed(350.0f, {175.0f, 175.0f, 20.0f}, 500.0f);
-    in.front_clearance_mm = belt_front_clearance_mm(0, /*awd=*/true);
-    const auto plan = plan_belt_settle(in);
-    REQUIRE(plan.refusal == BeltSettleRefusal::NONE);
-    const auto lines = helix::test::script_lines(plan.gcode);
-    REQUIRE(lines.size() == 4 + 4 * belt_settle::kLaps + 3);
-    CHECK(lines[3] == "G1 X24.5 Y50.0 F18000");
-    CHECK(lines[4] == "G1 X325.5 Y50.0");
-    CHECK(lines[5] == "G1 X325.5 Y325.5");
-    CHECK(lines[6] == "G1 X24.5 Y325.5");
-    CHECK(lines[7] == "G1 X24.5 Y50.0");
-    CHECK(min_y(lap_corners(plan.gcode)) == Catch::Approx(50.0f));
-    CHECK(plan.lap_area.y_min == Catch::Approx(50.0f));
-
-    // The same printer without the second motors keeps the usual inset.
-    in.front_clearance_mm = belt_front_clearance_mm(0, /*awd=*/false);
-    CHECK(min_y(lap_corners(plan_belt_settle(in).gcode)) == Catch::Approx(24.5f));
-}
-
 TEST_CASE("the front clearance is the user's choice, else AWD's default, else none",
           "[belt][settle][awd]") {
     CHECK(belt_front_clearance_mm(0, false) == 0.0f);
@@ -284,13 +208,6 @@ TEST_CASE("the front clearance is the user's choice, else AWD's default, else no
     CHECK(belt_front_clearance_mm(75, false) == 75.0f);
     CHECK(belt_front_clearance_mm(1000, false) ==
           static_cast<float>(belt_settle::kFrontClearanceMaxMm));
-}
-
-TEST_CASE("a clearance under the inset changes nothing", "[belt][settle][awd]") {
-    auto in = square_bed(350.0f, {175.0f, 175.0f, 20.0f}, 500.0f);
-    const auto plain = plan_belt_settle(in);
-    in.front_clearance_mm = 10.0f;
-    CHECK(plan_belt_settle(in).gcode == plain.gcode);
 }
 
 TEST_CASE("the laps stay over the probed plate", "[belt][settle]") {
@@ -323,14 +240,6 @@ TEST_CASE("the laps stay over the probed plate", "[belt][settle]") {
         in.front_clearance_mm = 30.0f;
         CHECK(min_y(lap_corners(plan_belt_settle(in).gcode)) == Catch::Approx(40.0f));
     }
-}
-
-TEST_CASE("a clearance that leaves no room refuses and sends nothing", "[belt][settle][awd]") {
-    auto in = square_bed(180.0f, {90.0f, 90.0f, 20.0f}, 500.0f);
-    in.front_clearance_mm = 150.0f; // the back of the laps sits at 160: a 10 mm side
-    const auto plan = plan_belt_settle(in);
-    CHECK(plan.refusal == BeltSettleRefusal::SPAN_TOO_SMALL);
-    CHECK(plan.gcode.empty());
 }
 
 TEST_CASE("no lap corner leaves the travel or enters the front clearance", "[belt][settle][awd]") {

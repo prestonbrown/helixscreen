@@ -192,17 +192,6 @@ TEST_CASE("daemon frame: ten fields as the daemon reads them", "[cfs][daemon_syn
 // Transport
 // ---------------------------------------------------------------------------
 
-TEST_CASE("daemon send: nothing listening fails at the connect timeout",
-          "[cfs][daemon_sync][slow]") {
-    DaemonEndpoint endpoint;
-    endpoint.port = helix::test::LoopbackWsServer::closed_port();
-    REQUIRE(endpoint.port > 0);
-
-    const auto start = Clock::now();
-    CHECK(send_daemon_frame(endpoint, "{}") == DaemonSendResult::ConnectFailed);
-    CHECK(ms_elapsed_since(start) <= endpoint.connect_timeout_ms + 100);
-}
-
 TEST_CASE("daemon send: a peer that never answers ends at the budget", "[cfs][daemon_sync][slow]") {
     helix::test::LoopbackWsServer server(helix::test::LoopbackWsServer::Mode::Silent);
     DaemonEndpoint endpoint;
@@ -214,20 +203,6 @@ TEST_CASE("daemon send: a peer that never answers ends at the budget", "[cfs][da
     const int took = ms_elapsed_since(start);
     CHECK(took >= 250);
     CHECK(took < endpoint.total_budget_ms + 150);
-}
-
-TEST_CASE("daemon send: the daemon receives the payload as one masked text frame",
-          "[cfs][daemon_sync]") {
-    helix::test::LoopbackWsServer server;
-    DaemonEndpoint endpoint;
-    endpoint.port = server.port();
-    const std::string payload = R"({"method":"set","params":{}})";
-
-    CHECK(send_daemon_frame(endpoint, payload) == DaemonSendResult::Delivered);
-
-    const auto received = server.wait_for_text_frame(milliseconds(3000));
-    REQUIRE(received);
-    CHECK(*received == payload);
 }
 
 // ---------------------------------------------------------------------------

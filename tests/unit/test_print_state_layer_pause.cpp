@@ -64,15 +64,12 @@ TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: availability follows print and
                  "[layer_pause][print_state]") {
     CHECK(availability() == A::Hidden);
 
-    SECTION("a print whose slicer reports no layers gives a reason") {
+    SECTION("a print with no slicer layers gives a reason; virtual_sdcard's do not count") {
         state_.update_from_status(
             {{"print_stats", {{"filename", "a.gcode"}, {"state", "printing"}}}});
         CHECK(availability() == A::NoLayerData);
-    }
-    SECTION("virtual_sdcard layers are not reports the macros fire on") {
         state_.update_from_status(
-            {{"print_stats", {{"filename", "a.gcode"}, {"state", "printing"}}},
-             {"virtual_sdcard", {{"layer", 4}, {"layer_count", 50}, {"is_active", true}}}});
+            {{"virtual_sdcard", {{"layer", 4}, {"layer_count", 50}, {"is_active", true}}}});
         CHECK(availability() == A::NoLayerData);
     }
     SECTION("slicer layers make it ready, until the last layer") {
@@ -80,6 +77,18 @@ TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: availability follows print and
         CHECK(availability() == A::Ready);
         printing(10, 10);
         CHECK(availability() == A::LastLayer);
+    }
+    SECTION("only print_stats.info layers count against the macros") {
+        printing(3, 10);
+        // The gcode echo numbers its own way: it moves the displayed layer only.
+        state_.print_state().set_print_layer_current(50);
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(lv_subject_get_int(state_.print_state().get_print_layer_current_subject()) == 50);
+        CHECK(state_.print_state().slicer_current_layer() == 3);
+        CHECK(state_.print_state().slicer_total_layers() == 10);
+        CHECK(availability() == A::Ready);
+        state_.print_state().note_layer_pause_next_layer(true);
+        CHECK(pending() == 4);
     }
     SECTION("paused still counts as a running print") {
         printing(3, 10);
@@ -112,6 +121,17 @@ TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: without read-back, what was se
         CHECK(pending() == 6);
         printing(6, 10);
         CHECK(pending() == 0);
+    }
+    SECTION("pausing at the sent layer clears it") {
+        state_.print_state().note_layer_pause_at_layer(4);
+        REQUIRE(pending() == 4);
+        // The macro pauses before the layer-4 report goes through.
+        state_.update_from_status({{"print_stats", {{"state", "paused"}}}});
+        CHECK(pending() == 0);
+        // A schedule made while already paused survives the rest of the pause.
+        state_.print_state().note_layer_pause_at_layer(5);
+        state_.update_from_status({{"print_stats", {{"state", "paused"}}}});
+        CHECK(pending() == 5);
     }
     SECTION("cancel clears") {
         state_.print_state().note_layer_pause_at_layer(6);
@@ -151,14 +171,6 @@ TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: the macro's own state wins whe
             {{"gcode_macro OTHER", {{"pause_at_layer", {{"enable", false}, {"layer", 0}}}}}});
         CHECK(pending() == 7);
     }
-}
-
-TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: no state object means no read-back",
-                 "[layer_pause][print_state]") {
-    printing(3, 10);
-    state_.update_from_status(
-        {{kStateObject, {{"pause_at_layer", {{"enable", true}, {"layer", 7}}}}}});
-    CHECK(pending() == 0);
 }
 
 TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: either layer report alone proves slicer layers",
@@ -203,22 +215,6 @@ TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: discovery publishes the capabi
     CHECK(capability() == 0);
 }
 
-TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: only print_stats.info layers count",
-                 "[layer_pause][print_state]") {
-    printing(3, 10);
-    // Another source in its own numbering (the gcode echo here; virtual_sdcard
-    // is the other) moves the displayed layer; the layer the macros compare
-    // against does not move.
-    state_.print_state().set_print_layer_current(50);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(lv_subject_get_int(state_.print_state().get_print_layer_current_subject()) == 50);
-    CHECK(state_.print_state().slicer_current_layer() == 3);
-    CHECK(state_.print_state().slicer_total_layers() == 10);
-    CHECK(availability() == A::Ready);
-    state_.print_state().note_layer_pause_next_layer(true);
-    CHECK(pending() == 4);
-}
-
 TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: a new state object forgets the schedule",
                  "[layer_pause][print_state]") {
     state_.print_state().set_layer_pause_state_object(kStateObject);
@@ -227,14 +223,11 @@ TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: a new state object forgets the
         {{kStateObject, {{"pause_at_layer", {{"enable", true}, {"layer", 7}}}}}});
     REQUIRE(pending() == 7);
 
-    SECTION("the same name again (a reconnect or printer switch)") {
-        state_.print_state().set_layer_pause_state_object(kStateObject);
+    SECTION("the same name (a reconnect or printer switch) or a different one") {
+        const char* name = GENERATE(kStateObject, "gcode_macro Set_Print_Stats_Info");
+        state_.print_state().set_layer_pause_state_object(name);
         CHECK(pending() == 0);
         CHECK_FALSE(state_.print_state().get_layer_pause_schedule().any());
-    }
-    SECTION("a different name") {
-        state_.print_state().set_layer_pause_state_object("gcode_macro Set_Print_Stats_Info");
-        CHECK(pending() == 0);
     }
     SECTION("what was sent is forgotten too") {
         state_.print_state().set_layer_pause_state_object("");
@@ -243,21 +236,6 @@ TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: a new state object forgets the
         state_.print_state().set_layer_pause_state_object("");
         CHECK(pending() == 0);
     }
-}
-
-TEST_CASE_METHOD(LayerPauseFixture, "Layer pause: pausing at the sent layer clears it",
-                 "[layer_pause][print_state]") {
-    printing(4, 10);
-    state_.print_state().note_layer_pause_at_layer(5);
-    REQUIRE(pending() == 5);
-    // The macro pauses before the layer-5 report goes through.
-    state_.update_from_status({{"print_stats", {{"state", "paused"}}}});
-    CHECK(pending() == 0);
-
-    // A schedule made while already paused survives the rest of the pause.
-    state_.print_state().note_layer_pause_at_layer(5);
-    state_.update_from_status({{"print_stats", {{"state", "paused"}}}});
-    CHECK(pending() == 5);
 }
 
 TEST_CASE_METHOD(LayerPauseFixture,

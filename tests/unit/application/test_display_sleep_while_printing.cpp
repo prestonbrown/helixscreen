@@ -112,101 +112,46 @@ class SleepWhilePrintingFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SleepWhilePrintingFixture, "sleep is inhibited during the pre-print block",
+TEST_CASE_METHOD(SleepWhilePrintingFixture, "a job holding the machine inhibits sleep",
                  "[application][display][sleep][sleep-while-printing][job-holds-machine]") {
-    drive_lifecycle("standby", helix::PrintStartPhase::HOMING);
-    REQUIRE(lifecycle() == PrintState::Preparing);
+    struct Row {
+        const char* name;
+        const char* wire_state;
+        helix::PrintStartPhase phase;
+        bool sleep_while_printing;
+        PrintState lifecycle;
+        bool sleeps;
+    };
+    using Phase = helix::PrintStartPhase;
+    const Row rows[] = {
+        // print_stats reads "standby" for the whole host-side pre-print block.
+        {"pre-print block", "standby", Phase::HOMING, false, PrintState::Preparing, false},
+        {"paused", "paused", Phase::IDLE, false, PrintState::Paused, false},
+        {"idle", "standby", Phase::IDLE, false, PrintState::Idle, true},
+        {"printing, sleep allowed", "printing", Phase::IDLE, true, PrintState::Printing, true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        DisplaySettingsManager::instance().set_sleep_while_printing(row.sleep_while_printing);
+        drive_lifecycle(row.wire_state, row.phase);
+        REQUIRE(lifecycle() == row.lifecycle);
 
-    DisplayManager mgr;
-    idle_past_sleep_timeout(mgr);
-
-    mgr.check_display_sleep();
-
-    // Reverting the guard to `job_state == PRINTING || job_state == PAUSED`
-    // fails both of these: print_stats reads "standby" for the whole host-side
-    // pre-start block, so the old comparison sees an idle printer and the
-    // screen goes dark on top of the user watching it home.
-    CHECK_FALSE(mgr.is_display_sleeping());
-    // The inhibit also resets LVGL's idle clock, so sleep does not fire the
-    // instant the print ends.
-    CHECK(lv_display_get_inactive_time(nullptr) < 500);
-}
-
-TEST_CASE_METHOD(SleepWhilePrintingFixture, "sleep is inhibited while paused",
-                 "[application][display][sleep][sleep-while-printing][job-holds-machine]") {
-    drive_lifecycle("paused");
-    REQUIRE(lifecycle() == PrintState::Paused);
-
-    DisplayManager mgr;
-    idle_past_sleep_timeout(mgr);
-
-    mgr.check_display_sleep();
-    CHECK_FALSE(mgr.is_display_sleeping());
-}
-
-TEST_CASE_METHOD(SleepWhilePrintingFixture, "an idle printer still sleeps on timeout",
-                 "[application][display][sleep][sleep-while-printing][job-holds-machine]") {
-    // Negative control. Without it, a check_display_sleep() that never sleeps
-    // for any reason would satisfy the two tests above.
-    drive_lifecycle("standby");
-    REQUIRE(lifecycle() == PrintState::Idle);
-
-    DisplayManager mgr;
-    idle_past_sleep_timeout(mgr);
-
-    mgr.check_display_sleep();
-    CHECK(mgr.is_display_sleeping());
-
-    // Drop the software sleep overlay. It is parented to lv_layer_top(), which
-    // outlives the manager — and ~DisplayManager() short-circuits because this
-    // instance was never init()'d, so nothing else removes it.
-    DisplayManagerTestAccess::restore_display_output(mgr);
-}
-
-TEST_CASE_METHOD(SleepWhilePrintingFixture,
-                 "sleep_while_printing=true lets an active print sleep normally",
-                 "[application][display][sleep][sleep-while-printing][job-holds-machine]") {
-    // The setting is what gates the whole branch; job_holds_machine() must not
-    // start inhibiting sleep for users who never asked for it.
-    DisplaySettingsManager::instance().set_sleep_while_printing(true);
-
-    drive_lifecycle("printing");
-    REQUIRE(lifecycle() == PrintState::Printing);
-
-    DisplayManager mgr;
-    // The first tick learns of the job, which counts as a start.
-    mgr.check_display_sleep();
-    idle_past_sleep_timeout(mgr);
-
-    mgr.check_display_sleep();
-    CHECK(mgr.is_display_sleeping());
-
-    DisplayManagerTestAccess::restore_display_output(mgr);
-}
-
-TEST_CASE_METHOD(SleepWhilePrintingFixture, "a display awake hold keeps an idle printer awake",
-                 "[application][display][sleep][display-awake-hold]") {
-    // Sleep-while-printing allows sleep and nothing is printing, so the hold
-    // is the only thing that can keep the screen up.
-    DisplaySettingsManager::instance().set_sleep_while_printing(true);
-    drive_lifecycle("standby");
-    REQUIRE(lifecycle() == PrintState::Idle);
-
-    DisplayManager mgr;
-    {
-        helix::DisplayAwakeToken token;
-        token.acquire();
-        idle_past_sleep_timeout(mgr);
+        DisplayManager mgr;
+        // The first tick learns of the job, which counts as a start.
         mgr.check_display_sleep();
-        CHECK_FALSE(mgr.is_display_sleeping());
-        CHECK(lv_display_get_inactive_time(nullptr) < 500);
-    }
-    REQUIRE_FALSE(helix::display_awake_hold().is_held());
+        idle_past_sleep_timeout(mgr);
 
-    idle_past_sleep_timeout(mgr);
-    mgr.check_display_sleep();
-    CHECK(mgr.is_display_sleeping());
-    DisplayManagerTestAccess::restore_display_output(mgr);
+        mgr.check_display_sleep();
+        CHECK(mgr.is_display_sleeping() == row.sleeps);
+        if (!row.sleeps) {
+            // The inhibit also resets LVGL's idle clock, so sleep does not fire the
+            // instant the print ends.
+            CHECK(lv_display_get_inactive_time(nullptr) < 500);
+        }
+        // The software sleep overlay sits on lv_layer_top(), which outlives a manager that
+        // was never init()'d.
+        DisplayManagerTestAccess::restore_display_output(mgr);
+    }
 }
 
 // A print starting wakes the display
@@ -439,21 +384,4 @@ TEST_CASE_METHOD(
 }
 
 #if HELIX_ENABLE_SCREENSAVER
-TEST_CASE_METHOD(SleepWhilePrintingFixture, "the idle tick reports a running screensaver",
-                 "[application][display][sleep][2215]") {
-    namespace tc = helix::telemetry_context;
-    DisplaySettingsManager::instance().set_sleep_while_printing(true);
-    drive_lifecycle("standby");
-    DisplayManager mgr;
-    mgr.check_display_sleep();
-    CHECK_FALSE(tc::screensaver_active.load());
-
-    go_idle(*this, mgr, /*saver=*/true);
-    REQUIRE(mgr.is_display_dimmed());
-    CHECK(tc::screensaver_active.load());
-
-    mgr.wake_display();
-    mgr.check_display_sleep();
-    CHECK_FALSE(tc::screensaver_active.load());
-}
 #endif

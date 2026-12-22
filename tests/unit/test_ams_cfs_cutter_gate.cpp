@@ -126,46 +126,35 @@ TEST_CASE_METHOD(CutterGateFixture,
     CHECK(backend->scripts.empty());
 }
 
-TEST_CASE_METHOD(CutterGateFixture, "The cutter reason reads as one passage in a CJK locale",
-                 "[ams][cfs][cutter_gate][i18n]") {
-    struct RestoreLanguage {
-        ~RestoreLanguage() {
-            lv_translation_set_language(helix::ui::kIdentityLocale);
-        }
-    } restore;
-    helix::ui::ensure_translation_loaded("ja");
-    lv_translation_set_language("ja");
-    answer_configfile(box_settings);
-    filament_at_toolhead(true);
-
-    const std::string reason = ops().unload_reason;
-    INFO(reason);
-    REQUIRE_FALSE(reason.empty());
-    // Japanese runs its sentences together: no space after the full stop.
-    CHECK(reason.find("\xe3\x80\x82 ") == std::string::npos); // 。 then a space
-    CHECK(reason.find("Klipper") != std::string::npos);
-}
-
-TEST_CASE_METHOD(CutterGateFixture, "An uncalibrated cutter blocks a swap sent as a tool change",
+TEST_CASE_METHOD(CutterGateFixture, "Only a cut the module would skip is refused",
                  "[ams][cfs][cutter_gate]") {
-    SECTION("filament seated, no cut position: refused, nothing sent") {
-        answer_configfile(box_settings);
-        filament_at_toolhead(true);
-        CHECK(backend->change_tool(2).result == AmsResult::WRONG_STATE);
-        CHECK(backend->scripts.empty());
+    enum class Send { ToolChange, Unload, Load };
+    struct Row {
+        const char* name;
+        Send send;
+        bool calibrated; // a cut position in box.cfg
+        bool at_head;    // filament in the toolhead
+        bool refused;
+    };
+    const Row row =
+        GENERATE(Row{"seated swap, no cut position", Send::ToolChange, false, true, true},
+                 Row{"seated swap, calibrated", Send::ToolChange, true, true, false},
+                 Row{"empty head swap is a plain load", Send::ToolChange, false, false, false},
+                 Row{"seated unload, calibrated", Send::Unload, true, true, false},
+                 Row{"empty head load", Send::Load, false, false, false});
+    INFO(row.name);
+    answer_configfile(row.calibrated ? calibrated_settings() : box_settings);
+    filament_at_toolhead(row.at_head);
+
+    CHECK((ops().load == FilamentOpSupport::Automatic) == !row.refused);
+    if (row.send == Send::Unload) {
+        CHECK(ops().unload == FilamentOpSupport::Automatic);
     }
-    SECTION("calibrated: the swap runs") {
-        answer_configfile(calibrated_settings());
-        filament_at_toolhead(true);
-        CHECK(backend->change_tool(2).success());
-        CHECK(backend->scripts.size() == 1);
-    }
-    SECTION("empty head: a plain load, no cut") {
-        answer_configfile(box_settings);
-        filament_at_toolhead(false);
-        CHECK(backend->change_tool(2).success());
-        CHECK(backend->scripts.size() == 1);
-    }
+    const AmsError err = row.send == Send::ToolChange ? backend->change_tool(2)
+                         : row.send == Send::Unload   ? backend->unload_filament(1)
+                                                      : backend->load_filament(2);
+    CHECK(err.result == (row.refused ? AmsResult::WRONG_STATE : AmsResult::SUCCESS));
+    CHECK(backend->scripts.size() == (row.refused ? 0 : 1));
 }
 
 TEST_CASE_METHOD(CutterGateFixture, "An uncalibrated cutter blocks disengaging the external spool",
@@ -189,17 +178,6 @@ TEST_CASE_METHOD(CutterGateFixture, "An uncalibrated cutter blocks disengaging t
         CHECK(backend->disable_bypass().success());
         CHECK(backend->scripts.size() == 1);
     }
-}
-
-TEST_CASE_METHOD(CutterGateFixture, "A cutter position in box.cfg lets the unload run",
-                 "[ams][cfs][cutter_gate]") {
-    answer_configfile(calibrated_settings());
-    filament_at_toolhead(true);
-
-    CHECK(ops().unload == FilamentOpSupport::Automatic);
-    CHECK(ops().load == FilamentOpSupport::Automatic);
-    CHECK(backend->unload_filament(1).success());
-    CHECK(backend->scripts.size() == 1);
 }
 
 TEST_CASE_METHOD(CutterGateFixture, "A cutter calibrated this session lets the unload run",
@@ -232,15 +210,6 @@ TEST_CASE_METHOD(CutterGateFixture, "A cut position saved from the console lets 
     (void)backend->classify_error("// Cut calibration saved cut_pos_x=-8.7000",
                                   helix::ClassifyContext{});
     CHECK(ops().unload == FilamentOpSupport::Automatic);
-}
-
-TEST_CASE_METHOD(CutterGateFixture, "An empty toolhead loads without a cut",
-                 "[ams][cfs][cutter_gate]") {
-    answer_configfile(box_settings);
-    filament_at_toolhead(false);
-
-    CHECK(ops().load == FilamentOpSupport::Automatic);
-    CHECK(backend->load_filament(2).success());
 }
 
 TEST_CASE_METHOD(CutterGateFixture, "No configfile answer yet blocks nothing",

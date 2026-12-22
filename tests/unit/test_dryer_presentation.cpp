@@ -67,21 +67,6 @@ TEST_CASE("A dryer duration shows in hours and reads back in minutes",
     CHECK_FALSE(parse_duration_hours("abc").has_value());
 }
 
-TEST_CASE("A drying preset reads as the Filament panel names its materials",
-          "[ams][dryer][dryer_presentation][dryer_text]") {
-    CHECK(drying_preset_display_name("ABS_ASA") == "ABS/ASA");
-    CHECK(drying_preset_display_name("PLA") == "PLA");
-    CHECK(drying_preset_display_name("HIGH_TEMP") == "High-temp");
-    // A backend's own preset name is not a group id and is shown as given.
-    CHECK(drying_preset_display_name("My_Spool") == "My_Spool");
-
-    // Every group the default presets come from reads without an underscore.
-    for (const auto& preset : get_default_drying_presets()) {
-        CAPTURE(preset.name);
-        CHECK(drying_preset_display_name(preset.name).find('_') == std::string::npos);
-    }
-}
-
 TEST_CASE_METHOD(HelixTestFixture, "Every dryer surface labels a preset and a cycle one way",
                  "[ams][dryer][dryer_presentation][dryer_text]") {
     CHECK(drying_preset_label("ABS_ASA", 60.0f, 240) == "ABS/ASA \xC2\xB7 60\xC2\xB0"

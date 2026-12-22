@@ -89,18 +89,41 @@ struct DeviceStateFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(DeviceStateFixture, "device_state: native strip reads from status",
+TEST_CASE_METHOD(DeviceStateFixture, "device_state: a native strip reads its channels from status",
                  "[led][state]") {
+    struct Row {
+        const char* name;
+        const char* id;
+        double r, g, b, w;
+        PowerState power;
+        int brightness; // checked while on
+        bool has_rgb;
+        uint32_t rgb; // checked while on with a hue
+    };
+    const Row rows[] = {
+        {"red", "neopixel a", 1.0, 0.0, 0.0, 0.0, PowerState::On, 100, true, 0xFF0000u},
+        {"dark", "neopixel a", 0.0, 0.0, 0.0, 0.0, PowerState::Off, 0, true, 0},
+        // A small tint under a full W reads as a pale warm white, not as the tint alone.
+        {"tint under W", "neopixel a", 0.35, 0.12, 0.0, 1.0, PowerState::On, 100, true,
+         output_rgb(0.35, 0.12, 0.0, 1.0)},
+        {"W alone", "neopixel a", 0.0, 0.0, 0.0, 0.4, PowerState::On, 40, true, 0xFFFFFFu},
+        {"white-only has no hue", "led w", 0.0, 0.0, 0.0, 0.5, PowerState::On, 50, false, 0},
+    };
     auto& ctrl = LedController::instance();
     CHECK(ctrl.device_state("neopixel a").power == PowerState::Unknown);
-    ctrl.update_from_status({{"neopixel a", {{"color_data", {{1.0, 0.0, 0.0, 0.0}}}}}});
-    const auto s = ctrl.device_state("neopixel a");
-    CHECK(s.power == PowerState::On);
-    CHECK(s.brightness == 100);
-    CHECK(s.rgb == 0xFF0000);
-    CHECK(s.has_rgb);
-    ctrl.update_from_status({{"neopixel a", {{"color_data", {{0.0, 0.0, 0.0, 0.0}}}}}});
-    CHECK(ctrl.device_state("neopixel a").power == PowerState::Off);
+    for (const Row& row : rows) {
+        INFO(row.name);
+        ctrl.update_from_status({{row.id, {{"color_data", {{row.r, row.g, row.b, row.w}}}}}});
+        const auto s = ctrl.device_state(row.id);
+        CHECK(s.power == row.power);
+        CHECK(s.has_rgb == row.has_rgb);
+        if (row.power == PowerState::On) {
+            CHECK(s.brightness == row.brightness);
+            if (row.has_rgb) {
+                CHECK(s.rgb == row.rgb);
+            }
+        }
+    }
 }
 
 TEST_CASE_METHOD(DeviceStateFixture, "device_state: a printer switch forgets the old state",
@@ -129,16 +152,6 @@ TEST_CASE_METHOD(DeviceStateFixture, "device_state: a re-discovery keeps the kno
     CHECK(ctrl.device_state("output_pin case_lamp").power == PowerState::On);
 }
 
-TEST_CASE_METHOD(DeviceStateFixture, "device_state: a white-only strip has no hue",
-                 "[led][state]") {
-    auto& ctrl = LedController::instance();
-    ctrl.update_from_status({{"led w", {{"color_data", {{0.0, 0.0, 0.0, 0.5}}}}}});
-    const auto s = ctrl.device_state("led w");
-    CHECK(s.power == PowerState::On);
-    CHECK(s.brightness == 50);
-    CHECK_FALSE(s.has_rgb);
-}
-
 TEST_CASE_METHOD(DeviceStateFixture, "device_state: output pin, WLED, macro", "[led][state]") {
     auto& ctrl = LedController::instance();
     CHECK(ctrl.device_state("output_pin enc").power == PowerState::Unknown);
@@ -162,14 +175,6 @@ TEST_CASE_METHOD(DeviceStateFixture, "update_from_status bumps the version only 
     CHECK(version() == before);
     ctrl.update_from_status({{"neopixel b", {{"color_data", {{0.0, 1.0, 0.0, 0.0}}}}}});
     CHECK(version() == before + 1);
-}
-
-TEST_CASE_METHOD(DeviceStateFixture, "set_power reaches only the ids it is given", "[led][state]") {
-    auto& ctrl = LedController::instance();
-    ctrl.set_power({"neopixel a"}, true);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(ctrl.native().has_strip_color("neopixel a"));
-    CHECK_FALSE(ctrl.native().has_strip_color("neopixel b"));
 }
 
 TEST_CASE_METHOD(DeviceStateFixture, "set_power reads back exactly the Klipper devices it touched",
@@ -210,17 +215,6 @@ TEST_CASE_METHOD(DeviceStateFixture, "all_devices appends PRESET macros after th
     CHECK(devices.back().id == "macro:Party");
     const auto sw = ctrl.switchable_ids();
     CHECK(std::find(sw.begin(), sw.end(), "macro:Party") == sw.end());
-}
-
-TEST_CASE_METHOD(DeviceStateFixture, "device_state: a lit W channel counts toward the hue",
-                 "[led][state]") {
-    auto& ctrl = LedController::instance();
-    // Warm white on RGBW: a small tint under a full W reads as a pale warm white,
-    // not as the tint alone.
-    ctrl.update_from_status({{"neopixel a", {{"color_data", {{0.35, 0.12, 0.0, 1.0}}}}}});
-    CHECK(ctrl.device_state("neopixel a").rgb == output_rgb(0.35, 0.12, 0.0, 1.0));
-    ctrl.update_from_status({{"neopixel a", {{"color_data", {{0.0, 0.0, 0.0, 0.4}}}}}});
-    CHECK(ctrl.device_state("neopixel a").rgb == 0xFFFFFFu);
 }
 
 TEST_CASE_METHOD(DeviceStateFixture, "set_power on a WLED strip bumps the state version",

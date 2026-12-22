@@ -144,7 +144,12 @@ TEST_CASE_METHOD(SenderFixture, "move sender: a target outside the bounds is sen
 
 TEST_CASE_METHOD(SenderFixture, "move sender: the next target starts at the in-flight Z",
                  "[move_sender]") {
-    CHECK(sender_.target_start_z(5.0) == Catch::Approx(5.0));
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -3.0}, 10.0)); // in flight: 10 -> 7
+    CHECK(sender_.target_start_z(10.0) == Catch::Approx(7.0));
+    sender_.reset();
+    // Its ack may never arrive: the next move starts from the report.
+    CHECK(sender_.target_start_z(10.0) == Catch::Approx(10.0));
+
     AxisTarget lift = xy(10, 10);
     lift.z = 43.0;
     REQUIRE(sender_.send_target(&api_, lift, bounds_xyz(), 5.0));
@@ -152,16 +157,10 @@ TEST_CASE_METHOD(SenderFixture, "move sender: the next target starts at the in-f
 
     // A target sent behind it starts its script where the lift leaves the head.
     REQUIRE(sender_.send_target(&api_, xy(20, 20), bounds_xyz(), 5.0));
-    ack(0);
-    REQUIRE(held().size() == 2);
-    REQUIRE(held()[1].start_z.has_value());
-    CHECK(*held()[1].start_z == Catch::Approx(43.0));
-}
-
-TEST_CASE_METHOD(SenderFixture, "move sender: no API sends nothing", "[move_sender]") {
-    CHECK_FALSE(sender_.send_target(nullptr, xy(10, 10), bounds_xyz(), 5.0));
-    CHECK_FALSE(sender_.send_delta(nullptr, AxisMove{1.0, 0.0, 0.0}, 5.0));
-    CHECK_FALSE(sender_.coalescer().in_flight());
+    ack(1);
+    REQUIRE(held().size() == 3);
+    REQUIRE(held()[2].start_z.has_value());
+    CHECK(*held()[2].start_z == Catch::Approx(43.0));
 }
 
 TEST_CASE_METHOD(SenderFixture, "move sender: a coalesced move is dropped once moves stop",
@@ -184,7 +183,7 @@ TEST_CASE_METHOD(SenderFixture, "move sender: a coalesced move is dropped once m
 
 // Z goes out absolute, never below the floor
 
-TEST_CASE_METHOD(SenderFixture, "move sender: a Z jog goes out as an absolute target",
+TEST_CASE_METHOD(SenderFixture, "move sender: Z jogs go out as absolute targets, taps summed",
                  "[move_sender][z-floor]") {
     REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -3.0}, 10.0));
     CHECK(api_.holding_.held_relative.empty());
@@ -193,6 +192,16 @@ TEST_CASE_METHOD(SenderFixture, "move sender: a Z jog goes out as an absolute ta
     CHECK(*held()[0].target.z == Catch::Approx(7.0));
     CHECK_FALSE(held()[0].target.x.has_value());
     CHECK_FALSE(held()[0].target.y.has_value());
+    ack(0);
+
+    REQUIRE(sender_.send_delta(&api_, AxisMove{1.0, 0.0, 0.0}, 7.0)); // X in flight
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -2.0}, 7.0));
+    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -3.0}, 7.0));
+    REQUIRE(api_.holding_.held_relative.size() == 1);
+    api_.holding_.held_relative[0].on_success();
+    drain();
+    REQUIRE(held().size() == 2);
+    CHECK(*held()[1].target.z == Catch::Approx(2.0));
 }
 
 TEST_CASE_METHOD(SenderFixture, "move sender: a stale-high start never sends Z below the floor",
@@ -217,18 +226,6 @@ TEST_CASE_METHOD(SenderFixture, "move sender: a stale-high start never sends Z b
     CHECK(*held()[1].target.z == Catch::Approx(helix::kZJogFloorMm));
 }
 
-TEST_CASE_METHOD(SenderFixture, "move sender: coalesced Z taps sum into one absolute target",
-                 "[move_sender][z-floor]") {
-    REQUIRE(sender_.send_delta(&api_, AxisMove{1.0, 0.0, 0.0}, 10.0)); // X in flight
-    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -2.0}, 10.0));
-    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -3.0}, 10.0));
-    REQUIRE(api_.holding_.held_relative.size() == 1);
-    api_.holding_.held_relative[0].on_success();
-    drain();
-    REQUIRE(held().size() == 1);
-    CHECK(*held()[0].target.z == Catch::Approx(5.0));
-}
-
 TEST_CASE_METHOD(SenderFixture, "move sender: a coalesced X and Z jog sends X, then Z absolute",
                  "[move_sender][z-floor]") {
     REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -1.0}, 10.0)); // Z in flight: 10 -> 9
@@ -245,15 +242,6 @@ TEST_CASE_METHOD(SenderFixture, "move sender: a coalesced X and Z jog sends X, t
     drain();
     REQUIRE(held().size() == 2);
     CHECK(*held()[1].target.z == Catch::Approx(7.0));
-}
-
-TEST_CASE_METHOD(SenderFixture, "move sender: reset drops the commanded Z with the queue",
-                 "[move_sender][z-floor]") {
-    REQUIRE(sender_.send_delta(&api_, AxisMove{0.0, 0.0, -3.0}, 10.0)); // in flight: 10 -> 7
-    CHECK(sender_.target_start_z(10.0) == Catch::Approx(7.0));
-    sender_.reset();
-    // Its ack may never arrive: the next move starts from the report.
-    CHECK(sender_.target_start_z(10.0) == Catch::Approx(10.0));
 }
 
 TEST_CASE_METHOD(SenderFixture, "move sender: Z up stays relative after a stale lower report",

@@ -89,35 +89,18 @@ TEST_CASE_METHOD(LVGLUITestFixture, "unit tile: humidity unit override relabels 
     process_lvgl(50);
     CHECK(text_of(plain, "humidity_value") == "--");
     CHECK(text_of(hidden, "humidity_value") == "--");
-}
 
-TEST_CASE_METHOD(LVGLUITestFixture, "unit tile: a detached tile stops following its sensor",
-                 "[unit_tile]") {
-    lv_subject_set_int(humidity_subject(), 612);
-    HumidityTile tile(test_screen(), config_with(nullptr), "humidity:1",
-                      UnitTileWidget::humidity_spec());
-    tile.create_tile(test_screen());
-    REQUIRE(text_of(tile, "humidity_value") == "61%");
-    tile.widget().detach_tile();
+    // A detached tile stops following its sensor.
+    plain.widget().detach_tile();
     lv_subject_set_int(humidity_subject(), 455);
     process_lvgl(50);
-    CHECK(text_of(tile, "humidity_value") == "61%");
-}
+    CHECK(text_of(plain, "humidity_value") == "--");
 
-TEST_CASE_METHOD(LVGLUITestFixture, "unit tile: width unit override replaces the default unit",
-                 "[unit_tile][unit_override]") {
     lv_subject_set_int(width_subject(), 1750);
-    const auto& spec = UnitTileWidget::width_spec();
-    HumidityTile custom(test_screen(), config_with("in"), "width_sensor:1", spec);
-    HumidityTile plain(test_screen(), config_with(nullptr), "width_sensor:2", spec);
-    HumidityTile hidden(test_screen(), config_with(""), "width_sensor:3", spec);
-    custom.create_tile(test_screen());
-    plain.create_tile(test_screen());
-    hidden.create_tile(test_screen());
-
-    CHECK(text_of(custom, "width_value") == "1.75 in");
-    CHECK(text_of(plain, "width_value") == "1.75 mm");
-    CHECK(text_of(hidden, "width_value") == "1.75");
+    HumidityTile width(test_screen(), config_with("in"), "width_sensor:1",
+                       UnitTileWidget::width_spec());
+    width.create_tile(test_screen());
+    CHECK(text_of(width, "width_value") == "1.75 in");
 }
 
 // The override lives in the instance's stored config, and only on the tile it

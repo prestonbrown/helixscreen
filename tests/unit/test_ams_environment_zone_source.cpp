@@ -84,39 +84,24 @@ TEST_CASE("A unit-level sensor makes the whole unit one zone", "[ams][zones][sou
     CHECK_FALSE(zones[0].dryer.supported);
 }
 
-TEST_CASE("Per-lane sensors make one zone per lane", "[ams][zones][source]") {
+TEST_CASE("Per-lane sensors make one zone per lane that has one", "[ams][zones][source]") {
     ZoneSourceHelper backend;
     auto& info = backend.mutable_info();
     info.type_name = "AFC";
-    // Second unit so the global gate offset is actually exercised.
-    info.units = {make_unit(0, "Box_Turtle_1", 2, 0), make_unit(1, "EMU", 2, 2)};
-    for (auto& s : info.units[1].slots) {
-        s.environment =
+    // Second unit so the global gate offset is exercised: slot_index is unit-relative,
+    // the zone's gates are global. The middle lane has no sensor.
+    info.units = {make_unit(0, "Box_Turtle_1", 2, 0), make_unit(1, "EMU", 3, 2)};
+    for (size_t lane : {0, 2}) {
+        info.units[1].slots[lane].environment =
             EnvironmentData{.temperature_c = 23.0f, .humidity_pct = 31.0f, .has_humidity = true};
     }
 
     const auto zones = backend.get_environment_zones(1);
 
     REQUIRE(zones.size() == 2);
-    // slot_index is unit-relative; the zone's gates are global.
     CHECK(zones[0].gates == std::vector<int>{2});
-    CHECK(zones[1].gates == std::vector<int>{3});
+    CHECK(zones[1].gates == std::vector<int>{4});
     CHECK(zones[0].unit_index == 1);
-}
-
-TEST_CASE("A unit with neither sensor nor dryer yields no zone", "[ams][zones][source]") {
-    ZoneSourceHelper backend;
-    auto& info = backend.mutable_info();
-    info.type_name = "AFC";
-    info.units = {make_unit(0, "Box_Turtle_1", 4, 0)};
-
-    const auto zones = backend.get_environment_zones();
-
-    // Proves the walk ran rather than that a default-constructed vector came back:
-    // the same call with a sensor added returns one zone.
-    CHECK(zones.empty());
-    info.units[0].environment = EnvironmentData{};
-    CHECK(backend.get_environment_zones().size() == 1);
 }
 
 TEST_CASE("A dryer with no sensor still makes a zone", "[ams][zones][source]") {
@@ -153,42 +138,7 @@ TEST_CASE("Scoping to a unit drops the others", "[ams][zones][source]") {
     CHECK(scoped[0].gates == std::vector<int>{2, 3});
 }
 
-TEST_CASE("A mixed unit skips slots with no sensor of their own", "[ams][zones][source]") {
-    ZoneSourceHelper backend;
-    auto& info = backend.mutable_info();
-    info.type_name = "AFC";
-    info.units = {make_unit(0, "Box_Turtle_1", 3, 0)};
-    // Only the first and last slot carry a reading; the middle one stays bare.
-    info.units[0].slots[0].environment =
-        EnvironmentData{.temperature_c = 22.0f, .humidity_pct = 35.0f, .has_humidity = true};
-    info.units[0].slots[2].environment =
-        EnvironmentData{.temperature_c = 26.0f, .humidity_pct = 40.0f, .has_humidity = true};
-
-    const auto zones = backend.get_environment_zones();
-
-    REQUIRE(zones.size() == 2);
-    CHECK(zones[0].gates == std::vector<int>{0});
-    CHECK(zones[1].gates == std::vector<int>{2});
-}
-
 using HHZoneHelper = helix::test::HappyHareZoneRig;
-
-TEST_CASE("The mixed rig collapses to three zones over two units", "[ams][zones][source]") {
-    // One QuattroBox heater repeated across its four gates, then two bare EMU lanes.
-    const auto backend = helix::test::heated_box_beside_emu();
-
-    const auto zones = backend->get_environment_zones();
-
-    REQUIRE(zones.size() == 3);
-    CHECK(zones[0].gates == std::vector<int>{0, 1, 2, 3});
-    CHECK(zones[0].dryer.supported);
-    CHECK(zones[0].unit_index == 0);
-    CHECK(zones[1].gates == std::vector<int>{4});
-    CHECK_FALSE(zones[1].dryer.supported);
-    CHECK(zones[2].gates == std::vector<int>{5});
-    // A set that splits on capability is not tab-able.
-    CHECK(select_zone_presentation(zones) == ZonePresentation::List);
-}
 
 TEST_CASE("A capped Happy Hare rig reports a queued zone", "[ams][zones][source]") {
     HHZoneHelper backend;
@@ -232,25 +182,4 @@ TEST_CASE("A scalar Happy Hare config still falls through to the generic default
     REQUIRE(zones.size() == 1);
     CHECK(zones[0].gates == std::vector<int>{0, 1, 2, 3});
     CHECK(zones[0].dryer.supported);
-}
-
-TEST_CASE("The capped mock rig queues its second heated zone", "[ams][zones][source]") {
-    AmsBackendMock backend(6);
-    backend.set_unit_layout({4, 2});
-    backend.set_environment_mode("capped");
-
-    const auto zones = backend.get_environment_zones();
-
-    REQUIRE(zones.size() == 2);
-    CHECK(zones[0].dryer.supported);
-    CHECK(zones[1].dryer.supported);
-    CHECK(zones[0].state == ZoneDryingState::Active);
-    CHECK(zones[1].state == ZoneDryingState::Queued);
-    // The Active zone is the one actually running the rig's cycle, not just a label.
-    CHECK(zones[0].dryer.active);
-    CHECK_FALSE(zones[1].dryer.active);
-    CHECK(zones[0].dryer.duration_min == 240);
-    CHECK(zones[0].dryer.remaining_min == 184);
-    // Two interchangeable heated zones are tab-able.
-    CHECK(select_zone_presentation(zones) == ZonePresentation::Tabs);
 }

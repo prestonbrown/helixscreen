@@ -23,6 +23,8 @@
 #include "display_manager.h"
 #include "tap_latch.h"
 
+#include <vector>
+
 #include "../catch_amalgamated.hpp"
 
 using helix::TapLatch;
@@ -157,187 +159,108 @@ class ResizeFixture : public LVGLTestFixture {
 
 // TapLatch - edge detection
 
-TEST_CASE("TapLatch latches an observed press and consume() clears it",
+TEST_CASE("TapLatch latches a press, or one collapsed into a release that moved",
           "[display][rotation_probe][tap_latch]") {
-    TapLatch latch;
-
-    latch.feed(released_at(0, 0));
-    REQUIRE_FALSE(latch.latched());
-
-    latch.feed(pressed_at(120, 90));
-    REQUIRE(latch.latched());
-
-    REQUIRE(latch.consume());
-    REQUIRE_FALSE(latch.latched());
-    REQUIRE_FALSE(latch.consume());
-}
-
-TEST_CASE("TapLatch recovers a press+release collapsed into a single read",
-          "[display][rotation_probe][tap_latch]") {
-    // The actual field bug: the poll loop is blocked inside lv_timer_handler()
-    // for the whole tap, evdev drains press *and* release in the next read, and
-    // the only sample the loop ever sees is RELEASED at the tap position.
-    TapLatch latch;
-
-    latch.feed(released_at(0, 0)); // idle baseline before the tap
-    REQUIRE_FALSE(latch.latched());
-
-    latch.feed(released_at(240, 160)); // press+release, collapsed
-    REQUIRE(latch.latched());
-    REQUIRE(latch.from_collapsed_read());
-    REQUIRE(latch.consume());
-}
-
-TEST_CASE("TapLatch does not latch on an idle pointer", "[display][rotation_probe][tap_latch]") {
-    TapLatch latch;
-
-    for (int i = 0; i < 50; i++) {
-        latch.feed(released_at(400, 240)); // evdev repeats the last position
+    // op: 'r' released sample, 'p' pressed sample, 'c' consume(), 'x' reset().
+    struct Step {
+        char op;
+        int32_t x, y;
+        bool latched; // after the step
+    };
+    struct Row {
+        const char* name;
+        bool collapsed_detection;
+        bool collapsed; // what the last latch was read from
+        std::vector<Step> steps;
+    };
+    const Row rows[] = {
+        {"an observed press, cleared by consume",
+         true,
+         false,
+         {{'r', 0, 0, false}, {'p', 120, 90, true}, {'c', 0, 0, false}}},
+        // The poll loop is blocked for the whole tap, so evdev drains press and release
+        // in one read: the only sample is RELEASED at the tap position.
+        {"press and release in one read", true, true, {{'r', 0, 0, false}, {'r', 240, 160, true}}},
+        {"an idle pointer repeats its position",
+         true,
+         false,
+         {{'r', 400, 240, false}, {'r', 400, 240, false}, {'r', 400, 240, false}}},
+        // The position left by the previous screen's tap is no tap on the next.
+        {"the first sample after reset only re-baselines",
+         true,
+         true,
+         {{'r', 0, 0, false},
+          {'r', 240, 160, true},
+          {'x', 0, 0, false},
+          {'r', 240, 160, false},
+          {'r', 241, 161, true}}},
+        // SDL reports motion with no button down.
+        {"collapsed detection off ignores motion",
+         false,
+         false,
+         {{'r', 0, 0, false},
+          {'r', 100, 100, false},
+          {'r', 200, 200, false},
+          {'p', 200, 200, true}}},
+        {"the release of a consumed tap does not latch again",
+         true,
+         false,
+         {{'r', 10, 10, false}, {'p', 300, 200, true}, {'c', 0, 0, false}, {'r', 300, 200, false}}},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        TapLatch latch(row.collapsed_detection);
+        bool collapsed = false;
+        for (const Step& s : row.steps) {
+            if (s.op == 'c') {
+                CHECK(latch.consume());
+                CHECK_FALSE(latch.consume());
+            } else if (s.op == 'x') {
+                latch.reset();
+            } else {
+                latch.feed(s.op == 'p' ? pressed_at(s.x, s.y) : released_at(s.x, s.y));
+            }
+            REQUIRE(latch.latched() == s.latched);
+            if (s.latched) {
+                collapsed = latch.from_collapsed_read();
+            }
+        }
+        CHECK(collapsed == row.collapsed);
     }
-
-    REQUIRE_FALSE(latch.latched());
-    REQUIRE_FALSE(latch.consume());
-}
-
-TEST_CASE("TapLatch first sample after reset only re-baselines",
-          "[display][rotation_probe][tap_latch]") {
-    // Between probe screens the latch is reset. The position left behind by the
-    // previous screen's tap must not read as a fresh tap on the next one.
-    TapLatch latch;
-
-    latch.feed(released_at(0, 0));
-    latch.feed(released_at(240, 160));
-    REQUIRE(latch.consume());
-
-    latch.reset();
-    latch.feed(released_at(240, 160)); // same stale position, first sample
-    REQUIRE_FALSE(latch.latched());
-
-    latch.feed(released_at(241, 161)); // a new contact moves it again
-    REQUIRE(latch.latched());
-}
-
-TEST_CASE("TapLatch with collapsed detection off ignores pointer motion",
-          "[display][rotation_probe][tap_latch]") {
-    // SDL/mouse: motion is reported with no button down, so the coordinate rule
-    // would latch on every wiggle. Press detection still works.
-    TapLatch latch(false);
-
-    latch.feed(released_at(0, 0));
-    latch.feed(released_at(100, 100));
-    latch.feed(released_at(200, 200));
-    REQUIRE_FALSE(latch.latched());
-
-    latch.feed(pressed_at(200, 200));
-    REQUIRE(latch.latched());
-    REQUIRE_FALSE(latch.from_collapsed_read());
-}
-
-TEST_CASE("TapLatch survives a tap whose press is visible and release follows",
-          "[display][rotation_probe][tap_latch]") {
-    // Normal, unblocked case: press seen on one poll, release on the next.
-    TapLatch latch;
-
-    latch.feed(released_at(10, 10));
-    latch.feed(pressed_at(300, 200));
-    REQUIRE(latch.consume());
-
-    latch.feed(released_at(300, 200));
-    // The release of a tap already consumed must not re-latch on its own
-    // position (it did not move).
-    REQUIRE_FALSE(latch.latched());
 }
 
 // Resize fanout suspension - the probe's poll loop must not block
 
-TEST_CASE_METHOD(ResizeFixture, "Resize fanout runs when not suspended",
+// The probe can start with a resize already pending from startup, and cycles four
+// rotations: none may run the theme refresh inside its poll loop.
+TEST_CASE_METHOD(ResizeFixture, "Suspended resize fanout drops pending and new resizes",
                  "[display][rotation_probe][resize]") {
-    DisplayManager mgr;
-    lv_obj_t* screen = attach_resize_handler(mgr);
-
-    REQUIRE_FALSE(mgr.resize_fanout_suspended());
-
-    lv_obj_send_event(screen, LV_EVENT_SIZE_CHANGED, nullptr);
-    process_lvgl(400); // debounce is 250ms
-
-    REQUIRE(g_resize_calls == 1);
-
-    lv_obj_delete(screen); // drop the handler before mgr goes out of scope
-}
-
-TEST_CASE_METHOD(ResizeFixture, "Suspended resize fanout arms no debounce timer",
-                 "[display][rotation_probe][resize]") {
-    DisplayManager mgr;
-    lv_obj_t* screen = attach_resize_handler(mgr);
-
-    mgr.set_resize_fanout_suspended(true);
-    REQUIRE(mgr.resize_fanout_suspended());
-
-    // Four rotations, as the probe cycles them.
-    for (int i = 0; i < 4; i++) {
-        lv_obj_send_event(screen, LV_EVENT_SIZE_CHANGED, nullptr);
-        process_lvgl(400);
-    }
-
-    REQUIRE(g_resize_calls == 0);
-
-    // Resuming restores normal behaviour for later resizes.
-    mgr.set_resize_fanout_suspended(false);
-    lv_obj_send_event(screen, LV_EVENT_SIZE_CHANGED, nullptr);
-    process_lvgl(400);
-    REQUIRE(g_resize_calls == 1);
-
-    lv_obj_delete(screen);
-}
-
-TEST_CASE_METHOD(ResizeFixture, "A debounce armed before suspension does not fan out",
-                 "[display][rotation_probe][resize]") {
-    // The probe can start with a resize already pending from startup. That
-    // timer must expire without running the callbacks, or the first
-    // lv_timer_handler() of the first probe screen pays for the theme refresh.
     DisplayManager mgr;
     lv_obj_t* screen = attach_resize_handler(mgr);
 
     lv_obj_send_event(screen, LV_EVENT_SIZE_CHANGED, nullptr);
     process_lvgl(50); // timer armed, not yet expired
-
     mgr.set_resize_fanout_suspended(true);
-    process_lvgl(400); // timer expires while suspended
-
+    REQUIRE(mgr.resize_fanout_suspended());
+    process_lvgl(400); // debounce is 250ms
+    for (int i = 0; i < 4; i++) {
+        lv_obj_send_event(screen, LV_EVENT_SIZE_CHANGED, nullptr);
+        process_lvgl(400);
+    }
     REQUIRE(g_resize_calls == 0);
 
-    // The dropped timer must not linger: a later resize after resuming still
-    // fires exactly once.
     mgr.set_resize_fanout_suspended(false);
     lv_obj_send_event(screen, LV_EVENT_SIZE_CHANGED, nullptr);
     process_lvgl(400);
-    REQUIRE(g_resize_calls == 1);
+    CHECK(g_resize_calls == 1);
 
-    lv_obj_delete(screen);
+    lv_obj_delete(screen); // drop the handler before mgr goes out of scope
 }
 
-TEST_CASE_METHOD(ResizeFixture, "a destroyed DisplayManager leaves no resize debounce armed",
+TEST_CASE_METHOD(ResizeFixture,
+                 "a destroyed DisplayManager leaves no debounce armed and leaves its screen",
                  "[display][rotation_probe][resize]") {
-    // The debounce's callback dereferences its DisplayManager, so a timer that survives
-    // the manager fires into freed memory, in whichever test is running then.
-    lv_obj_t* screen = nullptr;
-    {
-        DisplayManager mgr;
-        screen = attach_resize_handler(mgr);
-        lv_obj_send_event(screen, LV_EVENT_SIZE_CHANGED, nullptr);
-        process_lvgl(50); // timer armed, not yet expired
-        REQUIRE(timers_pointing_into(mgr) == 1);
-    }
-    process_lvgl(400); // past the debounce window
-    CHECK(g_resize_calls == 0);
-
-    lv_obj_delete(screen);
-}
-
-TEST_CASE_METHOD(ResizeFixture, "a destroyed DisplayManager is detached from its screen",
-                 "[display][rotation_probe][resize]") {
-    // The screen outlives the manager here, so a SIZE_CHANGED after destruction must
-    // not reach the freed manager through the event callback's user data.
+    // Both the timer and the screen's event callback dereference their DisplayManager.
     const void* mgr_addr = nullptr;
     lv_obj_t* screen = nullptr;
     {
@@ -345,9 +268,12 @@ TEST_CASE_METHOD(ResizeFixture, "a destroyed DisplayManager is detached from its
         mgr_addr = &mgr;
         screen = attach_resize_handler(mgr);
         REQUIRE(event_cbs_pointing_at(screen, mgr_addr) == 2); // SIZE_CHANGED + DELETE
+        lv_obj_send_event(screen, LV_EVENT_SIZE_CHANGED, nullptr);
+        process_lvgl(50); // timer armed, not yet expired
+        REQUIRE(timers_pointing_into(mgr) == 1);
     }
     CHECK(event_cbs_pointing_at(screen, mgr_addr) == 0);
-
+    process_lvgl(400); // past the debounce window
     lv_obj_send_event(screen, LV_EVENT_SIZE_CHANGED, nullptr);
     process_lvgl(400);
     CHECK(g_resize_calls == 0);
@@ -410,28 +336,6 @@ TEST_CASE_METHOD(ResizeFixture, "A resize callback may register another during t
     CHECK(g_late_calls == 8);
 
     g_registering_mgr = nullptr;
-    lv_obj_delete(screen);
-}
-
-TEST_CASE_METHOD(ResizeFixture,
-                 "Resize debounce is trailing-edge: a resize inside the window "
-                 "pushes the fan-out back",
-                 "[display][rotation_probe][resize]") {
-    DisplayManager mgr;
-    lv_obj_t* screen = attach_resize_handler(mgr);
-
-    lv_obj_send_event(screen, LV_EVENT_SIZE_CHANGED, nullptr);
-    process_lvgl(150);
-    lv_obj_send_event(screen, LV_EVENT_SIZE_CHANGED, nullptr);
-    process_lvgl(150); // 300ms after the first resize, 150ms after the second
-    CHECK(g_resize_calls == 0);
-
-    process_lvgl(250);
-    CHECK(g_resize_calls == 1);
-
-    process_lvgl(400);
-    CHECK(g_resize_calls == 1);
-
     lv_obj_delete(screen);
 }
 

@@ -1,16 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The contextual E-Stop must be reachable from the moment the machine starts
-// moving - which is BEFORE Moonraker reports a print.
-//
-// A host-side pre-start block (the K2's forced bed mesh) homes and probes while
-// print_stats.state still reads standby, or the PREVIOUS job's terminal state.
-// Hand-ORing the raw job state with "print_start_phase != 0" and watching two
-// subjects would be job_holds_machine(print_lifecycle) spelled out, so
-// EmergencyStopOverlay asks the lifecycle once, through one observer.
-//
-// This file asserts estop_visible == 1 during a pre-print block, which nothing
-// else does.
+// The contextual E-Stop is up from the moment the machine starts moving, which a host-side
+// pre-print block does before Moonraker reports a print.
 
 #include "ui_emergency_stop.h"
 
@@ -60,67 +51,34 @@ struct EstopVisibilityFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(EstopVisibilityFixture, "estop is hidden when nothing owns the machine",
+TEST_CASE_METHOD(EstopVisibilityFixture, "estop is visible while a job or pre-print block has it",
                  "[recovery][estop][preparing]") {
+    using Phase = helix::PrintStartPhase;
     report_job_state("standby");
     CHECK(visible() == 0);
-}
 
-TEST_CASE_METHOD(EstopVisibilityFixture, "estop is visible while printing and while paused",
-                 "[recovery][estop][preparing]") {
+    // A host-side block homes and probes while print_stats has not mentioned a job.
+    set_phase(Phase::BED_MESH);
+    CHECK(visible() == 1);
+    set_phase(Phase::IDLE); // abandoned
+    CHECK(visible() == 0);
+
+    // print_stats holds the previous job's terminal state for the whole block.
+    report_job_state("complete");
+    set_phase(Phase::HOMING);
+    CHECK(visible() == 1);
+    set_phase(Phase::IDLE);
+
+    // No blink across the hand-off from block into print.
+    report_job_state("standby");
+    set_phase(Phase::BED_MESH);
+    CHECK(visible() == 1);
     report_job_state("printing");
     CHECK(visible() == 1);
-
+    set_phase(Phase::IDLE);
+    CHECK(visible() == 1);
     report_job_state("paused");
     CHECK(visible() == 1);
-}
-
-TEST_CASE_METHOD(EstopVisibilityFixture,
-                 "estop is visible during a HOST-side pre-print block, where the wire says standby",
-                 "[recovery][estop][preparing]") {
-    // The case the second observer existed for. The toolhead is homing and
-    // probing; print_stats has not mentioned a job yet.
-    report_job_state("standby");
-    set_phase(helix::PrintStartPhase::BED_MESH);
-    CHECK(visible() == 1);
-}
-
-TEST_CASE_METHOD(EstopVisibilityFixture,
-                 "estop is visible during a pre-print block that follows a finished job",
-                 "[recovery][estop][preparing]") {
-    // print_stats holds the PREVIOUS job's terminal state for the whole window,
-    // so a predicate keyed on "not terminal" would hide the button here.
-    report_job_state("complete");
-    set_phase(helix::PrintStartPhase::HOMING);
-    CHECK(visible() == 1);
-}
-
-TEST_CASE_METHOD(EstopVisibilityFixture, "estop hides again once the block is abandoned",
-                 "[recovery][estop][preparing]") {
-    // A latched-visible E-Stop is less harmful than a latched-hidden one, but it
-    // still means the button never goes away on an idle printer.
-    report_job_state("standby");
-    set_phase(helix::PrintStartPhase::BED_MESH);
-    REQUIRE(visible() == 1);
-
-    set_phase(helix::PrintStartPhase::IDLE);
-    CHECK(visible() == 0);
-}
-
-TEST_CASE_METHOD(EstopVisibilityFixture,
-                 "estop stays visible across the hand-off from block into print",
-                 "[recovery][estop][preparing]") {
-    // The button must not blink off at the moment the printer accepts the job.
-    report_job_state("standby");
-    set_phase(helix::PrintStartPhase::BED_MESH);
-    REQUIRE(visible() == 1);
-
-    report_job_state("printing");
-    CHECK(visible() == 1);
-
-    set_phase(helix::PrintStartPhase::IDLE);
-    CHECK(visible() == 1);
-
     report_job_state("complete");
     CHECK(visible() == 0);
 }

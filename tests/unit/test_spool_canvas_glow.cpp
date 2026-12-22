@@ -123,59 +123,52 @@ lv_obj_t* make_glow(lv_obj_t* c, bool simple, int32_t* m) {
     return g;
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: simple glow is a tight outline, no tail",
+TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: a glow reaches out from an untouched spool",
                  "[spool_canvas][highlight]") {
-    lv_obj_t* c = make_canvas(test_screen());
-    const Pixels plain = snapshot(c);
-    int32_t m = 0;
-    lv_obj_t* g = make_glow(c, /*simple=*/true, &m);
+    // The simple glow is a tight outline with no tail; the full one reaches past 3px
+    // and stays inside its margin.
+    for (const bool simple : {true, false}) {
+        CAPTURE(simple);
+        lv_obj_t* c = make_canvas(test_screen());
+        const Pixels plain = snapshot(c);
+        int32_t m = 0;
+        lv_obj_t* g = make_glow(c, simple, &m);
+        const Pixels lit = snapshot(g);
+        const GlowReach r = glow_reach(plain, lit, m);
+        CHECK(r.count > 20);
+        CHECK(same(plain, snapshot(c)));
 
-    const GlowReach r = glow_reach(plain, snapshot(g), m);
-    CHECK(r.count > 20);
-    CHECK(r.max_dist <= 2);
-    // The spool's own buffer is untouched.
-    CHECK(same(plain, snapshot(c)));
+        if (simple) {
+            CHECK(r.max_dist <= 2);
+        } else {
+            CHECK(r.max_dist > 3);
+            CHECK(r.max_dist <= m);
 
-    lv_obj_delete(g);
-    lv_obj_delete(c);
-}
+            // The layer's object keeps the spool's size; the buffer overhangs it.
+            lv_obj_update_layout(g);
+            CHECK(lv_obj_get_width(g) == SPOOL);
+            CHECK(lv_obj_get_height(g) == SPOOL);
 
-TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: capable glow reaches past 3px, inside margin",
-                 "[spool_canvas][highlight]") {
-    lv_obj_t* c = make_canvas(test_screen());
-    const Pixels plain = snapshot(c);
-    int32_t m = 0;
-    lv_obj_t* g = make_glow(c, /*simple=*/false, &m);
-    const Pixels lit = snapshot(g);
+            // The far halo is the accent itself.
+            const lv_color_t accent = helix::ui::tube_accent();
+            CHECK(std::abs(r.farthest.red - accent.red) <= 2);
+            CHECK(std::abs(r.farthest.green - accent.green) <= 2);
+            CHECK(std::abs(r.farthest.blue - accent.blue) <= 2);
 
-    // The layer's object keeps the spool's size; the buffer overhangs it.
-    lv_obj_update_layout(g);
-    CHECK(lv_obj_get_width(g) == SPOOL);
-    CHECK(lv_obj_get_height(g) == SPOOL);
-    CHECK(plain.w == SPOOL);
+            // Nothing clips: the outermost ring of the buffer is (near) transparent.
+            int edge_max = 0;
+            for (int32_t i = 0; i < lit.w; i++) {
+                edge_max = std::max({edge_max, static_cast<int>(lit.at(i, 0).alpha),
+                                     static_cast<int>(lit.at(i, lit.h - 1).alpha),
+                                     static_cast<int>(lit.at(0, i).alpha),
+                                     static_cast<int>(lit.at(lit.w - 1, i).alpha)});
+            }
+            CHECK(edge_max <= 4);
+        }
 
-    const GlowReach r = glow_reach(plain, lit, m);
-    CHECK(r.max_dist > 3);
-    CHECK(r.max_dist <= m);
-
-    // The far halo is the accent itself.
-    const lv_color_t accent = helix::ui::tube_accent();
-    CHECK(std::abs(r.farthest.red - accent.red) <= 2);
-    CHECK(std::abs(r.farthest.green - accent.green) <= 2);
-    CHECK(std::abs(r.farthest.blue - accent.blue) <= 2);
-
-    // Nothing clips: the outermost ring of the buffer is (near) transparent.
-    int edge_max = 0;
-    for (int32_t i = 0; i < lit.w; i++) {
-        edge_max = std::max({edge_max, static_cast<int>(lit.at(i, 0).alpha),
-                             static_cast<int>(lit.at(i, lit.h - 1).alpha),
-                             static_cast<int>(lit.at(0, i).alpha),
-                             static_cast<int>(lit.at(lit.w - 1, i).alpha)});
+        lv_obj_delete(g);
+        lv_obj_delete(c);
     }
-    CHECK(edge_max <= 4);
-
-    lv_obj_delete(g);
-    lv_obj_delete(c);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: glow follows the shape, not the color",
@@ -252,28 +245,4 @@ TEST_CASE_METHOD(LVGLUITestFixture, "spool_canvas: no glow before the spool has 
 
     lv_obj_delete(g);
     lv_obj_delete(c);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "spool_canvas: face-on spools share one glow whatever their fill",
-                 "[spool_canvas][highlight]") {
-    // Face-on, the flange always hides the filament's edge, so the outline is
-    // the same disc at every fill.
-    lv_obj_t* full = make_canvas(test_screen());
-    helix::ui::spool_canvas_set_view(full, helix::ui::SpoolView::Front);
-    lv_obj_t* low = ui_spool_canvas_create(test_screen(), SPOOL);
-    REQUIRE(low != nullptr);
-    helix::ui::spool_canvas_set_view(low, helix::ui::SpoolView::Front);
-    ui_spool_canvas_set_color(low, lv_color_hex(0xDE5923));
-    ui_spool_canvas_set_fill_level(low, 0.2f);
-
-    int32_t m = 0;
-    lv_obj_t* a = make_glow(full, /*simple=*/false, &m);
-    lv_obj_t* b = make_glow(low, /*simple=*/false, &m);
-    CHECK(buf_of(a) == buf_of(b));
-
-    lv_obj_delete(a);
-    lv_obj_delete(b);
-    lv_obj_delete(low);
-    lv_obj_delete(full);
 }

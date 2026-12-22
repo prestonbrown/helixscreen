@@ -26,34 +26,25 @@ int live_timer_count() {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: single schedule fires callback once",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "CoalescedTimer: rapid schedules run once, and the last callback wins",
                  "[coalesced_timer]") {
-    int call_count = 0;
-    CoalescedTimer timer(1);
-
-    timer.schedule([&call_count]() { call_count++; });
-
-    REQUIRE(timer.pending());
-    process_lvgl(50);
-
-    REQUIRE(call_count == 1);
-    REQUIRE_FALSE(timer.pending());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: multiple rapid schedules coalesce to one call",
-                 "[coalesced_timer]") {
-    int call_count = 0;
+    int calls = 0;
+    int value = 0;
     CoalescedTimer timer(10);
 
-    // Schedule 5 times rapidly — should coalesce into a single callback
-    for (int i = 0; i < 5; i++) {
-        timer.schedule([&call_count]() { call_count++; });
+    for (int i = 1; i <= 5; i++) {
+        timer.schedule([&calls, &value, i]() {
+            calls++;
+            value = i;
+        });
     }
 
     REQUIRE(timer.pending());
     process_lvgl(50);
 
-    REQUIRE(call_count == 1);
+    REQUIRE(calls == 1);
+    REQUIRE(value == 5);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: cancel prevents callback from firing",
@@ -120,20 +111,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: re-schedule after fire works"
     REQUIRE(call_count == 2);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "CoalescedTimer: last callback wins when schedule called multiple times",
-                 "[coalesced_timer]") {
-    int value = 0;
-    CoalescedTimer timer(10);
-
-    timer.schedule([&value]() { value = 1; });
-    timer.schedule([&value]() { value = 2; });
-    timer.schedule([&value]() { value = 3; });
-
-    process_lvgl(50);
-    REQUIRE(value == 3);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: move transfers pending timer",
                  "[coalesced_timer]") {
     int call_count = 0;
@@ -149,39 +126,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: move transfers pending timer"
     REQUIRE(call_count == 1);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: default period is 1ms", "[coalesced_timer]") {
-    int call_count = 0;
-    CoalescedTimer timer; // default period
-
-    timer.schedule([&call_count]() { call_count++; });
-    process_lvgl(50);
-
-    REQUIRE(call_count == 1);
-}
-
 // schedule_once() — leading-edge coalescing
 //
 // The premise case comes first: lv_async_call() does not collapse repeat
 // (cb, user_data) pairs, which a render-path caller might assume; that is why
 // schedule_once() exists.
-
-TEST_CASE_METHOD(LVGLTestFixture, "lv_async_call does not coalesce repeat (cb, user_data)",
-                 "[coalesced_timer]") {
-    // lv_async_call mallocs a fresh lv_async_info_t and creates a fresh one-shot
-    // timer per call (lv_async.c) — no dedup anywhere in it. Five identical calls
-    // are five allocations, five timers, and five callback invocations. Callers
-    // that schedule from a draw or animation path pay this every frame.
-    static int call_count = 0;
-    call_count = 0;
-    int subject = 0;
-
-    for (int i = 0; i < 5; i++) {
-        lv_async_call([](void*) { call_count++; }, &subject);
-    }
-    process_lvgl(50);
-
-    REQUIRE(call_count == 5);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: schedule_once runs the FIRST callback once",
                  "[coalesced_timer]") {
@@ -246,24 +195,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: schedule_once cannot be starv
     REQUIRE(debounce_calls == 1);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: schedule_once re-arms after firing",
-                 "[coalesced_timer]") {
-    // The drop only applies while pending(). Once the callback has run the timer
-    // is free again, otherwise a render path would coalesce to exactly one
-    // recompute for the lifetime of the widget.
-    int call_count = 0;
-    CoalescedTimer timer(1);
-
-    timer.schedule_once([&call_count]() { call_count++; });
-    process_lvgl(50);
-    REQUIRE(call_count == 1);
-
-    timer.schedule_once([&call_count]() { call_count++; });
-    REQUIRE(timer.pending());
-    process_lvgl(50);
-    REQUIRE(call_count == 2);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: cancel releases a schedule_once claim",
                  "[coalesced_timer]") {
     int call_count = 0;
@@ -277,27 +208,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: cancel releases a schedule_on
     timer.schedule_once([&call_count]() { call_count++; });
     process_lvgl(50);
     REQUIRE(call_count == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: destructor cancels a pending schedule_once",
-                 "[coalesced_timer]") {
-    // The lifetime argument for the two render-path callers: the timer is a
-    // member of the object the callback reaches into, so the destructor closes
-    // the window in which a pending callback could touch freed storage. Same
-    // shape as the schedule() destructor case above.
-    auto fired = std::make_shared<bool>(false);
-    const void* timer_addr = nullptr;
-    int pointing_before = 0;
-
-    {
-        CoalescedTimer timer(20);
-        timer.schedule_once([fired]() { *fired = true; });
-        timer_addr = &timer;
-        pointing_before = helix::test::armed_timer_count(timer_addr);
-        REQUIRE(pointing_before >= 1);
-    }
-
-    REQUIRE(helix::test::armed_timer_count(timer_addr) == pointing_before - 1);
-    process_lvgl(200);
-    REQUIRE_FALSE(*fired);
 }

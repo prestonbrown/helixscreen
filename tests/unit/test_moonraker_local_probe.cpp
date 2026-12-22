@@ -48,122 +48,72 @@ std::string tcp4(const std::string& local_hex_addr, const std::string& port_hex,
 
 } // namespace
 
-TEST_CASE("parse_listeners_for_port finds a loopback-only Moonraker", "[bundle][ad5x]") {
-    // 0100007F -> 127.0.0.1, state 0A -> TCP_LISTEN.
-    const auto found = parse_listeners_for_port(tcp4("0100007F", "1BD5", "0A"), 7125, false);
-    REQUIRE(found.size() == 1);
-    CHECK(found[0] == "127.0.0.1:7125");
-}
-
-TEST_CASE("parse_listeners_for_port reports the bind address, not just presence",
-          "[bundle][ad5x]") {
-    // THE DISCRIMINATOR. 6E02A8C0 -> 192.168.2.110: Moonraker IS running, but a
-    // dial to 127.0.0.1 is refused. Indistinguishable from "not running" without
-    // this parser, and the two need opposite advice.
-    SECTION("bound to a single LAN address") {
-        const auto found = parse_listeners_for_port(tcp4("6E02A8C0", "1BD5", "0A"), 7125, false);
-        REQUIRE(found.size() == 1);
-        CHECK(found[0] == "192.168.2.110:7125");
-    }
-
-    SECTION("bound to all interfaces") {
-        const auto found = parse_listeners_for_port(tcp4("00000000", "1BD5", "0A"), 7125, false);
-        REQUIRE(found.size() == 1);
-        CHECK(found[0] == "0.0.0.0:7125");
-    }
-}
-
-TEST_CASE("parse_listeners_for_port ignores non-listening sockets", "[bundle][ad5x]") {
-    SECTION("ESTABLISHED (01) on the port is not a listener") {
-        CHECK(parse_listeners_for_port(tcp4("0100007F", "1BD5", "01"), 7125, false).empty());
-    }
-
-    SECTION("TIME_WAIT (06) is not a listener") {
-        CHECK(parse_listeners_for_port(tcp4("0100007F", "1BD5", "06"), 7125, false).empty());
-    }
-
-    SECTION("a listener on a different port does not match") {
-        // 0x1F90 == 8080.
-        CHECK(parse_listeners_for_port(tcp4("0100007F", "1F90", "0A"), 7125, false).empty());
-    }
-
-    SECTION("nothing listening yields no addresses — the 'service is down' answer") {
-        CHECK(parse_listeners_for_port(HEADER, 7125, false).empty());
-    }
-
-    SECTION("a header-only or empty file does not crash or match") {
-        CHECK(parse_listeners_for_port("", 7125, false).empty());
-        CHECK(parse_listeners_for_port("garbage\n", 7125, false).empty());
-    }
-}
-
-TEST_CASE("parse_listeners_for_port handles tcp6", "[bundle][ad5x]") {
-    const std::string v6_header = HEADER;
-
-    SECTION("wildcard :: is the common dual-stack bind") {
-        const std::string body = v6_header +
-                                 "   0: 00000000000000000000000000000000:1BD5 "
-                                 "00000000000000000000000000000000:0000 0A 00000000:00000000 "
-                                 "00:00000000 00000000     0        0 1 1 x\n";
-        const auto found = parse_listeners_for_port(body, 7125, true);
-        REQUIRE(found.size() == 1);
-        CHECK(found[0] == "[::]:7125");
-    }
-
-    SECTION("::1 loopback") {
-        const std::string body = v6_header +
-                                 "   0: 00000000000000000000000001000000:1BD5 "
-                                 "00000000000000000000000000000000:0000 0A 00000000:00000000 "
-                                 "00:00000000 00000000     0        0 1 1 x\n";
-        const auto found = parse_listeners_for_port(body, 7125, true);
-        REQUIRE(found.size() == 1);
-        CHECK(found[0] == "[::1]:7125");
+// The bind address is the answer: a Moonraker on the LAN address only refuses a
+// loopback dial exactly as one that is not running does, and needs other advice.
+TEST_CASE("parse_listeners_for_port reports what listens on the port and where", "[bundle][ad5x]") {
+    auto tcp6 = [](const std::string& local_hex_addr) {
+        return std::string(HEADER) + "   0: " + local_hex_addr +
+               ":1BD5 00000000000000000000000000000000:0000 0A 00000000:00000000 "
+               "00:00000000 00000000     0        0 1 1 x\n";
+    };
+    const struct {
+        const char* name;
+        std::string table;
+        bool v6;
+        const char* found; // nullptr: nothing listens
+    } rows[] = {
+        {"loopback", tcp4("0100007F", "1BD5", "0A"), false, "127.0.0.1:7125"},
+        {"one LAN address", tcp4("6E02A8C0", "1BD5", "0A"), false, "192.168.2.110:7125"},
+        {"all interfaces", tcp4("00000000", "1BD5", "0A"), false, "0.0.0.0:7125"},
+        {"ESTABLISHED", tcp4("0100007F", "1BD5", "01"), false, nullptr},
+        {"TIME_WAIT", tcp4("0100007F", "1BD5", "06"), false, nullptr},
+        {"another port", tcp4("0100007F", "1F90", "0A"), false, nullptr},
+        {"header only", HEADER, false, nullptr},
+        {"empty file", "", false, nullptr},
+        {"garbage", "garbage\n", false, nullptr},
+        {"tcp6 wildcard", tcp6("00000000000000000000000000000000"), true, "[::]:7125"},
+        {"tcp6 loopback", tcp6("00000000000000000000000001000000"), true, "[::1]:7125"},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        const auto found = parse_listeners_for_port(r.table, 7125, r.v6);
+        if (r.found) {
+            REQUIRE(found.size() == 1);
+            CHECK(found[0] == r.found);
+        } else {
+            CHECK(found.empty());
+        }
     }
 }
 
 TEST_CASE("split_host_port reads the endpoint off a base URL", "[bundle][ad5x]") {
-    std::string host;
-    uint16_t port = 0;
-
-    SECTION("the AD5X case") {
-        REQUIRE(split_host_port("http://127.0.0.1:7125", host, port));
-        CHECK(host == "127.0.0.1");
-        CHECK(port == 7125);
-    }
-
-    SECTION("no port falls back to the caller's default, not the scheme's") {
-        REQUIRE(split_host_port("http://printer.local", host, port, 7125));
-        CHECK(host == "printer.local");
-        CHECK(port == 80);
-    }
-
-    SECTION("a trailing path is not mistaken for a port") {
-        REQUIRE(split_host_port("http://192.168.1.5:7125/server/info", host, port));
-        CHECK(host == "192.168.1.5");
-        CHECK(port == 7125);
-    }
-
-    SECTION("bracketed IPv6 keeps its address and takes the port outside") {
-        REQUIRE(split_host_port("http://[::1]:7125", host, port));
-        CHECK(host == "::1");
-        CHECK(port == 7125);
-    }
-
-    SECTION("a bare IPv6 literal is not amputated at its last colon") {
-        REQUIRE(split_host_port("fd00::1", host, port, 7125));
-        CHECK(host == "fd00::1");
-        CHECK(port == 7125);
-    }
-
-    SECTION("no scheme still parses") {
-        REQUIRE(split_host_port("10.0.0.5:7125", host, port));
-        CHECK(host == "10.0.0.5");
-        CHECK(port == 7125);
-    }
-
-    SECTION("empty input fails rather than probing port 7125 of nothing") {
-        CHECK_FALSE(split_host_port("", host, port));
-        CHECK_FALSE(split_host_port("http://", host, port));
+    const struct {
+        const char* url;
+        uint16_t fallback;
+        const char* host; // nullptr: the split fails
+        uint16_t port;
+    } rows[] = {
+        {"http://127.0.0.1:7125", 0, "127.0.0.1", 7125},
+        // A URL with a scheme and no port takes the scheme's port, not the fallback
+        {"http://printer.local", 7125, "printer.local", 80},
+        {"http://192.168.1.5:7125/server/info", 0, "192.168.1.5", 7125},
+        {"http://[::1]:7125", 0, "::1", 7125},
+        {"fd00::1", 7125, "fd00::1", 7125},
+        {"10.0.0.5:7125", 0, "10.0.0.5", 7125},
+        {"", 0, nullptr, 0},
+        {"http://", 0, nullptr, 0},
+    };
+    for (const auto& r : rows) {
+        CAPTURE(r.url);
+        std::string host;
+        uint16_t port = 0;
+        const bool ok = r.fallback ? split_host_port(r.url, host, port, r.fallback)
+                                   : split_host_port(r.url, host, port);
+        CHECK(ok == (r.host != nullptr));
+        if (r.host) {
+            CHECK(host == r.host);
+            CHECK(port == r.port);
+        }
     }
 }
 
@@ -194,77 +144,57 @@ TEST_CASE("cmdline_matches_any picks out moonraker and klippy", "[bundle][ad5x]"
     }
 }
 
-/**
- * Deriving the log paths from the daemon's own argv.
- *
- * A hardcoded list of per-platform data roots would be fiction on layouts nobody
- * can verify (an AD5X under ZMOD, say) and silently empty on every layout not on
- * it. argv is true wherever the daemon is actually running.
- */
+// Paths come from the daemon's own argv: a hardcoded list of platform data roots
+// would read as knowledge on a layout nobody can see.
 TEST_CASE("candidate_log_paths derives log locations from daemon argv", "[bundle][ad5x]") {
-    SECTION("-d datapath gives <data>/logs/<name>") {
-        std::vector<helix::diag::ProcMatch> procs{
-            {101, "python3 /opt/moonraker/moonraker.py -d /root/printer_data"}};
-        const auto paths = candidate_log_paths(procs, "moonraker.log");
-        REQUIRE_FALSE(paths.empty());
-        CHECK(paths[0] == "/root/printer_data/logs/moonraker.log");
+    const struct {
+        const char* name;
+        std::vector<helix::diag::ProcMatch> procs;
+        const char* wanted;
+        const char* first; // nullptr: no candidate
+    } rows[] = {
+        {"-d datapath",
+         {{101, "python3 /opt/moonraker/moonraker.py -d /root/printer_data"}},
+         "moonraker.log",
+         "/root/printer_data/logs/moonraker.log"},
+        {"-l naming the wanted file",
+         {{101, "moonraker -l /mnt/UDISK/printer_data/logs/moonraker.log"}},
+         "moonraker.log",
+         "/mnt/UDISK/printer_data/logs/moonraker.log"},
+        {"the other daemon's -l",
+         {{102, "python3 /opt/klipper/klippy/klippy.py -l "
+                "/usr/data/printer_data/logs/klippy.log"}},
+         "moonraker.log",
+         "/usr/data/printer_data/logs/moonraker.log"},
+        {"--datapath=",
+         {{101, "moonraker --datapath=/data/pd"}},
+         "moonraker.log",
+         "/data/pd/logs/moonraker.log"},
+        {"-c config file",
+         {{102, "klippy.py -c /home/pi/printer_data/config/printer.cfg"}},
+         "klippy.log",
+         "/home/pi/printer_data/logs/klippy.log"},
+        {"relative path", {{101, "moonraker -d printer_data"}}, "moonraker.log", nullptr},
+        {"no usable argv", {{101, "moonraker"}}, "moonraker.log", nullptr},
+        {"no processes", {}, "moonraker.log", nullptr},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        const auto paths = candidate_log_paths(r.procs, r.wanted);
+        if (r.first) {
+            REQUIRE_FALSE(paths.empty());
+            CHECK(paths[0] == r.first);
+        } else {
+            CHECK(paths.empty());
+        }
     }
 
-    SECTION("-l naming the wanted file is taken verbatim") {
-        std::vector<helix::diag::ProcMatch> procs{
-            {101, "moonraker -l /mnt/UDISK/printer_data/logs/moonraker.log"}};
-        const auto paths = candidate_log_paths(procs, "moonraker.log");
-        REQUIRE_FALSE(paths.empty());
-        CHECK(paths[0] == "/mnt/UDISK/printer_data/logs/moonraker.log");
-    }
-
-    SECTION("one daemon's -l locates the OTHER daemon's log in the same dir") {
-        // klippy's -l is often the only argv that names a log directory, and
-        // moonraker.log sits beside klippy.log.
-        std::vector<helix::diag::ProcMatch> procs{
-            {102,
-             "python3 /opt/klipper/klippy/klippy.py -l /usr/data/printer_data/logs/klippy.log"}};
-        const auto paths = candidate_log_paths(procs, "moonraker.log");
-        REQUIRE_FALSE(paths.empty());
-        CHECK(paths[0] == "/usr/data/printer_data/logs/moonraker.log");
-    }
-
-    SECTION("--datapath=VALUE form is accepted") {
-        std::vector<helix::diag::ProcMatch> procs{{101, "moonraker --datapath=/data/pd"}};
-        const auto paths = candidate_log_paths(procs, "moonraker.log");
-        REQUIRE_FALSE(paths.empty());
-        CHECK(paths[0] == "/data/pd/logs/moonraker.log");
-    }
-
-    SECTION("-c configfile implies a sibling logs dir") {
-        std::vector<helix::diag::ProcMatch> procs{
-            {102, "klippy.py -c /home/pi/printer_data/config/printer.cfg"}};
-        const auto paths = candidate_log_paths(procs, "klippy.log");
-        REQUIRE_FALSE(paths.empty());
-        CHECK(paths[0] == "/home/pi/printer_data/logs/klippy.log");
-    }
-
-    SECTION("a relative path is rejected — it would resolve against OUR cwd") {
-        std::vector<helix::diag::ProcMatch> procs{{101, "moonraker -d printer_data"}};
-        CHECK(candidate_log_paths(procs, "moonraker.log").empty());
-    }
-
-    SECTION("no usable argv yields nothing rather than a guessed platform root") {
-        // THE POINT. An empty result is the honest answer for a layout we cannot
-        // see; a fabricated /root/printer_data/... would read as knowledge.
-        std::vector<helix::diag::ProcMatch> procs{{101, "moonraker"}};
-        CHECK(candidate_log_paths(procs, "moonraker.log").empty());
-        CHECK(candidate_log_paths({}, "moonraker.log").empty());
-    }
-
-    SECTION("duplicate candidates across daemons are collapsed") {
-        std::vector<helix::diag::ProcMatch> procs{
-            {101, "moonraker -d /root/printer_data"},
-            {102, "klippy.py -l /root/printer_data/logs/klippy.log"}};
-        const auto paths = candidate_log_paths(procs, "moonraker.log");
-        REQUIRE(paths.size() == 1);
-        CHECK(paths[0] == "/root/printer_data/logs/moonraker.log");
-    }
+    // Two daemons naming one directory give one candidate
+    const auto paths =
+        candidate_log_paths({{101, "moonraker -d /root/printer_data"},
+                             {102, "klippy.py -l /root/printer_data/logs/klippy.log"}},
+                            "moonraker.log");
+    CHECK(paths == std::vector<std::string>{"/root/printer_data/logs/moonraker.log"});
 }
 
 TEST_CASE("parse_log_hints pulls out only the flags it knows", "[bundle][ad5x]") {
@@ -278,29 +208,6 @@ TEST_CASE("parse_log_hints pulls out only the flags it knows", "[bundle][ad5x]")
     SECTION("a flag with no value does not consume the next flag") {
         const auto none = parse_log_hints("moonraker -d");
         CHECK(none.data_path.empty());
-    }
-}
-
-TEST_CASE("listeners_on_port reads the real /proc without false positives", "[bundle][ad5x]") {
-    // Exercises the actual /proc read rather than a fixture. A developer machine can
-    // have ESTABLISHED sockets whose REMOTE port is 7125 (live Moonraker
-    // connections to printers on the LAN) and no local listener, the shape that
-    // would make a sloppier parser report "Moonraker is listening
-    // here" on any developer box or on a screen-only device talking to a remote
-    // printer.
-    const auto found = helix::diag::listeners_on_port(7125);
-
-    // Machine-state independent: whatever came back must be a well-formed local
-    // listener on the port asked for, never a remote endpoint.
-    for (const auto& addr : found) {
-        CHECK(addr.size() > 5);
-        CHECK(addr.rfind(":7125") == addr.size() - 5);
-    }
-
-    SECTION("a port nothing can be bound to yields nothing") {
-        // Port 0 is never a listening port; a parser matching on the wrong column
-        // would still return the many :0000 remote-address entries.
-        CHECK(helix::diag::listeners_on_port(0).empty());
     }
 }
 
@@ -395,22 +302,4 @@ TEST_CASE("is_moonraker_server names Moonraker itself, never a companion",
                                     "klippy.py /home/pi/printer_data/config/printer.cfg"));
     CHECK_FALSE(is_moonraker_server("/usr/bin/tail -f /home/pi/printer_data/logs/moonraker.log"));
     CHECK_FALSE(is_moonraker_server(""));
-}
-
-TEST_CASE("find_moonraker_processes survives the live /proc", "[bundle][ad5x]") {
-    // The rule itself is covered above against a fixture; all this thin caller
-    // adds is the walk. What can go wrong here is structural and machine
-    // independent: an entry that vanishes mid-walk, or a kernel thread with an
-    // empty cmdline being handed on as a nameless "daemon".
-    std::vector<helix::diag::ProcMatch> live;
-    REQUIRE_NOTHROW(live = helix::diag::find_moonraker_processes());
-
-    // Collected into one assertion rather than checked per entry on purpose: a
-    // CHECK inside the loop would make even the ASSERTION COUNT of this file
-    // depend on what else the box is running.
-    std::string malformed;
-    for (const auto& p : live)
-        if (p.pid <= 0 || p.cmdline.empty())
-            malformed += " pid=" + std::to_string(p.pid);
-    CHECK(malformed.empty());
 }

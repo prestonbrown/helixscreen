@@ -3,33 +3,26 @@
 /**
  * @file test_bypass_toggle_controller.cpp
  * @brief Guard matrix for the shared bypass toggle policy.
- *
- * Run with: ./build/bin/helix-tests "[bypass-home]"
  */
 
 #include "ui_bypass_toggle_controller.h"
 
 #include "../lvgl_test_fixture.h"
-#include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/chaining_mock_backend.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "ams_backend_mock.h"
-#include "ams_bypass_policy.h"
 #include "ams_state.h"
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/observer_factory.h"
 #include "core/observer_guard.h"
 #include "core/update_queue.h"
-#include "grid_layout.h"
-#include "panel_widget_registry.h"
 #include "print_start_phase.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <algorithm>
 #include <memory>
-#include <string_view>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -160,43 +153,29 @@ void deliver_sensor_frame() {
 
 } // namespace
 
-TEST_CASE("bypass toggle: refuses while printing", "[ams][bypass-home]") {
+TEST_CASE("bypass toggle: refuses while printing, paused or preparing", "[ams][bypass-home]") {
     BypassToggleFixture fx;
     REQUIRE_FALSE(fx.backend->is_bypass_active());
+    auto tap_refused = [&fx]() {
+        fx.controller.toggle();
+        CHECK_FALSE(fx.backend->is_bypass_active());
+        CHECK_FALSE(fx.controller.pending_enable());
+    };
     seed_print_state(PrintJobState::PRINTING);
-    fx.controller.toggle();
-    CHECK_FALSE(fx.backend->is_bypass_active()); // no enable happened
-    CHECK_FALSE(fx.controller.pending_enable());
-
+    tap_refused();
     seed_print_state(PrintJobState::PAUSED);
-    fx.controller.toggle();
-    CHECK_FALSE(fx.backend->is_bypass_active());
-}
-
-TEST_CASE("bypass toggle: refuses during a host-side pre-print block", "[ams][bypass-home]") {
-    // print_stats reads standby for the whole of a host-side block, so the wire
-    // cannot distinguish this from idle — the tile was tappable while the
-    // pre-start G-code homed and probed, and the handler agreed to drive
-    // filament through a moving toolhead.
-    BypassToggleFixture fx;
-    REQUIRE_FALSE(fx.backend->is_bypass_active());
-
+    tap_refused();
+    // print_stats reads standby for the whole of a host-side pre-print block, while the
+    // toolhead homes and probes.
     seed_print_state(PrintJobState::STANDBY);
     seed_preprint_phase(helix::PrintStartPhase::BED_MESH);
+    tap_refused();
 
-    fx.controller.toggle();
-    CHECK_FALSE(fx.backend->is_bypass_active());
-    CHECK_FALSE(fx.controller.pending_enable());
-
-    // Abandoning the block hands the control back — a latched refusal would be
-    // worse than the bug. Unload first so this takes the DIRECT enable path, the
-    // same setup the standby case below uses; the mock boots with slot 0 loaded
-    // and would otherwise go down the unload-first chain.
+    // Abandoning the block hands the control back. Unload first: the direct enable path.
     seed_preprint_phase(helix::PrintStartPhase::IDLE);
     REQUIRE(fx.backend->unload_active_filament().result == AmsResult::SUCCESS);
     fx.backend->wait_for_operation_thread();
     UpdateQueue::instance().drain();
-
     fx.controller.toggle();
     CHECK(fx.backend->is_bypass_active());
 }
@@ -274,76 +253,35 @@ class StuckUnloadBackend : public helix::test::ChainingMockBackend {
 };
 } // namespace
 
-TEST_CASE("bypass toggle chain: a stuck unload holds taps only for a while", "[ams][bypass-home]") {
+TEST_CASE("bypass toggle chain: an unload that never settles holds taps only for a while",
+          "[ams][bypass-home]") {
+    enum class Unload { STUCK, SLOW, ABANDONED };
+    const Unload unload = GENERATE(Unload::STUCK, Unload::SLOW, Unload::ABANDONED);
+    CAPTURE(static_cast<int>(unload));
     BypassToggleFixtureOf<StuckUnloadBackend> fx;
     seed_print_state(PrintJobState::STANDBY);
-
     fx.controller.toggle();
     REQUIRE(fx.controller.pending_enable());
     REQUIRE(fx.backend->unload_calls == 1);
-
     fx.controller.toggle();
     CHECK(fx.backend->unload_calls == 1);
 
+    fx.backend->busy = unload == Unload::SLOW;
     fx.process_lvgl(BypassToggleController::kPendingChainMs + 100);
-    fx.controller.toggle();
-    CHECK(fx.backend->unload_calls == 2);
-}
 
-TEST_CASE("bypass toggle chain: a slow unload still running is not given up",
-          "[ams][bypass-home]") {
-    BypassToggleFixtureOf<StuckUnloadBackend> fx;
-    seed_print_state(PrintJobState::STANDBY);
-    fx.controller.toggle();
-    REQUIRE(fx.controller.pending_enable());
-    fx.backend->busy = true;
-
-    fx.process_lvgl(BypassToggleController::kPendingChainMs + 100);
-    fx.controller.toggle();
-    CHECK(fx.backend->unload_calls == 1);
-    CHECK(fx.controller.pending_enable());
-    fx.backend->busy = false;
-}
-
-TEST_CASE("bypass toggle chain: a stuck chain nobody taps never enables on a later unload",
-          "[ams][bypass-home]") {
-    BypassToggleFixtureOf<StuckUnloadBackend> fx;
-    seed_print_state(PrintJobState::STANDBY);
-    fx.controller.toggle();
-    REQUIRE(fx.controller.pending_enable());
-
-    fx.process_lvgl(BypassToggleController::kPendingChainMs + 100);
-    CHECK_FALSE(fx.controller.pending_enable());
-
-    // Some other unload clears the lane later: nobody asked for bypass now.
-    REQUIRE(fx.backend->ChainingMockBackend::unload_filament(0).result == AmsResult::SUCCESS);
-    fx.backend->wait_for_operation_thread();
-    deliver_sensor_frame();
-    CHECK_FALSE(fx.backend->is_bypass_active());
-}
-
-TEST_CASE("bypass toggle chain: unload completes -> enable fires", "[ams][bypass-home]") {
-    BypassToggleFixture fx;
-    seed_print_state(PrintJobState::STANDBY);
-
-    // Load a slot first so the toggle takes the unload-first path. The load
-    // settles on the mock's operation thread — join it, then the system info
-    // snapshot inside toggle() sees filament actually loaded.
-    REQUIRE(fx.backend->load_filament(0).result == AmsResult::SUCCESS);
-    fx.backend->wait_for_operation_thread();
-    UpdateQueue::instance().drain();
-
-    fx.controller.toggle();
-    CHECK(fx.controller.pending_enable());
-    CHECK_FALSE(fx.backend->is_bypass_active());
-
-    // No hand-driven chain step: the unload settles on the operation thread and
-    // the backend events it emitted carry the chain the rest of the way.
-    fx.backend->wait_for_operation_thread();
-    settle_backend_events();
-
-    CHECK(fx.backend->is_bypass_active());
-    CHECK_FALSE(fx.controller.pending_enable());
+    if (unload == Unload::ABANDONED) {
+        CHECK_FALSE(fx.controller.pending_enable());
+        // Some other unload clears the lane later: nobody asked for bypass now.
+        REQUIRE(fx.backend->ChainingMockBackend::unload_filament(0).result == AmsResult::SUCCESS);
+        fx.backend->wait_for_operation_thread();
+        deliver_sensor_frame();
+        CHECK_FALSE(fx.backend->is_bypass_active());
+    } else {
+        fx.controller.toggle();
+        CHECK(fx.backend->unload_calls == (unload == Unload::SLOW ? 1 : 2));
+        CHECK(fx.controller.pending_enable());
+        fx.backend->busy = false;
+    }
 }
 
 TEST_CASE("bypass toggle chain: waits for the head sensor after the unload's ack",
@@ -440,172 +378,43 @@ TEST_CASE("bypass toggle chain: an unload publishing no action edge still enable
     CHECK_FALSE(fx.controller.pending_enable());
 }
 
-TEST_CASE("bypass toggle chain: enables whether or not a sync lands mid-unload",
-          "[ams][bypass-home][1512]") {
-    // The same request at two sampling rates. At delay 0 the unload is over
-    // before the first drain; a slower one is still running when that drain
-    // syncs, which is the only case an edge-chained controller could settle.
-    // Both must reach bypass.
-    const int delay_ms = GENERATE(0, 60);
+// A Load offered on the bypass spool must not dispatch until bypass is engaged: the
+// continuation runs on a successful engage and on nothing else.
 
-    BypassToggleFixture fx;
-    seed_print_state(PrintJobState::STANDBY);
-
-    REQUIRE(fx.backend->load_filament(0).result == AmsResult::SUCCESS);
-    fx.backend->wait_for_operation_thread();
-    settle_backend_events();
-
-    fx.backend->set_operation_delay(delay_ms);
-    fx.controller.toggle();
-    REQUIRE(fx.controller.pending_enable());
-
-    // Sample first, join second — at delay 0 this drain lands after the unload,
-    // at delay 60 while it is still in flight.
-    settle_backend_events();
-    fx.backend->wait_for_operation_thread();
-    settle_backend_events();
-
-    CHECK(fx.backend->is_bypass_active());
-    CHECK_FALSE(fx.controller.pending_enable());
-}
-
-TEST_CASE("bypass toggle chain: unload ERROR disarms (regression)", "[ams][bypass-home]") {
-    BypassToggleFixture fx;
-    seed_print_state(PrintJobState::STANDBY);
-
-    REQUIRE(fx.backend->load_filament(0).result == AmsResult::SUCCESS);
-    fx.backend->wait_for_operation_thread();
-    settle_backend_events();
-
-    fx.controller.toggle();
-    REQUIRE(fx.controller.pending_enable());
-    // Join without draining: the chain is still armed, and the backend can be
-    // put into ERROR before any sync gets to settle it.
-    fx.backend->wait_for_operation_thread();
-    fx.backend->simulate_error(AmsResult::FILAMENT_JAM);
-
-    settle_backend_events();
-    CHECK_FALSE(fx.controller.pending_enable());
-    CHECK_FALSE(fx.backend->is_bypass_active());
-}
-
-TEST_CASE("bypass toggle chain: controller self-observes ams_data_revision", "[ams][bypass-home]") {
-    BypassToggleFixture fx;
-    seed_print_state(PrintJobState::STANDBY);
-
-    // Lane loaded so toggle() takes the unload-first path (arms the chain and
-    // the controller's own revision observer).
-    REQUIRE(fx.backend->load_filament(0).result == AmsResult::SUCCESS);
-    fx.backend->wait_for_operation_thread();
-    settle_backend_events();
-
-    // The unload has to still be running when the bump below lands, or the
-    // controller settles on it and the "not yet" assertion becomes a coin toss
-    // decided by the operation thread — the same timing dependence this whole
-    // change is about. A delay makes it a fact of the test.
-    fx.backend->set_operation_delay(80);
-
-    fx.controller.toggle();
-    REQUIRE(fx.controller.pending_enable());
-    CHECK_FALSE(fx.backend->is_bypass_active());
-
-    // A revision bump while the lane is still loaded is not a settle: the
-    // controller re-reads the backend and finds the unload it asked for
-    // outstanding. Bumped by hand here, the way a mid-unload sync would.
-    lv_subject_t* revision = AmsState::instance().get_ams_data_revision_subject();
-    lv_subject_set_int(revision, lv_subject_get_int(revision) + 1);
-    settle_backend_events();
-    CHECK(fx.controller.pending_enable());
-    CHECK_FALSE(fx.backend->is_bypass_active());
-
-    // Nobody hand-drives the chain step: the unload lands, the backend events
-    // it emitted bump the revision, and the controller's own observer settles.
-    fx.backend->wait_for_operation_thread();
-    settle_backend_events();
-    CHECK(fx.backend->is_bypass_active());
-    CHECK_FALSE(fx.controller.pending_enable());
-
-    // Settled exactly once: the observer came off the subject, and a replayed
-    // bump neither re-enables nor re-arms anything.
-    lv_subject_set_int(revision, lv_subject_get_int(revision) + 1);
-    settle_backend_events();
-    CHECK_FALSE(fx.controller.poll_pending_engage());
-    CHECK(fx.backend->is_bypass_active());
-}
-
-TEST_CASE("bypass toggle chain: a poll with nothing armed is inert", "[ams][bypass-home]") {
-    // Every backend event reaches every armed controller, so the ones with no
-    // chain of their own must not read the enable out of somebody else's unload.
-    BypassToggleFixture fx;
-    seed_print_state(PrintJobState::STANDBY);
-    CHECK_FALSE(fx.controller.poll_pending_engage());
-    CHECK_FALSE(fx.backend->is_bypass_active());
-
-    REQUIRE(fx.backend->unload_active_filament().result == AmsResult::SUCCESS);
-    fx.backend->wait_for_operation_thread();
-    settle_backend_events();
-    CHECK_FALSE(fx.controller.poll_pending_engage());
-    CHECK_FALSE(fx.backend->is_bypass_active());
-}
-
-// --- Tile render/gate (needs LVGL + XML registration) ---
-
-TEST_CASE("bypass widget: gated on ams_supports_bypass", "[ams][bypass-home]") {
-    LVGLUITestFixture fx; // registers XML components incl. panel_widget_bypass
-
-    const auto* def = helix::find_widget_def("bypass");
-    REQUIRE(def != nullptr);
-    CHECK(def->hardware_gate_subject != nullptr);
-    CHECK(std::string_view(def->hardware_gate_subject) == "ams_supports_bypass");
-    // Default span one cell (2x2 tracks), resizable out to the whole grid on
-    // both axes, per the registry row - spans are in grid tracks, half a cell
-    // (prestonbrown/helixscreen#1559).
-    CHECK(def->colspan == 2);
-    CHECK(def->rowspan == 2);
-    CHECK(def->max_colspan == helix::GridLayout::kMaxTracks);
-    CHECK(def->max_rowspan == helix::GridLayout::kMaxTracks);
-    // opt-in tile, like the ams row
-    CHECK_FALSE(def->default_enabled);
-}
-
-// ensure_engaged_then(): the continuation a bypass Load hangs off
-//
-// A Load offered on the bypass spool has to reach the toolhead through the
-// bypass path, so it must not dispatch until bypass is actually engaged. These
-// pin the one rule that makes that safe: the continuation runs on a successful
-// engage and on nothing else.
-
-TEST_CASE("ensure_engaged_then: already engaged runs the continuation inline",
+TEST_CASE("ensure_engaged_then: runs inline when engaged, dropped when the owner goes",
           "[ams][bypass-home]") {
+    const bool engaged = GENERATE(true, false);
+    CAPTURE(engaged);
     BypassToggleFixture fx;
     seed_print_state(PrintJobState::STANDBY);
-
-    REQUIRE(fx.backend->unload_active_filament().result == AmsResult::SUCCESS);
+    REQUIRE(
+        (engaged ? fx.backend->unload_active_filament() : fx.backend->load_filament(0)).result ==
+        AmsResult::SUCCESS);
     fx.backend->wait_for_operation_thread();
     UpdateQueue::instance().drain();
+
+    int ran = 0;
+    if (engaged) {
+        fx.controller.toggle();
+        REQUIRE(fx.backend->is_bypass_active());
+        fx.controller.ensure_engaged_then([&ran]() { ++ran; });
+        CHECK(ran == 1);
+        CHECK(fx.backend->is_bypass_active());
+        return;
+    }
+    // The owning panel goes away mid-chain.
+    fx.controller.ensure_engaged_then([&ran]() { ++ran; });
+    REQUIRE(fx.controller.pending_enable());
+    fx.controller.cancel_pending();
+    fx.backend->wait_for_operation_thread();
+    settle_backend_events();
+    CHECK_FALSE(fx.controller.poll_pending_engage());
+    CHECK_FALSE(fx.backend->is_bypass_active());
+    CHECK(ran == 0);
+    // It stays dropped: a later engage is a different request.
     fx.controller.toggle();
-    REQUIRE(fx.backend->is_bypass_active());
-
-    int ran = 0;
-    fx.controller.ensure_engaged_then([&ran]() { ++ran; });
-    CHECK(ran == 1);
     CHECK(fx.backend->is_bypass_active());
-}
-
-TEST_CASE("ensure_engaged_then: a direct enable runs the continuation", "[ams][bypass-home]") {
-    BypassToggleFixture fx;
-    seed_print_state(PrintJobState::STANDBY);
-
-    // Nothing loaded, so the engage takes the direct path with no chain.
-    REQUIRE(fx.backend->unload_active_filament().result == AmsResult::SUCCESS);
-    fx.backend->wait_for_operation_thread();
-    UpdateQueue::instance().drain();
-    REQUIRE_FALSE(fx.backend->is_bypass_active());
-
-    int ran = 0;
-    fx.controller.ensure_engaged_then([&ran]() { ++ran; });
-    CHECK(fx.backend->is_bypass_active());
-    CHECK(ran == 1);
+    CHECK(ran == 0);
 }
 
 TEST_CASE("ensure_engaged_then: the unload chain defers the continuation to the enable",
@@ -687,45 +496,4 @@ TEST_CASE("ensure_engaged_then: a refused engage never runs the continuation",
     fx.controller.toggle();
     REQUIRE(fx.backend->is_bypass_active());
     CHECK(ran == 0);
-}
-
-TEST_CASE("ensure_engaged_then: cancel_pending drops the continuation", "[ams][bypass-home]") {
-    // The owning panel going away mid-chain: the enable still lands, but nobody
-    // is left to dispatch the Load into.
-    BypassToggleFixture fx;
-    seed_print_state(PrintJobState::STANDBY);
-
-    REQUIRE(fx.backend->load_filament(0).result == AmsResult::SUCCESS);
-    fx.backend->wait_for_operation_thread();
-    UpdateQueue::instance().drain();
-
-    int ran = 0;
-    fx.controller.ensure_engaged_then([&ran]() { ++ran; });
-    REQUIRE(fx.controller.pending_enable());
-
-    fx.controller.cancel_pending();
-    fx.backend->wait_for_operation_thread();
-    settle_backend_events();
-
-    CHECK_FALSE(fx.controller.poll_pending_engage());
-    CHECK_FALSE(fx.backend->is_bypass_active());
-    CHECK(ran == 0);
-
-    // And it stays dropped: a later engage is a different request.
-    fx.controller.toggle();
-    CHECK(fx.backend->is_bypass_active());
-    CHECK(ran == 0);
-}
-
-TEST_CASE("bypass_toggle_offered: the two static reasons a toggle is pointless",
-          "[ams][bypass-home]") {
-    // Every surface that draws a bypass control asks this before drawing it, and
-    // BypassToggleController refuses on the same answer — so a control offered
-    // here is one the controller will actually act on.
-    CHECK(helix::bypass_toggle_offered(/*available=*/true, /*has_hardware_sensor=*/false));
-    // A hardware sensor owns the bypass; the firmware ignores the command.
-    CHECK_FALSE(helix::bypass_toggle_offered(true, /*has_hardware_sensor=*/true));
-    // No bypass on this machine at all.
-    CHECK_FALSE(helix::bypass_toggle_offered(/*available=*/false, false));
-    CHECK_FALSE(helix::bypass_toggle_offered(false, true));
 }

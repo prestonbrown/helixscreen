@@ -53,36 +53,37 @@ template <typename F> bool pump_until(F done) {
 
 // Which addresses a sweep asks
 
-TEST_CASE("LAN sweep: a /24 is every host address, ours included", "[lan_sweep]") {
-    const auto hosts = lan_sweep_hosts(net(ip(192, 168, 1, 42), ip(255, 255, 255, 0)));
-    REQUIRE(hosts.size() == 254);
-    CHECK(hosts.front() == "192.168.1.1");
-    CHECK(hosts.back() == "192.168.1.254");
+TEST_CASE("LAN sweep: asks every host of our private /24 or narrower network", "[lan_sweep]") {
+    struct Row {
+        uint32_t address, netmask;
+        const char* first; ///< nullptr: not swept
+        const char* last;
+        size_t count;
+    };
+    const uint32_t m24 = ip(255, 255, 255, 0);
+    const Row rows[] = {
+        {ip(192, 168, 1, 42), m24, "192.168.1.1", "192.168.1.254", 254},
+        // A wider network is narrowed to our /24.
+        {ip(10, 4, 7, 9), ip(255, 0, 0, 0), "10.4.7.1", "10.4.7.254", 254},
+        {ip(172, 16, 5, 9), ip(255, 255, 0, 0), "172.16.5.1", "172.16.5.254", 254},
+        {ip(192, 168, 1, 42), ip(255, 255, 255, 128), "192.168.1.1", "192.168.1.126", 126},
+        {ip(8, 8, 8, 8), m24, nullptr, nullptr, 0},
+        {ip(172, 32, 0, 5), m24, nullptr, nullptr, 0},
+        {ip(192, 169, 1, 5), m24, nullptr, nullptr, 0},
+        {0, 0, nullptr, nullptr, 0},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.address, row.netmask);
+        const auto hosts = lan_sweep_hosts(net(row.address, row.netmask));
+        REQUIRE(hosts.size() == row.count);
+        if (row.first) {
+            CHECK(hosts.front() == row.first);
+            CHECK(hosts.back() == row.last);
+        }
+    }
     // A printer running HelixScreen lists its own Moonraker.
-    CHECK(std::find(hosts.begin(), hosts.end(), "192.168.1.42") != hosts.end());
-    CHECK(std::find(hosts.begin(), hosts.end(), "192.168.1.52") != hosts.end());
-}
-
-TEST_CASE("LAN sweep: a wider network is narrowed to our /24", "[lan_sweep]") {
-    const auto hosts = lan_sweep_hosts(net(ip(10, 4, 7, 9), ip(255, 0, 0, 0)));
-    REQUIRE(hosts.size() == 254);
-    CHECK(hosts.front() == "10.4.7.1");
-    CHECK(hosts.back() == "10.4.7.254");
-    CHECK(lan_sweep_hosts(net(ip(172, 16, 5, 9), ip(255, 255, 0, 0))).size() == 254);
-}
-
-TEST_CASE("LAN sweep: a narrower network is kept", "[lan_sweep]") {
-    const auto hosts = lan_sweep_hosts(net(ip(192, 168, 1, 42), ip(255, 255, 255, 128)));
-    REQUIRE(hosts.size() == 126);
-    CHECK(hosts.front() == "192.168.1.1");
-    CHECK(hosts.back() == "192.168.1.126");
-}
-
-TEST_CASE("LAN sweep: a public or unknown network is not swept", "[lan_sweep]") {
-    CHECK(lan_sweep_hosts(net(ip(8, 8, 8, 8), ip(255, 255, 255, 0))).empty());
-    CHECK(lan_sweep_hosts(net(ip(172, 32, 0, 5), ip(255, 255, 255, 0))).empty());
-    CHECK(lan_sweep_hosts(net(ip(192, 169, 1, 5), ip(255, 255, 255, 0))).empty());
-    CHECK(lan_sweep_hosts(net(0, 0)).empty());
+    const auto ours = lan_sweep_hosts(net(ip(192, 168, 1, 42), m24));
+    CHECK(std::find(ours.begin(), ours.end(), "192.168.1.42") != ours.end());
 }
 
 // What counts as Moonraker
@@ -115,6 +116,10 @@ TEST_CASE("LAN sweep: only Moonraker's /server/info answer counts", "[lan_sweep]
         R"({"error": {"code": 401, "message": "Unauthorized", "traceback": ""}})"));
     CHECK(is_moonraker_server_info_response("HTTP/1.1 403 Forbidden\r\n\r\n"
                                             R"({"error":{"code":403,"message":"Forbidden"}})"));
+    CHECK(read_server_info_response("HTTP/1.1 401 Unauthorized\r\n\r\n"
+                                    R"({"error": {"code": 401, "message": "Unauthorized"}})")
+              .login_required);
+    CHECK_FALSE(read_server_info_response(moonraker).login_required);
     CHECK_FALSE(is_moonraker_server_info_response(
         "HTTP/1.1 401 Unauthorized\r\n\r\n<html>Router login</html>"));
     CHECK_FALSE(
@@ -268,10 +273,15 @@ TEST_CASE_METHOD(LVGLTestFixture,
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "Printer discovery: results that arrive with the list open wait for it to close",
+                 "Printer discovery: results arriving with the list open wait for it to close",
                  "[lan_sweep][discovery_dropdown]") {
     lv_obj_t* dropdown = lv_dropdown_create(test_screen());
     DiscoveredPrinterDropdown rows;
+    AsyncLifetimeGuard owner;
+    const auto close = [&] {
+        lv_dropdown_close(dropdown);
+        rows.closed(owner.token(), [dropdown]() { return dropdown; });
+    };
     rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20")}, true);
     lv_dropdown_open(dropdown);
     REQUIRE(lv_dropdown_is_open(dropdown));
@@ -285,11 +295,14 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(rows.selected(dropdown) != nullptr);
     CHECK(rows.selected(dropdown)->ip_address == "192.168.1.10");
 
-    AsyncLifetimeGuard owner;
-    lv_dropdown_close(dropdown);
-    rows.closed(owner.token(), [dropdown]() { return dropdown; });
+    close();
     // The pick that closed the list is handled against the rows it was made on.
     CHECK(lv_dropdown_get_option_count(dropdown) == 3);
+    // Reopened before the held results show: they stay held.
+    lv_dropdown_open(dropdown);
+    drain();
+    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
+    close();
     drain();
     // .10 is gone from the new results, so nothing stays picked.
     CHECK(lv_dropdown_get_selected(dropdown) == 0);
@@ -299,47 +312,16 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_dropdown_set_selected(dropdown, 1);
     REQUIRE(rows.selected(dropdown) != nullptr);
     CHECK(rows.selected(dropdown)->ip_address == "192.168.1.5");
-}
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Printer discovery: results newer than the held ones win after a close",
-                 "[lan_sweep][discovery_dropdown]") {
-    lv_obj_t* dropdown = lv_dropdown_create(test_screen());
-    DiscoveredPrinterDropdown rows;
-    AsyncLifetimeGuard owner;
-    rows.update(dropdown, {found_at("192.168.1.10")}, true);
+    // A fresh result landing before the held one is shown wins.
     lv_dropdown_open(dropdown);
     rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20")}, true);
-    lv_dropdown_close(dropdown);
-    rows.closed(owner.token(), [dropdown]() { return dropdown; });
-
-    // A fresh result lands before the held one is shown.
+    close();
     rows.update(dropdown, {found_at("192.168.1.30")}, false);
     drain();
     REQUIRE(rows.shown().size() == 1);
     CHECK(rows.shown()[0].ip_address == "192.168.1.30");
     CHECK(lv_dropdown_get_option_count(dropdown) == 2);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Printer discovery: a list reopened before held results show keeps them held",
-                 "[lan_sweep][discovery_dropdown]") {
-    lv_obj_t* dropdown = lv_dropdown_create(test_screen());
-    DiscoveredPrinterDropdown rows;
-    AsyncLifetimeGuard owner;
-    rows.update(dropdown, {found_at("192.168.1.10")}, true);
-    lv_dropdown_open(dropdown);
-    rows.update(dropdown, {found_at("192.168.1.10"), found_at("192.168.1.20")}, true);
-    lv_dropdown_close(dropdown);
-    rows.closed(owner.token(), [dropdown]() { return dropdown; });
-    lv_dropdown_open(dropdown);
-
-    drain();
-    CHECK(lv_dropdown_get_option_count(dropdown) == 2);
-    lv_dropdown_close(dropdown);
-    rows.closed(owner.token(), [dropdown]() { return dropdown; });
-    drain();
-    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "Printer discovery: a newline in a host's name cannot add a row",
@@ -454,13 +436,22 @@ LanSweepDiscovery::LocalNetFn on_192_168_1() {
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "LAN sweep: finds Moonraker on 7125 or 80, never more than the cap at once",
-                 "[lan_sweep]") {
+                 "[lan_sweep][discovery_dropdown]") {
     FakeProbe probe;
-    probe.moonraker = {{"192.168.1.52", 80}, {"192.168.1.112", 7125}, {"192.168.1.112", 80}};
+    probe.moonraker = {{"192.168.1.2", 80}, {"192.168.1.9", 7125}, {"192.168.1.9", 80}};
     LanSweepLimits limits;
     limits.max_concurrent = 4;
-    LanSweepDiscovery sweep(limits, on_192_168_1(),
-                            [&probe](const std::string& h, uint16_t p) { return probe(h, p); });
+    // A /28: fourteen host addresses, ours (.5) among them.
+    LanSweepDiscovery sweep(
+        limits,
+        [] { return std::optional<LocalIpv4>(net(ip(192, 168, 1, 5), ip(255, 255, 255, 240))); },
+        [&probe](const std::string& h, uint16_t p) {
+            MoonrakerProbe answer(probe(h, p));
+            if (answer.moonraker && h == "192.168.1.9") {
+                answer.hostname = "voron";
+            }
+            return answer;
+        });
 
     std::vector<DiscoveredPrinter> latest;
     int updates = 0;
@@ -474,40 +465,20 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(probe.max_in_flight.load() <= 4);
     CHECK(probe.max_in_flight.load() >= 2);
     REQUIRE(latest.size() == 2);
-    CHECK(std::find(latest.begin(), latest.end(),
-                    DiscoveredPrinter{"", "", "192.168.1.52", 80, ""}) != latest.end());
-    CHECK(std::find(latest.begin(), latest.end(),
-                    DiscoveredPrinter{"", "", "192.168.1.112", 7125, ""}) != latest.end());
-    // One update per find, then one when the sweep ends.
-    CHECK(updates == 3);
-
-    // Each address is asked 7125 first and 80 only when 7125 is silent.
-    CHECK(probe.was_asked("192.168.1.52", 7125));
-    CHECK_FALSE(probe.was_asked("192.168.1.112", 80));
-    CHECK(probe.was_asked("192.168.1.42", 7125));
-    CHECK(probe.started.load() == 254 * 2 - 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "LAN sweep: a row carries the host name its probe learned",
-                 "[lan_sweep][discovery_dropdown]") {
-    LanSweepDiscovery sweep(LanSweepLimits{}, on_192_168_1(), [](const std::string& h, uint16_t p) {
-        MoonrakerProbe answer(p == 7125 && (h == "192.168.1.112" || h == "192.168.1.52"));
-        if (answer.moonraker && h == "192.168.1.112") {
-            answer.hostname = "voron";
-        }
-        return answer;
-    });
-    std::vector<DiscoveredPrinter> latest;
-    sweep.start_discovery([&](const std::vector<DiscoveredPrinter>& p) { latest = p; });
-    REQUIRE(pump_until([&] { return !sweep.is_discovering(); }));
-
-    REQUIRE(latest.size() == 2);
     std::vector<std::string> rows;
     for (const auto& p : latest) {
         rows.push_back(discovered_printer_label(p));
     }
     std::sort(rows.begin(), rows.end());
-    CHECK(rows == std::vector<std::string>{"192.168.1.52", "voron (192.168.1.112)"});
+    CHECK(rows == std::vector<std::string>{"192.168.1.2:80", "voron (192.168.1.9)"});
+    // One update per find, then one when the sweep ends.
+    CHECK(updates == 3);
+
+    // Each address is asked 7125 first and 80 only when 7125 is silent.
+    CHECK(probe.was_asked("192.168.1.2", 7125));
+    CHECK_FALSE(probe.was_asked("192.168.1.9", 80));
+    CHECK(probe.was_asked("192.168.1.5", 7125));
+    CHECK(probe.started.load() == 14 * 2 - 1);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "LAN sweep: stopping drops results in flight and asks no more",
@@ -628,58 +599,78 @@ struct HeldWorker {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "Connection test: stops at the first port Moonraker answers on",
-                 "[lan_sweep][connection_test]") {
-    std::vector<uint16_t> asked;
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Connection test: asks each port until Moonraker answers, and says what it found",
+                 "[lan_sweep][connection_test][api-key]") {
+    struct Row {
+        const char* name;
+        uint16_t answers_on; ///< 0: nothing answers
+        bool login_required;
+        const char* key;
+        std::vector<int> tried;
+        const char* status; ///< the whole text, or nullptr
+    };
+    const Row row = GENERATE(values<Row>({
+        {"answers on the second port", 80, false, "", {7125, 80}, nullptr},
+        {"nothing answers", 0, false, "", {7125, 80, 8080}, nullptr},
+        {"key rejected",
+         7125,
+         true,
+         "k3y",
+         {7125},
+         "Moonraker at 10.9.9.9:7125 rejected the API key."},
+        {"key required", 7125, true, "", {7125}, "Moonraker at 10.9.9.9:7125 requires an API key."},
+    }));
+    INFO(row.name);
+    std::vector<int> asked;
+    std::vector<std::string> keys;
     HeldWorker worker;
     set_connection_test_seams_for_test(
-        [&asked](const std::string&, uint16_t port, const std::string&) {
+        [&](const std::string&, uint16_t port, const std::string& key) {
             asked.push_back(port);
-            MoonrakerProbe answer(port == 80);
-            answer.klippy_state = port == 80 ? "ready" : "";
-            answer.failure = ConnectFailureKind::Refused;
+            keys.push_back(key);
+            if (port == row.answers_on && !row.login_required) {
+                return read_server_info_response(
+                    "HTTP/1.1 200 OK\r\n\r\n"
+                    R"({"result":{"klippy_state":"startup","components":[],)"
+                    R"("moonraker_version":"v1"}})");
+            }
+            MoonrakerProbe answer(port == row.answers_on);
+            answer.login_required = answer.moonraker;
+            answer.failure =
+                port == 8080 ? ConnectFailureKind::Timeout : ConnectFailureKind::Refused;
             return answer;
         },
         worker.starter());
     MoonrakerConnectionTest test;
     std::optional<MoonrakerConnectionTest::Result> got;
-    test.start("10.9.9.9", {7125, 80, 8080}, [&](const auto& r) { got = r; });
+    test.start("10.9.9.9", {7125, 80, 8080}, [&](const auto& r) { got = r; }, row.key);
     REQUIRE(test.running());
     worker.body();
     drain();
     set_connection_test_seams_for_test(nullptr, nullptr);
 
     REQUIRE(got.has_value());
-    CHECK(got->reached);
-    CHECK(got->port == 80);
-    CHECK(got->klippy_state == "ready");
-    CHECK(got->tried == std::vector<int>{7125, 80});
-    CHECK(asked == std::vector<uint16_t>{7125, 80});
     CHECK_FALSE(test.running());
-    CHECK(connection_test_status("10.9.9.9", *got).find("10.9.9.9:80") != std::string::npos);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Connection test: a miss reports every port and the last failure",
-                 "[lan_sweep][connection_test]") {
-    HeldWorker worker;
-    set_connection_test_seams_for_test(
-        [](const std::string&, uint16_t port, const std::string&) {
-            MoonrakerProbe answer;
-            answer.failure = port == 80 ? ConnectFailureKind::Timeout : ConnectFailureKind::Refused;
-            return answer;
-        },
-        worker.starter());
-    MoonrakerConnectionTest test;
-    std::optional<MoonrakerConnectionTest::Result> got;
-    test.start("10.9.9.9", {7125, 80}, [&](const auto& r) { got = r; });
-    worker.body();
-    drain();
-    set_connection_test_seams_for_test(nullptr, nullptr);
-
-    REQUIRE(got.has_value());
-    CHECK_FALSE(got->reached);
-    CHECK(got->tried == std::vector<int>{7125, 80});
-    CHECK(got->failure == ConnectFailureKind::Timeout);
+    CHECK(asked == row.tried);
+    CHECK(got->tried == row.tried);
+    CHECK(keys == std::vector<std::string>(row.tried.size(), row.key));
+    CHECK(got->reached == (row.answers_on != 0));
+    CHECK(got->login_required == row.login_required);
+    CHECK(got->key_sent == (std::string(row.key) != ""));
+    if (row.answers_on) {
+        CHECK(got->port == row.answers_on);
+    } else {
+        CHECK(got->failure == ConnectFailureKind::Timeout); // the last port's
+    }
+    if (row.answers_on && !row.login_required) {
+        CHECK(got->klippy_state == "startup");
+        CHECK(connection_test_status("10.9.9.9", *got).find("10.9.9.9:80") != std::string::npos);
+    }
+    if (row.status) {
+        CHECK(connection_test_status("10.9.9.9", *got) == row.status);
+    }
+    CHECK(read_server_info_response("HTTP/1.1 200 OK\r\n\r\n<html></html>").klippy_state.empty());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "Connection test: cancel and a new start drop the old answer",
@@ -725,30 +716,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Connection test: cancel and a new start drop 
     CHECK(old_answers == 0);
 }
 
-TEST_CASE("Connection test: /server/info gives Klipper's state", "[lan_sweep][connection_test]") {
-    const MoonrakerProbe probe = read_server_info_response(
-        "HTTP/1.1 200 OK\r\n\r\n"
-        R"({"result":{"klippy_state":"startup","components":[],"moonraker_version":"v1"}})");
-    CHECK(probe.moonraker);
-    CHECK(probe.klippy_state == "startup");
-    CHECK(read_server_info_response("HTTP/1.1 200 OK\r\n\r\n<html></html>").klippy_state.empty());
-}
-
 // Moonraker behind its login (prestonbrown/helixscreen#1929)
-
-TEST_CASE("Connection test: a 401 from Moonraker is a login it requires", "[lan_sweep][api-key]") {
-    const MoonrakerProbe refused =
-        read_server_info_response("HTTP/1.1 401 Unauthorized\r\n\r\n"
-                                  R"({"error": {"code": 401, "message": "Unauthorized"}})");
-    CHECK(refused.moonraker);
-    CHECK(refused.login_required);
-
-    const MoonrakerProbe open = read_server_info_response(
-        "HTTP/1.1 200 OK\r\n\r\n"
-        R"({"result":{"klippy_state":"ready","components":[],"moonraker_version":"v1"}})");
-    CHECK(open.moonraker);
-    CHECK_FALSE(open.login_required);
-}
 
 TEST_CASE("Connection test: the request carries the key only when there is one",
           "[lan_sweep][api-key]") {
@@ -760,47 +728,6 @@ TEST_CASE("Connection test: the request carries the key only when there is one",
     const std::string keyed = server_info_request("10.9.9.9", 7125, "abc123");
     CHECK(keyed.find("\r\nX-Api-Key: abc123\r\n") != std::string::npos);
     CHECK(keyed.substr(keyed.size() - 4) == "\r\n\r\n");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Connection test: the key goes to the probe, the refusal comes back",
-                 "[lan_sweep][connection_test][api-key]") {
-    std::vector<std::string> keys;
-    HeldWorker worker;
-    set_connection_test_seams_for_test(
-        [&keys](const std::string&, uint16_t, const std::string& key) {
-            keys.push_back(key);
-            MoonrakerProbe answer(true);
-            answer.login_required = true;
-            return answer;
-        },
-        worker.starter());
-    MoonrakerConnectionTest test;
-    std::optional<MoonrakerConnectionTest::Result> got;
-
-    SECTION("with a key: rejected") {
-        test.start("10.9.9.9", {7125}, [&](const auto& r) { got = r; }, "k3y");
-        worker.body();
-        drain();
-        REQUIRE(got.has_value());
-        CHECK(keys == std::vector<std::string>{"k3y"});
-        CHECK(got->key_sent);
-        CHECK(connection_test_status("10.9.9.9", *got) ==
-              "Moonraker at 10.9.9.9:7125 rejected the API key.");
-    }
-    SECTION("without one: required") {
-        test.start("10.9.9.9", {7125}, [&](const auto& r) { got = r; });
-        worker.body();
-        drain();
-        REQUIRE(got.has_value());
-        CHECK(keys == std::vector<std::string>{""});
-        CHECK_FALSE(got->key_sent);
-        CHECK(connection_test_status("10.9.9.9", *got) ==
-              "Moonraker at 10.9.9.9:7125 requires an API key.");
-    }
-    set_connection_test_seams_for_test(nullptr, nullptr);
-    CHECK(got->reached);
-    CHECK(got->login_required);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "API key: blank or 32 hex digits, anything else is explained",

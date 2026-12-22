@@ -41,10 +41,7 @@ using namespace helix::gcode;
 
 namespace {
 
-/// The slicer's answer and the AMS lanes that override it. Deliberately
-/// unrelated values, so neither can pass for the other in a result.
-constexpr uint32_t kSlicerT0 = 0x112233u;
-constexpr uint32_t kSlicerT1 = 0x445566u;
+/// AMS lane colors, unrelated to the file's slicer palette.
 constexpr uint32_t kLaneT0 = 0xED1C24u;
 constexpr uint32_t kLaneT1 = 0x00A651u;
 
@@ -100,82 +97,40 @@ lv_obj_t* make_viewer(lv_obj_t* parent) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "the budget 2D fallback honours the viewer's shading tier",
-                 "[gcode_viewer][gcode][1555]") {
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "the budget 2D fallback takes the viewer's shading tier, AMS colors and framing",
+                 "[gcode_viewer][gcode][colors][1555]") {
     // HELIX_SSAO=0 is the only way a test can put the viewer on a reduced tier;
-    // is_constrained_device() reads real RAM. It drives the same two fields the
-    // constrained tier sets, and both land opposite the renderer's own defaults,
-    // so a creation path that pushes neither reads back as "on".
+    // is_constrained_device() reads real RAM.
     ScopedEnv ssao_guard("HELIX_SSAO");
     setenv("HELIX_SSAO", "0", 1);
 
-    // Both flags start ON, so "off" is the only answer a pushed decision can
-    // produce and CHECK_FALSE below cannot pass by coincidence.
+    // A fresh renderer lands opposite every check below, so none can pass by coincidence.
     {
         GCodeLayerRenderer fresh;
         REQUIRE(fresh.get_antialias_enabled());
         REQUIRE(fresh.get_ssao_enabled());
+        REQUIRE(GCodeLayerRendererTestAccess::framing(fresh) == FitFraming::STANDARD);
     }
 
     lv_obj_t* parent = lv_obj_create(lv_screen_active());
     REQUIRE(parent != nullptr);
     lv_obj_t* viewer = make_viewer(parent);
+
+    // Applied before any renderer exists: the viewer holds both and hands them to the renderer
+    // it creates next. The fallback's auto_fit() runs at creation, so framing must be there too.
+    helix::ui::gcode_viewer_set_tool_colors(viewer, {kLaneT0, kLaneT1});
+    helix::ui::gcode_viewer_set_thumbnail_parity(viewer, true);
 
     const GCodeLayerRenderer* renderer = gcode_viewer_budget_force_2d(viewer, make_two_tool_file());
     REQUIRE(renderer != nullptr);
 
     CHECK_FALSE(renderer->get_antialias_enabled());
     CHECK_FALSE(renderer->get_ssao_enabled());
-
-    lv_obj_delete(parent);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "the budget 2D fallback keeps the AMS tool colours",
-                 "[gcode_viewer][gcode][colors][1555]") {
-    lv_obj_t* parent = lv_obj_create(lv_screen_active());
-    REQUIRE(parent != nullptr);
-    lv_obj_t* viewer = make_viewer(parent);
-
-    // Applied before any renderer exists, which is the ordering the fallback has
-    // to survive: the viewer holds the lane colours and hands them to whatever
-    // renderer it creates next.
-    helix::ui::gcode_viewer_set_tool_colors(viewer, {kLaneT0, kLaneT1});
-    REQUIRE(helix::test_access::gcode_viewer_tool_colors(viewer) ==
-            std::vector<uint32_t>{kLaneT0, kLaneT1});
-
-    const GCodeLayerRenderer* renderer = gcode_viewer_budget_force_2d(viewer, make_two_tool_file());
-    REQUIRE(renderer != nullptr);
-
-    // AMS-known slot colours outrank the slicer palette in the file. Installing
-    // only the file's palette is the failure this pins: it repaints a
-    // multi-colour print in colours the machine is not loaded with, and nothing
-    // re-applies the lanes afterwards.
+    // AMS-known slot colors outrank the slicer palette in the file, and nothing re-applies the
+    // lanes afterwards.
     CHECK(resolved(*renderer, 0) == kLaneT0);
     CHECK(resolved(*renderer, 1) == kLaneT1);
-    CHECK(resolved(*renderer, 0) != kSlicerT0);
-    CHECK(resolved(*renderer, 1) != kSlicerT1);
-
-    lv_obj_delete(parent);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "the budget 2D fallback takes the viewer's framing",
-                 "[gcode_viewer][gcode][1555]") {
-    lv_obj_t* parent = lv_obj_create(lv_screen_active());
-    REQUIRE(parent != nullptr);
-    lv_obj_t* viewer = make_viewer(parent);
-
-    // Thumbnail parity is a fit shape, and the fallback's auto_fit() runs at
-    // creation — a renderer created on STANDARD fits the model once at the wrong
-    // scale before the draw path pushes the real framing.
-    {
-        GCodeLayerRenderer fresh;
-        REQUIRE(GCodeLayerRendererTestAccess::framing(fresh) == FitFraming::STANDARD);
-    }
-    helix::ui::gcode_viewer_set_thumbnail_parity(viewer, true);
-
-    const GCodeLayerRenderer* renderer = gcode_viewer_budget_force_2d(viewer, make_two_tool_file());
-    REQUIRE(renderer != nullptr);
-
     CHECK(GCodeLayerRendererTestAccess::framing(*renderer) == FitFraming::THUMBNAIL_PARITY);
 
     lv_obj_delete(parent);

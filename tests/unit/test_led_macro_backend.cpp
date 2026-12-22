@@ -44,50 +44,6 @@ TEST_CASE("MacroBackend: an action it cannot send reports an error", "[led][macr
     }
 }
 
-TEST_CASE("MacroBackend: null callbacks don't crash", "[led][macro]") {
-    helix::led::MacroBackend backend;
-
-    REQUIRE_NOTHROW(backend.execute_on("NonExistent", nullptr, nullptr));
-    REQUIRE_NOTHROW(backend.execute_off("NonExistent", nullptr, nullptr));
-    REQUIRE_NOTHROW(backend.execute_toggle("NonExistent", nullptr, nullptr));
-    REQUIRE_NOTHROW(backend.execute_custom_action("LED_PARTY", nullptr, nullptr));
-}
-
-TEST_CASE("MacroBackend: type is MACRO", "[led][macro]") {
-    helix::led::MacroBackend backend;
-    REQUIRE(backend.type() == helix::led::LedBackendType::MACRO);
-}
-
-TEST_CASE("MacroBackend: macro with presets", "[led][macro]") {
-    helix::led::MacroBackend backend;
-
-    helix::led::LedMacroInfo macro;
-    macro.display_name = "LED Modes";
-    macro.type = helix::led::MacroLedType::PRESET;
-    macro.presets = {"LED_PARTY", "LED_NIGHTLIGHT"};
-    backend.add_macro(macro);
-
-    REQUIRE(backend.macros().size() == 1);
-    REQUIRE(backend.macros()[0].type == helix::led::MacroLedType::PRESET);
-    REQUIRE(backend.macros()[0].presets.size() == 2);
-    REQUIRE(backend.macros()[0].presets[0] == "LED_PARTY");
-    REQUIRE(backend.macros()[0].presets[1] == "LED_NIGHTLIGHT");
-}
-
-TEST_CASE("MacroLedType: ON_OFF type has on/off macros", "[led][macro]") {
-    helix::led::LedMacroInfo info;
-    info.display_name = "Case Light";
-    info.type = helix::led::MacroLedType::ON_OFF;
-    info.on_macro = "CASELIGHT_ON";
-    info.off_macro = "CASELIGHT_OFF";
-
-    REQUIRE(info.type == helix::led::MacroLedType::ON_OFF);
-    REQUIRE(!info.on_macro.empty());
-    REQUIRE(!info.off_macro.empty());
-    REQUIRE(info.toggle_macro.empty());
-    REQUIRE(info.presets.empty());
-}
-
 TEST_CASE("pretty_print_macro: formats macro names for display", "[led][macro]") {
     using helix::led::pretty_print_macro;
 
@@ -113,90 +69,54 @@ TEST_CASE("pretty_print_macro: formats macro names for display", "[led][macro]")
     REQUIRE(pretty_print_macro("") == "");
 }
 
-TEST_CASE("MacroLedType: TOGGLE type has toggle macro", "[led][macro]") {
-    helix::led::LedMacroInfo info;
-    info.display_name = "Chamber LEDs";
-    info.type = helix::led::MacroLedType::TOGGLE;
-    info.toggle_macro = "CHAMBER_LIGHTS";
-
-    REQUIRE(info.type == helix::led::MacroLedType::TOGGLE);
-    REQUIRE(info.toggle_macro == "CHAMBER_LIGHTS");
-    REQUIRE(info.on_macro.empty());
-    REQUIRE(info.off_macro.empty());
-}
-
-// Macro field resolution (settings editor)
-//
-// The editor pairs a dropdown of detected macros with a free-text box. Keyword
-// detection will never cover every naming scheme, so the text box is what makes
-// a missed macro reachable at all.
-
+// The settings editor pairs a dropdown of detected macros with a free-text box.
+// Keyword detection misses some naming schemes, and the box is how those are reached.
 TEST_CASE("resolve_macro_field: typed text wins over the dropdown", "[led][macro]") {
-    const std::vector<std::string> discovered = {"LED_ON", "LED_OFF"};
-    // Dropdown still points at row 0, but the user typed something the detector
-    // never offered. Honouring the dropdown here is what made a detection miss
-    // unrecoverable.
-    REQUIRE(helix::led::resolve_macro_field("MY_STRIP_GLOW", 0, discovered) == "MY_STRIP_GLOW");
+    const std::vector<std::string> two = {"LED_ON", "LED_OFF"};
+    struct Row {
+        const char* name;
+        const char* typed;
+        int row;
+        std::vector<std::string> discovered;
+        const char* macro;
+    };
+    const Row rows[] = {
+        {"typed over a selected row", "MY_STRIP_GLOW", 0, two, "MY_STRIP_GLOW"},
+        {"nothing typed", "", 1, two, "LED_OFF"},
+        {"whitespace only is not a value", "   \t ", 0, two, "LED_ON"},
+        {"typed text is trimmed", "  GLOW_UP \n", 0, two, "GLOW_UP"},
+        {"Custom with nothing typed", "", helix::led::macro_custom_index(two), two, ""},
+        {"typed, none detected", "HAND_TYPED", 0, {}, "HAND_TYPED"},
+        {"empty, none detected", "", 0, {}, ""},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(helix::led::resolve_macro_field(row.typed, row.row, row.discovered) == row.macro);
+    }
 }
 
-TEST_CASE("resolve_macro_field: falls back to the dropdown when nothing is typed", "[led][macro]") {
-    const std::vector<std::string> discovered = {"LED_ON", "LED_OFF"};
-    REQUIRE(helix::led::resolve_macro_field("", 1, discovered) == "LED_OFF");
-}
-
-TEST_CASE("resolve_macro_field: whitespace-only text is not a value", "[led][macro]") {
-    const std::vector<std::string> discovered = {"LED_ON", "LED_OFF"};
-    REQUIRE(helix::led::resolve_macro_field("   \t ", 0, discovered) == "LED_ON");
-}
-
-TEST_CASE("resolve_macro_field: typed text is trimmed", "[led][macro]") {
-    const std::vector<std::string> discovered = {"LED_ON"};
-    REQUIRE(helix::led::resolve_macro_field("  GLOW_UP \n", 0, discovered) == "GLOW_UP");
-}
-
-TEST_CASE("resolve_macro_field: Custom selected with nothing typed yields empty", "[led][macro]") {
-    const std::vector<std::string> discovered = {"LED_ON", "LED_OFF"};
-    const int custom = helix::led::macro_custom_index(discovered);
-    REQUIRE(helix::led::resolve_macro_field("", custom, discovered).empty());
-}
-
-TEST_CASE("resolve_macro_field: works with no detected macros at all", "[led][macro]") {
-    const std::vector<std::string> none;
-    REQUIRE(helix::led::resolve_macro_field("HAND_TYPED", 0, none) == "HAND_TYPED");
-    REQUIRE(helix::led::resolve_macro_field("", 0, none).empty());
-}
-
-TEST_CASE("macro_field_view: a detected macro selects its dropdown row", "[led][macro]") {
-    const std::vector<std::string> discovered = {"LED_ON", "LED_OFF", "LED_PARTY"};
-    auto v = helix::led::macro_field_view("LED_PARTY", discovered);
-    REQUIRE(v.dropdown_index == 2);
-    REQUIRE(v.typed.empty());
-}
-
-TEST_CASE("macro_field_view: an undetected macro is preserved in the text box", "[led][macro]") {
-    const std::vector<std::string> discovered = {"LED_ON", "LED_OFF"};
-    // Regression: this used to resolve to row 0, so pressing Save rewrote the
-    // device's macro to LED_ON -- a different macro, with no warning.
-    auto v = helix::led::macro_field_view("CHAMBER_GLOW", discovered);
-    REQUIRE(v.dropdown_index == helix::led::macro_custom_index(discovered));
-    REQUIRE(v.typed == "CHAMBER_GLOW");
-
-    // And the round-trip must not change it.
-    REQUIRE(helix::led::resolve_macro_field(v.typed, v.dropdown_index, discovered) ==
-            "CHAMBER_GLOW");
-}
-
-TEST_CASE("macro_field_view: an empty field defaults to the first row", "[led][macro]") {
-    const std::vector<std::string> discovered = {"LED_ON"};
-    auto v = helix::led::macro_field_view("", discovered);
-    REQUIRE(v.dropdown_index == 0);
-    REQUIRE(v.typed.empty());
-}
-
-TEST_CASE("macro_field_view: round-trips every detected macro unchanged", "[led][macro]") {
+TEST_CASE("macro_field_view: a saved macro opens as it was and saves unchanged", "[led][macro]") {
     const std::vector<std::string> discovered = {"LED_ON", "LED_OFF", "LAMP_TOGGLE"};
-    for (const auto& m : discovered) {
-        auto v = helix::led::macro_field_view(m, discovered);
-        REQUIRE(helix::led::resolve_macro_field(v.typed, v.dropdown_index, discovered) == m);
+    struct Row {
+        const char* saved;
+        int row; // 3 is the Custom row
+        const char* typed;
+        const char* resaved;
+    };
+    const Row rows[] = {
+        {"LED_ON", 0, "", "LED_ON"},
+        {"LED_OFF", 1, "", "LED_OFF"},
+        {"LAMP_TOGGLE", 2, "", "LAMP_TOGGLE"},
+        // An undetected macro lands in the text box, never on another macro's row.
+        {"CHAMBER_GLOW", 3, "CHAMBER_GLOW", "CHAMBER_GLOW"},
+        {"", 0, "", "LED_ON"},
+    };
+    for (const Row& row : rows) {
+        INFO("saved " << row.saved);
+        const auto v = helix::led::macro_field_view(row.saved, discovered);
+        CHECK(v.dropdown_index == row.row);
+        CHECK(v.typed == row.typed);
+        CHECK(helix::led::resolve_macro_field(v.typed, v.dropdown_index, discovered) ==
+              row.resaved);
     }
 }

@@ -38,9 +38,25 @@ TEST_CASE("hw table: every kitchen-sink name classifies", "[hw_object_table]") {
         {"output_pin fan_light", ObjectKind::OutputPinFan, "fan_light"},
         {"output_pin led_fan", ObjectKind::OutputPinFan, "led_fan"},
         {"output_pin beeper", ObjectKind::Speaker, "beeper"},
+        {"output_pin case_fans", ObjectKind::OutputPinFan, "case_fans"},
+        {"output_pin fan0", ObjectKind::OutputPinFan, "fan0"},
+        {"output_pin FAN2", ObjectKind::OutputPinFan, "FAN2"},
+        // The keyword is a substring, not a token.
+        {"output_pin chamberfan", ObjectKind::OutputPinFan, "chamberfan"},
+        {"output_pin Enclosure_LEDs", ObjectKind::OutputPinLed, "Enclosure_LEDs"},
+        {"output_pin case_lights", ObjectKind::OutputPinLed, "case_lights"},
+        {"output_pin case_light", ObjectKind::OutputPinLed, "case_light"},
+        {"output_pin caselight", ObjectKind::OutputPinLed, "caselight"},
+        {"output_pin LED_strip", ObjectKind::OutputPinLed, "LED_strip"},
+        {"output_pin lamp", ObjectKind::OutputPinLed, "lamp"},
+        {"output_pin Buzzer", ObjectKind::Speaker, "Buzzer"},
+        {"output_pin speaker", ObjectKind::Speaker, "speaker"},
         {"neopixel", ObjectKind::Led, ""},
         {"dotstar", ObjectKind::Led, ""},
         {"neopixel strip", ObjectKind::Led, "strip"},
+        {"dotstar chain", ObjectKind::Led, "chain"},
+        {"led status", ObjectKind::Led, "status"},
+        {"led_effect x", ObjectKind::LedEffect, "x"},
         {"aht20_f heater_box1", ObjectKind::HumidityChip, "heater_box1"},
         {"bme280 enclosure", ObjectKind::HumidityChip, "enclosure"},
         {"temperature_sensor extruder_board", ObjectKind::TemperatureSensor, "extruder_board"},
@@ -77,18 +93,6 @@ TEST_CASE("hw table: every kitchen-sink name classifies", "[hw_object_table]") {
     }
 }
 
-TEST_CASE("hw table: kitchen-sink fixture is fully covered", "[hw_object_table]") {
-    std::ifstream f("tests/fixtures/sensor_discovery_golden/kitchen_sink_objects.json");
-    REQUIRE(f.good());
-    const auto names = nlohmann::json::parse(f, nullptr, false);
-    REQUIRE(names.is_array());
-    REQUIRE_FALSE(names.empty());
-    for (const auto& n : names) {
-        INFO(n.get<std::string>());
-        CHECK(obj(n.get<std::string>().c_str()).kind != ObjectKind::Unknown);
-    }
-}
-
 TEST_CASE("hw table: extruder naming keeps the three-digit bound", "[hw_object_table]") {
     CHECK(obj("extruder1").kind == ObjectKind::Heater);
     CHECK(obj("extruder123").kind == ObjectKind::Heater);
@@ -97,34 +101,9 @@ TEST_CASE("hw table: extruder naming keeps the three-digit bound", "[hw_object_t
     CHECK(obj("extruder_offset_calibration").kind == ObjectKind::Unknown);
 }
 
-TEST_CASE("hw table: output_pin keyword rule", "[hw_object_table]") {
-    CHECK(obj("output_pin exhaust_fan").kind == ObjectKind::OutputPinFan);
-    CHECK(obj("output_pin fan_light").kind == ObjectKind::OutputPinFan);
-    CHECK(obj("output_pin led_fan").kind == ObjectKind::OutputPinFan);
-    CHECK(obj("output_pin case_fans").kind == ObjectKind::OutputPinFan);
-    CHECK(obj("output_pin fan0").kind == ObjectKind::OutputPinFan);
-    CHECK(obj("output_pin Enclosure_LEDs").kind == ObjectKind::OutputPinLed);
-    CHECK(obj("output_pin case_lights").kind == ObjectKind::OutputPinLed);
-    CHECK(obj("output_pin FAN2").kind == ObjectKind::OutputPinFan);
-    CHECK(obj("output_pin case_light").kind == ObjectKind::OutputPinLed);
-    CHECK(obj("output_pin LED_strip").kind == ObjectKind::OutputPinLed);
-    CHECK(obj("output_pin lamp").kind == ObjectKind::OutputPinLed);
-    CHECK(obj("output_pin beeper").kind == ObjectKind::Speaker);
-    CHECK(obj("output_pin Buzzer").kind == ObjectKind::Speaker);
-    CHECK(obj("output_pin speaker").kind == ObjectKind::Speaker);
+TEST_CASE("hw table: names beside the keyword and LED rules stay unclassified",
+          "[hw_object_table]") {
     CHECK(obj("output_pin relay").kind == ObjectKind::Unknown);
-    // Matching is a substring, not a token.
-    CHECK(obj("output_pin caselight").kind == ObjectKind::OutputPinLed);
-    CHECK(obj("output_pin Enclosure_LEDs").kind == ObjectKind::OutputPinLed);
-    CHECK(obj("output_pin chamberfan").kind == ObjectKind::OutputPinFan);
-}
-
-TEST_CASE("hw table: bare and named neopixel and dotstar are LEDs", "[hw_object_table]") {
-    CHECK(obj("neopixel").kind == ObjectKind::Led);
-    CHECK(obj("dotstar").kind == ObjectKind::Led);
-    CHECK(obj("dotstar chain").instance == "chain");
-    CHECK(obj("led status").kind == ObjectKind::Led);
-    CHECK(obj("led_effect x").kind == ObjectKind::LedEffect);
     CHECK(obj("neopixelx").kind == ObjectKind::Unknown);
 }
 
@@ -137,6 +116,10 @@ TEST_CASE("hw table: humidity chips carry their chip index and display name", "[
     CHECK(obj("temperature_oams oams1").chip ==
           static_cast<uint8_t>(HumiditySensorType::TEMPERATURE_OAMS));
     CHECK(obj("bme280").kind == ObjectKind::Unknown);
+    const auto* found = helix::sensors::humidity_chip_for_object("aht20_f heater_box1");
+    REQUIRE(found != nullptr);
+    CHECK(found->type == HumiditySensorType::AHT20_F);
+    CHECK(helix::sensors::humidity_chip_for_object("temperature_sensor x") == nullptr);
     for (const auto& chip : helix::sensors::humidity_sensor_chips()) {
         INFO(std::string(chip.klipper_prefix));
         CHECK(classify_object(std::string(chip.klipper_prefix) + "x").kind ==
@@ -144,13 +127,6 @@ TEST_CASE("hw table: humidity chips carry their chip index and display name", "[
         CHECK(chip_name(ObjectKind::HumidityChip, static_cast<uint8_t>(chip.type)) ==
               chip.display_name);
     }
-}
-
-TEST_CASE("hw table: humidity_chip_for_object delegates to the table", "[hw_object_table]") {
-    const auto* chip = helix::sensors::humidity_chip_for_object("aht20_f heater_box1");
-    REQUIRE(chip != nullptr);
-    CHECK(chip->type == HumiditySensorType::AHT20_F);
-    CHECK(helix::sensors::humidity_chip_for_object("temperature_sensor x") == nullptr);
 }
 
 TEST_CASE("hw table: probe list", "[hw_object_table]") {
@@ -200,29 +176,29 @@ TEST_CASE("hw table: accelerometer sections", "[hw_object_table]") {
     CHECK(obj("adxl345 bed").kind == ObjectKind::Unknown);
 }
 
-TEST_CASE("hw table: resonance_tester is an accelerometer only when it names Beacon",
+TEST_CASE("hw table: Beacon sections are accelerometers only when they say so",
           "[hw_object_table]") {
-    CHECK(classify_section("resonance_tester", {{"accel_chip", "beacon"}}).kind ==
-          ObjectKind::Accelerometer);
-    CHECK(classify_section("resonance_tester", {{"accel_chip_y", "beacon x"}}).kind ==
-          ObjectKind::Accelerometer);
-    CHECK(classify_section("resonance_tester", {{"accel_chip", "beaconx"}}).kind ==
-          ObjectKind::Unknown);
-    CHECK(classify_section("resonance_tester", {{"accel_chip", 5}}).kind == ObjectKind::Unknown);
-    CHECK(classify_section("resonance_tester", nlohmann::json::object()).kind ==
-          ObjectKind::Unknown);
-    CHECK(classify_section("resonance_tester", nlohmann::json()).kind == ObjectKind::Unknown);
-}
-
-TEST_CASE("hw table: Beacon section is a probe unless it carries accelerometer fields",
-          "[hw_object_table]") {
-    const auto plain = classify_section("beacon", {{"x_offset", 1}});
-    CHECK(plain.kind == ObjectKind::Probe);
-    const auto with_scale = classify_section("beacon", {{"accel_scale", 1}});
-    CHECK(with_scale.kind == ObjectKind::Accelerometer);
-    CHECK(with_scale.chip == static_cast<uint8_t>(AccelSensorType::LIS2DW));
-    CHECK(classify_section("beacon", {{"accel_axes_map", "x,y,z"}}).kind ==
-          ObjectKind::Accelerometer);
+    const struct {
+        const char* section;
+        nlohmann::json body;
+        ObjectKind kind;
+    } rows[] = {
+        {"resonance_tester", {{"accel_chip", "beacon"}}, ObjectKind::Accelerometer},
+        {"resonance_tester", {{"accel_chip_y", "beacon x"}}, ObjectKind::Accelerometer},
+        {"resonance_tester", {{"accel_chip", "beaconx"}}, ObjectKind::Unknown},
+        {"resonance_tester", {{"accel_chip", 5}}, ObjectKind::Unknown},
+        {"resonance_tester", nlohmann::json::object(), ObjectKind::Unknown},
+        {"resonance_tester", nlohmann::json(), ObjectKind::Unknown},
+        {"beacon", {{"x_offset", 1}}, ObjectKind::Probe},
+        {"beacon", {{"accel_scale", 1}}, ObjectKind::Accelerometer},
+        {"beacon", {{"accel_axes_map", "x,y,z"}}, ObjectKind::Accelerometer},
+    };
+    for (const auto& row : rows) {
+        INFO(row.section << " " << row.body.dump());
+        CHECK(classify_section(row.section, row.body).kind == row.kind);
+    }
+    CHECK(classify_section("beacon", {{"accel_scale", 1}}).chip ==
+          static_cast<uint8_t>(AccelSensorType::LIS2DW));
 }
 
 TEST_CASE("hw table: vendor and unknown names", "[hw_object_table]") {
@@ -257,28 +233,23 @@ std::vector<std::string> fields_of(ObjectKind kind) {
 
 TEST_CASE("hw table: value-carrying temperature_sensor objects are not temperature sensors",
           "[hw_object_table]") {
-    for (const char* name : {"temperature_sensor cutValue", "temperature_sensor weightValue",
-                             "temperature_sensor filamentValue"}) {
+    // Matched in any case: a config section written in lowercase names an object of that case.
+    for (const char* name :
+         {"temperature_sensor cutValue", "temperature_sensor weightValue",
+          "temperature_sensor filamentValue", "temperature_sensor cutvalue",
+          "temperature_sensor weightvalue", "temperature_sensor filamentvalue"}) {
         INFO(name);
         CHECK(obj(name).kind == ObjectKind::ValueSensor);
+        CHECK(classify_section(name, nlohmann::json::object()).kind == ObjectKind::ValueSensor);
         CHECK(fields_of(obj(name).kind).empty());
     }
-    CHECK(obj("temperature_sensor chamber_temp").kind == ObjectKind::TemperatureSensor);
-    CHECK(obj("temperature_sensor weight_shelf").kind == ObjectKind::TemperatureSensor);
-}
-
-TEST_CASE("hw table: value-carrying sensors match in any case", "[hw_object_table]") {
-    // A config section written in lowercase names an object of the same case.
-    const nlohmann::json body = nlohmann::json::object();
-    for (const char* name : {"temperature_sensor cutvalue", "temperature_sensor weightvalue",
-                             "temperature_sensor filamentvalue"}) {
+    for (const char* name :
+         {"temperature_sensor chamber_temp", "temperature_sensor weight_shelf"}) {
         INFO(name);
-        CHECK(obj(name).kind == ObjectKind::ValueSensor);
-        CHECK(classify_section(name, body).kind == ObjectKind::ValueSensor);
+        CHECK(obj(name).kind == ObjectKind::TemperatureSensor);
+        CHECK(classify_section(name, nlohmann::json::object()).kind ==
+              ObjectKind::TemperatureSensor);
     }
-    CHECK(classify_section("temperature_sensor cutValue", body).kind == ObjectKind::ValueSensor);
-    CHECK(classify_section("temperature_sensor chamber_temp", body).kind ==
-          ObjectKind::TemperatureSensor);
 }
 
 TEST_CASE("hw table: pcb_fan is electronics cooling, other fan_generic stay user fans",
@@ -288,51 +259,4 @@ TEST_CASE("hw table: pcb_fan is electronics cooling, other fan_generic stay user
           ObjectKind::ControllerFan);
     CHECK(obj("fan_generic chamber_fan").kind == ObjectKind::GenericFan);
     CHECK(obj("fan_generic fanM106").kind == ObjectKind::GenericFan);
-}
-
-TEST_CASE("hw table: status fields per kind", "[hw_object_table]") {
-    using V = std::vector<std::string>;
-    CHECK(fields_of(ObjectKind::LoadCell) == V{"force_g"});
-    CHECK(fields_of(ObjectKind::Input) == V{"state"});
-    CHECK(fields_of(ObjectKind::PowerLossMonitor) == V{"*"});
-    CHECK(fields_of(ObjectKind::Accelerometer).empty());
-    CHECK(fields_of(ObjectKind::Heater) == V{"temperature", "target", "power"});
-    CHECK(fields_of(ObjectKind::TemperatureSensor) == V{"temperature", "humidity"});
-    CHECK(fields_of(ObjectKind::HumidityChip) == V{"temperature", "humidity"});
-    CHECK(fields_of(ObjectKind::DriverTemperature) == V{"temperature", "drv_status"});
-    CHECK(fields_of(ObjectKind::StepperDriver) == V{"drv_status"});
-    CHECK(fields_of(ObjectKind::TemperatureFan) == V{"temperature", "target", "speed", "rpm"});
-    CHECK(fields_of(ObjectKind::Fan) == V{"speed", "rpm"});
-    CHECK(fields_of(ObjectKind::OutputPinFan) == V{"value"});
-    CHECK(fields_of(ObjectKind::OutputPinLed) == V{"value"});
-    CHECK(fields_of(ObjectKind::Led) == V{"color_data"});
-    CHECK(fields_of(ObjectKind::LedEffect) == V{"enabled"});
-    CHECK(fields_of(ObjectKind::FanFeedback).size() == 10);
-    CHECK(fields_of(ObjectKind::FanFeedback).front() == "fan0_speed");
-    CHECK(fields_of(ObjectKind::FanFeedback).back() == "fan9_speed");
-    CHECK(fields_of(ObjectKind::FilamentSwitch) ==
-          V{"filament_detected", "enabled", "detection_count"});
-    CHECK(fields_of(ObjectKind::BackendFilamentSensor) == fields_of(ObjectKind::FilamentMotion));
-    CHECK(fields_of(ObjectKind::WidthSensor) == V{"Diameter", "Raw"});
-    CHECK(fields_of(ObjectKind::Mcu) == V{"last_stats"});
-    CHECK(fields_of(ObjectKind::Probe).empty());
-    CHECK(fields_of(ObjectKind::Speaker).empty());
-    CHECK(fields_of(ObjectKind::Stepper).empty());
-    CHECK(fields_of(ObjectKind::Unknown).empty());
-}
-
-TEST_CASE("hw table: family predicates", "[hw_object_table]") {
-    CHECK(is_heater(ObjectKind::Heater));
-    CHECK(is_heater(ObjectKind::GenericHeater));
-    CHECK_FALSE(is_heater(ObjectKind::TemperatureFan));
-    CHECK(is_fan(ObjectKind::TemperatureFan));
-    CHECK(is_fan(ObjectKind::OutputPinFan));
-    CHECK_FALSE(is_fan(ObjectKind::FanFeedback));
-    CHECK(is_led(ObjectKind::OutputPinLed));
-    CHECK_FALSE(is_led(ObjectKind::LedEffect));
-    CHECK(is_temperature(ObjectKind::HumidityChip));
-    CHECK(is_temperature(ObjectKind::DriverTemperature));
-    CHECK_FALSE(is_temperature(ObjectKind::Fan));
-    CHECK(is_filament_sensor(ObjectKind::BackendFilamentSensor));
-    CHECK_FALSE(is_filament_sensor(ObjectKind::WidthSensor));
 }

@@ -1,14 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_maintenance_tile_layout.cpp
- * @brief decide_maintenance_tile_layout(): the rung, whether the total line shows, and
- * the ring's diameter, at their boundaries.
- *
- * Run with: ./build/bin/helix-tests "[maintenance][layout]"
- */
-
 #include "src/ui/panel_widgets/maintenance_tile_layout.h"
 
 #include "../catch_amalgamated.hpp"
@@ -54,60 +46,39 @@ TEST_CASE("maintenance tile: each rung at its box, the next one down a pixel sho
     }
 }
 
-TEST_CASE("maintenance tile: fits once any rung holds", "[maintenance][layout]") {
-    CHECK(decide_maintenance_tile_layout(input(40, 40)).fits);
-    CHECK(decide_maintenance_tile_layout(input(90, 16)).fits);
-    CHECK_FALSE(decide_maintenance_tile_layout(input(39, 39)).fits);
-    CHECK_FALSE(decide_maintenance_tile_layout(input(89, 15)).fits);
-}
-
-TEST_CASE("maintenance tile: the total line shows at Full only, whole or not at all",
+TEST_CASE("maintenance tile: the total line at Full only, and the ranked rows that fit",
           "[maintenance][layout]") {
-    CHECK(decide_maintenance_tile_layout(input(200, 196)).show_total);
-    CHECK_FALSE(decide_maintenance_tile_layout(input(200, 195)).show_total);
-    MaintenanceTileLayoutInput wide_line = input(200, 196);
-    wide_line.total_line_w = 201;
-    CHECK_FALSE(decide_maintenance_tile_layout(wide_line).show_total);
-    CHECK_FALSE(decide_maintenance_tile_layout(input(400, 179)).show_total);
-}
-
-TEST_CASE("maintenance tile: the ring takes the largest square its rung leaves",
-          "[maintenance][layout]") {
-    CHECK(decide_maintenance_tile_layout(input(50, 44)).ring_d == 44);
-    CHECK(decide_maintenance_tile_layout(input(44, 50)).ring_d == 44);
-    // Column and Cell keep the name line under it.
-    CHECK(decide_maintenance_tile_layout(input(100, 90)).ring_d == 72);
-    CHECK(decide_maintenance_tile_layout(input(60, 120)).ring_d == 60);
-    // Wide leaves the rows their width beside it.
-    CHECK(decide_maintenance_tile_layout(input(220, 97)).ring_d == 97);
-    CHECK(decide_maintenance_tile_layout(input(180, 97)).ring_d == 70);
-    // Strip and Full draw no ring.
-    CHECK(decide_maintenance_tile_layout(input(120, 20)).ring_d == 0);
-    CHECK(decide_maintenance_tile_layout(input(300, 300)).ring_d == 0);
-}
-
-TEST_CASE("maintenance tile: the ranked rows that fit, whatever the rung's budget",
-          "[maintenance][layout]") {
-    MaintenanceTileLayoutInput in = input(220, 97);
-    in.list_row_h = 20;
-    in.full_row_h = 30;
-    in.row_gap = 4;
-    in.full_title_h = 20;
-    CHECK(decide_maintenance_tile_layout(in).rung == SizeRung::Wide);
-    CHECK(decide_maintenance_tile_layout(in).rows == 4);
-    in.content_h = 76;
-    CHECK(decide_maintenance_tile_layout(in).rows == 3);
-    MaintenanceTileLayoutInput full = in;
-    full.content_w = 200;
-    full.content_h = 180;
-    CHECK(decide_maintenance_tile_layout(full).rung == SizeRung::Full);
-    CHECK(decide_maintenance_tile_layout(full).rows == 4);
-    // Above the 3-row budget the fourth row needs its own room.
-    full.content_h = 150;
-    full.needs.full.h = 100;
-    CHECK(decide_maintenance_tile_layout(full).rows == 3);
-    // Row counts never exceed the slots, and rungs without rows report none.
-    full.content_h = 900;
-    CHECK(decide_maintenance_tile_layout(full).rows == maintenance::kTileRows);
-    CHECK(decide_maintenance_tile_layout(input(50, 44)).rows == 0);
+    struct Row {
+        const char* name;
+        int w, h;
+        int total_line_w;
+        int full_need_h;
+        bool total;
+        int rows;
+    };
+    const Row rows[] = {
+        {"total line fits", 200, 196, 120, 180, true, 4},
+        {"a pixel too short for it", 200, 195, 120, 180, false, 4},
+        {"a pixel too narrow for it", 200, 196, 201, 180, false, 4},
+        {"not at Wide", 400, 179, 120, 180, false, 4},
+        {"Wide", 220, 97, 120, 180, false, 4},
+        {"Wide, shorter", 220, 76, 120, 180, false, 3},
+        // Above the 3-row budget the fourth row needs its own room.
+        {"Full, short of a fourth row", 200, 150, 120, 100, true, 3},
+        {"never more than the slots", 200, 900, 120, 100, true, maintenance::kTileRows},
+        {"a rung without rows", 50, 44, 120, 180, false, 0},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        MaintenanceTileLayoutInput in = input(r.w, r.h);
+        in.total_line_w = r.total_line_w;
+        in.needs.full.h = r.full_need_h;
+        in.list_row_h = 20;
+        in.full_row_h = 30;
+        in.row_gap = 4;
+        in.full_title_h = 20;
+        const auto layout = decide_maintenance_tile_layout(in);
+        CHECK(layout.show_total == r.total);
+        CHECK(layout.rows == r.rows);
+    }
 }

@@ -3,8 +3,6 @@
 
 #include "../../include/moonraker_client.h"
 #include "../../include/moonraker_error.h"
-#include "../mocks/mock_websocket_server.h"
-#include "hv/EventLoopThread.h"
 
 #include <atomic>
 #include <chrono>
@@ -30,62 +28,6 @@ namespace {
 constexpr uint32_t kBlackHoleConnectTimeoutMs = 200;
 
 } // namespace
-
-// Test Fixture
-
-class MoonrakerRobustnessFixture {
-  public:
-    MoonrakerRobustnessFixture() {
-        // Start mock WebSocket server on a random port (port 0 = OS-assigned).
-        // Must use random ports because leaked event loop threads from previous
-        // test runs may still hold the old port open.
-        server_ = std::make_unique<MockWebSocketServer>();
-        server_->on_method("printer.info", [](const json&) {
-            return json{{"state", "ready"}, {"hostname", "test-printer"}};
-        });
-        int port = server_->start(0);
-        if (port <= 0) {
-            throw std::runtime_error("Failed to start mock server");
-        }
-
-        // Create event loop and client
-        loop_thread_ = std::make_shared<hv::EventLoopThread>();
-        loop_thread_->start();
-
-        client_ = std::make_unique<MoonrakerClient>(loop_thread_->loop());
-
-        // Configure for testing
-        client_->set_connection_timeout(2000);      // 2s timeout
-        client_->set_default_request_timeout(2000); // 2s timeout
-        client_->setReconnect(nullptr);             // Disable auto-reconnect
-    }
-
-    ~MoonrakerRobustnessFixture() {
-        client_->disconnect();
-
-        // Stop the event loop BEFORE destroying the client.  disconnect()
-        // calls close() which may schedule an onclose callback on the event
-        // loop thread.  Destroying the client while the thread is still
-        // running races on the std::function callback members → SIGSEGV.
-        //
-        // Note: [eventloop] tests are excluded from macOS CI (kqueue hangs
-        // in join() after WebSocket I/O), so stop+join is safe here.
-        loop_thread_->stop();
-        loop_thread_->join();
-
-        client_.reset();
-        server_->stop();
-        server_.reset();
-    }
-
-    std::string server_url() const {
-        return server_->url();
-    }
-
-    std::unique_ptr<MockWebSocketServer> server_;
-    std::shared_ptr<hv::EventLoopThread> loop_thread_;
-    std::unique_ptr<MoonrakerClient> client_;
-};
 
 // Subscription-restricted-null safety
 //
@@ -125,46 +67,34 @@ TEST_CASE("MoonrakerClient::dispatch_status_update absorbs throwing callbacks",
 
 // Connection State Transitions
 
-TEST_CASE_METHOD(MoonrakerRobustnessFixture, "MoonrakerClient state machine transitions correctly",
-                 "[connection][edge][state][priority4][eventloop][slow]") {
-    SECTION("State transitions during failed connection") {
-        // The callback stays registered until the fixture destroys the client, and the
-        // fixture destructor's disconnect() and the loop thread's onclose can both change
-        // state after the body returns, so the log lives on the heap with the callback.
-        struct StateLog {
-            std::mutex mutex;
-            std::vector<ConnectionState> states;
-        };
-        auto log = std::make_shared<StateLog>();
-        auto& states = log->states;
-        auto& states_mutex = log->mutex;
+TEST_CASE("a dial that never answers goes CONNECTING then DISCONNECTED",
+          "[connection][edge][state][priority4][eventloop][slow]") {
+    // Declared before the client: its loop thread writes these until the client is destroyed.
+    std::mutex mutex;
+    std::vector<ConnectionState> states;
+    MoonrakerClient client; // Owns its loop, so destruction joins the thread.
+    client.setReconnect(nullptr);
+    client.set_state_change_callback([&](ConnectionState, ConnectionState new_state) {
+        std::lock_guard<std::mutex> lock(mutex);
+        states.push_back(new_state);
+    });
 
-        client_->set_state_change_callback(
-            [log](ConnectionState old_state, ConnectionState new_state) {
-                std::lock_guard<std::mutex> lock(log->mutex);
-                log->states.push_back(new_state);
-            });
+    client.set_connection_timeout(kBlackHoleConnectTimeoutMs);
+    client.connect("ws://192.0.2.1:7125/websocket", []() {}, []() {});
 
-        client_->set_connection_timeout(kBlackHoleConnectTimeoutMs);
-        client_->connect("ws://192.0.2.1:7125/websocket", []() {}, []() {});
-
-        // 192.0.2.1 (TEST-NET-1) never answers, and on a loaded runner the
-        // timeout can surface DISCONNECTED well after it is due, so this polls
-        // for CONNECTING -> DISCONNECTED instead of sleeping a fixed time.
-        auto reached_disconnected = [&]() {
-            std::lock_guard<std::mutex> lock(states_mutex);
-            return !states.empty() && states.back() == ConnectionState::DISCONNECTED;
-        };
-        auto deadline = steady_clock::now() + milliseconds(15000);
-        while (steady_clock::now() < deadline && !reached_disconnected()) {
-            std::this_thread::sleep_for(milliseconds(50));
-        }
-
-        std::lock_guard<std::mutex> lock(states_mutex);
-
-        // Should see: CONNECTING -> ... -> DISCONNECTED
-        REQUIRE(states.size() >= 2);
-        CHECK(states[0] == ConnectionState::CONNECTING);
-        CHECK(states[states.size() - 1] == ConnectionState::DISCONNECTED);
+    // On a loaded runner the timeout can surface DISCONNECTED well after it is
+    // due, so this polls instead of sleeping a fixed time.
+    auto reached_disconnected = [&]() {
+        std::lock_guard<std::mutex> lock(mutex);
+        return !states.empty() && states.back() == ConnectionState::DISCONNECTED;
+    };
+    auto deadline = steady_clock::now() + milliseconds(15000);
+    while (steady_clock::now() < deadline && !reached_disconnected()) {
+        std::this_thread::sleep_for(milliseconds(50));
     }
+
+    std::lock_guard<std::mutex> lock(mutex);
+    REQUIRE(states.size() >= 2);
+    CHECK(states.front() == ConnectionState::CONNECTING);
+    CHECK(states.back() == ConnectionState::DISCONNECTED);
 }

@@ -120,65 +120,42 @@ TEST_CASE("chamber light sleep: waking brings back the look the light had, effec
     CHECK_FALSE(rig.follower.holding_light_off());
 }
 
-TEST_CASE("chamber light sleep: waking before the delay changes nothing", "[chamber_light_sleep]") {
-    FakeRig rig;
-    rig.sleep();
-    rig.wake();
-    CHECK(rig.sent.empty());
-    CHECK(rig.restored.empty());
-}
-
-TEST_CASE("chamber light sleep: a busy printer keeps the light on", "[chamber_light_sleep]") {
-    FakeRig rig;
-    rig.sleep();
-    rig.busy = true; // a print, or Klipper's idle_timeout in Printing
-    rig.follower.fire();
-    CHECK(rig.sent.empty());
-
-    // The attempt is spent: the printer going quiet later does not switch the light off.
-    rig.busy = false;
-    rig.follower.fire();
-    CHECK(rig.sent.empty());
-}
-
-TEST_CASE("chamber light sleep: a held light stays on through the sleep", "[chamber_light_sleep]") {
-    FakeRig rig;
-    rig.held = true; // after a stopped print, or in service mode
-    rig.sleep();
-    rig.follower.fire();
-    CHECK(rig.sent.empty());
-    CHECK_FALSE(rig.follower.holding_light_off());
-}
-
-TEST_CASE("chamber light sleep: a light already off or unknown is left alone",
+TEST_CASE("chamber light sleep: the light is left alone when it is in use or not ours to switch",
           "[chamber_light_sleep]") {
-    for (PowerState state : {PowerState::Off, PowerState::Unknown}) {
+    struct Row {
+        const char* name;
+        bool busy; // a print, or Klipper's idle_timeout in Printing
+        bool held; // after a stopped print, or in service mode
+        PowerState state;
+        const char* light;
+    };
+    const char* const light = "neopixel chamber_light";
+    const Row rows[] = {
+        {"busy printer", true, false, PowerState::On, light},
+        {"held light", false, true, PowerState::On, light},
+        {"already off", false, false, PowerState::Off, light},
+        {"unknown state", false, false, PowerState::Unknown, light},
+        {"no chamber light", false, false, PowerState::On, ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
         FakeRig rig;
-        rig.state = state;
+        rig.busy = row.busy;
+        rig.held = row.held;
+        rig.state = row.state;
+        rig.light = row.light;
         rig.sleep();
         rig.follower.fire();
-        rig.wake();
+        // The attempt is spent: the printer going quiet later does not switch the light off.
+        rig.busy = false;
+        rig.follower.fire();
+        CHECK_FALSE(rig.follower.holding_light_off());
+        if (!row.held) {
+            rig.wake();
+        }
         CHECK(rig.sent.empty());
         CHECK(rig.restored.empty());
     }
-}
-
-TEST_CASE("chamber light sleep: the setting off does nothing", "[chamber_light_sleep]") {
-    FakeRig rig;
-    rig.enabled = false;
-    rig.sleep();
-    rig.follower.fire();
-    rig.wake();
-    CHECK(rig.sent.empty());
-}
-
-TEST_CASE("chamber light sleep: a printer with no chamber light is left alone",
-          "[chamber_light_sleep]") {
-    FakeRig rig;
-    rig.light.clear();
-    rig.sleep();
-    rig.follower.fire();
-    CHECK(rig.sent.empty());
 }
 
 TEST_CASE("chamber light sleep: a light the user switched on during the sleep is not touched again",

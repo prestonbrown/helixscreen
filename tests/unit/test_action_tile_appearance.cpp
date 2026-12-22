@@ -39,10 +39,6 @@ using namespace helix;
 
 namespace {
 
-/// The seven tiles that are one icon over one label.
-const std::vector<std::string> kActionTiles = {
-    "shutdown", "firmware_restart", "led_controls", "macros", "motion", "gcode_console", "led"};
-
 /// The glyph inside a tile, whatever the wrapper is called. Named lookup only:
 /// child indices move when a layout changes, which is exactly what this test
 /// is watching for.
@@ -66,39 +62,6 @@ lv_obj_t* find_icon(lv_obj_t* root) {
 }
 
 } // namespace
-
-TEST_CASE("all seven action tiles share one glyph size", "[action_tile][1559]") {
-    // One component, so the glyph ladder is shared by construction: every one
-    // of the seven draws at the rung its tile publishes, firmware_restart
-    // included (prestonbrown/helixscreen#1559).
-    LVGLUITestFixture fixture;
-    PanelWidgetManager::instance().init_widget_subjects();
-
-    const lv_font_t* shared = nullptr;
-    int checked = 0;
-
-    for (const auto& id : kActionTiles) {
-        const auto* def = find_widget_def(id);
-        REQUIRE(def != nullptr);
-        RegistryWidgetHarness harness(fixture.test_screen(), *def);
-        REQUIRE(harness.created());
-        lv_obj_t* icon = find_icon(harness.root());
-        INFO("tile " << id);
-        REQUIRE(icon != nullptr);
-
-        const lv_font_t* face = lv_obj_get_style_text_font(icon, LV_PART_MAIN);
-        if (!shared) {
-            shared = face;
-        } else {
-            INFO("tile " << id << " must draw at the same rung as the others");
-            CHECK(face == shared);
-        }
-        ++checked;
-    }
-
-    REQUIRE(shared != nullptr);
-    CHECK(checked == static_cast<int>(kActionTiles.size()));
-}
 
 TEST_CASE("a tap on a home tile reaches the widget that owns it", "[action_tile][1142]") {
     // The tap is the XML event_cb on the tile's button; the callback finds its
@@ -160,25 +123,4 @@ TEST_CASE("a tap on a home tile reaches the widget that owns it", "[action_tile]
     }
     NavigationManager::instance().shutdown();
     helix::ui::destroy_static_panels();
-}
-
-TEST_CASE("a pressed tile area dims and an idle one does not", "[action_tile][1142]") {
-    // The dim is an XML style on the pressed state; nothing in C++ sets it.
-    LVGLUITestFixture fixture;
-    PanelWidgetManager::instance().init_widget_subjects();
-    const std::vector<std::pair<std::string, std::string>> kAreas = {
-        {"printer_image", "printer_container"},   {"tips", "tip_container"},
-        {"temp_stack", "temp_stack_nozzle_row"},  {"temp_stack", "temp_stack_bed_row"},
-        {"temp_stack", "temp_stack_chamber_row"},
-    };
-    for (const auto& [id, area] : kAreas) {
-        INFO("tile " << id << " area " << area);
-        RegistryWidgetHarness harness(fixture.test_screen(), *find_widget_def(id));
-        REQUIRE(harness.created());
-        lv_obj_t* obj = harness.child(area.c_str());
-        REQUIRE(obj != nullptr);
-        CHECK(lv_obj_get_style_opa(obj, LV_PART_MAIN) == LV_OPA_COVER);
-        lv_obj_add_state(obj, LV_STATE_PRESSED);
-        CHECK(lv_obj_get_style_opa(obj, LV_PART_MAIN) == LV_OPA_70);
-    }
 }

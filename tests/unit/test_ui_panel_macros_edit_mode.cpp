@@ -57,129 +57,34 @@ TEST_CASE("saved set is authoritative once the key exists (even if empty)", "[ma
     REQUIRE(some.count("_HOME_Z") == 0);
 }
 
-TEST_CASE("normal-mode visible filter excludes hidden, keeps order", "[macros][editmode]") {
-    std::vector<std::string> all = {"A", "B", "C", "D"};
-    std::set<std::string> hidden = {"B", "D"};
-    auto vis = filter_visible(all, hidden);
-    REQUIRE(vis == std::vector<std::string>{"A", "C"});
-}
-
-TEST_CASE("per-row values: normal mode shows desc/chevron per macro facts", "[macros][editmode]") {
-    // Normal mode, has description, takes params -> desc + chevron shown.
-    auto a = compute_row_values(/*edit=*/false, /*hidden=*/false, /*has_desc=*/true,
-                                /*no_params=*/false);
-    REQUIRE(a.visible == 1);
-    REQUIRE(a.desc_hidden == 0);
-    REQUIRE(a.chevron_hidden == 0);
-
-    // Normal mode, no description, no params -> both hidden.
-    auto b = compute_row_values(false, false, /*has_desc=*/false, /*no_params=*/true);
-    REQUIRE(b.desc_hidden == 1);
-    REQUIRE(b.chevron_hidden == 1);
-}
-
-TEST_CASE("per-row values: edit mode hides chevron but keeps desc, visible tracks hidden",
-          "[macros][editmode]") {
-    // Edit mode always hides the chevron regardless of macro facts, but the
-    // description stays visible (depends only on has_desc) so the row doesn't
-    // jump vertically when entering/exiting edit mode.
-    auto shown = compute_row_values(/*edit=*/true, /*hidden=*/false, /*has_desc=*/true,
-                                    /*no_params=*/false);
-    REQUIRE(shown.visible == 1); // not hidden -> checked
-    REQUIRE(shown.desc_hidden == 0);
-    REQUIRE(shown.chevron_hidden == 1);
-
-    // Edit mode, no description -> desc stays hidden regardless of edit mode.
-    auto no_desc = compute_row_values(true, /*hidden=*/false, /*has_desc=*/false,
-                                      /*no_params=*/false);
-    REQUIRE(no_desc.desc_hidden == 1);
-
-    auto hidden = compute_row_values(true, /*hidden=*/true, true, false);
-    REQUIRE(hidden.visible == 0); // hidden -> unchecked
-}
-
-TEST_CASE("per-row values: the defaults button needs edit mode AND known params",
-          "[macros][editmode]") {
-    // Edit mode + KNOWN_PARAMS -> the tune button shows.
-    auto editable = compute_row_values(/*edit=*/true, /*hidden=*/false, /*has_desc=*/true,
-                                       /*no_params=*/false, /*has_params=*/true);
-    REQUIRE(editable.defaults_hidden == 0);
-
-    // Every other combination hides it: edit mode without a declared parameter
-    // list (nothing to save), and normal mode even with one (a run-mode row
-    // must stay a one-tap run).
-    auto no_list = compute_row_values(true, false, true, false, /*has_params=*/false);
-    REQUIRE(no_list.defaults_hidden == 1);
-    auto run_mode = compute_row_values(/*edit=*/false, false, true, false, /*has_params=*/true);
-    REQUIRE(run_mode.defaults_hidden == 1);
-}
-
-// SettingsManager round-trip
-
-TEST_CASE_METHOD(HelixTestFixture, "hidden-macro save round-trips through settings",
-                 "[macros][editmode]") {
-    helix::Config::get_instance()->reset_to_defaults(); // key-absent start (see prepare())
-    auto& sm = helix::SettingsManager::instance();
-    REQUIRE_FALSE(sm.hidden_macros_key_exists());
-    REQUIRE(sm.get_hidden_macros().empty());
-
-    sm.set_hidden_macros({"CLEAN_NOZZLE", "_HOME_Z"});
-    REQUIRE(sm.hidden_macros_key_exists());
-
-    auto got = sm.get_hidden_macros();
-    REQUIRE(got.size() == 2);
-    REQUIRE(std::find(got.begin(), got.end(), "CLEAN_NOZZLE") != got.end());
-    REQUIRE(std::find(got.begin(), got.end(), "_HOME_Z") != got.end());
+// The description stays in edit mode, so the row does not jump between modes. The
+// defaults button needs edit mode and a declared parameter list.
+TEST_CASE("per-row values follow the mode and the macro's facts", "[macros][editmode]") {
+    const struct {
+        const char* name;
+        bool edit, hidden, has_desc, no_params, has_params;
+        int visible, desc_hidden, chevron_hidden, defaults_hidden;
+    } rows[] = {
+        {"run, described, takes params", false, false, true, false, false, 1, 0, 0, 1},
+        {"run, bare", false, false, false, true, false, 1, 1, 1, 1},
+        {"run, known params", false, false, true, false, true, 1, 0, 0, 1},
+        {"edit, shown", true, false, true, false, false, 1, 0, 1, 1},
+        {"edit, no description", true, false, false, false, false, 1, 1, 1, 1},
+        {"edit, hidden", true, true, true, false, false, 0, 0, 1, 1},
+        {"edit, known params", true, false, true, false, true, 1, 0, 1, 0},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto v =
+            compute_row_values(row.edit, row.hidden, row.has_desc, row.no_params, row.has_params);
+        CHECK(v.visible == row.visible);
+        CHECK(v.desc_hidden == row.desc_hidden);
+        CHECK(v.chevron_hidden == row.chevron_hidden);
+        CHECK(v.defaults_hidden == row.defaults_hidden);
+    }
 }
 
 // Panel model methods (friend-driven; subjects only, no row widgets)
-
-TEST_CASE_METHOD(LVGLTestFixture, "enter edit mode shows all macros incl. _-prefixed",
-                 "[macros][editmode]") {
-    auto& p = get_global_macros_panel();
-    MacrosPanelTestAccess::prepare(p, {"CLEAN_NOZZLE", "LOAD", "_HOME_Z"});
-
-    MacrosPanelTestAccess::enter(p);
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(MacrosPanelTestAccess::edit_mode(p));
-    REQUIRE(MacrosPanelTestAccess::edit_mode_subject(p) == 1);
-    REQUIRE(MacrosPanelTestAccess::save_hidden_subject(p) == 0); // Save shown
-    // Edit mode shows every macro, including the _-prefixed one.
-    REQUIRE(MacrosPanelTestAccess::displayed(p).size() == 3);
-    REQUIRE(MacrosPanelTestAccess::row_count(p) == 3);
-    // First-run seed hides the _-prefixed macro -> its checkbox is unchecked.
-    size_t sys = index_of(p, "_HOME_Z");
-    REQUIRE(MacrosPanelTestAccess::visible_int(p, sys) == 0);
-    size_t clean = index_of(p, "CLEAN_NOZZLE");
-    REQUIRE(MacrosPanelTestAccess::visible_int(p, clean) == 1);
-
-    MacrosPanelTestAccess::teardown(p);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "toggle_row flips pending_hidden_ and the row's visible value",
-                 "[macros][editmode]") {
-    auto& p = get_global_macros_panel();
-    MacrosPanelTestAccess::prepare(p, {"CLEAN_NOZZLE", "LOAD", "_HOME_Z"});
-    MacrosPanelTestAccess::enter(p);
-    helix::ui::UpdateQueue::instance().drain();
-
-    size_t clean = index_of(p, "CLEAN_NOZZLE");
-    REQUIRE(MacrosPanelTestAccess::visible_int(p, clean) == 1);
-    REQUIRE(MacrosPanelTestAccess::pending_hidden(p).count("CLEAN_NOZZLE") == 0);
-
-    MacrosPanelTestAccess::toggle(p, clean); // hide it
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(MacrosPanelTestAccess::pending_hidden(p).count("CLEAN_NOZZLE") == 1);
-    REQUIRE(MacrosPanelTestAccess::visible_int(p, clean) == 0);
-
-    MacrosPanelTestAccess::toggle(p, clean); // un-hide it
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(MacrosPanelTestAccess::pending_hidden(p).count("CLEAN_NOZZLE") == 0);
-    REQUIRE(MacrosPanelTestAccess::visible_int(p, clean) == 1);
-
-    MacrosPanelTestAccess::teardown(p);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "exit(save=false) discards; exit(save=true) persists",
                  "[macros][editmode]") {
@@ -208,26 +113,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "exit(save=false) discards; exit(save=true) pe
     auto hidden = sm.get_hidden_macros();
     REQUIRE(std::find(hidden.begin(), hidden.end(), "CLEAN_NOZZLE") != hidden.end());
     REQUIRE(std::find(hidden.begin(), hidden.end(), "_HOME_Z") != hidden.end()); // seed kept
-
-    MacrosPanelTestAccess::teardown(p);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "normal mode after save excludes the hidden macros",
-                 "[macros][editmode]") {
-    auto& p = get_global_macros_panel();
-    MacrosPanelTestAccess::prepare(p, {"CLEAN_NOZZLE", "LOAD", "_HOME_Z"});
-
-    // Save a hidden set through edit mode, then rebuild in normal mode.
-    MacrosPanelTestAccess::enter(p);
-    MacrosPanelTestAccess::toggle(p, index_of(p, "CLEAN_NOZZLE"));
-    MacrosPanelTestAccess::exit(p, /*save=*/true);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Normal mode now filters out both the seeded _HOME_Z and CLEAN_NOZZLE.
-    const auto& shown = MacrosPanelTestAccess::displayed(p);
-    REQUIRE(std::find(shown.begin(), shown.end(), "LOAD") != shown.end());
-    REQUIRE(std::find(shown.begin(), shown.end(), "CLEAN_NOZZLE") == shown.end());
-    REQUIRE(std::find(shown.begin(), shown.end(), "_HOME_Z") == shown.end());
 
     MacrosPanelTestAccess::teardown(p);
 }

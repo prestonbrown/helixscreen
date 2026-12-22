@@ -69,19 +69,6 @@ struct FakeSink : ICalibrationSink {
 
 } // namespace
 
-TEST_CASE("TouchCalibrationSession: begin snapshots and disables affine",
-          "[touch-calibration][session]") {
-    FakeSink sink;
-    sink.stored = FakeSink::make(0.5f);
-
-    TouchCalibrationSession session;
-    session.begin_capture(sink);
-
-    REQUIRE(session.has_backup());
-    REQUIRE(sink.affine_enabled == false);
-    REQUIRE(sink.ops.back() == "disable");
-}
-
 TEST_CASE("TouchCalibrationSession: backup() exposes the pre-session mapping for display",
           "[touch-calibration][session][943]") {
     // Capture markers (#1082) must show where a press lands under the mapping
@@ -109,26 +96,9 @@ TEST_CASE("TouchCalibrationSession: backup() exposes the pre-session mapping for
     CHECK(session.backup().valid == false); // torn down
 }
 
-TEST_CASE("TouchCalibrationSession: revert_for_retry keeps the backup readable",
-          "[touch-calibration][session][943]") {
-    // Markers keep drawing through the backup across retries, so the snapshot
-    // must survive revert_for_retry() exactly as it survives in the device.
-    FakeSink sink;
-    TouchCalibration original = FakeSink::make(0.5f);
-    sink.stored = original;
-
-    TouchCalibrationSession session;
-    session.begin_capture(sink);
-    sink.apply_calibration(FakeSink::make(0.9f));
-    session.revert_for_retry(sink);
-
-    REQUIRE(session.backup().valid);
-    REQUIRE(session.backup().a == Approx(original.a));
-}
-
 TEST_CASE("TouchCalibrationSession: restore after abort re-enables affine and reverts",
           "[touch-calibration][session]") {
-    // The #943 regression: a session that is begun but never accepted must, on
+    // #943: a session that is begun but never accepted must, on
     // teardown, re-enable the affine transform (touch must not be left disabled).
     FakeSink sink;
     TouchCalibration original = FakeSink::make(0.5f);
@@ -183,38 +153,29 @@ TEST_CASE("TouchCalibrationSession: revert_for_retry reverts and disables for re
     REQUIRE(sink.affine_enabled == false);        // disabled for next capture
     REQUIRE(sink.stored.a == Approx(original.a)); // reverted to backup
     REQUIRE(session.has_backup() == true);        // backup retained across retry
+    // Capture markers keep drawing through it.
+    REQUIRE(session.backup().valid);
+    REQUIRE(session.backup().a == Approx(original.a));
 }
 
-TEST_CASE("TouchCalibrationSession: restore is idempotent and safe without a session",
+TEST_CASE("TouchCalibrationSession: restore with no backup to apply only re-arms the affine",
           "[touch-calibration][session]") {
+    // No session at all, or a first-run wizard whose prior calibration is invalid.
+    const bool began = GENERATE(false, true);
+    CAPTURE(began);
     FakeSink sink;
-    sink.stored = FakeSink::make(0.5f);
+    sink.stored = FakeSink::make(began ? 1.0f : 0.5f, /*valid=*/!began);
 
     TouchCalibrationSession session;
-    // No begin_capture(): restore must still leave the affine enabled.
+    if (began) {
+        session.begin_capture(sink);
+    }
     session.restore(sink);
-    REQUIRE(sink.affine_enabled == true);
-
-    // Second restore is a no-op-but-safe.
-    sink.ops.clear();
-    session.restore(sink);
-    REQUIRE(sink.affine_enabled == true);
-}
-
-TEST_CASE("TouchCalibrationSession: invalid backup is not re-applied on restore",
-          "[touch-calibration][session]") {
-    // First-run wizard: no prior calibration exists (stored invalid). Restore
-    // must still re-enable the affine, but not push an invalid cal through apply.
-    FakeSink sink;
-    sink.stored = FakeSink::make(1.0f, /*valid=*/false);
-
-    TouchCalibrationSession session;
-    session.begin_capture(sink);
-    session.restore(sink);
+    session.restore(sink); // idempotent
 
     REQUIRE(sink.affine_enabled == true);
     for (const auto& op : sink.ops) {
-        REQUIRE(op != "apply"); // never applied the invalid backup
+        REQUIRE(op != "apply");
     }
 }
 

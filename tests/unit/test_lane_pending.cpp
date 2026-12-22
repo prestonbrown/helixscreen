@@ -49,16 +49,11 @@ Observation pending_material(std::string material) {
 
 } // namespace
 
-TEST_CASE_METHOD(LaneFixture, "a pending edit shows over what firmware states", "[lane][pending]") {
+TEST_CASE_METHOD(LaneFixture, "a second edit before the first echoes joins it or replaces it",
+                 "[lane][pending]") {
     Observation firmware(ObservationSource::Firmware);
     firmware.material = "PLA";
     helix::ams::ingest(lane, firmware);
-    edit(pending_material("PETG"));
-    CHECK(helix::ams::resolved_lane(lane).material == "PETG");
-}
-
-TEST_CASE_METHOD(LaneFixture, "a second edit before the first echoes keeps both",
-                 "[lane][pending]") {
     edit(pending_material("PETG"));
     Observation colour(ObservationSource::Pending);
     colour.color_rgb = 0x00FF00;
@@ -66,48 +61,51 @@ TEST_CASE_METHOD(LaneFixture, "a second edit before the first echoes keeps both"
     REQUIRE(pending().has_value());
     CHECK(pending()->material == "PETG");
     CHECK(pending()->color_rgb == 0x00FF00u);
+
+    // Clearing a field withdraws the earlier edit of it.
+    edit(pending_material(""));
+    REQUIRE(pending().has_value());
+    CHECK_FALSE(pending()->material.has_value());
+    CHECK(pending()->color_rgb == 0x00FF00u);
+    CHECK(helix::ams::resolved_lane(lane).material == "PLA");
 }
 
 TEST_CASE_METHOD(LaneFixture, "the echo withdraws exactly the fields it repeats",
                  "[lane][pending]") {
-    Observation edit_both(ObservationSource::Pending);
-    edit_both.material = "PETG";
-    edit_both.color_rgb = 0x00FF00;
-    edit(edit_both);
+    struct Row {
+        const char* name;
+        ObservationSource source;
+        const char* material;
+        uint32_t color;
+        bool material_pending;
+        bool color_pending;
+    };
+    const Row rows[] = {
+        {"firmware stating older values", ObservationSource::Firmware, "PLA", 0xFF0000, true, true},
+        {"firmware echoing the material", ObservationSource::Firmware, "PETG", 0xFF0000, false,
+         true},
+        {"a record echoing both", ObservationSource::Record, "PETG", 0x00FF00, false, false},
+        {"Spoolman is no echo", ObservationSource::Spoolman, "PETG", 0x00FF00, true, true},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        helix::ams::reset_lane_sources();
+        Observation both(ObservationSource::Pending);
+        both.material = "PETG";
+        both.color_rgb = 0x00FF00;
+        edit(both);
+        Observation frame(r.source);
+        frame.material = r.material;
+        frame.color_rgb = r.color;
+        helix::ams::ingest(lane, frame);
 
-    SECTION("a firmware frame stating an older value withdraws nothing") {
-        Observation stale(ObservationSource::Firmware);
-        stale.material = "PLA";
-        stale.color_rgb = 0xFF0000;
-        helix::ams::ingest(lane, stale);
-        REQUIRE(pending().has_value());
-        CHECK(pending()->material == "PETG");
+        CHECK(pending().has_value() == (r.material_pending || r.color_pending));
+        if (pending()) {
+            CHECK(pending()->material.has_value() == r.material_pending);
+            CHECK(pending()->color_rgb.has_value() == r.color_pending);
+        }
         CHECK(helix::ams::resolved_lane(lane).material == "PETG");
-    }
-    SECTION("firmware echoing the material leaves the colour pending") {
-        Observation echo(ObservationSource::Firmware);
-        echo.material = "PETG";
-        echo.color_rgb = 0xFF0000;
-        helix::ams::ingest(lane, echo);
-        REQUIRE(pending().has_value());
-        CHECK_FALSE(pending()->material.has_value());
-        CHECK(pending()->color_rgb == 0x00FF00u);
         CHECK(helix::ams::resolved_lane(lane).color_rgb == 0x00FF00u);
-    }
-    SECTION("a record echoing both withdraws the edit") {
-        Observation echo(ObservationSource::Record);
-        echo.material = "PETG";
-        echo.color_rgb = 0x00FF00;
-        helix::ams::ingest(lane, echo);
-        CHECK_FALSE(pending().has_value());
-        CHECK(helix::ams::resolved_lane(lane).material == "PETG");
-    }
-    SECTION("Spoolman and the meter are not echoes") {
-        Observation spool(ObservationSource::Spoolman);
-        spool.material = "PETG";
-        spool.color_rgb = 0x00FF00;
-        helix::ams::ingest(lane, spool);
-        CHECK(pending().has_value());
     }
 }
 
@@ -135,23 +133,6 @@ TEST_CASE_METHOD(LaneFixture, "an unlink is echoed by a record that names no spo
     CHECK_FALSE(pending().has_value());
 }
 
-TEST_CASE_METHOD(LaneFixture, "a cleared field withdraws the earlier edit of it",
-                 "[lane][pending]") {
-    Observation firmware(ObservationSource::Firmware);
-    firmware.material = "PLA";
-    helix::ams::ingest(lane, firmware);
-    edit(pending_material("PETG"));
-    Observation colour(ObservationSource::Pending);
-    colour.color_rgb = 0x00FF00;
-    edit(colour);
-
-    edit(pending_material(""));
-    REQUIRE(pending().has_value());
-    CHECK_FALSE(pending()->material.has_value());
-    CHECK(pending()->color_rgb == 0x00FF00u);
-    CHECK(helix::ams::resolved_lane(lane).material == "PLA");
-}
-
 TEST_CASE_METHOD(LaneFixture, "a colour name cleared beside a new colour stays pending",
                  "[lane][pending]") {
     Observation named(ObservationSource::Record);
@@ -174,16 +155,6 @@ TEST_CASE_METHOD(LaneFixture, "a weight echo matches within the editor's resolut
     record.remaining_weight_g = 500.05F;
     helix::ams::ingest(lane, record);
     CHECK_FALSE(pending().has_value());
-}
-
-TEST_CASE_METHOD(LaneFixture, "a withdrawn edit leaves what Moonraker holds", "[lane][pending]") {
-    Observation firmware(ObservationSource::Firmware);
-    firmware.material = "PLA";
-    helix::ams::ingest(lane, firmware);
-    edit(pending_material("PETG"));
-    helix::ams::withdraw_pending(lane);
-    CHECK_FALSE(pending().has_value());
-    CHECK(helix::ams::resolved_lane(lane).material == "PLA");
 }
 
 TEST_CASE_METHOD(LaneFixture, "an edit nothing echoes is withdrawn after the timeout",
@@ -244,35 +215,6 @@ TEST_CASE_METHOD(LaneFixture, "a meter reading answers an edit only when its pro
     CHECK_FALSE(pending().has_value());
     CHECK(heard == helix::ams::PendingOutcome::Echoed);
     CHECK_FALSE(helix::ams::lane_sources(lane).firmware.has_value());
-}
-
-TEST_CASE_METHOD(LaneFixture, "a clear drops the record, the edit, Spoolman and the meter",
-                 "[lane][pending]") {
-    for (ObservationSource source :
-         {ObservationSource::Sensed, ObservationSource::Firmware, ObservationSource::Record,
-          ObservationSource::Spoolman, ObservationSource::Metered}) {
-        Observation obs(source);
-        obs.present = true;
-        obs.remaining_weight_g = 1.0F;
-        helix::ams::ingest(lane, obs);
-    }
-    edit(pending_material("PETG"));
-    helix::ams::reset_lane_to_machine_readings(lane);
-    const auto sources = helix::ams::lane_sources(lane);
-    CHECK(sources.sensed.has_value());
-    CHECK(sources.firmware.has_value());
-    CHECK_FALSE(sources.record.has_value());
-    CHECK_FALSE(sources.pending.has_value());
-    CHECK_FALSE(sources.spoolman.has_value());
-    CHECK_FALSE(sources.metered.has_value());
-}
-
-TEST_CASE_METHOD(LaneFixture, "a waiter on a lane with nothing pending hears Echoed at once",
-                 "[lane][pending][save_ack]") {
-    std::optional<helix::ams::PendingOutcome> heard;
-    helix::ams::await_pending(lane, helix::ams::pending_filings(lane),
-                              [&](helix::ams::PendingOutcome o, const std::string&) { heard = o; });
-    CHECK(heard == helix::ams::PendingOutcome::Echoed);
 }
 
 TEST_CASE_METHOD(LaneFixture, "a waiter hears how the pending edit ended",

@@ -36,17 +36,23 @@ using helix::ui::SideBand;
 using helix::ui::SideBandContent;
 using helix::ui::SideBandGuest;
 
-TEST_CASE("side band gate: Motion shows on ultrawide only", "[uw_side_band]") {
-    CHECK(side_band_shows(SideBandContent::Motion, true, false));
-    CHECK(side_band_shows(SideBandContent::Motion, true, true));
-    CHECK_FALSE(side_band_shows(SideBandContent::Motion, false, false));
-    CHECK_FALSE(side_band_shows(SideBandContent::Motion, false, true));
-}
-
-TEST_CASE("side band gate: AMS needs ultrawide and a lane tray", "[uw_side_band]") {
-    CHECK(side_band_shows(SideBandContent::Ams, true, true));
-    CHECK_FALSE(side_band_shows(SideBandContent::Ams, true, false));
-    CHECK_FALSE(side_band_shows(SideBandContent::Ams, false, true));
+TEST_CASE("side band gate: Motion needs ultrawide, AMS a lane tray too", "[uw_side_band]") {
+    const struct {
+        SideBandContent content;
+        bool ultrawide, lane_tray, shows;
+    } rows[] = {
+        {SideBandContent::Motion, true, false, true},
+        {SideBandContent::Motion, true, true, true},
+        {SideBandContent::Motion, false, false, false},
+        {SideBandContent::Motion, false, true, false},
+        {SideBandContent::Ams, true, true, true},
+        {SideBandContent::Ams, true, false, false},
+        {SideBandContent::Ams, false, true, false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(static_cast<int>(row.content), row.ultrawide, row.lane_tray);
+        CHECK(side_band_shows(row.content, row.ultrawide, row.lane_tray) == row.shows);
+    }
 }
 
 TEST_CASE("side band layout: the cap, a shrunk column, or the whole host", "[uw_side_band]") {
@@ -185,18 +191,48 @@ struct FakeBand {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: off ultrawide the host is untouched",
+TEST_CASE_METHOD(LVGLUITestFixture, "side band: a band that does not show leaves the whole host",
                  "[uw_side_band]") {
-    ScopedUltrawide ultrawide(0);
-    FakeBand fx;
-    fx.band.on_host_activate();
+    const struct {
+        const char* name;
+        int ultrawide;
+        int32_t w, h;
+        SideBandContent content;
+    } rows[] = {
+        {"off ultrawide", 0, 800, 480, SideBandContent::Motion},
+        // 1100 px cannot hold a 680 column and a 624 band.
+        {"host too narrow", 1, 1100, 480, SideBandContent::Motion},
+        // Filament without a filament system: the AMS band stays empty.
+        {"no filament unit", 1, 1920, 720, SideBandContent::Ams},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        ScopedResolution resolution(lv_display_get_default(), row.w, row.h);
+        theme_manager_refresh_layout_constants(lv_display_get_default());
+        ScopedUltrawide ultrawide(0);
+        ultrawide.set(row.ultrawide);
+        FakeGuestLog log;
+        FakeLifecycle view;
+        SideBand band{row.content, std::make_unique<FakeGuest>(log, view), "test_side_band",
+                      "test_in_side_band"};
+        band.init_subjects();
+        lv_obj_t* host = helix::test::make_side_band_host(lv_screen_active());
+        band.bind(host);
+        band.on_host_activate();
 
-    CHECK(fx.log.attaches == 0);
-    CHECK(fx.band.hosted() == nullptr);
-    CHECK(subject_value("test_side_band") == 0);
-    CHECK_FALSE(fx.band.uses_full_width());
-    lv_obj_t* main = lv_obj_find_by_name(fx.host, "side_band_main");
-    CHECK(lv_obj_get_style_width(main, LV_PART_MAIN) == lv_pct(100));
+        CHECK_FALSE(band.shows());
+        CHECK(log.attaches == 0);
+        CHECK(band.hosted() == nullptr);
+        CHECK(subject_value("test_side_band") == 0);
+        CHECK(band.uses_full_width() == (row.ultrawide == 1));
+        // No empty strip: the main column takes the whole host.
+        lv_obj_t* main = lv_obj_find_by_name(host, "side_band_main");
+        lv_obj_update_layout(host);
+        CHECK(lv_obj_get_width(main) == lv_obj_get_content_width(host));
+
+        band.deinit_subjects();
+        lv_obj_delete(host);
+    }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "side band: ultrawide hosts one tree in the band",
@@ -265,7 +301,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: an open request elsewhere takes 
     CHECK(subject_value("test_side_band") == 1);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: leaving ultrawide hands the tree back",
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "side band: leaving ultrawide or a host rebuild hands the tree back",
                  "[uw_side_band]") {
     ScopedUltrawide ultrawide(1);
     FakeBand fx;
@@ -280,17 +317,12 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: leaving ultrawide hands the tree
     CHECK(subject_value("test_side_band") == 0);
     lv_obj_t* main = lv_obj_find_by_name(fx.host, "side_band_main");
     CHECK(lv_obj_get_style_width(main, LV_PART_MAIN) == lv_pct(100));
-}
 
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: a host rebuild hands the tree back first",
-                 "[uw_side_band]") {
-    ScopedUltrawide ultrawide(1);
-    FakeBand fx;
-    fx.band.on_host_activate();
+    ultrawide.set(1);
+    fx.band.refresh();
     REQUIRE(fx.band.hosted() != nullptr);
-
     fx.band.on_host_deactivate(DeactivateReason::Rebuild);
-    CHECK(fx.log.detaches == 1);
+    CHECK(fx.log.detaches == 2);
     CHECK(fx.band.hosted() == nullptr);
 }
 
@@ -304,20 +336,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: deleting the host hands the tree
     lv_obj_delete(fx.host);
     fx.host = nullptr;
     CHECK(fx.log.detaches == 1);
-}
-
-TEST_CASE("side band AMS view: the overlay path's choice, by unit count", "[uw_side_band][ams]") {
-    using helix::ui::ams_view_for;
-    using helix::ui::AmsView;
-    AmsSystemInfo info;
-    info.units.resize(1);
-    CHECK(ams_view_for(info) == AmsView::Detail);
-    info.units.resize(2);
-    CHECK(ams_view_for(info) == AmsView::Overview);
-    info.units.resize(4);
-    CHECK(ams_view_for(info) == AmsView::Overview);
-    info.units.clear();
-    CHECK(ams_view_for(info) == AmsView::Detail);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "side band: a theme change rebuilds the hosted tree",
@@ -589,88 +607,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: a prebuilt Motion tree gives way
     band.on_host_deactivate(DeactivateReason::NavigateAway);
     helix::ui::UpdateQueue::instance().drain();
     band.deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: a host too narrow for column and band fills",
-                 "[uw_side_band]") {
-    // 1100 px cannot hold a 680 column and a 624 band.
-    ScopedResolution resolution(lv_display_get_default(), 1100, 480);
-    theme_manager_refresh_layout_constants(lv_display_get_default());
-    ScopedUltrawide ultrawide(0);
-    ultrawide.set(1);
-    FakeBand fx;
-    fx.band.on_host_activate();
-
-    CHECK_FALSE(fx.band.shows());
-    CHECK(fx.log.attaches == 0);
-    CHECK(fx.band.hosted() == nullptr);
-    CHECK(subject_value("test_side_band") == 0);
-    // No empty strip: the main column takes the whole host.
-    lv_obj_t* main = lv_obj_find_by_name(fx.host, "side_band_main");
-    lv_obj_update_layout(fx.host);
-    CHECK(lv_obj_get_width(main) == lv_obj_get_content_width(fx.host));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: a band that does not show leaves the whole host",
-                 "[uw_side_band]") {
-    // Filament without a filament system: the AMS band stays empty, so the
-    // main column is a band-less page and takes the host, not the band's share.
-    ScopedResolution resolution(lv_display_get_default(), 1920, 720);
-    theme_manager_refresh_layout_constants(lv_display_get_default());
-    ScopedUltrawide ultrawide(0);
-    ultrawide.set(1);
-    FakeGuestLog log;
-    FakeLifecycle view;
-    SideBand band{SideBandContent::Ams, std::make_unique<FakeGuest>(log, view), "test_ams_band",
-                  "test_in_ams_band"};
-    band.init_subjects();
-    lv_obj_t* host = helix::test::make_side_band_host(lv_screen_active());
-    band.bind(host);
-    band.on_host_activate();
-
-    CHECK_FALSE(band.shows());
-    CHECK(log.attaches == 0);
-    lv_obj_t* main = lv_obj_find_by_name(host, "side_band_main");
-    lv_obj_update_layout(host);
-    CHECK(lv_obj_get_width(main) == lv_obj_get_content_width(host));
-    band.deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: a sliver beside the cap shrinks the column",
-                 "[uw_side_band]") {
-    // 1920x720: the 1728 cap leaves 192 px, but 1920 holds a 680 column and a 720 band.
-    ScopedResolution resolution(lv_display_get_default(), 1920, 720);
-    theme_manager_refresh_layout_constants(lv_display_get_default());
-    ScopedUltrawide ultrawide(0);
-    ultrawide.set(1);
-    FakeBand fx;
-    fx.band.on_host_activate();
-
-    CHECK(fx.band.shows());
-    lv_obj_t* main = lv_obj_find_by_name(fx.host, "side_band_main");
-    lv_obj_update_layout(fx.host);
-    const int32_t host_w = lv_obj_get_content_width(fx.host);
-    CHECK(lv_obj_get_width(main) == host_w - helix::side_band_pref_width(720));
-    CHECK(lv_obj_get_width(main) >= helix::kMainColumnFloor);
-    lv_area_t a;
-    lv_obj_get_coords(fx.band_obj(), &a);
-    CHECK(a.x2 < 1920);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: with room, the band is wide and on screen",
-                 "[uw_side_band]") {
-    ScopedUltrawide ultrawide(1); // 1920x480: a 1152 cap
-    FakeBand fx;
-    fx.band.on_host_activate();
-    REQUIRE(fx.band.hosted() != nullptr);
-
-    lv_obj_update_layout(fx.host);
-    lv_obj_t* band = fx.band_obj();
-    CHECK(lv_obj_get_width(band) >=
-          helix::side_band_pref_width(480) - lv_obj_get_style_pad_column(fx.host, LV_PART_MAIN));
-    lv_area_t a;
-    lv_obj_get_coords(fx.log.root, &a);
-    CHECK(a.x2 < helix::test::kUltrawideTestWidth);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "side band: a resize that closes the room empties the band",

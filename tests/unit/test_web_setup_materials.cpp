@@ -166,20 +166,6 @@ TEST_CASE_METHOD(WebMaterialsFixture,
 }
 
 TEST_CASE_METHOD(WebMaterialsFixture,
-                 "web materials: a macro must be one the printer lists for preheating",
-                 "[web_setup][web_materials]") {
-    json record = pla_record();
-    int status = 0;
-    for (const char* refused : {"_HIDDEN_HELPER", "NOT_ON_PRINTER"}) {
-        record["macro"] = refused;
-        CAPTURE(refused);
-        call(SetupRoute::ApplyMaterials, body("PLA", record), status);
-        CHECK(status == 400);
-    }
-    CHECK_FALSE(MaterialSettingsManager::instance().has_override("PLA"));
-}
-
-TEST_CASE_METHOD(WebMaterialsFixture,
                  "web materials: null resets a shipped material, never a type the user defined",
                  "[web_setup][web_materials]") {
     filament::MaterialOverride ovr;
@@ -267,6 +253,8 @@ TEST_CASE_METHOD(WebMaterialsFixture,
         {"macro_heats not a bool", with("macro_heats", 1)},
         {"an unknown material", body("NOT_A_MATERIAL", pla_record())},
         {"one material too many", json{{"materials", too_many}}.dump()},
+        {"a macro hidden from preheating", with("macro", "_HIDDEN_HELPER")},
+        {"a macro the printer lacks", with("macro", "NOT_ON_PRINTER")},
     };
     int status = 0;
     for (const auto& [what, request] : refused) {

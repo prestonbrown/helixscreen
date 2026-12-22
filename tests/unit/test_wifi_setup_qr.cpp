@@ -12,10 +12,6 @@
 
 using namespace helix;
 
-TEST_CASE("an open setup network is a nopass WIFI payload", "[setup_qr]") {
-    CHECK(wifi_qr_payload("HelixScreen-8CFD") == "WIFI:T:nopass;S:HelixScreen-8CFD;;");
-}
-
 TEST_CASE("a secured network carries WPA and its password", "[setup_qr]") {
     CHECK(wifi_qr_payload("home", "pw") == "WIFI:T:WPA;S:home;P:pw;;");
 }

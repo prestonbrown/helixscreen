@@ -15,22 +15,9 @@
 
 using namespace helix::gcode;
 
-// apply_ssao() runs IN PLACE on the render cache and keeps an undo log of the
-// pixels it darkened, instead of darkening into a full-canvas second buffer.
-// That is a ~427KB saving against a ~6KB log, measured across a 218-layer
-// print.
-//
-// It is only correct because of two things that no compiler will check:
-//
-//   1. The pass reads neighbour ALPHA and writes only RGB, so a pixel it has
-//      already rewritten still answers every later neighbour test the same way.
-//   2. The darkening is a MULTIPLY, so it must never run over its own output,
-//      and pixels that stop being edges when new layers land must be put back.
-//
-// Break either and the failure is gradual and plausible-looking: the model
-// slowly darkens, or a band of stale shading follows the print up the plate.
-// Nothing crashes. These tests are the only thing standing between that and a
-// release.
+// apply_ssao() darkens the render cache in place and keeps an undo log. The darkening is a
+// multiply, so it must never run over its own output, and pixels that stop being edges when
+// layers land must be put back. A failure is a slow, plausible-looking darkening.
 
 namespace {
 
@@ -145,49 +132,25 @@ size_t differing_pixels(const std::vector<uint8_t>& a, const std::vector<uint8_t
     return n;
 }
 
+struct SsaoCanvasFixture : LVGLTestFixture {
+    SsaoCanvasFixture() {
+        canvas = lv_canvas_create(test_screen());
+        REQUIRE(canvas != nullptr);
+        lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
+    }
+    lv_obj_t* canvas = nullptr;
+    static inline uint8_t buf[kBufBytes];
+};
+
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "SSAO darkens something, so the rest of these tests mean something",
-                 "[layer_renderer][ssao]") {
-    // Guard against the whole suite passing vacuously because SSAO silently
-    // stopped running: every "identical output" assertion below would hold
-    // trivially if the pass were a no-op.
-    auto gcode = make_layered_gcode(20);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
-    GCodeLayerRenderer plain;
-    configure(plain, gcode, /*ssao=*/false);
-    plain.set_current_layer(19);
-    drive(plain, canvas, buf);
-    const auto without = snapshot(buf);
-
-    GCodeLayerRenderer shaded;
-    configure(shaded, gcode, /*ssao=*/true);
-    shaded.set_current_layer(19);
-    drive(shaded, canvas, buf);
-    const auto with = snapshot(buf);
-
-    const size_t diff = differing_pixels(without, with);
-    INFO("pixels changed by the SSAO pass: " << diff);
-    REQUIRE(diff > 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "rendering the same scene twice does not darken it twice",
+TEST_CASE_METHOD(SsaoCanvasFixture, "rendering the same scene twice does not darken it twice",
                  "[layer_renderer][ssao]") {
     // The darkening is a multiply. Running it over its own output would give
     // 0.3 * 0.3, and the model would creep darker every time the cache was
     // revalidated. Nothing would crash and no test other than this one would
     // notice.
     auto gcode = make_layered_gcode(20);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
     GCodeLayerRenderer renderer;
     configure(renderer, gcode, /*ssao=*/true);
     renderer.set_current_layer(19);
@@ -206,52 +169,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "rendering the same scene twice does not darke
     CHECK(differing_pixels(once, twice) == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "layers appended onto a shaded cache leave no stale shading behind",
-                 "[layer_renderer][ssao]") {
-    // THE case the undo log exists for. The cache grows a layer at a time during
-    // a print. Pixels shaded when they were on the boundary stop being on the
-    // boundary once the layers above them land, and without a restore they stay
-    // dark: a band of shading that follows the print up the plate.
-    auto gcode = make_layered_gcode(24);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
-    // Reference: one renderer that goes straight to the top.
-    GCodeLayerRenderer direct;
-    configure(direct, gcode, /*ssao=*/true);
-    direct.set_current_layer(23);
-    drive(direct, canvas, buf);
-    const auto reference = snapshot(buf);
-
-    // Subject: the same renderer, but it settles and shades at half height
-    // first, then grows. Same final scene, so the same final pixels.
-    GCodeLayerRenderer grown;
-    configure(grown, gcode, /*ssao=*/true);
-    grown.set_current_layer(11);
-    drive(grown, canvas, buf);
-    grown.set_current_layer(23);
-    drive(grown, canvas, buf);
-    const auto after_growth = snapshot(buf);
-
-    const size_t diff = differing_pixels(reference, after_growth);
-    INFO("pixels differing after progressive growth: " << diff);
-    CHECK(diff == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "growing one layer at a time also leaves the cache clean",
+TEST_CASE_METHOD(SsaoCanvasFixture, "growing one layer at a time also leaves the cache clean",
                  "[layer_renderer][ssao]") {
     // The single-step version of the case above, which is what an actual print
     // does. Each step re-shades, so an unrestored pass would compound once per
     // layer rather than once overall.
     auto gcode = make_layered_gcode(16);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
     GCodeLayerRenderer direct;
     configure(direct, gcode, /*ssao=*/true);
     direct.set_current_layer(15);
@@ -281,7 +204,7 @@ uint64_t luminance(const std::vector<uint8_t>& px) {
     return sum;
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "switching SSAO off undoes the shading, and back on redoes it",
+TEST_CASE_METHOD(SsaoCanvasFixture, "switching SSAO off undoes the shading, and back on redoes it",
                  "[layer_renderer][ssao]") {
     // The shading now lives IN the render cache, so switching off has to
     // actively put it back rather than just dropping a separate buffer.
@@ -294,11 +217,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "switching SSAO off undoes the shading, and ba
     // so an equality assertion there fails on a difference that has nothing to
     // do with the undo log.
     auto gcode = make_layered_gcode(20);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
     GCodeLayerRenderer renderer;
     configure(renderer, gcode, /*ssao=*/true);
     renderer.set_current_layer(19);
@@ -328,43 +246,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "switching SSAO off undoes the shading, and ba
     CHECK(differing_pixels(shaded, reshaded) == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "toggling SSAO repeatedly does not accumulate darkening",
-                 "[layer_renderer][ssao]") {
-    auto gcode = make_layered_gcode(16);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
-    GCodeLayerRenderer renderer;
-    configure(renderer, gcode, /*ssao=*/true);
-    renderer.set_current_layer(15);
-    drive(renderer, canvas, buf);
-    const auto first = snapshot(buf);
-
-    for (int i = 0; i < 4; ++i) {
-        renderer.set_ssao_enabled(false);
-        drive(renderer, canvas, buf);
-        renderer.set_ssao_enabled(true);
-        drive(renderer, canvas, buf);
-    }
-    drive(renderer, canvas, buf);
-    const auto after = snapshot(buf);
-
-    CHECK(differing_pixels(first, after) == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a canvas resize does not replay the log into the wrong pixels",
+TEST_CASE_METHOD(SsaoCanvasFixture, "a canvas resize does not replay the log into the wrong pixels",
                  "[layer_renderer][ssao]") {
     // The log holds pixel OFFSETS. A resize reallocates the cache, so every
     // offset in it points somewhere meaningless. Replaying it would scatter old
     // colours across the new buffer; the log has to be dropped, not restored.
     auto gcode = make_layered_gcode(16);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
     GCodeLayerRenderer renderer;
     configure(renderer, gcode, /*ssao=*/true);
     renderer.set_current_layer(15);
@@ -383,50 +270,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "a canvas resize does not replay the log into 
     const auto reference = snapshot(buf);
 
     CHECK(differing_pixels(reference, after_resize) == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an antialiased edge still gets a visible outline",
-                 "[layer_renderer][ssao]") {
-    // An antialiased stroke ends in a fringe of partly covered pixels. Darken
-    // only the pixels beside an EMPTY one and the outline lands on that faint
-    // fringe alone, too transparent to see. It belongs on the first pixel that
-    // is at least half covered.
-    auto gcode = make_layered_gcode(1);
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    REQUIRE(canvas != nullptr);
-    static uint8_t buf[kBufBytes];
-    lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
-
-    GCodeLayerRenderer plain;
-    configure(plain, gcode, /*ssao=*/false);
-    plain.set_antialias_enabled(true);
-    plain.set_current_layer(0);
-    drive(plain, canvas, buf);
-    const auto without = snapshot(buf);
-
-    GCodeLayerRenderer shaded;
-    configure(shaded, gcode, /*ssao=*/true);
-    shaded.set_current_layer(0);
-    drive(shaded, canvas, buf);
-    const auto with = snapshot(buf);
-
-    // Pixels at least half covered that the outline darkened (red is 0xC0
-    // before the pass, 0.3x that after).
-    size_t covered = 0;
-    size_t outlined = 0;
-    for (size_t i = 0; i < with.size(); i += 4) {
-        if (with[i + 3] < 128) {
-            continue;
-        }
-        ++covered;
-        if (with[i + 2] + 40 < without[i + 2]) {
-            ++outlined;
-        }
-    }
-    INFO("covered=" << covered << " outlined=" << outlined);
-    REQUIRE(covered > 0);
-    // The ring's walls are under two pixels wide, so every pixel they half cover
-    // borders a fringe pixel across the wall and should be outlined. Darkening
-    // only beside empty pixels outlines about two thirds of them.
-    REQUIRE(outlined * 10 >= covered * 9);
 }

@@ -60,16 +60,32 @@ TEST_CASE("journal classifier matches the plugin's on the shared fixture",
     }
 }
 
-TEST_CASE("journal classifier reads a firmware's own errors on that firmware",
+TEST_CASE("every journal reader reads a firmware's own errors on that firmware only",
           "[plugin_event_journal][error-wording]") {
     PrinterDiscovery zmod;
     zmod.parse_objects(json::array({"zmod_ifs", "zmod_color"}));
+    const char* jam = "!! No filament 2 in IFS";
     CHECK(classify_journal_error("!! Filament jam detected (IFS).", &zmod) == "filament");
-    CHECK(classify_journal_error("!! No filament 2 in IFS", &zmod) == "filament");
     CHECK(classify_journal_error("!! Failed to extract filament from extruder", &zmod) ==
           "filament");
-    // The same words on a printer without ZMOD are nobody's.
-    CHECK(classify_journal_error("!! No filament 2 in IFS") == "other");
+
+    const std::vector<GcodeStoreEntry> store = {{jam, kT0 + 5, "response"}};
+    const std::string log = "Start printer at Tue Oct 21 10:00:00 2026 (1761040800.0 1000.0)\n"
+                            "Stats 1100.0: gcodein=0 mcu: mcu_awake=0.001\n"
+                            "Transition to shutdown state: IFS driver failure\n";
+    for (const PrinterDiscovery* printer : {static_cast<const PrinterDiscovery*>(&zmod),
+                                            static_cast<const PrinterDiscovery*>(nullptr)}) {
+        const std::string expected = printer ? "filament" : "other";
+        CAPTURE(expected);
+        CHECK(classify_journal_error(jam, printer) == expected);
+        const auto stored = backfill_from_gcode_store(store, kT0, printer);
+        REQUIRE(stored.size() == 1);
+        CHECK(stored[0].cls == expected);
+        const auto logged = backfill_from_klippy_log(log, 0, printer);
+        REQUIRE(logged.size() == 1);
+        CHECK(logged[0].kind == journal_kind::kShutdown);
+        CHECK(logged[0].cls == expected);
+    }
 }
 
 TEST_CASE("journal source decision over every plugin state", "[plugin_event_journal]") {
@@ -197,41 +213,6 @@ TEST_CASE("repeated !! lines collapse as the plugin's journal collapses them",
     }
 }
 
-TEST_CASE("a counted entry survives the wire and reads as repeated", "[plugin_event_journal]") {
-    const json plugin_entry = {{"id", 4},
-                               {"time", kT0},
-                               {"kind", "gcode_error"},
-                               {"text", "Unknown command"},
-                               {"class", "command"},
-                               {"count", 12},
-                               {"last_time", kT0 + 40},
-                               {"job", nullptr}};
-    const auto e = journal_entry_from_json(plugin_entry);
-    REQUIRE(e.has_value());
-    CHECK(e->count == 12);
-    CHECK(e->last_time == kT0 + 40);
-    CHECK(describe_journal_entry(*e).repeat_count == 12);
-    CHECK(journal_entry_to_json(*e)["count"] == 12);
-    CHECK(journal_entry_to_json(*e)["last_time"] == kT0 + 40);
-
-    const auto once = journal_entry_from_json(json{{"time", kT0}, {"kind", "gcode_error"}});
-    REQUIRE(once.has_value());
-    CHECK(describe_journal_entry(*once).repeat_count == 1);
-    CHECK_FALSE(journal_entry_to_json(*once).contains("count"));
-
-    // A gcode_store backfill re-reading the twelve lines adds none of them.
-    LocalEventJournal journal;
-    REQUIRE(journal.load_json(json{{"entries", json::array({plugin_entry})}}, kT0 + 50));
-    std::vector<JournalEntry> again;
-    for (int i = 0; i < 12; ++i) {
-        again.push_back(entry(journal_kind::kGcodeError, kT0 + i * 3.5, "Unknown command"));
-        again.back().cls = "command";
-    }
-    CHECK(journal.merge_backfill(again, kT0 + 50) == 0);
-    REQUIRE(journal.snapshot().size() == 1);
-    CHECK(journal.snapshot()[0].count == 12);
-}
-
 TEST_CASE("a backfilled error with no job matches the live one stamped with its job",
           "[plugin_event_journal]") {
     LocalEventJournal journal;
@@ -343,37 +324,6 @@ TEST_CASE("backfill from klippy.log places shutdowns on the wall clock", "[plugi
     CHECK(backfill_from_klippy_log(log, 1761041500.0).size() == 1);
 }
 
-TEST_CASE("backfill from the gcode store reads a firmware's own errors on that firmware",
-          "[plugin_event_journal][error-wording]") {
-    PrinterDiscovery zmod;
-    zmod.parse_objects(json::array({"zmod_ifs"}));
-    const std::vector<GcodeStoreEntry> store = {
-        {"!! No filament 2 in IFS", kT0 + 5, "response"},
-    };
-    const auto on_zmod = backfill_from_gcode_store(store, kT0, &zmod);
-    REQUIRE(on_zmod.size() == 1);
-    CHECK(on_zmod[0].cls == "filament");
-    const auto elsewhere = backfill_from_gcode_store(store, kT0);
-    REQUIRE(elsewhere.size() == 1);
-    CHECK(elsewhere[0].cls == "other");
-}
-
-TEST_CASE("backfill from klippy.log reads a firmware's own shutdowns on that firmware",
-          "[plugin_event_journal][error-wording]") {
-    PrinterDiscovery zmod;
-    zmod.parse_objects(json::array({"zmod_ifs"}));
-    const std::string log = "Start printer at Tue Oct 21 10:00:00 2026 (1761040800.0 1000.0)\n"
-                            "Stats 1100.0: gcodein=0 mcu: mcu_awake=0.001\n"
-                            "Transition to shutdown state: IFS driver failure\n";
-    const auto on_zmod = backfill_from_klippy_log(log, 0, &zmod);
-    REQUIRE(on_zmod.size() == 1);
-    CHECK(on_zmod[0].kind == journal_kind::kShutdown);
-    CHECK(on_zmod[0].cls == "filament");
-    const auto elsewhere = backfill_from_klippy_log(log, 0);
-    REQUIRE(elsewhere.size() == 1);
-    CHECK(elsewhere[0].cls == "other");
-}
-
 TEST_CASE("view and bundle read the plugin's journal and the screen's alike",
           "[plugin_event_journal]") {
     const json plugin_result = {{"entries",
@@ -458,6 +408,36 @@ TEST_CASE("journal entries serialize to the plugin's whole shape", "[plugin_even
     CHECK(journal.to_json() == json{{"entries", json::array()}});
     journal.append(plain, 6.0);
     CHECK(journal.to_json() == json{{"entries", json::array({journal_entry_to_json(plain)})}});
+
+    // A counted entry from the plugin reads as repeated and survives the wire.
+    const json plugin_entry = {{"id", 4},
+                               {"time", kT0},
+                               {"kind", "gcode_error"},
+                               {"text", "Unknown command"},
+                               {"class", "command"},
+                               {"count", 12},
+                               {"last_time", kT0 + 40},
+                               {"job", nullptr}};
+    const auto counted = journal_entry_from_json(plugin_entry);
+    REQUIRE(counted.has_value());
+    CHECK(counted->count == 12);
+    CHECK(counted->last_time == kT0 + 40);
+    CHECK(describe_journal_entry(*counted).repeat_count == 12);
+    CHECK(journal_entry_to_json(*counted)["count"] == 12);
+    CHECK(journal_entry_to_json(*counted)["last_time"] == kT0 + 40);
+    CHECK(describe_journal_entry(plain).repeat_count == 1);
+
+    // A gcode_store backfill re-reading the twelve lines adds none of them.
+    LocalEventJournal reread;
+    REQUIRE(reread.load_json(json{{"entries", json::array({plugin_entry})}}, kT0 + 50));
+    std::vector<JournalEntry> again;
+    for (int i = 0; i < 12; ++i) {
+        again.push_back(entry(journal_kind::kGcodeError, kT0 + i * 3.5, "Unknown command"));
+        again.back().cls = "command";
+    }
+    CHECK(reread.merge_backfill(again, kT0 + 50) == 0);
+    REQUIRE(reread.snapshot().size() == 1);
+    CHECK(reread.snapshot()[0].count == 12);
 }
 
 TEST_CASE("a pause carrying a firmware descriptor reads in the print status's wording",
@@ -491,17 +471,15 @@ TEST_CASE("a pause carrying a firmware descriptor reads in the print status's wo
         {{"time", kT0}, {"kind", "pause"}, {"detail", "command"}, {"exception", {{"id", 1}}}});
     REQUIRE(unworded.has_value());
     CHECK(std::string(describe_journal_entry(*unworded).message_tag) == "Paused by a command");
-}
 
-TEST_CASE("a pause entry without a descriptor reads as before", "[plugin_event_journal]") {
-    const auto old = journal_entry_from_json(
+    // An empty descriptor reads as no descriptor.
+    const auto bare = journal_entry_from_json(
         {{"time", kT0}, {"kind", "pause"}, {"detail", "unknown"}, {"exception", json::object()}});
-    REQUIRE(old.has_value());
-    CHECK(old->exception_json.empty());
-    const JournalRow row = describe_journal_entry(*old);
-    CHECK(row.message.empty());
-    CHECK(row.message_tag == nullptr);
-    CHECK_FALSE(journal_entry_to_json(*old).contains("exception"));
+    REQUIRE(bare.has_value());
+    CHECK(bare->exception_json.empty());
+    CHECK(describe_journal_entry(*bare).message.empty());
+    CHECK(describe_journal_entry(*bare).message_tag == nullptr);
+    CHECK_FALSE(journal_entry_to_json(*bare).contains("exception"));
 }
 
 TEST_CASE("each journal kind describes itself", "[plugin_event_journal]") {

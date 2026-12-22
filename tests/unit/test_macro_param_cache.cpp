@@ -11,231 +11,85 @@ using helix::find_printer_stop_call;
 using helix::MacroParamCache;
 using helix::MacroParamKnowledge;
 
-// MacroParamCache Tests
-
-TEST_CASE("MacroParamCache populate categorizes params correctly", "[macro_param_cache]") {
+TEST_CASE("MacroParamCache reads each macro's parameters from its template",
+          "[macro_param_cache]") {
     auto& cache = MacroParamCache::instance();
     cache.clear();
 
+    // One macro of each shape. Klipper returns section names in either case, and variable_*
+    // fields are a macro's own state, never a parameter.
     nlohmann::json config;
     config["gcode_macro clean_nozzle"] = {
         {"gcode", "{% set TEMP = params.TEMP|default(240)|int %}\nG1 E10"}};
     config["gcode_macro cancel_print"] = {{"gcode", "TURN_OFF_HEATERS\nBASE_CANCEL"}};
-    config["gcode_macro pause"] = {{"gcode", "SAVE_GCODE_STATE\nBASE_PAUSE"}};
-
-    std::unordered_set<std::string> known_macros = {"CLEAN_NOZZLE", "CANCEL_PRINT", "PAUSE",
-                                                    "GET_VARIABLE"};
-
-    cache.populate_from_configfile(config, known_macros);
-
-    SECTION("macro with params is KNOWN_PARAMS") {
-        auto info = cache.get("CLEAN_NOZZLE");
-        REQUIRE(info.knowledge == MacroParamKnowledge::KNOWN_PARAMS);
-        REQUIRE(info.params.size() == 1);
-        REQUIRE(info.params[0].name == "TEMP");
-        REQUIRE(info.params[0].default_value == "240");
-    }
-
-    SECTION("macro without params is KNOWN_NO_PARAMS") {
-        auto info = cache.get("CANCEL_PRINT");
-        REQUIRE(info.knowledge == MacroParamKnowledge::KNOWN_NO_PARAMS);
-        REQUIRE(info.params.empty());
-    }
-
-    SECTION("macro without params (pause) is KNOWN_NO_PARAMS") {
-        auto info = cache.get("PAUSE");
-        REQUIRE(info.knowledge == MacroParamKnowledge::KNOWN_NO_PARAMS);
-        REQUIRE(info.params.empty());
-    }
-
-    SECTION("known macro not in configfile is UNKNOWN") {
-        auto info = cache.get("GET_VARIABLE");
-        REQUIRE(info.knowledge == MacroParamKnowledge::UNKNOWN);
-        REQUIRE(info.params.empty());
-    }
-}
-
-TEST_CASE("MacroParamCache get returns UNKNOWN for totally unknown macro", "[macro_param_cache]") {
-    auto& cache = MacroParamCache::instance();
-    cache.clear();
-
-    auto info = cache.get("NONEXISTENT_MACRO");
-    REQUIRE(info.knowledge == MacroParamKnowledge::UNKNOWN);
-    REQUIRE(info.params.empty());
-}
-
-TEST_CASE("MacroParamCache clear resets state", "[macro_param_cache]") {
-    auto& cache = MacroParamCache::instance();
-    cache.clear();
-
-    nlohmann::json config;
-    config["gcode_macro test_macro"] = {{"gcode", "{% set X = params.X|default(0) %}"}};
-
-    cache.populate_from_configfile(config, {});
-
-    REQUIRE(cache.get("TEST_MACRO").knowledge == MacroParamKnowledge::KNOWN_PARAMS);
-
-    cache.clear();
-
-    REQUIRE(cache.get("TEST_MACRO").knowledge == MacroParamKnowledge::UNKNOWN);
-}
-
-TEST_CASE("MacroParamCache case-insensitive lookup", "[macro_param_cache]") {
-    auto& cache = MacroParamCache::instance();
-    cache.clear();
-
-    nlohmann::json config;
-    config["gcode_macro print_start"] = {{"gcode", "{% set BED = params.BED_TEMP|default(60) %}"}};
-
-    cache.populate_from_configfile(config, {});
-
-    // All case variations should work
-    REQUIRE(cache.get("PRINT_START").knowledge == MacroParamKnowledge::KNOWN_PARAMS);
-    REQUIRE(cache.get("print_start").knowledge == MacroParamKnowledge::KNOWN_PARAMS);
-    REQUIRE(cache.get("Print_Start").knowledge == MacroParamKnowledge::KNOWN_PARAMS);
-}
-
-TEST_CASE("MacroParamCache uppercase configfile keys match known_macros", "[macro_param_cache]") {
-    // Real Klipper returns uppercase keys like "gcode_macro CLEAN_NOZZLE"
-    auto& cache = MacroParamCache::instance();
-    cache.clear();
-
-    nlohmann::json config;
-    config["gcode_macro CLEAN_NOZZLE"] = {{"gcode", "G1 X{start_x}"}, {"variable_start_x", "265"}};
-
-    std::unordered_set<std::string> known_macros = {"CLEAN_NOZZLE"};
-    cache.populate_from_configfile(config, known_macros);
-
-    // Must NOT be UNKNOWN — the uppercase configfile key must match
-    // variable_* fields are ignored (internal state, not user params)
-    auto info = cache.get("CLEAN_NOZZLE");
-    REQUIRE(info.knowledge == MacroParamKnowledge::KNOWN_NO_PARAMS);
-    REQUIRE(info.params.empty());
-}
-
-TEST_CASE("MacroParamCache multiple params extracted", "[macro_param_cache]") {
-    auto& cache = MacroParamCache::instance();
-    cache.clear();
-
-    nlohmann::json config;
+    config["gcode_macro WIPE"] = {{"gcode", "G1 X{start_x}"}, {"variable_start_x", "265"}};
     config["gcode_macro start_print"] = {
         {"gcode", "{% set BED_TEMP = params.BED_TEMP|default(60)|float %}\n"
-                  "{% set EXTRUDER_TEMP = params.EXTRUDER_TEMP|default(200)|float %}\n"
-                  "{% set CHAMBER_TEMP = params.CHAMBER_TEMP|default(0)|float %}\nG28"}};
-
-    cache.populate_from_configfile(config, {});
-
-    auto info = cache.get("START_PRINT");
-    REQUIRE(info.knowledge == MacroParamKnowledge::KNOWN_PARAMS);
-    REQUIRE(info.params.size() == 3);
-}
-
-TEST_CASE("MacroParamCache handles missing gcode field", "[macro_param_cache]") {
-    auto& cache = MacroParamCache::instance();
-    cache.clear();
-
-    nlohmann::json config;
+                  "{% set EXTRUDER_TEMP = params.EXTRUDER_TEMP|default(200)|float %}\nG28"},
+        {"variable_idle_state", "false"}};
+    config["gcode_macro bedfanvars"] = {{"gcode", ""}, {"variable_fast", "0.6"}};
     config["gcode_macro no_gcode"] = {{"description", "test"}};
+    cache.populate_from_configfile(config, {"CLEAN_NOZZLE", "WIPE", "GET_VARIABLE"});
 
-    cache.populate_from_configfile(config, {});
+    using K = MacroParamKnowledge;
+    struct Row {
+        const char* name;
+        K knowledge;
+        std::vector<std::pair<std::string, std::string>> params; // name, default
+    };
+    const Row rows[] = {
+        {"CLEAN_NOZZLE", K::KNOWN_PARAMS, {{"TEMP", "240"}}},
+        {"Clean_Nozzle", K::KNOWN_PARAMS, {{"TEMP", "240"}}},
+        {"CANCEL_PRINT", K::KNOWN_NO_PARAMS, {}},
+        {"wipe", K::KNOWN_NO_PARAMS, {}},
+        {"START_PRINT", K::KNOWN_PARAMS, {{"BED_TEMP", "60"}, {"EXTRUDER_TEMP", "200"}}},
+        {"BEDFANVARS", K::KNOWN_NO_PARAMS, {}},
+        {"NO_GCODE", K::KNOWN_NO_PARAMS, {}},
+        {"GET_VARIABLE", K::UNKNOWN, {}}, // listed, not in the configfile
+        {"NONEXISTENT_MACRO", K::UNKNOWN, {}},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto info = cache.get(row.name);
+        CHECK(info.knowledge == row.knowledge);
+        REQUIRE(info.params.size() == row.params.size());
+        for (size_t i = 0; i < row.params.size(); ++i) {
+            CHECK(info.params[i].name == row.params[i].first);
+            CHECK(info.params[i].default_value == row.params[i].second);
+            CHECK_FALSE(info.params[i].is_variable);
+        }
+    }
 
-    auto info = cache.get("NO_GCODE");
-    REQUIRE(info.knowledge == MacroParamKnowledge::KNOWN_NO_PARAMS);
-}
-
-// variable_* fields are intentionally ignored (internal macro state)
-
-TEST_CASE("MacroParamCache ignores variable_* fields", "[macro_param_cache]") {
-    auto& cache = MacroParamCache::instance();
     cache.clear();
-
-    nlohmann::json config;
-    config["gcode_macro clean_nozzle"] = {{"gcode", "G1 X{start_x} Y{start_y}"},
-                                          {"variable_start_x", "265"},
-                                          {"variable_start_y", "298"},
-                                          {"variable_wipe_qty", "4"}};
-
-    cache.populate_from_configfile(config, {});
-
-    auto info = cache.get("CLEAN_NOZZLE");
-    // No params.* references in template, variables ignored → no params
-    REQUIRE(info.knowledge == MacroParamKnowledge::KNOWN_NO_PARAMS);
-    REQUIRE(info.params.empty());
+    CHECK(cache.get("CLEAN_NOZZLE").knowledge == K::UNKNOWN);
 }
-
-TEST_CASE("MacroParamCache params extracted but variables ignored", "[macro_param_cache]") {
-    auto& cache = MacroParamCache::instance();
-    cache.clear();
-
-    nlohmann::json config;
-    config["gcode_macro start_print"] = {{"gcode", "{% set BED = params.BED_TEMP|default(60) %}"},
-                                         {"variable_idle_state", "false"}};
-
-    cache.populate_from_configfile(config, {});
-
-    auto info = cache.get("START_PRINT");
-    REQUIRE(info.knowledge == MacroParamKnowledge::KNOWN_PARAMS);
-    // Only the params.* reference, not the variable_*
-    REQUIRE(info.params.size() == 1);
-    CHECK(info.params[0].name == "BED_TEMP");
-    CHECK(info.params[0].default_value == "60");
-    CHECK_FALSE(info.params[0].is_variable);
-}
-
-TEST_CASE("MacroParamCache variable-only macro is KNOWN_NO_PARAMS", "[macro_param_cache]") {
-    auto& cache = MacroParamCache::instance();
-    cache.clear();
-
-    nlohmann::json config;
-    config["gcode_macro bedfanvars"] = {{"gcode", ""},
-                                        {"variable_threshold", "100"},
-                                        {"variable_fast", "0.6"},
-                                        {"variable_slow", "0.2"}};
-
-    cache.populate_from_configfile(config, {});
-
-    // Variables are internal state, not user-facing params
-    auto info = cache.get("BEDFANVARS");
-    REQUIRE(info.knowledge == MacroParamKnowledge::KNOWN_NO_PARAMS);
-    REQUIRE(info.params.empty());
-}
-
-// Macros that stop the printer
 
 TEST_CASE("find_printer_stop_call reads an action_emergency_stop call",
           "[macro_param_cache][printer_stop]") {
-    SECTION("a double-quoted literal is the message") {
-        const auto call =
-            find_printer_stop_call("{action_emergency_stop(\"M729 is not supported\")}");
-        CHECK(call.calls);
-        CHECK(call.message == "M729 is not supported");
-    }
-    SECTION("a single-quoted literal with spacing is the message") {
-        const auto call = find_printer_stop_call("G28\n{ action_emergency_stop( 'Stop here' ) }");
-        CHECK(call.calls);
-        CHECK(call.message == "Stop here");
-    }
-    SECTION("an argument Klipper has to evaluate is a call with no message") {
-        CHECK(find_printer_stop_call("{action_emergency_stop(params.WHY)}").calls);
-        CHECK(find_printer_stop_call("{action_emergency_stop(params.WHY)}").message.empty());
-        const auto joined = find_printer_stop_call("{action_emergency_stop(\"Bad: \" ~ params.X)}");
-        CHECK(joined.calls);
-        CHECK(joined.message.empty());
-        const auto escaped = find_printer_stop_call(R"({action_emergency_stop("say \"no\"")})");
-        CHECK(escaped.calls);
-        CHECK(escaped.message.empty());
-    }
-    SECTION("no argument is a call with no message") {
-        const auto call = find_printer_stop_call("{action_emergency_stop()}");
-        CHECK(call.calls);
-        CHECK(call.message.empty());
-    }
-    SECTION("no call") {
-        CHECK_FALSE(find_printer_stop_call("M117 hello\nG28").calls);
-        CHECK_FALSE(find_printer_stop_call("{action_respond_info(\"x\")}").calls);
-        CHECK_FALSE(find_printer_stop_call("{my_action_emergency_stop(\"x\")}").calls);
-        CHECK_FALSE(find_printer_stop_call("{# action_emergency_stop is not used #}").calls);
-        CHECK_FALSE(find_printer_stop_call("").calls);
+    struct Row {
+        const char* tmpl;
+        bool calls;
+        const char* message;
+    };
+    const Row rows[] = {
+        {"{action_emergency_stop(\"M729 is not supported\")}", true, "M729 is not supported"},
+        {"G28\n{ action_emergency_stop( 'Stop here' ) }", true, "Stop here"},
+        // An argument Klipper has to evaluate, or none, is a call with no message.
+        {"{action_emergency_stop(params.WHY)}", true, ""},
+        {"{action_emergency_stop(\"Bad: \" ~ params.X)}", true, ""},
+        {R"({action_emergency_stop("say \"no\"")})", true, ""},
+        {"{action_emergency_stop()}", true, ""},
+        {"M117 hello\nG28", false, ""},
+        {"{action_respond_info(\"x\")}", false, ""},
+        {"{my_action_emergency_stop(\"x\")}", false, ""},
+        {"{# action_emergency_stop is not used #}", false, ""},
+        {"", false, ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.tmpl);
+        const auto call = find_printer_stop_call(row.tmpl);
+        CHECK(call.calls == row.calls);
+        CHECK(call.message == row.message);
     }
 }
 
@@ -298,30 +152,23 @@ TEST_CASE("MacroParamCache generation moves whenever the macro set may have chan
     cache.clear();
 }
 
-// Which temperature targets a macro sets
-
 using helix::template_temperature_use;
 
-TEST_CASE("template_temperature_use reads heater and fan targets", "[macro_param_cache][m141]") {
+TEST_CASE("template_temperature_use reads targets, and commands behind Jinja blocks",
+          "[macro_param_cache][m141]") {
     const auto use =
-        template_temperature_use("SET_HEATER_TEMPERATURE HEATER=Chamber TARGET={params.S}\n"
+        template_temperature_use("{% set s = params.S|default(0)|int %}\n"
+                                 "{# a comment #}\n"
+                                 "SET_HEATER_TEMPERATURE HEATER=Chamber TARGET={params.S}\n"
                                  "  set_temperature_fan_target temperature_fan=exhaust target=30\n"
-                                 "SET_HEATER_TEMPERATURE HEATER={printer.foo.heater} TARGET=0\n");
+                                 "SET_HEATER_TEMPERATURE HEATER={printer.foo.heater} TARGET=0\n"
+                                 "{% if s > 40 %} _CHAMBER_HEAT S={s} {% endif %}\n"
+                                 "RESPOND MSG=\"ok\"\n");
     CHECK(use.targets ==
           std::vector<std::string>{"heater chamber", "temperature_fan exhaust", "heater *"});
-    CHECK(use.commands == std::vector<std::string>{"SET_HEATER_TEMPERATURE",
-                                                   "SET_TEMPERATURE_FAN_TARGET",
-                                                   "SET_HEATER_TEMPERATURE"});
-}
-
-TEST_CASE("template_temperature_use finds commands behind Jinja blocks",
-          "[macro_param_cache][m141]") {
-    const auto use = template_temperature_use("{% set s = params.S|default(0)|int %}\n"
-                                              "{% if s > 40 %} _CHAMBER_HEAT S={s} {% endif %}\n"
-                                              "{# a comment #}\n"
-                                              "RESPOND MSG=\"ok\"\n");
-    CHECK(use.targets.empty());
-    CHECK(use.commands == std::vector<std::string>{"_CHAMBER_HEAT", "RESPOND"});
+    CHECK(use.commands ==
+          std::vector<std::string>{"SET_HEATER_TEMPERATURE", "SET_TEMPERATURE_FAN_TARGET",
+                                   "SET_HEATER_TEMPERATURE", "_CHAMBER_HEAT", "RESPOND"});
 }
 
 namespace {

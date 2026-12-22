@@ -172,14 +172,12 @@ LVGLTestFixture::~LVGLTestFixture() {
     // widget. A test that starts an animation and returns before it finishes —
     // legitimately, e.g. to assert partway progress — leaves it live in that list,
     // and the NEXT test's process_lvgl() runs it against the previous test's dead
-    // stack frame. ASan caught exactly that as a stack-use-after-return in
-    // test_fixture_animation_pump.cpp: an AnimProbe stack local from one TEST_CASE
-    // written by anim_timer during the following one.
+    // stack frame, a stack-use-after-return.
     //
-    // Clearing here rather than in the offending test kills the whole class: any
-    // test may end with an animation in flight without contaminating its successor.
-    // Safe at teardown — the only callback lv_anim_delete_all() invokes is
-    // deleted_cb, never exec_cb or ready_cb, so it cannot itself touch a dead var.
+    // Clearing here covers every test: any of them may end with an animation in
+    // flight without contaminating its successor. Safe at teardown: the only
+    // callback lv_anim_delete_all() invokes is deleted_cb, never exec_cb or
+    // ready_cb, so it cannot itself touch a dead var.
     lv_anim_delete_all();
 
     // The theme is process-wide. A case that flipped the mode, replaced the

@@ -53,28 +53,29 @@ TEST_CASE("TD-1 lane scan populates the generic slot scan fields", "[ams][afc][t
     CHECK(slot.color_rgb == 0x112233);
 }
 
-TEST_CASE("TD-1 absent or empty readings leave the slot unscanned", "[ams][afc][td1]") {
+TEST_CASE("TD-1 absent, empty and malformed readings", "[ams][afc][td1]") {
     Td1Helper afc;
-
-    afc.feed_lane({{"material", "PLA"}});
-    CHECK_FALSE(afc.get_slot_info(0).has_scan());
-
-    afc.feed_lane({{"td1_color", ""}, {"td1_td", ""}, {"td1_scan_time", ""}});
-    const SlotInfo slot = afc.get_slot_info(0);
-    CHECK_FALSE(slot.has_scan());
-    CHECK(slot.scanned_td < 0.0f);
-}
-
-TEST_CASE("A malformed TD-1 colour changes nothing; an empty one clears the scan",
-          "[ams][afc][td1]") {
-    Td1Helper afc;
-    afc.feed_lane({{"td1_color", "00FF00"}});
-    REQUIRE(afc.get_slot_info(0).has_scan());
-
-    afc.feed_lane({{"td1_color", "not-a-colour"}});
-    REQUIRE(afc.get_slot_info(0).has_scan());
-    CHECK(*afc.get_slot_info(0).scanned_color_rgb == 0x00FF00);
-
-    afc.feed_lane({{"td1_color", ""}});
-    CHECK_FALSE(afc.get_slot_info(0).has_scan());
+    struct Row {
+        const char* lane;
+        bool scanned;
+    };
+    // In order on one lane: deltas over what it already holds.
+    const Row rows[] = {
+        {R"({"material":"PLA"})", false},
+        {R"({"td1_color":"","td1_td":"","td1_scan_time":""})", false},
+        {R"({"td1_color":"00FF00"})", true},
+        {R"({"td1_color":"not-a-colour"})", true}, // changes nothing
+        {R"({"td1_color":""})", false},            // clears the scan
+    };
+    for (const Row& row : rows) {
+        INFO(row.lane);
+        afc.feed_lane(nlohmann::json::parse(row.lane));
+        const SlotInfo slot = afc.get_slot_info(0);
+        REQUIRE(slot.has_scan() == row.scanned);
+        if (row.scanned) {
+            CHECK(*slot.scanned_color_rgb == 0x00FF00);
+        } else {
+            CHECK(slot.scanned_td < 0.0f);
+        }
+    }
 }

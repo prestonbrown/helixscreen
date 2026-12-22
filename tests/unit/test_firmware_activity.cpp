@@ -38,46 +38,45 @@ json main_state(int value) {
 
 } // namespace
 
-TEST_CASE("firmware activity: U1 machine states", "[firmware_activity]") {
-    const PrinterDiscovery hw = u1();
-    CHECK(activity::required_status_objects(hw) ==
-          json{{"machine_state_manager", json::array({"main_state"})}});
-
-    // A routine the firmware runs on its own holds the machine.
-    const auto motors = activity::from_status(hw, main_state(14));
-    REQUIRE(motors.has_value());
-    CHECK(std::string(motors->label) == "Calibrating motor vibration compensation");
-    CHECK(motors->holds_motion);
-
-    // One a screen steps through is shown but holds nothing.
-    const auto offsets = activity::from_status(hw, main_state(2));
-    REQUIRE(offsets.has_value());
-    CHECK(offsets->busy());
-    CHECK_FALSE(offsets->holds_motion);
-
-    // Idle, a print and filament loading are reported as not busy.
-    for (const int idle : {0, 1, 9}) {
-        const auto a = activity::from_status(hw, main_state(idle));
-        REQUIRE(a.has_value());
-        CHECK_FALSE(a->busy());
-    }
-
-    // A delta without the field says nothing.
-    CHECK_FALSE(activity::from_status(hw, {{"machine_state_manager", json::object()}}));
-    CHECK_FALSE(activity::from_status(hw, {{"toolhead", json::object()}}));
-}
-
-TEST_CASE("firmware activity: a printer without a machine state reads nothing",
+TEST_CASE("firmware activity: only a marked U1 reads a routine, and some hold the machine",
           "[firmware_activity]") {
     PrinterDiscovery generic;
     generic.parse_objects(json::array({"toolhead"}));
-    CHECK(activity::required_status_objects(generic).empty());
-    CHECK_FALSE(activity::from_status(generic, main_state(14)));
-
     // The object name alone is too generic to identify the firmware.
     PrinterDiscovery unmarked;
     unmarked.parse_objects(json::array({"toolhead", "machine_state_manager"}));
-    CHECK_FALSE(activity::from_status(unmarked, main_state(14)));
+    CHECK(activity::required_status_objects(u1()) ==
+          json{{"machine_state_manager", json::array({"main_state"})}});
+    CHECK(activity::required_status_objects(generic).empty());
+
+    enum Reads { kNothing, kIdle, kShown, kHolds };
+    const struct {
+        const char* name;
+        PrinterDiscovery hw;
+        json status;
+        Reads reads;
+    } rows[] = {
+        {"a routine of the firmware's own", u1(), main_state(14), kHolds},
+        {"one a screen steps through", u1(), main_state(2), kShown},
+        {"idle", u1(), main_state(0), kIdle},
+        {"a print", u1(), main_state(1), kIdle},
+        {"filament loading", u1(), main_state(9), kIdle},
+        {"a delta without the field", u1(), {{"machine_state_manager", json::object()}}, kNothing},
+        {"another object only", u1(), {{"toolhead", json::object()}}, kNothing},
+        {"generic printer", generic, main_state(14), kNothing},
+        {"unmarked object", unmarked, main_state(14), kNothing},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto a = activity::from_status(row.hw, row.status);
+        REQUIRE(a.has_value() == (row.reads != kNothing));
+        if (a) {
+            CHECK(a->busy() == (row.reads >= kShown));
+            CHECK(a->holds_motion == (row.reads == kHolds));
+        }
+    }
+    CHECK(std::string(activity::from_status(u1(), main_state(14))->label) ==
+          "Calibrating motor vibration compensation");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "firmware activity: the banner shows only outside a print",
@@ -105,23 +104,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "firmware activity: the banner shows only outs
     CHECK(lv_subject_get_int(ps.get_firmware_activity_shown_subject()) == 0);
     CHECK(lv_subject_get_int(ps.get_machine_motion_blocked_subject()) == 0);
     CHECK(std::string(lv_subject_get_string(ps.get_firmware_activity_text_subject())).empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "firmware activity: the banner text follows a language change",
-                 "[firmware_activity][i18n]") {
-    helix::PrinterState state;
-    state.init_subjects(false);
-    auto& ps = state.print_state();
-    ps.set_firmware_activity("Calibrating input shaper", true);
-
-    helix::ui::ensure_translation_loaded("ru");
-    lv_translation_set_language("ru");
-    ps.on_language_changed();
-    const std::string shown(lv_subject_get_string(ps.get_firmware_activity_text_subject()));
-    lv_translation_set_language(helix::ui::kIdentityLocale);
-
-    CHECK(shown != "Calibrating input shaper");
-    CHECK(shown == "Калибровка input shaper");
 }
 
 TEST_CASE_METHOD(

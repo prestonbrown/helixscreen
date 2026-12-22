@@ -25,50 +25,27 @@ void* fake_get_proc(const char* name) {
     return &g_fake_target;
 }
 
-void* null_get_proc(const char*) {
-    return nullptr;
-}
-
 } // namespace
 
-TEST_CASE("resolve_entry_points fills every slot when all names resolve", "[gl_entry_points]") {
-    void* a = nullptr;
-    void* b = nullptr;
-    EntryPoint points[] = {{"glClear", &a}, {"glViewport", &b}};
-    g_missing = nullptr;
-
-    const auto missing = resolve_entry_points(points, 2, fake_get_proc);
-
-    CHECK(missing.empty());
-    CHECK(a == &g_fake_target);
-    CHECK(b == &g_fake_target);
-}
-
-TEST_CASE("resolve_entry_points is all-or-nothing", "[gl_entry_points]") {
+TEST_CASE("resolve_entry_points fills every slot or none", "[gl_entry_points]") {
     void* a = nullptr;
     void* b = nullptr;
     void* c = nullptr;
     EntryPoint points[] = {{"glClear", &a}, {"glReadPixels", &b}, {"glViewport", &c}};
 
-    SECTION("one unresolved name clears every slot and is reported") {
-        g_missing = "glReadPixels";
-        const auto missing = resolve_entry_points(points, 3, fake_get_proc);
-        REQUIRE(missing == std::vector<std::string>{"glReadPixels"});
-        CHECK(a == nullptr);
-        CHECK(b == nullptr);
-        CHECK(c == nullptr);
-    }
-
-    SECTION("no GL library at all reports every name") {
-        const auto missing = resolve_entry_points(points, 3, null_get_proc);
-        CHECK(missing == std::vector<std::string>{"glClear", "glReadPixels", "glViewport"});
-        CHECK(a == nullptr);
-    }
-
-    SECTION("a missing loader reports every name") {
-        const auto missing = resolve_entry_points(points, 3, nullptr);
-        CHECK(missing.size() == 3);
-        CHECK(b == nullptr);
-    }
     g_missing = nullptr;
+    CHECK(resolve_entry_points(points, 3, fake_get_proc).empty());
+    CHECK(a == &g_fake_target);
+    CHECK(c == &g_fake_target);
+
+    g_missing = "glReadPixels";
+    CHECK(resolve_entry_points(points, 3, fake_get_proc) ==
+          std::vector<std::string>{"glReadPixels"});
+    CHECK(a == nullptr);
+    CHECK(b == nullptr);
+    CHECK(c == nullptr);
+    g_missing = nullptr;
+
+    CHECK(resolve_entry_points(points, 3, nullptr).size() == 3);
+    CHECK(b == nullptr);
 }

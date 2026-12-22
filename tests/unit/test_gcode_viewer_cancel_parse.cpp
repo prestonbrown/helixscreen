@@ -34,58 +34,11 @@ using namespace std::chrono;
 
 namespace {
 
-/// Locates one of the repo's large test prints, falling back to a generated
-/// file. The shipped assets are the faithful input, but the test must not
-/// silently pass just because it was run from a different working directory —
-/// so a miss synthesises an equivalently long file rather than skipping.
-struct LargeGCode {
-    fs::path path;
-    bool generated = false;
-
-    LargeGCode() {
-        // Largest first, and deliberately so. The parser runs at roughly 80MB/s
-        // here (4.5MB measured at 56ms), so anything under ~25MB finishes too
-        // fast to tell an interrupted parse from one that simply completed —
-        // the full_ms guard below rejects such a file rather than passing
-        // vacuously. On a desktop should_use_gcode_streaming() is false (its
-        // threshold scales with available RAM), so these take the full-load
-        // path, which is the one with the cancellable getline loop.
-        static const char* kCandidates[] = {
-            "assets/test_gcodes/Night Spirit_v1_2_og.gcode",
-            "assets/test_gcodes/vaso_voronoi_V2_abajo.gcode",
-            "assets/test_gcodes/Low poly vase v1.1 flat top.gcode",
-            "assets/test_gcodes/Benchbin_MK4_MMU3.gcode",
-        };
-        for (const char* c : kCandidates) {
-            std::error_code ec;
-            if (fs::exists(c, ec)) {
-                path = c;
-                return;
-            }
-        }
-
-        // Synthesised fallback: ~1.5M movement lines. Line count, not byte
-        // count, is what the test depends on — enough that the parse is long
-        // enough to interrupt measurably (see the full_ms guard).
-        generated = true;
-        path = fs::temp_directory_path() / "helix_cancel_parse_big.gcode";
-        std::ofstream o(path);
-        o << ";FLAVOR:Marlin\n;Generated for cancel-parse test\n";
-        for (int layer = 0; layer < 1500; ++layer) {
-            o << ";LAYER:" << layer << "\nG1 Z" << (0.2 * layer) << "\n";
-            for (int i = 0; i < 1000; ++i) {
-                o << "G1 X" << (i % 200) << " Y" << (i % 150) << " E" << (i * 0.01) << "\n";
-            }
-        }
-    }
-
-    ~LargeGCode() {
-        if (generated) {
-            std::error_code ec;
-            fs::remove(path, ec);
-        }
-    }
-};
+/// A shipped print large enough to interrupt measurably: the parser runs at roughly 80MB/s, so a
+/// small file finishes too fast to tell an interrupted parse from a completed one. On a desktop
+/// should_use_gcode_streaming() is false, so this takes the full-load path with the cancellable
+/// getline loop.
+const fs::path kLargeGCode = "assets/test_gcodes/Night Spirit_v1_2_og.gcode";
 
 /// A trivially small file, used as the *second* load so that what we time is
 /// the cancel-and-join of the first, not the cost of the new parse.
@@ -132,7 +85,7 @@ static bool pump_until(Fixture& fx, Pred done, milliseconds budget) {
 
 TEST_CASE_METHOD(LVGLTestFixture, "gcode viewer cancels an in-flight parse promptly",
                  "[gcode][viewer][threading][slow]") {
-    LargeGCode big;
+    REQUIRE(fs::exists(kLargeGCode));
     TinyGCode tiny;
 
     lv_obj_t* viewer = helix::ui::gcode_viewer_create(lv_screen_active());
@@ -148,7 +101,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "gcode viewer cancels an in-flight parse promp
     // Derived, not hardcoded: the threshold below is a fraction of the measured
     // parse so the test stays meaningful on a fast desktop and a slow ARM box.
     const auto full_start = steady_clock::now();
-    helix::ui::gcode_viewer_load_file(viewer, big.path.string().c_str());
+    helix::ui::gcode_viewer_load_file(viewer, kLargeGCode.string().c_str());
 
     // The completion callback is delivered on the main thread, so pump until it
     // lands. Bounded so a hang fails the test instead of wedging the suite.
@@ -164,14 +117,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "gcode viewer cancels an in-flight parse promp
     // whatever the host's speed. The floor only keeps that margin clear of
     // scheduler noise; under it the test fails loudly rather than passing
     // against the bug.
-    INFO("full parse took " << full_ms << "ms (file: " << big.path.string() << ")");
+    INFO("full parse took " << full_ms << "ms (file: " << kLargeGCode.string() << ")");
     REQUIRE(full_ms > 60);
 
     // --- Now start that same large parse and interrupt it -------------------
     helix::ui::gcode_viewer_clear(viewer);
     g_loads_finished.store(0);
 
-    helix::ui::gcode_viewer_load_file(viewer, big.path.string().c_str());
+    helix::ui::gcode_viewer_load_file(viewer, kLargeGCode.string().c_str());
 
     // Let the worker get properly into the getline loop. Deliberately short
     // relative to full_ms so the parse is certainly still running.

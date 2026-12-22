@@ -28,7 +28,7 @@ std::vector<RippleBand> voron_bands() {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "a file whose outer walls land in a shaky band warns",
+TEST_CASE_METHOD(LVGLTestFixture, "outer walls in a shaky band warn, anything else passes",
                  "[print_start][ripple]") {
     PrintStartContext ctx;
     ctx.ripple_bands = voron_bands();
@@ -39,12 +39,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a file whose outer walls land in a shaky band
     CHECK(r.body.find("77-97") != std::string::npos);
     CHECK(r.body.find("Try 76 or 97 mm/s") != std::string::npos);
     CHECK_FALSE(r.proceed_label.empty());
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "outer walls clear of every band, or nothing to compare, pass",
-                 "[print_start][ripple]") {
-    PrintStartContext ctx;
-    ctx.ripple_bands = voron_bands();
     ctx.outer_wall_speed_mm_s = 120.0f;
     CHECK(gate_outer_wall_speed(ctx).verdict == CheckResult::Verdict::Pass);
     ctx.outer_wall_speed_mm_s.reset();

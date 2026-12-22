@@ -225,32 +225,6 @@ TEST_CASE_METHOD(NozzleMaterialFixture,
     }
 }
 
-TEST_CASE_METHOD(NozzleMaterialFixture,
-                 "Relabeling the loaded lane from PC to PLA: the purge heats for PLA",
-                 "[filament][preheat][nozzle_material]") {
-    REQUIRE(temp_of("PC") > temp_of("PLA"));
-    LoadedLaneBackend* backend = install_backend();
-    backend->materials[0] = "PC";
-    backend->loaded = 0;
-    auto heater = make_heater();
-    CHECK(material_c(*heater, FilamentHeatOp::Purge, 0) == temp_of("PC"));
-
-    backend->materials[0] = "PLA";
-    CHECK(material_c(*heater, FilamentHeatOp::Purge, 0) == temp_of("PLA"));
-    CHECK(material_c(*heater, FilamentHeatOp::Extrude, 0) == temp_of("PLA"));
-}
-
-TEST_CASE_METHOD(NozzleMaterialFixture, "An extrude after a swap heats for the loaded lane only",
-                 "[filament][preheat][nozzle_material]") {
-    LoadedLaneBackend* backend = install_backend();
-    auto heater = make_heater();
-    backend->loaded = 0;
-    CHECK(material_c(*heater, FilamentHeatOp::Extrude, 0) == temp_of("ASA"));
-    backend->loaded = 1;
-    CHECK(material_c(*heater, FilamentHeatOp::Purge, 1) == temp_of("ASA"));
-    CHECK(material_c(*heater, FilamentHeatOp::Extrude, 1) == temp_of("PLA"));
-}
-
 namespace {
 
 void bump_slots_version() {

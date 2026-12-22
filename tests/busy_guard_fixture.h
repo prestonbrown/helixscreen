@@ -67,7 +67,7 @@ class BusyGuardFixture : public LVGLTestFixture {
      *
      * Writing the subject alone no longer reaches the guard — it reads
      * `IdleTimeoutBusy`, which requires the flag to hold for `SETTLE` first. The
-     * settle behaviour itself is covered by test_idle_timeout_busy.cpp; every
+     * settle behaviour itself is covered by test_idle_timeout_debounce_e2e.cpp; every
      * case in these files means an op that has already outlasted it.
      */
     void set_idle_printing(bool on) {

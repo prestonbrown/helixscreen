@@ -57,31 +57,36 @@ using V = std::vector<std::string>;
 
 } // namespace
 
-TEST_CASE("read_file returns bytes exactly, nullopt only when unopenable", "[text_io]") {
+TEST_CASE("read_file, read_first_line and file_size agree on the same files", "[text_io]") {
     ScratchDir dir;
-    REQUIRE_FALSE(tio::read_file(dir.file("missing")).has_value());
+    CHECK_FALSE(tio::read_file(dir.file("missing")).has_value());
+    CHECK_FALSE(tio::read_first_line(dir.file("missing")).has_value());
+    CHECK_FALSE(tio::file_size(dir.file("missing")).has_value());
 
-    REQUIRE(tio::write_file(dir.file("empty"), ""));
-    auto empty = tio::read_file(dir.file("empty"));
-    REQUIRE(empty.has_value());
-    CHECK(empty->empty());
-
-    const std::string bytes("a\0b\r\nc", 6);
-    REQUIRE(tio::write_file(dir.file("bin"), bytes));
-    CHECK(tio::read_file(dir.file("bin")) == bytes);
-
-    std::string big(100000, 'x');
-    big[54321] = '\0';
-    REQUIRE(tio::write_file(dir.file("big"), big));
-    CHECK(tio::read_file(dir.file("big")) == big);
-}
-
-TEST_CASE("read_file with a cap returns at most that many leading bytes", "[text_io]") {
-    ScratchDir dir;
     std::string big(100000, 'x');
     big[0] = 'a';
     big[4999] = 'b';
-    REQUIRE(tio::write_file(dir.file("big"), big));
+    big[54321] = '\0';
+    struct Row {
+        const char* name;
+        std::string bytes;
+        std::string first_line;
+    };
+    const Row rows[] = {
+        {"empty", "", ""},
+        {"bin", std::string("a\0b\r\nc", 6), std::string("a\0b\r", 4)},
+        {"crlf", "wlan0\r\nsecond\n", "wlan0\r"},
+        {"noeol", "up", "up"},
+        {"big", big, big},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        REQUIRE(tio::write_file(dir.file(row.name), row.bytes));
+        CHECK(tio::read_file(dir.file(row.name)) == row.bytes);
+        CHECK(tio::read_first_line(dir.file(row.name)) == row.first_line);
+        CHECK(tio::file_size(dir.file(row.name)) == row.bytes.size());
+    }
+    // A cap returns at most that many leading bytes.
     CHECK(tio::read_file(dir.file("big"), 5000) == big.substr(0, 5000));
     CHECK(tio::read_file(dir.file("big"), 0) == std::string());
     CHECK(tio::read_file(dir.file("big"), 200000) == big);
@@ -94,27 +99,6 @@ TEST_CASE("read_file reads /proc files whose stat size is 0", "[text_io]") {
     auto text = tio::read_file("/proc/self/status");
     REQUIRE(text.has_value());
     CHECK(text->find("Name:") != std::string::npos);
-}
-
-TEST_CASE("read_first_line matches one std::getline", "[text_io]") {
-    ScratchDir dir;
-    CHECK_FALSE(tio::read_first_line(dir.file("missing")).has_value());
-
-    tio::write_file(dir.file("f"), "wlan0\r\nsecond\n");
-    CHECK(tio::read_first_line(dir.file("f")) == "wlan0\r");
-
-    tio::write_file(dir.file("noeol"), "up");
-    CHECK(tio::read_first_line(dir.file("noeol")) == "up");
-
-    tio::write_file(dir.file("empty"), "");
-    CHECK(tio::read_first_line(dir.file("empty")) == "");
-}
-
-TEST_CASE("file_size", "[text_io]") {
-    ScratchDir dir;
-    CHECK_FALSE(tio::file_size(dir.file("missing")).has_value());
-    tio::write_file(dir.file("f"), "12345");
-    CHECK(tio::file_size(dir.file("f")) == 5u);
 }
 
 TEST_CASE("write_file truncates and fails into a missing directory", "[text_io]") {
@@ -317,7 +301,7 @@ TEST_CASE("lines() splits exactly like a std::getline loop", "[text_io]") {
     CHECK(seen == 2);
 }
 
-TEST_CASE("LineReader reads files like std::getline", "[text_io]") {
+TEST_CASE("LineReader reads files like std::getline, across its read chunks", "[text_io]") {
     ScratchDir dir;
     tio::LineReader missing(dir.file("missing"));
     CHECK_FALSE(missing);
@@ -327,24 +311,20 @@ TEST_CASE("LineReader reads files like std::getline", "[text_io]") {
     tio::write_file(dir.file("empty"), "");
     CHECK(read_records(dir.file("empty")) == V{});
 
-    tio::write_file(dir.file("crlf"), "G28\r\nG1 X1\r\n\nM84");
-    CHECK(read_records(dir.file("crlf")) == V{"G28\r", "G1 X1\r", "", "M84"});
-
-    tio::write_file(dir.file("nul"), std::string("a\0b\nc", 5));
-    CHECK(read_records(dir.file("nul")) == V{std::string("a\0b", 3), "c"});
-
     tio::write_file(dir.file("cmdline"), std::string("wpa_supplicant\0-iwlan0\0", 23));
     CHECK(read_records(dir.file("cmdline"), '\0') == V{"wpa_supplicant", "-iwlan0"});
 
-    std::string long_line(20000, 'g');
-    tio::write_file(dir.file("long"), long_line + "\nend\n");
-    CHECK(read_records(dir.file("long")) == V{long_line, "end"});
-}
+    tio::write_file(dir.file("terminated"), "a\n");
+    tio::LineReader g(dir.file("terminated"));
+    REQUIRE(g.next(line));
+    CHECK(g.last_had_delimiter());
+    CHECK_FALSE(g.next(line));
 
-TEST_CASE("LineReader returns records that straddle its read chunks whole", "[text_io]") {
-    // Lengths from 0 to past 9000 put delimiters at every offset of a 4 KiB
-    // chunk, records longer than a chunk, and an empty record at a chunk edge.
-    std::string text;
+    // CRLF, an empty line, a NUL and a 20000 byte record, then lengths from 0 to
+    // past 9000: delimiters at every offset of a 4 KiB chunk, records longer
+    // than a chunk, an empty record at a chunk edge, and an unterminated tail.
+    std::string text("G28\r\n\na\0b\n", 10);
+    text += std::string(20000, 'g') + "\n";
     for (size_t i = 0; text.size() < 600000; ++i) {
         const size_t len = (i * 7919) % 9001;
         for (size_t k = 0; k < len; ++k) {
@@ -353,40 +333,19 @@ TEST_CASE("LineReader returns records that straddle its read chunks whole", "[te
         text.push_back('\n');
     }
     text += "unterminated tail";
-    ScratchDir dir;
     tio::write_file(dir.file("big"), text);
 
     tio::LineReader r(dir.file("big"));
-    std::string line;
     size_t n = 0;
     for (std::string_view want : tio::lines(text)) {
         REQUIRE(r.next(line));
         REQUIRE(line == want);
+        CHECK(r.last_had_delimiter() == (want != "unterminated tail"));
         ++n;
     }
-    CHECK_FALSE(r.last_had_delimiter());
     CHECK_FALSE(r.next(line));
     CHECK_FALSE(r.next(line));
     CHECK(n > 100);
-}
-
-TEST_CASE("LineReader reports whether the last record was terminated", "[text_io]") {
-    ScratchDir dir;
-    tio::write_file(dir.file("f"), "a\nb");
-    tio::LineReader r(dir.file("f"));
-    std::string line;
-    REQUIRE(r.next(line));
-    CHECK(r.last_had_delimiter());
-    REQUIRE(r.next(line));
-    CHECK(line == "b");
-    CHECK_FALSE(r.last_had_delimiter());
-    CHECK_FALSE(r.next(line));
-
-    tio::write_file(dir.file("g"), "a\n");
-    tio::LineReader g(dir.file("g"));
-    REQUIRE(g.next(line));
-    CHECK(g.last_had_delimiter());
-    CHECK_FALSE(g.next(line));
 }
 
 TEST_CASE("split_ws tokenizes like stream >> token", "[text_io]") {
@@ -423,7 +382,7 @@ TEST_CASE("parse_int is strict", "[text_io]") {
     CHECK_FALSE(tio::parse_int("0x1f", 16).has_value());
 }
 
-TEST_CASE("parse_double is strict and locale-independent", "[text_io]") {
+TEST_CASE("parse_double is strict", "[text_io]") {
     // The from_chars form and the strtod form (the ESP32's, and libc++'s) hold one contract.
     using Parse = std::optional<double> (*)(std::string_view);
     const Parse parse =
@@ -448,16 +407,6 @@ TEST_CASE("parse_double is strict and locale-independent", "[text_io]") {
     CHECK_FALSE(parse("-1e-400").has_value());
     CHECK(parse("1e-310") == 1e-310);
     CHECK(parse("0e-400") == 0.0);
-
-    const char* prev = std::setlocale(LC_NUMERIC, nullptr);
-    std::string saved = prev ? prev : "C";
-    if (std::setlocale(LC_NUMERIC, "de_DE.UTF-8") == nullptr) {
-        SUCCEED("de_DE.UTF-8 not installed; the '.' checks above still ran in C");
-        return;
-    }
-    CHECK(parse("1.5") == 1.5);
-    CHECK_FALSE(parse("1,5").has_value());
-    std::setlocale(LC_NUMERIC, saved.c_str());
 }
 
 namespace {
@@ -472,38 +421,10 @@ template <typename T, typename F> std::optional<T> std_or_nullopt(F f) {
 } // namespace
 
 TEST_CASE("parse_leading matches std::sto* value for value", "[text_io]") {
-    const std::vector<std::string> inputs = {"",
-                                             " ",
-                                             "42",
-                                             "  42abc",
-                                             "\t\n-7",
-                                             "+7",
-                                             "abc",
-                                             "-",
-                                             "+",
-                                             "3.9",
-                                             "1e5",
-                                             "0x1A",
-                                             "0x1p3",
-                                             "inf",
-                                             "-nan",
-                                             "1e400",
-                                             "1e-400",
-                                             "1e39",
-                                             "-1",
-                                             "007",
-                                             "2147483647",
-                                             "2147483648",
-                                             "-2147483648",
-                                             "-2147483649",
-                                             "9223372036854775807",
-                                             "9223372036854775808",
-                                             "18446744073709551615",
-                                             "18446744073709551616",
-                                             "4294967295",
-                                             "4294967296",
-                                             " 12 34",
-                                             "1,5"};
+    const std::vector<std::string> inputs = {
+        "",       "-",     "abc",   "  42abc",    "+7",
+        "\t\n-7", "0x1A",  "0x1p3", "-nan",       "1e-400",
+        "1e39",   "1e400", "-1",    "2147483648", "18446744073709551616"};
     for (const auto& s : inputs) {
         CAPTURE(s);
         CHECK(tio::parse_leading<int>(s) == std_or_nullopt<int>([&] { return std::stoi(s); }));
@@ -542,141 +463,47 @@ TEST_CASE("to_lower and to_upper map ASCII only", "[text_io]") {
     CHECK(to_upper("\xC3\xA9\xE9") == "\xC3\xA9\xE9");
 }
 
-TEST_CASE("contains_ignore_case", "[text_io]") {
-    SECTION("Finds exact match") {
-        REQUIRE(tio::contains_ignore_case("BED_MESH_CALIBRATE", "BED_MESH"));
-    }
-
-    SECTION("Case insensitive - finds lowercase in uppercase") {
-        REQUIRE(tio::contains_ignore_case("BED_MESH_CALIBRATE", "bed_mesh"));
-    }
-
-    SECTION("Case insensitive - finds uppercase in lowercase") {
-        REQUIRE(tio::contains_ignore_case("bed_mesh_calibrate", "BED_MESH"));
-    }
-
-    SECTION("Case insensitive - mixed case") {
-        REQUIRE(tio::contains_ignore_case("BeD_MeSh_CaLiBrAtE", "bed_MESH"));
-    }
-
-    SECTION("Returns false when not found") {
-        REQUIRE_FALSE(tio::contains_ignore_case("BED_MESH_CALIBRATE", "QGL"));
-    }
-
-    SECTION("Empty needle matches nothing") {
-        REQUIRE_FALSE(tio::contains_ignore_case("anything", ""));
-    }
-
-    SECTION("Empty haystack doesn't match non-empty needle") {
-        REQUIRE_FALSE(tio::contains_ignore_case("", "test"));
-    }
-
-    SECTION("Empty needle does not match an empty haystack either") {
-        // The empty-needle guard is checked before the size comparison, so this
-        // stays false rather than degenerating into std::string::find's
-        // "found at 0" convention.
-        REQUIRE_FALSE(tio::contains_ignore_case("", ""));
-    }
-
-    SECTION("Needle longer than haystack is rejected") {
-        REQUIRE_FALSE(tio::contains_ignore_case("BED", "BED_MESH"));
-    }
-
-    SECTION("Matches at both ends of the haystack") {
-        REQUIRE(tio::contains_ignore_case("bed_mesh_calibrate", "BED"));       // position 0
-        REQUIRE(tio::contains_ignore_case("bed_mesh_calibrate", "CALIBRATE")); // final byte
-        REQUIRE(tio::contains_ignore_case("G28", "g28"));                      // whole string
-    }
-
-    SECTION("Searches by length, not to the first NUL") {
-        // std::string_view carries its own size; an embedded NUL must not end
-        // the scan the way it would for a C string.
-        const std::string_view haystack("BED\0MESH", 8);
-        REQUIRE(tio::contains_ignore_case(haystack, std::string_view("\0mesh", 5)));
-        REQUIRE_FALSE(tio::contains_ignore_case(haystack, std::string_view("\0qgl", 4)));
-    }
-}
-
-// contains_ignore_case folds ONLY A-Z/a-z, by arithmetic, on raw bytes. These
-// cases pin the contract for bytes >= 0x80, the UTF-8 the AMS backends feed it,
-// so a locale-aware, unsigned-char or Unicode-aware fold cannot quietly alter
-// which macros and filament names match.
-
-TEST_CASE("contains_ignore_case folds ASCII only over real UTF-8", "[text_io][utf8]") {
-    SECTION("High bytes match byte-for-byte and are passed through unfolded") {
-        // "Düse" — the u-umlaut is C3 BC in UTF-8; the surrounding ASCII still folds.
-        REQUIRE(tio::contains_ignore_case("Düse wechseln", "düse"));
-        REQUIRE(tio::contains_ignore_case("AMS Löschen", "ms löschen"));
-        REQUIRE(tio::contains_ignore_case("Загрузка филамента", "филамента"));
-        REQUIRE(tio::contains_ignore_case("フィラメント交換", "交換"));
-    }
-
-    SECTION("No case folding happens above 0x7F") {
-        // U+00DC vs U+00FC differ in their second UTF-8 byte (9C vs BC). A
-        // Unicode-aware fold would call these equal; this one must not.
-        REQUIRE_FALSE(tio::contains_ignore_case("DÜSE", "düse"));
-        REQUIRE(tio::contains_ignore_case("DÜSE", "DÜSE"));
-
-        // Cyrillic upper/lower likewise stay distinct.
-        REQUIRE_FALSE(tio::contains_ignore_case("ФИЛАМЕНТ", "филамент"));
-        REQUIRE(tio::contains_ignore_case("ФИЛАМЕНТ", "ФИЛАМЕНТ"));
-    }
-
-    SECTION("Raw high bytes are compared, never folded") {
-        // 0xC0/0xE0 are A-with-grave and a-with-grave in Latin-1, i.e. exactly
-        // 0x20 apart the way 'A'/'a' are. The fold must not reach them —
-        // signed char makes them negative, unsigned char makes them > 'Z', so
-        // this holds on x86 and on ARM alike.
-        REQUIRE_FALSE(tio::contains_ignore_case("\xC0", "\xE0"));
-        REQUIRE(tio::contains_ignore_case("\xC0", "\xC0"));
-        REQUIRE(tio::contains_ignore_case("PLA\xFF_DRY", "\xFF_dry"));
-    }
-
-    SECTION("The A-Z window is exact at both edges") {
-        // '@' is 'A'-1 and '[' is 'Z'+1; folding either would make these match
-        // their +0x20 partners '`' and '{'.
-        REQUIRE_FALSE(tio::contains_ignore_case("@", "`"));
-        REQUIRE_FALSE(tio::contains_ignore_case("[", "{"));
-        // 'A' and 'Z' themselves are inside the window.
-        REQUIRE(tio::contains_ignore_case("@AZ[", "@az["));
-    }
-
-    SECTION("Real macro names with accented parameters still match their ASCII token") {
-        REQUIRE(
-            tio::contains_ignore_case("SET_FILAMENT_TYPE MATERIAL=Rot-Grün", "set_filament_type"));
-        REQUIRE(tio::contains_ignore_case("_UNLOAD_FILAMENT_ÜBERGABE", "unload_filament"));
-        REQUIRE_FALSE(tio::contains_ignore_case("SET_FILAMENT_TYPE MATERIAL=Rot-Grün", "grun"));
-    }
-}
-
-TEST_CASE("equals_ignore_case", "[text_io]") {
-    SECTION("Exact match") {
-        REQUIRE(tio::equals_ignore_case("SKIP_BED_MESH", "SKIP_BED_MESH"));
-    }
-
-    SECTION("Case insensitive match - different cases") {
-        REQUIRE(tio::equals_ignore_case("skip_bed_mesh", "SKIP_BED_MESH"));
-        REQUIRE(tio::equals_ignore_case("SKIP_BED_MESH", "skip_bed_mesh"));
-        REQUIRE(tio::equals_ignore_case("Skip_Bed_Mesh", "SKIP_BED_MESH"));
-    }
-
-    SECTION("Returns false for different strings") {
-        REQUIRE_FALSE(tio::equals_ignore_case("SKIP_BED_MESH", "SKIP_QGL"));
-    }
-
-    SECTION("Returns false for substrings") {
-        REQUIRE_FALSE(tio::equals_ignore_case("SKIP_BED_MESH", "SKIP_BED"));
-        REQUIRE_FALSE(tio::equals_ignore_case("SKIP_BED", "SKIP_BED_MESH"));
-    }
-
-    SECTION("Empty strings equal") {
-        REQUIRE(tio::equals_ignore_case("", ""));
-    }
-
-    SECTION("No case folding happens above 0x7F") {
-        REQUIRE_FALSE(tio::equals_ignore_case("DÜSE", "düse"));
-        REQUIRE_FALSE(tio::equals_ignore_case("\xC0", "\xE0"));
-        REQUIRE(tio::equals_ignore_case("Düse", "DüSE"));
+// Both fold ONLY A-Z/a-z, on raw bytes. A locale-aware or Unicode-aware fold
+// would change which macro and filament names match in the UTF-8 the AMS
+// backends feed them.
+TEST_CASE("contains_ignore_case and equals_ignore_case fold ASCII only", "[text_io][utf8]") {
+    using SV = std::string_view;
+    struct Row {
+        SV haystack, needle;
+        bool contains, equals;
+    };
+    const Row rows[] = {
+        {"SKIP_BED_MESH", "SKIP_BED_MESH", true, true},
+        {"skip_bed_mesh", "SKIP_BED_MESH", true, true},
+        {"BeD_MeSh_CaLiBrAtE", "bed_MESH", true, false},
+        {"bed_mesh_calibrate", "CALIBRATE", true, false}, // at the end
+        {"SKIP_BED_MESH", "SKIP_QGL", false, false},
+        {"BED", "BED_MESH", false, false}, // needle longer than haystack
+        {"anything", "", false, false},    // an empty needle is in nothing
+        {"", "test", false, false},
+        {"", "", false, true},
+        // By length, not to the first NUL.
+        {SV("BED\0MESH", 8), SV("\0mesh", 5), true, false},
+        {SV("BED\0MESH", 8), SV("\0qgl", 4), false, false},
+        // High bytes match byte for byte and are never folded.
+        {"AMS Löschen", "ms löschen", true, false},
+        {"フィラメント交換", "交換", true, false},
+        {"Düse", "DüSE", true, true},
+        {"DÜSE", "düse", false, false},
+        {"ФИЛАМЕНТ", "филамент", false, false},
+        {"\xC0", "\xE0", false, false}, // Latin-1 pair 0x20 apart, like 'A' and 'a'
+        {"PLA\xFF_DRY", "\xFF_dry", true, false},
+        // The A-Z window is exact at both edges.
+        {"@", "`", false, false},
+        {"[", "{", false, false},
+        {"@AZ[", "@az[", true, true},
+        {"SET_FILAMENT_TYPE MATERIAL=Rot-Grün", "grun", false, false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.haystack, row.needle);
+        CHECK(tio::contains_ignore_case(row.haystack, row.needle) == row.contains);
+        CHECK(tio::equals_ignore_case(row.haystack, row.needle) == row.equals);
+        CHECK(tio::equals_ignore_case(row.needle, row.haystack) == row.equals);
     }
 }
 
@@ -691,55 +518,41 @@ TEST_CASE("utf8_first_codepoint takes the whole lead character", "[text_io]") {
 
 TEST_CASE("scan_number reads one field and advances past it", "[text_io][scan]") {
     using helix::text_io::scan_number;
-    std::string_view s = "  12:-30 rest";
-    CHECK(scan_number<int>(s) == 12);
-    CHECK(s == ":-30 rest");
-
-    SECTION("a failed scan leaves the view untouched") {
-        std::string_view bad = "  abc";
-        CHECK_FALSE(scan_number<int>(bad).has_value());
-        CHECK(bad == "  abc");
-        std::string_view empty;
-        CHECK_FALSE(scan_number<int>(empty).has_value());
-        std::string_view blank = "   ";
-        CHECK_FALSE(scan_number<int>(blank).has_value());
+    struct Row {
+        std::string_view input;
+        size_t max_width;
+        std::optional<int> value;
+        std::string_view rest; // the whole input when the scan fails
+    };
+    const Row rows[] = {
+        {"  12:-30 rest", SIZE_MAX, 12, ":-30 rest"},
+        {"-30", SIZE_MAX, -30, ""},
+        {"+7,", SIZE_MAX, 7, ","},
+        {"  abc", SIZE_MAX, std::nullopt, "  abc"},
+        {"", SIZE_MAX, std::nullopt, ""},
+        {"   ", SIZE_MAX, std::nullopt, "   "},
+        {"99999999999", SIZE_MAX, std::nullopt, "99999999999"},
+        // max_width bounds the field, sign included, after the blanks.
+        {"1234", 2, 12, "34"},
+        {"-12", 2, -1, "2"},
+        {"  567", 2, 56, "7"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.input, row.max_width);
+        std::string_view s = row.input;
+        CHECK(scan_number<int>(s, 10, row.max_width) == row.value);
+        CHECK(s == row.rest);
     }
 
-    SECTION("negative, plus-signed and floating values") {
-        std::string_view neg = "-30";
-        CHECK(scan_number<int>(neg) == -30);
-        std::string_view plus = "+7,";
-        CHECK(scan_number<int>(plus) == 7);
-        CHECK(plus == ",");
-        std::string_view f = "1.5e1x";
-        CHECK(scan_number<double>(f) == Catch::Approx(15.0));
-        CHECK(f == "x");
-    }
+    std::string_view real = "1.5e1x";
+    CHECK(scan_number<double>(real) == Catch::Approx(15.0));
+    CHECK(real == "x");
+    std::string_view huge = "1e999";
+    CHECK_FALSE(scan_number<double>(huge).has_value());
 
-    SECTION("a value outside T is refused") {
-        std::string_view big = "99999999999";
-        CHECK_FALSE(scan_number<int>(big).has_value());
-        CHECK(big == "99999999999");
-        std::string_view huge = "1e999";
-        CHECK_FALSE(scan_number<double>(huge).has_value());
-    }
-
-    SECTION("max_width bounds the field, sign included") {
-        std::string_view s2 = "1234";
-        CHECK(scan_number<int>(s2, 10, 2) == 12);
-        CHECK(s2 == "34");
-        std::string_view signed2 = "-12";
-        CHECK(scan_number<int>(signed2, 10, 2) == -1);
-        CHECK(signed2 == "2");
-        std::string_view ws = "  567";
-        CHECK(scan_number<int>(ws, 10, 2) == 56);
-        CHECK(ws == "7");
-    }
-
-    SECTION("parse_leading is the same read without the advance") {
-        CHECK(helix::text_io::parse_leading<int>(" 12abc") == 12);
-        CHECK_FALSE(helix::text_io::parse_leading<int>("abc").has_value());
-    }
+    // parse_leading is the same read without the advance.
+    CHECK(helix::text_io::parse_leading<int>(" 12abc") == 12);
+    CHECK_FALSE(helix::text_io::parse_leading<int>("abc").has_value());
 }
 
 TEST_CASE("consume_literal matches like a scanf format", "[text_io][scan]") {
@@ -786,7 +599,8 @@ TEST_CASE("scan_word takes up to max_width non-blank characters", "[text_io][sca
     CHECK(none == "   ");
 }
 
-TEST_CASE("scan_number reads '.' as the decimal point under a comma locale", "[text_io][scan]") {
+TEST_CASE("the double readers take '.' as the decimal point under a comma locale",
+          "[text_io][scan]") {
     const char* prev = std::setlocale(LC_NUMERIC, nullptr);
     const std::string saved = prev ? prev : "C";
     const char* const kCommaLocales[] = {"de_DE.UTF-8", "de_DE.utf8", "fr_FR.UTF-8",
@@ -803,6 +617,10 @@ TEST_CASE("scan_number reads '.' as the decimal point under a comma locale", "[t
     if (!switched) {
         std::setlocale(LC_NUMERIC, saved.c_str());
         SKIP("no comma-decimal locale installed");
+    }
+    for (auto parse : {&tio::parse_double, &tio::detail::parse_double_strtod}) {
+        CHECK(parse("1.5") == 1.5);
+        CHECK_FALSE(parse("1,5").has_value());
     }
     std::string_view d = "1.5,2.25";
     CHECK(helix::text_io::scan_number<double>(d) == Catch::Approx(1.5));

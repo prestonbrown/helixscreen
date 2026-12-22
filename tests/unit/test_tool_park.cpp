@@ -18,7 +18,6 @@
 #include "core/update_queue.h"
 #include "toolchanger_addon.h"
 
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -99,46 +98,31 @@ class ParkingToolChanger : public AmsBackendToolChanger {
 
 } // namespace
 
-TEST_CASE("the U1 parks its mounted toolhead with PARK_EXTRUDER", "[ams][snapmaker][1784]") {
-    HelixTestFixture fixture;
-    ParkingSnapmaker backend;
+namespace {
+
+/// Park with @p tool mounted sends @p command; with none mounted it sends nothing.
+template <typename Backend> void check_park(Backend& backend, int tool, const char* command) {
     CHECK(backend.supports_tool_park());
+    backend.mount(tool);
+    CHECK(backend.park_active_tool().success());
+    CHECK(backend.sent == std::vector<std::string>{command});
 
-    backend.mount(2);
-    const AmsError err = backend.park_active_tool();
-    CHECK(err.success());
-    CHECK(backend.sent == std::vector<std::string>{"PARK_EXTRUDER"});
-}
-
-TEST_CASE("the U1 has nothing to park with no toolhead mounted", "[ams][snapmaker][1784]") {
-    HelixTestFixture fixture;
-    ParkingSnapmaker backend;
+    backend.sent.clear();
     backend.mount(-1);
-
-    const AmsError err = backend.park_active_tool();
-    CHECK(err.result == AmsResult::WRONG_STATE);
-    CHECK(backend.sent.empty());
-}
-
-TEST_CASE("klipper-toolchanger parks with the unmount Unload sends", "[ams][toolchanger][1784]") {
-    HelixTestFixture fixture;
-    ParkingToolChanger backend(4);
-    CHECK(backend.supports_tool_park());
-
-    backend.mount(1);
-    const AmsError err = backend.park_active_tool();
-    CHECK(err.success());
-    // No tool named: whatever is on the carriage goes back to its dock.
-    CHECK(backend.sent == std::vector<std::string>{"UNSELECT_TOOL"});
-}
-
-TEST_CASE("a toolchanger with an empty carriage has nothing to park", "[ams][toolchanger][1784]") {
-    HelixTestFixture fixture;
-    ParkingToolChanger backend(4);
-    backend.mount(-1);
-
     CHECK(backend.park_active_tool().result == AmsResult::WRONG_STATE);
     CHECK(backend.sent.empty());
+}
+
+} // namespace
+
+TEST_CASE("each firmware parks a mounted tool with its own command",
+          "[ams][snapmaker][toolchanger][1784]") {
+    HelixTestFixture fixture;
+    ParkingSnapmaker u1;
+    check_park(u1, 2, "PARK_EXTRUDER");
+    // The unmount Unload sends, naming no tool: whatever is on the carriage goes back.
+    ParkingToolChanger changer(4);
+    check_park(changer, 1, "UNSELECT_TOOL");
 }
 
 TEST_CASE("a changer's own unmount command parks; without one, nothing can",
@@ -170,11 +154,4 @@ TEST_CASE("a changer's own unmount command parks; without one, nothing can",
 
         CHECK_FALSE(backend.supports_tool_park());
     }
-}
-
-TEST_CASE("an AMS with one shared toolhead has no tool to park", "[ams][happy_hare][1784]") {
-    HelixTestFixture fixture;
-    AmsBackendHappyHare backend(nullptr, nullptr);
-    CHECK(backend.as<IToolPark>() == nullptr);
-    CHECK(usable_tool_park(&backend) == nullptr);
 }

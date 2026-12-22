@@ -25,7 +25,7 @@ Code map:
 
 Tests: `tests/unit/test_plr_backend.cpp`, `test_plr_offer.cpp`, `test_plr_state.cpp`,
 `test_plr_prompt.cpp`, `test_firmware_error_envelope.cpp`, and for GENERIC
-`test_plr_wizard.cpp`, `test_plr_wizard_overlay.cpp`, `test_mock_plr.cpp` and the
+`test_plr_wizard.cpp`, `test_plr_wizard_overlay.cpp` and the
 plugin cases in `test_plr_offer_preparing.cpp` (tag `[plr]`).
 
 Backend precedence in `plr_select_backend()`: SNAPMAKER first, then GENERIC for

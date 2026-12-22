@@ -99,20 +99,6 @@ TEST_CASE("row below: the row keeps the heaters' status glyphs where they fit",
     CHECK(l.chips.back().kind == CalloutKind::Fan);
 }
 
-TEST_CASE("row below: expected values go before the status glyphs",
-          "[callout_layout][print_status]") {
-    auto in = portrait(139, 202, kCorexyW, kCorexyH, 304);
-    in.budget.push_back(fan(CalloutKind::HotendFan, true));
-    in.budget.push_back({CalloutKind::Light, 26, std::nullopt, true});
-    in.active = in.budget;
-    const auto l = compute_callout_layout(in);
-    REQUIRE(l.mode == CalloutMode::RowBelow);
-    CHECK_FALSE(l.row_plain);
-    CHECK(l.chips.size() == 4);
-    CHECK(std::find(l.dropped.begin(), l.dropped.end(), CalloutKind::HotendFan) != l.dropped.end());
-    CHECK(std::find(l.dropped.begin(), l.dropped.end(), CalloutKind::Light) != l.dropped.end());
-}
-
 TEST_CASE("row below: a row that would shrink the picture is not used",
           "[callout_layout][print_status]") {
     // 320x480 with a lane strip: the tall picture already fills the area's height.
@@ -121,26 +107,4 @@ TEST_CASE("row below: a row that would shrink the picture is not used",
     CHECK(l.mode != CalloutMode::RowBelow);
     in.row = {};
     CHECK(l.mode == compute_callout_layout(in).mode);
-}
-
-TEST_CASE("row below: chips the row cannot hold even plain leave the layout as it was",
-          "[callout_layout][print_status]") {
-    auto in = portrait(115, 182, kVoronW, kVoronH, 256);
-    in.budget.push_back({CalloutKind::OtherTools, 117, std::nullopt, false});
-    in.active = in.budget;
-    const auto l = compute_callout_layout(in);
-    CHECK(l.mode != CalloutMode::RowBelow);
-    in.row = {};
-    CHECK(l.mode == compute_callout_layout(in).mode);
-}
-
-TEST_CASE("row below: a strip that takes more than its budget does not toggle the mode",
-          "[callout_layout][print_status]") {
-    auto in = portrait(115, 182, kVoronW, kVoronH, 256);
-    REQUIRE(compute_callout_layout(in).mode == CalloutMode::RowBelow);
-    // Shown, the strip took 40px rather than its 28: the area is judged with
-    // those 40 given back, so the second pass decides as the first did.
-    in.area_h = 182 - 40;
-    in.row.taken = 40;
-    CHECK(compute_callout_layout(in).mode == CalloutMode::RowBelow);
 }

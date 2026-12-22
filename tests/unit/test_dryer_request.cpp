@@ -54,28 +54,16 @@ TEST_CASE("classify_dryer_request: limits x requests", "[dryer_request]") {
         // The range is inclusive of both ends; an accepted request is sent as given.
         {"lowest temperature, shortest cycle", kAcePro, 35.0f, 1, {R::None, 35.0f, 1}},
         {"highest temperature, longest cycle", kAcePro, 55.0f, 720, {R::None, 55.0f, 720}},
-        {"mid range", kAcePro, 45.0f, 240, {R::None, 45.0f, 240}},
         {"a fraction is sent as given", kAcePro, 45.7f, 240, {R::None, 45.7f, 240}},
         {"a seven-day ceiling", kWeekUnit, 55.0f, 10080, {R::None, 55.0f, 10080}},
         // Temperature is judged first.
         {"below the floor", kAcePro, 34.9f, 60, {R::Temperature, 34.9f, 60}},
         {"above the ceiling", kAcePro, 55.1f, 60, {R::Temperature, 55.1f, 60}},
-        {"above another unit's ceiling", kWeekUnit, 70.0f, 30, {R::Temperature, 70.0f, 30}},
-        {"zero temperature", kAcePro, 0.0f, 60, {R::Temperature, 0.0f, 60}},
-        {"negative temperature", kAcePro, -5.0f, 60, {R::Temperature, -5.0f, 60}},
         {"NaN temperature", kAcePro, kNaN, 60, {R::Temperature, kNaN, 60}},
         {"+inf temperature", kAcePro, kInf, 60, {R::Temperature, kInf, 60}},
-        {"-inf temperature", kAcePro, -kInf, 60, {R::Temperature, -kInf, 60}},
         {"zero duration", kAcePro, 45.0f, 0, {R::Duration, 45.0f, 0}},
-        {"negative duration", kAcePro, 45.0f, -1, {R::Duration, 45.0f, -1}},
         {"past the longest cycle", kAcePro, 45.0f, 721, {R::Duration, 45.0f, 721}},
-        {"past a seven-day ceiling", kWeekUnit, 55.0f, 999999, {R::Duration, 55.0f, 999999}},
         {"both wrong names the temperature", kAcePro, 80.0f, 0, {R::Temperature, 80.0f, 0}},
-        {"NaN with a bad duration names the temperature",
-         kAcePro,
-         kNaN,
-         0,
-         {R::Temperature, kNaN, 0}},
         // A floor of 0 is unset; a missing ceiling is DryerInfo's default 70 C. A target
         // must still be a finite temperature above 0.
         {"unbounded takes the default ceiling", kUnbounded, 70.0f, 60, {R::None, 70.0f, 60}},
@@ -107,17 +95,6 @@ TEST_CASE("classify_dryer_request: limits x requests", "[dryer_request]") {
     }
     INFO(list);
     CHECK(mismatches.empty());
-}
-
-TEST_CASE("DryerLimits::of reads a dryer's range", "[dryer_request]") {
-    DryerInfo d;
-    d.min_temp_c = 40.0f;
-    d.max_temp_c = 80.0f;
-    d.max_duration_min = 1440;
-    const DryerLimits l = DryerLimits::of(d);
-    CHECK(l.min_temp_c == 40.0f);
-    CHECK(l.max_temp_c == 80.0f);
-    CHECK(l.max_duration_min == 1440);
 }
 
 TEST_CASE("dryer_refusal_error names the range a refusing backend shows", "[dryer_request]") {

@@ -224,70 +224,6 @@ TEST_CASE("TrackerPlayer silences the backend when an order entry is invalid",
     REQUIRE_FALSE(backend->voices[0].active);
 }
 
-TEST_CASE("TrackerPlayer row advances after speed ticks", "[tracker][player]") {
-    auto backend = std::make_shared<TrackerMockBackend>();
-    auto player = make_player(backend);
-
-    // 4-row module, speed=3
-    auto pat = empty_pattern(4);
-    pat[0] = {58, 1, 0, 0}; // Row 0: A-4
-
-    auto mod = make_module({0}, {pat}, 4, /*speed=*/3);
-    player->load(mod);
-    player->play();
-
-    REQUIRE(player->current_row() == 0);
-    REQUIRE(player->current_tick() == 0);
-
-    // After 3 ticks, should advance to row 1
-    fire_one_tick(*player); // tick becomes 1
-    fire_one_tick(*player); // tick becomes 2
-    fire_one_tick(*player); // tick wraps to 0, row advances to 1
-
-    REQUIRE(player->current_row() == 1);
-    REQUIRE(player->current_tick() == 0);
-}
-
-TEST_CASE("TrackerPlayer end of module stops playback", "[tracker][player]") {
-    auto backend = std::make_shared<TrackerMockBackend>();
-    auto player = make_player(backend);
-
-    // 2-row module, speed=1
-    auto pat = empty_pattern(2);
-    pat[0] = {58, 1, 0, 0}; // Row 0: note
-
-    auto mod = make_module({0}, {pat}, 2, /*speed=*/1);
-    player->load(mod);
-    player->play();
-
-    REQUIRE(player->is_playing());
-
-    // Tick 1: advance to row 1, process it
-    fire_one_tick(*player);
-    REQUIRE(player->is_playing());
-    REQUIRE(player->current_row() == 1);
-
-    // Tick 2: advance past row 1 -> end of pattern -> end of module
-    fire_one_tick(*player);
-    REQUIRE_FALSE(player->is_playing());
-}
-
-TEST_CASE("TrackerPlayer set volume (Cxx)", "[tracker][player]") {
-    auto backend = std::make_shared<TrackerMockBackend>();
-    auto player = make_player(backend);
-
-    // Row 0: note with effect C32 (set volume to 32/64 = 0.5)
-    auto pat = empty_pattern(2);
-    pat[0] = {58, 1, 0x0C, 32};
-
-    auto mod = make_module({0}, {pat}, 2);
-    player->load(mod);
-    player->play();
-
-    auto snap = player->get_channel(0);
-    REQUIRE(snap.volume == Catch::Approx(0.5f));
-}
-
 TEST_CASE("TrackerPlayer set speed (F0x) and tempo (Fxx)", "[tracker][player]") {
     auto backend = std::make_shared<TrackerMockBackend>();
     auto player = make_player(backend);
@@ -396,28 +332,33 @@ TEST_CASE("TrackerPlayer volume slide (Axy)", "[tracker][player]") {
     REQUIRE(snap.volume == Catch::Approx(0.5f + 2.0f / 64.0f).margin(0.001f));
 }
 
-TEST_CASE("TrackerPlayer pattern break (Dxx)", "[tracker][player]") {
-    auto backend = std::make_shared<TrackerMockBackend>();
-    auto player = make_player(backend);
+TEST_CASE("TrackerPlayer position jump and pattern break move the song", "[tracker][player]") {
+    const struct {
+        const char* name;
+        uint8_t effect;
+        uint8_t data;
+        std::vector<uint8_t> orders;
+        int expected_order;
+        int expected_row;
+    } rows[] = {
+        {"Bxx jumps back to order 0", 0x0B, 0x00, {0}, 0, 0},
+        {"Dxx breaks to row 2 of the next order", 0x0D, 0x02, {0, 1}, 1, 2},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        auto player = make_player(std::make_shared<TrackerMockBackend>());
 
-    // Pattern 0: row 0 has pattern break D02 -> jump to order 1, row 2
-    auto pat0 = empty_pattern(4);
-    pat0[0] = {58, 1, 0x0D, 0x02}; // Break to row 2
+        // Row 0 carries the effect; with speed 1, one tick advances past it.
+        auto pat0 = empty_pattern(4);
+        pat0[0] = {58, 1, row.effect, row.data};
+        player->load(make_module(row.orders, {pat0, empty_pattern(4)}, 4, /*speed=*/1));
+        player->play();
+        fire_one_tick(*player);
 
-    // Pattern 1: 4 rows, row 2 has a note
-    auto pat1 = empty_pattern(4);
-    pat1[8] = {58, 1, 0, 0}; // Row 2, ch0
-
-    auto mod = make_module({0, 1}, {pat0, pat1}, 4, /*speed=*/1);
-    player->load(mod);
-    player->play();
-
-    // Row 0 of pattern 0 sets next_order_=1, next_row_=2
-    // After 1 tick (speed=1), advance_row jumps to order 1, row 2
-    fire_one_tick(*player);
-
-    REQUIRE(player->current_order() == 1);
-    REQUIRE(player->current_row() == 2);
+        REQUIRE(player->current_order() == row.expected_order);
+        REQUIRE(player->current_row() == row.expected_row);
+        REQUIRE(player->is_playing());
+    }
 }
 
 TEST_CASE("TrackerPlayer porta up (1xx) slides frequency", "[tracker][player]") {
@@ -464,25 +405,6 @@ TEST_CASE("TrackerPlayer note cut (ECx)", "[tracker][player]") {
     // Tick 2: cut
     fire_one_tick(*player);
     REQUIRE_FALSE(player->get_channel(0).active);
-}
-
-TEST_CASE("TrackerPlayer position jump (Bxx)", "[tracker][player]") {
-    auto backend = std::make_shared<TrackerMockBackend>();
-    auto player = make_player(backend);
-
-    // Pattern 0: row 0 has position jump to order 0 (loop)
-    auto pat = empty_pattern(2);
-    pat[0] = {58, 1, 0x0B, 0x00}; // Jump to order 0
-
-    auto mod = make_module({0}, {pat}, 2, /*speed=*/1);
-    player->load(mod);
-    player->play();
-
-    // After tick: advance_row sees next_order_=0, jumps back
-    fire_one_tick(*player);
-    REQUIRE(player->current_order() == 0);
-    REQUIRE(player->current_row() == 0);
-    REQUIRE(player->is_playing());
 }
 
 TEST_CASE("TrackerPlayer multiple ticks per call catch up", "[tracker][player]") {

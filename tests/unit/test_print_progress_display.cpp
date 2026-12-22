@@ -1,10 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// print_progress_display / print_progress_text are the pair the print-status
-// bar and its percentage label bind to. They are written by a single call, so
-// the two can never show different numbers — the defect this pins is a bar at
-// 0% sitting under the text "100%" the instant a print finishes.
+// print_progress_display / print_progress_text are the pair the print-status bar and its
+// percentage label bind to; the two must never show different numbers.
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
@@ -45,36 +43,24 @@ struct ProgressFixture : public HelixTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(ProgressFixture, "progress display tracks progress during a print",
+TEST_CASE_METHOD(ProgressFixture, "progress display follows a print and holds 100% after it",
                  "[print_status][progress]") {
+    auto check = [this](int pct) {
+        CHECK(display_pct(ps) == pct);
+        CHECK(display_text(ps) == std::to_string(pct) + "%");
+    };
     push_status(ps, "printing", 0.47);
-
-    REQUIRE(display_pct(ps) == 47);
-    REQUIRE(display_text(ps) == "47%");
-}
-
-TEST_CASE_METHOD(ProgressFixture, "progress display pins 100% on completion",
-                 "[print_status][progress]") {
+    check(47);
     push_status(ps, "printing", 0.98);
     push_status(ps, "complete", 0.98);
-
-    // A print that ended is 100% even though the last sample was 98%.
-    REQUIRE(display_pct(ps) == 100);
-    REQUIRE(display_text(ps) == "100%");
-}
-
-TEST_CASE_METHOD(ProgressFixture, "bar and text agree through the standby that follows a print",
-                 "[print_status][progress]") {
-    push_status(ps, "printing", 0.98);
-    push_status(ps, "complete", 0.98);
-
-    // Moonraker zeroes virtual_sdcard.progress in the same batch as STANDBY.
-    // The raw subject follows it down; the display pair must not.
+    check(100);
+    // Moonraker zeroes the file progress with STANDBY. The raw subject follows it, which the
+    // time-estimate seeding relies on; the display pair does not.
     push_status(ps, "standby", 0.0);
-
-    REQUIRE(lv_subject_get_int(ps.print_state().get_print_progress_subject()) == 0);
-    REQUIRE(display_pct(ps) == 100);
-    REQUIRE(display_text(ps) == "100%");
+    check(100);
+    CHECK(lv_subject_get_int(ps.print_state().get_print_progress_subject()) == 0);
+    push_status(ps, "printing", 0.05);
+    check(5);
 }
 
 TEST_CASE_METHOD(ProgressFixture, "cancelled print holds its progress rather than jumping to 100",
@@ -85,28 +71,4 @@ TEST_CASE_METHOD(ProgressFixture, "cancelled print holds its progress rather tha
 
     REQUIRE(display_pct(ps) == 32);
     REQUIRE(display_text(ps) == "32%");
-}
-
-TEST_CASE_METHOD(ProgressFixture, "a new print releases the frozen progress",
-                 "[print_status][progress]") {
-    push_status(ps, "printing", 0.98);
-    push_status(ps, "complete", 0.98);
-    push_status(ps, "standby", 0.0);
-    REQUIRE(display_pct(ps) == 100);
-
-    push_status(ps, "printing", 0.05);
-
-    REQUIRE(display_pct(ps) == 5);
-    REQUIRE(display_text(ps) == "5%");
-}
-
-TEST_CASE_METHOD(ProgressFixture, "the raw progress subject stays zero before a print",
-                 "[print_status][progress]") {
-    // Time-estimate seeding keys off print_progress being 0, so the freeze must
-    // not leak into the raw subject.
-    push_status(ps, "printing", 0.98);
-    push_status(ps, "complete", 0.98);
-    push_status(ps, "standby", 0.0);
-
-    REQUIRE(lv_subject_get_int(ps.print_state().get_print_progress_subject()) == 0);
 }

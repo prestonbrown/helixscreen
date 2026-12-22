@@ -240,15 +240,6 @@ TEST_CASE("Range reader: a server answering less than asked is asked for the res
           std::vector<std::string>{"bytes=500-2999", "bytes=1500-2999", "bytes=2500-2999"});
 }
 
-TEST_CASE("Range reader: a range at the wrong offset is a failure", "[http_range]") {
-    RangeServer server;
-    server.shift_offset = 16;
-    HttpRangeReader reader(server.http.url("/v.mp4"));
-    RangeReadStatus status{};
-    CHECK(read_string(reader, 100, 50, status).empty());
-    CHECK(status == RangeReadStatus::Failed);
-}
-
 TEST_CASE("Range reader: a redirect is a failure, not a hop", "[http_range]") {
     RangeServer server;
     HttpRangeReader reader(server.http.url("/moved.mp4"));

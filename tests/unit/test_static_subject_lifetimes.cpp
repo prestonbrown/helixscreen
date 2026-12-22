@@ -57,27 +57,17 @@ bool survives_switch(const char* name) {
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Subjects registered with the XML components outlive a printer switch",
-                 "[subjects][shutdown]") {
-    // The fixture runs helix::register_xml_components(), which registers both.
-    CHECK(survives_switch("XmlSubjects"));
-
-    helix::ui::ensure_color_picker_view_subjects();
-    CHECK(survives_switch("ColorPickerView"));
-    // Not run either: the picker's grid selection still resolves by name.
-    CHECK(lv_xml_get_subject(nullptr, "color_picker_cell_selected") != nullptr);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "AMS sidebar gating subjects and per-widget cleanups outlive a printer switch",
+                 "Subjects and cleanups registered once per process outlive a printer switch",
                  "[ams][sidebar][subjects][shutdown]") {
-    // Created by the AMS panels' process-once registration, which a switch
-    // never re-runs.
+    // The fixture runs helix::register_xml_components(); the AMS panels' process-once
+    // registration creates the rest. A switch re-runs neither.
+    helix::ui::ensure_color_picker_view_subjects();
     helix::ui::AmsOperationSidebar::register_callbacks_static();
     ui_ams_slot_register(); // registers ams_lane_spool too
     ui_ams_lane_bar_register();
-    for (const char* name : {"AmsSidebarButtonGatingReset", "AmsSidebarButtonGating",
-                             "AmsSlotWidgets", "AmsLaneSpoolWidgets", "AmsLaneBarWidgets"}) {
+    for (const char* name :
+         {"XmlSubjects", "ColorPickerView", "AmsSidebarButtonGatingReset", "AmsSidebarButtonGating",
+          "AmsSlotWidgets", "AmsLaneSpoolWidgets", "AmsLaneBarWidgets"}) {
         CAPTURE(name);
         CHECK(survives_switch(name));
     }
@@ -87,7 +77,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
           "ams_sidebar_unload_hidden", "ams_sidebar_unload_picks", "ams_sidebar_mount_hidden",
           "ams_sidebar_mount_disabled", "ams_sidebar_park_hidden", "ams_sidebar_park_disabled",
           "ams_sidebar_action_reason", "ams_sidebar_action_reason_shown",
-          "ams_sidebar_supports_reset"}) {
+          "ams_sidebar_supports_reset", "color_picker_cell_selected"}) {
         CAPTURE(subject);
         CHECK(lv_xml_get_subject(nullptr, subject) != nullptr);
     }

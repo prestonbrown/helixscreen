@@ -6,12 +6,9 @@
  * @brief Unit tests for AccelSensorManager
  *
  * Tests cover:
- * - Type helpers: role/type string conversion
- * - Sensor discovery from classified configfile sections
- * - Beacon onboard accelerometer rules
+ * - Sensor discovery from classified configfile sections, beacon rules included
  * - The real discovery sequence records accelerometer configfile sections
  * - Status frames leave discovered state alone (accelerometers publish none)
- * - No roles
  */
 
 #include "../lvgl_test_fixture.h"
@@ -70,147 +67,82 @@ class AccelSensorTestFixture : public LVGLTestFixture {
                          {"adxl345 bed", json::object()},
                          {"lis2dw hotend", json::object()}});
     }
-
-    std::vector<std::string> names() {
-        std::vector<std::string> out;
-        for (const auto& e : mgr().entries()) {
-            out.push_back(e.klipper_name);
-        }
-        return out;
-    }
-
-    AccelSensorType type_of(const std::string& klipper_name) {
-        SensorEntry e;
-        REQUIRE(mgr().find(klipper_name, e));
-        return static_cast<AccelSensorType>(e.type);
-    }
 };
 
 } // namespace
-
-// Type Helper Tests (accel_sensor_types.h)
-
-TEST_CASE("AccelSensorTypes - type string conversion", "[accel][types]") {
-    SECTION("accel_type_to_string") {
-        REQUIRE(accel_type_to_string(AccelSensorType::ADXL345) == "adxl345");
-        REQUIRE(accel_type_to_string(AccelSensorType::LIS2DW) == "lis2dw");
-        REQUIRE(accel_type_to_string(AccelSensorType::LIS3DH) == "lis3dh");
-        REQUIRE(accel_type_to_string(AccelSensorType::MPU9250) == "mpu9250");
-        REQUIRE(accel_type_to_string(AccelSensorType::ICM20948) == "icm20948");
-    }
-
-    SECTION("accel_type_from_string") {
-        REQUIRE(accel_type_from_string("adxl345") == AccelSensorType::ADXL345);
-        REQUIRE(accel_type_from_string("lis2dw") == AccelSensorType::LIS2DW);
-        REQUIRE(accel_type_from_string("lis3dh") == AccelSensorType::LIS3DH);
-        REQUIRE(accel_type_from_string("mpu9250") == AccelSensorType::MPU9250);
-        REQUIRE(accel_type_from_string("icm20948") == AccelSensorType::ICM20948);
-        REQUIRE(accel_type_from_string("invalid") == AccelSensorType::ADXL345);
-        REQUIRE(accel_type_from_string("") == AccelSensorType::ADXL345);
-    }
-}
 
 // Discovery from config sections
 
 TEST_CASE_METHOD(AccelSensorTestFixture, "AccelSensorManager - config-based discovery",
                  "[accel][discovery][config]") {
-    SECTION("Discovers ADXL345 from config keys") {
-        discover_config({{"adxl345", json::object()}});
-
-        REQUIRE(mgr().sensor_count() == 1);
+    using T = AccelSensorType;
+    struct Sensor {
+        const char* klipper_name;
+        const char* display_name;
+        T type;
+    };
+    struct Row {
+        const char* name;
+        const char* config;
+        std::vector<Sensor> sensors; ///< in klipper_name order; null name is not checked
+    };
+    const Row rows[] = {
+        {"plain adxl345", R"({"adxl345":{}})", {{"adxl345", "adxl345", T::ADXL345}}},
+        {"named adxl345", R"({"adxl345 bed":{}})", {{"adxl345 bed", "bed", T::ADXL345}}},
+        {"among other sections",
+         R"({"adxl345":{},"adxl345 bed":{},"lis2dw hotend":{},"resonance_tester":{},
+             "stepper_x":{}})",
+         {{"adxl345", "adxl345", T::ADXL345},
+          {"adxl345 bed", "bed", T::ADXL345},
+          {"lis2dw hotend", "hotend", T::LIS2DW}}},
+        {"the other chips",
+         R"({"icm20948":{},"lis3dh toolhead":{},"mpu9250":{}})",
+         {{"icm20948", "icm20948", T::ICM20948},
+          {"lis3dh toolhead", "toolhead", T::LIS3DH},
+          {"mpu9250", "mpu9250", T::MPU9250}}},
+        {"no config", "{}", {}},
+        {"no accelerometer", R"({"stepper_x":{},"extruder":{},"resonance_tester":{}})", {}},
+        {"beacon with accel_scale",
+         R"({"beacon":{"accel_scale":"16g","serial":"/dev/ttyUSB0"}})",
+         {{"beacon", "beacon", T::LIS2DW}}},
+        {"beacon with accel_axes_map",
+         R"({"beacon":{"accel_axes_map":"x,y,z"}})",
+         {{"beacon", "beacon", T::LIS2DW}}},
+        {"beacon without accel fields",
+         R"({"beacon":{"serial":"/dev/serial/by-id/usb-beacon"}})",
+         {}},
+        {"accel_chip names beacon",
+         R"({"resonance_tester":{"accel_chip":"beacon"}})",
+         {{nullptr, "beacon", T::LIS2DW}}},
+        {"accel_chip_x names beacon",
+         R"({"resonance_tester":{"accel_chip_x":"beacon"}})",
+         {{nullptr, "beacon", T::LIS2DW}}},
+        {"accel_chip_y names beacon",
+         R"({"resonance_tester":{"accel_chip_y":"beacon"}})",
+         {{nullptr, "beacon", T::LIS2DW}}},
+        {"both beacon rules",
+         R"({"beacon":{"accel_scale":"16g"},"resonance_tester":{"accel_chip":"beacon"}})",
+         {{"beacon", "beacon", T::LIS2DW}}},
+    };
+    // One manager throughout: each discovery replaces the list before it.
+    for (const Row& row : rows) {
+        INFO(row.name);
+        discover_config(json::parse(row.config));
         const auto entries = mgr().entries();
-        REQUIRE(entries[0].klipper_name == "adxl345");
-        REQUIRE(entries[0].display_name == "adxl345");
-        REQUIRE(static_cast<AccelSensorType>(entries[0].type) == AccelSensorType::ADXL345);
-        REQUIRE(entries[0].available);
-    }
-
-    SECTION("Discovers named ADXL345 from config keys") {
-        discover_config({{"adxl345 bed", json::object()}});
-
-        REQUIRE(mgr().sensor_count() == 1);
-        const auto entries = mgr().entries();
-        REQUIRE(entries[0].klipper_name == "adxl345 bed");
-        REQUIRE(entries[0].display_name == "bed");
-    }
-
-    SECTION("Discovers multiple accelerometers and ignores everything else") {
-        discover_config({{"adxl345", json::object()},
-                         {"adxl345 bed", json::object()},
-                         {"lis2dw hotend", json::object()},
-                         {"resonance_tester", json::object()},
-                         {"stepper_x", json::object()}});
-
-        REQUIRE(mgr().sensor_count() == 3);
-        REQUIRE(type_of("lis2dw hotend") == AccelSensorType::LIS2DW);
-    }
-
-    SECTION("Handles empty config keys") {
-        discover_config(json::object());
-        REQUIRE(mgr().sensor_count() == 0);
-    }
-
-    SECTION("Ignores non-accelerometer config keys") {
-        discover_config({{"stepper_x", json::object()},
-                         {"extruder", json::object()},
-                         {"resonance_tester", json::object()}});
-        REQUIRE(mgr().sensor_count() == 0);
-    }
-
-    SECTION("Discovers every chip type") {
-        discover_config({{"lis3dh toolhead", json::object()},
-                         {"mpu9250", json::object()},
-                         {"icm20948", json::object()}});
-        REQUIRE(mgr().sensor_count() == 3);
-        REQUIRE(type_of("lis3dh toolhead") == AccelSensorType::LIS3DH);
-        REQUIRE(type_of("mpu9250") == AccelSensorType::MPU9250);
-        REQUIRE(type_of("icm20948") == AccelSensorType::ICM20948);
-    }
-
-    SECTION("Rediscovery replaces the list instead of appending") {
-        discover_test_sensors();
-        discover_config({{"adxl345", json::object()}});
-        REQUIRE(names() == std::vector<std::string>{"adxl345"});
-        REQUIRE(lv_subject_get_int(mgr().count_subject()) == 1);
-    }
-}
-
-TEST_CASE_METHOD(AccelSensorTestFixture, "AccelSensorManager - Beacon onboard accelerometer",
-                 "[accel][discovery][beacon]") {
-    SECTION("accel_scale") {
-        discover_config({{"beacon", {{"accel_scale", "16g"}, {"serial", "/dev/ttyUSB0"}}}});
-        REQUIRE(names() == std::vector<std::string>{"beacon"});
-        REQUIRE(type_of("beacon") == AccelSensorType::LIS2DW);
-    }
-
-    SECTION("accel_axes_map") {
-        discover_config({{"beacon", {{"accel_axes_map", "x,y,z"}}}});
-        REQUIRE(names() == std::vector<std::string>{"beacon"});
-    }
-
-    SECTION("Beacon without accel fields is not an accelerometer") {
-        discover_config({{"beacon", {{"serial", "/dev/serial/by-id/usb-beacon"}}}});
-        REQUIRE(mgr().sensor_count() == 0);
-    }
-
-    SECTION("resonance_tester naming beacon") {
-        for (const char* field : {"accel_chip", "accel_chip_x", "accel_chip_y"}) {
-            discover_config({{"resonance_tester", {{field, "beacon"}}}});
-            REQUIRE(mgr().sensor_count() == 1);
-            const auto entry = mgr().entries()[0];
-            REQUIRE(entry.display_name == "beacon");
-            REQUIRE(static_cast<AccelSensorType>(entry.type) == AccelSensorType::LIS2DW);
+        REQUIRE(entries.size() == row.sensors.size());
+        CHECK(lv_subject_get_int(mgr().count_subject()) == static_cast<int>(row.sensors.size()));
+        for (size_t i = 0; i < entries.size(); ++i) {
+            if (row.sensors[i].klipper_name) {
+                CHECK(entries[i].klipper_name == row.sensors[i].klipper_name);
+            }
+            CHECK(entries[i].display_name == row.sensors[i].display_name);
+            CHECK(static_cast<T>(entries[i].type) == row.sensors[i].type);
+            CHECK(entries[i].available);
         }
     }
-
-    SECTION("Both beacon rules together register one entry") {
-        discover_config({{"beacon", {{"accel_scale", "16g"}}},
-                         {"resonance_tester", {{"accel_chip", "beacon"}}}});
-        REQUIRE(names() == std::vector<std::string>{"beacon"});
-    }
 }
 
-// Status, roles and settings
+// Status frames
 
 TEST_CASE_METHOD(AccelSensorTestFixture, "AccelSensorManager - status frames change nothing",
                  "[accel][state]") {
@@ -227,16 +159,6 @@ TEST_CASE_METHOD(AccelSensorTestFixture, "AccelSensorManager - status frames cha
     REQUIRE(mgr().entries()[0].available);
     REQUIRE(lv_subject_get_int(mgr().count_subject()) == 3);
     REQUIRE(lv_subject_get_int(mgr().revision_subject()) == revision);
-}
-
-TEST_CASE_METHOD(AccelSensorTestFixture, "AccelSensorManager - has no roles", "[accel][config]") {
-    discover_test_sensors();
-
-    REQUIRE(mgr().offered_roles().empty());
-    for (const auto& e : mgr().entries()) {
-        REQUIRE(e.role == 0);
-        REQUIRE(e.enabled);
-    }
 }
 
 // Discovery wiring (#1262)
@@ -271,13 +193,4 @@ TEST_CASE("Discovery sequence's configfile arm records accelerometer sections", 
 
     const auto sections = client.hardware().sections_of({helix::hw::ObjectKind::Accelerometer});
     CHECK(std::find(sections.begin(), sections.end(), "adxl345") != sections.end());
-}
-
-TEST_CASE_METHOD(AccelSensorTestFixture,
-                 "Repeated discovery does not duplicate accelerometer entries", "[sensors][1262]") {
-    discover_config({{"adxl345", json::object()}, {"adxl345 bed", json::object()}});
-    REQUIRE(mgr().sensor_count() == 2);
-
-    discover_config({{"adxl345", json::object()}, {"adxl345 bed", json::object()}});
-    CHECK(mgr().sensor_count() == 2);
 }

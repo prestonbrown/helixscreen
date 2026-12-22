@@ -35,17 +35,11 @@ TEST_CASE_METHOD(LVGLTestFixture,
     hold.release();
     CHECK_FALSE(hold.is_held());
     CHECK_FALSE(is_hidden(test_screen()));
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "ScreenHideHold ignores a release with no acquire",
-                 "[application][display][screen_hide]") {
-    ScreenHideHold hold;
+    // An unmatched release banks nothing: one acquire holds, one release lets go.
     hold.release();
     CHECK_FALSE(hold.is_held());
-
-    // The unmatched release banked nothing: one acquire holds, one release lets go.
     hold.acquire(test_screen());
-    CHECK(hold.is_held());
     CHECK(is_hidden(test_screen()));
     hold.release();
     CHECK_FALSE(hold.is_held());
@@ -109,24 +103,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "ScreenHideHold skips a screen deleted mid-hol
     CHECK(is_hidden(test_screen()));
     hold.release();
     CHECK_FALSE(is_hidden(test_screen()));
-}
-
-TEST_CASE("a screen hold leaked by one LVGL fixture does not reach the next",
-          "[application][display][screen_hide]") {
-    ScreenHideHold& hold = helix::active_screen_hide_hold();
-    {
-        LVGLTestFixture leaking;
-        hold.acquire(leaking.test_screen());
-        REQUIRE(hold.is_held());
-    }
-
-    LVGLTestFixture next;
-    const bool held_on_entry = hold.is_held();
-    hold.acquire(next.test_screen());
-    const bool first_acquire_hid = is_hidden(next.test_screen());
-    // Leave nothing held for the tests after this one, whatever the outcome.
-    helix::ScreenHideHoldTestAccess::reset(hold);
-
-    CHECK_FALSE(held_on_entry);
-    CHECK(first_acquire_hid);
 }

@@ -169,18 +169,6 @@ class PickStartFixture : private helix::PrintSelectGlobalStateReset,
 
 } // namespace
 
-TEST_CASE_METHOD(PickStartFixture, "Picks are sent only after Moonraker confirms the start",
-                 "[print_select][pre_start_exclude][start]") {
-    detail->toggle_exclude_pick("Cube_id_1");
-    auto& controller = start_held(/*navigate=*/false);
-    CHECK(PrintStartControllerTestAccess::exclude_picks(controller).empty()); // consumed
-    CHECK(exclusions().empty()); // nothing before Moonraker answers
-
-    held_start(json{{"result", "ok"}});
-    drain();
-    CHECK(exclusions() == std::vector<std::string>{"EXCLUDE_OBJECT NAME=Cube_id_1"});
-}
-
 TEST_CASE_METHOD(PickStartFixture,
                  "Opening another file while the start is in flight keeps the started file's picks",
                  "[print_select][pre_start_exclude][start]") {
@@ -231,8 +219,10 @@ TEST_CASE_METHOD(PickStartFixture, "A failed start comes back to details with th
 TEST_CASE_METHOD(PickStartFixture, "A confirmed start spends the picks and releases the hold",
                  "[print_select][pre_start_exclude][start]") {
     detail->toggle_exclude_pick("Cube_id_1");
-    start_held(/*navigate=*/true);
+    auto& controller = start_held(/*navigate=*/true);
     REQUIRE(detail->picks_held_for_start());
+    CHECK(PrintStartControllerTestAccess::exclude_picks(controller).empty()); // consumed
+    CHECK(exclusions().empty()); // nothing before Moonraker answers
 
     held_start(json{{"result", "ok"}});
     drain();

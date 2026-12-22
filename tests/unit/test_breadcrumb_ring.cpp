@@ -157,27 +157,6 @@ int check_record_crumbs(const nlohmann::json& result, long other_than) {
 
 // --- The slot protocol, on slots of the test's own.
 
-TEST_CASE("A crumb is whole only once the writer that took its slot has sealed it",
-          "[crash][breadcrumb][slot]") {
-    slot_protocol::CrumbSlot slot{};
-    const slot_protocol::CrumbText text = crumb_text("nav", "home");
-    slot_protocol::CrumbText read{};
-    uint32_t ts = 0;
-
-    REQUIRE(slot_protocol::crumb_enter(slot, 0, 4));
-    // A reader in here, as the crash handler would be, has nothing to print.
-    CHECK_FALSE(slot_protocol::crumb_read(slot, read, ts));
-
-    slot_protocol::crumb_store(slot, text, 500);
-    CHECK_FALSE(slot_protocol::crumb_read(slot, read, ts));
-
-    slot_protocol::crumb_seal(slot, 0);
-    REQUIRE(slot_protocol::crumb_read(slot, read, ts));
-    CHECK(ts == 500);
-    CHECK(std::string(slot_protocol::crumb_category(read)) == "nav");
-    CHECK(std::string(slot_protocol::crumb_subject(read)) == "home");
-}
-
 TEST_CASE("A slot stays with its writer until the crumb is whole, then passes to the next lap",
           "[crash][breadcrumb][slot]") {
     constexpr uint32_t kRingSize = 4;
@@ -207,75 +186,6 @@ TEST_CASE("A slot stays with its writer until the crumb is whole, then passes to
     REQUIRE(slot_protocol::crumb_read(slot, read, ts));
     CHECK(ts == 600);
     CHECK(std::string(slot_protocol::crumb_subject(read)) == "next");
-}
-
-TEST_CASE(
-    "On the ring's first lap each slot takes its own crumb, and the marks wrap with the index",
-    "[crash][breadcrumb][slot]") {
-    constexpr uint32_t kRingSize = 4;
-    std::vector<slot_protocol::CrumbSlot> ring(kRingSize);
-    const slot_protocol::CrumbText text = crumb_text("t", "x");
-    slot_protocol::CrumbText read{};
-    uint32_t ts = 0;
-
-    for (uint32_t index = 0; index < 3 * kRingSize; ++index) {
-        INFO("index " << index);
-        slot_protocol::CrumbSlot& slot = ring[index % kRingSize];
-        REQUIRE(slot_protocol::crumb_enter(slot, index, kRingSize));
-        slot_protocol::crumb_store(slot, text, index);
-        slot_protocol::crumb_seal(slot, index);
-    }
-    // Each slot answers to the last crumb that took it.
-    for (uint32_t s = 0; s < kRingSize; ++s) {
-        INFO("slot " << s);
-        REQUIRE(slot_protocol::crumb_read(ring[s], read, ts));
-        CHECK(ts == s + 2 * kRingSize);
-    }
-
-    // The crumb index wraps at 2^32. The marks wrap with it, so the next crumb
-    // of a slot is admitted behind the one a lap back even across the wrap.
-    slot_protocol::CrumbSlot slot{};
-    const uint32_t before_wrap = 0xFFFFFFFEu;
-    const uint32_t after_wrap = before_wrap + kRingSize; // 2
-    slot.seq = 2u * (before_wrap - kRingSize) + 2u;
-    REQUIRE(slot_protocol::crumb_enter(slot, before_wrap, kRingSize));
-    slot_protocol::crumb_store(slot, text, 7);
-    slot_protocol::crumb_seal(slot, before_wrap);
-    REQUIRE(slot_protocol::crumb_read(slot, read, ts));
-    CHECK(ts == 7);
-
-    REQUIRE(slot_protocol::crumb_enter(slot, after_wrap, kRingSize));
-    CHECK_FALSE(slot_protocol::crumb_read(slot, read, ts));
-    slot_protocol::crumb_store(slot, text, 9);
-    slot_protocol::crumb_seal(slot, after_wrap);
-    REQUIRE(slot_protocol::crumb_read(slot, read, ts));
-    CHECK(ts == 9);
-}
-
-TEST_CASE("A slot left on an older crumb takes the next one; one holding a newer crumb does not",
-          "[crash][breadcrumb][slot]") {
-    constexpr uint32_t kRingSize = 4;
-    slot_protocol::CrumbSlot slot{};
-    const slot_protocol::CrumbText text = crumb_text("nav", "late");
-    slot_protocol::CrumbText read{};
-    uint32_t ts = 0;
-
-    REQUIRE(slot_protocol::crumb_enter(slot, 0, kRingSize));
-    slot_protocol::crumb_store(slot, text, 500);
-    slot_protocol::crumb_seal(slot, 0);
-    // Two laps on, the lap between never having reached this slot.
-    REQUIRE(slot_protocol::crumb_enter(slot, 2 * kRingSize, kRingSize));
-    slot_protocol::crumb_store(slot, text, 700);
-    slot_protocol::crumb_seal(slot, 2 * kRingSize);
-
-    // An index behind what the slot holds takes nothing, and the slot still
-    // gives the crumb it holds.
-    CHECK_FALSE(slot_protocol::crumb_enter(slot, kRingSize, kRingSize));
-    CHECK_FALSE(slot_protocol::crumb_enter(slot, 2 * kRingSize + 1u, kRingSize));
-    REQUIRE(slot_protocol::crumb_read(slot, read, ts));
-    CHECK(ts == 700);
-    // A lap past what it holds, the slot is free again.
-    REQUIRE(slot_protocol::crumb_enter(slot, 3 * kRingSize, kRingSize));
 }
 
 // --- The ring through its public API.

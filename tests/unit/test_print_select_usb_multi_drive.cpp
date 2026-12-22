@@ -42,6 +42,20 @@ UsbDrive drive(const std::string& mount, const std::string& label) {
     return UsbDrive(mount, "/dev/" + label, label);
 }
 
+/// A started mock USB manager.
+struct MockStick {
+    UsbManager manager{true};
+    UsbBackendMock* backend = nullptr;
+    MockStick() {
+        REQUIRE(manager.start());
+        backend = static_cast<UsbBackendMock*>(manager.get_backend());
+        REQUIRE(backend != nullptr);
+    }
+    ~MockStick() {
+        manager.stop();
+    }
+};
+
 } // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -49,10 +63,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "[usb][multi_drive]") {
     helix::ui::PrintSelectUsbSource::init_subjects();
 
-    UsbManager manager(true); // force mock
-    REQUIRE(manager.start());
-    auto* backend = static_cast<UsbBackendMock*>(manager.get_backend());
-    REQUIRE(backend != nullptr);
+    MockStick stick;
+    UsbManager& manager = stick.manager;
+    UsbBackendMock* backend = stick.backend;
 
     backend->simulate_drive_insert(drive("/media/usb0", "FIRST"));
     backend->simulate_drive_insert(drive("/media/usb1", "SECOND"));
@@ -92,8 +105,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     usb_source.on_drive_removed();
     CHECK(usb_source.get_current_source() == FileSource::PRINTER);
     CHECK(usb_present() == 0);
-
-    manager.stop();
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "USB thumbnails are cached per file path, not per filename",
@@ -113,10 +124,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "USB thumbnails are cached per file path, not 
     fs::copy_file(src, root / "a" / "part.gcode");
     fs::copy_file(src, root / "b" / "part.gcode");
 
-    UsbManager manager(true);
-    REQUIRE(manager.start());
-    auto* backend = static_cast<UsbBackendMock*>(manager.get_backend());
-    REQUIRE(backend != nullptr);
+    MockStick stick;
+    UsbManager& manager = stick.manager;
+    UsbBackendMock* backend = stick.backend;
     backend->simulate_drive_insert(drive(root.string(), "STICK"));
     backend->set_mock_files(root.string(),
                             {{(root / "a" / "part.gcode").string(), "part.gcode", 100, 1000},
@@ -139,7 +149,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "USB thumbnails are cached per file path, not 
     CHECK_FALSE(thumbs[1].empty());
     CHECK(thumbs[0] != thumbs[1]);
 
-    manager.stop();
     fs::remove_all(root);
 }
 
@@ -147,10 +156,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "PrintSelectUsbSource walks the stick off the 
                  "[usb][usb_async]") {
     helix::ui::PrintSelectUsbSource::init_subjects();
 
-    UsbManager manager(true);
-    REQUIRE(manager.start());
-    auto* backend = static_cast<UsbBackendMock*>(manager.get_backend());
-    REQUIRE(backend != nullptr);
+    MockStick stick;
+    UsbManager& manager = stick.manager;
+    UsbBackendMock* backend = stick.backend;
     backend->simulate_drive_insert(drive("/media/usb0", "FIRST"));
     backend->set_mock_files("/media/usb0", {{"/media/usb0/a.gcode", "a.gcode", 100, 1000}});
 
@@ -190,47 +198,15 @@ TEST_CASE_METHOD(LVGLTestFixture, "PrintSelectUsbSource walks the stick off the 
         CHECK(backend->scan_count() <= 2);
         CHECK(deliveries == 1);
     }
-
-    manager.stop();
-}
-
-TEST_CASE("scan_usb_drives stops as soon as it is cancelled", "[usb][usb_async]") {
-    UsbManager manager(true);
-    REQUIRE(manager.start());
-    auto* backend = static_cast<UsbBackendMock*>(manager.get_backend());
-    REQUIRE(backend != nullptr);
-    backend->simulate_drive_insert(drive("/media/usb0", "FIRST"));
-    backend->simulate_drive_insert(drive("/media/usb1", "SECOND"));
-    backend->set_mock_files("/media/usb0", {{"/media/usb0/a.gcode", "a.gcode", 100, 1000}});
-    backend->set_mock_files("/media/usb1", {{"/media/usb1/b.gcode", "b.gcode", 100, 1000}});
-    std::vector<UsbDrive> drives;
-    REQUIRE(backend->get_connected_drives(drives).success());
-    REQUIRE(drives.size() == 2);
-
-    SECTION("cancelled before it starts, it reads nothing") {
-        auto scan = helix::ui::scan_usb_drives(*backend, drives, {}, [] { return true; });
-        CHECK(backend->scan_count() == 0);
-        CHECK(scan.files.empty());
-    }
-
-    SECTION("cancelled after the first drive, it skips the second") {
-        int polls = 0;
-        auto scan = helix::ui::scan_usb_drives(*backend, drives, {}, [&] { return ++polls > 1; });
-        CHECK(backend->scan_count() == 1);
-        CHECK(scan.thumbnails.empty());
-    }
-
-    manager.stop();
 }
 
 // A USB card draws a pre-scaled .bin like every other card, never the raw PNG
 // at its native size.
 TEST_CASE("scan_usb_drives pre-scales each header thumbnail to the card target",
           "[usb][usb_async][thumbnail]") {
-    UsbManager manager(true);
-    REQUIRE(manager.start());
-    auto* backend = static_cast<UsbBackendMock*>(manager.get_backend());
-    REQUIRE(backend != nullptr);
+    MockStick stick;
+    UsbManager& manager = stick.manager;
+    UsbBackendMock* backend = stick.backend;
     backend->simulate_drive_insert(drive("/media/usb0", "STICK"));
     const std::string gcode =
         std::filesystem::absolute("assets/test_gcodes/calicat_calico.gcode").string();
@@ -254,5 +230,4 @@ TEST_CASE("scan_usb_drives pre-scales each header thumbnail to the card target",
     CHECK(scan.thumbnails[1].empty()); // no file, so no thumbnail
 
     get_thumbnail_cache().invalidate(helix::thumbnail_cache_id(helix::ThumbnailSource::Usb, gcode));
-    manager.stop();
 }

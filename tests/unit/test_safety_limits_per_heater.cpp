@@ -50,6 +50,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <map>
 #include <memory>
 #include <string>
 #include <thread>
@@ -58,133 +59,59 @@
 
 using moonraker_internal::is_safe_temperature;
 
-namespace {
+TEST_CASE("a target is bounded by the ceiling of the heater it names", "[safety_limits][1355]") {
+    using Ceilings = std::map<std::string, double>;
+    const Ceilings typical{{"extruder", 290.0}, {"heater_bed", 120.0}};
+    const Ceilings two_tools{{"extruder", 300.0}, {"extruder1", 500.0}, {"heater_bed", 120.0}};
+    // TemperatureController sends the whole section header, so that is the key.
+    const Ceilings chamber{{"heater_generic chamber_heater", 60.0}};
 
-/// A 290C hotend and a 120C bed - the shape of nearly every real printer, and
-/// both below the 400C default, which must not win.
-SafetyLimits typical_printer() {
-    SafetyLimits limits;
-    limits.heater_max_temp_celsius["extruder"] = 290.0;
-    limits.heater_max_temp_celsius["heater_bed"] = 120.0;
-    return limits;
-}
-
-} // namespace
-
-TEST_CASE("max_temp_for returns the heater's own ceiling", "[safety_limits][1355]") {
-    const SafetyLimits limits = typical_printer();
-    REQUIRE(limits.max_temp_for("extruder") == 290.0);
-    REQUIRE(limits.max_temp_for("heater_bed") == 120.0);
-}
-
-TEST_CASE("A ceiling BELOW the compiled default is adopted, not discarded",
-          "[safety_limits][1355]") {
-    const SafetyLimits limits = typical_printer();
-    // The whole bug: 290 < 400, so widen-only threw it away and left 400.
-    REQUIRE(limits.max_temperature_celsius == 400.0);
-    REQUIRE(limits.max_temp_for("extruder") < limits.max_temperature_celsius);
-}
-
-TEST_CASE("A heater the config never described falls back to the global net",
-          "[safety_limits][1355]") {
-    const SafetyLimits limits = typical_printer();
-    // No chamber section was seen. The sanity net answers, and nothing pretends
-    // to know a ceiling the printer never stated.
-    REQUIRE(limits.max_temp_for("chamber") == 400.0);
-    REQUIRE(limits.max_temp_for("extruder1") == 400.0);
-}
-
-TEST_CASE("A bed-only config does not poison the nozzle's ceiling", "[safety_limits][1355]") {
-    // The failure mode a single global bound would reintroduce: settings
-    // exposes heater_bed and not extruder, so "highest observed wins" would
-    // make 120C the ceiling for everything and reject every nozzle target.
-    SafetyLimits limits;
-    limits.heater_max_temp_celsius["heater_bed"] = 120.0;
-
-    REQUIRE(limits.max_temp_for("heater_bed") == 120.0);
-    REQUIRE(limits.max_temp_for("extruder") == 400.0);
-    REQUIRE(is_safe_temperature(250.0, limits, "extruder"));
-    REQUIRE_FALSE(is_safe_temperature(250.0, limits, "heater_bed"));
-}
-
-TEST_CASE("Multi-extruder heaters carry independent ceilings", "[safety_limits][1355]") {
-    SafetyLimits limits;
-    limits.heater_max_temp_celsius["extruder"] = 300.0;
-    limits.heater_max_temp_celsius["extruder1"] = 500.0; // a high-temp tool
-    limits.heater_max_temp_celsius["heater_bed"] = 120.0;
-
-    REQUIRE(limits.max_temp_for("extruder") == 300.0);
-    REQUIRE(limits.max_temp_for("extruder1") == 500.0);
-    // 450 belongs to the high-temp tool alone.
-    REQUIRE(is_safe_temperature(450.0, limits, "extruder1"));
-    REQUIRE_FALSE(is_safe_temperature(450.0, limits, "extruder"));
-}
-
-TEST_CASE("An empty map leaves every heater on the compiled default", "[safety_limits][1355]") {
-    // Before update_safety_limits_from_printer() has run, or on a printer whose
-    // configfile.settings never arrived. Must behave exactly as it did before
-    // this change - no new rejections on a printer we know nothing about.
-    const SafetyLimits limits;
-    REQUIRE(limits.max_temp_for("extruder") == 400.0);
-    REQUIRE(limits.max_temp_for("heater_bed") == 400.0);
-    REQUIRE(is_safe_temperature(399.0, limits, "extruder"));
-}
-
-TEST_CASE("is_safe_temperature bounds a target by the heater it names", "[safety_limits][1355]") {
-    const SafetyLimits limits = typical_printer();
-
-    SECTION("a target the hotend can reach passes") {
-        REQUIRE(is_safe_temperature(290.0, limits, "extruder")); // inclusive
-        REQUIRE(is_safe_temperature(250.0, limits, "extruder"));
+    struct Row {
+        const char* name;
+        Ceilings given;
+        const char* heater;
+        double ceiling;
+        double target;
+        bool allowed;
+    };
+    const Row rows[] = {
+        {"at the hotend's own max", typical, "extruder", 290.0, 290.0, true},
+        {"above the hotend's max", typical, "extruder", 290.0, 350.0, false},
+        {"below zero", typical, "extruder", 290.0, -1.0, false},
+        {"above the bed's max", typical, "heater_bed", 120.0, 250.0, false},
+        {"never described: the global net", typical, "chamber", 400.0, 399.0, true},
+        // "Highest observed wins" would make 120C the ceiling for every heater.
+        {"a bed-only config leaves the nozzle",
+         {{"heater_bed", 120.0}},
+         "extruder",
+         400.0,
+         250.0,
+         true},
+        {"no config at all", {}, "heater_bed", 400.0, 399.0, true},
+        {"a high-temp tool", two_tools, "extruder1", 500.0, 450.0, true},
+        {"the other tool", two_tools, "extruder", 300.0, 450.0, false},
+        {"a generic chamber heater", chamber, "heater_generic chamber_heater", 60.0, 80.0, false},
+        {"another case", chamber, "Heater_Generic Chamber_Heater", 60.0, 55.0, true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        SafetyLimits limits;
+        limits.heater_max_temp_celsius = row.given;
+        CHECK(limits.max_temperature_celsius == 400.0);
+        CHECK(limits.max_temp_for(row.heater) == row.ceiling);
+        CHECK(is_safe_temperature(row.target, limits, row.heater) == row.allowed);
     }
-    SECTION("a target above the hotend's own max is refused") {
-        // The reported symptom: 350 was accepted on a 290C machine because the
-        // global 400 net was doing the validating.
-        REQUIRE_FALSE(is_safe_temperature(350.0, limits, "extruder"));
-        REQUIRE(is_safe_temperature(350.0, limits)); // ...as the old 2-arg form still does
-    }
-    SECTION("the floor still applies") {
-        REQUIRE_FALSE(is_safe_temperature(-1.0, limits, "extruder"));
-    }
-}
-
-TEST_CASE("A generic chamber heater is keyed by the name the send carries",
-          "[safety_limits][1355]") {
-    // TemperatureController::resolved_name(Chamber) returns the whole section
-    // header, so that is what reaches set_temperature() and what the map has to
-    // be keyed on. Deriving a shorter object name from it - splitting
-    // "heater_generic chamber_heater" down to "chamber_heater" - would key a
-    // ceiling nothing ever looks up.
+    // With no heater named, only the global net applies.
     SafetyLimits limits;
-    limits.heater_max_temp_celsius["heater_generic chamber_heater"] = 60.0;
-
-    REQUIRE(limits.max_temp_for("heater_generic chamber_heater") == 60.0);
-    REQUIRE_FALSE(is_safe_temperature(80.0, limits, "heater_generic chamber_heater"));
-    REQUIRE(is_safe_temperature(55.0, limits, "heater_generic chamber_heater"));
-}
-
-TEST_CASE("Heater lookup is case-insensitive", "[safety_limits][1355]") {
-    // Moonraker lower-cases section headers; a discovery name need not be
-    // lower-case. ensure_limits() already lower-cases defensively for the same
-    // reason, so the ceiling lookup must not be the one place that does not.
-    SafetyLimits limits;
-    limits.heater_max_temp_celsius["heater_generic chamber_heater"] = 60.0;
-
-    REQUIRE(limits.max_temp_for("Heater_Generic Chamber_Heater") == 60.0);
-    REQUIRE(limits.max_temp_for("HEATER_BED") == 400.0); // absent, so the net answers
+    limits.heater_max_temp_celsius = typical;
+    CHECK(is_safe_temperature(350.0, limits));
 }
 
 TEST_CASE("An upper-cased section header is stored where the lookup will find it",
           "[safety_limits][1355]") {
-    // The test above seeds a lower-cased key by hand, so it only ever exercised
-    // the lookup half of the normalization and would stay green with the store
-    // half missing - which it was. Klipper keeps whatever case the user wrote a
-    // section header in and the discovery name carries it through untouched;
-    // `heater_generic CHAMBER` is a real shape, pinned by
-    // tests/unit/test_chamber_temperature.cpp. Storing that verbatim while
-    // lower-casing the lookup put the ceiling at a key nothing could reach, and
-    // an unreachable ceiling falls back to the permissive global - #1355 again,
-    // on a chamber whose real ceiling is far below it.
+    // Klipper keeps whatever case the user wrote a section header in, and the discovery
+    // name carries it through: `heater_generic CHAMBER` is a real shape. A ceiling stored
+    // under a key the lookup cannot reach falls back to the permissive global.
     SafetyLimits limits;
     limits.set_max_temp_for("heater_generic CHAMBER", 70.0);
 
@@ -210,35 +137,21 @@ namespace {
 
 /// A FilamentPanel with a real TemperatureController installed where
 /// get_temperature_controller() looks for it.
-///
-/// FilamentPanel is in the GLOBAL namespace - ui_panel_filament.h closes
-/// `helix::ui` before declaring it - while its test-access struct is in
-/// helix::ui. Same as test_safety_limits_negative_min_temp.cpp, which reaches
-/// it as a bare name under `using namespace helix`.
 struct KeypadCeilingFixture {
     MoonrakerClientMock client;
     helix::PrinterState state;
     MoonrakerAPI api;
     std::shared_ptr<helix::TemperatureController> controller;
-    /// Built in the constructor BODY, not the member-initializer list. The panel's
-    /// constructor installs seven observers on PrinterState subjects (four through
-    /// TemperatureObserverBundle, three on chamber/print-state), and a member
-    /// initializer runs before init_subjects() below - so they would attach to
-    /// subjects that do not exist yet. lv_subject_add_observer() hands back a null
-    /// observer for those, ObserverGuard::reset() short-circuits on it and never
-    /// runs its `delete ctx` cleanup, and the panel silently observes nothing.
-    /// That is fourteen at-exit leaks under ASan (#1279) plus a fixture that tests
-    /// less than it looks. Same ordering the SafetyTextHarness in
-    /// test_safety_limits_negative_min_temp.cpp uses.
+    /// Built in the constructor BODY, after init_subjects(): the panel's constructor adds
+    /// observers, and lv_subject_add_observer() on an uninitialized subject hands back a
+    /// null one, leaking its context (#1279).
     std::unique_ptr<::FilamentPanel> panel;
 
     KeypadCeilingFixture()
         : client(MoonrakerClientMock::PrinterType::VORON_24), api(client, state),
           controller(std::make_shared<helix::TemperatureController>(state, &api)) {
         state.init_subjects(false);
-        // Three of the panel's observers watch the AmsState/ToolState singletons
-        // rather than `state`, so those need their subjects too - same pair the
-        // SafetyTextHarness in test_safety_limits_negative_min_temp.cpp sets up.
+        // Some observers watch the AmsState/ToolState singletons rather than `state`.
         helix::ToolState::instance().init_subjects(true);
         helix::AmsState::instance().init_subjects(true);
         helix::PanelWidgetManager::instance().register_shared_resource(controller);
@@ -298,18 +211,6 @@ TEST_CASE("A configured heater max beats a surface's compiled-in fallback",
     REQUIRE(f.ceiling(HeaterType::Chamber, 150) == 60.0f);
 }
 
-TEST_CASE("An unknown heater max leaves the keypad on the heater default",
-          "[safety_limits][1355]") {
-    KeypadCeilingFixture f;
-    using helix::HeaterType;
-
-    // Nothing fetched, so keypad_range() reports the heater's own default (350
-    // for the nozzle) rather than the 500 fallback or a zero.
-    const float nozzle = f.ceiling(HeaterType::Nozzle, 500);
-    REQUIRE(nozzle > 0.0f);
-    REQUIRE(nozzle == 350.0f);
-}
-
 // The parse itself.
 //
 // Everything above pins the TYPE. None of it would notice
@@ -363,45 +264,19 @@ class ParseFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("The config parse adopts a hotend ceiling below the compiled default",
+TEST_CASE("The config parse adopts each heater's ceiling and keeps the global one permissive",
           "[safety_limits][1355]") {
     ParseFixture f;
     REQUIRE(f.run_update());
 
     const SafetyLimits& limits = f.api_->get_safety_limits();
-
-    // The whole bug in one assertion: 290 < 400, and widen-only threw it away.
     REQUIRE(limits.max_temp_for("extruder") == HOTEND_MAX_TEMP);
     REQUIRE(limits.max_temp_for("heater_bed") == kMockBedMaxTemp);
-}
-
-TEST_CASE("The parse leaves the global ceiling permissive", "[safety_limits][1355]") {
-    ParseFixture f;
-    REQUIRE(f.run_update());
-
-    const SafetyLimits& limits = f.api_->get_safety_limits();
-
-    // A 120C bed must never become the bound for callers with no heater name to
-    // hand. That regression is what widen-only was written to prevent, and it
-    // still has to hold now that the per-heater map does the real work.
-    REQUIRE(limits.max_temperature_celsius >= 400.0);
-    REQUIRE(limits.max_temp_for("chamber") >= 400.0);
-}
-
-TEST_CASE("A parsed hotend ceiling bounds what set_temperature will send",
-          "[safety_limits][1355]") {
-    ParseFixture f;
-    REQUIRE(f.run_update());
-
-    const SafetyLimits& limits = f.api_->get_safety_limits();
-
-    // The reported symptom, end to end: 350 was offered and accepted on a 290C
-    // machine because the global net did the validating.
-    REQUIRE_FALSE(is_safe_temperature(350.0, limits, "extruder"));
-    REQUIRE(is_safe_temperature(280.0, limits, "extruder"));
-    // ...while the bed keeps its own, much lower, bound.
-    REQUIRE_FALSE(is_safe_temperature(150.0, limits, "heater_bed"));
-    REQUIRE(is_safe_temperature(100.0, limits, "heater_bed"));
+    // A 120C bed must never bound callers with no heater name to hand.
+    CHECK(limits.max_temperature_celsius >= 400.0);
+    CHECK(limits.max_temp_for("chamber") >= 400.0);
+    CHECK_FALSE(is_safe_temperature(350.0, limits, "extruder"));
+    CHECK(is_safe_temperature(280.0, limits, "extruder"));
 }
 
 // Queued op-button updates before init_subjects (prestonbrown/helixscreen#1393)

@@ -100,25 +100,48 @@ class LazyXmlFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(LazyXmlFixture, "a component registers on its first create, with what it nests",
+TEST_CASE_METHOD(LazyXmlFixture,
+                 "a component registers on first use: a create, a dialog, after a printer switch",
                  "[xml][lazy]") {
     write("lazy_probe_outer.xml", "<component><view extends=\"lv_obj\">"
                                   "<lazy_probe_inner name=\"nested\"/></view></component>");
     write("components/lazy_probe_inner.xml", component_with_label("inner"));
-    REQUIRE_FALSE(is_registered("lazy_probe_outer"));
-    REQUIRE_FALSE(is_registered("lazy_probe_inner"));
+    write("lazy_probe_modal.xml", component_with_label("modal"));
+    write("lazy_probe_after_switch.xml", component_with_label("next printer"));
+    for (const char* name : {"lazy_probe_outer", "lazy_probe_inner", "lazy_probe_modal"}) {
+        REQUIRE_FALSE(is_registered(name));
+    }
 
     auto* outer = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_outer", nullptr));
-
     REQUIRE(outer != nullptr);
     auto* nested = lv_obj_find_by_name(outer, "nested");
     REQUIRE(nested != nullptr);
     CHECK(label_text(nested) == "inner");
     CHECK(is_registered("lazy_probe_inner"));
+
+    lv_obj_t* dialog = Modal::show("lazy_probe_modal");
+    REQUIRE(dialog != nullptr);
+    CHECK(label_text(dialog) == "modal");
+    Modal::hide(dialog);
+    helix::ui::UpdateQueue::instance().drain();
+
+    // A switch tears down through StaticSubjectRegistry, whose XmlSubjects entry is
+    // deinit_xml_subjects(); the next session's UI is built through the same loader.
+    StaticSubjectRegistry::instance().register_deinit("XmlSubjects", helix::deinit_xml_subjects);
+    REQUIRE(StaticSubjectRegistry::instance().deinit_one("XmlSubjects"));
+    auto* later =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_after_switch", nullptr));
+    REQUIRE(later != nullptr);
+    CHECK(label_text(later) == "next printer");
 }
 
-TEST_CASE_METHOD(LazyXmlFixture, "a name with no XML file still fails to create", "[xml][lazy]") {
+TEST_CASE_METHOD(LazyXmlFixture, "a name with no XML file fails to create and is probed once",
+                 "[xml][lazy]") {
     CHECK(lv_xml_create(test_screen(), "lazy_probe_absent", nullptr) == nullptr);
+    // A file appearing now would register on a second probe.
+    write("lazy_probe_absent.xml", component_with_label("late"));
+    helix::unregister_idle_xml_components();
+    CHECK(lv_xml_component_get_scope("lazy_probe_absent") == nullptr);
     CHECK_FALSE(is_registered("lazy_probe_absent"));
 }
 
@@ -139,60 +162,27 @@ TEST_CASE_METHOD(LazyXmlFixture,
     CHECK(lv_obj_find_by_name(user, "inner") == nullptr);
 }
 
-TEST_CASE_METHOD(LazyXmlFixture, "a component registered on first use hot-reloads",
+TEST_CASE_METHOD(LazyXmlFixture, "hot reload covers opened, unopened and newly named components",
                  "[xml][lazy][hotreload]") {
     write("lazy_probe_reload.xml", component_with_label("v1"));
     write("lazy_probe_unopened.xml", component_with_label("v1"));
+    write("lazy_probe_host.xml", component_with_label("host"));
+    write("components/lazy_probe_added.xml", component_with_label("added"));
     REQUIRE(lv_xml_create(test_screen(), "lazy_probe_reload", nullptr) != nullptr);
 
     helix::XmlHotReloader hr;
     std::vector<std::string> reloaded;
-    hr.set_after_reload_callback([&](const std::string& name) { reloaded.push_back(name); });
+    lv_obj_t* rebuilt = nullptr;
+    hr.set_after_reload_callback([&](const std::string& name) {
+        reloaded.push_back(name);
+        // The rebuild NavigationManager runs after a reload is a fresh lv_xml_create().
+        if (name == "lazy_probe_host") {
+            rebuilt = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), name.c_str(), nullptr));
+        }
+    });
     hr.start({xml_dir()}, 60000);
     rewrite("lazy_probe_reload.xml", component_with_label("v2"));
     rewrite("lazy_probe_unopened.xml", component_with_label("v2"));
-    hr.scan_and_reload();
-    hr.stop();
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(reloaded.size() == 2);
-    auto* reloaded_obj =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_reload", nullptr));
-    REQUIRE(reloaded_obj != nullptr);
-    CHECK(label_text(reloaded_obj) == "v2");
-    // Saved before anything ever created it: the reload registers the new copy.
-    auto* unopened =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_unopened", nullptr));
-    REQUIRE(unopened != nullptr);
-    CHECK(label_text(unopened) == "v2");
-}
-
-TEST_CASE_METHOD(LazyXmlFixture, "a modal's component registers when the modal first shows",
-                 "[xml][lazy]") {
-    write("lazy_probe_modal.xml", component_with_label("modal"));
-    REQUIRE_FALSE(is_registered("lazy_probe_modal"));
-
-    lv_obj_t* dialog = Modal::show("lazy_probe_modal");
-
-    REQUIRE(dialog != nullptr);
-    CHECK(label_text(dialog) == "modal");
-    Modal::hide(dialog);
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(LazyXmlFixture,
-                 "a component first named by a hot-reloaded view registers when it rebuilds",
-                 "[xml][lazy][hotreload]") {
-    write("lazy_probe_host.xml", component_with_label("host"));
-    write("components/lazy_probe_added.xml", component_with_label("added"));
-
-    helix::XmlHotReloader hr;
-    lv_obj_t* rebuilt = nullptr;
-    // The rebuild NavigationManager runs after a reload is a fresh lv_xml_create().
-    hr.set_after_reload_callback([&](const std::string& name) {
-        rebuilt = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), name.c_str(), nullptr));
-    });
-    hr.start({xml_dir()}, 60000);
     rewrite("lazy_probe_host.xml", "<component><view extends=\"lv_obj\">"
                                    "<lazy_probe_added name=\"added\"/></view></component>");
     REQUIRE_FALSE(is_registered("lazy_probe_added"));
@@ -200,6 +190,14 @@ TEST_CASE_METHOD(LazyXmlFixture,
     hr.stop();
     helix::ui::UpdateQueue::instance().drain();
 
+    CHECK(reloaded.size() == 3);
+    // The unopened one was saved before anything created it: the reload registers the new copy.
+    for (const char* name : {"lazy_probe_reload", "lazy_probe_unopened"}) {
+        CAPTURE(name);
+        auto* obj = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), name, nullptr));
+        REQUIRE(obj != nullptr);
+        CHECK(label_text(obj) == "v2");
+    }
     REQUIRE(rebuilt != nullptr);
     auto* added = lv_obj_find_by_name(rebuilt, "added");
     REQUIRE(added != nullptr);
@@ -215,16 +213,6 @@ TEST_CASE_METHOD(LazyXmlFixture, "a component file that does not parse is read o
     rewrite("lazy_probe_broken.xml", component_with_label("fixed"));
     CHECK(lv_xml_component_get_scope("lazy_probe_broken") == nullptr);
     CHECK_FALSE(is_registered("lazy_probe_broken"));
-}
-
-TEST_CASE_METHOD(LazyXmlFixture, "an idle release does not probe a name with no file again",
-                 "[xml][lazy]") {
-    CHECK(lv_xml_component_get_scope("lazy_probe_absent") == nullptr);
-    // A file appearing now would register on a second probe.
-    write("lazy_probe_absent.xml", component_with_label("late"));
-    helix::unregister_idle_xml_components();
-    CHECK(lv_xml_component_get_scope("lazy_probe_absent") == nullptr);
-    CHECK_FALSE(is_registered("lazy_probe_absent"));
 }
 
 TEST_CASE_METHOD(LazyXmlFixture,
@@ -286,69 +274,42 @@ TEST_CASE_METHOD(LazyXmlFixture, "a heap trim waiting for its floor releases com
     CHECK(is_registered("lazy_probe_retry"));
 }
 
-TEST_CASE_METHOD(LazyXmlFixture, "a layout change keeps a component with a live instance",
+TEST_CASE_METHOD(LazyXmlFixture,
+                 "a layout change keeps a component with a live instance, a C++ subject or a "
+                 "borrowed style",
                  "[xml][lazy]") {
     write("lazy_probe_live.xml", component_with_label("base"));
-    auto* live = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_live", nullptr));
-    REQUIRE(live != nullptr);
-    lv_xml_component_scope_t* scope = lv_xml_component_find_scope("lazy_probe_live");
-
-    write("lazy_probe_live.xml", component_with_label("changed"));
-    helix::unregister_idle_xml_components();
-
-    CHECK(lv_xml_component_find_scope("lazy_probe_live") == scope);
-    CHECK(label_text(live) == "base");
-}
-
-TEST_CASE_METHOD(LazyXmlFixture,
-                 "a component first used after a printer switch's subject teardown registers",
-                 "[xml][lazy]") {
-    write("lazy_probe_after_switch.xml", component_with_label("next printer"));
-    // A switch tears down through StaticSubjectRegistry, whose XmlSubjects entry is
-    // deinit_xml_subjects(); the next session's UI is built through the same loader.
-    StaticSubjectRegistry::instance().register_deinit("XmlSubjects", helix::deinit_xml_subjects);
-    REQUIRE(StaticSubjectRegistry::instance().deinit_one("XmlSubjects"));
-
-    auto* obj =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_after_switch", nullptr));
-
-    REQUIRE(obj != nullptr);
-    CHECK(label_text(obj) == "next printer");
-}
-
-TEST_CASE_METHOD(LazyXmlFixture, "a layout change keeps a component holding a C++ subject",
-                 "[xml][lazy]") {
     write("lazy_probe_cpp_subject.xml", component_with_label("x"));
-    lv_obj_delete(
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_cpp_subject", nullptr)));
-    lv_xml_component_scope_t* scope = lv_xml_component_find_scope("lazy_probe_cpp_subject");
-    REQUIRE(scope != nullptr);
-    static helix::Subject subject;
-    subject.init_int(0);
-    REQUIRE(lv_xml_register_subject(scope, "lazy_probe_cpp_value", &subject) == LV_RESULT_OK);
-
-    helix::unregister_idle_xml_components();
-
-    CHECK(lv_xml_component_find_scope("lazy_probe_cpp_subject") == scope);
-    lv_xml_component_unregister("lazy_probe_cpp_subject");
-    subject.reset();
-}
-
-TEST_CASE_METHOD(LazyXmlFixture, "a layout change keeps a component whose style was borrowed",
-                 "[xml][lazy]") {
     write("lazy_probe_lender.xml", "<component><styles><style name=\"lent\" radius=\"7\"/>"
                                    "</styles><view extends=\"lv_obj\"/></component>");
     write("lazy_probe_borrower.xml", "<component><view extends=\"lv_obj\">"
                                      "<style name=\"lazy_probe_lender.lent\"/></view></component>");
-    lv_obj_delete(
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_borrower", nullptr)));
+
+    auto* live = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "lazy_probe_live", nullptr));
+    REQUIRE(live != nullptr);
+    for (const char* name : {"lazy_probe_cpp_subject", "lazy_probe_borrower"}) {
+        lv_obj_delete(static_cast<lv_obj_t*>(lv_xml_create(test_screen(), name, nullptr)));
+    }
+    lv_xml_component_scope_t* holder = lv_xml_component_find_scope("lazy_probe_cpp_subject");
+    REQUIRE(holder != nullptr);
+    static helix::Subject subject;
+    subject.init_int(0);
+    REQUIRE(lv_xml_register_subject(holder, "lazy_probe_cpp_value", &subject) == LV_RESULT_OK);
+    lv_xml_component_scope_t* instanced = lv_xml_component_find_scope("lazy_probe_live");
     lv_xml_component_scope_t* lender = lv_xml_component_find_scope("lazy_probe_lender");
     REQUIRE(lender != nullptr);
     REQUIRE(lender->instance_cnt == 0);
 
+    write("lazy_probe_live.xml", component_with_label("changed"));
     helix::unregister_idle_xml_components();
 
+    CHECK(lv_xml_component_find_scope("lazy_probe_live") == instanced);
+    CHECK(label_text(live) == "base");
+    CHECK(lv_xml_component_find_scope("lazy_probe_cpp_subject") == holder);
     CHECK(lv_xml_component_find_scope("lazy_probe_lender") == lender);
+
+    lv_xml_component_unregister("lazy_probe_cpp_subject");
+    subject.reset();
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "the eager components are registered before first use",

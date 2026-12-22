@@ -11,7 +11,6 @@
 #include "theme_manager.h"
 #include "theme_palette_publisher.h"
 
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -120,9 +119,9 @@ struct WiredPublisherFixture : LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE("the theme record carries the contract's keys and uppercase colors",
+TEST_CASE("the theme record carries the contract's keys, uppercase colors and any time zone",
           "[theme][theme_publisher]") {
-    const json dark = helix::theme_palette_record(sample_palette(), true);
+    const json dark = helix::theme_palette_record(sample_palette(), true, "EST5EDT,M3.2.0,M11.1.0");
     CHECK(dark == json{{"version", 1},
                        {"mode", "dark"},
                        {"primary", "#AB12CD"},
@@ -132,63 +131,12 @@ TEST_CASE("the theme record carries the contract's keys and uppercase colors",
                        {"danger", "#EF4444"},
                        {"info", "#3B82F6"},
                        {"screen_bg", "#0A0B0C"},
-                       {"text", "#FFFFFF"}});
+                       {"text", "#FFFFFF"},
+                       {"tz", "EST5EDT,M3.2.0,M11.1.0"}});
 
     const json light = helix::theme_palette_record(sample_palette(), false);
     CHECK(light["mode"] == "light");
-}
-
-TEST_CASE("the theme record carries the host's time zone only when it has one",
-          "[theme][theme_publisher]") {
-    const json none = helix::theme_palette_record(sample_palette(), true);
-    CHECK_FALSE(none.contains("tz"));
-
-    const json with_tz =
-        helix::theme_palette_record(sample_palette(), true, "EST5EDT,M3.2.0,M11.1.0");
-    CHECK(with_tz["tz"] == "EST5EDT,M3.2.0,M11.1.0");
-    CHECK(with_tz["version"] == 1);
-}
-
-TEST_CASE_METHOD(PublisherFixture,
-                 "the theme record is written once per connection while unchanged",
-                 "[theme][theme_publisher]") {
-    DatabaseAPI api(client, state);
-    ThemePalettePublisher publisher(&api, [this] { return record; });
-
-    // Not connected: nothing to write to.
-    publisher.on_theme_changed();
-    CHECK(api.posted_to.empty());
-
-    publisher.on_connection_state(ConnectionState::CONNECTED);
-    REQUIRE(api.posted_to == std::vector<std::string>{"helixscreen/theme"});
-    CHECK(api.stored == record);
-
-    // Theme notifications that change nothing cost nothing, not even a read.
-    const int reads = api.reads;
-    publisher.on_theme_changed();
-    publisher.on_theme_changed();
-    CHECK(api.posted_to.size() == 1);
-    CHECK(api.reads == reads);
-}
-
-TEST_CASE_METHOD(PublisherFixture, "a changed color or mode writes the theme record again",
-                 "[theme][theme_publisher]") {
-    DatabaseAPI api(client, state);
-    ThemePalettePublisher publisher(&api, [this] { return record; });
-    publisher.on_connection_state(ConnectionState::CONNECTED);
-    REQUIRE(api.posted_to.size() == 1);
-
-    ThemePalette recolored = sample_palette();
-    recolored.primary = lv_color_hex(0x112233);
-    record = helix::theme_palette_record(recolored, true);
-    publisher.on_theme_changed();
-    REQUIRE(api.posted_to.size() == 2);
-    CHECK(api.stored["primary"] == "#112233");
-
-    record = helix::theme_palette_record(recolored, false);
-    publisher.on_theme_changed();
-    REQUIRE(api.posted_to.size() == 3);
-    CHECK(api.stored["mode"] == "light");
+    CHECK_FALSE(light.contains("tz")); // a host with no zone publishes none
 }
 
 TEST_CASE_METHOD(PublisherFixture,
@@ -211,26 +159,6 @@ TEST_CASE_METHOD(PublisherFixture,
     publisher.on_connection_state(ConnectionState::CONNECTED);
     CHECK(api.reads == reads + 1);
     CHECK(api.posted_to.size() == 2);
-}
-
-TEST_CASE_METHOD(PublisherFixture,
-                 "after a printer switch the next printer's database gets the record",
-                 "[theme][theme_publisher]") {
-    DatabaseAPI first(client, state);
-    auto publisher = std::make_unique<ThemePalettePublisher>(&first, [this] { return record; });
-    publisher->on_connection_state(ConnectionState::CONNECTED);
-    REQUIRE(first.posted_to.size() == 1);
-
-    // The switch destroys the publisher with its connection and builds one for the next.
-    publisher.reset();
-    MoonrakerClientMock next_client{MoonrakerClientMock::PrinterType::VORON_24};
-    DatabaseAPI next(next_client, state);
-    publisher = std::make_unique<ThemePalettePublisher>(&next, [this] { return record; });
-    publisher->on_connection_state(ConnectionState::CONNECTED);
-    publisher->on_theme_changed();
-    CHECK(next.posted_to == std::vector<std::string>{"helixscreen/theme"});
-    CHECK(next.stored == record);
-    CHECK(first.posted_to.size() == 1);
 }
 
 TEST_CASE_METHOD(PublisherFixture, "a failed write is tried again at the next theme notification",

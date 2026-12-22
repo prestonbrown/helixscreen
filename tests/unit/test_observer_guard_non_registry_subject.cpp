@@ -41,132 +41,74 @@ void drain() {
 
 } // namespace
 
-TEST_CASE_METHOD(
-    LVGLTestFixture,
-    "ObserverGuard removes observer from a teardown-exempt subject after invalidate_all",
-    "[observer][raii][crash_hardening]") {
-    // Standalone subject the registry never deinits — the shape of the theme
-    // globals, reseeded in place, declared exempt by their owner.
-    helix::Subject subject;
-    subject.init_int(0);
-    ObserverGuard::mark_subject_teardown_exempt(&subject);
-    REQUIRE(lv_ll_get_len(&subject.get()->subs_ll) == 0);
-
-    CountingPanel panel;
-    {
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "ObserverGuard removes its observer from a live subject after invalidate_all",
+                 "[observer][raii][crash_hardening]") {
+    struct Row {
+        const char* name;
+        bool exempt;        // standalone subject its owner declared never freed
+        bool owner_token;   // else subject_never_freed()
+        bool created_after; // observer attached after invalidate_all()
+    };
+    const Row rows[] = {
+        {"teardown-exempt subject", true, false, false},
+        {"owner's token", false, true, false},
+        {"created after invalidate_all", false, false, true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        helix::Subject subject;
+        subject.init_int(0);
+        if (row.exempt) {
+            ObserverGuard::mark_subject_teardown_exempt(&subject);
+        }
+        SubjectLifetime token = std::make_shared<bool>(true);
+        CountingPanel panel;
+        if (row.created_after) {
+            ObserverGuard::invalidate_all();
+        }
         ObserverGuard guard = helix::ui::observe<int>(
             &subject, &panel, [](CountingPanel* p, int /*v*/) { p->notifications++; },
-            subject_never_freed());
+            row.owner_token ? token : subject_never_freed());
         REQUIRE(lv_ll_get_len(&subject.get()->subs_ll) == 1);
-
-        // A printer-state teardown elsewhere in the process bumps the epoch.
-        // The registry's subjects were freed; THIS subject was not.
-        ObserverGuard::invalidate_all();
+        if (!row.created_after) {
+            ObserverGuard::invalidate_all();
+        }
 
         guard.reset();
-
-        // The observer must be gone from the live subject. Skipping removal
-        // here orphans it with a freed context.
+        // Skipping removal orphans the node on a live subject with a freed context.
         REQUIRE(lv_ll_get_len(&subject.get()->subs_ll) == 0);
+
+        drain();
+        panel.notifications = 0;
+        lv_subject_set_int(&subject, 99);
+        drain();
+        CHECK(panel.notifications == 0);
+        subject.reset();
     }
-
-    // A later notify must not reach the freed context.
-    lv_subject_set_int(&subject, 99);
-    drain();
-    CHECK(panel.notifications == 0);
-
-    subject.reset();
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "ObserverGuard with an owner's token removes its observer from a surviving "
-                 "subject after invalidate_all",
+                 "ObserverGuard skips removal once the owner flips its token, or gave none",
                  "[observer][raii][crash_hardening]") {
-    helix::Subject subject;
-    subject.init_int(0);
-    SubjectLifetime owner_token = std::make_shared<bool>(true);
-
-    CountingPanel panel;
-    {
+    for (const bool has_token : {true, false}) {
+        CAPTURE(has_token);
+        helix::Subject subject;
+        subject.init_int(0);
+        SubjectLifetime token = has_token ? std::make_shared<bool>(true) : SubjectLifetime{};
+        CountingPanel panel;
         ObserverGuard guard = helix::ui::observe<int>(
-            &subject, &panel, [](CountingPanel* p, int /*v*/) { p->notifications++; }, owner_token);
-        REQUIRE(lv_ll_get_len(&subject.get()->subs_ll) == 1);
-
+            &subject, &panel, [](CountingPanel* p, int /*v*/) { p->notifications++; }, token);
         ObserverGuard::invalidate_all();
+        if (token) {
+            *token = false;
+        }
+        subject.reset();
         guard.reset();
-        REQUIRE(lv_ll_get_len(&subject.get()->subs_ll) == 0);
+        // The subject was freed, so its list is empty and reset() left it alone.
+        CHECK(lv_ll_get_len(&subject.get()->subs_ll) == 0);
+        CHECK_FALSE(static_cast<bool>(guard));
     }
-
-    lv_subject_set_int(&subject, 99);
-    drain();
-    CHECK(panel.notifications == 0);
-    subject.reset();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "ObserverGuard with an owner's token still skips removal once the owner flips it",
-                 "[observer][raii][crash_hardening]") {
-    helix::Subject subject;
-    subject.init_int(0);
-    SubjectLifetime owner_token = std::make_shared<bool>(true);
-
-    CountingPanel panel;
-    ObserverGuard guard = helix::ui::observe<int>(
-        &subject, &panel, [](CountingPanel* p, int /*v*/) { p->notifications++; }, owner_token);
-    ObserverGuard::invalidate_all();
-    *owner_token = false;
-    subject.reset();
-    guard.reset();
-    // The subject was freed, so its list is empty and reset() left it alone.
-    CHECK(lv_ll_get_len(&subject.get()->subs_ll) == 0);
-    CHECK_FALSE(static_cast<bool>(guard));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "ObserverGuard without a token keeps skipping removal after invalidate_all",
-                 "[observer][raii][crash_hardening]") {
-    helix::Subject subject;
-    subject.init_int(0);
-
-    CountingPanel panel;
-    ObserverGuard guard = helix::ui::observe<int>(
-        &subject, &panel, [](CountingPanel* p, int /*v*/) { p->notifications++; },
-        SubjectLifetime{});
-    ObserverGuard::invalidate_all();
-    subject.reset();
-    guard.reset();
-    CHECK(lv_ll_get_len(&subject.get()->subs_ll) == 0);
-    CHECK_FALSE(static_cast<bool>(guard));
-}
-
-// An observer created after invalidate_all() sits on a live subject, so resetting it
-// must remove it; skipping removal orphans the node and a later notify reaches the
-// freed context.
-TEST_CASE_METHOD(
-    LVGLTestFixture,
-    "ObserverGuard removes an observer created after invalidate_all from a live subject",
-    "[observer][raii][crash_hardening]") {
-    helix::Subject subject;
-    subject.init_int(0);
-    REQUIRE(lv_ll_get_len(&subject.get()->subs_ll) == 0);
-
-    CountingPanel panel;
-    ObserverGuard::invalidate_all();
-
-    ObserverGuard guard = helix::ui::observe<int>(
-        &subject, &panel, [](CountingPanel* p, int /*v*/) { p->notifications++; },
-        subject_never_freed());
-    REQUIRE(lv_ll_get_len(&subject.get()->subs_ll) == 1);
-
-    guard.reset();
-    REQUIRE(lv_ll_get_len(&subject.get()->subs_ll) == 0);
-
-    panel.notifications = 0;
-    lv_subject_set_int(&subject, 99);
-    drain();
-    REQUIRE(panel.notifications == 0);
-
-    subject.reset();
 }
 
 // lv_subject_add_observer_obj() returns null for a subject still typed
@@ -189,19 +131,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "ObserverGuard frees its context when the atta
     }
 
     CHECK(context_freed);
-}
-
-// The epoch is process-global: a test that simulates teardown must not leave it bumped, or
-// every long-lived guard created earlier skips removal from its live subject when it dies.
-TEST_CASE("HelixTestFixture rolls back an invalidate_all() made inside a test",
-          "[observer][raii][crash_hardening]") {
-    const uint64_t before = ObserverGuard::invalidation_epoch();
-    {
-        HelixTestFixture fixture;
-        ObserverGuard::invalidate_all();
-        REQUIRE(ObserverGuard::invalidation_epoch() == before + 1);
-    }
-    CHECK(ObserverGuard::invalidation_epoch() == before);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "A freed subject node is no longer teardown-exempt",

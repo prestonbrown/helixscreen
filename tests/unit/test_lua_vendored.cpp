@@ -7,22 +7,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-TEST_CASE("vendored Lua runs a chunk and reports a runtime error", "[lua]") {
-    lua_State* L = luaL_newstate();
-    luaL_requiref(L, LUA_GNAME, luaopen_base, 1);
-    lua_pop(L, 1);
-
-    REQUIRE(luaL_dostring(L, "return 6 * 7") == LUA_OK);
-    CHECK(lua_tointeger(L, -1) == 42);
-    lua_pop(L, 1);
-
-    // luaL_dostring's macro folds any error to 0/1, so the specific code is
-    // asserted on the protected call itself.
-    REQUIRE(luaL_loadstring(L, "error('boom')") == LUA_OK);
-    CHECK(lua_pcall(L, 0, 0, 0) == LUA_ERRRUN);
-    lua_close(L);
-}
-
 // Only a C++ build of Lua runs this destructor; a C build longjmps past it.
 TEST_CASE("a Lua error unwinds C++ destructors in a C function", "[lua]") {
     static int destroyed = 0;

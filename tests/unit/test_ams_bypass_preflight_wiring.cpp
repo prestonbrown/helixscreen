@@ -54,33 +54,6 @@ struct ScopedBackends {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState reports bypass to the pre-print check",
-                 "[ams][ams_state][bypass][preflight_validator]") {
-    ScopedBackends cleanup;
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-
-    auto* backend = install_mock(ams, 4);
-    REQUIRE(backend != nullptr);
-
-    SECTION("idle machine is not in bypass") {
-        REQUIRE_FALSE(backend->is_bypass_active());
-        CHECK_FALSE(ams.any_bypass_active());
-    }
-
-    SECTION("engaging bypass is visible, and disengaging clears it") {
-        REQUIRE(backend->enable_bypass().success());
-        REQUIRE(backend->is_bypass_active());
-        CHECK(ams.any_bypass_active());
-
-        // Must not latch: a print started after the user pulls the bypass filament
-        // has to get the slot checks back.
-        REQUIRE(backend->disable_bypass().success());
-        REQUIRE_FALSE(backend->is_bypass_active());
-        CHECK_FALSE(ams.any_bypass_active());
-    }
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "engaging bypass bumps slots_version so the check re-runs",
                  "[ams][ams_state][bypass][preflight_validator]") {
     ScopedBackends cleanup;

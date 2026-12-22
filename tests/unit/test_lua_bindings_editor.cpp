@@ -110,6 +110,12 @@ TEST_CASE_METHOD(EditorFixture, "helix.ui.edit_number returns the keypad's value
     CHECK(b.t.global("got") == "12.5");
     CHECK(b.t.global("cancels") == "0");
 
+    // One decimal: a second fraction digit is not taken.
+    REQUIRE(b.t.run("open_number()"));
+    drain();
+    type_and_confirm("2.55");
+    CHECK(b.t.global("got") == "2.5");
+
     // A default puts a reset key beside the display that types it.
     REQUIRE(b.t.run("open_number({default = 7.5})"));
     drain();
@@ -247,7 +253,7 @@ TEST_CASE_METHOD(EditorFixture, "unloading a plugin closes its keypad and runs n
     CHECK(confirms == 1);
 }
 
-TEST_CASE_METHOD(EditorFixture, "helix.ui.edit_number validates its options",
+TEST_CASE_METHOD(EditorFixture, "the editors refuse bad options and open nothing",
                  "[plugin][lua_bindings_editor]") {
     const char* bad[] = {
         "helix.ui.edit_number()",
@@ -264,6 +270,13 @@ TEST_CASE_METHOD(EditorFixture, "helix.ui.edit_number validates its options",
         "helix.ui.edit_number({min = 0, max = 0/0, on_accept = print})",
         "helix.ui.edit_number({min = 0, max = 10, default = 11, on_accept = print})",
         "helix.ui.edit_number({min = 0, max = 10, default = 2.5, on_accept = print})",
+        "helix.ui.edit_text()",
+        "helix.ui.edit_text({})",
+        "helix.ui.edit_text({on_accept = print, max_length = 0})",
+        "helix.ui.edit_text({on_accept = print, max_length = 2.5})",
+        "helix.ui.edit_text({on_accept = print, max_length = 3, value = 'four'})",
+        "helix.ui.edit_text({on_accept = print, password = 'yes'})",
+        "helix.ui.edit_text({on_accept = print, size = 3})",
     };
     for (const char* lua : bad) {
         INFO(lua);
@@ -271,6 +284,7 @@ TEST_CASE_METHOD(EditorFixture, "helix.ui.edit_number validates its options",
         CHECK_FALSE(b.t.run(lua));
         drain();
         CHECK_FALSE(ui_keypad_is_visible());
+        CHECK(text_dialog() == nullptr);
     }
 }
 
@@ -338,26 +352,6 @@ TEST_CASE_METHOD(EditorFixture, "unloading a plugin closes its text editor and r
     CHECK(text_dialog() == nullptr);
 }
 
-TEST_CASE_METHOD(EditorFixture, "helix.ui.edit_text validates its options",
-                 "[plugin][lua_bindings_editor]") {
-    const char* bad[] = {
-        "helix.ui.edit_text()",
-        "helix.ui.edit_text({})",
-        "helix.ui.edit_text({on_accept = print, max_length = 0})",
-        "helix.ui.edit_text({on_accept = print, max_length = 2.5})",
-        "helix.ui.edit_text({on_accept = print, max_length = 3, value = 'four'})",
-        "helix.ui.edit_text({on_accept = print, password = 'yes'})",
-        "helix.ui.edit_text({on_accept = print, size = 3})",
-    };
-    for (const char* lua : bad) {
-        INFO(lua);
-        BoundRuntime b({&install_ui_bindings});
-        CHECK_FALSE(b.t.run(lua));
-        drain();
-        CHECK(text_dialog() == nullptr);
-    }
-}
-
 TEST_CASE_METHOD(EditorFixture, "editors refuse in a check and during on_unload",
                  "[plugin][lua_bindings_editor]") {
     BoundRuntime b({&install_ui_bindings});
@@ -375,96 +369,35 @@ TEST_CASE_METHOD(EditorFixture, "editors refuse in a check and during on_unload"
     CHECK_FALSE(ui_keypad_is_visible());
 }
 
-TEST_CASE_METHOD(EditorFixture, "the host keypad reports a close without a value",
-                 "[plugin][lua_bindings_editor][keypad]") {
-    int confirms = 0;
-    int cancels = 0;
-    float last = -1;
-    ui_keypad_config_t config{};
-    config.min_value = 0;
-    config.max_value = 300;
-    config.allow_decimal = true;
-    config.max_fraction_digits = 1;
-    config.on_confirm = [&](float v) {
-        ++confirms;
-        last = v;
-    };
-    config.on_cancel = [&] { ++cancels; };
-    REQUIRE(ui_keypad_show(&config));
-    drain();
-    // One fraction digit: the second is not taken.
-    type_and_confirm("2.55");
-    CHECK(confirms == 1);
-    CHECK(last == Catch::Approx(2.5f));
-    CHECK(cancels == 0);
-
-    REQUIRE(ui_keypad_show(&config));
-    drain();
-    ui_keypad_hide();
-    drain();
-    CHECK(confirms == 1);
-    CHECK(cancels == 1);
-}
-
 TEST_CASE_METHOD(EditorFixture, "an editor opened from on_accept appears",
                  "[plugin][lua_bindings_editor]") {
     BoundRuntime b({&install_ui_bindings});
+    // keypad -> text entry -> keypad, each opened by the one before it.
     REQUIRE(b.t.run(R"(
         log = {}
-        function second_number()
-            helix.ui.edit_number({title = "Second", min = 0, max = 50,
-                on_accept = function(v) log[#log + 1] = "n2=" .. v end,
-                on_cancel = function() log[#log + 1] = "n2 cancel" end})
+        function number(title, next)
+            helix.ui.edit_number({title = title, min = 0, max = 50,
+                on_accept = function(v) log[#log + 1] = "n=" .. v; if next then next() end end,
+                on_cancel = function() log[#log + 1] = "n cancel" end})
         end
-        function second_text()
+        number("First", function()
             helix.ui.edit_text({title = "Name",
-                on_accept = function(s) log[#log + 1] = "t=" .. s end,
+                on_accept = function(s) log[#log + 1] = "t=" .. s; number("Second") end,
                 on_cancel = function() log[#log + 1] = "t cancel" end})
-        end
-        function first_number(next)
-            helix.ui.edit_number({title = "First", min = 0, max = 50,
-                on_accept = function(v) log[#log + 1] = "n1=" .. v; next() end,
-                on_cancel = function() log[#log + 1] = "n1 cancel" end})
-        end
+        end)
     )"));
-
-    SECTION("keypad then keypad") {
-        REQUIRE(b.t.run("first_number(second_number)"));
-        drain();
-        type_and_confirm("7");
-        drain();
-        REQUIRE(ui_keypad_is_visible());
-        type_and_confirm("9");
-        drain();
-        REQUIRE(b.t.run("got = table.concat(log, ',')"));
-        CHECK(b.t.global("got") == "n1=7,n2=9");
-    }
-    SECTION("keypad then text") {
-        REQUIRE(b.t.run("first_number(second_text)"));
-        drain();
-        type_and_confirm("7");
-        drain();
-        lv_obj_t* input = text_dialog();
-        REQUIRE(input);
-        lv_textarea_set_text(input, "belts");
-        click(Modal::get_top(), "btn_primary");
-        REQUIRE(b.t.run("got = table.concat(log, ',')"));
-        CHECK(b.t.global("got") == "n1=7,t=belts");
-    }
-    SECTION("text then keypad") {
-        REQUIRE(b.t.run(R"(helix.ui.edit_text({title = "Name",
-            on_accept = function(s) log[#log + 1] = "t=" .. s; second_number() end}))"));
-        drain();
-        lv_obj_t* input = text_dialog();
-        REQUIRE(input);
-        lv_textarea_set_text(input, "rails");
-        click(Modal::get_top(), "btn_primary");
-        REQUIRE(ui_keypad_is_visible());
-        type_and_confirm("3");
-        drain();
-        REQUIRE(b.t.run("got = table.concat(log, ',')"));
-        CHECK(b.t.global("got") == "t=rails,n2=3");
-    }
+    drain();
+    type_and_confirm("7");
+    drain();
+    lv_obj_t* input = text_dialog();
+    REQUIRE(input);
+    lv_textarea_set_text(input, "belts");
+    click(Modal::get_top(), "btn_primary");
+    REQUIRE(ui_keypad_is_visible());
+    type_and_confirm("9");
+    drain();
+    REQUIRE(b.t.run("got = table.concat(log, ',')"));
+    CHECK(b.t.global("got") == "n=7,t=belts,n=9");
 }
 
 #endif // HELIX_HAS_PLUGINS

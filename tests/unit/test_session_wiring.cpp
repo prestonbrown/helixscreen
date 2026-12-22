@@ -130,7 +130,10 @@ TEST_CASE_METHOD(SessionWiringFixture,
     CHECK(api.hardware().has_heater_bed());
     CHECK(api.hardware().has_macro("PAUSE"));
     CHECK(StandardMacros::instance().is_initialized());
+    // Dispatched as a replayed whole-object subscription.
     CHECK(client.dispatches == 1);
+    CHECK(client.last_cached);
+    CHECK(client.last_whole_objects);
     CHECK(cycles == 1);
     CHECK(passes == std::vector<bool>{true});
 }
@@ -153,10 +156,10 @@ TEST_CASE_METHOD(SessionWiringFixture,
 }
 
 TEST_CASE_METHOD(SessionWiringFixture,
-                 "a discovery and a reconnect read the same through the API, PrinterState and "
-                 "the capability overrides",
+                 "discovery, reconnect and printer switch read the same through the API, "
+                 "PrinterState and the capability overrides",
                  "[session_wiring][discovery_owner]") {
-    const auto& ps = get_printer_state();
+    auto& ps = get_printer_state();
     fire(discovery_of({"extruder", "heater_bed", "bed_mesh"}));
     drain();
 
@@ -174,31 +177,11 @@ TEST_CASE_METHOD(SessionWiringFixture,
     CHECK(api.hardware().has_qgl());
     CHECK(ps.get_discovery().has_qgl());
     CHECK(ps.get_capability_overrides().has_qgl());
-}
-
-TEST_CASE_METHOD(SessionWiringFixture, "a printer switch forgets the hardware for every reader",
-                 "[session_wiring][discovery_owner]") {
-    auto& ps = get_printer_state();
-    fire(discovery_of({"extruder", "heater_bed", "bed_mesh"}));
-    drain();
-    REQUIRE(ps.get_capability_overrides().has_bed_mesh());
 
     // What teardown_printer_scope() runs on PrinterState.
     ps.clear_printer_data();
-
-    CHECK_FALSE(ps.get_discovery().has_bed_mesh());
-    CHECK_FALSE(ps.get_capability_overrides().has_bed_mesh());
-}
-
-TEST_CASE_METHOD(SessionWiringFixture,
-                 "the discovery status is dispatched as a replayed whole-object subscription",
-                 "[session_wiring]") {
-    fire(discovery_of({"extruder"}));
-    drain();
-
-    REQUIRE(client.dispatches == 1);
-    CHECK(client.last_cached);
-    CHECK(client.last_whole_objects);
+    CHECK_FALSE(ps.get_discovery().has_qgl());
+    CHECK_FALSE(ps.get_capability_overrides().has_qgl());
 }
 
 TEST_CASE_METHOD(SessionWiringFixture,
@@ -246,21 +229,15 @@ TEST_CASE_METHOD(SessionWiringFixture, "a finished discovery tells the first-run
     CHECK(tour.is_printer_ready());
 }
 
-TEST_CASE_METHOD(SessionWiringFixture, "a pass queued for the previous printer is dropped",
+TEST_CASE_METHOD(SessionWiringFixture,
+                 "a pass for the previous printer or a closed session is dropped",
                  "[session_wiring]") {
     fire(discovery_of({"extruder", "heater_bed"}));
     // The switch to the next printer moves the epoch before the queue drains.
     helix::http_epoch::advance();
     drain();
-
-    CHECK_FALSE(api.hardware().has_heater_bed());
-    CHECK(client.dispatches == 0);
-    CHECK(cycles == 0);
     CHECK(passes.empty());
-}
 
-TEST_CASE_METHOD(SessionWiringFixture, "a pass that arrives after the session closed is dropped",
-                 "[session_wiring]") {
     fire(discovery_of({"extruder", "heater_bed"}));
     alive = false;
     drain();

@@ -4,7 +4,7 @@
 /**
  * @file test_ams_current_tool_swatch.cpp
  * @brief The print status tool indicator paints the loaded filament through the
- *        swatch painter: its colour, its multi-colour split and its finish.
+ *        swatch painter: its color, its multi-color split and its finish.
  */
 
 #include "ui_ams_current_tool.h"
@@ -47,6 +47,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     multi.multi_color_hexes = "#FF0000,#00FF00,#0000FF";
     multi.material = "PLA";
     multi.product_name = "Silk Tricolor";
+    multi.translucent = true;
     REQUIRE(test::apply_edit(*mock_ptr, 1, multi).success());
     SlotInfo plain = mock_ptr->get_slot_info(2);
     plain.color_rgb = 0x2266AA;
@@ -55,6 +56,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     plain.product_name.clear();
     plain.color_name.clear();
     plain.spool_name.clear();
+    plain.translucent = false;
     REQUIRE(test::apply_edit(*mock_ptr, 2, plain).success());
 
     lv_obj_t* tool =
@@ -78,6 +80,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(ui::has_swatch_paint(disc));
     CHECK(ui::swatch_paint_colors(disc).size() == 3);
     CHECK(ui::swatch_paint_finish(disc) == ui::SwatchFinish::Silk);
+    CHECK(ui::swatch_paint_translucent(disc));
 
     // A plain spool loaded after it paints its one colour, with no finish.
     mock_ptr->unload_filament(1);
@@ -92,6 +95,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(colors.size() == 1);
     CHECK((lv_color_to_u32(colors[0]) & 0xFFFFFF) == 0x2266AAu);
     CHECK(ui::swatch_paint_finish(disc) == ui::SwatchFinish::Plain);
+    CHECK_FALSE(ui::swatch_paint_translucent(disc));
 
     lv_obj_delete(tool);
     mock_ptr->stop();
@@ -121,49 +125,4 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_subject_set_int(ams.get_current_translucent_subject(), 0);
     drain();
     CHECK_FALSE(ui::swatch_paint_translucent(disc));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Currently Loaded's translucency follows the loaded lane",
-                 "[ams][ams_state][ams_current_tool][translucent]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    auto* mock_ptr = mock.get();
-    mock_ptr->set_operation_delay(10);
-    ams.set_backend(std::move(mock));
-    mock_ptr->start();
-
-    SlotInfo clear = mock_ptr->get_slot_info(1);
-    clear.color_rgb = 0xE8E8FF;
-    clear.multi_color_hexes.clear();
-    clear.material = "PETG";
-    clear.translucent = true;
-    REQUIRE(test::apply_edit(*mock_ptr, 1, clear).success());
-    SlotInfo opaque = mock_ptr->get_slot_info(2);
-    opaque.color_rgb = 0x2266AA;
-    opaque.multi_color_hexes.clear();
-    opaque.material = "PLA";
-    opaque.translucent = false;
-    REQUIRE(test::apply_edit(*mock_ptr, 2, opaque).success());
-
-    mock_ptr->load_filament(1);
-    mock_ptr->wait_for_operation_thread();
-    REQUIRE(mock_ptr->get_current_slot() == 1);
-    ams.sync_from_backend();
-    drain();
-    REQUIRE(lv_subject_get_int(ams.get_current_color_subject()) == 0xE8E8FF);
-    CHECK(lv_subject_get_int(ams.get_current_translucent_subject()) == 1);
-
-    mock_ptr->unload_filament(1);
-    mock_ptr->wait_for_operation_thread();
-    mock_ptr->load_filament(2);
-    mock_ptr->wait_for_operation_thread();
-    REQUIRE(mock_ptr->get_current_slot() == 2);
-    ams.sync_from_backend();
-    drain();
-    CHECK(lv_subject_get_int(ams.get_current_translucent_subject()) == 0);
-
-    mock_ptr->stop();
-    ams.clear_backends();
-    ams.deinit_subjects();
 }

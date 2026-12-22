@@ -30,8 +30,10 @@
 #include "system_settings_manager.h"
 
 #include <ctime>
+#include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -47,7 +49,7 @@ constexpr TempUnit kC = TempUnit::Celsius;
 constexpr TempUnit kF = TempUnit::Fahrenheit;
 
 /// Shows °F for one scope; the fixture resets it too, this keeps a failing
-/// CHECK from leaking it into the next SECTION.
+/// CHECK from leaking it into the next case.
 struct FahrenheitScope {
     FahrenheitScope() {
         units::set_display_temp_unit(kF);
@@ -144,45 +146,40 @@ TEST_CASE("temperature units: a Celsius axis ticks on round values of the unit s
 
 // Every shared route in °F
 
-TEST_CASE("temperature units: the shared readouts show °F", "[temp_units]") {
+TEST_CASE("temperature units: shared readouts, notices and status text show °F", "[temp_units]") {
     FahrenheitScope f;
     char buf[48];
-    CHECK(std::string(temperature::format_temperature(210, buf, sizeof(buf))) == "410°F");
-    CHECK(std::string(temperature::format_temperature_pair(25, 210, buf, sizeof(buf))) ==
-          "77 / 410°F");
-    CHECK(std::string(temperature::format_temperature_pair(25, 0, buf, sizeof(buf))) == "77 / —°F");
-    CHECK(std::string(temperature::format_target_or_off(0, buf, sizeof(buf))) == "—°F");
-    CHECK(std::string(temperature::format_temperature_range(200, 230, buf, sizeof(buf))) ==
-          "392-446°F");
-    // The compact rule applies to the shown number: 40°C is 104°F, three digits.
-    CHECK(std::string(helix::temperature_rules::format_temp_number(40.0f, buf, sizeof(buf))) ==
-          "104");
-    CHECK(std::string(helix::temperature_rules::format_temperature_f(37.5f, buf, sizeof(buf))) ==
-          "99.5°F");
-    CHECK(temperature::heater_display(2100, 2200).temp == "410 / 428°F");
-    CHECK(std::string(temperature::get_extrusion_safety_status(160, 170)) ==
-          "Heating (18°F below minimum)");
-
-    CHECK(units::format_display_temp(-10) == "14°F");
-    CHECK(helix::format_cpu_temp(614, 1) == "142.5°F");
-    CHECK(helix::ui::compact_callout_text("60 / 140°F") == "60 / 140°");
-}
-
-TEST_CASE("temperature units: notices and status text name °F", "[temp_units]") {
-    FahrenheitScope f;
-    const helix::AmsError cold = helix::AmsErrorHelper::extruder_cold(150, 170);
-    CHECK(cold.suggestion.find("338°F") != std::string::npos);
-
     helix::FitFinding over;
     over.kind = helix::FitKind::TempOverMax;
     over.heater = "heater_bed";
     over.value = 120;
     over.limit = 110;
-    CHECK(helix::fit_finding_text(over) ==
-          "Heats the bed to 248°F, above this printer's 230°F limit.");
-
-    CHECK(helix::drying_cycle_text(50.0f, 55.0f, 90) == "122/131°F \xC2\xB7 1:30 left");
-    CHECK(helix::drying_preset_label("PLA", 55.0f, 240) == "PLA \xC2\xB7 131°F \xC2\xB7 4h");
+    using S = std::string;
+    namespace rules = helix::temperature_rules;
+    const std::pair<S, const char*> rows[] = {
+        {S(temperature::format_temperature(210, buf, sizeof(buf))), "410°F"},
+        {S(temperature::format_temperature_pair(25, 210, buf, sizeof(buf))), "77 / 410°F"},
+        {S(temperature::format_temperature_pair(25, 0, buf, sizeof(buf))), "77 / —°F"},
+        {S(temperature::format_target_or_off(0, buf, sizeof(buf))), "—°F"},
+        {S(temperature::format_temperature_range(200, 230, buf, sizeof(buf))), "392-446°F"},
+        // The compact rule applies to the shown number: 40°C is 104°F, three digits.
+        {S(rules::format_temp_number(40.0f, buf, sizeof(buf))), "104"},
+        {S(rules::format_temperature_f(37.5f, buf, sizeof(buf))), "99.5°F"},
+        {temperature::heater_display(2100, 2200).temp, "410 / 428°F"},
+        {S(temperature::get_extrusion_safety_status(160, 170)), "Heating (18°F below minimum)"},
+        {units::format_display_temp(-10), "14°F"},
+        {helix::format_cpu_temp(614, 1), "142.5°F"},
+        {helix::ui::compact_callout_text("60 / 140°F"), "60 / 140°"},
+        {helix::fit_finding_text(over),
+         "Heats the bed to 248°F, above this printer's 230°F limit."},
+        {helix::drying_cycle_text(50.0f, 55.0f, 90), "122/131°F \xC2\xB7 1:30 left"},
+        {helix::drying_preset_label("PLA", 55.0f, 240), "PLA \xC2\xB7 131°F \xC2\xB7 4h"},
+    };
+    for (const auto& [shown, expected] : rows) {
+        CHECK(shown == expected);
+    }
+    const helix::AmsError cold = helix::AmsErrorHelper::extruder_cold(150, 170);
+    CHECK(cold.suggestion.find("338°F") != std::string::npos);
 }
 
 TEST_CASE("temperature units: the keypad takes °F and hands back whole Celsius", "[temp_units]") {
@@ -210,6 +207,13 @@ TEST_CASE("temperature units: the keypad takes °F and hands back whole Celsius"
     const ui_keypad_config_t plain = helix::ui::keypad_config_in_unit(config, kF);
     CHECK(plain.max_value == 287.0f);
     CHECK(std::string(plain.unit_label) == "°C");
+
+    // 0 still turns a heater off, except where the range (a dryer's) has no off.
+    CHECK(helix::ui::keypad_typed_off(0, 0));
+    CHECK_FALSE(helix::ui::keypad_typed_off(0, 35));
+    CHECK_FALSE(helix::ui::keypad_typed_off(32, 0));
+    CHECK(helix::ui::keypad_value_to_celsius(0, 0, 287, kF) == 0.0f);
+    CHECK(helix::ui::keypad_value_to_celsius(0, 35, 70, kF) == 35.0f);
 }
 
 // Region defaults
@@ -267,8 +271,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "temperature units: dates follow the chosen or
 
 // Settings persistence
 
+// [slow]: each language change reloads the translations.
 TEST_CASE_METHOD(LVGLTestFixture, "temperature units: both settings persist",
-                 "[temp_units][settings]") {
+                 "[temp_units][settings][slow]") {
     auto& display = helix::DisplaySettingsManager::instance();
     auto* config = helix::Config::get_instance();
     lv_subject_t* symbol = lv_xml_get_subject(nullptr, "settings_temp_unit_symbol");
@@ -451,14 +456,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     helix::set_saved_date_format(std::nullopt);
     erase_display_key("date_format");
-}
-
-TEST_CASE("temperature units: 0 still turns a heater off on a °F keypad", "[temp_units]") {
-    CHECK(helix::ui::keypad_typed_off(0, 0));
-    CHECK_FALSE(helix::ui::keypad_typed_off(0, 35)); // a dryer's range has no off
-    CHECK_FALSE(helix::ui::keypad_typed_off(32, 0));
-    CHECK(helix::ui::keypad_value_to_celsius(0, 0, 287, kF) == 0.0f);
-    CHECK(helix::ui::keypad_value_to_celsius(0, 35, 70, kF) == 35.0f);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

@@ -26,61 +26,47 @@ TableInput lane_input(const std::string& name, Inputs in) {
 
 } // namespace
 
-TEST_CASE("a lane's K beats its filament's K", "[pa][lane_pa]") {
-    Inputs in = idle_with_lane(0.032f);
-    in.filament_k = 0.028f;
-    const Decision d = decide_activation(in);
-    CHECK(d.skip == Skip::None);
-    CHECK(d.source == Source::Lane);
-    CHECK(d.k == std::optional<float>(0.032f));
-}
-
-TEST_CASE("the filament's K applies when the lane has none", "[pa][lane_pa]") {
-    Inputs in;
-    in.filament_k = 0.028f;
-    const Decision d = decide_activation(in);
-    CHECK(d.source == Source::Filament);
-    CHECK(d.k == std::optional<float>(0.028f));
-}
-
-TEST_CASE("a lane's K found on another nozzle falls to the filament's", "[pa][lane_pa]") {
-    Inputs in = idle_with_lane(0.032f, 0.4);
-    in.filament_k = 0.028f;
-    in.nozzle_mm = 0.6;
-    const Decision d = decide_activation(in);
-    CHECK(d.source == Source::Filament);
-    CHECK(d.k == std::optional<float>(0.028f));
-
-    in.nozzle_mm = 0.4;
-    CHECK(decide_activation(in).source == Source::Lane);
-}
-
-TEST_CASE("an unknown nozzle lets the lane's K apply", "[pa][lane_pa]") {
-    Inputs unknown_tuned = idle_with_lane(0.032f, std::nullopt);
-    unknown_tuned.nozzle_mm = 0.6;
-    CHECK(decide_activation(unknown_tuned).source == Source::Lane);
-
-    Inputs unknown_now = idle_with_lane(0.032f, 0.4);
-    CHECK(decide_activation(unknown_now).source == Source::Lane);
-}
-
-TEST_CASE("nozzle sizes compare to two decimals", "[pa][lane_pa]") {
-    CHECK(nozzle_matches(0.4, 0.4));
-    CHECK(nozzle_matches(0.4, 0.4000001));
-    CHECK_FALSE(nozzle_matches(0.4, 0.6));
-    CHECK_FALSE(nozzle_matches(0.4, 0.42));
-}
-
-TEST_CASE("an invalid lane K is no K", "[pa][lane_pa]") {
-    Inputs in = idle_with_lane(5.0f);
-    in.filament_k = 0.028f;
-    CHECK(decide_activation(in).source == Source::Filament);
-    in.filament_k.reset();
-    CHECK(decide_activation(in).skip == Skip::NothingSaved);
-    CHECK(valid_k(0.0f));
-    CHECK(valid_k(kMaxK));
-    CHECK_FALSE(valid_k(kMaxK + 0.01f));
-    CHECK_FALSE(valid_k(-0.001f));
+TEST_CASE("an activation picks the lane's K, then the filament's", "[pa][lane_pa]") {
+    using Mm = std::optional<double>;
+    using K = std::optional<float>;
+    constexpr auto kNone = std::nullopt;
+    struct Row {
+        const char* name;
+        K lane;
+        Mm tuned_on;
+        K filament;
+        Mm nozzle;
+        K want;
+        Source source; // unused when nothing applies
+    };
+    const Row rows[] = {
+        {"lane beats filament", 0.032f, kNone, 0.028f, kNone, 0.032f, Source::Lane},
+        {"no lane K", kNone, kNone, 0.028f, kNone, 0.028f, Source::Filament},
+        {"other nozzle", 0.032f, 0.4, 0.028f, 0.6, 0.028f, Source::Filament},
+        {"same nozzle", 0.032f, 0.4, 0.028f, 0.4, 0.032f, Source::Lane},
+        {"same to two decimals", 0.032f, 0.4, 0.028f, 0.4000001, 0.032f, Source::Lane},
+        {"0.42 is not 0.4", 0.032f, 0.4, 0.028f, 0.42, 0.028f, Source::Filament},
+        {"tuned nozzle unknown", 0.032f, kNone, kNone, 0.6, 0.032f, Source::Lane},
+        {"fitted nozzle unknown", 0.032f, 0.4, kNone, kNone, 0.032f, Source::Lane},
+        {"zero is a K", 0.0f, kNone, 0.028f, kNone, 0.0f, Source::Lane},
+        {"the largest K", kMaxK, kNone, 0.028f, kNone, kMaxK, Source::Lane},
+        {"too large", kMaxK + 0.01f, kNone, 0.028f, kNone, 0.028f, Source::Filament},
+        {"negative", -0.001f, kNone, 0.028f, kNone, 0.028f, Source::Filament},
+        {"invalid with no filament K", 5.0f, kNone, kNone, kNone, kNone, Source::Lane},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        Inputs in;
+        if (r.lane)
+            in.lane = LaneK{*r.lane, r.tuned_on};
+        in.filament_k = r.filament;
+        in.nozzle_mm = r.nozzle;
+        const Decision d = decide_activation(in);
+        CHECK(d.k == r.want);
+        CHECK(d.skip == (r.want ? Skip::None : Skip::NothingSaved));
+        if (r.want)
+            CHECK(d.source == r.source);
+    }
 }
 
 TEST_CASE("an activation applies only while idle, on a classic model, with a saved K",
@@ -127,6 +113,12 @@ TEST_CASE("table rows fall back lane, filament, material, config", "[pa][lane_pa
     Inputs lane_k = idle_with_lane(0.03f);
     Inputs filament_only;
     filament_only.filament_k = 0.04f;
+    Inputs other_nozzle = idle_with_lane(0.03f, 0.4);
+    other_nozzle.nozzle_mm = 0.6;
+    Inputs nonlinear = idle_with_lane(0.03f);
+    nonlinear.nonlinear_model = true;
+    Inputs owned = idle_with_lane(0.03f);
+    owned.owned_elsewhere = true;
 
     TableInput a = lane_input("lane1", lane_k);
     a.material_k = 0.05f;
@@ -139,10 +131,13 @@ TEST_CASE("table rows fall back lane, filament, material, config", "[pa][lane_pa
     c.config_k = 0.06f;
     TableInput d = lane_input("lane4", Inputs{});
     d.config_k = 0.06f;
-    TableInput none = lane_input("lane5", Inputs{});
-
-    const auto rows = build_table({a, b, c, d, none}, JobFacts{false, "x.gcode"});
-    REQUIRE(rows.size() == 4);
+    TableInput e = lane_input("lane5", other_nozzle);
+    e.config_k = 0.06f;
+    // No row: nothing saved, a nonlinear extruder, a lane a tag reader owns.
+    const auto rows = build_table({a, b, c, d, e, lane_input("lane6", Inputs{}),
+                                   lane_input("lane7", nonlinear), lane_input("lane8", owned)},
+                                  JobFacts{false, "x.gcode"});
+    REQUIRE(rows.size() == 5);
     CHECK(rows[0].lane == "lane1");
     CHECK(rows[0].k == 0.03f);
     CHECK(rows[0].source == "lane");
@@ -153,35 +148,10 @@ TEST_CASE("table rows fall back lane, filament, material, config", "[pa][lane_pa
     CHECK(rows[3].k == 0.06f);
     CHECK(rows[3].source == "config");
     CHECK(rows[3].extruder == "extruder");
-}
+    CHECK(rows[4].source == "config");
 
-TEST_CASE("a file that sets pressure advance gets no table", "[pa][lane_pa]") {
-    TableInput a = lane_input("lane1", idle_with_lane(0.03f));
+    // A file that sets pressure advance itself gets no table.
     CHECK(build_table({a}, JobFacts{true, "x.gcode"}).empty());
-    CHECK(build_table({a}, JobFacts{false, "x.gcode"}).size() == 1);
-}
-
-TEST_CASE("a table skips a lane on a nonlinear extruder or one a tag reader owns",
-          "[pa][lane_pa]") {
-    Inputs nonlinear = idle_with_lane(0.03f);
-    nonlinear.nonlinear_model = true;
-    Inputs owned = idle_with_lane(0.03f);
-    owned.owned_elsewhere = true;
-    const auto rows = build_table({lane_input("lane1", nonlinear), lane_input("lane2", owned),
-                                   lane_input("lane3", idle_with_lane(0.03f))},
-                                  JobFacts{false, "x.gcode"});
-    REQUIRE(rows.size() == 1);
-    CHECK(rows[0].lane == "lane3");
-}
-
-TEST_CASE("a table row honors the nozzle check, then falls back", "[pa][lane_pa]") {
-    Inputs in = idle_with_lane(0.03f, 0.4);
-    in.nozzle_mm = 0.6;
-    TableInput t = lane_input("lane1", in);
-    t.config_k = 0.06f;
-    const auto rows = build_table({t}, JobFacts{false, "x.gcode"});
-    REQUIRE(rows.size() == 1);
-    CHECK(rows[0].source == "config");
 }
 
 TEST_CASE("a lane's K note says where it came from, else what applies instead", "[pa][lane_pa]") {
@@ -209,12 +179,7 @@ TEST_CASE("a K entered on a lane belongs to the nozzle of the extruder it feeds"
     const std::vector<ToolFeed> unfixed = {{-1, "extruder"}, {-1, "extruder1"}};
     CHECK(lane_k_extruder(0, 1, unfixed) == std::optional<std::string>("extruder1"));
     CHECK_FALSE(lane_k_extruder(0, -1, unfixed).has_value());
-}
 
-TEST_CASE("a tool changer's lane K goes to the head its slot feeds, whatever T number it has",
-          "[lane_pa]") {
-    using helix::lane_pa::lane_k_extruder;
-    using helix::lane_pa::ToolFeed;
     // Heads in slot order; ASSIGN_TOOL moved T0 onto the second head and T1 onto the first.
     const std::vector<ToolFeed> heads = {{0, "extruder"}, {1, "extruder1"}};
     CHECK(lane_k_extruder(1, 0, heads) == std::optional<std::string>("extruder1"));

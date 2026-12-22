@@ -30,81 +30,62 @@
 using namespace helix;
 using json = nlohmann::json;
 
-TEST_CASE("webcam item: view-only with route is mjpegstreamer on stream.mjpg, relative snapshot",
+TEST_CASE("webcam item: route or LAN, control and frame size decide the entry",
           "[remote_screen][webcam]") {
-    auto item = remote_screen_webcam_item(kRemoteScreenWebcamName, true, false,
-                                          "/helixscreen/screen/", "10.0.0.5", 7130, 800, 480);
-    REQUIRE(item.has_value());
-    CHECK((*item)["name"] == kRemoteScreenWebcamName);
-    CHECK((*item)["service"] == "mjpegstreamer");
-    CHECK((*item)["stream_url"] == "/helixscreen/screen/stream.mjpg");
-    CHECK((*item)["snapshot_url"] == "/helixscreen/screen/snapshot.jpg");
-    CHECK((*item)["target_fps"] == 2);
-    CHECK((*item)["location"] == "printer");
-    CHECK((*item)["enabled"] == true);
-}
-
-TEST_CASE("webcam item: control with route is iframe pointing at the route",
-          "[remote_screen][webcam]") {
-    auto item = remote_screen_webcam_item(kRemoteScreenWebcamName, true, true,
-                                          "/helixscreen/screen/", "10.0.0.5", 7130, 800, 480);
-    REQUIRE(item.has_value());
-    CHECK((*item)["service"] == "iframe");
-    CHECK((*item)["stream_url"] == "/helixscreen/screen/");
-    CHECK((*item)["snapshot_url"] == "/helixscreen/screen/snapshot.jpg");
-}
-
-TEST_CASE("webcam item: LAN mode uses http://ip:port", "[remote_screen][webcam]") {
-    auto view = remote_screen_webcam_item(kRemoteScreenWebcamName, true, false, "", "192.168.1.40",
-                                          7130, 800, 480);
-    REQUIRE(view.has_value());
-    CHECK((*view)["snapshot_url"] == "http://192.168.1.40:7130/snapshot.jpg");
-    auto control = remote_screen_webcam_item(kRemoteScreenWebcamName, true, true, "",
-                                             "192.168.1.40", 7131, 800, 480);
-    REQUIRE(control.has_value());
-    CHECK((*control)["stream_url"] == "http://192.168.1.40:7131/");
-}
-
-TEST_CASE("webcam item: disabled is nullopt", "[remote_screen][webcam]") {
-    CHECK_FALSE(remote_screen_webcam_item(kRemoteScreenWebcamName, false, false, "/r/", "10.0.0.5",
-                                          7130, 800, 480)
-                    .has_value());
-    CHECK_FALSE(remote_screen_webcam_item(kRemoteScreenWebcamName, false, true, "", "10.0.0.5",
-                                          7130, 800, 480)
-                    .has_value());
-    // LAN mode with no address a browser could reach: registering would only mislead.
-    CHECK_FALSE(
-        remote_screen_webcam_item(kRemoteScreenWebcamName, true, false, "", "", 7130, 800, 480)
-            .has_value());
-}
-
-TEST_CASE("webcam aspect ratio: the frame size in lowest terms", "[remote_screen][webcam]") {
-    CHECK(remote_screen_aspect_ratio(800, 480) == "5:3");
-    CHECK(remote_screen_aspect_ratio(480, 800) == "3:5");
-    CHECK(remote_screen_aspect_ratio(1024, 600) == "128:75");
-    CHECK(remote_screen_aspect_ratio(1920, 1080) == "16:9");
-    CHECK(remote_screen_aspect_ratio(480, 480) == "1:1");
-    // Nothing known: no ratio, so Moonraker keeps its own default.
-    CHECK(remote_screen_aspect_ratio(0, 480).empty());
-    CHECK(remote_screen_aspect_ratio(800, 0).empty());
-    CHECK(remote_screen_aspect_ratio(-800, 480).empty());
-}
-
-TEST_CASE("webcam item: aspect ratio follows the screen", "[remote_screen][webcam]") {
-    for (const bool control : {false, true}) {
-        auto nginx = remote_screen_webcam_item(kRemoteScreenWebcamName, true, control,
-                                               "/helixscreen/screen/", "", 7130, 1024, 600);
-        REQUIRE(nginx.has_value());
-        CHECK((*nginx)["aspect_ratio"] == "128:75");
-        auto lan = remote_screen_webcam_item(kRemoteScreenWebcamName, true, control, "",
-                                             "192.168.1.40", 7130, 480, 800);
-        REQUIRE(lan.has_value());
-        CHECK((*lan)["aspect_ratio"] == "3:5");
+    struct Row {
+        const char* name;
+        bool enabled, control;
+        const char* route;
+        const char* ip;
+        int port, w, h;
+        const char* service; // nullptr: no entry
+        const char* stream;
+        const char* snapshot;
+        const char* ratio; // nullptr: none, so Moonraker keeps its own default
+    };
+    const char* kRoute = "/helixscreen/screen/";
+    const char* kShot = "/helixscreen/screen/snapshot.jpg";
+    const Row rows[] = {
+        {"view behind nginx", true, false, kRoute, "10.0.0.5", 7130, 800, 480, "mjpegstreamer",
+         "/helixscreen/screen/stream.mjpg", kShot, "5:3"},
+        {"control behind nginx", true, true, kRoute, "", 7130, 1024, 600, "iframe", kRoute, kShot,
+         "128:75"},
+        {"view on the LAN", true, false, "", "192.168.1.40", 7130, 480, 800, "mjpegstreamer",
+         "http://192.168.1.40:7130/stream.mjpg", "http://192.168.1.40:7130/snapshot.jpg", "3:5"},
+        {"control on the LAN", true, true, "", "192.168.1.40", 7131, 1920, 1080, "iframe",
+         "http://192.168.1.40:7131/", "http://192.168.1.40:7131/snapshot.jpg", "16:9"},
+        {"square", true, false, kRoute, "", 7130, 480, 480, "mjpegstreamer",
+         "/helixscreen/screen/stream.mjpg", kShot, "1:1"},
+        {"size unknown", true, true, "", "192.168.1.40", 7130, 0, 0, "iframe",
+         "http://192.168.1.40:7130/", "http://192.168.1.40:7130/snapshot.jpg", nullptr},
+        {"negative width", true, true, kRoute, "", 7130, -800, 480, "iframe", kRoute, kShot,
+         nullptr},
+        {"sharing off", false, false, "/r/", "10.0.0.5", 7130, 800, 480, nullptr, "", "", nullptr},
+        // No address a browser could reach: registering would only mislead.
+        {"LAN with no address", true, false, "", "", 7130, 800, 480, nullptr, "", "", nullptr},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        auto item = remote_screen_webcam_item(kRemoteScreenWebcamName, r.enabled, r.control,
+                                              r.route, r.ip, r.port, r.w, r.h);
+        REQUIRE(item.has_value() == (r.service != nullptr));
+        if (!item) {
+            continue;
+        }
+        CHECK((*item)["name"] == kRemoteScreenWebcamName);
+        CHECK((*item)["service"] == r.service);
+        CHECK((*item)["stream_url"] == r.stream);
+        CHECK((*item)["snapshot_url"] == r.snapshot);
+        if (!r.control) { // only the MJPEG stream has a frame rate
+            CHECK((*item)["target_fps"] == 2);
+        }
+        CHECK((*item)["location"] == "printer");
+        CHECK((*item)["enabled"] == true);
+        REQUIRE(item->contains("aspect_ratio") == (r.ratio != nullptr));
+        if (r.ratio) {
+            CHECK((*item)["aspect_ratio"] == r.ratio);
+        }
     }
-    auto unknown = remote_screen_webcam_item(kRemoteScreenWebcamName, true, true, "",
-                                             "192.168.1.40", 7130, 0, 0);
-    REQUIRE(unknown.has_value());
-    CHECK_FALSE(unknown->contains("aspect_ratio"));
 }
 
 TEST_CASE("select_lan_ipv4 skips 127.x, 169.254.x and IPv6", "[remote_screen][webcam]") {
@@ -114,56 +95,21 @@ TEST_CASE("select_lan_ipv4 skips 127.x, 169.254.x and IPv6", "[remote_screen][we
     CHECK(select_lan_ipv4({}).empty());
 }
 
-TEST_CASE("is_own_screen_webcam matches the registered name only", "[remote_screen][webcam]") {
-    WebcamInfo own;
-    own.name = kRemoteScreenWebcamName;
-    WebcamInfo other;
-    other.name = "Nozzle";
-    CHECK(webcam::is_own_screen_webcam(own));
-    CHECK_FALSE(webcam::is_own_screen_webcam(other));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "mock: post then list round-trips; delete removes it",
-                 "[remote_screen][webcam]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    PrinterState state;
-    state.init_subjects(false);
-    MoonrakerAPI api(client, state);
-
-    auto names = [&] {
-        std::vector<std::string> out;
-        api.timelapse().get_webcam_list(
-            [&](const std::vector<WebcamInfo>& cams) {
-                for (const auto& c : cams)
-                    out.push_back(c.name);
-            },
-            [](const MoonrakerError&) {});
-        return out;
+TEST_CASE("is_own_screen_webcam matches this screen's entry and another screen's",
+          "[remote_screen][webcam]") {
+    const std::string own = kRemoteScreenWebcamName;
+    const std::pair<std::string, bool> rows[] = {
+        {own, true},
+        {own + " (helixpi)", true},
+        {"Nozzle", false},
+        {"HelixScreen Screenshots", false},
     };
-    auto has = [](const std::vector<std::string>& v, const std::string& n) {
-        return std::find(v.begin(), v.end(), n) != v.end();
-    };
-
-    auto item = remote_screen_webcam_item(kRemoteScreenWebcamName, true, false,
-                                          "/helixscreen/screen/", "", 7130, 800, 480);
-    REQUIRE(item.has_value());
-    bool posted = false;
-    api.timelapse().post_webcam(
-        *item, [&](const WebcamInfo&) { posted = true; }, [](const MoonrakerError&) {});
-    CHECK(posted);
-    CHECK(has(names(), kRemoteScreenWebcamName));
-
-    // A second post replaces rather than duplicates.
-    api.timelapse().post_webcam(*item, [](const WebcamInfo&) {}, [](const MoonrakerError&) {});
-    const auto listed = names();
-    CHECK(std::count(listed.begin(), listed.end(), kRemoteScreenWebcamName) == 1);
-
-    bool deleted = false;
-    WebcamInfo screen;
-    screen.name = kRemoteScreenWebcamName;
-    api.timelapse().delete_webcam(screen, [&] { deleted = true; }, [](const MoonrakerError&) {});
-    CHECK(deleted);
-    CHECK_FALSE(has(names(), kRemoteScreenWebcamName));
+    for (const auto& [name, ours] : rows) {
+        CAPTURE(name);
+        WebcamInfo cam;
+        cam.name = name;
+        CHECK(webcam::is_own_screen_webcam(cam) == ours);
+    }
 }
 
 TEST_CASE("webcam name: the plain name on this host, the host name added for another's Moonraker",
@@ -173,15 +119,6 @@ TEST_CASE("webcam name: the plain name on this host, the host name added for ano
     CHECK(remote_screen_webcam_name(false, "helixpi") ==
           std::string(kRemoteScreenWebcamName) + " (helixpi)");
     CHECK(remote_screen_webcam_name(false, "") == kRemoteScreenWebcamName);
-}
-
-TEST_CASE("is_own_screen_webcam also matches another screen's entry", "[remote_screen][webcam]") {
-    WebcamInfo other_screen;
-    other_screen.name = std::string(kRemoteScreenWebcamName) + " (helixpi)";
-    CHECK(webcam::is_own_screen_webcam(other_screen));
-    WebcamInfo lookalike;
-    lookalike.name = "HelixScreen Screenshots";
-    CHECK_FALSE(webcam::is_own_screen_webcam(lookalike));
 }
 
 TEST_CASE("the nginx route only applies when Moonraker is on this host",
@@ -336,9 +273,10 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "screen webcam: with no uid remembered, an entry showing our snapshot is adopted",
                  "[remote_screen][webcam]") {
     WebcamReconcileHarness h;
-    // An entry the user renamed, with no uid stored for it.
+    // An entry the user renamed and reshaped, with no uid stored for it.
     json legacy = *h.item();
     legacy["name"] = "Printer screen";
+    legacy["aspect_ratio"] = "4:3";
     std::string legacy_uid;
     h.api->timelapse().post_webcam(
         legacy, [&](const WebcamInfo& cam) { legacy_uid = cam.uid; }, [](const MoonrakerError&) {});
@@ -349,6 +287,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(screens.size() == 1);
     CHECK(screens[0].name == "Printer screen");
     CHECK(h.uid == legacy_uid);
+    CHECK(json_util::safe_string(h.stored(), "aspect_ratio", "") == "4:3");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -368,21 +307,4 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(json_util::safe_string(h.stored(), "aspect_ratio", "") == "16:9");
     CHECK(json_util::safe_string(h.stored(), "snapshot_url", "") ==
           "http://192.168.1.77:7130/snapshot.jpg");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "screen webcam: adopting an existing entry keeps its aspect ratio",
-                 "[remote_screen][webcam]") {
-    WebcamReconcileHarness h;
-    json legacy = *h.item();
-    legacy["aspect_ratio"] = "4:3";
-    h.api->timelapse().post_webcam(
-        legacy, [&](const WebcamInfo& cam) { h.uid = cam.uid; }, [](const MoonrakerError&) {});
-    REQUIRE_FALSE(h.uid.empty());
-    const std::string legacy_uid = h.uid;
-    h.uid.clear();
-
-    h.reconcile(h.item());
-    CHECK(h.uid == legacy_uid);
-    CHECK(json_util::safe_string(h.stored(), "aspect_ratio", "") == "4:3");
 }

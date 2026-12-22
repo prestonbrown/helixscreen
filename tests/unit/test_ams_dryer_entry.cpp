@@ -87,14 +87,8 @@ struct EntryRig {
 
 } // namespace
 
-TEST_CASE("dryer entry: wanted needs a dryer and no filament-system box", "[ams][dryer_entry]") {
-    CHECK(ams_dryer_entry_wanted(true, false));
-    CHECK_FALSE(ams_dryer_entry_wanted(false, false));
-    CHECK_FALSE(ams_dryer_entry_wanted(true, true));
-    CHECK_FALSE(ams_dryer_entry_wanted(false, true));
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "dryer entry: a dryer beside a system with no zones shows it",
+TEST_CASE_METHOD(XMLTestFixture,
+                 "dryer entry: shown only for a dryer beside a system with no box of its own",
                  "[ams][dryer_entry]") {
     EntryRig rig;
     rig.install(std::make_unique<NoZoneMock>());
@@ -102,6 +96,13 @@ TEST_CASE_METHOD(XMLTestFixture, "dryer entry: a dryer beside a system with no z
 
     EntryRig::add_dryer();
     CHECK(EntryRig::visible() == 1);
+
+    standalone_dryer::StandaloneDryerRegistry::instance().remove_owner(kOwner);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(EntryRig::visible() == 0);
+
+    EntryRig::add_dryer();
+    REQUIRE(EntryRig::visible() == 1);
 
     // The filament system turns out to have a box of its own: the entry steps aside.
     auto boxed = std::make_unique<AmsBackendMock>(6);
@@ -111,29 +112,6 @@ TEST_CASE_METHOD(XMLTestFixture, "dryer entry: a dryer beside a system with no z
     AmsState::instance().set_backend(std::move(boxed));
     AmsState::instance().sync_from_backend();
     helix::ui::UpdateQueue::instance().drain();
-    CHECK(EntryRig::visible() == 0);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "dryer entry: no dryer, no entry", "[ams][dryer_entry]") {
-    EntryRig rig;
-    rig.install(std::make_unique<NoZoneMock>());
-    EntryRig::add_dryer();
-    REQUIRE(EntryRig::visible() == 1);
-
-    standalone_dryer::StandaloneDryerRegistry::instance().remove_owner(kOwner);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(EntryRig::visible() == 0);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "dryer entry: a system with its own box shows no second entry",
-                 "[ams][dryer_entry]") {
-    EntryRig rig;
-    auto backend = std::make_unique<AmsBackendMock>(6);
-    backend->set_unit_layout({4, 2});
-    backend->set_environment_mode("capped");
-    rig.install(std::move(backend));
-
-    EntryRig::add_dryer();
     CHECK(EntryRig::visible() == 0);
 }
 

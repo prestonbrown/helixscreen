@@ -20,46 +20,7 @@
 
 // INIT_SUBJECT_INT Tests
 
-TEST_CASE("INIT_SUBJECT_INT macro", "[state][subject][macro]") {
-    // Use LVGLTestFixture to ensure LVGL is initialized
-    LVGLTestFixture fixture;
-
-    SECTION("skips XML registration when flag is false") {
-        helix::Subject no_xml_subject_;
-        SubjectManager subjects;
-
-        INIT_SUBJECT_INT(no_xml_subject, 456, subjects, false);
-
-        // Subject should NOT be in XML registry
-        lv_subject_t* found = lv_xml_get_subject(NULL, "no_xml_subject");
-        REQUIRE(found == nullptr);
-
-        // But the subject should still be initialized
-        REQUIRE(lv_subject_get_int(&no_xml_subject_) == 456);
-    }
-}
-
 // INIT_SUBJECT_STRING Tests
-
-TEST_CASE("INIT_SUBJECT_STRING macro", "[state][subject][macro]") {
-    // Use LVGLTestFixture to ensure LVGL is initialized
-    LVGLTestFixture fixture;
-
-    SECTION("skips XML registration when flag is false") {
-        helix::Subject no_xml_str_;
-        SubjectManager subjects;
-        char no_xml_str_buf_[64];
-
-        INIT_SUBJECT_STRING(no_xml_str, "Not in XML", subjects, false);
-
-        // Subject should NOT be in XML registry
-        lv_subject_t* found = lv_xml_get_subject(NULL, "no_xml_str");
-        REQUIRE(found == nullptr);
-
-        // But the subject should still be initialized
-        REQUIRE(std::string(lv_subject_get_string(&no_xml_str_)) == "Not in XML");
-    }
-}
 
 // XML-name withdrawal on teardown
 

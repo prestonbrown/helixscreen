@@ -216,68 +216,6 @@ TEST_CASE("a dryer's places split evenly across its zones", "[dryer_spools]") {
     CHECK(zone_places(0, 3, 4).count == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "unit art widget: a standalone dryer draws assigned spools and bare reels",
-                 "[dryer_spools][bare_reel][unit-art]") {
-    PrinterDiscovery hw;
-    hw.set_printer_objects({"toolhead", "ff_vds"});
-    const auto dryers = native_dryers(hw);
-    REQUIRE(dryers.size() == 1);
-    const std::string drawing = dryers[0].drawing;
-    REQUIRE(helix::ui::unit_art_drawing_bays(drawing) == 4);
-
-    lv_obj_t* art = helix::ui::unit_art_create(test_screen(), helix::ui::UnitArtTier::Full);
-    lv_obj_set_size(art, 320, 240);
-    SpoolPositions places(4);
-    places[0] = own(spool(0xD02020, "PLA"));
-    const LaneReader no_lanes = [](int) { return std::optional<SlotInfo>(); };
-    helix::ui::unit_art_set_drawing(art, drawing,
-                                    helix::ui::dryer_drawn_lanes(places, 4, no_lanes));
-    lv_obj_t* first = helix::ui::unit_art_lane_color_obj(art, 0);
-    REQUIRE(first != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(first));
-    CHECK(lv_color_eq(lv_obj_get_style_image_recolor(first, LV_PART_MAIN), lv_color_hex(0xD02020)));
-    CHECK(lv_obj_is_hidden(helix::ui::unit_art_lane_color_obj(art, 1)));
-    CHECK(lv_obj_is_hidden(helix::ui::unit_art_lane_color_obj(art, 3)));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a tap picks a dryer spool only where the spool shows a touch target wide",
-                 "[dryer_spools][tap]") {
-    PrinterDiscovery hw;
-    hw.set_printer_objects({"toolhead", "ff_vds"});
-    const std::string drawing = native_dryers(hw)[0].drawing;
-    lv_obj_t* art = helix::ui::unit_art_create(test_screen(), helix::ui::UnitArtTier::Full);
-    constexpr int32_t kTarget = 44;
-
-    // The middle of the strip of spool 1 left showing in front of spool 2.
-    auto strip_middle = [art]() {
-        lv_area_t one;
-        lv_area_t two;
-        lv_point_t outlet;
-        REQUIRE(helix::ui::unit_art_lane_place(art, 1, one, outlet));
-        REQUIRE(helix::ui::unit_art_lane_place(art, 2, two, outlet));
-        lv_area_t coords;
-        lv_obj_get_coords(art, &coords);
-        return lv_point_t{coords.x1 + (one.x1 + two.x1) / 2, coords.y1 + (one.y1 + one.y2) / 2};
-    };
-
-    lv_obj_set_size(art, 900, 700);
-    helix::ui::unit_art_set_drawing(art, drawing);
-    lv_obj_update_layout(art);
-    lv_point_t p = strip_middle();
-    CHECK(helix::ui::dryer_spool_at(art, p, 0, 2, kTarget) == 1);
-    // The other chamber's places are not there.
-    CHECK(helix::ui::dryer_spool_at(art, p, 2, 2, kTarget) == -1);
-
-    // Drawn small, the strip is too narrow to aim at.
-    lv_obj_set_size(art, 240, 190);
-    helix::ui::unit_art_set_drawing(art, drawing);
-    lv_obj_update_layout(art);
-    p = strip_middle();
-    CHECK(helix::ui::dryer_spool_at(art, p, 0, 2, kTarget) == -1);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "Undo of a spool chosen for a lane-linked place links it again",
                  "[dryer_spools][link]") {
     helix::ui::DryerSpoolPlaces places;

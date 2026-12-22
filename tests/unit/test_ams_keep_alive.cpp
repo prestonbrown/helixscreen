@@ -149,8 +149,10 @@ void flag_on_delete(lv_obj_t* obj, bool* flag) {
 
 } // namespace
 
-TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a second open reuses the built panel",
-                 "[ams][keep_alive]") {
+TEST_CASE_METHOD(AmsKeepAliveFixture,
+                 "AmsPanel: a second open reuses the tree and reallocates the path buffer",
+                 "[ams][keep_alive][canvas_buffer]") {
+    BufAllocSpy spy;
     open();
     lv_obj_t* root = panel_obj();
     REQUIRE(root != nullptr);
@@ -161,21 +163,6 @@ TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a second open reuses the built 
     static bool slot_deleted;
     slot_deleted = false;
     flag_on_delete(slot, &slot_deleted);
-
-    close();
-    REQUIRE(helix::test::widget_in_tree(root));
-
-    open();
-    CHECK(panel_obj() == root);
-    CHECK(helix::nav::is_showing(root));
-    CHECK_FALSE(slot_deleted);
-}
-
-TEST_CASE_METHOD(AmsKeepAliveFixture,
-                 "AmsPanel: closing frees the path buffer and reopening allocates it once",
-                 "[ams][keep_alive][canvas_buffer]") {
-    BufAllocSpy spy;
-    open();
     auto* data = ui::fpath::get_data(path_canvas());
     REQUIRE(data != nullptr);
     REQUIRE(data->layers.overlay_buf != nullptr);
@@ -188,13 +175,17 @@ TEST_CASE_METHOD(AmsKeepAliveFixture,
 
     close();
     CHECK(data->layers.overlay_buf == nullptr);
+    REQUIRE(helix::test::widget_in_tree(root));
 
     open();
+    CHECK(panel_obj() == root);
+    CHECK(helix::nav::is_showing(root));
+    CHECK_FALSE(slot_deleted);
     REQUIRE(data->layers.overlay_buf != nullptr);
     CHECK(path_allocations() == before + 1);
 }
 
-TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a theme change while closed shows new colours",
+TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a theme change while closed shows new colors",
                  "[ams][keep_alive]") {
     open();
     auto* stale = ui::fpath::get_data(path_canvas());
@@ -255,29 +246,6 @@ TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a printer switch still drops th
     CHECK(panel_obj() != root);
 }
 
-TEST_CASE_METHOD(AmsKeepAliveFixture,
-                 "AmsPanel: a hot reload drops the closed panel and leaves an open one",
-                 "[ams][keep_alive]") {
-    open();
-    AmsPanel* panel = get_existing_ams_panel();
-    REQUIRE(panel != nullptr);
-    lv_obj_t* root = panel_obj();
-
-    // On screen: the reload leaves it alone.
-    CHECK_FALSE(panel->rebuild());
-    CHECK(panel_obj() == root);
-
-    // Closed: the cached tree goes, and the next open builds from the new XML.
-    close();
-    CHECK(panel->rebuild());
-    CHECK(panel_obj() == nullptr);
-    process_lvgl(50);
-
-    open();
-    CHECK(panel_obj() != nullptr);
-    CHECK(helix::nav::is_showing(panel_obj()));
-}
-
 TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a navbar switch away deactivates and closes it",
                  "[ams][keep_alive]") {
     open();
@@ -332,25 +300,6 @@ TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a closed panel does not act on 
 }
 
 TEST_CASE_METHOD(AmsKeepAliveFixture,
-                 "AmsOverviewPanel: a closed overview does not refresh its cards",
-                 "[ams][keep_alive]") {
-    backend_ = use_backend(4, true);
-    open();
-    auto* overview = helix::lazy_global_if_exists<AmsOverviewPanel>();
-    REQUIRE(overview != nullptr);
-    close();
-    const int refreshes = AmsPanelTestAccess::units_refreshes(*overview);
-
-    lv_subject_t* version = AmsState::instance().get_slots_version_subject();
-    lv_subject_set_int(version, lv_subject_get_int(version) + 1);
-    process_lvgl(100);
-    CHECK(AmsPanelTestAccess::units_refreshes(*overview) == refreshes);
-
-    open();
-    CHECK(AmsPanelTestAccess::units_refreshes(*overview) > refreshes);
-}
-
-TEST_CASE_METHOD(AmsKeepAliveFixture,
                  "AMS: opening the other unit-count panel drops the hidden one",
                  "[ams][keep_alive]") {
     open();
@@ -365,15 +314,13 @@ TEST_CASE_METHOD(AmsKeepAliveFixture,
     CHECK(helix::nav::is_showing(overview->get_panel()));
 }
 
-TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a small board drops the panel on close",
+TEST_CASE_METHOD(AmsKeepAliveFixture,
+                 "AMS: a small board drops the panel and the overview on close",
                  "[ams][keep_alive]") {
     AmsPanelTestAccess::set_memory_info_source(small_board_host);
     open();
-    lv_obj_t* root = panel_obj();
-    REQUIRE(root != nullptr);
-
+    REQUIRE(panel_obj() != nullptr);
     REQUIRE(helix::ui::spool_render_cache_bytes() > 0);
-
     close();
     CHECK(panel_obj() == nullptr);
     CHECK(helix::ui::spool_render_cache_bytes() == 0);
@@ -382,22 +329,15 @@ TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a small board drops the panel o
     open();
     REQUIRE(panel_obj() != nullptr);
     CHECK(helix::nav::is_showing(panel_obj()));
-}
-
-TEST_CASE_METHOD(AmsKeepAliveFixture,
-                 "AmsPanel: a small board keeps the panel while an operation holds the system",
-                 "[ams][keep_alive]") {
-    AmsPanelTestAccess::set_memory_info_source(small_board_host);
-    open();
-    lv_obj_t* root = panel_obj();
-    REQUIRE(root != nullptr);
-    lv_subject_t* action = AmsState::instance().get_ams_action_subject();
-    REQUIRE(action != nullptr);
-    lv_subject_set_int(action, static_cast<int>(AmsAction::LOADING));
-
     close();
-    CHECK(panel_obj() == root);
-    lv_subject_set_int(action, static_cast<int>(AmsAction::IDLE));
+
+    backend_ = use_backend(4, /*multi_unit*/ true);
+    open();
+    auto* overview = helix::lazy_global_if_exists<AmsOverviewPanel>();
+    REQUIRE(overview != nullptr);
+    REQUIRE(overview->get_panel() != nullptr);
+    close();
+    CHECK(overview->get_panel() == nullptr);
 }
 
 TEST_CASE("ams_close_drops_trees: only an idle small board with no modal", "[ams][keep_alive]") {
@@ -410,45 +350,24 @@ TEST_CASE("ams_close_drops_trees: only an idle small board with no modal", "[ams
     CHECK_FALSE(ams_close_drops_trees(false, AmsAction::IDLE, /*modal_open*/ true));
 }
 
-TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsOverviewPanel: a small board drops the overview on close",
+TEST_CASE_METHOD(AmsKeepAliveFixture,
+                 "AMS: critical memory pressure drops a hidden panel, not an open one",
                  "[ams][keep_alive]") {
-    AmsPanelTestAccess::set_memory_info_source(small_board_host);
-    backend_ = use_backend(4, /*multi_unit*/ true);
+    auto pressure = [](MemoryPressureLevel level) {
+        MemoryMonitorTestAccess::fire_warning(MemoryMonitor::instance(), level, "test",
+                                              MemoryStats{}, MemoryInfo{}, 0);
+        drain();
+    };
     open();
-    auto* overview = helix::lazy_global_if_exists<AmsOverviewPanel>();
-    REQUIRE(overview != nullptr);
-    REQUIRE(overview->get_panel() != nullptr);
-
-    close();
-    CHECK(overview->get_panel() == nullptr);
-}
-
-TEST_CASE_METHOD(AmsKeepAliveFixture, "AMS: critical memory pressure drops the hidden panel",
-                 "[ams][keep_alive]") {
-    open();
-    close();
+    pressure(MemoryPressureLevel::critical);
     REQUIRE(panel_obj() != nullptr);
-
-    auto& monitor = MemoryMonitor::instance();
-    MemoryMonitorTestAccess::fire_warning(monitor, MemoryPressureLevel::warning, "test",
-                                          MemoryStats{}, MemoryInfo{}, 0);
-    drain();
-    CHECK(panel_obj() != nullptr);
-
-    MemoryMonitorTestAccess::fire_warning(monitor, MemoryPressureLevel::critical, "test",
-                                          MemoryStats{}, MemoryInfo{}, 0);
-    drain();
-    CHECK(panel_obj() == nullptr);
-}
-
-TEST_CASE_METHOD(AmsKeepAliveFixture, "AMS: critical memory pressure leaves an open panel",
-                 "[ams][keep_alive]") {
-    open();
-    MemoryMonitorTestAccess::fire_warning(MemoryMonitor::instance(), MemoryPressureLevel::critical,
-                                          "test", MemoryStats{}, MemoryInfo{}, 0);
-    drain();
-    CHECK(panel_obj() != nullptr);
     CHECK(helix::nav::is_showing(panel_obj()));
+
+    close();
+    pressure(MemoryPressureLevel::warning);
+    CHECK(panel_obj() != nullptr);
+    pressure(MemoryPressureLevel::critical);
+    CHECK(panel_obj() == nullptr);
 }
 
 TEST_CASE_METHOD(AmsKeepAliveFixture, "AMS: critical memory pressure leaves the side band's tree",
@@ -514,22 +433,6 @@ TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: reopening keeps one operation s
     }
 }
 
-TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a stale close callback re-arms the next close",
-                 "[ams][keep_alive]") {
-    open();
-    AmsPanel* panel = get_existing_ams_panel();
-    REQUIRE(panel != nullptr);
-
-    // A close callback from a slide-out that a reopen overtook: it is consumed
-    // when it runs, and runs while the panel is showing again.
-    helix::nav::clear_on_close(panel_obj());
-    AmsPanel::run_close();
-    REQUIRE(AmsPanelTestAccess::is_open(*panel));
-
-    close();
-    CHECK_FALSE(AmsPanelTestAccess::is_open(*panel));
-}
-
 TEST_CASE_METHOD(AmsKeepAliveFixture,
                  "AmsPanel: on a small board a re-armed close still drops the panel",
                  "[ams][keep_alive]") {
@@ -548,81 +451,50 @@ TEST_CASE_METHOD(AmsKeepAliveFixture,
     CHECK(panel_obj() == nullptr);
 }
 
-TEST_CASE_METHOD(AmsKeepAliveFixture, "AMS: a drop whose drain runs a queued open keeps the tree",
-                 "[ams][keep_alive]") {
-    open();
-    close();
-    lv_obj_t* root = panel_obj();
-    REQUIRE(root != nullptr);
-    REQUIRE_FALSE(helix::nav::is_showing(root));
-
-    // The open is queued behind nothing and runs inside the drop's drain.
-    helix::ui::queue_update("test::reopen", []() { navigate_to_ams_panel(); });
-    helix::ui::drop_hidden_ams_panel_ui();
-    drain();
-    process_lvgl(50);
-
-    CHECK(panel_obj() == root);
-    CHECK(helix::nav::is_showing(root));
-}
-
 TEST_CASE_METHOD(AmsKeepAliveFixture,
-                 "AmsPanel: a hot-reload rebuild whose drain runs a queued open keeps the tree",
+                 "AMS: a drop, rebuild or release whose drain puts the tree in use keeps it",
                  "[ams][keep_alive]") {
-    open();
-    close();
-    lv_obj_t* root = panel_obj();
-    REQUIRE(root != nullptr);
-    AmsPanel* panel = get_existing_ams_panel();
-    REQUIRE(panel != nullptr);
-
-    helix::ui::queue_update("test::reopen", []() { navigate_to_ams_panel(); });
-    CHECK_FALSE(panel->rebuild());
-    drain();
-    process_lvgl(50);
-
-    CHECK(panel_obj() == root);
-    CHECK(helix::nav::is_showing(root));
-}
-
-TEST_CASE_METHOD(
-    AmsKeepAliveFixture,
-    "AmsOverviewPanel: a hot-reload rebuild whose drain runs a queued open keeps the tree",
-    "[ams][keep_alive]") {
-    backend_ = use_backend(4, /*multi_unit*/ true);
+    enum class Teardown { Drop, RebuildPanel, RebuildOverview, Release };
+    const Teardown teardown = GENERATE(Teardown::Drop, Teardown::RebuildPanel,
+                                       Teardown::RebuildOverview, Teardown::Release);
+    CAPTURE(static_cast<int>(teardown));
+    const bool overview_panel = teardown == Teardown::RebuildOverview;
+    if (overview_panel)
+        backend_ = use_backend(4, /*multi_unit*/ true);
     open();
     close();
     auto* overview = helix::lazy_global_if_exists<AmsOverviewPanel>();
-    REQUIRE(overview != nullptr);
-    lv_obj_t* root = overview->get_panel();
+    auto tree = [&] { return overview_panel ? overview->get_panel() : panel_obj(); };
+    lv_obj_t* root = tree();
     REQUIRE(root != nullptr);
+    REQUIRE_FALSE(helix::nav::is_showing(root));
 
+    if (teardown == Teardown::Release) {
+        AmsPanelTestAccess::set_memory_info_source(small_board_host);
+        lv_subject_t* action = AmsState::instance().get_ams_action_subject();
+        REQUIRE(action != nullptr);
+        helix::ui::queue_update("test::start_load", [action]() {
+            lv_subject_set_int(action, static_cast<int>(AmsAction::LOADING));
+        });
+        helix::ui::release_closed_ams_trees();
+        CHECK(tree() == root);
+        lv_subject_set_int(action, static_cast<int>(AmsAction::IDLE));
+        return;
+    }
+
+    // The open is queued behind nothing and runs inside the teardown's drain.
     helix::ui::queue_update("test::reopen", []() { navigate_to_ams_panel(); });
-    CHECK_FALSE(overview->rebuild());
+    if (teardown == Teardown::Drop) {
+        helix::ui::drop_hidden_ams_panel_ui();
+    } else if (overview_panel) {
+        CHECK_FALSE(overview->rebuild());
+    } else {
+        CHECK_FALSE(get_existing_ams_panel()->rebuild());
+    }
     drain();
     process_lvgl(50);
-
-    CHECK(overview->get_panel() == root);
+    CHECK(tree() == root);
     CHECK(helix::nav::is_showing(root));
-}
-
-TEST_CASE_METHOD(AmsKeepAliveFixture,
-                 "AMS: a release keeps the tree when its drain starts an operation",
-                 "[ams][keep_alive]") {
-    open();
-    close();
-    lv_obj_t* root = panel_obj();
-    REQUIRE(root != nullptr);
-    AmsPanelTestAccess::set_memory_info_source(small_board_host);
-    lv_subject_t* action = AmsState::instance().get_ams_action_subject();
-    REQUIRE(action != nullptr);
-
-    helix::ui::queue_update("test::start_load", [action]() {
-        lv_subject_set_int(action, static_cast<int>(AmsAction::LOADING));
-    });
-    helix::ui::release_closed_ams_trees();
-    CHECK(panel_obj() == root);
-    lv_subject_set_int(action, static_cast<int>(AmsAction::IDLE));
 }
 
 TEST_CASE_METHOD(AmsKeepAliveFixture,

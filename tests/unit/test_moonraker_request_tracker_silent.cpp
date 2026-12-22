@@ -65,68 +65,6 @@ PendingRequest make_timed_out_request(const std::string& method, bool silent,
 
 } // namespace
 
-TEST_CASE("check_timeouts suppresses REQUEST_TIMEOUT event for silent requests",
-          "[moonraker][tracker][regression]") {
-    MoonrakerRequestTracker tracker;
-    EventCapture capture;
-    auto err_fired = std::make_shared<std::atomic<bool>>(false);
-
-    MoonrakerRequestTrackerTestAccess::inject_request(
-        tracker,
-        /*id=*/42, make_timed_out_request("printer.gcode.script", /*silent=*/true, err_fired));
-
-    tracker.check_timeouts(capture.as_lambda());
-
-    SECTION("no REQUEST_TIMEOUT event reaches the UI layer") {
-        for (const auto& r : capture.records) {
-            REQUIRE(r.type != MoonrakerEventType::REQUEST_TIMEOUT);
-        }
-        // Stronger: in practice nothing at all should be emitted for a silent timeout.
-        REQUIRE(capture.records.empty());
-    }
-
-    SECTION("error callback still fires so the caller can react") {
-        REQUIRE(err_fired->load() == true);
-    }
-}
-
-TEST_CASE("check_timeouts still emits REQUEST_TIMEOUT for non-silent requests",
-          "[moonraker][tracker][regression]") {
-    MoonrakerRequestTracker tracker;
-    EventCapture capture;
-    auto err_fired = std::make_shared<std::atomic<bool>>(false);
-
-    MoonrakerRequestTrackerTestAccess::inject_request(
-        tracker,
-        /*id=*/7, make_timed_out_request("printer.objects.query", /*silent=*/false, err_fired));
-
-    tracker.check_timeouts(capture.as_lambda());
-
-    SECTION("REQUEST_TIMEOUT event is surfaced to the UI layer") {
-        bool saw_timeout_event = false;
-        for (const auto& r : capture.records) {
-            if (r.type == MoonrakerEventType::REQUEST_TIMEOUT) {
-                saw_timeout_event = true;
-                REQUIRE(r.details == "printer.objects.query");
-            }
-        }
-        REQUIRE(saw_timeout_event);
-    }
-
-    SECTION("error callback also fires") {
-        REQUIRE(err_fired->load() == true);
-    }
-}
-
-// route_response() error dedup: a request whose caller declared it surfaces the
-// error itself is handling its own error UI. It must NOT also emit the generic
-// "Printer command failed" toast, and it must record correlation so the `!!`
-// broadcast for the same error dedups. Without this, a single Klipper rejection
-// produced THREE stacked toasts (K2 chamber, #key69).
-//
-// `silent` alone is a weaker claim and must NOT record: it means "no automatic
-// toast from us", not "the user has been told".
-
 namespace {
 
 /// @param method also decides whether Klipper mirrors the failure as a `!!` line
@@ -158,130 +96,55 @@ nlohmann::json make_error_response(uint64_t id, const std::string& message) {
 
 } // namespace
 
-TEST_CASE("route_response suppresses generic RPC_ERROR toast when the caller surfaces errors",
-          "[moonraker][tracker][dedup]") {
-    helix::rpc_error_correlation::clear_for_test();
-    MoonrakerRequestTracker tracker;
-    EventCapture capture;
-    auto err_fired = std::make_shared<std::atomic<bool>>(false);
-    const std::string msg = "The value 'chamber' is not valid for HEATER";
+TEST_CASE("route_response decides who reports an RPC error", "[moonraker][tracker][dedup]") {
+    // Recording the correlation mutes the `!!` broadcast for the same text, so it
+    // is right only when the user has been or will be told some other way.
+    const struct {
+        const char* name;
+        const char* method;
+        bool silent;
+        bool surfaces_errors;
+        bool with_error_cb;
+        const char* message;
+        bool toast;
+        bool recorded;
+    } rows[] = {
+        {"caller surfaces errors", "printer.gcode.script", false, true, true,
+         "The value 'chamber' is not valid for HEATER", false, true},
+        // An AMS macro send whose callback only logs: `!!` is all the user sees
+        {"merely silent caller", "printer.gcode.script", true, false, true,
+         "AFC_UNLOAD: lane not loaded", false, false},
+        // No `!!` line follows this method, so the tracker's toast is the report
+        {"unclaimed RPC error", "printer.objects.query", false, false, false, "Some failure", true,
+         true},
+        {"unclaimed gcode error", "printer.gcode.script", false, false, false,
+         "Must home axis first", false, false},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        helix::rpc_error_correlation::clear_for_test();
+        MoonrakerRequestTracker tracker;
+        EventCapture capture;
+        auto err_fired = std::make_shared<std::atomic<bool>>(false);
+        MoonrakerRequestTrackerTestAccess::inject_request(
+            tracker, /*id=*/100,
+            make_error_request(r.method, {r.silent, r.surfaces_errors}, r.with_error_cb,
+                               err_fired));
 
-    MoonrakerRequestTrackerTestAccess::inject_request(
-        tracker, /*id=*/100,
-        make_error_request("printer.gcode.script",
-                           helix::rpc_error_policy::CallerIntent{/*silent=*/false,
-                                                                 /*surfaces_errors=*/true},
-                           /*with_error_cb=*/true, err_fired));
+        tracker.route_response(make_error_response(100, r.message), capture.as_lambda(), nullptr);
 
-    tracker.route_response(make_error_response(100, msg), capture.as_lambda(), nullptr);
-
-    SECTION("no generic RPC_ERROR event is emitted — the caller owns the UI") {
-        for (const auto& r : capture.records) {
-            REQUIRE(r.type != MoonrakerEventType::RPC_ERROR);
+        bool toast = false;
+        for (const auto& record : capture.records) {
+            toast = toast || record.type == MoonrakerEventType::RPC_ERROR;
         }
+        CHECK(toast == r.toast);
+        CHECK(err_fired->load() == r.with_error_cb);
+        CHECK(helix::rpc_error_correlation::was_recently_handled(r.message) == r.recorded);
     }
-    SECTION("the caller's error_cb still fires") {
-        REQUIRE(err_fired->load() == true);
-    }
-    SECTION("correlation is recorded so the !! broadcast dedups") {
-        REQUIRE(helix::rpc_error_correlation::was_recently_handled(msg));
-    }
-}
-
-TEST_CASE("route_response leaves the `!!` router free for a merely-silent caller",
-          "[moonraker][tracker][dedup]") {
-    // AmsSubscriptionBackend's macro sends are silent and their error_cb only
-    // writes to the log. Recording correlation here would suppress the `!!`
-    // broadcast, which is the ONLY surface that would have told the user an AFC
-    // / Happy Hare / CFS macro failed.
-    helix::rpc_error_correlation::clear_for_test();
-    MoonrakerRequestTracker tracker;
-    EventCapture capture;
-    auto err_fired = std::make_shared<std::atomic<bool>>(false);
-    const std::string msg = "AFC_UNLOAD: lane not loaded";
-
-    MoonrakerRequestTrackerTestAccess::inject_request(
-        tracker, /*id=*/102,
-        make_error_request("printer.gcode.script",
-                           helix::rpc_error_policy::CallerIntent{/*silent=*/true,
-                                                                 /*surfaces_errors=*/false},
-                           /*with_error_cb=*/true, err_fired));
-
-    tracker.route_response(make_error_response(102, msg), capture.as_lambda(), nullptr);
-
-    SECTION("the log-only error_cb still fires") {
-        REQUIRE(err_fired->load() == true);
-    }
-    SECTION("no generic RPC_ERROR toast — the caller opted out of automatic error UI") {
-        for (const auto& r : capture.records) {
-            REQUIRE(r.type != MoonrakerEventType::RPC_ERROR);
-        }
-    }
-    SECTION("nothing is recorded, so the `!!` broadcast still reaches the user") {
-        REQUIRE_FALSE(helix::rpc_error_correlation::was_recently_handled(msg));
-    }
-}
-
-TEST_CASE("route_response still emits RPC_ERROR when nobody claims a plain RPC error",
-          "[moonraker][tracker][dedup]") {
-    // A non-gcode method has no `!!` broadcast behind it, so the tracker's
-    // generic fallback is the user's only possible signal.
-    helix::rpc_error_correlation::clear_for_test();
-    MoonrakerRequestTracker tracker;
-    EventCapture capture;
-    auto unused = std::make_shared<std::atomic<bool>>(false);
-
-    MoonrakerRequestTrackerTestAccess::inject_request(
-        tracker, /*id=*/101,
-        make_error_request("printer.objects.query",
-                           helix::rpc_error_policy::CallerIntent{/*silent=*/false,
-                                                                 /*surfaces_errors=*/false},
-                           /*with_error_cb=*/false, unused));
-
-    tracker.route_response(make_error_response(101, "Some failure"), capture.as_lambda(), nullptr);
-
-    bool saw_rpc_error = false;
-    for (const auto& r : capture.records) {
-        if (r.type == MoonrakerEventType::RPC_ERROR) {
-            saw_rpc_error = true;
-        }
-    }
-    REQUIRE(saw_rpc_error); // unhandled error must still surface a fallback toast
-    // The fallback IS the report, so the correlation window records it — that is
-    // what keeps a same-text `!!` line from stacking a second toast on top.
-    REQUIRE(helix::rpc_error_correlation::was_recently_handled("Some failure"));
-}
-
-TEST_CASE("route_response leaves an unclaimed gcode error to the `!!` router",
-          "[moonraker][tracker][dedup]") {
-    // The dominant macro-send shape: on_error == nullptr on printer.gcode.script.
-    // Klipper mirrors the rejection as `!!`, and GcodeErrorRouter is a strictly
-    // richer surface than "Printer command '...' failed" — it classifies
-    // severity and can escalate to a recovery modal. The generic fallback must
-    // stay out of its way, and must not record (which would mute the router).
-    helix::rpc_error_correlation::clear_for_test();
-    MoonrakerRequestTracker tracker;
-    EventCapture capture;
-    auto unused = std::make_shared<std::atomic<bool>>(false);
-    const std::string msg = "Must home axis first";
-
-    MoonrakerRequestTrackerTestAccess::inject_request(
-        tracker, /*id=*/103,
-        make_error_request("printer.gcode.script",
-                           helix::rpc_error_policy::CallerIntent{/*silent=*/false,
-                                                                 /*surfaces_errors=*/false},
-                           /*with_error_cb=*/false, unused));
-
-    tracker.route_response(make_error_response(103, msg), capture.as_lambda(), nullptr);
-
-    for (const auto& r : capture.records) {
-        REQUIRE(r.type != MoonrakerEventType::RPC_ERROR);
-    }
-    REQUIRE_FALSE(helix::rpc_error_correlation::was_recently_handled(msg));
 }
 
 TEST_CASE("check_timeouts handles a mix of silent and non-silent timeouts in one sweep",
-          "[moonraker][tracker]") {
+          "[moonraker][tracker][regression]") {
     MoonrakerRequestTracker tracker;
     EventCapture capture;
     auto silent_fired = std::make_shared<std::atomic<bool>>(false);

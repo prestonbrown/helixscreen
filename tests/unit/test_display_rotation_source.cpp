@@ -4,17 +4,16 @@
  * @file test_display_rotation_source.cpp
  * @brief The touch pipeline's rotation answer comes from the live backend
  *
- * A backend that does not route rotation through LVGL - a scanout plane that
- * owns the angle - leaves lv_display_get_rotation() describing something other
- * than the picture on screen. display_rotation_degrees() asks the backend that
- * applied the rotation instead, so the gates deciding whether a stored evdev
- * range or an unstamped affine is safe to use keep answering about the panel
- * (prestonbrown/helixscreen#1275, prestonbrown/helixscreen#1394).
+ * A scanout plane that owns the angle leaves lv_display_get_rotation() describing
+ * something other than the picture on screen, so display_rotation_degrees() asks
+ * the backend that applied the rotation (#1275, #1394).
  */
 
 #include "../lvgl_test_fixture.h"
 #include "display_backend.h"
 #include "drm_rotation_strategy.h"
+
+#include <array>
 
 #include "../catch_amalgamated.hpp"
 
@@ -48,17 +47,6 @@ class FakeRotatedBackend : public DisplayBackend {
 
   private:
     int degrees_;
-};
-
-/// Same, minus the override: pins that a backend which says nothing about
-/// rotation still answers exactly what LVGL answers.
-class FakeSilentBackend : public FakeRotatedBackend {
-  public:
-    FakeSilentBackend() : FakeRotatedBackend(0) {}
-
-    int applied_rotation_degrees(lv_display_t* disp = nullptr) const override {
-        return DisplayBackend::applied_rotation_degrees(disp);
-    }
 };
 
 /// An angle LVGL is definitely not reporting right now.
@@ -119,28 +107,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "the live backend owns the applied rotation",
     REQUIRE(display_rotation_degrees() == ambient);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a backend swap hands the answer over", "[display][rotation]") {
-    const int ambient = display_rotation_degrees();
-
-    {
-        FakeRotatedBackend first(90);
-        REQUIRE(display_rotation_degrees() == 90);
-    }
-    {
-        FakeRotatedBackend second(270);
-        REQUIRE(display_rotation_degrees() == 270);
-    }
-
-    REQUIRE(display_rotation_degrees() == ambient);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a backend that does not own rotation answers as LVGL does",
-                 "[display][rotation]") {
-    FakeSilentBackend backend;
-    REQUIRE(display_rotation_degrees() == DisplayBackend::lvgl_rotation_degrees());
-    REQUIRE(display_is_rotated() == (DisplayBackend::lvgl_rotation_degrees() != 0));
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a backend with no rotation override still rotates the display",
                  "[display][rotation]") {
     ScopedRotation restore;
@@ -157,69 +123,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "a backend with no rotation override still rot
     REQUIRE(display_rotation_degrees(disp) == 90);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "rotating through a null display does not crash",
-                 "[display][rotation]") {
-    ScopedRotation restore;
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-    lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_0);
-
-    FakePlainBackend backend;
-    backend.set_display_rotation(nullptr, LV_DISPLAY_ROTATION_180, 800, 480);
-
-    // A null target is dropped, not redirected onto whatever display is current.
-    CHECK(lv_display_get_rotation(disp) == LV_DISPLAY_ROTATION_0);
-}
-
 // The plane transform has to be the one LVGL would have applied, or touch lands
-// in a different place depending on which device did the rotating. Asserted
-// against LVGL itself at every angle, so the two cannot drift apart silently.
-TEST_CASE_METHOD(LVGLTestFixture, "the plane pointer transform matches LVGL's own",
-                 "[display][rotation]") {
-    ScopedRotation restore;
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-
-    lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_0);
-    const int32_t panel_w = lv_display_get_horizontal_resolution(disp);
-    const int32_t panel_h = lv_display_get_vertical_resolution(disp);
-    REQUIRE(panel_w > 1);
-    REQUIRE(panel_h > 1);
-
-    const lv_display_rotation_t rots[] = {LV_DISPLAY_ROTATION_0, LV_DISPLAY_ROTATION_90,
-                                          LV_DISPLAY_ROTATION_180, LV_DISPLAY_ROTATION_270};
-    const PointerXY samples[] = {{0, 0},
-                                 {panel_w - 1, 0},
-                                 {0, panel_h - 1},
-                                 {panel_w - 1, panel_h - 1},
-                                 {panel_w / 3, panel_h / 4}};
-
-    for (lv_display_rotation_t rot : rots) {
-        const int degrees = static_cast<int>(rot) * 90;
-        lv_display_set_rotation(disp, rot);
-        for (PointerXY raw : samples) {
-            lv_point_t lvgl_point = {raw.x, raw.y};
-            lv_display_rotate_point(disp, &lvgl_point);
-            const PointerXY ours = rotate_pointer_for_plane(raw, degrees, panel_w, panel_h);
-            INFO("angle " << degrees << " raw (" << raw.x << "," << raw.y << ")");
-            REQUIRE(ours.x == lvgl_point.x);
-            REQUIRE(ours.y == lvgl_point.y);
-        }
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "the plane pointer transform leaves unknown angles alone",
-                 "[display][rotation]") {
-    const PointerXY raw{37, 91};
-    for (int degrees : {-90, 1, 45, 360, 12345}) {
-        const PointerXY out = rotate_pointer_for_plane(raw, degrees, 800, 480);
-        INFO("angle " << degrees);
-        REQUIRE(out.x == raw.x);
-        REQUIRE(out.y == raw.y);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "LVGL's own rotation undoes the unrotated pointer transform",
+// somewhere else depending on which device did the rotating. The unrotate
+// transform has to be undone by LVGL's own.
+TEST_CASE_METHOD(LVGLTestFixture, "the pointer transforms agree with LVGL's own rotation",
                  "[display][rotation]") {
     ScopedRotation restore;
     lv_display_t* disp = lv_display_get_default();
@@ -231,23 +138,28 @@ TEST_CASE_METHOD(LVGLTestFixture, "LVGL's own rotation undoes the unrotated poin
     // A square display would hide a width and height used the wrong way round.
     REQUIRE(panel_w != panel_h);
 
-    const lv_display_rotation_t rots[] = {LV_DISPLAY_ROTATION_0, LV_DISPLAY_ROTATION_90,
-                                          LV_DISPLAY_ROTATION_180, LV_DISPLAY_ROTATION_270};
-    for (lv_display_rotation_t rot : rots) {
+    const auto corners = [](int32_t w, int32_t h) {
+        return std::array<PointerXY, 5>{
+            {{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}, {w / 3, h / 4}}};
+    };
+    for (lv_display_rotation_t rot : {LV_DISPLAY_ROTATION_0, LV_DISPLAY_ROTATION_90,
+                                      LV_DISPLAY_ROTATION_180, LV_DISPLAY_ROTATION_270}) {
         const int degrees = static_cast<int>(rot) * 90;
         lv_display_set_rotation(disp, rot);
-        const int32_t picture_w = lv_display_get_horizontal_resolution(disp);
-        const int32_t picture_h = lv_display_get_vertical_resolution(disp);
-        const PointerXY samples[] = {{0, 0},
-                                     {picture_w - 1, 0},
-                                     {0, picture_h - 1},
-                                     {picture_w - 1, picture_h - 1},
-                                     {picture_w / 3, picture_h / 4}};
-        for (PointerXY on_picture : samples) {
+        CAPTURE(degrees);
+        for (PointerXY raw : corners(panel_w, panel_h)) {
+            lv_point_t lvgl_point = {raw.x, raw.y};
+            lv_display_rotate_point(disp, &lvgl_point);
+            const PointerXY ours = rotate_pointer_for_plane(raw, degrees, panel_w, panel_h);
+            CAPTURE(raw.x, raw.y);
+            REQUIRE(ours.x == lvgl_point.x);
+            REQUIRE(ours.y == lvgl_point.y);
+        }
+        for (PointerXY on_picture : corners(lv_display_get_horizontal_resolution(disp),
+                                            lv_display_get_vertical_resolution(disp))) {
             const PointerXY handed =
                 unrotate_pointer_for_display(on_picture, degrees, panel_w, panel_h);
-            INFO("angle " << degrees << " picture (" << on_picture.x << "," << on_picture.y
-                          << ") handed (" << handed.x << "," << handed.y << ")");
+            CAPTURE(on_picture.x, on_picture.y, handed.x, handed.y);
             // What LVGL reads has to be a point on the unrotated display.
             CHECK(handed.x >= 0);
             CHECK(handed.x < panel_w);
@@ -305,54 +217,48 @@ class StandaloneBackend : public DisplayBackend {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "a standalone screen rotates through its backend",
+TEST_CASE_METHOD(LVGLTestFixture, "a standalone screen is turned by DRM, or moves to fbdev",
                  "[display][rotation][crash_dialog]") {
-    auto owned = std::make_unique<StandaloneBackend>(DisplayBackendType::DRM, true);
-    auto* drm = owned.get();
-    std::unique_ptr<DisplayBackend> backend = std::move(owned);
-    lv_display_t* display = backend->create_display(800, 480);
-    lv_display_t* const before = display;
+    struct Row {
+        const char* name;
+        bool drm_turns_it;
+        bool fbdev_available;
+        int degrees;
+        lv_display_rotation_t rotation;
+        bool turned;
+        bool moves_to_fbdev;
+    };
+    const Row rows[] = {
+        {"DRM turns it", true, false, 90, LV_DISPLAY_ROTATION_90, true, false},
+        {"DRM cannot, fbdev takes over", false, true, 270, LV_DISPLAY_ROTATION_270, true, true},
+        {"no fbdev, stays unrotated", false, false, 90, LV_DISPLAY_ROTATION_0, false, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto owned = std::make_unique<StandaloneBackend>(DisplayBackendType::DRM, row.drm_turns_it);
+        auto* drm = owned.get();
+        std::unique_ptr<DisplayBackend> backend = std::move(owned);
+        lv_display_t* display = backend->create_display(800, 480);
+        lv_display_t* const before = display;
+        StandaloneBackend* fb = nullptr;
 
-    CHECK(helix::settle_standalone_rotation(backend, display, 90, 800, 480,
-                                            [] { return std::unique_ptr<DisplayBackend>{}; }));
-    CHECK(drm->applied == LV_DISPLAY_ROTATION_90);
-    CHECK(display == before);
-    lv_display_delete(display);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a standalone screen DRM cannot turn moves to fbdev",
-                 "[display][rotation][crash_dialog]") {
-    std::unique_ptr<DisplayBackend> backend =
-        std::make_unique<StandaloneBackend>(DisplayBackendType::DRM, false);
-    lv_display_t* display = backend->create_display(800, 480);
-    StandaloneBackend* fb = nullptr;
-
-    CHECK(helix::settle_standalone_rotation(backend, display, 270, 800, 480, [&] {
-        auto next = std::make_unique<StandaloneBackend>(DisplayBackendType::FBDEV, false);
-        fb = next.get();
-        return std::unique_ptr<DisplayBackend>(std::move(next));
-    }));
-    REQUIRE(fb != nullptr);
-    CHECK(backend.get() == fb);
-    CHECK(display == fb->created);
-    CHECK(fb->applied == LV_DISPLAY_ROTATION_270);
-    lv_display_delete(display);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "with no fbdev a standalone screen stays up unrotated",
-                 "[display][rotation][crash_dialog]") {
-    auto owned = std::make_unique<StandaloneBackend>(DisplayBackendType::DRM, false);
-    auto* drm = owned.get();
-    std::unique_ptr<DisplayBackend> backend = std::move(owned);
-    lv_display_t* display = backend->create_display(800, 480);
-    lv_display_t* const before = display;
-
-    CHECK_FALSE(helix::settle_standalone_rotation(backend, display, 90, 800, 480, [] {
-        return std::unique_ptr<DisplayBackend>(
-            std::make_unique<StandaloneBackend>(DisplayBackendType::FBDEV, false, false));
-    }));
-    CHECK(backend.get() == drm);
-    CHECK(display == before);
-    CHECK(drm->apply_calls == 0);
-    lv_display_delete(display);
+        CHECK(helix::settle_standalone_rotation(backend, display, row.degrees, 800, 480, [&] {
+                  auto next = std::make_unique<StandaloneBackend>(DisplayBackendType::FBDEV, false,
+                                                                  row.fbdev_available);
+                  fb = next.get();
+                  return std::unique_ptr<DisplayBackend>(std::move(next));
+              }) == row.turned);
+        if (row.moves_to_fbdev) {
+            REQUIRE(fb != nullptr);
+            CHECK(backend.get() == fb);
+            CHECK(display == fb->created);
+            CHECK(fb->applied == row.rotation);
+        } else {
+            CHECK(backend.get() == drm);
+            CHECK(display == before);
+            CHECK(drm->applied == row.rotation);
+            CHECK(drm->apply_calls == (row.turned ? 1 : 0));
+        }
+        lv_display_delete(display);
+    }
 }

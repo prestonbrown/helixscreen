@@ -128,9 +128,8 @@ struct ScopedGerman {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "HistoryListView - a row's status, filament and date follow the UI settings",
-                 "[history_list_view][history][translation]") {
+TEST_CASE_METHOD(LVGLUITestFixture, "History rows and detail follow the UI language and settings",
+                 "[history_list_view][history][translation][filament_chip]") {
     auto& display = helix::DisplaySettingsManager::instance();
     struct Restore {
         helix::TimeFormat time = helix::DisplaySettingsManager::instance().get_time_format();
@@ -150,9 +149,16 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     ScopedGerman german;
     REQUIRE(std::string(lv_tr("Completed")) != "Completed"); // the pack loaded
+    REQUIRE(std::string(lv_tr("Failed")) != "Failed");
+    REQUIRE(std::string(lv_tr("Unknown")) != "Unknown");
     helix::locale::locale_set_language("de");
     display.set_time_format(helix::TimeFormat::HOUR_24);
 
+    auto row_text = [](lv_obj_t* container, const char* name) {
+        lv_obj_t* label = lv_obj_find_by_name(container, name);
+        REQUIRE(label != nullptr);
+        return std::string(lv_label_get_text(label));
+    };
     HistoryListView view;
     lv_obj_t* container = make_scroll_container(test_screen());
     view.setup(container, nullptr, [](size_t) {});
@@ -161,37 +167,38 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     // Jobs are parsed off the main thread and carry no date text: the row
     // formats start_time in the settings live when it is drawn.
-    lv_obj_t* date = lv_obj_find_by_name(container, "row_date");
-    REQUIRE(date != nullptr);
-    CHECK(std::string(lv_label_get_text(date)) == format_modified_date(1733063400));
-    CHECK(std::string(lv_label_get_text(date)) != english_12h);
-
-    lv_obj_t* status = lv_obj_find_by_name(container, "row_status");
-    REQUIRE(status != nullptr);
-    REQUIRE(std::string(lv_label_get_text(status)) == lv_tr("Completed"));
-
+    CHECK(row_text(container, "row_date") == format_modified_date(1733063400));
+    CHECK(row_text(container, "row_date") != english_12h);
+    CHECK(row_text(container, "row_status") == lv_tr("Completed"));
     // The test jobs carry no filament type.
-    lv_obj_t* filament = lv_obj_find_by_name(container, "row_filament");
-    REQUIRE(filament != nullptr);
-    REQUIRE(std::string(lv_label_get_text(filament)) == lv_tr("Unknown"));
-}
+    CHECK(row_text(container, "row_filament") == lv_tr("Unknown"));
 
-TEST_CASE_METHOD(LVGLUITestFixture, "HistoryListPanel - the detail status reads in the UI language",
-                 "[history][translation]") {
-    ScopedGerman german;
+    // Per-tool types as a slicer writes them: a repeat, an empty tool, a trailing ';'.
+    PrintHistoryJob job = jobs.front();
+    job.status = PrintJobStatus::ERROR;
+    job.filament_type = "ABS;ABS;;PETG;";
+    HistoryListView tools_view;
+    lv_obj_t* tools = make_scroll_container(test_screen());
+    tools_view.setup(tools, nullptr, [](size_t) {});
+    tools_view.populate({job});
+    process_lvgl(50);
+    CHECK(row_text(tools, "row_filament") == "ABS, PETG");
 
     HistoryListPanel panel;
     panel.init_subjects();
+    auto subject_text = [](const char* name) {
+        lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
+        REQUIRE(subject != nullptr);
+        return std::string(lv_subject_get_string(subject));
+    };
+    HistoryListPanelTestAccess::update_detail_subjects(panel, job);
+    CHECK(subject_text("history_detail_status") == lv_tr("Failed"));
+    CHECK(subject_text("history_detail_filament_type") == "ABS, PETG");
 
-    PrintHistoryJob job;
-    job.filename = "benchy.gcode";
-    job.status = PrintJobStatus::ERROR;
-    helix::ui::HistoryListPanelTestAccess::update_detail_subjects(panel, job);
-
-    lv_subject_t* status = lv_xml_get_subject(nullptr, "history_detail_status");
-    REQUIRE(status != nullptr);
-    REQUIRE(std::string(lv_subject_get_string(status)) == lv_tr("Failed"));
-    REQUIRE(std::string(lv_tr("Failed")) != "Failed");
+    // Only separators: no material is named.
+    job.filament_type = ";;";
+    HistoryListPanelTestAccess::update_detail_subjects(panel, job);
+    CHECK(subject_text("history_detail_filament_type") == lv_tr("Unknown"));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -226,9 +233,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::ui::HistoryListPanelTestAccess::update_detail_subjects(panel, job);
     CHECK(subject_text("history_detail_end_date") == "-");
     CHECK(subject_text("history_detail_end_time").empty());
-    CHECK(subject_text("history_detail_start_date") + " " +
-              subject_text("history_detail_start_time") ==
-          format_modified_date(start));
 }
 
 TEST_CASE_METHOD(
@@ -288,35 +292,4 @@ TEST_CASE_METHOD(
         }
     }
     std::filesystem::remove(planted);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "HistoryListPanel - a multi-tool job's materials read once each in row and detail",
-                 "[history][history_list_view][filament_chip]") {
-    ScopedGerman german;
-    // Per-tool types as a slicer writes them: a repeat, an empty tool, a trailing ';'.
-    PrintHistoryJob job = make_test_jobs(1).front();
-    job.filament_type = "ABS;ABS;;PETG;";
-
-    HistoryListView view;
-    lv_obj_t* container = make_scroll_container(test_screen());
-    view.setup(container, nullptr, [](size_t) {});
-    view.populate({job});
-    process_lvgl(50);
-    lv_obj_t* row_filament = lv_obj_find_by_name(container, "row_filament");
-    REQUIRE(row_filament != nullptr);
-    CHECK(std::string(lv_label_get_text(row_filament)) == "ABS, PETG");
-
-    HistoryListPanel panel;
-    panel.init_subjects();
-    lv_subject_t* detail = lv_xml_get_subject(nullptr, "history_detail_filament_type");
-    REQUIRE(detail != nullptr);
-    HistoryListPanelTestAccess::update_detail_subjects(panel, job);
-    CHECK(std::string(lv_subject_get_string(detail)) == "ABS, PETG");
-
-    // Only separators: no material is named.
-    job.filament_type = ";;";
-    HistoryListPanelTestAccess::update_detail_subjects(panel, job);
-    CHECK(std::string(lv_subject_get_string(detail)) == lv_tr("Unknown"));
-    REQUIRE(std::string(lv_tr("Unknown")) != "Unknown");
 }

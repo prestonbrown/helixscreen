@@ -81,18 +81,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "2D preview reaches reveal with no draw pass",
 
     REQUIRE(pump_until_revealed(renderer));
     CHECK(renderer.has_first_output());
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "pump is idempotent once revealed", "[gcode][ghost][preview]") {
-    GCodeLayerRenderer renderer;
-    auto gcode = make_small_tower();
-    renderer.set_gcode(&gcode);
-    renderer.set_canvas_size(kCanvas, kCanvas);
-
-    REQUIRE(pump_until_revealed(renderer));
-
-    // The panel keeps ticking until it acts on the reveal; further pumps must
-    // not restart the build or drop the result.
+    // The panel keeps ticking until it acts on the reveal; more pumps must not restart the
+    // build or drop the result.
     for (int i = 0; i < 5; ++i) {
         CHECK(renderer.pump_offscreen_build(kCanvas, kCanvas));
     }

@@ -29,6 +29,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <sstream>
 #include <string>
@@ -99,14 +100,16 @@ ClockInput clock_input_at(uint32_t elapsed_ms, bool printing) {
 }
 
 /**
- * @brief Hash of a run: the canvas after start(), then after every `sample_every`th frame
+ * @brief Hash of a run: the canvas after start(), then after every `frames / 6`th frame
  *
- * `ss` starts with `seed` at 800x480 and runs `frames` frames, frame n taking
- * frame_ms[n % frame_ms.size()]. `elapsed_ms` follows the run's clock, for input sources.
+ * A `Saver` is made, handed to `setup` with the run's clock, and started with `seed` at
+ * 800x480. It runs `frames` frames, frame n taking frame_ms[n % N].
  */
-template <typename Saver, size_t N>
-uint64_t saver_run(Saver& ss, uint32_t seed, int frames, int sample_every,
-                   const uint32_t (&frame_ms)[N], uint32_t* elapsed_ms = nullptr) {
+template <typename Saver, size_t N, typename Setup>
+uint64_t saver_run(uint32_t seed, int frames, const uint32_t (&frame_ms)[N], Setup setup) {
+    Saver ss;
+    uint32_t elapsed_ms = 0;
+    setup(ss, elapsed_ms);
     ScopedResolution resolution(lv_display_get_default(), 800, 480);
     ScreensaverStopOnExit<Saver> stop_on_exit{ss};
     SaverTestAccess::set_fixed_seed(ss, seed);
@@ -115,61 +118,31 @@ uint64_t saver_run(Saver& ss, uint32_t seed, int frames, int sample_every,
     uint64_t run = fold(kFnv1aOffset, canvas_hash(SaverTestAccess::canvas(ss)));
     for (int frame = 1; frame <= frames; frame++) {
         const uint32_t ms = frame_ms[static_cast<size_t>(frame) % N];
-        if (elapsed_ms != nullptr) {
-            *elapsed_ms += ms;
-        }
+        elapsed_ms += ms;
         advance_saver(ss, ms);
-        if (frame % sample_every == 0) {
+        if (frame % (frames / 6) == 0) {
             run = fold(run, canvas_hash(SaverTestAccess::canvas(ss)));
         }
     }
     return run;
 }
 
-uint64_t pipes_run(uint32_t seed, bool printing) {
-    PipesScreensaver ss;
-    uint32_t elapsed_ms = 0;
-    ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
-    return saver_run(ss, seed, 120, 20, kSteadyMs, &elapsed_ms);
+/// Setup that feeds the saver its clock, starting at `start_s`, with a print when `printing`.
+auto fed(bool printing, uint32_t start_s = 0) {
+    return [printing, start_s](auto& ss, uint32_t& elapsed_ms) {
+        elapsed_ms = start_s * 1000;
+        ss.set_input_source(
+            [&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
+    };
 }
 
-uint64_t starfield_run(uint32_t seed, bool printing = false) {
-    StarfieldScreensaver ss;
-    uint32_t elapsed_ms = 0;
-    if (printing) {
-        ss.set_input_source([&elapsed_ms] { return clock_input_at(elapsed_ms, true); });
-    }
-    return saver_run(ss, seed, 150, 25, kUnevenFrameMs, &elapsed_ms);
-}
-
-uint64_t fireworks_run(uint32_t seed, bool printing) {
-    FireworksScreensaver ss;
-    uint32_t elapsed_ms = 0;
-    ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
-    return saver_run(ss, seed, 150, 25, kUnevenFrameMs, &elapsed_ms);
-}
-
-uint64_t hyperspace_run(uint32_t seed, bool printing = false) {
-    HyperspaceScreensaver ss;
-    uint32_t elapsed_ms = 0;
-    if (printing) {
-        ss.set_input_source([&elapsed_ms] { return clock_input_at(elapsed_ms, true); });
-    }
-    return saver_run(ss, seed, 120, 20, kUnevenFrameMs, &elapsed_ms);
-}
-
-uint64_t fireflies_run(uint32_t seed, bool printing) {
-    FirefliesScreensaver ss;
-    uint32_t elapsed_ms = 0;
-    ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
-    return saver_run(ss, seed, 150, 25, kUnevenFrameMs, &elapsed_ms);
-}
-
-uint64_t maze_run(uint32_t seed) {
-    MazeScreensaver ss;
-    // The logo only: app art depends on what the test process happens to hold.
-    ss.set_art_source([] { return MazeArtSources{}; });
-    return saver_run(ss, seed, 120, 20, kUnevenFrameMs);
+/// Feeds a saver only when printing: with no print it reads its own source.
+auto fed_when_printing(bool printing) {
+    return [printing](auto& ss, uint32_t& elapsed_ms) {
+        if (printing) {
+            fed(true)(ss, elapsed_ms);
+        }
+    };
 }
 
 /**
@@ -189,45 +162,6 @@ struct ClockSaverScope {
     helix::test::TimeFormatScope time_format{helix::TimeFormat::HOUR_12};
 };
 
-/// The flip clock draws no random numbers, so a different start time stands in for a seed. A
-/// 25 s offset starts the run at 10:08:55, so its cards flip to 10:09 five seconds in.
-uint64_t flip_clock_run(uint32_t start_offset_s, bool printing) {
-    ClockSaverScope app;
-    FlipClockScreensaver ss;
-    uint32_t elapsed_ms = start_offset_s * 1000;
-    ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
-    return saver_run(ss, 1, 120, 20, kSteadyMs, &elapsed_ms);
-}
-
-/// Like the flip clock, a start time stands in for a seed; the 25 s offset fades a numeral in
-/// five seconds into the run.
-uint64_t nixie_clock_run(uint32_t start_offset_s, bool printing) {
-    ClockSaverScope app;
-    NixieClockScreensaver ss;
-    uint32_t elapsed_ms = start_offset_s * 1000;
-    ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
-    return saver_run(ss, 1, 120, 20, kSteadyMs, &elapsed_ms);
-}
-
-/// `every_column` picks the water's shading path; both draw the same pixels.
-uint64_t aqua_run(uint32_t seed, bool printing, bool every_column) {
-    ClockSaverScope app;
-    AquaScreensaver ss;
-    helix::ui::AquaSimTestAccess::set_shade_every_column(helix::ui::SimSaverTestAccess::sim(ss),
-                                                         every_column);
-    uint32_t elapsed_ms = 0;
-    ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
-    return saver_run(ss, seed, 90, 15, kUnevenFrameMs, &elapsed_ms);
-}
-
-uint64_t highfly_run(uint32_t seed, bool printing) {
-    ClockSaverScope app;
-    HighFlyScreensaver ss;
-    uint32_t elapsed_ms = 0;
-    ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
-    return saver_run(ss, seed, 90, 15, kUnevenFrameMs, &elapsed_ms);
-}
-
 /// Sets the Clock Face setting for a run and puts the old value back after it.
 struct ClockFaceScope {
     explicit ClockFaceScope(AnalogStyle face)
@@ -243,24 +177,94 @@ struct ClockFaceScope {
     int saved;
 };
 
-/// Like the flip clock, a start time stands in for a seed. Nine seconds of 100 ms frames move
-/// every face's seconds hand through a tick, a sweep or a sprung step.
-uint64_t analog_run(AnalogStyle face, uint32_t start_offset_s, bool printing) {
+/// The clock savers that draw no random numbers take a start time for a seed. A 25 s offset
+/// starts a run at 10:08:55, so its cards flip and its numerals fade five seconds in.
+template <typename Saver> uint64_t clock_run(uint32_t start_s, bool printing) {
     ClockSaverScope app;
-    ClockFaceScope chosen(face);
-    AnalogClockScreensaver ss;
-    uint32_t elapsed_ms = start_offset_s * 1000;
-    ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
-    return saver_run(ss, 1, 90, 15, kSteadyMs, &elapsed_ms);
+    return saver_run<Saver>(1, 120, kSteadyMs, fed(printing, start_s));
 }
 
-uint64_t eyes_run(uint32_t seed, bool printing = false) {
+/// Nine seconds of 100 ms frames move every face's seconds hand through a tick, a sweep or a
+/// sprung step.
+template <AnalogStyle Face> uint64_t analog_run(uint32_t start_s, bool printing) {
     ClockSaverScope app;
-    EyesScreensaver ss;
-    uint32_t elapsed_ms = 0;
-    ss.set_input_source([&elapsed_ms, printing] { return clock_input_at(elapsed_ms, printing); });
-    return saver_run(ss, seed, 120, 20, kUnevenFrameMs, &elapsed_ms);
+    ClockFaceScope chosen(Face);
+    return saver_run<AnalogClockScreensaver>(1, 90, kSteadyMs, fed(printing, start_s));
 }
+
+/// `EveryColumn` picks the water's shading path; both draw the same pixels.
+template <bool EveryColumn> uint64_t aqua_run(uint32_t seed, bool printing) {
+    ClockSaverScope app;
+    return saver_run<AquaScreensaver>(seed, 90, kUnevenFrameMs,
+                                      [printing](auto& ss, uint32_t& elapsed_ms) {
+                                          helix::ui::AquaSimTestAccess::set_shade_every_column(
+                                              helix::ui::SimSaverTestAccess::sim(ss), EveryColumn);
+                                          fed(printing)(ss, elapsed_ms);
+                                      });
+}
+
+struct Fingerprint {
+    const char* name;
+    uint64_t (*run)(uint32_t seed, bool printing);
+    uint32_t seed;
+    uint32_t other_seed;
+    bool prints; ///< false for a saver that shows no print
+};
+
+const Fingerprint kRuns[] = {
+    {"pipes",
+     [](uint32_t s, bool p) { return saver_run<PipesScreensaver>(s, 120, kSteadyMs, fed(p)); }, 42,
+     43, true},
+    {"starfield",
+     [](uint32_t s, bool p) {
+         return saver_run<StarfieldScreensaver>(s, 150, kUnevenFrameMs, fed_when_printing(p));
+     },
+     5, 6, true},
+    {"fireworks",
+     [](uint32_t s, bool p) {
+         return saver_run<FireworksScreensaver>(s, 150, kUnevenFrameMs, fed(p));
+     },
+     7, 8, true},
+    {"hyperspace",
+     [](uint32_t s, bool p) {
+         return saver_run<HyperspaceScreensaver>(s, 120, kUnevenFrameMs, fed_when_printing(p));
+     },
+     11, 12, true},
+    {"fireflies",
+     [](uint32_t s, bool p) {
+         return saver_run<FirefliesScreensaver>(s, 150, kUnevenFrameMs, fed(p));
+     },
+     13, 14, true},
+    {"maze",
+     [](uint32_t s, bool) {
+         // The logo only: app art depends on what the test process happens to hold.
+         return saver_run<MazeScreensaver>(s, 120, kUnevenFrameMs, [](auto& ss, uint32_t&) {
+             ss.set_art_source([] { return MazeArtSources{}; });
+         });
+     },
+     17, 18, false},
+    {"eyes",
+     [](uint32_t s, bool p) {
+         ClockSaverScope app;
+         return saver_run<EyesScreensaver>(s, 120, kUnevenFrameMs, fed(p));
+     },
+     25, 26, true},
+    {"flip_clock", clock_run<FlipClockScreensaver>, 25, 85, true},
+    {"nixie_clock", clock_run<NixieClockScreensaver>, 25, 85, true},
+    {"aqua", aqua_run<true>, 19, 20, true},
+    {"aqua", aqua_run<false>, 19, 20, true},
+    {"analog_chronograph", analog_run<AnalogStyle::CHRONOGRAPH>, 25, 85, true},
+    {"analog_station", analog_run<AnalogStyle::STATION>, 25, 85, true},
+    {"analog_neon", analog_run<AnalogStyle::NEON>, 25, 85, true},
+    {"analog_bauhaus", analog_run<AnalogStyle::BAUHAUS>, 25, 85, true},
+    {"analog_orrery", analog_run<AnalogStyle::ORRERY>, 25, 85, true},
+    {"highfly",
+     [](uint32_t s, bool p) {
+         ClockSaverScope app;
+         return saver_run<HighFlyScreensaver>(s, 90, kUnevenFrameMs, fed(p));
+     },
+     23, 24, true},
+};
 
 std::string hex(uint64_t value) {
     char text[17];
@@ -359,119 +363,20 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "every canvas saver replays its recorded pixel fingerprint and a different seed "
                  "draws different pixels",
                  "[screensaver][screensaver_fingerprint][slow]") {
-    SECTION("pipes") {
-        const uint64_t other = pipes_run(43, false);
-        const uint64_t run = pipes_run(42, false);
-        const uint64_t print = pipes_run(42, true);
-        check_replay("pipes", run, [] { return pipes_run(42, false); });
-        check_replay("pipes_print", print, [] { return pipes_run(42, true); });
-        CHECK(run != other);
-        CHECK(run != print);
-    }
-    SECTION("starfield") {
-        const uint64_t other = starfield_run(6);
-        const uint64_t run = starfield_run(5);
-        const uint64_t print = starfield_run(5, true);
-        check_replay("starfield", run, [] { return starfield_run(5); });
-        check_replay("starfield_print", print, [] { return starfield_run(5, true); });
-        CHECK(run != other);
-        CHECK(run != print);
-    }
-    SECTION("fireworks") {
-        const uint64_t other = fireworks_run(8, false);
-        const uint64_t run = fireworks_run(7, false);
-        const uint64_t print = fireworks_run(7, true);
-        check_replay("fireworks", run, [] { return fireworks_run(7, false); });
-        check_replay("fireworks_print", print, [] { return fireworks_run(7, true); });
-        CHECK(run != other);
-        CHECK(run != print);
-    }
-    SECTION("hyperspace") {
-        const uint64_t other = hyperspace_run(12);
-        const uint64_t run = hyperspace_run(11);
-        const uint64_t print = hyperspace_run(11, true);
-        check_replay("hyperspace", run, [] { return hyperspace_run(11); });
-        check_replay("hyperspace_print", print, [] { return hyperspace_run(11, true); });
-        CHECK(run != other);
-        CHECK(run != print);
-    }
-    SECTION("fireflies") {
-        const uint64_t other = fireflies_run(14, false);
-        const uint64_t run = fireflies_run(13, false);
-        const uint64_t print = fireflies_run(13, true);
-        check_replay("fireflies", run, [] { return fireflies_run(13, false); });
-        check_replay("fireflies_print", print, [] { return fireflies_run(13, true); });
-        CHECK(run != other);
-        CHECK(run != print);
-    }
-    SECTION("maze") {
-        const uint64_t other = maze_run(18);
-        const uint64_t run = maze_run(17);
-        check_replay("maze", run, [] { return maze_run(17); });
-        CHECK(run != other);
-    }
-    SECTION("eyes") {
-        const uint64_t other = eyes_run(26);
-        const uint64_t run = eyes_run(25);
-        const uint64_t print = eyes_run(25, true);
-        check_replay("eyes", run, [] { return eyes_run(25); });
-        check_replay("eyes_print", print, [] { return eyes_run(25, true); });
-        CHECK(run != other);
-        CHECK(run != print);
-    }
-    SECTION("flip clock") {
-        const uint64_t other = flip_clock_run(85, false);
-        const uint64_t run = flip_clock_run(25, false);
-        const uint64_t print = flip_clock_run(25, true);
-        check_replay("flip_clock", run, [] { return flip_clock_run(25, false); });
-        check_replay("flip_clock_print", print, [] { return flip_clock_run(25, true); });
-        CHECK(run != other);
-        CHECK(run != print);
-    }
-    SECTION("nixie clock") {
-        const uint64_t other = nixie_clock_run(85, false);
-        const uint64_t run = nixie_clock_run(25, false);
-        const uint64_t print = nixie_clock_run(25, true);
-        check_replay("nixie_clock", run, [] { return nixie_clock_run(25, false); });
-        check_replay("nixie_clock_print", print, [] { return nixie_clock_run(25, true); });
-        CHECK(run != other);
-        CHECK(run != print);
-    }
-    SECTION("aqua") {
-        const bool every = GENERATE(true, false);
-        CAPTURE(every);
-        const uint64_t other = aqua_run(20, false, every);
-        const uint64_t run = aqua_run(19, false, every);
-        const uint64_t print = aqua_run(19, true, every);
-        check_replay("aqua", run, [every] { return aqua_run(19, false, every); });
-        check_replay("aqua_print", print, [every] { return aqua_run(19, true, every); });
-        CHECK(run != other);
-        CHECK(run != print);
-    }
-    SECTION("analog clock") {
-        const AnalogStyle face =
-            GENERATE(AnalogStyle::CHRONOGRAPH, AnalogStyle::STATION, AnalogStyle::NEON,
-                     AnalogStyle::BAUHAUS, AnalogStyle::ORRERY);
-        constexpr const char* kFaceNames[] = {"chronograph", "station", "neon", "bauhaus",
-                                              "orrery"};
-        const std::string name = std::string("analog_") + kFaceNames[static_cast<int>(face)];
-        CAPTURE(name);
-        const uint64_t other = analog_run(face, 85, false);
-        const uint64_t run = analog_run(face, 25, false);
-        const uint64_t print = analog_run(face, 25, true);
-        check_replay(name, run, [face] { return analog_run(face, 25, false); });
-        check_replay(name + "_print", print, [face] { return analog_run(face, 25, true); });
-        CHECK(run != other);
-        CHECK(run != print);
-    }
-    SECTION("high fly") {
-        const uint64_t other = highfly_run(24, false);
-        const uint64_t run = highfly_run(23, false);
-        const uint64_t print = highfly_run(23, true);
-        check_replay("highfly", run, [] { return highfly_run(23, false); });
-        check_replay("highfly_print", print, [] { return highfly_run(23, true); });
-        CHECK(run != other);
-        CHECK(run != print);
+    for (size_t i = 0; i < std::size(kRuns); i++) {
+        const Fingerprint& row = kRuns[i];
+        DYNAMIC_SECTION(row.name << " " << i) {
+            const uint64_t other = row.run(row.other_seed, false);
+            const uint64_t run = row.run(row.seed, false);
+            check_replay(row.name, run, [&row] { return row.run(row.seed, false); });
+            CHECK(run != other);
+            if (row.prints) {
+                const uint64_t print = row.run(row.seed, true);
+                check_replay(std::string(row.name) + "_print", print,
+                             [&row] { return row.run(row.seed, true); });
+                CHECK(run != print);
+            }
+        }
     }
 }
 

@@ -94,72 +94,35 @@ TEST_CASE("A healthy platform is left alone", "[network][wifi][savedconfig][regr
 
 TEST_CASE("A symlink to persistent storage is remembered and mirrored",
           "[network][wifi][savedconfig][regression]") {
-    // Reproduces the U1 shape: a config path that is a symlink onto durable
-    // storage, which wpa_supplicant's rename() will later replace.
+    // The U1 shape: a config path that is a symlink onto durable storage, which
+    // wpa_supplicant's rename() later replaces with a regular file.
     helix::test::ScopedTempDir dir("helix_durable_wpa", helix::test::kDurableTempRoot);
     const std::string durable = dir.file("durable.conf");
     const std::string link = dir.file("link.conf");
 
-    {
-        std::ofstream out(durable);
-        out << "ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n";
-    }
+    std::ofstream(durable) << "ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n";
     REQUIRE(::symlink(durable.c_str(), link.c_str()) == 0);
     REQUIRE(::chmod(durable.c_str(), 0644) == 0);
 
     helix::wifi::remember_persistent_target(link);
+    // The target is stored as a realpath(), which also resolves symlinked prefixes.
+    char resolved[PATH_MAX];
+    REQUIRE(::realpath(durable.c_str(), resolved) != nullptr);
+    CHECK(helix::wifi::persistent_target() == std::string(resolved));
 
-    SECTION("the link's target is captured") {
-        // remember_persistent_target() stores the realpath(), which also resolves
-        // symlinked *prefixes* — macOS has /tmp -> /private/tmp. Resolve the
-        // expectation the same way instead of comparing to the literal we wrote.
-        char resolved[PATH_MAX];
-        REQUIRE(::realpath(durable.c_str(), resolved) != nullptr);
-        CHECK(helix::wifi::persistent_target() == std::string(resolved));
-    }
+    // wpa_supplicant replaces the symlink with a real file holding the new credentials.
+    ::unlink(link.c_str());
+    std::ofstream(link) << kConfigBody;
+    REQUIRE(helix::wifi::mirror_to_persistent(link));
 
-    SECTION("mirroring copies the saved config onto the durable file") {
-        // Simulate what wpa_supplicant does: replace the symlink with a real
-        // file holding the new credentials.
-        ::unlink(link.c_str());
-        {
-            std::ofstream out(link);
-            out << kConfigBody;
-        }
-
-        REQUIRE(helix::wifi::mirror_to_persistent(link));
-
-        const std::string durable_contents = helix::text_io::read_file(durable).value_or("");
-        CHECK(durable_contents.find("ssid=\"TestNet\"") != std::string::npos);
-        CHECK(durable_contents.find("psk=\"testpass\"") != std::string::npos);
-    }
-
-    SECTION("the durable file keeps its permissions") {
-        ::unlink(link.c_str());
-        {
-            std::ofstream out(link);
-            out << kConfigBody;
-        }
-        REQUIRE(helix::wifi::mirror_to_persistent(link));
-
-        // Tightening could lock a vendor UI running as another user out of its
-        // own config.
-        struct stat st {};
-        REQUIRE(::stat(durable.c_str(), &st) == 0);
-        CHECK((st.st_mode & 07777) == 0644);
-    }
-
-    SECTION("no temp file is left behind") {
-        ::unlink(link.c_str());
-        {
-            std::ofstream out(link);
-            out << kConfigBody;
-        }
-        REQUIRE(helix::wifi::mirror_to_persistent(link));
-
-        struct stat st {};
-        CHECK(::stat((durable + ".helix.tmp").c_str(), &st) != 0);
-    }
+    const std::string mirrored = helix::text_io::read_file(durable).value_or("");
+    CHECK(mirrored.find("ssid=\"TestNet\"") != std::string::npos);
+    CHECK(mirrored.find("psk=\"testpass\"") != std::string::npos);
+    // Tightening the mode could lock a vendor UI out of its own config.
+    struct stat st {};
+    REQUIRE(::stat(durable.c_str(), &st) == 0);
+    CHECK((st.st_mode & 07777) == 0644);
+    CHECK(::stat((durable + ".helix.tmp").c_str(), &st) != 0);
 }
 
 TEST_CASE("An empty saved config is not mirrored over a good one",

@@ -1,17 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_hardware_setup_prompter.cpp
- * @brief choose_prompt(): which hardware prompt a discovery pass raises.
- *
- * The decision was three independent boolean conditions, each repeating the same
- * three gates. The table below spells those conditions out as the specification and
- * walks every combination of inputs, so the enum cannot disagree with them on any
- * input and no input can raise two prompts.
- *
- * The type mismatch cases cover what a Warn decision raises: a sticky toast and a
- * history entry, both leading to one review modal whose buttons alone settle it.
- */
+// Which hardware prompt a discovery pass raises, and the type mismatch a Warn decision raises:
+// a sticky toast and a history entry, both leading to one review modal.
 
 #include "ui_modal.h"
 #include "ui_panel_notification_history.h"
@@ -45,60 +35,6 @@
 using helix::choose_prompt;
 using helix::HardwarePrompt;
 using helix::HardwarePromptGates;
-
-namespace {
-
-/// The two conditions as the discovery pass wrote them out, one per prompt.
-struct Spec {
-    bool deferred;
-    bool mismatch;
-};
-
-Spec spec_for(const HardwarePromptGates& g) {
-    return {
-        g.hardware_setup_deferred && g.hw_changed && !g.print_active && !g.wizard_blocked &&
-            !g.deferred_prompt_shown,
-        g.hw_changed && !g.print_active && !g.hardware_setup_deferred && !g.wizard_blocked &&
-            !g.type_mismatch_shown,
-    };
-}
-
-HardwarePromptGates gates_from_bits(unsigned bits) {
-    HardwarePromptGates g;
-    g.hw_changed = bits & 1u;
-    g.print_active = bits & 2u;
-    g.wizard_blocked = bits & 4u;
-    g.hardware_setup_deferred = bits & 8u;
-    g.deferred_prompt_shown = bits & 16u;
-    g.type_mismatch_shown = bits & 32u;
-    return g;
-}
-
-} // namespace
-
-TEST_CASE("choose_prompt agrees with the two gate conditions on every input",
-          "[hardware_prompt][discovery]") {
-    for (unsigned bits = 0; bits < 64; ++bits) {
-        for (bool steps_empty : {false, true}) {
-            const HardwarePromptGates g = gates_from_bits(bits);
-            const Spec spec = spec_for(g);
-            const HardwarePrompt got = choose_prompt(g, [steps_empty] { return steps_empty; });
-            CAPTURE(bits, steps_empty);
-
-            // Mutually exclusive: the encoding as one enum loses nothing.
-            CHECK(static_cast<int>(spec.deferred) + static_cast<int>(spec.mismatch) <= 1);
-
-            if (spec.deferred) {
-                CHECK(got == (steps_empty ? HardwarePrompt::DeferredSilent
-                                          : HardwarePrompt::DeferredOffer));
-            } else if (spec.mismatch) {
-                CHECK(got == HardwarePrompt::TypeMismatch);
-            } else {
-                CHECK(got == HardwarePrompt::None);
-            }
-        }
-    }
-}
 
 TEST_CASE("choose_prompt asks for the deferred steps only when an offer is due",
           "[hardware_prompt][discovery]") {
@@ -136,6 +72,9 @@ TEST_CASE("choose_prompt: a type mismatch never stacks on a deferred debt",
     HardwarePromptGates g;
     g.hw_changed = true;
     CHECK(choose_prompt(g, [] { return true; }) == HardwarePrompt::TypeMismatch);
+    g.type_mismatch_shown = true;
+    CHECK(choose_prompt(g, [] { return true; }) == HardwarePrompt::None);
+    g.type_mismatch_shown = false;
 
     g.hardware_setup_deferred = true;
     CHECK(choose_prompt(g, [] { return false; }) == HardwarePrompt::DeferredOffer);
@@ -144,8 +83,6 @@ TEST_CASE("choose_prompt: a type mismatch never stacks on a deferred debt",
     g.deferred_prompt_shown = true;
     CHECK(choose_prompt(g, [] { return false; }) == HardwarePrompt::None);
 }
-
-// Type mismatch: toast + history entry, then the review modal
 
 namespace {
 
@@ -342,19 +279,30 @@ TEST_CASE_METHOD(TypeMismatchFixture,
 }
 
 TEST_CASE_METHOD(TypeMismatchFixture,
-                 "Type mismatch: Review on the toast opens the review; Keep current settles it",
+                 "Type mismatch: Review from the toast or history entry opens one review, and "
+                 "either answer settles it",
                  "[type-mismatch][hardware_setup]") {
     warn();
-    REQUIRE(helix::ui::fire_last_toast_action());
-    drain();
-
+    // Keep current from the toast, Choose Model from the history entry.
+    const bool from_toast = GENERATE(true, false);
+    const auto review = [&](bool toast) {
+        if (toast) {
+            REQUIRE(helix::ui::fire_last_toast_action());
+            drain();
+        } else {
+            tap_history_entry();
+        }
+    };
+    review(from_toast);
     lv_obj_t* dialog = Modal::get_top();
     REQUIRE(dialog != nullptr);
     CHECK(dismissed_for().empty());
-
     CHECK_FALSE(helix::ui::last_action_toast_dismissed());
 
-    click(dialog, "btn_secondary");
+    review(!from_toast);
+    CHECK(Modal::get_top() == dialog); // never a second modal
+
+    click(dialog, from_toast ? "btn_secondary" : "btn_primary");
 
     CHECK(Modal::get_top() == nullptr);
     CHECK(dismissed_for() == SAVED);
@@ -362,23 +310,6 @@ TEST_CASE_METHOD(TypeMismatchFixture,
     CHECK(dismissed_for_detected() == DETECTED);
     CHECK(writes_.writes() > 0);
     // Answered, so the sticky toast goes too.
-    CHECK(helix::ui::last_action_toast_dismissed());
-}
-
-TEST_CASE_METHOD(TypeMismatchFixture,
-                 "Type mismatch: the history entry opens the same review; Choose Model settles it",
-                 "[type-mismatch][hardware_setup]") {
-    warn();
-    tap_history_entry();
-
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    CHECK(dismissed_for().empty());
-
-    click(dialog, "btn_primary");
-
-    CHECK(dismissed_for() == SAVED);
-    CHECK(dismissed_for_detected() == DETECTED);
     CHECK(helix::ui::last_action_toast_dismissed());
 }
 
@@ -408,34 +339,8 @@ TEST_CASE_METHOD(TypeMismatchFixture,
     CHECK(Modal::get_top() != nullptr);
 }
 
-// Closing the toast is an answer too: the X means "keep my type, stop asking",
-// and must persist across boots the way a Keep-current answer does
-// (prestonbrown/helixscreen#1881).
-TEST_CASE_METHOD(TypeMismatchFixture, "Type mismatch: closing the toast keeps the saved type",
-                 "[type-mismatch][hardware_setup]") {
-    warn();
-    REQUIRE(toast_.has_value());
-    REQUIRE(dismissed_for().empty());
-    REQUIRE(helix::ui::last_shown_toast_has_closed_cb());
-
-    // Drive the dispatch the X button routes through, with the warning's own
-    // generation, parsed from the review action the same warning recorded.
-    REQUIRE(history_.has_value());
-    const size_t colon = history_->action.find(':');
-    REQUIRE(colon != std::string::npos);
-    const std::string closed = "type_mismatch_closed" + history_->action.substr(colon);
-    NotificationHistoryPanel panel(get_printer_state(), nullptr);
-    NotificationHistoryPanelTestAccess::dispatch_action(panel, closed.c_str());
-    drain();
-
-    CHECK(dismissed_for() == SAVED);
-    CHECK(dismissed_for_detected() == DETECTED);
-    CHECK(writes_.writes() > 0);
-    CHECK(helix::ui::last_action_toast_dismissed());
-}
-
-// The real X on the real toast, not the handler by name: everything from
-// warn_type_mismatch's show_with_action call to the persisted flag.
+// Closing the toast is an answer too: the X means "keep my type, stop asking", and persists
+// across boots as a Keep-current answer does (prestonbrown/helixscreen#1881).
 TEST_CASE_METHOD(TypeMismatchFixture, "Type mismatch: the toast's own X settles it",
                  "[type-mismatch][hardware_setup]") {
     auto& tm = ToastManager::instance();
@@ -450,66 +355,44 @@ TEST_CASE_METHOD(TypeMismatchFixture, "Type mismatch: the toast's own X settles 
     drain();
 
     CHECK(dismissed_for() == SAVED);
+    CHECK(dismissed_for_detected() == DETECTED);
+    CHECK(writes_.writes() > 0);
     CHECK_FALSE(tm.is_visible());
 
     tm.deinit_subjects();
     drain();
 }
 
-// The prompter unregisters its close handler; a toast outliving it closes to
-// nothing, not into a destroyed owner.
+// Only the warning's own close settles anything, and the prompter takes its handlers with it: a
+// toast or history entry outliving it reaches nothing.
 TEST_CASE_METHOD(TypeMismatchFixture,
-                 "Type mismatch: a close after the prompter is gone settles nothing",
+                 "Type mismatch: a stale close, or anything after the prompter is gone, does "
+                 "nothing",
                  "[type-mismatch][hardware_setup]") {
     warn();
     REQUIRE(history_.has_value());
+    const size_t colon = history_->action.find(':');
+    REQUIRE(colon != std::string::npos);
+    const int generation = std::stoi(history_->action.substr(colon + 1));
+    const auto close = [](int gen) {
+        const std::string action = fmt::format("type_mismatch_closed:{}", gen);
+        NotificationHistoryPanel panel(get_printer_state(), nullptr);
+        NotificationHistoryPanelTestAccess::dispatch_action(panel, action.c_str());
+        drain();
+    };
+    close(generation + 1);
+    CHECK(dismissed_for().empty());
+
     prompter_.reset();
     drain();
-
-    const size_t colon = history_->action.find(':');
-    REQUIRE(colon != std::string::npos);
-    const std::string closed = "type_mismatch_closed" + history_->action.substr(colon);
-    // The handler went with the prompter; nothing dispatches into a dead owner.
-    CHECK_FALSE(helix::ui::notification_action_handler(closed));
-    NotificationHistoryPanel panel(get_printer_state(), nullptr);
-    NotificationHistoryPanelTestAccess::dispatch_action(panel, closed.c_str());
-    drain();
-
+    CHECK_FALSE(
+        helix::ui::notification_action_handler(fmt::format("type_mismatch_closed:{}", generation)));
+    CHECK_FALSE(helix::ui::notification_action_handler(kReviewPrinterTypeAction));
+    close(generation);
     CHECK(dismissed_for().empty());
-}
-
-// Only the warning's own close settles anything; a dispatch from a stale one
-// leaves the flag unwritten.
-TEST_CASE_METHOD(TypeMismatchFixture, "Type mismatch: a stale close settles nothing",
-                 "[type-mismatch][hardware_setup]") {
-    warn();
-    REQUIRE(history_.has_value());
-    const size_t colon = history_->action.find(':');
-    REQUIRE(colon != std::string::npos);
-    const std::string stale =
-        fmt::format("type_mismatch_closed:{}", std::stoi(history_->action.substr(colon + 1)) + 1);
-    NotificationHistoryPanel panel(get_printer_state(), nullptr);
-    NotificationHistoryPanelTestAccess::dispatch_action(panel, stale.c_str());
-    drain();
-
-    // The dispatch plumbing itself writes (go_back); the settle must not have.
-    CHECK(dismissed_for().empty());
-}
-
-TEST_CASE_METHOD(TypeMismatchFixture,
-                 "Type mismatch: a second Review does not stack a second modal",
-                 "[type-mismatch][hardware_setup]") {
-    warn();
-    tap_history_entry();
-    lv_obj_t* first = Modal::get_top();
-    REQUIRE(first != nullptr);
-
     REQUIRE(helix::ui::fire_last_toast_action());
     drain();
-
-    CHECK(Modal::get_top() == first);
-    Modal::hide(first);
-    drain();
+    tap_history_entry();
     CHECK(Modal::get_top() == nullptr);
 }
 
@@ -593,18 +476,6 @@ TEST_CASE_METHOD(TypeMismatchFixture,
     CHECK(helix::ui::last_action_toast_dismissed());
 }
 
-// `ctl demo type-mismatch-*` names a saved type the config does not hold. Its
-// toast must stay up for the screenshot it exists to take.
-TEST_CASE_METHOD(TypeMismatchFixture, "Type mismatch: the demo keeps its own toast up",
-                 "[type-mismatch][hardware_setup][2087]") {
-    state().set_printer_type_sync(SAVED);
-    drain();
-    prompter_->show_type_mismatch_demo(DETECTED, 92, "Not The Configured Printer", false);
-    drain();
-    REQUIRE(toast_.has_value());
-    CHECK_FALSE(helix::ui::last_action_toast_dismissed());
-}
-
 // An answer for the saved type against an earlier detection does not spend a
 // warning about a different detected type (prestonbrown/helixscreen#2075).
 TEST_CASE_METHOD(TypeMismatchFixture,
@@ -620,19 +491,6 @@ TEST_CASE_METHOD(TypeMismatchFixture,
     click(dialog, "btn_secondary");
     CHECK(dismissed_for() == SAVED);
     CHECK(dismissed_for_detected() == DETECTED);
-}
-
-TEST_CASE_METHOD(TypeMismatchFixture,
-                 "Type mismatch: a toast or entry outliving the prompter does nothing",
-                 "[type-mismatch][hardware_setup]") {
-    warn();
-    prompter_.reset();
-
-    CHECK_FALSE(helix::ui::notification_action_handler(kReviewPrinterTypeAction));
-    REQUIRE(helix::ui::fire_last_toast_action());
-    drain();
-    tap_history_entry();
-    CHECK(Modal::get_top() == nullptr);
 }
 
 TEST_CASE_METHOD(TypeMismatchFixture,

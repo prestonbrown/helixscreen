@@ -3,16 +3,8 @@
 
 /**
  * @file test_network_settings_transport_refresh.cpp
- * @brief #1398 — an open overlay refreshes its transport rows when the
- *        backend flips state underneath it.
- *
- * The overlay re-queried wifi/ethernet status only from its own action
- * callbacks. A backend-initiated transport flip — on netd's single-transport
- * platforms a join or leave downs/ups the OTHER transport too — therefore
- * left both rows stale until the user tapped something. on_activate()
- * subscribes to WiFiManager state changes and calls refresh_transport_status();
- * this pins that wiring by firing a CONNECTED event the overlay did not cause
- * and asserting its subjects moved with no action callback involved.
+ * @brief An open overlay refreshes its transport rows when the backend flips state
+ *        underneath it, with no action callback of its own (#1398).
  */
 
 #include "ui_nav_manager.h"
@@ -39,21 +31,31 @@ using Access = NetworkSettingsOverlayTestAccess;
 
 namespace {
 
-// LVGLUITestFixture: the overlay is created from XML, so assets, theme,
-// widgets, and components must all be registered exactly as production does.
 class TransportRefreshFixture : public LVGLUITestFixture {
   protected:
     ScopedRuntimeConfig scoped_config;
 
-    /// A locally owned manager in test mode (idle mock backend, no
-    /// wpa_supplicant probing), same shape as the observer-notification
-    /// fixture.
+    /// A locally owned manager in test mode (idle mock backend, no wpa_supplicant probing).
     std::shared_ptr<helix::WiFiManager> make_manager() {
         get_runtime_config()->test_mode = true;
         get_runtime_config()->use_real_wifi = false;
         auto wm = std::make_shared<helix::WiFiManager>(/*silent=*/true);
         wm->init_self_reference(wm);
         return wm;
+    }
+
+    /// An overlay created over our own manager, so no other wifi test's state leaks in.
+    std::unique_ptr<NetworkSettingsOverlay> make_overlay(std::shared_ptr<helix::WiFiManager> wm,
+                                                         bool create = true) {
+        auto overlay = std::make_unique<NetworkSettingsOverlay>();
+        overlay->init_subjects();
+        overlay->register_callbacks();
+        // Set before create(), which would otherwise grab the process-global singleton.
+        Access::wifi_manager(*overlay) = wm;
+        if (create) {
+            REQUIRE(overlay->create(test_screen()) != nullptr);
+        }
+        return overlay;
     }
 };
 
@@ -63,17 +65,9 @@ TEST_CASE_METHOD(TransportRefreshFixture,
                  "NetworkSettingsOverlay refreshes transport rows on a backend state change",
                  "[network_settings][1398][observers]") {
     auto wm = make_manager();
-    auto overlay = std::make_unique<NetworkSettingsOverlay>();
-    overlay->init_subjects();
-    overlay->register_callbacks();
-    // Point the overlay at OUR manager before create(): create() would
-    // otherwise grab the process-global singleton, and a local manager keeps
-    // this test independent of every other wifi test's state.
-    Access::wifi_manager(*overlay) = wm;
-    REQUIRE(overlay->create(test_screen()) != nullptr);
+    auto overlay = make_overlay(wm);
 
-    // The overlay opens — on_activate() is where the transport refresh
-    // subscribes (not create(): on_deactivate() invalidates the token).
+    // on_activate() is where the transport refresh subscribes.
     overlay->on_activate();
     REQUIRE(lv_subject_get_int(&Access::wifi_connected(*overlay)) == 0);
     lv_obj_t* ipv4_row = lv_obj_find_by_name(test_screen(), "wifi_ipv4_row");
@@ -100,10 +94,7 @@ TEST_CASE_METHOD(TransportRefreshFixture,
     helix::WiFiManagerTestAccess::fire_connected(*wm, "");
     helix::ui::UpdateQueue::instance().drain();
 
-    // Convergence wait, not a single drain: the refresh chain's ethernet half
-    // resolves on an HttpExecutor worker and can re-queue under load, and the
-    // suite's 96-way shard burst makes one-shot drains racy (tests/CLAUDE.md
-    // "join the worker, then drain" - there is no joinable handle here).
+    // Converge, not one drain: the ethernet half resolves on an HttpExecutor worker.
     REQUIRE(wait_until([&] {
         helix::ui::UpdateQueue::instance().drain();
         return lv_subject_get_int(&Access::wifi_connected(*overlay)) == 1;
@@ -128,11 +119,7 @@ TEST_CASE_METHOD(TransportRefreshFixture,
                  "NetworkSettingsOverlay clears its network list without running queued work",
                  "[network_settings][drain_reentrancy]") {
     auto wm = make_manager();
-    auto overlay = std::make_unique<NetworkSettingsOverlay>();
-    overlay->init_subjects();
-    overlay->register_callbacks();
-    Access::wifi_manager(*overlay) = wm;
-    REQUIRE(overlay->create(test_screen()) != nullptr);
+    auto overlay = make_overlay(wm);
 
     bool ran = false;
     helix::ui::UpdateQueue::instance().queue("test::drain_canary", [&ran]() { ran = true; });
@@ -146,11 +133,7 @@ TEST_CASE_METHOD(TransportRefreshFixture,
                  "NetworkSettingsOverlay keeps one state observer across screensaver wakes",
                  "[network_settings][observers][suspend]") {
     auto wm = make_manager();
-    auto overlay = std::make_unique<NetworkSettingsOverlay>();
-    overlay->init_subjects();
-    overlay->register_callbacks();
-    Access::wifi_manager(*overlay) = wm;
-    REQUIRE(overlay->create(test_screen()) != nullptr);
+    auto overlay = make_overlay(wm);
     overlay->on_activate();
     const size_t registered = helix::WiFiManagerTestAccess::state_observer_count(*wm);
     REQUIRE(registered > 0);
@@ -168,10 +151,7 @@ TEST_CASE_METHOD(TransportRefreshFixture,
                  "NetworkSettingsOverlay follows an Ethernet cable change while open",
                  "[network_settings][1976][observers]") {
     auto wm = make_manager();
-    auto overlay = std::make_unique<NetworkSettingsOverlay>();
-    overlay->init_subjects();
-    overlay->register_callbacks();
-    Access::wifi_manager(*overlay) = wm;
+    auto overlay = make_overlay(wm, /*create=*/false);
     auto eth = std::make_shared<EthernetBackendMock>();
     Access::ethernet_manager(*overlay) = std::make_unique<EthernetManager>(eth);
     // Releases the held probe however the case ends: a held worker would starve the fast lane.

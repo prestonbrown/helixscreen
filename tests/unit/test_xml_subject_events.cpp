@@ -5,12 +5,8 @@
 
 /**
  * @file test_xml_subject_events.cpp
- * @brief The XML write events (<subject_*_event>) change a subject declared in
- *        the same component when their widget is triggered.
- *
- * These live here rather than in lib/helix-xml/tests because that suite builds
- * standalone against pristine upstream LVGL; the events are exercised through
- * the application's own engine build instead.
+ * @brief The XML write events (<subject_*_event>), driven through the application's engine
+ *        build; lib/helix-xml/tests builds against pristine upstream LVGL.
  */
 
 #include "../lvgl_test_fixture.h"
@@ -82,57 +78,36 @@ struct SubjectEventFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SubjectEventFixture, "subject_toggle_event flips the subject on each click",
+TEST_CASE_METHOD(SubjectEventFixture, "subject write events change their subject on their trigger",
                  "[xml][subject_events]") {
-    lv_subject_t* flag = subject("tse_flag");
-    REQUIRE(lv_subject_get_int(flag) == 0);
-    fire("toggle");
-    CHECK(lv_subject_get_int(flag) == 1);
-    fire("toggle");
-    CHECK(lv_subject_get_int(flag) == 0);
-}
+    struct Row {
+        const char* widget;
+        lv_event_code_t code;
+        const char* subject;
+        int value;
+    };
+    // One walk: each row starts from what the rows above it left.
+    const Row rows[] = {
+        {"toggle", LV_EVENT_CLICKED, "tse_flag", 1},
+        {"toggle", LV_EVENT_CLICKED, "tse_flag", 0},
+        {"set_int", LV_EVENT_CLICKED, "tse_level", 7},
+        {"on_press", LV_EVENT_CLICKED, "tse_press", 0},
+        {"on_press", LV_EVENT_PRESSED, "tse_press", 1},
+        {"increment", LV_EVENT_CLICKED, "tse_tab", 1},
+        {"increment", LV_EVENT_CLICKED, "tse_tab", 2},
+        {"increment", LV_EVENT_CLICKED, "tse_tab", 0}, // rolls over at its max
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.widget, row.value);
+        fire(row.widget, row.code);
+        CHECK(lv_subject_get_int(subject(row.subject)) == row.value);
+    }
 
-TEST_CASE_METHOD(SubjectEventFixture, "subject_set_int_event writes its value on click",
-                 "[xml][subject_events]") {
-    lv_subject_t* level = subject("tse_level");
-    REQUIRE(lv_subject_get_int(level) == 0);
-    fire("set_int");
-    CHECK(lv_subject_get_int(level) == 7);
-}
-
-TEST_CASE_METHOD(SubjectEventFixture, "subject_set_string_event writes its text on click",
-                 "[xml][subject_events]") {
-    lv_subject_t* text = subject("tse_text");
-    REQUIRE(std::string(lv_subject_get_string(text)) == "before");
+    CHECK(std::string(lv_subject_get_string(subject("tse_text"))) == "before");
     fire("set_string");
-    CHECK(std::string(lv_subject_get_string(text)) == "after");
-}
+    CHECK(std::string(lv_subject_get_string(subject("tse_text"))) == "after");
 
-TEST_CASE_METHOD(SubjectEventFixture, "subject_set_float_event writes its value on click",
-                 "[xml][subject_events]") {
-    lv_subject_t* ratio = subject("tse_ratio");
-    REQUIRE(lv_subject_get_float(ratio) == Catch::Approx(0.0f));
+    CHECK(lv_subject_get_float(subject("tse_ratio")) == Catch::Approx(0.0f));
     fire("set_float");
-    CHECK(lv_subject_get_float(ratio) == Catch::Approx(2.5f));
-}
-
-TEST_CASE_METHOD(SubjectEventFixture, "a subject write event fires on its trigger, not on click",
-                 "[xml][subject_events]") {
-    lv_subject_t* press = subject("tse_press");
-    fire("on_press", LV_EVENT_CLICKED);
-    CHECK(lv_subject_get_int(press) == 0);
-    fire("on_press", LV_EVENT_PRESSED);
-    CHECK(lv_subject_get_int(press) == 1);
-}
-
-TEST_CASE_METHOD(SubjectEventFixture, "subject_increment_event steps and rolls over at its max",
-                 "[xml][subject_events]") {
-    lv_subject_t* tab = subject("tse_tab");
-    REQUIRE(lv_subject_get_int(tab) == 0);
-    fire("increment");
-    CHECK(lv_subject_get_int(tab) == 1);
-    fire("increment");
-    CHECK(lv_subject_get_int(tab) == 2);
-    fire("increment");
-    CHECK(lv_subject_get_int(tab) == 0);
+    CHECK(lv_subject_get_float(subject("tse_ratio")) == Catch::Approx(2.5f));
 }

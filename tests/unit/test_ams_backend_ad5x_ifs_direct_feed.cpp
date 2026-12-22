@@ -190,36 +190,45 @@ TEST_CASE_METHOD(DirectFeedRig,
     }
 }
 
-TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: disable restores, clearing only on success",
+TEST_CASE_METHOD(DirectFeedRig,
+                 "Z-Mod direct feed: disable restores the record, clearing it only on success",
                  "[ams][ad5x_ifs][direct_feed]") {
-    store->record = Settings{1, 1, 2, 1};
+    struct Row {
+        const char* name;
+        std::optional<Settings> record;
+        const char* script;
+        bool write_fails;
+    };
+    const char* full = "SAVE_ZMOD_DATA AUTOINSERT=1 SILENT=1 USE_TRASH_ON_PRINT=2 "
+                       "REMOVE_FILAMENT=1";
+    const Row rows[] = {
+        {"a full record", Settings{1, 1, 2, 1}, full, false},
+        {"the write fails", Settings{1, 1, 2, 1}, full, true},
+        {"nothing saved", std::nullopt, "SAVE_ZMOD_DATA SILENT=0", false},
+        {"no REMOVE_FILAMENT kept", Settings{1, 1, 2, std::nullopt},
+         "SAVE_ZMOD_DATA AUTOINSERT=1 SILENT=1 USE_TRASH_ON_PRINT=2", false},
+        // SILENT=2 is direct feed itself, so it is never written back.
+        {"SILENT=2 alone", Settings{0, 2, 0, std::nullopt}, "SAVE_ZMOD_DATA SILENT=0", false},
+        {"SILENT=2 with REMOVE_FILAMENT", Settings{1, 2, 1, 1},
+         "SAVE_ZMOD_DATA SILENT=0 REMOVE_FILAMENT=1", false},
+    };
+    const auto i = GENERATE(range(size_t{0}, size_t{6}));
+    const Row& row = rows[i];
+    INFO(row.name);
+    store->record = row.record;
     firmware_settings(0, 2, 0);
 
     REQUIRE(backend.disable_bypass().success());
-    REQUIRE(scripts() ==
-            std::vector<std::string>{"SAVE_ZMOD_DATA AUTOINSERT=1 SILENT=1 USE_TRASH_ON_PRINT=2 "
-                                     "REMOVE_FILAMENT=1"});
-    CHECK(store->record.has_value());
-
-    SECTION("a failed write keeps the record") {
+    REQUIRE(scripts() == std::vector<std::string>{row.script});
+    CHECK(store->record == row.record);
+    if (row.write_fails) {
         fail_last_script();
-        CHECK(store->record == Settings{1, 1, 2, 1});
-    }
-    SECTION("a write the firmware took clears it") {
+        CHECK(store->record == row.record);
+    } else {
         answer_last_script();
         CHECK_FALSE(store->record.has_value());
+        CHECK(store->clears == (row.record ? 1 : 0));
     }
-}
-
-TEST_CASE_METHOD(DirectFeedRig,
-                 "Z-Mod direct feed: disable with nothing saved sends SILENT=0 alone",
-                 "[ams][ad5x_ifs][direct_feed]") {
-    firmware_settings(0, 2, 0);
-
-    REQUIRE(backend.disable_bypass().success());
-    REQUIRE(scripts() == std::vector<std::string>{"SAVE_ZMOD_DATA SILENT=0"});
-    answer_last_script();
-    CHECK(store->clears == 0);
 }
 
 TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: bypass is the firmware's SILENT=2",
@@ -241,10 +250,25 @@ TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: bypass is the firmware's SIL
 
 TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: a print started in bypass sends no lane map",
                  "[ams][ad5x_ifs][direct_feed]") {
-    firmware_settings(1, 0, 1);
-    REQUIRE(backend.print_start_params({{0, 2}}) == helix::PrintStartParams{{"tools", "3"}});
+    const bool plugin = GENERATE(false, true);
+    CAPTURE(plugin);
+    if (plugin) {
+        discover({"gcode_macro _IFS_VARS"});
+        Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
+        Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
+    }
+    const json tools = json::array({1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5});
+    auto bypass = [&](bool on) {
+        if (plugin) {
+            variables({{"less_waste_tools", tools}, {"less_waste_external", on ? 1 : 0}});
+        } else {
+            firmware_settings(on ? 0 : 1, on ? 2 : 0, on ? 0 : 1);
+        }
+    };
 
-    firmware_settings(0, 2, 0);
+    bypass(false);
+    REQUIRE(backend.print_start_params({{0, 2}}) == helix::PrintStartParams{{"tools", "3"}});
+    bypass(true);
     CHECK(backend.print_start_params({{0, 2}}).empty());
 }
 
@@ -260,29 +284,28 @@ TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: refused while a print runs o
     CHECK(store->saves == 0);
 }
 
-TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: absent or out-of-range keys read as defaults",
+TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: stored settings become the saved record",
                  "[ams][ad5x_ifs][direct_feed]") {
-    SECTION("an untouched Z-Mod has no rows") {
-        variables(json::object());
-    }
-    SECTION("values GET_ZMOD_DATA would not accept") {
-        variables({{"autoinsert", 7},
-                   {"silent", 3},
-                   {"use_trash_on_print", -1},
-                   {"remove_filament", "on"}});
-        CHECK_FALSE(backend.is_bypass_active());
-    }
+    struct Row {
+        const char* name;
+        json vars;
+        Settings record;
+    };
+    const Row rows[] = {
+        {"an untouched Z-Mod has no rows", json::object(), {1, 0, 1, 0}},
+        {"values GET_ZMOD_DATA would not accept",
+         {{"autoinsert", 7}, {"silent", 3}, {"use_trash_on_print", -1}, {"remove_filament", "on"}},
+         {1, 0, 1, 0}},
+        {"any REMOVE_FILAMENT END_PRINT acts on",
+         {{"autoinsert", 1}, {"silent", 0}, {"use_trash_on_print", 1}, {"remove_filament", 2}},
+         {1, 0, 1, 1}},
+    };
+    const auto i = GENERATE(range(size_t{0}, size_t{3}));
+    INFO(rows[i].name);
+    variables(rows[i].vars);
+    CHECK_FALSE(backend.is_bypass_active());
     REQUIRE(backend.enable_bypass().success());
-    CHECK(store->record == Settings{1, 0, 1, 0});
-}
-
-TEST_CASE_METHOD(DirectFeedRig,
-                 "Z-Mod direct feed: any REMOVE_FILAMENT END_PRINT acts on is kept as 1",
-                 "[ams][ad5x_ifs][direct_feed]") {
-    variables(
-        {{"autoinsert", 1}, {"silent", 0}, {"use_trash_on_print", 1}, {"remove_filament", 2}});
-    REQUIRE(backend.enable_bypass().success());
-    CHECK(store->record == Settings{1, 0, 1, 1});
+    CHECK(store->record == rows[i].record);
 }
 
 TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: enable waits for the printer's settings",
@@ -294,29 +317,29 @@ TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: enable waits for the printer
 
 TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: a plugin or module machine gets no Z-Mod write",
                  "[ams][ad5x_ifs][direct_feed]") {
+    bool plugin_rows = false;
     SECTION("the plugin's macro before it has written any row") {
         discover({"gcode_macro _IFS_VARS"});
+    }
+    SECTION("the plugin's bypass writes its own switch") {
+        discover({"gcode_macro _IFS_VARS"});
+        Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
+        plugin_rows = true;
     }
     SECTION("the standalone module") {
         Ad5xIfsTestAccess::set_module_live(backend, true);
     }
     firmware_settings(1, 0, 1);
 
-    backend.enable_bypass();
-    backend.disable_bypass();
+    const bool enabled = backend.enable_bypass().success();
+    const bool disabled = backend.disable_bypass().success();
     CHECK_FALSE(sent_zmod_settings());
     CHECK(store->saves == 0);
-}
-
-TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: the plugin's bypass writes its own switch",
-                 "[ams][ad5x_ifs][direct_feed]") {
-    discover({"gcode_macro _IFS_VARS"});
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-    firmware_settings(1, 0, 1);
-
-    REQUIRE(backend.enable_bypass().success());
-    REQUIRE(backend.disable_bypass().success());
-    CHECK(scripts() == std::vector<std::string>{"_IFS_VARS external=1", "_IFS_VARS external=0"});
+    if (plugin_rows) {
+        CHECK((enabled && disabled));
+        CHECK(scripts() ==
+              std::vector<std::string>{"_IFS_VARS external=1", "_IFS_VARS external=0"});
+    }
 }
 
 TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: bypass reads on from the moment it is asked",
@@ -365,6 +388,11 @@ TEST_CASE_METHOD(DirectFeedRig, "AD5X bypass is offered where the firmware can s
         firmware_settings(1, 0, 1);
         CHECK_FALSE(backend.get_system_info().supports_bypass);
     }
+    SECTION("a module reporting bypass on keeps the switch, to turn it off") {
+        Ad5xIfsTestAccess::set_module_live(backend, true);
+        Ad5xIfsTestAccess::set_external_mode(backend, true);
+        CHECK(backend.get_system_info().supports_bypass);
+    }
     SECTION("Z-Mod without SAVE_ZMOD_DATA: no mode to switch") {
         helix::PrinterDiscovery hw;
         hw.parse_objects(json::array({"zmod_ifs", "zmod_color"}));
@@ -372,14 +400,6 @@ TEST_CASE_METHOD(DirectFeedRig, "AD5X bypass is offered where the firmware can s
         firmware_settings(1, 0, 1);
         CHECK_FALSE(backend.get_system_info().supports_bypass);
     }
-}
-
-TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: bypass on is offered on the module too",
-                 "[ams][ad5x_ifs][direct_feed]") {
-    // A firmware reporting bypass on keeps the switch, so it can be turned off.
-    Ad5xIfsTestAccess::set_module_live(backend, true);
-    Ad5xIfsTestAccess::set_external_mode(backend, true);
-    CHECK(backend.get_system_info().supports_bypass);
 }
 
 TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: leaving direct feed in Z-Mod drops the record",
@@ -402,34 +422,6 @@ TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: leaving direct feed in Z-Mod
         helix::ui::UpdateQueue::instance().drain();
         CHECK(store->record == Settings{1, 1, 2});
     }
-}
-
-TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: the plugin's bypass also sends no lane map",
-                 "[ams][ad5x_ifs][direct_feed]") {
-    discover({"gcode_macro _IFS_VARS"});
-    Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-    const json tools = json::array({1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5});
-
-    variables({{"less_waste_tools", tools}, {"less_waste_external", 0}});
-    REQUIRE(backend.print_start_params({{0, 2}}) == helix::PrintStartParams{{"tools", "3"}});
-
-    variables({{"less_waste_tools", tools}, {"less_waste_external", 1}});
-    CHECK(backend.print_start_params({{0, 2}}).empty());
-}
-
-TEST_CASE("Z-Mod direct feed: a record without REMOVE_FILAMENT restores the rest",
-          "[ams][ad5x_ifs][direct_feed]") {
-    CHECK(helix::zmod_direct_feed::restore_gcode(Settings{1, 1, 2, std::nullopt}) ==
-          "SAVE_ZMOD_DATA AUTOINSERT=1 SILENT=1 USE_TRASH_ON_PRINT=2");
-}
-
-TEST_CASE("Z-Mod direct feed: a restore never writes SILENT=2 back",
-          "[ams][ad5x_ifs][direct_feed]") {
-    CHECK(helix::zmod_direct_feed::restore_gcode(Settings{0, 2, 0, std::nullopt}) ==
-          "SAVE_ZMOD_DATA SILENT=0");
-    CHECK(helix::zmod_direct_feed::restore_gcode(Settings{1, 2, 1, 1}) ==
-          "SAVE_ZMOD_DATA SILENT=0 REMOVE_FILAMENT=1");
 }
 
 TEST_CASE("Z-Mod direct feed: the saved settings live in the printer's own config",

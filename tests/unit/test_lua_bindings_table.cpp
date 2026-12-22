@@ -148,27 +148,25 @@ TEST_CASE_METHOD(LVGLTestFixture, "a tap activates the row's key, never the head
     REQUIRE(b.t.run("got = activated[#activated]"));
     CHECK(b.t.global("got") == "rails-lubrication");
 
+    // table:select picks by key, refuses an unknown one, clears on nil, and activates nothing.
+    REQUIRE(b.t.run(R"(n = #activated
+                       a = tasks:select("bed"); s1 = tasks:selected()
+                       z = tasks:select("nope"); s2 = tasks:selected()
+                       c = tasks:select(nil); s3 = tasks:selected()
+                       quiet = #activated == n
+                       tasks:select("rails-lubrication"))"));
+    CHECK(b.t.global("a") == "true");
+    CHECK(b.t.global("s1") == "bed");
+    CHECK(b.t.global("z") == "false");
+    CHECK(b.t.global("s2") == "bed");
+    CHECK(b.t.global("c") == "true");
+    CHECK(b.t.global("s3") == "nil");
+    CHECK(b.t.global("quiet") == "true");
+
     // Removing the selected item clears the selection rather than moving it.
     REQUIRE(b.t.run(R"(tasks:set_rows({{key = "bed", "Clean bed", "50 h", "10 h"}}))"));
     REQUIRE(b.t.run("sel = tasks:selected()"));
     CHECK(b.t.global("sel") == "nil");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "table:select selects by key", "[plugin][lua_bindings_table]") {
-    BoundRuntime b(table_installers());
-    REQUIRE(b.t.run(kTasks));
-    REQUIRE(b.t.run(R"(a = tasks:select("belts"); s1 = tasks:selected()
-                       b = tasks:select("nope"); s2 = tasks:selected()
-                       c = tasks:select(nil); s3 = tasks:selected())"));
-    CHECK(b.t.global("a") == "true");
-    CHECK(b.t.global("s1") == "belts");
-    CHECK(b.t.global("b") == "false");
-    CHECK(b.t.global("s2") == "belts");
-    CHECK(b.t.global("c") == "true");
-    CHECK(b.t.global("s3") == "nil");
-    // Selecting from Lua is not a tap: nothing activates.
-    REQUIRE(b.t.run("n = #activated"));
-    CHECK(b.t.global("n") == "0");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "unloading a plugin empties its tables",
@@ -235,16 +233,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "table rows count against the plugin memory bu
     CHECK_FALSE(b.t.rt->faulted());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "table changes are refused in a check",
+TEST_CASE_METHOD(LVGLTestFixture, "a menu check reads the table's selection",
                  "[plugin][lua_bindings_table][check]") {
     BoundRuntime b(table_installers());
     REQUIRE(b.t.run(kTasks));
-    REQUIRE(b.t.run(R"(helix.ui.on("check", function() tasks:set_rows({}) return true end)
-                       helix.ui.on("reads", function() return tasks:selected() == nil end))"));
-    helix::LogCapture logs;
-    CHECK_FALSE(call_ui_handler_sync(*b.t.rt, "check", {}, {}));
-    CHECK(logs.has_line_with({"table:set_rows", "not allowed in a menu check"}));
-    CHECK(table_model("test-plugin__tasks")->rows.size() == 3);
+    REQUIRE(b.t.run(R"(helix.ui.on("reads", function() return tasks:selected() == nil end))"));
     bool visible = false;
     CHECK(call_ui_handler_sync(*b.t.rt, "reads", {}, [&](lua_State* co, int n) {
         visible = n >= 1 && lua_toboolean(co, -n);

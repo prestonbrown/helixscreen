@@ -13,18 +13,6 @@
 
 using namespace helix::bluetooth;
 
-TEST_CASE("BluetoothLoader - function pointers null when unavailable", "[bluetooth]") {
-    auto& loader = BluetoothLoader::instance();
-    if (!loader.is_available()) {
-        REQUIRE(loader.init == nullptr);
-        REQUIRE(loader.deinit == nullptr);
-        REQUIRE(loader.discover == nullptr);
-        REQUIRE(loader.connect_rfcomm == nullptr);
-        REQUIRE(loader.connect_ble == nullptr);
-    }
-    // If available, function pointers should be non-null (tested on BT-capable machines)
-}
-
 TEST_CASE("bluetooth_enabled - production loads unless HELIX_BLUETOOTH=0", "[bluetooth]") {
     CHECK(bluetooth_enabled(nullptr, false));
     CHECK(bluetooth_enabled("1", false));

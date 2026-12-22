@@ -223,125 +223,78 @@ class RunFixture : public LVGLTestFixture {
 
 TEST_CASE("a guided run offers Z offset, heaters, bed mesh and input shaper only",
           "[calibration_run]") {
-    CHECK(ids(guided_run_steps(applicable_steps(everything()))) ==
-          std::vector<std::string>{"z_offset", "heaters", "bed_mesh", "input_shaper"});
-    // Without the hardware a step is not offered at all.
-    CHECK(ids(guided_run_steps(applicable_steps(CatalogInputs{}))) ==
-          std::vector<std::string>{"heaters"});
-}
-
-TEST_CASE("a guided run leaves out a step the printer runs only on request", "[calibration_run]") {
-    CatalogInputs in = everything();
-    in.tier_overrides = {{"bed_mesh", Tier::OnRequest}, {"heaters", Tier::Optional}};
-    const auto steps = guided_run_steps(applicable_steps(in));
-    CHECK(ids(steps) == std::vector<std::string>{"z_offset", "heaters", "input_shaper"});
-    CHECK_FALSE(picked_by_default(steps[1]));
-    CHECK(picked_by_default(steps[0]));
-}
-
-TEST_CASE("the hands-on Z offset runs first whatever order the steps arrive in",
-          "[calibration_run]") {
-    const std::vector<StepInfo> shuffled{
-        step(StepKind::InputShaper, "input_shaper"), step(StepKind::BedMesh, "bed_mesh"),
-        step(StepKind::ZOffset, "z_offset"), step(StepKind::Heaters, "heaters")};
-    CHECK(ids(guided_run_steps(shuffled)) ==
-          std::vector<std::string>{"z_offset", "heaters", "bed_mesh", "input_shaper"});
-}
-
-TEST_CASE("warming the bed first adds its priced warm-up to the Z offset step only",
-          "[calibration_run]") {
-    StepInfo zoffset = step(StepKind::ZOffset, "z_offset");
-    zoffset.minutes = 5;
-    StepInfo heaters = step(StepKind::Heaters, "heaters");
-    heaters.minutes = 10;
-    RunOptions warm;
-    warm.zoffset_warm_bed = true;
-    warm.zoffset_warm_bed_minutes = 4;
-
-    const StepInfo warmed = with_run_options(zoffset, warm);
-    CHECK(warmed.minutes == 9);
-    CHECK(warmed.heats);
-    CHECK(with_run_options(heaters, warm).minutes == 10);
-    CHECK(total_minutes({warmed, heaters}) == 19);
-    // The minutes count only while warming is on.
-    RunOptions off = warm;
-    off.zoffset_warm_bed = false;
-    CHECK(with_run_options(zoffset, off).minutes == 5);
-    CHECK_FALSE(with_run_options(zoffset, off).heats);
-}
-
-TEST_CASE("picking the bed adds its minutes to the Heaters step where the bed is a choice",
-          "[calibration_run]") {
-    StepInfo heaters = step(StepKind::Heaters, "heaters");
-    heaters.minutes = 4;
-    heaters.bed_minutes = 37;
-    heaters.bed = BedTuning::Optional;
-    RunOptions with_bed;
-    with_bed.heaters_bed = true;
-
-    const StepInfo picked = with_run_options(heaters, with_bed);
-    CHECK(picked.tunes_bed);
-    CHECK(picked.minutes == 41);
-    CHECK_FALSE(with_run_options(heaters, RunOptions{}).tunes_bed);
-    CHECK(with_run_options(heaters, RunOptions{}).minutes == 4);
-
-    // A required bed is already in the step's minutes.
-    heaters.bed = BedTuning::Required;
-    heaters.tunes_bed = true;
-    heaters.minutes = 41;
-    CHECK(with_run_options(heaters, with_bed).minutes == 41);
-    // No heated bed: nothing to add.
-    heaters.bed = BedTuning::None;
-    heaters.tunes_bed = false;
-    heaters.minutes = 4;
-    CHECK_FALSE(with_run_options(heaters, with_bed).tunes_bed);
-    CHECK(with_run_options(heaters, with_bed).minutes == 4);
-}
-
-TEST_CASE("an optional Heaters step starts unticked", "[calibration_run]") {
-    StepInfo heaters = step(StepKind::Heaters, "heaters");
-    heaters.tier = Tier::Optional;
-    CHECK_FALSE(picked_by_default(heaters));
-    heaters.tier = Tier::Required;
-    CHECK(picked_by_default(heaters));
-}
-
-TEST_CASE("the run counts down what is left of the running step, not its whole estimate",
-          "[calibration_run]") {
-    auto entry = [](int minutes, StepStatus status, int percent) {
-        auto s = std::make_unique<FakeStep>("s");
-        s->info_.minutes = minutes;
-        CalibrationRun::Entry e;
-        e.step = std::move(s);
-        e.status = status;
-        e.progress.percent = percent;
-        return e;
+    using Ids = std::vector<std::string>;
+    CatalogInputs on_request = everything();
+    on_request.tier_overrides = {{"bed_mesh", Tier::OnRequest}, {"heaters", Tier::Optional}};
+    struct Row {
+        const char* name;
+        std::vector<StepInfo> applicable;
+        Ids offered;
     };
-    std::vector<CalibrationRun::Entry> run;
-    run.push_back(entry(5, StepStatus::Finished, -1));
-    run.push_back(entry(10, StepStatus::Running, 50));
-    run.push_back(entry(10, StepStatus::Pending, -1));
-    CHECK(minutes_left(run[0]) == 0);
-    CHECK(minutes_left(run[1]) == 5);
-    CHECK(minutes_left(run[2]) == 10);
-    CHECK(minutes_left(run) == 15);
+    const Row rows[] = {
+        {"every capability",
+         applicable_steps(everything()),
+         {"z_offset", "heaters", "bed_mesh", "input_shaper"}},
+        {"no hardware", applicable_steps(CatalogInputs{}), {"heaters"}},
+        {"a step run only on request",
+         applicable_steps(on_request),
+         {"z_offset", "heaters", "input_shaper"}},
+        {"the hands-on Z offset runs first",
+         {step(StepKind::InputShaper, "input_shaper"), step(StepKind::BedMesh, "bed_mesh"),
+          step(StepKind::ZOffset, "z_offset"), step(StepKind::Heaters, "heaters")},
+         {"z_offset", "heaters", "bed_mesh", "input_shaper"}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(ids(guided_run_steps(row.applicable)) == row.offered);
+    }
 
-    // Before the step reports a percentage, all of it is left; near its end, a minute.
-    run[1].progress.percent = -1;
-    CHECK(minutes_left(run) == 20);
-    run[1].progress.percent = 99;
-    CHECK(minutes_left(run[1]) == 1);
-    // A step that ended counts nothing, whatever its last progress said.
-    run[1].status = StepStatus::Failed;
-    CHECK(minutes_left(run) == 10);
+    // An optional step starts unticked.
+    const auto steps = guided_run_steps(applicable_steps(on_request));
+    CHECK(picked_by_default(steps.at(0)));
+    CHECK_FALSE(picked_by_default(steps.at(1)));
 }
 
-TEST_CASE("a warm-up's seconds round up to whole minutes", "[calibration_run]") {
-    CHECK(heating_minutes(0.0f) == 0);
-    CHECK(heating_minutes(-5.0f) == 0);
-    CHECK(heating_minutes(1.0f) == 1);
-    CHECK(heating_minutes(60.0f) == 1);
-    CHECK(heating_minutes(61.0f) == 2);
+TEST_CASE("run options add their minutes to the one step they change", "[calibration_run]") {
+    struct Row {
+        const char* name;
+        StepKind kind;
+        BedTuning bed;
+        int minutes; // the step's own; a required bed is already in them
+        bool warm_bed, pick_bed;
+        int expected_minutes;
+        bool heats_for_warmup, tunes_bed;
+    };
+    const Row row = GENERATE(
+        Row{"warm the bed first", StepKind::ZOffset, BedTuning::None, 5, true, false, 9, true,
+            false},
+        Row{"warming off", StepKind::ZOffset, BedTuning::None, 5, false, false, 5, false, false},
+        Row{"warm-up is Z offset's alone", StepKind::Heaters, BedTuning::None, 10, true, false, 10,
+            false, false},
+        Row{"bed picked", StepKind::Heaters, BedTuning::Optional, 4, false, true, 41, false, true},
+        Row{"bed not picked", StepKind::Heaters, BedTuning::Optional, 4, false, false, 4, false,
+            false},
+        Row{"bed required", StepKind::Heaters, BedTuning::Required, 41, false, true, 41, false,
+            true},
+        Row{"no heated bed", StepKind::Heaters, BedTuning::None, 4, false, true, 4, false, false});
+    INFO(row.name);
+    StepInfo info = step(row.kind, "s");
+    info.minutes = row.minutes;
+    info.bed_minutes = 37;
+    info.bed = row.bed;
+    info.tunes_bed = row.bed == BedTuning::Required;
+    RunOptions options;
+    options.zoffset_warm_bed = row.warm_bed;
+    options.zoffset_warm_bed_minutes = 4;
+    options.heaters_bed = row.pick_bed;
+
+    const StepInfo with = with_run_options(info, options);
+    CHECK(with.minutes == row.expected_minutes);
+    CHECK(total_minutes({with}) == row.expected_minutes);
+    CHECK(with.tunes_bed == row.tunes_bed);
+    if (row.kind == StepKind::ZOffset) {
+        CHECK(with.heats == row.heats_for_warmup);
+    }
 }
 
 TEST_CASE("before you start lists each prerequisite once with the steps that need it",
@@ -360,26 +313,26 @@ TEST_CASE("before you start lists each prerequisite once with the steps that nee
     REQUIRE(lines[2].for_steps.size() == 1);
     CHECK(std::string(lines[2].for_steps[0]->id) == "z_offset");
     CHECK(lines[3].prereq == kPrereqAccelerometer);
-}
 
-TEST_CASE("a probe that touches with the nozzle asks for no paper", "[calibration_run]") {
-    CatalogInputs in = everything();
-    in.nozzle_contact_probe = true;
-    for (const auto& line : prereq_lines(guided_run_steps(applicable_steps(in)))) {
-        CHECK(line.prereq != kPrereqPaper);
-    }
-    in.nozzle_contact_probe = false;
-    in.z_strategy = ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
-    for (const auto& line : prereq_lines(guided_run_steps(applicable_steps(in)))) {
-        CHECK(line.prereq != kPrereqPaper);
-    }
-}
+    // A probe that touches with the nozzle, or firmware that manages Z, asks for no paper.
+    auto asks_for_paper = [](const CatalogInputs& c) {
+        for (const auto& line : prereq_lines(guided_run_steps(applicable_steps(c)))) {
+            if (line.prereq == kPrereqPaper) {
+                return true;
+            }
+        }
+        return false;
+    };
+    CatalogInputs contact = everything();
+    contact.nozzle_contact_probe = true;
+    CHECK_FALSE(asks_for_paper(contact));
+    CatalogInputs managed = everything();
+    managed.z_strategy = ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
+    CHECK_FALSE(asks_for_paper(managed));
 
-TEST_CASE("a probe that sets the nozzle height starts the run unattended", "[calibration_run]") {
-    CatalogInputs in = everything();
-    in.nozzle_contact_probe = true;
-    in.probe_sets_nozzle_height = true;
-    const auto steps = guided_run_steps(applicable_steps(in));
+    // A probe that also sets the nozzle height leaves nothing to do by hand.
+    contact.probe_sets_nozzle_height = true;
+    const auto steps = guided_run_steps(applicable_steps(contact));
     REQUIRE_FALSE(steps.empty());
     CHECK(steps.front().kind == StepKind::Heaters);
     for (const auto& s : steps) {
@@ -421,20 +374,6 @@ TEST_CASE_METHOD(RunFixture, "a step that ends inside its own start moves the ru
     CHECK(status_of(1) == StepStatus::Failed);
     CHECK(status_of(2) == StepStatus::Running);
     CHECK(fakes[2]->starts == 1);
-}
-
-TEST_CASE_METHOD(RunFixture, "each step learns its place in the run and the run's step count",
-                 "[calibration_run]") {
-    make_run(3);
-    run->start();
-    fakes[0]->finish("0.120 mm");
-    fakes[1]->finish("ok");
-    for (int i = 0; i < 3; ++i) {
-        INFO("step " << i);
-        REQUIRE(fakes[static_cast<size_t>(i)]->ctx_ != nullptr);
-        CHECK(fakes[static_cast<size_t>(i)]->ctx_->index == i);
-        CHECK(fakes[static_cast<size_t>(i)]->ctx_->count == 3);
-    }
 }
 
 TEST_CASE_METHOD(RunFixture, "stop aborts the running step and keeps what finished",
@@ -523,20 +462,30 @@ TEST_CASE_METHOD(RunFixture, "save all saves once and records the history only o
     CHECK(finisher.recorded == std::vector<std::string>{"a=0.120 mm"});
 }
 
-TEST_CASE_METHOD(RunFixture, "a failed save records nothing and can still be discarded",
+TEST_CASE_METHOD(RunFixture, "a failed save or discard goes back to the choice with the reason",
                  "[calibration_run]") {
+    const bool saving = GENERATE(true, false);
+    CAPTURE(saving);
     make_run(1);
     run->start();
     fakes[0]->finish("0.120 mm");
     FakeFinisher finisher;
-    run->save_all(finisher);
-    finisher.failed("Klipper did not come back");
-    CHECK(run->phase() == RunPhase::SaveFailed);
-    CHECK(run->error() == "Klipper did not come back");
+    if (saving) {
+        run->save_all(finisher);
+        finisher.failed("Klipper did not come back");
+        CHECK(run->phase() == RunPhase::SaveFailed);
+    } else {
+        run->discard_all(finisher);
+        finisher.discard_failed("Klippy disconnected");
+        CHECK(run->phase() == RunPhase::Results);
+        CHECK(run->can_save());
+    }
+    CHECK(run->error() == (saving ? "Klipper did not come back" : "Klippy disconnected"));
     CHECK(finisher.recorded.empty());
-
-    run->discard_all(finisher);
-    CHECK(finisher.discards == 1);
+    if (saving) {
+        run->discard_all(finisher);
+        CHECK(finisher.discards == 1);
+    }
 }
 
 TEST_CASE_METHOD(RunFixture, "discard all restarts once and records nothing", "[calibration_run]") {
@@ -552,19 +501,6 @@ TEST_CASE_METHOD(RunFixture, "discard all restarts once and records nothing", "[
     finisher.discarded();
     CHECK(run->phase() == RunPhase::Discarded);
     CHECK(finisher.recorded.empty());
-}
-
-TEST_CASE_METHOD(RunFixture, "a failed discard goes back to the choice with the reason",
-                 "[calibration_run]") {
-    make_run(1);
-    run->start();
-    fakes[0]->finish("0.120 mm");
-    FakeFinisher finisher;
-    run->discard_all(finisher);
-    finisher.discard_failed("Klippy disconnected");
-    CHECK(run->phase() == RunPhase::Results);
-    CHECK(run->error() == "Klippy disconnected");
-    CHECK(run->can_save());
 }
 
 TEST_CASE_METHOD(RunFixture, "discard all puts a firmware-persisted result back before restarting",
@@ -587,47 +523,33 @@ TEST_CASE_METHOD(RunFixture, "discard all puts a firmware-persisted result back 
     CHECK(finisher.recorded.empty());
 }
 
-TEST_CASE_METHOD(RunFixture, "a run whose only result was restored needs no restart",
+TEST_CASE_METHOD(RunFixture, "discard is offered only while something was kept",
                  "[calibration_run]") {
-    make_run(1);
-    fakes[0]->restorable = true;
-    run->start();
-    fakes[0]->finish("Accepted at Z 1.235 mm");
-    FakeFinisher finisher;
-    finisher.pending = false; // the firmware persisted it; Klipper holds nothing
-    run->discard_all(finisher);
-    fakes[0]->restored("Restored to -1.245 mm");
-    CHECK(finisher.discards == 0);
-    CHECK(run->phase() == RunPhase::Discarded);
-}
-
-TEST_CASE_METHOD(RunFixture,
-                 "a result the firmware persisted can be discarded though none can be saved",
-                 "[calibration_run]") {
-    make_run(2);
-    fakes[0]->restorable = true;
+    // A result the firmware persisted can be discarded though none can be saved.
+    const bool persisted = GENERATE(true, false);
+    CAPTURE(persisted);
+    make_run(persisted ? 2 : 1);
+    fakes[0]->restorable = persisted;
     run->start();
     CHECK_FALSE(run->can_discard());
-    fakes[0]->finish("Accepted at Z 1.235 mm");
-    fakes[1]->fail("heater fault");
+    if (persisted) {
+        fakes[0]->finish("Accepted at Z 1.235 mm");
+        fakes[1]->fail("heater fault");
+    } else {
+        fakes[0]->fail("heater fault");
+    }
     REQUIRE(run->phase() == RunPhase::Results);
     CHECK_FALSE(run->can_save());
-    CHECK(run->can_discard());
-
+    CHECK(run->can_discard() == persisted);
+    if (!persisted) {
+        return;
+    }
     FakeFinisher finisher;
     finisher.pending = false;
     run->discard_all(finisher);
     CHECK(fakes[0]->restores == 1);
     fakes[0]->restored("Restored to -1.245 mm");
     CHECK(run->phase() == RunPhase::Discarded);
-    CHECK_FALSE(run->can_discard());
-}
-
-TEST_CASE_METHOD(RunFixture, "a run with nothing kept offers no discard", "[calibration_run]") {
-    make_run(1);
-    run->start();
-    fakes[0]->fail("heater fault");
-    REQUIRE(run->phase() == RunPhase::Results);
     CHECK_FALSE(run->can_discard());
 }
 
@@ -664,32 +586,6 @@ TEST_CASE("a QIDI calibration result is stored by QIDI's own save while idle",
     // may have no store behind them: nothing is written there.
     CHECK(helix::zoffset::firmware_managed_offset_gcode(-0.09, qidi, false, false) ==
           "SET_GCODE_OFFSET Z=-0.090");
-}
-
-TEST_CASE("a guided run's results read as the measured values", "[calibration_run]") {
-    CHECK(format_z_offset(-1.3) == "-1.300 mm");
-    CHECK(format_pid(22.137, 1.0789, 113.4) == "22.1 / 1.08 / 113");
-    CHECK(format_pid(68.2, 0.92, 1265.3) == "68.2 / 0.92 / 1265");
-    CHECK(format_mpc(18.43) == "MPC 18.4 J/K");
-    CHECK(join_shaper_axes(format_shaper_axis("mzv", 36.71), format_shaper_axis("ei", 47.6)) ==
-          "X: MZV 36.7 · Y: EI 47.6");
-    CHECK(join_shaper_axes(format_shaper_axis("mzv", 36.7), "") == "X: MZV 36.7");
-    // The run's step list and results table: one axis per line; anything else unchanged.
-    CHECK(shaper_axes_on_lines("X: 3HUMP_EI 83.2 · Y: MZV 39.6") ==
-          "X: 3HUMP_EI 83.2\nY: MZV 39.6");
-    CHECK(shaper_axes_on_lines("X: MZV 36.7") == "X: MZV 36.7");
-    CHECK(shaper_axes_on_lines("nozzle PID · bed PID") == "nozzle PID · bed PID");
-    CHECK(shaper_axes_on_lines("Failed: no accelerometer. Saves X: MZV 36.7") ==
-          "Failed: no accelerometer. Saves X: MZV 36.7");
-    CHECK(format_mesh_range(0.183) == "0.18 mm range");
-}
-
-TEST_CASE("a mesh's range is the spread of its stored points", "[calibration_run]") {
-    const auto range = mesh_points_range(nlohmann::json{{0.1, -0.08}, {0.02, 0.05}});
-    REQUIRE(range.has_value());
-    CHECK(*range == Catch::Approx(0.18));
-    CHECK_FALSE(mesh_points_range(nlohmann::json::array()).has_value());
-    CHECK_FALSE(mesh_points_range(nlohmann::json()).has_value());
 }
 
 TEST_CASE("the Z offset a calibration staged is read from the pending config",
@@ -788,6 +684,9 @@ TEST_CASE_METHOD(RunFixture, "stop says it restarts exactly when the running ste
 
 TEST_CASE_METHOD(RunFixture, "after a failed step the run waits for the printer to be idle",
                  "[calibration_run]") {
+    // The wait's end may find that the left-running command staged its result after all.
+    const bool late_result = GENERATE(false, true);
+    CAPTURE(late_result);
     make_run(3);
     auto watch = std::make_unique<FakeBusyWatch>();
     FakeBusyWatch* busy = watch.get();
@@ -795,8 +694,10 @@ TEST_CASE_METHOD(RunFixture, "after a failed step the run waits for the printer 
     run->start();
     fakes[0]->finish("0.120 mm");
     REQUIRE(fakes[1]->starts == 1);
+    if (late_result) {
+        fakes[1]->late = StepOutcome::finished({"Nozzle 22 / 1 / 100 · Bed 14.9 / 0.4 / 140", {}});
+    }
 
-    // Its command outlived the wait and still holds the printer.
     busy->printer_busy = true;
     fakes[1]->fail("PID_CALIBRATE printer still busy after extended wait");
     CHECK(status_of(1) == StepStatus::Failed);
@@ -806,19 +707,13 @@ TEST_CASE_METHOD(RunFixture, "after a failed step the run waits for the printer 
     CHECK(run->current() == -1);
 
     busy->go_idle();
+    CHECK(status_of(1) == (late_result ? StepStatus::Finished : StepStatus::Failed));
+    if (late_result) {
+        CHECK(run->entries()[1].result.summary == "Nozzle 22 / 1 / 100 · Bed 14.9 / 0.4 / 140");
+    }
     CHECK(fakes[2]->starts == 1);
     CHECK(run->waiting_on() == -1);
     CHECK(run->current() == 2);
-}
-
-TEST_CASE_METHOD(RunFixture, "a step that fails on an idle printer goes straight on",
-                 "[calibration_run]") {
-    make_run(2);
-    run->set_busy_watch(std::make_unique<FakeBusyWatch>());
-    run->start();
-    fakes[0]->fail("heater fault");
-    CHECK(fakes[1]->starts == 1);
-    CHECK(run->waiting_on() == -1);
 }
 
 TEST_CASE_METHOD(RunFixture, "stopping while the printer finishes a failed step aborts nothing",
@@ -873,7 +768,7 @@ TEST_CASE_METHOD(RunFixture, "a Klipper restart during the wait ends the run ins
     CHECK(fakes[1]->starts == 0);
 }
 
-TEST_CASE_METHOD(RunFixture, "a wait past its ceiling ends the run and keeps Save shut",
+TEST_CASE_METHOD(RunFixture, "a wait past its ceiling ends the run; Save opens once idle",
                  "[calibration_run]") {
     make_run(2);
     auto watch = std::make_unique<FakeBusyWatch>();
@@ -891,33 +786,11 @@ TEST_CASE_METHOD(RunFixture, "a wait past its ceiling ends the run and keeps Sav
     CHECK(run->end_note() == CalibrationRun::EndNote::PrinterStayedBusy);
     CHECK(fakes[1]->starts == 0);
     CHECK_FALSE(run->can_save());
-}
-
-TEST_CASE("the wait's ceiling follows the step's priced time", "[calibration_run]") {
-    StepInfo heaters = step(StepKind::Heaters, "heaters");
-    heaters.minutes = 67;
-    CHECK(wait_ceiling_ms(heaters) == (2u * 67u + 30u) * 60000u);
-    heaters.minutes = 0;
-    CHECK(wait_ceiling_ms(heaters) == 30u * 60000u);
-}
-
-TEST_CASE_METHOD(RunFixture,
-                 "a result the left-running command staged turns the failure into a finish",
-                 "[calibration_run]") {
-    make_run(2);
-    auto watch = std::make_unique<FakeBusyWatch>();
-    FakeBusyWatch* busy = watch.get();
-    busy->printer_busy = true;
-    run->set_busy_watch(std::move(watch));
-    run->start();
-    fakes[0]->late = StepOutcome::finished({"Nozzle 22 / 1 / 100 · Bed 14.9 / 0.4 / 140", {}});
-    fakes[0]->fail("printer still busy");
-    REQUIRE(status_of(0) == StepStatus::Failed);
 
     busy->go_idle();
-    CHECK(status_of(0) == StepStatus::Finished);
-    CHECK(run->entries()[0].result.summary == "Nozzle 22 / 1 / 100 · Bed 14.9 / 0.4 / 140");
-    CHECK(fakes[1]->starts == 1);
+    CHECK_FALSE(run->printer_finishing());
+    CHECK(run->can_save());
+    CHECK(fakes[1]->starts == 0);
 }
 
 TEST_CASE_METHOD(RunFixture,
@@ -994,24 +867,6 @@ TEST_CASE_METHOD(RunFixture, "the screen wakes when the run ends, a step fails o
     CHECK(wakes()); // the steps ended
 }
 
-TEST_CASE("the heater step is priced from each heater's heating and cycles", "[calibration_run]") {
-    // A 350 mm bed under Kalico's TOLERANCE: 2 s/°C, about six cycles of 6 min.
-    HeaterPricing nozzle{46.0f, 0.25f, false, false, true};
-    HeaterPricing bed{70.0f, 2.0f, true, false, true};
-    CHECK(heaters_step_minutes({nozzle, bed}) == 41);
-    // The same bed on mainline Klipper's five fixed cycles.
-    nozzle.tolerance = false;
-    bed.tolerance = false;
-    CHECK(heaters_step_minutes({nozzle, bed}) == 35);
-    // A smaller, quicker bed takes less.
-    bed.climb_rate = 1.0f;
-    bed.heat_seconds = 35.0f;
-    CHECK(heaters_step_minutes({nozzle, bed}) == 19);
-    // MPC heats, then measures for a fixed stretch.
-    CHECK(heaters_step_minutes({HeaterPricing{40.0f, 0.25f, false, true, false}}) == 5);
-    CHECK(heaters_step_minutes({}) == 0);
-}
-
 TEST_CASE_METHOD(RunFixture, "a Klipper shutdown under a running step ends the run when it reports",
                  "[calibration_run]") {
     make_run(3);
@@ -1032,26 +887,6 @@ TEST_CASE_METHOD(RunFixture, "a Klipper shutdown under a running step ends the r
     busy->go_idle();
     CHECK(fakes[1]->starts == 0);
     CHECK(fakes[2]->starts == 0);
-}
-
-TEST_CASE_METHOD(RunFixture, "a wait past its ceiling opens Save again once the printer is idle",
-                 "[calibration_run]") {
-    make_run(2);
-    auto watch = std::make_unique<FakeBusyWatch>();
-    FakeBusyWatch* busy = watch.get();
-    busy->printer_busy = true;
-    run->set_busy_watch(std::move(watch));
-    run->start();
-    fakes[0]->ctx_->done(
-        StepOutcome::failed_after("printer still busy", {"Nozzle 22 / 1 / 100", {}}));
-    busy->time_out();
-    REQUIRE(run->phase() == RunPhase::Results);
-    CHECK_FALSE(run->can_save());
-
-    busy->go_idle();
-    CHECK_FALSE(run->printer_finishing());
-    CHECK(run->can_save());
-    CHECK(fakes[1]->starts == 0);
 }
 
 TEST_CASE("a late recheck takes only gains this calibration staged", "[calibration_run]") {

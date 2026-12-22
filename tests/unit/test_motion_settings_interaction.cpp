@@ -150,42 +150,27 @@ TEST_CASE_METHOD(MotionInteractionFixture,
 }
 
 TEST_CASE_METHOD(MotionInteractionFixture,
-                 "Motion: Reset Distances restores the shipped steps only after the confirmation",
+                 "Motion: Reset Distances restores the shipped steps only when confirmed",
                  "[motion_settings][ui_interaction][panel_interaction]") {
     auto& s = SettingsManager::instance();
     const float shipped = SettingsManager::get_jog_distance_default(JogMode::Fine, false);
     enter("fine_inner_row", {"btn_0", "btn_dot", "btn_5"});
     REQUIRE(s.get_jog_distance(JogMode::Fine, false) != Catch::Approx(shipped));
 
-    lv_obj_send_event(named("reset_distances_btn"), LV_EVENT_CLICKED, nullptr);
-    pump(2, 50);
-    lv_obj_t* dialog = ModalStack::instance().top_dialog();
-    REQUIRE(dialog != nullptr);
-    CHECK(s.get_jog_distance(JogMode::Fine, false) != Catch::Approx(shipped));
-
-    lv_obj_t* confirm = lv_obj_find_by_name(dialog, "btn_primary");
-    REQUIRE(confirm != nullptr);
-    lv_obj_send_event(confirm, LV_EVENT_CLICKED, nullptr);
-    pump(2, 50);
-
-    CHECK(s.get_jog_distance(JogMode::Fine, false) == Catch::Approx(shipped));
-}
-
-TEST_CASE_METHOD(MotionInteractionFixture, "Motion: cancelling Reset Distances keeps the steps",
-                 "[motion_settings][ui_interaction][panel_interaction]") {
-    auto& s = SettingsManager::instance();
-    enter("fine_inner_row", {"btn_0", "btn_dot", "btn_5"});
-
-    lv_obj_send_event(named("reset_distances_btn"), LV_EVENT_CLICKED, nullptr);
-    pump(2, 50);
-    lv_obj_t* dialog = ModalStack::instance().top_dialog();
-    REQUIRE(dialog != nullptr);
-    lv_obj_t* cancel = lv_obj_find_by_name(dialog, "btn_secondary");
-    REQUIRE(cancel != nullptr);
-    lv_obj_send_event(cancel, LV_EVENT_CLICKED, nullptr);
-    pump(2, 50);
-
+    auto answer_reset = [this](const char* button) {
+        lv_obj_send_event(named("reset_distances_btn"), LV_EVENT_CLICKED, nullptr);
+        pump(2, 50);
+        lv_obj_t* dialog = ModalStack::instance().top_dialog();
+        REQUIRE(dialog != nullptr);
+        lv_obj_t* answer = lv_obj_find_by_name(dialog, button);
+        REQUIRE(answer != nullptr);
+        lv_obj_send_event(answer, LV_EVENT_CLICKED, nullptr);
+        pump(2, 50);
+    };
+    answer_reset("btn_secondary");
     CHECK(s.get_jog_distance(JogMode::Fine, false) == Catch::Approx(0.5f));
+    answer_reset("btn_primary");
+    CHECK(s.get_jog_distance(JogMode::Fine, false) == Catch::Approx(shipped));
 }
 
 TEST_CASE_METHOD(MotionInteractionFixture,

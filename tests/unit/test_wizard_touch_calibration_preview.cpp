@@ -116,6 +116,7 @@ void capture_and_preview(WizardTouchCalibrationStep& step, PipelineSink& sink) {
     REQUIRE(panel->get_state() == TouchCalibrationPanel::State::COMPLETE);
     const TouchCalibration* cal = panel->get_calibration();
     REQUIRE(cal != nullptr);
+    REQUIRE(cal->valid);
     REQUIRE(panel->get_range_fit().valid);
 
     lv_obj_t* root = lv_obj_create(lv_screen_active());
@@ -136,33 +137,10 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "Wizard preview installs the solved range, Back restores the declared one",
                  "[wizard][touch][calibration][range-fit][1714]") {
     WizardTouchCalibrationStep step;
-    step.init_subjects();
-
     PipelineSink sink;
-    WizardTouchCalibrationTestAccess::set_calibration_sink(step, &sink);
-    WizardTouchCalibrationTestAccess::session(step).begin_capture(sink);
-
-    TouchCalibrationPanel* panel = WizardTouchCalibrationTestAccess::panel(step);
-    panel->set_screen_size(kPanelW, kPanelH);
-    panel->start();
-    // The digitizer emits screen coordinates; the touch LVGL sees went through
-    // the declared range with the affine off.
-    for (int i = 0; i < 3; i++) {
-        const Point raw = panel->get_target_position(i);
-        const Point touch = sink.map(raw);
-        for (int s = 0; s < 3; s++) {
-            panel->add_sample(touch, &raw);
-        }
-    }
-    // The wizard auto-accepts on reaching VERIFY.
-    REQUIRE(panel->get_state() == TouchCalibrationPanel::State::COMPLETE);
-    const TouchCalibration* cal = panel->get_calibration();
-    REQUIRE(cal != nullptr);
-    REQUIRE(cal->valid);
-    REQUIRE(panel->get_range_fit().valid);
-
-    lv_obj_t* root = lv_obj_create(lv_screen_active());
-    WizardTouchCalibrationTestAccess::invoke_calibration_complete(step, cal, root);
+    // The digitizer emits screen coordinates; the touch LVGL sees went through the
+    // declared range with the affine off. The wizard auto-accepts on reaching VERIFY.
+    capture_and_preview(step, sink);
     // The screen's surfaces follow the panel into COMPLETE.
     CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "touch_cal_wizard_state")) ==
           static_cast<int>(TouchCalibrationPanel::State::COMPLETE));
@@ -183,8 +161,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(sink.range.max_y == kDeclared.max_y);
     CHECK(sink.range.max_x == kDeclared.max_x);
     CHECK(sink.source == TouchRangeSource::Declared);
-
-    lv_obj_delete(root);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Wizard touch screen shows each surface in its own states",
@@ -232,19 +208,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Wizard retry re-captures under the declared
     CHECK_FALSE(sink.affine_enabled);
 }
 
-TEST_CASE("TouchCalibrationSession: a committed range survives restore",
-          "[touch-calibration][session][range-fit][1714]") {
-    PipelineSink sink;
-    TouchCalibrationSession session;
-    session.begin_capture(sink);
-
-    sink.apply_touch_range(false, 0, 0, kPanelW - 1, kPanelH - 1, TouchRangeSource::Stored);
-    session.commit();
-    session.restore(sink);
-
-    CHECK(sink.range.max_y == kPanelH - 1);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "Wizard cleanup after a preview restores the declared range",
                  "[wizard][touch][calibration][range-fit][1714]") {
     WizardTouchCalibrationStep step;
@@ -280,39 +243,52 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Wizard Next keeps and persists the previewe
     reset_stored_calibration_keys();
 }
 
-TEST_CASE("TouchCalibrationSession: restore puts back the LIVE range, not the stored one",
-          "[touch-calibration][session][range-fit][1394][1714]") {
-    // A range persisted on an unrotated display is not programmed once the display
-    // rotates, so the device runs its declared range while Config still holds the
-    // stored one. Cancelling a recalibration must leave it on the declared range.
+// Restore puts back the range the device was running, unless the session committed. A range
+// persisted on an unrotated display is not programmed once the display rotates, so Config can
+// hold one the device does not run.
+TEST_CASE("TouchCalibrationSession: restore puts back the live range unless committed",
+          "[touch-calibration][session][range-fit][transposed-guess][1394][1714]") {
+    struct Row {
+        const char* name;
+        TouchRangeSettings live;
+        TouchRangeSource live_source;
+        bool commit;
+        int max_x, max_y;
+        TouchRangeSource source;
+    };
+    const Row rows[] = {
+        {"committed", kDeclared, TouchRangeSource::Declared, true, kPanelW - 1, kPanelH - 1,
+         TouchRangeSource::Stored},
+        {"canceled", kDeclared, TouchRangeSource::Declared, false, kPanelW - 1, 640,
+         TouchRangeSource::Declared},
+        {"canceled on the transposed-range guess",
+         {true, false, 0, kPanelW, 0, kPanelH},
+         TouchRangeSource::DisplaySize,
+         false,
+         kPanelW,
+         kPanelH,
+         TouchRangeSource::DisplaySize},
+    };
     Config* cfg = Config::get_instance();
-    cfg->set<bool>("/input/touch_range/valid", true);
-    cfg->set<int>("/input/touch_range/max_y", 999);
+    for (const auto& row : rows) {
+        INFO(row.name);
+        cfg->set<bool>("/input/touch_range/valid", true);
+        cfg->set<int>("/input/touch_range/max_y", 999);
+        PipelineSink sink;
+        sink.range = row.live;
+        sink.source = row.live_source;
+        TouchCalibrationSession session;
+        session.begin_capture(sink);
 
-    PipelineSink sink;
-    TouchCalibrationSession session;
-    session.begin_capture(sink);
-    sink.apply_touch_range(false, 0, 0, kPanelW - 1, kPanelH - 1, TouchRangeSource::Stored);
-    session.restore(sink);
+        sink.apply_touch_range(false, 0, 0, kPanelW - 1, kPanelH - 1, TouchRangeSource::Stored);
+        if (row.commit) {
+            session.commit();
+        }
+        session.restore(sink);
 
-    CHECK(sink.range.max_y == kDeclared.max_y);
-    CHECK(sink.source == TouchRangeSource::Declared);
-
+        CHECK(sink.range.max_x == row.max_x);
+        CHECK(sink.range.max_y == row.max_y);
+        CHECK(sink.source == row.source);
+    }
     reset_stored_calibration_keys();
-}
-
-TEST_CASE("TouchCalibrationSession: restore reinstalls the transposed-range guess as itself",
-          "[touch-calibration][session][range-fit][transposed-guess]") {
-    PipelineSink sink;
-    sink.range = TouchRangeSettings{true, false, 0, kPanelW, 0, kPanelH};
-    sink.source = TouchRangeSource::DisplaySize;
-
-    TouchCalibrationSession session;
-    session.begin_capture(sink);
-    sink.apply_touch_range(false, 0, 0, 639, 479, TouchRangeSource::Stored);
-    session.restore(sink);
-
-    CHECK(sink.source == TouchRangeSource::DisplaySize);
-    CHECK(sink.range.max_x == kPanelW);
-    CHECK(sink.range.max_y == kPanelH);
 }

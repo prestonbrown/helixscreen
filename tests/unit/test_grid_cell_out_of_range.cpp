@@ -31,6 +31,7 @@
 #include <spdlog/spdlog.h>
 
 #include <string>
+#include <utility>
 
 #include "../catch_amalgamated.hpp"
 
@@ -101,47 +102,25 @@ class GridCellOutOfRangeFixture : public LVGLTestFixture {
     }
 };
 
-TEST_CASE_METHOD(GridCellOutOfRangeFixture, "Grid child at out-of-range column does not crash",
+TEST_CASE_METHOD(GridCellOutOfRangeFixture, "Grid child in a cell off the grid is held to its edge",
                  "[grid][regression][cell_oob]") {
-    // 2-column grid, child placed at column 5: clamps to the last column.
-    lv_obj_t* grid = make_grid_with_cell(5, 1, 0, 1);
-    lv_obj_update_layout(screen);
-    expect_clamped_to(grid, 1, 0);
-}
-
-TEST_CASE_METHOD(GridCellOutOfRangeFixture, "Grid child with overflowing colspan does not crash",
-                 "[grid][regression][cell_oob]") {
-    // Valid start column but a span that runs off the end: col 1 + span 4 = 5 > 2.
-    lv_obj_t* grid = make_grid_with_cell(1, 4, 0, 1);
-    lv_obj_update_layout(screen);
-    expect_clamped_to(grid, 1, 0);
-}
-
-TEST_CASE_METHOD(GridCellOutOfRangeFixture, "Grid child at out-of-range row does not crash",
-                 "[grid][regression][cell_oob]") {
-    // 1-row grid, child placed at row 9 -> c->y[9] is off the 1-element array.
-    lv_obj_t* grid = make_grid_with_cell(0, 1, 9, 1);
-    lv_obj_update_layout(screen);
-    expect_clamped_to(grid, 0, 0);
-}
-
-TEST_CASE_METHOD(GridCellOutOfRangeFixture, "In-range grid child still lays out",
-                 "[grid][regression][cell_oob]") {
-    // A child whose cell fits the tracks
-    // must still be placed with a non-zero size.
-    lv_obj_t* grid = lv_obj_create(screen);
-    lv_obj_set_size(grid, 400, 300);
-    lv_obj_set_style_pad_all(grid, 0, 0);
-    lv_obj_set_grid_dsc_array(grid, kTwoFrDsc, kOneFrDsc);
-    lv_obj_set_layout(grid, LV_LAYOUT_GRID);
-
-    lv_obj_t* child = lv_obj_create(grid);
-    lv_obj_set_grid_cell(child, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 0, 1);
-
-    lv_obj_update_layout(screen);
-
-    CHECK(lv_obj_get_width(child) > 0);
-    CHECK(lv_obj_get_height(child) > 0);
+    // A 2 column, 1 row grid.
+    const struct {
+        const char* name;
+        int32_t col, col_span, row;
+        int32_t held_col, held_row;
+    } rows[] = {
+        {"column past the end", 5, 1, 0, 1, 0},
+        {"span running off the end", 1, 4, 0, 1, 0},
+        {"row past the end", 0, 1, 9, 0, 0},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        lv_obj_clean(screen);
+        lv_obj_t* grid = make_grid_with_cell(row.col, row.col_span, row.row, 1);
+        lv_obj_update_layout(screen);
+        expect_clamped_to(grid, row.held_col, row.held_row);
+    }
 }
 
 TEST_CASE("LVGL's cell clamp warnings report grid_update_cell_oob",
@@ -157,23 +136,14 @@ TEST_CASE("LVGL's cell clamp warnings report grid_update_cell_oob",
     }
 }
 
-TEST_CASE_METHOD(GridCellOutOfRangeFixture, "Grid with empty column template does not crash",
+TEST_CASE_METHOD(GridCellOutOfRangeFixture, "Grid with an empty template does not crash",
                  "[grid][regression][zero_track]") {
-    make_grid_with_templates(kEmptyDsc, kOneFrDsc);
-    lv_obj_update_layout(screen);
-    SUCCEED("Survived layout of a zero-column grid");
-}
-
-TEST_CASE_METHOD(GridCellOutOfRangeFixture, "Grid with empty row template does not crash",
-                 "[grid][regression][zero_track]") {
-    make_grid_with_templates(kOneFrDsc, kEmptyDsc);
-    lv_obj_update_layout(screen);
-    SUCCEED("Survived layout of a zero-row grid");
-}
-
-TEST_CASE_METHOD(GridCellOutOfRangeFixture, "Grid with both templates empty does not crash",
-                 "[grid][regression][zero_track]") {
-    make_grid_with_templates(kEmptyDsc, kEmptyDsc);
-    lv_obj_update_layout(screen);
-    SUCCEED("Survived layout of a zero-track grid");
+    const std::pair<const int32_t*, const int32_t*> templates[] = {
+        {kEmptyDsc, kOneFrDsc}, {kOneFrDsc, kEmptyDsc}, {kEmptyDsc, kEmptyDsc}};
+    for (const auto& dsc : templates) {
+        lv_obj_clean(screen);
+        make_grid_with_templates(dsc.first, dsc.second);
+        lv_obj_update_layout(screen);
+    }
+    SUCCEED("Survived layout of every zero-track grid");
 }

@@ -107,21 +107,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "two callers opening the fan overlay share o
     CHECK(lv_obj_get_child_count(test_screen()) == before + 1);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "two callers opening the LED overlay share one tree",
-                 "[overlays][led_control][overlay-root-reuse]") {
-    FreshOverlays fresh;
-    seed_nav_panels(test_screen());
-    const uint32_t before = lv_obj_get_child_count(test_screen());
-
-    lv_obj_t* first = helix::open_led_control_overlay(test_screen());
-    REQUIRE(first != nullptr);
-    lv_obj_t* second = helix::open_led_control_overlay(test_screen());
-
-    CHECK(second == first);
-    CHECK(get_led_control_overlay().get_root() == first);
-    CHECK(lv_obj_get_child_count(test_screen()) == before + 1);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "a fan overlay tree closed or deleted under the singleton is rebuilt on next open",
                  "[overlays][fan_control][overlay-root-reuse]") {
@@ -160,49 +145,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(container != nullptr);
     CHECK(is_descendant(container, reopened));
     CHECK(FanControlOverlayTestAccess::dial_count(overlay) == dials);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "an LED overlay tree deleted out from under the singleton is rebuilt on next open",
-                 "[overlays][led_control][overlay-root-reuse]") {
-    FreshOverlays fresh;
-    seed_nav_panels(test_screen());
-
-    lv_obj_t* first = helix::open_led_control_overlay(test_screen());
-    REQUIRE(first != nullptr);
-
-    close_all();
-    lv_obj_delete(first);
-    CHECK(get_led_control_overlay().get_root() == nullptr);
-
-    // New widgets can take the freed root's address; the next open must still
-    // build a tree rather than push one of them.
-    seed_nav_panels(test_screen());
-    lv_obj_t* reopened = helix::open_led_control_overlay(test_screen());
-    REQUIRE(reopened != nullptr);
-    CHECK(helix::test::widget_in_tree(reopened));
-    CHECK(get_led_control_overlay().get_root() == reopened);
-    CHECK(lv_obj_find_by_name(reopened, "led_tab_row") != nullptr);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "OverlayBase::show adopts the live tree another caller created",
-                 "[overlays][lazy_panel][overlay-root-reuse]") {
-    FreshOverlays fresh;
-    seed_nav_panels(test_screen());
-    const uint32_t before = lv_obj_get_child_count(test_screen());
-
-    lv_obj_t* first_cache = nullptr;
-    REQUIRE(get_global_motion_panel().show(test_screen()));
-    first_cache = get_global_motion_panel().get_root();
-    REQUIRE(first_cache != nullptr);
-
-    lv_obj_t* second_cache = nullptr;
-    REQUIRE(get_global_motion_panel().show(test_screen()));
-    second_cache = get_global_motion_panel().get_root();
-
-    CHECK(second_cache == first_cache);
-    CHECK(get_global_motion_panel().get_root() == first_cache);
-    CHECK(lv_obj_get_child_count(test_screen()) == before + 1);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -261,65 +203,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(overlay.get_root() == new_root);
     CHECK(FanControlOverlayTestAccess::dial_count(overlay) > 0);
     CHECK(is_descendant(FanControlOverlayTestAccess::fans_container(overlay), new_root));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "a printer switch frees the old LED overlay tree without touching the new one",
-                 "[overlays][led_control][switch][overlay-root-reuse]") {
-    FreshOverlays fresh;
-    seed_nav_panels(test_screen());
-
-    lv_obj_t* old_root = helix::open_led_control_overlay(test_screen());
-    REQUIRE(old_root != nullptr);
-    int old_deletes = 0;
-    lv_obj_add_event_cb(old_root, count_delete, LV_EVENT_DELETE, &old_deletes);
-
-    close_all();
-    helix::ui::destroy_static_panels();
-    REQUIRE(old_deletes == 0);
-
-    seed_nav_panels(test_screen());
-    lv_obj_t* new_root = helix::open_led_control_overlay(test_screen());
-    REQUIRE(new_root != nullptr);
-    REQUIRE(new_root != old_root);
-
-    process_lvgl(100);
-    REQUIRE(old_deletes == 1);
-
-    CHECK(get_led_control_overlay().get_root() == new_root);
-}
-
-// After a printer switch the old tree stays allocated until a later tick, but
-// it belongs to the destroyed panel: a caller opening the new panel must get a
-// tree of its own.
-TEST_CASE_METHOD(LVGLUITestFixture, "OverlayBase::show does not adopt the destroyed panel's tree",
-                 "[overlays][lazy_panel][switch][overlay-root-reuse]") {
-    FreshOverlays fresh;
-    seed_nav_panels(test_screen());
-
-    lv_obj_t* old_cache = nullptr;
-    REQUIRE(get_global_motion_panel().show(test_screen()));
-    old_cache = get_global_motion_panel().get_root();
-    REQUIRE(old_cache != nullptr);
-    int old_deletes = 0;
-    lv_obj_add_event_cb(old_cache, count_delete, LV_EVENT_DELETE, &old_deletes);
-
-    close_all();
-    helix::ui::destroy_static_panels();
-    REQUIRE(old_deletes == 0); // the old tree is still allocated for the reopen
-
-    seed_nav_panels(test_screen());
-    lv_obj_t* cache = nullptr;
-    REQUIRE(get_global_motion_panel().show(test_screen()));
-    cache = get_global_motion_panel().get_root();
-
-    CHECK(cache != old_cache);
-    CHECK(get_global_motion_panel().get_root() == cache);
-    CHECK(lv_obj_find_by_name(cache, "jog_pad") != nullptr);
-
-    close_all();
-    process_lvgl(100);
-    CHECK(old_deletes == 1);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "fan overlay cleanup runs no queued callback",

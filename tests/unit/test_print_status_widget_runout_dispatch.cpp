@@ -7,18 +7,9 @@
  *
  * Run with: ./build/bin/helix-tests "[print_status_widget][dispatch]"
  *
- * FilamentPanel, AmsOperationSidebar and FilamentRunoutHandler all route Load
- * through plan_load() (see test_filament_op_dispatch.cpp and
- * test_filament_dispatch_surfaces.cpp), and so does PrintStatusWidget's idle
- * runout dialog. Its "Load filament" button must not navigate the dashboard away
- * with set_active(PanelId::Filament) and leave the user to find the Load button
- * themselves, which on a printer with no AMS and no LOAD_FILAMENT macro would
- * only fall back to raw gcode anyway.
- *
- * This is the idle runout (nothing printing), so it carries the same
- * ParamPolicy::Suppress constraint as FilamentRunoutHandler: a MacroParamModal
- * raised on top of the live guidance dialog would stack on a modal whose own
- * observers keep firing underneath it.
+ * Its "Load filament" button goes through plan_load() like every other filament surface,
+ * with ParamPolicy::Suppress: nothing is printing, and a second modal must not stack on the
+ * live guidance dialog.
  */
 
 #include "ui_nav_manager.h"
@@ -80,13 +71,9 @@ class IdleRunoutDispatchFixture : public LVGLTestFixture {
         // prompt. The only way to prove Suppress suppresses something.
         helix::MacroParamCache::instance().clear();
 
-        helix::ui::set_filament_param_prompter(
-            [this](const std::string& macro, const CachedMacroInfo&,
-                   const std::map<std::string, std::string>&, MacroExecuteCallback on_execute) {
-                ++prompt_count;
-                prompted_macro = macro;
-                pending_execute = std::move(on_execute);
-            });
+        helix::ui::set_filament_param_prompter([this](const std::string&, const CachedMacroInfo&,
+                                                      const std::map<std::string, std::string>&,
+                                                      MacroExecuteCallback) { ++prompt_count; });
     }
 
     ~IdleRunoutDispatchFixture() override {
@@ -129,8 +116,6 @@ class IdleRunoutDispatchFixture : public LVGLTestFixture {
     std::unique_ptr<MoonrakerAPI> api;
 
     int prompt_count = 0;
-    std::string prompted_macro;
-    MacroExecuteCallback pending_execute;
 
   private:
     helix::IMoonrakerAPI* previous_api_ = nullptr;
@@ -138,30 +123,14 @@ class IdleRunoutDispatchFixture : public LVGLTestFixture {
 
 } // namespace
 
+// The dialog stays up while it loads: navigating would tear the dashboard out from under it,
+// and a MacroParamModal (the UNKNOWN-params branch) would stack on it.
 TEST_CASE_METHOD(IdleRunoutDispatchFixture,
-                 "Idle runout load dispatches the macro instead of navigating away",
-                 "[print_status_widget][dispatch][runout]") {
+                 "Idle runout load sends the macro with no prompt and no navigation",
+                 "[print_status_widget][dispatch][runout][params]") {
     configure_filament_macros();
     REQUIRE(helix::AmsState::instance().get_backend() == nullptr);
-
     const helix::PanelId before = NavigationManager::instance().get_active();
-
-    PrintStatusWidget widget("print_status");
-    PrintStatusWidgetTestAccess::dispatch_load(widget);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(gcode_sent_containing("LOAD_FILAMENT"));
-    // Navigating (set_active(PanelId::Filament)) would tear the dashboard out
-    // from under the dialog the user is standing in.
-    CHECK(NavigationManager::instance().get_active() == before);
-}
-
-TEST_CASE_METHOD(IdleRunoutDispatchFixture, "Idle runout load never prompts for macro parameters",
-                 "[print_status_widget][dispatch][runout][params]") {
-    // The macro's params are UNKNOWN here, which is exactly the state that makes
-    // the Filament panel raise MacroParamModal. Stacking that on the live
-    // guidance dialog is what ParamPolicy::Suppress exists to prevent.
-    configure_filament_macros();
 
     PrintStatusWidget widget("print_status");
     PrintStatusWidgetTestAccess::dispatch_load(widget);
@@ -169,6 +138,7 @@ TEST_CASE_METHOD(IdleRunoutDispatchFixture, "Idle runout load never prompts for 
 
     CHECK(prompt_count == 0);
     CHECK(gcode_sent_containing("LOAD_FILAMENT"));
+    CHECK(NavigationManager::instance().get_active() == before);
 }
 
 TEST_CASE_METHOD(IdleRunoutDispatchFixture,

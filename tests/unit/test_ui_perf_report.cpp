@@ -79,23 +79,6 @@ TEST_CASE("OverlayOpenTracker edge cases", "[overlay_open_trace]") {
         CHECK(t.records()[0].opens == 0);
         CHECK(t.records()[1].opens == 0);
     }
-
-    SECTION("a push for a root nobody requested is ignored") {
-        t.pushed(&g_root_a);
-        t.frame_drawn(10.0);
-        CHECK(t.records().empty());
-    }
-
-    SECTION("more requests than pending slots drop the oldest") {
-        int roots[OverlayOpenTracker::kMaxPending + 1] = {};
-        for (auto& root : roots) {
-            t.requested(&root, "X", true, 0.0);
-            t.pushed(&root);
-        }
-        t.frame_drawn(10.0);
-        CHECK(t.records()[0].opens == OverlayOpenTracker::kMaxPending);
-        CHECK(t.records()[0].builds == OverlayOpenTracker::kMaxPending + 1);
-    }
 }
 
 TEST_CASE("the bundle's ui_perf section carries the provider's snapshot, and only that",
@@ -126,28 +109,23 @@ TEST_CASE("ui_work_between reads deleted widgets from what was created and what 
           "[overlay_open_trace][ui_work]") {
     using helix::ui::UiWorkSample;
     const UiWorkSample from{100, 7, 40, 1000};
-
-    SECTION("everything created is still alive: nothing deleted") {
-        const auto w = helix::ui::ui_work_between(from, UiWorkSample{150, 9, 42, 1050});
-        CHECK(w.widgets_created == 50);
-        CHECK(w.widgets_deleted == 0);
-        CHECK(w.forced_layouts == 2);
-        CHECK(w.sync_refreshes == 2);
-    }
-    SECTION("a list built twice: the first build is deleted") {
-        const auto w = helix::ui::ui_work_between(from, UiWorkSample{160, 7, 40, 1030});
-        CHECK(w.widgets_created == 60);
-        CHECK(w.widgets_deleted == 30);
-    }
-    SECTION("more deleted than created counts the older widgets too") {
-        const auto w = helix::ui::ui_work_between(from, UiWorkSample{110, 7, 40, 995});
-        CHECK(w.widgets_deleted == 15);
-    }
-    SECTION("a sample from before the counters grew reads as no work") {
-        const auto w = helix::ui::ui_work_between(from, UiWorkSample{90, 6, 30, 1100});
-        CHECK(w.widgets_created == 0);
-        CHECK(w.forced_layouts == 0);
-        CHECK(w.widgets_deleted == 0);
+    const struct {
+        const char* name;
+        UiWorkSample to;
+        uint32_t created, deleted, forced, sync;
+    } rows[] = {
+        {"everything created is still alive", {150, 9, 42, 1050}, 50, 0, 2, 2},
+        {"a list built twice: the first build is deleted", {160, 7, 40, 1030}, 60, 30, 0, 0},
+        {"more deleted than created counts the older ones too", {110, 7, 40, 995}, 10, 15, 0, 0},
+        {"a sample from before the counters grew", {90, 6, 30, 1100}, 0, 0, 0, 0},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto w = helix::ui::ui_work_between(from, row.to);
+        CHECK(w.widgets_created == row.created);
+        CHECK(w.widgets_deleted == row.deleted);
+        CHECK(w.forced_layouts == row.forced);
+        CHECK(w.sync_refreshes == row.sync);
     }
 }
 

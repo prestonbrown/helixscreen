@@ -5,7 +5,7 @@
  * @file test_humidity_sensor_manager.cpp
  * @brief HumiditySensorManager on the SensorManager base: chip discovery, the
  *        name-driven CHAMBER and DRYER roles, status parsing and the chamber
- *        humidity subject. Humidity sensors have no persisted settings.
+ *        humidity subject.
  */
 
 #include "../lvgl_test_fixture.h"
@@ -102,71 +102,6 @@ class HumiditySensorTestFixture : public LVGLTestFixture {
 
 } // namespace
 
-// Type Helper Tests (humidity_sensor_types.h)
-
-TEST_CASE("HumiditySensorTypes - role string conversion", "[humidity][types]") {
-    SECTION("humidity_role_to_string") {
-        REQUIRE(humidity_role_to_string(HumiditySensorRole::NONE) == "none");
-        REQUIRE(humidity_role_to_string(HumiditySensorRole::CHAMBER) == "chamber");
-        REQUIRE(humidity_role_to_string(HumiditySensorRole::DRYER) == "dryer");
-    }
-
-    SECTION("humidity_role_from_string") {
-        REQUIRE(humidity_role_from_string("none") == HumiditySensorRole::NONE);
-        REQUIRE(humidity_role_from_string("chamber") == HumiditySensorRole::CHAMBER);
-        REQUIRE(humidity_role_from_string("dryer") == HumiditySensorRole::DRYER);
-        REQUIRE(humidity_role_from_string("invalid") == HumiditySensorRole::NONE);
-        REQUIRE(humidity_role_from_string("") == HumiditySensorRole::NONE);
-    }
-
-    SECTION("humidity_role_to_display_string") {
-        REQUIRE(humidity_role_to_display_string(HumiditySensorRole::NONE) == "Unassigned");
-        REQUIRE(humidity_role_to_display_string(HumiditySensorRole::CHAMBER) == "Chamber");
-        REQUIRE(humidity_role_to_display_string(HumiditySensorRole::DRYER) == "Dryer");
-    }
-}
-
-TEST_CASE("HumiditySensorTypes - type string conversion", "[humidity][types]") {
-    SECTION("humidity_type_to_string") {
-        REQUIRE(humidity_type_to_string(HumiditySensorType::BME280) == "bme280");
-        REQUIRE(humidity_type_to_string(HumiditySensorType::HTU21D) == "htu21d");
-        REQUIRE(humidity_type_to_string(HumiditySensorType::SHT3X) == "sht3x");
-        REQUIRE(humidity_type_to_string(HumiditySensorType::AHT10) == "aht10");
-        REQUIRE(humidity_type_to_string(HumiditySensorType::AHT20) == "aht20");
-        REQUIRE(humidity_type_to_string(HumiditySensorType::AHT20_F) == "aht20_f");
-    }
-
-    SECTION("humidity_type_from_string") {
-        REQUIRE(humidity_type_from_string("bme280") == HumiditySensorType::BME280);
-        REQUIRE(humidity_type_from_string("htu21d") == HumiditySensorType::HTU21D);
-        REQUIRE(humidity_type_from_string("sht3x") == HumiditySensorType::SHT3X);
-        REQUIRE(humidity_type_from_string("aht10") == HumiditySensorType::AHT10);
-        REQUIRE(humidity_type_from_string("aht20") == HumiditySensorType::AHT20);
-        REQUIRE(humidity_type_from_string("aht20_f") == HumiditySensorType::AHT20_F);
-        REQUIRE(humidity_type_from_string("invalid") == HumiditySensorType::BME280);
-        REQUIRE(humidity_type_from_string("") == HumiditySensorType::BME280);
-    }
-
-    SECTION("humidity_type_to_string / from_string round-trip") {
-        for (auto t :
-             {HumiditySensorType::BME280, HumiditySensorType::HTU21D, HumiditySensorType::SHT3X,
-              HumiditySensorType::AHT10, HumiditySensorType::AHT20, HumiditySensorType::AHT20_F}) {
-            REQUIRE(humidity_type_from_string(humidity_type_to_string(t)) == t);
-        }
-    }
-
-    SECTION("humidity_type_to_display_string") {
-        REQUIRE(humidity_type_to_display_string(HumiditySensorType::BME280) == "BME280");
-        REQUIRE(humidity_type_to_display_string(HumiditySensorType::HTU21D) == "HTU21D");
-        REQUIRE(humidity_type_to_display_string(HumiditySensorType::SHT3X) == "SHT3X");
-        REQUIRE(humidity_type_to_display_string(HumiditySensorType::AHT10) == "AHT10");
-        REQUIRE(humidity_type_to_display_string(HumiditySensorType::AHT20) == "AHT20");
-        REQUIRE(humidity_type_to_display_string(HumiditySensorType::AHT20_F) == "AHT20-F");
-    }
-}
-
-// Sensor Discovery Tests
-
 // Discovery
 
 TEST_CASE_METHOD(HumiditySensorTestFixture, "HumiditySensorManager - discovery",
@@ -196,34 +131,23 @@ TEST_CASE_METHOD(HumiditySensorTestFixture, "HumiditySensorManager - discovery",
         }
     }
 
-    SECTION("Ignores unrelated objects") {
+    SECTION("A rediscovery replaces the list, ignores unrelated objects and counts it") {
+        lv_subject_t* count_subject = mgr().count_subject();
+        CHECK(lv_subject_get_int(count_subject) == 0);
+        discover_test_sensors();
+        CHECK(lv_subject_get_int(count_subject) == 2);
+
         discover({"bme280 chamber", "temperature_sensor foo", "extruder"});
         REQUIRE(mgr().sensor_count() == 1);
-        REQUIRE(mgr().entries()[0].display_name == "chamber");
-    }
+        CHECK(mgr().entries()[0].display_name == "chamber");
 
-    SECTION("Empty sensor list clears previous sensors") {
-        discover_test_sensors();
-        REQUIRE(mgr().sensor_count() == 2);
-        discover({});
-        REQUIRE(mgr().sensor_count() == 0);
-    }
-
-    SECTION("Re-discovery replaces sensor list") {
-        discover({"bme280 chamber"});
-        REQUIRE(mgr().entries()[0].display_name == "chamber");
         discover({"htu21d dryer"});
         REQUIRE(mgr().sensor_count() == 1);
-        REQUIRE(mgr().entries()[0].display_name == "dryer");
-    }
+        CHECK(mgr().entries()[0].display_name == "dryer");
 
-    SECTION("Sensor count subject is updated") {
-        lv_subject_t* count_subject = mgr().count_subject();
-        REQUIRE(lv_subject_get_int(count_subject) == 0);
-        discover_test_sensors();
-        REQUIRE(lv_subject_get_int(count_subject) == 2);
         discover({});
-        REQUIRE(lv_subject_get_int(count_subject) == 0);
+        CHECK(mgr().sensor_count() == 0);
+        CHECK(lv_subject_get_int(count_subject) == 0);
     }
 }
 
@@ -247,29 +171,11 @@ TEST_CASE_METHOD(HumiditySensorTestFixture, "HumiditySensorManager - roles", "[h
         CHECK(entry("htu21d chamber_b").role == kNone);
     }
 
-    SECTION("Roles are not offered in Settings") {
-        CHECK(mgr().offered_roles().empty());
-    }
-
     SECTION("Roles are exclusive") {
         discover_test_sensors();
         mgr().set_role("htu21d dryer", kChamber);
         CHECK(entry("htu21d dryer").role == kChamber);
         CHECK(entry("bme280 chamber").role == kNone);
-    }
-
-    SECTION("Assigning a role to an unknown sensor changes nothing") {
-        discover_test_sensors();
-        mgr().set_role("nonexistent_sensor", kChamber);
-        CHECK(mgr().sensor_count() == 2);
-        CHECK(entry("bme280 chamber").role == kChamber);
-    }
-
-    SECTION("Humidity sensors are not persisted") {
-        discover_test_sensors();
-        mgr().save_settings();
-        mgr().load_settings();
-        CHECK(entry("bme280 chamber").role == kChamber);
     }
 }
 

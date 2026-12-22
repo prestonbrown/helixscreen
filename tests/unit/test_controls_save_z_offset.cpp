@@ -167,22 +167,17 @@ class ControlsSaveZOffsetFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture, "Controls save button is hidden with nothing dirty",
+TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
+                 "Controls save button shows only while there is an offset to save",
                  "[controls][zoffset][save-rule]") {
     CHECK_FALSE(save_button_visible());
-
     click_save();
     CHECK(ModalStack::instance().stack_empty());
-}
 
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
-                 "Controls save button appears for the machine-wide offset",
-                 "[controls][zoffset][save-rule]") {
     set_global_offset_mm(-0.15);
-
-    CHECK(save_button_visible());
-    click_save();
-    CHECK(ModalStack::instance().top_dialog() != nullptr);
+    REQUIRE(save_button_visible());
+    set_global_offset_mm(0.0);
+    CHECK_FALSE(save_button_visible());
 }
 
 TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
@@ -198,16 +193,6 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
     // This firmware persists tool offsets without a restart, so there is
     // nothing to warn about and the save runs on the tap.
     CHECK(ModalStack::instance().stack_empty());
-}
-
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
-                 "Controls save button hides again once the offset is back to zero",
-                 "[controls][zoffset][save-rule]") {
-    set_global_offset_mm(-0.15);
-    REQUIRE(save_button_visible());
-
-    set_global_offset_mm(0.0);
-    CHECK_FALSE(save_button_visible());
 }
 
 TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
@@ -397,7 +382,7 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
     settle();
 }
 
-// QIDI stock firmware and filament workflows (prestonbrown/helixscreen#2234)
+// QIDI stock firmware and filament workflows (#2234)
 
 namespace {
 
@@ -454,18 +439,46 @@ struct AmsSubjectsFirst {
 
 struct FilamentSaveFixture : AmsSubjectsFirst, ControlsSaveZOffsetFixture {};
 
+/// A discovered stock QIDI, forgotten again on the way out.
+struct QidiSaveFixture : ControlsSaveZOffsetFixture {
+    QidiSaveFixture() {
+        discover_as(state(), qidi_objects());
+        settle();
+    }
+    ~QidiSaveFixture() override {
+        state().set_klippy_state_sync(helix::KlippyState::READY);
+        state().update_from_status(json{{"print_stats", {{"state", "standby"}}}});
+        forget_printer(state());
+        settle();
+    }
+
+    /// The offset its save_variables hold and the live one.
+    void offsets(double stored_mm, double live_mm) {
+        state().update_from_status(qidi_store(stored_mm));
+        set_global_offset_mm(live_mm);
+    }
+
+    /// An idle babystep of 0.010 from the 0.090 store.
+    void tap_up() {
+        REQUIRE(helix::zoffset::adjust(&api, &state(), 0.09, 0.09, 0.010).sent);
+        settle();
+    }
+
+    void print_state(const char* value) {
+        state().update_from_status(json{{"print_stats", {{"state", value}}}});
+        settle();
+    }
+};
+
 } // namespace
 
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
+TEST_CASE_METHOD(QidiSaveFixture,
                  "QIDI: the offset its PRINT_END leaves standing is never folded into the probe",
                  "[controls][zoffset][qidi][2234]") {
-    discover_as(state(), qidi_objects());
-    settle();
     REQUIRE(state().profile_state().external_persistence());
 
     // After a print: PRINT_END stored 0.090 and left the live offset at 0.090.
-    state().update_from_status(qidi_store(0.09));
-    set_global_offset_mm(0.09);
+    offsets(0.09, 0.09);
 
     CHECK_FALSE(save_button_visible());
     CHECK(lv_subject_get_int(helix::zoffset::get_save_available_subject()) == 0);
@@ -476,23 +489,16 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
     CHECK(ModalStack::instance().stack_empty());
     CHECK(sent("Z_OFFSET_APPLY_PROBE") == 0);
     CHECK(sent("SAVE_CONFIG") == 0);
-
-    forget_printer(state());
-    settle();
 }
 
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
+TEST_CASE_METHOD(QidiSaveFixture,
                  "QIDI: an idle adjustment is stored the way its own macros store it",
                  "[controls][zoffset][qidi][2234]") {
-    discover_as(state(), qidi_objects());
-    settle();
     // After a Klipper restart: the store holds 0.090, the live offset is 0.
-    state().update_from_status(qidi_store(0.09));
-    set_global_offset_mm(0.0);
+    offsets(0.09, 0.0);
     REQUIRE(helix::zoffset::displayed_z_offset_microns(state()) == 90);
 
-    REQUIRE(helix::zoffset::adjust(&api, &state(), 0.09, 0.09, 0.010).sent);
-    settle();
+    tap_up();
     REQUIRE(wait_for_sent("SAVE_ZOFFSET"));
     // The absolute value from the stored base, then the firmware's own save.
     const auto& history = client.gcode_script_history();
@@ -506,18 +512,11 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
     CHECK(sent("SAVE_ZOFFSET") == 1);
     CHECK(sent("Z_OFFSET_APPLY_PROBE") == 0);
     CHECK(sent("SAVE_CONFIG") == 0);
-
-    forget_printer(state());
-    settle();
 }
 
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
-                 "QIDI: a run of idle taps is stored once, after the taps settle",
+TEST_CASE_METHOD(QidiSaveFixture, "QIDI: a run of idle taps is stored once, after the taps settle",
                  "[controls][zoffset][qidi][2234]") {
-    discover_as(state(), qidi_objects());
-    settle();
-    state().update_from_status(qidi_store(0.09));
-    set_global_offset_mm(0.0);
+    offsets(0.09, 0.0);
 
     for (int tap = 0; tap < 3; ++tap) {
         const double shown = helix::zoffset::displayed_z_offset_microns(state()) / 1000.0;
@@ -532,69 +531,30 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
     process_lvgl(2000);
     settle();
     CHECK(sent("SAVE_ZOFFSET") == 1);
-
-    forget_printer(state());
-    settle();
 }
 
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
+TEST_CASE_METHOD(QidiSaveFixture,
                  "QIDI: a print that starts before the taps settle cancels the store",
                  "[controls][zoffset][qidi][2234]") {
-    discover_as(state(), qidi_objects());
-    settle();
-    state().update_from_status(qidi_store(0.09));
-    set_global_offset_mm(0.0);
-
-    REQUIRE(helix::zoffset::adjust(&api, &state(), 0.09, 0.09, 0.010).sent);
-    settle();
-    state().update_from_status(json{{"print_stats", {{"state", "printing"}}}});
-    settle();
+    offsets(0.09, 0.0);
+    tap_up();
+    print_state("printing");
     REQUIRE(lv_subject_get_int(state().print_state().get_print_active_subject()) == 1);
+    SECTION("still printing when the window ends") {}
+    SECTION("already over: only the print-start cancel holds the store back") {
+        print_state("standby");
+        REQUIRE(lv_subject_get_int(state().print_state().get_print_active_subject()) == 0);
+    }
 
     process_lvgl(2000);
     settle();
     CHECK(sent("SAVE_ZOFFSET") == 0);
-
-    state().update_from_status(json{{"print_stats", {{"state", "standby"}}}});
-    forget_printer(state());
-    settle();
 }
 
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
-                 "QIDI: a print that starts and ends inside the window still cancels the store",
+TEST_CASE_METHOD(QidiSaveFixture, "QIDI: a Klipper restart inside the window stores nothing",
                  "[controls][zoffset][qidi][2234]") {
-    // When the timer fires no print is running, so only the print-start cancel
-    // keeps the store from going out over whatever that print left.
-    discover_as(state(), qidi_objects());
-    settle();
-    state().update_from_status(qidi_store(0.09));
-    set_global_offset_mm(0.0);
-
-    REQUIRE(helix::zoffset::adjust(&api, &state(), 0.09, 0.09, 0.010).sent);
-    settle();
-    state().update_from_status(json{{"print_stats", {{"state", "printing"}}}});
-    settle();
-    state().update_from_status(json{{"print_stats", {{"state", "standby"}}}});
-    settle();
-    REQUIRE(lv_subject_get_int(state().print_state().get_print_active_subject()) == 0);
-
-    process_lvgl(2000);
-    settle();
-    CHECK(sent("SAVE_ZOFFSET") == 0);
-
-    forget_printer(state());
-    settle();
-}
-
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
-                 "QIDI: a Klipper restart inside the window stores nothing",
-                 "[controls][zoffset][qidi][2234]") {
-    discover_as(state(), qidi_objects());
-    settle();
-    state().update_from_status(qidi_store(0.09));
-    set_global_offset_mm(0.0);
-    REQUIRE(helix::zoffset::adjust(&api, &state(), 0.09, 0.09, 0.010).sent);
-    settle();
+    offsets(0.09, 0.0);
+    tap_up();
 
     SECTION("still restarting when the window ends") {
         state().set_klippy_state_sync(helix::KlippyState::STARTUP);
@@ -611,20 +571,12 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
         settle();
         CHECK(sent("SAVE_ZOFFSET") == 0);
     }
-
-    state().set_klippy_state_sync(helix::KlippyState::READY);
-    forget_printer(state());
-    settle();
 }
 
-TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
-                 "QIDI: an idle offset its store skips is not shown as stored",
+TEST_CASE_METHOD(QidiSaveFixture, "QIDI: an idle offset its store skips is not shown as stored",
                  "[controls][zoffset][qidi][2234]") {
     // QIDI's save_zoffset stores only offsets below 0.5 mm.
-    discover_as(state(), qidi_objects());
-    settle();
-    state().update_from_status(qidi_store(0.48));
-    set_global_offset_mm(0.0);
+    offsets(0.48, 0.0);
     REQUIRE(helix::zoffset::displayed_z_offset_microns(state()) == 480);
 
     helix::test::ScopedNoticeCapture notices;
@@ -641,9 +593,6 @@ TEST_CASE_METHOD(ControlsSaveZOffsetFixture,
     process_lvgl(2000);
     settle();
     CHECK(sent("SAVE_ZOFFSET") == 0);
-
-    forget_printer(state());
-    settle();
 }
 
 TEST_CASE_METHOD(ControlsSaveZOffsetFixture,

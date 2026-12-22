@@ -7,17 +7,9 @@
  *
  * Run with: ./build/bin/helix-tests "[exclude_object][printer_switch]"
  *
- * PrinterState is a Meyers singleton that outlives every printer switch, and
- * update_from_status() only refreshes exclude_object state when the incoming
- * payload actually carries an "exclude_object" object
- * (src/printer/printer_state.cpp:440). Switching to a printer that has no
- * [exclude_object] section therefore never overwrote the sets, and the previous
- * printer's object list stayed on screen indefinitely.
- *
- * PrinterState hangs excluded_objects_state_.clear_objects() off the PrinterCacheRegistry
- * invalidator that PrinterState already registers. These tests drive the real
- * invalidate_all() entry point rather than calling clear_objects() directly, so
- * unhooking the invalidator fails them.
+ * PrinterState outlives every printer switch, and a status frame refreshes exclude_object
+ * state only when it carries the object, so the switch itself clears it, through the
+ * PrinterCacheRegistry invalidator.
  */
 
 #include "../lvgl_ui_test_fixture.h"
@@ -46,32 +38,20 @@ void seed_two_objects(helix::PrinterExcludedObjectsState& eo) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "exclude_object state survives an unrelated status update",
-                 "[exclude_object][printer_switch]") {
-    auto* eo = &state().excluded_objects_state();
-    REQUIRE(eo != nullptr);
-    seed_two_objects(*eo);
-    REQUIRE(eo->get_defined_objects().size() == 2);
-
-    // The gate that made the bug possible, pinned deliberately: a payload with no
-    // "exclude_object" key leaves the sets untouched. This is correct on its own —
-    // Moonraker sends partial status updates constantly — which is exactly why the
-    // clearing has to be driven by the printer switch instead.
-    json status = {{"print_stats", {{"state", "printing"}}}};
-    state().update_from_status(status);
-
-    CHECK(eo->get_defined_objects().size() == 2);
-    CHECK(eo->get_excluded_objects().count("benchy") == 1);
-    CHECK(eo->get_current_object() == "cube");
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "switching printers clears every exclude_object field",
                  "[exclude_object][printer_switch]") {
     auto* eo = &state().excluded_objects_state();
-    REQUIRE(eo != nullptr);
     seed_two_objects(*eo);
     REQUIRE(eo->has_objects());
     REQUIRE(eo->get_object_geometry("benchy").has_value());
+    auto defined_version = [eo] {
+        return lv_subject_get_int(eo->get_defined_objects_version_subject());
+    };
+    auto excluded_version = [eo] {
+        return lv_subject_get_int(eo->get_excluded_objects_version_subject());
+    };
+    const int defined_before = defined_version();
+    const int excluded_before = excluded_version();
 
     // The real path PrinterSession::switch_printer() takes.
     helix::PrinterCacheRegistry::instance().invalidate_all();
@@ -80,44 +60,17 @@ TEST_CASE_METHOD(LVGLUITestFixture, "switching printers clears every exclude_obj
     CHECK(eo->get_excluded_objects().empty());
     CHECK(eo->get_current_object().empty());
     CHECK_FALSE(eo->has_objects());
-    // Geometry is a separate map from the name list; clearing one without the other
-    // would leave the map view able to draw a shape for an object nothing lists.
+    // Geometry is a separate map from the name list, and the map view draws from it.
     CHECK_FALSE(eo->get_object_geometry("benchy").has_value());
     CHECK_FALSE(eo->get_object_geometry("cube").has_value());
-}
+    // Without a version bump the map view keeps drawing the old objects.
+    CHECK(defined_version() > defined_before);
+    CHECK(excluded_version() > excluded_before);
 
-TEST_CASE_METHOD(LVGLUITestFixture, "switching printers notifies exclude_object observers",
-                 "[exclude_object][printer_switch]") {
-    auto* eo = &state().excluded_objects_state();
-    REQUIRE(eo != nullptr);
-    seed_two_objects(*eo);
-
-    // Without a version bump the sets empty out but the map view keeps drawing the
-    // old objects, which looks identical to the bug being fixed.
-    const int defined_before = lv_subject_get_int(eo->get_defined_objects_version_subject());
-    const int excluded_before = lv_subject_get_int(eo->get_excluded_objects_version_subject());
-
+    // A switch with nothing to clear wakes no observer.
+    const int defined_after = defined_version();
     helix::PrinterCacheRegistry::instance().invalidate_all();
-
-    CHECK(lv_subject_get_int(eo->get_defined_objects_version_subject()) > defined_before);
-    CHECK(lv_subject_get_int(eo->get_excluded_objects_version_subject()) > excluded_before);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "clearing exclude_object state is idempotent",
-                 "[exclude_object][printer_switch]") {
-    auto* eo = &state().excluded_objects_state();
-    REQUIRE(eo != nullptr);
-    REQUIRE(eo->get_defined_objects().empty());
-
-    // A switch between two printers that both lack [exclude_object] must not bump
-    // versions — the setters' change detection is what keeps this from waking every
-    // observer on an unrelated printer switch.
-    const int defined_before = lv_subject_get_int(eo->get_defined_objects_version_subject());
-
-    helix::PrinterCacheRegistry::instance().invalidate_all();
-
-    CHECK(eo->get_defined_objects().empty());
-    CHECK(lv_subject_get_int(eo->get_defined_objects_version_subject()) == defined_before);
+    CHECK(defined_version() == defined_after);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "an excluded-object set bumps its version only when it changes",

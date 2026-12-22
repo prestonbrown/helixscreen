@@ -51,9 +51,8 @@ KlippyStatus parse_klippy_status(const nlohmann::json& info);
  * through this interface see only the interface surface.
  *
  * MoonrakerAPIMock still inherits the concrete MoonrakerAPI, so it satisfies
- * this interface through the inheritance chain; drift protection
- * (test_interface_drift_moonraker_api.cpp) fails the build if the mock ever
- * stops implementing every pure virtual declared here.
+ * this interface through the inheritance chain. The mock is constructed in the
+ * app and the tests, so a pure virtual it does not implement fails the build.
  */
 class IMoonrakerAPI {
   public:

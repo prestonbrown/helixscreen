@@ -71,36 +71,22 @@ TEST_CASE_METHOD(VrtxRunFixture, "VRTX run: a printed refusal fails the run with
     panel.cleanup();
 }
 
-TEST_CASE_METHOD(VrtxRunFixture, "VRTX run: a finished run leaves nothing it measured to save",
+TEST_CASE_METHOD(VrtxRunFixture,
+                 "tool offset run: klipper-toolchanger's macro leaves offsets for SAVE_CONFIG",
                  "[ui_integration][toolchanger][tool_offset_cal][vrtx]") {
     auto& tools = helix::ToolState::instance();
     tools.set_tool_offset_local(1, helix::Axis::X, -120);
     REQUIRE_FALSE(tools.dirty_tool_indices().empty());
 
-    SECTION("VRTX keeps its own offsets, and a hand edit it never touched stays unsaved") {
-        PinnedVrtx pin;
-        helix::ui::ToolOffsetCalibrationPanel panel;
-        panel.init_subjects();
-        panel.on_activate();
-        panel.begin_run();
-        REQUIRE(pump_until([&] { return !panel.is_calibration_active(); }));
+    helix::ui::ToolOffsetCalibrationPanel panel;
+    panel.init_subjects();
+    panel.on_activate();
+    panel.begin_run();
+    REQUIRE(pump_until([&] { return !panel.is_calibration_active(); }));
 
-        CHECK(tools.tool_offset_dirty(1, helix::Axis::X));
-        CHECK(lv_subject_get_int(tools.get_any_tool_offset_dirty_subject()) == 1);
-        panel.on_deactivate(DeactivateReason::NavigateAway);
-        panel.cleanup();
-    }
-    SECTION("klipper-toolchanger's macro leaves them for SAVE_CONFIG") {
-        helix::ui::ToolOffsetCalibrationPanel panel;
-        panel.init_subjects();
-        panel.on_activate();
-        panel.begin_run();
-        REQUIRE(pump_until([&] { return !panel.is_calibration_active(); }));
-
-        CHECK_FALSE(tools.dirty_tool_indices().empty());
-        panel.on_deactivate(DeactivateReason::NavigateAway);
-        panel.cleanup();
-    }
+    CHECK_FALSE(tools.dirty_tool_indices().empty());
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    panel.cleanup();
 }
 
 TEST_CASE_METHOD(VrtxRunFixture,

@@ -23,7 +23,6 @@
  */
 
 #include "../../include/invalid_sample_tracker.h"
-#include "../test_helpers/sample_checks.h"
 
 #include <string>
 #include <vector>
@@ -63,182 +62,78 @@ std::vector<Emission> feed_invalid(InvalidSampleTracker& tracker, const std::str
 
 } // namespace
 
-// The bug itself: volume must not scale with sample count
-
-TEST_CASE("InvalidSampleTracker bounds log volume over a permanent bad run", "[1348][logging]") {
+TEST_CASE("InvalidSampleTracker backs off over a permanent bad run", "[1348][logging]") {
     InvalidSampleTracker tracker;
 
-    // One hour of 1 Hz samples from a thermistor that never recovers.
-    constexpr int64_t kSamples = 3600;
-    const auto emitted = feed_invalid(tracker, "extruder", kSamples);
-
-    // The whole point: not one line per sample.
-    CHECK(tracker.log_events() < kSamples / 100);
-    CHECK(static_cast<int64_t>(emitted.size()) == tracker.log_events());
-
-    // Backoff schedule from the public constants: the run opens at t=0, then
-    // heartbeats fire the first time a sample lands at or past the window,
-    // doubling from kFirstRepeatMs each time —
-    //   open  t=0
-    //   +60s  t=60      next window 120s
-    //   +120s t=180     next window 240s
-    //   +240s t=420     next window 480s
-    //   +480s t=900     next window 960s
-    //   +960s t=1860    next window capped-bound 1800s
-    //   (next would be t=3660, past the hour)
+    // One hour of 1 Hz samples: the run opens at t=0 and the heartbeat window doubles from 60 s.
+    const auto emitted = feed_invalid(tracker, "extruder", 3600);
+    const int64_t at_s[] = {0, 60, 180, 420, 900, 1860};
     REQUIRE(emitted.size() == 6);
-    CHECK(emitted[0].at_ms == 0);
-    CHECK(emitted[1].at_ms == 60 * kOneSecondMs);
-    CHECK(emitted[2].at_ms == 180 * kOneSecondMs);
-    CHECK(emitted[3].at_ms == 420 * kOneSecondMs);
-    CHECK(emitted[4].at_ms == 900 * kOneSecondMs);
-    CHECK(emitted[5].at_ms == 1860 * kOneSecondMs);
+    CHECK(tracker.log_events() == 6);
+    for (size_t i = 0; i < 6; ++i) {
+        CAPTURE(i);
+        CHECK(emitted[i].at_ms == at_s[i] * kOneSecondMs);
+    }
+    CHECK(emitted[0].report.what == InvalidSampleLog::Entered);
+    CHECK(emitted[0].report.dropped == 1);
+    CHECK(emitted[0].report.duration_ms == 0);
+    CHECK(emitted[1].report.what == InvalidSampleLog::StillInvalid);
+    CHECK(emitted[1].report.dropped == 61);
+    CHECK(emitted[1].report.duration_ms == 60 * kOneSecondMs);
+    CHECK(emitted[1].report.first_temp_deci == kOpenThermistorDeci);
+    CHECK(tracker.dropped_in_run("extruder") == 3600);
 
-    // Every sample is still counted even though almost none are logged.
-    CHECK(tracker.dropped_in_run("extruder") == kSamples);
-}
-
-TEST_CASE("InvalidSampleTracker keeps the heartbeat under the cap over a long run",
-          "[1348][logging]") {
-    InvalidSampleTracker tracker;
-
-    // The 7.7 hour uptime from the bundle in #1348.
-    constexpr int64_t kSamples = 27720;
-    const auto emitted = feed_invalid(tracker, "extruder5", kSamples);
-
-    // ~20 lines instead of ~27,720. Bound it generously so the assertion is
-    // about the growth rate, not the exact schedule (pinned above).
-    CHECK(tracker.log_events() > 5);
-    CHECK(tracker.log_events() < 30);
-
-    // Once the interval saturates, spacing must be exactly kMaxRepeatMs.
-    REQUIRE(emitted.size() >= 3);
-    const int64_t last_gap = emitted.back().at_ms - emitted[emitted.size() - 2].at_ms;
-    CHECK(last_gap == InvalidSampleTracker::kMaxRepeatMs);
-    for (size_t i = 1; i < emitted.size(); ++i) {
-        CHECK((emitted[i].at_ms - emitted[i - 1].at_ms) <= InvalidSampleTracker::kMaxRepeatMs);
+    // The 7.7 hour uptime of #1348: the interval saturates at kMaxRepeatMs.
+    InvalidSampleTracker days;
+    const auto long_run = feed_invalid(days, "extruder5", 27720);
+    CHECK(days.log_events() > 5);
+    CHECK(days.log_events() < 30);
+    REQUIRE(long_run.size() >= 3);
+    CHECK(long_run.back().at_ms - long_run[long_run.size() - 2].at_ms ==
+          InvalidSampleTracker::kMaxRepeatMs);
+    for (size_t i = 1; i < long_run.size(); ++i) {
+        CHECK(long_run[i].at_ms - long_run[i - 1].at_ms <= InvalidSampleTracker::kMaxRepeatMs);
     }
 }
 
-// Diagnostic content: the bounded lines must still say what went wrong
-
-TEST_CASE("InvalidSampleTracker reports the opening transition with the offending value",
-          "[1348][logging]") {
+TEST_CASE("InvalidSampleTracker reports both ends of each key's runs", "[1348][logging]") {
     InvalidSampleTracker tracker;
+    CHECK_FALSE(tracker.record("healthy", true, kSaneDeci, 0).loggable());
+    CHECK(tracker.log_events() == 0);
+    CHECK_FALSE(tracker.in_run("healthy"));
 
     const InvalidSampleReport first = tracker.record("heater_bed", false, -640, 5000);
     CHECK(first.what == InvalidSampleLog::Entered);
-    CHECK(first.loggable());
-    CHECK(first.dropped == 1);
-    CHECK(first.duration_ms == 0);
     CHECK(first.first_temp_deci == -640);
+    CHECK_FALSE(tracker.record("heater_bed", false, -641, 6000).loggable());
 
-    // The very next sample is silent.
-    const InvalidSampleReport second = tracker.record("heater_bed", false, -641, 6000);
-    CHECK(second.what == InvalidSampleLog::Nothing);
-    CHECK_FALSE(second.loggable());
-    CHECK(tracker.log_events() == 1);
-}
-
-TEST_CASE("InvalidSampleTracker heartbeat carries the running drop count and age",
-          "[1348][logging]") {
-    InvalidSampleTracker tracker;
-
-    feed_invalid(tracker, "extruder", 60); // t = 0..59s, opens the run
-    CHECK(tracker.log_events() == 1);
-
-    const InvalidSampleReport beat = tracker.record("extruder", false, -700, 60 * kOneSecondMs);
-    REQUIRE(beat.what == InvalidSampleLog::StillInvalid);
-    CHECK(beat.dropped == 61);
-    CHECK(beat.duration_ms == 60 * kOneSecondMs);
-    CHECK(beat.first_temp_deci == kOpenThermistorDeci);
-}
-
-TEST_CASE("InvalidSampleTracker reports the transition back to valid", "[1348][logging]") {
-    InvalidSampleTracker tracker;
-
-    feed_invalid(tracker, "extruder2", 300); // t = 0..299s
-    const int64_t events_during_run = tracker.log_events();
-    REQUIRE(tracker.in_run("extruder2"));
-
+    feed_invalid(tracker, "extruder2", 300);
+    const int64_t events = tracker.log_events();
     const InvalidSampleReport recovered =
         tracker.record("extruder2", true, kSaneDeci, 300 * kOneSecondMs);
-
     REQUIRE(recovered.what == InvalidSampleLog::Recovered);
-    CHECK(recovered.loggable());
     CHECK(recovered.dropped == 300);
     CHECK(recovered.duration_ms == 300 * kOneSecondMs);
     CHECK(recovered.first_temp_deci == kOpenThermistorDeci);
     CHECK(recovered.last_temp_deci == kOpenThermistorDeci);
-    CHECK(tracker.log_events() == events_during_run + 1);
+    CHECK(tracker.log_events() == events + 1);
 
-    // Run is closed: the key is forgotten, and healthy samples stay silent.
+    // Recovery closes only its own key's run, and healthy samples stay silent.
     CHECK_FALSE(tracker.in_run("extruder2"));
     CHECK(tracker.dropped_in_run("extruder2") == 0);
     CHECK_FALSE(tracker.record("extruder2", true, kSaneDeci, 301 * kOneSecondMs).loggable());
-    CHECK(tracker.log_events() == events_during_run + 1);
-}
+    CHECK(tracker.in_run("heater_bed"));
+    CHECK(tracker.dropped_in_run("heater_bed") == 2);
 
-TEST_CASE("InvalidSampleTracker treats a second bad run as a fresh transition", "[1348][logging]") {
-    InvalidSampleTracker tracker;
-
-    feed_invalid(tracker, "extruder", 5);
-    tracker.record("extruder", true, kSaneDeci, 5 * kOneSecondMs);
-
-    // A new run must announce itself immediately rather than inheriting the
-    // previous run's backoff window (otherwise a flapping sensor goes silent).
-    const InvalidSampleReport again = tracker.record("extruder", false, -900, 6 * kOneSecondMs);
+    // A second bad run announces itself at once, not after the last run's backoff window.
+    const InvalidSampleReport again = tracker.record("extruder2", false, -900, 302 * kOneSecondMs);
     CHECK(again.what == InvalidSampleLog::Entered);
     CHECK(again.dropped == 1);
     CHECK(again.first_temp_deci == -900);
     CHECK(again.duration_ms == 0);
-}
 
-// Isolation and edges
-
-TEST_CASE("InvalidSampleTracker tracks each key independently", "[1348][logging]") {
-    InvalidSampleTracker tracker;
-
-    // Six tools, all open - the machine from the bundle.
-    const std::vector<std::string> tools = {"extruder",  "extruder1", "extruder2",
-                                            "extruder3", "extruder4", "extruder5"};
-    // 50 samples at 1 Hz stays inside the first backoff window, so each key
-    // should account for exactly one line: its own opening transition.
-    for (const auto& tool : tools) {
-        feed_invalid(tracker, tool, 50);
-    }
-
-    CHECK(tracker.log_events() == static_cast<int64_t>(tools.size()));
-    for (const auto& tool : tools) {
-        CHECK(tracker.dropped_in_run(tool) == 50);
-    }
-
-    // Recovering one tool must not disturb the others' runs.
-    tracker.record("extruder3", true, kSaneDeci, 50 * kOneSecondMs);
-    CHECK_FALSE(tracker.in_run("extruder3"));
-    CHECK(tracker.in_run("extruder"));
-    CHECK(tracker.dropped_in_run("extruder5") == 50);
-}
-
-TEST_CASE("InvalidSampleTracker stays silent for a key that is never invalid", "[1348][logging]") {
-    InvalidSampleTracker tracker;
-
-    helix::test::SampleChecks samples;
-    for (int64_t i = 0; i < 1000; ++i) {
-        SAMPLE_CHECK_FALSE(
-            samples, tracker.record("extruder", true, kSaneDeci, i * kOneSecondMs).loggable(), i);
-    }
-    samples.done(1000);
-    CHECK(tracker.log_events() == 0);
-    CHECK_FALSE(tracker.in_run("extruder"));
-}
-
-TEST_CASE("InvalidSampleTracker clamps a backwards clock step to zero age", "[1348][logging]") {
-    InvalidSampleTracker tracker;
-
-    tracker.record("extruder", false, kOpenThermistorDeci, 10'000'000);
-    // NTP steps the wall clock backwards mid-run; age must not go negative.
-    const InvalidSampleReport recovered = tracker.record("extruder", true, kSaneDeci, 9'000'000);
-    REQUIRE(recovered.what == InvalidSampleLog::Recovered);
-    CHECK(recovered.duration_ms == 0);
+    // The wall clock stepping backwards mid-run reads as zero age.
+    const InvalidSampleReport stepped = tracker.record("extruder2", true, kSaneDeci, 0);
+    REQUIRE(stepped.what == InvalidSampleLog::Recovered);
+    CHECK(stepped.duration_ms == 0);
 }

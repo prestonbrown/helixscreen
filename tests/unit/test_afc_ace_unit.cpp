@@ -108,17 +108,23 @@ TEST_CASE("ACE dryer status words: AFC's idle words are not a cycle", "[afc][afc
     CHECK(afc::ace_dryer_running("heater_err"));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: its lanes' load sensors stand at the hub",
-                 "[afc][afc_ace][ams][sensor_bound]") {
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "AFC ACE unit: its lanes' load sensors stand at the hub and keep their strand",
+                 "[afc][afc_ace][ams][sensor_bound][pull_out]") {
     helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
     AfcAceHelper& afc = *reg;
     afc.feed(ace_and_turtle(nlohmann::json::object()));
-    REQUIRE(afc.get_system_info().units.size() == 2);
-    // The ACE's four lanes read `load` staged at the hub; the Box Turtle's at its own switch.
+    const AmsSystemInfo info = afc.get_system_info();
+    REQUIRE(info.units.size() == 2);
+    // The ACE's four lanes read `load` staged at the hub, and its spring-loaded feeders keep a
+    // LANE_UNLOADed strand; a Box Turtle reads at its own switch and winds the strand off.
     for (int i = 0; i < 8; ++i) {
         CAPTURE(i);
         CHECK(afc.slot_has_load_sensor(i));
         CHECK(afc.load_sensor_at_hub(i) == (i < 4));
+        const AmsUnit* unit = info.unit_for_slot(i);
+        REQUIRE(unit != nullptr);
+        CHECK(unit->unload_leaves_strand_gripped == (i < 4));
     }
     CHECK_FALSE(afc.load_sensor_at_hub(8));
     // Asked through the capability, as the path asks it.
@@ -164,83 +170,58 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: the dryer and climate reach the
     CHECK(afc.unit(0).environment.has_value());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: no ace_dryer, no dryer", "[afc][afc_ace][ams]") {
-    helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
-    AfcAceHelper& afc = *reg;
-    afc.feed(ace_and_turtle(nlohmann::json::object()));
-
-    CHECK_FALSE(helix::dryer_info(afc, 0).supported);
-    CHECK_FALSE(afc.start_drying(50.0f, 60, -1, 0).success());
-    CHECK(afc.gcodes.empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: start and stop name the unit",
-                 "[afc][afc_ace][ams]") {
-    helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
-    AfcAceHelper& afc = *reg;
-    afc.feed(ace_and_turtle({{"ace_dryer", "stop"}, {"ace_temp", 25.0}}));
-
-    REQUIRE(afc.start_drying(50.0f, 240, -1, 0).success());
-    REQUIRE(afc.stop_drying(0).success());
-    REQUIRE(afc.gcodes.size() == 2);
-    CHECK(afc.gcodes[0] == "AFC_ACE_DRY UNIT=Ace_1 TEMP=50 DURATION=240");
-    CHECK(afc.gcodes[1] == "AFC_ACE_DRY_STOP UNIT=Ace_1");
-
-    SECTION("out of the ACE Pro's range is refused before anything is sent") {
-        afc.gcodes.clear();
-        CHECK_FALSE(afc.start_drying(80.0f, 240, -1, 0).success());
-        CHECK(afc.gcodes.empty());
-    }
-    SECTION("the Box Turtle has no dryer to start") {
-        afc.gcodes.clear();
-        CHECK_FALSE(afc.start_drying(50.0f, 240, -1, 1).success());
-        CHECK(afc.gcodes.empty());
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: start_drying refuses outside the ACE Pro's range",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "AFC ACE unit: dryer commands name the unit, within the ACE Pro's range",
                  "[afc][afc_ace][ams][dryer_request]") {
-    helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
-    AfcAceHelper& afc = *reg;
-    afc.feed(ace_and_turtle({{"ace_dryer", "stop"}, {"ace_temp", 25.0}}));
-
     constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
     constexpr float kInf = std::numeric_limits<float>::infinity();
-    struct Request {
+    struct Row {
+        bool has_dryer; ///< the ACE publishes ace_dryer
+        int unit;       ///< 1 is the Box Turtle
         float temp_c;
         int duration_min;
-        const char* sent; // nullptr = refused, nothing sent
+        const char* sent; ///< nullptr: refused, nothing sent
     };
-    const Request rows[] = {
-        {35.0f, 1, "AFC_ACE_DRY UNIT=Ace_1 TEMP=35 DURATION=1"},
-        {55.0f, 720, "AFC_ACE_DRY UNIT=Ace_1 TEMP=55 DURATION=720"},
-        {45.9f, 240, "AFC_ACE_DRY UNIT=Ace_1 TEMP=45 DURATION=240"},
-        {34.9f, 60, nullptr},
-        {55.1f, 60, nullptr},
-        {kNaN, 60, nullptr},
-        {kInf, 60, nullptr},
-        {-kInf, 60, nullptr},
-        {45.0f, 0, nullptr},
-        {45.0f, -1, nullptr},
-        {45.0f, 721, nullptr},
+    const Row rows[] = {
+        {true, 0, 50.0f, 240, "AFC_ACE_DRY UNIT=Ace_1 TEMP=50 DURATION=240"},
+        {true, 0, 35.0f, 1, "AFC_ACE_DRY UNIT=Ace_1 TEMP=35 DURATION=1"},
+        {true, 0, 55.0f, 720, "AFC_ACE_DRY UNIT=Ace_1 TEMP=55 DURATION=720"},
+        {true, 0, 45.9f, 240, "AFC_ACE_DRY UNIT=Ace_1 TEMP=45 DURATION=240"},
+        {true, 0, 34.9f, 60, nullptr},
+        {true, 0, 55.1f, 60, nullptr},
+        {true, 0, 80.0f, 240, nullptr},
+        {true, 0, kNaN, 60, nullptr},
+        {true, 0, kInf, 60, nullptr},
+        {true, 0, -kInf, 60, nullptr},
+        {true, 0, 45.0f, 0, nullptr},
+        {true, 0, 45.0f, -1, nullptr},
+        {true, 0, 45.0f, 721, nullptr},
+        {true, 1, 50.0f, 240, nullptr},
+        {false, 0, 50.0f, 60, nullptr},
     };
-    std::string mismatches;
-    for (const Request& row : rows) {
-        afc.gcodes.clear();
-        const AmsError err = afc.start_drying(row.temp_c, row.duration_min, -1, 0);
-        const bool as_expected =
-            row.sent ? (err.success() && afc.gcodes == std::vector<std::string>{row.sent})
-                     : (!err.success() && afc.gcodes.empty());
-        if (!as_expected) {
-            mismatches += std::to_string(row.temp_c) + "C " + std::to_string(row.duration_min) +
-                          "min: " + (err.success() ? "accepted" : "refused") + ", " +
-                          std::to_string(afc.gcodes.size()) + " sent\n";
+    for (const Row& row : rows) {
+        CAPTURE(row.has_dryer, row.unit, row.temp_c, row.duration_min);
+        helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
+        AfcAceHelper& afc = *reg;
+        nlohmann::json fields = nlohmann::json::object();
+        if (row.has_dryer) {
+            fields = {{"ace_dryer", "stop"}, {"ace_temp", 25.0}};
         }
+        afc.feed(ace_and_turtle(fields));
+        CHECK(helix::dryer_info(afc, 0).supported == row.has_dryer);
+
+        const AmsError err = afc.start_drying(row.temp_c, row.duration_min, -1, row.unit);
+        CHECK(err.success() == (row.sent != nullptr));
+        CHECK(afc.gcodes ==
+              (row.sent ? std::vector<std::string>{row.sent} : std::vector<std::string>{}));
     }
-    INFO(mismatches);
-    CHECK(mismatches.empty());
-    const AmsError cold = afc.start_drying(34.9f, 60, -1, 0);
-    CHECK(cold.suggestion == "Set temperature between 35°C and 55°C");
+
+    helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
+    AfcAceHelper& afc = *reg;
+    afc.feed(ace_and_turtle({{"ace_dryer", "stop"}, {"ace_temp", 25.0}}));
+    CHECK(afc.start_drying(34.9f, 60, -1, 0).suggestion == "Set temperature between 35°C and 55°C");
+    REQUIRE(afc.stop_drying(0).success());
+    CHECK(afc.gcodes == std::vector<std::string>{"AFC_ACE_DRY_STOP UNIT=Ace_1"});
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: the subscription carries the climate",
@@ -291,47 +272,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: the subscription carries the cl
     const auto zones = afc.get_environment_zones(-1);
     REQUIRE(zones.size() == 1);
     CHECK(zones[0].label == "Ace2 1");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE mock: its dryer reads as the firmware's would",
-                 "[afc][afc_ace][ams]") {
-    // HELIX_MOCK_AMS=afc_ace starts mid cycle, 205 of 240 minutes left
-    // (MOCK_ENVIRONMENT_VARIABLES.md); the backend must read the same.
-    ScopedEnv mock_ams{"HELIX_MOCK_AMS", "afc_ace"};
-    MoonrakerClientMock mock;
-    nlohmann::json status;
-    mock.send_jsonrpc("printer.objects.query",
-                      {{"objects", {{"AFC", nullptr}, {"AFC_ACE Ace_1", nullptr}}}},
-                      [&status](const nlohmann::json& reply) {
-                          if (const auto* s = json_util::find_path(reply, "result", "status"))
-                              status = *s;
-                      });
-    REQUIRE(status.contains("AFC_ACE Ace_1"));
-
-    helix::test::RegisteredBackend<AfcAceHelper> reg{
-        std::vector<std::string>{"lane1", "lane2", "lane3", "lane4"}};
-    AfcAceHelper& afc = *reg;
-    afc.feed(status);
-    const DryerInfo dryer = helix::dryer_info(afc, 0);
-    REQUIRE(dryer.supported);
-    CHECK(dryer.active);
-    CHECK(dryer.duration_min == 240);
-    CHECK(dryer.remaining_min == 205);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: an unload leaves its strand gripped",
-                 "[afc][afc_ace][ams][pull_out]") {
-    helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
-    AfcAceHelper& afc = *reg;
-    afc.feed(ace_and_turtle(nlohmann::json::object()));
-    const AmsSystemInfo info = afc.get_system_info();
-    REQUIRE(info.units.size() == 2);
-    // The ACE's spring-loaded feeders keep a LANE_UNLOADed strand; a Box Turtle's lane
-    // motor winds it off.
-    for (int i = 0; i < 8; ++i) {
-        CAPTURE(i);
-        const AmsUnit* unit = info.unit_for_slot(i);
-        REQUIRE(unit != nullptr);
-        CHECK(unit->unload_leaves_strand_gripped == (i < 4));
-    }
 }

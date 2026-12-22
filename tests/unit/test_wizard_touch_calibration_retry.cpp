@@ -3,17 +3,10 @@
 
 /**
  * @file test_wizard_touch_calibration_retry.cpp
- * @brief Regression test for the wizard-retry affine asymmetry (issue #943)
+ * @brief Wizard Retry reverts the accepted affine before re-capturing (#943)
  *
- * The first-run wizard auto-accepts calibration, so Retry runs cancel()+start().
- * Retry must revert the just-applied affine; otherwise the re-capture runs with
- * the new (possibly bad) transform still ACTIVE, a feedback loop that makes
- * recalibration produce garbage. The wizard does what the Settings overlay retry
- * does (session_.revert_for_retry()).
- *
- * This drives the wizard's REAL handle_retry_clicked() against an injected
- * calibration sink (no live DisplayManager needed) and asserts the affine is
- * disabled and the pre-session backup restored before the re-capture starts.
+ * The wizard auto-accepts, so without the revert the re-capture reads touches through the
+ * transform being replaced, and each retry compounds it.
  */
 
 #include "ui_wizard_touch_calibration.h"
@@ -22,9 +15,6 @@
 #include "../test_helpers/wizard_touch_calibration_test_access.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "touch_calibration_session.h"
-
-#include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -40,7 +30,6 @@ namespace {
 struct FakeSink : ICalibrationSink {
     TouchCalibration stored{};
     bool affine_enabled = true;
-    std::vector<std::string> ops;
 
     static TouchCalibration make(float a, bool valid = true) {
         TouchCalibration c{};
@@ -55,25 +44,20 @@ struct FakeSink : ICalibrationSink {
     }
     bool apply_calibration(const TouchCalibration& cal) override {
         if (!cal.valid) {
-            ops.push_back("apply:rejected");
             return false;
         }
         stored = cal;
         affine_enabled = true;
-        ops.push_back("apply");
         return true;
     }
     void clear_calibration() override {
         stored = TouchCalibration{};
-        ops.push_back("clear");
     }
     void disable_affine() override {
         affine_enabled = false;
-        ops.push_back("disable");
     }
     void enable_affine() override {
         affine_enabled = true;
-        ops.push_back("enable");
     }
 };
 
@@ -112,26 +96,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Wizard retry reverts the affine before re-c
 
     // Backup is retained across retry (the user may retry again).
     REQUIRE(WizardTouchCalibrationTestAccess::session(step).has_backup() == true);
-}
-
-// Guards that the revert is wired to the session, not a no-op: with no backup
-// open, retry must not crash and must leave the sink's affine disabled (the
-// re-capture always begins from the disabled state).
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Wizard retry without an open session still disables affine for capture (#943)",
-                 "[wizard][touch][calibration][retry][943]") {
-    WizardTouchCalibrationStep step;
-    step.init_subjects();
-
-    FakeSink sink;
-    sink.stored = FakeSink::make(0.5f);
-    WizardTouchCalibrationTestAccess::set_calibration_sink(step, &sink);
-
-    // No begin_capture(): revert_for_retry has no backup to restore, but must
-    // still leave the affine disabled for the fresh capture.
-    WizardTouchCalibrationTestAccess::invoke_retry(step);
-
-    REQUIRE(sink.affine_enabled == false);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

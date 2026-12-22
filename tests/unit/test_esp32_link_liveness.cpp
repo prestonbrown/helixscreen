@@ -6,11 +6,6 @@
 //                 is production firmware code; this gate only scans include/ and src/, so
 //                 a firmware/ include reads to it as no include at all.
 
-/**
- * @file test_esp32_link_liveness.cpp
- * @brief When the K-Touch client treats its WebSocket link as dead.
- */
-
 #include "firmware/helixscreen-esp32/components/helixnet/link_liveness.h"
 
 #include "../catch_amalgamated.hpp"
@@ -22,21 +17,23 @@ constexpr int64_t S = 1000 * 1000;
 constexpr int64_t kBound = 30 * S;
 } // namespace
 
-TEST_CASE("Link liveness: frames flowing keep a link alive while PONGs are late",
+TEST_CASE("Link liveness: dead only with no PONG and no frame past the bound",
           "[esp32][transport]") {
-    // A weak link delays PONGs while status frames keep arriving.
-    CHECK_FALSE(link_dead(100 * S, 60 * S, 95 * S, kBound));
-    CHECK_FALSE(link_dead(100 * S, 60 * S, 92 * S, kBound));
-}
-
-TEST_CASE("Link liveness: no PONG and no frame past the bound is dead", "[esp32][transport]") {
-    CHECK(link_dead(100 * S, 60 * S, 65 * S, kBound));
-}
-
-TEST_CASE("Link liveness: a recent PONG keeps a silent link alive", "[esp32][transport]") {
-    CHECK_FALSE(link_dead(100 * S, 90 * S, 40 * S, kBound));
-}
-
-TEST_CASE("Link liveness: nothing is dead before the first connect", "[esp32][transport]") {
-    CHECK_FALSE(link_dead(100 * S, 0, 0, kBound));
+    struct Row {
+        const char* name;
+        int64_t last_pong;
+        int64_t last_frame;
+        bool dead;
+    };
+    // At 100 s, with a 30 s bound.
+    const Row rows[] = {
+        {"frames flow while PONGs are late", 60 * S, 95 * S, false},
+        {"neither", 60 * S, 65 * S, true},
+        {"recent PONG on a silent link", 90 * S, 40 * S, false},
+        {"before the first connect", 0, 0, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(link_dead(100 * S, row.last_pong, row.last_frame, kBound) == row.dead);
+    }
 }

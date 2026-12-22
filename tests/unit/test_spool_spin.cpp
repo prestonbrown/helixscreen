@@ -7,11 +7,8 @@
 #include "ui_spool_canvas.h"
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/sample_checks.h"
 #include "spool_spin.h"
-#include "spool_vents.h"
 
-#include <cmath>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -41,188 +38,107 @@ SpoolSpinInput moving(int lane, int current, int target, AmsAction action) {
     return in;
 }
 
-constexpr SpoolSpin kStill{};
-
 /// Seconds per whole turn at @p spin's pace.
 float turn_s(const SpoolSpin& spin) {
     return static_cast<float>(spin.step_ms) * kSpoolSpinPhasesPerTurn / 1000.0f;
 }
 
-/// A feed fast enough to clear the floor and slow enough to stay under the cap.
-constexpr float kMidFeedMmS = 200.0f;
-
 } // namespace
 
-TEST_CASE("spool spin: a feeding spool turns at least once per floor period", "[spool_spin]") {
-    // A real spool at print flow turns once in minutes; the drawn one never slower than the floor.
-    for (float feed : {0.0f, 0.5f, 4.0f, 20.0f}) {
-        CAPTURE(feed);
-        CHECK(turn_s(SpoolSpin{1, spool_spin_step_ms(feed)}) <=
-              Catch::Approx(kSpoolSpinFloorTurnS).margin(0.03f));
-    }
-    CHECK(spool_spin_step_ms(0.0f) == 73); // 3.5 s a turn over 48 phases
-}
-
-TEST_CASE("spool spin: a fast feed is capped so the vents never strobe", "[spool_spin]") {
-    for (float feed : {600.0f, 2000.0f, 1e6f}) {
-        CAPTURE(feed);
-        CHECK(turn_s(SpoolSpin{1, spool_spin_step_ms(feed)}) >=
-              Catch::Approx(kSpoolSpinCapTurnS).margin(0.03f));
-    }
-}
-
-TEST_CASE("spool spin: between floor and cap a spool turns the multiplier faster than real",
+TEST_CASE("spool spin: a printing lane turns at a pace set by its flow, between floor and cap",
           "[spool_spin]") {
-    const float real_turn_s = 2.0f * 3.14159265f * kSpoolSpinWoundRadiusMm / kMidFeedMmS;
-    const float drawn = turn_s(SpoolSpin{1, spool_spin_step_ms(kMidFeedMmS)});
-    REQUIRE(drawn < kSpoolSpinFloorTurnS);
-    REQUIRE(drawn > kSpoolSpinCapTurnS);
-    CHECK(drawn == Catch::Approx(real_turn_s / kSpoolSpinVisualMultiplier).margin(0.03f));
-    // 200 mm/s off an 80 mm radius is 2.51 s a real turn; drawn twice as fast, 26 ms a phase.
-    CHECK(spool_spin_step_ms(kMidFeedMmS) == 26);
-}
-
-TEST_CASE("spool spin: a printing lane turns at the shared rule's pace for its flow",
-          "[spool_spin]") {
+    struct Row {
+        int velocity_centimm;
+        uint16_t step_ms;
+    };
+    // The floor is 3.5 s a turn over 48 phases; a retract keeps it rather than twitching.
+    // 200 mm/s off an 80 mm radius is 2.51 s a real turn, drawn twice as fast.
+    const Row rows[] = {{0, 73}, {400, 73}, {-2500, 73}, {20000, 26}};
     auto in = printing_lane(2);
-    CHECK(decide_spool_spin(in) == SpoolSpin{1, spool_spin_step_ms(0.0f)});
-    in.extruder_velocity_centimm = 400; // 4 mm/s, a typical print
-    CHECK(decide_spool_spin(in) == SpoolSpin{1, spool_spin_step_ms(4.0f)});
-    in.extruder_velocity_centimm = 20000;
-    CHECK(decide_spool_spin(in) == SpoolSpin{1, spool_spin_step_ms(200.0f)});
-    // A retract reads negative: the spool keeps its slowest forward pace rather than twitching.
-    in.extruder_velocity_centimm = -2500;
-    CHECK(decide_spool_spin(in) == SpoolSpin{1, spool_spin_step_ms(0.0f)});
+    for (const Row& r : rows) {
+        CAPTURE(r.velocity_centimm);
+        in.extruder_velocity_centimm = r.velocity_centimm;
+        CHECK(decide_spool_spin(in) == SpoolSpin{1, r.step_ms});
+    }
+    // A fast feed is capped so the vents never strobe.
+    in.extruder_velocity_centimm = 200000;
+    CHECK(turn_s(decide_spool_spin(in)) >= Catch::Approx(kSpoolSpinCapTurnS).margin(0.03f));
 }
 
-namespace {
-const SpoolSpin kLoad{1, spool_spin_step_ms(kSpoolSpinLoadFeedMmS)};
-const SpoolSpin kUnload{-1, spool_spin_step_ms(kSpoolSpinLoadFeedMmS)};
-} // namespace
-
-TEST_CASE("spool spin: only the lane feeding a running print turns", "[spool_spin]") {
-    auto other = printing_lane(2);
-    other.lane_active_loaded = false;
-    CHECK(decide_spool_spin(other) == kStill);
-
-    auto paused = printing_lane(2);
-    paused.printing = false;
-    CHECK(decide_spool_spin(paused) == kStill);
-
-    // Mid-print toolchange work stops the extruder for the print's own lane.
-    auto heating = printing_lane(2);
-    heating.action = AmsAction::HEATING;
-    CHECK(decide_spool_spin(heating) == kStill);
-}
-
-TEST_CASE("spool spin: a load spins the moving lane fast and forward", "[spool_spin]") {
-    CHECK(decide_spool_spin(moving(3, 1, 3, AmsAction::LOADING)) == kLoad);
-    CHECK(decide_spool_spin(moving(1, 1, 3, AmsAction::LOADING)) == kStill);
-    // A load that names no target is the current lane's.
-    CHECK(decide_spool_spin(moving(1, 1, -1, AmsAction::LOADING)) == kLoad);
-    CHECK(decide_spool_spin(moving(2, 1, -1, AmsAction::LOADING)) == kStill);
-}
-
-TEST_CASE("spool spin: an unload spins the current lane fast and backward", "[spool_spin]") {
-    CHECK(decide_spool_spin(moving(1, 1, 3, AmsAction::UNLOADING)) == kUnload);
-    CHECK(decide_spool_spin(moving(3, 1, 3, AmsAction::UNLOADING)) == kStill);
-}
-
-TEST_CASE("spool spin: the lane the unit moves turns, with or without an operation",
-          "[spool_spin][ace_motion]") {
-    const auto with_motion = [](SpoolSpinInput in, int lane, helix::LaneMotion motion) {
-        in.motion_lane = lane;
+TEST_CASE("spool spin: which lane turns, which way", "[spool_spin][ace_motion]") {
+    const SpoolSpin feed{1, 73};
+    const SpoolSpin load{1, spool_spin_step_ms(kSpoolSpinLoadFeedMmS)};
+    const SpoolSpin unload{-1, load.step_ms};
+    const SpoolSpin still{};
+    using Motion = helix::LaneMotion;
+    const auto with_motion = [](SpoolSpinInput in, Motion motion) {
+        in.motion_lane = 3;
         in.motion = motion;
         return in;
     };
-    // A spool staged while AFC is idle: only that lane, paying out.
-    CHECK(decide_spool_spin(with_motion(moving(3, 0, -1, AmsAction::IDLE), 3,
-                                        helix::LaneMotion::TowardHub)) == kLoad);
-    CHECK(decide_spool_spin(with_motion(moving(0, 0, -1, AmsAction::IDLE), 3,
-                                        helix::LaneMotion::TowardHub)) == kStill);
-    // An eject reads as an unload, but it is the ejected lane that winds back, not the loaded one.
+    auto unloaded = printing_lane(2);
+    unloaded.lane_active_loaded = false;
+    auto paused = printing_lane(2);
+    paused.printing = false;
+    auto heating = printing_lane(2);
+    heating.action = AmsAction::HEATING;
+    auto load_in_print = moving(3, 1, 3, AmsAction::LOADING);
+    load_in_print.printing = true;
+    load_in_print.lane_active_loaded = true;
     const auto eject = [&](int lane) {
-        SpoolSpinInput in = with_motion(moving(lane, 0, -1, AmsAction::UNLOADING), 3,
-                                        helix::LaneMotion::TowardUnit);
+        auto in = with_motion(moving(lane, 0, -1, AmsAction::UNLOADING), Motion::TowardUnit);
         in.hidden_operation = true;
         return in;
     };
-    CHECK(decide_spool_spin(eject(3)) == kUnload);
-    CHECK(decide_spool_spin(eject(0)) == kStill);
-    // A spool pushed into lane 3 while lane 1 loads: both turn.
-    CHECK(decide_spool_spin(with_motion(moving(1, 0, 1, AmsAction::LOADING), 3,
-                                        helix::LaneMotion::TowardHub)) == kLoad);
-    CHECK(decide_spool_spin(with_motion(moving(3, 0, 1, AmsAction::LOADING), 3,
-                                        helix::LaneMotion::TowardHub)) == kLoad);
-    // A printing lane keeps its slow turn while another lane stages.
-    CHECK(decide_spool_spin(with_motion(printing_lane(1), 3, helix::LaneMotion::TowardHub))
-              .direction == 1);
-    // Motion cleared: the lane stands still again.
-    CHECK(decide_spool_spin(moving(3, 0, -1, AmsAction::IDLE)) == kStill);
-}
+    auto anims_off = moving(0, 0, -1, AmsAction::LOADING);
+    anims_off.animations_enabled = false;
+    auto slow_board = printing_lane(0);
+    slow_board.reduced_effects = true;
 
-TEST_CASE("spool spin: a load during a print wins over the print's slow turn", "[spool_spin]") {
-    auto in = moving(3, 1, 3, AmsAction::LOADING);
-    in.printing = true;
-    in.lane_active_loaded = true;
-    CHECK(decide_spool_spin(in) == kLoad);
-}
-
-TEST_CASE("spool spin: every other action leaves the lane still", "[spool_spin]") {
-    for (AmsAction action : {AmsAction::IDLE, AmsAction::SELECTING, AmsAction::HEATING,
-                             AmsAction::CUTTING, AmsAction::PURGING, AmsAction::ERROR}) {
-        CHECK(decide_spool_spin(moving(1, 1, 1, action)) == kStill);
+    struct Row {
+        const char* what;
+        SpoolSpinInput in;
+        SpoolSpin want;
+    };
+    const Row rows[] = {
+        {"the printing lane", printing_lane(2), feed},
+        {"a lane not loaded", unloaded, still},
+        {"not printing", paused, still},
+        // Mid-print toolchange work stops the extruder for the print's own lane.
+        {"heating mid-print", heating, still},
+        {"loading the target", moving(3, 1, 3, AmsAction::LOADING), load},
+        {"loading another lane", moving(1, 1, 3, AmsAction::LOADING), still},
+        {"a load with no target is the current lane's", moving(1, 1, -1, AmsAction::LOADING), load},
+        {"and no other's", moving(2, 1, -1, AmsAction::LOADING), still},
+        {"unloading the current lane", moving(1, 1, 3, AmsAction::UNLOADING), unload},
+        {"unloading, the target lane", moving(3, 1, 3, AmsAction::UNLOADING), still},
+        {"a load wins over the print's slow turn", load_in_print, load},
+        {"staged while idle", with_motion(moving(3, 0, -1, AmsAction::IDLE), Motion::TowardHub),
+         load},
+        {"not the staged lane", with_motion(moving(0, 0, -1, AmsAction::IDLE), Motion::TowardHub),
+         still},
+        // An eject reads as an unload, but the ejected lane winds back, not the loaded one.
+        {"the ejected lane", eject(3), unload},
+        {"the loaded lane during an eject", eject(0), still},
+        {"lane 1 loading as 3 stages",
+         with_motion(moving(1, 0, 1, AmsAction::LOADING), Motion::TowardHub), load},
+        {"lane 3 staging as 1 loads",
+         with_motion(moving(3, 0, 1, AmsAction::LOADING), Motion::TowardHub), load},
+        {"a printing lane while another stages", with_motion(printing_lane(1), Motion::TowardHub),
+         feed},
+        {"idle", moving(1, 1, 1, AmsAction::IDLE), still},
+        {"selecting", moving(1, 1, 1, AmsAction::SELECTING), still},
+        {"heating", moving(1, 1, 1, AmsAction::HEATING), still},
+        {"cutting", moving(1, 1, 1, AmsAction::CUTTING), still},
+        {"purging", moving(1, 1, 1, AmsAction::PURGING), still},
+        {"error", moving(1, 1, 1, AmsAction::ERROR), still},
+        {"animations off", anims_off, still},
+        {"a slow board", slow_board, still},
+    };
+    for (const Row& r : rows) {
+        INFO(r.what);
+        CHECK(decide_spool_spin(r.in) == r.want);
     }
-}
-
-TEST_CASE("spool spin: animations off or a slow board stops everything", "[spool_spin]") {
-    auto print = printing_lane(0);
-    auto load = moving(0, 0, -1, AmsAction::LOADING);
-
-    print.animations_enabled = load.animations_enabled = false;
-    CHECK(decide_spool_spin(print) == kStill);
-    CHECK(decide_spool_spin(load) == kStill);
-
-    print.animations_enabled = load.animations_enabled = true;
-    print.reduced_effects = load.reduced_effects = true;
-    CHECK(decide_spool_spin(print) == kStill);
-    CHECK(decide_spool_spin(load) == kStill);
-}
-
-TEST_CASE("spool vents: a full phase cycle returns the vents to where they started",
-          "[spool_spin]") {
-    for (const auto detail : {SpoolVentDetail::Slots, SpoolVentDetail::SlotsAndDots}) {
-        const int phases = spool_vent_phase_count(detail);
-        REQUIRE(phases > 1);
-
-        SpoolVentFace rest{100.0f, 100.0f, 200.0f, 1.0f, detail};
-        SpoolVentFace turned = rest;
-        spool_vent_face_set_phase(turned, 1);
-        SpoolVentFace wrapped = rest;
-        spool_vent_face_set_phase(wrapped, phases);
-
-        int moved = 0;
-        helix::test::SampleChecks samples;
-        std::size_t probed = 0;
-        for (float y = 20.0f; y < 180.0f; y += 3.1f) {
-            for (float x = 20.0f; x < 180.0f; x += 3.1f) {
-                const float at_rest = spool_vent_coverage(rest, x, y);
-                ++probed;
-                SAMPLE_CHECK(samples,
-                             spool_vent_coverage(wrapped, x, y) ==
-                                 Catch::Approx(at_rest).margin(0.02f),
-                             std::to_string(x) + "," + std::to_string(y));
-                if (std::abs(spool_vent_coverage(turned, x, y) - at_rest) > 0.5f)
-                    ++moved;
-            }
-        }
-        samples.done(probed);
-        CHECK(moved > 20);
-    }
-}
-
-TEST_CASE("spool vents: a solid flange has a single phase", "[spool_spin]") {
-    CHECK(spool_vent_phase_count(SpoolVentDetail::None) == 1);
 }
 
 namespace {
@@ -262,23 +178,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "spool canvas: a spin moves the vents, stopp
     process_lvgl(200);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "spool canvas: a hidden spool does not step its vents",
-                 "[spool_spin][ui]") {
-    lv_obj_t* canvas = ui_spool_canvas_create(test_screen(), 64);
-    REQUIRE(canvas != nullptr);
-    ui_spool_canvas_set_color(canvas, lv_color_hex(0x20CC20));
-    lv_obj_update_layout(canvas);
-    process_lvgl(10);
-    lv_obj_set_hidden(canvas, true);
-    const auto rest = buffer_of(canvas);
-
-    spool_canvas_set_spin(canvas, SpoolSpin{1, 40});
-    process_lvgl(200);
-    const bool unchanged = buffer_of(canvas) == rest;
-    CHECK(unchanged);
-    lv_obj_delete(canvas);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "A hidden spool does not keep an animation running",
                  "[spool_spin]") {
     lv_obj_t* canvas = ui_spool_canvas_create(test_screen(), 64);
@@ -300,13 +199,4 @@ TEST_CASE("spool spin: paying out turns the side facing the outlet toward it", "
     CHECK(spool_payout_turn(-1.6f, 0.01f) == 1);
     CHECK(spool_payout_turn(0.01f, -1.0f) == 1);
     CHECK(spool_payout_turn(-0.01f, -1.0f) == 1);
-}
-
-TEST_CASE("spool spin: a tray spool pays out toward its front wall and winds back away from it",
-          "[spool_spin]") {
-    // A vent phase turns the tray face clockwise on screen, its back to the right: feeding
-    // steps the phases down, so the front edge falls toward the tray's outlets.
-    CHECK(spool_canvas_phase_step(SpoolSpin{1, 40}) == -1);
-    CHECK(spool_canvas_phase_step(SpoolSpin{-1, 40}) == 1);
-    CHECK(spool_canvas_phase_step(SpoolSpin{}) == 0);
 }

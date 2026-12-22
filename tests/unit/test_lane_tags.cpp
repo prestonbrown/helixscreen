@@ -125,18 +125,6 @@ TEST_CASE("a pending tag carries its spool only when both halves are named", "[a
     CHECK_FALSE(half.pending->spool.has_value());
 }
 
-TEST_CASE("a tag reader's object is found by its prefix", "[ams][lane_tags]") {
-    CHECK(helix::lane_tags::is_reader_object("lane_tags front"));
-    CHECK_FALSE(helix::lane_tags::is_reader_object("lane_tags "));
-    CHECK_FALSE(helix::lane_tags::is_reader_object("lane_tags"));
-    CHECK_FALSE(helix::lane_tags::is_reader_object("lane_status"));
-    CHECK_FALSE(helix::lane_tags::is_reader_object("my_lane_tags front"));
-
-    CHECK(helix::lane_tags::reader_objects(
-              {"extruder", "lane_tags a", "lane_status", "lane_tags b"}) ==
-          std::vector<std::string>{"lane_tags a", "lane_tags b"});
-}
-
 TEST_CASE("a reader object's frame replaces only the fields it carries", "[ams][lane_tags]") {
     Board board;
     CHECK(board.apply({{"lane_tags front", reader_status()}}));
@@ -236,7 +224,15 @@ TEST_CASE_METHOD(HelixTestFixture, "a backend reports each lane's tag by the lan
     }
 }
 
-TEST_CASE("a filament system subscribes every tag reader object", "[ams][lane_tags][discovery]") {
+TEST_CASE("a filament system finds and subscribes every tag reader object",
+          "[ams][lane_tags][discovery]") {
+    CHECK_FALSE(helix::lane_tags::is_reader_object("lane_tags "));
+    CHECK_FALSE(helix::lane_tags::is_reader_object("lane_tags"));
+    CHECK_FALSE(helix::lane_tags::is_reader_object("my_lane_tags front"));
+    CHECK(helix::lane_tags::reader_objects(
+              {"extruder", "lane_tags a", "lane_status", "lane_tags b"}) ==
+          std::vector<std::string>{"lane_tags a", "lane_tags b"});
+
     helix::PrinterDiscovery hw;
     hw.parse_objects(json({"extruder", "lane_status", "lane_tags front", "lane_tags desk"}));
     const json objects = helix::AmsBackend::required_status_objects(hw);

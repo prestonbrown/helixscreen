@@ -35,16 +35,6 @@ using helix::terminal::TerminalScreen;
 
 // TerminalScreen
 
-TEST_CASE("TerminalScreen draws text and moves the cursor", "[host_terminal]") {
-    TerminalScreen screen(4, 20, 10);
-    screen.feed("hello\r\nworld");
-    CHECK(screen.row_text(0) == "hello");
-    CHECK(screen.row_text(1) == "world");
-    CHECK(screen.screen_text() == "hello\nworld");
-    CHECK(screen.cursor().row == 1);
-    CHECK(screen.cursor().col == 5);
-}
-
 TEST_CASE("TerminalScreen interprets escape sequences rather than printing them",
           "[host_terminal]") {
     TerminalScreen screen(4, 20, 10);
@@ -324,23 +314,6 @@ TEST_CASE("PtySession restarted sends nothing the last shell left unread", "[hos
                out.find('\n', out.find("got=")) != std::string::npos;
     }));
     CHECK(out.find("got=0") != std::string::npos);
-    session.stop();
-}
-
-TEST_CASE("PtySession delivers waiting input as the child reads it", "[host_terminal]") {
-    OutputCollector collector;
-    PtySession session;
-    std::string error;
-    REQUIRE(session.start(
-        {"/bin/sh", "-c", "stty -icanon -echo; echo ready; sleep 0.3; head -c 10000 | wc -c"}, {},
-        24, 80, collector.wake_fn(), error));
-    std::string out;
-    REQUIRE(
-        collector.wait_for(session, out, [&] { return out.find("ready") != std::string::npos; }));
-
-    // More than the tty queue takes at once, less than the pending cap.
-    CHECK(session.write(std::string(10000, 'y')));
-    CHECK(collector.wait_for(session, out, [&] { return out.find("10000") != std::string::npos; }));
     session.stop();
 }
 

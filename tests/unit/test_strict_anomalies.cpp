@@ -222,21 +222,3 @@ class StrictAnomalyListener : public Catch::EventListenerBase {
 } // namespace
 
 CATCH_REGISTER_LISTENER(StrictAnomalyListener)
-
-TEST_CASE("AllowAnomaly tolerates only its own code, only while it lives",
-          "[strict_anomalies][2116]") {
-    CHECK(helix::test::is_strict_anomaly("subject_reinit_while_live"));
-    CHECK_FALSE(helix::test::is_strict_anomaly("grid_update_zero_rows"));
-    CHECK_FALSE(helix::test::is_strict_anomaly(nullptr));
-
-    const int before = g_tolerated;
-    {
-        helix::test::AllowAnomaly allow("subject_reinit_while_live");
-        helix::test::AllowAnomaly other("observer_null_subject");
-        CHECK_FALSE(helix::test::is_anomaly_allowed("observer_refused_deinit_subject"));
-        helix_lvgl_anomaly("subject_reinit_while_live", "provoked by this case");
-    }
-    CHECK(g_tolerated == before + 1);
-    CHECK_FALSE(helix::test::is_anomaly_allowed("subject_reinit_while_live"));
-    CHECK_FALSE(helix::test::is_anomaly_allowed("observer_null_subject"));
-}

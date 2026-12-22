@@ -137,27 +137,16 @@ TEST_CASE_METHOD(CameraToggleFixture,
                  "[print_status][camera]") {
     open();
     lv_obj_t* button = find("btn_camera_toggle");
-
-    SECTION("webcam on a remote screen shows it, and the More row with it") {
-        set_webcam(true);
-        set_remote(true);
-        CHECK(subject("print_status_camera_available") == 1);
-        CHECK_FALSE(hidden(button));
-        CHECK_FALSE(hidden(more_menu_camera_row()));
-    }
-    SECTION("webcam on the printer's own screen hides it") {
-        set_webcam(true);
-        set_remote(false);
-        CHECK(subject("print_status_camera_available") == 0);
-        CHECK(hidden(button));
-        CHECK(hidden(more_menu_camera_row()));
-    }
-    SECTION("a remote screen without a webcam hides it") {
-        set_webcam(false);
-        set_remote(true);
-        CHECK(subject("print_status_camera_available") == 0);
-        CHECK(hidden(button));
-        CHECK(hidden(more_menu_camera_row()));
+    for (const auto& [webcam, remote] :
+         {std::pair{true, true}, std::pair{true, false}, std::pair{false, true}}) {
+        CAPTURE(webcam, remote);
+        set_webcam(webcam);
+        set_remote(remote);
+        const bool shown = webcam && remote;
+        CHECK(subject("print_status_camera_available") == (shown ? 1 : 0));
+        CHECK(hidden(button) == !shown);
+        lv_obj_t* row = more_menu_camera_row();
+        CHECK(hidden(row) == !shown);
     }
 }
 
@@ -229,7 +218,7 @@ TEST_CASE_METHOD(CameraToggleFixture,
 
 #if HELIX_HAS_CAMERA
 TEST_CASE_METHOD(CameraToggleFixture,
-                 "Print status camera restarts when More > Camera opens no viewer",
+                 "Print status More > Camera hands the camera over only to a viewer it opens",
                  "[print_status][camera]") {
     set_webcam(true);
     set_remote(true);
@@ -237,11 +226,14 @@ TEST_CASE_METHOD(CameraToggleFixture,
     tap_camera_button();
     REQUIRE(PrintStatusPanelTestAccess::camera_streaming(panel()));
 
-    // A fullscreen viewer is already up (its push still queued), so the menu
-    // row opens nothing.
-    REQUIRE(open_standalone_camera_fullscreen(test_screen()));
+    bool viewer_already_up = false;
+    SECTION("the row opens the viewer, which takes the stream") {}
+    SECTION("a viewer's push is already queued: the row opens nothing and the card restarts") {
+        REQUIRE(open_standalone_camera_fullscreen(test_screen()));
+        viewer_already_up = true;
+    }
     PrintStatusPanelTestAccess::more_action(panel(), helix::ui::PrintStatusMoreMenu::kActionCamera);
-    CHECK(PrintStatusPanelTestAccess::camera_streaming(panel()));
+    CHECK(PrintStatusPanelTestAccess::camera_streaming(panel()) == viewer_already_up);
 
     drain();
     helix::nav::go_back();
@@ -249,28 +241,8 @@ TEST_CASE_METHOD(CameraToggleFixture,
 }
 #endif
 
-#if HELIX_HAS_CAMERA
-TEST_CASE_METHOD(CameraToggleFixture,
-                 "Print status More > Camera hands the camera to the viewer it opens",
-                 "[print_status][camera]") {
-    set_webcam(true);
-    set_remote(true);
-    open();
-    tap_camera_button();
-    REQUIRE(PrintStatusPanelTestAccess::camera_streaming(panel()));
-
-    PrintStatusPanelTestAccess::more_action(panel(), helix::ui::PrintStatusMoreMenu::kActionCamera);
-    CHECK_FALSE(PrintStatusPanelTestAccess::camera_streaming(panel()));
-
-    drain();
-    helix::nav::go_back();
-    drain();
-}
-
-#endif
-
-TEST_CASE_METHOD(CameraToggleFixture, "Print status G-code viewer pauses under the camera",
-                 "[print_status][camera]") {
+TEST_CASE_METHOD(CameraToggleFixture, "Print status G-code viewer stays paused while not on show",
+                 "[print_status][camera][print_render]") {
     set_webcam(true);
     set_remote(true);
     open();
@@ -283,35 +255,18 @@ TEST_CASE_METHOD(CameraToggleFixture, "Print status G-code viewer pauses under t
     tap_camera_button();
     CHECK(helix::ui::gcode_viewer_is_paused(viewer));
 
-    SECTION("the preview controller re-showing the viewer keeps it paused") {
-        PrintStatusPanelTestAccess::show_gcode_viewer(panel(), true);
-        CHECK(helix::ui::gcode_viewer_is_paused(viewer));
-    }
-    SECTION("toggling back resumes it") {
-        tap_camera_button();
-        CHECK_FALSE(helix::ui::gcode_viewer_is_paused(viewer));
-    }
-}
-
-TEST_CASE_METHOD(CameraToggleFixture,
-                 "Print status keeps a hidden viewer paused when its load shows it",
-                 "[print_status][print_render]") {
-    open();
-    lv_obj_t* viewer = PrintStatusPanelTestAccess::gcode_viewer(panel());
-    REQUIRE(viewer != nullptr);
+    // The preview controller re-showing it keeps it paused; the preview toggle resumes it.
     PrintStatusPanelTestAccess::show_gcode_viewer(panel(), true);
-    drain();
-    REQUIRE_FALSE(helix::ui::gcode_viewer_is_paused(viewer));
+    CHECK(helix::ui::gcode_viewer_is_paused(viewer));
+    tap_camera_button();
+    CHECK_FALSE(helix::ui::gcode_viewer_is_paused(viewer));
 
+    // So does a hidden panel, when a G-code load lands on it.
     panel().on_deactivate(DeactivateReason::NavigateAway);
     drain();
     REQUIRE(helix::ui::gcode_viewer_is_paused(viewer));
-
-    // What a G-code load landing while the panel is hidden does.
     PrintStatusPanelTestAccess::show_gcode_viewer(panel(), true);
     CHECK(helix::ui::gcode_viewer_is_paused(viewer));
-
-    // Shown again, the same call draws it.
     panel().on_activate();
     drain();
     PrintStatusPanelTestAccess::show_gcode_viewer(panel(), true);

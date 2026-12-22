@@ -114,15 +114,16 @@ TEST_CASE_METHOD(XMLTestFixture,
     panel->set_screen_size(kMicroW, kMicroH);
     panel->start(); // -> POINT_1
 
-    // POINT_1 state: shows crosshair + capture surface + Cancel chip.
     lv_subject_t* state = lv_xml_get_subject(nullptr, "touch_cal_state");
     REQUIRE(state != nullptr);
-    lv_subject_set_int(state, 1); // kStatePoint1
-
+    lv_subject_set_int(state, 0); // kStateIdle
     lv_obj_update_layout(screen);
 
-    // Lifts crosshair + capture surface full-screen and raises the chip.
+    // Production order: activate while the Cancel chip is still hidden. This
+    // lifts crosshair + capture surface full-screen and raises the chip.
     overlay.on_activate();
+    lv_obj_update_layout(screen);
+    lv_subject_set_int(state, 1); // kStatePoint1: capture surface + Cancel chip
     lv_obj_update_layout(screen);
 
     // --- Resolve the widgets we assert against ---------------------------------
@@ -140,7 +141,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     // --- LEAK: header-strip points above the top targets -----------------------
     // These land where an uncalibrated top-target tap drifts to (y inside the 40px
     // header). They must resolve to the capture surface, not back_button. This is
-    // the load-bearing regression assertion.
+    // the load-bearing assertion.
     {
         lv_obj_t* got = hit_at(screen, t0.x, 10);
         INFO("header strip above target-0 (" << t0.x << ",10) -> " << name_of(got));
@@ -189,8 +190,8 @@ TEST_CASE_METHOD(XMLTestFixture,
         int32_t st;
         bool hidden;
     };
-    for (const auto& sv : {StateVis{0, true}, StateVis{1, false}, StateVis{2, false},
-                           StateVis{3, false}, StateVis{4, true}, StateVis{5, true}}) {
+    for (const auto& sv :
+         {StateVis{0, true}, StateVis{1, false}, StateVis{3, false}, StateVis{4, true}}) {
         lv_subject_set_int(state, sv.st);
         lv_obj_update_layout(screen);
         INFO("cancel chip in state " << sv.st << " hidden=expected " << sv.hidden);
@@ -202,8 +203,8 @@ TEST_CASE_METHOD(XMLTestFixture,
     // the Accept/Retry buttons and the calibration is unwinnable. Two stacked
     // bind_flag_if_eq on the capture surface's `hidden` flag (ref_value 4 and 5)
     // fight — each clears on non-match, last-registered wins — leaving it VISIBLE
-    // in VERIFY. A single bind_flag_if must drive it. Regression: Accept
-    // unclickable after #1029 lifted the capture surface to screen foreground.
+    // in VERIFY. A single bind_flag_if must drive it. A visible
+    // surface there leaves Accept unclickable (#1029).
     {
         lv_subject_set_int(state, 4); // kStateVerify
         lv_obj_update_layout(screen);

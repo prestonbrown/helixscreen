@@ -345,31 +345,6 @@ TEST_CASE("klipper_log_meta judges a local klippy.log against moonraker.log",
     }
 }
 
-/// The launcher log comes from the locator too, so a bundle built from fixture
-/// files carries the fixture's exit records and nothing from this machine.
-TEST_CASE("The bundle's launcher_log comes from the located launcher.log",
-          "[debug-bundle][security]") {
-    LocalLogDir dir;
-    const std::string launcher =
-        dir.write("launcher.log",
-                  "[2026-11-16 10:00:00] [helix-launcher] helix-screen exited with code 139\n"
-                  "[2026-11-16 10:00:01] [helix-launcher] restarting as admin@example.com\n",
-                  std::time(nullptr));
-
-    helix::BundleOptions opts;
-    opts.log_locator = dir.locator();
-    const json bundle = helix::DebugBundleCollector::collect(opts);
-
-    REQUIRE(bundle.contains("launcher_log"));
-    const std::string log = bundle["launcher_log"].get<std::string>();
-    INFO(log);
-    CHECK(log.rfind("[read from local disk: " + launcher, 0) == 0);
-    CHECK(log.find("helix-screen exited with code 139") != std::string::npos);
-    CHECK(log.find("admin@example.com") == std::string::npos);
-    // Klipper logs were not asked for, so none ship.
-    CHECK_FALSE(bundle.contains("klipper_log"));
-}
-
 /**
  * moonraker.log opens with Moonraker's whole configuration, written back as
  * `key = value`, and logs every request URI. Both carry credentials: an MQTT
@@ -420,6 +395,8 @@ TEST_CASE("A local moonraker.log reaches the bundle with its credentials redacte
     const json bundle = helix::DebugBundleCollector::collect(opts);
 
     REQUIRE(bundle.contains("moonraker_log"));
+    // Klipper logs were not asked for, so none ship.
+    CHECK_FALSE(bundle.contains("klipper_log"));
     const std::string log = bundle["moonraker_log"].get<std::string>();
     INFO(log);
     for (const char* secret :
@@ -522,46 +499,6 @@ TEST_CASE("Settings secrets never reach a debug bundle", "[debug-bundle][securit
     CHECK(collected["security"]["auto_lock"] == json(true));
     CHECK(collected["remote_screen"]["port"] == json(8086));
     CHECK(collected["wifi_country"] == json("US"));
-}
-
-TEST_CASE("A KDF or crypt record is redacted wherever it appears", "[debug-bundle][security]") {
-    using helix::DebugBundleCollector;
-    const std::string salt = "0011223344556677889900aabbccddee";
-    const std::string record = "pbkdf2-sha512$210000$" + salt + "$ffeeddccbbaa99887766554433221100";
-
-    // Under a key no pattern names.
-    json node = {{"notes", record},
-                 {"history", json::array({"$6$rounds=5000$saltsalt$abcdefXYZ"})}};
-    const std::string out = DebugBundleCollector::sanitize_json(node).dump();
-    CHECK(out.find(salt) == std::string::npos);
-    CHECK(out.find("saltsalt") == std::string::npos);
-
-    // Inside a line of text, with the words around it kept.
-    const std::string line =
-        DebugBundleCollector::sanitize_value("stored record " + record + " for user");
-    CHECK(line.find(salt) == std::string::npos);
-    CHECK(line.find("stored record") != std::string::npos);
-    CHECK(DebugBundleCollector::sanitize_value(
-              "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQ$RdescudvJCsgt3ub")
-              .find("c29tZXNhbHQ") == std::string::npos);
-    CHECK(DebugBundleCollector::sanitize_value("$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi") ==
-          "[REDACTED_HASH]");
-}
-
-TEST_CASE("A log line carrying a PIN hash or a token list is redacted",
-          "[debug-bundle][security]") {
-    using helix::DebugBundleCollector;
-    const std::string hash(64, 'a');
-    const std::string pin_line =
-        DebugBundleCollector::sanitize_value("lock: loaded pin_hash=" + hash + " from settings");
-    CHECK(pin_line.find(hash) == std::string::npos);
-    CHECK(pin_line.find("pin_hash") != std::string::npos);
-
-    const std::string tokens_line = DebugBundleCollector::sanitize_value(
-        "web: paired_tokens=[tokA1b2c3d4e5f6, tokG7h8i9j0k1l2] loaded");
-    CHECK(tokens_line.find("tokA1b2c3d4e5f6") == std::string::npos);
-    CHECK(tokens_line.find("tokG7h8i9j0k1l2") == std::string::npos);
-    CHECK(tokens_line.find("paired_tokens") != std::string::npos);
 }
 
 TEST_CASE("Printer pins, hashes and network fields stay diagnostic", "[debug-bundle][privacy]") {

@@ -4,6 +4,7 @@
 #include "first_layer_coach.h"
 #include "z_offset_utils.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,7 +21,14 @@ struct Rig {
     std::vector<Session::Adjustment> sent;
     Session session{[this](const Session::Adjustment& a) { sent.push_back(a); }};
 
-    /// A strip marker arrives and the printer reports what was asked.
+    /// Start @p pass at @p start microns, print it, and run strips 1 to @p strips.
+    void run(int strips, const Pass& pass = pass_for(Answer::TooHigh, 0.2f), int start = 0) {
+        REQUIRE(session.start(pass, start));
+        session.on_print_started();
+        for (int s = 1; s <= strips; ++s) {
+            strip_and_echo(s);
+        }
+    }
     /// A strip marker, the printer's report of its offset, and the strip
     /// starting to extrude.
     void strip_and_echo(int strip) {
@@ -45,33 +53,35 @@ struct Rig {
 
 TEST_CASE("each starting answer prints its pass highest first, reaching down with the layer",
           "[first_layer_coach]") {
-    // 0.2 mm layers, a 0.4 nozzle: Not sure reaches 0.75 layer below the start.
-    CHECK(pass_for(Answer::AboutRight, 0.2f).relative_microns ==
-          std::vector<int>{50, 25, 0, -25, -50, -75});
-    CHECK(pass_for(Answer::TooHigh, 0.2f).relative_microns ==
-          std::vector<int>{0, -50, -100, -150, -200, -250});
-    CHECK(pass_for(Answer::TooLow, 0.2f).relative_microns ==
-          std::vector<int>{250, 200, 150, 100, 50, 0});
-    CHECK(pass_for(Answer::NotSure, 0.2f).relative_microns ==
-          std::vector<int>{150, 90, 30, -30, -90, -150});
-    CHECK(pass_for(Answer::NotSure, 0.2f).step_microns == 60);
-
-    SECTION("0.1 mm layers, a 0.2 nozzle: every pass that goes down reaches less") {
-        CHECK(pass_for(Answer::AboutRight, 0.1f).relative_microns ==
-              std::vector<int>{50, 25, 0, -25, -50, -75});
-        CHECK(pass_for(Answer::NotSure, 0.1f).relative_microns ==
-              std::vector<int>{75, 45, 15, -15, -45, -75});
-        // Too high keeps its six strips, in smaller steps, to 1.25 layer.
-        CHECK(pass_for(Answer::TooHigh, 0.1f).relative_microns ==
-              std::vector<int>{0, -25, -50, -75, -100, -125});
-        CHECK(pass_for(Answer::TooHigh, 0.1f).step_microns == 25);
-        CHECK(pass_for(Answer::TooLow, 0.1f).relative_microns ==
-              std::vector<int>{250, 200, 150, 100, 50, 0});
-        // A shift down after a pick at the bottom stays within Too high's reach.
-        const Refinement down = refine(Pass{50, {0, -50, -100, -150, -200, -250}}, 5, 0.1f);
-        REQUIRE(down.kind == NextPass::ShiftDown);
-        CHECK(down.pass.relative_microns.back() == -125);
+    // A 0.4 nozzle at 0.2 mm layers, a 0.2 nozzle at 0.1 mm: every pass that goes down then
+    // reaches less, and Too high keeps its six strips in smaller steps, to 1.25 layer.
+    const struct {
+        Answer answer;
+        float layer;
+        int step; // 0: not pinned
+        std::vector<int> strips;
+    } rows[] = {
+        {Answer::AboutRight, 0.2f, 0, {50, 25, 0, -25, -50, -75}},
+        {Answer::TooHigh, 0.2f, 0, {0, -50, -100, -150, -200, -250}},
+        {Answer::TooLow, 0.2f, 0, {250, 200, 150, 100, 50, 0}},
+        {Answer::NotSure, 0.2f, 60, {150, 90, 30, -30, -90, -150}},
+        {Answer::AboutRight, 0.1f, 0, {50, 25, 0, -25, -50, -75}},
+        {Answer::NotSure, 0.1f, 0, {75, 45, 15, -15, -45, -75}},
+        {Answer::TooHigh, 0.1f, 25, {0, -25, -50, -75, -100, -125}},
+        {Answer::TooLow, 0.1f, 0, {250, 200, 150, 100, 50, 0}},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(static_cast<int>(row.answer), row.layer);
+        const Pass pass = pass_for(row.answer, row.layer);
+        CHECK(pass.relative_microns == row.strips);
+        if (row.step) {
+            CHECK(pass.step_microns == row.step);
+        }
     }
+    // A shift down after a pick at the bottom stays within Too high's reach.
+    const Refinement down = refine(Pass{50, {0, -50, -100, -150, -200, -250}}, 5, 0.1f);
+    REQUIRE(down.kind == NextPass::ShiftDown);
+    CHECK(down.pass.relative_microns.back() == -125);
 }
 
 TEST_CASE("a pass never goes below the start minus 0.25 mm nor past the Z limits",
@@ -114,29 +124,35 @@ TEST_CASE("refining offers a fine pass, a shift at either end, or nothing", "[fi
 
 TEST_CASE("strip markers round-trip through the response stream", "[first_layer_coach]") {
     CHECK(strip_marker_gcode(2, 6) == "RESPOND MSG=helix_coach:strip=2/6");
-    const auto strip = parse_marker("echo: helix_coach:strip=2/6");
-    REQUIRE(strip);
-    CHECK(strip->kind == Marker::Kind::Strip);
-    CHECK(strip->strip == 2);
-    CHECK(strip->count == 6);
-    const auto done = parse_marker("echo: helix_coach:done");
-    REQUIRE(done);
-    CHECK(done->kind == Marker::Kind::Done);
-    CHECK(parse_marker("// helix_coach:strip=1/6"));
-    const auto print = parse_marker("echo: helix_coach:print=4/6");
-    REQUIRE(print);
-    CHECK(print->kind == Marker::Kind::Print);
-    CHECK(print->strip == 4);
-    // A printer whose [respond] has its own default_prefix.
-    const auto custom = parse_marker("printer: helix_coach:strip=3/6");
-    REQUIRE(custom);
-    CHECK(custom->strip == 3);
-    CHECK_FALSE(parse_marker("echo: xhelix_coach:strip=3/6"));
-
-    CHECK_FALSE(parse_marker("echo: helix_coach:strip=7/6"));
-    CHECK_FALSE(parse_marker("echo: helix_coach:strip=2"));
-    CHECK_FALSE(parse_marker("echo: other:strip=2/6"));
-    CHECK_FALSE(parse_marker("// Layer 2/6"));
+    const struct {
+        const char* line;
+        std::optional<Marker::Kind> kind; // nullopt: not a marker
+        int strip;                        // 0: the marker names none
+    } rows[] = {
+        {"echo: helix_coach:strip=2/6", Marker::Kind::Strip, 2},
+        {"echo: helix_coach:done", Marker::Kind::Done, 0},
+        {"// helix_coach:strip=1/6", Marker::Kind::Strip, 1},
+        {"echo: helix_coach:print=4/6", Marker::Kind::Print, 4},
+        // A printer whose [respond] has its own default_prefix.
+        {"printer: helix_coach:strip=3/6", Marker::Kind::Strip, 3},
+        {"echo: xhelix_coach:strip=3/6", std::nullopt, 0},
+        {"echo: helix_coach:strip=7/6", std::nullopt, 0},
+        {"echo: helix_coach:strip=2", std::nullopt, 0},
+        {"echo: other:strip=2/6", std::nullopt, 0},
+        {"// Layer 2/6", std::nullopt, 0},
+    };
+    for (const auto& row : rows) {
+        INFO(row.line);
+        const auto marker = parse_marker(row.line);
+        REQUIRE(marker.has_value() == row.kind.has_value());
+        if (marker) {
+            CHECK(marker->kind == *row.kind);
+            if (row.strip) {
+                CHECK(marker->strip == row.strip);
+                CHECK(marker->count == 6);
+            }
+        }
+    }
 }
 
 TEST_CASE("the run refuses to start without a known offset", "[first_layer_coach]") {
@@ -169,27 +185,10 @@ TEST_CASE("each strip marker sends the step to its offset as a relative delta",
     CHECK(rig.sent.back().delta_microns == -80);
 }
 
-TEST_CASE("a start macro's offset becomes the run's start", "[first_layer_coach]") {
-    Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
-    rig.session.on_print_started();
-    rig.session.on_offset_reported(-150); // PRINT_START applied a material offset
-    CHECK(rig.session.start_microns() == -150);
-    rig.strip_and_echo(1);
-    rig.strip_and_echo(2);
-    CHECK(rig.sent.back().target_microns == -200);
-    rig.session.abandon();
-    CHECK(rig.sent.back().target_microns == -150);
-}
-
 TEST_CASE("backing up one step stops the descent at the previous strip's offset",
           "[first_layer_coach]") {
     Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
-    rig.session.on_print_started();
-    for (int s = 1; s <= 4; ++s) {
-        rig.strip_and_echo(s);
-    }
+    rig.run(4);
     REQUIRE(rig.session.asked_microns() == -150);
     REQUIRE(rig.session.back_up_one_step());
     CHECK(rig.sent.back().delta_microns == 50);
@@ -211,59 +210,73 @@ TEST_CASE("backing up one step stops the descent at the previous strip's offset"
     CHECK_FALSE(strips[3].candidate);
     CHECK(*strips[3].printed_microns == -150);
     CHECK(*strips[4].printed_microns == -100);
-    // The strips after the back-off printed where the descent stopped.
     CHECK(strips[4].held);
     CHECK(strips[5].held);
     CHECK_FALSE(strips[2].held);
     REQUIRE(rig.session.lowest_candidate());
     CHECK(*rig.session.lowest_candidate() == 2);
-
     CHECK_FALSE(rig.session.pick_strip(3));
     REQUIRE(rig.session.pick_strip(1));
     CHECK(*rig.session.result_microns() == -50);
     CHECK(rig.sent.back().target_microns == -50);
+
+    // Between strip 3's marker and its start, strip 2 is still the one printing.
+    Rig early;
+    early.run(2);
+    REQUIRE(early.session.on_gcode_response(early.marker("strip", 3)));
+    early.session.on_offset_reported(-100);
+    REQUIRE(early.session.printing_strip() == 2);
+    REQUIRE(early.session.back_up_one_step());
+    CHECK(early.sent.back().target_microns == 0);
+    REQUIRE(early.session.backed_off_strip());
+    CHECK(*early.session.backed_off_strip() == 1);
+    REQUIRE(early.session.on_gcode_response(early.marker("print", 3)));
+    CHECK(early.session.printing_strip() == 3);
 }
 
-TEST_CASE("back to start height returns to the start and never lowers the nozzle",
+TEST_CASE("the start offset goes back: on request, when abandoned and after the print",
           "[first_layer_coach]") {
+    // Back to start raises, never lowers.
     Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
-    rig.session.on_print_started();
-    for (int s = 1; s <= 3; ++s) {
-        rig.strip_and_echo(s);
-    }
+    rig.run(3);
     REQUIRE(rig.session.back_to_start());
     CHECK(rig.sent.back().target_microns == 0);
     CHECK(rig.sent.back().delta_microns == 100);
 
-    SECTION("a pass from above holds where it is instead of dropping to the start") {
-        Rig above;
-        REQUIRE(above.session.start(pass_for(Answer::TooLow, 0.2f), 0));
-        above.session.on_print_started();
-        above.strip_and_echo(1);
-        above.strip_and_echo(2);
-        const size_t n = above.sent.size();
-        REQUIRE(above.session.back_to_start());
-        CHECK(above.sent.size() == n);
-        CHECK(above.session.asked_microns() == 200);
-        above.strip_and_echo(3);
-        CHECK(above.sent.size() == n);
-    }
-}
+    Rig above;
+    above.run(2, pass_for(Answer::TooLow, 0.2f));
+    const size_t n = above.sent.size();
+    REQUIRE(above.session.back_to_start());
+    CHECK(above.sent.size() == n);
+    CHECK(above.session.asked_microns() == 200);
+    above.strip_and_echo(3);
+    CHECK(above.sent.size() == n);
 
-TEST_CASE("abandoning restores the start offset; back-offs outside the print do nothing",
-          "[first_layer_coach]") {
-    Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::AboutRight, 0.2f), 80));
-    CHECK_FALSE(rig.session.back_up_one_step());
-    rig.session.on_print_started();
-    rig.strip_and_echo(1);
-    rig.strip_and_echo(2);
-    rig.session.abandon();
-    CHECK(rig.session.state() == Session::State::Idle);
-    CHECK(rig.sent.back().target_microns == 80);
-    CHECK(rig.sent.back().delta_microns == -25);
-    CHECK_FALSE(rig.session.back_to_start());
+    // Abandoning restores it; the back-offs do nothing outside the print.
+    Rig left;
+    REQUIRE(left.session.start(pass_for(Answer::AboutRight, 0.2f), 80));
+    CHECK_FALSE(left.session.back_up_one_step());
+    left.session.on_print_started();
+    left.strip_and_echo(1);
+    left.strip_and_echo(2);
+    left.session.abandon();
+    CHECK(left.session.state() == Session::State::Idle);
+    CHECK(left.sent.back().target_microns == 80);
+    CHECK(left.sent.back().delta_microns == -25);
+    CHECK_FALSE(left.session.back_to_start());
+
+    // After the print it goes back until a strip is picked.
+    Rig done;
+    done.run(3);
+    done.session.restore_start(); // still printing: nothing
+    CHECK(done.sent.back().target_microns == -100);
+    done.session.on_print_ended();
+    REQUIRE(done.session.state() == Session::State::Picking);
+    done.session.restore_start();
+    CHECK(done.sent.back().target_microns == 0);
+    CHECK(done.sent.back().delta_microns == 100);
+    REQUIRE(done.session.pick_strip(1));
+    CHECK(done.sent.back().delta_microns == -50);
 }
 
 TEST_CASE("the strips fit the time budget inside the printable area", "[first_layer_coach]") {
@@ -333,15 +346,12 @@ TEST_CASE("a machine-wide save waits for the test print to end", "[first_layer_c
     CHECK(save_timing(SaveRoute::None, false) == SaveTiming::Nothing);
 }
 
-TEST_CASE("the file's own restore after the done marker is the printer's offset, not a strip's",
+TEST_CASE("the file's own restore is the printer's offset, never a strip's",
           "[first_layer_coach]") {
+    // Reported after the done marker, with strip 6's own report still on the way.
     Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
-    rig.session.on_print_started();
-    for (int s = 1; s <= 5; ++s) {
-        rig.strip_and_echo(s);
-    }
-    rig.session.on_gcode_response("echo: helix_coach:strip=6/6"); // its report still on the way
+    rig.run(5);
+    rig.session.on_gcode_response("echo: helix_coach:strip=6/6");
     REQUIRE(rig.sent.back().target_microns == -250);
     rig.session.on_gcode_response("echo: helix_coach:done");
     rig.session.on_offset_reported(0); // SET_GCODE_OFFSET Z=0 in the file
@@ -354,36 +364,27 @@ TEST_CASE("the file's own restore after the done marker is the printer's offset,
     CHECK(rig.sent.size() == n);
     REQUIRE(rig.session.pick_strip(1));
     CHECK(rig.sent.back().delta_microns == -50);
-}
 
-TEST_CASE("after the print the start offset goes back until a strip is picked",
-          "[first_layer_coach]") {
-    Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
-    rig.session.on_print_started();
-    for (int s = 1; s <= 3; ++s) {
-        rig.strip_and_echo(s);
+    // Reported ahead of the done marker.
+    Rig early;
+    early.run(0);
+    early.session.on_offset_reported(-150); // the start macro's material offset
+    REQUIRE(early.session.start_microns() == -150);
+    for (int s = 1; s <= 6; ++s) {
+        early.strip_and_echo(s);
     }
-    rig.session.restore_start(); // still printing: nothing
-    CHECK(rig.sent.back().target_microns == -100);
-    rig.session.on_print_ended();
-    REQUIRE(rig.session.state() == Session::State::Picking);
-    rig.session.restore_start();
-    CHECK(rig.sent.back().target_microns == 0);
-    CHECK(rig.sent.back().delta_microns == 100);
-    REQUIRE(rig.session.pick_strip(1));
-    CHECK(rig.sent.back().delta_microns == -50);
+    REQUIRE(early.session.asked_microns() == -400);
+    early.session.on_offset_reported(0);
+    early.session.on_gcode_response("echo: helix_coach:done");
+    early.session.on_print_ended();
+    REQUIRE(early.session.state() == Session::State::Picking);
+    CHECK(*early.session.strips()[5].printed_microns == -400);
 }
-
 TEST_CASE("after a back-off the next pass never goes back down through the rejected heights",
           "[first_layer_coach]") {
     Rig rig;
     const Pass coarse = pass_for(Answer::TooHigh, 0.2f);
-    REQUIRE(rig.session.start(coarse, 0));
-    rig.session.on_print_started();
-    for (int s = 1; s <= 4; ++s) {
-        rig.strip_and_echo(s);
-    }
+    rig.run(4, coarse);
     REQUIRE(rig.session.back_up_one_step()); // -150 was too low; -100 holds
     rig.session.on_offset_reported(-100);
     rig.strip_and_echo(5);
@@ -400,45 +401,4 @@ TEST_CASE("after a back-off the next pass never goes back down through the rejec
 
     // Without the back-off the same pick would shift down.
     CHECK(refine(coarse, 5, 0.2f).kind == NextPass::ShiftDown);
-}
-
-TEST_CASE("a back-off between a strip's marker and its start counts against the strip printing",
-          "[first_layer_coach]") {
-    Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
-    rig.session.on_print_started();
-    rig.strip_and_echo(1);
-    rig.strip_and_echo(2); // strip 2 prints at -0.050
-    // Strip 3's offset goes out as strip 2 finishes; strip 3 has not started.
-    REQUIRE(rig.session.on_gcode_response(rig.marker("strip", 3)));
-    rig.session.on_offset_reported(-100);
-    REQUIRE(rig.session.printing_strip() == 2);
-
-    // The user reacts to strip 2: back to strip 1's height.
-    REQUIRE(rig.session.back_up_one_step());
-    CHECK(rig.sent.back().target_microns == 0);
-    REQUIRE(rig.session.backed_off_strip());
-    CHECK(*rig.session.backed_off_strip() == 1);
-
-    REQUIRE(rig.session.on_gcode_response(rig.marker("print", 3)));
-    CHECK(rig.session.printing_strip() == 3);
-}
-
-TEST_CASE("the file's restore reported ahead of the done marker is not the last strip's offset",
-          "[first_layer_coach]") {
-    Rig rig;
-    REQUIRE(rig.session.start(pass_for(Answer::TooHigh, 0.2f), 0));
-    rig.session.on_print_started();
-    rig.session.on_offset_reported(-150); // the start macro's material offset
-    REQUIRE(rig.session.start_microns() == -150);
-    for (int s = 1; s <= 6; ++s) {
-        rig.strip_and_echo(s);
-    }
-    REQUIRE(rig.session.asked_microns() == -400);
-    // SET_GCODE_OFFSET Z=0 (the pre-print offset) reported before the done echo.
-    rig.session.on_offset_reported(0);
-    rig.session.on_gcode_response("echo: helix_coach:done");
-    rig.session.on_print_ended();
-    REQUIRE(rig.session.state() == Session::State::Picking);
-    CHECK(*rig.session.strips()[5].printed_microns == -400);
 }

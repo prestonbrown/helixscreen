@@ -192,7 +192,12 @@ TEST_CASE("A cancelled scan stays silent while the next scan reports its own dev
     REQUIRE(run.start(ctx, 15000, owner.token(), record_into(seen)));
     plugin.wait_entered(1);
 
-    run.cancel();
+    // start() on a running scan cancels it too.
+    const bool explicit_cancel = GENERATE(true, false);
+    CAPTURE(explicit_cancel);
+    if (explicit_cancel) {
+        run.cancel();
+    }
     REQUIRE(run.start(ctx, 15000, owner.token(), record_into(seen)));
     plugin.wait_entered(2);
     REQUIRE(plugin.count(&FakePlugin::discovers_entered) == 2);
@@ -239,19 +244,26 @@ TEST_CASE("SharedContext is created once and deinited only after the last worker
     CHECK(seen.devices.empty());
 }
 
-TEST_CASE("DiscoveryRun reports a failed context and never scans", "[bt][discovery_run][slow]") {
+TEST_CASE("DiscoveryRun reports a failed context or scan as failed", "[bt][discovery_run][slow]") {
+    const bool init_fails = GENERATE(true, false);
+    CAPTURE(init_fails);
     LVGLTestFixture fixture;
     ScopedFakePlugin plugin;
-    plugin.fake.init_fails = true;
+    plugin.fake.init_fails = init_fails;
+    plugin.fake.names_per_call = {"Scanner"};
+    plugin.fake.discover_result = -ENODEV; // no adapter
     helix::AsyncLifetimeGuard owner;
     Seen seen;
 
     DiscoveryRun run;
     REQUIRE(run.start(std::make_shared<SharedContext>(), 15000, owner.token(), record_into(seen)));
+    if (!init_fails) {
+        plugin.release(1);
+    }
 
     REQUIRE(fixture.wait_until([&] { return !seen.finished.empty(); }));
     CHECK(seen.finished == std::vector<bool>{false});
-    CHECK(plugin.count(&FakePlugin::discovers_entered) == 0);
+    CHECK(plugin.count(&FakePlugin::discovers_entered) == (init_fails ? 0 : 1));
 }
 
 TEST_CASE("DiscoveryRun callbacks stop when their owner is destroyed",
@@ -275,23 +287,6 @@ TEST_CASE("DiscoveryRun callbacks stop when their owner is destroyed",
 
     CHECK(seen.devices.empty());
     CHECK(seen.finished.empty());
-}
-
-TEST_CASE("DiscoveryRun reports a scan the plugin could not run as failed",
-          "[bt][discovery_run][slow]") {
-    LVGLTestFixture fixture;
-    ScopedFakePlugin plugin;
-    plugin.fake.names_per_call = {"Scanner"};
-    plugin.fake.discover_result = -ENODEV; // no adapter
-    helix::AsyncLifetimeGuard owner;
-    Seen seen;
-
-    DiscoveryRun run;
-    REQUIRE(run.start(std::make_shared<SharedContext>(), 15000, owner.token(), record_into(seen)));
-    plugin.release(1);
-
-    REQUIRE(fixture.wait_until([&] { return !seen.finished.empty(); }));
-    CHECK(seen.finished == std::vector<bool>{false});
 }
 
 // The worker creates its context before it calls discover(), and init() makes D-Bus
@@ -327,35 +322,4 @@ TEST_CASE("A scan cancelled while its context is being created starts already ca
     fixture.wait_until([] { return false; }, 100);
     CHECK(seen.devices.empty());
     CHECK(seen.finished.empty());
-}
-
-// A scan that start() replaces would otherwise hold the context's discover lock for its
-// full timeout with every result dropped, delaying the scan that replaced it.
-TEST_CASE("Starting a new scan cancels the one it replaces", "[bt][discovery_run][slow]") {
-    LVGLTestFixture fixture;
-    ScopedFakePlugin plugin;
-    plugin.fake.names_per_call = {"Old Scanner", "New Scanner"};
-    helix::AsyncLifetimeGuard owner;
-    Seen seen;
-
-    DiscoveryRun run;
-    auto ctx = std::make_shared<SharedContext>();
-    REQUIRE(run.start(ctx, 15000, owner.token(), record_into(seen)));
-    plugin.wait_entered(1);
-
-    REQUIRE(run.start(ctx, 15000, owner.token(), record_into(seen)));
-    plugin.wait_entered(2);
-    plugin.release(2);
-
-    REQUIRE(fixture.wait_until([&] { return !seen.finished.empty(); }));
-    fixture.wait_until([] { return false; }, 100);
-
-    std::vector<int> cancel_seen;
-    {
-        std::lock_guard<std::mutex> lock(plugin.fake.mu);
-        cancel_seen = plugin.fake.cancel_seen;
-    }
-    CHECK(cancel_seen == std::vector<int>{1, 0});
-    CHECK(seen.devices == std::vector<std::string>{"New Scanner"});
-    CHECK(seen.finished == std::vector<bool>{true});
 }

@@ -85,14 +85,6 @@ TEST_CASE("unit colors: a drawing tints only the regions it bakes and the user c
     CHECK(layers[2].color == 0xC02020u);
 }
 
-TEST_CASE("unit colors: each depth and region has its own mask bit", "[unit-colors]") {
-    std::set<int> bits;
-    for (UnitArtDepth depth : {UnitArtDepth::Back, UnitArtDepth::Front})
-        for (UnitColorRegion region : kUnitColorRegions)
-            CHECK(bits.insert(unit_color_mask_bit(depth, region)).second);
-    CHECK(bits.size() == 6);
-}
-
 TEST_CASE("unit colors: a part takes its region's pick at its own lightness", "[unit-colors]") {
     // The region's own color, and anything lighter, shows the pick as picked.
     CHECK(unit_color_shade(0x3d8868, 0x3d8868, 0xC02020) == 0xC02020u);

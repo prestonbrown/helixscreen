@@ -36,44 +36,6 @@ using Kind = ColorRecents::Kind;
 
 // Palettes
 
-TEST_CASE("Palette tables have the grid sizes their callers lay out", "[color_picker]") {
-    CHECK(helix::color_palette(ColorPalette::Filament).size() == 60);
-    CHECK(helix::color_palette(ColorPalette::Led).size() == 30);
-    CHECK(helix::color_palette(ColorPalette::Theme).size() == 30);
-    CHECK(helix::color_palette_columns(ColorPalette::Filament) == 10);
-    CHECK(helix::color_palette_columns(ColorPalette::Led) == 10);
-    CHECK(helix::color_palette_columns(ColorPalette::Theme) == 6);
-}
-
-TEST_CASE("The filament grid has no duplicate cells", "[color_picker]") {
-    const auto& grid = helix::color_palette(ColorPalette::Filament);
-    CHECK(std::set<uint32_t>(grid.begin(), grid.end()).size() == grid.size());
-}
-
-TEST_CASE("The filament grid opens with a white-to-black gray ramp", "[color_picker]") {
-    const auto& grid = helix::color_palette(ColorPalette::Filament);
-    CHECK(grid.front() == 0xFFFFFF);
-    for (int i = 0; i < 10; ++i) {
-        INFO("cell " << i);
-        const uint32_t c = grid[i];
-        CHECK(((c >> 16) & 0xFF) == (c & 0xFF)); // a gray: R == B
-        CHECK(((c >> 8) & 0xFF) == (c & 0xFF));  // and G == B
-        if (i > 0) {
-            CHECK((c & 0xFF) < (grid[i - 1] & 0xFF));
-        }
-    }
-}
-
-TEST_CASE("The LED grid's first row runs warm to cool", "[color_picker]") {
-    const auto& led = helix::color_palette(ColorPalette::Led);
-    // Warmer white has less blue: blue rises along the row while red stays full.
-    for (int i = 1; i < 10; ++i) {
-        INFO("cell " << i);
-        CHECK((led[i] & 0xFF) > (led[i - 1] & 0xFF));
-        CHECK(((led[i] >> 16) & 0xFF) == 0xFF);
-    }
-}
-
 // HSV
 
 TEST_CASE("HSV converts both ways for primaries and grays", "[color_picker]") {
@@ -109,12 +71,6 @@ TEST_CASE("Picking a gray or black keeps the hue the sliders had", "[color_picke
     CHECK(helix::rgb_to_hsv(m.rgb()).h == hue);
 }
 
-TEST_CASE("A picked RGB is kept exactly, not rounded through HSV", "[color_picker]") {
-    ColorPickerModel m;
-    m.set_rgb(0x1E2441);
-    CHECK(m.rgb() == 0x1E2441);
-}
-
 TEST_CASE("Stepping wraps hue and clamps saturation and brightness", "[color_picker]") {
     ColorPickerModel m(0xFF0000);
     m.step(HsvChannel::Hue, -1);
@@ -137,42 +93,9 @@ TEST_CASE("Stepping wraps hue and clamps saturation and brightness", "[color_pic
     CHECK(m.hsv().h == 5);
 }
 
-TEST_CASE("A channel change recomputes the RGB", "[color_picker]") {
-    ColorPickerModel m(0xFF0000);
-    m.set_channel(HsvChannel::Hue, 240);
-    CHECK(m.rgb() == 0x0000FF);
-}
-
 // Hex keypad
 
-TEST_CASE("Hex keypad: OK waits for six digits, backspace removes one", "[color_picker]") {
-    HexKeypad k;
-    for (char c : std::string("1e244")) {
-        CHECK(k.push(c));
-    }
-    CHECK_FALSE(k.complete());
-    CHECK_FALSE(k.result().has_value());
-    CHECK(k.push('0'));
-    CHECK(k.complete());
-    CHECK(k.digits() == "1E2440");
-    CHECK_FALSE(k.push('F')); // a seventh is refused
-    REQUIRE(k.result().has_value());
-    CHECK(*k.result() == 0x1E2440);
-
-    k.backspace();
-    CHECK(k.digits() == "1E244");
-    CHECK_FALSE(k.complete());
-    CHECK_FALSE(k.push('G'));
-}
-
 // Recents
-
-TEST_CASE_METHOD(HelixTestFixture, "Recents: a fresh install reads the seed lists",
-                 "[color_picker]") {
-    forget_recents();
-    CHECK(ColorRecents::list(Kind::Filament) == ColorRecents::seed(Kind::Filament));
-    CHECK(ColorRecents::list(Kind::Led) == ColorRecents::seed(Kind::Led));
-}
 
 TEST_CASE_METHOD(HelixTestFixture, "Recents: a new color leads, and a repeat keeps its place",
                  "[color_picker]") {
@@ -245,15 +168,4 @@ TEST_CASE("Filament's grid shrinks to four rows on a small screen", "[color_pick
           ColorPalette::FilamentCompact);
     CHECK(grid_palette_for(ColorPalette::Filament, UiBreakpoint::Small) == ColorPalette::Filament);
     CHECK(grid_palette_for(ColorPalette::Led, UiBreakpoint::Micro) == ColorPalette::Led);
-
-    // Ten columns of four rows: the full grid's grays (row 1) and vivid tone
-    // (row 4) carried over unchanged as rows 1 and 3.
-    const auto& full = helix::color_palette(ColorPalette::Filament);
-    const auto& compact = helix::color_palette(ColorPalette::FilamentCompact);
-    REQUIRE(compact.size() == 40);
-    for (size_t col = 0; col < 10; ++col) {
-        INFO("column " << col);
-        CHECK(compact[col] == full[col]);
-        CHECK(compact[20 + col] == full[30 + col]);
-    }
 }

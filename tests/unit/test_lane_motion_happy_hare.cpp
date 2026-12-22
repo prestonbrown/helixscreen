@@ -5,6 +5,8 @@
 #include "ams_types.h"
 #include "core/update_queue.h"
 
+#include <utility>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
@@ -44,16 +46,12 @@ TEST_CASE_METHOD(HappyHareMotionFixture,
     CHECK(motion(3) == LaneMotion::TowardHub);
     CHECK(motion(2) == LaneMotion::None);
 
-    SECTION("an empty gate never shows motion") {
-        hh.feed_mmu_status(frame("Checking", 1));
-        CHECK(motion(1) == LaneMotion::None);
-    }
-    SECTION("a full load is the operation stream's, not lane motion") {
-        hh.feed_mmu_status(frame("Loading", 2));
-        CHECK(motion(2) == LaneMotion::None);
-    }
-    SECTION("idle clears it") {
-        hh.feed_mmu_status(frame("Idle", 3));
-        CHECK(motion(3) == LaneMotion::None);
+    // Idle clears it, an empty gate never shows motion, and a full load is the
+    // operation stream's, not lane motion.
+    for (auto [action, gate] :
+         {std::pair{"Idle", 3}, std::pair{"Checking", 1}, std::pair{"Loading", 2}}) {
+        CAPTURE(action, gate);
+        hh.feed_mmu_status(frame(action, gate));
+        CHECK(motion(gate) == LaneMotion::None);
     }
 }

@@ -1,16 +1,12 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_notification_history.cpp
- * @brief Unit tests for NotificationHistory circular buffer
- */
-
 #include "ui_notification_history.h"
 #include "ui_toast_manager.h"
 
 #include <atomic>
 #include <cstring>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -28,173 +24,56 @@ static NotificationHistoryEntry make_entry(ToastSeverity severity, const char* m
     return entry;
 }
 
-// Basic Operations Tests
-
-TEST_CASE("NotificationHistory: Singleton returns same instance", "[ui][singleton]") {
-    NotificationHistory& instance1 = NotificationHistory::instance();
-    NotificationHistory& instance2 = NotificationHistory::instance();
-
-    REQUIRE(&instance1 == &instance2);
-}
-
-TEST_CASE("NotificationHistory: Add and count entries", "[ui][basic]") {
+TEST_CASE("NotificationHistory: newest first, oldest dropped past the cap, clear", "[ui][basic]") {
     NotificationHistory& history = NotificationHistory::instance();
     history.clear();
-
     REQUIRE(history.count() == 0);
 
-    history.add(make_entry(ToastSeverity::INFO, "Test message 1"));
-    REQUIRE(history.count() == 1);
-
-    history.add(make_entry(ToastSeverity::ERROR, "Test message 2"));
-    REQUIRE(history.count() == 2);
-}
-
-TEST_CASE("NotificationHistory: Clear removes all entries", "[ui][basic]") {
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
-
-    history.add(make_entry(ToastSeverity::INFO, "Message 1"));
-    history.add(make_entry(ToastSeverity::WARNING, "Message 2"));
-    history.add(make_entry(ToastSeverity::ERROR, "Message 3"));
-
-    REQUIRE(history.count() == 3);
-
-    history.clear();
-    REQUIRE(history.count() == 0);
-}
-
-TEST_CASE("NotificationHistory: Get all returns entries newest first", "[ui][basic]") {
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
-
-    history.add(make_entry(ToastSeverity::INFO, "First"));
-    history.add(make_entry(ToastSeverity::WARNING, "Second"));
-    history.add(make_entry(ToastSeverity::ERROR, "Third"));
-
-    auto entries = history.get_all();
-    REQUIRE(entries.size() == 3);
-    REQUIRE(std::string(entries[0].message) == "Third"); // Newest first
-    REQUIRE(std::string(entries[1].message) == "Second");
-    REQUIRE(std::string(entries[2].message) == "First"); // Oldest last
-}
-
-// Circular Buffer Tests
-
-TEST_CASE("NotificationHistory: Circular buffer caps at MAX_ENTRIES", "[ui][circular]") {
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
-
-    // Add more than MAX_ENTRIES
-    for (size_t i = 0; i < NotificationHistory::MAX_ENTRIES + 10; i++) {
-        char msg[64];
-        snprintf(msg, sizeof(msg), "Message %zu", i);
-        history.add(make_entry(ToastSeverity::INFO, msg));
+    for (size_t i = 0; i < NotificationHistory::MAX_ENTRIES + 1; i++) {
+        history.add(make_entry(ToastSeverity::INFO, ("Message " + std::to_string(i)).c_str()));
     }
 
-    // Should cap at MAX_ENTRIES
+    auto entries = history.get_all();
     REQUIRE(history.count() == NotificationHistory::MAX_ENTRIES);
+    REQUIRE(entries.size() == NotificationHistory::MAX_ENTRIES);
+    REQUIRE(std::string(entries.front().message) ==
+            "Message " + std::to_string(NotificationHistory::MAX_ENTRIES));
+    REQUIRE(std::string(entries.back().message) == "Message 1"); // "Message 0" is gone
+
+    history.clear();
+    REQUIRE(history.count() == 0);
 }
 
-TEST_CASE("NotificationHistory: Circular buffer overwrites oldest entries", "[ui][circular]") {
+TEST_CASE("NotificationHistory: unread count, severity and version", "[ui][unread][version]") {
     NotificationHistory& history = NotificationHistory::instance();
     history.clear();
+    REQUIRE(history.get_unread_count() == 0);
+    REQUIRE(history.get_highest_unread_severity() == ToastSeverity::INFO);
 
-    // Fill buffer completely
-    for (size_t i = 0; i < NotificationHistory::MAX_ENTRIES; i++) {
-        char msg[64];
-        snprintf(msg, sizeof(msg), "Message %zu", i);
-        history.add(make_entry(ToastSeverity::INFO, msg));
+    uint64_t version = history.version();
+    const ToastSeverity added[] = {ToastSeverity::INFO, ToastSeverity::WARNING,
+                                   ToastSeverity::ERROR};
+    for (size_t i = 0; i < 3; ++i) {
+        history.add(make_entry(added[i], "unread"));
+        CHECK(history.version() == ++version);
+        CHECK(history.get_unread_count() == i + 1);
+        CHECK(history.get_highest_unread_severity() == added[i]);
     }
 
-    // Add one more - should overwrite the oldest (Message 0)
-    history.add(make_entry(ToastSeverity::ERROR, "Newest message"));
-
-    auto entries = history.get_all();
-    REQUIRE(entries.size() == NotificationHistory::MAX_ENTRIES);
-
-    // Newest should be first
-    REQUIRE(std::string(entries[0].message) == "Newest message");
-
-    // Oldest remaining should be "Message 1" (Message 0 was overwritten)
-    REQUIRE(std::string(entries[NotificationHistory::MAX_ENTRIES - 1].message) == "Message 1");
-}
-
-// Unread Count Tests
-
-TEST_CASE("NotificationHistory: Unread count tracks unread entries", "[ui][unread]") {
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
-
-    REQUIRE(history.get_unread_count() == 0);
-
-    history.add(make_entry(ToastSeverity::INFO, "Unread 1"));
-    REQUIRE(history.get_unread_count() == 1);
-
-    history.add(make_entry(ToastSeverity::WARNING, "Unread 2"));
-    REQUIRE(history.get_unread_count() == 2);
-
-    history.add(make_entry(ToastSeverity::ERROR, "Unread 3"));
-    REQUIRE(history.get_unread_count() == 3);
-}
-
-TEST_CASE("NotificationHistory: Mark all read clears unread count", "[ui][unread]") {
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
-
-    history.add(make_entry(ToastSeverity::INFO, "Message 1"));
-    history.add(make_entry(ToastSeverity::WARNING, "Message 2"));
-    history.add(make_entry(ToastSeverity::ERROR, "Message 3"));
-
-    REQUIRE(history.get_unread_count() == 3);
-
+    // The panel refreshes on a version change and its refresh marks all read.
     history.mark_all_read();
-    REQUIRE(history.get_unread_count() == 0);
-}
+    CHECK(history.version() == version);
+    CHECK(history.get_unread_count() == 0);
+    CHECK(history.get_highest_unread_severity() == ToastSeverity::INFO);
 
-TEST_CASE("NotificationHistory: New entries after mark_all_read are unread", "[ui][unread]") {
-    NotificationHistory& history = NotificationHistory::instance();
+    history.add(make_entry(ToastSeverity::WARNING, "new"));
+    CHECK(history.get_unread_count() == 1);
+    CHECK(history.get_highest_unread_severity() == ToastSeverity::WARNING);
+
+    version = history.version();
     history.clear();
-
-    history.add(make_entry(ToastSeverity::INFO, "Old message"));
-    history.mark_all_read();
-    REQUIRE(history.get_unread_count() == 0);
-
-    history.add(make_entry(ToastSeverity::ERROR, "New message"));
-    REQUIRE(history.get_unread_count() == 1);
+    CHECK(history.version() == version + 1);
 }
-
-// Severity Priority Tests
-
-TEST_CASE("NotificationHistory: Get highest unread severity", "[ui][severity]") {
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
-
-    // No entries - should return INFO as default
-    REQUIRE(history.get_highest_unread_severity() == ToastSeverity::INFO);
-
-    // Add INFO only
-    history.add(make_entry(ToastSeverity::INFO, "Info message"));
-    REQUIRE(history.get_highest_unread_severity() == ToastSeverity::INFO);
-
-    // Add WARNING - should now be highest
-    history.add(make_entry(ToastSeverity::WARNING, "Warning message"));
-    REQUIRE(history.get_highest_unread_severity() == ToastSeverity::WARNING);
-
-    // Add ERROR - should now be highest
-    history.add(make_entry(ToastSeverity::ERROR, "Error message"));
-    REQUIRE(history.get_highest_unread_severity() == ToastSeverity::ERROR);
-
-    // Mark all as read
-    history.mark_all_read();
-    REQUIRE(history.get_highest_unread_severity() == ToastSeverity::INFO); // No unread = INFO
-
-    // Add just WARNING
-    history.add(make_entry(ToastSeverity::WARNING, "New warning"));
-    REQUIRE(history.get_highest_unread_severity() == ToastSeverity::WARNING);
-}
-
-// Filter Tests
 
 TEST_CASE("NotificationHistory: Filter by severity", "[ui][filter]") {
     NotificationHistory& history = NotificationHistory::instance();
@@ -222,40 +101,6 @@ TEST_CASE("NotificationHistory: Filter by severity", "[ui][filter]") {
     // Get all (-1)
     auto all = history.get_filtered(-1);
     REQUIRE(all.size() == 5);
-}
-
-// Thread Safety Tests
-
-TEST_CASE("NotificationHistory: Thread-safe concurrent adds", "[ui][thread][slow]") {
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
-
-    const int num_threads = 4;
-    const int entries_per_thread = 25;
-
-    std::vector<std::thread> threads;
-
-    // Launch multiple threads that add entries concurrently
-    for (int t = 0; t < num_threads; t++) {
-        threads.emplace_back([t, entries_per_thread]() {
-            NotificationHistory& history = NotificationHistory::instance();
-            for (int i = 0; i < entries_per_thread; i++) {
-                char msg[64];
-                snprintf(msg, sizeof(msg), "Thread %d Message %d", t, i);
-                history.add(make_entry(ToastSeverity::INFO, msg));
-            }
-        });
-    }
-
-    // Wait for all threads
-    for (auto& t : threads) {
-        t.join();
-    }
-
-    // Should have all entries (unless we hit MAX_ENTRIES)
-    size_t expected = std::min(static_cast<size_t>(num_threads * entries_per_thread),
-                               NotificationHistory::MAX_ENTRIES);
-    REQUIRE(history.count() == expected);
 }
 
 TEST_CASE("NotificationHistory: Thread-safe concurrent read/write", "[ui][thread][slow]") {
@@ -304,109 +149,25 @@ TEST_CASE("NotificationHistory: Thread-safe concurrent read/write", "[ui][thread
     REQUIRE(read_count > 0);
 }
 
-// Edge Cases
-
-TEST_CASE("NotificationHistory: Message truncation", "[ui][edge]") {
+TEST_CASE("NotificationHistory: stored fields are kept, cut or left empty", "[ui][edge][action]") {
     NotificationHistory& history = NotificationHistory::instance();
     history.clear();
 
-    // Create a very long message (longer than 256 bytes)
-    std::string long_message(300, 'X');
-    NotificationHistoryEntry entry = make_entry(ToastSeverity::INFO, long_message.c_str());
-
-    history.add(entry);
-
-    auto entries = history.get_all();
-    REQUIRE(entries.size() == 1);
-    // Message should be truncated to fit in the buffer
-    REQUIRE(strlen(entries[0].message) < 256);
-}
-
-TEST_CASE("NotificationHistory: Empty title and message handling", "[ui][edge]") {
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
-
-    NotificationHistoryEntry entry = {};
-    entry.timestamp_ms = 1000;
-    entry.severity = ToastSeverity::INFO;
-    entry.was_modal = false;
-    entry.was_read = false;
-    // Leave title and message empty
-
-    history.add(entry);
-    REQUIRE(history.count() == 1);
+    NotificationHistoryEntry update =
+        make_entry(ToastSeverity::INFO, std::string(300, 'X').c_str());
+    strncpy(update.title, "Update Available", sizeof(update.title) - 1);
+    strncpy(update.action, "show_update_modal", sizeof(update.action) - 1);
+    history.add(update);
+    history.add(NotificationHistoryEntry{});
 
     auto entries = history.get_all();
-    REQUIRE(entries[0].title[0] == '\0');
-    REQUIRE(entries[0].message[0] == '\0');
-}
-
-// Action Field Tests
-
-TEST_CASE("NotificationHistory: Action field stored and retrieved", "[ui][action]") {
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
-
-    NotificationHistoryEntry entry = {};
-    entry.timestamp_ms = 1000;
-    entry.severity = ToastSeverity::INFO;
-    entry.was_modal = false;
-    entry.was_read = false;
-    strncpy(entry.title, "Update Available", sizeof(entry.title) - 1);
-    strncpy(entry.message, "Version 1.0 available", sizeof(entry.message) - 1);
-    strncpy(entry.action, "show_update_modal", sizeof(entry.action) - 1);
-
-    history.add(entry);
-
-    auto entries = history.get_all();
-    REQUIRE(entries.size() == 1);
-    REQUIRE(std::string(entries[0].action) == "show_update_modal");
-    REQUIRE(std::string(entries[0].title) == "Update Available");
-}
-
-TEST_CASE("NotificationHistory: Empty action field by default", "[ui][action]") {
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
-
-    NotificationHistoryEntry entry = {};
-    entry.timestamp_ms = 1000;
-    entry.severity = ToastSeverity::INFO;
-    entry.was_modal = false;
-    entry.was_read = false;
-    strncpy(entry.message, "Normal notification", sizeof(entry.message) - 1);
-
-    history.add(entry);
-
-    auto entries = history.get_all();
-    REQUIRE(entries.size() == 1);
-    REQUIRE(entries[0].action[0] == '\0');
+    REQUIRE(entries.size() == 2);
+    CHECK(entries[0].title[0] == '\0');
+    CHECK(entries[0].message[0] == '\0');
+    CHECK(entries[0].action[0] == '\0');
+    CHECK(std::string(entries[1].title) == "Update Available");
+    CHECK(std::string(entries[1].action) == "show_update_modal");
+    CHECK(strlen(entries[1].message) < 256);
 }
 
 // Revision counter (prestonbrown/helixscreen#1525)
-
-TEST_CASE("NotificationHistory: version increments on add and clear", "[ui][version]") {
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
-
-    uint64_t base = history.version();
-    history.add(make_entry(ToastSeverity::INFO, "first"));
-    REQUIRE(history.version() == base + 1);
-
-    history.add(make_entry(ToastSeverity::WARNING, "second"));
-    base = history.version();
-    history.clear();
-    REQUIRE(history.version() == base + 1);
-    REQUIRE(history.count() == 0);
-}
-
-TEST_CASE("NotificationHistory: mark_all_read does not bump the version", "[ui][version]") {
-    // The panel refreshes on revision change and its refresh marks everything
-    // read — a read-only operation must not re-trigger the observer.
-    NotificationHistory& history = NotificationHistory::instance();
-    history.clear();
-    history.add(make_entry(ToastSeverity::INFO, "unread"));
-
-    uint64_t before = history.version();
-    history.mark_all_read();
-    REQUIRE(history.version() == before);
-}

@@ -13,93 +13,50 @@
 
 using namespace helix::ui;
 
-// exclude_side_list_geometry
-
-TEST_CASE("exclude_side_list_geometry: landscape covers the right-hand column",
-          "[print-status][portrait][layout-decision]") {
-    const auto g = exclude_side_list_geometry(/*portrait=*/false);
-    CHECK(g.width_pct == 44); // ~= 4/9, the controls column's share of the row
-    CHECK(g.height_pct == 100);
-    CHECK_FALSE(g.anchor_bottom);
-}
-
-TEST_CASE("exclude_side_list_geometry: portrait covers the bottom of the stack",
-          "[print-status][portrait][layout-decision]") {
-    // A 44%-wide list anchored right covers 44% of *everything* in a stack and
-    // none of the controls fully. Full width, bottom-anchored, sized
-    // in px from the measured control stack so the object map stays visible.
-    const auto g = exclude_side_list_geometry(/*portrait=*/true, /*controls_h=*/300,
-                                              /*content_h=*/1000, /*gap=*/12);
-    CHECK(g.width_pct == 100);
-    CHECK(g.anchor_bottom);
-    CHECK(g.height_px == 312); // the controls plus the column's own gap
-}
-
-TEST_CASE("exclude_side_list_geometry: landscape ignores the portrait measurements",
-          "[print-status][portrait][layout-decision]") {
-    // The 44%/100% rule is derived from flex_grow="4" against "5" and measured
-    // pixel-exact. Feeding it measurements must not perturb it.
-    const auto bare = exclude_side_list_geometry(/*portrait=*/false);
-    const auto measured = exclude_side_list_geometry(/*portrait=*/false, /*controls_h=*/300,
-                                                     /*content_h=*/1000, /*gap=*/12);
-    CHECK(measured.width_pct == bare.width_pct);
-    CHECK(measured.height_pct == bare.height_pct);
-    CHECK(measured.anchor_bottom == bare.anchor_bottom);
-    CHECK(measured.height_px == 0); // percentage path, never a measured height
-}
-
-TEST_CASE("portrait_side_list_height: unmeasured yields 0, not a collapsed list",
-          "[print-status][portrait][layout-decision]") {
-    // 0 means "fall back to height_pct". A caller that treated it as a height
-    // would slide in a zero-tall list and the objects would be unreachable.
+// 0 px means "use height_pct": a measured height of 0 would be a list nobody can reach.
+TEST_CASE("exclude side list geometry", "[print-status][portrait][layout-decision]") {
+    struct Row {
+        const char* name;
+        bool portrait;
+        int32_t controls_h, content_h, gap, room_h;
+        int width_pct, height_pct, height_px;
+        bool anchor_bottom;
+    };
+    // 44% is ~4/9, the controls column's share of a landscape row. Portrait is full width.
+    const Row rows[] = {
+        {"landscape", false, 0, 0, 0, 0, 44, 100, 0, false},
+        {"landscape ignores measurements", false, 300, 1000, 12, 0, 44, 100, 0, false},
+        {"portrait covers the controls and gap", true, 300, 1000, 12, 0, 100,
+         kPortraitSideListFallbackPct, 312, true},
+        {"unmeasured", true, 0, 0, 0, 0, 100, kPortraitSideListFallbackPct, 0, true},
+        {"short controls take the floor", true, 60, 1300, 12, 0, 100, kPortraitSideListFallbackPct,
+         kMinSideListHeightPx, true},
+        {"tall controls leave some map", true, 900, 1000, 12, 0, 100, kPortraitSideListFallbackPct,
+         1000 * kMaxSideListCoveragePct / 100, true},
+        {"measured room is the ceiling", true, 600, 1000, 12, 590, 100,
+         kPortraitSideListFallbackPct, 590, true},
+        {"room does not stretch short controls", true, 300, 1000, 12, 590, 100,
+         kPortraitSideListFallbackPct, 312, true},
+        {"ceiling beats the floor", true, 10, 200, 0, 0, 100, kPortraitSideListFallbackPct,
+         200 * kMaxSideListCoveragePct / 100, true},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.name);
+        const auto g = exclude_side_list_geometry(row.portrait, row.controls_h, row.content_h,
+                                                  row.gap, row.room_h);
+        CHECK(g.width_pct == row.width_pct);
+        CHECK(g.anchor_bottom == row.anchor_bottom);
+        CHECK(g.height_px == row.height_px);
+        if (!row.portrait || row.height_px == 0) {
+            CHECK(g.height_pct == row.height_pct);
+        }
+    }
     CHECK(portrait_side_list_height(0, 1000, 12) == 0);
     CHECK(portrait_side_list_height(300, 0, 12) == 0);
     CHECK(portrait_side_list_height(-5, 1000, 12) == 0);
-
-    const auto g = exclude_side_list_geometry(/*portrait=*/true, 0, 0, 0);
-    CHECK(g.height_px == 0);
-    CHECK(g.height_pct == kPortraitSideListFallbackPct);
-}
-
-TEST_CASE("portrait_side_list_height: a short control stack still gets a usable list",
-          "[print-status][portrait][layout-decision]") {
-    // 320x1480: controls are ~14% of the column. Sized naively that is a list
-    // too short to show a row; the floor catches it.
-    CHECK(portrait_side_list_height(/*controls_h=*/60, /*content_h=*/1300, /*gap=*/12) ==
-          kMinSideListHeightPx);
-}
-
-TEST_CASE("portrait_side_list_height: a tall control stack never buries the map",
-          "[print-status][portrait][layout-decision]") {
-    // The list accompanies the object map; it must not become the reason the
-    // map cannot be tapped.
-    const int32_t content_h = 1000;
-    const int32_t ceiling = content_h * kMaxSideListCoveragePct / 100;
-    CHECK(portrait_side_list_height(/*controls_h=*/900, content_h, /*gap=*/12) == ceiling);
-    CHECK(ceiling < content_h); // something is always left for the map
-}
-
-TEST_CASE("portrait_side_list_height: measured room below the card is the ceiling",
-          "[print-status][portrait][layout-decision]") {
-    // Controls past 55% of the column: the list still covers all of them, up to
-    // the card and no further.
-    CHECK(portrait_side_list_height(/*controls_h=*/600, /*content_h=*/1000, /*gap=*/12,
-                                    /*room_h=*/590) == 590);
-    // Short controls are still sized from the controls, not stretched to the card.
-    CHECK(portrait_side_list_height(/*controls_h=*/300, /*content_h=*/1000, /*gap=*/12,
-                                    /*room_h=*/590) == 312);
-    const auto g = exclude_side_list_geometry(/*portrait=*/true, 600, 1000, 12, /*room_h=*/590);
-    CHECK(g.height_px == 590);
-}
-
-TEST_CASE("portrait_side_list_height: an extremely short column prefers a list over a sliver",
-          "[print-status][portrait][layout-decision]") {
-    // When the ceiling is below the floor the two clamps disagree. The ceiling
-    // wins: covering more of a tiny map beats a list that cannot show a row.
-    const int32_t content_h = 200; // ceiling = 110, below kMinSideListHeightPx
-    const int32_t ceiling = content_h * kMaxSideListCoveragePct / 100;
-    REQUIRE(ceiling < kMinSideListHeightPx);
-    CHECK(portrait_side_list_height(/*controls_h=*/10, content_h, /*gap=*/0) == ceiling);
+    static_assert(1000 * kMaxSideListCoveragePct / 100 < 1000, "something is left for the map");
+    static_assert(200 * kMaxSideListCoveragePct / 100 < kMinSideListHeightPx,
+                  "the ceiling-beats-floor row needs a ceiling under the floor");
 }
 
 TEST_CASE("action_row_fits: side-by-side widths and gaps against the row",

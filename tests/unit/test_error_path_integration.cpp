@@ -84,50 +84,45 @@ class LinkLossFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(LinkLossFixture,
-                 "a printer that went idle during an outage does not read as printing",
+TEST_CASE_METHOD(LinkLossFixture, "after an outage the job reads as the printer now reports it",
                  "[integration][error_path][reconnect]") {
-    frame({{"webhooks", {{"state", "ready"}}},
-           {"print_stats", {{"state", "printing"}, {"filename", "benchy.gcode"}}},
-           {"virtual_sdcard", {{"progress", 0.5}}}},
-          100.0);
-    set_connection(ConnectionState::CONNECTED);
-    REQUIRE(job_state() == PrintJobState::PRINTING);
+    struct Row {
+        const char* name;
+        const char* state_after; ///< what the reconnect snapshot reports
+        const char* file_after;
+        double progress_after;
+        PrintJobState job;
+        int shown_progress;
+    };
+    const Row rows[] = {
+        // The print finished, or was canceled at the printer, while nobody was listening.
+        {"went idle", "standby", "", 0.0, PrintJobState::STANDBY, 0},
+        {"still printing", "printing", "benchy.gcode", 0.8, PrintJobState::PRINTING, 80},
+    };
+    const auto snapshot = [&](const char* job, const char* file, double progress, double at) {
+        frame({{"webhooks", {{"state", "ready"}}},
+               {"print_stats", {{"state", job}, {"filename", file}}},
+               {"virtual_sdcard", {{"progress", progress}}}},
+              at);
+    };
+    double at = 100.0;
+    for (const Row& row : rows) {
+        INFO(row.name);
+        snapshot("printing", "benchy.gcode", 0.5, at++);
+        set_connection(ConnectionState::CONNECTED);
+        REQUIRE(job_state() == PrintJobState::PRINTING);
 
-    // The socket drops; the print finishes (or is cancelled at the printer)
-    // while nobody is listening.
-    set_connection(ConnectionState::RECONNECTING);
-    CHECK(connection() == static_cast<int>(ConnectionState::RECONNECTING));
+        set_connection(ConnectionState::RECONNECTING);
+        CHECK(connection() == static_cast<int>(ConnectionState::RECONNECTING));
+        set_connection(ConnectionState::CONNECTED);
+        snapshot(row.state_after, row.file_after, row.progress_after, at++);
 
-    // Reconnect: the discovery snapshot reports an idle printer.
-    set_connection(ConnectionState::CONNECTED);
-    frame({{"webhooks", {{"state", "ready"}}},
-           {"print_stats", {{"state", "standby"}, {"filename", ""}}},
-           {"virtual_sdcard", {{"progress", 0.0}}}},
-          101.0);
-
-    CHECK(connection() == static_cast<int>(ConnectionState::CONNECTED));
-    CHECK(job_state() == PrintJobState::STANDBY);
-    CHECK_FALSE(printer_has_job(job_state()));
-    CHECK(lv_subject_get_int(state().print_state().get_print_progress_subject()) == 0);
-}
-
-TEST_CASE_METHOD(LinkLossFixture,
-                 "a print that is still running after the outage keeps reading as printing",
-                 "[integration][error_path][reconnect]") {
-    frame({{"webhooks", {{"state", "ready"}}},
-           {"print_stats", {{"state", "printing"}, {"filename", "benchy.gcode"}}}},
-          100.0);
-    set_connection(ConnectionState::RECONNECTING);
-    set_connection(ConnectionState::CONNECTED);
-
-    frame({{"webhooks", {{"state", "ready"}}},
-           {"print_stats", {{"state", "printing"}, {"filename", "benchy.gcode"}}},
-           {"virtual_sdcard", {{"progress", 0.8}}}},
-          101.0);
-
-    CHECK(job_state() == PrintJobState::PRINTING);
-    CHECK(lv_subject_get_int(state().print_state().get_print_progress_subject()) == 80);
+        CHECK(connection() == static_cast<int>(ConnectionState::CONNECTED));
+        CHECK(job_state() == row.job);
+        CHECK(printer_has_job(job_state()) == (row.job == PrintJobState::PRINTING));
+        CHECK(lv_subject_get_int(state().print_state().get_print_progress_subject()) ==
+              row.shown_progress);
+    }
 }
 
 // AMS: the hardware disagrees with what the UI holds

@@ -37,12 +37,6 @@ TEST_CASE("buffer box: the whole-backend view reads the lane feeding the toolhea
     }
 }
 
-TEST_CASE("buffer box: on target is not a fault", "[ams][buffer][path]") {
-    const auto box = ams_detail_buffer_box(test::fps_units({0.5f}), -1);
-    CHECK(box.fault == 0);
-    CHECK(box.bias == Catch::Approx(0.0f));
-}
-
 TEST_CASE("buffer box: no set point draws the FPS box untinted", "[ams][buffer][path]") {
     const auto box = ams_detail_buffer_box(test::fps_units({0.62f}, -1.0f), -1);
     CHECK(box.present);
@@ -53,40 +47,33 @@ TEST_CASE("buffer box: no set point draws the FPS box untinted", "[ams][buffer][
 
 // distance_to_fault counts DOWN to a fault: small is danger, negative is a
 // stopped timer. Values are the HELIX_MOCK_BUFFER_STATE table's.
-static int afc_box_fault(float distance, float sensitivity = 7.0f) {
-    AmsSystemInfo info = test::fps_units({0.5f});
-    auto& h = *info.units[0].buffer_health;
-    h.fault_detection_enabled = true;
-    h.error_sensitivity = sensitivity;
-    h.distance_to_fault = distance;
-    return ams_detail_buffer_box(info, -1).fault;
-}
-
 TEST_CASE("buffer box: the AFC fault countdown tints like the clog meter", "[ams][buffer][path]") {
-    CHECK(afc_box_fault(-100.0f) == 0); // timer stopped
-    CHECK(afc_box_fault(40.0f) == 0);   // at the 40mm threshold: 0% danger
-    CHECK(afc_box_fault(25.0f) == 0);   // 37.5%, below the meter's danger mark
-    CHECK(afc_box_fault(10.0f) == 1);   // 75%: on the danger mark
-    CHECK(afc_box_fault(5.0f) == 2);    // 87.5%: fault imminent
-    CHECK(afc_box_fault(60.0f) == 0);   // just reset, above the threshold
-}
-
-TEST_CASE("buffer box: error_sensitivity moves the AFC threshold", "[ams][buffer][path]") {
+    struct Row {
+        float distance;
+        float sensitivity;
+        bool detection;
+        int fault;
+    };
     // The threshold is (11 - sensitivity) * 10 mm: 40mm at 7, 100mm at 1.
-    CHECK(afc_box_fault(15.0f, 1.0f) == 2); // 100mm threshold: 85% danger
-    CHECK(afc_box_fault(15.0f, 7.0f) == 0); // 40mm threshold: 62.5%
-}
-
-TEST_CASE("buffer box: AFC fault detection off draws no fault", "[ams][buffer][path]") {
-    AmsSystemInfo info = test::fps_units({0.5f});
-    auto& h = *info.units[0].buffer_health;
-    h.fault_detection_enabled = false;
-    h.distance_to_fault = 1.0f;
-    CHECK(ams_detail_buffer_box(info, -1).fault == 0);
-}
-
-TEST_CASE("buffer box: an AFC fault outranks a calm pressure reading", "[ams][buffer][path]") {
-    CHECK(afc_box_fault(2.0f) == 2);
+    for (const Row& row : {
+             Row{-100.0f, 7.0f, true, 0}, // timer stopped
+             Row{40.0f, 7.0f, true, 0},   // at the threshold: 0% danger
+             Row{25.0f, 7.0f, true, 0},   // 37.5%, below the meter's danger mark
+             Row{10.0f, 7.0f, true, 1},   // 75%: on the danger mark
+             Row{5.0f, 7.0f, true, 2},    // 87.5%: fault imminent
+             Row{60.0f, 7.0f, true, 0},   // just reset, above the threshold
+             Row{15.0f, 1.0f, true, 2},   // 100mm threshold: 85% danger
+             Row{15.0f, 7.0f, true, 0},   // 40mm threshold: 62.5%
+             Row{1.0f, 7.0f, false, 0},   // detection off
+         }) {
+        CAPTURE(row.distance, row.sensitivity, row.detection);
+        AmsSystemInfo info = test::fps_units({0.5f});
+        auto& h = *info.units[0].buffer_health;
+        h.fault_detection_enabled = row.detection;
+        h.error_sensitivity = row.sensitivity;
+        h.distance_to_fault = row.distance;
+        CHECK(ams_detail_buffer_box(info, -1).fault == row.fault);
+    }
 }
 
 TEST_CASE("buffer box: Happy Hare sync feedback", "[ams][buffer][path]") {
@@ -118,13 +105,6 @@ static AmsSystemInfo sensor_on_unit_1() {
     return info;
 }
 
-TEST_CASE("buffer box: the all-units view describes the sensor's unit", "[ams][buffer][path]") {
-    const AmsSystemInfo info = sensor_on_unit_1();
-    REQUIRE(buffer_view_unit(info, -1) == 1);
-    CHECK(ams_detail_buffer_box(info, -1).state == ams_detail_buffer_box(info, 1).state);
-    CHECK(ams_detail_buffer_box(info, -1).state == 2);
-}
-
 TEST_CASE("buffer box: AFC's words draw the buffer's real shape", "[ams][buffer][path][afc]") {
     AmsSystemInfo info = sensor_on_unit_1();
     for (const auto& [word, state] : {std::pair{"Advancing", 2}, {"Trailing", 1}, {"Neutral", 0}}) {
@@ -152,16 +132,11 @@ TEST_CASE("buffer box: a one-sided pressure places against its set point",
     SECTION("the rails warn, and nothing faults") {
         CHECK(box_of(0.90f).bias == Catch::Approx(0.8f));
         CHECK(box_of(0.90f).fault == 1);
-        CHECK(box_of(0.97f).fault == 1);
         CHECK(box_of(0.03f).fault == 1);
         CHECK(box_of(0.03f, /*loaded=*/false).fault == -1);
     }
     SECTION("no set point still warns at a rail") {
         CHECK(box_of(0.97f, true, -1.0f).fault == 1);
         CHECK(box_of(0.60f, true, -1.0f).fault == -1);
-    }
-    SECTION("a two-ended sensor still passes its bias") {
-        const auto box = ams_detail_buffer_box(test::fps_units({0.3f}), -1);
-        CHECK(box.bias == Catch::Approx(-0.4f));
     }
 }

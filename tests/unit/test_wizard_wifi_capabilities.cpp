@@ -60,12 +60,13 @@ class WizardCapabilityFixture : public LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(WizardCapabilityFixture,
-                 "The wizard offers the WiFi toggle when the radio can move", "[1429][wizard]") {
-    CHECK_FALSE(lv_obj_is_hidden(toggle_for(std::make_unique<WifiBackendMock>())));
-}
-
-TEST_CASE_METHOD(WizardCapabilityFixture,
-                 "The wizard hides the WiFi toggle when the backend cannot move the radio",
+                 "The wizard offers the WiFi toggle only when the radio can move",
                  "[1429][wizard]") {
-    CHECK(lv_obj_is_hidden(toggle_for(std::make_unique<NoToggleBackend>())));
+    const bool movable = GENERATE(true, false);
+    CAPTURE(movable);
+    std::unique_ptr<WifiBackend> backend = std::make_unique<WifiBackendMock>();
+    if (!movable) {
+        backend = std::make_unique<NoToggleBackend>();
+    }
+    CHECK(lv_obj_is_hidden(toggle_for(std::move(backend))) == !movable);
 }

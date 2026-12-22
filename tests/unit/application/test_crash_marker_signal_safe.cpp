@@ -29,7 +29,6 @@
 
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -55,33 +54,8 @@ void write_marker(const std::string& path) {
 
 } // namespace
 
-TEST_CASE("clear_crash_marker_signal_safe deletes the cached marker", "[application][crash_loop]") {
-    const std::string path = temp_marker_path("clear");
-    write_marker(path);
-    REQUIRE(fs::exists(path));
-
-    REQUIRE(helix::cache_crash_marker_path_for_signal(path));
-    helix::clear_crash_marker_signal_safe();
-
-    // This is the whole point: a supervisor SIGTERM must not leave a start
-    // timestamp behind to be counted toward the next boot's crash-loop total.
-    CHECK_FALSE(fs::exists(path));
-}
-
-TEST_CASE("clear_crash_marker_signal_safe is idempotent and tolerates a missing marker",
+TEST_CASE("clear_crash_marker_signal_safe deletes only the last cached marker",
           "[application][crash_loop]") {
-    const std::string path = temp_marker_path("missing");
-    fs::remove(path);
-    REQUIRE(helix::cache_crash_marker_path_for_signal(path));
-
-    // ENOENT is the normal case (test mode never writes a marker). Must not
-    // throw, abort, or otherwise misbehave inside a signal handler.
-    helix::clear_crash_marker_signal_safe();
-    helix::clear_crash_marker_signal_safe();
-    CHECK_FALSE(fs::exists(path));
-}
-
-TEST_CASE("caching re-points the clear at the newest path", "[application][crash_loop]") {
     const std::string first = temp_marker_path("first");
     const std::string second = temp_marker_path("second");
     write_marker(first);
@@ -89,13 +63,12 @@ TEST_CASE("caching re-points the clear at the newest path", "[application][crash
 
     REQUIRE(helix::cache_crash_marker_path_for_signal(first));
     REQUIRE(helix::cache_crash_marker_path_for_signal(second));
+    // The second call finds nothing: a missing marker is normal in test mode.
+    helix::clear_crash_marker_signal_safe();
     helix::clear_crash_marker_signal_safe();
 
-    // Only the most recently cached path is touched — proves the clear reads
-    // the buffer rather than, say, globbing or remembering the first call.
     CHECK(fs::exists(first));
     CHECK_FALSE(fs::exists(second));
-
     fs::remove(first);
 }
 
@@ -120,21 +93,6 @@ TEST_CASE("an unusable path is rejected and disarms the clear", "[application][c
     CHECK(fs::exists(real));
 
     fs::remove(real);
-}
-
-TEST_CASE("a start after three recent ones is a crash loop and clears the marker",
-          "[application][crash_loop]") {
-    ScopedRuntimeConfig scoped_config; // a detected loop arms safe mode globally
-    const std::string path = temp_marker_path("loop");
-    fs::remove(path);
-    constexpr long long kNow = 40;
-
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow));
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 10));
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 20));
-    REQUIRE(fs::exists(path));
-    CHECK(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 30));
-    CHECK_FALSE(fs::exists(path));
 }
 
 TEST_CASE("starts older than the window do not count toward a crash loop",
@@ -165,6 +123,7 @@ TEST_CASE("a crash loop boots this run in safe mode", "[application][crash_loop]
 
     REQUIRE(helix::record_start_and_check_crash_loop(path, kBoot, kNow + 30));
     CHECK(get_runtime_config()->crash_loop_safe_mode);
+    CHECK_FALSE(fs::exists(path));
 
     // The flag lives only in this process. The next start sees an empty
     // marker, so a fresh process stays in normal mode.
@@ -263,36 +222,17 @@ std::vector<long long> recent_seconds(const std::string& marker, long long now) 
 
 } // namespace
 
-TEST_CASE("only this boot's starts inside the window are recent", "[application][crash_loop]") {
+TEST_CASE("only this boot's well-formed starts inside the window are recent",
+          "[application][crash_loop]") {
     const std::string boot(kBoot);
-    const std::string marker =
-        boot + " 100\n" + kOtherBoot + " 100\n" + boot + " 30\n" + boot + " 29\n" + boot + " 60\n";
-
     // At 149s: 100, 30 (119s ago) and 60 count; 29 is 120s ago, the window's edge.
-    CHECK(recent_seconds(marker, 149) == std::vector<long long>{100, 30, 60});
-}
-
-TEST_CASE("a start later than now is not recent", "[application][crash_loop]") {
-    const std::string marker = std::string(kBoot) + " 150\n" + kBoot + " 140\n";
-    CHECK(recent_seconds(marker, 145) == std::vector<long long>{140});
-}
-
-TEST_CASE("junk and old-format marker lines are ignored", "[application][crash_loop]") {
-    const std::string boot(kBoot);
-    // The old format held one wall-clock epoch per line.
-    const std::string marker = "1770000000\n1770000010\n" + boot + " ten\n" + boot +
-                               " 10 extra\n\n" + boot + "\n" + boot + " 12\n";
-    CHECK(recent_seconds(marker, 20) == std::vector<long long>{12});
-}
-
-TEST_CASE("an old-format marker does not trip and is replaced", "[application][crash_loop]") {
-    ScopedRuntimeConfig scoped_config;
-    const std::string path = temp_marker_path("old_format");
-    std::ofstream(path, std::ios::trunc) << "1770000000\n1770000010\n1770000020\n";
-
-    CHECK_FALSE(helix::record_start_and_check_crash_loop(path, kBoot, 15));
-    std::ifstream in(path);
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    CHECK(text == std::string(kBoot) + " 15\n");
-    fs::remove(path);
+    CHECK(recent_seconds(boot + " 100\n" + kOtherBoot + " 100\n" + boot + " 30\n" + boot + " 29\n" +
+                             boot + " 60\n",
+                         149) == std::vector<long long>{100, 30, 60});
+    // A start later than now is not recent.
+    CHECK(recent_seconds(boot + " 150\n" + boot + " 140\n", 145) == std::vector<long long>{140});
+    // Junk, and the old format of one wall-clock epoch per line.
+    CHECK(recent_seconds("1770000000\n1770000010\n" + boot + " ten\n" + boot + " 10 extra\n\n" +
+                             boot + "\n" + boot + " 12\n",
+                         20) == std::vector<long long>{12});
 }

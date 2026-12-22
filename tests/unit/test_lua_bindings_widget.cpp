@@ -4,7 +4,6 @@
 #if HELIX_HAS_PLUGINS
 
 #include "../test_fixtures.h"
-#include "../test_helpers/log_capture.h"
 #include "../test_helpers/plugin_host_test_support.h"
 #include "../test_helpers/plugin_test_support.h"
 #include "lua_bindings.h"
@@ -48,40 +47,22 @@ TEST_CASE("widget hooks run for a declared widget", "[plugin][lua_bindings_widge
     CHECK(b.t.global("got") == "a123040A");
 }
 
-TEST_CASE("helix.widget refuses an undeclared widget", "[plugin][lua_bindings_widget]") {
-    BoundRuntime b({&install_widget_bindings});
-    REQUIRE(b.t.run(R"(ok, err = pcall(helix.widget, "nope", {}))"));
-    CHECK(b.t.global("ok") == "false");
-    CHECK(b.t.global("err").find("widgets") != std::string::npos);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "a menu check cannot re-register a widget",
-                 "[plugin][lua_bindings_widget][check]") {
-    BoundRuntime b({&install_ui_bindings, &install_widget_bindings});
-    WidgetDecl d;
-    d.id = "test-plugin__tile";
-    b.manifest.widgets.push_back(d);
-    REQUIRE(b.t.run(R"(
-        helix.widget("tile", { on_attach = function() end })
-        helix.ui.on("check", function() helix.widget("tile", {}); return true end)
-    )"));
-    helix::LogCapture logs;
-    CHECK_FALSE(call_ui_handler_sync(*b.t.rt, "check", {}, {}));
-    CHECK(logs.count_containing("helix.widget is not allowed in a menu check") == 1);
-    // The handler set registered outside the check is still the live one.
-    CHECK(dispatch_widget_hook(*b.t.rt, "test-plugin__tile", WidgetHook::Attach));
-    CHECK_FALSE(b.t.rt->faulted());
-}
-
-TEST_CASE("helix.widget refuses a hook key holding a non-function",
+TEST_CASE("helix.widget refuses an undeclared widget and a hook that is no function",
           "[plugin][lua_bindings_widget]") {
     BoundRuntime b({&install_widget_bindings});
     WidgetDecl d;
     d.id = "test-plugin__tile";
     b.manifest.widgets.push_back(d);
-    REQUIRE(b.t.run(R"(ok, err = pcall(helix.widget, "tile", { on_attach = 5 }))"));
-    CHECK(b.t.global("ok") == "false");
-    CHECK(b.t.global("err").find("on_attach") != std::string::npos);
+    const std::pair<const char*, const char*> rows[] = {
+        {R"(helix.widget, "nope", {})", "widgets"},
+        {R"(helix.widget, "tile", { on_attach = 5 })", "on_attach"},
+    };
+    for (const auto& [call, expect] : rows) {
+        INFO(call);
+        REQUIRE(b.t.run(std::string("ok, err = pcall(") + call + ")"));
+        CHECK(b.t.global("ok") == "false");
+        CHECK(b.t.global("err").find(expect) != std::string::npos);
+    }
 }
 
 namespace {

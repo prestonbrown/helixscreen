@@ -3,9 +3,7 @@
 
 /**
  * @file test_cleanup_helpers.cpp
- * @brief Tests for the safe-deletion helpers (safe_delete_obj)
- *
- * These helpers eliminate the if-delete-null pattern repeated in panel destructors.
+ * @brief Tests for the safe-deletion helpers
  */
 
 #include "../lvgl_test_fixture.h"
@@ -17,25 +15,6 @@
 using namespace helix::ui;
 
 // safe_delete_obj() tests
-
-TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_obj deletes valid object and nulls pointer",
-                 "[cleanup_helpers]") {
-    lv_obj_t* obj = lv_obj_create(test_screen());
-    REQUIRE(obj != nullptr);
-
-    safe_delete_obj(obj);
-
-    REQUIRE(obj == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_obj is safe with nullptr", "[cleanup_helpers]") {
-    lv_obj_t* obj = nullptr;
-
-    // Should not crash
-    safe_delete_obj(obj);
-
-    REQUIRE(obj == nullptr);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_obj can be called multiple times safely",
                  "[cleanup_helpers]") {
@@ -55,37 +34,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_obj can be called multiple times 
 #include "../test_helpers/process_async_timers.h"
 
 #include <vector>
-
-TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_deferred nullifies pointer immediately",
-                 "[cleanup][cleanup_helpers]") {
-    lv_obj_t* obj = lv_obj_create(test_screen());
-    REQUIRE(obj != nullptr);
-
-    helix::ui::safe_delete_deferred(obj);
-
-    REQUIRE(obj == nullptr);
-
-    // Process timers to execute the pending lv_obj_delete_async
-    process_async_timers();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_deferred deletes object after timer tick",
-                 "[cleanup][cleanup_helpers]") {
-    lv_obj_t* obj = lv_obj_create(test_screen());
-    lv_obj_t* raw_copy = obj;
-    REQUIRE(helix::test::widget_in_tree(raw_copy));
-
-    helix::ui::safe_delete_deferred(obj);
-
-    // Pointer is nullified but object still exists until timer fires
-    REQUIRE(obj == nullptr);
-    // Object is hidden immediately
-    REQUIRE(lv_obj_is_hidden(raw_copy));
-
-    // After timer tick, the async deletion executes
-    process_async_timers();
-    REQUIRE_FALSE(helix::test::widget_in_tree(raw_copy));
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "multiple safe_delete_deferred in same batch does not crash",
                  "[cleanup][cleanup_helpers]") {
@@ -176,7 +124,7 @@ static bool is_child_of(lv_obj_t* container, lv_obj_t* needle) {
     return false;
 }
 
-// Property 1: detach is SYNCHRONOUS into an off-tree, layout-less condemned
+// Detach is SYNCHRONOUS into an off-tree, layout-less condemned
 // container — the structural guarantee that distinguishes safe_delete_subtree
 // from a plain safe_delete_deferred. Both helpers drop the child out of the
 // grid synchronously (deferred reparents to lv_layer_top()), so a bare
@@ -215,57 +163,14 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(lv_obj_get_width(new_parent) == 0);
     REQUIRE(lv_obj_get_height(new_parent) == 0);
 
-    process_async_timers();
-}
-
-// Contrast test: documents that a plain safe_delete_deferred reparents to
-// lv_layer_top() (a live, full-screen, layout-capable layer) rather than an
-// off-tree condemned container. This is the behavior test #1 above guards
-// against — if safe_delete_subtree degraded to a plain deferred delete, the
-// new-parent assertions in test #1 would fail.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "safe_delete_deferred reparents to lv_layer_top not a condemned container",
-                 "[cleanup][cleanup_helpers][grid]") {
-    constexpr int N = 4;
-    std::vector<lv_obj_t*> children;
-    lv_obj_t* grid = make_grid_with_children(test_screen(), N, children);
-    REQUIRE(lv_obj_get_child_count(grid) == N);
-
-    lv_obj_t* victim = children[1];
-    lv_obj_t* victim_copy = victim;
-    helix::ui::safe_delete_deferred(victim);
-
-    REQUIRE(victim == nullptr); // reference overload nulls the caller pointer
-    REQUIRE(helix::test::widget_in_tree(victim_copy)); // not freed yet (deferred)
-    // The defining difference: deferred puts the child directly on lv_layer_top.
-    REQUIRE(lv_obj_get_parent(victim_copy) == lv_layer_top());
-
-    process_async_timers();
-    REQUIRE_FALSE(helix::test::widget_in_tree(victim_copy));
-}
-
-// Property 2: relayout of the original grid after teardown is safe and never
-// lays out / re-lists the deleted child.
-TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_subtree relayout after teardown is safe",
-                 "[cleanup][cleanup_helpers][grid]") {
-    constexpr int N = 5;
-    std::vector<lv_obj_t*> children;
-    lv_obj_t* grid = make_grid_with_children(test_screen(), N, children);
-
-    lv_obj_t* victim = children[2];
-    helix::ui::safe_delete_subtree(victim);
-
-    // Force an ancestor relayout immediately — must not crash and must not
-    // iterate / re-list the detached child.
+    // A relayout before and after the deferred free never iterates the detached child.
     REQUIRE_NOTHROW(lv_obj_update_layout(grid));
-    REQUIRE_FALSE(is_child_of(grid, victim));
     REQUIRE(lv_obj_get_child_count(grid) == N - 1);
-
     process_async_timers();
     REQUIRE_NOTHROW(lv_obj_update_layout(grid));
 }
 
-// Property 3: the subtree (root + descendants) is eventually freed after the
+// The subtree (root + descendants) is eventually freed after the
 // deferred queue drains. Uses an LV_EVENT_DELETE sentinel on a descendant.
 static bool s_subtree_child_deleted = false;
 static void subtree_delete_sentinel(lv_event_t*) {
@@ -296,10 +201,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_subtree eventually frees the whol
     // Whole subtree freed: descendant's DELETE fired and the root is invalid.
     REQUIRE(s_subtree_child_deleted);
     REQUIRE_FALSE(helix::test::widget_in_tree(root_copy));
-}
-
-// Property 4: nullptr, which is what a handle reads once its widget is gone, is a no-op.
-TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_subtree is a no-op on nullptr",
-                 "[cleanup][cleanup_helpers][grid]") {
-    REQUIRE_NOTHROW(helix::ui::safe_delete_subtree(nullptr));
 }

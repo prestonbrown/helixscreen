@@ -80,12 +80,15 @@ json registry(json lanes = json::object()) {
     return db;
 }
 
-/// A mock client that keeps every JSON-RPC request sent through it.
+/// A mock client that keeps every JSON-RPC request sent through it, and can fail
+/// or lose the answer of the calls of one name.
 class RecordingClient : public helix::testing::MockClientSubclass {
   public:
     using MockClientSubclass::MockClientSubclass;
     using MoonrakerClientMock::send_jsonrpc;
     std::vector<json> sent;
+    std::string failing;
+    std::string forgetting; ///< does what it is asked, and its answer never arrives
 
     int send_jsonrpc(const std::string& method, const json& params) override {
         sent.push_back({{"method", method}, {"params", params}});
@@ -97,6 +100,16 @@ class RecordingClient : public helix::testing::MockClientSubclass {
         bool silent = false,
         std::optional<helix::rpc_error_policy::CallerIntent> intent = std::nullopt) override {
         sent.push_back({{"method", method}, {"params", params}});
+        if (!failing.empty() && method.find(failing) != std::string::npos) {
+            MoonrakerError err;
+            err.message = "connection lost";
+            fail(err);
+            return helix::RequestId{};
+        }
+        if (!forgetting.empty() && method.find(forgetting) != std::string::npos) {
+            const auto lost = fail;
+            ok = [lost](const json&) { lost(MoonrakerError::unknown("timed out")); };
+        }
         return MoonrakerClientMock::send_jsonrpc(method, params, std::move(ok), std::move(fail),
                                                  timeout_ms, silent, intent);
     }
@@ -150,6 +163,24 @@ class Afc : public helix::AmsBackendAfc {
     }
 };
 
+/// Fresh AmsState and printer subjects, sending through @p api.
+void start_ams(helix::IMoonrakerAPI& api) {
+    auto& ams = helix::AmsState::instance();
+    ams.clear_backends();
+    ams.deinit_subjects();
+    get_printer_state().init_subjects(false);
+    ams.init_subjects(false);
+    ams.set_moonraker_api(&api);
+}
+
+template <typename BackendT>
+void stop_ams(std::unique_ptr<helix::test::RegisteredBackend<BackendT>>& backend) {
+    settle();
+    helix::AmsState::instance().set_moonraker_api(nullptr);
+    backend.reset();
+    helix::AmsState::instance().deinit_subjects();
+}
+
 template <typename BackendT> struct Rig : LVGLTestFixture {
     helix::testing::ShutdownFirst<RecordingClient> client{
         MoonrakerClientMock::PrinterType::VORON_24};
@@ -174,22 +205,14 @@ template <typename BackendT> struct Rig : LVGLTestFixture {
     std::unique_ptr<LocalSpoolLinks> links;
 
     Rig() {
-        auto& ams = helix::AmsState::instance();
-        ams.clear_backends();
-        ams.deinit_subjects();
-        get_printer_state().init_subjects(false);
-        ams.init_subjects(false);
-        ams.set_moonraker_api(&api);
+        start_ams(api);
         producer.seed({{"registry", "active"}, {"contract", "1.1"}});
         producer.seed_registry(registry());
     }
     ~Rig() override {
         links.reset();
         source.reset();
-        settle();
-        helix::AmsState::instance().set_moonraker_api(nullptr);
-        backend.reset();
-        helix::AmsState::instance().deinit_subjects();
+        stop_ams(backend);
     }
 
     RegistrySpoolSource::Send send() {
@@ -376,41 +399,35 @@ TEST_CASE_METHOD(ChangerRig,
     CHECK_FALSE(stored.contains("helix_catalog_id"));
 }
 
-TEST_CASE_METHOD(ChangerRig, "a lane moved to another registry spool keeps no record of the first",
-                 "[spool_tags][local_spools][lane]") {
-    connect();
-    pick(1, kRed);
-    REQUIRE(slot(1).local_spool_id == kRed);
-    const auto lane = (**backend).lane_id(1);
-    const auto first = helix::ams::lane_sources(lane).spoolman;
-    REQUIRE(first.has_value());
-    REQUIRE(helix::ams::described_spool(*first) == helix::LinkedSpool::local(kRed));
-
-    pick(1, kBlue);
-
-    CHECK(slot(1).local_spool_id == kBlue);
-    CHECK(slot(1).material == "PETG");
-    const auto after = helix::ams::lane_sources(lane).spoolman;
-    CHECK((!after.has_value() ||
-           helix::ams::described_spool(*after) == helix::LinkedSpool::local(kBlue)));
-}
-
-TEST_CASE_METHOD(ChangerRig, "a lane holds a registry spool or a Spoolman one, never both",
+TEST_CASE_METHOD(ChangerRig, "a relinked lane holds the new spool alone, registry or Spoolman",
                  "[spool_tags][local_spools][lane]") {
     connect();
     auto& ams = helix::AmsState::instance();
-    pick(0, kRed);
-    REQUIRE(ams.link_spool_to_slot(0, spoolman_spool(12), SlotEditOrigin::User).error.success());
-    settle();
-    CHECK(slot(0).spoolman_id == 12);
-    CHECK(slot(0).local_spool_id == 0);
-    CHECK(client.mock_db_get("lane_data", "T0")["spool_id"] == 12);
-    CHECK_FALSE(client.mock_db_get("lane_data", "T0").contains("spool"));
+    const auto lane = (**backend).lane_id(1);
+    const auto described = [&] { return helix::ams::lane_sources(lane).spoolman; };
+    pick(1, kRed);
+    REQUIRE(slot(1).local_spool_id == kRed);
+    REQUIRE(described().has_value());
+    REQUIRE(helix::ams::described_spool(*described()) == helix::LinkedSpool::local(kRed));
 
-    pick(0, kBlue);
-    CHECK(slot(0).spoolman_id == 0);
-    CHECK(slot(0).local_spool_id == kBlue);
-    CHECK(client.mock_db_get("lane_data", "T0")["spool_id"].is_null());
+    // Another registry spool: no record of the first stays.
+    pick(1, kBlue);
+    CHECK(slot(1).local_spool_id == kBlue);
+    CHECK(slot(1).material == "PETG");
+    CHECK((!described().has_value() ||
+           helix::ams::described_spool(*described()) == helix::LinkedSpool::local(kBlue)));
+
+    REQUIRE(ams.link_spool_to_slot(1, spoolman_spool(12), SlotEditOrigin::User).error.success());
+    settle();
+    CHECK(slot(1).spoolman_id == 12);
+    CHECK(slot(1).local_spool_id == 0);
+    CHECK(client.mock_db_get("lane_data", "T1")["spool_id"] == 12);
+    CHECK_FALSE(client.mock_db_get("lane_data", "T1").contains("spool"));
+
+    pick(1, kBlue);
+    CHECK(slot(1).spoolman_id == 0);
+    CHECK(slot(1).local_spool_id == kBlue);
+    CHECK(client.mock_db_get("lane_data", "T1")["spool_id"].is_null());
 }
 
 TEST_CASE_METHOD(ChangerRig, "a spool moved to a second lane leaves the first",
@@ -504,60 +521,59 @@ TEST_CASE_METHOD(ChangerRig, "only a full list without the spool drops a lane's 
     }
 }
 
-TEST_CASE_METHOD(ChangerRig, "a spool made while a list read is out keeps its lane",
+TEST_CASE_METHOD(ChangerRig, "a spool made while the list is out or unreadable keeps its lane",
                  "[spool_tags][local_spools][lane]") {
     connect();
-    holding = {"spools"};
-    // Another client's edit starts a read, answered before the new spool exists.
-    owner("spool_set", {{"id", "372"}, {"set", {{"remaining_weight", 10.0}}}});
-    const int made = add_and_assign(1);
-
-    deliver("spools");
-    CHECK(slot(1).local_spool_id == made);
-
-    SECTION("the read that follows lands") {
-        while (!held.empty()) {
-            deliver("spools");
+    SECTION("the list cannot be read") {
+        failing = "spools";
+        const int made = add_and_assign(1);
+        for (int i = 0; i < 3; ++i) {
+            links->tick();
+            settle();
+            CHECK(slot(1).local_spool_id == made);
         }
-        REQUIRE(source->held().find(made) != nullptr);
-        CHECK(slot(1).local_spool_id == made);
-        // Once a list has shown the spool, a list without it drops the link.
-        holding.clear();
-        owner("spool_delete", {{"id", std::to_string(made)}});
-        CHECK(slot(1).local_spool_id == 0);
-    }
-    SECTION("the read that follows is slow") {
-        links->tick();
-        links->tick();
-        settle();
-        CHECK(slot(1).local_spool_id == made);
-    }
-    SECTION("the read that follows fails") {
-        deliver("spools", /*timed_out=*/true);
-        CHECK(slot(1).local_spool_id == made);
-        holding.clear();
+        failing.clear();
         links->tick();
         settle();
         REQUIRE(source->held().find(made) != nullptr);
         CHECK(slot(1).local_spool_id == made);
     }
-}
+    SECTION("a read is out when the spool is made") {
+        holding = {"spools"};
+        // Another client's edit starts a read, answered before the new spool exists.
+        owner("spool_set", {{"id", "372"}, {"set", {{"remaining_weight", 10.0}}}});
+        const int made = add_and_assign(1);
 
-TEST_CASE_METHOD(ChangerRig, "a spool made while the registry's list cannot be read keeps its lane",
-                 "[spool_tags][local_spools][lane]") {
-    connect();
-    failing = "spools";
-    const int made = add_and_assign(1);
-    for (int i = 0; i < 3; ++i) {
-        links->tick();
-        settle();
+        deliver("spools");
         CHECK(slot(1).local_spool_id == made);
+
+        SECTION("the read that follows lands") {
+            while (!held.empty()) {
+                deliver("spools");
+            }
+            REQUIRE(source->held().find(made) != nullptr);
+            CHECK(slot(1).local_spool_id == made);
+            // Once a list has shown the spool, a list without it drops the link.
+            holding.clear();
+            owner("spool_delete", {{"id", std::to_string(made)}});
+            CHECK(slot(1).local_spool_id == 0);
+        }
+        SECTION("the read that follows is slow") {
+            links->tick();
+            links->tick();
+            settle();
+            CHECK(slot(1).local_spool_id == made);
+        }
+        SECTION("the read that follows fails") {
+            deliver("spools", /*timed_out=*/true);
+            CHECK(slot(1).local_spool_id == made);
+            holding.clear();
+            links->tick();
+            settle();
+            REQUIRE(source->held().find(made) != nullptr);
+            CHECK(slot(1).local_spool_id == made);
+        }
     }
-    failing.clear();
-    links->tick();
-    settle();
-    REQUIRE(source->held().find(made) != nullptr);
-    CHECK(slot(1).local_spool_id == made);
 }
 
 TEST_CASE_METHOD(ChangerRig, "a lane another screen links to a spool not listed here yet keeps it",
@@ -840,49 +856,17 @@ TEST_CASE_METHOD(AfcRig, "an AFC lane linked to a Spoolman spool keeps it over t
 
 namespace {
 
-/// A mock client whose calls of one name fail while it is set.
-class FailingClient : public helix::testing::MockClientSubclass {
-  public:
-    using MockClientSubclass::MockClientSubclass;
-    using MoonrakerClientMock::send_jsonrpc;
-    std::string failing;
-    std::string forgetting; ///< does what it is asked, and its answer never arrives
-
-    helix::RequestId send_jsonrpc(
-        const std::string& method, const json& params, helix::SharedCallback<void(const json&)> ok,
-        helix::SharedCallback<void(const MoonrakerError&)> fail, uint32_t timeout_ms = 0,
-        bool silent = false,
-        std::optional<helix::rpc_error_policy::CallerIntent> intent = std::nullopt) override {
-        if (!failing.empty() && method.find(failing) != std::string::npos) {
-            MoonrakerError err;
-            err.message = "connection lost";
-            fail(err);
-            return helix::RequestId{};
-        }
-        if (!forgetting.empty() && method.find(forgetting) != std::string::npos) {
-            const auto lost = fail;
-            ok = [lost](const json&) { lost(MoonrakerError::unknown("timed out")); };
-        }
-        return MoonrakerClientMock::send_jsonrpc(method, params, std::move(ok), std::move(fail),
-                                                 timeout_ms, silent, intent);
-    }
-};
-
 /// The app's own tag session on the mock printer serving a registry.
 template <typename BackendT> struct Session : LVGLTestFixture {
     helix::ScopedEnv registry{"HELIX_MOCK_LANETAG", "registry"};
     helix::ScopedEnv spoolman{"HELIX_MOCK_SPOOLMAN", nullptr};
-    helix::testing::ShutdownFirst<FailingClient> client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::testing::ShutdownFirst<RecordingClient> client{
+        MoonrakerClientMock::PrinterType::VORON_24};
     MoonrakerAPIMock api{client, get_printer_state()};
     std::unique_ptr<helix::test::RegisteredBackend<BackendT>> backend;
 
     Session() {
-        auto& ams = helix::AmsState::instance();
-        ams.clear_backends();
-        ams.deinit_subjects();
-        get_printer_state().init_subjects(false);
-        ams.init_subjects(false);
-        ams.set_moonraker_api(&api);
+        start_ams(api);
         get_printer_state().capabilities_state().set_spoolman_available(false);
         st::init_subjects();
         backend = std::make_unique<helix::test::RegisteredBackend<BackendT>>(&api);
@@ -892,10 +876,7 @@ template <typename BackendT> struct Session : LVGLTestFixture {
     }
     ~Session() override {
         st::detach_printer();
-        settle();
-        helix::AmsState::instance().set_moonraker_api(nullptr);
-        backend.reset();
-        helix::AmsState::instance().deinit_subjects();
+        stop_ams(backend);
     }
 
     /// The printer's status, until nothing it starts is left to answer.

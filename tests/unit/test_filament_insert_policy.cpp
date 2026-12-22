@@ -3,6 +3,8 @@
 
 #include "filament_insert_policy.h"
 
+#include <utility>
+
 #include "../catch_amalgamated.hpp"
 
 using helix::FilamentInsertContext;
@@ -18,48 +20,32 @@ FilamentInsertContext insertion() {
 }
 } // namespace
 
-TEST_CASE("insert policy: empty to present with the setting on opens the editor",
+TEST_CASE("insert policy: only an unguarded empty-to-present edge opens the editor",
           "[filament][insert_policy]") {
     REQUIRE(should_open_editor_on_insert(insertion()));
-}
 
-TEST_CASE("insert policy: every guard suppresses", "[filament][insert_policy]") {
-    auto c = insertion();
-    SECTION("setting off") {
-        c.setting_enabled = false;
+    using C = FilamentInsertContext;
+    const std::pair<const char*, void (*)(C&)> suppressed[] = {
+        {"setting off", [](C& c) { c.setting_enabled = false; }},
+        {"print active or paused", [](C& c) { c.print_active = true; }},
+        {"operation in progress", [](C& c) { c.operation_busy = true; }},
+        {"editor already open", [](C& c) { c.editor_open = true; }},
+        {"no prior state (startup, reconnect)", [](C& c) { c.was_present = std::nullopt; }},
+        {"already present", [](C& c) { c.was_present = true; }},
+        {"removal",
+         [](C& c) {
+             c.was_present = true;
+             c.is_present = false;
+         }},
+        {"no reading now", [](C& c) { c.is_present = std::nullopt; }},
+        {"still empty", [](C& c) { c.is_present = false; }},
+    };
+    for (const auto& [name, change] : suppressed) {
+        INFO(name);
+        C c = insertion();
+        change(c);
+        CHECK_FALSE(should_open_editor_on_insert(c));
     }
-    SECTION("print active or paused") {
-        c.print_active = true;
-    }
-    SECTION("operation in progress") {
-        c.operation_busy = true;
-    }
-    SECTION("editor already open") {
-        c.editor_open = true;
-    }
-    REQUIRE_FALSE(should_open_editor_on_insert(c));
-}
-
-TEST_CASE("insert policy: only a stated-empty to stated-present edge counts",
-          "[filament][insert_policy]") {
-    auto c = insertion();
-    SECTION("first reading after startup or reconnect has no prior state") {
-        c.was_present = std::nullopt;
-    }
-    SECTION("already present") {
-        c.was_present = true;
-    }
-    SECTION("removal") {
-        c.was_present = true;
-        c.is_present = false;
-    }
-    SECTION("no reading now") {
-        c.is_present = std::nullopt;
-    }
-    SECTION("still empty") {
-        c.is_present = false;
-    }
-    REQUIRE_FALSE(should_open_editor_on_insert(c));
 }
 
 TEST_CASE("insert policy: manual load presence combines the entry and toolhead readings",

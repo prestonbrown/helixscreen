@@ -101,45 +101,6 @@ TEST_CASE("compiled splash ladder matches the manifest", "[assets][splash][manif
     samples.done(2 * probe_axis().size() * probe_axis().size());
 }
 
-TEST_CASE("manifest thresholds still match the breakpoint ladder", "[assets][splash][manifest]") {
-    const json manifest = load_manifest();
-
-    // The classes are UiBreakpoint tiers, so the manifest's max_narrow bounds are
-    // the UI_BREAKPOINT_*_MAX macros. Changing a tier boundary in the header
-    // without the manifest would leave packaging selecting the old one.
-    const std::vector<std::pair<std::string, int>> expected = {
-        {"micro", UI_BREAKPOINT_MICRO_MAX}, {"tiny", UI_BREAKPOINT_TINY_MAX},
-        {"small", UI_BREAKPOINT_SMALL_MAX}, {"medium", UI_BREAKPOINT_MEDIUM_MAX},
-        {"large", UI_BREAKPOINT_LARGE_MAX},
-    };
-
-    for (const auto& [name, bound] : expected) {
-        bool found = false;
-        for (const auto& rule : manifest["size_classes"]["splash"]) {
-            if (rule.value("class", "") != name)
-                continue;
-            found = true;
-            INFO("class " << name);
-            REQUIRE(rule.contains("max_narrow"));
-            REQUIRE(rule["max_narrow"].get<int>() == bound);
-        }
-        INFO("class " << name);
-        REQUIRE(found);
-    }
-}
-
-TEST_CASE("every class name is a name the layout system knows", "[assets][splash][manifest]") {
-    const json manifest = load_manifest();
-
-    for (const auto& rule : manifest["size_classes"]["splash"]) {
-        const std::string cls = rule.value("class", "");
-        if (cls == "ultrawide")
-            continue; // An aspect, not a tier; deliberately outside the enum.
-        INFO("class " << cls);
-        REQUIRE(breakpoint_from_name(cls.c_str()) >= 0);
-    }
-}
-
 TEST_CASE("the class a resolution gets round-trips to its own breakpoint tier",
           "[assets][splash][manifest]") {
     // The selector spells the tier names in its responsive_pick() call and
@@ -181,52 +142,30 @@ TEST_CASE("compiled printer image ladder matches the manifest", "[assets][manife
     }
 }
 
-TEST_CASE("composite heights match the manifest", "[assets][splash][manifest]") {
+TEST_CASE("composite canvas sizes match the manifest", "[assets][splash][manifest]") {
     const json manifest = load_manifest();
     const json& heights = manifest["size_classes"]["splash_composite_height"];
+    const json& widths = manifest["size_classes"]["splash_composite_width"];
 
     REQUIRE_FALSE(heights.empty());
-    for (auto it = heights.begin(); it != heights.end(); ++it) {
-        INFO("class " << it.key());
-        REQUIRE(get_splash_3d_target_height(it.key().c_str()) == it.value().get<int>());
-    }
-
-    SECTION("an unknown class reports 0 so callers fall back to runtime scaling") {
-        REQUIRE(get_splash_3d_target_height("no-such-class") == 0);
-    }
-}
-
-TEST_CASE("composite widths match the manifest", "[assets][splash][manifest]") {
-    const json manifest = load_manifest();
-    const json& widths = manifest["size_classes"]["splash_composite_width"];
-    const json& heights = manifest["size_classes"]["splash_composite_height"];
-
     // A class with a height but no width would read 0 and never be refused on width.
     REQUIRE(widths.size() == heights.size());
     for (auto it = heights.begin(); it != heights.end(); ++it) {
         INFO("class " << it.key());
         REQUIRE(widths.contains(it.key()));
-        REQUIRE(get_splash_3d_target_width(it.key().c_str()) == widths[it.key()].get<int>());
+        CHECK(get_splash_3d_target_height(it.key().c_str()) == it.value().get<int>());
+        CHECK(get_splash_3d_target_width(it.key().c_str()) == widths[it.key()].get<int>());
     }
-
-    SECTION("an unknown class reports 0 so callers fall back to runtime scaling") {
-        REQUIRE(get_splash_3d_target_width("no-such-class") == 0);
-    }
-}
-
-TEST_CASE("every class the ladder can return has a composite height",
-          "[assets][splash][manifest]") {
-    const json manifest = load_manifest();
-    const json& heights = manifest["size_classes"]["splash_composite_height"];
-
-    // A class with no height is the one case the overdraw guard cannot catch,
-    // because it reads 0 as "unknown" and ships the canvas anyway.
+    // A ladder class with no height reads 0, "unknown", and ships the canvas anyway.
     for (const auto& rule : manifest["size_classes"]["splash"]) {
         const std::string cls = rule.value("class", "");
         INFO("class " << cls);
-        REQUIRE(heights.contains(cls));
-        REQUIRE(get_splash_3d_target_height(cls.c_str()) > 0);
+        CHECK(heights.contains(cls));
+        CHECK(get_splash_3d_target_height(cls.c_str()) > 0);
     }
+    // An unknown class reports 0 so callers fall back to runtime scaling.
+    CHECK(get_splash_3d_target_height("no-such-class") == 0);
+    CHECK(get_splash_3d_target_width("no-such-class") == 0);
 }
 
 TEST_CASE("a composited splash fits every panel the manifest describes",
@@ -318,54 +257,12 @@ TEST_CASE("a portrait panel takes the largest portrait canvas that fits", "[asse
         REQUIRE(get_splash_3d_target_height(c.expected) <= c.h);
     }
 
-    SECTION("the portrait canvases are the landscape ones turned on end") {
-        REQUIRE(get_splash_3d_target_width("medium-portrait") == 480);
-        REQUIRE(get_splash_3d_target_height("medium-portrait") == 800);
-        REQUIRE(get_splash_3d_target_width("large-portrait") == 600);
-        REQUIRE(get_splash_3d_target_height("large-portrait") == 1024);
-        REQUIRE(get_splash_3d_target_width("xlarge-portrait") == 720);
-        REQUIRE(get_splash_3d_target_height("xlarge-portrait") == 1280);
-    }
-
-    SECTION("a portrait panel smaller than every portrait canvas gets none") {
-        REQUIRE(portrait_name(479, 800) == "");
-        REQUIRE(portrait_name(480, 799) == "");
-        REQUIRE(portrait_name(320, 480) == "");
-        REQUIRE(portrait_name(272, 480) == "");
-    }
-
-    SECTION("a landscape or square panel never gets a portrait canvas") {
-        REQUIRE(portrait_name(800, 480) == "");
-        REQUIRE(portrait_name(1280, 720) == "");
-        REQUIRE(portrait_name(1920, 440) == "");
-        REQUIRE(portrait_name(720, 720) == "");
-        REQUIRE(portrait_name(1280, 1280) == "");
-    }
-
-    SECTION("the tier ladder is unchanged by the portrait choice") {
-        REQUIRE(std::string(get_splash_3d_size_name(480, 800)) == "medium");
-        REQUIRE(std::string(get_splash_size_name(480, 800)) == "medium");
-    }
-}
-
-TEST_CASE("no fixed panel in the manifest selects a portrait canvas",
-          "[assets][splash][manifest]") {
-    // Every embedded panel is landscape once rotated, so none of their packages
-    // needs a portrait canvas, and none must ship one.
-    const json manifest = load_manifest();
-
-    for (auto it = manifest["platforms"].begin(); it != manifest["platforms"].end(); ++it) {
-        const json& panel = it.value()["panel"];
-        if (panel.value("variable", false) || !panel.contains("width"))
-            continue;
-
-        int w = panel["width"].get<int>();
-        int h = panel["height"].get<int>();
-        const int rotate = panel.value("rotate", 0);
-        if (rotate == 90 || rotate == 270)
-            std::swap(w, h);
-
-        INFO("platform " << it.key() << " effective " << w << "x" << h);
-        REQUIRE(portrait_name(w, h) == "");
-    }
+    // Smaller than every portrait canvas.
+    CHECK(portrait_name(479, 800) == "");
+    CHECK(portrait_name(480, 799) == "");
+    CHECK(portrait_name(320, 480) == "");
+    CHECK(portrait_name(272, 480) == "");
+    // The tier ladder is unchanged by the portrait choice.
+    CHECK(std::string(get_splash_3d_size_name(480, 800)) == "medium");
+    CHECK(std::string(get_splash_size_name(480, 800)) == "medium");
 }

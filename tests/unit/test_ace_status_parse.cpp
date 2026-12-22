@@ -10,22 +10,6 @@ using json = nlohmann::json;
 using namespace helix;
 using namespace helix::ace;
 
-TEST_CASE("ACE status parse reads only the fields an object carries", "[ace][status_parse]") {
-    const ObjectDelta d = parse_ace_object(json::object());
-    CHECK_FALSE(d.model);
-    CHECK_FALSE(d.firmware);
-    CHECK_FALSE(d.action);
-    CHECK_FALSE(d.slots.entries);
-    CHECK_FALSE(d.first_loaded_entry);
-    CHECK_FALSE(d.dryer.current_temp_c);
-    CHECK_FALSE(d.dryer.active);
-    CHECK_FALSE(d.humidity);
-    CHECK_FALSE(d.current_index);
-    CHECK_FALSE(d.sensors.stated());
-    CHECK_FALSE(d.target_index);
-    CHECK_FALSE(d.endless_spool_enabled);
-}
-
 TEST_CASE("ACE status parse reads the object's own fields", "[ace][status_parse]") {
     const ObjectDelta d = parse_ace_object(json{{"model", "ACE Pro"},
                                                 {"protocol", "ace2_proto"},

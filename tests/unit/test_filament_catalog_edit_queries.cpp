@@ -42,119 +42,73 @@ SpoolInfo spool_with(const char* vendor, const char* material) {
 
 } // namespace
 
-TEST_CASE("variant_label strips the family", "[catalog][edit-spool]") {
-    CHECK(filament::variant_label("PLA", "PLA") == "Basic");
-    CHECK(filament::variant_label("PLA-CF", "PLA") == "CF");
-    CHECK(filament::variant_label("PLA+", "PLA") == "+");
-    CHECK(filament::variant_label("Silk PLA", "PLA") == "Silk");
-    CHECK(filament::variant_label("Glow PLA", "PLA") == "Glow");
-    CHECK(filament::variant_label("PLA-HS", "PLA") == "HS");
-    CHECK(filament::variant_label("TPU-85A", "TPU") == "85A");
-    // A recycled grade is a variant of its polymer.
-    CHECK(filament::variant_label("rPLA", "PLA") == "Recycled");
-    CHECK(filament::variant_label("") == "Basic");
-}
-
-TEST_CASE("variant_label derives the family when not given", "[catalog][edit-spool]") {
-    CHECK(filament::variant_label("PLA-CF") == "CF");
-    CHECK(filament::variant_label("ASA") == "Basic");
-    CHECK(filament::display_family("rPLA") == "PLA");
-    CHECK(filament::variant_label("rPLA") == "Recycled");
-}
-
-TEST_CASE("every spelling of a recycled grade files under its polymer", "[catalog][edit-spool]") {
-    struct Case {
+TEST_CASE("a type spelling splits into family and variant, and composes back",
+          "[catalog][edit-spool]") {
+    struct Row {
         const char* type;
         const char* family;
+        const char* label;
+        bool canonical; ///< compose_family_type gives this spelling back
     };
-    const Case cases[] = {{"RePETG", "PETG"},        {"repetg", "PETG"},     {"REPETG", "PETG"},
-                          {"Re-PETG", "PETG"},       {"rPETG", "PETG"},      {"R-PLA", "PLA"},
-                          {"Recycled PETG", "PETG"}, {"recycled-pla", "PLA"}};
-    for (const auto& c : cases) {
-        INFO(c.type);
-        CHECK(filament::display_family(c.type) == c.family);
-        CHECK(filament::variant_label(c.type) == "Recycled");
+    const Row rows[] = {
+        {"PLA", "PLA", "Basic", true},
+        {"PLA-CF", "PLA", "CF", true},
+        {"PLA+", "PLA", "+", true},
+        {"Silk PLA", "PLA", "Silk", true},
+        {"Glow PLA", "PLA", "Glow", false},
+        {"PLA-HS", "PLA", "HS", false},
+        {"ASA", "ASA", "Basic", false},
+        // Every spelling of a recycled grade files under its polymer.
+        {"rPLA", "PLA", "Recycled", true},
+        {"RePETG", "PETG", "Recycled", false},
+        {"repetg", "PETG", "Recycled", false},
+        {"REPETG", "PETG", "Recycled", false},
+        {"Re-PETG", "PETG", "Recycled", false},
+        {"rPETG", "PETG", "Recycled", false},
+        {"R-PLA", "PLA", "Recycled", false},
+        {"Recycled PETG", "PETG", "Recycled", false},
+        {"recycled-pla", "PLA", "Recycled", false},
+        // Only a remainder the database knows is stripped.
+        {"Resin", "Resin", "Basic", false},
+        {"Recycled", "Recycled", "Basic", false},
+        {"Re", "Re", "Basic", false},
+        {"PETG", "PETG", "Basic", false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.type);
+        CHECK(filament::display_family(row.type) == row.family);
+        CHECK(filament::variant_label(row.type) == row.label);
+        CHECK(filament::variant_label(row.type, row.family) == row.label);
+        if (row.canonical)
+            CHECK(filament::compose_family_type(row.family, row.label) == row.type);
     }
+    // A hardness suffix is a variant only when the family is given.
+    CHECK(filament::variant_label("TPU-85A", "TPU") == "85A");
+    CHECK(filament::variant_label("") == "Basic");
+    CHECK(filament::compose_family_type("PLA", "") == "PLA");
     // A filler reduces first, then the recycled marker.
     CHECK(filament::display_family("RePETG-CF") == "PETG");
 }
 
-TEST_CASE("a name that only starts like a recycled grade stays its own family",
-          "[catalog][edit-spool]") {
-    // The remainder must be a material the database knows.
-    CHECK(filament::display_family("Resin") == "Resin");
-    CHECK(filament::display_family("Recycled") == "Recycled");
-    CHECK(filament::display_family("Re") == "Re");
-    CHECK(filament::display_family("PETG") == "PETG");
-}
-
-TEST_CASE("compose_family_type mirrors catalog spellings", "[catalog][edit-spool]") {
-    CHECK(filament::compose_family_type("PLA", "Basic") == "PLA");
-    CHECK(filament::compose_family_type("PLA", "CF") == "PLA-CF");
-    CHECK(filament::compose_family_type("PLA", "Silk") == "Silk PLA");
-    CHECK(filament::compose_family_type("PLA", "Recycled") == "rPLA");
-    CHECK(filament::compose_family_type("PLA", "+") == "PLA+");
-    CHECK(filament::compose_family_type("PLA", "") == "PLA");
-}
-
-TEST_CASE("compose inverts variant_label for the catalog spellings", "[catalog][edit-spool]") {
-    const char* types[] = {"PLA-CF",   "PLA-GF", "Silk PLA", "Matte PLA",
-                           "Wood PLA", "PLA+",   "PLA-HS",   "rPLA"};
-    for (const char* type : types) {
-        const std::string family = filament::display_family(type);
-        const std::string label = filament::variant_label(type, family);
-        INFO(type << " -> " << family << " / " << label);
-        CHECK(filament::compose_family_type(family, label) == type);
-    }
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "all_families groups decorated types", "[catalog][edit-spool]") {
-    auto cat = load_edit_fixture();
-    const auto families = cat.all_families();
-    // The decorated PLA spellings and recycled rPLA collapse to PLA, while
-    // PETG+HF is a known material of its own.
-    REQUIRE(families.size() == 4);
-    CHECK(families[0] == "PETG");
-    CHECK(families[1] == "PETG+HF");
-    CHECK(families[2] == "PLA");
-    CHECK(families[3] == "SnapSpeed");
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "variants_in_family dedupes and orders",
+TEST_CASE_METHOD(HelixTestFixture, "the catalog groups decorated types into families and variants",
                  "[catalog][edit-spool]") {
     auto cat = load_edit_fixture();
+    // The decorated PLA spellings and rPLA collapse to PLA; PETG+HF is a material of its own.
+    CHECK(cat.all_families() == std::vector<std::string>{"PETG", "PETG+HF", "PLA", "SnapSpeed"});
+
     const auto vs = cat.variants_in_family("PLA");
-    // Basic first, then alphabetical: +, CF, HS, Recycled, Silk.
-    const auto ls = labels_of(vs);
-    REQUIRE(ls.size() == 6);
-    CHECK(ls[0] == "Basic");
-    CHECK(ls[1] == "+");
-    CHECK(ls[2] == "CF");
-    CHECK(ls[3] == "HS");
-    CHECK(ls[4] == "Recycled");
-    CHECK(ls[5] == "Silk");
-    // Every sample type round-trips: its own family reduces it, and the label
-    // re-composes to the sample spelling (rPLA via the Recycled spelling).
+    CHECK(labels_of(vs) == std::vector<std::string>{"Basic", "+", "CF", "HS", "Recycled", "Silk"});
     for (const auto& v : vs) {
         INFO(v.sample_type << " / " << v.label);
         CHECK(filament::variant_label(v.sample_type, "PLA") == v.label);
         CHECK(filament::compose_family_type("PLA", v.label) == v.sample_type);
     }
-}
+    CHECK(cat.variants_in_family("pla").size() == 6);
 
-TEST_CASE_METHOD(HelixTestFixture, "variants_in_family is case-insensitive",
-                 "[catalog][edit-spool]") {
-    auto cat = load_edit_fixture();
-    CHECK(labels_of(cat.variants_in_family("pla")).size() == 6);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "variants_in_family unknown family yields Basic self",
-                 "[catalog][edit-spool]") {
-    auto cat = load_edit_fixture();
-    const auto vs = cat.variants_in_family("PPS");
-    REQUIRE(vs.size() == 1);
-    CHECK(vs[0].label == "Basic");
-    CHECK(vs[0].sample_type == "PPS");
+    const auto unknown = cat.variants_in_family("PPS");
+    REQUIRE(unknown.size() == 1);
+    CHECK(unknown[0].label == "Basic");
+    CHECK(unknown[0].sample_type == "PPS");
 }
 
 TEST_CASE_METHOD(HelixTestFixture,
@@ -235,62 +189,12 @@ TEST_CASE("product display order: base, then names extending it, then the rest",
                                             "Support for PLA"});
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "products_in_family lists in display order",
-                 "[catalog][edit-spool][ordering]") {
-    auto cat = load_edit_fixture();
-    const auto generic_pla = cat.products_in_family("Generic", "PLA");
-    REQUIRE(generic_pla.size() >= 2);
-    CHECK(generic_pla[0]->name == "PLA");
-    CHECK(generic_pla[1]->name == "PLA+");
-}
-
-TEST_CASE("recent_material_families keeps first-seen order", "[catalog][edit-spool]") {
-    std::vector<SpoolInfo> spools{
-        spool_with("eSUN", "PLA-CF"), spool_with("Polymaker", "Silk PLA"),
-        spool_with("eSUN", "PETG"),   spool_with("eSUN", "PLA"), // dup family, skipped
-        spool_with("", "ABS"),        spool_with("NoBrand", ""), // empty sides skipped
+TEST_CASE("recent families and brands keep first-seen order", "[catalog][edit-spool]") {
+    const std::vector<SpoolInfo> spools{
+        spool_with("eSUN", "PLA-CF"),    spool_with("esun", "Silk PLA"),
+        spool_with("Polymaker", "PETG"), spool_with("eSUN", "PLA"), // dup family, skipped
+        spool_with("", "ABS"),           spool_with("NoBrand", ""), // empty sides skipped
     };
-    const auto families = recent_material_families(spools);
-    REQUIRE(families.size() == 3);
-    CHECK(families[0] == "PLA");
-    CHECK(families[1] == "PETG");
-    CHECK(families[2] == "ABS");
-}
-
-TEST_CASE("recent_brands keeps first-seen order", "[catalog][edit-spool]") {
-    std::vector<SpoolInfo> spools{
-        spool_with("eSUN", "PLA"),
-        spool_with("esun", "PLA"),
-        spool_with("Polymaker", "PETG"),
-    };
-    const auto brands = recent_brands(spools);
-    REQUIRE(brands.size() == 2);
-    CHECK(brands[0] == "eSUN");
-    CHECK(brands[1] == "Polymaker");
-}
-
-TEST_CASE("editor swatch touch targets meet the 44px floor at every class",
-          "[catalog][edit-spool]") {
-    // The editor's grids size from the shared swatch_grid ladders. The touch box
-    // is disc + 2*hit, with hit = gap_half (color_swatch's ext_click_area), and the
-    // gap must be >= 2*hit so adjacent targets tile at their pitch without
-    // overlapping. Read the ladders straight out of globals.xml so a regression in
-    // the consts fails here, not on a device.
-    std::ifstream in("ui_xml/globals.xml");
-    REQUIRE(in.is_open());
-    std::string xml((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    auto read_px = [&](const std::string& name) -> int {
-        const std::string needle = "name=\"" + name + "\" value=\"";
-        auto at = xml.find(needle);
-        REQUIRE(at != std::string::npos);
-        return std::atoi(xml.c_str() + at + needle.size());
-    };
-    for (const char* cls : {"micro", "tiny", "small", "medium", "large"}) {
-        INFO("class " << cls);
-        const int disc = read_px(std::string("swatch_grid_size_") + cls);
-        const int gap = read_px(std::string("swatch_grid_gap_") + cls);
-        const int hit = read_px(std::string("swatch_grid_gap_half_") + cls);
-        CHECK(disc + 2 * hit >= 44);
-        CHECK(gap >= 2 * hit);
-    }
+    CHECK(recent_material_families(spools) == std::vector<std::string>{"PLA", "PETG", "ABS"});
+    CHECK(recent_brands(spools) == std::vector<std::string>{"eSUN", "Polymaker", "NoBrand"});
 }

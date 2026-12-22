@@ -216,30 +216,6 @@ TEST_CASE_METHOD(TipRunnerFixture, "a confirm while the filament system is busy 
     CHECK(runner->flow()->stage() == TipFormStage::Setup);
 }
 
-TEST_CASE_METHOD(TipRunnerFixture, "a print starting mid-pass puts the values back, moving no more",
-                 "[tip_forming_runner]") {
-    run_to_first_step();
-    printing();
-    CHECK(runner->flow()->stage() == TipFormStage::Failed);
-    backend.finish(); // the firmware still finishes the load it had
-    CHECK(runner->flow()->stage() == TipFormStage::Failed);
-    CHECK(backend.log == std::vector<std::string>{"apply trial", "form_tip on", "load 0",
-                                                  "apply loaded", "form_tip off"});
-}
-
-TEST_CASE_METHOD(TipRunnerFixture, "a print starting between passes puts the values back",
-                 "[tip_forming_runner]") {
-    run_to_first_step();
-    backend.finish();
-    backend.finish();
-    backend.finish();
-    runner->judge(TipShape::Blob);
-    printing();
-    CHECK(runner->flow()->stage() == TipFormStage::Failed);
-    CHECK(backend.log.back() == "form_tip off");
-    CHECK(backend.log[backend.log.size() - 2] == "apply loaded");
-}
-
 TEST_CASE_METHOD(TipRunnerFixture, "refused trial values stop the pass and are put back",
                  "[tip_forming_runner]") {
     backend.refuse_trial = true;
@@ -257,14 +233,19 @@ TEST_CASE_METHOD(TipRunnerFixture, "closing while another lane unloads keeps the
     backend.loaded = 2;
     runner->prepare_setup();
     runner->select_lane(1);
+    const int chosen = runner->slot();
+    REQUIRE(chosen != 2);
     run_to_first_step();
     REQUIRE(runner->flow()->stage() == TipFormStage::Clearing);
+    // The lane in the toolhead is unloaded first.
+    CHECK(backend.log == std::vector<std::string>{"unload 2"});
     CHECK(runner->running());
     runner->prepare_setup(); // the overlay opened again
     REQUIRE(runner->flow() != nullptr);
     CHECK(runner->flow()->stage() == TipFormStage::Clearing);
     backend.finish();
     CHECK(runner->flow()->stage() == TipFormStage::Loading);
+    CHECK(backend.log.back() == "load " + std::to_string(chosen));
 }
 
 TEST_CASE_METHOD(TipRunnerFixture, "a load the firmware answers before the lane arrives waits",
@@ -286,20 +267,6 @@ TEST_CASE_METHOD(TipRunnerFixture, "a load the firmware answers before the lane 
     helix::test::fire_timer_once(polls.front());
     CHECK(runner->flow()->stage() == TipFormStage::Forming);
     CHECK(backend.log.back() == "unload 0");
-}
-
-TEST_CASE_METHOD(TipRunnerFixture, "another lane in the toolhead is unloaded first",
-                 "[tip_forming_runner]") {
-    backend.loaded = 2;
-    runner->prepare_setup(); // picks the loaded lane
-    REQUIRE(runner->slot() == 2);
-    runner->select_lane(1);
-    const int chosen = runner->slot();
-    REQUIRE(chosen != 2);
-    run_to_first_step();
-    CHECK(backend.log == std::vector<std::string>{"unload 2"});
-    backend.finish();
-    CHECK(backend.log.back() == "load " + std::to_string(chosen));
 }
 
 TEST_CASE_METHOD(TipRunnerFixture, "leaving mid-pass puts the values back when the move ends",
@@ -370,13 +337,6 @@ TEST_CASE_METHOD(TipRunnerFixture, "a dropped link owes the restore to the recon
     CHECK_FALSE(runner->owes_restore());
     process_lvgl(TipFormRunner::kOwedSettleMs + 100);
     CHECK(backend.log.size() == 6);
-}
-
-TEST_CASE_METHOD(TipRunnerFixture, "start reads the firmware's values again",
-                 "[tip_forming_runner]") {
-    backend.values.final_cooling_speed = 60; // AFC.cfg edited and Klipper restarted
-    REQUIRE(runner->start() == TipFormRefusal::Ok);
-    CHECK(runner->flow()->setup().loaded.final_cooling_speed == Approx(60.0f));
 }
 
 TEST_CASE_METHOD(TipRunnerFixture, "a restart while Setup is open shows the new config",

@@ -141,28 +141,36 @@ TEST_CASE("terminate_and_reap signals nothing once waitpid fails", "[child_proce
 
 namespace {
 
-/// Run @p argv (looked up on PATH) through spawn_child with stdout on a pipe;
-/// its output.
-std::string spawn_argv_and_read(const char* const* argv) {
-    int fds[2];
-    REQUIRE(::pipe(fds) == 0);
-    helix::ChildIo io;
-    io.stdout_fd = fds[1];
-    helix::ChildOptions options;
-    options.search_path = true;
-    const pid_t pid = helix::spawn_child(argv[0], argv, nullptr, io, options);
-    ::close(fds[1]);
-    REQUIRE(pid > 0);
+/// Everything the child wrote to @p fd; closes it and reaps @p pid.
+std::string drain_and_reap(int fd, pid_t pid) {
     std::string out;
     char buf[256];
     ssize_t n;
-    while ((n = ::read(fds[0], buf, sizeof(buf))) > 0) {
+    while (pid > 0 && (n = ::read(fd, buf, sizeof(buf))) > 0) {
         out.append(buf, static_cast<size_t>(n));
     }
-    ::close(fds[0]);
-    int status = 0;
-    ::waitpid(pid, &status, 0);
+    ::close(fd);
+    if (pid > 0) {
+        ::waitpid(pid, nullptr, 0);
+    }
     return out;
+}
+
+/// Run @p argv through spawn_child with stdout on a pipe; its output, empty if it never
+/// started. argv[0] is looked up on PATH unless @p envp is given: a PATH search runs on the
+/// app's own environment. No assertions: a worker thread calls this.
+std::string spawn_argv_and_read(const char* const* argv, char* const* envp = nullptr,
+                                helix::ChildOptions options = {}) {
+    int fds[2];
+    if (::pipe(fds) != 0) {
+        return {};
+    }
+    helix::ChildIo io;
+    io.stdout_fd = fds[1];
+    options.search_path = envp == nullptr;
+    const pid_t pid = helix::spawn_child(argv[0], argv, envp, io, options);
+    ::close(fds[1]);
+    return drain_and_reap(fds[0], pid);
 }
 
 /// Run `sh -c @p script` through spawn_child; its output.
@@ -180,10 +188,6 @@ std::string blocked_mask_line(const std::string& status_text) {
 }
 
 } // namespace
-
-TEST_CASE("spawn_child wires stdout to the given fd", "[child_process]") {
-    CHECK(spawn_and_read("echo hello") == "hello\n");
-}
 
 TEST_CASE("spawn_child closes every inherited fd above stderr", "[child_process]") {
     // A descriptor the app holds without CLOEXEC (a socket, say), numbered
@@ -224,22 +228,10 @@ TEST_CASE("spawn_child leaves both signal masks as the parent's", "[child_proces
 }
 
 TEST_CASE("spawn_child hands execve the environment it is given", "[child_process]") {
-    int fds[2];
-    REQUIRE(::pipe(fds) == 0);
-    helix::ChildIo io;
-    io.stdout_fd = fds[1];
-    const char* argv[] = {"sh", "-c", "echo \"$HELIX_SPAWN_TEST\"", nullptr};
+    const char* argv[] = {"/bin/sh", "-c", "echo \"$HELIX_SPAWN_TEST\"", nullptr};
     char var[] = "HELIX_SPAWN_TEST=42";
     char* envp[] = {var, nullptr};
-    const pid_t pid = helix::spawn_child("/bin/sh", argv, envp, io);
-    ::close(fds[1]);
-    REQUIRE(pid > 0);
-    char buf[16] = {};
-    const ssize_t n = ::read(fds[0], buf, sizeof(buf) - 1);
-    ::close(fds[0]);
-    int status = 0;
-    ::waitpid(pid, &status, 0);
-    CHECK(std::string(buf, n > 0 ? static_cast<size_t>(n) : 0) == "42\n");
+    CHECK(spawn_argv_and_read(argv, envp) == "42\n");
 }
 
 TEST_CASE("spawn_child gives unwired streams /dev/null", "[child_process]") {
@@ -270,25 +262,10 @@ TEST_CASE("spawn_child raises nice relative to the spawning thread", "[child_pro
         const auto tid = static_cast<id_t>(::syscall(SYS_gettid));
         ::setpriority(PRIO_PROCESS, tid, ::getpriority(PRIO_PROCESS, tid) + 2);
         worker_nice = ::getpriority(PRIO_PROCESS, tid);
-        int fds[2];
-        if (::pipe(fds) != 0) {
-            return;
-        }
-        helix::ChildIo io;
-        io.stdout_fd = fds[1];
         helix::ChildOptions options;
         options.nice = 3;
-        const char* argv[] = {"sh", "-c", "cut -d' ' -f19 /proc/self/stat", nullptr};
-        const pid_t pid = helix::spawn_child("/bin/sh", argv, nullptr, io, options);
-        ::close(fds[1]);
-        char buf[16] = {};
-        const ssize_t n = pid > 0 ? ::read(fds[0], buf, sizeof(buf) - 1) : 0;
-        ::close(fds[0]);
-        int status = 0;
-        if (pid > 0) {
-            ::waitpid(pid, &status, 0);
-        }
-        child_nice.assign(buf, n > 0 ? static_cast<size_t>(n) : 0);
+        const char* argv[] = {"/bin/sh", "-c", "cut -d' ' -f19 /proc/self/stat", nullptr};
+        child_nice = spawn_argv_and_read(argv, nullptr, options);
     });
     worker.join();
     CHECK(child_nice == std::to_string(std::min(worker_nice + 3, 19)) + "\n");
@@ -343,16 +320,7 @@ TEST_CASE("spawn_child wires a pipe that landed on a standard stream's number", 
     ::close(saved_stdin);
     REQUIRE(write_end == 0);
     REQUIRE(pid > 0);
-    std::string out;
-    char buf[64];
-    ssize_t n;
-    while ((n = ::read(fds[0], buf, sizeof(buf))) > 0) {
-        out.append(buf, static_cast<size_t>(n));
-    }
-    ::close(fds[0]);
-    int status = 0;
-    ::waitpid(pid, &status, 0);
-    CHECK(out == "hello\n");
+    CHECK(drain_and_reap(fds[0], pid) == "hello\n");
 }
 
 TEST_CASE("ChildEnvironment sets and removes a child's variables, never the app's",
@@ -369,24 +337,12 @@ TEST_CASE("ChildEnvironment sets and removes a child's variables, never the app'
     CHECK(std::string(env.get("HELIX_CHILD_ENV_ADDED")) == "new");
     CHECK(env.get("HELIX_CHILD_ENV_REMOVED") == nullptr);
 
-    int fds[2];
-    REQUIRE(::pipe(fds) == 0);
-    helix::ChildIo io;
-    io.stdout_fd = fds[1];
-    const char* argv[] = {"sh", "-c",
+    const char* argv[] = {"/bin/sh", "-c",
                           "printf '%s|%s|%s|%s' \"$HELIX_CHILD_ENV_KEPT\" "
                           "\"$HELIX_CHILD_ENV_REPLACED\" \"${HELIX_CHILD_ENV_REMOVED-unset}\" "
                           "\"$HELIX_CHILD_ENV_ADDED\"",
                           nullptr};
-    const pid_t pid = helix::spawn_child("/bin/sh", argv, env.envp(), io);
-    ::close(fds[1]);
-    REQUIRE(pid > 0);
-    char buf[64] = {};
-    const ssize_t n = ::read(fds[0], buf, sizeof(buf) - 1);
-    ::close(fds[0]);
-    int status = 0;
-    ::waitpid(pid, &status, 0);
-    CHECK(std::string(buf, n > 0 ? static_cast<size_t>(n) : 0) == "app|child|unset|new");
+    CHECK(spawn_argv_and_read(argv, env.envp()) == "app|child|unset|new");
 
     CHECK(std::string(std::getenv("HELIX_CHILD_ENV_REPLACED")) == "app");
     CHECK(std::string(std::getenv("HELIX_CHILD_ENV_REMOVED")) == "app");

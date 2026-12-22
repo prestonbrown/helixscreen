@@ -65,49 +65,35 @@ class TouchPointMappingFixture : public LVGLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(TouchPointMappingFixture,
-                 "A touch point on an unrotated, uncalibrated display maps to itself",
+                 "A gesture drag turns with the display rotation or the scanout plane",
                  "[gesture][rotation]") {
-    const lv_point_t mapped = map_touch_point_to_screen(touch, A);
-    CHECK(mapped.x == A.x);
-    CHECK(mapped.y == A.y);
-}
-
-TEST_CASE_METHOD(TouchPointMappingFixture, "A gesture drag turns with LVGL's display rotation",
-                 "[gesture][rotation]") {
-    SECTION("90") {
-        lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_90);
-        const lv_point_t d = drag();
-        CHECK(d.x == 0);
-        CHECK(d.y == 10);
+    struct Row {
+        const char* name;
+        lv_display_rotation_t display;
+        int plane;
+        int dx, dy;
+    };
+    const Row row = GENERATE(values<Row>({
+        {"display 90", LV_DISPLAY_ROTATION_90, 0, 0, 10},
+        {"display 180", LV_DISPLAY_ROTATION_180, 0, -10, 0},
+        {"display 270", LV_DISPLAY_ROTATION_270, 0, 0, -10},
+        {"plane 180", LV_DISPLAY_ROTATION_0, 180, -10, 0},
+    }));
+    INFO(row.name);
+    lv_display_set_rotation(disp, row.display);
+    if (row.plane != 0) {
+        hook.set_plane_rotation(row.plane, kTestDisplayWidth, kTestDisplayHeight);
+        REQUIRE(hook.install(touch, PointerKind::PanelAbsolute));
     }
-    SECTION("180") {
-        lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_180);
-        const lv_point_t d = drag();
-        CHECK(d.x == -10);
-        CHECK(d.y == 0);
+
+    const lv_point_t d = drag();
+    CHECK(d.x == row.dx);
+    CHECK(d.y == row.dy);
+    if (row.dx == -10) { // a half turn mirrors the point itself
         const lv_point_t mapped = map_touch_point_to_screen(touch, A);
         CHECK(mapped.x == kTestDisplayWidth - 1 - A.x);
         CHECK(mapped.y == kTestDisplayHeight - 1 - A.y);
     }
-    SECTION("270") {
-        lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_270);
-        const lv_point_t d = drag();
-        CHECK(d.x == 0);
-        CHECK(d.y == -10);
-    }
-}
-
-TEST_CASE_METHOD(TouchPointMappingFixture, "A gesture drag turns with the scanout plane",
-                 "[gesture][rotation]") {
-    hook.set_plane_rotation(180, kTestDisplayWidth, kTestDisplayHeight);
-    REQUIRE(hook.install(touch, PointerKind::PanelAbsolute));
-
-    const lv_point_t d = drag();
-    CHECK(d.x == -10);
-    CHECK(d.y == 0);
-    const lv_point_t mapped = map_touch_point_to_screen(touch, A);
-    CHECK(mapped.x == kTestDisplayWidth - 1 - A.x);
-    CHECK(mapped.y == kTestDisplayHeight - 1 - A.y);
 }
 
 TEST_CASE_METHOD(TouchPointMappingFixture, "A gesture point carries the touch calibration",

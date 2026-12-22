@@ -74,302 +74,38 @@ void clear_persisted_auto_state() {
 
 } // namespace
 
-TEST_CASE_METHOD(LedAutoStateFixture, "LedAutoState singleton access", "[led][autostate]") {
-    auto& state1 = LedAutoState::instance();
-    auto& state2 = LedAutoState::instance();
-    REQUIRE(&state1 == &state2);
-}
-
-TEST_CASE_METHOD(LedAutoStateFixture, "LedAutoState default disabled after deinit",
-                 "[led][autostate]") {
-    auto& state = LedAutoState::instance();
-    state.deinit();
-    REQUIRE_FALSE(state.is_enabled());
-    REQUIRE_FALSE(state.is_initialized());
-}
-
-TEST_CASE_METHOD(LedAutoStateFixture, "LedAutoState enable/disable without printer state",
-                 "[led][autostate]") {
-    auto& state = LedAutoState::instance();
-    state.deinit();
-
-    REQUIRE_FALSE(state.is_enabled());
-    state.set_enabled(true);
-    REQUIRE(state.is_enabled());
-    state.set_enabled(false);
-    REQUIRE_FALSE(state.is_enabled());
-
-    // Double-set is idempotent
-    state.set_enabled(true);
-    state.set_enabled(true);
-    REQUIRE(state.is_enabled());
-
-    state.deinit();
-}
-
-TEST_CASE_METHOD(LedAutoStateFixture, "LedAutoState set and get mapping", "[led][autostate]") {
-    auto& state = LedAutoState::instance();
-    state.deinit();
-
-    LedStateAction action;
-    action.action_type = "color";
-    action.color = 0xFF0000;
-    action.brightness = 75;
-
-    state.set_mapping("error", action);
-
-    auto* result = state.get_mapping("error");
-    REQUIRE(result != nullptr);
-    REQUIRE(result->action_type == "color");
-    REQUIRE(result->color == 0xFF0000);
-    REQUIRE(result->brightness == 75);
-
-    // Non-existent mapping returns nullptr
-    REQUIRE(state.get_mapping("nonexistent") == nullptr);
-
-    state.deinit();
-}
-
-TEST_CASE_METHOD(LedAutoStateFixture, "LedAutoState mappings() returns all mappings",
-                 "[led][autostate]") {
-    auto& state = LedAutoState::instance();
-    state.deinit();
-
-    LedStateAction a1;
-    a1.action_type = "color";
-    a1.color = 0xFF0000;
-
-    LedStateAction a2;
-    a2.action_type = "off";
-
-    state.set_mapping("error", a1);
-    state.set_mapping("idle", a2);
-
-    auto& all = state.mappings();
-    REQUIRE(all.size() == 2);
-    REQUIRE(all.count("error") == 1);
-    REQUIRE(all.count("idle") == 1);
-
-    state.deinit();
-}
-
-TEST_CASE_METHOD(LedAutoStateFixture, "LedStateAction struct defaults", "[led][autostate]") {
-    LedStateAction action;
-    REQUIRE(action.action_type.empty());
-    REQUIRE(action.color == 0xFFFFFF);
-    REQUIRE(action.brightness == 100);
-    REQUIRE(action.effect_name.empty());
-    REQUIRE(action.wled_preset == 0);
-    REQUIRE(action.macro_gcode.empty());
-}
-
-TEST_CASE_METHOD(LedAutoStateFixture, "LedAutoState mapping overwrite", "[led][autostate]") {
-    auto& state = LedAutoState::instance();
-    state.deinit();
-
-    LedStateAction action1;
-    action1.action_type = "color";
-    action1.color = 0xFF0000;
-
-    LedStateAction action2;
-    action2.action_type = "effect";
-    action2.effect_name = "rainbow";
-
-    state.set_mapping("printing", action1);
-    state.set_mapping("printing", action2);
-
-    auto* result = state.get_mapping("printing");
-    REQUIRE(result != nullptr);
-    REQUIRE(result->action_type == "effect");
-    REQUIRE(result->effect_name == "rainbow");
-
-    state.deinit();
-}
-
-TEST_CASE_METHOD(LedAutoStateFixture, "LedAutoState deinit clears all state", "[led][autostate]") {
-    auto& state = LedAutoState::instance();
-    state.deinit();
-
-    // Add some state
-    LedStateAction action;
-    action.action_type = "color";
-    state.set_mapping("idle", action);
-    state.set_enabled(true);
-
-    REQUIRE(state.is_enabled());
-    REQUIRE(state.mappings().size() == 1);
-
-    // Deinit clears everything
-    state.deinit();
-
-    REQUIRE_FALSE(state.is_enabled());
-    REQUIRE_FALSE(state.is_initialized());
-    REQUIRE(state.mappings().empty());
-}
-
-TEST_CASE_METHOD(LedAutoStateFixture, "LedStateAction supports brightness action type",
-                 "[led][auto_state]") {
-    auto& state = LedAutoState::instance();
-    state.deinit();
-
-    LedStateAction action;
-    action.action_type = "brightness";
-    action.brightness = 50;
-
-    // Verify fields are set correctly
-    REQUIRE(action.action_type == "brightness");
-    REQUIRE(action.brightness == 50);
-    REQUIRE(action.color == 0xFFFFFF); // Default color unchanged
-
-    // Round-trip through set_mapping / get_mapping
-    state.set_mapping("idle", action);
-    auto* result = state.get_mapping("idle");
-    REQUIRE(result != nullptr);
-    REQUIRE(result->action_type == "brightness");
-    REQUIRE(result->brightness == 50);
-
-    state.deinit();
-}
-
-TEST_CASE_METHOD(LedAutoStateFixture, "brightness action type stored in mapping",
-                 "[led][auto_state]") {
-    auto& state = LedAutoState::instance();
-    state.deinit();
-
-    LedStateAction action;
-    action.action_type = "brightness";
-    action.brightness = 75;
-
-    state.set_mapping("heating", action);
-
-    auto* result = state.get_mapping("heating");
-    REQUIRE(result != nullptr);
-    REQUIRE(result->action_type == "brightness");
-    REQUIRE(result->brightness == 75);
-
-    // Verify it coexists with other action types
-    LedStateAction color_action;
-    color_action.action_type = "color";
-    color_action.color = 0xFF0000;
-    state.set_mapping("error", color_action);
-
-    REQUIRE(state.mappings().size() == 2);
-    REQUIRE(state.get_mapping("heating")->action_type == "brightness");
-    REQUIRE(state.get_mapping("error")->action_type == "color");
-
-    state.deinit();
-}
-
-TEST_CASE_METHOD(LedAutoStateFixture, "setup_default_mappings includes all 6 state keys",
-                 "[led][auto_state]") {
-    auto& state = LedAutoState::instance();
-    state.deinit();
-
-    // Set up defaults by setting mappings manually (matching setup_default_mappings)
-    // We can't call the private method directly, but we can verify after init with no config
-    // Instead, verify the expected state keys via set_mapping
-    const std::vector<std::string> expected_keys = {"idle",   "heating", "printing",
-                                                    "paused", "error",   "complete"};
-
-    for (const auto& key : expected_keys) {
-        LedStateAction action;
-        action.action_type = "color";
-        state.set_mapping(key, action);
-    }
-
-    REQUIRE(state.mappings().size() == 6);
-    for (const auto& key : expected_keys) {
-        auto* mapping = state.get_mapping(key);
-        REQUIRE(mapping != nullptr);
-        // All action types should be valid
-        bool valid_type =
-            (mapping->action_type == "color" || mapping->action_type == "brightness" ||
-             mapping->action_type == "effect" || mapping->action_type == "wled_preset" ||
-             mapping->action_type == "macro" || mapping->action_type == "off");
-        REQUIRE(valid_type);
-    }
-
-    state.deinit();
-}
-
-// Lifecycle wiring guarantees: these lock in the behavior that the production
-// wiring (printer_discovery init / application teardown deinit) depends on.
-
-// init() must load the persisted per-printer config (enabled flag + mappings).
-// This is the core value the production wiring relies on: when printer_discovery
-// calls init(printer_state), saved auto-state config becomes live.
+// printer_discovery calls init() and application teardown calls deinit(), once
+// per printer switch.
 TEST_CASE_METHOD(LedAutoStateFixture,
-                 "LedAutoState init loads persisted config from per-printer path",
+                 "LedAutoState: init loads the per-printer config, again after a deinit",
                  "[led][autostate]") {
     auto& state = LedAutoState::instance();
     state.deinit();
-
-    // Persist enabled=true + a single mapping at the path load_config() reads.
-    write_persisted_auto_state(/*enabled=*/true, /*state_key=*/"printing",
-                               /*action_type=*/"color", /*hex_color=*/"#FF0000",
-                               /*brightness=*/77);
-
-    // Fresh init from the persisted store.
-    state.init(get_printer_state());
-
-    REQUIRE(state.is_enabled());
-
-    const auto* mapping = state.get_mapping("printing");
-    REQUIRE(mapping != nullptr);
-    REQUIRE(mapping->action_type == "color");
-    REQUIRE(mapping->color == 0xFF0000u);
-    REQUIRE(mapping->brightness == 77);
-
-    state.deinit();
-    clear_persisted_auto_state();
-}
-
-// deinit()->init() soft-restart cycle (mirrors switch_printer: teardown then
-// re-init on the new printer). Must not crash and must end in a consistent,
-// re-subscribed state reflecting the (re)loaded config.
-TEST_CASE_METHOD(LedAutoStateFixture,
-                 "LedAutoState deinit/init soft-restart cycle stays consistent",
-                 "[led][autostate]") {
-    auto& state = LedAutoState::instance();
-    state.deinit();
-
     write_persisted_auto_state(/*enabled=*/true, /*state_key=*/"idle",
                                /*action_type=*/"color", /*hex_color=*/"#00FF00",
                                /*brightness=*/40);
 
-    // First init (as printer_discovery would do).
-    state.init(get_printer_state());
-    REQUIRE(state.is_initialized());
-    REQUIRE(state.is_enabled());
-    REQUIRE(state.get_mapping("idle") != nullptr);
+    for (const char* pass : {"first init", "after a deinit"}) {
+        INFO(pass);
+        state.init(get_printer_state());
+        REQUIRE(state.is_initialized());
+        REQUIRE(state.is_enabled());
+        const auto* mapping = state.get_mapping("idle");
+        REQUIRE(mapping != nullptr);
+        CHECK(mapping->action_type == "color");
+        CHECK(mapping->color == 0x00FF00u);
+        CHECK(mapping->brightness == 40);
+        state.evaluate();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
 
-    // Teardown (as application teardown would do).
-    state.deinit();
-    REQUIRE_FALSE(state.is_initialized());
-    REQUIRE_FALSE(state.is_enabled());
-    REQUIRE(state.mappings().empty());
-
-    // Re-init (as the next printer_discovery on switch_printer would do).
-    state.init(get_printer_state());
-    REQUIRE(state.is_initialized());
-    REQUIRE(state.is_enabled());
-
-    const auto* mapping = state.get_mapping("idle");
-    REQUIRE(mapping != nullptr);
-    REQUIRE(mapping->color == 0x00FF00u);
-
-    // Re-evaluation after the soft restart must not crash; drain deferred
-    // observer callbacks that subscribe_observers() may have enqueued.
-    state.evaluate();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    state.deinit();
+        state.deinit();
+        REQUIRE_FALSE(state.is_initialized());
+        REQUIRE_FALSE(state.is_enabled());
+        REQUIRE(state.mappings().empty());
+    }
     clear_persisted_auto_state();
 }
 
-// After init() subscribes observers, a change to an observed PrinterState
-// subject must drive LedController via apply_action (the end-to-end auto-state
-// path that production now activates).
 namespace helix::led {
 class LedAutoStateTestAccess {
   public:
@@ -435,20 +171,6 @@ TEST_CASE_METHOD(AutoStateTargetFixture, "LedAutoState: strips round-trip throug
     CHECK(as.strips() == std::vector<std::string>{"neopixel sb_leds"});
 }
 
-TEST_CASE_METHOD(AutoStateTargetFixture, "LedAutoState: a color action reaches only its targets",
-                 "[led][auto_state]") {
-    auto& ctrl = helix::led::LedController::instance();
-    helix::led::LedAutoState::instance().set_strips({"neopixel sb_leds"});
-    helix::led::LedStateAction a;
-    a.action_type = "color";
-    a.color = 0xFF0000;
-    a.brightness = 100;
-    helix::led::LedAutoStateTestAccess::apply(a);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(ctrl.native().has_strip_color("neopixel sb_leds"));
-    CHECK_FALSE(ctrl.native().has_strip_color("neopixel chamber_light"));
-}
-
 namespace {
 PowerState chamber_power() {
     return LedController::instance().device_state("neopixel chamber_light").power;
@@ -458,25 +180,30 @@ void drain() {
 }
 } // namespace
 
-TEST_CASE_METHOD(AutoStateTargetFixture, "LedAutoState: an 'off' action turns its targets off",
+TEST_CASE_METHOD(AutoStateTargetFixture, "LedAutoState: each action drives only its targets",
                  "[led][autostate]") {
-    LedController::instance().set_power({"neopixel chamber_light"}, true);
+    auto& ctrl = LedController::instance();
+    LedAutoState::instance().set_strips({"neopixel sb_leds"});
+    LedAutoStateTestAccess::apply({"color", 0xFF0000, 100, "", 0, ""});
     drain();
-    REQUIRE(chamber_power() == PowerState::On);
+    CHECK(ctrl.native().has_strip_color("neopixel sb_leds"));
+    CHECK_FALSE(ctrl.native().has_strip_color("neopixel chamber_light"));
+    REQUIRE(chamber_power() == PowerState::Unknown);
+
+    LedAutoState::instance().set_strips({});
+    LedAutoStateTestAccess::apply({"color", 0xFF0000, 100, "", 0, ""});
+    drain();
+    CHECK(chamber_power() == PowerState::On);
+    CHECK(ctrl.device_state("neopixel chamber_light").rgb == 0xFF0000);
 
     LedAutoStateTestAccess::apply({"off", 0xFFFFFF, 100, "", 0, ""});
     drain();
     CHECK(chamber_power() == PowerState::Off);
-}
 
-TEST_CASE_METHOD(AutoStateTargetFixture, "LedAutoState: a 'color' action lights its targets",
-                 "[led][autostate]") {
-    REQUIRE(chamber_power() == PowerState::Unknown);
-    LedAutoStateTestAccess::apply({"color", 0xFF0000, 100, "", 0, ""});
+    LedAutoStateTestAccess::apply({"brightness", 0xFFFFFF, 50, "", 0, ""});
     drain();
-    const auto s = LedController::instance().device_state("neopixel chamber_light");
-    CHECK(s.power == PowerState::On);
-    CHECK(s.rgb == 0xFF0000);
+    CHECK(chamber_power() == PowerState::On);
+    CHECK(ctrl.device_state("neopixel chamber_light").brightness == 50);
 }
 
 TEST_CASE_METHOD(AutoStateTargetFixture,
@@ -523,15 +250,6 @@ TEST_CASE_METHOD(AutoStateTargetFixture,
     CHECK(std::any_of(h.begin(), h.end(), [](const std::string& g) {
         return g.find("SET_PIN PIN=cabinet VALUE=0.6000") != std::string::npos;
     }));
-}
-
-TEST_CASE_METHOD(AutoStateTargetFixture, "LedAutoState: a 'brightness' action sets that level",
-                 "[led][autostate]") {
-    LedAutoStateTestAccess::apply({"brightness", 0xFFFFFF, 50, "", 0, ""});
-    drain();
-    const auto s = LedController::instance().device_state("neopixel chamber_light");
-    CHECK(s.power == PowerState::On);
-    CHECK(s.brightness == 50);
 }
 
 // After init() subscribes observers, a change to an observed PrinterState

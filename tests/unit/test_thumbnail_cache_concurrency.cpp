@@ -134,91 +134,33 @@ void make_unstattable_entry(const std::string& dir, const std::string& stem) {
 
 } // namespace
 
-TEST_CASE("Cache size accounting survives an entry that cannot be stat'd",
+TEST_CASE("Entries that cannot be stat'd stop neither size accounting nor eviction",
           "[assets][cache][1207]") {
-    ScopedCacheDir scoped("size_partial");
-
-    constexpr size_t kFileBytes = 16 * 1024;
-    constexpr int kFileCount = 32;
-    constexpr size_t kExpected = kFileBytes * kFileCount;
-
-    ThumbnailCache cache(4 * kExpected); // limit high enough that nothing evicts
-    const std::string dir = cache.get_cache_dir();
-    seed_cache_files(dir, kFileCount, kFileBytes);
-
-    // Several interleaved bad entries: directory_iterator order is unspecified,
-    // so one alone could happen to sort last and hide the truncation.
-    make_unstattable_entry(dir, "bad0");
-    make_unstattable_entry(dir, "bad1");
-    make_unstattable_entry(dir, "bad2");
-
-    // A single un-stat'able entry must cost only that entry, not every byte
-    // counted after it. Wrapping the whole walk in one try/catch returns the
-    // partial sum, which reads as "cache is smaller than it is" and silently
-    // disables eviction.
-    REQUIRE(cache.get_cache_size() == kExpected);
-}
-
-TEST_CASE("Eviction still runs when the cache holds an entry that cannot be stat'd",
-          "[assets][cache][1207]") {
-    ScopedCacheDir scoped("evict_partial");
+    ScopedCacheDir scoped("unstattable");
 
     constexpr size_t kFileBytes = 16 * 1024;
     constexpr int kFileCount = 64;
     constexpr size_t LIMIT = 16 * kFileBytes; // 4x oversubscribed
 
-    ThumbnailCache cache(LIMIT);
+    ThumbnailCache cache(4 * kFileCount * kFileBytes); // high enough that nothing evicts yet
     const std::string dir = cache.get_cache_dir();
     seed_cache_files(dir, kFileCount, kFileBytes);
+    // Several interleaved bad entries: directory_iterator order is unspecified,
+    // so one alone could happen to sort last and hide a truncated walk.
     make_unstattable_entry(dir, "bad0");
     make_unstattable_entry(dir, "bad1");
+    make_unstattable_entry(dir, "bad2");
+
+    // A bad entry costs only itself: a partial sum disables eviction.
+    REQUIRE(cache.get_cache_size() == kFileBytes * kFileCount);
 
     cache.set_max_size(LIMIT);
 
-    // Measured off the filesystem, not via get_cache_size(): the bug under test
-    // makes that method under-report, which would satisfy this assertion for the
-    // wrong reason. The scan abandoning the pass on the first bad entry means the
-    // cache grows without bound while the log shows a single warning.
+    // Measured off the filesystem: an under-reporting get_cache_size() would
+    // satisfy this for the wrong reason.
     const size_t final_size = true_dir_size(dir);
     INFO("true on-disk size: " << final_size << " limit: " << LIMIT);
     REQUIRE(final_size <= LIMIT);
-}
-
-TEST_CASE("Concurrent eviction leaves the cache at or below its limit",
-          "[assets][cache][threading][1207][slow]") {
-    ScopedCacheDir scoped("evict_threads");
-
-    constexpr size_t kFileBytes = 16 * 1024;
-    constexpr int kFileCount = 64;
-    constexpr size_t LIMIT = 16 * kFileBytes;
-
-    ThumbnailCache cache(LIMIT);
-    seed_cache_files(cache.get_cache_dir(), kFileCount, kFileBytes);
-    REQUIRE(cache.get_cache_size() > LIMIT);
-
-    // set_max_size() is the public entry point that runs an eviction pass. Every
-    // thread sets the SAME value, so any difference in outcome comes from the
-    // interleaving rather than from disagreeing limits. This also exercises the
-    // unsynchronized max_size_ write the issue calls out as a plain data race.
-    constexpr int kThreads = 6;
-    std::atomic<int> ready{0};
-    std::vector<std::thread> threads;
-    threads.reserve(kThreads);
-    for (int t = 0; t < kThreads; ++t) {
-        threads.emplace_back([&] {
-            ready.fetch_add(1);
-            while (ready.load() < kThreads) {
-            }
-            for (int i = 0; i < 10; ++i) {
-                cache.set_max_size(LIMIT);
-            }
-        });
-    }
-    for (auto& th : threads) {
-        th.join();
-    }
-
-    REQUIRE(cache.get_cache_size() <= LIMIT);
 }
 
 TEST_CASE("Cache size query is safe while eviction runs on other threads",

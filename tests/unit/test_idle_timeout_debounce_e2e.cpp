@@ -10,9 +10,9 @@
  * @file test_idle_timeout_debounce_e2e.cpp
  * @brief The idle_timeout debounce, driven the way Moonraker drives it.
  *
- * test_idle_timeout_busy.cpp covers the settle logic as pure arithmetic, and the
- * BusyGuardFixture cases cover the gate with the window already elapsed. Neither
- * exercises the seam between them: that PrinterCalibrationState::update_from_status
+ * The BusyGuardFixture cases cover the gate with the window already elapsed,
+ * which does not
+ * exercise the seam between them: that PrinterCalibrationState::update_from_status
  * actually feeds IdleTimeoutBusy, and that the g-code guard reads the debounced
  * view rather than the raw subject. Wiring either of those to the wrong place
  * would leave both existing suites green.

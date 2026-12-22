@@ -34,24 +34,23 @@ PrewarmConditions quiet() {
 
 TEST_CASE("prewarm runs only in a quiet moment", "[overlay_prewarm]") {
     CHECK(helix::ui::prewarm_may_run(quiet()));
-
-    auto c = quiet();
-    SECTION("not while printing or starting a print") {
-        c.printing = true;
+    struct Row {
+        const char* name;
+        void (*disturb)(PrewarmConditions&);
+    };
+    const Row rows[] = {
+        {"printing or starting a print", [](auto& c) { c.printing = true; }},
+        {"memory pressure", [](auto& c) { c.memory_allows = false; }},
+        {"Klipper not ready", [](auto& c) { c.klippy_ready = false; }},
+        {"an overlay or modal open", [](auto& c) { c.screen_busy = true; }},
+        {"a recent touch", [](auto& c) { c.idle_ms = kPrewarmIdleMs - 1; }},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto c = quiet();
+        row.disturb(c);
+        CHECK_FALSE(helix::ui::prewarm_may_run(c));
     }
-    SECTION("not under memory pressure") {
-        c.memory_allows = false;
-    }
-    SECTION("not before Klipper is ready") {
-        c.klippy_ready = false;
-    }
-    SECTION("not with an overlay or modal open") {
-        c.screen_busy = true;
-    }
-    SECTION("not within the idle time of a touch") {
-        c.idle_ms = kPrewarmIdleMs - 1;
-    }
-    CHECK_FALSE(helix::ui::prewarm_may_run(c));
 }
 
 TEST_CASE("prewarm builds one queued screen per tick, in order", "[overlay_prewarm]") {

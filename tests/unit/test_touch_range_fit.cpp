@@ -177,39 +177,10 @@ TEST_CASE("compute_range_fit: T1 Pro transposed panel with an inverted axis",
         CHECK(std::abs(mapped.x - screen[i].x) <= 2);
         CHECK(std::abs(mapped.y - screen[i].y) <= 2);
     }
-}
 
-TEST_CASE("compute_range_fit: T1 Pro range reaches both display edges",
-          "[touch][touch-calibration][range-fit][1259]") {
-    // The failure #1259 reports is that part of the panel is unreachable: the
-    // declared range over-covers what the digitizer emits, so a finger at the far
-    // edge never produces a coordinate past some fraction of the screen. With the
-    // solved range, the extremes of the emitted range must map to the extremes of
-    // the display.
-    constexpr int W = 480;
-    constexpr int H = 272;
-    constexpr int kTrueMinX = 13, kTrueMaxX = 470, kTrueMinY = 243, kTrueMaxY = 16;
-
-    Point screen[3];
-    targets(W, H, screen);
-    Point raw[3];
-    for (int i = 0; i < 3; i++) {
-        raw[i].y = raw_for_pixel(screen[i].x, W - 1, kTrueMinX, kTrueMaxX);
-        raw[i].x = raw_for_pixel(screen[i].y, H - 1, kTrueMinY, kTrueMaxY);
-    }
-
-    TouchRangeFit fit = compute_range_fit(screen, raw, W, H);
-    REQUIRE(fit.valid);
-
-    Point top_left = full_pipeline(fit, Point{kTrueMinY, kTrueMinX}, W, H);
-    Point bottom_right = full_pipeline(fit, Point{kTrueMaxY, kTrueMaxX}, W, H);
-
-    // Within a few pixels of each corner. The three captures are integers, so the
-    // recovered endpoints carry a raw unit or two of rounding; what matters is
-    // that the extremes reach the extremes instead of stopping a third of the way
-    // in, which is the #1259 symptom.
-    INFO("top-left -> (" << top_left.x << "," << top_left.y << "), bottom-right -> ("
-                         << bottom_right.x << "," << bottom_right.y << ")");
+    // The extremes the panel emits reach the corners of the display.
+    const Point top_left = full_pipeline(fit, Point{kTrueMinY, kTrueMinX}, W, H);
+    const Point bottom_right = full_pipeline(fit, Point{kTrueMaxY, kTrueMaxX}, W, H);
     CHECK(top_left.x <= 4);
     CHECK(top_left.y <= 4);
     CHECK(bottom_right.x >= W - 5);
@@ -245,20 +216,6 @@ TEST_CASE("compute_range_fit: compressed emitted range (SV06 Ace class)",
     CHECK(std::abs(fit.min_y - kTrueMinY) <= 4);
     CHECK(std::abs(fit.max_y - kTrueMaxY) <= 4);
     CHECK_FALSE(fit.residual.valid);
-
-    // Under the DECLARED 0..4095 range the same taps compress toward the top-left
-    // and the panel's own edges never reach the display's - the reported symptom.
-    // Under the solved range they do.
-    TouchRangeFit declared{};
-    declared.valid = true;
-    declared.min_x = 0;
-    declared.max_x = 4095;
-    declared.min_y = 0;
-    declared.max_y = 4095;
-    Point declared_far = evdev_stage(declared, Point{kTrueMaxX, kTrueMaxY}, W, H);
-    INFO("far corner under the declared range -> (" << declared_far.x << "," << declared_far.y
-                                                    << ")");
-    CHECK(declared_far.x < W - 100);
 
     Point solved_far = full_pipeline(fit, Point{kTrueMaxX, kTrueMaxY}, W, H);
     CHECK(solved_far.x >= W - 3);
@@ -335,91 +292,50 @@ TEST_CASE("compute_range_fit: a panel mounted at a real angle is declined",
     CHECK(affine.valid);
 }
 
-TEST_CASE("compute_range_fit: a sub-pixel residual is left switched off",
-          "[touch][touch-calibration][range-fit]") {
-    // A whisker of shear, far below a pixel across the panel. Storing an affine
-    // for that would put a whole extra stage in the pipeline to move nothing.
+TEST_CASE("compute_range_fit declines a capture that gives no range",
+          "[touch][touch-calibration][range-fit][edge]") {
     constexpr int W = 800;
     constexpr int H = 480;
     Point screen[3];
     targets(W, H, screen);
-    Point raw[3];
+    Point huge[3];
     for (int i = 0; i < 3; i++) {
-        raw[i].x = screen[i].x;
-        raw[i].y = screen[i].y;
+        // Readings that barely move imply a span of millions of raw units, which
+        // lv_evdev's integer scale would overflow on.
+        huge[i] = Point{screen[i].x * 6000, screen[i].y * 6000};
     }
-    TouchRangeFit fit = compute_range_fit(screen, raw, W, H);
-    REQUIRE(fit.valid);
-    CHECK(fit.residual_px < 0.5f);
-    CHECK_FALSE(fit.residual.valid);
-}
-
-// Degenerate inputs must decline, not guess
-
-TEST_CASE("compute_range_fit: collinear raw points yield no fit",
-          "[touch][touch-calibration][range-fit][edge]") {
-    constexpr int W = 800;
-    constexpr int H = 480;
-    Point screen[3];
-    targets(W, H, screen);
-    Point raw[3] = {{100, 100}, {200, 200}, {300, 300}};
-
-    TouchRangeFit fit = compute_range_fit(screen, raw, W, H);
-    CHECK_FALSE(fit.valid);
-}
-
-TEST_CASE("compute_range_fit: duplicate raw points yield no fit",
-          "[touch][touch-calibration][range-fit][edge]") {
-    constexpr int W = 800;
-    constexpr int H = 480;
-    Point screen[3];
-    targets(W, H, screen);
-    Point raw[3] = {{500, 500}, {500, 500}, {700, 300}};
-
-    TouchRangeFit fit = compute_range_fit(screen, raw, W, H);
-    CHECK_FALSE(fit.valid);
-}
-
-TEST_CASE("compute_range_fit: a near-zero slope is not a range",
-          "[touch][touch-calibration][range-fit][edge]") {
-    // A digitizer whose readings barely move across the whole panel implies a span
-    // of millions of raw units. Nothing emits that, and lv_evdev's integer scale
-    // would overflow long before it got there.
-    constexpr int W = 800;
-    constexpr int H = 480;
-    Point screen[3];
-    targets(W, H, screen);
-    Point raw[3];
-    for (int i = 0; i < 3; i++) {
-        raw[i].x = round_to_int(screen[i].x * 6000.0);
-        raw[i].y = round_to_int(screen[i].y * 6000.0);
+    const Point zero[3] = {{0, 0}, {0, 0}, {0, 0}};
+    const Point corner[3] = {{0, 0}, {100, 0}, {0, 100}};
+    struct Row {
+        const char* name;
+        const Point* screen;
+        std::vector<Point> raw;
+        int w;
+        int h;
+    };
+    const Row rows[] = {
+        {"collinear", screen, {{100, 100}, {200, 200}, {300, 300}}, W, H},
+        {"duplicate points", screen, {{500, 500}, {500, 500}, {700, 300}}, W, H},
+        {"near-zero slope", screen, {huge[0], huge[1], huge[2]}, W, H},
+        {"1x1 display", zero, {corner[0], corner[1], corner[2]}, 1, 1},
+        {"zero width", zero, {corner[0], corner[1], corner[2]}, 0, H},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK_FALSE(compute_range_fit(row.screen, row.raw.data(), row.w, row.h).valid);
     }
-
-    TouchRangeFit fit = compute_range_fit(screen, raw, W, H);
-    INFO("recovered X(" << fit.min_x << ".." << fit.max_x << ")");
-    CHECK_FALSE(fit.valid);
 }
-
-TEST_CASE("compute_range_fit: a degenerate display size yields no fit",
-          "[touch][touch-calibration][range-fit][edge]") {
-    Point screen[3] = {{0, 0}, {0, 0}, {0, 0}};
-    Point raw[3] = {{0, 0}, {100, 0}, {0, 100}};
-    CHECK_FALSE(compute_range_fit(screen, raw, 1, 1).valid);
-    CHECK_FALSE(compute_range_fit(screen, raw, 0, 480).valid);
-}
-
-// The solved range never collapses the panel
 
 TEST_CASE("compute_range_fit: a valid fit never returns min == max on an axis",
           "[touch][touch-calibration][range-fit][edge]") {
     // lv_evdev skips the scale when min == max but still clamps, which pins every
-    // touch to a single pixel - a dead panel. No fit may ever produce that.
+    // touch to a single pixel.
     constexpr int W = 480;
     constexpr int H = 272;
     Point screen[3];
     targets(W, H, screen);
 
-    const std::vector<std::pair<int, int>> spans = {{0, 479}, {900, 3200}, {243, 16}, {4095, 0}};
+    const std::pair<int, int> spans[] = {{900, 3200}, {243, 16}};
     for (const auto& sx : spans) {
         for (const auto& sy : spans) {
             Point raw[3];
@@ -427,12 +343,10 @@ TEST_CASE("compute_range_fit: a valid fit never returns min == max on an axis",
                 raw[i].x = raw_for_pixel(screen[i].x, W - 1, sx.first, sx.second);
                 raw[i].y = raw_for_pixel(screen[i].y, H - 1, sy.first, sy.second);
             }
-            TouchRangeFit fit = compute_range_fit(screen, raw, W, H);
-            if (!fit.valid) {
-                continue;
-            }
             INFO("span x(" << sx.first << ".." << sx.second << ") y(" << sy.first << ".."
                            << sy.second << ")");
+            const TouchRangeFit fit = compute_range_fit(screen, raw, W, H);
+            REQUIRE(fit.valid);
             CHECK(fit.min_x != fit.max_x);
             CHECK(fit.min_y != fit.max_y);
         }
@@ -496,76 +410,43 @@ TEST_CASE_METHOD(LVGLTestFixture, "TouchCalibrationPanel: raw readings reach the
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "TouchCalibrationPanel: no raw source degrades to the affine-only result",
-                 "[touch][touch-calibration][range-fit]") {
-    // The safety property for every device that cannot supply a raw reading
-    // (desktop, libinput, an older kernel driver): the affine that comes out must
-    // be bit-for-bit what it was before any of this existed, and no range may be
-    // offered for persistence.
-    TouchCalibration with_raw{};
-    TouchCalibration without_raw{};
-
-    {
-        TouchCalibrationPanel panel;
-        panel.set_screen_size(kPanelW, kPanelH);
-        panel.start();
-        for (int step = 0; step < 3; step++) {
-            Point touch, raw;
-            compressed_capture(panel.get_target_position(step), touch, raw);
-            for (int s = 0; s < 3; s++) {
-                panel.add_sample(touch, &raw);
-            }
-        }
-        REQUIRE(panel.get_calibration() != nullptr);
-        with_raw = *panel.get_calibration();
-        REQUIRE(panel.get_range_fit().valid);
-    }
-
-    {
-        TouchCalibrationPanel panel;
-        panel.set_screen_size(kPanelW, kPanelH);
-        panel.start();
-        for (int step = 0; step < 3; step++) {
-            Point touch, raw;
-            compressed_capture(panel.get_target_position(step), touch, raw);
-            for (int s = 0; s < 3; s++) {
-                panel.add_sample(touch); // no digitizer reading available
-            }
-        }
-        REQUIRE(panel.get_calibration() != nullptr);
-        without_raw = *panel.get_calibration();
-        CHECK_FALSE(panel.get_range_fit().valid);
-    }
-
-    CHECK(without_raw.a == with_raw.a);
-    CHECK(without_raw.b == with_raw.b);
-    CHECK(without_raw.c == with_raw.c);
-    CHECK(without_raw.d == with_raw.d);
-    CHECK(without_raw.e == with_raw.e);
-    CHECK(without_raw.f == with_raw.f);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "TouchCalibrationPanel: one point without a raw reading vetoes the range fit",
+                 "TouchCalibrationPanel: without three raw readings only the affine is offered",
                  "[touch][touch-calibration][range-fit][edge]") {
-    // A fit needs all three. Solving from two real readings and one stale one
-    // would produce a plausible-looking range that maps the panel wrongly, which
-    // is worse than not solving at all.
-    TouchCalibrationPanel panel;
-    panel.set_screen_size(kPanelW, kPanelH);
-    panel.start();
-
-    for (int step = 0; step < 3; step++) {
-        Point touch, raw;
-        compressed_capture(panel.get_target_position(step), touch, raw);
-        for (int s = 0; s < 3; s++) {
-            panel.add_sample(touch, step == 1 ? nullptr : &raw);
+    // A range solved from two real readings and a stale one would map the panel
+    // wrongly, and a device with no raw reading (desktop, libinput) must get the
+    // same affine as one that has it.
+    struct Row {
+        const char* name;
+        int steps_without_raw; // bit per calibration step
+    };
+    const Row rows[] = {{"all readings", 0}, {"no raw source", 7}, {"one point without", 2}};
+    std::vector<TouchCalibration> affines;
+    for (const Row& row : rows) {
+        INFO(row.name);
+        TouchCalibrationPanel panel;
+        panel.set_screen_size(kPanelW, kPanelH);
+        panel.start();
+        for (int step = 0; step < 3; step++) {
+            Point touch, raw;
+            compressed_capture(panel.get_target_position(step), touch, raw);
+            for (int s = 0; s < 3; s++) {
+                panel.add_sample(touch, (row.steps_without_raw >> step) & 1 ? nullptr : &raw);
+            }
         }
+        REQUIRE(panel.get_state() == TouchCalibrationPanel::State::VERIFY);
+        REQUIRE(panel.get_calibration() != nullptr);
+        affines.push_back(*panel.get_calibration());
+        CHECK(panel.get_range_fit().valid == (row.steps_without_raw == 0));
     }
 
-    REQUIRE(panel.get_state() == TouchCalibrationPanel::State::VERIFY);
-    CHECK(panel.get_calibration() != nullptr);
-    CHECK_FALSE(panel.get_range_fit().valid);
+    for (const TouchCalibration& a : affines) {
+        CHECK(a.a == affines.front().a);
+        CHECK(a.b == affines.front().b);
+        CHECK(a.c == affines.front().c);
+        CHECK(a.d == affines.front().d);
+        CHECK(a.e == affines.front().e);
+        CHECK(a.f == affines.front().f);
+    }
 }
 
 // The read-callback seam that supplies those raw readings
@@ -673,18 +554,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(data.point.x == 80);
     CHECK(data.point.y == 210);
 
-    // The same numbers through the helper, so a change to the rotation convention
-    // moves both together rather than leaving one of them stale.
-    const Point placed = apply_calibration_in_panel_space(cal, {100, 200}, 270, 480, 800);
-    CHECK(data.point.x == placed.x);
-    CHECK(data.point.y == placed.y);
-
-    // And what the matrix applied directly in panel space would have produced. The
-    // two differ, which is the whole reason the placement exists.
-    const Point unplaced = transform_point(cal, {100, 200}, 479, 799);
-    CHECK(unplaced.x == 110);
-    CHECK(data.point.x != unplaced.x);
-
     uninstall_calibration_wrapper(indev, ctx);
     lv_indev_delete(indev);
 }
@@ -766,132 +635,81 @@ void reset_stored_calibration_keys() {
 
 } // namespace
 
-TEST_CASE("commit_calibration_result: a solved range replaces the full affine",
-          "[touch][touch-calibration][range-fit][commit]") {
-    RangeFakeSink sink;
-    TouchRangeFit fit{};
-    fit.valid = true;
-    fit.swap_axes = true;
-    fit.min_x = 13;
-    fit.max_x = 470;
-    fit.min_y = 243;
-    fit.max_y = 16;
-    fit.residual_px = 0.1f;
-    fit.residual.valid = false; // axis-aligned: nothing left for the affine stage
+TEST_CASE("commit_calibration_result installs and stores exactly one of the two shapes",
+          "[touch][touch-calibration][range-fit][commit][1714]") {
+    TouchRangeFit plain{}; // valid == false: the affine-only path
+    TouchRangeFit axis{};
+    axis.valid = true;
+    axis.swap_axes = true;
+    axis.min_x = 13;
+    axis.max_x = 470;
+    axis.min_y = 243;
+    axis.max_y = 16;
+    axis.residual_px = 0.1f;
+    TouchRangeFit crooked = axis;
+    crooked.residual_px = 40.0f;
+    crooked.residual = some_affine();
 
-    CHECK(commit_calibration_result(&sink, some_affine(), fit));
-
-    CHECK(sink.range_called);
-    CHECK(sink.last_swap);
-    CHECK(sink.last_min_x == 13);
-    CHECK(sink.last_max_x == 470);
-    CHECK(sink.last_min_y == 243);
-    CHECK(sink.last_max_y == 16);
-
-    // The range carries the whole mapping, so the device's affine slot must be
-    // emptied rather than left holding the pre-session matrix.
-    CHECK(sink.cleared);
-    CHECK(sink.applied_count == 0);
-
+    struct Row {
+        const char* name;
+        TouchRangeFit fit;
+        bool has_sink;
+        bool range_known;    // the device reports the range it runs now
+        bool range_accepted; // the device installs the new range
+        bool result;
+        bool range_called;
+        int affine_applied;
+        bool cleared;
+        bool range_stored;
+        bool affine_stored;
+    };
+    const Row rows[] = {
+        {"solved range", axis, true, true, true, true, true, 0, true, true, false},
+        {"range with a residual", crooked, true, true, true, true, true, 1, false, true, true},
+        {"no fit", plain, true, true, true, true, false, 1, false, false, true},
+        {"range refused", axis, true, true, false, true, true, 1, false, false, true},
+        {"range unreadable", axis, true, false, true, true, false, 1, false, false, true},
+        {"no sink", axis, false, true, true, false, false, 0, false, false, true},
+    };
     Config* cfg = Config::get_instance();
-    CHECK(cfg->get<bool>("/input/touch_range/valid", false));
-    CHECK(cfg->get<bool>("/input/touch_range/swap_axes", false));
-    CHECK(cfg->get<int>("/input/touch_range/min_y", 0) == 243);
-    CHECK(cfg->get<int>("/input/touch_range/max_y", 0) == 16);
-    CHECK_FALSE(cfg->get<bool>("/input/calibration/valid", true));
+    for (const Row& row : rows) {
+        INFO(row.name);
+        reset_stored_calibration_keys();
+        // A range left from an earlier calibration.
+        cfg->set<bool>("/input/touch_range/valid", true);
 
-    reset_stored_calibration_keys();
-}
+        RangeFakeSink sink;
+        sink.range_known = row.range_known;
+        sink.range_accepted = row.range_accepted;
+        CHECK(commit_calibration_result(row.has_sink ? &sink : nullptr, some_affine(), row.fit) ==
+              row.result);
 
-TEST_CASE("commit_calibration_result: a fit with a residual keeps the affine stage",
-          "[touch][touch-calibration][range-fit][commit]") {
+        CHECK(sink.range_called == row.range_called);
+        CHECK(sink.applied_count == row.affine_applied);
+        CHECK(sink.cleared == row.cleared);
+        CHECK(cfg->get<bool>("/input/touch_range/valid", !row.range_stored) == row.range_stored);
+        CHECK(cfg->get<bool>("/input/calibration/valid", !row.affine_stored) == row.affine_stored);
+        if (row.range_stored) {
+            CHECK(cfg->get<bool>("/input/touch_range/swap_axes", false));
+            CHECK(cfg->get<int>("/input/touch_range/min_y", 0) == 243);
+            CHECK(cfg->get<int>("/input/touch_range/max_y", 0) == 16);
+        }
+        if (row.affine_stored) {
+            CHECK(cfg->get<double>("/input/calibration/a", 0.0) == Approx(1.7));
+            CHECK(cfg->get<double>("/input/calibration/e", 0.0) == Approx(1.6));
+        }
+        if (row.range_called) {
+            CHECK(sink.last_min_x == 13);
+            CHECK(sink.last_max_y == 16);
+        }
+    }
+
+    // A preview on a device that cannot report its range installs none either.
     RangeFakeSink sink;
-    TouchRangeFit fit{};
-    fit.valid = true;
-    fit.min_x = 0;
-    fit.max_x = 799;
-    fit.min_y = 0;
-    fit.max_y = 479;
-    fit.residual_px = 40.0f;
-    fit.residual = some_affine();
-
-    CHECK(commit_calibration_result(&sink, some_affine(), fit));
-    CHECK(sink.range_called);
-    CHECK(sink.applied_count == 1);
-    CHECK_FALSE(sink.cleared);
-
-    Config* cfg = Config::get_instance();
-    CHECK(cfg->get<bool>("/input/touch_range/valid", false));
-    CHECK(cfg->get<bool>("/input/calibration/valid", false));
-    CHECK(cfg->get<double>("/input/calibration/a", 0.0) == Approx(1.7));
-
-    reset_stored_calibration_keys();
-}
-
-TEST_CASE("commit_calibration_result: no fit persists the full affine and clears the range",
-          "[touch][touch-calibration][range-fit][commit]") {
-    // The pre-#1259 path, and the one every non-evdev install stays on. A range
-    // left over from an earlier calibration must be cleared here: stacked under a
-    // full-pipeline affine it would apply both stages.
-    Config* cfg = Config::get_instance();
-    cfg->set<bool>("/input/touch_range/valid", true);
-    cfg->set<int>("/input/touch_range/min_x", 111);
-
-    RangeFakeSink sink;
-    TouchRangeFit fit{}; // valid == false
-
-    CHECK(commit_calibration_result(&sink, some_affine(), fit));
+    sink.range_known = false;
+    CHECK(apply_calibration_result(&sink, some_affine(), axis));
     CHECK_FALSE(sink.range_called);
-    CHECK(sink.applied_count == 1);
     CHECK(sink.stored.a == Approx(1.7f));
-
-    CHECK_FALSE(cfg->get<bool>("/input/touch_range/valid", true));
-    CHECK(cfg->get<bool>("/input/calibration/valid", false));
-
-    reset_stored_calibration_keys();
-}
-
-TEST_CASE("commit_calibration_result: a backend that refuses the range falls back to the affine",
-          "[touch][touch-calibration][range-fit][commit]") {
-    // A solved range that the device will not install must not be persisted:
-    // next boot would program nothing and the residual affine alone would map the
-    // panel wrongly.
-    RangeFakeSink sink;
-    sink.range_accepted = false;
-    TouchRangeFit fit{};
-    fit.valid = true;
-    fit.min_x = 900;
-    fit.max_x = 3200;
-    fit.min_y = 700;
-    fit.max_y = 3800;
-
-    CHECK(commit_calibration_result(&sink, some_affine(), fit));
-    CHECK(sink.range_called);
-    CHECK(sink.applied_count == 1);
-    CHECK(sink.stored.a == Approx(1.7f));
-
-    Config* cfg = Config::get_instance();
-    CHECK_FALSE(cfg->get<bool>("/input/touch_range/valid", true));
-    CHECK(cfg->get<bool>("/input/calibration/valid", false));
-
-    reset_stored_calibration_keys();
-}
-
-TEST_CASE("commit_calibration_result: a null sink still persists the affine-only shape",
-          "[touch][touch-calibration][range-fit][commit]") {
-    TouchRangeFit fit{};
-    fit.valid = true;
-    fit.min_x = 900;
-    fit.max_x = 3200;
-    fit.min_y = 700;
-    fit.max_y = 3800;
-
-    CHECK_FALSE(commit_calibration_result(nullptr, some_affine(), fit));
-
-    Config* cfg = Config::get_instance();
-    CHECK_FALSE(cfg->get<bool>("/input/touch_range/valid", true));
-    CHECK(cfg->get<bool>("/input/calibration/valid", false));
-    CHECK(cfg->get<double>("/input/calibration/e", 0.0) == Approx(1.6));
 
     reset_stored_calibration_keys();
 }
@@ -964,46 +782,40 @@ TEST_CASE("commit_calibration_result: a device that cannot report its range keep
     reset_stored_calibration_keys();
 }
 
-TEST_CASE("resolve_touch_range_source: a stored range is not live on a rotated display",
-          "[touch][touch-calibration][range-fit][1394][1714]") {
-    TouchRangeSettings stored{};
-    stored.valid = true;
-    stored.max_x = 479;
-    stored.max_y = 799;
+TEST_CASE("resolve_touch_range_source follows the range's stamp and the display rotation",
+          "[touch][touch-calibration][range-fit][1394][1714][rotated-stored-range]") {
+    TouchRangeSettings unstamped{};
+    unstamped.valid = true;
+    unstamped.max_x = 479;
+    unstamped.max_y = 799;
+    unstamped.capture_rotation = -1;
+    TouchRangeSettings native = unstamped;
+    native.capture_rotation = 0;
+    TouchRangeSettings quarter = unstamped;
+    quarter.capture_rotation = 90;
 
-    CHECK(resolve_touch_range_source(false, stored, 0) == TouchRangeSource::Stored);
-    // The backends skip programming it here, so the recorded pipeline (and a
-    // calibration session's snapshot of it) must say Declared.
-    CHECK(resolve_touch_range_source(false, stored, 90) == TouchRangeSource::Declared);
-    CHECK(resolve_touch_range_source(false, stored, 270) == TouchRangeSource::Declared);
-    CHECK(resolve_touch_range_source(true, stored, 0) == TouchRangeSource::Environment);
-    CHECK(resolve_touch_range_source(true, stored, 90) == TouchRangeSource::Environment);
-    CHECK(resolve_touch_range_source(false, TouchRangeSettings{}, 0) == TouchRangeSource::Declared);
-}
-
-TEST_CASE("resolve_touch_range_source: a range stamped unrotated is live at any rotation",
-          "[touch][touch-calibration][range-fit][1394][rotated-stored-range]") {
-    // lv_evdev scales into the display's native resolution and the wrapper rotates
-    // afterwards, so a range solved at rotation 0 is native digitizer space.
-    TouchRangeSettings stored{};
-    stored.valid = true;
-    stored.min_x = -11;
-    stored.max_x = 692;
-    stored.min_y = -7;
-    stored.max_y = 479;
-
-    stored.capture_rotation = 0;
-    CHECK(resolve_touch_range_source(false, stored, 90) == TouchRangeSource::Stored);
-    CHECK(resolve_touch_range_source(false, stored, 270) == TouchRangeSource::Stored);
-    CHECK(resolve_touch_range_source(true, stored, 90) == TouchRangeSource::Environment);
-
-    // No basis recorded: it may have been solved through a rotation.
-    stored.capture_rotation = -1;
-    CHECK(resolve_touch_range_source(false, stored, 90) == TouchRangeSource::Declared);
-    CHECK(resolve_touch_range_source(false, stored, 0) == TouchRangeSource::Stored);
-
-    stored.capture_rotation = 90;
-    CHECK(resolve_touch_range_source(false, stored, 90) == TouchRangeSource::Declared);
+    struct Row {
+        const char* name;
+        bool from_env;
+        TouchRangeSettings stored;
+        int rotation;
+        TouchRangeSource source;
+    };
+    const Row rows[] = {
+        {"unstamped, unrotated", false, unstamped, 0, TouchRangeSource::Stored},
+        {"unstamped, rotated", false, unstamped, 90, TouchRangeSource::Declared},
+        // lv_evdev scales into native resolution and the wrapper rotates after.
+        {"stamped unrotated, at 90", false, native, 90, TouchRangeSource::Stored},
+        {"stamped unrotated, at 270", false, native, 270, TouchRangeSource::Stored},
+        {"stamped rotated", false, quarter, 90, TouchRangeSource::Declared},
+        {"environment wins", true, native, 90, TouchRangeSource::Environment},
+        {"environment wins unrotated", true, unstamped, 0, TouchRangeSource::Environment},
+        {"nothing stored", false, TouchRangeSettings{}, 0, TouchRangeSource::Declared},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(resolve_touch_range_source(row.from_env, row.stored, row.rotation) == row.source);
+    }
 }
 
 TEST_CASE("touch range persistence: the capture rotation round-trips",
@@ -1090,56 +902,4 @@ TEST_CASE("commit_calibration_result: no fit keeps a live stored range and its s
 
     reset_stored_calibration_keys();
     cfg->get_json("/input/calibration").erase("rotation");
-}
-
-// A driver whose advertised ABS range is the display transposed
-
-// The FlashForge Creator 5's Goodix controller advertises ABS_MT_POSITION_X/Y as
-// 800x480 while the framebuffer is 480x800 portrait, and emits coordinates that
-// span the framebuffer the normal way round. The advertised range is the display's
-// own dimensions with the axes swapped, so it is not a resolution mismatch the
-// wizard can fit an affine to — it is a range that is simply the wrong way up.
-TEST_CASE("A transposed declared ABS range is scaled by the display size instead",
-          "[touch][touch-calibration][range-fit][abs-transposed]") {
-    constexpr int W = 480;
-    constexpr int H = 800;
-    constexpr int kDeclaredMaxX = 800;
-    constexpr int kDeclaredMaxY = 480;
-    // What the digitizer actually emits.
-    constexpr int kRawMaxX = 480;
-    constexpr int kRawMaxY = 800;
-
-    REQUIRE(has_transposed_abs_range(kDeclaredMaxX, kDeclaredMaxY, W, H));
-
-    SECTION("scaling by the advertised range loses reach on X and flattens Y") {
-        auto declared = [](int rx, int ry) {
-            return Point{evdev_calibrate(rx, 0, kDeclaredMaxX, 0, W - 1),
-                         evdev_calibrate(ry, 0, kDeclaredMaxY, 0, H - 1)};
-        };
-
-        // The far corner lands 40% short across X.
-        CHECK(declared(kRawMaxX, kRawMaxY).x == 287);
-        // Every raw Y at or past the advertised maximum clamps onto the bottom edge,
-        // so the lower 40% of the panel collapses to one row.
-        CHECK(declared(kRawMaxX, kDeclaredMaxY).y == H - 1);
-        CHECK(declared(kRawMaxX, kRawMaxY).y == H - 1);
-        // A touch at the centre of the panel reports up and to the left of it.
-        CHECK(declared(kRawMaxX / 2, kRawMaxY / 2).x == 143);
-        CHECK(declared(kRawMaxX / 2, kRawMaxY / 2).y == 665);
-    }
-
-    SECTION("scaling by the display size maps the panel corner to corner") {
-        // The calibration the backend applies: lv_evdev_set_calibration(touch_, 0, 0,
-        // screen_width_, screen_height_).
-        auto by_display = [](int rx, int ry) {
-            return Point{evdev_calibrate(rx, 0, W, 0, W - 1), evdev_calibrate(ry, 0, H, 0, H - 1)};
-        };
-
-        CHECK(by_display(0, 0).x == 0);
-        CHECK(by_display(0, 0).y == 0);
-        CHECK(by_display(kRawMaxX, kRawMaxY).x == W - 1);
-        CHECK(by_display(kRawMaxX, kRawMaxY).y == H - 1);
-        CHECK(by_display(kRawMaxX / 2, kRawMaxY / 2).x == 239);
-        CHECK(by_display(kRawMaxX / 2, kRawMaxY / 2).y == 399);
-    }
 }

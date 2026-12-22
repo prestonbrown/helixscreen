@@ -11,6 +11,8 @@
 
 #include "nozzle_material_memory.h"
 
+#include <string>
+
 #include "../catch_amalgamated.hpp"
 
 using helix::ui::FilamentHeatOp;
@@ -30,122 +32,82 @@ std::optional<int> temp_of(const std::optional<PreheatTarget>& m) {
 
 } // namespace
 
-TEST_CASE("op_preheat_material: a load into an empty head heats for the incoming lane",
+TEST_CASE("op_preheat_material heats for the hottest material the op melts",
           "[filament][preheat][nozzle_material]") {
-    CHECK(temp_of(op_preheat_material(FilamentHeatOp::Load, kPla, std::nullopt, std::nullopt)) ==
-          210);
+    using Op = FilamentHeatOp;
+    using Target = std::optional<PreheatTarget>;
+    const Target none;
+    struct Row {
+        const char* name;
+        Op op;
+        Target lane, nozzle, outgoing;
+        int temp; // 0 = nothing named
+        const char* material;
+    };
+    const Row rows[] = {
+        {"load into an empty head", Op::Load, kPla, none, none, 210, "PLA"},
+        {"load over a hotter material", Op::Load, kPla, kAsa, none, 255, "ASA"},
+        {"load over a cooler material", Op::Load, kAsa, kPla, none, 255, "ASA"},
+        {"unload a relabeled lane", Op::Unload, kPla, kAsa, none, 255, "ASA"},
+        {"unload an unknown nozzle", Op::Unload, kPetg, none, none, 240, "PETG"},
+        {"purge a hotter outgoing", Op::Purge, kPla, kPla, kAsa, 255, "ASA"},
+        {"purge a hotter incoming", Op::Purge, kAsa, kAsa, kPla, 255, "ASA"},
+        {"purge with no outgoing", Op::Purge, kPla, kPla, none, 210, "PLA"},
+        {"extrude ignores outgoing", Op::Extrude, kPla, kPla, kAsa, 210, "PLA"},
+        {"extrude heats for the nozzle", Op::Extrude, kPla, kPetg, kAsa, 240, "PETG"},
+        {"retract ignores outgoing", Op::Retract, kPla, kPla, kAsa, 210, "PLA"},
+        {"retract heats for the nozzle", Op::Retract, kPla, kPetg, none, 240, "PETG"},
+        {"nothing named", Op::Purge, none, none, none, 0, ""},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const Target m = op_preheat_material(row.op, row.lane, row.nozzle, row.outgoing);
+        CHECK(temp_of(m).value_or(0) == row.temp);
+        CHECK((m ? m->material_name : std::string()) == row.material);
+    }
 }
 
-TEST_CASE("op_preheat_material: a swap from a hotter material heats for the one in the nozzle",
+TEST_CASE("NozzleMaterialMemory tracks each head's loaded and outgoing material",
           "[filament][preheat][nozzle_material]") {
-    const auto m = op_preheat_material(FilamentHeatOp::Load, kPla, kAsa, std::nullopt);
-    REQUIRE(m);
-    CHECK(m->temp_c == 255);
-    CHECK(m->material_name == "ASA");
-    // A cooler material in the nozzle leaves the incoming one in charge.
-    CHECK(temp_of(op_preheat_material(FilamentHeatOp::Load, kAsa, kPla, std::nullopt)) == 255);
-}
-
-TEST_CASE("op_preheat_material: an unload melts what is in the nozzle",
-          "[filament][preheat][nozzle_material]") {
-    // The lane was re-labelled PLA, the head still holds ASA.
-    CHECK(temp_of(op_preheat_material(FilamentHeatOp::Unload, kPla, kAsa, std::nullopt)) == 255);
-    // Nothing known about the nozzle: the lane's material, as before.
-    CHECK(temp_of(op_preheat_material(FilamentHeatOp::Unload, kPetg, std::nullopt, std::nullopt)) ==
-          240);
-}
-
-TEST_CASE("op_preheat_material: a purge reaches the hotter of outgoing and incoming",
-          "[filament][preheat][nozzle_material]") {
-    CHECK(temp_of(op_preheat_material(FilamentHeatOp::Purge, kPla, kPla, kAsa)) == 255);
-    CHECK(temp_of(op_preheat_material(FilamentHeatOp::Purge, kAsa, kAsa, kPla)) == 255);
-    CHECK(temp_of(op_preheat_material(FilamentHeatOp::Purge, kPla, kPla, std::nullopt)) == 210);
-}
-
-TEST_CASE(
-    "op_preheat_material: extrude and retract heat for the toolhead, not the outgoing residue",
-    "[filament][preheat][nozzle_material]") {
-    CHECK(temp_of(op_preheat_material(FilamentHeatOp::Extrude, kPla, kPla, kAsa)) == 210);
-    CHECK(temp_of(op_preheat_material(FilamentHeatOp::Extrude, kPla, kPetg, kAsa)) == 240);
-    CHECK(temp_of(op_preheat_material(FilamentHeatOp::Retract, kPla, kPla, kAsa)) == 210);
-    CHECK(temp_of(op_preheat_material(FilamentHeatOp::Retract, kPla, kPetg, std::nullopt)) == 240);
-}
-
-TEST_CASE("op_preheat_material: nothing named anywhere names nothing",
-          "[filament][preheat][nozzle_material]") {
-    CHECK_FALSE(
-        op_preheat_material(FilamentHeatOp::Purge, std::nullopt, std::nullopt, std::nullopt));
-}
-
-TEST_CASE("NozzleMaterialMemory: a swap keeps the outgoing material until a purge",
-          "[filament][preheat][nozzle_material]") {
+    const PreheatTarget pc{290, "PC"};
     NozzleMaterialMemory memory;
-    CHECK(memory.note_loaded("extruder", kAsa, -1));
-    CHECK_FALSE(memory.note_loaded("extruder", kAsa, -1)); // the same reading again
-    CHECK(temp_of(memory.in_nozzle("extruder", std::nullopt)) == 255);
+    auto outgoing = [&memory] { return temp_of(memory.find("extruder")->outgoing).value_or(0); };
+    auto in_nozzle = [&memory](const char* head) {
+        return temp_of(memory.in_nozzle(head, std::nullopt)).value_or(0);
+    };
 
-    CHECK(memory.note_loaded("extruder", kPla, -1));
-    const auto* head = memory.find("extruder");
-    REQUIRE(head);
-    CHECK(temp_of(head->last) == 210);
-    CHECK(temp_of(head->outgoing) == 255);
+    // Relabeling the loaded lane is no swap.
+    CHECK(memory.note_loaded("extruder", pc, 2));
+    CHECK_FALSE(memory.note_loaded("extruder", pc, 2)); // the same reading again
+    CHECK(memory.note_loaded("extruder", kPla, 2));
+    CHECK(in_nozzle("extruder") == 210);
+    CHECK_FALSE(memory.find("extruder")->outgoing);
+
+    // Another lane is a swap; the hottest unpurged material stays outgoing.
+    memory.note_loaded("extruder", kAsa, 3);
+    CHECK(outgoing() == 210);
+    memory.note_loaded("extruder", kPetg, 4);
+    CHECK(outgoing() == 255);
+    memory.note_loaded("extruder", kPla, 5);
+    CHECK(outgoing() == 255);
+    // The firmware's loaded lane outranks the memory.
+    CHECK(temp_of(memory.in_nozzle("extruder", kPetg)) == 240);
 
     CHECK(memory.note_purged("extruder"));
     CHECK_FALSE(memory.find("extruder")->outgoing);
     CHECK_FALSE(memory.note_purged("extruder"));
-}
 
-TEST_CASE("NozzleMaterialMemory: relabeling the loaded lane is no swap",
-          "[filament][preheat][nozzle_material]") {
-    const PreheatTarget pc{290, "PC"};
-    NozzleMaterialMemory memory;
-    memory.note_loaded("extruder", pc, 2);
-    CHECK(memory.note_loaded("extruder", kPla, 2));
-    CHECK(temp_of(memory.in_nozzle("extruder", std::nullopt)) == 210);
-    CHECK_FALSE(memory.find("extruder")->outgoing);
-
-    // Another lane, or the same lane loaded again after an unload, is a swap.
-    memory.note_loaded("extruder", kPetg, 3);
-    CHECK(temp_of(memory.find("extruder")->outgoing) == 210);
-    memory.note_unloaded("extruder");
-    memory.note_loaded("extruder", kAsa, 3);
-    CHECK(temp_of(memory.find("extruder")->outgoing) == 240);
-}
-
-TEST_CASE("NozzleMaterialMemory: the hottest unpurged material stays outgoing",
-          "[filament][preheat][nozzle_material]") {
-    NozzleMaterialMemory memory;
-    memory.note_loaded("extruder", kAsa, -1);
-    memory.note_loaded("extruder", kPla, -1);
-    memory.note_loaded("extruder", kPetg, -1);
-    CHECK(temp_of(memory.find("extruder")->outgoing) == 255);
-}
-
-TEST_CASE("NozzleMaterialMemory: an unloaded head holds nothing, and its residue goes outgoing",
-          "[filament][preheat][nozzle_material]") {
-    NozzleMaterialMemory memory;
-    memory.note_loaded("extruder", kAsa, -1);
+    // An unloaded head holds nothing; loading the same lane again is a swap.
     CHECK(memory.note_unloaded("extruder"));
-    CHECK_FALSE(memory.in_nozzle("extruder", std::nullopt));
+    CHECK(in_nozzle("extruder") == 0);
+    memory.note_loaded("extruder", kAsa, 5);
+    CHECK(in_nozzle("extruder") == 255);
+    CHECK(outgoing() == 210);
 
-    memory.note_loaded("extruder", kPla, -1);
-    CHECK(temp_of(memory.in_nozzle("extruder", std::nullopt)) == 210);
-    CHECK(temp_of(memory.find("extruder")->outgoing) == 255);
-}
-
-TEST_CASE("NozzleMaterialMemory: the firmware's loaded lane outranks the memory",
-          "[filament][preheat][nozzle_material]") {
-    NozzleMaterialMemory memory;
-    memory.note_loaded("extruder", kPla, -1);
-    CHECK(temp_of(memory.in_nozzle("extruder", kAsa)) == 255);
-}
-
-TEST_CASE("NozzleMaterialMemory: heaters are kept apart", "[filament][preheat][nozzle_material]") {
-    NozzleMaterialMemory memory;
-    memory.note_loaded("extruder", kAsa, -1);
+    // Heads are kept apart.
     memory.note_loaded("extruder1", kPla, -1);
-    CHECK(temp_of(memory.in_nozzle("extruder", std::nullopt)) == 255);
-    CHECK(temp_of(memory.in_nozzle("extruder1", std::nullopt)) == 210);
+    CHECK(in_nozzle("extruder") == 255);
+    CHECK(in_nozzle("extruder1") == 210);
     CHECK_FALSE(memory.find("extruder2"));
 }
 

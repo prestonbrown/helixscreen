@@ -1,12 +1,8 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ams_unit_card_fit.cpp
- * @brief A unit card on the Multi-Filament Overview gives its width to the lane
- *        bars first; the environment readout takes one line under them only when
- *        it fits, and is dropped otherwise.
- */
+// A unit card gives its width to the lane bars first; the environment readout takes one
+// line under them only when it fits.
 
 #include "ui_panel_ams_overview.h"
 
@@ -21,53 +17,35 @@ constexpr int32_t kMinBar = 6;
 constexpr int32_t kGap = 3;
 } // namespace
 
-TEST_CASE("Unit card fit: every lane gets a bar while they fit at the floor width",
+TEST_CASE("Unit card fit: bars first, then the environment line only if it fits",
           "[ams_overview][card_fit]") {
+    struct Row {
+        int32_t width, lanes, readout;
+        int bars;
+        CardEnvironment environment;
+    };
+    using Env = CardEnvironment;
     // 89 px holds (89 + 3) / 9 = 10 bars of 6 px with 3 px gaps.
-    CHECK(decide_unit_card_fit(89, 4, kMinBar, kGap, 0).bars_shown == 4);
-    CHECK(decide_unit_card_fit(89, 10, kMinBar, kGap, 0).bars_shown == 10);
-    CHECK(decide_unit_card_fit(89, 11, kMinBar, kGap, 0).bars_shown == 10);
-    // Exactly enough room for the last bar, without a trailing gap.
-    CHECK(decide_unit_card_fit(87, 10, kMinBar, kGap, 0).bars_shown == 10);
-    CHECK(decide_unit_card_fit(86, 10, kMinBar, kGap, 0).bars_shown == 9);
-}
-
-TEST_CASE("Unit card fit: the environment takes the line when it fits the card",
-          "[ams_overview][card_fit]") {
-    const auto fit = decide_unit_card_fit(89, 4, kMinBar, kGap, 74);
-    CHECK(fit.bars_shown == 4);
-    CHECK(fit.environment == CardEnvironment::Line);
-    // A line exactly as wide as the card still fits.
-    CHECK(decide_unit_card_fit(89, 4, kMinBar, kGap, 89).environment == CardEnvironment::Line);
-}
-
-TEST_CASE("Unit card fit: a line wider than the card is dropped, never the bars",
-          "[ams_overview][card_fit]") {
-    const auto fit = decide_unit_card_fit(70, 4, kMinBar, kGap, 71);
-    CHECK(fit.bars_shown == 4);
-    CHECK(fit.environment == CardEnvironment::Dropped);
-}
-
-TEST_CASE("Unit card fit: a unit with more lanes than fit keeps its lane count",
-          "[ams_overview][card_fit]") {
-    // The line under the bars says how many lanes there are; the environment
-    // gives it up even though it would fit.
-    const auto fit = decide_unit_card_fit(89, 12, kMinBar, kGap, 40);
-    CHECK(fit.bars_shown == 10);
-    CHECK(fit.environment == CardEnvironment::Dropped);
-}
-
-TEST_CASE("Unit card fit: a unit without environment data is only bars",
-          "[ams_overview][card_fit]") {
-    const auto fit = decide_unit_card_fit(89, 4, kMinBar, kGap, 0);
-    CHECK(fit.bars_shown == 4);
-    CHECK(fit.environment == CardEnvironment::None);
-    CHECK(decide_unit_card_fit(89, 12, kMinBar, kGap, 0).environment == CardEnvironment::None);
-}
-
-TEST_CASE("Unit card fit: no lanes or no room draws no bars", "[ams_overview][card_fit]") {
-    CHECK(decide_unit_card_fit(89, 0, kMinBar, kGap, 0).bars_shown == 0);
-    CHECK(decide_unit_card_fit(89, 0, kMinBar, kGap, 40).environment == CardEnvironment::Line);
-    CHECK(decide_unit_card_fit(5, 4, kMinBar, kGap, 0).bars_shown == 0);
-    CHECK(decide_unit_card_fit(0, 4, kMinBar, kGap, 0).bars_shown == 0);
+    const Row rows[] = {
+        {89, 4, 0, 4, Env::None},
+        {89, 11, 0, 10, Env::None},
+        {87, 10, 0, 10, Env::None}, // the last bar needs no trailing gap
+        {86, 10, 0, 9, Env::None},
+        {89, 4, 74, 4, Env::Line},
+        {89, 4, 89, 4, Env::Line}, // exactly as wide as the card
+        {70, 4, 71, 4, Env::Dropped},
+        // With lanes left out, the line under the bars gives the lane count instead.
+        {89, 12, 40, 10, Env::Dropped},
+        {89, 12, 0, 10, Env::None},
+        {89, 0, 0, 0, Env::None},
+        {89, 0, 40, 0, Env::Line},
+        {5, 4, 0, 0, Env::None},
+        {0, 4, 0, 0, Env::None},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(r.width, r.lanes, r.readout);
+        const auto fit = decide_unit_card_fit(r.width, r.lanes, kMinBar, kGap, r.readout);
+        CHECK(fit.bars_shown == r.bars);
+        CHECK(fit.environment == r.environment);
+    }
 }

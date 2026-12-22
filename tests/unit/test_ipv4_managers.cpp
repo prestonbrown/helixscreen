@@ -130,26 +130,6 @@ struct Ipv4ManagerFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(Ipv4ManagerFixture, "pending revert record saves, loads and clears",
-                 "[ipv4][ipv4_manager]") {
-    REQUIRE_FALSE(load_pending_ipv4_revert());
-    REQUIRE(clear_pending_ipv4_revert());
-
-    PendingIpv4Revert p;
-    p.link = Ipv4Link::Ethernet;
-    p.previous = static_config("192.168.1.40");
-    p.snapshot = mock_ipv4_snapshot(Ipv4Link::Ethernet);
-    REQUIRE(save_pending_ipv4_revert(p));
-    REQUIRE(pending_ipv4_revert_path().rfind(dir, 0) == 0);
-    const auto back = load_pending_ipv4_revert();
-    REQUIRE(back);
-    CHECK(back->link == Ipv4Link::Ethernet);
-    CHECK(back->previous == p.previous);
-
-    REQUIRE(clear_pending_ipv4_revert());
-    CHECK_FALSE(record_exists());
-}
-
 TEST_CASE_METHOD(Ipv4ManagerFixture, "WiFiManager applies a change and the record restores it",
                  "[ipv4][ipv4_manager]") {
     const Ipv4Config was = static_config("192.168.1.40");

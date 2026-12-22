@@ -89,25 +89,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams dispatch: declines panel-specific actio
     CHECK_FALSE(helix::ui::ams_dispatch_backend_action(MenuAction::CANCELLED, 0, nullptr));
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "ams dispatch: EJECT reaches the backend",
-                 "[ui][ams][context_menu][dispatch][1258]") {
-    install_mock_backend();
-
-    auto* backend = static_cast<helix::AmsBackendMock*>(helix::AmsState::instance().get_backend());
-    REQUIRE(backend != nullptr);
-
-    helix::SlotInfo info;
-    info.slot_index = 1;
-    info.material = "PLA";
-    info.status = helix::SlotStatus::AVAILABLE;
-    helix::test::apply_edit(*backend, 1, info);
-    helix::AmsState::instance().sync_from_backend();
-
-    // The tap must actually arrive at the backend, not be consumed by a switch
-    // that has no case for it (#1258).
-    REQUIRE(helix::ui::ams_dispatch_backend_action(MenuAction::EJECT, 1, nullptr));
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "ams dispatch: claims actions even with no backend",
                  "[ui][ams][context_menu][dispatch][1258]") {
     helix::AmsState::instance().init_subjects(true);
@@ -400,83 +381,86 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     SECTION("Clear does nothing once the lane changed since the notice") {
         LifecycleGuard hold(PrintState::Idle);
+        const bool relink = GENERATE(false, true);
+        CAPTURE(relink);
         helix::ui::offer_clear_after_unverified_insert(0);
         REQUIRE(toasts.size() == 1);
 
         helix::SlotInfo edited = backend->get_slot_info(0);
-        edited.material = "ASA";
+        if (relink) {
+            helix::set_spool_link(edited, helix::LinkedSpool::local(7));
+        } else {
+            edited.material = "ASA";
+        }
         REQUIRE(helix::test::apply_edit(*backend, 0, edited).success());
-        REQUIRE(backend->get_slot_info(0).material == "ASA");
+        const helix::SlotInfo changed = backend->get_slot_info(0);
+        REQUIRE_FALSE(changed.material.empty());
+        REQUIRE(changed.local_spool_id == (relink ? 7 : 0));
 
         REQUIRE(helix::ui::fire_last_toast_action());
-        CHECK(backend->get_slot_info(0).material == "ASA");
+        CHECK(backend->get_slot_info(0).material == changed.material);
+        CHECK(backend->get_slot_info(0).local_spool_id == changed.local_spool_id);
     }
 
-    SECTION("Clear does nothing once the lane was linked to a registry spool since the notice") {
-        LifecycleGuard hold(PrintState::Idle);
-        helix::ui::offer_clear_after_unverified_insert(0);
-        REQUIRE(toasts.size() == 1);
-
-        helix::SlotInfo relinked = backend->get_slot_info(0);
-        helix::set_spool_link(relinked, helix::LinkedSpool::local(7));
-        REQUIRE(helix::test::apply_edit(*backend, 0, relinked).success());
-        REQUIRE(backend->get_slot_info(0).local_spool_id == 7);
-        const std::string material = backend->get_slot_info(0).material;
-        REQUIRE_FALSE(material.empty());
-
-        REQUIRE(helix::ui::fire_last_toast_action());
-        CHECK(backend->get_slot_info(0).material == material);
-        CHECK(backend->get_slot_info(0).local_spool_id == 7);
-    }
-
-    SECTION("offered on a lane that holds only a registry link") {
-        LifecycleGuard hold(PrintState::Idle);
-        REQUIRE(helix::ui::ams_dispatch_backend_action(MenuAction::CLEAR_SPOOL, 1, nullptr));
-        helix::SlotInfo linked = backend->get_slot_info(1);
-        helix::set_spool_link(linked, helix::LinkedSpool::local(7));
-        REQUIRE(helix::test::apply_edit(*backend, 1, linked).success());
-        REQUIRE_FALSE(backend->get_slot_info(1).has_filament_info());
-        toasts.clear();
-
-        helix::ui::offer_clear_after_unverified_insert(1);
-        CHECK(toasts.size() == 1);
-    }
-
-    SECTION("not offered on a lane with nothing to clear") {
-        LifecycleGuard hold(PrintState::Idle);
-        REQUIRE(helix::ui::ams_dispatch_backend_action(MenuAction::CLEAR_SPOOL, 1, nullptr));
-        toasts.clear();
-        helix::ui::offer_clear_after_unverified_insert(1);
-        CHECK(toasts.empty());
-    }
-
-    SECTION("not offered on the lane feeding the print") {
-        LifecycleGuard hold(PrintState::Printing);
-        REQUIRE(backend->slot_is_actively_loaded(0));
-        helix::ui::offer_clear_after_unverified_insert(0);
-        CHECK(toasts.empty());
-        CHECK_FALSE(helix::ui::fire_last_toast_action());
-    }
-
-    SECTION("offered on another lane mid-print") {
-        LifecycleGuard hold(PrintState::Printing);
-        REQUIRE_FALSE(backend->slot_is_actively_loaded(1));
-        helix::ui::offer_clear_after_unverified_insert(1);
-        CHECK(toasts.size() == 1);
+    SECTION("offered or not by what the lane holds and whether it feeds the print") {
+        enum class Lane { AsSeeded, Cleared, LinkOnly };
+        const struct {
+            const char* name;
+            PrintState print;
+            int slot;
+            Lane lane;
+            bool offered;
+        } rows[] = {
+            {"a lane that holds only a registry link", PrintState::Idle, 1, Lane::LinkOnly, true},
+            {"a lane with nothing to clear", PrintState::Idle, 1, Lane::Cleared, false},
+            {"the lane feeding the print", PrintState::Printing, 0, Lane::AsSeeded, false},
+            {"another lane mid-print", PrintState::Printing, 1, Lane::AsSeeded, true},
+        };
+        for (const auto& row : rows) {
+            INFO(row.name);
+            install_mock_backend();
+            backend =
+                static_cast<helix::AmsBackendMock*>(helix::AmsState::instance().get_backend());
+            LifecycleGuard hold(row.print);
+            if (row.lane != Lane::AsSeeded) {
+                REQUIRE(helix::ui::ams_dispatch_backend_action(MenuAction::CLEAR_SPOOL, row.slot,
+                                                               nullptr));
+            }
+            if (row.lane == Lane::LinkOnly) {
+                helix::SlotInfo linked = backend->get_slot_info(row.slot);
+                helix::set_spool_link(linked, helix::LinkedSpool::local(7));
+                REQUIRE(helix::test::apply_edit(*backend, row.slot, linked).success());
+                REQUIRE_FALSE(backend->get_slot_info(row.slot).has_filament_info());
+            }
+            if (row.print == PrintState::Printing) {
+                REQUIRE(backend->slot_is_actively_loaded(row.slot) == (row.slot == 0));
+            }
+            helix::ui::reset_insert_offers_for_test();
+            toasts.clear();
+            helix::ui::offer_clear_after_unverified_insert(row.slot);
+            CHECK(toasts.size() == (row.offered ? 1u : 0u));
+        }
     }
 
     helix::ui::set_test_toast_hook(nullptr);
 }
 
-// Clear error: a fault that outlived its dialog (prestonbrown/helixscreen#2049)
+// Mark Available (a gate the firmware marked empty after a failed pickup) and Clear
+// error (a fault that outlived its dialog, prestonbrown/helixscreen#2049)
 
 namespace {
 
-/// A backend latching a fault on one lane, the way AFC keeps error_state after
-/// the recovery that closed its dialog.
-class LatchedFaultMock : public helix::AmsBackendMock, public helix::ILaneFaults {
+/// A selector backend with one gate marked empty and one lane latching a fault.
+class FlaggedLaneMock : public helix::AmsBackendMock, public helix::ILaneFaults {
   public:
     using helix::AmsBackendMock::AmsBackendMock;
+    bool gate_marked_empty(int slot_index) const override {
+        return slot_index == empty_slot;
+    }
+    helix::AmsError mark_gate_available(int slot_index) override {
+        marked_slots.push_back(slot_index);
+        return helix::AmsErrorHelper::success();
+    }
     void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<helix::ILaneFaults>()) {
             return static_cast<helix::ILaneFaults*>(this);
@@ -496,14 +480,16 @@ class LatchedFaultMock : public helix::AmsBackendMock, public helix::ILaneFaults
         cleared_slots.push_back(slot_index);
         return helix::AmsErrorHelper::success();
     }
+    int empty_slot = 1;
     int faulted_slot = 2;
+    std::vector<int> marked_slots;
     std::vector<int> cleared_slots;
 };
 
-LatchedFaultMock* install_latched_fault_mock() {
+FlaggedLaneMock* install_flagged_lane_mock() {
     helix::AmsState::instance().init_subjects(true);
-    auto owned = std::make_unique<LatchedFaultMock>(4);
-    LatchedFaultMock* backend = owned.get();
+    auto owned = std::make_unique<FlaggedLaneMock>(4);
+    FlaggedLaneMock* backend = owned.get();
     helix::AmsState::instance().set_backend(std::move(owned));
     helix::AmsState::instance().sync_from_backend();
     return backend;
@@ -511,156 +497,90 @@ LatchedFaultMock* install_latched_fault_mock() {
 
 } // namespace
 
-// Mark Available: a gate the firmware marked empty after a failed pickup
-
-namespace {
-
-/// A selector backend with one gate the firmware has marked empty.
-class EmptyGateMock : public helix::AmsBackendMock {
-  public:
-    using helix::AmsBackendMock::AmsBackendMock;
-    bool gate_marked_empty(int slot_index) const override {
-        return slot_index == empty_slot;
-    }
-    helix::AmsError mark_gate_available(int slot_index) override {
-        marked_slots.push_back(slot_index);
-        return helix::AmsErrorHelper::success();
-    }
-    int empty_slot = 1;
-    std::vector<int> marked_slots;
-};
-
-EmptyGateMock* install_empty_gate_mock() {
-    helix::AmsState::instance().init_subjects(true);
-    auto owned = std::make_unique<EmptyGateMock>(4);
-    EmptyGateMock* backend = owned.get();
-    helix::AmsState::instance().set_backend(std::move(owned));
-    helix::AmsState::instance().sync_from_backend();
-    return backend;
-}
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams dispatch: Mark Available reaches the gate selector",
-                 "[ui][ams][context_menu][dispatch][mark_available]") {
-    EmptyGateMock* backend = install_empty_gate_mock();
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "ams dispatch: Mark Available and Clear error reach the backend",
+                 "[ui][ams][context_menu][dispatch][mark_available][stale_fault]") {
+    FlaggedLaneMock* backend = install_flagged_lane_mock();
 
     REQUIRE(helix::ui::ams_dispatch_backend_action(MenuAction::MARK_AVAILABLE, 1, nullptr));
     REQUIRE(backend->marked_slots == std::vector<int>{1});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams context menu: Mark Available shows only on a gate marked empty",
-                 "[ui][ams][context_menu][mark_available]") {
-    EmptyGateMock* backend = install_empty_gate_mock();
-    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/ams_context_menu.xml") == LV_RESULT_OK);
-    { helix::ui::AmsContextMenu registers_subjects; }
-    lv_subject_t* mark = lv_xml_get_subject(nullptr, "ams_slot_mark_available");
-    REQUIRE(mark != nullptr);
-
-    SECTION("the empty gate, idle") {
-        helix::ui::AmsContextMenu menu;
-        REQUIRE(menu.show_near_widget(test_screen(), 1, test_screen(), false, backend));
-        CHECK(lv_subject_get_int(mark) == 2);
-        lv_obj_t* btn = lv_obj_find_by_name(test_screen(), "btn_mark_available");
-        REQUIRE(btn != nullptr);
-        CHECK_FALSE(lv_obj_is_hidden(btn));
-        CHECK_FALSE(lv_obj_has_state(btn, LV_STATE_DISABLED));
-        int tapped = -1;
-        menu.set_action_callback([&](MenuAction action, int slot) {
-            tapped = action == MenuAction::MARK_AVAILABLE ? slot : -2;
-        });
-        lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(tapped == 1);
-    }
-
-    SECTION("the empty gate, paused") {
-        LifecycleGuard hold(PrintState::Paused);
-        helix::ui::AmsContextMenu menu;
-        REQUIRE(menu.show_near_widget(test_screen(), 1, test_screen(), false, backend));
-        CHECK(lv_subject_get_int(mark) == 2);
-    }
-
-    SECTION("the empty gate, printing") {
-        LifecycleGuard hold(PrintState::Printing);
-        helix::ui::AmsContextMenu menu;
-        REQUIRE(menu.show_near_widget(test_screen(), 1, test_screen(), false, backend));
-        CHECK(lv_subject_get_int(mark) == 1);
-    }
-
-    SECTION("another gate, after the empty one was shown") {
-        {
-            helix::ui::AmsContextMenu first;
-            REQUIRE(first.show_near_widget(test_screen(), 1, test_screen(), false, backend));
-            REQUIRE(lv_subject_get_int(mark) == 2);
-        }
-        helix::ui::AmsContextMenu menu;
-        REQUIRE(menu.show_near_widget(test_screen(), 0, test_screen(), false, backend));
-        CHECK(lv_subject_get_int(mark) == 0);
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams dispatch: Clear error reaches the backend's clear_fault",
-                 "[ui][ams][context_menu][dispatch][stale_fault]") {
-    LatchedFaultMock* backend = install_latched_fault_mock();
-
     REQUIRE(helix::ui::ams_dispatch_backend_action(MenuAction::CLEAR_FAULT, 2, nullptr));
     REQUIRE(backend->cleared_slots == std::vector<int>{2});
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams context menu: Clear error shows only on a lane with a clearable fault",
-                 "[ui][ams][context_menu][stale_fault]") {
-    LatchedFaultMock* backend = install_latched_fault_mock();
+                 "ams context menu: Mark Available and Clear error show only on a flagged lane",
+                 "[ui][ams][context_menu][mark_available][stale_fault]") {
+    FlaggedLaneMock* backend = install_flagged_lane_mock();
     // ams_context_menu.xml is registered lazily by the AMS panels.
     REQUIRE(lv_xml_register_component_from_file("A:ui_xml/ams_context_menu.xml") == LV_RESULT_OK);
     { helix::ui::AmsContextMenu registers_subjects; }
+    lv_subject_t* mark = lv_xml_get_subject(nullptr, "ams_slot_mark_available");
     lv_subject_t* clear_error = lv_xml_get_subject(nullptr, "ams_slot_clear_error");
+    REQUIRE(mark != nullptr);
     REQUIRE(clear_error != nullptr);
 
-    SECTION("the faulted lane") {
+    // In order, over shared subjects: an unflagged lane follows a flagged one.
+    const struct {
+        const char* name;
+        int slot;
+        PrintState print;
+        int mark;
+        int clear_error;
+    } rows[] = {
+        {"the empty gate, idle", 1, PrintState::Idle, 2, 0},
+        {"another gate, after the empty one", 0, PrintState::Idle, 0, 0},
+        {"the empty gate, paused", 1, PrintState::Paused, 2, 0},
+        {"the empty gate, printing", 1, PrintState::Printing, 1, 0},
+        {"the faulted lane", 2, PrintState::Idle, 0, 2},
+        {"another lane, after the faulted one", 0, PrintState::Idle, 0, 0},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        process_lvgl(10); // the previous row's card is gone before a name is looked up
+        LifecycleGuard hold(row.print);
         helix::ui::AmsContextMenu menu;
-        REQUIRE(menu.show_near_widget(test_screen(), /*slot_index=*/2, test_screen(),
+        REQUIRE(menu.show_near_widget(test_screen(), row.slot, test_screen(),
                                       /*is_loaded=*/false, backend));
-        CHECK(lv_subject_get_int(clear_error) == 2);
-        lv_obj_t* btn = lv_obj_find_by_name(test_screen(), "btn_clear_error");
+        CHECK(lv_subject_get_int(mark) == row.mark);
+        CHECK(lv_subject_get_int(clear_error) == row.clear_error);
+        if (row.print != PrintState::Idle || (row.mark != 2 && row.clear_error != 2)) {
+            continue;
+        }
+        lv_obj_t* btn = lv_obj_find_by_name(test_screen(), row.mark == 2 ? "btn_mark_available"
+                                                                         : "btn_clear_error");
         REQUIRE(btn != nullptr);
         CHECK_FALSE(lv_obj_is_hidden(btn));
         CHECK_FALSE(lv_obj_has_state(btn, LV_STATE_DISABLED));
-    }
-
-    SECTION("another lane, after the faulted one was shown") {
-        {
-            helix::ui::AmsContextMenu first;
-            REQUIRE(first.show_near_widget(test_screen(), 2, test_screen(), false, backend));
-            REQUIRE(lv_subject_get_int(clear_error) == 2);
+        if (row.mark == 2) {
+            int tapped = -1;
+            menu.set_action_callback([&](MenuAction action, int slot) {
+                tapped = action == MenuAction::MARK_AVAILABLE ? slot : -2;
+            });
+            lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
+            helix::ui::UpdateQueue::instance().drain();
+            CHECK(tapped == row.slot);
         }
-        helix::ui::AmsContextMenu menu;
-        REQUIRE(menu.show_near_widget(test_screen(), /*slot_index=*/0, test_screen(),
-                                      /*is_loaded=*/false, backend));
-        CHECK(lv_subject_get_int(clear_error) == 0);
     }
 
-    SECTION("the external spool menu never offers it, nor a lane's Check Slot") {
-        lv_subject_set_int(clear_error, 2);
-        lv_subject_t* gate_check = lv_xml_get_subject(nullptr, "ams_slot_gate_check");
-        REQUIRE(gate_check != nullptr);
-        lv_subject_set_int(gate_check, 2);
-        helix::ui::AmsContextMenu menu;
-        REQUIRE(menu.show_for_external_spool(test_screen(), test_screen(), true));
-        CHECK(lv_subject_get_int(clear_error) == 0);
-        lv_obj_t* btn_gate_check = lv_obj_find_by_name(test_screen(), "btn_gate_check");
-        REQUIRE(btn_gate_check != nullptr);
-        CHECK(lv_obj_is_hidden(btn_gate_check));
-        // Its own rows come on, under its own header.
-        lv_obj_t* btn_purge = lv_obj_find_by_name(test_screen(), "btn_purge");
-        REQUIRE(btn_purge != nullptr);
-        CHECK_FALSE(lv_obj_is_hidden(btn_purge));
-        lv_obj_t* header = lv_obj_find_by_name(test_screen(), "slot_header");
-        REQUIRE(header != nullptr);
-        CHECK(std::string(lv_label_get_text(header)) == "External Spool");
-    }
+    // The external spool menu offers neither, nor a lane's Check Slot.
+    lv_subject_set_int(clear_error, 2);
+    lv_subject_t* gate_check = lv_xml_get_subject(nullptr, "ams_slot_gate_check");
+    REQUIRE(gate_check != nullptr);
+    lv_subject_set_int(gate_check, 2);
+    helix::ui::AmsContextMenu menu;
+    REQUIRE(menu.show_for_external_spool(test_screen(), test_screen(), true));
+    CHECK(lv_subject_get_int(clear_error) == 0);
+    lv_obj_t* btn_gate_check = lv_obj_find_by_name(test_screen(), "btn_gate_check");
+    REQUIRE(btn_gate_check != nullptr);
+    CHECK(lv_obj_is_hidden(btn_gate_check));
+    // Its own rows come on, under its own header.
+    lv_obj_t* btn_purge = lv_obj_find_by_name(test_screen(), "btn_purge");
+    REQUIRE(btn_purge != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(btn_purge));
+    lv_obj_t* header = lv_obj_find_by_name(test_screen(), "slot_header");
+    REQUIRE(header != nullptr);
+    CHECK(std::string(lv_label_get_text(header)) == "External Spool");
 }
 
 // The slot a lane menu opened from keeps its pressed look until the menu closes

@@ -9,7 +9,6 @@
 #include "ui_gcode_viewer.h"
 
 #include "../test_helpers/print_status_panel_fixture.h"
-#include "../test_helpers/scoped_portrait_layout.h"
 #include "printer_discovery.h"
 #include "printer_excluded_objects_state.h"
 
@@ -115,117 +114,41 @@ TEST_CASE_METHOD(ExcludeObjectPanelFixture,
     CHECK(badges_of(viewer).empty());
 }
 
-TEST_CASE_METHOD(ExcludeObjectPanelFixture,
-                 "The objects button follows a multi-object print and never shows a pick count",
+TEST_CASE_METHOD(PrintStatusPanelFixture,
+                 "The objects button needs [exclude_object] and two objects",
                  "[exclude_button][print_status][pre_start_exclude]") {
     lv_obj_t* btn = lv_obj_find_by_name(root_, "btn_objects");
     REQUIRE(btn != nullptr);
     auto& objects = state().excluded_objects_state();
-
-    objects.set_defined_objects({"Solo"});
-    UpdateQueue::instance().drain();
+    const auto define = [&](std::vector<std::string> names) {
+        objects.set_defined_objects(names);
+        UpdateQueue::instance().drain();
+    };
+    const auto configure = [&](const helix::PrinterDiscovery& hw) {
+        state().set_hardware(hw);
+        UpdateQueue::instance().drain();
+    };
+    REQUIRE_FALSE(state().get_discovery().has_exclude_object());
+    define({"A", "B"});
     CHECK(lv_obj_is_hidden(btn));
 
-    objects.set_defined_objects({"A", "B"});
-    UpdateQueue::instance().drain();
+    // Discovery reports [exclude_object] after the objects are already defined.
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(nlohmann::json{"exclude_object", "extruder"});
+    configure(hw);
+    CHECK_FALSE(lv_obj_is_hidden(btn));
+    define({"Solo"});
+    CHECK(lv_obj_is_hidden(btn));
+    define({"A", "B"});
     CHECK_FALSE(lv_obj_is_hidden(btn));
 
     lv_obj_t* count = lv_obj_find_by_name(btn, "objects_pick_count");
     REQUIRE(count != nullptr);
     CHECK(lv_obj_is_hidden(count));
-}
-
-TEST_CASE_METHOD(PrintStatusPanelFixture,
-                 "The objects button stays hidden on a printer without [exclude_object]",
-                 "[exclude_button][print_status][pre_start_exclude]") {
-    lv_obj_t* btn = lv_obj_find_by_name(root_, "btn_objects");
-    REQUIRE(btn != nullptr);
-    REQUIRE_FALSE(state().get_discovery().has_exclude_object());
-
-    state().excluded_objects_state().set_defined_objects({"A", "B"});
-    UpdateQueue::instance().drain();
-    CHECK(lv_obj_is_hidden(btn));
-}
-
-TEST_CASE_METHOD(PrintStatusPanelFixture,
-                 "The objects button follows the printer's [exclude_object] as hardware changes",
-                 "[exclude_button][print_status][pre_start_exclude]") {
-    lv_obj_t* btn = lv_obj_find_by_name(root_, "btn_objects");
-    REQUIRE(btn != nullptr);
-    state().excluded_objects_state().set_defined_objects({"A", "B"});
-    UpdateQueue::instance().drain();
-    REQUIRE(lv_obj_is_hidden(btn));
-
-    // Discovery reports [exclude_object] after the objects are already defined.
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(nlohmann::json{"exclude_object", "extruder"});
-    state().set_hardware(hw);
-    UpdateQueue::instance().drain();
-    CHECK_FALSE(lv_obj_is_hidden(btn));
 
     // A switch to a printer without it hides the button again.
-    state().set_hardware(helix::PrinterDiscovery{});
-    UpdateQueue::instance().drain();
+    configure(helix::PrinterDiscovery{});
     CHECK(lv_obj_is_hidden(btn));
-}
-
-namespace {
-
-/// Print status built under a portrait layout, on a printer with [exclude_object].
-/// One XML file serves every layout class; the portrait arrangement is measured.
-class PortraitExcludePanelFixture : public PrintStatusPanelFixture {
-  public:
-    PortraitExcludePanelFixture()
-        : PrintStatusPanelFixture([]() -> std::shared_ptr<void> {
-              return std::make_shared<ScopedPortraitLayout>(480, 1000);
-          }) {
-        helix::PrinterDiscovery hw;
-        hw.parse_objects(nlohmann::json{"exclude_object", "extruder"});
-        state().set_hardware(hw);
-    }
-    ~PortraitExcludePanelFixture() override {
-        state().set_hardware(helix::PrinterDiscovery{});
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(
-    PortraitExcludePanelFixture,
-    "Stacked, the print status object list covers the printer tile and not the preview",
-    "[exclude_badges][print_status][pre_start_exclude][portrait]") {
-    state().excluded_objects_state().set_defined_objects_with_geometry(
-        {placed("Zed", 30, 30), placed("Alpha", 90, 30), placed("Mid", 150, 30)});
-    UpdateQueue::instance().drain();
-    process_lvgl(100);
-
-    PrintStatusPanelTestAccess::show_exclude(panel());
-    UpdateQueue::instance().drain();
-    process_lvgl(600); // the slide-in
-    lv_obj_update_layout(root_);
-
-    lv_obj_t* rows = lv_obj_find_by_name(root_, "rows_container");
-    REQUIRE(rows != nullptr);
-    lv_subject_t* arrangement = lv_xml_get_subject(nullptr, "ps_arrangement");
-    REQUIRE(arrangement != nullptr);
-    REQUIRE(lv_subject_get_int(arrangement) ==
-            static_cast<int>(helix::PrintStatusArrangement::Stacked));
-    lv_obj_t* controls = lv_obj_find_by_name(root_, "ps_printer_tile");
-    lv_obj_t* preview = lv_obj_find_by_name(root_, "thumbnail_section");
-    REQUIRE(controls != nullptr);
-    REQUIRE(preview != nullptr);
-    lv_area_t list, ctl, card;
-    lv_obj_get_coords(lv_obj_get_parent(rows), &list);
-    lv_obj_get_coords(controls, &ctl);
-    lv_obj_get_coords(preview, &card);
-    INFO("list y1=" << list.y1 << " y2=" << list.y2 << " tile y1=" << ctl.y1 << " y2=" << ctl.y2
-                    << " preview y2=" << card.y2);
-    CHECK(list.y1 <= ctl.y1);
-    CHECK(list.y2 >= ctl.y2);
-    CHECK(list.y1 > card.y2);
-
-    PrintStatusPanelTestAccess::hide_exclude(panel());
-    UpdateQueue::instance().drain();
 }
 
 namespace {

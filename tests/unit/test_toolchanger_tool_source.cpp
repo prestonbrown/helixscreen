@@ -21,6 +21,9 @@
 
 #include <algorithm>
 #include <json.hpp>
+#include <optional>
+#include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -55,104 +58,145 @@ TEST_CASE("A MedusaHC subscribes both its sensor objects", "[toolchanger][toolso
     CHECK(objects[1] == "pin_watch io");
 }
 
-TEST_CASE("A plain tool changer subscribes nothing extra", "[toolchanger][toolsource]") {
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"toolchanger", "tool T0", "extruder"}));
-    CHECK(toolchanger_addon::required_status_objects(hw).empty());
-}
+// Reading a status frame
 
-// Reading the official Irbis3D schema
+TEST_CASE("A status frame reads as the mounted tool and the dock state",
+          "[toolchanger][toolsource][docks][last_error]") {
+    using Docks = std::vector<std::optional<bool>>;
+    struct Row {
+        const char* name;
+        json frame;
+        std::optional<int> current_tool;
+        std::optional<bool> sensor_error = std::nullopt;
+        std::optional<std::string> operation = std::nullopt;
+        std::optional<int> target_tool = std::nullopt;
+        Docks docks = {};
+        std::optional<bool> head_loaded = std::nullopt;
+    };
+    const Row rows[] = {
+        {"the official medusahc schema",
+         {{"medusahc",
+           {{"operation", "picking"},
+            {"current_tool", 2},
+            {"target_tool", 2},
+            {"last_error", ""},
+            {"feeder_open", false},
+            {"sensor_error", false},
+            {"tool_count", 4}}}},
+         2,
+         false,
+         "picking",
+         2},
+        // klipper-toolchanger collapses both directions into "changing".
+        {"dropping",
+         {{"medusahc", {{"operation", "dropping"}, {"current_tool", -1}}}},
+         -1,
+         false,
+         "dropping"},
+        // -2 means the sensors disagree, which is not the same as no tool.
+        {"-2 is a sensor error", {{"medusahc", {{"current_tool", -2}}}}, -2, true},
+        {"an explicit flag",
+         {{"medusahc", {{"sensor_error", true}, {"current_tool", 1}}}},
+         1,
+         true},
+        // pin_watch.py's whole get_status() is {"current_tool": int}.
+        {"pin_watch alone", {{"pin_watch io", {{"current_tool", 3}}}}, 3, false},
+        {"medusahc wins over pin_watch",
+         {{"medusahc", {{"operation", "idle"}, {"current_tool", 2}}},
+          {"pin_watch io", {{"current_tool", 3}}}},
+         2},
+        // sensors.e is the toolhead sensor, sensors.tN is dock N (1 = seated).
+        {"every dock, T3 on the head",
+         {{"medusahc",
+           {{"current_tool", 3},
+            {"sensors",
+             {{"e", 1}, {"t5", 1}, {"t4", 1}, {"t3", 0}, {"t2", 1}, {"t1", 1}, {"t0", 1}}}}}},
+         3,
+         std::nullopt,
+         std::nullopt,
+         std::nullopt,
+         Docks{true, true, true, false, true, true},
+         true},
+        {"an empty toolhead sensor",
+         {{"medusahc", {{"current_tool", -1}, {"sensors", {{"e", 0}, {"t0", 1}, {"t1", 1}}}}}},
+         -1,
+         std::nullopt,
+         std::nullopt,
+         std::nullopt,
+         Docks{true, true},
+         false},
+        // Moonraker republishes only changed fields: the unmentioned dock is unknown, not empty.
+        {"a dock nobody reported",
+         {{"medusahc", {{"sensors", {{"t0", 1}, {"t2", 0}}}}}},
+         std::nullopt,
+         std::nullopt,
+         std::nullopt,
+         std::nullopt,
+         Docks{true, std::nullopt, false}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto r = read_tool(row.frame);
+        REQUIRE(r.has_value());
+        CHECK(r->current_tool == row.current_tool);
+        if (row.sensor_error)
+            CHECK(r->sensor_error == *row.sensor_error);
+        if (row.operation)
+            CHECK(r->operation == *row.operation);
+        CHECK(r->target_tool == row.target_tool);
+        CHECK(r->docks == row.docks);
+        CHECK(r->head_loaded == row.head_loaded);
+    }
 
-TEST_CASE("The official medusahc schema is read", "[toolchanger][toolsource]") {
-    auto r = read_tool(json{{"medusahc",
-                             {{"operation", "picking"},
-                              {"current_tool", 2},
-                              {"target_tool", 2},
-                              {"last_error", ""},
-                              {"feeder_open", false},
-                              {"sensor_error", false},
-                              {"tool_count", 4}}}});
-    REQUIRE(r.has_value());
-    CHECK(r->current_tool == 2);
-    CHECK(r->tool_count == 4);
-    CHECK(r->operation == "picking");
-    CHECK_FALSE(r->sensor_error);
-}
-
-TEST_CASE("A dropping operation is distinguished from picking", "[toolchanger][toolsource]") {
-    // klipper-toolchanger collapses both into "changing"; the direction is the
-    // whole reason to prefer this source for the action.
-    auto r = read_tool(json{{"medusahc", {{"operation", "dropping"}, {"current_tool", -1}}}});
-    REQUIRE(r.has_value());
-    CHECK(r->operation == "dropping");
-    CHECK(r->current_tool == -1);
-}
-
-TEST_CASE("sensor_error is not the same as no tool", "[toolchanger][toolsource]") {
-    // -2 means the sensors disagree. Treating it as -1 would invite a tool change
-    // against an unknown carriage state.
-    auto r = read_tool(json{{"medusahc", {{"current_tool", -2}}}});
-    REQUIRE(r.has_value());
-    CHECK(r->sensor_error);
-
-    auto none = read_tool(json{{"medusahc", {{"current_tool", -1}}}});
-    REQUIRE(none.has_value());
-    CHECK_FALSE(none->sensor_error);
-}
-
-TEST_CASE("An explicit sensor_error flag is honoured", "[toolchanger][toolsource]") {
-    auto r = read_tool(json{{"medusahc", {{"sensor_error", true}, {"current_tool", 1}}}});
-    REQUIRE(r.has_value());
-    CHECK(r->sensor_error);
-}
-
-// pin_watch alone (Irbis3D stock, no [medusahc] object at all)
-
-TEST_CASE("pin_watch alone still gives the mounted tool", "[toolchanger][toolsource]") {
-    // Config (a): the 250-star stock repo has no [medusahc]. pin_watch.py's
-    // whole get_status() is {"current_tool": int}.
-    auto r = read_tool(json{{"pin_watch io", {{"current_tool", 3}}}});
-    REQUIRE(r.has_value());
-    CHECK(r->current_tool == 3);
-    CHECK_FALSE(r->sensor_error);
-}
-
-TEST_CASE("medusahc wins over pin_watch when both are in the frame", "[toolchanger][toolsource]") {
-    // [medusahc] reads pin_watch itself and adds operation + sensor_error, so it
-    // is strictly the better source.
-    auto r = read_tool(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 2}}},
-                            {"pin_watch io", {{"current_tool", 3}}}});
-    REQUIRE(r.has_value());
-    CHECK(r->current_tool == 2);
-}
-
-// No news is not "cleared"
-
-TEST_CASE("A frame with none of our fields reads as no news", "[toolchanger][toolsource]") {
-    // Moonraker only republishes CHANGED fields. Returning a default reading here
-    // would clear the mounted tool on every unrelated status update.
-    CHECK_FALSE(read_tool(json{{"toolchanger", {{"status", "ready"}}}}).has_value());
-    CHECK_FALSE(read_tool(json{{"medusahc", json::object()}}).has_value());
-    CHECK_FALSE(read_tool(json::object()).has_value());
-    CHECK_FALSE(read_tool(json::array()).has_value());
-}
-
-// Feeder macro selection
-
-TEST_CASE("The feeder uses the plain OPEN/CLOSE names on every MedusaHC build",
-          "[toolchanger][toolsource][feeder]") {
-    // The controller's OPEN/CLOSE forward to its MHC_* commands and work on a
-    // parked tool, and the stock config has only the plain names.
-    for (const bool official : {true, false}) {
-        CAPTURE(official);
-        auto feeder = toolchanger_addon::resolve_feeder(medusahc_hw(official));
-        REQUIRE(feeder.present);
-        CHECK(feeder.open_gcode == "OPEN");
-        CHECK(feeder.close_gcode == "CLOSE");
+    // No news is not "cleared": none of these may unseat the mounted tool.
+    for (const json& silent : {json{{"toolchanger", {{"status", "ready"}}}},
+                               json{{"medusahc", json::object()}}, json::array()}) {
+        CAPTURE(silent.dump());
+        CHECK_FALSE(read_tool(silent).has_value());
     }
 }
 
-// Feeder macro override
+// Feeder macros
+
+TEST_CASE("The feeder's OPEN and CLOSE commands follow the macro settings",
+          "[toolchanger][toolsource][feeder][macro]") {
+    struct Row {
+        const char* name;
+        bool official_macros;
+        const char* open_setting;
+        const char* close_setting;
+        const char* open_gcode;
+        const char* close_gcode;
+        const char* open_choice;
+    };
+    // The controller's OPEN/CLOSE forward to its MHC_* commands and work on a
+    // parked tool, and the stock config has only the plain names. A never-set
+    // setting can read back empty.
+    const Row rows[] = {
+        {"stock build", false, "auto", "auto", "OPEN", "CLOSE", "auto"},
+        {"official macros", true, "auto", "auto", "OPEN", "CLOSE", "auto"},
+        {"never set", true, "", "", "OPEN", "CLOSE", "auto"},
+        {"override", true, "CUSTOM_RELEASE", "CUSTOM_GRIP", "CUSTOM_RELEASE", "CUSTOM_GRIP",
+         "CUSTOM_RELEASE"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto f = toolchanger_addon::resolve_feeder(medusahc_hw(row.official_macros),
+                                                   row.open_setting, row.close_setting);
+        REQUIRE(f.present);
+        CHECK(f.open_gcode == row.open_gcode);
+        CHECK(f.close_gcode == row.close_gcode);
+        CHECK(f.open_choice == row.open_choice);
+        // The detected default is kept so picking "auto" again restores it.
+        CHECK(f.detected_open == "OPEN");
+        CHECK(f.detected_close == "CLOSE");
+        // The stock build has no macro worth offering, so it has no picker.
+        if (row.official_macros) {
+            REQUIRE_FALSE(f.macro_options.empty());
+            CHECK(f.macro_options[0] == std::string(toolchanger_addon::kAutoMacro));
+        }
+    }
+}
 
 TEST_CASE("The macro picker offers only plausible macros", "[toolchanger][feeder][macro]") {
     PrinterDiscovery hw;
@@ -168,262 +212,123 @@ TEST_CASE("The macro picker offers only plausible macros", "[toolchanger][feeder
     CHECK(std::find(candidates.begin(), candidates.end(), "CLOSE") != candidates.end());
     CHECK(std::find(candidates.begin(), candidates.end(), "PRINT_START") == candidates.end());
     CHECK(std::find(candidates.begin(), candidates.end(), "G32") == candidates.end());
-}
 
-TEST_CASE("A plain tool changer offers no macro picker", "[toolchanger][feeder][macro]") {
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"toolchanger", "tool T0", "gcode_macro OPEN"}));
-    CHECK(toolchanger_addon::feeder_macro_candidates(hw).empty());
-    CHECK(toolchanger_addon::resolve_feeder(hw).macro_options.empty());
-}
-
-TEST_CASE("An override replaces the detected macro", "[toolchanger][feeder][macro]") {
-    auto hw = medusahc_hw(/*official_macros=*/true);
-    auto f = toolchanger_addon::resolve_feeder(hw, "CUSTOM_RELEASE", "CUSTOM_GRIP");
-
-    CHECK(f.open_gcode == "CUSTOM_RELEASE");
-    CHECK(f.close_gcode == "CUSTOM_GRIP");
-    CHECK(f.open_choice == "CUSTOM_RELEASE");
-    // The detected default is kept so picking "auto" again restores it.
-    CHECK(f.detected_open == "OPEN");
-    CHECK(f.detected_close == "CLOSE");
-}
-
-TEST_CASE("'auto' and empty both mean the detected default", "[toolchanger][feeder][macro]") {
-    auto hw = medusahc_hw(/*official_macros=*/true);
-
-    auto explicit_auto = toolchanger_addon::resolve_feeder(hw, "auto", "auto");
-    CHECK(explicit_auto.open_gcode == "OPEN");
-    CHECK(explicit_auto.open_choice == "auto");
-
-    // A never-set setting reads back empty on some config paths; it must not
-    // blank the gcode and silently break the button.
-    auto empty = toolchanger_addon::resolve_feeder(hw, "", "");
-    CHECK(empty.open_gcode == "OPEN");
-    CHECK(empty.close_gcode == "CLOSE");
-    CHECK(empty.open_choice == "auto");
-}
-
-TEST_CASE("The picker's first option is the auto sentinel", "[toolchanger][feeder][macro]") {
-    auto f = toolchanger_addon::resolve_feeder(medusahc_hw(/*official_macros=*/true));
-    REQUIRE_FALSE(f.macro_options.empty());
-    CHECK(f.macro_options[0] == std::string(toolchanger_addon::kAutoMacro));
-}
-
-// Per-dock state
-//
-// Sergei (Irbis3D, 2026-08-24) on what `sensors` carries: "e is the toolhead
-// sensor, t0, t1, t2 ... are the sensors for the corresponding docks. e: 1 means
-// a tool is installed on the toolhead. tN: 1 means the corresponding tool is
-// seated in its dock." So a dock reading 0 for a tool that is not on the head
-// means that hot end is physically absent, which is a state the tool number
-// alone cannot express.
-
-TEST_CASE("The sensors dict gives per-dock occupancy", "[toolchanger][toolsource][docks]") {
-    // Sergei's own example: T3 on the head, everything else docked.
-    auto r = read_tool(
-        json{{"medusahc",
-              {{"operation", "idle"},
-               {"current_tool", 3},
-               {"tool_count", 6},
-               {"sensors",
-                {{"e", 1}, {"t5", 1}, {"t4", 1}, {"t3", 0}, {"t2", 1}, {"t1", 1}, {"t0", 1}}}}}});
-    REQUIRE(r.has_value());
-    REQUIRE(r->docks.size() == 6);
-    CHECK(r->docks[0] == true);
-    CHECK(r->docks[3] == false); // on the head, so its dock is empty
-    CHECK(r->docks[5] == true);
-    REQUIRE(r->head_loaded.has_value());
-    CHECK(*r->head_loaded);
-}
-
-TEST_CASE("An empty toolhead sensor reads as no tool on the head",
-          "[toolchanger][toolsource][docks]") {
-    auto r = read_tool(
-        json{{"medusahc", {{"current_tool", -1}, {"sensors", {{"e", 0}, {"t0", 1}, {"t1", 1}}}}}});
-    REQUIRE(r.has_value());
-    REQUIRE(r->head_loaded.has_value());
-    CHECK_FALSE(*r->head_loaded);
-    CHECK(r->docks.size() == 2);
-}
-
-TEST_CASE("A dock nobody reported stays unknown, not empty", "[toolchanger][toolsource][docks]") {
-    // Moonraker only republishes fields that CHANGED, so a frame carrying two
-    // docks says nothing about the third. Defaulting the gap to "empty" would
-    // stamp a tool missing on every partial update.
-    auto r = read_tool(json{{"medusahc", {{"sensors", {{"t0", 1}, {"t2", 0}}}}}});
-    REQUIRE(r.has_value());
-    REQUIRE(r->docks.size() == 3);
-    CHECK(r->docks[0] == true);
-    CHECK_FALSE(r->docks[1].has_value());
-    CHECK(r->docks[2] == false);
-}
-
-TEST_CASE("A frame with no dock fields reports no docks at all",
-          "[toolchanger][toolsource][docks]") {
-    // Empty, not "all empty" — the caller must be able to tell a frame that said
-    // nothing from one that said every dock is vacant.
-    auto r = read_tool(json{{"medusahc", {{"current_tool", 0}, {"operation", "idle"}}}});
-    REQUIRE(r.has_value());
-    CHECK(r->docks.empty());
-    CHECK_FALSE(r->head_loaded.has_value());
-}
-
-TEST_CASE("The controller's target tool is read, and absent means no news",
-          "[toolchanger][toolsource][last_error]") {
-    auto r = read_tool(json{{"medusahc", {{"target_tool", 2}}}});
-    REQUIRE(r.has_value());
-    REQUIRE(r->target_tool.has_value());
-    CHECK(*r->target_tool == 2);
-
-    auto silent = read_tool(json{{"medusahc", {{"current_tool", 1}}}});
-    REQUIRE(silent.has_value());
-    CHECK_FALSE(silent->target_tool.has_value());
+    // A changer with no feeder add-on offers no picker at all.
+    PrinterDiscovery plain;
+    plain.parse_objects(json::array({"toolchanger", "tool T0", "gcode_macro OPEN"}));
+    CHECK(toolchanger_addon::feeder_macro_candidates(plain).empty());
+    CHECK(toolchanger_addon::resolve_feeder(plain).macro_options.empty());
 }
 
 // Who owns the swap
 
-TEST_CASE("A MedusaHC beside klipper-toolchanger still swaps with its own commands",
+TEST_CASE("Each changer's swap commands come from the objects it publishes",
           "[toolchanger][toolsource][commands]") {
-    // klipper-toolchanger only mirrors the detected tool there: it keeps the
-    // machine's own T<n> macros and its UNSELECT_TOOL runs an empty
-    // dropoff_gcode. Its INITIALIZE_TOOLCHANGER does exist.
-    auto cmds = toolchanger_addon::resolve_tool_commands(medusahc_hw());
-    REQUIRE(cmds.present);
-    CHECK(cmds.select_prefix == "T");
-    CHECK(cmds.unselect == "DROP_TOOL");
-    CHECK(cmds.initialize_available);
-}
+    struct Row {
+        const char* name;
+        json objects;
+        const char* select_prefix; // empty: the backend keeps SELECT_TOOL/UNSELECT_TOOL
+        const char* unselect;
+        bool initialize;
+    };
+    const Row rows[] = {
+        // klipper-toolchanger only mirrors the detected tool: the machine keeps its own T<n>
+        // macros, and UNSELECT_TOOL there runs an empty dropoff_gcode.
+        {"MedusaHC beside klipper-toolchanger",
+         {"toolchanger", "tool T0", "tool T1", "pin_watch io", "extruder"},
+         "T",
+         "DROP_TOOL",
+         true},
+        {"plain klipper-toolchanger",
+         {"toolchanger", "tool T0", "tool T1", "extruder"},
+         "",
+         "",
+         false},
+        // [ff_toolchange] publishes read-only toolchanger views; its SELECT_TOOL parses a tool
+        // number and it has no INITIALIZE_TOOLCHANGER.
+        {"SELECT_TOOL by tool number",
+         {"toolchanger", "tool T0", "tool T1", "ff_tool 0", "ff_tool 1", "ff_toolchange",
+          "ff_tool_offset", "extruder", "extruder1"},
+         "SELECT_TOOL T=",
+         "UNSELECT_TOOL",
+         false},
+        {"no klipper-toolchanger",
+         {"pin_watch io", "medusahc", "gcode_macro T0", "gcode_macro T1", "gcode_macro DROP_TOOL",
+          "extruder", "extruder1", "toolhead"},
+         "T",
+         "DROP_TOOL",
+         false},
+        {"MedusaHC with no DROP_TOOL macro",
+         {"pin_watch io", "medusahc", "gcode_macro T0", "gcode_macro T1", "extruder", "extruder1",
+          "toolhead"},
+         "T",
+         "MHC_DROP\nMHC_CLOSE",
+         false},
+        // Two hot ends and no changer module: only T<n> exists, and nothing names an unmount.
+        {"no changer module", {"extruder", "extruder1", "toolhead"}, "T", "", false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        PrinterDiscovery hw;
+        hw.parse_objects(row.objects);
+        auto cmds = toolchanger_addon::resolve_tool_commands(hw);
+        CHECK(cmds.present == (*row.select_prefix != '\0'));
+        CHECK(cmds.select_prefix == row.select_prefix);
+        CHECK(cmds.unselect == row.unselect);
+        CHECK(cmds.initialize_available == row.initialize);
+    }
 
-TEST_CASE("A plain klipper-toolchanger keeps its own select commands",
-          "[toolchanger][toolsource][commands]") {
-    // An absent capability is the backend's signal to keep using
-    // SELECT_TOOL/UNSELECT_TOOL.
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"toolchanger", "tool T0", "tool T1", "extruder"}));
-    auto cmds = toolchanger_addon::resolve_tool_commands(hw);
-    CHECK_FALSE(cmds.present);
-    CHECK(cmds.select_prefix.empty());
-    CHECK(cmds.unselect.empty());
-}
-
-TEST_CASE("A toolchanger view whose SELECT_TOOL takes tool numbers gets its own commands",
-          "[toolchanger][toolsource][commands]") {
-    // [ff_toolchange] publishes toolchanger and tool T<n> as read-only views
-    // over its own swap code, which parses T=<n> or TOOL=T<n> only and has no
-    // INITIALIZE_TOOLCHANGER or ASSIGN_TOOL.
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"toolchanger", "tool T0", "tool T1", "ff_tool 0", "ff_tool 1",
-                                  "ff_toolchange", "ff_tool_offset", "extruder", "extruder1"}));
-
-    auto cmds = toolchanger_addon::resolve_tool_commands(hw);
-    REQUIRE(cmds.present);
-    CHECK(cmds.select_prefix == "SELECT_TOOL T=");
-    CHECK(cmds.unselect == "UNSELECT_TOOL");
-    CHECK_FALSE(cmds.initialize_available);
-
-    // Its toolchanger.tool_number is already read off the dock sensors, so
-    // there is no add-on sensor object to subscribe or prefer over it.
-    CHECK_FALSE(toolchanger_addon::resolve_tool_sensor(hw).present);
-    CHECK(toolchanger_addon::required_status_objects(hw).empty());
-}
-
-TEST_CASE("A changer without klipper-toolchanger names its own commands",
-          "[toolchanger][toolsource][commands]") {
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"pin_watch io", "medusahc", "gcode_macro T0", "gcode_macro T1",
-                                  "gcode_macro DROP_TOOL", "extruder", "extruder1", "toolhead"}));
-
-    auto cmds = toolchanger_addon::resolve_tool_commands(hw);
-    REQUIRE(cmds.present);
-    // SELECT_TOOL does not exist on this machine; the T<n> macros the extra
-    // registers are the swap.
-    CHECK(cmds.select_prefix == "T");
-    CHECK(cmds.unselect == "DROP_TOOL");
-    CHECK_FALSE(cmds.initialize_available);
-}
-
-TEST_CASE("A MedusaHC without a DROP_TOOL macro parks with the controller's own commands",
-          "[toolchanger][toolsource][commands]") {
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"pin_watch io", "medusahc", "gcode_macro T0", "gcode_macro T1",
-                                  "extruder", "extruder1", "toolhead"}));
-
-    auto cmds = toolchanger_addon::resolve_tool_commands(hw);
-    REQUIRE(cmds.present);
-    CHECK(cmds.unselect == "MHC_DROP\nMHC_CLOSE");
-}
-
-TEST_CASE("A printer with no changer module at all swaps with plain T<n>",
-          "[toolchanger][toolsource][commands]") {
-    // Two hot ends and nothing that calls itself a changer. SELECT_TOOL exists
-    // only where klipper-toolchanger does, so naming it here would send a
-    // command this printer does not have; T<n> is what Klipper maps to
-    // ACTIVATE_EXTRUDER.
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"extruder", "extruder1", "toolhead"}));
-
-    auto cmds = toolchanger_addon::resolve_tool_commands(hw);
-    REQUIRE(cmds.present);
-    CHECK(cmds.select_prefix == "T");
-    // Only the provider table names an unmount, and no provider claims this
-    // machine: its tool can only be swapped for another.
-    CHECK(cmds.unselect.empty());
+    // The read-only views already read toolchanger.tool_number off the dock
+    // sensors, so there is no add-on sensor object to subscribe.
+    PrinterDiscovery views;
+    views.parse_objects(rows[2].objects);
+    CHECK_FALSE(toolchanger_addon::resolve_tool_sensor(views).present);
+    CHECK(toolchanger_addon::required_status_objects(views).empty());
 }
 
 // Which -2 readings are faults
 
-TEST_CASE("A swap in flight makes a derived -2 transitional, not a fault",
-          "[toolchanger][toolsource]") {
-    using helix::toolchanger_addon::sensor_error_is_fault;
-
-    // Derived from -2: the controller published no flag of its own.
-    auto derived = read_tool(json{{"medusahc", {{"operation", "changing"}, {"current_tool", -2}}}});
-    REQUIRE(derived.has_value());
-    REQUIRE(derived->sensor_error);
-    REQUIRE_FALSE(derived->sensor_error_reported);
-
-    CHECK_FALSE(sensor_error_is_fault(*derived, /*swap_in_flight=*/true));
-    CHECK(sensor_error_is_fault(*derived, /*swap_in_flight=*/false));
-}
-
-TEST_CASE("A published sensor_error is a fault even mid-swap", "[toolchanger][toolsource]") {
-    using helix::toolchanger_addon::sensor_error_is_fault;
-
-    auto flagged = read_tool(json{{"medusahc", {{"sensor_error", true}, {"current_tool", 1}}}});
-    REQUIRE(flagged.has_value());
-    REQUIRE(flagged->sensor_error_reported);
-    CHECK(sensor_error_is_fault(*flagged, /*swap_in_flight=*/true));
-
-    // At rest without a carriage reading, nothing contradicts the flag.
-    auto bare = read_tool(json{{"medusahc", {{"sensor_error", true}}}});
-    REQUIRE(bare.has_value());
-    CHECK(sensor_error_is_fault(*bare, /*swap_in_flight=*/false));
-}
-
-TEST_CASE("A published sensor_error at rest beside a definite carriage is a past failure",
-          "[toolchanger][toolsource]") {
-    using helix::toolchanger_addon::sensor_error_is_fault;
-
-    for (int tool : {-1, 0, 2}) {
-        CAPTURE(tool);
-        auto r = read_tool(json{{"medusahc", {{"sensor_error", true}, {"current_tool", tool}}}});
+TEST_CASE("Only a -2 nothing explains is a sensor fault", "[toolchanger][toolsource]") {
+    struct Row {
+        const char* name;
+        json reading;
+        bool published; // the controller's own flag, not one derived from -2
+        bool in_flight;
+        bool fault;
+    };
+    const Row rows[] = {
+        {"derived, mid-swap is transitional",
+         {{"operation", "changing"}, {"current_tool", -2}},
+         false,
+         true,
+         false},
+        {"derived, at rest", {{"operation", "changing"}, {"current_tool", -2}}, false, false, true},
+        {"published, mid-swap", {{"sensor_error", true}, {"current_tool", 1}}, true, true, true},
+        {"published, no carriage reading", {{"sensor_error", true}}, true, false, true},
+        {"published, carriage -2",
+         {{"sensor_error", true}, {"current_tool", -2}},
+         true,
+         false,
+         true},
+        // At rest beside a definite carriage the flag is a past failure.
+        {"published, at rest, empty",
+         {{"sensor_error", true}, {"current_tool", -1}},
+         true,
+         false,
+         false},
+        {"published, at rest, a tool",
+         {{"sensor_error", true}, {"current_tool", 2}},
+         true,
+         false,
+         false},
+        {"clean, mid-swap", {{"operation", "idle"}, {"current_tool", 1}}, false, true, false},
+        {"clean, at rest", {{"operation", "idle"}, {"current_tool", 1}}, false, false, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto r = read_tool(json{{"medusahc", row.reading}});
         REQUIRE(r.has_value());
-        REQUIRE(r->sensor_error_reported);
-        CHECK_FALSE(sensor_error_is_fault(*r, /*swap_in_flight=*/false));
+        CHECK(r->sensor_error_reported == row.published);
+        CHECK(toolchanger_addon::sensor_error_is_fault(*r, row.in_flight) == row.fault);
     }
-    auto unknown = read_tool(json{{"medusahc", {{"sensor_error", true}, {"current_tool", -2}}}});
-    REQUIRE(unknown.has_value());
-    CHECK(sensor_error_is_fault(*unknown, /*swap_in_flight=*/false));
-}
-
-TEST_CASE("A clean reading is never a fault", "[toolchanger][toolsource]") {
-    using helix::toolchanger_addon::sensor_error_is_fault;
-
-    auto clean = read_tool(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
-    REQUIRE(clean.has_value());
-    REQUIRE_FALSE(clean->sensor_error);
-
-    CHECK_FALSE(sensor_error_is_fault(*clean, /*swap_in_flight=*/true));
-    CHECK_FALSE(sensor_error_is_fault(*clean, /*swap_in_flight=*/false));
 }

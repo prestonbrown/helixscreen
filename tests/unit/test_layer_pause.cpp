@@ -42,39 +42,40 @@ json state(bool next, bool at, int layer) {
 
 } // namespace
 
-TEST_CASE("layer_pause: offered only when both macros exist", "[layer_pause]") {
-    CHECK(lp::supported(printer_with(client_cfg_objects())));
-    CHECK_FALSE(lp::supported(printer_with(json::array({"toolhead", "gcode_macro PAUSE"}))));
-    CHECK_FALSE(lp::supported(
-        printer_with(json::array({"gcode_macro SET_PAUSE_NEXT_LAYER", "gcode_macro PAUSE"}))));
-    CHECK_FALSE(lp::supported(
-        printer_with(json::array({"gcode_macro SET_PAUSE_AT_LAYER", "gcode_macro PAUSE"}))));
-}
-
-TEST_CASE("layer_pause: subscribes to the wrapper as printer.cfg spells it", "[layer_pause]") {
-    SECTION("standard spelling") {
-        auto objs = lp::required_status_objects(printer_with(client_cfg_objects()));
-        REQUIRE(objs.size() == 1);
-        CHECK(objs[0] == "gcode_macro SET_PRINT_STATS_INFO");
-    }
-    SECTION("config-case spelling is kept verbatim") {
-        auto objs = lp::required_status_objects(printer_with(
-            json::array({"gcode_macro set_pause_next_layer", "gcode_macro SET_PAUSE_AT_LAYER",
-                         "gcode_macro Set_Print_Stats_Info"})));
-        REQUIRE(objs.size() == 1);
-        CHECK(objs[0] == "gcode_macro Set_Print_Stats_Info");
-    }
-    SECTION("no wrapper means nothing to read back") {
-        auto hw = printer_with(
-            json::array({"gcode_macro SET_PAUSE_NEXT_LAYER", "gcode_macro SET_PAUSE_AT_LAYER"}));
-        CHECK(lp::supported(hw));
-        CHECK(lp::required_status_objects(hw).empty());
-        CHECK(lp::state_object(hw).empty());
-    }
-    SECTION("unsupported printer subscribes to nothing, even with the wrapper") {
-        CHECK(lp::required_status_objects(
-                  printer_with(json::array({"gcode_macro SET_PRINT_STATS_INFO"})))
-                  .empty());
+TEST_CASE("layer_pause: offered with both macros, reading back the wrapper as spelled",
+          "[layer_pause]") {
+    struct Row {
+        const char* name;
+        json objects;
+        bool supported;
+        const char* wrapper; // nullptr: nothing to subscribe to
+    };
+    const Row rows[] = {
+        {"client.cfg set", client_cfg_objects(), true, "gcode_macro SET_PRINT_STATS_INFO"},
+        {"config-case spelling is kept verbatim",
+         json::array({"gcode_macro set_pause_next_layer", "gcode_macro SET_PAUSE_AT_LAYER",
+                      "gcode_macro Set_Print_Stats_Info"}),
+         true, "gcode_macro Set_Print_Stats_Info"},
+        {"no wrapper",
+         json::array({"gcode_macro SET_PAUSE_NEXT_LAYER", "gcode_macro SET_PAUSE_AT_LAYER"}), true,
+         nullptr},
+        {"wrapper alone", json::array({"gcode_macro SET_PRINT_STATS_INFO"}), false, nullptr},
+        {"neither macro", json::array({"toolhead", "gcode_macro PAUSE"}), false, nullptr},
+        {"next layer only", json::array({"gcode_macro SET_PAUSE_NEXT_LAYER"}), false, nullptr},
+        {"at layer only", json::array({"gcode_macro SET_PAUSE_AT_LAYER"}), false, nullptr},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        const auto hw = printer_with(r.objects);
+        CHECK(lp::supported(hw) == r.supported);
+        const auto objs = lp::required_status_objects(hw);
+        if (r.wrapper) {
+            REQUIRE(objs.size() == 1);
+            CHECK(objs[0] == r.wrapper);
+        } else {
+            CHECK(objs.empty());
+            CHECK(lp::state_object(hw).empty());
+        }
     }
 }
 
@@ -136,34 +137,31 @@ TEST_CASE("layer_pause: tracker without read-back", "[layer_pause]") {
     lp::Tracker t;
     CHECK_FALSE(t.has_readback());
 
-    SECTION("next layer expires once the layer advances") {
-        t.note_next_layer(true, 5);
-        CHECK(t.effective().next_layer);
-        CHECK_FALSE(t.on_layer(5));
-        CHECK(t.effective().next_layer);
-        CHECK(t.on_layer(6));
-        CHECK_FALSE(t.effective().next_layer);
-    }
-    SECTION("at layer expires on reaching it") {
-        t.note_at_layer(8);
-        CHECK_FALSE(t.on_layer(7));
-        CHECK(t.effective().at_layer == 8);
-        CHECK(t.on_layer(8));
-        CHECK(t.effective().at_layer == 0);
-    }
-    SECTION("cancel clears") {
-        t.note_at_layer(8);
-        t.note_at_layer(0);
-        CHECK_FALSE(t.effective().any());
-        t.note_next_layer(true, 1);
-        t.note_next_layer(false, 1);
-        CHECK_FALSE(t.effective().any());
-    }
-    SECTION("a new print forgets what was sent") {
-        t.note_at_layer(8);
-        t.reset_for_new_print();
-        CHECK_FALSE(t.effective().any());
-    }
+    // Next layer expires once the layer advances.
+    t.note_next_layer(true, 5);
+    CHECK(t.effective().next_layer);
+    CHECK_FALSE(t.on_layer(5));
+    CHECK(t.effective().next_layer);
+    CHECK(t.on_layer(6));
+    CHECK_FALSE(t.effective().next_layer);
+
+    // At layer expires on reaching it.
+    t.note_at_layer(8);
+    CHECK_FALSE(t.on_layer(7));
+    CHECK(t.effective().at_layer == 8);
+    CHECK(t.on_layer(8));
+    CHECK(t.effective().at_layer == 0);
+
+    // A cancel clears, and so does a new print.
+    t.note_at_layer(8);
+    t.note_at_layer(0);
+    CHECK_FALSE(t.effective().any());
+    t.note_next_layer(true, 1);
+    t.note_next_layer(false, 1);
+    CHECK_FALSE(t.effective().any());
+    t.note_at_layer(8);
+    t.reset_for_new_print();
+    CHECK_FALSE(t.effective().any());
 }
 
 TEST_CASE("layer_pause: tracker with read-back", "[layer_pause]") {
@@ -171,30 +169,24 @@ TEST_CASE("layer_pause: tracker with read-back", "[layer_pause]") {
     CHECK(t.apply_status(state(false, true, 30)));
     CHECK(t.has_readback());
     CHECK(t.effective().at_layer == 30);
+    CHECK_FALSE(t.apply_status(state(false, true, 30)));
+    CHECK_FALSE(t.apply_status(json{{"unrelated", 1}}));
 
-    SECTION("the macros report their own firing; layers do not expire it") {
-        CHECK_FALSE(t.on_layer(31));
-        CHECK(t.effective().at_layer == 30);
-        CHECK(t.apply_status(state(false, false, 30)));
-        CHECK(t.effective().at_layer == 0);
-    }
-    SECTION("a sent command shows at once") {
-        t.note_next_layer(true, 3);
-        CHECK(t.effective().next_layer);
-        t.note_at_layer(0);
-        CHECK(t.effective().at_layer == 0);
-    }
-    SECTION("read-back outlives a new print, as the macro state does") {
-        t.reset_for_new_print();
-        CHECK(t.effective().at_layer == 30);
-    }
-    SECTION("an unchanged frame reports no change") {
-        CHECK_FALSE(t.apply_status(state(false, true, 30)));
-    }
-    SECTION("a frame without the variables is ignored") {
-        CHECK_FALSE(t.apply_status(json{{"unrelated", 1}}));
-        CHECK(t.effective().at_layer == 30);
-    }
+    // The macros report their own firing; layers do not expire it, and it
+    // outlives a new print as the macro state does.
+    CHECK_FALSE(t.on_layer(31));
+    t.reset_for_new_print();
+    CHECK(t.effective().at_layer == 30);
+    CHECK(t.apply_status(state(false, false, 30)));
+    CHECK(t.effective().at_layer == 0);
+
+    // A sent command shows at once.
+    t.note_next_layer(true, 3);
+    CHECK(t.effective().next_layer);
+
+    t.reset();
+    CHECK_FALSE(t.has_readback());
+    CHECK_FALSE(t.effective().any());
 }
 
 TEST_CASE("layer_pause: availability reasons in order", "[layer_pause]") {
@@ -220,27 +212,24 @@ TEST_CASE("layer_pause: picker bounds are (current, total]", "[layer_pause]") {
 }
 
 TEST_CASE("layer_pause: the pause that just happened expires what was sent", "[layer_pause]") {
-    lp::Tracker t;
-    SECTION("next layer") {
-        t.note_next_layer(true, 4);
-        CHECK(t.on_paused(4));
-        CHECK_FALSE(t.effective().any());
-    }
-    SECTION("the layer after the one still reported") {
-        t.note_at_layer(5);
-        CHECK(t.on_paused(4));
-        CHECK(t.effective().at_layer == 0);
-    }
-    SECTION("a pause well before the chosen layer keeps it") {
-        t.note_at_layer(9);
-        CHECK_FALSE(t.on_paused(4));
-        CHECK(t.effective().at_layer == 9);
-    }
-    SECTION("reset forgets read-back too") {
-        t.apply_status({{"pause_at_layer", {{"enable", true}, {"layer", 9}}}});
-        REQUIRE(t.has_readback());
-        t.reset();
-        CHECK_FALSE(t.has_readback());
-        CHECK_FALSE(t.effective().any());
+    struct Row {
+        const char* name;
+        int at_layer; // 0: a next-layer pause was sent instead
+        bool expires;
+    };
+    const Row rows[] = {
+        {"next layer", 0, true},
+        {"the layer after the one still reported", 5, true},
+        {"a pause well before the chosen layer keeps it", 9, false},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        lp::Tracker t;
+        if (r.at_layer)
+            t.note_at_layer(r.at_layer);
+        else
+            t.note_next_layer(true, 4);
+        CHECK(t.on_paused(4) == r.expires);
+        CHECK(t.effective().any() != r.expires);
     }
 }

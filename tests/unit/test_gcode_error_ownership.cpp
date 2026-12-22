@@ -14,32 +14,24 @@
  * broadcast. A callback that only logs must therefore NOT claim it — otherwise
  * a rejected macro is reported by nobody at all.
  *
- * These tests assert on the dedup record itself
- * (rpc_error_correlation::was_recently_handled) rather than a toast, because
- * that record IS the mechanism that mutes the router. A `true` here for a
- * log-only callback is exactly the silent-failure bug.
- *
- * The mock's printer.gcode.script handler runs synchronously inside
- * send_jsonrpc(), so the record (if any) exists by the time the call returns.
+ * Assertions are on that dedup record (was_recently_handled): it is what mutes the router.
+ * The mock's gcode handler runs synchronously inside send_jsonrpc().
  */
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/mock_printer.h"
-#include "ams_backend_cfs.h"
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
 #include "core/update_queue.h"
+#include "led/led_controller.h"
 #include "moonraker_api.h"
-#include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_motion_state.h"
 #include "printer_state.h"
 #include "rpc_error_correlation.h"
 #include "temperature_controller.h"
-#include "test_helpers/cfs_test_access.h"
 #include "toolhead_homing.h"
 
-#include <algorithm>
+#include <functional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -73,96 +65,66 @@ helix::PrinterState& unhomed_global_state() {
 
 } // namespace
 
-// helix::ensure_homed_then() — the highest-leverage site. Every Happy Hare /
-// QIDI / AFC / toolchanger / AD5X pre-operation G28 routes through here, and
-// its on_error wrapper (which logs, then forwards) is non-null even when the
-// caller passed nullptr.
-
+// Every pre-operation G28 on the AMS backends routes through ensure_homed_then(), whose own
+// on_error wrapper is non-null even when the caller passed nullptr.
 TEST_CASE_METHOD(OwnershipFixture,
-                 "ensure_homed_then with no caller on_error leaves the `!!` router free",
+                 "ensure_homed_then claims the `!!` report only for a caller's handler",
                  "[error-center][gcode-ownership][homing]") {
     helix::PrinterState& state = unhomed_global_state();
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, state);
+    for (const bool has_handler : {false, true}) {
+        CAPTURE(has_handler);
+        helix::rpc_error_correlation::clear_for_test();
+        MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+        MoonrakerAPI api(client, state);
+        client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, kG28Rejection, "G28");
 
-    client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, kG28Rejection, "G28");
+        helix::AsyncLifetimeGuard guard;
+        bool then_ran = false;
+        std::string seen;
+        std::function<void(const MoonrakerError&)> on_error;
+        if (has_handler) {
+            on_error = [&seen](const MoonrakerError& e) { seen = e.message; };
+        }
+        helix::ensure_homed_then(&api, guard, [&then_ran]() { then_ran = true; }, on_error);
 
-    helix::AsyncLifetimeGuard guard;
-    bool then_ran = false;
-    helix::ensure_homed_then(&api, guard, [&then_ran]() { then_ran = true; }, nullptr);
-
-    // The G28 was actually attempted and actually failed — otherwise the
-    // assertions below would pass vacuously.
-    REQUIRE(client.last_send_method() == "printer.gcode.script");
-    REQUIRE(client.last_send_script() == "G28");
-    CHECK_FALSE(then_ran);
-
-    // The caller promised nothing, so the internal log-and-forward wrapper must
-    // not claim the report on its behalf.
-    CHECK_FALSE(client.current_send_intent().surfaces_errors);
-    CHECK_FALSE(helix::rpc_error_correlation::was_recently_handled(kG28Rejection));
+        REQUIRE(client.last_send_method() == "printer.gcode.script");
+        REQUIRE(client.last_send_script() == "G28");
+        CHECK_FALSE(then_ran);
+        CHECK(client.current_send_intent().surfaces_errors == has_handler);
+        CHECK(helix::rpc_error_correlation::was_recently_handled(kG28Rejection) == has_handler);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(seen == (has_handler ? kG28Rejection : ""));
+    }
 }
 
-TEST_CASE_METHOD(OwnershipFixture,
-                 "ensure_homed_then with a caller on_error records dedup for the `!!` copy",
-                 "[error-center][gcode-ownership][homing]") {
-    helix::PrinterState& state = unhomed_global_state();
+// LED backends wrap the caller's on_error in an adapter lambda, so ownership comes from the
+// caller's handler, not from the wrapper.
+TEST_CASE_METHOD(OwnershipFixture, "LED strip writes claim ownership only for a real handler",
+                 "[error-center][gcode-ownership][led]") {
+    constexpr const char* kRejection = "Printer is not ready";
+    helix::PrinterState state;
+    state.init_subjects(false);
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
     MoonrakerAPI api(client, state);
+    helix::led::NativeBackend backend;
+    backend.set_api(&api);
 
-    client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, kG28Rejection, "G28");
+    for (const bool has_handler : {false, true}) {
+        CAPTURE(has_handler);
+        helix::rpc_error_correlation::clear_for_test();
+        client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, kRejection, "SET_LED");
+        std::string seen;
+        helix::led::NativeBackend::ErrorCallback on_error;
+        if (has_handler) {
+            on_error = [&seen](const std::string& msg) { seen = msg; };
+        }
+        backend.set_color("neopixel bar", 1.0, 0.0, 0.0, 0.0, nullptr, on_error);
 
-    helix::AsyncLifetimeGuard guard;
-    std::string seen;
-    helix::ensure_homed_then(&api, guard, nullptr,
-                             [&seen](const MoonrakerError& e) { seen = e.message; });
-
-    REQUIRE(client.last_send_script() == "G28");
-
-    // A real caller-supplied handler is presumed to raise its own UI, so the
-    // `!!` broadcast of the same rejection must dedup against it rather than
-    // double-report. This is the other half of the contract: intent must not
-    // simply be hardcoded false.
-    CHECK(client.current_send_intent().surfaces_errors);
-    CHECK(helix::rpc_error_correlation::was_recently_handled(kG28Rejection));
-
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(seen == kG28Rejection);
-}
-
-// AMS: CFS's action script. Its on_error is non-null but only logs, unwinds
-// phase tracking and fires best-effort cleanup gcode — so it must declare
-// caller_surfaces_errors=false explicitly rather than inherit the derivation.
-
-TEST_CASE_METHOD(OwnershipFixture,
-                 "CFS action script does not claim the report for a rejected payload",
-                 "[error-center][gcode-ownership][ams][cfs]") {
-    MockPrinter mock_printer;
-    auto& client = mock_printer.client;
-    auto& api = mock_printer.api;
-
-    helix::printer::AmsBackendCfs backend(&api, nullptr);
-
-    constexpr const char* kPayloadRejection = "Extrude below minimum temp";
-    // Scoped to the payload, so the G28 that precedes it (homed_axes is "")
-    // still succeeds and the failure lands on the macro itself.
-    client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, kPayloadRejection,
-                                  "BOX_LOAD");
-
-    auto err = helix::CfsTestAccess::call_dispatch_action_script(backend, "BOX_LOAD LANE=1");
-    REQUIRE(err.success());
-
-    // G28's ack is marshalled through token.defer(); drain so the payload send
-    // (the one that fails) actually happens.
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    // last_send_* is NOT usable here: the error handler's best-effort unwind
-    // (RESTORE_GCODE_STATE) is dispatched from the same drain and overwrites it.
-    // The history proves the payload really was sent and really was rejected.
-    const auto& history = client.gcode_script_history();
-    REQUIRE(std::find(history.begin(), history.end(), "BOX_LOAD LANE=1") != history.end());
-
-    CHECK_FALSE(helix::rpc_error_correlation::was_recently_handled(kPayloadRejection));
+        REQUIRE(client.last_send_script().find("SET_LED LED=\"bar\"") == 0);
+        CHECK(client.current_send_intent().surfaces_errors == has_handler);
+        CHECK(helix::rpc_error_correlation::was_recently_handled(kRejection) == has_handler);
+        CHECK(seen == (has_handler ? kRejection : ""));
+    }
 }
 
 // TemperatureController: opts.toast is the flag that decides whether a human

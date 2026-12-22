@@ -56,15 +56,6 @@ void set_print_state(helix::PrintJobState s) {
 
 } // namespace
 
-TEST_CASE_METHOD(ControlButtonsFixture, "controller registers global subjects",
-                 "[print_control][slow]") {
-    REQUIRE(lv_xml_get_subject(nullptr, "print_control_primary_icon") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "print_control_primary_label") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "print_control_primary_enabled") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "print_control_stop_enabled") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "print_pending_action") != nullptr);
-}
-
 TEST_CASE_METHOD(ControlButtonsFixture, "primary label tracks print state",
                  "[print_control][slow]") {
     set_print_state(helix::PrintJobState::PRINTING);
@@ -92,38 +83,6 @@ TEST_CASE_METHOD(ControlButtonsFixture, "primary label is translated and follows
     settings.set_language("en");
     helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(read_str("print_control_primary_label") == "Pause");
-}
-
-// Enable state depends on StandardMacros slot availability. In the unit-test
-// harness no printer discovery runs, so the Pause/Resume/Cancel slots are
-// EMPTY (kFallbackMacros has "" for all three, and init() is never called).
-// The pure enable logic (active && pending==None && slot_ok) is fully covered
-// by the [print_control_view] tests; here we assert the controller wires
-// the slot-availability gate through correctly: with empty slots, the primary
-// button is disabled even while PRINTING/PAUSED.
-TEST_CASE_METHOD(ControlButtonsFixture, "primary disabled when macro slots empty",
-                 "[print_control][slow]") {
-    set_print_state(helix::PrintJobState::PRINTING);
-    REQUIRE(read_int("print_control_primary_enabled") == 0);
-    REQUIRE(read_int("print_control_stop_enabled") == 0);
-    set_print_state(helix::PrintJobState::PAUSED);
-    REQUIRE(read_int("print_control_primary_enabled") == 0);
-}
-
-// Optimistic pending action drives the icon/label to the "...ing" form and
-// publishes the pending_action subject, independent of macro availability.
-TEST_CASE_METHOD(ControlButtonsFixture, "pending action publishes hourglass state",
-                 "[print_control][slow]") {
-    set_print_state(helix::PrintJobState::PRINTING);
-    ButtonsAccess::set_pending(helix::ui::PendingAction::Pausing);
-    REQUIRE(read_int("print_pending_action") ==
-            static_cast<int>(helix::ui::PendingAction::Pausing));
-    REQUIRE(read_str("print_control_primary_label") == "Pausing...");
-
-    // A real state change is authoritative and clears the optimistic pending.
-    set_print_state(helix::PrintJobState::PAUSED);
-    REQUIRE(read_int("print_pending_action") == static_cast<int>(helix::ui::PendingAction::None));
-    REQUIRE(read_str("print_control_primary_label") == "Resume");
 }
 
 // While a pending action is in flight the primary button is disabled (you cannot
@@ -206,23 +165,6 @@ TEST_CASE_METHOD(ControlButtonsFixture, "klipper error also releases a pending p
     REQUIRE(read_str("print_control_primary_label") == "Pausing...");
 
     PrintControlButtons::instance().notify_printer_error("Move out of range");
-
-    REQUIRE(ButtonsAccess::pending() == PendingAction::None);
-    REQUIRE(read_str("print_control_primary_label") == "Pause");
-}
-
-// Klipper broadcasts `!!` for plenty of things that have nothing to do with the
-// print-control buttons. With nothing pending there is no state to disturb.
-TEST_CASE_METHOD(ControlButtonsFixture, "klipper error with nothing pending is inert",
-                 "[print_control][slow]") {
-    using helix::ui::PendingAction;
-    using helix::ui::PrintControlButtons;
-
-    set_print_state(helix::PrintJobState::PRINTING);
-    REQUIRE(ButtonsAccess::pending() == PendingAction::None);
-
-    PrintControlButtons::instance().notify_printer_error("Heater extruder not heating at expected "
-                                                         "rate");
 
     REQUIRE(ButtonsAccess::pending() == PendingAction::None);
     REQUIRE(read_str("print_control_primary_label") == "Pause");

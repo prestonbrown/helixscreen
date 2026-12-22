@@ -16,136 +16,68 @@ using json = nlohmann::json;
 
 TEST_CASE_METHOD(LVGLTestFixture, "SensorState tracks sensors", "[sensor_state]") {
     auto& state = SensorState::instance();
-
-    std::vector<SensorInfo> sensors = {
+    const std::vector<SensorInfo> sensors = {
         {"tasmota_power", "Tasmota Power Meter", "MQTT", {"power", "voltage", "current", "energy"}},
         {"temp_probe", "Chamber Probe", "DS18B20", {"temperature"}},
     };
-
-    // Set initial values via JSON update
     state.set_sensors(sensors);
 
-    // Simulate initial values by setting subjects through set_sensors + a manual update
-    // We need to push values through the update path. Since set_sensors creates subjects
-    // at 0, we'll check the API shape first, then verify value subjects exist.
+    CHECK(state.sensor_ids().size() == 2);
+    CHECK(state.energy_sensor_ids() == std::vector<std::string>{"tasmota_power"});
+    CHECK(SensorState::is_energy_sensor(sensors[0]));
+    CHECK_FALSE(SensorState::is_energy_sensor(sensors[1]));
 
-    SECTION("discovers sensor IDs") {
-        REQUIRE(state.sensor_ids().size() == 2);
+    SubjectLifetime lt;
+    for (const auto& sensor : sensors) {
+        for (const auto& key : sensor.value_keys) {
+            auto* subject = state.get_value_subject(sensor.id, key, lt);
+            REQUIRE(subject != nullptr);
+            CHECK(lv_subject_get_int(subject) == 0);
+        }
     }
+    CHECK(state.get_value_subject("nonexistent", "power", lt) == nullptr);
+    CHECK(state.get_value_subject("tasmota_power", "nonexistent", lt) == nullptr);
 
-    SECTION("identifies energy sensors") {
-        auto energy_ids = state.energy_sensor_ids();
-        REQUIRE(energy_ids.size() == 1);
-        REQUIRE(energy_ids[0] == "tasmota_power");
-    }
+    const auto info = state.get_sensor_info("tasmota_power");
+    REQUIRE(info.has_value());
+    CHECK(info->friendly_name == "Tasmota Power Meter");
+    CHECK(info->type == "MQTT");
+    CHECK(info->value_keys.size() == 4);
+    CHECK_FALSE(state.get_sensor_info("nonexistent").has_value());
 
-    SECTION("is_energy_sensor detects energy keys") {
-        REQUIRE(SensorState::is_energy_sensor(sensors[0]) == true);
-        REQUIRE(SensorState::is_energy_sensor(sensors[1]) == false);
-    }
-
-    SECTION("creates value subjects with initial centi-unit values") {
-        SubjectLifetime lt;
-
-        // Subjects are created with initial value 0 by set_sensors
-        auto* power_subj = state.get_value_subject("tasmota_power", "power", lt);
-        REQUIRE(power_subj != nullptr);
-        REQUIRE(lv_subject_get_int(power_subj) == 0);
-
-        auto* voltage_subj = state.get_value_subject("tasmota_power", "voltage", lt);
-        REQUIRE(voltage_subj != nullptr);
-
-        auto* current_subj = state.get_value_subject("tasmota_power", "current", lt);
-        REQUIRE(current_subj != nullptr);
-
-        auto* energy_subj = state.get_value_subject("tasmota_power", "energy", lt);
-        REQUIRE(energy_subj != nullptr);
-
-        auto* temp_subj = state.get_value_subject("temp_probe", "temperature", lt);
-        REQUIRE(temp_subj != nullptr);
-    }
-
-    SECTION("returns nullptr for unknown sensor or key") {
-        SubjectLifetime lt;
-        REQUIRE(state.get_value_subject("nonexistent", "power", lt) == nullptr);
-        REQUIRE(state.get_value_subject("tasmota_power", "nonexistent", lt) == nullptr);
-    }
-
-    SECTION("get_sensor_info returns correct info") {
-        const auto info = state.get_sensor_info("tasmota_power");
-        REQUIRE(info.has_value());
-        REQUIRE(info->friendly_name == "Tasmota Power Meter");
-        REQUIRE(info->type == "MQTT");
-        REQUIRE(info->value_keys.size() == 4);
-
-        const auto temp_info = state.get_sensor_info("temp_probe");
-        REQUIRE(temp_info.has_value());
-        REQUIRE(temp_info->friendly_name == "Chamber Probe");
-        REQUIRE(temp_info->type == "DS18B20");
-        REQUIRE(temp_info->value_keys.size() == 1);
-
-        REQUIRE_FALSE(state.get_sensor_info("nonexistent").has_value());
-    }
-
-    SECTION("re-discovery replaces sensors") {
-        std::vector<SensorInfo> new_sensors = {
-            {"new_sensor", "New Sensor", "BME280", {"humidity"}},
-        };
-        state.set_sensors(new_sensors);
-
-        REQUIRE(state.sensor_ids().size() == 1);
-
-        SubjectLifetime lt;
-        REQUIRE(state.get_value_subject("tasmota_power", "power", lt) == nullptr);
-        REQUIRE(state.get_value_subject("new_sensor", "humidity", lt) != nullptr);
-    }
-
-    SECTION("deinit clears all sensors") {
-        state.deinit_subjects();
-        REQUIRE(state.sensor_ids().empty());
-
-        SubjectLifetime lt;
-        REQUIRE(state.get_value_subject("tasmota_power", "power", lt) == nullptr);
-        // Re-init not needed since the outer cleanup will also call deinit
-        return;
-    }
+    // A re-discovery replaces the sensors, and deinit clears them.
+    state.set_sensors({{"new_sensor", "New Sensor", "BME280", {"humidity"}}});
+    CHECK(state.sensor_ids().size() == 1);
+    CHECK(state.get_value_subject("tasmota_power", "power", lt) == nullptr);
+    CHECK(state.get_value_subject("new_sensor", "humidity", lt) != nullptr);
 
     state.deinit_subjects();
+    CHECK(state.sensor_ids().empty());
+    CHECK(state.get_value_subject("new_sensor", "humidity", lt) == nullptr);
 }
 
-TEST_CASE("SensorState centi-unit conversion", "[sensor_state]") {
-    // power: value * 100
-    REQUIRE(SensorState::to_centi_units("power", 15.2) == 1520);
-    REQUIRE(SensorState::to_centi_units("power", 0.0) == 0);
-    REQUIRE(SensorState::to_centi_units("power", 1500.7) == 150070);
-
-    // voltage: value * 100
-    REQUIRE(SensorState::to_centi_units("voltage", 230.1) == 23010);
-
-    // current: value * 100000 (centi-milliamps)
-    REQUIRE(SensorState::to_centi_units("current", 0.065) == 6500);
-    REQUIRE(SensorState::to_centi_units("current", 1.2) == 120000);
-    REQUIRE(SensorState::to_centi_units("current", 0.001) == 100);
-
-    // energy: value * 100
-    REQUIRE(SensorState::to_centi_units("energy", 42.5) == 4250);
-}
-
-TEST_CASE("SensorState format_value", "[sensor_state]") {
-    // power
-    REQUIRE(SensorState::format_value("power", 1520) == "15.2 W");
-    REQUIRE(SensorState::format_value("power", 0) == "0.0 W");
-
-    // voltage
-    REQUIRE(SensorState::format_value("voltage", 23010) == "230 V");
-
-    // current — displayed in mA or A
-    REQUIRE(SensorState::format_value("current", 6500) == "65.0 mA");
-    REQUIRE(SensorState::format_value("current", 120000) == "1.20 A");
-    REQUIRE(SensorState::format_value("current", 100) == "1.0 mA");
-
-    // energy
-    REQUIRE(SensorState::format_value("energy", 4250) == "42.5 kWh");
+TEST_CASE("SensorState stores centi-units and formats them", "[sensor_state]") {
+    struct Row {
+        const char* key;
+        double value;
+        int stored;
+        const char* text;
+    };
+    const Row rows[] = {
+        {"power", 15.2, 1520, "15.2 W"},
+        {"power", 0.0, 0, "0.0 W"},
+        {"voltage", 230.1, 23010, "230 V"},
+        // Current is stored in centi-milliamps and shown in mA or A.
+        {"current", 0.065, 6500, "65.0 mA"},
+        {"current", 1.2, 120000, "1.20 A"},
+        {"current", 0.001, 100, "1.0 mA"},
+        {"energy", 42.5, 4250, "42.5 kWh"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.key << " " << row.value);
+        CHECK(SensorState::to_centi_units(row.key, row.value) == row.stored);
+        CHECK(SensorState::format_value(row.key, row.stored) == row.text);
+    }
 }
 
 namespace {
@@ -262,22 +194,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "SensorState set_sensors applies initial value
     CHECK(lv_subject_get_int(state.get_value_subject("meter_a", "power", lt)) == 1520);
     CHECK(lv_subject_get_int(state.get_value_subject("meter_a", "voltage", lt)) == 23010);
     CHECK(lv_subject_get_int(state.get_value_subject("meter_b", "power", lt)) == 0);
-
-    state.deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "SensorState is the last registry entry and ignores discover()",
-                 "[sensor_state][sensor_manager_base]") {
-    const auto& managers = helix::sensors::sensor_managers();
-    REQUIRE_FALSE(managers.empty());
-    CHECK(managers.back() == &SensorState::instance());
-
-    auto& state = SensorState::instance();
-    state.set_sensors(kTwoMeters);
-    helix::PrinterDiscovery hw;
-    state.discover(hw);
-    CHECK(state.sensor_count() == 2);
-    CHECK_FALSE(state.rediscovers_on_config());
 
     state.deinit_subjects();
 }

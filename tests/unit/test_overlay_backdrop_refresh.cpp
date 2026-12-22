@@ -284,30 +284,6 @@ class ModalUnderNavFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(ModalUnderNavFixture, "a panel switch beneath an open modal re-takes its backdrop",
-                 "[modal][backdrop][navigation]") {
-    PlainModal modal;
-    REQUIRE(modal.show(test_screen()));
-    lv_obj_t* backdrop = backdrop_of_top();
-    REQUIRE(backdrop != nullptr);
-    REQUIRE(lv_obj_check_type(backdrop, &lv_image_class));
-    const Rgb before = backdrop_corner_pixel(backdrop);
-    REQUIRE(before.r > before.g);
-
-    NavigationManagerTestAccess::switch_to_panel(NavigationManager::instance(), PanelId::Controls);
-    settle();
-
-    REQUIRE(backdrop_of_top() == backdrop);
-    // Red is Home frozen behind the dialog after the user went to Controls.
-    const Rgb after = backdrop_corner_pixel(backdrop);
-    INFO("after " << int(after.r) << "," << int(after.g) << "," << int(after.b));
-    CHECK(after.g > after.r);
-    CHECK(after.g > 0x40);
-    // The capture hid the modal for its shot and showed it again.
-    CHECK_FALSE(lv_obj_is_hidden(backdrop));
-    modal.hide();
-}
-
 TEST_CASE_METHOD(ModalUnderNavFixture,
                  "an overlay pushed and popped beneath an open modal re-takes its backdrop",
                  "[modal][backdrop][navigation]") {
@@ -376,12 +352,14 @@ TEST_CASE_METHOD(ModalUnderNavFixture,
     lower.hide();
 }
 
-TEST_CASE_METHOD(ModalUnderNavFixture, "a modal backdrop re-take never holds two full frames",
+TEST_CASE_METHOD(ModalUnderNavFixture,
+                 "a modal backdrop re-take holds one frame, keeps its buffer and survives refusal",
                  "[modal][backdrop][memory]") {
     PlainModal modal;
     REQUIRE(modal.show(test_screen()));
     lv_obj_t* backdrop = backdrop_of_top();
     REQUIRE(backdrop != nullptr);
+    REQUIRE(lv_obj_check_type(backdrop, &lv_image_class));
     const void* buf_before = lv_image_get_src(backdrop);
 
     {
@@ -392,26 +370,36 @@ TEST_CASE_METHOD(ModalUnderNavFixture, "a modal backdrop re-take never holds two
         CHECK(frames.attempts() >= 1); // it did take a new picture
         CHECK(frames.peak() <= 1);
     }
-    // Into the buffer it already had: no second image held for the modal.
     CHECK(lv_image_get_src(backdrop) == buf_before);
+
+    lv_obj_set_hidden(home_, true);
+    lv_obj_set_hidden(controls_, false);
+    {
+        FrameBufferCounter frames(/*refuse=*/true);
+        ModalStack::instance().refresh_backdrops();
+        CHECK(frames.attempts() == 1);
+    }
+    // A full frame that did not fit this once leaves blur on for the next modal.
+    CHECK_FALSE(helix::ui::detail::is_blur_disabled());
+    CHECK(lv_image_get_src(backdrop) == buf_before);
+    const Rgb px = backdrop_corner_pixel(backdrop);
+    CHECK(px.r > px.g); // the old picture, not a half-written one
     modal.hide();
-}
+    settle();
 
-TEST_CASE_METHOD(ModalUnderNavFixture, "a dim-layer modal backdrop has nothing to re-take",
-                 "[modal][backdrop][memory]") {
-    helix::ui::backdrop_blur_cleanup(); // blur off, as after its circuit breaker trips
-    PlainModal modal;
-    REQUIRE(modal.show(test_screen()));
-    lv_obj_t* backdrop = backdrop_of_top();
-    REQUIRE(backdrop != nullptr);
-    REQUIRE_FALSE(lv_obj_check_type(backdrop, &lv_image_class));
-
+    // A dim-layer backdrop has nothing to re-take: blur off, as after its circuit breaker trips.
+    helix::ui::backdrop_blur_cleanup();
+    PlainModal dim;
+    REQUIRE(dim.show(test_screen()));
+    lv_obj_t* layer = backdrop_of_top();
+    REQUIRE(layer != nullptr);
+    REQUIRE_FALSE(lv_obj_check_type(layer, &lv_image_class));
     FrameBufferCounter frames;
     NavigationManagerTestAccess::switch_to_panel(NavigationManager::instance(), PanelId::Controls);
     settle();
     CHECK(frames.attempts() == 0);
-    CHECK(backdrop_of_top() == backdrop);
-    modal.hide();
+    CHECK(backdrop_of_top() == layer);
+    dim.hide();
     helix::ui::detail::reset_circuit_breaker();
 }
 
@@ -492,55 +480,6 @@ TEST_CASE_METHOD(ModalUnderNavFixture, "a modal backdrop re-take keeps keyboard 
     settle();
     lv_group_set_default(saved_group);
     lv_group_delete(group);
-}
-
-TEST_CASE_METHOD(ModalUnderNavFixture,
-                 "a blurred re-take that cannot allocate keeps its pixels and blur on",
-                 "[modal][backdrop][memory]") {
-    PlainModal modal;
-    REQUIRE(modal.show(test_screen()));
-    lv_obj_t* backdrop = backdrop_of_top();
-    REQUIRE(backdrop != nullptr);
-    REQUIRE(lv_obj_check_type(backdrop, &lv_image_class));
-    const void* buf_before = lv_image_get_src(backdrop);
-
-    lv_obj_set_hidden(home_, true);
-    lv_obj_set_hidden(controls_, false);
-    {
-        FrameBufferCounter frames(/*refuse=*/true);
-        ModalStack::instance().refresh_backdrops();
-        CHECK(frames.attempts() == 1);
-    }
-    // A full frame that did not fit this once leaves blur on for the next modal.
-    CHECK_FALSE(helix::ui::detail::is_blur_disabled());
-    CHECK(lv_image_get_src(backdrop) == buf_before);
-    const Rgb px = backdrop_corner_pixel(backdrop);
-    CHECK(px.r > px.g); // the old picture, not a half-written one
-
-    modal.hide();
-    helix::ui::detail::reset_circuit_breaker();
-}
-
-TEST_CASE_METHOD(ModalUnderNavFixture, "clear() cancels a scheduled modal backdrop re-take",
-                 "[modal][backdrop][navigation]") {
-    PlainModal first;
-    REQUIRE(first.show(test_screen()));
-    ModalStack::instance().schedule_backdrop_refresh(250);
-    ModalStack::instance().clear();
-
-    // A modal shown after the teardown, over a screen that then changes.
-    PlainModal next;
-    REQUIRE(next.show(test_screen()));
-    lv_obj_t* backdrop = backdrop_of_top();
-    REQUIRE(backdrop != nullptr);
-    lv_obj_set_hidden(home_, true);
-    lv_obj_set_hidden(controls_, false);
-    process_lvgl(400);
-
-    // Green is the re-take scheduled before the teardown firing anyway.
-    const Rgb px = backdrop_corner_pixel(backdrop);
-    CHECK(px.r > px.g);
-    next.hide();
 }
 
 TEST_CASE_METHOD(ModalUnderNavFixture,

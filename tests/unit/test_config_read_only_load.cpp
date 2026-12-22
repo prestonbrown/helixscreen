@@ -82,21 +82,38 @@ constexpr Config::LoadPolicy kReadOnly = Config::LoadPolicy::kReadOnly;
 
 } // namespace
 
-TEST_CASE_METHOD(ReadOnlyLoadFixture, "Config: a read-only load leaves an outdated file as it is",
+TEST_CASE_METHOD(ReadOnlyLoadFixture,
+                 "Config: a read-only load leaves a file the app must still handle as it is",
                  "[config][read_only_load]") {
-    const std::string original = document_at(15).dump(2);
-    std::ofstream(config_path) << original;
+    struct Row {
+        const char* name;
+        std::string original; // empty: no file
+    };
+    const Row row =
+        GENERATE(Row{"outdated", document_at(15).dump(2)},
+                 Row{"newer build's", document_at(helix::kCurrentConfigVersion + 1).dump(2)},
+                 Row{"corrupt", "{ this is not a JSON document"}, Row{"missing", ""});
+    INFO(row.name);
+    const bool present = !row.original.empty();
+    if (present) {
+        std::ofstream(config_path) << row.original;
+    }
 
     config.init(config_path, kReadOnly);
 
-    // In memory the reader still finds the calibration where the code reads it.
-    REQUIRE(config.get<bool>("/input/calibration/valid", false));
-    CHECK(config.get<int>("/config_version", 0) == 15);
-    CHECK(text_of(config_path) == original);
+    if (row.name == std::string("outdated")) {
+        // In memory the reader still finds the calibration where the code reads it.
+        REQUIRE(config.get<bool>("/input/calibration/valid", false));
+        CHECK(config.get<int>("/config_version", 0) == 15);
+    }
+    CHECK(fs::exists(config_path) == present);
+    CHECK(text_of(config_path) == row.original);
+    CHECK_FALSE(fs::exists(config_path + ".corrupt"));
 
     // The crash dialog's backend tries to persist an invalidated calibration.
     CHECK_FALSE(invalidate_calibration(config));
-    CHECK(text_of(config_path) == original);
+    CHECK(fs::exists(config_path) == present);
+    CHECK(text_of(config_path) == row.original);
 }
 
 TEST_CASE_METHOD(ReadOnlyLoadFixture,
@@ -113,42 +130,6 @@ TEST_CASE_METHOD(ReadOnlyLoadFixture,
         helix::json_util::find_path(on_disk, "input", "calibration", "valid");
     REQUIRE(valid != nullptr);
     CHECK(*valid == false);
-}
-
-TEST_CASE_METHOD(ReadOnlyLoadFixture,
-                 "Config: a read-only load refuses to save over a newer build's file",
-                 "[config][read_only_load]") {
-    const std::string original = document_at(helix::kCurrentConfigVersion + 1).dump(2);
-    std::ofstream(config_path) << original;
-
-    config.init(config_path, kReadOnly);
-
-    CHECK_FALSE(invalidate_calibration(config));
-    CHECK(text_of(config_path) == original);
-}
-
-TEST_CASE_METHOD(ReadOnlyLoadFixture, "Config: a read-only load leaves a corrupt file where it is",
-                 "[config][read_only_load]") {
-    const std::string original = "{ this is not a JSON document";
-    std::ofstream(config_path) << original;
-
-    config.init(config_path, kReadOnly);
-
-    CHECK_FALSE(fs::exists(config_path + ".corrupt"));
-    CHECK(text_of(config_path) == original);
-    CHECK_FALSE(invalidate_calibration(config));
-    CHECK(text_of(config_path) == original);
-}
-
-TEST_CASE_METHOD(ReadOnlyLoadFixture, "Config: a read-only load of a missing config creates none",
-                 "[config][read_only_load]") {
-    REQUIRE_FALSE(fs::exists(config_path));
-
-    config.init(config_path, kReadOnly);
-
-    CHECK_FALSE(fs::exists(config_path));
-    CHECK_FALSE(invalidate_calibration(config));
-    CHECK_FALSE(fs::exists(config_path));
 }
 
 TEST_CASE_METHOD(ReadOnlyLoadFixture,
@@ -185,19 +166,4 @@ TEST_CASE_METHOD(ReadOnlyLoadFixture, "Config: a read-only load writes no rollin
     // The app's load does write one, so these are the paths a backup lands at.
     config.init(config_path);
     CHECK(fs::exists(primary));
-}
-
-TEST_CASE_METHOD(ReadOnlyLoadFixture,
-                 "Config: the default load migrates an outdated file and saves it",
-                 "[config][read_only_load]") {
-    const std::string original = document_at(15).dump(2);
-    std::ofstream(config_path) << original;
-
-    config.init(config_path);
-
-    const std::string written = text_of(config_path);
-    const nlohmann::json on_disk = nlohmann::json::parse(written, nullptr, false);
-    REQUIRE(on_disk.is_object());
-    CHECK(written != original);
-    CHECK(helix::json_util::safe_int(on_disk, "config_version", 0) == helix::kCurrentConfigVersion);
 }

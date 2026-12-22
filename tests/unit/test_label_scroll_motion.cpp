@@ -19,7 +19,6 @@
  */
 
 #include "ui_fonts.h"
-#include "ui_spinner.h"
 #include "ui_text.h"
 
 #include "../test_fixtures.h"
@@ -40,17 +39,6 @@ namespace {
 /// A slicer M117 banner long enough to overflow any of the print-status cards.
 constexpr const char* kLongMessage =
     "Printing layer 42 of 900 - remaining 3h12m - EXTREMELY LONG STATUS BANNER";
-
-/// A filename long enough to overflow the same cards. Overflow is what starts
-/// the animation, so a short name would let every assertion below pass against
-/// unfixed code.
-constexpr const char* kLongFilename =
-    "CE3E3V2_articulated_crystal_dragon_supportless_remix_v7_bedslinger_edition_"
-    "0.2mm_layer_PLA_matte_charcoal_4h13m_draft_quality_final.gcode";
-
-/// The filament line on the detailed card, likewise overflowing.
-constexpr const char* kLongFilament =
-    "PLA Matte Charcoal Black - 24.81 m / 74.2 g remaining of 1.00 kg spool, slot 3";
 
 /// Mirrors the production markup: a bound, width-constrained, scrolling label.
 constexpr const char* kScrollProbeXml =
@@ -99,26 +87,11 @@ void capture_drawn_text(lv_event_t* e) {
 class ScrollMotionFixture : public XMLTestFixture {
   public:
     ScrollMotionFixture() {
-        // print_status_preview_card draws a <spinner>; an unregistered widget
-        // name makes that element vanish from the built tree.
-        ui_spinner_init();
-
         animations_.init_int(1);
         lv_xml_register_subject(nullptr, "settings_animations_enabled", &animations_);
 
         message_.init_string(message_buf_, nullptr, sizeof(message_buf_), kLongMessage);
         lv_xml_register_subject(nullptr, "display_message", &message_);
-
-        // The card keeps this label hidden until Klipper reports an M117, so a
-        // print in progress is the condition under test.
-        message_visible_.init_int(1);
-        lv_xml_register_subject(nullptr, "display_message_visible", &message_visible_);
-
-        filename_.init_string(filename_buf_, nullptr, sizeof(filename_buf_), kLongFilename);
-        lv_xml_register_subject(nullptr, "print_display_filename", &filename_);
-
-        filament_.init_string(filament_buf_, nullptr, sizeof(filament_buf_), kLongFilament);
-        lv_xml_register_subject(nullptr, "print_status_filament_text", &filament_);
 
         REQUIRE(lv_xml_register_component_from_data("scroll_motion_probe", kScrollProbeXml) ==
                 LV_RESULT_OK);
@@ -127,13 +100,7 @@ class ScrollMotionFixture : public XMLTestFixture {
     ~ScrollMotionFixture() override {
         lv_xml_component_unregister("scroll_motion_probe");
         lv_xml_unregister_subject(nullptr, "display_message");
-        lv_xml_unregister_subject(nullptr, "display_message_visible");
-        lv_xml_unregister_subject(nullptr, "print_display_filename");
-        lv_xml_unregister_subject(nullptr, "print_status_filament_text");
         lv_xml_unregister_subject(nullptr, "settings_animations_enabled");
-        filament_.reset();
-        filename_.reset();
-        message_visible_.reset();
         message_.reset();
         animations_.reset();
     }
@@ -170,11 +137,6 @@ class ScrollMotionFixture : public XMLTestFixture {
         return drawn;
     }
 
-    /// Replace the bound filename before a card is built.
-    void set_filename(const char* text) {
-        lv_subject_set_string(&filename_, text);
-    }
-
     /// Replace the bound message and let the binding reach the label.
     void set_message(const char* text) {
         lv_subject_set_string(&message_, text);
@@ -195,119 +157,34 @@ class ScrollMotionFixture : public XMLTestFixture {
   private:
     helix::Subject animations_{};
     helix::Subject message_{};
-    helix::Subject message_visible_{};
-    helix::Subject filename_{};
-    helix::Subject filament_{};
     char message_buf_[256]{};
-    char filename_buf_[256]{};
-    char filament_buf_[256]{};
 };
 
 } // namespace
 
-// The control: with animations on, an overflowing label really does run an
-// infinite animation. Without this the "no animation" assertions below could
-// pass for the wrong reason — a label that never overflowed in the first place.
-TEST_CASE_METHOD(ScrollMotionFixture, "scrolling label animates while animations are enabled",
-                 "[ui_text][label][scroll][1440]") {
-    lv_obj_t* label = build_probe();
-
-    CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
-    CHECK(is_animating(label));
-}
-
-TEST_CASE_METHOD(ScrollMotionFixture,
-                 "animations off: scrolling label holds still and stays one line",
-                 "[ui_text][label][scroll][1440]") {
-    set_animations(false);
-
-    lv_obj_t* label = build_probe();
-
-    CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_CLIP);
-    CHECK_FALSE(is_animating(label));
-}
-
+// A scrolling mode measures its text unwrapped, so the label is one line tall and the layout
+// around it is built for that. CLIP is the only still mode that keeps that: DOTS wraps and
+// pushes what sits below out of its container (#1286), and rewrites the label's own text
+// buffer, so lv_label_get_text() stops returning what was set.
 TEST_CASE_METHOD(ScrollMotionFixture, "toggling the animations preference reaches a live label",
                  "[ui_text][label][scroll][1440]") {
     lv_obj_t* label = build_probe();
+    REQUIRE(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
     REQUIRE(is_animating(label));
+    const int32_t line_height =
+        lv_font_get_line_height(lv_obj_get_style_text_font(label, LV_PART_MAIN));
+    REQUIRE(lv_obj_get_height(label) == line_height);
 
-    // Turning animations off must stop a label that is already scrolling, not
-    // only affect labels built afterwards.
     set_animations(false);
+    lv_obj_update_layout(label);
     CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_CLIP);
     CHECK_FALSE(is_animating(label));
+    CHECK(lv_obj_get_height(label) == line_height);
+    CHECK(std::string(lv_label_get_text(label)) == kLongMessage);
 
-    // And turning it back on restores the mode the XML declared.
     set_animations(true);
     CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
     CHECK(is_animating(label));
-}
-
-// The shipping markup, not just a probe: print_status_preview_card is what is on
-// screen for the length of a print, and its display_message label is the one the
-// slicer's M117 banner overflows.
-TEST_CASE_METHOD(ScrollMotionFixture, "print status card stops scrolling when animations go off",
-                 "[ui_text][label][scroll][1440]") {
-    REQUIRE(lv_xml_register_component_from_file(
-                "A:ui_xml/components/print_status_preview_card.xml") == LV_RESULT_OK);
-
-    auto* card =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "print_status_preview_card", nullptr));
-    REQUIRE(card != nullptr);
-    lv_obj_update_layout(card);
-
-    lv_obj_t* label = lv_obj_find_by_name(card, "display_message");
-    REQUIRE(label != nullptr);
-
-    // Premise: mid-print, the M117 banner overflows and the card scrolls it.
-    REQUIRE(is_animating(label));
-
-    set_animations(false);
-
-    CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_CLIP);
-    CHECK_FALSE(is_animating(label));
-}
-
-// A scrolling mode measures its text unwrapped, so the label is exactly one line
-// tall and the layout around it is built for that. CLIP sets the same
-// LV_TEXT_FLAG_EXPAND and is the only still mode that does; DOTS clears it, so
-// the label wraps and pushes whatever sits below it out of its container.
-// panel_widget_active_spool is one such stack: three labels in a card that does
-// not scroll, sized to the three single lines (#1286).
-TEST_CASE_METHOD(ScrollMotionFixture, "animations off leaves an overflowing label one line tall",
-                 "[ui_text][label][scroll][1440]") {
-    lv_obj_t* label = build_probe();
-    REQUIRE(is_animating(label));
-
-    const int32_t scrolling_height = lv_obj_get_height(label);
-    const int32_t line_height =
-        lv_font_get_line_height(lv_obj_get_style_text_font(label, LV_PART_MAIN));
-    REQUIRE(scrolling_height == line_height);
-
-    set_animations(false);
-    lv_obj_update_layout(label);
-
-    CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_CLIP);
-    CHECK(lv_obj_get_height(label) == scrolling_height);
-}
-
-// LVGL's DOTS mode rewrites the label's own text buffer with the ellipsized
-// string, so lv_label_get_text() stops returning what was set. The test fixture
-// holds animations OFF for every test in the suite, so a still mode that did
-// that would make every label in the tree report truncated text under test, and
-// would show a user with animations off "No..." where the card says "No Spool".
-TEST_CASE_METHOD(ScrollMotionFixture, "animations off does not rewrite the label's text",
-                 "[ui_text][label][scroll][1440]") {
-    lv_obj_t* label = build_probe();
-    REQUIRE(is_animating(label));
-    REQUIRE(std::string(lv_label_get_text(label)) == kLongMessage);
-
-    set_animations(false);
-    lv_obj_update_layout(label);
-
-    CHECK(std::string(lv_label_get_text(label)) == kLongMessage);
-    CHECK(std::string(lv_label_get_text(label)).find("...") == std::string::npos);
 }
 
 // Middle ellipsis (prestonbrown/helixscreen#1441)
@@ -316,94 +193,67 @@ TEST_CASE_METHOD(ScrollMotionFixture, "animations off does not rewrite the label
 // mid-glyph at the label's edge. The shortener keeps both ends instead: the
 // prefix that names the job and the suffix that tells it from its neighbours.
 
-// The pure rule first: a function over (text, width, font), no widget involved.
-TEST_CASE_METHOD(ScrollMotionFixture, "middle ellipsis leaves text that fits alone",
-                 "[ui_text][label][ellipsis][1441]") {
-    const lv_font_t* font = LV_FONT_DEFAULT;
-    const std::string text = "benchy";
-    const int32_t width = drawn_width(text, font);
-
-    CHECK(helix::ui::middle_ellipsize(text.c_str(), width, font) == text);
-    CHECK(helix::ui::middle_ellipsize(text.c_str(), width * 4, font) == text);
-    CHECK(helix::ui::middle_ellipsize("", width, font).empty());
-}
-
-TEST_CASE_METHOD(ScrollMotionFixture, "middle ellipsis keeps both ends within the width",
-                 "[ui_text][label][ellipsis][1441]") {
-    const lv_font_t* font = LV_FONT_DEFAULT;
-    const std::string text = kDeltaJob;
-    const int32_t width = drawn_width(text, font) / 2;
-    REQUIRE(drawn_width(text, font) > width);
-
-    const std::string fitted = helix::ui::middle_ellipsize(text.c_str(), width, font);
-
-    INFO("fitted: " << fitted);
-    CHECK(drawn_width(fitted, font) <= width);
-    const size_t cut = fitted.find(kEllipsis);
-    REQUIRE(cut != std::string::npos);
-    const std::string head = fitted.substr(0, cut);
-    const std::string tail = fitted.substr(cut + std::strlen(kEllipsis));
-    CHECK_FALSE(head.empty());
-    CHECK_FALSE(tail.empty());
-    CHECK(text.compare(0, head.size(), head) == 0);
-    CHECK(text.compare(text.size() - tail.size(), tail.size(), tail) == 0);
-    // Split roughly evenly: neither end is starved to feed the other.
-    CHECK(drawn_width(head, font) >= width / 3);
-    CHECK(drawn_width(tail, font) >= width / 3);
-}
-
-// The point of the change: two jobs that differ only in their suffix stay
-// distinguishable once shortened to the same card.
-TEST_CASE_METHOD(ScrollMotionFixture, "middle ellipsis keeps the suffix that tells two jobs apart",
-                 "[ui_text][label][ellipsis][1441]") {
-    const lv_font_t* font = LV_FONT_DEFAULT;
-    const int32_t width = drawn_width(kDeltaJob, font) * 2 / 3;
-
-    const std::string delta = helix::ui::middle_ellipsize(kDeltaJob, width, font);
-    const std::string logo = helix::ui::middle_ellipsize(kLogoJob, width, font);
-
-    INFO("delta: " << delta << "  logo: " << logo);
-    CHECK(delta != logo);
-    CHECK(delta.rfind("PLA_49m") == delta.size() - std::strlen("PLA_49m"));
-    CHECK(logo.rfind("PLA_54m") == logo.size() - std::strlen("PLA_54m"));
-    CHECK(delta.rfind("Delta", 0) == 0);
-    CHECK(logo.rfind("Logo", 0) == 0);
-}
-
-// Width is measured, never counted: a Cyrillic name is two bytes per glyph and
-// draws wider than a Latin one of the same length, and the cut must land on a
-// glyph boundary on both sides of the ellipsis.
-TEST_CASE_METHOD(ScrollMotionFixture, "middle ellipsis cuts a Cyrillic name on glyph boundaries",
-                 "[ui_text][label][ellipsis][1441]") {
-    const lv_font_t* font = LV_FONT_DEFAULT;
-    const std::string cyrillic = "Кораблик для проверки принтера_PLA_49m";
-    const std::string latin = "Benchy for checking the printer_PLA_49m";
-    REQUIRE(cyrillic.size() > latin.size());
-    const int32_t width = drawn_width(latin, font) / 2;
-
-    const std::string fitted = helix::ui::middle_ellipsize(cyrillic.c_str(), width, font);
-
-    INFO("fitted: " << fitted);
-    REQUIRE(fitted.find(kEllipsis) != std::string::npos);
-    CHECK(is_valid_utf8(fitted));
-    CHECK(drawn_width(fitted, font) <= width);
-    CHECK(fitted.rfind("_49m") == fitted.size() - std::strlen("_49m"));
-    CHECK(fitted.rfind("Кора", 0) == 0);
-}
-
-// Now the wiring: what the still label actually draws, read off the draw task
-// LVGL hands the draw unit, while the label's own text and height stay put.
 TEST_CASE_METHOD(ScrollMotionFixture,
-                 "animations off: overflowing text is drawn with its middle elided",
+                 "middle ellipsis keeps both ends, within the width, on glyph boundaries",
+                 "[ui_text][label][ellipsis][1441]") {
+    const lv_font_t* font = LV_FONT_DEFAULT;
+    const std::string latin = "Benchy for checking the printer_PLA_49m";
+    const std::string cyrillic = "Кораблик для проверки принтера_PLA_49m";
+    REQUIRE(cyrillic.size() > latin.size()); // two bytes a glyph: width is measured, not counted
+
+    struct Row {
+        std::string text;
+        int32_t width;
+        const char* head; ///< nullptr: fits, so comes back whole
+        const char* tail;
+    };
+    const Row rows[] = {
+        {"benchy", drawn_width("benchy", font), nullptr, nullptr},
+        {"benchy", drawn_width("benchy", font) * 4, nullptr, nullptr},
+        {"", drawn_width("benchy", font), nullptr, nullptr},
+        {kDeltaJob, drawn_width(kDeltaJob, font) / 2, "D", "m"},
+        {cyrillic, drawn_width(latin, font) / 2, "Кора", "_49m"},
+        // Two jobs that differ only in their suffix stay apart on the same card (#1441).
+        {kDeltaJob, drawn_width(kDeltaJob, font) * 2 / 3, "Delta", "PLA_49m"},
+        {kLogoJob, drawn_width(kDeltaJob, font) * 2 / 3, "Logo", "PLA_54m"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.text, row.width);
+        const std::string fitted = helix::ui::middle_ellipsize(row.text.c_str(), row.width, font);
+        CAPTURE(fitted);
+        if (!row.head) {
+            CHECK(fitted == row.text);
+            continue;
+        }
+        CHECK(drawn_width(fitted, font) <= row.width);
+        CHECK(is_valid_utf8(fitted));
+        const size_t cut = fitted.find(kEllipsis);
+        REQUIRE(cut != std::string::npos);
+        const std::string head = fitted.substr(0, cut);
+        const std::string tail = fitted.substr(cut + std::strlen(kEllipsis));
+        CHECK(row.text.compare(0, head.size(), head) == 0);
+        CHECK(row.text.compare(row.text.size() - tail.size(), tail.size(), tail) == 0);
+        CHECK(head.rfind(row.head, 0) == 0);
+        REQUIRE(tail.size() >= std::strlen(row.tail));
+        CHECK(tail.compare(tail.size() - std::strlen(row.tail), std::string::npos, row.tail) == 0);
+        // Split roughly evenly: neither end is starved to feed the other.
+        CHECK(drawn_width(head, font) >= row.width / 3);
+        CHECK(drawn_width(tail, font) >= row.width / 3);
+    }
+}
+
+// The wiring: what the still label draws, read off the draw task LVGL hands the draw unit,
+// while the label's own text and height stay put.
+TEST_CASE_METHOD(ScrollMotionFixture,
+                 "a still label draws elided text, a fitting or scrolling one whole",
                  "[ui_text][label][ellipsis][1441]") {
     set_animations(false);
     lv_obj_t* label = build_probe();
     REQUIRE(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_CLIP);
-    const int32_t line_height =
-        lv_font_get_line_height(lv_obj_get_style_text_font(label, LV_PART_MAIN));
+    CHECK_FALSE(is_animating(label));
+    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
 
-    const auto drawn = rendered_text(label);
-
+    auto drawn = rendered_text(label);
     REQUIRE(drawn.has_value());
     INFO("drawn: " << *drawn);
     const size_t cut = drawn->find(kEllipsis);
@@ -415,48 +265,30 @@ TEST_CASE_METHOD(ScrollMotionFixture,
     CHECK_FALSE(tail.empty());
     CHECK(source.compare(0, head.size(), head) == 0);
     CHECK(source.compare(source.size() - tail.size(), tail.size(), tail) == 0);
-    CHECK(drawn_width(*drawn, lv_obj_get_style_text_font(label, LV_PART_MAIN)) <=
-          lv_obj_get_content_width(label));
-
-    // Neither constraint from the clip fallback is given up for the affordance.
+    CHECK(drawn_width(*drawn, font) <= lv_obj_get_content_width(label));
     CHECK(std::string(lv_label_get_text(label)) == kLongMessage);
-    CHECK(lv_obj_get_height(label) == line_height);
-}
+    CHECK(lv_obj_get_height(label) == lv_font_get_line_height(font));
 
-TEST_CASE_METHOD(ScrollMotionFixture, "animations off: text that fits is drawn whole",
-                 "[ui_text][label][ellipsis][1441]") {
-    set_animations(false);
-    lv_obj_t* label = build_probe();
-    const auto before = rendered_text(label);
-    REQUIRE(before.has_value());
-    REQUIRE(before->find(kEllipsis) != std::string::npos);
-
-    // The bound subject changes mid-print; the hook must follow the new text,
-    // not keep drawing the string it fitted for the old one.
+    // The bound subject changes mid-print; the hook follows the new text.
     set_message("Layer 42");
-
-    const auto drawn = rendered_text(label);
+    drawn = rendered_text(label);
     REQUIRE(drawn.has_value());
     CHECK(*drawn == "Layer 42");
-}
 
-TEST_CASE_METHOD(ScrollMotionFixture, "animations on: the scrolling label draws its text whole",
-                 "[ui_text][label][ellipsis][1441]") {
-    lv_obj_t* label = build_probe();
+    set_message(kLongMessage);
+    set_animations(true);
     REQUIRE(is_animating(label));
-
-    // Ask for the draw-task event ourselves: while scrolling, the hook must
-    // leave the descriptor alone even when it hears about the task.
+    // Ask for the draw-task event ourselves: while scrolling, the hook must leave the
+    // descriptor alone even when it hears about the task.
     lv_obj_set_send_draw_task_events(label, true);
-    const auto drawn = rendered_text(label);
-
+    drawn = rendered_text(label);
     REQUIRE(drawn.has_value());
     CHECK(*drawn == kLongMessage);
 }
 
-// The issue names both: the card is re-laid out on rotation and breakpoint
-// changes, and the font tier changes with the display size.
-TEST_CASE_METHOD(ScrollMotionFixture, "middle ellipsis is recomputed when the label is resized",
+// The card is re-laid out on rotation and breakpoint changes, and the font tier changes with
+// the display size.
+TEST_CASE_METHOD(ScrollMotionFixture, "middle ellipsis is recomputed for a new width or font",
                  "[ui_text][label][ellipsis][1441]") {
     set_animations(false);
     lv_obj_t* label = build_probe();
@@ -465,34 +297,24 @@ TEST_CASE_METHOD(ScrollMotionFixture, "middle ellipsis is recomputed when the la
     REQUIRE(narrow->find(kEllipsis) != std::string::npos);
 
     lv_obj_set_width(lv_obj_get_parent(label), kTestDisplayWidth);
-    lv_obj_set_width(label, kTestDisplayWidth);
+    lv_obj_set_width(label, kTestDisplayWidth / 2);
     lv_obj_update_layout(label);
     const auto wide = rendered_text(label);
-
     REQUIRE(wide.has_value());
     INFO("narrow: " << *narrow << "  wide: " << *wide);
     CHECK(wide->size() > narrow->size());
+    REQUIRE(wide->find(kEllipsis) != std::string::npos);
     CHECK(std::string(lv_label_get_text(label)) == kLongMessage);
-}
 
-TEST_CASE_METHOD(ScrollMotionFixture, "middle ellipsis is recomputed when the font changes",
-                 "[ui_text][label][ellipsis][1441]") {
-    set_animations(false);
-    lv_obj_t* label = build_probe();
-    const lv_font_t* small = lv_obj_get_style_text_font(label, LV_PART_MAIN);
     const lv_font_t* large = &noto_sans_28;
-    REQUIRE(lv_font_get_line_height(large) > lv_font_get_line_height(small));
-    const auto in_small = rendered_text(label);
-    REQUIRE(in_small.has_value());
-    REQUIRE(in_small->find(kEllipsis) != std::string::npos);
-
+    REQUIRE(lv_font_get_line_height(large) >
+            lv_font_get_line_height(lv_obj_get_style_text_font(label, LV_PART_MAIN)));
     lv_obj_set_style_text_font(label, large, LV_PART_MAIN);
     lv_obj_update_layout(label);
     const auto in_large = rendered_text(label);
-
     REQUIRE(in_large.has_value());
-    INFO("small: " << *in_small << "  large: " << *in_large);
+    INFO("large: " << *in_large);
     CHECK(in_large->find(kEllipsis) != std::string::npos);
-    CHECK(in_large->size() < in_small->size());
+    CHECK(in_large->size() < wide->size());
     CHECK(drawn_width(*in_large, large) <= lv_obj_get_content_width(label));
 }

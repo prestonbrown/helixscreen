@@ -1,35 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_exclude_object_long_press_gate.cpp
- * @brief PrintExcludeObjectManager::handle_object_long_press() entry guards
- *
- * Run with: ./build/bin/helix-tests "[exclude_object][long_press]"
- *
- * The four rejections in front of the confirmation modal, driven against the
- * real manager (src/ui/print/ui_print_exclude_object_manager.cpp:139-199):
- *
- *   1. empty / null object name          — long-press landed on bare bed
- *   2. defined_objects is empty          — [exclude_object] unconfigured, or the
- *                                          slicer emitted no EXCLUDE_OBJECT_DEFINE
- *                                          markers, so the gcode would be a silent
- *                                          no-op on the printer
- *   3. object is already excluded
- *   4. another exclusion is already pending
- *
- * Guard 2 is the one with teeth: without it the user gets a confirmation dialog,
- * a 5s undo toast, and a red object in the viewer for an EXCLUDE_OBJECT Klipper
- * will ignore.
- *
- * Then the confirmation itself: every way it closes other than Confirm
- * (Cancel, ESC, backdrop tap, hot-reload rebuild, programmatic hide) clears the
- * pending guard, so guard 4 never outlives the dialog it protects.
- *
- * The confirmation/undo/RPC half of the flow — awaiting-confirmation bookkeeping,
- * status-subscription promotion, the print-state watchdog — is covered in
- * test_print_exclude_object_manager.cpp.
- */
+// PrintExcludeObjectManager::handle_object_long_press(): what opens the confirmation, and how
+// every way of closing it resolves the pending guard.
 
 #include "../../include/core/update_queue.h"
 #include "../../include/moonraker_api.h"
@@ -91,68 +64,35 @@ struct LongPressHarness {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "long-press with no defined objects never opens the dialog",
+TEST_CASE_METHOD(LVGLUITestFixture, "long-press opens the confirmation only for a part to exclude",
                  "[exclude_object][long_press]") {
-    LongPressHarness h(*this);
-    // No EXCLUDE_OBJECT_DEFINE markers: Klipper would ignore the gcode entirely.
-    h.define_objects({});
+    struct Row {
+        const char* name;
+        std::vector<std::string> defined;
+        std::unordered_set<std::string> skipped;
+        const char* pressed;
+        bool dialog;
+    };
+    const Row rows[] = {
+        // Klipper would ignore EXCLUDE_OBJECT with no DEFINE markers.
+        {"nothing defined", {}, {}, "Part_1", false},
+        {"empty name", {"Part_1"}, {}, "", false},
+        {"null name", {"Part_1"}, {}, nullptr, false},
+        {"already excluded", {"Part_1", "Part_2"}, {"Part_1"}, "Part_1", false},
+        {"its neighbor", {"Part_1", "Part_2"}, {"Part_1"}, "Part_2", true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        LongPressHarness h(*this);
+        h.define_objects(row.defined);
+        h.klipper_excluded(row.skipped);
 
-    h.manager->handle_object_long_press("Part_1");
+        h.manager->handle_object_long_press(row.pressed);
+        process_lvgl(20);
 
-    CHECK(h.manager->get_pending_object().empty());
-    CHECK_FALSE(h.manager->has_pending_timer());
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "long-press on a defined object opens the dialog",
-                 "[exclude_object][long_press]") {
-    LongPressHarness h(*this);
-    h.define_objects({"Part_1", "Part_2"});
-
-    h.manager->handle_object_long_press("Part_1");
-    process_lvgl(20);
-
-    // Pending survives only if the modal actually came up — handle_object_long_press
-    // clears it when show() fails, so this also proves the dialog opened.
-    CHECK(h.manager->get_pending_object() == "Part_1");
-    // Still awaiting the user: nothing is excluded and no undo window is running.
-    CHECK(h.manager->get_excluded_objects().empty());
-    CHECK_FALSE(h.manager->has_pending_timer());
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "long-press on empty ground is ignored",
-                 "[exclude_object][long_press]") {
-    LongPressHarness h(*this);
-    h.define_objects({"Part_1"});
-
-    SECTION("empty name") {
-        h.manager->handle_object_long_press("");
-        CHECK(h.manager->get_pending_object().empty());
+        CHECK(h.manager->get_pending_object() == (row.dialog ? row.pressed : ""));
+        CHECK_FALSE(h.manager->has_pending_timer());
     }
-
-    SECTION("null name") {
-        h.manager->handle_object_long_press(nullptr);
-        CHECK(h.manager->get_pending_object().empty());
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "long-press on an already-excluded object is ignored",
-                 "[exclude_object][long_press]") {
-    LongPressHarness h(*this);
-    h.define_objects({"Part_1", "Part_2"});
-    // Klipper confirms Part_1 is already out of the print.
-    h.klipper_excluded({"Part_1"});
-    REQUIRE(h.manager->get_excluded_objects().count("Part_1") == 1);
-
-    h.manager->handle_object_long_press("Part_1");
-    process_lvgl(20);
-
-    CHECK(h.manager->get_pending_object().empty());
-
-    // The neighbouring object is still excludable — the guard is per-object, not
-    // a blanket "something is excluded" latch.
-    h.manager->handle_object_long_press("Part_2");
-    process_lvgl(20);
-    CHECK(h.manager->get_pending_object() == "Part_2");
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "a second long-press does not displace the pending one",
@@ -171,8 +111,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a second long-press does not displace the p
 
     CHECK(h.manager->get_pending_object() == "Part_1");
 }
-
-// Every way the confirmation closes resolves the pending guard
 
 namespace {
 

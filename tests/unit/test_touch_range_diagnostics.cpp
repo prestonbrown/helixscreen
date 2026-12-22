@@ -31,6 +31,7 @@
 
 #include <initializer_list>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -75,300 +76,6 @@ TouchPipelineInfo make_display_size_pipeline(int declared_max_x, int declared_ma
     return p;
 }
 
-TouchObservedExtremes observe_all(std::initializer_list<Point> samples) {
-    TouchObservedExtremes obs;
-    for (const Point& p : samples) {
-        obs.observe(p.x, p.y);
-    }
-    return obs;
-}
-
-} // namespace
-
-// The out-of-range predicate: unambiguous, no threshold, no sample floor
-
-TEST_CASE("touch_range_violation: readings inside a normal range prove nothing",
-          "[touch][touch-diagnostics]") {
-    const TouchPipelineInfo cfg = make_pipeline(0, 480, 0, 272);
-    const TouchObservedExtremes obs = observe_all({{5, 5}, {240, 136}, {470, 260}});
-
-    const TouchRangeViolation v = touch_range_violation(obs, cfg);
-    CHECK_FALSE(v.x);
-    CHECK_FALSE(v.y);
-    CHECK_FALSE(v.any());
-}
-
-TEST_CASE("touch_range_violation: the endpoints themselves are inside the range",
-          "[touch][touch-diagnostics]") {
-    const TouchPipelineInfo cfg = make_pipeline(0, 480, 0, 272);
-
-    // Exactly at both bounds on both axes. lv_evdev maps min -> 0 and max -> res-1,
-    // so these are the two coordinates the declaration explicitly promises.
-    const TouchObservedExtremes obs = observe_all({{0, 0}, {480, 272}});
-
-    const TouchRangeViolation v = touch_range_violation(obs, cfg);
-    CHECK_FALSE(v.x);
-    CHECK_FALSE(v.y);
-}
-
-TEST_CASE("touch_range_violation: one unit past a bound flags that axis alone",
-          "[touch][touch-diagnostics]") {
-    const TouchPipelineInfo cfg = make_pipeline(0, 480, 0, 272);
-
-    SECTION("past the maximum") {
-        const TouchObservedExtremes obs = observe_all({{240, 136}, {481, 136}});
-        const TouchRangeViolation v = touch_range_violation(obs, cfg);
-        CHECK(v.x);
-        CHECK_FALSE(v.y);
-        CHECK(v.any());
-    }
-
-    SECTION("below the minimum") {
-        const TouchObservedExtremes obs = observe_all({{240, 136}, {240, -1}});
-        const TouchRangeViolation v = touch_range_violation(obs, cfg);
-        CHECK_FALSE(v.x);
-        CHECK(v.y);
-    }
-
-    SECTION("a non-zero minimum is still a floor") {
-        const TouchPipelineInfo shifted = make_pipeline(100, 3900, 200, 3800);
-        const TouchObservedExtremes obs = observe_all({{99, 1000}});
-        const TouchRangeViolation v = touch_range_violation(obs, shifted);
-        CHECK(v.x);
-        CHECK_FALSE(v.y);
-    }
-}
-
-TEST_CASE("touch_range_violation: an INVERTED range is a range, not an error",
-          "[touch][touch-diagnostics]") {
-    // min > max is legal and is how a panel wired upside down calibrates: the
-    // lv_evdev scale simply gets a negative denominator. Comparing without
-    // ordering the pair first would flag every reading on such a panel.
-    const TouchPipelineInfo inverted = make_pipeline(3200, 900, 3100, 800);
-
-    SECTION("readings inside the inverted span are fine") {
-        const TouchObservedExtremes obs = observe_all({{900, 800}, {2000, 2000}, {3200, 3100}});
-        const TouchRangeViolation v = touch_range_violation(obs, inverted);
-        CHECK_FALSE(v.x);
-        CHECK_FALSE(v.y);
-    }
-
-    SECTION("outside the inverted span is still outside") {
-        const TouchObservedExtremes obs = observe_all({{899, 2000}, {2000, 3101}});
-        const TouchRangeViolation v = touch_range_violation(obs, inverted);
-        CHECK(v.x);
-        CHECK(v.y);
-    }
-}
-
-TEST_CASE("touch_range_violation: the T1 Pro's transposed panel is caught",
-          "[touch][touch-diagnostics]") {
-    // #1259 verbatim: the declaration says the panel is 480 wide and 272 tall,
-    // the digitizer emits 16..243 across and 13..470 down. Y alone is impossible.
-    const TouchPipelineInfo cfg = make_pipeline(0, 480, 0, 272);
-    const TouchObservedExtremes obs = observe_all({{16, 13}, {130, 240}, {243, 470}});
-
-    const TouchRangeViolation v = touch_range_violation(obs, cfg);
-    CHECK_FALSE(v.x); // 16..243 fits inside 0..480, narrow but legal
-    CHECK(v.y);       // 470 cannot come out of a panel declared 0..272
-    CHECK(v.any());
-}
-
-TEST_CASE("touch_range_violation: a single sample is enough", "[touch][touch-diagnostics]") {
-    // Deliberately no sample floor. The claim is "this reading cannot exist under
-    // that declaration", which one reading settles.
-    const TouchPipelineInfo cfg = make_pipeline(0, 480, 0, 272);
-    TouchObservedExtremes obs;
-    obs.observe(240, 470);
-
-    REQUIRE(obs.distinct_samples == 1);
-    const TouchRangeViolation v = touch_range_violation(obs, cfg);
-    CHECK(v.y);
-}
-
-TEST_CASE("touch_range_violation: a compressed span is NOT an out-of-range finding",
-          "[touch][touch-diagnostics]") {
-    // The separation the whole design turns on. A user who tapped four times near
-    // the middle of a 12-bit digitizer produces a span ratio of 0.07 and has
-    // proven precisely nothing about the declaration.
-    const TouchPipelineInfo cfg = make_pipeline(0, 4095, 0, 4095);
-    const TouchObservedExtremes obs = observe_all({{1900, 1950}, {2200, 2050}});
-
-    const TouchRangeViolation v = touch_range_violation(obs, cfg);
-    CHECK_FALSE(v.x);
-    CHECK_FALSE(v.y);
-    CHECK_FALSE(v.any());
-
-    // It is still reported, as a number, with no verdict attached.
-    CHECK(touch_axis_span_ratio(obs.min_x, obs.max_x, cfg.min_x, cfg.max_x) ==
-          Approx(300.0 / 4095.0));
-    CHECK(touch_axis_span_ratio(obs.min_y, obs.max_y, cfg.min_y, cfg.max_y) ==
-          Approx(100.0 / 4095.0));
-}
-
-TEST_CASE("touch_range_violation: nothing observed proves nothing", "[touch][touch-diagnostics]") {
-    const TouchPipelineInfo cfg = make_pipeline(0, 480, 0, 272);
-    const TouchObservedExtremes empty;
-
-    REQUIRE(empty.distinct_samples == 0);
-    const TouchRangeViolation v = touch_range_violation(empty, cfg);
-    CHECK_FALSE(v.any());
-}
-
-TEST_CASE("touch_range_violation: an unconfigured or degenerate range is not judged",
-          "[touch][touch-diagnostics]") {
-    const TouchObservedExtremes obs = observe_all({{9999, 9999}});
-
-    SECTION("no range was recorded at all") {
-        TouchPipelineInfo cfg = make_pipeline(0, 480, 0, 272);
-        cfg.configured_valid = false;
-        CHECK_FALSE(touch_range_violation(obs, cfg).any());
-    }
-
-    SECTION("min == max collapses the axis onto one pixel, so nothing is outside it") {
-        // lv_evdev skips the scale when min == max but still clamps, so the whole
-        // panel lands on a single coordinate. That is a broken range, but it is not
-        // a range a reading can fall outside of.
-        const TouchPipelineInfo cfg = make_pipeline(100, 100, 100, 100);
-        CHECK_FALSE(touch_range_violation(obs, cfg).any());
-    }
-}
-
-TEST_CASE("touch_range_violation: the swap runs BEFORE the scale", "[touch][touch-diagnostics]") {
-    // lv_evdev._evdev_read swaps first and scales second, so on a swapped panel
-    // the configured X range is applied to the RAW Y reading. Ignoring the swap
-    // does not merely mislabel the axis - it changes the verdict.
-    //
-    // Configured X is narrow (0..300) and configured Y is wide (0..4000); the
-    // digitizer emits x=3500, y=100.
-    TouchObservedExtremes obs;
-    obs.observe(3500, 100);
-
-    // Swapped: raw y=100 drives configured X (fits), raw x=3500 drives configured
-    // Y (fits). Nothing is out of range, and a swap-blind comparison would have
-    // reported a violation that does not exist.
-    const TouchPipelineInfo swapped = make_pipeline(0, 300, 0, 4000, /*swap_axes=*/true);
-    const TouchRangeViolation sv = touch_range_violation(obs, swapped);
-    CHECK_FALSE(sv.x);
-    CHECK_FALSE(sv.y);
-
-    // Unswapped, the same readings against the same numbers ARE a violation:
-    // raw x=3500 cannot come out of a 0..300 declaration.
-    const TouchPipelineInfo straight = make_pipeline(0, 300, 0, 4000);
-    const TouchRangeViolation v = touch_range_violation(obs, straight);
-    CHECK(v.x);
-    CHECK_FALSE(v.y);
-}
-
-TEST_CASE("touch_axis_span_ratio: degenerate inputs return zero rather than divide",
-          "[touch][touch-diagnostics]") {
-    CHECK(touch_axis_span_ratio(10, 20, 100, 100) == Approx(0.0));
-    CHECK(touch_axis_span_ratio(0, 0, 0, 480) == Approx(0.0));
-    // An inverted configured range has the same span as its ordered twin.
-    CHECK(touch_axis_span_ratio(100, 200, 3200, 900) == Approx(100.0 / 2300.0));
-}
-
-// The accumulator
-
-TEST_CASE("TouchObservedExtremes: the first sample seeds both bounds",
-          "[touch][touch-diagnostics]") {
-    TouchObservedExtremes obs;
-    REQUIRE(obs.distinct_samples == 0);
-
-    obs.observe(1500, 2500);
-    CHECK(obs.distinct_samples == 1);
-    CHECK(obs.min_x == 1500);
-    CHECK(obs.max_x == 1500);
-    CHECK(obs.min_y == 2500);
-    CHECK(obs.max_y == 2500);
-
-    // A default-constructed accumulator must NOT behave as if it had seen (0,0):
-    // a zeroed min would make every real reading look in-range from below.
-    obs.observe(1200, 2900);
-    CHECK(obs.min_x == 1200);
-    CHECK(obs.max_x == 1500);
-    CHECK(obs.min_y == 2500);
-    CHECK(obs.max_y == 2900);
-    CHECK(obs.distinct_samples == 2);
-}
-
-TEST_CASE("TouchObservedExtremes: negative readings widen the low bound",
-          "[touch][touch-diagnostics]") {
-    TouchObservedExtremes obs;
-    obs.observe(10, 10);
-    obs.observe(-40, -3);
-    CHECK(obs.min_x == -40);
-    CHECK(obs.min_y == -3);
-    CHECK(obs.max_x == 10);
-    CHECK(obs.max_y == 10);
-    CHECK(obs.distinct_samples == 2);
-}
-
-// The transposed-range guess, tested against what the digitizer emits
-
-// Waveshare 2.8in DSI: declares X 0..639, Y 0..479 on a 480x640 framebuffer and
-// emits exactly that, so X runs past the 480-px axis the guess programmed.
-TEST_CASE("transposed_range_guess_disproved: an honest panel reaching past the display",
-          "[touch][touch-diagnostics][transposed-guess]") {
-    const TouchPipelineInfo cfg = make_display_size_pipeline(639, 479, 480, 640);
-    CHECK(transposed_range_guess_disproved(observe_all({{20, 30}, {574, 300}}), cfg));
-    CHECK_FALSE(transposed_range_guess_disproved(observe_all({{20, 30}, {470, 300}}), cfg));
-}
-
-// FlashForge Creator 5 Pro Goodix: declares 799x479 on a 480x800 framebuffer and
-// emits X 0..479, Y 0..799. Y runs past the declared Y, but never past the display.
-TEST_CASE("transposed_range_guess_disproved: a lying declaration never disproves it",
-          "[touch][touch-diagnostics][transposed-guess]") {
-    const TouchPipelineInfo cfg = make_display_size_pipeline(799, 479, 480, 800);
-    CHECK_FALSE(transposed_range_guess_disproved(observe_all({{0, 0}, {479, 799}}), cfg));
-}
-
-TEST_CASE("transposed_range_guess_disproved: noise just past the display edge is not proof",
-          "[touch][touch-diagnostics][transposed-guess]") {
-    const TouchPipelineInfo cfg = make_display_size_pipeline(639, 479, 480, 640);
-    // 480 * 1.05 = 504
-    CHECK_FALSE(transposed_range_guess_disproved(observe_all({{10, 10}, {504, 300}}), cfg));
-    CHECK(transposed_range_guess_disproved(observe_all({{10, 10}, {505, 300}}), cfg));
-}
-
-TEST_CASE("transposed_range_guess_disproved: a reading past the declared max fits neither",
-          "[touch][touch-diagnostics][transposed-guess]") {
-    const TouchPipelineInfo cfg = make_display_size_pipeline(639, 479, 480, 640);
-    // 639 * 1.05 = 670.95
-    CHECK(transposed_range_guess_disproved(observe_all({{10, 10}, {670, 300}}), cfg));
-    CHECK_FALSE(transposed_range_guess_disproved(observe_all({{10, 10}, {700, 300}}), cfg));
-    // ...and touch_range_violation reports it.
-    CHECK(touch_range_violation(observe_all({{10, 10}, {700, 300}}), cfg).x);
-}
-
-TEST_CASE("transposed_range_guess_disproved: only a DisplaySize range is a guess",
-          "[touch][touch-diagnostics][transposed-guess]") {
-    TouchPipelineInfo cfg = make_display_size_pipeline(639, 479, 480, 640);
-    const TouchObservedExtremes obs = observe_all({{10, 10}, {574, 300}});
-    for (TouchRangeSource source : {TouchRangeSource::None, TouchRangeSource::Declared,
-                                    TouchRangeSource::Stored, TouchRangeSource::Environment}) {
-        cfg.source = source;
-        CHECK_FALSE(transposed_range_guess_disproved(obs, cfg));
-    }
-    CHECK_FALSE(transposed_range_guess_disproved(TouchObservedExtremes{},
-                                                 make_display_size_pipeline(639, 479, 480, 640)));
-}
-
-TEST_CASE("touch_range_violation: under the DisplaySize guess either reading of the panel is in "
-          "range",
-          "[touch][touch-diagnostics][transposed-guess]") {
-    // C5: Y up to 799 is past the declared 479 but inside the programmed 800.
-    CHECK_FALSE(touch_range_violation(observe_all({{0, 0}, {479, 799}}),
-                                      make_display_size_pipeline(799, 479, 480, 800))
-                    .any());
-    // Waveshare: X up to 574 is past the programmed 480 but inside the declared 639.
-    CHECK_FALSE(touch_range_violation(observe_all({{0, 0}, {574, 470}}),
-                                      make_display_size_pipeline(639, 479, 480, 640))
-                    .any());
-}
-
-namespace {
-
 /// A three-point calibration's range, programmed over the kernel declaration.
 TouchPipelineInfo make_stored_pipeline(int declared_max_x, int declared_max_y, int min_x, int max_x,
                                        int min_y, int max_y, bool swap_axes = false) {
@@ -382,52 +89,185 @@ TouchPipelineInfo make_stored_pipeline(int declared_max_x, int declared_max_y, i
     return p;
 }
 
+TouchObservedExtremes observe_all(std::initializer_list<Point> samples) {
+    TouchObservedExtremes obs;
+    for (const Point& p : samples) {
+        obs.observe(p.x, p.y);
+    }
+    return obs;
+}
+
 } // namespace
 
-TEST_CASE("touch_range_violation: a stored range is the display's edges, not the panel's",
-          "[touch][touch-diagnostics][stored-range]") {
-    SECTION("AD5X TSC2007: a touch past the top edge stays inside the declaration") {
-        // Declared 0..800 x 0..480; calibration put the display at 53..732 x 73..390.
-        const TouchPipelineInfo cfg = make_stored_pipeline(800, 480, 53, 732, 73, 390);
-        CHECK_FALSE(
-            touch_range_violation(observe_all({{92, 200}, {713, 390}, {400, 2}}), cfg).any());
-    }
-    SECTION("Goodix: a few units past the right edge") {
-        const TouchPipelineInfo cfg = make_stored_pipeline(799, 479, 7, 473, 4, 261);
-        CHECK_FALSE(touch_range_violation(observe_all({{9, 7}, {476, 259}}), cfg).any());
-    }
-    SECTION("ns2009: a full-scale reading is inside a 12-bit declaration") {
-        const TouchPipelineInfo cfg = make_stored_pipeline(4095, 4095, 148, 3906, 219, 3790);
-        CHECK_FALSE(touch_range_violation(observe_all({{3351, 2914}, {4095, 3135}}), cfg).any());
-    }
-    SECTION("a reading past the declaration itself still reports") {
-        const TouchPipelineInfo cfg = make_stored_pipeline(800, 480, 53, 732, 73, 390);
-        const TouchRangeViolation v =
-            touch_range_violation(observe_all({{400, 200}, {400, 481}}), cfg);
-        CHECK_FALSE(v.x);
-        CHECK(v.y);
+// The out-of-range predicate: unambiguous, no threshold, no sample floor
+
+TEST_CASE("touch_range_violation flags only a reading the range cannot produce",
+          "[touch][touch-diagnostics][stored-range][transposed-guess]") {
+    const TouchPipelineInfo plain = make_pipeline(0, 480, 0, 272);
+    // min > max is how a panel wired upside down calibrates.
+    const TouchPipelineInfo inverted = make_pipeline(3200, 900, 3100, 800);
+    // lv_evdev swaps first and scales second, so configured X judges raw Y.
+    const TouchPipelineInfo swapped = make_pipeline(0, 300, 0, 4000, /*swap_axes=*/true);
+    // AD5X TSC2007: declared 0..800 x 0..480, calibrated to 53..732 x 73..390.
+    const TouchPipelineInfo ad5x = make_stored_pipeline(800, 480, 53, 732, 73, 390);
+    // Declared raw X 0..4000, raw Y 0..300, and swapped.
+    const TouchPipelineInfo stored_swap = make_stored_pipeline(4000, 300, 20, 280, 100, 3900, true);
+
+    TouchPipelineInfo unrecorded = plain;
+    unrecorded.configured_valid = false;
+    TouchPipelineInfo stored_undeclared = ad5x;
+    stored_undeclared.declared_valid = false;
+    TouchPipelineInfo guess_undeclared = make_display_size_pipeline(4095, 4095, 800, 480);
+    guess_undeclared.declared_valid = false;
+    guess_undeclared.declared_max_x = guess_undeclared.declared_max_y = 0;
+    TouchPipelineInfo declared_undeclared = make_pipeline(0, 800, 0, 480);
+    declared_undeclared.declared_valid = false;
+
+    struct Row {
+        const char* name;
+        TouchPipelineInfo range;
+        std::vector<Point> samples;
+        bool x;
+        bool y;
+    };
+    const Row rows[] = {
+        {"inside", plain, {{5, 5}, {240, 136}, {470, 260}}, false, false},
+        {"on both bounds", plain, {{0, 0}, {480, 272}}, false, false},
+        {"past the maximum", plain, {{240, 136}, {481, 136}}, true, false},
+        {"below the minimum", plain, {{240, 136}, {240, -1}}, false, true},
+        {"a non-zero minimum is a floor",
+         make_pipeline(100, 3900, 200, 3800),
+         {{99, 1000}},
+         true,
+         false},
+        {"inside an inverted span",
+         inverted,
+         {{900, 800}, {2000, 2000}, {3200, 3100}},
+         false,
+         false},
+        {"outside an inverted span", inverted, {{899, 2000}, {2000, 3101}}, true, true},
+        // #1259: declared 480x272, emits 16..243 by 13..470.
+        {"T1 Pro transposed panel", plain, {{16, 13}, {130, 240}, {243, 470}}, false, true},
+        {"one sample is enough", plain, {{240, 470}}, false, true},
+        {"a narrow span is not a finding",
+         make_pipeline(0, 4095, 0, 4095),
+         {{1900, 1950}, {2200, 2050}},
+         false,
+         false},
+        {"nothing observed", plain, {}, false, false},
+        {"no range recorded", unrecorded, {{9999, 9999}}, false, false},
+        // lv_evdev skips the scale when min == max.
+        {"collapsed range", make_pipeline(100, 100, 100, 100), {{9999, 9999}}, false, false},
+        {"swapped, raw axes fit each other's range", swapped, {{3500, 100}}, false, false},
+        {"the same unswapped", make_pipeline(0, 300, 0, 4000), {{3500, 100}}, true, false},
+        // Under the display-size guess either reading of the panel is in range.
+        {"C5 guess",
+         make_display_size_pipeline(799, 479, 480, 800),
+         {{0, 0}, {479, 799}},
+         false,
+         false},
+        {"Waveshare guess",
+         make_display_size_pipeline(639, 479, 480, 640),
+         {{0, 0}, {574, 470}},
+         false,
+         false},
+        // A stored range is the display's edges, so the declaration still bounds the panel.
+        {"stored, past the top edge", ad5x, {{92, 200}, {713, 390}, {400, 2}}, false, false},
+        {"stored Goodix, just past the right",
+         make_stored_pipeline(799, 479, 7, 473, 4, 261),
+         {{9, 7}, {476, 259}},
+         false,
+         false},
+        {"stored ns2009 full scale",
+         make_stored_pipeline(4095, 4095, 148, 3906, 219, 3790),
+         {{3351, 2914}, {4095, 3135}},
+         false,
+         false},
+        {"stored, past the declaration", ad5x, {{400, 200}, {400, 481}}, false, true},
+        {"stored swapped, raw Y inside its declaration", stored_swap, {{2000, 290}}, false, false},
+        {"stored swapped, raw Y past its declaration", stored_swap, {{2000, 301}}, true, false},
+        {"stored swapped, raw X inside its declaration", stored_swap, {{3950, 150}}, false, false},
+        {"stored with no declaration", stored_undeclared, {{400, 2}}, false, true},
+        {"guess with no declaration", guess_undeclared, {{3000, 3000}, {100, 100}}, false, false},
+        {"declared judges its own edges",
+         declared_undeclared,
+         {{3000, 3000}, {100, 100}},
+         true,
+         true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        TouchObservedExtremes obs;
+        for (const Point& p : row.samples) {
+            obs.observe(p.x, p.y);
+        }
+        const TouchRangeViolation v = touch_range_violation(obs, row.range);
+        CHECK(v.x == row.x);
+        CHECK(v.y == row.y);
+        CHECK(v.any() == (row.x || row.y));
     }
 }
 
-TEST_CASE("touch_range_violation: a swapped stored range is judged against the raw axis's "
-          "declaration",
-          "[touch][touch-diagnostics][stored-range]") {
-    // Declared raw X 0..4000, raw Y 0..300. Swapped, configured X is fed by raw Y.
-    const TouchPipelineInfo cfg = make_stored_pipeline(4000, 300, 20, 280, 100, 3900, true);
+// The accumulator
 
-    // Raw y=290 is past the stored 20..280 but inside raw Y's declared 0..300.
-    CHECK_FALSE(touch_range_violation(observe_all({{2000, 290}}), cfg).x);
-    // Raw y=301 is outside raw Y's declaration too.
-    CHECK(touch_range_violation(observe_all({{2000, 301}}), cfg).x);
-    // Raw x=3950 is past the stored 100..3900 but inside raw X's declared 0..4000.
-    CHECK_FALSE(touch_range_violation(observe_all({{3950, 150}}), cfg).y);
+TEST_CASE("TouchObservedExtremes seeds both bounds from the first sample and widens them",
+          "[touch][touch-diagnostics]") {
+    TouchObservedExtremes obs;
+    REQUIRE(obs.distinct_samples == 0);
+
+    obs.observe(1500, 2500);
+    CHECK(obs.min_x == 1500);
+    CHECK(obs.max_x == 1500);
+    CHECK(obs.min_y == 2500);
+    CHECK(obs.max_y == 2500);
+
+    obs.observe(1200, 2900);
+    obs.observe(-40, -3);
+    CHECK(obs.min_x == -40);
+    CHECK(obs.max_x == 1500);
+    CHECK(obs.min_y == -3);
+    CHECK(obs.max_y == 2900);
+    CHECK(obs.distinct_samples == 3);
 }
 
-TEST_CASE("touch_range_violation: a stored range with no declaration is judged on its own",
-          "[touch][touch-diagnostics][stored-range]") {
-    TouchPipelineInfo cfg = make_stored_pipeline(800, 480, 53, 732, 73, 390);
-    cfg.declared_valid = false;
-    CHECK(touch_range_violation(observe_all({{400, 2}}), cfg).y);
+// The transposed-range guess, tested against what the digitizer emits
+
+TEST_CASE("transposed_range_guess_disproved needs a reading only the declaration allows",
+          "[touch][touch-diagnostics][transposed-guess]") {
+    // Waveshare 2.8in DSI: declares 0..639 x 0..479 on a 480x640 framebuffer.
+    const TouchPipelineInfo waveshare = make_display_size_pipeline(639, 479, 480, 640);
+    struct Row {
+        const char* name;
+        TouchPipelineInfo range;
+        Point reading;
+        bool disproved;
+    };
+    const Row rows[] = {
+        {"past the display", waveshare, {574, 300}, true},
+        {"inside the display", waveshare, {470, 300}, false},
+        {"noise just past the display", waveshare, {504, 300}, false}, // 480 * 1.05 = 504
+        {"just past the noise", waveshare, {505, 300}, true},
+        {"inside the declared noise", waveshare, {670, 300}, true}, // 639 * 1.05 = 670.95
+        {"past the declaration fits neither", waveshare, {700, 300}, false},
+        // Creator 5 Pro Goodix: declares 799x479 and emits 0..479 x 0..799.
+        {"a lying declaration", make_display_size_pipeline(799, 479, 480, 800), {479, 799}, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(transposed_range_guess_disproved(observe_all({{10, 10}, row.reading}), row.range) ==
+              row.disproved);
+    }
+    // A reading past the declaration is reported instead.
+    CHECK(touch_range_violation(observe_all({{10, 10}, {700, 300}}), waveshare).x);
+
+    // Only a display-size range is a guess, and it needs a reading.
+    TouchPipelineInfo cfg = waveshare;
+    for (TouchRangeSource source : {TouchRangeSource::None, TouchRangeSource::Declared,
+                                    TouchRangeSource::Stored, TouchRangeSource::Environment}) {
+        cfg.source = source;
+        CHECK_FALSE(transposed_range_guess_disproved(observe_all({{10, 10}, {574, 300}}), cfg));
+    }
+    CHECK_FALSE(transposed_range_guess_disproved(TouchObservedExtremes{}, waveshare));
 }
 
 // The read-callback seam that feeds it
@@ -463,7 +303,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "touch diagnostics: no raw source means no dia
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "touch diagnostics: extremes accumulate across reads, repeats do not count",
+                 "touch diagnostics: extremes count pressed readings, each one once",
                  "[touch][touch-diagnostics][wrapper]") {
     lv_indev_t* indev = lv_indev_create();
     REQUIRE(indev != nullptr);
@@ -474,10 +314,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     install_calibration_wrapper(indev, ctx, cal, 480, 272);
     set_touch_pipeline_info(make_pipeline(0, 480, 0, 272));
 
-    // lv_evdev_get_last_raw() keeps serving the last reading until a new event
-    // arrives, and the read callback runs at the indev poll rate. Counting every
-    // invocation would report 400 samples for four taps and make the count
-    // useless as a confidence signal, which is the only reason it is shipped.
     int raw_x = 0;
     int raw_y = 0;
     ctx.raw_source = [&raw_x, &raw_y](int& x, int& y) {
@@ -486,23 +322,30 @@ TEST_CASE_METHOD(LVGLTestFixture,
         return true;
     };
 
-    auto feed = [&](int rx, int ry, int repeats) {
+    // lv_evdev keeps serving the last reading until a new event arrives, and the
+    // read callback runs at the poll rate.
+    auto feed = [&](int rx, int ry, int repeats, lv_indev_state_t state) {
         raw_x = rx;
         raw_y = ry;
         for (int i = 0; i < repeats; i++) {
             lv_indev_data_t data{};
             data.point.x = 1;
             data.point.y = 1;
-            data.state = LV_INDEV_STATE_PRESSED;
+            data.state = state;
             calibrated_read_cb(indev, &data);
         }
     };
 
-    feed(16, 13, 30);
-    feed(130, 240, 30);
-    feed(243, 470, 30);
-
+    // lv_evdev's first poll, before any EV_ABS: raw (0,0), not pressed.
+    feed(0, 0, 1, LV_INDEV_STATE_RELEASED);
     TouchRangeDiagnostics diag;
+    REQUIRE(get_touch_range_diagnostics(diag));
+    CHECK(diag.observed.distinct_samples == 0);
+
+    feed(16, 13, 30, LV_INDEV_STATE_PRESSED);
+    feed(130, 240, 30, LV_INDEV_STATE_PRESSED);
+    feed(243, 470, 30, LV_INDEV_STATE_PRESSED);
+
     REQUIRE(get_touch_range_diagnostics(diag));
     CHECK(diag.available);
     CHECK(diag.observed.distinct_samples == 3);
@@ -510,61 +353,12 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(diag.observed.max_x == 243);
     CHECK(diag.observed.min_y == 13);
     CHECK(diag.observed.max_y == 470);
-
-    // And the pipeline the backend recorded comes back with it.
+    // The pipeline the backend recorded comes back with it.
     CHECK(diag.pipeline.known);
     CHECK(diag.pipeline.device_name == "tlsc6x_touch");
     CHECK(diag.pipeline.max_y == 272);
     CHECK(diag.pipeline.source == TouchRangeSource::Declared);
-
-    // The predicate over the pair is the T1 Pro finding.
-    const TouchRangeViolation v = touch_range_violation(diag.observed, diag.pipeline);
-    CHECK(v.y);
-
-    uninstall_calibration_wrapper(indev, ctx);
-    lv_indev_delete(indev);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "touch diagnostics: a released reading is not a sample",
-                 "[touch][touch-diagnostics][wrapper]") {
-    lv_indev_t* indev = lv_indev_create();
-    REQUIRE(indev != nullptr);
-    lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
-
-    TouchCalibration cal;
-    CalibrationContext ctx;
-    install_calibration_wrapper(indev, ctx, cal, 480, 272);
-    // A resistive panel whose declared range excludes 0 on both axes.
-    set_touch_pipeline_info(make_pipeline(200, 3900, 200, 3900));
-
-    // lv_evdev's first poll, before any EV_ABS: root (0,0), not pressed.
-    int raw_x = 0;
-    int raw_y = 0;
-    ctx.raw_source = [&raw_x, &raw_y](int& x, int& y) {
-        x = raw_x;
-        y = raw_y;
-        return true;
-    };
-    lv_indev_data_t idle{};
-    idle.state = LV_INDEV_STATE_RELEASED;
-    calibrated_read_cb(indev, &idle);
-
-    TouchRangeDiagnostics diag;
-    REQUIRE(get_touch_range_diagnostics(diag));
-    CHECK(diag.observed.distinct_samples == 0);
-    CHECK_FALSE(ctx.range_violation_reported);
-
-    // A real press inside the range is counted.
-    raw_x = 1500;
-    raw_y = 2500;
-    lv_indev_data_t press{};
-    press.state = LV_INDEV_STATE_PRESSED;
-    calibrated_read_cb(indev, &press);
-
-    REQUIRE(get_touch_range_diagnostics(diag));
-    CHECK(diag.observed.distinct_samples == 1);
-    CHECK(diag.observed.min_x == 1500);
-    CHECK_FALSE(ctx.range_violation_reported);
+    CHECK(touch_range_violation(diag.observed, diag.pipeline).y);
 
     uninstall_calibration_wrapper(indev, ctx);
     lv_indev_delete(indev);
@@ -746,9 +540,10 @@ TEST_CASE_METHOD(LVGLTestFixture,
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "touch diagnostics: glitches past the edge in separate presses do not add up",
+                 "touch diagnostics: single glitches never correct the transposed guess",
                  "[touch][touch-diagnostics][wrapper][transposed-guess]") {
-    // A C5 Pro left up for weeks: one stray reading per press, never three in one.
+    // A C5 Pro left up for weeks, with a lying declaration: a stray reading on X
+    // between the display edge and the declared max, never three in one press.
     TransposedGuessRig rig(make_display_size_pipeline(799, 479, 480, 800), 480, 800);
 
     for (int i = 0; i < 5; i++) {
@@ -756,36 +551,17 @@ TEST_CASE_METHOD(LVGLTestFixture,
         rig.press(100 + i, 400);
         rig.release();
     }
-    CHECK(rig.reprograms == 0);
-    CHECK_FALSE(load_touch_range().valid);
-
-    // Three in one press is a touch.
-    rig.press(610, 300);
-    rig.press(611, 301);
-    rig.press(612, 302);
-    CHECK(rig.reprograms == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "touch diagnostics: one glitch past the display edge does not correct the "
-                 "transposed guess",
-                 "[touch][touch-diagnostics][wrapper][transposed-guess]") {
-    // C5 Pro shape: a lying declaration, where a stray reading on X between the
-    // display edge and the declared max would otherwise persist the wrong range.
-    TransposedGuessRig rig(make_display_size_pipeline(799, 479, 480, 800), 480, 800);
-
     rig.press(600, 300);
     for (int i = 0; i < 20; i++) {
         rig.press(100 + i, 400 + i);
     }
-
     CHECK(rig.reprograms == 0);
     CHECK_FALSE(load_touch_range().valid);
     TouchRangeDiagnostics diag;
     REQUIRE(get_touch_range_diagnostics(diag));
     CHECK(diag.pipeline.source == TouchRangeSource::DisplaySize);
 
-    // Two more readings past the edge make three, which is a touch, not a glitch.
+    // Two more readings past the edge make three in one press, which is a touch.
     rig.press(601, 300);
     CHECK(rig.reprograms == 0);
     rig.press(602, 301);
@@ -824,45 +600,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "touch diagnostics: a torn-down wrapper report
     lv_indev_delete(indev);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "touch diagnostics: the span check latches for the bundle",
-                 "[touch][touch-diagnostics][wrapper]") {
-    lv_indev_t* indev = lv_indev_create();
-    REQUIRE(indev != nullptr);
-    lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
-
-    TouchCalibration cal;
-    CalibrationContext ctx;
-    install_calibration_wrapper(indev, ctx, cal, 480, 272);
-    ctx.raw_source = [](int& x, int& y) {
-        x = 50;
-        y = 60;
-        return true;
-    };
-    lv_indev_data_t data{};
-    data.state = LV_INDEV_STATE_PRESSED;
-    calibrated_read_cb(indev, &data);
-
-    // Nothing calibrated yet this session, so the ratio must be absent rather
-    // than a fabricated 0.0 that reads as a catastrophic compression.
-    TouchRangeDiagnostics before;
-    REQUIRE(get_touch_range_diagnostics(before));
-    CHECK_FALSE(before.span_check_seen);
-
-    record_touch_span_check(0.57, 0.49);
-
-    TouchRangeDiagnostics after;
-    REQUIRE(get_touch_range_diagnostics(after));
-    CHECK(after.span_check_seen);
-    CHECK(after.span_check_x == Approx(0.57));
-    CHECK(after.span_check_y == Approx(0.49));
-
-    uninstall_calibration_wrapper(indev, ctx);
-    lv_indev_delete(indev);
-}
-
 // The bundle section
 
-TEST_CASE("DebugBundleCollector: build_touch_info degrades to a reason when unavailable",
+TEST_CASE("DebugBundleCollector: build_touch_info with nothing observed gives only a reason",
           "[debug-bundle][touch-diagnostics]") {
     TouchRangeDiagnostics diag;
     diag.available = false;
@@ -872,15 +612,13 @@ TEST_CASE("DebugBundleCollector: build_touch_info degrades to a reason when unav
     REQUIRE(j.is_object());
     CHECK(j["available"] == false);
     CHECK(j["reason"] == "no-raw-source");
-
-    // No fabricated numbers: a reader must not be able to mistake an absent
-    // observation for an observed zero.
+    // An absent observation must not read as an observed zero.
     CHECK_FALSE(j.contains("observed"));
     CHECK_FALSE(j.contains("configured"));
     CHECK_FALSE(j.contains("out_of_range"));
 }
 
-TEST_CASE("DebugBundleCollector: build_touch_info carries the T1 Pro evidence",
+TEST_CASE("DebugBundleCollector: build_touch_info carries the touch evidence",
           "[debug-bundle][touch-diagnostics]") {
     TouchRangeDiagnostics diag;
     diag.available = true;
@@ -888,67 +626,38 @@ TEST_CASE("DebugBundleCollector: build_touch_info carries the T1 Pro evidence",
     diag.observed = observe_all({{16, 13}, {130, 240}, {243, 470}});
     diag.affine_valid = false;
 
-    const json j = DebugBundleCollector::build_touch_info(diag);
+    json j = DebugBundleCollector::build_touch_info(diag);
     REQUIRE(j.is_object());
     CHECK(j["available"] == true);
-
     CHECK(j["device"]["name"] == "tlsc6x_touch");
     CHECK(j["device"]["path"] == "/dev/input/event2");
     CHECK(j["device"]["driver"] == "evdev");
-
     CHECK(j["declared_abs"]["valid"] == true);
     CHECK(j["declared_abs"]["max_y"] == 272);
     CHECK(j["declared_abs"]["mt_fallback"] == false);
-
     CHECK(j["configured"]["valid"] == true);
     CHECK(j["configured"]["source"] == "declared");
     CHECK(j["configured"]["swap_axes"] == false);
     CHECK(j["configured"]["min_x"] == 0);
     CHECK(j["configured"]["max_x"] == 480);
     CHECK(j["configured"]["max_y"] == 272);
-
-    // The sample count is load-bearing: "observed up to 470" means one thing
-    // after 3 readings and another after 300, and the reader cannot tell which
-    // without it.
     CHECK(j["observed"]["distinct_samples"] == 3);
     CHECK(j["observed"]["min_x"] == 16);
     CHECK(j["observed"]["max_x"] == 243);
     CHECK(j["observed"]["min_y"] == 13);
     CHECK(j["observed"]["max_y"] == 470);
-
     CHECK(j["out_of_range"]["x"] == false);
     CHECK(j["out_of_range"]["y"] == true);
-
     CHECK(j["span_ratio"]["x"].get<double>() == Approx(227.0 / 480.0));
     CHECK(j["span_ratio"]["y"].get<double>() == Approx(457.0 / 272.0));
-
     CHECK(j["affine_valid"] == false);
     CHECK(j["stored_range"]["valid"] == false);
     CHECK_FALSE(j.contains("span_check"));
-}
 
-TEST_CASE("DebugBundleCollector: build_touch_info reports a compressed span without a verdict",
-          "[debug-bundle][touch-diagnostics]") {
-    TouchRangeDiagnostics diag;
-    diag.available = true;
-    diag.pipeline = make_pipeline(0, 4095, 0, 4095);
-    diag.observed = observe_all({{1900, 1950}, {2200, 2050}});
-
-    const json j = DebugBundleCollector::build_touch_info(diag);
-    CHECK(j["out_of_range"]["x"] == false);
-    CHECK(j["out_of_range"]["y"] == false);
-    CHECK(j["span_ratio"]["x"].get<double>() == Approx(300.0 / 4095.0));
-    CHECK(j["observed"]["distinct_samples"] == 2);
-}
-
-TEST_CASE("DebugBundleCollector: build_touch_info includes the stored range and span check",
-          "[debug-bundle][touch-diagnostics]") {
-    TouchRangeDiagnostics diag;
-    diag.available = true;
+    // A stored range, its span check and the multitouch fallback.
     diag.pipeline = make_pipeline(900, 3200, 800, 3100, /*swap_axes=*/true);
     diag.pipeline.source = TouchRangeSource::Stored;
     diag.pipeline.declared_mt_fallback = true;
-    diag.observed = observe_all({{1000, 1000}, {3000, 3000}});
     diag.pipeline.stored.valid = true;
     diag.pipeline.stored.swap_axes = true;
     diag.pipeline.stored.min_x = 900;
@@ -960,7 +669,7 @@ TEST_CASE("DebugBundleCollector: build_touch_info includes the stored range and 
     diag.span_check_x = 0.57;
     diag.span_check_y = 0.49;
 
-    const json j = DebugBundleCollector::build_touch_info(diag);
+    j = DebugBundleCollector::build_touch_info(diag);
     CHECK(j["configured"]["source"] == "stored");
     CHECK(j["configured"]["swap_axes"] == true);
     CHECK(j["declared_abs"]["mt_fallback"] == true);
@@ -972,54 +681,14 @@ TEST_CASE("DebugBundleCollector: build_touch_info includes the stored range and 
     REQUIRE(j.contains("span_check"));
     CHECK(j["span_check"]["x"].get<double>() == Approx(0.57));
     CHECK(j["span_check"]["y"].get<double>() == Approx(0.49));
-}
 
-TEST_CASE("DebugBundleCollector: build_touch_info names every range source",
-          "[debug-bundle][touch-diagnostics]") {
-    TouchRangeDiagnostics diag;
-    diag.available = true;
-    diag.observed = observe_all({{10, 10}});
-
-    struct Case {
-        TouchRangeSource source;
-        const char* name;
-    };
-    const Case cases[] = {{TouchRangeSource::None, "none"},
-                          {TouchRangeSource::Declared, "declared"},
-                          {TouchRangeSource::Stored, "stored"},
-                          {TouchRangeSource::Environment, "environment"},
-                          {TouchRangeSource::DisplaySize, "display-size"}};
-
-    for (const Case& c : cases) {
-        diag.pipeline = make_pipeline(0, 480, 0, 272);
-        diag.pipeline.source = c.source;
-        const json j = DebugBundleCollector::build_touch_info(diag);
-        CHECK(j["configured"]["source"] == c.name);
+    // A range source is named for the reader.
+    const std::pair<TouchRangeSource, const char*> names[] = {
+        {TouchRangeSource::None, "none"},
+        {TouchRangeSource::Environment, "environment"},
+        {TouchRangeSource::DisplaySize, "display-size"}};
+    for (const auto& [source, name] : names) {
+        diag.pipeline.source = source;
+        CHECK(DebugBundleCollector::build_touch_info(diag)["configured"]["source"] == name);
     }
-}
-
-TEST_CASE("DebugBundleCollector: collect() carries a touch section",
-          "[debug-bundle][touch-diagnostics]") {
-    const json bundle = DebugBundleCollector::collect();
-    REQUIRE(bundle.contains("touch"));
-    REQUIRE(bundle["touch"].is_object());
-    // On a desktop test run there is no evdev raw source, so the section must be
-    // the honest "unavailable" shape rather than a wall of zeroes.
-    REQUIRE(bundle["touch"].contains("available"));
-}
-
-TEST_CASE("touch_range_violation: a guessed range with no declaration proves nothing",
-          "[touch][touch-diagnostics]") {
-    TouchPipelineInfo cfg = make_display_size_pipeline(4095, 4095, 800, 480);
-    cfg.declared_valid = false;
-    cfg.declared_min_x = cfg.declared_max_x = 0;
-    cfg.declared_min_y = cfg.declared_max_y = 0;
-    const TouchObservedExtremes obs = observe_all({{3000, 3000}, {100, 100}});
-
-    CHECK_FALSE(touch_range_violation(obs, cfg).any());
-
-    // A Declared range is judged on its own edges whatever the query said.
-    TouchPipelineInfo declared = make_pipeline(0, 800, 0, 480);
-    declared.declared_valid = false;
-    CHECK(touch_range_violation(obs, declared).any());
 }

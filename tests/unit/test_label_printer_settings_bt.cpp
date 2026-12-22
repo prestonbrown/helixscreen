@@ -16,7 +16,10 @@ TEST_CASE("Label printer settings: the bluetooth fields persist", "[label][setti
 
     settings.set_printer_type("bluetooth");
     CHECK(Config::get_instance()->get<std::string>("/label_printer/type", "") == "bluetooth");
+    settings.set_bt_address("");
+    CHECK_FALSE(settings.is_configured());
     settings.set_bt_address("AA:BB:CC:DD:EE:FF");
+    CHECK(settings.is_configured());
     CHECK(settings.get_bt_address() == "AA:BB:CC:DD:EE:FF");
     for (const char* transport : {"spp", "ble"}) {
         settings.set_bt_transport(transport);
@@ -27,19 +30,4 @@ TEST_CASE("Label printer settings: the bluetooth fields persist", "[label][setti
         CHECK(settings.get_bt_channel() == channel);
     }
     settings.set_bt_channel(0); // reset for subsequent tests
-}
-
-TEST_CASE("Label printer settings - BT configured check", "[label][settings]") {
-    LVGLTestFixture fixture;
-
-    auto& settings = LabelPrinterSettingsManager::instance();
-    settings.init_subjects();
-
-    settings.set_printer_type("bluetooth");
-
-    settings.set_bt_address("");
-    REQUIRE_FALSE(settings.is_configured());
-
-    settings.set_bt_address("AA:BB:CC:DD:EE:FF");
-    REQUIRE(settings.is_configured());
 }

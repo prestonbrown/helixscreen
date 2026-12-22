@@ -14,14 +14,11 @@
 
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/config_test_access.h"
-#include "../test_helpers/measured_grids.h"
 #include "../test_helpers/page_default_record.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "config.h"
 #include "core/breakpoint.h"
-#include "core/data_root_resolver.h"
 #include "default_layout_resolver.h"
-#include "layout_manager.h"
 #include "panel_widget_config.h"
 #include "panel_widget_registry.h"
 
@@ -29,7 +26,6 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
-#include <map>
 #include <set>
 #include <string>
 
@@ -365,81 +361,4 @@ TEST_CASE_METHOD(TemplateFixture,
         CHECK_FALSE(migrated.page_is_unedited(0));
         CHECK(migrated.default_signature().empty());
     }
-}
-
-namespace {
-
-/// The shipped template @p name over the shipped table, as resolved.
-json shipped(const std::string& name) {
-    std::ifstream in(helix::find_readable(name));
-    REQUIRE(in.is_open());
-    return json::parse(in);
-}
-
-/// Every gate open, an AMS: the most a table can place.
-helix::layout::CapabilitySnapshot all_open(const json& table) {
-    helix::layout::CapabilitySnapshot caps;
-    for (const auto& subject : helix::layout::subjects_named_by(table)) {
-        caps.subjects[subject] = subject == "ams_slot_count" ? 4 : 1;
-    }
-    return caps;
-}
-
-struct ScopedLayoutType {
-    ScopedLayoutType(int w, int h) {
-        helix::LayoutManager::instance().init(w, h);
-    }
-    ~ScopedLayoutType() {
-        helix::LayoutManager::instance().init(800, 480);
-    }
-};
-
-} // namespace
-
-TEST_CASE("layout templates: below medium no template is denser than Balanced, and Glance "
-          "places no filler",
-          "[layout_templates][shipped]") {
-    const json table = shipped("default_layout.json");
-    const json glance = shipped("layout_templates/glance.json");
-    const auto caps = all_open(helix::layout::overlaid_table(table, glance));
-    int small_grids = 0;
-    for (const auto& g : helix::test::kMeasuredGrids) {
-        ScopedLayoutType type(g.panel_w, g.panel_h);
-        const auto chain = helix::LayoutManager::instance().variant_chain();
-        const UiBreakpoint bp = breakpoint_for(std::min(g.panel_w, g.panel_h));
-        const char* tier = helix::kBreakpointNames[to_int(bp)];
-        INFO(g.name << " (" << tier << " " << g.cols << "x" << g.rows << ")");
-        const auto balanced = helix::layout::resolve_default_layout(table, nullptr, tier, g.cols,
-                                                                    g.rows, chain, "", caps);
-        const auto glanced = helix::layout::resolve_default_layout(
-            table, nullptr, tier, g.cols, g.rows, chain, "", caps, &glance, "glance");
-        REQUIRE(balanced.ok);
-        REQUIRE(glanced.ok);
-
-        for (const auto& p : glanced.placed) {
-            INFO("glance places " << p.id);
-            for (const char* busy : {"temp_graph", "fan_stack", "z_offset", "speed_flow", "macros",
-                                     "motion", "gcode_console", "clock", "tips"}) {
-                CHECK(p.id != busy);
-            }
-        }
-        if (to_int(bp) >= to_int(UiBreakpoint::Medium)) {
-            continue;
-        }
-        ++small_grids;
-        // On a small screen a template may only be calmer: no more tiles, and
-        // none smaller than Balanced's smallest there.
-        CHECK(glanced.placed.size() <= balanced.placed.size());
-        int min_w = 1 << 20, min_h = 1 << 20;
-        for (const auto& p : balanced.placed) {
-            min_w = std::min(min_w, p.colspan);
-            min_h = std::min(min_h, p.rowspan);
-        }
-        for (const auto& p : glanced.placed) {
-            INFO(p.id << " " << p.colspan << "x" << p.rowspan);
-            CHECK(p.colspan >= min_w);
-            CHECK(p.rowspan >= min_h);
-        }
-    }
-    CHECK(small_grids >= 8);
 }

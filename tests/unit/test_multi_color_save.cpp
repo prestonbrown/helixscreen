@@ -27,6 +27,7 @@
 #include "spoolman_slot_saver.h"
 #include "spoolman_types.h"
 
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -276,108 +277,92 @@ TEST_CASE("Back to one color clears the Spoolman list and sends the color",
     CHECK(filament_patch.at("color_hex") == "#D4AF37");
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Spool edit: one color picked for a multi-color spool replaces its list",
-                 "[multi_color][spoolman][color_picker]") {
+namespace {
+
+/// The spool editor open on the mock's spool 1.
+struct SpoolColorFixture : LVGLUITestFixture {
     PrinterState state;
     MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
+    MoonrakerAPIMock api{client, state};
     std::optional<SpoolInfo> spool;
-    api.spoolman().get_spoolman_spool(
-        1, [&](const std::optional<SpoolInfo>& s) { spool = s; }, nullptr);
-    REQUIRE(spool.has_value());
-    // The PATCH goes to the spool's filament.
-    spool->filament_id = 1;
-    spool->multi_color_hexes = "D4AF37,C0C0C0";
-    spool->multi_color_direction = "coaxial";
-
     helix::ui::SpoolEditModal modal;
-    REQUIRE(modal.show_for_spool(test_screen(), *spool, &api));
-    auto settle = [&] {
+
+    SpoolColorFixture() {
+        api.spoolman().get_spoolman_spool(
+            1, [this](const std::optional<SpoolInfo>& s) { spool = s; }, nullptr);
+        REQUIRE(spool.has_value());
+        // The PATCH goes to the spool's filament.
+        spool->filament_id = 1;
+    }
+    ~SpoolColorFixture() override {
+        if (modal.is_visible()) {
+            modal.hide();
+        }
+    }
+    void settle() {
         for (int i = 0; i < 3; ++i) {
             helix::ui::UpdateQueue::instance().drain();
             process_lvgl(20);
         }
-    };
-    lv_obj_t* color_row = lv_obj_get_parent(lv_obj_find_by_name(modal.dialog(), "color_label"));
-    REQUIRE(color_row != nullptr);
-    lv_obj_send_event(color_row, LV_EVENT_CLICKED, nullptr);
-    settle();
-    helix::ui::ColorPickerView* picker = helix::ui::ColorPickerView::active();
-    REQUIRE(picker != nullptr);
-    picker->set_color(0xFF0000);
-    lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "cpm_done"), LV_EVENT_CLICKED,
-                      nullptr);
-    settle();
-    client.spoolman_mock().filament_updates.clear();
-    lv_obj_send_event(lv_obj_find_by_name(modal.dialog(), "btn_primary"), LV_EVENT_CLICKED,
-                      nullptr);
-    settle();
+    }
+    void open() {
+        REQUIRE(modal.show_for_spool(test_screen(), *spool, &api));
+        settle();
+    }
+    /// Picks red in the color picker, saves, and returns the filament PATCH.
+    json pick_red_and_save() {
+        lv_obj_t* color_row = lv_obj_get_parent(lv_obj_find_by_name(modal.dialog(), "color_label"));
+        REQUIRE(color_row != nullptr);
+        lv_obj_send_event(color_row, LV_EVENT_CLICKED, nullptr);
+        settle();
+        helix::ui::ColorPickerView* picker = helix::ui::ColorPickerView::active();
+        REQUIRE(picker != nullptr);
+        picker->set_color(0xFF0000);
+        lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "cpm_done"), LV_EVENT_CLICKED,
+                          nullptr);
+        settle();
+        client.spoolman_mock().filament_updates.clear();
+        lv_obj_send_event(lv_obj_find_by_name(modal.dialog(), "btn_primary"), LV_EVENT_CLICKED,
+                          nullptr);
+        settle();
+        REQUIRE_FALSE(client.spoolman_mock().filament_updates.empty());
+        return client.spoolman_mock().filament_updates.back().data;
+    }
+};
 
-    REQUIRE_FALSE(client.spoolman_mock().filament_updates.empty());
-    const json& patch = client.spoolman_mock().filament_updates.back().data;
+} // namespace
+
+TEST_CASE_METHOD(SpoolColorFixture,
+                 "Spool edit: one color picked for a multi-color spool replaces its list",
+                 "[multi_color][spoolman][color_picker]") {
+    spool->multi_color_hexes = "D4AF37,C0C0C0";
+    spool->multi_color_direction = "coaxial";
+    open();
+
+    const json patch = pick_red_and_save();
     INFO(patch.dump());
     CHECK(patch.value("color_hex", std::string()) == "#FF0000");
     REQUIRE(patch.contains("multi_color_hexes"));
     CHECK(patch.at("multi_color_hexes").is_null());
-    if (modal.is_visible()) {
-        modal.hide();
-    }
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
+TEST_CASE_METHOD(SpoolColorFixture,
                  "Spool edit: a translucent spool draws translucent and stays so under a new color",
                  "[spoolman][color_picker][translucent]") {
-    PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-    std::optional<SpoolInfo> spool;
-    api.spoolman().get_spoolman_spool(
-        1, [&](const std::optional<SpoolInfo>& s) { spool = s; }, nullptr);
-    REQUIRE(spool.has_value());
-    spool->filament_id = 1;
     spool->multi_color_hexes.clear();
     spool->color_hex = "#E8E8FF80";
     REQUIRE(spool->is_translucent());
-
-    helix::ui::SpoolEditModal modal;
-    REQUIRE(modal.show_for_spool(test_screen(), *spool, &api));
-    auto settle = [&] {
-        for (int i = 0; i < 3; ++i) {
-            helix::ui::UpdateQueue::instance().drain();
-            process_lvgl(20);
-        }
-    };
-    settle();
+    open();
     lv_obj_t* preview = lv_obj_find_by_name(modal.dialog(), "spool_preview");
     REQUIRE(preview != nullptr);
     REQUIRE(helix::ui::spool_canvas_data(preview) != nullptr);
     CHECK(helix::ui::spool_canvas_data(preview)->translucent);
 
-    lv_obj_t* color_row = lv_obj_get_parent(lv_obj_find_by_name(modal.dialog(), "color_label"));
-    REQUIRE(color_row != nullptr);
-    lv_obj_send_event(color_row, LV_EVENT_CLICKED, nullptr);
-    settle();
-    helix::ui::ColorPickerView* picker = helix::ui::ColorPickerView::active();
-    REQUIRE(picker != nullptr);
-    picker->set_color(0xFF0000);
-    lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "cpm_done"), LV_EVENT_CLICKED,
-                      nullptr);
-    settle();
-    client.spoolman_mock().filament_updates.clear();
-    lv_obj_send_event(lv_obj_find_by_name(modal.dialog(), "btn_primary"), LV_EVENT_CLICKED,
-                      nullptr);
-    settle();
-
-    REQUIRE_FALSE(client.spoolman_mock().filament_updates.empty());
-    const json& patch = client.spoolman_mock().filament_updates.back().data;
+    const json patch = pick_red_and_save();
     INFO(patch.dump());
     REQUIRE(patch.contains("color_hex"));
     CHECK(patch["color_hex"] ==
           "#" + helix::spoolman::color_hex_for(0xFF0000, /*translucent=*/true));
-    if (modal.is_visible()) {
-        modal.hide();
-    }
 }
 
 TEST_CASE("A slot edit to several colors files a multi-color Spoolman filament",

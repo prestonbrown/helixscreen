@@ -290,7 +290,7 @@ escape hatch is an annotation in the call or within ~400 characters above it:
 ```
 
 Behaviour is pinned by `tests/unit/test_rpc_error_policy.cpp` (the matrix),
-`tests/unit/test_gcode_error_ownership.cpp` and `tests/unit/test_gcode_error_ownership_more.cpp`
+`tests/unit/test_gcode_error_ownership.cpp`
 (end-to-end surface selection), and `tests/unit/test_rpc_error_correlation_normalization.cpp`
 (the raw-vs-cleaned lookup identity).
 

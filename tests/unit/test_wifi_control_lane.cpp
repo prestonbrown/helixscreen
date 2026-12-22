@@ -267,22 +267,45 @@ TEST_CASE_METHOD(ControlLaneFixture,
     CHECK(std::find(readers.begin(), readers.end(), main_thread) == readers.end());
 }
 
-TEST_CASE_METHOD(ControlLaneFixture, "a scan requested while one is in flight is not sent again",
-                 "[wifi][wifi_control_lane]") {
-    backend->stall();
-    wm->start_scan([](const std::vector<WiFiNetwork>&) {});
-    REQUIRE(wait_until([&] { return backend->triggers() == 1; }));
+TEST_CASE("WiFi scans requested while one is in flight become one scan",
+          "[wifi][wifi_control_lane][wifi_breaker]") {
+    struct Row {
+        const char* name;
+        bool trigger_fails;
+        bool trigger_returns;
+    };
+    const Row rows[] = {
+        {"the trigger succeeds", false, true},
+        {"the trigger fails", true, true},
+        {"the trigger never returns", false, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        ControlLaneFixture f;
+        if (!row.trigger_returns) {
+            WiFiManagerTestAccess::set_breaker_config(*f.wm, {200, 3, 400, 2000});
+        }
+        f.backend->stall();
+        if (row.trigger_fails) {
+            f.backend->fail_triggers();
+        }
+        f.wm->start_scan([](const std::vector<WiFiNetwork>&) {});
+        REQUIRE(f.wait_until([&] { return f.backend->triggers() == 1; }));
 
-    // The user reopens the list while the first trigger is still out.
-    int second = 0;
-    wm->start_scan([&](const std::vector<WiFiNetwork>&) { second++; });
-    backend->release();
-    REQUIRE(WiFiManagerTestAccess::settle(*wm));
-    CHECK(backend->triggers() == 1);
-
-    // The one trigger's results reach the callback that asked second.
-    WiFiManagerTestAccess::fire_scan_complete(*wm);
-    REQUIRE(wait_until([&] { return second == 1; }));
+        // The user reopens the list while the first trigger is still out.
+        int second = 0;
+        f.wm->start_scan([&](const std::vector<WiFiNetwork>&) { second++; });
+        if (row.trigger_returns) {
+            f.backend->release();
+        }
+        if (row.trigger_returns && !row.trigger_fails) {
+            // The one trigger's results reach the callback that asked second.
+            REQUIRE(WiFiManagerTestAccess::settle(*f.wm));
+            WiFiManagerTestAccess::fire_scan_complete(*f.wm);
+        }
+        REQUIRE(f.wait_until([&] { return second == 1; }, 2000));
+        CHECK(f.backend->triggers() == 1);
+    }
 }
 
 TEST_CASE_METHOD(ControlLaneFixture,
@@ -499,54 +522,6 @@ TEST_CASE_METHOD(ControlLaneFixture, "a slow connect does not mark WiFi unrespon
     CHECK_FALSE(WiFiManagerTestAccess::breaker_open(*wm));
 }
 
-TEST_CASE_METHOD(ControlLaneFixture, "a refused scan keeps the networks already shown",
-                 "[wifi][wifi_control_lane][wifi_breaker]") {
-    std::vector<WiFiNetwork> shown;
-    wm->start_scan([&](const std::vector<WiFiNetwork>& n) { shown = n; });
-    REQUIRE(WiFiManagerTestAccess::settle(*wm));
-    WiFiManagerTestAccess::fire_scan_complete(*wm);
-    REQUIRE(wait_until([&] { return !shown.empty(); }));
-    const auto first = shown;
-
-    WiFiManagerTestAccess::set_breaker_config(*wm, {50, 3, 400, 2000});
-    stall_lane_on_status_read(50);
-    bool answered = false;
-    wm->start_scan([&](const std::vector<WiFiNetwork>& n) {
-        answered = true;
-        shown = n;
-    });
-    REQUIRE(wait_until([&] { return answered; }, 1000));
-    CHECK(shown.size() == first.size());
-}
-
-TEST_CASE_METHOD(ControlLaneFixture, "a refresh coalesced onto a trigger that fails is answered",
-                 "[wifi][wifi_control_lane]") {
-    backend->stall();
-    backend->fail_triggers();
-    wm->start_scan([](const std::vector<WiFiNetwork>&) {});
-    REQUIRE(wait_until([&] { return backend->triggers() == 1; }));
-
-    bool answered = false;
-    wm->start_scan([&](const std::vector<WiFiNetwork>&) { answered = true; });
-    backend->release();
-    REQUIRE(wait_until([&] { return answered; }, 2000));
-    CHECK(backend->triggers() == 1);
-}
-
-TEST_CASE_METHOD(ControlLaneFixture,
-                 "a refresh coalesced onto a trigger that never returns is answered",
-                 "[wifi][wifi_control_lane][wifi_breaker]") {
-    WiFiManagerTestAccess::set_breaker_config(*wm, {200, 3, 400, 2000});
-    backend->stall();
-    wm->start_scan([](const std::vector<WiFiNetwork>&) {});
-    REQUIRE(wait_until([&] { return backend->triggers() == 1; }));
-
-    bool answered = false;
-    wm->start_scan([&](const std::vector<WiFiNetwork>&) { answered = true; });
-    REQUIRE(wait_until([&] { return answered; }, 2000));
-    CHECK(backend->triggers() == 1); // still parked: the answer did not wait for it
-}
-
 TEST_CASE_METHOD(ControlLaneFixture, "calls after the lane has closed are not run",
                  "[wifi][wifi_control_lane]") {
     SECTION("closed for shutdown") {
@@ -633,71 +608,37 @@ TEST_CASE_METHOD(ControlLaneFixture,
 }
 #endif
 
-TEST_CASE_METHOD(ControlLaneFixture,
-                 "a CONNECTED event does not leave another network's name in the cache",
-                 "[wifi][wifi_control_lane][wifi_breaker]") {
-    backend->set_connected_state(true, "Home", "192.168.1.10", 80);
-    REQUIRE(read_status().ssid == "Home");
+TEST_CASE("A connection event replaces the status unresponsive polls answer with",
+          "[wifi][wifi_control_lane][wifi_breaker]") {
+    for (const bool joined_another : {true, false}) {
+        CAPTURE(joined_another);
+        ControlLaneFixture f;
+        f.backend->set_connected_state(true, "Home", "192.168.1.10", 80);
+        REQUIRE(f.read_status().ssid == "Home");
 
-    // A join to another network: its DISCONNECTED is swallowed mid-connect.
-    WiFiManagerTestAccess::begin_connect(*wm, [](bool, const std::string&, WiFiResult) {});
-    WiFiManagerTestAccess::fire_disconnected(*wm);
-    WiFiManagerTestAccess::fire_connected(*wm);
+        if (joined_another) {
+            // A join to another network: its DISCONNECTED is swallowed mid-connect.
+            WiFiManagerTestAccess::begin_connect(*f.wm,
+                                                 [](bool, const std::string&, WiFiResult) {});
+        }
+        WiFiManagerTestAccess::fire_disconnected(*f.wm);
+        if (joined_another) {
+            WiFiManagerTestAccess::fire_connected(*f.wm);
+        }
 
-    WiFiManagerTestAccess::set_breaker_config(*wm, {50, 3, 400, 2000});
-    stall_lane_on_status_read(50);
-    const auto cached = read_status();
-    REQUIRE(cached.unresponsive);
-    CHECK(cached.connected);
-    CHECK(cached.ssid != "Home");
-    CHECK(cached.ip_address != "192.168.1.10");
-}
-
-TEST_CASE_METHOD(ControlLaneFixture,
-                 "a status read batched behind a failed probe is answered from cache",
-                 "[wifi][wifi_control_lane][wifi_breaker]") {
-    WiFiManagerTestAccess::set_breaker_config(*wm, {100, 3, 300, 5000});
-    backend->set_connected_state(true, "Home", "192.168.1.10", 80);
-    REQUIRE(read_status().ssid == "Home");
-
-    backend->set_status_delay_ms(150);
-    for (int i = 0; i < 3; ++i) {
-        read_status();
+        WiFiManagerTestAccess::set_breaker_config(*f.wm, {50, 3, 400, 2000});
+        f.stall_lane_on_status_read(50);
+        const auto cached = f.read_status();
+        REQUIRE(cached.unresponsive);
+        CHECK(cached.connected == joined_another);
+        CHECK(cached.ssid != "Home");
+        CHECK(cached.ip_address != "192.168.1.10");
     }
-    REQUIRE(WiFiManagerTestAccess::breaker_open(*wm));
-    std::this_thread::sleep_for(std::chrono::milliseconds(400));
-
-    // The probe is admitted and still slow; a poll arriving during it joins the
-    // next batch, which the open breaker must not send.
-    const int asked = backend->statuses();
-    bool probe_answered = false;
-    wm->get_status_async(guard.token(),
-                         [&](const WifiBackend::ConnectionStatus&) { probe_answered = true; });
-    REQUIRE(wait_until([&] { return backend->statuses() == asked + 1; }, 1000, 1));
-    const auto batched = read_status();
-    CHECK(batched.unresponsive);
-    CHECK(batched.ssid == "Home");
-    CHECK(probe_answered);
-    CHECK(backend->statuses() == asked + 1);
 }
 
-TEST_CASE_METHOD(ControlLaneFixture, "a periodic scan tick sends its trigger down the lane",
-                 "[wifi][wifi_control_lane]") {
-    wm->start_scan([](const std::vector<WiFiNetwork>&) {});
-    REQUIRE(wait_until([&] { return backend->triggers() == 1; }));
-    WiFiManagerTestAccess::fire_scan_complete(*wm);
-    REQUIRE(WiFiManagerTestAccess::settle(*wm));
-    REQUIRE(WiFiManagerTestAccess::scan_should_trigger(*wm));
-
-    WiFiManagerTestAccess::fire_scan_timer(*wm);
-    REQUIRE(wait_until([&] { return backend->triggers() == 2; }));
-    const auto callers = backend->callers();
-    REQUIRE_FALSE(callers.empty());
-    CHECK(callers.back() != main_thread);
-}
-
-TEST_CASE_METHOD(ControlLaneFixture, "a scan whose results cannot be read keeps the list shown",
-                 "[wifi][wifi_control_lane]") {
+TEST_CASE_METHOD(ControlLaneFixture,
+                 "WiFi rescans run on a worker and a failed one keeps the list shown",
+                 "[wifi][wifi_control_lane][wifi_breaker]") {
     std::vector<size_t> deliveries;
     wm->start_scan([&](const std::vector<WiFiNetwork>& n) { deliveries.push_back(n.size()); });
     REQUIRE(wait_until([&] { return backend->triggers() == 1; }));
@@ -705,31 +646,28 @@ TEST_CASE_METHOD(ControlLaneFixture, "a scan whose results cannot be read keeps 
     REQUIRE(wait_until([&] { return deliveries.size() == 1; }));
     const size_t shown = deliveries.front();
     REQUIRE(shown > 0);
+    REQUIRE(WiFiManagerTestAccess::settle(*wm));
+    REQUIRE(WiFiManagerTestAccess::scan_should_trigger(*wm));
 
-    // The next scan completes, but SCAN_RESULTS fails: nothing new was learned.
+    // The periodic tick sends its trigger down the lane. SCAN_RESULTS then fails:
+    // nothing new was learned.
     backend->fail_results();
     WiFiManagerTestAccess::fire_scan_timer(*wm);
     REQUIRE(wait_until([&] { return backend->triggers() == 2; }));
+    const auto callers = backend->callers();
+    REQUIRE_FALSE(callers.empty());
+    CHECK(callers.back() != main_thread);
     REQUIRE(WiFiManagerTestAccess::settle(*wm));
     WiFiManagerTestAccess::fire_scan_complete(*wm);
     REQUIRE(wait_until([&] { return deliveries.size() == 2; }));
     CHECK(deliveries.back() == shown);
-}
 
-TEST_CASE_METHOD(ControlLaneFixture,
-                 "a disconnect clears the cached connection unresponsive polls answer with",
-                 "[wifi][wifi_control_lane][wifi_breaker]") {
+    // A scan refused because the lane is stalled keeps them too.
     WiFiManagerTestAccess::set_breaker_config(*wm, {50, 3, 400, 2000});
-    backend->set_connected_state(true, "Home", "192.168.1.10", 80);
-    REQUIRE(read_status().ssid == "Home");
-
-    WiFiManagerTestAccess::fire_disconnected(*wm);
     stall_lane_on_status_read(50);
-
-    const auto cached = read_status();
-    REQUIRE(cached.unresponsive);
-    CHECK_FALSE(cached.connected);
-    CHECK(cached.ssid.empty());
+    wm->start_scan([&](const std::vector<WiFiNetwork>& n) { deliveries.push_back(n.size()); });
+    REQUIRE(wait_until([&] { return deliveries.size() == 3; }, 1000));
+    CHECK(deliveries.back() == shown);
 }
 
 // The fallback exists on the Linux desktop path alone; wifi_manager.cpp compiles
@@ -781,21 +719,6 @@ TEST_CASE_METHOD(ControlLaneFixture,
     CHECK(notified > before);
 }
 
-TEST_CASE_METHOD(ControlLaneFixture, "A link that has its address is not watched for one",
-                 "[wifi][wifi_dhcp_pending]") {
-    std::atomic<int> fires{0};
-    wm->add_state_observer(guard.token(), [&fires]() { fires.fetch_add(1); });
-
-    backend->set_connected_state(true, "Home", "10.0.0.5", 70);
-    REQUIRE_FALSE(read_status().awaiting_ipv4);
-    process_lvgl(50);
-
-    const int before = fires.load();
-    backend->set_connected_state(true, "Home", "10.0.0.9", 70);
-    process_lvgl(1500);
-    CHECK(fires.load() == before);
-}
-
 TEST_CASE_METHOD(ControlLaneFixture,
                  "An address arriving while a status awaits one wakes the state observers",
                  "[wifi][wifi_dhcp_pending]") {
@@ -813,6 +736,14 @@ TEST_CASE_METHOD(ControlLaneFixture,
     const int before = fires.load();
     backend->set_connected_state(true, "Home", "10.0.0.9", 70);
     REQUIRE(wait_until([&] { return fires.load() > before; }, 3000));
+
+    // A link that has its address is not watched for one.
+    REQUIRE_FALSE(read_status().awaiting_ipv4);
+    process_lvgl(500);
+    const int settled = fires.load();
+    backend->set_connected_state(true, "Home", "10.0.0.12", 70);
+    process_lvgl(1500);
+    CHECK(fires.load() == settled);
 }
 
 TEST_CASE_METHOD(

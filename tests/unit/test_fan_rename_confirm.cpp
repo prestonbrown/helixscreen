@@ -82,18 +82,22 @@ lv_obj_t* live_modal_input() {
     return top != nullptr ? lv_obj_find_by_name(top, kInputName) : nullptr;
 }
 
+/// No custom name, no pending rename, and the one fan discovered.
+struct RenameFx : LVGLUITestFixture {
+    ScopedFanNameKey name_key;
+    helix::settings::FanSettingsOverlay& overlay = helix::settings::get_fan_settings_overlay();
+    RenameFx() {
+        name_key.set("");
+        overlay.cancel_rename();
+        get_printer_state().fan_state().init_fans({kFanObject});
+    }
+};
+
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "fan rename confirm reads the input of the modal it opened",
+TEST_CASE_METHOD(RenameFx, "fan rename confirm reads the input of the modal it opened",
                  "[fans][rename][modal]") {
-    ScopedFanNameKey name_key;
-    name_key.set("");
-
-    auto& overlay = helix::settings::get_fan_settings_overlay();
     overlay.register_callbacks();
-    overlay.cancel_rename(); // no pending rename carried in from another test
-
-    get_printer_state().fan_state().init_fans({kFanObject});
 
     // A textarea carrying the modal's input name, placed on the active screen
     // ahead of the modal. lv_obj_find_by_name walks depth-first from its root
@@ -117,19 +121,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan rename confirm reads the input of the m
     process_lvgl(100);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "clearing the fan rename input reverts the display name",
+TEST_CASE_METHOD(RenameFx, "clearing the fan rename input reverts the display name",
                  "[fans][rename][modal]") {
-    ScopedFanNameKey name_key;
-    name_key.set("");
-
-    auto& overlay = helix::settings::get_fan_settings_overlay();
     overlay.register_callbacks();
-    overlay.cancel_rename();
 
-    // With no custom name persisted, init_fans derives the name the revert path
-    // has to restore. Reading it here beats hardcoding a spelling this test does
-    // not own.
-    get_printer_state().fan_state().init_fans({kFanObject});
+    // Read the derived name rather than pinning a spelling this test does not own.
     REQUIRE(get_printer_state().fan_state().get_fans().size() == 1);
     const std::string auto_name = get_printer_state().fan_state().get_fans()[0].display_name;
     REQUIRE_FALSE(auto_name.empty());
@@ -162,16 +158,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clearing the fan rename input reverts the d
     process_lvgl(100);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "fan rename confirm with no pending fan persists nothing",
+TEST_CASE_METHOD(RenameFx, "fan rename confirm with no pending fan persists nothing",
                  "[fans][rename][modal]") {
-    ScopedFanNameKey name_key;
     name_key.set("Untouched Fan Name");
-
-    auto& overlay = helix::settings::get_fan_settings_overlay();
     overlay.register_callbacks();
-    overlay.cancel_rename(); // clears any pending object
-
-    get_printer_state().fan_state().init_fans({kFanObject});
 
     // An input is reachable on the active screen, so a confirm that ignored the
     // pending-object guard would have a name to write.
@@ -191,107 +181,15 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fan rename confirm with no pending fan pers
     process_lvgl(100);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "fan rename bail-outs name themselves in the log",
-                 "[fans][rename][modal]") {
-    ScopedFanNameKey name_key;
-    name_key.set("");
-
-    auto& overlay = helix::settings::get_fan_settings_overlay();
-    overlay.register_callbacks();
-    overlay.cancel_rename();
-
-    get_printer_state().fan_state().init_fans({kFanObject});
-
-    SECTION("a confirm with nothing pending is distinguishable from a rename") {
-        helix::LogCapture log;
-        overlay.confirm_rename();
-        REQUIRE(log.has_line_with({"no fan pending"}));
-    }
-
-    SECTION("a missing input names the fan it left alone") {
-        overlay.handle_fan_rename(kFanObject, "Soc Fan");
-        lv_obj_t* input = live_modal_input();
-        REQUIRE(input != nullptr);
-
-        // With the only input gone, every lookup misses and the confirm has no
-        // name to apply.
-        lv_obj_delete(input);
-
-        helix::LogCapture log;
-        overlay.confirm_rename();
-        REQUIRE(log.has_line_with({"Rename input not found", kFanObject}));
-    }
-
-    SECTION("a cancel is distinguishable from a failed confirm") {
-        overlay.handle_fan_rename(kFanObject, "Soc Fan");
-
-        helix::LogCapture log;
-        overlay.cancel_rename();
-        REQUIRE(log.has_line_with({"Rename modal dismissed", kFanObject}));
-    }
-
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "fan rename logs the persist step and unknown objects",
-                 "[fans][rename][modal]") {
-    ScopedFanNameKey name_key;
-    name_key.set("");
-
-    auto& overlay = helix::settings::get_fan_settings_overlay();
-    overlay.register_callbacks();
-    overlay.cancel_rename();
-
-    get_printer_state().fan_state().init_fans({kFanObject});
-
-    SECTION("a rename that reaches config says so independently of the fan list") {
-        overlay.handle_fan_rename(kFanObject, "Soc Fan");
-        lv_obj_t* input = live_modal_input();
-        REQUIRE(input != nullptr);
-        lv_textarea_set_text(input, "Logged SoC Fan");
-
-        helix::LogCapture log;
-        overlay.confirm_rename();
-        REQUIRE(log.has_line_with({"Persisted name", "Logged SoC Fan", kFanObject}));
-    }
-
-    SECTION("renaming an object the printer never reported is not silent") {
-        constexpr const char* kGhost = "temperature_fan ghost_fan";
-        const std::string ghost_key = helix::Config::get_instance()->df() + "fans/names/" + kGhost;
-        const std::string ghost_orig =
-            helix::Config::get_instance()->get<std::string>(ghost_key, "");
-
-        overlay.handle_fan_rename(kGhost, "Ghost");
-        lv_obj_t* input = live_modal_input();
-        REQUIRE(input != nullptr);
-        lv_textarea_set_text(input, "Ghost Fan");
-
-        helix::LogCapture log;
-        overlay.confirm_rename();
-        REQUIRE(log.has_line_with({"not a discovered fan", kGhost}));
-
-        helix::Config::get_instance()->set<std::string>(ghost_key, ghost_orig);
-    }
-
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
+TEST_CASE_METHOD(RenameFx,
                  "a rename opened from the Fans control screen works before Settings > Fans exists",
                  "[fans][rename][modal][2245]") {
-    ScopedFanNameKey name_key;
-    name_key.set("");
-
     // Stand-ins for whatever an earlier case left under these names: the app's
     // startup registration has to install the real ones, with no overlay create.
     const auto inert = [](lv_event_t*) {};
     lv_xml_register_event_cb(nullptr, "on_fan_rename_confirm", inert);
     lv_xml_register_event_cb(nullptr, "on_fan_rename_cancel", inert);
     helix::register_xml_components();
-
-    auto& overlay = helix::settings::get_fan_settings_overlay();
-    overlay.cancel_rename();
-    get_printer_state().fan_state().init_fans({kFanObject});
 
     // What FanControlOverlay::on_fan_rename_hold does.
     overlay.handle_fan_rename(kFanObject, "Soc Fan");

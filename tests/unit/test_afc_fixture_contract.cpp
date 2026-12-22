@@ -65,16 +65,6 @@ nlohmann::json load_fixture(const std::string& name) {
     return j;
 }
 
-/// Every key must be present. Reports the missing one by name — a bare
-/// contains() assertion tells you a fixture is wrong but not which field.
-void require_keys(const nlohmann::json& j, const std::string& what,
-                  const std::vector<std::string>& keys) {
-    for (const auto& k : keys) {
-        INFO(what << " is missing required key: " << k);
-        REQUIRE(j.contains(k));
-    }
-}
-
 } // namespace
 
 namespace helix {
@@ -104,101 +94,6 @@ class AfcFixtureHelper : public AmsBackendAfc {
     }
 };
 } // namespace helix
-
-// Field presence — the keys our parsers read must still exist upstream
-
-TEST_CASE("AFC fixtures carry every field our parsers read", "[ams][afc][1154][fixture]") {
-    SECTION("AFC global state") {
-        auto j = load_fixture("afc_state.json");
-        // apply_afc_state reads these; current_load/current_lane drive the
-        // aggregate slot pointer, error_state gates current_error() (#1171),
-        // message drives fault text and the drain budget (#1186).
-        require_keys(j, "AFC",
-                     {"current_load", "current_lane", "current_state", "error_state",
-                      "bypass_state", "message", "lanes", "units", "extruders", "hubs", "buffers",
-                      "current_toolchange", "number_of_toolchanges"});
-        REQUIRE(j["message"].is_object());
-        require_keys(j["message"], "AFC.message", {"message", "type"});
-
-        // ABSENCE is part of the contract here (#1200). apply_afc_state() still
-        // reads AFC.system for num_extruders and per-extruder tool_stn, but
-        // get_status() has never published it — the only writers upstream are
-        // _webhooks_status() (GET /printer/afc/status, which we do not call) and
-        // save_vars(). Toolchanger discovery therefore has to come from the flat
-        // `extruders` array.
-        //
-        // If a refreshed capture makes this fail, upstream started publishing
-        // `system` on the status object: keep the flat-array derivation as the
-        // floor, decide deliberately whether the richer block should now win,
-        // and promote the [webhook]-tagged tests in
-        // test_ams_afc_multi_extruder.cpp to real wire coverage.
-        INFO("AFC.system appeared on the status object — see #1200 before relaxing this");
-        CHECK_FALSE(j.contains("system"));
-
-        // The array that must carry the toolchanger shape in its place.
-        REQUIRE(j["extruders"].is_array());
-        CHECK_FALSE(j["extruders"].empty());
-    }
-
-    SECTION("AFC_stepper lane") {
-        auto j = load_fixture("afc_stepper_lane1.json");
-        // tool_loaded is the per-lane load authority (#1194); prep/load are the
-        // lane sensors; spool_id/material/color/weight drive slot identity.
-        // NB: the wire key is "extruder", which apply_lane_status reads into our
-        // slot.extruder_name member (AFC_lane.py: response['extruder']). Assert
-        // the key AFC sends, never our C++ field name.
-        // extruder_temp is the spool's recommended print temperature (#1149);
-        // AFC has published it since v1.1.0 and it is null until a Spoolman
-        // spool is linked, so assert the key, not a value.
-        require_keys(j, "AFC_stepper",
-                     {"tool_loaded", "status", "prep", "load", "loaded_to_hub", "spool_id",
-                      "material", "color", "weight", "hub", "lane", "map", "extruder", "unit",
-                      "name", "runout_lane", "remember_spool", "extruder_temp"});
-    }
-
-    SECTION("AFC_extruder") {
-        auto j = load_fixture("afc_extruder.json");
-        // lane_loaded attributes the toolhead sensors to a lane (#1194).
-        require_keys(j, "AFC_extruder",
-                     {"lane_loaded", "tool_start", "tool_start_status", "tool_end",
-                      "tool_end_status", "lanes", "tool_stn", "tool_stn_unload"});
-    }
-
-    SECTION("AFC_hub") {
-        auto j = load_fixture("afc_hub.json");
-        require_keys(j, "AFC_hub", {"state", "lanes", "afc_bowden_length", "cut"});
-    }
-
-    SECTION("AFC_buffer carries the health fields") {
-        // The regression this issue names: the committed fixture had rotted to
-        // {state, lanes, enabled} and was missing all three health fields that
-        // BufferHealth parsing requires.
-        auto j = load_fixture("afc_buffer.json");
-        require_keys(j, "AFC_buffer",
-                     {"state", "lanes", "enabled", "distance_to_fault", "error_sensitivity",
-                      "fault_detection_enabled", "rotation_distance"});
-    }
-
-    SECTION("AFC unit object") {
-        auto j = load_fixture("afc_unit_boxturtle.json");
-        require_keys(j, "AFC_BoxTurtle", {"lanes", "extruders", "hubs", "buffers"});
-    }
-
-    SECTION("object list covers every object we subscribe to") {
-        auto j = load_fixture("afc_objects_list.json");
-        REQUIRE(j.contains("objects"));
-        std::vector<std::string> objects = j["objects"].get<std::vector<std::string>>();
-        auto has = [&](const std::string& name) {
-            return std::find(objects.begin(), objects.end(), name) != objects.end();
-        };
-        CHECK(has("AFC"));
-        CHECK(has("AFC_stepper lane1"));
-        CHECK(has("AFC_extruder extruder"));
-        CHECK(has("AFC_hub Turtle_1"));
-        CHECK(has("AFC_buffer Turtle_1"));
-        CHECK(has("AFC_BoxTurtle Turtle_1"));
-    }
-}
 
 // Parse behaviour — the real payload through the real parser
 

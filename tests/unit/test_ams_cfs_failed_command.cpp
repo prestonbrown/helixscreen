@@ -194,40 +194,30 @@ TEST_CASE_METHOD(FailedCommandTelemetryFixture,
 }
 
 TEST_CASE_METHOD(FailedCommandFixture, "A fatal box fault stays on the status line until it clears",
-                 "[ams][cfs][operation]") {
+                 "[ams][cfs][operation][reset]") {
     failed_unload();
     CHECK(action() == AmsAction::ERROR);
     CHECK(status_line() == "Hub motor stalled. It stalled while pulling filament back. "
                            "Check for a jam.");
-
-    // The module resends the fault with every frame while it stands.
-    feed(json{{"box", {{"temp_c", 25}}}});
-    feed(stall["failed"]);
-    CHECK(action() == AmsAction::ERROR);
-
-    feed(recovered());
-    CHECK(action() == AmsAction::IDLE);
-    CHECK(status_line() == "Idle");
-}
-
-TEST_CASE_METHOD(FailedCommandFixture, "The fault says what clears it where no command does",
-                 "[ams][cfs][operation][reset]") {
-    failed_unload();
     const auto fault = backend->current_error();
     REQUIRE(fault.has_value());
     // box.py has no error-clear command for a button to send.
     CHECK(fault->recovery_actions.empty());
     CHECK(fault->detail.rfind(status_line(), 0) == 0);
     CHECK(fault->detail.size() > status_line().size());
-}
 
-TEST_CASE_METHOD(FailedCommandFixture, "A Klipper restart forgets the box's fault",
-                 "[ams][cfs][operation]") {
-    failed_unload();
-    REQUIRE(action() == AmsAction::ERROR);
+    // The module resends the fault with every frame while it stands.
+    feed(json{{"box", {{"temp_c", 25}}}});
+    feed(stall["failed"]);
+    CHECK(action() == AmsAction::ERROR);
 
-    CfsTestAccess::klipper_restarted(*backend);
-    drain();
+    SECTION("the box answers OK again") {
+        feed(recovered());
+    }
+    SECTION("Klipper restarts") {
+        CfsTestAccess::klipper_restarted(*backend);
+        drain();
+    }
     CHECK(action() == AmsAction::IDLE);
     CHECK(status_line() == "Idle");
 }
@@ -273,15 +263,9 @@ TEST_CASE_METHOD(FailedCommandFixture, "A console unload that failed shows the b
     CHECK(status_line().rfind("Hub motor stalled", 0) == 0);
 }
 
-TEST_CASE_METHOD(FailedCommandFixture, "In a print the box's fault is the module's to state",
+TEST_CASE_METHOD(FailedCommandFixture, "Some box faults are no error of the app's",
                  "[ams][cfs][operation]") {
-    CfsTestAccess::set_print_lifecycle(*backend, PrintState::Paused);
-    feed(stall["failed"]);
-    CHECK(action() == AmsAction::IDLE);
-}
-
-TEST_CASE_METHOD(FailedCommandFixture, "An advisory fault on a box off the path is no error",
-                 "[ams][cfs][operation]") {
+    // Advisory, on a box off the path.
     json frame = recovered();
     frame["box"]["boxes"][0]["fault"] = {{"category", "advisory"},
                                          {"status", "BAD_CRC"},
@@ -289,6 +273,11 @@ TEST_CASE_METHOD(FailedCommandFixture, "An advisory fault on a box off the path 
                                          {"title", "Communication errors"},
                                          {"message", "Check the box's cable."}};
     feed(frame);
+    CHECK(action() == AmsAction::IDLE);
+
+    // In a print the fault is the module's to state.
+    CfsTestAccess::set_print_lifecycle(*backend, PrintState::Paused);
+    feed(stall["failed"]);
     CHECK(action() == AmsAction::IDLE);
 }
 

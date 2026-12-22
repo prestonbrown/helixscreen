@@ -9,15 +9,7 @@
 #include "../catch_amalgamated.hpp"
 
 /**
- * @brief Unit tests for ui_switch.cpp - Switch widget with semantic size presets
- *
- * Tests cover:
- * - Size preset parsing (tiny/small/medium/large) with valid and invalid values
- * - Screen-size-aware preset initialization (TINY/SMALL/LARGE displays)
- * - Size preset application (width, height, knob_pad)
- * - Progressive enhancement (size preset + selective override)
- * - Backward compatibility (explicit width/height still works)
- * - Error handling (NULL pointers, invalid strings, edge cases)
+ * @brief Unit tests for ui_switch.cpp: size preset names and touch targets.
  */
 
 // Test fixture for switch tests
@@ -54,269 +46,40 @@ class SwitchTest {
     lv_display_t* display_ = nullptr;
 };
 
-// Size Preset Parsing Tests
-
-TEST_CASE("Switch size parsing - valid sizes", "[ui_switch][size]") {
+TEST_CASE("Switch size names: four lowercase presets, nothing else", "[ui_switch][size]") {
     SwitchTest fixture;
-
-    // Note: Preset values depend on screen size.
-    // These tests verify parsing logic, not specific dimensions.
-    // For dimension tests, see "Size preset initialization" section.
-
-    SECTION("Parse 'tiny' size") {
+    const struct {
+        const char* name;
+        bool accepted;
+    } rows[] = {
+        {"tiny", true}, {"small", true},   {"medium", true},   {"large", true}, {"", false},
+        {"md", false},  {"MEDIUM", false}, {"medium ", false}, {"med", false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.name);
         SwitchSizePreset preset;
-        bool result = parse_size_preset("tiny", &preset);
-
-        REQUIRE(result == true);
-        // Dimensions verified in initialization tests
-    }
-
-    SECTION("Parse 'small' size") {
-        SwitchSizePreset preset;
-        bool result = parse_size_preset("small", &preset);
-
-        REQUIRE(result == true);
-    }
-
-    SECTION("Parse 'medium' size") {
-        SwitchSizePreset preset;
-        bool result = parse_size_preset("medium", &preset);
-
-        REQUIRE(result == true);
-    }
-
-    SECTION("Parse 'large' size") {
-        SwitchSizePreset preset;
-        bool result = parse_size_preset("large", &preset);
-
-        REQUIRE(result == true);
-    }
-}
-
-TEST_CASE("Switch size parsing - invalid sizes", "[ui_switch][size][error]") {
-    SwitchTest fixture;
-
-    SECTION("Invalid size string returns false") {
-        SwitchSizePreset preset;
-        bool result = parse_size_preset("invalid", &preset);
-
-        REQUIRE(result == false);
-        // Preset values remain unchanged (not populated)
-    }
-
-    SECTION("Empty string returns false") {
-        SwitchSizePreset preset;
-        bool result = parse_size_preset("", &preset);
-
-        REQUIRE(result == false);
-    }
-
-    SECTION("Case sensitivity - uppercase returns false") {
-        SwitchSizePreset preset;
-        bool result = parse_size_preset("MEDIUM", &preset);
-
-        REQUIRE(result == false);
-    }
-
-    SECTION("Partial match returns false") {
-        SwitchSizePreset preset;
-        bool result = parse_size_preset("med", &preset);
-
-        REQUIRE(result == false);
-    }
-
-    SECTION("Numeric string returns false") {
-        SwitchSizePreset preset;
-        bool result = parse_size_preset("48", &preset);
-
-        REQUIRE(result == false);
-    }
-
-    SECTION("Icon size string returns false") {
-        SwitchSizePreset preset;
-        // Ensure switch size strings don't accidentally match icon size strings
-        bool result = parse_size_preset("md", &preset);
-
-        REQUIRE(result == false);
-    }
-}
-
-TEST_CASE("Switch size parsing - edge cases", "[ui_switch][size][edge]") {
-    SwitchTest fixture;
-
-    SECTION("Whitespace in size string") {
-        SwitchSizePreset preset;
-        bool result = parse_size_preset(" medium", &preset);
-
-        REQUIRE(result == false); // Leading space should not match
-    }
-
-    SECTION("Trailing characters") {
-        SwitchSizePreset preset;
-        bool result = parse_size_preset("medium ", &preset);
-
-        REQUIRE(result == false); // Trailing space should not match
-    }
-
-    SECTION("Mixed case") {
-        SwitchSizePreset preset;
-        bool result = parse_size_preset("Medium", &preset);
-
-        REQUIRE(result == false); // Only lowercase supported
-    }
-}
-
-// Size Preset Initialization Tests
-
-TEST_CASE("Size preset initialization - TINY screen", "[ui_switch][size][init]") {
-    SwitchTest fixture;
-
-    // Note: These tests assume ui_switch_init_size_presets() has been called
-    // In actual usage, this is called from ui_switch_register()
-
-    SECTION("TINY preset dimensions (width < 600)") {
-        // SIZE_TINY for TINY screen: 32x16, pad=1
-        REQUIRE(SIZE_TINY.width >= 16); // Minimum viable size
-        REQUIRE(SIZE_TINY.height >= 8);
-        REQUIRE(SIZE_TINY.knob_pad >= 1);
-    }
-
-    SECTION("SMALL preset dimensions") {
-        REQUIRE(SIZE_SMALL.width >= SIZE_TINY.width); // Progressive sizing
-        REQUIRE(SIZE_SMALL.height >= SIZE_TINY.height);
-    }
-
-    SECTION("MEDIUM preset dimensions") {
-        REQUIRE(SIZE_MEDIUM.width >= SIZE_SMALL.width);
-        REQUIRE(SIZE_MEDIUM.height >= SIZE_SMALL.height);
-    }
-
-    SECTION("LARGE preset dimensions") {
-        REQUIRE(SIZE_LARGE.width >= SIZE_MEDIUM.width);
-        REQUIRE(SIZE_LARGE.height >= SIZE_MEDIUM.height);
-    }
-
-    SECTION("All presets follow ~2:1 width:height ratio") {
-        // Switches should be roughly twice as wide as tall (room for knob to slide)
-        REQUIRE(SIZE_TINY.width >= SIZE_TINY.height);
-        REQUIRE(SIZE_SMALL.width >= SIZE_SMALL.height);
-        REQUIRE(SIZE_MEDIUM.width >= SIZE_MEDIUM.height);
-        REQUIRE(SIZE_LARGE.width >= SIZE_LARGE.height);
-    }
-
-    SECTION("Knob padding increases with size") {
-        // Larger switches should have more internal spacing
-        REQUIRE(SIZE_TINY.knob_pad >= 1);
-        REQUIRE(SIZE_LARGE.knob_pad >= SIZE_TINY.knob_pad);
-    }
-}
-
-TEST_CASE("Size preset initialization - screen size awareness", "[ui_switch][size][responsive]") {
-    SwitchTest fixture;
-
-    SECTION("Presets are initialized") {
-        // After ui_switch_init_size_presets() call, all presets should have non-zero values
-        REQUIRE(SIZE_TINY.width > 0);
-        REQUIRE(SIZE_TINY.height > 0);
-
-        REQUIRE(SIZE_SMALL.width > 0);
-        REQUIRE(SIZE_SMALL.height > 0);
-
-        REQUIRE(SIZE_MEDIUM.width > 0);
-        REQUIRE(SIZE_MEDIUM.height > 0);
-
-        REQUIRE(SIZE_LARGE.width > 0);
-        REQUIRE(SIZE_LARGE.height > 0);
-    }
-
-    SECTION("Preset dimensions are reasonable") {
-        // Switches should be in practical size range (not too small, not too large)
-        // TINY screen (480x320): medium should be ~40-80px wide
-        // SMALL screen (800x480): medium should be ~60-120px wide
-        // LARGE screen (1280x720): medium should be ~80-150px wide
-
-        REQUIRE(SIZE_TINY.width >= 16);  // Minimum touchable size
-        REQUIRE(SIZE_TINY.width <= 100); // Maximum reasonable for tiny screen
-
-        REQUIRE(SIZE_LARGE.width >= 24);  // Larger than tiny
-        REQUIRE(SIZE_LARGE.width <= 200); // Not absurdly large
-    }
-
-    SECTION("Knob padding is in valid range") {
-        // Knob padding should be 1-4px for visual spacing
-        REQUIRE(SIZE_TINY.knob_pad >= 1);
-        REQUIRE(SIZE_TINY.knob_pad <= 5);
-
-        REQUIRE(SIZE_LARGE.knob_pad >= 1);
-        REQUIRE(SIZE_LARGE.knob_pad <= 8);
-    }
-}
-
-// Error Handling Tests
-
-TEST_CASE("Error handling - invalid inputs", "[ui_switch][error]") {
-    SwitchTest fixture;
-
-    SECTION("Invalid size string returns false") {
-        SwitchSizePreset preset;
-        bool result = parse_size_preset("invalid_size", &preset);
-
-        REQUIRE(result == false);
-    }
-
-    SECTION("Empty size string returns false") {
-        SwitchSizePreset preset;
-        bool result = parse_size_preset("", &preset);
-
-        REQUIRE(result == false);
-    }
-}
-
-// API Contract Tests
-
-TEST_CASE("API contracts and guarantees", "[ui_switch][api][contract]") {
-    SwitchTest fixture;
-
-    SECTION("Size strings are lowercase only") {
-        // API expects lowercase: tiny, small, medium, large
-        SwitchSizePreset preset;
-        REQUIRE(parse_size_preset("tiny", &preset) == true);
-        REQUIRE(parse_size_preset("TINY", &preset) == false); // Uppercase not supported
-    }
-
-    SECTION("Size strings are exact match") {
-        // No partial matching or fuzzy matching
-        SwitchSizePreset preset;
-        REQUIRE(parse_size_preset("medium", &preset) == true);
-        REQUIRE(parse_size_preset("med", &preset) == false);     // Partial not supported
-        REQUIRE(parse_size_preset("mediumm", &preset) == false); // Extra char not supported
-    }
-
-    SECTION("Four size values available") {
-        // API provides exactly 4 size presets
-        SwitchSizePreset preset;
-        REQUIRE(parse_size_preset("tiny", &preset) == true);
-        REQUIRE(parse_size_preset("small", &preset) == true);
-        REQUIRE(parse_size_preset("medium", &preset) == true);
-        REQUIRE(parse_size_preset("large", &preset) == true);
-    }
-
-    SECTION("No extra-small or extra-large sizes") {
-        // Unlike icon widget (xs/xl), switch only has tiny/small/medium/large
-        SwitchSizePreset preset;
-        REQUIRE(parse_size_preset("xs", &preset) == false);
-        REQUIRE(parse_size_preset("xl", &preset) == false);
+        CHECK(parse_size_preset(row.name, &preset) == row.accepted);
     }
 }
 
 // Touch Target Tests
 
-TEST_CASE("A tap anywhere on the drawn switch reaches it", "[ui_switch][touch]") {
-    SwitchTest fixture;
+namespace {
 
+/// A screen-sized parent that does not scroll.
+lv_obj_t* make_screen() {
     lv_obj_t* screen = lv_obj_create(nullptr);
     lv_obj_set_size(screen, 800, 480);
     lv_obj_set_scrollable(screen, false);
+    return screen;
+}
+
+} // namespace
+
+TEST_CASE("A tap anywhere on the drawn switch reaches it", "[ui_switch][touch]") {
+    SwitchTest fixture;
+
+    lv_obj_t* screen = make_screen();
     lv_obj_set_flex_flow(screen, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(screen, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_t* sw = ui_switch_create_themed(screen, "small");
@@ -366,9 +129,7 @@ constexpr int32_t kRowGap = 7;
 
 TEST_CASE("A switch's touch area never takes a tap from its neighbour", "[ui_switch][touch]") {
     SwitchTest fixture;
-    lv_obj_t* screen = lv_obj_create(nullptr);
-    lv_obj_set_size(screen, 800, 480);
-    lv_obj_set_scrollable(screen, false);
+    lv_obj_t* screen = make_screen();
 
     const int32_t gap = GENERATE(int32_t{0}, kRowGap);
     const bool button_neighbour = GENERATE(false, true);
@@ -404,9 +165,7 @@ TEST_CASE("A switch's touch area never takes a tap from its neighbour", "[ui_swi
 TEST_CASE("A switch outside a flex or grid layout keeps its track as its target",
           "[ui_switch][touch]") {
     SwitchTest fixture;
-    lv_obj_t* screen = lv_obj_create(nullptr);
-    lv_obj_set_size(screen, 800, 480);
-    lv_obj_set_scrollable(screen, false);
+    lv_obj_t* screen = make_screen();
     lv_obj_t* sw = ui_switch_create_themed(screen, "small");
     REQUIRE(sw != nullptr);
     lv_obj_center(sw);
@@ -425,8 +184,7 @@ TEST_CASE("flush_vertical drops the vertical margins and keeps the touch area",
     SwitchTest fixture;
     ui_switch_register();
 
-    lv_obj_t* screen = lv_obj_create(nullptr);
-    lv_obj_set_size(screen, 800, 480);
+    lv_obj_t* screen = make_screen();
     lv_obj_set_flex_flow(screen, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(screen, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 

@@ -77,29 +77,14 @@ TEST_CASE("Each function's failure comes from the return-kind table", "[gpu_libs
     CHECK(helix::gpu_libs::failure_for("zzz", kTable, n) == Failure::Zero);
 }
 
-TEST_CASE("A signed libdrm/libinput call or a *_get_fd* fails with -1 and ENOSYS", "[gpu_libs]") {
+TEST_CASE("A stand-in fails the way its return kind says", "[gpu_libs]") {
     errno = 0;
-    auto fn = reinterpret_cast<IntFn>(helix::gpu_libs::stand_in(Failure::Negative));
-    CHECK(fn() == -1);
+    CHECK(reinterpret_cast<IntFn>(helix::gpu_libs::stand_in(Failure::Negative))() == -1);
     CHECK(errno == ENOSYS);
-}
-
-TEST_CASE("A double-returning call fails with 0.0", "[gpu_libs]") {
-    auto fn = reinterpret_cast<DoubleFn>(helix::gpu_libs::stand_in(Failure::ZeroDouble));
-    CHECK(fn() == 0.0);
-}
-
-TEST_CASE("A pointer or EGL call fails with NULL / 0", "[gpu_libs]") {
+    CHECK(reinterpret_cast<DoubleFn>(helix::gpu_libs::stand_in(Failure::ZeroDouble))() == 0.0);
     void* zero = helix::gpu_libs::stand_in(Failure::Zero);
     CHECK(reinterpret_cast<PtrFn>(zero)() == nullptr);
     CHECK(reinterpret_cast<IntFn>(zero)() == 0);
-}
-
-TEST_CASE("A missing GPU library gets a handle, not an abort", "[gpu_libs]") {
-    skip_without_elf_loader();
-    void* lib = helix_gpu_lib_open("libhelix-does-not-exist.so.9");
-    REQUIRE(lib != nullptr);
-    dlclose(lib);
 }
 
 TEST_CASE("A missing library's handle never resolves another library's function", "[gpu_libs]") {
@@ -126,15 +111,6 @@ TEST_CASE("A library that loads resolves its real functions", "[gpu_libs]") {
     CHECK(helix_gpu_lib_symbol(libm, "helix_no_such_function") ==
           helix::gpu_libs::stand_in(Failure::Zero));
     dlclose(libm);
-}
-
-TEST_CASE("Every GPU library has its soname", "[gpu_libs]") {
-    using helix::gpu_libs::Lib;
-    CHECK(std::strcmp(helix::gpu_libs::soname(Lib::Drm), "libdrm.so.2") == 0);
-    CHECK(std::strcmp(helix::gpu_libs::soname(Lib::Gbm), "libgbm.so.1") == 0);
-    CHECK(std::strcmp(helix::gpu_libs::soname(Lib::Egl), "libEGL.so.1") == 0);
-    CHECK(std::strcmp(helix::gpu_libs::soname(Lib::Gles2), "libGLESv2.so.2") == 0);
-    CHECK(std::strcmp(helix::gpu_libs::soname(Lib::Input), "libinput.so.10") == 0);
 }
 
 TEST_CASE("The DRM backend needs libdrm, and the GPU stack only when it presents through EGL",

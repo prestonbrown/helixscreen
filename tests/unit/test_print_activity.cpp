@@ -5,7 +5,6 @@
 #include "locale_formats.h"
 #include "print_activity.h"
 
-#include <cstdlib>
 #include <ctime>
 #include <string>
 
@@ -47,52 +46,45 @@ PrintHistoryJob job(double start, double end, double print_duration, double tota
 
 } // namespace
 
-TEST_CASE("local_day_starts bounds seven whole local days", "[print_activity]") {
+TEST_CASE("local_day_starts bounds seven whole local days, DST days included", "[print_activity]") {
     helix::test::ScopedTz tz(kTestZone);
-    const auto starts = local_day_starts(local_time(2026, 10, 14, 15));
-
-    CHECK(starts[6] == static_cast<double>(local_time(2026, 10, 14, 0)));
-    CHECK(starts[7] == static_cast<double>(local_time(2026, 10, 15, 0)));
-    CHECK(starts[0] == static_cast<double>(local_time(2026, 10, 8, 0)));
-    for (double s : starts) {
-        std::time_t t = static_cast<std::time_t>(s);
-        struct tm lt {};
-        localtime_r(&t, &lt);
-        CHECK(lt.tm_hour == 0);
-        CHECK(lt.tm_min == 0);
-        CHECK(lt.tm_sec == 0);
-    }
-}
-
-TEST_CASE("local_day_starts keeps a 25-hour DST day whole", "[print_activity]") {
-    helix::test::ScopedTz tz(kTestZone);
-    const auto starts = local_day_starts(local_time(2026, 11, 3, 12));
-    const double nov1 = static_cast<double>(local_time(2026, 11, 1, 0));
-
-    bool found = false;
-    for (size_t i = 0; i < kActivityDays; ++i) {
-        if (starts[i] == nov1) {
-            found = true;
-            CHECK(starts[i + 1] - starts[i] == 90000.0);
+    struct Row {
+        const char* name;
+        std::time_t now;
+        std::time_t first;  ///< midnight six days back
+        std::time_t day;    ///< a midnight inside the week
+        double day_seconds; ///< and that day's length
+    };
+    const Row rows[] = {
+        {"ordinary week", local_time(2026, 10, 14, 15), local_time(2026, 10, 8, 0),
+         local_time(2026, 10, 14, 0), 86400.0},
+        {"25-hour day", local_time(2026, 11, 3, 12), local_time(2026, 10, 28, 0),
+         local_time(2026, 11, 1, 0), 90000.0},
+        {"23-hour day", local_time(2026, 3, 10, 12), local_time(2026, 3, 4, 0),
+         local_time(2026, 3, 8, 0), 82800.0},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto starts = local_day_starts(row.now);
+        CHECK(starts[0] == static_cast<double>(row.first));
+        for (double s : starts) {
+            const std::time_t t = static_cast<std::time_t>(s);
+            struct tm lt {};
+            localtime_r(&t, &lt);
+            CHECK(lt.tm_hour == 0);
+            CHECK(lt.tm_min == 0);
+            CHECK(lt.tm_sec == 0);
         }
-        CHECK(starts[i + 1] > starts[i]);
-    }
-    CHECK(found);
-}
-
-TEST_CASE("local_day_starts keeps a 23-hour DST day whole", "[print_activity]") {
-    helix::test::ScopedTz tz(kTestZone);
-    const auto starts = local_day_starts(local_time(2026, 3, 10, 12));
-    const double mar8 = static_cast<double>(local_time(2026, 3, 8, 0));
-
-    bool found = false;
-    for (size_t i = 0; i < kActivityDays; ++i) {
-        if (starts[i] == mar8) {
-            found = true;
-            CHECK(starts[i + 1] - starts[i] == 82800.0);
+        bool found = false;
+        for (size_t i = 0; i < kActivityDays; ++i) {
+            CHECK(starts[i + 1] > starts[i]);
+            if (starts[i] == static_cast<double>(row.day)) {
+                found = true;
+                CHECK(starts[i + 1] - starts[i] == row.day_seconds);
+            }
         }
+        CHECK(found);
     }
-    CHECK(found);
 }
 
 TEST_CASE("summarize_week buckets print_duration by job_timestamp", "[print_activity]") {
@@ -183,28 +175,27 @@ TEST_CASE("format_print_hours", "[print_activity]") {
     CHECK(format_print_hours(1204.6) == "1205 h");
 }
 
-TEST_CASE("format_print_count", "[print_activity]") {
-    CHECK(format_print_count(0) == "0 prints");
-    CHECK(format_print_count(1) == "1 print");
-    CHECK(format_print_count(128) == "128 prints");
-}
-
-TEST_CASE("format_filament_meters", "[print_activity]") {
-    CHECK(format_filament_meters(0).empty());
-    CHECK(format_filament_meters(-5).empty());
-    CHECK(format_filament_meters(30) == "0.1 m");
-    CHECK(format_filament_meters(2540) == "2.5 m");
-    CHECK(format_filament_meters(2040) == "2 m");
-    CHECK(format_filament_meters(9960) == "10 m");
-    CHECK(format_filament_meters(412300) == "412 m");
-    CHECK(format_filament_meters(12345678) == "12346 m");
-}
-
-TEST_CASE("format_lifetime_line", "[print_activity]") {
+TEST_CASE("print counts, filament lengths and the lifetime line format", "[print_activity]") {
     constexpr uint64_t k412Hours = 412 * 3600;
-    CHECK(format_lifetime_line({128, k412Hours, 412300.0}, true) == "128 prints · 412 h · 412 m");
-    CHECK(format_lifetime_line({128, k412Hours, 412300.0}, false) == "128 prints · 412 h");
-    CHECK(format_lifetime_line({128, k412Hours, 0.0}, true) == "128 prints · 412 h");
+    const std::pair<std::string, const char*> rows[] = {
+        {format_print_count(0), "0 prints"},
+        {format_print_count(1), "1 print"},
+        {format_print_count(128), "128 prints"},
+        {format_filament_meters(0), ""},
+        {format_filament_meters(-5), ""},
+        {format_filament_meters(30), "0.1 m"},
+        {format_filament_meters(2540), "2.5 m"},
+        {format_filament_meters(2040), "2 m"},
+        {format_filament_meters(9960), "10 m"},
+        {format_filament_meters(412300), "412 m"},
+        {format_filament_meters(12345678), "12346 m"},
+        {format_lifetime_line({128, k412Hours, 412300.0}, true), "128 prints · 412 h · 412 m"},
+        {format_lifetime_line({128, k412Hours, 412300.0}, false), "128 prints · 412 h"},
+        {format_lifetime_line({128, k412Hours, 0.0}, true), "128 prints · 412 h"},
+    };
+    for (const auto& [got, want] : rows) {
+        CHECK(got == want);
+    }
 }
 
 TEST_CASE("weekday_initial", "[print_activity]") {
@@ -214,11 +205,4 @@ TEST_CASE("weekday_initial", "[print_activity]") {
     CHECK(weekday_initial("пн") == "п");
     CHECK(weekday_initial("月") == "月");
     CHECK(weekday_initial("").empty());
-}
-
-TEST_CASE("format_localized_weekday_abbr reads tm_wday", "[print_activity]") {
-    helix::locale::locale_set_language("en");
-    struct tm t {};
-    t.tm_wday = 1;
-    CHECK(weekday_initial(helix::locale::format_localized_weekday_abbr(&t)) == "M");
 }

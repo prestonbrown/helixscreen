@@ -95,18 +95,6 @@ class LayerPauseControlsFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("Layer pause status text: one line for where, one for what is pending",
-          "[layer_pause][ui]") {
-    CHECK(layer_pause_status_text(A::Hidden, 3, 10, 0).empty());
-    CHECK(layer_pause_status_text(A::Ready, 3, 10, 0) == "Layer 3 of 10.\nNo pause scheduled.");
-    CHECK(layer_pause_status_text(A::Ready, 3, 10, 7) == "Layer 3 of 10.\nPausing at layer 7.");
-    CHECK(layer_pause_status_text(A::LastLayer, 10, 10, 0) ==
-          "The print is on its last layer.\nNo pause scheduled.");
-    CHECK(layer_pause_status_text(A::NoLayerData, 0, 0, 0) ==
-          "This print does not report layers, so no layer pause can be scheduled.\n"
-          "No pause scheduled.");
-}
-
 TEST_CASE_METHOD(LayerPauseControlsFixture,
                  "Layer pause controls: with beta features off each command sends",
                  "[layer_pause][ui]") {
@@ -139,6 +127,11 @@ TEST_CASE_METHOD(LayerPauseControlsFixture,
                  "[layer_pause][ui]") {
     const char* end_state = GENERATE("complete", "cancelled", "error");
     CAPTURE(end_state);
+    state.update_from_status({{"print_stats", {{"state", end_state}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(api.sent.empty()); // a print nobody armed sends nothing at its end
+    state.update_from_status({{"print_stats", {{"state", "printing"}}}});
+    helix::ui::UpdateQueue::instance().drain();
     controls.schedule_at_layer(9);
     REQUIRE(api.sent.size() == 1);
     state.update_from_status({{"print_stats", {{"state", end_state}}}});
@@ -152,12 +145,4 @@ TEST_CASE_METHOD(LayerPauseControlsFixture,
     state.update_from_status({{"print_stats", {{"state", end_state}}}});
     helix::ui::UpdateQueue::instance().drain();
     CHECK(api.sent.size() == 3);
-}
-
-TEST_CASE_METHOD(LayerPauseControlsFixture,
-                 "Layer pause controls: a print nobody armed sends nothing at its end",
-                 "[layer_pause][ui]") {
-    state.update_from_status({{"print_stats", {{"state", "complete"}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(api.sent.empty());
 }

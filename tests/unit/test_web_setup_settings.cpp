@@ -449,16 +449,6 @@ TEST_CASE("web settings: GET offers what the page shows, translated, hidden rows
     CHECK(fx.keys() == std::vector<std::string>{"/t", "/r", "/c", "/b"});
 }
 
-TEST_CASE("web settings: a valid POST runs every action in order and answers them read back",
-          "[web_setup][web_settings]") {
-    FakeEndpoint fx;
-    int status = 0;
-    json j = fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":35,"/t":true,"/c":2}})", status);
-    REQUIRE(status == 200);
-    CHECK(g_order == std::vector<std::string>{"/r", "/t", "/c"});
-    CHECK(j["values"] == json{{"/r", 35}, {"/t", true}, {"/c", 2}});
-}
-
 TEST_CASE("web settings: one bad value refuses the whole POST", "[web_setup][web_settings]") {
     FakeEndpoint fx;
     fx.exprs["(kind ne 2)"] = 1;
@@ -492,7 +482,7 @@ TEST_CASE("web settings: one bad value refuses the whole POST", "[web_setup][web
     CHECK_FALSE(fx.endpoint.can_revert());
 }
 
-TEST_CASE("web settings: revert puts back what the last POST replaced, once",
+TEST_CASE("web settings: a POST runs every action in order, and revert puts back the last one once",
           "[web_setup][web_settings]") {
     FakeEndpoint fx;
     int status = 0;
@@ -501,11 +491,14 @@ TEST_CASE("web settings: revert puts back what the last POST replaced, once",
 
     fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":35}})", status);
     REQUIRE(status == 200);
-    fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":40,"/t":true,"/c":0}})", status);
+    g_order.clear();
+    json j = fx.call(SetupRoute::ApplySettings, R"({"values":{"/r":40,"/t":true,"/c":0}})", status);
     REQUIRE(status == 200);
+    CHECK(g_order == std::vector<std::string>{"/r", "/t", "/c"});
+    CHECK(j["values"] == json{{"/r", 40}, {"/t", true}, {"/c", 0}});
     REQUIRE(fx.endpoint.can_revert());
 
-    json j = fx.call(SetupRoute::RevertSettings, "", status);
+    j = fx.call(SetupRoute::RevertSettings, "", status);
     REQUIRE(status == 200);
     CHECK(g_subjects["r_subj"] == 35); // one deep: the second POST's replaced values
     CHECK(g_subjects["t_subj"] == 0);

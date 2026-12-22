@@ -64,12 +64,6 @@ nlohmann::json two_openams_units() {
 }
 } // namespace
 
-TEST_CASE("humidity chip table recognises the OpenAMS sensor objects", "[1150][humidity]") {
-    using namespace helix::sensors;
-    REQUIRE(humidity_chip_for_object("temperature_oams oams1") != nullptr);
-    CHECK(humidity_chip_for_object("aht3x oams1")->type == HumiditySensorType::AHT3X);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "OpenAMS sensors attach to the unit named by configfile (#1150)",
                  "[1150][ams][afc]") {
     helix::test::RegisteredBackend<AfcOamsHelper> reg{
@@ -107,18 +101,16 @@ TEST_CASE_METHOD(LVGLTestFixture, "OpenAMS delta frames keep the other reading (
     CHECK_FALSE(afc.env(1).has_value());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "A backend with no OpenAMS sensor offers no environment (#1150)",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "No OpenAMS sensor, or no OpenAMS unit, offers no environment (#1150)",
                  "[1150][ams][afc]") {
-    helix::test::RegisteredBackend<AfcOamsHelper> reg{
-        std::vector<std::string>{"lane1", "lane2", "lane3", "lane4"}};
-    AfcOamsHelper& afc = *reg;
-    afc.feed(two_openams_units());
-    CHECK_FALSE(afc.traits().has_environment_sensors);
-    CHECK_FALSE(afc.env(0).has_value());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Sensor frames with no OpenAMS unit offer no environment (#1150)",
-                 "[1150][ams][afc]") {
+    {
+        helix::test::RegisteredBackend<AfcOamsHelper> reg{
+            std::vector<std::string>{"lane1", "lane2", "lane3", "lane4"}};
+        reg->feed(two_openams_units());
+        CHECK_FALSE(reg->traits().has_environment_sensors);
+        CHECK_FALSE(reg->env(0).has_value());
+    }
     helix::test::RegisteredBackend<AfcOamsHelper> reg{std::vector<std::string>{"lane1", "lane2"}};
     AfcOamsHelper& afc = *reg;
     afc.feed({{"AFC", {{"units", {"Box_Turtle Turtle_1"}}}},

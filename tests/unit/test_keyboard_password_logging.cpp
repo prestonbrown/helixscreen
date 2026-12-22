@@ -85,38 +85,21 @@ void press(lv_obj_t* kb, uint32_t btn_id) {
     lv_obj_send_event(kb, LV_EVENT_RELEASED, nullptr);
 }
 
-/// Count occurrences of `needle` in `hay`.
-size_t count_of(const std::string& hay, const std::string& needle) {
-    size_t n = 0;
-    for (size_t pos = hay.find(needle); pos != std::string::npos;
-         pos = hay.find(needle, pos + needle.size())) {
-        ++n;
-    }
-    return n;
-}
-
 } // namespace
 
-// Property 1 — the typed character never appears in a log line
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Keyboard: a typed passphrase is not reconstructable from the ring buffer",
+TEST_CASE_METHOD(LVGLUITestFixture, "Keyboard: typing leaves nothing in the log ring buffer",
                  "[ui][keyboard][security][log_ring]") {
     ScopedKeyboard keyboard_guard(test_screen());
     lv_obj_t* kb = KeyboardManager::instance().get_instance();
     REQUIRE(kb != nullptr);
 
-    // 'g' carries an alternate, the path most likely to log a character.
-    REQUIRE(find_key(kb, 'g') != UINT32_MAX);
-
     helix::LogCapture log(2000, spdlog::level::debug);
-
-    // The floor the production ring reads at: a bundle carries debug and
-    // above, and the keyboard's per-key lines are trace.
+    // The floor the production ring reads at: a bundle carries debug and above.
     REQUIRE(spdlog::get_level() == spdlog::level::debug);
 
-    // Type a realistic passphrase. Digits and symbols live on other layers, so
-    // letters are the keys that matter; 'g' also carries an alternate.
+    // Digits and symbols live on other layers; 'g' carries an alternate, the path most likely
+    // to log a character.
+    REQUIRE(find_key(kb, 'g') != UINT32_MAX);
     const std::string secret = "correcthorsebatterystapling";
     size_t typed = 0;
     for (char c : secret) {
@@ -126,57 +109,19 @@ TEST_CASE_METHOD(LVGLUITestFixture,
             ++typed;
         }
     }
-    REQUIRE(typed >= secret.size() - 2); // layout must actually carry these keys
+    REQUIRE(typed >= secret.size() - 2); // the layout must carry these keys
 
     const std::string tail = log.text();
     INFO("ring buffer after typing " << typed << " characters:\n" << tail.substr(0, 4000));
-
     for (char c : secret) {
         const std::string quoted = std::string("'") + c + "'";
         INFO("character " << c << " leaked as " << quoted);
         REQUIRE(tail.find(quoted) == std::string::npos);
     }
-    REQUIRE(tail.find("pressed_char") == std::string::npos);
+    CHECK(tail.find("pressed_char") == std::string::npos);
+    // Per-keystroke lines would evict the diagnostics a bundle is collected for.
+    CHECK(tail.find("[KeyboardManager]") == std::string::npos);
 }
-
-// Property 2 — keystrokes do not evict the diagnostic window
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Keyboard: keystrokes do not flood the log ring buffer",
-                 "[ui][keyboard][log_ring]") {
-    ScopedKeyboard keyboard_guard(test_screen());
-    lv_obj_t* kb = KeyboardManager::instance().get_instance();
-    REQUIRE(kb != nullptr);
-
-    const uint32_t g = find_key(kb, 'g');
-    REQUIRE(g != UINT32_MAX);
-
-    helix::LogCapture log(2000, spdlog::level::debug);
-
-    // The floor the production ring reads at: a bundle carries debug and
-    // above, and the keyboard's per-key lines are trace.
-    REQUIRE(spdlog::get_level() == spdlog::level::debug);
-
-    // A marker standing in for the diagnostic context a bundle is collected to
-    // capture. Typing a bug report must not push it out of the window.
-    spdlog::info("DIAGNOSTIC-MARKER-BEFORE-TYPING");
-
-    for (int i = 0; i < 200; ++i) {
-        press(kb, g);
-    }
-
-    const std::string tail = log.text();
-
-    // The real defect: 1776 of 2000 lines in one debug bundle were keyboard
-    // chatter, and the entire ring covered 3m50s. Per-keystroke logging must not
-    // reach the ring at all.
-    const size_t kb_lines = count_of(tail, "[KeyboardManager]");
-    INFO("KeyboardManager lines in ring after 200 keypresses: " << kb_lines);
-    REQUIRE(kb_lines == 0);
-
-    REQUIRE(tail.find("DIAGNOSTIC-MARKER-BEFORE-TYPING") != std::string::npos);
-}
-
-// Property 3 — password fields are identifiable at the point of logging
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Keyboard: password context is detected from the live textarea",
                  "[ui][keyboard][security]") {

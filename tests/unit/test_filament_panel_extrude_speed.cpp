@@ -120,35 +120,29 @@ void type_and_confirm(SpeedHarness& s, std::initializer_list<const char*> keys) 
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: the speed dropdown sets the extrude speed",
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Filament panel: extrude and retract move at the speed the dropdown set",
                  "[filament][extrude_speed]") {
+    const bool retract = GENERATE(false, true);
+    CAPTURE(retract);
     SpeedHarness s(*this);
     CHECK(s.shown() == "5 mm/s");
-    s.choose(5); // SettingsManager::kExtrudeSpeedPresets[5]
-    CHECK(sm().get_extrude_speed() == 10);
-    CHECK(s.shown() == "10 mm/s");
+    s.choose(7); // SettingsManager::kExtrudeSpeedPresets[7]
+    CHECK(sm().get_extrude_speed() == 20);
+    CHECK(s.shown() == "20 mm/s");
+
+    s.h.client.clear_gcode_script_history();
+    if (retract)
+        TA::handle_retract_button(*s.h.panel);
+    else
+        TA::handle_extrude_button(*s.h.panel);
+    s.settle();
+    CHECK(s.sent(retract ? "G1 E-10 F1200" : "G1 E10 F1200"));
 
     // Machine Limits may set a speed that is not a preset.
     sm().set_extrude_speed(7);
     s.settle();
     CHECK(s.shown() == "7 mm/s");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: extrude and retract move at the chosen speed",
-                 "[filament][extrude_speed]") {
-    SpeedHarness s(*this);
-    s.choose(7); // 20 mm/s
-    s.h.client.clear_gcode_script_history();
-    SECTION("extrude") {
-        TA::handle_extrude_button(*s.h.panel);
-        s.settle();
-        CHECK(s.sent("G1 E10 F1200"));
-    }
-    SECTION("retract") {
-        TA::handle_retract_button(*s.h.panel);
-        s.settle();
-        CHECK(s.sent("G1 E-10 F1200"));
-    }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

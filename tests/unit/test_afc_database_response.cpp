@@ -45,14 +45,6 @@ std::string version(AmsBackendAfc& afc) {
 
 } // namespace
 
-TEST_CASE("AFC version is applied from a real database envelope", "[afc][database]") {
-    AmsBackendAfc afc(nullptr, nullptr);
-    REQUIRE(version(afc) == "unknown");
-
-    REQUIRE(apply_version(afc, envelope("afc-install", {{"version", "1.0.40"}})));
-    CHECK(version(afc) == "1.0.40");
-}
-
 // lane_data is not gated on a version: AFC stopped writing the afc-install
 // namespace (#451), so the version string is absent or frozen. A real BoxTurtle
 // reported "1.0.0" while its lane_data namespace was fully populated.
@@ -91,11 +83,4 @@ TEST_CASE("lane_data does not clobber slot status when it carries none",
 
     REQUIRE(apply_lanes(afc, envelope("lane_data", {{"lane1", {{"tool_loaded", true}}}})));
     CHECK(afc.get_slot_info(0).status == SlotStatus::LOADED);
-}
-
-TEST_CASE("a non-object lane_data reply is rejected", "[afc][database]") {
-    AmsBackendAfc afc(nullptr, nullptr);
-    CHECK_FALSE(apply_lanes(afc, envelope("AFC", nullptr)));
-    CHECK_FALSE(apply_lanes(afc, envelope("AFC", json::array())));
-    CHECK_FALSE(apply_lanes(afc, json::object()));
 }

@@ -15,15 +15,11 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 
-#include <spdlog/spdlog.h>
-
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
 using namespace helix;
 using json = nlohmann::json;
-
-// Test Fixture
 
 class PrintActiveTestFixture : public LVGLTestFixture {
   public:
@@ -64,155 +60,50 @@ class PrintActiveTestFixture : public LVGLTestFixture {
     PrinterState state_;
 };
 
-// Test Cases
-
-TEST_CASE_METHOD(PrintActiveTestFixture, "PrintActive: initial state is 0",
+TEST_CASE_METHOD(PrintActiveTestFixture, "PrintActive follows the job through every print state",
                  "[core][printer_state][print_active]") {
-    // After init, print_active should be 0 (not printing)
     REQUIRE(get_print_active() == 0);
     REQUIRE(get_print_state_enum() == PrintJobState::STANDBY);
+    struct Row {
+        const char* state;
+        PrintJobState job;
+        int active;
+    };
+    const Row walk[] = {
+        {"printing", PrintJobState::PRINTING, 1},   {"paused", PrintJobState::PAUSED, 1},
+        {"printing", PrintJobState::PRINTING, 1},   {"complete", PrintJobState::COMPLETE, 0},
+        {"standby", PrintJobState::STANDBY, 0},     {"printing", PrintJobState::PRINTING, 1},
+        {"cancelled", PrintJobState::CANCELLED, 0}, {"error", PrintJobState::ERROR, 0},
+    };
+    for (const Row& row : walk) {
+        INFO(row.state);
+        set_print_state(row.state);
+        CHECK(get_print_active() == row.active);
+        CHECK(get_print_state_enum() == row.job);
+    }
 }
 
-TEST_CASE_METHOD(PrintActiveTestFixture, "PrintActive: STANDBY -> print_active=0",
-                 "[core][printer_state][print_active]") {
-    set_print_state("standby");
-    REQUIRE(get_print_active() == 0);
-    REQUIRE(get_print_state_enum() == PrintJobState::STANDBY);
-}
-
-TEST_CASE_METHOD(PrintActiveTestFixture, "PrintActive: PRINTING -> print_active=1",
-                 "[core][printer_state][print_active]") {
-    set_print_state("printing");
-    REQUIRE(get_print_active() == 1);
-    REQUIRE(get_print_state_enum() == PrintJobState::PRINTING);
-}
-
-TEST_CASE_METHOD(PrintActiveTestFixture, "PrintActive: PAUSED -> print_active=1",
-                 "[core][printer_state][print_active]") {
-    set_print_state("paused");
-    REQUIRE(get_print_active() == 1);
-    REQUIRE(get_print_state_enum() == PrintJobState::PAUSED);
-}
-
-TEST_CASE_METHOD(PrintActiveTestFixture, "PrintActive: COMPLETE -> print_active=0",
-                 "[core][printer_state][print_active]") {
-    // First start printing
-    set_print_state("printing");
-    REQUIRE(get_print_active() == 1);
-
-    // Then complete
-    set_print_state("complete");
-    REQUIRE(get_print_active() == 0);
-    REQUIRE(get_print_state_enum() == PrintJobState::COMPLETE);
-}
-
-TEST_CASE_METHOD(PrintActiveTestFixture, "PrintActive: CANCELLED -> print_active=0",
-                 "[core][printer_state][print_active]") {
-    // First start printing
-    set_print_state("printing");
-    REQUIRE(get_print_active() == 1);
-
-    // Then cancel
-    set_print_state("cancelled");
-    REQUIRE(get_print_active() == 0);
-    REQUIRE(get_print_state_enum() == PrintJobState::CANCELLED);
-}
-
-TEST_CASE_METHOD(PrintActiveTestFixture, "PrintActive: ERROR -> print_active=0",
-                 "[core][printer_state][print_active]") {
-    set_print_state("error");
-    REQUIRE(get_print_active() == 0);
-    REQUIRE(get_print_state_enum() == PrintJobState::ERROR);
-}
-
-TEST_CASE_METHOD(PrintActiveTestFixture, "PrintActive: PRINTING -> PAUSED -> print_active stays 1",
-                 "[core][printer_state][print_active]") {
-    // Start printing
-    set_print_state("printing");
-    REQUIRE(get_print_active() == 1);
-
-    // Pause
-    set_print_state("paused");
-    REQUIRE(get_print_active() == 1); // Still active!
-
-    // Resume
-    set_print_state("printing");
-    REQUIRE(get_print_active() == 1);
-}
-
-TEST_CASE_METHOD(PrintActiveTestFixture, "PrintActive: full lifecycle test",
-                 "[core][printer_state][print_active]") {
-    // Start: standby
-    set_print_state("standby");
-    REQUIRE(get_print_active() == 0);
-
-    // Print starts
-    set_print_state("printing");
-    REQUIRE(get_print_active() == 1);
-
-    // Pause
-    set_print_state("paused");
-    REQUIRE(get_print_active() == 1);
-
-    // Resume
-    set_print_state("printing");
-    REQUIRE(get_print_active() == 1);
-
-    // Complete
-    set_print_state("complete");
-    REQUIRE(get_print_active() == 0);
-
-    // Back to standby
-    set_print_state("standby");
-    REQUIRE(get_print_active() == 0);
-}
-
-// Pure predicate: PrinterPrintState::status_indicates_active_print
-//
-// This is the exact decision used by BOTH the print_active subject update and
-// the discovery-time idle gate in Application::on_discovery_complete. The gate
-// must consult the just-arrived status (the subject is stale at that point),
-// so this predicate is what blocks a reconfig wizard from launching over a live
-// print on a fresh connection. These cases lock that behavior down.
-
-TEST_CASE("status_indicates_active_print: printing -> true",
+// The discovery-time idle gate in Application::on_discovery_complete asks this of
+// the just-arrived status (the subject is stale there), so a reconfig wizard never
+// launches over a live print.
+TEST_CASE("status_indicates_active_print is true only while printing or paused",
           "[core][printer_state][print_active][print_state]") {
-    json status = {{"print_stats", {{"state", "printing"}}}};
-    REQUIRE(PrinterPrintState::status_indicates_active_print(status) == true);
-}
-
-TEST_CASE("status_indicates_active_print: paused -> true",
-          "[core][printer_state][print_active][print_state]") {
-    json status = {{"print_stats", {{"state", "paused"}}}};
-    REQUIRE(PrinterPrintState::status_indicates_active_print(status) == true);
-}
-
-TEST_CASE("status_indicates_active_print: standby -> false",
-          "[core][printer_state][print_active][print_state]") {
-    json status = {{"print_stats", {{"state", "standby"}}}};
-    REQUIRE(PrinterPrintState::status_indicates_active_print(status) == false);
-}
-
-TEST_CASE("status_indicates_active_print: complete -> false",
-          "[core][printer_state][print_active][print_state]") {
-    json status = {{"print_stats", {{"state", "complete"}}}};
-    REQUIRE(PrinterPrintState::status_indicates_active_print(status) == false);
-}
-
-TEST_CASE("status_indicates_active_print: cancelled -> false",
-          "[core][printer_state][print_active][print_state]") {
-    json status = {{"print_stats", {{"state", "cancelled"}}}};
-    REQUIRE(PrinterPrintState::status_indicates_active_print(status) == false);
-}
-
-TEST_CASE("status_indicates_active_print: missing print_stats -> false",
-          "[core][printer_state][print_active][print_state]") {
-    json status = json::object();
-    REQUIRE(PrinterPrintState::status_indicates_active_print(status) == false);
-}
-
-TEST_CASE("status_indicates_active_print: print_stats without state -> false",
-          "[core][printer_state][print_active][print_state]") {
-    json status = {{"print_stats", json::object()}};
-    REQUIRE(PrinterPrintState::status_indicates_active_print(status) == false);
+    struct Row {
+        const char* status;
+        bool active;
+    };
+    const Row rows[] = {
+        {R"({"print_stats": {"state": "printing"}})", true},
+        {R"({"print_stats": {"state": "paused"}})", true},
+        {R"({"print_stats": {"state": "standby"}})", false},
+        {R"({"print_stats": {"state": "complete"}})", false},
+        {R"({"print_stats": {"state": "cancelled"}})", false},
+        {R"({})", false},
+        {R"({"print_stats": {}})", false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.status);
+        CHECK(PrinterPrintState::status_indicates_active_print(json::parse(row.status)) ==
+              row.active);
+    }
 }

@@ -13,6 +13,8 @@
 #include "pre_print_preferences.h"
 #include "printer_discovery.h"
 
+#include <map>
+
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
@@ -38,83 +40,50 @@ nlohmann::json prefs_frame(const nlohmann::json& fields) {
 
 } // namespace
 
-TEST_CASE("pre-print preferences: a self-storing firmware is detected by its store",
+TEST_CASE("pre-print preferences: only a printer reporting the store has a provider",
           "[preprint][preferences]") {
-    PrinterDiscovery u1 = hardware_with_objects({"print_task_config", "machine_state_manager"});
-    REQUIRE(helix::preprint_prefs::firmware_persists_options(u1));
-    REQUIRE(helix::preprint_prefs::provider_name(u1) == "Snapmaker U1");
-    REQUIRE(helix::preprint_prefs::required_status_objects(u1) ==
-            std::vector<std::string>{"print_task_config"});
-}
+    const PrinterDiscovery u1 =
+        hardware_with_objects({"print_task_config", "machine_state_manager"});
+    CHECK(preprint_prefs::firmware_persists_options(u1));
+    CHECK(preprint_prefs::provider_name(u1) == "Snapmaker U1");
+    CHECK(preprint_prefs::required_status_objects(u1) ==
+          std::vector<std::string>{"print_task_config"});
 
-TEST_CASE("pre-print preferences: a printer without the store has no provider",
-          "[preprint][preferences]") {
-    PrinterDiscovery plain = hardware_with_objects({"bed_mesh", "quad_gantry_level"});
-    REQUIRE_FALSE(helix::preprint_prefs::firmware_persists_options(plain));
-    REQUIRE(helix::preprint_prefs::provider_name(plain).empty());
-    REQUIRE(helix::preprint_prefs::required_status_objects(plain).empty());
-    REQUIRE(helix::preprint_prefs::read_persisted_defaults(
-                plain, prefs_frame({{"auto_bed_leveling", true}}))
-                .empty());
-}
-
-TEST_CASE("pre-print preferences: an unreported objects list refutes nothing",
-          "[preprint][preferences]") {
-    // parse_objects() has not run, so the hardware lists are not merely empty -
-    // they are unknown. Concluding "no store" here would make every printer
-    // look like it persists nothing until discovery completes.
-    PrinterDiscovery undiscovered;
+    // Before parse_objects() the object lists are unknown, not empty.
+    const PrinterDiscovery undiscovered;
     REQUIRE_FALSE(undiscovered.objects_reported());
-    REQUIRE_FALSE(helix::preprint_prefs::firmware_persists_options(undiscovered));
-    REQUIRE(helix::preprint_prefs::read_persisted_defaults(
-                undiscovered, prefs_frame({{"auto_bed_leveling", true}}))
+    for (const auto& hw :
+         {hardware_with_objects({"bed_mesh", "quad_gantry_level"}), undiscovered}) {
+        CHECK_FALSE(preprint_prefs::firmware_persists_options(hw));
+        CHECK(preprint_prefs::provider_name(hw).empty());
+        CHECK(preprint_prefs::required_status_objects(hw).empty());
+        CHECK(
+            preprint_prefs::read_persisted_defaults(hw, prefs_frame({{"auto_bed_leveling", true}}))
                 .empty());
+    }
 }
 
 TEST_CASE("pre-print preferences: stored settings map onto option ids", "[preprint][preferences]") {
-    PrinterDiscovery u1 = hardware_with_objects({"print_task_config"});
-    auto got = helix::preprint_prefs::read_persisted_defaults(u1, prefs_frame({
-                                                                      {"auto_bed_leveling", true},
-                                                                      {"shaper_calibrate", true},
-                                                                      {"flow_calibrate", true},
-                                                                      {"time_lapse_camera", false},
-                                                                  }));
-    // The stored shaper setting has no option to seed: input shaping is not a
-    // pre-print step.
-    REQUIRE(got.size() == 3);
-    REQUIRE(got.count("shaper_calibrate") == 0);
-    REQUIRE(got.at("bed_mesh") == true);
-    REQUIRE(got.at("flow_calibrate") == true);
-    REQUIRE(got.at("u1_timelapse") == false);
-}
-
-TEST_CASE("pre-print preferences: a field the frame omits is left out, never reported off",
-          "[preprint][preferences]") {
-    // Moonraker sends deltas. A frame carrying only one setting says nothing
-    // about the others, and reporting them false would switch a user's stored
-    // preferences off on the next resynthesis.
-    PrinterDiscovery u1 = hardware_with_objects({"print_task_config"});
-    auto got =
-        helix::preprint_prefs::read_persisted_defaults(u1, prefs_frame({{"flow_calibrate", true}}));
-    REQUIRE(got.size() == 1);
-    REQUIRE(got.at("flow_calibrate") == true);
-    REQUIRE(got.count("bed_mesh") == 0);
-    REQUIRE(got.count("u1_timelapse") == 0);
-}
-
-TEST_CASE("pre-print preferences: integer and boolean spellings both read",
-          "[preprint][preferences]") {
-    PrinterDiscovery u1 = hardware_with_objects({"print_task_config"});
-    auto got = helix::preprint_prefs::read_persisted_defaults(
-        u1, prefs_frame({{"auto_bed_leveling", 1}, {"flow_calibrate", 0}}));
-    REQUIRE(got.at("bed_mesh") == true);
-    REQUIRE(got.at("flow_calibrate") == false);
-}
-
-TEST_CASE("pre-print preferences: a frame without the store yields nothing",
-          "[preprint][preferences]") {
-    PrinterDiscovery u1 = hardware_with_objects({"print_task_config"});
-    nlohmann::json unrelated = nlohmann::json::object();
-    unrelated["toolhead"] = {{"homed_axes", "xyz"}};
-    REQUIRE(helix::preprint_prefs::read_persisted_defaults(u1, unrelated).empty());
+    // Moonraker sends deltas: a field a frame omits is left out, never reported off.
+    // The stored shaper setting has no option to seed.
+    struct Row {
+        const char* frame;
+        std::map<std::string, bool> options;
+    };
+    const Row rows[] = {
+        {R"({"print_task_config": {"auto_bed_leveling": true, "shaper_calibrate": true,
+             "flow_calibrate": true, "time_lapse_camera": false}})",
+         {{"bed_mesh", true}, {"flow_calibrate", true}, {"u1_timelapse", false}}},
+        {R"({"print_task_config": {"flow_calibrate": true}})", {{"flow_calibrate", true}}},
+        {R"({"print_task_config": {"auto_bed_leveling": 1, "flow_calibrate": 0}})",
+         {{"bed_mesh", true}, {"flow_calibrate", false}}},
+        {R"({"toolhead": {"homed_axes": "xyz"}})", {}},
+    };
+    const PrinterDiscovery u1 = hardware_with_objects({"print_task_config"});
+    for (const Row& row : rows) {
+        INFO(row.frame);
+        const auto got =
+            preprint_prefs::read_persisted_defaults(u1, nlohmann::json::parse(row.frame));
+        CHECK(std::map<std::string, bool>(got.begin(), got.end()) == row.options);
+    }
 }

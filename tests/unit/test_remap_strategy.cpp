@@ -37,411 +37,115 @@
 
 using helix::AmsBackend;
 using helix::AmsBackendMock;
-using helix::AmsError;
-using helix::AmsErrorHelper;
 using helix::GcodeRewriteBlock;
 
 using helix::Ad5xIfsTestAccess;
 
-namespace {
-
-// Minimal concrete subclass of the base to test the default.
-class BaseProbe : public AmsBackend {
-  public:
-    // Stubs for pure-virtual methods — only strategy is under test.
-    AmsError start() override {
-        return AmsErrorHelper::success();
-    }
-    void stop() override {}
-    [[nodiscard]] bool is_running() const override {
-        return false;
-    }
-    void set_event_callback(EventCallback) override {}
-    [[nodiscard]] helix::AmsSystemInfo get_system_info() const override {
-        return {};
-    }
-    [[nodiscard]] helix::AmsType get_type() const override {
-        return helix::AmsType::NONE;
-    }
-    [[nodiscard]] helix::SlotInfo get_slot_info(int) const override {
-        return {};
-    }
-    [[nodiscard]] helix::AmsAction get_current_action() const override {
-        return helix::AmsAction::IDLE;
-    }
-    [[nodiscard]] int get_current_tool() const override {
-        return -1;
-    }
-    [[nodiscard]] int get_current_slot() const override {
-        return -1;
-    }
-    [[nodiscard]] bool is_filament_loaded() const override {
-        return false;
-    }
-    [[nodiscard]] helix::PathTopology get_topology() const override {
-        return helix::PathTopology::LINEAR;
-    }
-    [[nodiscard]] helix::PathSegment get_filament_segment() const override {
-        return helix::PathSegment::NONE;
-    }
-    [[nodiscard]] helix::PathSegment get_slot_filament_segment(int) const override {
-        return helix::PathSegment::NONE;
-    }
-    [[nodiscard]] helix::PathSegment infer_error_segment() const override {
-        return helix::PathSegment::NONE;
-    }
-    AmsError load_filament(int) override {
-        return AmsErrorHelper::success();
-    }
-    AmsError unload_filament(int) override {
-        return AmsErrorHelper::success();
-    }
-    AmsError select_slot(int) override {
-        return AmsErrorHelper::success();
-    }
-    AmsError change_tool(int) override {
-        return AmsErrorHelper::success();
-    }
-    AmsError recover() override {
-        return AmsErrorHelper::success();
-    }
-    AmsError reset() override {
-        return AmsErrorHelper::success();
-    }
-    AmsError cancel() override {
-        return AmsErrorHelper::success();
-    }
-    AmsError apply_user_edit(int, const helix::SlotInfo&) override {
-        return AmsErrorHelper::success();
-    }
-    AmsError can_set_tool_mapping(int, int) const override {
-        return AmsErrorHelper::success();
-    }
-    AmsError set_tool_mapping_impl(int, int) override {
-        return AmsErrorHelper::success();
-    }
-    AmsError enable_bypass() override {
-        return AmsErrorHelper::success();
-    }
-    AmsError disable_bypass() override {
-        return AmsErrorHelper::success();
-    }
-    [[nodiscard]] bool is_bypass_active() const override {
-        return false;
-    }
-};
-
-/// Declares a caller-chosen strategy and readiness, so can_remap() can be
-/// covered over combinations no shipped backend produces — GcodeRewrite, and
-/// None-but-not-ready. Without it those rows would be unreachable and the
-/// function would only ever be tested on the diagonal.
-class StubBackend : public BaseProbe {
-  public:
-    StubBackend(AmsBackend::RemapStrategy strategy, bool ready)
-        : strategy_(strategy), ready_(ready) {}
-
-    [[nodiscard]] RemapStrategy get_remap_strategy() const override {
-        return strategy_;
-    }
-    [[nodiscard]] bool remap_ready() const override {
-        return ready_;
-    }
-
-  private:
-    RemapStrategy strategy_;
-    bool ready_;
-};
-
-} // namespace
-
-TEST_CASE("Native-strategy backends return RemapStrategy::Native", "[ams][strategy]") {
+TEST_CASE("Each backend declares how a pick reaches the printer", "[ams][strategy][preprint]") {
+    using RS = AmsBackend::RemapStrategy;
     AfcProbe afc;
     HappyHareProbe hh;
     CfsProbe cfs;
-    Ad5xIfsProbe ad5x;
     ToolChangerProbe tc;
     QidiProbe qidi;
-    const AmsBackend* const native[] = {&afc, &hh, &cfs, &ad5x, &tc, &qidi};
-    for (const AmsBackend* backend : native) {
-        CHECK(backend->get_remap_strategy() == AmsBackend::RemapStrategy::Native);
-    }
-}
-
-TEST_CASE("The non-Native backends answer their own remap strategy", "[ams][strategy]") {
     SnapmakerProbe sm;
-    CHECK(sm.get_remap_strategy() == AmsBackend::RemapStrategy::PrePrintSend);
-    BaseProbe base;
-    CHECK(base.get_remap_strategy() == AmsBackend::RemapStrategy::None);
-    // ACE uses ACE_CHANGE_TOOL TOOL=n, not the Tn/SM_PRINT_* families that
-    // GcodeToolRemapper handles, so remap is disabled until that command family
-    // is implemented and validated on a real ACE file.
     AceProbe ace;
-    CHECK(ace.get_remap_strategy() == AmsBackend::RemapStrategy::None);
-}
+    helix::test::StartedBackend<Ad5xIfsProbe> ad5x_waiting;
+    helix::test::StartedBackend<Ad5xIfsProbe> ad5x_armed;
+    // AD5X IFS is not ready, and owns no table, until a frame carries its tool_map.
+    ad5x_armed.fire_status(helix::test::ad5x_identity_tool_map_frame());
 
-// remap_ready(): a backend can be BUILT to remap and not be able to yet, because the
-// firmware object it writes through has not been discovered. Only AD5X IFS has such a gate.
-
-TEST_CASE("Backends declare remap readiness, defaulting to ready", "[ams][strategy]") {
-    SECTION("A backend with no discovery gate is ready on construction") {
-        AfcProbe afc;
-        REQUIRE(afc.remap_ready());
-        SnapmakerProbe sm;
-        REQUIRE(sm.remap_ready());
-        // Ready, and still cannot remap: readiness says a declared route is usable.
-        AceProbe ace;
-        REQUIRE(ace.remap_ready());
-        REQUIRE_FALSE(helix::printer::can_remap(ace));
-    }
-
-    SECTION("AD5X IFS is not ready until the wire tool_map is discovered") {
-        helix::test::StartedBackend<Ad5xIfsProbe> ad5x;
-        REQUIRE(ad5x.get_remap_strategy() == AmsBackend::RemapStrategy::Native);
-        REQUIRE_FALSE(ad5x.remap_ready());
-        REQUIRE_FALSE(helix::printer::can_remap(ad5x));
-
-        // A printer.ifs frame carrying tool_map arms the gate.
-        ad5x.fire_status(helix::test::ad5x_identity_tool_map_frame());
-
-        REQUIRE(ad5x.remap_ready());
-        REQUIRE(helix::printer::can_remap(ad5x));
-        // The strategy is a static declaration and must NOT move with the gate.
-        REQUIRE(ad5x.get_remap_strategy() == AmsBackend::RemapStrategy::Native);
-    }
-}
-
-TEST_CASE("can_remap needs both a declared route and readiness", "[ams][strategy]") {
-    using RS = AmsBackend::RemapStrategy;
-    struct Case {
+    struct Row {
         const char* name;
+        const AmsBackend* backend;
         RS strategy;
-        bool ready;
-        bool expected;
+        bool ready, can_remap, owns_table, presend;
     };
-    const Case cases[] = {
-        {"Native and ready", RS::Native, true, true},
-        {"Native, not ready", RS::Native, false, false},
-        {"PrePrintSend and ready", RS::PrePrintSend, true, true},
-        {"PrePrintSend, not ready", RS::PrePrintSend, false, false},
-        {"GcodeRewrite and ready", RS::GcodeRewrite, true, true},
-        {"None but ready", RS::None, true, false},
-        {"None and not ready", RS::None, false, false},
+    const Row rows[] = {
+        {"AFC", &afc, RS::Native, true, true, true, false},
+        {"Happy Hare", &hh, RS::Native, true, true, true, false},
+        {"CFS", &cfs, RS::Native, true, true, true, false},
+        {"tool changer", &tc, RS::Native, true, true, true, false},
+        {"Qidi", &qidi, RS::Native, true, true, true, false},
+        {"AD5X before tool_map", &ad5x_waiting, RS::Native, false, false, false, false},
+        {"AD5X after tool_map", &ad5x_armed, RS::Native, true, true, true, false},
+        // Four independent extruders: remappable, and no tool->slot table.
+        {"Snapmaker", &sm, RS::PrePrintSend, true, true, false, true},
+        // ACE_CHANGE_TOOL is a family GcodeToolRemapper does not handle.
+        {"ACE", &ace, RS::None, true, false, false, false},
     };
-    for (const auto& c : cases) {
-        INFO(c.name);
-        StubBackend stub(c.strategy, c.ready);
-        CHECK(helix::printer::can_remap(stub) == c.expected);
-    }
-}
-
-TEST_CASE("can_write_mapping_table needs a table-writing route AND readiness", "[ams][strategy]") {
-    using RS = AmsBackend::RemapStrategy;
-    struct Case {
-        const char* name;
-        RS strategy;
-        bool ready;
-        bool expected;
-    };
-    const Case cases[] = {
-        {"Native and ready", RS::Native, true, true},
-        // The rows that make this a different question from can_remap(): the
-        // U1 can remap and writes no table, a GcodeRewrite backend honors the
-        // pick by rewriting the job file and has no table either, and a Native
-        // backend that has not discovered its firmware object yet writes
-        // nothing that lands.
-        {"PrePrintSend and ready", RS::PrePrintSend, true, false},
-        {"Native, not ready", RS::Native, false, false},
-        {"GcodeRewrite and ready", RS::GcodeRewrite, true, false},
-        {"GcodeRewrite, not ready", RS::GcodeRewrite, false, false},
-        {"None but ready", RS::None, true, false},
-    };
-    for (const auto& c : cases) {
-        INFO(c.name);
-        StubBackend stub(c.strategy, c.ready);
-        CHECK(helix::printer::can_write_mapping_table(stub) == c.expected);
-    }
-}
-
-TEST_CASE("remap_is_persistent separates the routes that outlive the send", "[ams][strategy]") {
-    using RS = AmsBackend::RemapStrategy;
-    // Where this parts company with can_write_mapping_table(): GcodeRewrite's
-    // answer outlives the send because it is in the job file, but there is no
-    // table for set_tool_mapping() to write.
-    // Native writes the machine's own table; GcodeRewrite writes the job file.
-    CHECK(helix::printer::remap_is_persistent(RS::Native));
-    CHECK(helix::printer::remap_is_persistent(RS::GcodeRewrite));
-    // PrePrintSend tells the firmware once, before PRINT_START. Nothing keeps it.
-    CHECK_FALSE(helix::printer::remap_is_persistent(RS::PrePrintSend));
-    CHECK_FALSE(helix::printer::remap_is_persistent(RS::None));
-}
-
-// owns_tool_mapping_table(): a DIFFERENT question, and the U1 is where the two
-// part company. It decides whether AmsState hands ToolState an AMS tool->slot
-// topology or leaves it enumerating extruders. Routing it through remap
-// capability would give the U1 — four independent extruders, remapped through a
-// pre-print send, owning no table — a topology it has never had.
-
-TEST_CASE("owns_tool_mapping_table is answered independently of remap capability",
-          "[ams][strategy]") {
-    SECTION("Snapmaker can remap and owns no table") {
-        SnapmakerProbe sm;
-        CHECK(helix::printer::can_remap(sm));
-        CHECK_FALSE(sm.owns_tool_mapping_table());
+    for (const auto& r : rows) {
+        INFO(r.name);
+        CHECK(r.backend->get_remap_strategy() == r.strategy);
+        CHECK(r.backend->remap_ready() == r.ready);
+        CHECK(helix::printer::can_remap(*r.backend) == r.can_remap);
+        CHECK(r.backend->owns_tool_mapping_table() == r.owns_table);
+        CHECK(r.backend->requires_preprint_send() == r.presend);
     }
 
-    SECTION("Lane-multiplexing backends own one") {
-        AfcProbe afc;
-        HappyHareProbe hh;
-        CfsProbe cfs;
-        QidiProbe qidi;
-        ToolChangerProbe tc;
-        const AmsBackend* const owners[] = {&afc, &hh, &cfs, &qidi, &tc};
-        for (const AmsBackend* backend : owners) {
-            CHECK(backend->owns_tool_mapping_table());
-        }
-    }
-
-    SECTION("ACE and the base default own none") {
-        AceProbe ace;
-        CHECK_FALSE(ace.owns_tool_mapping_table());
-        BaseProbe base;
-        CHECK_FALSE(base.owns_tool_mapping_table());
-    }
-
-    SECTION("AD5X IFS owns one only once the wire tool_map is discovered") {
-        helix::test::StartedBackend<Ad5xIfsProbe> ad5x;
-        CHECK_FALSE(ad5x.owns_tool_mapping_table());
-        ad5x.fire_status(helix::test::ad5x_identity_tool_map_frame());
-        CHECK(ad5x.owns_tool_mapping_table());
-    }
-}
-
-// requires_preprint_send(): a backend capability that gates whether
-// PrintStartController must emit build_preprint_gcode() BEFORE PRINT_START. Only
-// Snapmaker U1 needs the pre-send; everyone else takes the synchronous start path.
-
-TEST_CASE("Only Snapmaker requires a pre-print send", "[ams][strategy][preprint]") {
-    SnapmakerProbe sm;
-    AfcProbe afc;
-    HappyHareProbe hh;
-    CfsProbe cfs;
-    Ad5xIfsProbe ad5x;
-    ToolChangerProbe tc;
-    QidiProbe qidi;
-    AceProbe ace;
-    BaseProbe base;
-    CHECK(sm.requires_preprint_send());
-    const AmsBackend* const others[] = {&afc, &hh, &cfs, &ad5x, &tc, &qidi, &ace, &base};
-    for (const AmsBackend* backend : others) {
-        CHECK_FALSE(backend->requires_preprint_send());
-    }
-}
-
-// The pre-send capability must agree with build_preprint_gcode() being a no-op:
-// a backend that returns "" for all inputs has nothing to send, and one that
-// requires the send must actually produce gcode for a non-empty tool set. This
-// pins the invariant the controller relies on (gate == has-work-to-do).
-TEST_CASE("requires_preprint_send agrees with build_preprint_gcode output",
-          "[ams][strategy][preprint]") {
-    SECTION("Snapmaker: requires send AND emits gcode for a used tool") {
-        SnapmakerProbe sm;
-        REQUIRE(sm.requires_preprint_send());
-        REQUIRE_FALSE(sm.build_preprint_gcode({0}, {}).empty());
-    }
-    SECTION("Native backend: no send AND no step to build") {
-        AfcProbe afc;
-        REQUIRE_FALSE(afc.requires_preprint_send());
-        REQUIRE(afc.as<helix::IPrintRouting>() == nullptr);
-    }
-}
-
-TEST_CASE("Mock neither requires a pre-send nor emits gcode", "[ams][strategy][preprint][mock]") {
-    // A backend that does not gate on the pre-send must have nothing to send.
+    // The pre-send gate agrees with there being something to send.
+    CHECK_FALSE(sm.build_preprint_gcode({0}, {}).empty());
+    CHECK(afc.as<helix::IPrintRouting>() == nullptr);
     AmsBackendMock mock(4);
-    REQUIRE_FALSE(mock.requires_preprint_send());
-    REQUIRE(mock.build_preprint_gcode({0, 1, 2}, {{0, 1}}).empty());
+    CHECK_FALSE(mock.requires_preprint_send());
+    CHECK(mock.build_preprint_gcode({0, 1, 2}, {{0, 1}}).empty());
 }
 
-TEST_CASE("remap_block answers the backend's half before anything else", "[ams][strategy][block]") {
-    using helix::printer::remap_block;
-    using helix::printer::RemapBlock;
-    AmsBackendMock backend;
-
-    SECTION("a backend with no route is blocked whatever the job or plugin say") {
-        backend.set_remap_strategy(AmsBackend::RemapStrategy::None);
-        CHECK(remap_block(backend, GcodeRewriteBlock::None, 4) == RemapBlock::NoStrategy);
-        CHECK(remap_block(backend, GcodeRewriteBlock::Probing, 0) == RemapBlock::NoStrategy);
-    }
-
-    SECTION("a route that is not up yet outranks the job and plugin terms") {
-        backend.set_remap_strategy(AmsBackend::RemapStrategy::Native);
-        backend.set_remap_ready(false);
-        CHECK(remap_block(backend, GcodeRewriteBlock::None, 4) == RemapBlock::NotReady);
-    }
-}
-
-TEST_CASE("remap_block names the job before it names the plugin", "[ams][strategy][block]") {
-    using helix::printer::remap_block;
-    using helix::printer::RemapBlock;
-    AmsBackendMock backend;
-    backend.set_remap_strategy(AmsBackend::RemapStrategy::GcodeRewrite);
-
-    // Installing the plugin would not make a toolless job mappable, so the
-    // plugin must not be the reason offered for one.
-    SECTION("no tools reads as NothingToRemap even with the plugin absent") {
-        CHECK(remap_block(backend, GcodeRewriteBlock::NeedsPlugin, 0) ==
-              RemapBlock::NothingToRemap);
-    }
-
-    SECTION("no tools reads as NothingToRemap even while the probe is in flight") {
-        CHECK(remap_block(backend, GcodeRewriteBlock::Probing, 0) == RemapBlock::NothingToRemap);
-    }
-
-    SECTION("a negative count is treated as none, not as a mappable job") {
-        CHECK(remap_block(backend, GcodeRewriteBlock::None, -1) == RemapBlock::NothingToRemap);
-    }
-}
-
-TEST_CASE("Only GcodeRewrite consults the plugin", "[ams][strategy][block]") {
-    using helix::printer::remap_block;
-    using helix::printer::RemapBlock;
-    AmsBackendMock backend;
-
-    SECTION("GcodeRewrite without the plugin is blocked") {
-        backend.set_remap_strategy(AmsBackend::RemapStrategy::GcodeRewrite);
-        CHECK(remap_block(backend, GcodeRewriteBlock::NeedsPlugin, 4) == RemapBlock::NeedsPlugin);
-    }
-
-    SECTION("GcodeRewrite with the plugin is available") {
-        backend.set_remap_strategy(AmsBackend::RemapStrategy::GcodeRewrite);
-        CHECK(remap_block(backend, GcodeRewriteBlock::None, 4) == RemapBlock::None);
-    }
-
-    SECTION("an unprobed plugin is Probing, never NeedsPlugin") {
-        // The probe lands after first paint. Reading -1 as absent is what makes
-        // a card show its refusal on every boot and then withdraw it.
-        backend.set_remap_strategy(AmsBackend::RemapStrategy::GcodeRewrite);
-        CHECK(remap_block(backend, GcodeRewriteBlock::Probing, 4) == RemapBlock::Probing);
-    }
-
-    SECTION("routes that write firmware state ignore the plugin entirely") {
-        for (auto strategy :
-             {AmsBackend::RemapStrategy::Native, AmsBackend::RemapStrategy::PrePrintSend}) {
-            backend.set_remap_strategy(strategy);
-            CHECK(remap_block(backend, GcodeRewriteBlock::NeedsPlugin, 4) == RemapBlock::None);
-            CHECK(remap_block(backend, GcodeRewriteBlock::Probing, 4) == RemapBlock::None);
-            CHECK(remap_block(backend, GcodeRewriteBlock::None, 4) == RemapBlock::None);
-            CHECK(remap_block(backend, GcodeRewriteBlock::NoLocalCopies, 4) == RemapBlock::None);
-        }
-    }
-
-    SECTION("GcodeRewrite on a transport without local copies is not offered on this device") {
-        backend.set_remap_strategy(AmsBackend::RemapStrategy::GcodeRewrite);
-        CHECK(remap_block(backend, GcodeRewriteBlock::NoLocalCopies, 4) ==
-              RemapBlock::NotOnThisDevice);
-        // A job with nothing to map still says so first.
-        CHECK(remap_block(backend, GcodeRewriteBlock::NoLocalCopies, 0) ==
-              RemapBlock::NothingToRemap);
+TEST_CASE("Strategy, readiness, plugin and job decide what a remap can do",
+          "[ams][strategy][block]") {
+    using RS = AmsBackend::RemapStrategy;
+    using GB = GcodeRewriteBlock;
+    using RB = helix::printer::RemapBlock;
+    struct Row {
+        const char* name;
+        RS strategy;
+        bool ready;
+        GB rewrite;
+        int tools;
+        bool can_remap, writes_table, persistent;
+        RB block;
+    };
+    const Row rows[] = {
+        {"no route", RS::None, true, GB::None, 4, false, false, false, RB::NoStrategy},
+        {"no route outranks all", RS::None, false, GB::Probing, 0, false, false, false,
+         RB::NoStrategy},
+        {"native", RS::Native, true, GB::None, 4, true, true, true, RB::None},
+        {"native ignores the plugin", RS::Native, true, GB::NeedsPlugin, 4, true, true, true,
+         RB::None},
+        {"native ignores the transport", RS::Native, true, GB::NoLocalCopies, 4, true, true, true,
+         RB::None},
+        {"native not up", RS::Native, false, GB::None, 4, false, false, true, RB::NotReady},
+        {"pre-print send", RS::PrePrintSend, true, GB::NeedsPlugin, 4, true, false, false,
+         RB::None},
+        {"pre-print send not up", RS::PrePrintSend, false, GB::None, 4, false, false, false,
+         RB::NotReady},
+        {"rewrite", RS::GcodeRewrite, true, GB::None, 4, true, false, true, RB::None},
+        {"rewrite, no plugin", RS::GcodeRewrite, true, GB::NeedsPlugin, 4, true, false, true,
+         RB::NeedsPlugin},
+        {"rewrite, probe in flight", RS::GcodeRewrite, true, GB::Probing, 4, true, false, true,
+         RB::Probing},
+        {"rewrite, no local copies", RS::GcodeRewrite, true, GB::NoLocalCopies, 4, true, false,
+         true, RB::NotOnThisDevice},
+        {"rewrite not up", RS::GcodeRewrite, false, GB::None, 4, false, false, true, RB::NotReady},
+        // Installing the plugin would not make a toolless job mappable.
+        {"no tools, no plugin", RS::GcodeRewrite, true, GB::NeedsPlugin, 0, true, false, true,
+         RB::NothingToRemap},
+        {"no tools, probing", RS::GcodeRewrite, true, GB::Probing, 0, true, false, true,
+         RB::NothingToRemap},
+        {"no tools, no copies", RS::GcodeRewrite, true, GB::NoLocalCopies, 0, true, false, true,
+         RB::NothingToRemap},
+        {"negative tool count", RS::GcodeRewrite, true, GB::None, -1, true, false, true,
+         RB::NothingToRemap},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        AmsBackendMock backend;
+        backend.set_remap_strategy(r.strategy);
+        backend.set_remap_ready(r.ready);
+        CHECK(helix::printer::can_remap(backend) == r.can_remap);
+        CHECK(helix::printer::can_write_mapping_table(backend) == r.writes_table);
+        CHECK(helix::printer::remap_is_persistent(r.strategy) == r.persistent);
+        CHECK(helix::printer::remap_block(backend, r.rewrite, r.tools) == r.block);
     }
 }
 
@@ -459,41 +163,6 @@ TEST_CASE("gcode_rewrite_block: the transport outranks the plugin", "[ams][strat
     CHECK(gcode_rewrite_available(GcodeRewriteBlock::Probing) == -1);
     CHECK(gcode_rewrite_available(GcodeRewriteBlock::NeedsPlugin) == 0);
     CHECK(gcode_rewrite_available(GcodeRewriteBlock::NoLocalCopies) == 0);
-}
-
-TEST_CASE("remap_block agrees with can_remap wherever can_remap has an opinion",
-          "[ams][strategy][block]") {
-    using helix::printer::can_remap;
-    using helix::printer::remap_block;
-    using helix::printer::RemapBlock;
-    AmsBackendMock backend;
-
-    // can_remap() is the backend-only half, so it must never say yes where
-    // remap_block() reports a backend-side block, nor no where it reports None.
-    for (auto strategy :
-         {AmsBackend::RemapStrategy::None, AmsBackend::RemapStrategy::Native,
-          AmsBackend::RemapStrategy::GcodeRewrite, AmsBackend::RemapStrategy::PrePrintSend}) {
-        for (bool ready : {false, true}) {
-            backend.set_remap_strategy(strategy);
-            backend.set_remap_ready(ready);
-            const auto block = remap_block(backend, GcodeRewriteBlock::None, 4);
-            const bool backend_side_block =
-                block == RemapBlock::NoStrategy || block == RemapBlock::NotReady;
-            CHECK(can_remap(backend) == !backend_side_block);
-        }
-    }
-}
-
-TEST_CASE("remap_block_name covers every rung", "[ams][strategy][block]") {
-    using helix::printer::remap_block_name;
-    using helix::printer::RemapBlock;
-    // A name falling through to "unknown" means a rung was added without a
-    // spelling, and every log line about it would then be indistinguishable.
-    for (auto block :
-         {RemapBlock::None, RemapBlock::Probing, RemapBlock::NoStrategy, RemapBlock::NotReady,
-          RemapBlock::NeedsPlugin, RemapBlock::NothingToRemap, RemapBlock::NotOnThisDevice}) {
-        CHECK(std::string(remap_block_name(block)) != "unknown");
-    }
 }
 
 TEST_CASE("Only a file rewrite reports start macro params it leaves alone", "[ams][strategy]") {

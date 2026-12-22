@@ -48,60 +48,28 @@ bool is_loopback(const sockaddr_u& addr) {
 
 TEST_CASE("TcpClient re-resolves the hostname for reconnect dials", "[libhv][reconnect][dns]") {
     hv::TcpClient client;
+    client.remote_host = "localhost";
+    client.remote_port = 7125;
+    // The stale address left over from open(): wrong IP, wrong port.
+    std::memset(&client.remote_addr, 0, sizeof(client.remote_addr));
+    client.remote_addr.sin.sin_family = AF_INET;
+    client.remote_addr.sin.sin_addr.s_addr = htonl(0x0a000001); // 10.0.0.1
+    client.remote_addr.sin.sin_port = htons(1);
 
-    SECTION("refresh_remote_addr resolves a hostname into remote_addr") {
-        client.remote_host = "localhost";
-        client.remote_port = 7125;
-        std::memset(&client.remote_addr, 0, sizeof(client.remote_addr));
+    REQUIRE(client.refresh_remote_addr());
+    CHECK(is_loopback(client.remote_addr));
+    CHECK(ntohs(client.remote_addr.sin.sin_port) == 7125);
 
-        REQUIRE(client.refresh_remote_addr());
-        CHECK(is_loopback(client.remote_addr));
-        CHECK(ntohs(client.remote_addr.sin.sin_port) == 7125);
-    }
+    // DNS is down or the record gone: keep dialing the last known address.
+    client.remote_host = "helix-nonexistent-host.invalid";
+    CHECK_FALSE(client.refresh_remote_addr());
+    CHECK(is_loopback(client.remote_addr));
+    CHECK(ntohs(client.remote_addr.sin.sin_port) == 7125);
 
-    SECTION("a hostname that changed IP replaces the stale address") {
-        client.remote_host = "localhost";
-        client.remote_port = 7125;
-        // Simulate the stale address left over from open(): wrong IP, wrong
-        // port. refresh_remote_addr() must overwrite it wholesale.
-        std::memset(&client.remote_addr, 0, sizeof(client.remote_addr));
-        client.remote_addr.sin.sin_family = AF_INET;
-        client.remote_addr.sin.sin_addr.s_addr = htonl(0x0a000001); // 10.0.0.1
-        client.remote_addr.sin.sin_port = htons(1);
-
-        REQUIRE(client.refresh_remote_addr());
-        CHECK(is_loopback(client.remote_addr));
-        CHECK(ntohs(client.remote_addr.sin.sin_port) == 7125);
-    }
-
-    SECTION("unresolvable hostname keeps the last known address") {
-        client.remote_host = "localhost";
-        client.remote_port = 7125;
-        REQUIRE(client.refresh_remote_addr());
-
-        // DNS is down / record gone mid-reconnect. The retry chain must keep
-        // dialing the last known address, not zero it out or kill the chain.
-        client.remote_host = "helix-nonexistent-host.invalid";
-        CHECK_FALSE(client.refresh_remote_addr());
-        CHECK(is_loopback(client.remote_addr));
-        CHECK(ntohs(client.remote_addr.sin.sin_port) == 7125);
-    }
-
-    SECTION("literal IP refreshes without DNS") {
-        client.remote_host = "127.0.0.1";
-        client.remote_port = 7125;
-        std::memset(&client.remote_addr, 0, sizeof(client.remote_addr));
-
-        REQUIRE(client.refresh_remote_addr());
-        CHECK(is_loopback(client.remote_addr));
-        CHECK(ntohs(client.remote_addr.sin.sin_port) == 7125);
-    }
-
-    SECTION("empty host is a no-op failure") {
-        client.remote_host = "";
-        client.remote_port = 7125;
-        std::memset(&client.remote_addr, 0, sizeof(client.remote_addr));
-        CHECK_FALSE(client.refresh_remote_addr());
-        CHECK(client.remote_addr.sin.sin_port == 0);
-    }
+    hv::TcpClient unnamed;
+    unnamed.remote_host = "";
+    unnamed.remote_port = 7125;
+    std::memset(&unnamed.remote_addr, 0, sizeof(unnamed.remote_addr));
+    CHECK_FALSE(unnamed.refresh_remote_addr());
+    CHECK(unnamed.remote_addr.sin.sin_port == 0);
 }

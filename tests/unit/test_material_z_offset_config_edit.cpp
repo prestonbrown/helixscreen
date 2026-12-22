@@ -125,6 +125,7 @@ TEST_CASE("material zoffset config edit: other sections are not touched", "[mate
                            "variable_offset_PETG: 0.6\n"
                            "#[gcode_macro _START_PRINT_VARS]\n"
                            "[gcode_macro _START_PRINT_VARS]\n"
+                           "variable_offset_probe: 0.123\n"
                            "variable_offset_PETG: 0.7\n"
                            "[gcode_macro _START_PRINT_VARS_NEW]\n"
                            "variable_offset_PETG: 0.8\n";
@@ -135,6 +136,7 @@ TEST_CASE("material zoffset config edit: other sections are not touched", "[mate
                                     "variable_offset_PETG: 0.6\n"
                                     "#[gcode_macro _START_PRINT_VARS]\n"
                                     "[gcode_macro _START_PRINT_VARS]\n"
+                                    "variable_offset_probe: 0.123\n"
                                     "variable_offset_PETG: 0.090\n"
                                     "[gcode_macro _START_PRINT_VARS_NEW]\n"
                                     "variable_offset_PETG: 0.8\n");
@@ -160,6 +162,11 @@ TEST_CASE("material zoffset config edit: refusals", "[material_zoffset]") {
     }
     SECTION("a material no option name can hold") {
         refusal("[gcode_macro _START_PRINT_VARS]\n", "PLA PRO");
+    }
+    SECTION("the macro's probe offset is not a material") {
+        const std::string in = "[gcode_macro _start_print_vars]\nvariable_offset_probe: 0.123\n";
+        refusal(in, "PROBE");
+        refusal(in, "probe");
     }
 }
 
@@ -196,16 +203,4 @@ TEST_CASE("material zoffset config edit: finding the file through includes", "[m
     CHECK_FALSE(mz::include_matches("k[!0-9].cfg", "k7.cfg"));
     CHECK(mz::include_matches("timelapse.cf[g]", "timelapse.cfg"));
     CHECK_FALSE(mz::include_matches("k[12.cfg", "k1.cfg")); // an unclosed class matches nothing
-}
-
-TEST_CASE("a material named after the macro's probe offset is refused, not written over it",
-          "[material_zoffset][config_edit]") {
-    const std::string in = "[gcode_macro _start_print_vars]\n"
-                           "variable_offset_probe: 0.123\n"
-                           "variable_offset_PETG: 0.02\n"
-                           "gcode:\n";
-    CHECK_FALSE(refusal(in, "PROBE").empty());
-    CHECK_FALSE(refusal(in, "probe").empty());
-    // PETG still edits, and the probe line is never touched.
-    CHECK(edited(in, "PETG", 80).find("variable_offset_probe: 0.123") != std::string::npos);
 }

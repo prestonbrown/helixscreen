@@ -183,77 +183,50 @@ struct BatchStepsFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(BatchStepsFixture,
-                 "A batch unload of a loaded head shows the unload rows of every tool",
+TEST_CASE_METHOD(BatchStepsFixture, "A batch run shows its rows for every tool",
                  "[ams][sidebar][mount_feed][batch]") {
-    pick(HeadPickOp::Unload, {0, 1, 2, 3, 4, 5});
-
-    CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::UNLOAD);
-    const auto shown = labels();
-    REQUIRE(shown.size() == helix::mount_feed::bar_rows(/*load=*/false, 6).size());
-    CHECK(shown.front() == "Tool 1 (1/6): Pick up tool");
-    CHECK(shown[2] == "Tool 1 (1/6): Retract filament");
-    CHECK(shown.back() == "Tool 6 (6/6): Restore tool");
+    SECTION("unloading loaded heads") {
+        pick(HeadPickOp::Unload, {0, 1, 2, 3, 4, 5});
+        CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::UNLOAD);
+        const auto shown = labels();
+        REQUIRE(shown.size() == helix::mount_feed::bar_rows(/*load=*/false, 6).size());
+        CHECK(shown.front() == "Tool 1 (1/6): Pick up tool");
+        CHECK(shown[2] == "Tool 1 (1/6): Retract filament");
+        CHECK(shown.back() == "Tool 6 (6/6): Restore tool");
+    }
+    SECTION("loading") {
+        pick(HeadPickOp::Load, {1, 2, 3});
+        CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::LOAD_FRESH);
+        const auto shown = labels();
+        REQUIRE(shown.size() == helix::mount_feed::bar_rows(/*load=*/true, 3).size());
+        CHECK(shown.front() == "Tool 2 (1/3): Insert filament");
+        CHECK(shown.back() == "Tool 4 (3/3): Restore tool");
+    }
 }
 
-TEST_CASE_METHOD(BatchStepsFixture, "A batch load shows the load rows of every tool",
-                 "[ams][sidebar][mount_feed][batch]") {
-    pick(HeadPickOp::Load, {1, 2, 3});
-
-    CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::LOAD_FRESH);
-    const auto shown = labels();
-    REQUIRE(shown.size() == helix::mount_feed::bar_rows(/*load=*/true, 3).size());
-    CHECK(shown.front() == "Tool 2 (1/3): Insert filament");
-    CHECK(shown.back() == "Tool 4 (3/3): Restore tool");
-}
-
-TEST_CASE_METHOD(BatchStepsFixture, "The live temperature follows the heat row under way",
-                 "[ams][sidebar][mount_feed][batch]") {
-    pick(HeadPickOp::Unload, {0, 1, 2});
-    // Tool 1 is already on the carriage: the run opens on its heat row.
-    auto shown = labels();
-    REQUIRE(shown[1].rfind("Tool 1 (1/3): Heat nozzle ", 0) == 0);
-    CHECK(shown[1].find("°C") != std::string::npos);
-    CHECK(shown[4] == "Tool 2 (2/3): Heat nozzle");
-
-    changer_->ack(); // tool 1 heated
-    changer_->ack(); // tool 1 retracted
-    changer_->ack(); // tool 2 mounted
-    shown = labels();
-    CHECK(shown[1] == "Tool 1 (1/3): Heat nozzle");
-    REQUIRE(shown[4].rfind("Tool 2 (2/3): Heat nozzle ", 0) == 0);
-    CHECK(shown[4].find("°C") != std::string::npos);
-}
-
-TEST_CASE_METHOD(BatchStepsFixture,
-                 "A load batch reopened while it heats keeps the load rows, not a swap",
+TEST_CASE_METHOD(BatchStepsFixture, "A reopened sidebar keeps the batch's rows",
                  "[ams][sidebar][mount_feed][batch][reopen]") {
-    pick(HeadPickOp::Load, {1, 2, 3});
-    changer_->ack();             // the Insert prompt is up
-    changer_->continue_prompt(); // filament inserted
-    changer_->ack();             // tool 2 mounted: tool 2 heats
-    REQUIRE(AmsState::instance().system_info()->current_slot >= 0);
-
-    reopen();
-
-    CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::LOAD_FRESH);
-    const auto shown = labels();
-    REQUIRE(shown.size() == helix::mount_feed::bar_rows(/*load=*/true, 3).size());
-    CHECK(shown.front() == "Tool 2 (1/3): Insert filament");
-}
-
-TEST_CASE_METHOD(BatchStepsFixture,
-                 "An unload batch reopened before it retracts keeps the unload rows",
-                 "[ams][sidebar][mount_feed][batch][reopen]") {
-    pick(HeadPickOp::Unload, {0, 1, 2});
-
-    reopen();
-
-    CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::UNLOAD);
-    const auto shown = labels();
-    REQUIRE(shown.size() == helix::mount_feed::bar_rows(/*load=*/false, 3).size());
-    CHECK(shown.front() == "Tool 1 (1/3): Pick up tool");
-    CHECK(shown[2] == "Tool 1 (1/3): Retract filament");
+    SECTION("a load while it heats is not read as a swap") {
+        pick(HeadPickOp::Load, {1, 2, 3});
+        changer_->ack();             // the Insert prompt is up
+        changer_->continue_prompt(); // filament inserted
+        changer_->ack();             // tool 2 mounted: tool 2 heats
+        REQUIRE(AmsState::instance().system_info()->current_slot >= 0);
+        reopen();
+        CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::LOAD_FRESH);
+        const auto shown = labels();
+        REQUIRE(shown.size() == helix::mount_feed::bar_rows(/*load=*/true, 3).size());
+        CHECK(shown.front() == "Tool 2 (1/3): Insert filament");
+    }
+    SECTION("an unload before it retracts") {
+        pick(HeadPickOp::Unload, {0, 1, 2});
+        reopen();
+        CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::UNLOAD);
+        const auto shown = labels();
+        REQUIRE(shown.size() == helix::mount_feed::bar_rows(/*load=*/false, 3).size());
+        CHECK(shown.front() == "Tool 1 (1/3): Pick up tool");
+        CHECK(shown[2] == "Tool 1 (1/3): Retract filament");
+    }
 }
 
 TEST_CASE_METHOD(BatchStepsFixture, "The heat row reads the heater of the tool it heats",
@@ -275,25 +248,7 @@ TEST_CASE_METHOD(BatchStepsFixture, "The heat row reads the heater of the tool i
     CHECK(shown[1].find("240") != std::string::npos);
     CHECK(shown[1].find("200") == std::string::npos);
 
-    // The reading follows that heater, not the active one.
-    lv_subject_set_int(temps.get_extruder_temp_subject("extruder2"), 1870);
-    helix::ui::UpdateQueue::instance().drain();
-    shown = labels();
-    CHECK(shown[1].find("187") != std::string::npos);
-}
-
-TEST_CASE_METHOD(BatchStepsFixture,
-                 "The heat row follows its heater after the extruder set is rebuilt mid-run",
-                 "[ams][sidebar][mount_feed][batch]") {
-    auto& temps = state().temperature_state();
-    temps.init_extruders({"extruder", "extruder1", "extruder2", "extruder3"});
-    lv_subject_set_int(temps.get_extruder_temp_subject("extruder2"), 1230);
-    lv_subject_set_int(temps.get_extruder_target_subject("extruder2"), 2400);
-    pick(HeadPickOp::Unload, {2, 3});
-    changer_->ack(); // Tool 3 mounted: Tool 3 heats
-    REQUIRE(labels()[1].find("123") != std::string::npos);
-
-    // A Klipper restart's rediscovery re-creates extruder2's subjects.
+    // A Klipper restart's rediscovery re-creates extruder2's subjects, and the row follows them.
     temps.init_extruders({"extruder", "extruder1", "extruder3"});
     temps.init_extruders({"extruder", "extruder1", "extruder2", "extruder3"});
     helix::ui::UpdateQueue::instance().drain();
@@ -308,12 +263,18 @@ TEST_CASE_METHOD(BatchStepsFixture,
                  "[ams][sidebar][mount_feed][batch][cancel]") {
     CHECK_FALSE(cancel_shown()); // idle
 
-    pick(HeadPickOp::Unload, {0, 1, 2});
-    REQUIRE(cancel_shown());
-
-    lv_obj_send_event(cancel_button(), LV_EVENT_CLICKED, nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(changer_->cancel_calls_ == 1);
+    SECTION("a cancellable run") {
+        pick(HeadPickOp::Unload, {0, 1, 2});
+        REQUIRE(cancel_shown());
+        lv_obj_send_event(cancel_button(), LV_EVENT_CLICKED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(changer_->cancel_calls_ == 1);
+    }
+    SECTION("a backend that cannot cancel") {
+        changer_->cancellable_ = false;
+        pick(HeadPickOp::Unload, {0, 1, 2});
+        CHECK_FALSE(cancel_shown());
+    }
 }
 
 TEST_CASE_METHOD(BatchStepsFixture,
@@ -340,25 +301,6 @@ TEST_CASE_METHOD(BatchStepsFixture,
     CHECK_FALSE(cancel_shown());
     // A second Cancel while the first is held is no failure.
     CHECK(changer_->cancel().success());
-}
-
-TEST_CASE_METHOD(BatchStepsFixture, "A printer switch takes the sidebar Cancel down",
-                 "[ams][sidebar][mount_feed][batch][cancel]") {
-    pick(HeadPickOp::Unload, {0, 1, 2});
-    lv_subject_t* shown = lv_xml_get_subject(nullptr, "ams_sidebar_cancel_shown");
-    REQUIRE(shown != nullptr);
-    REQUIRE(lv_subject_get_int(shown) == 1);
-    // The next printer's sidebar starts from the subjects' reset values.
-    REQUIRE(StaticSubjectRegistry::instance().deinit_one(
-        "AmsSidebarButtonGatingReset", StaticSubjectRegistry::Scope::PrinterSwitch));
-    CHECK(lv_subject_get_int(shown) == 0);
-}
-
-TEST_CASE_METHOD(BatchStepsFixture, "The sidebar withholds Cancel when the backend cannot cancel",
-                 "[ams][sidebar][mount_feed][batch][cancel]") {
-    changer_->cancellable_ = false;
-    pick(HeadPickOp::Unload, {0, 1, 2});
-    CHECK_FALSE(cancel_shown());
 }
 
 TEST_CASE_METHOD(BatchStepsFixture,

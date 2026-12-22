@@ -3,7 +3,8 @@
 
 /**
  * @file test_wifi_manager_auth_debounce.cpp
- * @brief Regression test for helixscreen#1050 — transient AUTH_FAILED debounce.
+ * @brief Connect results and state observers: the AUTH_FAILED debounce (#1050) and the
+ *        observer wake on CONNECTED and DISCONNECTED (#1059).
  *
  * Some adapters' wpa_supplicant emit a transient CTRL-EVENT-SSID-TEMP-DISABLED/
  * WRONG_KEY event mid-handshake on a connect that ultimately succeeds (a
@@ -31,6 +32,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -101,10 +103,12 @@ TEST_CASE("WiFiManager: AUTH_FAILED with no CONNECTED surfaces failure after gra
     int calls = 0;
     bool last_success = true;
     std::string last_error;
-    WiFiManagerTestAccess::begin_connect(*wm, [&](bool ok, const std::string& err, WiFiResult) {
+    WiFiResult last_result = WiFiResult::SUCCESS;
+    WiFiManagerTestAccess::begin_connect(*wm, [&](bool ok, const std::string& err, WiFiResult r) {
         calls++;
         last_success = ok;
         last_error = err;
+        last_result = r;
     });
 
     WiFiManagerTestAccess::fire_auth_failed(*wm, "WRONG_KEY");
@@ -120,6 +124,7 @@ TEST_CASE("WiFiManager: AUTH_FAILED with no CONNECTED surfaces failure after gra
     REQUIRE(calls == 1);
     REQUIRE(last_success == false);
     REQUIRE(last_error == "WRONG_KEY");
+    REQUIRE(last_result == WiFiResult::AUTHENTICATION_FAILED);
     REQUIRE_FALSE(WiFiManagerTestAccess::grace_pending(*wm));
 }
 
@@ -162,4 +167,28 @@ TEST_CASE("WiFiManager: a CONNECTED for another network does not answer the join
         REQUIRE(calls == 1);
         CHECK(last_success);
     }
+}
+
+TEST_CASE("WiFiManager: state observers hear CONNECTED then DISCONNECTED while their owner lives",
+          "[wifi][unit][1059][observers]") {
+    WifiDebounceFixture fx;
+    auto wm = fx.make_manager();
+
+    helix::AsyncLifetimeGuard lifetime;
+    helix::AsyncLifetimeGuard detached;
+    std::vector<std::string> events;
+    int detached_fires = 0;
+    WiFiManagerTestAccess::add_observer(*wm, lifetime.token(), [&]() {
+        events.push_back(wm->is_connected() ? "CONNECTED" : "DISCONNECTED");
+    });
+    WiFiManagerTestAccess::add_observer(*wm, detached.token(), [&]() { detached_fires++; });
+    detached.invalidate(); // the widget detached before the event arrived
+
+    WiFiManagerTestAccess::fire_connected(*wm);
+    helix::ui::UpdateQueue::instance().drain();
+    WiFiManagerTestAccess::fire_disconnected(*wm);
+    helix::ui::UpdateQueue::instance().drain();
+
+    REQUIRE(events == std::vector<std::string>{"CONNECTED", "DISCONNECTED"});
+    REQUIRE(detached_fires == 0);
 }

@@ -46,7 +46,7 @@ class BlockingOpFixture : public LVGLTestFixture {
     // Every case here means "a blocking op is under way", i.e. one that has
     // already outlasted the IdleTimeoutBusy settle window. Back-date the
     // debounce so these read as sustained rather than just-started; the settle
-    // behaviour itself is covered in test_idle_timeout_busy.cpp.
+    // behaviour itself is covered in test_idle_timeout_debounce_e2e.cpp.
     void set_idle_timeout_printing(int v) {
         helix::PrinterStateTestAccess::set_sustained_idle_timeout_printing(state, v != 0);
     }
@@ -69,46 +69,28 @@ class BlockingOpFixture : public LVGLTestFixture {
 TEST_CASE_METHOD(BlockingOpFixture,
                  "is_blocking_operation_active reflects idle_timeout + print state",
                  "[printer_state][blocking_op]") {
-    SECTION("idle everything -> not blocking") {
-        set_idle_timeout_printing(0);
-        set_manual_probe(0);
-        set_print_state(PrintJobState::STANDBY);
-        CHECK_FALSE(state.is_blocking_operation_active());
-    }
-
-    SECTION("idle_timeout Printing while STANDBY -> blocking (homing/leveling)") {
-        set_idle_timeout_printing(1);
-        set_manual_probe(0);
-        set_print_state(PrintJobState::STANDBY);
-        CHECK(state.is_blocking_operation_active());
-    }
-
-    SECTION("idle_timeout Printing during a real file print -> NOT blocking") {
-        set_idle_timeout_printing(1);
-        set_manual_probe(0);
-        set_print_state(PrintJobState::PRINTING);
-        CHECK_FALSE(state.is_blocking_operation_active());
-    }
-
-    SECTION("idle_timeout Printing while PAUSED -> NOT blocking") {
-        set_idle_timeout_printing(1);
-        set_manual_probe(0);
-        set_print_state(PrintJobState::PAUSED);
-        CHECK_FALSE(state.is_blocking_operation_active());
-    }
-
-    SECTION("manual probe active -> blocking regardless of print state") {
-        set_manual_probe(1);
-
-        set_idle_timeout_printing(0);
-        set_print_state(PrintJobState::PRINTING);
-        CHECK(state.is_blocking_operation_active());
-
-        set_print_state(PrintJobState::PAUSED);
-        CHECK(state.is_blocking_operation_active());
-
-        set_print_state(PrintJobState::STANDBY);
-        CHECK(state.is_blocking_operation_active());
+    struct Row {
+        int idle_timeout_printing;
+        int manual_probe;
+        PrintJobState job;
+        bool blocking;
+    };
+    const Row rows[] = {
+        {0, 0, PrintJobState::STANDBY, false},
+        {1, 0, PrintJobState::STANDBY, true}, // homing or leveling
+        {1, 0, PrintJobState::PRINTING, false},
+        {1, 0, PrintJobState::PAUSED, false},
+        // The manual probe blocks whatever the print state.
+        {0, 1, PrintJobState::PRINTING, true},
+        {0, 1, PrintJobState::PAUSED, true},
+        {0, 1, PrintJobState::STANDBY, true},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.idle_timeout_printing, row.manual_probe, static_cast<int>(row.job));
+        set_idle_timeout_printing(row.idle_timeout_printing);
+        set_manual_probe(row.manual_probe);
+        set_print_state(row.job);
+        CHECK(state.is_blocking_operation_active() == row.blocking);
     }
 }
 
@@ -172,26 +154,12 @@ TEST_CASE_METHOD(BlockingOpFixture, "is_external_blocking_operation_active attri
 TEST_CASE_METHOD(BlockingOpFixture, "update_from_status parses idle_timeout.state into subject",
                  "[printer_state][blocking_op]") {
     lv_subject_t* subj = state.calibration_state().get_idle_timeout_printing_subject();
-
-    SECTION("state == Printing -> 1") {
-        nlohmann::json status = {{"idle_timeout", {{"state", "Printing"}}}};
-        state.update_from_status(status);
-        CHECK(lv_subject_get_int(subj) == 1);
-    }
-
-    SECTION("state == Ready -> 0") {
-        // First drive it high, then confirm Ready lowers it (exercise the transition).
-        lv_subject_set_int(subj, 1);
-        nlohmann::json status = {{"idle_timeout", {{"state", "Ready"}}}};
-        state.update_from_status(status);
-        CHECK(lv_subject_get_int(subj) == 0);
-    }
-
-    SECTION("state == Idle -> 0") {
-        lv_subject_set_int(subj, 1);
-        nlohmann::json status = {{"idle_timeout", {{"state", "Idle"}}}};
-        state.update_from_status(status);
-        CHECK(lv_subject_get_int(subj) == 0);
+    const std::pair<const char*, int> rows[] = {{"Printing", 1}, {"Ready", 0}, {"Idle", 0}};
+    for (const auto& [wire, busy] : rows) {
+        INFO(wire);
+        lv_subject_set_int(subj, 1 - busy);
+        state.update_from_status(nlohmann::json{{"idle_timeout", {{"state", wire}}}});
+        CHECK(lv_subject_get_int(subj) == busy);
     }
 }
 
@@ -297,55 +265,39 @@ TEST_CASE_METHOD(LVGLTestFixture, "re-running init_subjects does not duplicate v
     CHECK(lv_subject_get_int(cs.get_idle_timeout_printing_subject()) == 0);
 }
 
-TEST_CASE_METHOD(BlockingOpFixture,
-                 "a Klippy restart clears a stale idle_timeout busy flag (#1129)",
+TEST_CASE_METHOD(BlockingOpFixture, "a Klippy transition clears stale busy flags (#1129)",
                  "[printer_state][blocking_op][1129]") {
-    // Klipper is mid-G28: idle_timeout says "Printing" with no file print.
-    set_idle_timeout_printing(1);
-    REQUIRE(state.is_blocking_operation_active());
+    enum class Via { SETTER, WEBHOOKS, DOWN_THEN_READY };
+    struct Row {
+        const char* name;
+        bool manual_probe; ///< else idle_timeout
+        Via via;
+    };
+    const Row rows[] = {
+        {"idle_timeout, Klipper dies mid-G28", false, Via::SETTER},
+        // The stale value can outlive the return to READY, where a klippy != READY test misses it.
+        {"idle_timeout set while down, cleared on READY", false, Via::DOWN_THEN_READY},
+        {"manual probe, Klipper dies mid-PROBE_CALIBRATE", true, Via::SETTER},
+        {"the webhooks status frame", false, Via::WEBHOOKS},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        state.set_klippy_state_sync(row.via == Via::DOWN_THEN_READY ? KlippyState::SHUTDOWN
+                                                                    : KlippyState::READY);
+        set_idle_timeout_printing(row.manual_probe ? 0 : 1);
+        set_manual_probe(row.manual_probe ? 1 : 0);
+        if (row.via != Via::DOWN_THEN_READY) {
+            REQUIRE(state.is_blocking_operation_active());
+        }
 
-    // Klipper dies. Everything it was doing died with it.
-    state.set_klippy_state_sync(KlippyState::SHUTDOWN);
-
-    CHECK_FALSE(state.is_blocking_operation_active());
-}
-
-TEST_CASE_METHOD(BlockingOpFixture,
-                 "returning to READY clears a busy flag that went stale while down (#1129)",
-                 "[printer_state][blocking_op][1129]") {
-    // This is the reporter's exact shape: the stale value survived PAST the return
-    // to READY, which is why a live `klippy != READY` predicate would not have helped.
-    state.set_klippy_state_sync(KlippyState::SHUTDOWN);
-    set_idle_timeout_printing(1);
-
-    state.set_klippy_state_sync(KlippyState::READY);
-
-    CHECK_FALSE(state.is_blocking_operation_active());
-}
-
-TEST_CASE_METHOD(BlockingOpFixture, "a stale manual_probe flag is cleared by a Klippy restart",
-                 "[printer_state][blocking_op][1129]") {
-    // A klippy crash mid-PROBE_CALIBRATE wedges the same gate by a different input.
-    set_manual_probe(1);
-    REQUIRE(state.is_blocking_operation_active());
-
-    state.set_klippy_state_sync(KlippyState::SHUTDOWN);
-
-    CHECK_FALSE(state.is_blocking_operation_active());
-}
-
-TEST_CASE_METHOD(BlockingOpFixture,
-                 "a webhooks-driven Klippy transition also clears stale busy state",
-                 "[printer_state][blocking_op][1129]") {
-    // The JSON path must reach the same hook as set_klippy_state_sync. Before the
-    // two paths are unified this fails: printer_state.cpp:459 bypasses the hook.
-    set_idle_timeout_printing(1);
-    REQUIRE(state.is_blocking_operation_active());
-
-    nlohmann::json status = {{"webhooks", {{"state", "shutdown"}}}};
-    state.update_from_status(status);
-
-    CHECK_FALSE(state.is_blocking_operation_active());
+        if (row.via == Via::WEBHOOKS) {
+            state.update_from_status(nlohmann::json{{"webhooks", {{"state", "shutdown"}}}});
+        } else {
+            state.set_klippy_state_sync(row.via == Via::SETTER ? KlippyState::SHUTDOWN
+                                                               : KlippyState::READY);
+        }
+        CHECK_FALSE(state.is_blocking_operation_active());
+    }
 }
 
 TEST_CASE_METHOD(BlockingOpFixture,

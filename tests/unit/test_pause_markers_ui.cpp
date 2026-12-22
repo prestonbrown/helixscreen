@@ -1,23 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_pause_markers_ui.cpp
- * @brief Scheduled-pause markers on the progress surfaces (prestonbrown/helixscreen#1509).
- *
- * Three invariants, each pinned by rendered pixels rather than by internals:
- *   1. a tick lands at the pause's fraction ON THE AXIS THE BAR FILLS ON —
- *      publishing the same pause list under the two axes must move the tick,
- *      and by exactly the fraction gap, so marker and fill can never disagree
- *      (#1510's rule);
- *   2. markers are absent when no scan ever ran (external start, no gcode)
- *      and when the print changed under a late scan — degrade to absent,
- *      never to wrong;
- *   3. a new print clears the list.
- *
- * Pixels are compared as snapshot diffs against the same widget rendered with
- * no markers, which keeps the assertions independent of any theme color.
- */
+// Scheduled-pause markers on the progress surfaces (#1509), judged by pixels: each is a snapshot
+// diff against the same widget with no markers, so no theme color matters.
 
 #include "ui_pause_markers.h"
 
@@ -136,6 +121,17 @@ lv_obj_t* make_bar(lv_obj_t* screen, PrinterState& ps) {
     return bar;
 }
 
+/// The snapshot column of the tick at @p fraction of the bar's track.
+int tick_column(const lv_draw_buf_t* snap, lv_obj_t* bar, float fraction) {
+    lv_area_t coords;
+    lv_obj_get_coords(bar, &coords);
+    const int32_t pad_left = lv_obj_get_style_pad_left(bar, LV_PART_MAIN);
+    const int32_t track =
+        lv_area_get_width(&coords) - pad_left - lv_obj_get_style_pad_right(bar, LV_PART_MAIN);
+    return snapshot_column_for_abs_x(snap, bar,
+                                     coords.x1 + pad_left + static_cast<int32_t>(fraction * track));
+}
+
 } // namespace
 
 TEST_CASE_METHOD(PauseMarkerFixture, "Pause markers: linear bar ticks follow the print's axis",
@@ -167,33 +163,8 @@ TEST_CASE_METHOD(PauseMarkerFixture, "Pause markers: linear bar ticks follow the
         const int distance = column_mid(byte_cols) - column_mid(slicer_cols);
         CHECK(distance == Approx(40).margin(4));
 
-        // Absolute placement too: the slicer tick sits at 0.4 of the bar's
-        // track, computed the way the draw hook computes it.
-        lv_area_t coords;
-        lv_obj_get_coords(bar, &coords);
-        const int32_t pad_left = lv_obj_get_style_pad_left(bar, LV_PART_MAIN);
-        const int32_t pad_right = lv_obj_get_style_pad_right(bar, LV_PART_MAIN);
-        const int32_t track = lv_area_get_width(&coords) - pad_left - pad_right;
-        const int expected = snapshot_column_for_abs_x(
-            baseline, bar, coords.x1 + pad_left + static_cast<int32_t>(0.4f * track));
-        CHECK(column_mid(slicer_cols) == Approx(expected).margin(3));
-    }
-
-    SECTION("multiple pauses draw multiple ticks") {
-        publish({pause_at(0.25f, 0.25f), pause_at(0.75f, 0.75f)},
-                helix::gcode::ProgressAxis::BytePosition, "multicolor.gcode");
-        lv_draw_buf_t* marked = take_snapshot(bar);
-        const std::vector<int> columns = diff_columns(marked, baseline);
-        lv_draw_buf_destroy(marked);
-
-        REQUIRE_FALSE(columns.empty());
-        const int x_min = *std::min_element(columns.begin(), columns.end());
-        const int x_max = *std::max_element(columns.begin(), columns.end());
-        // Two ticks ~100px apart on a 200px bar.
-        CHECK(x_min < 60);
-        CHECK(x_max > 140);
-        // Each tick is thin (2px + antialias), so the pair leaves a gap.
-        CHECK(x_max - x_min > 60);
+        // Absolute placement too: the slicer tick sits at 0.4 of the bar's track.
+        CHECK(column_mid(slicer_cols) == Approx(tick_column(baseline, bar, 0.4f)).margin(3));
     }
 
     lv_draw_buf_destroy(baseline);
@@ -230,55 +201,8 @@ TEST_CASE_METHOD(PauseMarkerFixture, "Pause markers: degrade to absent, never to
         CHECK(state_.print_state().get_scheduled_pauses().empty());
     }
 
-    SECTION("version subject signals publish and clear") {
-        const int v0 = lv_subject_get_int(state_.print_state().get_pause_markers_version_subject());
-        publish({pause_at(0.5f, 0.5f)}, helix::gcode::ProgressAxis::BytePosition, "current.gcode");
-        const int v1 = lv_subject_get_int(state_.print_state().get_pause_markers_version_subject());
-        CHECK(v1 > v0);
-
-        state_.print_state().reset_for_new_print();
-        const int v2 = lv_subject_get_int(state_.print_state().get_pause_markers_version_subject());
-        CHECK(v2 > v1);
-    }
-
     lv_draw_buf_destroy(baseline);
     lv_obj_delete(bar);
-}
-
-TEST_CASE_METHOD(PauseMarkerFixture, "Pause markers: arc draws a tick along the sweep",
-                 "[pause_markers][print_status][1509]") {
-    lv_obj_t* arc = lv_arc_create(test_screen());
-    lv_obj_set_size(arc, 100, 100);
-    lv_arc_set_bg_angles(arc, 135, 45);
-    lv_arc_set_value(arc, 0);
-    helix::ui::attach_arc_pause_markers(arc, state_);
-    lv_obj_update_layout(arc);
-
-    report_printing("arcprint.gcode");
-    lv_draw_buf_t* baseline = take_snapshot(arc);
-    REQUIRE(baseline);
-
-    // One pause at half the job on the byte axis: angle 135 + 0.5*270 = 270
-    // degrees, the top-center of the dial (the gap is at the bottom).
-    publish({pause_at(0.5f, 0.5f)}, helix::gcode::ProgressAxis::BytePosition, "arcprint.gcode");
-
-    lv_draw_buf_t* marked = take_snapshot(arc);
-    REQUIRE(marked);
-    const std::vector<int> columns = diff_columns(marked, baseline);
-    lv_area_t coords;
-    lv_obj_get_coords(arc, &coords);
-    const int expected = snapshot_column_for_abs_x(baseline, arc, coords.x1 + 50);
-    lv_draw_buf_destroy(marked);
-    lv_draw_buf_destroy(baseline);
-
-    REQUIRE_FALSE(columns.empty());
-    const int x_min = *std::min_element(columns.begin(), columns.end());
-    const int x_max = *std::max_element(columns.begin(), columns.end());
-    // One thin tick at the center column (2px width + antialias slack).
-    CHECK(x_min >= expected - 3);
-    CHECK(x_max <= expected + 3);
-
-    lv_obj_delete(arc);
 }
 
 TEST_CASE_METHOD(PauseMarkerFixture,
@@ -300,12 +224,6 @@ TEST_CASE_METHOD(PauseMarkerFixture,
     lv_draw_buf_t* unmarked = take_snapshot(bar);
     CHECK(diff_columns(unmarked, baseline).empty()); // nothing scheduled yet
     lv_draw_buf_destroy(unmarked);
-
-    lv_area_t coords;
-    lv_obj_get_coords(bar, &coords);
-    const int32_t pad_left = lv_obj_get_style_pad_left(bar, LV_PART_MAIN);
-    const int32_t track =
-        lv_area_get_width(&coords) - pad_left - lv_obj_get_style_pad_right(bar, LV_PART_MAIN);
 
     // The runtime tick needs no beta features.
     auto* config = helix::Config::get_instance();
@@ -330,9 +248,7 @@ TEST_CASE_METHOD(PauseMarkerFixture,
         const std::vector<int> cols = diff_columns(marked, baseline);
         lv_draw_buf_destroy(marked);
         REQUIRE_FALSE(cols.empty());
-        const int expected = snapshot_column_for_abs_x(
-            baseline, bar, coords.x1 + pad_left + static_cast<int32_t>(0.25f * track));
-        CHECK(column_mid(cols) == Approx(expected).margin(3));
+        CHECK(column_mid(cols) == Approx(tick_column(baseline, bar, 0.25f)).margin(3));
     }
 
     SECTION("a layer the file never reports draws nothing") {

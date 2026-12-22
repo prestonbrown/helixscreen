@@ -37,7 +37,6 @@
 
 using helix::AceTestAccess;
 using helix::AmsAction;
-using helix::AmsBackendAce;
 using helix::PathSegment;
 using helix::SlotStatus;
 
@@ -135,10 +134,10 @@ struct UnitsFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(UnitsFixture, "ACE each instance is its own unit",
+TEST_CASE_METHOD(UnitsFixture, "ACE each instance is its own unit and takes only its own frames",
                  "[ams][ace][multiunit][acepro]") {
     start(2, -1);
-    const auto sys = info();
+    auto sys = info();
     REQUIRE(sys.units.size() == 2);
     REQUIRE(sys.total_slots == 8);
     CHECK(sys.units[0].first_slot_global_index == 0);
@@ -152,52 +151,31 @@ TEST_CASE_METHOD(UnitsFixture, "ACE each instance is its own unit",
     CHECK(helper.get_slot_info(5).color_rgb == kUnit1Color);
     CHECK(helper.get_slot_info(0).material == "PLA");
     CHECK(helper.get_slot_info(0).color_rgb == kUnit0Slot0Color);
-
     REQUIRE(sys.units[0].environment);
     REQUIRE(sys.units[1].environment);
     CHECK(sys.units[0].environment->temperature_c == 34.0f);
     CHECK(sys.units[1].environment->temperature_c == 51.0f);
     CHECK(sys.units[1].environment->humidity_pct == 61.0f);
-}
+    CHECK(sys.units[0].firmware_version == "V1.3.856");
+    CHECK(sys.units[1].firmware_version == "V2.0.7");
+    CHECK(sys.version == "V1.3.856");
 
-TEST_CASE_METHOD(UnitsFixture, "ACE all units feed one toolhead through one hub",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, -1);
-    const auto layout = ams_draw::compute_system_tool_layout(info(), &helper);
-    REQUIRE(layout.units.size() == 2);
-    CHECK(layout.total_physical_tools == 1);
-    CHECK(layout.units[0].tool_count == 1);
-    CHECK(layout.units[1].tool_count == 1);
-    CHECK(layout.units[0].first_physical_tool == layout.units[1].first_physical_tool);
-    CHECK(layout.hub_groups.size() == 1);
-    CHECK(layout.units[0].hub_group == layout.units[1].hub_group);
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE three units number their slots in a row",
-                 "[ams][ace][multiunit][acepro]") {
-    start(3, 10);
-    const auto sys = info();
-    REQUIRE(sys.units.size() == 3);
-    REQUIRE(sys.total_slots == 12);
-    CHECK(sys.units[2].first_slot_global_index == 8);
-    CHECK(sys.current_slot == 10);
-    CHECK(helper.get_slot_info(10).status == SlotStatus::LOADED);
-    CHECK(helper.get_slot_info(10).material == "ABS");
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE second-unit delta updates the second unit only",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, -1);
+    // A delta to unit 1 that states no humidity.
     json slots = second_unit_slots();
     slots[0]["material"] = "PETG";
     slots[0]["color"] = json::array({255, 0, 0});
-    send_frame(helper, unit_delta(1, json{{"slots", slots}, {"temp", 52}}));
-
+    send_frame(helper, unit_delta(1, json{{"slots", slots}, {"temp", 52}, {"firmware", "V2.1.0"}}));
+    sys = info();
     CHECK(helper.get_slot_info(4).material == "PETG");
     CHECK(helper.get_slot_info(4).color_rgb == 0xFF0000u);
-    CHECK(helper.get_dryer_info(1).current_temp_c == 52.0f);
     CHECK(helper.get_slot_info(0).material == "PLA");
+    CHECK(helper.get_dryer_info(1).current_temp_c == 52.0f);
     CHECK(helper.get_dryer_info(0).current_temp_c == 34.0f);
+    REQUIRE(sys.units[1].environment);
+    CHECK(sys.units[1].environment->humidity_pct == 61.0f);
+    CHECK(sys.units[0].firmware_version == "V1.3.856");
+    CHECK(sys.units[1].firmware_version == "V2.1.0");
+    CHECK(sys.version == "V1.3.856");
 }
 
 TEST_CASE_METHOD(UnitsFixture, "ACE toolchange to a tool on the second unit",
@@ -236,29 +214,13 @@ TEST_CASE_METHOD(UnitsFixture, "ACE toolchange to a tool on the second unit",
     CHECK(helper.get_slot_filament_segment(5) == PathSegment::NOZZLE);
 }
 
-TEST_CASE_METHOD(UnitsFixture, "ACE unit keeps its humidity through a frame without it",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, 0);
-    REQUIRE(info().units.size() > 1);
-    REQUIRE(info().units[1].environment);
-    REQUIRE(info().units[1].environment->has_humidity);
-
-    json slots = second_unit_slots();
-    slots[1]["status"] = "feeding";
-    send_frame(helper, unit_delta(1, json{{"status", "busy"}, {"slots", slots}}));
-
-    const auto sys = info();
-    REQUIRE(sys.units.size() > 1);
-    REQUIRE(sys.units[1].environment);
-    CHECK(sys.units[1].environment->humidity_pct == 61.0f);
-    CHECK(sys.units[1].environment->temperature_c == 51.0f);
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE load started here retracts the seated tool first",
+TEST_CASE_METHOD(UnitsFixture, "ACE load with a tool seated starts by unloading",
                  "[ams][ace][multiunit][acepro]") {
     start(2, 7);
     helper.set_running(true);
     REQUIRE(helper.load_filament(4).success());
+    CHECK(info().action == AmsAction::UNLOADING);
+    CHECK(info().path_active_slot() == 7);
 
     send_frame(helper, manager_delta(json{{"target_index", 4}, {"toolchange_in_progress", true}}));
     const auto sys = info();
@@ -286,36 +248,40 @@ TEST_CASE_METHOD(UnitsFixture, "ACE load with a tool seated is planned as a tool
     CHECK(plan.ams_arg == 3);
 }
 
-TEST_CASE_METHOD(UnitsFixture, "ACE unit reporting late keeps the other units' slots",
+TEST_CASE_METHOD(UnitsFixture, "ACE unit reporting late joins the system",
                  "[ams][ace][multiunit][acepro]") {
-    start(2, -1, 1, [](json& status) { status["ace_instance_0"].erase("slots"); });
-    auto sys = info();
-    REQUIRE(sys.units.size() == 2);
-    CHECK_FALSE(sys.units[0].connected);
-    CHECK(sys.units[1].first_slot_global_index == 4);
-    CHECK(helper.get_slot_info(5).color_rgb == kUnit1Color);
+    SECTION("the first unit's slots arrive after the second's") {
+        start(2, -1, 1, [](json& status) { status["ace_instance_0"].erase("slots"); });
+        auto sys = info();
+        REQUIRE(sys.units.size() == 2);
+        CHECK_FALSE(sys.units[0].connected);
+        CHECK(sys.units[1].first_slot_global_index == 4);
+        CHECK(helper.get_slot_info(5).color_rgb == kUnit1Color);
 
-    send_frame(helper, unit_delta(0, make_acepro_instance_object()));
-    sys = info();
-    CHECK(sys.units[0].connected);
-    CHECK(sys.units[1].first_slot_global_index == 4);
-    CHECK(helper.get_slot_info(5).color_rgb == kUnit1Color);
-    CHECK(helper.get_slot_info(0).color_rgb == kUnit0Slot0Color);
-}
+        send_frame(helper, unit_delta(0, make_acepro_instance_object()));
+        sys = info();
+        CHECK(sys.units[0].connected);
+        CHECK(sys.units[1].first_slot_global_index == 4);
+        CHECK(helper.get_slot_info(5).color_rgb == kUnit1Color);
+        CHECK(helper.get_slot_info(0).color_rgb == kUnit0Slot0Color);
+    }
+    SECTION("a unit appears after the manager and its sensors") {
+        start(1, 5);
+        REQUIRE(info().units.size() == 1);
+        CHECK(info().current_tool == 5);
+        CHECK(info().current_slot == -1);
 
-TEST_CASE_METHOD(UnitsFixture, "ACE seats a tool whose unit reports after the manager",
-                 "[ams][ace][multiunit][acepro]") {
-    start(1, 5);
-    auto sys = info();
-    CHECK(sys.current_tool == 5);
-    CHECK(sys.current_slot == -1);
-
-    send_frame(helper, unit_delta(1, make_acepro_second_unit_object()));
-    sys = info();
-    CHECK(sys.current_tool == 5);
-    CHECK(sys.current_slot == 5);
-    CHECK(helper.get_slot_info(5).status == SlotStatus::LOADED);
-    CHECK(helper.get_slot_info(4).status != SlotStatus::LOADED);
+        send_frame(helper, unit_delta(1, make_acepro_second_unit_object()));
+        const auto sys = info();
+        REQUIRE(sys.units.size() == 2);
+        CHECK(sys.current_tool == 5);
+        CHECK(sys.current_slot == 5);
+        CHECK(helper.get_slot_info(5).status == SlotStatus::LOADED);
+        CHECK(helper.get_slot_info(4).status != SlotStatus::LOADED);
+        CHECK(sys.units[1].has_hub_sensor);
+        CHECK(sys.units[1].hub_sensor_triggered);
+        CHECK(sys.units[1].has_toolhead_sensor);
+    }
 }
 
 TEST_CASE_METHOD(UnitsFixture, "ACE restart during a load drops the load",
@@ -339,16 +305,61 @@ TEST_CASE_METHOD(UnitsFixture, "ACE ignores an instance number past the unit lim
     REQUIRE(info().units.size() == 2);
 }
 
-TEST_CASE_METHOD(UnitsFixture, "ACE refuses a load the driver named no tool for",
+TEST_CASE_METHOD(UnitsFixture, "ACE commands the tool number the driver gave the slot",
                  "[ams][ace][multiunit][acepro]") {
-    start(2, -1, 1, [](json& status) { status["ace_instance_1"]["slots"][1].erase("tool"); });
-    helper.set_running(true);
-    helper.captured_gcodes.clear();
-    CHECK_FALSE(helper.load_filament(5).success());
-    CHECK(helper.captured_gcodes.empty());
+    struct Row {
+        const char* name;
+        int unit;
+        int slot;    // which slot's "tool" field to rewrite, -1 = renumber the unit 10..13
+        json tool;   // null = drop the field
+        bool change; // change_tool(arg), else load_filament(arg)
+        int arg;
+        const char* sent; // "" = refused
+    };
+    const Row rows[] = {
+        {"no tool named", 1, 1, nullptr, false, 5, ""},
+        {"the driver's own number", 1, -1, nullptr, true, 11, "ACE_CHANGE_TOOL TOOL=11"},
+        // Slot 5 exists, but it carries tool 11: tool 5 names no slot at all.
+        {"a tool no slot carries", 1, -1, nullptr, true, 5, ""},
+        {"too large", 0, 1, 1000000, false, 1, ""},
+        {"negative", 0, 1, -3, false, 1, ""},
+        {"one past the limit", 0, 1, 64, false, 1, ""},
+        {"a string", 0, 1, "5", false, 1, ""},
+        {"a fraction", 0, 1, 2.5, false, 1, ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        start(2, -1, 1, [&row](json& status) {
+            json& slots = status["ace_instance_" + std::to_string(row.unit)]["slots"];
+            if (row.slot < 0) {
+                for (int i = 0; i < 4; ++i) {
+                    slots[static_cast<size_t>(i)]["tool"] = 10 + i;
+                }
+            } else if (row.tool.is_null()) {
+                slots[static_cast<size_t>(row.slot)].erase("tool");
+            } else {
+                slots[static_cast<size_t>(row.slot)]["tool"] = row.tool;
+            }
+        });
+        if (row.unit == 0) {
+            CHECK(helper.get_slot_info(1).mapped_tool == -1);
+            CHECK(helper.get_slot_info(2).mapped_tool == 2);
+            CHECK(info().tool_to_slot_map.size() <= 8);
+        }
+        helper.set_running(true);
+        helper.captured_gcodes.clear();
+        const auto err = row.change ? helper.change_tool(row.arg) : helper.load_filament(row.arg);
+        CHECK(err.success() == (row.sent[0] != '\0'));
+        if (row.sent[0] == '\0') {
+            CHECK(helper.captured_gcodes.empty());
+        } else {
+            REQUIRE_FALSE(helper.captured_gcodes.empty());
+            CHECK(helper.captured_gcodes.back() == row.sent);
+        }
+    }
 }
 
-TEST_CASE_METHOD(UnitsFixture, "ACE dryer refuses a unit the driver does not have",
+TEST_CASE_METHOD(UnitsFixture, "ACE dryer commands name the unit and refuse one it lacks",
                  "[ams][ace][multiunit][acepro]") {
     start(2, -1);
     helper.set_running(true);
@@ -357,16 +368,15 @@ TEST_CASE_METHOD(UnitsFixture, "ACE dryer refuses a unit the driver does not hav
     CHECK_FALSE(helper.start_drying(50.0f, 60, -1, 2).success());
     CHECK_FALSE(helper.stop_drying(2).success());
     CHECK(helper.captured_gcodes.empty());
-}
 
-TEST_CASE_METHOD(UnitsFixture, "ACE load with a tool seated starts by unloading",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, 7);
-    helper.set_running(true);
-    REQUIRE(helper.load_filament(4).success());
-    const auto sys = info();
-    CHECK(sys.action == AmsAction::UNLOADING);
-    CHECK(sys.path_active_slot() == 7);
+    REQUIRE(helper.start_drying(50.0f, 60, -1, 1).success());
+    REQUIRE(helper.stop_drying(1).success());
+    REQUIRE(helper.stop_drying(0).success());
+    CHECK(helper.captured_gcodes == std::vector<std::string>{
+                                        "ACE_START_DRYING INSTANCE=1 TEMP=50 DURATION=60",
+                                        "ACE_STOP_DRYING INSTANCE=1",
+                                        "ACE_STOP_DRYING INSTANCE=0",
+                                    });
 }
 
 TEST_CASE_METHOD(UnitsFixture, "ACE publishes the driver's tool map",
@@ -436,21 +446,6 @@ TEST_CASE_METHOD(UnitsFixture, "ACE idle unit does not clear another unit's acti
     CHECK(info().action == AmsAction::IDLE);
 }
 
-TEST_CASE_METHOD(UnitsFixture, "ACE dryer commands name the unit",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, -1);
-    helper.set_running(true);
-    helper.captured_gcodes.clear();
-    REQUIRE(helper.start_drying(50.0f, 60, -1, 1).success());
-    REQUIRE(helper.stop_drying(1).success());
-    REQUIRE(helper.stop_drying(0).success());
-    CHECK(helper.captured_gcodes == std::vector<std::string>{
-                                        "ACE_START_DRYING INSTANCE=1 TEMP=50 DURATION=60",
-                                        "ACE_STOP_DRYING INSTANCE=1",
-                                        "ACE_STOP_DRYING INSTANCE=0",
-                                    });
-}
-
 TEST_CASE_METHOD(UnitsFixture, "ACE tool numbers map to the slots that carry them",
                  "[ams][ace][multiunit][acepro]") {
     start(1, 6, 1, [](json& status) {
@@ -476,51 +471,35 @@ TEST_CASE_METHOD(UnitsFixture, "ACE tool numbers map to the slots that carry the
 
 TEST_CASE_METHOD(UnitsFixture, "ACE units are named for their protocol",
                  "[ams][ace][multiunit][acepro]") {
-    start(3, -1, 1);
-    auto sys = info();
-    REQUIRE(sys.units.size() == 3);
-    CHECK(sys.units[0].display_name == "ACE Pro");
-    CHECK(sys.units[1].display_name == "ACE Pro 2");
-    CHECK(sys.units[2].display_name == "ACE Pro 2 #2");
-    CHECK(sys.units[0].name == "Anycubic Color Engine Pro");
+    SECTION("a gap takes no display number") {
+        start(3, -1, 3, [](json& status) { status.erase("ace_instance_1"); });
+        const auto sys = info();
+        REQUIRE(sys.units.size() == 3);
+        CHECK(sys.units[1].absent);
+        CHECK(sys.units[0].display_name == "ACE Pro");
+        CHECK(sys.units[1].display_name.empty());
+        CHECK(sys.units[2].display_name == "ACE Pro #2");
+    }
+    SECTION("mixed protocols, then frames that restate one unit") {
+        start(3, -1, 1);
+        auto sys = info();
+        REQUIRE(sys.units.size() == 3);
+        CHECK(sys.units[0].display_name == "ACE Pro");
+        CHECK(sys.units[1].display_name == "ACE Pro 2");
+        CHECK(sys.units[2].display_name == "ACE Pro 2 #2");
+        CHECK(sys.units[0].name == "Anycubic Color Engine Pro");
 
-    SECTION("a model changes the name but not the display name") {
+        // A model changes the name but not the display name.
         send_frame(helper, unit_delta(2, json{{"model", "ACE2 (Shared Bus)"}}));
         sys = info();
         CHECK(sys.units[2].name == "ACE2 (Shared Bus)");
         CHECK(sys.units[2].display_name == "ACE Pro 2 #2");
-    }
 
-    SECTION("an unknown protocol is never shown") {
+        // An unknown protocol is never shown.
         send_frame(helper, unit_delta(2, json{{"protocol", "ace9_future"}}));
         REQUIRE(info().units.size() > 2);
         CHECK(info().units[2].display_name == "ACE Pro #2");
     }
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE Pro units of one protocol are numbered",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, -1, 2);
-    const auto sys = info();
-    REQUIRE(sys.units.size() > 1);
-    CHECK(sys.units[0].display_name == "ACE Pro");
-    CHECK(sys.units[1].display_name == "ACE Pro #2");
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE each unit keeps its firmware",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, -1);
-    auto sys = info();
-    REQUIRE(sys.units.size() > 1);
-    CHECK(sys.units[0].firmware_version == "V1.3.856");
-    CHECK(sys.units[1].firmware_version == "V2.0.7");
-    CHECK(sys.version == "V1.3.856");
-
-    send_frame(helper, unit_delta(1, json{{"firmware", "V2.1.0"}}));
-    sys = info();
-    CHECK(sys.units[0].firmware_version == "V1.3.856");
-    CHECK(sys.units[1].firmware_version == "V2.1.0");
-    CHECK(sys.version == "V1.3.856");
 }
 
 TEST_CASE_METHOD(UnitsFixture, "ACE six daisy-chained units", "[ams][ace][multiunit][acepro]") {
@@ -559,80 +538,54 @@ TEST_CASE_METHOD(UnitsFixture, "ACE endless spool groups slots on every unit",
     CHECK(found);
 }
 
-TEST_CASE_METHOD(UnitsFixture, "ACE clears a second unit's slot override",
+TEST_CASE_METHOD(UnitsFixture, "ACE an op sent from here ends with its answer, not a unit's status",
                  "[ams][ace][multiunit][acepro]") {
-    start(2, -1);
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Overture";
-    AceTestAccess::seed_override(helper, 5, ovr);
-    REQUIRE(AceTestAccess::get_override(helper, 5));
-    helper.clear_slot_override(5);
-    CHECK_FALSE(AceTestAccess::get_override(helper, 5));
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE tool change finds the driver's tool",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, -1, 1, [](json& status) {
-        for (int i = 0; i < 4; ++i) {
-            status["ace_instance_1"]["slots"][static_cast<size_t>(i)]["tool"] = 10 + i;
+    struct Row {
+        const char* name;
+        int seated;
+        int unload;       // slot to unload, -1 = load slot 4
+        const char* word; // unit 0 status sent before the answer, "" = none
+        bool error_answer;
+        AmsAction after;
+    };
+    const Row rows[] = {
+        {"load acked", -1, -1, "", false, AmsAction::IDLE},
+        {"load refused", -1, -1, "", true, AmsAction::IDLE},
+        {"a busy unit", -1, -1, "busy", false, AmsAction::IDLE},
+        {"a ready unit", -1, -1, "ready", false, AmsAction::IDLE},
+        {"a unit's error survives a load ack", 7, -1, "error", false, AmsAction::ERROR},
+        {"and an unload ack", 7, 7, "error", false, AmsAction::ERROR},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        start(2, row.seated);
+        helper.set_running(true);
+        REQUIRE((row.unload < 0 ? helper.load_filament(4) : helper.unload_filament(row.unload))
+                    .success());
+        const AmsAction sent = info().action;
+        REQUIRE(sent != AmsAction::IDLE);
+        if (row.word[0] != '\0') {
+            send_frame(helper, unit_delta(0, json{{"status", row.word}}));
+            CHECK(info().action == (row.after == AmsAction::ERROR ? AmsAction::ERROR : sent));
         }
-    });
-    helper.set_running(true);
-    helper.captured_gcodes.clear();
-    REQUIRE(helper.change_tool(11).success());
-    REQUIRE_FALSE(helper.captured_gcodes.empty());
-    CHECK(helper.captured_gcodes.back() == "ACE_CHANGE_TOOL TOOL=11");
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE refuses a tool no slot carries",
-                 "[ams][ace][multiunit][acepro]") {
-    // Slot 5 exists, but it carries tool 11: tool 5 names no slot at all.
-    start(2, -1, 1, [](json& status) {
-        for (int i = 0; i < 4; ++i) {
-            status["ace_instance_1"]["slots"][static_cast<size_t>(i)]["tool"] = 10 + i;
+        if (row.error_answer) {
+            REQUIRE(helper.pending_error != nullptr);
+            helper.pending_error(MoonrakerError{});
+        } else {
+            REQUIRE(helper.pending_ack != nullptr);
+            helper.pending_ack();
         }
-    });
-    helper.set_running(true);
-    helper.captured_gcodes.clear();
-    CHECK_FALSE(helper.change_tool(5).success());
-    CHECK(helper.captured_gcodes.empty());
-}
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(info().action == row.after);
 
-TEST_CASE_METHOD(UnitsFixture, "ACE load from here ends with its ack or its error",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, -1);
-    helper.set_running(true);
-    REQUIRE(helper.load_filament(4).success());
-    REQUIRE(info().action == AmsAction::LOADING);
-
-    SECTION("ack") {
-        REQUIRE(helper.pending_ack != nullptr);
-        helper.pending_ack();
+        if (row.after == AmsAction::IDLE) {
+            // The finished op leaves a later driver toolchange to run its course.
+            send_frame(helper, manager_delta(json{{"target_index", 1}}));
+            CHECK(info().action == AmsAction::LOADING);
+            send_frame(helper, manager_delta(json{{"target_index", -1}}));
+            CHECK(info().action == AmsAction::IDLE);
+        }
     }
-    SECTION("error") {
-        REQUIRE(helper.pending_error != nullptr);
-        helper.pending_error(MoonrakerError{});
-    }
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(info().action == AmsAction::IDLE);
-
-    send_frame(helper, manager_delta(json{{"target_index", 1}}));
-    CHECK(info().action == AmsAction::LOADING);
-    send_frame(helper, manager_delta(json{{"target_index", -1}}));
-    CHECK(info().action == AmsAction::IDLE);
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE ignores a slot tool number out of range",
-                 "[ams][ace][multiunit][acepro]") {
-    const json bad = GENERATE(json(1000000), json(-3), json(64), json("5"), json(2.5));
-    CAPTURE(bad.dump());
-    start(1, -1, 1, [&bad](json& status) { status["ace_instance_0"]["slots"][1]["tool"] = bad; });
-    const auto sys = info();
-    CHECK(helper.get_slot_info(1).mapped_tool == -1);
-    CHECK(sys.tool_to_slot_map.size() <= 4);
-    helper.set_running(true);
-    CHECK_FALSE(helper.load_filament(1).success());
-    CHECK(helper.get_slot_info(2).mapped_tool == 2);
 }
 
 TEST_CASE_METHOD(UnitsFixture, "ACE refuses an unknown slot naming the chain's real span",
@@ -642,24 +595,6 @@ TEST_CASE_METHOD(UnitsFixture, "ACE refuses an unknown slot naming the chain's r
     CHECK(err.result == helix::AmsResult::INVALID_SLOT);
     CHECK(err.technical_msg == "Slot 8 out of range (0-7)");
     CHECK(err.suggestion == "Select a valid number (1-8)");
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE unit status does not end a load sent from here",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, -1);
-    helper.set_running(true);
-    REQUIRE(helper.load_filament(1).success());
-    REQUIRE(info().action == AmsAction::LOADING);
-
-    const std::string word = GENERATE(as<std::string>{}, "busy", "ready");
-    CAPTURE(word);
-    send_frame(helper, unit_delta(0, json{{"status", word}}));
-    CHECK(info().action == AmsAction::LOADING);
-
-    REQUIRE(helper.pending_ack != nullptr);
-    helper.pending_ack();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(info().action == AmsAction::IDLE);
 }
 
 TEST_CASE_METHOD(UnitsFixture, "ACE gap in the instance chain takes no commands",
@@ -713,18 +648,6 @@ TEST_CASE_METHOD(UnitsFixture, "ACE no first instance feeds the first unit prese
           std::vector<std::string>{"ACE_FEED INSTANCE=1 INDEX=0 LENGTH=50 SPEED=50"});
 }
 
-TEST_CASE_METHOD(UnitsFixture, "ACE unit reporting after the sensors shows them",
-                 "[ams][ace][multiunit][acepro]") {
-    start(1, -1);
-    REQUIRE(info().units.size() == 1);
-    send_frame(helper, unit_delta(1, make_acepro_second_unit_object()));
-    const auto sys = info();
-    REQUIRE(sys.units.size() == 2);
-    CHECK(sys.units[1].has_hub_sensor);
-    CHECK(sys.units[1].hub_sensor_triggered);
-    CHECK(sys.units[1].has_toolhead_sensor);
-}
-
 TEST_CASE_METHOD(UnitsFixture, "ACE restart onto fewer units drops the rest",
                  "[ams][ace][multiunit][acepro]") {
     start(3, -1);
@@ -736,37 +659,6 @@ TEST_CASE_METHOD(UnitsFixture, "ACE restart onto fewer units drops the rest",
     CHECK(sys.tool_to_slot_map.size() <= 8);
     helper.set_running(true);
     CHECK_FALSE(helper.stop_drying(2).success());
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE load or unload ack keeps a unit's error",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, 7);
-    helper.set_running(true);
-
-    SECTION("load") {
-        REQUIRE(helper.load_filament(4).success());
-    }
-    SECTION("unload with a tool seated") {
-        REQUIRE(helper.unload_filament(7).success());
-    }
-
-    send_frame(helper, unit_delta(0, json{{"status", "error"}}));
-    REQUIRE(info().action == AmsAction::ERROR);
-    REQUIRE(helper.pending_ack != nullptr);
-    helper.pending_ack();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(info().action == AmsAction::ERROR);
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE gap does not take a display number",
-                 "[ams][ace][multiunit][acepro]") {
-    start(3, -1, 3, [](json& status) { status.erase("ace_instance_1"); });
-    const auto sys = info();
-    REQUIRE(sys.units.size() == 3);
-    CHECK(sys.units[1].absent);
-    CHECK(sys.units[0].display_name == "ACE Pro");
-    CHECK(sys.units[1].display_name.empty());
-    CHECK(sys.units[2].display_name == "ACE Pro #2");
 }
 
 TEST_CASE_METHOD(UnitsFixture, "ACE drops a tool number no frame names any more",

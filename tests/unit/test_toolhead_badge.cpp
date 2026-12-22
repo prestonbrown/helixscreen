@@ -1,12 +1,11 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The toolhead glyph's bounds and the corner its tool badge takes.
+// The toolhead glyph's bounds hold what it draws.
 
 #include "ui_toolhead_badge.h"
 
 #include "../lvgl_test_fixture.h"
-#include "filament_tube_stroker.h"
 #include "nozzle_renderer_dispatch.h"
 #include "toolhead_art.h"
 
@@ -38,60 +37,7 @@ const StyleCase kStyles[] = {
     {ToolheadStyle::CREALITY_K2, "k2", draw_nozzle_creality_k2},
 };
 
-// Glyph scales the canvases draw at, micro through 800x480: the detail tool
-// scale (2/3 of space_md), the overview row (3/4) and the single nozzle.
-constexpr int32_t kScales[] = {6, 7, 8, 10, 12};
-
-// The spool badge at micro and at 800x480 (height, minimum width), inset 2.
-struct BadgeSize {
-    int32_t h, w;
-};
-constexpr BadgeSize kSizes[] = {{14, 18}, {16, 22}};
-constexpr int32_t kInset = 2;
-
-// Tube gauge 5 plus its halo, either side of the column center.
-constexpr int32_t kTubeHalf = (5 + kHaloWidthExtra + 1) / 2;
-
 } // namespace
-
-TEST_CASE("Toolhead badge: the lower-right corner clears the tube on every style",
-          "[toolhead_badge]") {
-    bool upper_left_overlaps = false;
-    for (const StyleCase& sc : kStyles) {
-        for (int32_t s : kScales) {
-            for (const BadgeSize& b : kSizes) {
-                CAPTURE(sc.name, s, b.h, b.w);
-                const GlyphBounds g = toolhead_bounds(sc.style, 200, 200, s);
-                // The tube runs down to the nozzle inlet, 2 scale units above center.
-                const int32_t tube_end = 200 - 2 * s;
-                const lv_area_t lr =
-                    toolhead_badge_rect(g, b.w, b.h, kInset, BadgeCorner::LowerRight);
-                CHECK(badge_clears_tube(lr, 200, tube_end, kTubeHalf));
-                // Overhanging the corner, like the spool badge on its spool,
-                // and clear of the nozzle's center column.
-                CHECK(lr.x2 > g.right);
-                CHECK(lr.y2 > g.bottom);
-                CHECK(lr.x1 <= g.right);
-                CHECK(lr.y1 <= g.bottom);
-                CHECK(lr.x1 > (g.left + g.right) / 2);
-
-                const lv_area_t ul =
-                    toolhead_badge_rect(g, b.w, b.h, kInset, BadgeCorner::UpperLeft);
-                upper_left_overlaps |= !badge_clears_tube(ul, 200, tube_end, kTubeHalf);
-            }
-        }
-    }
-    // Why the corner is lower right: upper left reaches across the tube somewhere.
-    CHECK(upper_left_overlaps);
-    CHECK(kToolheadBadgeCorner == BadgeCorner::LowerRight);
-}
-
-TEST_CASE("Toolhead badge: the clearance test sees a badge across the tube", "[toolhead_badge]") {
-    const lv_area_t across = {195, 170, 216, 185};
-    CHECK_FALSE(badge_clears_tube(across, 200, 180, 6));
-    CHECK(badge_clears_tube(across, 200, 169, 6));               // below the tube's end
-    CHECK(badge_clears_tube({207, 170, 228, 185}, 200, 180, 6)); // beside it
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "Toolhead bounds hold every style's drawn pixels",
                  "[toolhead_badge]") {

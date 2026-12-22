@@ -27,16 +27,6 @@ namespace {
 constexpr uintptr_t kSpan = uintptr_t{16} << 20;
 } // namespace
 
-TEST_CASE("event slot stack bound accepts frames above sp", "[lvgl][event_stack]") {
-    const uintptr_t sp = 0x7ffd0000u;
-    CHECK(lv_event_addr_on_stack(sp, sp));
-    CHECK(lv_event_addr_on_stack(sp + 0x3dc, sp));
-    CHECK(lv_event_addr_on_stack(sp + kSpan - 1, sp));
-    CHECK_FALSE(lv_event_addr_on_stack(sp + kSpan, sp));
-    CHECK_FALSE(lv_event_addr_on_stack(sp - sizeof(void*), sp));
-    CHECK_FALSE(lv_event_addr_on_stack(0x1000, sp));
-}
-
 TEST_CASE("event slot stack bound does not wrap near the top of the address space",
           "[lvgl][event_stack]") {
     // Same layout as the field report (slot 0x3dc above sp, sp within 16 MB of

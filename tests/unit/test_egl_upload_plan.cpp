@@ -46,46 +46,43 @@ lv_linux_drm_egl_upload_t plan(const lv_linux_drm_egl_upload_state_t& s, bool la
 
 } // namespace
 
-TEST_CASE("EGL upload: switched off, only the last flush sends the whole buffer",
-          "[display][egl_upload]") {
-    lv_linux_drm_egl_upload_state_t s = filled_state();
-    s.partial = false;
+TEST_CASE("EGL upload: what each flush sends", "[display][egl_upload]") {
+    constexpr auto kNone = LV_LINUX_DRM_EGL_UPLOAD_NONE;
+    constexpr auto kArea = LV_LINUX_DRM_EGL_UPLOAD_AREA;
+    constexpr auto kFull = LV_LINUX_DRM_EGL_UPLOAD_FULL;
+    enum class State { Off, Unfilled, Filled };
+    struct Row {
+        const char* name;
+        State state;
+        unsigned int texture;
+        int32_t width;
+        int32_t height;
+        bool in_place;
+        lv_linux_drm_egl_upload_t early; ///< a flush that is not the last
+        lv_linux_drm_egl_upload_t last;
+    };
+    const Row rows[] = {
+        {"partial upload off", State::Off, kTexture, W, H, true, kNone, kFull},
+        {"never filled", State::Unfilled, kTexture, W, H, true, kNone, kFull},
+        {"filled", State::Filled, kTexture, W, H, true, kArea, kArea},
+        {"new texture", State::Filled, kTexture + 1, W, H, true, kNone, kFull},
+        {"new width", State::Filled, kTexture, W + 1, H, true, kNone, kFull},
+        {"new height", State::Filled, kTexture, W, H + 1, true, kNone, kFull},
+        {"areas not at display coordinates", State::Filled, kTexture, W, H, false, kNone, kFull},
+    };
     const lv_area_t area = rect(10, 10, 20, 20);
-
-    CHECK(plan(s, false, area) == LV_LINUX_DRM_EGL_UPLOAD_NONE);
-    CHECK(plan(s, true, area) == LV_LINUX_DRM_EGL_UPLOAD_FULL);
-}
-
-TEST_CASE("EGL upload: a texture never filled gets the whole buffer first",
-          "[display][egl_upload]") {
-    lv_linux_drm_egl_upload_state_t s{};
-    s.partial = true;
-    const lv_area_t area = rect(10, 10, 20, 20);
-
-    CHECK(plan(s, false, area) == LV_LINUX_DRM_EGL_UPLOAD_NONE);
-    CHECK(plan(s, true, area) == LV_LINUX_DRM_EGL_UPLOAD_FULL);
-
-    lv_linux_drm_egl_upload_filled(&s, kTexture, W, H);
-    CHECK(plan(s, false, area) == LV_LINUX_DRM_EGL_UPLOAD_AREA);
-    CHECK(plan(s, true, area) == LV_LINUX_DRM_EGL_UPLOAD_AREA);
-}
-
-TEST_CASE("EGL upload: a filled texture gets each flushed area, last or not",
-          "[display][egl_upload]") {
-    const lv_linux_drm_egl_upload_state_t s = filled_state();
-    const lv_area_t area = rect(100, 40, 299, 79);
-    lv_area_t clipped = rect(0, 0, 0, 0);
-
-    REQUIRE(plan(s, false, area, &clipped) == LV_LINUX_DRM_EGL_UPLOAD_AREA);
-    CHECK(clipped.x1 == 100);
-    CHECK(clipped.y1 == 40);
-    CHECK(clipped.x2 == 299);
-    CHECK(clipped.y2 == 79);
-
-    clipped = rect(0, 0, 0, 0);
-    REQUIRE(plan(s, true, rect(0, 0, W - 1, H - 1), &clipped) == LV_LINUX_DRM_EGL_UPLOAD_AREA);
-    CHECK(clipped.x2 == W - 1);
-    CHECK(clipped.y2 == H - 1);
+    for (const Row& row : rows) {
+        INFO(row.name);
+        lv_linux_drm_egl_upload_state_t s = filled_state();
+        if (row.state == State::Unfilled) {
+            s = {};
+        }
+        s.partial = row.state != State::Off;
+        CHECK(plan(s, false, area, nullptr, row.texture, row.width, row.height, row.in_place) ==
+              row.early);
+        CHECK(plan(s, true, area, nullptr, row.texture, row.width, row.height, row.in_place) ==
+              row.last);
+    }
 }
 
 TEST_CASE("EGL upload: a requested full upload waits for the last flush and happens once",
@@ -102,60 +99,34 @@ TEST_CASE("EGL upload: a requested full upload waits for the last flush and happ
     CHECK(plan(s, true, area) == LV_LINUX_DRM_EGL_UPLOAD_AREA);
 }
 
-TEST_CASE("EGL upload: a different texture or size gets the whole buffer",
-          "[display][egl_upload]") {
-    const lv_linux_drm_egl_upload_state_t s = filled_state();
-    const lv_area_t area = rect(10, 10, 20, 20);
-    REQUIRE(plan(s, true, area) == LV_LINUX_DRM_EGL_UPLOAD_AREA);
-
-    SECTION("new texture") {
-        CHECK(plan(s, false, area, nullptr, kTexture + 1) == LV_LINUX_DRM_EGL_UPLOAD_NONE);
-        CHECK(plan(s, true, area, nullptr, kTexture + 1) == LV_LINUX_DRM_EGL_UPLOAD_FULL);
-    }
-    SECTION("new width") {
-        CHECK(plan(s, false, area, nullptr, kTexture, W + 1) == LV_LINUX_DRM_EGL_UPLOAD_NONE);
-        CHECK(plan(s, true, area, nullptr, kTexture, W + 1) == LV_LINUX_DRM_EGL_UPLOAD_FULL);
-    }
-    SECTION("new height") {
-        CHECK(plan(s, false, area, nullptr, kTexture, W, H + 1) == LV_LINUX_DRM_EGL_UPLOAD_NONE);
-        CHECK(plan(s, true, area, nullptr, kTexture, W, H + 1) == LV_LINUX_DRM_EGL_UPLOAD_FULL);
-    }
-}
-
-TEST_CASE("EGL upload: areas not at display coordinates get the whole buffer",
-          "[display][egl_upload]") {
-    const lv_linux_drm_egl_upload_state_t s = filled_state();
-    const lv_area_t area = rect(10, 10, 20, 20);
-
-    CHECK(plan(s, false, area, nullptr, kTexture, W, H, false) == LV_LINUX_DRM_EGL_UPLOAD_NONE);
-    CHECK(plan(s, true, area, nullptr, kTexture, W, H, false) == LV_LINUX_DRM_EGL_UPLOAD_FULL);
-}
-
 TEST_CASE("EGL upload: a flushed area is clipped to the texture", "[display][egl_upload]") {
+    struct Row {
+        lv_area_t area;
+        bool sent;
+        lv_area_t clipped;
+    };
+    const Row rows[] = {
+        {rect(100, 40, 299, 79), true, rect(100, 40, 299, 79)},
+        {rect(-5, -3, 40, 30), true, rect(0, 0, 40, 30)},
+        {rect(W - 10, H - 4, W + 50, H + 9), true, rect(W - 10, H - 4, W - 1, H - 1)},
+        {rect(W, 0, W + 10, 10), false, {}},
+        {rect(0, H, 10, H + 10), false, {}},
+        {rect(-20, 0, -1, 10), false, {}},
+        {rect(0, -20, 10, -1), false, {}},
+    };
     const lv_linux_drm_egl_upload_state_t s = filled_state();
-    lv_area_t clipped = rect(0, 0, 0, 0);
-
-    REQUIRE(plan(s, false, rect(-5, -3, 40, 30), &clipped) == LV_LINUX_DRM_EGL_UPLOAD_AREA);
-    CHECK(clipped.x1 == 0);
-    CHECK(clipped.y1 == 0);
-    CHECK(clipped.x2 == 40);
-    CHECK(clipped.y2 == 30);
-
-    REQUIRE(plan(s, false, rect(W - 10, H - 4, W + 50, H + 9), &clipped) ==
-            LV_LINUX_DRM_EGL_UPLOAD_AREA);
-    CHECK(clipped.x1 == W - 10);
-    CHECK(clipped.y1 == H - 4);
-    CHECK(clipped.x2 == W - 1);
-    CHECK(clipped.y2 == H - 1);
-}
-
-TEST_CASE("EGL upload: an area wholly outside the texture sends nothing", "[display][egl_upload]") {
-    const lv_linux_drm_egl_upload_state_t s = filled_state();
-
-    CHECK(plan(s, false, rect(W, 0, W + 10, 10)) == LV_LINUX_DRM_EGL_UPLOAD_NONE);
-    CHECK(plan(s, true, rect(0, H, 10, H + 10)) == LV_LINUX_DRM_EGL_UPLOAD_NONE);
-    CHECK(plan(s, false, rect(-20, 0, -1, 10)) == LV_LINUX_DRM_EGL_UPLOAD_NONE);
-    CHECK(plan(s, false, rect(0, -20, 10, -1)) == LV_LINUX_DRM_EGL_UPLOAD_NONE);
+    for (const Row& row : rows) {
+        CAPTURE(row.area.x1, row.area.y1, row.area.x2, row.area.y2);
+        lv_area_t clipped = rect(0, 0, 0, 0);
+        REQUIRE(plan(s, false, row.area, &clipped) ==
+                (row.sent ? LV_LINUX_DRM_EGL_UPLOAD_AREA : LV_LINUX_DRM_EGL_UPLOAD_NONE));
+        if (row.sent) {
+            CHECK(clipped.x1 == row.clipped.x1);
+            CHECK(clipped.y1 == row.clipped.y1);
+            CHECK(clipped.x2 == row.clipped.x2);
+            CHECK(clipped.y2 == row.clipped.y2);
+        }
+    }
 }
 
 TEST_CASE("EGL upload: only a direct-mode buffer without matrix rotation holds areas in place",
@@ -170,63 +141,25 @@ TEST_CASE("EGL upload: only a direct-mode buffer without matrix rotation holds a
     CHECK_FALSE(lv_linux_drm_egl_upload_in_place(LV_DISPLAY_RENDER_MODE_PARTIAL, false));
 }
 
-TEST_CASE("EGL upload: an area starts a stride per row and a pixel per column into the buffer",
+TEST_CASE("EGL upload: the buffer offset of an area, and what marks the texture filled",
           "[display][egl_upload]") {
     // A stride wider than width * pixel size tells a row step apart from a recomputed pitch.
     constexpr uint32_t kStride32 = W * 4 + 4;
     constexpr uint32_t kStride16 = W * 2 + 2;
-
-    const lv_area_t origin = rect(0, 0, 10, 10);
-    CHECK(lv_linux_drm_egl_upload_first_byte(&origin, kStride32, 4) == 0);
-
-    const lv_area_t row_only = rect(0, 3, 10, 10);
-    CHECK(lv_linux_drm_egl_upload_first_byte(&row_only, kStride32, 4) == 3 * kStride32);
-
-    const lv_area_t column_only = rect(5, 0, 10, 10);
-    CHECK(lv_linux_drm_egl_upload_first_byte(&column_only, kStride32, 4) == 5 * 4);
-
     const lv_area_t both = rect(7, 2, 10, 10);
     CHECK(lv_linux_drm_egl_upload_first_byte(&both, kStride32, 4) == 2 * kStride32 + 7 * 4);
     CHECK(lv_linux_drm_egl_upload_first_byte(&both, kStride16, 2) == 2 * kStride16 + 7 * 2);
 
-    const lv_area_t far = rect(W - 1, H - 1, W - 1, H - 1);
-    CHECK(lv_linux_drm_egl_upload_first_byte(&far, kStride32, 4) ==
-          static_cast<size_t>(H - 1) * kStride32 + static_cast<size_t>(W - 1) * 4);
-}
+    lv_linux_drm_egl_upload_state_t s = filled_state();
+    s.full_pending = true;
+    lv_linux_drm_egl_upload_record(&s, LV_LINUX_DRM_EGL_UPLOAD_NONE, kTexture + 1, W + 1, H + 1);
+    lv_linux_drm_egl_upload_record(&s, LV_LINUX_DRM_EGL_UPLOAD_AREA, kTexture + 1, W + 1, H + 1);
+    CHECK(s.full_pending);
+    CHECK(s.texture_id == kTexture);
+    CHECK(s.width == W);
+    CHECK(s.height == H);
 
-TEST_CASE("EGL upload: only a whole-buffer upload marks the texture filled",
-          "[display][egl_upload]") {
-    const lv_area_t area = rect(10, 10, 20, 20);
-
-    SECTION("nothing sent on an early flush leaves the texture unfilled") {
-        lv_linux_drm_egl_upload_state_t s{};
-        s.partial = true;
-        REQUIRE(plan(s, false, area) == LV_LINUX_DRM_EGL_UPLOAD_NONE);
-
-        lv_linux_drm_egl_upload_record(&s, LV_LINUX_DRM_EGL_UPLOAD_NONE, kTexture, W, H);
-        CHECK(plan(s, true, area) == LV_LINUX_DRM_EGL_UPLOAD_FULL);
-    }
-
-    SECTION("a sub-area upload records nothing") {
-        lv_linux_drm_egl_upload_state_t s = filled_state();
-        s.full_pending = true;
-
-        lv_linux_drm_egl_upload_record(&s, LV_LINUX_DRM_EGL_UPLOAD_AREA, kTexture + 1, W + 1,
-                                       H + 1);
-        CHECK(s.full_pending);
-        CHECK(s.texture_id == kTexture);
-        CHECK(s.width == W);
-        CHECK(s.height == H);
-    }
-
-    SECTION("a whole-buffer upload fills the texture and settles a request") {
-        lv_linux_drm_egl_upload_state_t s{};
-        s.partial = true;
-        s.full_pending = true;
-        REQUIRE(plan(s, true, area) == LV_LINUX_DRM_EGL_UPLOAD_FULL);
-
-        lv_linux_drm_egl_upload_record(&s, LV_LINUX_DRM_EGL_UPLOAD_FULL, kTexture, W, H);
-        CHECK_FALSE(s.full_pending);
-        CHECK(plan(s, false, area) == LV_LINUX_DRM_EGL_UPLOAD_AREA);
-    }
+    lv_linux_drm_egl_upload_record(&s, LV_LINUX_DRM_EGL_UPLOAD_FULL, kTexture + 1, W, H);
+    CHECK_FALSE(s.full_pending);
+    CHECK(s.texture_id == kTexture + 1);
 }

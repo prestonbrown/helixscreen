@@ -4,7 +4,6 @@
 // The Snapmaker U1 channel_state classifier and the op-outcome resolver. Pure:
 // no backend, no LVGL.
 
-#include "../test_helpers/sample_checks.h"
 #include "snapmaker_channel_state.h"
 
 #include "../catch_amalgamated.hpp"
@@ -12,59 +11,36 @@
 using namespace helix;
 using namespace helix::snapmaker;
 
-TEST_CASE("channel state: table rows set the latch flags the backend reads",
+TEST_CASE("channel state: the table and its prefix and suffix fallback",
           "[snapmaker][channel_state]") {
-    const auto load_done = classify_channel_state("load_finish");
-    CHECK(load_done.action == AmsAction::IDLE);
-    CHECK(load_done.is_terminal);
-    CHECK(load_done.sets_loaded);
-    CHECK_FALSE(load_done.clears_loaded);
-
-    const auto unload_done = classify_channel_state("unload_finish");
-    CHECK(unload_done.is_terminal);
-    CHECK(unload_done.clears_loaded);
-    CHECK_FALSE(unload_done.sets_loaded);
-
-    // preload_finish rests the channel and clears the latch but ends no op.
-    const auto preload_done = classify_channel_state("preload_finish");
-    CHECK_FALSE(preload_done.is_terminal);
-    CHECK(preload_done.clears_loaded);
-
-    // A finished manual extrude is not a load: it must not set the latch.
-    const auto manual_done = classify_channel_state("manual_sta_finish");
-    CHECK(manual_done.is_terminal);
-    CHECK_FALSE(manual_done.sets_loaded);
-
-    const auto factory = classify_channel_state("test");
-    CHECK(factory.ignore);
-    CHECK(factory.action == AmsAction::IDLE);
-}
-
-TEST_CASE("channel state: every table *_fail state reads as an error",
-          "[snapmaker][channel_state]") {
-    for (const char* s : {"preload_fail", "load_fail", "unload_fail", "manual_sta_prepare_fail",
-                          "manual_sta_extrude_fail", "manual_sta_flush_fail", "manual_sta_fail"}) {
-        CAPTURE(s);
-        const auto info = classify_channel_state(s);
-        REQUIRE(info.action == AmsAction::ERROR);
-        CHECK(info.is_fail);
-        CHECK(info.phase == -1);
-    }
-}
-
-TEST_CASE("channel state: a state the table lacks falls back by prefix and suffix",
-          "[snapmaker][channel_state]") {
+    enum class Latch { Keep, Sets, Clears };
     struct Row {
         const char* state;
         AmsAction action;
         int phase;
         bool terminal;
         bool fail;
+        Latch latch = Latch::Keep;
     };
     // Literal expectations: load/manual/preload phases are Home 0, Select 1,
     // Feed 2, Heat 3, Extrude 4, Purge 5; unload is Home 0, Select 1, Heat 2,
     // Retract 3.
     const Row rows[] = {
+        // Table states.
+        {"load_finish", AmsAction::IDLE, -1, true, false, Latch::Sets},
+        {"unload_finish", AmsAction::IDLE, -1, true, false, Latch::Clears},
+        // Rests the channel and clears the latch but ends no op.
+        {"preload_finish", AmsAction::IDLE, -1, false, false, Latch::Clears},
+        // A finished manual extrude is not a load.
+        {"manual_sta_finish", AmsAction::IDLE, -1, true, false},
+        {"preload_fail", AmsAction::ERROR, -1, false, true},
+        {"load_fail", AmsAction::ERROR, -1, false, true},
+        {"unload_fail", AmsAction::ERROR, -1, false, true},
+        {"manual_sta_prepare_fail", AmsAction::ERROR, -1, false, true},
+        {"manual_sta_extrude_fail", AmsAction::ERROR, -1, false, true},
+        {"manual_sta_flush_fail", AmsAction::ERROR, -1, false, true},
+        {"manual_sta_fail", AmsAction::ERROR, -1, false, true},
+        // Fallback by prefix and suffix.
         {"load_future_homing", AmsAction::LOADING, 0, false, false},
         {"load_future_prepare", AmsAction::LOADING, 0, false, false},
         {"load_future_picking", AmsAction::LOADING, 1, false, false},
@@ -84,26 +60,26 @@ TEST_CASE("channel state: a state the table lacks falls back by prefix and suffi
         {"load_future_finish", AmsAction::IDLE, -1, true, false},
         {"unload_future_finish", AmsAction::IDLE, -1, true, false},
         {"something_else", AmsAction::IDLE, -1, false, false},
+        // A bare suffix names no op.
+        {"_fail", AmsAction::IDLE, -1, false, false},
+        {"_finish", AmsAction::IDLE, -1, false, false},
         {"", AmsAction::IDLE, -1, false, false},
     };
-    helix::test::SampleChecks samples;
     for (const auto& r : rows) {
+        CAPTURE(r.state);
         const auto info = classify_channel_state(r.state);
-        const bool as_expected = (info.action == r.action) && (info.phase == r.phase) &&
-                                 (info.is_terminal == r.terminal) && (info.is_fail == r.fail);
-        SAMPLE_CHECK(samples, as_expected, r.state);
-        // The fallback never claims to set or clear the loaded latch.
-        const bool touches_latch = info.sets_loaded || info.clears_loaded || info.ignore;
-        SAMPLE_CHECK_FALSE(samples, touches_latch, r.state);
+        CHECK(info.action == r.action);
+        CHECK(info.phase == r.phase);
+        CHECK(info.is_terminal == r.terminal);
+        CHECK(info.is_fail == r.fail);
+        CHECK(info.sets_loaded == (r.latch == Latch::Sets));
+        CHECK(info.clears_loaded == (r.latch == Latch::Clears));
+        CHECK_FALSE(info.ignore);
     }
-    samples.done(std::size(rows) * 2);
-}
 
-TEST_CASE("channel state: a bare suffix is not a family member", "[snapmaker][channel_state]") {
-    // "_fail" alone has nothing before the suffix, so it names no failed op.
-    CHECK(classify_channel_state("_fail").action == AmsAction::IDLE);
-    CHECK_FALSE(classify_channel_state("_fail").is_fail);
-    CHECK_FALSE(classify_channel_state("_finish").is_terminal);
+    // The factory self-test is ignored.
+    CHECK(classify_channel_state("test").ignore);
+    CHECK(classify_channel_state("test").action == AmsAction::IDLE);
 }
 
 TEST_CASE("channel_state_in_progress: only load and unload steps count",
@@ -129,70 +105,39 @@ TEST_CASE("observed_change: first values and repeats are not events",
     CHECK(observed_change("load_feeding", "load_finish"));
 }
 
-TEST_CASE("resolve_op_outcome: a terminal step reported while the channel rests is the outcome",
+TEST_CASE("resolve_op_outcome: an op's end is reported once, when the channel rests",
           "[snapmaker][channel_state]") {
-    // channel_state kept the resting state; channel_action_state moved to the op's end.
-    const auto r = resolve_op_outcome("wait_insert", "load_extruding", "load_finish", "");
-    REQUIRE(r.outcome.has_value());
-    CHECK(*r.outcome == "load_finish");
-    CHECK(r.held.empty());
-
-    const auto fail = resolve_op_outcome("preload_finish", "load_feeding", "load_fail", "");
-    REQUIRE(fail.outcome.has_value());
-    CHECK(*fail.outcome == "load_fail");
-}
-
-TEST_CASE("resolve_op_outcome: an outcome waits for a channel still stepping",
-          "[snapmaker][channel_state]") {
-    const auto held = resolve_op_outcome("load_flushing", "load_extruding", "load_finish", "");
-    CHECK_FALSE(held.outcome.has_value());
-    CHECK(held.held == "load_finish");
-
-    // The channel settles on a later frame with no further action change.
-    const auto settled = resolve_op_outcome("wait_insert", "load_finish", "load_finish", held.held);
-    REQUIRE(settled.outcome.has_value());
-    CHECK(*settled.outcome == "load_finish");
-    CHECK(settled.held.empty());
-}
-
-TEST_CASE("resolve_op_outcome: a new step drops a held outcome", "[snapmaker][channel_state]") {
-    const auto r =
-        resolve_op_outcome("unload_heating", "load_finish", "unload_prepare", "load_finish");
-    CHECK_FALSE(r.outcome.has_value());
-    CHECK(r.held.empty());
-}
-
-TEST_CASE("resolve_op_outcome: the first or an unchanged action state says nothing",
-          "[snapmaker][channel_state]") {
-    // First value a channel reports: an op that ended before anyone watched.
-    const auto first = resolve_op_outcome("wait_insert", "", "load_finish", "");
-    CHECK_FALSE(first.outcome.has_value());
-    CHECK(first.held.empty());
-
-    // Unchanged: the previous op's outcome, not this one's.
-    const auto repeat = resolve_op_outcome("wait_insert", "load_finish", "load_finish", "");
-    CHECK_FALSE(repeat.outcome.has_value());
-    CHECK(repeat.held.empty());
-}
-
-TEST_CASE("resolve_op_outcome: when the channel reports the end itself the held outcome is dropped",
-          "[snapmaker][channel_state]") {
-    const auto done = resolve_op_outcome("load_finish", "load_flushing", "load_finish", "");
-    CHECK_FALSE(done.outcome.has_value());
-    CHECK(done.held.empty());
-
-    const auto failed = resolve_op_outcome("load_fail", "load_feeding", "load_fail", "");
-    CHECK_FALSE(failed.outcome.has_value());
-    CHECK(failed.held.empty());
-}
-
-TEST_CASE("resolve_op_outcome: the factory test state and a blank channel hold the outcome",
-          "[snapmaker][channel_state]") {
-    const auto test_state = resolve_op_outcome("test", "load_extruding", "load_finish", "");
-    CHECK_FALSE(test_state.outcome.has_value());
-    CHECK(test_state.held == "load_finish");
-
-    const auto blank = resolve_op_outcome("", "load_extruding", "load_finish", "");
-    CHECK_FALSE(blank.outcome.has_value());
-    CHECK(blank.held == "load_finish");
+    struct Row {
+        const char* state;
+        const char* last_action;
+        const char* action;
+        const char* held_in;
+        const char* outcome; // "": none
+        const char* held;
+    };
+    const Row rows[] = {
+        // channel_state kept the resting state while the action moved to the op's end.
+        {"wait_insert", "load_extruding", "load_finish", "", "load_finish", ""},
+        {"preload_finish", "load_feeding", "load_fail", "", "load_fail", ""},
+        // Still stepping: held until the channel settles, with no further action change.
+        {"load_flushing", "load_extruding", "load_finish", "", "", "load_finish"},
+        {"wait_insert", "load_finish", "load_finish", "load_finish", "load_finish", ""},
+        // A new step drops a held outcome.
+        {"unload_heating", "load_finish", "unload_prepare", "load_finish", "", ""},
+        // First value, or unchanged: an op that ended before anyone watched.
+        {"wait_insert", "", "load_finish", "", "", ""},
+        {"wait_insert", "load_finish", "load_finish", "", "", ""},
+        // The channel reports the end itself.
+        {"load_finish", "load_flushing", "load_finish", "", "", ""},
+        {"load_fail", "load_feeding", "load_fail", "", "", ""},
+        // The factory test state and a blank channel hold it.
+        {"test", "load_extruding", "load_finish", "", "", "load_finish"},
+        {"", "load_extruding", "load_finish", "", "", "load_finish"},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(r.state, r.last_action, r.action, r.held_in);
+        const auto result = resolve_op_outcome(r.state, r.last_action, r.action, r.held_in);
+        CHECK(result.outcome.value_or("") == r.outcome);
+        CHECK(result.held == r.held);
+    }
 }

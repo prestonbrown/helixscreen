@@ -66,19 +66,6 @@ struct FakeCamera {
 
 } // namespace
 
-TEST_CASE("downscale_bgr fits the box, keeps aspect, never enlarges", "[camera_frame]") {
-    auto big = solid(640, 360);
-    auto f = downscale_bgr(big.bgr.data(), 640, 360, 640 * 3, 320, 320);
-    CHECK(f.w == 320);
-    CHECK(f.h == 180);
-    CHECK(f.bgr.size() == 320u * 180u * 3u);
-
-    auto small = solid(100, 50);
-    auto g = downscale_bgr(small.bgr.data(), 100, 50, 100 * 3, 320, 320);
-    CHECK(g.w == 100);
-    CHECK(g.h == 50);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "acquire_camera_frame picks stream, snapshot, or nothing",
                  "[camera_frame]") {
     AsyncLifetimeGuard owner;

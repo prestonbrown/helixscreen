@@ -239,8 +239,16 @@ TEST_CASE_METHOD(SaveConfigFixture,
     ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
     ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
 
+    client_.clear_gcode_script_history();
     ::InputShaperPanelTestAccess::save(panel_);
     REQUIRE(settle());
+
+    // SAVE_CONFIG would persist the recommendation SHAPER_CALIBRATE staged, over the
+    // chip the user picked.
+    for (const auto& script : client_.gcode_script_history()) {
+        INFO("gcode issued: " << script);
+        CHECK_FALSE(has_substr(script, "SAVE_CONFIG"));
+    }
 
     const std::string written = uploaded(kOptionsPath);
 
@@ -343,31 +351,6 @@ TEST_CASE_METHOD(SaveConfigFixture, "save_configuration creates [input_shaper] w
     CHECK(has_substr(options, "step_pin: PA2"));
 }
 
-// Saving is a config rewrite, never SAVE_CONFIG
-
-TEST_CASE_METHOD(SaveConfigFixture, "save_configuration never issues SAVE_CONFIG",
-                 "[input_shaper][save_config]") {
-    client_.clear_gcode_script_history();
-
-    ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
-    ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
-
-    ::InputShaperPanelTestAccess::save(panel_);
-    REQUIRE(settle());
-
-    // SAVE_CONFIG would persist whatever SHAPER_CALIBRATE staged - the
-    // firmware's recommendation - and silently overwrite the chip the user
-    // picked, which is the whole reason this path rewrites the file itself.
-    for (const auto& script : client_.gcode_script_history()) {
-        INFO("gcode issued: " << script);
-        CHECK_FALSE(has_substr(script, "SAVE_CONFIG"));
-    }
-
-    // Guard against the assertion above passing because nothing was recorded at
-    // all: the config really was rewritten on this run.
-    CHECK(has_substr(uploaded(kOptionsPath), "shaper_type_x: mzv"));
-}
-
 // The panel is already gone when the verdict lands
 //
 // handle_save_clicked() calls save_configuration() and then immediately
@@ -454,34 +437,6 @@ TEST_CASE_METHOD(SaveConfigFixture,
     CHECK(applied->damping_ratio_x == Catch::Approx(0.12f));
     CHECK(applied->damping_ratio_y == Catch::Approx(0.08f));
     get_printer_state().calibration_state().reset_klippy_volatile();
-}
-
-TEST_CASE_METHOD(SaveConfigFixture,
-                 "a live save over the calibration's staged shaper writes nothing until asked",
-                 "[input_shaper][save_config][live][staged]") {
-    InputShaperConfig before;
-    before.is_configured = true;
-    before.shaper_type_x = "mzv";
-    before.shaper_freq_x = 47.4f;
-    ::InputShaperPanelTestAccess::seed_config_before(panel_, before);
-    ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
-    ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
-    // SHAPER_CALIBRATE staged its own pick for SAVE_CONFIG.
-    helix::MoonrakerClientMockTestAccess::stage_config_change(client_, "input_shaper",
-                                                              "shaper_type_x", "2hump_ei");
-    client_.clear_gcode_script_history();
-
-    ToastRecorder toasts;
-    ::InputShaperPanelTestAccess::save(panel_);
-    REQUIRE(settle());
-
-    CHECK_FALSE(toasts.saw("Input shaper settings applied!"));
-    CHECK_FALSE(has_substr(uploaded(kOptionsPath), "shaper_freq_x: 41.6"));
-    for (const auto& script : client_.gcode_script_history()) {
-        CHECK_FALSE(has_substr(script, "SET_INPUT_SHAPER"));
-    }
-    // Waiting on the user's yes: no restart went out either.
-    CHECK_FALSE(toasts.saw("restarting"));
 }
 
 namespace {

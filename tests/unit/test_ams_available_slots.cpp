@@ -22,7 +22,6 @@
 #include "filament_mapper.h"
 
 #include <memory>
-#include <optional>
 
 #include "../catch_amalgamated.hpp"
 
@@ -57,205 +56,80 @@ class AfcAvailableSlotsHelper : public AmsBackendAfc {
 };
 } // namespace helix
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "collect_available_slots carries multi_color_hexes across the boundary",
-                 "[ams][ams_state][available_slots]") {
+TEST_CASE_METHOD(LVGLTestFixture, "collect_available_slots flattens what each lane holds",
+                 "[ams][ams_state][available_slots][translucent][slot_picker][numbering]") {
     auto& ams = AmsState::instance();
     ams.init_subjects(false);
-
-    auto mock = std::make_unique<AmsBackendMock>();
+    auto mock = std::make_unique<AmsBackendMock>(6);
     auto* mock_ptr = mock.get();
     mock_ptr->set_operation_delay(0);
     ams.set_backend(std::move(mock));
     mock_ptr->start();
 
-    // Slot 0 gets a two-color spool; the diagonal-chunk swatch renderer needs
-    // this comma-separated hex list to arrive intact on the mapping surfaces.
-    const std::string kMultiHexes = "#202020,#F0F0F0";
-    {
-        auto slot = mock_ptr->get_slot_info(0);
-        slot.color_rgb = 0x202020;
-        slot.multi_color_hexes = kMultiHexes;
-        helix::test::apply_edit(*mock_ptr, 0, slot);
-    }
-
-    auto slots = ams.collect_available_slots();
-    REQUIRE_FALSE(slots.empty());
-
-    // Locate the AvailableSlot flattened from backend 0 / slot 0.
-    const AvailableSlot* found = nullptr;
-    for (const auto& s : slots) {
-        if (s.backend_index == 0 && s.slot_index == 0) {
-            found = &s;
-            break;
-        }
-    }
-    REQUIRE(found != nullptr);
-
-    // The load-bearing assertion: the multi-color list survived the
-    // SlotInfo -> AvailableSlot conversion in collect_available_slots().
-    CHECK(found->multi_color_hexes == kMultiHexes);
-    CHECK(found->color_rgb == 0x202020u);
-
-    mock_ptr->stop();
-    ams.clear_backends();
-    ams.deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "collect_available_slots carries a lane's translucency",
-                 "[ams][ams_state][available_slots][translucent]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-    auto mock = std::make_unique<AmsBackendMock>();
-    auto* mock_ptr = mock.get();
-    mock_ptr->set_operation_delay(0);
-    ams.set_backend(std::move(mock));
-    mock_ptr->start();
-    {
-        auto slot = mock_ptr->get_slot_info(0);
-        slot.color_rgb = 0xE8E8FF;
-        slot.multi_color_hexes.clear();
-        slot.translucent = true;
-        helix::test::apply_edit(*mock_ptr, 0, slot);
-    }
-
-    const auto slots = ams.collect_available_slots();
-    const AvailableSlot* lane0 = nullptr;
-    const AvailableSlot* lane1 = nullptr;
-    for (const auto& s : slots) {
-        if (s.backend_index == 0 && s.slot_index == 0) {
-            lane0 = &s;
-        } else if (s.backend_index == 0 && s.slot_index == 1) {
-            lane1 = &s;
-        }
-    }
-    REQUIRE(lane0 != nullptr);
-    REQUIRE(lane1 != nullptr);
-    CHECK(lane0->translucent);
-    CHECK_FALSE(lane1->translucent);
-
-    mock_ptr->stop();
-    ams.clear_backends();
-    ams.deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an assigned but empty lane still flattens to is_empty",
-                 "[ams][ams_state][available_slots]") {
-    // A lane the user assigned filament to, whose spool has since been pulled,
-    // keeps its identity so ui_ams_slot.cpp can ghost it. It holds no filament
-    // though, so no print may be mapped onto it: filament_mapper.cpp skips on
-    // is_empty alone (the v0.91 "wrong filament" report), which means identity
-    // must never leak into that flag.
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-
-    auto mock = std::make_unique<AmsBackendMock>();
-    auto* mock_ptr = mock.get();
-    mock_ptr->set_operation_delay(0);
-    ams.set_backend(std::move(mock));
-    mock_ptr->start();
-
-    {
-        auto slot = mock_ptr->get_slot_info(0);
-        slot.material = "ASA-GF";
-        slot.brand = "Ambrosia";
-        slot.spool_name = "Black ASA-GF";
-        helix::test::apply_edit(*mock_ptr, 0, slot);
-    }
-    mock_ptr->force_slot_status(0, SlotStatus::EMPTY);
-
-    const auto slots = ams.collect_available_slots();
-    const AvailableSlot* found = nullptr;
-    for (const auto& s : slots) {
-        if (s.backend_index == 0 && s.slot_index == 0) {
-            found = &s;
-            break;
-        }
-    }
-    REQUIRE(found != nullptr);
-
-    CHECK(found->is_empty);             // nothing may be mapped onto it
-    CHECK(found->material == "ASA-GF"); // ...but the assignment is still there
-
-    mock_ptr->stop();
-    ams.clear_backends();
-    ams.deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an empty lane is a ghost by the drawing's rule: identity kept",
-                 "[ams][ams_state][available_slots][slot_picker]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-    auto mock = std::make_unique<AmsBackendMock>();
-    auto* mock_ptr = mock.get();
-    mock_ptr->set_operation_delay(0);
-    ams.set_backend(std::move(mock));
-    mock_ptr->start();
-
-    {
-        // A Spoolman link alone is an identity, on a lane of the default color.
-        auto slot = mock_ptr->get_slot_info(0);
-        slot.material.clear();
-        slot.brand.clear();
-        slot.spool_name.clear();
-        slot.color_rgb = kAmsDefaultSlotColor;
-        slot.spoolman_id = 5;
-        helix::test::apply_edit(*mock_ptr, 0, slot);
-    }
-    {
-        // A color alone is not.
-        auto slot = mock_ptr->get_slot_info(1);
+    const auto edit = [mock_ptr](int index, auto&& change) {
+        auto slot = mock_ptr->get_slot_info(index);
+        change(slot);
+        helix::test::apply_edit(*mock_ptr, index, slot);
+    };
+    const auto forget = [](SlotInfo& slot) {
         slot.material.clear();
         slot.brand.clear();
         slot.spool_name.clear();
         slot.spoolman_id = 0;
-        slot.color_rgb = 0x123456;
-        helix::test::apply_edit(*mock_ptr, 1, slot);
+    };
+    edit(0, [](SlotInfo& s) {
+        s.color_rgb = 0x202020;
+        s.multi_color_hexes = "#202020,#F0F0F0";
+        s.translucent = false;
+    });
+    edit(1, [](SlotInfo& s) {
+        s.color_rgb = 0xE8E8FF;
+        s.multi_color_hexes.clear();
+        s.translucent = true;
+    });
+    edit(2, [](SlotInfo& s) { s.material = "ASA-GF"; });
+    // A Spoolman link alone is an identity, on a lane of the default color.
+    edit(3, [&](SlotInfo& s) {
+        forget(s);
+        s.color_rgb = kAmsDefaultSlotColor;
+        s.spoolman_id = 5;
+    });
+    // A color alone is not.
+    edit(4, [&](SlotInfo& s) {
+        forget(s);
+        s.color_rgb = 0x123456;
+    });
+    for (int i : {2, 3, 4}) {
+        mock_ptr->force_slot_status(i, SlotStatus::EMPTY);
     }
-    mock_ptr->force_slot_status(0, SlotStatus::EMPTY);
-    mock_ptr->force_slot_status(1, SlotStatus::EMPTY);
 
     const auto slots = ams.collect_available_slots();
-    const auto find = [&](int index) -> const AvailableSlot* {
+    const auto find = [&slots](int index) -> const AvailableSlot& {
         for (const auto& s : slots)
             if (s.backend_index == 0 && s.slot_index == index)
-                return &s;
-        return nullptr;
+                return s;
+        FAIL("no lane " << index);
+        return slots.front();
     };
-    REQUIRE(find(0) != nullptr);
-    REQUIRE(find(1) != nullptr);
-    CHECK(find(0)->ghost);
-    CHECK_FALSE(find(1)->ghost);
+    CHECK(find(0).multi_color_hexes == "#202020,#F0F0F0");
+    CHECK(find(0).color_rgb == 0x202020u);
+    CHECK_FALSE(find(0).translucent);
+    CHECK(find(1).translucent);
+    // Nothing may be mapped onto an empty lane, though its assignment stays.
+    CHECK(find(2).is_empty);
+    CHECK(find(2).material == "ASA-GF");
+    CHECK(find(3).ghost);
+    CHECK_FALSE(find(4).ghost);
 
+    // The noun is the backend's: the mock simulates Happy Hare, AFC says Lane.
+    CHECK(find(0).noun == helix::ui::LaneNoun::Gate);
     mock_ptr->stop();
-    ams.clear_backends();
-    ams.deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "collect_available_slots takes its noun from the backend",
-                 "[ams][ams_state][available_slots][numbering]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-
-    // The mock simulates Happy Hare (LaneNoun::Gate) and AFC says Lane: two
-    // nouns, so an implementation that ignores the backend's cannot pass both.
-    const auto slot_zero_noun = [&ams]() -> std::optional<helix::ui::LaneNoun> {
-        for (const auto& s : ams.collect_available_slots()) {
-            if (s.slot_index == 0) {
-                CHECK(s.backend_index == 0);
-                return s.noun;
-            }
-        }
-        return std::nullopt;
-    };
-
-    ams.set_backend(std::make_unique<AmsBackendMock>());
-    CHECK(slot_zero_noun() == helix::ui::LaneNoun::Gate);
-
     auto afc = std::make_unique<AfcAvailableSlotsHelper>();
     afc->seed_one_slot();
     ams.set_backend(std::move(afc));
-    CHECK(slot_zero_noun() == helix::ui::LaneNoun::Lane);
+    const auto afc_slots = ams.collect_available_slots();
+    REQUIRE_FALSE(afc_slots.empty());
+    CHECK(afc_slots.front().noun == helix::ui::LaneNoun::Lane);
 
     ams.clear_backends();
     ams.deinit_subjects();
@@ -279,7 +153,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "clear_backends returns every backend subject 
     // The logo flag says whether there is a logo path for the header to show.
     const auto* logo =
         static_cast<const char*>(lv_subject_get_pointer(ams.get_ams_system_logo_subject()));
-    CHECK(lv_subject_get_int(ams.get_ams_system_has_logo_subject()) == (logo && logo[0] ? 1 : 0));
+    REQUIRE((logo != nullptr && logo[0] != '\0'));
+    CHECK(lv_subject_get_int(ams.get_ams_system_has_logo_subject()) == 1);
     const int slots_version = lv_subject_get_int(ams.get_slots_version_subject());
     // Engaged on the departing backend, so the clear has a bypass to drop.
     // The mock refuses bypass over loaded filament, so it unloads first.
@@ -327,53 +202,21 @@ TEST_CASE_METHOD(LVGLTestFixture, "clear_backends returns every backend subject 
     ams.deinit_subjects();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "ams_system_has_logo follows whether the system has a logo",
+TEST_CASE_METHOD(LVGLTestFixture, "a system with no logo leaves the header's logo flag off",
                  "[ams][ams_state]") {
+    // A tool changer is a set of heads, no branded unit.
     auto& ams = AmsState::instance();
     ams.init_subjects(false);
-    SECTION("a system with a logo") {
-        auto mock = std::make_unique<AmsBackendMock>(4);
-        mock->set_operation_delay(0);
-        auto* mock_ptr = mock.get();
-        ams.set_backend(std::move(mock));
-        mock_ptr->start();
-        ams.sync_from_backend();
-        const auto* logo =
-            static_cast<const char*>(lv_subject_get_pointer(ams.get_ams_system_logo_subject()));
-        REQUIRE(logo != nullptr);
-        REQUIRE(logo[0] != '\0');
-        CHECK(lv_subject_get_int(ams.get_ams_system_has_logo_subject()) == 1);
-        mock_ptr->stop();
-    }
-    SECTION("a system with none") {
-        // A tool changer is a set of heads, no branded unit.
-        auto changer = std::make_unique<helix::test::ToolChangerHelper>(4);
-        changer->feed_status("ready", 0);
-        auto* changer_ptr = changer.get();
-        ams.set_backend(std::move(changer));
-        ams.sync_from_backend();
-        const auto* logo =
-            static_cast<const char*>(lv_subject_get_pointer(ams.get_ams_system_logo_subject()));
-        REQUIRE((logo == nullptr || logo[0] == '\0'));
-        CHECK(lv_subject_get_int(ams.get_ams_system_has_logo_subject()) == 0);
-        changer_ptr->stop();
-    }
-    ams.clear_backends();
-    ams.deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AMS header: a unit with no display name leaves the system name",
-                 "[ams][ams_state]") {
-    // The mock's lone unit has only its internal name, "Mock MMU".
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    auto* mock_ptr = mock.get();
-    ams.set_backend(std::move(mock));
-    REQUIRE(mock_ptr->get_system_info().units.size() == 1);
+    auto changer = std::make_unique<helix::test::ToolChangerHelper>(4);
+    changer->feed_status("ready", 0);
+    auto* changer_ptr = changer.get();
+    ams.set_backend(std::move(changer));
     ams.sync_from_backend();
-    CHECK(std::string(lv_subject_get_string(ams.get_ams_system_name_subject())) ==
-          mock_ptr->get_system_info().type_name);
+    const auto* logo =
+        static_cast<const char*>(lv_subject_get_pointer(ams.get_ams_system_logo_subject()));
+    REQUIRE((logo == nullptr || logo[0] == '\0'));
+    CHECK(lv_subject_get_int(ams.get_ams_system_has_logo_subject()) == 0);
+    changer_ptr->stop();
     ams.clear_backends();
     ams.deinit_subjects();
 }

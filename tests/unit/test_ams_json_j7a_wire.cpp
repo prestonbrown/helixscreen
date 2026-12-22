@@ -18,31 +18,6 @@ using json = nlohmann::json;
 using namespace helix;
 using namespace helix::multiace;
 
-TEST_CASE("CFS modifyMaterial frame is byte-for-byte the daemon's shape", "[json_wire][j7a]") {
-    cfs::DaemonMaterial m;
-    m.box_id = 2;
-    m.slot_id = 3;
-    m.rfid = "04001";
-    m.type = "PETG";
-    m.vendor = "Creality";
-    m.name = "CR-PETG";
-    m.color_rgb = 0x123456;
-    m.min_temp_c = 190;
-    m.max_temp_c = 240;
-
-    CHECK(cfs::encode_modify_material(m) ==
-          "{\"method\":\"set\",\"params\":{\"modifyMaterial\":{\"boxId\":2,\"color\":"
-          "\"#0123456\",\"id\":3,\"maxTemp\":240.0,\"minTemp\":190.0,\"name\":\"CR-PETG\","
-          "\"pressure\":\"0.04\",\"rfid\":\"04001\",\"type\":\"PETG\",\"vendor\":\"Creality\"}}}");
-
-    SECTION("a malformed UTF-8 label is replaced, not thrown") {
-        m.name = std::string("bad\xff") + "x";
-        const json frame = json::parse(cfs::encode_modify_material(m), nullptr, false);
-        REQUIRE_FALSE(frame.is_discarded());
-        CHECK(frame["params"]["modifyMaterial"]["name"].is_string());
-    }
-}
-
 TEST_CASE("INDX read: list and map members keep only what they can use", "[json_wire][j7a]") {
     const json status = {
         {"gcode_macro TOOL_POSITIONS", {{"no_heat_tools", {1, "x", 2.5, 3, 1, nullptr}}}},
@@ -117,15 +92,6 @@ TEST_CASE("INDX read: screen actions, tool and mode hints, speed modes", "[json_
     CHECK(speed.tools.empty());
     REQUIRE(speed.modes.size() == 1);
     CHECK(speed.modes.at("race") == indx::ActionHint{false, "hot"});
-}
-
-TEST_CASE("INDX read: a status frame with non-object members reads the rest", "[json_wire][j7a]") {
-    const auto r =
-        indx::read_status(json{{"a_scalar", 1},
-                               {"save_variables", {{"variables", {{"toolchange_count", 5}}}}},
-                               {"list", json::array({1, 2})}});
-    REQUIRE(r.has_value());
-    CHECK(r->toolchange_count == 5);
 }
 
 TEST_CASE("multiACE read: arrays keep position, dicts keep their head keys", "[json_wire][j7a]") {

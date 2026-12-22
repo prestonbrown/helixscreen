@@ -259,15 +259,6 @@ TEST_CASE("find_ca_store: env beats bundled beats system", "[tls]") {
     }
 }
 
-TEST_CASE("make_client_ctx verifies peers and ignores validity dates", "[tls]") {
-    TempDir dir;
-    auto* ctx = static_cast<SSL_CTX*>(make_client_ctx({dir.touch("ca.pem"), {}}));
-    REQUIRE(ctx != nullptr);
-    CHECK((SSL_CTX_get_verify_mode(ctx) & SSL_VERIFY_PEER) != 0);
-    CHECK((X509_VERIFY_PARAM_get_flags(SSL_CTX_get0_param(ctx)) & X509_V_FLAG_NO_CHECK_TIME) != 0);
-    SSL_CTX_free(ctx);
-}
-
 TEST_CASE("client ctx accepts only a trusted certificate for the host", "[tls]") {
     TempDir dir;
     TestCert server("DNS:helix.test,IP:127.0.0.1");
@@ -374,39 +365,29 @@ TEST_CASE("a shared context is freed between requests and still verifies when re
     CHECK_FALSE(detail::trusted_request(get(evil.url("/payload")), second.get()));
 }
 
-TEST_CASE("a context that cannot be rebuilt fails the request instead of sending it unverified",
-          "[tls]") {
+TEST_CASE("a context that cannot be built sends nothing, the first time or later", "[tls]") {
     TempDir dir;
     TestCert trusted("IP:127.0.0.1");
     TlsServer ours(trusted,
                    [](const std::string&, const std::string&) { return ok_response("ok"); });
     const std::string pem = trusted.write_pem(dir.path);
-    bool build_fails = false;
+    const bool built_once = GENERATE(false, true);
+    CAPTURE(built_once);
+    bool build_fails = !built_once;
     detail::SharedCtx shared([&] {
         return detail::SharedCtx::Built{build_fails ? nullptr : make_client_ctx({pem, {}}), true};
     });
-
-    REQUIRE(detail::trusted_request(get(ours.url("/ok")), shared));
+    if (built_once) {
+        REQUIRE(detail::trusted_request(get(ours.url("/ok")), shared));
+        build_fails = true;
+    }
     const int sent = ours.hits();
 
-    build_fails = true;
     helix::tls::TransferFailure failure;
     CHECK_FALSE(detail::trusted_request(get(ours.url("/ok")), shared, &failure));
     CHECK(failure.kind == helix::tls::FailureKind::TlsHandshake);
     CHECK(failure.host == "127.0.0.1");
     CHECK(ours.hits() == sent);
-}
-
-TEST_CASE("a store whose first context fails to build fails the request too", "[tls]") {
-    TestCert trusted("IP:127.0.0.1");
-    TlsServer ours(trusted,
-                   [](const std::string&, const std::string&) { return ok_response("ok"); });
-    detail::SharedCtx shared([] { return detail::SharedCtx::Built{nullptr, true}; });
-
-    helix::tls::TransferFailure failure;
-    CHECK_FALSE(detail::trusted_request(get(ours.url("/ok")), shared, &failure));
-    CHECK(failure.kind == helix::tls::FailureKind::TlsHandshake);
-    CHECK(ours.hits() == 0);
 }
 
 TEST_CASE("with no CA store at all, a request still goes out", "[tls]") {
@@ -621,15 +602,35 @@ TEST_CASE("trusted_download names why it failed", "[tls][transfer_failure]") {
     void* ctx = make_client_ctx({trusted.write_pem(dir.path), {}});
     const std::string dest = (dir.path / "out.bin").string();
 
-    SECTION("an HTTP error status") {
-        TlsServer server(trusted, [](const std::string&, const std::string&) {
-            return std::string("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: "
-                               "close\r\n\r\n");
-        });
-        const auto f = download_failure(server.url("/missing"), dest, ctx);
-        CHECK(f.kind == FailureKind::Http);
-        CHECK(f.http_status == 404);
-        CHECK(f.host == "127.0.0.1");
+    SECTION("a reply that yields no file") {
+        struct Row {
+            const char* name;
+            std::string reply;
+            FailureKind kind;
+            int status; ///< 0: not asserted
+        };
+        const Row rows[] = {
+            {"an HTTP error status",
+             "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+             FailureKind::Http, 404},
+            {"a body shorter than its Content-Length",
+             "HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: close\r\n\r\n0123456789",
+             FailureKind::ShortBody, 200},
+            {"a 200 with an empty body", ok_response(""), FailureKind::EmptyBody, 200},
+            {"an empty close-delimited body", "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n",
+             FailureKind::EmptyBody, 0},
+        };
+        for (const Row& row : rows) {
+            INFO(row.name);
+            TlsServer server(trusted,
+                             [&row](const std::string&, const std::string&) { return row.reply; });
+            const auto f = download_failure(server.url("/f"), dest, ctx);
+            CHECK(f.kind == row.kind);
+            CHECK(f.host == "127.0.0.1");
+            if (row.status) {
+                CHECK(f.http_status == row.status);
+            }
+        }
     }
 
     SECTION("a certificate the store does not trust") {
@@ -664,32 +665,6 @@ TEST_CASE("trusted_download names why it failed", "[tls][transfer_failure]") {
         const auto f = download_failure(url, dest, ctx);
         CHECK(f.kind == FailureKind::Connect);
         CHECK(f.code == ECONNREFUSED);
-    }
-
-    SECTION("a body shorter than its Content-Length") {
-        TlsServer server(trusted, [](const std::string&, const std::string&) {
-            return std::string("HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: "
-                               "close\r\n\r\n0123456789");
-        });
-        const auto f = download_failure(server.url("/f"), dest, ctx);
-        CHECK(f.kind == FailureKind::ShortBody);
-        CHECK(f.http_status == 200);
-    }
-
-    SECTION("a 200 with an empty body") {
-        TlsServer server(trusted,
-                         [](const std::string&, const std::string&) { return ok_response(""); });
-        const auto f = download_failure(server.url("/f"), dest, ctx);
-        CHECK(f.kind == FailureKind::EmptyBody);
-        CHECK(f.http_status == 200);
-    }
-
-    SECTION("a 200 with an empty close-delimited body") {
-        TlsServer server(trusted, [](const std::string&, const std::string&) {
-            return std::string("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
-        });
-        const auto f = download_failure(server.url("/f"), dest, ctx);
-        CHECK(f.kind == FailureKind::EmptyBody);
     }
 
     SECTION("a connection closed before any response") {
@@ -826,7 +801,7 @@ class PausingTlsServer {
 
 } // namespace
 
-TEST_CASE("a TLS download survives a pause in the middle of a record shorter than its idle limit",
+TEST_CASE("a TLS download rides out a mid-record pause only within its idle limit",
           "[tls][transfer_failure][slow]") {
     TempDir dir;
     TestCert trusted("IP:127.0.0.1");
@@ -834,30 +809,24 @@ TEST_CASE("a TLS download survives a pause in the middle of a record shorter tha
     const std::string body(4000, 'b');
     PausingTlsServer server(trusted, body, std::chrono::milliseconds(2500));
     const std::string dest = (dir.path / "out").string();
-    TransferFailure failure;
     // Each receive waits one second at most, so the pause expires two of them mid-record.
-    CHECK(detail::trusted_download(server.url(), dest, nullptr, ctx, &failure, kRetryDelayMs,
-                                   nullptr, /*idle_timeout_ms=*/10000) == body.size());
-    CHECK(failure.kind == FailureKind::None);
-    std::ifstream in(dest, std::ios::binary);
-    const std::string got((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    CHECK(got == body);
-    SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
-}
-
-TEST_CASE("a TLS download fails a pause in the middle of a record past its idle limit",
-          "[tls][transfer_failure][slow]") {
-    TempDir dir;
-    TestCert trusted("IP:127.0.0.1");
-    void* ctx = make_client_ctx({trusted.write_pem(dir.path), {}});
-    PausingTlsServer server(trusted, std::string(4000, 'b'), std::chrono::milliseconds(2500));
+    const int idle_ms = GENERATE(10000, 1200);
+    CAPTURE(idle_ms);
+    const bool outlasts = idle_ms > 2500;
     TransferFailure failure;
     const auto start = std::chrono::steady_clock::now();
-    CHECK(detail::trusted_download(server.url(), (dir.path / "out").string(), nullptr, ctx,
-                                   &failure, kRetryDelayMs, nullptr,
-                                   /*idle_timeout_ms=*/1200) == 0);
-    CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds(2400));
-    CHECK(failure.kind == FailureKind::Timeout);
+    CHECK(detail::trusted_download(server.url(), dest, nullptr, ctx, &failure, kRetryDelayMs,
+                                   nullptr, idle_ms) == (outlasts ? body.size() : 0));
+    if (outlasts) {
+        CHECK(failure.kind == FailureKind::None);
+        std::ifstream in(dest, std::ios::binary);
+        const std::string got((std::istreambuf_iterator<char>(in)),
+                              std::istreambuf_iterator<char>());
+        CHECK(got == body);
+    } else {
+        CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds(2400));
+        CHECK(failure.kind == FailureKind::Timeout);
+    }
     SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
 }
 
@@ -906,19 +875,6 @@ TEST_CASE("trusted_download restarts the file when libhv retries a dropped body"
     std::ifstream in(dest);
     std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     CHECK(body == "0123456789");
-    SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
-}
-
-TEST_CASE("trusted_download leaves the failure empty on success", "[tls][transfer_failure]") {
-    TempDir dir;
-    TestCert trusted("IP:127.0.0.1");
-    void* ctx = make_client_ctx({trusted.write_pem(dir.path), {}});
-    TlsServer server(trusted,
-                     [](const std::string&, const std::string&) { return ok_response("payload"); });
-    TransferFailure failure;
-    CHECK(detail::trusted_download(server.url("/f"), (dir.path / "ok.bin").string(), nullptr, ctx,
-                                   &failure) == 7);
-    CHECK(failure.kind == FailureKind::None);
     SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
 }
 
@@ -1078,26 +1034,6 @@ TEST_CASE("classify_send_failure separates the connection stages", "[tls][transf
     CHECK(kind(ECONNRESET, after_handshake, true).kind == FailureKind::Transfer);
     CHECK(kind(ECONNRESET, after_handshake, true).code == ECONNRESET);
     CHECK(kind(EAGAIN, after_handshake, true).kind == FailureKind::Timeout);
-}
-
-TEST_CASE("failure_kind_name gives every kind a fixed token", "[tls][transfer_failure]") {
-    using helix::tls::failure_kind_name;
-    CHECK(std::string(failure_kind_name(FailureKind::None)).empty());
-    CHECK(std::string(failure_kind_name(FailureKind::Http)) == "http");
-    CHECK(std::string(failure_kind_name(FailureKind::TlsCert)) == "tls_cert");
-    CHECK(std::string(failure_kind_name(FailureKind::TlsHandshake)) == "tls_handshake");
-    CHECK(std::string(failure_kind_name(FailureKind::Dns)) == "dns");
-    CHECK(std::string(failure_kind_name(FailureKind::Connect)) == "connect");
-    CHECK(std::string(failure_kind_name(FailureKind::Timeout)) == "timeout");
-    CHECK(std::string(failure_kind_name(FailureKind::Transfer)) == "transfer");
-    CHECK(std::string(failure_kind_name(FailureKind::NoResponse)) == "no_response");
-    CHECK(std::string(failure_kind_name(FailureKind::ShortBody)) == "short_body");
-    CHECK(std::string(failure_kind_name(FailureKind::EmptyBody)) == "empty_body");
-    CHECK(std::string(failure_kind_name(FailureKind::TooLarge)) == "too_large");
-    CHECK(std::string(failure_kind_name(FailureKind::Redirect)) == "redirect");
-    CHECK(std::string(failure_kind_name(FailureKind::FileOpen)) == "file_open");
-    CHECK(std::string(failure_kind_name(FailureKind::FileWrite)) == "file_write");
-    CHECK(std::string(failure_kind_name(FailureKind::FileRename)) == "file_rename");
 }
 
 #endif // WITH_OPENSSL

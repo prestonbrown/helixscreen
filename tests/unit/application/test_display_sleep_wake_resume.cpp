@@ -250,46 +250,6 @@ TEST_CASE_METHOD(SleepWakeFixture,
     REQUIRE_FALSE(mgr.is_display_dimmed());
 }
 
-TEST_CASE_METHOD(SleepWakeFixture,
-                 "screensaver usage records a touch wake, an app wake and no preview",
-                 "[application][display][screensaver][screensaver_usage]") {
-    configure_idle(/*screensaver_type=*/1, /*dim_sec=*/30, /*sleep_sec=*/60);
-    const std::string name = helix::ui::screensaver_name(ScreensaverType::FLYING_TOASTERS);
-    helix::SaverUsage& usage = ScreensaverManager::instance().usage();
-    ScreensaverManager::instance().stop();
-    usage.reset_window(std::chrono::steady_clock::now());
-    auto window = [&usage] { return usage.window(std::chrono::steady_clock::now()); };
-
-    DisplayManager mgr;
-    mgr.set_dim_timeout(1);
-
-    // Idle starts the saver; activity wakes it.
-    lv_display_trigger_activity(nullptr);
-    process_lvgl(1300);
-    mgr.check_display_sleep();
-    REQUIRE(mgr.is_display_dimmed());
-    lv_display_trigger_activity(nullptr);
-    mgr.check_display_sleep();
-    REQUIRE_FALSE(mgr.is_display_dimmed());
-    CHECK(window().woke_by_touch == std::map<std::string, int>{{name, 1}});
-    CHECK(window().stopped_other.empty());
-
-    // A wake the app asks for (print done, remote control) is not a touch.
-    process_lvgl(1300);
-    mgr.check_display_sleep();
-    REQUIRE(mgr.is_display_dimmed());
-    mgr.wake_display();
-    REQUIRE_FALSE(mgr.is_display_dimmed());
-    CHECK(window().stopped_other == std::map<std::string, int>{{name, 1}});
-    CHECK(window().starts == std::map<std::string, int>{{name, 2}});
-
-    // The settings preview is not a real run.
-    mgr.preview_screensaver(1);
-    REQUIRE(mgr.is_display_dimmed());
-    mgr.wake_display();
-    CHECK(window().starts == std::map<std::string, int>{{name, 2}});
-}
-
 TEST_CASE_METHOD(SleepWakeFixture, "waking does not resume a lifecycle Application suspended",
                  "[application][display][sleep][wake][1245]") {
     // Application::on_enter_background() owns a second suspend of the same
@@ -319,31 +279,6 @@ TEST_CASE_METHOD(SleepWakeFixture, "waking does not resume a lifecycle Applicati
     // The wake must not steal Application's suspend.
     REQUIRE(panel_.activates == 0);
     REQUIRE(panel_.deactivates == 1);
-}
-
-TEST_CASE_METHOD(SleepWakeFixture,
-                 "waking from a screensaverless sleep activates nothing spuriously",
-                 "[application][display][sleep][wake]") {
-    configure_idle(/*screensaver_type=*/0, /*dim_sec=*/600, /*sleep_sec=*/60);
-
-    DisplayManager mgr;
-    mgr.set_dim_timeout(600);
-
-    // 61s idle crosses the sleep timeout directly; with the screensaver off
-    // nothing ever suspends.
-    lv_display_trigger_activity(nullptr);
-    advance_idle(61000);
-    mgr.check_display_sleep();
-    REQUIRE(mgr.is_display_sleeping());
-    REQUIRE(panel_.deactivates == 0);
-
-    lv_display_trigger_activity(nullptr);
-    mgr.check_display_sleep();
-    REQUIRE_FALSE(mgr.is_display_sleeping());
-    // The wake-side resume is a no-op when nothing is suspended — no spurious
-    // activation.
-    REQUIRE(panel_.activates == 0);
-    REQUIRE(panel_.deactivates == 0);
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER

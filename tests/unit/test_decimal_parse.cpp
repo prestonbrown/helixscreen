@@ -23,87 +23,42 @@ float parse(const std::string& s) {
 
 } // namespace
 
-TEST_CASE("parse_decimal - basic grammar", "[decimal_parse]") {
-    CHECK(parse("0") == Approx(0.0f));
-    CHECK(parse("42") == Approx(42.0f));
-    CHECK(parse("42.5") == Approx(42.5f));
-    CHECK(parse("-42.5") == Approx(-42.5f));
-    CHECK(parse("0.001") == Approx(0.001f));
-    CHECK(parse("45.") == Approx(45.0f));
-}
-
-TEST_CASE("parse_decimal - no recognizable number", "[decimal_parse]") {
-    float value = 7.0f;
-    SECTION("empty range") {
-        std::string s;
-        const auto [ptr, ec] = parse_decimal(s.data(), s.data(), value);
-        CHECK(ec == std::errc::invalid_argument);
-        CHECK(ptr == s.data());
-        CHECK(value == Approx(7.0f)); // unmodified
+// The grammar is std::from_chars<float>'s without exponents: only a leading '-', and
+// a refused or out-of-range text leaves the value alone.
+TEST_CASE("parse_decimal - what is read, how far, and with what error", "[decimal_parse]") {
+    const std::errc ok{};
+    const std::errc invalid = std::errc::invalid_argument;
+    struct Row {
+        std::string text;
+        std::errc ec;
+        size_t consumed;
+        float value; // 7 is the value going in
+    };
+    const Row rows[] = {
+        {"0", ok, 1, 0.0f},
+        {"42", ok, 2, 42.0f},
+        {"42.5", ok, 4, 42.5f},
+        {"-42.5", ok, 5, -42.5f},
+        {"0.001", ok, 5, 0.001f},
+        {"45.", ok, 3, 45.0f},
+        {"45xyz", ok, 2, 45.0f},
+        {"1e2", ok, 1, 1.0f},
+        {"", invalid, 0, 7.0f},
+        {"-", invalid, 0, 7.0f},
+        {"xyz", invalid, 0, 7.0f},
+        {"+42", invalid, 0, 7.0f},
+        {"+", invalid, 0, 7.0f},
+        {std::string(400, '9'), std::errc::result_out_of_range, 400, 7.0f},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.text);
+        float value = 7.0f;
+        const auto [ptr, ec] =
+            parse_decimal(row.text.data(), row.text.data() + row.text.size(), value);
+        CHECK(ec == row.ec);
+        CHECK(ptr == row.text.data() + row.consumed);
+        CHECK(value == Approx(row.value));
     }
-    SECTION("lone minus") {
-        std::string s = "-";
-        const auto [ptr, ec] = parse_decimal(s.data(), s.data() + s.size(), value);
-        CHECK(ec == std::errc::invalid_argument);
-        CHECK(ptr == s.data());
-        CHECK(value == Approx(7.0f));
-    }
-    SECTION("no digits at all") {
-        std::string s = "xyz";
-        const auto [ptr, ec] = parse_decimal(s.data(), s.data() + s.size(), value);
-        CHECK(ec == std::errc::invalid_argument);
-        CHECK(ptr == s.data());
-    }
-}
-
-TEST_CASE("parse_decimal - a leading '+' is rejected, matching std::from_chars<float>",
-          "[decimal_parse]") {
-    // std::from_chars recognizes only a leading '-'; a '+' is not part of the
-    // number grammar at all, unlike strtof/atof.
-    std::string s = "+42";
-    float value = 7.0f;
-    const auto [ptr, ec] = parse_decimal(s.data(), s.data() + s.size(), value);
-    CHECK(ec == std::errc::invalid_argument);
-    CHECK(ptr == s.data());
-    CHECK(value == Approx(7.0f)); // unmodified
-}
-
-TEST_CASE("parse_decimal - a lone '+' with no digits is also rejected", "[decimal_parse]") {
-    std::string s = "+";
-    float value = 7.0f;
-    const auto [ptr, ec] = parse_decimal(s.data(), s.data() + s.size(), value);
-    CHECK(ec == std::errc::invalid_argument);
-    CHECK(ptr == s.data());
-}
-
-TEST_CASE("parse_decimal - overflow returns result_out_of_range, value unmodified",
-          "[decimal_parse]") {
-    std::string huge = std::string(400, '9');
-    float value = 3.5f;
-    const auto [ptr, ec] = parse_decimal(huge.data(), huge.data() + huge.size(), value);
-    CHECK(ec == std::errc::result_out_of_range);
-    CHECK(ptr == huge.data() + huge.size()); // still advances past the digits consumed
-    CHECK(value == Approx(3.5f));            // left unmodified, unlike strtof's HUGE_VALF
-}
-
-TEST_CASE("parse_decimal - exponent notation is not parsed", "[decimal_parse]") {
-    // The digit run before 'e' parses; 'e2' is trailing junk like any other
-    // non-digit suffix, not scientific notation.
-    std::string s = "1e2";
-    float value = 0.0f;
-    const auto [ptr, ec] = parse_decimal(s.data(), s.data() + s.size(), value);
-    CHECK(ec == std::errc{});
-    CHECK(ptr == s.data() + 1); // stops after '1'
-    CHECK(value == Approx(1.0f));
-}
-
-TEST_CASE("parse_decimal - trailing junk still parses the leading number", "[decimal_parse]") {
-    std::string s = "45xyz";
-    float value = 0.0f;
-    const auto [ptr, ec] = parse_decimal(s.data(), s.data() + s.size(), value);
-    CHECK(ec == std::errc{});
-    CHECK(ptr == s.data() + 2);
-    CHECK(value == Approx(45.0f));
 }
 
 TEST_CASE("parse_decimal - decimal point is always '.' regardless of the process locale",

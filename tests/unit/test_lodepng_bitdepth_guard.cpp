@@ -2,39 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // TEST_MIRROR_OK: exercises LVGL's lodepng port (lodepng_inspect's bit-depth check) — shipped LVGL
 // code with no HelixScreen header
-/**
- * @file test_lodepng_bitdepth_guard.cpp
- * @brief Pin the bit-depth guard on LVGL's lodepng port.
- *
- * Run with: ./build/bin/helix-tests "[lodepng]"
- *
- * LVGL replaced upstream lodepng's output allocation with a fixed ARGB8888
- * draw buffer:
- *
- *     lv_draw_buf_create_ex(..., *w, *h, LV_COLOR_FORMAT_ARGB8888, 4 * *w)
- *     postProcessScanlines(decoded->data, scanlines, *w, *h, &state->info_png)
- *
- * The buffer holds 4*w*h bytes, but postProcessScanlines writes
- * h * w * bpp/8 where bpp is the *source PNG's* bits-per-pixel, taken from
- * info_png. Upstream sized the allocation from that same colour mode; the
- * port did not re-bound the write. Every colour type at 8 bits or below
- * fits (RGBA8 exactly, everything else under), so the mismatch only shows
- * with 16-bit channels: RGB16 is bpp=48 and RGBA16 is bpp=64, i.e. a 1.5x
- * and 2x heap overflow past the end of the draw buffer.
- *
- * The conversion to the caller's requested format happens *after*
- * decodeGeneric writes, so lodepng_decode32() does not protect against it.
- *
- * These tests assert on the returned error code rather than on pixels:
- * LVGL's port puts an lv_draw_buf_t in *out, not a raw pixel array, so the
- * decoded bytes are not directly comparable here (same reason
- * test_screenshot_png.cpp parses IHDR by hand).
- *
- * LVGL's port rejects any bit depth above 8 in lodepng_inspect() (error
- * 116) before decodeGeneric allocates. Mutation check: drop that
- * `bitdepth > 8` check and the two 16-bit cases below fail (they decode
- * "successfully" while writing past the buffer).
- */
+// LVGL's lodepng port decodes into a 4*w*h draw buffer but writes at the source PNG's
+// bits per pixel, so a 16-bit PNG (a print thumbnail can be one) would overflow the heap. The port
+// refuses depths above 8 before it allocates. Its output is an lv_draw_buf_t, so these check the
+// error code, not pixels.
 
 #include "../lvgl_test_fixture.h"
 
@@ -94,38 +65,24 @@ unsigned decode_error(const std::vector<uint8_t>& png) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "lodepng rejects 16-bit RGBA instead of overflowing",
+TEST_CASE_METHOD(LVGLTestFixture, "lodepng reads 8-bit PNGs and refuses 16-bit ones",
                  "[lodepng][security]") {
-    // bpp = 64. postProcessScanlines would write 8 bytes/pixel into a
-    // 4 bytes/pixel buffer -- a 2x overflow.
-    std::vector<uint8_t> png = encode_png(8, 8, LCT_RGBA, 16);
-    REQUIRE_FALSE(png.empty()); // encoder must actually produce a 16-bit file
-
-    REQUIRE(decode_error(png) != 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "lodepng rejects 16-bit RGB instead of overflowing",
-                 "[lodepng][security]") {
-    // bpp = 48. 6 bytes/pixel into a 4 bytes/pixel buffer -- a 1.5x overflow.
-    std::vector<uint8_t> png = encode_png(8, 8, LCT_RGB, 16);
-    REQUIRE_FALSE(png.empty());
-
-    REQUIRE(decode_error(png) != 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "lodepng still accepts the 8-bit depths slicers emit",
-                 "[lodepng]") {
-    // The guard must not cost us the formats that actually reach the cache.
-    // RGBA8 is bpp=32 (exact fit); RGB8 is bpp=24 (under).
-    SECTION("8-bit RGBA") {
-        std::vector<uint8_t> png = encode_png(8, 8, LCT_RGBA, 8);
+    struct Row {
+        const char* name;
+        LodePNGColorType type;
+        unsigned bitdepth;
+        bool decodes;
+    };
+    const Row rows[] = {
+        {"16-bit RGBA, 8 bytes a pixel", LCT_RGBA, 16, false},
+        {"16-bit RGB, 6 bytes a pixel", LCT_RGB, 16, false},
+        {"8-bit RGBA, as slicers emit", LCT_RGBA, 8, true},
+        {"8-bit RGB, as slicers emit", LCT_RGB, 8, true},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const std::vector<uint8_t> png = encode_png(8, 8, row.type, row.bitdepth);
         REQUIRE_FALSE(png.empty());
-        REQUIRE(decode_error(png) == 0);
-    }
-
-    SECTION("8-bit RGB") {
-        std::vector<uint8_t> png = encode_png(8, 8, LCT_RGB, 8);
-        REQUIRE_FALSE(png.empty());
-        REQUIRE(decode_error(png) == 0);
+        CHECK((decode_error(png) == 0) == row.decodes);
     }
 }

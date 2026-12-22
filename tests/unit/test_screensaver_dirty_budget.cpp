@@ -53,56 +53,32 @@ SaverLoad measure(int stars, int frames) {
 
 } // namespace
 
-// A saver that reports one box per moving object keeps a frame's redraw proportional to the
-// objects that moved. Reporting one box spanning them all instead puts the whole canvas in
-// every frame, which is what the coverage figures here are guarding.
-TEST_CASE("a starfield frame redraws a sliver of the canvas at every rung",
+// One box per moving star keeps a frame's redraw proportional to the stars that moved; one box
+// spanning them all puts the whole canvas in every frame. The rungs are what the gate steps down.
+TEST_CASE("every starfield rung redraws a sliver of the canvas, and the last fits two cores",
           "[screensaver][starfield][perf]") {
     StarfieldScreensaver saver;
     const size_t rungs = StarAccess::ladder_size(saver);
     REQUIRE(rungs >= 2);
 
+    double previous = 0.0;
     for (size_t level = 0; level < rungs; level++) {
-        CAPTURE(level);
         const auto stars = static_cast<int>(StarAccess::star_count(saver, level));
         REQUIRE(stars > 0);
-
         const SaverLoad load = measure(stars, 240);
+        const double coverage = 100.0 * load.pixels / static_cast<double>(kPanelPx);
+        CAPTURE(level, coverage, load.areas);
 
-        // One box per star that moved, and never more boxes than LVGL will hold: past that
-        // it drops every pending area and invalidates the screen, which costs a full redraw.
+        // Never more boxes than LVGL holds: past that it invalidates the whole screen.
         CHECK(load.areas <= static_cast<double>(stars));
         CHECK(load.areas <= static_cast<double>(helix::ui::kSaverMaxDirtyAreas));
-
-        // Coverage well under the whole-canvas promotion, so a frame stays partial.
-        const double coverage = 100.0 * load.pixels / static_cast<double>(kPanelPx);
-        CAPTURE(coverage);
         CHECK(coverage < 5.0);
-        CHECK(coverage * 100.0 < static_cast<double>(helix::ui::kSaverWholeCanvasPercent) * 100.0);
-    }
-}
-
-// The ladder exists so a board that cannot afford the top rung has somewhere to go. If its
-// last rung does not fit a two-core budget, the gate runs out of rungs and blanks the screen.
-TEST_CASE("the starfield's lowest rung fits a two-core board", "[screensaver][starfield][perf]") {
-    StarfieldScreensaver saver;
-    const size_t last = StarAccess::ladder_size(saver) - 1;
-    const auto stars = static_cast<int>(StarAccess::star_count(saver, last));
-
-    const SaverLoad load = measure(stars, 240);
-    CAPTURE(stars, load.areas, load.pixels);
-    CHECK(load.cost() < helix::test::budget_pct(2));
-
-    // And the rungs are ordered: each costs less than the one above it.
-    double previous = 0.0;
-    for (size_t level = 0; level <= last; level++) {
-        const SaverLoad rung = measure(static_cast<int>(StarAccess::star_count(saver, level)), 120);
-        CAPTURE(level, rung.areas);
         if (level > 0) {
-            CHECK(rung.cost() < previous);
+            CHECK(load.cost() < previous);
         }
-        previous = rung.cost();
+        previous = load.cost();
     }
+    CHECK(previous < helix::test::budget_pct(2));
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER

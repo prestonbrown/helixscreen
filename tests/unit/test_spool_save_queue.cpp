@@ -280,6 +280,8 @@ TEST_CASE_METHOD(QueueFixture, "a second change for a lane runs after the first,
 TEST_CASE_METHOD(QueueFixture, "a change for a spool that left the lane writes nothing",
                  "[live_save][ams]") {
     const auto& spoolman = client.spoolman_mock();
+    const std::string kept =
+        "Gate 1: The spool's record was saved, but a different spool is here now.";
     SECTION("swapped before the change ran") {
         const SpoolChange change = weigh(0, 400.0f);
         put_in_lane(0, 9);
@@ -295,8 +297,7 @@ TEST_CASE_METHOD(QueueFixture, "a change for a spool that left the lane writes n
         put_in_lane(0, 9);
         client.fire_deferred(kProxy);
         settle();
-        CHECK(messages() == std::vector<std::string>{"Gate 1: The spool's record was saved, but a "
-                                                     "different spool is here now."});
+        CHECK(messages() == std::vector<std::string>{kept});
     }
     SECTION("swapped while the spool's details saved") {
         SpoolChange change = weigh(0, 400.0f);
@@ -307,8 +308,7 @@ TEST_CASE_METHOD(QueueFixture, "a change for a spool that left the lane writes n
         client.fire_deferred(kProxy);
         settle();
         CHECK(spoolman.weight_updates.empty());
-        CHECK(messages() == std::vector<std::string>{"Gate 1: The spool's record was saved, but a "
-                                                     "different spool is here now."});
+        CHECK(messages() == std::vector<std::string>{kept});
     }
     SECTION("swapped while it waited behind another") {
         client.defer_next(kProxy);
@@ -318,9 +318,8 @@ TEST_CASE_METHOD(QueueFixture, "a change for a spool that left the lane writes n
         client.fire_deferred(kProxy);
         settle();
         // The first one's failure drops the second, each with its own message.
-        CHECK(messages() == std::vector<std::string>{"Gate 1: The spool's record was saved, but a "
-                                                     "different spool is here now.",
-                                                     "Gate 1: the second change was not saved"});
+        CHECK(messages() ==
+              std::vector<std::string>{kept, "Gate 1: the second change was not saved"});
     }
     CHECK(lane(0).spoolman_id == 9);
     CHECK(lane(0).remaining_weight_g == Catch::Approx(850.0f));
@@ -379,21 +378,6 @@ TEST_CASE_METHOD(QueueFixture, "a change confirmed on another printer is not wri
     CHECK(messages() == std::vector<std::string>{"Gate 1: Not saved: the printer changed."});
 }
 
-TEST_CASE_METHOD(QueueFixture, "a spool taken into a lane leaves the one that held it",
-                 "[live_save][ams]") {
-    put_in_lane(2, 9);
-    SpoolChange change = change_for(0, SpoolOp::Take);
-    change.wanted.spoolman_id = 9;
-    submit_watched(change);
-    settle();
-    REQUIRE(reports.size() == 1);
-    CHECK(reports[0].saved);
-    CHECK(reports[0].message.empty());
-    CHECK(lane(0).spoolman_id == 9);
-    CHECK(lane(2).spoolman_id == 0);
-    CHECK(lane(2).material.empty());
-}
-
 TEST_CASE_METHOD(QueueFixture, "a spool moves only once its new lane holds it",
                  "[live_save][ams]") {
     const std::string from = shown_name(2);
@@ -408,6 +392,7 @@ TEST_CASE_METHOD(QueueFixture, "a spool moves only once its new lane holds it",
         submit(change);
         settle();
         CHECK(lanes->writes == Writes{{0, 9}, {2, 0}});
+        CHECK(lane(2).material.empty());
     }
     SECTION("the new lane refuses: the old one was never touched") {
         lanes->refuse_lane = 0;
@@ -444,8 +429,7 @@ TEST_CASE_METHOD(QueueFixture,
     SECTION("moved") {
         submit_watched(change);
         settle();
-        REQUIRE(reports.size() == 1);
-        CHECK(reports[0].saved);
+        CHECK(reports.at(0).saved);
         CHECK(lane(0).spoolman_id == 9);
         CHECK(lane(2).spoolman_id == 0);
     }
@@ -454,8 +438,7 @@ TEST_CASE_METHOD(QueueFixture,
         lanes->writes.clear();
         submit_watched(change);
         settle();
-        REQUIRE(reports.size() == 1);
-        CHECK(reports[0].message == "Not saved: no Spoolman.");
+        CHECK(reports.at(0).message == "Not saved: no Spoolman.");
         CHECK(lanes->writes.empty());
         CHECK(lane(2).spoolman_id == 9);
     }
@@ -463,8 +446,7 @@ TEST_CASE_METHOD(QueueFixture,
         lanes->refuse_lane = 0;
         submit_watched(change);
         settle();
-        REQUIRE(reports.size() == 1);
-        CHECK_FALSE(reports[0].saved);
+        CHECK_FALSE(reports.at(0).saved);
         CHECK(reports[0].message == "Not saved: jammed.");
         CHECK(lane(0).spoolman_id == 7);
         CHECK(lane(2).spoolman_id == 9);
@@ -479,11 +461,11 @@ TEST_CASE_METHOD(QueueFixture,
         };
         submit_watched(change);
         settle();
-        REQUIRE(reports.size() == 1);
-        CHECK_FALSE(reports[0].saved);
+        CHECK_FALSE(reports.at(0).saved);
         CHECK(reports[0].message ==
               "Not saved: jammed. The spool could not be put back on " + from + ".");
     }
+    CHECK(reports.size() == 1);
 }
 
 TEST_CASE_METHOD(QueueFixture, "a write refused before anything is filed is not taken as saved",
@@ -650,47 +632,47 @@ TEST_CASE_METHOD(QueueFixture, "another material is refused while Spoolman is of
 
 TEST_CASE_METHOD(QueueFixture, "an edit of a spool no tracker knows is refused once it was swapped",
                  "[live_save][ams]") {
+    struct Row {
+        const char* name;
+        void (*happens)(QueueFixture&, SpoolChange&);
+        bool refused;
+        const char* material;
+        float remaining;
+    };
+    const Row row = GENERATE(
+        Row{"another filament", [](QueueFixture& f, SpoolChange&) { f.describe_lane(1, "PETG"); },
+            true, "PETG", 500.0f},
+        Row{"an emptied lane",
+            [](QueueFixture& f, SpoolChange&) { f.lanes->force_slot_status(1, SlotStatus::EMPTY); },
+            true, "PLA", 500.0f},
+        Row{"only filament used: still the same spool",
+            [](QueueFixture& f, SpoolChange&) { f.describe_lane(1, "PLA", 450.0f); }, false, "PLA",
+            300.0f},
+        Row{"a clear",
+            [](QueueFixture& f, SpoolChange& change) {
+                change = f.change_for(1, SpoolOp::Clear);
+                f.describe_lane(1, "PETG");
+            },
+            true, "PETG", 500.0f},
+        Row{"a spool going in replaces whatever is there",
+            [](QueueFixture& f, SpoolChange& change) {
+                change.op = SpoolOp::Untracked;
+                f.describe_lane(1, "PETG");
+            },
+            false, "PLA", 300.0f});
+    INFO(row.name);
+
     describe_lane(1, "PLA");
     SpoolChange change = weigh(1, 300.0f);
-    const std::vector<std::string> refused{"Gate 2: Not saved: a different spool is here now."};
-
-    SECTION("another filament") {
-        describe_lane(1, "PETG");
-        submit(change);
-        settle();
-        CHECK(messages() == refused);
-        CHECK(lane(1).remaining_weight_g == Catch::Approx(500.0f));
-    }
-    SECTION("an emptied lane") {
-        lanes->force_slot_status(1, SlotStatus::EMPTY);
-        submit(change);
-        settle();
-        CHECK(messages() == refused);
-        CHECK(lane(1).remaining_weight_g == Catch::Approx(500.0f));
-    }
-    SECTION("only filament used: still the same spool") {
-        describe_lane(1, "PLA", 450.0f);
-        submit(change);
-        settle();
-        CHECK(messages().empty());
-        CHECK(lane(1).remaining_weight_g == Catch::Approx(300.0f));
-    }
-    SECTION("a clear") {
-        change = change_for(1, SpoolOp::Clear);
-        describe_lane(1, "PETG");
-        submit(change);
-        settle();
-        CHECK(messages() == refused);
-        CHECK(lane(1).material == "PETG");
-    }
-    SECTION("a spool going in replaces whatever is there") {
-        change.op = SpoolOp::Untracked;
-        describe_lane(1, "PETG");
-        submit(change);
-        settle();
-        CHECK(messages().empty());
-        CHECK(lane(1).material == "PLA");
-    }
+    row.happens(*this, change);
+    submit(change);
+    settle();
+    CHECK(messages() ==
+          (row.refused
+               ? std::vector<std::string>{"Gate 2: Not saved: a different spool is here now."}
+               : std::vector<std::string>{}));
+    CHECK(lane(1).material == row.material);
+    CHECK(lane(1).remaining_weight_g == Catch::Approx(row.remaining));
 }
 
 TEST_CASE_METHOD(QueueFixture, "quick changes to a spool no tracker knows all land",
@@ -717,51 +699,41 @@ TEST_CASE_METHOD(QueueFixture, "quick changes to a spool no tracker knows all la
     CHECK(lane(1).color_rgb == 0x11AA55U);
 }
 
-TEST_CASE_METHOD(QueueFixture, "a clear counts, and archives, once the printer confirms it",
+TEST_CASE_METHOD(QueueFixture, "a change counts, and archives, once the printer confirms it",
                  "[live_save][ams][clear_spool]") {
-    SpoolChange clear = change_for(0, SpoolOp::Clear);
-    clear.archive = LinkedSpool::spoolman(7);
+    const bool clearing = GENERATE(true, false); // else a weight on a spool no tracker knows
+    CAPTURE(clearing);
+    const int slot = clearing ? 0 : 1;
+    if (!clearing) {
+        describe_lane(1, "PLA");
+    }
+    SpoolChange change = clearing ? change_for(0, SpoolOp::Clear) : weigh(1, 300.0f);
+    if (clearing) {
+        change.archive = LinkedSpool::spoolman(7);
+    }
     bool confirmed = false;
-    lanes->silent_lane = 0;
-    submit_watched(clear);
+    lanes->silent_lane = slot;
+    submit_watched(change);
     settle();
     CHECK(reports.empty());
     CHECK_FALSE(archived(7));
     SECTION("confirmed") {
         confirmed = true;
-        ams::acknowledge_pending(lanes->lane_id(0));
+        ams::acknowledge_pending(lanes->lane_id(slot));
         settle();
     }
     SECTION("refused later") {
-        refuse_late(0);
+        refuse_late(slot);
+        CHECK((clearing || reports.at(0).message.find("jammed") != std::string::npos));
     }
     SECTION("never answered") {
-        time_out(0);
+        time_out(slot);
+        CHECK_FALSE(reports.at(0).message.empty());
     }
     REQUIRE(reports.size() == 1);
     CHECK(reports[0].saved == confirmed);
-    CHECK(archived(7) == confirmed);
-}
-
-TEST_CASE_METHOD(QueueFixture, "an edit refused or unanswered later is not saved",
-                 "[live_save][ams]") {
-    describe_lane(1, "PLA");
-    lanes->silent_lane = 1;
-    submit_watched(weigh(1, 300.0f));
-    settle();
-    REQUIRE(reports.empty());
-    SECTION("refused") {
-        refuse_late(1);
-        REQUIRE(reports.size() == 1);
-        CHECK(reports[0].message.find("jammed") != std::string::npos);
-    }
-    SECTION("unanswered") {
-        time_out(1);
-        REQUIRE(reports.size() == 1);
-        CHECK_FALSE(reports[0].message.empty());
-    }
-    CHECK_FALSE(reports[0].saved);
-    CHECK_FALSE(SpoolSaveQueue::instance().busy(1));
+    CHECK(archived(7) == (clearing && confirmed));
+    CHECK_FALSE(SpoolSaveQueue::instance().busy(slot));
 }
 
 TEST_CASE_METHOD(QueueFixture, "an external spool the printer does not take leaves its lane alone",
@@ -936,25 +908,16 @@ TEST_CASE_METHOD(QueueFixture, "adding again after an answer that never came mak
         REQUIRE(it != spools.end());
         CHECK(it->remaining_weight_g == Catch::Approx(240.0));
     }
-    SECTION("it was not made: an older one like it is left alone") {
-        auto& spools = client.spoolman_mock().get_mock_spools();
-        spools.back().id = 6; // older than the ones there before the first try
-        client.spoolman_mock().next_created_spool_id = 501;
-        submit_watched(add);
-        settle();
-        CHECK(made.size() == 2);
-        CHECK(lane(1).spoolman_id == 501);
-    }
-    SECTION("another lane took it meanwhile") {
-        put_in_lane(3, 500);
-        client.spoolman_mock().next_created_spool_id = 501;
-        submit_watched(add);
-        settle();
-        CHECK(made.size() == 2);
-        CHECK(lane(1).spoolman_id == 501);
-    }
-    SECTION("the form now describes another spool") {
-        add.wanted.color_rgb = 0xC02020;
+    SECTION("otherwise a second spool is made") {
+        const int why = GENERATE(0, 1, 2);
+        CAPTURE(why);
+        if (why == 0) { // it was not made: an older one like it is left alone
+            client.spoolman_mock().get_mock_spools().back().id = 6;
+        } else if (why == 1) { // another lane took it meanwhile
+            put_in_lane(3, 500);
+        } else { // the form now describes another spool
+            add.wanted.color_rgb = 0xC02020;
+        }
         client.spoolman_mock().next_created_spool_id = 501;
         submit_watched(add);
         settle();
@@ -1072,50 +1035,34 @@ TEST_CASE_METHOD(QueueFixture, "a partly saved change says which part", "[live_s
         CHECK(reports[0].message.find("no such color") != std::string::npos);
         CHECK(reports[0].message.find("Pick another") != std::string::npos);
     }
-    SECTION("Spoolman is away: this printer only") {
-        get_printer_state().capabilities_state().set_spoolman_available(false);
-        settle();
-        submit_watched(weigh(0, 400.0f));
-        settle();
-        REQUIRE(reports.size() == 1);
-        CHECK(reports[0].saved);
-        CHECK(reports[0].message.find("Spoolman is offline") != std::string::npos);
-    }
-}
-
-TEST_CASE("choosing the linked spool's own material over a lane that reads another is kept",
-          "[live_save][ams]") {
-    // The firmware says PETG, the linked spool is ASA, and the user picks ASA.
-    SpoolChange change;
-    change.base.spoolman_id = 7;
-    change.base.material = "PETG";
-    change.base.remaining_weight_g = 850.0f;
-    change.seen = change.wanted = change.base;
-    change.wanted.material = "ASA";
-    SpoolInfo record;
-    record.id = 7;
-    record.material = "ASA";
-    change.contradicting_record = record;
-
-    SlotInfo now = change.seen;
-    now.remaining_weight_g = 600.0f; // the lane moved on meanwhile
-    const SlotInfo written = spool_change::lane_write(change, now);
-    CHECK(written.material == "ASA");
-    CHECK(written.remaining_weight_g == Catch::Approx(600.0f));
-    // For the spool's own record it is no change at all.
-    CHECK_FALSE(spool_change::must_ask_identity(change, true));
 }
 
 TEST_CASE("which changes ask about a different filament first", "[live_save][ams]") {
     MoonrakerClientMock client;
     MoonrakerAPIMock api(client, get_printer_state());
+    // The firmware says PETG, the linked spool is ASA.
     SpoolChange change;
     change.api = &api;
     change.base.spoolman_id = 7;
-    change.base.material = "ASA";
-    change.wanted = change.base;
-    change.wanted.material = "PLA";
+    change.base.material = "PETG";
+    change.base.remaining_weight_g = 850.0f;
+    change.seen = change.wanted = change.base;
+    SpoolInfo record;
+    record.id = 7;
+    record.material = "ASA";
+    change.contradicting_record = record;
 
+    // Picking the record's own material is kept, and for the record is no change at all.
+    change.wanted.material = "ASA";
+    SlotInfo now = change.seen;
+    now.remaining_weight_g = 600.0f; // the lane moved on meanwhile
+    const SlotInfo written = spool_change::lane_write(change, now);
+    CHECK(written.material == "ASA");
+    CHECK(written.remaining_weight_g == Catch::Approx(600.0f));
+    CHECK_FALSE(spool_change::must_ask_identity(change, true));
+
+    change.contradicting_record.reset();
+    change.wanted.material = "PLA";
     CHECK(spool_change::must_ask_identity(change, true));
     CHECK_FALSE(spool_change::must_ask_identity(change, false)); // refused instead
     change.update_record = true;                                 // already answered

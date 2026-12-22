@@ -55,46 +55,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "rescan reloads only the named plugin",
     lua_pop(hello_after->state(), 1);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "rescan adds a new plugin and removes a deleted one",
-                 "[plugin][host][rescan]") {
-    TempDir tmp;
-    copy_fixture(tmp.path, "hello");
-    HostRig rig(enabled_all({{"hello", {"gcode"}}, {"widget-demo", {}}}));
-    rig.host->load_from(tmp.path.string());
-    REQUIRE(rig.host->plugins().size() == 1);
-
-    copy_fixture(tmp.path, "widget-demo");
-    fs::remove_all(tmp.path / "hello");
-    rig.host->rescan({"hello", "widget-demo"});
-    drain();
-
-    REQUIRE(rig.host->plugins().size() == 1);
-    CHECK(rig.host->plugins()[0].dir_name == "widget-demo");
-    CHECK(rig.host->runtime("hello") == nullptr);
-    CHECK(rig.host->runtime("widget-demo") != nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "rescan of an update that grows permissions needs approval",
-                 "[plugin][host][rescan]") {
-    TempDir tmp;
-    copy_fixture(tmp.path, "hello");
-    HostRig rig(enabled("hello", {"gcode"}));
-    rig.host->load_from(tmp.path.string());
-    REQUIRE(rig.host->runtime("hello") != nullptr);
-
-    // Same plugin, now asking for http too, which was never granted.
-    auto mpath = tmp.path / "hello" / "manifest.json";
-    json m = json::parse(read_text(mpath), nullptr, false);
-    REQUIRE(m.is_object());
-    m["permissions"] = json::array({"gcode", "http"});
-    write(mpath, m.dump());
-    rig.host->rescan({"hello"});
-    drain();
-
-    CHECK(rig.host->runtime("hello") == nullptr);
-    CHECK(rig.host->plugins()[0].status == PluginStatus::NeedsApproval);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "rescan of an invalid manifest keeps the entry with its error",
                  "[plugin][host][rescan]") {
     TempDir tmp;

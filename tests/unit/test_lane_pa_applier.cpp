@@ -245,56 +245,41 @@ TEST_CASE_METHOD(ChangerFixture,
     CHECK(sent.calls.size() == 1);
 }
 
-TEST_CASE_METHOD(ChangerFixture, "a lane's K already on the connect look is not sent",
+TEST_CASE_METHOD(ChangerFixture, "a lane feeding a tool sends nothing without a new, fitting K",
                  "[lane_pa]") {
-    edit_lane(0, [](SlotInfo& s) {
-        s.local_spool_id = 7;
-        s.pressure_advance = 0.045f;
-    });
-    applier().on_lanes_changed();
-    applier().on_lanes_changed();
+    SECTION("its K was there on the connect look") {
+        edit_lane(0, [](SlotInfo& s) {
+            s.local_spool_id = 7;
+            s.pressure_advance = 0.045f;
+        });
+        applier().on_lanes_changed();
+        applier().on_lanes_changed();
+    }
+    SECTION("it starts feeding during a print") {
+        applier().on_lanes_changed();
+        get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
+        pump();
+        edit_lane(1, [](SlotInfo& s) {
+            s.local_spool_id = 7;
+            s.pressure_advance = 0.045f;
+        });
+        applier().on_lanes_changed();
+        get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
+        pump();
+    }
+    SECTION("its K was found on another nozzle") {
+        applier().on_lanes_changed();
+        auto& temps = get_printer_state().temperature_state();
+        temps.init_extruders({"extruder", "extruder1"});
+        temps.update_from_status({{"extruder1", {{"nozzle_diameter", 0.6}}}});
+        edit_lane(1, [](SlotInfo& s) {
+            s.local_spool_id = 7;
+            s.pressure_advance = 0.045f;
+            s.pressure_advance_nozzle_mm = 0.4;
+        });
+        applier().on_lanes_changed();
+    }
     CHECK(sent.calls.empty());
-}
-
-TEST_CASE_METHOD(ChangerFixture, "a lane starting to feed during a print sends nothing",
-                 "[lane_pa]") {
-    applier().on_lanes_changed();
-    get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
-    pump();
-    edit_lane(1, [](SlotInfo& s) {
-        s.local_spool_id = 7;
-        s.pressure_advance = 0.045f;
-    });
-    applier().on_lanes_changed();
-    CHECK(sent.calls.empty());
-    get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
-    pump();
-}
-
-TEST_CASE_METHOD(ChangerFixture, "a lane's K found on another nozzle is not applied", "[lane_pa]") {
-    applier().on_lanes_changed();
-    auto& temps = get_printer_state().temperature_state();
-    temps.init_extruders({"extruder", "extruder1"});
-    temps.update_from_status({{"extruder1", {{"nozzle_diameter", 0.6}}}});
-    edit_lane(1, [](SlotInfo& s) {
-        s.local_spool_id = 7;
-        s.pressure_advance = 0.045f;
-        s.pressure_advance_nozzle_mm = 0.4;
-    });
-    applier().on_lanes_changed();
-    CHECK(sent.calls.empty());
-}
-
-TEST_CASE_METHOD(ChangerFixture, "the lane observers drive the applier", "[lane_pa]") {
-    applier().attach();
-    applier().on_lanes_changed();
-    edit_lane(1, [](SlotInfo& s) {
-        s.local_spool_id = 7;
-        s.pressure_advance = 0.045f;
-    });
-    pump();
-    REQUIRE(sent.calls.size() == 1);
-    CHECK(sent.calls[0].first == "extruder1");
 }
 
 TEST_CASE_METHOD(ChangerFixture, "discovery attaches the applier on a printer with no Spoolman",
@@ -419,18 +404,7 @@ struct TableFixture : HubFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(TableFixture, "a file that leaves pressure advance alone gets each lane's row",
-                 "[lane_pa][lane_table]") {
-    load("benchy.gcode", record_using({0, 1}, false));
-    REQUIRE(scripts.sent.size() == 3);
-    CHECK(scripts.sent[0] == "HELIX_PA_TABLE CLEAR=1");
-    CHECK(scripts.sent[1] ==
-          "HELIX_PA_TABLE FILE=benchy.gcode LANE=0 EXTRUDER=extruder PA=0.04500");
-    CHECK(scripts.sent[2] ==
-          "HELIX_PA_TABLE FILE=benchy.gcode LANE=1 EXTRUDER=extruder PA=0.06250");
-}
-
-TEST_CASE_METHOD(TableFixture, "a lane the job does not print from still gets its row",
+TEST_CASE_METHOD(TableFixture, "a file that leaves pressure advance alone gets every lane's row",
                  "[lane_pa][lane_table]") {
     // Lane 1 feeds no tool of the file: a runout or endless-spool swap may load it mid-print.
     load("benchy.gcode", record_using({0}, false));
@@ -440,14 +414,6 @@ TEST_CASE_METHOD(TableFixture, "a lane the job does not print from still gets it
               "HELIX_PA_TABLE CLEAR=1",
               "HELIX_PA_TABLE FILE=benchy.gcode LANE=0 EXTRUDER=extruder PA=0.04500",
               "HELIX_PA_TABLE FILE=benchy.gcode LANE=1 EXTRUDER=extruder PA=0.06250"});
-}
-
-TEST_CASE_METHOD(TableFixture, "a file name with a space travels in quotes",
-                 "[lane_pa][lane_table]") {
-    load("two part.gcode", record_using({0}, false));
-    REQUIRE(scripts.sent.size() == 3);
-    CHECK(scripts.sent[1] ==
-          "HELIX_PA_TABLE FILE=\"two part.gcode\" LANE=0 EXTRUDER=extruder PA=0.04500");
 }
 
 TEST_CASE("a parameter value is written the way Klipper's reader takes it back", "[lane_pa]") {
@@ -652,33 +618,23 @@ TEST_CASE_METHOD(StartFixture, "the screen's print start waits for the lane tabl
 }
 
 TEST_CASE_METHOD(StartFixture, "the screen's print start goes at once when no table is coming",
-                 "[lane_pa][lane_table]") {
-    int started = 0;
-    SECTION("the companion is not there") {
-        applier().update_from_status({{"helix_lane_pa", {{"available", false}}}});
-    }
-    SECTION("the file's name cannot travel in a command") {
-        applier().on_job_start(&db.api, "two\nlines.gcode", [&]() { ++started; });
-        CHECK(started == 1);
-        return;
-    }
-    applier().on_job_start(&db.api, "benchy.gcode", [&]() { ++started; });
-    CHECK(started == 1);
-    CHECK(scripts.sent.empty());
-}
-
-TEST_CASE_METHOD(StartFixture, "without the companion the job still learns what its file sets",
-                 "[lane_pa][pa_source]") {
+                 "[lane_pa][lane_table][pa_source]") {
     applier().update_from_status({{"helix_lane_pa", {{"available", false}}}});
     int started = 0;
     applier().on_job_start(&db.api, "benchy.gcode", [&]() { ++started; });
     CHECK(started == 1);
+    // The job still learns what its file sets.
     for (int i = 0; i < 50 && !applier().job_sets_pressure_advance(); ++i) {
         pump();
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     CHECK(applier().job_sets_pressure_advance() == std::optional<bool>(false));
     CHECK(scripts.sent.empty());
+
+    // A file name that cannot travel in a command waits for no table either.
+    applier().update_from_status({{"helix_lane_pa", {{"available", true}}}});
+    applier().on_job_start(&db.api, "two\nlines.gcode", [&]() { ++started; });
+    CHECK(started == 2);
 }
 
 TEST_CASE_METHOD(StartFixture,

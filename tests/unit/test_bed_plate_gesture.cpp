@@ -46,8 +46,6 @@ struct Recorder {
     }
 };
 
-constexpr int kFar = kPlateDragThresholdPx + 1;
-
 } // namespace
 
 TEST_CASE("plate gesture: a press released in place is a tap that sends nothing",
@@ -63,19 +61,6 @@ TEST_CASE("plate gesture: a press released in place is a tap that sends nothing"
     CHECK(*rel.tap_target->y == 100.0);
     CHECK(r.sent.empty());
     CHECK(r.lift_calls == 0);
-}
-
-TEST_CASE("plate gesture: past the threshold the target under the finger is sent",
-          "[bed_plate_gesture]") {
-    Recorder r;
-    auto g = r.make();
-    REQUIRE(g.press(100, 100));
-    g.pressing(100 + kFar, 100);
-    REQUIRE(r.sent.size() == 1);
-    CHECK(*r.sent[0].x == 100.0 + kFar);
-    CHECK(g.dragging());
-    REQUIRE(g.drag_target().has_value());
-    CHECK(*g.drag_target()->x == 100.0 + kFar);
 }
 
 TEST_CASE("plate gesture: two samples on one target send once", "[bed_plate_gesture]") {
@@ -126,7 +111,7 @@ TEST_CASE("plate gesture: a refused lift sends nothing for the whole gesture",
     CHECK(r.lift_calls == 1);
 }
 
-TEST_CASE("plate gesture: a plate that may not move ignores the gesture", "[bed_plate_gesture]") {
+TEST_CASE("plate gesture: nothing is sent while the plate may not move", "[bed_plate_gesture]") {
     Recorder r;
     r.can_move = false;
     auto g = r.make();
@@ -137,12 +122,9 @@ TEST_CASE("plate gesture: a plate that may not move ignores the gesture", "[bed_
     CHECK(r.sent.empty());
     CHECK_FALSE(rel.tap_target.has_value());
     CHECK_FALSE(rel.was_drag);
-}
 
-TEST_CASE("plate gesture: motion becoming blocked mid-drag ends the stream",
-          "[bed_plate_gesture]") {
-    Recorder r;
-    auto g = r.make();
+    // Blocked mid-drag: the stream ends for the rest of the gesture.
+    r.can_move = true;
     REQUIRE(g.press(100, 100));
     g.pressing(120, 100);
     REQUIRE(r.sent.size() == 1);

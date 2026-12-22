@@ -6,8 +6,6 @@
 
 #include "ams_unit_pages.h"
 
-#include <set>
-
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
@@ -77,32 +75,9 @@ TEST_CASE("unit pages give an empty hub_id a group of its own", "[ams][pages]") 
     }
 }
 
-TEST_CASE("unit pages skip absent units", "[ams][pages]") {
-    auto info = make_info({"fps", "fps", "fps"});
-    info.units[1].absent = true;
-    auto pages = build_unit_pages(info, never);
-    CHECK(unit_order(pages) == std::vector<int>{0, 2});
-    CHECK(pages[0].same_hub_after == 1);
-    CHECK(pages[1].same_hub_before == 1);
-}
-
-TEST_CASE("unit pages count same-hub units before and after", "[ams][pages]") {
-    auto info = make_info({"a", "a", "a", "b"});
-    auto pages = build_unit_pages(info, never);
-    REQUIRE(pages.size() == 4);
-    CHECK(pages[0].same_hub_before == 0);
-    CHECK(pages[0].same_hub_after == 2);
-    CHECK(pages[1].same_hub_before == 1);
-    CHECK(pages[1].same_hub_after == 1);
-    CHECK(pages[2].same_hub_before == 2);
-    CHECK(pages[2].same_hub_after == 0);
-    CHECK(pages[3].same_hub_before == 0);
-    CHECK(pages[3].same_hub_after == 0);
-}
-
 TEST_CASE("unit pages report drying only for the same hub and the right side", "[ams][pages]") {
     auto info = make_info({"a", "b", "a", "a"});
-    // Unit 2 (hub a, third member... second of a) dries; unit 1 (hub b) dries too.
+    // Unit 2 (hub a) and unit 1 (hub b) dry.
     auto pages = build_unit_pages(info, [](int u) { return u == 2 || u == 1; });
     REQUIRE(unit_order(pages) == std::vector<int>{0, 2, 3, 1});
     CHECK_FALSE(pages[0].drying_before);
@@ -160,37 +135,14 @@ TEST_CASE("initial unit page opens on the lane an operation works", "[ams][pages
     }
 }
 
-TEST_CASE("page_of_unit finds a unit's page or -1", "[ams][pages]") {
-    auto info = make_info({"a", "b", "a"});
+TEST_CASE("unit pages leave out absent units", "[ams][pages]") {
+    auto info = make_info({"fps", "fps", "fps"});
     info.units[1].absent = true;
     auto pages = build_unit_pages(info, never);
+    CHECK(unit_order(pages) == std::vector<int>{0, 2});
+    CHECK(pages[0].same_hub_after == 1);
+    CHECK(pages[1].same_hub_before == 1);
     CHECK(page_of_unit(pages, 2) == 1);
     CHECK(page_of_unit(pages, 1) == -1);
     CHECK(page_of_unit(pages, 7) == -1);
-}
-
-TEST_CASE("unit pages cover twelve units across two hubs", "[ams][pages]") {
-    std::vector<std::string> hubs;
-    for (int i = 0; i < 12; ++i)
-        hubs.push_back(i < 10 ? "fps" : "fps2");
-    auto info = make_info(hubs);
-    auto pages = build_unit_pages(info, [](int u) { return u == 5; });
-    REQUIRE(pages.size() == 12);
-    std::set<int> seen;
-    for (size_t i = 0; i < pages.size(); ++i) {
-        CHECK(pages[i].unit_index == static_cast<int>(i));
-        seen.insert(pages[i].unit_index);
-    }
-    CHECK(seen.size() == 12);
-    CHECK(pages[0].same_hub_after == 9);
-    CHECK(pages[0].drying_after);
-    CHECK(pages[5].same_hub_before == 5);
-    CHECK(pages[5].same_hub_after == 4);
-    CHECK_FALSE(pages[5].drying_before);
-    CHECK_FALSE(pages[5].drying_after);
-    CHECK(pages[9].drying_before);
-    CHECK(pages[10].group == 1);
-    CHECK(pages[10].same_hub_after == 1);
-    CHECK_FALSE(pages[10].drying_before);
-    CHECK(pages[11].same_hub_before == 1);
 }

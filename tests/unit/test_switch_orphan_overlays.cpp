@@ -70,20 +70,26 @@ helix::ui::WidgetRef s_detach_shape_root;
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a printer switch frees the orphaned motion overlay",
+TEST_CASE_METHOD(LVGLUITestFixture, "a printer switch frees every orphaned lazy overlay",
                  "[overlays][teardown][switch][switch-orphans][1707]") {
     seed_nav_panels();
 
-    // What MotionWidget::handle_click does.
+    // Still open (on the stack) when the switch runs, so the switch must free them. Console
+    // and macros are destroy-on-close; motion is what MotionWidget::handle_click opens.
     REQUIRE(get_global_motion_panel().show(lv_screen_active()));
+    REQUIRE(get_global_console_panel().show(lv_screen_active()));
+    REQUIRE(get_global_macros_panel().show(lv_screen_active()));
     helix::ui::UpdateQueue::instance().drain();
 
-    lv_obj_t* orphan = get_global_motion_panel().get_root();
-    REQUIRE(orphan != nullptr);
-    REQUIRE(lv_obj_find_by_name(orphan, "jog_pad") != nullptr);
-
-    int deletes = 0;
-    lv_obj_add_event_cb(orphan, count_delete, LV_EVENT_DELETE, &deletes);
+    lv_obj_t* orphans[] = {get_global_motion_panel().get_root(),
+                           get_global_console_panel().get_root(),
+                           get_global_macros_panel().get_root()};
+    int deletes[] = {0, 0, 0};
+    for (size_t i = 0; i < std::size(orphans); ++i) {
+        REQUIRE(orphans[i] != nullptr);
+        lv_obj_add_event_cb(orphans[i], count_delete, LV_EVENT_DELETE, &deletes[i]);
+    }
+    REQUIRE(lv_obj_find_by_name(orphans[0], "jog_pad") != nullptr);
 
     // switch_printer fires every invalidator BEFORE teardown.
     helix::PrinterCacheRegistry::instance().invalidate_all();
@@ -94,56 +100,20 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a printer switch frees the orphaned motion 
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(100); // the deferred delete lands on the timer tick
 
-    CHECK(deletes == 1);
+    for (int count : deletes) {
+        CHECK(count == 1);
+    }
 
-    // Reopen through the same path a user takes after the switch: a fresh
-    // widget bound to the live panel, not a push of the freed orphan.
+    // Reopen through the same path a user takes after the switch: a fresh widget bound to
+    // the live panel, not a push of the freed orphan.
     seed_nav_panels();
     REQUIRE(get_global_motion_panel().show(lv_screen_active()));
     helix::ui::UpdateQueue::instance().drain();
     lv_obj_t* reopened = get_global_motion_panel().get_root();
     REQUIRE(reopened != nullptr);
-    // The orphan was freed exactly once and the reopen did not resurrect it. (Pointer
-    // inequality would be allocator-dependent: a freed address can be reused.)
-    CHECK(deletes == 1);
+    // Pointer inequality would be allocator-dependent: a freed address can be reused.
+    CHECK(deletes[0] == 1);
     REQUIRE(lv_obj_find_by_name(reopened, "jog_pad") != nullptr);
-
-    // Leave the process clean for the next test: free the reopened panel and
-    // its widget.
-    helix::PrinterCacheRegistry::instance().invalidate_all();
-    helix::ui::destroy_static_panels();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a printer switch frees every orphaned lazy overlay",
-                 "[overlays][teardown][switch][switch-orphans][1707]") {
-    seed_nav_panels();
-
-    // Both are destroy-on-close; still open (on the stack) when the switch
-    // runs, so the switch must free them.
-    REQUIRE(get_global_console_panel().show(lv_screen_active()));
-    REQUIRE(get_global_macros_panel().show(lv_screen_active()));
-    helix::ui::UpdateQueue::instance().drain();
-
-    lv_obj_t* console_orphan = get_global_console_panel().get_root();
-    lv_obj_t* macros_orphan = get_global_macros_panel().get_root();
-    REQUIRE(console_orphan != nullptr);
-    REQUIRE(macros_orphan != nullptr);
-
-    int console_deletes = 0;
-    int macros_deletes = 0;
-    lv_obj_add_event_cb(console_orphan, count_delete, LV_EVENT_DELETE, &console_deletes);
-    lv_obj_add_event_cb(macros_orphan, count_delete, LV_EVENT_DELETE, &macros_deletes);
-
-    helix::PrinterCacheRegistry::instance().invalidate_all();
-
-    NavigationManager::instance().shutdown();
-    helix::ui::destroy_static_panels();
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(100);
-
-    CHECK(console_deletes == 1);
-    CHECK(macros_deletes == 1);
 
     // Leave the process clean for the next test.
     helix::PrinterCacheRegistry::instance().invalidate_all();

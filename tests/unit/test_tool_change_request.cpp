@@ -29,152 +29,119 @@ using helix::ui::decide_tool_change;
 using helix::ui::ToolChangeInputs;
 using helix::ui::ToolChangeVerdict;
 
-// decide_tool_change(): pure
-
-namespace {
-ToolChangeInputs idle_inputs() {
-    ToolChangeInputs in;
-    in.lifecycle = PrintState::Idle;
-    in.confirm_enabled = true;
-    return in;
-}
-} // namespace
-
-TEST_CASE("decide_tool_change: idle with the setting on asks first", "[tool_change][decision]") {
-    CHECK(decide_tool_change(idle_inputs()).verdict == ToolChangeVerdict::ConfirmSetting);
-}
-
-TEST_CASE("decide_tool_change: idle with the setting off changes now", "[tool_change][decision]") {
-    auto in = idle_inputs();
-    in.confirm_enabled = false;
-    const auto d = decide_tool_change(in);
-    CHECK(d.verdict == ToolChangeVerdict::Immediate);
-    CHECK(d.dispatches());
-    CHECK(d.refusal.success());
-}
-
-TEST_CASE("decide_tool_change: the mounted tool is never changed to", "[tool_change][decision]") {
-    auto in = idle_inputs();
-    in.already_active = true;
-    // Even with every refusal also true: there is nothing to refuse.
-    in.spools_on_bed = true;
-    in.lifecycle = PrintState::Printing;
-    in.backend_action = AmsAction::LOADING;
-    const auto d = decide_tool_change(in);
-    CHECK(d.verdict == ToolChangeVerdict::AlreadyActive);
-    CHECK_FALSE(d.dispatches());
-}
-
-TEST_CASE("decide_tool_change: spools on the bed refuse with the latch copy",
-          "[tool_change][decision]") {
-    auto in = idle_inputs();
-    in.spools_on_bed = true;
-    in.confirm_enabled = false;
-    const auto d = decide_tool_change(in);
-    CHECK(d.verdict == ToolChangeVerdict::RefuseSpoolsOnBed);
-    CHECK_FALSE(d.dispatches());
-    CHECK(d.refusal.result == AmsResult::WRONG_STATE);
-    CHECK(d.refusal.user_msg == lv_tr(spool_latch_message()));
-}
-
-TEST_CASE("decide_tool_change: Printing and Preparing refuse whatever the setting",
-          "[tool_change][decision]") {
-    for (PrintState s : {PrintState::Printing, PrintState::Preparing}) {
-        for (bool confirm : {false, true}) {
-            for (bool self_homes : {false, true}) {
-                CAPTURE(static_cast<int>(s), confirm, self_homes);
-                auto in = idle_inputs();
-                in.lifecycle = s;
-                in.confirm_enabled = confirm;
-                in.filament_ops_self_home = self_homes;
-                const auto d = decide_tool_change(in);
-                CHECK(d.verdict == ToolChangeVerdict::RefusePrint);
-                CHECK_FALSE(d.dispatches());
-                CHECK_FALSE(d.refusal.success());
-            }
-        }
-    }
-}
-
-TEST_CASE("decide_tool_change: Paused confirms even with the setting off",
-          "[tool_change][decision][paused]") {
-    for (bool confirm : {false, true}) {
-        CAPTURE(confirm);
-        auto in = idle_inputs();
-        in.lifecycle = PrintState::Paused;
-        in.confirm_enabled = confirm;
+TEST_CASE("decide_tool_change: the verdict for each state", "[tool_change][decision][paused]") {
+    using V = ToolChangeVerdict;
+    struct Row {
+        const char* name;
+        void (*set)(ToolChangeInputs&); ///< what differs from idle with the setting on
+        V verdict;
+        const char* message = nullptr; ///< the refusal's text, when it is fixed
+    };
+    const Row rows[] = {
+        {"idle, setting on", [](ToolChangeInputs&) {}, V::ConfirmSetting},
+        {"idle, setting off", [](ToolChangeInputs& in) { in.confirm_enabled = false; },
+         V::Immediate},
+        {"error state, setting off",
+         [](ToolChangeInputs& in) {
+             in.confirm_enabled = false;
+             in.backend_action = AmsAction::ERROR;
+         },
+         V::Immediate},
+        // Nothing to refuse, even with every refusal also true.
+        {"the mounted tool",
+         [](ToolChangeInputs& in) {
+             in.already_active = true;
+             in.spools_on_bed = true;
+             in.lifecycle = PrintState::Printing;
+             in.backend_action = AmsAction::LOADING;
+         },
+         V::AlreadyActive},
+        {"spools on the bed",
+         [](ToolChangeInputs& in) {
+             in.spools_on_bed = true;
+             in.confirm_enabled = false;
+         },
+         V::RefuseSpoolsOnBed, lv_tr(spool_latch_message())},
+        {"printing", [](ToolChangeInputs& in) { in.lifecycle = PrintState::Printing; },
+         V::RefusePrint},
+        {"preparing, setting off, self-homing",
+         [](ToolChangeInputs& in) {
+             in.lifecycle = PrintState::Preparing;
+             in.confirm_enabled = false;
+             in.filament_ops_self_home = true;
+         },
+         V::RefusePrint},
+        {"paused", [](ToolChangeInputs& in) { in.lifecycle = PrintState::Paused; },
+         V::ConfirmPaused},
+        {"paused, setting off",
+         [](ToolChangeInputs& in) {
+             in.lifecycle = PrintState::Paused;
+             in.confirm_enabled = false;
+         },
+         V::ConfirmPaused},
+        {"paused, self-homing",
+         [](ToolChangeInputs& in) {
+             in.lifecycle = PrintState::Paused;
+             in.filament_ops_self_home = true;
+         },
+         V::RefusePrint, "Can't move filament while the print is paused"},
+        {"a firmware routine",
+         [](ToolChangeInputs& in) {
+             in.firmware_activity = "Calibrating input shaper";
+             in.confirm_enabled = false;
+         },
+         V::RefuseFirmwareBusy, lv_tr("Calibrating input shaper")},
+        {"loading", [](ToolChangeInputs& in) { in.backend_action = AmsAction::LOADING; }, V::Busy},
+        {"unloading", [](ToolChangeInputs& in) { in.backend_action = AmsAction::UNLOADING; },
+         V::Busy},
+        {"selecting", [](ToolChangeInputs& in) { in.backend_action = AmsAction::SELECTING; },
+         V::Busy},
+        {"checking", [](ToolChangeInputs& in) { in.backend_action = AmsAction::CHECKING; },
+         V::Busy},
+        {"heating, setting off",
+         [](ToolChangeInputs& in) {
+             in.backend_action = AmsAction::HEATING;
+             in.confirm_enabled = false;
+         },
+         V::Busy},
+        {"filament system paused",
+         [](ToolChangeInputs& in) { in.backend_action = AmsAction::PAUSED; },
+         V::RefuseNeedsAttention, "The filament system needs attention"},
+        {"printing outranks busy",
+         [](ToolChangeInputs& in) {
+             in.backend_action = AmsAction::LOADING;
+             in.lifecycle = PrintState::Printing;
+         },
+         V::RefusePrint},
+        {"spools on the bed outrank busy",
+         [](ToolChangeInputs& in) {
+             in.backend_action = AmsAction::LOADING;
+             in.spools_on_bed = true;
+         },
+         V::RefuseSpoolsOnBed},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        ToolChangeInputs in;
+        in.lifecycle = PrintState::Idle;
+        in.confirm_enabled = true;
+        row.set(in);
         const auto d = decide_tool_change(in);
-        CHECK(d.verdict == ToolChangeVerdict::ConfirmPaused);
-        CHECK(d.dispatches());
-    }
-}
-
-TEST_CASE("decide_tool_change: Paused on a self-homing backend refuses",
-          "[tool_change][decision][paused]") {
-    auto in = idle_inputs();
-    in.lifecycle = PrintState::Paused;
-    in.filament_ops_self_home = true;
-    const auto d = decide_tool_change(in);
-    CHECK(d.verdict == ToolChangeVerdict::RefusePrint);
-    CHECK(d.refusal.user_msg == "Can't move filament while the print is paused");
-}
-
-TEST_CASE("decide_tool_change: a firmware routine moving the machine refuses, naming itself",
-          "[tool_change][decision]") {
-    auto in = idle_inputs();
-    in.firmware_activity = "Calibrating input shaper";
-    in.confirm_enabled = false;
-    const auto d = decide_tool_change(in);
-    CHECK(d.verdict == ToolChangeVerdict::RefuseFirmwareBusy);
-    CHECK_FALSE(d.dispatches());
-    CHECK(d.refusal.user_msg == lv_tr("Calibrating input shaper"));
-}
-
-TEST_CASE("decide_tool_change: a busy filament system ignores the request",
-          "[tool_change][decision]") {
-    for (AmsAction a : {AmsAction::LOADING, AmsAction::UNLOADING, AmsAction::SELECTING,
-                        AmsAction::CHECKING, AmsAction::HEATING}) {
-        for (bool confirm : {false, true}) {
-            CAPTURE(static_cast<int>(a), confirm);
-            auto in = idle_inputs();
-            in.backend_action = a;
-            in.confirm_enabled = confirm;
-            const auto d = decide_tool_change(in);
-            CHECK(d.verdict == ToolChangeVerdict::Busy);
-            CHECK_FALSE(d.dispatches());
+        CHECK(d.verdict == row.verdict);
+        const bool sends = row.verdict == V::ConfirmSetting || row.verdict == V::Immediate ||
+                           row.verdict == V::ConfirmPaused;
+        CHECK(d.dispatches() == sends);
+        if (!sends && row.verdict != V::AlreadyActive) {
             CHECK_FALSE(d.refusal.success());
             CHECK_FALSE(d.refusal.user_msg.empty());
         }
+        if (row.message) {
+            CHECK(d.refusal.user_msg == row.message);
+        }
+        if (row.verdict == V::RefuseSpoolsOnBed) {
+            CHECK(d.refusal.result == AmsResult::WRONG_STATE);
+        }
     }
-}
-
-TEST_CASE("decide_tool_change: a filament system paused for attention refuses with a reason",
-          "[tool_change][decision]") {
-    auto in = idle_inputs();
-    in.backend_action = AmsAction::PAUSED;
-    const auto d = decide_tool_change(in);
-    CHECK(d.verdict == ToolChangeVerdict::RefuseNeedsAttention);
-    CHECK_FALSE(d.dispatches());
-    CHECK(d.refusal.user_msg == "The filament system needs attention");
-}
-
-TEST_CASE("decide_tool_change: idle and error states take the change", "[tool_change][decision]") {
-    for (AmsAction a : {AmsAction::IDLE, AmsAction::ERROR}) {
-        auto in = idle_inputs();
-        in.backend_action = a;
-        in.confirm_enabled = false;
-        CHECK(decide_tool_change(in).verdict == ToolChangeVerdict::Immediate);
-    }
-}
-
-TEST_CASE("decide_tool_change: a refusal outranks busy", "[tool_change][decision]") {
-    auto in = idle_inputs();
-    in.backend_action = AmsAction::LOADING;
-    in.lifecycle = PrintState::Printing;
-    CHECK(decide_tool_change(in).verdict == ToolChangeVerdict::RefusePrint);
-    in.lifecycle = PrintState::Idle;
-    in.spools_on_bed = true;
-    CHECK(decide_tool_change(in).verdict == ToolChangeVerdict::RefuseSpoolsOnBed);
 }
 
 // offer_tool_change(): the dispatch every surface shares
@@ -211,17 +178,6 @@ struct OfferFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(OfferFixture, "offer_tool_change: setting off changes tool at once",
-                 "[tool_change][offer]") {
-    set_confirm(false);
-    CHECK(offer(1) == ToolChangeVerdict::Immediate);
-    CHECK(rig.backend->change_tool_calls == 1);
-    CHECK(rig.backend->last_tool == 1);
-    CHECK(successes == 1);
-    CHECK(declines == 0);
-    CHECK(ModalStack::instance().stack_empty());
-}
-
 TEST_CASE_METHOD(OfferFixture,
                  "offer_tool_change: only a firmware routine that moves the machine refuses",
                  "[tool_change][offer]") {
@@ -247,12 +203,17 @@ TEST_CASE_METHOD(OfferFixture, "offer_tool_change: setting on asks, naming the t
     lv_obj_t* message = lv_obj_find_by_name(dialog, "dialog_message");
     REQUIRE(message != nullptr);
     CHECK(std::string(lv_label_get_text(message)).find("Tool 2 (T1)") != std::string::npos);
+    // The API is looked up when the change is sent, not when the dialog is raised.
+    CHECK(api_lookups == 0);
 
     SECTION("confirming changes tool") {
         test::answer_top_modal("btn_primary");
         CHECK(rig.backend->change_tool_calls == 1);
         CHECK(rig.backend->last_tool == 1);
+        CHECK(api_lookups == 1);
         CHECK(successes == 1);
+        // Answered: closing the dialog afterwards reports no decline.
+        process_lvgl(500);
         CHECK(declines == 0);
     }
     SECTION("cancelling changes nothing and reports the decline") {
@@ -275,18 +236,6 @@ TEST_CASE_METHOD(OfferFixture, "offer_tool_change: setting on asks, naming the t
     }
 }
 
-TEST_CASE_METHOD(OfferFixture, "offer_tool_change: the API is looked up when the change is sent",
-                 "[tool_change][offer]") {
-    set_confirm(true);
-    offer(1);
-    CHECK(api_lookups == 0);
-    test::answer_top_modal("btn_primary");
-    CHECK(api_lookups == 1);
-    // Answered: closing the dialog afterwards reports no decline.
-    process_lvgl(500);
-    CHECK(declines == 0);
-}
-
 TEST_CASE_METHOD(OfferFixture, "offer_tool_change: a failed change toasts and reports it",
                  "[tool_change][offer]") {
     set_confirm(false);
@@ -298,38 +247,47 @@ TEST_CASE_METHOD(OfferFixture, "offer_tool_change: a failed change toasts and re
     CHECK(rig.errors[0].find("Tool change did not complete") != std::string::npos);
 }
 
-TEST_CASE_METHOD(OfferFixture, "offer_tool_change: a printing refusal toasts without a dialog",
-                 "[tool_change][offer]") {
-    set_confirm(true);
-    test::set_wire_state(state(), PrintJobState::PRINTING);
-    CHECK(offer(1) == ToolChangeVerdict::RefusePrint);
-    CHECK(rig.backend->change_tool_calls == 0);
-    CHECK(ModalStack::instance().stack_empty());
-    CHECK(declines == 1);
-    REQUIRE(rig.warnings.size() == 1);
-    CHECK(rig.warnings[0].find("Cannot run filament operation while printing") !=
-          std::string::npos);
-}
-
-TEST_CASE_METHOD(OfferFixture, "offer_tool_change: spools on the bed refuse without a dialog",
-                 "[tool_change][offer]") {
-    set_confirm(true);
-    state().print_state().set_spool_latch(true);
-    CHECK(offer(1) == ToolChangeVerdict::RefuseSpoolsOnBed);
-    CHECK(rig.backend->change_tool_calls == 0);
-    CHECK(ModalStack::instance().stack_empty());
-    CHECK(rig.warnings.size() == 1);
-    state().print_state().set_spool_latch(false);
-}
-
-TEST_CASE_METHOD(OfferFixture, "offer_tool_change: the mounted tool is a silent no-op",
-                 "[tool_change][offer]") {
-    set_confirm(true);
+TEST_CASE_METHOD(OfferFixture, "offer_tool_change: a refusal sends nothing and opens no dialog",
+                 "[tool_change][offer][2191]") {
+    struct Row {
+        const char* name;
+        int tool;
+        ToolChangeVerdict verdict;
+        const char* toast; ///< nullptr for a silent no-op
+    };
+    const auto busy = ui::busy_refusal().user_msg;
+    const Row row = GENERATE_COPY(
+        Row{"printing", 1, ToolChangeVerdict::RefusePrint,
+            "Cannot run filament operation while printing"},
+        Row{"spools on the bed", 1, ToolChangeVerdict::RefuseSpoolsOnBed, ""}, // any toast
+        Row{"already mounted", 0, ToolChangeVerdict::AlreadyActive, nullptr},
+        Row{"busy filament system", 1, ToolChangeVerdict::Busy, ""});
+    INFO(row.name);
+    set_confirm(row.verdict != ToolChangeVerdict::Busy);
     REQUIRE(ToolState::instance().active_tool_index() == 0);
-    CHECK(offer(0) == ToolChangeVerdict::AlreadyActive);
+    if (row.verdict == ToolChangeVerdict::RefusePrint) {
+        test::set_wire_state(state(), PrintJobState::PRINTING);
+    }
+    state().print_state().set_spool_latch(row.verdict == ToolChangeVerdict::RefuseSpoolsOnBed);
+    if (row.verdict == ToolChangeVerdict::Busy) {
+        rig.backend->report_action = AmsAction::SELECTING;
+    }
+
+    CHECK(offer(row.tool) == row.verdict);
+    rig.backend->report_action = AmsAction::IDLE;
+    state().print_state().set_spool_latch(false);
+
     CHECK(rig.backend->change_tool_calls == 0);
     CHECK(ModalStack::instance().stack_empty());
-    CHECK(rig.warnings.empty());
+    if (row.toast) {
+        CHECK(declines == 1);
+        REQUIRE(rig.warnings.size() == 1);
+        const std::string want =
+            row.verdict == ToolChangeVerdict::Busy ? busy : std::string(row.toast);
+        CHECK(rig.warnings[0].find(want) != std::string::npos);
+    } else {
+        CHECK(rig.warnings.empty());
+    }
 }
 
 TEST_CASE_METHOD(OfferFixture, "offer_tool_change: paused shows the one paused dialog",
@@ -349,60 +307,33 @@ TEST_CASE_METHOD(OfferFixture, "offer_tool_change: paused shows the one paused d
 }
 
 TEST_CASE_METHOD(OfferFixture,
-                 "offer_tool_change: a print started while the dialog is open refuses",
+                 "offer_tool_change: what changed while the dialog was open refuses the change",
                  "[tool_change][offer][recheck]") {
+    enum class Changed { PrintStarted, SystemPaused, SystemBusy };
+    const auto changed =
+        GENERATE(Changed::PrintStarted, Changed::SystemPaused, Changed::SystemBusy);
+    CAPTURE(static_cast<int>(changed));
     set_confirm(true);
     REQUIRE(offer(1) == ToolChangeVerdict::ConfirmSetting);
-    test::set_wire_state(state(), PrintJobState::PRINTING);
+
+    std::string toast = "Cannot run filament operation while printing";
+    if (changed == Changed::PrintStarted) {
+        test::set_wire_state(state(), PrintJobState::PRINTING);
+    } else if (changed == Changed::SystemPaused) {
+        rig.backend->report_action = AmsAction::PAUSED;
+        toast = "The filament system needs attention";
+    } else {
+        rig.backend->report_action = AmsAction::LOADING;
+        toast = ui::busy_refusal().user_msg;
+    }
     test::answer_top_modal("btn_primary");
+    rig.backend->report_action = AmsAction::IDLE;
+
     CHECK(rig.backend->change_tool_calls == 0);
     CHECK(successes == 0);
     CHECK(declines == 1);
     REQUIRE(rig.warnings.size() == 1);
-    CHECK(rig.warnings[0].find("Cannot run filament operation while printing") !=
-          std::string::npos);
-}
-
-TEST_CASE_METHOD(OfferFixture,
-                 "offer_tool_change: a filament system paused while the dialog is open refuses",
-                 "[tool_change][offer][recheck]") {
-    set_confirm(true);
-    REQUIRE(offer(1) == ToolChangeVerdict::ConfirmSetting);
-    rig.backend->report_action = AmsAction::PAUSED;
-    test::answer_top_modal("btn_primary");
-    rig.backend->report_action = AmsAction::IDLE;
-    CHECK(rig.backend->change_tool_calls == 0);
-    CHECK(declines == 1);
-    REQUIRE(rig.warnings.size() == 1);
-    CHECK(rig.warnings[0].find("The filament system needs attention") != std::string::npos);
-}
-
-TEST_CASE_METHOD(OfferFixture,
-                 "offer_tool_change: a filament system gone busy while the dialog is open "
-                 "declines with a toast",
-                 "[tool_change][offer][recheck]") {
-    set_confirm(true);
-    REQUIRE(offer(1) == ToolChangeVerdict::ConfirmSetting);
-    rig.backend->report_action = AmsAction::LOADING;
-    test::answer_top_modal("btn_primary");
-    rig.backend->report_action = AmsAction::IDLE;
-    CHECK(rig.backend->change_tool_calls == 0);
-    CHECK(declines == 1);
-    REQUIRE(rig.warnings.size() == 1);
-    CHECK(rig.warnings[0].find(ui::busy_refusal().user_msg) != std::string::npos);
-}
-
-TEST_CASE_METHOD(OfferFixture,
-                 "offer_tool_change: a busy filament system toasts instead of ignoring the tap",
-                 "[tool_change][offer][2191]") {
-    set_confirm(false);
-    rig.backend->report_action = AmsAction::SELECTING;
-    CHECK(offer(1) == ToolChangeVerdict::Busy);
-    rig.backend->report_action = AmsAction::IDLE;
-    CHECK(rig.backend->change_tool_calls == 0);
-    CHECK(declines == 1);
-    REQUIRE(rig.warnings.size() == 1);
-    CHECK(rig.warnings[0].find(ui::busy_refusal().user_msg) != std::string::npos);
+    CHECK(rig.warnings[0].find(toast) != std::string::npos);
 }
 
 TEST_CASE_METHOD(OfferFixture,

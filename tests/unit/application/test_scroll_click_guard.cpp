@@ -21,6 +21,8 @@
 #include "test_helpers/display_manager_test_access.h"
 #include "test_helpers/scoped_env.h"
 
+#include <vector>
+
 #include "../../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
@@ -30,14 +32,6 @@ namespace {
 
 constexpr lv_point_t DOWN{100, 100};
 constexpr lv_point_t kScrolled{100, 200};
-
-ScrollClickGuard enabled_guard(uint32_t cooldown_ms = 80) {
-    ScrollClickGuard guard;
-    guard.enabled = true;
-    guard.cooldown_ms = cooldown_ms;
-    guard.scroll_limit_px = 10;
-    return guard;
-}
 
 /// Feeds one sample and returns the state the guard hands on.
 lv_indev_state_t feed(ScrollClickGuard& guard, lv_indev_state_t state, lv_point_t point,
@@ -55,66 +49,50 @@ void touch(ScrollClickGuard& guard, lv_point_t to, uint32_t release_ms) {
 
 } // namespace
 
-TEST_CASE("scroll guard suppresses a press inside the cooldown after a scroll",
+TEST_CASE("scroll guard suppresses only a press inside the cooldown after a scroll",
           "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    touch(guard, kScrolled, 1000);
-
-    lv_indev_state_t state = LV_INDEV_STATE_PRESSED;
-    CHECK(guard.filter(state, kScrolled, 1079));
-    CHECK(state == LV_INDEV_STATE_RELEASED);
-}
-
-TEST_CASE("scroll guard delivers a press once the cooldown has passed", "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    touch(guard, kScrolled, 1000);
-
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 1080) == LV_INDEV_STATE_PRESSED);
-}
-
-TEST_CASE("scroll guard delivers a held press once the cooldown runs out under it",
-          "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    touch(guard, kScrolled, 1000);
-
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 1030) == LV_INDEV_STATE_RELEASED);
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 1060) == LV_INDEV_STATE_RELEASED);
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 1090) == LV_INDEV_STATE_PRESSED);
-    // Once delivered it is an ordinary press, so later samples of it pass too.
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 1120) == LV_INDEV_STATE_PRESSED);
-}
-
-TEST_CASE("scroll guard never suppresses a press that follows a tap", "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    // One pixel short of the scroll limit on both axes, which LVGL does not scroll either.
-    touch(guard, lv_point_t{DOWN.x + 9, DOWN.y - 9}, 1000);
-
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, DOWN, 1010) == LV_INDEV_STATE_PRESSED);
-}
-
-TEST_CASE("scroll guard counts a touch as a scroll at exactly the limit", "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    touch(guard, lv_point_t{DOWN.x - 10, DOWN.y}, 1000);
-
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, DOWN, 1010) == LV_INDEV_STATE_RELEASED);
-}
-
-TEST_CASE("scroll guard changes nothing while disabled", "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    guard.enabled = false;
-    touch(guard, kScrolled, 1000);
-
-    lv_indev_state_t state = LV_INDEV_STATE_PRESSED;
-    CHECK_FALSE(guard.filter(state, kScrolled, 1001));
-    CHECK(state == LV_INDEV_STATE_PRESSED);
-}
-
-TEST_CASE("scroll guard measures the cooldown across a tick wrap", "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    touch(guard, kScrolled, UINT32_MAX - 10);
-
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 20) == LV_INDEV_STATE_RELEASED);
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 70) == LV_INDEV_STATE_PRESSED);
+    constexpr auto R = LV_INDEV_STATE_RELEASED;
+    constexpr auto P = LV_INDEV_STATE_PRESSED;
+    struct Sample {
+        uint32_t now_ms;
+        lv_indev_state_t handed_on;
+    };
+    struct Row {
+        const char* name;
+        bool enabled;
+        lv_point_t moved_to;
+        uint32_t lift_ms;
+        std::vector<Sample> presses;
+    };
+    const Row rows[] = {
+        {"inside the cooldown", true, kScrolled, 1000, {{1079, R}}},
+        {"once it has passed", true, kScrolled, 1000, {{1080, P}}},
+        // A press held until the cooldown runs out is delivered, and stays delivered.
+        {"held across the end",
+         true,
+         kScrolled,
+         1000,
+         {{1030, R}, {1060, R}, {1090, P}, {1120, P}}},
+        // One pixel short of the limit on both axes, which LVGL does not scroll either.
+        {"after a tap", true, {DOWN.x + 9, DOWN.y - 9}, 1000, {{1010, P}}},
+        {"a scroll of exactly the limit", true, {DOWN.x - 10, DOWN.y}, 1000, {{1010, R}}},
+        {"disabled", false, kScrolled, 1000, {{1001, P}}},
+        {"across a tick wrap", true, kScrolled, UINT32_MAX - 10, {{20, R}, {70, P}}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        ScrollClickGuard guard;
+        guard.enabled = row.enabled;
+        guard.cooldown_ms = 80;
+        guard.scroll_limit_px = 10;
+        touch(guard, row.moved_to, row.lift_ms);
+        for (const Sample& press : row.presses) {
+            CAPTURE(press.now_ms);
+            lv_indev_state_t state = P;
+            CHECK(guard.filter(state, row.moved_to, press.now_ms) == (press.handed_on == R));
+            CHECK(state == press.handed_on);
+        }
+    }
 }
 
 TEST_CASE("scroll guard settings come from config unless the environment overrides them",

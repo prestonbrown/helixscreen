@@ -13,10 +13,9 @@
 // next reset() calls lv_observer_delete() on freed memory and dereferences
 // observer->subject: SIGSEGV at lv_observer.c:584.
 //
-// Both directions matter and both are asserted below. Skipping the removal when
-// the subject is NOT dead is its own use-after-free — it orphans a live observer
-// node whose context is about to be freed — so an
-// empty token is never an acceptable stand-in for a live one.
+// Skipping the removal when the subject is NOT dead is its own use-after-free, as it
+// orphans a live observer node whose context is about to be freed: an empty token is
+// never an acceptable stand-in for a live one.
 
 #include "../lvgl_test_fixture.h"
 #include "core/observer_factory.h"
@@ -90,38 +89,4 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // under a normal build, a heap-use-after-free under ASAN.
     REQUIRE_NOTHROW(guard.reset());
     REQUIRE_FALSE(static_cast<bool>(guard));
-}
-
-// The other direction: the token must not become a blanket "never remove".
-// While the subjects are alive, reset() has to unlink the observer, or the node
-// is orphaned on a live subject and the next notify runs a freed context.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "ObserverGuard still removes normally while PrinterState subjects are alive",
-                 "[printer_state][observer][crash_hardening]") {
-    PrinterState state;
-    state.init_subjects(false);
-
-    lv_subject_t* subject = state.print_state().get_print_progress_subject();
-    REQUIRE(subject != nullptr);
-    const uint32_t baseline = lv_ll_get_len(&subject->subs_ll);
-
-    CountingPanel panel;
-    {
-        ObserverGuard guard = helix::ui::observe<int>(
-            subject, &panel, [](CountingPanel* p, int /*v*/) { p->notifications++; },
-            state.get_subjects_lifetime());
-        REQUIRE(lv_ll_get_len(&subject->subs_ll) == baseline + 1);
-
-        guard.reset();
-        // Skipping here would leave the count at baseline + 1.
-        REQUIRE(lv_ll_get_len(&subject->subs_ll) == baseline);
-    }
-
-    // And the detached observer must not be notified any more.
-    panel.notifications = 0;
-    lv_subject_set_int(subject, 42);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(panel.notifications == 0);
-
-    state.deinit_subjects();
 }

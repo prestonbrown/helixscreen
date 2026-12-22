@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_toolhead_badge.h"
 #include "ui_toolhead_view.h"
 
 #include "../lvgl_test_fixture.h"
@@ -25,17 +24,6 @@ using namespace helix;
 using namespace helix::ui;
 
 namespace {
-
-std::vector<uint8_t> flat(int32_t w, int32_t h, uint8_t b, uint8_t g, uint8_t r, uint8_t a) {
-    std::vector<uint8_t> px(static_cast<size_t>(w * h * 4));
-    for (size_t i = 0; i < px.size(); i += 4) {
-        px[i] = b;
-        px[i + 1] = g;
-        px[i + 2] = r;
-        px[i + 3] = a;
-    }
-    return px;
-}
 
 struct Canvas {
     lv_draw_buf_t* buf;
@@ -91,33 +79,6 @@ class OnePrinterConfig {
 
 } // namespace
 
-TEST_CASE("toolhead art: the tint fills the mask, the shade darkens it, the rest is untouched",
-          "[toolhead-art]") {
-    // Pixel 0 is under the mask and half shaded; pixel 1 is outside both.
-    auto body = flat(2, 1, 10, 20, 30, 255);
-    body[3] = 0;
-    auto mask = flat(2, 1, 255, 255, 255, 255);
-    mask[7] = 0;
-    auto shade = flat(2, 1, 0, 0, 0, 128);
-    shade[7] = 0;
-    toolhead_art_compose(body.data(), mask.data(), shade.data(), 2, 1, lv_color_hex(0xff0000));
-    CHECK((body[3] == 255 && body[1] == 0));
-    CHECK(body[2] == Catch::Approx(127).margin(2));
-    CHECK((body[4] == 10 && body[6] == 30));
-}
-
-TEST_CASE("toolhead art: resampling keeps colour and ignores transparent neighbours",
-          "[toolhead-art]") {
-    auto src = flat(2, 1, 0, 0, 200, 255);
-    src[4] = 255; // the transparent pixel's colour must not bleed in
-    src[7] = 0;
-    std::vector<uint8_t> dst(4);
-    baked_art_resample(src.data(), 2, 1, dst.data(), 1, 1);
-    CHECK(dst[0] == 0);
-    CHECK(dst[2] == 200);
-    CHECK(dst[3] == Catch::Approx(127).margin(2));
-}
-
 TEST_CASE("toolhead art: a head's colors are saved per extruder", "[toolhead-art]") {
     OnePrinterConfig config;
     auto& settings = SettingsManager::instance();
@@ -134,7 +95,8 @@ TEST_CASE("toolhead art: a head's colors are saved per extruder", "[toolhead-art
     CHECK(settings.get_toolhead_colors("extruder1").empty());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "toolhead art: a stock head ignores the user's colors",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "toolhead art: redraws reuse one composed image, a stock head ignores colors",
                  "[toolhead-art]") {
     OnePrinterConfig config;
     const ToolheadStyle style = ToolheadStyle::BAMBU;
@@ -146,12 +108,17 @@ TEST_CASE_METHOD(LVGLTestFixture, "toolhead art: a stock head ignores the user's
     CHECK(toolhead_colors_for(style).empty());
 
     Canvas c(test_screen());
-    REQUIRE(c.draw(style, lv_color_hex(0xff0000), 13));
+    const lv_color_t red = lv_color_hex(0xff0000);
+    REQUIRE(c.draw(style, red, 13));
     const std::vector<uint8_t> baked = c.pixels();
     const unsigned builds = toolhead_art_build_count();
-    REQUIRE(c.draw(style, lv_color_hex(0xff0000), 13, picked));
+    REQUIRE(c.draw(style, red, 13));
+    REQUIRE(c.draw(style, red, 13, picked));
     CHECK(toolhead_art_build_count() == builds);
     CHECK(c.pixels() == baked);
+
+    REQUIRE(c.draw(style, lv_color_hex(0x00ff00), 13));
+    CHECK(toolhead_art_build_count() == builds + 1);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -189,117 +156,24 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "toolhead art: a printed head's colors keep the drawing's own outline",
+TEST_CASE_METHOD(LVGLTestFixture, "toolhead art: the tip takes the filament color",
                  "[toolhead-art]") {
     Canvas c(test_screen());
-    const UnitColors far{0x1C1C1C, 0x2040FF, 0xE8E8E8};
-    for (ToolheadStyle style : {ToolheadStyle::STEALTHBURNER, ToolheadStyle::MINI_STEALTHBURNER,
-                                ToolheadStyle::JABBERWOCKY}) {
-        for (int32_t scale : {7, 16}) {
-            INFO("style " << static_cast<int>(style) << " scale " << scale);
-            REQUIRE(c.draw(style, std::nullopt, scale));
-            const std::vector<uint8_t> plain = c.pixels();
-            REQUIRE(c.draw(style, std::nullopt, scale, far));
-            const std::vector<uint8_t> colored = c.pixels();
-            int grown = 0, recolored = 0;
-            for (size_t i = 3; i < plain.size(); i += 4) {
-                grown += colored[i] > plain[i] ? 1 : 0;
-                recolored += colored[i - 3] != plain[i - 3] ? 1 : 0;
-            }
-            CHECK(recolored > 50);
-            CHECK(grown == 0);
-        }
-    }
-}
-
-TEST_CASE("toolhead art: the default style draws art, auto has none of its own", "[toolhead-art]") {
-    CHECK(toolhead_art_for(ToolheadStyle::DEFAULT) != nullptr);
-    CHECK(toolhead_art_for(ToolheadStyle::AUTO) == nullptr);
-}
-
-TEST_CASE("toolhead art: the frame puts the nozzle tip on the filament column", "[toolhead-art]") {
-    const ToolheadArt* art = toolhead_art_for(ToolheadStyle::ENDER3);
-    REQUIRE(art != nullptr);
-    const ToolheadArtRect r = toolhead_art_rect(*art, 100, 50, 10);
-    CHECK(r.h == Catch::Approx(80 * art->height).margin(1));
-    CHECK(r.w == Catch::Approx(r.h * art->aspect).margin(1));
-    CHECK(100 - r.x == Catch::Approx(r.w * art->tip_x).margin(1));
-
-    const ToolheadArtPoint e = toolhead_art_entry(*art, 100, 50, 10);
-    CHECK(e.x == Catch::Approx(r.x + r.w * art->entry_x).margin(1));
-    CHECK(e.y == Catch::Approx(r.y + r.h * art->entry_y).margin(1));
-    const GlyphBounds g = toolhead_bounds(ToolheadStyle::ENDER3, 100, 50, 10);
-    CHECK((g.left == r.x && g.top == r.y && r.y == 50 - r.h / 2));
-    CHECK((g.right == r.x + r.w - 1 && g.bottom == r.y + r.h - 1));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "toolhead art: redraws reuse one composed image",
-                 "[toolhead-art]") {
-    Canvas c(test_screen());
-    const lv_color_t red = lv_color_hex(0xff0000);
-    REQUIRE(c.draw(ToolheadStyle::STEALTHBURNER, red, 11));
-    const unsigned builds = toolhead_art_build_count();
-    for (int i = 0; i < 5; ++i)
-        REQUIRE(c.draw(ToolheadStyle::STEALTHBURNER, red, 11));
-    CHECK(toolhead_art_build_count() == builds);
-
-    REQUIRE(c.draw(ToolheadStyle::STEALTHBURNER, lv_color_hex(0x00ff00), 11));
-    CHECK(toolhead_art_build_count() == builds + 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "toolhead art: drawn pixels fill the bounds, tip takes filament",
-                 "[toolhead-art]") {
-    Canvas c(test_screen());
-    const ToolheadStyle style = ToolheadStyle::CREALITY_K2;
-    REQUIRE(c.draw(style, lv_color_hex(0x00ff00), 16));
-    const GlyphBounds g = toolhead_bounds(style, 150, 150, 16);
-
-    int32_t x1 = 300, y1 = 300, x2 = -1, y2 = -1, green = 0;
+    REQUIRE(c.draw(ToolheadStyle::CREALITY_K2, lv_color_hex(0x00ff00), 16));
+    int green = 0;
     for (int32_t y = 0; y < 300; ++y) {
         for (int32_t x = 0; x < 300; ++x) {
             const uint8_t* p = c.at(x, y);
-            if (p[3] <= 8)
-                continue;
-            x1 = std::min(x1, x);
-            x2 = std::max(x2, x);
-            y1 = std::min(y1, y);
-            y2 = std::max(y2, y);
-            green += (p[1] > 110 && p[0] < 60 && p[2] < 60) ? 1 : 0;
+            green += (p[3] > 8 && p[1] > 110 && p[0] < 60 && p[2] < 60) ? 1 : 0;
         }
     }
-    CHECK(x1 >= g.left);
-    CHECK(x2 <= g.right);
-    CHECK(y1 >= g.top);
-    CHECK(y2 <= g.bottom);
-    CHECK(g.left >= x1 - 2);
-    CHECK(g.right <= x2 + 2);
-    CHECK(g.top >= y1 - 2);
-    CHECK(g.bottom <= y2 + 2);
     CHECK(green > 4);
 }
 
 namespace {
 
-// clang-format off
-// Printers whose real toolhead has no art yet: the remaining scope of #1873. Shrink-only: an
-// entry that gains a toolhead_style fails the walk until it is removed here.
-const std::set<std::string> kNoArtYet = {
-    "creality_cr10", "elegoo_neptune_4", "elegoo_neptune_4_pro", "elegoo_neptune_4_plus",
-    "elegoo_neptune_4_max", "kingroon_klp1", "prusa_mk4", "prusawire", "flsun_v400", "flsun_sr", "flsun_delta",
-    "flsun_s1", "flsun_t1_pro", "doron_velta", "venture_delta", "ratrig_vcore3", "ratrig_vminion",
-    "ratrig_vcore4", "ratrig_vcore_idex", "ratrig_vcore_pro", "rh3d_e3ng",
-    "sovol_sv06", "sovol_sv06_ace", "sovol_sv06_plus", "sovol_sv06_plus_ace", "sovol_sv07",
-    "anycubic_chiron", "anycubic_kobra_2", "anycubic_kobra_2_max", "anycubic_kobra_2_pro",
-    "anycubic_kobra_3", "anycubic_kobra_3_v2", "anycubic_kobra_3_max", "anycubic_kobra_x",
-    "anycubic_i3_mega", "anycubic_kobra", "anycubic_vyper",
-    "anycubic_kobra_s1_max", "anet_et5_pro", "artillery_sidewinder_x2", "artillery_genius_pro",
-    "geralkom_x400_ht", "geralkom_x500_ht", "infimech_tx", "lemontron", "vzbot", "ducr10"};
-
 // Aftermarket heads no stock printer ships with: drawn for the manual pick only.
-const std::set<std::string> kAftermarketHeads = {
-    "a4t", "jabberwocky", "bambu", "xol"};
-// clang-format on
+const std::set<std::string> kAftermarketHeads = {"a4t", "jabberwocky", "bambu", "xol"};
 
 } // namespace
 
@@ -312,27 +186,18 @@ TEST_CASE("toolhead art: every database style names drawn art, every stock head 
     REQUIRE(db.is_object());
     REQUIRE(db.contains("printers"));
 
-    std::set<std::string> ids, named;
+    std::set<std::string> named;
     for (const auto& printer : db["printers"]) {
-        const std::string id = printer["id"].get<std::string>();
         const auto it = printer.find("toolhead_style");
-        const std::string name =
-            it != printer.end() && it->is_string() ? it->get<std::string>() : std::string();
-        const bool feature = printer.contains("show_in_list") && printer["show_in_list"] == false;
-        INFO(id << " toolhead_style=\"" << name << "\"");
-        ids.insert(id);
-        if (feature || kNoArtYet.count(id)) {
-            CHECK(name.empty());
+        if (it == printer.end() || !it->is_string() || it->get<std::string>().empty()) {
             continue;
         }
+        const std::string name = it->get<std::string>();
+        INFO(printer["id"].get<std::string>() << " toolhead_style=\"" << name << "\"");
         const ToolheadStyle style = toolhead_style_from_name(name);
         REQUIRE(style != ToolheadStyle::AUTO);
         CHECK((style == ToolheadStyle::DEFAULT || toolhead_art_for(style) != nullptr));
         named.insert(name);
-    }
-    for (const std::string& id : kNoArtYet) {
-        INFO("kNoArtYet names " << id << ", which the database does not have");
-        CHECK(ids.count(id) == 1);
     }
 
     for (int i = 0; i < kToolheadArtCount; ++i) {

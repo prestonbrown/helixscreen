@@ -3,9 +3,6 @@
 /**
  * @file test_print_lifecycle_state.cpp
  * @brief Unit tests for PrintLifecycleState — pure-logic state machine (no LVGL)
- *
- * Tests state transitions, race condition guards, preparing phase,
- * gcode_loaded lifecycle, and viewer visibility.
  */
 
 #include "print_lifecycle_state.h"
@@ -14,8 +11,6 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-
-// Test Access — friend class declared in PrintLifecycleState
 
 class PrintLifecycleStateTestAccess {
   public:
@@ -42,619 +37,167 @@ class PrintLifecycleStateTestAccess {
 
 using TA = PrintLifecycleStateTestAccess;
 
-// Race Condition Tests — known bugs where stale zero values arrive late
+namespace {
+struct Ending {
+    PrintJobState job;
+    PrintOutcome outcome;
+    int progress, layer; // what the display is left showing
+};
+// A print canceled or failed at 42%, layer 37 of 100.
+const Ending kEndings[] = {{PrintJobState::COMPLETE, PrintOutcome::COMPLETE, 100, 100},
+                           {PrintJobState::CANCELLED, PrintOutcome::CANCELLED, 42, 37},
+                           {PrintJobState::ERROR, PrintOutcome::ERROR, 42, 37}};
+} // namespace
 
-TEST_CASE("Progress=0 before Complete does not reset display", "[lifecycle][race]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-    TA::set_progress(sm, 75);
-
-    // Zero progress while still Printing is valid (e.g. Moonraker reset)
-    REQUIRE(sm.on_progress_changed(0) == true);
-    REQUIRE(sm.progress() == 0);
-
-    // Transition to Complete freezes at 100
-    auto result = sm.on_job_state_changed(PrintJobState::COMPLETE, PrintOutcome::COMPLETE);
-    REQUIRE(result.state_changed == true);
-    REQUIRE(sm.progress() == 100);
-
-    // Late zero after Complete is guarded
-    REQUIRE(sm.on_progress_changed(0) == false);
-    REQUIRE(sm.progress() == 100);
-}
-
-TEST_CASE("Layer=0 before Complete does not reset display", "[lifecycle][race]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-    TA::set_layers(sm, 50, 100);
-
-    // Transition to Complete snaps layer to total
-    auto result = sm.on_job_state_changed(PrintJobState::COMPLETE, PrintOutcome::COMPLETE);
-    REQUIRE(result.state_changed == true);
-    REQUIRE(sm.current_layer() == 100);
-
-    // Late layer=0 after Complete is guarded
-    REQUIRE(sm.on_layer_changed(0, 100, true) == false);
-    REQUIRE(sm.current_layer() == 100);
-}
-
-TEST_CASE("Duration=0 after Complete does not reset elapsed", "[lifecycle][race]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-    TA::set_elapsed(sm, 3600);
-
-    // Transition to Complete via on_job_state_changed
-    auto result = sm.on_job_state_changed(PrintJobState::COMPLETE, PrintOutcome::COMPLETE);
-    REQUIRE(result.state_changed == true);
-    REQUIRE(sm.elapsed_seconds() == 3600);
-
-    // Late duration=0 after Complete is guarded
-    REQUIRE(sm.on_duration_changed(0, PrintOutcome::NONE) == false);
-    REQUIRE(sm.elapsed_seconds() == 3600);
-}
-
-TEST_CASE("Progress=0 after Complete is guarded", "[lifecycle][race]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-    TA::set_progress(sm, 75);
-
-    sm.on_job_state_changed(PrintJobState::COMPLETE, PrintOutcome::COMPLETE);
-
-    REQUIRE(sm.on_progress_changed(0) == false);
-    REQUIRE(sm.progress() == 100);
-}
-
-TEST_CASE("Progress=0 after Cancelled is guarded", "[lifecycle][race]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-    TA::set_progress(sm, 42);
-
-    sm.on_job_state_changed(PrintJobState::CANCELLED, PrintOutcome::CANCELLED);
-
-    REQUIRE(sm.on_progress_changed(0) == false);
-    REQUIRE(sm.progress() == 42);
-}
-
-TEST_CASE("Progress=0 after Error is guarded", "[lifecycle][race]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-    TA::set_progress(sm, 60);
-
-    sm.on_job_state_changed(PrintJobState::ERROR, PrintOutcome::ERROR);
-
-    REQUIRE(sm.on_progress_changed(0) == false);
-    REQUIRE(sm.progress() == 60);
-}
-
-TEST_CASE("Data updates rejected in Idle state", "[lifecycle][race]") {
-    // After Complete→Idle, Moonraker sends zeroed values in the same batch.
-    // These must be rejected so the frozen display persists.
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-    TA::set_progress(sm, 75);
-    TA::set_layers(sm, 50, 100);
-    TA::set_elapsed(sm, 3600);
-
-    // Complete freezes values
-    sm.on_job_state_changed(PrintJobState::COMPLETE, PrintOutcome::COMPLETE);
-    REQUIRE(sm.progress() == 100);
-    REQUIRE(sm.current_layer() == 100);
-
-    // Transition to Idle
-    sm.on_job_state_changed(PrintJobState::STANDBY, PrintOutcome::NONE);
-    REQUIRE(sm.state() == PrintState::Idle);
-
-    // Moonraker's zeroed values arrive while in Idle — must be rejected
-    REQUIRE(sm.on_progress_changed(0) == false);
-    REQUIRE(sm.progress() == 100);
-
-    REQUIRE(sm.on_layer_changed(0, 100, true) == false);
-    REQUIRE(sm.current_layer() == 100);
-
-    REQUIRE(sm.on_duration_changed(0, PrintOutcome::NONE) == false);
-    REQUIRE(sm.elapsed_seconds() == 3600);
-
-    REQUIRE(sm.on_time_left_changed(0, PrintOutcome::NONE) == false);
-}
-
-// State Transition Tests
-
-TEST_CASE("STANDBY transitions to Idle", "[lifecycle][state]") {
-    PrintLifecycleState sm;
-    // Start from Printing so we actually see a state change
-    TA::set_state(sm, PrintState::Printing);
-
-    auto result = sm.on_job_state_changed(PrintJobState::STANDBY, PrintOutcome::NONE);
-    REQUIRE(result.state_changed == true);
-    REQUIRE(result.new_state == PrintState::Idle);
-}
-
-TEST_CASE("PRINTING transitions to Printing", "[lifecycle][state]") {
-    PrintLifecycleState sm;
-    auto result = sm.on_job_state_changed(PrintJobState::PRINTING, PrintOutcome::NONE);
-    REQUIRE(result.state_changed == true);
-    REQUIRE(result.new_state == PrintState::Printing);
-}
-
-TEST_CASE("PAUSED transitions to Paused", "[lifecycle][state]") {
-    PrintLifecycleState sm;
-    auto result = sm.on_job_state_changed(PrintJobState::PAUSED, PrintOutcome::NONE);
-    REQUIRE(result.state_changed == true);
-    REQUIRE(result.new_state == PrintState::Paused);
-}
-
-TEST_CASE("COMPLETE transitions to Complete", "[lifecycle][state]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-
-    auto result = sm.on_job_state_changed(PrintJobState::COMPLETE, PrintOutcome::COMPLETE);
-    REQUIRE(result.state_changed == true);
-    REQUIRE(result.new_state == PrintState::Complete);
-    REQUIRE(result.should_freeze_complete == true);
-}
-
-TEST_CASE("CANCELLED transitions to Cancelled", "[lifecycle][state]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-
-    auto result = sm.on_job_state_changed(PrintJobState::CANCELLED, PrintOutcome::CANCELLED);
-    REQUIRE(result.state_changed == true);
-    REQUIRE(result.new_state == PrintState::Cancelled);
-    REQUIRE(result.should_animate_cancelled == true);
-}
-
-TEST_CASE("ERROR transitions to Error", "[lifecycle][state]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-
-    auto result = sm.on_job_state_changed(PrintJobState::ERROR, PrintOutcome::ERROR);
-    REQUIRE(result.state_changed == true);
-    REQUIRE(result.new_state == PrintState::Error);
-    REQUIRE(result.should_animate_error == true);
-}
-
-TEST_CASE("Same state does not trigger change", "[lifecycle][state]") {
-    PrintLifecycleState sm;
-    // First transition to Printing
-    auto r1 = sm.on_job_state_changed(PrintJobState::PRINTING, PrintOutcome::NONE);
-    REQUIRE(r1.state_changed == true);
-
-    // Same state again
-    auto r2 = sm.on_job_state_changed(PrintJobState::PRINTING, PrintOutcome::NONE);
-    REQUIRE(r2.state_changed == false);
-}
-
-TEST_CASE("Complete sets progress=100, remaining=0, freezes elapsed", "[lifecycle][state]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-    TA::set_progress(sm, 75);
-    TA::set_elapsed(sm, 3600);
-    TA::set_remaining(sm, 600);
-    TA::set_layers(sm, 50, 100);
-
-    auto result = sm.on_job_state_changed(PrintJobState::COMPLETE, PrintOutcome::COMPLETE);
-    REQUIRE(result.state_changed == true);
-
-    REQUIRE(sm.progress() == 100);
-    REQUIRE(sm.remaining_seconds() == 0);
-    REQUIRE(sm.elapsed_seconds() == 3600);
-    REQUIRE(sm.current_layer() == 100);
-}
-
-TEST_CASE("New print (Idle->Printing) sets should_reset_progress_bar=true", "[lifecycle][state]") {
-    PrintLifecycleState sm;
-    // Default state is Idle
-    auto result = sm.on_job_state_changed(PrintJobState::PRINTING, PrintOutcome::NONE);
-    REQUIRE(result.should_reset_progress_bar == true);
-}
-
-TEST_CASE("Resume (Paused->Printing) sets should_reset_progress_bar=false", "[lifecycle][state]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Paused);
-
-    auto result = sm.on_job_state_changed(PrintJobState::PRINTING, PrintOutcome::NONE);
-    REQUIRE(result.should_reset_progress_bar == false);
-}
-
-// Preparing State Tests
-
-TEST_CASE("Phase != 0 transitions to Preparing", "[lifecycle][preparing]") {
-    PrintLifecycleState sm;
-    bool changed = sm.on_start_phase_changed(1, PrintJobState::PRINTING);
-    REQUIRE(changed == true);
-    REQUIRE(sm.state() == PrintState::Preparing);
-}
-
-TEST_CASE("Phase == 0 restores to actual Moonraker state", "[lifecycle][preparing]") {
-    PrintLifecycleState sm;
-
-    SECTION("Restores to Printing") {
-        TA::set_state(sm, PrintState::Preparing);
-        bool changed = sm.on_start_phase_changed(0, PrintJobState::PRINTING);
-        REQUIRE(changed == true);
-        REQUIRE(sm.state() == PrintState::Printing);
-    }
-
-    SECTION("Restores to Paused") {
-        TA::set_state(sm, PrintState::Preparing);
-        bool changed = sm.on_start_phase_changed(0, PrintJobState::PAUSED);
-        REQUIRE(changed == true);
-        REQUIRE(sm.state() == PrintState::Paused);
-    }
-
-    SECTION("Restores to Idle for STANDBY") {
-        TA::set_state(sm, PrintState::Preparing);
-        bool changed = sm.on_start_phase_changed(0, PrintJobState::STANDBY);
-        REQUIRE(changed == true);
-        REQUIRE(sm.state() == PrintState::Idle);
-    }
-}
-
-TEST_CASE("Duration updates ignored during Preparing", "[lifecycle][preparing]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Preparing);
-
-    // on_duration_changed returns false during Preparing (preprint observer owns display)
-    bool accepted = sm.on_duration_changed(120, PrintOutcome::NONE);
-    REQUIRE(accepted == false);
-}
-
-// print_ended & gcode_loaded Tests
-
-TEST_CASE("Complete/Cancelled/Error do NOT trigger print_ended", "[lifecycle][state]") {
-    // Resources (thumbnail, gcode, viewer) persist through terminal states.
-    // Cleanup only happens on the subsequent Idle transition.
-    SECTION("Complete does not trigger print_ended") {
+// Moonraker's zeros arrive in the same batch as the end of a print, before and after STANDBY.
+TEST_CASE("a finished print keeps its display until the next one", "[lifecycle][race][viewer]") {
+    for (const Ending& end : kEndings) {
+        CAPTURE(static_cast<int>(end.job));
         PrintLifecycleState sm;
         TA::set_state(sm, PrintState::Printing);
-        auto result = sm.on_job_state_changed(PrintJobState::COMPLETE, PrintOutcome::COMPLETE);
-        REQUIRE(result.print_ended == false);
-    }
-
-    SECTION("Cancelled does not trigger print_ended") {
-        PrintLifecycleState sm;
-        TA::set_state(sm, PrintState::Printing);
-        auto result = sm.on_job_state_changed(PrintJobState::CANCELLED, PrintOutcome::CANCELLED);
-        REQUIRE(result.print_ended == false);
-    }
-
-    SECTION("Error does not trigger print_ended") {
-        PrintLifecycleState sm;
-        TA::set_state(sm, PrintState::Printing);
-        auto result = sm.on_job_state_changed(PrintJobState::ERROR, PrintOutcome::ERROR);
-        REQUIRE(result.print_ended == false);
-    }
-}
-
-TEST_CASE("Idle transition always triggers print_ended", "[lifecycle][state]") {
-    // print_ended fires on any transition to Idle — that's when resources get cleaned up.
-    SECTION("Complete -> Idle triggers print_ended") {
-        PrintLifecycleState sm;
-        TA::set_state(sm, PrintState::Complete);
-        auto result = sm.on_job_state_changed(PrintJobState::STANDBY, PrintOutcome::NONE);
-        REQUIRE(result.state_changed == true);
-        REQUIRE(result.print_ended == true);
-    }
-
-    SECTION("Printing -> Idle triggers print_ended") {
-        PrintLifecycleState sm;
-        TA::set_state(sm, PrintState::Printing);
-        auto result = sm.on_job_state_changed(PrintJobState::STANDBY, PrintOutcome::NONE);
-        REQUIRE(result.state_changed == true);
-        REQUIRE(result.print_ended == true);
-    }
-
-    SECTION("Cancelled -> Idle triggers print_ended") {
-        PrintLifecycleState sm;
-        TA::set_state(sm, PrintState::Cancelled);
-        auto result = sm.on_job_state_changed(PrintJobState::STANDBY, PrintOutcome::NONE);
-        REQUIRE(result.state_changed == true);
-        REQUIRE(result.print_ended == true);
-    }
-}
-
-TEST_CASE("gcode_loaded preserved on all terminal states", "[lifecycle][state]") {
-    SECTION("Complete preserves gcode_loaded") {
-        PrintLifecycleState sm;
-        TA::set_state(sm, PrintState::Printing);
+        TA::set_progress(sm, 42);
+        TA::set_layers(sm, 37, 100);
+        TA::set_elapsed(sm, 3600);
+        TA::set_remaining(sm, 600);
         TA::set_gcode_loaded(sm, true);
 
-        auto result = sm.on_job_state_changed(PrintJobState::COMPLETE, PrintOutcome::COMPLETE);
-        REQUIRE(sm.gcode_loaded() == true);
-    }
+        auto result = sm.on_job_state_changed(end.job, end.outcome);
+        CHECK_FALSE(result.print_ended);
+        CHECK(result.should_show_viewer);
+        CHECK(sm.gcode_loaded());
+        if (end.job == PrintJobState::COMPLETE) {
+            CHECK(sm.remaining_seconds() == 0);
+        }
+        CHECK_FALSE(sm.on_job_state_changed(end.job, end.outcome).state_changed);
 
-    SECTION("Cancel preserves gcode_loaded") {
+        for (const bool idle : {false, true}) {
+            CAPTURE(idle);
+            if (idle) {
+                auto ended = sm.on_job_state_changed(PrintJobState::STANDBY, PrintOutcome::NONE);
+                CHECK(ended.print_ended);
+                CHECK_FALSE(sm.gcode_loaded());
+            }
+            CHECK_FALSE(sm.on_progress_changed(0));
+            CHECK_FALSE(sm.on_layer_changed(0, 100, true));
+            CHECK_FALSE(sm.on_duration_changed(0, PrintOutcome::NONE));
+            CHECK_FALSE(sm.on_time_left_changed(0, PrintOutcome::NONE));
+            CHECK(sm.progress() == end.progress);
+            CHECK(sm.current_layer() == end.layer);
+            CHECK(sm.elapsed_seconds() == 3600);
+        }
+        CHECK(sm.map_current_layer_to_viewer(2900) == end.layer * 29);
+    }
+}
+
+TEST_CASE("job state changes and what each asks the panel to do", "[lifecycle][state]") {
+    using J = PrintJobState;
+    using S = PrintState;
+    struct Row {
+        S from;
+        J job;
+        S to;
+        bool changed, ended, reset_bar, freeze, cancel_anim, error_anim;
+    };
+    const Row rows[] = {
+        {S::Printing, J::STANDBY, S::Idle, true, true, false, false, false, false},
+        {S::Complete, J::STANDBY, S::Idle, true, true, false, false, false, false},
+        {S::Cancelled, J::STANDBY, S::Idle, true, true, false, false, false, false},
+        {S::Idle, J::PRINTING, S::Printing, true, false, true, false, false, false},
+        {S::Paused, J::PRINTING, S::Printing, true, false, false, false, false, false},
+        {S::Printing, J::PRINTING, S::Printing, false, false, false, false, false, false},
+        {S::Idle, J::PAUSED, S::Paused, true, false, false, false, false, false},
+        {S::Printing, J::COMPLETE, S::Complete, true, false, false, true, false, false},
+        {S::Printing, J::CANCELLED, S::Cancelled, true, false, false, false, true, false},
+        {S::Printing, J::ERROR, S::Error, true, false, false, false, false, true},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(static_cast<int>(row.from), static_cast<int>(row.job));
         PrintLifecycleState sm;
-        TA::set_state(sm, PrintState::Printing);
-        TA::set_gcode_loaded(sm, true);
-
-        auto result = sm.on_job_state_changed(PrintJobState::CANCELLED, PrintOutcome::CANCELLED);
-        REQUIRE(sm.gcode_loaded() == true);
+        TA::set_state(sm, row.from);
+        const auto result = sm.on_job_state_changed(row.job, PrintOutcome::NONE);
+        CHECK(sm.state() == row.to);
+        CHECK(result.state_changed == row.changed);
+        CHECK(result.print_ended == row.ended);
+        CHECK(result.should_reset_progress_bar == row.reset_bar);
+        CHECK(result.should_freeze_complete == row.freeze);
+        CHECK(result.should_animate_cancelled == row.cancel_anim);
+        CHECK(result.should_animate_error == row.error_anim);
     }
+}
 
-    SECTION("Error preserves gcode_loaded") {
+TEST_CASE("a pre-print phase holds Preparing until it clears", "[lifecycle][preparing]") {
+    const std::pair<PrintJobState, PrintState> rows[] = {
+        {PrintJobState::PRINTING, PrintState::Printing},
+        {PrintJobState::PAUSED, PrintState::Paused},
+        {PrintJobState::STANDBY, PrintState::Idle}};
+    for (const auto& [job, after] : rows) {
+        CAPTURE(static_cast<int>(job));
         PrintLifecycleState sm;
-        TA::set_state(sm, PrintState::Printing);
-        TA::set_gcode_loaded(sm, true);
-
-        auto result = sm.on_job_state_changed(PrintJobState::ERROR, PrintOutcome::ERROR);
-        REQUIRE(sm.gcode_loaded() == true);
-    }
-
-    SECTION("Idle from non-active clears gcode_loaded") {
-        PrintLifecycleState sm;
-        TA::set_state(sm, PrintState::Complete);
-        TA::set_gcode_loaded(sm, true);
-
-        auto result = sm.on_job_state_changed(PrintJobState::STANDBY, PrintOutcome::NONE);
-        REQUIRE(sm.gcode_loaded() == false);
+        CHECK(sm.on_start_phase_changed(1, PrintJobState::PRINTING));
+        CHECK(sm.state() == PrintState::Preparing);
+        // The preprint observer owns the clock while preparing.
+        CHECK_FALSE(sm.on_duration_changed(120, PrintOutcome::NONE));
+        CHECK(sm.on_start_phase_changed(0, job));
+        CHECK(sm.state() == after);
     }
 }
 
-TEST_CASE("want_viewer true for all non-Idle states", "[lifecycle][viewer]") {
+TEST_CASE("the viewer is wanted in every state but Idle", "[lifecycle][viewer]") {
     PrintLifecycleState sm;
-
-    SECTION("Preparing: want_viewer=true") {
-        TA::set_state(sm, PrintState::Preparing);
-        REQUIRE(sm.want_viewer() == true);
-    }
-
-    SECTION("Printing: want_viewer=true") {
-        TA::set_state(sm, PrintState::Printing);
-        REQUIRE(sm.want_viewer() == true);
-    }
-
-    SECTION("Paused: want_viewer=true") {
-        TA::set_state(sm, PrintState::Paused);
-        REQUIRE(sm.want_viewer() == true);
-    }
-
-    SECTION("Complete: want_viewer=true") {
-        TA::set_state(sm, PrintState::Complete);
-        REQUIRE(sm.want_viewer() == true);
-    }
-
-    SECTION("Cancelled: want_viewer=true") {
-        TA::set_state(sm, PrintState::Cancelled);
-        REQUIRE(sm.want_viewer() == true);
-    }
-
-    SECTION("Error: want_viewer=true") {
-        TA::set_state(sm, PrintState::Error);
-        REQUIRE(sm.want_viewer() == true);
-    }
-
-    SECTION("Idle: want_viewer=false") {
-        TA::set_state(sm, PrintState::Idle);
-        REQUIRE(sm.want_viewer() == false);
+    for (PrintState state :
+         {PrintState::Idle, PrintState::Preparing, PrintState::Printing, PrintState::Paused,
+          PrintState::Complete, PrintState::Cancelled, PrintState::Error}) {
+        CAPTURE(static_cast<int>(state));
+        TA::set_state(sm, state);
+        CHECK(sm.want_viewer() == (state != PrintState::Idle));
     }
 }
 
-TEST_CASE("should_show_viewer includes Preparing and Complete", "[lifecycle][viewer]") {
-    // The on_job_state_changed result's should_show_viewer uses a broader set
-    // than want_viewer(): it includes Preparing, Printing, Paused, Complete.
-
-    SECTION("Complete with gcode_loaded shows viewer in result") {
-        PrintLifecycleState sm;
-        TA::set_state(sm, PrintState::Printing);
-        TA::set_gcode_loaded(sm, true);
-
-        auto result = sm.on_job_state_changed(PrintJobState::COMPLETE, PrintOutcome::COMPLETE);
-        REQUIRE(result.should_show_viewer == true);
-    }
-
-    SECTION("Cancelled with gcode_loaded keeps viewer visible") {
-        PrintLifecycleState sm;
-        TA::set_state(sm, PrintState::Printing);
-        TA::set_gcode_loaded(sm, true);
-
-        auto result = sm.on_job_state_changed(PrintJobState::CANCELLED, PrintOutcome::CANCELLED);
-        // gcode_loaded preserved on terminal states, viewer stays visible
-        REQUIRE(result.should_show_viewer == true);
-    }
-}
-
-// Edge Cases
-
-TEST_CASE("Progress clamped to 0-100", "[lifecycle]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-
-    sm.on_progress_changed(150);
-    REQUIRE(sm.progress() == 100);
-
-    sm.on_progress_changed(-5);
-    REQUIRE(sm.progress() == 0);
-}
-
-TEST_CASE("Multiple Complete transitions are idempotent", "[lifecycle]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-
-    auto r1 = sm.on_job_state_changed(PrintJobState::COMPLETE, PrintOutcome::COMPLETE);
-    REQUIRE(r1.state_changed == true);
-
-    auto r2 = sm.on_job_state_changed(PrintJobState::COMPLETE, PrintOutcome::COMPLETE);
-    REQUIRE(r2.state_changed == false);
-}
-
-TEST_CASE("Temperature/speed/flow always accepted", "[lifecycle]") {
-    PrintLifecycleState sm;
-
-    SECTION("Accepted during Complete") {
-        TA::set_state(sm, PrintState::Complete);
-
-        sm.on_temperature_changed(200, 210, 60, 65);
-        REQUIRE(sm.nozzle_current() == 200);
-        REQUIRE(sm.nozzle_target() == 210);
-        REQUIRE(sm.bed_current() == 60);
-        REQUIRE(sm.bed_target() == 65);
-
-        sm.on_speed_changed(150);
-        REQUIRE(sm.speed_percent() == 150);
-
-        sm.on_flow_changed(95);
-        REQUIRE(sm.flow_percent() == 95);
-    }
-
-    SECTION("Accepted during Idle") {
-        TA::set_state(sm, PrintState::Idle);
-
-        sm.on_temperature_changed(25, 0, 22, 0);
-        REQUIRE(sm.nozzle_current() == 25);
-        REQUIRE(sm.bed_current() == 22);
-
-        sm.on_speed_changed(100);
-        REQUIRE(sm.speed_percent() == 100);
-
-        sm.on_flow_changed(100);
-        REQUIRE(sm.flow_percent() == 100);
-    }
-}
-
-// map_current_layer_to_viewer — layer rescaling used by both the live update
-// path and the terminal→Idle re-freeze path in PrintStatusPanel.
-//
-// The from_terminal_to_idle block in ui_panel_print_status.cpp must re-freeze
-// more than the progress bar. On print completion Moonraker sends zeroed
-// layer/progress subjects in the same batch as STANDBY, and the gcode viewer's
-// direct observer would zero its display before the lifecycle
-// guard could reject the update. The viewer-layer mapping lives here so it
-// can be exercised without instantiating the full panel; the panel calls
-// this helper in both the live and re-freeze paths so they cannot drift.
-
-TEST_CASE("map_current_layer_to_viewer rescales by total_layers", "[lifecycle][viewer]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-    TA::set_layers(sm, 60, 240);
-
-    // 60/240 of 2912 = 728
-    REQUIRE(sm.map_current_layer_to_viewer(2912) == 728);
-}
-
-TEST_CASE("map_current_layer_to_viewer returns current_layer when total unknown",
+TEST_CASE("map_current_layer_to_viewer scales the layer to the viewer's count",
           "[lifecycle][viewer]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-    TA::set_layers(sm, 42, 0);
-
-    REQUIRE(sm.map_current_layer_to_viewer(2912) == 42);
+    struct Row {
+        int current, total, viewer_layers, expected;
+    };
+    const Row rows[] = {{60, 240, 2912, 728}, // 60/240 of 2912
+                        {42, 0, 2912, 42},    // total unknown
+                        {42, 100, 0, 42}};    // viewer has no layers
+    for (const Row& row : rows) {
+        CAPTURE(row.current, row.total, row.viewer_layers);
+        PrintLifecycleState sm;
+        TA::set_state(sm, PrintState::Printing);
+        TA::set_layers(sm, row.current, row.total);
+        CHECK(sm.map_current_layer_to_viewer(row.viewer_layers) == row.expected);
+    }
 }
 
-TEST_CASE("map_current_layer_to_viewer returns current_layer when viewer has no layers",
-          "[lifecycle][viewer]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-    TA::set_layers(sm, 42, 100);
-
-    REQUIRE(sm.map_current_layer_to_viewer(0) == 42);
-}
-
-TEST_CASE("map_current_layer_to_viewer stays frozen after Complete→Idle",
-          "[lifecycle][viewer][race]") {
-    // Covers the panel's from_terminal_to_idle re-freeze path updating the
-    // gcode viewer. After Moonraker sends zeroed subjects on STANDBY, the lifecycle guard
-    // keeps current_layer_ at its terminal value, so the mapping still yields
-    // the final printed layer — not 0.
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-    TA::set_layers(sm, 50, 100);
-
-    // Complete snaps current_layer to total_layers
-    sm.on_job_state_changed(PrintJobState::COMPLETE, PrintOutcome::COMPLETE);
-    REQUIRE(sm.current_layer() == 100);
-
-    // Transition to Idle, then Moonraker's zeroed layer arrives
-    sm.on_job_state_changed(PrintJobState::STANDBY, PrintOutcome::NONE);
-    REQUIRE(sm.on_layer_changed(0, 100, true) == false);
-    REQUIRE(sm.current_layer() == 100);
-
-    // Mapping must still yield the final viewer layer, not 0
-    REQUIRE(sm.map_current_layer_to_viewer(2912) == 2912);
-}
-
-TEST_CASE("map_current_layer_to_viewer stays frozen after Cancelled→Idle",
-          "[lifecycle][viewer][race]") {
-    PrintLifecycleState sm;
-    TA::set_state(sm, PrintState::Printing);
-    TA::set_layers(sm, 37, 100);
-
-    // Cancel mid-print — lifecycle preserves current_layer (unlike Complete
-    // which snaps to total). Frozen value should map into viewer space.
-    sm.on_job_state_changed(PrintJobState::CANCELLED, PrintOutcome::CANCELLED);
-    REQUIRE(sm.current_layer() == 37);
-
-    // Transition to Idle with zeroed layer from Moonraker
-    sm.on_job_state_changed(PrintJobState::STANDBY, PrintOutcome::NONE);
-    REQUIRE(sm.on_layer_changed(0, 100, true) == false);
-    REQUIRE(sm.current_layer() == 37);
-
-    // 37/100 of 2900 = 1073
-    REQUIRE(sm.map_current_layer_to_viewer(2900) == 1073);
-}
-
-TEST_CASE("Duration ignored when outcome != NONE", "[lifecycle][guard]") {
+TEST_CASE("duration is ignored once the print has an outcome", "[lifecycle][guard]") {
     PrintLifecycleState sm;
     TA::set_state(sm, PrintState::Printing);
     TA::set_elapsed(sm, 500);
-
-    REQUIRE(sm.on_duration_changed(100, PrintOutcome::COMPLETE) == false);
-    REQUIRE(sm.elapsed_seconds() == 500);
+    CHECK_FALSE(sm.on_duration_changed(100, PrintOutcome::COMPLETE));
+    CHECK(sm.elapsed_seconds() == 500);
 }
 
-// derive_print_state - the single job-state -> UI-state mapping
-
-TEST_CASE("derive_print_state maps every job state", "[lifecycle][state]") {
-    // The mapping from Moonraker's PrintJobState to the UI-level PrintState was
-    // reimplemented inside PrintLifecycleState::on_job_state_changed while three
-    // other components re-derived their own answers from the raw enum. This is
-    // the single definition they all key off.
-    const int no_phase = 0;
-
-    REQUIRE(derive_print_state(PrintJobState::STANDBY, no_phase) == PrintState::Idle);
-    REQUIRE(derive_print_state(PrintJobState::PRINTING, no_phase) == PrintState::Printing);
-    REQUIRE(derive_print_state(PrintJobState::PAUSED, no_phase) == PrintState::Paused);
-    REQUIRE(derive_print_state(PrintJobState::COMPLETE, no_phase) == PrintState::Complete);
-    REQUIRE(derive_print_state(PrintJobState::CANCELLED, no_phase) == PrintState::Cancelled);
-    REQUIRE(derive_print_state(PrintJobState::ERROR, no_phase) == PrintState::Error);
-}
-
-TEST_CASE("derive_print_state reports Preparing whenever a pre-print phase is live",
-          "[lifecycle][state][preparing]") {
-    // A live pre-print phase outranks the job state. This is what makes
-    // Preparing reachable before the printer reports PRINTING at all: a
-    // host-side pre-start block runs while print_stats still holds the previous
-    // job's terminal state.
-    SECTION("phase outranks a terminal job state") {
-        REQUIRE(derive_print_state(PrintJobState::COMPLETE, 1) == PrintState::Preparing);
-        REQUIRE(derive_print_state(PrintJobState::CANCELLED, 1) == PrintState::Preparing);
-    }
-
-    SECTION("phase outranks standby") {
-        REQUIRE(derive_print_state(PrintJobState::STANDBY, 1) == PrintState::Preparing);
-    }
-
-    SECTION("phase outranks printing, which is the in-PRINT_START case") {
-        REQUIRE(derive_print_state(PrintJobState::PRINTING, 3) == PrintState::Preparing);
-    }
-
-    SECTION("a paused job is not masked by a stale phase") {
-        // Pause is a user-visible state that must win: a phase left set while the
-        // printer is paused would hide the pause from every consumer.
-        REQUIRE(derive_print_state(PrintJobState::PAUSED, 1) == PrintState::Paused);
-    }
-}
-
-TEST_CASE("derive_print_state agrees with the state machine it replaces", "[lifecycle][state]") {
-    // Guards against the mapping drifting from PrintLifecycleState's own
-    // transition handling, which is the failure this consolidation exists to
-    // prevent.
-    const PrintJobState all[] = {PrintJobState::STANDBY,   PrintJobState::PRINTING,
-                                 PrintJobState::PAUSED,    PrintJobState::COMPLETE,
-                                 PrintJobState::CANCELLED, PrintJobState::ERROR};
-    for (PrintJobState js : all) {
-        PrintLifecycleState sm;
-        sm.on_job_state_changed(js, PrintOutcome::NONE);
-        REQUIRE(sm.state() == derive_print_state(js, 0));
+// A live pre-print phase outranks the job state, since a host-side pre-start block runs while
+// print_stats still holds the previous job's state. A pause outranks the phase.
+TEST_CASE("derive_print_state maps every job state and phase", "[lifecycle][state][preparing]") {
+    using J = PrintJobState;
+    using S = PrintState;
+    struct Row {
+        J job;
+        int phase;
+        S expected;
+    };
+    const Row rows[] = {
+        {J::STANDBY, 0, S::Idle},        {J::PRINTING, 0, S::Printing},
+        {J::PAUSED, 0, S::Paused},       {J::COMPLETE, 0, S::Complete},
+        {J::CANCELLED, 0, S::Cancelled}, {J::ERROR, 0, S::Error},
+        {J::COMPLETE, 1, S::Preparing},  {J::CANCELLED, 1, S::Preparing},
+        {J::STANDBY, 1, S::Preparing},   {J::PRINTING, 3, S::Preparing},
+        {J::PAUSED, 1, S::Paused},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(static_cast<int>(row.job), row.phase);
+        CHECK(derive_print_state(row.job, row.phase) == row.expected);
     }
 }

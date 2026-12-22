@@ -8,57 +8,42 @@
 using namespace helix::label;
 using helix::LabelBitmap;
 
-TEST_CASE("Brother PT tape info - valid widths", "[label][brother-pt]") {
-    auto* info = brother_pt_get_tape_info(4);
+TEST_CASE("Brother PT tape widths give their pins, margin and label size", "[label][brother-pt]") {
+    struct Row {
+        int width_mm, pins, margin;
+        const char* name;
+    };
+    const Row row =
+        GENERATE(Row{4, 24, 52, "3.5mm"}, Row{6, 32, 48, "6mm"}, Row{9, 50, 39, "9mm"},
+                 Row{12, 70, 29, "12mm"}, Row{18, 112, 8, "18mm"}, Row{24, 128, 0, "24mm"});
+    INFO(row.name);
+    const auto* info = brother_pt_get_tape_info(row.width_mm);
     REQUIRE(info != nullptr);
-    REQUIRE(info->printable_pins == 24);
-    REQUIRE(info->left_margin_pins == 52);
-
-    info = brother_pt_get_tape_info(12);
-    REQUIRE(info != nullptr);
-    REQUIRE(info->printable_pins == 70);
-    REQUIRE(info->left_margin_pins == 29);
-
-    info = brother_pt_get_tape_info(24);
-    REQUIRE(info != nullptr);
-    REQUIRE(info->printable_pins == 128);
-    REQUIRE(info->left_margin_pins == 0);
+    CHECK(info->width_mm == row.width_mm);
+    CHECK(info->printable_pins == row.pins);
+    CHECK(info->left_margin_pins == row.margin);
+    const auto size = brother_pt_label_size_for_tape(row.width_mm);
+    REQUIRE(size.has_value());
+    CHECK(size->name == row.name);
+    CHECK(size->width_px == row.pins);
+    CHECK(size->height_px == 0);
+    CHECK(size->dpi == 180);
+    CHECK(size->width_mm == row.width_mm);
 }
 
-TEST_CASE("Brother PT tape info - all supported widths", "[label][brother-pt]") {
-    for (int w : {4, 6, 9, 12, 18, 24}) {
-        auto* info = brother_pt_get_tape_info(w);
-        REQUIRE(info != nullptr);
-        REQUIRE(info->width_mm == w);
-        // Margins + printable = 128 pins total
-        REQUIRE(info->left_margin_pins * 2 + info->printable_pins <= 128);
+TEST_CASE("Brother PT refuses unsupported widths and short or foreign status replies",
+          "[label][brother-pt]") {
+    for (int width : {0, 15, 36}) {
+        CAPTURE(width);
+        CHECK(brother_pt_get_tape_info(width) == nullptr);
     }
-}
+    CHECK_FALSE(brother_pt_label_size_for_tape(15).has_value());
+    CHECK(brother_pt_build_raster(LabelBitmap(70, 100), 15).empty());
 
-TEST_CASE("Brother PT tape info - invalid width", "[label][brother-pt]") {
-    REQUIRE(brother_pt_get_tape_info(0) == nullptr);
-    REQUIRE(brother_pt_get_tape_info(15) == nullptr);
-    REQUIRE(brother_pt_get_tape_info(36) == nullptr);
-}
-
-TEST_CASE("Brother PT label size for tape", "[label][brother-pt]") {
-    auto size = brother_pt_label_size_for_tape(12);
-    REQUIRE(size.has_value());
-    REQUIRE(size->width_px == 70);
-    REQUIRE(size->height_px == 0);
-    REQUIRE(size->dpi == 180);
-    REQUIRE(size->width_mm == 12);
-
-    REQUIRE_FALSE(brother_pt_label_size_for_tape(15).has_value());
-}
-
-TEST_CASE("Brother PT label size for 3.5mm tape", "[label][brother-pt]") {
-    auto size = brother_pt_label_size_for_tape(4);
-    REQUIRE(size.has_value());
-    REQUIRE(size->name == "3.5mm");
-    REQUIRE(size->width_px == 24);
-    REQUIRE(size->dpi == 180);
-    REQUIRE(size->width_mm == 4);
+    const uint8_t short_reply[10] = {0x80};
+    CHECK_FALSE(brother_pt_parse_status(short_reply, sizeof(short_reply)).valid);
+    const uint8_t foreign[32] = {};
+    CHECK_FALSE(brother_pt_parse_status(foreign, sizeof(foreign)).valid);
 }
 
 // Status request/parse/error
@@ -76,188 +61,70 @@ TEST_CASE("Brother PT status request command", "[label][brother-pt]") {
     REQUIRE(cmd[104] == 0x53);
 }
 
-TEST_CASE("Brother PT parse status - valid 12mm laminated", "[label][brother-pt]") {
+TEST_CASE("Brother PT parse status reads the tape and the error bytes", "[label][brother-pt]") {
+    struct Row {
+        uint8_t error1, width, media_type, status_type;
+    };
+    // A 12 mm laminated tape, and no tape at all.
+    const Row row = GENERATE(Row{0x00, 12, 0x01, 0x00}, Row{0x01, 0, 0x00, 0x02});
     uint8_t response[32] = {};
     response[0] = 0x80;
-    response[10] = 12;
-    response[11] = 0x01;
-    response[18] = 0x00;
+    response[8] = row.error1;
+    response[10] = row.width;
+    response[11] = row.media_type;
+    response[18] = row.status_type;
 
-    auto media = brother_pt_parse_status(response, 32);
+    const auto media = brother_pt_parse_status(response, sizeof(response));
     REQUIRE(media.valid);
-    REQUIRE(media.width_mm == 12);
-    REQUIRE(media.media_type == 0x01);
-    REQUIRE(media.status_type == 0x00);
-    REQUIRE(media.error_info_1 == 0);
-    REQUIRE(media.error_info_2 == 0);
-}
-
-TEST_CASE("Brother PT parse status - no tape", "[label][brother-pt]") {
-    uint8_t response[32] = {};
-    response[0] = 0x80;
-    response[8] = 0x01;
-    response[10] = 0;
-    response[18] = 0x02;
-
-    auto media = brother_pt_parse_status(response, 32);
-    REQUIRE(media.valid);
-    REQUIRE(media.width_mm == 0);
-    REQUIRE(media.error_info_1 == 0x01);
-    REQUIRE(media.status_type == 0x02);
-}
-
-TEST_CASE("Brother PT parse status - truncated data", "[label][brother-pt]") {
-    uint8_t response[10] = {};
-    auto media = brother_pt_parse_status(response, 10);
-    REQUIRE_FALSE(media.valid);
-}
-
-TEST_CASE("Brother PT parse status - wrong header", "[label][brother-pt]") {
-    uint8_t response[32] = {};
-    response[0] = 0x00;
-    auto media = brother_pt_parse_status(response, 32);
-    REQUIRE_FALSE(media.valid);
-}
-
-TEST_CASE("Brother PT error string", "[label][brother-pt]") {
-    BrotherPTMedia media{};
-    media.valid = true;
-
-    REQUIRE(brother_pt_error_string(media).empty());
-
-    media.error_info_1 = 0x01;
-    REQUIRE(brother_pt_error_string(media).find("media") != std::string::npos);
-
-    media.error_info_1 = 0x04;
-    REQUIRE(brother_pt_error_string(media).find("utter") != std::string::npos);
-
-    media.error_info_1 = 0x08;
-    REQUIRE(brother_pt_error_string(media).find("battery") != std::string::npos);
-
-    media.error_info_1 = 0;
-    media.error_info_2 = 0x01;
-    REQUIRE(brother_pt_error_string(media).find("media") != std::string::npos);
-
-    media.error_info_2 = 0x10;
-    REQUIRE(brother_pt_error_string(media).find("over") != std::string::npos);
-
-    media.error_info_2 = 0x20;
-    REQUIRE(brother_pt_error_string(media).find("ver") != std::string::npos);
+    CHECK(media.width_mm == row.width);
+    CHECK(media.media_type == row.media_type);
+    CHECK(media.status_type == row.status_type);
+    CHECK(media.error_info_1 == row.error1);
+    CHECK(media.error_info_2 == 0);
 }
 
 // PackBits compression
 
-TEST_CASE("Brother PT PackBits - all zeros", "[label][brother-pt]") {
-    std::vector<uint8_t> row(16, 0x00);
-    auto compressed = brother_pt_packbits_compress(row.data(), row.size());
-    REQUIRE(compressed.size() == 2);
-    REQUIRE(compressed[0] == 0xF1); // -(16-1) = -15 = 0xF1
-    REQUIRE(compressed[1] == 0x00);
-}
-
-TEST_CASE("Brother PT PackBits - all unique bytes", "[label][brother-pt]") {
-    std::vector<uint8_t> row;
-    for (int i = 0; i < 16; i++)
-        row.push_back(static_cast<uint8_t>(i));
-    auto compressed = brother_pt_packbits_compress(row.data(), row.size());
-    REQUIRE(compressed.size() == 17);
-    REQUIRE(compressed[0] == 15);
-}
-
-TEST_CASE("Brother PT PackBits - mixed run", "[label][brother-pt]") {
-    std::vector<uint8_t> row = {0x01, 0x02, 0x03, 0x04};
-    row.insert(row.end(), 12, 0xFF);
-    auto compressed = brother_pt_packbits_compress(row.data(), row.size());
-    REQUIRE(compressed.size() > 2);
-    REQUIRE(compressed.size() < 16);
+TEST_CASE("Brother PT PackBits encodes runs and literals", "[label][brother-pt]") {
+    struct Row {
+        std::vector<uint8_t> in, out;
+    };
+    std::vector<uint8_t> unique, unique_out{15};
+    for (int i = 0; i < 16; i++) {
+        unique.push_back(static_cast<uint8_t>(i));
+        unique_out.push_back(static_cast<uint8_t>(i));
+    }
+    std::vector<uint8_t> mixed{0x01, 0x02, 0x03, 0x04};
+    mixed.insert(mixed.end(), 12, 0xFF);
+    const Row rows[] = {{std::vector<uint8_t>(16, 0x00), {0xF1, 0x00}},
+                        {unique, unique_out},
+                        {mixed, {0x03, 0x01, 0x02, 0x03, 0x04, 0xF5, 0xFF}}};
+    for (const Row& row : rows) {
+        CAPTURE(row.in);
+        CHECK(brother_pt_packbits_compress(row.in.data(), row.in.size()) == row.out);
+    }
 }
 
 // Raster builder
 
-TEST_CASE("Brother PT raster - invalidation header", "[label][brother-pt]") {
-    LabelBitmap bitmap(70, 100);
-    auto data = brother_pt_build_raster(bitmap, 12);
-    REQUIRE(data.size() > 100);
-    for (int i = 0; i < 100; i++) {
-        REQUIRE(data[i] == 0x00);
-    }
-}
+TEST_CASE("Brother PT raster for a 12 mm label with one black dot", "[label][brother-pt]") {
+    LabelBitmap bitmap(70, 3);
+    bitmap.set_pixel(0, 1, true);
 
-TEST_CASE("Brother PT raster - init and raster mode", "[label][brother-pt]") {
-    LabelBitmap bitmap(70, 100);
-    auto data = brother_pt_build_raster(bitmap, 12);
-    REQUIRE(data[100] == 0x1B);
-    REQUIRE(data[101] == 0x40);
-    REQUIRE(data[102] == 0x1B);
-    REQUIRE(data[103] == 0x69);
-    REQUIRE(data[104] == 0x61);
-    REQUIRE(data[105] == 0x01);
-}
+    std::vector<uint8_t> expected(100, 0x00); // invalidate
+    const std::vector<uint8_t> rest{
+        0x1B, 0x40,             // initialize
+        0x1B, 0x69, 0x61, 0x01, // raster mode
+        0x1B, 0x69, 0x7A, 0x86, 0x01, 12,   0,    3,    0,
+        0,    0,    0,    0,                                  // laminated, 12 mm, 3 rows
+        0x1B, 0x69, 0x4D, 0x00,                               // no auto-cut
+        0x1B, 0x69, 0x4B, 0x08,                               // no chain printing
+        0x1B, 0x69, 0x64, 50,   0x00,                         // feed margin
+        0x4D, 0x02,                                           // PackBits
+        0x5A,                                                 // blank row
+        0x47, 0x06, 0x00, 0xF5, 0x00, 0x00, 0x20, 0xFE, 0x00, // mirrored to pin 98
+        0x5A, 0x0C};                                          // blank row, print
+    expected.insert(expected.end(), rest.begin(), rest.end());
 
-TEST_CASE("Brother PT raster - media info for 12mm", "[label][brother-pt]") {
-    LabelBitmap bitmap(70, 100);
-    auto data = brother_pt_build_raster(bitmap, 12);
-    REQUIRE(data[106] == 0x1B);
-    REQUIRE(data[107] == 0x69);
-    REQUIRE(data[108] == 0x7A);
-    REQUIRE(data[110] == 0x01); // laminated TZe
-    REQUIRE(data[111] == 12);   // width mm
-    REQUIRE(data[112] == 0);    // continuous
-}
-
-TEST_CASE("Brother PT raster - compression enabled", "[label][brother-pt]") {
-    LabelBitmap bitmap(70, 100);
-    auto data = brother_pt_build_raster(bitmap, 12);
-    bool found = false;
-    for (size_t i = 0; i + 1 < data.size(); i++) {
-        if (data[i] == 0x4D && data[i + 1] == 0x02) {
-            found = true;
-            break;
-        }
-    }
-    REQUIRE(found);
-}
-
-TEST_CASE("Brother PT raster - ends with print command", "[label][brother-pt]") {
-    LabelBitmap bitmap(70, 100);
-    auto data = brother_pt_build_raster(bitmap, 12);
-    REQUIRE(data.back() == 0x0C);
-}
-
-TEST_CASE("Brother PT raster - blank rows use 5A", "[label][brother-pt]") {
-    // No rotation — bitmap rows map directly to raster lines.
-    // 70 wide (tape printable width), 10 tall → 10 raster rows, all blank.
-    LabelBitmap bitmap(70, 10);
-    auto data = brother_pt_build_raster(bitmap, 12);
-
-    // Find compression command (4D 02) to skip past header
-    size_t raster_start = 0;
-    for (size_t i = 0; i + 1 < data.size(); i++) {
-        if (data[i] == 0x4D && data[i + 1] == 0x02) {
-            raster_start = i + 2;
-            break;
-        }
-    }
-    REQUIRE(raster_start > 0);
-
-    int blank_count = 0;
-    for (size_t i = raster_start; i < data.size() - 1; i++) {
-        if (data[i] == 0x5A)
-            blank_count++;
-    }
-    REQUIRE(blank_count == 10);
-}
-
-TEST_CASE("Brother PT raster - deterministic output", "[label][brother-pt]") {
-    LabelBitmap bitmap(70, 100);
-    bitmap.set_pixel(10, 5, true);
-    auto data1 = brother_pt_build_raster(bitmap, 12);
-    auto data2 = brother_pt_build_raster(bitmap, 12);
-    REQUIRE(data1 == data2);
-}
-
-TEST_CASE("Brother PT raster - invalid tape width returns empty", "[label][brother-pt]") {
-    LabelBitmap bitmap(70, 100);
-    auto data = brother_pt_build_raster(bitmap, 15);
-    REQUIRE(data.empty());
+    CHECK(brother_pt_build_raster(bitmap, 12) == expected);
 }

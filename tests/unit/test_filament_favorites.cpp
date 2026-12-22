@@ -54,43 +54,26 @@ class FavoritesConfigFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(FavoritesConfigFixture, "toggle_favorite persists across a config reload",
+TEST_CASE_METHOD(FavoritesConfigFixture, "toggle_favorite persists per id across a config reload",
                  "[favorites][filament_picker]") {
-    REQUIRE_FALSE(helix::filament_favorites::is_favorite("generic-pla"));
+    namespace favs = helix::filament_favorites;
+    auto stored = [] { return Config::get_instance()->get_string_array(favs::kFavoriteIdsPath); };
+    // Favorites are read from Config on every query, so init() stands in for an app restart.
+    auto reload = [this] { Config::get_instance()->init((dir_ / "settings.json").string()); };
+    REQUIRE_FALSE(favs::is_favorite("generic-pla"));
 
-    CHECK(helix::filament_favorites::toggle_favorite("generic-pla"));
-    CHECK(helix::filament_favorites::is_favorite("generic-pla"));
-    // In-config representation: the id list under /filament/favorite_ids.
-    CHECK(Config::get_instance()->get_string_array(helix::filament_favorites::kFavoriteIdsPath) ==
-          std::vector<std::string>{"generic-pla"});
+    CHECK(favs::toggle_favorite("generic-pla"));
+    CHECK(favs::toggle_favorite("sunlu-pla-plus-2-0"));
+    reload();
+    CHECK(stored() == std::vector<std::string>{"generic-pla", "sunlu-pla-plus-2-0"});
 
-    // Reload: favorites are read from Config on every query, so an app reboot
-    // (init() re-reading settings.json) must still see the star.
-    Config::get_instance()->init((dir_ / "settings.json").string());
-    CHECK(helix::filament_favorites::is_favorite("generic-pla"));
+    CHECK_FALSE(favs::toggle_favorite("generic-pla"));
+    reload();
+    CHECK_FALSE(favs::is_favorite("generic-pla"));
+    CHECK(favs::is_favorite("sunlu-pla-plus-2-0"));
+    CHECK(stored() == std::vector<std::string>{"sunlu-pla-plus-2-0"});
 
-    // Toggle off removes the id, durably.
-    CHECK_FALSE(helix::filament_favorites::toggle_favorite("generic-pla"));
-    CHECK_FALSE(helix::filament_favorites::is_favorite("generic-pla"));
-    Config::get_instance()->init((dir_ / "settings.json").string());
-    CHECK_FALSE(helix::filament_favorites::is_favorite("generic-pla"));
-}
-
-TEST_CASE_METHOD(FavoritesConfigFixture,
-                 "favorite ids keep insertion order and star state is per id",
-                 "[favorites][filament_picker]") {
-    CHECK(helix::filament_favorites::toggle_favorite("generic-pla"));
-    CHECK(helix::filament_favorites::toggle_favorite("sunlu-pla-plus-2-0"));
-    CHECK(Config::get_instance()->get_string_array(helix::filament_favorites::kFavoriteIdsPath) ==
-          std::vector<std::string>{"generic-pla", "sunlu-pla-plus-2-0"});
-
-    // Removing one leaves the other untouched.
-    CHECK_FALSE(helix::filament_favorites::toggle_favorite("generic-pla"));
-    CHECK(helix::filament_favorites::is_favorite("sunlu-pla-plus-2-0"));
-    CHECK(Config::get_instance()->get_string_array(helix::filament_favorites::kFavoriteIdsPath) ==
-          std::vector<std::string>{"sunlu-pla-plus-2-0"});
-
-    // An empty id is never a valid membership key.
-    CHECK_FALSE(helix::filament_favorites::toggle_favorite(""));
-    CHECK_FALSE(helix::filament_favorites::is_favorite(""));
+    // An empty id is never a member.
+    CHECK_FALSE(favs::toggle_favorite(""));
+    CHECK_FALSE(favs::is_favorite(""));
 }

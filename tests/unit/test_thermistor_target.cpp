@@ -120,27 +120,22 @@ bool shown(lv_obj_t* tile, const char* name) {
 } // namespace
 
 TEST_CASE_METHOD(ThermistorTargetFixture,
-                 "Thermistor tile: a saved sensor the printer does not report reads --",
+                 "Thermistor tile: a reading for a reported sensor, -- for a missing one",
                  "[thermistor][heater_generic]") {
-    ThermistorWidget widget("thermistor_missing_test");
-    widget.set_config({{"sensors", {"temperature_sensor gone"}}});
+    struct Row {
+        const char* id;
+        const char* sensor;
+        bool reported;
+    };
+    const Row row = GENERATE(Row{"thermistor_missing_test", "temperature_sensor gone", false},
+                             Row{"thermistor_present_test", "temperature_sensor mcu_temp", true});
+    CAPTURE(row.sensor);
+    ThermistorWidget widget(row.id);
+    widget.set_config({{"sensors", {row.sensor}}});
     lv_obj_t* tile = build_tile(widget, test_screen());
 
-    CHECK(shown(tile, "thermistor_unavailable"));
-    CHECK_FALSE(shown(tile, "thermistor_temp"));
-
-    widget.detach();
-    lv_obj_delete(tile);
-}
-
-TEST_CASE_METHOD(ThermistorTargetFixture, "Thermistor tile: a reported sensor shows its reading",
-                 "[thermistor][heater_generic]") {
-    ThermistorWidget widget("thermistor_present_test");
-    widget.set_config({{"sensors", {"temperature_sensor mcu_temp"}}});
-    lv_obj_t* tile = build_tile(widget, test_screen());
-
-    CHECK_FALSE(shown(tile, "thermistor_unavailable"));
-    CHECK(shown(tile, "thermistor_temp"));
+    CHECK(shown(tile, "thermistor_unavailable") != row.reported);
+    CHECK(shown(tile, "thermistor_temp") == row.reported);
 
     widget.detach();
     lv_obj_delete(tile);

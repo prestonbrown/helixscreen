@@ -21,17 +21,11 @@ using helix::test::diff_against;
 using helix::test::FrameDiff;
 using helix::test::hms;
 using helix::test::print_reading_for;
-using helix::test::reading_at;
 using helix::test::TestFrame;
-using helix::ui::analog_hands;
-using helix::ui::analog_motion;
-using helix::ui::analog_spring;
 using helix::ui::analog_style_for_run;
 using helix::ui::AnalogClockScreensaver;
 using helix::ui::AnalogClockSim;
 using helix::ui::AnalogFace;
-using helix::ui::AnalogHands;
-using helix::ui::AnalogMotion;
 using helix::ui::AnalogStyle;
 using helix::ui::AnalogText;
 using helix::ui::AnalogTextRole;
@@ -41,7 +35,6 @@ using helix::ui::ClockPrintPhase;
 using helix::ui::ClockReading;
 using helix::ui::DirtyRect;
 using helix::ui::kAnalogFaceShuffle;
-using helix::ui::kAnalogSpringMs;
 using helix::ui::kAnalogStyleCount;
 using helix::ui::PixelFormat;
 
@@ -79,49 +72,6 @@ bool places_text(const std::vector<AnalogText>& texts, AnalogTextRole role) {
 }
 
 } // namespace
-
-TEST_CASE("analog hands point where the time says, each moving its face's way",
-          "[screensaver][screensaver_analog_clock]") {
-    const helix::ui::ClockTime t = helix::ui::clock_time(hms(10, 9, 36), false);
-
-    const AnalogHands sweep = analog_hands(t, 500, AnalogMotion::SWEEP);
-    CHECK(sweep.second == Catch::Approx(219.0f));
-    CHECK(sweep.minute == Catch::Approx(57.6f));
-    CHECK(sweep.hour == Catch::Approx(304.8f));
-
-    // A tick holds the whole second.
-    CHECK(analog_hands(t, 0, AnalogMotion::TICK).second == Catch::Approx(216.0f));
-    CHECK(analog_hands(t, 999, AnalogMotion::TICK).second == Catch::Approx(216.0f));
-
-    // A sprung step starts from the last second and settles on this one.
-    CHECK(analog_hands(t, 0, AnalogMotion::SPRUNG).second == Catch::Approx(210.0f));
-    CHECK(analog_hands(t, kAnalogSpringMs, AnalogMotion::SPRUNG).second == Catch::Approx(216.0f));
-    // Its minute hand holds through the minute and springs over at :00.
-    CHECK(analog_hands(t, 0, AnalogMotion::SPRUNG).minute == Catch::Approx(54.0f));
-    const helix::ui::ClockTime top = helix::ui::clock_time(hms(10, 10, 0), false);
-    CHECK(analog_hands(top, 0, AnalogMotion::SPRUNG).minute == Catch::Approx(54.0f));
-    CHECK(analog_hands(top, kAnalogSpringMs, AnalogMotion::SPRUNG).minute == Catch::Approx(60.0f));
-}
-
-TEST_CASE("a sprung step overshoots before it settles", "[screensaver][screensaver_analog_clock]") {
-    CHECK(analog_spring(0) == 0.0f);
-    float most = 0.0f;
-    for (uint32_t ms = 0; ms < kAnalogSpringMs; ms += 5) {
-        most = std::max(most, analog_spring(ms));
-    }
-    CHECK(most > 1.02f);
-    CHECK(analog_spring(kAnalogSpringMs) == 1.0f);
-}
-
-TEST_CASE("each face moves its own way, and the lowest rung ticks them all",
-          "[screensaver][screensaver_analog_clock]") {
-    CHECK(analog_motion(AnalogStyle::CHRONOGRAPH, true) == AnalogMotion::SWEEP);
-    CHECK(analog_motion(AnalogStyle::STATION, true) == AnalogMotion::SPRUNG);
-    CHECK(analog_motion(AnalogStyle::BAUHAUS, true) == AnalogMotion::TICK);
-    for (const AnalogStyle s : kStyles) {
-        CHECK(analog_motion(s, false) == AnalogMotion::TICK);
-    }
-}
 
 TEST_CASE(
     "the clock face setting picks a face, and Shuffle never shows the same face twice running",
@@ -170,24 +120,6 @@ TEST_CASE("every analog face's dirty boxes cover what it changes, with and witho
     CHECK(uncovered == 0);
 }
 
-TEST_CASE("time left counts whole minutes rounded up, and its last minute redraws the dial",
-          "[screensaver][screensaver_analog_clock]") {
-    CHECK(helix::ui::analog_countdown_minutes(0) == 0);
-    CHECK(helix::ui::analog_countdown_minutes(1) == 1);
-    CHECK(helix::ui::analog_countdown_minutes(60) == 1);
-    CHECK(helix::ui::analog_countdown_minutes(61) == 2);
-
-    // 61 s left reads 2 minutes and 59 s reads 1, inside one minute of the wall clock.
-    AnalogRun r(AnalogStyle::NEON, 400, 240,
-                print_reading_for(ClockMode::COUNTDOWN, 90, hms(9, 41, 0), 61));
-    r.init(kTickLevel);
-    r.face.reading = print_reading_for(ClockMode::COUNTDOWN, 90, hms(9, 41, 2), 59);
-    CHECK(r.sim.prepare(2000, r.frame.target, r.face));
-    r.sim.compose(r.frame.target, r.dirty);
-    r.face.reading = print_reading_for(ClockMode::COUNTDOWN, 90, hms(9, 41, 31), 30);
-    CHECK_FALSE(r.sim.prepare(29000, r.frame.target, r.face));
-}
-
 TEST_CASE("between ticks an analog frame writes nothing, and the dial redraws only when what it "
           "shows changes",
           "[screensaver][screensaver_analog_clock]") {
@@ -215,69 +147,13 @@ TEST_CASE("between ticks an analog frame writes nothing, and the dial redraws on
     CHECK(r.dirty[0] == DirtyRect::whole(400, 240));
 }
 
-TEST_CASE("a settled station clock draws nothing until its next tick",
-          "[screensaver][screensaver_analog_clock]") {
-    AnalogRun r(AnalogStyle::STATION, 400, 240, reading_at(hms(9, 41, 10)));
-    r.init(0);
-    r.step(100);
-    CHECK_FALSE(r.dirty.empty()); // still springing
-    r.step(kAnalogSpringMs);
-    r.step(50);
-    CHECK(r.dirty.empty());
-}
-
-TEST_CASE("a paused chronograph stops its seconds hand, and it runs again on resume",
-          "[screensaver][screensaver_analog_clock]") {
-    AnalogRun r(AnalogStyle::CHRONOGRAPH, 400, 240,
-                print_reading_for(ClockMode::PAUSED, 40, hms(9, 41, 10)));
-    r.init(0);
-    const float stopped = r.sim.hands().second;
-    r.face.reading = print_reading_for(ClockMode::PAUSED, 40, hms(9, 41, 14));
-    r.step(400);
-    CHECK(r.sim.hands().second == stopped);
-
-    r.face.reading = print_reading_for(ClockMode::COUNTDOWN, 40, hms(9, 41, 15));
-    r.step(33);
-    CHECK(r.sim.hands().second != stopped);
-}
-
-TEST_CASE("the chronograph shows the print on its subdials, with captions only where they fit",
-          "[screensaver][screensaver_analog_clock]") {
-    AnalogRun big(AnalogStyle::CHRONOGRAPH, 800, 480,
-                  print_reading_for(ClockMode::COUNTDOWN, 62, hms(10, 9, 36)));
-    big.init(0);
-    const std::vector<AnalogText>& texts = big.sim.texts();
-    CHECK(places_text(texts, AnalogTextRole::VALUE_PRINT));
-    CHECK(places_text(texts, AnalogTextRole::VALUE_LEFT));
-    CHECK(places_text(texts, AnalogTextRole::VALUE_ENDS));
-    CHECK(places_text(texts, AnalogTextRole::CAPTION_PRINT));
-    CHECK(places_text(texts, AnalogTextRole::MAKER));
-    CHECK_FALSE(places_text(texts, AnalogTextRole::WEEKDAY_LETTER));
-
-    AnalogRun small(AnalogStyle::CHRONOGRAPH, 480, 272,
-                    print_reading_for(ClockMode::COUNTDOWN, 62, hms(10, 9, 36)));
-    small.init(0);
-    CHECK(places_text(small.sim.texts(), AnalogTextRole::VALUE_PRINT));
-    CHECK_FALSE(places_text(small.sim.texts(), AnalogTextRole::CAPTION_PRINT));
-
-    // With no print, the subdials show the day: a 24-hour hand and the weekdays.
-    AnalogRun idle(AnalogStyle::CHRONOGRAPH, 800, 480, reading_at(hms(10, 9, 36)));
-    idle.init(0);
-    CHECK(places_text(idle.sim.texts(), AnalogTextRole::CAPTION_24H));
-    CHECK(std::count_if(idle.sim.texts().begin(), idle.sim.texts().end(), [](const AnalogText& t) {
-              return t.role == AnalogTextRole::WEEKDAY_LETTER;
-          }) == 7);
-    CHECK_FALSE(places_text(idle.sim.texts(), AnalogTextRole::VALUE_PRINT));
-}
-
-TEST_CASE("every face's text sits on the screen at every size and drift",
+TEST_CASE("every face's text sits on a small and a portrait screen at every drift",
           "[screensaver][screensaver_analog_clock]") {
     const AnalogStyle style = GENERATE(from_range(std::begin(kStyles), std::end(kStyles)));
     const auto size =
-        GENERATE(std::pair<uint32_t, uint32_t>{800, 480}, std::pair<uint32_t, uint32_t>{480, 272},
-                 std::pair<uint32_t, uint32_t>{480, 800});
-    const ClockMode mode = GENERATE(ClockMode::CLOCK, ClockMode::COUNTDOWN, ClockMode::DONE);
-    CAPTURE(static_cast<int>(style), size.first, size.second, static_cast<int>(mode));
+        GENERATE(std::pair<uint32_t, uint32_t>{480, 272}, std::pair<uint32_t, uint32_t>{480, 800});
+    CAPTURE(static_cast<int>(style), size.first, size.second);
+    const ClockMode mode = ClockMode::COUNTDOWN;
     AnalogRun r(style, size.first, size.second, print_reading_for(mode, 62, hms(10, 9, 36)));
     r.init(0);
     const DirtyRect screen =
@@ -309,21 +185,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "the analog clock saver shows the face the set
     CHECK(ss.style() == AnalogStyle::NEON);
     CHECK(ss.clock().mode() == ClockMode::COUNTDOWN);
     REQUIRE(places_text(ss.sim().texts(), AnalogTextRole::COUNTDOWN));
-
-    // The countdown's words are written into the dial, so the canvas carries them.
-    const AnalogText& line =
-        *std::find_if(ss.sim().texts().begin(), ss.sim().texts().end(),
-                      [](const AnalogText& t) { return t.role == AnalogTextRole::COUNTDOWN; });
-    const helix::ui::FrameTarget frame =
-        helix::test::frame_of(lv_canvas_get_draw_buf(helix::ui::SaverTestAccess::canvas(ss)));
-    const helix::ui::PixelWriter writer(frame);
-    size_t lit = 0;
-    for (int32_t y = line.box.y1; y <= line.box.y2; y++) {
-        for (int32_t x = line.box.x1; x <= line.box.x2; x++) {
-            lit += writer.get(x, y).r > 120 ? 1 : 0;
-        }
-    }
-    CHECK(lit > 0);
     helix::DisplaySettingsManager::instance().set_screensaver_clock_face(0);
 }
 

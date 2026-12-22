@@ -89,7 +89,8 @@ class IndevReadHookFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(IndevReadHookFixture, "Each hooked pointer reads through its own driver",
+TEST_CASE_METHOD(IndevReadHookFixture,
+                 "Hooked pointers read through their own drivers, and get them back",
                  "[display][indev][rotation]") {
     lv_indev_t* touch = make_pointer(touch_driver_read);
     lv_indev_t* mouse = make_pointer(mouse_driver_read);
@@ -109,6 +110,15 @@ TEST_CASE_METHOD(IndevReadHookFixture, "Each hooked pointer reads through its ow
     const lv_indev_data_t from_mouse = read(mouse);
     CHECK(from_mouse.point.x == 333);
     CHECK(from_mouse.point.y == 444);
+
+    hook.restore_all();
+
+    CHECK(lv_indev_get_read_cb(touch) == touch_driver_read);
+    CHECK(lv_indev_get_read_cb(mouse) == mouse_driver_read);
+    // A restored hook forgets the devices, so a stale call through it reads nothing.
+    lv_indev_data_t data{};
+    CHECK_FALSE(hook.read_original(touch, &data));
+    CHECK_FALSE(hook.read_original(mouse, &data));
 }
 
 TEST_CASE_METHOD(IndevReadHookFixture,
@@ -151,26 +161,6 @@ TEST_CASE_METHOD(IndevReadHookFixture, "A pointer with no driver behind the hook
     CHECK(data.point.x == -7);
     CHECK(data.point.y == -9);
     CHECK(lv_indev_get_read_cb(stranger) == mouse_driver_read);
-}
-
-TEST_CASE_METHOD(IndevReadHookFixture, "Restore hands each pointer back its own driver callback",
-                 "[display][indev][rotation]") {
-    lv_indev_t* touch = make_pointer(touch_driver_read);
-    lv_indev_t* mouse = make_pointer(mouse_driver_read);
-    hook.install(touch);
-    hook.install(mouse);
-    REQUIRE(lv_indev_get_read_cb(touch) == hook_read);
-    REQUIRE(lv_indev_get_read_cb(mouse) == hook_read);
-
-    hook.restore_all();
-
-    CHECK(lv_indev_get_read_cb(touch) == touch_driver_read);
-    CHECK(lv_indev_get_read_cb(mouse) == mouse_driver_read);
-
-    // A restored hook forgets the devices, so a stale call through it reads nothing.
-    lv_indev_data_t data{};
-    CHECK_FALSE(hook.read_original(touch, &data));
-    CHECK_FALSE(hook.read_original(mouse, &data));
 }
 
 TEST_CASE_METHOD(IndevReadHookFixture,

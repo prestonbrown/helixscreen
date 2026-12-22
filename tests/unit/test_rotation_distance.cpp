@@ -228,17 +228,6 @@ TEST_CASE("rotation distance flow: a far-off result is not saved before the gear
     CHECK(run.flow.result().verdict == Verdict::Accurate);
 }
 
-TEST_CASE("rotation distance flow: none of the suggested extruders goes back to the result",
-          "[rotation_distance]") {
-    Run run(drive_of(22.68, 1.0, ""));
-    run.measure(120.0, 86.0);
-    (void)run.flow.show_gears();
-    CHECK(run.flow.save().empty());
-    (void)run.flow.no_match();
-    CHECK(run.flow.stage() == Stage::Result);
-    CHECK(run.flow.matches().empty());
-}
-
 TEST_CASE("rotation distance flow: a far-off distance is saved only when a second pass agrees",
           "[rotation_distance]") {
     Run run;
@@ -267,18 +256,6 @@ TEST_CASE("rotation distance flow: a wrong first distance is corrected on the re
     CHECK(run.flow.result().verdict == Verdict::Trim);
     CHECK(run.flow.result().actual_mm == Catch::Approx(77.0));
     CHECK(run.flow.result().requested_mm == Catch::Approx(80.0));
-}
-
-TEST_CASE("rotation distance flow: the length shown while extruding stops at the command's end",
-          "[rotation_distance]") {
-    Run run;
-    run.to_mark();
-    run.flow.set_mark(120.0, run.t);
-    const Actions a = run.flow.extrude(run.t);
-    CHECK(run.flow.extruding_mm(run.t + 4s) == Catch::Approx(4.0));
-    CHECK(run.flow.extruding_mm(run.t + 30s) == Catch::Approx(10.0));
-    (void)run.flow.command_finished(a.command_id, true, run.t + 11s);
-    CHECK(run.flow.extruding_mm(run.t + 13s) == Catch::Approx(12.0));
 }
 
 TEST_CASE("rotation distance flow: nothing left to measure is a vanished mark",

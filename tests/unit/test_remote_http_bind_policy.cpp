@@ -23,40 +23,36 @@ constexpr const char* kStrong = "9f2c41ab7e0d6835c1a4be97f30d5e62";
 
 // --- bind policy --------------------------------------------------------
 
-TEST_CASE("http bind: loopback needs no token", "[remote][ctl][http]") {
-    REQUIRE(decide_http_bind("127.0.0.1", "") == HttpBindDecision::Allow);
-    // The whole 127/8 is loopback, not just .0.0.1.
-    REQUIRE(decide_http_bind("127.0.0.53", "") == HttpBindDecision::Allow);
-    REQUIRE(decide_http_bind("127.255.255.254", "") == HttpBindDecision::Allow);
-}
-
-TEST_CASE("http bind: off-box bind is refused without a token", "[remote][ctl][http]") {
-    REQUIRE(decide_http_bind("0.0.0.0", "") == HttpBindDecision::TokenRequired);
-    REQUIRE(decide_http_bind("192.168.1.50", "") == HttpBindDecision::TokenRequired);
-    REQUIRE(decide_http_bind("10.0.0.5", "") == HttpBindDecision::TokenRequired);
-}
-
-TEST_CASE("http bind: a token admits an off-box bind", "[remote][ctl][http]") {
-    REQUIRE(decide_http_bind("0.0.0.0", kStrong) == HttpBindDecision::Allow);
-    REQUIRE(decide_http_bind("192.168.1.50", kStrong) == HttpBindDecision::Allow);
-}
-
-TEST_CASE("http bind: a guessable token does not admit an off-box bind", "[remote][ctl][http]") {
-    REQUIRE(decide_http_bind("0.0.0.0", "hunter2") == HttpBindDecision::TokenTooWeak);
-    // 15 bytes - one short of the floor.
-    REQUIRE(decide_http_bind("0.0.0.0", "0123456789abcde") == HttpBindDecision::TokenTooWeak);
-    // 16 bytes - the floor itself is accepted.
-    REQUIRE(decide_http_bind("0.0.0.0", "0123456789abcdef") == HttpBindDecision::Allow);
-    // A weak token is irrelevant to a loopback bind, which never needed one.
-    REQUIRE(decide_http_bind("127.0.0.1", "hunter2") == HttpBindDecision::Allow);
-}
-
-TEST_CASE("http bind: the host must be a numeric IPv4 address", "[remote][ctl][http]") {
-    // create_listener() feeds the host to inet_pton, which resolves nothing.
-    REQUIRE(decide_http_bind("localhost", "") == HttpBindDecision::InvalidHost);
-    REQUIRE(decide_http_bind("", "") == HttpBindDecision::InvalidHost);
-    REQUIRE(decide_http_bind("999.1.1.1", "") == HttpBindDecision::InvalidHost);
-    REQUIRE(decide_http_bind("::1", kStrong) == HttpBindDecision::InvalidHost);
+TEST_CASE("http bind: the host and token decide whether a listener may come up",
+          "[remote][ctl][http]") {
+    using D = HttpBindDecision;
+    struct Row {
+        const char* host;
+        const char* token;
+        D verdict;
+    };
+    const Row rows[] = {
+        // The whole 127/8 is loopback, not just .0.0.1.
+        {"127.0.0.1", "", D::Allow},
+        {"127.255.255.254", "", D::Allow},
+        {"127.0.0.1", "hunter2", D::Allow},
+        {"0.0.0.0", "", D::TokenRequired},
+        {"192.168.1.50", "", D::TokenRequired},
+        {"192.168.1.50", kStrong, D::Allow},
+        {"0.0.0.0", "hunter2", D::TokenTooWeak},
+        // 16 bytes is the floor.
+        {"0.0.0.0", "0123456789abcde", D::TokenTooWeak},
+        {"0.0.0.0", "0123456789abcdef", D::Allow},
+        // create_listener() feeds the host to inet_pton, which resolves nothing.
+        {"localhost", "", D::InvalidHost},
+        {"", "", D::InvalidHost},
+        {"999.1.1.1", "", D::InvalidHost},
+        {"::1", kStrong, D::InvalidHost},
+    };
+    for (const auto& r : rows) {
+        CAPTURE(r.host, r.token);
+        CHECK(decide_http_bind(r.host, r.token) == r.verdict);
+    }
 }
 
 // --- request auth -------------------------------------------------------

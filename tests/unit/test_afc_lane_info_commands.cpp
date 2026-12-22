@@ -97,6 +97,15 @@ SlotInfo edited_lane() {
     return info;
 }
 
+SlotInfo catalog_pick_lane() {
+    SlotInfo info;
+    info.material = "PETG";
+    info.color_rgb = 0x112233;
+    info.brand = "Aliz";
+    info.catalog_id = "aliz-petg";
+    info.product_name = "PETG";
+    return info;
+}
 } // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -208,41 +217,32 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "AFC lane edit: an AFC without the commands is sent neither",
+TEST_CASE_METHOD(LVGLTestFixture, "AFC lane edit: an AFC is sent only the commands it lists",
                  "[afc][afc_lane_info]") {
     helix::test::RegisteredBackend<AfcLaneInfoHelper> reg{std::vector<std::string>{"lane1"}};
     AfcLaneInfoHelper& afc = *reg;
     afc.help_lists({"AFC_TOOLHEAD_CALIBRATION"});
 
-    REQUIRE(afc.apply_user_edit(0, edited_lane()).success());
+    REQUIRE(afc.apply_user_edit(0, catalog_pick_lane()).success());
     CHECK(afc.sent_starting("SET_MATERIAL LANE=lane1"));
     CHECK_FALSE(afc.sent_starting("AFC_SET_SPOOL_TEMP"));
     CHECK_FALSE(afc.sent_starting("SET_FILAMENT_INFO"));
+    CHECK_FALSE(afc.sent_starting("SET_FILAMENT_ID"));
+
+    REQUIRE(afc.apply_user_edit(0, edited_lane()).success());
     CHECK(afc.record(0).brand == "Overture's");
     CHECK(afc.record(0).spool_name == "Matte PLA");
 
-    // Once AFC has the command, the record's vendor and name reach it on the next
-    // save even when that save does not change them.
-    afc.help_lists({"SET_FILAMENT_INFO"});
+    // Once AFC has the command, the record's vendor and name reach it on the next save
+    // even when that save does not change them. It still has no SET_FILAMENT_ID.
+    afc.help_lists({"AFC_TOOLHEAD_CALIBRATION", "SET_FILAMENT_INFO"});
     afc.gcodes.clear();
     REQUIRE(afc.apply_user_edit(0, edited_lane()).success());
     CHECK(afc.sent_starting("SET_FILAMENT_INFO LANE=lane1 VENDOR=\"Overture's\""));
     CHECK(afc.record(0).brand.empty());
+    REQUIRE(afc.apply_user_edit(0, catalog_pick_lane()).success());
+    CHECK_FALSE(afc.sent_starting("SET_FILAMENT_ID"));
 }
-
-namespace {
-
-SlotInfo catalog_pick_lane() {
-    SlotInfo info;
-    info.material = "PETG";
-    info.color_rgb = 0x112233;
-    info.brand = "Aliz";
-    info.catalog_id = "aliz-petg";
-    info.product_name = "PETG";
-    return info;
-}
-
-} // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "AFC lane edit: the Orca filament id goes to AFC when AFC has SET_FILAMENT_ID",
@@ -308,15 +308,4 @@ TEST_CASE_METHOD(LVGLTestFixture,
         REQUIRE(sent != afc.gcodes.end());
         CHECK(unlink < sent);
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AFC lane edit: an AFC without SET_FILAMENT_ID is sent no id",
-                 "[afc][afc_lane_info]") {
-    helix::test::RegisteredBackend<AfcLaneInfoHelper> reg{std::vector<std::string>{"lane1"}};
-    AfcLaneInfoHelper& afc = *reg;
-    afc.help_lists({"AFC_TOOLHEAD_CALIBRATION", "SET_FILAMENT_INFO"});
-
-    REQUIRE(afc.apply_user_edit(0, catalog_pick_lane()).success());
-    CHECK_FALSE(afc.sent_starting("SET_FILAMENT_ID"));
-    CHECK(afc.sent_starting("SET_FILAMENT_INFO LANE=lane1"));
 }

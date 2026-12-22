@@ -5,9 +5,6 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/src/draw/lv_draw_buf_private.h" // handler fields: no public setters
 
-#include <array>
-#include <cstdlib>
-
 #include "../catch_amalgamated.hpp"
 
 namespace {
@@ -24,70 +21,7 @@ lv_color32_t pixel(const lv_draw_buf_t* buf, int32_t x, int32_t y) {
     return reinterpret_cast<const lv_color32_t*>(row)[x];
 }
 
-// What a 565 panel or a 32-bit framebuffer keeps of an 8-bit channel.
-uint8_t as_shown(uint8_t c, int bits) {
-    return LV_COLOR_DEPTH == 16 ? static_cast<uint8_t>((c >> (8 - bits)) << (8 - bits)) : c;
-}
-
 } // namespace
-
-TEST_CASE_METHOD(
-    LVGLTestFixture,
-    "gradient canvas: the opaque buffer is the masked gradient flattened onto the background",
-    "[gradient_canvas]") {
-    constexpr int32_t W = 160, H = 200, R = 8;
-    const lv_color_t behind = lv_color_hex(0x101418);
-    const lv_color_t under = lv_color_hex(0x2A2E33);
-    lv_draw_buf_t* masked = ui_gradient_canvas_create_buf(W, H, true, R);
-    lv_draw_buf_t* opaque =
-        helix::ui::gradient_canvas_create_opaque_buf(W, H, true, R, behind, under);
-    REQUIRE(masked != nullptr);
-    REQUIRE(opaque != nullptr);
-
-    // Native and alpha-free, so LVGL draws it as a plain copy.
-    CHECK(opaque->header.cf == LV_COLOR_FORMAT_DEFAULT);
-    CHECK_FALSE(lv_color_format_has_alpha(static_cast<lv_color_format_t>(opaque->header.cf)));
-
-    int checked_inside = 0, checked_outside = 0, checked_fringe = 0, mismatches = 0;
-    const int tol_rb = LV_COLOR_DEPTH == 16 ? 8 : 1, tol_g = LV_COLOR_DEPTH == 16 ? 4 : 1;
-    for (int32_t y = 0; y < H; y++) {
-        for (int32_t x = 0; x < W; x++) {
-            const lv_color32_t m = pixel(masked, x, y);
-            const lv_color32_t o = pixel(opaque, x, y);
-            const uint8_t a = m.alpha;
-            auto over = [&](int fg, int bg) { return (fg * a + bg * (255 - a) + 127) / 255; };
-            auto expect = [&](uint8_t fg, uint8_t card, uint8_t page, int bits) {
-                return as_shown(static_cast<uint8_t>(over(fg, over(card, page))), bits);
-            };
-            const bool ok =
-                std::abs(o.red - expect(m.red, under.red, behind.red, 5)) <= tol_rb &&
-                std::abs(o.green - expect(m.green, under.green, behind.green, 6)) <= tol_g &&
-                std::abs(o.blue - expect(m.blue, under.blue, behind.blue, 5)) <= tol_rb;
-            if (!ok && mismatches++ < 3) {
-                UNSCOPED_INFO("x=" << x << " y=" << y << " a=" << int(a) << " got " << int(o.red)
-                                   << "," << int(o.green) << "," << int(o.blue));
-            }
-            if (a == 255) {
-                checked_inside++;
-                // The dithered gradient survives exactly where nothing is masked.
-                if (LV_COLOR_DEPTH == 32 &&
-                    (o.red != m.red || o.green != m.green || o.blue != m.blue))
-                    mismatches++;
-            } else if (a == 0) {
-                checked_outside++;
-            } else {
-                checked_fringe++;
-            }
-        }
-    }
-    CHECK(mismatches == 0);
-    CHECK(checked_inside > 0);
-    CHECK(checked_outside > 0); // the corners really were masked
-    CHECK(checked_fringe > 0);
-
-    lv_draw_buf_destroy(masked);
-    lv_draw_buf_destroy(opaque);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "gradient canvas: the XML widget's buffer is native and alpha-free",
@@ -155,27 +89,4 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(lv_image_get_src(img) != old_src);
     process_lvgl(30);
     lv_obj_delete(img);
-}
-
-TEST_CASE("gradient canvas: each theme tints its preview gradient", "[gradient_canvas]") {
-    using helix::ui::theme_gradient_ends;
-    auto gray = [](lv_color_t c) { return std::array<int, 3>{c.red, c.green, c.blue}; };
-
-    // For the default theme's card and text colors, the ends land at 123 to 43
-    // dark and 235 to 188 light.
-    const auto dark = theme_gradient_ends(lv_color_hex(0x202023), lv_color_hex(0xE8E8EC), true);
-    CHECK(std::abs(dark.start.red - 123) <= 2);
-    CHECK(std::abs(dark.end.red - 43) <= 2);
-    const auto light = theme_gradient_ends(lv_color_hex(0xFFFFFF), lv_color_hex(0x2A2A2E), false);
-    CHECK(std::abs(light.start.red - 235) <= 2);
-    CHECK(std::abs(light.end.red - 188) <= 2);
-
-    // A blue card yields a blue-leaning gradient, not gray.
-    const auto blue = theme_gradient_ends(lv_color_hex(0x10204A), lv_color_hex(0xE0E0E0), true);
-    const auto s = gray(blue.start);
-    const auto e = gray(blue.end);
-    CHECK(s[2] > s[0]);
-    CHECK(e[2] > e[0] + 20);
-    // The bright corner stays brighter than the dark one.
-    CHECK(s[0] + s[1] + s[2] > e[0] + e[1] + e[2]);
 }

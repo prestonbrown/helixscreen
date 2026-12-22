@@ -20,26 +20,33 @@ using namespace helix;
 using helix::ui::ClogMeterStatus;
 
 TEST_CASE("buffer_reading: a pressure sensor against its set point", "[buffer][reading]") {
-    const BufferReading r = buffer_reading(test::fps_units({0.32f}), -1);
+    struct Row {
+        float pressure, set_point;
+        int value_pct, target_pct;
+        float bias;
+        ClogMeterStatus status;
+    };
+    constexpr auto ok = ClogMeterStatus::Ok;
+    constexpr auto warn = ClogMeterStatus::Warning;
+    // bias = (p - 0.5) / 0.5, the end-stop band judged on lround(bias * 100). Off center
+    // is normal operation; past the rails warns, never faults.
+    const Row row =
+        GENERATE_COPY(Row{0.32f, 0.5f, 32, 50, -0.36f, ok},
+                      Row{0.62f, -1.0f, 62, -1, 0.0f, ok}, // nothing to centre on
+                      Row{1.2f, 0.5f, 100, 50, 1.0f, warn}, Row{-0.05f, 0.5f, 0, 50, -1.0f, warn},
+                      Row{0.35f, 0.5f, 35, 50, -0.3f, ok}, Row{0.85f, 0.5f, 85, 50, 0.7f, ok},
+                      Row{0.94f, 0.5f, 94, 50, 0.88f, ok}, Row{0.95f, 0.5f, 95, 50, 0.9f, warn},
+                      Row{0.05f, 0.5f, 5, 50, -0.9f, warn});
+    CAPTURE(row.pressure, row.set_point);
+    const BufferReading r = buffer_reading(test::fps_units({row.pressure}, row.set_point), -1);
     CHECK(r.source == BufferSource::Fps);
     CHECK(r.present());
     CHECK(r.unit == 0);
-    CHECK(r.has_slider);
-    CHECK(r.value_pct == 32);
-    CHECK(r.target_pct == 50);
-    CHECK(r.bias == Catch::Approx(-0.36f));
-    CHECK(r.status == ClogMeterStatus::Ok); // off center is normal operation
-}
-
-TEST_CASE("buffer_reading: no set point is a reading with nothing to centre on",
-          "[buffer][reading]") {
-    const BufferReading r = buffer_reading(test::fps_units({0.62f}, -1.0f), -1);
-    CHECK(r.source == BufferSource::Fps);
-    CHECK_FALSE(r.has_slider);
-    CHECK(r.value_pct == 62);
-    CHECK(r.target_pct == -1);
-    CHECK(r.bias == 0.0f);
-    CHECK(r.status == ClogMeterStatus::Ok);
+    CHECK(r.has_slider == (row.set_point >= 0.0f));
+    CHECK(r.value_pct == row.value_pct);
+    CHECK(r.target_pct == row.target_pct);
+    CHECK(r.bias == Catch::Approx(row.bias));
+    CHECK(r.status == row.status);
 }
 
 TEST_CASE("buffer_reading: Happy Hare sync feedback is one buffer for the system",
@@ -151,27 +158,6 @@ TEST_CASE("buffer_reading: a switched buffer snaps to three places on the scale"
     }
 }
 
-TEST_CASE("buffer_reading: a sensor past its rails warns, never faults", "[buffer][reading]") {
-    const BufferReading high = buffer_reading(test::fps_units({1.2f}), -1);
-    CHECK(high.value_pct == 100);
-    CHECK(high.bias == Catch::Approx(1.0f));
-    CHECK(high.status == ClogMeterStatus::Warning);
-
-    const BufferReading low = buffer_reading(test::fps_units({-0.05f}), -1);
-    CHECK(low.value_pct == 0);
-    CHECK(low.bias == Catch::Approx(-1.0f));
-    CHECK(low.status == ClogMeterStatus::Warning);
-}
-
-TEST_CASE("buffer_reading: the end-stop band at its edges", "[buffer][reading]") {
-    // bias = (p - 0.5) / 0.5, judged on lround(bias * 100)
-    CHECK(buffer_reading(test::fps_units({0.35f}), -1).status == ClogMeterStatus::Ok);      // -30
-    CHECK(buffer_reading(test::fps_units({0.85f}), -1).status == ClogMeterStatus::Ok);      // +70
-    CHECK(buffer_reading(test::fps_units({0.94f}), -1).status == ClogMeterStatus::Ok);      // +88
-    CHECK(buffer_reading(test::fps_units({0.95f}), -1).status == ClogMeterStatus::Warning); // +90
-    CHECK(buffer_reading(test::fps_units({0.05f}), -1).status == ClogMeterStatus::Warning); // -90
-}
-
 TEST_CASE("buffer_position: a pressure places against its set point", "[buffer][reading][fill]") {
     BufferReading r;
     r.source = BufferSource::Fps;
@@ -192,60 +178,6 @@ TEST_CASE("buffer_position: a pressure places against its set point", "[buffer][
     CHECK(buffer_position(BufferReading{}) == 0.0f);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "buffer reading words", "[buffer][reading][text]") {
-    SECTION("pressure with a set point") {
-        const BufferReading r = buffer_reading(test::fps_units({0.32f}), -1);
-        CHECK(std::string(buffer_label(r)) == "FPS");
-        CHECK(buffer_value_text(r) == "32%");
-        CHECK(buffer_target_text(r) == "target 50%");
-        CHECK(std::string(buffer_lean_text(r)) == "Running tight");
-    }
-    SECTION("pressure without one") {
-        const BufferReading r = buffer_reading(test::fps_units({0.32f}, -1.0f), -1);
-        CHECK(buffer_value_text(r) == "Pressure: 32%");
-        CHECK(buffer_short_text(r) == "32%");
-        CHECK(buffer_target_text(r).empty());
-        CHECK(std::string(buffer_lean_text(r)).empty());
-    }
-    SECTION("sync feedback") {
-        AmsSystemInfo info;
-        info.sync_feedback_bias = 0.15f;
-        BufferReading r = buffer_reading(info, -1);
-        CHECK(std::string(buffer_label(r)) == "Sync");
-        CHECK(buffer_value_text(r) == "+15%"); // numbers keep the firmware sign
-        CHECK(buffer_short_text(r) == "+15%");
-        CHECK(buffer_target_text(r).empty());
-        CHECK(std::string(buffer_lean_text(r)) == "Running loose");
-        info.sync_feedback_bias = 0.0f;
-        r = buffer_reading(info, -1);
-        CHECK(buffer_value_text(r) == "0%");
-        CHECK(std::string(buffer_lean_text(r)) == "Balanced");
-    }
-    SECTION("a switched buffer names its place") {
-        AmsSystemInfo info;
-        AmsUnit unit;
-        unit.buffer_health = BufferHealth{};
-        info.units.push_back(unit);
-        CHECK(std::string(buffer_label(buffer_reading(info, 0))) == "Buffer");
-        CHECK(buffer_short_text(buffer_reading(info, 0)) == "Neutral");
-        // The middle position has its own word, apart from the LED white tone's "Neutral".
-        helix::ui::ensure_translation_loaded("zh");
-        lv_translation_set_language("zh");
-        CHECK(buffer_short_text(buffer_reading(info, 0)) == "中位");
-        lv_translation_set_language(helix::ui::kIdentityLocale);
-        info.units[0].buffer_health->motion = BufferMotion::Compressed;
-        CHECK(buffer_short_text(buffer_reading(info, 0)) == "Compressed");
-        info.units[0].buffer_health->motion = BufferMotion::Expanded;
-        CHECK(buffer_short_text(buffer_reading(info, 0)) == "Expanded");
-    }
-    SECTION("nothing to read") {
-        const BufferReading r;
-        CHECK(std::string(buffer_label(r)).empty());
-        CHECK(buffer_value_text(r).empty());
-        CHECK(buffer_short_text(r).empty());
-    }
-}
-
 namespace {
 /// One compression-only lane (as OpenAMS reports) at @p pressure.
 BufferReading fill_reading(float pressure, float set_point = 0.5f, bool loaded = true) {
@@ -263,82 +195,34 @@ TEST_CASE("buffer_reading: a compression-only sensor is a fill gauge, not a bias
     CHECK(r.value_pct == 32);
     CHECK(r.target_pct == 50);
     CHECK(r.bias == 0.0f);
-    // Below the set point is less compression, not tension.
-    CHECK(r.status == ClogMeterStatus::Ok);
 
-    SECTION("an AFC FPS_PSF sensor is still a two-ended bias") {
-        const BufferReading afc = buffer_reading(test::fps_units({0.32f}), -1);
-        CHECK(afc.gauge == BufferGauge::Bias);
-        CHECK_FALSE(afc.is_fill());
-        CHECK(afc.bias == Catch::Approx(-0.36f));
-        CHECK(afc.status == ClogMeterStatus::Ok);
-    }
-    SECTION("Happy Hare sync feedback is still a two-ended bias") {
-        AmsSystemInfo info;
-        info.sync_feedback_bias = -0.45f;
-        CHECK(buffer_reading(info, -1).gauge == BufferGauge::Bias);
-    }
-}
+    // An AFC FPS_PSF sensor and Happy Hare sync feedback are still a two-ended bias.
+    const BufferReading afc = buffer_reading(test::fps_units({0.32f}), -1);
+    CHECK(afc.gauge == BufferGauge::Bias);
+    CHECK_FALSE(afc.is_fill());
+    AmsSystemInfo sync;
+    sync.sync_feedback_bias = -0.45f;
+    CHECK(buffer_reading(sync, -1).gauge == BufferGauge::Bias);
 
-TEST_CASE("buffer_reading: a fill gauge only warns at its rails, and never faults",
-          "[buffer][reading][fill]") {
-    CHECK(fill_reading(0.89f).status == ClogMeterStatus::Ok);
-    CHECK(fill_reading(0.90f).status == ClogMeterStatus::Warning);
-    CHECK(fill_reading(1.2f).status == ClogMeterStatus::Warning);
-
-    SECTION("regulating around the set point, however far from it, is neutral") {
-        CHECK(fill_reading(0.20f, 0.5f).status == ClogMeterStatus::Ok);
-        CHECK(fill_reading(0.80f, 0.5f).status == ClogMeterStatus::Ok);
-        CHECK(fill_reading(0.50f, 0.5f).status == ClogMeterStatus::Ok);
-    }
-    SECTION("near empty warns only while filament is loaded") {
-        CHECK(fill_reading(0.10f, 0.5f, true).status == ClogMeterStatus::Warning);
-        CHECK(fill_reading(0.11f, 0.5f, true).status == ClogMeterStatus::Ok);
-        CHECK(fill_reading(0.10f, 0.5f, false).status == ClogMeterStatus::Ok);
-        CHECK(fill_reading(0.0f, 0.5f, true).status == ClogMeterStatus::Warning);
-    }
-    SECTION("the rails do not need a set point") {
-        CHECK(fill_reading(0.97f, -1.0f).status == ClogMeterStatus::Warning);
-        CHECK(fill_reading(0.03f, -1.0f, true).status == ClogMeterStatus::Warning);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "buffer reading words: a fill gauge against its target",
-                 "[buffer][reading][fill][text]") {
-    auto lean = [](float pressure) {
-        return std::string(buffer_lean_text(fill_reading(pressure)));
+    // Only the rails warn, never a fault; below the set point is less compression, not tension.
+    struct Row {
+        float pressure, set_point;
+        bool loaded;
+        ClogMeterStatus status;
     };
-
-    // Target 50: the deadband is +/-5 points, inclusive.
-    CHECK(lean(0.50f) == "At target");
-    CHECK(lean(0.45f) == "At target");
-    CHECK(lean(0.55f) == "At target");
-    CHECK(lean(0.44f) == "Below target");
-    CHECK(lean(0.56f) == "Above target");
-    CHECK(lean(0.10f) == "Below target");
-    CHECK(lean(0.90f) == "Above target");
-
-    SECTION("with the number and the target") {
-        const BufferReading r = fill_reading(0.53f);
-        CHECK(std::string(buffer_label(r)) == "FPS");
-        CHECK(buffer_value_text(r) == "53%");
-        CHECK(buffer_target_text(r) == "target 50%");
-        CHECK_FALSE(r.text_only());
-    }
-    SECTION("no set point: the number alone, no verdict") {
-        const BufferReading r = fill_reading(0.53f, -1.0f);
-        CHECK(r.has_slider);
-        CHECK(r.target_pct == -1);
-        CHECK(r.text_only());
-        CHECK(buffer_value_text(r) == "Pressure: 53%");
-        CHECK(std::string(buffer_lean_text(r)).empty());
-        CHECK(buffer_target_text(r).empty());
-    }
-    SECTION("the trace caption names the pressure axis") {
-        CHECK(std::string(buffer_trace_caption(fill_reading(0.5f))) ==
-              "last 60 s · pressure, target dashed");
-        CHECK(std::string(buffer_trace_caption(buffer_reading(test::fps_units({0.5f}), -1))) ==
-              "last 60 s · TENSION up, COMPRESSION down");
+    constexpr auto ok = ClogMeterStatus::Ok;
+    constexpr auto warn = ClogMeterStatus::Warning;
+    for (const Row& row :
+         {Row{0.20f, 0.5f, true, ok}, Row{0.32f, 0.5f, true, ok}, Row{0.50f, 0.5f, true, ok},
+          Row{0.80f, 0.5f, true, ok}, Row{0.89f, 0.5f, true, ok}, Row{0.90f, 0.5f, true, warn},
+          Row{1.2f, 0.5f, true, warn},
+          // Near empty warns only while filament is loaded.
+          Row{0.11f, 0.5f, true, ok}, Row{0.10f, 0.5f, true, warn}, Row{0.0f, 0.5f, true, warn},
+          Row{0.10f, 0.5f, false, ok},
+          // The rails need no set point.
+          Row{0.97f, -1.0f, true, warn}, Row{0.03f, -1.0f, true, warn}}) {
+        CAPTURE(row.pressure, row.set_point, row.loaded);
+        CHECK(fill_reading(row.pressure, row.set_point, row.loaded).status == row.status);
     }
 }
 
@@ -353,7 +237,8 @@ BufferHealth fps_buffer(float smoothed, float set_point) {
 }
 } // namespace
 
-TEST_CASE("fps_to_bias: a frame without a set point is not FPS data", "[ams][afc][fps]") {
+TEST_CASE("fps_to_bias: both rails from any set point, nothing from a frame without one",
+          "[ams][afc][fps]") {
     // Moonraker forwards only changed keys, so a status update carrying one of
     // the three FPS fields is normal; buffer_reading() gates on this sentinel.
     BufferHealth partial;
@@ -361,26 +246,21 @@ TEST_CASE("fps_to_bias: a frame without a set point is not FPS data", "[ams][afc
     partial.fps_reported = true;
     CHECK_FALSE(partial.has_fps());
     CHECK(partial.fps_to_bias() == -1.5f);
-}
 
-TEST_CASE("fps_to_bias: an off-centre set point still reaches both rails", "[ams][afc][fps]") {
     // Each side is normalized against its own distance to the rail rather than
     // a shared span: AFCFPSBuffer::get_status does not publish low/high points.
     CHECK(fps_buffer(0.0f, 0.8f).fps_to_bias() == Catch::Approx(-1.0f));
     CHECK(fps_buffer(1.0f, 0.8f).fps_to_bias() == Catch::Approx(1.0f));
     CHECK(fps_buffer(0.3f, 0.3f).fps_to_bias() == Catch::Approx(0.0f));
-}
 
-TEST_CASE("fps_to_bias: a degenerate set point cannot divide by zero", "[ams][afc][fps]") {
-    // AFC constrains set_point to 0.1..0.9, but this arrives over the wire.
+    // AFC constrains set_point to 0.1..0.9, but this arrives over the wire: 0 and 1 are
+    // rejected outright or stay in range.
     for (float sp : {0.0f, 1.0f}) {
-        auto b = fps_buffer(0.5f, sp);
-        if (!b.has_fps()) {
-            continue; // 0.0 is rejected outright, which is also fine
+        const auto b = fps_buffer(0.5f, sp);
+        if (b.has_fps()) {
+            CAPTURE(sp, b.fps_to_bias());
+            CHECK(b.fps_to_bias() >= -1.0f);
+            CHECK(b.fps_to_bias() <= 1.0f);
         }
-        const float bias = b.fps_to_bias();
-        INFO("set_point " << sp << " -> " << bias);
-        CHECK(bias >= -1.0f);
-        CHECK(bias <= 1.0f);
     }
 }

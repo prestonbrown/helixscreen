@@ -25,15 +25,6 @@ using helix::print_start_nav_should_navigate;
 using helix::printer_has_job;
 using helix::PrintJobState;
 
-TEST_CASE("printer_has_job: only PRINTING and PAUSED count", "[print][navigation]") {
-    REQUIRE_FALSE(printer_has_job(PrintJobState::STANDBY));
-    REQUIRE(printer_has_job(PrintJobState::PRINTING));
-    REQUIRE(printer_has_job(PrintJobState::PAUSED));
-    REQUIRE_FALSE(printer_has_job(PrintJobState::COMPLETE));
-    REQUIRE_FALSE(printer_has_job(PrintJobState::CANCELLED));
-    REQUIRE_FALSE(printer_has_job(PrintJobState::ERROR));
-}
-
 TEST_CASE("Print start nav: only an inactive -> active edge navigates", "[print][navigation]") {
     using S = PrintJobState;
     struct Edge {

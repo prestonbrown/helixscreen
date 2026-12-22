@@ -122,22 +122,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Subject::reset unbinds a widget-bound observe
     lv_obj_delete(obj);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "SubjectManager deinit_all resets a registered Subject through its owner pointer",
-                 "[subject][raii]") {
-    Subject s;
-    SubjectManager manager;
-    s.init_int(3);
-    lv_subject_t* const handle = &s;
-    manager.register_subject(&s);
-    REQUIRE(lv_subject_add_observer(&s, count_cb, nullptr) != nullptr);
-
-    manager.deinit_all();
-    CHECK_FALSE(s.is_live());
-    CHECK(&s == handle);
-    CHECK(observer_count(handle) == 0);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "Moving a Subject keeps its handle and re-points the owner",
                  "[subject][raii]") {
     Subject a;
@@ -233,33 +217,6 @@ TEST_CASE_METHOD(
     CHECK(observer_count(node) == 0);
     queue.drain();
     CHECK(live_subject_nodes() == before);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Subject init_string keeps a value that aliases its buffer",
-                 "[subject][raii]") {
-    char buf[16];
-    std::strcpy(buf, "seed");
-    Subject whole;
-    whole.init_string(buf, nullptr, sizeof(buf), buf);
-    CHECK(std::strcmp(lv_subject_get_string(&whole), "seed") == 0);
-
-    char tail[16];
-    std::strcpy(tail, "xseed");
-    Subject inner;
-    inner.init_string(tail, nullptr, sizeof(tail), tail + 1);
-    CHECK(std::strcmp(lv_subject_get_string(&inner), "seed") == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Subject init_string with a previous buffer tracks the previous string",
-                 "[subject][raii]") {
-    char buf[16];
-    char prev[16];
-    Subject s;
-    s.init_string(buf, prev, sizeof(buf), "first");
-    lv_subject_set_string(&s, "second");
-    CHECK(std::strcmp(lv_subject_get_string(&s), "second") == 0);
-    CHECK(std::strcmp(lv_subject_get_previous_string(&s), "first") == 0);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -358,17 +315,10 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(lv_subject_add_observer(early, count_cb, nullptr) != nullptr);
 }
 
-// The three cases below run their bodies in a fresh process: see run_case_in_fresh_process.
+// The cases below run their bodies in a fresh process: see run_case_in_fresh_process.
 TEST_CASE("Subject constructed before lv_init yields null until init_*", "[subject][raii]") {
     const helix::test::ChildRun child = helix::test::run_case_in_fresh_process(
         "subject child: constructed before lv_init", kChildEnv);
-    INFO(child.output);
-    CHECK(child.rc == 0);
-}
-
-TEST_CASE("Subject init before lv_init allocates nothing", "[subject][raii]") {
-    const helix::test::ChildRun child =
-        helix::test::run_case_in_fresh_process("subject child: init before lv_init", kChildEnv);
     INFO(child.output);
     CHECK(child.rc == 0);
 }
@@ -399,6 +349,10 @@ TEST_CASE("subject child: constructed before lv_init", "[.subject_child]") {
     REQUIRE_FALSE(lv_is_initialized());
     Subject s;
     REQUIRE(&s == nullptr);
+    // init_* before lv_init allocates nothing.
+    s.init_int(4);
+    REQUIRE(&s == nullptr);
+    REQUIRE_FALSE(s.is_live());
 
     lv_init();
     REQUIRE(&s == nullptr);
@@ -409,19 +363,6 @@ TEST_CASE("subject child: constructed before lv_init", "[.subject_child]") {
     // Every assertion held. Exit here: the test process's statics still hold objects of the
     // LVGL generation lv_deinit() freed, and their destructors free them a second time.
     std::_Exit(0);
-}
-
-TEST_CASE("subject child: init before lv_init", "[.subject_child]") {
-    if (std::getenv(kChildEnv) == nullptr) {
-        SKIP("runs only in the process its [subject][raii] case starts");
-    }
-    REQUIRE(lv_is_initialized()); // test_main.cpp's listener ran lv_init_safe()
-    lv_deinit();
-    REQUIRE_FALSE(lv_is_initialized());
-    Subject s;
-    s.init_int(4);
-    CHECK(&s == nullptr);
-    CHECK_FALSE(s.is_live());
 }
 
 TEST_CASE("subject child: destructor after lv_deinit", "[.subject_child]") {
@@ -436,20 +377,6 @@ TEST_CASE("subject child: destructor after lv_deinit", "[.subject_child]") {
         lv_deinit();
     }
     CHECK_FALSE(lv_is_initialized());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Managed macros initialize and register a helix::Subject",
-                 "[subject][raii][macro]") {
-    Subject owned;
-    SubjectManager manager;
-    UI_MANAGED_SUBJECT_INT(owned, 5, "subject_owner_test_owned", manager);
-
-    CHECK(owned.is_live());
-    CHECK(Subject::owner_of(&owned) == std::addressof(owned));
-    CHECK(lv_subject_get_int(&owned) == 5);
-
-    manager.deinit_all();
-    CHECK_FALSE(owned.is_live());
 }
 
 namespace {

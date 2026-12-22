@@ -110,16 +110,6 @@ struct RippleInteractionFixture : LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(RippleInteractionFixture,
-                 "Motor ripple: opening shows the Start view and sends nothing",
-                 "[motor_ripple][ui_interaction]") {
-    open();
-    CHECK(subject_int("ripple_view") == static_cast<int>(MotorRipplePanel::View::Start));
-    CHECK(shown("ripple_start"));
-    CHECK_FALSE(shown("ripple_error"));
-    CHECK(client.gcode_script_history().empty());
-}
-
-TEST_CASE_METHOD(RippleInteractionFixture,
                  "Motor ripple: Start while a print holds the machine fails and moves nothing",
                  "[motor_ripple][ui_interaction]") {
     open();

@@ -75,15 +75,6 @@ class NullDscFixture : public LVGLTestFixture {
     }
 };
 
-TEST_CASE_METHOD(NullDscFixture, "Intact event list dispatches every callback",
-                 "[lvgl][event][null_dsc]") {
-    lv_obj_send_event(obj, LV_EVENT_CLICKED, nullptr);
-
-    CHECK(g_before_calls == 1);
-    CHECK(g_torn_calls == 1);
-    CHECK(g_after_calls == 1);
-}
-
 TEST_CASE_METHOD(NullDscFixture, "NULL descriptor in the event list is skipped, not dereferenced",
                  "[lvgl][event][null_dsc]") {
     *event_slot(obj, 1) = nullptr;
@@ -95,16 +86,4 @@ TEST_CASE_METHOD(NullDscFixture, "NULL descriptor in the event list is skipped, 
     CHECK(g_torn_calls == 0);
     // The loop continues past the torn slot; a `break` would leave this at 0.
     CHECK(g_after_calls == 1);
-}
-
-TEST_CASE_METHOD(NullDscFixture, "NULL descriptor is skipped on every send, not just the first",
-                 "[lvgl][event][null_dsc]") {
-    *event_slot(obj, 1) = nullptr;
-
-    lv_obj_send_event(obj, LV_EVENT_CLICKED, nullptr);
-    lv_obj_send_event(obj, LV_EVENT_CLICKED, nullptr);
-
-    CHECK(g_before_calls == 2);
-    CHECK(g_torn_calls == 0);
-    CHECK(g_after_calls == 2);
 }

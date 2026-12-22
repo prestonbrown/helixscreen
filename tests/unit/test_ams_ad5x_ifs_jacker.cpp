@@ -96,99 +96,72 @@ class CapturingAd5xIfs : public helix::test::WiredBackend<AmsBackendAd5xIfs> {
 
 } // namespace
 
-TEST_CASE("AD5X IFS takes its lane count from zmod_color.color_limit",
+TEST_CASE("AD5X IFS takes its lane count from the firmware and groups it in fours",
           "[ams][ad5x_ifs][ifs_jacker][2039]") {
-    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-    REQUIRE(backend.get_system_info().total_slots == 4);
-
-    backend.fire_status(color_frame(8));
-
-    const auto info = backend.get_system_info();
-    REQUIRE(info.total_slots == 8);
-    // Lane 6 carries its own colour: the slots past the fourth are read, not
-    // just counted.
-    const auto* lane6 = info.get_slot_global(5);
-    REQUIRE(lane6 != nullptr);
-    CHECK(lane6->color_rgb == 0x445566u);
-    CHECK(lane6->material == "PLA");
+    struct Row {
+        const char* name;
+        json frame;
+        int slots;
+        std::vector<std::string> units;
+    };
+    const std::vector<std::string> one{"IFS"};
+    const std::vector<std::string> two{"IFS 1", "IFS 2"};
+    const Row rows[] = {
+        {"eight lanes from zmod_color", color_frame(8), 8, two},
+        {"twelve lanes", color_frame(12), 12, {"IFS 1", "IFS 2", "IFS 3"}},
+        {"eight lanes from zmod_ifs alone", ifs_frame(8, 0, {2, 6}), 8, two},
+        {"four lanes", color_frame(4), 4, one},
+        {"a frame that does not say", json{{"zmod_ifs", {{"Chan", 1}}}}, 4, one},
+        {"a limit below four is not a smaller IFS", color_frame(2), 4, one},
+        {"a limit past the 16-tool table",
+         json{{"zmod_color", {{"color_limit", 40}}}},
+         16,
+         {"IFS 1", "IFS 2", "IFS 3", "IFS 4"}},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
+        REQUIRE(backend.get_system_info().total_slots == 4);
+        backend.fire_status(row.frame);
+        const auto info = backend.get_system_info();
+        CHECK(info.total_slots == row.slots);
+        REQUIRE(info.units.size() == row.units.size());
+        for (size_t u = 0; u < row.units.size(); ++u) {
+            CHECK(info.units[u].name == row.units[u]);
+            CHECK(info.units[u].first_slot_global_index == static_cast<int>(u) * 4);
+        }
+    }
 }
 
-TEST_CASE("AD5X IFS takes its lane count from zmod_ifs alone",
+TEST_CASE("AD5X IFS reads each lane past the fourth, and drops them clean",
           "[ams][ad5x_ifs][ifs_jacker][2039]") {
     helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
 
     backend.fire_status(ifs_frame(8, 0, {2, 6}));
-
-    REQUIRE(backend.get_system_info().total_slots == 8);
-    const auto info = backend.get_system_info();
+    auto info = backend.get_system_info();
     CHECK(info.get_slot_global(5)->status == helix::SlotStatus::AVAILABLE);
     CHECK(info.get_slot_global(6)->status == helix::SlotStatus::EMPTY);
     CHECK(info.get_slot_global(1)->status == helix::SlotStatus::AVAILABLE);
-}
 
-TEST_CASE("AD5X IFS groups jacker lanes into IFS units of four",
-          "[ams][ad5x_ifs][ifs_jacker][2039]") {
-    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
+    backend.fire_status(color_frame(8));
+    info = backend.get_system_info();
+    CHECK(info.get_slot_global(5)->color_rgb == 0x445566u);
+    CHECK(info.get_slot_global(5)->material == "PLA");
 
-    SECTION("eight lanes: two units") {
-        backend.fire_status(color_frame(8));
-        const auto info = backend.get_system_info();
-        REQUIRE(info.units.size() == 2);
-        CHECK(info.units[0].name == "IFS 1");
-        CHECK(info.units[1].name == "IFS 2");
-        CHECK(info.units[0].slot_count == 4);
-        CHECK(info.units[1].slot_count == 4);
-        CHECK(info.units[1].first_slot_global_index == 4);
-    }
-    SECTION("twelve lanes: three units") {
-        backend.fire_status(color_frame(12));
-        const auto info = backend.get_system_info();
-        REQUIRE(info.units.size() == 3);
-        CHECK(info.units[2].first_slot_global_index == 8);
-        CHECK(info.total_slots == 12);
-    }
-    SECTION("back to four: one unit again, lane 1 keeps its colour") {
-        backend.fire_status(color_frame(8));
-        backend.fire_status(color_frame(4));
-        const auto info = backend.get_system_info();
-        REQUIRE(info.units.size() == 1);
-        CHECK(info.units[0].name == "IFS");
-        CHECK(info.total_slots == 4);
-        CHECK(info.get_slot_global(0)->color_rgb == 0xFF0000u);
+    backend.fire_status(color_frame(4));
+    info = backend.get_system_info();
+    REQUIRE(info.total_slots == 4);
+    CHECK(info.get_slot_global(0)->color_rgb == 0xFF0000u);
 
-        // Growing again, the dropped lanes start unobserved: no colour, no
-        // material, no presence carried over from before the shrink.
-        backend.fire_status(json{{"zmod_color", {{"color_limit", 8}}}});
-        const auto grown = backend.get_system_info();
-        const auto* lane6 = grown.get_slot_global(5);
-        REQUIRE(lane6 != nullptr);
-        CHECK(lane6->color_rgb != 0x445566u);
-        CHECK(lane6->material.empty());
-        CHECK(lane6->status == helix::SlotStatus::EMPTY);
-    }
-}
-
-TEST_CASE("AD5X IFS on a plain four-port IFS is unchanged", "[ams][ad5x_ifs][ifs_jacker][2039]") {
-    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-
-    SECTION("color_limit 4") {
-        backend.fire_status(color_frame(4));
-    }
-    SECTION("a frame that does not say") {
-        backend.fire_status(json{{"zmod_ifs", {{"Chan", 1}}}});
-    }
-    SECTION("a limit below four is not a smaller IFS") {
-        backend.fire_status(color_frame(2));
-    }
-    SECTION("a limit past the 16-tool table is clamped") {
-        backend.fire_status(json{{"zmod_color", {{"color_limit", 40}}}});
-        CHECK(backend.get_system_info().total_slots == 16);
-        return;
-    }
-    const auto info = backend.get_system_info();
-    CHECK(info.total_slots == 4);
-    REQUIRE(info.units.size() == 1);
-    CHECK(info.units[0].name == "IFS");
+    // Growing again, the dropped lanes start unobserved: no color, material or
+    // presence carried over from before the shrink.
+    backend.fire_status(json{{"zmod_color", {{"color_limit", 8}}}});
+    info = backend.get_system_info();
+    const auto* lane6 = info.get_slot_global(5);
+    REQUIRE(lane6 != nullptr);
+    CHECK(lane6->color_rgb != 0x445566u);
+    CHECK(lane6->material.empty());
+    CHECK(lane6->status == helix::SlotStatus::EMPTY);
 }
 
 TEST_CASE("AD5X IFS sends lane 5..8 commands with the port number",
@@ -215,6 +188,12 @@ TEST_CASE("AD5X IFS sends lane 5..8 commands with the port number",
                                                        "IFS_F11 PRUTOK=7 LEN=1000 SPEED=1200",
                                                        "IFS_F39 PRUTOK=7"});
     }
+    SECTION("a four-port IFS refuses lane 5") {
+        CapturingAd5xIfs four;
+        CHECK_FALSE(four.load_filament(4).success());
+        CHECK_FALSE(four.eject_lane(4).success());
+        CHECK(four.sent.empty());
+    }
     SECTION("tool change to a tool aimed at lane 5") {
         REQUIRE(backend.set_tool_mapping(2, 4).success());
         backend.sent.clear();
@@ -222,13 +201,6 @@ TEST_CASE("AD5X IFS sends lane 5..8 commands with the port number",
         CHECK(backend.sent == std::vector<std::string>{"A_CHANGE_FILAMENT CHANNEL=5"});
         CHECK(backend.get_system_info().tool_to_slot_map.at(2) == 4);
     }
-}
-
-TEST_CASE("AD5X IFS on a four-port IFS refuses lane 5", "[ams][ad5x_ifs][ifs_jacker][2039]") {
-    CapturingAd5xIfs backend;
-    CHECK_FALSE(backend.load_filament(4).success());
-    CHECK_FALSE(backend.eject_lane(4).success());
-    CHECK(backend.sent.empty());
 }
 
 TEST_CASE("AD5X IFS keeps the plugin's four-port tool table honest",

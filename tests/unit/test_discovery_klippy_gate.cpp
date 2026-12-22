@@ -29,6 +29,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <unordered_map>
@@ -61,8 +62,6 @@ class TestDiscoveryClient : public helix::testing::MockClientSubclass {
     }
 };
 
-// Tests
-
 TEST_CASE("Discovery proceeds only when Klippy is ready or shut down", "[discovery][klippy_gate]") {
     using KS = MoonrakerClientMock::KlippyState;
     const auto [state, proceeds, reason_word] = GENERATE(table<KS, bool, std::string>({
@@ -72,6 +71,8 @@ TEST_CASE("Discovery proceeds only when Klippy is ready or shut down", "[discove
         {KS::ERROR, false, "error"},
     }));
     LVGLTestFixture fixture;
+    get_printer_state().init_subjects(false);
+    get_printer_state().network_state().reset_klippy_state_freshness();
 
     helix::testing::ShutdownFirst<TestDiscoveryClient> client;
     client.set_klippy_state(state);
@@ -88,57 +89,16 @@ TEST_CASE("Discovery proceeds only when Klippy is ready or shut down", "[discove
     REQUIRE(completed == proceeds);
     REQUIRE(errored == !proceeds);
     REQUIRE(error_reason.find(reason_word) != std::string::npos);
-}
 
-TEST_CASE("Discovery onto a shut-down Klippy seeds the reason with the state",
-          "[discovery][klippy_gate]") {
-    LVGLTestFixture fixture;
-    get_printer_state().init_subjects(false);
-    get_printer_state().network_state().reset_klippy_state_freshness();
-
-    helix::testing::ShutdownFirst<TestDiscoveryClient> client;
-    client.set_klippy_state(MoonrakerClientMock::KlippyState::SHUTDOWN);
-
-    bool completed = false;
-    client.discover_printer_real([&completed]() { completed = true; }, [](const std::string&) {});
-    REQUIRE(completed);
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(static_cast<helix::KlippyState>(lv_subject_get_int(
-                get_printer_state().network_state().get_klippy_state_subject())) ==
-            helix::KlippyState::SHUTDOWN);
-    // The mock's printer.info reason for a shutdown.
-    REQUIRE(get_printer_state().network_state().get_klippy_fault_message() ==
-            "Printer has been shut down");
-}
-
-TEST_CASE("Discovery does not call printer.objects.list when Klippy not ready",
-          "[discovery][klippy_gate]") {
-    LVGLTestFixture fixture;
-
-    helix::testing::ShutdownFirst<TestDiscoveryClient> client;
-    client.set_klippy_state(MoonrakerClientMock::KlippyState::STARTUP);
-
-    // Track whether printer.objects.list was called by counting send_jsonrpc calls
-    // The mock handler dispatch already tracks this implicitly - if Klippy is STARTUP
-    // and the gate works, printer.objects.list should never be called.
-    // We verify this by checking that the error callback fires with a Klippy-related
-    // message (not a "Method not found" from printer.objects.list failing).
-    bool errored = false;
-    std::string error_reason;
-
-    client.discover_printer_real(
-        []() { FAIL("Discovery should not succeed when Klippy is in STARTUP"); },
-        [&errored, &error_reason](const std::string& reason) {
-            errored = true;
-            error_reason = reason;
-        });
-
-    REQUIRE(errored);
-    // The error should mention "Klippy not ready" (from the gate),
-    // NOT "Method not found" (from printer.objects.list failing)
-    REQUIRE(error_reason.find("Klippy not ready") != std::string::npos);
-    REQUIRE(error_reason.find("Method not found") == std::string::npos);
+    if (state == KS::SHUTDOWN) {
+        // The state and printer.info's reason are seeded without a webhooks frame.
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(static_cast<helix::KlippyState>(lv_subject_get_int(
+                  get_printer_state().network_state().get_klippy_state_subject())) ==
+              helix::KlippyState::SHUTDOWN);
+        CHECK(get_printer_state().network_state().get_klippy_fault_message() ==
+              "Printer has been shut down");
+    }
 }
 
 // Status claims settled before the hardware callback (OpenAMS)
@@ -520,18 +480,22 @@ TEST_CASE("Discovery completes when a step's reply carries a result it cannot re
     helix::moonraker_auth::set_credential({});
 }
 
-TEST_CASE("A Spoolman or timelapse status reply the screen cannot read leaves the flag off",
-          "[discovery][klippy_gate][1293]") {
+TEST_CASE("A Spoolman or timelapse status reply sets the flag only when the screen can read it",
+          "[discovery][klippy_gate][1293][timelapse]") {
     LVGLTestFixture fixture;
     get_printer_state().init_subjects(false);
 
     // The fourth reply is an object, but the flag each query reads is neither a
     // boolean nor a spelling of one.
-    const json odd_reply = GENERATE_COPY(values<json>({
-        json{{"result", "ok"}},
-        json{{"result", nullptr}},
-        json{{"result", json::array()}},
-        json{{"result", {{"spoolman_connected", json::object()}, {"enabled", json::array()}}}},
+    const auto [odd_reply, readable] = GENERATE(table<json, bool>({
+        {json{{"result", "ok"}}, false},
+        {json{{"result", nullptr}}, false},
+        {json{{"result", json::array()}}, false},
+        {json{{"result", {{"spoolman_connected", json::object()}, {"enabled", json::array()}}}},
+         false},
+        {json{
+             {"result", {{"spoolman_connected", true}, {"enabled", true}, {"mode", "layermacro"}}}},
+         true},
     }));
     const bool spoolman = GENERATE(true, false);
     CAPTURE(odd_reply.dump(), spoolman);
@@ -548,55 +512,35 @@ TEST_CASE("A Spoolman or timelapse status reply the screen cannot read leaves th
     REQUIRE(completed);
     REQUIRE_FALSE(client.held_success.empty());
 
-    // Both flags as an earlier discovery that could read its replies left them.
-    get_printer_state().capabilities_state().set_spoolman_available(true);
-    get_printer_state().set_timelapse_mode("layermacro");
+    // Each flag starts opposite to what the reply should leave.
+    get_printer_state().capabilities_state().set_spoolman_available(!readable);
+    get_printer_state().set_timelapse_mode(readable ? "" : "layermacro");
     get_printer_state().set_timelapse_plugin_enabled(true);
     helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(get_printer_state().is_spoolman_available());
-    REQUIRE(helix::TimelapseState::instance().layer_mode());
+    REQUIRE(get_printer_state().is_spoolman_available() == !readable);
+    REQUIRE(helix::TimelapseState::instance().layer_mode() == !readable);
 
+    client.holding = false;
     for (auto& cb : client.held_success) {
         cb(odd_reply);
     }
     helix::ui::UpdateQueue::instance().drain_until_empty();
 
     if (spoolman) {
-        CHECK_FALSE(get_printer_state().is_spoolman_available());
+        CHECK(get_printer_state().is_spoolman_available() == readable);
     } else {
+        // The No Timelapse Frames warning fires only in Layer mode.
+        CHECK(helix::TimelapseState::instance().layer_mode() == readable);
         const auto* timelapse =
             get_printer_state().profile_state().pre_print_option_set().find("timelapse");
-        const bool default_enabled = timelapse && timelapse->default_enabled;
         CHECK(timelapse != nullptr);
-        CHECK_FALSE(default_enabled);
-        CHECK_FALSE(helix::TimelapseState::instance().layer_mode());
+        if (!readable) {
+            CHECK_FALSE((timelapse && timelapse->default_enabled));
+        }
     }
 
     get_printer_state().capabilities_state().set_spoolman_available(false);
     get_printer_state().set_timelapse_plugin_enabled(false);
-    helix::TimelapseState::instance().set_mode("");
-}
-
-TEST_CASE("Discovery records the timelapse plugin's recording mode",
-          "[discovery][klippy_gate][timelapse]") {
-    LVGLTestFixture fixture;
-    get_printer_state().init_subjects(false);
-    // The No Timelapse Frames warning fires only in Layer mode, which this sets.
-    helix::TimelapseState::instance().set_mode("");
-    REQUIRE_FALSE(helix::TimelapseState::instance().layer_mode());
-
-    const json reply{{"result", {{"enabled", true}, {"mode", "layermacro"}}}};
-    helix::testing::ShutdownFirst<HeldStepClient> client(HeldStep{
-        "timelapse settings", "machine.timelapse.get_settings", 0, false, false, false, reply});
-    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
-    client.discover_printer_real([]() {}, [](const std::string&) {});
-    REQUIRE_FALSE(client.held_success.empty());
-    client.holding = false;
-    for (auto& cb : client.held_success) {
-        cb(reply);
-    }
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(helix::TimelapseState::instance().layer_mode());
     helix::TimelapseState::instance().set_mode("");
 }
 
@@ -646,7 +590,7 @@ TEST_CASE("The last MCU reply publishes what the fan-out gathered, whichever way
     CHECK(hardware.mcu_versions().size() == gathered.size());
 }
 
-// Sensor toggle command resolved from configfile.settings
+// Settings discovery reads from the printer
 
 namespace {
 
@@ -681,161 +625,131 @@ class ConfigfileSettingsClient : public TestDiscoveryClient {
     json extra_settings = json::object();
 };
 
-std::string discovered_toggle_command(ConfigfileSettingsClient& client) {
-    std::string command;
-    bool completed = false;
-    client.set_on_discovery_complete(
-        [&command](const helix::PrinterDiscovery& hw, const json& /*initial_status*/, uint64_t) {
-            command = hw.sensor_toggle_command();
-        });
-    client.discover_printer_real([&completed]() { completed = true; },
-                                 [](const std::string& reason) { FAIL(reason); });
-    REQUIRE(completed);
-    return command;
-}
-
 } // namespace
 
-TEST_CASE("Discovery resolves the sensor toggle command from configfile.settings",
-          "[discovery][klippy_gate][filament]") {
+TEST_CASE("Discovery reads the printer's settings from its config and server.info",
+          "[discovery][klippy_gate][filament][start_macro][configured_tool_numbers]"
+          "[plugin_fitcheck][2033]") {
     LVGLTestFixture fixture;
-    helix::testing::ShutdownFirst<ConfigfileSettingsClient> client(
-        MoonrakerClientMock::PrinterType::VORON_24);
-    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
+    struct Row {
+        const char* name;
+        json settings;    // merged into configfile.settings
+        json server_info; // merged into server.info
+        void (*check)(const helix::PrinterDiscovery&);
+    };
+    const Row rows[] = {
+        {"a stock printer", json::object(), json::object(),
+         [](const helix::PrinterDiscovery& hw) {
+             CHECK(hw.sensor_toggle_command() == "SET_FILAMENT_SENSOR");
+             // A stock virtual_sdcard streams the file from its first line.
+             CHECK_FALSE(hw.firmware_runs_start_macro_before_file());
+             CHECK_FALSE(hw.server_takes_print_start_tools());
+             // Unset limits read as "config unread", which judges no file at all.
+             REQUIRE(hw.fit_machine().has_value());
+             CHECK_FALSE(hw.fit_machine()->kinematics.empty());
+             CHECK(hw.fit_machine()->axis_max[0].value_or(0.0) > 0.0);
+         }},
+        {"a SET_FILAMENT_SENSOR wrapper names the renamed builtin",
+         {{"gcode_macro set_filament_sensor", {{"rename_existing", "_SET_FILAMENT_SENSOR"}}}},
+         json::object(),
+         [](const helix::PrinterDiscovery& hw) {
+             CHECK(hw.sensor_toggle_command() == "_SET_FILAMENT_SENSOR");
+         }},
+        {"OpenCreator runs C5_PRINT_START before the file",
+         {{"virtual_sdcard", {{"auto_creator5_start", true}}}},
+         json::object(),
+         [](const helix::PrinterDiscovery& hw) {
+             CHECK(hw.firmware_runs_start_macro_before_file());
+         }},
+        {"configured tool numbers",
+         {{"tool t0", {{"tool_number", 0}}}, {"tool t2", {{"tool_number", 5}}}},
+         json::object(),
+         [](const helix::PrinterDiscovery& hw) {
+             const std::unordered_map<std::string, int> expected{{"t0", 0}, {"t2", 5}};
+             CHECK(hw.configured_tool_numbers() == expected);
+         }},
+        {"server.info advertises print_start_tools",
+         json::object(),
+         {{"zmod", {{"features", nlohmann::json::array({"print_start_tools"})}}}},
+         [](const helix::PrinterDiscovery& hw) { CHECK(hw.server_takes_print_start_tools()); }},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        helix::testing::ShutdownFirst<ConfigfileSettingsClient> client(
+            MoonrakerClientMock::PrinterType::VORON_24);
+        client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
+        client.extra_settings = row.settings;
+        client.set_mock_server_info_extra(row.server_info);
+        REQUIRE_FALSE(client.hardware().fit_machine().has_value());
 
-    SECTION("a SET_FILAMENT_SENSOR wrapper names the renamed builtin") {
-        client.extra_settings = json{
-            {"gcode_macro set_filament_sensor", {{"rename_existing", "_SET_FILAMENT_SENSOR"}}}};
-        CHECK(discovered_toggle_command(client) == "_SET_FILAMENT_SENSOR");
-    }
-
-    SECTION("no wrapper keeps the builtin") {
-        CHECK(discovered_toggle_command(client) == "SET_FILAMENT_SENSOR");
-    }
-}
-
-TEST_CASE("Discovery reads whether the firmware starts the print before the file",
-          "[discovery][klippy_gate][start_macro]") {
-    LVGLTestFixture fixture;
-    helix::testing::ShutdownFirst<ConfigfileSettingsClient> client(
-        MoonrakerClientMock::PrinterType::VORON_24);
-    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
-
-    auto discover = [&client]() {
+        // The backends are created at this callback, so server.info must be read by then.
+        std::optional<bool> takes_tools_at_callback;
+        client.set_on_hardware_discovered([&](const helix::PrinterDiscovery& hw) {
+            takes_tools_at_callback = hw.server_takes_print_start_tools();
+        });
         bool completed = false;
         client.discover_printer_real([&completed]() { completed = true; },
                                      [](const std::string& reason) { FAIL(reason); });
+        helix::ui::UpdateQueue::instance().drain();
         REQUIRE(completed);
-        return client.hardware().firmware_runs_start_macro_before_file();
-    };
 
-    SECTION("OpenCreator's virtual_sdcard runs C5_PRINT_START before the file") {
-        client.extra_settings = json{{"virtual_sdcard", {{"auto_creator5_start", true}}}};
-        CHECK(discover());
+        const helix::PrinterDiscovery hw = client.hardware();
+        CHECK(takes_tools_at_callback == hw.server_takes_print_start_tools());
+        row.check(hw);
     }
-
-    SECTION("a stock virtual_sdcard streams the file from its first line") {
-        CHECK_FALSE(discover());
-    }
-}
-
-TEST_CASE("Discovery records each tool's configured tool_number from configfile.settings",
-          "[discovery][klippy_gate][configured_tool_numbers]") {
-    LVGLTestFixture fixture;
-    helix::testing::ShutdownFirst<ConfigfileSettingsClient> client(
-        MoonrakerClientMock::PrinterType::VORON_24);
-    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
-    client.extra_settings =
-        json{{"tool t0", {{"tool_number", 0}}}, {"tool t2", {{"tool_number", 5}}}};
-
-    bool completed = false;
-    client.discover_printer_real([&completed]() { completed = true; },
-                                 [](const std::string& reason) { FAIL(reason); });
-    REQUIRE(completed);
-
-    const std::unordered_map<std::string, int> expected{{"t0", 0}, {"t2", 5}};
-    CHECK(client.hardware().configured_tool_numbers() == expected);
 }
 
 TEST_CASE("A Centauri Carbon's Bed Screws runs the wrapped builtin, or stock without a wrapper",
           "[discovery][klippy_gate][screws_tilt]") {
     LVGLTestFixture fixture;
-    helix::testing::ShutdownFirst<ConfigfileSettingsClient> client(
-        MoonrakerClientMock::PrinterType::VORON_24);
-    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
-    helix::PrinterState state;
-    state.init_subjects(false);
-    state.set_klippy_state_sync(helix::KlippyState::READY);
-    MoonrakerAPI api(client, state);
-
-    // Every line sent for one Bed Screws press; the mock records a script line by line.
-    auto run_bed_screws = [&]() {
-        bool completed = false;
-        client.discover_printer_real([&completed]() { completed = true; },
-                                     [](const std::string& reason) { FAIL(reason); });
-        REQUIRE(completed);
-        StandardMacros::instance().init(client.hardware(), "Elegoo Centauri Carbon");
-        client.clear_gcode_script_history();
-        api.advanced().calculate_screws_tilt([](const std::vector<ScrewTiltResult>&) {},
-                                             [](const MoonrakerError&) {});
-        StandardMacros::instance().reset();
-        return client.gcode_script_history();
+    const json wrapper = {
+        {"gcode_macro screws_tilt_calculate", {{"rename_existing", "SCREWS_TILT_CALCULATE_BASE"}}}};
+    // COSMOS's wrapper is bypassed: tare, its builtin, park.
+    const std::vector<std::string> bypass = {"LOAD_CELL_CALIBRATE TARE=TRUE SAVE=TRUE",
+                                             "SCREWS_TILT_CALCULATE_BASE", "G90",
+                                             "G1 X128 Y220 Z20 F6000"};
+    struct Row {
+        const char* name;
+        json settings;
+        bool quick_action;             // the slot's button instead of the panel's call
+        std::vector<std::string> sent; // the mock records a script line by line
     };
+    const Row rows[] = {
+        {"wrapper", wrapper, false, bypass},
+        {"no wrapper", json::object(), false, {"SCREWS_TILT_CALCULATE"}},
+        {"wrapper, quick action", wrapper, true, bypass},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        helix::testing::ShutdownFirst<ConfigfileSettingsClient> client(
+            MoonrakerClientMock::PrinterType::VORON_24);
+        client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
+        client.extra_settings = row.settings;
+        helix::PrinterState state;
+        state.init_subjects(false);
+        state.set_klippy_state_sync(helix::KlippyState::READY);
+        MoonrakerAPI api(client, state);
 
-    SECTION("COSMOS's wrapper is bypassed: tare, its builtin, park") {
-        client.extra_settings = json{{"gcode_macro screws_tilt_calculate",
-                                      {{"rename_existing", "SCREWS_TILT_CALCULATE_BASE"}}}};
-        CHECK(run_bed_screws() ==
-              std::vector<std::string>{"LOAD_CELL_CALIBRATE TARE=TRUE SAVE=TRUE",
-                                       "SCREWS_TILT_CALCULATE_BASE", "G90",
-                                       "G1 X128 Y220 Z20 F6000"});
-    }
-
-    SECTION("without the wrapper the stock command runs") {
-        CHECK(run_bed_screws() == std::vector<std::string>{"SCREWS_TILT_CALCULATE"});
-    }
-
-    SECTION("a quick-action button for the slot sends the same sequence") {
-        client.extra_settings = json{{"gcode_macro screws_tilt_calculate",
-                                      {{"rename_existing", "SCREWS_TILT_CALCULATE_BASE"}}}};
         bool completed = false;
         client.discover_printer_real([&completed]() { completed = true; },
                                      [](const std::string& reason) { FAIL(reason); });
         REQUIRE(completed);
-        helix::writable_hardware(api) = client.hardware();
-        StandardMacros::instance().init(api.hardware(), "Elegoo Centauri Carbon");
+        if (row.quick_action) {
+            helix::writable_hardware(api) = client.hardware();
+        }
+        StandardMacros::instance().init(row.quick_action ? api.hardware() : client.hardware(),
+                                        "Elegoo Centauri Carbon");
         client.clear_gcode_script_history();
-
-        const bool sent = StandardMacros::instance().execute(StandardMacroSlot::ScrewsTilt, &api,
-                                                             nullptr, nullptr);
+        if (row.quick_action) {
+            CHECK(StandardMacros::instance().execute(StandardMacroSlot::ScrewsTilt, &api, nullptr,
+                                                     nullptr));
+        } else {
+            api.advanced().calculate_screws_tilt([](const std::vector<ScrewTiltResult>&) {},
+                                                 [](const MoonrakerError&) {});
+        }
         StandardMacros::instance().reset();
-        REQUIRE(sent);
-        CHECK(client.gcode_script_history() ==
-              std::vector<std::string>{"LOAD_CELL_CALIBRATE TARE=TRUE SAVE=TRUE",
-                                       "SCREWS_TILT_CALCULATE_BASE", "G90",
-                                       "G1 X128 Y220 Z20 F6000"});
+        CHECK(client.gcode_script_history() == row.sent);
     }
-}
-
-TEST_CASE("Discovery reads the printer's fit-check limits from its config",
-          "[discovery][plugin_fitcheck]") {
-    LVGLTestFixture fixture;
-
-    helix::testing::ShutdownFirst<TestDiscoveryClient> client;
-    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
-    REQUIRE_FALSE(client.hardware().fit_machine().has_value());
-
-    bool completed = false;
-    client.discover_printer_real([&completed]() { completed = true; }, [](const std::string&) {});
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(completed);
-
-    // Unset limits read as "config unread", which judges no file at all.
-    const helix::PrinterDiscovery hw = client.hardware();
-    const auto& machine = hw.fit_machine();
-    REQUIRE(machine.has_value());
-    CHECK_FALSE(machine->kinematics.empty());
-    CHECK(machine->axis_max[0].value_or(0.0) > 0.0);
 }
 
 TEST_CASE("Discovery stops at a refused login and reports it once", "[discovery][api-key]") {
@@ -883,32 +797,4 @@ TEST_CASE("A login fixed on the Moonraker side clears the refusal on the next id
     CHECK(completed);
     CHECK_FALSE(helix::moonraker_auth::unauthorized());
     helix::moonraker_auth::set_credential({});
-}
-
-TEST_CASE("Discovery reads server.info's print_start_tools before the backends are created",
-          "[discovery][klippy_gate][2033]") {
-    LVGLTestFixture fixture;
-
-    for (const bool advertised : {true, false}) {
-        CAPTURE(advertised);
-        helix::testing::ShutdownFirst<TestDiscoveryClient> client;
-        client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
-        if (advertised) {
-            client.set_mock_server_info_extra(
-                {{"zmod", {{"features", nlohmann::json::array({"print_start_tools"})}}}});
-        }
-
-        bool seen_at_hardware_discovered = !advertised;
-        client.set_on_hardware_discovered([&](const helix::PrinterDiscovery& hw) {
-            seen_at_hardware_discovered = hw.server_takes_print_start_tools();
-        });
-
-        bool completed = false;
-        client.discover_printer_real([&completed]() { completed = true; },
-                                     [](const std::string&) {});
-
-        REQUIRE(completed);
-        CHECK(seen_at_hardware_discovered == advertised);
-        CHECK(client.hardware().server_takes_print_start_tools() == advertised);
-    }
 }

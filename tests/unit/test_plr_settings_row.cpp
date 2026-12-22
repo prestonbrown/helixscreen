@@ -1,18 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_plr_settings_row.cpp
- * @brief The Printing settings page's power-loss recovery switch
- *
- * Run with: ./build/bin/helix-tests "[plr][settings]"
- *
- * The row is a plugin_feature_toggle_row: a working switch while the plugin's
- * `plr` feature can run, greyed with an Install or update prompt when the
- * plugin is missing or too old, and hidden on a printer the plugin cannot
- * recover. Flipping it writes the user's choice where the plugin reads it.
- */
-
 #include "ui_modal.h"
 #include "ui_panel_settings.h"
 #include "ui_settings_printing.h"
@@ -139,39 +127,49 @@ TEST_CASE_METHOD(PlrSettingsRowFixture, "PLR settings row follows the plugin's p
     REQUIRE(needs_plugin != nullptr);
     REQUIRE(install != nullptr);
     REQUIRE(needs_update != nullptr);
+    lv_obj_t* toggle = lv_obj_find_by_name(switch_row, "toggle");
+    REQUIRE(toggle != nullptr);
+    auto& plugin = get_printer_state().plugin_status_state();
 
-    SECTION("hidden until the plugin probe answers") {
-        CHECK_FALSE(visible(row));
-    }
-    SECTION("no plugin: greyed, with Install") {
-        get_printer_state().plugin_status_state().set_installed(false);
-        process_lvgl(5);
-        CHECK(visible(row));
-        CHECK_FALSE(visible(switch_row));
-        CHECK(visible(needs_plugin));
-        CHECK(visible(install));
-        CHECK_FALSE(visible(needs_update));
-    }
-    SECTION("a plugin that reports no plr feature: greyed, asking for an update") {
-        auto& plugin = get_printer_state().plugin_status_state();
-        plugin.set_installed(true);
-        plugin.set_features({});
-        process_lvgl(5);
-        CHECK(visible(needs_plugin));
-        CHECK(visible(needs_update));
-        CHECK_FALSE(visible(install));
-        CHECK_FALSE(visible(switch_row));
-    }
-    SECTION("a printer the plugin cannot recover: hidden") {
-        set_plr_feature(false, false);
-        process_lvgl(5);
-        CHECK_FALSE(visible(row));
-    }
-    SECTION("the feature can run: a working switch") {
-        set_plr_feature(true, false);
+    CHECK_FALSE(visible(row)); // until the plugin probe answers
+
+    plugin.set_installed(false);
+    process_lvgl(5);
+    CHECK(visible(row));
+    CHECK_FALSE(visible(switch_row));
+    CHECK(visible(needs_plugin));
+    CHECK(visible(install));
+    CHECK_FALSE(visible(needs_update));
+
+    plugin.set_installed(true); // a plugin that reports no plr feature
+    plugin.set_features({});
+    process_lvgl(5);
+    CHECK(visible(needs_plugin));
+    CHECK(visible(needs_update));
+    CHECK_FALSE(visible(install));
+    CHECK_FALSE(visible(switch_row));
+
+    set_plr_feature(false, false); // a printer the plugin cannot recover
+    process_lvgl(5);
+    CHECK_FALSE(visible(row));
+
+    // The switch follows `saving`; `enabled` stands in for a plugin that reports none.
+    struct Row {
+        bool enabled;
+        std::optional<bool> saving;
+        bool checked;
+    };
+    const Row rows[] = {{false, std::nullopt, false},
+                        {true, false, false}, // a held snapshot keeps the feature enabled
+                        {true, true, true},
+                        {true, std::nullopt, true}};
+    for (const auto& r : rows) {
+        CAPTURE(r.enabled, r.saving.has_value(), r.checked);
+        set_plr_feature(true, r.enabled, r.saving);
         process_lvgl(5);
         CHECK(visible(switch_row));
         CHECK_FALSE(visible(needs_plugin));
+        CHECK(lv_obj_has_state(toggle, LV_STATE_CHECKED) == r.checked);
     }
 }
 
@@ -184,44 +182,14 @@ TEST_CASE_METHOD(PlrSettingsRowFixture, "PLR settings switch writes the user's c
     lv_obj_t* toggle =
         lv_obj_find_by_name(lv_obj_find_by_name(row, "plugin_feature_row_plr"), "toggle");
     REQUIRE(toggle != nullptr);
-    CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
 
-    lv_obj_add_state(toggle, LV_STATE_CHECKED);
-    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrUserKey) ==
-          helix::plr_user_json(true));
-
-    lv_obj_remove_state(toggle, LV_STATE_CHECKED);
-    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrUserKey) ==
-          helix::plr_user_json(false));
-}
-
-TEST_CASE_METHOD(PlrSettingsRowFixture, "PLR settings switch follows saving, not enabled",
-                 "[plr][settings]") {
-    lv_obj_t* row = find("row_power_loss_recovery");
-    REQUIRE(row != nullptr);
-    lv_obj_t* toggle =
-        lv_obj_find_by_name(lv_obj_find_by_name(row, "plugin_feature_row_plr"), "toggle");
-    REQUIRE(toggle != nullptr);
-
-    SECTION("saving off while a snapshot keeps the feature enabled") {
-        set_plr_feature(true, true, false);
-        process_lvgl(5);
-        CHECK(visible(toggle));
-        CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
-    }
-    SECTION("saving on") {
-        set_plr_feature(true, true, true);
-        process_lvgl(5);
-        CHECK(lv_obj_has_state(toggle, LV_STATE_CHECKED));
-    }
-    SECTION("a plugin without saving: enabled stands in") {
-        set_plr_feature(true, true);
-        process_lvgl(5);
-        CHECK(lv_obj_has_state(toggle, LV_STATE_CHECKED));
+    for (bool on : {true, false}) {
+        CAPTURE(on);
+        lv_obj_set_state(toggle, LV_STATE_CHECKED, on);
+        lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrUserKey) ==
+              helix::plr_user_json(on));
     }
 }
 
@@ -233,52 +201,33 @@ TEST_CASE_METHOD(PlrSettingsRowFixture, "the mesh-include row follows the featur
     REQUIRE(remove != nullptr);
     auto& plugin = get_printer_state().plugin_status_state();
 
-    SECTION("hidden until the plugin's plr feature answers") {
-        CHECK_FALSE(visible(add));
-        CHECK_FALSE(visible(remove));
-    }
-    SECTION("the feature present but no answer yet shows neither row") {
-        set_plr_feature(true, false);
-        plugin.set_plr_mesh_include(std::nullopt);
+    CHECK_FALSE(visible(add));
+    CHECK_FALSE(visible(remove));
+
+    set_plr_feature(true, false);
+    // The feature turning present asks for the include; let that answer land first.
+    process_lvgl(5);
+    helix::ui::UpdateQueue::instance().drain();
+    for (bool included : {false, true}) {
+        CAPTURE(included);
+        plugin.set_plr_mesh_include(included);
         process_lvgl(5);
-        CHECK_FALSE(visible(add));
-        CHECK_FALSE(visible(remove));
+        CHECK(visible(add) == !included);
+        CHECK(visible(remove) == included);
+        CHECK(std::strcmp(lv_label_get_text(lv_obj_find_by_name(included ? remove : add, "value")),
+                          included ? "Added" : "Not added") == 0);
     }
-    SECTION("the include missing: the add row, marked Not added") {
-        set_plr_feature(true, false);
-        plugin.set_plr_mesh_include(false);
-        process_lvgl(5);
-        CHECK(visible(add));
-        CHECK_FALSE(visible(remove));
-        CHECK(std::strcmp(lv_label_get_text(lv_obj_find_by_name(add, "value")), "Not added") == 0);
-    }
-    SECTION("the include there: the remove row, marked Added") {
-        set_plr_feature(true, false);
-        plugin.set_plr_mesh_include(true);
-        process_lvgl(5);
-        CHECK_FALSE(visible(add));
-        CHECK(visible(remove));
-        CHECK(std::strcmp(lv_label_get_text(lv_obj_find_by_name(remove, "value")), "Added") == 0);
-    }
-    SECTION("a stale answer landing after the feature went absent shows nothing") {
-        // The reply guard checks at send time, so a reply can outlive the
-        // feature: the container's feature gate is what hides the row then.
-        set_plr_feature(true, false);
-        set_plr_feature(false, false);
-        plugin.set_plr_mesh_include(true);
-        process_lvgl(5);
-        CHECK_FALSE(visible(add));
-        CHECK_FALSE(visible(remove));
-    }
-    SECTION("a printer the plugin cannot recover: hidden, and the answer resets") {
-        set_plr_feature(true, false);
-        plugin.set_plr_mesh_include(true);
-        set_plr_feature(false, false);
-        process_lvgl(5);
-        CHECK_FALSE(visible(add));
-        CHECK_FALSE(visible(remove));
-        CHECK(lv_subject_get_int(plugin.get_plr_mesh_include_subject()) == -1);
-    }
+
+    // The feature going away hides the row and resets the answer; a reply already in flight
+    // then lands on a hidden row.
+    set_plr_feature(false, false);
+    process_lvgl(5);
+    CHECK_FALSE(visible(remove));
+    CHECK(lv_subject_get_int(plugin.get_plr_mesh_include_subject()) == -1);
+    plugin.set_plr_mesh_include(true);
+    process_lvgl(5);
+    CHECK_FALSE(visible(add));
+    CHECK_FALSE(visible(remove));
 }
 
 TEST_CASE_METHOD(PlrSettingsRowFixture, "opening the page asks the plugin for the include",
@@ -297,6 +246,19 @@ TEST_CASE_METHOD(PlrSettingsRowFixture, "opening the page asks the plugin for th
         helix::settings::get_printing_settings_overlay().on_activate();
         helix::ui::UpdateQueue::instance().drain();
         CHECK(lv_subject_get_int(plugin.get_plr_mesh_include_subject()) == -1);
+    }
+    SECTION("the feature arriving asks, and a stale late answer is asked again") {
+        set_plr_feature(true, false);
+        process_lvgl(5);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(lv_subject_get_int(plugin.get_plr_mesh_include_subject()) == 0);
+
+        set_plr_feature(false, false);
+        plugin.set_plr_mesh_include(true); // a reply already in flight lands
+        set_plr_feature(true, false);
+        process_lvgl(5);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(lv_subject_get_int(plugin.get_plr_mesh_include_subject()) == 0);
     }
 }
 
@@ -348,29 +310,6 @@ TEST_CASE_METHOD(PlrSettingsRowFixture, "the mesh-include row changes printer.cf
         CHECK(lv_subject_get_int(plugin.get_plr_mesh_include_subject()) == 0);
         process_lvgl(5);
         CHECK(visible(find("row_plr_mesh_include_add")));
-    }
-}
-
-TEST_CASE_METHOD(PlrSettingsRowFixture, "the plr feature turning present re-asks for the include",
-                 "[plr][settings]") {
-    auto& plugin = get_printer_state().plugin_status_state();
-
-    // The overlay (and its feature observer) exists while the feature is
-    // absent; the feature arriving afterwards still refreshes the row.
-    set_plr_feature(true, false);
-    process_lvgl(5);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(plugin.get_plr_mesh_include_subject()) == 0);
-    process_lvgl(5);
-    CHECK(visible(find("row_plr_mesh_include_add")));
-
-    SECTION("a stale answer left by a late reply is replaced on the return") {
-        set_plr_feature(false, false);     // absent: the answer resets
-        plugin.set_plr_mesh_include(true); // a reply already in flight lands
-        set_plr_feature(true, false);      // the feature returns: re-ask
-        process_lvgl(5);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(lv_subject_get_int(plugin.get_plr_mesh_include_subject()) == 0);
     }
 }
 

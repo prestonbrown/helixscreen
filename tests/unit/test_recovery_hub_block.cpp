@@ -178,65 +178,50 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Hub block: the dialog holds the load until 
                  "[hub_blocked][modal]") {
     HubScope scope;
     helix::ui::RecoveryModalPresenter presenter(api());
-    presenter.present(hub_blocked_event());
-    process_lvgl(20);
-    REQUIRE(presenter.is_visible());
+    helix::ErrorEvent event = hub_blocked_event();
+    auto present = [&] {
+        presenter.present(event);
+        process_lvgl(20);
+        REQUIRE(presenter.is_visible());
+    };
 
-    // The hub is read for the lane that could not load.
-    CHECK(scope.backend->read_lane == 2);
-    CHECK(shown("hub_lane_card"));
-    CHECK(shown("hub_jog_row"));
-    CHECK(shown("hub_state_filament"));
-    CHECK_FALSE(shown("hub_state_clear"));
-    CHECK(disabled("btn_primary"));
+    SECTION("in a paused print") {
+        present();
+        // The hub is read for the lane that could not load.
+        CHECK(scope.backend->read_lane == 2);
+        CHECK(shown("hub_lane_card"));
+        CHECK(shown("hub_jog_row"));
+        CHECK(shown("hub_state_filament"));
+        CHECK_FALSE(shown("hub_state_clear"));
+        CHECK(disabled("btn_primary"));
 
-    scope.backend->hub = false;
-    refresh_ams();
-    process_lvgl(20);
-    CHECK_FALSE(disabled("btn_primary"));
-    CHECK(shown("hub_state_clear"));
-    CHECK(shown("dialog_message_hub_clear"));
-    CHECK_FALSE(shown("dialog_message"));
+        scope.backend->hub = false;
+        refresh_ams();
+        process_lvgl(20);
+        CHECK_FALSE(disabled("btn_primary"));
+        CHECK(shown("hub_state_clear"));
+        CHECK(shown("dialog_message_hub_clear"));
+        CHECK_FALSE(shown("dialog_message"));
 
-    // A hub that stops reading at all holds the load again.
-    scope.backend->hub = std::nullopt;
-    refresh_ams();
-    process_lvgl(20);
-    CHECK(disabled("btn_primary"));
-
-    presenter.dismiss();
-    process_lvgl(20);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Hub block: the hold is on the load, not on the primary slot",
-                 "[hub_blocked][modal]") {
-    HubScope scope;
-    helix::ui::RecoveryModalPresenter presenter(api());
-    // The set without the load (it left when the print stopped being paused):
-    // Eject moves into the primary slot and must stay live.
-    helix::ErrorEvent e = hub_blocked_event();
-    e.recovery_actions.erase(e.recovery_actions.begin());
-    presenter.present(e);
-    process_lvgl(20);
-    REQUIRE(presenter.is_visible());
-
-    CHECK(shown("hub_lane_card"));
-    CHECK_FALSE(disabled("btn_primary"));
-
-    presenter.dismiss();
-    process_lvgl(20);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Hub block: outside a paused print the fault has no jog",
-                 "[hub_blocked][modal]") {
-    HubScope scope;
-    set_paused(false);
-    helix::ui::RecoveryModalPresenter presenter(api());
-    presenter.present(hub_blocked_event());
-    process_lvgl(20);
-    REQUIRE(presenter.is_visible());
-
-    CHECK_FALSE(shown("hub_lane_card"));
+        // A hub that stops reading at all holds the load again.
+        scope.backend->hub = std::nullopt;
+        refresh_ams();
+        process_lvgl(20);
+        CHECK(disabled("btn_primary"));
+    }
+    SECTION("the hold is on the load, not on the primary slot") {
+        // The set without the load (it left when the print stopped being paused):
+        // Eject moves into the primary slot and must stay live.
+        event.recovery_actions.erase(event.recovery_actions.begin());
+        present();
+        CHECK(shown("hub_lane_card"));
+        CHECK_FALSE(disabled("btn_primary"));
+    }
+    SECTION("outside a paused print the fault has no jog") {
+        set_paused(false);
+        present();
+        CHECK_FALSE(shown("hub_lane_card"));
+    }
 
     presenter.dismiss();
     process_lvgl(20);
@@ -345,21 +330,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(presenter.is_visible());
 
     SECTION("the load finishes: Resume is offered") {
-        // Still loading: nothing new.
+        // Still loading, and the same fault without a new episode keeps the watch.
         refresh_ams();
-        process_lvgl(20);
-        lv_obj_t* before = Modal::get_top();
-        scope.backend->loaded_lane = 2;
-        refresh_ams();
-        process_lvgl(20);
-        lv_obj_t* resume = Modal::get_top();
-        REQUIRE(resume != nullptr);
-        CHECK(resume != before);
-        CHECK_FALSE(presenter.is_visible());
-        Modal::hide(resume);
-    }
-
-    SECTION("the same fault coming round without a new episode keeps the watch") {
         presenter.present(hub_blocked_event());
         process_lvgl(20);
         CHECK_FALSE(presenter.is_visible());
@@ -370,6 +342,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         lv_obj_t* resume = Modal::get_top();
         REQUIRE(resume != nullptr);
         CHECK(resume != before);
+        CHECK_FALSE(presenter.is_visible());
         Modal::hide(resume);
     }
 

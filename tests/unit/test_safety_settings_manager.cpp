@@ -11,201 +11,105 @@
 
 using namespace helix;
 
-// SafetySettingsManager Tests
-
 TEST_CASE_METHOD(LVGLTestFixture, "SafetySettingsManager default values after init",
                  "[safety_settings]") {
-    // ERASE the sections rather than pre-seed them. Writing every key with the
-    // value the SECTIONs then assert would make init_subjects() read those
-    // literals straight back, so the compiled-in fallbacks in
-    // src/settings/safety_settings_manager.cpp would never run and flipping any
-    // of them would leave the test green. Erasing is also
-    // what makes the test independent of the set/get cases below, which persist
-    // into the same Config singleton.
+    // ERASE the sections rather than pre-seed them: a seeded key is read straight back and
+    // the compiled-in fallbacks never run. Erasing also keeps this independent of the
+    // set/get case, which persists into the same Config singleton.
     auto& config_data = ConfigTestAccess::data(*Config::get_instance());
     config_data.erase("safety");
     config_data.erase("notifications");
-    REQUIRE_FALSE(config_data.contains("safety"));
-    REQUIRE_FALSE(config_data.contains("notifications"));
 
-    SafetySettingsManager::instance().deinit_subjects();
-    SafetySettingsManager::instance().init_subjects();
+    auto& m = SafetySettingsManager::instance();
+    m.deinit_subjects();
+    m.init_subjects();
 
-    SECTION("estop_require_confirmation defaults to true") {
-        REQUIRE(SafetySettingsManager::instance().get_estop_require_confirmation() == true);
-    }
+    CHECK(m.get_estop_require_confirmation());
+    CHECK_FALSE(m.get_cancel_escalation_enabled());
+    CHECK(m.get_cancel_escalation_timeout_seconds() == 30);
+    CHECK(m.get_macro_require_confirmation());
+    // Bypassing min_extrude_temp is opt-in, for macros that heat the nozzle (#978).
+    CHECK_FALSE(m.get_allow_cold_extrude());
+    CHECK(m.get_tool_change_require_confirmation());
+    CHECK(m.get_motors_off_require_confirmation());
+    CHECK(m.get_power_require_confirmation());
+    CHECK(m.get_power_target() == PowerTarget::Ask);
+    // "All": the gate suppresses nothing out of the box (#1213).
+    CHECK(m.get_min_toast_severity() == 0);
+    CHECK(helix::ui::notifications::get_min_toast_severity_cache() == 0);
 
-    SECTION("cancel_escalation_enabled defaults to false") {
-        REQUIRE(SafetySettingsManager::instance().get_cancel_escalation_enabled() == false);
-    }
-
-    SECTION("cancel_escalation_timeout defaults to 30s") {
-        REQUIRE(SafetySettingsManager::instance().get_cancel_escalation_timeout_seconds() == 30);
-    }
-
-    SECTION("macro_require_confirmation defaults to true") {
-        REQUIRE(SafetySettingsManager::instance().get_macro_require_confirmation() == true);
-    }
-
-    SECTION("allow_cold_extrude defaults to false") {
-        // Gating filament load/unload on min_extrude_temp is the safe default;
-        // bypassing it is opt-in for users whose macros heat the nozzle (#978).
-        REQUIRE(SafetySettingsManager::instance().get_allow_cold_extrude() == false);
-    }
-
-    SECTION("tool_change_require_confirmation defaults to true") {
-        REQUIRE(SafetySettingsManager::instance().get_tool_change_require_confirmation() == true);
-    }
-
-    SECTION("motors_off_require_confirmation defaults to true") {
-        REQUIRE(SafetySettingsManager::instance().get_motors_off_require_confirmation() == true);
-    }
-
-    SECTION("power_require_confirmation defaults to true") {
-        REQUIRE(SafetySettingsManager::instance().get_power_require_confirmation() == true);
-    }
-
-    SECTION("power_target defaults to asking every time") {
-        REQUIRE(SafetySettingsManager::instance().get_power_target() == PowerTarget::Ask);
-    }
-
-    SECTION("min_toast_severity defaults to 0 (All) - no change for existing users") {
-        // #1213: the gate must not suppress anything out of the box. Defaults to
-        // the "All" rung so existing toast behaviour is unchanged until the user
-        // opts in to a quieter setting.
-        REQUIRE(SafetySettingsManager::instance().get_min_toast_severity() == 0);
-        REQUIRE(helix::ui::notifications::get_min_toast_severity_cache() == 0);
-    }
-
-    SafetySettingsManager::instance().deinit_subjects();
+    m.deinit_subjects();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "SafetySettingsManager set/get round trips",
+TEST_CASE_METHOD(LVGLTestFixture, "SafetySettingsManager set values read back everywhere",
                  "[safety_settings]") {
-    Config::get_instance();
-    SafetySettingsManager::instance().init_subjects();
+    using M = SafetySettingsManager;
+    struct Row {
+        const char* name;
+        void (*set)(M&, int);
+        int (*get)(M&);
+        int (*shown)(M&); // what the UI or the toast gate reads
+        int value;
+        int stored;
+        int expected_shown;
+    };
+    const auto set_estop = [](M& m, int v) { m.set_estop_require_confirmation(v != 0); };
+    const auto get_estop = [](M& m) { return int(m.get_estop_require_confirmation()); };
+    const auto estop = [](M& m) {
+        return int(lv_subject_get_int(m.subject_estop_require_confirmation()));
+    };
+    const auto set_esc = [](M& m, int v) { m.set_cancel_escalation_enabled(v != 0); };
+    const auto get_esc = [](M& m) { return int(m.get_cancel_escalation_enabled()); };
+    const auto esc = [](M& m) {
+        return int(lv_subject_get_int(m.subject_cancel_escalation_enabled()));
+    };
+    const auto set_cold = [](M& m, int v) { m.set_allow_cold_extrude(v != 0); };
+    const auto get_cold = [](M& m) { return int(m.get_allow_cold_extrude()); };
+    const auto cold = [](M& m) { return int(lv_subject_get_int(m.subject_allow_cold_extrude())); };
+    const auto set_wait = [](M& m, int v) { m.set_cancel_escalation_timeout_seconds(v); };
+    const auto get_wait = [](M& m) { return int(m.get_cancel_escalation_timeout_seconds()); };
+    // The subject holds the dropdown index, not the seconds.
+    const auto wait = [](M& m) {
+        return int(lv_subject_get_int(m.subject_cancel_escalation_timeout()));
+    };
+    const auto set_toast = [](M& m, int v) { m.set_min_toast_severity(v); };
+    const auto get_toast = [](M& m) { return int(m.get_min_toast_severity()); };
+    const auto toast = [](M&) {
+        return int(helix::ui::notifications::get_min_toast_severity_cache());
+    };
 
-    SECTION("estop_require_confirmation set/get") {
-        SafetySettingsManager::instance().set_estop_require_confirmation(true);
-        REQUIRE(SafetySettingsManager::instance().get_estop_require_confirmation() == true);
-
-        SafetySettingsManager::instance().set_estop_require_confirmation(false);
-        REQUIRE(SafetySettingsManager::instance().get_estop_require_confirmation() == false);
-    }
-
-    SECTION("cancel_escalation_enabled set/get") {
-        SafetySettingsManager::instance().set_cancel_escalation_enabled(true);
-        REQUIRE(SafetySettingsManager::instance().get_cancel_escalation_enabled() == true);
-
-        SafetySettingsManager::instance().set_cancel_escalation_enabled(false);
-        REQUIRE(SafetySettingsManager::instance().get_cancel_escalation_enabled() == false);
-    }
-
-    SECTION("cancel_escalation_timeout set/get with valid values") {
-        SafetySettingsManager::instance().set_cancel_escalation_timeout_seconds(15);
-        REQUIRE(SafetySettingsManager::instance().get_cancel_escalation_timeout_seconds() == 15);
-
-        SafetySettingsManager::instance().set_cancel_escalation_timeout_seconds(30);
-        REQUIRE(SafetySettingsManager::instance().get_cancel_escalation_timeout_seconds() == 30);
-
-        SafetySettingsManager::instance().set_cancel_escalation_timeout_seconds(60);
-        REQUIRE(SafetySettingsManager::instance().get_cancel_escalation_timeout_seconds() == 60);
-
-        SafetySettingsManager::instance().set_cancel_escalation_timeout_seconds(120);
-        REQUIRE(SafetySettingsManager::instance().get_cancel_escalation_timeout_seconds() == 120);
-    }
-
-    SECTION("allow_cold_extrude set/get") {
-        SafetySettingsManager::instance().set_allow_cold_extrude(true);
-        REQUIRE(SafetySettingsManager::instance().get_allow_cold_extrude() == true);
-
-        SafetySettingsManager::instance().set_allow_cold_extrude(false);
-        REQUIRE(SafetySettingsManager::instance().get_allow_cold_extrude() == false);
-    }
-
-    SECTION("min_toast_severity round-trips and pushes to the toast gate cache") {
-        // #1213: each valid index sets the subject, persists, and updates the
-        // header-only cache the toast sites read. Out-of-range clamps to 0.
-        SafetySettingsManager::instance().set_min_toast_severity(2);
-        REQUIRE(SafetySettingsManager::instance().get_min_toast_severity() == 2);
-        REQUIRE(helix::ui::notifications::get_min_toast_severity_cache() == 2);
-
-        SafetySettingsManager::instance().set_min_toast_severity(1);
-        REQUIRE(SafetySettingsManager::instance().get_min_toast_severity() == 1);
-        REQUIRE(helix::ui::notifications::get_min_toast_severity_cache() == 1);
-
-        SafetySettingsManager::instance().set_min_toast_severity(0);
-        REQUIRE(SafetySettingsManager::instance().get_min_toast_severity() == 0);
-        REQUIRE(helix::ui::notifications::get_min_toast_severity_cache() == 0);
-
+    const Row rows[] = {
+        {"estop on", set_estop, get_estop, estop, 1, 1, 1},
+        {"estop off", set_estop, get_estop, estop, 0, 0, 0},
+        {"escalation on", set_esc, get_esc, esc, 1, 1, 1},
+        {"escalation off", set_esc, get_esc, esc, 0, 0, 0},
+        {"cold extrude on", set_cold, get_cold, cold, 1, 1, 1},
+        {"cold extrude off", set_cold, get_cold, cold, 0, 0, 0},
+        {"wait 15", set_wait, get_wait, wait, 15, 15, 0},
+        {"wait 30", set_wait, get_wait, wait, 30, 30, 1},
+        {"wait 60", set_wait, get_wait, wait, 60, 60, 2},
+        {"wait 120", set_wait, get_wait, wait, 120, 120, 3},
+        // Other values snap up to the next bucket, and 120 is the last.
+        {"wait 10", set_wait, get_wait, wait, 10, 15, 0},
+        {"wait 20", set_wait, get_wait, wait, 20, 30, 1},
+        {"wait 45", set_wait, get_wait, wait, 45, 60, 2},
+        {"wait 90", set_wait, get_wait, wait, 90, 120, 3},
+        {"wait 200", set_wait, get_wait, wait, 200, 120, 3},
+        {"toast level 2", set_toast, get_toast, toast, 2, 2, 2},
+        {"toast level 1", set_toast, get_toast, toast, 1, 1, 1},
+        {"toast level 0", set_toast, get_toast, toast, 0, 0, 0},
         // A corrupt value clamps to "All" rather than silently suppressing.
-        SafetySettingsManager::instance().set_min_toast_severity(7);
-        REQUIRE(SafetySettingsManager::instance().get_min_toast_severity() == 0);
-        REQUIRE(helix::ui::notifications::get_min_toast_severity_cache() == 0);
-    }
+        {"toast level 7", set_toast, get_toast, toast, 7, 0, 0},
+    };
 
-    SECTION("cancel_escalation_timeout snaps to bucket by threshold") {
-        // Bucket logic: <=15->15, <=30->30, <=60->60, >60->120
-        SafetySettingsManager::instance().set_cancel_escalation_timeout_seconds(10);
-        REQUIRE(SafetySettingsManager::instance().get_cancel_escalation_timeout_seconds() == 15);
-
-        SafetySettingsManager::instance().set_cancel_escalation_timeout_seconds(20);
-        REQUIRE(SafetySettingsManager::instance().get_cancel_escalation_timeout_seconds() == 30);
-
-        SafetySettingsManager::instance().set_cancel_escalation_timeout_seconds(45);
-        REQUIRE(SafetySettingsManager::instance().get_cancel_escalation_timeout_seconds() == 60);
-
-        SafetySettingsManager::instance().set_cancel_escalation_timeout_seconds(90);
-        REQUIRE(SafetySettingsManager::instance().get_cancel_escalation_timeout_seconds() == 120);
-
-        SafetySettingsManager::instance().set_cancel_escalation_timeout_seconds(200);
-        REQUIRE(SafetySettingsManager::instance().get_cancel_escalation_timeout_seconds() == 120);
-    }
-
-    SafetySettingsManager::instance().deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "SafetySettingsManager subject values match getters",
-                 "[safety_settings]") {
+    auto& m = SafetySettingsManager::instance();
     Config::get_instance();
-    SafetySettingsManager::instance().init_subjects();
-
-    SECTION("estop subject reflects setter") {
-        SafetySettingsManager::instance().set_estop_require_confirmation(true);
-        REQUIRE(lv_subject_get_int(
-                    SafetySettingsManager::instance().subject_estop_require_confirmation()) == 1);
-
-        SafetySettingsManager::instance().set_estop_require_confirmation(false);
-        REQUIRE(lv_subject_get_int(
-                    SafetySettingsManager::instance().subject_estop_require_confirmation()) == 0);
+    m.init_subjects();
+    for (const Row& row : rows) {
+        INFO(row.name);
+        row.set(m, row.value);
+        CHECK(row.get(m) == row.stored);
+        CHECK(row.shown(m) == row.expected_shown);
     }
-
-    SECTION("cancel_escalation_enabled subject reflects setter") {
-        SafetySettingsManager::instance().set_cancel_escalation_enabled(true);
-        REQUIRE(lv_subject_get_int(
-                    SafetySettingsManager::instance().subject_cancel_escalation_enabled()) == 1);
-    }
-
-    SECTION("cancel_escalation_timeout subject is dropdown index") {
-        // Subject stores dropdown index (0-3), not seconds
-        SafetySettingsManager::instance().set_cancel_escalation_timeout_seconds(60);
-        // 60s -> index 2
-        REQUIRE(lv_subject_get_int(
-                    SafetySettingsManager::instance().subject_cancel_escalation_timeout()) == 2);
-    }
-
-    SECTION("allow_cold_extrude subject reflects setter") {
-        SafetySettingsManager::instance().set_allow_cold_extrude(true);
-        REQUIRE(lv_subject_get_int(
-                    SafetySettingsManager::instance().subject_allow_cold_extrude()) == 1);
-
-        SafetySettingsManager::instance().set_allow_cold_extrude(false);
-        REQUIRE(lv_subject_get_int(
-                    SafetySettingsManager::instance().subject_allow_cold_extrude()) == 0);
-    }
-
-    SafetySettingsManager::instance().deinit_subjects();
+    m.deinit_subjects();
 }
-
-// Backward compat test removed: forwarding wrappers in SettingsManager have been eliminated.
-// All consumers now use SafetySettingsManager directly.

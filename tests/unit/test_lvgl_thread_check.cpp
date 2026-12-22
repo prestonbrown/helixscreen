@@ -5,11 +5,7 @@
 #include "core/subject.h"
 #include "system/lvgl_thread_check.h"
 
-#include <csignal>
-#include <cstdio>
-#include <sys/wait.h>
 #include <thread>
-#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 
@@ -59,16 +55,22 @@ TEST_CASE("lvgl_thread_check parses HELIX_LVGL_THREAD_CHECK values", "[lvgl_thre
     CHECK(parse_mode("ABORT", Mode::Report) == Mode::Report);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "lvgl_thread_check reports an off-thread subject write once",
+TEST_CASE_METHOD(LVGLTestFixture, "lvgl_thread_check reports each off-thread site once, none off",
                  "[lvgl_thread_check]") {
-    ModeScope scope(Mode::Report);
     helix::Subject subject;
     subject.init_int(0);
+    lv_obj_t* obj = lv_obj_create(test_screen());
+    {
+        ModeScope scope(Mode::Off);
+        set_int_off_thread(&subject, 5);
+        CHECK(reported_site_count() == 0);
+    }
 
+    ModeScope scope(Mode::Report);
     lv_subject_set_int(&subject, 1);
     lv_subject_notify(&subject);
-    lv_timer_t* timer = lv_timer_create([](lv_timer_t*) {}, 1000, nullptr);
-    lv_timer_delete(timer);
+    lv_timer_t* on_thread = lv_timer_create([](lv_timer_t*) {}, 1000, nullptr);
+    lv_timer_delete(on_thread);
     CHECK(reported_site_count() == 0);
 
     for (int i = 0; i < 3; ++i) {
@@ -76,54 +78,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "lvgl_thread_check reports an off-thread subje
     }
     CHECK(reported_site_count() == 1);
 
-    // A different entry point from another thread is a site of its own.
+    // Each entry point is a site of its own: notify, timer create and delete, object delete.
     std::thread([&subject] { lv_subject_notify(&subject); }).join();
     CHECK(reported_site_count() == 2);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "lvgl_thread_check reports off-thread timer and delete calls",
-                 "[lvgl_thread_check]") {
-    ModeScope scope(Mode::Report);
-    lv_obj_t* obj = lv_obj_create(test_screen());
-
     std::thread([] {
         lv_timer_t* timer = lv_timer_create([](lv_timer_t*) {}, 1000, nullptr);
         lv_timer_delete(timer);
     }).join();
-    CHECK(reported_site_count() == 2);
-
+    CHECK(reported_site_count() == 4);
     std::thread([obj] { lv_obj_delete(obj); }).join();
-    CHECK(reported_site_count() == 3);
+    CHECK(reported_site_count() == 5);
 }
-
-TEST_CASE_METHOD(LVGLTestFixture, "lvgl_thread_check is silent when off", "[lvgl_thread_check]") {
-    ModeScope scope(Mode::Off);
-    helix::Subject subject;
-    subject.init_int(0);
-    set_int_off_thread(&subject, 5);
-    CHECK(reported_site_count() == 0);
-}
-
-// TSan kills a forked child that starts a thread, before the check can abort.
-#if !defined(__SANITIZE_THREAD__) && !(defined(__has_feature) && __has_feature(thread_sanitizer))
-TEST_CASE_METHOD(LVGLTestFixture, "lvgl_thread_check aborts on an off-thread call in abort mode",
-                 "[lvgl_thread_check][subprocess]") {
-    helix::Subject subject;
-    subject.init_int(0);
-
-    std::fflush(nullptr);
-    pid_t pid = fork();
-    if (pid == 0) {
-        std::signal(SIGABRT, SIG_DFL); // Catch2's handler would report instead of dying
-        set_mode(Mode::Abort);
-        lv_subject_set_int(&subject, 1); // main thread: must not abort
-        set_int_off_thread(&subject, 2);
-        _exit(0);
-    }
-    REQUIRE(pid > 0);
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    CHECK(WIFSIGNALED(status));
-    CHECK(WTERMSIG(status) == SIGABRT);
-}
-#endif

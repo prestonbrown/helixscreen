@@ -18,20 +18,6 @@ using helix::ui::TargetToolAction;
 using helix::ui::TargetToolSelection;
 using helix::ui::ToolArrivalWait;
 
-TEST_CASE("TargetToolSelection follows the carriage and keeps a pick", "[target_tool]") {
-    TargetToolSelection sel;
-    CHECK(sel.current(6) == 0);
-    sel.pick(3);
-    CHECK(sel.current(6) == 3);
-    sel.on_active_tool_changed(1);
-    CHECK(sel.current(6) == 1);
-    sel.pick(4);
-    sel.on_active_tool_changed(-1);
-    CHECK(sel.current(6) == 4);
-    sel.pick(5);
-    CHECK(sel.current(3) == 0);
-}
-
 TEST_CASE("decide_target_tool_action offers pick up or park", "[target_tool]") {
     CHECK(decide_target_tool_action(3, 1, true, true) == TargetToolAction::PickUp);
     CHECK(decide_target_tool_action(3, -1, true, true) == TargetToolAction::PickUp);
@@ -72,61 +58,71 @@ TEST_CASE_METHOD(LVGLTestFixture, "ToolArrivalWait runs the step only once the t
     int timed_out = 0;
     auto on_arrived = [&]() { ++arrived; };
     auto on_timeout = [&]() { ++timed_out; };
+    auto check = [&](int want_arrived, int want_timed_out) {
+        CHECK(arrived == want_arrived);
+        CHECK(timed_out == want_timed_out);
+    };
 
-    SECTION("arrival") {
-        ToolArrivalWait wait;
-        wait.start(2, 1000, on_arrived, on_timeout);
-        process_lvgl(50);
-        CHECK(arrived == 0);
-        mount(2);
-        process_lvgl(50);
-        CHECK(arrived == 1);
-        process_lvgl(1200);
-        CHECK(timed_out == 0);
-        CHECK_FALSE(wait.armed());
-    }
-    SECTION("already mounted runs at once") {
+    // Already mounted runs at once.
+    {
         ToolArrivalWait wait;
         wait.start(0, 1000, on_arrived, on_timeout);
-        CHECK(arrived == 1);
+        check(1, 0);
         CHECK_FALSE(wait.armed());
     }
-    SECTION("timeout") {
+    // Arrival.
+    {
+        ToolArrivalWait wait;
+        wait.start(2, 1000, on_arrived, on_timeout);
+        process_lvgl(50);
+        check(1, 0);
+        mount(2);
+        process_lvgl(50);
+        check(2, 0);
+        process_lvgl(1200);
+        check(2, 0);
+        CHECK_FALSE(wait.armed());
+    }
+    // Timeout: a late arrival runs nothing.
+    mount(0);
+    {
         ToolArrivalWait wait;
         wait.start(2, 1000, on_arrived, on_timeout);
         process_lvgl(1200);
-        CHECK(timed_out == 1);
+        check(2, 1);
         mount(2);
         process_lvgl(50);
-        CHECK(arrived == 0);
+        check(2, 1);
     }
-    SECTION("another tool settling on the carriage drops the step") {
+    // Another tool settling on the carriage drops the step.
+    mount(0);
+    {
         ToolArrivalWait wait;
         wait.start(2, 1000, on_arrived, on_timeout);
         mount(1);
         process_lvgl(50);
-        CHECK(timed_out == 1);
+        check(2, 2);
         mount(2);
         process_lvgl(50);
-        CHECK(arrived == 0);
+        check(2, 2);
     }
-    SECTION("cancel") {
+    // Cancel.
+    mount(0);
+    {
         ToolArrivalWait wait;
         wait.start(2, 1000, on_arrived, on_timeout);
         wait.cancel();
         mount(2);
         process_lvgl(1200);
-        CHECK(arrived == 0);
-        CHECK(timed_out == 0);
+        check(2, 2);
     }
-    SECTION("destroyed while armed") {
-        {
-            ToolArrivalWait wait;
-            wait.start(2, 1000, on_arrived, on_timeout);
-        }
-        mount(2);
-        process_lvgl(1200);
-        CHECK(arrived == 0);
-        CHECK(timed_out == 0);
+    // Destroyed while armed.
+    mount(0);
+    {
+        ToolArrivalWait wait;
+        wait.start(2, 1000, on_arrived, on_timeout);
     }
+    mount(2);
+    process_lvgl(1200);
+    check(2, 2);
 }

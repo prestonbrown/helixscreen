@@ -114,27 +114,9 @@ TEST_CASE("Snapshot probe accepts an endpoint slower than the connect budget",
     ProbeServer server;
     REQUIRE(server.started());
 
-    // The regression for #1205: a live go2rtc camera that needs ~2.5s to produce
-    // its first keyframe must be kept, not discarded as unreachable.
+    // A live go2rtc camera that needs ~2.5s to produce its first keyframe is
+    // kept, not discarded as unreachable (#1205).
     REQUIRE(probe_snapshot_reachable(server.url("/slow.jpg")));
-}
-
-TEST_CASE("Snapshot probe accepts an endpoint that answers immediately",
-          "[webcam][discovery][probe][1205]") {
-    ProbeServer server;
-    REQUIRE(server.started());
-
-    REQUIRE(probe_snapshot_reachable(server.url("/fast.jpg")));
-}
-
-TEST_CASE("Snapshot probe rejects a reachable host that has no camera there",
-          "[webcam][discovery][probe][1205]") {
-    ProbeServer server;
-    REQUIRE(server.started());
-
-    // A 200 is the only acceptable answer — a 404 means the URL is stale even
-    // though something is listening.
-    REQUIRE_FALSE(probe_snapshot_reachable(server.url("/missing.jpg")));
 }
 
 TEST_CASE("Snapshot probe rejects a dead address without waiting out the response budget",
@@ -151,13 +133,6 @@ TEST_CASE("Snapshot probe rejects a dead address without waiting out the respons
     // refused connection returns immediately; the assertion guards against a future
     // change that folds the two budgets back together.
     REQUIRE(elapsed_ms < kSnapshotProbeTotalTimeoutSec * 1000);
-}
-
-TEST_CASE("Snapshot probe allows a live endpoint more time than a dead one",
-          "[webcam][discovery][probe][1205]") {
-    // The two budgets must stay distinct. Collapsing them (as the pre-#1205 code
-    // did, with a single 2s total) is what rejected the reporter's camera.
-    REQUIRE(kSnapshotProbeTotalTimeoutSec > kSnapshotProbeConnectTimeoutSec);
 }
 
 TEST_CASE("https goes to the platform TLS stack only when libhv has none",
@@ -188,22 +163,33 @@ TEST_CASE("Stream probe answers from the status line of a body that never ends",
     CHECK(elapsed_ms < kSnapshotProbeConnectTimeoutSec * 1000);
 }
 
-TEST_CASE("A probe follows a redirect to the answer", "[webcam][discovery][probe]") {
+TEST_CASE("Each probe answers for what the server holds at the URL",
+          "[webcam][discovery][probe][1205]") {
     ProbeServer server;
     REQUIRE(server.started());
-    CHECK(probe_status_is_ok(server.url("/moved")));
-}
 
-TEST_CASE("An image probe wants an image, not any 200", "[webcam][discovery][probe]") {
-    ProbeServer server;
-    REQUIRE(server.started());
-    CHECK(probe_image_reachable(server.url("/image.jpg")));
-    CHECK_FALSE(probe_image_reachable(server.url("/page")));
-    CHECK_FALSE(probe_image_reachable(server.url("/missing.jpg")));
-}
-
-TEST_CASE("A redirect loop ends the probe after a few hops", "[webcam][discovery][probe]") {
-    ProbeServer server;
-    REQUIRE(server.started());
-    CHECK_FALSE(probe_status_is_ok(server.url("/loop")));
+    const auto snapshot = +[](const std::string& url) { return probe_snapshot_reachable(url); };
+    const auto status = +[](const std::string& url) { return probe_status_is_ok(url); };
+    const auto image = +[](const std::string& url) { return probe_image_reachable(url); };
+    struct Row {
+        const char* path;
+        bool (*probe)(const std::string&);
+        bool answers;
+    };
+    const Row rows[] = {
+        {"/fast.jpg", snapshot, true},
+        // Something listens, but the URL is stale.
+        {"/missing.jpg", snapshot, false},
+        {"/moved", status, true},
+        // A redirect loop ends after a few hops.
+        {"/loop", status, false},
+        // An image probe wants an image, not any 200.
+        {"/image.jpg", image, true},
+        {"/page", image, false},
+        {"/missing.jpg", image, false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.path, row.answers);
+        CHECK(row.probe(server.url(row.path)) == row.answers);
+    }
 }

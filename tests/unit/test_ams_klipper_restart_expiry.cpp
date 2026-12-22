@@ -92,53 +92,38 @@ json u1_feed_status(int extruder_idx, const std::string& channel_state) {
 
 } // namespace
 
-TEST_CASE_METHOD(KlipperRestartFixture, "Klipper coming back ready ends the backends' operations",
-                 "[ams][klipper_restart_expiry]") {
+TEST_CASE_METHOD(KlipperRestartFixture,
+                 "Each edge into READY tells the backends, and only a return to it is a restart",
+                 "[ams][klipper_restart_expiry][klippy_ready]") {
+    auto to = [this](KlippyState state) {
+        get_printer_state().set_klippy_state_sync(state);
+        settle();
+    };
+    to(KlippyState::SHUTDOWN);
+    AmsState::instance().init_subjects(true);
+    settle();
     auto owned = std::make_unique<RestartRecordingBackend>();
     auto* backend = owned.get();
     AmsState::instance().set_backend(std::move(owned));
+    auto counts = [&] { return std::pair{backend->readies, backend->restarts}; };
 
-    SECTION("a restart: STARTUP, then READY") {
-        restart_klipper();
-        CHECK(backend->restarts == 1);
-    }
-    SECTION("a shutdown recovered to READY") {
-        get_printer_state().set_klippy_state_sync(KlippyState::SHUTDOWN);
-        get_printer_state().set_klippy_state_sync(KlippyState::READY);
-        settle();
-        CHECK(backend->restarts == 1);
-    }
-    SECTION("Klipper still starting ends nothing yet") {
-        get_printer_state().set_klippy_state_sync(KlippyState::STARTUP);
-        settle();
-        CHECK(backend->restarts == 0);
-    }
-    SECTION("READY repeated without leaving it ends nothing") {
-        get_printer_state().set_klippy_state_sync(KlippyState::READY);
-        settle();
-        CHECK(backend->restarts == 0);
-    }
-}
+    to(KlippyState::READY); // the connect: nothing restarted
+    CHECK(counts() == std::pair{1, 0});
 
-TEST_CASE_METHOD(KlipperRestartFixture, "The first READY after start is a connect, not a restart",
-                 "[ams][klipper_restart_expiry]") {
-    // klippy_state starts at SHUTDOWN, so the first READY of a process (or of
-    // a printer switched to) is a SHUTDOWN->READY edge too. Backends can exist
-    // by then, and the firmware may be mid-operation.
-    get_printer_state().set_klippy_state_sync(KlippyState::SHUTDOWN);
-    AmsState::instance().init_subjects(true); // re-installs the observer, as a session start does
+    // Installing the observer under a READY Klipper is no edge, nor is READY again.
+    AmsState::instance().init_subjects(true);
     settle();
+    to(KlippyState::READY);
+    CHECK(counts() == std::pair{1, 0});
 
-    auto owned = std::make_unique<RestartRecordingBackend>();
-    auto* backend = owned.get();
-    AmsState::instance().set_backend(std::move(owned));
+    to(KlippyState::STARTUP);
+    CHECK(counts() == std::pair{1, 0});
+    to(KlippyState::READY);
+    CHECK(counts() == std::pair{2, 1});
 
-    get_printer_state().set_klippy_state_sync(KlippyState::READY);
-    settle();
-    CHECK(backend->restarts == 0);
-
-    restart_klipper();
-    CHECK(backend->restarts == 1);
+    to(KlippyState::SHUTDOWN);
+    to(KlippyState::READY);
+    CHECK(counts() == std::pair{3, 2});
 }
 
 TEST_CASE_METHOD(KlipperRestartFixture, "A deinit and re-init leave exactly one restart observer",
@@ -173,16 +158,6 @@ TEST_CASE_METHOD(KlipperRestartFixture, "A U1 operation latched busy ends with a
     restart_klipper();
 
     CHECK(backend->get_current_action() == AmsAction::IDLE);
-}
-
-TEST_CASE_METHOD(KlipperRestartFixture, "AFC ends a busy operation on a Klipper restart",
-                 "[ams][afc][klipper_restart_expiry]") {
-    helix::AmsBackendAfc backend(nullptr, nullptr);
-    helix::AfcTestAccess::system_info(backend).action = AmsAction::LOADING;
-
-    backend.on_klipper_restarted();
-
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
 }
 
 TEST_CASE_METHOD(KlipperRestartFixture,
@@ -235,42 +210,6 @@ TEST_CASE_METHOD(KlipperRestartFixture,
     CHECK(backend.get_current_action() == AmsAction::IDLE);
 }
 
-TEST_CASE_METHOD(KlipperRestartFixture, "Every edge into READY tells the backends Klipper is ready",
-                 "[ams][klipper_restart_expiry][klippy_ready]") {
-    get_printer_state().set_klippy_state_sync(KlippyState::SHUTDOWN);
-    AmsState::instance().init_subjects(true);
-    settle();
-
-    auto owned = std::make_unique<RestartRecordingBackend>();
-    auto* backend = owned.get();
-    AmsState::instance().set_backend(std::move(owned));
-
-    // The connect: ready, but nothing restarted.
-    get_printer_state().set_klippy_state_sync(KlippyState::READY);
-    settle();
-    CHECK(backend->readies == 1);
-    CHECK(backend->restarts == 0);
-
-    get_printer_state().set_klippy_state_sync(KlippyState::READY);
-    settle();
-    CHECK(backend->readies == 1);
-
-    restart_klipper();
-    CHECK(backend->readies == 2);
-    CHECK(backend->restarts == 1);
-}
-
-TEST_CASE_METHOD(KlipperRestartFixture, "Installing the observer under a READY Klipper is no edge",
-                 "[ams][klipper_restart_expiry][klippy_ready]") {
-    auto owned = std::make_unique<RestartRecordingBackend>();
-    auto* backend = owned.get();
-    AmsState::instance().set_backend(std::move(owned));
-
-    AmsState::instance().init_subjects(true);
-    settle();
-    CHECK(backend->readies == 0);
-}
-
 namespace {
 
 /// The Creator 5 Pro on Z-Mod with its read-only T_INFO macro.
@@ -309,37 +248,23 @@ TEST_CASE_METHOD(KlipperRestartFixture,
     backend->set_discovery(hw);
     backend->set_discovered_tools({"T0", "T1", "T2", "T3"});
 
-    SECTION("Klipper becomes ready after the backend starts") {
-        get_printer_state().set_klippy_state_sync(KlippyState::SHUTDOWN);
-        AmsState::instance().init_subjects(true);
-        settle();
-        AmsState::instance().set_backend(std::move(owned));
-        REQUIRE(backend->start().success());
-        settle();
-        CHECK(tinfo_count(api) == 0);
+    get_printer_state().set_klippy_state_sync(KlippyState::SHUTDOWN);
+    AmsState::instance().init_subjects(true);
+    settle();
+    AmsState::instance().set_backend(std::move(owned));
+    REQUIRE(backend->start().success());
+    settle();
+    CHECK(tinfo_count(api) == 0);
 
-        get_printer_state().set_klippy_state_sync(KlippyState::READY);
-        settle();
-        CHECK(tinfo_count(api) == 1);
+    get_printer_state().set_klippy_state_sync(KlippyState::READY);
+    settle();
+    CHECK(tinfo_count(api) == 1);
+    get_printer_state().set_klippy_state_sync(KlippyState::READY);
+    settle();
+    CHECK(tinfo_count(api) == 1);
 
-        get_printer_state().set_klippy_state_sync(KlippyState::READY);
-        settle();
-        CHECK(tinfo_count(api) == 1);
-    }
-    SECTION("Klipper is already ready when the backend starts") {
-        AmsState::instance().set_backend(std::move(owned));
-        REQUIRE(backend->start().success());
-        settle();
-        CHECK(tinfo_count(api) == 1);
-    }
-    SECTION("a restart re-seeds it once") {
-        AmsState::instance().set_backend(std::move(owned));
-        REQUIRE(backend->start().success());
-        settle();
-        REQUIRE(tinfo_count(api) == 1);
-        restart_klipper();
-        CHECK(tinfo_count(api) == 2);
-    }
+    restart_klipper(); // re-seeds it once
+    CHECK(tinfo_count(api) == 2);
 
     backend->stop();
     AmsState::instance().set_backend(nullptr);

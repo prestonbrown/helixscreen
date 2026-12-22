@@ -14,136 +14,49 @@ using json = nlohmann::json;
 // so a change to the shape rules cannot pass this file by.
 using helix::parse_power_devices;
 
-// Power Device Parsing Tests (prestonbrown/helixscreen#466)
-
-TEST_CASE("Power device parsing uses device name from array elements",
-          "[power][parsing][moonraker]") {
-    // Moonraker returns devices as an array, not an object.
-    // Each element has a "device" field with the device name.
-    // Bug #466: code was using .items() which returns array indices as keys.
-    json response = json::parse(R"({
-        "result": {
-            "devices": [
-                {
-                    "device": "Printer",
-                    "status": "on",
-                    "type": "homeassistant",
-                    "locked_while_printing": true
-                },
-                {
-                    "device": "Automatic Power Off",
-                    "status": "off",
-                    "type": "klipper_device",
-                    "locked_while_printing": false
-                },
-                {
-                    "device": "Cooldown after Print",
-                    "status": "on",
-                    "type": "klipper_device",
-                    "locked_while_printing": false
-                },
-                {
-                    "device": "Unload Filament after Print",
-                    "status": "off",
-                    "type": "klipper_device",
-                    "locked_while_printing": false
-                }
-            ]
+TEST_CASE("Power device parsing reads each named array element", "[power][parsing][moonraker]") {
+    // Moonraker returns devices as an array, not an object; the "device" field names
+    // each one (prestonbrown/helixscreen#466).
+    struct Row {
+        const char* name;
+        const char* reply;
+        const char* devices; ///< "device|type|status|locked;" per parsed device
+    };
+    const Row rows[] = {
+        {"named elements", R"({"result": {"devices": [
+             {"device": "Printer", "status": "on", "type": "homeassistant",
+              "locked_while_printing": true},
+             {"device": "Automatic Power Off", "status": "off", "type": "klipper_device",
+              "locked_while_printing": false}]}})",
+         "Printer|homeassistant|on|1;Automatic Power Off|klipper_device|off|0;"},
+        {"empty list", R"({"result": {"devices": []}})", ""},
+        {"no name, or an empty one", R"({"result": {"devices": [
+             {"device": "valid_device", "status": "on", "type": "gpio"},
+             {"status": "off", "type": "gpio"},
+             {"device": "", "status": "off", "type": "gpio"}]}})",
+         "valid_device|gpio|on|0;"},
+        {"no result", R"({"error": "not found"})", ""},
+        // nlohmann's .value() throws on a null, which would lose every device in the reply.
+        {"null fields", R"({"result": {"devices": [
+             {"device": "printer", "status": null, "type": null, "locked_while_printing": null},
+             {"device": "lamp", "status": "on", "type": "gpio"}]}})",
+         "printer|unknown|off|0;lamp|gpio|on|0;"},
+        // Iterating an object hands back keys, so devices would be named after them.
+        {"object instead of a list",
+         R"({"result": {"devices": {"printer": {"status": "on", "type": "gpio"}}}})", ""},
+        {"elements that are not objects", R"({"result": {"devices": ["printer", 42, null,
+             {"device": "lamp", "status": "on", "type": "gpio"}]}})",
+         "lamp|gpio|on|0;"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        std::string got;
+        for (const auto& d : parse_power_devices(json::parse(row.reply))) {
+            got += d.device + "|" + d.type + "|" + d.status + "|" +
+                   (d.locked_while_printing ? "1;" : "0;");
         }
-    })");
-
-    auto devices = parse_power_devices(response);
-
-    REQUIRE(devices.size() == 4);
-
-    // Device names must be the actual names, not array indices
-    CHECK(devices[0].device == "Printer");
-    CHECK(devices[0].type == "homeassistant");
-    CHECK(devices[0].status == "on");
-    CHECK(devices[0].locked_while_printing == true);
-
-    CHECK(devices[1].device == "Automatic Power Off");
-    CHECK(devices[1].type == "klipper_device");
-    CHECK(devices[1].status == "off");
-    CHECK(devices[1].locked_while_printing == false);
-
-    CHECK(devices[2].device == "Cooldown after Print");
-    CHECK(devices[3].device == "Unload Filament after Print");
-}
-
-TEST_CASE("Power device parsing handles empty device list", "[power][parsing][moonraker]") {
-    json response = json::parse(R"({"result": {"devices": []}})");
-    auto devices = parse_power_devices(response);
-    REQUIRE(devices.empty());
-}
-
-TEST_CASE("Power device parsing skips entries with empty device name",
-          "[power][parsing][moonraker]") {
-    json response = json::parse(R"({
-        "result": {
-            "devices": [
-                {"device": "valid_device", "status": "on", "type": "gpio"},
-                {"status": "off", "type": "gpio"},
-                {"device": "", "status": "off", "type": "gpio"}
-            ]
-        }
-    })");
-
-    auto devices = parse_power_devices(response);
-    REQUIRE(devices.size() == 1);
-    CHECK(devices[0].device == "valid_device");
-}
-
-TEST_CASE("Power device parsing handles missing result key", "[power][parsing][moonraker]") {
-    json response = json::parse(R"({"error": "not found"})");
-    auto devices = parse_power_devices(response);
-    REQUIRE(devices.empty());
-}
-
-// The three rules the file's old private copy of the parser did not have, and
-// so could never have caught drifting away from.
-
-TEST_CASE("Power device parsing survives a JSON null field", "[power][parsing][moonraker]") {
-    // nlohmann's .value("type", "unknown") throws type_error.302 on a null, which
-    // would abort the loop and lose every device in the reply, not just this one.
-    json response = json::parse(R"({
-        "result": {
-            "devices": [
-                {"device": "printer", "status": null, "type": null,
-                 "locked_while_printing": null},
-                {"device": "lamp", "status": "on", "type": "gpio"}
-            ]
-        }
-    })");
-
-    auto devices = parse_power_devices(response);
-    REQUIRE(devices.size() == 2);
-    CHECK(devices[0].device == "printer");
-    CHECK(devices[0].type == "unknown");
-    CHECK(devices[0].status == "off");
-    CHECK(devices[0].locked_while_printing == false);
-    CHECK(devices[1].device == "lamp");
-}
-
-TEST_CASE("Power device parsing rejects an object-shaped device list",
-          "[power][parsing][moonraker]") {
-    // #466 in its original form: iterating an object hands back keys, so the
-    // devices would come back named after their JSON keys instead of "device".
-    json response = json::parse(R"({
-        "result": {"devices": {"printer": {"status": "on", "type": "gpio"}}}
-    })");
-    CHECK(parse_power_devices(response).empty());
-}
-
-TEST_CASE("Power device parsing skips a non-object array element", "[power][parsing][moonraker]") {
-    json response = json::parse(R"({
-        "result": {"devices": ["printer", 42, null,
-                               {"device": "lamp", "status": "on", "type": "gpio"}]}
-    })");
-
-    auto devices = parse_power_devices(response);
-    REQUIRE(devices.size() == 1);
-    CHECK(devices[0].device == "lamp");
+        CHECK(got == row.devices);
+    }
 }
 
 // bound_services from server.config (prestonbrown/helixscreen#2076)

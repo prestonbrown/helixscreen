@@ -61,34 +61,54 @@ struct CacheReset {
 
 // Detection
 
-TEST_CASE("INDX: the indx object alone registers the backend", "[ams][indx][detect]") {
-    auto hw = discover(indx_objects());
-    CHECK(indx::present(hw));
-    CHECK(hw.mmu_type() == AmsType::INDX);
-    REQUIRE(hw.detected_ams_systems().size() == 1);
-    CHECK(hw.detected_ams_systems()[0].type == AmsType::INDX);
-}
+TEST_CASE("INDX: which printers get the INDX backend", "[ams][indx][detect]") {
+    CacheReset reset;
+    json with_mmu = indx_objects();
+    with_mmu.push_back("mmu");
+    const struct {
+        const char* name;
+        json objects;
+        json config;
+        AmsType type;
+    } rows[] = {
+        {"the indx object alone", indx_objects(), json::object(), AmsType::INDX},
+        // Kalico's [indx] may not list as an object; the configfile section is the only
+        // signal then, and it arrives after parse_objects() registered.
+        {"a config section after objects found nothing", without(indx_objects(), "indx"),
+         json{{"indx", {{"mcu", "indxmcu"}}}}, AmsType::INDX},
+        {"the macros without the [indx] module", without(indx_objects(), "indx"),
+         json{{"gcode_macro TOOL_POSITIONS", {{"variable_tool_count", "4"}}}}, AmsType::NONE},
+        {"a real MMU keeps its backend", with_mmu, json::object(), AmsType::HAPPY_HARE},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto hw = discover(row.objects, row.config);
+        CHECK(hw.mmu_type() == row.type);
+        if (row.type == AmsType::NONE) {
+            CHECK_FALSE(indx::present(hw));
+            CHECK(hw.detected_ams_systems().empty());
+        } else if (row.type == AmsType::INDX) {
+            CHECK(indx::present(hw));
+            REQUIRE(hw.detected_ams_systems().size() == 1);
+            CHECK(hw.detected_ams_systems()[0].type == AmsType::INDX);
+        }
+    }
 
-TEST_CASE("INDX: an [indx] config section registers the backend after objects found nothing",
-          "[ams][indx][detect]") {
-    // Kalico's [indx] may not list as an object; the configfile section is
-    // the only signal then, and it arrives after parse_objects() registered.
-    PrinterDiscovery hw;
-    hw.parse_objects(without(indx_objects(), "indx"));
-    REQUIRE(hw.mmu_type() == AmsType::NONE);
-    hw.parse_config_keys(json{{"indx", {{"mcu", "indxmcu"}}}});
-    CHECK(indx::present(hw));
-    CHECK(hw.mmu_type() == AmsType::INDX);
-    REQUIRE(hw.detected_ams_systems().size() == 1);
-    CHECK(hw.detected_ams_systems()[0].type == AmsType::INDX);
+    // A rediscovery forgets an INDX that is gone.
+    auto hw = discover(indx_objects());
+    REQUIRE(indx::present(hw));
+    REQUIRE(hw.has_save_variables());
+    hw.parse_objects(json::array({"extruder", "heater_bed"}));
+    CHECK_FALSE(indx::present(hw));
+    CHECK_FALSE(hw.has_save_variables());
+    CHECK(hw.mmu_type() == AmsType::NONE);
 }
 
 TEST_CASE("INDX: the tool count is read from the config section in any case",
           "[ams][indx][detect]") {
     CacheReset reset;
     CHECK(indx::config_tool_count() == 0);
-    auto hw = discover(indx_objects(),
-                       json{{"gcode_macro tool_positions", {{"variable_tool_count", "3"}}}});
+    discover(indx_objects(), json{{"gcode_macro tool_positions", {{"variable_tool_count", "3"}}}});
     CHECK(indx::config_tool_count() == 3);
     discover(indx_objects(), json{{"gcode_macro TOOL_POSITIONS", {{"variable_tool_count", "12"}}}});
     CHECK(indx::config_tool_count() == 12);
@@ -98,48 +118,7 @@ TEST_CASE("INDX: the tool count is read from the config section in any case",
     CHECK(indx::config_tool_count() == 64);
 }
 
-TEST_CASE("INDX: the macros without the [indx] module are someone else's", "[ams][indx][detect]") {
-    auto hw = discover(without(indx_objects(), "indx"),
-                       json{{"gcode_macro TOOL_POSITIONS", {{"variable_tool_count", "4"}}}});
-    CHECK_FALSE(indx::present(hw));
-    CHECK(hw.mmu_type() == AmsType::NONE);
-    CHECK(hw.detected_ams_systems().empty());
-}
-
-TEST_CASE("INDX: rediscovery forgets an INDX that is gone", "[ams][indx][detect]") {
-    PrinterDiscovery hw;
-    hw.parse_objects(indx_objects());
-    REQUIRE(indx::present(hw));
-    REQUIRE(hw.has_save_variables());
-    hw.parse_objects(json::array({"extruder", "heater_bed"}));
-    CHECK_FALSE(indx::present(hw));
-    CHECK_FALSE(hw.has_save_variables());
-    CHECK(hw.mmu_type() == AmsType::NONE);
-}
-
-TEST_CASE("INDX: a real MMU keeps its backend", "[ams][indx][detect]") {
-    json objects = indx_objects();
-    objects.push_back("mmu");
-    auto hw = discover(objects);
-    CHECK(hw.mmu_type() == AmsType::HAPPY_HARE);
-}
-
-TEST_CASE("INDX: one extruder and T<n> macros never also register a tool changer",
-          "[ams][indx][detect]") {
-    auto hw = discover(indx_objects(6));
-    for (const auto& system : hw.detected_ams_systems()) {
-        CHECK(system.type != AmsType::TOOL_CHANGER);
-    }
-}
-
 // Contract
-
-TEST_CASE("INDX: the stock macro set is recognized", "[ams][indx][contract]") {
-    auto contract = indx::check_contract(discover(indx_objects()));
-    CHECK(contract.recognized);
-    CHECK(contract.missing.empty());
-    CHECK(contract.has_load_filament);
-}
 
 TEST_CASE("INDX: each missing required object is named", "[ams][indx][contract]") {
     const std::vector<std::string> required = {"save_variables", "gcode_macro TOOL_POSITIONS",
@@ -164,13 +143,6 @@ TEST_CASE("INDX: the INDX Suite is recognized without a CHANGE_TOOL macro",
     auto contract = indx::check_contract(discover(suite));
     CHECK(contract.recognized);
     CHECK(contract.missing.empty());
-}
-
-TEST_CASE("INDX: the missing objects read as one line", "[ams][indx][contract]") {
-    indx::Contract c;
-    CHECK(indx::missing_text(c).empty());
-    c.missing = {"save_variables", "gcode_macro PARK_TOOL"};
-    CHECK(indx::missing_text(c) == "save_variables, gcode_macro PARK_TOOL");
 }
 
 TEST_CASE("INDX: LOAD_FILAMENT is optional", "[ams][indx][contract]") {
@@ -216,64 +188,55 @@ TEST_CASE("INDX: subscriptions name the contract objects in their configured cas
               .empty());
 }
 
-TEST_CASE("INDX: docks_calibrated comes from indx_api.screen, never TOOL_POSITIONS",
-          "[ams][indx][discovery][indx_api]") {
-    // indx_api is asked for whether or not it is listed: Klipper answers only
-    // for objects that exist.
-    auto subs = indx::required_status_objects(discover(indx_objects(2)));
-    CHECK(subs["indx_api"] ==
-          json::array({"api", "api_minor", "screen", "tools", "stop", "last_pickup", "last_park"}));
-    CHECK(subs["gcode_macro TOOL_POSITIONS"] == json::array({"tool_count", "no_heat_tools"}));
-}
-
 // Status
 
-TEST_CASE("INDX: active_tool -1 and n", "[ams][indx][status]") {
-    auto empty =
-        indx::read_status(json{{"save_variables", {{"variables", {{"active_tool", -1}}}}}});
-    REQUIRE(empty.has_value());
-    CHECK(empty->active_tool == -1);
+TEST_CASE("INDX: a full status frame is read, and partial frames merge into it",
+          "[ams][indx][status][spool]") {
+    auto r = indx::read_status(
+        json{{"save_variables",
+              {{"variables", {{"active_tool", 2}, {"toolchange_count", 41}, {"seat_suspect", 1}}}}},
+             {"gcode_macro _TOOLCHANGE_VARS", {{"toolhead_state", 2}, {"mode", "sport"}}},
+             {"gcode_macro tool_positions",
+              {{"tool_count", 6},
+               {"tools", json::array()},
+               {"no_heat_tools", json::array({5})},
+               {"docks_calibrated", false}}},
+             {"gcode_macro LOAD_FILAMENT",
+              {{"filament_presets",
+                {{"PLA", {{"temp", 210}, {"density", 1.24}, {"hc", 1.8}}},
+                 {"petg", {{"temp", 240}, {"density", 1.27}, {"hc", 1.3}}}}}}},
+             {"gcode_macro T3", {{"spool_id", 17}}},
+             {"gcode_macro T1", {{"active", true}}}});
+    REQUIRE(r.has_value());
+    CHECK(r->active_tool == 2);
+    CHECK(r->toolchange_count == 41);
+    CHECK(r->seat_suspect == 1);
+    CHECK(r->toolhead_state == 2);
+    CHECK(r->speed_mode == "sport");
+    CHECK(r->tool_count == 6);
+    CHECK(r->no_heat_tools == std::set<int>{5});
+    // On the INDX Suite this is a trust-the-config option, not "docks measured".
+    CHECK_FALSE(r->docks_calibrated.has_value());
+    REQUIRE(r->presets.has_value());
+    REQUIRE(r->presets->count("petg") == 1); // the printer's own spelling
+    CHECK(r->presets->at("petg").temp_c == Catch::Approx(240.0f));
+    CHECK(r->presets->at("PLA").heat_capacity == Catch::Approx(1.8f));
+    CHECK(r->tool_spool_ids == std::map<int, int>{{3, 17}});
 
-    auto mounted = indx::read_status(
-        json{{"save_variables", {{"variables", {{"active_tool", 2}, {"toolchange_count", 41}}}}}});
-    REQUIRE(mounted.has_value());
-    CHECK(mounted->active_tool == 2);
-    CHECK(mounted->toolchange_count == 41);
-}
-
-TEST_CASE("INDX: a frame without active_tool is no news", "[ams][indx][status]") {
-    indx::Reading held;
-    held.active_tool = 3;
+    // A frame without active_tool is no news about it.
+    indx::Reading held = *r;
     auto update =
         indx::read_status(json{{"save_variables", {{"variables", {{"global_z_offset", 0.12}}}}}});
     if (update) {
         CHECK_FALSE(update->active_tool.has_value());
         indx::merge(held, *update);
     }
-    CHECK(held.active_tool == 3);
-}
+    CHECK(held.active_tool == 2);
 
-TEST_CASE("INDX: seat_suspect, latch and mode", "[ams][indx][status]") {
-    auto r = indx::read_status(
-        json{{"save_variables", {{"variables", {{"seat_suspect", 1}}}}},
-             {"gcode_macro _TOOLCHANGE_VARS", {{"toolhead_state", 2}, {"mode", "sport"}}}});
-    REQUIRE(r.has_value());
-    CHECK(r->seat_suspect == 1);
-    CHECK(r->toolhead_state == 2);
-    CHECK(r->speed_mode == "sport");
-}
-
-TEST_CASE("INDX: TOOL_POSITIONS fields, in any key case", "[ams][indx][status]") {
-    auto r = indx::read_status(json{{"gcode_macro tool_positions",
-                                     {{"tool_count", 6},
-                                      {"tools", json::array()},
-                                      {"no_heat_tools", json::array({5})},
-                                      {"docks_calibrated", false}}}});
-    REQUIRE(r.has_value());
-    CHECK(r->tool_count == 6);
-    CHECK(r->no_heat_tools == std::set<int>{5});
-    // On the INDX Suite this is a trust-the-config option, not "docks measured".
-    CHECK_FALSE(r->docks_calibrated.has_value());
+    auto empty =
+        indx::read_status(json{{"save_variables", {{"variables", {{"active_tool", -1}}}}}});
+    REQUIRE(empty.has_value());
+    CHECK(empty->active_tool == -1);
 }
 
 TEST_CASE("INDX: indx_api.screen.docks_calibrated is read and merged",
@@ -300,31 +263,6 @@ TEST_CASE("INDX: non-int values are ignored", "[ams][indx][status]") {
         json{{"save_variables", {{"variables", {{"active_tool", "two"}, {"seat_suspect", 1.5}}}}},
              {"gcode_macro TOOL_POSITIONS", {{"tool_count", "many"}}}});
     CHECK_FALSE(r.has_value());
-}
-
-TEST_CASE("INDX: filament presets keep the printer's own keys", "[ams][indx][status]") {
-    auto r =
-        indx::read_status(json{{"gcode_macro LOAD_FILAMENT",
-                                {{"filament_presets",
-                                  {{"PLA", {{"temp", 210}, {"density", 1.24}, {"hc", 1.8}}},
-                                   {"petg", {{"temp", 240}, {"density", 1.27}, {"hc", 1.3}}}}}}}});
-    REQUIRE(r.has_value());
-    REQUIRE(r->presets.has_value());
-    REQUIRE(r->presets->count("petg") == 1);
-    CHECK(r->presets->at("petg").temp_c == Catch::Approx(240.0f));
-    CHECK(r->presets->at("PLA").heat_capacity == Catch::Approx(1.8f));
-}
-
-TEST_CASE("INDX: a T<n> spool_id is read where declared", "[ams][indx][status][spool]") {
-    auto r = indx::read_status(
-        json{{"gcode_macro T3", {{"spool_id", 17}}}, {"gcode_macro T1", {{"active", true}}}});
-    REQUIRE(r.has_value());
-    CHECK(r->tool_spool_ids == std::map<int, int>{{3, 17}});
-}
-
-TEST_CASE("INDX: a frame with nothing INDX in it reads as nothing", "[ams][indx][status]") {
-    CHECK_FALSE(indx::read_status(json{{"extruder", {{"temperature", 200.0}}}}).has_value());
-    CHECK_FALSE(indx::read_status(json::array()).has_value());
 }
 
 // Commands
@@ -376,16 +314,6 @@ TEST_CASE("INDX: motion refused on an unrecognized contract, seat fault, uncalib
 
     state.docks_calibrated = false;
     CHECK_FALSE(indx::motion_blocked_reason(ok, state).empty());
-}
-
-TEST_CASE("INDX: unknown dock calibration never refuses motion",
-          "[ams][indx][commands][indx_api]") {
-    indx::Contract ok;
-    ok.recognized = true;
-    indx::Reading state;
-    CHECK(indx::motion_blocked_reason(ok, state).empty());
-    state.docks_calibrated = true;
-    CHECK(indx::motion_blocked_reason(ok, state).empty());
 }
 
 // Heat

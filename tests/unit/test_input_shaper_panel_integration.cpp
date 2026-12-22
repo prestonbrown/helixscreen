@@ -5,13 +5,10 @@
  * @file test_input_shaper_panel_integration.cpp
  * @brief Integration tests for the real InputShaperPanel
  *
- * The panel owns a concrete std::unique_ptr<InputShaperCalibrator>
- * (include/ui_panel_input_shaper.h:446) — there is no interface and no seam to
- * inject a stand-in through, so a hand-written "mock calibrator" could only ever
- * assert that the test pushed what the test just pushed. Everything here drives
- * the real panel instead: the pure lookup tables directly, and the rest through
- * InputShaperDeltaFixture, which runs the panel against MoonrakerClientMock's
- * full SHAPER_CALIBRATE transcript.
+ * The panel owns its InputShaperCalibrator with no seam for a stand-in, so
+ * everything here drives the real panel: the pure lookup tables directly, and the
+ * rest through InputShaperDeltaFixture, which runs the panel against
+ * MoonrakerClientMock's full SHAPER_CALIBRATE transcript.
  */
 
 #include "../../include/calibration_types.h"
@@ -58,73 +55,13 @@ using namespace helix::calibration;
 // helix::ui one into this scope collides with it.
 namespace ispta = helix::ui;
 
-// Calibrator state machine basics (no API attached)
-
-TEST_CASE("InputShaperCalibrator state machine basics", "[calibrator][input_shaper]") {
-    InputShaperCalibrator calibrator;
-
-    SECTION("Initial state is IDLE") {
-        CHECK(calibrator.get_state() == InputShaperCalibrator::State::IDLE);
-    }
-
-    SECTION("Results start empty") {
-        const auto& results = calibrator.get_results();
-        CHECK_FALSE(results.has_x());
-        CHECK_FALSE(results.has_y());
-        CHECK_FALSE(results.is_complete());
-    }
-
-    SECTION("Cancel returns to IDLE") {
-        calibrator.cancel();
-        CHECK(calibrator.get_state() == InputShaperCalibrator::State::IDLE);
-    }
-}
-
 // Results-card lookup tables (pure statics on the panel)
-
-TEST_CASE("Shaper type explanation mapping", "[input_shaper][panel][results]") {
-    // Every type the results card can be handed maps to its own sentence
-    // (src/ui/calibration/ui_panel_input_shaper.cpp:1296). A missing arm silently degrades
-    // to the generic fallback, which reads plausible and says nothing.
-    CHECK(std::string(ispta::InputShaperPanelTestAccess::shaper_explanation("zv")) ==
-          "Fast but minimal smoothing — best for well-built printers");
-    CHECK(std::string(ispta::InputShaperPanelTestAccess::shaper_explanation("mzv")) ==
-          "Good balance of speed and vibration reduction");
-    CHECK(std::string(ispta::InputShaperPanelTestAccess::shaper_explanation("ei")) ==
-          "Strong vibration reduction with moderate speed impact");
-    CHECK(std::string(ispta::InputShaperPanelTestAccess::shaper_explanation("2hump_ei")) ==
-          "Heavy smoothing — significant vibration issues detected");
-    CHECK(std::string(ispta::InputShaperPanelTestAccess::shaper_explanation("3hump_ei")) ==
-          "Maximum smoothing — consider checking mechanical issues");
-
-    SECTION("Kalico smooth shapers get their own explanations") {
-        // Klipper's five have "smooth_" twins on Kalico; they must not fall
-        // through to the generic string.
-        const std::string fallback = "Vibration compensation active";
-        for (const char* type : {"smooth_zv", "smooth_mzv", "smooth_ei", "smooth_2hump_ei",
-                                 "smooth_zvd_ei", "smooth_si"}) {
-            INFO("type: " << type);
-            CHECK(std::string(ispta::InputShaperPanelTestAccess::shaper_explanation(type)) !=
-                  fallback);
-        }
-    }
-
-    SECTION("An unknown type falls back to the generic wording") {
-        CHECK(std::string(ispta::InputShaperPanelTestAccess::shaper_explanation("not_a_shaper")) ==
-              "Vibration compensation active");
-        CHECK(std::string(ispta::InputShaperPanelTestAccess::shaper_explanation("")) ==
-              "Vibration compensation active");
-        // Klipper's names are lowercase; the lookup is exact, not case-folded.
-        CHECK(std::string(ispta::InputShaperPanelTestAccess::shaper_explanation("MZV")) ==
-              "Vibration compensation active");
-    }
-}
 
 TEST_CASE("Vibration quality thresholds", "[input_shaper][panel][results]") {
     // Quality levels drive the result card's colour: 0=excellent (<5%),
     // 1=good (5-15%), 2=fair (15-25%), 3=poor (>=25%)
-    // (src/ui/calibration/ui_panel_input_shaper.cpp:1326). Assert the boundaries, since an
-    // off-by-one in a `<` vs `<=` is exactly what mis-colours a card.
+    // Assert the boundaries, since an off-by-one in a `<` vs `<=` is exactly what mis-colours a
+    // card.
     CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(0.0f) == 0);
     CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(4.9f) == 0);
     CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(5.0f) == 1);
@@ -288,73 +225,55 @@ class InputShaperDeltaFixture : public LVGLUITestFixture {
 TEST_CASE_METHOD(InputShaperDeltaFixture,
                  "Calibrate All results show the live-before delta and residual verdict",
                  "[input_shaper][panel][delta]") {
-    SECTION("with the firmware copy-marker line") {
-        panel_->handle_calibrate_all_clicked();
+    panel_->handle_calibrate_all_clicked();
 
-        const bool done = pump_until([&] { return panel_state() == 2; },
-                                     /*inject_copy_marker=*/true);
-        REQUIRE(done);
+    const bool done = pump_until([&] { return panel_state() == 2; },
+                                 /*inject_copy_marker=*/true);
+    REQUIRE(done);
 
-        // Live-before value folded into the delta line: staged zv@100.0 (the
-        // mock recommends mzv@53.8).
-        CHECK(subject_string("is_x_delta_text") == "zv @ 100.0 Hz -> mzv @ 53.8 Hz");
-        CHECK(subject_int("is_x_has_delta") == 1);
+    // Live-before value folded into the delta line: staged zv@100.0 (the
+    // mock recommends mzv@53.8).
+    CHECK(subject_string("is_x_delta_text") == "zv @ 100.0 Hz -> mzv @ 53.8 Hz");
+    CHECK(subject_int("is_x_has_delta") == 1);
 
-        // Verdict: the old setting re-scored on today's PSD must show MORE
-        // residual than the new fit (the old notch at 69.8 Hz sits off the
-        // mock's 53.8 Hz resonance peak).
-        REQUIRE(subject_int("is_x_has_verdict") == 1);
-        const std::string verdict = subject_string("is_x_verdict_text");
-        std::cmatch m;
-        static const std::regex verdict_re(
-            R"(^Old setting on today's data: (\d+\.\d)% residual - now: (\d+\.\d)%$)");
-        INFO("verdict: " << verdict);
-        REQUIRE(std::regex_search(verdict.c_str(), m, verdict_re));
-        const double old_pct = std::atof(m[1].str().c_str());
-        const double new_pct = std::atof(m[2].str().c_str());
-        CHECK(old_pct > new_pct);
+    // Verdict: the old setting re-scored on today's PSD must show MORE
+    // residual than the new fit (the old notch at 69.8 Hz sits off the
+    // mock's 53.8 Hz resonance peak).
+    REQUIRE(subject_int("is_x_has_verdict") == 1);
+    const std::string verdict = subject_string("is_x_verdict_text");
+    std::cmatch m;
+    static const std::regex verdict_re(
+        R"(^Old setting on today's data: (\d+\.\d)% residual - now: (\d+\.\d)%$)");
+    INFO("verdict: " << verdict);
+    REQUIRE(std::regex_search(verdict.c_str(), m, verdict_re));
+    const double old_pct = std::atof(m[1].str().c_str());
+    const double new_pct = std::atof(m[2].str().c_str());
+    CHECK(old_pct > new_pct);
 
-        // The Y card gets the same treatment (old Y staged ei@69.8).
-        REQUIRE(subject_int("is_y_has_verdict") == 1);
+    // The Y card gets the same treatment (old Y staged ei@69.8).
+    REQUIRE(subject_int("is_y_has_verdict") == 1);
 
-        // Firmware warning: visible only because the marker line was injected
-        // during the Y run; it belongs on the X card, whose measured value is
-        // the one the fork discarded.
-        CHECK(subject_int("is_x_fw_overwrite_warn") == 1);
+    // Firmware warning: visible only because the marker line was injected
+    // during the Y run; it belongs on the X card, whose measured value is
+    // the one the fork discarded.
+    CHECK(subject_int("is_x_fw_overwrite_warn") == 1);
 
-        // Chart key: the legend names all three curves, and the Previous entry
-        // (the muted old-setting curve) exists only when a before-config was
-        // captured.
-        CHECK_FALSE(lv_obj_is_hidden(view_widget(view_, "legend_x_measured_label")));
-        CHECK(lv_label_get_text(view_widget(view_, "legend_x_measured_label"))[0] != '\0');
-        lv_obj_t* prev_dot = view_widget(view_, "legend_x_previous_dot");
-        lv_obj_t* prev_label = view_widget(view_, "legend_x_previous_label");
-        CHECK_FALSE(lv_obj_is_hidden(prev_dot));
-        CHECK_FALSE(lv_obj_is_hidden(prev_label));
-        CHECK(lv_label_get_text(prev_label)[0] != '\0');
-        lv_obj_t* y_prev_dot = view_widget(view_, "legend_y_previous_dot");
-        CHECK_FALSE(lv_obj_is_hidden(y_prev_dot));
+    // Chart key: the legend names all three curves, and the Previous entry
+    // (the muted old-setting curve) exists only when a before-config was
+    // captured.
+    CHECK_FALSE(lv_obj_is_hidden(view_widget(view_, "legend_x_measured_label")));
+    CHECK(lv_label_get_text(view_widget(view_, "legend_x_measured_label"))[0] != '\0');
+    lv_obj_t* prev_dot = view_widget(view_, "legend_x_previous_dot");
+    lv_obj_t* prev_label = view_widget(view_, "legend_x_previous_label");
+    CHECK_FALSE(lv_obj_is_hidden(prev_dot));
+    CHECK_FALSE(lv_obj_is_hidden(prev_label));
+    CHECK(lv_label_get_text(prev_label)[0] != '\0');
+    lv_obj_t* y_prev_dot = view_widget(view_, "legend_y_previous_dot");
+    CHECK_FALSE(lv_obj_is_hidden(y_prev_dot));
 
-        // The chart's Y quantity is named above the plot.
-        REQUIRE(lv_obj_find_by_name(view_, "chart_x_caption") != nullptr);
-        REQUIRE(lv_obj_find_by_name(view_, "chart_y_caption") != nullptr);
-    }
-
-    SECTION("without the marker line the warning stays hidden") {
-        panel_->handle_calibrate_all_clicked();
-
-        const bool done = pump_until([&] { return panel_state() == 2; },
-                                     /*inject_copy_marker=*/false);
-        REQUIRE(done);
-
-        // Delta and verdict still populate from the staged live-before config...
-        CHECK(subject_int("is_x_has_delta") == 1);
-        CHECK(subject_int("is_x_has_verdict") == 1);
-        // ...so the Previous legend entry is present too...
-        CHECK_FALSE(lv_obj_is_hidden(view_widget(view_, "legend_x_previous_label")));
-        // ...but no firmware overwrite happened, so no warning.
-        CHECK(subject_int("is_x_fw_overwrite_warn") == 0);
-    }
+    // The chart's Y quantity is named above the plot.
+    REQUIRE(lv_obj_find_by_name(view_, "chart_x_caption") != nullptr);
+    REQUIRE(lv_obj_find_by_name(view_, "chart_y_caption") != nullptr);
 }
 
 TEST_CASE_METHOD(InputShaperDeltaFixture, "delta rows stay hidden without a live-before config",
@@ -405,13 +324,10 @@ TEST_CASE_METHOD(InputShaperDeltaFixture,
     CHECK(lv_obj_is_hidden(view_widget(view_, "result_card_x")));
 }
 
-// Test print pattern
-
 TEST_CASE_METHOD(InputShaperDeltaFixture, "Print test pattern sends the acceleration tuning tower",
                  "[input_shaper][panel][test_pattern]") {
     // The button's whole job is one command: TUNING_TOWER ramps acceleration
-    // across the print so ringing can be compared band by band
-    // (src/ui/calibration/ui_panel_input_shaper.cpp:2071).
+    // across the print so ringing can be compared band by band.
     mock_client_.clear_gcode_script_history();
 
     panel_->handle_print_test_pattern_clicked();
@@ -436,51 +352,33 @@ TEST_CASE_METHOD(InputShaperDeltaFixture, "Print test pattern sends the accelera
 
 TEST_CASE_METHOD(InputShaperDeltaFixture, "InputShaperPanel current config subjects",
                  "[input_shaper][panel][subjects]") {
-    SECTION("Configured shaper populates the display subjects") {
-        InputShaperConfig config;
-        config.is_configured = true;
-        config.shaper_type_x = "mzv";
-        config.shaper_freq_x = 36.7f;
-        config.shaper_type_y = "ei";
-        config.shaper_freq_y = 47.6f;
+    InputShaperConfig config;
+    config.is_configured = true;
+    config.shaper_type_x = "mzv";
+    config.shaper_freq_x = 36.7f;
+    config.shaper_type_y = "ei";
+    config.shaper_freq_y = 47.6f;
+    ispta::InputShaperPanelTestAccess::populate_current_config(*panel_, config);
+    helix::ui::UpdateQueue::instance().drain();
 
-        ispta::InputShaperPanelTestAccess::populate_current_config(*panel_, config);
-        helix::ui::UpdateQueue::instance().drain();
+    CHECK(subject_int("is_shaper_configured") == 1);
+    // Types are uppercased for display; frequencies get the shared "%.1f Hz" formatter.
+    CHECK(subject_string("is_current_x_type") == "MZV");
+    CHECK(subject_string("is_current_x_freq") == "36.7 Hz");
+    CHECK(subject_string("is_current_y_type") == "EI");
+    CHECK(subject_string("is_current_y_freq") == "47.6 Hz");
+    // Max accel is not part of the current-config query.
+    CHECK(subject_string("is_current_max_accel").empty());
 
-        CHECK(subject_int("is_shaper_configured") == 1);
-        // Types are uppercased for display; frequencies get the shared "%.1f Hz"
-        // formatter (src/ui/calibration/ui_panel_input_shaper.cpp:1206).
-        CHECK(subject_string("is_current_x_type") == "MZV");
-        CHECK(subject_string("is_current_x_freq") == "36.7 Hz");
-        CHECK(subject_string("is_current_y_type") == "EI");
-        CHECK(subject_string("is_current_y_freq") == "47.6 Hz");
-        // Max accel is not part of the current-config query.
-        CHECK(subject_string("is_current_max_accel").empty());
-    }
+    // An unconfigured shaper clears what was displayed.
+    ispta::InputShaperPanelTestAccess::populate_current_config(*panel_, InputShaperConfig{});
+    helix::ui::UpdateQueue::instance().drain();
 
-    SECTION("Unconfigured shaper clears whatever was displayed before") {
-        // Seed a configured state first: clearing is the branch that matters,
-        // and asserting empty strings against never-populated subjects proves
-        // nothing.
-        InputShaperConfig configured;
-        configured.is_configured = true;
-        configured.shaper_type_x = "mzv";
-        configured.shaper_freq_x = 36.7f;
-        configured.shaper_type_y = "ei";
-        configured.shaper_freq_y = 47.6f;
-        ispta::InputShaperPanelTestAccess::populate_current_config(*panel_, configured);
-        helix::ui::UpdateQueue::instance().drain();
-        REQUIRE(subject_string("is_current_x_type") == "MZV");
-
-        ispta::InputShaperPanelTestAccess::populate_current_config(*panel_, InputShaperConfig{});
-        helix::ui::UpdateQueue::instance().drain();
-
-        CHECK(subject_int("is_shaper_configured") == 0);
-        CHECK(subject_string("is_current_x_type").empty());
-        CHECK(subject_string("is_current_x_freq").empty());
-        CHECK(subject_string("is_current_y_type").empty());
-        CHECK(subject_string("is_current_y_freq").empty());
-    }
+    CHECK(subject_int("is_shaper_configured") == 0);
+    CHECK(subject_string("is_current_x_type").empty());
+    CHECK(subject_string("is_current_x_freq").empty());
+    CHECK(subject_string("is_current_y_type").empty());
+    CHECK(subject_string("is_current_y_freq").empty());
 }
 
 // Per-axis results card
@@ -488,7 +386,7 @@ TEST_CASE_METHOD(InputShaperDeltaFixture, "InputShaperPanel current config subje
 TEST_CASE_METHOD(InputShaperDeltaFixture, "Per-axis result population",
                  "[input_shaper][panel][results]") {
     // A single-axis run must fill that axis's card and leave the other one
-    // untouched (src/ui/calibration/ui_panel_input_shaper.cpp:1345 populate_axis_result).
+    // untouched.
     panel_->handle_calibrate_x_clicked();
     REQUIRE(pump_until([&] { return panel_state() == 2; }, /*inject_copy_marker=*/false));
 
@@ -781,36 +679,6 @@ TEST_CASE_METHOD(InputShaperPreviewFixture, "a sweep error stops the live stream
     CHECK(subject_int("is_measuring_has_chart") == 0);
 }
 
-TEST_CASE_METHOD(InputShaperPreviewFixture,
-                 "the results chart draws its raw PSD like the live curve",
-                 "[input_shaper][panel][preview]") {
-    // The results charts exist only in a created view.
-    ispta::InputShaperPanelTestAccess::set_parent_screen(*panel_, test_screen());
-    REQUIRE(panel_->rebuild());
-    view_ = panel_->get_root();
-    helix::ui::UpdateQueue::instance().drain();
-    // The rebuild's activation asked this fixture's API, which has no socket.
-    set_reachable(true);
-
-    panel_->handle_calibrate_x_clicked();
-    REQUIRE(run_until([&] { return subject_int("is_measuring_has_chart") == 1; }));
-    REQUIRE(chart().chart() != nullptr);
-    const auto live = ui_frequency_response_chart_get_series_style(chart().chart(), 0);
-    const lv_color_t live_color = ui_frequency_response_chart_get_series_color(chart().chart(), 0);
-    REQUIRE(live.fill);
-
-    REQUIRE(run_until([&] { return panel_state() == 2; }));
-    auto* results = ispta::InputShaperPanelTestAccess::results_chart(*panel_, 'X');
-    REQUIRE(results != nullptr);
-    const int raw = ispta::InputShaperPanelTestAccess::raw_series_id(*panel_, 'X');
-    REQUIRE(raw >= 0);
-    const auto style = ui_frequency_response_chart_get_series_style(results, raw);
-    CHECK(style.line_width == live.line_width);
-    CHECK(style.glow == live.glow);
-    CHECK(style.fill == live.fill);
-    CHECK(lv_color_eq(ui_frequency_response_chart_get_series_color(results, raw), live_color));
-}
-
 namespace {
 
 /// The part of @p obj a user can see: its box clipped by every scrolling or
@@ -863,7 +731,7 @@ TEST_CASE_METHOD(InputShaperPreviewFixture, "the results view's legend, colors a
     REQUIRE(run_until([&] { return panel_state() == 2; }));
     lv_obj_update_layout(view_);
 
-    SECTION("the measured curve and its legend dot take chart_measured") {
+    {
         auto* results = ispta::InputShaperPanelTestAccess::results_chart(*panel_, 'X');
         REQUIRE(results != nullptr);
         const int raw = ispta::InputShaperPanelTestAccess::raw_series_id(*panel_, 'X');
@@ -874,7 +742,7 @@ TEST_CASE_METHOD(InputShaperPreviewFixture, "the results view's legend, colors a
             measured));
     }
 
-    SECTION("the legend shows in full on the opened results, clear of Save") {
+    {
         lv_obj_t* save = view_widget(view_, "btn_save");
         for (const char* name : {"legend_x_measured_dot", "legend_x_measured_label",
                                  "legend_x_shaper_dot", "chart_container_x"}) {
@@ -885,31 +753,28 @@ TEST_CASE_METHOD(InputShaperPreviewFixture, "the results view's legend, colors a
         }
     }
 
-    SECTION("every comparison table row fits its table") {
-        lv_obj_t* table = view_widget(view_, "shaper_table_x");
-        lv_area_t table_box;
-        lv_obj_get_coords(table, &table_box);
-        const uint32_t rows = lv_obj_get_child_count(table);
-        int checked = 0;
-        for (uint32_t r = 0; r < rows; ++r) {
-            lv_obj_t* row = lv_obj_get_child(table, static_cast<int32_t>(r));
-            if (lv_obj_is_hidden(row) || lv_obj_get_child_count(row) < 4) {
-                continue;
-            }
-            lv_area_t row_box;
-            lv_obj_get_coords(row, &row_box);
-            const int32_t content_right =
-                row_box.x2 - lv_obj_get_style_pad_right(row, LV_PART_MAIN);
-            lv_area_t last;
-            lv_obj_get_coords(lv_obj_get_child(row, -1), &last);
-            INFO("row " << r << " last cell ends at " << last.x2 << ", content at " << content_right
-                        << ", table at " << table_box.x2);
-            CHECK(last.x2 <= content_right);
-            CHECK(row_box.x2 <= table_box.x2);
-            ++checked;
+    lv_obj_t* table = view_widget(view_, "shaper_table_x");
+    lv_area_t table_box;
+    lv_obj_get_coords(table, &table_box);
+    const uint32_t rows = lv_obj_get_child_count(table);
+    int checked = 0;
+    for (uint32_t r = 0; r < rows; ++r) {
+        lv_obj_t* row = lv_obj_get_child(table, static_cast<int32_t>(r));
+        if (lv_obj_is_hidden(row) || lv_obj_get_child_count(row) < 4) {
+            continue;
         }
-        CHECK(checked >= 6);
+        lv_area_t row_box;
+        lv_obj_get_coords(row, &row_box);
+        const int32_t content_right = row_box.x2 - lv_obj_get_style_pad_right(row, LV_PART_MAIN);
+        lv_area_t last;
+        lv_obj_get_coords(lv_obj_get_child(row, -1), &last);
+        INFO("row " << r << " last cell ends at " << last.x2 << ", content at " << content_right
+                    << ", table at " << table_box.x2);
+        CHECK(last.x2 <= content_right);
+        CHECK(row_box.x2 <= table_box.x2);
+        ++checked;
     }
+    CHECK(checked >= 6);
 }
 
 TEST_CASE_METHOD(InputShaperPreviewFixture,

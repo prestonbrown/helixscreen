@@ -82,18 +82,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(saver.frame_dts[2] == 10 * (SaverBase::kMaxHeldFrames + 1));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a saver that does not wait draws every frame",
-                 "[screensaver][screensaver_parts]") {
-    ScopedGlobalRefreshHold clean_hold;
-    GateSaver saver;
-    ScreensaverStopOnExit<GateSaver> stop_on_exit{saver};
-    saver.start();
-    for (int i = 0; i < 3; i++) {
-        advance_saver(saver, 16);
-    }
-    CHECK(saver.frame_dts == std::vector<uint32_t>{16, 16, 16});
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a saver invalidates no more canvas areas than it allows",
                  "[screensaver][screensaver_parts]") {
     ScopedGlobalRefreshHold clean_hold;

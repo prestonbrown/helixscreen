@@ -1,14 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_manual_load.cpp
- * @brief The manual load (prestonbrown/helixscreen#2000): heat, push, prime, against
- *        a mock printer. What reaches Moonraker, in what order, and the heater left
- *        off on every way out.
- *
- * Run with: ./build/bin/helix-tests "[manual_load]"
- */
+// The manual load (#2000): heat, push, prime, against a mock printer. What reaches Moonraker, in
+// what order, and the heater left off on every way out.
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/backend_harness.h"
@@ -173,7 +167,16 @@ class ManualLoadFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("manual load refusal: checked in order", "[manual_load]") {
+TEST_CASE_METHOD(ManualLoadFixture, "manual load refusal: checked in order", "[manual_load]") {
+    // Read off the live printer.
+    CHECK(helix::ui::manual_load_refusal_now(state, -1) == ManualLoadRefusal::None);
+    set_print_state("printing");
+    CHECK(helix::ui::manual_load_refusal_now(state, -1) == ManualLoadRefusal::JobHoldsMachine);
+    set_print_state("standby");
+    state.set_printer_connection_state(0, "Disconnected");
+    drain();
+    CHECK(helix::ui::manual_load_refusal_now(state, -1) == ManualLoadRefusal::NotReady);
+
     const auto refusal = [](PrintState lifecycle, bool reachable, bool pending, bool cold_pull,
                             const char* slot_extruder) {
         return helix::ui::manual_load_refusal(lifecycle, reachable, pending, cold_pull,
@@ -193,17 +196,6 @@ TEST_CASE("manual load refusal: checked in order", "[manual_load]") {
           ManualLoadRefusal::ToolNotActive);
     CHECK(helix::ui::manual_load_refusal_text(ManualLoadRefusal::None).empty());
     CHECK_FALSE(helix::ui::manual_load_refusal_text(ManualLoadRefusal::ToolUnknown).empty());
-}
-
-TEST_CASE_METHOD(ManualLoadFixture, "manual load refusal: read off the live printer",
-                 "[manual_load]") {
-    CHECK(helix::ui::manual_load_refusal_now(state, -1) == ManualLoadRefusal::None);
-    set_print_state("printing");
-    CHECK(helix::ui::manual_load_refusal_now(state, -1) == ManualLoadRefusal::JobHoldsMachine);
-    set_print_state("standby");
-    state.set_printer_connection_state(0, "Disconnected");
-    drain();
-    CHECK(helix::ui::manual_load_refusal_now(state, -1) == ManualLoadRefusal::NotReady);
 }
 
 TEST_CASE_METHOD(ManualLoadFixture, "manual load: heat, push, feed, more, Done, in that order",
@@ -384,65 +376,51 @@ struct DrainingFixture : public LVGLTestFixture {
 
 } // namespace
 
-// A head with no automatic feeder loads by hand: the screen offers the guided
-// manual load (prestonbrown/helixscreen#2000) instead of a feed the firmware refuses.
-TEST_CASE_METHOD(DrainingFixture, "Snapmaker: a head with no automatic feeder loads by hand",
+// A head with no automatic feeder, or filament pushed into the head past it, loads by hand: the
+// screen offers the guided manual load (#2000) instead of a feed the firmware refuses.
+TEST_CASE_METHOD(DrainingFixture, "Snapmaker: a head the feeder cannot drive loads by hand",
                  "[ams][snapmaker][manual_load]") {
     helix::test::RegisteredWired<helix::AmsBackendSnapmaker> backend_reg;
     auto& backend = *backend_reg;
-    // Before any feeder frame nothing is known: the load stays automatic.
-    CHECK(backend.head_filament_ops(1).load == helix::FilamentOpSupport::Automatic);
-    CHECK_FALSE(backend.head_filament_ops(1).guided_hand_load);
-
-    const bool no_module = GENERATE(true, false);
-    backend.fire_status(nlohmann::json{{"filament_feed left",
-                                        {{"extruder1",
-                                          {{"filament_detected", false},
-                                           {"channel_state", "wait_insert"},
-                                           {"module_exist", !no_module},
-                                           {"disable_auto", !no_module}}}}}});
-    const helix::HeadFilamentOps ops = backend.head_filament_ops(1);
-    CHECK(ops.load == helix::FilamentOpSupport::Manual);
-    CHECK(ops.guided_hand_load);
-    CHECK_FALSE(ops.load_reason.empty());
-    // Only that head: its neighbour's feeder said nothing.
-    CHECK(backend.head_filament_ops(0).load == helix::FilamentOpSupport::Automatic);
-
-    backend.fire_status(
-        nlohmann::json{{"filament_feed left",
-                        {{"extruder1", {{"module_exist", true}, {"disable_auto", false}}}}}});
-    CHECK(backend.head_filament_ops(1).load == helix::FilamentOpSupport::Automatic);
-}
-
-// Filament pushed straight into a head past its feeder: the toolhead switch sees
-// it, the feeder port does not, so a feed has nothing to drive and the load is by hand.
-TEST_CASE_METHOD(DrainingFixture, "Snapmaker: a head fed past its feeder loads by hand",
-                 "[ams][snapmaker][manual_load]") {
-    helix::test::RegisteredWired<helix::AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-    const auto port = [&](bool detected, const char* channel_state = "wait_insert") {
+    const auto port = [&](bool detected, const char* channel_state = "wait_insert",
+                          bool module_exist = true, bool disable_auto = false) {
         backend.fire_status(nlohmann::json{{"filament_feed left",
                                             {{"extruder1",
                                               {{"filament_detected", detected},
                                                {"channel_state", channel_state},
-                                               {"module_exist", true},
-                                               {"disable_auto", false}}}}}});
+                                               {"module_exist", module_exist},
+                                               {"disable_auto", disable_auto}}}}}});
     };
     const auto head_switch = [&](bool detected) {
         backend.fire_status(nlohmann::json{
             {"filament_motion_sensor e1_filament", {{"filament_detected", detected}}}});
     };
+    const auto by_hand = [&] {
+        const helix::HeadFilamentOps ops = backend.head_filament_ops(1);
+        CHECK(ops.load == helix::FilamentOpSupport::Manual);
+        CHECK(ops.guided_hand_load);
+        CHECK_FALSE(ops.load_reason.empty());
+        // Only that head: its neighbour's feeder said nothing.
+        CHECK(backend.head_filament_ops(0).load == helix::FilamentOpSupport::Automatic);
+    };
+    const auto by_feeder = [&] {
+        CHECK(backend.head_filament_ops(1).load == helix::FilamentOpSupport::Automatic);
+        CHECK_FALSE(backend.head_filament_ops(1).guided_hand_load);
+    };
+
+    by_feeder(); // before any feeder frame nothing is known
+    port(false, "wait_insert", /*module_exist=*/false);
+    by_hand();
+    port(false, "wait_insert", true, /*disable_auto=*/true);
+    by_hand();
     port(false);
     head_switch(false);
-    CHECK(backend.head_filament_ops(1).load == helix::FilamentOpSupport::Automatic);
-
+    by_feeder();
     CHECK(backend.get_slot_info(1).status == helix::SlotStatus::EMPTY);
 
+    // The toolhead switch sees filament the feeder port does not.
     head_switch(true);
-    const helix::HeadFilamentOps ops = backend.head_filament_ops(1);
-    CHECK(ops.load == helix::FilamentOpSupport::Manual);
-    CHECK(ops.guided_hand_load);
-    CHECK_FALSE(ops.load_reason.empty());
+    by_hand();
     // Filament is in the head, so the pre-print check and the editor see a spool.
     CHECK(backend.get_slot_info(1).status == helix::SlotStatus::AVAILABLE);
     port(false);
@@ -453,9 +431,8 @@ TEST_CASE_METHOD(DrainingFixture, "Snapmaker: a head fed past its feeder loads b
 
     // A spool in the feeder port is a feed the firmware can run.
     port(true);
-    CHECK(backend.head_filament_ops(1).load == helix::FilamentOpSupport::Automatic);
-
+    by_feeder();
     // A head loaded to its nozzle stays the feeder's when its spool tail leaves the port.
     port(false, "load_finish");
-    CHECK(backend.head_filament_ops(1).load == helix::FilamentOpSupport::Automatic);
+    by_feeder();
 }

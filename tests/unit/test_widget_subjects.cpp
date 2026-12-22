@@ -30,7 +30,8 @@ bool registered(const char* name) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "WidgetSubjects inits once, and again after its deinit",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "WidgetSubjects inits once, tears down before freeing, and inits again",
                  "[core][subjects][1802]") {
     static constexpr const char* kName = "WidgetSubjectsTestReinit";
     helix::WidgetSubjects subjects{kName};
@@ -39,12 +40,17 @@ TEST_CASE_METHOD(LVGLTestFixture, "WidgetSubjects inits once, and again after it
     helix::Subject subject{};
     int init_runs = 0;
     int teardown_runs = 0;
+    bool subject_live_in_teardown = false;
     auto init = [&] {
         ++init_runs;
         subject.init_int(init_runs);
         subjects.publish("widget_subjects_test_reinit", &subject);
     };
-    auto teardown = [&] { ++teardown_runs; };
+    auto teardown = [&] {
+        ++teardown_runs;
+        subject_live_in_teardown =
+            lv_xml_get_subject(nullptr, "widget_subjects_test_reinit") == &subject;
+    };
 
     REQUIRE_FALSE(subjects.initialized());
     REQUIRE(subjects.ensure_init(init, teardown));
@@ -55,8 +61,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "WidgetSubjects inits once, and again after it
     const SubjectLifetime first_generation = subjects.get_subjects_lifetime();
     REQUIRE(first_generation);
     REQUIRE(*first_generation);
+    REQUIRE(teardown_runs == 0);
 
     REQUIRE(registry.deinit_one(kName));
+    CHECK(teardown_runs == 1);
+    CHECK(subject_live_in_teardown);
     CHECK_FALSE(subjects.initialized());
     CHECK(registry.count() == before);
     CHECK(lv_xml_get_subject(nullptr, "widget_subjects_test_reinit") == nullptr);
@@ -72,30 +81,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "WidgetSubjects inits once, and again after it
 
     REQUIRE(registry.deinit_one(kName));
     CHECK(teardown_runs == 2);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "WidgetSubjects teardown runs before its subjects are freed",
-                 "[core][subjects][1802]") {
-    static constexpr const char* kName = "WidgetSubjectsTestTeardown";
-    helix::WidgetSubjects subjects{kName};
-    helix::Subject subject{};
-    int teardown_runs = 0;
-    bool subject_live_in_teardown = false;
-
-    REQUIRE(subjects.ensure_init(
-        [&] {
-            subject.init_int(0);
-            subjects.publish("widget_subjects_test_teardown", &subject);
-        },
-        [&] {
-            ++teardown_runs;
-            subject_live_in_teardown =
-                lv_xml_get_subject(nullptr, "widget_subjects_test_teardown") == &subject;
-        }));
-    REQUIRE(teardown_runs == 0);
-
-    REQUIRE(StaticSubjectRegistry::instance().deinit_one(kName));
-    CHECK(teardown_runs == 1);
-    CHECK(subject_live_in_teardown);
-    CHECK_FALSE(subjects.initialized());
 }

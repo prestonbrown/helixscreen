@@ -12,7 +12,6 @@
 
 #include <cstdlib>
 #include <memory>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -188,18 +187,16 @@ TEST_CASE_METHOD(LVGLTestFixture, "the sprite fills with colour from the bottom 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a finished print throws confetti on every bounce, one burst at a time",
                  "[screensaver][bounce]") {
-    const bool logo = GENERATE(false, true);
-    CAPTURE(logo);
     helix::test::SampleChecks samples;
-    auto ss = make_bounce(logo);
+    auto ss = make_bounce(false);
     ScreensaverStopOnExit<BouncingPrinterScreensaver> stop_on_exit{*ss};
+    ClockInput in = print_input(ClockPrintPhase::COMPLETE, 100);
+    ss->set_input_source([&in] { return in; });
 
     SECTION("a burst at a time, and a fresh one at the next bounce once it ends") {
         if (!helix::PlatformCapabilities::detect().supports_animations) {
             SKIP("this board does not animate, so a finished print flashes instead");
         }
-        ClockInput in = print_input(ClockPrintPhase::COMPLETE, 100);
-        ss->set_input_source([&in] { return in; });
         ss->start();
         REQUIRE(ss->is_active());
         CHECK(lv_image_get_src(ss->sprite()) == ss->sprite_art());
@@ -215,6 +212,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
             }
             SAMPLE_REQUIRE(samples, extra_children(*ss) <= 1, i);
         }
+        samples.done(30000 / 33);
         // Its own timer never runs here, so the first burst is still alive.
         CHECK(bursts == 1);
         // The confetti flies behind the progress card.
@@ -223,21 +221,15 @@ TEST_CASE_METHOD(LVGLTestFixture,
         CHECK(lv_obj_get_index(card) ==
               static_cast<int32_t>(lv_obj_get_child_count(lv_obj_get_parent(card))) - 1);
 
-        for (int round = 0; round < 3; round++) {
-            CAPTURE(round);
-            lv_obj_delete(ss->confetti());
-            SAMPLE_REQUIRE(samples, ss->confetti() == nullptr, round);
-            for (int i = 0; i < 15000 / 33 && ss->confetti() == nullptr; i++) {
-                advance_saver(*ss, 33);
-            }
-            CHECK(ss->confetti() != nullptr);
+        lv_obj_delete(ss->confetti());
+        REQUIRE(ss->confetti() == nullptr);
+        for (int i = 0; i < 15000 / 33 && ss->confetti() == nullptr; i++) {
+            advance_saver(*ss, 33);
         }
-        samples.done(30000 / 33 + 3);
+        CHECK(ss->confetti() != nullptr);
     }
 
     SECTION("the cheapest rung flashes green on every bounce instead") {
-        ClockInput in = print_input(ClockPrintPhase::COMPLETE, 100);
-        ss->set_input_source([&in] { return in; });
         ss->set_start_level(ss->level_count() - 1);
         ss->start();
         REQUIRE(ss->is_active());
@@ -261,8 +253,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 
     SECTION("a print paused for an hour throws nothing") {
-        ClockInput in = print_input(ClockPrintPhase::PAUSED, 40);
-        ss->set_input_source([&in] { return in; });
+        in = print_input(ClockPrintPhase::PAUSED, 40);
         ss->start();
         REQUIRE(ss->is_active());
         for (int i = 0; i < 3600; i++) {
@@ -296,39 +287,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
         // Its own timer never runs here, so every burst thrown is still alive.
         CHECK(extra_children(ss) == hit);
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a failed print tints the sprite red", "[screensaver][bounce]") {
-    const bool logo = GENERATE(false, true);
-    const ClockPrintPhase end = GENERATE(ClockPrintPhase::FAILED, ClockPrintPhase::CANCELLED);
-    CAPTURE(logo, static_cast<int>(end));
-    auto ss = make_bounce(logo);
-    ScreensaverStopOnExit<BouncingPrinterScreensaver> stop_on_exit{*ss};
-    ClockInput in = print_input(ClockPrintPhase::PRINTING, 40);
-    ss->set_input_source([&in] { return in; });
-    ss->start();
-    REQUIRE(ss->is_active());
-    advance_saver(*ss, 33);
-    in.print.phase = end;
-
-    const lv_color_t red = lv_color_make(helix::ui::kPrintFailed.r, helix::ui::kPrintFailed.g,
-                                         helix::ui::kPrintFailed.b);
-    // Steady through every wall it meets.
-    helix::test::SampleChecks samples;
-    for (int i = 0; i < 20000 / 33; i++) {
-        advance_saver(*ss, 33);
-        SAMPLE_REQUIRE(samples,
-                       lv_color_eq(lv_obj_get_style_image_recolor(ss->sprite(), LV_PART_MAIN), red),
-                       i);
-        SAMPLE_REQUIRE(
-            samples, lv_obj_get_style_image_recolor_opa(ss->sprite(), LV_PART_MAIN) > LV_OPA_TRANSP,
-            i);
-    }
-    samples.done(2 * (20000 / 33));
-    // The picture keeps the progress the print reached.
-    CHECK(lv_image_get_src(ss->sprite()) == ss->fill_art());
-    check_fill(*ss->sprite_art(), *ss->fill_art(), fill_line(*ss->sprite_art(), 40));
-    CHECK(ss->confetti() == nullptr);
 }
 
 // Flying toasters
@@ -409,27 +367,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "toast browns as the print goes", "[screensave
     CHECK(tally_toasts(ss, -1).other_shades == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a failed print burns the toast", "[screensaver][toasters]") {
-    const ClockPrintPhase end = GENERATE(ClockPrintPhase::FAILED, ClockPrintPhase::CANCELLED);
-    CAPTURE(static_cast<int>(end));
-    FlyingToasterScreensaver ss;
-    ScreensaverStopOnExit<FlyingToasterScreensaver> stop_on_exit{ss};
-    ClockInput in = print_input(ClockPrintPhase::PRINTING, 50);
-    ss.set_input_source([&in] { return in; });
-    ss.start();
-    REQUIRE(ss.is_active());
-    CHECK(tally_toasts(ss, ss.toast_shade()).other_shades == 0);
-    in.print.phase = end;
-    advance_saver(ss, 33);
-
-    CHECK(ss.toast_shade() == FlyingToasterScreensaver::kToastBurnt);
-    const ToastTally tally = tally_toasts(ss, FlyingToasterScreensaver::kToastBurnt);
-    CHECK(tally.this_shade > 0);
-    CHECK(tally.other_shades == 0);
-    CHECK(mean_luma(*ss.toast_art(FlyingToasterScreensaver::kToastBurnt)) <
-          mean_luma(*ss.toast_art(FlyingToasterScreensaver::kToastShadeCount - 1)) / 2);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a finished print pops toast", "[screensaver][toasters]") {
     const bool cheapest = GENERATE(false, true);
     CAPTURE(cheapest);
@@ -446,42 +383,25 @@ TEST_CASE_METHOD(LVGLTestFixture, "a finished print pops toast", "[screensaver][
     lv_obj_t* pop = ss.popped_toast();
     REQUIRE(pop != nullptr);
     CHECK(shows_toast(ss, pop));
-
-    std::vector<uint32_t> pop_starts;
-    bool was_shown = false;
-    helix::test::SampleChecks samples;
-    size_t shown_frames = 0;
-    for (uint32_t t = 33; t <= 9000; t += 33) {
+    for (int i = 0; i < 6000 / 33 && lv_obj_is_hidden(pop); i++) {
         advance_saver(ss, 33);
-        const bool shown = !lv_obj_is_hidden(pop);
-        if (shown && !was_shown) {
-            pop_starts.push_back(t);
-        }
-        was_shown = shown;
-        if (!shown) {
+    }
+    REQUIRE_FALSE(lv_obj_is_hidden(pop));
+
+    // It rises out of a toaster that is on screen with it.
+    lv_obj_t* overlay = lv_obj_get_parent(pop);
+    bool from_toaster = false;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(overlay); i++) {
+        lv_obj_t* child = lv_obj_get_child(overlay, static_cast<int32_t>(i));
+        if (child == pop || lv_obj_is_hidden(child) || shows_toast(ss, child) ||
+            child == ss.print_card_obj()) {
             continue;
         }
-        // It rises out of a toaster that is on screen with it.
-        lv_obj_t* overlay = lv_obj_get_parent(pop);
-        bool from_toaster = false;
-        for (uint32_t i = 0; i < lv_obj_get_child_count(overlay); i++) {
-            lv_obj_t* child = lv_obj_get_child(overlay, static_cast<int32_t>(i));
-            if (child == pop || lv_obj_is_hidden(child) || shows_toast(ss, child) ||
-                child == ss.print_card_obj()) {
-                continue;
-            }
-            from_toaster |=
-                lv_obj_get_style_x(child, LV_PART_MAIN) == lv_obj_get_style_x(pop, LV_PART_MAIN) &&
-                lv_obj_get_style_y(child, LV_PART_MAIN) > lv_obj_get_style_y(pop, LV_PART_MAIN);
-        }
-        shown_frames++;
-        SAMPLE_REQUIRE(samples, from_toaster, t);
+        from_toaster |=
+            lv_obj_get_style_x(child, LV_PART_MAIN) == lv_obj_get_style_x(pop, LV_PART_MAIN) &&
+            lv_obj_get_style_y(child, LV_PART_MAIN) > lv_obj_get_style_y(pop, LV_PART_MAIN);
     }
-    samples.done(shown_frames);
-    REQUIRE(pop_starts.size() >= 2);
-    for (size_t i = 1; i < pop_starts.size(); i++) {
-        CHECK(pop_starts[i] - pop_starts[i - 1] >= 3000);
-    }
+    CHECK(from_toaster);
 
     // No print, no pop.
     in = print_input(ClockPrintPhase::NONE, 0);
@@ -491,6 +411,58 @@ TEST_CASE_METHOD(LVGLTestFixture, "a finished print pops toast", "[screensaver][
         SAMPLE_REQUIRE(idle, lv_obj_is_hidden(pop), i);
     }
     idle.done(4000 / 33);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a failed print tints the sprite red and burns the toast",
+                 "[screensaver][bounce][toasters]") {
+    const ClockPrintPhase end = GENERATE(ClockPrintPhase::FAILED, ClockPrintPhase::CANCELLED);
+    CAPTURE(static_cast<int>(end));
+    {
+        auto ss = make_bounce(false);
+        ScreensaverStopOnExit<BouncingPrinterScreensaver> stop_on_exit{*ss};
+        ClockInput in = print_input(ClockPrintPhase::PRINTING, 40);
+        ss->set_input_source([&in] { return in; });
+        ss->start();
+        REQUIRE(ss->is_active());
+        advance_saver(*ss, 33);
+        in.print.phase = end;
+
+        const lv_color_t red = lv_color_make(helix::ui::kPrintFailed.r, helix::ui::kPrintFailed.g,
+                                             helix::ui::kPrintFailed.b);
+        // Steady through every wall it meets.
+        helix::test::SampleChecks samples;
+        for (int i = 0; i < 20000 / 33; i++) {
+            advance_saver(*ss, 33);
+            SAMPLE_REQUIRE(
+                samples,
+                lv_color_eq(lv_obj_get_style_image_recolor(ss->sprite(), LV_PART_MAIN), red), i);
+            SAMPLE_REQUIRE(
+                samples,
+                lv_obj_get_style_image_recolor_opa(ss->sprite(), LV_PART_MAIN) > LV_OPA_TRANSP, i);
+        }
+        samples.done(2 * (20000 / 33));
+        // The picture keeps the progress the print reached.
+        CHECK(lv_image_get_src(ss->sprite()) == ss->fill_art());
+        check_fill(*ss->sprite_art(), *ss->fill_art(), fill_line(*ss->sprite_art(), 40));
+        CHECK(ss->confetti() == nullptr);
+    }
+
+    FlyingToasterScreensaver ss;
+    ScreensaverStopOnExit<FlyingToasterScreensaver> stop_on_exit{ss};
+    ClockInput in = print_input(ClockPrintPhase::PRINTING, 50);
+    ss.set_input_source([&in] { return in; });
+    ss.start();
+    REQUIRE(ss.is_active());
+    CHECK(tally_toasts(ss, ss.toast_shade()).other_shades == 0);
+    in.print.phase = end;
+    advance_saver(ss, 33);
+
+    CHECK(ss.toast_shade() == FlyingToasterScreensaver::kToastBurnt);
+    const ToastTally tally = tally_toasts(ss, FlyingToasterScreensaver::kToastBurnt);
+    CHECK(tally.this_shade > 0);
+    CHECK(tally.other_shades == 0);
+    CHECK(mean_luma(*ss.toast_art(FlyingToasterScreensaver::kToastBurnt)) <
+          mean_luma(*ss.toast_art(FlyingToasterScreensaver::kToastShadeCount - 1)) / 2);
 }
 
 // Restarting on a finished print

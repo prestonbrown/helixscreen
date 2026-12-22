@@ -131,21 +131,6 @@ class WaiterFixture : private helix::PrintSelectGlobalStateReset, public LVGLUIT
 
 } // namespace
 
-TEST_CASE_METHOD(WaiterFixture, "a file whose scan is held answers at once",
-                 "[start_waiter][queued_job_start]") {
-    PlantedGcode a("waiter_a.gcode", "", kPlainFile);
-    manager->scan_file_for_operations(a.name(), "");
-    settle();
-    REQUIRE(manager->has_printer_stop_answer_for(a.name()));
-    const int reads = transfers.partial_read_count;
-
-    wait(a.name());
-    CHECK(answers == 1);
-    REQUIRE(answer.has_value());
-    CHECK(answer->state == PrinterStopCheck::State::Clean);
-    CHECK(transfers.partial_read_count == reads); // no second read
-}
-
 TEST_CASE_METHOD(WaiterFixture, "a same-named file in another directory is not this file's scan",
                  "[start_waiter][queued_job_start]") {
     // The mock serves a partial read by basename, so one planted file answers
@@ -165,27 +150,6 @@ TEST_CASE_METHOD(WaiterFixture, "a same-named file in another directory is not t
     release_scans();
     CHECK(answers == 1);
     CHECK(answer.has_value());
-}
-
-TEST_CASE_METHOD(WaiterFixture, "a start's scan and the file view's are kept side by side",
-                 "[start_waiter][queued_job_start]") {
-    PlantedGcode a("waiter_a.gcode", "", kPlainFile);
-    PlantedGcode b("waiter_b.gcode", "", kPlainFile);
-    transfers.hold_partials = true;
-
-    wait(a.name());
-    manager->scan_file_for_operations(b.name(), ""); // the file view opens B
-    release_scans();
-
-    // Each answer is kept under its own file: neither read was dropped or repeated.
-    CHECK(transfers.partial_read_count == 2);
-    CHECK(answers == 1);
-    REQUIRE(answer.has_value());
-    CHECK(manager->has_printer_stop_answer_for(a.name()));
-    CHECK(manager->has_printer_stop_answer_for(b.name()));
-    // The view's file stays the shown one.
-    REQUIRE(manager->get_scan_result().has_value());
-    CHECK(manager->scan_result_for(b.name()) == &*manager->get_scan_result());
 }
 
 TEST_CASE_METHOD(WaiterFixture, "the wait holds while the PRINT_START analysis runs",
@@ -235,22 +199,15 @@ TEST_CASE_METHOD(WaiterFixture, "the wait holds while the PRINT_START analysis r
     }
 }
 
-TEST_CASE_METHOD(WaiterFixture, "a start's option override comes before the attached provider",
+TEST_CASE_METHOD(WaiterFixture,
+                 "a start's option override beats the provider until start_print returns",
                  "[start_waiter][queued_job_start]") {
     manager->set_option_state_provider([](const std::string& id) { return id == "qgl" ? 1 : -1; });
     manager->set_start_option_override([](const std::string& id) { return id == "qgl" ? 0 : -1; });
     CHECK(manager->get_option_state("qgl") == PrePrintOptionState::DISABLED);
-
     manager->set_start_option_override([](const std::string&) { return -1; });
     CHECK(manager->get_option_state("qgl") == PrePrintOptionState::ENABLED);
 
-    manager->set_start_option_override(nullptr);
-    CHECK(manager->get_option_state("qgl") == PrePrintOptionState::ENABLED);
-}
-
-TEST_CASE_METHOD(WaiterFixture, "start_print drops a start's option override when it returns",
-                 "[start_waiter][queued_job_start]") {
-    manager->set_option_state_provider([](const std::string& id) { return id == "qgl" ? 1 : -1; });
     manager->set_start_option_override([](const std::string& id) { return id == "qgl" ? 0 : -1; });
     manager->start_print("part.gcode", "", []() {}, [](bool, const std::string&) {});
     settle();

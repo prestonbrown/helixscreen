@@ -24,6 +24,10 @@ namespace {
 class ProbeOverlayZOffsetFixture : public XMLTestFixture {
   public:
     ProbeOverlayZOffsetFixture() : XMLTestFixture() {
+        // The XML subject registry is process-global and never forgets an entry, so the
+        // subject outlives every test; ProbeOverlay registers the real one.
+        known_ = helix::test::xml_stand_in("probe_z_offset_known", 0);
+        lv_subject_set_int(known_, 0);
         setting_group_register();
         REQUIRE(register_component("header_bar"));
         REQUIRE(register_component("setting_section_header"));
@@ -56,6 +60,7 @@ class ProbeOverlayZOffsetFixture : public XMLTestFixture {
 
     lv_obj_t* overlay_ = nullptr;
     lv_obj_t* button_ = nullptr;
+    lv_subject_t* known_ = nullptr;
 };
 
 } // namespace
@@ -100,28 +105,15 @@ TEST_CASE_METHOD(ProbeOverlayZOffsetFixture,
 
 // A probe whose Z offset no status or config section gives shows no value
 // rather than a made-up 0.000 mm (#2089).
-TEST_CASE_METHOD(XMLTestFixture, "Probe overlay hides the Z offset row while the offset is unknown",
+TEST_CASE_METHOD(ProbeOverlayZOffsetFixture,
+                 "Probe overlay hides the Z offset row while the offset is unknown",
                  "[probe][xml][2089]") {
-    // The XML subject registry is process-global and never forgets an entry, so
-    // the subject outlives every test; ProbeOverlay registers the real one.
-    lv_subject_t* known = helix::test::xml_stand_in("probe_z_offset_known", 0);
-    lv_subject_set_int(known, 0);
-    setting_group_register();
-    REQUIRE(register_component("header_bar"));
-    REQUIRE(register_component("setting_section_header"));
-    REQUIRE(register_component("setting_action_row"));
-    REQUIRE(register_component("probe_overlay"));
-
-    lv_obj_t* overlay = create_component("probe_overlay");
-    REQUIRE(overlay != nullptr);
-    lv_obj_t* row = lv_obj_find_by_name(overlay, "probe_z_offset_row");
+    lv_obj_t* row = lv_obj_find_by_name(overlay_, "probe_z_offset_row");
     REQUIRE(row != nullptr);
-    process_lvgl(10);
     CHECK(lv_obj_is_hidden(row));
 
-    lv_subject_set_int(known, 1);
-    process_lvgl(10);
+    set("probe_z_offset_known", 1);
     CHECK_FALSE(lv_obj_is_hidden(row));
 
-    lv_subject_set_int(known, 0);
+    set("probe_z_offset_known", 0);
 }

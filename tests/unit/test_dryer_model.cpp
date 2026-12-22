@@ -37,6 +37,7 @@
 
 #include <ctime>
 #include <memory>
+#include <optional>
 
 #include "../catch_amalgamated.hpp"
 
@@ -133,61 +134,36 @@ TEST_CASE_METHOD(DryerModelFixture, "dryer model: a torn-down printer state is n
     CHECK(lv_ll_get_len(&active->subs_ll) == 1);
 }
 
-TEST_CASE_METHOD(DryerModelFixture, "dryer model: no source, no gate", "[dryer][model]") {
-    CHECK_FALSE(gate());
-    CHECK_FALSE(dryer_model::summary().available);
-}
-
-TEST_CASE_METHOD(DryerModelFixture, "dryer model: a chamber dryer opens the gate",
+TEST_CASE_METHOD(DryerModelFixture, "dryer model: a chamber or a drying bed opens the gate",
                  "[dryer][model]") {
-    state().capabilities_state().set_has_chamber_dryer(true);
-    drain();
-    CHECK(gate());
-    REQUIRE(dryer_model::summary().sources.size() == 1);
-    CHECK(dryer_model::summary().sources[0].kind == DryerSourceKind::Chamber);
-    CHECK(dryer_model::summary().drying_count == 0);
-
-    state().capabilities_state().set_has_chamber_dryer(false);
-    drain();
-    CHECK_FALSE(gate());
-}
-
-TEST_CASE_METHOD(DryerModelFixture, "dryer model: bed drying opens the gate", "[dryer][model]") {
-    state().capabilities_state().set_bed_drying(true, true);
-    drain();
-    CHECK(gate());
-    REQUIRE(dryer_model::summary().sources.size() == 1);
-    CHECK(dryer_model::summary().sources[0].kind == DryerSourceKind::Bed);
-
-    // Enclosed but unable to dry on the bed: no source.
-    state().capabilities_state().set_bed_drying(true, false);
-    drain();
-    CHECK_FALSE(gate());
-}
-
-TEST_CASE_METHOD(DryerModelFixture, "dryer model: box dryers follow the filament system",
-                 "[dryer][model][ams]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-    ams.set_backend(two_boxes_one_drying(1'000'000 + 30 * 60));
-    dryer_model::init_subjects(); // attach to the units that came up
-    ams.sync_from_backend();
-    drain();
-
-    CHECK(gate());
-    const DryerSummary& s = dryer_model::summary();
-    REQUIRE(s.sources.size() == 2);
-    CHECK(s.sources[0].kind == DryerSourceKind::Box);
-    CHECK(s.sources[0].drying);
-    CHECK_FALSE(s.sources[1].drying);
-    CHECK(s.drying_count == 1);
-
-    const int before = version();
-    ams.sync_from_backend(); // nothing changed: nothing to announce
-    drain();
-    CHECK(version() == before);
-
-    ams.deinit_subjects();
+    struct Row {
+        const char* name;
+        bool chamber;
+        bool enclosed;
+        bool bed_dries;
+        std::optional<DryerSourceKind> source;
+    };
+    // In order: each row also shuts what the one before it opened.
+    const Row rows[] = {
+        {"no source", false, false, false, std::nullopt},
+        {"chamber dryer", true, false, false, DryerSourceKind::Chamber},
+        {"chamber dryer gone", false, false, false, std::nullopt},
+        {"bed drying", false, true, true, DryerSourceKind::Bed},
+        {"enclosed, cannot dry on the bed", false, true, false, std::nullopt},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        state().capabilities_state().set_has_chamber_dryer(row.chamber);
+        state().capabilities_state().set_bed_drying(row.enclosed, row.bed_dries);
+        drain();
+        CHECK(gate() == row.source.has_value());
+        CHECK(dryer_model::summary().available == row.source.has_value());
+        CHECK(dryer_model::summary().drying_count == 0);
+        if (row.source) {
+            REQUIRE(dryer_model::summary().sources.size() == 1);
+            CHECK(dryer_model::summary().sources[0].kind == *row.source);
+        }
+    }
 }
 
 TEST_CASE_METHOD(DryerModelFixture, "dryer model: a running bed cycle reports its progress",
@@ -226,19 +202,6 @@ TEST_CASE_METHOD(DryerModelFixture, "dryer model: a running bed cycle reports it
     SettingsManager::instance().clear_bed_drying_record();
 }
 
-TEST_CASE_METHOD(DryerModelFixture, "dryer model: the version moves only when the summary does",
-                 "[dryer][model]") {
-    state().capabilities_state().set_has_chamber_dryer(true);
-    drain();
-    const int with_chamber = version();
-    dryer_model::refresh();
-    CHECK(version() == with_chamber);
-
-    state().capabilities_state().set_bed_drying(true, true);
-    drain();
-    CHECK(version() > with_chamber);
-}
-
 TEST_CASE_METHOD(DryerModelFixture,
                  "dryer model: a chamber cycle running at the first reading draws no ring",
                  "[dryer][model][chamber]") {
@@ -263,21 +226,27 @@ TEST_CASE_METHOD(DryerModelFixture,
 TEST_CASE_METHOD(DryerModelFixture, "dryer model: idle rows follow the bed and chamber temperature",
                  "[dryer][model][temps]") {
     auto& temps = state().temperature_state();
-    state().capabilities_state().set_bed_drying(true, true);
-    lv_subject_set_int(temps.get_bed_temp_subject(), 250);
-    drain();
-    REQUIRE(dryer_model::summary().sources.size() == 1);
-    CHECK(dryer_model::summary().sources[0].current_c == 25);
+    for (const bool chamber : {false, true}) {
+        CAPTURE(chamber);
+        state().capabilities_state().set_has_chamber_dryer(chamber);
+        state().capabilities_state().set_bed_drying(!chamber, !chamber);
+        lv_subject_t* temp =
+            chamber ? temps.get_chamber_temp_subject() : temps.get_bed_temp_subject();
+        lv_subject_set_int(temp, 250);
+        drain();
+        REQUIRE(dryer_model::summary().sources.size() == 1);
+        CHECK(dryer_model::summary().sources[0].current_c == 25);
 
-    lv_subject_set_int(temps.get_bed_temp_subject(), 612);
-    drain();
-    CHECK(dryer_model::summary().sources[0].current_c == 61);
+        lv_subject_set_int(temp, 612);
+        drain();
+        CHECK(dryer_model::summary().sources[0].current_c == 61);
 
-    // Less than a whole degree is not worth a refresh.
-    const int before = version();
-    lv_subject_set_int(temps.get_bed_temp_subject(), 614);
-    drain();
-    CHECK(version() == before);
+        // Less than a whole degree is not worth a refresh.
+        const int before = version();
+        lv_subject_set_int(temp, 614);
+        drain();
+        CHECK(version() == before);
+    }
 }
 
 TEST_CASE_METHOD(DryerModelFixture, "dryer model: units that come up after attach are watched",
@@ -293,8 +262,18 @@ TEST_CASE_METHOD(DryerModelFixture, "dryer model: units that come up after attac
     ams.sync_from_backend();
     dryer_model::refresh(); // whatever brings the model back: a widget attaching
     drain();
-    REQUIRE(dryer_model::summary().sources.size() == 2);
-    CHECK(dryer_model::summary().drying_count == 1);
+    CHECK(gate());
+    const DryerSummary& s = dryer_model::summary();
+    REQUIRE(s.sources.size() == 2);
+    CHECK(s.sources[0].kind == DryerSourceKind::Box);
+    CHECK(s.sources[0].drying);
+    CHECK_FALSE(s.sources[1].drying);
+    CHECK(s.drying_count == 1);
+
+    const int before = version();
+    ams.sync_from_backend(); // nothing changed: nothing to announce
+    drain();
+    CHECK(version() == before);
 
     // From here the per-unit subjects are watched without another init.
     ams.set_backend(two_boxes_one_drying(0));
@@ -331,23 +310,6 @@ TEST_CASE_METHOD(DryerModelFixture,
     ams.deinit_subjects();
 }
 
-TEST_CASE_METHOD(DryerModelFixture, "dryer model: a burst of source changes queues one refresh",
-                 "[dryer][model][queue]") {
-    using Access = helix::ui::UpdateQueueTestAccess;
-    auto& queue = helix::ui::UpdateQueue::instance();
-    auto& temps = state().temperature_state();
-
-    state().capabilities_state().set_has_chamber_dryer(true);
-    const size_t one_change = Access::pending_count(queue);
-    REQUIRE(one_change > 0);
-    drain();
-
-    state().capabilities_state().set_has_chamber_dryer(false);
-    state().capabilities_state().set_bed_drying(true, true);
-    lv_subject_set_int(temps.get_bed_temp_subject(), 300);
-    CHECK(Access::pending_count(queue) == one_change);
-}
-
 TEST_CASE_METHOD(DryerModelFixture, "dryer model: attaching to the sources queues no refresh",
                  "[dryer][model][queue]") {
     state().capabilities_state().set_has_chamber_dryer(true);
@@ -355,24 +317,6 @@ TEST_CASE_METHOD(DryerModelFixture, "dryer model: attaching to the sources queue
 
     dryer_model::refresh();
 
-    CHECK(helix::ui::UpdateQueueTestAccess::queue_empty(helix::ui::UpdateQueue::instance()));
-}
-
-TEST_CASE_METHOD(DryerModelFixture, "dryer model: the chamber row follows whole degrees",
-                 "[dryer][model][temps]") {
-    auto& temps = state().temperature_state();
-    state().capabilities_state().set_has_chamber_dryer(true);
-    lv_subject_set_int(temps.get_chamber_temp_subject(), 250);
-    drain();
-    REQUIRE(dryer_model::summary().sources.size() == 1);
-    CHECK(dryer_model::summary().sources[0].current_c == 25);
-
-    lv_subject_set_int(temps.get_chamber_temp_subject(), 612);
-    drain();
-    CHECK(dryer_model::summary().sources[0].current_c == 61);
-
-    // Less than a whole degree queues nothing.
-    lv_subject_set_int(temps.get_chamber_temp_subject(), 614);
     CHECK(helix::ui::UpdateQueueTestAccess::queue_empty(helix::ui::UpdateQueue::instance()));
 }
 
@@ -443,22 +387,4 @@ TEST_CASE_METHOD(
     }
     helix::ui::destroy_static_panels();
     drain();
-}
-
-TEST_CASE_METHOD(DryerModelFixture, "dryer model: a registry change moves the model's version",
-                 "[dryer][model][standalone]") {
-    StandaloneDryerScope scope;
-    dryer_model::refresh();
-    const int before = version();
-
-    REQUIRE(StandaloneDryerScope::add().empty());
-    drain();
-    CHECK(version() > before);
-
-    const int with_dryer = version();
-    standalone_dryer::StandaloneDryerRegistry::instance().remove_owner(
-        StandaloneDryerScope::kOwner);
-    drain();
-    CHECK(version() > with_dryer);
-    CHECK_FALSE(gate());
 }

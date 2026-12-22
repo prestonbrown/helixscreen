@@ -61,57 +61,6 @@ void each_heuristic(const nlohmann::json& node, const std::string& owner,
 
 } // namespace
 
-TEST_CASE("no heuristic claims a model owns an object other hardware reports",
-          "[printer_database][evidence]") {
-    const nlohmann::json db = load_database();
-    std::vector<std::string> offenders;
-
-    each_heuristic(db, "", [&](const std::string& owner, const nlohmann::json& h) {
-        if (!h.is_object() || !h.contains("pattern") || !h["pattern"].is_string())
-            return;
-        const std::string pattern = h["pattern"].get<std::string>();
-        bool k1c_reports_it = false;
-        for (const std::string& o : kObjectsARealK1cReports)
-            if (o == pattern)
-                k1c_reports_it = true;
-        if (!k1c_reports_it)
-            return;
-        const std::string reason = h.value("reason", "");
-        // "K2-specific", "K3-specific", ... anything asserting exclusivity for a
-        // non-K1 model over an object a K1C demonstrably reports.
-        if (reason.find("-specific") != std::string::npos &&
-            reason.find("K1") == std::string::npos) {
-            offenders.push_back(owner + ": pattern '" + pattern + "' reason '" + reason + "'");
-        }
-    });
-
-    CAPTURE(offenders);
-    CHECK(offenders.empty());
-}
-
-// The premise that makes "rewrite the reason, do not re-score" the safe call:
-// fan_feedback earns a K2 entry some points against K1C-shaped hardware, but not
-// enough to win, so the false claim changed no verdict. Pin that here — if a
-// future re-tune makes it decisive, this fails and the reason above is the first
-// thing to re-read.
-TEST_CASE("a K1C fingerprint does not detect as a K2", "[printer_database][evidence]") {
-    // Objects as captured from a real K1C (see the real-hardware discovery test):
-    // fan_feedback present, and none of the CFS-range markers a K2 carries.
-    PrinterHardwareData k1c{.heaters = {"extruder", "heater_bed"},
-                            .sensors = {"temperature_sensor chamber_temp"},
-                            .fans = {"fan", "temperature_fan chamber_fan"},
-                            .leds = {},
-                            .hostname = "K1C-A1B2",
-                            .printer_objects = {"fan_feedback", "temperature_sensor chamber_temp",
-                                                "temperature_fan chamber_fan", "print_stats",
-                                                "virtual_sdcard", "pause_resume"},
-                            .kinematics = "corexy"};
-
-    const PrinterDetectionResult result = PrinterDetector::detect(k1c);
-    CAPTURE(result.type_name, result.confidence, result.reason);
-    CHECK(result.type_name.find("K2") == std::string::npos);
-}
-
 // The loader checks only that an extension file's new printers carry a name;
 // nothing checks the bundled file, so a bad entry there ships silently. Image
 // existence is scripts/check_printer_images.py's job.

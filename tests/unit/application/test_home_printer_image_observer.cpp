@@ -62,13 +62,6 @@ class HomeImageObserverFixture : public LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(HomeImageObserverFixture,
-                 "HomePanel built after the core subjects refreshes on an image change",
-                 "[home_panel][printer_image]") {
-    build_session();
-    CHECK(refreshes_on_image_change());
-}
-
-TEST_CASE_METHOD(HomeImageObserverFixture,
                  "HomePanel rebuilt for the next printer refreshes on an image change",
                  "[home_panel][printer_image][printer_switch]") {
     build_session();

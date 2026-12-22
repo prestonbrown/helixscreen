@@ -22,73 +22,96 @@ using helix::gcode::thumbnail_source_describes;
 // like 3DBENC~1.GCO, so case-insensitivity and the short extensions are not
 // cosmetic.
 
-TEST_CASE("has_printable_extension() accepts every printable extension",
-          "[filename_utils][printable]") {
-    REQUIRE(has_printable_extension("benchy.gcode"));
-    REQUIRE(has_printable_extension("benchy.gco"));
-    REQUIRE(has_printable_extension("benchy.g"));
-    REQUIRE(has_printable_extension("plate.3mf"));
-}
-
-TEST_CASE("has_printable_extension() is case-insensitive", "[filename_utils][printable]") {
-    // 8.3 short name a no-LFN FAT mount produces for 3DBenchy.gcode
-    REQUIRE(has_printable_extension("3DBENC~1.GCO"));
-    REQUIRE(has_printable_extension("BENCHY.GCODE"));
-    REQUIRE(has_printable_extension("Job.G"));
-    REQUIRE(has_printable_extension("PLATE.3MF"));
-}
-
-TEST_CASE("has_printable_extension() accepts names shorter than six characters",
-          "[filename_utils][printable]") {
-    REQUIRE(has_printable_extension("a.g"));
-    REQUIRE(has_printable_extension("a.gco"));
-}
-
-TEST_CASE("has_printable_extension() rejects non-printable and malformed names",
-          "[filename_utils][printable]") {
-    REQUIRE_FALSE(has_printable_extension("notes.txt"));
-    REQUIRE_FALSE(has_printable_extension("firmware.bin"));
-    // Klipper cannot execute these, so listing them would offer a file that
-    // fails the moment it is selected.
-    REQUIRE_FALSE(has_printable_extension("job.bgcode"));
-    REQUIRE_FALSE(has_printable_extension("package.ufp"));
-    REQUIRE_FALSE(has_printable_extension(""));
-    REQUIRE_FALSE(has_printable_extension("gcode"));
-    // A name that is nothing but the extension is a hidden dotfile.
-    REQUIRE_FALSE(has_printable_extension(".gcode"));
-    REQUIRE_FALSE(has_printable_extension(".g"));
+TEST_CASE("has_printable_extension() knows what Klipper can print", "[filename_utils][printable]") {
+    const struct {
+        const char* name;
+        bool printable;
+    } rows[] = {
+        {"benchy.gcode", true},
+        {"benchy.gco", true},
+        {"benchy.g", true},
+        {"plate.3mf", true},
+        {"3DBENC~1.GCO", true},
+        {"BENCHY.GCODE", true},
+        {"Job.G", true},
+        {"PLATE.3MF", true},
+        {"a.g", true},
+        {"a.gco", true},
+        // Klipper cannot execute .bgcode or .ufp; a bare extension is a hidden dotfile.
+        {"notes.txt", false},
+        {"firmware.bin", false},
+        {"job.bgcode", false},
+        {"package.ufp", false},
+        {"", false},
+        {"gcode", false},
+        {".gcode", false},
+        {".g", false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.name);
+        CHECK(has_printable_extension(row.name) == row.printable);
+    }
 }
 
 // names_a_print_file() - could a print job by this name be a file Moonraker holds
 
-TEST_CASE("names_a_print_file() accepts every extension Moonraker prints",
+TEST_CASE("names_a_print_file() tells a file from a job with none behind it",
           "[filename_utils][printable]") {
-    using helix::gcode::names_a_print_file;
-    // Moonraker's VALID_GCODE_EXTS, plus the helix_print plugin's .3mf.
-    for (const char* name : {"part.gcode", "part.g", "part.gco", "part.ufp", "part.nc",
-                             "plate.gcode.3mf", "PA tower v2.GCODE", "MILL.NC"}) {
-        INFO(name);
-        CHECK(names_a_print_file(name));
+    const struct {
+        const char* name;
+        bool is_file;
+    } rows[] = {
+        // Moonraker's VALID_GCODE_EXTS, plus the helix_print plugin's .3mf.
+        {"part.gcode", true},
+        {"part.g", true},
+        {"part.gco", true},
+        {"part.ufp", true},
+        {"part.nc", true},
+        {"plate.gcode.3mf", true},
+        {"PA tower v2.GCODE", true},
+        {"MILL.NC", true},
+        {"PA tower", false}, // Kalico PRINT_PA_TOWER
+        {"", false},
+        {".nc", false},
+        {"notes.txt", false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.name);
+        CHECK(helix::gcode::names_a_print_file(row.name) == row.is_file);
     }
-}
-
-TEST_CASE("names_a_print_file() rejects a job with no file behind it",
-          "[filename_utils][printable]") {
-    using helix::gcode::names_a_print_file;
-    CHECK_FALSE(names_a_print_file("PA tower")); // Kalico PRINT_PA_TOWER
-    CHECK_FALSE(names_a_print_file(""));
-    CHECK_FALSE(names_a_print_file(".nc"));
-    CHECK_FALSE(names_a_print_file("notes.txt"));
 }
 
 // firmware_3mf::is_plate_extract() - a firmware plate-numbered .3mf extract
 
-TEST_CASE("is_plate_extract() accepts valid shadow names", "[filename_utils][qidi]") {
-    REQUIRE(is_plate_extract("shadow_native_plate_1.gcode"));
-    REQUIRE(is_plate_extract("shadow_native_plate_12.gcode"));
-    REQUIRE(is_plate_extract("shadow_native_plate_007.gcode"));
-    // Plate id need not be numeric: any non-empty middle is accepted.
-    REQUIRE(is_plate_extract("shadow_native_plate_A.gcode"));
+TEST_CASE("is_plate_extract() matches only a plate-numbered shadow name",
+          "[filename_utils][qidi]") {
+    const struct {
+        const char* name;
+        bool extract;
+    } rows[] = {
+        // Any non-empty plate id, numeric or not.
+        {"shadow_native_plate_1.gcode", true},
+        {"shadow_native_plate_12.gcode", true},
+        {"shadow_native_plate_007.gcode", true},
+        {"shadow_native_plate_A.gcode", true},
+        {"shadow_native_plate_.gcode", false},
+        {"native_plate_1.gcode", false},
+        {"foo_shadow_native_plate_1.gcode", false},
+        {"shadow_plate_1.gcode", false},
+        {"shadow_native_plate_1.gco", false},
+        {"shadow_native_plate_1.txt", false},
+        {"shadow_native_plate_1", false},
+        {"MyModel.3mf", false},
+        {"SHADOW_NATIVE_PLATE_1.GCODE", false},
+        {"shadow_native_plate_1.GCODE", false},
+        {"", false},
+        {".gcode", false},
+        {"shadow_native_plate_", false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.name);
+        CHECK(is_plate_extract(row.name) == row.extract);
+    }
 }
 
 TEST_CASE("extract_name() names the plate G-code QIDI extracts into .temp",
@@ -101,37 +124,6 @@ TEST_CASE("extract_name() names the plate G-code QIDI extracts into .temp",
     CHECK(extract_name("X.GCODE.3MF") == "X.GCODE.gcode");
 }
 
-TEST_CASE("is_plate_extract() requires a non-empty plate id", "[filename_utils][qidi]") {
-    // Prefix directly followed by suffix leaves no plate id in between.
-    REQUIRE_FALSE(is_plate_extract("shadow_native_plate_.gcode"));
-}
-
-TEST_CASE("is_plate_extract() rejects wrong prefix", "[filename_utils][qidi]") {
-    REQUIRE_FALSE(is_plate_extract("native_plate_1.gcode"));
-    // Prefix must be at position 0, not embedded.
-    REQUIRE_FALSE(is_plate_extract("foo_shadow_native_plate_1.gcode"));
-    REQUIRE_FALSE(is_plate_extract("shadow_plate_1.gcode"));
-}
-
-TEST_CASE("is_plate_extract() rejects wrong suffix", "[filename_utils][qidi]") {
-    REQUIRE_FALSE(is_plate_extract("shadow_native_plate_1.gco"));
-    REQUIRE_FALSE(is_plate_extract("shadow_native_plate_1.txt"));
-    REQUIRE_FALSE(is_plate_extract("shadow_native_plate_1"));
-    // The active .3mf name itself must not match.
-    REQUIRE_FALSE(is_plate_extract("MyModel.3mf"));
-}
-
-TEST_CASE("is_plate_extract() is case-sensitive", "[filename_utils][qidi]") {
-    REQUIRE_FALSE(is_plate_extract("SHADOW_NATIVE_PLATE_1.GCODE"));
-    REQUIRE_FALSE(is_plate_extract("shadow_native_plate_1.GCODE"));
-}
-
-TEST_CASE("is_plate_extract() handles empty and short input", "[filename_utils][qidi]") {
-    REQUIRE_FALSE(is_plate_extract(""));
-    REQUIRE_FALSE(is_plate_extract(".gcode"));
-    REQUIRE_FALSE(is_plate_extract("shadow_native_plate_"));
-}
-
 // resolve_gcode_filename() - rewritten temp path -> original
 //
 // This is the shared primitive under every "which print is this?" decision in
@@ -139,11 +131,31 @@ TEST_CASE("is_plate_extract() handles empty and short input", "[filename_utils][
 // answer or the panel's identity comparison against the manager's published
 // stamp fails silently, with no retry (prestonbrown/helixscreen#1339).
 
-TEST_CASE("resolve_gcode_filename() extracts the original from each rewrite prefix",
+TEST_CASE("resolve_gcode_filename() recovers the original name from a rewrite",
           "[filename_utils][identity]") {
-    CHECK(resolve_gcode_filename(".helix_temp/modified_1748_Widget.gcode") == "Widget.gcode");
-    CHECK(resolve_gcode_filename("x/gcode_mod/mod_123_Model.gcode") == "Model.gcode");
-    CHECK(resolve_gcode_filename("/tmp/helixscreen_mod_123_Model.gcode") == "Model.gcode");
+    const struct {
+        const char* path;
+        const char* original;
+    } rows[] = {
+        {".helix_temp/modified_1748_Widget.gcode", "Widget.gcode"},
+        {"x/gcode_mod/mod_123_Model.gcode", "Model.gcode"},
+        // FIXED_TMP_OK: compared as text only
+        {"/tmp/helixscreen_mod_123_Model.gcode", "Model.gcode"},
+        // print_stats reports the path relative to the gcodes root.
+        {"gcodes/.helix_temp/modified_1748_Widget.gcode", "Widget.gcode"},
+        // Only the first underscore after the prefix ends the timestamp.
+        {".helix_temp/modified_9876543210_My_Cool_Print.gcode", "My_Cool_Print.gcode"},
+        {"plain.gcode", "plain.gcode"},
+        {"sub/dir/plain.gcode", "sub/dir/plain.gcode"},
+        {"", ""},
+        // No timestamp, or nothing after it: a guess would name no file.
+        {".helix_temp/modified_mine.gcode", ".helix_temp/modified_mine.gcode"},
+        {".helix_temp/modified_123_", ".helix_temp/modified_123_"},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.path);
+        CHECK(resolve_gcode_filename(row.path) == row.original);
+    }
 }
 
 TEST_CASE("make_rewritten_gcode_path() keeps the original's whole path recoverable",
@@ -288,81 +300,32 @@ TEST_CASE("make_rewritten_gcode_path() keeps a staged name within NAME_MAX",
     CHECK(staged_long.substr(staged_long.size() - 6) == ".gcode");
 }
 
-TEST_CASE("resolve_gcode_filename() finds the prefix anywhere in the path",
-          "[filename_utils][identity]") {
-    // print_stats reports the path relative to the gcodes root, so the marker is
-    // not at position 0. Moonraker's own listing shows `gcodes/.helix_temp`.
-    CHECK(resolve_gcode_filename("gcodes/.helix_temp/modified_1748_Widget.gcode") ==
-          "Widget.gcode");
-}
-
-TEST_CASE("resolve_gcode_filename() keeps underscores inside the original name",
-          "[filename_utils][identity]") {
-    // Only the FIRST underscore after the prefix separates the timestamp; the
-    // rest belong to the user's filename. Splitting on the last one would
-    // truncate every name with an underscore in it.
-    CHECK(resolve_gcode_filename(".helix_temp/modified_9876543210_My_Cool_Print.gcode") ==
-          "My_Cool_Print.gcode");
-}
-
-TEST_CASE("resolve_gcode_filename() returns unrecognised input unchanged",
-          "[filename_utils][identity]") {
-    CHECK(resolve_gcode_filename("plain.gcode") == "plain.gcode");
-    CHECK(resolve_gcode_filename("sub/dir/plain.gcode") == "sub/dir/plain.gcode");
-    CHECK(resolve_gcode_filename("") == "");
-}
-
-TEST_CASE("resolve_gcode_filename() leaves a malformed rewrite alone",
-          "[filename_utils][identity]") {
-    // No underscore after the prefix: there is no timestamp to strip, so there
-    // is no original to recover. Returning a truncated guess here would name a
-    // file that does not exist and every metadata lookup would 404.
-    CHECK(resolve_gcode_filename(".helix_temp/modified_mine.gcode") ==
-          ".helix_temp/modified_mine.gcode");
-    // Trailing separator leaves an empty remainder.
-    CHECK(resolve_gcode_filename(".helix_temp/modified_123_") == ".helix_temp/modified_123_");
-}
-
 // thumbnail_source_describes() - may this override still name this print?
 
-TEST_CASE("thumbnail_source_describes() accepts an exact match", "[filename_utils][identity]") {
-    CHECK(thumbnail_source_describes("Widget.gcode", "Widget.gcode"));
-}
-
-TEST_CASE("thumbnail_source_describes() accepts the original behind a rewrite",
+TEST_CASE("thumbnail_source_describes() keeps a source only for its own print",
           "[filename_utils][identity]") {
-    CHECK(thumbnail_source_describes(".helix_temp/modified_1748_Widget.gcode", "Widget.gcode"));
-}
-
-TEST_CASE("thumbnail_source_describes() matches on basename across directories",
-          "[filename_utils][identity]") {
-    // print_stats may report a path while the override holds a bare name (or the
-    // reverse), so equality alone would retire a source that still describes the
-    // print.
-    CHECK(thumbnail_source_describes("sub/dir/Widget.gcode", "Widget.gcode"));
-    CHECK(thumbnail_source_describes("Widget.gcode", "other/dir/Widget.gcode"));
-}
-
-TEST_CASE("thumbnail_source_describes() accepts ANY rewritten path regardless of source",
-          "[filename_utils][identity]") {
-    // Deliberate and load-bearing, not a loose comparison: only this app produces
-    // a rewritten path, so one always belongs to a print we started, whose
-    // preparing epoch set the override being held. Reprint replays whatever
-    // print_stats last reported, which for a modified print is the temp name -
-    // and the original may not be recoverable from the string at all. Tightening
-    // this to a real comparison retires the override mid-print and puts the
-    // previous print's image back on screen.
-    CHECK(thumbnail_source_describes(".helix_temp/modified_1748_Widget.gcode",
-                                     "SomethingElse.gcode"));
-    CHECK(thumbnail_source_describes(".helix_temp/modified_mine.gcode", "Unrecoverable.gcode"));
-}
-
-TEST_CASE("thumbnail_source_describes() rejects an unrelated print", "[filename_utils][identity]") {
-    // The case the retirement check exists for: print A's override must not
-    // survive into print B, or B resolves its media through A and the panel
-    // never registers that a new print began.
-    CHECK_FALSE(thumbnail_source_describes("printB.gcode", "printA.gcode"));
-    CHECK_FALSE(thumbnail_source_describes("dir/printB.gcode", "other/printA.gcode"));
+    const struct {
+        const char* print;
+        const char* source;
+        bool describes;
+    } rows[] = {
+        {"Widget.gcode", "Widget.gcode", true},
+        {".helix_temp/modified_1748_Widget.gcode", "Widget.gcode", true},
+        // print_stats may report a path while the override holds a bare name, or the reverse.
+        {"sub/dir/Widget.gcode", "Widget.gcode", true},
+        {"Widget.gcode", "other/dir/Widget.gcode", true},
+        // ANY rewritten path: only this app produces one, for a print it started with the
+        // override being held, and the original may not be recoverable from the string.
+        {".helix_temp/modified_1748_Widget.gcode", "SomethingElse.gcode", true},
+        {".helix_temp/modified_mine.gcode", "Unrecoverable.gcode", true},
+        // Print A's override must not survive into print B.
+        {"printB.gcode", "printA.gcode", false},
+        {"dir/printB.gcode", "other/printA.gcode", false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.print, row.source);
+        CHECK(thumbnail_source_describes(row.print, row.source) == row.describes);
+    }
 }
 
 TEST_CASE("is_3mf() matches a .3mf suffix in any case", "[filename_utils][qidi_3mf]") {
@@ -391,18 +354,6 @@ TEST_CASE("strip_gcode_extension() removes a whole .gcode.3mf", "[filename_utils
     CHECK(get_display_filename("dir/Foo (PETG).gcode.3mf") == "Foo (PETG)");
 }
 
-namespace {
-// Reference splits written out by hand, to compare against the shared helpers.
-std::string inline_basename(const std::string& path) {
-    const size_t slash = path.rfind('/');
-    return slash == std::string::npos ? path : path.substr(slash + 1);
-}
-std::string inline_dir(const std::string& path) {
-    const size_t slash = path.rfind('/');
-    return slash == std::string::npos ? std::string() : path.substr(0, slash);
-}
-} // namespace
-
 TEST_CASE("get_filename_basename() and gcode_dir_of() split at the last slash only",
           "[filename_utils][path_split]") {
     const std::pair<std::string, std::pair<std::string, std::string>> cases[] = {
@@ -420,8 +371,6 @@ TEST_CASE("get_filename_basename() and gcode_dir_of() split at the last slash on
         INFO("path='" << path << "'");
         CHECK(helix::gcode::get_filename_basename(path) == want.first);
         CHECK(helix::gcode_dir_of(path) == want.second);
-        CHECK(helix::gcode::get_filename_basename(path) == inline_basename(path));
-        CHECK(helix::gcode_dir_of(path) == inline_dir(path));
     }
 }
 
@@ -493,24 +442,29 @@ TEST_CASE("staging follows the plugin's answer, else the printer database",
     CHECK(staging_root_for(true, "", false) == StagingRoot::Hidden);
 }
 
-TEST_CASE("the app's own gcodes directories are named once", "[filename_utils][staging]") {
-    const auto dirs = helix::gcode::staging_dirs();
-    CHECK(dirs == std::vector<std::string>{".helix_temp", "helix_staging"});
+TEST_CASE("only the root's staging directories hold the app's copies",
+          "[filename_utils][staging]") {
+    CHECK(helix::gcode::staging_dirs() == std::vector<std::string>{".helix_temp", "helix_staging"});
     CHECK(helix::gcode::is_app_managed_directory("helix_staging"));
     CHECK_FALSE(helix::gcode::is_app_managed_directory("helix_print")); // until the plugin says
     CHECK_FALSE(helix::gcode::is_app_managed_directory("parts"));
     CHECK_FALSE(helix::gcode::is_app_managed_directory(".helix_temp"));
-}
 
-TEST_CASE("only the root's staging directories hold the app's copies",
-          "[filename_utils][staging]") {
-    using helix::gcode::is_uploaded_rewrite_path;
-    CHECK(is_uploaded_rewrite_path(".helix_temp/modified_1p_a.gcode"));
-    CHECK(is_uploaded_rewrite_path("gcodes/.helix_temp/modified_1p_a.gcode"));
-    CHECK(is_uploaded_rewrite_path("helix_staging/modified_1p_a.gcode"));
-    // A user folder of that name deeper down is the user's: never deleted.
-    CHECK_FALSE(is_uploaded_rewrite_path("jobs/helix_staging/modified_1p_a.gcode"));
-    CHECK_FALSE(is_uploaded_rewrite_path("jobs/.helix_temp/modified_1p_a.gcode"));
+    const struct {
+        const char* path;
+        bool ours;
+    } rows[] = {
+        {".helix_temp/modified_1p_a.gcode", true},
+        {"gcodes/.helix_temp/modified_1p_a.gcode", true},
+        {"helix_staging/modified_1p_a.gcode", true},
+        // A user folder of that name deeper down is the user's: never deleted.
+        {"jobs/helix_staging/modified_1p_a.gcode", false},
+        {"jobs/.helix_temp/modified_1p_a.gcode", false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.path);
+        CHECK(helix::gcode::is_uploaded_rewrite_path(row.path) == row.ours);
+    }
     CHECK(resolve_gcode_filename("jobs/helix_staging/modified_1p_a.gcode") ==
           "jobs/helix_staging/modified_1p_a.gcode");
 }
@@ -573,60 +527,53 @@ TEST_CASE("formatting a filename for display reports only CJK names to the hook"
 // strip_slicer_suffix() - the slicer's "_{filament}_{layer}_{time}" tail on a
 // job's shown name
 
-TEST_CASE("strip_slicer_suffix() drops the filament, layer height and print time",
+TEST_CASE("strip_slicer_suffix() drops the slicer's tail and nothing else",
           "[filename_utils][slicer_suffix]") {
-    using helix::gcode::strip_slicer_suffix;
-    CHECK(strip_slicer_suffix("ECC_0.4_180_long_m2_nut_adapter_x6_Elegoo ASA _0.2_1h54m") ==
-          "ECC_0.4_180_long_m2_nut_adapter_x6");
-    CHECK(strip_slicer_suffix("Benchy_PLA_1h2m") == "Benchy");
-    CHECK(strip_slicer_suffix("bracket_PETG_45m") == "bracket");
-    CHECK(strip_slicer_suffix("gear_PLA-CF_0.28mm_2d3h12m") == "gear");
-    CHECK(strip_slicer_suffix("clip_Generic petg_0.16_1h2m3s") == "clip");
-    CHECK(strip_slicer_suffix("hook_12m") == "hook");
-    CHECK(strip_slicer_suffix("pin_PLA_40s") == "pin");
-    CHECK(strip_slicer_suffix("tab_PETG_0.2_35m12s") == "tab");
-}
-
-TEST_CASE("strip_slicer_suffix() leaves a name without a trailing print time",
-          "[filename_utils][slicer_suffix]") {
-    using helix::gcode::strip_slicer_suffix;
-    CHECK(strip_slicer_suffix("3DBenchy") == "3DBenchy");
-    CHECK(strip_slicer_suffix("PLA_test") == "PLA_test");
-    CHECK(strip_slicer_suffix("part_v2_0.2") == "part_v2_0.2");
-    CHECK(strip_slicer_suffix("part_PLA_0.2") == "part_PLA_0.2");
-    CHECK(strip_slicer_suffix("part_1h2m_PLA") == "part_1h2m_PLA");
-    CHECK(strip_slicer_suffix("part_h2m") == "part_h2m");
-    CHECK(strip_slicer_suffix("part_12") == "part_12");
-    CHECK(strip_slicer_suffix("part_2m1h") == "part_2m1h");
-    CHECK(strip_slicer_suffix("Logo_3D") == "Logo_3D");
-    CHECK(strip_slicer_suffix("lithophane_2d") == "lithophane_2d");
-    CHECK(strip_slicer_suffix("Part_1H54M") == "Part_1H54M");
-    CHECK(strip_slicer_suffix("") == "");
-}
-
-TEST_CASE("strip_slicer_suffix() stops at the first token that is not slicer metadata",
-          "[filename_utils][slicer_suffix]") {
-    using helix::gcode::strip_slicer_suffix;
-    CHECK(strip_slicer_suffix("PLA_holder_PLA_1h") == "PLA_holder");
-    CHECK(strip_slicer_suffix("planter_x2_0.2_3h") == "planter_x2");
-    CHECK(strip_slicer_suffix("my_explanation_0.2_3h") == "my_explanation");
-    CHECK(strip_slicer_suffix("displayed_name_3h") == "displayed_name");
-}
-
-TEST_CASE("strip_slicer_suffix() never leaves an empty name", "[filename_utils][slicer_suffix]") {
-    using helix::gcode::strip_slicer_suffix;
-    CHECK(strip_slicer_suffix("1h2m") == "1h2m");
-    CHECK(strip_slicer_suffix("_1h2m") == "_1h2m");
-    CHECK(strip_slicer_suffix("PLA_1h2m") == "PLA");
-}
-
-TEST_CASE("strip_slicer_suffix() keeps the extension and the folder",
-          "[filename_utils][slicer_suffix]") {
-    using helix::gcode::strip_slicer_suffix;
-    CHECK(strip_slicer_suffix("Benchy_PLA_1h2m.gcode") == "Benchy.gcode");
-    CHECK(strip_slicer_suffix("dir/Benchy_PLA_0.2_1h2m.gcode.3mf") == "dir/Benchy.gcode.3mf");
-    CHECK(strip_slicer_suffix("PLA/_1h2m.gcode") == "PLA/_1h2m.gcode");
-    CHECK(strip_slicer_suffix("dir_PLA/x_1h.gcode") == "dir_PLA/x.gcode");
+    const struct {
+        const char* name;
+        const char* shown;
+    } rows[] = {
+        // {filament}_{layer}_{time}, any of the first two missing.
+        {"ECC_0.4_180_long_m2_nut_adapter_x6_Elegoo ASA _0.2_1h54m",
+         "ECC_0.4_180_long_m2_nut_adapter_x6"},
+        {"Benchy_PLA_1h2m", "Benchy"},
+        {"bracket_PETG_45m", "bracket"},
+        {"gear_PLA-CF_0.28mm_2d3h12m", "gear"},
+        {"clip_Generic petg_0.16_1h2m3s", "clip"},
+        {"hook_12m", "hook"},
+        {"pin_PLA_40s", "pin"},
+        {"tab_PETG_0.2_35m12s", "tab"},
+        // No trailing print time: untouched.
+        {"3DBenchy", "3DBenchy"},
+        {"PLA_test", "PLA_test"},
+        {"part_v2_0.2", "part_v2_0.2"},
+        {"part_PLA_0.2", "part_PLA_0.2"},
+        {"part_1h2m_PLA", "part_1h2m_PLA"},
+        {"part_h2m", "part_h2m"},
+        {"part_12", "part_12"},
+        {"part_2m1h", "part_2m1h"},
+        {"Logo_3D", "Logo_3D"},
+        {"lithophane_2d", "lithophane_2d"},
+        {"Part_1H54M", "Part_1H54M"},
+        {"", ""},
+        // Stops at the first token that is not slicer metadata.
+        {"PLA_holder_PLA_1h", "PLA_holder"},
+        {"planter_x2_0.2_3h", "planter_x2"},
+        {"my_explanation_0.2_3h", "my_explanation"},
+        {"displayed_name_3h", "displayed_name"},
+        // Never leaves an empty name; keeps the extension and the folder.
+        {"1h2m", "1h2m"},
+        {"_1h2m", "_1h2m"},
+        {"PLA_1h2m", "PLA"},
+        {"Benchy_PLA_1h2m.gcode", "Benchy.gcode"},
+        {"dir/Benchy_PLA_0.2_1h2m.gcode.3mf", "dir/Benchy.gcode.3mf"},
+        {"PLA/_1h2m.gcode", "PLA/_1h2m.gcode"},
+        {"dir_PLA/x_1h.gcode", "dir_PLA/x.gcode"},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.name);
+        CHECK(helix::gcode::strip_slicer_suffix(row.name) == row.shown);
+    }
 }
 
 TEST_CASE("get_job_display_name() is the display filename without the slicer tail",

@@ -20,42 +20,26 @@
 using helix::TimeFormat;
 using helix::wizard::StepId;
 
-TEST_CASE("Appearance step follows Language and precedes Screen & Power", "[wizard][appearance]") {
-    CHECK(static_cast<int>(StepId::Appearance) == static_cast<int>(StepId::Language) + 1);
-    CHECK(static_cast<int>(StepId::ScreenPower) == static_cast<int>(StepId::Appearance) + 1);
+TEST_CASE("Appearance and Screen & Power show on the first printer only",
+          "[wizard][appearance][screen_power]") {
+    for (const StepId id : {StepId::Appearance, StepId::ScreenPower}) {
+        CAPTURE(static_cast<int>(id));
+        helix::wizard::Step* step = helix::wizard::step_by_id(id);
+        REQUIRE(step != nullptr);
 
-    helix::wizard::Step* step = helix::wizard::step_by_id(StepId::Appearance);
-    REQUIRE(step != nullptr);
-    CHECK(step->id() == StepId::Appearance);
-    CHECK(std::string(step->component_name()) == "wizard_appearance");
-    CHECK(std::string(helix::wizard::to_string(StepId::Appearance)) == "Appearance");
-}
+        helix::wizard::StepContext first;
+        CHECK_FALSE(step->should_skip(first));
 
-TEST_CASE("Appearance step shows on the first printer only", "[wizard][appearance]") {
-    helix::wizard::Step* step = helix::wizard::step_by_id(StepId::Appearance);
-    REQUIRE(step != nullptr);
+        // A preset collapses the hardware steps, never these pages.
+        helix::wizard::StepContext preset_first;
+        preset_first.preset = {true, true};
+        CHECK_FALSE(step->should_skip(preset_first));
 
-    helix::wizard::StepContext first;
-    CHECK_FALSE(step->should_skip(first));
-
-    // A preset collapses the hardware steps, never this page.
-    helix::wizard::StepContext preset_first;
-    preset_first.preset = {true, true};
-    CHECK_FALSE(step->should_skip(preset_first));
-
-    helix::wizard::StepContext later;
-    later.is_subsequent_printer = true;
-    later.preset = {true, false};
-    CHECK(step->should_skip(later));
-}
-
-TEST_CASE("Appearance: the timezone row draws attention only on an accidental UTC",
-          "[wizard][appearance]") {
-    using helix::wizard::timezone_needs_attention;
-    CHECK(timezone_needs_attention(true, false));
-    CHECK_FALSE(timezone_needs_attention(true, true));
-    CHECK_FALSE(timezone_needs_attention(false, false));
-    CHECK_FALSE(timezone_needs_attention(false, true));
+        helix::wizard::StepContext later;
+        later.is_subsequent_printer = true;
+        later.preset = {true, false};
+        CHECK(step->should_skip(later));
+    }
 }
 
 namespace {

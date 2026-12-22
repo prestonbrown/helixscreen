@@ -112,29 +112,21 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-TEST_CASE("gate_subject_lifetime: every widget gate subject has an owner row",
+TEST_CASE("gate_subject_lifetime: every gate subject has an owner row",
           "[panel_widget][manager][observer]") {
+    // Subjects a widget gates on, and subjects the shipped default table `requires`: both
+    // re-resolve the layout, so both need an owner.
     std::set<std::string> covered;
     for (const auto& row : owners())
         covered.insert(row.first);
+    const auto in_table =
+        helix::layout::subjects_named_by(*PanelWidgetConfig::load_default_table());
+    REQUIRE_FALSE(in_table.empty());
+    std::set<std::string> names(in_table.begin(), in_table.end());
     for (const auto& def : get_all_widget_defs()) {
-        if (!def.hardware_gate_subject)
-            continue;
-        INFO("gate subject " << def.hardware_gate_subject);
-        CHECK(covered.count(def.hardware_gate_subject) == 1);
-        CHECK(gate_subject_lifetime(def.hardware_gate_subject) != nullptr);
+        if (def.hardware_gate_subject)
+            names.insert(def.hardware_gate_subject);
     }
-}
-
-TEST_CASE("gate_subject_lifetime: every subject the shipped default table names has an owner row",
-          "[panel_widget][manager][observer]") {
-    // A `requires` subject re-resolves the live default exactly like a widget
-    // gate, so it needs the same owner mapping.
-    std::set<std::string> covered;
-    for (const auto& row : owners())
-        covered.insert(row.first);
-    const auto names = helix::layout::subjects_named_by(*PanelWidgetConfig::load_default_table());
-    REQUIRE_FALSE(names.empty());
     for (const auto& name : names) {
         INFO("subject " << name);
         CHECK(covered.count(name) == 1);

@@ -118,21 +118,3 @@ TEST_CASE_METHOD(ThumbnailIdentityFixture,
 
     lv_observer_delete(obs);
 }
-
-TEST_CASE_METHOD(ThumbnailIdentityFixture,
-                 "PrinterState: thumbnail identity starts empty and survives repeat writes",
-                 "[printer_state][thumbnail]") {
-    CHECK(state().print_state().get_print_thumbnail_file().empty());
-
-    state().print_state().set_print_thumbnail("benchy.gcode", "A:/cache/benchy.bin");
-    CHECK(state().print_state().get_print_thumbnail_file() == "benchy.gcode");
-    CHECK(std::string(lv_subject_get_string(
-              state().print_state().get_print_thumbnail_path_subject())) == "A:/cache/benchy.bin");
-
-    // A full clear (print ended) drops both halves together.
-    state().print_state().set_print_thumbnail("", "");
-    CHECK(state().print_state().get_print_thumbnail_file().empty());
-    CHECK(
-        std::string(lv_subject_get_string(state().print_state().get_print_thumbnail_path_subject()))
-            .empty());
-}

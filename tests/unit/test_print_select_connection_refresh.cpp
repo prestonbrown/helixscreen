@@ -91,20 +91,12 @@ class UnvisitedFixture : private PrintSelectGlobalStateReset, public PrintSelect
 } // namespace
 
 TEST_CASE_METHOD(ConnectionRefreshFixture,
-                 "Print select: the first visit lists once; the observer's registration adds none",
+                 "Print select: the first visit lists once and a reconnect lists again",
                  "[print_select][refresh][connection]") {
-    // The observer's registration fire is still queued: the first visit
-    // activates ahead of it, as the deferred build on the K-Touch does.
+    // The observer's registration fire is still queued: the first visit activates ahead of it,
+    // as the deferred build on the K-Touch does.
     NavigationManager::instance().set_active(PanelId::PrintSelect);
     REQUIRE(listings() == 1);
-
-    drain();
-    REQUIRE(listings() == 1);
-}
-
-TEST_CASE_METHOD(ConnectionRefreshFixture, "Print select: a reconnect lists again",
-                 "[print_select][refresh][connection]") {
-    NavigationManager::instance().set_active(PanelId::PrintSelect);
     drain();
     REQUIRE(listings() == 1);
 

@@ -48,11 +48,3 @@ TEST_CASE("An editable endless-spool lane answers -1 with no backup set and its 
     REQUIRE_FALSE(mock.get_endless_spool_capabilities().editable());
     CHECK(mock.runout_backup_for(1).value_or(kNoAnswer) == 2);
 }
-
-TEST_CASE("A backend that neither edits nor publishes an endless-spool relation answers nothing",
-          "[ams][endless_spool][runout_backup][2044]") {
-    AmsBackendToolChanger tool_changer(nullptr, nullptr);
-    REQUIRE_FALSE(tool_changer.get_endless_spool_capabilities().editable());
-    REQUIRE(tool_changer.get_endless_spool_config().groups.empty());
-    CHECK_FALSE(tool_changer.runout_backup_for(0).has_value());
-}

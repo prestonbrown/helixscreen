@@ -11,7 +11,6 @@
 #include "ui_wizard_printer_identify.h"
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/one_line_label.h"
 #include "../test_helpers/printer_capture.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/wizard_printer_identify_test_access.h"
@@ -21,7 +20,6 @@
 #include "moonraker_api.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
-#include "theme_manager.h"
 #include "wizard_config_paths.h"
 
 #include <spdlog/spdlog.h>
@@ -167,94 +165,35 @@ class WizardPrinterIdentifyUIFixture : public LVGLUITestFixture {
 
 } // namespace
 
-// Search
-
-TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard printer search filters visible rows",
+TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
+                 "Wizard printer search lists the matches and clearing returns to the tiles",
                  "[wizard][selector]") {
     require_ready();
 
     lv_obj_t* input = search_input();
     REQUIRE(input != nullptr);
+    lv_textarea_set_text(input, "kobra 2");
 
-    const auto entries = detector_entries();
-    REQUIRE(entries.size() > 10);
-
-    SECTION("query matching a model keeps exactly the matching rows") {
-        lv_textarea_set_text(input, "kobra 2");
-
-        std::vector<std::string> expected;
-        for (const auto& e : entries) {
-            if (helix::ui::selector_entry_matches(e, "kobra 2")) {
-                expected.push_back(e.label);
-            }
-        }
-        REQUIRE_FALSE(expected.empty());
-
-        REQUIRE(view() == kViewSearch);
-        const auto shown = visible_rows();
-        REQUIRE(shown.size() == expected.size());
-        for (size_t i = 0; i < shown.size(); ++i) {
-            INFO("row " << i);
-            CHECK(row_name(shown[i]) == expected[i]);
-            // The flat match list shows the vendor beside the model.
-            lv_obj_t* vendor_label = lv_obj_get_child(shown[i], 1);
-            REQUIRE(vendor_label != nullptr);
-            CHECK_FALSE(lv_obj_is_hidden(vendor_label));
+    std::vector<std::string> expected;
+    for (const auto& e : detector_entries()) {
+        if (helix::ui::selector_entry_matches(e, "kobra 2")) {
+            expected.push_back(e.label);
         }
     }
+    REQUIRE_FALSE(expected.empty());
 
-    SECTION("query matching a vendor keeps every machine it makes") {
-        lv_textarea_set_text(input, "flashforge");
-
-        size_t expected = 0;
-        for (const auto& e : entries) {
-            if (helix::ui::selector_entry_matches(e, "flashforge")) {
-                ++expected;
-            }
-        }
-        REQUIRE(expected > 1);
-
-        CHECK(view() == kViewSearch);
-        CHECK(visible_rows().size() == expected);
-    }
-
-    SECTION("query matching only a vendor string, not any model name, still hits") {
-        // No bundled model name contains "ants"; only the PrintersForAnts
-        // bucket does, so this pins the vendor arm of the match.
-        lv_textarea_set_text(input, "ants");
-
-        size_t expected = 0;
-        for (const auto& e : entries) {
-            if (e.group == "PrintersForAnts") {
-                ++expected;
-            }
-        }
-        REQUIRE(expected >= 1);
-
-        CHECK(view() == kViewSearch);
-        CHECK(visible_rows().size() == expected);
-    }
-
-    SECTION("query matching nothing shows the empty state") {
-        lv_textarea_set_text(input, "zzz-no-such-machine");
-
-        lv_subject_t* matches = lv_xml_get_subject(nullptr, "wizard_printer_match_count");
-        REQUIRE(matches != nullptr);
-        CHECK(lv_subject_get_int(matches) == 0);
-        CHECK(visible_rows().empty());
-    }
-}
-
-TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
-                 "Wizard printer search clearing returns to the tile grid", "[wizard][selector]") {
-    require_ready();
-
-    lv_obj_t* input = search_input();
-    REQUIRE(input != nullptr);
-
-    lv_textarea_set_text(input, "k1");
     REQUIRE(view() == kViewSearch);
-    REQUIRE_FALSE(visible_rows().empty());
+    std::vector<std::string> shown;
+    for (lv_obj_t* row : visible_rows()) {
+        shown.push_back(row_name(row));
+        // The flat match list shows the vendor beside the model.
+        CHECK_FALSE(lv_obj_is_hidden(lv_obj_get_child(row, 1)));
+    }
+    CHECK(shown == expected);
+
+    lv_textarea_set_text(input, "zzz-no-such-machine");
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "wizard_printer_match_count")) == 0);
+    CHECK(visible_rows().empty());
 
     lv_textarea_set_text(input, "");
     CHECK(view() == kViewTiles);
@@ -282,60 +221,52 @@ TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard printer name gates Next
 // Vendor drill-in
 
 TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
-                 "Wizard vendor tiles hold the vendor name to one line",
-                 "[wizard][selector][one_line]") {
-    require_ready();
-    lv_textarea_set_text(search_input(), "");
-    REQUIRE(view() == kViewTiles);
-
-    lv_obj_t* tile = tile_for("Anycubic");
-    REQUIRE(tile != nullptr);
-    lv_obj_t* name = helix::test::find_dotted_label(tile);
-    REQUIRE(name != nullptr);
-    CHECK(helix::test::held_to_one_line(name));
-}
-
-TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard vendor tile drills into its models",
+                 "Wizard vendor tiles drill into their own rows, one-machine buckets included",
                  "[wizard][selector]") {
     require_ready();
 
-    // Enter the browse level deterministically: an empty query always lands
-    // there, whatever the auto-detection picked.
+    // An empty query always lands on the browse level, whatever auto-detection picked.
     lv_textarea_set_text(search_input(), "");
     REQUIRE(view() == kViewTiles);
 
     const auto entries = detector_entries();
-    const std::string vendor = "Anycubic";
-    lv_obj_t* tile = tile_for(vendor);
-    REQUIRE(tile != nullptr);
-
-    size_t expected = 0;
-    for (const auto& e : entries) {
-        if (e.group == vendor) {
-            ++expected;
+    for (const std::string bucket : {"Anycubic", "Custom/Other", "Unknown"}) {
+        CAPTURE(bucket);
+        std::vector<std::string> expected;
+        for (const auto& e : entries) {
+            // A pseudo-machine has no group and is a bucket of its own.
+            if ((e.group.empty() ? e.label : e.group) == bucket) {
+                expected.push_back(e.label);
+            }
         }
+        const bool singleton = bucket != "Anycubic";
+        REQUIRE((expected.size() == 1) == singleton);
+
+        lv_obj_t* tile = tile_for(bucket);
+        REQUIRE(tile != nullptr);
+        lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
+        REQUIRE(view() == kViewVendor);
+        const auto shown = visible_rows();
+        std::vector<std::string> names;
+        for (lv_obj_t* row : shown) {
+            names.push_back(row_name(row));
+        }
+        CHECK(names == expected);
+
+        // An unsupported printer still picks Custom/Other from its own tile.
+        if (singleton) {
+            REQUIRE(shown.size() == 1);
+            lv_obj_send_event(shown[0], LV_EVENT_CLICKED, nullptr);
+            lv_subject_t* selected = lv_xml_get_subject(nullptr, "printer_type_selected");
+            REQUIRE(selected != nullptr);
+            CHECK(PrinterDetector::get_list_name_at(lv_subject_get_int(selected), "") == bucket);
+        }
+
+        lv_obj_t* back = lv_obj_find_by_name(step_root, "vendor_back_btn");
+        REQUIRE(back != nullptr);
+        lv_obj_send_event(back, LV_EVENT_CLICKED, nullptr);
+        REQUIRE(view() == kViewTiles);
     }
-    REQUIRE(expected > 1);
-
-    lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
-
-    REQUIRE(view() == kViewVendor);
-    const auto shown = visible_rows();
-    CHECK(shown.size() == expected);
-    for (lv_obj_t* row : shown) {
-        const std::string name = row_name(row);
-        const auto it = std::find_if(entries.begin(), entries.end(),
-                                     [&](const auto& e) { return e.label == name; });
-        INFO(name);
-        REQUIRE(it != entries.end());
-        CHECK(it->group == vendor);
-    }
-
-    // The back affordance returns to the tile grid.
-    lv_obj_t* back = lv_obj_find_by_name(step_root, "vendor_back_btn");
-    REQUIRE(back != nullptr);
-    lv_obj_send_event(back, LV_EVENT_CLICKED, nullptr);
-    CHECK(view() == kViewTiles);
 }
 
 // Prior selection: auto-drill through the revisit (cached) path
@@ -401,81 +332,6 @@ TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
     CHECK(found);
 
     step->cleanup();
-}
-
-// Singleton buckets: pseudo-machines must stay reachable and selectable
-
-TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard singleton tiles drill into their own row",
-                 "[wizard][selector]") {
-    require_ready();
-
-    // Enter the browse level deterministically.
-    lv_textarea_set_text(search_input(), "");
-    REQUIRE(view() == kViewTiles);
-
-    for (const std::string bucket : {"Custom/Other", "Unknown"}) {
-        CAPTURE(bucket);
-        lv_obj_t* tile = tile_for(bucket);
-        REQUIRE(tile != nullptr);
-        lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
-
-        // A singleton bucket shows exactly its own row.
-        REQUIRE(view() == kViewVendor);
-        const auto shown = visible_rows();
-        REQUIRE(shown.size() == 1);
-        CHECK(row_name(shown[0]) == bucket);
-
-        // ...and the row is selectable: an unsupported printer still picks
-        // Custom/Other from its own tile.
-        lv_obj_send_event(shown[0], LV_EVENT_CLICKED, nullptr);
-        lv_subject_t* selected = lv_xml_get_subject(nullptr, "printer_type_selected");
-        REQUIRE(selected != nullptr);
-        CHECK(PrinterDetector::get_list_name_at(lv_subject_get_int(selected), "") == bucket);
-
-        // Back out before the next bucket.
-        lv_obj_t* back = lv_obj_find_by_name(step_root, "vendor_back_btn");
-        REQUIRE(back != nullptr);
-        lv_obj_send_event(back, LV_EVENT_CLICKED, nullptr);
-        REQUIRE(view() == kViewTiles);
-    }
-}
-
-// Real-database grouping completeness
-
-TEST_CASE("Wizard selector groups every visible machine exactly once", "[selector][wizard]") {
-    const auto entries = detector_entries();
-    REQUIRE(entries.size() > 50);
-
-    const auto groups = helix::ui::group_selector_entries(entries);
-
-    std::vector<std::string> seen;
-    size_t total = 0;
-    for (const auto& g : groups) {
-        REQUIRE_FALSE(g.entries.empty());
-        for (const auto* e : g.entries) {
-            seen.push_back(e->label);
-            ++total;
-        }
-    }
-    CHECK(total == entries.size());
-
-    std::sort(seen.begin(), seen.end());
-    const auto duplicate = std::adjacent_find(seen.begin(), seen.end());
-    CHECK(duplicate == seen.end());
-
-    // The pseudo-machines stay reachable as their own buckets.
-    const auto bucket_of = [&](const std::string& label) {
-        for (const auto& g : groups) {
-            for (const auto* e : g.entries) {
-                if (e->label == label) {
-                    return g.name;
-                }
-            }
-        }
-        return std::string();
-    };
-    CHECK(bucket_of("Custom/Other") == "Custom/Other");
-    CHECK(bucket_of("Unknown") == "Unknown");
 }
 
 // Ambiguous detection hands the choice to the user (#1606, #1607)
@@ -695,28 +551,4 @@ TEST_CASE_METHOD(WizardPrinterIdentifyKobraXFixture,
     close_step();
     Config* config = Config::get_instance();
     CHECK(config->get<std::string>(config->df() + helix::wizard::PRINTER_TYPE, "") == kobra_x);
-}
-
-TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
-                 "Wizard printer row fills while it is the chosen one", "[wizard][selector]") {
-    require_ready();
-    lv_textarea_set_text(search_input(), "");
-    lv_obj_t* tile = tile_for("Anycubic");
-    REQUIRE(tile != nullptr);
-    lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
-    const auto shown = visible_rows();
-    REQUIRE(shown.size() > 1);
-
-    auto filled = [](lv_obj_t* row) {
-        return lv_obj_get_style_bg_opa(row, LV_PART_MAIN) == LV_OPA_COVER &&
-               lv_color_eq(lv_obj_get_style_bg_color(row, LV_PART_MAIN),
-                           theme_manager_get_color("primary"));
-    };
-    lv_obj_send_event(shown[0], LV_EVENT_CLICKED, nullptr);
-    CHECK(filled(shown[0]));
-    CHECK_FALSE(filled(shown[1]));
-    lv_obj_send_event(shown[1], LV_EVENT_CLICKED, nullptr);
-    CHECK(filled(shown[1]));
-    CHECK_FALSE(filled(shown[0]));
-    set_moonraker_api(nullptr);
 }

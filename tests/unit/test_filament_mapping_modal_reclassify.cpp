@@ -2,19 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * @file test_filament_mapping_modal_reclassify.cpp
- * @brief Hand-picking a lane must re-answer BOTH mismatch questions.
- *
- * Run with: ./build/bin/helix-tests "[filament_mapping][modal][colour_mismatch]"
- *
- * The picker replaces the pairing, so every warning the seeding computed about
- * the previous lane is stale. Material was already recomputed here; colour is
- * the one that draws the chip's surround, and a flag carried over from a lane
- * the user has just replaced surrounds (or fails to surround) a chip on the
- * strength of a mapping that no longer exists.
- *
- * The modal has no mappings getter - it reports through on_mappings_updated at
- * OK - so that callback is how these read the result, which is also the path
- * the print-detail view consumes.
+ * @brief Hand-picking a lane recomputes both mismatch warnings.
  */
 
 #include "ui_filament_mapping_modal.h"
@@ -33,13 +21,9 @@ using helix::ui::FilamentSlotPicker;
 
 namespace {
 
-/// LVGLUITestFixture, not XMLTestFixture: only this one registers ALL XML
-/// components, and the modal cannot construct filament_mapping_modal.xml
-/// without that - show() returns false and every case fails in setup.
+/// LVGLUITestFixture: the modal needs every XML component registered.
 struct MappingReclassifyFixture : public LVGLUITestFixture {
-    /// One red PLA tool against three lanes: a matching red PLA, a near-black
-    /// PLA, and a red PETG. Between them every combination of the two warnings
-    /// is reachable by picking a different lane and nothing else.
+    /// One red PLA tool against three lanes: near-black PLA, red PLA and red PETG.
     static void seed(FilamentMappingModal& modal) {
         modal.set_tool_info({{0, 0xE72F1D, "PLA"}});
         modal.set_available_slots({
@@ -48,8 +32,7 @@ struct MappingReclassifyFixture : public LVGLUITestFixture {
             {2, 0, 0xE72F1D, "PETG", false, -1}, // right colour, wrong material
         });
 
-        // Seeded with BOTH warnings standing, so "cleared" is a real observation
-        // rather than a default that was never written.
+        // Seeded with both warnings standing.
         ToolMapping stale;
         stale.tool_index = 0;
         stale.mapped_slot = 0;
@@ -73,86 +56,35 @@ struct MappingReclassifyFixture : public LVGLUITestFixture {
 
 } // namespace
 
+// Print start sends a remap only for a pick, and a card refresh re-seeds every row that is not
+// one; "Auto" pairs no lane yet, so it has nothing to warn about.
 TEST_CASE_METHOD(MappingReclassifyFixture,
-                 "Picking the lane the file asked for clears both warnings",
-                 "[filament_mapping][modal][colour_mismatch]") {
+                 "A pick comes back at OK as the user's, with both warnings recomputed",
+                 "[filament_mapping][modal][color_mismatch][routing]") {
+    struct Row {
+        const char* name;
+        FilamentSlotPicker::Selection pick;
+        bool material_mismatch;
+        bool color_mismatch;
+    };
+    const Row row = GENERATE(values<Row>({
+        {"the lane the file asked for", {1, 0, false}, false, false},
+        {"wrong color", {0, 0, false}, false, true},
+        {"wrong material", {2, 0, false}, true, false},
+        {"Auto", {-1, -1, true}, false, false},
+    }));
+    CAPTURE(row.name);
+
     FilamentMappingModal modal;
     seed(modal);
     REQUIRE(modal.show(test_screen()));
 
-    const auto result = pick(modal, {1, 0, false});
+    const auto result = pick(modal, row.pick);
     REQUIRE(result.size() == 1);
-    CHECK(result[0].mapped_slot == 1);
-    CHECK_FALSE(result[0].material_mismatch);
-    CHECK_FALSE(result[0].color_mismatch);
-}
-
-TEST_CASE_METHOD(MappingReclassifyFixture,
-                 "Picking a wrong-coloured lane warns about the colour only",
-                 "[filament_mapping][modal][colour_mismatch]") {
-    FilamentMappingModal modal;
-    seed(modal);
-    REQUIRE(modal.show(test_screen()));
-
-    // Same PLA, nowhere near the file's red. The two flags are independent
-    // answers, so the material warning has to come DOWN in the same step.
-    const auto result = pick(modal, {0, 0, false});
-    REQUIRE(result.size() == 1);
-    CHECK(result[0].mapped_slot == 0);
-    CHECK_FALSE(result[0].material_mismatch);
-    CHECK(result[0].color_mismatch);
-}
-
-TEST_CASE_METHOD(MappingReclassifyFixture,
-                 "Picking a wrong-material lane warns about the material only",
-                 "[filament_mapping][modal][colour_mismatch]") {
-    FilamentMappingModal modal;
-    seed(modal);
-    REQUIRE(modal.show(test_screen()));
-
-    const auto result = pick(modal, {2, 0, false});
-    REQUIRE(result.size() == 1);
-    CHECK(result[0].mapped_slot == 2);
-    CHECK(result[0].material_mismatch);
-    CHECK_FALSE(result[0].color_mismatch);
-}
-
-TEST_CASE_METHOD(MappingReclassifyFixture,
-                 "A row the user sets in the modal is marked as their pick",
-                 "[filament_mapping][modal][routing]") {
-    // Print start sends a remap only for a pick (or an auto color match), and a
-    // card refresh re-seeds every row that is not one. Unmarked, a lane chosen
-    // here would be thrown away on the next AMS update and never sent.
-    SECTION("a lane") {
-        FilamentMappingModal modal;
-        seed(modal);
-        REQUIRE(modal.show(test_screen()));
-        const auto result = pick(modal, {1, 0, false});
-        REQUIRE(result.size() == 1);
-        CHECK(result[0].user_picked);
-    }
-    SECTION("Auto") {
-        FilamentMappingModal modal;
-        seed(modal);
-        REQUIRE(modal.show(test_screen()));
-        const auto result = pick(modal, {-1, -1, true});
-        REQUIRE(result.size() == 1);
-        CHECK(result[0].user_picked);
-    }
-}
-
-TEST_CASE_METHOD(MappingReclassifyFixture, "Choosing auto leaves no pairing to warn about",
-                 "[filament_mapping][modal][colour_mismatch]") {
-    // "Auto" is the firmware picking at print time, so there is no lane yet and
-    // nothing to compare. A warning surviving here would surround a chip that
-    // shows no lane colour at all.
-    FilamentMappingModal modal;
-    seed(modal);
-    REQUIRE(modal.show(test_screen()));
-
-    const auto result = pick(modal, {-1, -1, true});
-    REQUIRE(result.size() == 1);
-    CHECK(result[0].is_auto);
-    CHECK_FALSE(result[0].material_mismatch);
-    CHECK_FALSE(result[0].color_mismatch);
+    CHECK(result[0].user_picked);
+    CHECK(result[0].is_auto == row.pick.is_auto);
+    if (!row.pick.is_auto)
+        CHECK(result[0].mapped_slot == row.pick.slot_index);
+    CHECK(result[0].material_mismatch == row.material_mismatch);
+    CHECK(result[0].color_mismatch == row.color_mismatch);
 }

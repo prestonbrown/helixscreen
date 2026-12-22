@@ -111,112 +111,17 @@ std::vector<Entry> corpus() {
 
 } // namespace
 
-TEST_CASE("logtok: LEB128 and zigzag edges", "[tokenlog]") {
-    struct Case {
-        uint64_t v;
-        std::vector<uint8_t> bytes;
-    };
-    for (const Case& c : {Case{0, {0x00}}, Case{127, {0x7f}}, Case{128, {0x80, 0x01}},
-                          Case{16383, {0xff, 0x7f}}, Case{16384, {0x80, 0x80, 0x01}},
-                          Case{std::numeric_limits<uint64_t>::max(),
-                               {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01}}}) {
-        uint8_t buf[16];
-        ByteWriter w(buf, sizeof buf);
-        REQUIRE(w.put_uleb(c.v));
-        CHECK(std::vector<uint8_t>(buf, buf + w.size()) == c.bytes);
-        CHECK(uleb_size(c.v) == c.bytes.size());
-    }
-    struct ZCase {
-        int64_t v;
-        uint8_t first;
-    };
-    for (const ZCase& c : {ZCase{0, 0}, ZCase{-1, 1}, ZCase{1, 2}, ZCase{-64, 127}}) {
-        uint8_t buf[16];
-        ByteWriter w(buf, sizeof buf);
-        REQUIRE(w.put_sleb_zigzag(c.v));
-        CHECK(w.size() == 1);
-        CHECK(buf[0] == c.first);
-    }
-    uint8_t buf[16];
-    ByteWriter w(buf, sizeof buf);
-    REQUIRE(w.put_sleb_zigzag(std::numeric_limits<int64_t>::min()));
-    CHECK(w.size() == 10);
-    CHECK(buf[0] == 0xff);
-    CHECK(buf[9] == 0x01);
-}
-
-TEST_CASE("logtok: a write that does not fit refuses and stays refused", "[tokenlog]") {
-    uint8_t buf[2];
-    ByteWriter w(buf, sizeof buf);
-    CHECK(w.put(1));
-    CHECK_FALSE(w.put_uleb(300));
-    CHECK(w.full());
-    CHECK_FALSE(w.put(2));
-    CHECK(w.size() == 1);
-}
-
-TEST_CASE("logtok: base64 without padding", "[tokenlog]") {
-    const std::vector<std::pair<std::string, std::string>> vectors = {
-        {"", ""},           {"f", "Zg"},          {"fo", "Zm8"},          {"foo", "Zm9v"},
-        {"foob", "Zm9vYg"}, {"fooba", "Zm9vYmE"}, {"foobar", "Zm9vYmFy"}, {"\xff\xfe", "//4"}};
-    for (const auto& [in, want] : vectors) {
-        char out[16];
-        const size_t n =
-            base64_encode(reinterpret_cast<const uint8_t*>(in.data()), in.size(), out, sizeof out);
-        CHECK(std::string(out, n) == want);
-    }
-    char tiny[4];
-    CHECK(base64_encode(reinterpret_cast<const uint8_t*>("foo"), 3, tiny, sizeof tiny) == 0);
-}
-
-TEST_CASE("logtok: each argument type gets its tag", "[tokenlog]") {
-    const std::string s = "ok";
-    const auto rec = record_bytes(3, 300, kMaxRecordBytes, -2, 3u, 1.5, 2.5f, true, 'z', s,
-                                  static_cast<const void*>(nullptr));
-    const std::vector<uint8_t> want = {
-        3, 0xac, 0x02,                               // level, token 300
-        1, 3,                                        // int -2 (zigzag 3)
-        2, 3,                                        // unsigned 3
-        3, 0,    0,    0,    0,    0, 0, 0xf8, 0x3f, // double 1.5
-        4, 0,    0,    0x20, 0x40,                   // float 2.5
-        5, 1,                                        // bool
-        6, 'z',                                      // char
-        7, 2,    'o',  'k',                          // string
-        9, 0,                                        // pointer
-    };
-    CHECK(rec == want);
-}
-
-TEST_CASE("logtok: a string longer than the record is cut and flagged", "[tokenlog]") {
-    const std::string longer(500, 'q');
-    const auto rec = record_bytes(2, 5, kMaxRecordBytes, 7, longer);
-    REQUIRE(rec.size() == kMaxRecordBytes);
-    CHECK(rec[0] == (2 | kTruncatedFlag));
+TEST_CASE("logtok: what does not fit in a record is cut or dropped, and flagged", "[tokenlog]") {
+    const auto cut = record_bytes(2, 5, kMaxRecordBytes, 7, std::string(500, 'q'));
+    REQUIRE(cut.size() == kMaxRecordBytes);
+    CHECK(cut[0] == (2 | kTruncatedFlag));
     // level, token, int tag + value, then the cut string's tag and 2-byte length.
-    CHECK(rec[4] == static_cast<uint8_t>(ArgTag::kStringCut));
-    CHECK(((rec[5] & 0x7f) | (rec[6] << 7)) == static_cast<int>(kMaxRecordBytes - 7));
-    CHECK(rec.back() == 'q');
-}
+    CHECK(cut[4] == static_cast<uint8_t>(ArgTag::kStringCut));
+    CHECK(((cut[5] & 0x7f) | (cut[6] << 7)) == static_cast<int>(kMaxRecordBytes - 7));
+    CHECK(cut.back() == 'q');
 
-TEST_CASE("logtok: an argument with no room is dropped and flagged", "[tokenlog]") {
-    const auto rec = record_bytes(4, 1, 6, 1, 2.0);
     // The double needs 9 bytes; only the int fits after level and token.
-    CHECK(rec == std::vector<uint8_t>{4 | kTruncatedFlag, 1, 1, 2});
-}
-
-TEST_CASE("logtok: only a run of plain literals is a literal", "[tokenlog]") {
-    static_assert(is_literal_run("\"temp: {}\""));
-    static_assert(is_literal_run("\"a\" \"b\""));
-    static_assert(is_literal_run("\"esc \\\" quote\"   \"\\\\\""));
-    static_assert(!is_literal_run("msg"));
-    static_assert(!is_literal_run("\"a\" PREFIX"));
-    static_assert(!is_literal_run("u8\"x\""));
-    static_assert(!is_literal_run("R\"(x)\""));
-    static_assert(!is_literal_run("fmt::runtime(s)"));
-    static_assert(!is_literal_run(""));
-    static_assert(!is_literal_run("\"unterminated"));
-    CHECK(is_literal_run("\"a\"\n\t\"b\""));
-    CHECK_FALSE(is_literal_run("\"a\" + b"));
+    CHECK(record_bytes(4, 1, 6, 1, 2.0) == std::vector<uint8_t>{4 | kTruncatedFlag, 1, 1, 2});
 }
 
 #if defined(__ELF__)

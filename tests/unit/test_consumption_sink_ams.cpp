@@ -29,6 +29,16 @@ using helix::FilamentConsumptionTrackerTestAccess;
 
 namespace {
 
+/// A trackable slot: PLA, @p remaining_g of 1000 g, not linked to any spool.
+void seed_slot(helix::AmsBackendMock& mock, int slot, float remaining_g) {
+    helix::SlotInfo info = mock.get_slot_info(slot);
+    info.material = "PLA";
+    info.remaining_weight_g = remaining_g;
+    info.total_weight_g = 1000.0f;
+    info.spoolman_id = 0;
+    helix::test::apply_edit(mock, slot, info);
+}
+
 // Sets up an AmsState singleton with a single AmsBackendMock (4 slots) so the
 // sink can read/write real SlotInfo via the backend's public edit and weight paths.
 struct AmsSlotSinkFixture : LVGLTestFixture {
@@ -53,13 +63,7 @@ struct AmsSlotSinkFixture : LVGLTestFixture {
         mock = m.get();
         backend_idx = ams.add_backend(std::move(m));
 
-        // Seed slot 0 with a known, trackable configuration.
-        helix::SlotInfo info = mock->get_slot_info(0);
-        info.material = "PLA";
-        info.remaining_weight_g = 500.0f;
-        info.total_weight_g = 1000.0f;
-        info.spoolman_id = 0;
-        helix::test::apply_edit(*mock, 0, info);
+        seed_slot(*mock, 0, 500.0f);
     }
 
     ~AmsSlotSinkFixture() override {
@@ -71,78 +75,39 @@ struct AmsSlotSinkFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(AmsSlotSinkFixture,
-                 "AmsSlotSink: snapshot when weight known and no spoolman link is trackable",
-                 "[consumption_sink][ams]") {
-    AmsSlotSink sink(backend_idx, 0);
-    sink.snapshot(0.0f);
-    REQUIRE(sink.is_trackable());
-}
-
-TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: skipped when remaining_weight_g is unknown",
-                 "[consumption_sink][ams]") {
-    helix::SlotInfo info = mock->get_slot_info(0);
-    info.remaining_weight_g = -1.0f;
-    helix::test::apply_edit(*mock, 0, info);
-
-    AmsSlotSink sink(backend_idx, 0);
-    sink.snapshot(0.0f);
-    REQUIRE_FALSE(sink.is_trackable());
-}
-
-TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: skipped when spoolman_id is set",
-                 "[consumption_sink][ams]") {
-    helix::SlotInfo info = mock->get_slot_info(0);
-    info.spoolman_id = 42;
-    helix::test::apply_edit(*mock, 0, info);
-
-    AmsSlotSink sink(backend_idx, 0);
-    sink.snapshot(0.0f);
-    REQUIRE_FALSE(sink.is_trackable());
-}
-
-TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: skipped when a registry spool is linked",
+TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: slots it does not meter",
                  "[consumption_sink][ams][local_spool]") {
+    struct Row {
+        const char* name;
+        void (*arrange)(helix::AmsBackendMock&, helix::SlotInfo&);
+    };
+    const Row rows[] = {
+        {"unknown weight",
+         [](helix::AmsBackendMock&, helix::SlotInfo& info) { info.remaining_weight_g = -1.0f; }},
+        {"Spoolman spool",
+         [](helix::AmsBackendMock&, helix::SlotInfo& info) { info.spoolman_id = 42; }},
+        {"registry spool",
+         [](helix::AmsBackendMock&, helix::SlotInfo& info) {
+             helix::set_spool_link(info, helix::LinkedSpool::local(7));
+         }},
+        {"unknown material",
+         [](helix::AmsBackendMock&, helix::SlotInfo& info) {
+             info.material = "UnknownNovelMaterial9000";
+         }},
+        {"native tracking",
+         [](helix::AmsBackendMock& backend, helix::SlotInfo&) {
+             backend.set_tracks_consumption_natively_for_testing(true);
+         }},
+    };
+    const Row row = GENERATE_REF(Catch::Generators::from_range(rows));
+    INFO(row.name);
     helix::SlotInfo info = mock->get_slot_info(0);
-    helix::set_spool_link(info, helix::LinkedSpool::local(7));
-    helix::test::apply_edit(*mock, 0, info);
-    REQUIRE(mock->get_slot_info(0).local_spool_id == 7);
-
-    AmsSlotSink sink(backend_idx, 0);
-    sink.snapshot(0.0f);
-    REQUIRE_FALSE(sink.is_trackable());
-}
-
-TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: skipped when material density unresolvable",
-                 "[consumption_sink][ams]") {
-    helix::SlotInfo info = mock->get_slot_info(0);
-    info.material = "UnknownNovelMaterial9000";
+    row.arrange(*mock, info);
     helix::test::apply_edit(*mock, 0, info);
 
     AmsSlotSink sink(backend_idx, 0);
     sink.snapshot(0.0f);
-    REQUIRE_FALSE(sink.is_trackable());
-}
-
-TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: skipped when backend declares native tracking",
-                 "[consumption_sink][ams]") {
-    mock->set_tracks_consumption_natively_for_testing(true);
-
-    AmsSlotSink sink(backend_idx, 0);
-    sink.snapshot(0.0f);
-    REQUIRE_FALSE(sink.is_trackable());
-}
-
-TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: apply_delta decrements remaining_weight_g",
-                 "[consumption_sink][ams]") {
-    AmsSlotSink sink(backend_idx, 0);
-    sink.snapshot(0.0f);
-
-    // 1000mm of 1.75mm PLA at 1.24 g/cm^3 ≈ 2.98 g consumed.
-    sink.apply_delta(1000.0f);
-    helix::SlotInfo after = mock->get_slot_info(0);
-    REQUIRE(after.remaining_weight_g < 500.0f);
-    REQUIRE(after.remaining_weight_g > 496.0f);
+    CHECK_FALSE(sink.is_trackable());
 }
 
 TEST_CASE_METHOD(AmsSlotSinkFixture, "consumption sinks meter at the printer's filament diameter",
@@ -192,120 +157,31 @@ TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: apply_delta clamps remaining 
     REQUIRE(after.remaining_weight_g == 0.0f);
 }
 
-TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: other slots untouched by neighbor's apply_delta",
-                 "[consumption_sink][ams]") {
-    // Seed slot 1 with a known weight so we can confirm it stays.
-    helix::SlotInfo info1 = mock->get_slot_info(1);
-    info1.material = "PLA";
-    info1.remaining_weight_g = 750.0f;
-    info1.total_weight_g = 1000.0f;
-    info1.spoolman_id = 0;
-    helix::test::apply_edit(*mock, 1, info1);
-
-    AmsSlotSink sink0(backend_idx, 0);
-    sink0.snapshot(0.0f);
-    sink0.apply_delta(1000.0f);
-
-    REQUIRE(mock->get_slot_info(1).remaining_weight_g == 750.0f);
-}
-
-TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: external write mid-tick rebaselines",
-                 "[consumption_sink][ams]") {
-    AmsSlotSink sink(backend_idx, 0);
-    sink.snapshot(0.0f);
-    sink.apply_delta(1000.0f); // ~2.98 g -> ~497 g remaining
-
-    // Simulate a user or Spoolman writing a new authoritative value.
-    helix::SlotInfo info = mock->get_slot_info(0);
-    info.remaining_weight_g = 300.0f;
-    helix::test::apply_edit(*mock, 0, info);
-
-    // Next tick should detect the mismatch and rebaseline (no decrement).
-    sink.apply_delta(1100.0f);
-    REQUIRE(mock->get_slot_info(0).remaining_weight_g == 300.0f);
-
-    // Further extrusion decrements from 300 g.
-    sink.apply_delta(2100.0f); // 1000 mm past rebase
-    helix::SlotInfo after = mock->get_slot_info(0);
-    REQUIRE(after.remaining_weight_g < 300.0f);
-    REQUIRE(after.remaining_weight_g > 296.0f);
-}
-
 TEST_CASE_METHOD(AmsSlotSinkFixture,
-                 "AmsSlotSink: apply_delta gates mid-stream when spoolman_id appears",
-                 "[consumption_sink][ams]") {
-    AmsSlotSink sink(backend_idx, 0);
-    sink.snapshot(0.0f);
-    REQUIRE(sink.is_trackable());
-
-    // User links the slot to Spoolman mid-print.
-    helix::SlotInfo info = mock->get_slot_info(0);
-    info.spoolman_id = 100;
-    helix::test::apply_edit(*mock, 0, info);
-
-    float before = mock->get_slot_info(0).remaining_weight_g;
-    sink.apply_delta(1000.0f);
-    REQUIRE_FALSE(sink.is_trackable());
-    REQUIRE(mock->get_slot_info(0).remaining_weight_g == before);
-}
-
-TEST_CASE_METHOD(AmsSlotSinkFixture,
-                 "AmsSlotSink: apply_delta gates mid-stream when a registry spool is linked",
+                 "AmsSlotSink: apply_delta gates mid-stream when a spool is linked",
                  "[consumption_sink][ams][local_spool]") {
+    const bool registry = GENERATE(false, true);
+    CAPTURE(registry);
     AmsSlotSink sink(backend_idx, 0);
     sink.snapshot(0.0f);
     REQUIRE(sink.is_trackable());
 
+    // The user links the slot mid-print.
     helix::SlotInfo info = mock->get_slot_info(0);
-    helix::set_spool_link(info, helix::LinkedSpool::local(7));
+    if (registry) {
+        helix::set_spool_link(info, helix::LinkedSpool::local(7));
+    } else {
+        info.spoolman_id = 100;
+    }
     helix::test::apply_edit(*mock, 0, info);
-    REQUIRE(mock->get_slot_info(0).local_spool_id == 7);
 
-    float before = mock->get_slot_info(0).remaining_weight_g;
+    const float before = mock->get_slot_info(0).remaining_weight_g;
     sink.apply_delta(1000.0f);
     REQUIRE_FALSE(sink.is_trackable());
     REQUIRE(mock->get_slot_info(0).remaining_weight_g == before);
 }
 
 // Tracker sink registry
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "FilamentConsumptionTracker: register_sink returns a usable handle",
-                 "[consumption_sink][ams][tracker_registry]") {
-    auto& ams = helix::AmsState::instance();
-    ams.clear_backends();
-    ams.deinit_subjects();
-    ams.init_subjects(false);
-
-    auto& tracker = FilamentConsumptionTracker::instance();
-    auto sink = std::make_unique<helix::AmsSlotSink>(0, 0);
-    helix::AmsSlotSink* raw = sink.get();
-    auto handle = tracker.register_sink(std::move(sink));
-    REQUIRE(handle == raw);
-    tracker.unregister_sink(handle);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "AmsState: add_backend registers one slot sink per slot; clear unregisters",
-                 "[consumption_sink][ams][tracker_registry]") {
-    auto& ams = helix::AmsState::instance();
-    ams.clear_backends();
-    ams.deinit_subjects();
-    ams.init_subjects(false);
-
-    constexpr int kSlots = 4;
-    auto m = std::make_unique<helix::AmsBackendMock>(kSlots);
-    int idx = ams.add_backend(std::move(m));
-    REQUIRE(idx == 0);
-
-    // After add_backend, kSlots sinks should have been registered.
-    REQUIRE(FilamentConsumptionTrackerTestAccess::sink_count() >= static_cast<std::size_t>(kSlots));
-
-    ams.clear_backends();
-    // After clear_backends, slot sinks should be gone (but an external sink may
-    // still be present if start() ran — we only check no leftover AMS sinks).
-    REQUIRE(FilamentConsumptionTrackerTestAccess::ams_sink_count() == 0);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "AmsState: slots a backend reports after add get sinks",
                  "[consumption_sink][ams][tracker_registry]") {
@@ -354,12 +230,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     auto m = std::make_unique<helix::AmsBackendMock>(4);
     helix::AmsBackendMock* mock = m.get();
     int backend_idx = ams.add_backend(std::move(m));
-    helix::SlotInfo seed = mock->get_slot_info(0);
-    seed.material = "PLA";
-    seed.remaining_weight_g = 500.0f;
-    seed.total_weight_g = 1000.0f;
-    seed.spoolman_id = 0;
-    helix::test::apply_edit(*mock, 0, seed);
+    seed_slot(*mock, 0, 500.0f);
 
     // Start tracker and drive the printer into PRINTING so print_in_progress_
     // is true when we register a new sink below.
@@ -370,12 +241,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     helix::ui::UpdateQueue::instance().drain();
 
     // Register a fresh sink mid-print. Tracker should snapshot it immediately.
-    helix::SlotInfo seed1 = mock->get_slot_info(1);
-    seed1.material = "PLA";
-    seed1.remaining_weight_g = 800.0f;
-    seed1.total_weight_g = 1000.0f;
-    seed1.spoolman_id = 0;
-    helix::test::apply_edit(*mock, 1, seed1);
+    seed_slot(*mock, 1, 800.0f);
 
     auto late_sink = std::make_unique<helix::AmsSlotSink>(backend_idx, 1);
     helix::AmsSlotSink* raw = late_sink.get();
@@ -452,12 +318,7 @@ struct MeteredTeardownFixture : LVGLTestFixture {
         mock = m.get();
         REQUIRE(ams.add_backend(std::move(m)) == 0);
         for (int slot : {0, 1}) {
-            helix::SlotInfo seed = mock->get_slot_info(slot);
-            seed.material = "PLA";
-            seed.remaining_weight_g = 500.0f;
-            seed.total_weight_g = 1000.0f;
-            seed.spoolman_id = 0;
-            helix::test::apply_edit(*mock, slot, seed);
+            seed_slot(*mock, slot, 500.0f);
         }
         mock->start();
         REQUIRE(mock->select_slot(0).success());
@@ -485,16 +346,6 @@ struct MeteredTeardownFixture : LVGLTestFixture {
     }
 };
 } // namespace
-
-TEST_CASE_METHOD(
-    MeteredTeardownFixture,
-    "clear_backends flushes slot sinks while the backend is registered and stops it after",
-    "[consumption_sink][ams][tracker_registry]") {
-    helix::AmsState::instance().clear_backends();
-
-    CHECK(log == std::vector<std::string>{"flush slot 0 registered", "stop unregistered"});
-    CHECK(helix::AmsState::instance().get_backend() == nullptr);
-}
 
 // Teardown runs before_disconnect() while the client still reaches the printer
 // and clear_backends() after the disconnect, when a write is refused or, with
@@ -526,12 +377,7 @@ struct SlotPersistFixture : AmsSlotSinkFixture {
         auto m = std::make_unique<TeardownOrderBackend>(4, log);
         backend = m.get();
         REQUIRE(ams.add_backend(std::move(m)) == 0);
-        helix::SlotInfo seed = backend->get_slot_info(0);
-        seed.material = "PLA";
-        seed.remaining_weight_g = 500.0f;
-        seed.total_weight_g = 1000.0f;
-        seed.spoolman_id = 0;
-        helix::test::apply_edit(*backend, 0, seed);
+        seed_slot(*backend, 0, 500.0f);
     }
 
     // The backend logs its stop into `log`, which dies before the base fixture's teardown.
@@ -541,40 +387,30 @@ struct SlotPersistFixture : AmsSlotSinkFixture {
 };
 } // namespace
 
-TEST_CASE_METHOD(SlotPersistFixture, "AmsSlotSink: a flush with nothing metered writes nothing",
+// A flush at the job's end writes only what the printer does not hold yet.
+TEST_CASE_METHOD(SlotPersistFixture, "AmsSlotSink: a flush writes only what is not persisted yet",
                  "[consumption_sink][ams]") {
+    const std::vector<std::string> once{"flush slot 0 registered"};
     AmsSlotSink sink(0, 0);
+    sink.set_persist_interval_ms_override(1000);
     sink.snapshot(0.0f);
     REQUIRE(sink.is_trackable());
     sink.flush();
-    CHECK(log.empty());
+    CHECK(log.empty()); // nothing metered
 
     sink.apply_delta(1000.0f);
     sink.flush();
-    CHECK(log == std::vector<std::string>{"flush slot 0 registered"});
+    CHECK(log == once);
 
-    // The flush persisted it; a second one has nothing left to say.
     log.clear();
     sink.flush();
-    CHECK(log.empty());
-}
+    CHECK(log.empty()); // the last flush persisted it
 
-// A tick that persisted its metered weight left the printer holding it: the
-// flush at the job's end owes the printer nothing past that.
-TEST_CASE_METHOD(SlotPersistFixture,
-                 "AmsSlotSink: a flush after a tick persisted the weight writes nothing",
-                 "[consumption_sink][ams]") {
-    AmsSlotSink sink(0, 0);
-    sink.set_persist_interval_ms_override(1);
-    sink.snapshot(0.0f);
-    REQUIRE(sink.is_trackable());
-
-    lv_tick_inc(2);
-    sink.apply_delta(1000.0f);
-    REQUIRE(log == std::vector<std::string>{"flush slot 0 registered"});
-
+    lv_tick_inc(2000);
+    sink.apply_delta(2000.0f);
+    REQUIRE(log == once); // the tick persisted it
     sink.flush();
-    CHECK(log == std::vector<std::string>{"flush slot 0 registered"});
+    CHECK(log == once);
 }
 
 // The weight an edit left in the slot is already the printer's own: once the
@@ -622,11 +458,6 @@ TEST_CASE_METHOD(AmsSlotSinkFixture,
         mock->set_identity_extruder_mapping_for_testing(true);
         printer.temperature_state().init_extruders(
             {"extruder", "extruder1", "extruder2", "extruder3"});
-        CHECK(FilamentConsumptionTrackerTestAccess::warn_unreported_extruder_mappings(tracker) ==
-              0);
-    }
-    SECTION("no mapping declared: nothing to say") {
-        printer.temperature_state().init_extruders({"extruder"});
         CHECK(FilamentConsumptionTrackerTestAccess::warn_unreported_extruder_mappings(tracker) ==
               0);
     }

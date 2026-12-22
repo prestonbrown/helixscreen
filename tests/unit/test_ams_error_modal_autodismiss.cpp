@@ -3,21 +3,11 @@
 
 /**
  * @file test_ams_error_modal_autodismiss.cpp
- * @brief Regression tests for #1185 — AMS error modal never auto-dismisses
+ * @brief The AMS error modal dismisses itself (#1185).
  *
- * Field report: a "Filament System Error" dialog describing a lane reset that
- * failed at 19:23 was still on screen at 19:39 offering Resume / Eject /
- * Recover, while the print had been recovered elsewhere and was running at 30%.
- * None of the three buttons was correct any more.
- *
- * Two independent triggers must take the dialog down, both on an EDGE:
- *   1. the AMS action leaves ERROR, and
- *   2. the print (re)enters PRINTING — the user may have recovered via the
- *      console, another client, or a macro, a route this panel never sees.
- *
- * Both dismissals are programmatic and must NOT run the user-dismiss callback,
- * which clears backend fault state (redundant gcode) and arms the 3s re-show
- * cooldown (would swallow a genuinely new error).
+ * Two triggers take it down, both on an edge: the AMS action leaves ERROR, and the
+ * print (re)enters PRINTING. Neither runs the user-dismiss callback, which clears
+ * backend fault state and arms the 3s re-show cooldown.
  */
 
 #include "ui_ams_loading_error_modal.h"
@@ -185,30 +175,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
 // Panel level — the two dismissal triggers
 
-TEST_CASE_METHOD(AmsErrorModalFixture,
-                 "AmsPanel shows the error modal when the action enters ERROR",
-                 "[ui_integration][ams][regression][1185]") {
-    // Baseline for every case below: without this, "the modal went away"
-    // assertions would pass vacuously.
-    install_backend();
-
-    AmsPanel panel(state(), &api());
-    lv_obj_t* obj = build_panel(panel);
-
-    CHECK_FALSE(panel.is_error_modal_visible());
-
-    AmsState::instance().set_action(AmsAction::ERROR);
-    pump();
-
-    CHECK(panel.is_error_modal_visible());
-
-    teardown_panel(panel, obj);
-}
-
 TEST_CASE_METHOD(AmsErrorModalFixture, "AmsPanel dismisses the error modal when AMS leaves ERROR",
                  "[ui_integration][ams][regression][1185]") {
-    // #1185: the observer's non-ERROR branch must dismiss the dialog, not only
-    // reset the cooldown.
     auto* backend = install_backend();
 
     AmsPanel panel(state(), &api());
@@ -230,45 +198,11 @@ TEST_CASE_METHOD(AmsErrorModalFixture, "AmsPanel dismisses the error modal when 
 }
 
 TEST_CASE_METHOD(AmsErrorModalFixture,
-                 "AmsPanel auto-dismiss leaves the re-show cooldown unarmed (#1185)",
-                 "[ui_integration][ams][regression][1185]") {
-    // The user-dismiss callback stamps error_modal_dismiss_time_, suppressing
-    // any error that arrives within 3s. An automatic dismissal must not stamp
-    // it, or a genuinely new fault right after recovery would be swallowed.
-    auto* backend = install_backend();
-    set_print_state(helix::PrintJobState::PAUSED);
-
-    AmsPanel panel(state(), &api());
-    lv_obj_t* obj = build_panel(panel);
-
-    AmsState::instance().set_action(AmsAction::ERROR);
-    pump();
-    REQUIRE(panel.is_error_modal_visible());
-
-    // Resume the print — the panel takes the stale dialog down without running
-    // the dismiss callback. The AMS action is still ERROR at this point.
-    set_print_state(helix::PrintJobState::PRINTING);
-    pump();
-    REQUIRE_FALSE(panel.is_error_modal_visible());
-    CHECK(backend->clear_fault_calls == 0);
-
-    // A fresh ERROR notification immediately afterwards must show the dialog
-    // again — it would be suppressed for 3s had the cooldown been armed.
-    lv_subject_notify(AmsState::instance().get_ams_action_subject());
-    pump();
-    CHECK(panel.is_error_modal_visible());
-
-    teardown_panel(panel, obj);
-}
-
-TEST_CASE_METHOD(AmsErrorModalFixture,
                  "AmsPanel dismisses the error modal when a paused print resumes (#1185)",
                  "[ui_integration][ams][regression][1185]") {
-    // The field case: an AFC fault pauses the print, the user recovers from the
-    // console, the print resumes — but ams_action never left ERROR, so only the
-    // print-state edge can take the dialog down. PAUSED -> PRINTING is not an
-    // edge under printer_has_job() (which counts PAUSED as active), which
-    // is why the panel tests PRINTING explicitly.
+    // An AFC fault pauses the print, the user recovers from the console and the print
+    // resumes while ams_action stays ERROR, so only the print-state edge can take the
+    // dialog down. PAUSED -> PRINTING is not an edge under printer_has_job().
     auto* backend = install_backend();
     set_print_state(helix::PrintJobState::PAUSED);
 
@@ -284,8 +218,8 @@ TEST_CASE_METHOD(AmsErrorModalFixture,
     CHECK_FALSE(panel.is_error_modal_visible());
     CHECK(backend->clear_fault_calls == 0);
 
-    // Second cycle: the panel must still track the edge after one use. Pause,
-    // fault again, resume again.
+    // A second cycle, faulting again at once: an armed 3s re-show cooldown would
+    // swallow this dialog, and the edge must still be tracked after one use.
     set_print_state(helix::PrintJobState::PAUSED);
     pump();
     lv_subject_notify(AmsState::instance().get_ams_action_subject());

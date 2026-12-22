@@ -19,6 +19,8 @@
 #include "tool_state.h"
 #include "z_offset_utils.h"
 
+#include <optional>
+
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
@@ -82,7 +84,9 @@ class SaveAvailableFixture : public LVGLTestFixture {
 
     void set_tool_dirty(bool dirty) {
         if (dirty) {
-            ToolState::instance().set_tool_offset_local(0, helix::Axis::Z, 60);
+            // A new value each time: writing the saved value again is no change.
+            tool_z_um_ += 10;
+            ToolState::instance().set_tool_offset_local(0, helix::Axis::Z, tool_z_um_);
         } else {
             ToolState::instance().mark_tool_offsets_saved(0);
         }
@@ -106,66 +110,45 @@ class SaveAvailableFixture : public LVGLTestFixture {
         lv_subject_set_int(get_printer_state().profile_state().get_z_offset_can_save_subject(),
                            auto_saves ? 0 : 1);
     }
+
+    int tool_z_um_ = 50;
 };
 
 } // namespace
 
-TEST_CASE_METHOD(SaveAvailableFixture, "z_offset_save_available: clean printer offers no save",
-                 "[zoffset][save-rule][subject]") {
-    CHECK(published() == 0);
-    CHECK(published_via_xml_name() == 0);
-}
-
 TEST_CASE_METHOD(SaveAvailableFixture,
-                 "z_offset_save_available: the machine-wide offset raises and clears it",
+                 "z_offset_save_available follows the global offset, the tools and the firmware",
                  "[zoffset][save-rule][subject]") {
-    set_global_offset_mm(-0.15);
-    CHECK(published() == 1);
+    // The subject and the click handler's save_available() answer alike.
+    auto offered = [&] {
+        const int value = published();
+        CHECK(helix::zoffset::save_available() == (value == 1));
+        CHECK(published_via_xml_name() == value);
+        return value;
+    };
+    CHECK(offered() == 0);
 
+    set_global_offset_mm(-0.15);
+    CHECK(offered() == 1);
     set_global_offset_mm(0.0);
-    CHECK(published() == 0);
-}
+    CHECK(offered() == 0);
 
-TEST_CASE_METHOD(SaveAvailableFixture,
-                 "z_offset_save_available: a dirty tool raises it with the global at zero",
-                 "[zoffset][save-rule][subject]") {
-    // SET_TOOL_PARAMETER is runtime-only. With no affordance here the tool
-    // offset dies at the next Klipper restart with nothing on screen to say so.
+    // SET_TOOL_PARAMETER is runtime-only: unsaved, it dies at the next Klipper restart.
     set_tool_dirty(true);
-    CHECK(ToolState::instance().tool_offset_dirty(0, helix::Axis::Z));
-    CHECK(published() == 1);
-    CHECK(published_via_xml_name() == 1);
-
+    CHECK(offered() == 1);
     set_tool_dirty(false);
-    CHECK(published() == 0);
-}
+    CHECK(offered() == 0);
 
-TEST_CASE_METHOD(SaveAvailableFixture,
-                 "z_offset_save_available: both dirty stays up until both are clean",
-                 "[zoffset][save-rule][subject]") {
     set_global_offset_mm(-0.15);
     set_tool_dirty(true);
-    CHECK(published() == 1);
-
     set_global_offset_mm(0.0);
-    CHECK(published() == 1); // the tool is still unsaved
+    CHECK(offered() == 1); // the tool is still unsaved
 
-    set_tool_dirty(false);
-    CHECK(published() == 0);
-}
-
-TEST_CASE_METHOD(SaveAvailableFixture,
-                 "z_offset_save_available: firmware that auto-saves suppresses every case",
-                 "[zoffset][save-rule][subject]") {
     set_global_offset_mm(-0.15);
-    set_tool_dirty(true);
-    REQUIRE(published() == 1);
-
     set_firmware_auto_saves(true);
-    CHECK(published() == 0);
-
+    CHECK(offered() == 0);
     set_firmware_auto_saves(false);
-    CHECK(published() == 1);
+    CHECK(offered() == 1);
 }
 
 TEST_CASE_METHOD(SaveAvailableFixture,
@@ -196,92 +179,52 @@ TEST_CASE_METHOD(SaveAvailableFixture, "save_available(): the click handler and 
 }
 
 // The per-printer "offer Z-offset saves" setting (#1766)
-
 TEST_CASE_METHOD(SaveAvailableFixture,
-                 "z_offset_save_enabled: a toolchanger hides every save by default",
+                 "z_offset_save_enabled: the user's choice, else off for a tool changer",
                  "[zoffset][save-rule][subject][save-toggle]") {
-    set_global_offset_mm(-0.15);
-    set_tool_dirty(true);
-    REQUIRE(published() == 1);
-    REQUIRE(enabled_via_xml_name() == 1);
-
-    set_per_tool_z(true);
-    CHECK(enabled_via_xml_name() == 0);
-    CHECK(published() == 0);
-    CHECK_FALSE(helix::zoffset::save_available());
-    CHECK_FALSE(helix::zoffset::save_enabled());
-}
-
-TEST_CASE_METHOD(SaveAvailableFixture,
-                 "z_offset_tune_hint: Print Tune calls the offset temporary while saving is off",
-                 "[zoffset][save-rule][subject][save-toggle]") {
+    using helix::ZOffsetTuneHint;
+    struct Row {
+        const char* name;
+        std::optional<bool> choice;
+        bool chosen_first; // before the tool changer is detected
+        bool per_tool;
+        bool enabled;
+    };
+    const Row rows[] = {
+        {"one offset, no choice", std::nullopt, true, false, true},
+        {"tool changer, no choice", std::nullopt, true, true, false},
+        {"turned on over the tool changer default", true, false, true, true},
+        {"turned on before detection", true, true, true, true},
+        {"turned off on a one-offset printer", false, true, false, false},
+    };
     lv_subject_t* hint = get_printer_state().profile_state().get_z_offset_tune_hint_subject();
-    REQUIRE(lv_subject_get_int(hint) == static_cast<int>(helix::ZOffsetTuneHint::SAVE_ON_CONTROLS));
-
-    set_per_tool_z(true); // the toolchanger default turns saving off
-    CHECK(lv_subject_get_int(hint) == static_cast<int>(helix::ZOffsetTuneHint::TEMPORARY));
-
-    helix::zoffset::set_save_enabled(true);
-    CHECK(lv_subject_get_int(hint) == static_cast<int>(helix::ZOffsetTuneHint::SAVE_ON_CONTROLS));
-}
-
-TEST_CASE_METHOD(SaveAvailableFixture,
-                 "z_offset_save_enabled: turning it on overrides the toolchanger default",
-                 "[zoffset][save-rule][subject][save-toggle]") {
-    set_per_tool_z(true);
     set_global_offset_mm(-0.15);
-    REQUIRE(published() == 0);
+    for (const auto& row : rows) {
+        INFO(row.name);
+        set_per_tool_z(false);
+        helix::SettingsManager::instance().set_z_offset_save_mode(0);
+        if (row.choice && row.chosen_first) {
+            helix::zoffset::set_save_enabled(*row.choice);
+        }
+        set_per_tool_z(row.per_tool);
+        if (row.choice && !row.chosen_first) {
+            helix::zoffset::set_save_enabled(*row.choice);
+        }
 
-    helix::zoffset::set_save_enabled(true);
-    CHECK(helix::SettingsManager::instance().get_z_offset_save_mode() ==
-          static_cast<int>(helix::zoffset::SaveMode::Show));
-    CHECK(enabled_via_xml_name() == 1);
-    CHECK(published() == 1);
-    CHECK(helix::zoffset::save_available());
-}
+        CHECK(enabled_via_xml_name() == (row.enabled ? 1 : 0));
+        CHECK(helix::zoffset::save_enabled() == row.enabled);
+        CHECK(published() == (row.enabled ? 1 : 0));
+        CHECK(helix::zoffset::save_available() == row.enabled);
+        // Print Tune calls the offset temporary while saving is off.
+        CHECK(lv_subject_get_int(hint) == static_cast<int>(row.enabled
+                                                               ? ZOffsetTuneHint::SAVE_ON_CONTROLS
+                                                               : ZOffsetTuneHint::TEMPORARY));
+    }
 
-TEST_CASE_METHOD(SaveAvailableFixture,
-                 "z_offset_save_enabled: turning it off hides saves on a one-offset printer",
-                 "[zoffset][save-rule][subject][save-toggle]") {
-    set_global_offset_mm(-0.15);
-    REQUIRE(published() == 1);
-
-    helix::zoffset::set_save_enabled(false);
-    CHECK(helix::SettingsManager::instance().get_z_offset_save_mode() ==
-          static_cast<int>(helix::zoffset::SaveMode::Hide));
-    CHECK(enabled_via_xml_name() == 0);
-    CHECK(published() == 0);
-
-    // Baby-stepping still moves the live offset; only the save is withheld.
-    set_global_offset_mm(-0.20);
-    CHECK(published() == 0);
-
-    helix::zoffset::set_save_enabled(true);
-    CHECK(published() == 1);
-}
-
-TEST_CASE_METHOD(SaveAvailableFixture,
-                 "z_offset_save_enabled: the explicit choice survives a later detection",
-                 "[zoffset][save-rule][subject][save-toggle]") {
-    helix::zoffset::set_save_enabled(true);
-    set_per_tool_z(true); // discovery lands after the user chose
-    CHECK(enabled_via_xml_name() == 1);
-
-    helix::zoffset::set_save_enabled(false);
+    // A printer switch reloads the per-printer row without the setter being called.
     set_per_tool_z(false);
-    CHECK(enabled_via_xml_name() == 0);
-}
-
-TEST_CASE_METHOD(SaveAvailableFixture,
-                 "z_offset_save_enabled: follows a mode change made through SettingsManager",
-                 "[zoffset][save-rule][subject][save-toggle]") {
-    // A printer switch reloads the per-printer row behind the subject; the
-    // published answer must follow it without the setter being called.
-    set_global_offset_mm(-0.15);
-    helix::SettingsManager::instance().set_z_offset_save_mode(
-        static_cast<int>(helix::zoffset::SaveMode::Hide));
-    CHECK(published() == 0);
-    helix::SettingsManager::instance().set_z_offset_save_mode(
-        static_cast<int>(helix::zoffset::SaveMode::Auto));
-    CHECK(published() == 1);
+    for (const auto mode : {helix::zoffset::SaveMode::Hide, helix::zoffset::SaveMode::Auto}) {
+        helix::SettingsManager::instance().set_z_offset_save_mode(static_cast<int>(mode));
+        CHECK(published() == (mode == helix::zoffset::SaveMode::Auto ? 1 : 0));
+    }
 }

@@ -32,12 +32,6 @@ ToolInfo tool_on(int index, const char* extruder) {
 
 } // namespace
 
-TEST_CASE("other tools: no other heads hides the chip", "[print_status_other_tools]") {
-    const ChipContent c = other_tools_chip({}, always);
-    CHECK_FALSE(c.shown);
-    CHECK(other_tools_budget_text({}).empty());
-}
-
 TEST_CASE("other tools: only heads with a target show, the climbing ones lead and set the bar",
           "[print_status_other_tools]") {
     const auto check = [](const std::vector<OtherToolReading>& heads, const char* text,
@@ -61,9 +55,8 @@ TEST_CASE("other tools: only heads with a target show, the climbing ones lead an
     check({tool("1", 250, 0), tool("2", 2000, 1500)}, "2 200 / 150°", ChipTone::Normal, -1);
     check({tool("Left", 1500, 1500), tool("3", 250, 0)}, "Left 150°", ChipTone::Normal, -1);
     // clang-format on
-}
-
-TEST_CASE("other tools: heads with no target leave no chip", "[print_status_other_tools]") {
+    CHECK_FALSE(other_tools_chip({}, always).shown);
+    CHECK(other_tools_budget_text({}).empty());
     CHECK_FALSE(other_tools_chip({tool("2", 250, 0), tool("3", 250, 0)}, always).shown);
     // Parked but still hot, its heater off: cooling is no news either.
     CHECK_FALSE(other_tools_chip({tool("2", 1200, 0)}, always).shown);

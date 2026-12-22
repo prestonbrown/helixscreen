@@ -127,43 +127,58 @@ TEST_CASE_METHOD(KlippyPollFixture, "Klippy poll: a startup error after disconne
     REQUIRE(client_.info_requests == 3);
 }
 
-TEST_CASE_METHOD(KlippyPollFixture, "Klippy poll: ready after disconnect reaches READY and stops",
-                 "[klippy][klippy_poll]") {
-    disconnect_klippy();
-
-    client_.info = {{"state", "ready"}, {"state_message", "Printer is ready"}};
-    tick();
-
-    REQUIRE(klippy_state() == KlippyState::READY);
-    REQUIRE_FALSE(MoonrakerClientTestAccess::klippy_state_polling(client_));
-    tick();
-    REQUIRE(client_.info_requests == 1);
-}
-
 TEST_CASE_METHOD(KlippyPollFixture,
-                 "Klippy poll: a poll no discovery asked for leaves discovery to the notification",
+                 "Klippy poll: only after a disconnect, until ready, without rediscovering",
                  "[klippy][klippy_poll][discovery]") {
     int discoveries = 0;
     client_.add_connected_observer("test_no_rerun", [&] { ++discoveries; });
     discoveries = 0;
-    disconnect_klippy();
-
-    client_.info = {{"state", "ready"}, {"state_message", "Printer is ready"}};
-    tick();
-    tick();
-    CHECK(discoveries == 0);
-    client_.remove_connected_observer("test_no_rerun");
-}
-
-TEST_CASE_METHOD(KlippyPollFixture, "Klippy poll: notify_klippy_ready ends the poll",
-                 "[klippy][klippy_poll]") {
-    disconnect_klippy();
-    client_.on_ws_message(klippy_notification("notify_klippy_ready"));
-    helix::ui::UpdateQueue::instance().drain();
-
     REQUIRE_FALSE(MoonrakerClientTestAccess::klippy_state_polling(client_));
     tick();
     REQUIRE(client_.info_requests == 0);
+
+    disconnect_klippy();
+    client_.info = {{"state", "ready"}, {"state_message", "Printer is ready"}};
+    tick();
+    REQUIRE(klippy_state() == KlippyState::READY);
+    REQUIRE_FALSE(MoonrakerClientTestAccess::klippy_state_polling(client_));
+    tick();
+    CHECK(client_.info_requests == 1);
+    CHECK(discoveries == 0); // no discovery asked for the poll, so the notification reruns it
+    client_.remove_connected_observer("test_no_rerun");
+}
+
+TEST_CASE_METHOD(KlippyPollFixture, "Klippy poll: whatever ends the poll drops an answer still out",
+                 "[klippy][klippy_poll]") {
+    enum class End { Ready, SocketClose, Disconnect };
+    const End end = GENERATE(End::Ready, End::SocketClose, End::Disconnect);
+    CAPTURE(static_cast<int>(end));
+    disconnect_klippy();
+    client_.hold = true;
+    tick();
+    REQUIRE(client_.held);
+
+    if (end == End::Ready) {
+        client_.on_ws_message(klippy_notification("notify_klippy_ready"));
+    } else if (end == End::SocketClose) {
+        MoonrakerClientTestAccess::fire_ws_close(client_);
+    } else {
+        client_.MoonrakerClient::disconnect(); // the real client's, not the mock's simulation
+    }
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE_FALSE(MoonrakerClientTestAccess::klippy_state_polling(client_));
+    const KlippyState ended_at = klippy_state();
+    REQUIRE(ended_at != KlippyState::ERROR);
+    if (end == End::Ready)
+        REQUIRE(ended_at == KlippyState::READY);
+
+    client_.info = {{"state", "error"}, {"state_message", kKey298}};
+    client_.answer_held();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(klippy_state() == ended_at);
+    client_.hold = false;
+    tick();
+    CHECK(client_.info_requests == 1);
 }
 
 TEST_CASE_METHOD(KlippyPollFixture,
@@ -218,64 +233,6 @@ TEST_CASE_METHOD(KlippyPollFixture,
     client_.remove_connected_observer("test_deferred_discovery");
 }
 
-TEST_CASE_METHOD(KlippyPollFixture, "Klippy poll: a closed socket ends the poll",
-                 "[klippy][klippy_poll]") {
-    disconnect_klippy();
-    MoonrakerClientTestAccess::fire_ws_close(client_);
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE_FALSE(MoonrakerClientTestAccess::klippy_state_polling(client_));
-    client_.info = {{"state", "error"}, {"state_message", kKey298}};
-    tick();
-    REQUIRE(client_.info_requests == 0);
-    REQUIRE(klippy_state() != KlippyState::ERROR);
-}
-
-TEST_CASE_METHOD(KlippyPollFixture, "Klippy poll: nothing polls while Klippy is connected",
-                 "[klippy][klippy_poll]") {
-    REQUIRE_FALSE(MoonrakerClientTestAccess::klippy_state_polling(client_));
-    tick();
-    REQUIRE(client_.info_requests == 0);
-}
-
-TEST_CASE_METHOD(KlippyPollFixture,
-                 "Klippy poll: an answer landing after notify_klippy_ready is dropped",
-                 "[klippy][klippy_poll]") {
-    disconnect_klippy();
-    client_.hold = true;
-    tick();
-    REQUIRE(client_.held);
-
-    client_.on_ws_message(klippy_notification("notify_klippy_ready"));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(klippy_state() == KlippyState::READY);
-
-    // Asked before Klippy came up; its stale error must not override READY.
-    client_.info = {{"state", "error"}, {"state_message", kKey298}};
-    client_.answer_held();
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(klippy_state() == KlippyState::READY);
-}
-
-TEST_CASE_METHOD(KlippyPollFixture,
-                 "Klippy poll: an answer landing after a socket close is dropped",
-                 "[klippy][klippy_poll]") {
-    disconnect_klippy();
-    client_.hold = true;
-    tick();
-    REQUIRE(client_.held);
-
-    MoonrakerClientTestAccess::fire_ws_close(client_);
-    helix::ui::UpdateQueue::instance().drain();
-    const KlippyState after_close = klippy_state();
-
-    client_.info = {{"state", "error"}, {"state_message", kKey298}};
-    client_.answer_held();
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(klippy_state() == after_close);
-    REQUIRE(after_close != KlippyState::ERROR);
-}
-
 TEST_CASE_METHOD(KlippyPollFixture, "Klippy poll: it gives up after its bound",
                  "[klippy][klippy_poll]") {
     disconnect_klippy();
@@ -288,32 +245,6 @@ TEST_CASE_METHOD(KlippyPollFixture, "Klippy poll: it gives up after its bound",
 
     REQUIRE_FALSE(MoonrakerClientTestAccess::klippy_state_polling(client_));
     REQUIRE(client_.info_requests == 1);
-    tick();
-    REQUIRE(client_.info_requests == 1);
-}
-
-TEST_CASE_METHOD(KlippyPollFixture,
-                 "Klippy poll: disconnect() ends the poll and drops a late answer",
-                 "[klippy][klippy_poll]") {
-    disconnect_klippy();
-    client_.hold = true;
-    tick();
-    REQUIRE(client_.info_requests == 1);
-    REQUIRE(client_.held);
-
-    // The real client's disconnect, not the mock's simulation of one.
-    client_.MoonrakerClient::disconnect();
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(MoonrakerClientTestAccess::klippy_state_polling(client_));
-    const KlippyState after_disconnect = klippy_state();
-
-    client_.info = {{"state", "error"}, {"state_message", kKey298}};
-    client_.answer_held();
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(klippy_state() == after_disconnect);
-    REQUIRE(after_disconnect != KlippyState::ERROR);
-
-    client_.hold = false;
     tick();
     REQUIRE(client_.info_requests == 1);
 }

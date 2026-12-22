@@ -3,29 +3,13 @@
 
 /**
  * @file test_ams_panel_material_refresh.cpp
- * @brief Regression test for #981 — stale slot material label after nav-away/back
- *
- * The slot MATERIAL label has no backing subject (unlike color, which
- * self-refreshes via the color observer / sync_from_backend()). The color
- * observer only re-reads material as a SIDE EFFECT when the color subject
- * actually changes. An in-app material edit that leaves the color unchanged,
- * followed by navigating away and back, would leave the slot label showing
- * the OLD material until the next slots_version bump (an IFS event).
- *
- * AmsPanel::on_activate() calls refresh_slots(), which unconditionally re-reads
- * each slot's material from the backend. With that line removed, the final
- * assertion below fails: the label stays "PLA".
- *
- * The test builds a real AmsPanel over the production AFC backend, renders
- * slot 0 = PLA, has AFC report ONLY a new material, PETG, for the lane (color
- * unchanged), calls on_activate(), and asserts the label updated.
+ * @brief A built AmsPanel follows a backend change the color observer does not see: a lane's
+ * material alone (#981, #1065), and an idle lane unloading under its path tube (#1045).
  */
 
-#include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
 #include "ui_filament_path_canvas.h"
 #include "ui_panel_ams.h"
-#include "ui_spool_canvas.h"
 
 #include "../test_fixtures.h"
 #include "ams_state.h"
@@ -39,26 +23,6 @@
 using namespace helix;
 
 namespace {
-
-// Replicate the production lazy-registration (mirrors
-// test_ams_path_canvas_unload_refresh.cpp). Guarded against double-registration.
-void register_ams_widgets_and_xml_once() {
-    static bool done = false;
-    if (done) {
-        return;
-    }
-    ui_spool_canvas_register();
-    ui_ams_slot_register();
-    ui_filament_path_canvas_register();
-    helix::ui::AmsOperationSidebar::register_callbacks_static();
-    lv_xml_register_component_from_file("A:ui_xml/components/ams_unit_detail.xml");
-    lv_xml_register_component_from_file("A:ui_xml/components/ams_loaded_card.xml");
-    lv_xml_register_component_from_file("A:ui_xml/components/ams_environment_indicator.xml");
-    lv_xml_register_component_from_file("A:ui_xml/components/ams_env_pill.xml");
-    lv_xml_register_component_from_file("A:ui_xml/components/ams_sidebar.xml");
-    lv_xml_register_component_from_file("A:ui_xml/ams_panel.xml");
-    done = true;
-}
 
 // Read slot 0's material-label text: the first slot widget's own label, wherever
 // the unit view has placed it.
@@ -78,103 +42,60 @@ template <typename Afc> void report_lane1_material(Afc& afc, const char* materia
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "AmsPanel slot material stays correct across nav-away/back (#981)",
-                 "[ui_integration][ams][regression][981]") {
-    // 1. The --test printer's Box Turtle on the production AFC backend: lane 1 is
-    //    in the toolhead and holds PLA.
+TEST_CASE_METHOD(XMLTestFixture, "AmsPanel redraws a material-only change and an unloaded lane",
+                 "[ui_integration][ams][regression][981][1065]") {
+    constexpr int kIdleSlot = 1;
     AmsState::instance().init_subjects(true); // before XML creation so bindings resolve
+    // Lane 1 is in the toolhead and holds PLA; lanes 2 to 4 are loaded and idle.
     helix::test::RegisteredAfc<> afc;
     auto* backend = &*afc;
     AmsState::instance().sync_from_backend();
 
-    // 2. Build the real AmsPanel exactly as production does.
-    register_ams_widgets_and_xml_once();
-
+    ensure_ams_widgets_registered();
     AmsPanel panel(state(), &api());
     panel.init_subjects();
-
     lv_obj_t* panel_obj =
         static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_panel", nullptr));
     REQUIRE(panel_obj != nullptr);
-
     panel.setup(panel_obj, test_screen());
     panel.on_activate(); // a shown panel builds its slots
     lv_obj_update_layout(test_screen());
     process_lvgl(50);
     panel.refresh_slots();
     process_lvgl(20);
-
-    // 3. Baseline: the label reads PLA. This also confirms we located slot 0's
-    //    material label (only slot 0 carries PLA here).
     REQUIRE(slot0_material_text(panel) == "PLA");
 
-    // 4. #981 root fix: the slot material label is now backed by a per-slot
-    //    subject the ams_slot widget observes directly — no imperative re-read.
-    //    Nav away, change ONLY the material while the panel is inactive (color
-    //    unchanged, exactly the #981 scenario), then nav back. The label must
-    //    reflect the new material, driven by the reactive subject rather than an
-    //    on_activate() imperative re-read.
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    report_lane1_material(*backend, "PETG"); // color left untouched — the #981 case
+    // Shown: the sync alone redraws the label.
+    report_lane1_material(*backend, "PETG");
     AmsState::instance().sync_from_backend();
     process_lvgl(20);
+    CHECK(slot0_material_text(panel) == "PETG");
 
+    // Hidden, then reopened.
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    report_lane1_material(*backend, "ABS");
+    AmsState::instance().sync_from_backend();
+    process_lvgl(20);
     panel.on_activate();
     process_lvgl(20);
+    CHECK(slot0_material_text(panel) == "ABS");
 
-    // THE REGRESSION ASSERTION: material tracked across nav-away/back without
-    // any imperative re-read — the widget observed its material subject.
-    REQUIRE(slot0_material_text(panel) == "PETG");
-
-    // Tear down panel UI before the fixture destroys state/subjects.
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    panel.clear_panel_reference();
-    lv_obj_delete(panel_obj);
-    process_lvgl(10);
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "sync_from_backend refreshes a material-only slot change immediately (#1065)",
-                 "[ui_integration][ams][regression][1065]") {
-    // #1065 (native ZMOD AD5X): a lane whose MATERIAL type changes while its
-    // color stays the same failed to refresh the MF-menu material label —
-    // color updated, material stuck — until some unrelated action bumped
-    // slots_version. Root cause: the sync loop never compared material, so a
-    // material-only delta produced no slots_version bump and refresh_slots()
-    // never re-read the label. Fix: sync_from_backend()/update_slot() now treat
-    // a material delta like a color/status delta and bump slots_version, so the
-    // label refreshes on the SAME sync frame — no nav-away/on_activate needed.
-    AmsState::instance().init_subjects(true);
-    helix::test::RegisteredAfc<> afc;
-    auto* backend = &*afc;
+    lv_obj_t* canvas = lv_obj_find_by_name(panel.get_panel(), "path_canvas");
+    REQUIRE(canvas != nullptr);
+    REQUIRE(ui_filament_path_canvas_get_slot_filament(canvas, kIdleSlot) !=
+            static_cast<int>(PathSegment::NONE));
+    backend->fire_status({{"AFC_stepper lane2",
+                           {{"load", false},
+                            {"prep", false},
+                            {"status", "None"},
+                            {"filament_status", "Not Ready"}}}});
     AmsState::instance().sync_from_backend();
-
-    register_ams_widgets_and_xml_once();
-
-    AmsPanel panel(state(), &api());
-    panel.init_subjects();
-
-    lv_obj_t* panel_obj =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_panel", nullptr));
-    REQUIRE(panel_obj != nullptr);
-
-    panel.setup(panel_obj, test_screen());
-    panel.on_activate(); // a shown panel builds its slots
-    lv_obj_update_layout(test_screen());
-    process_lvgl(50);
+    AmsState::instance().bump_slots_version();
+    REQUIRE(backend->get_slot_filament_segment(kIdleSlot) == PathSegment::NONE);
     panel.refresh_slots();
     process_lvgl(20);
-
-    REQUIRE(slot0_material_text(panel) == "PLA");
-
-    // Change ONLY the material (color untouched), then sync. No on_activate,
-    // no unrelated slot change — the material delta itself must drive the label.
-    report_lane1_material(*backend, "PETG"); // color left untouched
-    AmsState::instance().sync_from_backend();
-    process_lvgl(20);
-
-    // THE #1065 ASSERTION: the label tracks the new material on the sync frame.
-    REQUIRE(slot0_material_text(panel) == "PETG");
+    CHECK(ui_filament_path_canvas_get_slot_filament(canvas, kIdleSlot) ==
+          static_cast<int>(PathSegment::NONE));
 
     panel.on_deactivate(DeactivateReason::NavigateAway);
     panel.clear_panel_reference();
@@ -188,7 +109,7 @@ TEST_CASE_METHOD(XMLTestFixture, "AmsPanel activation builds its slots once",
     helix::test::RegisteredAfc<> afc;
     AmsState::instance().sync_from_backend();
 
-    register_ams_widgets_and_xml_once();
+    ensure_ams_widgets_registered();
 
     AmsPanel panel(state(), &api());
     panel.init_subjects();

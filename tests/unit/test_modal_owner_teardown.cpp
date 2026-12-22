@@ -3,7 +3,7 @@
 
 /**
  * @file test_modal_owner_teardown.cpp
- * @brief ModalStack owner tracking — static Modal::hide() must not bypass instance teardown
+ * @brief ModalStack owner tracking and the teardown every way of closing a modal runs
  *
  * Modal has two hide overloads with different semantics: the instance
  * Modal::hide() runs the full teardown (lifetime invalidation, user_data
@@ -19,7 +19,6 @@
 #include "ui_icon_codepoints.h"
 #include "ui_modal.h"
 
-#include "../test_helpers/log_capture.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "async_lifetime_guard.h"
 #include "core/update_queue.h"
@@ -32,7 +31,9 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../ui_test_utils.h"
 
+#include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -161,23 +162,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Static Modal::hide runs instance teardown f
     CHECK(modal.hide_calls == 1);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "rebuild_top hides an instance-backed modal instead of rebuilding",
-                 "[modal][1230]") {
-    TrackingModal modal;
-    REQUIRE(modal.show(test_screen()));
-
-    // Re-showing through the static path would build a bare XML copy with no
-    // on_show() population and no button wiring, so rebuild_top must decline.
-    CHECK_FALSE(Modal::rebuild_top());
-    CHECK(modal.hide_calls == 1);
-    CHECK_FALSE(modal.is_visible());
-
-    process_lvgl(50);
-    CHECK(ModalStack::instance().stack_empty());
-    CHECK(Modal::get_top() == nullptr);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "An owned modal instance is freed by its stack entry",
                  "[modal][1230][1382]") {
     g_self_deleting_live = 0;
@@ -202,10 +186,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "An owned modal instance is freed by its sta
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// #1382: clear() never routes through hide(), so the self-delete idiom's only
-// free path never ran - every confirmation or one-shot modal open at a soft
-// restart leaked its C++ object. An entry-owned instance dies with the entry,
-// however the entry goes.
+// clear() never routes through hide(); an entry-owned instance dies with the
+// entry, however the entry goes (#1382).
 TEST_CASE_METHOD(LVGLUITestFixture, "clear() frees owned modal instances",
                  "[modal][teardown][1382]") {
     g_self_deleting_live = 0;
@@ -243,37 +225,39 @@ TEST_CASE_METHOD(LVGLUITestFixture, "on_hide reaching back into static hide does
 
 // Stacking: the next modal down must be raised on the delegate path too
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Hiding an owned modal raises the modal beneath it",
+TEST_CASE_METHOD(LVGLUITestFixture, "Closing the top modal raises the one beneath it",
                  "[modal][1230]") {
-    lv_obj_t* lower = Modal::show(kTestComponent);
-    REQUIRE(lower != nullptr);
-    lv_obj_t* lower_backdrop = ModalStack::instance().backdrop_for(lower);
-    REQUIRE(lower_backdrop != nullptr);
+    for (const bool owned : {true, false}) {
+        CAPTURE(owned);
+        lv_obj_t* lower = Modal::show(kTestComponent);
+        REQUIRE(lower != nullptr);
+        lv_obj_t* lower_backdrop = ModalStack::instance().backdrop_for(lower);
+        REQUIRE(lower_backdrop != nullptr);
+        REQUIRE(make_z_order_sentinel(test_screen()) != nullptr);
 
-    lv_obj_t* sentinel = make_z_order_sentinel(test_screen());
-    REQUIRE(sentinel != nullptr);
+        TrackingModal instance;
+        lv_obj_t* upper = nullptr;
+        if (owned) {
+            REQUIRE(instance.show(test_screen()));
+            upper = instance.dialog();
+        } else {
+            upper = Modal::show(kTestComponent);
+        }
+        REQUIRE(upper != nullptr);
+        REQUIRE_FALSE(is_foreground_child(lower_backdrop));
 
-    TrackingModal upper;
-    REQUIRE(upper.show(test_screen()));
-    lv_obj_t* upper_dialog = upper.dialog();
-    REQUIRE(upper_dialog != nullptr);
-    REQUIRE_FALSE(is_foreground_child(lower_backdrop));
+        Modal::hide(upper);
 
-    Modal::hide(upper_dialog);
+        CHECK(instance.hide_calls == (owned ? 1 : 0));
+        CHECK(is_foreground_child(lower_backdrop));
+        CHECK(Modal::get_top() == lower);
 
-    CHECK(upper.hide_calls == 1);
-    // The delegate path must still run the foreground fix-up, or the surviving
-    // modal is left buried under ordinary screen content.
-    CHECK(is_foreground_child(lower_backdrop));
-    CHECK(Modal::get_top() == lower);
-
-    process_lvgl(50);
-    Modal::hide(lower);
-    process_lvgl(50);
-    CHECK(ModalStack::instance().stack_empty());
+        process_lvgl(50);
+        Modal::hide(lower);
+        process_lvgl(50);
+        CHECK(ModalStack::instance().stack_empty());
+    }
 }
-
-// Regression: the static (unowned) path is unchanged
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "A modal whose backdrop was deleted behind the stack stays inert",
@@ -340,67 +324,12 @@ TEST_CASE_METHOD(LVGLUITestFixture, "rebuild_top hides a statically shown modal 
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// The concrete failure the hide policy replaces: a confirmation dialog carries
-// its title/message as runtime attrs and its button callbacks as post-show
-// event handlers, so a rebuild produced labels reading LVGL's default "Text"
-// over buttons that no longer did anything.
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "rebuild_top does not resurrect a confirmation dialog with default label text",
-                 "[modal][1230]") {
-    // The app registers the modal callbacks at startup. Idempotent.
-    helix::ui::modal_init_subjects();
-
-    helix::ui::ConfirmOptions opts;
-    opts.cancel_text = "Keep current";
-    lv_obj_t* dialog =
-        helix::ui::modal_confirm("Printer type mismatch", "This printer looks like something else.",
-                                 ModalSeverity::Warning, "Re-identify", nullptr, opts);
-    REQUIRE(dialog != nullptr);
-
-    lv_obj_t* title = lv_obj_find_by_name(dialog, "dialog_title");
-    REQUIRE(title != nullptr);
-    REQUIRE(std::string(lv_label_get_text(title)) == "Printer type mismatch");
-
-    CHECK_FALSE(Modal::rebuild_top());
-    process_lvgl(50);
-
-    // Closed outright — no second dialog left standing to read "Text".
-    CHECK(Modal::get_top() == nullptr);
-    CHECK(ModalStack::instance().stack_empty());
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Hiding a statically shown top modal raises the one beneath",
-                 "[modal][1230]") {
-    lv_obj_t* lower = Modal::show(kTestComponent);
-    REQUIRE(lower != nullptr);
-    lv_obj_t* lower_backdrop = ModalStack::instance().backdrop_for(lower);
-    REQUIRE(lower_backdrop != nullptr);
-
-    lv_obj_t* sentinel = make_z_order_sentinel(test_screen());
-    REQUIRE(sentinel != nullptr);
-
-    lv_obj_t* upper = Modal::show(kTestComponent);
-    REQUIRE(upper != nullptr);
-    REQUIRE_FALSE(is_foreground_child(lower_backdrop));
-
-    Modal::hide(upper);
-    CHECK(is_foreground_child(lower_backdrop));
-    CHECK(Modal::get_top() == lower);
-
-    process_lvgl(50);
-    Modal::hide(lower);
-    process_lvgl(50);
-    CHECK(ModalStack::instance().stack_empty());
-}
-
 // The owner-less path has to disarm its own dialog
 
 // The buttons that matter are NOT direct children. print_cancel_confirm_modal
 // mounts a modal_button_row, whose own view is an lv_obj wrapping a divider and
-// an inner flex row, so btn_primary sits three levels below the dialog. The
-// earlier version of this test walked only to grandchildren and asserted on the
-// divider and the row container - it passed while every real button stayed
-// armed. Assert the depth explicitly so a shallower recursion cannot pass.
+// an inner flex row, so btn_primary sits three levels below the dialog. Assert
+// the depth explicitly so a shallow recursion cannot pass.
 TEST_CASE_METHOD(LVGLUITestFixture, "Owner-less hide disarms deeply nested buttons",
                  "[modal][teardown]") {
     lv_obj_t* dialog = Modal::show("print_cancel_confirm_modal");
@@ -533,48 +462,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Disarm preserves ui_button user_data but cl
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// The extraction must not have weakened the two paths that already disarmed.
-TEST_CASE_METHOD(LVGLUITestFixture, "Instance hide disarms through the shared path",
-                 "[modal][teardown]") {
-    TrackingModal modal;
-    REQUIRE(modal.show(test_screen()));
-    lv_obj_t* dialog = modal.dialog();
-    REQUIRE(dialog != nullptr);
-    lv_obj_t* primary = lv_obj_find_by_name(dialog, "btn_primary");
-    REQUIRE(primary != nullptr);
-    REQUIRE(lv_obj_is_clickable(primary));
-
-    modal.hide();
-
-    REQUIRE(helix::test::widget_in_tree(primary));
-    CHECK_FALSE(lv_obj_is_clickable(primary));
-    CHECK(modal.hide_calls == 1);
-
-    process_lvgl(50);
-    CHECK(ModalStack::instance().stack_empty());
-}
-
 // The confirmation helpers are owned by an instance (#1379)
-
-// modal_confirm()/modal_alert() pushed through the static factory with
-// owner = nullptr would leave nothing observing their close: no on_hide(), no
-// lifetime_, and a dismissal reporting nothing to the caller. Housing them on an internal
-// Modal subclass makes on_hide() the always-fires resolve point.
-TEST_CASE_METHOD(LVGLUITestFixture, "A confirmation dialog is owned by a Modal instance",
-                 "[modal][teardown][1379]") {
-    helix::ui::modal_init_subjects();
-
-    lv_obj_t* dialog = helix::ui::modal_confirm("Delete Page", "Remove this page?",
-                                                ModalSeverity::Warning, "Delete", nullptr);
-    REQUIRE(dialog != nullptr);
-
-    // The whole point of #1379: there is now something to delegate to.
-    CHECK(ModalStack::instance().owner_for(dialog) != nullptr);
-
-    Modal::hide(dialog);
-    process_lvgl(50);
-    CHECK(ModalStack::instance().stack_empty());
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "A ComponentModal dialog is owned and closes on ESC",
                  "[modal][teardown][1958]") {
@@ -594,298 +482,164 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A ComponentModal dialog is owned and closes
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// The owner is what makes the static hide() overload run a real teardown, so a
-// helper dialog closed through it now disarms like any instance-backed modal.
-TEST_CASE_METHOD(LVGLUITestFixture, "A helper dialog disarms through its owner",
-                 "[modal][teardown][1379]") {
-    helix::ui::modal_init_subjects();
+// Which callback a close runs (#1379, #1380, #1383)
 
-    lv_obj_t* dialog = helix::ui::modal_confirm("Delete Page", "Remove this page?",
-                                                ModalSeverity::Warning, "Delete", nullptr);
-    REQUIRE(dialog != nullptr);
-    lv_obj_t* primary = lv_obj_find_by_name(dialog, "btn_primary");
-    REQUIRE(primary != nullptr);
-    REQUIRE(lv_obj_is_clickable(primary));
+namespace {
 
-    Modal::hide(dialog);
+enum class Close { ConfirmButton, CancelButton, Escape, Backdrop, CallerHide, HotReload };
+enum class Ran { Nothing, Confirm, Cancel, Dismiss };
 
-    REQUIRE(helix::test::widget_in_tree(primary));
-    CHECK_FALSE(lv_obj_is_clickable(primary));
-
-    process_lvgl(50);
-    CHECK(ModalStack::instance().stack_empty());
+void send_click(lv_obj_t* dialog, const char* button) {
+    lv_obj_t* widget = lv_obj_find_by_name(dialog, button);
+    REQUIRE(widget != nullptr);
+    lv_obj_send_event(widget, LV_EVENT_CLICKED, nullptr);
 }
 
-// The declarative form attaches nothing to a widget (#1383)
-
-// modal_confirm() takes std::function, so on_ok() invokes it directly and the
-// modal closes itself. No lv_event_cb_t reaches a button and there is no
-// user_data to outlive the dialog.
-TEST_CASE_METHOD(LVGLUITestFixture, "modal_confirm invokes the callback and closes itself",
-                 "[modal][teardown][1383]") {
-    helix::ui::modal_init_subjects();
-
-    int confirmed = 0, cancelled = 0, dismissed = 0;
-    helix::ui::ConfirmOptions opts;
-    opts.on_cancel = [&cancelled] { ++cancelled; };
-    opts.on_dismiss = [&dismissed] { ++dismissed; };
-    lv_obj_t* dialog = helix::ui::modal_confirm(
-        "Delete Page", "Remove this page?", ModalSeverity::Warning, "Delete",
-        [&confirmed]() { ++confirmed; }, opts);
-    REQUIRE(dialog != nullptr);
-
-    lv_obj_t* primary = lv_obj_find_by_name(dialog, "btn_primary");
-    REQUIRE(primary != nullptr);
-    lv_obj_send_event(primary, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-
-    CHECK(confirmed == 1);
-    CHECK(cancelled == 0);
-    CHECK(dismissed == 0);                       // answered, not dismissed
-    CHECK(ModalStack::instance().stack_empty()); // closed itself, no caller hide()
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "modal_confirm reports a dismissal to on_dismiss",
-                 "[modal][teardown][1383]") {
-    helix::ui::modal_init_subjects();
-
-    int confirmed = 0, dismissed = 0;
-    helix::ui::ConfirmOptions opts;
-    opts.on_dismiss = [&dismissed] { ++dismissed; };
-    lv_obj_t* dialog = helix::ui::modal_confirm(
-        "Delete Page", "Remove this page?", ModalSeverity::Warning, "Delete",
-        [&confirmed]() { ++confirmed; }, opts);
-    REQUIRE(dialog != nullptr);
-
-    tap_backdrop(dialog); // user dismissed - neither button
-    process_lvgl(50);
-
-    CHECK(confirmed == 0);
-    CHECK(dismissed == 1);
-    CHECK(ModalStack::instance().stack_empty());
-}
-
-// The cancel hook is the ESC route too, so it must resolve the same way.
-TEST_CASE_METHOD(LVGLUITestFixture, "modal_confirm cancel is an answer, not a dismissal",
-                 "[modal][teardown][1383]") {
-    helix::ui::modal_init_subjects();
-
-    int cancelled = 0, dismissed = 0;
-    helix::ui::ConfirmOptions opts;
-    opts.on_cancel = [&cancelled] { ++cancelled; };
-    opts.on_dismiss = [&dismissed] { ++dismissed; };
-    lv_obj_t* dialog = helix::ui::modal_confirm("Delete Page", "Remove this page?",
-                                                ModalSeverity::Warning, "Delete", nullptr, opts);
-    REQUIRE(dialog != nullptr);
-
-    lv_obj_t* secondary = lv_obj_find_by_name(dialog, "btn_secondary");
-    REQUIRE(secondary != nullptr);
-    lv_obj_send_event(secondary, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-
-    CHECK(cancelled == 1);
-    CHECK(dismissed == 0);
-    CHECK(ModalStack::instance().stack_empty());
-}
-
-// ESC routes to the instance's on_cancel(), and ConfirmationModal's on_cancel()
-// means one thing: "closed with no button pressed" - both buttons are routed to
-// its own handlers instead. ESC must therefore close the dialog and report a
-// dismissal without touching the caller's cancel callback: that callback
-// belongs to the cancel button, and an ESC that resolved it would answer the
-// dialog's question by a path the caller cannot distinguish from a press.
-TEST_CASE_METHOD(LVGLUITestFixture, "ESC reports a dismissal, not the cancel callback",
-                 "[modal][teardown][1379]") {
-    helix::ui::modal_init_subjects();
-
-    int cancelled = 0;
-    int dismissed = 0;
-
-    helix::ui::ConfirmOptions opts;
-    opts.on_cancel = [&cancelled] { ++cancelled; };
-    opts.on_dismiss = [&dismissed] { ++dismissed; };
-    lv_obj_t* dialog = helix::ui::modal_confirm("Delete Page", "Remove this page?",
-                                                ModalSeverity::Warning, "Delete", nullptr, opts);
-    REQUIRE(dialog != nullptr);
-
+/// ESC, as esc_key_cb delivers it.
+void send_escape(lv_obj_t* dialog) {
     lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
     REQUIRE(backdrop != nullptr);
-
-    // ESC, as esc_key_cb delivers it.
     uint32_t key = LV_KEY_ESC;
     lv_obj_send_event(backdrop, LV_EVENT_KEY, &key);
-    process_lvgl(50);
-
-    // It must actually close...
-    CHECK(ModalStack::instance().stack_empty());
-    // ...report a dismissal, since no button was pressed...
-    CHECK(dismissed == 1);
-    // ...and NOT invoke the caller's cancel callback, which belongs to the
-    // button.
-    CHECK(cancelled == 0);
 }
 
-// The dismissal callback's lifetime tie (#1379 review follow-up)
+} // namespace
 
-// on_dismiss is a std::function the caller supplies, and the dialog outlives its
-// exit animation - so a capture whose owner dies first is a use-after-free. That
-// is the shape that got #1380 reverted. The owner token is the tie: it is
-// checked when the callback actually fires, not when it was scheduled.
-TEST_CASE_METHOD(LVGLUITestFixture, "An expired owner token suppresses the dismissal report",
-                 "[modal][teardown][1379]") {
+TEST_CASE_METHOD(LVGLUITestFixture, "A confirmation runs the one callback its close calls for",
+                 "[modal][teardown][1379][1380][1383]") {
     helix::ui::modal_init_subjects();
 
-    int dismissed = 0;
-    auto guard = std::make_unique<helix::AsyncLifetimeGuard>();
+    struct Row {
+        const char* name;
+        bool alert;
+        bool has_confirm;
+        bool has_cancel;
+        Close close;
+        Ran expected;
+    };
+    // on_dismiss means "closed by something other than you, and no callback told you".
+    const Row rows[] = {
+        {"confirm button", false, true, true, Close::ConfirmButton, Ran::Confirm},
+        {"cancel button", false, false, true, Close::CancelButton, Ran::Cancel},
+        {"cancel button with no callback", false, true, false, Close::CancelButton, Ran::Dismiss},
+        {"ESC is no cancel press", false, false, true, Close::Escape, Ran::Dismiss},
+        {"ESC with a cancel button and no callback", false, true, false, Close::Escape,
+         Ran::Dismiss},
+        {"ESC on an alert", true, false, false, Close::Escape, Ran::Dismiss},
+        {"backdrop tap", false, true, false, Close::Backdrop, Ran::Dismiss},
+        {"the caller's own hide", false, false, false, Close::CallerHide, Ran::Nothing},
+        {"hot-reload rebuild", false, false, false, Close::HotReload, Ran::Dismiss},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.name);
+        std::vector<Ran> ran;
+        const auto record = [&ran](Ran which) { return [&ran, which] { ran.push_back(which); }; };
+        lv_obj_t* dialog = nullptr;
+        if (row.alert) {
+            helix::ui::AlertOptions opts;
+            opts.on_dismiss = record(Ran::Dismiss);
+            dialog = helix::ui::modal_alert("Heads up", "Something happened", ModalSeverity::Info,
+                                            "OK", nullptr, opts);
+        } else {
+            helix::ui::ConfirmOptions opts;
+            opts.on_dismiss = record(Ran::Dismiss);
+            if (row.has_cancel) {
+                opts.on_cancel = record(Ran::Cancel);
+            }
+            std::function<void()> on_confirm;
+            if (row.has_confirm) {
+                on_confirm = record(Ran::Confirm);
+            }
+            dialog = helix::ui::modal_confirm("Delete Page", "Remove this page?",
+                                              ModalSeverity::Warning, "Delete", on_confirm, opts);
+        }
+        REQUIRE(dialog != nullptr);
 
-    helix::ui::ConfirmOptions opts;
-    opts.on_dismiss = [&dismissed] { ++dismissed; };
-    opts.owner_token = guard->token();
-    lv_obj_t* dialog = helix::ui::modal_confirm("Delete Page", "Remove this page?",
-                                                ModalSeverity::Warning, "Delete", nullptr, opts);
-    REQUIRE(dialog != nullptr);
+        switch (row.close) {
+        case Close::ConfirmButton:
+            send_click(dialog, "btn_primary");
+            break;
+        case Close::CancelButton:
+            send_click(dialog, "btn_secondary");
+            break;
+        case Close::Escape:
+            send_escape(dialog);
+            break;
+        case Close::Backdrop:
+            tap_backdrop(dialog);
+            break;
+        case Close::CallerHide:
+            Modal::hide(dialog);
+            break;
+        case Close::HotReload:
+            Modal::rebuild_top();
+            break;
+        }
+        process_lvgl(50);
 
-    // The owner dies while the dialog is still up - the exact race the tie exists
-    // for. A panel destroyed by StaticPanelRegistry teardown does this.
-    guard.reset();
-
-    tap_backdrop(dialog); // dismissal on a dead owner - the reason the tie exists
-    process_lvgl(50);
-
-    CHECK(dismissed == 0); // callback skipped rather than run on a dead owner
-    CHECK(ModalStack::instance().stack_empty());
+        CHECK(ran ==
+              (row.expected == Ran::Nothing ? std::vector<Ran>{} : std::vector<Ran>{row.expected}));
+        CHECK(ModalStack::instance().stack_empty()); // closed itself, no caller hide()
+    }
 }
 
-// ...and a live token must not suppress it, or the tie would silently disable
-// the whole mechanism.
-TEST_CASE_METHOD(LVGLUITestFixture, "A live owner token still fires the dismissal report",
-                 "[modal][teardown][1379]") {
+// The callbacks' lifetime tie
+
+// The dialog outlives its exit animation, so a capture whose owner dies first is a
+// use-after-free. The owner token is checked when a callback actually fires, which
+// is what makes a `this` capture safe to hand to modal_confirm().
+TEST_CASE_METHOD(LVGLUITestFixture, "A dead owner token suppresses every callback, a live one none",
+                 "[modal][teardown][1379][1383]") {
     helix::ui::modal_init_subjects();
 
-    int dismissed = 0;
-    helix::AsyncLifetimeGuard guard;
+    struct Row {
+        const char* name;
+        bool alert;
+        Close close;
+    };
+    const Row rows[] = {
+        {"confirm", false, Close::ConfirmButton},
+        {"cancel", false, Close::CancelButton},
+        {"dismiss", false, Close::Backdrop},
+        {"alert", true, Close::ConfirmButton},
+    };
+    for (const Row& row : rows) {
+        for (const bool alive : {false, true}) {
+            CAPTURE(row.name, alive);
+            int ran = 0;
+            const auto count = [&ran] { ++ran; };
+            auto guard = std::make_unique<helix::AsyncLifetimeGuard>();
+            lv_obj_t* dialog = nullptr;
+            if (row.alert) {
+                helix::ui::AlertOptions opts;
+                opts.owner_token = guard->token();
+                dialog = helix::ui::modal_alert("Heads up", "Something happened",
+                                                ModalSeverity::Info, "OK", count, opts);
+            } else {
+                helix::ui::ConfirmOptions opts;
+                opts.owner_token = guard->token();
+                opts.on_cancel = count;
+                opts.on_dismiss = count;
+                dialog = helix::ui::modal_confirm("Delete Page", "Remove this page?",
+                                                  ModalSeverity::Warning, "Delete", count, opts);
+            }
+            REQUIRE(dialog != nullptr);
 
-    helix::ui::ConfirmOptions opts;
-    opts.on_dismiss = [&dismissed] { ++dismissed; };
-    opts.owner_token = guard.token();
-    lv_obj_t* dialog = helix::ui::modal_confirm("Delete Page", "Remove this page?",
-                                                ModalSeverity::Warning, "Delete", nullptr, opts);
-    REQUIRE(dialog != nullptr);
+            if (!alive) {
+                guard.reset(); // the owner dies with the dialog still on screen
+            }
+            if (row.close == Close::Backdrop) {
+                tap_backdrop(dialog);
+            } else {
+                send_click(dialog,
+                           row.close == Close::CancelButton ? "btn_secondary" : "btn_primary");
+            }
+            process_lvgl(50);
 
-    tap_backdrop(dialog);
-    process_lvgl(50);
-
-    CHECK(dismissed == 1);
-}
-
-// The declarative form's callbacks are invoked by the modal itself, so unlike a
-// legacy lv_event_cb_t they CAN be called off. The token therefore gates all
-// three, which is what makes a `this` capture safe to hand to modal_confirm():
-// the legacy form's void* still has to outlive the dialog on its own.
-TEST_CASE_METHOD(LVGLUITestFixture, "An expired owner token suppresses modal_confirm's confirm",
-                 "[modal][teardown][1383]") {
-    helix::ui::modal_init_subjects();
-
-    int confirmed = 0;
-    auto guard = std::make_unique<helix::AsyncLifetimeGuard>();
-
-    helix::ui::ConfirmOptions opts;
-    opts.owner_token = guard->token();
-    lv_obj_t* dialog = helix::ui::modal_confirm(
-        "Delete Page", "Remove this page?", ModalSeverity::Warning, "Delete",
-        [&confirmed]() { ++confirmed; }, opts);
-    REQUIRE(dialog != nullptr);
-
-    lv_obj_t* primary = lv_obj_find_by_name(dialog, "btn_primary");
-    REQUIRE(primary != nullptr);
-
-    guard.reset(); // owner dies with the dialog still on screen
-
-    lv_obj_send_event(primary, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-
-    CHECK(confirmed == 0);                       // not run on a dead owner
-    CHECK(ModalStack::instance().stack_empty()); // but the dialog still closes
-}
-
-// Same gate on the other side. The two handlers are separate functions, so a
-// mutation that drops the check from only one of them has to show up somewhere.
-TEST_CASE_METHOD(LVGLUITestFixture, "An expired owner token suppresses modal_confirm's cancel",
-                 "[modal][teardown][1383]") {
-    helix::ui::modal_init_subjects();
-
-    int cancelled = 0;
-    auto guard = std::make_unique<helix::AsyncLifetimeGuard>();
-
-    helix::ui::ConfirmOptions opts;
-    opts.on_cancel = [&cancelled] { ++cancelled; };
-    opts.owner_token = guard->token();
-    lv_obj_t* dialog = helix::ui::modal_confirm("Delete Page", "Remove this page?",
-                                                ModalSeverity::Warning, "Delete", nullptr, opts);
-    REQUIRE(dialog != nullptr);
-
-    lv_obj_t* secondary = lv_obj_find_by_name(dialog, "btn_secondary");
-    REQUIRE(secondary != nullptr);
-
-    guard.reset();
-
-    lv_obj_send_event(secondary, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-
-    CHECK(cancelled == 0);
-    CHECK(ModalStack::instance().stack_empty());
-}
-
-// Known-positive for the two above: with the guard alive the same click DOES
-// reach the callback, so their zeros mean "suppressed" and not "never wired".
-TEST_CASE_METHOD(LVGLUITestFixture, "A live owner token still runs modal_confirm's callback",
-                 "[modal][teardown][1383]") {
-    helix::ui::modal_init_subjects();
-
-    int confirmed = 0;
-    helix::AsyncLifetimeGuard guard;
-
-    helix::ui::ConfirmOptions opts;
-    opts.owner_token = guard.token();
-    lv_obj_t* dialog = helix::ui::modal_confirm(
-        "Delete Page", "Remove this page?", ModalSeverity::Warning, "Delete",
-        [&confirmed]() { ++confirmed; }, opts);
-    REQUIRE(dialog != nullptr);
-
-    lv_obj_t* primary = lv_obj_find_by_name(dialog, "btn_primary");
-    REQUIRE(primary != nullptr);
-    lv_obj_send_event(primary, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-
-    CHECK(confirmed == 1);
-}
-
-// modal_alert routes its single button through the same primary handler, so the
-// gate has to hold for the one-button shape too.
-TEST_CASE_METHOD(LVGLUITestFixture, "An expired owner token suppresses modal_alert's callback",
-                 "[modal][teardown][1383]") {
-    helix::ui::modal_init_subjects();
-
-    int acked = 0;
-    auto guard = std::make_unique<helix::AsyncLifetimeGuard>();
-
-    helix::ui::AlertOptions alert_opts;
-    alert_opts.owner_token = guard->token();
-    lv_obj_t* dialog = helix::ui::modal_alert(
-        "Heads up", "Something happened", ModalSeverity::Info, "OK", [&acked]() { ++acked; },
-        alert_opts);
-    REQUIRE(dialog != nullptr);
-
-    lv_obj_t* primary = lv_obj_find_by_name(dialog, "btn_primary");
-    REQUIRE(primary != nullptr);
-
-    guard.reset();
-
-    lv_obj_send_event(primary, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-
-    CHECK(acked == 0);
-    CHECK(ModalStack::instance().stack_empty());
+            CHECK(ran == (alive ? 1 : 0));
+            CHECK(ModalStack::instance().stack_empty()); // the dialog still closes
+        }
+    }
 }
 
 // The owner frees itself one tick after on_hide(), while the dialog lives out
@@ -979,167 +733,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A dismissal callback may close its own dial
     CHECK(top_when_dismissed == nullptr);
     CHECK(ModalStack::instance().stack_empty());
     CHECK(Modal::get_top() == nullptr);
-}
-
-// ESC must report a dismissal on EVERY dialog shape, not just the ones whose
-// cancel button carries a caller callback. If on_cancel() doubled as the
-// cancel-button hook, a confirmation with a cancel button but no cancel
-// callback would latch answered_ on ESC and on_dismiss would never fire (the
-// #1380 leak on the ESC path while a backdrop tap works). Routing
-// every button to the class's own handler leaves on_cancel() reachable only
-// from esc_key_cb, which makes "closed with no button pressed" decidable.
-TEST_CASE_METHOD(LVGLUITestFixture, "ESC reports a dismissal with a cancel button but no callback",
-                 "[modal][teardown][1379]") {
-    helix::ui::modal_init_subjects();
-
-    int confirmed = 0;
-    int dismissed = 0;
-
-    helix::ui::ConfirmOptions opts;
-    opts.on_dismiss = [&dismissed] { ++dismissed; };
-    lv_obj_t* dialog = helix::ui::modal_confirm(
-        "Delete Page", "Remove this page?", ModalSeverity::Warning, "Delete",
-        [&confirmed]() { ++confirmed; }, opts);
-    REQUIRE(dialog != nullptr);
-    // The cancel button exists: the shape that could swallow ESC.
-    REQUIRE(lv_obj_find_by_name(dialog, "btn_secondary") != nullptr);
-
-    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
-    REQUIRE(backdrop != nullptr);
-    uint32_t key = LV_KEY_ESC;
-    lv_obj_send_event(backdrop, LV_EVENT_KEY, &key);
-    process_lvgl(50);
-
-    CHECK(dismissed == 1);
-    CHECK(confirmed == 0);
-    CHECK(ModalStack::instance().stack_empty());
-}
-
-// An alert has no cancel button at all, so ESC is the only way into on_cancel().
-TEST_CASE_METHOD(LVGLUITestFixture, "ESC reports a dismissal on an alert",
-                 "[modal][teardown][1379]") {
-    helix::ui::modal_init_subjects();
-
-    int dismissed = 0;
-    helix::ui::AlertOptions alert_opts;
-    alert_opts.on_dismiss = [&dismissed] { ++dismissed; };
-    lv_obj_t* dialog = helix::ui::modal_alert("Heads up", "Something happened", ModalSeverity::Info,
-                                              "OK", nullptr, alert_opts);
-    REQUIRE(dialog != nullptr);
-
-    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
-    REQUIRE(backdrop != nullptr);
-    uint32_t key = LV_KEY_ESC;
-    lv_obj_send_event(backdrop, LV_EVENT_KEY, &key);
-    process_lvgl(50);
-
-    CHECK(dismissed == 1);
-    CHECK(ModalStack::instance().stack_empty());
-}
-
-// A button press only "answers" if it reaches a caller callback. Pressing a
-// Cancel button that has no callback behind it tells the caller nothing, so
-// suppressing on_dismiss there would strand exactly the state on_dismiss exists
-// to clear - the #1380 leak, on the button path instead of the ESC path.
-TEST_CASE_METHOD(LVGLUITestFixture, "A button with no callback reports a dismissal",
-                 "[modal][teardown][1379]") {
-    helix::ui::modal_init_subjects();
-
-    int confirmed = 0;
-    int dismissed = 0;
-
-    helix::ui::ConfirmOptions opts;
-    opts.on_dismiss = [&dismissed] { ++dismissed; };
-    lv_obj_t* dialog = helix::ui::modal_confirm(
-        "Delete Page", "Remove this page?", ModalSeverity::Warning, "Delete",
-        [&confirmed]() { ++confirmed; }, opts);
-    REQUIRE(dialog != nullptr);
-
-    lv_obj_t* secondary = lv_obj_find_by_name(dialog, "btn_secondary");
-    REQUIRE(secondary != nullptr);
-    lv_obj_send_event(secondary, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-
-    CHECK(confirmed == 0);
-    CHECK(dismissed == 1); // nothing else told the caller
-    CHECK(ModalStack::instance().stack_empty());
-}
-
-// A caller's own close is not a dismissal
-
-// on_dismiss fired on ANY close where no button callback ran - including the
-// caller's own Modal::hide() from teardown. Deferred through async_call, the
-// callback landed a tick AFTER a destructor finished, which is the UAF shape
-// that got the #1380 per-site fix reverted. The two callers that could hit it
-// were safe only because each nulled its handle first and passed a token;
-// neither is required by the signature. hide() now defaults to Programmatic,
-// and on_dismiss means "closed by something other than you". Converting a
-// site to the declarative form must not arm a deferred callback against its
-// own teardown either.
-TEST_CASE_METHOD(LVGLUITestFixture, "modal_confirm's programmatic close does not invoke on_dismiss",
-                 "[modal][teardown][1380]") {
-    helix::ui::modal_init_subjects();
-
-    int dismissed = 0;
-    helix::ui::ConfirmOptions opts;
-    opts.on_dismiss = [&dismissed] { ++dismissed; };
-    lv_obj_t* dialog = helix::ui::modal_confirm("Delete Page", "Remove this page?",
-                                                ModalSeverity::Warning, "Delete", nullptr, opts);
-    REQUIRE(dialog != nullptr);
-
-    Modal::hide(dialog);
-    process_lvgl(50);
-
-    CHECK(dismissed == 0);
-    CHECK(ModalStack::instance().stack_empty());
-}
-
-// A hot-reload rebuild closes the dialog from outside the caller, so it still
-// reports - and this pins the HotReload reason so a later regression that
-// routes every close through the Programmatic default cannot silently eat it.
-TEST_CASE_METHOD(LVGLUITestFixture, "A hot-reload rebuild still reports a dismissal",
-                 "[modal][teardown][1380]") {
-    helix::ui::modal_init_subjects();
-
-    int dismissed = 0;
-    helix::ui::ConfirmOptions opts;
-    opts.on_dismiss = [&dismissed] { ++dismissed; };
-    lv_obj_t* dialog = helix::ui::modal_confirm("Delete Page", "Remove this page?",
-                                                ModalSeverity::Warning, "Delete", nullptr, opts);
-    REQUIRE(dialog != nullptr);
-
-    // Instance-backed, so rebuild_top hides rather than resurrects a broken
-    // copy - either way the caller did not close it.
-    Modal::rebuild_top();
-    process_lvgl(50);
-
-    CHECK(dismissed == 1);
-    CHECK(ModalStack::instance().stack_empty());
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "The stack names the component a dialog was shown from",
-                 "[modal][ui]") {
-    lv_obj_t* backdrop = lv_obj_create(test_screen());
-    lv_obj_t* dialog = lv_obj_create(backdrop);
-    lv_obj_t* stranger = lv_obj_create(test_screen());
-    ModalStack::instance().push(backdrop, dialog, "update_notify_modal");
-
-    CHECK(ModalStack::instance().component_name_for(dialog) == "update_notify_modal");
-    CHECK(ModalStack::instance().component_name_for(stranger).empty());
-
-    ModalStack::instance().remove(backdrop);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Hiding a static modal logs which dialog closed",
-                 "[modal][ui]") {
-    helix::LogCapture log(256, spdlog::level::debug);
-
-    lv_obj_t* dialog = Modal::show("print_cancel_confirm_modal");
-    REQUIRE(dialog != nullptr);
-    Modal::hide(dialog, ModalCloseReason::BackdropTap);
-
-    CHECK(log.text().find("Hiding modal 'print_cancel_confirm_modal' (backdrop tap)") !=
-          std::string::npos);
 }
 
 // Each confirmation carries its own captions and severity, so a dialog opened

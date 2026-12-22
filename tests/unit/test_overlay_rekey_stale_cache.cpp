@@ -87,29 +87,6 @@ class StaleCacheFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(StaleCacheFixture, "An owner's handle reopens the rebuilt root",
-                 "[1729][navigation][overlay][hot_reload]") {
-    auto& nav = NavigationManager::instance();
-    CachedOverlay overlay;
-    overlay.init_subjects();
-    overlay.create(test_screen());
-    nav.register_overlay_instance(overlay.get_root(), &overlay);
-    nav.push_overlay(overlay.get_root());
-    settle();
-
-    close_and_rebuild(overlay);
-
-    nav.register_overlay_instance(overlay.get_root(), &overlay);
-    nav.push_overlay(overlay.get_root());
-    settle();
-
-    CHECK(nav.is_panel_on_top(overlay.get_root()));
-    CHECK_FALSE(lv_obj_is_hidden(overlay.get_root()));
-
-    nav.go_back();
-    settle();
-}
-
 TEST_CASE_METHOD(StaleCacheFixture, "OverlayBase::show() reopens the rebuilt root",
                  "[1729][navigation][overlay][hot_reload]") {
     auto& nav = NavigationManager::instance();

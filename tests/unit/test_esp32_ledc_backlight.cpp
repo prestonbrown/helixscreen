@@ -45,38 +45,34 @@ int last_board_percent() {
 
 } // namespace
 
-TEST_CASE("the LEDC backlight hands the board the percent it is set to, clamped",
-          "[esp32][display][backlight]") {
-    g_board_percent.clear();
-    LedcBacklight backlight(record_board_percent);
-    REQUIRE(backlight.is_available());
-
-    CHECK(backlight.set_brightness(30));
-    CHECK(backlight.set_brightness(0));
-    CHECK(backlight.set_brightness(150));
-    CHECK(backlight.set_brightness(-5));
-    CHECK(g_board_percent == std::vector<int>{30, 0, 100, 0});
-    CHECK(backlight.get_brightness() == 0);
-}
-
-TEST_CASE("a capped LEDC backlight never hands the board more than its ceiling",
+TEST_CASE("the LEDC backlight hands the board the percent it is set to, clamped and capped",
           "[esp32][display][backlight][supply_guard]") {
-    g_board_percent.clear();
-    LedcBacklight backlight(record_board_percent, 40);
+    struct Row {
+        int ceiling;
+        std::vector<int> set;
+        std::vector<int> board;
+    };
+    const Row rows[] = {
+        {100, {30, 0, 150, -5}, {30, 0, 100, 0}},
+        {40, {80, 25, 100}, {40, 25, 40}},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.ceiling);
+        g_board_percent.clear();
+        LedcBacklight backlight(record_board_percent, row.ceiling);
+        REQUIRE(backlight.is_available());
+        for (const int percent : row.set) {
+            CHECK(backlight.set_brightness(percent));
+        }
+        CHECK(g_board_percent == row.board);
+        CHECK(backlight.get_brightness() == row.board.back());
+    }
 
-    CHECK(backlight.set_brightness(80));
-    CHECK(backlight.set_brightness(25));
-    CHECK(backlight.set_brightness(100));
-    CHECK(g_board_percent == std::vector<int>{40, 25, 40});
-    CHECK(backlight.get_brightness() == 40);
-}
-
-TEST_CASE("without a board setter the LEDC backlight reports no control",
-          "[esp32][display][backlight]") {
-    LedcBacklight backlight(nullptr);
-    CHECK_FALSE(backlight.is_available());
-    CHECK_FALSE(backlight.set_brightness(50));
-    CHECK(backlight.get_brightness() == -1);
+    // Without a board setter there is no control.
+    LedcBacklight none(nullptr);
+    CHECK_FALSE(none.is_available());
+    CHECK_FALSE(none.set_brightness(50));
+    CHECK(none.get_brightness() == -1);
 }
 
 namespace {

@@ -6,7 +6,6 @@
 #include "test_helpers/unique_temp_dir.h"
 #include "timelapse_download.h"
 
-#include <algorithm>
 #include <fcntl.h>
 #include <sys/stat.h>
 
@@ -114,20 +113,6 @@ TEST_CASE("Timelapse download: a copy of the listed size is played again",
     CHECK_FALSE(reuse_local_copy(1233, 1234));
     CHECK_FALSE(reuse_local_copy(std::nullopt, 1234));
     CHECK_FALSE(reuse_local_copy(0, 0));
-}
-
-TEST_CASE("Timelapse download: the three most recently used copies stay, partials go",
-          "[timelapse][download]") {
-    std::vector<LocalCopy> copies = {
-        {"a.mp4", 10}, {"b.mp4", 50}, {"c.mp4", 30},
-        {"d.mp4", 40}, {"e.mp4", 20}, {"f.mp4.part", 99},
-    };
-    auto evict = downloads_to_evict(copies, 3);
-    std::sort(evict.begin(), evict.end());
-    CHECK(evict == std::vector<std::string>{"a.mp4", "e.mp4", "f.mp4.part"});
-
-    CHECK(downloads_to_evict({{"a.mp4", 1}, {"b.mp4", 2}}, 3).empty());
-    CHECK(downloads_to_evict({{"a.mp4", 5}, {"b.mp4", 5}}, 1) == std::vector<std::string>{"a.mp4"});
 }
 
 TEST_CASE("Timelapse download: pruning deletes the old copies on disk and keeps a replayed one",

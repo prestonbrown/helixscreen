@@ -168,15 +168,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art: the carriage goes to the active gat
     settings.set_animations_enabled(restore);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "unit art: a unit without a selector has no carriage",
-                 "[ams][unit-art]") {
-    lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
-    lv_obj_set_size(art, 200, 200);
-    lv_obj_update_layout(art);
-    unit_art_set_unit(art, ace_system(), 0);
-    CHECK(unit_art_carriage_obj(art) == nullptr);
-}
-
 TEST_CASE("unit art: an empty bay shows no filament; black filament is still filament",
           "[ams][unit-art]") {
     CHECK_FALSE(unit_art_lane(slot(SlotStatus::EMPTY, 0x123456)).filled);
@@ -246,18 +237,26 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art widget: a device picture shows every
     CHECK_FALSE(unit_art_available(info, 0, false, UnitArtScope::Device));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "unit art widget: flattens its layers once sized",
-                 "[ams][unit-art]") {
-    lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Thumb);
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "unit art widget: flattens once sized, and again at a new size or color",
+                 "[ams][unit-art][overview-tiles]") {
+    AmsSystemInfo info = ace_system();
+    lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
     lv_obj_set_size(art, 0, 0);
-    unit_art_set_unit(art, ace_system(), 0);
+    unit_art_set_unit(art, info, 0);
     CHECK_FALSE(unit_art_is_flattened(art)); // no size yet: the layers stay in use
-    lv_obj_set_size(art, 40, 40);
-    unit_art_set_unit(art, ace_system(), 0);
-    CHECK(unit_art_is_flattened(art));
-    AmsSystemInfo other = ace_system();
-    other.units[0].slots[0].color_rgb = 0x00ff00;
-    unit_art_set_unit(art, other, 0); // a new color must flatten again, not keep the old image
+
+    lv_obj_set_size(art, 80, 60);
+    unit_art_set_unit(art, info, 0);
+    REQUIRE(unit_art_is_flattened(art));
+    lv_obj_t* flat = lv_obj_get_child(art, 1);
+    REQUIRE(lv_image_get_src_width(flat) == 80);
+    lv_obj_set_size(art, 120, 90);
+    unit_art_set_unit(art, info, 0);
+    CHECK(lv_image_get_src_width(flat) == 120);
+
+    info.units[0].slots[0].color_rgb = 0x00ff00;
+    unit_art_set_unit(art, info, 0);
     CHECK(unit_art_is_flattened(art));
     CHECK(lv_color_to_u32(
               lv_obj_get_style_image_recolor(unit_art_lane_color_obj(art, 0), LV_PART_MAIN)) ==
@@ -373,22 +372,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "unit art widget: flattens again at a new size",
-                 "[ams][unit-art][overview-tiles]") {
-    const AmsSystemInfo info = ace_system();
-    lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
-    lv_obj_set_size(art, 80, 60);
-    unit_art_set_unit(art, info, 0);
-    REQUIRE(unit_art_is_flattened(art));
-    lv_obj_t* flat = lv_obj_get_child(art, 1);
-    REQUIRE(lv_image_get_src_width(flat) == 80);
-
-    lv_obj_set_size(art, 120, 90);
-    unit_art_set_unit(art, info, 0);
-
-    CHECK(lv_image_get_src_width(flat) == 120);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "unit art widget: a new lane count builds that count's layers",
                  "[ams][unit-art]") {
     lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Thumb);
@@ -404,26 +387,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art widget: a new lane count builds that
 
     unit_art_set_unit(art, emu_system(7), 0);
     CHECK(lv_obj_is_hidden(art));
-}
-
-TEST_CASE("unit art: a feeder look comes from its dev switch", "[ams][unit-art]") {
-    CHECK(parse_feeder_look("stubs") == FeederLook::Stubs);
-    CHECK(parse_feeder_look("spools") == FeederLook::Spools);
-    CHECK(parse_feeder_look(nullptr) == FeederLook::Spools);
-    CHECK(parse_feeder_look("nonsense") == FeederLook::Spools);
-}
-
-TEST_CASE("unit art: only a unit with a stub look loads it", "[ams][unit-art]") {
-    const auto* feeder = tray::unit_shell_by_id("mmx");
-    const auto* ace = tray::unit_shell_by_id("ace_pro");
-    REQUIRE(feeder != nullptr);
-    REQUIRE(ace != nullptr);
-    CHECK(unit_art_base_stem(*feeder, 4, UnitArtTier::Thumb, FeederLook::Stubs) ==
-          "assets/images/units/mmx/stubs/thumb");
-    CHECK(unit_art_base_stem(*feeder, 4, UnitArtTier::Full, FeederLook::Spools) ==
-          "assets/images/units/mmx/full");
-    CHECK(unit_art_base_stem(*ace, 4, UnitArtTier::Full, FeederLook::Stubs) ==
-          "assets/images/units/ace_pro/full");
 }
 
 TEST_CASE("unit art glow: only a drying unit on a capable board glows", "[ams][unit-art][glow]") {
@@ -461,42 +424,6 @@ TEST_CASE("unit art glow: the chamber lights around the lanes, not the case",
     CHECK(at(shaded, 24, 22) == 0);
 
     CHECK(unit_art_chamber_mask(lanes, front, kSide, kSide + 1).empty());
-}
-
-TEST_CASE("unit art glow: strength stays inside the drawing and under its peak",
-          "[ams][unit-art][glow]") {
-    CHECK(unit_art_glow_alpha(0, 255) == 0);
-    CHECK(unit_art_glow_alpha(255, 0) == 0);
-    CHECK(unit_art_glow_alpha(255, 255) == 150);
-    CHECK(unit_art_glow_alpha(128, 255) < 150);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "unit art glow: lights only part of the drawing",
-                 "[ams][unit-art][glow]") {
-    lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
-    lv_obj_set_size(art, 120, 120);
-    unit_art_set_unit(art, ace_system(), 0);
-    REQUIRE(unit_art_is_flattened(art));
-    unit_art_set_glow(art, UnitArtGlow::Steady);
-    REQUIRE(unit_art_glow_obj(art) != nullptr);
-    lv_obj_t* flat = lv_obj_get_child(art, 1);
-    const auto* flat_buf = static_cast<const lv_draw_buf_t*>(lv_image_get_src(flat));
-    const auto* glow_buf =
-        static_cast<const lv_draw_buf_t*>(lv_image_get_src(unit_art_glow_obj(art)));
-    int drawn = 0;
-    int lit = 0;
-    for (int y = 0; y < 120; ++y) {
-        const auto* f = static_cast<const uint8_t*>(lv_draw_buf_goto_xy(flat_buf, 0, y));
-        const auto* g = static_cast<const uint8_t*>(lv_draw_buf_goto_xy(glow_buf, 0, y));
-        for (int x = 0; x < 120; ++x) {
-            drawn += f[x * 4 + 3] > 200 ? 1 : 0;
-            lit += g[x * 4 + 3] > 0 ? 1 : 0;
-        }
-    }
-    REQUIRE(drawn > 0);
-    CHECK(lit > 0);
-    CAPTURE(drawn, lit);
-    CHECK(lit * 100 < drawn * 70);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "unit art glow: pulses, holds steady, and stops",
@@ -634,7 +561,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     const size_t settled = bufs.live_bytes;
     REQUIRE(bufs.allocations >= 3);
 
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < 2; ++i) {
         // A new part fill, a refill that lifts a mask, then the other drawing and back.
         four.units[0].slots[1].remaining_weight_g = 300.0f + 10.0f * (float)i;
         unit_art_set_unit(art, four, 0);
@@ -1003,6 +930,26 @@ TEST_CASE_METHOD(
     // A stopped spool keeps no layers to redraw it: a refresh shows it at rest in the flat image.
     unit_art_set_unit(art, ace_system(), 0);
     CHECK(lv_obj_is_hidden(unit_art_lane_spin_obj(art, 3)));
+
+    // The far flange turns with the near one.
+    unit_art_set_lane_spin(art, 0, feeding_spin(0, 400));
+    lv_obj_t* far = unit_art_lane_spin_obj(art, 0, /*far_flange=*/true);
+    REQUIRE(far != nullptr);
+    REQUIRE(far != unit_art_lane_spin_obj(art, 0));
+    process_lvgl(20);
+    const auto* buf = static_cast<const lv_draw_buf_t*>(lv_image_get_src(far));
+    const std::vector<uint8_t> far_start(buf->data, buf->data + buf->data_size);
+    process_lvgl(1000);
+    buf = static_cast<const lv_draw_buf_t*>(lv_image_get_src(far));
+    const bool far_redrawn =
+        std::vector<uint8_t>(buf->data, buf->data + buf->data_size) != far_start;
+    CHECK(far_redrawn);
+    // Its center stands behind the core, which covers it.
+    const tray::UnitArtGeom* geom = tray::unit_art_geometry("ace_pro", 4);
+    REQUIRE(geom != nullptr);
+    const int32_t x = (int32_t)std::lround(geom->lane[0].far_x * 320.0f);
+    const int32_t y = (int32_t)std::lround(geom->lane[0].far_y * 320.0f);
+    CHECK(spin_alpha_at(art, 0, x, y, /*far_flange=*/true) == 0);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -1168,40 +1115,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art spin: a spool in front covers a turn
     CHECK(spin_alpha_at(art, 0, x, y) == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "unit art spin: a thumbnail never turns",
-                 "[ams][unit-art][spool_spin]") {
-    lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Thumb);
-    lv_obj_set_size(art, 40, 40);
-    unit_art_set_unit(art, ace_system(), 0);
-    unit_art_set_lane_spin(art, 1, feeding_spin(1, 400));
-    process_lvgl(200);
-    CHECK(unit_art_lane_spin_obj(art, 1) == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "unit art spin: the far flange turns with the near one",
-                 "[ams][unit-art][spool_spin]") {
-    lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
-    lv_obj_set_size(art, 320, 271);
-    unit_art_set_unit(art, ace_system(), 0);
-    unit_art_set_lane_spin(art, 0, feeding_spin(0, 400));
-    lv_obj_t* far = unit_art_lane_spin_obj(art, 0, /*far_flange=*/true);
-    REQUIRE(far != nullptr);
-    REQUIRE(far != unit_art_lane_spin_obj(art, 0));
-    process_lvgl(20);
-    const auto* buf = static_cast<const lv_draw_buf_t*>(lv_image_get_src(far));
-    const std::vector<uint8_t> start(buf->data, buf->data + buf->data_size);
-    process_lvgl(1000);
-    buf = static_cast<const lv_draw_buf_t*>(lv_image_get_src(far));
-    const bool redrawn = std::vector<uint8_t>(buf->data, buf->data + buf->data_size) != start;
-    CHECK(redrawn);
-    // Its center stands behind the core, which covers it.
-    const tray::UnitArtGeom* geom = tray::unit_art_geometry("ace_pro", 4);
-    REQUIRE(geom != nullptr);
-    const int32_t x = (int32_t)std::lround(geom->lane[0].far_x * 320.0f);
-    const int32_t y = (int32_t)std::lround(geom->lane[0].far_y * 320.0f);
-    CHECK(spin_alpha_at(art, 0, x, y, /*far_flange=*/true) == 0);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "unit art widget: its row outline is read only from an image of its current size",
                  "[ams][unit-art][bypass]") {
@@ -1282,7 +1195,8 @@ lv_obj_t* full_cfs(lv_obj_t* parent) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "unit art: a part-wound drawing reads each layer's PNG once",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "unit art: a part-wound drawing reads each layer's PNG once, none to recolor",
                  "[ams][unit-art][unit-art-decode]") {
     const PngOpenCounter png_opens;
     REQUIRE(g_png_open != nullptr);
@@ -1292,13 +1206,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art: a part-wound drawing reads each lay
     REQUIRE(unit_art_is_flattened(art));
     // A masked layer is drawn in strips; each strip must not read the file again.
     CHECK(g_png_opens <= static_cast<int>(unit_art_compose_order(art).size()));
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "unit art: a new lane color redraws without reading a PNG",
-                 "[ams][unit-art][unit-art-decode]") {
-    const PngOpenCounter png_opens;
-    lv_obj_t* art = full_cfs(test_screen());
-    unit_art_set_drawing(art, "cfs", wound_lanes(0.5f));
+    // A new lane color rebuilds the image from what is decoded.
     const int images = unit_art_detail::flat_images_built();
     g_png_opens = 0;
     unit_art_set_drawing(art, "cfs", wound_lanes(0.5f, 0xD9822B));

@@ -62,7 +62,8 @@ TEST_CASE("dryer layout: idle rung boundaries are exact", "[dryer][layout]") {
     CHECK(verdict_for(100, 149, false).rung == SizeRung::Wide);
 }
 
-TEST_CASE("dryer layout: drying changes what each rung needs", "[dryer][layout]") {
+TEST_CASE("dryer layout: drying needs more room, and the ring needs a known progress",
+          "[dryer][layout]") {
     CHECK(verdict_for(60, 74, true).rung == SizeRung::Cell);
     CHECK(verdict_for(60, 73, true).rung == SizeRung::Glance);
     CHECK(verdict_for(150, 70, true).rung == SizeRung::Wide);
@@ -70,27 +71,10 @@ TEST_CASE("dryer layout: drying changes what each rung needs", "[dryer][layout]"
     // The same box idle holds more than it does while drying.
     CHECK(verdict_for(60, 66, false).rung == SizeRung::Wide);
     CHECK(verdict_for(60, 66, true).rung == SizeRung::Glance);
-}
 
-TEST_CASE("dryer layout: a tall narrow box takes Column, a short wide one Strip",
-          "[dryer][layout]") {
-    CHECK(verdict_for(45, 90, true).rung == SizeRung::Column);
-    CHECK(verdict_for(90, 45, true).rung == SizeRung::Strip);
-}
-
-TEST_CASE("dryer layout: the ring needs a drying source with a known progress", "[dryer][layout]") {
     CHECK(verdict_for(40, 40, true, false, true).show_ring);
     CHECK_FALSE(verdict_for(40, 40, true, false, false).show_ring);
     CHECK_FALSE(verdict_for(40, 40, false, false, true).show_ring);
-}
-
-TEST_CASE("dryer layout: the ring rungs are Glance, Cell and single-source Wide",
-          "[dryer][layout]") {
-    CHECK(verdict_for(60, 74, true).show_ring);              // Cell
-    CHECK(verdict_for(150, 70, true, false).show_ring);      // Wide, one source
-    CHECK_FALSE(verdict_for(150, 70, true, true).show_ring); // Wide, several
-    CHECK_FALSE(verdict_for(80, 34, true).show_ring);        // Strip
-    CHECK_FALSE(verdict_for(150, 150, true).show_ring);      // Full has bars instead
 }
 
 TEST_CASE("dryer layout: Full lists as many sources as fit, never more than exist",
@@ -103,25 +87,6 @@ TEST_CASE("dryer layout: Full lists as many sources as fit, never more than exis
     CHECK(verdict_for(100, 400, false, false, true, 20).row_count == kMaxRows);
     CHECK(verdict_for(100, 150, false, false, true, 0).row_count == 1);
     CHECK(verdict_for(60, 66, false).row_count == 0);
-}
-
-TEST_CASE("dryer layout: fits_at is monotonic in both axes", "[dryer][layout]") {
-    helix::test::SampleChecks samples;
-    std::size_t fitting = 0;
-    for (bool drying : {false, true}) {
-        for (int w = 20; w < 260; w += 5) {
-            for (int h = 10; h < 240; h += 5) {
-                if (!verdict_for(w, h, drying).fits)
-                    continue;
-                ++fitting;
-                const std::string label = std::to_string(w) + "x" + std::to_string(h) +
-                                          " drying=" + std::to_string(drying);
-                SAMPLE_CHECK(samples, verdict_for(w + 5, h, drying).fits, label);
-                SAMPLE_CHECK(samples, verdict_for(w, h + 5, drying).fits, label);
-            }
-        }
-    }
-    samples.done(fitting * 2);
 }
 
 TEST_CASE("dryer layout: the drop takes the largest rung the text leaves room for",

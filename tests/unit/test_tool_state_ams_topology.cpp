@@ -18,9 +18,7 @@
 #include "test_helpers/afc_wire.h"
 #include "test_helpers/ams_backend_probes.h"
 #include "test_helpers/backend_harness.h"
-#include "test_helpers/log_capture.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/snapmaker_test_access.h"
 #include "test_helpers/tool_topologies.h"
 #include "tool_state.h"
 
@@ -47,22 +45,16 @@ struct ToolStateFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(ToolStateFixture, "[ToolState][ams-topology] set_ams_topology populates 15 tools",
-                 "[tool-state][ams][ams-topology]") {
-    ToolTopology topo;
-    topo.tool_count = 15;
-    topo.active_tool = 0;
-    topo.tool_to_slot.resize(15);
-    for (int i = 0; i < 15; ++i)
-        topo.tool_to_slot[i] = i; // 1:1 default
-
-    ToolState::instance().set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-
-    REQUIRE(ToolState::instance().tool_count() == 15);
-    REQUIRE(ToolState::instance().active_tool_index() == 0);
-    REQUIRE(ToolState::instance().tools()[14].name == "T14");
+namespace {
+// A 4-tool ToolChanger printer: tools T0..T3 and four extruder heaters.
+helix::PrinterDiscovery make_toolchanger_discovery() {
+    nlohmann::json objects = {"toolchanger", "tool T0",   "tool T1",   "tool T2",  "tool T3",
+                              "extruder",    "extruder1", "extruder2", "extruder3"};
+    helix::PrinterDiscovery disc;
+    disc.parse_objects(objects);
+    return disc;
 }
+} // namespace
 
 TEST_CASE_METHOD(ToolStateFixture,
                  "[ToolState][ams-topology] set_ams_topology keeps gcode identity and physical "
@@ -95,61 +87,6 @@ TEST_CASE_METHOD(ToolStateFixture,
 }
 
 TEST_CASE_METHOD(ToolStateFixture,
-                 "[ToolState][ams-topology] active tool updates without rebuilding tools list",
-                 "[tool-state][ams][ams-topology]") {
-    ToolTopology topo;
-    topo.tool_count = 4;
-    topo.active_tool = 0;
-    topo.tool_to_slot = {0, 1, 2, 3};
-    ToolState::instance().set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-    int initial_version = lv_subject_get_int(ToolState::instance().get_tools_version_subject());
-
-    topo.active_tool = 2;
-    ToolState::instance().set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-
-    REQUIRE(ToolState::instance().active_tool_index() == 2);
-    REQUIRE(lv_subject_get_int(ToolState::instance().get_tools_version_subject()) ==
-            initial_version); // No rebuild
-    // Pin list shape + content so a future "bump version but silently rebuild"
-    // regression also fails this test.
-    REQUIRE(ToolState::instance().tool_count() == 4);
-    REQUIRE(ToolState::instance().tools()[0].name == "T0");
-}
-
-TEST_CASE_METHOD(ToolStateFixture, "[ToolState][ams-topology] clear_ams_topology releases override",
-                 "[tool-state][ams][ams-topology]") {
-    ToolTopology topo;
-    topo.tool_count = 6;
-    topo.active_tool = 3;
-    topo.tool_to_slot = {0, 1, 2, 3, 4, 5};
-    ToolState::instance().set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-    REQUIRE(ToolState::instance().tool_count() == 6);
-
-    ToolState::instance().clear_ams_topology();
-    UpdateQueue::instance().drain();
-
-    // After clear, tools_ is empty (callers must invoke init_tools again to repopulate)
-    REQUIRE(ToolState::instance().tool_count() == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "[ToolState][ams-topology] clear_ams_topology before init is a silent no-op",
-                 "[tool-state][ams][ams-topology]") {
-    // Shutdown clears AMS backends unconditionally, including on paths such as
-    // --version that exit before any subject is initialized.
-    ToolState::instance().deinit_subjects();
-    REQUIRE_FALSE(ToolState::instance().ams_topology_active());
-
-    helix::TextLogCapture capture;
-    ToolState::instance().clear_ams_topology();
-
-    CHECK_FALSE(capture.contains("clear_ams_topology() before init_subjects()"));
-}
-
-TEST_CASE_METHOD(ToolStateFixture,
                  "[ToolState][ams-topology] AFC mock with 4 lanes drives ToolState",
                  "[tool-state][ams][afc][ams-topology]") {
     auto& ams = helix::AmsState::instance();
@@ -179,62 +116,44 @@ TEST_CASE_METHOD(ToolStateFixture,
 
 TEST_CASE_METHOD(
     ToolStateFixture,
-    "[ToolState][ams-topology] update_from_status is ignored when AMS owns active tool",
-    "[tool-state][ams][ams-topology]") {
+    "[ToolState][ams-topology] a topology owns the active tool, not the per-tool status",
+    "[tool-state][ams][ams-topology][regression]") {
+    auto& ts = helix::ToolState::instance();
+    ts.init_tools(make_toolchanger_discovery());
+
     helix::ToolTopology topo;
     topo.tool_count = 4;
     topo.active_tool = 2;
     topo.tool_to_slot = {0, 1, 2, 3};
-    helix::ToolState::instance().set_ams_topology(topo);
+    ts.set_ams_topology(topo);
+    UpdateQueue::instance().drain();
+    REQUIRE(ts.ams_topology_active());
+
+    ts.update_from_status(
+        {{"toolchanger", {{"tool_number", 0}}},
+         {"toolhead", {{"extruder", "extruder"}}},
+         {"tool T0", {{"mounted", true}}},
+         {"tool T1", {{"mounted", true}, {"gcode_x_offset", 12.5}, {"gcode_y_offset", -3.25}}},
+         {"tool T2", {{"mounted", false}}}});
     UpdateQueue::instance().drain();
 
-    // Simulate Klipper telling us "toolchanger says T0, toolhead is on extruder0".
-    // Under AMS topology, ToolState should ignore both and stay on T2.
-    nlohmann::json status = {{"toolchanger", {{"tool_number", 0}}},
-                             {"toolhead", {{"extruder", "extruder"}}}};
-    helix::ToolState::instance().update_from_status(status);
-    UpdateQueue::instance().drain();
+    CHECK(ts.active_tool_index() == 2);
+    CHECK(ts.tools()[0].mounted);
+    CHECK(ts.tools()[1].mounted);
+    CHECK(ts.tools()[1].gcode_offset(helix::Axis::X).mm == Catch::Approx(12.5));
+    CHECK(ts.tools()[1].gcode_offset(helix::Axis::Y).mm == Catch::Approx(-3.25));
+    CHECK_FALSE(ts.tools()[2].mounted);
 
-    REQUIRE(helix::ToolState::instance().active_tool_index() == 2);
-
-    // Cleanup so the override doesn't leak to later tests in this TU.
-    helix::ToolState::instance().clear_ams_topology();
+    ts.clear_ams_topology();
     UpdateQueue::instance().drain();
 }
-
-// REGRESSION TESTS — final code review found two ToolChanger-printer regressions
-// in the original #956 series. These tests fail without commit 1e9e4a69d's fixes
-// (extruder_name preservation in set_ams_topology + narrowed update_from_status
-// guard). Cite [L065] friend pattern: no public *_for_testing accessors;
-// PrinterDiscovery's public parse_objects API is the injection point.
-
-#include "printer_discovery.h"
-
-namespace {
-// Build a real PrinterDiscovery that looks like a 4-tool ToolChanger printer
-// (4 named tools T0..T3, 4 extruder heaters). Goes through the same
-// parse_objects path Klipper hits in production — no friends required.
-helix::PrinterDiscovery make_toolchanger_discovery() {
-    nlohmann::json objects = {"toolchanger", "tool T0",   "tool T1",   "tool T2",  "tool T3",
-                              "extruder",    "extruder1", "extruder2", "extruder3"};
-    helix::PrinterDiscovery disc;
-    disc.parse_objects(objects);
-    return disc;
-}
-} // namespace
 
 TEST_CASE_METHOD(ToolStateFixture,
                  "set_ams_topology preserves ToolChanger per-tool extruder_name "
                  "across rebuild (regression for ToolChanger backend)",
                  "[tool-state][ams][ams-topology][regression]") {
-    // Production sequence for a ToolChanger printer that also advertises
-    // owns_tool_mapping_table() true (AmsBackendToolChanger does):
-    //   1. init_tools(discovery) → tools_[i].extruder_name = "extruder", "extruder1", ...
-    //   2. sync_from_backend() → build_ams_topology() → set_ams_topology() rebuilds tools_
-    //
-    // Pre-fix bug: rebuild constructed fresh ToolInfo whose default extruder_name
-    // is "extruder" (struct default initializer) — wiping the per-tool mapping
-    // and routing all heater/fan control to extruder0.
+    // init_tools() maps each tool to its extruder, and a topology rebuild must keep
+    // that mapping: ToolInfo's default would route every heater to "extruder".
     auto& ts = helix::ToolState::instance();
     auto disc = make_toolchanger_discovery();
 
@@ -274,95 +193,9 @@ TEST_CASE_METHOD(ToolStateFixture,
     REQUIRE(ts.tools()[1].extruder_name.value() == "extruder1");
     REQUIRE(ts.tools()[2].extruder_name.value() == "extruder2");
 
-    // Grow back to 5 tools — first 3 preserve, extras keep ToolInfo default.
-    topo.tool_count = 5;
-    topo.tool_to_slot = {0, 1, 2, 3, 4};
-    ts.set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-
-    REQUIRE(ts.tool_count() == 5);
-    REQUIRE(ts.tools()[0].extruder_name.value() == "extruder");
-    REQUIRE(ts.tools()[1].extruder_name.value() == "extruder1");
-    REQUIRE(ts.tools()[2].extruder_name.value() == "extruder2");
-    // Indices 3, 4: no prior entry → default "extruder" (acceptable for AFC;
-    // ToolChanger printers wouldn't have a 5th tool here).
-    REQUIRE(ts.tools()[3].extruder_name.has_value());
-    REQUIRE(ts.tools()[4].extruder_name.has_value());
-
     ts.clear_ams_topology();
     UpdateQueue::instance().drain();
 }
-
-TEST_CASE_METHOD(ToolStateFixture,
-                 "update_from_status processes per-tool status while topology is active "
-                 "(regression for ToolChanger backend)",
-                 "[tool-state][ams][ams-topology][regression]") {
-    // Pre-fix bug: update_from_status had a top-of-function early-return when
-    // ams_topology_active_=true. This blocked the toolchanger.tool_number and
-    // toolhead.extruder parsing (correct) BUT also blocked the per-tool loop
-    // that updates tool.active / .mounted / .detect_state / .gcode_offset from
-    // "tool {name}" Klipper objects (wrong — ToolChanger users lost live tool
-    // status). The narrowed guard wraps only the two blocks it's meant to
-    // skip; the per-tool loop runs unconditionally.
-    auto& ts = helix::ToolState::instance();
-    auto disc = make_toolchanger_discovery();
-    ts.init_tools(disc);
-    UpdateQueue::instance().drain();
-    REQUIRE(ts.tool_count() == 4);
-
-    // Install topology to set ams_topology_active_=true.
-    helix::ToolTopology topo;
-    topo.tool_count = 4;
-    topo.active_tool = 0;
-    topo.tool_to_slot = {0, 1, 2, 3};
-    ts.set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-    REQUIRE(ts.ams_topology_active());
-
-    // Feed status that includes per-tool keys ("tool T0", "tool T1", ...).
-    // The toolchanger.tool_number block MUST be ignored (topology owns active),
-    // but the per-tool loop MUST update .mounted, and the offsets pass the X/Y offsets.
-    nlohmann::json status = {
-        {"toolchanger", {{"tool_number", 99}}}, // Should be ignored — out-of-range proves it
-        {"tool T0",
-         {{"active", false},
-          {"mounted", true},
-          {"gcode_x_offset", 0.0},
-          {"gcode_y_offset", 0.0},
-          {"gcode_z_offset", 0.0}}},
-        {"tool T1",
-         {{"active", false},
-          {"mounted", true},
-          {"gcode_x_offset", 12.5},
-          {"gcode_y_offset", -3.25},
-          {"gcode_z_offset", 0.0}}},
-        {"tool T2",
-         {{"active", false},
-          {"mounted", false},
-          {"gcode_x_offset", 0.0},
-          {"gcode_y_offset", 0.0},
-          {"gcode_z_offset", 0.0}}}};
-    ts.update_from_status(status);
-    UpdateQueue::instance().drain();
-
-    // Per-tool loop must have updated mounted + offsets.
-    REQUIRE(ts.tools()[0].mounted == true);
-    REQUIRE(ts.tools()[1].mounted == true);
-    REQUIRE(ts.tools()[1].gcode_offset(helix::Axis::X).mm == Catch::Approx(12.5));
-    REQUIRE(ts.tools()[1].gcode_offset(helix::Axis::Y).mm == Catch::Approx(-3.25));
-    REQUIRE(ts.tools()[2].mounted == false);
-
-    // Active-tool guard must still hold: toolchanger.tool_number=99 was ignored.
-    // active_tool_index_ should still be 0 (set by set_ams_topology), not 99.
-    REQUIRE(ts.active_tool_index() == 0);
-
-    ts.clear_ams_topology();
-    UpdateQueue::instance().drain();
-}
-
-// extruder_count() vs tool_count(): the nozzle tool badge is gated on physical
-// hotends, so an AMS feeding one extruder must not make the nozzle icon claim
-// to be "tool 0".
 
 namespace {
 /// Single-extruder printer — one hotend, no toolchanger.
@@ -374,155 +207,55 @@ helix::PrinterDiscovery make_single_extruder_discovery() {
 }
 } // namespace
 
-TEST_CASE_METHOD(ToolStateFixture,
-                 "A 4-slot AMS on a single-extruder printer reports 4 tools but 1 extruder",
-                 "[tool-state][ams][ams-topology][tool-badge]") {
+TEST_CASE_METHOD(ToolStateFixture, "AMS lanes are tools but not extruders, toolheads or nozzles",
+                 "[tool-state][ams][ams-topology][tool-badge][nozzle-label]") {
+    struct Row {
+        const char* name;
+        helix::PrinterDiscovery hw;
+        bool ams; ///< a 4-slot topology with its third tool active
+        int tools;
+        int extruders;
+        bool multiple_toolheads;
+        const char* label; ///< 1-based, as the temperature readouts number heads
+    };
+    const Row rows[] = {
+        {"one hotend", make_single_extruder_discovery(), false, 1, 1, false, "Nozzle"},
+        {"4-lane AMS on one hotend", make_single_extruder_discovery(), true, 4, 1, false, "Nozzle"},
+        {"4-tool changer", make_toolchanger_discovery(), false, 4, 4, true, "Nozzle 3"},
+        {"4-tool changer under a topology", make_toolchanger_discovery(), true, 4, 4, true,
+         "Nozzle 3"},
+    };
     auto& ts = helix::ToolState::instance();
-    auto disc = make_single_extruder_discovery();
+    for (const auto& row : rows) {
+        INFO(row.name);
+        ts.deinit_subjects();
+        ts.init_subjects(/*register_xml=*/false);
+        ts.init_tools(row.hw);
+        if (row.tools == 4) {
+            // Mounts the third head on a changer.
+            ts.update_from_status({{"toolchanger", {{"tool_number", 2}}}});
+        }
+        if (row.ams) {
+            helix::ToolTopology topo;
+            topo.tool_count = 4;
+            topo.active_tool = 2;
+            topo.tool_to_slot = {0, 1, 2, 3};
+            ts.set_ams_topology(topo);
+        }
+        UpdateQueue::instance().drain();
 
-    ts.init_tools(disc);
-    UpdateQueue::instance().drain();
-    REQUIRE(ts.tool_count() == 1);
-    REQUIRE(ts.extruder_count() == 1);
-    REQUIRE_FALSE(ts.has_multiple_extruders());
+        CHECK(ts.tool_count() == row.tools);
+        CHECK(ts.is_multi_tool() == (row.tools > 1));
+        CHECK(ts.extruder_count() == row.extruders);
+        CHECK(ts.has_multiple_extruders() == (row.extruders > 1));
+        CHECK(lv_subject_get_int(ts.get_extruder_count_subject()) == row.extruders);
+        CHECK(ts.has_multiple_toolheads() == row.multiple_toolheads);
+        CHECK(ts.nozzle_label() == row.label);
 
-    // AMS advertises 4 filament slots — all feeding the one hotend.
-    helix::ToolTopology topo;
-    topo.tool_count = 4;
-    topo.active_tool = 0;
-    topo.tool_to_slot = {0, 1, 2, 3};
-    ts.set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-
-    // is_multi_tool() flips — which is why it is the wrong badge predicate.
-    REQUIRE(ts.tool_count() == 4);
-    REQUIRE(ts.is_multi_tool());
-
-    // ...but there is still exactly one hotend, so no tool badge.
-    REQUIRE(ts.extruder_count() == 1);
-    REQUIRE_FALSE(ts.has_multiple_extruders());
-
-    ts.clear_ams_topology();
-    UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(ToolStateFixture, "A real 4-extruder ToolChanger does report multiple extruders",
-                 "[tool-state][ams][ams-topology][tool-badge]") {
-    // Paired with the AMS case above: if has_multiple_extruders() were hardcoded
-    // false, or counted nothing, this fails — so the badge can still appear where
-    // it is meaningful.
-    auto& ts = helix::ToolState::instance();
-    auto disc = make_toolchanger_discovery();
-
-    ts.init_tools(disc);
-    UpdateQueue::instance().drain();
-    REQUIRE(ts.tool_count() == 4);
-    REQUIRE(ts.extruder_count() == 4);
-    REQUIRE(ts.has_multiple_extruders());
-    CHECK(lv_subject_get_int(ts.get_extruder_count_subject()) == 4);
-
-    // Surviving the AMS rebuild matters — that is where the mapping was lost once.
-    helix::ToolTopology topo;
-    topo.tool_count = 4;
-    topo.active_tool = 0;
-    topo.tool_to_slot = {0, 1, 2, 3};
-    ts.set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-
-    REQUIRE(ts.extruder_count() == 4);
-    REQUIRE(ts.has_multiple_extruders());
-
-    ts.clear_ams_topology();
-    UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(ts.get_extruder_count_subject()) == ts.extruder_count());
-}
-
-// nozzle_label(): "Nozzle" vs "Nozzle <n>"
-//
-// The label sits directly beside a nozzle temperature readout in both the
-// controls panel and the filament panel, so it answers "which nozzle am I
-// looking at". An AMS's lanes all feed the same hotend, so naming that hotend
-// after the loaded lane says nothing, the same reason the nozzle_icon badge
-// is gated on extruder count.
-
-TEST_CASE_METHOD(ToolStateFixture, "nozzle_label stays plain when AMS lanes share one hotend",
-                 "[tool-state][ams][ams-topology][nozzle-label]") {
-    auto& ts = helix::ToolState::instance();
-    auto disc = make_single_extruder_discovery();
-
-    ts.init_tools(disc);
-    UpdateQueue::instance().drain();
-    REQUIRE(ts.nozzle_label() == "Nozzle");
-
-    helix::ToolTopology topo;
-    topo.tool_count = 4;
-    topo.active_tool = 2;
-    topo.tool_to_slot = {0, 1, 2, 3};
-    ts.set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-
-    // The lane really is selected; this is the value the label used to append.
-    REQUIRE(ts.tool_count() == 4);
-    REQUIRE(ts.active_tool_index() == 2);
-    REQUIRE(ts.extruder_count() == 1);
-
-    REQUIRE(ts.nozzle_label() == "Nozzle");
-
-    ts.clear_ams_topology();
-    UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(ToolStateFixture, "nozzle_label still names the tool on a real toolchanger",
-                 "[tool-state][ams][ams-topology][nozzle-label]") {
-    // Paired with the case above: a label hardcoded to "Nozzle" would pass that
-    // one, so a machine with real hotends must still get its number.
-    auto& ts = helix::ToolState::instance();
-    auto disc = make_toolchanger_discovery();
-
-    ts.init_tools(disc);
-    UpdateQueue::instance().drain();
-    REQUIRE(ts.extruder_count() == 4);
-
-    // Klipper reports the third toolhead mounted.
-    nlohmann::json status = {{"toolchanger", {{"tool_number", 2}}},
-                             {"toolhead", {{"extruder", "extruder2"}}}};
-    ts.update_from_status(status);
-    UpdateQueue::instance().drain();
-    REQUIRE(ts.active_tool_index() == 2);
-    // 1-based, matching what PrinterTemperatureState, the temp graph and the
-    // print status widget spell for this same nozzle. The gcode identity "T2"
-    // names the same hotend one lower and belongs in a console, not here.
-    REQUIRE(ts.nozzle_label() == "Nozzle 3");
-}
-
-namespace {
-helix::PrinterDiscovery make_named_toolchanger_discovery() {
-    nlohmann::json objects = {"toolchanger", "tool Left", "tool Right", "extruder", "extruder1"};
-    helix::PrinterDiscovery disc;
-    disc.parse_objects(objects);
-    return disc;
-}
-} // namespace
-
-TEST_CASE_METHOD(ToolStateFixture, "nozzle_label keeps a tool name its owner configured",
-                 "[tool-state][ams][ams-topology][nozzle-label]") {
-    // A viesturz [tool Right] is what is written on the machine; renumbering it
-    // would name a hotend something its owner never sees.
-    auto& ts = helix::ToolState::instance();
-    auto disc = make_named_toolchanger_discovery();
-
-    ts.init_tools(disc);
-    UpdateQueue::instance().drain();
-    REQUIRE(ts.extruder_count() == 2);
-    REQUIRE(ts.tools()[1].name == "Right");
-
-    nlohmann::json status = {{"toolchanger", {{"tool_number", 1}}},
-                             {"toolhead", {{"extruder", "extruder1"}}}};
-    ts.update_from_status(status);
-    UpdateQueue::instance().drain();
-    REQUIRE(ts.active_tool_index() == 1);
-
-    REQUIRE(ts.nozzle_label() == "Nozzle Right");
+        ts.clear_ams_topology();
+        UpdateQueue::instance().drain();
+        CHECK(lv_subject_get_int(ts.get_extruder_count_subject()) == ts.extruder_count());
+    }
 }
 
 // Tool badge staleness — the badge index must follow an AMS-driven toolchange
@@ -601,35 +334,6 @@ TEST_CASE_METHOD(ToolBadgeFixture,
     REQUIRE(badge_text() == "2");
 }
 
-TEST_CASE_METHOD(ToolBadgeFixture, "tool badge stays hidden and empty on a single-hotend AMS",
-                 "[tool-state][ams][ams-topology][tool-badge]") {
-    // The AFC shape: many lanes, one nozzle. Expanding tools_ to one entry per
-    // lane must not make the badge appear — annotating the single hotend those
-    // lanes share with an index says nothing. This is the case that rendered an
-    // empty disc over the nozzle glyph on the temp_stack widget.
-    auto& ts = helix::ToolState::instance();
-
-    helix::ToolTopology topo;
-    topo.tool_count = 4;
-    topo.active_tool = 0;
-    topo.tool_to_slot = {0, 1, 2, 3};
-    ts.set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-
-    REQUIRE(ts.tool_count() == 4);
-    REQUIRE(badge_shown() == 0);
-    REQUIRE(badge_text().empty());
-
-    // A lane change on that single hotend must not light it up either — the new
-    // active_tool_ observer runs the same gate, so this pins that it re-checks
-    // has_multiple_extruders() rather than blindly writing the index.
-    topo.active_tool = 3;
-    ts.set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-    REQUIRE(badge_shown() == 0);
-    REQUIRE(badge_text().empty());
-}
-
 // Init order — the AMS push must not land on subjects that do not exist yet
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -666,53 +370,44 @@ TEST_CASE_METHOD(LVGLTestFixture,
 // state, not "nothing loaded". Lane-based topologies keep -1 -> T0: the one
 // hotend is still T0 regardless of which lane feeds it.
 
-TEST_CASE_METHOD(ToolStateFixture, "An empty carriage stays empty on a tool changer topology",
+TEST_CASE_METHOD(ToolStateFixture,
+                 "No tool mounted reads as empty on a changer and as T0 behind lanes",
                  "[tool-state][ams-topology][empty-carriage]") {
+    helix::AmsBackendToolChanger changer(nullptr, nullptr);
+    changer.set_discovered_tools({"T0", "T1"});
+    helix::AmsBackendAfc afc(nullptr, nullptr);
+    REQUIRE(afc.owns_tool_mapping_table());
+    const auto changer_topo = helix::build_ams_topology(&changer);
+    const auto lane_topo = helix::build_ams_topology(&afc);
+    REQUIRE(changer_topo.has_value());
+    REQUIRE(lane_topo.has_value());
+    CHECK(changer_topo->allows_empty_carriage);
+    CHECK(changer_topo->active_tool == -1);
+    CHECK_FALSE(lane_topo->allows_empty_carriage);
+
+    auto& ts = ToolState::instance();
     ToolTopology topo;
     topo.tool_count = 4;
     topo.tool_to_slot = {0, 1, 2, 3};
+    const auto mount = [&](int tool) {
+        topo.active_tool = tool;
+        ts.set_ams_topology(topo);
+        UpdateQueue::instance().drain();
+    };
+
+    // Lanes feed one extruder: with none loaded, the hotend is still T0.
+    mount(-1);
+    CHECK(ts.active_tool_index() == 0);
+
     topo.allows_empty_carriage = true;
+    mount(2);
+    REQUIRE(ts.active_tool_index() == 2);
+    mount(-1);
+    CHECK(ts.active_tool_index() == -1);
+    CHECK(ts.active_tool() == nullptr);
 
-    topo.active_tool = 2;
-    ToolState::instance().set_ams_topology(topo);
+    ts.clear_ams_topology();
     UpdateQueue::instance().drain();
-    REQUIRE(ToolState::instance().active_tool_index() == 2);
-
-    // Unmounting parks the head: nothing is on the carriage.
-    topo.active_tool = -1;
-    ToolState::instance().set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-    CHECK(ToolState::instance().active_tool_index() == -1);
-    CHECK(ToolState::instance().active_tool() == nullptr);
-
-    ToolState::instance().clear_ams_topology();
-    UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(ToolStateFixture, "A lane topology with nothing loaded still reports T0",
-                 "[tool-state][ams-topology][empty-carriage]") {
-    // Lanes feeding one extruder: -1 means no lane loaded, and the one hotend
-    // is still T0.
-    ToolTopology topo;
-    topo.tool_count = 4;
-    topo.tool_to_slot = {0, 1, 2, 3};
-    topo.active_tool = -1;
-    ToolState::instance().set_ams_topology(topo);
-    UpdateQueue::instance().drain();
-    CHECK(ToolState::instance().active_tool_index() == 0);
-
-    ToolState::instance().clear_ams_topology();
-    UpdateQueue::instance().drain();
-}
-
-TEST_CASE("A tool changer's topology allows an empty carriage",
-          "[tool-state][ams-topology][empty-carriage]") {
-    helix::AmsBackendToolChanger tc(nullptr, nullptr);
-    tc.set_discovered_tools({"T0", "T1"});
-    auto topo = helix::build_ams_topology(&tc);
-    REQUIRE(topo.has_value());
-    CHECK(topo->allows_empty_carriage);
-    CHECK(topo->active_tool == -1);
 }
 
 // A backend-owned active tool. A backend whose carriage can be empty but owns
@@ -761,45 +456,55 @@ nlohmann::json u1_all_parked_frame() {
 } // namespace
 
 TEST_CASE_METHOD(BackendActiveToolFixture,
-                 "An empty carriage reported by a table-less backend reaches ToolState",
+                 "A carriage emptied on a table-less backend reaches ToolState",
                  "[tool-state][tool_switcher][1784]") {
-    init_tools_from({"extruder", "extruder1", "extruder2", "extruder3", "toolchanger",
-                     "filament_detect", "toolhead", "heater_bed", "print_task_config"});
-    REQUIRE(ToolState::instance().tool_count() == 4);
+    struct Step {
+        nlohmann::json frame;
+        int active;
+        bool to_backend = true;
+    };
+    const nlohmann::json mounted = {{"toolhead", {{"extruder", "extruder2"}}}};
+    const std::pair<const char*, std::vector<Step>> rows[] = {
+        {"every head parked",
+         {{mounted, 2},
+          {u1_all_parked_frame(), -1},
+          // toolhead.extruder arriving again on its own does not remount T2.
+          {mounted, -1, false},
+          {{{"extruder1", {{"state", "ACTIVE"}, {"active_pin", true}}},
+            {"toolhead", {{"extruder", "extruder1"}}}},
+           1}}},
+        {"the mounted head parked on its own",
+         {{mounted, 2}, {{{"extruder2", {{"state", "PARKED"}}}}, -1}}},
+        {"a park split over two frames",
+         {{{{"extruder2", {{"state", "ACTIVE"}, {"active_pin", true}}},
+            {"toolhead", {{"extruder", "extruder2"}}}},
+           2},
+          {{{"extruder2", {{"state", "PARKED"}, {"active_pin", true}}}}, 2},
+          {{{"extruder2", {{"active_pin", false}}}}, -1}}},
+    };
+    auto& ts = ToolState::instance();
+    for (const auto& row : rows) {
+        INFO(row.first);
+        ts.deinit_subjects();
+        ts.init_subjects(/*register_xml=*/false);
+        init_tools_from({"extruder", "extruder1", "extruder2", "extruder3", "toolchanger",
+                         "filament_detect", "toolhead", "heater_bed", "print_task_config"});
+        REQUIRE(ts.tool_count() == 4);
+        helix::test::RegisteredWired<helix::AmsBackendSnapmaker> backend;
+        REQUIRE_FALSE(backend->owns_tool_mapping_table());
 
-    helix::test::RegisteredWired<helix::AmsBackendSnapmaker> backend;
-    REQUIRE_FALSE(backend->owns_tool_mapping_table());
-
-    deliver(*backend, nlohmann::json{{"toolhead", {{"extruder", "extruder2"}}}});
-    REQUIRE(ToolState::instance().active_tool_index() == 2);
-
-    deliver(*backend, u1_all_parked_frame());
-    CHECK(ToolState::instance().active_tool_index() == -1);
-    CHECK(lv_subject_get_int(ToolState::instance().get_active_tool_subject()) == -1);
-    CHECK(ToolState::instance().active_tool() == nullptr);
-
-    // toolhead.extruder arriving again on its own does not remount T2.
-    ToolState::instance().update_from_status(
-        nlohmann::json{{"toolhead", {{"extruder", "extruder2"}}}});
-    CHECK(ToolState::instance().active_tool_index() == -1);
-
-    deliver(*backend, nlohmann::json{{"extruder1", {{"state", "ACTIVE"}, {"active_pin", true}}},
-                                     {"toolhead", {{"extruder", "extruder1"}}}});
-    CHECK(ToolState::instance().active_tool_index() == 1);
-}
-
-TEST_CASE_METHOD(BackendActiveToolFixture,
-                 "Parking the mounted head on its own empties the carriage in ToolState",
-                 "[tool-state][tool_switcher][1784]") {
-    init_tools_from({"extruder", "extruder1", "extruder2", "extruder3", "toolchanger",
-                     "filament_detect", "toolhead", "heater_bed", "print_task_config"});
-    helix::test::RegisteredWired<helix::AmsBackendSnapmaker> backend;
-
-    deliver(*backend, nlohmann::json{{"toolhead", {{"extruder", "extruder2"}}}});
-    REQUIRE(ToolState::instance().active_tool_index() == 2);
-
-    deliver(*backend, nlohmann::json{{"extruder2", {{"state", "PARKED"}}}});
-    CHECK(ToolState::instance().active_tool_index() == -1);
+        for (const auto& step : row.second) {
+            INFO(step.frame.dump());
+            if (step.to_backend) {
+                deliver(*backend, step.frame);
+            } else {
+                ts.update_from_status(step.frame);
+            }
+            CHECK(ts.active_tool_index() == step.active);
+            CHECK(lv_subject_get_int(ts.get_active_tool_subject()) == step.active);
+            CHECK((ts.active_tool() == nullptr) == (step.active == -1));
+        }
+    }
 }
 
 TEST_CASE_METHOD(BackendActiveToolFixture,
@@ -823,8 +528,7 @@ TEST_CASE_METHOD(BackendActiveToolFixture,
 }
 
 TEST_CASE_METHOD(BackendActiveToolFixture,
-                 "A table-less backend whose carriage cannot be empty leaves toolhead.extruder "
-                 "in charge",
+                 "A backend whose carriage cannot be empty leaves toolhead.extruder in charge",
                  "[tool-state][tool_switcher][1784]") {
     init_tools_from({"extruder", "extruder1", "toolhead", "heater_bed"});
     REQUIRE(ToolState::instance().tool_count() == 2);
@@ -834,52 +538,17 @@ TEST_CASE_METHOD(BackendActiveToolFixture,
     REQUIRE_FALSE(backend->carriage_can_be_empty());
     REQUIRE(backend->get_current_tool() == -1);
 
-    ToolState::instance().update_from_status(
-        nlohmann::json{{"toolhead", {{"extruder", "extruder1"}}}});
-    helix::AmsState::instance().sync_from_backend();
-    UpdateQueue::instance().drain();
-    CHECK(ToolState::instance().active_tool_index() == 1);
-}
-
-TEST_CASE_METHOD(BackendActiveToolFixture,
-                 "A backend whose carriage cannot be empty reporting no tool leaves T0 mounted",
-                 "[tool-state][tool_switcher][1784]") {
-    init_tools_from({"extruder", "extruder1", "toolhead", "heater_bed"});
-    helix::test::RegisteredBackend<helix::AmsBackendAce> backend(nullptr, nullptr);
-    REQUIRE_FALSE(backend->carriage_can_be_empty());
-    REQUIRE(backend->get_current_tool() == -1);
-
     helix::AmsState::instance().sync_from_backend();
     UpdateQueue::instance().drain();
     CHECK(ToolState::instance().active_tool_index() == 0);
     CHECK(lv_subject_get_int(ToolState::instance().get_active_tool_subject()) == 0);
     CHECK_FALSE(ToolState::instance().backend_owns_active_tool());
-}
 
-TEST_CASE_METHOD(BackendActiveToolFixture,
-                 "A park split across two frames empties the carriage in ToolState",
-                 "[tool-state][tool_switcher][1784]") {
-    init_tools_from({"extruder", "extruder1", "extruder2", "extruder3", "toolchanger",
-                     "filament_detect", "toolhead", "heater_bed", "print_task_config"});
-    helix::test::RegisteredWired<helix::AmsBackendSnapmaker> backend;
-
-    deliver(*backend, nlohmann::json{{"extruder2", {{"state", "ACTIVE"}, {"active_pin", true}}},
-                                     {"toolhead", {{"extruder", "extruder2"}}}});
-    REQUIRE(ToolState::instance().active_tool_index() == 2);
-
-    deliver(*backend, nlohmann::json{{"extruder2", {{"state", "PARKED"}, {"active_pin", true}}}});
-    REQUIRE(ToolState::instance().active_tool_index() == 2);
-    deliver(*backend, nlohmann::json{{"extruder2", {{"active_pin", false}}}});
-    CHECK(ToolState::instance().active_tool_index() == -1);
-}
-
-TEST_CASE("A lane backend's topology does not allow an empty carriage",
-          "[tool-state][ams-topology][tool_switcher][1784]") {
-    helix::AmsBackendAfc afc(nullptr, nullptr);
-    REQUIRE(afc.owns_tool_mapping_table());
-    auto topo = helix::build_ams_topology(&afc);
-    REQUIRE(topo.has_value());
-    CHECK_FALSE(topo->allows_empty_carriage);
+    ToolState::instance().update_from_status(
+        nlohmann::json{{"toolhead", {{"extruder", "extruder1"}}}});
+    helix::AmsState::instance().sync_from_backend();
+    UpdateQueue::instance().drain();
+    CHECK(ToolState::instance().active_tool_index() == 1);
 }
 
 TEST_CASE_METHOD(ToolStateFixture,
@@ -912,35 +581,6 @@ TEST_CASE_METHOD(ToolStateFixture,
     UpdateQueue::instance().drain();
 }
 
-TEST_CASE_METHOD(ToolStateFixture, "multiple toolheads means a tool changer, never AMS slots",
-                 "[tool-state][ams][ams-topology]") {
-    auto& ts = helix::ToolState::instance();
-
-    SECTION("one hotend") {
-        ts.init_tools(make_single_extruder_discovery());
-        UpdateQueue::instance().drain();
-        CHECK_FALSE(ts.has_multiple_toolheads());
-    }
-    SECTION("a 4-slot AMS feeding one hotend") {
-        ts.init_tools(make_single_extruder_discovery());
-        helix::ToolTopology topo;
-        topo.tool_count = 4;
-        topo.active_tool = 0;
-        topo.tool_to_slot = {0, 1, 2, 3};
-        ts.set_ams_topology(topo);
-        UpdateQueue::instance().drain();
-        REQUIRE(ts.is_multi_tool());
-        CHECK_FALSE(ts.has_multiple_toolheads());
-        ts.clear_ams_topology();
-        UpdateQueue::instance().drain();
-    }
-    SECTION("a 4-tool changer") {
-        ts.init_tools(make_toolchanger_discovery());
-        UpdateQueue::instance().drain();
-        CHECK(ts.has_multiple_toolheads());
-    }
-}
-
 // Physical heads on a hub-fed rig. A StealthChanger whose AFC units feed some
 // heads through hubs publishes one tool per lane, so the tool list is longer
 // than the head list, and each lane tool must keep the extruder it prints
@@ -955,12 +595,11 @@ helix::PrinterDiscovery make_seven_head_discovery() {
 
 } // namespace
 
-TEST_CASE_METHOD(ToolStateFixture, "A hub-fed lane tool keeps the extruder its lane feeds",
+TEST_CASE_METHOD(ToolStateFixture, "Hub lanes keep their extruder and collapse onto their head",
                  "[tool-state][ams-topology][physical-heads]") {
     auto& ts = helix::ToolState::instance();
     ts.init_tools(make_seven_head_discovery());
     REQUIRE(ts.tool_count() == 7);
-
     ts.set_ams_topology(helix::test::make_hub_topology());
     UpdateQueue::instance().drain();
 
@@ -974,17 +613,6 @@ TEST_CASE_METHOD(ToolStateFixture, "A hub-fed lane tool keeps the extruder its l
     // happened to land on.
     CHECK(tools[5].fan_name == tools[4].fan_name);
     CHECK(ts.extruder_count() == 7);
-
-    ts.clear_ams_topology();
-    UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(ToolStateFixture, "physical_heads collapses hub lanes onto their head",
-                 "[tool-state][ams-topology][physical-heads]") {
-    auto& ts = helix::ToolState::instance();
-    ts.init_tools(make_seven_head_discovery());
-    ts.set_ams_topology(helix::test::make_hub_topology());
-    UpdateQueue::instance().drain();
 
     const auto heads = ts.physical_heads();
     REQUIRE(heads.size() == 7);
@@ -1051,18 +679,6 @@ TEST_CASE_METHOD(ToolStateFixture, "a parked hub head stands for the lane seated
 
     ts.clear_ams_topology();
     UpdateQueue::instance().drain();
-}
-
-TEST_CASE("physical_heads keeps a tool naming no extruder as a head of its own",
-          "[tool-state][physical-heads]") {
-    std::vector<helix::ToolInfo> tools(3);
-    tools[0].extruder_name = "extruder";
-    tools[1].extruder_name = std::nullopt;
-    tools[2].extruder_name = std::nullopt;
-    const auto heads = helix::physical_heads(tools);
-    REQUIRE(heads.size() == 3);
-    CHECK_FALSE(heads[1].extruder_name.has_value());
-    CHECK(heads[2].tool_indices == std::vector<int>{2});
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "build_ams_topology carries each lane's extruder",

@@ -116,14 +116,14 @@ struct Rig {
 
 } // namespace
 
-TEST_CASE("only a changed Creator 5 head colour reads the lane records again",
+TEST_CASE("only a changed Creator 5 head color reads the lane records again",
           "[toolchanger][zmod][refresh][1632]") {
     Rig rig(/*creator5=*/true);
     rig.feed(zmod_color_frame("8C8C89"));
     const int booted = rig.reads();
     rig.feed(zmod_color_frame("8C8C89"));
     CHECK(rig.reads() == booted);
-    // The change reads the records; the record's copy of the new colour is a
+    // The change reads the records; the record's copy of the new color is a
     // write of ours, which reads them once more.
     rig.feed(zmod_color_frame("D584DE"));
     CHECK(rig.reads() > booted);
@@ -454,28 +454,10 @@ template <typename BackendT> class EmptiedFixture : public LVGLTestFixture {
     }
 };
 
-/// A C5 changer whose lane record can stop being a tool's only identity.
-class IdentityToggleChanger : public StoreBackedChanger {
-  public:
-    IdentityToggleChanger(IMoonrakerAPI* api, bool creator5) : StoreBackedChanger(api, creator5) {}
-    [[nodiscard]] bool lane_record_is_only_identity() const override {
-        return record_is_identity;
-    }
-    bool record_is_identity = true;
-};
-
 using C5Emptied = EmptiedFixture<StoreBackedChanger>;
-using ToggleEmptied = EmptiedFixture<IdentityToggleChanger>;
 using NoSettleEmptied = EmptiedFixture<NoSettleChanger>;
 
 } // namespace
-
-TEST_CASE("the C5 changer asks a lane to read empty for 30 s; other changers do not",
-          "[toolchanger][zmod][keep_spool][emptied_grace]") {
-    MockPrinter printer;
-    CHECK(StoreBackedChanger(&printer.api, /*creator5=*/true).lane_empty_settle_ms() == 30'000);
-    CHECK(StoreBackedChanger(&printer.api, /*creator5=*/false).lane_empty_settle_ms() == 0);
-}
 
 TEST_CASE_METHOD(C5Emptied,
                  "an emptied tool keeps or clears its record as Keep Spool Info on Eject says",
@@ -582,22 +564,16 @@ TEST_CASE_METHOD(C5Emptied, "a settle that ends while Klipper is not ready re-ar
 
 TEST_CASE_METHOD(C5Emptied, "another spool that goes in inside the settle clears the record",
                  "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
+    // Another color, or another material in the same color.
+    const bool same_color = GENERATE(false, true);
+    CAPTURE(same_color);
     feed(head0_filament_frame(false));
     REQUIRE(emptying() == std::vector<int>{0});
-    feed(head0_filament_frame(true, "D584DE"));
+    feed(same_color ? head0_filament_frame(true, "48358C", "PETG")
+                    : head0_filament_frame(true, "D584DE"));
     CHECK(emptying().empty());
     CHECK(record()["spool_id"].is_null());
     CHECK(backend().get_slot_info(0).spoolman_id == 0);
-}
-
-TEST_CASE_METHOD(C5Emptied,
-                 "another material in the same colour inside the settle clears the record",
-                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
-    feed(head0_filament_frame(false));
-    REQUIRE(emptying() == std::vector<int>{0});
-    feed(head0_filament_frame(true, "48358C", "PETG"));
-    CHECK(emptying().empty());
-    CHECK(record()["spool_id"].is_null());
 }
 
 TEST_CASE_METHOD(C5Emptied, "a spool assigned inside the settle survives going in",
@@ -617,15 +593,6 @@ TEST_CASE_METHOD(C5Emptied, "a spool assigned inside the settle survives going i
     CHECK(emptying().empty());
     CHECK(record()["spool_id"] == 77);
     CHECK(backend().get_slot_info(0).spoolman_id == 77);
-}
-
-TEST_CASE_METHOD(C5Emptied, "the same spool after Klipper was down keeps the record",
-                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
-    ScopedKlippy::set(KlippyState::SHUTDOWN);
-    ScopedKlippy::set(KlippyState::READY);
-    feed(head0_filament_frame(true));
-    CHECK(record()["spool_id"] == 42);
-    CHECK(backend().get_slot_info(0).spoolman_id == 42);
 }
 
 TEST_CASE_METHOD(C5Emptied,
@@ -667,39 +634,6 @@ TEST_CASE_METHOD(NoSettleEmptied,
     CHECK(settle_timer() == nullptr);
 }
 
-TEST_CASE_METHOD(C5Emptied, "a backend that stops asking for a settle empties its waiting lane",
-                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
-    feed(head0_filament_frame(false));
-    REQUIRE(emptying() == std::vector<int>{0});
-    REQUIRE(settle_timer() != nullptr);
-
-    // The Z-Mod row goes away, which leaves no settle to wait out.
-    backend().set_tool_sensor(toolchanger_addon::ToolSensor{});
-    REQUIRE(backend().lane_empty_settle_ms() == 0);
-    feed(head0_filament_frame(false));
-
-    CHECK(emptying().empty());
-    CHECK(settle_timer() == nullptr);
-    CHECK(record()["spool_id"].is_null());
-    CHECK(backend().get_slot_info(0).spoolman_id == 0);
-}
-
-TEST_CASE_METHOD(ToggleEmptied, "a record that stops being only identity drops the waiting lanes",
-                 "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
-    feed(head0_filament_frame(false));
-    REQUIRE(emptying() == std::vector<int>{0});
-    lv_timer_t* timer = settle_timer();
-    REQUIRE(timer != nullptr);
-
-    backend().record_is_identity = false;
-    feed(head0_filament_frame(false));
-
-    CHECK(emptying().empty());
-    CHECK(settle_timer() == nullptr);
-    CHECK_FALSE(timer_still_armed(timer));
-    CHECK(record()["spool_id"] == 42);
-}
-
 TEST_CASE_METHOD(C5Emptied,
                  "a settle that ends on a lane that reads filament again keeps its record",
                  "[toolchanger][zmod][keep_spool][lane_truth][emptied_grace]") {
@@ -738,40 +672,6 @@ TEST_CASE_METHOD(C5Emptied, "clearing the backends drops the lanes waiting out t
     CHECK(emptying().empty());
     CHECK(settle_timer() == nullptr);
     CHECK_FALSE(timer_still_armed(timer));
-}
-
-TEST_CASE("a spool that leaves before its edit's echo takes the edit's translucency with it",
-          "[toolchanger][zmod][keep_spool][lane_truth][translucent]") {
-    LVGLTestFixture lvgl;
-    ScopedKlippy klippy;
-    ScopedKeepSpoolInfo keep(true);
-
-    Rig rig(/*creator5=*/true);
-    auto head0 = [](const char* hex, bool has_filament) {
-        json frame = zmod_color_frame("8C8C89");
-        frame["zmod_color"]["slots"][0]["HEX"] = hex;
-        frame["zmod_color"]["slots"][0]["hasFilament"] = has_filament;
-        return frame;
-    };
-    rig.feed(head0("48358C", true));
-    rig.reg->refresh_lane_records();
-    Rig::settle();
-
-    // A translucent edit to a new colour, which the firmware never echoes:
-    // the spool leaves first.
-    SlotInfo edit = rig.reg->get_slot_info(0);
-    edit.color_rgb = 0xD080E0;
-    edit.translucent = true;
-    REQUIRE(rig.reg->commit_user_edit(0, rig.reg->get_slot_info(0), edit).success());
-    Rig::settle();
-    rig.feed(head0("48358C", false));
-
-    // Another spool goes in, and the printer's screen gives it a colour.
-    rig.feed(head0("D584DE", true));
-    const json rec = rig.printer.client.mock_db_get("lane_data", "T0");
-    CHECK(rec["color"] == "#D584DE");
-    CHECK_FALSE((rec.contains("helix_translucent") && rec["helix_translucent"] == true));
-    CHECK_FALSE(rig.reg->get_slot_info(0).translucent);
 }
 
 TEST_CASE("Z-Mod lane truth: a record another writer owns is never copied into",

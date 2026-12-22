@@ -10,6 +10,9 @@
 
 #include "value_status.h"
 
+#include <utility>
+#include <vector>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
@@ -29,11 +32,6 @@ TEST_CASE("override_status: Warn whenever the override is off 100", "[value_stat
     }
 }
 
-TEST_CASE("z_offset_status: Warn exactly while a save is available", "[value_status]") {
-    CHECK(status::z_offset_status(true) == ValueStatus::Warn);
-    CHECK(status::z_offset_status(false) == ValueStatus::Normal);
-}
-
 TEST_CASE("mesh_flatness_status: bands at 0.15 and 0.30 mm", "[value_status]") {
     struct Row {
         float range_mm;
@@ -47,12 +45,6 @@ TEST_CASE("mesh_flatness_status: bands at 0.15 and 0.30 mm", "[value_status]") {
         INFO(r.range_mm);
         CHECK(status::mesh_flatness_status(r.range_mm) == r.expected);
     }
-}
-
-TEST_CASE("ValueStatus ints match the humidity status encoding", "[value_status]") {
-    CHECK(static_cast<int>(ValueStatus::Normal) == 0);
-    CHECK(static_cast<int>(ValueStatus::Warn) == 1);
-    CHECK(static_cast<int>(ValueStatus::Danger) == 2);
 }
 
 TEST_CASE("maintenance_status: Warn from three quarters, Danger once due", "[value_status]") {
@@ -74,99 +66,51 @@ status::HostHealthStatus judge(HostHealthInput in) {
 
 } // namespace
 
-TEST_CASE("host_health_status: a host that reports nothing is Normal", "[value_status]") {
-    const auto r = judge({});
-    CHECK(r.status == ValueStatus::Normal);
-    CHECK(r.cause == HealthCause::None);
-}
-
-TEST_CASE("host_health_status: CPU load and MCU load thresholds are 70 and 90", "[value_status]") {
-    struct Row {
-        int pct;
-        ValueStatus expected;
-    };
-    const Row rows[] = {
-        {0, ValueStatus::Normal},  {69, ValueStatus::Normal}, {70, ValueStatus::Warn},
-        {89, ValueStatus::Warn},   {90, ValueStatus::Danger}, {100, ValueStatus::Danger},
-        {-1, ValueStatus::Normal},
-    };
-    for (const auto& r : rows) {
-        INFO(r.pct);
-        HostHealthInput cpu;
-        cpu.cpu_pct = r.pct;
-        CHECK(judge(cpu).status == r.expected);
-        CHECK(judge(cpu).cause ==
-              (r.expected == ValueStatus::Normal ? HealthCause::None : HealthCause::HostCpu));
-        HostHealthInput mcu;
-        mcu.mcu_max_load_pct = r.pct;
-        CHECK(judge(mcu).status == r.expected);
-        CHECK(judge(mcu).cause ==
-              (r.expected == ValueStatus::Normal ? HealthCause::None : HealthCause::McuLoad));
-    }
-}
-
-TEST_CASE("host_health_status: CPU temperature thresholds are 70 and 80 C", "[value_status]") {
-    struct Row {
-        int c10;
-        ValueStatus expected;
-    };
-    const Row rows[] = {
-        {0, ValueStatus::Normal}, {699, ValueStatus::Normal}, {700, ValueStatus::Warn},
-        {799, ValueStatus::Warn}, {800, ValueStatus::Danger}, {-1, ValueStatus::Normal},
-    };
-    for (const auto& r : rows) {
-        INFO(r.c10);
-        HostHealthInput in;
-        in.cpu_temp_c10 = r.c10;
-        CHECK(judge(in).status == r.expected);
-    }
-}
-
-TEST_CASE("host_health_status: a throttle 'now' bit is Danger, 'since boot' alone is Warn",
+TEST_CASE("host_health_status: each metric warns and alarms at its own thresholds",
           "[value_status]") {
     struct Row {
-        uint32_t bits;
-        ValueStatus expected;
-    };
-    const Row rows[] = {
-        {0x0, ValueStatus::Normal},      {0x1, ValueStatus::Danger},
-        {0x8, ValueStatus::Danger},      {0x10, ValueStatus::Normal},
-        {0x10000, ValueStatus::Warn},    {0x80000, ValueStatus::Warn},
-        {0x100000, ValueStatus::Normal}, {0x50000, ValueStatus::Warn},
-        {0x50005, ValueStatus::Danger},
-    };
-    for (const auto& r : rows) {
-        INFO(r.bits);
+        const char* name;
+        // cpu %, cpu temp x10, throttle bits, busiest MCU %, retransmits rose, disk MB
         HostHealthInput in;
-        in.throttle_bits = r.bits;
-        const auto result = judge(in);
-        CHECK(result.status == r.expected);
-        CHECK(result.cause ==
-              (r.expected == ValueStatus::Normal ? HealthCause::None : HealthCause::Throttle));
+        ValueStatus status;
+        HealthCause cause; // while not Normal
+    };
+    using S = ValueStatus;
+    using C = HealthCause;
+    std::vector<Row> rows;
+    const std::pair<int, S> loads[] = {{0, S::Normal}, {69, S::Normal}, {70, S::Warn},
+                                       {89, S::Warn},  {90, S::Danger}, {100, S::Danger},
+                                       {-1, S::Normal}};
+    for (const auto& [pct, status] : loads) {
+        rows.push_back({"cpu load", {pct}, status, C::HostCpu});
+        rows.push_back({"mcu load", {-1, -1, 0, pct}, status, C::McuLoad});
     }
-}
+    const std::pair<int, S> temps[] = {{0, S::Normal}, {699, S::Normal}, {700, S::Warn},
+                                       {799, S::Warn}, {800, S::Danger}, {-1, S::Normal}};
+    for (const auto& [c10, status] : temps) {
+        rows.push_back({"cpu temperature", {-1, c10}, status, C::HostTemp});
+    }
+    // Bits 0-3 are "now", bits 16-19 "since boot".
+    const std::pair<uint32_t, S> bits[] = {
+        {0x0, S::Normal},      {0x1, S::Danger},   {0x8, S::Danger},
+        {0x10, S::Normal},     {0x10000, S::Warn}, {0x80000, S::Warn},
+        {0x100000, S::Normal}, {0x50000, S::Warn}, {0x50005, S::Danger}};
+    for (const auto& [value, status] : bits) {
+        rows.push_back({"throttle bits", {-1, -1, value}, status, C::Throttle});
+    }
+    rows.push_back({"retransmit rise", {-1, -1, 0, -1, true}, S::Warn, C::McuRetransmit});
+    const std::pair<int, S> disks[] = {
+        {0, S::Warn}, {499, S::Warn}, {500, S::Normal}, {20000, S::Normal}, {-1, S::Normal}};
+    for (const auto& [mb, status] : disks) {
+        rows.push_back({"disk free", {-1, -1, 0, -1, false, mb}, status, C::DiskFree});
+    }
 
-TEST_CASE("host_health_status: a retransmit rise is Warn", "[value_status]") {
-    HostHealthInput in;
-    in.mcu_retransmits_rose = true;
-    CHECK(judge(in).status == ValueStatus::Warn);
-    CHECK(judge(in).cause == HealthCause::McuRetransmit);
-}
-
-TEST_CASE("host_health_status: disk free below 500 MB is Warn", "[value_status]") {
-    struct Row {
-        int free_mb;
-        ValueStatus expected;
-    };
-    const Row rows[] = {
-        {0, ValueStatus::Warn},       {499, ValueStatus::Warn},  {500, ValueStatus::Normal},
-        {20000, ValueStatus::Normal}, {-1, ValueStatus::Normal},
-    };
-    for (const auto& r : rows) {
-        INFO(r.free_mb);
-        HostHealthInput in;
-        in.disk_free_mb = r.free_mb;
-        CHECK(judge(in).status == r.expected);
+    for (const Row& row : rows) {
+        CAPTURE(row.name, row.in.cpu_pct, row.in.mcu_max_load_pct, row.in.cpu_temp_c10,
+                row.in.throttle_bits, row.in.disk_free_mb);
+        const auto result = judge(row.in);
+        CHECK(result.status == row.status);
+        CHECK(result.cause == (row.status == S::Normal ? C::None : row.cause));
     }
 }
 

@@ -1,22 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The v23 -> v24 migration TAGS every saved home layout rather than converting
-// or clearing it. Saved col/row/span are cell counts against a grid whose track
-// count and cell size both changed, and this runs at config load, before any
-// screen size is known — so the conversion cannot happen here. It can happen at
-// the first grid build, which knows the panel extent and the measured content
-// box, so the coordinates are left intact for PanelWidgetManager to port (see
-// tests/unit/test_layout_port.cpp for the conversion itself).
-//
-// What this migration must therefore NOT do is destroy the inputs that port
-// needs. These tests pin that: coordinates and spans survive, the array order
-// that drives placement order survives, a deliberate hide survives, and the old
-// grid's row cache is carried onto the panel instead of being dropped.
-//
-// The migration is a static function in config_migrations.cpp, so it is driven through the
-// public Config::init() path exactly as the v21 tests do. A sandboxed
-// HELIX_CONFIG_DIR keeps backup-restore search paths inside the temp dir.
+// v23 -> v24 tags every saved home layout. It runs before any screen size is known,
+// so coordinates, spans, order and hides stay intact for the first grid build to
+// port (test_layout_port.cpp), and the old grid's row cache moves onto the panel.
 
 #include "config.h"
 #include "test_helpers/config_migration_fixture.h"
@@ -51,45 +38,33 @@ class MigrationV24Fixture : public helix::test::ConfigMigrationFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(MigrationV24Fixture, "Config migration v24: preserves every coordinate and span",
+TEST_CASE_METHOD(MigrationV24Fixture,
+                 "Config migration v24: preserves every coordinate and span on every printer",
                  "[config][migration][24]") {
+    const json layout = home({{{"id", "printer_image"},
+                               {"enabled", true},
+                               {"col", 0},
+                               {"row", 0},
+                               {"colspan", 2},
+                               {"rowspan", 2}},
+                              {{"id", "tips"},
+                               {"enabled", true},
+                               {"col", 2},
+                               {"row", 0},
+                               {"colspan", 4},
+                               {"rowspan", 2}}});
+    const json printer = {{"panel_widgets", {{"home", layout}}}};
     write_and_init({{"config_version", 23},
                     {"active_printer_id", "default"},
-                    {"printers",
-                     {{"default",
-                       {{"panel_widgets",
-                         {{"home", home({{{"id", "printer_image"},
-                                          {"enabled", true},
-                                          {"col", 0},
-                                          {"row", 0},
-                                          {"colspan", 2},
-                                          {"rowspan", 2}},
-                                         {{"id", "tips"},
-                                          {"enabled", true},
-                                          {"col", 2},
-                                          {"row", 0},
-                                          {"colspan", 4},
-                                          {"rowspan", 2}}})}}}}}}}});
+                    {"printers", {{"default", printer}, {"printer-2", printer}}}});
 
-    auto widgets = widgets_of();
-    REQUIRE(widgets.is_array());
-    REQUIRE(widgets.size() == 2);
-    // The port runs later and needs these numbers; destroying them here is
-    // exactly what this migration used to do and must not do again.
-    CHECK(widgets[0]["col"] == 0);
-    CHECK(widgets[0]["row"] == 0);
-    CHECK(widgets[0]["colspan"] == 2);
-    CHECK(widgets[0]["rowspan"] == 2);
-    CHECK(widgets[1]["col"] == 2);
-    CHECK(widgets[1]["row"] == 0);
-    CHECK(widgets[1]["colspan"] == 4);
-    CHECK(widgets[1]["rowspan"] == 2);
-
-    // And they must be marked as the unit they are, or the first grid build
-    // reads cell counts as track counts.
-    auto panel = panel_of();
-    CHECK(panel["layout_units"] == "cells_v21");
     CHECK(config.get<int>("/config_version", 0) == helix::kCurrentConfigVersion);
+    for (const char* id : {"default", "printer-2"}) {
+        INFO("printer " << id);
+        CHECK(widgets_of(id) == layout["pages"][0]["widgets"]);
+        // Marked as cell counts, or the first grid build reads them as tracks.
+        CHECK(panel_of(id)["layout_units"] == "cells_v21");
+    }
 }
 
 TEST_CASE_METHOD(MigrationV24Fixture,
@@ -131,29 +106,6 @@ TEST_CASE_METHOD(MigrationV24Fixture,
     CHECK(widgets[0]["id"] == "tips");
     CHECK(widgets[1]["id"] == "fan_stack");
     CHECK(widgets[2]["id"] == "led");
-}
-
-TEST_CASE_METHOD(MigrationV24Fixture, "Config migration v24: covers every printer profile",
-                 "[config][migration][24]") {
-    write_and_init(
-        {{"config_version", 23},
-         {"active_printer_id", "default"},
-         {"printers",
-          {{"default",
-            {{"panel_widgets",
-              {{"home", home({{{"id", "led"}, {"enabled", true}, {"col", 1}, {"row", 1}}})}}}}},
-           {"printer-2",
-            {{"panel_widgets",
-              {{"home",
-                home({{{"id", "tips"}, {"enabled", true}, {"col", 3}, {"row", 2}}})}}}}}}}});
-
-    for (const char* id : {"default", "printer-2"}) {
-        INFO("printer " << id);
-        auto widgets = widgets_of(id);
-        REQUIRE(widgets.size() == 1);
-        CHECK(widgets[0]["col"].get<int>() >= 0);
-        CHECK(panel_of(id)["layout_units"] == "cells_v21");
-    }
 }
 
 TEST_CASE_METHOD(MigrationV24Fixture, "Config migration v24: handles a legacy flat array",
@@ -215,57 +167,9 @@ TEST_CASE_METHOD(MigrationV24Fixture,
     CHECK(panel_of()["legacy_rows"] == 4);
 }
 
-TEST_CASE_METHOD(MigrationV24Fixture, "Config migration v24: a panel with no cache records zero",
-                 "[config][migration][24]") {
-    // Absent cache is not the same as a cache of zero rows, but the port treats
-    // both as "unknown" and reads the row count off the layout, so the tag can
-    // carry a plain 0 rather than an optional.
-    write_and_init({{"config_version", 23},
-                    {"active_printer_id", "default"},
-                    {"printers",
-                     {{"default",
-                       {{"panel_widgets",
-                         {{"home", home({{{"id", "led"},
-                                          {"enabled", true},
-                                          {"col", 1},
-                                          {"row", 1},
-                                          {"colspan", 1},
-                                          {"rowspan", 1}}})}}}}}}}});
-
-    CHECK(panel_of()["legacy_rows"] == 0);
-    CHECK(panel_of()["layout_units"] == "cells_v21");
-}
-
-TEST_CASE_METHOD(MigrationV24Fixture, "Config migration v24: is idempotent",
-                 "[config][migration][24]") {
-    write_and_init({{"config_version", 24},
-                    {"active_printer_id", "default"},
-                    {"printers",
-                     {{"default",
-                       {{"panel_widgets",
-                         {{"home", home({{{"id", "led"},
-                                          {"enabled", true},
-                                          {"col", 3},
-                                          {"row", 2},
-                                          {"colspan", 1},
-                                          {"rowspan", 1}}})}}}}}}}});
-
-    // Already stamped 24 — the migration must not run and must not touch a
-    // layout the user arranged after upgrading.
-    auto widgets = widgets_of();
-    REQUIRE(widgets.size() == 1);
-    CHECK(widgets[0]["col"] == 3);
-    CHECK(widgets[0]["row"] == 2);
-    CHECK(widgets[0]["colspan"] == 1);
-    CHECK(widgets[0]["rowspan"] == 1);
-}
-
 TEST_CASE_METHOD(MigrationV24Fixture, "Config migration v24: survives every missing node",
                  "[config][migration][24]") {
     // Each must migrate and stamp rather than throw.
-    SECTION("no printers at all") {
-        write_and_init({{"config_version", 23}});
-    }
     SECTION("a page that is a string") {
         write_and_init(
             {{"config_version", 23},

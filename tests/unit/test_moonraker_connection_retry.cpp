@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <functional>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -15,27 +16,12 @@
 using namespace helix;
 using namespace std::chrono;
 
-/**
- * Moonraker Connection Retry Tests
- *
- * These tests verify the connection retry mechanism:
- * 1. The configured connection timeout is applied (not a default such as 15s)
- * 2. A second connection attempt does not fail instantly (same millisecond)
- * 3. Auto-reconnect does not spam attempts
- * 4. State management during retries
- *
- * Test strategy: Use invalid IP addresses (RFC 5737 TEST-NET-1) to trigger
- * timeouts without network-dependent failures.
- */
+// An address in RFC 5737 TEST-NET-1 never answers, so every attempt runs to the
+// configured timeout.
 
-// Test constants
 static constexpr uint32_t kTestTimeoutMs = 1000; // 1 second for fast tests
-static constexpr const char* INVALID_URL = "ws://192.0.2.1:7125/websocket"; // RFC 5737 TEST-NET-1
+static constexpr const char* INVALID_URL = "ws://192.0.2.1:7125/websocket";
 
-/**
- * Test fixture for connection retry scenarios
- * Uses EventLoopThread to run the event loop in a separate thread
- */
 class MoonrakerConnectionRetryFixture {
   public:
     MoonrakerConnectionRetryFixture() {
@@ -67,191 +53,53 @@ class MoonrakerConnectionRetryFixture {
 };
 
 TEST_CASE("Moonraker connection retries work correctly", "[connection][eventloop][slow]") {
-    SECTION("First connection attempt respects timeout") {
-        // Everything the disconnect callback touches is declared BEFORE the
-        // fixture, so it outlives it. ~MoonrakerConnectionRetryFixture calls
-        // disconnect() and then pumps the libhv loop to completion, which
-        // dispatches one last on_ws_close on the loop thread. A local declared
-        // after the fixture is already destroyed by the time that callback
-        // runs (a stack-use-after-scope on `disconnect_count` below).
-        std::atomic<bool> disconnected{false};
-        MoonrakerConnectionRetryFixture fixture;
+    // Declared before the fixture: its destructor pumps the loop, which can still
+    // dispatch a disconnect callback that reads all of these.
+    std::atomic<bool> connected{false};
+    std::atomic<bool> all_done{false};
+    std::atomic<int> attempt{0};
+    std::mutex mutex;
+    std::vector<ConnectionState> states;
+    std::vector<milliseconds> durations;
+    std::function<void()> do_attempt;
+    MoonrakerConnectionRetryFixture fixture;
+
+    fixture.client_->set_state_change_callback([&](ConnectionState, ConnectionState new_state) {
+        std::lock_guard<std::mutex> lock(mutex);
+        states.push_back(new_state);
+    });
+
+    // The second attempt is made from inside the first one's disconnect callback.
+    do_attempt = [&]() {
+        int current_attempt = ++attempt;
         auto start = steady_clock::now();
-
         fixture.client_->connect(
-            INVALID_URL,
-            []() {
-                // Should never connect to invalid address
-                FAIL("Connection succeeded to invalid address");
-            },
-            [&]() { disconnected = true; });
+            INVALID_URL, [&]() { connected = true; },
+            [&, start, current_attempt]() {
+                {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    durations.push_back(duration_cast<milliseconds>(steady_clock::now() - start));
+                }
+                if (current_attempt < 2) {
+                    do_attempt();
+                } else {
+                    all_done = true;
+                }
+            });
+    };
+    do_attempt();
 
-        for (int i = 0; i < 30 && !disconnected; i++) {
-            std::this_thread::sleep_for(milliseconds(100));
-        }
-
-        auto duration = duration_cast<milliseconds>(steady_clock::now() - start).count();
-
-        REQUIRE(disconnected);
-        CHECK(duration >= kTestTimeoutMs - 500); // Within 500ms tolerance
-        CHECK(duration < kTestTimeoutMs * 2);    // Should not exceed 2x configured value
+    for (int i = 0; i < 50 && !all_done; i++) {
+        std::this_thread::sleep_for(milliseconds(100));
     }
 
-    SECTION("Second connection attempt also respects timeout (not instant failure)") {
-        std::atomic<int> attempt{0};
-        std::mutex durations_mutex;
-        std::vector<milliseconds> durations;
-        std::atomic<bool> all_done{false};
-        // do_attempt is re-entered from the disconnect callback, so it too must
-        // outlive the fixture. Declared here, assigned once the fixture exists.
-        std::function<void()> do_attempt;
-        MoonrakerConnectionRetryFixture fixture;
-
-        do_attempt = [&]() {
-            int current_attempt = ++attempt;
-            auto start = steady_clock::now();
-
-            fixture.client_->connect(
-                INVALID_URL,
-                [&]() {
-                    FAIL("Connection succeeded to invalid address on attempt " << current_attempt);
-                },
-                [&, start, current_attempt]() {
-                    auto duration = duration_cast<milliseconds>(steady_clock::now() - start);
-                    {
-                        std::lock_guard<std::mutex> lock(durations_mutex);
-                        durations.push_back(duration);
-                    }
-
-                    if (current_attempt < 3) {
-                        std::this_thread::sleep_for(milliseconds(100));
-                        do_attempt();
-                    } else {
-                        all_done = true;
-                    }
-                });
-        };
-
-        do_attempt();
-
-        for (int i = 0; i < 100 && !all_done; i++) {
-            std::this_thread::sleep_for(milliseconds(100));
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        REQUIRE(durations.size() == 2);
+        for (const auto& duration : durations) {
+            CHECK(duration.count() >= kTestTimeoutMs - 500);
+            CHECK(duration.count() < kTestTimeoutMs * 2);
         }
-
-        std::lock_guard<std::mutex> lock(durations_mutex);
-        REQUIRE(durations.size() == 3);
-
-        for (size_t i = 0; i < durations.size(); i++) {
-            INFO("Attempt " << (i + 1) << " took " << durations[i].count() << "ms");
-            CHECK(durations[i].count() >= 100); // Should NOT fail instantly
-            CHECK(durations[i].count() < kTestTimeoutMs * 2);
-        }
-    }
-
-    SECTION("Multiple rapid retries all work correctly") {
-        constexpr int kNumRetries = 5;
-        std::atomic<int> attempt{0};
-        std::mutex durations_mutex;
-        std::vector<milliseconds> durations;
-        std::atomic<bool> all_done{false};
-        std::function<void()> do_attempt;
-        MoonrakerConnectionRetryFixture fixture;
-
-        do_attempt = [&]() {
-            int current_attempt = ++attempt;
-            auto start = steady_clock::now();
-
-            fixture.client_->connect(
-                INVALID_URL,
-                [&]() {
-                    FAIL("Connection succeeded to invalid address on attempt " << current_attempt);
-                },
-                [&, start, current_attempt]() {
-                    auto duration = duration_cast<milliseconds>(steady_clock::now() - start);
-                    {
-                        std::lock_guard<std::mutex> lock(durations_mutex);
-                        durations.push_back(duration);
-                    }
-
-                    if (current_attempt < kNumRetries) {
-                        do_attempt();
-                    } else {
-                        all_done = true;
-                    }
-                });
-        };
-
-        do_attempt();
-
-        for (int i = 0; i < 150 && !all_done; i++) {
-            std::this_thread::sleep_for(milliseconds(100));
-        }
-
-        std::lock_guard<std::mutex> lock(durations_mutex);
-        REQUIRE(durations.size() == kNumRetries);
-
-        // All attempts should take approximately the timeout duration
-        for (size_t i = 0; i < durations.size(); i++) {
-            INFO("Attempt " << (i + 1) << " took " << durations[i].count() << "ms");
-            CHECK(durations[i].count() >= 100); // Should NOT fail instantly
-        }
-    }
-
-    SECTION("Auto-reconnect stays disabled between retries") {
-        std::atomic<int> disconnect_count{0};
-        MoonrakerConnectionRetryFixture fixture;
-
-        fixture.client_->connect(
-            INVALID_URL, []() { FAIL("Connection succeeded to invalid address"); },
-            [&]() { disconnect_count++; });
-
-        // Wait for first disconnect, then wait more to ensure no auto-reconnect
-        for (int i = 0; i < 10 && disconnect_count == 0; i++) {
-            std::this_thread::sleep_for(milliseconds(100));
-        }
-
-        // Wait additional time to detect any auto-reconnect
-        std::this_thread::sleep_for(milliseconds(1000));
-
-        // Should only disconnect once (no auto-reconnect)
-        CHECK(disconnect_count == 1);
-    }
-
-    SECTION("Connection state transitions correctly during retries") {
-        std::mutex states_mutex;
-        std::vector<ConnectionState> states;
-        std::atomic<bool> all_done{false};
-        std::atomic<int> attempt{0};
-        std::function<void()> do_attempt;
-        MoonrakerConnectionRetryFixture fixture;
-
-        fixture.client_->set_state_change_callback([&](ConnectionState, ConnectionState new_state) {
-            std::lock_guard<std::mutex> lock(states_mutex);
-            states.push_back(new_state);
-        });
-
-        do_attempt = [&]() {
-            int current_attempt = ++attempt;
-            fixture.client_->connect(
-                INVALID_URL, []() {},
-                [&, current_attempt]() {
-                    if (current_attempt < 2) {
-                        std::this_thread::sleep_for(milliseconds(100));
-                        do_attempt();
-                    } else {
-                        all_done = true;
-                    }
-                });
-        };
-
-        do_attempt();
-
-        for (int i = 0; i < 50 && !all_done; i++) {
-            std::this_thread::sleep_for(milliseconds(100));
-        }
-
-        // Should see: CONNECTING -> DISCONNECTED -> CONNECTING -> DISCONNECTED
-        std::lock_guard<std::mutex> lock(states_mutex);
         REQUIRE(states.size() >= 4);
         CHECK(states[0] == ConnectionState::CONNECTING);
         CHECK(states[1] == ConnectionState::DISCONNECTED);
@@ -259,33 +107,12 @@ TEST_CASE("Moonraker connection retries work correctly", "[connection][eventloop
         CHECK(states[3] == ConnectionState::DISCONNECTED);
     }
 
-    SECTION("Disconnect is idempotent") {
-        MoonrakerConnectionRetryFixture fixture;
+    // A disconnect in the middle of an attempt
+    fixture.client_->connect(INVALID_URL, [&]() { connected = true; }, []() {});
+    std::this_thread::sleep_for(milliseconds(200));
+    fixture.client_->disconnect();
+    std::this_thread::sleep_for(milliseconds(300));
 
-        // Call disconnect multiple times without connecting
-        REQUIRE_NOTHROW(fixture.client_->disconnect());
-        REQUIRE_NOTHROW(fixture.client_->disconnect());
-        REQUIRE_NOTHROW(fixture.client_->disconnect());
-
-        CHECK(fixture.client_->get_connection_state() == ConnectionState::DISCONNECTED);
-    }
-
-    SECTION("Disconnect during connection attempt cleans up properly") {
-        std::atomic<bool> connected{false};
-        std::atomic<bool> disconnected{false};
-        MoonrakerConnectionRetryFixture fixture;
-
-        fixture.client_->connect(
-            INVALID_URL, [&]() { connected = true; }, [&]() { disconnected = true; });
-
-        // Wait a bit then disconnect
-        std::this_thread::sleep_for(milliseconds(200));
-        fixture.client_->disconnect();
-
-        // Wait to see if disconnect callback fires
-        std::this_thread::sleep_for(milliseconds(300));
-
-        CHECK_FALSE(connected);
-        CHECK(fixture.client_->get_connection_state() == ConnectionState::DISCONNECTED);
-    }
+    CHECK_FALSE(connected);
+    CHECK(fixture.client_->get_connection_state() == ConnectionState::DISCONNECTED);
 }

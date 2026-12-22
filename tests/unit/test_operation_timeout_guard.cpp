@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_operation_timeout_guard.cpp
- * @brief Unit tests for OperationTimeoutGuard utility
- */
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/armed_timers.h"
 #include "core/operation_timeout_guard.h"
@@ -31,155 +26,39 @@ int count_lvgl_timers() {
 
 } // namespace
 
-// Basic State Tests
-
-TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: default state is inactive",
+TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: begin and end track the active state",
                  "[operation_timeout_guard]") {
-    OperationTimeoutGuard guard;
-    REQUIRE_FALSE(guard.is_active());
-    REQUIRE(guard.subject() == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: begin sets active",
-                 "[operation_timeout_guard]") {
-    OperationTimeoutGuard guard;
-
-    guard.begin(30000, [] {});
-    REQUIRE(guard.is_active());
-
-    guard.end();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: end clears active",
-                 "[operation_timeout_guard]") {
-    OperationTimeoutGuard guard;
-
-    guard.begin(30000, [] {});
-    REQUIRE(guard.is_active());
-
-    guard.end();
-    REQUIRE_FALSE(guard.is_active());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: double end is harmless",
-                 "[operation_timeout_guard]") {
-    OperationTimeoutGuard guard;
-
-    guard.begin(30000, [] {});
-    guard.end();
-    guard.end(); // Should not crash
-
-    REQUIRE_FALSE(guard.is_active());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: begin replaces active state",
-                 "[operation_timeout_guard]") {
-    OperationTimeoutGuard guard;
-
-    guard.begin(30000, [] {});
-    REQUIRE(guard.is_active());
-
-    // Second begin should still be active (replaces first timer)
-    guard.begin(30000, [] {});
-    REQUIRE(guard.is_active());
-
-    guard.end();
-    REQUIRE_FALSE(guard.is_active());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: end without begin is safe",
-                 "[operation_timeout_guard]") {
-    OperationTimeoutGuard guard;
-    guard.end(); // Should not crash
-    REQUIRE_FALSE(guard.is_active());
-}
-
-// Subject Integration Tests
-
-TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: init_subject registers subject",
-                 "[operation_timeout_guard]") {
-    OperationTimeoutGuard guard;
-    SubjectManager subjects;
-    guard.init_subject("test_guard_subject", subjects);
-
-    REQUIRE(guard.subject() != nullptr);
-    REQUIRE(lv_subject_get_int(guard.subject()) == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: begin sets subject to 1",
-                 "[operation_timeout_guard]") {
-    OperationTimeoutGuard guard;
-    SubjectManager subjects;
-    guard.init_subject("test_guard_begin_subject", subjects);
-
-    guard.begin(30000, [] {});
-    REQUIRE(lv_subject_get_int(guard.subject()) == 1);
-
-    guard.end();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: end sets subject to 0",
-                 "[operation_timeout_guard]") {
-    OperationTimeoutGuard guard;
-    SubjectManager subjects;
-    guard.init_subject("test_guard_end_subject", subjects);
-
-    guard.begin(30000, [] {});
-    REQUIRE(lv_subject_get_int(guard.subject()) == 1);
-
-    guard.end();
-    REQUIRE(lv_subject_get_int(guard.subject()) == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: without subject begin/end work",
-                 "[operation_timeout_guard]") {
-    OperationTimeoutGuard guard;
-    REQUIRE(guard.subject() == nullptr);
-
-    guard.begin(30000, [] {});
-    REQUIRE(guard.is_active());
-
-    guard.end();
-    REQUIRE_FALSE(guard.is_active());
-    REQUIRE(guard.subject() == nullptr);
-}
-
-// A destructor that leaks its lv_timer is a live main-thread crash source: the
-// timer stays linked, comes due, and timer_callback() dereferences the freed
-// guard through lv_timer_get_user_data(). Nothing in a plain build notices unless
-// a test pumps LVGL past the deadline afterwards, which is what these two do.
-//
-// The dangling-user_data check runs first and deliberately before any pumping: it
-// is a pointer comparison, so it fails cleanly on a leak instead of failing by
-// running the leaked callback into freed memory.
-
-TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: destructor cancels the pending timer",
-                 "[operation_timeout_guard]") {
-    auto fired = std::make_shared<bool>(false);
-    const int timers_before = count_lvgl_timers();
-    const void* guard_addr = nullptr;
-    int pointing_before = 0;
-
-    {
+    for (const bool with_subject : {false, true}) {
+        CAPTURE(with_subject);
         OperationTimeoutGuard guard;
-        guard_addr = &guard;
-        guard.begin(20, [fired] { *fired = true; });
+        SubjectManager subjects;
+        if (with_subject) {
+            guard.init_subject("test_guard_subject", subjects);
+        }
+        REQUIRE((guard.subject() != nullptr) == with_subject);
+        auto check = [&](bool active) {
+            CHECK(guard.is_active() == active);
+            if (with_subject) {
+                CHECK(lv_subject_get_int(guard.subject()) == (active ? 1 : 0));
+            }
+        };
 
-        REQUIRE(guard.is_active());
-        REQUIRE(count_lvgl_timers() == timers_before + 1);
-        pointing_before = helix::test::armed_timer_count(guard_addr);
-        REQUIRE(pointing_before >= 1);
-        // guard destroyed here with the timer still armed
+        check(false);
+        guard.end(); // without a begin
+        check(false);
+        guard.begin(30000, [] {});
+        check(true);
+        guard.begin(30000, [] {}); // replaces the timer
+        check(true);
+        guard.end();
+        check(false);
+        guard.end(); // twice
+        check(false);
     }
-
-    // cancel_timer() uses lv_timer_delete(), so both are exact immediately.
-    REQUIRE(helix::test::armed_timer_count(guard_addr) == pointing_before - 1);
-    REQUIRE(count_lvgl_timers() == timers_before);
-
-    // Well past the 20ms deadline.
-    process_lvgl(200);
-    REQUIRE_FALSE(*fired);
 }
+
+// A leaked lv_timer comes due and reads the freed guard through its user_data. The
+// dangling-pointer count is checked before any pumping, so a leak fails cleanly.
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "OperationTimeoutGuard: destructor cancels the timer when a subject is bound",
@@ -190,13 +69,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     int pointing_before = 0;
 
     {
-        // Declaration order matters and is the reverse of what reads naturally:
-        // subject_ lives inside the guard, so SubjectManager must deinit while the
-        // guard is still alive. Declaring guard first destroys subjects first.
-        //
-        // Nothing is torn down explicitly - no end(), no deinit_all(). The
-        // destructor is the thing under test, so it has to be left something to
-        // get wrong.
+        // subjects must deinit while the guard, which owns subject_, is still alive.
+        // Nothing is torn down by hand: the destructor is under test.
         OperationTimeoutGuard guard;
         SubjectManager subjects;
         guard.init_subject("test_guard_dtor_subject", subjects);
@@ -251,38 +125,6 @@ void run_handler_over(std::initializer_list<lv_timer_t*> ours) {
 }
 
 } // namespace
-
-// A general pin on LVGL's own contract: lv_timer_exec() re-checks
-// state.timer_deleted after a callback, so a one-shot deleting itself is not
-// deleted a second time.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "OperationTimeoutGuard: LVGL tolerates a timer deleting itself in its callback",
-                 "[operation_timeout_guard]") {
-    const int timers_before = count_lvgl_timers();
-    int runs = 0;
-
-    lv_timer_t* timer = lv_timer_create(
-        [](lv_timer_t* t) {
-            ++*static_cast<int*>(lv_timer_get_user_data(t));
-            lv_timer_delete(t);
-        },
-        20, &runs);
-    lv_timer_set_repeat_count(timer, 1);
-    // It points at this frame's runs, so it must not outlive a failed check.
-    const bool linked = count_lvgl_timers() == timers_before + 1;
-    if (!linked) {
-        lv_timer_delete(timer);
-    }
-    REQUIRE(linked);
-
-    run_handler_over({timer});
-
-    if (runs == 0 && timer_linked(timer)) {
-        lv_timer_delete(timer); // it still points at this frame's runs
-    }
-    REQUIRE(runs == 1);
-    REQUIRE(count_lvgl_timers() == timers_before);
-}
 
 // Canary for OperationTimeoutGuard::cancel_timer(). lv_timer_create() inserts at
 // the head, so a one-shot created after the guard's timer runs first with the

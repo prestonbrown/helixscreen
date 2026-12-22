@@ -2,12 +2,12 @@
 
 /**
  * @file test_settings_hardware_light_row.cpp
- * @brief The Devices page's "Chamber light fitted" toggle
+ * @brief The Devices page's conditional rows and its "Chamber light fitted" toggle
  *
- * A preset can turn the led capability off for a printer whose firmware declares
- * a light the hardware does not wire. The toggle turns it back on, so it shows
- * whenever Klipper reports a light object, whatever the override says, and its
- * change applies at once.
+ * The Camera row needs a webcam and a build with the camera view
+ * (HELIX_HAS_CAMERA). A preset can turn the led capability off for a printer whose
+ * firmware declares a light the hardware does not wire; the toggle turns it back
+ * on, so it shows whenever Klipper reports a light object.
  */
 
 #include "ui_settings_hardware.h"
@@ -59,32 +59,40 @@ struct LightRowFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(LightRowFixture,
-                 "Devices page: the chamber light toggle needs a reported light object",
-                 "[settings][led]") {
+TEST_CASE_METHOD(LightRowFixture, "Devices page: conditional rows follow their subjects",
+                 "[settings][led][camera]") {
     REQUIRE(root_ != nullptr);
-    lv_obj_t* row = lv_obj_find_by_name(root_, "row_chamber_light_fitted");
-    REQUIRE(row != nullptr);
-    lv_subject_t* object = subject("printer_has_led_object");
-    lv_subject_t* has_led = subject("printer_has_led");
-    const int object_before = lv_subject_get_int(object);
-    const int has_led_before = lv_subject_get_int(has_led);
-
-    lv_subject_set_int(object, 0);
-    process_lvgl(5);
-    CHECK(lv_obj_is_hidden(row));
-
-    // The override hides the lights; the toggle stays, switched off.
-    lv_subject_set_int(object, 1);
-    lv_subject_set_int(has_led, 0);
-    process_lvgl(5);
-    CHECK_FALSE(lv_obj_is_hidden(row));
-    lv_obj_t* toggle = lv_obj_find_by_name(row, "toggle");
-    REQUIRE(toggle != nullptr);
-    CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
-
-    lv_subject_set_int(object, object_before);
-    lv_subject_set_int(has_led, has_led_before);
+    struct Row {
+        const char* row;
+        const char* subject_a;
+        int a;
+        const char* subject_b;
+        int b;
+        bool shown;
+    };
+    static constexpr Row kRows[] = {
+        {"container_camera", "printer_has_webcam", 1, "platform_camera_supported", 1, true},
+        {"container_camera", "printer_has_webcam", 1, "platform_camera_supported", 0, false},
+        {"container_camera", "printer_has_webcam", 0, "platform_camera_supported", 1, false},
+        {"row_chamber_light_fitted", "printer_has_led_object", 0, "printer_has_led", 0, false},
+        // The override hides the lights; the toggle stays.
+        {"row_chamber_light_fitted", "printer_has_led_object", 1, "printer_has_led", 0, true},
+    };
+    for (const Row& r : kRows) {
+        CAPTURE(r.row, r.a, r.b);
+        lv_obj_t* row = lv_obj_find_by_name(root_, r.row);
+        REQUIRE(row != nullptr);
+        lv_subject_t* first = subject(r.subject_a);
+        lv_subject_t* second = subject(r.subject_b);
+        const int first_before = lv_subject_get_int(first);
+        const int second_before = lv_subject_get_int(second);
+        lv_subject_set_int(first, r.a);
+        lv_subject_set_int(second, r.b);
+        process_lvgl(5);
+        CHECK(lv_obj_is_hidden(row) == !r.shown);
+        lv_subject_set_int(first, first_before);
+        lv_subject_set_int(second, second_before);
+    }
 }
 
 TEST_CASE_METHOD(LightRowFixture,
@@ -113,6 +121,7 @@ TEST_CASE_METHOD(LightRowFixture,
     lv_obj_t* toggle = lv_obj_find_by_name(row, "toggle");
     REQUIRE(toggle != nullptr);
     CHECK_FALSE(lv_obj_is_hidden(row));
+    CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
 
     lv_obj_add_state(toggle, LV_STATE_CHECKED);
     lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);

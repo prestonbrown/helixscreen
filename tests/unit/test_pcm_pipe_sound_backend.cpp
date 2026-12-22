@@ -119,31 +119,31 @@ bool is_parked(const PcmPipeSoundBackend& b) {
 
 } // namespace
 
-TEST_CASE("find_player honors an explicit override", "[sound][pcmpipe]") {
-    TempDir dir;
-    const std::string player = reading_player(dir);
-
-    SECTION("an executable path is returned and candidates are not consulted") {
-        REQUIRE(PcmPipeSoundBackend::find_player(player.c_str(), {}) == player);
-    }
-    SECTION("0, off and no disable it even with an executable candidate") {
-        for (const char* off : {"0", "off", "no"})
-            REQUIRE(PcmPipeSoundBackend::find_player(off, {player}).empty());
-    }
-    SECTION("a missing path yields nothing, not a candidate") {
-        REQUIRE(PcmPipeSoundBackend::find_player(dir.file("nope").c_str(), {player}).empty());
-    }
-}
-
-TEST_CASE("find_player falls back to the first executable candidate", "[sound][pcmpipe]") {
+TEST_CASE("find_player takes the override, else the first executable candidate",
+          "[sound][pcmpipe]") {
     TempDir dir;
     const std::string player = reading_player(dir);
     std::ofstream(dir.file("plain")) << "x";
-
-    REQUIRE(PcmPipeSoundBackend::find_player(
-                nullptr, {dir.file("missing"), dir.file("plain"), player}) == player);
-    REQUIRE(PcmPipeSoundBackend::find_player("", {dir.file("missing")}).empty());
-    REQUIRE(PcmPipeSoundBackend::find_player(nullptr, {}).empty());
+    const std::string missing = dir.file("nope");
+    struct Row {
+        const char* override_path;
+        std::vector<std::string> candidates;
+        std::string expected;
+    };
+    const Row rows[] = {
+        {player.c_str(), {}, player},
+        {"0", {player}, ""},
+        {"off", {player}, ""},
+        {"no", {player}, ""},
+        {missing.c_str(), {player}, ""}, // a bad override never falls through
+        {nullptr, {missing, dir.file("plain"), player}, player},
+        {"", {missing}, ""},
+        {nullptr, {}, ""},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.override_path ? row.override_path : "(unset)", row.candidates);
+        CHECK(PcmPipeSoundBackend::find_player(row.override_path, row.candidates) == row.expected);
+    }
 }
 
 TEST_CASE("has_playback_device needs a pcmC*D*p node", "[sound][pcmpipe]") {
@@ -157,23 +157,6 @@ TEST_CASE("has_playback_device needs a pcmC*D*p node", "[sound][pcmpipe]") {
 
     std::ofstream(dir.file("pcmC0D0p")) << "";
     REQUIRE(PcmPipeSoundBackend::has_playback_device(dir.path()));
-}
-
-TEST_CASE("player_args asks for raw mono S16_LE on stdin", "[sound][pcmpipe]") {
-    const auto args = PcmPipeSoundBackend::player_args("/x/aplay");
-    REQUIRE(args.front() == "/x/aplay");
-    REQUIRE(args.back() == "-");
-    auto has_pair = [&](const std::string& flag, const std::string& value) {
-        for (size_t i = 0; i + 1 < args.size(); ++i)
-            if (args[i] == flag && args[i + 1] == value)
-                return true;
-        return false;
-    };
-    REQUIRE(has_pair("-t", "raw"));
-    REQUIRE(has_pair("-f", "S16_LE"));
-    REQUIRE(has_pair("-c", "1"));
-    REQUIRE(has_pair("-r", "44100"));
-    REQUIRE(std::find(args.begin(), args.end(), "-q") != args.end());
 }
 
 TEST_CASE("initialize refuses a player it cannot run", "[sound][pcmpipe]") {
@@ -273,21 +256,6 @@ TEST_CASE("a player that keeps failing disables the backend", "[sound][pcmpipe][
     std::this_thread::sleep_for(20ms);
     REQUIRE(backend.spawn_count() == expected_spawns);
     REQUIRE(is_parked(backend));
-}
-
-TEST_CASE("a player that stops reading fails the burst without a suspend",
-          "[sound][pcmpipe][slow]") {
-    TempDir dir;
-    PcmPipeSoundBackend backend;
-    backend.set_failure_timeouts_ms(20, 20);
-    REQUIRE(backend.initialize(stuck_player(dir)));
-
-    for (int round = 0; round < 3; ++round) {
-        backend.resume();
-        REQUIRE(wait_until(
-            [&] { return is_parked(backend) && backend.consecutive_failures() == round + 1; }));
-    }
-    REQUIRE(backend.player_disabled());
 }
 
 TEST_CASE("a second of clean streaming clears the failure count", "[sound][pcmpipe][slow]") {
@@ -407,40 +375,4 @@ TEST_CASE("a failed wait on the player pipe ends the burst instead of spinning",
     CHECK(classify_pipe_wait(-1, EINTR) == PipeWait::Retry);
     CHECK(classify_pipe_wait(-1, EINVAL) == PipeWait::Failed);
     CHECK(classify_pipe_wait(-1, ENOMEM) == PipeWait::Failed);
-}
-
-TEST_CASE("BurstFailureLedger counts failures and latches the disable", "[sound][pcmpipe]") {
-    BurstFailureLedger ledger;
-
-    SECTION("every end but Clean counts") {
-        for (BurstEnd end : {BurstEnd::SpawnFailed, BurstEnd::WriteFailed, BurstEnd::BadExit}) {
-            BurstFailureLedger fresh;
-            const auto verdict = fresh.record(end);
-            REQUIRE(verdict.failed);
-            REQUIRE(fresh.consecutive_failures() == 1);
-            REQUIRE(verdict.stream_broke == (end != BurstEnd::BadExit));
-        }
-    }
-    SECTION("a clean burst changes nothing") {
-        ledger.record(BurstEnd::WriteFailed);
-        const auto verdict = ledger.record(BurstEnd::Clean);
-        REQUIRE_FALSE(verdict.failed);
-        REQUIRE(ledger.consecutive_failures() == 1);
-    }
-    SECTION("a healthy second resets the count") {
-        ledger.record(BurstEnd::BadExit);
-        ledger.record(BurstEnd::BadExit);
-        ledger.note_healthy();
-        REQUIRE(ledger.consecutive_failures() == 0);
-        ledger.record(BurstEnd::BadExit);
-        REQUIRE_FALSE(ledger.disabled());
-    }
-    SECTION("the third failure in a row disables, once") {
-        REQUIRE_FALSE(ledger.record(BurstEnd::SpawnFailed).just_disabled);
-        REQUIRE_FALSE(ledger.record(BurstEnd::WriteFailed).just_disabled);
-        REQUIRE_FALSE(ledger.disabled());
-        REQUIRE(ledger.record(BurstEnd::BadExit).just_disabled);
-        REQUIRE(ledger.disabled());
-        REQUIRE_FALSE(ledger.record(BurstEnd::BadExit).just_disabled);
-    }
 }

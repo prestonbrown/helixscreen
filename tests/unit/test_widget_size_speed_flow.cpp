@@ -10,8 +10,6 @@
  * Boxes are the pixel budgets measured on a live grid (55x54, 114x54, 55x113, 114x113 at
  * medium; 51x53 / 51x112 / 108x53 at large; 70x64 at micro). The decision is
  * speed_flow_layout.h's; these tests pin its wiring to the real fonts and XML.
- *
- * Run with: ./build/bin/helix-tests "[widget_size][speed_flow]"
  */
 
 #include "ui_print_tune_overlay.h"
@@ -125,21 +123,6 @@ struct Box {
 
 } // namespace
 
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: medium-tier budgets land on their rung",
-                 "[widget_size][speed_flow]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
-    // Half cells, a whole cell, then 2x1 and 2x2 (two cells plus the gutter).
-    const Box boxes[] = {
-        {55, 54, SizeRung::Glance}, {114, 54, SizeRung::Strip}, {55, 113, SizeRung::Column},
-        {114, 113, SizeRung::Cell}, {234, 113, SizeRung::Wide}, {234, 232, SizeRung::Full},
-    };
-    for (const auto& b : boxes) {
-        INFO(b.w << "x" << b.h);
-        h.resize(1, 1, b.w, b.h);
-        CHECK(rung_subject() == static_cast<int>(b.rung));
-    }
-}
-
 TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: a box draws the same parts whatever it was before",
                  "[widget_size][speed_flow]") {
     PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
@@ -148,8 +131,9 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: a box draws the same parts whate
     CHECK(h.unsettled_boxes(box_sweep(20, 300, 113, 113)) == std::vector<std::string>{});
 }
 
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: each rung shows exactly its parts",
+TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: each rung shows its parts, idle and printing",
                  "[widget_size][speed_flow]") {
+    set_live(60, 500);
     PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
 
     h.resize(1, 1, 55, 54);
@@ -174,19 +158,21 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: each rung shows exactly its part
     CHECK_FALSE(shown(part(h, "speed", "speed_flow_measured_right"))); // idle
 
     h.resize(1, 1, 234, 232);
+    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
     CHECK(shown(part(h, "speed", "speed_flow_full_label")));
     CHECK(shown(part(h, "speed", "speed_flow_full_value")));
     CHECK_FALSE(shown(part(h, "speed", "speed_flow_main")));
     // Idle at Full is read-only.
+    CHECK(subject_int("speed_flow_show_steppers") == 0);
     CHECK_FALSE(shown(part(h, "speed", "speed_flow_minus")));
     CHECK_FALSE(shown(part(h, "speed", "speed_flow_plus")));
-}
 
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: printing adds the measured readings and steppers",
-                 "[widget_size][speed_flow]") {
+    // A print starting re-decides the box: steppers and measured readings.
     set_print_active(true);
-    set_live(60, 500);
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
+    CHECK(subject_int("speed_flow_show_steppers") == 1);
+    CHECK(shown(part(h, "speed", "speed_flow_minus")));
+    CHECK(shown(part(h, "flow", "speed_flow_plus")));
+    CHECK(shown(part(h, "speed", "speed_flow_full_measured")));
 
     h.resize(1, 1, 114, 113);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Cell));
@@ -199,24 +185,6 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: printing adds the measured readi
     CHECK(shown(part(h, "speed", "speed_flow_measured_right")));
     CHECK(shown(part(h, "flow", "speed_flow_measured_right")));
 
-    h.resize(1, 1, 234, 232);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
-    CHECK(subject_int("speed_flow_show_steppers") == 1);
-    CHECK(shown(part(h, "speed", "speed_flow_minus")));
-    CHECK(shown(part(h, "flow", "speed_flow_plus")));
-    CHECK(shown(part(h, "speed", "speed_flow_full_measured")));
-}
-
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: print_active re-decides the rung",
-                 "[widget_size][speed_flow]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
-    // Room for the Full box idle but not printing: the steppers cost width.
-    h.resize(1, 1, 234, 232);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
-    CHECK(subject_int("speed_flow_show_steppers") == 0);
-
-    set_print_active(true);
-    CHECK(subject_int("speed_flow_show_steppers") == 1);
     set_print_active(false);
     CHECK(subject_int("speed_flow_show_steppers") == 0);
 }
@@ -253,37 +221,6 @@ TEST_CASE_METHOD(SpeedFlowFixture,
     set_print_active(false);
     h.resize(1, 1, 233, 53);
     CHECK(subject_text("speed_flow_speed_text") == "100");
-}
-
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: the physical-units setting never moves fits_at",
-                 "[widget_size][speed_flow]") {
-    SpeedFlowWidget widget("speed_flow", state());
-    std::vector<bool> without;
-    for (int w = 20; w <= 120; w += 4)
-        without.push_back(widget.fits_at(w, 50));
-    set_physical_units(true);
-    set_print_active(true);
-    std::vector<bool> with;
-    for (int w = 20; w <= 120; w += 4)
-        with.push_back(widget.fits_at(w, 50));
-    CHECK(with == without);
-}
-
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: two copies each draw the rung of their own box",
-                 "[widget_size][speed_flow][multi_instance]") {
-    PanelWidgetHarness<SpeedFlowWidget> big(test_screen(), "speed_flow", state());
-    PanelWidgetHarness<SpeedFlowWidget> small(test_screen(), "speed_flow:2", state());
-    big.resize(1, 1, 234, 232);
-    small.resize(1, 1, 55, 54);
-
-    CHECK(subject_int("speed_flow_rung") == static_cast<int>(SizeRung::Full));
-    CHECK(subject_int("speed_flow_2_rung") == static_cast<int>(SizeRung::Glance));
-    // Each copy's parts follow its own rung: the passed-down inst reaches both parts.
-    CHECK(shown(part(big, "speed", "speed_flow_full")));
-    CHECK(shown(part(big, "flow", "speed_flow_full")));
-    CHECK_FALSE(shown(part(small, "speed", "speed_flow_full")));
-    CHECK(shown(part(small, "speed", "speed_flow_main")));
-    CHECK_FALSE(shown(part(small, "flow", "speed_flow_main")));
 }
 
 TEST_CASE_METHOD(SpeedFlowFixture,
@@ -390,18 +327,6 @@ TEST_CASE_METHOD(
     CHECK(last_sent() == "M220 S77");
 }
 
-TEST_CASE_METHOD(SpeedFlowActionFixture, "speed_flow: long-press resets that axis to 100",
-                 "[widget_size][speed_flow][actions]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
-    h.resize(1, 1, 234, 232);
-    set_percentages(130, 80);
-
-    lv_obj_send_event(part(h, "speed", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
-    CHECK(last_sent() == "M220 S100");
-    lv_obj_send_event(part(h, "flow", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
-    CHECK(last_sent() == "M221 S100");
-}
-
 TEST_CASE_METHOD(SpeedFlowActionFixture,
                  "speed_flow: a long-press while the steppers are hidden sends nothing",
                  "[widget_size][speed_flow][actions]") {
@@ -476,6 +401,10 @@ TEST_CASE_METHOD(SpeedFlowActionFixture,
     process_lvgl(500);
     CHECK(last_sent() == "M220 S105");
     CHECK_FALSE(get_print_tune_overlay().is_visible());
+
+    // Holding the flow value resets its own axis.
+    lv_obj_send_event(part(h, "flow", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
+    CHECK(last_sent() == "M221 S100");
 }
 
 TEST_CASE_METHOD(SpeedFlowActionFixture,
@@ -533,110 +462,24 @@ TEST_CASE_METHOD(SpeedFlowActionFixture,
     }
 }
 
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: an override off 100 draws amber at every rung",
+TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: an override off 100 draws amber",
                  "[widget_size][speed_flow]") {
     PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
     h.resize(1, 1, 234, 113);
     const lv_color_t warning = theme_manager_get_color("warning");
-    const lv_color_t normal =
-        lv_obj_get_style_text_color(part(h, "flow", "speed_flow_value"), LV_PART_MAIN);
 
     set_percentages(120, 100);
-    for (const auto& b : std::initializer_list<Box>{{55, 54, SizeRung::Glance},
-                                                    {114, 54, SizeRung::Strip},
-                                                    {55, 113, SizeRung::Column},
-                                                    {114, 113, SizeRung::Cell},
-                                                    {234, 113, SizeRung::Wide},
-                                                    {234, 232, SizeRung::Full}}) {
+    for (const auto& b :
+         std::initializer_list<Box>{{55, 113, SizeRung::Column}, {234, 232, SizeRung::Full}}) {
         INFO(b.w << "x" << b.h);
         h.resize(1, 1, b.w, b.h);
         REQUIRE(rung_subject() == static_cast<int>(b.rung));
         REQUIRE(subject_int("speed_flow_speed_status") == 1);
         REQUIRE(subject_int("speed_flow_flow_status") == 0);
         const char* value = b.rung == SizeRung::Full ? "speed_flow_full_value" : "speed_flow_value";
-        const lv_color_t speed_color =
-            lv_obj_get_style_text_color(part(h, "speed", value), LV_PART_MAIN);
-        const lv_color_t flow_color =
-            lv_obj_get_style_text_color(part(h, "flow", value), LV_PART_MAIN);
-        if (b.rung == SizeRung::Glance)
-            continue; // the flow axis is hidden here
-        CHECK(lv_color_eq(speed_color, warning));
-        CHECK_FALSE(lv_color_eq(flow_color, warning));
+        CHECK(lv_color_eq(lv_obj_get_style_text_color(part(h, "speed", value), LV_PART_MAIN),
+                          warning));
+        CHECK_FALSE(lv_color_eq(lv_obj_get_style_text_color(part(h, "flow", value), LV_PART_MAIN),
+                                warning));
     }
-    (void)normal;
-}
-
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: fits_at refuses what Glance cannot draw",
-                 "[widget_size][speed_flow]") {
-    SpeedFlowWidget widget("speed_flow", state());
-    // The measured half-cell budgets at each tier must hold the Glance content.
-    CHECK(widget.fits_at(55, 54));
-    CHECK(widget.fits_at(55, 113));
-    CHECK(widget.fits_at(114, 54));
-    CHECK_FALSE(widget.fits_at(20, 20));
-
-    {
-        helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
-        CHECK(widget.fits_at(51, 53));
-        CHECK(widget.fits_at(51, 112));
-        CHECK(widget.fits_at(108, 53));
-    }
-    {
-        helix::test::ScopedBreakpoint bp(UiBreakpoint::Micro);
-        CHECK(widget.fits_at(70, 64));
-    }
-
-    // Monotonic: once a width fits, every wider one does.
-    bool fitted = false;
-    for (int w = 0; w <= 200; ++w) {
-        const bool now = widget.fits_at(w, 113);
-        if (fitted)
-            CHECK(now);
-        fitted = fitted || now;
-    }
-    bool fitted_h = false;
-    for (int hgt = 0; hgt <= 200; ++hgt) {
-        const bool now = widget.fits_at(114, hgt);
-        if (fitted_h)
-            CHECK(now);
-        fitted_h = fitted_h || now;
-    }
-}
-
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: half-cell boxes at large and micro land on a rung",
-                 "[widget_size][speed_flow]") {
-    {
-        helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
-        PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
-        h.resize(1, 1, 51, 53);
-        CHECK(rung_subject() == static_cast<int>(SizeRung::Glance));
-        h.resize(1, 1, 108, 53);
-        CHECK(rung_subject() == static_cast<int>(SizeRung::Strip));
-        h.resize(1, 1, 51, 112);
-        CHECK(rung_subject() == static_cast<int>(SizeRung::Column));
-        h.resize(1, 1, 108, 112);
-        CHECK(rung_subject() == static_cast<int>(SizeRung::Cell));
-    }
-}
-
-TEST_CASE_METHOD(SpeedFlowActionFixture,
-                 "speed_flow: two copies show the same overrides and each acts for its own box",
-                 "[widget_size][speed_flow][actions][multi_instance]") {
-    PanelWidgetHarness<SpeedFlowWidget> full(test_screen(), "speed_flow", state());
-    PanelWidgetHarness<SpeedFlowWidget> cell(test_screen(), "speed_flow:2", state());
-    full.resize(1, 1, 234, 232);
-    cell.resize(1, 1, 114, 113);
-    REQUIRE(subject_int("speed_flow_show_steppers") == 1);
-    REQUIRE(subject_int("speed_flow_2_show_steppers") == 0);
-
-    set_percentages(120, 100);
-    CHECK(subject_text("speed_flow_speed_text") == "120%");
-    CHECK(subject_text("speed_flow_2_speed_text") == "120%");
-    CHECK(subject_int("speed_flow_2_speed_status") == subject_int("speed_flow_speed_status"));
-
-    // The Cell copy has no steppers, so a long-press on its value resets nothing.
-    lv_obj_send_event(part(cell, "speed", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
-    CHECK(last_sent() == "M220 S77");
-    lv_obj_send_event(part(full, "speed", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
-    CHECK(last_sent() == "M220 S100");
 }

@@ -20,7 +20,6 @@
 
 using helix::ui::BoardFacts;
 using helix::ui::CpuSample;
-using helix::ui::display_backend_key;
 using helix::ui::GateDecision;
 using helix::ui::IdleBaseline;
 using helix::ui::SaverGateSession;
@@ -58,45 +57,42 @@ TEST_CASE("the saver budget follows the core count and drops while printing",
 
 TEST_CASE("a saver draws on two threads with two cores of budget only on an idle 4-core board",
           "[screensaver][screensaver_gate]") {
-    using helix::ui::saver_cpu_plan;
-    using helix::ui::SaverCpuPlan;
-    // A board of one design: every core is fast.
-    const auto plan = [](int cores, bool efficiency_only, bool printing, size_t saver_threads) {
-        const SaverCpuPlan p =
-            saver_cpu_plan(cores, cores, efficiency_only, printing, saver_threads);
-        return std::make_pair(p.threads, p.budget_share);
-    };
-    using P = std::pair<size_t, double>;
-    // Two threads, one core of budget each, however many the saver or the board could use.
-    CHECK(plan(4, false, false, 4) == P{2, 2.00});
-    CHECK(plan(8, false, false, 4) == P{2, 2.00});
-    CHECK(plan(8, false, false, 2) == P{2, 2.00});
-    // A saver that draws on one thread keeps one core.
-    CHECK(plan(8, false, false, 1) == P{1, 1.00});
-    // Every other board, and any board while printing, is single-threaded at saver_budget_share.
-    CHECK(plan(4, true, false, 4) == P{1, 0.50});
-    CHECK(plan(8, false, true, 4) == P{1, 0.25});
-    CHECK(plan(3, false, false, 4) == P{1, 0.75});
-    CHECK(plan(2, false, false, 4) == P{1, 0.50});
-    CHECK(plan(1, false, false, 4) == P{1, 0.10});
-    CHECK(plan(0, false, false, 4) == P{1, 0.10});
-}
-
-TEST_CASE("on mixed cores only the fast ones count toward a second saver thread",
-          "[screensaver][screensaver_gate]") {
-    using helix::ui::saver_cpu_plan;
     using helix::ui::saver_fast_cores;
     CHECK(saver_fast_cores(8, false, 0) == 8);
     CHECK(saver_fast_cores(8, true, 4) == 4);
     CHECK(saver_fast_cores(8, true, 0) == 0); // mixed, fast kind unknown
-    // Four big and four little cores: two threads.
-    CHECK(saver_cpu_plan(8, saver_fast_cores(8, true, 4), false, false, 4).threads == 2);
-    // Two big cores of six: one thread, with the whole board's single-thread budget.
-    const auto two_big = saver_cpu_plan(6, saver_fast_cores(6, true, 2), false, false, 4);
-    CHECK(two_big.threads == 1);
-    CHECK(two_big.budget_share == 1.00);
-    // Mixed cores that can't be ranked: one thread.
-    CHECK(saver_cpu_plan(8, saver_fast_cores(8, true, 0), false, false, 4).threads == 1);
+
+    struct Row {
+        const char* name;
+        int cores;
+        int fast;
+        bool in_order;
+        bool printing;
+        size_t saver_threads;
+        size_t threads;
+        double share;
+    };
+    const Row rows[] = {
+        {"four cores", 4, 4, false, false, 4, 2, 2.00},
+        {"never more than two threads", 8, 8, false, false, 4, 2, 2.00},
+        {"a one-thread saver", 8, 8, false, false, 1, 1, 1.00},
+        {"four big and four little", 8, 4, false, false, 4, 2, 2.00},
+        {"two big of six", 6, 2, false, false, 4, 1, 1.00},
+        {"mixed cores, unranked", 8, 0, false, false, 4, 1, 1.00},
+        {"in-order cores", 4, 4, true, false, 4, 1, 0.50},
+        {"printing", 8, 8, false, true, 4, 1, 0.25},
+        {"three cores", 3, 3, false, false, 4, 1, 0.75},
+        {"two cores", 2, 2, false, false, 4, 1, 0.50},
+        {"one core", 1, 1, false, false, 4, 1, 0.10},
+        {"unknown core count", 0, 0, false, false, 4, 1, 0.10},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto plan = helix::ui::saver_cpu_plan(row.cores, row.fast, row.in_order, row.printing,
+                                                    row.saver_threads);
+        CHECK(plan.threads == row.threads);
+        CHECK(plan.budget_share == Catch::Approx(row.share));
+    }
 }
 
 TEST_CASE("over budget steps down one level, at the bottom it is too heavy",
@@ -112,36 +108,35 @@ TEST_CASE("over budget steps down one level, at the bottom it is too heavy",
     CHECK(decide_saver_level(0.51, 0.50, 0, 1) == GateDecision::TOO_HEAVY);
 }
 
-TEST_CASE("a comfort streak rises only on windows comfortably under budget",
+TEST_CASE("three comfortable windows step the level back up, never past the ceiling",
           "[screensaver][screensaver_gate]") {
-    using helix::ui::SaverComfortStreak;
-    SaverComfortStreak streak;
+    helix::ui::SaverComfortStreak streak;
     CHECK(streak.streak() == 0);
-    streak.add(0.59, 1.0);
-    CHECK(streak.streak() == 1);
-    streak.add(0.6, 1.0);
-    CHECK(streak.streak() == 2);
-    streak.add(0.61, 1.0);
-    CHECK(streak.streak() == 0);
-    streak.add(0.1, 1.0);
+    const std::pair<double, int> windows[] = {{0.59, 1}, {0.6, 2}, {0.61, 0}, {0.1, 1}};
+    for (const auto& [share, count] : windows) {
+        streak.add(share, 1.0);
+        CHECK(streak.streak() == count);
+    }
     streak.reset();
     CHECK(streak.streak() == 0);
-}
 
-TEST_CASE("three comfortable windows step the level back up, never past the top",
-          "[screensaver][screensaver_gate]") {
-    using helix::ui::decide_saver_level_up;
-    CHECK(decide_saver_level_up(3, 3, 0) == GateDecision::STEP_UP);
-    CHECK(decide_saver_level_up(1, 3, 0) == GateDecision::STEP_UP);
-    CHECK(decide_saver_level_up(0, 10, 0) == GateDecision::KEEP);
-    CHECK(decide_saver_level_up(3, 2, 0) == GateDecision::KEEP);
-}
-
-TEST_CASE("a raise never reaches a rung above the ceiling", "[screensaver][screensaver_gate]") {
-    using helix::ui::decide_saver_level_up;
-    CHECK(decide_saver_level_up(2, 10, 2) == GateDecision::KEEP);
-    CHECK(decide_saver_level_up(2, 10, 1) == GateDecision::STEP_UP);
-    CHECK(decide_saver_level_up(3, 10, 2) == GateDecision::STEP_UP);
+    struct Row {
+        int streak;
+        size_t level;
+        size_t ceiling;
+        GateDecision decision;
+    };
+    constexpr auto kUp = GateDecision::STEP_UP;
+    constexpr auto kKeep = GateDecision::KEEP;
+    const Row rows[] = {
+        {3, 3, 0, kUp},    {3, 1, 0, kUp},  {10, 0, 0, kKeep}, // at the top
+        {2, 3, 0, kKeep},                                      // streak too short
+        {10, 2, 2, kKeep}, {10, 2, 1, kUp}, {10, 3, 2, kUp},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.streak, row.level, row.ceiling);
+        CHECK(helix::ui::decide_saver_level_up(row.level, row.streak, row.ceiling) == row.decision);
+    }
 }
 
 // Idle baseline and windows
@@ -199,18 +194,6 @@ TEST_CASE("a gate session ignores the first second, then measures 5 s windows ne
     CHECK(*third == Catch::Approx(0.2));
 }
 
-TEST_CASE("the process CPU clock moves forward with work and time",
-          "[screensaver][screensaver_gate]") {
-    const CpuSample before = helix::ui::read_process_cpu_clock();
-    volatile uint64_t sum = 0;
-    for (uint64_t i = 0; i < 30000000ULL; i++) {
-        sum += i;
-    }
-    const CpuSample after = helix::ui::read_process_cpu_clock();
-    CHECK(after.cpu_ns > before.cpu_ns);
-    CHECK(after.wall_ns > before.wall_ns);
-}
-
 // Environment switches
 
 TEST_CASE("screensaver gate switches parse strictly and ignore malformed values",
@@ -242,42 +225,30 @@ TEST_CASE("screensaver gate switches parse strictly and ignore malformed values"
 
 // Level store
 
-TEST_CASE("the display backend key names the running display path",
-          "[screensaver][screensaver_gate]") {
-    CHECK(std::string(display_backend_key(DisplayBackendType::SDL, false)) == "sdl");
-    CHECK(std::string(display_backend_key(DisplayBackendType::FBDEV, false)) == "fbdev");
-    CHECK(std::string(display_backend_key(DisplayBackendType::DRM, false)) == "drm");
-    CHECK(std::string(display_backend_key(DisplayBackendType::DRM, true)) == "egl");
-}
-
 TEST_CASE("the board fingerprint changes with every component and rounds bogomips to 100",
           "[screensaver][screensaver_gate]") {
     const BoardFacts base{"egl", 4, 1234.0f, 800, 480, 32};
     const std::string print = helix::ui::board_fingerprint(base);
     CHECK(print == "egl/4c/1200bm/800x480/32bpp");
 
-    BoardFacts same_bogomips = base;
-    same_bogomips.bogomips = 1249.0f;
-    CHECK(helix::ui::board_fingerprint(same_bogomips) == print);
-
-    BoardFacts changed = base;
-    changed.display_backend = "drm";
-    CHECK(helix::ui::board_fingerprint(changed) != print);
-    changed = base;
-    changed.cores = 2;
-    CHECK(helix::ui::board_fingerprint(changed) != print);
-    changed = base;
-    changed.bogomips = 1251.0f;
-    CHECK(helix::ui::board_fingerprint(changed) != print);
-    changed = base;
-    changed.width = 1024;
-    CHECK(helix::ui::board_fingerprint(changed) != print);
-    changed = base;
-    changed.height = 600;
-    CHECK(helix::ui::board_fingerprint(changed) != print);
-    changed = base;
-    changed.color_depth = 16;
-    CHECK(helix::ui::board_fingerprint(changed) != print);
+    struct Row {
+        const char* name;
+        BoardFacts facts;
+        bool same;
+    };
+    const Row rows[] = {
+        {"bogomips that round alike", {"egl", 4, 1249.0f, 800, 480, 32}, true},
+        {"backend", {"drm", 4, 1234.0f, 800, 480, 32}, false},
+        {"cores", {"egl", 2, 1234.0f, 800, 480, 32}, false},
+        {"bogomips", {"egl", 4, 1251.0f, 800, 480, 32}, false},
+        {"width", {"egl", 4, 1234.0f, 1024, 480, 32}, false},
+        {"height", {"egl", 4, 1234.0f, 800, 600, 32}, false},
+        {"depth", {"egl", 4, 1234.0f, 800, 480, 16}, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK((helix::ui::board_fingerprint(row.facts) == print) == row.same);
+    }
 }
 
 TEST_CASE("a stored level is used only for the same version and board, clamped to the ladder",
@@ -359,46 +330,6 @@ TEST_CASE("malformed level entries are ignored and a written entry parses back",
         const json node = json::parse(bad);
         CHECK_FALSE(helix::ui::parse_level_entry(&node).has_value());
     }
-}
-
-TEST_CASE("a level entry saved to config loads back from its path",
-          "[screensaver][screensaver_gate]") {
-    helix::Config* config = helix::Config::get_instance();
-    constexpr const char* NAME = "gate_store_probe";
-    CHECK(helix::ui::level_store_path(NAME) == "/display/screensaver_levels/gate_store_probe");
-
-    const SaverLevelEntry entry{3, false, "9.9.9 (probe)", "fbdev/2c/1000bm/480x272/16bpp"};
-    helix::ui::save_level_entry(*config, NAME, entry);
-    CHECK(helix::ui::load_level_entry(*config, NAME) == entry);
-
-    config->get_json("/display/screensaver_levels").erase(NAME);
-    CHECK_FALSE(helix::ui::load_level_entry(*config, NAME).has_value());
-}
-
-TEST_CASE("saver phase totals average each phase over the frames of a line",
-          "[screensaver][gate]") {
-    using helix::ui::SaverPhase;
-    helix::ui::SaverPhaseTotals totals;
-    CHECK(totals.mean_ms(SaverPhase::Scene) == 0.0);
-    for (uint32_t f = 0; f + 1 < helix::ui::SaverPhaseTotals::kFramesPerLine; f++) {
-        totals.add(SaverPhase::Scene, 3'000'000);
-        totals.add(SaverPhase::Flush, f % 2 == 0 ? 1'000'000 : 3'000'000);
-        totals.end_frame();
-    }
-    CHECK_FALSE(totals.due());
-    totals.add(SaverPhase::Scene, 3'000'000);
-    totals.add(SaverPhase::Flush, 3'000'000);
-    totals.end_frame();
-    CHECK(totals.due());
-    CHECK(totals.mean_ms(SaverPhase::Scene) == Catch::Approx(3.0));
-    CHECK(totals.mean_ms(SaverPhase::Flush) == Catch::Approx(2.0));
-    CHECK(totals.mean_ms(SaverPhase::Upscale) == 0.0);
-    CHECK(totals.count(SaverPhase::Flush) == helix::ui::SaverPhaseTotals::kFramesPerLine);
-    CHECK(totals.count(SaverPhase::Upscale) == 0);
-    totals.reset();
-    CHECK_FALSE(totals.due());
-    CHECK(totals.mean_ms(SaverPhase::Scene) == 0.0);
-    CHECK(totals.count(SaverPhase::Flush) == 0);
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER

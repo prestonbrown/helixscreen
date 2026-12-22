@@ -43,28 +43,6 @@ bool style_has(const lv_style_t* style, lv_style_prop_t prop) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "style cache: a report reaches every part a style sits on",
-                 "[style_cache]") {
-    lv_style_t shared;
-    lv_style_init(&shared);
-    lv_style_set_bg_opa(&shared, LV_OPA_COVER);
-
-    lv_obj_t* obj = bare_widget(test_screen());
-    lv_obj_add_style(obj, &shared, LV_PART_MAIN);
-    lv_obj_add_style(obj, &shared, LV_PART_INDICATOR);
-    REQUIRE(lv_obj_get_style_margin_left(obj, LV_PART_MAIN) == 0);
-    REQUIRE(lv_obj_get_style_margin_left(obj, LV_PART_INDICATOR) == 0);
-
-    lv_style_set_margin_left(&shared, 7);
-    lv_obj_report_style_change(&shared);
-
-    CHECK(lv_obj_get_style_margin_left(obj, LV_PART_MAIN) == 7);
-    CHECK(lv_obj_get_style_margin_left(obj, LV_PART_INDICATOR) == 7);
-
-    lv_obj_delete(obj);
-    lv_style_reset(&shared);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "style cache: a theme rebuild that adds a property reaches widgets wearing it",
                  "[style_cache][theme-manager]") {

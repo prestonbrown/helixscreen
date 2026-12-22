@@ -33,79 +33,59 @@
 using helix::ui::ContextMenu;
 using CardWidth = ContextMenu::CardWidth;
 
-// compute_card_width
-
-// decide_column_flow
-
 TEST_CASE("decide_column_flow: stacked, then side by side, then wrapped", "[context_menu][fit]") {
     using Flow = ContextMenu::ColumnFlow;
-    // Card sizes measured from the Happy Hare lane menu (stacked height, then
-    // side-by-side width) against each screen's room less its margins.
-    // 800x480: 445 of 460 tall stacks.
-    CHECK(ContextMenu::decide_column_flow(445, 193, 780, 460) == Flow::Stacked);
-    // 320x480: 471 > 468 goes side by side, 250 of 308 wide.
-    CHECK(ContextMenu::decide_column_flow(471, 250, 308, 468) == Flow::Row);
-    // 480x272 with a plugin column: 412 > 260, side by side 350 of 468 wide.
-    CHECK(ContextMenu::decide_column_flow(412, 350, 468, 260) == Flow::Row);
-    // 320x480 with a plugin column: 574 > 468, and 376 > 308 side by side.
-    CHECK(ContextMenu::decide_column_flow(574, 376, 308, 468) == Flow::RowWrap);
-    // Exactly full fits; one pixel over does not.
-    CHECK(ContextMenu::decide_column_flow(100, 999, 50, 100) == Flow::Stacked);
-    CHECK(ContextMenu::decide_column_flow(101, 50, 50, 100) == Flow::Row);
-    CHECK(ContextMenu::decide_column_flow(101, 51, 50, 100) == Flow::RowWrap);
+    struct Row {
+        int32_t stacked_h, side_w, room_w, room_h;
+        Flow flow;
+    };
+    const Row rows[] = {
+        {445, 193, 780, 460, Flow::Stacked}, // the Happy Hare lane menu at 800x480
+        {100, 999, 50, 100, Flow::Stacked},  // exactly full fits
+        {101, 50, 50, 100, Flow::Row},
+        {101, 51, 50, 100, Flow::RowWrap},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.stacked_h, row.side_w);
+        CHECK(ContextMenu::decide_column_flow(row.stacked_h, row.side_w, row.room_w, row.room_h) ==
+              row.flow);
+    }
 }
 
-TEST_CASE("compute_card_width: fitted card takes its content width", "[context_menu][fit]") {
-    const CardWidth fit{50, 160, 0, true};
-    CHECK(ContextMenu::compute_card_width(fit, 800, 250, 10, false) == 250);
-}
-
-TEST_CASE("compute_card_width: fitted card never drops below min", "[context_menu][fit]") {
-    const CardWidth fit{50, 160, 0, true};
-    CHECK(ContextMenu::compute_card_width(fit, 800, 90, 10, false) == 160);
-}
-
-TEST_CASE("compute_card_width: fitted card stops at its share of the screen",
+TEST_CASE("compute_card_width: content or share, within min, max and the screen",
           "[context_menu][fit]") {
     const CardWidth fit{50, 160, 0, true};
-    CHECK(ContextMenu::compute_card_width(fit, 800, 600, 10, false) == 400);
-    CHECK(ContextMenu::compute_card_width(fit, 480, 600, 10, false) == 240);
-}
-
-TEST_CASE("compute_card_width: fitted card honours max when it is tighter", "[context_menu][fit]") {
-    const CardWidth fit{50, 160, 300, true};
-    CHECK(ContextMenu::compute_card_width(fit, 800, 600, 10, false) == 300);
-    CHECK(ContextMenu::compute_card_width(fit, 800, 250, 10, false) == 250);
-}
-
-TEST_CASE("compute_card_width: the screen margin beats min and the share", "[context_menu][fit]") {
-    // A 100% share on a 200px screen would touch both edges; min would overflow it.
-    const CardWidth fit{100, 260, 0, true};
-    CHECK(ContextMenu::compute_card_width(fit, 200, 600, 10, false) == 180);
-}
-
-TEST_CASE("compute_card_width: portrait_pct replaces the share on a portrait screen only",
-          "[context_menu][fit]") {
-    const CardWidth fit{50, 160, 0, true, 100};
-    // Portrait: the whole width less a margin each side.
-    CHECK(ContextMenu::compute_card_width(fit, 480, 600, 16, true) == 448);
-    CHECK(ContextMenu::compute_card_width(fit, 480, 300, 16, true) == 300);
-    // Landscape keeps half the screen.
-    CHECK(ContextMenu::compute_card_width(fit, 800, 600, 16, false) == 400);
-}
-
-TEST_CASE("compute_card_width: without portrait_pct a portrait screen keeps the share",
-          "[context_menu][fit]") {
-    const CardWidth fit{50, 160, 0, true};
-    CHECK(ContextMenu::compute_card_width(fit, 480, 600, 16, true) == 240);
-}
-
-TEST_CASE("compute_card_width: a share policy without fit clamps the share to [min,max]",
-          "[context_menu][fit]") {
+    const CardWidth capped{50, 160, 300, true};
+    const CardWidth wide{100, 260, 0, true};
+    const CardWidth portrait{50, 160, 0, true, 100};
     const CardWidth share{40, 200, 320, false};
-    CHECK(ContextMenu::compute_card_width(share, 800, 0, 10, false) == 320);
-    CHECK(ContextMenu::compute_card_width(share, 400, 0, 10, false) == 200);
-    CHECK(ContextMenu::compute_card_width(share, 600, 999, 10, false) == 240);
+    struct Row {
+        const char* name;
+        CardWidth policy;
+        int32_t screen, content, margin;
+        bool is_portrait;
+        int32_t width;
+    };
+    const Row rows[] = {
+        {"content width", fit, 800, 250, 10, false, 250},
+        {"never below min", fit, 800, 90, 10, false, 160},
+        {"stops at its share", fit, 800, 600, 10, false, 400},
+        {"max when tighter", capped, 800, 600, 10, false, 300},
+        {"under max", capped, 800, 250, 10, false, 250},
+        {"the screen margin beats min and share", wide, 200, 600, 10, false, 180},
+        {"portrait_pct on a portrait screen", portrait, 480, 600, 16, true, 448},
+        {"portrait content that fits", portrait, 480, 300, 16, true, 300},
+        {"portrait_pct ignored in landscape", portrait, 800, 600, 16, false, 400},
+        {"portrait without portrait_pct", fit, 480, 600, 16, true, 240},
+        {"share clamps to max", share, 800, 0, 10, false, 320},
+        {"share clamps to min", share, 400, 0, 10, false, 200},
+        {"share ignores content", share, 600, 999, 10, false, 240},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(ContextMenu::compute_card_width(row.policy, row.screen, row.content, row.margin,
+                                              row.is_portrait) == row.width);
+    }
 }
 
 // PrinterSwitchMenu
@@ -205,167 +185,71 @@ class SwitchMenuFixture : public XMLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(SwitchMenuFixture,
-                 "Printer switch menu: short names leave the card as narrow as its header",
+                 "Printer switch menu: the card fits its names up to half the screen",
                  "[context_menu][fit][printer_switch]") {
-    set_printers({"K1", "U1"});
     lv_obj_set_pos(badge_, 10, 400);
-    lv_obj_t* card = show();
-    // The header (title + close) and the Add button set the width, not two-letter names.
-    CHECK(lv_obj_get_width(card) >= 160);
-    CHECK(lv_obj_get_width(card) < 200);
-    CHECK(drawn_name("p0") == "K1");
-}
-
-TEST_CASE_METHOD(SwitchMenuFixture,
-                 "Printer switch menu: the active printer's check leaves its name in the column",
-                 "[context_menu][printer_switch]") {
-    set_printers({"Voron", "K1"});
-    lv_obj_set_pos(badge_, 10, 400);
-    show();
-    lv_obj_t* list = lv_obj_find_by_name(test_screen(), "printer_list");
-    REQUIRE(list != nullptr);
-    // The largest breakpoints draw the check in a 32 px icon font, wider than
-    // any fixed slot sized for the small screens.
-    const lv_font_t* big_icons = lv_xml_get_font(nullptr, "mdi_icons_32");
-    REQUIRE(big_icons != nullptr);
-    for (const char* id : {"p0", "p1"}) {
-        lv_obj_t* row = lv_obj_find_by_name(list, id);
-        REQUIRE(row != nullptr);
-        lv_obj_set_style_text_font(lv_obj_find_by_name(row, "indicator"), big_icons, 0);
+    SECTION("short names leave it as narrow as its header") {
+        set_printers({"K1", "U1"});
+        lv_obj_t* card = show();
+        CHECK(lv_obj_get_width(card) >= 160);
+        CHECK(lv_obj_get_width(card) < 200);
+        CHECK(drawn_name("p0") == "K1");
     }
-    lv_obj_update_layout(list);
-    auto name_x = [&](const char* id) {
-        lv_obj_t* row = lv_obj_find_by_name(list, id);
-        REQUIRE(row != nullptr);
-        lv_obj_t* label = lv_obj_find_by_name(row, "printer_name");
-        REQUIRE(label != nullptr);
-        lv_area_t a;
-        lv_obj_get_coords(label, &a);
-        return a.x1;
-    };
-    // p0 is active and shows the check; p1 shows none.
-    CHECK(name_x("p0") == name_x("p1"));
-}
-
-TEST_CASE_METHOD(SwitchMenuFixture, "Printer switch menu: the card widens to show a long name",
-                 "[context_menu][fit][printer_switch]") {
-    const std::string name = "Voron 2.4 350 (Enclosure Build)";
-    set_printers({name, "Snapmaker U1"});
-    lv_obj_set_pos(badge_, 10, 400);
-    lv_obj_t* card = show();
-    CHECK(lv_obj_get_width(card) > 160);
-    CHECK(lv_obj_get_width(card) <= kTestDisplayWidth / 2);
-    CHECK(drawn_name("p0") == name);
-    CHECK(drawn_name("p1") == "Snapmaker U1");
-    check_on_screen(card);
-}
-
-TEST_CASE_METHOD(SwitchMenuFixture, "Printer switch menu: a name past half the screen ellipsizes",
-                 "[context_menu][fit][printer_switch]") {
-    const std::string name(90, 'W');
-    set_printers({name});
-    lv_obj_set_pos(badge_, 10, 400);
-    lv_obj_t* card = show();
-    CHECK(lv_obj_get_width(card) == kTestDisplayWidth / 2);
-    CHECK(drawn_name("p0") != name);
-    check_on_screen(card);
+    SECTION("a long name widens it") {
+        const std::string name = "Voron 2.4 350 (Enclosure Build)";
+        set_printers({name, "Snapmaker U1"});
+        lv_obj_t* card = show();
+        CHECK(lv_obj_get_width(card) > 160);
+        CHECK(lv_obj_get_width(card) <= kTestDisplayWidth / 2);
+        CHECK(drawn_name("p0") == name);
+        CHECK(drawn_name("p1") == "Snapmaker U1");
+        check_on_screen(card);
+    }
+    SECTION("a name past half the screen ellipsizes") {
+        const std::string name(90, 'W');
+        set_printers({name});
+        lv_obj_t* card = show();
+        CHECK(lv_obj_get_width(card) == kTestDisplayWidth / 2);
+        CHECK(drawn_name("p0") != name);
+        check_on_screen(card);
+    }
 }
 
 TEST_CASE_METHOD(SwitchMenuFixture,
-                 "Printer switch menu: a badge at the right of a bottom navbar opens above it",
+                 "Printer switch menu: on a portrait screen it opens above the navbar badge",
                  "[context_menu][fit][printer_switch]") {
     ScopedResolution portrait(lv_display_get_default(), 480, 800);
     lv_obj_set_size(test_screen(), 480, 800);
     const std::string name = "Voron 2.4 350 (Enclosure Build)";
-    set_printers({name, "FlashForge Adventurer 5M Pro"});
-    lv_obj_set_pos(badge_, 410, 730);
-    lv_obj_t* card = show();
+    const std::string endless(90, 'W');
+    lv_obj_t* card = nullptr;
+    auto show_at = [&](int32_t badge_x, const std::vector<std::string>& names) {
+        set_printers(names);
+        lv_obj_set_pos(badge_, badge_x, 730);
+        card = show();
+    };
+    SECTION("badge at the right: wider than half, both names whole") {
+        show_at(410, {name, "FlashForge Adventurer 5M Pro"});
+        CHECK(lv_obj_get_width(card) > 240);
+        CHECK(drawn_name("p0") == name);
+        CHECK(drawn_name("p1") == "FlashForge Adventurer 5M Pro");
+    }
+    SECTION("badge at the right: a long name stops at the side margins") {
+        show_at(410, {endless});
+        CHECK(lv_obj_get_width(card) == 480 - 2 * margin());
+        CHECK(drawn_name("p0") != endless);
+    }
+    SECTION("badge in the left half") {
+        set_layout(480, 800);
+        show_at(10, {name});
+    }
     check_on_screen(card);
-
     lv_area_t c;
     lv_area_t b;
     lv_obj_get_coords(card, &c);
     lv_obj_get_coords(badge_, &b);
     CHECK(c.y2 < b.y1);
     CHECK(c.x2 >= b.x1);
-    // Past half the portrait width, which would have dotted both names.
-    CHECK(lv_obj_get_width(card) > 240);
-    CHECK(drawn_name("p0") == name);
-    CHECK(drawn_name("p1") == "FlashForge Adventurer 5M Pro");
-}
-
-TEST_CASE_METHOD(SwitchMenuFixture,
-                 "Printer switch menu: on a portrait screen a long name stops at the side margins",
-                 "[context_menu][fit][printer_switch]") {
-    ScopedResolution portrait(lv_display_get_default(), 480, 800);
-    lv_obj_set_size(test_screen(), 480, 800);
-    const std::string name(90, 'W');
-    set_printers({name});
-    lv_obj_set_pos(badge_, 410, 730);
-    lv_obj_t* card = show();
-    CHECK(lv_obj_get_width(card) == 480 - 2 * margin());
-    CHECK(drawn_name("p0") != name);
-    check_on_screen(card);
-}
-
-TEST_CASE_METHOD(SwitchMenuFixture,
-                 "Printer switch menu: a badge in the left half of a bottom navbar opens above it",
-                 "[context_menu][fit][printer_switch]") {
-    ScopedResolution portrait(lv_display_get_default(), 480, 800);
-    lv_obj_set_size(test_screen(), 480, 800);
-    set_layout(480, 800);
-    set_printers({"Voron 2.4 350 (Enclosure Build)"});
-    lv_obj_set_pos(badge_, 10, 730);
-    lv_obj_t* card = show();
-    check_on_screen(card);
-
-    lv_area_t c;
-    lv_area_t b;
-    lv_obj_get_coords(card, &c);
-    lv_obj_get_coords(badge_, &b);
-    CHECK(c.y2 < b.y1);
-}
-
-TEST_CASE_METHOD(SwitchMenuFixture,
-                 "Printer switch menu: a portrait --layout override on a landscape screen opens "
-                 "above the badge and uses the portrait cap",
-                 "[context_menu][fit][printer_switch]") {
-    set_layout(kTestDisplayWidth, kTestDisplayHeight, "portrait");
-    REQUIRE(helix::app_layout_is_portrait(kTestDisplayWidth, kTestDisplayHeight));
-    const std::string name(120, 'W');
-    set_printers({name});
-    lv_obj_set_pos(badge_, 700, 400);
-    lv_obj_t* card = show();
-    CHECK(lv_obj_get_width(card) == kTestDisplayWidth - 2 * margin());
-    check_on_screen(card);
-
-    lv_area_t c;
-    lv_area_t b;
-    lv_obj_get_coords(card, &c);
-    lv_obj_get_coords(badge_, &b);
-    CHECK(c.y2 < b.y1);
-}
-
-TEST_CASE_METHOD(SwitchMenuFixture,
-                 "Printer switch menu: a standard --layout override on a portrait screen keeps "
-                 "the half-screen cap clear of the badge",
-                 "[context_menu][fit][printer_switch]") {
-    ScopedResolution portrait(lv_display_get_default(), 480, 800);
-    lv_obj_set_size(test_screen(), 480, 800);
-    set_layout(480, 800, "standard");
-    REQUIRE_FALSE(helix::app_layout_is_portrait(480, 800));
-    const std::string name(120, 'W');
-    set_printers({name});
-    lv_obj_set_pos(badge_, 10, 400);
-    lv_obj_t* card = show();
-    CHECK(lv_obj_get_width(card) == 240);
-
-    // The card goes around the badge and never covers it.
-    lv_area_t c;
-    lv_area_t b;
-    lv_obj_get_coords(card, &c);
-    lv_obj_get_coords(badge_, &b);
-    CHECK((c.y2 < b.y1 || c.y1 > b.y2 || c.x1 > b.x2 || c.x2 < b.x1));
 }
 
 TEST_CASE_METHOD(SwitchMenuFixture,

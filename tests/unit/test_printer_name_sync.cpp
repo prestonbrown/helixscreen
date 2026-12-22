@@ -80,107 +80,47 @@ class PrinterNameSyncFixture {
 
 // Tests
 
-TEST_CASE_METHOD(PrinterNameSyncFixture, "resolve: local name already set skips DB reads",
-                 "[name-sync]") {
-    // Pre-set a local config name
-    config_->set<std::string>(config_->df() + wizard::PRINTER_NAME, "My Local Printer");
-
-    // Set a Mainsail DB value that should NOT be used
-    client_.mock_db_set("mainsail", "general.printername", "Should Not Be Used");
-
-    PrinterNameSync::resolve(api_.get(), "hostname.local");
-    drain();
-
-    // Local name wins — must remain unchanged
-    REQUIRE(get_name() == "My Local Printer");
-}
-
-TEST_CASE_METHOD(PrinterNameSyncFixture, "resolve: Mainsail has name seeds from Mainsail",
-                 "[name-sync]") {
-    client_.mock_db_set("mainsail", "general.printername", std::string("Mainsail Printer"));
-
-    PrinterNameSync::resolve(api_.get(), "fallback.local");
-    drain();
-
-    REQUIRE(get_name() == "Mainsail Printer");
-}
-
-TEST_CASE_METHOD(PrinterNameSyncFixture, "resolve: Mainsail missing Fluidd has name seeds Fluidd",
-                 "[name-sync]") {
-    // Only Fluidd is in the mock DB; Mainsail lookup will trigger the error callback,
-    // which then queries Fluidd via the passed-in api parameter.
-    client_.mock_db_set("fluidd", "general.instanceName", std::string("Fluidd Printer"));
-
-    PrinterNameSync::resolve(api_.get(), "fallback.local");
-    drain();
-
-    REQUIRE(get_name() == "Fluidd Printer");
-}
-
 TEST_CASE_METHOD(PrinterNameSyncFixture,
-                 "resolve: both DBs empty hostname available seeds from hostname", "[name-sync]") {
-    // Neither Mainsail nor Fluidd keys exist in the mock DB — both will call on_error.
-    PrinterNameSync::resolve(api_.get(), "printer-hostname");
-    drain();
+                 "resolve: saved name, then Mainsail, then Fluidd, then hostname", "[name-sync]") {
+    struct Row {
+        const char* name;
+        const char* saved;
+        const char* mainsail; ///< nullptr: the key is absent
+        const char* fluidd;
+        const char* hostname;
+        bool has_api;
+        const char* expected;
+    };
+    const Row rows[] = {
+        {"a saved name wins", "My Local Printer", "Unused", nullptr, "h.local", true,
+         "My Local Printer"},
+        {"Mainsail", "", "Mainsail Printer", nullptr, "h.local", true, "Mainsail Printer"},
+        {"Fluidd", "", nullptr, "Fluidd Printer", "h.local", true, "Fluidd Printer"},
+        {"an empty Mainsail name falls through", "", "", "Workshop Printer", "h.local", true,
+         "Workshop Printer"},
+        {"hostname", "", nullptr, nullptr, "printer-hostname", true, "printer-hostname"},
+        {"nothing", "", nullptr, nullptr, "", true, ""},
+        {"'unknown' is no hostname", "", nullptr, nullptr, "unknown", true, ""},
+        {"no API: hostname", "", nullptr, nullptr, "my-printer", false, "my-printer"},
+        {"no API, 'unknown'", "", nullptr, nullptr, "unknown", false, ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+        MoonrakerAPIMock api(client, state_);
+        config_->set<std::string>(config_->df() + wizard::PRINTER_NAME, row.saved);
+        if (row.mainsail) {
+            client.mock_db_set("mainsail", "general.printername", std::string(row.mainsail));
+        }
+        if (row.fluidd) {
+            client.mock_db_set("fluidd", "general.instanceName", std::string(row.fluidd));
+        }
 
-    REQUIRE(get_name() == "printer-hostname");
-}
+        PrinterNameSync::resolve(row.has_api ? &api : nullptr, row.hostname);
+        drain();
 
-TEST_CASE_METHOD(PrinterNameSyncFixture, "resolve: everything empty no change", "[name-sync]") {
-    // No DB values, empty hostname
-    PrinterNameSync::resolve(api_.get(), "");
-    drain();
-
-    REQUIRE(get_name() == "");
-}
-
-TEST_CASE_METHOD(PrinterNameSyncFixture, "resolve: 'unknown' hostname treated as empty",
-                 "[name-sync]") {
-    // "unknown" hostname must not be seeded
-    PrinterNameSync::resolve(api_.get(), "unknown");
-    drain();
-
-    REQUIRE(get_name() == "");
-}
-
-TEST_CASE_METHOD(PrinterNameSyncFixture,
-                 "resolve: Mainsail empty string falls through and Fluidd wins", "[name-sync]") {
-    // Mainsail key exists but value is empty string — resolve() treats this as "no name"
-    // and falls through to Fluidd via the captured api pointer.
-    client_.mock_db_set("mainsail", "general.printername", std::string(""));
-    client_.mock_db_set("fluidd", "general.instanceName", std::string("Workshop Printer"));
-
-    PrinterNameSync::resolve(api_.get(), "hostname-fallback");
-    drain();
-
-    REQUIRE(get_name() == "Workshop Printer");
-}
-
-TEST_CASE_METHOD(PrinterNameSyncFixture, "write_back: null API is safe no crash", "[name-sync]") {
-    // Must not crash when api is nullptr
-    REQUIRE_NOTHROW(PrinterNameSync::write_back(nullptr, "Some Name"));
-}
-
-TEST_CASE_METHOD(PrinterNameSyncFixture, "write_back: empty name is no-op no crash",
-                 "[name-sync]") {
-    // Must not crash when name is empty
-    REQUIRE_NOTHROW(PrinterNameSync::write_back(api_.get(), ""));
-}
-
-TEST_CASE_METHOD(PrinterNameSyncFixture, "resolve: null API falls back to hostname",
-                 "[name-sync]") {
-    // When api is nullptr and hostname is valid, hostname is used directly
-    PrinterNameSync::resolve(nullptr, "my-printer");
-    // resolve() with null api does NOT use queue_update — it sets config synchronously
-    // (see printer_name_sync.cpp lines 34-39)
-
-    REQUIRE(get_name() == "my-printer");
-}
-
-TEST_CASE_METHOD(PrinterNameSyncFixture, "resolve: null API with unknown hostname no change",
-                 "[name-sync]") {
-    PrinterNameSync::resolve(nullptr, "unknown");
-    REQUIRE(get_name() == "");
+        CHECK(get_name() == row.expected);
+    }
 }
 
 TEST_CASE_METHOD(PrinterNameSyncFixture, "write_back: writes to both Mainsail and Fluidd",

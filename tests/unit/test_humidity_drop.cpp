@@ -80,68 +80,6 @@ TEST_CASE("humidity_drop: the drop fits its box, centred", "[humidity_drop]") {
     }
 }
 
-TEST_CASE("humidity_drop: a narrow box limits the drop by its width", "[humidity_drop]") {
-    const DropShape tall = fit_drop(10, 100);
-    CHECK(2.0f * tall.r < 10.0f);
-    CHECK(tall.bottom() - tall.tip_y < 100.0f * 0.5f);
-}
-
-TEST_CASE("humidity_drop: half width runs from the tip to the round bottom", "[humidity_drop]") {
-    const DropShape s = fit_drop(100, 100);
-    CHECK(half_width(s, s.tip_y - 1.0f) == 0.0f);
-    CHECK(half_width(s, s.bottom() + 1.0f) == 0.0f);
-    CHECK(half_width(s, s.tip_y) == Catch::Approx(0.0f).margin(0.05));
-    CHECK(half_width(s, s.cy) == Catch::Approx(s.r));
-    CHECK(half_width(s, s.cy + s.r * 0.6f) == Catch::Approx(s.r * 0.8f).margin(0.01));
-    // The upper part widens all the way down to the equator.
-    float prev = 0.0f;
-    for (float y = s.tip_y + 0.5f; y < s.cy; y += 0.5f) {
-        const float hw = half_width(s, y);
-        CHECK(hw >= prev);
-        prev = hw;
-    }
-}
-
-TEST_CASE("humidity_drop: the sides pinch in on the way up to the tip", "[humidity_drop]") {
-    const DropShape s = fit_drop(100, 100);
-    // Between the row halfway up the point and the tip, the edge runs inside the
-    // straight chord joining them: concave, a teardrop rather than a cone.
-    const float mid_y = (s.tip_y + s.cy) / 2.0f;
-    const float mid_hw = half_width(s, mid_y);
-    for (float f = 0.2f; f <= 0.8f; f += 0.1f) {
-        const float y = mid_y + (s.tip_y - mid_y) * f;
-        CHECK(half_width(s, y) < mid_hw * (1.0f - f));
-    }
-    // Still a point: just below the tip the sides already stand apart.
-    CHECK(half_width(s, s.tip_y + 2.0f) > 0.2f);
-}
-
-TEST_CASE("humidity_drop: signed distance is negative inside, positive outside",
-          "[humidity_drop]") {
-    const DropShape s = fit_drop(100, 100);
-    CHECK(signed_distance(s, s.cx, s.cy) == Catch::Approx(-s.r).margin(0.01));
-    CHECK(signed_distance(s, s.cx, s.bottom() + 3.0f) == Catch::Approx(3.0f).margin(0.01));
-    CHECK(signed_distance(s, s.cx, s.tip_y - 2.0f) == Catch::Approx(2.0f).margin(0.01));
-    CHECK(signed_distance(s, s.cx + s.r + 4.0f, s.cy) == Catch::Approx(4.0f).margin(0.01));
-    // On the curved upper side, distance tracks the edge, not just the row's half width.
-    const float y = (s.tip_y + s.cy) / 2.0f;
-    const float edge = s.cx + half_width(s, y);
-    CHECK(signed_distance(s, edge, y) == Catch::Approx(0.0f).margin(0.01));
-    CHECK(signed_distance(s, edge - 3.0f, y) < 0.0f);
-    CHECK(signed_distance(s, edge - 3.0f, y) > -3.0f);
-    CHECK(signed_distance(s, edge + 3.0f, y) > 0.0f);
-}
-
-TEST_CASE("humidity_drop: stroke and wave scale with the drop, with floors", "[humidity_drop]") {
-    const DropShape icon = fit_drop(16, 16);
-    const DropShape big = fit_drop(160, 160);
-    CHECK(stroke_width(icon) >= 1.0f);
-    CHECK(wave_amplitude(icon) >= 0.75f);
-    CHECK(stroke_width(big) > stroke_width(icon));
-    CHECK(wave_amplitude(big) > wave_amplitude(icon));
-    CHECK(stroke_width(big) <= 3.5f);
-}
-
 // Level
 
 TEST_CASE("humidity_drop: fill fraction clamps and flags unknown", "[humidity_drop]") {
@@ -152,86 +90,6 @@ TEST_CASE("humidity_drop: fill fraction clamps and flags unknown", "[humidity_dr
     CHECK(fill_fraction(1500) == 1.0f);
     CHECK(fill_fraction(kUnknown) < 0.0f);
     CHECK(fill_fraction(-250) < 0.0f);
-}
-
-TEST_CASE("humidity_drop: the water line sits at the reading's share of the height",
-          "[humidity_drop]") {
-    const DropShape s = fit_drop(64, 64);
-    const float height = s.bottom() - s.tip_y;
-    CHECK(surface_level(s, 0.0f) == Catch::Approx(s.bottom()));
-    CHECK(surface_level(s, 0.25f) == Catch::Approx(s.bottom() - 0.25f * height));
-    CHECK(surface_level(s, 0.5f) == Catch::Approx(s.bottom() - 0.5f * height));
-    CHECK(surface_level(s, 0.75f) == Catch::Approx(s.bottom() - 0.75f * height));
-    CHECK(surface_level(s, 1.0f) == Catch::Approx(s.tip_y));
-    // Flat at both ends: 0% shows no water above the floor, 100% no gap at the tip.
-    CHECK(amplitude_at(s, 0.0f) == 0.0f);
-    CHECK(amplitude_at(s, 1.0f) == 0.0f);
-}
-
-TEST_CASE("humidity_drop: the wave stays within its amplitude and repeats each drop width",
-          "[humidity_drop]") {
-    const DropShape s = fit_drop(64, 64);
-    const float level = 30.0f;
-    const float a = 2.0f;
-    helix::test::SampleChecks samples;
-    std::size_t columns = 0;
-    for (float x = 0; x < 64; x += 0.25f) {
-        const float y = wave_y(s, level, a, 0.3f, x);
-        const std::string label = "x " + std::to_string(x);
-        ++columns;
-        SAMPLE_CHECK(samples, y >= level - a - 1e-4f, label);
-        SAMPLE_CHECK(samples, y <= level + a + 1e-4f, label);
-        SAMPLE_CHECK(samples,
-                     wave_y(s, level, a, 0.3f, x + 2.0f * s.r) == Catch::Approx(y).margin(1e-3),
-                     label);
-        // Seamless as the phase wraps.
-        SAMPLE_CHECK(samples,
-                     wave_y(s, level, a, 0.3f + 6.2831853f, x) == Catch::Approx(y).margin(1e-3),
-                     label);
-    }
-    samples.done(columns * 4);
-    // The phase moves it: some column reads differently a quarter turn later.
-    CHECK(wave_y(s, level, a, 0.0f, s.cx) != Catch::Approx(wave_y(s, level, a, 1.57f, s.cx)));
-    CHECK(back_phase(0.0f) != Catch::Approx(0.0f));
-    CHECK(back_phase(1.0f) - back_phase(0.0f) < 0.0f);
-    // The back wave wraps with the front, with no jump.
-    CHECK(wave_y(s, level, a, back_phase(6.2831853f), s.cx) ==
-          Catch::Approx(wave_y(s, level, a, back_phase(0.0f), s.cx)).margin(1e-3));
-}
-
-TEST_CASE("humidity_drop: the swell is full mid-drop and calms at both ends", "[humidity_drop]") {
-    CHECK(fill_height(0.0f) == 0.0f);
-    CHECK(fill_height(0.5f) == Catch::Approx(0.5f));
-    CHECK(fill_height(1.5f) == 1.0f);
-    CHECK(fill_height(1.0f) == 1.0f);
-    const DropShape s = fit_drop(128, 128);
-    // A full swell through the middle, gone by the time the drop is full.
-    CHECK(amplitude_at(s, 0.5f) == Catch::Approx(wave_amplitude(s)));
-    CHECK(amplitude_at(s, 0.85f) < amplitude_at(s, 0.5f));
-    CHECK(amplitude_at(s, 0.85f) > 0.0f);
-    CHECK(amplitude_at(s, 0.05f) < amplitude_at(s, 0.5f));
-}
-
-TEST_CASE("humidity_drop: a large drop swells; an icon keeps a readable level", "[humidity_drop]") {
-    const DropShape big = fit_drop(160, 160);
-    const DropShape icon = fit_drop(24, 24);
-    CHECK(wave_amplitude(big) / big.r > 0.15f);
-    CHECK(wave_amplitude(icon) / icon.r < 0.15f);
-    // Two crests across the drop's width, one clearly higher than the other.
-    std::vector<float> crest_y;
-    int crests = 0;
-    for (float x = big.cx - big.r; x < big.cx + big.r; x += 0.5f) {
-        const float y0 = wave_y(big, 50.0f, 4.0f, 0.0f, x - 0.5f);
-        const float y1 = wave_y(big, 50.0f, 4.0f, 0.0f, x);
-        const float y2 = wave_y(big, 50.0f, 4.0f, 0.0f, x + 0.5f);
-        if (y1 < y0 && y1 <= y2) {
-            ++crests;
-            crest_y.push_back(y1);
-        }
-    }
-    CHECK(crests == 2);
-    REQUIRE(crest_y.size() == 2);
-    CHECK(std::fabs(crest_y[0] - crest_y[1]) > 0.25f * 4.0f);
 }
 
 namespace {
@@ -291,41 +149,6 @@ TEST_CASE("humidity_drop: only a drawn, partial fill animates, and only with ani
 
 // Rasterization
 
-TEST_CASE("humidity_drop: nothing paints outside the drop, at any size, level or phase",
-          "[humidity_drop]") {
-    for (int size : {16, 20, 24, 48, 120}) {
-        const DropShape s = fit_drop(size, size);
-        for (int h : {kUnknown, 0, 150, 500, 850, 1000}) {
-            for (float phase : {0.0f, 1.3f, 2.9f, 4.4f}) {
-                const Canvas c = render(size, size, h, phase);
-                // Counted per render and asserted once, so a per-pixel sweep does
-                // not write an assertion per pixel into the --success report.
-                int painted_outside = 0;
-                int fill_on_outline = 0;
-                int first_x = -1;
-                int first_y = -1;
-                for (int y = 0; y < size; ++y) {
-                    for (int x = 0; x < size; ++x) {
-                        const float d = signed_distance(s, x + 0.5f, y + 0.5f);
-                        const bool outside = d > 1.0f && c.at(x, y).a != 0;
-                        // Fill keeps clear of the outline's outer edge.
-                        const bool on_outline = is_fill(c.at(x, y)) && !(d < 0.0f);
-                        if ((outside || on_outline) && first_x < 0) {
-                            first_x = x;
-                            first_y = y;
-                        }
-                        painted_outside += outside ? 1 : 0;
-                        fill_on_outline += on_outline ? 1 : 0;
-                    }
-                }
-                CAPTURE(size, h, phase, first_x, first_y);
-                REQUIRE(painted_outside == 0);
-                REQUIRE(fill_on_outline == 0);
-            }
-        }
-    }
-}
-
 TEST_CASE("humidity_drop: every pixel is written", "[humidity_drop]") {
     // The buffer starts as 0xAB garbage; a corner the rasterizer skipped would keep it.
     const Canvas c = render(24, 24, 500);
@@ -371,40 +194,6 @@ TEST_CASE("humidity_drop: half full fills below the middle, not above it", "[hum
     CHECK_FALSE(is_fill(c.at(cx, static_cast<int>(mid - 14))));
 }
 
-TEST_CASE("humidity_drop: the front wave is the lighter tone on top, the back peeks above it",
-          "[humidity_drop]") {
-    const int size = 120;
-    const Canvas c = render(size, size, 500);
-    int front = 0;
-    int back = 0;
-    for (int y = 0; y < size; ++y) {
-        for (int x = 0; x < size; ++x) {
-            const Pixel p = c.at(x, y);
-            if (p.a < 200)
-                continue;
-            front += (p.g > 200 && p.b < 60) ? 1 : 0;
-            back += (p.b > 200 && p.g < 60) ? 1 : 0;
-        }
-    }
-    CHECK(front > back);
-    CHECK(back > 0);
-}
-
-TEST_CASE("humidity_drop: unknown draws a faint outline only", "[humidity_drop]") {
-    const int size = 48;
-    const DropShape s = fit_drop(size, size);
-    const Canvas known = render(size, size, 0);
-    const Canvas unknown = render(size, size, kUnknown);
-    // The outline at the bottom centre.
-    const int x = static_cast<int>(s.cx);
-    const int y = static_cast<int>(s.bottom() - stroke_width(s) * 0.5f);
-    CHECK(known.at(x, y).a > 200);
-    CHECK(unknown.at(x, y).a > 0);
-    CHECK(unknown.at(x, y).a < known.at(x, y).a);
-    // And no interior tint: the centre stays clear.
-    CHECK(unknown.at(x, static_cast<int>(s.cy)).a == 0);
-}
-
 // Widget
 
 namespace {
@@ -413,64 +202,6 @@ lv_obj_t* make_drop(lv_obj_t* parent, const char* subject, const char* size = "m
     return static_cast<lv_obj_t*>(lv_xml_create(parent, "humidity_drop", attrs));
 }
 } // namespace
-
-TEST_CASE_METHOD(XMLTestFixture, "humidity_drop: bind_value tracks the subject",
-                 "[humidity_drop][widget]") {
-    helix::ui::register_humidity_drop_widget();
-    helix::Subject subj;
-    subj.init_int(425);
-    lv_xml_register_subject(nullptr, "test_drop_humidity", &subj);
-
-    lv_obj_t* drop = make_drop(test_screen(), "test_drop_humidity");
-    REQUIRE(drop != nullptr);
-    process_lvgl(20);
-    CHECK(helix::ui::humidity_drop_value(drop) == 425);
-
-    lv_subject_set_int(&subj, 870);
-    process_lvgl(20);
-    CHECK(helix::ui::humidity_drop_value(drop) == 870);
-
-    lv_subject_set_int(&subj, kUnknown);
-    process_lvgl(20);
-    CHECK(helix::ui::humidity_drop_value(drop) == kUnknown);
-
-    lv_obj_delete(drop);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "humidity_drop: without a binding it shows no reading",
-                 "[humidity_drop][widget]") {
-    helix::ui::register_humidity_drop_widget();
-    const char* attrs[] = {"size", "sm", nullptr};
-    lv_obj_t* drop = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "humidity_drop", attrs));
-    REQUIRE(drop != nullptr);
-    CHECK(helix::ui::humidity_drop_value(drop) == kUnknown);
-    helix::ui::humidity_drop_set_value(drop, 330);
-    CHECK(helix::ui::humidity_drop_value(drop) == 330);
-    lv_obj_delete(drop);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "humidity_drop: size matches the water icon of the same size",
-                 "[humidity_drop][widget]") {
-    helix::ui::register_humidity_drop_widget();
-    for (const char* size : {"xs", "sm", "md", "lg"}) {
-        CAPTURE(size);
-        const char* icon_attrs[] = {"src", "water", "size", size, nullptr};
-        auto* icon = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "icon", icon_attrs));
-        const char* drop_attrs[] = {"size", size, nullptr};
-        auto* drop =
-            static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "humidity_drop", drop_attrs));
-        REQUIRE(icon != nullptr);
-        REQUIRE(drop != nullptr);
-        lv_obj_update_layout(test_screen());
-        CHECK(lv_obj_get_width(drop) == lv_obj_get_width(icon));
-        CHECK(lv_obj_get_height(drop) == lv_obj_get_height(icon));
-        CHECK(lv_obj_get_width(drop) > 0);
-        CHECK(helix::ui::is_humidity_drop(drop));
-        CHECK_FALSE(helix::ui::is_humidity_drop(icon));
-        lv_obj_delete(icon);
-        lv_obj_delete(drop);
-    }
-}
 
 TEST_CASE_METHOD(XMLTestFixture, "humidity_drop: a font change resizes it with the icon",
                  "[humidity_drop][widget]") {

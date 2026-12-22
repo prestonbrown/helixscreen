@@ -72,15 +72,19 @@ TEST_CASE("os_release_pretty_name reads PRETTY_NAME, quoted or not", "[bundle][1
     CHECK(helix::diag::os_release_pretty_name("NAME=Tina\n").empty());
 }
 
-TEST_CASE("parse_failed_units keeps the unit name and drops the description", "[bundle][1692]") {
+TEST_CASE("failed units: names are kept, and a silent failure is no answer", "[bundle][1692]") {
     const auto units = helix::diag::parse_failed_units(
         "lightdm.service loaded failed failed Light Display Manager\n"
         "\n"
         "  makerbase-mac.service   loaded failed failed MAC setup\n");
-    REQUIRE(units.size() == 2);
-    CHECK(units[0] == "lightdm.service");
-    CHECK(units[1] == "makerbase-mac.service");
-    CHECK(helix::diag::parse_failed_units("").empty());
+    CHECK(units == std::vector<std::string>{"lightdm.service", "makerbase-mac.service"});
+
+    CHECK_FALSE(helix::diag::failed_units_from(1, "").has_value());
+    CHECK_FALSE(helix::diag::failed_units_from(127 << 8, "").has_value());
+    REQUIRE(helix::diag::failed_units_from(0, "").has_value());
+    CHECK(helix::diag::failed_units_from(0, "")->empty());
+    CHECK(*helix::diag::failed_units_from(0, "a.service loaded failed failed A\n") ==
+          std::vector<std::string>{"a.service"});
 }
 
 TEST_CASE("census_processes finds competing UIs and display holders only", "[bundle][1692]") {
@@ -109,14 +113,6 @@ TEST_CASE("census_processes finds competing UIs and display holders only", "[bun
     CHECK(fb->reasons == std::vector<std::string>{"/dev/fb0"});
 
     CHECK(box.find(procs, 300) == nullptr);
-}
-
-TEST_CASE("census_processes stops at its cap", "[bundle][1692]") {
-    FakeRoot box;
-    for (long pid = 10; pid < 20; ++pid) {
-        box.process(pid, "/usr/bin/guppyscreen" + NUL);
-    }
-    CHECK(helix::diag::census_processes((box.root / "proc").string(), 4).size() == 4);
 }
 
 TEST_CASE("collect_host_census reads the distro and leaves failed units unknown off-box",
@@ -191,15 +187,6 @@ TEST_CASE("host_runs_systemd needs the running-systemd marker, not just the bina
 
     fs::create_directories(box.root / "run" / "systemd" / "system");
     CHECK(helix::host_runs_systemd(box.root.string()));
-}
-
-TEST_CASE("failed_units_from treats a silent failure as no answer", "[bundle][1692]") {
-    CHECK_FALSE(helix::diag::failed_units_from(1, "").has_value());
-    CHECK_FALSE(helix::diag::failed_units_from(127 << 8, "").has_value());
-    REQUIRE(helix::diag::failed_units_from(0, "").has_value());
-    CHECK(helix::diag::failed_units_from(0, "")->empty());
-    CHECK(*helix::diag::failed_units_from(0, "a.service loaded failed failed A\n") ==
-          std::vector<std::string>{"a.service"});
 }
 
 TEST_CASE("census_processes skips an fd table it cannot read", "[bundle][1692]") {

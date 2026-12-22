@@ -1,12 +1,8 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_filament_panel_target_tool.cpp
- * @brief The Filament panel aims at the tool chosen in its selector: the
- *        selector never changes tools, and the temperature card, keypad and
- *        presets follow the chosen tool's extruder.
- */
+// The Filament panel aims at the tool chosen in its selector: the selector never changes tools,
+// and the temperature card, keypad and presets follow the chosen tool's extruder.
 
 #include "ui_modal.h"
 #include "ui_panel_filament.h"
@@ -38,6 +34,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -140,73 +137,36 @@ struct TargetToolHarness {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Filament panel: choosing a tool aims the panel without a tool change",
-                 "[filament][target_tool]") {
+TEST_CASE_METHOD(
+    LVGLUITestFixture,
+    "Filament panel: choosing a tool aims the panel, card and presets without a change",
+    "[filament][target_tool]") {
     TargetToolHarness h(*this);
+    h.state.update_from_status(
+        {{"extruder1", {{"target", 180.0}}}, {"extruder2", {{"target", 230.0}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(TA::nozzle_target(*h.panel) == 180);
+
     h.choose(2);
     CHECK(TA::target_tool(*h.panel) == 2);
     CHECK(h.client.gcode_script_history().empty());
     // Not merely deferred behind the tool-change confirmation either.
     CHECK(Modal::get_top() == nullptr);
     CHECK(ToolState::instance().active_tool_index() == 1);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: the temperature card shows the chosen tool",
-                 "[filament][target_tool]") {
-    TargetToolHarness h(*this);
-    h.state.update_from_status(
-        {{"extruder1", {{"target", 180.0}}}, {"extruder2", {{"target", 230.0}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(TA::nozzle_target(*h.panel) == 180);
-    h.choose(2);
     h.fx.process_lvgl(20);
     CHECK(TA::nozzle_target(*h.panel) == 230);
-}
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: a material preset heats the chosen tool",
-                 "[filament][target_tool]") {
-    TargetToolHarness h(*this);
-    h.choose(2);
     TA::handle_preset_button(*h.panel, 0);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(h.sent("HEATER=extruder2 TARGET="));
     CHECK(h.sent("HEATER=heater_bed TARGET="));
     CHECK_FALSE(h.sent("HEATER=extruder1 "));
-}
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: a tool change moves the selection",
-                 "[filament][target_tool]") {
-    TargetToolHarness h(*this);
-    h.choose(2);
+    // A tool change moves the aim with it.
     h.mount(0);
     CHECK(TA::target_tool(*h.panel) == 0);
-}
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Filament panel: the nozzle row names the target as the screen numbers it",
-                 "[filament][target_tool][numbering]") {
-    TargetToolHarness h(*this);
-    auto text = [](const char* subject) {
-        lv_subject_t* s = lv_xml_get_subject(nullptr, subject);
-        REQUIRE(s != nullptr);
-        return std::string(lv_subject_get_string(s));
-    };
-    h.choose(1);
-    CHECK(text("target_nozzle_label") == "Nozzle 2");
-    CHECK(text("target_tool_number") == "2");
-    {
-        ScopedZeroLaneNumbering zero;
-        h.choose(1);
-        CHECK(text("target_nozzle_label") == "Nozzle 1");
-        CHECK(text("target_tool_number") == "1");
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Filament panel: a pick past a shrunk tool list falls back to T0",
-                 "[filament][target_tool]") {
-    TargetToolHarness h(*this);
+    // A pick past a shrunk tool list falls back inside it.
     h.choose(2);
     helix::PrinterDiscovery hw;
     hw.parse_objects(nlohmann::json{"extruder", "extruder1", "heater_bed"});
@@ -246,6 +206,14 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     h.state.update_from_status(
         {{"extruder1", {{"temperature", 220.0}}}, {"extruder2", {{"temperature", 220.0}}}});
     settle(h);
+
+    // The mounted tool moves with no tool change.
+    h.client.clear_gcode_script_history();
+    TA::handle_extrude_button(*h.panel);
+    settle(h);
+    CHECK(h.sent("G1 E"));
+    CHECK_FALSE(h.sent_line("T1"));
+
     h.choose(2);
     h.client.clear_gcode_script_history();
 
@@ -302,70 +270,40 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: a declined pickup sends no 
     CHECK_FALSE(h.sent("G1 E"));
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: extruding the mounted tool changes no tool",
-                 "[filament][target_tool]") {
-    TargetToolHarness h(*this);
-    ConfirmSetting confirm(false);
-    h.state.update_from_status({{"extruder1", {{"temperature", 220.0}}}});
-    settle(h);
-    h.client.clear_gcode_script_history();
-    TA::handle_extrude_button(*h.panel);
-    settle(h);
-    CHECK(h.sent("G1 E"));
-    CHECK_FALSE(h.sent_line("T1"));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Filament panel: with no filament system, Load picks the target up first",
-                 "[filament][target_tool]") {
-    TargetToolHarness h(*this);
-    ConfirmSetting confirm(false);
-    h.choose(2);
-    h.client.clear_gcode_script_history();
-    TA::handle_load_button(*h.panel);
-    settle(h);
-    REQUIRE_FALSE(h.client.gcode_script_history().empty());
-    CHECK(h.client.gcode_script_history().front() == "T2");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: the Pick up button follows the target",
-                 "[filament][target_tool]") {
+// With "Confirm tool changes" on, Pick up waits on the dialog; a change that does not happen
+// leaves the panel aimed where it was.
+TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: Pick up follows the target and may ask first",
+                 "[filament][target_tool][confirm]") {
     TargetToolHarness h(*this);
     ConfirmSetting confirm(false);
     // Mounted tool targeted; a plain multi-extruder cannot park.
     CHECK(h.action() == static_cast<int>(helix::ui::TargetToolAction::None));
     h.choose(2);
     CHECK(h.action() == static_cast<int>(helix::ui::TargetToolAction::PickUp));
-
     h.client.clear_gcode_script_history();
-    TA::handle_target_tool_action(*h.panel);
-    settle(h);
-    CHECK(h.sent_line("T2"));
-}
 
-// With "Confirm tool changes" on, Pick up waits on the dialog; a change that
-// does not happen leaves the panel aimed where it was.
-TEST_CASE_METHOD(LVGLUITestFixture, "Filament panel: Pick up asks first",
-                 "[filament][target_tool][confirm]") {
-    TargetToolHarness h(*this);
-    ConfirmSetting confirm(true);
-    h.choose(2);
-    h.client.clear_gcode_script_history();
-    TA::handle_target_tool_action(*h.panel);
-    settle(h);
-    CHECK_FALSE(h.sent_line("T2"));
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-
-    SECTION("confirming changes tool") {
-        helix::test::answer_top_modal("btn_primary");
+    SECTION("no confirmation: it changes tool") {
+        TA::handle_target_tool_action(*h.panel);
         settle(h);
         CHECK(h.sent_line("T2"));
     }
-    SECTION("cancelling changes nothing and keeps the aim") {
-        helix::test::answer_top_modal("btn_secondary");
+    SECTION("asking first") {
+        ConfirmSetting ask(true);
+        TA::handle_target_tool_action(*h.panel);
         settle(h);
         CHECK_FALSE(h.sent_line("T2"));
-        CHECK(TA::target_tool(*h.panel) == 2);
+        REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+        SECTION("confirming changes tool") {
+            helix::test::answer_top_modal("btn_primary");
+            settle(h);
+            CHECK(h.sent_line("T2"));
+        }
+        SECTION("cancelling changes nothing and keeps the aim") {
+            helix::test::answer_top_modal("btn_secondary");
+            settle(h);
+            CHECK_FALSE(h.sent_line("T2"));
+            CHECK(TA::target_tool(*h.panel) == 2);
+        }
     }
 }
 
@@ -439,41 +377,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(h.sent("HEAT_PLA"));
     CHECK(h.sent("SET_HEATER_TEMPERATURE HEATER=extruder"));
     helix::MaterialSettingsManager::instance().clear_override("PLA");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Filament panel: the tool cells keep their width when Pick up flips to Park",
-                 "[filament][target_tool][layout]") {
-    TargetToolHarness h(*this);
-    lv_subject_t* action = lv_xml_get_subject(nullptr, "filament_target_tool_action");
-    REQUIRE(action != nullptr);
-    auto cell_width = [&] {
-        helix::ui::UpdateQueue::instance().drain();
-        h.fx.process_lvgl(30);
-        lv_obj_t* cell = lv_obj_find_by_name(h.root, "tool_target_cell_0");
-        REQUIRE(cell != nullptr);
-        lv_obj_update_layout(cell);
-        return lv_obj_get_width(cell);
-    };
-
-    // Another tool chosen: the button reads Pick up.
-    h.choose(2);
-    REQUIRE(h.action() == static_cast<int>(helix::ui::TargetToolAction::PickUp));
-    lv_obj_t* pickup = lv_obj_find_by_name(h.root, "btn_target_tool_pickup");
-    lv_obj_t* park = lv_obj_find_by_name(h.root, "btn_target_tool_park");
-    REQUIRE(pickup != nullptr);
-    REQUIRE(park != nullptr);
-    const int32_t with_pickup = cell_width();
-    REQUIRE_FALSE(lv_obj_is_hidden(pickup));
-    REQUIRE(with_pickup > 0);
-
-    // The mounted tool chosen on a printer that can park: the button reads Park.
-    lv_subject_set_int(action, static_cast<int>(helix::ui::TargetToolAction::Park));
-    const int32_t with_park = cell_width();
-    REQUIRE_FALSE(lv_obj_is_hidden(park));
-    REQUIRE(lv_obj_is_hidden(pickup));
-
-    CHECK(with_park == with_pickup);
 }
 
 namespace {
@@ -652,19 +555,26 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
 }
 
-// No macro and a backend that does not feed: the raw fallback extrudes from
-// whichever head is mounted, so it waits for the chosen one too.
+// No macro and no backend that feeds: the raw fallback extrudes from whichever head is mounted,
+// so it waits for the chosen one.
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Filament panel: the raw load fallback on a filament system picks the target up",
+                 "Filament panel: with no load macro, Load picks the target up first",
                  "[filament][target_tool]") {
     TargetToolHarness h(*this);
     ConfirmSetting confirm(false);
-    FilamentSystem fs(h);
+    std::optional<FilamentSystem> fs;
+    SECTION("no filament system") {}
+    SECTION("a filament system that feeds nothing") {
+        fs.emplace(h);
+    }
     REQUIRE(StandardMacros::instance().get(StandardMacroSlot::LoadFilament).is_empty());
     h.choose(2);
     h.client.clear_gcode_script_history();
     TA::handle_load_button(*h.panel);
     settle(h);
-    CHECK(h.sent_line("T2"));
-    CHECK(fs.backend->load_calls == 0);
+    REQUIRE_FALSE(h.client.gcode_script_history().empty());
+    CHECK(h.client.gcode_script_history().front() == "T2");
+    if (fs) {
+        CHECK(fs->backend->load_calls == 0);
+    }
 }

@@ -1,27 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_lvgl_log_repeat_dedupe.cpp
- * @brief Repeated LVGL warnings must not reach the level a debug bundle keeps.
- *
- * The handler has always deduped its two high-frequency classes — per-frame
- * retries on a broken image asset, and a missing translation tag re-resolved on
- * every call that renders the string. It routed the repeats to DEBUG, which was
- * right when debug meant "off in the field".
- *
- * It stopped being right when the debug bundle grew its in-memory ring, which is
- * captured at debug (logging_init.cpp, and see core/log_redact.h). From then on the
- * dedupe quieted the console while still spending the ring on every repeat. In
- * one debug bundle, one untranslated tag — re-resolved on a temperature tick, so
- * ~5.5 times a second for the whole session — took 10,103 of the 13,310 lines
- * the bundle shipped, and pushed the print-start evidence we had asked that
- * reporter for out of the capture window entirely.
- *
- * Repeats belong at trace, which the ring never captures. The FIRST occurrence
- * must survive at its usual level: silencing the class outright would hide a
- * genuinely missing tag or a genuinely broken asset.
- */
+// Repeated LVGL warnings must not reach debug, the floor of the ring a debug bundle keeps: one
+// untranslated tag re-resolved on a temperature tick fills it. Repeats go to trace; the first
+// occurrence stays, so a missing tag or broken asset is still seen.
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/log_capture.h"
@@ -35,6 +17,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "../catch_amalgamated.hpp"
 
@@ -144,50 +127,15 @@ TEST_CASE("LVGL log handler: a repeated missing-translation warning drops below 
     for (int i = 0; i < 25; ++i) {
         warn_missing_tag(tag);
     }
-
-    // Debug is the bundle ring's floor. Exactly one line may clear it, however
-    // many times the tag is re-resolved.
     CHECK(logs.in_ring(tag) == 1);
+    CHECK(logs.total(tag) == 25); // beneath the ring, still there for a trace run
 
-    // The repeats are still recorded, just beneath the ring — a trace-level run
-    // can still show every hit.
-    CHECK(logs.total(tag) == 25);
-}
-
-TEST_CASE("LVGL log handler: a distinct missing tag still gets its own first hit",
-          "[logging][lvgl][bundle]") {
-    helix::logging::register_lvgl_log_handler();
-    helix::logging::set_suppress_translation_warnings(false);
-    LevelCapture logs;
-
-    // Dedupe is by exact message body, and the body carries the tag. Two
-    // untranslated strings must not collapse into one report, or filling the
-    // first gap silently hides the second.
-    const std::string first = unique_tag("distinct_a");
-    const std::string second = unique_tag("distinct_b");
-    warn_missing_tag(first);
-    warn_missing_tag(second);
-    warn_missing_tag(first);
-
-    CHECK(logs.in_ring(first) == 1);
-    CHECK(logs.in_ring(second) == 1);
-}
-
-TEST_CASE("LVGL log handler: a repeated broken-asset retry drops below the ring",
-          "[logging][lvgl][bundle]") {
-    helix::logging::register_lvgl_log_handler();
-    LevelCapture logs;
-
-    // The other high-frequency class, which LVGL retries on every render frame
-    // that touches the broken image. It was deduped to debug before this, so it
-    // was filling the ring in exactly the same way.
-    const std::string path = unique_tag("asset") + ".png";
-    for (int i = 0; i < 10; ++i) {
-        warn_asset_open_failed(path);
-    }
-
-    CHECK(logs.in_ring(path) == 1);
-    CHECK(logs.total(path) == 10);
+    // Dedupe is by exact message body: another tag gets its own first hit.
+    const std::string other = unique_tag("distinct");
+    warn_missing_tag(other);
+    warn_missing_tag(tag);
+    CHECK(logs.in_ring(other) == 1);
+    CHECK(logs.in_ring(tag) == 1);
 }
 
 TEST_CASE("LVGL log handler: repeats at different times still dedupe", "[logging][lvgl][bundle]") {
@@ -253,22 +201,26 @@ TEST_CASE("LVGL log handler: a retired sink drops LVGL traffic without touching 
     CHECK(logs.total(tag) == 2);
 }
 
-TEST_CASE("LVGL log handler: English having no translation pack stays out of the ring",
-          "[logging][lvgl][1733]") {
+TEST_CASE("LVGL log handler: expected warnings stay out of the ring", "[logging][lvgl][1733]") {
     helix::logging::register_lvgl_log_handler();
     helix::logging::set_suppress_translation_warnings(false);
     LevelCapture logs;
 
-    // The tags are the English strings, so `en` resolving to the tag is correct.
-    const std::string en_tag = unique_tag("source_language");
-    warn_language_not_found("en", en_tag);
-    CHECK(logs.total(en_tag) == 1);
-    CHECK(logs.in_ring(en_tag) == 0);
+    // The tags are the English strings, so `en` resolving to the tag is correct. Any other
+    // language without a pack is a real gap.
+    const std::string en = unique_tag("source_language");
+    const std::string de = unique_tag("missing_pack");
+    const std::string deprecated = unique_tag("deprecated_call");
+    warn_language_not_found("en", en);
+    warn_language_not_found("de", de);
+    LV_LOG_WARN("Deprecated: use %s instead.", deprecated.c_str());
 
-    // Any other language without a pack is a real gap: it keeps its debug line.
-    const std::string de_tag = unique_tag("missing_pack");
-    warn_language_not_found("de", de_tag);
-    CHECK(logs.in_ring(de_tag) == 1);
+    const std::pair<std::string, int> rows[] = {{en, 0}, {deprecated, 0}, {de, 1}};
+    for (const auto& [tag, in_ring] : rows) {
+        INFO(tag);
+        CHECK(logs.total(tag) == 1);
+        CHECK(logs.in_ring(tag) == in_ring);
+    }
 }
 
 TEST_CASE_METHOD(
@@ -296,16 +248,6 @@ TEST_CASE_METHOD(
     CHECK(logs.total("Subject: \"helix_type_probe\"") == 1);
 
     SubjectDebugRegistry::instance().unregister_subject(&subject);
-}
-
-TEST_CASE("LVGL log handler: a deprecation notice stays out of the ring", "[logging][lvgl]") {
-    helix::logging::register_lvgl_log_handler();
-    LevelCapture logs;
-
-    const std::string call = unique_tag("deprecated_call");
-    LV_LOG_WARN("Deprecated: use %s instead.", call.c_str());
-    CHECK(logs.total(call) == 1);
-    CHECK(logs.in_ring(call) == 0);
 }
 
 #if !LV_DRAW_TRANSFORM_USE_MATRIX

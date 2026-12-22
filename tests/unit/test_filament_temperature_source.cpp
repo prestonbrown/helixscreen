@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * @file test_filament_temperature_source.cpp
- * @brief The firmware-published per-filament operation temperatures.
- *
- * Run with: ./build/bin/helix-tests "[snapmaker][filament-temps]"
- *
  * The fixtures below follow the U1's table files under the config root
  * (snapmaker/filament_para_*.json): one flat JSON object per nozzle config,
  * whose keys are spelled {vendor}_{main_type}_{sub_type}_{field}. The five
@@ -98,53 +93,25 @@ SlotInfo slot(const char* brand, const char* material, const char* sub_type) {
 
 } // namespace
 
-// parse_filament_temperatures()
-
-TEST_CASE("filament-temps parse: a table file yields its leaves", "[snapmaker][filament-temps]") {
+TEST_CASE("filament-temps parse: the two temperature keys of each material are leaves",
+          "[snapmaker][filament-temps]") {
     auto table = filament_temps::parse_filament_temperatures(kStandard04);
-
-    // Seven materials; version, the two flow ceilings and is_soft ride along
-    // in the same object and must not become leaves.
+    // version, the flow ceilings and is_soft ride in the same object and are not materials.
     REQUIRE(table.size() == 7);
-    CHECK(table.find(FilamentKey{"generic", "pla", "generic"}) != table.end());
-    CHECK(table.find(FilamentKey{"generic", "petg", "generic"}) != table.end());
-    CHECK(table.find(FilamentKey{"generic", "abs", "generic"}) != table.end());
-    CHECK(table.find(FilamentKey{"generic", "asa", "generic"}) != table.end());
-    CHECK(table.find(FilamentKey{"generic", "petg-cf", "generic"}) != table.end());
-    CHECK(table.find(FilamentKey{"generic", "tpu", "95a hf"}) != table.end());
-    CHECK(table.find(FilamentKey{"generic", "pa6-cf", "generic"}) != table.end());
-}
+    // Hyphenated main types and spaced sub types keep their spelling.
+    CHECK(table.at(FilamentKey{"generic", "pa6-cf", "generic"}).load_c.value() == 290);
+    CHECK(table.at(FilamentKey{"generic", "tpu", "95a hf"}).unload_c.value() == 250);
 
-TEST_CASE("filament-temps parse: hyphenated main types and spaced sub types round-trip",
-          "[snapmaker][filament-temps]") {
-    auto table = filament_temps::parse_filament_temperatures(kStandard04);
-
-    auto pa6 = table.find(FilamentKey{"generic", "pa6-cf", "generic"});
-    REQUIRE(pa6 != table.end());
-    CHECK(pa6->second.load_c.value() == 290);
-    CHECK(pa6->second.unload_c.value() == 290);
-
-    auto tpu = table.find(FilamentKey{"generic", "tpu", "95a hf"});
-    REQUIRE(tpu != table.end());
-    CHECK(tpu->second.load_c.value() == 250);
-    CHECK(tpu->second.unload_c.value() == 250);
-}
-
-TEST_CASE("filament-temps parse: only the two temperature suffixes are ours",
-          "[snapmaker][filament-temps]") {
-    auto table = filament_temps::parse_filament_temperatures(
+    // Other fields are skipped, and "generic_PLA" has no sub type to split out.
+    table = filament_temps::parse_filament_temperatures(
         R"({"generic_PLA_Silk_load_temp": 240, "Snapmaker_PLA_Basic_print_temp": 225,
             "generic_PLA_Silk_vol_speed": 42, "generic_PLA_Silk_is_soft": false,
             "generic_PLA_Silk_flow_k": 0.02, "generic_PLA_load_temp": 999,
             "process_print_accel": 5000})");
-    // print_temp / vol_speed / flow_k / process_* keys are skipped, and the
-    // two-part stem "generic_PLA" has no sub_type to split out, so it is
-    // skipped too rather than guessed into a leaf.
     REQUIRE(table.size() == 1);
-    auto it = table.find(FilamentKey{"generic", "pla", "silk"});
-    REQUIRE(it != table.end());
-    CHECK(it->second.load_c.value() == 240);
-    CHECK_FALSE(it->second.unload_c.has_value());
+    const auto& silk = table.at(FilamentKey{"generic", "pla", "silk"});
+    CHECK(silk.load_c.value() == 240);
+    CHECK_FALSE(silk.unload_c.has_value());
 }
 
 TEST_CASE("filament-temps parse: a zero temperature is an unset placeholder, not a target",
@@ -207,76 +174,42 @@ TEST_CASE("filament-temps merge: two table files yield the union", "[snapmaker][
     CHECK(pla->second.unload_c.value() == 250);
 }
 
-// lookup_filament_temperatures() — the firmware's four-key fallback chain
-
-TEST_CASE("filament-temps lookup: exact vendor/type/sub resolves directly",
-          "[snapmaker][filament-temps]") {
-    FilamentTempsFixture fixture;
-    fixture.store_captured_table();
-    auto t = filament_temps::lookup_filament_temperatures(slot("Generic", "TPU", "95A HF"));
-    REQUIRE(t.has_value());
-    CHECK(t->load_c.value() == 250);
-    CHECK(t->unload_c.value() == 250);
-}
-
-TEST_CASE("filament-temps lookup: a sub the table lacks falls back to sub generic",
-          "[snapmaker][filament-temps]") {
-    // The machine's own slots spell product-line names the table has no leaf
-    // for; vendor generic with sub generic still answers for a physically
-    // loaded spool.
-    FilamentTempsFixture fixture;
-    fixture.store_captured_table();
-    auto t = filament_temps::lookup_filament_temperatures(slot("Generic", "PETG", "SnapSpeed"));
-    REQUIRE(t.has_value());
-    CHECK(t->load_c.value() == 270);
-    CHECK(t->unload_c.value() == 270);
-}
-
-TEST_CASE("filament-temps lookup: an unknown vendor falls back to vendor generic with the sub",
-          "[snapmaker][filament-temps]") {
-    FilamentTempsFixture fixture;
-    fixture.store_captured_table();
-    // The table has no vendor "BrandX" and no tpu/generic leaf, so only the
-    // (generic, sub) rung can answer this one.
-    auto t = filament_temps::lookup_filament_temperatures(slot("BrandX", "TPU", "95A HF"));
-    REQUIRE(t.has_value());
-    CHECK(t->load_c.value() == 250);
-    CHECK(t->unload_c.value() == 250);
-}
-
-TEST_CASE("filament-temps lookup: the generic/sub rung fires before generic/generic",
-          "[snapmaker][filament-temps]") {
-    FilamentTempsFixture fixture;
-    auto table = filament_temps::parse_filament_temperatures(
-        R"({"generic_PLA_Silk_load_temp": 240, "generic_PLA_generic_load_temp": 220})");
-    REQUIRE(table.size() == 2);
-    filament_temps::store_filament_temperatures(table);
-
-    // (generic, silk) answers 240; rung 4 would answer 220, so this pins the
-    // firmware's order between the last two rungs.
-    auto t = filament_temps::lookup_filament_temperatures(slot("BrandX", "PLA", "Silk"));
-    REQUIRE(t.has_value());
-    CHECK(t->load_c.value() == 240);
-
-    // Nothing matches the sub, so the final (generic, generic) rung answers.
-    t = filament_temps::lookup_filament_temperatures(slot("BrandX", "PLA", "Junk"));
-    REQUIRE(t.has_value());
-    CHECK(t->load_c.value() == 220);
-}
-
-TEST_CASE("filament-temps lookup: a type the table does not carry is nullopt",
-          "[snapmaker][filament-temps]") {
-    FilamentTempsFixture fixture;
-    fixture.store_captured_table();
-    CHECK_FALSE(
-        filament_temps::lookup_filament_temperatures(slot("Generic", "NITINOL", "")).has_value());
-}
-
-TEST_CASE("filament-temps lookup: no published table answers nullopt",
+TEST_CASE("filament-temps lookup: the rungs from exact down to generic/generic",
           "[snapmaker][filament-temps]") {
     FilamentTempsFixture fixture;
     CHECK_FALSE(
         filament_temps::lookup_filament_temperatures(slot("Generic", "PETG", "")).has_value());
+
+    auto table = filament_temps::parse_filament_temperatures(kStandard04);
+    filament_temps::merge_filament_temperatures(
+        table, filament_temps::parse_filament_temperatures(
+                   R"({"generic_PLA_Silk_load_temp": 240, "generic_PLA_Silk_unload_temp": 240})"));
+    filament_temps::store_filament_temperatures(table);
+
+    const struct {
+        const char* brand;
+        const char* material;
+        const char* sub;
+        int load; // 0: no answer
+    } rows[] = {
+        {"Generic", "TPU", "95A HF", 250},
+        // Product-line names the table lacks fall back to sub generic.
+        {"Generic", "PETG", "SnapSpeed", 270},
+        // An unknown vendor takes vendor generic with the sub before sub generic.
+        {"BrandX", "TPU", "95A HF", 250},
+        {"BrandX", "PLA", "Silk", 240},
+        {"BrandX", "PLA", "Junk", 250},
+        {"Generic", "NITINOL", "", 0},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.brand, row.material, row.sub);
+        const auto t =
+            filament_temps::lookup_filament_temperatures(slot(row.brand, row.material, row.sub));
+        REQUIRE(t.has_value() == (row.load != 0));
+        if (t) {
+            CHECK(t->load_c.value() == row.load);
+        }
+    }
 }
 
 // Capability questions over PrinterDiscovery
@@ -335,39 +268,6 @@ struct CaptureFixture : FilamentTempsFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(CaptureFixture, "filament-temps capture: every table file merges in file order",
-                 "[snapmaker][filament-temps][capture]") {
-    transfers.set_config_files({
-        {"snapmaker/filament_para_standard_04.json", kStandard04},
-        {"snapmaker/filament_para_standard_02.json", kStandard02},
-        {"snapmaker/filament_para_standard_06.json", R"({"version": "1.0.0"})"},
-        {"snapmaker/filament_para_standard_08.json", R"({"version": "1.0.0"})"},
-        {"snapmaker/filament_para_high_flow_04.json", kHighFlow04},
-    });
-    filament_temps::capture_on_connect(transfers, u1_hardware());
-
-    CHECK(transfers.requests ==
-          std::vector<std::string>{"config:snapmaker/filament_para_standard_04.json",
-                                   "config:snapmaker/filament_para_standard_02.json",
-                                   "config:snapmaker/filament_para_standard_06.json",
-                                   "config:snapmaker/filament_para_standard_08.json",
-                                   "config:snapmaker/filament_para_high_flow_04.json"});
-
-    // The 0.4 file leads: its PLA load temp wins over the 0.2 file's 230.
-    auto pla = filament_temps::lookup_filament_temperatures(slot("Generic", "PLA", "generic"));
-    REQUIRE(pla.has_value());
-    CHECK(pla->load_c.value() == 250);
-    CHECK(pla->unload_c.value() == 250);
-    // Leaves only a later file carries still publish.
-    auto petg_hf = filament_temps::lookup_filament_temperatures(slot("Generic", "PETG-HF", "x"));
-    REQUIRE(petg_hf.has_value());
-    CHECK(petg_hf->load_c.value() == 260);
-    auto pla_hf = filament_temps::lookup_filament_temperatures(slot("Generic", "PLA", "HF"));
-    REQUIRE(pla_hf.has_value());
-    CHECK(pla_hf->load_c.value() == 240);
-    CHECK(pla_hf->unload_c.value() == 235);
-}
 
 TEST_CASE_METHOD(CaptureFixture,
                  "filament-temps capture: a missing or invalid file leaves the others published",
@@ -475,10 +375,16 @@ struct HeldCaptureFixture : FilamentTempsFixture {
 } // namespace
 
 TEST_CASE_METHOD(HeldCaptureFixture,
-                 "filament-temps capture: replies out of order still merge in file order",
+                 "filament-temps capture: every table file merges in file order",
                  "[snapmaker][filament-temps][capture]") {
     filament_temps::capture_on_connect(transfers, u1_hardware());
+    const char* const order[] = {"standard_04", "standard_02", "standard_06", "standard_08",
+                                 "high_flow_04"};
     REQUIRE(transfers.held.size() == 5);
+    for (size_t i = 0; i < 5; ++i) {
+        CHECK(transfers.held[i].path ==
+              std::string("snapmaker/filament_para_") + order[i] + ".json");
+    }
     // Nothing publishes until the last reply settles.
     CHECK_FALSE(filament_temps::lookup_filament_temperatures(slot("Generic", "PLA", "generic"))
                     .has_value());
@@ -486,12 +392,18 @@ TEST_CASE_METHOD(HeldCaptureFixture,
     transfers.answer_in_reverse(files);
 
     // standard_04 answers last but still leads: its PLA 250 beats standard_02's 230.
-    auto pla = filament_temps::lookup_filament_temperatures(slot("Generic", "PLA", "generic"));
-    REQUIRE(pla.has_value());
-    CHECK(pla->load_c.value() == 250);
-    auto pla_hf = filament_temps::lookup_filament_temperatures(slot("Generic", "PLA", "HF"));
-    REQUIRE(pla_hf.has_value());
-    CHECK(pla_hf->load_c.value() == 240);
+    const struct {
+        const char* material;
+        const char* sub;
+        int load;
+    } rows[] = {{"PLA", "generic", 250}, {"PETG-HF", "x", 260}, {"PLA", "HF", 240}};
+    for (const auto& row : rows) {
+        CAPTURE(row.material, row.sub);
+        auto t =
+            filament_temps::lookup_filament_temperatures(slot("Generic", row.material, row.sub));
+        REQUIRE(t.has_value());
+        CHECK(t->load_c.value() == row.load);
+    }
 }
 
 TEST_CASE_METHOD(
@@ -565,61 +477,29 @@ class ScriptRecordingClient : public helix::testing::MockClientSubclass {
 
 } // namespace
 
-TEST_CASE("filament-temps capture: discovering a U1 sends nothing to its console",
-          "[snapmaker][filament-temps][capture]") {
-    LVGLTestFixture fixture;
-    // The mock toolchanger advertises the U1's filament_parameters object.
-    helix::ScopedEnv ams("HELIX_MOCK_AMS", "toolchanger");
-
-    helix::testing::ShutdownFirst<ScriptRecordingClient> client(
-        MoonrakerClientMock::PrinterType::VORON_24);
-    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
-    REQUIRE(client.discover_real());
-
-    REQUIRE(filament_temps::firmware_publishes_filament_temperatures(client.hardware()));
-    for (const std::string& script : client.scripts) {
-        CHECK(script.find("FILAMENT_PARA") == std::string::npos);
-    }
-}
-
-// Wiring into build_active_material (three-tier precedence, #961)
-
 TEST_CASE_METHOD(FilamentTempsFixture,
-                 "active material: firmware temps ride along without touching the print range",
+                 "active material: firmware temps ride beside the print range and the override",
                  "[snapmaker][filament-temps][active_material]") {
+    CHECK_FALSE(
+        build_active_material(slot("Generic", "PETG", "SnapSpeed")).firmware_temps.has_value());
+
     store_captured_table();
     auto m = build_active_material(slot("Generic", "PETG", "SnapSpeed"));
-
     REQUIRE(m.firmware_temps.has_value());
     CHECK(m.firmware_temps->load_c.value() == 270);
     CHECK(m.firmware_temps->unload_c.value() == 270);
-    // Load/unload are OPERATION temperatures; the DB's print range for PETG
-    // stands untouched beside them.
+    // Load and unload are operation temperatures; the print range stands.
     CHECK(m.material_info.nozzle_min == 230);
     CHECK(m.material_info.nozzle_max == 260);
-}
 
-TEST_CASE_METHOD(FilamentTempsFixture,
-                 "active material: a user override still wins with the firmware table present",
-                 "[snapmaker][filament-temps][active_material]") {
     filament::MaterialOverride ovr;
     ovr.nozzle_min = 215;
     MaterialSettingsManager::instance().set_override("PETG", ovr);
-
-    store_captured_table();
-    auto m = build_active_material(slot("Generic", "PETG", "SnapSpeed"));
-
-    CHECK(m.material_info.nozzle_min == 215); // tier 1: the user's overlay
-    CHECK(m.material_info.nozzle_max == 260); // tier 3: DB (no preset, no override)
-    REQUIRE(m.firmware_temps.has_value());    // tier 2 data, its own fields
+    m = build_active_material(slot("Generic", "PETG", "SnapSpeed"));
+    CHECK(m.material_info.nozzle_min == 215);
+    CHECK(m.material_info.nozzle_max == 260);
+    REQUIRE(m.firmware_temps.has_value());
     CHECK(m.firmware_temps->load_c.value() == 270);
-}
-
-TEST_CASE_METHOD(FilamentTempsFixture,
-                 "active material: no table published leaves firmware_temps unset",
-                 "[snapmaker][filament-temps][active_material]") {
-    auto m = build_active_material(slot("Generic", "PETG", "SnapSpeed"));
-    CHECK_FALSE(m.firmware_temps.has_value());
 }
 
 // The one consumer: load preheat

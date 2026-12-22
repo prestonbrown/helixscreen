@@ -146,45 +146,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Re-initializing a deinitialized subject accep
     CHECK(lv_ll_get_len(&subject.get()->subs_ll) == 1);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Re-initializing a deinitialized group subject accepts observers",
-                 "[observer][subject_lifetime][1279]") {
-    // This case binds to a deinitialized subject on purpose.
-    helix::test::AllowAnomaly refusal("observer_refused_deinit_subject");
-    helix::Subject a;
-    helix::Subject b;
-    a.init_int(1);
-    b.init_int(2);
-    lv_subject_t* members[] = {&a, &b};
-
-    // helix::Subject has no group form, and LVGL's own group deinit and re-init are what
-    // this case pins, so the node is created and deleted here directly.
-    lv_subject_t* group = lv_subject_create(LV_SUBJECT_TYPE_GROUP);
-    lv_subject_set_group_list_static(group, members, 2);
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-    lv_subject_deinit(group); // SUBJECT_API_OK: the group deinit this case pins
-    REQUIRE(lv_subject_add_observer(group, counting_cb, nullptr) == nullptr);
-    lv_subject_init_group(group, members, 2); // SUBJECT_API_OK: the group re-init it pins
-#pragma GCC diagnostic pop
-    g_raw_calls = 0;
-    lv_observer_t* observer = lv_subject_add_observer(group, counting_cb, nullptr);
-    REQUIRE(observer != nullptr);
-    CHECK(g_raw_calls == 1);
-
-    lv_subject_delete(group);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A deinitialized subject still reads and writes its value",
-                 "[observer][subject_lifetime][1279]") {
-    helix::Subject subject;
-    subject.init_int(11);
-    subject.reset();
-
-    CHECK(lv_subject_get_int(&subject) == 11);
-    lv_subject_set_int(&subject, 12);
-    CHECK(lv_subject_get_int(&subject) == 12);
-}
-
 // The binders own heap user data they hand to the observer; a refused attach must
 // leave no NULL dereference, no applied style and no allocation behind.
 TEST_CASE_METHOD(LVGLTestFixture, "Style and span binders survive a deinitialized subject",

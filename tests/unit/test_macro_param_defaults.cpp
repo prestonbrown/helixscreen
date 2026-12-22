@@ -1,18 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_macro_param_defaults.cpp
- * @brief Per-printer saved macro parameter defaults: the store behind "Default
- *        Parameters" and the "Ask for parameters" toggle.
- *
- * Run with: ./build/bin/helix-tests "[macro][defaults]"
- *
- * Records live under the active printer's settings subtree, keyed by the
- * macro's lowercase name, so two printers never see each other's values. An
- * empty value string means "use the macro's own default" and is never stored;
- * a record that holds nothing and still asks is indistinguishable from no
- * record and is removed.
- */
+// The store of a macro's saved default parameters and its "Ask for parameters" toggle. Records sit
+// under the active printer's settings, keyed by the macro's lowercase name. An empty value means
+// "use the macro's own default" and is never stored.
 
 #include "../helix_test_fixture.h"
 #include "config.h"
@@ -45,14 +35,6 @@ void seed_store_json(const json& shape) {
 
 } // namespace
 
-TEST_CASE_METHOD(HelixTestFixture, "a missing record reads as empty and asking",
-                 "[macro][defaults]") {
-    helix::Config::get_instance()->reset_to_defaults();
-    auto record = MacroParamDefaults::instance().get("CLEAN_NOZZLE");
-    CHECK(record.values.empty());
-    CHECK(record.ask_for_params);
-}
-
 TEST_CASE_METHOD(HelixTestFixture, "records round-trip, keyed case-insensitively",
                  "[macro][defaults]") {
     helix::Config::get_instance()->reset_to_defaults();
@@ -68,107 +50,68 @@ TEST_CASE_METHOD(HelixTestFixture, "records round-trip, keyed case-insensitively
     CHECK_FALSE(back.ask_for_params);
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "empty value strings are not stored", "[macro][defaults]") {
-    helix::Config::get_instance()->reset_to_defaults();
-
-    MacroParamDefaultRecord record;
-    record.values = {{"TEMP", "210"}, {"SPEED", ""}};
-    MacroParamDefaults::instance().set("CLEAN_NOZZLE", record);
-
-    auto back = MacroParamDefaults::instance().get("CLEAN_NOZZLE");
-    CHECK(back.values == Values({{"TEMP", "210"}}));
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "a record with no values that still asks is removed",
+TEST_CASE_METHOD(HelixTestFixture, "what a saved record reads back, and clear removes only it",
                  "[macro][defaults]") {
     helix::Config::get_instance()->reset_to_defaults();
+    auto& store = MacroParamDefaults::instance();
 
-    MacroParamDefaultRecord record; // no values, ask true: the default record
-    MacroParamDefaults::instance().set("CLEAN_NOZZLE", record);
-    CHECK(MacroParamDefaults::instance().get("CLEAN_NOZZLE").values.empty());
-    CHECK(MacroParamDefaults::instance().get("CLEAN_NOZZLE").ask_for_params);
-
-    // Saving every field back to empty restores the same shape: no record.
-    MacroParamDefaultRecord had_values;
-    had_values.values = {{"TEMP", "210"}};
-    MacroParamDefaults::instance().set("CLEAN_NOZZLE", had_values);
-    REQUIRE_FALSE(MacroParamDefaults::instance().get("CLEAN_NOZZLE").values.empty());
-
-    had_values.values.clear(); // user cleared the only field
-    MacroParamDefaults::instance().set("CLEAN_NOZZLE", had_values);
-    CHECK(MacroParamDefaults::instance().get("CLEAN_NOZZLE").values.empty());
-    CHECK(MacroParamDefaults::instance().get("CLEAN_NOZZLE").ask_for_params);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "an ask-off record with no values persists",
-                 "[macro][defaults]") {
-    helix::Config::get_instance()->reset_to_defaults();
-
-    MacroParamDefaultRecord record; // "never ask, everything at its own default"
-    record.ask_for_params = false;
-    MacroParamDefaults::instance().set("PURGE", record);
-
-    auto back = MacroParamDefaults::instance().get("purge");
-    CHECK(back.values.empty());
-    CHECK_FALSE(back.ask_for_params);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "clear removes one record and nothing else",
-                 "[macro][defaults]") {
-    helix::Config::get_instance()->reset_to_defaults();
-
-    MacroParamDefaultRecord record;
-    record.values = {{"TEMP", "210"}};
-    MacroParamDefaults::instance().set("CLEAN_NOZZLE", record);
-    MacroParamDefaults::instance().set("PURGE", record);
-
-    MacroParamDefaults::instance().clear("clean_nozzle");
-    CHECK(MacroParamDefaults::instance().get("CLEAN_NOZZLE").values.empty());
-    CHECK_FALSE(MacroParamDefaults::instance().get("PURGE").values.empty());
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "a malformed record table reads as absent, then overwrites",
-                 "[macro][defaults]") {
-    helix::Config::get_instance()->reset_to_defaults();
-
-    for (const json& shape : {json::array({"clean_nozzle"}), json("oops")}) {
-        seed_store_json(shape);
-        auto record = MacroParamDefaults::instance().get("CLEAN_NOZZLE");
-        CHECK(record.values.empty());
-        CHECK(record.ask_for_params);
-
-        // Saving over the malformed table replaces it wholesale.
-        MacroParamDefaultRecord saved;
-        saved.values = {{"TEMP", "210"}};
-        MacroParamDefaults::instance().set("CLEAN_NOZZLE", saved);
-        auto back = MacroParamDefaults::instance().get("CLEAN_NOZZLE");
-        CHECK(back.values == Values({{"TEMP", "210"}}));
-        CHECK(back.ask_for_params);
+    struct Row {
+        const char* macro;
+        Values first; // saved before, then replaced
+        Values saved;
+        bool ask;
+        Values read;
+    };
+    const Row rows[] = {
+        {"EMPTY_STRING", {}, {{"TEMP", "210"}, {"SPEED", ""}}, true, {{"TEMP", "210"}}},
+        {"CLEARED", {{"TEMP", "210"}}, {}, true, {}}, // the record is removed
+        {"NEVER_ASK", {}, {}, false, {}},             // everything at its own default persists
+    };
+    for (const auto& row : rows) {
+        INFO(row.macro);
+        if (!row.first.empty()) {
+            store.set(row.macro, {row.first, true});
+        }
+        store.set(row.macro, {row.saved, row.ask});
+        const auto back = store.get(row.macro);
+        CHECK(back.values == row.read);
+        CHECK(back.ask_for_params == row.ask);
     }
+
+    store.clear("empty_string");
+    CHECK(store.get("EMPTY_STRING").values.empty());
+    CHECK_FALSE(store.get("NEVER_ASK").ask_for_params);
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "malformed record fields read as their defaults",
+TEST_CASE_METHOD(HelixTestFixture, "damaged records read as defaults, and can be saved over",
                  "[macro][defaults]") {
     helix::Config::get_instance()->reset_to_defaults();
 
-    SECTION("ask spelled as a string keeps asking") {
-        seed_store_json(
-            json({{"clean_nozzle", {{"values", {{"TEMP", "210"}}}, {"ask", "false"}}}}));
-        auto record = MacroParamDefaults::instance().get("CLEAN_NOZZLE");
-        CHECK(record.values == Values({{"TEMP", "210"}}));
-        CHECK(record.ask_for_params);
-    }
-    SECTION("values that is not an object reads as no values") {
-        seed_store_json(json({{"clean_nozzle", {{"values", json::array({1})}, {"ask", false}}}}));
-        auto record = MacroParamDefaults::instance().get("CLEAN_NOZZLE");
-        CHECK(record.values.empty());
-        CHECK_FALSE(record.ask_for_params);
-    }
-    SECTION("a record that is not an object reads as absent") {
-        seed_store_json(json({{"clean_nozzle", "run it"}}));
-        auto record = MacroParamDefaults::instance().get("CLEAN_NOZZLE");
-        CHECK(record.values.empty());
-        CHECK(record.ask_for_params);
+    struct Row {
+        json shape;
+        Values values;
+        bool ask;
+    };
+    const Row rows[] = {
+        {json::array({"clean_nozzle"}), {}, true},
+        {json("oops"), {}, true},
+        {json({{"clean_nozzle", "run it"}}), {}, true},
+        {json({{"clean_nozzle", {{"values", {{"TEMP", "210"}}}, {"ask", "false"}}}}),
+         {{"TEMP", "210"}},
+         true},
+        {json({{"clean_nozzle", {{"values", json::array({1})}, {"ask", false}}}}), {}, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.shape.dump());
+        seed_store_json(row.shape);
+        const auto record = MacroParamDefaults::instance().get("CLEAN_NOZZLE");
+        CHECK(record.values == row.values);
+        CHECK(record.ask_for_params == row.ask);
+
+        // Saving over the damage replaces it.
+        MacroParamDefaults::instance().set("CLEAN_NOZZLE", {{{"TEMP", "180"}}, true});
+        CHECK(MacroParamDefaults::instance().get("CLEAN_NOZZLE").values ==
+              Values({{"TEMP", "180"}}));
     }
 }
 

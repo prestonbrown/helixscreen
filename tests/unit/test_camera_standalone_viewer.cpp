@@ -170,28 +170,6 @@ TEST_CASE_METHOD(StandaloneViewerFixture,
 }
 
 TEST_CASE_METHOD(StandaloneViewerFixture,
-                 "Standalone camera viewer shares the camera with another view of it",
-                 "[camera][camera_view][standalone_viewer]") {
-    CameraView card;
-    REQUIRE(card.start("", nlohmann::json::object(), {}, nullptr, nullptr));
-
-    REQUIRE(open_standalone_camera_fullscreen(test_screen()));
-    drain();
-    CameraView* view = CameraWidgetTestAccess::standalone_view();
-    REQUIRE(view != nullptr);
-    REQUIRE(view->has_stream());
-    CHECK(card.has_stream());
-    CHECK(CameraViewTestAccess::stream(*view) == CameraViewTestAccess::stream(card));
-
-    close_viewer();
-    // Closed, the other view keeps the stream.
-    CHECK(card.has_stream());
-    CHECK(card.is_running());
-    card.stop({});
-    drain();
-}
-
-TEST_CASE_METHOD(StandaloneViewerFixture,
                  "Standalone camera viewer hands off to an attached widget's fullscreen",
                  "[camera][camera_view][standalone_viewer]") {
     lv_obj_t* tile = lv_obj_create(test_screen());

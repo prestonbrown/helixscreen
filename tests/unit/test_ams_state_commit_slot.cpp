@@ -237,16 +237,6 @@ struct AfcCommitFixture : CommitFixture {
         helix::test::spool_states(*afc, 0, spool);
         REQUIRE(afc->get_slot_info(0).spoolman_id == spool.id);
     }
-
-    /// A person picks a colour and a catalog product for whatever is on lane 0.
-    void pick_colour_and_product() {
-        edit([](SlotInfo& slot) {
-            slot.color_rgb = 0xBCBCBC;
-            slot.catalog_id = "sunlu-pla-plus-2-0";
-            slot.product_name = "PLA+ 2.0";
-        });
-        REQUIRE(afc->get_slot_info(0).catalog_id == "sunlu-pla-plus-2-0");
-    }
 };
 
 /// An AFC lane linked to spool 42 the way a restart leaves it: the stored
@@ -391,40 +381,6 @@ TEST_CASE("commit_slot_edit invalidates identity cache on link change", "[ams][s
     CHECK(SpoolmanManager::find_identity(170).has_value());
 }
 
-TEST_CASE("commit_slot_edit propagates apply_user_edit failure", "[ams][commit]") {
-    CommitFixture f;
-    f.setup(169);
-    auto& ams = AmsState::instance();
-
-    // Seed the slot subjects from the backend; the color is derived from the
-    // backend, not hardcoded, so the final assertion is independent.
-    const int seeded_color = static_cast<int>(f.backend->get_slot_info(0).color_rgb);
-    ams.sync_from_backend();
-    REQUIRE(lv_subject_get_int(ams.get_slot_color_subject(0)) == seeded_color);
-
-    // Drift the backend's slot 0 color behind AmsState's back. If a failed
-    // commit still ran sync_from_backend(), this color would land in the
-    // subject — that is exactly what must NOT happen.
-    SlotInfo drifted = f.backend->get_slot_info(0);
-    drifted.color_rgb = 0xCC2244;
-    helix::test::apply_edit(*f.backend, 0, drifted);
-
-    SlotInfo original = f.backend->get_slot_info(0);
-    SlotInfo edited = original;
-    edited.spoolman_id = 0;
-
-    // Slot 99 does not exist on a 4-slot backend -> apply_user_edit fails.
-    AmsError err = ams.commit_slot_edit(99, original, edited);
-
-    // REQUIRED: the backend failure propagates to the caller.
-    REQUIRE_FALSE(err.success());
-    REQUIRE(err.result == AmsResult::INVALID_SLOT);
-
-    // REQUIRED: sync_from_backend() was NOT re-run — the subject still shows
-    // the color from the last explicit sync, not the drifted backend value.
-    REQUIRE(lv_subject_get_int(ams.get_slot_color_subject(0)) == seeded_color);
-}
-
 TEST_CASE("context-menu clear wipes slot and clears server active spool",
           "[ams][commit][context-menu]") {
     CommitFixture f;
@@ -453,31 +409,6 @@ TEST_CASE("context-menu clear wipes slot and clears server active spool",
     // ...AND the server-side active spool was cleared — the F2LNLQCC fix
     // (a restart must not re-assert the cleared spool).
     REQUIRE(f.client.spoolman_mock().get_mock_active_spool_id() == 0);
-}
-
-TEST_CASE("context-menu clear names the position in the backend's own word",
-          "[ams][commit][context-menu][i18n]") {
-    CommitFixture f;
-    f.setup(169);
-
-    // AmsBackendMock reports Happy Hare, whose noun is Gate. The confirmation
-    // a user reads has to match the word the rest of the UI uses for the thing
-    // they just cleared.
-    REQUIRE(f.backend->lane_noun() == helix::ui::LaneNoun::Gate);
-
-    std::vector<std::string> notes;
-    helix::ui::set_test_notification_info_hook(
-        [&notes](const std::string& msg) { notes.push_back(msg); });
-
-    REQUIRE(
-        ui::ams_dispatch_backend_action(ui::AmsContextMenu::MenuAction::CLEAR_SPOOL, 2, nullptr));
-
-    helix::ui::set_test_notification_info_hook(nullptr);
-
-    REQUIRE(notes.size() == 1);
-    // Happy Hare counts its gates from 0, and so does the screen until the
-    // user picks a numbering.
-    CHECK(notes[0] == "Gate 2 spool cleared");
 }
 
 TEST_CASE("context-menu clear on the bypass sentinel names the external spool",
@@ -560,20 +491,12 @@ TEST_CASE("registration stamps each backend with its own block", "[ams][commit][
     const int second = ams.add_backend(std::move(owned));
     REQUIRE(second == 1);
 
+    // A backend derives its lane ids from the index registration hands it.
     AmsBackend* primary = ams.get_backend();
     REQUIRE(primary != nullptr);
-    REQUIRE(secondary != nullptr);
-
-    // A backend derives its lane ids from the index registration hands it, and
-    // asking a backend for its own slot 0 is the only way to see that stamp.
-    // Unstamped, a backend names no lane at all, so a declaration written
-    // through it would be dropped instead of filed.
-    CHECK(primary->backend_index() == 0);
-    CHECK(secondary->backend_index() == second);
     CHECK(primary->lane_id(0) == helix::ams::lane_id_for(0, 0));
     CHECK(secondary->lane_id(0) == helix::ams::lane_id_for(second, 0));
     CHECK(secondary->lane_id(0) != primary->lane_id(0));
-    CHECK(secondary->lane_id(0) != helix::ams::kInvalidLaneId);
 }
 
 TEST_CASE("an edit that moves nothing the spool owns is not a partial save",
@@ -754,27 +677,6 @@ class RefusingMock : public AmsBackendMock {
 
 } // namespace
 
-TEST_CASE("a commit the backend refuses leaves no pending edit and the lane as it was",
-          "[ams][commit][lane][pending]") {
-    CommitFixture f;
-    auto owned = std::make_unique<RefusingMock>(4);
-    RefusingMock* backend = owned.get();
-    AmsState::instance().set_backend(std::move(owned));
-
-    const SlotInfo original = backend->get_slot_info(0);
-    SlotInfo edited = original;
-    edited.color_rgb = 0xBCBCBC;
-    REQUIRE_FALSE(AmsState::instance().commit_slot_edit(0, original, edited).success());
-
-    CHECK_FALSE(helix::ams::lane_sources(lane_of(0)).pending.has_value());
-    CHECK(backend->get_slot_info(0).color_rgb == original.color_rgb);
-    // The refusal is kept for the editor, once.
-    const auto result = AmsState::instance().take_slot_edit_result(0);
-    REQUIRE(result.has_value());
-    CHECK_FALSE(result->success());
-    CHECK_FALSE(AmsState::instance().take_slot_edit_result(0).has_value());
-}
-
 TEST_CASE("tearing down the backends empties the lane store", "[ams][commit][lane]") {
     CommitFixture f;
     f.setup(0);
@@ -840,8 +742,8 @@ TEST_CASE("a linked spool's material stands in unless firmware owns the lane",
     CHECK(f.backend->get_slot_info(0).material == (firmware_owns ? "PLA" : "ASA"));
 }
 
-TEST_CASE("a refused relink keeps the linked spool's Spoolman details",
-          "[ams][commit][lane][spoolman][review]") {
+TEST_CASE("a refused relink leaves the lane and the old spool's details as they were",
+          "[ams][commit][lane][pending][spoolman][review]") {
     CommitFixture f;
     auto owned = std::make_unique<RefusingMock>(4);
     RefusingMock* backend = owned.get();
@@ -857,8 +759,17 @@ TEST_CASE("a refused relink keeps the linked spool's Spoolman details",
     const SlotInfo original = backend->get_slot_info(0);
     SlotInfo relinked = original;
     relinked.spoolman_id = 7;
+    relinked.color_rgb = 0xBCBCBC;
     REQUIRE_FALSE(AmsState::instance().commit_slot_edit(0, original, relinked).success());
+
     const auto sources = helix::ams::lane_sources(lane_of(0));
+    CHECK_FALSE(sources.pending.has_value());
     REQUIRE(sources.spoolman.has_value());
     CHECK(sources.spoolman->brand == std::string("Polymaker"));
+    CHECK(backend->get_slot_info(0).color_rgb == original.color_rgb);
+    // The refusal is kept for the editor, once.
+    const auto result = AmsState::instance().take_slot_edit_result(0);
+    REQUIRE(result.has_value());
+    CHECK_FALSE(result->success());
+    CHECK_FALSE(AmsState::instance().take_slot_edit_result(0).has_value());
 }

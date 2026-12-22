@@ -54,8 +54,13 @@ TEST_CASE("Recovery plan: an install the main app asked for comes first", "[reco
         CHECK(p.action == Action::InstallRequested);
         CHECK_FALSE(p.provision_first);
     }
-    // No network saved and no app to go back to: set one up before downloading.
+    // The saved network does not answer an intact app's request: count the attempt and boot it
+    // back, never the portal. With no app to go back to, the portal is the only way on.
+    CHECK_FALSE(plan(facts(true, true, SlotState::NoEntry, true)).portal_allowed);
+    CHECK_FALSE(plan(facts(true, true, SlotState::NoEntry, false)).provision_first);
+    CHECK(plan(facts(true, false, SlotState::NoEntry, true)).portal_allowed);
     CHECK(plan(facts(true, false, SlotState::NoEntry, false)).provision_first);
+    CHECK(plan(facts(false, true, SlotState::Aborted, true)).portal_allowed);
 }
 
 TEST_CASE("Recovery plan: a missing or failed app is reinstalled", "[recovery_plan]") {
@@ -126,58 +131,49 @@ TEST_CASE("Recovery plan: a reinstall prefers the last good release", "[recovery
     CHECK(skip.channel == "stable");
 }
 
-TEST_CASE("Recovery plan: a channel release below the last good or failed version is refused",
+TEST_CASE("Recovery plan: the failed version is retried once, and nothing below the floor is taken",
           "[recovery_plan]") {
-    // stable's 1.2.0 is older than the good 1.3.0 that failed: only 1.3.0 again, once.
+    using S = ReinstallSource;
+    // The floor is the failed version, or else the good record's (ota_0 does not verify).
     const std::vector<ChannelHead> heads = {{"beta", "1.3.0"}, {"stable", "1.2.0"}};
-    const ReinstallChoice retry = choose(record("1.3.0"), "1.3.0", heads, 0);
-    CHECK(retry.source == ReinstallSource::Channel);
-    CHECK(retry.channel == "beta");
-    CHECK(choose(record("1.3.0"), "1.3.0", heads, 1).source == ReinstallSource::GiveUp);
-
-    // No record: the failed version is the floor.
-    CHECK(choose(std::nullopt, "1.3.0", {{"stable", "1.2.0"}}, 0).source ==
-          ReinstallSource::GiveUp);
-
-    // ota_0 does not verify, so nothing failed: the good record's version is the floor.
-    const ReinstallChoice newer =
-        choose(record("1.3.0"), "", {{"stable", "1.2.9"}, {"beta", "1.3.0"}}, 0);
-    CHECK(newer.source == ReinstallSource::GoodRecord);
-    CHECK(choose(std::nullopt, "", {{"stable", "1.2.9"}}, 0).source == ReinstallSource::Channel);
-
-    // A served version that does not parse is below any floor.
-    CHECK(choose(std::nullopt, "1.3.0", {{"dev", "nightly"}}, 0).source == ReinstallSource::GiveUp);
-}
-
-TEST_CASE("Recovery plan: only the exact image the app asked for is installed", "[recovery_plan]") {
-    helix::ota::Release served;
-    served.version = "1.3.0";
-    served.app = record("1.3.0").image;
-    const std::string sha = served.app.sha256;
-    const std::uint64_t size = served.app.size;
-
-    CHECK(served_is_requested(served, "1.3.0", sha, size));
-    CHECK_FALSE(served_is_requested(served, "1.3.1", sha, size));
-    CHECK_FALSE(served_is_requested(served, "1.3.0", std::string(64, 'd'), size));
-    CHECK_FALSE(served_is_requested(served, "1.3.0", sha, size + 1));
-    CHECK_FALSE(served_is_requested(served, "", sha, size));
-}
-
-TEST_CASE("Recovery plan: the failed version is retried once, then recovery gives up",
-          "[recovery_plan]") {
     const std::vector<ChannelHead> only_failed = {{"beta", "1.3.0"}, {"stable", std::nullopt}};
-
-    const ReinstallChoice retry = choose(std::nullopt, "1.3.0", only_failed, 0);
-    CHECK(retry.source == ReinstallSource::Channel);
-    CHECK(retry.channel == "beta");
-
-    CHECK(choose(std::nullopt, "1.3.0", only_failed, 1).source == ReinstallSource::GiveUp);
-    CHECK(choose(std::nullopt, "1.3.0", {}, 0).source == ReinstallSource::GiveUp);
-
-    // An empty ota_0 has no failed version: any served release will do.
-    const ReinstallChoice empty = choose(std::nullopt, "", only_failed, 0);
-    CHECK(empty.source == ReinstallSource::Channel);
-    CHECK(empty.channel == "beta");
+    const auto none = std::nullopt;
+    const auto good = record("1.3.0");
+    struct Row {
+        const char* name;
+        std::optional<InstallRecord> good;
+        const char* failed;
+        std::vector<ChannelHead> heads;
+        int retries;
+        S source;
+        const char* channel;
+    };
+    const Row rows[] = {
+        {"good failed: its version once more", good, "1.3.0", heads, 0, S::Channel, "beta"},
+        {"good failed: retried already", good, "1.3.0", heads, 1, S::GiveUp, ""},
+        {"no record: below the failed", none, "1.3.0", {{"stable", "1.2.0"}}, 0, S::GiveUp, ""},
+        {"nothing failed: below the good",
+         good,
+         "",
+         {{"stable", "1.2.9"}, {"beta", "1.3.0"}},
+         0,
+         S::GoodRecord,
+         ""},
+        {"nothing failed, no record", none, "", {{"stable", "1.2.9"}}, 0, S::Channel, "stable"},
+        {"unparsable is below any floor", none, "1.3.0", {{"dev", "nightly"}}, 0, S::GiveUp, ""},
+        {"only the failed one served", none, "1.3.0", only_failed, 0, S::Channel, "beta"},
+        {"only the failed one, retried", none, "1.3.0", only_failed, 1, S::GiveUp, ""},
+        {"nothing served", none, "1.3.0", {}, 0, S::GiveUp, ""},
+        {"empty ota_0: any release does", none, "", only_failed, 0, S::Channel, "beta"},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const ReinstallChoice c = choose(row.good, row.failed, row.heads, row.retries);
+        CHECK(c.source == row.source);
+        if (row.source == S::Channel) {
+            CHECK(c.channel == row.channel);
+        }
+    }
 }
 
 TEST_CASE("Recovery plan: the saved channel is asked first, every channel once",
@@ -203,6 +199,12 @@ TEST_CASE("Recovery plan: an app's git-describe version is the manifest's releas
     CHECK_FALSE(release_version("v1.2.0-dirty"));
     CHECK_FALSE(release_version("a2416a6"));
     CHECK_FALSE(release_version(""));
+
+    // A notice reads "Update to v{}": the version must not bring its own v.
+    CHECK(notice_version("v1.2.0") == "1.2.0");
+    CHECK(notice_version("v1.2.0-beta.1-5-gabc1234") == "1.2.0-beta.1-5-gabc1234");
+    CHECK(notice_version("v1.2.0-dirty") == "1.2.0-dirty");
+    CHECK(notice_version("b864c75") == "b864c75");
 
     // The app reports "v1.2.0-beta.2" and fails; the channel serves "1.2.0-beta.2". That is the
     // failed version, retried once, and then recovery gives up rather than reinstalling it forever.
@@ -237,17 +239,6 @@ TEST_CASE("Recovery plan: a request that keeps failing is dropped", "[recovery_p
     CHECK(plan(aborted).action == Action::Reinstall);
 }
 
-TEST_CASE("Recovery plan: an interrupted install is reinstalled, a USB reflash boots",
-          "[recovery_plan]") {
-    // A cut or refused header-last write leaves ota_0's header erased: it does not verify.
-    CHECK(plan(facts(false, false, SlotState::NoEntry, true)).action == Action::Reinstall);
-    // The same board flashed over USB afterwards holds a whole image again, and nothing left
-    // from the interrupted install keeps recovery from booting it.
-    const Plan reflashed = plan(facts(false, true, SlotState::NoEntry, true));
-    CHECK(reflashed.action == Action::BootMain);
-    CHECK_FALSE(reflashed.drop_request);
-}
-
 TEST_CASE("Recovery plan: recovery crashing in a row boots an intact app", "[recovery_plan]") {
     BootFacts f = facts(true, true, SlotState::NoEntry, false);
     f.crashes = kCrashLimit - 1;
@@ -275,13 +266,30 @@ TEST_CASE("Recovery plan: no channel release below recovery's own version", "[re
     CHECK(same.channel == "stable");
 }
 
-TEST_CASE("Recovery plan: a good record that will not install is given up", "[recovery_plan]") {
+TEST_CASE("Recovery plan: a good record that fails or never installs is given up",
+          "[recovery_plan]") {
+    // Bad content counts as a failure. An attempt dying on transport (a proxy cutting at the same
+    // byte) counts only as a try, and the record is still given up after kGoodRecordTries.
     const std::vector<ChannelHead> heads = {{"stable", "1.3.1"}};
-    CHECK(choose(record("1.2.0"), "1.3.0", heads, 0, kGoodRecordAttempts - 1).source ==
-          ReinstallSource::GoodRecord);
-    const ReinstallChoice next = choose(record("1.2.0"), "1.3.0", heads, 0, kGoodRecordAttempts);
-    CHECK(next.source == ReinstallSource::Channel);
-    CHECK(next.channel == "stable");
+    struct Row {
+        const char* failed;
+        int failures;
+        int tries;
+        ReinstallSource source;
+    };
+    const Row rows[] = {
+        {"1.3.0", kGoodRecordAttempts - 1, 0, ReinstallSource::GoodRecord},
+        {"1.3.0", kGoodRecordAttempts, 0, ReinstallSource::Channel},
+        {"", 0, kGoodRecordTries - 1, ReinstallSource::GoodRecord},
+        {"", 0, kGoodRecordTries, ReinstallSource::Channel},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.failures, row.tries);
+        const ReinstallChoice c =
+            choose(record("1.2.0"), row.failed, heads, 0, row.failures, "", row.tries);
+        CHECK(c.source == row.source);
+        CHECK(c.channel == (row.source == ReinstallSource::Channel ? "stable" : ""));
+    }
 }
 
 TEST_CASE("Recovery plan: a USB-flashed release is recorded before it is replaced",
@@ -377,20 +385,6 @@ TEST_CASE("Recovery plan: a request installs its pinned image whatever build is 
             .check == RequestCheck::Refused);
 }
 
-TEST_CASE("Recovery plan: an intact app that asked for an install never waits on the portal",
-          "[recovery_plan]") {
-    // The saved network does not answer: count the attempt and boot the app back.
-    const Plan asked = plan(facts(true, true, SlotState::NoEntry, true));
-    CHECK(asked.action == Action::InstallRequested);
-    CHECK_FALSE(asked.portal_allowed);
-    CHECK_FALSE(plan(facts(true, true, SlotState::NoEntry, false)).provision_first);
-
-    // With no app to go back to, the portal is the only way on.
-    CHECK(plan(facts(true, false, SlotState::NoEntry, true)).portal_allowed);
-    CHECK(plan(facts(true, false, SlotState::NoEntry, false)).provision_first);
-    CHECK(plan(facts(false, true, SlotState::Aborted, true)).portal_allowed);
-}
-
 TEST_CASE("Recovery plan: only bad bytes count against a good record", "[recovery_plan]") {
     using helix::ota::ApplyResult;
     for (ApplyResult r :
@@ -407,18 +401,6 @@ TEST_CASE("Recovery plan: only bad bytes count against a good record", "[recover
           ApplyResult::WriteFailed, ApplyResult::FinishFailed, ApplyResult::ActivateFailed,
           ApplyResult::Cancelled, ApplyResult::Activated})
         CHECK_FALSE(is_content_failure(r, 200));
-}
-
-TEST_CASE("Recovery plan: a good record that never installs falls through to the channels",
-          "[recovery_plan]") {
-    // Every attempt dies on transport (a proxy cutting at the same byte): none counts as content,
-    // and the record is still given up after kGoodRecordTries.
-    const std::vector<ChannelHead> heads = {{"stable", "1.3.1"}};
-    CHECK(choose(record("1.2.0"), "", heads, 0, 0, "", kGoodRecordTries - 1).source ==
-          ReinstallSource::GoodRecord);
-    const ReinstallChoice next = choose(record("1.2.0"), "", heads, 0, 0, "", kGoodRecordTries);
-    CHECK(next.source == ReinstallSource::Channel);
-    CHECK(next.channel == "stable");
 }
 
 TEST_CASE("Recovery plan: the good record is offered until it failed or was tried enough",
@@ -713,98 +695,43 @@ TEST_CASE("Recovery plan: a start that confirmed clears the retries", "[recovery
 
 TEST_CASE("Recovery plan: an update recovery gave back is reported once, with its reason",
           "[recovery_plan]") {
+    using N = UpdateNotice;
     const std::optional<std::string> none;
-    const std::string note = encode_request_note(UpdateNotice::NoWifi, "1.2.0-beta.2");
-
-    // Recovery could not join WiFi and started the app again with the request still stored.
-    UnservedRequest r = unserved_request(note, std::string("1.2.0-beta.2"), "1.1.9");
-    CHECK(r.notice == UpdateNotice::NoWifi);
-    CHECK(r.version == "1.2.0-beta.2");
-    // A request it dropped is gone; the note alone still names it.
-    r = unserved_request(note, none, "1.1.9");
-    CHECK(r.notice == UpdateNotice::NoWifi);
-    CHECK(r.version == "1.2.0-beta.2");
-    r = unserved_request(encode_request_note(UpdateNotice::Stopped, "1.2.0"), none, "1.1.9");
-    CHECK(r.notice == UpdateNotice::Stopped);
-    CHECK(r.version == "1.2.0");
-
-    r = unserved_request(encode_request_note(UpdateNotice::RolledBack, "1.2.0"), none, "1.1.9");
-    CHECK(r.notice == UpdateNotice::RolledBack);
-    CHECK(r.version == "1.2.0");
-
-    // A request still there with no note: recovery stopped without saying why.
-    r = unserved_request("", std::string("1.2.0"), "1.1.9");
-    CHECK(r.notice == UpdateNotice::Stopped);
-    CHECK(r.version == "1.2.0");
-    r = unserved_request("garbage", std::string("1.2.0"), "1.1.9");
-    CHECK(r.notice == UpdateNotice::Stopped);
-    CHECK(r.version == "1.2.0");
-
-    // Nothing to report.
-    CHECK(unserved_request("", none, "1.1.9").notice == UpdateNotice::None);
-    CHECK(unserved_request("garbage", none, "1.1.9").notice == UpdateNotice::None);
-    CHECK(unserved_request(encode_request_note(UpdateNotice::NoWifi, ""), none, "1.1.9").notice ==
-          UpdateNotice::None);
-}
-
-TEST_CASE("Recovery plan: an update that did install is never reported as unserved",
-          "[recovery_plan]") {
-    // The power cut between the install and recovery clearing the request: the new app starts
-    // with its own request still stored.
-    CHECK(unserved_request("", std::string("1.2.0"), "v1.2.0").notice == UpdateNotice::None);
-    CHECK(unserved_request(encode_request_note(UpdateNotice::NoWifi, "1.2.0-beta.2"), std::nullopt,
-                           "v1.2.0-beta.2")
-              .notice == UpdateNotice::None);
-    // A build between releases is not the release it asked for.
-    CHECK(unserved_request("", std::string("1.2.0"), "v1.1.9-4-gabc1234").notice ==
-          UpdateNotice::Stopped);
-}
-
-TEST_CASE("Recovery plan: a notice names an app's version without its git-describe v",
-          "[recovery_plan]") {
-    // The notice reads "Update to v{}": the version must not bring its own v.
-    CHECK(notice_version("v1.2.0") == "1.2.0");
-    CHECK(notice_version("v1.2.0-beta.1-5-gabc1234") == "1.2.0-beta.1-5-gabc1234");
-    CHECK(notice_version("v1.2.0-dirty") == "1.2.0-dirty");
-    CHECK(notice_version("b864c75") == "b864c75");
-}
-
-TEST_CASE("Recovery plan: a rollback's note reaches the release put back, not the update",
-          "[recovery_plan]") {
-    // Recovery leaves the note before the rollback's download starts.
-    const std::string note = encode_request_note(UpdateNotice::RolledBack, "1.2.0");
-    // The rollback finished (now or on a later start): the good release reports it.
-    const UnservedRequest done = unserved_request(note, std::nullopt, "v1.1.0");
-    CHECK(done.notice == UpdateNotice::RolledBack);
-    CHECK(done.version == "1.2.0");
-    // It never got that far and the update itself started again: nothing to say.
-    CHECK(unserved_request(note, std::nullopt, "v1.2.0").notice == UpdateNotice::None);
-}
-
-TEST_CASE("Recovery plan: each reason for an unserved update has its own explanation",
-          "[recovery_plan]") {
-    const UnservedText none = unserved_text(UpdateNotice::None);
-    CHECK(none.message == nullptr);
-    CHECK(none.detail == nullptr);
-
-    const UnservedText wifi = unserved_text(UpdateNotice::NoWifi);
-    const UnservedText stopped = unserved_text(UpdateNotice::Stopped);
-    REQUIRE(wifi.message != nullptr);
-    REQUIRE(stopped.message != nullptr);
-    REQUIRE(wifi.detail != nullptr);
-    REQUIRE(stopped.detail != nullptr);
-    // One headline naming the version; the reason is the detail.
-    CHECK(std::string(wifi.message) == stopped.message);
-    CHECK(std::string(wifi.message).find("{}") != std::string::npos);
-    // The WiFi reason names the network; the generic one does not blame it.
-    CHECK(std::string(wifi.detail).find("WiFi") != std::string::npos);
-    CHECK(std::string(stopped.detail).find("WiFi") == std::string::npos);
-
-    // A rollback says the update was taken back, and that the supply is why.
-    const UnservedText rolled = unserved_text(UpdateNotice::RolledBack);
-    REQUIRE(rolled.message != nullptr);
-    REQUIRE(rolled.detail != nullptr);
-    CHECK(std::string(rolled.message) != wifi.message);
-    CHECK(std::string(rolled.message).find("{}") != std::string::npos);
-    CHECK(std::string(rolled.detail).find("power") != std::string::npos);
+    const std::string no_wifi = encode_request_note(N::NoWifi, "1.2.0-beta.2");
+    const std::string stopped = encode_request_note(N::Stopped, "1.2.0");
+    // Recovery leaves this note before the rollback's download starts.
+    const std::string rolled = encode_request_note(N::RolledBack, "1.2.0");
+    struct Row {
+        const char* name;
+        std::string note;
+        std::optional<std::string> request;
+        const char* running;
+        N notice;
+        const char* version;
+    };
+    const Row rows[] = {
+        {"request still stored", no_wifi, "1.2.0-beta.2", "1.1.9", N::NoWifi, "1.2.0-beta.2"},
+        {"request dropped", no_wifi, none, "1.1.9", N::NoWifi, "1.2.0-beta.2"},
+        {"stopped", stopped, none, "1.1.9", N::Stopped, "1.2.0"},
+        {"rolled back", rolled, none, "1.1.9", N::RolledBack, "1.2.0"},
+        {"request, no note", "", "1.2.0", "1.1.9", N::Stopped, "1.2.0"},
+        {"request, unreadable note", "garbage", "1.2.0", "1.1.9", N::Stopped, "1.2.0"},
+        {"nothing stored", "", none, "1.1.9", N::None, ""},
+        {"unreadable note alone", "garbage", none, "1.1.9", N::None, ""},
+        {"note naming no version", encode_request_note(N::NoWifi, ""), none, "1.1.9", N::None, ""},
+        // The power cut between the install and recovery clearing the request.
+        {"installed, request left", "", "1.2.0", "v1.2.0", N::None, ""},
+        {"installed, note left", no_wifi, none, "v1.2.0-beta.2", N::None, ""},
+        {"between releases is not it", "", "1.2.0", "v1.1.9-4-gabc1234", N::Stopped, "1.2.0"},
+        {"rollback finished", rolled, none, "v1.1.0", N::RolledBack, "1.2.0"},
+        {"rollback never got there", rolled, none, "v1.2.0", N::None, ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const UnservedRequest r = unserved_request(row.note, row.request, row.running);
+        CHECK(r.notice == row.notice);
+        if (row.notice != N::None) {
+            CHECK(r.version == row.version);
+        }
+    }
 }

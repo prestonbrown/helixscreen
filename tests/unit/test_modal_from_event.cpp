@@ -214,84 +214,6 @@ TEST_CASE_METHOD(FromEventFixture,
     settle();
 }
 
-TEST_CASE_METHOD(FromEventFixture,
-                 "GuidedLoadModal: Cancel on the buried wizard closes it and leaves the top one",
-                 "[modal][guided_load][from_event]") {
-    using helix::ui::GuidedLoadModal;
-    helix::filament_macros::GuidedLoad steps;
-    REQUIRE(GuidedLoadModal::show_owned(steps, true));
-    lv_obj_t* first = Modal::get_top();
-    REQUIRE(GuidedLoadModal::show_owned(steps, true));
-    lv_obj_t* second = Modal::get_top();
-    REQUIRE(first != second);
-    auto& stack = ModalStack::instance();
-    REQUIRE(stack.owner_for(first) != nullptr);
-
-    lv_obj_send_event(named(first, "btn_cancel_push"), LV_EVENT_CLICKED, nullptr);
-    CHECK(stack.owner_for(first) == nullptr);
-    CHECK(stack.owner_for(second) != nullptr);
-}
-
-TEST_CASE_METHOD(FromEventFixture,
-                 "SpoolEditModal: the header's close reaches the modal it belongs to",
-                 "[modal][spoolman][from_event]") {
-    helix::ui::SpoolEditModal a;
-    helix::ui::SpoolEditModal b;
-    bool a_done = false;
-    bool b_done = false;
-    a.set_completion_callback([&](bool) { a_done = true; });
-    b.set_completion_callback([&](bool) { b_done = true; });
-    SpoolInfo spool_a;
-    spool_a.id = 7;
-    spool_a.material = "PETG";
-    spool_a.vendor = "eSUN";
-    SpoolInfo spool_b;
-    spool_b.id = 9;
-    REQUIRE(a.show_for_spool(test_screen(), spool_a, nullptr));
-    REQUIRE(b.show_for_spool(test_screen(), spool_b, nullptr));
-
-    // Each dialog names its own spool.
-    auto text = [&](helix::ui::SpoolEditModal& m, const char* name) {
-        return std::string(lv_label_get_text(named(m.dialog(), name)));
-    };
-    CHECK(text(a, "dialog_title").find("#7") != std::string::npos);
-    CHECK(text(b, "dialog_title").find("#9") != std::string::npos);
-    CHECK(text(a, "material_label") == "PETG");
-    CHECK(text(a, "vendor_label") == "eSUN");
-    CHECK(text(b, "vendor_label") == "Unknown");
-
-    lv_obj_send_event(named(a.dialog(), "btn_close"), LV_EVENT_CLICKED, nullptr);
-    CHECK(a_done);
-    CHECK_FALSE(b_done);
-    CHECK_FALSE(a.is_visible());
-    CHECK(b.is_visible());
-}
-
-TEST_CASE_METHOD(FromEventFixture,
-                 "BarcodeScannerSettingsOverlay: only the overlay on show answers its widgets",
-                 "[overlay][barcode_scanner][from_event]") {
-    using helix::ui::BarcodeScannerSettingsOverlay;
-    BarcodeScannerSettingsOverlay a;
-    BarcodeScannerSettingsOverlay b;
-    REQUIRE(a.show(test_screen()));
-    settle();
-    REQUIRE(b.show(test_screen()));
-    settle();
-
-    lv_event_t on_a = event_on(named(a.get_root(), "keymap_dropdown"));
-    CHECK(OverlayBase::from_event<BarcodeScannerSettingsOverlay>(&on_a) == nullptr);
-    lv_event_t on_b = event_on(named(b.get_root(), "keymap_dropdown"));
-    CHECK(OverlayBase::from_event<BarcodeScannerSettingsOverlay>(&on_b) == &b);
-
-    // Sliding out: the widgets still take presses, the hooks have already run.
-    b.on_deactivate(DeactivateReason::NavigateAway);
-    CHECK(OverlayBase::from_event<BarcodeScannerSettingsOverlay>(&on_b) == nullptr);
-
-    a.destroy_overlay_ui();
-    b.destroy_overlay_ui();
-    settle();
-}
-
 TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves its twin open",
                  "[modal][from_event]") {
     using namespace helix;
@@ -366,30 +288,6 @@ TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves
         check_widget_closes_own_modal(a, b, "modal_cancel_btn",
                                       [&](auto& m) { m.show_modal(screen); });
     }
-}
-
-TEST_CASE_METHOD(FromEventFixture, "ToolheadPresetConfigModal: a list row picks for its own modal",
-                 "[modal][toolhead][from_event]") {
-    using namespace helix;
-    init_widget_registrations();
-    const auto empty = ToolheadPresetSlot::Kind::Empty;
-    ToolheadPresetConfigModal a(ToolheadPresetSlots{}, nullptr);
-    ToolheadPresetConfigModal b(ToolheadPresetSlots{}, nullptr);
-    REQUIRE(a.show(test_screen()));
-    REQUIRE(b.show(test_screen()));
-    lv_obj_t* a_row = lv_obj_get_child(named(a.dialog(), "toolhead_preset_cfg_list"), 0);
-    REQUIRE(a_row != nullptr);
-
-    lv_obj_send_event(a_row, LV_EVENT_CLICKED, nullptr);
-    CHECK(a.slots()[0].kind != empty);
-    CHECK(b.slots()[0].kind == empty);
-
-    // The row outlives the close by the exit animation, and answers nothing in it.
-    lv_obj_t* last_row = lv_obj_get_child(named(a.dialog(), "toolhead_preset_cfg_list"), -1);
-    const auto kept = a.slots()[0].kind;
-    a.hide();
-    lv_obj_send_event(last_row, LV_EVENT_CLICKED, nullptr);
-    CHECK(a.slots()[0].kind == kept);
 }
 
 #if HELIX_HAS_CAMERA

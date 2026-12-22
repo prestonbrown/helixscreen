@@ -3,338 +3,90 @@
 
 /**
  * @file test_thumbnail_selection.cpp
- * @brief Unit tests for ThumbnailInfo and the unmeasured-box (largest) thumbnail choice
- *
- * Tests the thumbnail selection logic that picks the largest available
- * thumbnail by pixel count for best display quality.
+ * @brief Which thumbnail an unmeasured box takes, and the size a thumbnail is scaled to
  */
 
 #include "../../include/moonraker_api.h"
+#include "../../include/thumbnail_processor.h"
 #include "../test_helpers/sample_checks.h"
 
 #include "../catch_amalgamated.hpp"
 
-// ThumbnailInfo Tests
-
-TEST_CASE("ThumbnailInfo pixel_count calculation", "[assets]") {
-    SECTION("Calculates correct pixel count for standard dimensions") {
-        ThumbnailInfo info;
-        info.width = 300;
-        info.height = 300;
-        REQUIRE(info.pixel_count() == 90000);
-    }
-
-    SECTION("Calculates correct pixel count for rectangular thumbnails") {
-        ThumbnailInfo info;
-        info.width = 400;
-        info.height = 300;
-        REQUIRE(info.pixel_count() == 120000);
-    }
-
-    SECTION("Returns zero for uninitialized thumbnail") {
-        ThumbnailInfo info;
-        REQUIRE(info.pixel_count() == 0);
-    }
-
-    SECTION("Handles small thumbnails") {
-        ThumbnailInfo info;
-        info.width = 32;
-        info.height = 32;
-        REQUIRE(info.pixel_count() == 1024);
-    }
-}
-
-// Largest thumbnail for an unmeasured box
-
-static std::string largest(const FileMetadata& metadata) {
-    return helix::select_and_resolve_thumbnail(metadata.thumbnails, "", 0, 0);
-}
-
-TEST_CASE("FileMetadata thumbnails: an unmeasured box takes the largest", "[assets]") {
-    SECTION("Returns empty string when no thumbnails") {
-        FileMetadata metadata;
-        REQUIRE(largest(metadata).empty());
-    }
-
-    SECTION("Returns only thumbnail when one available") {
-        FileMetadata metadata;
-        ThumbnailInfo thumb;
-        thumb.relative_path = ".thumbnails/test-300x300.png";
-        thumb.width = 300;
-        thumb.height = 300;
-        metadata.thumbnails.push_back(thumb);
-
-        REQUIRE(largest(metadata) == ".thumbnails/test-300x300.png");
-    }
-
-    SECTION("Selects largest thumbnail by pixel count") {
-        FileMetadata metadata;
-
-        // Small thumbnail (32x32 = 1024 pixels)
-        ThumbnailInfo small;
-        small.relative_path = ".thumbnails/test-32x32.png";
-        small.width = 32;
-        small.height = 32;
-        metadata.thumbnails.push_back(small);
-
-        // Medium thumbnail (150x150 = 22500 pixels)
-        ThumbnailInfo medium;
-        medium.relative_path = ".thumbnails/test-150x150.png";
-        medium.width = 150;
-        medium.height = 150;
-        metadata.thumbnails.push_back(medium);
-
-        // Large thumbnail (300x300 = 90000 pixels)
-        ThumbnailInfo large;
-        large.relative_path = ".thumbnails/test-300x300.png";
-        large.width = 300;
-        large.height = 300;
-        metadata.thumbnails.push_back(large);
-
-        REQUIRE(largest(metadata) == ".thumbnails/test-300x300.png");
-    }
-
-    SECTION("Handles thumbnails in any order") {
-        FileMetadata metadata;
-
-        // Add largest first
-        ThumbnailInfo large;
-        large.relative_path = ".thumbnails/test-300x300.png";
-        large.width = 300;
-        large.height = 300;
-        metadata.thumbnails.push_back(large);
-
-        // Add smallest last
-        ThumbnailInfo small;
-        small.relative_path = ".thumbnails/test-32x32.png";
-        small.width = 32;
-        small.height = 32;
-        metadata.thumbnails.push_back(small);
-
-        REQUIRE(largest(metadata) == ".thumbnails/test-300x300.png");
-    }
-
-    SECTION("Handles rectangular thumbnails correctly") {
-        FileMetadata metadata;
-
-        // 400x300 = 120000 pixels
-        ThumbnailInfo rect;
-        rect.relative_path = ".thumbnails/test-400x300.png";
-        rect.width = 400;
-        rect.height = 300;
-        metadata.thumbnails.push_back(rect);
-
-        // 300x300 = 90000 pixels (smaller even though same height)
-        ThumbnailInfo square;
-        square.relative_path = ".thumbnails/test-300x300.png";
-        square.width = 300;
-        square.height = 300;
-        metadata.thumbnails.push_back(square);
-
-        REQUIRE(largest(metadata) == ".thumbnails/test-400x300.png");
-    }
-
-    SECTION("Falls back to first thumbnail when dimensions are zero") {
-        FileMetadata metadata;
-
-        // First thumbnail with no dimensions
-        ThumbnailInfo first;
-        first.relative_path = ".thumbnails/test-first.png";
-        first.width = 0;
-        first.height = 0;
-        metadata.thumbnails.push_back(first);
-
-        // Second thumbnail with no dimensions
-        ThumbnailInfo second;
-        second.relative_path = ".thumbnails/test-second.png";
-        second.width = 0;
-        second.height = 0;
-        metadata.thumbnails.push_back(second);
-
-        // When all have 0 pixels, returns first (stable selection)
-        REQUIRE(largest(metadata) == ".thumbnails/test-first.png");
-    }
-
-    SECTION("Prefers thumbnail with dimensions over ones without") {
-        FileMetadata metadata;
-
-        // Thumbnail without dimensions
-        ThumbnailInfo no_dims;
-        no_dims.relative_path = ".thumbnails/test-unknown.png";
-        no_dims.width = 0;
-        no_dims.height = 0;
-        metadata.thumbnails.push_back(no_dims);
-
-        // Thumbnail with dimensions
-        ThumbnailInfo with_dims;
-        with_dims.relative_path = ".thumbnails/test-300x300.png";
-        with_dims.width = 300;
-        with_dims.height = 300;
-        metadata.thumbnails.push_back(with_dims);
-
-        REQUIRE(largest(metadata) == ".thumbnails/test-300x300.png");
-    }
-}
-
-// ThumbnailProcessor Resolution Target Tests
-
-#include "../../include/thumbnail_processor.h"
-
 using helix::ThumbnailProcessor;
+using helix::ThumbnailSize;
 using helix::ThumbnailTarget;
 
-TEST_CASE("ThumbnailProcessor breakpoint selection", "[assets][processor]") {
-    SECTION("SMALL breakpoint: 480x320 → 120x120") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(480, 320);
-        REQUIRE(target.width == 120);
-        REQUIRE(target.height == 120);
-    }
-
-    SECTION("SMALL breakpoint: 320x480 (portrait) → 120x120") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(320, 480);
-        REQUIRE(target.width == 120);
-        REQUIRE(target.height == 120);
-    }
-
-    SECTION("MEDIUM breakpoint: 800x480 (AD5M) → 160x160") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(800, 480);
-        REQUIRE(target.width == 160);
-        REQUIRE(target.height == 160);
-    }
-
-    SECTION("MEDIUM breakpoint: 640x480 → 160x160") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(640, 480);
-        REQUIRE(target.width == 160);
-        REQUIRE(target.height == 160);
-    }
-
-    SECTION("LARGE breakpoint: 1024x600 → 220x220") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(1024, 600);
-        REQUIRE(target.width == 220);
-        REQUIRE(target.height == 220);
-    }
-
-    SECTION("LARGE breakpoint: 1280x720 → 220x220") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(1280, 720);
-        REQUIRE(target.width == 220);
-        REQUIRE(target.height == 220);
-    }
-
-    SECTION("Boundary: exactly 480px → SMALL") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(480, 320);
-        REQUIRE(target.width == 120);
-    }
-
-    SECTION("Boundary: 481px → MEDIUM") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(481, 320);
-        REQUIRE(target.width == 160);
-    }
-
-    SECTION("Boundary: exactly 800px → MEDIUM") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(800, 600);
-        REQUIRE(target.width == 160);
-    }
-
-    SECTION("Boundary: 801px → LARGE") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(801, 600);
-        REQUIRE(target.width == 220);
+TEST_CASE("FileMetadata thumbnails: an unmeasured box takes the largest", "[assets]") {
+    struct Thumb {
+        const char* path;
+        int width;
+        int height;
+    };
+    struct Row {
+        const char* name;
+        std::vector<Thumb> thumbs;
+        const char* chosen;
+    };
+    const std::vector<Row> rows = {
+        {"no thumbnails", {}, ""},
+        {"largest by pixels first", {{"a", 400, 300}, {"b", 300, 300}, {"c", 32, 32}}, "a"},
+        {"largest by pixels last", {{"a", 32, 32}, {"b", 300, 300}, {"c", 400, 300}}, "c"},
+        {"no sizes takes the first", {{"a", 0, 0}, {"b", 0, 0}}, "a"},
+        {"a sized one beats an unsized one", {{"a", 0, 0}, {"b", 300, 300}}, "b"},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        FileMetadata metadata;
+        for (const auto& t : row.thumbs) {
+            ThumbnailInfo info;
+            info.relative_path = t.path;
+            info.width = t.width;
+            info.height = t.height;
+            metadata.thumbnails.push_back(info);
+        }
+        CHECK(helix::select_and_resolve_thumbnail(metadata.thumbnails, "", 0, 0) == row.chosen);
     }
 }
 
-// Card-fitted thumbnail targets (#1208)
-//
-// The resolution ladder above infers a card size from the display. Those guesses
-// drifted from what PrintSelectPanel actually lays out, so the pre-scaled .bin
-// overhung the card and LVGL cropped the model. get_target_for_card() derives the
-// target from the measured card instead.
+TEST_CASE("ThumbnailProcessor picks the target from the longer side", "[assets][processor]") {
+    struct Row {
+        int width;
+        int height;
+        ThumbnailSize size;
+        int side;
+    };
+    const Row rows[] = {
+        {480, 320, ThumbnailSize::Card, 120},   {481, 320, ThumbnailSize::Card, 160},
+        {800, 800, ThumbnailSize::Card, 160},   {801, 600, ThumbnailSize::Card, 220},
+        {600, 1024, ThumbnailSize::Card, 220},  {3840, 2160, ThumbnailSize::Card, 220},
+        {0, 0, ThumbnailSize::Card, 120},       {-100, 480, ThumbnailSize::Card, 120},
+        {800, -1, ThumbnailSize::Card, 120},    {480, 320, ThumbnailSize::Detail, 200},
+        {800, 480, ThumbnailSize::Detail, 300}, {1024, 600, ThumbnailSize::Detail, 400},
+        {0, 0, ThumbnailSize::Detail, 200},
+    };
+    for (const auto& row : rows) {
+        INFO(row.width << "x" << row.height << " size " << static_cast<int>(row.size));
+        auto target =
+            ThumbnailProcessor::get_target_for_resolution(row.width, row.height, row.size);
+        CHECK(target.width == row.side);
+        CHECK(target.height == row.side);
+        CHECK(target.color_format == 0x10);
+    }
+}
 
 namespace {
 
-// print_file_card.xml centres the art, then style_translate_y="#preview_offset_y"
+// print_file_card.xml centers the art, then style_translate_y="#preview_offset_y"
 // (-12% of the image's own height) lifts it clear of the metadata overlay. Returns
 // the gap between the card's top edge and the art's top edge; negative means the
-// top of the model is cropped, which is the defect #1208 reported.
+// top of the model is cropped.
 double art_top_gap(int card_height, int side) {
     return (card_height - side) / 2.0 - 0.12 * side;
 }
 
 } // namespace
 
-TEST_CASE("Card thumbnail target fits the measured card", "[assets][processor][1208]") {
-    SECTION("480x272 micro card (138x115) is height-bound and no longer crops") {
-        auto target = ThumbnailProcessor::get_target_for_card(138, 115);
-
-        // The old ladder handed this card a 120x120 .bin, which hung 17px off the top.
-        REQUIRE(art_top_gap(115, 120) < 0.0);
-
-        REQUIRE(target.width == target.height);
-        REQUIRE(target.height <= 115);
-        REQUIRE(target.width <= 138);
-        REQUIRE(art_top_gap(115, target.height) >= 0.0);
-    }
-
-    SECTION("800x480 card (132x205) is width-bound") {
-        auto target = ThumbnailProcessor::get_target_for_card(132, 205);
-
-        // The old ladder handed this card a 160x160 .bin — 28px wider than the card.
-        REQUIRE(target.width <= 132);
-        REQUIRE(art_top_gap(205, target.height) >= 0.0);
-    }
-
-    SECTION("Art stays inside the card across the whole layout range") {
-        helix::test::SampleChecks samples;
-        int cards = 0;
-        for (int w = 130; w <= 230; w += 2) {
-            for (int h = 90; h <= 260; h += 2) {
-                auto target = ThumbnailProcessor::get_target_for_card(w, h);
-                INFO("card " << w << "x" << h << " -> " << target.width << "x" << target.height);
-                SAMPLE_REQUIRE(samples, target.width <= w, w * 1000 + h);
-                SAMPLE_REQUIRE(samples, art_top_gap(h, target.height) >= 0.0, w * 1000 + h);
-                cards++;
-            }
-        }
-        REQUIRE(cards == 51 * 86);
-        samples.done(2 * static_cast<std::size_t>(cards));
-    }
-
-    SECTION("Sides snap to a multiple of 4 so the .bin cache stays small") {
-        helix::test::SampleChecks samples;
-        for (int h = 100; h <= 200; h += 1) {
-            auto target = ThumbnailProcessor::get_target_for_card(230, h);
-            SAMPLE_REQUIRE(samples, target.width % 4 == 0, h);
-        }
-        samples.done(101);
-    }
-
-    SECTION("Oversized cards clamp to the 220px ceiling") {
-        auto target = ThumbnailProcessor::get_target_for_card(400, 600);
-        REQUIRE(target.width == 220);
-        REQUIRE(target.height == 220);
-    }
-
-    SECTION("Degenerate cards clamp to a usable floor rather than vanishing") {
-        auto target = ThumbnailProcessor::get_target_for_card(20, 20);
-        REQUIRE(target.width == 64);
-        REQUIRE(target.height == 64);
-    }
-
-    SECTION("Invalid dimensions fall back to the smallest ladder size") {
-        auto zero = ThumbnailProcessor::get_target_for_card(0, 0);
-        REQUIRE(zero.width == 120);
-        REQUIRE(zero.height == 120);
-
-        auto negative = ThumbnailProcessor::get_target_for_card(-138, -115);
-        REQUIRE(negative.width == 120);
-        REQUIRE(negative.height == 120);
-    }
-
-    SECTION("Always ARGB8888, like every other target") {
-        auto target = ThumbnailProcessor::get_target_for_card(138, 115);
-        REQUIRE(target.color_format == 0x10);
-    }
-}
-
-TEST_CASE("Card size hint steers Card-size lookups", "[assets][processor][1208]") {
+TEST_CASE("A Card target fits the measured card", "[assets][processor][1208]") {
     // Restore the ladder for every other test in the binary.
     struct HintReset {
         ~HintReset() {
@@ -342,131 +94,56 @@ TEST_CASE("Card size hint steers Card-size lookups", "[assets][processor][1208]"
         }
     } reset;
 
-    SECTION("A measured card overrides the resolution ladder") {
-        ThumbnailProcessor::set_card_size_hint(138, 115);
-        auto target = ThumbnailProcessor::get_target_for_display(helix::ThumbnailSize::Card);
-        REQUIRE(target == ThumbnailProcessor::get_target_for_card(138, 115));
-        REQUIRE(target.height < 120); // strictly smaller than the ladder's guess
+    helix::test::SampleChecks samples;
+    int cards = 0;
+    for (int w = 130; w <= 230; w += 2) {
+        for (int h = 90; h <= 260; h += 2) {
+            auto target = ThumbnailProcessor::get_target_for_card(w, h);
+            INFO("card " << w << "x" << h << " -> " << target.width << "x" << target.height);
+            SAMPLE_REQUIRE(samples, target.width <= w, w * 1000 + h);
+            SAMPLE_REQUIRE(samples, art_top_gap(h, target.height) >= 0.0, w * 1000 + h);
+            // Sides snap to a multiple of 4 so the .bin cache stays small.
+            SAMPLE_REQUIRE(samples, target.width % 4 == 0, w * 1000 + h);
+            cards++;
+        }
+    }
+    REQUIRE(cards == 51 * 86);
+    samples.done(3 * static_cast<std::size_t>(cards));
+
+    struct Row {
+        const char* name;
+        int width;
+        int height;
+        int side;
+    };
+    const Row rows[] = {
+        {"ceiling", 400, 600, 220},
+        {"floor", 20, 20, 64},
+        {"zero", 0, 0, 120},
+        {"negative", -138, -115, 120},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        auto target = ThumbnailProcessor::get_target_for_card(row.width, row.height);
+        CHECK(target.width == row.side);
+        CHECK(target.height == row.side);
+        CHECK(target.color_format == 0x10);
     }
 
-    SECTION("Detail lookups ignore the card hint") {
-        ThumbnailProcessor::set_card_size_hint(138, 115);
-        auto detail = ThumbnailProcessor::get_target_for_display(helix::ThumbnailSize::Detail);
-        REQUIRE(detail.width >= 200);
-    }
+    // The hint applies to Card lookups only, and clearing it restores the ladder.
+    ThumbnailProcessor::set_card_size_hint(0, 0);
+    const auto ladder = ThumbnailProcessor::get_target_for_display(ThumbnailSize::Card);
+    const auto detail = ThumbnailProcessor::get_target_for_display(ThumbnailSize::Detail);
 
-    SECTION("Clearing the hint restores the ladder") {
-        ThumbnailProcessor::set_card_size_hint(138, 115);
-        auto hinted = ThumbnailProcessor::get_target_for_display(helix::ThumbnailSize::Card);
+    ThumbnailProcessor::set_card_size_hint(-5, 115);
+    CHECK(ThumbnailProcessor::get_target_for_display(ThumbnailSize::Card) == ladder);
 
-        ThumbnailProcessor::set_card_size_hint(0, 0);
-        auto unhinted = ThumbnailProcessor::get_target_for_display(helix::ThumbnailSize::Card);
+    ThumbnailProcessor::set_card_size_hint(138, 115);
+    const auto hinted = ThumbnailProcessor::get_target_for_display(ThumbnailSize::Card);
+    CHECK(hinted == ThumbnailProcessor::get_target_for_card(138, 115));
+    CHECK_FALSE(hinted == ladder);
+    CHECK(ThumbnailProcessor::get_target_for_display(ThumbnailSize::Detail) == detail);
 
-        REQUIRE_FALSE(hinted == unhinted);
-        REQUIRE(unhinted.width >= 120);
-    }
-
-    SECTION("A garbage hint is rejected, not stored") {
-        ThumbnailProcessor::set_card_size_hint(0, 0);
-        auto ladder = ThumbnailProcessor::get_target_for_display(helix::ThumbnailSize::Card);
-
-        ThumbnailProcessor::set_card_size_hint(-5, 115);
-        REQUIRE(ThumbnailProcessor::get_target_for_display(helix::ThumbnailSize::Card) == ladder);
-    }
-}
-
-TEST_CASE("ThumbnailProcessor color format is always ARGB8888", "[assets][processor]") {
-    SECTION("Card size is ARGB8888 (0x10)") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(800, 480);
-        REQUIRE(target.color_format == 0x10);
-    }
-
-    SECTION("Detail size is also ARGB8888 (0x10)") {
-        using helix::ThumbnailSize;
-        auto target =
-            ThumbnailProcessor::get_target_for_resolution(800, 480, ThumbnailSize::Detail);
-        REQUIRE(target.color_format == 0x10);
-    }
-}
-
-TEST_CASE("ThumbnailProcessor uses max(width, height) for breakpoint", "[assets][processor]") {
-    SECTION("Portrait 600x1024 uses 1024 → LARGE") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(600, 1024);
-        REQUIRE(target.width == 220);
-    }
-
-    SECTION("Landscape 1024x600 uses 1024 → LARGE") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(1024, 600);
-        REQUIRE(target.width == 220);
-    }
-
-    SECTION("Square 800x800 uses 800 → MEDIUM") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(800, 800);
-        REQUIRE(target.width == 160);
-    }
-}
-
-TEST_CASE("ThumbnailProcessor edge cases", "[assets][processor]") {
-    SECTION("Zero dimensions → SMALL fallback") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(0, 0);
-        REQUIRE(target.width == 120);
-        REQUIRE(target.height == 120);
-    }
-
-    SECTION("Negative width → SMALL fallback") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(-100, 480);
-        REQUIRE(target.width == 120);
-    }
-
-    SECTION("Negative height → SMALL fallback") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(800, -1);
-        REQUIRE(target.width == 120);
-    }
-
-    SECTION("Very large display (4K) → LARGE") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(3840, 2160);
-        REQUIRE(target.width == 220);
-    }
-
-    SECTION("Zero dimensions always ARGB8888") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(0, 0);
-        REQUIRE(target.color_format == 0x10);
-    }
-}
-
-TEST_CASE("ThumbnailProcessor detail size breakpoints", "[assets][processor]") {
-    using helix::ThumbnailSize;
-
-    SECTION("SMALL detail: 480x320 → 200x200") {
-        auto target =
-            ThumbnailProcessor::get_target_for_resolution(480, 320, ThumbnailSize::Detail);
-        REQUIRE(target.width == 200);
-        REQUIRE(target.height == 200);
-    }
-
-    SECTION("MEDIUM detail: 800x480 → 300x300") {
-        auto target =
-            ThumbnailProcessor::get_target_for_resolution(800, 480, ThumbnailSize::Detail);
-        REQUIRE(target.width == 300);
-        REQUIRE(target.height == 300);
-    }
-
-    SECTION("LARGE detail: 1024x600 → 400x400") {
-        auto target =
-            ThumbnailProcessor::get_target_for_resolution(1024, 600, ThumbnailSize::Detail);
-        REQUIRE(target.width == 400);
-        REQUIRE(target.height == 400);
-    }
-
-    SECTION("Detail zero dimensions → 200x200 fallback") {
-        auto target = ThumbnailProcessor::get_target_for_resolution(0, 0, ThumbnailSize::Detail);
-        REQUIRE(target.width == 200);
-        REQUIRE(target.height == 200);
-    }
-
-    SECTION("Detail always ARGB8888") {
-        auto target =
-            ThumbnailProcessor::get_target_for_resolution(800, 480, ThumbnailSize::Detail);
-        REQUIRE(target.color_format == 0x10);
-    }
+    ThumbnailProcessor::set_card_size_hint(0, 0);
+    CHECK(ThumbnailProcessor::get_target_for_display(ThumbnailSize::Card) == ladder);
 }

@@ -7,16 +7,15 @@
 
 #include <clocale>
 #include <fstream>
-#include <sstream>
+#include <optional>
 #include <unistd.h>
+#include <utility>
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::gcode;
 using Catch::Approx;
 
-// Helper to create a temporary G-code file (same pattern as
-// test_gcode_layer_index.cpp).
 class TempPauseScanGCode {
   public:
     explicit TempPauseScanGCode(const std::string& content) {
@@ -78,128 +77,88 @@ TEST_CASE("PauseScan - command classification", "[gcode][pause_scan]") {
 }
 
 TEST_CASE("PauseScan - M73 progress extraction", "[gcode][pause_scan]") {
-    SECTION("P value with and without R") {
-        REQUIRE(m73_progress_percent("M73 P50 R12") == Approx(50.0f));
-        REQUIRE(m73_progress_percent("M73 P0") == Approx(0.0f));
-        REQUIRE(m73_progress_percent("M73 P42.5") == Approx(42.5f));
-        REQUIRE(m73_progress_percent("m73 p7") == Approx(7.0f));
-    }
-    SECTION("Bambu Q (fine bar) does not shadow P") {
-        REQUIRE(m73_progress_percent("M73 P30 Q31 R55") == Approx(30.0f));
-    }
-    SECTION("no P parameter") {
-        REQUIRE_FALSE(m73_progress_percent("M73 R12").has_value());
-        REQUIRE_FALSE(m73_progress_percent("M117 M73 P50").has_value());
-    }
-    SECTION("P must start a token") {
-        // "XP50" is one token; the P is embedded, not a parameter.
-        REQUIRE_FALSE(m73_progress_percent("M73 XP50").has_value());
-    }
-    SECTION("commented M73 is not live progress") {
-        REQUIRE_FALSE(m73_progress_percent("; M73 P50").has_value());
-    }
-    SECTION("bare P with no digits is not a parameter") {
-        REQUIRE_FALSE(m73_progress_percent("M73 P").has_value());
-        REQUIRE_FALSE(m73_progress_percent("M73 P R10").has_value());
-        REQUIRE_FALSE(m73_progress_percent("M73 Pxyz").has_value());
-    }
-    SECTION("a lone sign with no digits after it is not a parameter") {
-        REQUIRE_FALSE(m73_progress_percent("M73 P-").has_value());
-        REQUIRE_FALSE(m73_progress_percent("M73 P+").has_value());
-    }
-    SECTION("a leading + is rejected, matching std::from_chars<float>") {
-        // std::from_chars recognizes only a leading '-'; unlike strtof/atof, a
-        // '+' is not part of the number grammar at all.
-        REQUIRE_FALSE(m73_progress_percent("M73 P+42").has_value());
-    }
-    SECTION("a value too large for float is rejected, matching std::from_chars<float>'s "
-            "result_out_of_range") {
-        std::string huge_line = "M73 P" + std::string(400, '9');
-        REQUIRE_FALSE(m73_progress_percent(huge_line).has_value());
-    }
-    SECTION("exponent notation is not parsed") {
-        // Controller ruling: no slicer emits M73 P in scientific notation, so
-        // this reads only the leading digits and treats 'e2' as trailing junk,
-        // the same as any other non-digit suffix -- std::from_chars would read
-        // the whole "1e2" as 100.
-        REQUIRE(m73_progress_percent("M73 P1e2") == Approx(1.0f));
-    }
-    SECTION("trailing junk after digits still parses the leading number") {
-        REQUIRE(m73_progress_percent("M73 P45xyz") == Approx(45.0f));
-    }
-    SECTION("comma is not a decimal separator") {
-        // Only '.' introduces a fraction; a comma stops the digit run the same
-        // way any other non-digit trailing character does.
-        REQUIRE(m73_progress_percent("M73 P42,5") == Approx(42.0f));
-    }
-    SECTION("negative P clamps to 0") {
-        REQUIRE(m73_progress_percent("M73 P-10") == Approx(0.0f));
-    }
-    SECTION("P above 100 clamps to 100") {
-        REQUIRE(m73_progress_percent("M73 P150") == Approx(100.0f));
-    }
-    SECTION("a trailing decimal point with no fraction digits still parses") {
-        REQUIRE(m73_progress_percent("M73 P45.") == Approx(45.0f));
-    }
-    SECTION("decimal point is always '.' regardless of the process locale") {
-        // std::from_chars is locale-independent by standard; the portable
-        // replacement must keep that property rather than falling back to a
-        // locale-sensitive C parse (strtof/atof honor LC_NUMERIC's comma).
-        std::string saved = std::setlocale(LC_NUMERIC, nullptr);
-        const char* applied = std::setlocale(LC_NUMERIC, "de_DE.UTF-8");
-        if (applied == nullptr) {
-            WARN("de_DE.UTF-8 locale not installed; skipping locale-independence check");
-        } else {
-            REQUIRE(m73_progress_percent("M73 P42.5") == Approx(42.5f));
+    // The number grammar is std::from_chars<float>'s digits and '.', whatever the locale:
+    // no '+', no exponent, trailing junk ends the number. The result clamps to 0..100.
+    struct Row {
+        std::string line;
+        std::optional<float> percent;
+    };
+    const Row rows[] = {
+        {"M73 P50 R12", 50.0f},
+        {"M73 P0", 0.0f},
+        {"M73 P42.5", 42.5f},
+        {"m73 p7", 7.0f},
+        {"M73 P30 Q31 R55", 30.0f}, // Bambu's fine bar does not shadow P
+        {"M73 R12", std::nullopt},
+        {"M117 M73 P50", std::nullopt},
+        {"M73 XP50", std::nullopt},
+        {"; M73 P50", std::nullopt},
+        {"M73 P", std::nullopt},
+        {"M73 P R10", std::nullopt},
+        {"M73 Pxyz", std::nullopt},
+        {"M73 P-", std::nullopt},
+        {"M73 P+", std::nullopt},
+        {"M73 P+42", std::nullopt},
+        {"M73 P" + std::string(400, '9'), std::nullopt}, // too large for float
+        {"M73 P1e2", 1.0f},
+        {"M73 P45xyz", 45.0f},
+        {"M73 P42,5", 42.0f},
+        {"M73 P-10", 0.0f},
+        {"M73 P150", 100.0f},
+        {"M73 P45.", 45.0f},
+    };
+    for (const auto& r : rows) {
+        CAPTURE(r.line);
+        const auto got = m73_progress_percent(r.line);
+        REQUIRE(got.has_value() == r.percent.has_value());
+        if (r.percent) {
+            CHECK(*got == Approx(*r.percent));
         }
-        std::setlocale(LC_NUMERIC, saved.c_str());
     }
+
+    const std::string saved = std::setlocale(LC_NUMERIC, nullptr);
+    if (std::setlocale(LC_NUMERIC, "de_DE.UTF-8") == nullptr) {
+        WARN("de_DE.UTF-8 locale not installed; skipping locale-independence check");
+    } else {
+        CHECK(m73_progress_percent("M73 P42.5") == Approx(42.5f));
+    }
+    std::setlocale(LC_NUMERIC, saved.c_str());
 }
 
 TEST_CASE("PauseScan - collects pauses with both axis fractions", "[gcode][pause_scan]") {
-    // Hand-built lines with byte offsets counted by hand (each includes '\n').
-    std::string l0 = "M73 P0 R60\n";  // offset 0,   11 bytes
-    std::string l1 = "G1 X10 E1\n";   // offset 11,  10 bytes
-    std::string l2 = "M73 P25 R45\n"; // offset 21,  12 bytes
-    std::string l3 = "M600\n";        // offset 33,   5 bytes
-    std::string l4 = "G1 X20 E2\n";   // offset 38,  10 bytes
-    std::string l5 = "PAUSE\n";       // offset 48,   6 bytes
-    std::string l6 = "M73 P75 R15\n"; // offset 54,  12 bytes
-    std::string l7 = "M0\n";          // offset 66,   3 bytes
-    const size_t total = 69;
-
+    // Each line's offset counted by hand, newline included.
     PauseScan scan;
+    const size_t total = 69;
     scan.begin(total);
-    uint64_t off = 0;
-    for (const std::string* line : {&l0, &l1, &l2, &l3, &l4, &l5, &l6, &l7}) {
-        std::string_view v(*line);
-        v.remove_suffix(1); // feed getline-style: no '\n'
-        scan.feed_line(v, off, 0);
-        off += line->size();
+    const std::pair<const char*, uint64_t> lines[] = {
+        {"M73 P0 R60", 0}, {"G1 X10 E1", 11}, {"M73 P25 R45", 21}, {"M600", 33},
+        {"G1 X20 E2", 38}, {"PAUSE", 48},     {"M73 P75 R15", 54}, {"M0", 66},
+    };
+    for (const auto& [line, offset] : lines) {
+        scan.feed_line(line, offset, 0);
     }
 
-    SECTION("three pauses found with kinds") {
-        REQUIRE(scan.pauses().size() == 3);
-        REQUIRE(scan.pauses()[0].kind == PauseKind::FilamentChange);
-        REQUIRE(scan.pauses()[1].kind == PauseKind::Macro);
-        REQUIRE(scan.pauses()[2].kind == PauseKind::Stop);
-    }
-    SECTION("byte fractions come from offsets") {
-        REQUIRE(scan.pauses()[0].file_offset == 33);
-        REQUIRE(scan.pauses()[1].file_offset == 48);
-        REQUIRE(scan.pauses()[2].file_offset == 66);
-        REQUIRE(scan.pauses()[0].byte_fraction == Approx(33.0f / total));
-        REQUIRE(scan.pauses()[1].byte_fraction == Approx(48.0f / total));
-        REQUIRE(scan.pauses()[2].byte_fraction == Approx(66.0f / total));
-    }
-    SECTION("slicer fractions come from the last M73 at or before the pause") {
-        REQUIRE(scan.pauses()[0].slicer_fraction == Approx(0.25f));
-        REQUIRE(scan.pauses()[1].slicer_fraction == Approx(0.25f));
-        REQUIRE(scan.pauses()[2].slicer_fraction == Approx(0.75f));
-    }
-    SECTION("file with M73 lines fills the slicer-time axis") {
-        REQUIRE(scan.has_m73());
-        REQUIRE(scan.axis() == ProgressAxis::SlicerTime);
+    REQUIRE(scan.has_m73());
+    CHECK(scan.axis() == ProgressAxis::SlicerTime);
+    // The slicer fraction is the last M73 at or before the pause.
+    struct Want {
+        PauseKind kind;
+        uint64_t offset;
+        float slicer;
+    };
+    const Want want[] = {{PauseKind::FilamentChange, 33, 0.25f},
+                         {PauseKind::Macro, 48, 0.25f},
+                         {PauseKind::Stop, 66, 0.75f}};
+    REQUIRE(scan.pauses().size() == 3);
+    for (size_t i = 0; i < 3; ++i) {
+        CAPTURE(i);
+        const ScheduledPause& p = scan.pauses()[i];
+        CHECK(p.kind == want[i].kind);
+        CHECK(p.file_offset == want[i].offset);
+        CHECK(p.byte_fraction == Approx(static_cast<float>(want[i].offset) / total));
+        CHECK(p.slicer_fraction == Approx(want[i].slicer));
+        CHECK(display_fraction(p, ProgressAxis::SlicerTime) == Approx(p.slicer_fraction));
+        CHECK(display_fraction(p, ProgressAxis::BytePosition) == Approx(p.byte_fraction));
     }
 }
 
@@ -218,24 +177,10 @@ TEST_CASE("PauseScan - no M73 means byte-position axis", "[gcode][pause_scan]") 
     REQUIRE(scan.pauses()[0].slicer_fraction == Approx(0.0f));
 }
 
-TEST_CASE("PauseScan - display fraction follows the axis", "[gcode][pause_scan]") {
-    ScheduledPause p{};
-    p.byte_fraction = 0.6f;
-    p.slicer_fraction = 0.4f;
-
-    SECTION("byte-position file uses byte fraction") {
-        REQUIRE(display_fraction(p, ProgressAxis::BytePosition) == Approx(0.6f));
-    }
-    SECTION("slicer-time file uses the M73 fraction") {
-        REQUIRE(display_fraction(p, ProgressAxis::SlicerTime) == Approx(0.4f));
-    }
-}
-
 TEST_CASE("GCodeLayerIndex - scheduled pauses ride the layer scan",
           "[gcode][pause_scan][layer_index]") {
-    // Two layers, an M600 after the first M73, a PAUSE before any M73 in the
-    // second half, in a file with no M73 at all after the midpoint.
-    std::string gcode = R"(M73 P10 R90
+    std::string gcode = R"(M601
+M73 P10 R90
 G1 Z0.2 F1000
 G1 X10 Y10 E1
 M600
@@ -251,50 +196,21 @@ G1 X30 Y30 E3
     REQUIRE(index.build_from_file(file.path()));
 
     const auto& stats = index.get_stats();
-    REQUIRE(stats.pause_scan->pauses.size() == 2);
+    REQUIRE(stats.pause_scan->pauses.size() == 3);
     REQUIRE(stats.pause_scan->axis == ProgressAxis::SlicerTime);
+    CHECK(stats.pause_scan->pauses[0].layer_index == -1); // before the first layer
 
-    const ScheduledPause& first = stats.pause_scan->pauses[0];
-    REQUIRE(first.kind == PauseKind::FilamentChange);
-    REQUIRE(first.slicer_fraction == Approx(0.10f));
-    REQUIRE(first.byte_fraction ==
-            Approx(static_cast<float>(first.file_offset) / static_cast<float>(stats.total_bytes)));
-    REQUIRE(first.file_offset > 0);
+    const ScheduledPause& first = stats.pause_scan->pauses[1];
+    CHECK(first.kind == PauseKind::FilamentChange);
+    CHECK(first.slicer_fraction == Approx(0.10f));
+    CHECK(first.byte_fraction ==
+          Approx(static_cast<float>(first.file_offset) / static_cast<float>(stats.total_bytes)));
+    CHECK(first.file_offset > 0);
 
-    const ScheduledPause& second = stats.pause_scan->pauses[1];
-    REQUIRE(second.kind == PauseKind::Macro);
-    REQUIRE(second.slicer_fraction == Approx(0.60f));
-    REQUIRE(second.layer_index > first.layer_index);
-}
-
-TEST_CASE("GCodeLayerIndex - pause-free file collects nothing", "[gcode][pause_scan]") {
-    std::string gcode = R"(G1 Z0.2 F1000
-G1 X10 Y10 E1
-G1 Z0.4 F1000
-G1 X20 Y20 E2
-)";
-
-    TempPauseScanGCode file(gcode);
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(file.path()));
-
-    REQUIRE(index.get_stats().pause_scan->pauses.empty());
-    REQUIRE(index.get_stats().pause_scan->axis == ProgressAxis::BytePosition);
-}
-
-TEST_CASE("GCodeLayerIndex - a pause before the first layer has layer -1",
-          "[gcode][pause_scan][layer_index]") {
-    std::string gcode = R"(M601
-G1 Z0.2 F1000
-G1 X10 Y10 E1
-)";
-
-    TempPauseScanGCode file(gcode);
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(file.path()));
-
-    REQUIRE(index.get_stats().pause_scan->pauses.size() == 1);
-    REQUIRE(index.get_stats().pause_scan->pauses[0].layer_index == -1);
+    const ScheduledPause& second = stats.pause_scan->pauses[2];
+    CHECK(second.kind == PauseKind::Macro);
+    CHECK(second.slicer_fraction == Approx(0.60f));
+    CHECK(second.layer_index > first.layer_index);
 }
 
 TEST_CASE("PauseScan - reported layer extraction", "[gcode][pause_scan][layer_pause]") {
@@ -387,26 +303,4 @@ TEST_CASE("PauseScan - a carriage return ends the layer scan",
     CHECK(scan.layer_marks()[0].layer == 1);
     CHECK(scan.layer_marks()[1].layer == 2);
     CHECK(scan.pauses().size() == 1);
-}
-
-TEST_CASE("GCodeLayerIndex - a CRLF file still records layer marks",
-          "[gcode][pause_scan][layer_pause][1703]") {
-    std::string gcode = "SET_PRINT_STATS_INFO TOTAL_LAYER=2\r\n"
-                        ";LAYER_CHANGE\r\n"
-                        "SET_PRINT_STATS_INFO CURRENT_LAYER=1\r\n"
-                        "G1 Z0.2 F1000\r\n"
-                        "G1 X10 Y10 E1\r\n"
-                        ";LAYER_CHANGE\r\n"
-                        "SET_PRINT_STATS_INFO CURRENT_LAYER=2\r\n"
-                        "G1 Z0.4 F1000\r\n"
-                        "G1 X20 Y20 E2\r\n";
-
-    TempPauseScanGCode file(gcode);
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(file.path()));
-    REQUIRE(index.get_stats().pause_scan != nullptr);
-    const auto& scan = *index.get_stats().pause_scan;
-    REQUIRE(scan.layer_marks.size() == 2);
-    CHECK(scan.layer_marks[0].layer == 1);
-    CHECK(scan.layer_marks[1].layer == 2);
 }

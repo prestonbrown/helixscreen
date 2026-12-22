@@ -1,10 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Connection page: its rows carry their callbacks, the Host row shows the
-// printer address from config, and the API Key row whether one is set. The XML names its callbacks
-// by string and silently skips one that is not registered, so a row whose callback went missing
-// stays on screen and does nothing.
+// The Connection page's API Key row. Row callbacks are checked for every settings
+// page in test_settings_page_rows.cpp.
 
 #include "ui_panel_settings.h"
 #include "ui_settings_connection.h"
@@ -26,16 +24,8 @@ struct ConnectionCallbacksFixture : LVGLUITestFixture {
     lv_obj_t* root_ = nullptr;
     lv_obj_t* panel_stub_ = nullptr;
     helix::Config* config_ = helix::Config::get_instance();
-    std::string saved_host_;
-    int saved_port_ = 0;
 
     ConnectionCallbacksFixture() {
-        const std::string key = config_->df();
-        saved_host_ = config_->get<std::string>(key + "moonraker_host", "");
-        saved_port_ = config_->get<int>(key + "moonraker_port", 7125);
-        config_->set<std::string>(key + "moonraker_host", "10.0.0.7");
-        config_->set<int>(key + "moonraker_port", 7125);
-
         SettingsManager::instance().init_subjects();
         auto& panel = get_global_settings_panel();
         panel.init_subjects();
@@ -62,48 +52,10 @@ struct ConnectionCallbacksFixture : LVGLUITestFixture {
         helix::ui::UpdateQueue::instance().drain();
         get_global_settings_panel().deinit_subjects();
         helix::ui::UpdateQueue::instance().drain();
-
-        const std::string key = config_->df();
-        config_->set<std::string>(key + "moonraker_host", saved_host_);
-        config_->set<int>(key + "moonraker_port", saved_port_);
-    }
-
-    bool row_runs(const char* row, const char* callback) {
-        lv_obj_t* r = lv_obj_find_by_name(root_, row);
-        REQUIRE(r != nullptr);
-        lv_event_cb_t cb = lv_xml_get_event_cb(nullptr, callback);
-        REQUIRE(cb != nullptr);
-        for (uint32_t i = 0; i < lv_obj_get_event_count(r); ++i) {
-            if (lv_event_dsc_get_cb(lv_obj_get_event_dsc(r, i)) == cb) {
-                return true;
-            }
-        }
-        return false;
     }
 };
 
 } // namespace
-
-TEST_CASE_METHOD(ConnectionCallbacksFixture, "Connection page: every row runs its callback",
-                 "[settings][connection_callbacks]") {
-    CHECK(row_runs("row_network", "on_network_clicked"));
-    CHECK(row_runs("row_printers", "on_printers_clicked"));
-    CHECK(row_runs("row_printer_host", "on_change_host_clicked"));
-    // The key is edited beside the host, in the same dialog.
-    CHECK(row_runs("row_printer_api_key", "on_change_host_clicked"));
-    CHECK(row_runs("row_screen_sharing", "on_screen_sharing_clicked"));
-}
-
-TEST_CASE_METHOD(ConnectionCallbacksFixture,
-                 "Connection page: the Host row shows the configured address",
-                 "[settings][connection_callbacks]") {
-    lv_obj_t* row = lv_obj_find_by_name(root_, "row_printer_host");
-    REQUIRE(row != nullptr);
-    lv_obj_t* description = lv_obj_find_by_name(row, "status");
-    REQUIRE(description != nullptr);
-
-    CHECK(std::string(lv_label_get_text(description)) == "10.0.0.7:7125");
-}
 
 TEST_CASE_METHOD(ConnectionCallbacksFixture,
                  "Connection page: the API Key row says whether a key is set, never the key",

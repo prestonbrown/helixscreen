@@ -11,43 +11,35 @@
 
 using namespace helix;
 
-TEST_CASE("bed_dimensions falls back to 235x235 with no api and no state", "[bed_dimensions]") {
-    auto d = helix::bed_dimensions(nullptr, nullptr);
-    REQUIRE(d.w_mm == Catch::Approx(235.0f));
-    REQUIRE(d.h_mm == Catch::Approx(235.0f));
-    REQUIRE(d.origin_x == Catch::Approx(0.0f));
-    REQUIRE(d.origin_y == Catch::Approx(0.0f));
+TEST_CASE("bed_dimensions follows the build volume, else 235x235", "[bed_dimensions]") {
+    struct Row {
+        const char* name;
+        float x_min, x_max, y_min, y_max;
+        float w, h, origin_x, origin_y;
+    };
+    const Row rows[] = {
+        // Not yet populated: a zero-width bed would give BedCoordMapper a zero scale.
+        {"degenerate", 0, 0, 0, 0, 235, 235, 0, 0},
+        {"populated", 0, 350, 0, 350, 350, 350, 0, 0},
+        {"delta", -100, 100, -100, 100, 200, 200, -100, -100},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto d =
+            helix::bed_dimensions_from_volume(row.x_min, row.x_max, row.y_min, row.y_max);
+        CHECK(d.w_mm == Catch::Approx(row.w));
+        CHECK(d.h_mm == Catch::Approx(row.h));
+        CHECK(d.origin_x == Catch::Approx(row.origin_x));
+        CHECK(d.origin_y == Catch::Approx(row.origin_y));
+    }
+    const auto none = helix::bed_dimensions(nullptr, nullptr);
+    CHECK(none.w_mm == Catch::Approx(235.0f));
+    CHECK(none.h_mm == Catch::Approx(235.0f));
+    CHECK(none.origin_x == Catch::Approx(0.0f));
 }
 
-TEST_CASE("bed_dimensions rejects a degenerate build volume", "[bed_dimensions]") {
-    // A build volume that has not been populated yet reports x_max == x_min,
-    // giving a zero-width bed. That must fall through to the default rather
-    // than produce a zero scale in BedCoordMapper.
-    helix::BedDimensions d = helix::bed_dimensions_from_volume(0.0f, 0.0f, 0.0f, 0.0f);
-    REQUIRE(d.w_mm == Catch::Approx(235.0f));
-    REQUIRE(d.h_mm == Catch::Approx(235.0f));
-}
-
-TEST_CASE("bed_dimensions uses a populated build volume", "[bed_dimensions]") {
-    helix::BedDimensions d = helix::bed_dimensions_from_volume(0.0f, 350.0f, 0.0f, 350.0f);
-    REQUIRE(d.w_mm == Catch::Approx(350.0f));
-    REQUIRE(d.h_mm == Catch::Approx(350.0f));
-    REQUIRE(d.origin_x == Catch::Approx(0.0f));
-}
-
-TEST_CASE("bed_dimensions carries a negative origin through for delta beds", "[bed_dimensions]") {
-    helix::BedDimensions d = helix::bed_dimensions_from_volume(-100.0f, 100.0f, -100.0f, 100.0f);
-    REQUIRE(d.w_mm == Catch::Approx(200.0f));
-    REQUIRE(d.h_mm == Catch::Approx(200.0f));
-    REQUIRE(d.origin_x == Catch::Approx(-100.0f));
-    REQUIRE(d.origin_y == Catch::Approx(-100.0f));
-}
-
-// Regression: a bed that genuinely measures 235x235 (Ender 3, Voron 0, ...) but
-// reports a non-zero origin must NOT be misread as "no API data" just because its
-// derived w_mm/h_mm happen to equal the default sentinel. Exercises tier 1 through
-// a real IMoonrakerAPI so the sentinel-equality bug in bed_dimensions() (not
-// bed_dimensions_from_volume, which is unaffected) actually gets hit.
+// A bed that really measures 235x235 with a non-zero origin is API data, though its
+// size equals the fallback's.
 TEST_CASE("bed_dimensions preserves origin for a coincidentally-235mm bed", "[bed_dimensions]") {
     MockPrinter mock_printer;
     auto& api = mock_printer.api;

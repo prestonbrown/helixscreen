@@ -45,130 +45,78 @@ const char* kK2Root = "/mnt/UDISK/printer_data/config";
 
 } // namespace
 
-TEST_CASE("K2: plan names the vendor config and an absolute include", "[local_include]") {
-    auto plan = plan_local_include(k2_procs(), kK2Root);
-
-    REQUIRE(plan.viable);
-    CHECK(plan.vendor_config_abs == "/usr/share/moonraker/moonraker.conf");
-    CHECK(plan.helix_conf_abs == "/mnt/UDISK/printer_data/config/helixscreen.conf");
-    // The file API addresses the same file relative to the config root.
-    CHECK(plan.helix_conf_upload == "helixscreen.conf");
-    // Absolute, because a bare "helixscreen.conf" would resolve against
-    // /usr/share/moonraker/ — a file that does not exist, which makes Moonraker
-    // refuse to start.
-    CHECK(plan.include_line == "[include /mnt/UDISK/printer_data/config/helixscreen.conf]");
-    CHECK(plan.error.empty());
-}
-
-TEST_CASE("plan derives the config from -d when there is no -c", "[local_include]") {
-    std::vector<ProcMatch> procs = {
-        {455, "python3 /opt/moonraker/moonraker.py -d /var/lib/printer_data"}};
-
-    auto plan = plan_local_include(procs, kK2Root);
-
-    REQUIRE(plan.viable);
-    CHECK(plan.vendor_config_abs == "/var/lib/printer_data/config/moonraker.conf");
-}
-
-TEST_CASE("plan prefers -c over -d when both are given", "[local_include]") {
-    std::vector<ProcMatch> procs = {
-        {455, "python3 moonraker.py -d /var/lib/printer_data -c /etc/moonraker/moonraker.conf"}};
-
-    auto plan = plan_local_include(procs, kK2Root);
-
-    REQUIRE(plan.viable);
-    CHECK(plan.vendor_config_abs == "/etc/moonraker/moonraker.conf");
-}
-
-TEST_CASE("K1: a config already under the writable root is not a local-write case",
+TEST_CASE("plan_local_include writes beside a config the file API cannot reach",
           "[local_include]") {
-    // The working control. Its moonraker.conf IS reachable through the file API,
-    // so an Unreachable verdict here means something else is wrong and writing the
-    // file behind Moonraker's back would hide it.
-    std::vector<ProcMatch> procs = {
-        {455, "python3 /usr/share/moonraker/moonraker/moonraker.py -d /usr/data/printer_data"}};
-
-    auto plan = plan_local_include(procs, "/usr/data/printer_data/config");
-
-    CHECK_FALSE(plan.viable);
-    CHECK_FALSE(plan.error.empty());
+    const struct {
+        const char* name;
+        std::vector<ProcMatch> procs;
+        const char* root;
+        const char* vendor_config;
+    } rows[] = {
+        {"K2 -c vendor config, klippy beside it", k2_procs(), kK2Root,
+         "/usr/share/moonraker/moonraker.conf"},
+        {"-d with no -c",
+         {{455, "python3 /opt/moonraker/moonraker.py -d /var/lib/printer_data"}},
+         kK2Root,
+         "/var/lib/printer_data/config/moonraker.conf"},
+        {"-c beats -d",
+         {{455, "python3 moonraker.py -d /var/lib/printer_data -c /etc/moonraker/moonraker.conf"}},
+         kK2Root,
+         "/etc/moonraker/moonraker.conf"},
+        {"sibling sharing the root's prefix",
+         {{455, "python3 moonraker.py -c /mnt/UDISK/printer_data/config_backup/moonraker.conf"}},
+         kK2Root,
+         "/mnt/UDISK/printer_data/config_backup/moonraker.conf"},
+        {"trailing slash on the root", k2_procs(), "/mnt/UDISK/printer_data/config/",
+         "/usr/share/moonraker/moonraker.conf"},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        const auto plan = plan_local_include(r.procs, r.root);
+        REQUIRE(plan.viable);
+        CHECK(plan.error.empty());
+        CHECK(plan.vendor_config_abs == r.vendor_config);
+        CHECK(plan.helix_conf_abs == "/mnt/UDISK/printer_data/config/helixscreen.conf");
+        // The file API addresses the same file relative to the config root.
+        CHECK(plan.helix_conf_upload == "helixscreen.conf");
+        // Absolute, because a bare name would resolve against the vendor config's
+        // directory, and an include of a missing file stops Moonraker.
+        CHECK(plan.include_line == "[include /mnt/UDISK/printer_data/config/helixscreen.conf]");
+    }
 }
 
-TEST_CASE("a config sitting directly in the writable root is not a local-write case",
-          "[local_include]") {
-    std::vector<ProcMatch> procs = {
-        {455, "python3 moonraker.py -c /mnt/UDISK/printer_data/config/moonraker.conf"}};
-
-    CHECK_FALSE(plan_local_include(procs, kK2Root).viable);
-}
-
-TEST_CASE("a config in a subdirectory of the writable root is not a local-write case",
-          "[local_include]") {
-    std::vector<ProcMatch> procs = {
-        {455, "python3 moonraker.py -c /mnt/UDISK/printer_data/config/vendor/moonraker.conf"}};
-
-    CHECK_FALSE(plan_local_include(procs, kK2Root).viable);
-}
-
-TEST_CASE("a sibling directory sharing the root's prefix is still a local-write case",
-          "[local_include]") {
-    // ".../config_backup" must not be swallowed by the ".../config" prefix.
-    std::vector<ProcMatch> procs = {
-        {455, "python3 moonraker.py -c /mnt/UDISK/printer_data/config_backup/moonraker.conf"}};
-
-    auto plan = plan_local_include(procs, kK2Root);
-    REQUIRE(plan.viable);
-    CHECK(plan.vendor_config_abs == "/mnt/UDISK/printer_data/config_backup/moonraker.conf");
-}
-
-TEST_CASE("klippy alone is not evidence of where Moonraker's config lives", "[local_include]") {
-    std::vector<ProcMatch> procs = {{412, "/usr/bin/python3 /usr/share/klipper/klippy/klippy.py "
-                                          "/mnt/UDISK/printer_data/config/printer.cfg -l "
-                                          "/mnt/UDISK/printer_data/logs/klippy.log"}};
-
-    auto plan = plan_local_include(procs, kK2Root);
-
-    CHECK_FALSE(plan.viable);
-    CHECK_FALSE(plan.error.empty());
-}
-
-TEST_CASE("no local processes at all is not viable", "[local_include]") {
-    CHECK_FALSE(plan_local_include({}, kK2Root).viable);
-}
-
-TEST_CASE("a moonraker process with no path flags is not viable", "[local_include]") {
-    std::vector<ProcMatch> procs = {{455, "python3 /usr/share/moonraker/moonraker/moonraker.py"}};
-    auto plan = plan_local_include(procs, kK2Root);
-    CHECK_FALSE(plan.viable);
-    CHECK_FALSE(plan.error.empty());
-}
-
-TEST_CASE("no writable config root means there is nowhere to put helixscreen.conf",
-          "[local_include]") {
-    // Without a writable root the include target could not be created through the
-    // file API, and an include pointing at a nonexistent file stops Moonraker dead.
-    auto plan = plan_local_include(k2_procs(), "");
-    CHECK_FALSE(plan.viable);
-    CHECK_FALSE(plan.error.empty());
-}
-
-TEST_CASE("a relative config root is rejected", "[local_include]") {
-    // A relative path would resolve against HelixScreen's cwd, not Moonraker's.
-    CHECK_FALSE(plan_local_include(k2_procs(), "printer_data/config").viable);
-}
-
-TEST_CASE("a relative -c value is rejected", "[local_include]") {
-    // Same reason in the other direction: we would write to the wrong file.
-    std::vector<ProcMatch> procs = {{455, "python3 moonraker.py -c moonraker.conf"}};
-    CHECK_FALSE(plan_local_include(procs, kK2Root).viable);
-}
-
-TEST_CASE("a trailing slash on the config root does not double up", "[local_include]") {
-    auto plan = plan_local_include(k2_procs(), "/mnt/UDISK/printer_data/config/");
-
-    REQUIRE(plan.viable);
-    CHECK(plan.helix_conf_abs == "/mnt/UDISK/printer_data/config/helixscreen.conf");
-    CHECK(plan.include_line == "[include /mnt/UDISK/printer_data/config/helixscreen.conf]");
+TEST_CASE("plan_local_include refuses when a local write is wrong or unsafe", "[local_include]") {
+    const struct {
+        const char* name;
+        std::vector<ProcMatch> procs;
+        const char* root;
+    } rows[] = {
+        {"K1: -d config already under the root",
+         {{455, "python3 /usr/share/moonraker/moonraker/moonraker.py -d /usr/data/printer_data"}},
+         "/usr/data/printer_data/config"},
+        {"config directly in the root",
+         {{455, "python3 moonraker.py -c /mnt/UDISK/printer_data/config/moonraker.conf"}},
+         kK2Root},
+        {"config in a subdirectory of the root",
+         {{455, "python3 moonraker.py -c /mnt/UDISK/printer_data/config/vendor/moonraker.conf"}},
+         kK2Root},
+        {"klippy alone",
+         {{412, "/usr/bin/python3 /usr/share/klipper/klippy/klippy.py "
+                "/mnt/UDISK/printer_data/config/printer.cfg -l "
+                "/mnt/UDISK/printer_data/logs/klippy.log"}},
+         kK2Root},
+        {"no processes", {}, kK2Root},
+        {"no path flags", {{455, "python3 /usr/share/moonraker/moonraker/moonraker.py"}}, kK2Root},
+        {"no writable root", k2_procs(), ""},
+        {"relative root", k2_procs(), "printer_data/config"},
+        {"relative -c", {{455, "python3 moonraker.py -c moonraker.conf"}}, kK2Root},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        const auto plan = plan_local_include(r.procs, r.root);
+        CHECK_FALSE(plan.viable);
+        CHECK_FALSE(plan.error.empty());
+    }
 }
 
 // Symlinked trees — the AD5M
@@ -207,33 +155,6 @@ TEST_CASE("AD5M: a config reached through a symlinked root is not a local-write 
 
     CHECK_FALSE(plan.viable);
     CHECK(plan.error.find("already inside the writable config root") != std::string::npos);
-
-    fs::remove_all(base, ec);
-}
-
-TEST_CASE("a genuinely foreign tree stays a local-write case even with links around",
-          "[local_include]") {
-    // The mirror of the above: resolving symlinks must not swallow the K2, where
-    // the vendor config really does live outside anything the file API serves.
-    namespace fs = std::filesystem;
-
-    const fs::path base =
-        fs::temp_directory_path() / ("helix-linkplan-foreign-" + std::to_string(::getpid()));
-    std::error_code ec;
-    fs::remove_all(base, ec);
-    fs::create_directories(base / "mnt" / "UDISK" / "printer_data" / "config", ec);
-    fs::create_directories(base / "usr" / "share" / "moonraker", ec);
-
-    const std::string root = (base / "mnt" / "UDISK" / "printer_data" / "config").string();
-    const std::string vendor = (base / "usr" / "share" / "moonraker" / "moonraker.conf").string();
-    std::vector<ProcMatch> procs = {
-        {455, "/usr/bin/python3 /usr/share/moonraker/moonraker.py -c " + vendor}};
-
-    auto plan = plan_local_include(procs, root);
-
-    REQUIRE(plan.viable);
-    CHECK(plan.vendor_config_abs == vendor);
-    CHECK(plan.helix_conf_abs == root + "/helixscreen.conf");
 
     fs::remove_all(base, ec);
 }

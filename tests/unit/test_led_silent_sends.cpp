@@ -111,12 +111,24 @@ struct SilentSendFixture : public LVGLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(SilentSendFixture,
-                 "LedAutoState: a print-start theme change sends without claiming the busy toast",
+                 "LedAutoState: a print-start action sends without claiming the busy toast",
                  "[led][silent_send]") {
+    struct Case {
+        helix::led::LedStateAction action;
+        std::vector<std::string> strips;
+        std::vector<const char*> sent;
+    };
+    // "off" takes every set_power(false) branch: effect stop, native and output-pin off.
+    const Case c =
+        GENERATE(Case{{"color", 0x00FF00, 100, "", 0, ""}, {"neopixel chamber_light"}, {"SET_LED"}},
+                 Case{{"off", 0xFFFFFF, 100, "", 0, ""},
+                      {"neopixel chamber_light", "output_pin cabinet"},
+                      {"SET_LED_EFFECT", "SET_LED", "SET_PIN"}});
+    CAPTURE(c.action.action_type);
     auto& as = helix::led::LedAutoState::instance();
     as.init(state);
-    as.set_mapping("printing", {"color", 0x00FF00, 100, "", 0, ""});
-    as.set_strips({"neopixel chamber_light"});
+    as.set_mapping("printing", c.action);
+    as.set_strips(c.strips);
     as.set_enabled(true); // evaluate() applies the idle default outside the gate
     drain();
     client.clear_gcode_script_history();
@@ -126,32 +138,11 @@ TEST_CASE_METHOD(SilentSendFixture,
                        static_cast<int>(helix::PrintJobState::PRINTING));
     drain();
 
-    REQUIRE(sent_gcode_containing("SET_LED"));                 // the theme send reached Klipper
-    CHECK(state.calibration_state().claim_busy_queue_toast()); // silent chain claimed nothing
-}
-
-TEST_CASE_METHOD(SilentSendFixture,
-                 "LedAutoState: an off action during print start stops effects and pins silently",
-                 "[led][silent_send]") {
-    auto& as = helix::led::LedAutoState::instance();
-    as.init(state);
-    as.set_mapping("printing", {"off", 0xFFFFFF, 100, "", 0, ""});
-    as.set_strips({"neopixel chamber_light", "output_pin cabinet"});
-    as.set_enabled(true);
-    drain();
-    client.clear_gcode_script_history();
-
-    arm_print_start();
-    lv_subject_set_int(state.print_state().get_print_state_enum_subject(),
-                       static_cast<int>(helix::PrintJobState::PRINTING));
-    drain();
-
-    // Every set_power(false) branch fired: effect stop, native turn-off,
-    // output-pin turn-off. All discretionary, all inside the window.
-    REQUIRE(sent_gcode_containing("SET_LED_EFFECT"));
-    REQUIRE(sent_gcode_containing("SET_LED"));
-    REQUIRE(sent_gcode_containing("SET_PIN"));
-    CHECK(state.calibration_state().claim_busy_queue_toast());
+    for (const char* needle : c.sent) {
+        INFO(needle);
+        CHECK(sent_gcode_containing(needle)); // the send reached Klipper
+    }
+    CHECK(state.calibration_state().claim_busy_queue_toast()); // and claimed nothing
 }
 
 TEST_CASE_METHOD(SilentSendFixture,

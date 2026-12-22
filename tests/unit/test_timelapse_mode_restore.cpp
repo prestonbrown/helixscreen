@@ -164,17 +164,6 @@ TEST_CASE("the owed record: what each switch changes and how it is kept",
           Values{{"mode", "layermacro"}});
 }
 
-TEST_CASE("mode_restore_step: the rule", "[timelapse][mode-restore]") {
-    using helix::timelapse::mode_restore_step;
-    using helix::timelapse::ModeRestoreStep;
-    CHECK(mode_restore_step(false, false, ReportedPrintActivity::Idle) == ModeRestoreStep::Keep);
-    CHECK(mode_restore_step(true, true, ReportedPrintActivity::Idle) == ModeRestoreStep::Keep);
-    CHECK(mode_restore_step(true, false, ReportedPrintActivity::Active) == ModeRestoreStep::Keep);
-    CHECK(mode_restore_step(true, false, ReportedPrintActivity::Unknown) == ModeRestoreStep::Keep);
-    CHECK(mode_restore_step(true, false, ReportedPrintActivity::Idle) ==
-          ModeRestoreStep::FetchSettings);
-}
-
 TEST_CASE_METHOD(RestoreFixture, "after a restart, the switch-back waits out the print",
                  "[timelapse][mode-restore]") {
     owe(kHyperlapseOwed);

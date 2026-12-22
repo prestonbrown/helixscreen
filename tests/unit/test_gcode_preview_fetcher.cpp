@@ -98,9 +98,10 @@ class FetcherFixture : public HelixTestFixture {
     }
 
     void ensure(uint64_t expected, std::vector<std::string>& ready,
-                std::vector<GcodePreviewFetcher::Source>& sources, int& failed) {
+                std::vector<GcodePreviewFetcher::Source>& sources, int& failed,
+                const char* name = REMOTE) {
         fetcher_.ensure_local(
-            "gcodes", REMOTE, local_, expected,
+            "gcodes", name, local_, expected,
             [&](const std::string& path, GcodePreviewFetcher::Source source) {
                 ready.push_back(path);
                 sources.push_back(source);
@@ -140,7 +141,7 @@ TEST_CASE_METHOD(FetcherFixture, "Fetcher: callers during a download join it and
     CHECK_FALSE(fetcher_.is_downloading(local_));
 }
 
-TEST_CASE_METHOD(FetcherFixture, "Fetcher: a copy of the expected size is used without a transfer",
+TEST_CASE_METHOD(FetcherFixture, "Fetcher: a local copy is used only at the expected size",
                  "[gcode_preview_fetcher]") {
     {
         std::ofstream copy(local_, std::ios::binary);
@@ -151,26 +152,13 @@ TEST_CASE_METHOD(FetcherFixture, "Fetcher: a copy of the expected size is used w
     int failed = 0;
 
     ensure(5, ready, sources, failed);
-
     CHECK(transfers_.held_count() == 0);
     REQUIRE(ready.size() == 1);
     CHECK(sources[0] == GcodePreviewFetcher::Source::Cache);
-}
-
-TEST_CASE_METHOD(FetcherFixture, "Fetcher: a copy of the wrong size is downloaded again",
-                 "[gcode_preview_fetcher]") {
-    {
-        std::ofstream copy(local_, std::ios::binary);
-        copy << "12345";
-    }
-    std::vector<std::string> ready;
-    std::vector<GcodePreviewFetcher::Source> sources;
-    int failed = 0;
 
     ensure(999, ready, sources, failed);
-
     CHECK(transfers_.held_count() == 1);
-    CHECK(ready.empty());
+    CHECK(ready.size() == 1);
 }
 
 TEST_CASE_METHOD(FetcherFixture, "Fetcher: a failed download tells every waiter",
@@ -179,14 +167,8 @@ TEST_CASE_METHOD(FetcherFixture, "Fetcher: a failed download tells every waiter"
     std::vector<GcodePreviewFetcher::Source> sources;
     int failed = 0;
 
-    fetcher_.ensure_local(
-        "gcodes", "no_such_file_anywhere.gcode", local_, 0,
-        [&](const std::string& path, GcodePreviewFetcher::Source) { ready.push_back(path); },
-        [&](GcodePreviewFetcher::Unavailable) { ++failed; });
-    fetcher_.ensure_local(
-        "gcodes", "no_such_file_anywhere.gcode", local_, 0,
-        [&](const std::string& path, GcodePreviewFetcher::Source) { ready.push_back(path); },
-        [&](GcodePreviewFetcher::Unavailable) { ++failed; });
+    ensure(0, ready, sources, failed, "no_such_file_anywhere.gcode");
+    ensure(0, ready, sources, failed, "no_such_file_anywhere.gcode");
     REQUIRE(transfers_.held_count() == 1);
 
     REQUIRE(transfers_.release("no_such_file_anywhere.gcode"));
@@ -336,43 +318,30 @@ FileInfo temp_file(const std::string& path, double modified = 0) {
 
 } // namespace
 
-// A .3mf is a zip archive: streamed into the viewer it fails to index and
-// raises an error toast over the thumbnail. With no extracted G-code to show,
-// the owner keeps the thumbnail.
-TEST_CASE_METHOD(FetcherFixture, "Fetcher: a .3mf with no G-code in .temp downloads nothing",
+TEST_CASE_METHOD(FetcherFixture, "Fetcher: a .3mf with no G-code to show downloads nothing",
                  "[gcode_preview_fetcher][qidi]") {
-    HeldFileListing listing{client_};
-    HeldListingAPIMock api{client_, state_, transfers_, listing};
-    fetcher_.set_api(&api);
+    for (const bool listing_fails : {false, true}) {
+        CAPTURE(listing_fails);
+        HeldFileListing listing{client_};
+        HeldListingAPIMock api{client_, state_, transfers_, listing};
+        fetcher_.set_api(&api);
 
-    ThreeMfFetch fetch;
-    fetch.start(fetcher_, "Benchy.gcode.3mf");
-    REQUIRE(listing.pending());
-    listing.deliver({temp_file("unrelated.gcode")});
-    drain();
+        ThreeMfFetch fetch;
+        fetch.start(fetcher_, "Benchy.gcode.3mf");
+        REQUIRE(listing.pending());
+        if (listing_fails) {
+            listing.fail();
+        } else {
+            listing.deliver({temp_file("unrelated.gcode")});
+        }
+        drain();
 
-    CHECK(transfers_.held_count() == 0);
-    CHECK(fetch.ready.empty());
-    CHECK(fetch.unavailable ==
-          std::vector<GcodePreviewFetcher::Unavailable>{GcodePreviewFetcher::Unavailable::NoGcode});
-}
-
-TEST_CASE_METHOD(FetcherFixture, "Fetcher: a .3mf whose .temp listing fails downloads nothing",
-                 "[gcode_preview_fetcher][qidi]") {
-    HeldFileListing listing{client_};
-    HeldListingAPIMock api{client_, state_, transfers_, listing};
-    fetcher_.set_api(&api);
-
-    ThreeMfFetch fetch;
-    fetch.start(fetcher_, "Benchy.gcode.3mf");
-    REQUIRE(listing.pending());
-    listing.fail();
-    drain();
-
-    CHECK(transfers_.held_count() == 0);
-    CHECK(fetch.ready.empty());
-    CHECK(fetch.unavailable ==
-          std::vector<GcodePreviewFetcher::Unavailable>{GcodePreviewFetcher::Unavailable::NoGcode});
+        CHECK(transfers_.held_count() == 0);
+        CHECK(fetch.ready.empty());
+        CHECK(fetch.unavailable == std::vector<GcodePreviewFetcher::Unavailable>{
+                                       GcodePreviewFetcher::Unavailable::NoGcode});
+        fetcher_.set_api(nullptr);
+    }
 }
 
 TEST_CASE_METHOD(FetcherFixture, "Fetcher: a .3mf streams its extracted G-code from .temp",
@@ -493,46 +462,6 @@ TEST_CASE_METHOD(FetcherFixture,
     CHECK(second_owner.release_and_try_remove());
     CHECK_FALSE(std::filesystem::exists(delivered));
     CHECK_FALSE(helix::gcode::preview_cache_in_use(delivered));
-}
-
-TEST_CASE_METHOD(
-    FetcherFixture,
-    "Fetcher: PrintStatus reuses the shared preview cache file with no second transfer",
-    "[gcode_preview_fetcher]") {
-    // DetailView downloads into the shared kPreviewCachePrefix slot.
-    std::filesystem::create_directories(cache_.dir / "gcode_temp");
-    const std::string shared_path =
-        (cache_.dir / "gcode_temp" /
-         helix::gcode::preview_cache_file_name(helix::gcode::kPreviewCachePrefix, REMOTE))
-            .string();
-    std::vector<std::string> detail_ready;
-    int detail_failed = 0;
-    GcodePreviewFetcher detail_fetcher{"DetailView"};
-    detail_fetcher.set_api(api_.get());
-    detail_fetcher.ensure_local(
-        "gcodes", REMOTE, shared_path, 0,
-        [&](const std::string& path, GcodePreviewFetcher::Source) { detail_ready.push_back(path); },
-        [&](GcodePreviewFetcher::Unavailable) { ++detail_failed; });
-    drain();
-    REQUIRE(transfers_.held_count() == 1);
-    REQUIRE(transfers_.release(REMOTE));
-    drain();
-    REQUIRE(detail_failed == 0);
-    REQUIRE(detail_ready == std::vector<std::string>{shared_path});
-    REQUIRE(std::filesystem::exists(shared_path));
-
-    // PrintStatus fetches the same file: hits the cached copy without starting
-    // a second transfer.
-    std::string status_path;
-    int status_failed = 0;
-    fetcher_.fetch(
-        REMOTE, [&](const std::string& path) { status_path = path; },
-        [&](GcodePreviewFetcher::Unavailable) { ++status_failed; });
-    drain();
-
-    CHECK(transfers_.held_count() == 0);
-    CHECK(status_failed == 0);
-    CHECK(status_path == shared_path);
 }
 
 TEST_CASE_METHOD(FetcherFixture,

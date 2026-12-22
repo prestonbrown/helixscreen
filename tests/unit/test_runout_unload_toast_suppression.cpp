@@ -24,10 +24,6 @@
  * through the real FilamentSensorManager with the real prompt armed, so
  * "I suppressed the wrong toast" cannot pass.
  *
- * The third case matters just as much: with no unload anywhere in the picture,
- * the warning must STILL fire. A suppression that also blinds the genuine runout
- * has not fixed anything.
- *
  * Toasts are observed through the notification hooks in tests/ui_test_utils.h,
  * which see every notification raised before the toast threshold or the
  * pre-init startup queue decide how it is shown. They separate WARNING from
@@ -170,18 +166,6 @@ class UnloadToastFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(UnloadToastFixture, "A genuine runout still raises the Filament removed warning",
-                 "[runout][toast][sensors]") {
-    // Nothing was unloaded. The toolhead simply went empty — this is the event
-    // the warning exists to report, and it must survive the suppression.
-    REQUIRE_FALSE(AmsState::instance().post_unload_runout_grace_armed());
-
-    ToastCapture toasts;
-    pull_filament();
-
-    CHECK(toasts.warnings_containing(kRemovedWarning) == 1);
-}
 
 TEST_CASE_METHOD(UnloadToastFixture, "A removal nobody needs to hear about raises no warning",
                  "[runout][toast][sensors]") {

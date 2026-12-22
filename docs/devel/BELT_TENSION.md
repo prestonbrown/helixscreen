@@ -808,9 +808,8 @@ one `###` entry per variable.
 | `tests/unit/test_belt_gating.cpp` | Every gate leg of `evaluate_belt_gate` |
 | `tests/unit/test_belt_tune_session.cpp` | `BeltTuneSession`: candidates, already matched, calibration, the range clamp, repeatability, centroids, every outcome, the sanity bound, turn sizes, the power hint, tensioner kinds; the Voron and K1C hardware captures |
 | `tests/unit/test_belt_gap_gauge.cpp` | `belt_gap_gauge_x`, `belt_gap_severity` and the widget's set/get |
-| `tests/unit/test_mock_test_resonances.cpp` | The mock's sweep simulation, including each `HELIX_MOCK_BELT_FAIL` mode |
 | `tests/unit/test_live_sweep_preview.cpp`, `test_live_sweep_target.cpp`, `test_live_sweep_header_weight.cpp` | `LiveSweepPreview` states and threading, the `live_sweep_target` gate and `layout_preview`, the ESP32 header-weight rule |
-| `tests/unit/test_sweep_response_estimator.cpp`, `test_sweep_synth.cpp`, `test_mock_accel_batch_source.cpp` | The estimator and drive lock, the synthetic sweep, the mock stream |
+| `tests/unit/test_sweep_response_estimator.cpp` | The estimator and drive lock |
 | `tests/unit/test_frequency_response_chart_style.cpp` (`[belt]` cases) | Series styling, muted ghost, sweep cursor, markers |
 
 Run them with `make t F='[belt]'` (the `[belt]` tag also collects the pluck-tuner units

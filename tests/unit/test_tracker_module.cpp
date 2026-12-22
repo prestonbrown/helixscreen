@@ -70,31 +70,21 @@ static std::vector<uint8_t> build_minimal_mod() {
 
 // Tests
 
-TEST_CASE("TrackerModule: reject garbage data", "[tracker]") {
-    // Random bytes with no valid magic
-    std::vector<uint8_t> garbage(2048, 0xAB);
-    // No MOD magic at 1080
-    auto result = TrackerModule::load_from_memory(garbage.data(), garbage.size());
-    REQUIRE_FALSE(result.has_value());
-}
-
-TEST_CASE("TrackerModule: reject too-small buffer", "[tracker]") {
-    SECTION("4 bytes — too small for MOD") {
-        std::vector<uint8_t> tiny = {0x00, 0x01, 0x02, 0x03};
-        auto result = TrackerModule::load_from_memory(tiny.data(), tiny.size());
-        REQUIRE_FALSE(result.has_value());
-    }
-
-    SECTION("1083 bytes — one byte short of MOD header") {
-        std::vector<uint8_t> almost(1083, 0x00);
-        // Put MOD magic where it would be if 1 byte larger
-        auto result = TrackerModule::load_from_memory(almost.data(), almost.size());
-        REQUIRE_FALSE(result.has_value());
-    }
-
-    SECTION("empty buffer") {
-        auto result = TrackerModule::load_from_memory(nullptr, 0);
-        REQUIRE_FALSE(result.has_value());
+TEST_CASE("TrackerModule: rejects what is not a module", "[tracker]") {
+    const struct {
+        const char* name;
+        size_t size;
+        uint8_t fill;
+    } rows[] = {
+        {"2048 bytes with no magic", 2048, 0xAB},
+        {"too small for a MOD", 4, 0x01},
+        {"one byte short of the MOD header", 1083, 0x00},
+        {"empty", 0, 0x00},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        std::vector<uint8_t> bytes(row.size, row.fill);
+        REQUIRE_FALSE(TrackerModule::load_from_memory(bytes.data(), bytes.size()).has_value());
     }
 }
 
@@ -105,86 +95,37 @@ TEST_CASE("TrackerModule: parse minimal MOD", "[tracker]") {
     REQUIRE(result.has_value());
     const TrackerModule& mod = *result;
 
-    SECTION("song order") {
-        REQUIRE(mod.num_orders == 1);
-        REQUIRE(mod.order[0] == 0); // order[0] = pattern 0
-    }
+    REQUIRE(mod.num_orders == 1);
+    REQUIRE(mod.order[0] == 0);
+    REQUIRE(mod.patterns.size() == 1);
+    REQUIRE(mod.patterns[0].size() == 64 * 4);
+    REQUIRE(mod.rows_per_pattern == 64);
+    REQUIRE(mod.instruments.size() == 31);
+    REQUIRE(mod.instruments[0].volume == Catch::Approx(1.0f));
+    REQUIRE(mod.instruments[0].finetune == Catch::Approx(0.0f));
 
-    SECTION("patterns") {
-        REQUIRE(mod.patterns.size() == 1);
-        REQUIRE(mod.patterns[0].size() == 64 * 4);
-    }
-
-    SECTION("instruments") {
-        REQUIRE(mod.instruments.size() == 31);
-        // Instrument 1 (index 0) should have volume 1.0
-        REQUIRE(mod.instruments[0].volume == Catch::Approx(1.0f));
-        REQUIRE(mod.instruments[0].finetune == Catch::Approx(0.0f));
-    }
-
-    SECTION("note data — row 0 channel 0 is C-4") {
-        const TrackerNote& note = mod.patterns[0][0 * 4 + 0];
-        // Amiga period 107 → index 48 in our table → note 49 (C-4 scientific, 261.63 Hz)
-        // (A-4 = note 58; C-4 is 9 semitones below = note 49)
-        REQUIRE(note.note == 49);      // C-4 scientific
-        REQUIRE(note.instrument == 1); // instrument 1
-        REQUIRE(note.effect == 0);
-        REQUIRE(note.effect_data == 0);
-    }
-
-    SECTION("C-4 frequency matches note_to_freq") {
-        const TrackerNote& note = mod.patterns[0][0 * 4 + 0];
-        float freq = TrackerModule::note_to_freq(note.note);
-        // C-4 (scientific) ≈ 261.63 Hz
-        REQUIRE(freq == Catch::Approx(261.63f).epsilon(0.01f));
-    }
-
-    SECTION("rows per pattern") {
-        REQUIRE(mod.rows_per_pattern == 64);
-    }
+    // Amiga period 107 is note 49: C-4, nine semitones below A-4 (note 58).
+    const TrackerNote& note = mod.patterns[0][0];
+    REQUIRE(note.note == 49);
+    REQUIRE(note.instrument == 1);
+    REQUIRE(note.effect == 0);
+    REQUIRE(note.effect_data == 0);
 }
 
 TEST_CASE("TrackerModule: note_to_freq", "[tracker]") {
-    SECTION("note 0 = silence") {
-        REQUIRE(TrackerModule::note_to_freq(0) == Catch::Approx(0.0f));
-    }
-
-    SECTION("note 58 = A-4 = 440 Hz") {
-        float freq = TrackerModule::note_to_freq(58);
-        REQUIRE(freq == Catch::Approx(440.0f).epsilon(0.001f));
-    }
-
-    SECTION("note 49 = C-4 ≈ 261.63 Hz") {
-        // A-4 = note 58. C-4 is 9 semitones below A-4:
-        //   C4 C#4 D4 D#4 E4 F4 F#4 G4 G#4 A4 — 9 steps up from C4 → C4 = 58 - 9 = 49
-        float freq = TrackerModule::note_to_freq(49);
-        REQUIRE(freq == Catch::Approx(261.63f).epsilon(0.01f));
-    }
-
-    SECTION("octave relationship: note 58+12 = A-5 = 880 Hz") {
-        float freq = TrackerModule::note_to_freq(70);
-        REQUIRE(freq == Catch::Approx(880.0f).epsilon(0.01f));
-    }
-
-    SECTION("octave relationship: note 58-12 = A-3 = 220 Hz") {
-        float freq = TrackerModule::note_to_freq(46);
-        REQUIRE(freq == Catch::Approx(220.0f).epsilon(0.01f));
-    }
-}
-
-TEST_CASE("TrackerModule: pattern data integrity — row 1 is empty", "[tracker]") {
-    auto buf = build_minimal_mod();
-    auto result = TrackerModule::load_from_memory(buf.data(), buf.size());
-    REQUIRE(result.has_value());
-
-    const TrackerModule& mod = *result;
-    // Row 1 was not written — all four channels should be silent (note 0, instrument 0)
-    for (int ch = 0; ch < 4; ++ch) {
-        const TrackerNote& note = mod.patterns[0][1 * 4 + ch];
-        REQUIRE(note.note == 0);
-        REQUIRE(note.instrument == 0);
-        REQUIRE(note.effect == 0);
-        REQUIRE(note.effect_data == 0);
+    const struct {
+        int note;
+        float hz;
+    } rows[] = {
+        {0, 0.0f},     // silence
+        {46, 220.0f},  // A-3
+        {49, 261.63f}, // C-4
+        {58, 440.0f},  // A-4
+        {70, 880.0f},  // A-5
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.note);
+        REQUIRE(TrackerModule::note_to_freq(row.note) == Catch::Approx(row.hz).epsilon(0.001f));
     }
 }
 

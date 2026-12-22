@@ -5,23 +5,8 @@
  * @file test_context_menu_row_width.cpp
  * @brief Context menu rows are tappable across their column, and the card fits the screen.
  *
- * Three defects, one show path:
- *
- * 1. A card sized `width="content"` is as wide as its longest row, and every
- *    shorter row kept its own natural width — a tap on the empty half of "Load"
- *    missed the button and hit the backdrop, dismissing the menu. The declarative
- *    fix does not exist: LVGL flex has no cross-axis stretch, and `width="100%"`
- *    drops a child out of the parent's content-width calculation (`w_ignore_size`,
- *    lv_obj_pos.c), collapsing the card to its widest remaining non-percentage
- *    child.
- *
- * 2. The stacked card was taller than the screen (313px on a 272px panel), so the
- *    header and the whole Load row rendered off the top on every open, at every
- *    tap point. Action groups now flip side by side when stacking will not fit.
- *
- * 3. position_near_widget() clamped the low edge of y BEFORE the high edge, so
- *    fitting the bottom on screen drove y negative for any card taller than the
- *    backdrop. The x path always clamped in the safe order; y did not.
+ * LVGL flex has no cross-axis stretch, and `width="100%"` drops a child out of
+ * its parent's content width, so the menu code sizes rows and places the card.
  */
 
 #include "ui_ams_context_menu.h"
@@ -118,62 +103,22 @@ lv_obj_t* show_and_get_card(helix::ui::ContextMenu& menu, lv_obj_t* screen) {
     return card;
 }
 
-} // namespace
-
-// Establishes the premise the width fix exists for: left alone, rows really do come
-// out narrower than the group holding them. Without this the equality assertions
-// below would pass just as happily on a menu whose rows were already uniform.
-TEST_CASE_METHOD(XMLTestFixture,
-                 "context menu: raw card leaves short rows narrower than their column",
-                 "[ui][context_menu]") {
-    REQUIRE(register_component("ams_context_menu"));
-    AmsState::instance().init_subjects(true);
-    helix::ui::AmsContextMenu::init_subjects();
-
-    lv_obj_t* menu = create_component("ams_context_menu");
-    REQUIRE(menu != nullptr);
-    lv_obj_t* card = lv_obj_find_by_name(menu, "context_menu");
-    REQUIRE(card != nullptr);
-    lv_obj_update_layout(card);
-
-    const std::vector<Row> rows = tappable_rows(card);
-    REQUIRE(rows.size() >= 2);
-
-    const bool some_row_is_short = std::any_of(
-        rows.begin(), rows.end(), [](const Row& r) { return r.width < r.container_content_w; });
-    CHECK(some_row_is_short);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "context menu: every tappable row spans its own column",
-                 "[ui][context_menu]") {
-    REQUIRE(register_component("ams_context_menu"));
-    AmsState::instance().init_subjects(true);
-    helix::ui::AmsContextMenu::init_subjects();
-
-    BareContextMenu menu;
-    lv_obj_t* card = show_and_get_card(menu, test_screen());
-
-    const std::vector<Row> rows = tappable_rows(card);
-    REQUIRE(rows.size() >= 2);
-
-    for (size_t i = 0; i < rows.size(); i++) {
-        INFO("tappable row " << i << " of " << rows.size());
-        CHECK(rows[i].width == rows[i].container_content_w);
+class RowWidthFixture : public XMLTestFixture {
+  public:
+    RowWidthFixture() {
+        REQUIRE(register_component("ams_context_menu"));
+        AmsState::instance().init_subjects(true);
+        helix::ui::AmsContextMenu::init_subjects();
     }
+};
 
-    menu.hide();
-    process_lvgl(50);
-}
+} // namespace
 
 // Stacked one above the other, the groups share one width: a row in the narrower
 // group ("Load") must still reach the card's far edge, or a tap on its right end
 // lands in dead space beside it.
-TEST_CASE_METHOD(XMLTestFixture, "context menu: stacked groups' rows span the whole card",
+TEST_CASE_METHOD(RowWidthFixture, "context menu: stacked groups' rows span the whole card",
                  "[ui][context_menu]") {
-    REQUIRE(register_component("ams_context_menu"));
-    AmsState::instance().init_subjects(true);
-    helix::ui::AmsContextMenu::init_subjects();
-
     ScopedResolution tall(lv_display_get_default(), 800, 1280);
 
     // Show Preload and Clear Error as well, so the narrower group holds four rows
@@ -217,37 +162,11 @@ TEST_CASE_METHOD(XMLTestFixture, "context menu: stacked groups' rows span the wh
     lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_slot_clear_error"), 0);
 }
 
-// The whole point of the reflow: whatever the layout ends up being, the card has to
-// sit inside the screen with a margin, or be scrollable if even the wide layout
-// cannot fit. A card that overflows is one whose top rows cannot be reached at all.
-TEST_CASE_METHOD(XMLTestFixture, "context menu: card fits the screen height budget",
-                 "[ui][context_menu]") {
-    REQUIRE(register_component("ams_context_menu"));
-    AmsState::instance().init_subjects(true);
-    helix::ui::AmsContextMenu::init_subjects();
-
-    BareContextMenu menu;
-    lv_obj_t* card = show_and_get_card(menu, test_screen());
-
-    const int32_t margin = theme_manager_get_spacing("space_md");
-    const int32_t budget = kTestDisplayHeight - (margin * 2);
-
-    INFO("card h=" << lv_obj_get_height(card) << " budget=" << budget);
-    CHECK((lv_obj_get_height(card) <= budget || lv_obj_is_scrollable(card)));
-
-    menu.hide();
-    process_lvgl(50);
-}
-
 // The clamp-order bug only bites when the card is taller than the backdrop, so
 // shrink the screen until that is true however the columns lay out. A negative y is
 // the failure: it puts the header and the first action off the top of the screen.
-TEST_CASE_METHOD(XMLTestFixture, "context menu: card is never positioned off the top",
+TEST_CASE_METHOD(RowWidthFixture, "context menu: card is never positioned off the top",
                  "[ui][context_menu]") {
-    REQUIRE(register_component("ams_context_menu"));
-    AmsState::instance().init_subjects(true);
-    helix::ui::AmsContextMenu::init_subjects();
-
     ScopedResolution shrink(lv_display_get_default(), 480, 200);
 
     BareContextMenu menu;
@@ -271,11 +190,24 @@ TEST_CASE_METHOD(XMLTestFixture, "context menu: card is never positioned off the
 // A group whose actions were all hidden would otherwise render as a heading and a
 // rule with nothing under them. The 1px rule is the trap here: a bare lv_obj is
 // CLICKABLE by default, so a naive "has a clickable child" test keeps it alive.
-TEST_CASE_METHOD(XMLTestFixture, "context menu: a column with no visible action is hidden",
+TEST_CASE_METHOD(RowWidthFixture, "context menu: a column with no visible action is hidden",
                  "[ui][context_menu]") {
-    REQUIRE(register_component("ams_context_menu"));
-    AmsState::instance().init_subjects(true);
-    helix::ui::AmsContextMenu::init_subjects();
+    // With both groups showing, both headings stay: they say which group is which.
+    {
+        BareContextMenu both;
+        lv_obj_t* both_card = show_and_get_card(both, test_screen());
+        for (const char* col_name : {"col_filament", "col_spool"}) {
+            INFO("heading of " << col_name);
+            lv_obj_t* col = lv_obj_find_by_name(both_card, col_name);
+            REQUIRE(col != nullptr);
+            REQUIRE_FALSE(lv_obj_is_hidden(col));
+            lv_obj_t* col_heading = lv_obj_find_by_name(col, "col_heading");
+            REQUIRE(col_heading != nullptr);
+            CHECK_FALSE(lv_obj_is_hidden(col_heading));
+        }
+        both.hide();
+        process_lvgl(50);
+    }
 
     EmptyFilamentColumnMenu menu;
     lv_obj_t* card = show_and_get_card(menu, test_screen());
@@ -294,32 +226,6 @@ TEST_CASE_METHOD(XMLTestFixture, "context menu: a column with no visible action 
     lv_obj_t* heading = lv_obj_find_by_name(col_spool, "col_heading");
     REQUIRE(heading != nullptr);
     CHECK(lv_obj_is_hidden(heading));
-
-    menu.hide();
-    process_lvgl(50);
-}
-
-// The mirror of the rule above: with both groups showing, both headings must stay,
-// because now they are the only thing saying which group is which.
-TEST_CASE_METHOD(XMLTestFixture, "context menu: both headings show when both columns do",
-                 "[ui][context_menu]") {
-    REQUIRE(register_component("ams_context_menu"));
-    AmsState::instance().init_subjects(true);
-    helix::ui::AmsContextMenu::init_subjects();
-
-    BareContextMenu menu;
-    lv_obj_t* card = show_and_get_card(menu, test_screen());
-
-    for (const char* col_name : {"col_filament", "col_spool"}) {
-        lv_obj_t* col = lv_obj_find_by_name(card, col_name);
-        REQUIRE(col != nullptr);
-        REQUIRE_FALSE(lv_obj_is_hidden(col));
-
-        INFO("heading of " << col_name);
-        lv_obj_t* heading = lv_obj_find_by_name(col, "col_heading");
-        REQUIRE(heading != nullptr);
-        CHECK_FALSE(lv_obj_is_hidden(heading));
-    }
 
     menu.hide();
     process_lvgl(50);

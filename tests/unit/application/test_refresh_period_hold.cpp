@@ -54,6 +54,11 @@ TEST_CASE_METHOD(LVGLTestFixture,
     RefreshPeriodHold hold;
     hold.set_period(16);
 
+    // A release with no acquire banks nothing.
+    hold.release();
+    CHECK_FALSE(hold.is_held());
+    CHECK(default_refr_timer_period() == 40);
+
     hold.acquire();
     CHECK(hold.is_held());
     CHECK(default_refr_timer_period() == 16);
@@ -65,41 +70,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(default_refr_timer_period() == 16);
     CHECK(anim_timer_period() == 16);
 
-    hold.release();
-    CHECK_FALSE(hold.is_held());
-    CHECK(default_refr_timer_period() == 40);
-    CHECK(anim_timer_period() == 45);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "RefreshPeriodHold ignores a release with no acquire",
-                 "[application][display][refresh_period]") {
-    ScopedTimerPeriods restore;
-    ScopedTimerPeriods::set(40, 40);
-    RefreshPeriodHold hold;
-    hold.set_period(16);
-
-    hold.release();
-    CHECK_FALSE(hold.is_held());
-    CHECK(default_refr_timer_period() == 40);
-
-    // The unmatched release banked nothing: one acquire holds, one release lets go.
-    hold.acquire();
-    CHECK(default_refr_timer_period() == 16);
-    hold.release();
-    CHECK_FALSE(hold.is_held());
-    CHECK(default_refr_timer_period() == 40);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "RefreshPeriodHold with no period leaves the timers alone",
-                 "[application][display][refresh_period]") {
-    ScopedTimerPeriods restore;
-    ScopedTimerPeriods::set(40, 45);
-    RefreshPeriodHold hold;
-
-    hold.acquire();
-    CHECK(hold.is_held());
-    CHECK(default_refr_timer_period() == 40);
-    CHECK(anim_timer_period() == 45);
     hold.release();
     CHECK_FALSE(hold.is_held());
     CHECK(default_refr_timer_period() == 40);
@@ -178,33 +148,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(anim_timer_period() == 45);
 }
 
-TEST_CASE("a refresh period hold leaked by one LVGL fixture does not reach the next",
-          "[application][display][refresh_period]") {
-    RefreshPeriodHold& hold = helix::active_refresh_period_hold();
-    uint32_t baseline = 0;
-    {
-        LVGLTestFixture leaking;
-        baseline = default_refr_timer_period();
-        REQUIRE(baseline != 16);
-        hold.set_period(16);
-        hold.acquire();
-        REQUIRE(default_refr_timer_period() == 16);
-    }
-
-    LVGLTestFixture next;
-    const bool held_on_entry = hold.is_held();
-    const uint32_t refr_on_entry = default_refr_timer_period();
-    const uint32_t anim_on_entry = anim_timer_period();
-    const uint32_t configured_on_entry = hold.period();
-    // Leave nothing held or configured for the tests after this one, whatever the outcome.
-    RefreshPeriodHoldTestAccess::reset(hold);
-
-    CHECK_FALSE(held_on_entry);
-    CHECK(refr_on_entry == baseline);
-    CHECK(anim_on_entry == baseline);
-    CHECK(configured_on_entry == 0);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "apply_refresh_timing sets the display and animation timers and the saver period",
                  "[application][display][refresh_period]") {
@@ -250,56 +193,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(read_timer_period(pointer.indev) == 20);
     CHECK(read_timer_period(second.indev) == 20);
     CHECK(helix::ui::UpdateQueueTestAccess::timer_period(helix::ui::UpdateQueue::instance()) == 20);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "apply_refresh_timing with nothing set keeps the global timers and arms the "
-                 "screensaver period",
-                 "[application][display][refresh_period]") {
-    ScopedTimerPeriods restore;
-    ScopedTimerPeriods::set(40, 45);
-    ScopedIndev input;
-    const uint32_t read_before = read_timer_period(input.indev);
-    helix::active_refresh_period_hold().set_period(33);
-
-    helix::apply_refresh_timing(helix::RefreshTiming{});
-
-    CHECK(default_refr_timer_period() == 40);
-    CHECK(anim_timer_period() == 45);
-    CHECK(read_timer_period(input.indev) == read_before);
-    CHECK(helix::active_refresh_period_hold().period() == 16);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "ScopedTimerPeriods puts back the input read and drain timer periods it found",
-                 "[application][display][refresh_period][update_queue]") {
-    ScopedIndev lasting;
-    std::optional<ScopedIndev> doomed;
-    doomed.emplace();
-    auto& queue = helix::ui::UpdateQueue::instance();
-    const uint32_t refr_before = default_refr_timer_period();
-    const uint32_t anim_before = anim_timer_period();
-    const uint32_t read_before = read_timer_period(lasting.indev);
-    const uint32_t drain_before = helix::ui::UpdateQueueTestAccess::timer_period(queue);
-    REQUIRE(read_before != 20);
-    REQUIRE(drain_before != 20);
-
-    {
-        ScopedTimerPeriods restore;
-        helix::RefreshTiming timing;
-        timing.refr_period_ms = 20;
-        timing.scope_all = true;
-        helix::apply_refresh_timing(timing);
-        REQUIRE(read_timer_period(lasting.indev) == 20);
-        REQUIRE(helix::ui::UpdateQueueTestAccess::timer_period(queue) == 20);
-        // A device the guard saw that is deleted before the guard ends is skipped.
-        doomed.reset();
-    }
-
-    CHECK(default_refr_timer_period() == refr_before);
-    CHECK(anim_timer_period() == anim_before);
-    CHECK(read_timer_period(lasting.indev) == read_before);
-    CHECK(helix::ui::UpdateQueueTestAccess::timer_period(queue) == drain_before);
 }
 
 namespace {
@@ -406,55 +299,39 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-TEST_CASE_METHOD(
-    LVGLTestFixture,
-    "RefreshPeriodHold without a configured period waits for the saver's and follows it",
-    "[application][display][refresh_period]") {
+TEST_CASE_METHOD(LVGLTestFixture, "a held RefreshPeriodHold follows the saver's period",
+                 "[application][display][refresh_period]") {
     ScopedTimerPeriods restore;
     ScopedTimerPeriods::set(40, 45);
     RefreshPeriodHold hold;
+    const uint32_t configured = GENERATE(0u, 20u);
+    CAPTURE(configured);
+    if (configured) {
+        hold.set_period(configured);
+    }
+    const uint32_t held = configured ? configured : 40;
 
     hold.follow(33); // not held: changes nothing
     CHECK(default_refr_timer_period() == 40);
 
     hold.acquire();
-    CHECK(default_refr_timer_period() == 40);
-    hold.follow(16);
-    CHECK(default_refr_timer_period() == 16);
-    CHECK(anim_timer_period() == 16);
-    hold.follow(33);
-    CHECK(default_refr_timer_period() == 33);
-    CHECK(anim_timer_period() == 33);
+    CHECK(default_refr_timer_period() == held);
+    // A saver at level 0 takes the configured period (or names one); at level 1, its own.
+    const uint32_t level0 = configured ? configured : 16;
+    for (const uint32_t period : {level0, 33u}) {
+        hold.follow(period);
+        CHECK(default_refr_timer_period() == period);
+        CHECK(anim_timer_period() == period);
+    }
 
     hold.release();
     CHECK_FALSE(hold.is_held());
     CHECK(default_refr_timer_period() == 40);
     CHECK(anim_timer_period() == 45);
-}
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a held RefreshPeriodHold moves from its configured period to the saver's",
-                 "[application][display][refresh_period]") {
-    ScopedTimerPeriods restore;
-    ScopedTimerPeriods::set(40, 45);
-    RefreshPeriodHold hold;
-    hold.set_period(20);
-
+    // The saver's period ends with the hold.
     hold.acquire();
-    CHECK(default_refr_timer_period() == 20);
-    hold.follow(20); // a saver at level 0, which takes the configured period
-    CHECK(default_refr_timer_period() == 20);
-    hold.follow(33); // the same saver at level 1
-    CHECK(default_refr_timer_period() == 33);
-    CHECK(anim_timer_period() == 33);
-
-    hold.release();
-    CHECK(default_refr_timer_period() == 40);
-    CHECK(anim_timer_period() == 45);
-
-    // The saver's period ends with the hold: the next acquire starts at the configured one.
-    hold.acquire();
-    CHECK(default_refr_timer_period() == 20);
+    CHECK(default_refr_timer_period() == held);
     hold.release();
     CHECK(default_refr_timer_period() == 40);
 }

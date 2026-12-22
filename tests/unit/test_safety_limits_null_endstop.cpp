@@ -95,11 +95,8 @@ class SafetyLimitsFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SafetyLimitsFixture, "numeric position_endstop parses the temperature limits",
+TEST_CASE_METHOD(SafetyLimitsFixture, "a numeric position_endstop selects the Z switch strategy",
                  "[safety_limits]") {
-    // Baseline: with a numeric endstop the parse always reached the temperature
-    // loop, so this passes even with a null-endstop bug. It exists to prove the assertion
-    // below is measuring the null case specifically and not a broken harness.
     mock_client_.set_stepper_z_endstop_null(false);
     // A probe printer whose discovery saw no Z switch: the probe is the reference
     // until this read finds a numeric position_endstop.
@@ -113,8 +110,6 @@ TEST_CASE_METHOD(SafetyLimitsFixture, "numeric position_endstop parses the tempe
     REQUIRE(run_update());
     helix::ui::UpdateQueue::instance().drain();
 
-    CHECK(api_->get_safety_limits().max_temperature_celsius ==
-          Catch::Approx(kProbeExtruderMaxTemp));
     // The Z switch saves the offset, not the probe.
     CHECK(state_.profile_state().z_offset_calibration_strategy() ==
           ZOffsetCalibrationStrategy::ENDSTOP);

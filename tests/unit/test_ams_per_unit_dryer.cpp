@@ -31,39 +31,23 @@ static std::unique_ptr<helix::test::StartedBackend<AmsBackendQidi>> make_two_box
     return backend;
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Per-unit dryer fan-out: only the drying box is active",
-                 "[ams][dryer][multi-unit][fanout]") {
+TEST_CASE_METHOD(LVGLTestFixture, "A drying box shows on its own unit's dryer subjects only",
+                 "[ams][dryer][multi-unit][fanout][mirror][detail]") {
     auto& ams = AmsState::instance();
     ams.init_subjects(false);
     ams.set_backend(make_two_box_qidi_one_drying());
-    ams.sync_from_backend();
-
-    lv_subject_t* a0 = ams.get_env_ind_drying_active_subject(0);
-    lv_subject_t* a1 = ams.get_env_ind_drying_active_subject(1);
-    REQUIRE(a0 != nullptr);
-    REQUIRE(a1 != nullptr);
-    CHECK(lv_subject_get_int(a0) == 1);
-    CHECK(lv_subject_get_int(a1) == 0);
-
-    ams.deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Dryer scalar subjects mirror the selected unit",
-                 "[ams][dryer][multi-unit][mirror]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false); // MANDATORY: without this every lv_subject_set_int is a silent
-                              // no-op → false-RED. Mirrors sibling
-                              // test_ams_realtime_filament_state.cpp.
-    ams.set_backend(make_two_box_qidi_one_drying());
-
-    ams.set_dryer_mirror_unit(0);
-    ams.sync_from_backend();
-    CHECK(lv_subject_get_int(ams.get_dryer_active_subject()) == 1);
-
-    ams.set_dryer_mirror_unit(1);
-    ams.sync_from_backend();
-    CHECK(lv_subject_get_int(ams.get_dryer_active_subject()) == 0);
-
+    for (const int unit : {0, 1}) {
+        CAPTURE(unit);
+        const int drying = unit == 0 ? 1 : 0;
+        ams.set_dryer_mirror_unit(unit);
+        ams.sync_from_backend();
+        ams.set_detail_env_unit(unit);
+        lv_subject_t* per_unit = ams.get_env_ind_drying_active_subject(unit);
+        REQUIRE(per_unit != nullptr);
+        CHECK(lv_subject_get_int(per_unit) == drying);
+        CHECK(lv_subject_get_int(ams.get_dryer_active_subject()) == drying);
+        CHECK(lv_subject_get_int(ams.get_env_ind_detail_drying_active_subject()) == drying);
+    }
     ams.deinit_subjects();
 }
 
@@ -94,23 +78,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
                                        {"box2", json{{"end_time", 1'000'000 + 30 * 60}}}}}});
     ams.sync_from_backend();
     CHECK(lv_subject_get_int(version) != with_box1);
-
-    ams.deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Detail env subjects mirror the selected detail unit",
-                 "[ams][dryer][multi-unit][detail]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(
-        false); // MANDATORY (see Task 4/5): else set_int is a silent no-op → false RED
-    ams.set_backend(make_two_box_qidi_one_drying());
-
-    ams.sync_from_backend();    // populate per-unit env_ind_* subjects
-    ams.set_detail_env_unit(0); // mirror unit 0 (box1 drying)
-    CHECK(lv_subject_get_int(ams.get_env_ind_detail_drying_active_subject()) == 1);
-
-    ams.set_detail_env_unit(1); // mirror unit 1 (box2 idle)
-    CHECK(lv_subject_get_int(ams.get_env_ind_detail_drying_active_subject()) == 0);
 
     ams.deinit_subjects();
 }

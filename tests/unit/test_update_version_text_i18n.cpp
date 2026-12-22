@@ -44,6 +44,25 @@ UpdateChecker::ReleaseInfo release(const std::string& version, bool downgrade = 
 
 TEST_CASE_METHOD(LVGLTestFixture, "update_version_text follows a runtime language change",
                  "[update_checker][subjects][i18n]") {
+    struct Row {
+        std::optional<UpdateChecker::Status> status; // empty = no check yet
+        std::optional<UpdateChecker::ReleaseInfo> info;
+        const char* error;
+        std::string english;
+        std::string german;
+    };
+    const std::string installed = fmt::format("Version {}", HELIX_VERSION);
+    using Status = UpdateChecker::Status;
+    const auto row = GENERATE_COPY(values<Row>({
+        {std::nullopt, std::nullopt, "", installed, installed},
+        {Status::UpToDate, std::nullopt, "", "Up to date", "Aktuell"},
+        {Status::UpdateAvailable, release("9.9.9"), "", "v9.9.9 available", "v9.9.9 verfügbar"},
+        {Status::UpdateAvailable, release("1.0.0", true), "", "Switch to v1.0.0",
+         "Zu v1.0.0 wechseln"},
+        {Status::Error, std::nullopt, "timeout", "Error: timeout", "Fehler: timeout"},
+    }));
+    CAPTURE(row.english);
+
     auto& checker = UpdateChecker::instance();
     checker.clear_cache();
     checker.init();
@@ -51,38 +70,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "update_version_text follows a runtime languag
     settings.init_subjects();
     settings.set_language("en");
 
-    SECTION("up to date") {
-        land(checker, UpdateChecker::Status::UpToDate);
-        REQUIRE(version_text(checker) == "Up to date");
-        settings.set_language("de");
-        CHECK(version_text(checker) == "Aktuell");
+    if (row.status) {
+        land(checker, *row.status, row.info, row.error);
+        REQUIRE(version_text(checker) == row.english);
     }
-
-    SECTION("update available") {
-        land(checker, UpdateChecker::Status::UpdateAvailable, release("9.9.9"));
-        REQUIRE(version_text(checker) == "v9.9.9 available");
-        settings.set_language("de");
-        CHECK(version_text(checker) == "v9.9.9 verfügbar");
-    }
-
-    SECTION("downgrade") {
-        land(checker, UpdateChecker::Status::UpdateAvailable, release("1.0.0", true));
-        REQUIRE(version_text(checker) == "Switch to v1.0.0");
-        settings.set_language("de");
-        CHECK(version_text(checker) == "Zu v1.0.0 wechseln");
-    }
-
-    SECTION("error") {
-        land(checker, UpdateChecker::Status::Error, std::nullopt, "timeout");
-        REQUIRE(version_text(checker) == "Error: timeout");
-        settings.set_language("de");
-        CHECK(version_text(checker) == "Fehler: timeout");
-    }
-
-    SECTION("no check yet keeps the installed version") {
-        settings.set_language("de");
-        CHECK(version_text(checker) == fmt::format("Version {}", HELIX_VERSION));
-    }
+    settings.set_language("de");
+    CHECK(version_text(checker) == row.german);
 
     settings.set_language("en");
     checker.clear_cache();

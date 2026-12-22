@@ -6,7 +6,6 @@
 #include "test_helpers/unique_temp_dir.h"
 
 #include <filesystem>
-#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -35,24 +34,12 @@ TEST_CASE("ScopedGuardFile: the file exists exactly while the guard lives", "[sc
     ScratchDir dir;
     const std::string path = dir.at("gpu_3d_guard");
 
-    std::optional<helix::ScopedGuardFile> guard;
-    guard.emplace(path);
-    CHECK(guard->armed());
-    CHECK(guard->path() == path);
-    REQUIRE(helix::fs::exists(path));
-    CHECK(helix::text_io::read_file(path).value_or("") == "1");
-
-    guard.reset();
-    CHECK_FALSE(helix::fs::exists(path));
-}
-
-TEST_CASE("ScopedGuardFile: an early return removes the file", "[scoped_guard_file]") {
-    ScratchDir dir;
-    const std::string path = dir.at("gpu_blur_guard");
-
     auto init_that_fails_gracefully = [&]() -> bool {
         const helix::ScopedGuardFile guard(path);
+        CHECK(guard.armed());
+        CHECK(guard.path() == path);
         REQUIRE(helix::fs::exists(path));
+        CHECK(helix::text_io::read_file(path).value_or("") == "1");
         return false;
     };
 

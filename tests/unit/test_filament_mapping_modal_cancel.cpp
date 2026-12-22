@@ -2,23 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * @file test_filament_mapping_modal_cancel.cpp
- * @brief Cancel must revert the PERSISTED auto-color preference, not just the
- *        in-memory mappings.
- *
- * Run with: ./build/bin/helix-tests "[filament_mapping][modal][cancel]"
- *
- * The toggle row writes straight through to SettingsManager the moment it
- * changes, because the modal recomputes its rows from the new mode
- * immediately. on_cancel() restored mappings_ from its snapshot and left that
- * write standing — so opening the picker, flipping "Map to closest colors with
- * matching material" to see what it would do, and pressing Cancel silently
- * changed the printer's stored preference for every future print. It affects
- * every backend that can reach the picker.
- *
- * These assert on SettingsManager, NOT on the modal's auto_color_map_ member.
- * That distinction is the whole bug: a revert that only fixed the member would
- * leave the persisted value wrong and reproduce the same blind spot, while
- * every in-memory assertion still passed.
+ * @brief The picker's auto-color toggle writes straight through to SettingsManager, so every
+ *        close but OK restores the stored value.
  */
 
 #include "ui_filament_mapping_modal.h"
@@ -34,17 +19,11 @@ using helix::ui::FilamentMappingModal;
 
 namespace {
 
-/// LVGLUITestFixture, not XMLTestFixture: only this one registers ALL XML
-/// components, and the modal cannot construct filament_mapping_modal.xml
-/// without that — show() returns false and every case fails in setup.
-///
-/// Restores the persisted preference on the way out — it is process-wide and
-/// survives the fixture, so a test that leaves it flipped poisons every later one.
+/// LVGLUITestFixture: the modal needs every XML component registered. Restores the
+/// persisted preference, which is process-wide.
 struct MappingCancelFixture : public LVGLUITestFixture {
     MappingCancelFixture() {
-        // get_auto_color_map() reads an lv_subject and set_auto_color_map() writes
-        // one; without this the setter silently does not stick and every
-        // assertion below would compare two constant zeroes and pass.
+        // Without this set_auto_color_map() silently does not stick.
         helix::SettingsManager::instance().init_subjects();
         prev_ = helix::SettingsManager::instance().get_auto_color_map();
     }
@@ -63,8 +42,7 @@ struct MappingCancelFixture : public LVGLUITestFixture {
         REQUIRE(helix::SettingsManager::instance().get_auto_color_map() == on);
     }
 
-    /// A two-tool print against two loaded lanes — enough for the modal to build
-    /// rows and for recalculate_mappings() to have something to chew on.
+    /// A two-tool print against two loaded lanes.
     static void seed(FilamentMappingModal& modal) {
         modal.set_tool_info({{0, 0xE72F1D, "PLA"}, {1, 0x080A0D, "PLA"}});
         modal.set_available_slots(
@@ -77,81 +55,58 @@ struct MappingCancelFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(MappingCancelFixture, "Cancel reverts a toggled auto-color preference",
-                 "[filament_mapping][modal][cancel]") {
-    set_persisted(true);
+TEST_CASE_METHOD(MappingCancelFixture,
+                 "OK keeps the toggled auto-color preference; every other "
+                 "close restores the stored one",
+                 "[filament_mapping][modal][cancel][dismiss]") {
+    enum class Close { Ok, Cancel, Backdrop, Hide };
+    struct Row {
+        const char* name;
+        bool stored;
+        bool toggled;
+        Close close;
+        bool after;
+    };
+    const Row row = GENERATE(values<Row>({
+        {"cancel, on", true, true, Close::Cancel, true},
+        {"cancel, off", false, true, Close::Cancel, false},
+        {"cancel, untouched", true, false, Close::Cancel, true},
+        {"OK", true, true, Close::Ok, false},
+        {"backdrop tap", true, true, Close::Backdrop, true},
+        {"programmatic hide", true, true, Close::Hide, true},
+    }));
+    CAPTURE(row.name);
+    set_persisted(row.stored);
 
     FilamentMappingModal modal;
     seed(modal);
     REQUIRE(modal.show(test_screen()));
+    if (row.toggled) {
+        FilamentMappingModalTestAccess::toggle(modal, !row.stored);
+        // The toggle writes through, so the revert below has something to undo.
+        REQUIRE(persisted() == !row.stored);
+    }
 
-    FilamentMappingModalTestAccess::toggle(modal, false);
-    // Load-bearing: proves the toggle really does write through. Without it the
-    // final assertion would pass even if the toggle had become a no-op, testing
-    // nothing at all.
-    REQUIRE_FALSE(persisted());
-
-    FilamentMappingModalTestAccess::cancel(modal);
+    switch (row.close) {
+    case Close::Ok:
+        FilamentMappingModalTestAccess::ok(modal);
+        break;
+    case Close::Cancel:
+        FilamentMappingModalTestAccess::cancel(modal);
+        break;
+    case Close::Backdrop:
+        lv_obj_send_event(modal.backdrop(), LV_EVENT_CLICKED, nullptr);
+        break;
+    case Close::Hide:
+        modal.hide();
+        break;
+    }
     helix::ui::UpdateQueue::instance().drain();
 
-    CHECK(persisted()); // reverted — cancel means cancel
+    CHECK_FALSE(modal.is_visible());
+    CHECK(persisted() == row.after);
 }
 
-TEST_CASE_METHOD(MappingCancelFixture, "Cancel reverts a toggle in the other direction too",
-                 "[filament_mapping][modal][cancel]") {
-    // The mirror case, so cancel cannot be a hardcoded restore-to-true.
-    set_persisted(false);
-
-    FilamentMappingModal modal;
-    seed(modal);
-    REQUIRE(modal.show(test_screen()));
-
-    FilamentMappingModalTestAccess::toggle(modal, true);
-    REQUIRE(persisted());
-
-    FilamentMappingModalTestAccess::cancel(modal);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK_FALSE(persisted());
-}
-
-TEST_CASE_METHOD(MappingCancelFixture, "OK keeps the toggled preference",
-                 "[filament_mapping][modal][cancel]") {
-    // The other half of the contract: the revert must be scoped to Cancel. A fix
-    // that reverted unconditionally would make the toggle permanently unusable,
-    // and every Cancel-side assertion above would still pass.
-    set_persisted(true);
-
-    FilamentMappingModal modal;
-    seed(modal);
-    REQUIRE(modal.show(test_screen()));
-
-    FilamentMappingModalTestAccess::toggle(modal, false);
-    FilamentMappingModalTestAccess::ok(modal);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK_FALSE(persisted()); // the user's choice stands
-}
-
-TEST_CASE_METHOD(MappingCancelFixture, "Cancel without touching the toggle changes nothing",
-                 "[filament_mapping][modal][cancel]") {
-    // Guards the restore itself: snapshotting the wrong value (or snapshotting
-    // after the first toggle instead of at show time) would show up here as a
-    // cancel that flips a preference the user never touched.
-    set_persisted(true);
-
-    FilamentMappingModal modal;
-    seed(modal);
-    REQUIRE(modal.show(test_screen()));
-
-    FilamentMappingModalTestAccess::cancel(modal);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(persisted());
-}
-
-// The start-macro note is not part of Cancel, but it shares this fixture: the
-// modal needs every XML component registered to build at all.
 TEST_CASE_METHOD(MappingCancelFixture,
                  "The start macro note shows only while the picks move a tool",
                  "[filament_mapping][modal][note]") {
@@ -217,30 +172,6 @@ TEST_CASE_METHOD(MappingCancelFixture,
     helix::ui::UpdateQueue::instance().drain();
 }
 
-TEST_CASE_METHOD(MappingCancelFixture, "A close no button answered reverts the toggle like Cancel",
-                 "[filament_mapping][modal][cancel][dismiss]") {
-    set_persisted(true);
-
-    FilamentMappingModal modal;
-    seed(modal);
-    REQUIRE(modal.show(test_screen()));
-
-    FilamentMappingModalTestAccess::toggle(modal, false);
-    REQUIRE_FALSE(persisted());
-
-    SECTION("backdrop tap") {
-        lv_obj_send_event(modal.backdrop(), LV_EVENT_CLICKED, nullptr);
-    }
-    SECTION("programmatic hide") {
-        modal.hide();
-    }
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK_FALSE(modal.is_visible());
-    CHECK(persisted());
-}
-
-// The rows share this fixture for the same reason the note does.
 TEST_CASE_METHOD(MappingCancelFixture, "A remap row shows its tool, pick and warning",
                  "[filament_mapping][modal][rows]") {
     set_persisted(false);

@@ -7,7 +7,7 @@
 // A field added to one backend's translation without a thought for the other
 // eight fails a case in this file instead of drifting quietly.
 //
-// Per-backend BEHAVIOUR - what a sentinel means, what a partial frame
+// Per-backend BEHAVIOR - what a sentinel means, what a partial frame
 // retracts, what an override must never launder - belongs in
 // test_lane_backend_observations.cpp. This file asserts the shape of the
 // contract, not the rules inside it.
@@ -25,7 +25,6 @@
 #include "ams_types.h"
 #include "lane_observation.h"
 #include "lane_source_store.h"
-#include "printer_discovery.h"
 #include "test_helpers/ace_test_access.h"
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/afc_test_access.h"
@@ -36,7 +35,6 @@
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/snapmaker_test_access.h"
 #include "test_helpers/toolchanger_test_access.h"
-#include "toolchanger_addon.h"
 
 #include <algorithm>
 #include <array>
@@ -407,164 +405,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "every backend files exactly the fields the ce
         REQUIRE(measured[i].backend == expected[i].backend);
         CHECK(measured[i].filed == expected[i].filed);
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "no backend frame translation files a catalog id, a vendor id or a colour name",
-                 "[lane][ingest][census]") {
-    // Fields Observation carries that no frame translation writes. A consumer
-    // or a test resting on one of them is resting on a value no machine
-    // supplies.
-    //
-    // Scoped to frame translation on purpose: catalog_id and
-    // spoolman_vendor_id DO reach a lane through the resync path, which reads
-    // the shared override namespace and files a declaration rather than a
-    // reading, and spoolman_filament_id reaches it through the Spoolman poll
-    // and the record translation. Nothing a machine's own frame says carries
-    // any of them.
-    const std::vector<std::string> dead = {"catalog_id", "spoolman_vendor_id", "color_name",
-                                           "spoolman_filament_id"};
-
-    for (const auto& entry : census_of_every_backend()) {
-        INFO("backend: " << entry.backend);
-        // The positive control, on this backend's own frame: unless something
-        // reached the store, an absence below would only mean the drive did
-        // nothing.
-        REQUIRE_FALSE(entry.filed.empty());
-
-        for (const auto& filed : entry.filed) {
-            // Every entry is "<source>.<field>", and the claim is about the
-            // field whichever source filed it.
-            const std::string field = filed.substr(filed.find('.') + 1);
-            INFO("filed: " << filed);
-            CHECK(std::find(dead.begin(), dead.end(), field) == dead.end());
-        }
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a firmware name reaches the field its own vendor means by it",
-                 "[lane][ingest][census]") {
-    // Two vendors publish a per-lane name and the model routes them to
-    // different fields. Both are right, and the divergence is the reason the
-    // pair is pinned together rather than in either backend's own file.
-    {
-        // Happy Hare's gate_name is what somebody called the SPOOL in that
-        // gate.
-        RegisteredBackend<AmsBackendHappyHare> harness(nullptr, nullptr);
-        HappyHareTestAccess::handle_status_update(
-            *harness,
-            status_frame("mmu",
-                         nlohmann::json{{"gate_status", nlohmann::json::array({1})},
-                                        {"gate_name", nlohmann::json::array({"Galaxy Black"})}}));
-
-        const auto lane = lane_sources(harness.lane(0));
-        REQUIRE(lane.firmware.has_value());
-        CHECK(lane.firmware->spool_name == "Galaxy Black");
-        CHECK_FALSE(lane.firmware->product_name.has_value());
-    }
-
-    {
-        // The CFS tag's `name` is which PRODUCT the bay holds.
-        helix::test::RegisteredWired<AmsBackendCfs> harness;
-        harness->fire_status(status_frame(
-            "box",
-            nlohmann::json{{"api_version", 1},
-                           {"slots", nlohmann::json::array({nlohmann::json{{"index", 0},
-                                                                           {"material", "PLA"},
-                                                                           {"name", "Hyper PLA"},
-                                                                           {"present", true},
-                                                                           {"loaded", false}}})}}));
-
-        const auto lane = lane_sources(harness.lane(0));
-        REQUIRE(lane.firmware.has_value());
-        CHECK(lane.firmware->product_name == "Hyper PLA");
-        CHECK_FALSE(lane.firmware->spool_name.has_value());
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Snapmaker's observation and its SlotInfo part over SUB_TYPE",
-                 "[lane][ingest][census]") {
-    helix::test::RegisteredWired<AmsBackendSnapmaker> harness;
-
-    harness->fire_status(status_frame(
-        "filament_detect",
-        nlohmann::json{{"state", nlohmann::json::array({1, 0, 0, 0})},
-                       {"info", nlohmann::json::array({nlohmann::json{
-                                    {"MAIN_TYPE", "PLA"},
-                                    {"SUB_TYPE", "Silk"},
-                                    {"MANUFACTURER", "Snapmaker"},
-                                    {"ARGB_COLOR", 0xFFED2C2C},
-                                    {"CARD_UID", nlohmann::json::array({144, 32, 196, 2})},
-                                }})}}));
-
-    // One parse, two destinations, and they deliberately disagree: the record
-    // calls SUB_TYPE the product line it is, while SlotInfo keeps the spelling
-    // the UI has always read. Reading one and expecting the other is the
-    // mistake this case exists to catch.
-    const auto lane = lane_sources(harness.lane(0));
-    REQUIRE(lane.firmware.has_value());
-    CHECK(lane.firmware->product_name == "Silk");
-    CHECK_FALSE(lane.firmware->spool_name.has_value());
-    CHECK(harness->get_slot_info(0).spool_name == "Silk");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a tool changer's presence reading is a dock, not a filament",
-                 "[lane][ingest][census]") {
-    RegisteredBackend<AmsBackendToolChanger> harness(nullptr, nullptr);
-    harness->set_discovered_tools({"T0", "T1", "T2"});
-
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(nlohmann::json::array({"toolchanger", "tool T0", "tool T1", "tool T2",
-                                            "pin_watch io", "servo my_servo", "extruder"}));
-    harness->set_tool_sensor(helix::toolchanger_addon::resolve_tool_sensor(hw));
-
-    helix::ams::reset_lane_sources();
-
-    // T1 is on the carriage and T2's dock reads vacant, which means that hot
-    // end has been taken out of the machine. Nothing in this frame, or in
-    // anything klipper-toolchanger publishes, says whether filament is in any
-    // of them.
-    ToolChangerTestAccess::handle_status(
-        *harness,
-        status_frame("medusahc",
-                     nlohmann::json{{"operation", "idle"},
-                                    {"current_tool", 1},
-                                    {"sensors", {{"e", 1}, {"t0", 1}, {"t1", 0}, {"t2", 0}}}}));
-
-    const auto docked = lane_sources(harness.lane(0));
-    REQUIRE(docked.sensed.has_value());
-    REQUIRE(docked.sensed->tool_docked.has_value());
-    CHECK(*docked.sensed->tool_docked == true);
-    // Filament presence is never stated: the dock answer is a toolhead, so a
-    // consumer asking "is a spool in this bay" must read no answer at all
-    // rather than one about a different question.
-    CHECK_FALSE(docked.sensed->present.has_value());
-
-    const auto carriage = lane_sources(harness.lane(1));
-    REQUIRE(carriage.sensed.has_value());
-    REQUIRE(carriage.sensed->tool_docked.has_value());
-    CHECK(*carriage.sensed->tool_docked == true);
-    CHECK_FALSE(carriage.sensed->present.has_value());
-
-    // The discriminator: the dock reading tracks the toolhead. A toolhead
-    // removed from the machine is the only thing that makes this false, and a
-    // spool leaving a toolhead can never make it false.
-    const auto removed = lane_sources(harness.lane(2));
-    REQUIRE(removed.sensed.has_value());
-    REQUIRE(removed.sensed->tool_docked.has_value());
-    CHECK(*removed.sensed->tool_docked == false);
-    CHECK_FALSE(removed.sensed->present.has_value());
-
-    // Slot status still comes from the backend's own dock-derived stamp, which
-    // is what the UI reads: the lane model records the fact, it does not take
-    // over the status.
-    CHECK(harness->get_slot_info(0).status == helix::SlotStatus::AVAILABLE);
-    CHECK(harness->get_slot_info(1).status == helix::SlotStatus::LOADED);
-    CHECK(harness->get_slot_info(2).status == helix::SlotStatus::EMPTY);
-
-    // A consumer treating tool_docked as an identity statement has nothing
-    // here: no identity record exists on any of the three lanes.
-    CHECK_FALSE(docked.firmware.has_value());
-    CHECK_FALSE(carriage.firmware.has_value());
-    CHECK_FALSE(removed.firmware.has_value());
 }

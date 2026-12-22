@@ -253,14 +253,6 @@ TEST_CASE_METHOD(LabelsFixture,
     CHECK(j["changed_on_device"] == json::array({"port"}));
 }
 
-TEST_CASE_METHOD(LabelsFixture, "label printer page: a typed address it cannot use is refused",
-                 "[web_setup][web_labels]") {
-    CHECK_FALSE(settings::apply_label_printer_address("my printer"));
-    CHECK(LabelPrinterSettingsManager::instance().get_printer_address() == "192.168.1.50");
-    CHECK(settings::apply_label_printer_address(""));
-    CHECK(LabelPrinterSettingsManager::instance().get_printer_address().empty());
-}
-
 TEST_CASE_METHOD(LabelsFixture,
                  "web labels: a stored address the check refuses is shown, never rewritten",
                  "[web_setup][web_labels]") {
@@ -283,6 +275,12 @@ TEST_CASE_METHOD(LabelsFixture,
     call(SetupRoute::ApplyLabels, json{{"address", "brother-ql.local"}}.dump(), status);
     CHECK(status == 200);
     CHECK(lv_subject_get_int(invalid) == 0);
+
+    // The page on the screen refuses the same text; an empty address clears it.
+    CHECK_FALSE(settings::apply_label_printer_address("my printer"));
+    CHECK(lp.get_printer_address() == "brother-ql.local");
+    CHECK(settings::apply_label_printer_address(""));
+    CHECK(lp.get_printer_address().empty());
 }
 
 TEST_CASE_METHOD(LabelsFixture, "web labels: a revert puts back a layout the list does not hold",

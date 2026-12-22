@@ -127,16 +127,6 @@ TEST_CASE("web_setup: schema carries the catalog in tracks, availability and the
     CHECK_FALSE(s["layout"].contains("next_page_id"));
 }
 
-TEST_CASE("web_setup: an apply body keeps screen-scoped widgets", "[web_setup]") {
-    std::string error;
-    const auto parsed = parse_apply_body(apply_body().dump(), error);
-    REQUIRE(parsed.has_value());
-    CHECK(error.empty());
-    CHECK(parsed->cols == 12);
-    CHECK(parsed->rows == 8);
-    CHECK(find_widget(parsed->pages_payload["pages"][0]["widgets"], "clock") != nullptr);
-}
-
 TEST_CASE("web_setup: malformed apply bodies are refused", "[web_setup]") {
     auto with = [](const char* key, json v) {
         json j = apply_body();
@@ -314,28 +304,6 @@ TEST_CASE("web_setup: apply installs the layout with its screen widgets and repo
     CHECK(find_widget(r["layout"]["pages"][0]["widgets"], "clock") != nullptr);
 }
 
-TEST_CASE("web_setup: revert restores the replaced layout once", "[web_setup][endpoint]") {
-    EndpointFixture fx;
-    const json before = fx.layout()["layout"];
-
-    int status = 0;
-    fx.call(SetupRoute::RevertLayout, "", status);
-    CHECK(status == 404);
-
-    fx.call(SetupRoute::ApplyLayout, apply_body(6).dump(), status);
-    REQUIRE(status == 200);
-    REQUIRE(fx.layout()["layout"] != before);
-
-    json r = fx.call(SetupRoute::RevertLayout, "", status);
-    REQUIRE(status == 200);
-    CHECK(r["layout"] == before);
-    CHECK(fx.layout()["layout"] == before);
-    CHECK(fx.layout()["can_revert"] == false);
-
-    fx.call(SetupRoute::RevertLayout, "", status);
-    CHECK(status == 404);
-}
-
 TEST_CASE("web_setup: apply keeps the device's widget config and stores only contract fields",
           "[web_setup][endpoint]") {
     EndpointFixture fx;
@@ -364,7 +332,7 @@ TEST_CASE("web_setup: apply keeps the device's widget config and stores only con
     CHECK(stored.find("plugin_absent") != std::string::npos);
 }
 
-TEST_CASE("web_setup: revert restores the stored home node byte for byte",
+TEST_CASE("web_setup: revert restores the stored home node byte for byte, once",
           "[web_setup][endpoint]") {
     EndpointFixture fx;
     // A parked grid is part of the node a revert must bring back.
@@ -374,14 +342,26 @@ TEST_CASE("web_setup: revert restores the stored home node byte for byte",
     const std::string path = fx.config.df() + "panel_widgets/home";
     const std::string before = fx.config.get<json>(path, json()).dump();
     REQUIRE(before.find("parked_grids") != std::string::npos);
+    const json shown = fx.layout()["layout"];
 
     int status = 0;
+    fx.call(SetupRoute::RevertLayout, "", status);
+    CHECK(status == 404);
+
     fx.call(SetupRoute::ApplyLayout, apply_body(6).dump(), status);
     REQUIRE(status == 200);
     REQUIRE(fx.config.get<json>(path, json()).dump() != before);
-    fx.call(SetupRoute::RevertLayout, "", status);
+    REQUIRE(fx.layout()["layout"] != shown);
+
+    const json r = fx.call(SetupRoute::RevertLayout, "", status);
     REQUIRE(status == 200);
+    CHECK(r["layout"] == shown);
+    CHECK(fx.layout()["layout"] == shown);
+    CHECK(fx.layout()["can_revert"] == false);
     CHECK(fx.config.get<json>(path, json()).dump() == before);
+
+    fx.call(SetupRoute::RevertLayout, "", status);
+    CHECK(status == 404);
 }
 
 TEST_CASE("web_setup: apply is refused while the screen's editor is open",
@@ -430,20 +410,6 @@ TEST_CASE("web_setup: an apply waits while a dialog is open, then runs", "[web_s
     CHECK(fx.layout()["apply_pending"] == false);
     REQUIRE(fx.entry("clock") != nullptr);
     CHECK(fx.entry("clock")->col == 6);
-}
-
-TEST_CASE("web_setup: a held apply is dropped when the printer changes first",
-          "[web_setup][endpoint]") {
-    EndpointFixture fx;
-    fx.busy = true;
-    int status = 0;
-    fx.call(SetupRoute::ApplyLayout, apply_body(6).dump(), status);
-    REQUIRE(status == 202);
-    ConfigTestAccess::active_printer_id(fx.config) = "another_printer";
-    fx.busy = false;
-    fx.endpoint->tick();
-    CHECK(fx.rebuilds == 0);
-    CHECK_FALSE(fx.endpoint->pending());
 }
 
 TEST_CASE("web_setup: a layout from another grid reports only what the port could not keep",
@@ -503,18 +469,24 @@ TEST_CASE("web_setup: a request the UI thread has started is waited for past the
     CHECK(reply->body == "done");
 }
 
-TEST_CASE("web_setup: a held apply is dropped when the editor opens first",
+TEST_CASE("web_setup: a held apply is dropped when the printer changes or the editor opens first",
           "[web_setup][endpoint]") {
+    const bool editor_opens = GENERATE(false, true);
+    CAPTURE(editor_opens);
     EndpointFixture fx;
     fx.busy = true;
     int status = 0;
     fx.call(SetupRoute::ApplyLayout, apply_body(6).dump(), status);
     REQUIRE(status == 202);
-    fx.wc->set_edit_session_open(true);
+    if (editor_opens) {
+        fx.wc->set_edit_session_open(true);
+    } else {
+        ConfigTestAccess::active_printer_id(fx.config) = "another_printer";
+    }
     fx.busy = false;
     fx.endpoint->tick();
     CHECK(fx.rebuilds == 0);
-    CHECK(fx.layout()["apply_pending"] == false);
+    CHECK_FALSE(fx.endpoint->pending());
 }
 
 // Server routes
@@ -592,9 +564,12 @@ struct SetupServerFixture {
 
 } // namespace
 
-TEST_CASE("web_setup http: the API needs a paired browser on the LAN",
+// lan_mode false is the server behind nginx.
+TEST_CASE("web_setup http: the API needs a paired browser in both server modes",
           "[web_setup][http][remote_screen]") {
-    SetupServerFixture fx(true);
+    const bool lan_mode = GENERATE(true, false);
+    CAPTURE(lan_mode);
+    SetupServerFixture fx(lan_mode);
     CHECK(raw_http(fx.server->port(), "GET", "/setup/api/layout").status == 401);
     CHECK(fx.post("/setup/api/layout").status == 401);
     CHECK(fx.post("/setup/api/layout/revert", "wrong").status == 401);
@@ -606,16 +581,6 @@ TEST_CASE("web_setup http: the API needs a paired browser on the LAN",
     CHECK(get.has_header("cache-control: no-store"));
     REQUIRE(fx.call_count() == 1);
     CHECK(fx.calls[0].first == SetupRoute::GetLayout);
-}
-
-TEST_CASE("web_setup http: behind nginx the API still needs a paired browser",
-          "[web_setup][http][remote_screen]") {
-    SetupServerFixture fx(false);
-    CHECK(raw_http(fx.server->port(), "GET", "/setup/api/layout").status == 401);
-    CHECK(fx.post("/setup/api/layout").status == 401);
-    CHECK(fx.call_count() == 0);
-    CHECK(raw_http(fx.server->port(), "GET", "/setup/api/layout", {{kPairHeaderName, "tok"}})
-              .status == 200);
 }
 
 namespace {

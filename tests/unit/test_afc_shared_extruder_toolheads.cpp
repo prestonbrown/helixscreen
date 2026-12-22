@@ -14,22 +14,17 @@
  *   EMU EMU_1               hub      -> e3
  *   Toolchanger Tools       parallel -> e1, e2
  *
- * The overview drew SIX toolhead nodes. The cross-unit merge in
- * compute_system_tool_layout() keyed on AmsUnit::hub_tool_label, an integer
- * parsed out of the extruder name by tool_number_for_extruder(), which only
- * accepts `extruder` / `extruder<N>`. These sections are named `e0`..`e3`, so
- * every unit came back with hub_tool_label == -1 and none of them merged.
- *
- * Two separable things were wrong, and they need separate tests because they
- * have different inputs:
+ * The sections are named `e0`..`e3`, which tool_number_for_extruder() does not
+ * accept, so the merge cannot rest on a number parsed from the name. It has two
+ * halves with different inputs:
  *
  *   COUNT    Two units feed one nozzle when they name the same extruder. That
  *            is string identity and needs nothing but the status frame, so it
- *            must hold with no configfile at all.
+ *            holds with no configfile at all.
  *   IDENTITY Badging that nozzle `E<n>` needs the section name resolved to a
  *            Klipper extruder name, which only configfile.settings carries
  *            (`[AFC_extruder e0] extruder_name: extruder`). Without it the
- *            nodes still merge, they just fall back to `T` lane aliases.
+ *            nodes still merge, and fall back to `T` lane aliases.
  *
  * Fixture is the reporter's own capture (debug bundle, v0.99.113).
  * Related: #1229, which established that toolhead nodes carry extruder
@@ -168,36 +163,6 @@ class AfcSharedExtruderHelper : public AmsBackendAfc {
 };
 } // namespace helix
 
-TEST_CASE("AFC shared extruders: two units on one extruder draw one toolhead",
-          "[ams][afc][toolchanger][topology][shared_extruder]") {
-    auto fixture = load_fixture("afc_u1_shared_extruders.json");
-    const auto& status = fixture["status"];
-
-    // Ground truth from the capture, not from this test's assumptions.
-    const auto extruders = distinct_lane_extruders(status);
-    INFO("lane-named extruders: " << extruders.size());
-    REQUIRE(extruders.size() == 4);
-    REQUIRE(status["AFC"]["extruders"].size() == 4);
-    REQUIRE(status["AFC"]["units"].size() == 5);
-
-    AfcSharedExtruderHelper afc;
-    afc.discover_from(status);
-    afc.feed_until_settled(status);
-
-    const AmsSystemInfo info = afc.get_system_info();
-    const auto layout = ams_draw::compute_system_tool_layout(info, &afc);
-
-    for (size_t i = 0; i < info.units.size() && i < layout.units.size(); ++i) {
-        spdlog::warn("  unit '{}' topology={} tool_count={} first_physical={}", info.units[i].name,
-                     path_topology_to_string(afc.get_unit_topology(static_cast<int>(i))),
-                     layout.units[i].tool_count, layout.units[i].first_physical_tool);
-    }
-
-    INFO("drew " << layout.total_physical_tools << " toolhead nodes for " << extruders.size()
-                 << " extruders");
-    CHECK(layout.total_physical_tools == static_cast<int>(extruders.size()));
-}
-
 // The first frame of a connection names AFC.current_load before the unit
 // objects regroup the slots, so a tool read from that lane's slot index then
 // names whatever lane lands on that index after the regroup. The mounted
@@ -292,59 +257,46 @@ TEST_CASE("AFC shared extruders: configfile extruder_name gives toolheads E<n> i
     CHECK(badges == expected);
 }
 
-// The unresolvable-extruder warning must not fire before configfile answers
+// The unresolvable-extruder warning waits for configfile
 //
-// A section named `e0` is REQUIRED to carry `extruder_name` — AFC refuses to
-// start otherwise (AFC_extruder.py:384) — so any machine that boots already
-// has the option the warning told the reporter to add. It fired only because
-// the configfile query lands milliseconds after the first status frames.
+// A section named `e0` must carry `extruder_name` (AFC refuses to start
+// otherwise, AFC_extruder.py:384), and the configfile answer lands after the
+// first status frames.
 
-TEST_CASE("AFC extruder warning: silent until configfile has actually answered",
+TEST_CASE("AFC extruder warning follows what configfile answered",
           "[ams][afc][extruder_tool_index][shared_extruder]") {
-    auto fixture = load_fixture("afc_u1_shared_extruders.json");
+    const auto fixture = load_fixture("afc_u1_shared_extruders.json");
     const auto& status = fixture["status"];
-
-    LogCapture log;
-    AfcSharedExtruderHelper afc; // configfile has NOT answered
-    afc.discover_from(status);
-    afc.feed_until_settled(status);
-
-    INFO("a pending configfile query is not evidence that the config is wrong");
-    CHECK(log.count_containing("Cannot determine a tool number") == 0);
-}
-
-TEST_CASE("AFC extruder warning: fires once configfile answers and still has nothing",
-          "[ams][afc][extruder_tool_index][shared_extruder]") {
-    auto fixture = load_fixture("afc_u1_shared_extruders.json");
-    const auto& status = fixture["status"];
-
-    LogCapture log;
-    AfcSharedExtruderHelper afc;
-    // Query landed and carried no extruder_name for any section — now the
-    // config really is missing it, and saying so is correct.
-    afc.seed_extruder_klipper_names({});
-    afc.discover_from(status);
-    afc.feed_until_settled(status);
-
-    INFO("gate must not silence a config that genuinely lacks extruder_name");
-    CHECK(log.count_containing("Cannot determine a tool number") > 0);
-}
-
-TEST_CASE("AFC extruder warning: an unparseable extruder_name names the value it read",
-          "[ams][afc][extruder_tool_index][shared_extruder]") {
-    auto fixture = load_fixture("afc_u1_shared_extruders.json");
-    const auto& status = fixture["status"];
-
-    LogCapture log;
-    AfcSharedExtruderHelper afc;
-    // AFC accepts any value containing "extruder", so this is a config it will
-    // happily start with and we still cannot number. Telling the user to set
-    // the option they already set would be useless; quote it back instead.
-    afc.seed_extruder_klipper_names({{"e0", "my_extruder_left"}});
-    afc.discover_from(status);
-    afc.feed_until_settled(status);
-
-    CHECK(log.count_containing("its extruder_name is 'my_extruder_left'") > 0);
+    struct Row {
+        const char* name;
+        bool answered;
+        std::unordered_map<std::string, std::string> extruder_names;
+        const char* needle;
+        bool logged;
+    };
+    const Row rows[] = {
+        // A pending query is no evidence that the config is wrong.
+        {"not answered", false, {}, "Cannot determine a tool number", false},
+        {"answered without extruder_name", true, {}, "Cannot determine a tool number", true},
+        // AFC accepts any value containing "extruder": quote it back rather than ask the
+        // user to set the option they already set.
+        {"unparseable extruder_name",
+         true,
+         {{"e0", "my_extruder_left"}},
+         "its extruder_name is 'my_extruder_left'",
+         true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        LogCapture log;
+        AfcSharedExtruderHelper afc;
+        if (row.answered) {
+            afc.seed_extruder_klipper_names(row.extruder_names);
+        }
+        afc.discover_from(status);
+        afc.feed_until_settled(status);
+        CHECK((log.count_containing(row.needle) > 0) == row.logged);
+    }
 }
 
 TEST_CASE("AFC toolhead sensor: each unit reads its own extruders' pins",

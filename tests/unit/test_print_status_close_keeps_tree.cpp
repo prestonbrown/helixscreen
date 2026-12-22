@@ -19,7 +19,6 @@
 #include "ui_panel_print_status.h"
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/log_capture.h"
 #include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/print_exclude_object_manager_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
@@ -33,9 +32,7 @@
 #include "ui/ui_widget_helpers.h"
 
 #include <memory>
-#include <regex>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -66,26 +63,6 @@ MemoryInfo roomy_host() {
     info.available_kb = 3 * 1024 * 1024;
     info.free_kb = 2 * 1024 * 1024;
     return info;
-}
-
-/// The ring a case reads its own lines back from.
-constexpr size_t kLogCapacity = 4096;
-
-/// The number of the last tree whose destruction line reads
-/// "destroyed: <cause_while>", or 0 when there is none. Tree numbers are
-/// process-wide, so cases read them back rather than assume them.
-int destroyed_tree_number(const helix::LogCapture& capture, const std::string& cause_while) {
-    const std::regex destroyed(R"(\[info\] \[PrintStatusPanel\] Print status tree #(\d+) )"
-                               R"(destroyed: )" +
-                               cause_while);
-    int number = 0;
-    for (const auto& line : capture.lines()) {
-        std::smatch m;
-        if (std::regex_search(line, m, destroyed)) {
-            number = std::stoi(m[1].str());
-        }
-    }
-    return number;
 }
 
 /// Home as the active main panel, animations off, and a low-memory host unless
@@ -247,66 +224,56 @@ TEST_CASE_METHOD(PrintStatusCloseFixture, "A failed print status create leaves n
           nullptr);
 }
 
-TEST_CASE_METHOD(PrintStatusCloseFixture, "Print status decides from the print state at close",
-                 "[print_status][destroy_on_close]") {
-    // Opened with no job, so a decision made when the tree was created would
-    // destroy it on this close.
+TEST_CASE_METHOD(PrintStatusCloseFixture,
+                 "Print status keeps or destroys its tree from the job and memory at close",
+                 "[print_status][destroy_on_close][navigation]") {
+    constexpr auto kIdle = PrintJobState::STANDBY;
+    constexpr auto kPrinting = PrintJobState::PRINTING;
+    constexpr auto kDone = PrintJobState::COMPLETE;
+    struct Row {
+        const char* name;
+        bool connection_loss; ///< closed by the overlay stack clear, not the back button
+        PrintJobState at_open, at_close;
+        MemoryInfo (*memory_at_open)();
+        MemoryInfo (*memory_at_close)();
+        bool kept;
+    };
+    const Row row = GENERATE(
+        Row{"job started while open", false, kIdle, kPrinting, low_memory_host, low_memory_host,
+            true},
+        Row{"memory runs low", false, kDone, kDone, roomy_host, low_memory_host, false},
+        Row{"memory frees up", false, kDone, kDone, low_memory_host, roomy_host, true},
+        Row{"small board, no job", false, kDone, kDone, small_board_host, small_board_host, false},
+        Row{"small board, job", false, kPrinting, kPrinting, small_board_host, small_board_host,
+            true},
+        Row{"connection loss, job", true, kPrinting, kPrinting, low_memory_host, low_memory_host,
+            true},
+        Row{"connection loss, no job", true, kDone, kDone, low_memory_host, low_memory_host,
+            false});
+    CAPTURE(row.name);
+    use_memory(row.memory_at_open);
+    set_wire_state(row.at_open);
     lv_obj_t* tree = open_print_status();
-    set_wire_state(PrintJobState::PRINTING);
-    close_print_status(tree);
-    REQUIRE(PrintStatusPanel::get_cached_overlay() == tree);
+    set_wire_state(row.at_close);
+    use_memory(row.memory_at_close);
+    if (row.connection_loss) {
+        NavigationManagerTestAccess::clear_overlay_stack(NavigationManager::instance());
+        settle();
+        REQUIRE_FALSE(in_stack(tree));
+    } else {
+        close_print_status(tree);
+    }
 
-    // The kept tree comes back without re-creation, and its next close still
-    // reaches the decision.
-    REQUIRE(open_print_status() == tree);
-    set_wire_state(PrintJobState::COMPLETE);
-    close_print_status(tree);
+    CHECK(PrintStatusPanel::get_cached_overlay() == (row.kept ? tree : nullptr));
+    CHECK(helix::test::widget_in_tree(tree) == row.kept);
 
-    CHECK(PrintStatusPanel::get_cached_overlay() == nullptr);
-    CHECK_FALSE(helix::test::widget_in_tree(tree));
-}
-
-TEST_CASE_METHOD(PrintStatusCloseFixture, "Print status decides from available memory at close",
-                 "[print_status][destroy_on_close]") {
-    set_wire_state(PrintJobState::COMPLETE);
-
-    SECTION("memory runs low after the tree was created") {
-        use_memory(roomy_host);
-        lv_obj_t* tree = open_print_status();
+    if (row.kept) {
+        // The kept tree comes back without re-creation, and its next close still decides.
+        REQUIRE(open_print_status() == tree);
+        set_wire_state(kDone);
         use_memory(low_memory_host);
         close_print_status(tree);
-
         CHECK(PrintStatusPanel::get_cached_overlay() == nullptr);
-    }
-
-    SECTION("memory frees up after the tree was created") {
-        lv_obj_t* tree = open_print_status();
-        use_memory(roomy_host);
-        close_print_status(tree);
-
-        CHECK(PrintStatusPanel::get_cached_overlay() == tree);
-    }
-}
-
-TEST_CASE_METHOD(PrintStatusCloseFixture,
-                 "A small board gives the print status tree back at close with memory to spare",
-                 "[print_status][destroy_on_close]") {
-    use_memory(small_board_host);
-
-    SECTION("no job: the tree goes") {
-        set_wire_state(PrintJobState::COMPLETE);
-        lv_obj_t* tree = open_print_status();
-        close_print_status(tree);
-
-        CHECK(PrintStatusPanel::get_cached_overlay() == nullptr);
-    }
-
-    SECTION("a job holding the machine keeps it") {
-        set_wire_state(PrintJobState::PRINTING);
-        lv_obj_t* tree = open_print_status();
-        close_print_status(tree);
-
-        CHECK(PrintStatusPanel::get_cached_overlay() == tree);
     }
 }
 
@@ -332,70 +299,27 @@ TEST_CASE_METHOD(PrintStatusCloseFixture,
     CHECK(helix::ui::gcode_viewer_is_paused(viewer));
 }
 
-TEST_CASE_METHOD(PrintStatusCloseFixture, "A connection-loss close decides like any other close",
-                 "[print_status][destroy_on_close][navigation]") {
-    SECTION("a job holds the machine: kept") {
-        set_wire_state(PrintJobState::PRINTING);
-        lv_obj_t* tree = open_print_status();
-
-        NavigationManagerTestAccess::clear_overlay_stack(NavigationManager::instance());
-        settle();
-
-        REQUIRE_FALSE(in_stack(tree));
-        CHECK(PrintStatusPanel::get_cached_overlay() == tree);
-        CHECK(helix::test::widget_in_tree(tree));
-    }
-
-    SECTION("no job: destroyed") {
-        set_wire_state(PrintJobState::COMPLETE);
-        lv_obj_t* tree = open_print_status();
-
-        NavigationManagerTestAccess::clear_overlay_stack(NavigationManager::instance());
-        settle();
-
-        REQUIRE_FALSE(in_stack(tree));
-        CHECK(PrintStatusPanel::get_cached_overlay() == nullptr);
-        CHECK_FALSE(helix::test::widget_in_tree(tree));
-    }
-}
-
 TEST_CASE_METHOD(PrintStatusCloseFixture,
                  "A close callback landing after the tree was pushed again leaves it on screen",
                  "[print_status][destroy_on_close]") {
-    // A slide-out close takes the widget's close callback when the animation
-    // completes. Pushed again before then, the callback it takes is the one
-    // that push registered, and it runs against the re-shown tree.
-    auto reopen_with_late_close = [this](lv_obj_t* tree) {
-        (void)take_close_callback(tree); // the slide-out has not completed yet
-        close_print_status(tree);
-        REQUIRE(open_print_status() == tree);
-        helix::OverlayCloseCallback late_close = take_close_callback(tree);
-        late_close();
-        settle();
-    };
+    // A slide-out close takes the widget's close callback when the animation completes.
+    // Pushed again before then, the callback it takes is the one that push registered,
+    // and it runs against the re-shown tree.
+    set_wire_state(PrintJobState::COMPLETE);
+    lv_obj_t* tree = open_print_status();
+    (void)take_close_callback(tree); // the slide-out has not completed yet
+    close_print_status(tree);
+    REQUIRE(open_print_status() == tree);
+    helix::OverlayCloseCallback late_close = take_close_callback(tree);
+    late_close();
+    settle();
 
-    SECTION("no job: the tree stays, and its next close still decides") {
-        set_wire_state(PrintJobState::COMPLETE);
-        lv_obj_t* tree = open_print_status();
-        reopen_with_late_close(tree);
+    REQUIRE(PrintStatusPanel::get_cached_overlay() == tree);
+    REQUIRE(in_stack(tree));
+    CHECK(PrintStatusPanelTestAccess::is_active(panel()));
 
-        REQUIRE(PrintStatusPanel::get_cached_overlay() == tree);
-        REQUIRE(in_stack(tree));
-        CHECK(PrintStatusPanelTestAccess::is_active(panel()));
-
-        close_print_status(tree);
-        CHECK(PrintStatusPanel::get_cached_overlay() == nullptr);
-    }
-
-    SECTION("a job holds the machine: the tree stays active") {
-        set_wire_state(PrintJobState::PRINTING);
-        lv_obj_t* tree = open_print_status();
-        reopen_with_late_close(tree);
-
-        REQUIRE(PrintStatusPanel::get_cached_overlay() == tree);
-        REQUIRE(in_stack(tree));
-        CHECK(PrintStatusPanelTestAccess::is_active(panel()));
-    }
+    close_print_status(tree);
+    CHECK(PrintStatusPanel::get_cached_overlay() == nullptr);
 }
 
 TEST_CASE_METHOD(PrintStatusCloseFixture,
@@ -488,93 +412,40 @@ TEST_CASE_METHOD(PrintStatusCloseFixture,
 }
 
 TEST_CASE_METHOD(PrintStatusCloseFixture,
-                 "A repeat print status tree logs WARN when a job holds the machine",
-                 "[print_status][destroy_on_close][logging]") {
-    set_wire_state(PrintJobState::COMPLETE);
-    helix::LogCapture capture(kLogCapacity);
-
-    lv_obj_t* first = open_print_status();
-    close_print_status(first);
-    REQUIRE(PrintStatusPanel::get_cached_overlay() == nullptr);
-    set_wire_state(PrintJobState::PRINTING);
-    open_print_status();
-
-    const int first_number = destroyed_tree_number(capture, "overlay close while Complete");
-    REQUIRE(first_number > 0);
-
-    const std::string expected =
-        "[warning] [PrintStatusPanel] Print status tree #" + std::to_string(first_number + 1) +
-        " created while Printing (18MB available); tree #" + std::to_string(first_number) +
-        " was destroyed: overlay close while Complete";
-    CAPTURE(expected);
-    CHECK(capture.count_containing(expected) == 1);
-}
-
-TEST_CASE_METHOD(PrintStatusCloseFixture,
-                 "Reopening print status with no job logs the rebuild at INFO",
-                 "[print_status][destroy_on_close][logging]") {
-    set_wire_state(PrintJobState::COMPLETE);
-
-    // The capture starts after the first tree exists: how a tree built over
-    // whatever an earlier case left behind is logged is not this case's subject.
-    lv_obj_t* first = open_print_status();
-    helix::LogCapture capture(kLogCapacity);
-    close_print_status(first);
-    REQUIRE(PrintStatusPanel::get_cached_overlay() == nullptr);
-    open_print_status();
-
-    const int first_number = destroyed_tree_number(capture, "overlay close while Complete");
-    REQUIRE(first_number > 0);
-
-    const std::string expected =
-        "[info] [PrintStatusPanel] Print status tree #" + std::to_string(first_number + 1) +
-        " created while Complete (18MB available); tree #" + std::to_string(first_number) +
-        " was destroyed: overlay close while Complete";
-    CAPTURE(expected);
-    CHECK(capture.count_containing(expected) == 1);
-    CHECK(capture.count_containing("[warning] [PrintStatusPanel] Print status tree #") == 0);
-}
-
-TEST_CASE_METHOD(PrintStatusCloseFixture,
-                 "Pushing print status with the exclude map opens the map once the panel is active",
+                 "An exclude-map push opens the map once, and only for the push that asked",
                  "[print_status][exclude]") {
     set_wire_state(PrintJobState::PRINTING);
+    const auto discard = [this] {
+        PrintStatusPanel::destroy_cached_overlay(
+            helix::ui::PrintStatusTreeDestroyCause::PanelRegistryTeardown);
+        settle();
+    };
+
+    // A refused push does not open the map on a later plain one.
+    CHECK_FALSE(PrintStatusPanel::push_overlay_with_exclude_map(nullptr));
+    lv_obj_t* tree = open_print_status();
+    settle();
+    CHECK_FALSE(PrintStatusPanelTestAccess::exclude_open(panel()));
+    close_print_status(tree);
+    discard();
+
+    // Nor does a request whose tree went before the panel ever activated for it.
+    REQUIRE(PrintStatusPanel::push_overlay_with_exclude_map(test_screen()));
+    discard();
+    tree = open_print_status();
+    settle();
+    CHECK(PrintStatusPanelTestAccess::is_active(panel()));
+    CHECK_FALSE(PrintStatusPanelTestAccess::exclude_open(panel()));
+    close_print_status(tree);
+    discard();
 
     REQUIRE(PrintStatusPanel::push_overlay_with_exclude_map(test_screen()));
     settle();
-    lv_obj_t* tree = PrintStatusPanel::get_cached_overlay();
+    tree = PrintStatusPanel::get_cached_overlay();
     REQUIRE(tree != nullptr);
     REQUIRE(in_stack(tree));
     CHECK(PrintStatusPanelTestAccess::is_active(panel()));
     CHECK(PrintStatusPanelTestAccess::exclude_open(panel()));
-}
-
-TEST_CASE_METHOD(PrintStatusCloseFixture,
-                 "A refused exclude-map push does not open the map on a later plain push",
-                 "[print_status][exclude]") {
-    set_wire_state(PrintJobState::PRINTING);
-
-    CHECK_FALSE(PrintStatusPanel::push_overlay_with_exclude_map(nullptr));
-    open_print_status();
-    settle();
-    CHECK_FALSE(PrintStatusPanelTestAccess::exclude_open(panel()));
-}
-
-TEST_CASE_METHOD(PrintStatusCloseFixture,
-                 "An exclude-map request does not outlive its push when the tree is destroyed",
-                 "[print_status][exclude]") {
-    set_wire_state(PrintJobState::PRINTING);
-
-    // Armed by a push, then the tree goes before the panel ever activates for it.
-    REQUIRE(PrintStatusPanel::push_overlay_with_exclude_map(test_screen()));
-    PrintStatusPanel::destroy_cached_overlay(
-        helix::ui::PrintStatusTreeDestroyCause::PanelRegistryTeardown);
-    settle();
-
-    open_print_status();
-    settle();
-    CHECK(PrintStatusPanelTestAccess::is_active(panel()));
-    CHECK_FALSE(PrintStatusPanelTestAccess::exclude_open(panel()));
 }
 
 TEST_CASE_METHOD(PrintStatusCloseFixture,

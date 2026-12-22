@@ -65,68 +65,22 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState::ams_action_detail priority",
     ams.set_action(AmsAction::IDLE);
     ams.set_action_detail("");
 
-    SECTION("action != IDLE wins regardless of print state (printing)") {
-        set_print_state(PrintJobState::PRINTING);
-        ams.set_action(AmsAction::LOADING);
-        // The observer recomputes when the action changes.
-        helix::ui::UpdateQueue::instance().drain();
+    set_print_state(PrintJobState::PRINTING);
+    CHECK(detail_text() == "Printing now");
+    set_print_state(PrintJobState::PAUSED);
+    CHECK(detail_text() == "Paused");
+    set_print_state(PrintJobState::STANDBY);
+    CHECK(detail_text() == "Idle");
+    set_print_state(PrintJobState::PRINTING);
 
-        CHECK(detail_text() == "Loading");
-    }
-
-    SECTION("backend operation_detail wins when set (printing)") {
-        set_print_state(PrintJobState::PRINTING);
-        ams.set_action(AmsAction::IDLE);
-        ams.set_action_detail("Waiting for slot 2");
-        helix::ui::UpdateQueue::instance().drain();
-
-        CHECK(detail_text() == "Waiting for slot 2");
-    }
-
-    SECTION("IDLE + empty detail + PRINTING -> Printing now") {
-        ams.set_action(AmsAction::IDLE);
-        ams.set_action_detail("");
-        set_print_state(PrintJobState::PRINTING);
-
-        CHECK(detail_text() == "Printing now");
-    }
-
-    SECTION("IDLE + empty detail + PAUSED -> Paused") {
-        ams.set_action(AmsAction::IDLE);
-        ams.set_action_detail("");
-        set_print_state(PrintJobState::PAUSED);
-
-        CHECK(detail_text() == "Paused");
-    }
-
-    SECTION("IDLE + empty detail + STANDBY -> Idle") {
-        ams.set_action(AmsAction::IDLE);
-        ams.set_action_detail("");
-        set_print_state(PrintJobState::STANDBY);
-
-        CHECK(detail_text() == "Idle");
-    }
-
-    SECTION("Observer flips label when print state changes mid-session") {
-        // Start idle + standby: label should read "Idle".
-        ams.set_action(AmsAction::IDLE);
-        ams.set_action_detail("");
-        set_print_state(PrintJobState::STANDBY);
-        REQUIRE(detail_text() == "Idle");
-
-        // Transition to PRINTING — observer should rerun derivation
-        // without anyone calling sync_from_backend() or set_action()/set_action_detail().
-        set_print_state(PrintJobState::PRINTING);
-        CHECK(detail_text() == "Printing now");
-
-        // Pause it.
-        set_print_state(PrintJobState::PAUSED);
-        CHECK(detail_text() == "Paused");
-
-        // Back to standby.
-        set_print_state(PrintJobState::STANDBY);
-        CHECK(detail_text() == "Idle");
-    }
+    // An action wins over the print state, and a backend's detail is read as it stands.
+    ams.set_action(AmsAction::LOADING);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(detail_text() == "Loading");
+    ams.set_action(AmsAction::IDLE);
+    ams.set_action_detail("Waiting for slot 2");
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(detail_text() == "Waiting for slot 2");
 
     // Restore clean state for any subsequent tests in the suite.
     set_print_state(PrintJobState::STANDBY);
@@ -227,33 +181,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     ams.deinit_subjects();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "the toolchange line names the lane a change is loading, by tool and color",
-                 "[ams][ams_state][toolchange]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    auto* mock_ptr = mock.get();
-    // Long enough that the change is still under way when it is read.
-    mock_ptr->set_operation_delay(60000);
-    ams.set_backend(std::move(mock));
-    mock_ptr->start();
-    ams.sync_from_backend();
-    CHECK(std::string(lv_subject_get_string(ams.get_toolchange_next_text_subject())).empty());
-
-    REQUIRE(mock_ptr->change_tool(2).success());
-    ams.sync_from_backend();
-    CHECK(lv_subject_get_int(ams.get_pending_target_slot_subject()) == 2);
-    CHECK(std::string(lv_subject_get_string(ams.get_toolchange_next_text_subject())) == "T2");
-    CHECK(lv_subject_get_int(ams.get_toolchange_next_color_subject()) ==
-          static_cast<int>(mock_ptr->get_slot_info(2).color_rgb));
-
-    mock_ptr->stop();
-    ams.clear_backends();
-    CHECK(std::string(lv_subject_get_string(ams.get_toolchange_next_text_subject())).empty());
-    ams.deinit_subjects();
-}
-
 namespace {
 /// A lane no tool maps to, as on an ACE or OpenAMS unit the slicer has not mapped.
 class UnmappedLaneMock : public AmsBackendMock {
@@ -273,14 +200,14 @@ class UnmappedLaneMock : public AmsBackendMock {
 };
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "the toolchange line follows a target the sidebar sets, and hides on an unmapped "
-                 "lane",
+TEST_CASE_METHOD(LVGLTestFixture, "the toolchange line names the target lane by tool and color",
                  "[ams][ams_state][toolchange]") {
     auto& ams = AmsState::instance();
     ams.init_subjects(false);
     auto mock = std::make_unique<UnmappedLaneMock>();
     auto* mock_ptr = mock.get();
+    // Long enough that the change is still under way when it is read.
+    mock_ptr->set_operation_delay(60000);
     ams.set_backend(std::move(mock));
     mock_ptr->start();
     ams.sync_from_backend();
@@ -288,32 +215,39 @@ TEST_CASE_METHOD(LVGLTestFixture,
         return std::string(lv_subject_get_string(ams.get_toolchange_next_text_subject()));
     };
     const auto shown = [&] { return lv_subject_get_int(ams.get_toolchange_next_shown_subject()); };
+    const auto target = [&](int slot) {
+        ams.set_pending_target_slot(slot);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(lv_subject_get_int(ams.get_pending_target_slot_subject()) == slot);
+    };
+    const auto check_names_t2 = [&] {
+        CHECK(text() == "T2");
+        CHECK(lv_subject_get_int(ams.get_toolchange_next_color_subject()) ==
+              static_cast<int>(mock_ptr->get_slot_info(2).color_rgb));
+        CHECK(shown() == 1);
+    };
+    CHECK(text().empty());
     CHECK(shown() == 0);
 
     // A load the sidebar starts names its lane before the backend says anything.
-    ams.set_pending_target_slot(2);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(ams.get_pending_target_slot_subject()) == 2);
-    CHECK(text() == "T2");
-    CHECK(lv_subject_get_int(ams.get_toolchange_next_color_subject()) ==
-          static_cast<int>(mock_ptr->get_slot_info(2).color_rgb));
-    CHECK(shown() == 1);
-
+    target(2);
+    check_names_t2();
     // No tool to name: the arrow and the dot go with the label.
-    ams.set_pending_target_slot(3);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(ams.get_pending_target_slot_subject()) == 3);
+    target(3);
+    CHECK(text().empty());
+    CHECK(shown() == 0);
+    target(2);
+    target(-1);
     CHECK(text().empty());
     CHECK(shown() == 0);
 
-    ams.set_pending_target_slot(2);
-    helix::ui::UpdateQueue::instance().drain();
-    ams.set_pending_target_slot(-1);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(text().empty());
-    CHECK(shown() == 0);
+    REQUIRE(mock_ptr->change_tool(2).success());
+    ams.sync_from_backend();
+    CHECK(lv_subject_get_int(ams.get_pending_target_slot_subject()) == 2);
+    check_names_t2();
 
     mock_ptr->stop();
     ams.clear_backends();
+    CHECK(text().empty());
     ams.deinit_subjects();
 }

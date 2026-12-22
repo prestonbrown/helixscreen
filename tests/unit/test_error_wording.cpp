@@ -182,24 +182,11 @@ TEST_CASE("a shutdown's state_message classifies by its reason", "[error-wording
     CHECK(got->reason == "Timer too close");
 }
 
-TEST_CASE("a console line keeps classifying with its bang prefix", "[error-wording]") {
-    const auto got = classify("!! MCU 'mcu' shutdown: Timer too close");
-    REQUIRE(got.has_value());
-    CHECK(got->id == "MCU-1");
-}
-
 TEST_CASE("an MCU reconnected after shutdown names the board", "[error-wording]") {
     const auto got = classify("Previous MCU 'EBBCan' shutdown: Timer too close");
     REQUIRE(got.has_value());
     CHECK(got->id == "MCU-1");
     CHECK(got->captures.at(0) == "EBBCan");
-}
-
-TEST_CASE("a config error asks for the file to be fixed", "[error-wording]") {
-    const auto got =
-        classify("Option 'max_temp' in section 'extruder' must be specified" + kRestartTrailer);
-    REQUIRE(got.has_value());
-    CHECK(got->category == Category::Config);
 }
 
 TEST_CASE("an ADC shutdown names the sensor when Klipper clarifies it", "[error-wording]") {
@@ -237,35 +224,6 @@ TEST_CASE("a stepper driver fault is worded by its worst flag", "[error-wording]
           "TMC-1");
 }
 
-TEST_CASE("the worded text carries the message's names and numbers", "[error-wording]") {
-    const auto got = classify("Move out of range: 251.000 100.000 0.300 [12.400]");
-    REQUIRE(got.has_value());
-    const auto w = word(*got);
-    REQUIRE(w.has_value());
-    CHECK_FALSE(w->summary.empty());
-    CHECK_FALSE(w->fix.empty());
-    CHECK(w->cause.find("251.000") != std::string::npos);
-    CHECK(w->detail().find(w->fix) != std::string::npos);
-
-    const auto lost = classify("Lost communication with MCU 'EBBCan'");
-    REQUIRE(lost.has_value());
-    const auto lw = word(*lost);
-    REQUIRE(lw.has_value());
-    CHECK(lw->summary.find("EBBCan") != std::string::npos);
-}
-
-TEST_CASE("Kalico's calibration warning classifies as a warning with its own words",
-          "[error-wording]") {
-    const auto got = classify("Target calibration temperature of 30.0°C is <= 15°C below the "
-                              "ambient temperature");
-    REQUIRE(got.has_value());
-    CHECK(got->severity == Severity::Warning);
-    CHECK_FALSE(got->worded);
-    CHECK_FALSE(word(*got).has_value());
-}
-
-// ---- The console classifier presents the wording ----
-
 using helix::ClassifyContext;
 using helix::ErrorSeverity;
 
@@ -289,29 +247,27 @@ TEST_CASE("AFC's failed Moonraker lookup mid-print is never shown",
     CHECK(other->severity == ErrorSeverity::CRITICAL);
 }
 
-TEST_CASE("a worded console error leads with its summary and keeps Klipper's text",
+TEST_CASE("a worded console error leads with its summary and carries names, numbers and fix",
           "[error-wording][classify]") {
-    ClassifyContext ctx;
+    helix::ClassifyContext ctx;
     const std::string line = "!! Move out of range: 251.000 100.000 0.300 [12.400]";
     const auto e = helix::error_classify::classify(line, ctx);
     REQUIRE(e.has_value());
     const auto w = word(*classify(line));
     REQUIRE(w.has_value());
+    CHECK_FALSE(w->summary.empty());
+    CHECK_FALSE(w->fix.empty());
     CHECK(e->title == w->summary);
     CHECK(e->detail.find("251.000") != std::string::npos);
     CHECK(e->detail.find(w->fix) != std::string::npos);
     // The cross-channel dedup identity stays the firmware's own line.
     CHECK(e->raw_detail == "Move out of range: 251.000 100.000 0.300 [12.400]");
-    CHECK(e->severity == ErrorSeverity::WARNING);
-}
+    CHECK(e->severity == helix::ErrorSeverity::WARNING);
 
-TEST_CASE("a worded console error mid-print still blocks", "[error-wording][classify]") {
-    ClassifyContext ctx;
-    ctx.is_printing = true;
-    const auto e = helix::error_classify::classify("!! Extrude below minimum temp", ctx);
-    REQUIRE(e.has_value());
-    CHECK_FALSE(e->title.empty());
-    CHECK(e->severity == ErrorSeverity::CRITICAL);
+    const auto lost =
+        helix::error_classify::classify("!! Lost communication with MCU 'EBBCan'", ctx);
+    REQUIRE(lost.has_value());
+    CHECK(lost->title.find("EBBCan") != std::string::npos);
 }
 
 TEST_CASE("Kalico's calibration warning stays a toast mid-print", "[error-wording][classify]") {

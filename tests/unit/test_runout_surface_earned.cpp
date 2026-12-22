@@ -181,13 +181,21 @@ TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
 }
 
 TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
-                 "a backend fault dialog in the grace keeps the guidance away",
+                 "a backend fault dialog standing for this pause keeps the guidance away",
                  "[runout_guidance][earned]") {
+    const bool before_pause = GENERATE(true, false);
+    CAPTURE(before_pause);
     install(owning_traits(/*during_job=*/true));
 
-    runout_pause();
-    process_lvgl(1000);
-    backend_fault_dialog();
+    if (before_pause) {
+        backend_fault_dialog();
+        process_lvgl(1000);
+        runout_pause();
+    } else {
+        runout_pause();
+        process_lvgl(1000);
+        backend_fault_dialog();
+    }
     REQUIRE(presenter->is_visible());
 
     process_lvgl(kGraceMs * 3);
@@ -252,20 +260,6 @@ TEST_CASE_METHOD(EarnedRunoutSurfaceFixture,
 
     process_lvgl(kGraceMs);
     CHECK(handler->is_modal_visible());
-}
-
-TEST_CASE_METHOD(
-    EarnedRunoutSurfaceFixture,
-    "a backend fault dialog shown before the pause and still up keeps the guidance away",
-    "[runout_guidance][earned]") {
-    install(owning_traits(/*during_job=*/true));
-    backend_fault_dialog();
-    process_lvgl(1000);
-    REQUIRE(presenter->is_visible());
-
-    runout_pause();
-    process_lvgl(kGraceMs * 2);
-    CHECK_FALSE(handler->is_modal_visible());
 }
 
 TEST_CASE_METHOD(EarnedRunoutSurfaceFixture, "leaving the pause inside the grace shows nothing",

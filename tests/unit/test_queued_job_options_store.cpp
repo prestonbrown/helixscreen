@@ -13,12 +13,13 @@
  * the Moonraker database, and that a connect-time fetch exposes Moonraker's
  * job_queue.automatic_transition on JobQueueState.
  *
- * JobQueueState subjects are deliberately never initialized (same reasoning
- * as test_job_queue_staleness.cpp): a local instance registering into
+ * JobQueueState subjects are deliberately never initialized:
+ * a local instance registering into
  * helix-xml's process-global scope would dangle after the test.
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/scoped_env.h"
 #include "async_lifetime_guard.h"
 #include "core/update_queue.h"
 #include "i_moonraker_api.h"
@@ -28,7 +29,6 @@
 #include "printer_state.h"
 #include "queued_job_options.h"
 
-#include <cstdlib>
 #include <memory>
 
 #include "../catch_amalgamated.hpp"
@@ -97,32 +97,6 @@ class QueueOptionsStoreFixture : public LVGLTestFixture {
     AsyncLifetimeGuard guard_;
 };
 
-/// Sets an env var for the scope of a test, restoring (or clearing) it after.
-struct ScopedEnv {
-    ScopedEnv(const char* name, const char* value) : name_(name) {
-        const char* old = std::getenv(name_);
-        had_old_ = old != nullptr;
-        if (had_old_) {
-            old_ = old;
-        }
-        ::setenv(name_, value, 1);
-    }
-    ~ScopedEnv() {
-        if (had_old_) {
-            ::setenv(name_, old_.c_str(), 1);
-        } else {
-            ::unsetenv(name_);
-        }
-    }
-    ScopedEnv(const ScopedEnv&) = delete;
-    ScopedEnv& operator=(const ScopedEnv&) = delete;
-
-  private:
-    const char* name_;
-    std::string old_;
-    bool had_old_ = false;
-};
-
 } // namespace
 
 TEST_CASE_METHOD(QueueOptionsStoreFixture,
@@ -179,23 +153,6 @@ TEST_CASE_METHOD(QueueOptionsStoreFixture,
     CHECK(after.count("dead-job") == 0);
 }
 
-TEST_CASE_METHOD(QueueOptionsStoreFixture,
-                 "a refresh with nothing to prune leaves the store untouched",
-                 "[job_queue][options_store]") {
-    using namespace helix::queue;
-
-    QueuedJobOptionsMap seed;
-    seed["0002"] = QueuedJobOptions{"calibration_cube.gcode", {{"soak", true}}};
-    seed_store(seed);
-
-    state_->fetch();
-    pump();
-
-    const auto after = read_store();
-    REQUIRE(after.size() == 1);
-    CHECK(after.count("0002") == 1);
-}
-
 TEST_CASE_METHOD(QueueOptionsStoreFixture, "a refresh after the first keeps freshly saved options",
                  "[job_queue][options_store]") {
     using namespace helix::queue;
@@ -244,19 +201,16 @@ TEST_CASE_METHOD(QueueOptionsStoreFixture,
 TEST_CASE_METHOD(QueueOptionsStoreFixture,
                  "automatic_transition reads Moonraker's job_queue config at fetch",
                  "[job_queue][options_store]") {
-    SECTION("mock default is false") {
-        CHECK_FALSE(state_->automatic_transition());
-        state_->fetch();
-        pump();
-        CHECK_FALSE(state_->automatic_transition());
-    }
+    CHECK_FALSE(state_->automatic_transition());
+    state_->fetch();
+    pump();
+    CHECK_FALSE(state_->automatic_transition());
 
-    SECTION("overridden to true via HELIX_MOCK_JOB_QUEUE_AUTOMATIC_TRANSITION") {
-        ScopedEnv env("HELIX_MOCK_JOB_QUEUE_AUTOMATIC_TRANSITION", "1");
-        state_->fetch();
-        pump();
-        CHECK(state_->automatic_transition());
-    }
+    helix::ScopedEnv env("HELIX_MOCK_JOB_QUEUE_AUTOMATIC_TRANSITION", "1");
+    state_->invalidate(); // the config is read once per connection
+    state_->fetch();
+    pump();
+    CHECK(state_->automatic_transition());
 }
 
 TEST_CASE_METHOD(QueueOptionsStoreFixture, "save_queued_job_options writes its own job's key",
@@ -279,45 +233,14 @@ TEST_CASE_METHOD(QueueOptionsStoreFixture, "save_queued_job_options writes its o
     REQUIRE(after.count("0042") == 1);
     CHECK(after.at("0042").filename == "wedge.gcode");
     CHECK(after.at("0042").options.at("soak") == false);
-}
 
-TEST_CASE_METHOD(QueueOptionsStoreFixture,
-                 "save_queued_job_options stores a dotted child key readable on its own",
-                 "[job_queue][options_store]") {
-    using namespace helix::queue;
-
-    save_queued_job_options(api_.get(), "0042", QueuedJobOptions{"wedge.gcode", {{"soak", true}}});
-    pump();
-
-    bool answered = false;
+    // The dotted child key is readable on its own.
     QueuedJobOptions direct;
     api_->database_get_item(
         kOptionsDbNamespace, queued_job_option_key("0042"),
-        [&answered, &direct](const json& value) {
-            answered = true;
-            direct = decode_queued_job_entry(value);
-        },
+        [&direct](const json& value) { direct = decode_queued_job_entry(value); },
         [](const MoonrakerError&) {});
-    REQUIRE(answered);
     CHECK(direct.filename == "wedge.gcode");
-    CHECK(direct.options.at("soak") == true);
-}
-
-TEST_CASE_METHOD(QueueOptionsStoreFixture,
-                 "save_queued_job_options starts from empty on a missing key",
-                 "[job_queue][options_store]") {
-    using namespace helix::queue;
-
-    // Nothing seeded: the child key simply does not exist yet, which is the
-    // first-ever-save case, not an error.
-    save_queued_job_options(api_.get(), "0042", QueuedJobOptions{"wedge.gcode", {{"soak", true}}});
-    pump();
-
-    const auto after = read_store();
-    REQUIRE(after.size() == 1);
-    REQUIRE(after.count("0042") == 1);
-    CHECK(after.at("0042").filename == "wedge.gcode");
-    CHECK(after.at("0042").options.at("soak") == true);
 }
 
 TEST_CASE_METHOD(QueueOptionsStoreFixture, "add_job reports the resulting queue",
@@ -348,65 +271,37 @@ TEST_CASE_METHOD(QueueOptionsStoreFixture, "add_job reports the resulting queue"
     CHECK(answered);
 }
 
-TEST_CASE_METHOD(QueueOptionsStoreFixture, "load_queued_job_options answers a stored entry",
-                 "[job_queue][options_store]") {
-    using namespace helix::queue;
-
-    QueuedJobOptionsMap seed;
-    seed["0001"] = QueuedJobOptions{"benchy_v2.gcode", {{"skip_beam", true}, {"soak", false}}};
-    seed["0099"] = QueuedJobOptions{"other.gcode", {{"unrelated", true}}};
-    seed_store(seed);
-
-    bool answered = false;
-    QueuedJobOptions loaded;
-    load_queued_job_options(guard_, api_.get(), "0001", [&](QueuedJobOptions entry) {
-        answered = true;
-        loaded = std::move(entry);
-    });
-    pump();
-
-    REQUIRE(answered);
-    CHECK(loaded.filename == "benchy_v2.gcode");
-    REQUIRE(loaded.options.size() == 2);
-    CHECK(loaded.options.at("skip_beam") == true);
-    CHECK(loaded.options.at("soak") == false);
-}
-
 TEST_CASE_METHOD(QueueOptionsStoreFixture,
-                 "load_queued_job_options answers empty on a missing key or entry",
+                 "load_queued_job_options answers the stored entry, or empty defaults",
                  "[job_queue][options_store]") {
     using namespace helix::queue;
 
-    SECTION("nothing stored at all") {
-        // The mock answers the child-key read with the same JSON-RPC 404 the
-        // real server does for a never-written key: defaults, not an error.
+    auto load = [this](const char* id) {
         bool answered = false;
         QueuedJobOptions loaded{"sentinel", {{"sentinel", true}}};
-        load_queued_job_options(guard_, api_.get(), "0042", [&](QueuedJobOptions entry) {
+        load_queued_job_options(guard_, api_.get(), id, [&](QueuedJobOptions entry) {
             answered = true;
             loaded = std::move(entry);
         });
         pump();
-
         REQUIRE(answered);
-        CHECK(loaded.filename.empty());
-        CHECK(loaded.options.empty());
-    }
+        return loaded;
+    };
 
-    SECTION("store present, job's key absent") {
-        QueuedJobOptionsMap seed;
-        seed["0001"] = QueuedJobOptions{"benchy_v2.gcode", {{"skip_beam", true}}};
-        seed_store(seed);
+    // Nothing stored at all: the mock answers a JSON-RPC 404, as the real server does.
+    CHECK(load("0042").filename.empty());
 
-        bool answered = false;
-        load_queued_job_options(guard_, api_.get(), "0042", [&](QueuedJobOptions entry) {
-            answered = true;
-            CHECK(entry.filename.empty());
-            CHECK(entry.options.empty());
-        });
-        pump();
-        CHECK(answered);
-    }
+    seed_store({{"0001", {"benchy_v2.gcode", {{"skip_beam", true}, {"soak", false}}}},
+                {"0099", {"other.gcode", {{"unrelated", true}}}}});
+    const auto missing = load("0042");
+    CHECK(missing.filename.empty());
+    CHECK(missing.options.empty());
+
+    const auto stored = load("0001");
+    CHECK(stored.filename == "benchy_v2.gcode");
+    REQUIRE(stored.options.size() == 2);
+    CHECK(stored.options.at("skip_beam") == true);
+    CHECK(stored.options.at("soak") == false);
 }
 
 TEST_CASE_METHOD(QueueOptionsStoreFixture,

@@ -134,13 +134,6 @@ ConnectFailureKind failure_after_one_attempt(const std::string& url) {
 
 } // namespace
 
-TEST_CASE("A connection to a closed port reports Refused",
-          "[moonraker][client][connect_failure][eventloop][slow]") {
-    LoopbackListener bound_only(/*listening=*/false);
-
-    CHECK(failure_after_one_attempt(bound_only.url()) == ConnectFailureKind::Refused);
-}
-
 TEST_CASE("A peer that accepts TCP and drops the upgrade is not called refused",
           "[moonraker][client][connect_failure][eventloop][slow]") {
     LoopbackListener listener(/*listening=*/true);

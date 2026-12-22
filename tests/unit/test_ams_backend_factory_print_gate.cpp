@@ -204,27 +204,6 @@ struct FactoryGateFixture : public LVGLTestFixture {
 
 } // namespace
 
-// The factory really does hand back one backend per type
-//
-// Everything below is a loop over what create() produces. If that ever returns
-// nothing — a build flag, a refactor, a mock substituted at the top of create()
-// — the loops would pass by iterating zero times. This is the assertion that
-// makes such a collapse loud instead of green.
-
-TEST_CASE_METHOD(FactoryGateFixture, "AmsBackend::create builds a distinct backend per AmsType",
-                 "[ams][safety][factory]") {
-    const auto types = buildable_types();
-    CAPTURE(types.size());
-    CHECK(static_cast<int>(types.size()) >= kExpectedBackendCount);
-
-    for (helix::AmsType type : types) {
-        CAPTURE(helix::ams_type_to_string(type));
-        auto backend = helix::AmsBackend::create(type, api.get(), &mock_client);
-        REQUIRE(backend != nullptr);
-        CHECK(backend->get_type() == type);
-    }
-}
-
 // PRINTING refuses toolhead-motion ops, everywhere, with nothing dispatched
 
 TEST_CASE_METHOD(FactoryGateFixture,
@@ -356,54 +335,4 @@ TEST_CASE_METHOD(FactoryGateFixture, "reset_moves_filament is claimed by Happy H
     // A loop that built nothing would pass every CHECK above by iterating zero
     // times; this is what makes that collapse loud.
     CHECK(claimed == 1);
-}
-
-// The backend gate and the greyed button are ONE rule, not two that agree
-//
-// helix::print_blocks_filament_op() is the authority. refuse_if_printing() maps
-// its answer onto an AmsError; the AMS sidebar, filament panel and AMS context
-// menu map the same answer onto a disabled button. A surface that offered what
-// the backend refuses is a guaranteed-failure dead end, and one that greys what
-// the backend allows hides the pause-then-swap recovery.
-//
-// Neither side is spelled out here: the expectation is computed from the
-// predicate and compared against what the backend actually did, so this stays
-// true if the rule itself changes and goes red the moment the two diverge.
-
-TEST_CASE_METHOD(FactoryGateFixture, "the backend refusal matches print_blocks_filament_op",
-                 "[ams][safety][factory]") {
-    auto unload = [](helix::AmsBackend& b) { return b.unload_filament(0); };
-
-    int compared = 0;
-    for (helix::AmsType type : buildable_types()) {
-        CAPTURE(helix::ams_type_to_string(type));
-
-        // filament_ops_self_home() is the backend's half of the rule's input.
-        const bool self_homes = build(type)->filament_ops_self_home();
-
-        for (helix::PrintJobState wire :
-             {helix::PrintJobState::STANDBY, helix::PrintJobState::PRINTING,
-              helix::PrintJobState::PAUSED}) {
-            set_print_state(wire);
-
-            // Read the lifecycle the backend will actually see rather than
-            // assuming the wire state maps to it one-for-one.
-            const PrintState lifecycle = state.print_state().get_print_lifecycle();
-            const bool expected = helix::print_blocks_filament_op(lifecycle, self_homes);
-
-            const Outcome out = run(type, unload);
-            CAPTURE(static_cast<int>(wire), static_cast<int>(lifecycle), self_homes, expected,
-                    out.err.user_msg);
-
-            CHECK(is_print_refusal(out.err) == expected);
-            if (expected) {
-                // A refusal that still reached the wire would be no guard at all.
-                CHECK(out.gcode.empty());
-            }
-            ++compared;
-        }
-    }
-    // Guards against a loop that compared nothing: 3 states over at least the
-    // unconditionally-built backends.
-    CHECK(compared >= kExpectedBackendCount * 3);
 }

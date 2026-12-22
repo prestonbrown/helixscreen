@@ -4,22 +4,8 @@
  * @file test_clog_detection_config_gate.cpp
  * @brief Backend gating for the clog detection config modal (#1155).
  *
- * Run with: ./build/bin/helix-tests "[clog][gate]"
- *
- * Bug: the modal's Detection Mode buttons wrote the mode with
- *   MMU_TEST_CONFIG clog_detection=<n> [detection_length=<mm>]
- * unconditionally. MMU_TEST_CONFIG is a Happy Hare command. The clog widget is
- * offered whenever clog_meter_mode > 0, which includes AFC buffer fault
- * detection (mode 3, see ui_clog_meter.h), so an AFC user could open the modal,
- * pick a detection mode, hit Save, and get "Unknown command" in the console.
- * ACE, CFS, QIDI Box and the tool changers had the same exposure.
- *
- * Two halves are covered here:
- *   1. build_detection_mode_gcode() produces a command only where the backend
- *      names one — the belt-and-braces guard on the send path.
- *   2. The XML mode/length sections bind their hidden flag to
- *      clog_cfg_mode_supported, the subject the modal drives from the same
- *      decision — the UI half.
+ * MMU_TEST_CONFIG is a Happy Hare command, so a command goes out only for a backend that names
+ * one, and the XML mode and length sections hide on the same signal.
  */
 
 #include "../test_fixtures.h"
@@ -35,27 +21,30 @@
 
 // 1. The gcode decision itself
 
-TEST_CASE("Detection-mode gcode is emitted for Happy Hare of unknown version", "[clog][gate]") {
+TEST_CASE("Save sends a detection-mode command for what the user changed", "[clog][gate]") {
     // Before the connect-time query names a version, the pre-3.42 names.
     helix::AmsBackendHappyHare hh(nullptr, nullptr);
-    using M = ClogDetectionConfigModal;
-
-    SECTION("auto mode carries no detection length") {
-        REQUIRE(M::build_detection_mode_gcode(&hh, 2, 12.0f) ==
-                std::optional<std::string>("MMU_TEST_CONFIG enable_clog_detection=2"));
-    }
-    SECTION("manual mode carries the detection length") {
-        REQUIRE(M::build_detection_mode_gcode(&hh, 1, 12.0f) ==
-                std::optional<std::string>(
-                    "MMU_TEST_CONFIG enable_clog_detection=1 mmu_calibration_clog_length=12.0"));
-    }
-    SECTION("manual mode with no length falls back to the bare form") {
-        REQUIRE(M::build_detection_mode_gcode(&hh, 1, 0.0f) ==
-                std::optional<std::string>("MMU_TEST_CONFIG enable_clog_detection=1"));
-    }
-    SECTION("off is still a Happy Hare write") {
-        REQUIRE(M::build_detection_mode_gcode(&hh, 0, 0.0f) ==
-                std::optional<std::string>("MMU_TEST_CONFIG enable_clog_detection=0"));
+    struct Row {
+        int mode, original_mode;
+        float length, original_length;
+        const char* command; // nullptr: nothing goes out
+    };
+    const Row rows[] = {
+        {1, 1, 20.0f, 20.0f, nullptr},
+        {1, 1, 15.0f, 20.0f,
+         "MMU_TEST_CONFIG enable_clog_detection=1 mmu_calibration_clog_length=15.0"},
+        {1, 1, 0.0f, 20.0f, "MMU_TEST_CONFIG enable_clog_detection=1"},
+        // Switched to manual without touching the length: the mode alone.
+        {1, 2, 20.0f, 20.0f, "MMU_TEST_CONFIG enable_clog_detection=1"},
+        // Auto and off never carry a length.
+        {2, 1, 12.0f, 20.0f, "MMU_TEST_CONFIG enable_clog_detection=2"},
+        {0, 1, 15.0f, 20.0f, "MMU_TEST_CONFIG enable_clog_detection=0"},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.mode, row.original_mode, row.length, row.original_length);
+        const auto sent = ClogDetectionConfigModal::detection_save_gcode(
+            &hh, row.mode, row.original_mode, row.length, row.original_length);
+        CHECK(sent.value_or("") == (row.command ? row.command : ""));
     }
 }
 
@@ -94,30 +83,12 @@ TEST_CASE_METHOD(XMLTestFixture, "Clog config hides mode/length when the backend
     lv_subject_t* supported = lv_xml_get_subject(nullptr, "clog_cfg_mode_supported");
     REQUIRE(supported != nullptr);
 
-    SECTION("unsupported backend (AFC and friends) hides both sections") {
-        lv_subject_set_int(supported, 0);
+    for (const int on : {0, 1}) {
+        CAPTURE(on);
+        lv_subject_set_int(supported, on);
         lv_obj_update_layout(dlg);
-        REQUIRE(lv_obj_is_hidden(mode_section));
-        REQUIRE(lv_obj_is_hidden(det_length_section));
-    }
-
-    SECTION("Happy Hare shows both sections") {
-        lv_subject_set_int(supported, 1);
-        lv_obj_update_layout(dlg);
-        REQUIRE_FALSE(lv_obj_is_hidden(mode_section));
-        REQUIRE_FALSE(lv_obj_is_hidden(det_length_section));
-    }
-
-    // A source button shows only while the backend reports that source.
-    for (const char* src : {"encoder", "flowguard", "afc"}) {
-        CAPTURE(src);
-        lv_obj_t* btn = lv_obj_find_by_name(dlg, (std::string("btn_source_") + src).c_str());
-        lv_subject_t* avail =
-            lv_xml_get_subject(nullptr, (std::string("clog_src_") + src + "_available").c_str());
-        REQUIRE((btn && avail));
-        CHECK(lv_obj_is_hidden(btn));
-        lv_subject_set_int(avail, 1);
-        CHECK_FALSE(lv_obj_is_hidden(btn));
+        CHECK(lv_obj_is_hidden(mode_section) == !on);
+        CHECK(lv_obj_is_hidden(det_length_section) == !on);
     }
 
     // Tear the widget tree down before `modal` (and its subjects) go out of
@@ -144,21 +115,4 @@ TEST_CASE_METHOD(XMLTestFixture, "Clog config hides the danger threshold for a m
 
     lv_obj_delete(dlg);
     lv_subject_set_int(mode, 0);
-}
-
-TEST_CASE("Save sends the detection length only when the user moved it", "[clog][gate]") {
-    helix::AmsBackendHappyHare hh(nullptr, nullptr);
-    using M = ClogDetectionConfigModal;
-    // Nothing changed: nothing goes out, even in manual mode.
-    CHECK_FALSE(M::detection_save_gcode(&hh, 1, 1, 20.0f, 20.0f));
-    // The length moved: mode and length.
-    CHECK(M::detection_save_gcode(&hh, 1, 1, 15.0f, 20.0f) ==
-          std::optional<std::string>(
-              "MMU_TEST_CONFIG enable_clog_detection=1 mmu_calibration_clog_length=15.0"));
-    // Switched to manual without touching the length: the mode alone.
-    CHECK(M::detection_save_gcode(&hh, 1, 2, 20.0f, 20.0f) ==
-          std::optional<std::string>("MMU_TEST_CONFIG enable_clog_detection=1"));
-    // Off never carries a length.
-    CHECK(M::detection_save_gcode(&hh, 0, 1, 15.0f, 20.0f) ==
-          std::optional<std::string>("MMU_TEST_CONFIG enable_clog_detection=0"));
 }

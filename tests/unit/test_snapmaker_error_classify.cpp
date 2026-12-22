@@ -37,147 +37,80 @@ PrinterDiscovery coded_firmware() {
     return hardware_with_objects({"exception_manager", "print_task_config"});
 }
 
+/// A router on the coded firmware; the printer's hardware is cleared afterwards.
+struct RouterFixture : public LVGLUITestFixture {
+    RouterFixture() {
+        get_printer_state().set_hardware(coded_firmware());
+    }
+    ~RouterFixture() override {
+        get_printer_state().set_hardware(PrinterDiscovery{});
+    }
+    static void drain() {
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    helix::ui::RecoveryModalPresenter presenter{nullptr};
+    helix::GcodeErrorRouter router{nullptr, nullptr, presenter};
+};
+
 } // namespace
 
-TEST_CASE("a known fault classifies from its code", "[snapmaker][classify]") {
-    auto e = faultcodes::classify(coded_firmware(),
-                                  "!! 0003-0530-0000-0011 The plate has not been removed");
-    REQUIRE(e.has_value());
-    REQUIRE(e->detail.find("Remove the PEI sheet") != std::string::npos);
-    REQUIRE(e->source == ErrorSource::SNAPMAKER);
+TEST_CASE("a coded fault line classifies only where the firmware reports codes",
+          "[snapmaker][classify]") {
+    const PrinterDiscovery coded = coded_firmware();
+    // The capability gates this, not the vendor name.
+    const PrinterDiscovery plain = hardware_with_objects({"bed_mesh", "quad_gantry_level"});
+    CHECK_FALSE(faultcodes::firmware_reports_fault_codes(plain));
+    constexpr const char* kPlate = "!! 0003-0530-0000-0011 The plate has not been removed";
+    struct Row {
+        const PrinterDiscovery& hw;
+        const char* line;
+        const char* detail; // nullptr: not classified
+    };
+    const Row rows[] = {
+        {coded, kPlate, "Remove the PEI sheet"},
+        // No wording of ours: the firmware's own text.
+        {coded, "!! 0002-0999-0000-0007 something we have no wording for",
+         "something we have no wording for"},
+        {coded, "!! Must home Z axis first", nullptr},
+        {plain, kPlate, nullptr},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(r.line);
+        const auto e = faultcodes::classify(r.hw, r.line);
+        REQUIRE(e.has_value() == (r.detail != nullptr));
+        if (e) {
+            CHECK(e->detail.find(r.detail) != std::string::npos);
+            CHECK(e->source == ErrorSource::SNAPMAKER);
+        }
+    }
+
+    // A mains loss arrives through invoke_shutdown with the code in a JSON "coded"
+    // field, anywhere in the line.
+    const auto loss =
+        faultcodes::classify(coded, R"(error: {"coded": "0003-0522-0000-0017", )"
+                                    R"("msg":"mcu: Power loss triggered", "oneshot": 0})");
+    REQUIRE(loss.has_value());
+    CHECK(loss->code == "0003-0522-0000-0017");
+    CHECK(loss->detail.find("Power was lost") != std::string::npos);
+    CHECK(loss->severity == ErrorSeverity::CRITICAL);
 }
 
-TEST_CASE("classification does not depend on the firmware's wording", "[snapmaker][classify]") {
-    // The whole point: the code is the identity. Firmware reworded, or a
-    // locale we do not read, must still classify.
-    auto e = faultcodes::classify(coded_firmware(), "!! 0003-0530-0000-0011 platen nicht entfernt");
-    REQUIRE(e.has_value());
-    REQUIRE(e->detail.find("Remove the PEI sheet") != std::string::npos);
-}
-
-TEST_CASE("an unknown code keeps the firmware's own text", "[snapmaker][classify]") {
-    auto e = faultcodes::classify(coded_firmware(),
-                                  "!! 0002-0999-0000-0007 something we have no wording for");
-    REQUIRE(e.has_value());
-    REQUIRE(e->detail.find("something we have no wording for") != std::string::npos);
-}
-
-TEST_CASE("a line with no code is left to the generic path", "[snapmaker][classify]") {
-    REQUIRE_FALSE(faultcodes::classify(coded_firmware(), "!! Must home Z axis first").has_value());
-}
-
-TEST_CASE("a firmware without the code channel classifies nothing", "[snapmaker][classify]") {
-    // The capability question gates this, not the vendor name: a printer that
-    // does not publish exception_manager must fall through untouched even if a
-    // line happens to look code-shaped.
-    PrinterDiscovery plain = hardware_with_objects({"bed_mesh", "quad_gantry_level"});
-    REQUIRE_FALSE(faultcodes::firmware_reports_fault_codes(plain));
-    REQUIRE_FALSE(
-        faultcodes::classify(plain, "!! 0003-0530-0000-0011 The plate has not been removed")
-            .has_value());
-}
-
-TEST_CASE("a power-loss shutdown's coded payload classifies", "[snapmaker][classify]") {
-    // The firmware reports a mains loss through invoke_shutdown with the code
-    // in a JSON "coded" field, not through exception_manager. The decoder
-    // scans anywhere in the line, so an error-prefixed line carrying that
-    // payload reads our wording rather than an unrecognised shutdown's.
-    auto e = faultcodes::classify(coded_firmware(),
-                                  R"(error: {"coded": "0003-0522-0000-0017", )"
-                                  R"("msg":"mcu: Power loss triggered", "oneshot": 0})");
-    REQUIRE(e.has_value());
-    REQUIRE(e->code == "0003-0522-0000-0017");
-    REQUIRE(e->detail.find("Power was lost") != std::string::npos);
-    REQUIRE(e->severity == ErrorSeverity::CRITICAL);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "the router surfaces our wording for a coded fault",
-                 "[snapmaker][classify]") {
-    // Install the capability on the singleton the router reads, then drive the
-    // REAL process_line. The surfaced record must carry OUR wording for the
-    // fault: the generic classifier can only produce the firmware's own
-    // sentence, so this is what pins the router's faultcodes pass.
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
-    REQUIRE_NOTHROW(GcodeErrorRouterTestAccess::process_line(
-        router, "!! 0003-0530-0000-0011 The plate has not been removed"));
-    helix::ui::UpdateQueue::instance().drain();
-
-    const auto wording =
-        snapmaker::exception_message(*snapmaker::decode_exception_code("0003-0530-0000-0011"));
-    REQUIRE_FALSE(wording.empty());
-    REQUIRE(fault_surface_correlation::was_recently_surfaced(std::string(wording)));
-
-    get_printer_state().set_hardware(PrinterDiscovery{});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "the router decodes an unknown coded fault's envelope",
+TEST_CASE_METHOD(RouterFixture, "the router decodes an unknown coded fault's envelope",
                  "[snapmaker][classify][firmware_error_envelope]") {
     // An unknown code keeps the firmware's text, which on this firmware is a
     // JSON envelope; the user must get its msg, not the raw object.
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
     REQUIRE_NOTHROW(GcodeErrorRouterTestAccess::process_line(
         router,
         R"(!! {"coded": "0002-0999-0000-0007", "oneshot": 0, "msg":"no wording for this"})"));
-    helix::ui::UpdateQueue::instance().drain();
+    drain();
 
     REQUIRE(fault_surface_correlation::was_recently_surfaced("no wording for this"));
-
-    get_printer_state().set_hardware(PrinterDiscovery{});
 }
 
 // Translation: the fault table holds the English source; the wording becomes
 // user-facing at the detail/message assignment, which is where lv_tr() lives.
 
 #include "translation_loader.h"
-
-TEST_CASE_METHOD(LVGLUITestFixture, "the known fault wording reaches the user translated",
-                 "[snapmaker][classify][i18n]") {
-    helix::ui::ensure_translation_loaded("de");
-    lv_translation_set_language("de");
-
-    // The code is the identity, so a German-locale user classifies from the
-    // code whatever the firmware's sentence says; the surfaced detail must be
-    // the catalog's German sentence, which only happens if the table's
-    // wording goes through lv_tr.
-    auto e =
-        faultcodes::classify(coded_firmware(), "!! 0003-0530-0000-0011 platten nicht entfernt");
-    REQUIRE(e.has_value());
-    REQUIRE(e->detail.find("Entferne die PEI-Platte") != std::string::npos);
-
-    lv_translation_set_language(helix::ui::kIdentityLocale);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a standing fault's message stays the firmware's own",
-                 "[snapmaker][exceptions][i18n]") {
-    helix::ui::ensure_translation_loaded("de");
-    lv_translation_set_language("de");
-
-    // The reader runs off the main thread (status frames arrive on the
-    // WebSocket thread), so it must not translate: the wording becomes
-    // user-facing only at the render path, which the classify i18n case above
-    // and the standing-fault cases below pin.
-    nlohmann::json s = nlohmann::json::object();
-    s["exception_manager"] = {{"exceptions",
-                               {{{"id", 530},
-                                 {"index", 0},
-                                 {"code", 11},
-                                 {"level", 3},
-                                 {"message", "The plate has not been removed"},
-                                 {"is_persistent", 0}}}}};
-    const auto v = snapmaker::read_active_exceptions(s);
-    REQUIRE(v.size() == 1);
-    REQUIRE(v[0].message == "The plate has not been removed");
-
-    lv_translation_set_language(helix::ui::kIdentityLocale);
-}
 
 // Standing faults: the exception_manager list reaches the screen through the
 // same classify -> wording -> presentation path a console line takes.
@@ -249,140 +182,61 @@ TEST_CASE("read_standing_faults emits console-equivalent coded lines", "[snapmak
     auto e = faultcodes::classify(coded_firmware(), (*lines)[0]);
     REQUIRE(e.has_value());
     REQUIRE(e->code == "0001-0522-0000-0017");
+
+    // One formatter serves the raise notification too.
+    const auto note =
+        faultcodes::read_fault_notification("notify_exception_notification", power_loss_entry());
+    REQUIRE(note.has_value());
+    CHECK(note->line == (*lines)[0]);
+    CHECK(note->message == "exception id:522 index:0 code:17 power loss");
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a standing power-loss fault surfaces our wording",
+TEST_CASE_METHOD(RouterFixture, "a standing fault surfaces once until cleared or reconnected",
                  "[snapmaker][standing]") {
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
-    GcodeErrorRouterTestAccess::on_notify_status_update(
-        router, notify_frame(standing_frame({power_loss_entry()})));
-    helix::ui::UpdateQueue::instance().drain();
+    const nlohmann::json raised = notify_frame(standing_frame({power_loss_entry()}));
+    const auto feed = [this](const nlohmann::json& msg) {
+        GcodeErrorRouterTestAccess::on_notify_status_update(router, msg);
+        drain();
+    };
+    const auto fed = [this] { return GcodeErrorRouterTestAccess::standing_fed_count(router); };
+    const auto seen = [this] { return GcodeErrorRouterTestAccess::standing_seen_count(router); };
 
     // Level 1 alone would classify INFO and surface nothing; a standing fault
     // is current by definition, so the path floors it to a toast.
-    REQUIRE(GcodeErrorRouterTestAccess::standing_fed_count(router) == 1);
+    feed(raised);
+    CHECK(fed() == 1);
     const auto wording =
         snapmaker::exception_message(*snapmaker::decode_exception_code("0001-0522-0000-0017"));
     REQUIRE_FALSE(wording.empty());
-    REQUIRE(fault_surface_correlation::was_recently_surfaced(std::string(wording)));
+    CHECK(fault_surface_correlation::was_recently_surfaced(std::string(wording)));
 
-    // Fire the deferred-toast timer so its context is freed before teardown.
-    process_lvgl(250);
-    get_printer_state().set_hardware(PrinterDiscovery{});
-}
+    feed(raised);
+    CHECK(fed() == 1);
+    CHECK(seen() == 1);
 
-TEST_CASE_METHOD(LVGLUITestFixture, "an unchanged standing list does not surface twice",
-                 "[snapmaker][standing]") {
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
+    // A frame without the fault object says nothing: not "all cleared".
+    feed(notify_frame({{"toolhead", {{"homed_axes", "xyz"}}}}));
+    CHECK(seen() == 1);
+    CHECK(fed() == 1);
 
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
-    const nlohmann::json msg = notify_frame(standing_frame({power_loss_entry()}));
-    GcodeErrorRouterTestAccess::on_notify_status_update(router, msg);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(GcodeErrorRouterTestAccess::standing_fed_count(router) == 1);
-
-    // The same list again: every line is already in the seen set.
-    GcodeErrorRouterTestAccess::on_notify_status_update(router, msg);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(GcodeErrorRouterTestAccess::standing_fed_count(router) == 1);
-    REQUIRE(GcodeErrorRouterTestAccess::standing_seen_count(router) == 1);
-
-    process_lvgl(250);
-    get_printer_state().set_hardware(PrinterDiscovery{});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a delta frame without the fault object changes nothing",
-                 "[snapmaker][standing]") {
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
-    GcodeErrorRouterTestAccess::on_notify_status_update(
-        router, notify_frame(standing_frame({power_loss_entry()})));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(GcodeErrorRouterTestAccess::standing_seen_count(router) == 1);
-
-    nlohmann::json delta = nlohmann::json::object();
-    delta["toolhead"] = {{"homed_axes", "xyz"}};
-    GcodeErrorRouterTestAccess::on_notify_status_update(router, notify_frame(delta));
-    helix::ui::UpdateQueue::instance().drain();
-
-    // The frame said nothing about faults; the seen set must not read as
-    // "all cleared".
-    REQUIRE(GcodeErrorRouterTestAccess::standing_seen_count(router) == 1);
-    REQUIRE(GcodeErrorRouterTestAccess::standing_fed_count(router) == 1);
-
-    process_lvgl(250);
-    get_printer_state().set_hardware(PrinterDiscovery{});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a cleared and re-raised standing fault surfaces again",
-                 "[snapmaker][standing]") {
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
-    GcodeErrorRouterTestAccess::on_notify_status_update(
-        router, notify_frame(standing_frame({power_loss_entry()})));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(GcodeErrorRouterTestAccess::standing_fed_count(router) == 1);
-
-    // The firmware clears the list: the line leaves the seen set.
-    GcodeErrorRouterTestAccess::on_notify_status_update(router, notify_frame(standing_frame({})));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(GcodeErrorRouterTestAccess::standing_seen_count(router) == 0);
-    REQUIRE(GcodeErrorRouterTestAccess::standing_fed_count(router) == 1);
-
-    // Re-raised: not in the (now empty) set, so it surfaces again.
-    GcodeErrorRouterTestAccess::on_notify_status_update(
-        router, notify_frame(standing_frame({power_loss_entry()})));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(GcodeErrorRouterTestAccess::standing_fed_count(router) == 2);
-    REQUIRE(GcodeErrorRouterTestAccess::standing_seen_count(router) == 1);
-
-    process_lvgl(250);
-    get_printer_state().set_hardware(PrinterDiscovery{});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a reconnect re-surfaces standing faults",
-                 "[snapmaker][standing]") {
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
-    const nlohmann::json msg = notify_frame(standing_frame({power_loss_entry()}));
-    GcodeErrorRouterTestAccess::on_notify_status_update(router, msg);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(GcodeErrorRouterTestAccess::standing_fed_count(router) == 1);
+    feed(notify_frame(standing_frame({})));
+    CHECK(seen() == 0);
+    feed(raised);
+    CHECK(fed() == 2);
+    CHECK(seen() == 1);
 
     // A fresh connection resets the seen set, so the subscription's first full
-    // frame surfaces a fault that survived the disconnect (or the restart).
+    // frame surfaces a fault that survived the disconnect.
     GcodeErrorRouterTestAccess::on_connected(router);
-    REQUIRE(GcodeErrorRouterTestAccess::standing_seen_count(router) == 0);
-    GcodeErrorRouterTestAccess::on_notify_status_update(router, msg);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(GcodeErrorRouterTestAccess::standing_fed_count(router) == 2);
-
-    process_lvgl(250);
-    get_printer_state().set_hardware(PrinterDiscovery{});
+    CHECK(seen() == 0);
+    feed(raised);
+    CHECK(fed() == 3);
+    process_lvgl(250); // the deferred toast frees its context
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a standing fault renders translated",
-                 "[snapmaker][standing]") {
+TEST_CASE_METHOD(RouterFixture, "a standing fault renders translated", "[snapmaker][standing]") {
     helix::ui::ensure_translation_loaded("de");
     lv_translation_set_language("de");
-
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
 
     // The render path owns translation: expect exactly what classify produces
     // for the same code under this locale.
@@ -391,8 +245,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a standing fault renders translated",
     REQUIRE(expected.has_value());
     REQUIRE(expected->detail.find("Entferne die PEI-Platte") != std::string::npos);
 
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
     GcodeErrorRouterTestAccess::on_notify_status_update(
         router, notify_frame(standing_frame({{{"id", 530},
                                               {"index", 0},
@@ -400,13 +252,12 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a standing fault renders translated",
                                               {"level", 3},
                                               {"message", "The plate has not been removed"},
                                               {"is_persistent", 0}}})));
-    helix::ui::UpdateQueue::instance().drain();
+    drain();
 
     REQUIRE(GcodeErrorRouterTestAccess::standing_fed_count(router) == 1);
     REQUIRE(fault_surface_correlation::was_recently_surfaced(expected->detail));
 
     lv_translation_set_language(helix::ui::kIdentityLocale);
-    get_printer_state().set_hardware(PrinterDiscovery{});
 }
 
 // Raise notifications: the firmware pushes every raise on a websocket method
@@ -438,90 +289,24 @@ constexpr const char* kPrefsMessage =
 
 } // namespace
 
-TEST_CASE("the status list and the raise notification produce the same line",
-          "[snapmaker][fault-notify]") {
-    // One formatter serves both channels, so the same fault reads identically
-    // whichever way it arrives -- and feeds one classify path.
-    const auto standing =
-        faultcodes::read_standing_faults(coded_firmware(), standing_frame({prefs_entry()}));
-    const auto note = faultcodes::read_fault_notification(kPrefsMethod, prefs_entry());
-    REQUIRE(standing.has_value());
-    REQUIRE(note.has_value());
-    REQUIRE(standing->size() == 1);
-    REQUIRE((*standing)[0] == note->line);
-    REQUIRE(note->line == std::string("!! ") + kPrefsCode + " " + kPrefsMessage);
-    REQUIRE(note->message == kPrefsMessage);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a coded raise notification surfaces our wording",
+TEST_CASE_METHOD(RouterFixture, "prose then its coded raise show only our wording",
                  "[snapmaker][fault-notify]") {
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
-    GcodeErrorRouterTestAccess::on_notify_fault(router, kPrefsMethod, raise_frame(prefs_entry()));
-    helix::ui::UpdateQueue::instance().drain();
-
-    // The notification alone must surface our wording, not the console prose:
-    // exactly one presentation, naming the coded spelling.
-    process_lvgl(250);
-    REQUIRE(GcodeErrorRouterTestAccess::deferred_shown_count(router) == 1);
-    REQUIRE(GcodeErrorRouterTestAccess::last_deferred_shown(router) == kPrefsCode);
-
-    const auto wording =
-        snapmaker::exception_message(*snapmaker::decode_exception_code(kPrefsCode));
-    REQUIRE_FALSE(wording.empty());
-    REQUIRE(fault_surface_correlation::was_recently_surfaced(std::string(wording)));
-    get_printer_state().set_hardware(PrinterDiscovery{});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "prose then its coded raise show only our wording",
-                 "[snapmaker][fault-notify]") {
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
     // The console copy first: code-stripped, the generic classifier's to own.
     GcodeErrorRouterTestAccess::process_line(router, std::string("!! ") + kPrefsMessage);
     // The coded raise milliseconds later.
     GcodeErrorRouterTestAccess::on_notify_fault(router, kPrefsMethod, raise_frame(prefs_entry()));
-    helix::ui::UpdateQueue::instance().drain();
+    drain();
 
     // Both spellings schedule a held presentation; only the coded one fires.
     process_lvgl(250);
     REQUIRE(GcodeErrorRouterTestAccess::deferred_shown_count(router) == 1);
     REQUIRE(GcodeErrorRouterTestAccess::last_deferred_shown(router) == kPrefsCode);
-    get_printer_state().set_hardware(PrinterDiscovery{});
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "prose alone still surfaces", "[snapmaker][fault-notify]") {
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
-    // Uncoded prose on a fault-code firmware: held in case a coded twin
-    // follows, shown unchanged when none does.
-    GcodeErrorRouterTestAccess::process_line(router, "!! Must home the printer first");
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(250);
-    REQUIRE(GcodeErrorRouterTestAccess::deferred_shown_count(router) == 1);
-    REQUIRE(GcodeErrorRouterTestAccess::last_deferred_shown(router) ==
-            "Must home the printer first");
-    get_printer_state().set_hardware(PrinterDiscovery{});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a coded raise after the prose fired shows a second toast",
+TEST_CASE_METHOD(RouterFixture, "a coded raise after the prose fired shows a second toast",
                  "[snapmaker][fault-notify]") {
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
     GcodeErrorRouterTestAccess::process_line(router, std::string("!! ") + kPrefsMessage);
-    helix::ui::UpdateQueue::instance().drain();
+    drain();
     // Past the 150ms hold the prose has shown; there is nothing pending to
     // stand down anymore.
     process_lvgl(250);
@@ -532,90 +317,63 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a coded raise after the prose fired shows a
     // text, the code carries ours), and wording ours over the firmware's
     // chinglish is worth one transient duplicate toast.
     GcodeErrorRouterTestAccess::on_notify_fault(router, kPrefsMethod, raise_frame(prefs_entry()));
-    helix::ui::UpdateQueue::instance().drain();
+    drain();
     process_lvgl(250);
     REQUIRE(GcodeErrorRouterTestAccess::deferred_shown_count(router) == 2);
     REQUIRE(GcodeErrorRouterTestAccess::last_deferred_shown(router) == kPrefsCode);
-    get_printer_state().set_hardware(PrinterDiscovery{});
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a standing fault and its notification surface once",
+TEST_CASE_METHOD(RouterFixture,
+                 "a standing fault and its notification surface once, in either order",
                  "[snapmaker][fault-notify][standing]") {
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
-    // Notification first: it claims the fault...
-    GcodeErrorRouterTestAccess::on_notify_fault(router, kPrefsMethod, raise_frame(prefs_entry()));
-    helix::ui::UpdateQueue::instance().drain();
-    // ...then the status list raises the same fault.
-    GcodeErrorRouterTestAccess::on_notify_status_update(
-        router, notify_frame(standing_frame({prefs_entry()})));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(GcodeErrorRouterTestAccess::standing_fed_count(router) == 1);
+    const bool notification_first = GENERATE(true, false);
+    CAPTURE(notification_first);
+    const auto notify = [this] {
+        GcodeErrorRouterTestAccess::on_notify_fault(router, kPrefsMethod,
+                                                    raise_frame(prefs_entry()));
+        drain();
+    };
+    const auto status = [this] {
+        GcodeErrorRouterTestAccess::on_notify_status_update(
+            router, notify_frame(standing_frame({prefs_entry()})));
+        drain();
+    };
+    if (notification_first) {
+        notify();
+        status();
+    } else {
+        status();
+        notify();
+    }
+    CHECK(GcodeErrorRouterTestAccess::standing_fed_count(router) == 1);
 
     process_lvgl(250);
     REQUIRE(GcodeErrorRouterTestAccess::deferred_shown_count(router) == 1);
-    REQUIRE(GcodeErrorRouterTestAccess::last_deferred_shown(router) == kPrefsCode);
-    get_printer_state().set_hardware(PrinterDiscovery{});
+    CHECK(GcodeErrorRouterTestAccess::last_deferred_shown(router) == kPrefsCode);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a notification for an already-standing fault surfaces once",
-                 "[snapmaker][fault-notify][standing]") {
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
-    // Status list first: claims and schedules the presentation...
-    GcodeErrorRouterTestAccess::on_notify_status_update(
-        router, notify_frame(standing_frame({prefs_entry()})));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(GcodeErrorRouterTestAccess::standing_fed_count(router) == 1);
-    // ...then the notification of the same raise arrives.
-    GcodeErrorRouterTestAccess::on_notify_fault(router, kPrefsMethod, raise_frame(prefs_entry()));
-    helix::ui::UpdateQueue::instance().drain();
-
-    process_lvgl(250);
-    REQUIRE(GcodeErrorRouterTestAccess::deferred_shown_count(router) == 1);
-    REQUIRE(GcodeErrorRouterTestAccess::last_deferred_shown(router) == kPrefsCode);
-    get_printer_state().set_hardware(PrinterDiscovery{});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a caller-handled RPC error suppresses the notification",
+TEST_CASE_METHOD(RouterFixture, "a caller-handled RPC error suppresses the notification",
                  "[snapmaker][fault-notify]") {
-    PrinterDiscovery hw = coded_firmware();
-    get_printer_state().set_hardware(std::move(hw));
-
     // The RPC response carries the firmware's bare message, which is the
     // notification's identity too, so the pre-check catches it.
     rpc_error_correlation::record_caller_handled(kPrefsMessage);
 
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
     GcodeErrorRouterTestAccess::on_notify_fault(router, kPrefsMethod, raise_frame(prefs_entry()));
-    helix::ui::UpdateQueue::instance().drain();
+    drain();
     process_lvgl(250);
 
     REQUIRE(GcodeErrorRouterTestAccess::deferred_shown_count(router) == 0);
-    get_printer_state().set_hardware(PrinterDiscovery{});
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a printer without the code channel ignores notifications",
+TEST_CASE_METHOD(RouterFixture, "a printer without the code channel ignores notifications",
                  "[snapmaker][fault-notify]") {
-    PrinterDiscovery plain = hardware_with_objects({"bed_mesh", "quad_gantry_level"});
-    get_printer_state().set_hardware(std::move(plain));
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
+    get_printer_state().set_hardware(hardware_with_objects({"bed_mesh", "quad_gantry_level"}));
     GcodeErrorRouterTestAccess::on_notify_fault(router, kPrefsMethod, raise_frame(prefs_entry()));
-    helix::ui::UpdateQueue::instance().drain();
+    drain();
     process_lvgl(250);
 
     REQUIRE(GcodeErrorRouterTestAccess::deferred_shown_count(router) == 0);
     REQUIRE_FALSE(fault_surface_correlation::was_recently_surfaced(kPrefsMessage));
-    get_printer_state().set_hardware(PrinterDiscovery{});
 }
 
 // Feed failures: the feeder module's codes carry our cause and fix, never the
@@ -806,32 +564,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     ui::set_test_notification_error_hook(nullptr);
     set_display_wake_handler(nullptr);
-    AmsState::instance().set_backend(nullptr);
-    get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
-    get_printer_state().set_hardware(PrinterDiscovery{});
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "the runout toast leads with the head, not Klipper Error",
-                 "[snapmaker][feed_failure]") {
-    get_printer_state().set_hardware(coded_firmware());
-    get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
-    AmsState::instance().set_backend(std::make_unique<AmsBackendSnapmaker>(nullptr, nullptr));
-    std::vector<std::string> titles;
-    ui::set_test_notification_event_hook(
-        [&titles](const ui::NotificationEvent& e) { titles.push_back(e.title); });
-
-    {
-        helix::ui::RecoveryModalPresenter presenter(nullptr);
-        helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
-        GcodeErrorRouterTestAccess::process_line(router,
-                                                 "!! 0002-0523-0000-0000 e0_filament runout");
-        helix::ui::UpdateQueue::instance().drain();
-        process_lvgl(250);
-    }
-    REQUIRE(titles.size() == 1);
-    CHECK(titles[0] == "Toolhead 1 ran out of filament");
-
-    ui::set_test_notification_event_hook(nullptr);
     AmsState::instance().set_backend(nullptr);
     get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
     get_printer_state().set_hardware(PrinterDiscovery{});

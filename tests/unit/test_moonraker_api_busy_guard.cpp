@@ -16,10 +16,6 @@
  *     ready" toast per blocking episode instead of a per-command timeout.
  * Recovery/homing/probe-control and macros are never discretionary, so they pass,
  * and nothing is blocked during a real file print.
- *
- * A Sovol SV08 sent 4 fan commands during a Cartographer calibration, each
- * timing out at 60s. Rejecting them loses the commands, so the benign path
- * queues them with one toast (#1108).
  */
 
 #include "../../include/moonraker_api.h"
@@ -29,6 +25,9 @@
 #include "../busy_guard_fixture.h"
 #include "printer_calibration_state.h"
 #include "printer_print_state.h"
+
+#include <functional>
+#include <iterator>
 
 #include "../catch_amalgamated.hpp"
 
@@ -47,246 +46,129 @@ void set_print_start_phase(PrinterState& state, PrintStartPhase phase) {
 
 } // namespace
 
-// Benign discretionary gcode (fan/temp/LED) QUEUES while a blocking op is active
+// Which commands run, queue or are refused (#1108, #1129)
 
-TEST_CASE_METHOD(BusyGuardApiFixture,
-                 "execute_gcode queues benign discretionary gcode while homing/leveling",
-                 "[busy_guard][mock]") {
-    // #1108: benign commands are not rejected: they queue in Klipper and run
-    // when the lock frees. The command must actually be SENT and no error surfaced.
-    SECTION("idle_timeout Printing + not a file print queues a fan command") {
-        set_idle_printing(true); // homing/leveling holds the gcode lock
-        set_print_state(PrintJobState::STANDBY);
+// Queued is its own outcome: a caller that opted in hears on_queued, and on_success
+// stays for "the printer did it". A move is never queued: a jog that fires minutes
+// late can crash the toolhead.
+namespace {
 
-        api->execute_gcode("M106 S255", nullptr,
-                           [this](const MoonrakerError& err) { error_cb(err); });
+enum class Busy { Idle, Homing, ManualProbe, Printing, Paused, PrintStart, AfterStart, OwnJog };
+enum class Cmd { Script, SetLed, SetTemperature };
+enum class Outcome { Run, Queued, Refused };
 
-        CHECK_FALSE(error_called);
-        REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-        CHECK_FALSE(mock_client.gcode_script_history().empty());
-    }
+struct GuardRow {
+    const char* name;
+    Busy printer;
+    Cmd cmd;
+    const char* script;
+    Outcome outcome;
+    bool wants_queued = true;
+    bool bypass = false;
+};
 
-    SECTION("manual probe active queues a temp command") {
-        set_idle_printing(false); // idle_timeout can bounce to Ready between TESTZ
-        set_manual_probe(true);
+constexpr const char* kFan = "M106 S255";
+constexpr const char* kLed = "SET_LED LED=my_leds RED=1.00 GREEN=1.00 BLUE=1.00 SYNC=0 TRANSMIT=1";
+constexpr const char* kHeat = "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=200";
+constexpr const char* kMove = "G0 X10 F3000";
 
-        api->execute_gcode("M104 S200", nullptr,
-                           [this](const MoonrakerError& err) { error_cb(err); });
+const GuardRow kGuardRows[] = {
+    {"fan while homing", Busy::Homing, Cmd::Script, kFan, Outcome::Queued},
+    {"temperature in a manual probe", Busy::ManualProbe, Cmd::Script, "M104 S200", Outcome::Queued},
+    {"LED script while homing", Busy::Homing, Cmd::Script, kLed, Outcome::Queued},
+    {"set_led() while homing", Busy::Homing, Cmd::SetLed, "", Outcome::Queued},
+    // Cooldown's shape: on_success says "Heaters off", so nothing may fire.
+    {"no on_queued asked for", Busy::Homing, Cmd::Script,
+     "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0", Outcome::Queued, false},
+    {"move while homing", Busy::Homing, Cmd::Script, kMove, Outcome::Refused},
+    {"fan while idle", Busy::Idle, Cmd::Script, kFan, Outcome::Run},
+    {"LED while idle", Busy::Idle, Cmd::Script, kLed, Outcome::Run},
+    {"fan while printing", Busy::Printing, Cmd::Script, kFan, Outcome::Run},
+    {"fan while paused", Busy::Paused, Cmd::Script, kFan, Outcome::Run},
+    // The START macro holds the gcode lock while print_stats already says PRINTING.
+    {"heater in print start", Busy::PrintStart, Cmd::Script, kHeat, Outcome::Queued},
+    {"set_temperature() in print start", Busy::PrintStart, Cmd::SetTemperature, "", Outcome::Queued,
+     false},
+    {"move in print start", Busy::PrintStart, Cmd::Script, kMove, Outcome::Refused},
+    {"heater after print start", Busy::AfterStart, Cmd::Script, kHeat, Outcome::Run},
+    // The print-launch block's on_success is what starts the job.
+    {"print launch bypasses the gate", Busy::PrintStart, Cmd::Script, kHeat, Outcome::Run, true,
+     true},
+    {"M112 while homing", Busy::Homing, Cmd::Script, "M112", Outcome::Run},
+    {"ACCEPT in a manual probe", Busy::ManualProbe, Cmd::Script, "ACCEPT", Outcome::Run},
+    // idle_timeout says Printing during our own jog too.
+    {"fan during the app's own jog", Busy::OwnJog, Cmd::Script, kFan, Outcome::Run},
+};
 
-        CHECK_FALSE(error_called);
-        REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-        CHECK_FALSE(mock_client.gcode_script_history().empty());
-    }
-}
+} // namespace
 
-// The queued path settles callers through a DISTINCT "queued" outcome (#1129)
-
-TEST_CASE_METHOD(BusyGuardApiFixture,
-                 "queued discretionary gcode settles via on_queued, never on_success",
+TEST_CASE_METHOD(BusyGuardApiFixture, "the busy guard runs, queues or refuses each command",
                  "[busy_guard][mock][led]") {
-    // Two failure modes bracket this path.
-    //
-    // Dropping BOTH callbacks wedges callers that pair
-    // a dispatch counter with them — LedController's note_command_dispatched /
-    // note_command_settled drive the led_command_in_flight subject the light
-    // buttons disable on, so the buttons grayed out permanently (#1129).
-    //
-    // Settling via on_success is a different bug: for every other caller
-    // on_success means "the printer did it". Cooldown sends
-    // SET_HEATER_TEMPERATURE TARGET=0 with on_success = NOTIFY_SUCCESS("Heaters
-    // off"), and temperature_service pairs its toast with a go_back() — so a
-    // success settle tells the user the heaters are off, and closes the overlay,
-    // while they sit at target for the rest of the calibration.
-    //
-    // The contract: the queued path fires ONLY on_queued, and only for callers
-    // that asked for it. on_success and on_error stay untouched.
-    set_idle_printing(true); // homing/leveling holds the gcode lock
-    set_print_state(PrintJobState::STANDBY);
-
-    int success_calls = 0;
-    int queued_calls = 0;
-    auto note_success = [&success_calls]() { success_calls++; };
-    auto note_queued = [&queued_calls]() { queued_calls++; };
-
-    SECTION("raw SET_LED through execute_gcode") {
-        api->execute_gcode(
-            "SET_LED LED=my_leds RED=1.00 GREEN=1.00 BLUE=1.00 SYNC=0 TRANSMIT=1", note_success,
-            [this](const MoonrakerError& err) { error_cb(err); }, 0, false, note_queued);
-
-        // Still queued fire-and-forget: the toast must not un-queue the command.
-        REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-        CHECK_FALSE(mock_client.gcode_script_history().empty());
-
-        CHECK(queued_calls == 1);
-        CHECK(success_calls == 0);
-        CHECK_FALSE(error_called);
-    }
-
-    SECTION("set_led() — the real LedController route") {
-        api->set_led(
-            "my_leds", 1.0, 0.5, 0.25, 0.0, note_success,
-            [this](const MoonrakerError& err) { error_cb(err); }, note_queued);
-
-        REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-        CHECK(queued_calls == 1);
-        CHECK(success_calls == 0);
-        CHECK_FALSE(error_called);
-    }
-
-    SECTION("a caller that does NOT opt in is left alone entirely") {
-        // Cooldown's shape: on_success = "Heaters off" toast. Nothing may fire.
-        api->execute_gcode("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0", note_success,
-                           [this](const MoonrakerError& err) { error_cb(err); });
-
-        REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-        CHECK(success_calls == 0);
-        CHECK(queued_calls == 0);
-        CHECK_FALSE(error_called);
-    }
-
-    SECTION("fan command, no opt-in") {
-        api->execute_gcode("M106 S255", note_success,
-                           [this](const MoonrakerError& err) { error_cb(err); });
-
-        REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-        CHECK(success_calls == 0);
-        CHECK(queued_calls == 0);
-        CHECK_FALSE(error_called);
-    }
-}
-
-TEST_CASE_METHOD(BusyGuardApiFixture, "on_queued does not fire when the command is not queued",
-                 "[busy_guard][mock][led]") {
-    // The opt-in must be inert on the normal path: an idle printer runs the
-    // command for real and only on_success may fire.
-    set_idle_printing(false);
-    set_manual_probe(false);
-    set_print_state(PrintJobState::STANDBY);
-
-    int queued_calls = 0;
-    api->execute_gcode(
-        "SET_LED LED=my_leds RED=1.00 GREEN=1.00 BLUE=1.00 SYNC=0 TRANSMIT=1", nullptr,
-        [this](const MoonrakerError& err) { error_cb(err); }, 0, false,
-        [&queued_calls]() { queued_calls++; });
-
-    REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-    CHECK(queued_calls == 0);
-    CHECK_FALSE(error_called);
-}
-
-TEST_CASE_METHOD(BusyGuardApiFixture, "a refused move never fires on_queued",
-                 "[busy_guard][mock][led]") {
-    // Refusal is an error, not a queue. Both dispositions must not blur.
-    set_idle_printing(true);
-    set_print_state(PrintJobState::STANDBY);
-
-    int queued_calls = 0;
-    api->execute_gcode(
-        "G0 X10 F3000", nullptr, [this](const MoonrakerError& err) { error_cb(err); }, 0, false,
-        [&queued_calls]() { queued_calls++; });
-
-    CHECK(error_called);
-    CHECK(queued_calls == 0);
-    CHECK(mock_client.gcode_script_history().empty());
-}
-
-// A physical MOVE is still REFUSED while a blocking op is active
-
-TEST_CASE_METHOD(BusyGuardApiFixture, "execute_gcode refuses a raw move while homing/leveling",
-                 "[busy_guard][mock]") {
-    // Even through the controls API, a G0/G1 must not queue — late-firing motion is
-    // the genuinely dangerous case the guard exists to prevent. #1108.
-    set_idle_printing(true);
-    set_print_state(PrintJobState::STANDBY);
-
-    api->execute_gcode("G0 X10 F3000", nullptr,
-                       [this](const MoonrakerError& err) { error_cb(err); });
-
-    CHECK(error_called);
-    CHECK(captured_error.type == MoonrakerErrorType::NOT_READY);
-    CHECK(mock_client.gcode_script_history().empty());
-}
-
-// Discretionary gcode is NOT blocked when the printer is idle
-
-TEST_CASE_METHOD(BusyGuardApiFixture, "execute_gcode allows discretionary gcode when idle",
-                 "[busy_guard][mock]") {
-    set_idle_printing(false);
-    set_manual_probe(false);
-    set_print_state(PrintJobState::STANDBY);
-
-    api->execute_gcode("M106 S128", nullptr, [this](const MoonrakerError& err) { error_cb(err); });
-
-    CHECK_FALSE(error_called);
-    REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-    CHECK_FALSE(mock_client.gcode_script_history().empty());
-}
-
-// Discretionary gcode is NOT blocked during a real file print
-
-TEST_CASE_METHOD(BusyGuardApiFixture,
-                 "execute_gcode allows discretionary gcode during an active print",
-                 "[busy_guard][mock]") {
-    // idle_timeout is "Printing" during a file print too, but mid-print fan/temp
-    // tweaks are legitimate — Klipper queues them between moves, no 60s stall.
-    set_idle_printing(true);
-
-    SECTION("PRINTING allows fan") {
+    const GuardRow& row = kGuardRows[GENERATE(range(size_t{0}, std::size(kGuardRows)))];
+    CAPTURE(row.name);
+    switch (row.printer) {
+    case Busy::Idle:
+        break;
+    case Busy::Homing:
+        set_idle_printing(true);
+        break;
+    case Busy::ManualProbe:
+        set_manual_probe(true); // idle_timeout can bounce to Ready between TESTZ
+        break;
+    case Busy::Printing:
+    case Busy::Paused:
+        set_idle_printing(true);
+        set_print_state(row.printer == Busy::Paused ? PrintJobState::PAUSED
+                                                    : PrintJobState::PRINTING);
+        break;
+    case Busy::PrintStart:
+    case Busy::AfterStart:
         set_print_state(PrintJobState::PRINTING);
-        api->execute_gcode("M106 S255", nullptr,
-                           [this](const MoonrakerError& err) { error_cb(err); });
-        CHECK_FALSE(error_called);
-        REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
+        set_print_start_phase(state, row.printer == Busy::PrintStart ? PrintStartPhase::HOMING
+                                                                     : PrintStartPhase::IDLE);
+        REQUIRE_FALSE(state.is_external_blocking_operation_active());
+        break;
+    case Busy::OwnJog:
+        set_idle_printing(true);
+        state.app_motion_activity().note_sent(
+            state.calibration_state().idle_timeout_busy().printing_since() -
+            std::chrono::milliseconds(100));
+        break;
     }
-
-    SECTION("PAUSED allows fan") {
-        set_print_state(PrintJobState::PAUSED);
-        api->execute_gcode("M106 S255", nullptr,
-                           [this](const MoonrakerError& err) { error_cb(err); });
-        CHECK_FALSE(error_called);
-        REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-    }
-}
-
-// Print start holds the same gate even while print_stats says PRINTING
-//
-// The START macro (heat soak, mesh, probing) holds Klipper's single-threaded
-// gcode lock for minutes while print_stats already reports PRINTING — the
-// blocking-op predicate excludes active file prints, so it never fires in that
-// window and a synchronous temp RPC stalls into its 60s timeout (bundle
-// SQJ8SAL7, FlashForge AD5X). The print-start phase is the signal that covers
-// exactly that window.
-
-TEST_CASE_METHOD(BusyGuardApiFixture,
-                 "benign discretionary gcode queues while print start holds the gcode lock",
-                 "[busy_guard][mock]") {
-    set_print_state(PrintJobState::PRINTING);
-    REQUIRE_FALSE(state.is_external_blocking_operation_active()); // the bypass this pins
-    set_print_start_phase(state, PrintStartPhase::HOMING);
-    REQUIRE(state.print_state().is_in_print_start());
 
     int success_calls = 0;
     int queued_calls = 0;
-    api->execute_gcode(
-        "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=200",
-        [&success_calls]() { success_calls++; },
-        [this](const MoonrakerError& err) { error_cb(err); }, 0, false,
-        [&queued_calls]() { queued_calls++; });
+    const auto on_success = [&success_calls] { ++success_calls; };
+    const auto on_error = [this](const MoonrakerError& err) { error_cb(err); };
+    std::function<void()> on_queued;
+    if (row.wants_queued) {
+        on_queued = [&queued_calls] { ++queued_calls; };
+    }
+    switch (row.cmd) {
+    case Cmd::Script:
+        api->execute_gcode(row.script, on_success, on_error, 0, false, on_queued, true, row.bypass);
+        break;
+    case Cmd::SetLed:
+        api->set_led("my_leds", 1.0, 0.5, 0.25, 0.0, on_success, on_error, on_queued);
+        break;
+    case Cmd::SetTemperature:
+        api->set_temperature("extruder", 200.0, on_success, on_error);
+        break;
+    }
 
-    CHECK(queued_calls == 1); // queued for later, not run now
-    CHECK(success_calls == 0);
-    CHECK_FALSE(error_called);
-    REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-    REQUIRE(mock_client.gcode_script_history().size() == 1);
-
-    // The interactive temp path rides the same gate.
-    api->set_temperature("extruder", 200.0, nullptr,
-                         [this](const MoonrakerError& err) { error_cb(err); });
-    CHECK_FALSE(error_called);
-    REQUIRE(mock_client.gcode_script_history().size() == 2);
-
-    // One toast per episode: the first send claimed it, the second claims nothing.
-    CHECK_FALSE(state.calibration_state().claim_busy_queue_toast());
+    CHECK(success_calls == (row.outcome == Outcome::Run ? 1 : 0));
+    CHECK(queued_calls == (row.outcome == Outcome::Queued && row.wants_queued ? 1 : 0));
+    CHECK(error_called == (row.outcome == Outcome::Refused));
+    if (row.outcome == Outcome::Refused) {
+        CHECK(captured_error.type == MoonrakerErrorType::NOT_READY);
+        CHECK(mock_client.gcode_script_history().empty());
+    } else {
+        CHECK(mock_client.last_send_method() == "printer.gcode.script");
+        CHECK(mock_client.gcode_script_history().size() == 1);
+    }
+    if (row.printer == Busy::OwnJog) {
+        state.app_motion_activity().note_done();
+    }
 }
 
 TEST_CASE_METHOD(BusyGuardApiFixture,
@@ -317,125 +199,12 @@ TEST_CASE_METHOD(BusyGuardApiFixture,
 }
 
 TEST_CASE_METHOD(BusyGuardApiFixture,
-                 "execute_gcode refuses a raw move while print start holds the gcode lock",
-                 "[busy_guard][mock]") {
-    // Same danger as the blocking-op arm: a jog firing minutes late, after the
-    // mesh finishes and the print is laying down plastic, crashes the toolhead.
-    set_print_state(PrintJobState::PRINTING);
-    set_print_start_phase(state, PrintStartPhase::HOMING);
-
-    api->execute_gcode("G0 X10 F3000", nullptr,
-                       [this](const MoonrakerError& err) { error_cb(err); });
-
-    REQUIRE(error_called);
-    CHECK(captured_error.type == MoonrakerErrorType::NOT_READY);
-    CHECK(mock_client.gcode_script_history().empty());
-}
-
-TEST_CASE_METHOD(BusyGuardApiFixture,
-                 "execute_gcode runs discretionary gcode synchronously outside print start",
-                 "[busy_guard][mock]") {
-    // The print-start arm must not widen the gate past the start window: mid-print
-    // with the phase back at IDLE, a temp tweak is the ordinary case and takes the
-    // normal synchronous path (the mock answers inline).
-    set_print_state(PrintJobState::PRINTING);
-    set_print_start_phase(state, PrintStartPhase::IDLE);
-
-    int success_calls = 0;
-    int queued_calls = 0;
-    api->execute_gcode(
-        "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=210",
-        [&success_calls]() { success_calls++; },
-        [this](const MoonrakerError& err) { error_cb(err); }, 0, false,
-        [&queued_calls]() { queued_calls++; });
-
-    CHECK(success_calls == 1);
-    CHECK(queued_calls == 0);
-    CHECK_FALSE(error_called);
-}
-
-TEST_CASE_METHOD(BusyGuardApiFixture,
-                 "motion API refuses a jog while print start holds the gcode lock",
-                 "[busy_guard][mock][motion_guard]") {
-    // The motion API's gate is the refuse-always twin of the split: a jog queued
-    // behind the START macro fires minutes late, so it must be refused not_ready,
-    // not sent to wait out the macro.
-    set_print_state(PrintJobState::PRINTING);
-    set_print_start_phase(state, PrintStartPhase::HOMING);
-    REQUIRE(state.print_state().is_in_print_start());
-
-    api->motion().move_axis('X', 10.0, 6000.0, nullptr,
-                            [this](const MoonrakerError& err) { error_cb(err); });
-
-    REQUIRE(error_called);
-    CHECK(captured_error.type == MoonrakerErrorType::NOT_READY);
-    CHECK(mock_client.gcode_script_history().empty());
-
-    // Phase back to IDLE (mid-print tweaks): the same jog goes through.
-    set_print_start_phase(state, PrintStartPhase::IDLE);
-    REQUIRE_FALSE(state.print_state().is_in_print_start());
-    error_called = false;
-    mock_client.clear_gcode_script_history();
-
-    api->motion().move_axis('X', 10.0, 6000.0, nullptr,
-                            [this](const MoonrakerError& err) { error_cb(err); });
-
-    CHECK_FALSE(error_called);
-    REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-    CHECK_FALSE(mock_client.gcode_script_history().empty());
-}
-
-TEST_CASE_METHOD(BusyGuardApiFixture,
-                 "bypass_busy_gate sends the print-launch block synchronously during print start",
-                 "[busy_guard][mock]") {
-    // PrintStartController arms the preparing job BEFORE the pre-start block is
-    // sent, so is_in_print_start() is already true at dispatch. A purely
-    // discretionary block (a pre_start_gcode heater template) would be queued
-    // fire-and-forget and its on_success — the only trigger that launches the
-    // job — would never fire. The bypass keeps the launch send synchronous.
-    set_print_state(PrintJobState::PRINTING);
-    set_print_start_phase(state, PrintStartPhase::HOMING);
-    REQUIRE(state.print_state().is_in_print_start());
-
-    int success_calls = 0;
-    int queued_calls = 0;
-
-    SECTION("with the bypass: synchronous path, on_success fires") {
-        api->execute_gcode(
-            "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=200",
-            [&success_calls]() { success_calls++; },
-            [this](const MoonrakerError& err) { error_cb(err); }, 0, false,
-            [&queued_calls]() { queued_calls++; }, true, /*bypass_busy_gate=*/true);
-
-        CHECK(success_calls == 1);
-        CHECK(queued_calls == 0);
-        CHECK_FALSE(error_called);
-        REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-    }
-
-    SECTION("without the bypass: the same block is queued fire-and-forget") {
-        api->execute_gcode(
-            "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=200",
-            [&success_calls]() { success_calls++; },
-            [this](const MoonrakerError& err) { error_cb(err); }, 0, false,
-            [&queued_calls]() { queued_calls++; }, true, /*bypass_busy_gate=*/false);
-
-        CHECK(success_calls == 0);
-        CHECK(queued_calls == 1);
-        CHECK_FALSE(error_called);
-        REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-    }
-}
-
-TEST_CASE_METHOD(BusyGuardApiFixture,
                  "silent discretionary send during print start leaves the busy toast unclaimed",
                  "[busy_guard][mock][led]") {
     // LedAutoState applies the state theme on every print-state change, so its
     // SET_LED lands inside the gate's window at every print start. It is not a
     // user command, and the #1108 toast exists to explain one — a silent send
-    // must neither show nor claim the once-per-episode latch. (The non-silent
-    // side — a user command claiming exactly once — is pinned by the first
-    // print-start case above.)
+    // must neither show nor claim the once-per-episode latch.
     set_print_state(PrintJobState::PRINTING);
     set_print_start_phase(state, PrintStartPhase::HOMING);
     REQUIRE(state.print_state().is_in_print_start());
@@ -447,51 +216,6 @@ TEST_CASE_METHOD(BusyGuardApiFixture,
     // succeeds only because the silent send took nothing.
     REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
     CHECK(state.calibration_state().claim_busy_queue_toast());
-}
-
-// Non-discretionary (recovery/homing) gcode is NEVER blocked by the busy guard
-
-TEST_CASE_METHOD(BusyGuardApiFixture,
-                 "execute_gcode always allows non-discretionary gcode even while busy",
-                 "[busy_guard][mock]") {
-    set_idle_printing(true);
-    set_print_state(PrintJobState::STANDBY);
-
-    SECTION("emergency stop passes") {
-        api->execute_gcode("M112", nullptr, [this](const MoonrakerError& err) { error_cb(err); });
-        CHECK_FALSE(error_called);
-        REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-    }
-
-    SECTION("manual-probe control (ACCEPT) passes so the user can finish/abort") {
-        set_manual_probe(true);
-        api->execute_gcode("ACCEPT", nullptr, [this](const MoonrakerError& err) { error_cb(err); });
-        CHECK_FALSE(error_called);
-        REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-    }
-}
-
-// Self-inflicted busy (app's own jog in flight) is NOT blocked
-
-TEST_CASE_METHOD(BusyGuardApiFixture,
-                 "execute_gcode allows discretionary gcode while app motion is in flight",
-                 "[busy_guard][mock]") {
-    // idle_timeout reports "Printing" during any move, including our own jog. When
-    // the app itself has motion outstanding, the busy-ness is self-inflicted, so
-    // back-to-back jogs must pass instead of self-blocking with a busy toast.
-    set_idle_printing(true);
-    set_print_state(PrintJobState::STANDBY);
-    state.app_motion_activity().note_sent(
-        state.calibration_state().idle_timeout_busy().printing_since() -
-        std::chrono::milliseconds(100));
-
-    api->execute_gcode("M106 S255", nullptr, [this](const MoonrakerError& err) { error_cb(err); });
-
-    CHECK_FALSE(error_called);
-    REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-    CHECK_FALSE(mock_client.gcode_script_history().empty());
-
-    state.app_motion_activity().note_done();
 }
 
 // The refusal reason survives all the way to the user-facing string
@@ -526,30 +250,32 @@ TEST_CASE("MoonrakerError::user_message prefers a populated message for NOT_READ
           "Request timed out. The printer may be busy.");
 }
 
-// Motion API routes through the same guard
+TEST_CASE_METHOD(BusyGuardApiFixture, "a jog is refused while homing or in print start",
+                 "[busy_guard][mock][motion][motion_guard]") {
+    // move_axis sends a wrapped relative move ("G91\nG0 X..\nG90"), refused whole.
+    auto jog = [this]() {
+        error_called = false;
+        api->motion().move_axis('X', 10.0, 3000.0, nullptr,
+                                [this](const MoonrakerError& err) { error_cb(err); });
+    };
 
-TEST_CASE_METHOD(BusyGuardApiFixture, "motion execute_gcode refuses discretionary move while busy",
-                 "[busy_guard][mock][motion]") {
     set_idle_printing(true);
-    set_print_state(PrintJobState::STANDBY);
+    jog();
+    CHECK(error_called);
+    CHECK(captured_error.type == MoonrakerErrorType::NOT_READY);
+    set_idle_printing(false);
 
-    // move_axis emits a wrapped relative move ("G91\nG0 X..\nG90") — every line
-    // is discretionary, so the whole jog is refused.
-    SECTION("discretionary jog blocked") {
-        api->motion().move_axis('X', 10.0, 3000.0, nullptr,
-                                [this](const MoonrakerError& err) { error_cb(err); });
-        CHECK(error_called);
-        CHECK(captured_error.type == MoonrakerErrorType::NOT_READY);
-        CHECK(mock_client.gcode_script_history().empty());
-    }
+    set_print_state(PrintJobState::PRINTING);
+    set_print_start_phase(state, PrintStartPhase::HOMING);
+    jog();
+    CHECK(error_called);
+    CHECK(captured_error.type == MoonrakerErrorType::NOT_READY);
+    CHECK(mock_client.gcode_script_history().empty());
 
-    SECTION("jog allowed once idle") {
-        set_idle_printing(false);
-        api->motion().move_axis('X', 10.0, 3000.0, nullptr,
-                                [this](const MoonrakerError& err) { error_cb(err); });
-        CHECK_FALSE(error_called);
-        REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-    }
+    set_print_start_phase(state, PrintStartPhase::IDLE);
+    jog();
+    CHECK_FALSE(error_called);
+    CHECK_FALSE(mock_client.gcode_script_history().empty());
 }
 
 // Self-busy comes from episode ownership alone

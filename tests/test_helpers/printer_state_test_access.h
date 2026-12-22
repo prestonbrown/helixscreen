@@ -220,7 +220,7 @@ class PrinterStateTestAccess {
      * blocking op is under way" means one that has already outlasted that window,
      * so back-date the transition rather than sleeping. Use this instead of
      * writing the subject directly; the settle behaviour itself is covered in
-     * test_idle_timeout_busy.cpp.
+     * test_idle_timeout_debounce_e2e.cpp.
      */
     static void set_sustained_idle_timeout_printing(PrinterState& ps, bool on) {
         lv_subject_set_int(ps.calibration_state().get_idle_timeout_printing_subject(), on ? 1 : 0);

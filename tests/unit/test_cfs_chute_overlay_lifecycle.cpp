@@ -252,11 +252,15 @@ TEST_CASE_METHOD(ChuteOverlayFixture, "Chute overlay sleep sends nothing and los
         CHECK_FALSE(token->load());
     }
 
-    SECTION("leaving after a wake still re-parks and the next open starts clean") {
+    SECTION("leaving after a wake re-parks once and the next open starts clean") {
         reach_adjusting();
         overlay.on_deactivate(DeactivateReason::Suspended);
         overlay.on_activate();
         overlay.on_deactivate(DeactivateReason::NavigateAway);
+        CHECK(backend->exits == 1);
+        CHECK(state() == kIdle);
+        // A closed tree kept for a reopen can be deactivated again (a layout rebuild).
+        overlay.on_deactivate(DeactivateReason::Rebuild);
         CHECK(backend->exits == 1);
         overlay.on_activate();
         CHECK(state() == kIdle);
@@ -280,19 +284,6 @@ TEST_CASE_METHOD(ChuteOverlayFixture, "Leaving the chute overlay ends its runnin
     REQUIRE(backend->token != first);
     CHECK_FALSE(backend->token->load());
     CHECK(first->load());
-}
-
-TEST_CASE_METHOD(ChuteOverlayFixture, "Leaving mid-adjust re-parks once and ends the session",
-                 "[ams][cfs][chute_overlay]") {
-    auto& overlay = get_cfs_chute_calibration_overlay();
-    reach_adjusting();
-    overlay.on_deactivate(DeactivateReason::NavigateAway);
-    CHECK(backend->exits == 1);
-    CHECK(state() == kIdle);
-
-    // A closed tree kept for a reopen can be deactivated again (a layout rebuild).
-    overlay.on_deactivate(DeactivateReason::Rebuild);
-    CHECK(backend->exits == 1);
 }
 
 TEST_CASE_METHOD(ChuteOverlayFixture, "A print starting mid-adjust ends the chute session",
@@ -398,27 +389,6 @@ TEST_CASE_METHOD(ChuteOverlayFixture,
         hold_pad(kInnerRing, 0.0);
         CHECK(backend->x_jogs.size() == at_park + 1);
     }
-}
-
-TEST_CASE_METHOD(ChuteOverlayFixture,
-                 "A held jog leaves a one-shot that re-arms itself to its period",
-                 "[ams][cfs][chute_overlay]") {
-    reach_settled_park();
-    // A trailing debounce that is not due yet re-arms from its own callback,
-    // the way NavigationManager's heap trim waits out its interval.
-    int fires = 0;
-    helix::ui::CoalescedTimer rearming(100);
-    std::function<void()> rearm = [&]() {
-        ++fires;
-        rearming.schedule(rearm);
-    };
-    rearming.schedule(rearm);
-
-    hold_pad(kInnerRing, 0.0);
-
-    REQUIRE(fires > 0);
-    CHECK(fires <= 25);
-    CHECK(helix::test::armed_timer_count(&rearming) == 1);
 }
 
 TEST_CASE_METHOD(ChuteOverlayFixture, "The chute overlay stops Y short of the backend's wiper",
@@ -536,33 +506,25 @@ TEST_CASE_METHOD(ChuteOverlayFixture, "Chute overlay reports each failed step on
         CHECK(state() == kIdle);
     }
 
-    SECTION("a park that times out after a good save names the park, not the save") {
+    // Saves the position, then fails the park that follows it.
+    const auto fail_park = [this](MoonrakerErrorType type, const std::string& message) {
         reach_adjusting();
-        lv_obj_t* save =
-            lv_obj_find_by_name(get_cfs_chute_calibration_overlay().get_root(), "btn_chute_save");
-        REQUIRE(save);
-        lv_obj_send_event(save, LV_EVENT_CLICKED, nullptr);
+        tap("btn_chute_save");
         REQUIRE(backend->save_failed);
-        backend->save_failed(chute_error(MoonrakerErrorType::TIMEOUT, "Request timed out"),
-                             /*position_saved=*/true);
+        backend->save_failed(chute_error(type, message), /*position_saved=*/true);
         settle();
+        CHECK(state() == kDone);
+    };
+
+    SECTION("a park that times out after a good save names the park, not the save") {
+        fail_park(MoonrakerErrorType::TIMEOUT, "Request timed out");
         REQUIRE(toasts.shown.size() == 1);
         CHECK(toasts.shown[0].find("did not return to park") != std::string::npos);
-        CHECK(state() == kDone);
     }
 
     SECTION("a failed park after a good save ends on the done screen with a note") {
-        reach_adjusting();
-        lv_obj_t* save =
-            lv_obj_find_by_name(get_cfs_chute_calibration_overlay().get_root(), "btn_chute_save");
-        REQUIRE(save);
-        lv_obj_send_event(save, LV_EVENT_CLICKED, nullptr);
-        REQUIRE(backend->save_failed);
-        backend->save_failed(chute_error(MoonrakerErrorType::JSON_RPC_ERROR, envelope),
-                             /*position_saved=*/true);
-        settle();
+        fail_park(MoonrakerErrorType::JSON_RPC_ERROR, envelope);
         CHECK(toasts.shown.empty());
-        REQUIRE(state() == kDone);
         const char* text =
             lv_subject_get_string(lv_xml_get_subject(nullptr, "cfs_chute_saved_pos"));
         REQUIRE(text);

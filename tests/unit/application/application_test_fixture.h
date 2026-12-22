@@ -19,8 +19,7 @@ class MoonrakerAPI;
  * Extends LVGLTestFixture with helpers specific to testing application
  * initialization and lifecycle. Provides:
  * - Pre-configured RuntimeConfig for test mode
- * - Mock Moonraker client/API factories
- * - Common test utilities for application modules
+ * - Shared mock printer state
  *
  * Usage:
  * @code
@@ -75,28 +74,6 @@ class ApplicationTestFixture : public LVGLTestFixture {
      * - All should_mock_*() return true
      */
     void configure_test_mode();
-
-    /**
-     * @brief Configure for test mode with real Moonraker
-     *
-     * Sets up RuntimeConfig with:
-     * - test_mode = true
-     * - use_real_moonraker = true
-     */
-    void configure_real_moonraker();
-
-    /**
-     * @brief Configure simulation speedup
-     * @param speedup Factor to speed up simulation (1.0 = real-time)
-     */
-    void set_sim_speedup(double speedup);
-
-    /**
-     * @brief Reset all mock state to defaults
-     *
-     * Clears MockPrinterState and resets RuntimeConfig to test defaults.
-     */
-    void reset_mocks();
 
   protected:
     RuntimeConfig m_config;

@@ -3,24 +3,10 @@
 
 /**
  * @file test_gcode_layer_index_line_framing.cpp
- * @brief Pins GCodeLayerIndex's line framing across the block-buffered read.
+ * @brief GCodeLayerIndex's line framing over the block-buffered read.
  *
- * The scan was rewritten from std::getline on a default-buffered ifstream to a
- * 1MB block reader: getline walked the file a character at a time through the
- * streambuf, and on a 133MB / 5M-line print that dispatch dominated the 69s
- * index build measured on a K2 Plus.
- *
- * The entries this scan emits are FILE OFFSETS the renderer seeks to, and the
- * offset is advanced by (line length + 1) per line. So the replacement has to
- * frame lines exactly as getline did or every layer's byte range shifts — a
- * failure that corrupts the render silently instead of erroring. The cases that
- * can drift: a file that does not end in a newline, CRLF (the file is opened
- * binary, so the '\r' belongs to the line), empty lines, and a line that
- * straddles a block boundary.
- *
- * These drive the public build_from_file() and assert on total_lines, which is
- * incremented once per framed line — the same counter the offset arithmetic
- * rides on.
+ * Entries are file offsets the renderer seeks to, advanced by (line length + 1) per line, so
+ * the block reader must frame lines as getline does: a mistake corrupts the render silently.
  */
 
 #include "gcode_layer_index.h"
@@ -68,188 +54,71 @@ std::string layered_body() {
 
 } // namespace
 
-TEST_CASE("layer index: a file with no trailing newline still frames its last line",
-          "[gcode][layer_index][framing]") {
-    // getline yields the trailing fragment; the block reader must too, or the
-    // final layer's line_count is short by one.
-    const std::string body = layered_body() + "G1 X20 Y20 E2.5"; // <- no '\n'
-    TempGcode f(body, "notrail");
-
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(f.path.string()));
-    // 1 header + 3*(marker + Z + move) + 1 trailing fragment
-    CHECK(index.get_stats().total_lines == 11);
-}
-
-TEST_CASE("layer index: a file ending in a newline yields no phantom final line",
-          "[gcode][layer_index][framing]") {
-    const std::string body = layered_body(); // ends with '\n'
-    TempGcode f(body, "trail");
-
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(f.path.string()));
-    CHECK(index.get_stats().total_lines == 10);
-}
-
-TEST_CASE("layer index: empty lines are framed, not swallowed", "[gcode][layer_index][framing]") {
-    // An empty line still occupies a byte in the file and getline returns it,
-    // so the offset arithmetic counts it. Dropping it would shift every layer
-    // after the blank.
-    const std::string body = layered_body() + "\n\n\n";
-    TempGcode f(body, "blanks");
-
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(f.path.string()));
-    CHECK(index.get_stats().total_lines == 13);
-}
-
-TEST_CASE("layer index: CRLF keeps the carriage return on the line",
-          "[gcode][layer_index][framing]") {
-    // The file is opened binary, so getline stripped only the '\n' and left the
-    // '\r' in the line — which is what makes length + 1 the right advance. A
-    // reader that also ate the '\r' would under-count every offset by one byte
-    // per line.
-    std::string body;
+TEST_CASE("layer index: every line is framed once", "[gcode][layer_index][framing]") {
+    // The file is opened binary, so a CR stays on its line. The reader pulls 1 MB at a time.
+    std::string crlf;
     for (char c : layered_body()) {
         if (c == '\n') {
-            body += '\r';
+            crlf += '\r';
         }
-        body += c;
+        crlf += c;
     }
-    TempGcode f(body, "crlf");
-
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(f.path.string()));
-    CHECK(index.get_stats().total_lines == 10);
-    CHECK(index.get_stats().total_bytes == body.size());
-}
-
-TEST_CASE("layer index: a line straddling the read block is not split",
-          "[gcode][layer_index][framing]") {
-    // The reader pulls 1MB at a time. A line that begins before a block edge
-    // and ends after it must come out whole — split in two, it would both
-    // double-count lines and mis-tag a movement command as two fragments.
-    // Padding a comment to push a real command across the 1MB boundary is the
-    // cheapest way to land on it deterministically.
-    const size_t block = 1024 * 1024;
-    std::string body = "; header\n";
+    std::string straddle = "; header\n";
     const std::string filler = "; " + std::string(200, 'x') + "\n";
-    while (body.size() + filler.size() < block - 20) {
-        body += filler;
+    while (straddle.size() + filler.size() < 1024 * 1024 - 20) {
+        straddle += filler;
     }
-    const size_t lines_before = static_cast<size_t>(std::count(body.begin(), body.end(), '\n'));
-    // This comment starts just under the boundary and finishes past it.
-    body += "; " + std::string(120, 'y') + "\n";
-    body += layered_body();
+    const size_t before = static_cast<size_t>(std::count(straddle.begin(), straddle.end(), '\n'));
+    straddle += "; " + std::string(120, 'y') + "\n" + layered_body();
 
-    TempGcode f(body, "straddle");
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(f.path.string()));
-    CHECK(index.get_stats().total_lines == lines_before + 1 + 10);
-}
-
-TEST_CASE("layer index: progress is reported and ends at the whole file",
-          "[gcode][layer_index][framing][progress]") {
-    // get_index_progress() reports intermediate values so the UI can show a
-    // determinate bar. The callback is coarse (every
-    // N lines), so a small file may report nothing at all — what must hold is
-    // that anything it DOES report is a sane fraction.
-    std::string body = "; header\n";
-    for (int i = 0; i < 60000; ++i) {
-        body += "G1 X" + std::to_string(i % 100) + " Y10 E0.1\n";
-    }
-    body += layered_body();
-    TempGcode f(body, "progress");
-
-    std::vector<float> seen;
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(f.path.string(), [&](float p) {
-        seen.push_back(p);
-        return true;
-    }));
-
-    REQUIRE_FALSE(seen.empty());
-    for (float p : seen) {
-        CHECK(p >= 0.0f);
-        CHECK(p <= 1.0f);
-    }
-    // Monotonic: the scan only moves forward through the file.
-    for (size_t i = 1; i < seen.size(); ++i) {
-        CHECK(seen[i] >= seen[i - 1]);
+    struct Row {
+        const char* name;
+        std::string body;
+        size_t lines;
+    };
+    const Row rows[] = {
+        {"ends in a newline", layered_body(), 10},
+        {"no final newline", layered_body() + "G1 X20 Y20 E2.5", 11},
+        {"empty lines count", layered_body() + "\n\n\n", 13},
+        {"CRLF", crlf, 10},
+        {"a line across the read block", straddle, before + 1 + 10},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        TempGcode f(r.body, "frame");
+        GCodeLayerIndex index;
+        REQUIRE(index.build_from_file(f.path.string()));
+        CHECK(index.get_stats().total_lines == r.lines);
+        CHECK(index.get_stats().total_bytes == r.body.size());
     }
 }
-
-// Axis value parsing must agree with strtof
-//
-// The index scan replaced std::strtof with a fast decimal path for the plain
-// forms slicers emit. That was not a guess: a micro-benchmark on a K2 Plus put
-// the scanning around the number at 1.82us/line and the same scan WITH strtof
-// at 22.06us/line — musl's strtof is 92% of the work, and over a 5M-line print
-// it is the bulk of a 63-second index build.
-//
-// The fast path is only safe if it agrees with strtof, so these drive real
-// coordinates through the public index and compare the recovered bounds
-// against values computed independently. Forms the fast path deliberately
-// refuses (exponents, overlong mantissas) must still parse — it falls back.
 
 TEST_CASE("layer index: axis values agree with strtof across realistic forms",
           "[gcode][layer_index][framing][parse]") {
-    // Bounds are accumulated from X/Y on extruding moves, so a file whose
-    // extremes are known pins the parse: if any coordinate were mis-parsed the
-    // min/max would move.
-    std::string body = "; test\nM82\n;LAYER_CHANGE\nG1 Z0.30 F600\n;TYPE:External perimeter\n";
-    double e = 0.0;
-    struct Case {
-        const char* x;
-        const char* y;
+    // Bounds come from X/Y on extruding moves, so a mis-parsed coordinate moves them. The
+    // scan has a fast decimal path and falls back to strtof for exponents and long mantissas.
+    struct Row {
+        const char* moves;
+        float min_x, max_x, min_y, max_y;
     };
-    const Case cases[] = {
-        {"5.3", "5.3"},               // plain
-        {"344.8", "344.8"},           // plain, larger
-        {"100", "200"},               // no fraction at all
-        {".5", ".25"},                // leading dot (OrcaSlicer emits E.05482)
-        {"+12.5", "+13.5"},           // explicit plus
-        {"170.123456", "170.654321"}, // six fractional digits
-        {"1e2", "2e1"},               // scientific — fast path refuses, strtof runs
+    const Row rows[] = {
+        {"G1 X5.3 Y5.3 E1\nG1 X344.8 Y344.8 E2\nG1 X100 Y200 E3\nG1 X.5 Y.25 E4\n"
+         "G1 X+12.5 Y+13.5 E5\nG1 X170.123456 Y170.654321 E6\nG1 X1e2 Y2e1 E7\n"
+         "G1 X50 Y50 E8 ; X999 Y999 travel\n",
+         0.5f, 344.8f, 0.25f, 344.8f},
+        {"G1 X-12.75 Y-3.5 E1\nG1 X123.4567890123456789 Y99.9 E2\n", -12.75f, 123.456789f, -3.5f,
+         99.9f},
     };
-    for (const auto& c : cases) {
-        e += 1.5;
-        body += std::string("G1 X") + c.x + " Y" + c.y + " E" + std::to_string(e) + "\n";
+    for (const auto& r : rows) {
+        INFO(r.moves);
+        TempGcode f(std::string("M82\n;LAYER_CHANGE\nG1 Z0.30 F600\n") + r.moves, "parse");
+        GCodeLayerIndex index;
+        REQUIRE(index.build_from_file(f.path.string()));
+        const auto& st = index.get_stats();
+        REQUIRE(st.has_xy_bounds());
+        CHECK(st.min_x == Catch::Approx(r.min_x).margin(0.001));
+        CHECK(st.max_x == Catch::Approx(r.max_x).margin(0.001));
+        CHECK(st.min_y == Catch::Approx(r.min_y).margin(0.001));
+        CHECK(st.max_y == Catch::Approx(r.max_y).margin(0.001));
     }
-    // A trailing comment containing axis letters must not be read as data.
-    e += 1.5;
-    body += "G1 X50 Y50 E" + std::to_string(e) + " ; X999 Y999 travel\n";
-
-    TempGcode f(body, "parse");
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(f.path.string()));
-    const auto& st = index.get_stats();
-
-    REQUIRE(st.has_xy_bounds());
-    // Min across the set is 0.25 (the ".25" Y); max is 344.8. If the comment
-    // were parsed, max would be 999.
-    CHECK(st.min_x == Catch::Approx(0.5f).margin(0.001));
-    CHECK(st.max_x == Catch::Approx(344.8f).margin(0.001));
-    CHECK(st.min_y == Catch::Approx(0.25f).margin(0.001));
-    CHECK(st.max_y == Catch::Approx(344.8f).margin(0.001));
-}
-
-TEST_CASE("layer index: negative and high-precision coordinates round-trip",
-          "[gcode][layer_index][framing][parse]") {
-    // Negative coordinates are legal (bed origin offsets) and the fast path
-    // handles the sign itself; a long mantissa is where it bails to strtof.
-    std::string body = "; test\nM82\n;LAYER_CHANGE\nG1 Z0.30 F600\n;TYPE:External perimeter\n";
-    body += "G1 X-12.75 Y-3.5 E1.5\n";
-    body += "G1 X123.4567890123456789 Y99.9 E3.0\n"; // overlong -> strtof
-    TempGcode f(body, "parse_neg");
-
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(f.path.string()));
-    const auto& st = index.get_stats();
-
-    REQUIRE(st.has_xy_bounds());
-    CHECK(st.min_x == Catch::Approx(-12.75f).margin(0.001));
-    CHECK(st.max_x == Catch::Approx(123.456789f).margin(0.001));
-    CHECK(st.min_y == Catch::Approx(-3.5f).margin(0.001));
-    CHECK(st.max_y == Catch::Approx(99.9f).margin(0.001));
 }

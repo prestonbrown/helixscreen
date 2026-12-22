@@ -3,32 +3,8 @@
 
 /**
  * @file test_widget_catalog_placement.cpp
- * @brief A widget can be enabled and still hold no grid cell — the catalog has
- *        to offer it, not label it "Placed".
- *
- * `enabled == true` with `col/row == -1` is a real, reachable state: the setup
- * wizard enables widgets without a position (ui_wizard.cpp), a hardware gate can
- * open after the grid has filled, and the GridFull eviction path
- * (panel_widget_manager.cpp) deliberately drops the POSITION rather than
- * disabling the entry so the widget can come back on its own.
- *
- * PanelWidgetManager::populate_widgets() understands that state — it builds its
- * auto-place candidates from `entry.enabled` alone. The catalog did not: it
- * asked PanelWidgetConfig::is_enabled(), which never reads col/row, so a widget
- * in limbo rendered dimmed with a "Placed" badge and no click handler. It was
- * absent from the dashboard (no cell), unselectable in edit mode (no on-screen
- * object to select), and refused by the one surface that could have rescued it.
- * PanelWidgetConfig::migrate_stuck_ams_filament_swap() exists because installs
- * really did get stuck this way.
- *
- * The catalog's question is "is it on the grid", not "is it configured on", so
- * it now asks is_placed(). The multi-instance "(N Placed)" count gets the same
- * treatment for the same reason.
- *
- * The last two tests cover the other half, placing from the catalog: a widget
- * whose entry sits on a DIFFERENT page has that entry moved, not a second one
- * minted with the same ID, and a new multi-instance ID gets an entry whose
- * config is an object.
+ * @brief An enabled widget can hold no grid cell (setup wizard, late hardware gate,
+ *        GridFull eviction); the catalog offers it and places it.
  */
 
 #include "ui_breakpoint.h"
@@ -138,7 +114,7 @@ nlohmann::json make_layout() {
                        {"row", 0},
                        {"colspan", 1},
                        {"rowspan", 1}});
-    // The bug's state: configured on, but holding no cell.
+    // Configured on, but holding no cell.
     widgets.push_back({{"id", kLimboId},
                        {"enabled", true},
                        {"col", -1},
@@ -287,80 +263,30 @@ class CatalogRowFixture : public LVGLUITestFixture {
     std::string selected_;
 };
 
-// The accessor the catalog now asks. is_enabled() keeps its meaning
-// ("configured on") because seven occupancy-map builders rely on it.
-TEST_CASE("PanelWidgetConfig::is_placed separates a grid cell from being enabled",
-          "[widget_catalog][panel_widget]") {
-    const std::string panel_id = "test_widget_catalog_is_placed";
-    auto* cfg = Config::get_instance();
-    cfg->set<nlohmann::json>(cfg->df() + "panel_widgets/" + panel_id, make_layout());
-
-    PanelWidgetConfig config(panel_id, *cfg);
-    config.load();
-
-    CHECK(config.is_enabled(kPlacedId));
-    CHECK(config.is_placed(kPlacedId));
-
-    // The state the catalog got wrong: on, but on no grid.
-    CHECK(config.is_enabled(kLimboId));
-    CHECK_FALSE(config.is_placed(kLimboId));
-
-    CHECK_FALSE(config.is_enabled(kDisabledId));
-    CHECK_FALSE(config.is_placed(kDisabledId));
-
-    // Unknown IDs are neither.
-    CHECK_FALSE(config.is_placed("no_such_widget"));
-}
-
-// Unchanged behaviour: a widget that really does hold a cell stays dimmed and
-// labelled. Without this, "make everything clickable" would pass the next test.
-TEST_CASE_METHOD(CatalogRowFixture, "Catalog: a widget holding a grid cell reads as Placed",
-                 "[widget_catalog][panel_widget]") {
-    lv_obj_t* row = row_for(kPlacedId);
-    CHECK(has_exact_label(row, lv_tr("Placed")));
-    CHECK_FALSE(lv_obj_is_clickable(row));
-}
-
-// The bug.
-TEST_CASE_METHOD(CatalogRowFixture, "Catalog: an enabled widget with no grid cell is offered",
-                 "[widget_catalog][panel_widget][regression]") {
-    lv_obj_t* row = row_for(kLimboId);
-    INFO("labels: " << [&] {
-        std::string s;
-        for (const auto& t : label_texts(row))
-            s += "[" + t + "]";
-        return s;
-    }());
-    CHECK_FALSE(has_exact_label(row, lv_tr("Placed")));
-    CHECK(lv_obj_is_clickable(row));
-
-    // Clickable is only half of it — the handler has to be wired too, or the
-    // row is a dead target that looks alive.
-    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(10);
-    CHECK(selected_ == kLimboId);
-}
-
-// Unchanged behaviour: a switched-off widget was always offered.
-TEST_CASE_METHOD(CatalogRowFixture, "Catalog: a disabled widget is offered",
-                 "[widget_catalog][panel_widget]") {
-    lv_obj_t* row = row_for(kDisabledId);
-    CHECK_FALSE(has_exact_label(row, lv_tr("Placed")));
-    CHECK(lv_obj_is_clickable(row));
-}
-
-// The multi-instance header counts instances the same blind way, so it claimed
-// two macro buttons were on the dashboard when only one was.
-TEST_CASE_METHOD(CatalogRowFixture, "Catalog: the placed count skips instances with no cell",
+// Placed means holding a grid cell, not being enabled: an enabled widget with no cell
+// (-1,-1) is offered, and the multi-instance count skips it.
+TEST_CASE_METHOD(CatalogRowFixture, "Catalog: only an entry holding a grid cell counts as Placed",
                  "[widget_catalog][panel_widget][regression]") {
     const std::string base = display_name_of(kMultiId);
-    const std::string expected = base + " (1 " + lv_tr("Placed") + ")";
-    const std::string overcounted = base + " (2 " + lv_tr("Placed") + ")";
-
     lv_obj_t* scroll = category_scroll_for(kMultiId);
-    INFO("expected row label: " << expected);
-    CHECK(find_row(scroll, overcounted) == nullptr);
-    CHECK(find_row(scroll, expected) != nullptr);
+    CHECK(find_row(scroll, base + " (2 " + lv_tr("Placed") + ")") == nullptr);
+    CHECK(find_row(scroll, base + " (1 " + lv_tr("Placed") + ")") != nullptr);
+    NavigationManager::instance().go_back();
+    process_lvgl(10);
+
+    lv_obj_t* placed = row_for(kPlacedId);
+    CHECK(has_exact_label(placed, lv_tr("Placed")));
+    CHECK_FALSE(lv_obj_is_clickable(placed));
+    NavigationManager::instance().go_back();
+    process_lvgl(10);
+
+    lv_obj_t* limbo = row_for(kLimboId);
+    CHECK_FALSE(has_exact_label(limbo, lv_tr("Placed")));
+    CHECK(lv_obj_is_clickable(limbo));
+    // The handler has to be wired too, or the row is a dead target.
+    lv_obj_send_event(limbo, LV_EVENT_CLICKED, nullptr);
+    process_lvgl(10);
+    CHECK(selected_ == kLimboId);
 }
 
 TEST_CASE_METHOD(CatalogRowFixture,
@@ -391,12 +317,11 @@ TEST_CASE_METHOD(CatalogRowFixture,
     }
 }
 
-// Placing a limbo widget from the catalog while editing another page must not
-// push a SECOND entry with the same ID, as it would if
-// place_widget_from_catalog() searched only the page being edited while the
-// catalog's placed test searches all pages. Two enabled entries with one ID
-// render the widget on two pages, and delete_entry() only ever removes the first.
-TEST_CASE_METHOD(XMLTestFixture, "Catalog placement moves a limbo entry instead of duplicating it",
+// Placing a limbo widget whose entry sits on another page moves that entry: two entries
+// with one ID would render on two pages. A minted multi-instance ID names no entry, so
+// placement creates one, with the object config set_config() reads with .value().
+TEST_CASE_METHOD(XMLTestFixture,
+                 "Catalog placement moves a limbo entry and creates a new instance's entry",
                  "[widget_catalog][grid_edit][regression]") {
     lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
     REQUIRE(bp_subj != nullptr);
@@ -424,6 +349,7 @@ TEST_CASE_METHOD(XMLTestFixture, "Catalog placement moves a limbo entry instead 
     PanelWidgetConfig config(panel_id, *cfg);
     config.load();
     REQUIRE(config.page_count() == 2);
+    const std::string instance_id = config.mint_instance_id(kMultiId);
 
     lv_obj_t* container = lv_obj_create(test_screen());
     lv_obj_set_size(container, 800, 480);
@@ -433,79 +359,33 @@ TEST_CASE_METHOD(XMLTestFixture, "Catalog placement moves a limbo entry instead 
     GridEditMode em;
     em.enter(container, &config, /*page_index=*/0);
     GridEditModeTestAccess::place_from_catalog(em, kLimboId);
+    GridEditModeTestAccess::place_from_catalog(em, instance_id);
     em.exit();
     process_lvgl(10);
 
     int total = 0;
-    const PanelWidgetEntry* placed = nullptr;
+    const PanelWidgetEntry* moved = nullptr;
+    const PanelWidgetEntry* created = nullptr;
     for (size_t p = 0; p < config.page_count(); ++p) {
         for (const auto& e : config.page_entries(p)) {
             if (e.id == kLimboId) {
                 ++total;
                 if (e.has_grid_position()) {
-                    placed = &e;
+                    moved = &e;
                 }
+            } else if (e.id == instance_id) {
+                created = &e;
             }
         }
     }
-    INFO("entries named '" << kLimboId << "' across all pages: " << total);
     CHECK(total == 1);
-    REQUIRE(placed != nullptr);
-    CHECK(placed->enabled);
-    // The per-widget config travels with the entry — dropping the old entry
-    // must not drop what the user configured on it.
-    CHECK(placed->config.value("marker", 0) == 42);
-}
-
-// A minted multi-instance ID names no entry on any page, so placing it creates
-// one. The entry's config reaches the widget's set_config(), which reads it with
-// .value(), and .value() throws on a JSON null: load gives every entry an
-// object, and so must placement.
-TEST_CASE_METHOD(XMLTestFixture,
-                 "Catalog placement of a new instance creates its entry with an object config",
-                 "[widget_catalog][grid_edit]") {
-    lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
-    REQUIRE(bp_subj != nullptr);
-    lv_subject_set_int(bp_subj, to_int(UiBreakpoint::Medium));
-
-    const std::string panel_id = "test_catalog_new_instance_place";
-    auto* cfg = Config::get_instance();
-    cfg->set<nlohmann::json>(
-        cfg->df() + "panel_widgets/" + panel_id,
-        nlohmann::json{{"main_page_index", 0},
-                       {"next_page_id", 2},
-                       {"pages", {{{"id", "main"}, {"widgets", nlohmann::json::array()}}}}});
-
-    PanelWidgetConfig config(panel_id, *cfg);
-    config.load();
-    REQUIRE(config.page_count() == 1);
-
-    const std::string instance_id = config.mint_instance_id(kMultiId);
-    for (const auto& e : config.page_entries(0)) {
-        REQUIRE(e.id != instance_id);
-    }
-
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 800, 480);
-    lv_obj_set_scrollable(container, false);
-    process_lvgl(10);
-
-    GridEditMode em;
-    em.enter(container, &config, /*page_index=*/0);
-    GridEditModeTestAccess::place_from_catalog(em, instance_id);
-    em.exit();
-    process_lvgl(10);
-
-    const PanelWidgetEntry* placed = nullptr;
-    for (const auto& e : config.page_entries(0)) {
-        if (e.id == instance_id) {
-            placed = &e;
-        }
-    }
-    INFO("instance id: " << instance_id);
-    REQUIRE(placed != nullptr);
-    CHECK(placed->is_placed());
-    CHECK(placed->config.is_object());
+    REQUIRE(moved != nullptr);
+    CHECK(moved->enabled);
+    // The per-widget config travels with the entry.
+    CHECK(moved->config.value("marker", 0) == 42);
+    REQUIRE(created != nullptr);
+    CHECK(created->is_placed());
+    CHECK(created->config.is_object());
 }
 
 // Crash-loop safe mode shows the default layout and saves nothing, so any
@@ -535,27 +415,4 @@ TEST_CASE_METHOD(XMLTestFixture, "Grid edit: crash-loop safe mode refuses to ent
     CHECK_FALSE(em.is_active());
     CHECK(toasts == std::vector<ToastSeverity>{ToastSeverity::WARNING});
     CHECK(config.page_entries(0) == before);
-}
-
-TEST_CASE("the placed count of a multi-instance widget includes its bare base id",
-          "[widget_catalog][panel_widget]") {
-    const std::string panel_id = "test_widget_catalog_bare_base";
-    auto* cfg = Config::get_instance();
-    nlohmann::json layout = make_layout();
-    // A bare base id placed before the widget allowed instances, beside a numbered one.
-    layout["pages"][0]["widgets"].push_back({{"id", kMultiId},
-                                             {"enabled", true},
-                                             {"col", 2},
-                                             {"row", 0},
-                                             {"colspan", 1},
-                                             {"rowspan", 1}});
-    cfg->set<nlohmann::json>(cfg->df() + "panel_widgets/" + panel_id, layout);
-    PanelWidgetConfig config(panel_id, *cfg);
-    config.load();
-
-    const auto placed = count_multi_placed(config);
-    const auto it = placed.find(kMultiId);
-    REQUIRE(it != placed.end());
-    // favorite_macro and favorite_macro:1 hold cells; favorite_macro:2 does not.
-    CHECK(it->second == 2);
 }

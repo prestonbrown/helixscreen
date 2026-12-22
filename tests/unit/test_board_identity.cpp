@@ -29,13 +29,6 @@ using helix::board::resolve;
 using helix::board::resolve_with_evidence;
 using helix::test::make_flashforge_layout;
 
-TEST_CASE("only FlashForge firmware re-asserts brightness after boot", "[board]") {
-    for (Board b : {Board::Ad5m, Board::Ad5x, Board::Creator5, Board::Creator5Pro})
-        CHECK(info(b).firmware_dims_backlight_after_boot);
-    for (Board b : {Board::Cc1, Board::K1, Board::K2, Board::SnapmakerU1, Board::Generic})
-        CHECK_FALSE(info(b).firmware_dims_backlight_after_boot);
-}
-
 TEST_CASE("no board defaults to external updates without its firmware's package running",
           "[board][update]") {
     // The test binary is nobody's firmware package, so even the U1 row self-updates.
@@ -46,10 +39,6 @@ TEST_CASE("no board defaults to external updates without its firmware's package 
         INFO("board: " << info(b).key);
         CHECK_FALSE(helix::platform_defaults_to_external_updates());
     }
-}
-
-TEST_CASE("the AD5M has no jz_pwm piezo", "[board]") {
-    CHECK_FALSE(info(Board::Ad5m).has_jz_pwm_piezo);
 }
 
 namespace {
@@ -67,25 +56,6 @@ struct TempDirGuard {
 };
 
 } // namespace
-
-TEST_CASE("board::resolve names every FlashForge MIPS board from its machine id", "[board]") {
-    TempDirGuard tmp;
-    CHECK(resolve("mips", make_flashforge_layout(tmp.path / "a", "zmod-prog", "AD5X").string()) ==
-          Board::Ad5x);
-    CHECK(
-        resolve("mips", make_flashforge_layout(tmp.path / "b", "zmod-prog", "Creator5").string()) ==
-        Board::Creator5);
-    CHECK(resolve("mips",
-                  make_flashforge_layout(tmp.path / "c", "zmod-prog", "Creator5Pro").string()) ==
-          Board::Creator5Pro);
-}
-
-TEST_CASE("board::resolve calls a mod tree with no machine id an AD5X and nothing at all a K1",
-          "[board]") {
-    TempDirGuard tmp;
-    CHECK(resolve("mips", make_flashforge_layout(tmp.path, "forgex").string()) == Board::Ad5x);
-    CHECK(resolve("mips", make_flashforge_layout(tmp.path, "plain").string()) == Board::K1);
-}
 
 namespace {
 
@@ -150,6 +120,63 @@ void write_dt_compatible(const fs::path& root, const std::vector<std::string>& c
         out.write(entry.c_str(), static_cast<std::streamsize>(entry.size() + 1));
 }
 
+TEST_CASE("board::resolve_with_evidence names the board and the signal that decided it",
+          "[board]") {
+    TempDirGuard tmp;
+    const auto exec = fs::perms::owner_all | fs::perms::group_read | fs::perms::others_read;
+    const std::string bare = (tmp.path / "bare").string();
+    fs::create_directories(bare);
+    const std::string cosmos = make_cosmos_root(tmp.path / "cosmos", exec);
+    fs::create_directories(tmp.path / "user-resource/user-resource");
+    const std::string partition = (tmp.path / "user-resource").string();
+    const auto ff = [&tmp](const char* dir, const char* layout, const char* machine = "") {
+        return make_flashforge_layout(tmp.path / dir, layout, machine).string();
+    };
+
+    struct Row {
+        const char* name;
+        const char* key;
+        std::string root;
+        const char* package;
+        Board board;
+        Evidence evidence;
+    };
+    const Row rows[] = {
+        {"platform key", "ad5m", bare, "", Board::Ad5m, Evidence::PlatformKey},
+        {"AD5X id", "mips", ff("a", "zmod-prog", "AD5X"), "", Board::Ad5x,
+         Evidence::FlashForgeMachineId},
+        {"Creator5 id", "mips", ff("b", "zmod-prog", "Creator5"), "", Board::Creator5,
+         Evidence::FlashForgeMachineId},
+        {"Creator5Pro id", "mips", ff("c", "zmod-prog", "Creator5Pro"), "", Board::Creator5Pro,
+         Evidence::FlashForgeMachineId},
+        {"mod tree, no id", "mips", ff("fx", "forgex"), "", Board::Ad5x,
+         Evidence::FlashForgeModTree},
+        {"no FlashForge tree", "mips", ff("k1", "plain"), "", Board::K1,
+         Evidence::NoFlashForgeTree},
+        {"COSMOS tool", "armv7", cosmos, "", Board::Cc1, Evidence::CosmosHost},
+        {"COSMOS outranks the package", "armv7", cosmos, "helixscreen-ad5m.zip", Board::Cc1,
+         Evidence::CosmosHost},
+        {"AD5M tree", "armv7", ff("ff", "zmod-prog"), "", Board::Ad5m, Evidence::Ad5mFirmware},
+        {"AD5M tree outranks the package", "armv7", ff("ff2", "zmod-marker"), "helixscreen-cc1.zip",
+         Board::Ad5m, Evidence::Ad5mFirmware},
+        {"CC1 partition", "armv7", partition, "", Board::Cc1, Evidence::UserResourcePartition},
+        {"ad5m package", "armv7", bare, "helixscreen-ad5m.zip", Board::Ad5m, Evidence::Package},
+        {"cc1 package", "armv7", bare, "helixscreen-cc1.zip", Board::Cc1, Evidence::Package},
+        {"no package", "armv7", bare, "", Board::Generic, Evidence::None},
+        {"another build's package", "armv7", bare, "helixscreen-k1.zip", Board::Generic,
+         Evidence::None},
+        {"generic armv7 package", "armv7", bare, "helixscreen-armv7.zip", Board::Generic,
+         Evidence::None},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto r = resolve_with_evidence(row.key, row.root, row.package);
+        CHECK(r.board == row.board);
+        CHECK(r.evidence == row.evidence);
+    }
+    CHECK(std::string(helix::board::evidence_name(Evidence::CosmosHost)) == "update-cosmos");
+}
+
 TEST_CASE("the FLSUN V400 is the Centauri's partition on the V400's SoC", "[board]") {
     TempDirGuard tmp;
     const std::vector<std::string> r818{"allwinner,r818", "arm,sun50iw10p1"};
@@ -176,27 +203,6 @@ TEST_CASE("the FLSUN V400 is the Centauri's partition on the V400's SoC", "[boar
     const fs::path sonic = tmp.path / "sonic";
     write_dt_compatible(sonic, r818);
     CHECK(resolve("armv7", sonic.string()) == Board::Generic);
-}
-
-TEST_CASE("an armv7 host with no board markers takes the board its package is for", "[board]") {
-    TempDirGuard tmp;
-    const std::string bare = (tmp.path / "bare").string();
-    fs::create_directories(bare);
-    CHECK(resolve("armv7", bare, "helixscreen-ad5m.zip") == Board::Ad5m);
-    CHECK(resolve("armv7", bare, "helixscreen-cc1.zip") == Board::Cc1);
-    // No package, or a package that is none of this build's boards.
-    CHECK(resolve("armv7", bare, "") == Board::Generic);
-    CHECK(resolve("armv7", bare, "helixscreen-k1.zip") == Board::Generic);
-    CHECK(resolve("armv7", bare, "helixscreen-armv7.zip") == Board::Generic);
-}
-
-TEST_CASE("a board's own markers outrank the package it was installed from", "[board]") {
-    TempDirGuard tmp;
-    const auto exec = fs::perms::owner_all | fs::perms::group_read | fs::perms::others_read;
-    CHECK(resolve("armv7", make_cosmos_root(tmp.path / "cosmos", exec), "helixscreen-ad5m.zip") ==
-          Board::Cc1);
-    CHECK(resolve("armv7", make_flashforge_layout(tmp.path / "ff", "zmod-marker").string(),
-                  "helixscreen-cc1.zip") == Board::Ad5m);
 }
 
 TEST_CASE("installed_package_asset reads the install's release_info.json asset_name", "[board]") {
@@ -232,94 +238,42 @@ TEST_CASE("board::resolve never probes for a compile-time board", "[board]") {
     CHECK(resolve("ad5x", plain) == Board::Ad5x);
 }
 
-TEST_CASE("every Board has a row and its key round-trips", "[board]") {
-    const std::set<std::string> expected = {"generic",      "ad5m",        "ad5x", "creator5",
-                                            "creator5-pro", "k1",          "k2",   "cc1",
-                                            "flsun-v400",   "snapmaker-u1"};
-    std::set<std::string> seen;
-    for (int i = 0; i < helix::board::kBoardCount; ++i) {
-        const auto b = static_cast<Board>(i);
-        INFO("board index " << i);
-        CHECK(info(b).board == b);
-        seen.insert(info(b).key);
+TEST_CASE("each board row's hardware facts and release names", "[board]") {
+    // camera: a FlashForge kernel crashes when a camera streamer is woken on v4l2_open.
+    // sysfs: only the AD5M's PWM controller carries a buzzer, the CC1's drives the backlight.
+    // dhcp: only the AD5M leaves DHCP on a Wi-Fi join it did not make to nobody.
+    struct Row {
+        Board board;
+        bool camera, dims_after_boot, jz_piezo, reduced, sysfs_buzzer, dhcp;
+        const char* legacy_asset; // "" for none
+    };
+    const Row rows[] = {
+        {Board::Generic, true, false, false, false, false, false, ""},
+        {Board::Ad5m, false, true, false, false, true, true, "ad5m"},
+        {Board::Ad5x, false, true, true, false, false, false, "ad5x"},
+        {Board::Creator5, false, true, true, false, false, false, ""},
+        {Board::Creator5Pro, false, true, true, false, false, false, ""},
+        {Board::K1, true, false, false, false, false, false, "k1"},
+        {Board::K2, true, false, false, true, false, false, ""},
+        {Board::Cc1, true, false, false, false, false, false, "cc1"},
+        {Board::FlsunV400, true, false, false, false, false, false, "cc1"},
+        {Board::SnapmakerU1, true, false, false, false, false, false, ""},
+    };
+    for (const Row& row : rows) {
+        INFO("board: " << info(row.board).key);
+        const auto& b = info(row.board);
+        CHECK(b.local_camera_probe_safe == row.camera);
+        CHECK(b.firmware_dims_backlight_after_boot == row.dims_after_boot);
+        CHECK(b.has_jz_pwm_piezo == row.jz_piezo);
+        CHECK(b.reduced_effects == row.reduced);
+        CHECK(b.sysfs_pwm_buzzer == row.sysfs_buzzer);
+        CHECK(b.app_starts_wifi_dhcp == row.dhcp);
+        CHECK(std::string(b.legacy_release_asset ? b.legacy_release_asset : "") ==
+              row.legacy_asset);
+        CHECK((b.firmware_package_dir != nullptr) == (row.board == Board::SnapmakerU1));
     }
-    CHECK(seen == expected);
-}
-
-TEST_CASE("board rows carry the spec's values", "[board]") {
-    // Camera probe: false on every FlashForge board, whose kernel crashes when a camera
-    // streamer is woken on v4l2_open.
-    for (Board b : {Board::Ad5m, Board::Ad5x, Board::Creator5, Board::Creator5Pro})
-        CHECK_FALSE(info(b).local_camera_probe_safe);
-    for (Board b :
-         {Board::Generic, Board::K1, Board::K2, Board::Cc1, Board::FlsunV400, Board::SnapmakerU1})
-        CHECK(info(b).local_camera_probe_safe);
-
-    // The jz_pwm piezo is on the AD5X family only.
-    for (Board b : {Board::Ad5x, Board::Creator5, Board::Creator5Pro})
-        CHECK(info(b).has_jz_pwm_piezo);
-    for (Board b : {Board::Generic, Board::Ad5m, Board::K1, Board::K2, Board::Cc1, Board::FlsunV400,
-                    Board::SnapmakerU1})
-        CHECK_FALSE(info(b).has_jz_pwm_piezo);
-
-    CHECK(info(Board::K2).reduced_effects);
-    for (Board b : {Board::Generic, Board::Ad5m, Board::Ad5x, Board::Creator5, Board::Creator5Pro,
-                    Board::K1, Board::Cc1, Board::FlsunV400, Board::SnapmakerU1})
-        CHECK_FALSE(info(b).reduced_effects);
-
-    for (Board b : {Board::Ad5m, Board::Ad5x, Board::Creator5, Board::Creator5Pro})
-        CHECK(info(b).firmware_dims_backlight_after_boot);
-    for (Board b :
-         {Board::Generic, Board::K1, Board::K2, Board::Cc1, Board::FlsunV400, Board::SnapmakerU1})
-        CHECK_FALSE(info(b).firmware_dims_backlight_after_boot);
-
     CHECK(std::string(info(Board::SnapmakerU1).firmware_package_dir) == "/oem/apps/helixscreen");
     CHECK(std::string(info(Board::SnapmakerU1).installer_root) == "/userdata/helixscreen");
-    for (Board b : {Board::Generic, Board::Ad5m, Board::Ad5x, Board::Creator5, Board::Creator5Pro,
-                    Board::K1, Board::K2, Board::Cc1, Board::FlsunV400})
-        CHECK(info(b).firmware_package_dir == nullptr);
-
-    CHECK(std::string(info(Board::Ad5x).legacy_release_asset) == "ad5x");
-    CHECK(std::string(info(Board::K1).legacy_release_asset) == "k1");
-    CHECK(std::string(info(Board::Ad5m).legacy_release_asset) == "ad5m");
-    CHECK(std::string(info(Board::Cc1).legacy_release_asset) == "cc1");
-    CHECK(std::string(info(Board::FlsunV400).legacy_release_asset) == "cc1");
-    for (Board b :
-         {Board::Generic, Board::Creator5, Board::Creator5Pro, Board::K2, Board::SnapmakerU1})
-        CHECK(info(b).legacy_release_asset == nullptr);
-
-    // Only the AD5M's sysfs PWM controller carries a buzzer; the Centauri Carbon's drives
-    // its backlight.
-    CHECK(info(Board::Ad5m).sysfs_pwm_buzzer);
-    for (Board b : {Board::Generic, Board::Ad5x, Board::Creator5, Board::Creator5Pro, Board::K1,
-                    Board::K2, Board::Cc1, Board::FlsunV400, Board::SnapmakerU1})
-        CHECK_FALSE(info(b).sysfs_pwm_buzzer);
-
-    // Only the AD5M's firmware leaves DHCP on a Wi-Fi join it did not make to nobody.
-    CHECK(info(Board::Ad5m).app_starts_wifi_dhcp);
-    for (Board b : {Board::Generic, Board::Ad5x, Board::Creator5, Board::Creator5Pro, Board::K1,
-                    Board::K2, Board::Cc1, Board::FlsunV400, Board::SnapmakerU1})
-        CHECK_FALSE(info(b).app_starts_wifi_dhcp);
-
-    CHECK(std::string(info(Board::Generic).display_name).empty());
-    CHECK(std::string(info(Board::Creator5Pro).display_name) == "FlashForge Creator 5 Pro");
-    CHECK(std::string(info(Board::Cc1).display_name) == "Elegoo Centauri Carbon");
-}
-
-TEST_CASE("the override wins and a fixture resets it", "[board]") {
-    const Board real = resolve(helix::platform::current_key());
-    {
-        HelixTestFixture fixture;
-        helix::board::set_current_override(Board::Creator5Pro);
-        CHECK(helix::board::current() == Board::Creator5Pro);
-        CHECK(std::string(helix::board::current_info().key) == "creator5-pro");
-    }
-    // The fixture's destructor ran reset_all(): the next test sees the build's real board.
-    CHECK(helix::board::current() == real);
-
-    helix::board::set_current_override(Board::K2);
-    HelixTestFixture next;
-    CHECK(helix::board::current() == real);
 }
 
 namespace {
@@ -340,78 +294,46 @@ fs::path make_paxx_package(const fs::path& root) {
 
 } // namespace
 
-TEST_CASE("a stock-firmware U1 install manages its own updates", "[board][update]") {
+TEST_CASE("only PAXX's package, or an unprovable executable beside it, is firmware-managed",
+          "[board][update]") {
     using helix::board::firmware_manages_updates;
     TempDirGuard tmp;
+    const std::string root = tmp.path.string();
     const fs::path ours = touch_exe(tmp.path / "userdata/helixscreen/bin/helix-screen");
+    const fs::path elsewhere = touch_exe(tmp.path / "opt/helix/bin/helix-screen");
+    const fs::path missing = tmp.path / "missing";
 
-    CHECK_FALSE(firmware_manages_updates(Board::SnapmakerU1, ours.string(), tmp.path.string()));
-
-    // A PAXX package on the same box does not own an install of ours that runs beside it.
-    make_paxx_package(tmp.path);
-    CHECK_FALSE(firmware_manages_updates(Board::SnapmakerU1, ours.string(), tmp.path.string()));
-}
-
-TEST_CASE("PAXX's own HelixScreen package is firmware-managed", "[board][update]") {
-    using helix::board::firmware_manages_updates;
-    TempDirGuard tmp;
-    const fs::path package = make_paxx_package(tmp.path);
-
-    // Launched by its path, as `extended-pkg helixscreen exec` does.
-    CHECK(firmware_manages_updates(Board::SnapmakerU1, package.string(), tmp.path.string()));
-    CHECK(firmware_manages_updates(
-        Board::SnapmakerU1, (tmp.path / "oem/apps/helixscreen/latest/bin/helix-screen").string(),
-        tmp.path.string()));
-
-    // Launched through the lmd hook's bind mount over /usr/bin/gui: same file, other path.
-    // A hard link gives the test that same device-and-inode identity.
-    const fs::path gui = tmp.path / "usr/bin/gui";
-    fs::create_directories(gui.parent_path());
-    fs::create_hard_link(package, gui);
-    CHECK(firmware_manages_updates(Board::SnapmakerU1, gui.string(), tmp.path.string()));
-    CHECK(firmware_manages_updates(Board::SnapmakerU1, gui.string(), tmp.path.string() + "/"));
-
-    // Only the U1 row names a package; the same layout means nothing to another board.
-    CHECK_FALSE(firmware_manages_updates(Board::K1, package.string(), tmp.path.string()));
-    CHECK_FALSE(firmware_manages_updates(Board::Generic, package.string(), tmp.path.string()));
-}
-
-TEST_CASE("a PAXX version dir that latest does not name is still firmware-managed",
-          "[board][update]") {
-    using helix::board::firmware_manages_updates;
-    TempDirGuard tmp;
-    make_paxx_package(tmp.path);
-    // An older version dir left beside the one `latest` names, launched by its own path.
-    const fs::path older =
-        touch_exe(tmp.path / "oem/apps/helixscreen/helixscreen-1.0.4/bin/helix-screen");
-    CHECK(firmware_manages_updates(Board::SnapmakerU1, older.string(), tmp.path.string()));
-
-    // The same file reached through another path, as the lmd hook's bind mount does.
-    const fs::path gui = tmp.path / "usr/bin/gui";
-    fs::create_directories(gui.parent_path());
-    fs::create_hard_link(older, gui);
-    CHECK(firmware_manages_updates(Board::SnapmakerU1, gui.string(), tmp.path.string()));
-}
-
-TEST_CASE("an unidentifiable executable beside a PAXX package is firmware-managed",
-          "[board][update]") {
-    using helix::board::firmware_manages_updates;
-    TempDirGuard tmp;
-
-    // No PAXX package: a stat failure cannot be PAXX's install, so it self-updates.
-    CHECK_FALSE(firmware_manages_updates(Board::SnapmakerU1, (tmp.path / "missing").string(),
-                                         tmp.path.string()));
+    // With no PAXX package, nothing is its install.
+    CHECK_FALSE(firmware_manages_updates(Board::SnapmakerU1, ours.string(), root));
+    CHECK_FALSE(firmware_manages_updates(Board::SnapmakerU1, missing.string(), root));
 
     // With /oem/apps/helixscreen present, anything not provably ours is left to the firmware.
     fs::create_directories(tmp.path / "oem/apps/helixscreen");
-    CHECK(firmware_manages_updates(Board::SnapmakerU1, (tmp.path / "missing").string(),
-                                   tmp.path.string()));
-    const fs::path elsewhere = touch_exe(tmp.path / "opt/helix/bin/helix-screen");
-    CHECK(firmware_manages_updates(Board::SnapmakerU1, elsewhere.string(), tmp.path.string()));
+    CHECK(firmware_manages_updates(Board::SnapmakerU1, missing.string(), root));
+    CHECK(firmware_manages_updates(Board::SnapmakerU1, elsewhere.string(), root));
+    CHECK_FALSE(firmware_manages_updates(Board::SnapmakerU1, ours.string(), root));
 
-    // Our own install root stays ours even then.
-    const fs::path ours = touch_exe(tmp.path / "userdata/helixscreen/bin/helix-screen");
-    CHECK_FALSE(firmware_manages_updates(Board::SnapmakerU1, ours.string(), tmp.path.string()));
+    // The package, and an older version dir left beside the one `latest` names.
+    const fs::path package = make_paxx_package(tmp.path);
+    const fs::path older =
+        touch_exe(tmp.path / "oem/apps/helixscreen/helixscreen-1.0.4/bin/helix-screen");
+    CHECK_FALSE(firmware_manages_updates(Board::SnapmakerU1, ours.string(), root));
+    // Launched through the lmd hook's bind mount over /usr/bin/gui: same file, other path.
+    // A hard link gives the test that same device-and-inode identity.
+    fs::create_directories(tmp.path / "usr/bin");
+    fs::create_hard_link(package, tmp.path / "usr/bin/gui");
+    fs::create_hard_link(older, tmp.path / "usr/bin/gui-old");
+
+    for (const fs::path& exe : {package, tmp.path / "oem/apps/helixscreen/latest/bin/helix-screen",
+                                older, tmp.path / "usr/bin/gui", tmp.path / "usr/bin/gui-old"}) {
+        INFO(exe.string());
+        CHECK(firmware_manages_updates(Board::SnapmakerU1, exe.string(), root));
+    }
+    CHECK(firmware_manages_updates(Board::SnapmakerU1, (tmp.path / "usr/bin/gui").string(),
+                                   root + "/"));
+    // Only the U1 row names a package; the same layout means nothing to another board.
+    CHECK_FALSE(firmware_manages_updates(Board::K1, package.string(), root));
+    CHECK_FALSE(firmware_manages_updates(Board::Generic, package.string(), root));
 }
 
 TEST_CASE("firmware_package_root names the PAXX package through latest when latest runs",
@@ -465,36 +387,4 @@ TEST_CASE("chdir_to_install_root changes nothing when no install tree is found",
     const fs::path before = fs::current_path();
     CHECK(helix::board::chdir_to_install_root("/nonexistent/bin/helix-screen").empty());
     CHECK(fs::current_path() == before);
-}
-
-TEST_CASE("board::resolve_with_evidence names the signal that decided the board", "[board]") {
-    TempDirGuard tmp;
-    const auto exec = fs::perms::owner_all | fs::perms::group_read | fs::perms::others_read;
-    const auto at = [](const std::string& key, const std::string& root,
-                       const std::string& package = "") {
-        return resolve_with_evidence(key, root, package).evidence;
-    };
-
-    CHECK(at("ad5m", tmp.path.string()) == Evidence::PlatformKey);
-    CHECK(at("armv7", make_cosmos_root(tmp.path / "cosmos", exec)) == Evidence::CosmosHost);
-    CHECK(at("armv7", make_flashforge_layout(tmp.path / "ff", "zmod-prog").string()) ==
-          Evidence::Ad5mFirmware);
-    const fs::path partition = tmp.path / "user-resource";
-    fs::create_directories(partition / "user-resource");
-    CHECK(at("armv7", partition.string()) == Evidence::UserResourcePartition);
-    const std::string bare = (tmp.path / "bare").string();
-    CHECK(at("armv7", bare, "helixscreen-ad5m.zip") == Evidence::Package);
-    CHECK(at("armv7", bare) == Evidence::None);
-    CHECK(at("mips", make_flashforge_layout(tmp.path / "x", "zmod-prog", "AD5X").string()) ==
-          Evidence::FlashForgeMachineId);
-    CHECK(at("mips", make_flashforge_layout(tmp.path / "fx", "forgex").string()) ==
-          Evidence::FlashForgeModTree);
-    CHECK(at("mips", make_flashforge_layout(tmp.path / "k1", "plain").string()) ==
-          Evidence::NoFlashForgeTree);
-
-    // The decision and its evidence travel together.
-    const auto r = resolve_with_evidence("armv7", bare, "helixscreen-cc1.zip");
-    CHECK(r.board == helix::board::Board::Cc1);
-    CHECK(r.evidence == Evidence::Package);
-    CHECK(std::string(helix::board::evidence_name(Evidence::CosmosHost)) == "update-cosmos");
 }

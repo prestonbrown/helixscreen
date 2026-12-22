@@ -10,91 +10,43 @@ using helix::plr_should_offer;
 using helix::plr_should_rearm;
 using helix::PlrOfferSignals;
 
-namespace {
-
-// All-true baseline; individual tests flip one field at a time.
-PlrOfferSignals all_true_signals() {
-    PlrOfferSignals s;
-    s.recovery_available = true;
-    s.printer_idle = true;
-    s.already_prompted = false;
-    s.wizard_active = false;
-    return s;
+TEST_CASE("plr_should_offer: any one blocking signal withholds the offer", "[plr][offer]") {
+    struct Row {
+        const char* name;
+        bool available, idle, prompted, wizard, expected;
+    };
+    const Row rows[] = {
+        {"all clear", true, true, false, false, true},
+        {"no snapshot", false, true, false, false, false},
+        {"not idle", true, false, false, false, false},
+        {"already prompted", true, true, true, false, false},
+        {"wizard open", true, true, false, true, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        PlrOfferSignals s;
+        s.recovery_available = row.available;
+        s.printer_idle = row.idle;
+        s.already_prompted = row.prompted;
+        s.wizard_active = row.wizard;
+        CHECK(plr_should_offer(s) == row.expected);
+    }
 }
 
-} // namespace
-
-TEST_CASE("plr_should_offer: all signals true => offer", "[plr][offer]") {
-    REQUIRE(plr_should_offer(all_true_signals()) == true);
-}
-
-TEST_CASE("plr_should_offer: no recovery snapshot => no offer", "[plr][offer]") {
-    PlrOfferSignals s = all_true_signals();
-    s.recovery_available = false;
-    REQUIRE(plr_should_offer(s) == false);
-}
-
-TEST_CASE("plr_should_offer: printer not idle => no offer", "[plr][offer]") {
-    PlrOfferSignals s = all_true_signals();
-    s.printer_idle = false;
-    REQUIRE(plr_should_offer(s) == false);
-}
-
-// Regression: the offer must fire for any valid idle recovery snapshot,
-// independent of the filament/AMS backend. `pl_env_valid` is emitted only by
-// Snapmaker's forked virtual_sdcard, so it is self-gating — an earlier
-// redundant "AMS backend == SNAPMAKER" gate wrongly suppressed the offer on an
-// AFC-modded U1 whose backend is not the Snapmaker one, even
-// though the Snapmaker firmware PLR works and pl_env_valid goes true.
-TEST_CASE("plr_should_offer fires for a valid idle snapshot regardless of filament backend",
-          "[plr][offer]") {
-    PlrOfferSignals s;
-    s.recovery_available = true;
-    s.printer_idle = true;
-    s.already_prompted = false;
-    s.wizard_active = false;
-    REQUIRE(plr_should_offer(s) == true);
-
-    // The only capability gate is the normalized recovery_available signal
-    // itself (fed by pl_env_valid on Snapmaker).
-    s.recovery_available = false;
-    REQUIRE(plr_should_offer(s) == false);
-}
-
-TEST_CASE("plr_should_offer: already_prompted latch blocks re-offer", "[plr][offer]") {
-    PlrOfferSignals s = all_true_signals();
-    s.already_prompted = true;
-    REQUIRE(plr_should_offer(s) == false);
-}
-
-TEST_CASE("plr_should_offer: wizard active blocks offer", "[plr][offer]") {
-    PlrOfferSignals s = all_true_signals();
-    s.wizard_active = true;
-    REQUIRE(plr_should_offer(s) == false);
-}
-
-TEST_CASE("plr_should_offer: all good with wizard inactive still offers", "[plr][offer]") {
-    PlrOfferSignals s = all_true_signals();
-    s.wizard_active = false;
-    REQUIRE(plr_should_offer(s) == true);
-}
-
-TEST_CASE("plr_should_rearm: CONNECTED -> DISCONNECTED re-arms", "[plr][offer][rearm]") {
-    REQUIRE(plr_should_rearm(static_cast<int>(ConnectionState::CONNECTED),
-                             static_cast<int>(ConnectionState::DISCONNECTED)) == true);
-}
-
-TEST_CASE("plr_should_rearm: CONNECTED -> RECONNECTING re-arms", "[plr][offer][rearm]") {
-    REQUIRE(plr_should_rearm(static_cast<int>(ConnectionState::CONNECTED),
-                             static_cast<int>(ConnectionState::RECONNECTING)) == true);
-}
-
-TEST_CASE("plr_should_rearm: DISCONNECTED -> CONNECTED does not re-arm", "[plr][offer][rearm]") {
-    REQUIRE(plr_should_rearm(static_cast<int>(ConnectionState::DISCONNECTED),
-                             static_cast<int>(ConnectionState::CONNECTED)) == false);
-}
-
-TEST_CASE("plr_should_rearm: CONNECTED -> CONNECTED does not re-arm", "[plr][offer][rearm]") {
-    REQUIRE(plr_should_rearm(static_cast<int>(ConnectionState::CONNECTED),
-                             static_cast<int>(ConnectionState::CONNECTED)) == false);
+TEST_CASE("plr_should_rearm: only leaving CONNECTED re-arms", "[plr][offer][rearm]") {
+    struct Row {
+        ConnectionState from, to;
+        bool expected;
+    };
+    const Row rows[] = {
+        {ConnectionState::CONNECTED, ConnectionState::DISCONNECTED, true},
+        {ConnectionState::CONNECTED, ConnectionState::RECONNECTING, true},
+        {ConnectionState::DISCONNECTED, ConnectionState::CONNECTED, false},
+        {ConnectionState::CONNECTED, ConnectionState::CONNECTED, false},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(static_cast<int>(row.from), static_cast<int>(row.to));
+        CHECK(plr_should_rearm(static_cast<int>(row.from), static_cast<int>(row.to)) ==
+              row.expected);
+    }
 }

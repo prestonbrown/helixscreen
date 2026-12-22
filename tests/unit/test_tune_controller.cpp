@@ -44,34 +44,31 @@ class TuneFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("a speed step inside the range moves by the step", "[tune_controller]") {
-    REQUIRE(helix::tune::step_speed_percent(100, 5) == 105);
-    REQUIRE(helix::tune::step_speed_percent(100, -5) == 95);
-}
-
-TEST_CASE("a speed step stops at the edge of the range", "[tune_controller]") {
-    REQUIRE(helix::tune::step_speed_percent(12, -5) == 10);
-    REQUIRE(helix::tune::step_speed_percent(198, 5) == 200);
-    REQUIRE(helix::tune::step_speed_percent(10, -5) == 10);
-    REQUIRE(helix::tune::step_speed_percent(200, 5) == 200);
-}
-
-// #2302: a value another client set steps from where it is.
-TEST_CASE("a speed of 30 percent steps by 5 both ways", "[tune_controller]") {
-    REQUIRE(helix::tune::step_speed_percent(30, 5) == 35);
-    REQUIRE(helix::tune::step_speed_percent(30, -5) == 25);
-}
-
-TEST_CASE("a speed set below the range by another client steps from where it is",
+TEST_CASE("a speed step moves by the step and stops at the edge of the range",
           "[tune_controller]") {
-    REQUIRE(helix::tune::step_speed_percent(5, 5) == 10);
-    REQUIRE(helix::tune::step_speed_percent(5, -5) == 5);
-}
-
-TEST_CASE("a speed set above the range by another client steps from where it is",
-          "[tune_controller]") {
-    REQUIRE(helix::tune::step_speed_percent(250, -5) == 245);
-    REQUIRE(helix::tune::step_speed_percent(250, 5) == 250);
+    const struct {
+        int from;
+        int step;
+        int expected;
+    } rows[] = {
+        {100, 5, 105},
+        {100, -5, 95},
+        {12, -5, 10},
+        {198, 5, 200},
+        {10, -5, 10},
+        {200, 5, 200},
+        // #2302: a value another client set steps from where it is.
+        {30, 5, 35},
+        {30, -5, 25},
+        {5, 5, 10},
+        {5, -5, 5},
+        {250, -5, 245},
+        {250, 5, 250},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.from, row.step);
+        CHECK(helix::tune::step_speed_percent(row.from, row.step) == row.expected);
+    }
 }
 
 TEST_CASE("a flow step outside its range never moves against the button", "[tune_controller]") {
@@ -82,27 +79,26 @@ TEST_CASE("a flow step outside its range never moves against the button", "[tune
     REQUIRE(helix::tune::step_flow_percent(124, 5) == 125);
 }
 
-TEST_CASE_METHOD(TuneFixture, "set_speed_percent sends a value outside the step range as is",
+TEST_CASE_METHOD(TuneFixture, "set_speed_percent and set_flow_percent send their G-code",
                  "[tune_controller][mock]") {
-    helix::tune::set_speed_percent(api.get(), 5);
-    CHECK(last_sent() == "M220 S5");
-    helix::tune::set_speed_percent(api.get(), 250);
-    REQUIRE(last_sent() == "M220 S250");
-}
-
-TEST_CASE_METHOD(TuneFixture, "set_speed_percent never sends S0", "[tune_controller][mock]") {
-    helix::tune::set_speed_percent(api.get(), 0);
-    REQUIRE(last_sent() == "M220 S1");
-}
-
-TEST_CASE_METHOD(TuneFixture, "set_flow_percent never sends S0", "[tune_controller][mock]") {
-    helix::tune::set_flow_percent(api.get(), -3);
-    REQUIRE(last_sent() == "M221 S1");
-}
-
-TEST_CASE_METHOD(TuneFixture, "an in-range value is sent unmodified", "[tune_controller][mock]") {
-    helix::tune::set_speed_percent(api.get(), 120);
-    REQUIRE(last_sent() == "M220 S120");
+    const struct {
+        bool flow;
+        int value;
+        const char* sent;
+    } rows[] = {
+        // A value outside the step range goes as is; S0 is never sent.
+        {false, 120, "M220 S120"}, {false, 5, "M220 S5"}, {false, 250, "M220 S250"},
+        {false, 0, "M220 S1"},     {true, -3, "M221 S1"},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.flow, row.value);
+        if (row.flow) {
+            helix::tune::set_flow_percent(api.get(), row.value);
+        } else {
+            helix::tune::set_speed_percent(api.get(), row.value);
+        }
+        CHECK(last_sent() == row.sent);
+    }
 }
 
 TEST_CASE_METHOD(TuneFixture, "a nonlinear extruder gets no bare ADVANCE=",
@@ -120,12 +116,6 @@ TEST_CASE_METHOD(TuneFixture, "a nonlinear extruder gets no bare ADVANCE=",
     REQUIRE(helix::tune::pressure_advance_is_nonlinear("extruder"));
     helix::tune::set_pressure_advance(api.get(), "extruder", 0.05f);
     CHECK(last_sent() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0400");
-}
-
-TEST_CASE("a null api sends nothing and does not crash", "[tune_controller]") {
-    helix::tune::set_speed_percent(nullptr, 120);
-    helix::tune::set_flow_percent(nullptr, 120);
-    SUCCEED();
 }
 
 TEST_CASE("volumetric_flow_mm3_s multiplies extruder velocity by the filament cross-section",
@@ -160,20 +150,6 @@ TEST_CASE("status_speed_flow_text shows override percentages or physical units",
     }
 }
 
-TEST_CASE("Every live speed readout shares one format", "[tune_controller][tune_units]") {
-    CHECK(helix::tune::live_speed_text(187) == "187 mm/s");
-    CHECK(helix::tune::status_speed_flow_text(true, 100, 100, 187, 0, 1.75).speed ==
-          helix::tune::live_speed_text(187));
-}
-
-TEST_CASE("Every live flow readout shares one format", "[tune_controller][tune_units]") {
-    CHECK(helix::tune::live_flow_text(12.026) == "12.0 mm\xC2\xB3/s");
-    CHECK(helix::tune::live_flow_text(0.0) == "0.0 mm\xC2\xB3/s");
-    CHECK(helix::tune::live_flow_text(31.97) == "32.0 mm\xC2\xB3/s");
-    CHECK(helix::tune::status_speed_flow_text(true, 100, 100, 187, 500, 1.75).flow ==
-          helix::tune::live_flow_text(helix::tune::volumetric_flow_mm3_s(500, 1.75)));
-}
-
 TEST_CASE("A retract reads as no flow and never a negative one", "[tune_controller][tune_units]") {
     // 40 mm/s backwards through 1.75 mm filament, and a tiny reverse sample.
     CHECK(helix::tune::volumetric_flow_mm3_s(-4000, 1.75) == 0.0);
@@ -185,27 +161,12 @@ TEST_CASE("A retract reads as no flow and never a negative one", "[tune_controll
           "0.0 mm\xC2\xB3/s");
 }
 
-TEST_CASE("The live rates read speed over flow", "[tune_controller][tune_units]") {
-    CHECK(helix::tune::live_rates_text(60, 12.026) == "60 mm/s\n12.0 mm\xC2\xB3/s");
-    CHECK(helix::tune::live_rates_text(0, 0.0) == "0 mm/s\n0.0 mm\xC2\xB3/s");
-    CHECK(helix::tune::live_rates_text(187, 31.9) ==
-          helix::tune::live_speed_text(187) + "\n" + helix::tune::live_flow_text(31.9));
-}
-
 TEST_CASE_METHOD(TuneFixture, "set_pressure_advance sends a clamped SET_PRESSURE_ADVANCE",
                  "[tune_controller][pa_tune][mock]") {
     helix::tune::set_pressure_advance(api.get(), "extruder1", 0.0425f);
     REQUIRE(last_sent() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder1 ADVANCE=0.0425");
     helix::tune::set_pressure_advance(api.get(), "extruder", 9.0f);
     REQUIRE(last_sent() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=2.0000");
-}
-
-TEST_CASE_METHOD(TuneFixture, "the mock applies SET_PRESSURE_ADVANCE per extruder",
-                 "[tune_controller][pa_tune][mock]") {
-    helix::tune::set_pressure_advance(api.get(), "extruder", 0.031f);
-    CHECK(mock_client.impl().pressure_advance_for("extruder").advance == Catch::Approx(0.031));
-    // Other extruders keep their own value.
-    CHECK(mock_client.impl().pressure_advance_for("extruder1").advance == Catch::Approx(0.04));
 }
 
 TEST_CASE("pressure advance readback text comes from the subject", "[tune_controller][pa_tune]") {

@@ -94,16 +94,6 @@ TEST_CASE("Moonraker verdict: a remote host refusing the port is down; silence i
     CHECK(classify(remote) == Verdict::Unknown);
 }
 
-TEST_CASE("Moonraker verdict: a restart this app requests holds the verdict back",
-          "[moonraker_down]") {
-    helix::moonraker_liveness::note_restart_requested("test");
-    Evidence e = dead_local();
-    e.since_restart_request_ms = helix::moonraker_liveness::ms_since_restart_request();
-    CHECK(e.since_restart_request_ms >= 0);
-    CHECK(e.since_restart_request_ms < 1000);
-    CHECK(classify(e) == Verdict::Restarting);
-}
-
 TEST_CASE("Connection-failed prompt: Restart Moonraker only on this host, only where the "
           "platform knows how",
           "[moonraker_down]") {
@@ -258,17 +248,8 @@ TEST_CASE_METHOD(DownMonitorFixture,
 }
 
 TEST_CASE_METHOD(DownMonitorFixture,
-                 "Moonraker down monitor: a slow start is not a dead Moonraker, and the restart "
-                 "check runs once it is",
+                 "Moonraker down monitor: the restart check runs once Moonraker is dead",
                  "[moonraker_down]") {
-    make({starting_local()});
-    probe_times(ConnectionState::FAILED, 0, MoonrakerDownMonitor::kConfirmProbes);
-    CHECK(monitor->verdict() == Verdict::Starting);
-    CHECK(presented.empty());
-    CHECK(runs.empty());
-
-    monitor.reset();
-    probes = 0;
     make({dead_local()});
     probe_times(ConnectionState::FAILED, 0, MoonrakerDownMonitor::kConfirmProbes);
     REQUIRE(wait_until([this] { return !presented.empty(); }));

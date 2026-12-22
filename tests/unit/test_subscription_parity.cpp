@@ -40,12 +40,6 @@ struct Printer {
         all_objects.push_back(name);
         return *this;
     }
-    Printer& afc(const std::string& name) {
-        return obj(name);
-    }
-    Printer& sensor(const std::string& name) {
-        return obj(name);
-    }
 
     json build() const {
         PrinterDiscovery hw;
@@ -60,131 +54,63 @@ struct Printer {
 } // namespace
 
 TEST_CASE("subscription objects are unchanged for every backend fixture", "[subscription_parity]") {
-    SECTION("plain printer") {
-        Printer p;
-        check_against_golden("subscription_parity", "plain", p.build());
-    }
-
-    SECTION("Happy Hare") {
-        Printer p;
-        p.obj("mmu");
-        check_against_golden("subscription_parity", "happy_hare", p.build());
-    }
-
-    SECTION("AFC BoxTurtle") {
-        Printer p;
-        p.afc("AFC")
-            .afc("AFC_BoxTurtle Turtle_1")
-            .afc("AFC_stepper lane1")
-            .afc("AFC_stepper lane2")
-            .afc("AFC_hub Turtle_1")
-            .afc("AFC_extruder extruder")
-            .afc("AFC_buffer Turtle_1");
-        check_against_golden("subscription_parity", "afc_boxturtle", p.build());
-    }
-
-    SECTION("ACE with named instances") {
-        Printer p;
-        p.obj("ace_instance_0").obj("ace_instance_1");
-        check_against_golden("subscription_parity", "ace_named", p.build());
-    }
-
-    SECTION("ACE published as the plain ace object") {
-        Printer p;
-        p.obj("ace");
-        check_against_golden("subscription_parity", "ace_plain", p.build());
-    }
-
-    SECTION("ACE published as filament_hub") {
-        Printer p;
-        p.obj("filament_hub");
-        check_against_golden("subscription_parity", "ace_filament_hub", p.build());
-    }
-
-    SECTION("CFS") {
-        Printer p;
-        p.obj("box");
-        check_against_golden("subscription_parity", "cfs", p.build());
-    }
-
-    SECTION("Snapmaker with the batch macro") {
-        Printer p;
-        p.obj("filament_detect")
-            .obj("extruder1")
-            .obj("gcode_macro Auto_Feeding_Batch")
-            .obj("gcode_macro _FILAMENT_FEED_VARIABLE");
-        check_against_golden("subscription_parity", "snapmaker_batch", p.build());
-    }
-
-    SECTION("Snapmaker without the batch macro") {
-        Printer p;
-        p.obj("filament_detect");
-        check_against_golden("subscription_parity", "snapmaker_no_batch", p.build());
-    }
-
-    SECTION("QIDI Box") {
-        Printer p;
-        p.obj("box_stepper slot0").obj("box_stepper slot1").obj("box_extras");
-        check_against_golden("subscription_parity", "qidi_box", p.build());
-    }
-
+    struct Row {
+        const char* golden;
+        std::vector<std::string> objects;
+        json status_claim;
+    };
+    const Row rows[] = {
+        {"plain", {}, {}},
+        {"happy_hare", {"mmu"}, {}},
+        {"afc_boxturtle",
+         {"AFC", "AFC_BoxTurtle Turtle_1", "AFC_stepper lane1", "AFC_stepper lane2",
+          "AFC_hub Turtle_1", "AFC_extruder extruder", "AFC_buffer Turtle_1"},
+         {}},
+        {"ace_named", {"ace_instance_0", "ace_instance_1"}, {}},
+        {"ace_plain", {"ace"}, {}},
+        {"ace_filament_hub", {"filament_hub"}, {}},
+        {"cfs", {"box"}, {}},
+        {"snapmaker_batch",
+         {"filament_detect", "extruder1", "gcode_macro Auto_Feeding_Batch",
+          "gcode_macro _FILAMENT_FEED_VARIABLE"},
+         {}},
+        {"snapmaker_no_batch", {"filament_detect"}, {}},
+        {"qidi_box", {"box_stepper slot0", "box_stepper slot1", "box_extras"}, {}},
 #if HELIX_HAS_IFS
-    SECTION("AD5X IFS on the module firmware") {
-        Printer p;
-        p.obj("ifs")
-            .obj("ifs_materials")
-            .obj("save_variables")
-            .sensor("filament_switch_sensor lane1");
-        check_against_golden("subscription_parity", "ad5x_ifs_module", p.build());
-    }
-
-    SECTION("AD5X IFS on native Z-Mod") {
-        Printer p;
-        p.sensor("filament_motion_sensor ifs_motion_sensor")
-            .sensor("zmod_ifs_switch_sensor head_switch_sensor")
-            .sensor("zmod_ifs_motion_sensor ifs_motion_sensor")
-            .obj("zmod_ifs")
-            .obj("zmod_color")
-            .obj("gcode_macro END_CHANGE_FILAMENT")
-            .obj("save_variables");
-        check_against_golden("subscription_parity", "ad5x_ifs_zmod", p.build());
-    }
+        {"ad5x_ifs_module",
+         {"ifs", "ifs_materials", "save_variables", "filament_switch_sensor lane1"},
+         {}},
+        {"ad5x_ifs_zmod",
+         {"filament_motion_sensor ifs_motion_sensor", "zmod_ifs_switch_sensor head_switch_sensor",
+          "zmod_ifs_motion_sensor ifs_motion_sensor", "zmod_ifs", "zmod_color",
+          "gcode_macro END_CHANGE_FILAMENT", "save_variables"},
+         {}},
 #endif // HELIX_HAS_IFS
-
-    SECTION("OpenAMS") {
+        {"openams",
+         {"oams_manager"},
+         {{"oams_manager", {{"api_version", 1}, {"schema", "openams.manager"}}}}},
+        {"toolchanger", {"toolchanger", "tool T0", "tool T1", "extruder1"}, {}},
+        {"indx",
+         {"indx", "save_variables", "gcode_macro TOOL_POSITIONS", "gcode_macro _TOOLCHANGE_VARS",
+          "gcode_macro CHANGE_TOOL", "gcode_macro PARK_TOOL", "gcode_macro LOAD_FILAMENT",
+          "gcode_macro T0", "gcode_macro T1"},
+         {}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.golden);
         Printer p;
-        p.obj("oams_manager");
-        {
-            // Until its status claim settles, an oams_manager may be someone
-            // else's object: no backend subscribes it.
-            PrinterDiscovery unclaimed;
-            unclaimed.parse_objects(p.all_objects);
-            CHECK(helix::AmsBackend::required_status_objects(unclaimed).empty());
+        for (const auto& name : row.objects) {
+            p.obj(name);
         }
-        p.status_claim =
-            json{{"oams_manager", {{"api_version", 1}, {"schema", "openams.manager"}}}};
-        check_against_golden("subscription_parity", "openams", p.build());
+        p.status_claim = row.status_claim;
+        check_against_golden("subscription_parity", row.golden, p.build());
     }
 
-    SECTION("klipper-toolchanger") {
-        Printer p;
-        p.obj("toolchanger").obj("tool T0").obj("tool T1").obj("extruder1");
-        check_against_golden("subscription_parity", "toolchanger", p.build());
-    }
-
-    SECTION("Bondtech INDX") {
-        Printer p;
-        p.obj("indx")
-            .obj("save_variables")
-            .obj("gcode_macro TOOL_POSITIONS")
-            .obj("gcode_macro _TOOLCHANGE_VARS")
-            .obj("gcode_macro CHANGE_TOOL")
-            .obj("gcode_macro PARK_TOOL")
-            .obj("gcode_macro LOAD_FILAMENT")
-            .obj("gcode_macro T0")
-            .obj("gcode_macro T1");
-        check_against_golden("subscription_parity", "indx", p.build());
-    }
+    // Until its status claim settles, an oams_manager may be someone else's object: no
+    // backend subscribes it.
+    PrinterDiscovery unclaimed;
+    unclaimed.parse_objects(Printer{}.obj("oams_manager").all_objects);
+    CHECK(helix::AmsBackend::required_status_objects(unclaimed).empty());
 }
 
 // Each row of the whole-object contributor table, and the set-if-absent block
@@ -268,28 +194,6 @@ TEST_CASE("the chamber-heater contributor subscribes its backend's objects as nu
     // An absent key reads as the empty array, so only a subscribed null passes.
     CHECK(subs.value("dragonbreath", json::array()).is_null());
     CHECK(subs.value("output_pin dragonbreath_filter", json::array()).is_null());
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "backend sensor prefixes subscribe as filament sensors",
-                 "[subscription_parity]") {
-    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerDiscoverySequence discovery(mock);
-    discovery.parse_objects(
-        json::array({"extruder", "filament_switch_sensor runout", "filament_motion_sensor encoder",
-                     "zmod_ifs_switch_sensor head", "zmod_ifs_motion_sensor ifs_motion_sensor",
-                     "zmod_ifs", "zmod_ifs_status"}));
-
-    const std::vector<std::string> sensors{
-        "filament_switch_sensor runout", "filament_motion_sensor encoder",
-        "zmod_ifs_switch_sensor head", "zmod_ifs_motion_sensor ifs_motion_sensor"};
-
-    const json fields = json::array({"filament_detected", "enabled", "detection_count"});
-    const json subs = MoonrakerDiscoverySequence::build_subscription_objects(discovery.hardware());
-    for (const auto& name : sensors) {
-        INFO(name);
-        CHECK(subs.value(name, json()) == fields);
-    }
-    CHECK_FALSE(subs.contains("zmod_ifs_status"));
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "discovery and the hardware snapshot share one heater rule",

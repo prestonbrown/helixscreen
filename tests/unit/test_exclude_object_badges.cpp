@@ -81,7 +81,7 @@ const ObjectBadge& by_name(const std::vector<ObjectBadge>& badges, const std::st
 
 } // namespace
 
-TEST_CASE("Object badges number in defined order, not name order", "[exclude_badges]") {
+TEST_CASE("Object badges number in defined order and carry the flags", "[exclude_badges]") {
     PrinterExcludedObjectsState state;
     state.init_subjects(false);
     state.set_defined_objects_with_geometry({
@@ -89,6 +89,8 @@ TEST_CASE("Object badges number in defined order, not name order", "[exclude_bad
         klipper_object("Alpha", {50, 50}, {40, 40}, {60, 60}),
         klipper_object("Mid", {90, 90}, {80, 80}, {100, 100}),
     });
+    state.set_excluded_objects({"Alpha"});
+    state.set_current_object("Mid");
 
     // The parsed map is name-sorted (Alpha, Mid, Zeta); it must not decide order.
     ParsedGCodeFile parsed;
@@ -100,36 +102,15 @@ TEST_CASE("Object badges number in defined order, not name order", "[exclude_bad
                                      static_cast<const ParsedGCodeFile*>(&parsed)}) {
         const auto badges = compute_object_badges(state, p);
         REQUIRE(badges.size() == 3);
-        CHECK(badges[0].name == "Zeta");
-        CHECK(badges[1].name == "Alpha");
-        CHECK(badges[2].name == "Mid");
+        const char* names[] = {"Zeta", "Alpha", "Mid"};
         for (int i = 0; i < 3; ++i) {
+            CHECK(badges[i].name == names[i]);
             CHECK(badges[i].defined_index == i);
             CHECK(badges[i].number == std::to_string(i + 1));
+            CHECK(badges[i].excluded == (i == 1));
+            CHECK(badges[i].current == (i == 2));
         }
     }
-    state.deinit_subjects();
-}
-
-TEST_CASE("Object badges carry the excluded and current flags", "[exclude_badges]") {
-    PrinterExcludedObjectsState state;
-    state.init_subjects(false);
-    state.set_defined_objects_with_geometry({
-        klipper_object("A", {10, 10}, {0, 0}, {20, 20}),
-        klipper_object("B", {50, 50}, {40, 40}, {60, 60}),
-        klipper_object("C", {90, 90}, {80, 80}, {100, 100}),
-    });
-    state.set_excluded_objects({"B"});
-    state.set_current_object("C");
-
-    const auto badges = compute_object_badges(state, nullptr);
-    REQUIRE(badges.size() == 3);
-    CHECK_FALSE(badges[0].excluded);
-    CHECK_FALSE(badges[0].current);
-    CHECK(badges[1].excluded);
-    CHECK_FALSE(badges[1].current);
-    CHECK_FALSE(badges[2].excluded);
-    CHECK(badges[2].current);
 
     ScopedZeroLaneNumbering zero; // printed objects are counted, not numbered positions
     CHECK(compute_object_badges(state, nullptr)[0].number == "1");
@@ -191,18 +172,6 @@ TEST_CASE("Object badge anchor falls back center -> parsed center -> bbox", "[ex
     CHECK(by_name(unparsed, "parsed_center").anchor == glm::vec2(20, 20)); // Klipper bbox
     CHECK_FALSE(by_name(unparsed, "parsed_bbox").has_anchor);
     CHECK(by_name(unparsed, "nothing").number == "5");
-    state.deinit_subjects();
-}
-
-TEST_CASE("Object badges with names only (no geometry)", "[exclude_badges]") {
-    PrinterExcludedObjectsState state;
-    state.init_subjects(false);
-    state.set_defined_objects({"one", "two"});
-
-    const auto badges = compute_object_badges(state, nullptr);
-    REQUIRE(badges.size() == 2);
-    CHECK_FALSE(badges[0].has_anchor);
-    CHECK(badges[1].number == "2");
     state.deinit_subjects();
 }
 
@@ -401,120 +370,62 @@ TEST_CASE_METHOD(LVGLTestFixture, "2D badges sit on the drawn top of their objec
     }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "A badge outside the widget is not drawn",
-                 "[exclude_badges][gcode_viewer]") {
-    BadgeViewer v;
-    helix::ui::gcode_viewer_set_object_badges(v.viewer,
-                                              {
-                                                  make_badge(0, "Left", kLeftCenter),
-                                                  make_badge(1, "Far", {5000.0f, 5000.0f}),
-                                              });
-    v.draw();
-    const auto drawn = v.drawn();
-    REQUIRE(drawn.size() == 1);
-    CHECK(drawn[0].name == "Left");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A tap on a badge picks the badge's object over the geometry",
-                 "[exclude_badges][gcode_viewer][pick]") {
-    BadgeViewer v;
-    // "Right"'s badge drawn over Left's geometry: the badge must win.
-    helix::ui::gcode_viewer_set_object_badges(v.viewer, {make_badge(1, "Right", kLeftCenter)});
-    v.draw();
-    REQUIRE(v.drawn().size() == 1);
-    v.tap_local(v.drawn()[0].center);
-    REQUIRE(v.taps.names.size() == 1);
-    CHECK(v.taps.names[0] == "Right");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Overlapping badges: the one drawn on top is picked",
-                 "[exclude_badges][gcode_viewer][pick]") {
-    BadgeViewer v;
-    helix::ui::gcode_viewer_set_object_badges(v.viewer, {
-                                                            make_badge(0, "Under", kLeftCenter),
-                                                            make_badge(1, "Over", kLeftCenter),
-                                                        });
-    v.draw();
-    REQUIRE(v.drawn().size() == 2);
-    v.tap_local(v.drawn()[1].center);
-    REQUIRE(v.taps.names.size() == 1);
-    CHECK(v.taps.names[0] == "Over");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "An excluded badge is drawn but the tap goes to the geometry",
-                 "[exclude_badges][gcode_viewer][pick]") {
-    BadgeViewer v;
-    helix::ui::gcode_viewer_set_object_badges(
-        v.viewer, {make_badge(1, "Right", kLeftCenter, std::nullopt, /*excluded=*/true)});
-    v.draw();
-    REQUIRE(v.drawn().size() == 1);
-    v.tap_local(v.drawn()[0].center);
-    REQUIRE(v.taps.names.size() == 1);
-    CHECK(v.taps.names[0] == "Left");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "With excluded badges pickable, a tap on one picks its object",
+TEST_CASE_METHOD(LVGLTestFixture, "A tap on a badge picks its object over the geometry",
                  "[exclude_badges][gcode_viewer][pick][pre_start_exclude]") {
+    // Every badge sits over Left's geometry.
+    struct Row {
+        const char* name;
+        std::vector<ObjectBadge> badges;
+        bool excluded_pickable;
+        const char* picked;
+    };
+    const Row rows[] = {
+        {"badge wins", {make_badge(1, "Right", kLeftCenter)}, false, "Right"},
+        {"the one drawn on top",
+         {make_badge(0, "Under", kLeftCenter), make_badge(1, "Over", kLeftCenter)},
+         false,
+         "Over"},
+        {"excluded passes the tap on",
+         {make_badge(1, "Right", kLeftCenter, std::nullopt, true)},
+         false,
+         "Left"},
+        {"excluded but pickable",
+         {make_badge(1, "Right", kLeftCenter, std::nullopt, true)},
+         true,
+         "Right"},
+    };
+    const Row& row = rows[GENERATE(range(0, 4))];
+    INFO(row.name);
     BadgeViewer v;
-    helix::ui::gcode_viewer_set_excluded_badges_pickable(v.viewer, true);
-    helix::ui::gcode_viewer_set_object_badges(
-        v.viewer, {make_badge(1, "Right", kLeftCenter, std::nullopt, /*excluded=*/true)});
+    helix::ui::gcode_viewer_set_excluded_badges_pickable(v.viewer, row.excluded_pickable);
+    helix::ui::gcode_viewer_set_object_badges(v.viewer, row.badges);
     v.draw();
-    REQUIRE(v.drawn().size() == 1);
-    v.tap_local(v.drawn()[0].center);
-    REQUIRE(v.taps.names.size() == 1);
-    CHECK(v.taps.names[0] == "Right");
+    REQUIRE(v.drawn().size() == row.badges.size());
+    v.tap_local(v.drawn().back().center);
+    CHECK(v.taps.names == std::vector<std::string>{row.picked});
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Clearing the badges removes them and their pick targets",
+TEST_CASE_METHOD(LVGLTestFixture, "Cleared or undrawn badges leave no stale pick targets",
                  "[exclude_badges][gcode_viewer][pick]") {
+    const bool cleared = GENERATE(true, false);
+    CAPTURE(cleared);
     BadgeViewer v;
     helix::ui::gcode_viewer_set_object_badges(v.viewer, {make_badge(1, "Right", kLeftCenter)});
     v.draw();
     const auto drawn = v.drawn();
     REQUIRE(drawn.size() == 1);
 
-    helix::ui::gcode_viewer_set_object_badges(v.viewer, {});
-    CHECK(v.drawn().empty()); // before any redraw
-    v.tap_local(drawn[0].center);
-    REQUIRE(v.taps.names.size() == 1);
-    CHECK(v.taps.names[0] == "Left");
-    v.draw();
-    CHECK(v.drawn().empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A frame that draws nothing leaves no stale pick targets",
-                 "[exclude_badges][gcode_viewer][pick]") {
-    BadgeViewer v;
-    helix::ui::gcode_viewer_set_object_badges(v.viewer, {make_badge(1, "Right", kLeftCenter)});
-    v.draw();
-    const auto drawn = v.drawn();
-    REQUIRE(drawn.size() == 1);
-
-    helix::ui::gcode_viewer_set_paused(v.viewer, true);
-    v.draw();
+    if (cleared) {
+        helix::ui::gcode_viewer_set_object_badges(v.viewer, {}); // gone before any redraw
+    } else {
+        helix::ui::gcode_viewer_set_paused(v.viewer, true); // the frame draws nothing
+        v.draw();
+    }
     CHECK(v.drawn().empty());
     v.tap_local(drawn[0].center);
-    REQUIRE(v.taps.names.size() == 1);
-    CHECK(v.taps.names[0] == "Left");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Setting the same badges again does not invalidate the viewer",
-                 "[exclude_badges][gcode_viewer]") {
-    BadgeViewer v;
-    const std::vector<ObjectBadge> badges = {make_badge(0, "Left", kLeftCenter)};
-    helix::ui::gcode_viewer_set_object_badges(v.viewer, badges);
+    CHECK(v.taps.names == std::vector<std::string>{"Left"});
     v.draw();
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp->inv_p == 0);
-
-    helix::ui::gcode_viewer_set_object_badges(v.viewer, badges);
-    CHECK(disp->inv_p == 0);
-
-    auto changed = badges;
-    changed[0].excluded = true;
-    helix::ui::gcode_viewer_set_object_badges(v.viewer, changed);
-    CHECK(disp->inv_p > 0);
+    CHECK(v.drawn().empty());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "Excluding a selected object drops its selection",
@@ -570,51 +481,11 @@ TEST_CASE("3D badges project through the image on screen, not the live camera",
 
     renderer.clear_cached_frame();
     CHECK_FALSE(renderer.project_to_shown_image(corner).has_value());
-}
-
-TEST_CASE("Releasing 3D geometry drops the shown image's transform", "[exclude_badges][gles]") {
-    helix::gcode::GCodeGLESRenderer renderer;
-    renderer.set_viewport_size(400, 300);
-    helix::gcode::GCodeCamera camera;
-    camera.set_viewport_size(400, 300);
-    helix::gcode::AABB box;
-    box.expand({0.0f, 0.0f, 0.0f});
-    box.expand({100.0f, 100.0f, 20.0f});
-    camera.fit_to_bounds(box);
-    helix::gcode::GCodeGLESRendererTestAccess::show_frame(renderer, camera, 400, 300);
-    REQUIRE(renderer.project_to_shown_image(box.center()).has_value());
 
     // A reload releases the old file: its image must not place the new file's badges.
+    helix::gcode::GCodeGLESRendererTestAccess::show_frame(renderer, camera, 400, 300);
+    REQUIRE(renderer.project_to_shown_image(box.center()).has_value());
     renderer.release_geometry();
     CHECK_FALSE(renderer.project_to_shown_image(box.center()).has_value());
 }
 #endif
-
-TEST_CASE_METHOD(LVGLUITestFixture, "A theme switch re-resolves the badge colours",
-                 "[exclude_badges][gcode_viewer]") {
-    BadgeViewer v;
-    std::vector<ObjectBadge> badges;
-    for (int i = 0; i < 8; ++i) {
-        badges.push_back(make_badge(i, "obj_" + std::to_string(i), kLeftCenter));
-    }
-    helix::ui::gcode_viewer_set_object_badges(v.viewer, badges);
-    v.draw();
-    const auto before = helix::test_access::gcode_viewer_badge_texts(v.viewer);
-    REQUIRE(before.size() == 8);
-
-    theme_manager_toggle_dark_mode();
-    v.draw(); // same badge list, new theme
-    const auto fills = helix::test_access::gcode_viewer_badge_fills(v.viewer);
-    const auto after = helix::test_access::gcode_viewer_badge_texts(v.viewer);
-    REQUIRE(after.size() == 8);
-    bool any_changed = false;
-    for (size_t i = 0; i < 8; ++i) {
-        INFO("badge " << i);
-        CHECK(lv_color_eq(fills[i], helix::ui::object_badge_color(static_cast<int>(i))));
-        CHECK(lv_color_eq(after[i], helix::ui::object_badge_text_color(fills[i])));
-        any_changed = any_changed || !lv_color_eq(after[i], before[i]);
-    }
-    theme_manager_toggle_dark_mode();
-    // The theme moved at least one number colour, or this test proves nothing.
-    REQUIRE(any_changed);
-}

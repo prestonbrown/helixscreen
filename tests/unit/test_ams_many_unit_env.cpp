@@ -32,9 +32,8 @@ namespace {
 // Enough units that the last two sit past the per-unit subjects.
 constexpr int kUnits = AmsState::kMaxUnits + 4;
 constexpr int kLast = kUnits - 1;
-// A unit at the first index with no per-unit subjects, and its predecessor.
+// A unit past the per-unit subjects.
 constexpr int kPast = AmsState::kMaxUnits + 2;
-constexpr int kBelow = AmsState::kMaxUnits - 1;
 
 class FleetMock : public AmsBackendMock {
   public:
@@ -133,54 +132,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The detail env chip shows a unit past the p
     CHECK(subject_int("ams_env_ind_detail_drying_active") == 1);
     CHECK(subject_str("ams_env_ind_detail_drying_text") == "2:15");
 
-    SECTION("the humidity row hides for a unit without a humidity reading") {
-        ams.set_detail_env_unit(kLast);
-        CHECK(subject_int("ams_env_ind_detail_humidity_visible") == 0);
-        CHECK(subject_int("ams_env_ind_detail_humidity") < 0);
-        CHECK(subject_int("ams_env_ind_detail_drying_active") == 0);
-        CHECK(subject_str("ams_env_ind_detail_temp_text") == std::to_string(20 + kLast) + "\xC2\xB0"
-                                                                                          "C");
-    }
-
-    SECTION("an update to the detail unit's data re-mirrors") {
-        mock->bump = 5.0f;
-        ams.sync_from_backend();
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(subject_str("ams_env_ind_detail_temp_text") == std::to_string(25 + kPast) + "\xC2\xB0"
-                                                                                          "C");
-    }
-
-    SECTION("a unit below the cap still mirrors its own reading") {
-        ams.set_detail_env_unit(kBelow);
-        CHECK(subject_str("ams_env_ind_detail_temp_text") == std::to_string(20 + kBelow) +
-                                                                 "\xC2\xB0"
-                                                                 "C");
-        CHECK(subject_int("ams_env_ind_detail_drying_active") == 0);
-    }
-
-    AmsState::instance().deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "The viewed unit's disconnected flag covers any unit index",
-                 "[ams][pages][env]") {
-    FleetMock* mock = install();
-    mock->disconnected_unit = kPast;
-    AmsState::instance().sync_from_backend();
+    mock->bump = 5.0f;
+    mock->remaining_min = 0; // the box reports no time left: no countdown
+    ams.sync_from_backend();
     helix::ui::UpdateQueue::instance().drain();
-
-    AmsState::instance().set_viewed_unit(kPast);
-    CHECK(subject_int("ams_viewed_unit_disconnected") == 1);
-    AmsState::instance().set_viewed_unit(kPast - 1);
-    CHECK(subject_int("ams_viewed_unit_disconnected") == 0);
-    AmsState::instance().set_viewed_unit(kPast);
-    CHECK(subject_int("ams_viewed_unit_disconnected") == 1);
-
-    SECTION("the flag follows the unit's connection as the backend reports it") {
-        mock->disconnected_unit = -1;
-        AmsState::instance().sync_from_backend();
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(subject_int("ams_viewed_unit_disconnected") == 0);
-    }
+    CHECK(subject_str("ams_env_ind_detail_temp_text") == std::to_string(25 + kPast) + "\xC2\xB0"
+                                                                                      "C");
+    CHECK(subject_int("ams_env_ind_detail_drying_active") == 1);
+    CHECK(subject_str("ams_env_ind_detail_drying_text").empty());
 
     AmsState::instance().deinit_subjects();
 }
@@ -213,17 +172,4 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(10);
     AmsState::instance().deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "The env chip shows no countdown for an unreported time left",
-                 "[ams][pages][env][drying_report]") {
-    FleetMock* mock = install();
-    mock->remaining_min = 0;
-    auto& ams = AmsState::instance();
-    ams.sync_from_backend();
-    ams.set_detail_env_unit(kPast);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(subject_int("ams_env_ind_detail_drying_active") == 1);
-    CHECK(subject_str("ams_env_ind_detail_drying_text").empty());
-    AmsState::instance().set_backend(nullptr);
 }

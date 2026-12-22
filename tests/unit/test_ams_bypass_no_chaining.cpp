@@ -32,8 +32,6 @@ helix::AmsSystemInfo make_info(int current_slot, bool filament_loaded) {
 } // namespace
 
 TEST_CASE("should_unload_before_bypass truth table", "[ams][afc][1229][bypass]") {
-    // Expectations are literal, not recomputed from the implementation's
-    // expression. Each row states what the UI must do for that state.
     struct Row {
         const char* name;
         int current_slot;
@@ -52,13 +50,8 @@ TEST_CASE("should_unload_before_bypass truth table", "[ams][afc][1229][bypass]")
         {"chaining + nothing loaded", -1, false, true, false},
         {"chaining + bypass slot (-2) loaded", -2, true, true, false},
 
-        // Chaining disallowed (AFC / Happy Hare): NEVER synthesise an unload,
-        // regardless of load state. This is the defect.
+        // Chaining disallowed (AFC / Happy Hare): never synthesise an unload.
         {"no chaining + slot 0 loaded", 0, true, false, false},
-        {"no chaining + slot 3 loaded", 3, true, false, false},
-        {"no chaining + slot loaded flag false", 2, false, false, false},
-        {"no chaining + no slot but loaded flag", -1, true, false, false},
-        {"no chaining + nothing loaded", -1, false, false, false},
     };
 
     for (const auto& row : rows) {

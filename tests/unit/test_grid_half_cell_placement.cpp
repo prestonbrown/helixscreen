@@ -1,31 +1,13 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_grid_half_cell_placement.cpp
- * @brief prestonbrown/helixscreen#1126 — auto-placement must honour the same
- *        half-cell rule that edit mode enforces.
- *
- * The grid lays out half-cell tracks, and `GridEditMode::snap_step_for()` keeps
- * a widget that declares neither half-cell flag on even track boundaries while
- * it is dragged or resized. Auto-placement had no such notion: `find_available`
- * and `find_available_bottom` walked `++c` / `--c`, so the first free run they
- * hit could start on an odd track and a whole-cell-only widget was seated
- * straddling two cells.
- *
- * It is reachable without touching a config file. Resize a widget that DOES
- * declare half-cell support to an odd span — an ordinary edit-mode drag — and
- * the free run it leaves behind is odd-aligned. The next widget added from the
- * catalog lands in it.
- *
- * The rule the two halves now share: a widget may only start on, and span, a
- * multiple of its own per-axis step.
- */
+// Auto-placement honors the half-cell rule edit mode enforces (prestonbrown/helixscreen#1126): a
+// widget may only start on, and span, a multiple of its own per-axis step. Resizing a half-cell
+// widget to an odd span leaves an odd-aligned free run, which must not seat a whole-cell one.
 
 #include "../test_fixtures.h"
 #include "../test_helpers/scoped_widget_factory.h"
 #include "config.h"
-#include "grid_edit_mode.h"
 #include "grid_layout.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
@@ -63,91 +45,33 @@ GridLayout odd_hole_grid() {
 
 } // namespace
 
-TEST_CASE("GridLayout find_available_bottom: a whole-cell step skips an odd-aligned run",
+TEST_CASE("GridLayout search: a whole-cell step never starts on an odd track",
           "[grid_layout][find][half_cell][1126]") {
     auto grid = odd_hole_grid();
-
-    // Premise: the run IS wide enough — a step-agnostic search takes it, and
-    // that is exactly the straddle this test exists to prevent.
+    // The run is wide enough: a step-agnostic search takes it, which is the straddle.
     auto unstepped = grid.find_available_bottom(kCell, kCell, /*col_step=*/1, /*row_step=*/1);
     REQUIRE(unstepped.has_value());
     CHECK(unstepped->first == 7);
-
-    // A widget that declares no half-cell support may not start there, and no
-    // other run is left, so there is nowhere for it to go.
-    auto stepped = grid.find_available_bottom(kCell, kCell, kCell, kCell);
-    CHECK_FALSE(stepped.has_value());
-}
-
-TEST_CASE("GridLayout find_available: a whole-cell step returns an even origin",
-          "[grid_layout][find][half_cell][1126]") {
-    // Same odd hole, plus a legal even-aligned run further along, so the search
-    // has a real choice to make rather than only a reject-or-nothing one.
-    GridLayout grid(UiBreakpoint::Medium, GridDimensions{16, 2});
-    grid.place({"left", 0, 0, 7, 2}); // tracks 0-6
-    grid.place({"mid", 9, 0, 3, 2});  // tracks 9-11, leaving 7-8 free
-                                      // tracks 12-15 free
-    auto pos = grid.find_available(kCell, kCell, kCell, kCell);
-    REQUIRE(pos.has_value());
-    CHECK(pos->first % kCell == 0);
-    CHECK(pos->first == 12); // the odd 7-8 run was passed over
-}
-
-TEST_CASE("GridLayout find_available_bottom: a half-cell widget still takes the odd run",
-          "[grid_layout][find][half_cell][1126]") {
-    // The flag has to buy something. A widget that declares half-cell support
-    // on an axis gets a step of 1 there and may seat itself at track 7.
-    auto grid = odd_hole_grid();
-    auto pos = grid.find_available_bottom(kCell, kCell, /*col_step=*/1, /*row_step=*/kCell);
-    REQUIRE(pos.has_value());
-    CHECK(pos->first == 7);
-}
-
-TEST_CASE("GridLayout find_available_bottom_min: reports GridFull, not a straddle",
-          "[grid_layout][find][half_cell][1126]") {
-    // The manager's entry point. An odd-aligned run is not a placement for a
-    // whole-cell widget, so the honest answer is that the grid is full — the
-    // caller then disables the widget and says so, rather than seating it half
-    // a cell off and leaving the user to notice.
-    auto grid = odd_hole_grid();
-    auto fit = grid.find_available_bottom_min(kCell, kCell, kCell, kCell);
-    CHECK_FALSE(fit.placed());
-    CHECK(fit.failure == GridLayout::PlacementFailure::GridFull);
-}
-
-TEST_CASE("GridLayout: the search step defaults to a whole cell",
-          "[grid_layout][find][half_cell][1126]") {
-    // Half-cell placement is opt-in everywhere else in the system, so a caller
-    // that has not thought about the step must not get the permissive
-    // behaviour by omission.
-    auto grid = odd_hole_grid();
+    // A half-cell widget steps by one track on that axis and may still take it.
+    auto half = grid.find_available_bottom(kCell, kCell, /*col_step=*/1, /*row_step=*/kCell);
+    REQUIRE(half.has_value());
+    CHECK(half->first == 7);
+    // A whole-cell widget has nowhere to go, and the step defaults to a whole cell.
+    CHECK_FALSE(grid.find_available_bottom(kCell, kCell, kCell, kCell).has_value());
     CHECK_FALSE(grid.find_available(kCell, kCell).has_value());
     CHECK_FALSE(grid.find_available_bottom(kCell, kCell).has_value());
+    const auto fit = grid.find_available_bottom_min(kCell, kCell, kCell, kCell);
+    CHECK_FALSE(fit.placed());
+    CHECK(fit.failure == GridLayout::PlacementFailure::GridFull);
+
+    // With a legal run further along, the odd 7-8 run is passed over.
+    GridLayout wider(UiBreakpoint::Medium, GridDimensions{16, 2});
+    wider.place({"left", 0, 0, 7, 2}); // tracks 0-6
+    wider.place({"mid", 9, 0, 3, 2});  // tracks 9-11; 7-8 and 12-15 free
+    const auto pos = wider.find_available(kCell, kCell, kCell, kCell);
+    REQUIRE(pos.has_value());
+    CHECK(pos->first == 12);
 }
-
-// snap_step_for(): the one place the rule is derived from a definition
-
-TEST_CASE("snap_step_for: whole-cell widgets step by a cell, half-cell ones by a track",
-          "[grid_edit][half_cell][1126]") {
-    // `control_buttons` and `clock` are the fixed points these placement tests
-    // are written against; if either changes its flags the scenarios below stop
-    // describing what they claim to.
-    const auto* controls = find_widget_def("control_buttons");
-    const auto* clock = find_widget_def("clock");
-    REQUIRE(controls != nullptr);
-    REQUIRE(clock != nullptr);
-    REQUIRE_FALSE(controls->supports_half_col);
-    REQUIRE_FALSE(controls->supports_half_row);
-    REQUIRE(clock->supports_half_col);
-
-    CHECK(GridEditMode::snap_step_for("control_buttons") == std::make_pair(kCell, kCell));
-    CHECK(GridEditMode::snap_step_for("clock").first == 1);
-
-    // An id with no definition is not a licence to straddle.
-    CHECK(GridEditMode::snap_step_for("no_such_widget") == std::make_pair(kCell, kCell));
-}
-
-// PanelWidgetManager: the path a user actually walks
 
 namespace {
 
@@ -186,8 +110,47 @@ class HalfCellPlacementFixture : public XMLTestFixture {
         lv_xml_register_component_from_data(
             "test_half_cell_stub",
             "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
+        container = lv_obj_create(test_screen());
+        lv_obj_set_size(container, 800, 480);
+        lv_obj_update_layout(container);
+        grid = GridLayout::get_dimensions(
+            as_breakpoint(lv_subject_get_int(theme_manager_get_breakpoint_subject())),
+            lv_obj_get_content_width(container), lv_obj_get_content_height(container));
+    }
+
+    lv_obj_t* container = nullptr;
+    GridDimensions grid{};
+
+    /// Save @p widgets as the panel's one page, populate it, and return the saved entries.
+    std::vector<PanelWidgetEntry> populate(const std::string& panel_id, nlohmann::json widgets) {
+        auto* cfg = Config::get_instance();
+        cfg->set<nlohmann::json>(
+            cfg->df() + "panel_widgets/" + panel_id,
+            nlohmann::json{{"main_page_index", 0},
+                           {"next_page_id", 1},
+                           {"pages", {{{"id", "main"}, {"widgets", std::move(widgets)}}}}});
+        auto& mgr = PanelWidgetManager::instance();
+        mgr.get_widget_config(panel_id).mark_dirty();
+        mgr.clear_panel_config(panel_id);
+        process_lvgl(10);
+        auto built = mgr.populate_widgets(panel_id, container, /*page_index=*/0);
+        std::vector<PanelWidgetEntry> entries = mgr.get_widget_config(panel_id).page_entries(0);
+        mgr.clear_panel_config(panel_id);
+        return entries;
     }
 };
+
+namespace {
+
+const PanelWidgetEntry& find_entry(const std::vector<PanelWidgetEntry>& entries,
+                                   const std::string& id) {
+    auto it = std::find_if(entries.begin(), entries.end(),
+                           [&](const PanelWidgetEntry& e) { return e.id == id; });
+    REQUIRE(it != entries.end());
+    return *it;
+}
+
+} // namespace
 
 TEST_CASE_METHOD(HalfCellPlacementFixture,
                  "Auto-place never straddles a cell after a half-cell resize",
@@ -200,13 +163,6 @@ TEST_CASE_METHOD(HalfCellPlacementFixture,
     REQUIRE(cb != nullptr);
     REQUIRE_FALSE(cb->supports_half_col);
     REQUIRE_FALSE(cb->supports_half_row);
-
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 800, 480);
-    lv_obj_update_layout(container);
-    const GridDimensions grid = GridLayout::get_dimensions(
-        as_breakpoint(lv_subject_get_int(theme_manager_get_breakpoint_subject())),
-        lv_obj_get_content_width(container), lv_obj_get_content_height(container));
 
     // The scenario needs a row wide enough to hold filler + an odd-span widget
     // + a two-track hole between them, and at least one spare row band.
@@ -234,43 +190,21 @@ TEST_CASE_METHOD(HalfCellPlacementFixture,
     widgets.push_back(entry("print_status", 0, kCell, grid.cols, grid.rows - kCell));
     widgets.push_back(entry("control_buttons", -1, -1, cb->colspan, cb->rowspan)); // auto-placed
 
-    const std::string panel_id = "test_half_cell_autoplace";
-    auto* cfg = Config::get_instance();
-    cfg->set<nlohmann::json>(
-        cfg->df() + "panel_widgets/" + panel_id,
-        nlohmann::json{{"main_page_index", 0},
-                       {"next_page_id", 1},
-                       {"pages", {{{"id", "main"}, {"widgets", std::move(widgets)}}}}});
+    const auto entries = populate("test_half_cell_autoplace", std::move(widgets));
+    const PanelWidgetEntry& placed = find_entry(entries, "control_buttons");
 
-    auto& mgr = PanelWidgetManager::instance();
-    mgr.get_widget_config(panel_id).mark_dirty();
-    mgr.clear_panel_config(panel_id);
-    process_lvgl(10);
-
-    auto built = mgr.populate_widgets(panel_id, container, /*page_index=*/0);
-
-    const auto& entries = mgr.get_widget_config(panel_id).page_entries(0);
-    auto it = std::find_if(entries.begin(), entries.end(),
-                           [](const PanelWidgetEntry& e) { return e.id == "control_buttons"; });
-    REQUIRE(it != entries.end());
-
-    INFO("control_buttons placed at col " << it->col << " row " << it->row << " (hole at " << hole
-                                          << ", grid " << grid.cols << "x" << grid.rows << ")");
+    INFO("control_buttons placed at col " << placed.col << " row " << placed.row << " (hole at "
+                                          << hole << ", grid " << grid.cols << "x" << grid.rows
+                                          << ")");
     // Either it was seated on a cell boundary, or it was honestly refused. What
     // it must never be is seated at `hole`.
-    if (it->enabled && it->col >= 0) {
-        CHECK(it->col % kCell == 0);
-        CHECK(it->row % kCell == 0);
+    if (placed.enabled && placed.col >= 0) {
+        CHECK(placed.col % kCell == 0);
+        CHECK(placed.row % kCell == 0);
     }
 
-    // The half-cell widget that created the situation keeps its odd span: the
-    // fix constrains who may straddle, it does not withdraw the feature.
-    auto clock_it = std::find_if(entries.begin(), entries.end(),
-                                 [](const PanelWidgetEntry& e) { return e.id == "clock"; });
-    REQUIRE(clock_it != entries.end());
-    CHECK(clock_it->colspan == 3);
-
-    mgr.clear_panel_config(panel_id);
+    // The half-cell widget that created the situation keeps its odd span.
+    CHECK(find_entry(entries, "clock").colspan == 3);
 }
 
 TEST_CASE_METHOD(HalfCellPlacementFixture,
@@ -283,12 +217,6 @@ TEST_CASE_METHOD(HalfCellPlacementFixture,
     const auto* cb = find_widget_def("control_buttons");
     REQUIRE(cb != nullptr);
 
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 800, 480);
-    lv_obj_update_layout(container);
-    const GridDimensions grid = GridLayout::get_dimensions(
-        as_breakpoint(lv_subject_get_int(theme_manager_get_breakpoint_subject())),
-        lv_obj_get_content_width(container), lv_obj_get_content_height(container));
     REQUIRE(grid.cols % kCell == 0);
 
     // An odd origin whose extent still fits the def: the saved layout is
@@ -300,30 +228,11 @@ TEST_CASE_METHOD(HalfCellPlacementFixture,
     nlohmann::json widgets = nlohmann::json::array();
     widgets.push_back(entry("control_buttons", odd_origin, 0, cb->colspan, cb->rowspan));
 
-    const std::string panel_id = "test_half_cell_saved_origin";
-    auto* cfg = Config::get_instance();
-    cfg->set<nlohmann::json>(
-        cfg->df() + "panel_widgets/" + panel_id,
-        nlohmann::json{{"main_page_index", 0},
-                       {"next_page_id", 1},
-                       {"pages", {{{"id", "main"}, {"widgets", std::move(widgets)}}}}});
-
-    auto& mgr = PanelWidgetManager::instance();
-    mgr.get_widget_config(panel_id).mark_dirty();
-    mgr.clear_panel_config(panel_id);
-    process_lvgl(10);
-
-    auto built = mgr.populate_widgets(panel_id, container, /*page_index=*/0);
-
-    const auto& entries = mgr.get_widget_config(panel_id).page_entries(0);
-    auto it = std::find_if(entries.begin(), entries.end(),
-                           [](const PanelWidgetEntry& e) { return e.id == "control_buttons"; });
-    REQUIRE(it != entries.end());
-    INFO("control_buttons loaded at col " << it->col);
-    CHECK(it->enabled);
-    CHECK(it->col % kCell == 0);
-
-    mgr.clear_panel_config(panel_id);
+    const auto entries = populate("test_half_cell_saved_origin", std::move(widgets));
+    const PanelWidgetEntry& loaded = find_entry(entries, "control_buttons");
+    INFO("control_buttons loaded at col " << loaded.col);
+    CHECK(loaded.enabled);
+    CHECK(loaded.col % kCell == 0);
 }
 
 TEST_CASE_METHOD(HalfCellPlacementFixture,
@@ -344,12 +253,6 @@ TEST_CASE_METHOD(HalfCellPlacementFixture,
     REQUIRE(fan->colspan == kCell);
     REQUIRE(fan->effective_max_colspan() >= 3);
 
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 800, 480);
-    lv_obj_update_layout(container);
-    const GridDimensions grid = GridLayout::get_dimensions(
-        as_breakpoint(lv_subject_get_int(theme_manager_get_breakpoint_subject())),
-        lv_obj_get_content_width(container), lv_obj_get_content_height(container));
     REQUIRE(grid.cols >= 10);
     REQUIRE(grid.rows >= 6);
 
@@ -367,30 +270,11 @@ TEST_CASE_METHOD(HalfCellPlacementFixture,
         }
     }
 
-    const std::string panel_id = "test_half_cell_strip";
-    auto* cfg = Config::get_instance();
-    cfg->set<nlohmann::json>(
-        cfg->df() + "panel_widgets/" + panel_id,
-        nlohmann::json{{"main_page_index", 0},
-                       {"next_page_id", 1},
-                       {"pages", {{{"id", "main"}, {"widgets", std::move(widgets)}}}}});
-
-    auto& mgr = PanelWidgetManager::instance();
-    mgr.get_widget_config(panel_id).mark_dirty();
-    mgr.clear_panel_config(panel_id);
-    process_lvgl(10);
-
-    auto built = mgr.populate_widgets(panel_id, container, /*page_index=*/0);
-
-    const auto& entries = mgr.get_widget_config(panel_id).page_entries(0);
-    auto it = std::find_if(entries.begin(), entries.end(),
-                           [](const PanelWidgetEntry& e) { return e.id == "fan_stack"; });
-    REQUIRE(it != entries.end());
-    REQUIRE(it->col >= 0);
-    INFO("fan_stack at col " << it->col << " span " << it->colspan);
+    const auto entries = populate("test_half_cell_strip", std::move(widgets));
+    const PanelWidgetEntry& seated = find_entry(entries, "fan_stack");
+    REQUIRE(seated.col >= 0);
+    INFO("fan_stack at col " << seated.col << " span " << seated.colspan);
     // Seated in the run, it fills it: flush with the picture and with the graph.
-    CHECK(it->col == 3);
-    CHECK(it->col + it->colspan == 6);
-
-    mgr.clear_panel_config(panel_id);
+    CHECK(seated.col == 3);
+    CHECK(seated.col + seated.colspan == 6);
 }

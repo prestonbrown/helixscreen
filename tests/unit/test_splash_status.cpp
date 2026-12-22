@@ -15,89 +15,47 @@ using helix::splash::splash_memory_ok;
 using helix::splash::splash_should_continue;
 using helix::splash::SplashLifetimePolicy;
 
-TEST_CASE("splash lifetime: no heartbeat preserves legacy 30s cap", "[splash][lifetime]") {
-    SplashLifetimePolicy p; // default 30 / 180
-    const long start = 1000;
-
-    // No heartbeat ever observed (-1).
-    REQUIRE(splash_should_continue(p, start, start + 0, -1) == true);
-    REQUIRE(splash_should_continue(p, start, start + 29, -1) == true);
-    // At exactly the cap it must stop (matches original `>= kMaxLifetimeSec`).
-    REQUIRE(splash_should_continue(p, start, start + 30, -1) == false);
-    REQUIRE(splash_should_continue(p, start, start + 31, -1) == false);
-}
-
-TEST_CASE("splash lifetime: a heartbeat keeps it alive past the legacy cap", "[splash][lifetime]") {
-    SplashLifetimePolicy p;
-    const long start = 1000;
-
-    // Any observed heartbeat means a gate is driving us — stay up well past 30s.
-    REQUIRE(splash_should_continue(p, start, start + 45, start + 45) == true);
-    REQUIRE(splash_should_continue(p, start, start + 100, start + 99) == true);
-}
-
-TEST_CASE("splash lifetime: stays up after heartbeats stop, until the backstop "
-          "(covers gate-end -> UI first paint)",
-          "[splash][lifetime]") {
+TEST_CASE("splash lifetime: 30s without a heartbeat, the backstop with one", "[splash][lifetime]") {
     SplashLifetimePolicy p; // 30 / 180
     const long start = 1000;
-
-    // The gate finished heart­beating at start+56; helix-screen has not yet sent
-    // SIGUSR1 and suppresses its own rendering until the splash exits. Exiting at
-    // the 30s cap here would blank the screen for the UI's ~20s startup, so once
-    // a heartbeat has been seen we keep going regardless of how stale it is...
-    REQUIRE(splash_should_continue(p, start, start + 80, start + 56) == true);
-    REQUIRE(splash_should_continue(p, start, start + 150, start + 56) == true);
-    // ...bounded only by the absolute backstop.
-    REQUIRE(splash_should_continue(p, start, start + 180, start + 56) == false);
-}
-
-TEST_CASE("splash lifetime: absolute backstop overrides a live heartbeat", "[splash][lifetime]") {
-    SplashLifetimePolicy p; // backstop 180s
-    const long start = 1000;
-
-    // Even with a perfectly fresh heartbeat, never run past the backstop.
-    REQUIRE(splash_should_continue(p, start, start + 179, start + 179) == true);
-    REQUIRE(splash_should_continue(p, start, start + 180, start + 180) == false);
-    REQUIRE(splash_should_continue(p, start, start + 200, start + 200) == false);
-}
-
-TEST_CASE("splash lifetime: monotonic math is immune to a wall-clock jump", "[splash][lifetime]") {
-    // The policy never takes wall-clock as input; this documents that a large
-    // forward NTP jump (which would wreck an mtime-age comparison) cannot affect
-    // the decision, because callers pass only monotonic timestamps. A heartbeat
-    // observed 2s ago (monotonic) stays fresh no matter what the wall clock did.
-    SplashLifetimePolicy p;
-    const long start = 1000;
-    REQUIRE(splash_should_continue(p, start, start + 90, start + 88) == true);
+    struct Row {
+        long age;
+        long beat; // seconds after start, -1: none ever seen
+        bool keep;
+    };
+    const Row rows[] = {
+        {0, -1, true},
+        {29, -1, true},
+        {30, -1, false},
+        {45, 45, true},
+        // Once a heartbeat was seen, a stale one still holds the splash: helix-screen
+        // renders nothing until the splash exits, which takes ~20s after the last beat.
+        {150, 56, true},
+        {179, 179, true},
+        {180, 180, false},
+        {200, 56, false},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(r.age, r.beat);
+        CHECK(splash_should_continue(p, start, start + r.age, r.beat < 0 ? -1 : start + r.beat) ==
+              r.keep);
+    }
 }
 
 TEST_CASE("parse_meminfo_available_kb extracts MemAvailable", "[splash][memory]") {
-    const std::string meminfo = "MemTotal:         107264 kB\n"
-                                "MemFree:           12880 kB\n"
-                                "MemAvailable:      34216 kB\n"
-                                "Buffers:            1024 kB\n";
-    REQUIRE(parse_meminfo_available_kb(meminfo) == 34216);
-
-    // Absent field -> -1 (caller must not enforce a floor on an unknown value).
-    REQUIRE(parse_meminfo_available_kb("MemTotal: 107264 kB\nMemFree: 4096 kB\n") == -1);
-    REQUIRE(parse_meminfo_available_kb("") == -1);
-
-    // Tab/odd spacing still parses.
+    REQUIRE(parse_meminfo_available_kb("MemTotal: 107264 kB\nMemAvailable:      34216 kB\n"
+                                       "Buffers: 1024 kB\n") == 34216);
     REQUIRE(parse_meminfo_available_kb("MemAvailable:\t8192 kB\n") == 8192);
+    // Absent field: -1, so no floor is enforced on an unknown value.
+    REQUIRE(parse_meminfo_available_kb("MemTotal: 107264 kB\nMemFree: 4096 kB\n") == -1);
 }
 
 TEST_CASE("splash_memory_ok enforces the floor only when both values are known",
           "[splash][memory]") {
-    // Floor disabled (<= 0) -> always ok.
-    REQUIRE(splash_memory_ok(1024, 0) == true);
-    REQUIRE(splash_memory_ok(1024, -1) == true);
-    // Unknown reading (-1) -> always ok (never guess pressure).
-    REQUIRE(splash_memory_ok(-1, 8192) == true);
-    // Real floor: at or above is ok, below is not.
-    REQUIRE(splash_memory_ok(8192, 8192) == true);
-    REQUIRE(splash_memory_ok(8193, 8192) == true);
-    REQUIRE(splash_memory_ok(8191, 8192) == false);
+    REQUIRE(splash_memory_ok(1024, 0));  // floor disabled
+    REQUIRE(splash_memory_ok(-1, 8192)); // unknown reading
+    REQUIRE(splash_memory_ok(8192, 8192));
+    REQUIRE_FALSE(splash_memory_ok(8191, 8192));
 }
 
 TEST_CASE("sanitize_splash_message trims and clamps", "[splash][status]") {

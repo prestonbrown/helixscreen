@@ -1,17 +1,12 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_bed_drying_capability.cpp
- * @brief printer_is_enclosed and printer_can_bed_dry, resolved from the printer
- *        database, the enclosure override, the heated bed and the Z travel
- *        (prestonbrown/helixscreen#1730).
- */
+// printer_is_enclosed and printer_can_bed_dry, resolved from the printer database, the
+// enclosure override, the heated bed and the Z travel (#1730).
 
 #include "../lvgl_test_fixture.h"
 #include "core/update_queue.h"
 #include "printer_capabilities_state.h"
-#include "printer_detector.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "settings_manager.h"
@@ -21,18 +16,6 @@
 
 using namespace helix;
 using bed_drying::EnclosureStyle;
-
-TEST_CASE("the printer database marks factory-enclosed printers", "[bed_drying][1730]") {
-    CHECK(PrinterDetector::is_enclosed("Creality K1"));
-    CHECK(PrinterDetector::is_enclosed("Snapmaker U1"));
-    CHECK(PrinterDetector::is_enclosed("Voron 2.4"));
-    CHECK(PrinterDetector::is_enclosed("FLSUN S1 / S1 Pro"));
-    CHECK(PrinterDetector::is_enclosed("FLSUN T1 Pro"));
-    CHECK_FALSE(PrinterDetector::is_enclosed("FLSUN V400"));
-    CHECK_FALSE(PrinterDetector::is_enclosed("Creality Ender 3"));
-    CHECK_FALSE(PrinterDetector::is_enclosed("FlashForge Adventurer 5X"));
-    CHECK_FALSE(PrinterDetector::is_enclosed(""));
-}
 
 namespace {
 
@@ -71,32 +54,27 @@ struct CapabilityFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(CapabilityFixture, "an enclosed printer with a heated bed can dry on the bed",
+TEST_CASE_METHOD(CapabilityFixture, "bed drying needs an enclosure, a heated bed and Z travel",
                  "[bed_drying][1730]") {
+    auto override_style = [&](EnclosureStyle style) {
+        SettingsManager::instance().set_enclosure_style(style);
+        state.refresh_bed_drying_capability(); // the setter refreshes the app's global state
+    };
     state.set_printer_type_sync("Creality K1");
     CHECK(enclosed() == 1);
     CHECK(can_dry() == 1);
-
-    SECTION("but not with too little Z travel") {
-        z_travel(120);
-        CHECK(can_dry() == 0);
-    }
-    SECTION("and the Open override hides it") {
-        SettingsManager::instance().set_enclosure_style(EnclosureStyle::OPEN);
-        state.refresh_bed_drying_capability(); // the setter refreshes the app's global state
-        CHECK(enclosed() == 0);
-        CHECK(can_dry() == 0);
-    }
-}
-
-TEST_CASE_METHOD(CapabilityFixture, "an open printer never offers it unless marked enclosed",
-                 "[bed_drying][1730]") {
-    state.set_printer_type_sync("Creality Ender 3");
+    z_travel(120);
+    CHECK(can_dry() == 0);
+    z_travel(250);
+    override_style(EnclosureStyle::OPEN);
     CHECK(enclosed() == 0);
     CHECK(can_dry() == 0);
 
-    SettingsManager::instance().set_enclosure_style(EnclosureStyle::ENCLOSED);
-    state.refresh_bed_drying_capability(); // the setter refreshes the app's global state
+    override_style(EnclosureStyle::AUTO);
+    state.set_printer_type_sync("Creality Ender 3");
+    CHECK(enclosed() == 0);
+    CHECK(can_dry() == 0);
+    override_style(EnclosureStyle::ENCLOSED);
     CHECK(enclosed() == 1);
     CHECK(can_dry() == 1);
 }

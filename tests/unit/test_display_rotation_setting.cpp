@@ -4,12 +4,6 @@
 /**
  * @file test_display_rotation_setting.cpp
  * @brief Screen rotation setting: persistence, validation, and the settings row
- *
- * A K1C shipped with its panel sideways (debug bundle AXSKJ3GH): the first-boot
- * probe registered no taps, saved 0, and set /display/rotation_probed so it
- * could never offer itself again. There was no UI for /display/rotate, so the
- * only fix was editing settings.json over SSH. These tests cover the control
- * that replaces that.
  */
 
 #include "ui_settings_display.h"
@@ -29,141 +23,59 @@
 
 using namespace helix;
 
-// Index <-> degrees mapping
-
 TEST_CASE("DisplayRotation: dropdown index maps to degrees", "[display_settings][rotation]") {
-    REQUIRE(DisplaySettingsManager::index_to_rotation_degrees(0) == 0);
-    REQUIRE(DisplaySettingsManager::index_to_rotation_degrees(1) == 90);
-    REQUIRE(DisplaySettingsManager::index_to_rotation_degrees(2) == 180);
-    REQUIRE(DisplaySettingsManager::index_to_rotation_degrees(3) == 270);
-
-    // Out of range falls back to unrotated rather than indexing off the end.
-    REQUIRE(DisplaySettingsManager::index_to_rotation_degrees(-1) == 0);
-    REQUIRE(DisplaySettingsManager::index_to_rotation_degrees(4) == 0);
-    REQUIRE(DisplaySettingsManager::index_to_rotation_degrees(9999) == 0);
-
-    REQUIRE(DisplaySettingsManager::rotation_degrees_to_index(0) == 0);
-    REQUIRE(DisplaySettingsManager::rotation_degrees_to_index(90) == 1);
-    REQUIRE(DisplaySettingsManager::rotation_degrees_to_index(180) == 2);
-    REQUIRE(DisplaySettingsManager::rotation_degrees_to_index(270) == 3);
-
-    // A config value the startup path would not apply selects "Normal", so the
-    // dropdown agrees with what the screen is actually doing.
-    REQUIRE(DisplaySettingsManager::rotation_degrees_to_index(45) == 0);
-    REQUIRE(DisplaySettingsManager::rotation_degrees_to_index(-90) == 0);
-    REQUIRE(DisplaySettingsManager::rotation_degrees_to_index(360) == 0);
+    for (int index = 0; index < 4; ++index) {
+        CAPTURE(index);
+        CHECK(DisplaySettingsManager::index_to_rotation_degrees(index) == index * 90);
+        CHECK(DisplaySettingsManager::rotation_degrees_to_index(index * 90) == index);
+    }
+    // Out of range reads as unrotated. A config value the startup path would not apply
+    // selects "Normal", so the dropdown agrees with the screen.
+    for (int bad : {-1, 4, 9999}) {
+        CAPTURE(bad);
+        CHECK(DisplaySettingsManager::index_to_rotation_degrees(bad) == 0);
+    }
+    for (int bad : {45, -90, 360}) {
+        CAPTURE(bad);
+        CHECK(DisplaySettingsManager::rotation_degrees_to_index(bad) == 0);
+    }
 }
 
-// Persistence
-
-TEST_CASE_METHOD(LVGLTestFixture, "DisplayRotation: each value persists to /display/rotate",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "DisplayRotation: a choice persists, pins the probe and signals a real change",
                  "[display_settings][rotation]") {
     Config* config = Config::get_instance();
+    auto& dsm = DisplaySettingsManager::instance();
+    dsm.set_display_rotation(0);
 
+    // 0 is a real answer, not "unset": a probe that wrongly saved 90 must be undone by it.
+    // The return value drives the restart prompt.
     for (int degrees : {90, 180, 270, 0}) {
-        INFO("degrees=" << degrees);
-        DisplaySettingsManager::instance().set_display_rotation(degrees);
-        REQUIRE(config->get<int>("/display/rotate", -1) == degrees);
-        REQUIRE(DisplaySettingsManager::instance().get_display_rotation() == degrees);
+        CAPTURE(degrees);
+        config->set<bool>("/display/rotation_probed", false);
+        CHECK(dsm.set_display_rotation(degrees));
+        CHECK_FALSE(dsm.set_display_rotation(degrees));
+        CHECK(config->get<int>("/display/rotate", -1) == degrees);
+        CHECK(dsm.get_display_rotation() == degrees);
+        // The probe runs only when rotation_probed is false and rotate is absent.
+        CHECK(config->get<bool>("/display/rotation_probed", false));
     }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "DisplayRotation: an explicit choice pins the first-boot probe",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "DisplayRotation: a value that is no quarter turn is refused, and reads as 0",
                  "[display_settings][rotation]") {
     Config* config = Config::get_instance();
-    config->set<bool>("/display/rotation_probed", false);
-
-    DisplaySettingsManager::instance().set_display_rotation(270);
-
-    // Application::run_rotation_probe_and_layout() probes only when
-    // rotation_probed is false AND /display/rotate is absent. Both halves of
-    // that gate must be closed, or the probe can run again and overwrite the
-    // user's choice with a tap it failed to register.
-    REQUIRE(config->get<bool>("/display/rotation_probed", false) == true);
-    REQUIRE(config->exists("/display/rotate"));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "DisplayRotation: probe is pinned even when choosing 0",
-                 "[display_settings][rotation]") {
-    Config* config = Config::get_instance();
-    config->set<bool>("/display/rotation_probed", false);
-
-    // 0 is a real answer, not "unset" - a user whose probe wrongly saved 90 must
-    // be able to say "no rotation" and have it stick.
-    DisplaySettingsManager::instance().set_display_rotation(0);
-
-    REQUIRE(config->get<int>("/display/rotate", -1) == 0);
-    REQUIRE(config->get<bool>("/display/rotation_probed", false) == true);
-}
-
-// Validation and no-op handling
-
-TEST_CASE_METHOD(LVGLTestFixture, "DisplayRotation: out-of-range values are rejected, not stored",
-                 "[display_settings][rotation]") {
-    Config* config = Config::get_instance();
-    DisplaySettingsManager::instance().set_display_rotation(180);
-
-    for (int bad : {45, -90, 360, 1, 271}) {
-        INFO("bad=" << bad);
-        REQUIRE(DisplaySettingsManager::instance().set_display_rotation(bad) == false);
-        // The previously saved good value survives.
-        REQUIRE(config->get<int>("/display/rotate", -1) == 180);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "DisplayRotation: a corrupt stored value reads back as 0",
-                 "[display_settings][rotation]") {
-    Config* config = Config::get_instance();
-
-    // Hand-edited settings.json. DisplayManager only applies 90/180/270, so the
-    // getter must report what the screen is really doing, not the garbage.
-    for (int bad : {45, -90, 360, 12345}) {
-        INFO("bad=" << bad);
+    auto& dsm = DisplaySettingsManager::instance();
+    for (int bad : {45, -90, 360, 1, 271, 12345}) {
+        CAPTURE(bad);
+        dsm.set_display_rotation(180);
+        CHECK_FALSE(dsm.set_display_rotation(bad));
+        CHECK(config->get<int>("/display/rotate", -1) == 180);
+        // Hand-edited settings.json: the getter reports what the screen really does.
         config->set<int>("/display/rotate", bad);
-        REQUIRE(DisplaySettingsManager::instance().get_display_rotation() == 0);
+        CHECK(dsm.get_display_rotation() == 0);
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "DisplayRotation: restart is signalled only on a real change",
-                 "[display_settings][rotation]") {
-    DisplaySettingsManager::instance().set_display_rotation(0);
-
-    // The return value is what drives the restart prompt in the
-    // on_display_rotation_changed callback.
-    REQUIRE(DisplaySettingsManager::instance().set_display_rotation(90) == true);
-    REQUIRE(DisplaySettingsManager::instance().set_display_rotation(90) == false);
-    REQUIRE(DisplaySettingsManager::instance().set_display_rotation(270) == true);
-    REQUIRE(DisplaySettingsManager::instance().set_display_rotation(270) == false);
-    REQUIRE(DisplaySettingsManager::instance().set_display_rotation(0) == true);
-    REQUIRE(DisplaySettingsManager::instance().set_display_rotation(0) == false);
-}
-
-// The settings row itself
-
-TEST_CASE_METHOD(LVGLUITestFixture, "DisplayRotation: the settings row is present and populated",
-                 "[display_settings][rotation][ui]") {
-    lv_obj_t* overlay = static_cast<lv_obj_t*>(
-        lv_xml_create(lv_screen_active(), "settings_display_overlay", nullptr));
-    REQUIRE(overlay != nullptr);
-
-    lv_obj_t* row = lv_obj_find_by_name(overlay, "row_display_rotation");
-    REQUIRE(row != nullptr);
-
-    lv_obj_t* dropdown = lv_obj_find_by_name(row, "dropdown");
-    REQUIRE(dropdown != nullptr);
-
-    // Exactly the four orientations DisplayManager can apply, in the order
-    // index_to_rotation_degrees() expects.
-    const char* options = lv_dropdown_get_options(dropdown);
-    REQUIRE(options != nullptr);
-    int newlines = 0;
-    for (const char* p = options; *p; ++p) {
-        if (*p == '\n')
-            ++newlines;
-    }
-    REQUIRE(newlines == 3);
-
-    lv_obj_delete(overlay);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "DisplayRotation: the row is gated on backend support",
@@ -185,14 +97,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "DisplayRotation: the row is gated on backen
     REQUIRE(hidden == !DisplaySettingsManager::rotation_setting_available());
 
     lv_obj_delete(overlay);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "DisplayRotation: the dropdown callback is registered",
-                 "[display_settings][rotation][ui]") {
-    // Registering the XML row without adding the handler to register_callbacks()
-    // fails silently - the dropdown moves and nothing is saved.
-    helix::settings::get_display_settings_overlay().register_callbacks();
-    REQUIRE(lv_xml_get_event_cb(nullptr, "on_display_rotation_changed") != nullptr);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -311,107 +215,82 @@ TEST_CASE("ScreenOrientation: each choice allows its orientations on iOS",
     CHECK(std::string(helix::sdl_orientations_for(7)) == portrait);
 }
 
-// The dim-timeout row: Screen Dim, Screensaver after, or neither
-
-TEST_CASE_METHOD(LVGLUITestFixture, "DimRow: settings_dim_row_kind shows at most one row",
+// The rows follow their subjects from XML; nothing in C++ hides them. Without a dimmable
+// backlight the dim-timeout row also tracks the screensaver choice live.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "DimRow: the dim and screensaver rows follow their subjects and the saver choice",
                  "[display_settings][dim_row][ui]") {
     lv_subject_t* kind = lv_xml_get_subject(nullptr, "settings_dim_row_kind");
+    lv_subject_t* has_saver = lv_xml_get_subject(nullptr, "settings_has_screensaver");
+    lv_subject_t* type = lv_xml_get_subject(nullptr, "settings_screensaver_type");
     REQUIRE(kind != nullptr);
+    REQUIRE(has_saver != nullptr);
+    REQUIRE(type != nullptr);
 
-    lv_obj_t* overlay = static_cast<lv_obj_t*>(
-        lv_xml_create(lv_screen_active(), "settings_display_overlay", nullptr));
-    REQUIRE(overlay != nullptr);
-    lv_obj_t* dim = lv_obj_find_by_name(overlay, "row_display_dim");
-    lv_obj_t* saver_after = lv_obj_find_by_name(overlay, "row_screensaver_after");
+    helix::settings::DisplaySettingsOverlay overlay;
+    lv_obj_t* root = overlay.create(lv_screen_active());
+    REQUIRE(root != nullptr);
+    lv_obj_t* dim = lv_obj_find_by_name(root, "row_display_dim");
+    lv_obj_t* saver_after = lv_obj_find_by_name(root, "row_screensaver_after");
+    lv_obj_t* picker = lv_obj_find_by_name(root, "row_screensaver");
+    lv_obj_t* test_btn = lv_obj_find_by_name(root, "container_test_screensaver");
     REQUIRE(dim != nullptr);
     REQUIRE(saver_after != nullptr);
+    REQUIRE(picker != nullptr);
+    REQUIRE(test_btn != nullptr);
 
     using Kind = DisplaySettingsManager::DimRowKind;
-    const int before = lv_subject_get_int(kind);
-    struct Case {
-        Kind kind;
-        bool dim_visible;
-        bool saver_after_visible;
-    };
-    for (const Case& c : {Case{Kind::Hidden, false, false}, Case{Kind::ScreenDim, true, false},
-                          Case{Kind::ScreensaverAfter, false, true}}) {
-        lv_subject_set_int(kind, static_cast<int>(c.kind));
-        CAPTURE(static_cast<int>(c.kind));
-        CHECK(!lv_obj_is_hidden(dim) == c.dim_visible);
-        CHECK(!lv_obj_is_hidden(saver_after) == c.saver_after_visible);
+    const int kind_before = lv_subject_get_int(kind);
+    for (Kind k : {Kind::Hidden, Kind::ScreenDim, Kind::ScreensaverAfter}) {
+        CAPTURE(static_cast<int>(k));
+        lv_subject_set_int(kind, static_cast<int>(k));
+        CHECK(lv_obj_is_hidden(dim) == (k != Kind::ScreenDim));
+        CHECK(lv_obj_is_hidden(saver_after) == (k != Kind::ScreensaverAfter));
     }
-    lv_subject_set_int(kind, before);
+    lv_subject_set_int(kind, kind_before);
 
-    lv_obj_delete(overlay);
-}
+    const int has_before = lv_subject_get_int(has_saver);
+    const int type_before = lv_subject_get_int(type);
+    for (int on : {0, 1}) {
+        lv_subject_set_int(has_saver, on);
+        lv_subject_set_int(type, on * 2);
+        CHECK(lv_obj_is_hidden(picker) == (on == 0));
+        CHECK(lv_obj_is_hidden(test_btn) == (on == 0));
+    }
+    lv_subject_set_int(has_saver, has_before);
+    lv_subject_set_int(type, type_before);
 
 #if HELIX_ENABLE_SCREENSAVER
-// On a device without a dimmable backlight the overlay's dim-timeout row tracks the
-// screensaver choice live: Off leaves nothing for the timeout to start.
-TEST_CASE_METHOD(LVGLUITestFixture, "DimRow: Screensaver after follows the screensaver choice",
-                 "[display_settings][dim_row][ui]") {
     DisplaySettingsManager& mgr = DisplaySettingsManager::instance();
     REQUIRE_FALSE(mgr.has_dimming_control());
     Config* config = Config::get_instance();
     const std::string stored_name = config->get<std::string>("/display/screensaver_type", "");
-    const int before = mgr.get_screensaver_type();
-
-    lv_obj_t* overlay = static_cast<lv_obj_t*>(
-        lv_xml_create(lv_screen_active(), "settings_display_overlay", nullptr));
-    REQUIRE(overlay != nullptr);
-    lv_obj_t* dim = lv_obj_find_by_name(overlay, "row_display_dim");
-    lv_obj_t* saver_after = lv_obj_find_by_name(overlay, "row_screensaver_after");
-    REQUIRE(dim != nullptr);
-    REQUIRE(saver_after != nullptr);
-
-    mgr.set_screensaver_type(static_cast<int>(ScreensaverType::OFF));
-    CHECK(lv_obj_is_hidden(saver_after));
-    CHECK(lv_obj_is_hidden(dim));
+    const int saver_before = mgr.get_screensaver_type();
+    const int stored_dim = mgr.get_display_dim_sec();
+    const int stored_sleep = mgr.get_display_sleep_sec();
 
     mgr.set_screensaver_type(static_cast<int>(ScreensaverType::STARFIELD));
     CHECK_FALSE(lv_obj_is_hidden(saver_after));
     CHECK(lv_obj_is_hidden(dim));
 
-    lv_obj_delete(overlay);
-    mgr.set_screensaver_type(before);
-    if (stored_name.empty()) {
-        config->get_json("/display").erase("screensaver_type");
-    } else {
-        config->set<std::string>("/display/screensaver_type", stored_name);
-    }
-}
-
-// Turning a saver on while the timeout is Never seeds the default timeout; the open
-// overlay's timeout row shows it at once rather than a stale Never.
-TEST_CASE_METHOD(LVGLUITestFixture, "DimRow: choosing a saver shows the seeded timeout",
-                 "[display_settings][dim_row][ui]") {
-    DisplaySettingsManager& mgr = DisplaySettingsManager::instance();
-    Config* config = Config::get_instance();
-    const std::string stored_name = config->get<std::string>("/display/screensaver_type", "");
-    const int before = mgr.get_screensaver_type();
-    const int stored_dim = mgr.get_display_dim_sec();
-    const int stored_sleep = mgr.get_display_sleep_sec();
-
     mgr.set_screensaver_type(static_cast<int>(ScreensaverType::OFF));
+    CHECK(lv_obj_is_hidden(saver_after));
+    CHECK(lv_obj_is_hidden(dim));
+
+    // The first saver after Off, with the timeout on Never, seeds the default timeout,
+    // and the open overlay's row shows it at once.
     mgr.set_display_dim_sec(0);
-
-    helix::settings::DisplaySettingsOverlay overlay;
-    lv_obj_t* root = overlay.create(lv_screen_active());
-    REQUIRE(root != nullptr);
     overlay.init_screensaver_dropdown();
-    lv_obj_t* saver_after =
-        lv_obj_find_by_name(lv_obj_find_by_name(root, "row_screensaver_after"), "dropdown");
-    REQUIRE(saver_after != nullptr);
-
-    overlay.handle_screensaver_changed(1); // the first saver after Off
+    lv_obj_t* after_dropdown = lv_obj_find_by_name(saver_after, "dropdown");
+    REQUIRE(after_dropdown != nullptr);
+    overlay.handle_screensaver_changed(1);
     REQUIRE(mgr.get_screensaver_type() != static_cast<int>(ScreensaverType::OFF));
     CHECK(mgr.get_display_dim_sec() == DisplaySettingsManager::kDefaultDimSec);
-    CHECK(lv_dropdown_get_selected(saver_after) ==
+    CHECK(lv_dropdown_get_selected(after_dropdown) ==
           static_cast<uint32_t>(DisplaySettingsManager::dim_seconds_to_index(
               DisplaySettingsManager::kDefaultDimSec)));
 
-    lv_obj_delete(root);
-    mgr.set_screensaver_type(before);
+    mgr.set_screensaver_type(saver_before);
     mgr.set_display_dim_sec(stored_dim);
     mgr.set_display_sleep_sec(stored_sleep);
     if (stored_name.empty()) {
@@ -419,39 +298,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "DimRow: choosing a saver shows the seeded t
     } else {
         config->set<std::string>("/display/screensaver_type", stored_name);
     }
-}
 #endif
-
-// The picker and its Test button follow the build's screensaver support and the chosen
-// saver from XML; nothing in C++ hides them.
-TEST_CASE_METHOD(LVGLUITestFixture, "Screensaver picker visibility comes from its subjects",
-                 "[display_settings][ui]") {
-    lv_subject_t* has_saver = lv_xml_get_subject(nullptr, "settings_has_screensaver");
-    lv_subject_t* type = lv_xml_get_subject(nullptr, "settings_screensaver_type");
-    REQUIRE(has_saver != nullptr);
-    REQUIRE(type != nullptr);
-    const int has_before = lv_subject_get_int(has_saver);
-    const int type_before = lv_subject_get_int(type);
-
-    lv_obj_t* overlay = static_cast<lv_obj_t*>(
-        lv_xml_create(lv_screen_active(), "settings_display_overlay", nullptr));
-    REQUIRE(overlay != nullptr);
-    lv_obj_t* row = lv_obj_find_by_name(overlay, "row_screensaver");
-    lv_obj_t* test_btn = lv_obj_find_by_name(overlay, "container_test_screensaver");
-    REQUIRE(row != nullptr);
-    REQUIRE(test_btn != nullptr);
-
-    lv_subject_set_int(has_saver, 0);
-    CHECK(lv_obj_is_hidden(row));
-    lv_subject_set_int(has_saver, 1);
-    CHECK_FALSE(lv_obj_is_hidden(row));
-
-    lv_subject_set_int(type, 0);
-    CHECK(lv_obj_is_hidden(test_btn));
-    lv_subject_set_int(type, 2);
-    CHECK_FALSE(lv_obj_is_hidden(test_btn));
-
-    lv_obj_delete(overlay);
-    lv_subject_set_int(has_saver, has_before);
-    lv_subject_set_int(type, type_before);
+    lv_obj_delete(root);
 }

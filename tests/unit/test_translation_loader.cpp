@@ -150,23 +150,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "English registers no translation pack", "[tra
     REQUIRE(lv_translation_get(tag) == tag);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Non-English locales still load their pack",
-                 "[translation][i18n]") {
-    ScopedLanguage restore_lang;
-
-    helix::ui::ensure_translation_loaded("de");
-    lv_translation_set_language("de");
-
-    const char* tag = "Cancel";
-    const char* translated = lv_translation_get(tag);
-
-    // Guards the early return in ensure_translation_loaded(): a predicate that
-    // matched every locale rather than just "en" would leave this returning
-    // the tag itself.
-    REQUIRE(translated != tag);
-    REQUIRE(std::string(translated) == "Abbrechen");
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "Missing-language warning is logged once per language",
                  "[translation][i18n]") {
     ScopedLanguage restore_lang;

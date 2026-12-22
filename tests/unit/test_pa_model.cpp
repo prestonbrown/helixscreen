@@ -3,6 +3,8 @@
 
 #include "pa_model.h"
 
+#include <optional>
+
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
@@ -11,97 +13,123 @@ using helix::pa::PaModel;
 using helix::pa::read_pa_model;
 using nlohmann::json;
 
-TEST_CASE("pa_model: classic firmware reports one K and nothing to select", "[pa_model]") {
-    const PaModel m = read_pa_model({{"pressure_advance", 0.04}, {"smooth_time", 0.04}}, {});
-    CHECK(m.kind == ModelKind::Classic);
-    CHECK_FALSE(m.selectable());
-    CHECK_FALSE(m.nonlinear());
-    REQUIRE(m.primary_value());
-    CHECK(*m.primary_value() == Catch::Approx(0.04f));
-}
+TEST_CASE("pa_model: a status reads as its model, main value and parameters", "[pa_model]") {
+    struct Row {
+        const char* name;
+        json status;
+        ModelKind kind;
+        bool selectable, nonlinear;
+        std::optional<float> value;
+    };
+    const Row rows[] = {
+        {"classic firmware",
+         {{"pressure_advance", 0.04}, {"smooth_time", 0.04}},
+         ModelKind::Classic,
+         false,
+         false,
+         0.04f},
+        {"selectable, linear",
+         {{"pressure_advance_model", "linear"}, {"pressure_advance", 0.03}, {"time_offset", 0.0}},
+         ModelKind::Linear,
+         true,
+         false,
+         0.03f},
+        {"tanh",
+         {{"pressure_advance_model", "tanh"}, {"linear_advance", 0.017}},
+         ModelKind::Tanh,
+         true,
+         true,
+         0.017f},
+        {"recipr",
+         {{"pressure_advance_model", "recipr"}, {"linear_advance", 0.017}},
+         ModelKind::Recipr,
+         true,
+         true,
+         0.017f},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const PaModel m = read_pa_model(row.status, {});
+        CHECK(m.kind == row.kind);
+        CHECK(m.selectable() == row.selectable);
+        CHECK(m.nonlinear() == row.nonlinear);
+        REQUIRE(m.primary_value());
+        CHECK(*m.primary_value() == Catch::Approx(*row.value));
+    }
 
-TEST_CASE("pa_model: a selectable firmware on the linear model still reads as K", "[pa_model]") {
-    const PaModel m = read_pa_model(
-        {{"pressure_advance_model", "linear"}, {"pressure_advance", 0.03}, {"time_offset", 0.0}},
-        {});
-    CHECK(m.kind == ModelKind::Linear);
-    CHECK(m.selectable());
-    CHECK_FALSE(m.nonlinear());
-    REQUIRE(m.primary_value());
-    CHECK(*m.primary_value() == Catch::Approx(0.03f));
-}
-
-TEST_CASE("pa_model: a nonlinear model reads linear_advance as its primary value", "[pa_model]") {
-    const json status = {{"pressure_advance_model", GENERATE("tanh", "recipr")},
-                         {"linear_advance", 0.017},
-                         {"nonlinear_offset", 0.12},
-                         {"linearization_velocity", 1.0},
-                         {"time_offset", 0.0018}};
-    const PaModel m = read_pa_model(status, {});
-    CHECK(m.nonlinear());
-    CHECK(m.selectable());
-    REQUIRE(m.primary_value());
-    CHECK(*m.primary_value() == Catch::Approx(0.017f));
-    REQUIRE(m.nonlinear_offset);
+    const PaModel m = read_pa_model({{"pressure_advance_model", "tanh"},
+                                     {"linear_advance", 0.017},
+                                     {"nonlinear_offset", 0.12},
+                                     {"linearization_velocity", 1.0},
+                                     {"time_offset", 0.0018}},
+                                    {});
+    REQUIRE((m.nonlinear_offset && m.linearization_velocity && m.time_offset));
     CHECK(*m.nonlinear_offset == Catch::Approx(0.12f));
-    REQUIRE(m.linearization_velocity);
     CHECK(*m.linearization_velocity == Catch::Approx(1.0f));
-    REQUIRE(m.time_offset);
     CHECK(*m.time_offset == Catch::Approx(0.0018f));
 }
 
-TEST_CASE("pa_model: recipr and tanh are told apart", "[pa_model]") {
-    CHECK(read_pa_model({{"pressure_advance_model", "tanh"}}, {}).kind == ModelKind::Tanh);
-    CHECK(read_pa_model({{"pressure_advance_model", "recipr"}}, {}).kind == ModelKind::Recipr);
-}
-
-TEST_CASE("pa_model: a delta frame keeps what it does not mention", "[pa_model]") {
-    PaModel m = read_pa_model(
-        {{"pressure_advance_model", "tanh"}, {"linear_advance", 0.02}, {"nonlinear_offset", 0.1}},
-        {});
-    m = read_pa_model({{"linear_advance", 0.025}}, m);
-    CHECK(m.kind == ModelKind::Tanh);
-    REQUIRE(m.linear_advance);
-    CHECK(*m.linear_advance == Catch::Approx(0.025f));
-    REQUIRE(m.nonlinear_offset);
-    CHECK(*m.nonlinear_offset == Catch::Approx(0.1f));
-}
-
-TEST_CASE("pa_model: switching to nonlinear stops showing the old K", "[pa_model]") {
-    PaModel m =
-        read_pa_model({{"pressure_advance_model", "linear"}, {"pressure_advance", 0.04}}, {});
-    REQUIRE(m.primary_value());
-
-    // The frame that switches the model may not carry linear_advance yet: the
-    // readout must go unknown, never keep showing the linear K under the new name.
-    m = read_pa_model({{"pressure_advance_model", "tanh"}}, m);
-    CHECK(m.nonlinear());
-    CHECK_FALSE(m.primary_value());
-    CHECK_FALSE(m.k);
-}
-
-TEST_CASE("pa_model: switching back to linear drops the nonlinear parameters", "[pa_model]") {
-    PaModel m = read_pa_model({{"pressure_advance_model", "tanh"},
-                               {"linear_advance", 0.02},
-                               {"nonlinear_offset", 0.1},
-                               {"linearization_velocity", 1.0}},
-                              {});
-    m = read_pa_model({{"pressure_advance_model", "linear"}, {"pressure_advance", 0.035}}, m);
-    CHECK(m.kind == ModelKind::Linear);
-    CHECK_FALSE(m.linear_advance);
-    CHECK_FALSE(m.nonlinear_offset);
-    CHECK_FALSE(m.linearization_velocity);
-    REQUIRE(m.primary_value());
-    CHECK(*m.primary_value() == Catch::Approx(0.035f));
-}
-
-TEST_CASE("pa_model: an unknown model name leaves the model as it was", "[pa_model]") {
-    PaModel m =
-        read_pa_model({{"pressure_advance_model", "linear"}, {"pressure_advance", 0.04}}, {});
-    m = read_pa_model({{"pressure_advance_model", "quadratic"}}, m);
-    CHECK(m.kind == ModelKind::Linear);
-    REQUIRE(m.primary_value());
-    CHECK(*m.primary_value() == Catch::Approx(0.04f));
+TEST_CASE("pa_model: a later frame changes only what it names", "[pa_model]") {
+    const json tanh = {{"pressure_advance_model", "tanh"},
+                       {"linear_advance", 0.02},
+                       {"nonlinear_offset", 0.1},
+                       {"linearization_velocity", 1.0}};
+    const json linear = {{"pressure_advance_model", "linear"}, {"pressure_advance", 0.04}};
+    struct Row {
+        const char* name;
+        json first, second;
+        ModelKind kind;
+        std::optional<float> k, linear_advance, offset;
+    };
+    const Row rows[] = {
+        {"a delta keeps the rest",
+         tanh,
+         {{"linear_advance", 0.025}},
+         ModelKind::Tanh,
+         std::nullopt,
+         0.025f,
+         0.1f},
+        // The switching frame may carry no linear_advance: unknown, never the old K.
+        {"linear to nonlinear",
+         linear,
+         {{"pressure_advance_model", "tanh"}},
+         ModelKind::Tanh,
+         std::nullopt,
+         std::nullopt,
+         std::nullopt},
+        {"nonlinear to linear",
+         tanh,
+         {{"pressure_advance_model", "linear"}, {"pressure_advance", 0.035}},
+         ModelKind::Linear,
+         0.035f,
+         std::nullopt,
+         std::nullopt},
+        {"an unknown model name",
+         linear,
+         {{"pressure_advance_model", "quadratic"}},
+         ModelKind::Linear,
+         0.04f,
+         std::nullopt,
+         std::nullopt},
+    };
+    auto same = [](const auto& got, const std::optional<float>& want) {
+        CHECK(got.has_value() == want.has_value());
+        if (got && want) {
+            CHECK(*got == Catch::Approx(*want));
+        }
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const PaModel m = read_pa_model(row.second, read_pa_model(row.first, {}));
+        CHECK(m.kind == row.kind);
+        same(m.k, row.k);
+        same(m.linear_advance, row.linear_advance);
+        same(m.nonlinear_offset, row.offset);
+        same(m.primary_value(), m.nonlinear() ? row.linear_advance : row.k);
+        if (!m.nonlinear()) {
+            CHECK_FALSE(m.linearization_velocity);
+        }
+    }
 }
 
 TEST_CASE("pa_model: switching models at runtime names every parameter", "[pa_model]") {

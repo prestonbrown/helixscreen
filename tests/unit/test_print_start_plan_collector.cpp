@@ -62,42 +62,28 @@ PrintStartAnalysis plan_declaring_analysis() {
 
 } // namespace
 
-TEST_CASE_METHOD(PlanFixture, "A plan line reprices the countdown and is not a phase",
+TEST_CASE_METHOD(PlanFixture, "A plan line reprices the countdown and checklist, not the phase",
                  "[print][collector][plan]") {
     ManualClock clock(helix::sim::SimSpeed::of(1.0));
+    send_gcode_response("HELIX:PLAN SOAKING=6000"); // no pre-print: dropped
     begin();
     tick_eta();
     const int before = remaining();
     REQUIRE(before > 0);
     REQUIRE(before < 6000);
 
-    send_gcode_response("echo: HELIX:PLAN SOAKING=6000 BED_MESH=90 QGL=40 HOMING=30");
-    CHECK(get_current_phase() == PrintStartPhase::INITIALIZING);
-
-    tick_eta();
-    CHECK(remaining() >= 6000); // above the anchor the earlier estimate left
-}
-
-TEST_CASE_METHOD(PlanFixture, "A plan line with nothing valid changes nothing",
-                 "[print][collector][plan]") {
-    ManualClock clock(helix::sim::SimSpeed::of(1.0));
-    begin();
-    tick_eta();
-    const int before = remaining();
-
-    send_gcode_response("HELIX:PLAN SOAKING=abc FOO=5");
-    CHECK(get_current_phase() == PrintStartPhase::INITIALIZING);
+    send_gcode_response("HELIX:PLAN SOAKING=abc FOO=5"); // nothing valid
     tick_eta();
     CHECK(remaining() == before);
-}
 
-TEST_CASE_METHOD(PlanFixture, "A plan outside a pre-print leaves the next one alone",
-                 "[print][collector][plan]") {
-    ManualClock clock(helix::sim::SimSpeed::of(1.0));
-    send_gcode_response("HELIX:PLAN SOAKING=6000");
-    begin();
+    send_gcode_response("echo: HELIX:PLAN SOAKING=6000 BED_MESH=90 QGL=40 HOMING=30");
+    CHECK(get_current_phase() == PrintStartPhase::INITIALIZING);
     tick_eta();
-    CHECK(remaining() < 6000);
+    CHECK(remaining() >= 6000); // above the anchor the earlier estimate left
+    const auto input = collector().checklist_input();
+    CHECK(input.predicted_seconds.at(kSoak) == 6000);
+    CHECK(std::find(input.expected_order.begin(), input.expected_order.end(),
+                    PrintStartPhase::SOAKING) != input.expected_order.end());
 }
 
 TEST_CASE_METHOD(PlanFixture, "A plan for the phase under way counts from now",
@@ -192,16 +178,6 @@ TEST_CASE_METHOD(PlanFixture, "A phase past its declared length says so",
     CHECK(time_left().find("Running over") != std::string::npos);
 }
 
-TEST_CASE_METHOD(PlanFixture, "The checklist uses declared seconds", "[print][collector][plan]") {
-    ManualClock clock(helix::sim::SimSpeed::of(1.0));
-    begin();
-    send_gcode_response("HELIX:PLAN SOAKING=600");
-    const auto input = collector().checklist_input();
-    CHECK(input.predicted_seconds.at(kSoak) == 600);
-    CHECK(std::find(input.expected_order.begin(), input.expected_order.end(),
-                    PrintStartPhase::SOAKING) != input.expected_order.end());
-}
-
 TEST_CASE_METHOD(PlanFixture, "A finished run records its plan", "[print][collector][plan]") {
     ManualClock clock(helix::sim::SimSpeed::of(1.0));
     begin();
@@ -233,30 +209,31 @@ TEST_CASE_METHOD(PlanFixture, "A plan stored on the printer survives a screen re
                                json{{"plan", "SOAKING=6000 BED_MESH=90"}});
     helix::PrinterDiscovery discovery;
     discovery.parse_objects(json::array({"gcode_macro _HELIX_PLAN"}));
-
-    SECTION("restored when the app rejoins a start under way") {
-        client().set_object_status("print_stats", json{{"total_duration", 120.0}});
+    const auto rejoin = [&](std::optional<double> print_age_s) {
+        if (print_age_s) {
+            client().set_object_status("print_stats", json{{"total_duration", *print_age_s}});
+        }
         state().set_hardware(discovery);
         begin();
+    };
+
+    SECTION("restored when the app rejoins a start under way") {
+        rejoin(120.0);
         tick_eta();
         CHECK(remaining() >= 6000);
     }
     SECTION("left behind by an aborted start, a fresh print ignores it") {
-        client().set_object_status("print_stats", json{{"total_duration", 3.0}});
-        state().set_hardware(discovery);
-        begin();
+        rejoin(3.0);
         tick_eta();
         CHECK(remaining() < 6000);
     }
     SECTION("not restored when the printer cannot say how old the print is") {
-        state().set_hardware(discovery);
-        begin();
+        rejoin(std::nullopt);
         tick_eta();
         CHECK(remaining() < 6000);
     }
     SECTION("a live line replaces the stored copy") {
-        state().set_hardware(discovery);
-        begin();
+        rejoin(std::nullopt);
         send_gcode_response("HELIX:PLAN BED_MESH=10");
         tick_eta();
         CHECK(remaining() < 6000);

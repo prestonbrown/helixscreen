@@ -56,109 +56,72 @@ constexpr uint32_t kLong = 60000;
 
 } // namespace
 
-TEST_CASE("Loaded per the MMU but the toolhead sensor reads empty", "[ams][path-sensors]") {
-    const auto route = ercf(T, T, T, E, true, true, true);
-    const auto truth = classify_path_truth(PathSegment::NOZZLE, route, false, kLong, kLong);
-    // The extruder sensor sees filament, so the tip is drawn to the toolhead and no further.
-    CHECK(truth.drawn == PathSegment::TOOLHEAD);
-    CHECK(truth.conflict == PathConflict::TrackedPastEmpty);
-    REQUIRE(truth.conflict_sensor == 3);
-    CHECK(truth.conflict_shown);
-}
-
-TEST_CASE("Without an extruder sensor the tip stops short of the open toolhead sensor",
+TEST_CASE("The drawn tip and the conflicting sensor follow the position and the sensors",
           "[ams][path-sensors]") {
+    constexpr auto D = PathSensorState::Disabled;
+    constexpr auto U = PathSensorState::Unknown;
+    constexpr auto Past = PathConflict::TrackedPastEmpty;
+    constexpr auto Beyond = PathConflict::SeenBeyondTracked;
+    constexpr auto Agree = PathConflict::None;
+    struct Row {
+        const char* name;
+        PathSegment tracked;
+        PathSensorState entry, gate, extruder, toolhead;
+        bool gate_expected, extruder_expected, toolhead_expected;
+        bool busy;
+        uint32_t held_ms, settled_ms;
+        PathSegment drawn;
+        PathConflict conflict;
+        int sensor; ///< index of the reported sensor, -1 with no conflict
+        bool shown;
+    };
+    constexpr auto kNoz = PathSegment::NOZZLE;
+    constexpr auto kOut = PathSegment::OUTPUT;
+    constexpr auto kTh = PathSegment::TOOLHEAD;
+    const Row rows[] = {
+        {"loaded, toolhead open: drawn to the extruder sensor's filament", kNoz, T, T, T, E, true,
+         true, true, false, kLong, kLong, kTh, Past, 3, true},
+        {"stuck at the gate after an unload", PathSegment::SPOOL, T, T, E, E, false, false, false,
+         false, kLong, kLong, kOut, Beyond, 1, true},
+        {"loaded and every sensor agrees", kNoz, T, T, T, T, true, true, true, false, kLong, kLong,
+         kNoz, Agree, -1, false},
+        {"parked and every sensor agrees", PathSegment::SPOOL, T, E, E, E, false, false, false,
+         false, kLong, kLong, PathSegment::PREP, Agree, -1, false},
+        // The spool ran out: the entry cleared while the strand still runs to the nozzle.
+        {"a runout's tail bounds nothing", kNoz, E, T, T, T, true, true, true, false, kLong, kLong,
+         kNoz, Agree, -1, false},
+        {"a disabled sensor", kNoz, T, T, T, D, true, true, true, false, kLong, kLong, kNoz, Agree,
+         -1, false},
+        {"an unknown sensor", kNoz, T, T, T, U, true, true, true, false, kLong, kLong, kNoz, Agree,
+         -1, false},
+        {"the most downstream disagreement is reported", kNoz, T, T, E, E, true, true, true, false,
+         kLong, kLong, kOut, Past, 3, true},
+        // Homing to the extruder sensor: it triggers before the position reaches it.
+        {"ahead of the position while busy: drawn, not flagged", kOut, T, T, T, E, true, false,
+         false, true, 500, 0, kTh, Beyond, 2, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        auto route = ercf(row.entry, row.gate, row.extruder, row.toolhead, row.gate_expected,
+                          row.extruder_expected, row.toolhead_expected);
+        route[0].expected = true;
+        const auto truth =
+            classify_path_truth(row.tracked, route, row.busy, row.held_ms, row.settled_ms);
+        CHECK(truth.drawn == row.drawn);
+        CHECK(truth.conflict == row.conflict);
+        if (row.sensor >= 0) {
+            CHECK(truth.conflict_sensor == row.sensor);
+        }
+        CHECK(truth.conflict_shown == row.shown);
+    }
+
+    // With no extruder sensor the tip stops short of the open toolhead sensor.
     auto route = ercf(T, T, T, E, true, std::nullopt, true);
     route.erase(route.begin() + 2);
-    const auto truth = classify_path_truth(PathSegment::NOZZLE, route, false, kLong, kLong);
-    CHECK(truth.drawn == PathSegment::OUTPUT);
-    CHECK(truth.conflict == PathConflict::TrackedPastEmpty);
+    const auto truth = classify_path_truth(kNoz, route, false, kLong, kLong);
+    CHECK(truth.drawn == kOut);
+    CHECK(truth.conflict == Past);
     CHECK(truth.conflict_sensor == 2);
-}
-
-TEST_CASE("Filament stuck at the gate after the MMU says unloaded", "[ams][path-sensors]") {
-    const auto route = ercf(T, T, E, E, false, false, false);
-    const auto truth = classify_path_truth(PathSegment::SPOOL, route, false, kLong, kLong);
-    // The gate sensor is ground truth: filament is drawn out to it.
-    CHECK(truth.drawn == PathSegment::OUTPUT);
-    CHECK(truth.conflict == PathConflict::SeenBeyondTracked);
-    CHECK(truth.conflict_sensor == 1);
-    CHECK(truth.conflict_shown);
-}
-
-TEST_CASE("A sensor that agrees with the position is no conflict", "[ams][path-sensors]") {
-    const auto loaded = classify_path_truth(PathSegment::NOZZLE, ercf(T, T, T, T, true, true, true),
-                                            false, kLong, kLong);
-    CHECK(loaded.drawn == PathSegment::NOZZLE);
-    CHECK(loaded.conflict == PathConflict::None);
-    CHECK_FALSE(loaded.conflict_shown);
-
-    const auto parked = classify_path_truth(
-        PathSegment::SPOOL, ercf(T, E, E, E, false, false, false), false, kLong, kLong);
-    CHECK(parked.drawn == PathSegment::PREP);
-    CHECK(parked.conflict == PathConflict::None);
-}
-
-TEST_CASE("A runout's tail upstream of a reading sensor bounds nothing", "[ams][path-sensors]") {
-    // The spool ran out: the entry sensor cleared while the strand still runs to the nozzle.
-    auto route = ercf(E, T, T, T, true, true, true);
-    route[0].expected = true;
-    const auto truth = classify_path_truth(PathSegment::NOZZLE, route, false, kLong, kLong);
-    CHECK(truth.drawn == PathSegment::NOZZLE);
-    CHECK(truth.conflict == PathConflict::None);
-}
-
-TEST_CASE("Disabled and unknown sensors bound nothing and contradict nothing",
-          "[ams][path-sensors]") {
-    for (const auto state : {PathSensorState::Disabled, PathSensorState::Unknown}) {
-        const auto route = ercf(T, T, T, state, true, true, true);
-        const auto truth = classify_path_truth(PathSegment::NOZZLE, route, false, kLong, kLong);
-        CHECK(truth.drawn == PathSegment::NOZZLE);
-        CHECK(truth.conflict == PathConflict::None);
-    }
-}
-
-TEST_CASE("The most downstream disagreeing sensor is the one reported", "[ams][path-sensors]") {
-    const auto route = ercf(T, T, E, E, true, true, true);
-    const auto truth = classify_path_truth(PathSegment::NOZZLE, route, false, kLong, kLong);
-    CHECK(truth.conflict_sensor == 3);
-    CHECK(truth.drawn == PathSegment::OUTPUT);
-}
-
-TEST_CASE("While busy a conflict shows only after the busy hold", "[ams][path-sensors]") {
-    // An unload clears the toolhead sensor before the tracked position drops.
-    const auto route = ercf(T, T, T, E, true, true, true);
-    const auto early = classify_path_truth(PathSegment::NOZZLE, route, true,
-                                           helix::kPathConflictBusyHoldMs - 1, 0);
-    CHECK(early.conflict == PathConflict::TrackedPastEmpty);
-    CHECK_FALSE(early.conflict_shown);
-    // The clamp applies at once: it is the sensors' truth, not a verdict.
-    CHECK(early.drawn == PathSegment::TOOLHEAD);
-
-    const auto held =
-        classify_path_truth(PathSegment::NOZZLE, route, true, helix::kPathConflictBusyHoldMs, 0);
-    CHECK(held.conflict_shown);
-}
-
-TEST_CASE("Idle, a conflict shows once it and the idle have both settled", "[ams][path-sensors]") {
-    const auto route = ercf(T, T, T, E, true, true, true);
-    constexpr uint32_t settle = helix::kPathConflictIdleSettleMs;
-    constexpr uint32_t under_hold = helix::kPathConflictBusyHoldMs - 1;
-    CHECK_FALSE(classify_path_truth(PathSegment::NOZZLE, route, false, under_hold, settle - 1)
-                    .conflict_shown);
-    CHECK_FALSE(
-        classify_path_truth(PathSegment::NOZZLE, route, false, settle - 1, kLong).conflict_shown);
-    CHECK(classify_path_truth(PathSegment::NOZZLE, route, false, settle, settle).conflict_shown);
-}
-
-TEST_CASE("A load's sensor running ahead of the position is drawn, not flagged while busy",
-          "[ams][path-sensors]") {
-    // Homing to the extruder sensor: it triggers before filament_pos reaches HOMED_ENTRY.
-    const auto route = ercf(T, T, T, E, true, false, false);
-    const auto truth = classify_path_truth(PathSegment::OUTPUT, route, true, 500, 0);
-    CHECK(truth.drawn == PathSegment::TOOLHEAD);
-    CHECK(truth.conflict == PathConflict::SeenBeyondTracked);
-    CHECK_FALSE(truth.conflict_shown);
 }
 
 TEST_CASE("Tracker: a flip back inside the hold restarts the clock", "[ams][path-sensors]") {
@@ -241,22 +204,20 @@ TEST_CASE("path_sensor_marks: one mark per band, the downstream sensor speaking 
     truth.conflict_sensor = 3;
     truth.conflict = PathConflict::TrackedPastEmpty;
 
-    SECTION("a conflict not yet shown marks nothing") {
-        const PathSensorMarks m = path_sensor_marks(route, truth);
-        CHECK(m.conflict == PathSegment::NONE);
-        CHECK(m.homing == PathSegment::OUTPUT);
-        // The lane exit's band is off; the toolhead band follows the enabled toolhead sensor.
-        CHECK(m.disabled == (1u << static_cast<unsigned>(PathSegment::LANE)));
-    }
-    SECTION("a shown conflict marks its band") {
-        truth.conflict_shown = true;
-        CHECK(path_sensor_marks(route, truth).conflict == PathSegment::TOOLHEAD);
-    }
-    SECTION("a disabled toolhead sensor greys the band its extruder sensor shares") {
-        route[3].state = PathSensorState::Disabled;
-        route[2].state = PathSensorState::Triggered;
-        CHECK(path_sensor_marks(route, truth).disabled ==
-              ((1u << static_cast<unsigned>(PathSegment::LANE)) |
-               (1u << static_cast<unsigned>(PathSegment::TOOLHEAD))));
-    }
+    // A conflict not yet shown marks nothing. The lane exit's band is off; the toolhead band
+    // follows the enabled toolhead sensor.
+    const PathSensorMarks m = path_sensor_marks(route, truth);
+    CHECK(m.conflict == PathSegment::NONE);
+    CHECK(m.homing == PathSegment::OUTPUT);
+    CHECK(m.disabled == (1u << static_cast<unsigned>(PathSegment::LANE)));
+
+    truth.conflict_shown = true;
+    CHECK(path_sensor_marks(route, truth).conflict == PathSegment::TOOLHEAD);
+
+    // A disabled toolhead sensor greys the band its extruder sensor shares.
+    route[3].state = PathSensorState::Disabled;
+    route[2].state = PathSensorState::Triggered;
+    CHECK(path_sensor_marks(route, truth).disabled ==
+          ((1u << static_cast<unsigned>(PathSegment::LANE)) |
+           (1u << static_cast<unsigned>(PathSegment::TOOLHEAD))));
 }

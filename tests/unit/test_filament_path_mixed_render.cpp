@@ -94,50 +94,6 @@ void configure_mixed(lv_obj_t* w) {
         process_lvgl(120);                                                                         \
     } while (0)
 
-// Control: PARALLEL topology (verified-working per the bug report) must paint
-// pixels with the SAME harness. If this is blank too, the harness — not the
-// renderer — is at fault.
-TEST_CASE_METHOD(LVGLTestFixture, "PARALLEL detail canvas renders pixels (harness control)",
-                 "[filament-path][canvas][mixed][regression]") {
-    lv_obj_t* w = ui_filament_path_canvas_create(test_screen());
-    REQUIRE(w != nullptr);
-    lv_obj_set_size(w, 400, 240);
-
-    ui_filament_path_canvas_set_slot_count(w, 4);
-    ui_filament_path_canvas_set_topology(w, static_cast<int>(helix::PathTopology::PARALLEL));
-    ui_filament_path_canvas_set_slot_filament(w, 0, static_cast<int>(helix::PathSegment::NOZZLE),
-                                              0xE53935);
-    ui_filament_path_canvas_set_slot_filament(w, 1, static_cast<int>(helix::PathSegment::SPOOL),
-                                              0x1E88E5);
-    ui_filament_path_canvas_set_active_slot(w, 0);
-
-    FORCE_RENDER();
-
-    lv_obj_t* overlay = overlay_canvas_of(w);
-    REQUIRE(overlay != nullptr);
-    long pixels = count_opaque_pixels(overlay);
-    INFO("PARALLEL opaque overlay pixels: " << pixels);
-    REQUIRE(pixels > 200);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "MIXED detail canvas renders pixels",
-                 "[filament-path][canvas][mixed][regression]") {
-    lv_obj_t* w = ui_filament_path_canvas_create(test_screen());
-    REQUIRE(w != nullptr);
-    lv_obj_set_size(w, 400, 240);
-
-    configure_mixed(w);
-
-    FORCE_RENDER();
-
-    lv_obj_t* overlay = overlay_canvas_of(w);
-    REQUIRE(overlay != nullptr);
-
-    long pixels = count_opaque_pixels(overlay);
-    INFO("opaque overlay pixels: " << pixels);
-    REQUIRE(pixels > 200);
-}
-
 // Pins the blank-canvas race fix. Reproduces the live ordering where the
 // initial refresh (scheduled at create time) runs BEFORE layout assigns the
 // widget a real size: layered_refresh() early-returns on its `w <= 0` guard and

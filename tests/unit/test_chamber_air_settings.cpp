@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_chamber_air_settings.cpp
- * @brief Stored chamber air mode targets: clamping, the per-printer round trip,
- *        and the subjects the settings sliders bind.
- */
-
 #include "../helix_test_fixture.h"
 #include "chamber_air_settings.h"
 #include "chamber_air_state.h"
@@ -57,16 +51,13 @@ TEST_CASE("chamber air settings: targets are clamped to what the row offers",
           Catch::Approx(air::ModeTargets{}.target_c));
 }
 
-TEST_CASE_METHOD(Fixture, "chamber air settings: nothing stored reads the firmware defaults",
+TEST_CASE_METHOD(Fixture, "chamber air settings: defaults, then stored targets round-trip clamped",
                  "[chamber_air][settings]") {
-    const air::ModeTargets t = air::load_targets();
-    CHECK(t.target_c == Catch::Approx(42.0));
-    CHECK(t.exhaust_pct == 60);
-    CHECK(t.recirculate_pct == 60);
-}
+    const air::ModeTargets unset = air::load_targets();
+    CHECK(unset.target_c == Catch::Approx(42.0));
+    CHECK(unset.exhaust_pct == 60);
+    CHECK(unset.recirculate_pct == 60);
 
-TEST_CASE_METHOD(Fixture, "chamber air settings: stored targets round-trip, clamped",
-                 "[chamber_air][settings]") {
     air::save_targets({36.0, 80, 999});
     const air::ModeTargets t = air::load_targets();
     CHECK(t.target_c == Catch::Approx(36.0));
@@ -77,7 +68,7 @@ TEST_CASE_METHOD(Fixture, "chamber air settings: stored targets round-trip, clam
     CHECK(air::load_targets().exhaust_pct == air::kMinTargetPct);
 }
 
-TEST_CASE_METHOD(Fixture, "chamber air settings: the sliders' subjects load and store the targets",
+TEST_CASE_METHOD(Fixture, "chamber air settings: the sliders' subjects load the stored targets",
                  "[chamber_air][settings]") {
     air::save_targets({38.0, 70, 40});
     ChamberAirState state;

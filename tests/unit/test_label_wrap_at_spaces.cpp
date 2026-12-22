@@ -12,6 +12,8 @@
 #include "../test_fixtures.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
 
+#include <vector>
+
 #include "../catch_amalgamated.hpp"
 
 namespace {
@@ -43,102 +45,78 @@ lv_obj_t* make_label(lv_obj_t* parent, const char* text, const char* fit) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "A wrapping label keeps a decimal number and an identifier whole",
+TEST_CASE_METHOD(LVGLTestFixture, "A wrapping label starts its lines where its rule allows",
                  "[label][wrap_at_spaces]") {
-    // Byte offsets: '3' of "3.00", the '0' after its '.', '[' and the 'v' after the '_'.
-    constexpr const char* kText = "after 3.00 mm [save_variables]";
-    constexpr uint32_t kThree = 6;
-    constexpr uint32_t kDecimals = 8;
-    constexpr uint32_t kOpenBracket = 14;
-    constexpr uint32_t kVariables = 20;
-    const lv_font_t* font =
-        lv_obj_get_style_text_font(lv_label_create(test_screen()), LV_PART_MAIN);
-    const int32_t line_h = lv_font_get_line_height(font);
-
-    SECTION("a number does not break at its decimal point") {
-        lv_obj_t* label = make_label(test_screen(), kText, "after 3.");
-        REQUIRE(text_width(font, "after 3.0") > lv_obj_get_content_width(label));
-
-        CHECK(letter_pos(label, kThree).x == 0);
-        CHECK(letter_pos(label, kThree).y == line_h);
-        CHECK(letter_pos(label, kDecimals).y == line_h);
-    }
-
-    SECTION("an identifier does not break at its underscore") {
-        lv_obj_t* label = make_label(test_screen(), kText, "after 3.00 mm [save_");
-        REQUIRE(text_width(font, "after 3.00 mm [save_v") > lv_obj_get_content_width(label));
-
-        CHECK(letter_pos(label, kOpenBracket).x == 0);
-        CHECK(letter_pos(label, kOpenBracket).y == line_h);
-        CHECK(letter_pos(label, kVariables).y == line_h);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A label wrapping at spaces keeps a hyphenated word on one line",
-                 "[label][wrap_at_spaces]") {
-    constexpr const char* kText = "Turn on auto-home first";
-    // Byte offsets: 'a' of "auto-home", 'h' right after the '-', 'f' of "first".
-    constexpr uint32_t kAuto = 8;
-    constexpr uint32_t kHome = 13;
-    constexpr uint32_t kFirst = 18;
-    lv_obj_t* label = make_label(test_screen(), kText, "Turn on auto-");
+    struct Probe {
+        uint32_t byte; ///< offset into the text
+        int line;
+        bool starts_line;
+    };
+    struct Row {
+        const char* name;
+        const char* text;
+        const char* fit;  ///< the label is as wide as this prefix, which ends mid-word
+        const char* over; ///< a longer prefix that must not fit
+        bool at_spaces;
+        int lines; ///< 0: height not asserted
+        std::vector<Probe> probes;
+    };
+    constexpr const char* kCode = "after 3.00 mm [save_variables]";
+    constexpr const char* kHyphen = "Turn on auto-home first";
+    // Byte offsets in kCode: 6 '3' of "3.00", 8 the '0' after its '.', 14 '[', 20 'v' after '_'.
+    // In kHyphen: 8 'a' of "auto-home", 13 'h' after the '-', 18 'f' of "first".
+    const Row row = GENERATE_COPY(values<Row>({
+        {"a number keeps its decimal point",
+         kCode,
+         "after 3.",
+         "after 3.0",
+         false,
+         0,
+         {{6, 1, true}, {8, 1, false}}},
+        {"an identifier keeps its underscore",
+         kCode,
+         "after 3.00 mm [save_",
+         "after 3.00 mm [save_v",
+         false,
+         0,
+         {{14, 1, true}, {20, 1, false}}},
+        {"stock wrapping breaks after a hyphen",
+         kHyphen,
+         "Turn on auto-",
+         "Turn on auto-h",
+         false,
+         2,
+         {{8, 0, false}, {13, 1, true}, {18, 1, false}}},
+        {"at spaces, the hyphenated word moves down whole",
+         kHyphen,
+         "Turn on auto-",
+         "Turn on auto-h",
+         true,
+         3,
+         {{8, 1, true}, {13, 1, false}, {18, 2, true}}},
+        {"at spaces, a word wider than the label still breaks",
+         "[save_variables]",
+         "[save_var",
+         "[save_vari",
+         true,
+         2,
+         {{9, 1, true}}},
+    }));
+    INFO(row.name);
+    lv_obj_t* label = make_label(test_screen(), row.text, row.fit);
     const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
     const int32_t line_h = lv_font_get_line_height(font);
-    const int32_t w = lv_obj_get_content_width(label);
-
-    // The width sits where the two rules disagree.
-    REQUIRE(text_width(font, "Turn on auto-h") > w);
-    REQUIRE(text_width(font, "auto-home") <= w);
-    REQUIRE(text_width(font, "auto-home first") > w);
-    REQUIRE(text_width(font, "home first") <= w);
-
-    SECTION("stock wrapping breaks after the hyphen") {
-        CHECK(lv_obj_get_height(label) == 2 * line_h);
-        CHECK(letter_pos(label, kAuto).y == 0);
-        CHECK(letter_pos(label, kHome).x == 0);
-        CHECK(letter_pos(label, kHome).y == line_h);
-        CHECK(letter_pos(label, kFirst).y == line_h);
-    }
-
-    SECTION("wrapping at spaces moves the whole word down") {
-        lv_label_set_wrap_at_spaces(label, true);
-        lv_obj_update_layout(label);
-
-        CHECK(lv_obj_get_height(label) == 3 * line_h);
-        CHECK(letter_pos(label, kAuto).x == 0);
-        CHECK(letter_pos(label, kAuto).y == line_h);
-        CHECK(letter_pos(label, kHome).y == line_h);
-        CHECK(letter_pos(label, kFirst).x == 0);
-        CHECK(letter_pos(label, kFirst).y == 2 * line_h);
-    }
-
-    SECTION("turning it back off restores the stock layout") {
-        lv_label_set_wrap_at_spaces(label, true);
-        lv_obj_update_layout(label);
-        lv_label_set_wrap_at_spaces(label, false);
-        lv_obj_update_layout(label);
-
-        CHECK(lv_obj_get_height(label) == 2 * line_h);
-        CHECK(letter_pos(label, kHome).x == 0);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A word wider than a space-wrapping label still breaks",
-                 "[label][wrap_at_spaces]") {
-    lv_obj_t* label = lv_label_create(test_screen());
-    lv_obj_set_style_pad_all(label, 0, LV_PART_MAIN);
-    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
-    const int32_t line_h = lv_font_get_line_height(font);
-    lv_obj_set_width(label, text_width(font, "[save_var"));
-    lv_obj_set_height(label, LV_SIZE_CONTENT);
-    lv_label_set_wrap_at_spaces(label, true);
-    lv_label_set_text(label, "[save_variables]");
+    lv_label_set_wrap_at_spaces(label, row.at_spaces);
     lv_obj_update_layout(label);
+    REQUIRE(text_width(font, row.over) > lv_obj_get_content_width(label));
 
-    REQUIRE(text_width(font, "[save_vari") > lv_obj_get_content_width(label));
-    CHECK(lv_obj_get_height(label) == 2 * line_h);
-    CHECK(letter_pos(label, 9).x == 0); // 'i': the first letter that did not fit
-    CHECK(letter_pos(label, 9).y == line_h);
+    if (row.lines)
+        CHECK(lv_obj_get_height(label) == row.lines * line_h);
+    for (const Probe& probe : row.probes) {
+        CAPTURE(probe.byte);
+        CHECK(letter_pos(label, probe.byte).y == probe.line * line_h);
+        CHECK((letter_pos(label, probe.byte).x == 0) == probe.starts_line);
+    }
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "wrap_at_spaces in XML sets the label's wrap rule",

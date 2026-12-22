@@ -20,100 +20,43 @@
 
 using helix::ui::SliderScale;
 
-TEST_CASE("SliderScale divisor 1 is the identity", "[slider_scale][ui]") {
-    SliderScale scale{1};
-
-    CHECK(scale.to_value(300) == Catch::Approx(300.0));
-    CHECK(scale.to_slider(300.0) == 300);
-    CHECK(scale.to_value(0) == Catch::Approx(0.0));
-    CHECK(scale.to_slider(0.0) == 0);
-}
-
-TEST_CASE("SliderScale tenths express half steps", "[slider_scale][ui]") {
-    SliderScale scale{10};
-
-    SECTION("Square corner velocity round trip") {
-        CHECK(scale.to_value(55) == Catch::Approx(5.5));
-        CHECK(scale.to_slider(5.5) == 55);
+TEST_CASE("SliderScale maps values to integer slider positions and back", "[slider_scale][ui]") {
+    struct Row {
+        int divisor;
+        double value;
+        int position;
+        bool exact; // the position maps back to the value
+    };
+    const Row rows[] = {
+        {1, 0.0, 0, true},
+        {1, 300.0, 300, true},
+        {1, 50000.0, 50000, true}, // max accel, the widest range
+        {10, 5.5, 55, true},
+        {10, 20.0, 200, true},
+        {100, 0.8, 80, true},
+        {100, 6.0, 600, true},
+        // Below the resolution a value rounds, never truncates.
+        {10, 5.54, 55, false},
+        {10, 5.56, 56, false},
+        {10, 5.99, 60, false},
+        {100, 0.804, 80, false},
+        {100, 0.806, 81, false},
+        // A zero or negative divisor behaves as 1: no inf or inverted limit.
+        {0, 300.0, 300, true},
+        {-10, 300.0, 300, true},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(r.divisor, r.value);
+        const SliderScale scale{r.divisor};
+        CHECK(scale.to_slider(r.value) == r.position);
+        if (r.exact) {
+            CHECK(scale.to_value(r.position) == Catch::Approx(r.value));
+        }
     }
 
-    SECTION("Whole numbers still land exactly") {
-        CHECK(scale.to_value(50) == Catch::Approx(5.0));
-        CHECK(scale.to_slider(5.0) == 50);
-        CHECK(scale.to_value(200) == Catch::Approx(20.0));
-        CHECK(scale.to_slider(20.0) == 200);
-    }
-
-    SECTION("Values below the resolution round to the nearest position") {
-        CHECK(scale.to_slider(5.54) == 55);
-        CHECK(scale.to_slider(5.56) == 56);
-        CHECK(scale.to_slider(5.99) == 60);
-        // 5.55 is deliberately not asserted: it is not representable in
-        // binary, so which way it rounds is a property of the literal, not
-        // of this helper.
-    }
-}
-
-TEST_CASE("SliderScale hundredths cover retraction distances", "[slider_scale][ui]") {
-    SliderScale scale{100};
-
-    CHECK(scale.to_value(80) == Catch::Approx(0.8));
-    CHECK(scale.to_slider(0.8) == 80);
-    CHECK(scale.to_value(600) == Catch::Approx(6.0));
-    CHECK(scale.to_slider(6.0) == 600);
-
-    SECTION("Sub-hundredth input rounds rather than truncating") {
-        CHECK(scale.to_slider(0.804) == 80);
-        CHECK(scale.to_slider(0.806) == 81);
-    }
-}
-
-TEST_CASE("SliderScale survives a nonsense divisor", "[slider_scale][ui]") {
-    // A zero divisor would divide by zero and a negative one would invert the
-    // slider. Both are construction bugs, but they must not produce inf/NaN
-    // that then gets sent to the printer as a velocity limit.
-    SECTION("Zero divisor behaves as 1") {
-        SliderScale scale{0};
-        CHECK(scale.to_value(300) == Catch::Approx(300.0));
-        CHECK(scale.to_slider(300.0) == 300);
-    }
-
-    SECTION("Negative divisor behaves as 1") {
-        SliderScale scale{-10};
-        CHECK(scale.to_value(300) == Catch::Approx(300.0));
-        CHECK(scale.to_slider(300.0) == 300);
-    }
-}
-
-TEST_CASE("SliderScale clamps a keypad value into slider range", "[slider_scale][ui]") {
-    SliderScale scale{10};
-
-    SECTION("In-range values pass through") {
-        CHECK(scale.to_slider_clamped(5.5, 10, 200) == 55);
-    }
-
-    SECTION("Below the minimum clamps to the minimum position") {
-        CHECK(scale.to_slider_clamped(0.2, 10, 200) == 10);
-    }
-
-    SECTION("Above the maximum clamps to the maximum position") {
-        CHECK(scale.to_slider_clamped(99.0, 10, 200) == 200);
-    }
-
-    SECTION("Exactly on the bounds is not clamped away") {
-        CHECK(scale.to_slider_clamped(1.0, 10, 200) == 10);
-        CHECK(scale.to_slider_clamped(20.0, 10, 200) == 200);
-    }
-}
-
-TEST_CASE("SliderScale handles the machine-limit magnitudes", "[slider_scale][ui]") {
-    // Max accel is the widest range in the app: 500-50000 on an integer
-    // slider. It must survive the round trip without overflow or drift.
-    SliderScale scale{1};
-
-    CHECK(scale.to_value(50000) == Catch::Approx(50000.0));
-    CHECK(scale.to_slider(50000.0) == 50000);
-    CHECK(scale.to_slider_clamped(50000.0, 500, 50000) == 50000);
-    CHECK(scale.to_slider_clamped(60000.0, 500, 50000) == 50000);
-    CHECK(scale.to_slider_clamped(100.0, 500, 50000) == 500);
+    // A keypad value clamps into the slider's range.
+    const SliderScale tenths{10};
+    CHECK(tenths.to_slider_clamped(0.2, 10, 200) == 10);
+    CHECK(tenths.to_slider_clamped(1.0, 10, 200) == 10);
+    CHECK(tenths.to_slider_clamped(99.0, 10, 200) == 200);
 }

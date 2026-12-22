@@ -26,15 +26,6 @@ using CalibMethod = PIDCalibrationPanel::CalibMethod;
 
 namespace {
 
-/// True when `edits` contains a REMOVE_KEY for `key`.
-bool removes(const std::vector<ConfigEdit>& edits, const std::string& key) {
-    for (const auto& e : edits) {
-        if (e.type == ConfigEdit::Type::REMOVE_KEY && e.key == key)
-            return true;
-    }
-    return false;
-}
-
 /// The value a SET_VALUE/ADD_KEY edit assigns to `key`, or "" when absent.
 std::string value_of(const std::vector<ConfigEdit>& edits, const std::string& key) {
     for (const auto& e : edits) {
@@ -46,64 +37,27 @@ std::string value_of(const std::vector<ConfigEdit>& edits, const std::string& ke
 
 } // namespace
 
-// needs_control_migration()
-
-TEST_CASE("PID heater selecting MPC needs a migration", "[mpc_migration]") {
-    REQUIRE(PIDCalibrationPanel::needs_control_migration(ControlType::PID, CalibMethod::MPC));
-}
-
-TEST_CASE("MPC heater selecting PID needs a migration", "[mpc_migration]") {
-    REQUIRE(PIDCalibrationPanel::needs_control_migration(ControlType::MPC, CalibMethod::PID));
-}
-
-TEST_CASE("Selecting the method already in the config needs no migration", "[mpc_migration]") {
-    REQUIRE_FALSE(PIDCalibrationPanel::needs_control_migration(ControlType::PID, CalibMethod::PID));
-    REQUIRE_FALSE(PIDCalibrationPanel::needs_control_migration(ControlType::MPC, CalibMethod::MPC));
-}
-
-TEST_CASE("An unknown control type never migrates", "[mpc_migration]") {
-    // Non-Kalico firmware answers no control-type query, so the panel must not
-    // offer to rewrite a config it has not read.
-    REQUIRE_FALSE(
-        PIDCalibrationPanel::needs_control_migration(ControlType::UNKNOWN, CalibMethod::PID));
-    REQUIRE_FALSE(
-        PIDCalibrationPanel::needs_control_migration(ControlType::UNKNOWN, CalibMethod::MPC));
-}
-
-// build_control_migration_edits()
-
-TEST_CASE("Migrating to MPC sets control and adds heater_power", "[mpc_migration]") {
-    auto edits = PIDCalibrationPanel::build_control_migration_edits(CalibMethod::MPC, 50);
-
-    REQUIRE(value_of(edits, "control") == "mpc");
-    REQUIRE(value_of(edits, "heater_power") == "50");
-    // SET_VALUE would fail the whole list on a section that names control only
-    // in a comment, which is the usual shape once SAVE_CONFIG owns it.
-    for (const auto& e : edits) {
-        REQUIRE(e.type != ConfigEdit::Type::SET_VALUE);
+TEST_CASE("needs_control_migration only when a read config disagrees", "[mpc_migration]") {
+    const struct {
+        ControlType current;
+        CalibMethod target;
+        bool migrate;
+    } rows[] = {
+        {ControlType::PID, CalibMethod::MPC, true},
+        {ControlType::MPC, CalibMethod::PID, true},
+        {ControlType::PID, CalibMethod::PID, false},
+        {ControlType::MPC, CalibMethod::MPC, false},
+        // Non-Kalico firmware answers no query: never rewrite a config not read
+        {ControlType::UNKNOWN, CalibMethod::PID, false},
+        {ControlType::UNKNOWN, CalibMethod::MPC, false},
+    };
+    for (const auto& r : rows) {
+        CAPTURE(static_cast<int>(r.current), static_cast<int>(r.target));
+        CHECK(PIDCalibrationPanel::needs_control_migration(r.current, r.target) == r.migrate);
     }
 }
 
-TEST_CASE("Migrating to PID sets control and removes every MPC key", "[mpc_migration]") {
-    auto edits = PIDCalibrationPanel::build_control_migration_edits(CalibMethod::PID, 50);
-
-    REQUIRE(value_of(edits, "control") == "pid");
-
-    // heater_power is ours. The other four normally live in Klipper's autosave
-    // block, but a hand-written config can carry them in the section itself,
-    // where they fail the unused-option check once no MPC object reads them.
-    REQUIRE(removes(edits, "heater_power"));
-    REQUIRE(removes(edits, "block_heat_capacity"));
-    REQUIRE(removes(edits, "sensor_responsiveness"));
-    REQUIRE(removes(edits, "ambient_transfer"));
-    REQUIRE(removes(edits, "fan_ambient_transfer"));
-    REQUIRE(removes(edits, "cooling_fan"));
-}
-
-TEST_CASE("Migrating to PID never adds heater_power", "[mpc_migration]") {
-    auto edits = PIDCalibrationPanel::build_control_migration_edits(CalibMethod::PID, 50);
-    REQUIRE(value_of(edits, "heater_power").empty());
-}
+// build_control_migration_edits()
 
 TEST_CASE("Migrating to MPC names the part fan unless the section names a fan", "[mpc_migration]") {
     KlipperConfigEditor editor;

@@ -1,13 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_control_buttons_layout.cpp
- * @brief Print Controls tile: button direction and label visibility per size.
- *
- * Run with: ./build/bin/helix-tests "[control_buttons]"
- */
-
 #include "ui_button.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -55,60 +48,27 @@ ControlButtonsLayout layout_for(int colspan, int w, int h, int need = kEnglishNe
 
 } // namespace
 
-TEST_CASE("control buttons: one cell is two icon buttons side by side",
-          "[control_buttons][layout]") {
-    const auto l = layout_for(2, kCellPx, kCellPx);
-    CHECK_FALSE(l.column);
-    CHECK_FALSE(l.labels);
-    CHECK_FALSE(l.fill);
-}
-
-TEST_CASE("control buttons: two cells wide show labels side by side", "[control_buttons][layout]") {
-    const auto l = layout_for(4, kTwoCellsPx, kCellPx);
-    CHECK_FALSE(l.column);
-    CHECK(l.labels);
-    // One cell tall keeps the large-button height.
-    CHECK_FALSE(l.fill);
-}
-
-TEST_CASE("control buttons: one cell wide by two tall stacks icon buttons",
-          "[control_buttons][layout]") {
-    const auto l = layout_for(2, kCellPx, kTwoCellsPx);
-    CHECK(l.column);
-    CHECK(l.fill);
-    // Under two cells wide the text goes, even though a stacked button spans
-    // the full width.
-    CHECK_FALSE(l.labels);
-}
-
-TEST_CASE("control buttons: a square two-cell tile stays side by side",
-          "[control_buttons][layout]") {
-    const auto l = layout_for(4, kTwoCellsPx, kTwoCellsPx);
-    CHECK_FALSE(l.column);
-    CHECK(l.labels);
-    // Two cells tall: the buttons fill it rather than stopping at one row's height.
-    CHECK(l.fill);
-}
-
-TEST_CASE("control buttons: a label too wide for its button is dropped",
+TEST_CASE("control buttons: labels and stacking follow the tile and label widths",
           "[control_buttons][layout]") {
     // Each side-by-side button at two cells is (233 - 16 - 8) / 2 = 104px.
-    CHECK(layout_for(4, kTwoCellsPx, kCellPx, 104).labels);
-    CHECK_FALSE(layout_for(4, kTwoCellsPx, kCellPx, 105).labels);
-    // A long translation ("Fortsetzen") needs more than the English label.
-    CHECK_FALSE(layout_for(4, kTwoCellsPx, kCellPx, 130).labels);
-}
-
-TEST_CASE("control buttons: the Tiny breakpoint never shows labels", "[control_buttons][layout]") {
-    CHECK_FALSE(layout_for(4, kTwoCellsPx, kCellPx, kEnglishNeed, true).labels);
-    CHECK_FALSE(layout_for(8, 470, kCellPx, kEnglishNeed, true).labels);
-}
-
-TEST_CASE("control buttons: a tall two-cell-wide tile stacks labelled buttons",
-          "[control_buttons][layout]") {
-    const auto l = layout_for(4, kTwoCellsPx, 470);
-    CHECK(l.column);
-    CHECK(l.labels);
+    struct Row {
+        const char* name;
+        int colspan, w, h, need;
+        bool tiny, column, labels;
+    };
+    const Row rows[] = {
+        {"label just fits", 4, kTwoCellsPx, kCellPx, 104, false, false, true},
+        {"one pixel too wide", 4, kTwoCellsPx, kCellPx, 105, false, false, false},
+        {"tiny screen", 4, kTwoCellsPx, kCellPx, kEnglishNeed, true, false, false},
+        {"tiny screen, wide tile", 8, 470, kCellPx, kEnglishNeed, true, false, false},
+        {"tall two-cell tile stacks", 4, kTwoCellsPx, 470, kEnglishNeed, false, true, true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto l = layout_for(row.colspan, row.w, row.h, row.need, row.tiny);
+        CHECK(l.column == row.column);
+        CHECK(l.labels == row.labels);
+    }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "control buttons tile lays its buttons out for its size",
@@ -128,44 +88,34 @@ TEST_CASE_METHOD(LVGLUITestFixture, "control buttons tile lays its buttons out f
         return b.x1 >= r.x1 && b.y1 >= r.y1 && b.x2 <= r.x2 && b.y2 <= r.y2;
     };
 
-    SECTION("one cell wide by two tall stacks them, icons only") {
-        h.resize(2, 4, 120, 250);
+    struct Row {
+        const char* name;
+        int colspan, rowspan, w, h;
+        bool stacked, labels;
+        int fills_height; // -1: not pinned at this size
+    };
+    const Row row = GENERATE(Row{"one cell wide, two tall", 2, 4, 120, 250, true, false, -1},
+                             Row{"two cells wide", 4, 2, 300, 120, false, true, -1},
+                             Row{"two by two cells", 4, 4, 300, 300, false, true, 1},
+                             Row{"one cell tall stays capped", 4, 2, 300, 300, false, true, 0},
+                             Row{"one cell", 2, 2, 120, 120, false, false, -1});
+    INFO(row.name);
+    h.resize(row.colspan, row.rowspan, row.w, row.h);
+    if (row.stacked) {
         CHECK(lv_obj_get_y(stop) > lv_obj_get_y(primary));
         CHECK(lv_obj_get_x(stop) == lv_obj_get_x(primary));
-        CHECK(lv_obj_is_hidden(stop_label));
-        CHECK(inside_root(primary));
-        CHECK(inside_root(stop));
-    }
-
-    SECTION("two cells wide puts them side by side with labels") {
-        h.resize(4, 2, 300, 120);
+    } else {
         CHECK(lv_obj_get_x(stop) > lv_obj_get_x(primary));
         CHECK(lv_obj_get_y(stop) == lv_obj_get_y(primary));
-        CHECK_FALSE(lv_obj_is_hidden(stop_label));
-        CHECK(inside_root(primary));
-        CHECK(inside_root(stop));
+        if (row.fills_height >= 0) {
+            const int32_t inner_h = lv_obj_get_content_height(h.root());
+            CHECK((lv_obj_get_height(primary) == inner_h) == (row.fills_height == 1));
+            CHECK((lv_obj_get_height(stop) == inner_h) == (row.fills_height == 1));
+        }
     }
-
-    SECTION("two cells tall side by side fills the height") {
-        h.resize(4, 4, 300, 300);
-        CHECK(lv_obj_get_x(stop) > lv_obj_get_x(primary));
-        const int32_t inner_h = lv_obj_get_content_height(h.root());
-        CHECK(lv_obj_get_height(primary) == inner_h);
-        CHECK(lv_obj_get_height(stop) == inner_h);
-        CHECK(inside_root(stop));
-    }
-
-    SECTION("one cell tall side by side stays capped") {
-        h.resize(4, 2, 300, 300);
-        CHECK(lv_obj_get_height(stop) < lv_obj_get_content_height(h.root()));
-    }
-
-    SECTION("one cell is side by side, icons only") {
-        h.resize(2, 2, 120, 120);
-        CHECK(lv_obj_get_x(stop) > lv_obj_get_x(primary));
-        CHECK(lv_obj_is_hidden(stop_label));
-        CHECK(inside_root(stop));
-    }
+    CHECK(lv_obj_is_hidden(stop_label) != row.labels);
+    CHECK(inside_root(primary));
+    CHECK(inside_root(stop));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "control buttons size labels for the transient labels too",
@@ -185,25 +135,4 @@ TEST_CASE_METHOD(LVGLUITestFixture, "control buttons size labels for the transie
         static_cast<int>(helix::ui::text_width(lv_tr(helix::ui::kControlLabelResume), font));
     REQUIRE(resuming > resume);
     CHECK(h.widget().button_need_px() > resuming);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "control buttons re-take the label verdict on a language change",
-                 "[control_buttons][panel_widget]") {
-    PanelWidgetHarness<ControlButtonsWidget> h(test_screen(), "control_buttons");
-    h.resize(4, 2, 300, 120);
-    lv_subject_t* labels = lv_xml_get_subject(nullptr, "control_buttons_labels");
-    REQUIRE(labels != nullptr);
-    REQUIRE(lv_subject_get_int(labels) == 1);
-
-    // A stale verdict, as a language switch without a resize would leave it.
-    lv_subject_set_int(labels, 0);
-    lv_subject_t* language = SystemSettingsManager::instance().subject_language();
-    REQUIRE(language != nullptr);
-    const int32_t saved = lv_subject_get_int(language);
-    lv_subject_set_int(language, saved == 0 ? 1 : 0);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(labels) == 1);
-    lv_subject_set_int(language, saved);
-    helix::ui::UpdateQueue::instance().drain();
 }

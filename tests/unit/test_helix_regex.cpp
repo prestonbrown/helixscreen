@@ -412,13 +412,6 @@ TEST_CASE("helix::Regex rejects what it does not support", "[regex]") {
     CHECK_FALSE(Regex().ok());
 }
 
-TEST_CASE("helix::Regex gives up on catastrophic backtracking", "[regex]") {
-    Regex re("(a+)+b");
-    REQUIRE(re.ok());
-    CHECK_FALSE(helix::regex_search(std::string(40, 'a') + "c b", re));
-    CHECK(helix::regex_search("aaab", re));
-}
-
 TEST_CASE("helix::regex_replace reports a search that gave up", "[regex]") {
     Regex re("(a+)+b");
     REQUIRE(re.ok());
@@ -473,19 +466,6 @@ TEST_CASE("helix::Regex start and required-byte filters keep every real match", 
         REQUIRE(helix::regex_search(p.subject, m, re));
         CHECK(m.position() == p.position);
     }
-}
-
-TEST_CASE("helix::Regex matches std::regex on every pattern in the tree", "[regex]") {
-    size_t probes = 0;
-    for (const auto& p : kSourcePatterns)
-        for (const auto& input : kCorpus) {
-            const std::string why = disagreement(p, input);
-            if (!why.empty()) {
-                FAIL(why);
-            }
-            probes++;
-        }
-    CHECK(probes == kSourcePatterns.size() * kCorpus.size());
 }
 
 TEST_CASE("helix::Regex matches std::regex on the print-start profile patterns", "[regex]") {

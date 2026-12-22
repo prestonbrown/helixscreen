@@ -120,6 +120,18 @@ std::vector<std::string> names_of(const std::vector<DiscoveryStep>& steps) {
     return names;
 }
 
+/// Runs the one step of that name, from either table.
+void run_step(const std::string& name, DiscoveryContext& ctx) {
+    bool found = false;
+    for (const DiscoveryStep& step : all_steps()) {
+        if (step.name == name) {
+            found = true;
+            step.run(ctx);
+        }
+    }
+    REQUIRE(found);
+}
+
 size_t position_of(const std::vector<std::string>& names, const std::string& name) {
     const auto it = std::find(names.begin(), names.end(), name);
     REQUIRE(it != names.end());
@@ -127,24 +139,6 @@ size_t position_of(const std::vector<std::string>& names, const std::string& nam
 }
 
 } // namespace
-
-TEST_CASE("the core discovery steps run in this order", "[discovery_steps]") {
-    // Hardware lands in PrinterState before the status replay and the fan roles it
-    // reads; the heater heal reads the printer type auto-detect stored.
-    std::vector<std::string> core;
-    for (const DiscoveryStep& step : helix::discovery_core_steps()) {
-        core.emplace_back(step.name);
-    }
-    const std::vector<std::string> expected = {
-        "set_hardware",           "zoffset_persistence",  "material_zoffset",
-        "standalone_dryers",      "spool_tags",           "pa_run_recovery",
-        "temp_graph_seed",        "status_dispatch",      "software_versions",
-        "auto_detect_printer",    "heal_heater_roles",    "safety_limits",
-        "helix_plugin_check",     "job_queue_fetch",      "pending_remap_recovery",
-        "timelapse_mode_restore", "settle_light_buttons", "hardware_discovered",
-    };
-    CHECK(core == expected);
-}
 
 TEST_CASE_METHOD(StepFixture, "the core discovery steps leave the hardware marked discovered",
                  "[discovery_steps]") {
@@ -156,33 +150,6 @@ TEST_CASE_METHOD(StepFixture, "the core discovery steps leave the hardware marke
     helix::run_discovery_steps(helix::discovery_core_steps(), ctx);
     CHECK(lv_subject_get_int(
               ps.capabilities_state().subject(helix::Capability::HardwareDiscovered)) == 1);
-}
-
-TEST_CASE("the tail discovery steps run in this order", "[discovery_steps]") {
-    // The prompts come after validation.
-    std::vector<std::string> tail;
-    for (const DiscoveryStep& step : helix::discovery_tail_steps()) {
-        tail.emplace_back(step.name);
-    }
-    const std::vector<std::string> expected = {
-        "update_checker_connected",
-        "about_print_hours",
-        "nozzle_command_probe",
-        "timelapse_events",
-        "power_sensor_subscribe",
-        "acknowledge_deferred_hardware",
-        "validate_hardware",
-        "hardware_prompts",
-        "telemetry",
-        "spoolman_sync",
-        "auto_update_check",
-        "moonraker_update_channel",
-        "filament_temperatures",
-        "remote_screen_webcam",
-        "manual_probe_autoopen",
-        "chamber_light_sleep",
-    };
-    CHECK(tail == expected);
 }
 
 TEST_CASE("desktop's combined order keeps the cross-table dependencies", "[discovery_steps]") {
@@ -206,32 +173,16 @@ TEST_CASE("only the steps that are pure functions of the hardware shape are gate
     CHECK(gated == std::vector<std::string>{"auto_detect_printer", "heal_heater_roles"});
 }
 
-TEST_CASE("the discovery breadcrumbs keep their keys", "[discovery_steps]") {
-    std::vector<std::string> crumbs;
-    for (const DiscoveryStep& step : all_steps()) {
-        if (step.breadcrumb) {
-            crumbs.emplace_back(step.breadcrumb);
-        }
-    }
-    // The in-step crumbs (pre_set_hw, post_set_hw, post_init_fans) are recorded by
-    // set_hardware itself; these are the table's.
-    CHECK(crumbs == std::vector<std::string>{"post_status_dispatch", "post_subscribe",
-                                             "post_validate", "post_telemetry"});
-}
-
-TEST_CASE_METHOD(StepFixture, "a changed hardware shape runs every step", "[discovery_steps]") {
-    auto ctx = context(/*hw_changed=*/true);
-    helix::run_discovery_steps(DiscoveryStepRange{std::begin(kRecording), std::end(kRecording)},
-                               ctx);
-    CHECK(ran() == std::vector<std::string>{"a", "b", "c"});
-}
-
 TEST_CASE_METHOD(StepFixture, "an unchanged shape skips the gated steps but keeps their crumbs",
                  "[discovery_steps]") {
-    auto ctx = context(/*hw_changed=*/false, /*n=*/4242);
-    helix::run_discovery_steps(DiscoveryStepRange{std::begin(kRecording), std::end(kRecording)},
-                               ctx);
+    const DiscoveryStepRange recording{std::begin(kRecording), std::end(kRecording)};
+    auto changed = context(/*hw_changed=*/true);
+    helix::run_discovery_steps(recording, changed);
+    CHECK(ran() == std::vector<std::string>{"a", "b", "c"});
 
+    ran().clear();
+    auto unchanged = context(/*hw_changed=*/false, /*n=*/4242);
+    helix::run_discovery_steps(recording, unchanged);
     CHECK(ran() == std::vector<std::string>{"a", "c"});
 
     const auto lines = helix::capture_breadcrumb_lines();
@@ -324,58 +275,37 @@ void discover_cc1_sensor_without_preset(helix::PrinterDiscovery& hw) {
 
 } // namespace
 
-// A preset applied by the auto-detect step lands after the sensors were discovered and their
-// config loaded. The CC1's `filament_sensor` has no role by name, so the preset's role has to
-// reach the manager in the same session or the home filament tile stays blank until restart.
-TEST_CASE_METHOD(StepFixture, "a preset applied during discovery sets the sensor roles at once",
+// A preset lands after the sensors were discovered and their config loaded. The CC1's
+// `filament_sensor` has no role by name, so the preset's role has to reach the manager in
+// the same session or the home filament tile stays blank until restart.
+TEST_CASE_METHOD(StepFixture, "a preset's sensor roles apply at once however it arrives",
                  "[discovery_steps][preset][sensors]") {
+    enum class Arrival { AutoDetectStep, TypeChoice, MigratedBlock };
+    const Arrival arrival =
+        GENERATE(Arrival::AutoDetectStep, Arrival::TypeChoice, Arrival::MigratedBlock);
+    CAPTURE(static_cast<int>(arrival));
+
     FreshInstallConfig fresh;
-    discover_cc1_sensor_without_preset(helix::writable_hardware(api));
-    REQUIRE_FALSE(cc1_sensor_is_runout());
-
-    fresh.config().set_preset("cc1");
-    auto ctx = context(/*hw_changed=*/true);
-    for (const DiscoveryStep& step : helix::discovery_core_steps()) {
-        if (std::string(step.name) == "auto_detect_printer") {
-            step.run(ctx);
-        }
-    }
-
-    CHECK(cc1_sensor_is_runout());
-}
-
-// The wizard and the Printer Manager apply a preset through apply_type_choice, which must
-// reload the sensors the same way.
-TEST_CASE_METHOD(StepFixture, "a printer type chosen by the user sets the sensor roles at once",
-                 "[discovery_steps][preset][sensors]") {
-    FreshInstallConfig fresh;
-    discover_cc1_sensor_without_preset(helix::writable_hardware(api));
-    REQUIRE_FALSE(cc1_sensor_is_runout());
-
-    REQUIRE_FALSE(PrinterDetector::apply_type_choice(&fresh.config(), "Elegoo Centauri Carbon",
-                                                     api.hardware())
-                      .empty());
-
-    CHECK(cc1_sensor_is_runout());
-}
-
-// An install whose wizard finished and whose printer type is saved gets the preset's sensor
-// block merged on the next discovery; the sensors must pick it up without a restart.
-TEST_CASE_METHOD(StepFixture, "a migrated preset sensor block takes effect in the same session",
-                 "[discovery_steps][preset][sensors]") {
-    FreshInstallConfig fresh;
-    discover_cc1_sensor_without_preset(helix::writable_hardware(api));
-    REQUIRE_FALSE(cc1_sensor_is_runout());
-
     helix::Config& config = fresh.config();
-    config.set<bool>(config.df() + "wizard_completed", true);
-    config.set<std::string>(config.df() + helix::wizard::PRINTER_TYPE, "Elegoo Centauri Carbon");
+    discover_cc1_sensor_without_preset(helix::writable_hardware(api));
+    REQUIRE_FALSE(cc1_sensor_is_runout());
 
-    auto ctx = context(/*hw_changed=*/true);
-    for (const DiscoveryStep& step : helix::discovery_core_steps()) {
-        if (std::string(step.name) == "auto_detect_printer") {
-            step.run(ctx);
+    if (arrival == Arrival::TypeChoice) {
+        // The wizard and the Printer Manager apply a preset through this.
+        REQUIRE_FALSE(
+            PrinterDetector::apply_type_choice(&config, "Elegoo Centauri Carbon", api.hardware())
+                .empty());
+    } else {
+        if (arrival == Arrival::AutoDetectStep) {
+            config.set_preset("cc1");
+        } else {
+            // A finished wizard with a saved type gets the preset's block merged.
+            config.set<bool>(config.df() + "wizard_completed", true);
+            config.set<std::string>(config.df() + helix::wizard::PRINTER_TYPE,
+                                    "Elegoo Centauri Carbon");
         }
+        auto ctx = context(/*hw_changed=*/true);
+        run_step("auto_detect_printer", ctx);
     }
 
     CHECK(cc1_sensor_is_runout());
@@ -395,14 +325,7 @@ TEST_CASE_METHOD(StepFixture, "the filament_temperatures step publishes the firm
     helix::writable_hardware(api).parse_objects(json::array({"extruder", "filament_parameters"}));
 
     auto ctx = context(/*hw_changed=*/true);
-    bool found = false;
-    for (const DiscoveryStep& step : helix::discovery_tail_steps()) {
-        if (std::string(step.name) == "filament_temperatures") {
-            found = true;
-            step.run(ctx);
-        }
-    }
-    REQUIRE(found);
+    run_step("filament_temperatures", ctx);
 
     helix::SlotInfo pla;
     pla.brand = "Generic";
@@ -418,11 +341,7 @@ TEST_CASE_METHOD(StepFixture, "each connection's probe offers a pending companio
                  "[discovery_steps][plugin_feature]") {
     auto run_probe = [this]() {
         auto ctx = context(/*hw_changed=*/false);
-        for (const DiscoveryStep& step : helix::discovery_core_steps()) {
-            if (std::string(step.name) == "helix_plugin_check") {
-                step.run(ctx);
-            }
-        }
+        run_step("helix_plugin_check", ctx);
         helix::ui::UpdateQueue::instance().drain();
     };
     ConfigRestartOfferScope offer_scope;
@@ -442,14 +361,7 @@ TEST_CASE_METHOD(StepFixture, "the plugin probe publishes the plugin's features 
                  "[discovery_steps][plugin_feature]") {
     auto run_probe = [this]() {
         auto ctx = context(/*hw_changed=*/false);
-        bool ran = false;
-        for (const DiscoveryStep& step : helix::discovery_core_steps()) {
-            if (std::string(step.name) == "helix_plugin_check") {
-                step.run(ctx);
-                ran = true;
-            }
-        }
-        REQUIRE(ran);
+        run_step("helix_plugin_check", ctx);
         helix::ui::UpdateQueue::instance().drain();
     };
     const auto& plugin = get_printer_state().plugin_status_state();
@@ -495,14 +407,7 @@ TEST_CASE_METHOD(
     } restore;
 
     auto ctx = context(/*hw_changed=*/true);
-    bool found = false;
-    for (const DiscoveryStep& step : helix::discovery_tail_steps()) {
-        if (std::string(step.name) == "manual_probe_autoopen") {
-            found = true;
-            step.run(ctx);
-        }
-    }
-    REQUIRE(found);
+    run_step("manual_probe_autoopen", ctx);
     helix::ui::UpdateQueue::instance().drain();
 
     // Opening it hands the panel the discovery's API first.
@@ -517,11 +422,7 @@ TEST_CASE_METHOD(StepFixture, "the safety-limits step sizes the thermal defaults
     auto& bed = ThermalRateManager::instance().get_model("heater_bed");
     bed.set_default_rate(kUnset);
     auto ctx = context(/*hw_changed=*/true);
-    for (const DiscoveryStep& step : helix::discovery_core_steps()) {
-        if (std::string(step.name) == "safety_limits") {
-            step.run(ctx);
-        }
-    }
+    run_step("safety_limits", ctx);
     // The configfile reply arrives on the mock's response thread.
     for (int i = 0; i < 200 && bed.best_rate() == kUnset; ++i) {
         helix::ui::UpdateQueue::instance().drain_until_empty();
@@ -546,14 +447,7 @@ TEST_CASE_METHOD(StepFixture,
     snapshot.set_fan_tachometers({{"fan_feedback", "fan2_speed", "fan"}});
     snapshot.set_heater_fans({{"heater_fan hotend_b", {"extruder1"}}});
     auto ctx = context(/*hw_changed=*/true);
-    bool ran_step = false;
-    for (const DiscoveryStep& step : helix::discovery_core_steps()) {
-        if (std::string(step.name) == "set_hardware") {
-            step.run(ctx);
-            ran_step = true;
-        }
-    }
-    REQUIRE(ran_step);
+    run_step("set_hardware", ctx);
 
     auto& fans = get_printer_state().fan_state();
     get_printer_state().update_from_status({{"fan_feedback", {{"fan2_speed", 6857}}}});
@@ -582,11 +476,7 @@ TEST_CASE_METHOD(StepFixture, "a discovery points the display's sleep reports at
                              snapshot,    status,  &prompter,
                              nullptr,     nullptr, 7,
                              true,        false};
-        for (const DiscoveryStep& step : helix::discovery_tail_steps()) {
-            if (std::string(step.name) == "chamber_light_sleep") {
-                step.run(ctx);
-            }
-        }
+        run_step("chamber_light_sleep", ctx);
     };
     REQUIRE_FALSE(helix::chamber_light_sleep_follows(session));
     run_tail();

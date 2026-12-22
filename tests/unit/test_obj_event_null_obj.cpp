@@ -14,11 +14,8 @@
  * faults at address 0. A widget pointer zeroed between a deferred callback
  * being queued and running arrives exactly that way.
  *
- * The guards in patches/lvgl_obj_event_null_guards.patch return the
- * function's empty value and report the call through helix_lvgl_anomaly().
- * A regression SIGSEGVs the test process; the assertions pin the return
- * values, and the fixture's live object pins that the happy path still works
- * (a guard that swallowed every call would pass the NULL cases alone).
+ * The guards in patches/lvgl_obj_event_null_guards.patch return the function's empty value
+ * and report the call through helix_lvgl_anomaly(). Without them this process SIGSEGVs.
  *
  * @see lib/lvgl/src/core/lv_obj_event.c
  */
@@ -51,7 +48,7 @@ class ObjEventNullObjFixture : public LVGLTestFixture {
     }
 };
 
-TEST_CASE_METHOD(ObjEventNullObjFixture, "Event accessors return empty values for a NULL object",
+TEST_CASE_METHOD(ObjEventNullObjFixture, "Event accessors bail on NULL and serve a live object",
                  "[lvgl][event][null_obj]") {
     // Each of these reads obj->spec_attr without the guard.
     CHECK(lv_obj_get_event_count(nullptr) == 0);
@@ -60,29 +57,15 @@ TEST_CASE_METHOD(ObjEventNullObjFixture, "Event accessors return empty values fo
     CHECK(lv_obj_remove_event_dsc(nullptr, dsc) == false);
     CHECK(lv_obj_remove_event_cb(nullptr, counting_cb) == 0);
     CHECK(lv_obj_remove_event_cb_with_user_data(nullptr, counting_cb, nullptr) == 0);
-}
-
-TEST_CASE_METHOD(ObjEventNullObjFixture, "A NULL descriptor is rejected without touching the list",
-                 "[lvgl][event][null_obj]") {
     CHECK(lv_obj_remove_event_dsc(obj, nullptr) == false);
 
-    // The real callback is still installed and still fires.
-    CHECK(lv_obj_get_event_count(obj) == 1);
-    lv_obj_send_event(obj, LV_EVENT_CLICKED, nullptr);
-    CHECK(g_calls == 1);
-}
-
-TEST_CASE_METHOD(ObjEventNullObjFixture, "Guarding NULL leaves the live object's accessors intact",
-                 "[lvgl][event][null_obj]") {
+    // A guard that swallowed every call would pass the NULL checks alone.
     REQUIRE(lv_obj_get_event_count(obj) == 1);
     CHECK(lv_obj_get_event_dsc(obj, 0) == dsc);
-
     lv_obj_send_event(obj, LV_EVENT_CLICKED, nullptr);
     CHECK(g_calls == 1);
-
     CHECK(lv_obj_remove_event_cb(obj, counting_cb) == 1);
     CHECK(lv_obj_get_event_count(obj) == 0);
-
     lv_obj_send_event(obj, LV_EVENT_CLICKED, nullptr);
     CHECK(g_calls == 1);
 }

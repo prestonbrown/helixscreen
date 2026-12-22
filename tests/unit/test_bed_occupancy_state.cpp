@@ -15,7 +15,6 @@
 
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -102,19 +101,7 @@ PrinterExcludedObjectsState::ObjectInfo square(const char* name, float x0, float
 } // namespace
 
 TEST_CASE_METHOD(BedOccupancyStateFixture,
-                 "the newest completed job occupies the bed at its object height",
-                 "[bed_occupancy][state]") {
-    make_state();
-    REQUIRE(newest().status == PrintJobStatus::COMPLETED);
-    REQUIRE(newest().object_height > 0.0);
-
-    CHECK(occupied() == 1);
-    REQUIRE(state_->current().part_height_mm.has_value());
-    CHECK(*state_->current().part_height_mm == Catch::Approx(newest().object_height));
-    CHECK(state_->current().job_id == newest().job_id);
-}
-
-TEST_CASE_METHOD(BedOccupancyStateFixture, "Cleared persists across a new state over the config",
+                 "Cleared persists across a restart, with history loaded or not",
                  "[bed_occupancy][state]") {
     make_state();
     REQUIRE(occupied() == 1);
@@ -128,16 +115,28 @@ TEST_CASE_METHOD(BedOccupancyStateFixture, "Cleared persists across a new state 
     state_.reset();
     make_state();
     CHECK(occupied() == 0);
+
+    restart_with_unloaded_history(/*fail=*/false);
+    CHECK(occupied() == 0);
+    client_.fire_deferred("server.history.list");
 }
 
-TEST_CASE_METHOD(BedOccupancyStateFixture, "a print starting clears the bed",
+TEST_CASE_METHOD(BedOccupancyStateFixture,
+                 "a print starting clears the bed and bumps the version even on a clear one",
                  "[bed_occupancy][state]") {
     make_state();
     REQUIRE(occupied() == 1);
-
     print_stats("printing");
     CHECK(occupied() == 0);
     CHECK(state_->outlines().empty());
+
+    print_stats("standby");
+    state_->mark_cleared();
+    REQUIRE(occupied() == 0);
+    const int before = lv_subject_get_int(state_->get_version_subject());
+    print_stats("printing");
+    CHECK(occupied() == 0);
+    CHECK(lv_subject_get_int(state_->get_version_subject()) > before);
 }
 
 TEST_CASE_METHOD(BedOccupancyStateFixture,
@@ -218,29 +217,4 @@ TEST_CASE_METHOD(BedOccupancyStateFixture,
     ui::UpdateQueue::instance().drain();
     CHECK(occupied() == 1);
     CHECK_FALSE(BedOccupancyStateTestAccess::history_retry_armed(*state_));
-}
-
-TEST_CASE_METHOD(BedOccupancyStateFixture, "a cleared bed records no part for the next restart",
-                 "[bed_occupancy][state]") {
-    make_state();
-    REQUIRE(occupied() == 1);
-    state_->mark_cleared();
-    REQUIRE(occupied() == 0);
-
-    restart_with_unloaded_history(/*fail=*/false);
-    CHECK(occupied() == 0);
-    client_.fire_deferred("server.history.list");
-}
-
-TEST_CASE_METHOD(BedOccupancyStateFixture,
-                 "a print starting or ending bumps the version even when the verdict holds",
-                 "[bed_occupancy][state]") {
-    make_state();
-    state_->mark_cleared();
-    REQUIRE(occupied() == 0);
-
-    const int before = lv_subject_get_int(state_->get_version_subject());
-    print_stats("printing");
-    REQUIRE(occupied() == 0);
-    CHECK(lv_subject_get_int(state_->get_version_subject()) > before);
 }

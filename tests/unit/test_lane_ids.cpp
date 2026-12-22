@@ -13,6 +13,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include <utility>
+
 #include "../catch_amalgamated.hpp"
 
 using helix::ams::lane_id_value;
@@ -32,22 +34,22 @@ TEST_CASE("a lane id names one backend's slot, and only assigned ids are lanes",
     CHECK(kFirstToolLaneId > kBypassLaneId);
 
     // A pair naming no lane yields no id, never the nearest real one.
-    CHECK(lane_id_for(-1, 0) == kInvalidLaneId);
-    CHECK(lane_id_for(kMaxBackends, 0) == kInvalidLaneId);
-    CHECK(lane_id_for(0, -1) == kInvalidLaneId);
-    CHECK(lane_id_for(0, kLanesPerBackend) == kInvalidLaneId);
+    for (auto [backend, slot] : {std::pair{-1, 0}, std::pair{kMaxBackends, 0}, std::pair{0, -1},
+                                 std::pair{0, kLanesPerBackend}}) {
+        CAPTURE(backend, slot);
+        CHECK(lane_id_for(backend, slot) == kInvalidLaneId);
+    }
 
-    CHECK(is_lane_id(LaneId{0}));
-    CHECK(is_lane_id(LaneId{kEndOfBlocks - 1}));
-    CHECK(is_lane_id(kBypassLaneId));
-    CHECK(is_lane_id(kFirstToolLaneId));
-    CHECK(is_lane_id(plus(kEndLaneId, -1)));
-    CHECK_FALSE(is_lane_id(kInvalidLaneId));
-    CHECK_FALSE(is_lane_id(LaneId{kEndOfBlocks}));
-    CHECK_FALSE(is_lane_id(plus(kBypassLaneId, -1)));
-    CHECK_FALSE(is_lane_id(plus(kBypassLaneId, 1)));
-    CHECK_FALSE(is_lane_id(plus(kFirstToolLaneId, -1)));
-    CHECK_FALSE(is_lane_id(kEndLaneId));
+    for (LaneId lane : {LaneId{0}, LaneId{kEndOfBlocks - 1}, kBypassLaneId, kFirstToolLaneId,
+                        plus(kEndLaneId, -1)}) {
+        CAPTURE(lane_id_value(lane));
+        CHECK(is_lane_id(lane));
+    }
+    for (LaneId lane : {kInvalidLaneId, LaneId{kEndOfBlocks}, plus(kBypassLaneId, -1),
+                        plus(kBypassLaneId, 1), plus(kFirstToolLaneId, -1), kEndLaneId}) {
+        CAPTURE(lane_id_value(lane));
+        CHECK_FALSE(is_lane_id(lane));
+    }
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "the funnels write only lanes, whole, and lane by lane",

@@ -1,17 +1,8 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The klippy_state READY observer is the user-facing completion signal for
-// klippy coming back. It has two ways to say so: dismiss the recovery dialog
-// (with a "Printer ready" success toast), or - when the flow that initiated
-// the restart suppressed the dialog by design (SAVE_CONFIG, PID tuning,
-// power/host toggles) - fire that toast directly, since no dialog exists to
-// dismiss. These pin both the firing and the silence: a READY with nothing
-// expected, like the first one at app start, must stay quiet.
-//
-// The toast is captured through the toast hook (tests/ui_test_utils.h) - the
-// same mechanism the runout toast-suppression tests use at the
-// ui_notification_* layer.
+// A READY that ends a restart whose flow suppressed the recovery dialog toasts directly, since
+// there is no dialog to dismiss; a READY with nothing expected stays quiet.
 
 #include "ui_emergency_stop.h"
 #include "ui_toast_manager.h"
@@ -42,12 +33,8 @@ class ReadyToastFixture : public XMLTestFixture {
         estop.init_subjects();
         estop.create(); // subscribes the klippy_state observer
 
-        // Park klippy in SHUTDOWN with the recovery dialog suppressed - the
-        // exact state a mid-restart bounce leaves behind: initial-fire guard
-        // burned, no dialog live, subject one transition away from READY.
-        // Burning with an unsuppressed ERROR/SHUTDOWN instead would build a
-        // recovery dialog, and every READY below would take the dialog
-        // branch rather than the path under test.
+        // Park klippy in SHUTDOWN with the dialog suppressed: the first-fire skip is burned and no
+        // dialog is up, so the READY below takes the toast path.
         estop.suppress_recovery_dialog(recovery_suppression::LONG);
         state().set_klippy_state_sync(KlippyState::SHUTDOWN);
         settle();
@@ -64,9 +51,7 @@ class ReadyToastFixture : public XMLTestFixture {
         UpdateQueue::instance().drain();
     }
 
-    // Drain until the queue actually stops producing work. The READY branch
-    // hops through async_call before it touches any toast, so a single drain
-    // leaves the toast in flight.
+    // The READY branch hops through async_call, so a single drain leaves the toast in flight.
     void settle() {
         UpdateQueue::instance().drain_until_empty(16);
     }
@@ -91,24 +76,17 @@ class ReadyToastFixture : public XMLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(ReadyToastFixture,
-                 "A READY ending a suppressed restart announces the printer ready",
+                 "A READY ending an expected restart announces the printer ready",
                  "[recovery][readytoast]") {
-    // A SAVE_CONFIG-style flow: dialog suppressed for the restart, klippy
-    // bounces and comes back with no dialog ever shown.
-    EmergencyStopOverlay::instance().suppress_recovery_dialog(recovery_suppression::LONG);
-    go_ready();
-
-    REQUIRE(shown.size() == 1);
-    CHECK(shown[0].severity == ToastSeverity::SUCCESS);
-    CHECK_FALSE(shown[0].message.empty());
-}
-
-TEST_CASE_METHOD(ReadyToastFixture,
-                 "A READY ending a user-initiated restart announces the printer ready",
-                 "[recovery][readytoast]") {
-    // The recovery dialog's own Restart path: flag armed, no time-based
-    // suppression window at all.
-    EmergencyStopOverlayTestAccess::set_restart_in_progress(EmergencyStopOverlay::instance(), true);
+    auto& estop = EmergencyStopOverlay::instance();
+    const bool suppressed = GENERATE(true, false);
+    CAPTURE(suppressed);
+    if (suppressed) {
+        estop.suppress_recovery_dialog(recovery_suppression::LONG); // SAVE_CONFIG and the like
+    } else {
+        EmergencyStopOverlayTestAccess::set_restart_in_progress(estop,
+                                                                true); // the dialog's Restart
+    }
     go_ready();
 
     REQUIRE(shown.size() == 1);
@@ -118,9 +96,7 @@ TEST_CASE_METHOD(ReadyToastFixture,
 
 TEST_CASE_METHOD(ReadyToastFixture, "A plain READY with nothing expected stays silent",
                  "[recovery][readytoast]") {
-    // First ready at app start: no dialog to dismiss, no restart in flight,
-    // no suppression window. The status icon carries it; a toast here would
-    // be noise for good news nobody asked about.
+    // The first READY at app start.
     go_ready();
 
     CHECK(shown.empty());

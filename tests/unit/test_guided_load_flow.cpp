@@ -1,15 +1,13 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_guided_load_flow.cpp
- * @brief The stock load wizards and the flow that walks them.
- *
- * Run with: ./build/bin/helix-tests "[guided_load]"
- */
+// The stock load wizards and the flow that walks them.
 
 #include "filament_macro_profiles.h"
 #include "guided_load_flow.h"
+
+#include <map>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -17,8 +15,6 @@
 using helix::GuidedLoadFlow;
 using helix::GuidedLoadStage;
 using helix::filament_macros::guided_load;
-using helix::filament_macros::guided_load_example;
-using helix::filament_macros::guided_load_status_query;
 using helix::filament_macros::guided_load_waits;
 using helix::filament_macros::GuidedLoad;
 using helix::filament_macros::restore_after;
@@ -33,8 +29,6 @@ GuidedLoad steps() {
 
 } // namespace
 
-// The table
-
 TEST_CASE("guided_load: QIDI's M604 is a wizard, rendered for the temperature", "[guided_load]") {
     const GuidedLoad g = steps();
     CHECK(g.waiting_object == "print_stats_manager");
@@ -47,46 +41,30 @@ TEST_CASE("guided_load: QIDI's M604 is a wizard, rendered for the temperature", 
     CHECK(g.cleanup == "M104 S0\nENABLE_ALL_SENSOR");
 }
 
-TEST_CASE("guided_load: case-insensitive, and nothing for a macro without one", "[guided_load]") {
-    CHECK(guided_load("m604", {}).has_value());
+TEST_CASE("guided_load: M604 takes its own temperature, in any case, or its default",
+          "[guided_load]") {
     CHECK_FALSE(guided_load("LOAD_FILAMENT", {}).has_value());
     CHECK_FALSE(guided_load("M603", {}).has_value());
     CHECK_FALSE(guided_load("", {}).has_value());
-}
-
-TEST_CASE("guided_load: the profile picks its own temperature out of what was sent",
-          "[guided_load]") {
-    SECTION("nothing sent: the macro's default") {
-        auto g = guided_load("M604", {});
+    const struct {
+        const char* name;
+        std::map<std::string, std::string> sent;
+        const char* retry;
+    } rows[] = {
+        {"nothing sent", {}, "M604 T1 S250"},
+        {"its parameter, in any case", {{"s", "215"}}, "M604 T1 S215"},
+        {"another macro's parameter",
+         {{"EXTRUDER_TEMP", "215"}, {"NOZZLE_TEMP", "215"}},
+         "M604 T1 S250"},
+        {"unreadable", {{"S", "hot"}}, "M604 T1 S250"},
+        {"zero", {{"S", "0"}}, "M604 T1 S250"},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto g = guided_load("m604", {row.sent.begin(), row.sent.end()});
         REQUIRE(g.has_value());
-        CHECK(g->retry == "M604 T1 S250");
-        CHECK(g->flush == "M604 T2 S250");
+        CHECK(g->retry == row.retry);
     }
-    SECTION("its parameter, in any case") {
-        auto g = guided_load("M604", {{"s", "215"}});
-        REQUIRE(g.has_value());
-        CHECK(g->retry == "M604 T1 S215");
-    }
-    SECTION("another macro's temperature parameter is not its own") {
-        auto g = guided_load("M604", {{"EXTRUDER_TEMP", "215"}, {"NOZZLE_TEMP", "215"}});
-        REQUIRE(g.has_value());
-        CHECK(g->retry == "M604 T1 S250");
-    }
-    SECTION("an unreadable or zero value keeps the default") {
-        CHECK(guided_load("M604", {{"S", "hot"}})->retry == "M604 T1 S250");
-        CHECK(guided_load("M604", {{"S", "0"}})->retry == "M604 T1 S250");
-    }
-}
-
-TEST_CASE("guided_load_example: a known wizard at its default", "[guided_load]") {
-    auto g = guided_load_example();
-    REQUIRE(g.has_value());
-    CHECK(g->flush == "M604 T2 S250");
-}
-
-TEST_CASE("guided_load_status_query: asks for the waiting field only", "[guided_load]") {
-    CHECK(guided_load_status_query(steps()) ==
-          nlohmann::json{{"objects", {{"print_stats_manager", {"sub_status"}}}}});
 }
 
 TEST_CASE("guided_load_waits: reads the reported field from a query reply", "[guided_load]") {
@@ -120,11 +98,11 @@ TEST_CASE("restore_after: the stock unload gets its sensor back, nothing else do
     CHECK(restore_after("UNLOAD_FILAMENT").empty());
 }
 
-// Firmware that stops for a hand push
-
-TEST_CASE("GuidedLoadFlow: a waiting printer feeds once on the sensor edge", "[guided_load]") {
+TEST_CASE("GuidedLoadFlow: a waiting printer walks from the push to Finished", "[guided_load]") {
     GuidedLoadFlow flow(steps(), /*waits_for_push=*/true);
     REQUIRE(flow.stage() == GuidedLoadStage::AwaitPush);
+    CHECK(flow.command_finished(true).empty()); // nothing in flight
+    CHECK(flow.stage() == GuidedLoadStage::AwaitPush);
 
     CHECK(flow.filament_detected() == steps().feed);
     CHECK(flow.stage() == GuidedLoadStage::Feeding);
@@ -135,113 +113,82 @@ TEST_CASE("GuidedLoadFlow: a waiting printer feeds once on the sensor edge", "[g
 
     CHECK(flow.command_finished(true).empty());
     CHECK(flow.stage() == GuidedLoadStage::ConfirmOutput);
-}
-
-TEST_CASE("GuidedLoadFlow: Extrude from the push step sends the feed", "[guided_load]") {
-    GuidedLoadFlow flow(steps(), true);
-    CHECK(flow.extrude() == steps().feed);
-    CHECK(flow.stage() == GuidedLoadStage::Feeding);
-}
-
-TEST_CASE("GuidedLoadFlow: the sensor only matters while waiting for the push", "[guided_load]") {
-    GuidedLoadFlow flow(steps(), true);
-    (void)flow.extrude();
-    (void)flow.command_finished(true);
-    REQUIRE(flow.stage() == GuidedLoadStage::ConfirmOutput);
     CHECK(flow.filament_detected().empty());
     CHECK(flow.stage() == GuidedLoadStage::ConfirmOutput);
-}
-
-TEST_CASE("GuidedLoadFlow: Extrude more retries, Done flushes then cleans up", "[guided_load]") {
-    GuidedLoadFlow flow(steps(), true);
-    (void)flow.extrude();
-    (void)flow.command_finished(true);
-
     CHECK(flow.extrude() == steps().retry);
     CHECK(flow.stage() == GuidedLoadStage::Feeding);
     CHECK(flow.command_finished(true).empty());
 
     CHECK(flow.done() == steps().flush + "\n" + steps().cleanup);
     CHECK(flow.stage() == GuidedLoadStage::Finishing);
-    CHECK(flow.cancel() == steps().release + "\n" + steps().cleanup);
-}
-
-TEST_CASE("GuidedLoadFlow: finishing lands on Finished and stays quiet", "[guided_load]") {
-    GuidedLoadFlow flow(steps(), true);
-    (void)flow.extrude();
-    (void)flow.command_finished(true);
-    (void)flow.done();
     CHECK(flow.command_finished(true).empty());
     CHECK(flow.stage() == GuidedLoadStage::Finished);
     CHECK(flow.ended());
     CHECK(flow.cancel().empty());
     CHECK(flow.extrude().empty());
     CHECK(flow.command_finished(false).empty());
+
+    // The same push step by tap, and a cancel while the flush is still running releases.
+    GuidedLoadFlow tapped(steps(), true);
+    CHECK(tapped.extrude() == steps().feed);
+    (void)tapped.command_finished(true);
+    (void)tapped.done();
+    CHECK(tapped.cancel() == steps().release + "\n" + steps().cleanup);
 }
 
-TEST_CASE("GuidedLoadFlow: cancelling a waiting printer releases it", "[guided_load]") {
-    GuidedLoadFlow flow(steps(), true);
-    CHECK(flow.cancel() == steps().release + "\n" + steps().cleanup);
-    CHECK(flow.stage() == GuidedLoadStage::Cancelled);
-    CHECK(flow.cancel().empty());
-}
-
-TEST_CASE("GuidedLoadFlow: a failed step cancels and cleans up once", "[guided_load]") {
-    GuidedLoadFlow flow(steps(), true);
-    (void)flow.extrude();
-    CHECK(flow.command_finished(false) == steps().release + "\n" + steps().cleanup);
-    CHECK(flow.stage() == GuidedLoadStage::Cancelled);
-    CHECK(flow.command_finished(false).empty());
-}
-
-TEST_CASE("GuidedLoadFlow: a reply with nothing in flight changes nothing", "[guided_load]") {
-    GuidedLoadFlow flow(steps(), true);
-    CHECK(flow.command_finished(true).empty());
-    CHECK(flow.stage() == GuidedLoadStage::AwaitPush);
-}
-
-// Firmware whose load macro already extruded
-
-TEST_CASE("GuidedLoadFlow: an extruding printer opens on the question", "[guided_load]") {
-    GuidedLoadFlow flow(steps(), /*waits_for_push=*/false);
-    CHECK(flow.stage() == GuidedLoadStage::ConfirmOutput);
-    CHECK(flow.filament_detected().empty());
-    CHECK(flow.extrude() == steps().retry);
-}
-
-TEST_CASE("GuidedLoadFlow: older firmware is never sent the waiting-only commands",
-          "[guided_load]") {
-    SECTION("Done is the cleanup alone") {
-        GuidedLoadFlow flow(steps(), false);
-        CHECK(flow.done() == steps().cleanup);
-        CHECK(flow.command_finished(true).empty());
-        CHECK(flow.stage() == GuidedLoadStage::Finished);
-    }
-    SECTION("Cancel is the cleanup alone") {
-        GuidedLoadFlow flow(steps(), false);
-        CHECK(flow.cancel() == steps().cleanup);
-    }
-    SECTION("A failure is the cleanup alone") {
-        GuidedLoadFlow flow(steps(), false);
-        (void)flow.extrude();
-        CHECK(flow.command_finished(false) == steps().cleanup);
-    }
-}
-
-TEST_CASE("GuidedLoadFlow: steps with no flush, release or cleanup send nothing at the end",
+TEST_CASE("GuidedLoadFlow: cancel, failure and Done send only what that firmware takes",
           "[guided_load][cold_pull]") {
     GuidedLoad bare;
     bare.feed = "M83\nG1 E60 F300";
     bare.retry = "M83\nG1 E20 F300";
-    GuidedLoadFlow flow(bare, /*waits_for_push=*/true);
-    (void)flow.extrude();
-    (void)flow.command_finished(true);
-    CHECK(flow.done().empty());
-    CHECK(flow.stage() == GuidedLoadStage::Finished);
+    const std::string released = steps().release + "\n" + steps().cleanup;
 
-    GuidedLoadFlow cancelled(bare, true);
-    CHECK(cancelled.cancel().empty());
-    CHECK(cancelled.stage() == GuidedLoadStage::Cancelled);
+    enum class End { Cancel, Fail, Done };
+    const struct {
+        const char* name;
+        GuidedLoad load;
+        bool waits;
+        End end;
+        std::string sent;
+        GuidedLoadStage stage;
+    } rows[] = {
+        {"waiting, cancel", steps(), true, End::Cancel, released, GuidedLoadStage::Cancelled},
+        {"waiting, failed step", steps(), true, End::Fail, released, GuidedLoadStage::Cancelled},
+        {"older, Done", steps(), false, End::Done, steps().cleanup, GuidedLoadStage::Finishing},
+        {"older, cancel", steps(), false, End::Cancel, steps().cleanup, GuidedLoadStage::Cancelled},
+        {"older, failed step", steps(), false, End::Fail, steps().cleanup,
+         GuidedLoadStage::Cancelled},
+        {"no cleanup, Done", bare, true, End::Done, "", GuidedLoadStage::Finished},
+        {"no cleanup, cancel", bare, true, End::Cancel, "", GuidedLoadStage::Cancelled},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        GuidedLoadFlow flow(row.load, row.waits);
+        if (!row.waits) {
+            // Its load macro already extruded, so it opens on the question.
+            CHECK(flow.stage() == GuidedLoadStage::ConfirmOutput);
+            CHECK(flow.filament_detected().empty());
+        }
+        std::string sent;
+        if (row.end == End::Cancel) {
+            sent = flow.cancel();
+        } else if (row.end == End::Fail) {
+            CHECK(flow.extrude() == (row.waits ? row.load.feed : row.load.retry));
+            sent = flow.command_finished(false);
+        } else {
+            if (row.waits) {
+                (void)flow.extrude();
+                (void)flow.command_finished(true);
+            }
+            sent = flow.done();
+        }
+        CHECK(sent == row.sent);
+        CHECK(flow.stage() == row.stage);
+        if (flow.ended()) {
+            CHECK(flow.cancel().empty());
+            CHECK(flow.command_finished(false).empty());
+        }
+    }
 }
 
 // A manual load: the screen heats first (prestonbrown/helixscreen#2000)

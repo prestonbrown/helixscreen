@@ -23,6 +23,7 @@
 #include <atomic>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -53,51 +54,25 @@ struct UnconnectedClient {
 
 } // namespace
 
-TEST_CASE("send_jsonrpc 5-arg refuses send when not connected and fires error_cb",
+TEST_CASE("every send_jsonrpc overload refuses when not connected",
           "[moonraker][client][regression][eventloop][slow]") {
+    std::vector<MoonrakerError> errors;
     UnconnectedClient u;
+    auto must_not_run = [](const json&) { FAIL("Nothing was sent"); };
 
-    auto error_fired = std::make_shared<std::atomic<bool>>(false);
-    auto error_method = std::make_shared<std::string>();
-    auto error_type = std::make_shared<MoonrakerErrorType>(MoonrakerErrorType::UNKNOWN);
+    CHECK(u.client_->send_jsonrpc("printer.info") < 0);
+    CHECK(u.client_->send_jsonrpc("printer.objects.query",
+                                  json{{"objects", {{"toolhead", nullptr}}}}) < 0);
+    CHECK(u.client_->send_jsonrpc("printer.info", json(), must_not_run) == kInvalidRequestId);
+    REQUIRE(errors.empty());
 
-    auto id = u.client_->send_jsonrpc(
-        "server.files.get_directory", json{{"path", "gcodes"}},
-        [](const json&) { /* should not fire */ },
-        [error_fired, error_method, error_type](const MoonrakerError& err) {
-            error_fired->store(true);
-            *error_method = err.method;
-            *error_type = err.type;
-        });
-
-    REQUIRE(id == kInvalidRequestId);
-    REQUIRE(error_fired->load() == true);
-    REQUIRE(*error_method == "server.files.get_directory");
-    REQUIRE(*error_type == MoonrakerErrorType::CONNECTION_LOST);
-}
-
-TEST_CASE("send_jsonrpc 1-arg returns -1 when not connected",
-          "[moonraker][client][regression][eventloop][slow]") {
-    UnconnectedClient u;
-    int result = u.client_->send_jsonrpc("printer.info");
-    REQUIRE(result < 0);
-}
-
-TEST_CASE("send_jsonrpc 2-arg returns -1 when not connected",
-          "[moonraker][client][regression][eventloop][slow]") {
-    UnconnectedClient u;
-    int result = u.client_->send_jsonrpc("printer.objects.query",
-                                         json{{"objects", {{"toolhead", nullptr}}}});
-    REQUIRE(result < 0);
-}
-
-TEST_CASE("send_jsonrpc with null error_cb refuses cleanly when not connected",
-          "[moonraker][client][regression][eventloop][slow]") {
-    UnconnectedClient u;
-    // 4-arg overload — no error callback at all. Must not crash.
-    auto id =
-        u.client_->send_jsonrpc("printer.info", json(), [](const json&) { /* should not fire */ });
-    REQUIRE(id == kInvalidRequestId);
+    CHECK(u.client_->send_jsonrpc("server.files.get_directory", json{{"path", "gcodes"}},
+                                  must_not_run, [&errors](const MoonrakerError& err) {
+                                      errors.push_back(err);
+                                  }) == kInvalidRequestId);
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0].method == "server.files.get_directory");
+    CHECK(errors[0].type == MoonrakerErrorType::CONNECTION_LOST);
 }
 
 TEST_CASE("a throwing error callback at the send gate does not escape send_jsonrpc",

@@ -86,93 +86,67 @@ struct FilenameObserverFixture : public LVGLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(FilenameObserverFixture,
-                 "Filename observer: a rewritten path reported first names the original",
+                 "Filename observer: each print's thumbnail replaces the one before",
                  "[print_status][thumbnail][1339]") {
-    // Restart or reconnect while a prepared copy is already printing. Nothing
-    // has installed an override, because this process never started the job.
-    report_filename(".helix_temp/modified_1748_Widget.gcode");
+    struct Row {
+        const char* name;
+        const char* before; ///< a print already on screen, or nullptr
+        const char* report;
+        const char* effective;
+        bool no_override; ///< a name that needs no resolving installs none
+    };
+    // A rewritten copy after a plain print is the hard one: the re-entrant
+    // set_filename(printA) must not leave print A's picture up.
+    const char* rewritten = ".helix_temp/modified_1748_Widget.gcode";
+    const Row row = GENERATE_COPY(
+        Row{"rewritten path reported first", nullptr, rewritten, "Widget.gcode", true},
+        Row{"rewritten print after a plain one", "printA.gcode", rewritten, "Widget.gcode", false},
+        Row{"plain after plain", "printA.gcode", "printB.gcode", "printB.gcode", true});
+    CAPTURE(row.name);
+    if (row.before) {
+        report_filename(row.before);
+        state().print_state().set_print_thumbnail(row.before, kThumbA);
+        drain();
+        REQUIRE(Access::displayed_src(panel()) == kThumbA);
+    }
 
-    // Resolved, not overridden: no state is installed for a name the rule can
-    // derive. The effective identity is what every consumer reads.
-    CHECK(state().print_state().get_effective_print_filename() == "Widget.gcode");
-    CHECK(Access::identity_override(panel()).empty());
+    report_filename(row.report);
+    CHECK(state().print_state().get_effective_print_filename() == row.effective);
+    if (row.no_override) {
+        CHECK(Access::identity_override(panel()).empty());
+    }
 
-    // The manager stamps its publishes with the resolved original; the panel must
-    // already agree, or it drops every one of them with no retry.
-    state().print_state().set_print_thumbnail("Widget.gcode", kThumbB);
+    // The manager stamps its publishes with the effective name; the panel must already
+    // agree, or it drops every one of them with no retry.
+    state().print_state().set_print_thumbnail(row.effective, kThumbB);
     drain();
     CHECK(Access::displayed_src(panel()) == kThumbB);
-    CHECK(Access::displayed_file(panel()) == "Widget.gcode");
-}
-
-TEST_CASE_METHOD(FilenameObserverFixture,
-                 "Filename observer: a rewritten print after a plain one survives the churn",
-                 "[print_status][thumbnail][1339]") {
-    // The case set_filename()-entry tests cannot reach. Print A leaves a name in
-    // current_print_filename_, so when print B arrives as a rewritten copy the
-    // re-entrant set_filename(printA) retires the override that was just
-    // installed for B. Something must put it back before `desired` is computed.
-    report_filename("printA.gcode");
-    state().print_state().set_print_thumbnail("printA.gcode", kThumbA);
-    drain();
-    REQUIRE(Access::displayed_src(panel()) == kThumbA);
-
-    report_filename(".helix_temp/modified_1748_Widget.gcode");
-
-    CHECK(state().print_state().get_effective_print_filename() == "Widget.gcode");
-
-    state().print_state().set_print_thumbnail("Widget.gcode", kThumbB);
-    drain();
-    // The symptom this whole issue is about: print A's image must not still be
-    // the one on screen.
-    CHECK(Access::displayed_src(panel()) == kThumbB);
-    CHECK(Access::displayed_file(panel()) == "Widget.gcode");
-}
-
-TEST_CASE_METHOD(FilenameObserverFixture,
-                 "Filename observer: a plain print after a plain one keeps no override",
-                 "[print_status][thumbnail][1339]") {
-    // Control. Two ordinary prints must leave the override EMPTY - if the resolve
-    // logic ever starts installing one for a name that needs no resolving, the
-    // retirement check becomes load-bearing for every print instead of just the
-    // rewritten ones, and the two cases above would pass for the wrong reason.
-    report_filename("printA.gcode");
-    state().print_state().set_print_thumbnail("printA.gcode", kThumbA);
-    drain();
-    REQUIRE(Access::displayed_src(panel()) == kThumbA);
-
-    report_filename("printB.gcode");
-    CHECK(Access::identity_override(panel()).empty());
-    CHECK(state().print_state().get_effective_print_filename() == "printB.gcode");
-
-    state().print_state().set_print_thumbnail("printB.gcode", kThumbB);
-    drain();
-    CHECK(Access::displayed_src(panel()) == kThumbB);
-    CHECK(Access::displayed_file(panel()) == "printB.gcode");
+    CHECK(Access::displayed_file(panel()) == row.effective);
 }
 
 TEST_CASE_METHOD(FilenameObserverFixture,
                  "Filename observer: a QIDI power-loss resume shows the gcodes file's thumbnail",
                  "[print_status][thumbnail][2342]") {
-    // QIDI's resume prints its own copy, and print_stats names it by absolute path
-    // for the rest of the job. Thumbnails are looked up by the gcodes file.
-    report_filename("/home/qidi/printer_data/.cache/Cube_PLA_4m42s.gcode.3mf");
+    // QIDI's resume prints its own copy, which print_stats names by absolute path or
+    // relative to printer_data for the rest of the job.
+    struct Row {
+        bool discovered_qidi;
+        const char* report;
+        const char* effective;
+    };
+    const Row row = GENERATE(Row{false, "/home/qidi/printer_data/.cache/Cube_PLA_4m42s.gcode.3mf",
+                                 "Cube_PLA_4m42s.gcode.3mf"},
+                             Row{true, ".cache/Disc PETG.gcode", "Disc PETG.gcode"});
+    CAPTURE(row.report);
+    if (row.discovered_qidi) {
+        helix::PrinterDiscovery qidi;
+        qidi.parse_objects(json::array({"gcode_macro DETECT_INTERRUPTION", "save_variables"}));
+        state().set_hardware(qidi);
+    }
+    report_filename(row.report);
+    CHECK(state().print_state().get_effective_print_filename() == row.effective);
 
-    CHECK(state().print_state().get_effective_print_filename() == "Cube_PLA_4m42s.gcode.3mf");
-
-    state().print_state().set_print_thumbnail("Cube_PLA_4m42s.gcode.3mf", kThumbB);
+    state().print_state().set_print_thumbnail(row.effective, kThumbB);
     drain();
     CHECK(Access::displayed_src(panel()) == kThumbB);
-}
-
-TEST_CASE_METHOD(FilenameObserverFixture,
-                 "Filename observer: a QIDI resume named relative to printer_data shows the "
-                 "gcodes file's thumbnail",
-                 "[print_status][thumbnail][2342]") {
-    helix::PrinterDiscovery qidi;
-    qidi.parse_objects(json::array({"gcode_macro DETECT_INTERRUPTION", "save_variables"}));
-    state().set_hardware(qidi);
-    report_filename(".cache/Disc PETG.gcode");
-
-    CHECK(state().print_state().get_effective_print_filename() == "Disc PETG.gcode");
 }

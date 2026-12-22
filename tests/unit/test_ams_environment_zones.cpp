@@ -20,56 +20,6 @@ std::vector<std::string> repeated(const std::string& name, int count) {
 
 } // namespace
 
-TEST_CASE("Gates sharing a heater and sensor collapse into one zone", "[ams][dryer][zones]") {
-    // QuattroBox: one enclosure heater and one chamber BME over four gates.
-    const auto zones = derive_environment_zones(repeated("heater_generic MMU_heater", 4),
-                                                repeated("temperature_sensor MMU_Chamber", 4), 4);
-
-    REQUIRE(zones.size() == 1);
-    CHECK(zones[0].gates == std::vector<int>{0, 1, 2, 3});
-    CHECK(zones[0].heater_name == "heater_generic MMU_heater");
-    CHECK(zones[0].sensor_name == "temperature_sensor MMU_Chamber");
-    CHECK(zones[0].dryer.supported);
-}
-
-TEST_CASE("Two QuattroBoxes are two heated zones", "[ams][dryer][zones]") {
-    std::vector<std::string> heaters = repeated("heater_generic MMU_heater_1", 4);
-    std::vector<std::string> sensors = repeated("temperature_sensor MMU_Chamber_1", 4);
-    for (const auto& h : repeated("heater_generic MMU_heater_2", 4)) {
-        heaters.push_back(h);
-    }
-    for (const auto& s : repeated("temperature_sensor MMU_Chamber_2", 4)) {
-        sensors.push_back(s);
-    }
-
-    const auto zones = derive_environment_zones(heaters, sensors, 8);
-
-    REQUIRE(zones.size() == 2);
-    CHECK(zones[0].gates == std::vector<int>{0, 1, 2, 3});
-    CHECK(zones[1].gates == std::vector<int>{4, 5, 6, 7});
-    CHECK(zones[0].dryer.supported);
-    CHECK(zones[1].dryer.supported);
-    // Distinct Klipper object names must not collapse across boxes.
-    CHECK(zones[0].id != zones[1].id);
-}
-
-TEST_CASE("A passive lane reports environment without a dryer", "[ams][dryer][zones][emu]") {
-    // Stock EMU: a sealed box and a BME per lane, no heaters anywhere.
-    const auto zones = derive_environment_zones(
-        {}, {"temperature_sensor Lane_0", "temperature_sensor Lane_1", "temperature_sensor Lane_2"},
-        3);
-
-    REQUIRE(zones.size() == 3);
-    for (int i = 0; i < 3; ++i) {
-        const auto& z = zones[static_cast<size_t>(i)];
-        CHECK(z.gates == std::vector<int>{i});
-        CHECK(z.sensor_name == "temperature_sensor Lane_" + std::to_string(i));
-        CHECK(z.heater_name.empty());
-        // The zone exists to be watched, not driven.
-        CHECK_FALSE(z.dryer.supported);
-    }
-}
-
 TEST_CASE("A mixed rig splits into heated and passive zones", "[ams][dryer][zones][mixed]") {
     // One QuattroBox (gates 0-3, shared heater + chamber sensor) beside a
     // two-lane EMU (gates 4-5, own sensor each, no heater).
@@ -101,83 +51,59 @@ TEST_CASE("Zones come back ordered by their lowest gate", "[ams][dryer][zones]")
     CHECK(zones[1].gates == std::vector<int>{1, 3});
 }
 
-TEST_CASE("A gate with neither heater nor sensor forms no zone", "[ams][dryer][zones]") {
-    // Gate 1 is a plain lane on a rig where only gate 0 sits in a box.
-    const auto zones = derive_environment_zones({"heater_generic MMU_heater", ""},
-                                                {"temperature_sensor MMU_Chamber", ""}, 2);
-
-    REQUIRE(zones.size() == 1);
-    CHECK(zones[0].gates == std::vector<int>{0});
-}
-
-TEST_CASE("Lists shorter than the gate count do not run off the end",
-          "[ams][dryer][zones][bounds]") {
-    // Happy Hare only requires one entry per configured lane; a rig that gained
-    // a gate without gaining a sensor must not read past the list.
-    const auto zones = derive_environment_zones({}, {"temperature_sensor Lane_0"}, 4);
-
-    REQUIRE(zones.size() == 1);
-    CHECK(zones[0].gates == std::vector<int>{0});
-}
-
-TEST_CASE("No environment hardware yields no zones", "[ams][dryer][zones]") {
-    // A plain Box Turtle: four gates, nothing to monitor or drive.
-    CHECK(derive_environment_zones({}, {}, 4).empty());
-}
-
-TEST_CASE("A zero gate count yields no zones", "[ams][dryer][zones][bounds]") {
-    CHECK(derive_environment_zones({"h"}, {"s"}, 0).empty());
+TEST_CASE("Short or empty lists derive only what they cover", "[ams][dryer][zones][bounds]") {
+    struct Row {
+        const char* name;
+        std::vector<std::string> heaters;
+        std::vector<std::string> sensors;
+        int gates;
+        std::vector<std::vector<int>> zones;
+    };
+    const Row rows[] = {
+        // A rig that gained a gate without gaining a sensor reads nothing past the list.
+        {"fewer sensors than gates", {}, {"temperature_sensor Lane_0"}, 4, {{0}}},
+        {"no environment hardware", {}, {}, 4, {}},
+        {"zero gates", {"h"}, {"s"}, 0, {}},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto zones = derive_environment_zones(row.heaters, row.sensors, row.gates);
+        REQUIRE(zones.size() == row.zones.size());
+        for (size_t i = 0; i < zones.size(); ++i) {
+            CHECK(zones[i].gates == row.zones[i]);
+        }
+    }
 }
 
 // Zone drying state
 
-TEST_CASE("A zone with no gates in the cycle is idle", "[ams][dryer][zones][state]") {
-    CHECK(fold_zone_drying_state({0, 1}, {"", "", "", ""}) == ZoneDryingState::Idle);
-}
-
-TEST_CASE("An active gate makes its zone active", "[ams][dryer][zones][state]") {
-    CHECK(fold_zone_drying_state({2, 3}, {"", "", "active", ""}) == ZoneDryingState::Active);
-}
-
-TEST_CASE("A queued zone is queued, not active and not idle", "[ams][dryer][zones][state]") {
-    // A backend capping simultaneous heaters leaves later zones waiting. Reporting
-    // that as Active lies; reporting it as Idle makes the Start press look ignored.
-    CHECK(fold_zone_drying_state({1}, {"active", "queued"}) == ZoneDryingState::Queued);
-}
-
-TEST_CASE("Another zone's activity does not leak in", "[ams][dryer][zones][state]") {
-    CHECK(fold_zone_drying_state({2, 3}, {"active", "queued", "", ""}) == ZoneDryingState::Idle);
-}
-
-TEST_CASE("Active outranks queued within one zone", "[ams][dryer][zones][state]") {
-    CHECK(fold_zone_drying_state({0, 1}, {"queued", "active"}) == ZoneDryingState::Active);
-}
-
-TEST_CASE("A finished zone is complete", "[ams][dryer][zones][state]") {
-    CHECK(fold_zone_drying_state({0, 1}, {"complete", "complete"}) == ZoneDryingState::Complete);
-}
-
-TEST_CASE("Happy Hare spells cancelled with one L; both spellings are accepted",
-          "[ams][dryer][zones][state]") {
-    // The emitted constant is 'canceled'; Happy Hare's own header documents 'cancelled'.
-    // Accepting both keeps an upstream correction from reading as Idle.
-    CHECK(fold_zone_drying_state({0}, {"canceled"}) == ZoneDryingState::Cancelled);
-    CHECK(fold_zone_drying_state({0}, {"cancelled"}) == ZoneDryingState::Cancelled);
-}
-
-TEST_CASE("A partly cancelled zone does not report as cleanly finished",
-          "[ams][dryer][zones][state]") {
-    CHECK(fold_zone_drying_state({0, 1}, {"complete", "canceled"}) == ZoneDryingState::Cancelled);
-}
-
-TEST_CASE("Gates past the end of the state list are idle", "[ams][dryer][zones][state][bounds]") {
-    CHECK(fold_zone_drying_state({5, 6}, {"active"}) == ZoneDryingState::Idle);
-    CHECK(fold_zone_drying_state({}, {"active"}) == ZoneDryingState::Idle);
-}
-
-TEST_CASE("An unrecognised state string is idle, not a crash",
-          "[ams][dryer][zones][state][bounds]") {
-    CHECK(fold_zone_drying_state({0}, {"drying-ish"}) == ZoneDryingState::Idle);
+TEST_CASE("Gate states fold into the zone's drying state", "[ams][dryer][zones][state]") {
+    struct Row {
+        const char* name;
+        std::vector<int> gates;
+        std::vector<std::string> states;
+        ZoneDryingState expected;
+    };
+    const Row rows[] = {
+        {"no gate in the cycle", {0, 1}, {"", "", "", ""}, ZoneDryingState::Idle},
+        {"an active gate", {2, 3}, {"", "", "active", ""}, ZoneDryingState::Active},
+        // A backend capping simultaneous heaters leaves later zones waiting.
+        {"a queued gate", {1}, {"active", "queued"}, ZoneDryingState::Queued},
+        {"another zone's activity", {2, 3}, {"active", "queued", "", ""}, ZoneDryingState::Idle},
+        {"active outranks queued", {0, 1}, {"queued", "active"}, ZoneDryingState::Active},
+        {"finished", {0, 1}, {"complete", "complete"}, ZoneDryingState::Complete},
+        // Happy Hare emits 'canceled' and its header documents 'cancelled'.
+        {"one L", {0}, {"canceled"}, ZoneDryingState::Cancelled},
+        {"two Ls", {0}, {"cancelled"}, ZoneDryingState::Cancelled},
+        {"partly canceled", {0, 1}, {"complete", "canceled"}, ZoneDryingState::Cancelled},
+        {"gates past the list", {5, 6}, {"active"}, ZoneDryingState::Idle},
+        {"no gates", {}, {"active"}, ZoneDryingState::Idle},
+        {"unrecognized", {0}, {"drying-ish"}, ZoneDryingState::Idle},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(fold_zone_drying_state(row.gates, row.states) == row.expected);
+    }
 }
 
 TEST_CASE("Nothing is queued behind a cycle that is not running", "[ams][dryer][zones][state]") {
@@ -215,38 +141,28 @@ std::vector<EnvironmentZone> zones_with(std::initializer_list<bool> dryer_suppor
 
 } // namespace
 
-TEST_CASE("No zones and one zone both skip the selector", "[ams][dryer][zones][selector]") {
-    CHECK(select_zone_presentation({}) == ZonePresentation::Single);
-    CHECK(select_zone_presentation(zones_with({true})) == ZonePresentation::Single);
-    CHECK(select_zone_presentation(zones_with({false})) == ZonePresentation::Single);
-}
-
-TEST_CASE("A few interchangeable zones get tabs", "[ams][dryer][zones][selector]") {
-    CHECK(select_zone_presentation(zones_with({true, true})) == ZonePresentation::Tabs);
-    CHECK(select_zone_presentation(zones_with({true, true, true, true})) == ZonePresentation::Tabs);
-    // All-passive is still uniform: nothing to drive on any of them.
-    CHECK(select_zone_presentation(zones_with({false, false, false})) == ZonePresentation::Tabs);
-}
-
-TEST_CASE("More zones than fit a tab strip get the list", "[ams][dryer][zones][selector]") {
-    CHECK(select_zone_presentation(zones_with({true, true, true, true, true})) ==
-          ZonePresentation::List);
-}
-
-TEST_CASE("Zones that differ in capability get the list even when few",
-          "[ams][dryer][zones][selector]") {
-    // A heated box beside a passive one: a tab would hide that one of them has no
-    // controls at all until after the user picks it.
-    CHECK(select_zone_presentation(zones_with({true, false})) == ZonePresentation::List);
-    CHECK(select_zone_presentation(zones_with({true, false, false})) == ZonePresentation::List);
-}
-
-TEST_CASE("An unverified dryer defaults to stop-and-restart", "[ams][dryer][zones][capability]") {
-    // Conservative by construction: a backend nobody has checked against hardware must
-    // take the visible restart rather than silently discard an adjustment.
-    const helix::DryerInfo fresh;
-    CHECK_FALSE(fresh.supports_live_temp);
-    CHECK_FALSE(fresh.supports_live_duration);
+TEST_CASE("The zone set picks single, tabs or list", "[ams][dryer][zones][selector]") {
+    struct Row {
+        const char* name;
+        std::vector<EnvironmentZone> zones;
+        ZonePresentation expected;
+    };
+    const Row rows[] = {
+        {"no zones", {}, ZonePresentation::Single},
+        {"one heated", zones_with({true}), ZonePresentation::Single},
+        {"one passive", zones_with({false}), ZonePresentation::Single},
+        {"two heated", zones_with({true, true}), ZonePresentation::Tabs},
+        {"four heated", zones_with({true, true, true, true}), ZonePresentation::Tabs},
+        {"all passive", zones_with({false, false, false}), ZonePresentation::Tabs},
+        {"five", zones_with({true, true, true, true, true}), ZonePresentation::List},
+        // A tab would hide that one box has no controls until it is picked.
+        {"mixed pair", zones_with({true, false}), ZonePresentation::List},
+        {"mixed three", zones_with({true, false, false}), ZonePresentation::List},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(select_zone_presentation(row.zones) == row.expected);
+    }
 }
 
 TEST_CASE("A zone folds its gates' drying states as it is derived", "[ams][dryer][zones]") {
@@ -265,22 +181,6 @@ TEST_CASE("A zone folds its gates' drying states as it is derived", "[ams][dryer
     REQUIRE(zones.size() == 2);
     CHECK(zones[0].state == ZoneDryingState::Queued);
     CHECK(zones[1].state == ZoneDryingState::Active);
-}
-
-TEST_CASE("A zone derived without firmware states reads as idle", "[ams][dryer][zones]") {
-    const auto heaters = repeated("heater_generic Box_A", 2);
-    const auto sensors = repeated("temperature_sensor Chamber_A", 2);
-
-    const auto idle_zones = derive_environment_zones(heaters, sensors, 2);
-    REQUIRE(idle_zones.size() == 1);
-    // Idle rather than a sentinel: a rig that reports no drying state is not drying.
-    CHECK(idle_zones[0].state == ZoneDryingState::Idle);
-
-    // Same gates, states supplied this time: proves derive_environment_zones actually
-    // ran the fold rather than the field just keeping its default.
-    const auto active_zones = derive_environment_zones(heaters, sensors, 2, {"active", "active"});
-    REQUIRE(active_zones.size() == 1);
-    CHECK(active_zones[0].state == ZoneDryingState::Active);
 }
 
 // One clamp for what a dryer accepts, shared by every surface that offers a

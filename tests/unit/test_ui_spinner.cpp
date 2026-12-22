@@ -17,28 +17,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-// Helper: Create a dark mode test palette with configurable primary color
-static ThemePalette make_dark_test_palette_with_primary(lv_color_t primary) {
-    ThemePalette p = {};
-    p.screen_bg = lv_color_hex(0x121212);
-    p.overlay_bg = lv_color_hex(0x1A1A1A);
-    p.card_bg = lv_color_hex(0x1E1E1E);
-    p.elevated_bg = lv_color_hex(0x2D2D2D);
-    p.border = lv_color_hex(0x424242);
-    p.text = lv_color_hex(0xE0E0E0);
-    p.text_muted = lv_color_hex(0xA0A0A0);
-    p.text_subtle = lv_color_hex(0x808080);
-    p.primary = primary;
-    p.secondary = lv_color_hex(0x03DAC6);
-    p.tertiary = lv_color_hex(0x6C757D);
-    p.info = lv_color_hex(0x42A5F5);
-    p.success = lv_color_hex(0x4CAF50);
-    p.warning = lv_color_hex(0xFFA726);
-    p.danger = lv_color_hex(0xEF5350);
-    p.focus = lv_color_hex(0x4FC3F7);
-    return p;
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "ui_spinner: every spinner recolours with the shared style",
                  "[reactive-spinner][reactive]") {
     const char* attrs_sm[] = {"size", "sm", nullptr};
@@ -51,10 +29,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ui_spinner: every spinner recolours with th
     REQUIRE(shared_style != nullptr);
     const lv_color_t before = lv_obj_get_style_arc_color(small, LV_PART_INDICATOR);
 
-    ThemePalette palette = make_dark_test_palette_with_primary(lv_color_hex(0x9C27B0));
     auto& tm = ThemeManager::instance();
-    tm.set_palettes(palette, palette);
-    tm.set_dark_mode(true);
+    ThemePalette palette = tm.current_palette();
+    palette.primary = lv_color_hex(0x9C27B0);
+    tm.preview_palette(palette);
     lv_obj_report_style_change(nullptr);
 
     lv_style_value_t style_value;

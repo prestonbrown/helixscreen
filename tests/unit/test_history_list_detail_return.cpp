@@ -120,21 +120,32 @@ TEST_CASE_METHOD(DetailReturnFixture, "back from a history detail shows the list
     CHECK(visible_rows(rows) > 0);
     CHECK(lv_obj_get_scroll_y(content) == reading_at);
     CHECK(ListAccess::filtered_jobs(panel).size() == 40);
-}
 
-TEST_CASE_METHOD(DetailReturnFixture,
-                 "history that changes under a detail is on the list it returns to",
-                 "[history][detail_return]") {
-    open_detail();
     // A job finishes while the user reads the detail.
+    open_detail();
     ManagerAccess::set_loaded_jobs(manager, jobs_newest_first(41), HistoryScope::COMPLETE, 41);
     REQUIRE(ListAccess::filtered_jobs(panel).size() == 40);
-
     panel.on_activate();
     lv_obj_update_layout(content);
 
     CHECK(ListAccess::filtered_jobs(panel).size() == 41);
     CHECK(visible_rows(rows) > 0);
+}
+
+// Scrolling to the bottom pages older jobs into the shared cache, and the list
+// repopulates under a user who is waiting there.
+TEST_CASE_METHOD(DetailReturnFixture, "a history refresh from the shared cache keeps the scroll",
+                 "[history][paging]") {
+    lv_obj_scroll_to_y(content, lv_obj_get_scroll_bottom(content), LV_ANIM_OFF);
+    lv_obj_update_layout(content);
+    const int32_t reading_at = lv_obj_get_scroll_y(content);
+    REQUIRE(reading_at > 0);
+
+    ManagerAccess::set_loaded_jobs(manager, jobs_newest_first(90), HistoryScope::COMPLETE, 90);
+    ListAccess::refresh_from_manager(panel);
+    lv_obj_update_layout(content);
+
+    CHECK(lv_obj_get_scroll_y(content) == reading_at);
 }
 
 TEST_CASE_METHOD(DetailReturnFixture,

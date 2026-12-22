@@ -2,8 +2,6 @@
 
 #include "print_start_profile.h"
 
-#include <string>
-
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
@@ -14,28 +12,6 @@ using namespace helix;
 // the stock START_PRINT (System 1.1.13), 2026-12-10: first tool T0, adaptive
 // 4x4 mesh, then a start on T1.
 
-namespace {
-
-struct Mapped {
-    bool matched = false;
-    bool tag = false;
-    PrintStartPhase phase = PrintStartPhase::IDLE;
-    std::string message;
-};
-
-Mapped map_line(const PrintStartProfile& profile, const std::string& line) {
-    PrintStartProfile::MatchResult result;
-    if (profile.try_match_tag(line, result)) {
-        return {true, true, result.phase, result.message};
-    }
-    if (profile.try_match_pattern(line, result)) {
-        return {true, false, result.phase, result.message};
-    }
-    return {};
-}
-
-} // namespace
-
 TEST_CASE("PrintStartProfile: wondermaker_zr names the ZR's START_PRINT steps",
           "[profile][print][wondermaker_zr]") {
     auto profile = PrintStartProfile::load("wondermaker_zr");
@@ -43,13 +19,15 @@ TEST_CASE("PrintStartProfile: wondermaker_zr names the ZR's START_PRINT steps",
     REQUIRE_FALSE(profile->is_default());
     REQUIRE(profile->name() == "WonderMaker ZR Ultra / ZR Ultra-S");
 
-    struct Case {
+    struct Row {
         const char* line;
         PrintStartPhase phase;
         const char* message;
     };
+    // Heat, home, mesh, pick up, heat again: not monotonic in the phase enum, which only a
+    // tag may display.
     // clang-format off
-    const Case cases[] = {
+    const Row tags[] = {
         {"echo: START_PRINT begin",         PrintStartPhase::INITIALIZING,   "Preparing..."},
         {"// WAIT extruder S140",           PrintStartPhase::HEATING_NOZZLE, "Heating T0 for probing..."},
         {"echo: Nozzle is cleaning",        PrintStartPhase::CLEANING,       "Cleaning nozzle..."},
@@ -61,39 +39,23 @@ TEST_CASE("PrintStartProfile: wondermaker_zr names the ZR's START_PRINT steps",
         {"// WAIT extruder S215",           PrintStartPhase::HEATING_NOZZLE, "Heating nozzle to 215 \xC2\xB0" "C..."},
     };
     // clang-format on
-    for (const Case& c : cases) {
-        CAPTURE(c.line);
-        const Mapped m = map_line(*profile, c.line);
-        REQUIRE(m.matched);
-        // Heat, home, mesh, pick up, heat again: not monotonic in the phase
-        // enum, which only a tag may display.
-        CHECK(m.tag);
-        CHECK(m.phase == c.phase);
-        CHECK(m.message == c.message);
+    PrintStartProfile::MatchResult r;
+    for (const Row& row : tags) {
+        CAPTURE(row.line);
+        REQUIRE(profile->try_match_tag(row.line, r));
+        CHECK(r.phase == row.phase);
+        CHECK(r.message == row.message);
     }
-}
-
-TEST_CASE("PrintStartProfile: wondermaker_zr leaves the ZR's other lines alone",
-          "[profile][print][wondermaker_zr]") {
-    auto profile = PrintStartProfile::load("wondermaker_zr");
-    REQUIRE(profile != nullptr);
     // Heaters switched off after probing, later probe points, the end marker.
     for (const char* line : {"// WAIT extruder S0", "// Probe current number: 7",
                              "echo: START_PRINT finished", "// WAIT extruder2 S0"}) {
         CAPTURE(line);
-        CHECK_FALSE(map_line(*profile, line).tag);
+        CHECK_FALSE(profile->try_match_tag(line, r));
     }
-}
-
-TEST_CASE("PrintStartProfile: wondermaker_zr takes the endstop query as the G28",
-          "[profile][print][wondermaker_zr]") {
-    auto profile = PrintStartProfile::load("wondermaker_zr");
-    REQUIRE(profile != nullptr);
-    // Every tool change queries the lock endstop too, so it is a response
+    // Every tool change queries the lock endstop too, so the G28's query is a response
     // pattern (first detection only), never a tag.
-    const Mapped m =
-        map_line(*profile, "echelon_stepper trans_stepper:open x:open y:open z:TRIGGERED");
-    REQUIRE(m.matched);
-    CHECK_FALSE(m.tag);
-    CHECK(m.phase == PrintStartPhase::HOMING);
+    const char* endstop = "echelon_stepper trans_stepper:open x:open y:open z:TRIGGERED";
+    CHECK_FALSE(profile->try_match_tag(endstop, r));
+    REQUIRE(profile->try_match_pattern(endstop, r));
+    CHECK(r.phase == PrintStartPhase::HOMING);
 }

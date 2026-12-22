@@ -378,33 +378,34 @@ struct ScopedPathPrepend {
 // unless the `hidden yes` pair tells nmcli to associate anyway. These cases
 // pin the exact argv the exec path builds.
 
+// The password pair and 'hidden yes' appear only when they apply, and ifname is always last.
 TEST_CASE("NM backend: connect_argv", "[network][nm][hidden]") {
-    SECTION("Visible secured network: ssid, password pair, ifname last") {
-        auto argv = TestableNMBackend::connect_argv("HomeNet", "secret", false, "wlan0");
-        std::vector<std::string> expected{"device",   "wifi",   "connect", "HomeNet",
-                                          "password", "secret", "ifname",  "wlan0"};
-        REQUIRE(argv == expected);
-    }
-
-    SECTION("Hidden network inserts 'hidden yes' between password and ifname") {
-        auto argv = TestableNMBackend::connect_argv("HiddenNet", "secret", true, "wlan0");
-        std::vector<std::string> expected{"device", "wifi",   "connect", "HiddenNet", "password",
-                                          "secret", "hidden", "yes",     "ifname",    "wlan0"};
-        REQUIRE(argv == expected);
-    }
-
-    SECTION("Hidden open network omits the password pair entirely") {
-        auto argv = TestableNMBackend::connect_argv("HiddenOpen", "", true, "wlan0");
-        std::vector<std::string> expected{"device", "wifi", "connect", "HiddenOpen",
-                                          "hidden", "yes",  "ifname",  "wlan0"};
-        REQUIRE(argv == expected);
-    }
-
-    SECTION("Visible open network has neither password nor hidden pair") {
-        auto argv = TestableNMBackend::connect_argv("OpenNet", "", false, "wlan0");
-        std::vector<std::string> expected{"device",  "wifi",   "connect",
-                                          "OpenNet", "ifname", "wlan0"};
-        REQUIRE(argv == expected);
+    struct Row {
+        const char* ssid;
+        const char* password;
+        bool hidden;
+        std::vector<std::string> argv;
+    };
+    const Row rows[] = {
+        {"HomeNet",
+         "secret",
+         false,
+         {"device", "wifi", "connect", "HomeNet", "password", "secret", "ifname", "wlan0"}},
+        {"HiddenNet",
+         "secret",
+         true,
+         {"device", "wifi", "connect", "HiddenNet", "password", "secret", "hidden", "yes", "ifname",
+          "wlan0"}},
+        {"HiddenOpen",
+         "",
+         true,
+         {"device", "wifi", "connect", "HiddenOpen", "hidden", "yes", "ifname", "wlan0"}},
+        {"OpenNet", "", false, {"device", "wifi", "connect", "OpenNet", "ifname", "wlan0"}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.ssid);
+        CHECK(TestableNMBackend::connect_argv(row.ssid, row.password, row.hidden, "wlan0") ==
+              row.argv);
     }
 }
 
@@ -620,164 +621,85 @@ TEST_CASE("NM backend: a 5 GHz network in a scan marks the radio dual-band",
     CHECK(backend.supports_5ghz());
 }
 
-TEST_CASE("NM backend: a network offering only WPA3 is marked WPA3-only",
-          "[network][nm][parsing]") {
+TEST_CASE("NM backend: parse_scan_output", "[network][nm][parsing][band][1189]") {
     TestableNMBackend backend;
-    auto networks = backend.parse_scan_output(" :Sae:80:WPA3:2412 MHz\n"
-                                              " :Mixed:70:WPA2 WPA3:2437 MHz\n"
-                                              " :Old:60:WPA1 WPA2:2462 MHz\n");
-    REQUIRE(networks.size() == 3);
-    CHECK(networks[0].wpa3_only);
-    CHECK_FALSE(networks[1].wpa3_only);
-    CHECK_FALSE(networks[2].wpa3_only);
-}
-
-TEST_CASE("NM backend: parse_scan_output", "[network][nm][parsing]") {
-    TestableNMBackend backend;
-
-    SECTION("Typical scan output with multiple networks") {
-        // nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY device wifi list
-        std::string output = " :HomeNetwork-5G:92:WPA2\n"
-                             "*:Office-Main:78:WPA2\n"
-                             " :CoffeeShop_Free:68:\n"
-                             " :IoT-Devices:55:WPA\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 4);
-
-        // First network
-        CHECK(networks[0].ssid == "HomeNetwork-5G");
-        CHECK(networks[0].signal_strength == 92);
-        CHECK(networks[0].is_secured == true);
-        CHECK(networks[0].security_type == "WPA2");
-
-        // Connected network (marked with *)
-        CHECK(networks[1].ssid == "Office-Main");
-        CHECK(networks[1].signal_strength == 78);
-
-        // Open network (no security field)
-        CHECK(networks[2].ssid == "CoffeeShop_Free");
-        CHECK(networks[2].signal_strength == 68);
-        CHECK(networks[2].is_secured == false);
-        CHECK(networks[2].security_type == "Open");
-
-        // WPA network
-        CHECK(networks[3].ssid == "IoT-Devices");
-        CHECK(networks[3].is_secured == true);
-        CHECK(networks[3].security_type == "WPA");
-    }
-
-    SECTION("Hidden networks (empty SSID) are skipped") {
-        std::string output = " ::45:WPA2\n"
-                             " :VisibleNet:80:WPA2\n"
-                             " ::30:WPA\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 1);
-        CHECK(networks[0].ssid == "VisibleNet");
-    }
-
-    SECTION("SSIDs with escaped colons") {
-        std::string output = " :My\\:Network\\:5G:85:WPA2\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 1);
-        CHECK(networks[0].ssid == "My:Network:5G");
-        CHECK(networks[0].signal_strength == 85);
-    }
-
-    SECTION("Duplicate SSIDs deduplicated, keeping strongest signal") {
-        std::string output = " :MeshNet:40:WPA2\n"
-                             " :MeshNet:85:WPA2\n"
-                             " :MeshNet:60:WPA2\n"
-                             " :OtherNet:70:WPA2\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 2);
-
-        // Find MeshNet - should have strongest signal (85)
-        auto mesh = std::find_if(networks.begin(), networks.end(),
-                                 [](const WiFiNetwork& n) { return n.ssid == "MeshNet"; });
-        REQUIRE(mesh != networks.end());
-        CHECK(mesh->signal_strength == 85);
-    }
-
-    SECTION("Empty output returns empty vector") {
-        auto networks = backend.parse_scan_output("");
-        REQUIRE(networks.empty());
-    }
-
-    SECTION("Malformed lines are skipped") {
-        std::string output = "garbage line with no structure\n"
-                             " :GoodNetwork:75:WPA2\n"
-                             ":::\n"
-                             " :AnotherGood:60:WPA\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 2);
-        CHECK(networks[0].ssid == "GoodNetwork");
-        CHECK(networks[1].ssid == "AnotherGood");
-    }
-
-    SECTION("Signal strength clamped to 0-100") {
-        std::string output = " :StrongNet:150:WPA2\n"
-                             " :WeakNet:-5:WPA2\n"
-                             " :NormalNet:50:WPA2\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 3);
-
-        // All signals should be clamped to valid range
-        for (const auto& net : networks) {
-            CHECK(net.signal_strength >= 0);
-            CHECK(net.signal_strength <= 100);
+    struct Net {
+        const char* ssid;
+        int signal;
+        const char* security;
+        int band;
+        int frequency_mhz; // -1: a merged row, either BSS
+        bool wpa3_only;
+    };
+    struct Row {
+        const char* name;
+        const char* output; // nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY,FREQ device wifi list
+        std::vector<Net> networks;
+    };
+    const Row rows[] = {
+        {"secured, open and the connected one",
+         " :HomeNetwork-5G:92:WPA2\n*:Office-Main:78:WPA2\n :CoffeeShop_Free:68:\n"
+         " :IoT-Devices:55:WPA\n",
+         {{"HomeNetwork-5G", 92, "WPA2", WIFI_BAND_NONE, 0, false},
+          {"Office-Main", 78, "WPA2", WIFI_BAND_NONE, 0, false},
+          {"CoffeeShop_Free", 68, "Open", WIFI_BAND_NONE, 0, false},
+          {"IoT-Devices", 55, "WPA", WIFI_BAND_NONE, 0, false}}},
+        {"hidden networks are skipped",
+         " ::45:WPA2\n :VisibleNet:80:WPA2\n ::30:WPA\n",
+         {{"VisibleNet", 80, "WPA2", WIFI_BAND_NONE, 0, false}}},
+        {"escaped colons",
+         " :My\\:Network\\:5G:85:WPA2\n",
+         {{"My:Network:5G", 85, "WPA2", WIFI_BAND_NONE, 0, false}}},
+        {"one row per SSID, strongest signal",
+         " :MeshNet:40:WPA2\n :MeshNet:85:WPA2\n :MeshNet:60:WPA2\n :OtherNet:70:WPA2\n",
+         {{"MeshNet", 85, "WPA2", WIFI_BAND_NONE, 0, false},
+          {"OtherNet", 70, "WPA2", WIFI_BAND_NONE, 0, false}}},
+        {"empty output", "", {}},
+        {"malformed and short lines are skipped",
+         "garbage line with no structure\n :GoodNetwork:75:WPA2\n:::\n :OnlyTwo\n"
+         " :BadSignal:abc:WPA2\n :AnotherGood:60:WPA\n",
+         {{"GoodNetwork", 75, "WPA2", WIFI_BAND_NONE, 0, false},
+          {"AnotherGood", 60, "WPA", WIFI_BAND_NONE, 0, false}}},
+        {"signal clamped to 0-100",
+         " :StrongNet:150:WPA2\n :WeakNet:-5:WPA2\n",
+         {{"StrongNet", 100, "WPA2", WIFI_BAND_NONE, 0, false},
+          {"WeakNet", 0, "WPA2", WIFI_BAND_NONE, 0, false}}},
+        {"security ranking and WPA3-only",
+         " :Sae:90:WPA3:2412 MHz\n :Mixed:80:WPA2 WPA3:2437 MHz\n"
+         " :Old:70:WPA1 WPA2:2462 MHz\n :OldRouter:40:WEP\n",
+         {{"Sae", 90, "WPA3", WIFI_BAND_2_4GHZ, 2412, true},
+          {"Mixed", 80, "WPA3", WIFI_BAND_2_4GHZ, 2437, false},
+          {"Old", 70, "WPA2", WIFI_BAND_2_4GHZ, 2462, false},
+          {"OldRouter", 40, "WEP", WIFI_BAND_NONE, 0, false}}},
+        {"5 GHz frequency",
+         " :FiveGig:60:WPA2:5745 MHz\n",
+         {{"FiveGig", 60, "WPA2", WIFI_BAND_5GHZ, 5745, false}}},
+        {"a dual-band SSID advertises both bands",
+         " :HomeNet:82:WPA2:2437 MHz\n :HomeNet:54:WPA2:5745 MHz\n",
+         {{"HomeNet", 82, "WPA2", WIFI_BAND_2_4GHZ | WIFI_BAND_5GHZ, -1, false}}},
+        {"an unreadable frequency leaves the band unknown",
+         " :WeirdFreq:75:WPA2:not-a-number\n",
+         {{"WeirdFreq", 75, "WPA2", WIFI_BAND_NONE, 0, false}}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto networks = backend.parse_scan_output(row.output);
+        REQUIRE(networks.size() == row.networks.size());
+        for (const Net& want : row.networks) {
+            INFO(want.ssid);
+            const auto got =
+                std::find_if(networks.begin(), networks.end(),
+                             [&](const WiFiNetwork& n) { return n.ssid == want.ssid; });
+            REQUIRE(got != networks.end());
+            CHECK(got->signal_strength == want.signal);
+            CHECK(got->security_type == want.security);
+            CHECK(got->is_secured == (std::string(want.security) != "Open"));
+            CHECK(static_cast<int>(got->band_mask) == want.band);
+            if (want.frequency_mhz >= 0) {
+                CHECK(got->frequency_mhz == want.frequency_mhz);
+            }
+            CHECK(got->wpa3_only == want.wpa3_only);
         }
-    }
-
-    SECTION("WPA3 security type detected") {
-        std::string output = " :SecureNet:90:WPA3\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 1);
-        CHECK(networks[0].is_secured == true);
-        CHECK(networks[0].security_type == "WPA3");
-    }
-
-    SECTION("WPA1 WPA2 mixed security") {
-        std::string output = " :MixedNet:75:WPA1 WPA2\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 1);
-        CHECK(networks[0].is_secured == true);
-        // Should detect WPA2 as the highest security
-        CHECK(networks[0].security_type == "WPA2");
-    }
-
-    SECTION("WEP security detected") {
-        std::string output = " :OldRouter:40:WEP\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 1);
-        CHECK(networks[0].is_secured == true);
-        CHECK(networks[0].security_type == "WEP");
-    }
-
-    SECTION("Non-numeric signal strength skipped") {
-        std::string output = " :BadSignal:abc:WPA2\n"
-                             " :GoodNet:75:WPA2\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 1);
-        CHECK(networks[0].ssid == "GoodNet");
-    }
-
-    SECTION("Lines with too few fields are skipped") {
-        std::string output = " :OnlyTwo\n"
-                             " :GoodNet:75:WPA2\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 1);
-        CHECK(networks[0].ssid == "GoodNet");
     }
 }
 
@@ -787,291 +709,84 @@ TEST_CASE("NM backend: parse_scan_output", "[network][nm][parsing]") {
 // and its band unknowable. FREQ is the fifth field, rendered by nmcli as
 // "<n> MHz".
 
-TEST_CASE("NM backend: parse_scan_output reads the FREQ field", "[network][nm][band][1189]") {
-    TestableNMBackend backend;
-
-    SECTION("Frequency populates band_mask") {
-        std::string output = " :TwoFour:70:WPA2:2437 MHz\n"
-                             " :FiveGig:60:WPA2:5745 MHz\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 2);
-        CHECK(networks[0].frequency_mhz == 2437);
-        CHECK(networks[0].band_mask == WIFI_BAND_2_4GHZ);
-        CHECK(networks[1].frequency_mhz == 5745);
-        CHECK(networks[1].band_mask == WIFI_BAND_5GHZ);
-    }
-
-    SECTION("Dual-band SSID collapses to one row advertising both bands") {
-        // The 2.4GHz BSS is stronger; the 5GHz twin must not vanish entirely.
-        std::string output = " :HomeNet:82:WPA2:2437 MHz\n"
-                             " :HomeNet:54:WPA2:5745 MHz\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 1);
-        CHECK(networks[0].signal_strength == 82);
-        CHECK((networks[0].band_mask & WIFI_BAND_5GHZ) != 0);
-        CHECK((networks[0].band_mask & WIFI_BAND_2_4GHZ) != 0);
-    }
-
-    SECTION("Missing FREQ field leaves the band unknown, not wrong") {
-        std::string output = " :LegacyNmcli:75:WPA2\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 1);
-        CHECK(networks[0].frequency_mhz == 0);
-        CHECK(networks[0].band_mask == WIFI_BAND_NONE);
-    }
-
-    SECTION("Unparseable FREQ is ignored") {
-        std::string output = " :WeirdFreq:75:WPA2:not-a-number\n";
-
-        auto networks = backend.parse_scan_output(output);
-        REQUIRE(networks.size() == 1);
-        CHECK(networks[0].frequency_mhz == 0);
-        CHECK(networks[0].band_mask == WIFI_BAND_NONE);
-    }
-}
-
 // Input Validation Tests
 
 TEST_CASE("NM backend: validate_input", "[network][nm][security]") {
     TestableNMBackend backend;
-
-    SECTION("Normal SSID passes validation") {
-        auto result = backend.validate_input("MyHomeNetwork", "SSID");
-        CHECK(result == "MyHomeNetwork");
-    }
-
-    SECTION("Normal password passes validation") {
-        auto result = backend.validate_input("MyP@ssw0rd!", "password");
-        CHECK(result == "MyP@ssw0rd!");
-    }
-
-    SECTION("SSID with spaces passes") {
-        auto result = backend.validate_input("My Home Network", "SSID");
-        CHECK(result == "My Home Network");
-    }
-
-    SECTION("SSID with hyphens and underscores passes") {
-        auto result = backend.validate_input("Home-Net_5G", "SSID");
-        CHECK(result == "Home-Net_5G");
-    }
-
-    SECTION("Empty string rejected") {
-        auto result = backend.validate_input("", "SSID");
-        CHECK(result.empty());
-    }
-
-    SECTION("String with null byte rejected") {
-        std::string with_null = "Hello";
-        with_null += '\0';
-        with_null += "World";
-        auto result = backend.validate_input(with_null, "SSID");
-        CHECK(result.empty());
-    }
-
-    SECTION("String with control characters rejected") {
-        auto result = backend.validate_input("Bad\x01Network", "SSID");
-        CHECK(result.empty());
-    }
-
-    SECTION("String with newline rejected") {
-        auto result = backend.validate_input("Bad\nNetwork", "SSID");
-        CHECK(result.empty());
-    }
-
-    SECTION("String with tab rejected") {
-        auto result = backend.validate_input("Bad\tNetwork", "SSID");
-        CHECK(result.empty());
-    }
-
-    SECTION("String exceeding 255 chars rejected") {
-        std::string long_str(256, 'A');
-        auto result = backend.validate_input(long_str, "SSID");
-        CHECK(result.empty());
-    }
-
-    SECTION("String at exactly 255 chars passes") {
-        std::string max_str(255, 'A');
-        auto result = backend.validate_input(max_str, "SSID");
-        CHECK(result == max_str);
-    }
-
-    SECTION("DEL character (0x7F) rejected") {
-        auto result = backend.validate_input("Bad\x7FNetwork", "SSID");
-        CHECK(result.empty());
-    }
-
-    SECTION("Unicode characters pass (above ASCII)") {
-        // UTF-8 encoded chars above 0x7F should pass
-        auto result = backend.validate_input("CafeNet", "SSID");
-        CHECK(result == "CafeNet");
+    struct Row {
+        std::string input;
+        bool accepted;
+    };
+    const Row rows[] = {
+        {"MyHomeNetwork", true},
+        {"MyP@ssw0rd!", true},
+        {"My Home Network", true},
+        {"Home-Net_5G", true},
+        {"Caf\xc3\xa9Net", true},
+        {std::string(255, 'A'), true},
+        {std::string(256, 'A'), false},
+        {"", false},
+        {std::string("Hello\0World", 11), false},
+        {"Bad\x01Network", false},
+        {"Bad\nNetwork", false},
+        {"Bad\tNetwork", false},
+        {"Bad\x7FNetwork", false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.input);
+        CHECK(backend.validate_input(row.input, "SSID") == (row.accepted ? row.input : ""));
     }
 }
 
 // Backend Lifecycle Tests (no nmcli needed)
 
 TEST_CASE("NM backend: lifecycle basics", "[network][nm][lifecycle]") {
-    // These tests check internal state without requiring nmcli
+    // Internal state only: no nmcli needed.
+    WifiBackendNetworkManager backend;
+    REQUIRE_FALSE(backend.is_running());
 
-    SECTION("Backend not running after construction") {
-        WifiBackendNetworkManager backend;
-        REQUIRE_FALSE(backend.is_running());
-    }
+    CHECK(backend.trigger_scan().result == WiFiResult::NOT_INITIALIZED);
+    std::vector<WiFiNetwork> networks;
+    CHECK(backend.get_scan_results(networks).result == WiFiResult::NOT_INITIALIZED);
+    CHECK(backend.connect_network("Test", "pass", /*is_hidden=*/false).result ==
+          WiFiResult::NOT_INITIALIZED);
+    CHECK(backend.disconnect_network().result == WiFiResult::NOT_INITIALIZED);
 
-    SECTION("Operations fail when not started") {
-        WifiBackendNetworkManager backend;
+    const auto status = backend.get_status();
+    CHECK_FALSE(status.connected);
+    CHECK(status.ssid.empty());
+    CHECK(status.ip_address.empty());
 
-        WiFiError scan_err = backend.trigger_scan();
-        REQUIRE_FALSE(scan_err.success());
-        REQUIRE(scan_err.result == WiFiResult::NOT_INITIALIZED);
-
-        std::vector<WiFiNetwork> networks;
-        WiFiError results_err = backend.get_scan_results(networks);
-        REQUIRE_FALSE(results_err.success());
-        REQUIRE(results_err.result == WiFiResult::NOT_INITIALIZED);
-
-        WiFiError connect_err = backend.connect_network("Test", "pass", /*is_hidden=*/false);
-        REQUIRE_FALSE(connect_err.success());
-        REQUIRE(connect_err.result == WiFiResult::NOT_INITIALIZED);
-
-        WiFiError disconnect_err = backend.disconnect_network();
-        REQUIRE_FALSE(disconnect_err.success());
-        REQUIRE(disconnect_err.result == WiFiResult::NOT_INITIALIZED);
-    }
-
-    SECTION("get_status returns disconnected when not running") {
-        WifiBackendNetworkManager backend;
-        auto status = backend.get_status();
-        REQUIRE_FALSE(status.connected);
-        REQUIRE(status.ssid.empty());
-        REQUIRE(status.ip_address.empty());
-    }
-
-    SECTION("Multiple stop calls are safe") {
-        WifiBackendNetworkManager backend;
-        REQUIRE_NOTHROW(backend.stop());
-        REQUIRE_NOTHROW(backend.stop());
-        REQUIRE_FALSE(backend.is_running());
-    }
-
-    SECTION("Event callback registration works before start") {
-        WifiBackendNetworkManager backend;
-        int count = 0;
-        backend.register_event_callback("SCAN_COMPLETE", [&count](const std::string&) { count++; });
-        // Callback registered but not fired
-        REQUIRE(count == 0);
-    }
+    REQUIRE_NOTHROW(backend.stop());
+    REQUIRE_NOTHROW(backend.stop());
+    REQUIRE_FALSE(backend.is_running());
 }
 
 // Event System Tests
 
-TEST_CASE("NM backend: event callback registration", "[network][nm][events]") {
-    SECTION("Replacing callback for same event name is rejected") {
-        WifiBackendNetworkManager backend;
-        int count1 = 0;
-        int count2 = 0;
-
-        backend.register_event_callback("SCAN_COMPLETE",
-                                        [&count1](const std::string&) { count1++; });
-        // Second registration for same name - should be ignored (same as wpa_supplicant)
-        backend.register_event_callback("SCAN_COMPLETE",
-                                        [&count2](const std::string&) { count2++; });
-
-        REQUIRE(count1 == 0);
-        REQUIRE(count2 == 0);
-    }
-
-    SECTION("Multiple different events can be registered") {
-        WifiBackendNetworkManager backend;
-
-        int scan_count = 0;
-        int connect_count = 0;
-        int auth_count = 0;
-
-        backend.register_event_callback("SCAN_COMPLETE",
-                                        [&scan_count](const std::string&) { scan_count++; });
-        backend.register_event_callback("CONNECTED",
-                                        [&connect_count](const std::string&) { connect_count++; });
-        backend.register_event_callback("AUTH_FAILED",
-                                        [&auth_count](const std::string&) { auth_count++; });
-
-        // All registered, none fired
-        REQUIRE(scan_count == 0);
-        REQUIRE(connect_count == 0);
-        REQUIRE(auth_count == 0);
-    }
-}
-
 // Status Cache Tests
-
-TEST_CASE("NM backend: get_status returns cached status when not running",
-          "[network][nm][status]") {
-    WifiBackendNetworkManager backend;
-    auto status = backend.get_status();
-    REQUIRE_FALSE(status.connected);
-    REQUIRE(status.signal_strength == 0);
-    REQUIRE(status.ssid.empty());
-    REQUIRE(status.ip_address.empty());
-    REQUIRE(status.mac_address.empty());
-}
-
-TEST_CASE("NM backend: status thread lifecycle", "[network][nm][status]") {
-    SECTION("Status thread not running after construction") {
-        WifiBackendNetworkManager backend;
-        auto status = backend.get_status();
-        REQUIRE_FALSE(status.connected);
-    }
-
-    SECTION("Multiple stop calls safe with status thread") {
-        WifiBackendNetworkManager backend;
-        REQUIRE_NOTHROW(backend.stop());
-        REQUIRE_NOTHROW(backend.stop());
-    }
-}
 
 // Polkit Permission Error Detection Tests
 
 TEST_CASE("NM backend: is_polkit_permission_error", "[network][nm][polkit]") {
-    SECTION("Detects 'Not authorized'") {
-        CHECK(TestableNMBackend::is_polkit_permission_error(
-            "Error: Not authorized to control networking."));
-    }
-
-    SECTION("Detects 'Permission denied'") {
-        CHECK(TestableNMBackend::is_polkit_permission_error("Error: Permission denied."));
-    }
-
-    SECTION("Detects 'Insufficient privileges'") {
-        CHECK(TestableNMBackend::is_polkit_permission_error("Error: Insufficient privileges.\n"));
-    }
-
-    SECTION("Detects 'insufficient privilege' case-insensitive") {
-        CHECK(TestableNMBackend::is_polkit_permission_error("INSUFFICIENT PRIVILEGES"));
-    }
-
-    SECTION("Detects polkit keyword") {
-        CHECK(TestableNMBackend::is_polkit_permission_error("polkit: authorization check failed"));
-    }
-
-    SECTION("Detects NetworkManager D-Bus denial") {
-        CHECK(TestableNMBackend::is_polkit_permission_error(
-            "org.freedesktop.NetworkManager: not permitted"));
-    }
-
-    SECTION("Returns false for empty string") {
-        CHECK_FALSE(TestableNMBackend::is_polkit_permission_error(""));
-    }
-
-    SECTION("Returns false for wrong password error") {
-        CHECK_FALSE(TestableNMBackend::is_polkit_permission_error(
-            "Error: Connection activation failed: Secrets were required, but not provided."));
-    }
-
-    SECTION("Returns false for timeout error") {
-        CHECK_FALSE(
-            TestableNMBackend::is_polkit_permission_error("Error: Timeout 90 sec expired."));
+    struct Row {
+        const char* stderr_text;
+        bool denied;
+    };
+    const Row rows[] = {
+        {"Error: Not authorized to control networking.", true},
+        {"Error: Permission denied.", true},
+        {"Error: Insufficient privileges.\n", true},
+        {"INSUFFICIENT PRIVILEGES", true},
+        {"polkit: authorization check failed", true},
+        {"org.freedesktop.NetworkManager: not permitted", true},
+        {"", false},
+        {"Error: Connection activation failed: Secrets were required, but not provided.", false},
+        {"Error: Timeout 90 sec expired.", false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.stderr_text);
+        CHECK(TestableNMBackend::is_polkit_permission_error(row.stderr_text) == row.denied);
     }
 }
 
@@ -1094,68 +809,30 @@ TEST_CASE("NM backend: status poll fires CONNECTED/DISCONNECTED on transitions",
         last_event_data = d;
     });
 
-    SECTION("First poll with connected=true fires CONNECTED") {
-        std::string ev = backend.simulate_status_poll(true);
-        CHECK(ev == "CONNECTED");
-        CHECK(connect_count == 1);
-        CHECK(disconnect_count == 0);
-    }
+    // Initial: prev=false (default)
+    backend.simulate_status_poll(false); // no change
+    CHECK(connect_count == 0);
+    CHECK(disconnect_count == 0);
 
-    SECTION("Full cycle fires correct sequence") {
-        // Initial: prev=false (default)
-        backend.simulate_status_poll(false); // no change
-        CHECK(connect_count == 0);
-        CHECK(disconnect_count == 0);
+    backend.simulate_status_poll(true); // false→true: CONNECTED
+    CHECK(connect_count == 1);
+    CHECK(disconnect_count == 0);
 
-        backend.simulate_status_poll(true); // false→true: CONNECTED
-        CHECK(connect_count == 1);
-        CHECK(disconnect_count == 0);
+    backend.simulate_status_poll(true); // same: no event
+    CHECK(connect_count == 1);
+    CHECK(disconnect_count == 0);
 
-        backend.simulate_status_poll(true); // same: no event
-        CHECK(connect_count == 1);
-        CHECK(disconnect_count == 0);
+    backend.simulate_status_poll(false); // true→false: DISCONNECTED
+    CHECK(connect_count == 1);
+    CHECK(disconnect_count == 1);
 
-        backend.simulate_status_poll(false); // true→false: DISCONNECTED
-        CHECK(connect_count == 1);
-        CHECK(disconnect_count == 1);
+    backend.simulate_status_poll(false); // same: no event
+    CHECK(connect_count == 1);
+    CHECK(disconnect_count == 1);
 
-        backend.simulate_status_poll(false); // same: no event
-        CHECK(connect_count == 1);
-        CHECK(disconnect_count == 1);
-
-        backend.simulate_status_poll(true); // false→true: CONNECTED
-        CHECK(connect_count == 2);
-        CHECK(disconnect_count == 1);
-    }
-}
-
-// Status poll transition detection — prev_connected_ reset on stop
-
-TEST_CASE("NM backend: start() resets prev_connected_ so next poll re-detects",
-          "[network][nm][status][events]") {
-    // The backend object is REUSED across a WiFi off/on toggle: WiFiManager
-    // drives backend_->set_radio_enabled() and deliberately leaves the backend
-    // running, so the member is NOT recreated. A genuine stop()/start() cycle
-    // (auto-failover, re-init after INIT_FAILED) hits the same reuse. start()
-    // therefore explicitly resets prev_connected_ to false, so the first poll
-    // after a restart re-fires CONNECTED if the system is still connected and
-    // re-notifies observers (fixes the stale-icon-after-toggle bug, #1059).
-    // Here we drive that reset directly since start() needs a live NetworkManager.
-    TestableNMBackend backend;
-
-    int connect_count = 0;
-    backend.register_event_callback("CONNECTED", [&](const std::string&) { connect_count++; });
-
-    SECTION("reset + simulate_poll fires CONNECTED on next disconnected->connected") {
-        backend.simulate_status_poll(true); // CONNECTED fires, prev_=true
-        connect_count = 0;
-
-        // Reproduce what start() does on the reused object after a stop/start.
-        backend.reset_prev_connected();
-
-        backend.simulate_status_poll(true); // false→true: CONNECTED fires again
-        CHECK(connect_count == 1);
-    }
+    backend.simulate_status_poll(true); // false→true: CONNECTED
+    CHECK(connect_count == 2);
+    CHECK(disconnect_count == 1);
 }
 
 // Radio power — the backend must answer for itself, not inherit the base

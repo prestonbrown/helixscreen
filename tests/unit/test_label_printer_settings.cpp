@@ -5,106 +5,69 @@
 #include "config.h"
 #include "label_printer_settings.h"
 
+#include <string>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
 
-// LabelPrinterSettingsManager Tests
+TEST_CASE_METHOD(LVGLTestFixture, "label printer settings are read back from the config",
+                 "[label][settings]") {
+    Config* config = Config::get_instance();
+    auto& settings = LabelPrinterSettingsManager::instance();
+    settings.init_subjects();
 
-TEST_CASE_METHOD(LVGLTestFixture, "LabelPrinterSettingsManager default values after init",
-                 "[label]") {
-    Config::get_instance();
-    LabelPrinterSettingsManager::instance().init_subjects();
+    settings.set_printer_type("usb");
+    settings.set_usb_vid(0x04f9);
+    settings.set_usb_pid(0x2043);
+    settings.set_usb_serial("SER-1");
+    settings.set_printer_address("192.168.1.50");
+    settings.set_ipp_resource_path("printers/queue");
+    settings.set_printer_port(9200);
+    settings.set_printer_protocol("ipp");
+    settings.set_label_size_index(2);
+    settings.set_label_preset(1);
+    settings.set_label_count(4);
+    settings.set_bt_name("Label BT");
 
-    SECTION("printer_address defaults to empty") {
-        REQUIRE(LabelPrinterSettingsManager::instance().get_printer_address().empty());
-    }
+    settings.deinit_subjects();
+    settings.init_subjects();
 
-    SECTION("printer_port defaults to 9100") {
-        REQUIRE(LabelPrinterSettingsManager::instance().get_printer_port() == 9100);
-    }
+    CHECK(lv_subject_get_int(settings.subject_printer_type()) == 1);
+    CHECK(lv_subject_get_int(settings.subject_printer_configured()) == 1);
+    CHECK(config->get<std::string>("/label_printer/type", "") == "usb");
+    CHECK(settings.get_usb_vid() == 0x04f9);
+    CHECK(settings.get_usb_pid() == 0x2043);
+    CHECK(settings.get_usb_serial() == "SER-1");
+    CHECK(config->get<std::string>("/label_printer/address", "") == "192.168.1.50");
+    CHECK(settings.get_ipp_resource_path() == "printers/queue");
+    CHECK(settings.get_printer_port() == 9200);
+    CHECK(settings.get_printer_protocol() == "ipp");
+    CHECK(settings.get_label_size_index() == 2);
+    CHECK(settings.get_label_preset() == 1);
+    CHECK(settings.get_label_count() == 4);
+    CHECK(settings.get_bt_name() == "Label BT");
 
-    SECTION("label_size_index defaults to 0") {
-        REQUIRE(LabelPrinterSettingsManager::instance().get_label_size_index() == 0);
-    }
+    // The configured subject follows the address of a network printer.
+    settings.set_printer_type("network");
+    CHECK(lv_subject_get_int(settings.subject_printer_configured()) == 1);
+    settings.set_printer_address("");
+    CHECK(lv_subject_get_int(settings.subject_printer_configured()) == 0);
+    CHECK_FALSE(settings.is_configured());
+    settings.set_printer_address("192.168.1.50");
+    CHECK(lv_subject_get_int(settings.subject_printer_configured()) == 1);
 
-    SECTION("label_preset defaults to 0 (Standard)") {
-        REQUIRE(LabelPrinterSettingsManager::instance().get_label_preset() == 0);
-    }
-
-    SECTION("is_configured returns false with empty address") {
-        REQUIRE(LabelPrinterSettingsManager::instance().is_configured() == false);
-    }
-
-    SECTION("printer_configured subject is 0 with empty address") {
-        REQUIRE(lv_subject_get_int(
-                    LabelPrinterSettingsManager::instance().subject_printer_configured()) == 0);
-    }
-
-    LabelPrinterSettingsManager::instance().deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "LabelPrinterSettingsManager set/get round trips", "[label]") {
-    Config::get_instance();
-    LabelPrinterSettingsManager::instance().init_subjects();
-
-    SECTION("printer_address set/get") {
-        LabelPrinterSettingsManager::instance().set_printer_address("192.168.1.50");
-        REQUIRE(LabelPrinterSettingsManager::instance().get_printer_address() == "192.168.1.50");
-
-        LabelPrinterSettingsManager::instance().set_printer_address("");
-        REQUIRE(LabelPrinterSettingsManager::instance().get_printer_address().empty());
-    }
-
-    SECTION("printer_port set/get") {
-        LabelPrinterSettingsManager::instance().set_printer_port(9200);
-        REQUIRE(LabelPrinterSettingsManager::instance().get_printer_port() == 9200);
-
-        LabelPrinterSettingsManager::instance().set_printer_port(9100);
-        REQUIRE(LabelPrinterSettingsManager::instance().get_printer_port() == 9100);
-    }
-
-    SECTION("label_size_index set/get") {
-        LabelPrinterSettingsManager::instance().set_label_size_index(2);
-        REQUIRE(LabelPrinterSettingsManager::instance().get_label_size_index() == 2);
-
-        LabelPrinterSettingsManager::instance().set_label_size_index(0);
-        REQUIRE(LabelPrinterSettingsManager::instance().get_label_size_index() == 0);
-    }
-
-    SECTION("label_preset set/get") {
-        LabelPrinterSettingsManager::instance().set_label_preset(1);
-        REQUIRE(LabelPrinterSettingsManager::instance().get_label_preset() == 1);
-
-        LabelPrinterSettingsManager::instance().set_label_preset(2);
-        REQUIRE(LabelPrinterSettingsManager::instance().get_label_preset() == 2);
-
-        LabelPrinterSettingsManager::instance().set_label_preset(0);
-        REQUIRE(LabelPrinterSettingsManager::instance().get_label_preset() == 0);
-    }
-
-    LabelPrinterSettingsManager::instance().deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "LabelPrinterSettingsManager configured subject tracks address",
-                 "[label]") {
-    Config::get_instance();
-    LabelPrinterSettingsManager::instance().init_subjects();
-
-    SECTION("setting address updates configured subject to 1") {
-        LabelPrinterSettingsManager::instance().set_printer_address("192.168.1.50");
-        REQUIRE(lv_subject_get_int(
-                    LabelPrinterSettingsManager::instance().subject_printer_configured()) == 1);
-        REQUIRE(LabelPrinterSettingsManager::instance().is_configured() == true);
-    }
-
-    SECTION("clearing address updates configured subject to 0") {
-        LabelPrinterSettingsManager::instance().set_printer_address("192.168.1.50");
-        LabelPrinterSettingsManager::instance().set_printer_address("");
-        REQUIRE(lv_subject_get_int(
-                    LabelPrinterSettingsManager::instance().subject_printer_configured()) == 0);
-        REQUIRE(LabelPrinterSettingsManager::instance().is_configured() == false);
-    }
-
-    LabelPrinterSettingsManager::instance().deinit_subjects();
+    // Leave the shared Config the way the other label tests expect to find it.
+    settings.set_printer_address("");
+    settings.set_ipp_resource_path("");
+    settings.set_printer_port(9100);
+    settings.set_printer_protocol("raw");
+    settings.set_usb_vid(0);
+    settings.set_usb_pid(0);
+    settings.set_usb_serial("");
+    settings.set_label_size_index(0);
+    settings.set_label_preset(0);
+    settings.set_label_count(1);
+    settings.set_bt_name("");
+    settings.deinit_subjects();
 }

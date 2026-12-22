@@ -114,6 +114,10 @@ TEST_CASE_METHOD(StartBlockedFixture, "print select blocks start and states why 
         CAPTURE(static_cast<int>(s));
         CHECK(can_print() == 0);
         CHECK_FALSE(blocked_reason().empty());
+        // No job_queue component: the button stays Print.
+        CHECK(button_mode() == 0);
+        CHECK(button_label() == "Print");
+        CHECK(button_icon() == "print");
     }
 
     // Terminal states release the block and clear the reason.
@@ -151,18 +155,6 @@ TEST_CASE_METHOD(StartBlockedFixture,
     CHECK(button_label() == "Print");
     CHECK(button_icon() == "print");
     CHECK(blocked_reason().empty());
-}
-
-TEST_CASE_METHOD(StartBlockedFixture,
-                 "print select stays blocked while printing without the "
-                 "job_queue component",
-                 "[print_select][queue]") {
-    set_print_state(PrintState::Printing);
-    CHECK(can_print() == 0);
-    CHECK(button_mode() == 0);
-    CHECK(button_label() == "Print");
-    CHECK(button_icon() == "print");
-    CHECK_FALSE(blocked_reason().empty());
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "queue mode hides the cards the queue cannot honor",

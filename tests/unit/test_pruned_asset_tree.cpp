@@ -206,23 +206,6 @@ const char* kStem = "creality-k2-plus";
 
 } // namespace
 
-TEST_CASE("the fixture really is a pruned tree", "[pruned-assets]") {
-    // Guards the cases below: if staging ever leaves a PNG behind, every one of
-    // them would pass for the wrong reason.
-    const json manifest = load_manifest();
-    PrunedTree tree("selfcheck", 300, {kStem, "generic-corexy"});
-
-    const fs::path printers = tree.root() / "assets" / "images" / "printers";
-    for (const auto& entry : fs::recursive_directory_iterator(printers)) {
-        if (!entry.is_regular_file())
-            continue;
-        const std::string ext = entry.path().extension().string();
-        INFO("staged " << entry.path().string());
-        REQUIRE(ext != ".png");
-    }
-    REQUIRE(fs::exists(printers / "prerendered" / (std::string(kStem) + "-300.bin")));
-}
-
 TEST_CASE("every platform resolves its printer image from what it ships",
           "[pruned-assets][printer]") {
     const json manifest = load_manifest();

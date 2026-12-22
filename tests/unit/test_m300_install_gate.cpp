@@ -1,33 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_m300_install_gate.cpp
- * @brief Which signals install the M300 (Klipper gcode beeper) backend
- *
- * try_install_m300_backend() is the whole sound path for a buzzer-only
- * machine: no local audio hardware exists, so until it runs, every
- * SoundManager::play() is a silent no-op. These tests pin the install
- * decision at the PrinterState::set_hardware() wiring level:
- *
- *   - a beeper output_pin in objects/list          (long-standing signal)
- *   - a gcode_macro M300 in objects/list           (macro-only buzzers)
- *   - a forced-on speaker capability override      (firmware-native M300)
- *
- * and the suppressors:
- *
- *   - no Moonraker client yet (install defers, capability subject still set)
- *   - a forced-off override (user says the printer has no speaker)
- *
- * The macro arm is not hypothetical: Z-Mod's AD5X config implements M300 as a
- * shell-command macro with no output_pin object at all, so output_pin-only
- * detection left that whole machine class silent.
- *
- * A second case covers the PWM takeover: on a modded AD5M both HelixScreen's
- * PWM sysfs backend and klippy's tone_player write the same buzzer channel,
- * so a REAL has_speaker() signal hands the channel to M300 (single writer),
- * while the forced override and non-PWM backends keep the no-op contract.
- */
+// Which signals install the M300 (Klipper gcode beeper) backend, at the
+// PrinterState::set_hardware() wiring. It is the whole sound path of a buzzer-only machine. A macro
+// alone counts: Z-Mod's AD5X implements M300 as a shell-command macro with no output_pin.
 
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/sound_manager_test_access.h"
@@ -42,6 +18,7 @@
 #include <spdlog/spdlog.h>
 
 #include <memory>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -85,142 +62,81 @@ std::shared_ptr<PWMSoundBackend> make_pwm_backend() {
     return pwm;
 }
 
+/// A SoundManager with the fixture's client, over subjects registered in XML scope so
+/// speaker_subject() resolves to them.
+class M300Fixture : public MoonrakerTestFixture {
+  public:
+    M300Fixture() {
+        PrinterStateTestAccess::reset(state());
+        state().init_subjects(true);
+        sm.set_moonraker_client(&client());
+    }
+
+    void detect(const PrinterDiscovery& hw) {
+        state().set_hardware(hw);
+        UpdateQueue::instance().drain();
+    }
+
+    static PrinterDiscovery printer(const nlohmann::json& objects) {
+        PrinterDiscovery hw;
+        hw.parse_objects(objects);
+        return hw;
+    }
+
+    SoundManagerClean clean;
+    SoundManager& sm = SoundManager::instance();
+};
+
 } // namespace
 
-TEST_CASE_METHOD(MoonrakerTestFixture, "M300 backend install signals",
-                 "[sound][m300][capabilities]") {
-    SoundManagerClean clean;
-    auto& sm = SoundManager::instance();
-
-    // Re-init the fixture's subjects WITH XML-scope registration so
-    // speaker_subject() resolves to this instance's subjects. The fixture ctor
-    // registered without XML scope, and init_subjects() guards on
-    // subjects_initialized_, so reset first — the same sequence the
-    // capabilities characterization test uses.
-    PrinterStateTestAccess::reset(state());
-    state().init_subjects(true);
-
-    sm.set_moonraker_client(&client());
-
-    SECTION("output_pin beeper installs the M300 backend") {
-        PrinterDiscovery hw;
-        nlohmann::json objects = {"output_pin beeper"};
-        hw.parse_objects(objects);
-        REQUIRE(hw.has_speaker()); // setup reached the detection branch
-
-        state().set_hardware(hw);
-        UpdateQueue::instance().drain();
-
-        REQUIRE(lv_subject_get_int(speaker_subject()) == 1);
-        REQUIRE(sm.has_backend());
-    }
-
-    SECTION("gcode_macro M300 installs the M300 backend") {
-        PrinterDiscovery hw;
-        nlohmann::json objects = {"gcode_macro M300"};
-        hw.parse_objects(objects);
-        REQUIRE(hw.has_speaker()); // macro detection fired
-
-        state().set_hardware(hw);
-        UpdateQueue::instance().drain();
-
-        REQUIRE(lv_subject_get_int(speaker_subject()) == 1);
-        REQUIRE(sm.has_backend());
-    }
-
-    SECTION("a non-M300 macro is not a speaker") {
-        PrinterDiscovery hw;
-        nlohmann::json objects = {"gcode_macro M356"};
-        hw.parse_objects(objects);
-        REQUIRE_FALSE(hw.has_speaker());
-
-        state().set_hardware(hw);
-        UpdateQueue::instance().drain();
-
-        REQUIRE(lv_subject_get_int(speaker_subject()) == 0);
-        REQUIRE_FALSE(sm.has_backend());
-    }
-
-    SECTION("forced-on override installs M300 with no detected signal") {
-        PrinterDiscovery hw; // no beeper objects at all
+TEST_CASE_METHOD(M300Fixture, "M300 backend install signals", "[sound][m300][capabilities]") {
+    struct Row {
+        const char* name;
+        std::vector<const char*> objects;
+        OverrideState override_state;
+        bool client;
+        bool speaker;
+        bool backend;
+    };
+    const Row rows[] = {
+        {"output_pin beeper", {"output_pin beeper"}, OverrideState::AUTO, true, true, true},
+        {"gcode_macro M300", {"gcode_macro M300"}, OverrideState::AUTO, true, true, true},
+        {"another macro", {"gcode_macro M356"}, OverrideState::AUTO, true, false, false},
+        {"forced on, nothing detected", {}, OverrideState::ENABLE, true, true, true},
+        {"forced off despite a beeper",
+         {"output_pin beeper"},
+         OverrideState::DISABLE,
+         true,
+         false,
+         false},
+        {"nothing detected", {}, OverrideState::AUTO, true, false, false},
+        // The install waits for a client; the capability already shows.
+        {"no client", {"output_pin beeper"}, OverrideState::AUTO, false, true, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        SoundManagerTestAccess::reset(sm);
+        PrinterStateTestAccess::reset(state());
+        state().init_subjects(true);
+        sm.set_moonraker_client(row.client ? &client() : nullptr);
         PrinterStateTestAccess::set_capability_override(state(), capability::SPEAKER,
-                                                        OverrideState::ENABLE);
-        REQUIRE_FALSE(hw.has_speaker()); // only the override claims a speaker
+                                                        row.override_state);
+        nlohmann::json objects = nlohmann::json::array();
+        for (const char* o : row.objects) {
+            objects.push_back(o);
+        }
+        detect(printer(objects));
 
-        state().set_hardware(hw);
-        UpdateQueue::instance().drain();
-
-        // The override must not be a silent no-op: forcing the speaker
-        // capability on is how a firmware-native M300 printer gets sound.
-        REQUIRE(lv_subject_get_int(speaker_subject()) == 1);
-        REQUIRE(sm.has_backend());
-    }
-
-    SECTION("forced-off override suppresses M300 despite a detected beeper") {
-        PrinterDiscovery hw;
-        nlohmann::json objects = {"output_pin beeper"};
-        hw.parse_objects(objects);
-        REQUIRE(hw.has_speaker());
-        PrinterStateTestAccess::set_capability_override(state(), capability::SPEAKER,
-                                                        OverrideState::DISABLE);
-
-        state().set_hardware(hw);
-        UpdateQueue::instance().drain();
-
-        // DISABLE means "treat this printer as having no speaker": no
-        // capability subject, no backend sending gcode.
-        REQUIRE(lv_subject_get_int(speaker_subject()) == 0);
-        REQUIRE_FALSE(sm.has_backend());
-    }
-
-    SECTION("AUTO with no speaker signal installs nothing") {
-        PrinterDiscovery hw;
-        REQUIRE_FALSE(hw.has_speaker());
-
-        state().set_hardware(hw);
-        UpdateQueue::instance().drain();
-
-        REQUIRE(lv_subject_get_int(speaker_subject()) == 0);
-        REQUIRE_FALSE(sm.has_backend());
-    }
-
-    SECTION("no Moonraker client: capability is set but nothing installs") {
-        sm.set_moonraker_client(nullptr);
-
-        PrinterDiscovery hw;
-        nlohmann::json objects = {"output_pin beeper"};
-        hw.parse_objects(objects);
-        REQUIRE(hw.has_speaker());
-
-        state().set_hardware(hw);
-        UpdateQueue::instance().drain();
-
-        // The install defers (a client may arrive later), but the capability
-        // subject must already reflect the detected beeper.
-        REQUIRE(lv_subject_get_int(speaker_subject()) == 1);
-        REQUIRE_FALSE(sm.has_backend());
+        CHECK(lv_subject_get_int(speaker_subject()) == (row.speaker ? 1 : 0));
+        CHECK(sm.has_backend() == row.backend);
     }
 }
 
-TEST_CASE_METHOD(MoonrakerTestFixture, "M300 backend displaces the PWM sysfs backend",
+TEST_CASE_METHOD(M300Fixture, "M300 backend displaces the PWM sysfs backend",
                  "[sound][m300][capabilities]") {
-    SoundManagerClean clean;
-    auto& sm = SoundManager::instance();
-
-    // Re-init the fixture's subjects WITH XML-scope registration (see the
-    // install-signals case above for why).
-    PrinterStateTestAccess::reset(state());
-    state().init_subjects(true);
-
-    sm.set_moonraker_client(&client());
-
     auto pwm = make_pwm_backend();
     SoundManagerTestAccess::install_backend(sm, pwm);
-
-    PrinterDiscovery hw;
-    nlohmann::json objects = {"output_pin beeper"};
-    hw.parse_objects(objects);
-    REQUIRE(hw.has_speaker());
+    const PrinterDiscovery hw = printer({"output_pin beeper"});
 
     SECTION("a rebuild of the printer's subjects keeps the host backend's speaker capability") {
         SoundManagerTestAccess::finalize(sm);
@@ -230,76 +146,43 @@ TEST_CASE_METHOD(MoonrakerTestFixture, "M300 backend displaces the PWM sysfs bac
         CHECK(lv_subject_get_int(speaker_subject()) == 1);
     }
 
-    SECTION("real detection swaps PWM out for M300") {
-        state().set_hardware(hw);
-        UpdateQueue::instance().drain();
-
-        auto active = SoundManagerTestAccess::backend(sm);
-        REQUIRE(active != nullptr);
-        REQUIRE(active->needs_moonraker_client()); // M300 owns the channel now
-        REQUIRE(active.get() != pwm.get());        // the PWM backend is gone
-        REQUIRE(sm.has_backend());
-    }
-
-    SECTION("forced-on override alone leaves PWM installed") {
-        PrinterDiscovery empty_hw; // no beeper objects at all
+    SECTION("PWM keeps the channel without a real signal and a client to send through") {
+        // The forced override says "this printer has a speaker", not "klippy answers M300".
         PrinterStateTestAccess::set_capability_override(state(), capability::SPEAKER,
                                                         OverrideState::ENABLE);
-        REQUIRE_FALSE(empty_hw.has_speaker()); // only the override claims a speaker
+        detect(printer(nlohmann::json::array()));
+        CHECK(SoundManagerTestAccess::backend(sm).get() == pwm.get());
 
-        state().set_hardware(empty_hw);
-        UpdateQueue::instance().drain();
-
-        // The override may still install M300 when NOTHING is installed, but
-        // it must not take the buzzer channel away from PWM: it says "this
-        // printer has a speaker", not "klippy answers M300".
-        auto active = SoundManagerTestAccess::backend(sm);
-        REQUIRE(active.get() == pwm.get());
-        REQUIRE_FALSE(active->needs_moonraker_client());
+        sm.set_moonraker_client(nullptr); // a swap that tore PWM down first would leave no sound
+        detect(hw);
+        CHECK(SoundManagerTestAccess::backend(sm).get() == pwm.get());
     }
 
     SECTION("a non-PWM backend is never displaced") {
         auto stub = std::make_shared<StubHostBackend>();
         SoundManagerTestAccess::install_backend(sm, stub);
-
-        state().set_hardware(hw);
-        UpdateQueue::instance().drain();
-
-        REQUIRE(SoundManagerTestAccess::backend(sm).get() == stub.get());
+        detect(hw);
+        CHECK(SoundManagerTestAccess::backend(sm).get() == stub.get());
     }
 
-    SECTION("no client: the swap is refused and PWM stays") {
-        sm.set_moonraker_client(nullptr);
+    SECTION("real detection swaps in M300, and clearing the client restores a host backend") {
+        detect(hw);
+        auto active = SoundManagerTestAccess::backend(sm);
+        REQUIRE(active != nullptr);
+        REQUIRE(active->needs_moonraker_client()); // M300 owns the channel now
+        REQUIRE(active.get() != pwm.get());
 
-        state().set_hardware(hw);
-        UpdateQueue::instance().drain();
-
-        // M300 cannot install without a client to send gcode through — and
-        // the box must not go soundless because the swap tore PWM down first.
-        REQUIRE(SoundManagerTestAccess::backend(sm).get() == pwm.get());
-    }
-
-    SECTION("clearing the client after a swap restores a host backend") {
-        state().set_hardware(hw);
-        UpdateQueue::instance().drain();
-        REQUIRE(SoundManagerTestAccess::backend(sm)->needs_moonraker_client());
-
-        // What this environment's eager probe can provide (scoped: released
-        // before the drop path runs its own probe, so the two never contend
-        // on the same audio device).
+        // What this environment's eager probe can provide (scoped: released before the drop
+        // path runs its own probe, so the two never contend on one audio device).
         bool host_audio_available = false;
         {
             auto probe = SoundManagerTestAccess::create_backend(sm);
             host_audio_available = probe != nullptr;
         }
 
+        // The next printer may lack the M300 handler, so the displaced host backend comes back.
         sm.set_moonraker_client(nullptr);
-
-        // The M300 backend is dropped (next printer may lack the handler),
-        // and the host backend the swap displaced must come back — on a
-        // modded AD5M that is the PWM backend, and without the re-probe the
-        // box stays silent until reboot.
-        auto active = SoundManagerTestAccess::backend(sm);
+        active = SoundManagerTestAccess::backend(sm);
         if (host_audio_available) {
             REQUIRE(active != nullptr);
             REQUIRE_FALSE(active->needs_moonraker_client());
@@ -307,71 +190,32 @@ TEST_CASE_METHOD(MoonrakerTestFixture, "M300 backend displaces the PWM sysfs bac
             REQUIRE(active == nullptr);
         }
 
-        // And the gate still works for the next printer: real detection on a
-        // fresh client takes the channel again. The recovered host backend is
-        // whatever this environment provides (on the AD5M: PWM), so put the
-        // PWM stand-in back and prove detection retakes the channel.
+        // Detection on a fresh client takes the channel again, from a PWM stand-in.
         sm.shutdown();
         SoundManagerTestAccess::install_backend(sm, make_pwm_backend());
         sm.set_moonraker_client(&client());
-        state().set_hardware(hw);
-        UpdateQueue::instance().drain();
+        detect(hw);
         REQUIRE(SoundManagerTestAccess::backend(sm)->needs_moonraker_client());
     }
 }
 
-TEST_CASE_METHOD(MoonrakerTestFixture, "M300 drop without host recovery leaves no backend",
+TEST_CASE_METHOD(M300Fixture, "M300 drop without host recovery leaves no backend",
                  "[sound][m300][capabilities]") {
-    // Application::shutdown clears the SoundManager client with
-    // host_recovery=false: the manager is torn down moments later, so
-    // re-opening audio hardware and spawning a sequencer thread on the way
-    // out would be pure waste. Printer switch / transient disconnect keep the
-    // default (true) — there the gcode path is dead and local audio is the
-    // only fallback.
-    SoundManagerClean clean;
-    auto& sm = SoundManager::instance();
-
-    PrinterStateTestAccess::reset(state());
-    state().init_subjects(true);
-
-    sm.set_moonraker_client(&client());
+    // Application::shutdown clears the client with host_recovery=false, so no audio hardware is
+    // opened on the way out. A printer switch keeps the default: local audio is then all there is.
     SoundManagerTestAccess::install_backend(sm, make_pwm_backend());
-
-    PrinterDiscovery hw;
-    nlohmann::json objects = {"output_pin beeper"};
-    hw.parse_objects(objects);
-    REQUIRE(hw.has_speaker());
-
-    state().set_hardware(hw);
-    UpdateQueue::instance().drain();
+    detect(printer({"output_pin beeper"}));
     REQUIRE(sm.has_backend());
 
     sm.set_moonraker_client(nullptr, /*host_recovery=*/false);
-
-    // M300 dropped, and nothing re-probed in its place — even on a host
-    // where create_backend() would succeed.
     REQUIRE(SoundManagerTestAccess::backend(sm) == nullptr);
 }
 
-TEST_CASE_METHOD(MoonrakerTestFixture, "a user-named PWM channel survives a detected beeper",
+TEST_CASE_METHOD(M300Fixture, "a user-named PWM channel survives a detected beeper",
                  "[sound][m300][capabilities]") {
-    SoundManagerClean clean;
-    auto& sm = SoundManager::instance();
-
-    PrinterStateTestAccess::reset(state());
-    state().init_subjects(true);
-
-    sm.set_moonraker_client(&client());
     auto pwm = make_pwm_backend();
     pwm->set_klippy_shares_channel(false);
     SoundManagerTestAccess::install_backend(sm, pwm);
-
-    PrinterDiscovery hw;
-    nlohmann::json objects = {"output_pin beeper", "gcode_macro M300"};
-    hw.parse_objects(objects);
-    REQUIRE(hw.has_speaker());
-
-    state().set_hardware(hw);
-    UpdateQueue::instance().drain();
+    detect(printer({"output_pin beeper", "gcode_macro M300"}));
     REQUIRE(SoundManagerTestAccess::backend(sm) == pwm);
 }

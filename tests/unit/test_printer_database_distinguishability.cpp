@@ -223,8 +223,9 @@ std::string describe(const PrinterHardwareData& hw) {
 
 } // namespace
 
+// [slow]: replays every entry against the whole database.
 TEST_CASE("every show_in_list printer database entry is distinguishable on its own fingerprint",
-          "[printer][database][distinguishability]") {
+          "[printer][database][distinguishability][slow]") {
     const json db = load_database();
     REQUIRE(db.contains("printers"));
 
@@ -244,6 +245,14 @@ TEST_CASE("every show_in_list printer database entry is distinguishable on its o
         const PrinterHardwareData hw = fingerprint_of(entry);
         const PrinterDetectionResult result = PrinterDetector::detect(hw);
 
+        // Scoring under the entry's own strongest heuristic means the fingerprint
+        // dropped a signal, and the verdict below would be about a weaker machine.
+        int strongest = 0;
+        for (const auto& h : entry.value("heuristics", json::array())) {
+            if (!h.value("corroborating", false) && h.value("type", "") != "build_volume_range")
+                strongest = std::max(strongest, h.value("confidence", 0));
+        }
+
         std::string collision;
         if (!result.detected()) {
             collision = "its own fingerprint detects nothing";
@@ -261,6 +270,7 @@ TEST_CASE("every show_in_list printer database entry is distinguishable on its o
         INFO("detected '" << result.type_name << "' " << result.confidence << "% via "
                           << result.reason << "; runner-up '" << result.runner_up_type_name << "' "
                           << result.runner_up_confidence << "%, margin " << result.margin());
+        CHECK(result.confidence >= strongest);
         if (collision.empty()) {
             INFO(id << " is listed in known_collisions() but is now distinguishable: "
                        "remove it from the list");
@@ -273,28 +283,6 @@ TEST_CASE("every show_in_list printer database entry is distinguishable on its o
 
     // The replay ran against the shipped database, not an empty or stub one.
     REQUIRE(replayed > 50);
-}
-
-TEST_CASE("a printer database entry's own fingerprint scores for that entry",
-          "[printer][database][distinguishability]") {
-    // The replay is only a gate if the fingerprint it builds is evidence the
-    // entry actually collects: an entry scored here at less than its own
-    // strongest heuristic would mean the synthesis dropped a signal, and every
-    // verdict above would be about a weaker machine than the entry describes.
-    const json db = load_database();
-    for (const auto& entry : db["printers"]) {
-        if (!entry.value("show_in_list", true))
-            continue;
-        int strongest = 0;
-        for (const auto& h : entry.value("heuristics", json::array())) {
-            if (!h.value("corroborating", false) && h.value("type", "") != "build_volume_range")
-                strongest = std::max(strongest, h.value("confidence", 0));
-        }
-        const PrinterDetectionResult result = PrinterDetector::detect(fingerprint_of(entry));
-        INFO(entry.value("id", "") << ": " << describe(fingerprint_of(entry)));
-        INFO("detected '" << result.type_name << "' " << result.confidence << "%");
-        CHECK(result.confidence >= strongest);
-    }
 }
 
 TEST_CASE("every printer name and alias is claimed by exactly one entry",

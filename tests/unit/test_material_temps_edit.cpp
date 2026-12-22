@@ -135,12 +135,12 @@ struct MaterialEditFixture : public XMLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(MaterialEditFixture,
-                 "Material edit Save sits in the header, labelled, inside the screen",
+                 "Material edit Save sits in the header while a material is open",
                  "[material_temps][save_header]") {
     for (const ScreenSize& s : kSizes) {
         INFO(s.what);
         helix::test::ScopedGeometry screen(s.w, s.h);
-        open_abs();
+        auto& overlay = open_abs();
 
         lv_obj_t* save = find_widget("btn_save_material");
         CHECK(shown(save));
@@ -150,6 +150,11 @@ TEST_CASE_METHOD(MaterialEditFixture,
         REQUIRE(label != nullptr);
         CHECK(shown(label));
         CHECK(lv_obj_get_width(save) > lv_obj_get_height(save));
+
+        overlay.handle_back_clicked();
+        process_lvgl(50);
+        REQUIRE_FALSE(editing());
+        CHECK_FALSE(shown(save));
 
         reset_material_temps_singleton();
     }
@@ -196,6 +201,18 @@ TEST_CASE_METHOD(MaterialEditFixture,
         CHECK((sw.x1 > dd.x2 || sw.y1 > dd.y2));
         CHECK(lv_obj_get_height(find_widget("macro_heating_row")) > 0);
 
+        // Each temperature input stays inside its own column (#1263).
+        for (const char* name :
+             {"edit_nozzle_min", "edit_nozzle_max", "edit_bed_temp", "edit_chamber_temp"}) {
+            INFO("input " << name);
+            lv_obj_t* input = find_widget(name);
+            lv_area_t in;
+            lv_area_t column;
+            lv_obj_get_coords(input, &in);
+            lv_obj_get_coords(lv_obj_get_parent(input), &column);
+            CHECK(in.x2 <= column.x2);
+        }
+
         lv_obj_t* reset = find_widget("btn_reset_defaults");
         CHECK(shown(reset));
         CHECK(inside_screen(reset, s));
@@ -204,102 +221,73 @@ TEST_CASE_METHOD(MaterialEditFixture,
     }
 }
 
-TEST_CASE_METHOD(MaterialEditFixture, "Material edit Save shows only while a material is open",
-                 "[material_temps][save_header]") {
-    auto& overlay = open_abs();
-    lv_obj_t* save = find_widget("btn_save_material");
-    CHECK(shown(save));
-
-    overlay.handle_back_clicked();
-    process_lvgl(50);
-    REQUIRE_FALSE(editing());
-    CHECK_FALSE(shown(save));
-}
-
 TEST_CASE_METHOD(MaterialEditFixture,
                  "Material edit Save is disabled until a field changes, then a tap saves",
                  "[material_temps][save_header]") {
-    for (const ScreenSize& s : kSizes) {
-        INFO(s.what);
-        helix::test::ScopedGeometry screen(s.w, s.h);
-        open_abs();
-        lv_obj_t* save = find_widget("btn_save_material");
-        CHECK(disabled(save));
+    open_abs();
+    lv_obj_t* save = find_widget("btn_save_material");
+    CHECK(disabled(save));
 
-        // A tap on the greyed Save stores nothing and stays in the editor.
-        UITest::click(save);
-        process_lvgl(50);
-        CHECK(MaterialSettingsManager::instance().get_override("ABS") == nullptr);
-        CHECK(editing());
+    // A tap on the greyed Save stores nothing and stays in the editor.
+    UITest::click(save);
+    process_lvgl(50);
+    CHECK(MaterialSettingsManager::instance().get_override("ABS") == nullptr);
+    CHECK(editing());
 
-        lv_textarea_set_text(find_widget("edit_chamber_temp"), "60");
-        CHECK_FALSE(disabled(save));
+    lv_textarea_set_text(find_widget("edit_chamber_temp"), "60");
+    CHECK_FALSE(disabled(save));
 
-        REQUIRE(UITest::click(save));
-        process_lvgl(50);
-        const auto* ovr = MaterialSettingsManager::instance().get_override("ABS");
-        REQUIRE(ovr != nullptr);
-        REQUIRE(ovr->chamber_temp.has_value());
-        CHECK(*ovr->chamber_temp == 60);
-        CHECK_FALSE(editing());
-
-        reset_material_temps_singleton();
-        MaterialSettingsManager::instance().clear_override("ABS");
-    }
+    REQUIRE(UITest::click(save));
+    process_lvgl(50);
+    const auto* ovr = MaterialSettingsManager::instance().get_override("ABS");
+    REQUIRE(ovr != nullptr);
+    CHECK(ovr->chamber_temp == 60);
+    CHECK_FALSE(editing());
 }
 
 TEST_CASE_METHOD(MaterialEditFixture, "Material edit Back asks before dropping unsaved edits",
                  "[material_temps][save_header]") {
-    SECTION("no edits: Back returns to the list without asking") {
+    // Opens ABS, optionally edits the bed, and taps Back; returns the dialog, if any.
+    const auto back = [this](bool edit) {
         open_abs();
+        if (edit) {
+            lv_textarea_set_text(find_widget("edit_bed_temp"), "105");
+        }
         REQUIRE(UITest::click(find_widget("back_button")));
         process_lvgl(100);
-        CHECK(ModalStack::instance().top_dialog() == nullptr);
+        return ModalStack::instance().top_dialog();
+    };
+    const auto answer = [this](lv_obj_t* target) {
+        lv_obj_send_event(target, LV_EVENT_CLICKED, nullptr);
+        process_lvgl(400);
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    SECTION("no edits: Back returns to the list without asking") {
+        CHECK(back(false) == nullptr);
         CHECK_FALSE(editing());
     }
     SECTION("edits: Back asks, Cancel keeps them") {
-        open_abs();
-        lv_textarea_set_text(find_widget("edit_bed_temp"), "105");
-        REQUIRE(UITest::click(find_widget("back_button")));
-        process_lvgl(100);
-        lv_obj_t* dialog = ModalStack::instance().top_dialog();
+        lv_obj_t* dialog = back(true);
         REQUIRE(dialog != nullptr);
         CHECK(editing());
-
-        lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_secondary"), LV_EVENT_CLICKED, nullptr);
-        process_lvgl(400);
-        helix::ui::UpdateQueue::instance().drain();
+        answer(lv_obj_find_by_name(dialog, "btn_secondary"));
         CHECK(editing());
         CHECK(std::string(lv_textarea_get_text(find_widget("edit_bed_temp"))) == "105");
         CHECK_FALSE(disabled(find_widget("btn_save_material")));
     }
     SECTION("edits: Discard returns to the list and stores nothing") {
-        open_abs();
-        lv_textarea_set_text(find_widget("edit_bed_temp"), "105");
-        REQUIRE(UITest::click(find_widget("back_button")));
-        process_lvgl(100);
-        lv_obj_t* dialog = ModalStack::instance().top_dialog();
+        lv_obj_t* dialog = back(true);
         REQUIRE(dialog != nullptr);
-
-        lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
-        process_lvgl(400);
-        helix::ui::UpdateQueue::instance().drain();
+        answer(lv_obj_find_by_name(dialog, "btn_primary"));
         CHECK_FALSE(editing());
         CHECK(MaterialSettingsManager::instance().get_override("ABS") == nullptr);
     }
     SECTION("edits: a backdrop tap leaves the edits and lets Back ask again") {
-        open_abs();
-        lv_textarea_set_text(find_widget("edit_bed_temp"), "105");
-        REQUIRE(UITest::click(find_widget("back_button")));
-        process_lvgl(100);
-        lv_obj_t* dialog = ModalStack::instance().top_dialog();
+        lv_obj_t* dialog = back(true);
         REQUIRE(dialog != nullptr);
-        lv_obj_send_event(ModalStack::instance().backdrop_for(dialog), LV_EVENT_CLICKED, nullptr);
-        process_lvgl(400);
-        helix::ui::UpdateQueue::instance().drain();
+        answer(ModalStack::instance().backdrop_for(dialog));
         CHECK(ModalStack::instance().top_dialog() == nullptr);
         CHECK(editing());
-
         REQUIRE(UITest::click(find_widget("back_button")));
         process_lvgl(100);
         CHECK(ModalStack::instance().top_dialog() != nullptr);

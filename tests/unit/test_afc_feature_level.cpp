@@ -18,8 +18,8 @@
  * implementation: the expectations come from firmware, not from the parser.
  */
 
-#include "test_helpers/afc_test_access.h"
 #include "ams_backend_afc.h"
+#include "test_helpers/afc_test_access.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -63,46 +63,35 @@ nlohmann::json lane_v1_2_0_empty() {
 
 } // namespace
 
-TEST_CASE("AFC feature detection separates v1.1.0 from v1.2.0", "[ams][afc][feature-level]") {
-    SECTION("a real v1.1.0 lane payload reads as legacy") {
-        CHECK_FALSE(AmsBackendAfc::status_has_modern_fields(lane_v1_1_0_loaded()));
-    }
-
-    SECTION("a real v1.2.0 lane payload reads as modern") {
-        CHECK(AmsBackendAfc::status_has_modern_fields(lane_v1_2_0_loaded()));
-    }
-
-    SECTION("an EMPTY v1.2.0 lane still reads as modern") {
-        // The fields are unconditional on v1.2.0, not gated on a spool being
-        // present. If they were spool-gated, a printer with every lane empty
-        // would be misreported as legacy and nagged forever.
-        CHECK(AmsBackendAfc::status_has_modern_fields(lane_v1_2_0_empty()));
-    }
-}
-
-TEST_CASE("AFC feature detection accepts any field of the v1.2.0 block",
-          "[ams][afc][feature-level]") {
-    // AFC emits filament_name / multi_color_hexes / initial_weight together from
-    // a single `if not save_to_file:` block, so any one of them proves the block.
-    // Accepting all three keeps this working if upstream reorders or splits it.
-    SECTION("filament_name alone") {
-        CHECK(AmsBackendAfc::status_has_modern_fields(
-            nlohmann::json{{"name", "lane1"}, {"filament_name", "x"}}));
-    }
-    SECTION("initial_weight alone") {
-        CHECK(AmsBackendAfc::status_has_modern_fields(
-            nlohmann::json{{"name", "lane1"}, {"initial_weight", 1000}}));
-    }
-    SECTION("multi_color_hexes alone") {
-        CHECK(AmsBackendAfc::status_has_modern_fields(
-            nlohmann::json{{"name", "lane1"}, {"multi_color_hexes", nlohmann::json::array()}}));
-    }
-
-    SECTION("an empty-valued field still counts — presence is the signal") {
-        // filament_name is "" on an empty lane and multi_color_hexes is []. The
-        // probe asks whether AFC PUBLISHES the key, not whether it has content.
-        CHECK(AmsBackendAfc::status_has_modern_fields(
-            nlohmann::json{{"name", "lane4"}, {"filament_name", ""}}));
+TEST_CASE("AFC feature detection keys on the v1.2.0 field block", "[ams][afc][feature-level]") {
+    auto rich_legacy = lane_v1_1_0_loaded();
+    rich_legacy["td1_td"] = "";
+    rich_legacy["endstops"] = "load,hub,tool_start";
+    rich_legacy["buffer_status"] = "Advancing";
+    struct Row {
+        const char* name;
+        nlohmann::json lane;
+        bool modern;
+    };
+    // AFC emits filament_name, multi_color_hexes and initial_weight together, so any
+    // one proves the block. Publishing the key is the signal, whatever it holds.
+    const Row rows[] = {
+        {"v1.1.0, loaded", lane_v1_1_0_loaded(), false},
+        {"v1.1.0 with plenty of other data", rich_legacy, false},
+        {"empty object", nlohmann::json::object(), false},
+        {"v1.2.0, loaded", lane_v1_2_0_loaded(), true},
+        // Spool-gated fields would nag a printer with every lane empty forever.
+        {"v1.2.0, empty lane", lane_v1_2_0_empty(), true},
+        {"filament_name alone", {{"name", "lane1"}, {"filament_name", "x"}}, true},
+        {"empty filament_name alone", {{"name", "lane4"}, {"filament_name", ""}}, true},
+        {"initial_weight alone", {{"name", "lane1"}, {"initial_weight", 1000}}, true},
+        {"multi_color_hexes alone",
+         {{"name", "lane1"}, {"multi_color_hexes", nlohmann::json::array()}},
+         true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(AmsBackendAfc::status_has_modern_fields(row.lane) == row.modern);
     }
 }
 
@@ -128,54 +117,21 @@ class AfcFeatureLevelHelper : public AmsBackendAfc {
 
 TEST_CASE("AFC feature probe learns the lane prefix from a status frame",
           "[ams][afc][feature-level]") {
-    // A status frame can only tell us WHICH object name the firmware uses. It
-    // can never tell us which fields exist: the subscription is field-scoped
-    // (afc_stepper_fields in moonraker_discovery_sequence.cpp) and never asks
-    // for filament_name/multi_color_hexes/initial_weight, so those keys are
-    // absent from every frame regardless of AFC version. Probing a frame
-    // reported "legacy" against a BoxTurtle confirmed on v1.2.0 by direct query.
-    // The fields come from probe_feature_level()'s explicit unscoped query.
-    SECTION("BoxTurtle publishes AFC_stepper") {
-        AfcFeatureLevelHelper afc;
-        afc.feed_frame(nlohmann::json{{"AFC_stepper lane1", lane_v1_1_0_loaded()}});
-        CHECK(afc.prefix() == "AFC_stepper ");
-    }
-
-    SECTION("OpenAMS and friends publish AFC_lane") {
-        AfcFeatureLevelHelper afc;
-        afc.feed_frame(nlohmann::json{{"AFC_lane lane1", lane_v1_1_0_loaded()}});
-        CHECK(afc.prefix() == "AFC_lane ");
-    }
-
-    SECTION("the prefix is learnable with NO slot registry") {
-        // The learner must not sit inside the `i < slots_.slot_count()` loops —
-        // a frame arriving before discovery builds the registry matches nothing
-        // there, and the probe would never fire at all.
-        AfcFeatureLevelHelper afc; // zero slots
-        afc.feed_frame(nlohmann::json{{"AFC_stepper lane3", lane_v1_1_0_loaded()}});
-        CHECK(afc.prefix() == "AFC_stepper ");
-    }
-
-    SECTION("a frame with no lane object teaches nothing") {
-        AfcFeatureLevelHelper afc;
-        afc.feed_frame(nlohmann::json{{"AFC", nlohmann::json{{"current_state", "Idle"}}}});
-        CHECK(afc.prefix().empty());
-    }
-}
-
-TEST_CASE("AFC feature detection ignores unrelated fields", "[ams][afc][feature-level]") {
-    // A lane carrying plenty of data but none of the v1.2.0 block is legacy.
-    // Guards against the probe drifting into "has any rich field" and going
-    // permanently quiet on old firmware.
-    SECTION("a rich v1.1.0 payload is still legacy") {
-        auto j = lane_v1_1_0_loaded();
-        j["td1_td"] = "";
-        j["endstops"] = "load,hub,tool_start";
-        j["buffer_status"] = "Advancing";
-        CHECK_FALSE(AmsBackendAfc::status_has_modern_fields(j));
-    }
-
-    SECTION("an empty object is legacy, not modern") {
-        CHECK_FALSE(AmsBackendAfc::status_has_modern_fields(nlohmann::json::object()));
+    // A frame only says which object name the firmware uses: the subscription is
+    // field-scoped, so which fields exist comes from probe_feature_level()'s query.
+    struct Row {
+        const char* object; ///< BoxTurtle publishes AFC_stepper, OpenAMS AFC_lane
+        const char* prefix;
+    };
+    const Row rows[] = {
+        {"AFC_stepper lane1", "AFC_stepper "},
+        {"AFC_lane lane1", "AFC_lane "},
+        {"AFC", ""},
+    };
+    for (const Row& row : rows) {
+        INFO(row.object);
+        AfcFeatureLevelHelper afc; // no slot registry: discovery has not run
+        afc.feed_frame(nlohmann::json{{row.object, lane_v1_1_0_loaded()}});
+        CHECK(afc.prefix() == row.prefix);
     }
 }

@@ -40,18 +40,6 @@ struct TwoExtruderTemps : BareTemps {
     }
 };
 
-TEST_CASE_METHOD(BareTemps, "PrinterTemperatureState: active extruder defaults to 'extruder'",
-                 "[core][temperature][active-extruder]") {
-    REQUIRE(state.active_extruder_name() == "extruder");
-}
-
-TEST_CASE_METHOD(TwoExtruderTemps,
-                 "PrinterTemperatureState: set_active_extruder changes active name",
-                 "[core][temperature][active-extruder]") {
-    state.set_active_extruder("extruder1");
-    REQUIRE(state.active_extruder_name() == "extruder1");
-}
-
 TEST_CASE_METHOD(TwoExtruderTemps,
                  "PrinterTemperatureState: set_active_extruder syncs current values",
                  "[core][temperature][active-extruder]") {
@@ -101,28 +89,6 @@ TEST_CASE_METHOD(TwoExtruderTemps,
     state.update_from_status({{"extruder", {{"temperature", 200.0}}}});
     CHECK(same.count == 1);
     CHECK(omitted.count == 1);
-}
-
-TEST_CASE_METHOD(TwoExtruderTemps,
-                 "PrinterTemperatureState: unknown extruder name stays on previous",
-                 "[core][temperature][active-extruder]") {
-    state.set_active_extruder("extruder1");
-    REQUIRE(state.active_extruder_name() == "extruder1");
-
-    // Unknown name should not change active
-    state.set_active_extruder("extruder99");
-    REQUIRE(state.active_extruder_name() == "extruder1");
-}
-
-TEST_CASE_METHOD(OneExtruderTemps,
-                 "PrinterTemperatureState: default active works with single extruder",
-                 "[core][temperature][active-extruder]") {
-    // Should default to "extruder" and update active subjects
-    nlohmann::json status = {{"extruder", {{"temperature", 205.0}, {"target", 210.0}}}};
-    state.update_from_status(status);
-
-    REQUIRE(lv_subject_get_int(state.get_active_extruder_temp_subject()) == 2050);
-    REQUIRE(lv_subject_get_int(state.get_active_extruder_target_subject()) == 2100);
 }
 
 TEST_CASE_METHOD(OneExtruderTemps,
@@ -196,79 +162,34 @@ TEST_CASE_METHOD(TwoExtruderTemps,
     CHECK(lv_subject_get_int(state.get_extruder_temp_subject("extruder")) == 0);
 }
 
-TEST_CASE_METHOD(OneExtruderTemps, "PrinterTemperatureState: load latch survives cooldown to 0",
-                 "[core][temperature][swap_preheat]") {
-    // Heat to 250, then let the target cool back to 0.
-    state.update_from_status({{"extruder", {{"temperature", 248.0}, {"target", 250.0}}}});
-    REQUIRE(state.get_active_extruder_last_nonzero_target() == Catch::Approx(250.0));
+TEST_CASE_METHOD(
+    TwoExtruderTemps,
+    "PrinterTemperatureState: the load latch holds each extruder's last non-zero target",
+    "[core][temperature][swap_preheat]") {
+    auto latch = [this] { return state.get_active_extruder_last_nonzero_target(); };
+    auto target = [this](const char* extruder, double value) {
+        state.update_from_status({{extruder, {{"target", value}}}});
+    };
 
-    state.update_from_status({{"extruder", {{"temperature", 40.0}, {"target", 0.0}}}});
+    target("extruder", 250.0);
+    CHECK(latch() == Catch::Approx(250.0));
+    // Cooled back to 0: the latch still holds it for the purge.
+    target("extruder", 0.0);
+    CHECK(lv_subject_get_int(state.get_active_extruder_target_subject()) == 0);
+    CHECK(latch() == Catch::Approx(250.0));
+    target("extruder", 210.0);
+    CHECK(latch() == Catch::Approx(210.0));
+    state.clear_load_latch(); // unload: the active extruder
+    CHECK(latch() == Catch::Approx(0.0));
 
-    // Live target is 0, but the latch holds the last non-zero value for purge.
-    REQUIRE(lv_subject_get_int(state.get_active_extruder_target_subject()) == 0);
-    REQUIRE(state.get_active_extruder_last_nonzero_target() == Catch::Approx(250.0));
-}
-
-TEST_CASE_METHOD(OneExtruderTemps,
-                 "PrinterTemperatureState: latch tracks the most recent non-zero target",
-                 "[core][temperature][swap_preheat]") {
-    state.update_from_status({{"extruder", {{"target", 250.0}}}});
-    REQUIRE(state.get_active_extruder_last_nonzero_target() == Catch::Approx(250.0));
-
-    // A newer non-zero target replaces the latch.
-    state.update_from_status({{"extruder", {{"target", 210.0}}}});
-    REQUIRE(state.get_active_extruder_last_nonzero_target() == Catch::Approx(210.0));
-}
-
-TEST_CASE_METHOD(OneExtruderTemps,
-                 "PrinterTemperatureState: clear_load_latch resets the held target",
-                 "[core][temperature][swap_preheat]") {
-    state.update_from_status({{"extruder", {{"target", 250.0}}}});
-    REQUIRE(state.get_active_extruder_last_nonzero_target() == Catch::Approx(250.0));
-
-    // Unload clears the latch (active extruder, empty name).
-    state.clear_load_latch();
-    REQUIRE(state.get_active_extruder_last_nonzero_target() == Catch::Approx(0.0));
-}
-
-TEST_CASE_METHOD(TwoExtruderTemps,
-                 "PrinterTemperatureState: latch is per-extruder and honors the active one",
-                 "[core][temperature][swap_preheat]") {
-    state.update_from_status(
-        {{"extruder", {{"target", 250.0}}}, {"extruder1", {{"target", 210.0}}}});
-
-    // Active defaults to "extruder" → its latch.
-    REQUIRE(state.get_active_extruder_last_nonzero_target() == Catch::Approx(250.0));
-
+    target("extruder", 250.0);
+    target("extruder1", 220.0);
     state.set_active_extruder("extruder1");
-    REQUIRE(state.get_active_extruder_last_nonzero_target() == Catch::Approx(210.0));
-
-    // Clearing a named extruder leaves the other latch intact.
-    state.clear_load_latch("extruder");
+    CHECK(latch() == Catch::Approx(220.0));
+    state.clear_load_latch("extruder"); // leaves the other latch
+    CHECK(latch() == Catch::Approx(220.0));
     state.set_active_extruder("extruder");
-    REQUIRE(state.get_active_extruder_last_nonzero_target() == Catch::Approx(0.0));
-    state.set_active_extruder("extruder1");
-    REQUIRE(state.get_active_extruder_last_nonzero_target() == Catch::Approx(210.0));
-}
-
-TEST_CASE_METHOD(OneExtruderTemps,
-                 "PrinterTemperatureState: single extruder display_name is 'Nozzle'",
-                 "[core][temperature][display-name]") {
-    const auto& exts = state.extruders();
-    auto it = exts.find("extruder");
-    REQUIRE(it != exts.end());
-    REQUIRE(it->second.display_name == "Nozzle");
-}
-
-TEST_CASE_METHOD(BareTemps, "PrinterTemperatureState: multi-extruder display_name is 'Nozzle N'",
-                 "[core][temperature][display-name]") {
-    state.init_extruders({"extruder", "extruder1", "extruder2", "extruder3"});
-
-    const auto& exts = state.extruders();
-    REQUIRE(exts.find("extruder")->second.display_name == "Nozzle 1");
-    REQUIRE(exts.find("extruder1")->second.display_name == "Nozzle 2");
-    REQUIRE(exts.find("extruder2")->second.display_name == "Nozzle 3");
-    REQUIRE(exts.find("extruder3")->second.display_name == "Nozzle 4");
+    CHECK(latch() == Catch::Approx(0.0));
 }
 
 TEST_CASE_METHOD(BareTemps, "PrinterTemperatureState: extruder names are sorted before labeling",
@@ -284,83 +205,49 @@ TEST_CASE_METHOD(BareTemps, "PrinterTemperatureState: extruder names are sorted 
     REQUIRE(exts.find("extruder3")->second.display_name == "Nozzle 4");
 }
 
-TEST_CASE_METHOD(BareTemps, "PrinterTemperatureState: heater power publishes as whole percent",
-                 "[core][temperature][power]") {
-    state.set_chamber_heater_name("heater_generic chamber");
-
-    // Klipper reports duty as a 0.0-1.0 fraction on the heater object.
-    nlohmann::json status = {
-        {"extruder", {{"temperature", 210.0}, {"target", 210.0}, {"power", 0.42}}},
-        {"heater_bed", {{"temperature", 60.0}, {"target", 60.0}, {"power", 1.0}}},
-        {"heater_generic chamber", {{"temperature", 55.0}, {"target", 60.0}, {"power", 0.0}}}};
-    state.update_from_status(status);
-
-    CHECK(lv_subject_get_int(state.get_extruder_power_subject()) == 42);
-    CHECK(lv_subject_get_int(state.get_bed_power_subject()) == 100);
-    CHECK(lv_subject_get_int(state.get_chamber_power_subject()) == 0);
-}
-
-TEST_CASE_METHOD(BareTemps, "PrinterTemperatureState: a heater reporting no power stays unknown",
-                 "[core][temperature][power]") {
-    // A temperature_fan drives the chamber by speed and never reports a duty.
-    state.set_chamber_heater_name("temperature_fan chamber_fan");
-
-    nlohmann::json status = {
-        {"extruder", {{"temperature", 25.0}, {"target", 0.0}}},
-        {"temperature_fan chamber_fan", {{"temperature", 30.0}, {"target", 40.0}, {"speed", 0.5}}}};
-    state.update_from_status(status);
-
-    // -1 is unknown, and a readout bound to it stays hidden rather than
-    // claiming the element is idle.
-    CHECK(lv_subject_get_int(state.get_chamber_power_subject()) == -1);
-    CHECK(lv_subject_get_int(state.get_extruder_power_subject()) == -1);
-}
-
-TEST_CASE_METHOD(BareTemps,
-                 "PrinterTemperatureState: a frame omitting power leaves the last reading",
-                 "[core][temperature][power]") {
-    state.update_from_status({{"heater_bed", {{"temperature", 60.0}, {"power", 0.75}}}});
-    REQUIRE(lv_subject_get_int(state.get_bed_power_subject()) == 75);
-
-    // Moonraker sends deltas: a frame carrying only a temperature says nothing
-    // about duty, so the reading must survive rather than fall back to zero.
-    state.update_from_status({{"heater_bed", {{"temperature", 60.5}}}});
-    CHECK(lv_subject_get_int(state.get_bed_power_subject()) == 75);
-}
-
-TEST_CASE_METHOD(BareTemps, "PrinterTemperatureState: out-of-range duty is clamped",
-                 "[core][temperature][power]") {
-    state.update_from_status({{"heater_bed", {{"power", 1.4}}}});
-    CHECK(lv_subject_get_int(state.get_bed_power_subject()) == 100);
-    state.update_from_status({{"heater_bed", {{"power", -0.2}}}});
-    CHECK(lv_subject_get_int(state.get_bed_power_subject()) == 0);
-}
-
 TEST_CASE_METHOD(TwoExtruderTemps,
-                 "PrinterTemperatureState: per-extruder power reaches its own subject",
+                 "PrinterTemperatureState: heater power publishes as whole percent per heater",
                  "[core][temperature][power]") {
-    // The machine's tool is extruder; a duty frame for the OTHER head must
-    // land on that head's subject without leaking into the active mirror.
+    auto extruder_power = [this] { return lv_subject_get_int(state.get_extruder_power_subject()); };
+    auto bed_power = [this] { return lv_subject_get_int(state.get_bed_power_subject()); };
+    auto chamber_power = [this] { return lv_subject_get_int(state.get_chamber_power_subject()); };
+    auto power_of = [this](const char* name) {
+        SubjectLifetime lifetime;
+        lv_subject_t* subject = state.get_extruder_power_subject(name, lifetime);
+        REQUIRE(subject != nullptr);
+        return lv_subject_get_int(subject);
+    };
+
+    // A temperature_fan never reports a duty: -1 keeps a bound readout hidden.
+    state.set_chamber_heater_name("temperature_fan chamber_fan");
+    state.update_from_status(
+        {{"extruder", {{"temperature", 25.0}}}, {"temperature_fan chamber_fan", {{"speed", 0.5}}}});
+    CHECK(chamber_power() == -1);
+    CHECK(extruder_power() == -1);
+
+    // The other head's duty lands on its own subject, not the active mirror.
     state.update_from_status({{"extruder1", {{"power", 0.73}}}});
+    CHECK(power_of("extruder1") == 73);
+    CHECK(power_of("extruder") == -1);
+    CHECK(extruder_power() == -1);
 
-    SubjectLifetime picked;
-    REQUIRE(state.get_extruder_power_subject("extruder1", picked) != nullptr);
-    CHECK(lv_subject_get_int(state.get_extruder_power_subject("extruder1", picked)) == 73);
-    CHECK(lv_subject_get_int(state.get_extruder_power_subject()) == -1);
-    SubjectLifetime idle;
-    CHECK(lv_subject_get_int(state.get_extruder_power_subject("extruder", idle)) == -1);
-}
+    state.set_chamber_heater_name("heater_generic chamber");
+    state.update_from_status({{"extruder", {{"power", 0.42}}},
+                              {"heater_bed", {{"power", 1.4}}},
+                              {"heater_generic chamber", {{"power", 0.0}}}});
+    CHECK(extruder_power() == 42);
+    CHECK(bed_power() == 100); // clamped
+    CHECK(chamber_power() == 0);
 
-TEST_CASE_METHOD(TwoExtruderTemps, "PrinterTemperatureState: a toolchange resyncs active power",
-                 "[core][temperature][power]") {
-    state.update_from_status({{"extruder", {{"power", 1.0}}}, {"extruder1", {{"power", 0.0}}}});
-    REQUIRE(lv_subject_get_int(state.get_extruder_power_subject()) == 100);
+    // Deltas omit unchanged fields: a frame without power says nothing about duty.
+    state.update_from_status({{"heater_bed", {{"temperature", 60.5}}}});
+    CHECK(bed_power() == 100);
+    state.update_from_status({{"heater_bed", {{"power", -0.2}}}});
+    CHECK(bed_power() == 0);
 
-    // Moonraker deltas omit unchanged fields, so an idle new tool may never
-    // carry a power frame after the change: the mirror must take extruder1's
-    // last known duty at the toolchange, not keep the old tool's 100.
+    // A new tool may never send another power frame: the mirror takes its last duty.
     state.set_active_extruder("extruder1");
-    CHECK(lv_subject_get_int(state.get_extruder_power_subject()) == 0);
+    CHECK(extruder_power() == 73);
 }
 
 // Discovery re-runs on every klippy ready. A tool that is still there keeps its

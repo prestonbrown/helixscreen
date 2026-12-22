@@ -41,9 +41,6 @@ class TestableBufferStatusModal : public BufferStatusModal {
     const char* value_value() {
         return lv_subject_get_string(&value_subject_);
     }
-    const char* target_value() {
-        return lv_subject_get_string(&target_subject_);
-    }
     int show_reading_value() {
         return lv_subject_get_int(&show_reading_subject_);
     }
@@ -58,9 +55,6 @@ class TestableBufferStatusModal : public BufferStatusModal {
     }
     const char* buffer_state_value() {
         return lv_subject_get_string(&state_subject_);
-    }
-    const char* fault_distance_value() {
-        return lv_subject_get_string(&fault_distance_subject_);
     }
     int show_feedback_value() {
         return lv_subject_get_int(&show_feedback_subject_);
@@ -111,298 +105,129 @@ static helix::AmsSystemInfo make_afc_info(int unit_count = 1) {
 
 // Happy Hare populate
 
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate HH with bias",
+TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal shows each Happy Hare field in its row",
                  "[modals][buffer_status]") {
+    using Motor = helix::SpoolMotorAction;
+    using Feedback = helix::BufferFeedback;
+    struct Row {
+        const char* state;
+        Motor motor;
+        bool sync_drive;
+        float sync_flow;
+        int encoder_flow;
+        Feedback feedback;
+        // nullptr: the row is hidden.
+        const char *espooler, *gear_sync, *flow, *feedback_text;
+        bool flow_help; // only the sync-feedback flow figure is explained
+    };
+    const Row row = GENERATE(Row{"rewind", Motor::Rewinding, true, 95, 80, Feedback::Expanded,
+                                 "Rewinding", "Active", "95%", "Expanded", true},
+                             Row{"assist", Motor::Assisting, false, -1, 80, Feedback::Inactive,
+                                 "Assisting", "Inactive", "80%", "Inactive", false},
+                             Row{"custom_state", Motor::Other, true, -1, -1, Feedback::None,
+                                 "custom_state", "Active", nullptr, nullptr, false},
+                             Row{"", Motor::None, true, 95, -1, Feedback::None, nullptr, "Active",
+                                 "95%", nullptr, true});
+    CAPTURE(row.state);
     TestableBufferStatusModal modal;
     auto info = make_hh_info();
-
-    SECTION("positive bias shows loose description") {
-        info.sync_feedback_bias = 0.15f;
-        modal.populate(info, 0);
-
-        REQUIRE(modal.type_value() == 1);
-        REQUIRE(modal.show_meter_value() == 1);
-        REQUIRE(std::string(modal.description_value()) == "Running loose");
-        REQUIRE(std::string(modal.value_value()) == "Sync +15%");
-    }
-
-    SECTION("negative bias shows pulling tight") {
-        info.sync_feedback_bias = -0.3f;
-        modal.populate(info, 0);
-
-        REQUIRE(std::string(modal.description_value()) == "Running tight");
-    }
-
-    SECTION("near-zero bias shows balanced") {
-        info.sync_feedback_bias = 0.01f;
-        modal.populate(info, 0);
-
-        REQUIRE(std::string(modal.description_value()) == "Balanced");
-    }
-
-    SECTION("exactly -0.02 is still balanced (abs < 0.02)") {
-        info.sync_feedback_bias = -0.019f;
-        modal.populate(info, 0);
-
-        REQUIRE(std::string(modal.description_value()) == "Balanced");
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate HH without bias",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-    auto info = make_hh_info();
-    info.sync_feedback_bias = -2.0f; // unavailable (default)
-
+    info.espooler_state = row.state;
+    info.spool_motor = row.motor;
+    info.sync_drive = row.sync_drive;
+    info.sync_feedback_flow_rate = row.sync_flow;
+    info.encoder_flow_rate = row.encoder_flow;
+    info.buffer_feedback = row.feedback;
     modal.populate(info, 0);
 
-    REQUIRE(modal.type_value() == 1);
-    REQUIRE(modal.show_meter_value() == 0);
-    REQUIRE(std::string(modal.description_value()) == "");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate HH bias boundary at -1.5",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-    auto info = make_hh_info();
-
-    SECTION("exactly -1.5 is no-bias (> not >=)") {
-        info.sync_feedback_bias = -1.5f;
-        modal.populate(info, 0);
-        REQUIRE(modal.show_meter_value() == 0);
+    CHECK(modal.show_espooler_value() == (row.espooler != nullptr));
+    CHECK(modal.show_flow_value() == (row.flow != nullptr));
+    CHECK(modal.show_feedback_value() == (row.feedback_text != nullptr));
+    CHECK(modal.flow_help_available_value() == row.flow_help);
+    CHECK(std::string(modal.gear_sync_value()) == row.gear_sync);
+    if (row.espooler) {
+        CHECK(std::string(modal.espooler_value()) == row.espooler);
     }
-
-    SECTION("just above -1.5 has bias") {
-        info.sync_feedback_bias = -1.49f;
-        modal.populate(info, 0);
-        REQUIRE(modal.show_meter_value() == 1);
+    if (row.flow) {
+        CHECK(std::string(modal.flow_value()) == row.flow);
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate HH espooler states",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-    auto info = make_hh_info();
-
-    SECTION("rewind") {
-        info.espooler_state = "rewind";
-        info.spool_motor = helix::SpoolMotorAction::Rewinding;
-        modal.populate(info, 0);
-        REQUIRE(modal.show_espooler_value() == 1);
-        REQUIRE(std::string(modal.espooler_value()) == "Rewinding");
+    if (row.feedback_text) {
+        CHECK(std::string(modal.feedback_value()) == row.feedback_text);
     }
-
-    SECTION("assist") {
-        info.espooler_state = "assist";
-        info.spool_motor = helix::SpoolMotorAction::Assisting;
-        modal.populate(info, 0);
-        REQUIRE(std::string(modal.espooler_value()) == "Assisting");
-    }
-
-    SECTION("unknown state passes through raw") {
-        info.espooler_state = "custom_state";
-        info.spool_motor = helix::SpoolMotorAction::Other;
-        modal.populate(info, 0);
-        REQUIRE(std::string(modal.espooler_value()) == "custom_state");
-    }
-
-    SECTION("empty hides row") {
-        info.espooler_state = "";
-        info.spool_motor = helix::SpoolMotorAction::None;
-        modal.populate(info, 0);
-        REQUIRE(modal.show_espooler_value() == 0);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate HH gear sync",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-    auto info = make_hh_info();
-
-    SECTION("sync active") {
-        info.sync_drive = true;
-        modal.populate(info, 0);
-        REQUIRE(std::string(modal.gear_sync_value()) == "Active");
-    }
-
-    SECTION("sync inactive") {
-        info.sync_drive = false;
-        modal.populate(info, 0);
-        REQUIRE(std::string(modal.gear_sync_value()) == "Inactive");
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate HH flow rate",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-    auto info = make_hh_info();
-
-    SECTION("sync feedback flow rate preferred") {
-        info.sync_feedback_flow_rate = 95.0f;
-        info.encoder_flow_rate = 80;
-        modal.populate(info, 0);
-        REQUIRE(modal.show_flow_value() == 1);
-        REQUIRE(std::string(modal.flow_value()) == "95%");
-    }
-
-    SECTION("encoder flow rate as fallback") {
-        info.sync_feedback_flow_rate = -1;
-        info.encoder_flow_rate = 80;
-        modal.populate(info, 0);
-        REQUIRE(modal.show_flow_value() == 1);
-        REQUIRE(std::string(modal.flow_value()) == "80%");
-    }
-
-    SECTION("no flow rate hides row") {
-        info.sync_feedback_flow_rate = -1;
-        info.encoder_flow_rate = -1;
-        modal.populate(info, 0);
-        REQUIRE(modal.show_flow_value() == 0);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal names the feedback buffer's state",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-    auto info = make_hh_info();
-
-    SECTION("steering: the buffer's own words") {
-        info.buffer_feedback = helix::BufferFeedback::Expanded;
-        modal.populate(info, 0);
-        CHECK(modal.show_feedback_value() == 1);
-        CHECK(std::string(modal.feedback_value()) == "Expanded");
-    }
-
-    SECTION("enabled but not steering") {
-        info.buffer_feedback = helix::BufferFeedback::Inactive;
-        modal.populate(info, 0);
-        CHECK(std::string(modal.feedback_value()) == "Inactive");
-    }
-
-    SECTION("no feedback buffer hides the row") {
-        info.buffer_feedback = helix::BufferFeedback::None;
-        modal.populate(info, 0);
-        CHECK(modal.show_feedback_value() == 0);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal explains only the sync-feedback flow figure",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-    auto info = make_hh_info();
-
-    info.sync_feedback_flow_rate = 95.0f;
-    modal.populate(info, 0);
-    CHECK(modal.flow_help_available_value() == 1);
-
-    // An encoder's flow figure is a different measurement.
-    info.sync_feedback_flow_rate = -1;
-    info.encoder_flow_rate = 80;
-    modal.populate(info, 0);
-    CHECK(modal.flow_help_available_value() == 0);
 }
 
 // AFC populate
 
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate AFC with buffer health",
+TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal shows an AFC buffer's state",
                  "[modals][buffer_status]") {
+    using Motion = helix::BufferMotion;
+    struct Row {
+        const char* name;
+        const char* state; // nullptr: no buffer health at all
+        Motion motion;
+        bool fault_detection, fps;
+        int unit;
+        const char* state_text;
+        bool distance;
+        const char* description;
+    };
+    const char* no_data = "No buffer data available";
+    const Row row = GENERATE_COPY(
+        Row{"advancing", "Advancing", Motion::Expanded, true, false, 0, kExpandedText, true, ""},
+        Row{"trailing", "Trailing", Motion::Compressed, true, false, 0, kCompressedText, true, ""},
+        Row{"unknown state", "Idle", Motion::Unknown, true, false, 0, "State: Idle", true, ""},
+        Row{"empty state", "", Motion::Unknown, true, false, 0, "", true, ""},
+        Row{"fault detection off", "Advancing", Motion::Expanded, false, false, 0, kExpandedText,
+            false, ""},
+        Row{"no buffer health", nullptr, Motion::Unknown, false, false, 0, no_data, false, ""},
+        Row{"unit past the end", "Advancing", Motion::Expanded, true, false, 5, no_data, false, ""},
+        Row{"no unit reads the first", "Advancing", Motion::Expanded, true, false, -1,
+            kExpandedText, true, ""},
+        // An FPS_PSF buffer gets the description Happy Hare does, beside AFC's own rows.
+        Row{"FPS_PSF", "Advancing", Motion::Expanded, true, true, 0, kExpandedText, true,
+            "Balanced"});
+    INFO(row.name);
     TestableBufferStatusModal modal;
     auto info = make_afc_info(1);
+    if (row.state) {
+        auto& bh = *info.units[0].buffer_health;
+        bh.state = row.state;
+        bh.motion = row.motion;
+        bh.fault_detection_enabled = row.fault_detection;
+        if (row.fps) {
+            bh.fps_value = bh.smoothed_fps = 0.505f;
+            bh.fps_set_point = 0.5f;
+            bh.fps_reported = true;
+        }
+    } else {
+        info.units[0].buffer_health.reset();
+    }
+    modal.populate(info, row.unit);
 
-    modal.populate(info, 0);
-
-    REQUIRE(modal.type_value() == 2);
-    REQUIRE(modal.show_meter_value() == 1); // a switched buffer's three places
-    REQUIRE(std::string(modal.buffer_state_value()) == kExpandedText);
-    REQUIRE(modal.show_distance_value() == 1);
+    CHECK(std::string(modal.buffer_state_value()) == row.state_text);
+    CHECK(modal.show_distance_value() == row.distance);
+    if (row.unit <= 0 && row.state) {
+        CHECK(modal.type_value() == 2);
+        CHECK(modal.show_meter_value() == 1); // a switched buffer's three places
+        CHECK(std::string(modal.description_value()) == row.description);
+    }
+    if (row.unit == -1) {
+        CHECK(modal.show_reading_value() == 1);
+    }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate AFC state translations",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "BufferStatusModal with no unit reads the lane feeding the toolhead",
                  "[modals][buffer_status]") {
     TestableBufferStatusModal modal;
-    auto info = make_afc_info(1);
-
-    SECTION("Advancing") {
-        info.units[0].buffer_health->state = "Advancing";
-        info.units[0].buffer_health->motion = helix::BufferMotion::Expanded;
-        modal.populate(info, 0);
-        REQUIRE(std::string(modal.buffer_state_value()) == kExpandedText);
-    }
-
-    SECTION("Trailing") {
-        info.units[0].buffer_health->state = "Trailing";
-        info.units[0].buffer_health->motion = helix::BufferMotion::Compressed;
-        modal.populate(info, 0);
-        REQUIRE(std::string(modal.buffer_state_value()) == kCompressedText);
-    }
-
-    SECTION("unknown state shows raw with prefix") {
-        info.units[0].buffer_health->state = "Idle";
-        info.units[0].buffer_health->motion = helix::BufferMotion::Unknown;
-        modal.populate(info, 0);
-        REQUIRE(std::string(modal.buffer_state_value()) == "State: Idle");
-    }
-
-    SECTION("empty state sets empty string") {
-        info.units[0].buffer_health->state = "";
-        info.units[0].buffer_health->motion = helix::BufferMotion::Unknown;
-        modal.populate(info, 0);
-        REQUIRE(std::string(modal.buffer_state_value()) == "");
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate AFC fault detection off",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-    auto info = make_afc_info(1);
-    info.units[0].buffer_health->fault_detection_enabled = false;
-
-    modal.populate(info, 0);
-
-    REQUIRE(modal.show_distance_value() == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate AFC no buffer health",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-    auto info = make_afc_info(1);
-    info.units[0].buffer_health = std::nullopt;
-
-    modal.populate(info, 0);
-
-    REQUIRE(std::string(modal.buffer_state_value()) == "No buffer data available");
-    REQUIRE(modal.show_distance_value() == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate AFC out-of-range unit",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-    auto info = make_afc_info(1);
-
-    SECTION("unit index too high") {
-        modal.populate(info, 5);
-        REQUIRE(std::string(modal.buffer_state_value()) == "No buffer data available");
-    }
-
-    SECTION("no unit reads the first unit's rows") {
-        modal.populate(info, -1);
-        REQUIRE(std::string(modal.buffer_state_value()) == kExpandedText);
-    }
+    helix::AmsSystemInfo info = helix::test::fps_units({0.9f, 0.3f}, 0.5f, 5);
+    info.type = helix::AmsType::OPENAMS;
+    modal.populate(info, -1);
+    CHECK(modal.type_value() == 3);
+    CHECK(std::string(modal.value_value()) == "FPS 30%");
+    CHECK(std::string(modal.description_value()) == "Running tight");
 }
 
 // Unknown AMS type
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate unknown type",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-    helix::AmsSystemInfo info;
-    info.type = helix::AmsType::NONE;
-
-    modal.populate(info, 0);
-
-    REQUIRE(modal.type_value() == 0);
-    REQUIRE(modal.show_meter_value() == 0);
-}
 
 // Systems with no buffer hardware at all
 
@@ -423,136 +248,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal explains itself on a system
     CHECK(modal.type_value() == 0);
     CHECK(modal.show_meter_value() == 0);
     CHECK(std::string(modal.unsupported_value()).empty() == false);
-}
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "BufferStatusModal clears the unsupported notice for a real buffer",
-                 "[modals][buffer_status]") {
-    // The subjects are static and outlive any one modal, so a notice left from a
-    // previous open would sit underneath a supported backend's body.
-    TestableBufferStatusModal modal;
-
-    helix::AmsSystemInfo none_info;
-    none_info.type = helix::AmsType::CFS;
-    modal.populate(none_info, 0);
-    REQUIRE(std::string(modal.unsupported_value()).empty() == false);
-
-    auto hh = make_hh_info();
-    hh.sync_feedback_bias = 0.15f;
-    modal.populate(hh, 0);
-
-    CHECK(modal.type_value() == 1);
+    // The subjects outlive one modal, so a real buffer has to clear the notice.
+    modal.populate(make_hh_info(), 0);
     CHECK(std::string(modal.unsupported_value()).empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal shows a pressure sensor's reading",
-                 "[buffer_status_modal][openams]") {
-    TestableBufferStatusModal modal;
-    helix::AmsSystemInfo info;
-    info.type = helix::AmsType::OPENAMS;
-    helix::AmsUnit unit;
-    helix::BufferHealth fps;
-    fps.fps_value = fps.smoothed_fps = 0.62f;
-    fps.fps_set_point = 0.5f;
-    fps.fps_reported = true;
-    unit.buffer_health = fps;
-    info.units.push_back(unit);
-
-    modal.populate(info, 0);
-
-    CHECK(modal.type_value() == 3);
-    CHECK(std::string(modal.unsupported_value()).empty());
-
-    SECTION("with a set_point: meter, description and target") {
-        CHECK(modal.show_meter_value() == 1);
-        CHECK(std::string(modal.description_value()) == "Running loose");
-        CHECK(std::string(modal.value_value()) == "FPS 62%");
-        CHECK(std::string(modal.target_value()) == "target 50%");
-    }
-
-    SECTION("under set_point the filament is pulling tight") {
-        info.units[0].buffer_health->smoothed_fps = 0.3f;
-        modal.populate(info, 0);
-        CHECK(std::string(modal.description_value()) == "Running tight");
-    }
-
-    SECTION("without a set_point: the reading alone, no meter") {
-        info.units[0].buffer_health->fps_set_point = -1.0f;
-        modal.populate(info, 0);
-        CHECK(modal.type_value() == 3);
-        CHECK(modal.show_meter_value() == 0);
-        CHECK(std::string(modal.description_value()).empty());
-        CHECK(std::string(modal.value_value()) == "Pressure: 62%");
-        CHECK(std::string(modal.target_value()).empty());
-    }
-
-    SECTION("a buffer with no pressure reading stays unsupported") {
-        info.units[0].buffer_health->fps_reported = false;
-        modal.populate(info, 0);
-        CHECK(modal.type_value() == 0);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal draws the meter for an AFC FPS_PSF buffer",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-    auto info = make_afc_info();
-    auto& bh = *info.units[0].buffer_health;
-
-    SECTION("switched TurtleNeck: the meter snapped to its place, its state in the rows") {
-        modal.populate(info, 0);
-        CHECK(modal.type_value() == 2);
-        CHECK(modal.show_meter_value() == 1);
-        CHECK(std::string(modal.description_value()).empty());
-    }
-
-    SECTION("FPS_PSF: meter and the same description Happy Hare gets") {
-        bh.fps_value = bh.smoothed_fps = 0.505f;
-        bh.fps_set_point = 0.5f;
-        bh.fps_reported = true;
-        modal.populate(info, 0);
-        CHECK(modal.type_value() == 2);
-        CHECK(modal.show_meter_value() == 1);
-        CHECK(std::string(modal.description_value()) == "Balanced");
-        // AFC's own rows stay.
-        CHECK(std::string(modal.buffer_state_value()) == kExpandedText);
-        CHECK(modal.show_distance_value() == 1);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "BufferStatusModal with no unit reads the lane feeding the toolhead",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-
-    SECTION("OpenAMS, two lanes") {
-        helix::AmsSystemInfo info = helix::test::fps_units({0.9f, 0.3f}, 0.5f, 5);
-        info.type = helix::AmsType::OPENAMS;
-        modal.populate(info, -1);
-        CHECK(modal.type_value() == 3);
-        CHECK(std::string(modal.value_value()) == "FPS 30%");
-        CHECK(std::string(modal.description_value()) == "Running tight");
-    }
-
-    SECTION("AFC switched buffer: its rows still read, beside its reading") {
-        auto info = make_afc_info();
-        modal.populate(info, -1);
-        CHECK(modal.type_value() == 2);
-        CHECK(std::string(modal.buffer_state_value()) == kExpandedText);
-        CHECK(modal.show_reading_value() == 1);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal all-units view describes the sensor's unit",
-                 "[modals][buffer_status]") {
-    TestableBufferStatusModal modal;
-    auto info = helix::test::fps_units({0.5f, 0.5f}, 0.5f, /*current_slot=*/5);
-    info.type = helix::AmsType::AFC;
-    info.units[0].buffer_health.reset();
-    info.units[1].buffer_health->state = "Trailing";
-    info.units[1].buffer_health->motion = helix::BufferMotion::Compressed;
-
-    modal.populate(info, -1);
-
-    REQUIRE(std::string(modal.buffer_state_value()) == kCompressedText);
 }

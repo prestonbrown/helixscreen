@@ -3,19 +3,8 @@
 
 /**
  * @file test_ams_env_overlay_unit_binding.cpp
- * @brief Regression test — the environment overlay must read the unit it opened
- *
- * ams_environment_overlay.xml drives every readout from an ams_env_overlay_*
- * subject that AmsEnvironmentOverlay recomputes for whichever unit it was
- * opened for, except the humidity row and the Material Comfort strip, which
- * were bound straight to `ams_env_ind_0_humidity_visible`. Opening unit 1's
- * overlay therefore asked unit 0 whether a humidity sensor exists: a rig whose
- * second box has a sensor and whose first does not showed "42%" with the row
- * hidden, and the reverse pairing showed an empty row for a box with no sensor.
- *
- * The overlay has its own ams_env_overlay_humidity_visible subject,
- * set from the shown unit's environment, matching how every other value in that
- * overlay is produced.
+ * @brief The environment overlay reads the unit it opened: its humidity row and
+ *        comfort strip bind the overlay's own subject, not unit 0's.
  */
 
 #include "ui_ams_environment_overlay.h"
@@ -118,9 +107,7 @@ void reset_overlay_singleton() {
 }
 
 /// What the overlay decided about humidity for the unit it was opened on: the
-/// subject the C++ side publishes, and the two widgets the XML gates on it.
-/// Both halves are measured because asserting only the subject would let a
-/// revert of the XML binding pass — the binding is where the bug lived.
+/// subject the C++ side publishes, and the widgets the XML gates on it.
 struct HumidityRowState {
     int subject = -1;
     int drop = 0; ///< the readout drop's reading, tenths of %RH
@@ -159,45 +146,26 @@ HumidityRowState humidity_state_for_unit(LVGLUITestFixture& fixture, int unit) {
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Environment overlay shows the humidity row for the unit it was opened for",
+                 "Environment overlay shows the humidity row of the unit it was opened for",
                  "[ui_integration][ams][regression]") {
     reset_overlay_singleton();
     install_split_humidity_backend();
 
-    // Precondition: the per-unit indicator subjects disagree, which is the whole
-    // point of the fixture. If these ever match, the test below proves nothing.
+    // The per-unit indicator subjects disagree, so reading the wrong unit shows.
     REQUIRE(subject_int("ams_env_ind_0_humidity_visible") == 0);
     REQUIRE(subject_int("ams_env_ind_1_humidity_visible") == 1);
 
-    // THE REGRESSION ASSERTION. Binding both widgets to
-    // ams_env_ind_0_humidity_visible would make unit 1's overlay hide a row whose
-    // reading ("42%") was right there next to it.
-    const HumidityRowState state = humidity_state_for_unit(*this, 1);
-    CHECK(state.subject == 1);
-    CHECK(state.drop == 420);
-    CHECK_FALSE(state.readout_hidden);
-    CHECK_FALSE(state.comfort_strip_hidden);
+    const HumidityRowState with_sensor = humidity_state_for_unit(*this, 1);
+    CHECK(with_sensor.subject == 1);
+    CHECK(with_sensor.drop == 420);
+    CHECK_FALSE(with_sensor.readout_hidden);
+    CHECK_FALSE(with_sensor.comfort_strip_hidden);
 
-    reset_overlay_singleton();
-    AmsState::instance().set_backend(nullptr);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Environment overlay hides the humidity row for a unit with no sensor",
-                 "[ui_integration][ams][regression]") {
-    reset_overlay_singleton();
-    install_split_humidity_backend();
-
-    REQUIRE(subject_int("ams_env_ind_0_humidity_visible") == 0);
-    REQUIRE(subject_int("ams_env_ind_1_humidity_visible") == 1);
-
-    // The other direction — a subject wired to unit 1, or one left permanently
-    // on, would show an empty humidity row for a box that has no sensor.
-    const HumidityRowState state = humidity_state_for_unit(*this, 0);
-    CHECK(state.subject == 0);
-    CHECK(state.drop < 0);
-    CHECK(state.readout_hidden);
-    CHECK(state.comfort_strip_hidden);
+    const HumidityRowState without = humidity_state_for_unit(*this, 0);
+    CHECK(without.subject == 0);
+    CHECK(without.drop < 0);
+    CHECK(without.readout_hidden);
+    CHECK(without.comfort_strip_hidden);
 
     reset_overlay_singleton();
     AmsState::instance().set_backend(nullptr);

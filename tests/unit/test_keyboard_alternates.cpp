@@ -10,9 +10,7 @@
  * behaviour that backs the multi-character ',' and '.' keys.
  *
  * KeyboardManager is a process-wide singleton and alt_order_ persists for the
- * lifetime of the test binary, so every assertion here is deliberately written to
- * be **independent of the starting order**. A test that assumed the shipped order
- * would pass or fail depending on which other test ran first.
+ * lifetime of the test binary, so no assertion depends on the starting order.
  */
 
 #include "ui_keyboard_manager.h"
@@ -20,6 +18,7 @@
 #include <algorithm>
 #include <set>
 #include <string>
+#include <utility>
 
 #include "../catch_amalgamated.hpp"
 
@@ -39,122 +38,52 @@ std::multiset<char> alt_set(char key) {
 
 } // namespace
 
-TEST_CASE("Keyboard alternates: letters carry their documented character", "[ui][keyboard_alt]") {
-    // The mapping the user guide publishes. If these change, the table in
-    // docs/user/guide/getting-started.md is wrong and must change with them.
-    REQUIRE(alts('f') == "_");
-    REQUIRE(alts('h') == "-");
-    REQUIRE(alts('j') == "+");
-    REQUIRE(alts('a') == "@");
-    REQUIRE(alts('q') == "1");
-    REQUIRE(alts('p') == "0");
-    REQUIRE(alts('m') == "?");
-}
-
-TEST_CASE("Keyboard alternates: uppercase maps the same as lowercase", "[ui][keyboard_alt]") {
-    // Shift must not change which alternate a key offers.
+TEST_CASE("Keyboard alternates: every letter offers one character in either case",
+          "[ui][keyboard_alt]") {
     for (char lower = 'a'; lower <= 'z'; ++lower) {
-        const char upper = static_cast<char>(lower - 'a' + 'A');
         INFO("key " << lower);
-        REQUIRE(alts(lower) == alts(upper));
-        REQUIRE_FALSE(alts(lower).empty());
+        CHECK(alts(lower).size() == 1);
+        CHECK(alts(lower) == alts(static_cast<char>(lower - 'a' + 'A')));
     }
+    // Published in docs/user/guide/getting-started.md.
+    const std::pair<char, const char*> documented[] = {
+        {'f', "_"}, {'h', "-"}, {'j', "+"}, {'a', "@"}, {'q', "1"}, {'p', "0"}, {'m', "?"}};
+    for (const auto& [key, expected] : documented) {
+        INFO("key " << key);
+        CHECK(alts(key) == expected);
+    }
+    // Compared as sets: an earlier case may have promoted one of them.
+    CHECK(alt_set(',') == std::multiset<char>({'=', '<', '>'}));
+    CHECK(alt_set('.') == std::multiset<char>({'/', '[', ']'}));
+    CHECK(KeyboardManager::instance().find_alternatives(' ') == nullptr);
+    CHECK(KeyboardManager::instance().find_alternatives('1') == nullptr);
+    CHECK(KeyboardManager::instance().find_alternatives(0) == nullptr);
 }
 
-TEST_CASE("Keyboard alternates: punctuation keys carry three characters each",
-          "[ui][keyboard_alt]") {
-    // ',' and '.' are the only multi-character keys. Compared as sets because an
-    // earlier test may have promoted one of them.
-    REQUIRE(alt_set(',') == std::multiset<char>({'=', '<', '>'}));
-    REQUIRE(alt_set('.') == std::multiset<char>({'/', '[', ']'}));
-}
-
-TEST_CASE("Keyboard alternates: unmapped keys have none", "[ui][keyboard_alt]") {
-    REQUIRE(KeyboardManager::instance().find_alternatives(' ') == nullptr);
-    REQUIRE(KeyboardManager::instance().find_alternatives('1') == nullptr);
-    REQUIRE(KeyboardManager::instance().find_alternatives(0) == nullptr);
-}
-
-TEST_CASE("Keyboard MRU: promoting moves a character to the front", "[ui][keyboard_alt]") {
-    auto& kb = KeyboardManager::instance();
-
-    kb.promote_alternative(',', '<');
-    REQUIRE(alts(',').front() == '<');
-
-    kb.promote_alternative(',', '>');
-    REQUIRE(alts(',').front() == '>');
-
-    kb.promote_alternative(',', '=');
-    REQUIRE(alts(',').front() == '=');
-}
-
-TEST_CASE("Keyboard MRU: promoting never loses or duplicates a character", "[ui][keyboard_alt]") {
-    auto& kb = KeyboardManager::instance();
-    const std::multiset<char> before = alt_set(',');
-
-    kb.promote_alternative(',', '<');
-    REQUIRE(alt_set(',') == before);
-    kb.promote_alternative(',', '>');
-    REQUIRE(alt_set(',') == before);
-    kb.promote_alternative(',', '<');
-    REQUIRE(alt_set(',') == before);
-
-    REQUIRE(alts(',').size() == 3);
-}
-
-TEST_CASE("Keyboard MRU: promoting the current default is a no-op", "[ui][keyboard_alt]") {
-    auto& kb = KeyboardManager::instance();
-
-    kb.promote_alternative(',', '<');
-    const std::string after_first = alts(',');
-
-    kb.promote_alternative(',', '<'); // already front
-    REQUIRE(alts(',') == after_first);
-}
-
-TEST_CASE("Keyboard MRU: promoting a character the key does not offer is a no-op",
+TEST_CASE("Keyboard MRU: a promoted character moves to the front of its key only",
           "[ui][keyboard_alt]") {
     auto& kb = KeyboardManager::instance();
+    const std::multiset<char> commas = alt_set(',');
+    const std::string dot = alts('.');
+
+    for (char picked : {'<', '>', '=', '<', '<'}) {
+        CAPTURE(picked);
+        kb.promote_alternative(',', picked);
+        CHECK(alts(',').front() == picked);
+        CHECK(alt_set(',') == commas);
+    }
+    CHECK(alts('.') == dot);
+
     const std::string before = alts(',');
-
-    kb.promote_alternative(',', 'Z'); // not one of = < >
-    REQUIRE(alts(',') == before);
-
+    kb.promote_alternative(',', 'Z'); // not one of the key's own
     kb.promote_alternative(',', 0);
-    REQUIRE(alts(',') == before);
-}
-
-TEST_CASE("Keyboard MRU: promotion is per-key", "[ui][keyboard_alt]") {
-    // Regression guard: a shared or global "last pick" would let a promotion on one
-    // key change another. Verified at runtime too ('.' kept '/' after ',' moved).
-    auto& kb = KeyboardManager::instance();
-
-    const std::string dot_before = alts('.');
-    kb.promote_alternative(',', '>');
-    REQUIRE(alts('.') == dot_before);
-
-    const std::string comma_before = alts(',');
+    CHECK(alts(',') == before);
     kb.promote_alternative('.', ']');
-    REQUIRE(alts(',') == comma_before);
-    REQUIRE(alts('.').front() == ']');
-}
+    CHECK(alts(',') == before);
+    CHECK(alts('.').front() == ']');
 
-TEST_CASE("Keyboard MRU: single-alternate keys are unaffected", "[ui][keyboard_alt]") {
-    // Letters have exactly one alternate, so there is nothing to reorder. Promoting
-    // must neither change them nor invent an entry.
-    auto& kb = KeyboardManager::instance();
-
-    kb.promote_alternative('f', '_'); // already the only one
-    REQUIRE(alts('f') == "_");
-
-    kb.promote_alternative('f', '@'); // belongs to 'a', not 'f'
-    REQUIRE(alts('f') == "_");
-}
-
-TEST_CASE("Keyboard MRU: promoting a key with no alternates does not create one",
-          "[ui][keyboard_alt]") {
-    auto& kb = KeyboardManager::instance();
-
+    kb.promote_alternative('f', '@'); // belongs to 'a'
+    CHECK(alts('f') == "_");
     kb.promote_alternative(' ', 'x');
-    REQUIRE(kb.find_alternatives(' ') == nullptr);
+    CHECK(kb.find_alternatives(' ') == nullptr);
 }

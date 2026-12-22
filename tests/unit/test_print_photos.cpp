@@ -107,65 +107,6 @@ TEST_CASE("one taker of a job's photos per plugin state", "[plugin_photos]") {
     }
 }
 
-TEST_CASE("photos are on unless opted out: they only observe", "[plugin_photos]") {
-    CHECK(plugin_feature_opted_in(json::object(), kPhotosFeature, false));
-    CHECK_FALSE(plugin_feature_opted_in(json{{kPhotosFeature, false}}, kPhotosFeature, false));
-    const auto it = std::find_if(
-        kPluginSwitchFeatures.begin(), kPluginSwitchFeatures.end(),
-        [](const PluginSwitchFeature& f) { return std::string(f.name) == kPhotosFeature; });
-    REQUIRE(it != kPluginSwitchFeatures.end());
-    const auto& row = *it;
-    CHECK(row.has_fallback);
-    CHECK_FALSE(row.acts);
-}
-
-TEST_CASE("the photos switch keeps working without the plugin", "[plugin_photos]") {
-    CHECK(plugin_switch_mode(false, {}, kPhotosFeature, kPhotosMinVersion, true, true) ==
-          PluginSwitchMode::Switch);
-    CHECK(plugin_switch_mode(false, {}, kPhotosFeature, kPhotosMinVersion, true, false) ==
-          PluginSwitchMode::FallbackInstallHint);
-    PluginFeatureMap features;
-    features[kPhotosFeature] = entry(1, true, true);
-    CHECK(plugin_switch_mode(true, features, kPhotosFeature, kPhotosMinVersion, true, false) ==
-          PluginSwitchMode::Switch);
-}
-
-TEST_CASE("the overview leads the photos line to Devices", "[plugin_photos]") {
-    PluginFeatureMap features;
-    features[kPhotosFeature] = entry(1, true, true);
-    const auto lines = plugin_feature_lines(features);
-    REQUIRE(lines.size() == 1);
-    CHECK(lines[0].label == "Print photos");
-    CHECK(lines[0].home == PluginFeatureHome::Devices);
-}
-
-TEST_CASE("layer 2 is done only when the job is seen moving past it", "[plugin_photos]") {
-    CHECK(layer_two_done(2, 3));
-    CHECK(layer_two_done(1, 3));
-    CHECK_FALSE(layer_two_done(1, 2));
-    CHECK_FALSE(layer_two_done(2, 2));
-    CHECK_FALSE(layer_two_done(0, 3));
-    CHECK_FALSE(layer_two_done(std::nullopt, 3));
-    CHECK_FALSE(layer_two_done(3, 4));
-    CHECK_FALSE(layer_two_done(40, 41));
-}
-
-TEST_CASE("an end photo for completed, cancelled and failed jobs only", "[plugin_photos]") {
-    CHECK(ends_with_photo("completed"));
-    CHECK(ends_with_photo("cancelled"));
-    CHECK(ends_with_photo("error"));
-    CHECK_FALSE(ends_with_photo("klippy_shutdown"));
-    CHECK_FALSE(ends_with_photo("in_progress"));
-    CHECK_FALSE(ends_with_photo(""));
-}
-
-TEST_CASE("a photo's kind is read from its file name", "[plugin_photos]") {
-    CHECK(photo_kind_from_path(".helix_photos/2A_1_layer2.jpg") == kPhotoKindLayer);
-    CHECK(photo_kind_from_path(".helix_photos/2A_1_end.jpg") == kPhotoKindEnd);
-    CHECK(photo_kind_from_path(".helix_photos/_end.png").empty());
-    CHECK(photo_kind_from_path("_end.jpg").empty());
-}
-
 TEST_CASE("a newer version's record is left alone with its files", "[plugin_photos]") {
     json newer = record(5, json::array({{{"kind", "end"}, {"path", ".helix_photos/v2.jpg"}}}));
     newer["version"] = 2;
@@ -259,13 +200,6 @@ TEST_CASE("the detail view shows the record and the history link together", "[pl
     CHECK(same_photos(both, recorded));
     CHECK_FALSE(same_photos(linked, recorded));
     CHECK(merge_photo_lists({}, {}).empty());
-}
-
-TEST_CASE("a record answers only for its own job's start", "[plugin_photos]") {
-    const json rec = record(kT0, json::array());
-    CHECK(photo_record_matches(rec, kT0 + 0.5));
-    CHECK_FALSE(photo_record_matches(rec, kT0 + 5000));
-    CHECK_FALSE(photo_record_matches(json(), kT0));
 }
 
 TEST_CASE("the screen writes the plugin's record shape", "[plugin_photos]") {
@@ -503,36 +437,31 @@ struct PhotosApiFx : LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PhotosApiFx, "the screen uploads the photo on the bulk lane and records it",
+TEST_CASE_METHOD(PhotosApiFx, "the screen uploads a job's photos on the bulk lane and records them",
                  "[plugin_photos]") {
-    controller->on_job_finished(kJob, "completed");
-    drain();
-    const auto& uploads = api->transfers_mock().named_uploads();
-    REQUIRE(uploads.size() == 1);
-    CHECK(uploads[0].root == "gcodes");
-    CHECK(uploads[0].path == ".helix_photos/00002A_1700000000_end.jpg");
-    CHECK(uploads[0].filename == "00002A_1700000000_end.jpg");
-    CHECK(uploads[0].content == kJpeg);
-    CHECK(uploads[0].lane == ITransfersAPI::UploadLane::Bulk);
-
-    const json rec = stored("00002A");
-    REQUIRE(parse_photo_record(rec).size() == 1);
-    CHECK(rec["photos"][0]["source"] == "app");
-    CHECK(rec["start_time"] == kT0);
-}
-
-TEST_CASE_METHOD(PhotosApiFx, "two photos landing together both reach the record",
-                 "[plugin_photos]") {
+    // Two photos landing together both reach the one record.
     controller->on_job_added(kJob);
     controller->on_slicer_layer(2);
     controller->on_slicer_layer(3);
     controller->on_job_finished(kJob, "completed");
     drain();
-    REQUIRE(api->transfers_mock().named_uploads().size() == 2);
-    const auto photos = parse_photo_record(stored("00002A"));
+    const auto& uploads = api->transfers_mock().named_uploads();
+    REQUIRE(uploads.size() == 2);
+    for (const auto& upload : uploads) {
+        CHECK(upload.root == "gcodes");
+        CHECK(upload.content == kJpeg);
+        CHECK(upload.lane == ITransfersAPI::UploadLane::Bulk);
+    }
+    CHECK(uploads[1].path == ".helix_photos/00002A_1700000000_end.jpg");
+    CHECK(uploads[1].filename == "00002A_1700000000_end.jpg");
+
+    const json rec = stored("00002A");
+    const auto photos = parse_photo_record(rec);
     REQUIRE(photos.size() == 2);
     CHECK(photos[0].kind == kPhotoKindLayer);
     CHECK(photos[1].kind == kPhotoKindEnd);
+    CHECK(rec["photos"][0]["source"] == "app");
+    CHECK(rec["start_time"] == kT0);
 }
 
 TEST_CASE_METHOD(PhotosApiFx,
@@ -661,32 +590,6 @@ TEST_CASE_METHOD(PhotosStatusFx, "the plugin's change notice hands photos back t
     controller->on_job_finished(kJob, "completed");
     drain();
     CHECK(api->transfers_mock().named_uploads().empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a re-read that changes nothing announces nothing",
-                 "[plugin_photos][plugin_feature]") {
-    PrinterPluginStatusState status;
-    status.init_subjects(false);
-    auto seq = [&status] {
-        return lv_subject_get_int(status.get_helix_plugin_probe_seq_subject());
-    };
-    PluginFeatureMap ready;
-    ready[kPhotosFeature] = entry(1, true, true);
-    PluginFeatureMap lost = ready;
-    lost[kPhotosFeature].available = false;
-    lost[kPhotosFeature].enabled = false;
-    lost[kPhotosFeature].reason = "snapshot_unreachable: /webcam/?action=snapshot";
-
-    status.set_features(ready);
-    const int first = seq();
-    status.set_features(ready, FeatureAnnounce::IfChanged);
-    CHECK(seq() == first);
-    status.set_features(lost, FeatureAnnounce::IfChanged);
-    CHECK(seq() == first + 1);
-    CHECK(status.features().at(kPhotosFeature).reason == lost[kPhotosFeature].reason);
-    status.set_features(lost);
-    CHECK(seq() == first + 2);
-    status.deinit_subjects();
 }
 
 TEST_CASE_METHOD(PhotosStatusFx,

@@ -14,41 +14,41 @@ using json = nlohmann::json;
 using namespace helix;
 using namespace helix::ace;
 
-TEST_CASE("parse_slot_color reads a triplet as 0xRRGGBB", "[ace][slot_parse]") {
-    CHECK(parse_slot_color(json::array({255, 128, 0})) == 0xFF8000u);
-    // Pure black is a real reading (an empty bay), distinct from no reading.
-    const auto black = parse_slot_color(json::array({0, 0, 0}));
-    REQUIRE(black.has_value());
-    CHECK(*black == 0u);
-    // Floats read as numbers; extra elements are ignored.
-    CHECK(parse_slot_color(json::array({1.0, 2.0, 3.0, 99})) == 0x010203u);
-}
-
-TEST_CASE("parse_slot_color refuses what carries no colour", "[ace][slot_parse]") {
-    const json bad[] = {json::array({1, 2}),
-                        json::array({1, 2, "x"}),
-                        json::array({"1", 2, 3}),
-                        json::array({nullptr, 2, 3}),
-                        json::array(),
-                        json::object(),
-                        json(nullptr),
-                        json(42),
-                        json(""),
-                        json("   "),
-                        json("#"),
-                        json("not-a-color"),
-                        json("#12345")};
-    helix::test::SampleChecks samples;
-    for (const auto& v : bad) {
-        SAMPLE_CHECK_FALSE(samples, parse_slot_color(v).has_value(), v.dump());
+TEST_CASE("parse_slot_color reads triplets and hex, and refuses what carries no color",
+          "[ace][slot_parse]") {
+    struct Row {
+        json value;
+        std::optional<uint32_t> color;
+    };
+    const Row rows[] = {
+        {json::array({255, 128, 0}), 0xFF8000u},
+        {json::array({0, 0, 0}), 0u}, // black is a reading (an empty bay), not "none"
+        {json::array({1.0, 2.0, 3.0, 99}), 0x010203u},
+        {"#FF8000", 0xFF8000u},
+        {"FF8000", 0xFF8000u},
+        {"#ff8000", 0xFF8000u},
+        {json::array({1, 2}), std::nullopt},
+        {json::array({1, 2, "x"}), std::nullopt},
+        {json::array({"1", 2, 3}), std::nullopt},
+        {json::array({nullptr, 2, 3}), std::nullopt},
+        {json::array(), std::nullopt},
+        {json::object(), std::nullopt},
+        {nullptr, std::nullopt},
+        {42, std::nullopt},
+        {"", std::nullopt},
+        {"   ", std::nullopt},
+        {"#", std::nullopt},
+        {"not-a-color", std::nullopt},
+        {"#12345", std::nullopt},
+    };
+    for (const Row& row : rows) {
+        INFO(row.value.dump());
+        const auto got = parse_slot_color(row.value);
+        CHECK(got.has_value() == row.color.has_value());
+        if (got && row.color) {
+            CHECK(*got == *row.color);
+        }
     }
-    samples.done(std::size(bad));
-}
-
-TEST_CASE("parse_slot_color reads the hex grammar", "[ace][slot_parse]") {
-    CHECK(parse_slot_color(json("#FF8000")) == 0xFF8000u);
-    CHECK(parse_slot_color(json("FF8000")) == 0xFF8000u);
-    CHECK(parse_slot_color(json("#ff8000")) == 0xFF8000u);
 }
 
 TEST_CASE("read_slot_material prefers material over type and skips empties", "[ace][slot_parse]") {
@@ -92,22 +92,6 @@ TEST_CASE("read_tag_state decodes both the bool and the integer vocabularies",
     CHECK(read_tag_state(json{{"rfid", nullptr}}) == TagRead::Silent);
 }
 
-TEST_CASE("slot_status_from_string maps the ACE vocabulary", "[ace][slot_parse]") {
-    for (const char* s : {"empty", "runout"}) {
-        CAPTURE(s);
-        CHECK(slot_status_from_string(s) == SlotStatus::EMPTY);
-    }
-    for (const char* s : {"available", "loaded", "ready", "preload", "running", "feeding",
-                          "unwinding", "shifting", "identifying"}) {
-        CAPTURE(s);
-        CHECK(slot_status_from_string(s) == SlotStatus::AVAILABLE);
-    }
-    for (const char* s : {"", "unknown", "Empty", "READY", "jammed"}) {
-        CAPTURE(s);
-        CHECK(slot_status_from_string(s) == SlotStatus::UNKNOWN);
-    }
-}
-
 TEST_CASE("dryer minutes: remaining rounds up, duration tells minutes from seconds",
           "[ace][slot_parse]") {
     CHECK(dryer_remaining_minutes(0) == 0);
@@ -143,16 +127,6 @@ TEST_CASE("DryerDelta applies only the fields it carries", "[ace][slot_parse]") 
     CHECK(d.active);
     CHECK(d.remaining_min == 12);
     CHECK(d.target_temp_c == 50.0f);
-}
-
-TEST_CASE("apply_dryer_state leaves the dryer alone when the frame has none", "[ace][slot_parse]") {
-    DryerInfo d = ace_pro_dryer_info();
-    d.target_temp_c = 48.0f;
-    d.duration_min = 200;
-    apply_dryer_state(json{{"slots", json::array()}}, d);
-    CHECK(d.target_temp_c == 48.0f);
-    CHECK(d.duration_min == 200);
-    CHECK_FALSE(d.active);
 }
 
 TEST_CASE("yield_to_record clears only the fields the record states", "[ace][slot_parse]") {

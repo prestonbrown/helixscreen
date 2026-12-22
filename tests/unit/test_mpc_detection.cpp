@@ -3,26 +3,20 @@
 
 /**
  * @file test_mpc_detection.cpp
- * @brief Unit tests for Kalico detection and heater control type query
+ * @brief The heater control type query
  *
- * Tests:
- * - PrinterDiscovery::is_kalico() flag behavior
- * - MoonrakerAdvancedAPI::get_heater_control_type() queries
+ * MoonrakerAdvancedAPI::get_heater_control_type() queries
  */
 
 #include "../../include/moonraker_api.h"
 #include "../../include/moonraker_client_mock.h"
-#include "../../include/printer_discovery.h"
 #include "../../include/printer_state.h"
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../ui_test_utils.h"
 
-#include <atomic>
-#include <chrono>
 #include <cstdlib>
 #include <string>
-#include <thread>
 
 #include "../catch_amalgamated.hpp"
 
@@ -59,30 +53,6 @@ class ScopedKalico {
 };
 } // namespace
 
-// PrinterDiscovery is_kalico tests
-
-TEST_CASE("PrinterDiscovery::is_kalico() returns false by default", "[mpc_detection]") {
-    PrinterDiscovery discovery;
-    REQUIRE_FALSE(discovery.is_kalico());
-}
-
-TEST_CASE("PrinterDiscovery::is_kalico() returns true after set_is_kalico(true)",
-          "[mpc_detection]") {
-    PrinterDiscovery discovery;
-    discovery.set_is_kalico(true);
-    REQUIRE(discovery.is_kalico());
-}
-
-TEST_CASE("PrinterDiscovery::is_kalico() cleared on clear()", "[mpc_detection]") {
-    PrinterDiscovery discovery;
-    discovery.set_is_kalico(true);
-    REQUIRE(discovery.is_kalico());
-    discovery.clear();
-    REQUIRE_FALSE(discovery.is_kalico());
-}
-
-// Heater Control Type Query Tests
-
 class MPCDetectionTestFixture : public LVGLTestFixture {
   public:
     MPCDetectionTestFixture() : mock_client_(MoonrakerClientMock::PrinterType::VORON_24) {
@@ -99,105 +69,43 @@ class MPCDetectionTestFixture : public LVGLTestFixture {
 };
 
 TEST_CASE_METHOD(MPCDetectionTestFixture,
-                 "get_heater_control_type returns pid for default extruder", "[mpc_detection]") {
-    std::atomic<bool> cb_fired{false};
-    std::string control_type;
-
-    api_->advanced().get_heater_control_type(
-        "extruder",
-        [&](const std::string& type, bool) {
-            control_type = type;
-            cb_fired.store(true);
-        },
-        [&](const MoonrakerError&) { cb_fired.store(true); });
-
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    REQUIRE(cb_fired.load());
-    REQUIRE(control_type == "pid");
-}
-
-TEST_CASE_METHOD(MPCDetectionTestFixture, "get_heater_control_type returns pid for heater_bed",
+                 "get_heater_control_type reads the heater's section of the config",
                  "[mpc_detection]") {
-    std::atomic<bool> cb_fired{false};
-    std::string control_type;
-
-    api_->advanced().get_heater_control_type(
-        "heater_bed",
-        [&](const std::string& type, bool) {
-            control_type = type;
-            cb_fired.store(true);
-        },
-        [&](const MoonrakerError&) { cb_fired.store(true); });
-
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    REQUIRE(cb_fired.load());
-    REQUIRE(control_type == "pid");
-}
-
-TEST_CASE_METHOD(MPCDetectionTestFixture,
-                 "get_heater_control_type errors for a heater absent from configfile.settings",
-                 "[mpc_detection]") {
-    // A heater the config never declares takes the `!settings.contains(heater)`
-    // early return in MoonrakerAdvancedAPI::get_heater_control_type() — on_error,
-    // never on_complete. Reporting a fabricated "pid" for a heater that does not
-    // exist would let a caller size a PID-tune UI for nothing.
-    std::atomic<bool> error_fired{false};
-    std::atomic<bool> success_fired{false};
-    std::string error_message;
-
-    api_->advanced().get_heater_control_type(
-        "nonexistent_heater", [&](const std::string&, bool) { success_fired.store(true); },
-        [&](const MoonrakerError& err) {
-            error_message = err.message;
-            error_fired.store(true);
-        });
-
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    REQUIRE(error_fired.load());
-    REQUIRE_FALSE(success_fired.load());
-    REQUIRE(error_message.find("not in config") != std::string::npos);
-}
-
-TEST_CASE_METHOD(MPCDetectionTestFixture, "get_heater_control_type returns mpc on a Kalico printer",
-                 "[mpc_detection]") {
-    // The mpc branch is the whole reason this query exists: Kalico's MPC heater model
-    // has no PID constants, so a PID-tune UI must not be offered. HELIX_MOCK_KALICO=1
-    // is what flips the mock's configfile.settings.extruder.control to "mpc"
-    // (moonraker_client_mock_objects.cpp), so this drives the real API against a real
-    // Kalico-shaped response rather than re-parsing the JSON by hand.
-    ScopedKalico kalico("1");
-
-    std::atomic<bool> success_fired{false};
-    std::atomic<bool> error_fired{false};
-    std::string control_type;
-
-    api_->advanced().get_heater_control_type(
-        "extruder",
-        [&](const std::string& type, bool) {
-            control_type = type;
-            success_fired.store(true);
-        },
-        [&](const MoonrakerError&) { error_fired.store(true); });
-
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    REQUIRE(success_fired.load());
-    REQUIRE_FALSE(error_fired.load());
-    REQUIRE(control_type == "mpc");
-}
-
-TEST_CASE_METHOD(MPCDetectionTestFixture, "get_heater_control_type reports a named cooling_fan",
-                 "[mpc_detection]") {
-    ScopedKalico kalico("1");
-    auto query = [&]() {
-        std::atomic<int> names_fan{-1};
-        api_->advanced().get_heater_control_type(
-            "extruder", [&](const std::string&, bool names) { names_fan.store(names ? 1 : 0); },
-            [&](const MoonrakerError&) {});
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        return names_fan.load();
+    const struct {
+        const char* name;
+        const char* heater;
+        bool kalico;
+        const char* cooling_fan; // nullptr: the section names none
+        const char* type;        // "": an error naming a heater not in the config
+        int names_fan;
+    } rows[] = {
+        {"default extruder", "extruder", false, nullptr, "pid", 0},
+        {"undeclared heater", "nonexistent_heater", false, nullptr, "", -1},
+        {"Kalico MPC", "extruder", true, nullptr, "mpc", 0},
+        {"Kalico MPC with a part fan", "extruder", true, "fan", "mpc", 1},
     };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        ScopedKalico kalico(r.kalico ? "1" : "0");
+        if (r.cooling_fan) {
+            mock_client_.set_extruder_cooling_fan(r.cooling_fan);
+        }
+        std::string type, error;
+        int names_fan = -1;
+        api_->advanced().get_heater_control_type(
+            r.heater,
+            [&](const std::string& t, bool names) {
+                type = t;
+                names_fan = names ? 1 : 0;
+            },
+            [&](const MoonrakerError& err) { error = err.message; });
 
-    CHECK(query() == 0);
-    mock_client_.set_extruder_cooling_fan("fan");
-    CHECK(query() == 1);
+        CHECK(type == r.type);
+        CHECK(names_fan == r.names_fan);
+        if (type.empty()) {
+            CHECK(error.find("not in config") != std::string::npos);
+        } else {
+            CHECK(error.empty());
+        }
+    }
 }

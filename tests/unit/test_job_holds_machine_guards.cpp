@@ -170,15 +170,6 @@ class SensorEdgeToastFixture : public LVGLTestFixture {
     }
 };
 
-/// AD5X-IFS backend installed as the active AMS backend: everything the
-/// idle-unload suppression reads.
-class Ad5xToastFixture : public SensorEdgeToastFixture {
-  public:
-    Ad5xToastFixture() {
-        install_backend(std::make_unique<AmsBackendAd5xIfs>(nullptr, nullptr));
-    }
-};
-
 /// UpgradeNudge asks UpdateChecker whether anything is worth nudging about
 /// before it ever looks at print state, so the gate is unreachable until a
 /// release is cached.
@@ -213,223 +204,90 @@ class UpgradeNudgeFixture : public LVGLTestFixture {
 
 } // namespace
 
-// 1. AD5X-IFS idle-unload toast suppression
+TEST_CASE_METHOD(SensorEdgeToastFixture,
+                 "which head-empty edges toast, by backend and print lifecycle",
+                 "[ams][ad5x][cfs][filament-sensor][job-holds-machine][1388]") {
+    enum class Backend { None, Ad5x, Cfs, Plain, Parks, OwnsDuringJob, OwnsAlways };
+    struct Row {
+        const char* name;
+        Backend backend;
+        const char* state;
+        PrintStartPhase phase; ///< a host-side pre-print block reads standby on the wire
+        const char* then;      ///< later wire states, or nullptr
+        const char* last;
+        PrintState lifecycle;
+        size_t toasts;
+    };
+    constexpr PrintStartPhase kNone = PrintStartPhase::IDLE;
+    const Row row = GENERATE_COPY(values<Row>({
+        {"AD5X, pre-print block", Backend::Ad5x, "standby", PrintStartPhase::BED_MESH, nullptr,
+         nullptr, PrintState::Preparing, 1},
+        {"AD5X idle unload", Backend::Ad5x, "standby", kNone, nullptr, nullptr, PrintState::Idle,
+         0},
+        {"AD5X mid-print", Backend::Ad5x, "printing", kNone, nullptr, nullptr, PrintState::Printing,
+         1},
+        {"idle, parks filament off the toolhead", Backend::Parks, "standby", kNone, nullptr,
+         nullptr, PrintState::Idle, 0},
+        {"idle, does not park", Backend::Plain, "standby", kNone, nullptr, nullptr,
+         PrintState::Idle, 1},
+        {"raises its own fault during the job", Backend::OwnsDuringJob, "printing", kNone, nullptr,
+         nullptr, PrintState::Printing, 0},
+        {"raises no fault", Backend::Plain, "printing", kNone, nullptr, nullptr,
+         PrintState::Printing, 1},
+        {"CFS mid-print", Backend::Cfs, "printing", kNone, nullptr, nullptr, PrintState::Printing,
+         0},
+        {"no backend mid-print", Backend::None, "printing", kNone, nullptr, nullptr,
+         PrintState::Printing, 1},
+        {"job-phase owner does not own it idle", Backend::OwnsAlways, "standby", kNone, nullptr,
+         nullptr, PrintState::Idle, 1},
+        // The CFS retracts into the box after print_stats reads complete.
+        {"CFS retract after a completed print", Backend::Cfs, "printing", kNone, "complete",
+         nullptr, PrintState::Complete, 0},
+        {"CFS retract once back to idle", Backend::Cfs, "printing", kNone, "complete", "standby",
+         PrintState::Idle, 0},
+    }));
+    INFO(row.name);
 
-TEST_CASE_METHOD(Ad5xToastFixture,
-                 "AD5X head-empty during a pre-print block is NOT swallowed as an idle unload",
-                 "[ams][ad5x][filament-sensor][job-holds-machine]") {
-    // Guard against a leaked filament operation from an earlier test: that
-    // suppresses the toast through a different arm of the same expression and
-    // would make this pass for the wrong reason.
+    BackendTraits traits;
+    traits.parks_filament_off_toolhead_when_idle = row.backend == Backend::Parks;
+    traits.raises_runout_fault_during_job =
+        row.backend == Backend::OwnsDuringJob || row.backend == Backend::OwnsAlways;
+    traits.raises_runout_fault = row.backend == Backend::OwnsAlways;
+    if (row.backend == Backend::Ad5x) {
+        install_backend(std::make_unique<AmsBackendAd5xIfs>(nullptr, nullptr));
+    } else if (row.backend == Backend::Cfs) {
+        install_backend(std::make_unique<helix::printer::AmsBackendCfs>(nullptr, nullptr));
+    } else if (row.backend != Backend::None) {
+        install_backend(std::make_unique<helix::test::TraitProbeBackend>(traits));
+    }
+    // A filament operation leaked by an earlier test suppresses the toast through another arm.
     REQUIRE_FALSE(AmsState::instance().is_filament_operation_active());
 
-    drive_lifecycle(printer_state, "standby", PrintStartPhase::BED_MESH);
-    REQUIRE(published_lifecycle(printer_state) == PrintState::Preparing);
-
-    // Reverting the guard to `job_state == PRINTING || job_state == PAUSED`
-    // makes this 0: print_stats still reads standby for the whole host-side
-    // pre-start block, so the old comparison classifies a Preparing print as
-    // "between prints" and eats the runout warning.
-    CHECK(report_head_empty() == 1);
-}
-
-TEST_CASE_METHOD(Ad5xToastFixture, "AD5X head-empty while idle is swallowed as the firmware unload",
-                 "[ams][ad5x][filament-sensor][job-holds-machine]") {
-    // The behaviour the suppression exists for, and the negative control that
-    // proves the test above is measuring the guard rather than a toast path
-    // that always fires.
-    drive_lifecycle(printer_state, "standby");
-    REQUIRE(published_lifecycle(printer_state) == PrintState::Idle);
-
-    CHECK(report_head_empty() == 0);
-}
-
-TEST_CASE_METHOD(Ad5xToastFixture, "AD5X head-empty mid-print is a real runout",
-                 "[ams][ad5x][filament-sensor][job-holds-machine]") {
-    drive_lifecycle(printer_state, "printing");
-    REQUIRE(published_lifecycle(printer_state) == PrintState::Printing);
-
-    CHECK(report_head_empty() == 1);
-}
-
-TEST_CASE_METHOD(SensorEdgeToastFixture,
-                 "idle unload is expected only where the backend parks filament off the toolhead",
-                 "[ams][filament-sensor][job-holds-machine]") {
-    drive_lifecycle(printer_state, "standby");
-    REQUIRE(published_lifecycle(printer_state) == PrintState::Idle);
-    REQUIRE_FALSE(AmsState::instance().is_filament_operation_active());
-
-    SECTION("a backend that parks filament off the toolhead swallows the idle head-empty edge") {
-        BackendTraits unloads;
-        unloads.parks_filament_off_toolhead_when_idle = true;
-        install_backend(std::make_unique<helix::test::TraitProbeBackend>(unloads));
-        CHECK(report_head_empty() == 0);
+    drive_lifecycle(printer_state, row.state, row.phase);
+    for (const char* state : {row.then, row.last}) {
+        if (state)
+            drive_lifecycle(printer_state, state);
     }
+    REQUIRE(published_lifecycle(printer_state) == row.lifecycle);
 
-    SECTION("a backend that does not, announces it") {
-        install_backend(std::make_unique<helix::test::TraitProbeBackend>(BackendTraits{}));
-        CHECK(report_head_empty() == 1);
-    }
+    CHECK(report_head_empty() == row.toasts);
 }
 
-TEST_CASE_METHOD(SensorEdgeToastFixture,
-                 "a backend that raises its runout fault during the job quiets the sensor toast",
-                 "[ams][filament-sensor][job-holds-machine][1388]") {
-    drive_lifecycle(printer_state, "printing");
-    REQUIRE(published_lifecycle(printer_state) == PrintState::Printing);
-    REQUIRE_FALSE(AmsState::instance().is_filament_operation_active());
-
-    SECTION("trait set") {
-        BackendTraits owns;
-        owns.raises_runout_fault_during_job = true;
-        install_backend(std::make_unique<helix::test::TraitProbeBackend>(owns));
-        CHECK(report_head_empty() == 0);
-    }
-
-    SECTION("trait clear") {
-        install_backend(std::make_unique<helix::test::TraitProbeBackend>(BackendTraits{}));
-        CHECK(report_head_empty() == 1);
-    }
-}
-
-// 1b. Runout-surface ownership while a job holds the machine (#1388)
-
-TEST_CASE_METHOD(SensorEdgeToastFixture,
-                 "CFS head-empty mid-print yields to the backend that owns the runout surface",
-                 "[ams][cfs][filament-sensor][job-holds-machine][1388]") {
-    // A real CFS backend with no transport, the same rig shape
-    // test_ams_backend_cfs.cpp uses: the ownership gate asks only for its traits.
-    install_backend(std::make_unique<helix::printer::AmsBackendCfs>(nullptr, nullptr));
-
-    // Guard against a leaked filament operation from an earlier test: that
-    // suppresses the toast through a different arm of the same expression and
-    // would make this pass for the wrong reason.
-    REQUIRE_FALSE(AmsState::instance().is_filament_operation_active());
-
-    drive_lifecycle(printer_state, "printing");
-    REQUIRE(published_lifecycle(printer_state) == PrintState::Printing);
-
-    // The CFS raises its own runout fault while a job runs, so its prompt is
-    // already the surface and the sensor-edge toast restates it (#1388).
-    // Clearing raises_runout_fault_during_job on the CFS traits makes this 1.
-    CHECK(report_head_empty() == 0);
-}
-
-TEST_CASE_METHOD(SensorEdgeToastFixture,
-                 "head-empty mid-print still toasts when no backend owns the surface",
-                 "[ams][filament-sensor][job-holds-machine][1388]") {
-    // No AMS backend at all: nobody else reports a runout, so the sensor-edge
-    // toast is the only signal and must fire. This is the case a blanket
-    // "quiet while a job runs" term would have silenced (#1388).
-    REQUIRE(AmsState::instance().get_backend() == nullptr);
-
-    drive_lifecycle(printer_state, "printing");
-    REQUIRE(published_lifecycle(printer_state) == PrintState::Printing);
-
-    CHECK(report_head_empty() == 1);
-}
-
-TEST_CASE_METHOD(SensorEdgeToastFixture,
-                 "a backend that owns the runout surface during the job does not own it idle",
-                 "[ams][filament-sensor][job-holds-machine][1388]") {
-    BackendTraits owns;
-    owns.raises_runout_fault = true;
-    owns.raises_runout_fault_during_job = true;
-    install_backend(std::make_unique<helix::test::TraitProbeBackend>(owns));
-    REQUIRE_FALSE(AmsState::instance().is_filament_operation_active());
-
-    // The gate is scoped to the job phase: idle, the backend raises no fault of
-    // its own and the sensor edge is news again. Dropping the job_holds_machine
-    // conjunct from the manager's ownership term makes this 0.
-    drive_lifecycle(printer_state, "standby");
-    REQUIRE(published_lifecycle(printer_state) == PrintState::Idle);
-
-    CHECK(report_head_empty() == 1);
-}
-
-TEST_CASE_METHOD(SensorEdgeToastFixture,
-                 "CFS end-of-print retract into the box is not a filament removal",
-                 "[ams][cfs][filament-sensor][job-holds-machine]") {
-    install_backend(std::make_unique<helix::printer::AmsBackendCfs>(nullptr, nullptr));
-    REQUIRE_FALSE(AmsState::instance().is_filament_operation_active());
-
-    drive_lifecycle(printer_state, "printing");
-    REQUIRE(published_lifecycle(printer_state) == PrintState::Printing);
-
-    // The CFS cuts and retracts into the box after print_stats reads complete,
-    // so the head-empty edge arrives with no job holding the machine. Clearing
-    // parks_filament_off_toolhead_when_idle on the CFS traits makes each of these 1.
-    SECTION("after a completed print") {
-        drive_lifecycle(printer_state, "complete");
-        REQUIRE(published_lifecycle(printer_state) == PrintState::Complete);
-        CHECK(report_head_empty() == 0);
-    }
-
-    SECTION("once the printer is back to idle") {
-        drive_lifecycle(printer_state, "complete");
-        drive_lifecycle(printer_state, "standby");
-        REQUIRE(published_lifecycle(printer_state) == PrintState::Idle);
-        CHECK(report_head_empty() == 0);
-    }
-}
-
-// 2. UpgradeNudge visibility gate
-
-TEST_CASE_METHOD(UpgradeNudgeFixture, "upgrade nudge is visible when the printer is idle",
+TEST_CASE_METHOD(UpgradeNudgeFixture, "upgrade nudge hides while a job owns the machine",
                  "[updates][upgrade-nudge][job-holds-machine]") {
-    // Establishes that the seam works at all: without this, every "false"
-    // below could just be an unseeded UpdateChecker.
     REQUIRE(UpdateChecker::instance().has_update_available());
+    REQUIRE(UpgradeNudge::instance().get_intensity() == UpgradeNudge::Intensity::Normal);
 
     drive_lifecycle(printer_state, "standby");
-    REQUIRE(published_lifecycle(printer_state) == PrintState::Idle);
-
     CHECK(visible());
-}
-
-TEST_CASE_METHOD(UpgradeNudgeFixture, "upgrade nudge is hidden while a job owns the machine",
-                 "[updates][upgrade-nudge][job-holds-machine]") {
-    REQUIRE(UpdateChecker::instance().has_update_available());
-    // The query answers through the intensity, so that is asserted first:
-    // with it left at Off, every hidden below would pass for nothing.
-    REQUIRE(UpgradeNudge::instance().get_intensity() == UpgradeNudge::Intensity::Normal);
-
-    SECTION("printing") {
-        // The one arm the old `== PRINTING` guard already covered.
-        drive_lifecycle(printer_state, "printing");
-        REQUIRE(published_lifecycle(printer_state) == PrintState::Printing);
-        CHECK_FALSE(visible());
-    }
-
-    SECTION("paused") {
-        // Deliberate behaviour change: a paused print is still mid-print, and
-        // the old guard had no PAUSED arm at all. Reverting to
-        // `job_state == PRINTING || job_state == PAUSED` keeps this passing,
-        // but reverting to the original `== PRINTING` does not.
-        drive_lifecycle(printer_state, "paused");
-        REQUIRE(published_lifecycle(printer_state) == PrintState::Paused);
-        CHECK_FALSE(visible());
-    }
-
-    SECTION("preparing") {
-        // The arm no PrintJobState comparison can express. Reverting the guard
-        // to either historical form makes this visible() == true, because
-        // print_stats.state is still standby throughout the pre-print block.
-        drive_lifecycle(printer_state, "standby", PrintStartPhase::HOMING);
-        REQUIRE(published_lifecycle(printer_state) == PrintState::Preparing);
-        CHECK_FALSE(visible());
-    }
-}
-
-TEST_CASE_METHOD(UpgradeNudgeFixture, "upgrade nudge returns after the print finishes",
-                 "[updates][upgrade-nudge][job-holds-machine]") {
-    // job_holds_machine() is false for the terminal states, so the nudge must
-    // come back rather than staying suppressed for the rest of the session.
-    REQUIRE(UpgradeNudge::instance().get_intensity() == UpgradeNudge::Intensity::Normal);
     drive_lifecycle(printer_state, "printing");
-    REQUIRE_FALSE(visible());
-
+    CHECK_FALSE(visible());
+    drive_lifecycle(printer_state, "paused");
+    CHECK_FALSE(visible());
     drive_lifecycle(printer_state, "complete");
     REQUIRE(published_lifecycle(printer_state) == PrintState::Complete);
     CHECK(visible());
+    drive_lifecycle(printer_state, "standby", PrintStartPhase::HOMING);
+    REQUIRE(published_lifecycle(printer_state) == PrintState::Preparing);
+    CHECK_FALSE(visible());
 }

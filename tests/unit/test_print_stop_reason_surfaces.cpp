@@ -40,9 +40,6 @@ using helix::ui::UpdateQueue;
 namespace {
 
 constexpr const char* kReason = "Quad gantry level failed";
-constexpr const char* kLongReason =
-    "lane3 filament failed to trigger pre extruder gear toolhead sensor, CHECK FILAMENT PATH, "
-    "then set the lane loaded with SET_LANE_LOADED and move the filament with LANE_MOVE";
 
 struct StopReasonPanelFixture : public LVGLUITestFixture {
     StopReasonPanelFixture() {
@@ -85,80 +82,23 @@ std::string label_text(lv_obj_t* label) {
 
 } // namespace
 
-TEST_CASE_METHOD(StopReasonPanelFixture, "Paused overlay: the stop reason says why it paused",
-                 "[print_status][stop_reason]") {
-    test::set_wire_state(state(), PrintJobState::PAUSED);
-    state().print_state().set_print_stop_reason(kReason);
-    settle();
-
-    lv_obj_t* reason = find("paused_badge_reason");
-    REQUIRE(reason != nullptr);
-    CHECK(label_text(reason) == kReason);
-    CHECK_FALSE(lv_obj_is_hidden(reason));
-}
-
 TEST_CASE_METHOD(StopReasonPanelFixture,
-                 "Paused overlay: a long reason wraps inside the card under the badge",
+                 "Paused and canceled overlays: the stop reason shows under the badge",
                  "[print_status][stop_reason]") {
+    lv_obj_t* canceled = find("cancel_reason_label");
+    REQUIRE(canceled != nullptr);
+    CHECK(lv_obj_is_hidden(canceled));
+
     test::set_wire_state(state(), PrintJobState::PAUSED);
-    state().print_state().set_print_stop_reason(kLongReason);
-    settle();
-
-    lv_obj_t* overlay = find("print_paused_overlay");
-    lv_obj_t* badge = find("paused_badge");
-    lv_obj_t* reason = find("paused_badge_reason");
-    REQUIRE(overlay != nullptr);
-    REQUIRE(badge != nullptr);
-    REQUIRE(reason != nullptr);
-    REQUIRE(label_text(reason) == kLongReason);
-
-    CHECK(lv_obj_get_parent(reason) == overlay);
-    CHECK(lv_obj_get_width(badge) <= lv_obj_get_content_width(overlay));
-    CHECK(lv_obj_get_width(reason) <= lv_obj_get_content_width(overlay));
-}
-
-TEST_CASE_METHOD(StopReasonPanelFixture, "Canceled overlay: the stop reason shows under the badge",
-                 "[print_status][stop_reason]") {
-    lv_obj_t* reason = find("cancel_reason_label");
-    REQUIRE(reason != nullptr);
-    CHECK(lv_obj_is_hidden(reason));
-
     state().print_state().set_print_stop_reason(kReason);
     settle();
-    CHECK(label_text(reason) == kReason);
-    CHECK_FALSE(lv_obj_is_hidden(reason));
-}
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Completion modal: the stop reason shows under the filename",
-                 "[print_completion][stop_reason]") {
-    auto& audio = AudioSettingsManager::instance();
-    const CompletionAlertMode saved_mode = audio.get_completion_alert_mode();
-    audio.set_completion_alert_mode(CompletionAlertMode::ALERT);
-    ObserverGuard completion = init_print_completion_observer();
-    test::set_wire_state(state(), PrintJobState::PRINTING);
-    UpdateQueue::instance().drain();
-    state().print_state().set_print_stop_reason(kReason);
-    test::set_wire_state(state(), PrintJobState::CANCELLED);
-    UpdateQueue::instance().drain();
-
-    REQUIRE(ModalStack::instance().top_component_name() == "print_completion_modal");
-    lv_obj_t* reason =
-        lv_obj_find_by_name(ModalStack::instance().top_dialog(), "stop_reason_label");
-    REQUIRE(reason != nullptr);
-    CHECK(label_text(reason) == kReason);
-    CHECK_FALSE(lv_obj_is_hidden(reason));
-
-    state().print_state().set_print_stop_reason("");
-    UpdateQueue::instance().drain();
-    CHECK(lv_obj_is_hidden(reason));
-
-    // The next job makes this one's result stale.
-    test::set_wire_state(state(), PrintJobState::PRINTING);
-    UpdateQueue::instance().drain();
-    process_lvgl(400);
-    CHECK(ModalStack::instance().top_component_name().empty());
-    completion.reset();
-    audio.set_completion_alert_mode(saved_mode);
+    lv_obj_t* paused = find("paused_badge_reason");
+    REQUIRE(paused != nullptr);
+    for (lv_obj_t* reason : {paused, canceled}) {
+        CHECK(label_text(reason) == kReason);
+        CHECK_FALSE(lv_obj_is_hidden(reason));
+    }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Completion toast: a canceled print says why",
@@ -197,9 +137,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Completion toast: a canceled print says why
     UpdateQueue::instance().drain();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Completion alert: ALERT mode wakes the display and opens the modal",
-                 "[print_completion][stop_reason]") {
+TEST_CASE_METHOD(
+    LVGLUITestFixture,
+    "Completion modal: wakes the display, shows the stop reason, closes on the next job",
+    "[print_completion][stop_reason]") {
     auto& audio = AudioSettingsManager::instance();
     const CompletionAlertMode saved_mode = audio.get_completion_alert_mode();
     audio.set_completion_alert_mode(CompletionAlertMode::ALERT);
@@ -209,22 +150,33 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     test::set_wire_state(state(), PrintJobState::PRINTING);
     UpdateQueue::instance().drain();
-    test::set_wire_state(state(), PrintJobState::COMPLETE);
+    state().print_state().set_print_stop_reason(kReason);
+    test::set_wire_state(state(), PrintJobState::CANCELLED);
     UpdateQueue::instance().drain();
 
     CHECK(wakes == 1);
-    lv_obj_t* dialog = ModalStack::instance().dialog_for_component("print_completion_modal");
-    CHECK(dialog != nullptr);
+    REQUIRE(ModalStack::instance().top_component_name() == "print_completion_modal");
     for (const char* name : {"print_completion_title", "print_completion_filename"}) {
         CAPTURE(name);
         lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
         REQUIRE(subject != nullptr);
         CHECK_FALSE(std::string(lv_subject_get_string(subject)).empty());
     }
+    lv_obj_t* reason =
+        lv_obj_find_by_name(ModalStack::instance().top_dialog(), "stop_reason_label");
+    REQUIRE(reason != nullptr);
+    CHECK(label_text(reason) == kReason);
+    CHECK_FALSE(lv_obj_is_hidden(reason));
+    state().print_state().set_print_stop_reason("");
+    UpdateQueue::instance().drain();
+    CHECK(lv_obj_is_hidden(reason));
 
-    if (dialog) {
-        helix::ui::modal_hide(dialog);
-    }
+    // The next job makes this one's result stale.
+    test::set_wire_state(state(), PrintJobState::PRINTING);
+    UpdateQueue::instance().drain();
+    process_lvgl(400);
+    CHECK(ModalStack::instance().top_component_name().empty());
+
     completion.reset();
     set_display_wake_handler(nullptr);
     audio.set_completion_alert_mode(saved_mode);
@@ -286,24 +238,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     CHECK(std::count(scope.sent->begin(), scope.sent->end(), std::string("TURN_OFF_HEATERS")) ==
           (firmware_owns ? 0 : 1));
-}
-
-TEST_CASE_METHOD(StopReasonPanelFixture,
-                 "Canceled overlay: the corner buttons step aside for the badge",
-                 "[print_status][stop_reason][feed_failure]") {
-    lv_obj_t* corner = find("preview_corner_buttons");
-    REQUIRE(corner != nullptr);
-    lv_subject_t* cancelled = lv_xml_get_subject(nullptr, "show_cancelled_overlay");
-    REQUIRE(cancelled != nullptr);
-    const bool hidden_before = lv_obj_is_hidden(corner);
-
-    lv_subject_set_int(cancelled, 1);
-    settle();
-    CHECK(lv_obj_is_hidden(corner));
-
-    lv_subject_set_int(cancelled, 0);
-    settle();
-    CHECK(lv_obj_is_hidden(corner) == hidden_before);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

@@ -52,84 +52,63 @@ struct RegistryFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(RegistryFixture, "Widgets are found by slot and by pointer",
+TEST_CASE_METHOD(RegistryFixture, "The registry tracks widgets and instances by slot",
                  "[navigation][panel_registry]") {
     CHECK(registry.widget(kHome) == home);
     CHECK(registry.widget(kSettings) == nullptr);
     CHECK(registry.widget(-1) == nullptr);
     CHECK(registry.widget(PanelRegistry::kCount) == nullptr);
-
     CHECK(registry.index_of(controls) == kControls);
+    CHECK(registry.index_of(nullptr) == -1);
     CHECK(registry.is_main_panel(home));
     CHECK_FALSE(registry.is_main_panel(test_screen()));
-    CHECK(registry.index_of(nullptr) == -1);
-}
 
-TEST_CASE_METHOD(RegistryFixture, "A slot clears itself when its widget is deleted",
-                 "[navigation][panel_registry]") {
-    lv_obj_delete(controls);
+    registry.show_only(kControls);
+    CHECK(lv_obj_is_hidden(home));
+    CHECK_FALSE(lv_obj_is_hidden(controls));
+    registry.show_only(-1);
+    CHECK(lv_obj_is_hidden(controls));
 
+    lv_obj_delete(controls); // the slot clears itself
     CHECK(registry.widget(kControls) == nullptr);
     CHECK_FALSE(registry.is_main_panel(controls));
     CHECK(registry.widget(kHome) == home);
-}
 
-TEST_CASE_METHOD(RegistryFixture, "replace_widget returns the displaced widget",
-                 "[navigation][panel_registry]") {
     lv_obj_t* successor = lv_obj_create(test_screen());
-
     CHECK(registry.replace_widget(kHome, successor) == home);
     CHECK(registry.widget(kHome) == successor);
     CHECK(registry.replace_widget(kSettings, home) == nullptr);
     CHECK(registry.replace_widget(PanelRegistry::kCount, home) == nullptr);
-}
 
-TEST_CASE_METHOD(RegistryFixture, "show_only shows one panel and hides the rest",
-                 "[navigation][panel_registry]") {
-    registry.show_only(kControls);
-    CHECK(lv_obj_is_hidden(home));
-    CHECK_FALSE(lv_obj_is_hidden(controls));
-
-    registry.show_only(-1);
-    CHECK(lv_obj_is_hidden(home));
-    CHECK(lv_obj_is_hidden(controls));
-}
-
-TEST_CASE_METHOD(RegistryFixture, "Instances register by slot and are found by pointer",
-                 "[navigation][panel_registry]") {
     StubPanel panel;
     registry.set_instance(kSettings, &panel);
-
     CHECK(registry.instance(kSettings) == &panel);
     CHECK(registry.find(&panel) == PanelId::Settings);
     CHECK(registry.find(nullptr) == PanelId::Count);
-
     registry.set_instance(PanelRegistry::kCount, &panel);
     CHECK(registry.instance(PanelRegistry::kCount) == nullptr);
-
     registry.clear_instances();
     CHECK(registry.instance(kSettings) == nullptr);
     CHECK(registry.find(&panel) == PanelId::Count);
-}
 
-TEST_CASE_METHOD(RegistryFixture, "reset forgets widgets and instances",
-                 "[navigation][panel_registry]") {
-    StubPanel panel;
     registry.set_instance(kHome, &panel);
-
     registry.reset();
-
     CHECK(registry.widget(kHome) == nullptr);
     CHECK(registry.instance(kHome) == nullptr);
 }
 
-TEST_CASE_METHOD(RegistryFixture, "The deferred builder runs once for an empty slot",
+TEST_CASE_METHOD(RegistryFixture, "The deferred builder fills an empty slot once",
                  "[navigation][panel_registry]") {
+    CHECK_FALSE(registry.needs_build(kSettings)); // no builder yet
+    registry.ensure_built(kSettings);
+    CHECK(registry.widget(kSettings) == nullptr);
+
     int builds = 0;
     int built_idx = -1;
     registry.set_deferred_builder([&](int idx) {
         ++builds;
         built_idx = idx;
+        registry.ensure_built(idx); // the slot is still empty: no re-entry
         registry.replace_widget(idx, lv_obj_create(test_screen()));
     });
 
@@ -139,32 +118,9 @@ TEST_CASE_METHOD(RegistryFixture, "The deferred builder runs once for an empty s
 
     registry.ensure_built(kHome);
     CHECK(builds == 0);
-
+    registry.ensure_built(kSettings);
     registry.ensure_built(kSettings);
     CHECK(builds == 1);
     CHECK(built_idx == kSettings);
     CHECK(registry.widget(kSettings) != nullptr);
-
-    registry.ensure_built(kSettings);
-    CHECK(builds == 1);
-}
-
-TEST_CASE_METHOD(RegistryFixture, "Without a builder nothing is built",
-                 "[navigation][panel_registry]") {
-    CHECK_FALSE(registry.needs_build(kSettings));
-    registry.ensure_built(kSettings);
-    CHECK(registry.widget(kSettings) == nullptr);
-}
-
-TEST_CASE_METHOD(RegistryFixture, "The builder is not re-entered while it runs",
-                 "[navigation][panel_registry]") {
-    int builds = 0;
-    registry.set_deferred_builder([&](int idx) {
-        ++builds;
-        registry.ensure_built(idx); // slot still empty here
-    });
-
-    registry.ensure_built(kSettings);
-
-    CHECK(builds == 1);
 }

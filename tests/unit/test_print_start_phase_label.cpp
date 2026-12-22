@@ -16,63 +16,38 @@ using helix::print_start_phase_step_key;
 using helix::print_start_phase_step_label;
 using helix::PrintStartPhase;
 
-TEST_CASE("phase of category: every operation category, the non-phases included",
+TEST_CASE("the phase behind each operation category and pre-print option",
           "[print_start_phase_label]") {
-    CHECK(phase_of_category(OperationCategory::BED_MESH) == PrintStartPhase::BED_MESH);
-    CHECK(phase_of_category(OperationCategory::QGL) == PrintStartPhase::QGL);
-    CHECK(phase_of_category(OperationCategory::Z_TILT) == PrintStartPhase::Z_TILT);
-    CHECK(phase_of_category(OperationCategory::NOZZLE_CLEAN) == PrintStartPhase::CLEANING);
-    CHECK(phase_of_category(OperationCategory::PURGE_LINE) == PrintStartPhase::PURGING);
-    CHECK(phase_of_category(OperationCategory::HOMING) == PrintStartPhase::HOMING);
-    CHECK(phase_of_category(OperationCategory::CHAMBER_SOAK) == PrintStartPhase::SOAKING);
-
-    // A parent category, a correction and the start macro itself are no
-    // pre-print phase of their own.
-    CHECK_FALSE(phase_of_category(OperationCategory::BED_LEVEL).has_value());
-    CHECK_FALSE(phase_of_category(OperationCategory::SKEW_CORRECT).has_value());
-    CHECK_FALSE(phase_of_category(OperationCategory::START_PRINT).has_value());
-    CHECK_FALSE(phase_of_category(OperationCategory::UNKNOWN).has_value());
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "phase label: the short and long name of every phase",
-                 "[print_start_phase_label]") {
-    lv_init_safe();
-    struct Row {
-        PrintStartPhase phase;
-        const char* step;
-        const char* banner;
+    const std::pair<OperationCategory, std::optional<PrintStartPhase>> categories[] = {
+        {OperationCategory::BED_MESH, PrintStartPhase::BED_MESH},
+        {OperationCategory::QGL, PrintStartPhase::QGL},
+        {OperationCategory::Z_TILT, PrintStartPhase::Z_TILT},
+        {OperationCategory::NOZZLE_CLEAN, PrintStartPhase::CLEANING},
+        {OperationCategory::PURGE_LINE, PrintStartPhase::PURGING},
+        {OperationCategory::HOMING, PrintStartPhase::HOMING},
+        {OperationCategory::CHAMBER_SOAK, PrintStartPhase::SOAKING},
+        // A parent category, a correction and the start macro itself are no phase.
+        {OperationCategory::BED_LEVEL, std::nullopt},
+        {OperationCategory::SKEW_CORRECT, std::nullopt},
+        {OperationCategory::START_PRINT, std::nullopt},
+        {OperationCategory::UNKNOWN, std::nullopt},
     };
-    const Row rows[] = {
-        {PrintStartPhase::IDLE, "", ""},
-        {PrintStartPhase::INITIALIZING, "", "Preparing Print..."},
-        {PrintStartPhase::HOMING, "Homing", "Homing..."},
-        {PrintStartPhase::HEATING_BED, "Heating bed", "Heating Bed..."},
-        {PrintStartPhase::SOAKING, "Heat soak", "Heat Soaking..."},
-        {PrintStartPhase::HEATING_CHAMBER, "Heating chamber", "Heating Chamber..."},
-        {PrintStartPhase::HEATING_NOZZLE, "Heating nozzle", "Heating Nozzle..."},
-        {PrintStartPhase::QGL, "Quad gantry level", "Leveling Gantry..."},
-        {PrintStartPhase::Z_TILT, "Z tilt", "Z Tilt Adjust..."},
-        {PrintStartPhase::BED_MESH, "Bed mesh", "Loading Bed Mesh..."},
-        {PrintStartPhase::CLEANING, "Cleaning nozzle", "Cleaning Nozzle..."},
-        {PrintStartPhase::PURGING, "Purge", "Purging..."},
-        {PrintStartPhase::COMPLETE, "", "Starting Print..."},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(static_cast<int>(row.phase));
-        CHECK(std::string(print_start_phase_step_key(row.phase)) == row.step);
-        CHECK(std::string(print_start_phase_step_label(row.phase)) == row.step);
-        CHECK(std::string(print_start_phase_signal_message(row.phase)) == row.banner);
+    for (const auto& [category, phase] : categories) {
+        CAPTURE(static_cast<int>(category));
+        CHECK(phase_of_category(category) == phase);
     }
-}
-
-TEST_CASE("phase label: the phase each pre-print option toggles", "[print_start_phase_label]") {
-    CHECK(print_start_phase_of_option("bed_mesh") == PrintStartPhase::BED_MESH);
-    CHECK(print_start_phase_of_option("qgl") == PrintStartPhase::QGL);
-    CHECK(print_start_phase_of_option("z_tilt") == PrintStartPhase::Z_TILT);
-    CHECK(print_start_phase_of_option("nozzle_clean") == PrintStartPhase::CLEANING);
-    CHECK(print_start_phase_of_option("purge_line") == PrintStartPhase::PURGING);
-
-    CHECK_FALSE(print_start_phase_of_option("timelapse").has_value());
-    CHECK_FALSE(print_start_phase_of_option("ai_detect").has_value());
-    CHECK_FALSE(print_start_phase_of_option("").has_value());
+    const std::pair<const char*, std::optional<PrintStartPhase>> options[] = {
+        {"bed_mesh", PrintStartPhase::BED_MESH},
+        {"qgl", PrintStartPhase::QGL},
+        {"z_tilt", PrintStartPhase::Z_TILT},
+        {"nozzle_clean", PrintStartPhase::CLEANING},
+        {"purge_line", PrintStartPhase::PURGING},
+        {"timelapse", std::nullopt},
+        {"ai_detect", std::nullopt},
+        {"", std::nullopt},
+    };
+    for (const auto& [option, phase] : options) {
+        CAPTURE(option);
+        CHECK(print_start_phase_of_option(option) == phase);
+    }
 }

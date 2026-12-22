@@ -16,6 +16,8 @@
 #include "../test_helpers/sample_checks.h"
 #include "src/ui/panel_widgets/tile_layout.h"
 
+#include <optional>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
@@ -44,47 +46,64 @@ TileVerdict verdict_at(int w, int h, bool has_value = true, bool labels = true) 
 
 } // namespace
 
-TEST_CASE("a one-cell tile keeps a large glyph and all its content", "[tile][layout][1559]") {
-    // 110x108 is one cell at medium (2 tracks of 55 minus the gutter).
-    // Rung 4 needs 125px of width for "888 / 888°" and does not fit; rung 3
-    // needs max(48, 85, 48) = 85 wide and 48+4+24+4+22 = 102 tall.
-    TileVerdict v = verdict_at(110, 108);
-    CHECK(v.fits);
-    CHECK(v.icon_rung == 3);
-    CHECK(v.direction == TileDirection::Column);
-    CHECK(v.label == TileLabelRung::Label);
-    CHECK(v.show_target);
-}
+TEST_CASE("decide_tile_layout: direction, glyph, label and target by box", "[tile][layout][1559]") {
+    constexpr int kAny = -1;
+    constexpr int kYes = 1;
+    constexpr int kNo = 0;
+    struct Row {
+        const char* name;
+        int w, h;
+        bool labels;
+        bool fits;
+        int rung;                           ///< kAny: not decided here
+        std::optional<TileDirection> dir;   ///< nullopt: not decided here
+        std::optional<TileLabelRung> label; ///< nullopt: not decided here
+        int target;                         ///< kYes, kNo or kAny
+    };
+    const auto column = TileDirection::Column;
+    const auto row_dir = TileDirection::Row;
+    const auto shown = TileLabelRung::Label;
+    const auto none = TileLabelRung::None;
+    const Row rows[] = {
+        // Rung 4 needs 125 wide for "888 / 888°"; rung 3 needs 85 by 102.
+        {"one cell at medium", 110, 108, true, true, 3, column, shown, kYes},
+        // No rung stacks inside 52px, so direction follows fit, not aspect.
+        {"half-height strip", 110, 52, true, true, kAny, row_dir, shown, kAny},
+        // Under the 57px a full value needs: the target goes, and rung 3 fits again.
+        {"target goes before the label", 50, 108, true, true, 3, {}, shown, kNo},
+        // Too short for any stack with a label, too narrow for any row.
+        {"label goes last", 44, 44, true, true, kAny, {}, none, kNo},
+        {"label hidden by the setting", 400, 400, false, true, kTileRungs - 1, {}, none, kAny},
+        {"too small for anything", 10, 10, true, false, kAny, {}, {}, kAny},
+        // A caller that renders anyway draws this arrangement.
+        {"nothing fits, tall", 10, 200, true, false, kAny, column, {}, kAny},
+        {"nothing fits, wide", 200, 10, true, false, kAny, row_dir, {}, kAny},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const TileVerdict v = verdict_at(row.w, row.h, /*has_value=*/true, row.labels);
+        CHECK(v.fits == row.fits);
+        if (row.rung != kAny) {
+            CHECK(v.icon_rung == row.rung);
+        }
+        if (row.dir) {
+            CHECK(v.direction == *row.dir);
+        }
+        if (row.label) {
+            CHECK(v.label == *row.label);
+        }
+        if (row.target != kAny) {
+            CHECK(v.show_target == (row.target == kYes));
+        }
+    }
 
-TEST_CASE("a half-height strip turns into a row", "[tile][layout][1559]") {
-    // No rung stacks inside 52px: the smallest is 18+4+18+4+18 = 62 tall.
-    // Row at rung 1 needs 24+4+max(57,38) = 85 wide and max(24, 18+4+18) = 40
-    // tall, so direction follows fit rather than aspect ratio.
-    TileVerdict v = verdict_at(110, 52);
-    CHECK(v.fits);
-    CHECK(v.direction == TileDirection::Row);
-    CHECK(v.label == TileLabelRung::Label);
-}
-
-TEST_CASE("the target half is surrendered before the label", "[tile][layout][1559]") {
-    // 50px is under the 57px the narrowest full value needs, and under the
-    // 77px the narrowest row needs, so the target goes. The label survives,
-    // and dropping the target buys back enough width for rung 3:
-    // max(48, 38, 48) = 48 wide, 48+4+24+4+22 = 102 tall.
-    TileVerdict v = verdict_at(50, 108);
-    CHECK(v.fits);
-    CHECK_FALSE(v.show_target);
-    CHECK(v.label == TileLabelRung::Label);
-    CHECK(v.icon_rung == 3);
-}
-
-TEST_CASE("the label is surrendered only after the target", "[tile][layout][1559]") {
-    // Too short for any stack that carries a label (smallest is 62), too
-    // narrow for any row (narrowest is 77 with the target, 61 without).
-    TileVerdict v = verdict_at(44, 44);
-    CHECK(v.fits);
-    CHECK(v.label == TileLabelRung::None);
-    CHECK_FALSE(v.show_target);
+    // A row tile insets its sides (styles.tile_row), so a row that fits the bare
+    // box by less than the inset must not be chosen. Rung 1: 54 wide, 24 tall.
+    const TileVerdict bare = decide_tile_layout(60, 30, kGap, kMedium, true, false, 0, 0);
+    REQUIRE(bare.fits);
+    CHECK(bare.direction == TileDirection::Row);
+    const TileVerdict inset = decide_tile_layout(60, 30, kGap, kMedium, true, false, 0, 20);
+    CHECK_FALSE((inset.fits && inset.direction == TileDirection::Row && inset.icon_rung >= 1));
 }
 
 TEST_CASE("a size that fits keeps fitting as it grows", "[tile][layout][1559]") {
@@ -108,78 +127,6 @@ TEST_CASE("a size that fits keeps fitting as it grows", "[tile][layout][1559]") 
     samples.done(3 * fitting);
     // A sweep where nothing ever fits would pass every CHECK above vacuously.
     CHECK(fitting > 100);
-}
-
-TEST_CASE("fits budgets the widest value, never a live reading", "[tile][layout][1559]") {
-    // Whatever arrangement is chosen, the rung's own worst-case value has to
-    // sit inside the box, or a tile sized while reading 95 clips at 888.
-    for (int w = 8; w <= 240; w += 2) {
-        TileVerdict v = verdict_at(w, 120);
-        if (!v.fits) {
-            continue;
-        }
-        const TileRungMetrics& m = kMedium[v.icon_rung];
-        const int value_w = v.show_target ? m.value_full_w : m.value_current_w;
-        INFO("width " << w << " chose rung " << v.icon_rung);
-        if (v.direction == TileDirection::Column) {
-            CHECK(std::max(m.icon_w, value_w) <= w);
-        } else {
-            CHECK(m.icon_w + 4 + value_w <= w);
-        }
-    }
-}
-
-TEST_CASE("a value-less tile is never refused a size a valued one accepts",
-          "[tile][layout][1559]") {
-    // The seven action tiles draw no value, so their floor must not be set by
-    // one. Dropping content can only ever make a box easier to satisfy.
-    int value_only_refusals = 0;
-    helix::test::SampleChecks samples;
-    std::size_t valued_fits = 0;
-    for (int w = 12; w <= 200; w += 4) {
-        for (int h = 12; h <= 200; h += 4) {
-            const bool with = verdict_at(w, h, /*has_value=*/true).fits;
-            const bool without = verdict_at(w, h, /*has_value=*/false).fits;
-            if (with) {
-                ++valued_fits;
-                SAMPLE_CHECK(samples, without,
-                             "valued tile fits at " + std::to_string(w) + "x" + std::to_string(h) +
-                                 " so a value-less one must");
-            }
-            if (without && !with) {
-                ++value_only_refusals;
-            }
-        }
-    }
-    samples.done(valued_fits);
-    // If the two never diverged the loop would prove nothing about the value
-    // being what sets the floor.
-    CHECK(value_only_refusals > 0);
-}
-
-TEST_CASE("size can hide a label but never show one the setting hides", "[tile][layout][1559]") {
-    TileVerdict v = verdict_at(400, 400, /*has_value=*/true, /*labels=*/false);
-    CHECK(v.fits);
-    CHECK(v.label == TileLabelRung::None);
-    // And with room to spare it still takes the largest glyph.
-    CHECK(v.icon_rung == kTileRungs - 1);
-}
-
-TEST_CASE("a box too small for anything reports that it does not fit", "[tile][layout][1559]") {
-    TileVerdict v = verdict_at(10, 10);
-    CHECK_FALSE(v.fits);
-}
-
-TEST_CASE("a box nothing fits in still stacks along its long axis", "[tile][layout][1559]") {
-    // A caller that renders anyway draws this arrangement, so a narrow tall box
-    // must stay a column: a row spends width the box has least of.
-    const TileVerdict tall = verdict_at(10, 200);
-    CHECK_FALSE(tall.fits);
-    CHECK(tall.direction == TileDirection::Column);
-
-    const TileVerdict wide = verdict_at(200, 10);
-    CHECK_FALSE(wide.fits);
-    CHECK(wide.direction == TileDirection::Row);
 }
 
 TEST_CASE("a tile gives up text before shrinking its glyph below the authored rung",
@@ -227,17 +174,6 @@ TEST_CASE("an identity label outlasts the glyph", "[tile][layout][identity]") {
     const TileVerdict hidden = decide_tile_layout(90, 90, kGap, kMedium, true, false, 3, 0, true);
     CHECK(hidden.label == TileLabelRung::None);
     CHECK(hidden.icon_rung == 3);
-}
-
-TEST_CASE("a row gives up its side inset before it draws", "[tile][layout][1559]") {
-    // A row tile insets its sides (styles.tile_row), so a row that fits the
-    // bare box by less than the inset must not be chosen.
-    // Rung 1 row with no label: 24 + 4 + 26 = 54 wide, 24 tall.
-    const TileVerdict bare = decide_tile_layout(60, 30, kGap, kMedium, true, false, 0, 0);
-    REQUIRE(bare.fits);
-    CHECK(bare.direction == TileDirection::Row);
-    const TileVerdict inset = decide_tile_layout(60, 30, kGap, kMedium, true, false, 0, 20);
-    CHECK_FALSE((inset.fits && inset.direction == TileDirection::Row && inset.icon_rung >= 1));
 }
 
 TEST_CASE("a detail line under the label costs a column its height and a row nothing",

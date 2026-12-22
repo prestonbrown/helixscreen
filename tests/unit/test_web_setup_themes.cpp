@@ -152,33 +152,6 @@ TEST_CASE_METHOD(WebThemesFixture,
     CHECK(*text_io::read_file(user_file(kDefaultTheme)) == before);
 }
 
-TEST_CASE_METHOD(WebThemesFixture, "web themes: a theme outside the editor's rules is refused",
-                 "[web_setup][web_themes]") {
-    auto refused = [this](const json& body) {
-        int status = 0;
-        call(SetupRoute::SaveTheme, body.dump(), status);
-        return status == 400;
-    };
-    json bad_color = base_theme();
-    bad_color["light"]["text"] = "red";
-    CHECK(refused({{"theme", bad_color}}));
-
-    json missing_token = base_theme();
-    missing_token["dark"].erase("focus");
-    CHECK(refused({{"theme", missing_token}}));
-
-    json too_wide = base_theme();
-    too_wide["border_width"] = 99;
-    CHECK(refused({{"theme", too_wide}}));
-
-    json round_buttons = base_theme();
-    round_buttons["button_radius_size"] = 9;
-    CHECK(refused({{"theme", round_buttons}}));
-
-    CHECK(refused({{"filename", "../settings"}, {"theme", base_theme()}}));
-    CHECK(std::filesystem::is_empty(dir + "/themes"));
-}
-
 TEST_CASE_METHOD(WebThemesFixture,
                  "web themes: nothing is saved while the editor is open on the screen",
                  "[web_setup][web_themes]") {
@@ -207,17 +180,33 @@ TEST_CASE_METHOD(WebThemesFixture,
     CHECK(std::filesystem::is_empty(dir + "/themes"));
 }
 
-TEST_CASE_METHOD(WebThemesFixture, "web themes: malformed themes and names are refused",
+TEST_CASE_METHOD(WebThemesFixture,
+                 "web themes: a malformed theme, name or one outside the editor's rules is refused",
                  "[web_setup][web_themes]") {
     auto named = [](const std::string& name) {
         json t = base_theme();
         t["name"] = name;
         return json{{"theme", t}}.dump();
     };
+    auto sent = [](const json& theme) { return json{{"theme", theme}}.dump(); };
     json no_palette = base_theme();
     no_palette["dark"] = nullptr;
     no_palette["light"] = nullptr;
+    json bad_color = base_theme();
+    bad_color["light"]["text"] = "red";
+    json missing_token = base_theme();
+    missing_token["dark"].erase("focus");
+    json too_wide = base_theme();
+    too_wide["border_width"] = 99;
+    json round_buttons = base_theme();
+    round_buttons["button_radius_size"] = 9;
     const std::vector<std::pair<const char*, std::string>> refused = {
+        {"a color that is not hex", sent(bad_color)},
+        {"a missing token", sent(missing_token)},
+        {"border past its bound", sent(too_wide)},
+        {"button radius past its bound", sent(round_buttons)},
+        {"a filename with a path",
+         json{{"filename", "../settings"}, {"theme", base_theme()}}.dump()},
         {"not an object", "[1,2]"},
         {"theme not an object", R"({"theme":"x"})"},
         {"no palette", json{{"theme", no_palette}}.dump()},

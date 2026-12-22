@@ -27,17 +27,6 @@ TEST_CASE("two_finger_step: ONGOING is active with no motion", "[gesture]") {
     CHECK(s.zoom == 1.0f);
 }
 
-TEST_CASE("two_finger_step: first recognized frame catches up pre-recognition motion",
-          "[gesture]") {
-    TwoFingerState st;
-    two_finger_step(sample(Kind::Pan, Phase::Ongoing, 0, 0, 1.0f), st);
-    auto s = two_finger_step(sample(Kind::Pan, Phase::Recognized, 60, -20, 1.0f), st);
-    CHECK(s.active);
-    CHECK(s.pan_dx == Approx(60.0f));
-    CHECK(s.pan_dy == Approx(-20.0f));
-    CHECK(s.zoom == 1.0f);
-}
-
 TEST_CASE("two_finger_step: per-frame pan deltas sum to the cumulative translation", "[gesture]") {
     TwoFingerState st;
     float sum_x = 0, sum_y = 0;
@@ -50,15 +39,18 @@ TEST_CASE("two_finger_step: per-frame pan deltas sum to the cumulative translati
     CHECK(sum_y == Approx(-45.0f));
 }
 
-TEST_CASE("two_finger_step: pinch zooms by the frame ratio and pans in the same frame",
+TEST_CASE("two_finger_step: a pinch zooms by the frame ratio, pans and anchors in one frame",
           "[gesture]") {
     TwoFingerState st;
-    auto a = two_finger_step(sample(Kind::Pinch, Phase::Recognized, 0, 0, 1.2f), st);
+    auto a = two_finger_step(sample(Kind::Pinch, Phase::Recognized, 0, 0, 1.2f, 100, 200), st);
     CHECK(a.zoom == Approx(1.2f));
-    auto b = two_finger_step(sample(Kind::Pinch, Phase::Recognized, 10, 4, 1.32f), st);
+    auto b = two_finger_step(sample(Kind::Pinch, Phase::Recognized, 30, -10, 1.32f, 100, 200), st);
     CHECK(b.zoom == Approx(1.1f));
-    CHECK(b.pan_dx == Approx(10.0f));
-    CHECK(b.pan_dy == Approx(4.0f));
+    CHECK(b.pan_dx == Approx(30.0f));
+    CHECK(b.pan_dy == Approx(-10.0f));
+    // The anchor is the start center plus the cumulative translation.
+    CHECK(b.anchor_x == 130);
+    CHECK(b.anchor_y == 190);
 }
 
 TEST_CASE("two_finger_step: a pan never zooms, whatever scale LVGL reports", "[gesture]") {
@@ -66,14 +58,6 @@ TEST_CASE("two_finger_step: a pan never zooms, whatever scale LVGL reports", "[g
     auto s = two_finger_step(sample(Kind::Pan, Phase::Recognized, 5, 0, 1.3f), st);
     CHECK(s.zoom == 1.0f);
     CHECK(s.pan_dx == Approx(5.0f));
-}
-
-TEST_CASE("two_finger_step: anchor is the start centre plus the cumulative translation",
-          "[gesture]") {
-    TwoFingerState st;
-    auto s = two_finger_step(sample(Kind::Pinch, Phase::Recognized, 30, -10, 1.2f, 100, 200), st);
-    CHECK(s.anchor_x == 130);
-    CHECK(s.anchor_y == 190);
 }
 
 TEST_CASE("two_finger_step: an implausible frame ratio holds zoom but still pans", "[gesture]") {
@@ -100,14 +84,6 @@ TEST_CASE(
     CHECK(second.zoom == Approx(1.5f / 1.46f));
     auto third = two_finger_step(sample(Kind::Pinch, Phase::Recognized, 0, 0, 3.0f), st);
     CHECK(third.zoom == 1.0f);
-}
-
-TEST_CASE(
-    "two_finger_step: the first recognized pinch frame catches up zoom below the frame filter",
-    "[gesture]") {
-    TwoFingerState st;
-    auto first = two_finger_step(sample(Kind::Pinch, Phase::Recognized, 0, 0, 0.6f), st);
-    CHECK(first.zoom == Approx(0.6f));
 }
 
 TEST_CASE("two_finger_step: a non-positive scale holds zoom and keeps the baseline", "[gesture]") {

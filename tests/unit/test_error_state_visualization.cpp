@@ -9,7 +9,7 @@
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/happy_hare_test_access.h"
 
-#include <algorithm>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -20,147 +20,26 @@ using helix::SlotError;
 using helix::SlotInfo;
 using helix::SlotStatus;
 
-// Data Model Tests — SlotError, BufferHealth, SlotInfo, AmsUnit
-
-TEST_CASE("SlotError severity levels", "[ams][error_state]") {
-    SlotError info_err;
-    info_err.message = "Buffer trailing";
-    info_err.severity = SlotError::INFO;
-    REQUIRE(info_err.severity == SlotError::INFO);
-
-    SlotError warn_err;
-    warn_err.message = "Buffer approaching fault";
-    warn_err.severity = SlotError::WARNING;
-    REQUIRE(warn_err.severity == SlotError::WARNING);
-
-    SlotError error_err;
-    error_err.message = "Lane error";
-    error_err.severity = SlotError::ERROR;
-    REQUIRE(error_err.severity == SlotError::ERROR);
-}
-
-TEST_CASE("BufferHealth defaults", "[ams][error_state]") {
-    BufferHealth health;
-
-    REQUIRE(health.fault_detection_enabled == false);
-    REQUIRE(health.distance_to_fault == -1.0f);
-    REQUIRE(health.error_sensitivity == 0.0f);
-    REQUIRE(health.state.empty());
-}
-
-TEST_CASE("BufferHealth with values", "[ams][error_state]") {
-    BufferHealth health;
-    health.fault_detection_enabled = true;
-    health.distance_to_fault = 42.5f;
-    health.state = "Advancing";
-
-    REQUIRE(health.fault_detection_enabled == true);
-    REQUIRE(health.distance_to_fault == Catch::Approx(42.5f));
-    REQUIRE(health.state == "Advancing");
-}
-
-TEST_CASE("SlotInfo with no error", "[ams][error_state]") {
-    SlotInfo slot;
-    slot.slot_index = 0;
-    slot.status = SlotStatus::AVAILABLE;
-
-    REQUIRE_FALSE(slot.error.has_value());
-}
-
-TEST_CASE("SlotInfo with error", "[ams][error_state]") {
-    SlotInfo slot;
-    slot.slot_index = 0;
-    slot.status = SlotStatus::AVAILABLE;
-
-    SlotError err;
-    err.message = "Lane error";
-    err.severity = SlotError::ERROR;
-    slot.error = err;
-
-    REQUIRE(slot.error.has_value());
-    REQUIRE(slot.error->message == "Lane error");
-    REQUIRE(slot.error->severity == SlotError::ERROR);
-}
-
-TEST_CASE("AmsUnit with buffer health", "[ams][error_state]") {
-    AmsUnit unit;
-    unit.unit_index = 0;
-
-    BufferHealth health;
-    health.fault_detection_enabled = true;
-    health.distance_to_fault = 10.0f;
-    health.state = "Trailing";
-    unit.buffer_health = health;
-
-    REQUIRE(unit.buffer_health.has_value());
-    REQUIRE(unit.buffer_health->fault_detection_enabled == true);
-    REQUIRE(unit.buffer_health->distance_to_fault == Catch::Approx(10.0f));
-    REQUIRE(unit.buffer_health->state == "Trailing");
-}
-
-TEST_CASE("SlotInfo error can be cleared", "[ams][error_state]") {
-    SlotInfo slot;
-    slot.error = SlotError{"some error", SlotError::ERROR};
-
-    REQUIRE(slot.error.has_value());
-
-    slot.error.reset();
-
-    REQUIRE_FALSE(slot.error.has_value());
-}
-
-TEST_CASE("AmsUnit::has_any_error with no errors", "[ams][error_state]") {
-    AmsUnit unit;
-    unit.unit_index = 0;
-    unit.slot_count = 4;
-
-    for (int i = 0; i < 4; ++i) {
-        SlotInfo slot;
-        slot.slot_index = i;
-        slot.status = SlotStatus::AVAILABLE;
-        unit.slots.push_back(slot);
-    }
-
-    REQUIRE_FALSE(unit.has_any_error());
-}
-
-TEST_CASE("AmsUnit::has_any_error with one slot in error", "[ams][error_state]") {
-    AmsUnit unit;
-    unit.unit_index = 0;
-    unit.slot_count = 4;
-
-    for (int i = 0; i < 4; ++i) {
-        SlotInfo slot;
-        slot.slot_index = i;
-        slot.status = SlotStatus::AVAILABLE;
-        if (i == 2) {
-            slot.error = SlotError{"Lane 3 error", SlotError::ERROR};
+TEST_CASE("AmsUnit::has_any_error follows the lanes' faults", "[ams][error_state]") {
+    // One lane per letter: . fine, W warning, E error, B blocked.
+    const std::pair<const char*, bool> rows[] = {
+        {"", false}, {"....", false}, {"..E.", true}, {".W.E", true}, {"..B.", true},
+    };
+    for (const auto& [lanes, expected] : rows) {
+        CAPTURE(lanes);
+        AmsUnit unit;
+        for (const char* c = lanes; *c; ++c) {
+            SlotInfo slot;
+            slot.status = *c == 'B' ? SlotStatus::BLOCKED : SlotStatus::AVAILABLE;
+            if (*c == 'W') {
+                slot.error = SlotError{"Warning", SlotError::WARNING};
+            } else if (*c == 'E') {
+                slot.error = SlotError{"Error", SlotError::ERROR};
+            }
+            unit.slots.push_back(slot);
         }
-        unit.slots.push_back(slot);
+        CHECK(unit.has_any_error() == expected);
     }
-
-    REQUIRE(unit.has_any_error());
-}
-
-TEST_CASE("AmsUnit::has_any_error with mixed error states", "[ams][error_state]") {
-    AmsUnit unit;
-    unit.unit_index = 0;
-    unit.slot_count = 4;
-
-    for (int i = 0; i < 4; ++i) {
-        SlotInfo slot;
-        slot.slot_index = i;
-        slot.status = SlotStatus::AVAILABLE;
-        if (i == 1) {
-            slot.error = SlotError{"Warning on lane 2", SlotError::WARNING};
-        }
-        if (i == 3) {
-            slot.error = SlotError{"Error on lane 4", SlotError::ERROR};
-        }
-        unit.slots.push_back(slot);
-    }
-
-    REQUIRE(unit.has_any_error());
 }
 
 TEST_CASE("A BLOCKED lane is an error-severity fault", "[ams][error_state]") {
@@ -180,30 +59,8 @@ TEST_CASE("A BLOCKED lane is an error-severity fault", "[ams][error_state]") {
     }
 }
 
-TEST_CASE("AmsUnit::has_any_error counts a BLOCKED lane", "[ams][error_state]") {
-    AmsUnit unit;
-    for (int i = 0; i < 4; ++i) {
-        SlotInfo slot;
-        slot.slot_index = i;
-        slot.status = (i == 2) ? SlotStatus::BLOCKED : SlotStatus::AVAILABLE;
-        unit.slots.push_back(slot);
-    }
-    CHECK(unit.has_any_error());
-}
-
-TEST_CASE("AmsUnit::has_any_error with empty slots vector", "[ams][error_state]") {
-    AmsUnit unit;
-    unit.unit_index = 0;
-    unit.slot_count = 0;
-
-    REQUIRE_FALSE(unit.has_any_error());
-}
-
-// AFC Backend — Slot Errors from Lane Status
-
 namespace helix {
 
-// Re-use the test helper from test_ams_backend_afc.cpp pattern
 class AfcErrorStateHelper : public AmsBackendAfc {
   public:
     // A message frame queues its toast decision for the main thread.
@@ -273,87 +130,51 @@ class AfcErrorStateHelper : public AmsBackendAfc {
         const auto* entry = AfcTestAccess::slots(*this).get(idx);
         return entry ? &entry->info : nullptr;
     }
-
-    SlotInfo* get_slot_mut(int idx) {
-        auto* entry = AfcTestAccess::slots(*this).get_mut(idx);
-        return entry ? &entry->info : nullptr;
-    }
-
-    AmsSystemInfo& get_system_info_mut() {
-        return system_info_;
-    }
 };
 } // namespace helix
 
-TEST_CASE("AFC lane error: Error status populates slot.error", "[ams][afc][error_state]") {
-    helix::AfcErrorStateHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
+TEST_CASE("AFC lane error: an Error status marks that lane with the system message",
+          "[ams][afc][error_state]") {
+    struct Row {
+        const char* name;
+        const char* message; ///< AFC.message.message, nullptr = none sent
+        const char* type;
+        bool prep;
+        const char* shown;
+        SlotError::Severity severity;
+    };
+    const Row rows[] = {
+        {"no system message", nullptr, "", false, "Lane error", SlotError::ERROR},
+        {"error message", "Lane 1 load failed: filament jam", "error", false,
+         "Lane 1 load failed: filament jam", SlotError::ERROR},
+        {"warning message", "Low filament detected", "warning", false, "Low filament detected",
+         SlotError::WARNING},
+        {"filament at the prep sensor", nullptr, "", true, "Lane error", SlotError::ERROR},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        helix::AfcErrorStateHelper helper;
+        helper.initialize_test_lanes_with_slots(4);
+        if (row.message) {
+            helper.feed_afc_state({{"message", {{"message", row.message}, {"type", row.type}}}});
+        }
+        helper.feed_afc_stepper("lane2",
+                                {{"status", "Error"}, {"prep", row.prep}, {"load", false}});
 
-    // Feed lane1 with Error status
-    nlohmann::json lane_data;
-    lane_data["status"] = "Error";
-    lane_data["prep"] = true;
-    lane_data["load"] = false;
-    helper.feed_afc_stepper("lane1", lane_data);
-
-    const auto* slot = helper.get_slot(0);
-    REQUIRE(slot != nullptr);
-    REQUIRE(slot->error.has_value());
-    REQUIRE(slot->error->severity == SlotError::ERROR);
-}
-
-TEST_CASE("AFC lane error: default message when no system message", "[ams][afc][error_state]") {
-    helix::AfcErrorStateHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    nlohmann::json lane_data;
-    lane_data["status"] = "Error";
-    helper.feed_afc_stepper("lane1", lane_data);
-
-    const auto* slot = helper.get_slot(0);
-    REQUIRE(slot != nullptr);
-    REQUIRE(slot->error.has_value());
-    REQUIRE(slot->error->message == "Lane error");
-}
-
-TEST_CASE("AFC lane error: message flows from system message", "[ams][afc][error_state]") {
-    helix::AfcErrorStateHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    // First feed system-level message
-    nlohmann::json afc_state;
-    afc_state["message"] = {{"message", "Lane 1 load failed: filament jam"}, {"type", "error"}};
-    helper.feed_afc_state(afc_state);
-
-    // Then feed lane error
-    nlohmann::json lane_data;
-    lane_data["status"] = "Error";
-    helper.feed_afc_stepper("lane1", lane_data);
-
-    const auto* slot = helper.get_slot(0);
-    REQUIRE(slot != nullptr);
-    REQUIRE(slot->error.has_value());
-    REQUIRE(slot->error->message == "Lane 1 load failed: filament jam");
-    REQUIRE(slot->error->severity == SlotError::ERROR);
-}
-
-TEST_CASE("AFC lane error: severity from system message type", "[ams][afc][error_state]") {
-    helix::AfcErrorStateHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    // Feed system warning message
-    nlohmann::json afc_state;
-    afc_state["message"] = {{"message", "Low filament detected"}, {"type", "warning"}};
-    helper.feed_afc_state(afc_state);
-
-    nlohmann::json lane_data;
-    lane_data["status"] = "Error";
-    helper.feed_afc_stepper("lane1", lane_data);
-
-    const auto* slot = helper.get_slot(0);
-    REQUIRE(slot != nullptr);
-    REQUIRE(slot->error.has_value());
-    REQUIRE(slot->error->severity == SlotError::WARNING);
+        const auto* slot = helper.get_slot(1);
+        REQUIRE(slot != nullptr);
+        REQUIRE(slot->error.has_value());
+        CHECK(slot->error->message == row.shown);
+        CHECK(slot->error->severity == row.severity);
+        if (row.prep) {
+            // A jam must keep the lane present: there is still filament to clear.
+            CHECK(slot->status == SlotStatus::AVAILABLE);
+            CHECK(slot->is_present());
+        }
+        for (const int other : {0, 2, 3}) {
+            CHECK_FALSE(helper.get_slot(other)->error.has_value());
+        }
+    }
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "AFC lane error: cleared when status leaves Error",
@@ -408,127 +229,59 @@ TEST_CASE("AFC lane error: empty errored lane is EMPTY, not present", "[ams][afc
     REQUIRE(slot->error->severity == SlotError::ERROR);
 }
 
-TEST_CASE("AFC lane error: errored lane WITH prep sensor stays present",
-          "[ams][afc][error_state]") {
-    // Counterpart to the empty-lane case: if the prep sensor sees filament, an
-    // "Error" status (e.g. a jam) must keep the lane present so the user sees
-    // there is still filament to clear.
-    helix::AfcErrorStateHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    nlohmann::json lane_data;
-    lane_data["status"] = "Error";
-    lane_data["prep"] = true; // filament physically present at prep sensor
-    lane_data["load"] = false;
-    helper.feed_afc_stepper("lane1", lane_data);
-
-    const auto* slot = helper.get_slot(0);
-    REQUIRE(slot != nullptr);
-    REQUIRE(slot->status == SlotStatus::AVAILABLE);
-    REQUIRE(slot->is_present());
-    REQUIRE(slot->error.has_value());
-}
-
-TEST_CASE("AFC lane error: only errored lane gets error, not others", "[ams][afc][error_state]") {
-    helix::AfcErrorStateHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    nlohmann::json lane_error;
-    lane_error["status"] = "Error";
-    helper.feed_afc_stepper("lane2", lane_error);
-
-    // Lane 2 (index 1) should have error
-    REQUIRE(helper.get_slot(1)->error.has_value());
-
-    // Other lanes should NOT have error
-    REQUIRE_FALSE(helper.get_slot(0)->error.has_value());
-    REQUIRE_FALSE(helper.get_slot(2)->error.has_value());
-    REQUIRE_FALSE(helper.get_slot(3)->error.has_value());
-}
-
-// AFC Backend — Buffer Health Parsing (unit-level)
-
-TEST_CASE("AFC buffer health: parsed to unit level from buffer update",
+// AFC buffer health sits on the unit, not on its slots.
+TEST_CASE("AFC buffer health: parsed to unit level from buffer updates",
           "[ams][afc][buffer_health]") {
-    helix::AfcErrorStateHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_buffer_names({"Turtle_1"});
+    using Motion = helix::BufferMotion;
+    struct Row {
+        const char* first;
+        const char* then; ///< a second frame, or nullptr
+        bool detection;
+        float distance;    ///< < 0 = neither it nor detection sent
+        float sensitivity; ///< < 0 = not sent
+        const char* state;
+        Motion motion;
+    };
+    const Row rows[] = {
+        {R"({"fault_detection_enabled":true,"distance_to_fault":25.5,"state":"Advancing"})",
+         nullptr, true, 25.5f, -1, "Advancing", Motion::Expanded},
+        {R"({"fault_detection_enabled":true,"distance_to_fault":0,"state":"Advancing"})", nullptr,
+         true, 0.0f, -1, "Advancing", Motion::Expanded},
+        {R"({"fault_detection_enabled":false,"distance_to_fault":5,"state":"Trailing"})", nullptr,
+         false, 5.0f, -1, "Trailing", Motion::Compressed},
+        {R"({"fault_detection_enabled":true,"distance_to_fault":25,"error_sensitivity":7,
+             "state":"Trailing"})",
+         nullptr, true, 25.0f, 7.0f, "Trailing", Motion::Compressed},
+        {R"({"state":"Advancing"})", R"({"state":"Idle"})", false, -1, -1, "Idle", Motion::Unknown},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.first);
+        helix::AfcErrorStateHelper helper;
+        helper.initialize_test_lanes_with_slots(4);
+        helper.set_buffer_names({"Turtle_1"});
+        auto frame = nlohmann::json::parse(row.first, nullptr, false);
+        frame["lanes"] = {"lane1", "lane2"};
+        helper.feed_afc_buffer("Turtle_1", frame);
+        if (row.then) {
+            helper.feed_afc_buffer("Turtle_1", nlohmann::json::parse(row.then, nullptr, false));
+        }
 
-    nlohmann::json buffer_data;
-    buffer_data["fault_detection_enabled"] = true;
-    buffer_data["distance_to_fault"] = 25.5f;
-    buffer_data["state"] = "Advancing";
-    buffer_data["lanes"] = nlohmann::json::array({"lane1", "lane2", "lane3", "lane4"});
-    helper.feed_afc_buffer("Turtle_1", buffer_data);
-
-    // Buffer health should be set on the unit, not per-slot
-    const auto& info = helper.get_system_info();
-    REQUIRE(info.units.size() == 1);
-    REQUIRE(info.units[0].buffer_health.has_value());
-    REQUIRE(info.units[0].buffer_health->fault_detection_enabled == true);
-    REQUIRE(info.units[0].buffer_health->distance_to_fault == Catch::Approx(25.5f));
-    REQUIRE(info.units[0].buffer_health->state == "Advancing");
-    CHECK(info.units[0].buffer_health->motion == helix::BufferMotion::Expanded);
-
-    // Slots should NOT have buffer health (it's unit-level now)
-    REQUIRE_FALSE(helper.get_slot(0)->error.has_value());
+        const auto& info = helper.get_system_info();
+        REQUIRE(info.units.size() == 1);
+        REQUIRE(info.units[0].buffer_health.has_value());
+        const BufferHealth& health = *info.units[0].buffer_health;
+        if (row.distance >= 0) {
+            CHECK(health.fault_detection_enabled == row.detection);
+            CHECK(health.distance_to_fault == Catch::Approx(row.distance));
+        }
+        if (row.sensitivity >= 0) {
+            CHECK(health.error_sensitivity == Catch::Approx(row.sensitivity));
+        }
+        CHECK(health.state == row.state);
+        CHECK(health.motion == row.motion);
+        CHECK_FALSE(helper.get_slot(0)->error.has_value());
+    }
 }
-
-TEST_CASE("AFC buffer health: no fault when distance_to_fault is 0", "[ams][afc][buffer_health]") {
-    helix::AfcErrorStateHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_buffer_names({"Turtle_1"});
-
-    nlohmann::json buffer_data;
-    buffer_data["fault_detection_enabled"] = true;
-    buffer_data["distance_to_fault"] = 0.0f;
-    buffer_data["state"] = "Advancing";
-    buffer_data["lanes"] = nlohmann::json::array({"lane1", "lane2"});
-    helper.feed_afc_buffer("Turtle_1", buffer_data);
-
-    const auto& info = helper.get_system_info();
-    REQUIRE(info.units[0].buffer_health.has_value());
-    REQUIRE(info.units[0].buffer_health->distance_to_fault == Catch::Approx(0.0f));
-}
-
-TEST_CASE("AFC buffer health: fault_detection_enabled false stored on unit",
-          "[ams][afc][buffer_health]") {
-    helix::AfcErrorStateHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_buffer_names({"Turtle_1"});
-
-    nlohmann::json buffer_data;
-    buffer_data["fault_detection_enabled"] = false;
-    buffer_data["distance_to_fault"] = 5.0f;
-    buffer_data["state"] = "Trailing";
-    buffer_data["lanes"] = nlohmann::json::array({"lane1"});
-    helper.feed_afc_buffer("Turtle_1", buffer_data);
-
-    const auto& info = helper.get_system_info();
-    REQUIRE(info.units[0].buffer_health.has_value());
-    REQUIRE(info.units[0].buffer_health->fault_detection_enabled == false);
-    CHECK(info.units[0].buffer_health->motion == helix::BufferMotion::Compressed);
-}
-
-TEST_CASE("AFC buffer health: a state with no direction has no motion",
-          "[ams][afc][buffer_health]") {
-    helix::AfcErrorStateHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_buffer_names({"Turtle_1"});
-
-    nlohmann::json buffer_data;
-    buffer_data["state"] = "Advancing";
-    buffer_data["lanes"] = nlohmann::json::array({"lane1"});
-    helper.feed_afc_buffer("Turtle_1", buffer_data);
-    helper.feed_afc_buffer("Turtle_1", {{"state", "Idle"}});
-
-    const auto& info = helper.get_system_info();
-    REQUIRE(info.units[0].buffer_health.has_value());
-    CHECK(info.units[0].buffer_health->state == "Idle");
-    CHECK(info.units[0].buffer_health->motion == helix::BufferMotion::Unknown);
-}
-
-// Happy Hare Backend — Slot Errors from System Error
 
 namespace helix {
 
@@ -590,10 +343,6 @@ class HappyHareErrorStateHelper : public AmsBackendHappyHare {
         return entry ? &entry->info : nullptr;
     }
 
-    AmsAction get_action() const {
-        return system_info_.action;
-    }
-
     AmsError execute_gcode(const std::string& /*gcode*/) override {
         return AmsErrorHelper::success();
     }
@@ -611,170 +360,62 @@ nlohmann::json hh_pause_ended() {
 }
 } // namespace
 
-TEST_CASE("Happy Hare error: a fault sets slot.error on current_slot",
+TEST_CASE("Happy Hare error: a fault marks only the current gate until the pause ends",
           "[ams][happy_hare][error_state]") {
     helix::HappyHareErrorStateHelper helper;
     helper.initialize_test_gates(4);
+    const auto faulted = [&helper] {
+        std::vector<int> gates;
+        for (int i = 0; i < 4; ++i) {
+            if (helper.get_slot(i)->error.has_value()) {
+                gates.push_back(i);
+            }
+        }
+        return gates;
+    };
+
+    // No gate selected: nothing to mark.
+    helper.feed_mmu_state(hh_fault("Failed to home the selector"));
+    CHECK(faulted().empty());
+    helper.feed_mmu_state(hh_pause_ended());
 
     helper.feed_mmu_state({{"gate", 2}, {"action", "Idle"}});
-    helper.feed_mmu_state(hh_fault("Gate 2 is empty!"));
-
-    const auto* slot = helper.get_slot(2);
-    REQUIRE(slot != nullptr);
-    REQUIRE(slot->error.has_value());
-    REQUIRE(slot->error->severity == SlotError::ERROR);
-}
-
-TEST_CASE("Happy Hare error: error cleared when the pause ends", "[ams][happy_hare][error_state]") {
-    helix::HappyHareErrorStateHelper helper;
-    helper.initialize_test_gates(4);
-
-    helper.feed_mmu_state({{"gate", 1}, {"action", "Idle"}});
-    helper.feed_mmu_state(hh_fault("Gate 1 is empty!"));
-    REQUIRE(helper.get_slot(1)->error.has_value());
+    helper.feed_mmu_state(hh_fault("Filament not detected at extruder after load"));
+    REQUIRE(faulted() == std::vector<int>{2});
+    CHECK(helper.get_slot(2)->error->severity == SlotError::ERROR);
+    CHECK(helper.get_slot(2)->error->message == "Filament not detected at extruder after load");
 
     helper.feed_mmu_state(hh_pause_ended());
-    REQUIRE_FALSE(helper.get_slot(1)->error.has_value());
+    CHECK(faulted().empty());
 }
 
-TEST_CASE("Happy Hare error: only current_slot gets error, not all slots",
-          "[ams][happy_hare][error_state]") {
-    helix::HappyHareErrorStateHelper helper;
-    helper.initialize_test_gates(4);
-
-    helper.feed_mmu_state({{"gate", 2}, {"action", "Idle"}});
-    helper.feed_mmu_state(hh_fault("Gate 2 is empty!"));
-
-    REQUIRE(helper.get_slot(2)->error.has_value());
-    REQUIRE_FALSE(helper.get_slot(0)->error.has_value());
-    REQUIRE_FALSE(helper.get_slot(1)->error.has_value());
-    REQUIRE_FALSE(helper.get_slot(3)->error.has_value());
-}
-
-TEST_CASE("Happy Hare error: reason_for_pause is the slot error message",
-          "[ams][happy_hare][error_state]") {
-    helix::HappyHareErrorStateHelper helper;
-    helper.initialize_test_gates(4);
-
-    helper.feed_mmu_state({{"gate", 0}, {"action", "Idle"}, {"reason_for_pause", ""}});
-    helper.feed_mmu_state(hh_fault("Filament not detected at extruder after load"));
-
-    const auto* slot = helper.get_slot(0);
-    REQUIRE(slot != nullptr);
-    REQUIRE(slot->error.has_value());
-    REQUIRE(slot->error->message == "Filament not detected at extruder after load");
-}
-
-TEST_CASE("Happy Hare error: no slot error when no gate selected",
-          "[ams][happy_hare][error_state]") {
-    helix::HappyHareErrorStateHelper helper;
-    helper.initialize_test_gates(4);
-
-    // No gate set (default is -1)
-    helper.feed_mmu_state(hh_fault("Failed to home the selector"));
-
-    for (int i = 0; i < 4; ++i) {
-        REQUIRE_FALSE(helper.get_slot(i)->error.has_value());
+TEST_CASE("AFC clog meter: sensitivity and distance give threshold, danger and warning",
+          "[ams][afc][clog_meter]") {
+    // The threshold is (11 - sensitivity) * 10 mm with sensitivity held to AFC's 1-10, or 60 mm
+    // when none is reported. A negative distance is a stopped fault timer's stale counter.
+    struct Row {
+        float sensitivity;
+        float distance;
+        float threshold;
+        int danger;  ///< -1 = not pinned
+        int warning; ///< -1 = not pinned
+    };
+    const Row rows[] = {
+        {1, 100, 100, -1, -1}, {10, 10, 10, -1, -1}, {0, 30, 60, 50, -1}, {15, 5, 10, 50, -1},
+        {7, -106, 40, 0, 0},   {7, 50, 40, 0, -1},   {7, 40, 40, 0, -1},  {7, 20, 40, 50, 0},
+        {7, 2, 40, 95, 1},     {7, 0, 40, 100, 1},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.sensitivity, row.distance);
+        BufferHealth h;
+        h.error_sensitivity = row.sensitivity;
+        h.distance_to_fault = row.distance;
+        CHECK(h.fault_threshold() == Catch::Approx(row.threshold));
+        if (row.danger >= 0) {
+            CHECK(h.danger_value() == row.danger);
+        }
+        if (row.warning >= 0) {
+            CHECK(h.is_warning() == (row.warning == 1));
+        }
     }
-}
-
-// AFC Clog Meter — BufferHealth Mapping Tests
-
-TEST_CASE("AFC buffer health: error_sensitivity parsed from JSON", "[ams][afc][buffer_health]") {
-    helix::AfcErrorStateHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_buffer_names({"Turtle_1"});
-
-    nlohmann::json buffer_data;
-    buffer_data["fault_detection_enabled"] = true;
-    buffer_data["distance_to_fault"] = 25.0f;
-    buffer_data["error_sensitivity"] = 7;
-    buffer_data["state"] = "Trailing";
-    buffer_data["lanes"] = nlohmann::json::array({"lane1", "lane2", "lane3", "lane4"});
-    helper.feed_afc_buffer("Turtle_1", buffer_data);
-
-    const auto& info = helper.get_system_info();
-    REQUIRE(info.units[0].buffer_health.has_value());
-    REQUIRE(info.units[0].buffer_health->error_sensitivity == Catch::Approx(7.0f));
-}
-
-TEST_CASE("AFC clog meter: fault_threshold from error_sensitivity", "[ams][afc][clog_meter]") {
-    BufferHealth h;
-    h.error_sensitivity = 7.0f; // (11-7)*10 = 40mm
-    REQUIRE(h.fault_threshold() == Catch::Approx(40.0f));
-
-    h.error_sensitivity = 1.0f; // (11-1)*10 = 100mm
-    REQUIRE(h.fault_threshold() == Catch::Approx(100.0f));
-
-    h.error_sensitivity = 10.0f; // (11-10)*10 = 10mm
-    REQUIRE(h.fault_threshold() == Catch::Approx(10.0f));
-}
-
-TEST_CASE("AFC clog meter: fallback to 60mm when sensitivity=0", "[ams][afc][clog_meter]") {
-    BufferHealth h;
-    h.error_sensitivity = 0.0f;
-    REQUIRE(h.fault_threshold() == Catch::Approx(60.0f));
-
-    // dist=30 out of 60 → 50% danger
-    h.distance_to_fault = 30.0f;
-    REQUIRE(h.danger_value() == 50);
-}
-
-TEST_CASE("AFC clog meter: negative distance maps to safe (value=0)", "[ams][afc][clog_meter]") {
-    BufferHealth h;
-    h.error_sensitivity = 7.0f;
-    h.distance_to_fault = -106.0f; // fault timer stopped, stale counter
-    REQUIRE(h.danger_value() == 0);
-    REQUIRE(h.is_warning() == false);
-}
-
-TEST_CASE("AFC clog meter: distance at fault_sensitivity maps to safe (value=0)",
-          "[ams][afc][clog_meter]") {
-    BufferHealth h;
-    h.error_sensitivity = 7.0f;  // threshold = 40mm
-    h.distance_to_fault = 40.0f; // at threshold = just reset
-    REQUIRE(h.danger_value() == 0);
-}
-
-TEST_CASE("AFC clog meter: distance near zero maps to danger (value~100)",
-          "[ams][afc][clog_meter]") {
-    BufferHealth h;
-    h.error_sensitivity = 7.0f; // threshold = 40mm
-    h.distance_to_fault = 2.0f; // 2/40 = 5% safe → 95% danger
-    REQUIRE(h.danger_value() == 95);
-    REQUIRE(h.is_warning() == true);
-}
-
-TEST_CASE("AFC clog meter: distance mid-range maps proportionally", "[ams][afc][clog_meter]") {
-    BufferHealth h;
-    h.error_sensitivity = 7.0f;  // threshold = 40mm
-    h.distance_to_fault = 20.0f; // 20/40 = 50% safe → 50% danger
-    REQUIRE(h.danger_value() == 50);
-    REQUIRE(h.is_warning() == false);
-}
-
-TEST_CASE("AFC clog meter: distance exceeding max maps to safe", "[ams][afc][clog_meter]") {
-    BufferHealth h;
-    h.error_sensitivity = 7.0f;  // threshold = 40mm
-    h.distance_to_fault = 50.0f; // above threshold
-    REQUIRE(h.danger_value() == 0);
-}
-
-TEST_CASE("AFC clog meter: distance=0 maps to 100% danger", "[ams][afc][clog_meter]") {
-    BufferHealth h;
-    h.error_sensitivity = 7.0f; // threshold = 40mm
-    h.distance_to_fault = 0.0f; // fault imminent
-    REQUIRE(h.danger_value() == 100);
-    REQUIRE(h.is_warning() == true);
-}
-
-TEST_CASE("AFC clog meter: out-of-spec sensitivity clamped to safe threshold",
-          "[ams][afc][clog_meter]") {
-    BufferHealth h;
-    h.error_sensitivity = 15.0f; // out of spec (AFC range is 1-10)
-    // Should clamp to 10 → threshold = (11-10)*10 = 10mm
-    REQUIRE(h.fault_threshold() == Catch::Approx(10.0f));
-
-    h.distance_to_fault = 5.0f; // 5/10 = 50% safe → 50% danger
-    REQUIRE(h.danger_value() == 50);
 }

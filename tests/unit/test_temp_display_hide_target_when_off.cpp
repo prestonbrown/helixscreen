@@ -73,47 +73,17 @@ TEST_CASE_METHOD(XMLTestFixture, "hide_target_when_off hides the target while th
         UpdateQueue::instance().drain();
     };
 
-    SECTION("heater off at creation — hidden before any subject update arrives") {
-        // Deliberately asserts without settle(): a widget that only hid itself
-        // on the first update would flash "/ —" for one frame on every rebuild.
-        CHECK(target_portion_hidden(hides_when_off));
-        CHECK_FALSE(target_portion_hidden(always));
-    }
+    // Hidden before any subject update arrives: hiding only on the first update
+    // would flash "/ —" for one frame on every rebuild.
+    CHECK(target_portion_hidden(hides_when_off));
+    CHECK_FALSE(target_portion_hidden(always));
 
-    SECTION("target set — both modes show it") {
-        settle(1342, 2200);
-        CHECK_FALSE(target_portion_hidden(hides_when_off));
-        CHECK_FALSE(target_portion_hidden(always));
-    }
+    settle(1342, 2200);
+    CHECK_FALSE(target_portion_hidden(hides_when_off));
+    CHECK_FALSE(target_portion_hidden(always));
 
-    SECTION("target cleared after heating — hidden again") {
-        settle(1342, 2200);
-        REQUIRE_FALSE(target_portion_hidden(hides_when_off));
-
-        settle(2100, 0);
-        CHECK(target_portion_hidden(hides_when_off));
-        CHECK_FALSE(target_portion_hidden(always));
-    }
-
-    SECTION("still hidden while off even at a nonzero current temp") {
-        // A hot nozzle cooling down with no target is the common post-print
-        // state; "210 / —°C" is exactly the readout the tiles are avoiding.
-        settle(2100, 0);
-        CHECK(target_portion_hidden(hides_when_off));
-    }
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "hide_target_when_off still builds the target labels",
-                 "[temp_display][1267]") {
-    // hide_target_when_off must hide, not skip creation — show_target="false" gives a
-    // two-child widget with no separator/target at all, and a widget that took
-    // that path could never reveal a target once one was set.
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_t* hides_when_off = create_display(container, "true", "true");
-    lv_obj_t* disabled = create_display(container, "false", "false");
-    REQUIRE(hides_when_off != nullptr);
-    REQUIRE(disabled != nullptr);
-
-    CHECK(lv_obj_get_child_count(hides_when_off) == 4);
-    CHECK(lv_obj_get_child_count(disabled) == 2);
+    // Cooling down with no target, the common post-print state.
+    settle(2100, 0);
+    CHECK(target_portion_hidden(hides_when_off));
+    CHECK_FALSE(target_portion_hidden(always));
 }

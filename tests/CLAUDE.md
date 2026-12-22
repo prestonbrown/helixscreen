@@ -370,7 +370,7 @@ merge commit), as `writing-tests` § "Record it" describes.
 
 ### Tag conventions
 
-`[core]`, `[navigation]`, `[ams]`, `[threading]`, `[compile][drift]`, `[slow]`, and a bare
+`[core]`, `[navigation]`, `[ams]`, `[threading]`, `[slow]`, and a bare
 issue number for bug-fix tests (`[1178]`) so the whole fix runs with
 `./build/bin/helix-tests "[1178]"`.
 

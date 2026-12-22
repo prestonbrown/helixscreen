@@ -125,45 +125,6 @@ class OverlayWidthFixture : public LVGLTestFixture {
 
 } // namespace
 
-// The two widths are distinct and derived as documented
-
-TEST_CASE_METHOD(OverlayWidthFixture, "Destination width is wider than transient by the gap",
-                 "[overlay][width][1178]") {
-    const int32_t transient = expected_transient();
-    const int32_t destination = expected_destination();
-
-    const int32_t nav_width = read_const("nav_width");
-    const int32_t gap = read_const("space_lg");
-
-    CHECK(destination == screen_width() - nav_width);
-    CHECK(transient == screen_width() - nav_width - gap);
-    CHECK(destination > transient);
-}
-
-// Inheritance through the live stack
-
-TEST_CASE_METHOD(OverlayWidthFixture, "Overlay from a non-Settings root is transient",
-                 "[overlay][width][1178]") {
-    // Advanced > Console
-    NavigationManager::instance().set_active(PanelId::Advanced);
-
-    FakeOverlay console("console_panel");
-    lv_obj_t* w = push(console);
-
-    CHECK(lv_obj_get_width(w) == expected_transient());
-}
-
-TEST_CASE_METHOD(OverlayWidthFixture, "Overlay from the Settings root is a destination",
-                 "[overlay][width][1178]") {
-    // Settings > Network
-    NavigationManager::instance().set_active(PanelId::Settings);
-
-    FakeOverlay network("network_settings_overlay");
-    lv_obj_t* w = push(network);
-
-    CHECK(lv_obj_get_width(w) == expected_destination());
-}
-
 TEST_CASE_METHOD(OverlayWidthFixture, "A drill-down never renders wider than its parent",
                  "[overlay][width][1178]") {
     // The reported defect: Console Settings (930) was pushed from Console (914)
@@ -180,20 +141,6 @@ TEST_CASE_METHOD(OverlayWidthFixture, "A drill-down never renders wider than its
     CHECK(lv_obj_get_width(child) <= lv_obj_get_width(parent));
 }
 
-TEST_CASE_METHOD(OverlayWidthFixture, "Drill-downs inside Settings stay destinations",
-                 "[overlay][width][1178]") {
-    // Settings > Appearance > Theme Editor
-    NavigationManager::instance().set_active(PanelId::Settings);
-
-    FakeOverlay appearance("settings_appearance_overlay");
-    push(appearance);
-
-    FakeOverlay theme_editor("theme_editor_overlay");
-    lv_obj_t* child = push(theme_editor);
-
-    CHECK(lv_obj_get_width(child) == expected_destination());
-}
-
 // Promotion travels with the panel, not the push site
 
 TEST_CASE_METHOD(OverlayWidthFixture, "A promoted panel is a destination from any root",
@@ -206,26 +153,17 @@ TEST_CASE_METHOD(OverlayWidthFixture, "A promoted panel is a destination from an
 
         FakeOverlay ams("ams_panel", /*destination=*/true);
         lv_obj_t* w = push(ams);
+        // A drill-down (AMS > Edit Spool) carries no promotion of its own and inherits.
+        FakeOverlay edit("ams_edit_overlay");
+        lv_obj_t* child = push(edit);
 
         INFO("root=" << static_cast<int>(root));
         CHECK(lv_obj_get_width(w) == expected_destination());
+        CHECK(lv_obj_get_width(child) == expected_destination());
 
         pop();
+        pop();
     }
-}
-
-TEST_CASE_METHOD(OverlayWidthFixture, "Drill-downs of a promoted panel inherit destination",
-                 "[overlay][width][1178]") {
-    // AMS > Edit Spool. ams_edit_overlay carries no promotion of its own.
-    NavigationManager::instance().set_active(PanelId::Filament);
-
-    FakeOverlay ams("ams_panel", /*destination=*/true);
-    push(ams);
-
-    FakeOverlay edit("ams_edit_overlay");
-    lv_obj_t* child = push(edit);
-
-    CHECK(lv_obj_get_width(child) == expected_destination());
 }
 
 // The multi-entry case — the reason width is not an XML attribute

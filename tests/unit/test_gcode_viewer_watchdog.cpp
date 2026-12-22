@@ -5,10 +5,8 @@
 //
 // The watchdog self-heals a dropped lv_obj_invalidate() by force-invalidating
 // when the solid cache is behind the print's target layer and not advancing.
-// Under a persistent EXTERNAL failure (disk full -> layer load fails -> cache
-// stuck), the original logic kicked forever (4000+ kicks / ~2h in bundle
-// YZQ47HQ6). watchdog_evaluate() adds a consecutive-stall cap so it gives up
-// and surfaces an error instead of thrashing.
+// Under a persistent external failure (disk full, so a layer load fails) a
+// consecutive-stall cap makes it give up and surface an error.
 
 #include "ui_gcode_viewer.h"
 
@@ -33,133 +31,51 @@ constexpr int kMaxStallKicks = 30;
 bool g_load_done = false;
 } // namespace
 
-TEST_CASE("watchdog: first sample never kicks or gives up", "[gcode_viewer][watchdog]") {
-    // prev_cached == -2 sentinel: we have nothing to compare against yet.
-    WatchdogObservation obs{/*cached=*/-1,
-                            /*target=*/855,
-                            /*prev_cached=*/kNeverSampled,
-                            /*prev_target=*/kNeverSampled,
-                            /*stall_streak=*/0,
-                            /*visible=*/true};
-    auto d = watchdog_evaluate(obs, kMaxStallKicks);
-    CHECK_FALSE(d.kick);
-    CHECK_FALSE(d.give_up);
-    CHECK(d.stall_streak == 0);
-}
-
-TEST_CASE("watchdog: caught-up cache idles with zero streak", "[gcode_viewer][watchdog]") {
-    // cached >= target: healthy, nothing to do, streak resets even if it was high.
-    WatchdogObservation obs{
-        /*cached=*/855,      /*target=*/855,      /*prev_cached=*/855,
-        /*prev_target=*/855, /*stall_streak=*/12, /*visible=*/true};
-    auto d = watchdog_evaluate(obs, kMaxStallKicks);
-    CHECK_FALSE(d.kick);
-    CHECK_FALSE(d.give_up);
-    CHECK(d.stall_streak == 0);
-}
-
-TEST_CASE("watchdog: confirmed stall kicks and increments streak", "[gcode_viewer][watchdog]") {
-    // Behind target AND same (cached,target) as last tick -> confirmed stall.
-    WatchdogObservation obs{/*cached=*/-1,       /*target=*/855,     /*prev_cached=*/-1,
-                            /*prev_target=*/855, /*stall_streak=*/0, /*visible=*/true};
-    auto d = watchdog_evaluate(obs, kMaxStallKicks);
-    CHECK(d.kick);
-    CHECK_FALSE(d.give_up);
-    CHECK(d.stall_streak == 1);
-}
-
-TEST_CASE("watchdog: progress since last tick resets the streak", "[gcode_viewer][watchdog]") {
-    // cached advanced (-1 -> 40): the renderer is making progress, so even a
-    // large prior streak must reset and we must NOT give up.
-    WatchdogObservation obs{/*cached=*/40,       /*target=*/855,      /*prev_cached=*/-1,
-                            /*prev_target=*/855, /*stall_streak=*/29, /*visible=*/true};
-    auto d = watchdog_evaluate(obs, kMaxStallKicks);
-    CHECK_FALSE(d.kick);
-    CHECK_FALSE(d.give_up);
-    CHECK(d.stall_streak == 0);
-}
-
-TEST_CASE("watchdog: a layer drawn across frames is progress, not a stall",
-          "[gcode_viewer][watchdog]") {
-    // cached is still (40 -> 40) but the part-drawn layer above it grew.
-    WatchdogObservation obs{
-        /*cached=*/40,       /*target=*/855,       /*prev_cached=*/40,
-        /*prev_target=*/855, /*stall_streak=*/29,  /*visible=*/true,
-        /*partial=*/2048,    /*prev_partial=*/1024};
-    auto d = watchdog_evaluate(obs, kMaxStallKicks);
-    CHECK_FALSE(d.kick);
-    CHECK_FALSE(d.give_up);
-    CHECK(d.stall_streak == 0);
-}
-
-TEST_CASE("watchdog: gives up after max consecutive stalls and stops kicking",
-          "[gcode_viewer][watchdog]") {
-    // One more stall tick reaches the cap: stop force-invalidating and signal
-    // give_up so the caller can surface the error state.
-    WatchdogObservation obs{/*cached=*/-1,
-                            /*target=*/855,
-                            /*prev_cached=*/-1,
-                            /*prev_target=*/855,
-                            /*stall_streak=*/kMaxStallKicks - 1,
-                            /*visible=*/true};
-    auto d = watchdog_evaluate(obs, kMaxStallKicks);
-    CHECK_FALSE(d.kick);
-    CHECK(d.give_up);
-    CHECK(d.stall_streak == kMaxStallKicks);
-}
-
-TEST_CASE("watchdog: a hidden viewer never kicks or gives up however long it stalls",
-          "[gcode_viewer][watchdog]") {
-    // A viewer under a hidden screen is not drawn, and its cache advances only
-    // while drawing, so a stall there is expected rather than a render failure.
-    constexpr int kHiddenTicks = kMaxStallKicks + 10;
-    int streak = 0;
-    for (int tick = 0; tick < kHiddenTicks; ++tick) {
-        CAPTURE(tick);
-        WatchdogObservation obs{/*cached=*/-1,           /*target=*/855,
-                                /*prev_cached=*/-1,      /*prev_target=*/855,
-                                /*stall_streak=*/streak, /*visible=*/false};
-        const WatchdogDecision d = watchdog_evaluate(obs, kMaxStallKicks);
-        REQUIRE_FALSE(d.kick);
-        REQUIRE_FALSE(d.give_up);
-        REQUIRE(d.stall_streak == 0);
-        streak = d.stall_streak;
+TEST_CASE("watchdog: one tick decides from the observation", "[gcode_viewer][watchdog]") {
+    const struct {
+        const char* name;
+        WatchdogObservation obs; // cached, target, prev_cached, prev_target, streak, visible
+        bool kick;
+        bool give_up;
+        int streak;
+    } rows[] = {
+        {"first sample", {-1, 855, kNeverSampled, kNeverSampled, 0, true}, false, false, 0},
+        {"caught up", {855, 855, 855, 855, 12, true}, false, false, 0},
+        {"confirmed stall", {-1, 855, -1, 855, 0, true}, true, false, 1},
+        {"progress since last tick", {40, 855, -1, 855, 29, true}, false, false, 0},
+        {"part-drawn layer grew", {40, 855, 40, 855, 29, true, 2048, 1024}, false, false, 0},
+        {"last allowed stall",
+         {-1, 855, -1, 855, kMaxStallKicks - 1, true},
+         false,
+         true,
+         kMaxStallKicks},
+        // A hidden viewer is not drawn and its cache advances only while drawing, so a stall
+        // there is expected, and it discards the streak instead of completing it.
+        {"hidden", {-1, 855, -1, 855, kMaxStallKicks - 1, false}, false, false, 0},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const WatchdogDecision d = watchdog_evaluate(row.obs, kMaxStallKicks);
+        CHECK(d.kick == row.kick);
+        CHECK(d.give_up == row.give_up);
+        CHECK(d.stall_streak == row.streak);
     }
 }
 
 TEST_CASE("watchdog: a viewer shown again counts its stall from zero", "[gcode_viewer][watchdog]") {
-    // One tick short of giving up when the viewer is hidden: the hidden tick
-    // discards that streak instead of completing it.
-    WatchdogObservation hidden{/*cached=*/-1,
-                               /*target=*/855,
-                               /*prev_cached=*/-1,
-                               /*prev_target=*/855,
-                               /*stall_streak=*/kMaxStallKicks - 1,
-                               /*visible=*/false};
-    WatchdogDecision d = watchdog_evaluate(hidden, kMaxStallKicks);
-    REQUIRE_FALSE(d.give_up);
-    REQUIRE(d.stall_streak == 0);
+    int streak = watchdog_evaluate({-1, 855, -1, 855, kMaxStallKicks - 1, false}, kMaxStallKicks)
+                     .stall_streak;
+    REQUIRE(streak == 0);
 
-    // Visible again and still stalled: a full run of kicks before it gives up.
-    int streak = d.stall_streak;
-    for (int tick = 1; tick < kMaxStallKicks; ++tick) {
+    // Visible and still stalled: a full run of kicks before it gives up.
+    for (int tick = 1; tick <= kMaxStallKicks; ++tick) {
         CAPTURE(tick);
-        WatchdogObservation obs{/*cached=*/-1,           /*target=*/855,
-                                /*prev_cached=*/-1,      /*prev_target=*/855,
-                                /*stall_streak=*/streak, /*visible=*/true};
-        d = watchdog_evaluate(obs, kMaxStallKicks);
-        REQUIRE(d.kick);
-        REQUIRE_FALSE(d.give_up);
-        REQUIRE(d.stall_streak == tick);
+        const WatchdogDecision d =
+            watchdog_evaluate({-1, 855, -1, 855, streak, true}, kMaxStallKicks);
+        REQUIRE(d.kick == (tick < kMaxStallKicks));
+        REQUIRE(d.give_up == (tick == kMaxStallKicks));
         streak = d.stall_streak;
     }
-
-    WatchdogObservation last{/*cached=*/-1,           /*target=*/855,
-                             /*prev_cached=*/-1,      /*prev_target=*/855,
-                             /*stall_streak=*/streak, /*visible=*/true};
-    d = watchdog_evaluate(last, kMaxStallKicks);
-    CHECK_FALSE(d.kick);
-    CHECK(d.give_up);
 }
 
 // The viewer restarts the watchdog for new content

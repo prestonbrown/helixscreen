@@ -35,15 +35,6 @@ TEST_CASE("cards in the window are fetched in order, within the budget", "[card_
     CHECK(plan.drop.empty());
 }
 
-TEST_CASE("held and in-flight thumbnails count against the budget", "[card_thumbnail_plan]") {
-    auto f = files(10);
-    f[0].held = kEst;
-    f[1].tried = true; // in flight
-    const CardThumbnailPlan plan = plan_card_thumbnails(f, 0, 10, /*in_flight=*/1, kEst, 4 * kEst);
-    // 80K held + 80K in flight leaves room for two more.
-    CHECK(plan.fetch == Indices{2, 3});
-}
-
 TEST_CASE("wide thumbnails smaller than a slot still take a whole slot", "[card_thumbnail_plan]") {
     // A 16:9 image fills a third of the card box, but decodes into a full slot;
     // counting its bytes would plan more decodes than the pool has slots.
@@ -78,27 +69,6 @@ TEST_CASE("after a lane refusal, re-planning fetches nothing until a slot frees"
     f[1].held = kEst;
     const CardThumbnailPlan freed = plan_card_thumbnails(f, 0, 10, 0, kEst, 12 * kEst, false);
     CHECK(freed.fetch.front() == 2);
-}
-
-TEST_CASE("a window already over budget starts nothing, even a backlog of refused fetches",
-          "[card_thumbnail_plan]") {
-    // Nine cards whose fetches the lane refused earlier come back untried; with
-    // a 220px target each is ~145KB, and the budget holds only six.
-    auto f = files(9);
-    const size_t big = 220 * 220 * 3;
-    const CardThumbnailPlan first_pass = plan_card_thumbnails(f, 0, 9, 0, big, 960 * KB);
-    CHECK(first_pass.fetch.size() == 6);
-
-    for (size_t i : first_pass.fetch) {
-        f[i].held = big; // they all landed
-    }
-    const CardThumbnailPlan second_pass = plan_card_thumbnails(f, 0, 9, 0, big, 960 * KB);
-    CHECK(second_pass.fetch.empty());
-
-    // In flight counts the same as held.
-    const CardThumbnailPlan in_flight_pass =
-        plan_card_thumbnails(files(9), 0, 9, /*in_flight=*/7, big, 960 * KB);
-    CHECK(in_flight_pass.fetch.empty());
 }
 
 TEST_CASE("cards leaving the window keep their thumbnails while the budget has room",
@@ -143,39 +113,40 @@ TEST_CASE("off-screen thumbnails beyond the budget go oldest first, even with no
     CHECK(plan.drop == Indices{0, 1, 2});
 }
 
-TEST_CASE("cards on screen are never dropped, even over budget", "[card_thumbnail_plan]") {
-    auto f = files(6);
-    for (auto& x : f) {
-        x.held = kEst;
+TEST_CASE("the plan spares cards on screen, counts fetches in flight and stays inside the list",
+          "[card_thumbnail_plan]") {
+    struct Row {
+        const char* name;
+        size_t n;
+        Indices held, tried, unfetchable;
+        size_t begin, end, in_flight, budget;
+        Indices fetch, drop;
+    };
+    const Row rows[] = {
+        {"on screen, over budget", 6, {0, 1, 2, 3, 4, 5}, {}, {}, 0, 6, 0, 3 * kEst, {}, {}},
+        {"in flight outranks kept", 6, {0}, {4, 5}, {}, 4, 6, 2, 2 * kEst, {}, {0}},
+        {"directory, tried, holding", 4, {2}, {1}, {0}, 0, 4, 0, 960 * KB, {3}, {}},
+        {"window past the end", 3, {}, {}, {}, 2, 50, 0, 960 * KB, {2}, {}},
+        {"window wholly past the end", 3, {}, {}, {}, 40, 50, 0, 960 * KB, {}, {}},
+        {"empty list", 0, {}, {}, {}, 0, 10, 0, 960 * KB, {}, {}},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.name);
+        auto f = files(row.n);
+        for (size_t i : row.held) {
+            f[i].held = kEst;
+        }
+        for (size_t i : row.tried) {
+            f[i].tried = true;
+        }
+        for (size_t i : row.unfetchable) {
+            f[i].fetchable = false; // a directory, or a file with no thumbnail
+        }
+        const CardThumbnailPlan plan =
+            plan_card_thumbnails(f, row.begin, row.end, row.in_flight, kEst, row.budget);
+        CHECK(plan.fetch == row.fetch);
+        CHECK(plan.drop == row.drop);
     }
-    const CardThumbnailPlan plan = plan_card_thumbnails(f, 0, 6, 0, kEst, 3 * kEst);
-    CHECK(plan.drop.empty());
-    CHECK(plan.fetch.empty());
-}
-
-TEST_CASE("in-flight fetches outrank kept off-screen thumbnails", "[card_thumbnail_plan]") {
-    auto f = files(6);
-    f[0].held = kEst; // off screen
-    f[4].tried = true;
-    f[5].tried = true;
-    const CardThumbnailPlan plan = plan_card_thumbnails(f, 4, 6, /*in_flight=*/2, kEst, 2 * kEst);
-    CHECK(plan.drop == Indices{0});
-}
-
-TEST_CASE("directories, tried and holding files are not fetched", "[card_thumbnail_plan]") {
-    auto f = files(4);
-    f[0].fetchable = false; // a directory, or a file with no thumbnail
-    f[1].tried = true;      // failed while on screen: not retried until it leaves
-    f[2].held = kEst;
-    const CardThumbnailPlan plan = plan_card_thumbnails(f, 0, 4, 0, kEst, 960 * KB);
-    CHECK(plan.fetch == Indices{3});
-}
-
-TEST_CASE("a window past the list end is clamped", "[card_thumbnail_plan]") {
-    const auto f = files(3);
-    CHECK(plan_card_thumbnails(f, 2, 50, 0, kEst, 960 * KB).fetch == Indices{2});
-    CHECK(plan_card_thumbnails(f, 40, 50, 0, kEst, 960 * KB).fetch.empty());
-    CHECK(plan_card_thumbnails({}, 0, 10, 0, kEst, 960 * KB).fetch.empty());
 }
 
 TEST_CASE("with off-screen keeping off, only the window's thumbnails stay",

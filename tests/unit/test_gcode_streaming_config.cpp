@@ -10,6 +10,8 @@
 #include "gcode_streaming_config.h"
 #include "memory_utils.h"
 
+#include <utility>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
@@ -27,78 +29,40 @@ static constexpr size_t KB = 1024;
 static constexpr size_t MB = 1024 * 1024;
 static constexpr size_t kGbKb = 1024ULL * 1024; // 1GB in KB
 
-// MemoryInfo::is_low_ram_device() tests (the <=2GB tier)
-
-TEST_CASE("is_low_ram_device returns true for 1GB device", "[gcode]") {
-    auto mem = make_mem(1 * kGbKb);
-    REQUIRE(mem.is_low_ram_device());
+TEST_CASE("is_low_ram_device is the 2GB-and-under tier", "[gcode]") {
+    const std::pair<size_t, bool> rows[] = {
+        {1 * kGbKb, true},  {2 * kGbKb, true},  {2 * kGbKb + 1, false},
+        {4 * kGbKb, false}, {8 * kGbKb, false}, {16 * kGbKb, false},
+        {0, false}, // unknown
+    };
+    for (const auto& [total_kb, low] : rows) {
+        CAPTURE(total_kb);
+        CHECK(make_mem(total_kb).is_low_ram_device() == low);
+    }
 }
 
-TEST_CASE("is_low_ram_device returns true for 2GB device", "[gcode]") {
-    auto mem = make_mem(2 * kGbKb);
-    REQUIRE(mem.is_low_ram_device());
-}
-
-TEST_CASE("is_low_ram_device returns false for 4GB device", "[gcode]") {
-    auto mem = make_mem(4 * kGbKb);
-    REQUIRE_FALSE(mem.is_low_ram_device());
-}
-
-TEST_CASE("is_low_ram_device returns false for just above 2GB", "[gcode]") {
-    auto mem = make_mem(2 * kGbKb + 1);
-    REQUIRE_FALSE(mem.is_low_ram_device());
-}
-
-TEST_CASE("is_low_ram_device returns false for 8GB device", "[gcode]") {
-    auto mem = make_mem(8 * kGbKb);
-    REQUIRE_FALSE(mem.is_low_ram_device());
-}
-
-TEST_CASE("is_low_ram_device returns false for 16GB device", "[gcode]") {
-    auto mem = make_mem(16 * kGbKb);
-    REQUIRE_FALSE(mem.is_low_ram_device());
-}
-
-TEST_CASE("is_low_ram_device returns false when total_kb is 0 (unknown)", "[gcode]") {
-    auto mem = make_mem(0);
-    REQUIRE_FALSE(mem.is_low_ram_device());
-}
-
-// should_use_gcode_streaming(file_size, mem) testable overload
-
-TEST_CASE("Testable overload full-parses a small file on a 2GB device with memory to spare",
-          "[gcode]") {
-    // Low-RAM boards get a smaller threshold PERCENTAGE, not a blanket force:
-    // with 512MB available the ceiling stays multi-MB, so a 100KB file fits.
-    auto mem = make_mem(2 * kGbKb, 512 * KB); // 2GB total, 512MB available
-    size_t small_file = 100 * KB;             // 100KB file
-    REQUIRE_FALSE(should_use_gcode_streaming(small_file, mem));
-}
-
-// Low-RAM fit check: the Pi 3B numbers the plan measured (856MB total,
-// ~600MB available with the app running; a Benchy's 3D geometry is ~25-35MB
-// on top of the parse)
-
-TEST_CASE("A low-RAM board full-parses a Benchy-sized file", "[gcode]") {
-    // 2.9MB Benchy on a Pi 3B: the print-status preview must be allowed to
-    // load 3D and follow the print.
-    auto mem = make_mem(856 * 1024, 600 * 1024); // 856MB total, 600MB available
-    size_t benchy = 2970 * KB;                   // ~2.9MB
-    REQUIRE_FALSE(should_use_gcode_streaming(benchy, mem));
-}
-
-TEST_CASE("A low-RAM board still streams a 45MB file", "[gcode]") {
-    auto mem = make_mem(856 * 1024, 600 * 1024); // 856MB total, 600MB available
-    size_t big_file = 45 * MB;
-    REQUIRE(should_use_gcode_streaming(big_file, mem));
-}
-
-TEST_CASE("A low-RAM board streams again once available memory collapses", "[gcode]") {
-    // The low-RAM rule is a fit check, not a force: the same 856MB board with
-    // only 200MB available cannot afford the Benchy parse any more.
-    auto mem = make_mem(856 * 1024, 200 * 1024);
-    size_t benchy = 2970 * KB;
-    REQUIRE(should_use_gcode_streaming(benchy, mem));
+TEST_CASE("should_use_gcode_streaming: a file that does not fit the parse streams", "[gcode]") {
+    // A low-RAM board gets a smaller share of available memory, a fit check and not a
+    // force: a Pi 3B (856MB, ~600MB free) must load 3D for a Benchy. Unknown available
+    // memory falls back to a 2MB rule.
+    struct Row {
+        size_t total_kb, available_kb, file;
+        bool stream;
+    };
+    const Row rows[] = {
+        {2 * kGbKb, 512 * KB, 100 * KB, false},
+        {856 * 1024, 600 * 1024, 2970 * KB, false},
+        {856 * 1024, 600 * 1024, 45 * MB, true},
+        {856 * 1024, 200 * 1024, 2970 * KB, true}, // memory collapsed
+        {8 * kGbKb, 4 * kGbKb, 1 * MB, false},
+        {8 * kGbKb, 4 * kGbKb, 200 * MB, true},
+        {8 * kGbKb, 0, 1 * MB, false},
+        {8 * kGbKb, 0, 3 * MB, true},
+    };
+    for (const auto& r : rows) {
+        CAPTURE(r.total_kb, r.available_kb, r.file);
+        CHECK(should_use_gcode_streaming(r.file, make_mem(r.total_kb, r.available_kb)) == r.stream);
+    }
 }
 
 TEST_CASE("A configured threshold below 15 is honoured on a low-RAM board", "[gcode][streaming]") {
@@ -127,34 +91,6 @@ TEST_CASE("A configured threshold below 15 is honoured on a low-RAM board", "[gc
     REQUIRE(mem.is_low_ram_device());
     REQUIRE(should_use_gcode_streaming(size_t(4.5 * MB), mem));
     REQUIRE_FALSE(should_use_gcode_streaming(3 * MB, mem));
-}
-
-TEST_CASE("Testable overload uses threshold logic for 8GB device", "[gcode]") {
-    // 8GB device with 4GB available, default 40% threshold:
-    // threshold = (4GB * 0.40) / 15 expansion = ~109MB
-    // A 1MB file should NOT trigger streaming
-    auto mem = make_mem(8 * kGbKb, 4 * kGbKb); // 8GB total, 4GB available
-    size_t small_file = 1 * MB;                // 1MB file
-    REQUIRE_FALSE(should_use_gcode_streaming(small_file, mem));
-}
-
-TEST_CASE("Testable overload streams large file on 8GB device", "[gcode]") {
-    // 8GB device with 4GB available, default 40% threshold:
-    // threshold = (4GB * 0.40) / 15 = ~109MB
-    // A 200MB file SHOULD trigger streaming
-    auto mem = make_mem(8 * kGbKb, 4 * kGbKb); // 8GB total, 4GB available
-    size_t large_file = 200 * MB;              // 200MB file
-    REQUIRE(should_use_gcode_streaming(large_file, mem));
-}
-
-TEST_CASE("Testable overload falls back for unknown available memory on 8GB device", "[gcode]") {
-    // 8GB total but available_kb=0 (unknown) - should fall back to 2MB heuristic
-    auto mem = make_mem(8 * kGbKb, 0);
-    size_t small_file = 1 * MB; // 1MB < 2MB threshold
-    REQUIRE_FALSE(should_use_gcode_streaming(small_file, mem));
-
-    size_t large_file = 3 * MB; // 3MB > 2MB threshold
-    REQUIRE(should_use_gcode_streaming(large_file, mem));
 }
 
 // The "streaming" config section feeds the same decision
@@ -187,61 +123,19 @@ TEST_CASE("threshold_mb streams files above it even when RAM would allow a full 
     CHECK_FALSE(should_use_gcode_streaming(1 * MB, mem));
 }
 
-// A screen's streaming opt-out only counts when a full-parse 3D render can run
-
-/**
- * PrintSelectDetailView calls helix::ui::gcode_viewer_disable_streaming() so a
- * 3D-preferred screen gets the full-load path, which parses the whole file
- * into RAM. The opt-out must not reach that path when nothing will render 3D,
- * nor when the parse does not fit the device.
- *
- * The full parse has no memory budget of its own, and the preview gate in
- * front of the load prices the streaming renderer, so this decision is the
- * only thing between a large file and an OOM kill on a low-RAM board.
- *
- * These run in a test binary that IS compiled with 3D enabled, which is exactly
- * why the decision is a pure function rather than an #ifdef at the call site:
- * an #ifdef would compile the interesting branch out of every test.
- */
-TEST_CASE("gcode_viewer_should_stream: opt-out is ignored when nothing renders 3D",
+TEST_CASE("gcode_viewer_should_stream: the opt-out counts only for a 3D parse that fits",
           "[gcode][streaming]") {
-    // Screen opted out, no 3D, file big enough to want streaming.
-    CHECK(helix::gcode_viewer_should_stream(/*screen_opted_out=*/true, /*renders_3d=*/false,
-                                            /*full_parse_fits=*/true,
-                                            /*streaming_for_size=*/true));
-}
-
-TEST_CASE("gcode_viewer_should_stream: opt-out is honored when 3D renders and the parse fits",
-          "[gcode][streaming]") {
-    // A 3D-capable screen with the RAM for it still gets full-load.
-    CHECK_FALSE(helix::gcode_viewer_should_stream(true, true, true, true));
-}
-
-TEST_CASE("gcode_viewer_should_stream: opt-out streams when the full parse would not fit",
-          "[gcode][streaming]") {
-    // A 3D build on a low-RAM board (pi32): the full parse of a large file
-    // would exhaust memory, so the viewer streams despite the opt-out.
-    CHECK(helix::gcode_viewer_should_stream(/*screen_opted_out=*/true, /*renders_3d=*/true,
-                                            /*full_parse_fits=*/false,
-                                            /*streaming_for_size=*/true));
-}
-
-TEST_CASE("gcode_viewer_should_stream: opt-out never forces streaming on its own",
-          "[gcode][streaming]") {
-    // A file the size rule already full-loads keeps doing so, whatever the
-    // opt-out's own conditions say.
-    CHECK_FALSE(helix::gcode_viewer_should_stream(true, true, false, false));
-    CHECK_FALSE(helix::gcode_viewer_should_stream(true, false, true, false));
-    CHECK_FALSE(helix::gcode_viewer_should_stream(true, false, false, false));
-}
-
-TEST_CASE("gcode_viewer_should_stream: no opt-out defers to the size decision",
-          "[gcode][streaming]") {
-    for (const bool renders_3d : {false, true}) {
-        for (const bool fits : {false, true}) {
-            CAPTURE(renders_3d, fits);
-            CHECK(helix::gcode_viewer_should_stream(false, renders_3d, fits, true));
-            CHECK_FALSE(helix::gcode_viewer_should_stream(false, renders_3d, fits, false));
+    // The full parse has no memory budget of its own, so this is what stands between a
+    // large file and an OOM kill. Without the opt-out the size rule decides alone, and the
+    // opt-out never forces streaming.
+    for (const bool opted_out : {false, true}) {
+        for (const bool renders_3d : {false, true}) {
+            for (const bool fits : {false, true}) {
+                CAPTURE(opted_out, renders_3d, fits);
+                CHECK(helix::gcode_viewer_should_stream(opted_out, renders_3d, fits, true) ==
+                      !(opted_out && renders_3d && fits));
+                CHECK_FALSE(helix::gcode_viewer_should_stream(opted_out, renders_3d, fits, false));
+            }
         }
     }
 }

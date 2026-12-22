@@ -11,6 +11,7 @@
  * file API cannot serve, and nothing else in the API says where either lives.
  */
 
+#include "../fake_moonraker_client.h"
 #include "moonraker_file_api.h"
 
 #include <string>
@@ -44,94 +45,55 @@ const char* kK1Roots = R"({"result":[
 
 } // namespace
 
-TEST_CASE("parse_file_roots reads the K2's config root", "[file_roots]") {
-    auto roots = parse_file_roots(json::parse(kK2Roots));
-
-    REQUIRE(roots.size() == 5);
-    CHECK(roots[0].name == "config");
-    CHECK(roots[0].path == "/mnt/UDISK/printer_data/config");
-    CHECK(roots[0].permissions == "rw");
-    CHECK(roots[0].writable());
+TEST_CASE("parse_file_roots reads roots, their writability and the config path", "[file_roots]") {
+    // A JSON-RPC response arrives as the whole envelope; a caller of the HTTP form
+    // may have unwrapped it. A root with no permissions field is not assumed
+    // writable: a write into a read-only root would report success.
+    const struct {
+        const char* name;
+        const char* response;
+        size_t roots;
+        const char* writable_names; // the roots writable() accepts, space separated
+        const char* config_path;
+    } rows[] = {
+        {"K2", kK2Roots, 5, "config gcodes", "/mnt/UDISK/printer_data/config"},
+        {"K1", kK1Roots, 3, "config gcodes", "/usr/data/printer_data/config"},
+        {"bare array", R"([{"name":"config","path":"/c","permissions":"rw"}])", 1, "config", "/c"},
+        {"no permissions field", R"({"result":[{"name":"config","path":"/c"}]})", 1, "", ""},
+        {"unusable entries", R"({"result":[
+            {"name":"config","permissions":"rw"},
+            {"path":"/orphan","permissions":"rw"},
+            {"name":"gcodes","path":"/g","permissions":"rw"},
+            "not-an-object",
+            {"name":"logs","path":123,"permissions":"r"}
+          ]})",
+         1, "gcodes", ""},
+        {"error object", R"({"result":{"error":"nope"}})", 0, "", ""},
+        {"null", "null", 0, "", ""},
+        {"number", "7", 0, "", ""},
+        {"no result key", R"({"no_result":1})", 0, "", ""},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        const auto roots = parse_file_roots(json::parse(r.response));
+        CHECK(roots.size() == r.roots);
+        std::string writable;
+        for (const auto& root : roots) {
+            if (root.writable()) {
+                writable += (writable.empty() ? "" : " ") + root.name;
+            }
+        }
+        CHECK(writable == r.writable_names);
+        CHECK(writable_root_path(roots, "config") == r.config_path);
+        // A read-only or absent root yields nothing to write to
+        CHECK(writable_root_path(roots, "logs").empty());
+        CHECK(writable_root_path(roots, "timelapse").empty());
+        CHECK(writable_root_path(roots, "").empty());
+    }
 }
 
-TEST_CASE("parse_file_roots reads the K1's config root", "[file_roots]") {
-    auto roots = parse_file_roots(json::parse(kK1Roots));
-
-    REQUIRE(roots.size() == 3);
-    CHECK(writable_root_path(roots, "config") == "/usr/data/printer_data/config");
-}
-
-TEST_CASE("a root with permissions \"r\" is not writable", "[file_roots]") {
-    auto roots = parse_file_roots(json::parse(kK2Roots));
-
-    REQUIRE(roots.size() == 5);
-    CHECK(roots[1].name == "logs");
-    CHECK_FALSE(roots[1].writable());
-    CHECK_FALSE(roots[4].writable()); // docs
-    // Asking for a read-only root by name yields nothing to write to.
-    CHECK(writable_root_path(roots, "logs").empty());
-    CHECK(writable_root_path(roots, "docs").empty());
-}
-
-TEST_CASE("writable_root_path finds the config root on the K2", "[file_roots]") {
-    auto roots = parse_file_roots(json::parse(kK2Roots));
-    CHECK(writable_root_path(roots, "config") == "/mnt/UDISK/printer_data/config");
-    CHECK(writable_root_path(roots, "gcodes") == "/mnt/UDISK/printer_data/gcodes");
-}
-
-TEST_CASE("writable_root_path returns empty for a root that is not there", "[file_roots]") {
-    auto roots = parse_file_roots(json::parse(kK1Roots));
-    CHECK(writable_root_path(roots, "timelapse").empty());
-    CHECK(writable_root_path(roots, "").empty());
-}
-
-TEST_CASE("parse_file_roots accepts a bare result array", "[file_roots]") {
-    // JSON-RPC hands the transport the whole envelope, but the HTTP form of the
-    // same endpoint is sometimes unwrapped by a caller before it gets here.
-    auto roots =
-        parse_file_roots(json::parse(R"([{"name":"config","path":"/c","permissions":"rw"}])"));
-    REQUIRE(roots.size() == 1);
-    CHECK(roots[0].path == "/c");
-}
-
-TEST_CASE("parse_file_roots survives a response that is not a root list", "[file_roots]") {
-    CHECK(parse_file_roots(json::parse(R"({"result":{"error":"nope"}})")).empty());
-    CHECK(parse_file_roots(json::parse("null")).empty());
-    CHECK(parse_file_roots(json::parse("7")).empty());
-    CHECK(parse_file_roots(json::parse(R"({"no_result":1})")).empty());
-}
-
-TEST_CASE("parse_file_roots skips entries with no usable name or path", "[file_roots]") {
-    auto roots = parse_file_roots(json::parse(R"({"result":[
-      {"name":"config","permissions":"rw"},
-      {"path":"/orphan","permissions":"rw"},
-      {"name":"gcodes","path":"/g","permissions":"rw"},
-      "not-an-object",
-      {"name":"logs","path":123,"permissions":"r"}
-    ]})"));
-
-    REQUIRE(roots.size() == 1);
-    CHECK(roots[0].name == "gcodes");
-}
-
-TEST_CASE("a root with no permissions field is not assumed writable", "[file_roots]") {
-    // Moonraker always sends it; a fork that does not must not be guessed at, or
-    // we would write into a read-only root and report success.
-    auto roots = parse_file_roots(json::parse(R"({"result":[{"name":"config","path":"/c"}]})"));
-    REQUIRE(roots.size() == 1);
-    CHECK_FALSE(roots[0].writable());
-    CHECK(writable_root_path(roots, "config").empty());
-}
-
-// The RPC wiring itself
-//
-// parse_file_roots() being correct proves nothing if get_file_roots() asks for
-// the wrong method — Moonraker answers an unknown method with an error, so the
-// failure would look exactly like "this firmware has no roots endpoint" and the
-// K2 would quietly fall back to its pre-roots behavior.
-
-#include "../fake_moonraker_client.h"
-
+// Moonraker answers an unknown method with an error, which reads exactly like a
+// firmware with no roots endpoint, so the method name is pinned here.
 TEST_CASE("get_file_roots asks Moonraker for server.files.roots", "[file_roots]") {
     helix::test::FakeMoonrakerClient client;
     client.respond_to("server.files.roots", json::parse(kK2Roots));

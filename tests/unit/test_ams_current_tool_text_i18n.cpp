@@ -118,7 +118,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     ams.set_action_detail("");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "clog_meter_mode_text holds the longest translated mode whole",
+TEST_CASE_METHOD(LVGLTestFixture, "clog meter texts hold the longest Russian strings whole",
                  "[ams][ams_state][i18n]") {
     ScopedLanguage restore_lang;
 
@@ -130,39 +130,22 @@ TEST_CASE_METHOD(LVGLTestFixture, "clog_meter_mode_text holds the longest transl
     lv_translation_set_language("ru");
 
     AmsSystemInfo info{};
-    info.encoder_info.enabled = true;
-    info.encoder_info.detection_mode = 1; // manual: "Clog Manual" -> ru below
-    AmsStateTestAccess::sync_clog_meter(ams, info);
-
-    const std::string mode(lv_subject_get_string(ams.get_clog_meter_mode_text_subject()));
-    // ru "Засор: вручную" is 24 UTF-8 bytes; a 24-byte buffer truncates it
-    // mid-codepoint, so the guard below is what lets this distinguish the
-    // resized buffer from the original.
-    REQUIRE(mode.size() >= 24);
-    CHECK(mode == "Засор: вручную");
+    SECTION("mode text") {
+        info.encoder_info.enabled = true;
+        info.encoder_info.detection_mode = 1; // manual: "Clog Manual"
+        AmsStateTestAccess::sync_clog_meter(ams, info);
+        const std::string mode(lv_subject_get_string(ams.get_clog_meter_mode_text_subject()));
+        REQUIRE(mode.size() >= 24); // a 24-byte buffer would cut it mid-codepoint
+        CHECK(mode == "Засор: вручную");
+    }
+    SECTION("endpoint label") {
+        info.flowguard_info.enabled = true; // flowguard fills both endpoint labels
+        AmsStateTestAccess::sync_clog_meter(ams, info);
+        const std::string left(lv_subject_get_string(ams.get_clog_meter_label_left_subject()));
+        REQUIRE(left.size() > 16); // past a 16-byte buffer
+        CHECK(left == "СПУТЫВАНИЕ");
+    }
 
     // The clog meter subjects are the singleton's, read by later tests.
-    AmsStateTestAccess::sync_clog_meter(ams, AmsSystemInfo{});
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "clog_meter endpoint labels hold СПУТЫВАНИЕ whole",
-                 "[ams][ams_state][i18n]") {
-    ScopedLanguage restore_lang;
-
-    get_printer_state().init_subjects(false);
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-
-    helix::ui::ensure_translation_loaded("ru");
-    lv_translation_set_language("ru");
-
-    AmsSystemInfo info{};
-    info.flowguard_info.enabled = true; // flowguard fills both endpoint labels
-    AmsStateTestAccess::sync_clog_meter(ams, info);
-
-    const std::string left(lv_subject_get_string(ams.get_clog_meter_label_left_subject()));
-    REQUIRE(left.size() > 16); // otherwise this test cannot distinguish old from new
-    CHECK(left == "СПУТЫВАНИЕ");
-
     AmsStateTestAccess::sync_clog_meter(ams, AmsSystemInfo{});
 }

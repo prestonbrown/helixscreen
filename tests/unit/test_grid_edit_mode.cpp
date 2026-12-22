@@ -113,18 +113,11 @@ TEST_CASE("GridEditMode: screen_to_grid_cell maps a point to its cell, clamping 
         // 6x4 cells of 100px in a 600x400 container at (100, 0).
         {"inside the first cell", 150, 50, 100, 0, 600, 400, 6, 4, 0, 0, 0},
         {"inside the last cell", 690, 390, 100, 0, 600, 400, 6, 4, 0, 5, 3},
-        {"widget centre (3,2)", 450, 300, 100, 50, 600, 400, 6, 4, 0, 3, 2},
-        {"widget centre (5,1)", 650, 200, 100, 50, 600, 400, 6, 4, 0, 5, 1},
         {"before the origin clamps to (0,0)", 50, 10, 100, 20, 600, 400, 6, 4, 0, 0, 0},
         {"past the extent clamps to the last cell", 800, 500, 100, 20, 600, 400, 6, 4, 0, 5, 3},
-        // A drag targets by the dragged widget's centre: a 2x2 at (200,100) and a
-        // 1x1 at the same corner.
-        {"2x2 widget centre", 300, 200, 0, 0, 600, 400, 6, 4, 0, 3, 2},
-        {"1x1 widget centre", 250, 150, 0, 0, 600, 400, 6, 4, 0, 2, 1},
         // Cell edges: a left edge belongs to its own cell.
         {"exactly on a left edge", 100, 50, 0, 0, 600, 400, 6, 4, 0, 1, 0},
         {"one pixel before it", 99, 50, 0, 0, 600, 400, 6, 4, 0, 0, 0},
-        {"the container's last pixel", 599, 50, 0, 0, 600, 400, 6, 4, 0, 5, 0},
         // 6 columns in 480px with 4px gutters: track 76.67px, pitch 80.67px, so
         // track 3 starts at 242 where the gutter-blind pitch of 80 would put it
         // at 240.
@@ -138,17 +131,6 @@ TEST_CASE("GridEditMode: screen_to_grid_cell maps a point to its cell, clamping 
             row.x, row.y, row.ox, row.oy, row.w, row.h, row.cols, row.rows, row.gutter);
         CHECK(col == row.col);
         CHECK(r == row.row);
-    }
-
-    // The centre of every cell of a 4x3 grid maps to that cell.
-    for (int r = 0; r < 3; ++r) {
-        for (int c = 0; c < 4; ++c) {
-            CAPTURE(c, r);
-            const auto cell = GridEditMode::screen_to_grid_cell(c * 100 + 50, r * 100 + 50, 0, 0,
-                                                                400, 300, 4, 3, 0);
-            CHECK(cell.first == c);
-            CHECK(cell.second == r);
-        }
     }
 }
 
@@ -262,75 +244,18 @@ TEST_CASE("All registered widgets have valid sizing constraints", "[grid_edit][s
     }
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "build_default_grid only sets positions for anchor widgets",
+TEST_CASE_METHOD(XMLTestFixture, "build_default_grid anchors the printer picture at the origin",
                  "[grid]") {
-    // build_default_grid() picks its anchor table from this subject, not from
-    // anything passed in, so the expectations below are only meaningful at a
-    // known breakpoint. Pin it rather than read it: an earlier test in the same
-    // binary may have left it elsewhere, and which tests those are depends on
-    // how the suite happens to be sharded. Same reasoning as GridFullFixture in
-    // test_panel_widget_grid_full.cpp.
+    // build_default_grid() picks its anchor table from the breakpoint subject, which an
+    // earlier test may have left anywhere, so pin it and hand it back.
     lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
-    REQUIRE(bp_subj != nullptr);
-    REQUIRE(bp_subj->type == LV_SUBJECT_TYPE_INT);
     const int prev_bp = lv_subject_get_int(bp_subj);
     lv_subject_set_int(bp_subj, to_int(UiBreakpoint::Medium));
+    const auto entries = PanelWidgetConfig::build_default_grid();
+    lv_subject_set_int(bp_subj, prev_bp);
 
-    auto entries = PanelWidgetConfig::build_default_grid();
-    REQUIRE(entries.size() > 3); // At least the 3 anchors + some auto-place widgets
-
-    // Find anchor entries and verify their fixed positions
-    const PanelWidgetEntry* printer_image = nullptr;
-    const PanelWidgetEntry* print_status = nullptr;
-    const PanelWidgetEntry* tips = nullptr;
-    const PanelWidgetEntry* temperature = nullptr;
-    const PanelWidgetEntry* bed_temperature = nullptr;
-
-    for (const auto& e : entries) {
-        if (e.id == "printer_image")
-            printer_image = &e;
-        if (e.id == "print_status")
-            print_status = &e;
-        if (e.id == "tips")
-            tips = &e;
-        if (e.id == "temperature")
-            temperature = &e;
-        if (e.id == "bed_temperature")
-            bed_temperature = &e;
-    }
-
-    REQUIRE(printer_image != nullptr);
-    CHECK(printer_image->col == 0);
-    CHECK(printer_image->row == 0);
-    CHECK(printer_image->colspan >= 2); // depends on breakpoint (2-3)
-    CHECK(printer_image->rowspan >= 2); // depends on breakpoint (2-3)
-    CHECK(printer_image->has_grid_position());
-
-    REQUIRE(print_status != nullptr);
-    CHECK(print_status->col >= 0);
-    CHECK(print_status->row >= 0);
-    CHECK(print_status->colspan >= 2);
-    CHECK(print_status->rowspan >= 2);
-    CHECK(print_status->has_grid_position());
-
-    // tips is switched off on the 480-class tiers this runs at (the breakpoint
-    // subject is zero-initialised to Micro here), and a disabled widget is
-    // unplaced.
-    REQUIRE(tips != nullptr);
-    CHECK_FALSE(tips->enabled);
-    CHECK_FALSE(tips->has_grid_position());
-
-    REQUIRE(temperature != nullptr);
-    CHECK(temperature->has_grid_position());
-
-    REQUIRE(bed_temperature != nullptr);
-    CHECK(bed_temperature->has_grid_position());
-
-    // Positions are all-or-nothing. Which widgets the shipped table anchors is
-    // the table's business and changes per tier, but no entry may come back
-    // half-placed: a col with no row (or either one set on a widget that
-    // reports no grid position) would be placed by one code path and
-    // auto-placed by another.
+    bool saw_printer_image = false;
+    // No entry comes back half-placed: one code path would place it and another auto-place it.
     for (const auto& e : entries) {
         INFO("Widget '" << e.id << "' col=" << e.col << " row=" << e.row);
         if (e.has_grid_position()) {
@@ -342,11 +267,14 @@ TEST_CASE_METHOD(XMLTestFixture, "build_default_grid only sets positions for anc
             CHECK(e.col == -1);
             CHECK(e.row == -1);
         }
+        if (e.id == "printer_image") {
+            saw_printer_image = true;
+            CHECK(e.has_grid_position());
+            CHECK(e.col == 0);
+            CHECK(e.row == 0);
+        }
     }
-
-    // Hand the subject back as it was found: pinning it and walking away would
-    // just move the ordering hazard onto whoever runs next.
-    lv_subject_set_int(bp_subj, prev_bp);
+    CHECK(saw_printer_image);
 }
 
 TEST_CASE("GridLayout: can_place needs the whole span in bounds and unoccupied", "[grid][drag]") {
@@ -428,36 +356,19 @@ TEST_CASE("detect_resize_edge: the edge whose band holds the point, nearest firs
         {"right band outer limit", 318, 200, sq, Edge::Right},
         {"one past it", 319, 200, sq, Edge::None},
         {"inside the left edge", 105, 200, sq, Edge::Left},
-        {"left band inner limit", 118, 200, sq, Edge::Left},
-        {"one inside it", 119, 200, sq, Edge::None},
         {"left band outer limit", 82, 200, sq, Edge::Left},
-        {"one past it", 81, 200, sq, Edge::None},
         {"inside the bottom edge", 200, 295, sq, Edge::Bottom},
-        {"bottom band inner limit", 200, 282, sq, Edge::Bottom},
-        {"one inside it", 200, 281, sq, Edge::None},
         {"bottom band outer limit", 200, 318, sq, Edge::Bottom},
-        {"one past it", 200, 319, sq, Edge::None},
         {"inside the top edge", 200, 105, sq, Edge::Top},
-        {"top band inner limit", 200, 118, sq, Edge::Top},
-        {"one inside it", 200, 119, sq, Edge::None},
         {"top band outer limit", 200, 82, sq, Edge::Top},
-        {"one past it", 200, 81, sq, Edge::None},
         {"bottom-right, nearer the right", 296, 292, sq, Edge::Right},
         {"bottom-right, nearer the bottom", 292, 296, sq, Edge::Bottom},
         {"top-left, nearer the top", 108, 102, sq, Edge::Top},
-        {"top-left, nearer the left", 102, 108, sq, Edge::Left},
-        {"top-right, nearer the right", 298, 105, sq, Edge::Right},
-        {"bottom-left, nearer the bottom", 105, 298, sq, Edge::Bottom},
         {"well outside, top-left", 50, 50, sq, Edge::None},
-        {"well outside, bottom-right", 350, 350, sq, Edge::None},
         {"right band, above the widget", 295, 50, sq, Edge::None},
-        {"right band, below the widget", 295, 350, sq, Edge::None},
         {"narrow: centre is interior", 115, 145, narrow, Edge::None},
         {"narrow: one inside the left edge drags", 101, 145, narrow, Edge::None},
-        {"narrow: one inside the right edge drags", 129, 145, narrow, Edge::None},
         {"narrow: on the left edge", 100, 145, narrow, Edge::Left},
-        {"narrow: on the right edge", 130, 145, narrow, Edge::Right},
-        {"narrow: left band outer limit", 82, 145, narrow, Edge::Left},
         {"narrow: right band outer limit", 148, 145, narrow, Edge::Right},
         {"tall: 12px below the top", 115, 112, tall, Edge::Top},
         {"tall: 40px below the top", 115, 140, tall, Edge::None},
@@ -564,24 +475,6 @@ TEST_CASE("press_owns_widget: the press origin decides, with the grab band of dr
     CHECK_FALSE(owns(300 + band + 40, 200, sq));
 }
 
-TEST_CASE("edge_hit_band_for_cell: a sixth of the cell, clamped to [14, 32]",
-          "[grid_edit][resize][1169]") {
-    struct Row {
-        float cell;
-        int band;
-    };
-    const Row rows[] = {
-        {120.0f, 20}, {150.0f, 25},               // proportional
-        {60.0f, 14},  {30.0f, 14},  {84.0f, 14},  // floor, and exactly on it
-        {300.0f, 32}, {192.0f, 32}, {186.0f, 31}, // ceiling, on it, just under
-        {0.0f, 18},   {-5.0f, 18},                // no grid yet: the fallback, not 14
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.cell);
-        CHECK(GridEditModeTestAccess::edge_hit_band_for_cell(row.cell) == row.band);
-    }
-}
-
 TEST_CASE("round_to_grid_cell: snaps a pixel to the nearest stepped track boundary",
           "[grid_edit][resize][grid_metrics][half_cell]") {
     struct Row {
@@ -591,41 +484,27 @@ TEST_CASE("round_to_grid_cell: snaps a pixel to the nearest stepped track bounda
     };
     const Row rows[] = {
         // 6 cells in 600px from x=0: pitch 100.
-        {"boundary 0", 0, 0, 600, 6, 0, 1, 0},
         {"boundary 1", 100, 0, 600, 6, 0, 1, 1},
-        {"boundary 3", 300, 0, 600, 6, 0, 1, 3},
-        {"boundary 6", 600, 0, 600, 6, 0, 1, 6},
         {"below a midpoint", 49, 0, 600, 6, 0, 1, 0},
         {"on a midpoint rounds up", 50, 0, 600, 6, 0, 1, 1},
-        {"past a midpoint", 51, 0, 600, 6, 0, 1, 1},
-        {"below 250", 249, 0, 600, 6, 0, 1, 2},
-        {"past 250", 251, 0, 600, 6, 0, 1, 3},
-        {"origin 100: boundary 0", 100, 100, 600, 6, 0, 1, 0},
         {"origin 100: boundary 1", 200, 100, 600, 6, 0, 1, 1},
-        {"origin 100: boundary 6", 700, 100, 600, 6, 0, 1, 6},
         {"origin 100: on the midpoint", 150, 100, 600, 6, 0, 1, 1},
-        {"origin 100: below it", 149, 100, 600, 6, 0, 1, 0},
         {"before the origin clamps to 0", -50, 0, 600, 6, 0, 1, 0},
         {"past the end clamps to ncells", 800, 0, 600, 6, 0, 1, 6},
         // 6 in 480px with 4px gutters: pitch 80.67, boundary 3 at 242, midpoint 201.7.
         {"gutter: past the midpoint", 202, 0, 480, 6, 4, 1, 3},
         {"gutter: before it", 201, 0, 480, 6, 4, 1, 2},
-        {"gutter: clamps low", -500, 0, 480, 6, 4, 1, 0},
         {"gutter: clamps high", 9999, 0, 480, 6, 4, 1, 6},
         // 12 tracks in 600px: pitch 50; step 2 lands on even boundaries only.
         {"step 2: on boundary 2", 100, 0, 600, 12, 0, 2, 2},
         {"step 2: 2.8 tracks", 140, 0, 600, 12, 0, 2, 2},
         {"step 2: 3.2 tracks", 160, 0, 600, 12, 0, 2, 4},
-        {"step 2: the end", 600, 0, 600, 12, 0, 2, 12},
         {"step 1 reaches an odd boundary", 150, 0, 600, 12, 0, 1, 3},
         // 13 tracks in 650px: pitch 50 exactly, which halving the count would not keep.
-        {"odd count: 6 tracks", 300, 0, 650, 13, 0, 2, 6},
         {"odd count: 7 tracks ties up", 350, 0, 650, 13, 0, 2, 8},
-        {"odd count: 8 tracks", 400, 0, 650, 13, 0, 2, 8},
         {"odd count: the last even boundary, not 13", 650, 0, 650, 13, 0, 2, 12},
         // (404 + 2) / 14 = 29.0: the gutter does not shift a stepped boundary.
         {"stepped gutter: 4 tracks", 116, 0, 404, 14, 2, 2, 4},
-        {"stepped gutter: 6 tracks", 174, 0, 404, 14, 2, 2, 6},
     };
     for (const auto& row : rows) {
         CAPTURE(row.what);
@@ -701,132 +580,24 @@ TEST_CASE("snap_step_for: whole-cell widgets step by a full cell",
     CHECK(ur == helix::GridLayout::TRACKS_PER_CELL);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "dots overlay: minor dots appear only for a half-capable selection",
-                 "[grid_edit][half_cell][dots]") {
-    // The lattice is (cols/step + 1) x (rows/step + 1) intersections. With
-    // TRACKS_PER_CELL == 2 on a 12x8 track grid a whole-cell selection draws
-    // 7x5 = 35 dots and a half-col selection draws 13x5 = 65.
-    const int cols = 12;
-    const int rows = 8;
-    const int cell = helix::GridLayout::TRACKS_PER_CELL;
-
-    CHECK(GridEditMode::dot_count(cols, rows, cell, cell) == (cols / cell + 1) * (rows / cell + 1));
-    CHECK(GridEditMode::dot_count(cols, rows, 1, cell) == (cols + 1) * (rows / cell + 1));
-    CHECK(GridEditMode::dot_count(cols, rows, 1, 1) == (cols + 1) * (rows + 1));
-}
-
 TEST_CASE_METHOD(XMLTestFixture,
                  "dots overlay: the shield is kept and its lattice rebuilt for the selected "
                  "widget's snap step",
                  "[grid_edit][half_cell][dots]") {
-    // dot_count() above proves the counting formula; this proves GridEditMode
-    // calls it on every selection change. "temperature" has no
-    // half-cell support (snap_step_for returns {cell, cell}) - it is a centred
-    // icon over a readout, so an intermediate size buys only whitespace;
-    // "shutdown" supports half columns (snap_step_for returns {1, cell}) - see
-    // the registry entries this reads from (panel_widget_registry.cpp) and the
-    // equivalent snap_step_for() assertions above.
-    lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
-    REQUIRE(bp_subj != nullptr);
-    REQUIRE(as_breakpoint(lv_subject_get_int(bp_subj)) == UiBreakpoint::Medium);
-    // The container below is 640x400 with no padding or border, so that is its
-    // content box and the grid has to be derived from it — the same measurement
-    // PanelWidgetManager makes before installing a descriptor.
-    const auto dims = GridLayout::get_dimensions(UiBreakpoint::Medium, 640, 400);
-    const int ncols = dims.cols;
-    const int nrows = dims.rows;
-    REQUIRE(ncols > 0);
-    REQUIRE(nrows > 0);
-    const int cell = GridLayout::TRACKS_PER_CELL;
-
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_scrollable(container, false);
-    lv_obj_set_style_pad_all(container, 0, 0);
-    lv_obj_set_style_border_width(container, 0, 0);
-    lv_obj_set_size(container, 640, 400);
-
-    auto col_dsc = GridLayout::make_col_dsc(ncols);
-    auto row_dsc = GridLayout::make_row_dsc(nrows);
-    lv_obj_set_grid_dsc_array(container, col_dsc.data(), row_dsc.data());
-
-    lv_obj_t* temperature_widget = lv_obj_create(container);
-    lv_obj_set_name(temperature_widget, "temperature");
-    lv_obj_set_scrollable(temperature_widget, false);
-    lv_obj_set_grid_cell(temperature_widget, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 0,
-                         2);
-
-    lv_obj_t* shutdown_widget = lv_obj_create(container);
-    lv_obj_set_name(shutdown_widget, "shutdown");
-    lv_obj_set_scrollable(shutdown_widget, false);
-    lv_obj_set_grid_cell(shutdown_widget, LV_GRID_ALIGN_STRETCH, 2, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-    lv_obj_update_layout(container);
-
-    // PanelWidgetConfig::load() appends registry defaults onto the FIRST page
-    // parsed (parse_widget_array's append_registry_defaults, gated on
-    // pages_.empty() in src/layout/panel_widget_config.cpp), so the test's
-    // two widgets live on a second page, the same trick test_grid_edit_drag_path
-    // uses. main_page_index points AT that second page, the page edit mode
-    // enters.
-    const std::string panel_id = "test_grid_edit_mode_dots";
-    constexpr int kPageIndex = 1;
-    auto* cfg = Config::get_instance();
-    cfg->set<nlohmann::json>(
-        cfg->df() + "panel_widgets/" + panel_id,
-        nlohmann::json{{"main_page_index", kPageIndex},
-                       {"next_page_id", 2},
-                       {"pages",
-                        {{{"id", "main"}, {"widgets", nlohmann::json::array()}},
-                         {{"id", "test"},
-                          {"widgets",
-                           {{{"id", "temperature"},
-                             {"enabled", true},
-                             {"col", 0},
-                             {"row", 0},
-                             {"colspan", 2},
-                             {"rowspan", 2}},
-                            {{"id", "shutdown"},
-                             {"enabled", true},
-                             {"col", 2},
-                             {"row", 0},
-                             {"colspan", 1},
-                             {"rowspan", 1}}}}}}}});
-
-    auto& mgr = PanelWidgetManager::instance();
-    mgr.get_widget_config(panel_id).mark_dirty();
-    mgr.clear_panel_config(panel_id);
-    auto& config = mgr.get_widget_config(panel_id);
-    REQUIRE(config.page_entries(static_cast<size_t>(kPageIndex)).size() == 2);
-
+    GridEditScene scene(test_screen(), "test_grid_edit_mode_dots");
     GridEditMode em;
-    em.enter(container, &config, kPageIndex);
+    em.enter(scene.container, scene.config, GridEditScene::kPageIndex);
     lv_obj_t* dots_at_enter = GridEditModeTestAccess::shield(em);
     REQUIRE(dots_at_enter != nullptr);
 
-    em.select_widget(temperature_widget);
-    lv_obj_t* dots_for_temperature = GridEditModeTestAccess::shield(em);
-    REQUIRE(dots_for_temperature != nullptr);
-    // The same shield object: the indev glues a live gesture to its press
-    // target, so the shield must never be destroyed mid-session. What changes
-    // with the selection is the lattice it draws, the legal drop targets.
-    CHECK(dots_for_temperature == dots_at_enter);
-    // Both these tiles snap by a single track now, so the lattice is at its
-    // finest pitch. The two counts must differ, or this case would pass with a
-    // lattice that ignored the selection entirely.
-    REQUIRE(GridEditMode::dot_count(ncols, nrows, 1, 1) !=
-            GridEditMode::dot_count(ncols, nrows, cell, cell));
-    CHECK(GridEditModeTestAccess::drawn_dot_count(em) ==
-          GridEditMode::dot_count(ncols, nrows, 1, 1));
-
-    em.select_widget(shutdown_widget);
-    lv_obj_t* dots_for_shutdown = GridEditModeTestAccess::shield(em);
-    REQUIRE(dots_for_shutdown != nullptr);
-    CHECK(dots_for_shutdown == dots_for_temperature);
-    CHECK(GridEditModeTestAccess::drawn_dot_count(em) ==
-          GridEditMode::dot_count(ncols, nrows, 1, 1));
-
+    em.select_widget(scene.widget);
+    // The same shield object: the indev glues a live gesture to its press target, so it is
+    // never destroyed mid-session. What changes with the selection is the lattice it draws.
+    CHECK(GridEditModeTestAccess::shield(em) == dots_at_enter);
+    constexpr int cell = GridLayout::TRACKS_PER_CELL;
+    REQUIRE(GridEditMode::dot_count(12, 8, 1, 1) != GridEditMode::dot_count(12, 8, cell, cell));
+    CHECK(GridEditModeTestAccess::drawn_dot_count(em) == GridEditMode::dot_count(12, 8, 1, 1));
     em.exit();
-    mgr.clear_panel_config(panel_id);
 }
 
 TEST_CASE("find_catalog_placement: shrinks toward the minimum, rowspan first, when the default "

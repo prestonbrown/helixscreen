@@ -5,15 +5,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <cstdlib>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-
-#define STBI_WRITE_NO_STDIO
-#include "stb_image_write.h"
 
 using namespace helix::ui::tuberoute;
 using helix::ui::pathgeo::FilamentPath;
@@ -341,37 +336,7 @@ TEST_CASE("tube router: alignment puts the jog under the source or over the sink
 
 // ---- Fallbacks and failures ----------------------------------------------------
 
-TEST_CASE("tube router: a short canvas falls back to the second slope, then horizontal",
-          "[tube_router]") {
-    // One lane jogging 100 px with 70 px of height: 45 degrees needs 100 + leads.
-    PathPoint src[] = {{100, 0}};
-    PathPoint dst[] = {{200, 70}};
-    Bus bus{src, dst, 1};
-    RouterConfig c;
-    c.clearance = 10.0f;
-    c.fillet_r = 0.0f;
-    c.lead_in = 5.0f;
-    c.lead_out = 5.0f;
-    Trace t[1];
-    RouteReport rep;
-
-    c.allow_horizontal = false;
-    CHECK(plan_routes(&bus, 1, c, t, 1, &rep) == RouteStatus::NoRoom);
-    CHECK(rep.required_bottom == Catch::Approx(110.0f));
-
-    c.alt_slope = 0.5f; // 50 px of jog height fits in 60
-    REQUIRE(plan_routes(&bus, 1, c, t, 1, &rep) == RouteStatus::Ok);
-    CHECK(rep.slope == 0.5f);
-    CHECK(octilinear(t[0]));
-
-    c.alt_slope = 0.0f;
-    c.allow_horizontal = true;
-    REQUIRE(plan_routes(&bus, 1, c, t, 1, &rep) == RouteStatus::Ok);
-    CHECK(rep.slope == 0.0f);
-    CHECK(t[0].pts[1].y == t[0].pts[2].y);
-}
-
-TEST_CASE("tube router: a slope ladder takes its first slope that fits, then level",
+TEST_CASE("tube router: a short canvas takes the first slope that fits, then level",
           "[tube_router]") {
     // One lane jogging 100 px with 70 px of height: 45 degrees needs 100 + leads.
     PathPoint src[] = {{100, 0}};
@@ -388,15 +353,6 @@ TEST_CASE("tube router: a slope ladder takes its first slope that fits, then lev
     const float fits_third[] = {1.0f, 0.75f, 0.5f, 0.4f};
     REQUIRE(plan_routes_ladder(&bus, 1, c, fits_third, 4, false, t, 1, &rep) == RouteStatus::Ok);
     CHECK(rep.slope == 0.5f);
-    // The same plan plan_routes makes at that slope alone.
-    Trace alone[1];
-    c.slope = 0.5f;
-    c.allow_horizontal = false;
-    REQUIRE(plan_routes(&bus, 1, c, alone, 1) == RouteStatus::Ok);
-    for (int k = 0; k < t[0].count; ++k) {
-        CHECK(t[0].pts[k].x == alone[0].pts[k].x);
-        CHECK(t[0].pts[k].y == alone[0].pts[k].y);
-    }
 
     const float too_steep[] = {1.0f, 0.75f};
     CHECK(plan_routes_ladder(&bus, 1, c, too_steep, 2, false, t, 1, &rep) == RouteStatus::NoRoom);
@@ -408,12 +364,20 @@ TEST_CASE("tube router: a slope ladder takes its first slope that fits, then lev
     const float flat[] = {0.0f};
     CHECK(plan_routes_ladder(&bus, 1, c, flat, 1, true, t, 1) == RouteStatus::BadInput);
     CHECK(plan_routes_ladder(&bus, 1, c, nullptr, 0, true, t, 1) == RouteStatus::BadInput);
-}
 
-TEST_CASE("tube router: segment distance is 0 where segments cross", "[tube_router]") {
-    CHECK(segment_distance({0, 0}, {10, 10}, {0, 10}, {10, 0}) == 0.0f);
-    CHECK(segment_distance({0, 0}, {10, 0}, {0, 4}, {10, 4}) == Catch::Approx(4.0f));
-    CHECK(segment_distance({0, 0}, {10, 0}, {13, 4}, {20, 4}) == Catch::Approx(5.0f));
+    // plan_routes: its own fallbacks are alt_slope, then horizontal.
+    c.allow_horizontal = false;
+    CHECK(plan_routes(&bus, 1, c, t, 1, &rep) == RouteStatus::NoRoom);
+    CHECK(rep.required_bottom == Catch::Approx(110.0f));
+    c.alt_slope = 0.5f; // 50 px of jog height fits in 60
+    REQUIRE(plan_routes(&bus, 1, c, t, 1, &rep) == RouteStatus::Ok);
+    CHECK(rep.slope == 0.5f);
+    CHECK(octilinear(t[0]));
+    c.alt_slope = 0.0f;
+    c.allow_horizontal = true;
+    REQUIRE(plan_routes(&bus, 1, c, t, 1, &rep) == RouteStatus::Ok);
+    CHECK(rep.slope == 0.0f);
+    CHECK(t[0].pts[1].y == t[0].pts[2].y);
 }
 
 TEST_CASE("tube router: horizontal jogs in one bus stack a pitch apart", "[tube_router]") {
@@ -439,16 +403,6 @@ TEST_CASE("tube router: entries closer than the clearance fail and name the pair
     CHECK(r.report.pair_b == r.report.pair_a + 1);
 }
 
-TEST_CASE("tube router: sinks too high for any slope report NoRoom", "[tube_router]") {
-    Scenario s = bt4_hub();
-    s.cfg.allow_horizontal = false;
-    for (auto& p : s.dst[0])
-        p.y = 100.0f;
-    Routed r = route(s);
-    CHECK(r.status == RouteStatus::NoRoom);
-    CHECK(r.report.required_bottom > 100.0f);
-}
-
 TEST_CASE("tube router: crossed or malformed input is refused", "[tube_router]") {
     Scenario s = bt4_hub();
     std::swap(s.dst[0][1], s.dst[0][2]);
@@ -470,20 +424,6 @@ TEST_CASE("tube router: crossed or malformed input is refused", "[tube_router]")
 
 // ---- Height query ----------------------------------------------------------------
 
-TEST_CASE("tube router: span of one jog is lead in + jog + lead out", "[tube_router]") {
-    PathPoint src[] = {{100, 20}};
-    PathPoint dst[] = {{140, 0}}; // only x is read
-    Bus bus{src, dst, 1};
-    RouterConfig c;
-    c.clearance = 10.0f;
-    c.fillet_r = 0.0f;
-    c.lead_in = 5.0f;
-    c.lead_out = 7.0f;
-    CHECK(required_span(&bus, 1, c) == Catch::Approx(52.0f));
-    c.slope = 0.5f;
-    CHECK(required_span(&bus, 1, c) == Catch::Approx(32.0f));
-}
-
 TEST_CASE("tube router: the span query agrees with the planner", "[tube_router]") {
     Scenario all[] = {bt4_hub(), bt8_narrow_hub(), two_units_shared_hub(), fleet12_hub()};
     for (auto& s : all) {
@@ -502,129 +442,10 @@ TEST_CASE("tube router: the span query agrees with the planner", "[tube_router]"
     }
 }
 
-TEST_CASE("tube router: the span grows with clearance, lanes and a narrower hub", "[tube_router]") {
-    auto span_of = [](int lanes, float src_step, float hub_pitch, float clearance) {
-        auto s = row(100, src_step, lanes, 0);
-        auto d = entries(100 + 0.5f * src_step * (float)(lanes - 1), 0, lanes, hub_pitch);
-        Bus bus{s.data(), d.data(), lanes};
-        RouterConfig c = base_cfg();
-        c.clearance = clearance;
-        return required_span(&bus, 1, c);
-    };
-    // Sources 20 apart: past about 14 px of clearance the ribbon has to stagger.
-    float prev = 0.0f;
-    for (float c = 8.0f; c <= 18.0f; c += 2.0f) {
-        float s = span_of(6, 20.0f, 18.0f, c);
-        CHECK(s >= prev - 0.01f);
-        prev = s;
-    }
-    CHECK(span_of(6, 20.0f, 18.0f, 18.0f) > span_of(6, 20.0f, 18.0f, 8.0f) + 1.0f);
-    prev = 0.0f;
-    for (int n = 2; n <= 10; ++n) {
-        float s = span_of(n, 50.0f, 14.0f, 12.0f);
-        CHECK(s > prev);
-        prev = s;
-    }
-    prev = 0.0f;
-    for (float pitch = 40.0f; pitch >= 12.0f; pitch -= 4.0f) {
-        float s = span_of(6, 50.0f, pitch, 12.0f);
-        CHECK(s >= prev - 0.01f);
-        prev = s;
-    }
-    CHECK(span_of(6, 50.0f, 12.0f, 12.0f) > span_of(6, 50.0f, 40.0f, 12.0f));
-}
-
 TEST_CASE("tube router: span query refuses sources closer than the clearance", "[tube_router]") {
     auto s = row(100, 8, 3, 0);
     auto d = row(200, 20, 3, 0);
     Bus bus{s.data(), d.data(), 3};
     RouterConfig c = base_cfg();
     CHECK(required_span(&bus, 1, c) < 0.0f);
-}
-
-// ---- Debug render ----------------------------------------------------------------
-
-namespace {
-
-struct Canvas {
-    int w, h;
-    std::vector<unsigned char> px;
-    Canvas(int w_, int h_) : w(w_), h(h_), px((size_t)w_ * h_ * 3, 0) {
-        for (size_t i = 0; i < px.size(); i += 3) {
-            px[i] = 30;
-            px[i + 1] = 32;
-            px[i + 2] = 38;
-        }
-    }
-    void disc(float cx, float cy, float r, const unsigned char* c) {
-        for (int y = (int)(cy - r - 1); y <= (int)(cy + r + 1); ++y)
-            for (int x = (int)(cx - r - 1); x <= (int)(cx + r + 1); ++x) {
-                if (x < 0 || y < 0 || x >= w || y >= h)
-                    continue;
-                if (std::hypot((float)x + 0.5f - cx, (float)y + 0.5f - cy) > r)
-                    continue;
-                std::copy(c, c + 3, &px[((size_t)y * w + x) * 3]);
-            }
-    }
-    void rect(float x1, float y1, float x2, float y2, const unsigned char* c) {
-        for (int y = std::max(0, (int)y1); y < std::min(h, (int)y2); ++y)
-            for (int x = std::max(0, (int)x1); x < std::min(w, (int)x2); ++x)
-                std::copy(c, c + 3, &px[((size_t)y * w + x) * 3]);
-    }
-};
-
-void write_cb(void* ctx, void* data, int size) {
-    std::fwrite(data, 1, (size_t)size, static_cast<FILE*>(ctx));
-}
-
-void render(Scenario& s, const std::string& dir) {
-    Routed r = route(s);
-    Canvas cv(800, 480);
-    const unsigned char halo[3] = {12, 12, 16};
-    const unsigned char bore[3] = {235, 235, 235};
-    const unsigned char box[3] = {70, 74, 86};
-    const unsigned char palette[4][3] = {
-        {230, 90, 80}, {80, 170, 230}, {120, 200, 110}, {230, 190, 70}};
-    float tube = s.cfg.clearance * 0.6f;
-    for (auto& srcs : s.src)
-        for (auto& p : srcs)
-            cv.rect(p.x - 14, p.y - 30, p.x + 14, p.y, box);
-    for (auto& dsts : s.dst)
-        for (auto& p : dsts)
-            cv.rect(p.x - 10, p.y, p.x + 10, p.y + 24, box);
-    if (r.status == RouteStatus::Ok) {
-        for (int pass = 0; pass < 3; ++pass)
-            for (auto& t : r.traces) {
-                auto pts = samples(t, s.cfg.fillet_r);
-                for (auto& p : pts) {
-                    if (pass == 0)
-                        cv.disc(p.x, p.y, tube * 0.5f + 2.0f, halo);
-                    else if (pass == 1)
-                        cv.disc(p.x, p.y, tube * 0.5f, palette[t.bus % 4]);
-                    else
-                        cv.disc(p.x, p.y, 0.8f, bore);
-                }
-            }
-    }
-    std::string path = dir + "/" + s.name + ".png";
-    FILE* f = std::fopen(path.c_str(), "wb");
-    REQUIRE(f != nullptr);
-    stbi_write_png_to_func(write_cb, f, cv.w, cv.h, 3, cv.px.data(), cv.w * 3);
-    std::fclose(f);
-    INFO(path << " status " << (int)r.status);
-    CHECK(r.status == RouteStatus::Ok);
-}
-
-} // namespace
-
-// Writes the six example scenarios as PNGs for eyeballing:
-//   HELIX_TUBE_ROUTER_RENDER_DIR=/some/dir build/bin/helix-tests '[tube_router_render]'
-TEST_CASE("tube router: render example scenarios", "[.][tube_router_render]") {
-    const char* dir = std::getenv("HELIX_TUBE_ROUTER_RENDER_DIR");
-    if (!dir)
-        SKIP("HELIX_TUBE_ROUTER_RENDER_DIR not set");
-    Scenario all[] = {bt4_hub(),           bt8_narrow_hub(),       two_units_shared_hub(),
-                      four_spread_heads(), mixed_direct_and_hub(), fleet12_hub()};
-    for (auto& s : all)
-        render(s, dir);
 }

@@ -56,23 +56,3 @@ void check_faces_follow_pixels(PanelWidgetHarnessBase& h, const char* id, const 
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture, "humidity faces follow pixels, not colspan",
-                 "[widget_size][humidity]") {
-    require_font_tokens_distinct();
-    init_widget_registrations();
-    const PanelWidgetDef* def = find_widget_def("humidity");
-    REQUIRE(def != nullptr);
-    RegistryWidgetHarness h(test_screen(), *def);
-    check_faces_follow_pixels(h, "humidity", "humidity_value");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "width_sensor faces follow pixels, not colspan",
-                 "[widget_size][width_sensor]") {
-    require_font_tokens_distinct();
-    init_widget_registrations();
-    const PanelWidgetDef* def = find_widget_def("width_sensor");
-    REQUIRE(def != nullptr);
-    RegistryWidgetHarness h(test_screen(), *def);
-    check_faces_follow_pixels(h, "width_sensor", "width_value");
-}

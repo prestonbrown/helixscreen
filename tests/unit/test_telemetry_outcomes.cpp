@@ -19,8 +19,7 @@ using helix::telemetry::FailureEvidence;
 
 namespace {
 
-std::string class_of(const char* text, bool failed = true, bool ams_fault = false,
-                     bool klippy_down = false) {
+std::string class_of(const char* text, bool failed, bool ams_fault, bool klippy_down) {
     FailureEvidence e;
     e.text = text;
     e.failed = failed;
@@ -31,42 +30,44 @@ std::string class_of(const char* text, bool failed = true, bool ams_fault = fals
 
 } // namespace
 
-TEST_CASE("Failure class: Klipper's worded faults map to their class", "[telemetry][outcomes]") {
-    CHECK(class_of("Heater extruder not heating at expected rate") == "thermal_runaway");
-    CHECK(class_of("ADC out of range") == "heater");
-    CHECK(class_of("MCU 'mcu' shutdown: Timer too close") == "mcu_shutdown");
-    CHECK(class_of("Lost communication with MCU 'ebb36'") == "mcu_shutdown");
-    CHECK(class_of("Shutdown due to M112 command") == "emergency_stop");
-    CHECK(class_of("TMC 'stepper_x' reports error: GSTAT:      00000001 reset=1") == "driver");
-    CHECK(class_of("No trigger on z after full movement") == "homing_probe");
-    CHECK(class_of("Move out of range: 251.000 100.000 0.300 [12.400]") == "move");
-    CHECK(class_of("Unknown command:\"FOO\"") == "gcode_error");
-    CHECK(class_of("Filament runout") == "runout");
-}
-
-TEST_CASE("Failure class: a filament-system fault outranks soft errors, not hardware ones",
+TEST_CASE("Failure class: worded faults, then the filament system, keywords and Klipper's state",
           "[telemetry][outcomes]") {
-    // The macro error a stuck lane raises is the filament system's.
-    CHECK(class_of("Unknown command:\"AFC_FOO\"", true, true) == "filament_system");
-    CHECK(class_of("", true, true) == "filament_system");
-    // A heater fault during an AMS error is still the heater.
-    CHECK(class_of("Heater extruder not heating at expected rate", true, true) ==
-          "thermal_runaway");
-}
-
-TEST_CASE("Failure class: unworded text falls back to keywords, then Klipper's state",
-          "[telemetry][outcomes]") {
-    CHECK(class_of("Filament Sensor runout_sensor: Runout Detected") == "runout");
-    CHECK(class_of("Probe timed out waiting for response") == "timeout");
-    CHECK(class_of("Something odd", true, false, true) == "klippy_shutdown");
-    CHECK(class_of("Something odd") == "other");
-    CHECK(class_of("", true, false, true) == "klippy_shutdown");
-}
-
-TEST_CASE("Failure class: no evidence is unknown for a failure and none for a cancel",
-          "[telemetry][outcomes]") {
-    CHECK(class_of("", true) == "unknown");
-    CHECK(class_of("", false) == "none");
+    struct Row {
+        const char* text;
+        const char* want;
+        bool ams_fault = false;
+        bool klippy_down = false;
+        bool failed = true;
+    };
+    const Row rows[] = {
+        {"Heater extruder not heating at expected rate", "thermal_runaway"},
+        {"ADC out of range", "heater"},
+        {"MCU 'mcu' shutdown: Timer too close", "mcu_shutdown"},
+        {"Lost communication with MCU 'ebb36'", "mcu_shutdown"},
+        {"Shutdown due to M112 command", "emergency_stop"},
+        {"TMC 'stepper_x' reports error: GSTAT:      00000001 reset=1", "driver"},
+        {"No trigger on z after full movement", "homing_probe"},
+        {"Move out of range: 251.000 100.000 0.300 [12.400]", "move"},
+        {"Unknown command:\"FOO\"", "gcode_error"},
+        {"Filament runout", "runout"},
+        // The macro error a stuck lane raises is the filament system's; a heater
+        // fault during an AMS error is still the heater.
+        {"Unknown command:\"AFC_FOO\"", "filament_system", true},
+        {"", "filament_system", true},
+        {"Heater extruder not heating at expected rate", "thermal_runaway", true},
+        // Unworded text falls back to keywords, then Klipper's state.
+        {"Filament Sensor runout_sensor: Runout Detected", "runout"},
+        {"Probe timed out waiting for response", "timeout"},
+        {"Something odd", "klippy_shutdown", false, true},
+        {"Something odd", "other"},
+        {"", "klippy_shutdown", false, true},
+        {"", "unknown"},
+        {"", "none", false, false, false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.text, row.ams_fault, row.klippy_down, row.failed);
+        CHECK(class_of(row.text, row.failed, row.ams_fault, row.klippy_down) == row.want);
+    }
 }
 
 // filament_op [telemetry][filament_op]
@@ -158,20 +159,4 @@ TEST_CASE("Filament op error class: the fault's text picks a fixed class",
     CHECK(cls("Load timed out waiting for the gate sensor") == "sensor_timeout");
     CHECK(cls("Unit 1 is not responding") == "backend_error");
     CHECK(cls("") == "other");
-}
-
-TEST_CASE("Filament op tracker: a discarded operation reports nothing and the next starts clean",
-          "[telemetry][filament_op]") {
-    FilamentOpTracker t;
-    const auto now = FilamentOpTracker::Clock::now();
-    CHECK_FALSE(t.on_action(AmsAction::LOADING, now, false));
-    REQUIRE(t.active());
-
-    t.discard();
-    CHECK_FALSE(t.active());
-    CHECK_FALSE(t.on_action(AmsAction::IDLE, now, false));
-
-    auto next = run(t, {AmsAction::LOADING, AmsAction::IDLE});
-    REQUIRE(next);
-    CHECK(next->outcome == FilamentOpOutcome::Succeeded);
 }

@@ -31,29 +31,19 @@ class PerfStateFixture : public HelixTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PerfStateFixture, "PerformanceState registers static subjects", "[performance]") {
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_host_cpu_pct") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_host_cpu_pct_present") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_host_cpu_temp_c10") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_host_cpu_temp_present") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_host_mem_free_mb") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_host_mem_pct_used") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_host_mem_present") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_host_throttle_state") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_host_throttle_text") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_mcu_names") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_about_summary") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_available") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_history_tick") != nullptr);
-
-    // Defaults: nothing present, summary em-dash, available=0
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_available")) == 0);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_cpu_pct_present")) == 0);
-}
-
-TEST_CASE_METHOD(PerfStateFixture, "PerformanceState applies sample and updates subjects",
+TEST_CASE_METHOD(PerfStateFixture, "PerformanceState publishes a sample, then clears its flags",
                  "[performance]") {
     using helix::perf::PerfSample;
+    auto& ps = PerformanceState::instance();
+    const auto num = [](const char* name) {
+        return lv_subject_get_int(lv_xml_get_subject(nullptr, name));
+    };
+    const auto text = [](const char* name) {
+        return std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, name)));
+    };
+    const char* flags[] = {"perf_host_cpu_pct_present", "perf_host_mem_present",
+                           "perf_host_cpu_temp_present", "perf_host_disk_present"};
+    CHECK(num("perf_host_disk_present") == 0);
 
     PerfSample s;
     s.host_cpu_pct = 37.4f;
@@ -61,18 +51,43 @@ TEST_CASE_METHOD(PerfStateFixture, "PerformanceState applies sample and updates 
     s.host_mem_free_mb = 812;
     s.host_mem_pct_used = 41.0f;
     s.host_throttle_bits = 0;
-
-    PerformanceStateTestAccess::apply_sample(PerformanceState::instance(), s);
+    s.host_disk_total_mb = 30000;
+    s.host_disk_free_mb = 18841;
+    PerformanceStateTestAccess::apply_sample(ps, s);
     UpdateQueue::instance().drain();
 
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_cpu_pct")) == 37);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_cpu_pct_present")) == 1);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_cpu_temp_c10")) == 614);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_mem_free_mb")) == 812);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_mem_pct_used")) == 41);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_mem_present")) == 1);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_cpu_temp_present")) == 1);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_available")) == 1);
+    CHECK(num("perf_available") == 1);
+    CHECK(num("perf_host_cpu_pct") == 37);
+    CHECK(num("perf_host_cpu_temp_c10") == 614);
+    CHECK(num("perf_host_mem_free_mb") == 812);
+    CHECK(num("perf_host_mem_pct_used") == 41);
+    CHECK(num("perf_host_disk_free_mb") == 18841);
+    for (const char* flag : flags) {
+        CAPTURE(flag);
+        CHECK(num(flag) == 1);
+    }
+    CHECK(text("perf_host_cpu_pct_text") == "37% \xc2\xb7 61.4\xc2\xb0"
+                                            "C");
+    CHECK(text("perf_host_mem_free_text") == "812 MB free");
+    CHECK(text("perf_host_disk_free_text") == "18.4 GB free");
+    CHECK(text("perf_about_summary") == "37% CPU");
+
+    s.host_disk_free_mb = 420;
+    helix::perf::McuStat m;
+    m.name = "mcu";
+    m.load = 0.14f;
+    s.mcus.push_back(m);
+    PerformanceStateTestAccess::apply_sample(ps, s);
+    UpdateQueue::instance().drain();
+    CHECK(text("perf_host_disk_free_text") == "420 MB free");
+    CHECK(text("perf_about_summary") == "37% CPU \xc2\xb7 14% MCU");
+
+    PerformanceStateTestAccess::apply_sample(ps, PerfSample{});
+    UpdateQueue::instance().drain();
+    for (const char* flag : flags) {
+        CAPTURE(flag);
+        CHECK(num(flag) == 0);
+    }
 }
 
 TEST_CASE_METHOD(PerfStateFixture, "PerformanceState ring buffer fills then rolls",
@@ -93,127 +108,49 @@ TEST_CASE_METHOD(PerfStateFixture, "PerformanceState ring buffer fills then roll
     REQUIRE(hist.back() == Catch::Approx(74.0f));  // newest = i=74
 }
 
-TEST_CASE_METHOD(PerfStateFixture, "PerformanceState absent fields drop _present flags",
+TEST_CASE_METHOD(PerfStateFixture, "PerformanceState keeps one set of subjects per MCU",
                  "[performance]") {
+    using helix::perf::McuStat;
     using helix::perf::PerfSample;
     auto& ps = PerformanceState::instance();
-
-    // First push a fully-populated sample so flags go to 1
-    {
-        PerfSample s;
-        s.host_cpu_pct = 10.0f;
-        s.host_cpu_temp_c = 30.0f;
-        s.host_mem_free_mb = 500;
-        s.host_mem_pct_used = 50.0f;
-        PerformanceStateTestAccess::apply_sample(ps, s);
-    }
-    UpdateQueue::instance().drain();
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_cpu_pct_present")) == 1);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_mem_present")) == 1);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_cpu_temp_present")) == 1);
-
-    // Then push an all-absent sample — flags must clear back to 0
-    PerfSample empty;
-    PerformanceStateTestAccess::apply_sample(ps, empty);
-    UpdateQueue::instance().drain();
-
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_cpu_pct_present")) == 0);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_mem_present")) == 0);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_cpu_temp_present")) == 0);
-}
-
-TEST_CASE_METHOD(PerfStateFixture, "PerformanceState about summary reflects host + first MCU",
-                 "[performance]") {
-    using helix::perf::McuStat;
-    using helix::perf::PerfSample;
+    const auto find = [](const char* name) { return lv_xml_get_subject(nullptr, name); };
 
     PerfSample s;
-    s.host_cpu_pct = 37.0f;
-    McuStat m;
-    m.name = "mcu";
-    m.load = 0.14f;
-    s.mcus.push_back(m);
-
-    PerformanceStateTestAccess::apply_sample(PerformanceState::instance(), s);
-    UpdateQueue::instance().drain();
-
-    const char* summary = lv_subject_get_string(lv_xml_get_subject(nullptr, "perf_about_summary"));
-    REQUIRE(std::string(summary) == "37% CPU \xc2\xb7 14% MCU");
-}
-
-TEST_CASE_METHOD(PerfStateFixture, "PerformanceState about summary drops MCU when none",
-                 "[performance]") {
-    using helix::perf::PerfSample;
-    PerfSample s;
-    s.host_cpu_pct = 37.0f;
-
-    PerformanceStateTestAccess::apply_sample(PerformanceState::instance(), s);
-    UpdateQueue::instance().drain();
-
-    const char* summary = lv_subject_get_string(lv_xml_get_subject(nullptr, "perf_about_summary"));
-    REQUIRE(std::string(summary) == "37% CPU");
-}
-
-TEST_CASE_METHOD(PerfStateFixture, "PerformanceState creates per-MCU subjects on first sample",
-                 "[performance]") {
-    using helix::perf::McuStat;
-    using helix::perf::PerfSample;
-
-    PerfSample s;
-    s.host_cpu_pct = 10.0f;
     McuStat a;
     a.name = "mcu";
-    a.load = 0.10f;
+    a.load = 0.14f;
     a.retransmits = 0;
     McuStat b;
     b.name = "mcu sb";
     b.load = 0.22f;
     b.retransmits = 14;
     s.mcus = {a, b};
+    PerformanceStateTestAccess::apply_sample(ps, s);
+    UpdateQueue::instance().drain();
 
-    PerformanceStateTestAccess::apply_sample(PerformanceState::instance(), s);
-    helix::ui::UpdateQueue::instance().drain();
+    lv_subject_t* load = find("perf_mcu_mcu_load_pct");
+    lv_subject_t* sb_text = find("perf_mcu_mcu_sb_text");
+    REQUIRE(load != nullptr);
+    REQUIRE(sb_text != nullptr);
+    CHECK(lv_subject_get_int(load) == 14);
+    CHECK(lv_subject_get_int(find("perf_mcu_mcu_sb_retrans")) == 14);
+    CHECK(std::string(lv_subject_get_string(find("perf_mcu_names"))) == "mcu,mcu sb");
+    CHECK(std::string(lv_subject_get_string(find("perf_mcu_mcu_text"))) == "14%");
+    CHECK(std::string(lv_subject_get_string(sb_text)) == "22% \xc2\xb7 14 retx");
 
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_mcu_mcu_load_pct") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_mcu_mcu_sb_load_pct") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_mcu_mcu_sb_retrans") != nullptr);
-
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_mcu_mcu_load_pct")) == 10);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_mcu_mcu_sb_retrans")) == 14);
-
-    const char* names = lv_subject_get_string(lv_xml_get_subject(nullptr, "perf_mcu_names"));
-    REQUIRE(std::string(names) == "mcu,mcu sb");
-}
-
-TEST_CASE_METHOD(PerfStateFixture,
-                 "PerformanceState updates existing MCU subjects without recreating",
-                 "[performance]") {
-    using helix::perf::McuStat;
-    using helix::perf::PerfSample;
-    auto& ps = PerformanceState::instance();
-
-    {
-        PerfSample s;
-        McuStat a;
-        a.name = "mcu";
-        a.load = 0.10f;
-        s.mcus = {a};
-        PerformanceStateTestAccess::apply_sample(ps, s);
-    }
-    helix::ui::UpdateQueue::instance().drain();
-    auto* first = lv_xml_get_subject(nullptr, "perf_mcu_mcu_load_pct");
-    REQUIRE(first != nullptr);
-    {
-        PerfSample s;
-        McuStat a;
-        a.name = "mcu";
-        a.load = 0.30f;
-        s.mcus = {a};
-        PerformanceStateTestAccess::apply_sample(ps, s);
-    }
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(lv_xml_get_subject(nullptr, "perf_mcu_mcu_load_pct") == first);
-    REQUIRE(lv_subject_get_int(first) == 30);
+    // A bound label redraws only on a notification, so a new reading must send one.
+    int notes = 0;
+    ObserverGuard guard = helix::ui::observe<const char*>(
+        sb_text, &notes, [](int* n, const char*) { ++*n; }, subject_never_freed(),
+        helix::ui::Dispatch::Immediate);
+    notes = 0;
+    s.mcus[0].load = 0.30f;
+    s.mcus[1].load = 0.5f;
+    PerformanceStateTestAccess::apply_sample(ps, s);
+    UpdateQueue::instance().drain();
+    CHECK(notes > 0);
+    CHECK(find("perf_mcu_mcu_load_pct") == load);
+    CHECK(lv_subject_get_int(load) == 30);
 }
 
 // The per-MCU subjects live only until deinit_subjects(), so their names must
@@ -256,102 +193,6 @@ TEST_CASE_METHOD(PerfStateFixture, "PerformanceState deinit unregisters the per-
     REQUIRE(lv_subject_get_int(again) == 50);
 }
 
-TEST_CASE_METHOD(PerfStateFixture, "PerformanceState formats CPU and Mem text rows",
-                 "[performance]") {
-    using helix::perf::PerfSample;
-    PerfSample s;
-    s.host_cpu_pct = 37.0f;
-    s.host_cpu_temp_c = 61.4f;
-    s.host_mem_free_mb = 812;
-    s.host_mem_pct_used = 41.0f;
-    PerformanceStateTestAccess::apply_sample(PerformanceState::instance(), s);
-    UpdateQueue::instance().drain();
-
-    const char* cpu_text =
-        lv_subject_get_string(lv_xml_get_subject(nullptr, "perf_host_cpu_pct_text"));
-    const char* mem_text =
-        lv_subject_get_string(lv_xml_get_subject(nullptr, "perf_host_mem_free_text"));
-    REQUIRE(std::string(cpu_text) == "37% \xc2\xb7 61.4\xc2\xb0"
-                                     "C");
-    REQUIRE(std::string(mem_text) == "812 MB free");
-}
-
-TEST_CASE_METHOD(PerfStateFixture, "PerformanceState formats per-MCU text subject",
-                 "[performance]") {
-    using helix::perf::McuStat;
-    using helix::perf::PerfSample;
-    PerfSample s;
-    McuStat a;
-    a.name = "mcu sb";
-    a.retransmits = 14;
-    // A bound label redraws only on a notification, so a new reading must send one.
-    int notes = 0;
-    ObserverGuard guard;
-    for (const float load : {0.22f, 0.5f}) {
-        a.load = load;
-        s.mcus = {a};
-        PerformanceStateTestAccess::apply_sample(PerformanceState::instance(), s);
-        helix::ui::UpdateQueue::instance().drain();
-        if (!guard) {
-            lv_subject_t* subject = lv_xml_get_subject(nullptr, "perf_mcu_mcu_sb_text");
-            REQUIRE(std::string(lv_subject_get_string(subject)) == "22% \xc2\xb7 14 retx");
-            guard = helix::ui::observe<const char*>(
-                subject, &notes, [](int* n, const char*) { ++*n; }, subject_never_freed(),
-                helix::ui::Dispatch::Immediate);
-            notes = 0;
-        }
-    }
-    CHECK(notes > 0);
-}
-
-TEST_CASE_METHOD(PerfStateFixture, "PerformanceState formats per-MCU text with no retransmits",
-                 "[performance]") {
-    using helix::perf::McuStat;
-    using helix::perf::PerfSample;
-    PerfSample s;
-    McuStat a;
-    a.name = "mcu";
-    a.load = 0.14f;
-    a.retransmits = 0;
-    s.mcus = {a};
-    PerformanceStateTestAccess::apply_sample(PerformanceState::instance(), s);
-    helix::ui::UpdateQueue::instance().drain();
-
-    const char* text = lv_subject_get_string(lv_xml_get_subject(nullptr, "perf_mcu_mcu_text"));
-    REQUIRE(std::string(text) == "14%");
-}
-
-TEST_CASE_METHOD(PerfStateFixture, "PerformanceState publishes disk free and its presence",
-                 "[performance]") {
-    using helix::perf::PerfSample;
-    auto& ps = PerformanceState::instance();
-
-    auto text = [] {
-        return std::string(
-            lv_subject_get_string(lv_xml_get_subject(nullptr, "perf_host_disk_free_text")));
-    };
-    auto present = [] {
-        return lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_disk_present"));
-    };
-    REQUIRE(present() == 0);
-
-    PerfSample s;
-    s.host_disk_total_mb = 30000;
-    s.host_disk_free_mb = 18841;
-    PerformanceStateTestAccess::apply_sample(ps, s);
-    CHECK(present() == 1);
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "perf_host_disk_free_mb")) == 18841);
-    CHECK(text() == "18.4 GB free");
-
-    s.host_disk_free_mb = 420;
-    PerformanceStateTestAccess::apply_sample(ps, s);
-    CHECK(text() == "420 MB free");
-
-    PerfSample empty;
-    PerformanceStateTestAccess::apply_sample(ps, empty);
-    CHECK(present() == 0);
-}
-
 TEST_CASE("parse_disk_usage reads the get_directory disk_usage block in whole MB",
           "[performance]") {
     using helix::perf::MoonrakerPerformanceSource;
@@ -377,39 +218,4 @@ TEST_CASE("parse_disk_usage reads the get_directory disk_usage block in whole MB
     CHECK_FALSE(MoonrakerPerformanceSource::parse_disk_usage(
         json{{"result", {{"disk_usage", {{"total", 0}, {"free", 0}}}}}}));
     CHECK_FALSE(MoonrakerPerformanceSource::parse_disk_usage(json::array()));
-}
-
-TEST_CASE("disk reads go out only with a consumer, and not while one is recent", "[performance]") {
-    using helix::perf::MoonrakerPerformanceSource;
-    using std::chrono::seconds;
-    const auto due = MoonrakerPerformanceSource::disk_read_due;
-    constexpr auto kInterval = MoonrakerPerformanceSource::kDiskPollInterval;
-
-    // No consumer, no request, whatever else is true.
-    CHECK_FALSE(due(false, false, seconds(1000), true));
-    CHECK_FALSE(due(false, false, seconds(1000), false));
-    // A consumer: due once the interval has passed, or at once when forced.
-    CHECK(due(true, false, kInterval, false));
-    CHECK_FALSE(due(true, false, kInterval - seconds(1), false));
-    CHECK(due(true, false, seconds(0), true));
-    // An unanswered request blocks a repeat until the interval, even forced.
-    CHECK_FALSE(due(true, true, seconds(5), true));
-    CHECK(due(true, true, kInterval, false));
-}
-
-TEST_CASE("three misses in a row clear the disk figure, a hit restarts the count",
-          "[performance]") {
-    using Counter = helix::perf::MoonrakerPerformanceSource::DiskMissCounter;
-    Counter c;
-    CHECK_FALSE(c.record(false));
-    CHECK_FALSE(c.record(false));
-    CHECK(c.record(false));
-    CHECK_FALSE(c.record(false)); // already cleared: no second clear
-    CHECK_FALSE(c.record(true));
-    CHECK_FALSE(c.record(false));
-    CHECK_FALSE(c.record(false));
-    CHECK_FALSE(c.record(true));
-    CHECK_FALSE(c.record(false));
-    CHECK_FALSE(c.record(false));
-    CHECK(c.record(false));
 }

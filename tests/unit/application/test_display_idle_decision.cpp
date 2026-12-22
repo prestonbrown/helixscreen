@@ -13,7 +13,6 @@
 #include "display_idle_decision.h"
 
 #include <iterator>
-#include <vector>
 
 #include "../../catch_amalgamated.hpp"
 
@@ -23,25 +22,46 @@ using helix::IdleState;
 
 namespace {
 
-struct Row {
-    const char* label;
-    IdleInputs in;
-    IdleAction want;
-};
+// The boolean inputs of one tick.
+constexpr unsigned kDim = 1U << 0;     // can_dim
+constexpr unsigned kSaver = 1U << 1;   // has_screensaver
+constexpr unsigned kRunning = 1U << 2; // saver_running
+constexpr unsigned kInhibit = 1U << 3; // inhibit_entry
+constexpr unsigned kWakeReq = 1U << 4; // wake_requested
+constexpr unsigned kResumed = 1U << 5; // host_resumed
+constexpr unsigned kViewer = 1U << 6;  // remote_viewer
+constexpr unsigned kArrived = 1U << 7; // remote_viewer_arrived
+constexpr unsigned kStarted = 1U << 8; // print_started
+constexpr unsigned kForced = 1U << 9;  // saver_forced
 
-IdleInputs make(IdleState st, uint32_t inactive_ms, int dim_s, int sleep_s) {
+IdleInputs make(IdleState st, uint32_t inactive_ms, int dim_s, int sleep_s, unsigned flags = 0,
+                int preview_ms = -1) {
     IdleInputs in;
     in.state = st;
     in.inactive_ms = inactive_ms;
     in.dim_timeout_sec = dim_s;
     in.sleep_timeout_sec = sleep_s;
+    in.can_dim = (flags & kDim) != 0;
+    in.has_screensaver = (flags & kSaver) != 0;
+    in.saver_running = (flags & kRunning) != 0;
+    in.inhibit_entry = (flags & kInhibit) != 0;
+    in.wake_requested = (flags & kWakeReq) != 0;
+    in.host_resumed = (flags & kResumed) != 0;
+    in.remote_viewer = (flags & kViewer) != 0;
+    in.remote_viewer_arrived = (flags & kArrived) != 0;
+    in.print_started = (flags & kStarted) != 0;
+    in.saver_forced = (flags & kForced) != 0;
+    in.is_preview = preview_ms >= 0;
+    in.preview_elapsed_ms = preview_ms > 0 ? static_cast<uint32_t>(preview_ms) : 0;
     return in;
 }
 
-template <typename F> IdleInputs with(IdleInputs in, F f) {
-    f(in);
-    return in;
-}
+struct Row {
+    const char* label;
+    IdleInputs in;
+    IdleAction want;
+    bool held = false; // sleep_held: only the remote viewer kept it out of sleep
+};
 
 } // namespace
 
@@ -49,318 +69,135 @@ TEST_CASE("decide_idle truth table", "[display][idle_decision]") {
     const auto A = IdleState::Awake;
     const auto D = IdleState::Dimmed;
     const auto S = IdleState::Sleeping;
+    const auto None = IdleAction::None;
+    const auto Dim = IdleAction::Dim;
+    const auto Sleep = IdleAction::Sleep;
+    const auto Wake = IdleAction::Wake;
+    const auto Saver = IdleAction::StartSaver;
 
-    const std::vector<Row> rows = {
-        // --- Awake: timeouts ---
-        {"awake, fresh activity", with(make(A, 0, 60, 120), [](auto& i) { i.can_dim = true; }),
-         IdleAction::None},
-        {"awake, below dim", with(make(A, 59999, 60, 120), [](auto& i) { i.can_dim = true; }),
-         IdleAction::None},
-        {"awake, exactly at dim, backlight",
-         with(make(A, 60000, 60, 120), [](auto& i) { i.can_dim = true; }), IdleAction::Dim},
-        {"awake, past dim, backlight",
-         with(make(A, 90000, 60, 120), [](auto& i) { i.can_dim = true; }), IdleAction::Dim},
-        {"awake, exactly at sleep",
-         with(make(A, 120000, 60, 120), [](auto& i) { i.can_dim = true; }), IdleAction::Sleep},
-        {"awake, one ms below sleep",
-         with(make(A, 119999, 60, 120), [](auto& i) { i.can_dim = true; }), IdleAction::Dim},
-        // --- Awake: dim 0 / sleep 0 ---
-        {"dim 0, past dim, no sleep",
-         with(make(A, 999999, 0, 0), [](auto& i) { i.can_dim = true; }), IdleAction::None},
-        {"dim 0, sleep set, below sleep",
-         with(make(A, 50000, 0, 120), [](auto& i) { i.can_dim = true; }), IdleAction::None},
-        {"dim 0, sleep set, at sleep",
-         with(make(A, 120000, 0, 120), [](auto& i) { i.can_dim = true; }), IdleAction::Sleep},
-        {"sleep 0, dim set, at dim", with(make(A, 60000, 60, 0), [](auto& i) { i.can_dim = true; }),
-         IdleAction::Dim},
-        {"sleep 0, dim set, very late",
-         with(make(A, 4000000, 60, 0), [](auto& i) { i.can_dim = true; }), IdleAction::Dim},
-        // --- Awake: sleep < dim (sleep is checked first) ---
-        {"sleep<dim, at sleep", with(make(A, 30000, 60, 30), [](auto& i) { i.can_dim = true; }),
-         IdleAction::Sleep},
-        {"sleep<dim, below sleep", with(make(A, 29999, 60, 30), [](auto& i) { i.can_dim = true; }),
-         IdleAction::None},
-        {"sleep<dim, past both", with(make(A, 70000, 60, 30), [](auto& i) { i.can_dim = true; }),
-         IdleAction::Sleep},
-        // --- Awake: can_dim / has_screensaver ---
-        {"past dim, neither dim nor saver", make(A, 60000, 60, 0), IdleAction::None},
-        {"past dim, saver only, not running",
-         with(make(A, 60000, 60, 0), [](auto& i) { i.has_screensaver = true; }),
-         IdleAction::StartSaver},
-        {"past dim, saver and backlight, not running",
-         with(make(A, 60000, 60, 0),
-              [](auto& i) {
-                  i.has_screensaver = true;
-                  i.can_dim = true;
-              }),
-         IdleAction::StartSaver},
-        {"past dim, saver already running falls to Dim",
-         with(make(A, 60000, 60, 0),
-              [](auto& i) {
-                  i.has_screensaver = true;
-                  i.can_dim = true;
-                  i.saver_running = true;
-              }),
-         IdleAction::Dim},
-        {"saver only, no sleep timeout, sleep does not preempt",
-         with(make(A, 60000, 60, 0), [](auto& i) { i.has_screensaver = true; }),
-         IdleAction::StartSaver},
-        {"saver only, at sleep",
-         with(make(A, 120000, 60, 120), [](auto& i) { i.has_screensaver = true; }),
-         IdleAction::Sleep},
-        // --- Awake: inhibit ---
-        {"awake, inhibited, past dim",
-         with(make(A, 90000, 60, 0),
-              [](auto& i) {
-                  i.can_dim = true;
-                  i.inhibit_entry = true;
-              }),
-         IdleAction::None},
-        {"awake, inhibited, past sleep",
-         with(make(A, 999999, 60, 120),
-              [](auto& i) {
-                  i.can_dim = true;
-                  i.inhibit_entry = true;
-              }),
-         IdleAction::None},
-        // --- Awake: wake flags are irrelevant ---
-        {"awake, wake_requested ignored",
-         with(make(A, 0, 60, 120), [](auto& i) { i.wake_requested = true; }), IdleAction::None},
-        {"awake, host_resumed ignored",
-         with(make(A, 0, 60, 120), [](auto& i) { i.host_resumed = true; }), IdleAction::None},
-        // --- Dimmed ---
-        {"dimmed, idle, below sleep", make(D, 90000, 60, 120), IdleAction::None},
-        {"dimmed, at sleep", make(D, 120000, 60, 120), IdleAction::Sleep},
-        {"dimmed, sleep 0, very late", make(D, 4000000, 60, 0), IdleAction::None},
-        {"dimmed, activity 499ms", make(D, 499, 60, 120), IdleAction::Wake},
-        {"dimmed, 500ms is no longer activity", make(D, 500, 60, 120), IdleAction::None},
-        {"dimmed, wake_requested",
-         with(make(D, 90000, 60, 120), [](auto& i) { i.wake_requested = true; }), IdleAction::Wake},
-        {"dimmed, inhibited, at sleep",
-         with(make(D, 120000, 60, 120), [](auto& i) { i.inhibit_entry = true; }), IdleAction::None},
-        {"dimmed, inhibited, activity still wakes",
-         with(make(D, 100, 60, 120), [](auto& i) { i.inhibit_entry = true; }), IdleAction::Wake},
-        {"dimmed, host_resumed alone does not wake",
-         with(make(D, 90000, 60, 120), [](auto& i) { i.host_resumed = true; }), IdleAction::None},
-        // --- Dimmed: preview grace ---
-        {"preview, activity at 749ms is ignored",
-         with(make(D, 100, 60, 120),
-              [](auto& i) {
-                  i.is_preview = true;
-                  i.preview_elapsed_ms = 749;
-              }),
-         IdleAction::None},
-        {"preview, activity at 750ms dismisses",
-         with(make(D, 100, 60, 120),
-              [](auto& i) {
-                  i.is_preview = true;
-                  i.preview_elapsed_ms = 750;
-              }),
-         IdleAction::Wake},
-        {"preview, wake_requested wakes inside the grace",
-         with(make(D, 100, 60, 120),
-              [](auto& i) {
-                  i.is_preview = true;
-                  i.preview_elapsed_ms = 10;
-                  i.wake_requested = true;
-              }),
-         IdleAction::Wake},
-        {"non-preview, activity at 10ms wakes",
-         with(make(D, 100, 60, 120), [](auto& i) { i.preview_elapsed_ms = 10; }), IdleAction::Wake},
-        // --- Sleeping ---
-        {"sleeping, idle", make(S, 999999, 60, 120), IdleAction::None},
-        {"sleeping, activity", make(S, 100, 60, 120), IdleAction::Wake},
-        {"sleeping, 500ms is not activity", make(S, 500, 60, 120), IdleAction::None},
-        {"sleeping, wake_requested",
-         with(make(S, 999999, 60, 120), [](auto& i) { i.wake_requested = true; }),
-         IdleAction::Wake},
-        {"sleeping, host_resumed",
-         with(make(S, 999999, 60, 120), [](auto& i) { i.host_resumed = true; }), IdleAction::Wake},
-        {"sleeping, inhibited, wake_requested is honoured",
-         with(make(S, 999999, 60, 120),
-              [](auto& i) {
-                  i.inhibit_entry = true;
-                  i.wake_requested = true;
-              }),
-         IdleAction::Wake},
-        {"sleeping, inhibited, activity is honoured",
-         with(make(S, 10, 60, 120), [](auto& i) { i.inhibit_entry = true; }), IdleAction::Wake},
-        {"sleeping, inhibited, idle stays asleep",
-         with(make(S, 999999, 60, 120), [](auto& i) { i.inhibit_entry = true; }), IdleAction::None},
-        {"sleeping, preview flag ignored",
-         with(make(S, 100, 60, 120),
-              [](auto& i) {
-                  i.is_preview = true;
-                  i.preview_elapsed_ms = 0;
-              }),
-         IdleAction::Wake},
-        // --- A print starting ---
-        {"sleeping, idle, print started",
-         with(make(S, 999999, 60, 120), [](auto& i) { i.print_started = true; }), IdleAction::Wake},
-        {"dimmed, idle, print started",
-         with(make(D, 90000, 60, 120), [](auto& i) { i.print_started = true; }), IdleAction::Wake},
-        {"preview inside its grace, print started",
-         with(make(D, 100, 60, 120),
-              [](auto& i) {
-                  i.is_preview = true;
-                  i.preview_elapsed_ms = 0;
-                  i.print_started = true;
-              }),
-         IdleAction::Wake},
-        // --- HELIX_SCREENSAVER_NOW ---
-        {"awake, saver forced, startup activity",
-         with(make(A, 100, 0, 0), [](auto& i) { i.saver_forced = true; }), IdleAction::None},
-        {"awake, saver forced, past the activity window, no timeouts",
-         with(make(A, 500, 0, 0), [](auto& i) { i.saver_forced = true; }), IdleAction::StartSaver},
+    const Row rows[] = {
+        // Awake: timeouts
+        {"fresh activity", make(A, 0, 60, 120, kDim), None},
+        {"below dim", make(A, 59999, 60, 120, kDim), None},
+        {"at dim", make(A, 60000, 60, 120, kDim), Dim},
+        {"one ms below sleep", make(A, 119999, 60, 120, kDim), Dim},
+        {"at sleep", make(A, 120000, 60, 120, kDim), Sleep},
+        {"dim 0, sleep 0", make(A, 999999, 0, 0, kDim), None},
+        {"dim 0, below sleep", make(A, 50000, 0, 120, kDim), None},
+        {"dim 0, at sleep", make(A, 120000, 0, 120, kDim), Sleep},
+        {"sleep 0, very late", make(A, 4000000, 60, 0, kDim), Dim},
+        {"sleep before dim, at sleep", make(A, 30000, 60, 30, kDim), Sleep},
+        {"sleep before dim, below it", make(A, 29999, 60, 30, kDim), None},
+        // Awake: what there is to dim with
+        {"neither dim nor saver", make(A, 60000, 60, 0), None},
+        {"saver only", make(A, 60000, 60, 0, kSaver), Saver},
+        {"saver beats backlight", make(A, 60000, 60, 0, kSaver | kDim), Saver},
+        {"saver running falls to Dim", make(A, 60000, 60, 0, kSaver | kDim | kRunning), Dim},
+        {"saver only, at sleep", make(A, 120000, 60, 120, kSaver), Sleep},
+        // Awake: inhibit, and wake flags that mean nothing
+        {"inhibited past dim", make(A, 90000, 60, 0, kDim | kInhibit), None},
+        {"inhibited past sleep", make(A, 999999, 60, 120, kDim | kInhibit), None},
+        {"awake ignores a wake request", make(A, 0, 60, 120, kWakeReq), None},
+        {"awake ignores a host resume", make(A, 0, 60, 120, kResumed), None},
+        // Dimmed
+        {"dimmed at sleep", make(D, 120000, 60, 120), Sleep},
+        {"dimmed, sleep 0", make(D, 4000000, 60, 0), None},
+        {"dimmed, activity at 499ms", make(D, 499, 60, 120), Wake},
+        {"dimmed, 500ms is no activity", make(D, 500, 60, 120), None},
+        {"dimmed, wake requested", make(D, 90000, 60, 120, kWakeReq), Wake},
+        {"dimmed, inhibited at sleep", make(D, 120000, 60, 120, kInhibit), None},
+        {"dimmed, inhibited, activity wakes", make(D, 100, 60, 120, kInhibit), Wake},
+        {"dimmed, host resume does not wake", make(D, 90000, 60, 120, kResumed), None},
+        {"dimmed, print started", make(D, 90000, 60, 120, kStarted), Wake},
+        // Dimmed by a settings preview
+        {"preview ignores activity at 749ms", make(D, 100, 60, 120, 0, 749), None},
+        {"preview dismisses at 750ms", make(D, 100, 60, 120, 0, 750), Wake},
+        {"wake request inside the grace", make(D, 100, 60, 120, kWakeReq, 10), Wake},
+        {"print start inside the grace", make(D, 100, 60, 120, kStarted, 0), Wake},
+        // Sleeping
+        {"sleeping, idle", make(S, 999999, 60, 120), None},
+        {"sleeping, activity", make(S, 100, 60, 120), Wake},
+        {"sleeping, 500ms is no activity", make(S, 500, 60, 120), None},
+        {"sleeping, wake requested", make(S, 999999, 60, 120, kWakeReq), Wake},
+        {"sleeping, host resumed", make(S, 999999, 60, 120, kResumed), Wake},
+        {"sleeping, print started", make(S, 999999, 60, 120, kStarted), Wake},
+        {"sleeping, inhibited, wake requested", make(S, 999999, 60, 120, kInhibit | kWakeReq),
+         Wake},
+        {"sleeping, inhibited, activity", make(S, 10, 60, 120, kInhibit), Wake},
+        {"sleeping, inhibited, idle", make(S, 999999, 60, 120, kInhibit), None},
+        {"sleeping ignores the preview grace", make(S, 100, 60, 120, 0, 0), Wake},
+        // HELIX_SCREENSAVER_NOW
+        {"forced saver waits out startup activity", make(A, 100, 0, 0, kForced), None},
+        {"forced saver, no timeouts", make(A, 500, 0, 0, kForced), Saver},
         // The controller restarts the idle clock on every tick that inhibits sleep entry.
-        {"awake, saver forced while sleep entry is inhibited",
-         with(make(A, 0, 60, 120),
-              [](auto& i) {
-                  i.saver_forced = true;
-                  i.inhibit_entry = true;
-              }),
-         IdleAction::None},
-        {"awake, saver forced, sleep already due",
-         with(make(A, 999999, 60, 120), [](auto& i) { i.saver_forced = true; }),
-         IdleAction::StartSaver},
+        {"forced saver while inhibited", make(A, 0, 60, 120, kForced | kInhibit), None},
+        {"forced saver, sleep already due", make(A, 999999, 60, 120, kForced), Saver},
+        // A remote viewer caps idle at dim
+        {"viewed, before any timeout", make(A, 30000, 60, 120, kViewer | kDim), None},
+        {"viewed, dim stage runs", make(A, 60000, 60, 120, kViewer | kDim), Dim},
+        {"viewed, saver stage runs", make(A, 60000, 60, 120, kViewer | kSaver), Saver},
+        {"viewed, past sleep dims", make(A, 200000, 60, 120, kViewer | kDim), Dim, true},
+        {"viewed, past sleep starts the saver", make(A, 200000, 60, 120, kViewer | kSaver), Saver,
+         true},
+        {"viewed, dim 0 dims at the sleep timeout", make(A, 120000, 0, 120, kViewer | kDim), Dim,
+         true},
+        {"viewed, dim 0 starts the saver then", make(A, 120000, 0, 120, kViewer | kSaver), Saver,
+         true},
+        {"viewed, sleep before dim dims", make(A, 60000, 120, 60, kViewer | kDim), Dim, true},
+        {"unviewed, the same tick sleeps", make(A, 60000, 120, 60, kDim), Sleep},
+        {"viewed, nothing to dim with", make(A, 200000, 60, 120, kViewer), None, true},
+        {"viewed, dimmed past sleep", make(D, 200000, 60, 120, kViewer | kDim), None, true},
+        {"viewed, dimmed, sleep not due", make(D, 61000, 60, 120, kViewer), None},
+        {"viewed, inhibited holds nothing back",
+         make(D, 200000, 60, 120, kViewer | kDim | kInhibit), None},
+        {"the viewer leaving lets it sleep", make(D, 600000, 60, 120, kDim), Sleep},
+        {"viewed, activity wakes", make(D, 10, 60, 120, kViewer), Wake},
+        {"viewed, a viewer that stays does not wake", make(S, 999999, 60, 120, kViewer), None},
+        {"a viewer arriving wakes", make(S, 999999, 60, 120, kViewer | kArrived), Wake},
+        {"arriving wakes while inhibited", make(S, 999999, 60, 120, kViewer | kArrived | kInhibit),
+         Wake},
+        {"arriving does nothing to a dimmed display",
+         make(D, 90000, 60, 120, kViewer | kArrived | kDim), None},
+        {"arriving does nothing to an awake display",
+         make(A, 1000, 60, 120, kViewer | kArrived | kDim), None},
     };
 
-    REQUIRE(rows.size() >= 40);
     for (const auto& r : rows) {
         INFO(r.label);
-        CHECK(helix::decide_idle(r.in).action == r.want);
+        const auto decision = helix::decide_idle(r.in);
+        CHECK(decision.action == r.want);
+        CHECK(decision.sleep_held == r.held);
     }
 }
 
-TEST_CASE("decide_idle: a remote viewer caps idle at dim", "[display][idle_decision]") {
-    const auto A = IdleState::Awake;
-    const auto D = IdleState::Dimmed;
-    auto viewed = [](IdleInputs in) {
-        in.remote_viewer = true;
-        return in;
-    };
-
-    SECTION("no timeout combination sleeps while viewed") {
-        const int timeouts[] = {0, 1, 30, 60, 120, 600};
-        const uint32_t inactive[] = {0, 499, 1000, 30000, 60000, 120000, 600000, 3600000};
-        int sleep_due_rows = 0;
-        helix::test::SampleChecks samples;
-        for (IdleState st : {A, D}) {
-            for (int dim_s : timeouts) {
-                for (int sleep_s : timeouts) {
-                    for (uint32_t ms : inactive) {
-                        for (int caps = 0; caps < 4; ++caps) {
-                            IdleInputs in = make(st, ms, dim_s, sleep_s);
-                            in.can_dim = (caps & 1) != 0;
-                            in.has_screensaver = (caps & 2) != 0;
-                            in.saver_running = st == D && in.has_screensaver;
-                            if (helix::decide_idle(in).action == IdleAction::Sleep) {
-                                ++sleep_due_rows;
-                            }
-                            const auto d = helix::decide_idle(viewed(in));
-                            INFO("state " << static_cast<int>(st) << " dim " << dim_s << " sleep "
-                                          << sleep_s << " inactive " << ms << " caps " << caps);
-                            SAMPLE_CHECK(samples, d.action != IdleAction::Sleep, caps);
+TEST_CASE("decide_idle: a watched screen never sleeps", "[display][idle_decision]") {
+    const int timeouts[] = {0, 1, 30, 60, 120, 600};
+    const uint32_t inactive[] = {0, 499, 1000, 30000, 60000, 120000, 600000, 3600000};
+    int sleep_due_rows = 0;
+    helix::test::SampleChecks samples;
+    for (IdleState st : {IdleState::Awake, IdleState::Dimmed}) {
+        for (int dim_s : timeouts) {
+            for (int sleep_s : timeouts) {
+                for (uint32_t ms : inactive) {
+                    for (unsigned caps = 0; caps < 4; ++caps) {
+                        IdleInputs in = make(st, ms, dim_s, sleep_s, caps); // kDim, kSaver
+                        in.saver_running = st == IdleState::Dimmed && in.has_screensaver;
+                        if (helix::decide_idle(in).action == IdleAction::Sleep) {
+                            ++sleep_due_rows;
                         }
+                        in.remote_viewer = true;
+                        const auto d = helix::decide_idle(in);
+                        INFO("state " << static_cast<int>(st) << " dim " << dim_s << " sleep "
+                                      << sleep_s << " inactive " << ms << " caps " << caps);
+                        SAMPLE_CHECK(samples, d.action != IdleAction::Sleep, caps);
                     }
                 }
             }
         }
-        samples.done(2 * std::size(timeouts) * std::size(timeouts) * std::size(inactive) * 4);
-        // The sweep has to include ticks that sleep unviewed, or it proves nothing.
-        REQUIRE(sleep_due_rows > 100);
     }
-
-    SECTION("viewed, the dim stage still runs") {
-        auto backlight = [](IdleInputs in) {
-            in.can_dim = true;
-            return in;
-        };
-        auto saver = [](IdleInputs in) {
-            in.has_screensaver = true;
-            return in;
-        };
-        CHECK(helix::decide_idle(viewed(backlight(make(A, 60000, 60, 120)))).action ==
-              IdleAction::Dim);
-        CHECK(helix::decide_idle(viewed(saver(make(A, 60000, 60, 120)))).action ==
-              IdleAction::StartSaver);
-        // Past the sleep timeout and never dimmed: the capped sleep dims instead.
-        CHECK(helix::decide_idle(viewed(backlight(make(A, 200000, 60, 120)))).action ==
-              IdleAction::Dim);
-        CHECK(helix::decide_idle(viewed(saver(make(A, 200000, 60, 120)))).action ==
-              IdleAction::StartSaver);
-        // Sleep set, dim "never": dimming at the sleep timeout is the most it may do.
-        CHECK(helix::decide_idle(viewed(backlight(make(A, 120000, 0, 120)))).action ==
-              IdleAction::Dim);
-        CHECK(helix::decide_idle(viewed(saver(make(A, 120000, 0, 120)))).action ==
-              IdleAction::StartSaver);
-        // Sleep before dim: the sleep timeout is when it dims.
-        CHECK(helix::decide_idle(viewed(backlight(make(A, 60000, 120, 60)))).action ==
-              IdleAction::Dim);
-        // Nothing to dim with: it stays as it is.
-        CHECK(helix::decide_idle(viewed(make(A, 200000, 60, 120))).action == IdleAction::None);
-        // Before any timeout nothing happens.
-        CHECK(helix::decide_idle(viewed(backlight(make(A, 30000, 60, 120)))).action ==
-              IdleAction::None);
-        // An unviewed sleep-before-dim still sleeps.
-        CHECK(helix::decide_idle(backlight(make(A, 60000, 120, 60))).action == IdleAction::Sleep);
-    }
-
-    SECTION("the decision says when the viewer held a sleep back") {
-        IdleInputs dimmed = make(D, 200000, 60, 120);
-        dimmed.can_dim = true;
-        CHECK(helix::decide_idle(viewed(dimmed)).action == IdleAction::None);
-        CHECK(helix::decide_idle(viewed(dimmed)).sleep_held);
-        CHECK_FALSE(helix::decide_idle(dimmed).sleep_held);
-        // Not yet due: nothing is being held.
-        CHECK_FALSE(helix::decide_idle(viewed(make(D, 61000, 60, 120))).sleep_held);
-        // A refused entry is not the viewer's doing.
-        IdleInputs inhibited = viewed(dimmed);
-        inhibited.inhibit_entry = true;
-        CHECK_FALSE(helix::decide_idle(inhibited).sleep_held);
-        IdleInputs awake = viewed(make(A, 200000, 60, 120));
-        awake.can_dim = true;
-        CHECK(helix::decide_idle(awake).sleep_held);
-    }
-
-    SECTION("the viewer leaving lets the overdue sleep happen on the next tick") {
-        IdleInputs in = viewed(make(D, 600000, 60, 120));
-        in.can_dim = true;
-        REQUIRE(helix::decide_idle(in).action == IdleAction::None);
-        in.remote_viewer = false;
-        CHECK(helix::decide_idle(in).action == IdleAction::Sleep);
-    }
-
-    SECTION("a viewer arriving wakes a sleeping display, once") {
-        IdleInputs asleep = viewed(make(IdleState::Sleeping, 999999, 60, 120));
-        asleep.remote_viewer_arrived = true;
-        CHECK(helix::decide_idle(asleep).action == IdleAction::Wake);
-        // Waking is never refused, even while entry is inhibited.
-        asleep.inhibit_entry = true;
-        CHECK(helix::decide_idle(asleep).action == IdleAction::Wake);
-        // A viewer that stays does not keep waking it.
-        asleep.inhibit_entry = false;
-        asleep.remote_viewer_arrived = false;
-        CHECK(helix::decide_idle(asleep).action == IdleAction::None);
-        // Arrival changes nothing on a display that is not asleep.
-        IdleInputs dimmed = viewed(make(D, 90000, 60, 120));
-        dimmed.can_dim = true;
-        dimmed.remote_viewer_arrived = true;
-        CHECK(helix::decide_idle(dimmed).action == IdleAction::None);
-        IdleInputs awake = viewed(make(A, 1000, 60, 120));
-        awake.can_dim = true;
-        awake.remote_viewer_arrived = true;
-        CHECK(helix::decide_idle(awake).action == IdleAction::None);
-    }
-
-    SECTION("viewed, wakes are unchanged") {
-        IdleInputs dimmed = viewed(make(D, 10, 60, 120));
-        CHECK(helix::decide_idle(dimmed).action == IdleAction::Wake);
-        IdleInputs asleep = viewed(make(IdleState::Sleeping, 999999, 60, 120));
-        CHECK(helix::decide_idle(asleep).action == IdleAction::None);
-        asleep.wake_requested = true;
-        CHECK(helix::decide_idle(asleep).action == IdleAction::Wake);
-    }
+    samples.done(2 * std::size(timeouts) * std::size(timeouts) * std::size(inactive) * 4);
+    // The sweep has to include ticks that sleep unviewed, or it proves nothing.
+    REQUIRE(sleep_due_rows > 100);
 }
 
 TEST_CASE("wake_should_auto_lock truth table", "[display][idle_decision]") {
