@@ -191,6 +191,17 @@ TEST_CASE_METHOD(RetargetFixture, "Connect: every connection tracks why its prin
     CHECK(gcode_taps(helix::PrintStopReasonTracker::kHandlerName) == 1);
 }
 
+TEST_CASE_METHOD(RetargetFixture,
+                 "Retarget: the next printer's hardware is undiscovered until its own pass",
+                 "[multi-printer][retarget]") {
+    auto& caps = get_printer_state().capabilities_state();
+    REQUIRE(helix::connect_active_printer());
+    caps.set_hardware_discovered(true);
+
+    REQUIRE(helix::retarget_printer_connection());
+    CHECK(lv_subject_get_int(caps.subject(helix::Capability::HardwareDiscovered)) == 0);
+}
+
 TEST_CASE_METHOD(RetargetFixture, "Connect: a transport that cannot start gets no collector",
                  "[multi-printer][retarget]") {
     client_->connect_result = -1;
