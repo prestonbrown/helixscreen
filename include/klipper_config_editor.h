@@ -70,6 +70,13 @@ struct ConfigEdit {
     std::string value; // ignored for REMOVE_KEY
 };
 
+/// A whole-file change computed from what @c before read, applied only while it still does.
+struct FileRewrite {
+    std::string path; ///< relative to the config root
+    std::string before;
+    std::string after;
+};
+
 /// True when every edit is an ADD_KEY, i.e. the whole list reads "make sure this
 /// key says X" and carries no assumption that the section already exists. An
 /// empty list is false — it asserts nothing about any section.
@@ -269,6 +276,15 @@ class KlipperConfigEditor {
     resolve_includes(const std::map<std::string, std::string>& files, const std::string& root_file,
                      int max_depth = 5) const;
 
+    /// Insert @p line into the multi-line value of @p section @p key, ahead of the file line
+    /// @p before_line (0-indexed). That is any line of the value after the key's own, or one
+    /// past its last to append. The new line takes the value's indentation and line ending;
+    /// every other byte stays. nullopt for a missing key or a position outside the value.
+    static std::optional<std::string> insert_value_line(const std::string& content,
+                                                        const std::string& section,
+                                                        const std::string& key, int before_line,
+                                                        const std::string& line);
+
     /// Append a new, empty [section] header to a file's content.
     /// Inserted before the `#*# <--- SAVE_CONFIG` block when one is present,
     /// since everything from that line down belongs to Klipper.
@@ -383,6 +399,14 @@ class KlipperConfigEditor {
                          ErrorCallback on_error, int restart_timeout_ms = kSafeEditRestartTimeoutMs,
                          std::vector<ExpectedSetting> expected = {},
                          RestartKind restart = RestartKind::Klipper);
+
+    /// Write whole files worked out elsewhere (and shown to the user), then RESTART, with
+    /// safe_multi_edit()'s backups, refusals and revert. Refused, with nothing written, when
+    /// a file no longer reads as its @c before. File API only. Main thread.
+    void safe_write_files(IMoonrakerAPI& api, std::vector<FileRewrite> files,
+                          SuccessCallback on_success, ErrorCallback on_error,
+                          int restart_timeout_ms = kSafeEditRestartTimeoutMs,
+                          std::vector<ExpectedSetting> expected = {});
 
   private:
     /// How a restart that Klipper does not survive is undone, and what a

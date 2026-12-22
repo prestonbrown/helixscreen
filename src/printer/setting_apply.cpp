@@ -222,15 +222,18 @@ void SettingApplier::run_restart(IMoonrakerAPI& api, std::shared_ptr<const Setti
                                    Route::Restart, error));
         });
     };
-    editor_.safe_multi_edit(
-        api, shared->section, shared->edits,
-        [this, token, done]() {
-            token.defer("SettingApplier::restarted", [this, done]() {
-                finish(done, result_of(Outcome::Applied, Route::Restart));
-            });
-        },
-        on_error, restart_timeout_ms_, expected_after_restart(*shared),
-        system::RestartKind::Klipper);
+    auto restarted = [this, token, done]() {
+        token.defer("SettingApplier::restarted",
+                    [this, done]() { finish(done, result_of(Outcome::Applied, Route::Restart)); });
+    };
+    if (!shared->files.empty()) {
+        editor_.safe_write_files(api, shared->files, restarted, on_error, restart_timeout_ms_,
+                                 expected_after_restart(*shared));
+        return;
+    }
+    editor_.safe_multi_edit(api, shared->section, shared->edits, restarted, on_error,
+                            restart_timeout_ms_, expected_after_restart(*shared),
+                            system::RestartKind::Klipper);
 }
 
 void SettingApplier::save_then_apply(IMoonrakerAPI& api,

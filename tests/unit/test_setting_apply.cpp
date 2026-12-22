@@ -1178,3 +1178,23 @@ TEST_CASE_METHOD(LVGLTestFixture, "a printer switch that destroys the applier se
     CHECK(bench.seen.results.empty());
     CHECK(bench.client.scripts().empty());
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "whole files are written only while they read as planned",
+                 "[settings_apply][calibration][skew_save]") {
+    Bench bench;
+    const std::string planned = kConfig + "[skew_correction]\n";
+    SettingChange change;
+    change.section = "skew_correction";
+    const bool stale = GENERATE(false, true);
+    CAPTURE(stale);
+    change.files = {{"printer.cfg", stale ? "[printer]\n" : kConfig, planned}};
+    bench.client.settings_reply = {{"skew_correction", nlohmann::json::object()}};
+    SettingApplier applier;
+    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
+    REQUIRE(applier.apply(bench.api, change, bench.recorder()));
+    REQUIRE(wait_for_result(*this, bench));
+
+    CHECK(bench.seen.results[0].outcome == (stale ? Outcome::Failed : Outcome::Applied));
+    CHECK(bench.config_now() == (stale ? kConfig : planned));
+    CHECK(bench.client.count("printer.restart") == (stale ? 0u : 1u));
+}
