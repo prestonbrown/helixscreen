@@ -979,6 +979,8 @@ void AmsEditOverlay::init_subjects() {
         // The lane's Assigned Tool and Endless Spool rows (load_lane_settings).
         UI_MANAGED_SUBJECT_INT(lane_visible_subject_, 0, "ams_edit_lane_visible", subjects_);
         UI_MANAGED_SUBJECT_INT(runout_stated_subject_, 0, "ams_edit_runout_stated", subjects_);
+        UI_MANAGED_SUBJECT_INT(runout_card_switch_subject_, 0, "ams_edit_runout_card_switch",
+                               subjects_);
         UI_MANAGED_SUBJECT_INT(lane_tap_subject_, 0, "ams_edit_lane_tap", subjects_);
         UI_MANAGED_SUBJECT_INT(pa_row_visible_subject_, 0, "ams_edit_pa_row_visible", subjects_);
         UI_MANAGED_SUBJECT_INT(pa_set_subject_, 0, "ams_edit_pa_set", subjects_);
@@ -1471,14 +1473,14 @@ void AmsEditOverlay::update_lane_line() {
         refill_switchable = caps.switchable && !runout.empty();
     }
     lv_subject_set_int(&runout_stated_subject_, !backup_editable && !runout.empty() ? 1 : 0);
-    spool_assign::LaneTap tap =
-        spool_assign::lane_tap(tool_editable || backup_editable, refill_switchable);
-    // The lane's own pressure advance lives on the lane page; a row with nothing else to
-    // open still opens it, but never in place of the unit's Endless Spool switch.
-    if (tap == spool_assign::LaneTap::None && lv_subject_get_int(&pa_row_visible_subject_) == 1) {
-        tap = spool_assign::LaneTap::LanePage;
-    }
+    // The lane's own pressure advance lives on the lane page, so a lane that keeps a K opens
+    // it; the unit's Endless Spool switch is then one tap further, on that page's runout card.
+    const bool lane_page_edits =
+        tool_editable || backup_editable || lv_subject_get_int(&pa_row_visible_subject_) == 1;
+    const spool_assign::LaneTap tap = spool_assign::lane_tap(lane_page_edits, refill_switchable);
     lv_subject_set_int(&lane_tap_subject_, static_cast<int>(tap));
+    lv_subject_set_int(&runout_card_switch_subject_,
+                       tap == spool_assign::LaneTap::LanePage && refill_switchable ? 1 : 0);
     // A row that opens the unit's Endless Spool switch is named for it; every other
     // row, whether it opens the lane's page or nothing, is the lane's settings.
     const std::string title =
@@ -1514,6 +1516,12 @@ void AmsEditOverlay::handle_lane_row() {
         break;
     case spool_assign::LaneTap::None:
         break;
+    }
+}
+
+void AmsEditOverlay::handle_runout_card() {
+    if (lv_subject_get_int(&runout_card_switch_subject_) == 1) {
+        get_ams_device_operations_overlay().show(lv_screen_active());
     }
 }
 
@@ -4820,6 +4828,8 @@ void AmsEditOverlay::register_callbacks() {
         {"ams_edit_panel_confirm_cb",
          [](lv_event_t*) { get_ams_edit_overlay().confirm_brand_panel(); }},
         {"ams_edit_open_lane_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_lane_row(); }},
+        {"ams_edit_runout_card_cb",
+         [](lv_event_t*) { get_ams_edit_overlay().handle_runout_card(); }},
         {"ams_edit_open_details_cb",
          [](lv_event_t*) { get_ams_edit_overlay().set_page(kPageDetails); }},
         {"ams_edit_link_spoolman_cb",

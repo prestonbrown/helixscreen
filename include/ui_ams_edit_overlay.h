@@ -554,6 +554,8 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject lane_visible_subject_{};  ///< 1 = the slot is a backend lane
     /// 1 = the lane row states what a runout does though nothing is editable.
     helix::Subject runout_stated_subject_{};
+    /// 1 when the lane page's runout card opens the unit's Endless Spool switch.
+    helix::Subject runout_card_switch_subject_{};
     helix::Subject lane_tap_subject_{};       ///< spool_assign::LaneTap: what the lane row opens
     helix::Subject pa_row_visible_subject_{}; ///< 1 = the Pressure advance row shows
     helix::Subject pa_set_subject_{};         ///< 1 = the lane has a K of its own to clear
@@ -606,6 +608,9 @@ class AmsEditOverlay : public OverlayBase {
     void update_lane_line();
     /// The summary's lane row tapped: what ams_edit_lane_tap says it opens.
     void handle_lane_row();
+    /// A tap on the lane page's runout card: opens the unit's Endless Spool switch where it has
+    /// one.
+    void handle_runout_card();
     void update_empty_page();
     void update_tag_reset();
     /// What the summary shows as left on the spool, and of what size.

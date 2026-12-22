@@ -875,8 +875,16 @@
                 width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_sm"
                 scrollable="false">
           <style name="nav_row"/>
+          <style name="styles.press_wash" selector="pressed"/>
+          <bind_flag_if_eq subject="ams_edit_runout_card_switch" flag="clickable" ref_value="1"/>
+          <event_cb trigger="clicked" callback="ams_edit_runout_card_cb"/>
           <icon src="infinity" size="sm" variant="primary"/>
           <text_body name="runout_text" flex_grow="1" bind_text="ams_edit_runout_text" long_mode="wrap"/>
+          <!-- Where the unit has an Endless Spool switch, the card opens it. -->
+          <icon name="runout_card_chevron"
+                src="chevron_right" size="sm" variant="muted" clickable="false" event_bubble="true" hidden="true">
+            <bind_flag_if_eq subject="ams_edit_runout_card_switch" flag="hidden" ref_value="0"/>
+          </icon>
         </lv_obj>
         <!-- Why the printer will not switch spools (Off, Unknown, NeedsPlugin). -->
         <lv_obj name="endless_reason"

@@ -1632,17 +1632,25 @@ TEST_CASE_METHOD(PagesFixture, "a firmware-kept runout reads on the summary, rea
         REQUIRE(access.shown("lane_line"));
         CHECK(lane_line() == "Pauses on runout (no matching spool)");
     }
-    SECTION("off, and switchable: pauses, and the row opens the switch") {
+    SECTION(
+        "off, and switchable: pauses; the row opens the lane's K, whose page opens the switch") {
         mock->caps.enabled = EndlessSpoolEnabled::Off;
         mock->caps.switchable = true;
         open(1, describe_lane(*mock, 1, "PLA"));
         REQUIRE(access.shown("lane_line"));
         CHECK(lane_line() == "Pauses on runout (automatic refill off)");
         CHECK(access.shown("lane_line_chevron"));
+        REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_pa_row_visible")) == 1);
         CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_lane_tap")) ==
-              static_cast<int>(helix::spool_assign::LaneTap::RefillToggle));
-        // It opens the unit's Endless Spool switch, so it is named for that, not the lane.
-        CHECK(access.subject_text("ams_edit_lane_title") == lv_tr("Endless Spool"));
+              static_cast<int>(helix::spool_assign::LaneTap::LanePage));
+        CHECK(access.subject_text("ams_edit_lane_title") != lv_tr("Endless Spool"));
+        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_runout_card_switch")) == 1);
+    }
+    SECTION("on and switchable: the lane page's runout card still opens the switch") {
+        mock->caps.switchable = true;
+        mock->backup = 2;
+        open(1, describe_lane(*mock, 1, "PLA"));
+        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_runout_card_switch")) == 1);
     }
     SECTION("unsupported: no runout line, and the row still opens the lane's page") {
         mock->caps.availability = EndlessSpoolAvailability::Unsupported;
@@ -1650,6 +1658,7 @@ TEST_CASE_METHOD(PagesFixture, "a firmware-kept runout reads on the summary, rea
         CHECK(lane_line().empty());
         CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_lane_tap")) ==
               static_cast<int>(helix::spool_assign::LaneTap::LanePage));
+        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_runout_card_switch")) == 0);
     }
     close_editor_overlay();
 }
