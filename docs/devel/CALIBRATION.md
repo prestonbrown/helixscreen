@@ -923,13 +923,19 @@ result still leaves a mark. It goes out at 1 mm/s in 10 mm commands (less when
 `SET_EXTRUDER_ROTATION_DISTANCE` without `DISTANCE` and reads the console answer
 (`parse_live_reply()`), falling back to the config.
 
+**When a save is live.** Klipper answers an unknown command with an info line, not an error, so a
+Klipper without `SET_EXTRUDER_ROTATION_DISTANCE` (before 2022-01-29) would seem to accept the save.
+Only an answer to the query above proves the command (`Flow::live_command_known()`). Without one
+the value is saved for the next restart, the screen says so, and it does not offer Measure again:
+the old value still runs.
+
 **Verdicts** (`rotation_distance::evaluate()`):
 
 | Off by | Verdict | Offers |
 |--------|---------|--------|
 | up to 0.5% | Accurate | nothing to save: a caliper cannot tell |
-| up to 10% | Trim | Save, live, through `rules::rotation_distance()` |
-| more | GearSuspect | the known extruders that fit, or Measure again. With no fit, or after "None of these", also Save anyway: the distance alone, live |
+| up to 10% | Trim | Save, live when the command is known, through `rules::rotation_distance()` |
+| more | GearSuspect | the known extruders that fit, or Measure again. With no fit, or after "None of these", also Save anyway: the distance alone, as for Trim |
 | hardly moved | NoFeed | what to check |
 | mark went inside | MarkGone | a 20 mm pass, which only rules a gear error in or out |
 

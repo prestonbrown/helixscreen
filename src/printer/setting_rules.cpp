@@ -58,7 +58,8 @@ SettingChange nonlinear_pressure_advance(const std::string& extruder,
     return change;
 }
 
-SettingChange rotation_distance(const std::string& extruder, double rotation_distance) {
+SettingChange rotation_distance(const std::string& extruder, double rotation_distance,
+                                bool command_known) {
     const std::string value = helix::rotation_distance::format_distance(rotation_distance);
     SettingChange change;
     change.section = extruder;
@@ -66,6 +67,7 @@ SettingChange rotation_distance(const std::string& extruder, double rotation_dis
     change.expected = {{extruder, "rotation_distance", value}};
     change.live_gcode =
         "SET_EXTRUDER_ROTATION_DISTANCE EXTRUDER=" + extruder + " DISTANCE=" + value;
+    change.live_unproven = !command_known;
     return change;
 }
 

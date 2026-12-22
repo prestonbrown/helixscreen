@@ -21,6 +21,7 @@ std::string measured_extrude_gcode(double mm) {
 Flow::Flow(Params params) : params_(std::move(params)) {}
 
 void Flow::set_live_distance(double rotation_distance) {
+    live_command_known_ = live_command_known_ || rotation_distance > 0.0;
     // Once filament has moved, the pass belongs to the value it moved under.
     if (rotation_distance > 0.0 && (stage_ == Stage::Heating || stage_ == Stage::Mark)) {
         params_.drive.rotation_distance = rotation_distance;

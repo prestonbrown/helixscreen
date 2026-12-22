@@ -335,7 +335,8 @@ void RotationDistanceRunner::ask_live_distance(const std::string& extruder) {
             }
         });
     listening_on_ = api;
-    // A firmware without the command keeps the config's value.
+    // A firmware without the command never answers: the config's value stays, and a save
+    // waits for the next restart.
     api->execute_gcode("SET_EXTRUDER_ROTATION_DISTANCE EXTRUDER=" + extruder, nullptr, nullptr,
                        /*timeout_ms=*/0, /*silent=*/true);
 }
@@ -438,7 +439,8 @@ void RotationDistanceRunner::step(const Actions& a) {
     }
     if (a.save_distance) {
         apply_setting(settings_apply::rules::rotation_distance(flow_->params().drive.section,
-                                                               *a.save_distance),
+                                                               *a.save_distance,
+                                                               flow_->live_command_known()),
                       *a.save_distance);
     }
     if (a.save_gear) {

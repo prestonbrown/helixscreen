@@ -298,10 +298,51 @@ TEST_CASE_METHOD(RunnerFixture,
     history.clear();
 }
 
+TEST_CASE_METHOD(RunnerFixture,
+                 "rotation distance run: a save is live only on a printer that answered the query",
+                 "[rotation_distance]") {
+    runner->init_subjects();
+    // The save asks the app's own printer state whether Klipper is up.
+    get_printer_state().init_subjects(false);
+    get_printer_state().set_klippy_state_sync(KlippyState::READY);
+    api->set_config_files({{"printer.cfg", "[extruder]\nrotation_distance: 22.68\n"}});
+    // An unknown command succeeds with an info line, so its reply proves nothing.
+    const bool answers = GENERATE(true, false);
+    CAPTURE(answers);
+    to_result(23.0);
+    client.dispatch_method_callback(
+        "notify_gcode_response",
+        {{"params",
+          {answers ? "// Extruder 'extruder' rotation distance set to 22.680000"
+                   : "// Unknown command:\"SET_EXTRUDER_ROTATION_DISTANCE\""}}});
+    drain();
+    api->sent.clear();
+    runner->save();
+    for (int i = 0; i < 40 && stage() == Stage::Saving; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        drain();
+    }
+    REQUIRE(stage() == Stage::Saved);
+    const bool sent = std::any_of(api->sent.begin(), api->sent.end(), [](const std::string& g) {
+        return g.find(" DISTANCE=") != std::string::npos;
+    });
+    CHECK(sent == answers);
+    CHECK(runner->flow()->save_outcome() == (answers
+                                                 ? rotation_distance::SaveOutcome::Applied
+                                                 : rotation_distance::SaveOutcome::NextRestart));
+    CHECK(runner->flow()->params().drive.rotation_distance ==
+          Catch::Approx(answers ? 22.0 : 22.68));
+    // The skip button is "Measure again" here.
+    lv_subject_t* skip_hidden = lv_xml_get_subject(nullptr, "rot_dist_skip_hidden");
+    REQUIRE(skip_hidden);
+    CHECK(lv_subject_get_int(skip_hidden) == (answers ? 0 : 1));
+    calibration::CalibrationHistory::instance().clear();
+}
+
 TEST_CASE("rotation distance settings: live alone, a restart with the gears",
-          "[rotation_distance][setting_apply]") {
+          "[rotation_distance][settings_apply]") {
     using namespace helix::settings_apply;
-    const auto live = rules::rotation_distance("extruder1", 22.0564);
+    const auto live = rules::rotation_distance("extruder1", 22.0564, /*command_known=*/true);
     CHECK(route_for(live) == Route::Live);
     CHECK(live.section == "extruder1");
     CHECK(live.live_gcode == "SET_EXTRUDER_ROTATION_DISTANCE EXTRUDER=extruder1 DISTANCE=22.056");

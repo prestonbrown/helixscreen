@@ -267,6 +267,13 @@ void SettingApplier::send_live_command(IMoonrakerAPI& api,
         finish(done, result_of(Outcome::SavedForNextRestart, Route::Live, lv_tr(blocked)));
         return;
     }
+    if (change->live_unproven) {
+        spdlog::info(
+            "[SettingApply] Saved, not sending '{}': the printer has not shown it knows it",
+            change->live_gcode);
+        finish(done, result_of(Outcome::SavedForNextRestart, Route::Live));
+        return;
+    }
     spdlog::info("[SettingApply] {}", change->live_gcode);
     api.execute_gcode(
         change->live_gcode,

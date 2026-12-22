@@ -27,9 +27,10 @@ namespace helix::settings_apply::rules {
                                                        const pa::NonlinearValues& values);
 
 /// The measured @p rotation_distance of @p extruder. Its command answers only on the
-/// console, so there is no readback.
-[[nodiscard]] SettingChange rotation_distance(const std::string& extruder,
-                                              double rotation_distance);
+/// console, so there is no readback: unless @p command_known (the printer has answered the
+/// command's query form), the value is saved for the next restart.
+[[nodiscard]] SettingChange rotation_distance(const std::string& extruder, double rotation_distance,
+                                              bool command_known);
 
 /// @p extruder's gearing and the rotation distance measured for it, which only a restart
 /// loads. An empty @p gear_ratio ("50:17") comments the key out.
