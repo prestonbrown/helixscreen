@@ -437,16 +437,6 @@ void LanePaApplier::on_print_state_changed() {
     on_job_start(get_moonraker_api(), file);
 }
 
-std::optional<std::string> lane_extruder_now(int slot, int tool) {
-    std::vector<ToolFeed> tools;
-    for (const ToolInfo& info : ToolState::instance().tools()) {
-        // Only the first filament system's slots share the lane's numbering.
-        tools.push_back(
-            {info.backend_index == 0 ? info.backend_slot : -1, info.effective_heater()});
-    }
-    return lane_k_extruder(slot, tool, tools);
-}
-
 namespace {
 
 /// A lane the job's table covers: one feeding a tool the file prints with, or any other
