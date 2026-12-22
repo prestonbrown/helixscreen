@@ -661,6 +661,12 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     const int monitor_check_ms_;
     hv::TimerID monitor_timer_{kNoTimer}; ///< loop-thread only
     bool monitor_lost_{false};            ///< loop-thread only
+    /// ctrl_epoch_ of the daemon the monitor is attached to. A join whose ids
+    /// are newer belongs to a daemon the control connection already reached,
+    /// not to the one the monitor lost. Loop-thread only.
+    uint64_t monitor_epoch_{0};
+    /// LOOP THREAD. Records the current ctrl_epoch_ as the monitor's.
+    void note_monitor_epoch();
     std::atomic<bool> monitor_check_queued_{false};
 
     enum class MonitorAttach { Attached, Aborted, Failed };
