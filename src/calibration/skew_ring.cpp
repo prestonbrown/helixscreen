@@ -19,13 +19,29 @@ std::optional<double> middle(const Spot& spot) {
     return sorted.size() % 2 == 1 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2.0;
 }
 
+/// @p spot's readings without one slip: a reading the others outvote, agreeing among
+/// themselves. The middle reading already ignores it, so it says nothing about how well
+/// the rest repeat.
+std::vector<double> without_slip(const Spot& spot) {
+    std::vector<double> values = spot.readings_mm;
+    if (values.size() < 3 || !worth_repeating(spot)) {
+        return values;
+    }
+    std::sort(values.begin(), values.end());
+    std::vector<double> low(values.begin(), values.end() - 1);
+    std::vector<double> high(values.begin() + 1, values.end());
+    const std::vector<double>& closer =
+        low.back() - low.front() <= high.back() - high.front() ? low : high;
+    return worth_repeating(Spot{closer}) ? values : closer;
+}
+
 /// The standard deviation of one reading, pooled over every spot that was read again.
 double reading_sd(const Readings& readings) {
     double squares = 0.0;
     size_t freedom = 0;
     for (const auto& direction : readings.spots) {
         for (const Spot& spot : direction) {
-            const auto& values = spot.readings_mm;
+            const std::vector<double> values = without_slip(spot);
             if (values.size() < 2) {
                 continue;
             }

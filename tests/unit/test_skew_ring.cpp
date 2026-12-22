@@ -259,6 +259,25 @@ TEST_CASE("Skew ring: the uncertainty of the skew follows the repeats",
     }
 }
 
+TEST_CASE("Skew ring: a slip the other two readings outvote costs no confidence",
+          "[calibration][skew_ring]") {
+    Readings r = twice_the_same();
+    auto& values = r.at(Direction::FrontBack, Side::Outside).readings_mm;
+    const double good = values[0];
+    const double before = solve(r)->skew_error;
+
+    SECTION("one far off, either way") {
+        const double slip = GENERATE(0.6, -0.6);
+        values = {good + slip, good, good + 0.01};
+        CHECK(solve(r)->skew_error == Approx(before).margin(1e-6));
+    }
+    SECTION("three that all disagree are how this hand reads") {
+        values = {good - 0.3, good, good + 0.3};
+        // All three count: sqrt(0.18 / 9) = 0.141 mm, then sqrt(4 * 0.02 / 2) / 200.
+        CHECK(solve(r)->skew_error == Approx(0.001).margin(1e-6));
+    }
+}
+
 TEST_CASE("Skew ring: a skew is established when it is over twice its uncertainty",
           "[calibration][skew_ring]") {
     Result r;
