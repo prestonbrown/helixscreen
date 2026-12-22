@@ -25,6 +25,11 @@ inline constexpr const char* kProfileName = "helixscreen";
 inline constexpr const char* kProfileSection = "skew_correction helixscreen";
 inline constexpr const char* kLoadLine = "SKEW_PROFILE LOAD=helixscreen";
 inline constexpr const char* kClearLine = "SET_SKEW CLEAR=1";
+/// An all-zero profile, loaded in place of kClearLine when a filament system switches
+/// correction off around its own moves: it restores whichever profile Klipper last loaded,
+/// by name, and SET_SKEW CLEAR=1 leaves that name on kProfileName.
+inline constexpr const char* kOffProfileSection = "skew_correction helixscreen_off";
+inline constexpr const char* kOffLine = "SKEW_PROFILE LOAD=helixscreen_off";
 /// Ends every macro line written here; Klipper cuts it off, and removal looks for it.
 inline constexpr const char* kLineMark = "  # HelixScreen skew correction";
 /// A skew past this (5 mm per 100 mm) is a mistake in the readings, not a printer.
@@ -81,6 +86,7 @@ struct MacroEdit {
     std::string macro; ///< uppercased
     std::string file;
     std::string line;     ///< as written, without indentation
+    std::string replaces; ///< the line it takes the place of; empty for a plain add
     int line_number = 0;  ///< 1-based: in the new file when adding, in the old when removing
     std::string previous; ///< the line above, trimmed
     std::string next;     ///< the line below, trimmed

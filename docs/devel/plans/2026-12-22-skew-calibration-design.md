@@ -95,8 +95,8 @@ A backend that can say how it copes with skew answers through `ISkewSupport`:
 
 | Answer | Who | What saving does |
 |---|---|---|
-| Corrects its own moves | Jacobean's K2 firmware (`service_move`) | nothing more |
-| Turns skew off and on | AFC | sets `variable_disable_skew_correction: True` (ships False) |
+| Corrects its own moves | CFS with an `extended_zone_transform` object and box `api_revision` 6 or higher | nothing more |
+| Turns skew off and on | AFC | sets `variable_disable_skew_correction: True` (ships False); the end and cancel lines load an all-zero `helixscreen_off` profile, since AFC restores by name |
 | Needs a margin | Happy Hare's Blobifier | sets the margin from the measured skew |
 | Unknown | everything else | shows the result, does not offer to turn correction on |
 

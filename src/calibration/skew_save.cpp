@@ -173,6 +173,15 @@ bool is_our_load(const Command& c) {
            c.params[0] == std::string("LOAD=") + kProfileName;
 }
 
+bool is_off_load(const Command& c) {
+    return c.text == kOffLine;
+}
+
+/// A line that leaves correction off.
+bool turns_correction_off(const Command& c) {
+    return is_clear(c) || is_off_load(c);
+}
+
 /// What running a line does, itself or through the macros it calls.
 struct Traits {
     bool prepares = false; ///< homes, levels or waits for heat
@@ -366,15 +375,16 @@ std::string pick_macro(const PrinterConfig& config, const Macros& macros,
     return outer.front();
 }
 
-/// The top of a macro already clears the skew: our line, or the same command, ahead of
-/// anything that moves.
+/// The top of a macro already turns correction off: our line, or one that does the same,
+/// ahead of anything that moves. @p off says which commands do.
 bool clears_first(const std::map<std::string, std::string>& files, const Macros& macros,
-                  const Macro& macro, const std::set<std::string>& also) {
+                  const Macro& macro, const std::set<std::string>& also,
+                  bool (*off)(const Command&)) {
     for (const auto& line : read_body(files, macro).lines) {
-        if (line.raw.find(kLineMark) != std::string::npos && is_clear(line.command))
+        if (line.raw.find(kLineMark) != std::string::npos && off(line.command))
             return true;
         if (line.depth == 0) {
-            if (is_clear(line.command) || also.count(line.command.name))
+            if (off(line.command) || also.count(line.command.name))
                 return true;
         }
         std::set<std::string> visiting{macro.name};
@@ -391,7 +401,7 @@ std::string own_skew_command(const std::map<std::string, std::string>& files, co
     for (const auto& line : read_body(files, macro).lines) {
         const Command& c = line.command;
         if (is_load_or_set(c)) {
-            const bool ours = clear_allowed ? is_clear(c) : is_our_load(c);
+            const bool ours = clear_allowed ? turns_correction_off(c) : is_our_load(c);
             if (!ours)
                 return macro.name + ": " + c.text;
         }
@@ -537,11 +547,21 @@ std::string neighbor(const std::vector<std::string>& lines, int index) {
                                                                 : std::string();
 }
 
+/// The macro whose gcode holds line @p index of @p file; empty for none.
+std::string macro_at(const Macros& macros, const std::string& file, int index) {
+    for (const auto& [name, macro] : macros) {
+        if (macro.file == file && index > macro.gcode.line_number && index <= macro.gcode.end_line)
+            return name;
+    }
+    return {};
+}
+
 MacroEdit describe(const std::vector<std::string>& lines, const std::string& macro,
                    const std::string& file, int index, bool removed) {
     return {macro,
             file,
             trimmed(lines[index]),
+            {},
             index + 1,
             neighbor(lines, index - 1),
             neighbor(lines, index + 1),
@@ -684,19 +704,44 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
             return refuse(Refusal::Conflict, own);
     }
 
-    // Which lines are missing, judged on the config as it is.
+    const bool switches = std::any_of(filament.begin(), filament.end(), [](const auto& f) {
+        return f.kind == ams::SkewSupport::Kind::TurnsOff;
+    });
+    const char* off_line = switches ? kOffLine : kClearLine;
+    // A filament system that restores by name needs the off profile loaded by name; with
+    // none, a hand-written SET_SKEW CLEAR=1 does as well as the load.
+    bool (*off)(const Command&) = switches ? is_off_load : turns_correction_off;
+
+    // A line written for the other kind of filament system is swapped where it stands.
+    auto files = config.files;
+    for (auto& [path, content] : files) {
+        auto lines = split(content);
+        for (int i = 0; i < static_cast<int>(lines.size()); ++i) {
+            const Command command = read_command(lines[i]);
+            if (lines[i].find(kLineMark) == std::string::npos || !turns_correction_off(command) ||
+                command.text == off_line)
+                continue;
+            const size_t at = content.find(command.text, line_offset(content, i));
+            content.replace(at, command.text.size(), off_line);
+            lines = split(content);
+            MacroEdit edit = describe(lines, macro_at(macros, path, i), path, i, false);
+            edit.replaces = command.text + kLineMark;
+            result.macros.push_back(std::move(edit));
+        }
+    }
+
+    // Which lines are missing, judged on the config with those swapped.
     std::vector<std::string> missing;
-    const Body start_body = read_body(config.files, start);
+    const Body start_body = read_body(files, start);
     if (std::none_of(start_body.lines.begin(), start_body.lines.end(),
                      [](const Body::Line& l) { return is_our_load(l.command); }))
         missing.push_back(start.name);
-    if (!clears_first(config.files, macros, end, {}))
+    if (!clears_first(files, macros, end, {}, off))
         missing.push_back(end.name);
-    if (!clears_first(config.files, macros, cancel,
-                      {ends.begin(), ends.end()})) // the end macro's own line does it
+    if (!clears_first(files, macros, cancel,
+                      {ends.begin(), ends.end()}, // the end macro's own line does it
+                      off))
         missing.push_back(cancel.name);
-
-    auto files = config.files;
 
     std::vector<std::string> records;
     for (const auto& support : filament) {
@@ -742,6 +787,11 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
         result.sections_added.push_back(kProfileSection);
         result.values.push_back({kRootFile, kProfileSection, "xy_skew", "", value});
     }
+    if (switches && !sections.count(kOffProfileSection)) {
+        block.insert(block.end(), {"", std::string("[") + kOffProfileSection + "]",
+                                   "xy_skew: 0.000000", "xz_skew: 0.000000", "yz_skew: 0.000000"});
+        result.sections_added.push_back(kOffProfileSection);
+    }
     files[kRootFile] = add_to_block(files.at(kRootFile), records, block);
 
     // Macro lines, bottom of each file first so the positions above stay good.
@@ -762,7 +812,7 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
         if (!at_start && !code_of(macro.gcode.value).empty())
             return refuse(Refusal::NotEditable, name, by_hand);
         inserts.push_back({macro.file, before, &macro,
-                           (at_start ? kLoadLine : kClearLine) + std::string(kLineMark)});
+                           (at_start ? kLoadLine : off_line) + std::string(kLineMark)});
     }
     std::sort(inserts.begin(), inserts.end(), [](const Insert& a, const Insert& b) {
         return std::tie(a.file, a.before) > std::tie(b.file, b.before);
@@ -811,15 +861,10 @@ Outcome remove(const PrinterConfig& config) {
         for (int i = static_cast<int>(lines.size()) - 1; i >= 0; --i) {
             const Command command = read_command(lines[i]);
             if (lines[i].find(kLineMark) == std::string::npos ||
-                !(is_our_load(command) || is_clear(command)))
+                !(is_our_load(command) || turns_correction_off(command)))
                 continue;
-            std::string macro;
-            for (const auto& [name, candidate] : macros) {
-                if (candidate.file == path && i > candidate.gcode.line_number &&
-                    i <= candidate.gcode.end_line)
-                    macro = name;
-            }
-            result.macros.insert(result.macros.begin(), describe(lines, macro, path, i, true));
+            result.macros.insert(result.macros.begin(),
+                                 describe(lines, macro_at(macros, path, i), path, i, true));
             content = without_line(content, i);
         }
     }
