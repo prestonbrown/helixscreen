@@ -144,7 +144,7 @@ Mid-print, the companion applies a row on a lane change through the backend's ch
 (`CHANGE_TOOL`, `MMU_CHANGE_TOOL`, `SELECT_TOOL`, `ACE_CHANGE_TOOL`), and its job watch applies
 it within about 2 seconds of any other change of the loaded lane: a runout or endless-spool
 swap, a load by hand while paused, a box that loads by itself. Backends with a mid-print apply:
-AFC, Happy Hare, klipper-toolchanger, ACE, and the community `box.py` CFS (its status names
+AFC, Happy Hare, klipper-toolchanger, ACE, and the community CFS firmware (its status names
 `loaded_slot`). Stock Creality CFS, IFS and ZMOD have none: their lanes get the start's K only.
 
 Examples:

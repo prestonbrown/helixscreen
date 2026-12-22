@@ -43,7 +43,7 @@ TEST_CASE("the filament's K outranks the material's it ties with", "[pa_source]"
     Inputs in = everything_at(0.03f);
     in.filament_k = 0.03f;
     CHECK(classify(in).kind == Kind::Filament);
-    CHECK(label(classify(in)) == "From the filament");
+    CHECK(source_label(classify(in)) == "From the filament");
 }
 
 TEST_CASE("a K one editor step away is not the source's", "[pa_source]") {
@@ -70,13 +70,13 @@ TEST_CASE("a source with no K never claims one", "[pa_source]") {
 }
 
 TEST_CASE("a source line names the lane and the material", "[pa_source]") {
-    CHECK(label(classify(everything_at(0.045f))) == "From Lane 2");
-    CHECK(label(classify(everything_at(0.03f))) == "From PLA");
-    CHECK(label(classify(everything_at(0.04f))) == "From the filament");
-    CHECK(label(classify(everything_at(0.02f))) == "Printer default");
-    CHECK(label(classify(everything_at(0.9f))) == "Set by hand");
+    CHECK(source_label(classify(everything_at(0.045f))) == "From Lane 2");
+    CHECK(source_label(classify(everything_at(0.03f))) == "From PLA");
+    CHECK(source_label(classify(everything_at(0.04f))) == "From the filament");
+    CHECK(source_label(classify(everything_at(0.02f))) == "Printer default");
+    CHECK(source_label(classify(everything_at(0.9f))) == "Set by hand");
     Inputs file = everything_at(0.045f);
     file.printing = true;
     file.job_sets_pa = true;
-    CHECK(label(classify(file)) == "From the print file");
+    CHECK(source_label(classify(file)) == "From the print file");
 }

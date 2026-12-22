@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "lane_pressure_advance.h"
 
+#include "tool_state.h"
+
 #include <lvgl/lvgl.h>
 #include <spdlog/fmt/fmt.h>
 
@@ -37,6 +39,16 @@ std::optional<std::string> lane_k_extruder(int slot, int tool, const std::vector
         only = extruder;
     }
     return only.value_or("extruder");
+}
+
+std::optional<std::string> lane_extruder_now(int slot, int tool) {
+    std::vector<ToolFeed> tools;
+    for (const ToolInfo& info : ToolState::instance().tools()) {
+        // Only the first filament system's slots share the lane's numbering.
+        tools.push_back(
+            {info.backend_index == 0 ? info.backend_slot : -1, info.effective_heater()});
+    }
+    return lane_k_extruder(slot, tool, tools);
 }
 
 std::string lane_k_note(const std::optional<float>& lane_k, std::string_view source,

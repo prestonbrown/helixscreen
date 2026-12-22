@@ -131,6 +131,10 @@ struct ToolFeed {
 [[nodiscard]] std::optional<std::string> lane_k_extruder(int slot, int tool,
                                                          const std::vector<ToolFeed>& tools);
 
+/// The extruder a K on slot @p slot (feeding G-code tool @p tool, or -1) belongs to, by the
+/// printer's tools as ToolState lists them now. lane_k_extruder() is the rule.
+[[nodiscard]] std::optional<std::string> lane_extruder_now(int slot, int tool);
+
 /// "lane", "filament", "material", "config" or "none".
 [[nodiscard]] std::string source_name(Source s);
 

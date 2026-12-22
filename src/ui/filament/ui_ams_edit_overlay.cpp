@@ -46,7 +46,6 @@
 #include "helix/xml/indexed_subject_pool.h"
 #include "klipper_extruder_naming.h"
 #include "label_printer_settings.h"
-#include "lane_pa_applier.h"
 #include "lane_pressure_advance.h"
 #include "lane_spool_history.h"
 #include "lane_translation.h"
