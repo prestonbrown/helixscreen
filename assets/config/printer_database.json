@@ -172,7 +172,7 @@
           "field": "leds",
           "pattern": "chamber_l",
           "confidence": 0,
-          "reason": "A chamber light is the Pro's hardware; a machine carrying one is a 5M Pro, not a plain 5M"
+          "reason": "Leaves a machine that reports a chamber light to the Pro entries. The light does not prove a Pro: a plain 5M's config reports it too"
         },
         {
           "type": "sensor_match",
@@ -268,7 +268,7 @@
           "field": "leds",
           "pattern": "chamber_l",
           "confidence": 0,
-          "reason": "A chamber light is the Pro's hardware; a machine carrying one is a 5M Pro, not a plain 5M"
+          "reason": "Leaves a machine that reports a chamber light to the Pro entries. The light does not prove a Pro: a plain 5M's config reports it too"
         },
         {
           "type": "macro_match",
@@ -401,7 +401,7 @@
           "field": "leds",
           "pattern": "chamber_l",
           "confidence": 0,
-          "reason": "The chamber light is the only hardware that separates a 5M Pro from a plain 5M; a machine reporting no chamber light is not a Pro"
+          "reason": "A 5M Pro always reports a chamber light, so a machine without one is not a Pro. The light does not prove a Pro: a plain 5M's config reports it too"
         },
         {
           "type": "sensor_match",
@@ -519,7 +519,7 @@
           "field": "leds",
           "pattern": "chamber_l",
           "confidence": 0,
-          "reason": "The chamber light is the only hardware that separates a 5M Pro from a plain 5M; a machine reporting no chamber light is not a Pro"
+          "reason": "A 5M Pro always reports a chamber light, so a machine without one is not a Pro. The light does not prove a Pro: a plain 5M's config reports it too"
         },
         {
           "type": "macro_match",
@@ -725,13 +725,6 @@
           "pattern": "gcode_button extruder_grab1",
           "confidence": 0,
           "reason": "Exclude FlashForge Creator 5 Pro (head-dock grab sensors on both its firmwares; separate entry)"
-        },
-        {
-          "type": "object_exclude",
-          "field": "printer_objects",
-          "pattern": "zmod_afclite",
-          "confidence": 0,
-          "reason": "Exclude FlashForge Creator 5 on Z-Mod 1.7.4+ (the afclite shim serves its four heads; an AD5X's lanes run through zmod_ifs)"
         }
       ]
     },
@@ -1367,7 +1360,8 @@
           "field": "printer_objects",
           "pattern": "temperature_fan chamber_fan",
           "confidence": 80,
-          "reason": "Temperature-controlled chamber fan"
+          "reason": "Temperature-controlled chamber fan; the K1, K1 Max, K1C and K2 all report it, so it supports a match and never names the model",
+          "corroborating": true
         },
         {
           "type": "build_volume_range",
@@ -1510,7 +1504,8 @@
           "field": "printer_objects",
           "pattern": "temperature_fan chamber_fan",
           "confidence": 80,
-          "reason": "Temperature-controlled chamber fan"
+          "reason": "Temperature-controlled chamber fan; the K1, K1 Max, K1C and K2 all report it, so it supports a match and never names the model",
+          "corroborating": true
         },
         {
           "type": "object_exists",
@@ -1666,7 +1661,8 @@
           "field": "printer_objects",
           "pattern": "camera",
           "confidence": 60,
-          "reason": "Built-in camera (K1 Max has AI camera)"
+          "reason": "Camera object or macro; helper scripts add camera macros to any printer, so it supports a match and never names the model",
+          "corroborating": true
         },
         {
           "type": "build_volume_range",
@@ -1781,7 +1777,8 @@
           "field": "printer_objects",
           "pattern": "camera",
           "confidence": 60,
-          "reason": "Built-in camera (K1 Max has AI camera)"
+          "reason": "Camera object or macro; helper scripts add camera macros to any printer, so it supports a match and never names the model",
+          "corroborating": true
         },
         {
           "type": "object_exists",
@@ -1878,7 +1875,8 @@
             "default_enabled": true,
             "strategy": "pre_start_gcode",
             "gcode_template": "BED_MESH_CALIBRATE_START_PRINT GCODE_FILE='{file}' BED_TEMP={bed_temp} EXTRUDER_TEMP={extruder_temp}",
-            "emit_when_disabled": false
+            "emit_when_disabled": false,
+            "requires_macro": "BED_MESH_CALIBRATE_START_PRINT"
           },
           {
             "id": "ai_detect",
@@ -2361,7 +2359,8 @@
             "default_enabled": true,
             "strategy": "pre_start_gcode",
             "gcode_template": "BED_MESH_CALIBRATE_START_PRINT GCODE_FILE='{file}' BED_TEMP={bed_temp} EXTRUDER_TEMP={extruder_temp}",
-            "emit_when_disabled": false
+            "emit_when_disabled": false,
+            "requires_macro": "BED_MESH_CALIBRATE_START_PRINT"
           },
           {
             "id": "ai_detect",
@@ -2828,7 +2827,8 @@
             "default_enabled": true,
             "strategy": "pre_start_gcode",
             "gcode_template": "BED_MESH_CALIBRATE_START_PRINT GCODE_FILE='{file}' BED_TEMP={bed_temp} EXTRUDER_TEMP={extruder_temp}",
-            "emit_when_disabled": false
+            "emit_when_disabled": false,
+            "requires_macro": "BED_MESH_CALIBRATE_START_PRINT"
           },
           {
             "id": "ai_detect",
@@ -3318,6 +3318,13 @@
           "confidence": 30,
           "reason": "GD32F303 main MCU (Creality CR4NU board)",
           "corroborating": true
+        },
+        {
+          "type": "kinematics_exclude",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 0,
+          "reason": "The Hi is a bed slinger; z_align and prtouch_v3 on a CoreXY machine are the K2 series"
         }
       ]
     },
@@ -3350,9 +3357,9 @@
         {
           "type": "kinematics_match",
           "field": "kinematics",
-          "pattern": "corexy",
-          "confidence": 40,
-          "reason": "CoreXY kinematics (V3 is CoreXY unlike older Ender 3)"
+          "pattern": "corexz",
+          "confidence": 90,
+          "reason": "CoreXZ kinematics (the V3 line is CoreXZ, unlike older Ender 3s)"
         },
         {
           "type": "object_exists",
@@ -4422,7 +4429,8 @@
           "field": "printer_objects",
           "pattern": "probe",
           "confidence": 40,
-          "reason": "Z probe present (SuperPinda or Omron inductive probe)"
+          "reason": "Z probe present (SuperPinda or Omron inductive probe)",
+          "corroborating": true
         },
         {
           "type": "build_volume_range",
@@ -4439,7 +4447,8 @@
           "field": "mcu",
           "pattern": "STM32G0B1",
           "confidence": 60,
-          "reason": "STM32G0B1 MCU (BTT SKR Mini E3 V3)"
+          "reason": "STM32G0B1 MCU (BTT SKR Mini E3 V3)",
+          "corroborating": true
         },
         {
           "type": "mcu_match",
@@ -4570,6 +4579,20 @@
           "confidence": 45,
           "reason": "RP2040 toolhead MCU (QIDI dual-MCU design)",
           "corroborating": true
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "^load_cell_probe$",
+          "confidence": 0,
+          "reason": "Exclude the newer QIDI generation: a Q2 reports probe_air or load_cell_probe; this model has neither"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "probe_air",
+          "confidence": 0,
+          "reason": "Exclude the newer QIDI generation (Q2, Max 4, Plus 5), which probes with probe_air; this model has neither"
         }
       ]
     },
@@ -4691,6 +4714,13 @@
           "confidence": 45,
           "reason": "RP2040 toolhead MCU (QIDI dual-MCU design)",
           "corroborating": true
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "^load_cell_probe$",
+          "confidence": 0,
+          "reason": "Exclude the newer QIDI generation: a Q2 reports probe_air or load_cell_probe; this model probes with its smart_effector"
         }
       ]
     },
@@ -4800,6 +4830,20 @@
           "confidence": 45,
           "reason": "RP2040 toolhead MCU (QIDI dual-MCU design)",
           "corroborating": true
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "^load_cell_probe$",
+          "confidence": 0,
+          "reason": "Exclude the newer QIDI generation: a Q2 reports probe_air or load_cell_probe; this model has neither"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "probe_air",
+          "confidence": 0,
+          "reason": "Exclude the newer QIDI generation (Q2, Max 4, Plus 5), which probes with probe_air; this model has neither"
         }
       ]
     },
@@ -4885,6 +4929,20 @@
           "confidence": 45,
           "reason": "RP2040 toolhead MCU (QIDI dual-MCU design)",
           "corroborating": true
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "^load_cell_probe$",
+          "confidence": 0,
+          "reason": "Exclude the newer QIDI generation: a Q2 reports probe_air or load_cell_probe; this model probes with its smart_effector"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "probe_air",
+          "confidence": 0,
+          "reason": "Exclude the newer QIDI generation (Q2, Max 4, Plus 5), which probes with probe_air; this model probes with its smart_effector"
         }
       ]
     },
@@ -5546,10 +5604,18 @@
       },
       "heuristics": [
         {
-          "type": "object_required",
-          "field": "printer_objects",
-          "pattern": "delta_calibrate",
-          "reason": "The S1 is a delta; a reported object list without delta_calibrate is another machine"
+          "type": "kinematics_exclude",
+          "field": "kinematics",
+          "pattern": "cartesian",
+          "confidence": 0,
+          "reason": "The S1 is a delta"
+        },
+        {
+          "type": "kinematics_exclude",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 0,
+          "reason": "The S1 is a delta"
         },
         {
           "type": "kinematics_match",
@@ -5643,6 +5709,13 @@
           "pattern": "^box_light$",
           "confidence": 95,
           "reason": "FLSUN's box_light Klipper module (T1 enclosure light)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^t1_box_light$",
+          "confidence": 95,
+          "reason": "The T1 enclosure light module on Klipper builds that name it t1_box_light"
         },
         {
           "type": "object_exists",
