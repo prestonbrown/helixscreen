@@ -123,7 +123,8 @@ struct Outcome {
 };
 
 /// What saving @p skew (Klipper's xy_skew) changes. @p filament holds one answer per
-/// filament system; none at all leaves only the corners to check. The corner check is
+/// filament system, a default SkewSupport for a backend without ISkewSupport:
+/// none at all leaves only the corners to check. The corner check is
 /// reported in Plan::fit and refuses nothing.
 [[nodiscard]] Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
                            const std::vector<ams::SkewSupport>& filament);

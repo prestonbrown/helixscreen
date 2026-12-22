@@ -453,7 +453,10 @@ TEST_CASE("AFC and Happy Hare answer for skew from their config", "[calibration]
                     .disables_skew);
 
     AmsBackendHappyHare happy_hare(nullptr, nullptr);
-    CHECK(happy_hare.skew_support().kind == Kind::Unknown);
+    // Reached the way the screen reaches it.
+    auto* support = happy_hare.as<helix::ISkewSupport>();
+    REQUIRE(support);
+    CHECK(support->skew_support().kind == Kind::Unknown);
     nlohmann::json settings = {
         {"gcode_macro _blobifier_vars", {{"variable_skew_correction", "0"}}}};
     helix::HappyHareTestAccess::apply_blobifier_config(happy_hare, settings);

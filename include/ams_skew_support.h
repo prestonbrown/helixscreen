@@ -22,3 +22,17 @@ struct SkewSupport {
 };
 
 } // namespace helix::ams
+
+namespace helix {
+
+/// Implemented by a filament system whose config says how it copes with skew, reached with
+/// AmsBackend::as<ISkewSupport>(). One without it is SkewSupport::Kind::Unknown.
+class ISkewSupport {
+  public:
+    [[nodiscard]] virtual ams::SkewSupport skew_support() const = 0;
+
+  protected:
+    ~ISkewSupport() = default;
+};
+
+} // namespace helix

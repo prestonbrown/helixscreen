@@ -4,6 +4,7 @@
 #pragma once
 
 #include "afc_config_manager.h"
+#include "ams_skew_support.h"
 #if HELIX_HAS_AMS_STATISTICS
 #include "afc_statistics.h"
 #endif
@@ -210,7 +211,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 #if HELIX_HAS_AMS_STATISTICS
                       public helix::IAmsStatistics,
 #endif
-                      public helix::ITipForming {
+                      public helix::ITipForming,
+                      public helix::ISkewSupport {
   public:
     [[nodiscard]] helix::ams::SkewSupport skew_support() const override;
 
@@ -227,6 +229,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     static constexpr const char* kOverrideNamespace = "helix-screen-afc-overrides";
 
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
+        if (tag == helix::type_tag<helix::ISkewSupport>()) {
+            return static_cast<helix::ISkewSupport*>(this);
+        }
         if (tag == helix::type_tag<helix::IDryer>()) {
             return static_cast<helix::IDryer*>(this);
         }

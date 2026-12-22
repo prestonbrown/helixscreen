@@ -91,7 +91,7 @@ Readings are stored as they are typed, so a restart does not lose them.
 
 ## Filament systems
 
-Each backend answers how it copes with skew through a virtual on `AmsBackend`:
+A backend that can say how it copes with skew answers through `ISkewSupport`:
 
 | Answer | Who | What saving does |
 |---|---|---|

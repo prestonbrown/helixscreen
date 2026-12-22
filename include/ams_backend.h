@@ -17,7 +17,6 @@
 #include "ams_capability.h"
 #include "ams_environment_zone.h"
 #include "ams_error.h"
-#include "ams_skew_support.h"
 #include "ams_step_operation.h"
 #include "ams_tag_reading.h"
 #include "ams_types.h"
@@ -2637,11 +2636,6 @@ class AmsBackend : public AmsCapabilityHost {
     /// it holds, filament ops and other machine-moving actions are refused.
     [[nodiscard]] virtual bool device_action_running() const {
         return false;
-    }
-
-    /// How this system's own moves cope with skew correction, from the printer's config.
-    [[nodiscard]] virtual helix::ams::SkewSupport skew_support() const {
-        return {};
     }
 
     // Capability Queries
