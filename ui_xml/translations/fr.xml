@@ -514,7 +514,6 @@
   <translation tag="App Background" fr="Arrière-plan de l&apos;application"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." fr="Le démarrage de l&apos;application a rencontré une erreur. Certaines fonctionnalités peuvent être indisponibles."/>
   <translation tag="Appearance" fr="Apparence"/>
-  <translation tag="Appearance &amp; Region" fr="Apparence et région"/>
   <translation tag="Applied for this session only: {}" fr="Appliqué pour cette session uniquement : {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." fr="Appliqué à {} comme linear_advance, la pente à haute vitesse du modèle non linéaire. Klipper l&apos;oublie au redémarrage : saisissez {} comme linear_advance dans la section de l&apos;extrudeur de la configuration."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." fr="Appliqué à {}. Klipper l&apos;oublie au redémarrage : saisissez {} comme Pressure Advance dans le profil de filament de votre trancheur, ou enregistrez-le sur la bobine."/>
@@ -5066,7 +5065,6 @@
   <translation tag="Set temperature between {} and {}" fr="Définissez une température entre {} et {}"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" fr="Régler les courroies X et Y avec les tendeurs motorisés"/>
   <translation tag="Set the clock, date and units. You can change any of these later in Settings." fr="Réglez l&apos;horloge, la date et les unités. Vous pourrez tout modifier plus tard dans les Paramètres."/>
-  <translation tag="Set the clock, theme and units. You can change any of these later in Settings." fr="Réglez l&apos;horloge, le thème et les unités. Vous pourrez tout modifier plus tard dans les Paramètres."/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" fr="Réglez à la main le type et la couleur du filament pour ce slot. Si l&apos;étiquette devrait être lisible, remettez la bobine en place, étiquette face au lecteur, une fois la boîte au repos"/>
   <translation tag="Set the filament type for this head in the filament panel, then resume." fr="Définissez le type de filament de cette tête dans le panneau filament, puis reprenez."/>
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." fr="Choisissez la luminosité de l&apos;écran et quand il se met en veille. Vous pourrez tout modifier plus tard dans Paramètres."/>

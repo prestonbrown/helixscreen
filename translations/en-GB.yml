@@ -548,7 +548,6 @@ translations:
   App Background: ''
   App startup encountered an error. Some features may be unavailable.: ''
   Appearance: ''
-  Appearance & Region: ''
   'Applied for this session only: {}': ''
   ? "Applied to {} as linear_advance, the nonlinear model's high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder's config section."
   : ''
@@ -5198,7 +5197,6 @@ translations:
   Set temperature between {} and {}: ''
   Set the X and Y belts with the motorized tensioners: Set the X and Y belts with the motorised tensioners
   Set the clock, date and units. You can change any of these later in Settings.: ''
-  Set the clock, theme and units. You can change any of these later in Settings.: ''
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : Set the filament type and colour by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   Set the filament type for this head in the filament panel, then resume.: ''

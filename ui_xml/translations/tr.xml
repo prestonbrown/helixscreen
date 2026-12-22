@@ -507,7 +507,6 @@
   <translation tag="App Background" tr="Uygulama Arka Planı"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." tr="Uygulama açılırken hata oluştu. Bazı özellikler kullanılamayabilir."/>
   <translation tag="Appearance" tr="Görünüm"/>
-  <translation tag="Appearance &amp; Region" tr="Görünüm ve Bölge"/>
   <translation tag="Applied for this session only: {}" tr="Yalnızca bu oturum için uygulandı: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." tr="{} için doğrusal olmayan modelin yüksek hız eğimi linear_advance olarak uygulandı. Klipper yeniden başlatılınca bu ayarı unutur; ekstrüder yapılandırmasına linear_advance = {} ekleyin."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." tr="{} için uygulandı. Klipper yeniden başlatıldığında ayarı unutur; dilimleyicinizin filament profilinde Pressure Advance değerini {} yapın veya makaraya kaydedin."/>
@@ -5058,7 +5057,6 @@
   <translation tag="Set temperature between {} and {}" tr="Sıcaklığı {} ile {} arasında ayarlayın"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" tr="X ve Y kayışlarını motorlu gergilerle ayarlayın"/>
   <translation tag="Set the clock, date and units. You can change any of these later in Settings." tr="Saati, tarihi ve birimleri ayarlayın. Bunları daha sonra Ayarlar&apos;dan değiştirebilirsiniz."/>
-  <translation tag="Set the clock, theme and units. You can change any of these later in Settings." tr="Saati, temayı ve birimleri ayarlayın. Bunları daha sonra Ayarlar&apos;dan değiştirebilirsiniz."/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" tr="Bu yuvanın filament türünü ve rengini elle ayarlayın. Etiketin okunabilmesi gerekiyorsa besleyici boşta olduğunda makarayı, etiketi okuyucuya bakacak şekilde yeniden yerleştirin."/>
   <translation tag="Set the filament type for this head in the filament panel, then resume." tr="Filament panelinden bu kafanın filament türünü belirleyip baskıyı sürdürün."/>
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." tr="Parlaklık ve uyku süresini ayarlayın. Daha sonra değiştirilebilir."/>
