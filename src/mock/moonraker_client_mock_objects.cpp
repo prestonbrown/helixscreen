@@ -498,7 +498,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     {"max_temp", self->impl().get_extruder_max_temp()},
                     {"min_extrude_temp", self->impl().get_extruder_min_extrude_temp()},
                     {"nozzle_diameter", self->impl().extruder_nozzle_diameter()}};
-                extruder_settings.update(kMockExtruderDrive);
+                extruder_settings.update(helix::mock::kMockExtruderDrive);
                 if (is_mock_kalico() && self->impl().kalico_extruder_control() == "mpc") {
                     extruder_settings["control"] = "mpc";
                     extruder_settings["heater_power"] = 50.0;
@@ -1389,7 +1389,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 // Build extruder settings based on HELIX_MOCK_KALICO env var
                 json extruder_settings2 = {
                     {"min_temp", 0.0}, {"max_temp", 300.0}, {"min_extrude_temp", 170.0}};
-                extruder_settings2.update(kMockExtruderDrive);
+                extruder_settings2.update(helix::mock::kMockExtruderDrive);
                 if (is_mock_kalico()) {
                     extruder_settings2["control"] = "mpc";
                     extruder_settings2["heater_power"] = 50.0;

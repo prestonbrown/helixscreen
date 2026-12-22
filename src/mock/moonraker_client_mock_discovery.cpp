@@ -1052,7 +1052,7 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
     const bool awd =
         std::find(all_objects.begin(), all_objects.end(), "motors_sync") != all_objects.end();
     awd_steppers_.store(awd);
-    mock_config["extruder"] = mock_internal::kMockExtruderDrive;
+    mock_config["extruder"] = helix::mock::kMockExtruderDrive;
     mock_config.merge_patch(awd_stepper_sections());
     mock_config["stepper_z"] = {{"position_min", axis_min.z},
                                 {"position_max", axis_max.z},
