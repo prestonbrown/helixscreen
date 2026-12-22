@@ -236,7 +236,6 @@ void SkewRingRunner::init_subjects() {
     UI_MANAGED_SUBJECT_INT(has_walls_, 0, "skew_ring_has_walls", subjects_);
     UI_MANAGED_SUBJECT_INT(has_note_, 0, "skew_ring_has_note", subjects_);
     UI_MANAGED_SUBJECT_INT(can_save_, 0, "skew_ring_can_save", subjects_);
-    UI_MANAGED_SUBJECT_INT(inspect_subject_, 0, "skew_ring_inspect", subjects_);
     UI_MANAGED_SUBJECT_INT(back_hidden_, 0, "skew_ring_back_hidden", subjects_);
     UI_MANAGED_SUBJECT_INT(skip_hidden_, 1, "skew_ring_skip_hidden", subjects_);
     UI_MANAGED_SUBJECT_INT(primary_hidden_, 1, "skew_ring_primary_hidden", subjects_);
@@ -947,7 +946,6 @@ void SkewRingRunner::publish() {
     publish_result();
     publish_cooling();
     publish_buttons();
-    lv_subject_set_int(&inspect_subject_, stage_ == SkewRingStage::Cooling && inspecting_ ? 1 : 0);
     error_.set(error_text_);
     lv_subject_set_int(&has_error_, error_text_.empty() ? 0 : 1);
     // Last: the page the stage shows is complete when it appears.

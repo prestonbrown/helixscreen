@@ -271,7 +271,6 @@ class SkewRingRunner {
     helix::Subject has_walls_{};
     helix::Subject has_note_{};
     helix::Subject can_save_{};
-    helix::Subject inspect_subject_{};
     helix::Subject back_hidden_{};
     helix::Subject skip_hidden_{};
     helix::Subject primary_hidden_{};

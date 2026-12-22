@@ -8,7 +8,6 @@
 #include "chamber_heater_backend.h"
 #include "core/text_io.h"
 #include "env_knobs.h"
-#include "klipper_config_editor.h"
 #include "macro_param_cache.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
@@ -120,12 +119,11 @@ std::vector<std::string> first_listed(const json& objects) {
 
 namespace {
 
-/// The one-line options of a config file's [extruder] section, by lowercased
-/// name, as a restart reads them; nullopt when the file has no [extruder].
-/// Enough for the keys a mock restart reads back, not a config parser.
-std::optional<std::map<std::string, std::string>> extruder_options(const std::string& content) {
-    std::optional<std::map<std::string, std::string>> options;
-    bool in_extruder = false;
+/// Each section's options. Enough for the keys a mock restart reads back, not a config parser.
+std::map<std::string, std::map<std::string, std::string>>
+section_options(const std::string& content) {
+    std::map<std::string, std::map<std::string, std::string>> sections;
+    std::map<std::string, std::string>* current = nullptr;
     std::istringstream lines(content);
     std::string raw;
     while (std::getline(lines, raw)) {
@@ -135,41 +133,17 @@ std::optional<std::map<std::string, std::string>> extruder_options(const std::st
             continue;
         }
         if (line.front() == '[') {
-            in_extruder = line == "[extruder]";
-            if (in_extruder && !options) {
-                options.emplace();
-            }
+            current = &sections[line.substr(1, line.find(']') - 1)];
             continue;
         }
         const auto delim = line.find_first_of(":=");
-        if (!in_extruder || delim == std::string::npos) {
+        if (!current || delim == std::string::npos) {
             continue;
         }
-        (*options)[helix::text_io::to_lower(helix::text_io::trim(line.substr(0, delim)))] =
+        (*current)[helix::text_io::to_lower(helix::text_io::trim(line.substr(0, delim)))] =
             std::string(helix::text_io::trim(line.substr(delim + 1)));
     }
-    return options;
-}
-
-/// @p content's [skew_correction] sections, as configfile.settings lists them.
-nlohmann::json skew_sections_of(const std::string& content) {
-    nlohmann::json out = nlohmann::json::object();
-    const auto structure = helix::system::KlipperConfigEditor::parse_structure(content);
-    for (const auto& [section, parsed] : structure.sections) {
-        if (section.rfind("skew_correction", 0) != 0) {
-            continue;
-        }
-        const std::string name = helix::text_io::to_lower(section);
-        out[name] = nlohmann::json::object();
-        for (const char* axis : {"xy_skew", "xz_skew", "yz_skew"}) {
-            if (const auto key = structure.find_key(section, axis)) {
-                const std::string value =
-                    helix::system::KlipperConfigEditor::config_value(key->value);
-                out[name][axis] = helix::text_io::parse_leading<double>(value).value_or(0.0);
-            }
-        }
-    }
-    return out;
+    return sections;
 }
 
 } // namespace
@@ -194,25 +168,38 @@ void MoonrakerClientMock::Impl::apply_written_config() {
             spdlog::info("[MoonrakerClientMock] Restart keeps the old values of {}", path);
             continue;
         }
+        const auto sections = section_options(content);
         if (path == "printer.cfg") {
-            skew_sections_ = skew_sections_of(content);
+            // configfile.settings lists a skew profile's axes as numbers.
+            skew_sections_ = nlohmann::json::object();
+            for (const auto& [name, options] : sections) {
+                if (name.rfind("skew_correction", 0) != 0) {
+                    continue;
+                }
+                auto& out = skew_sections_[helix::text_io::to_lower(name)];
+                out = nlohmann::json::object();
+                for (const auto& [key, value] : options) {
+                    out[key] = helix::text_io::parse_leading<double>(value).value_or(0.0);
+                }
+            }
         }
-        const auto extruder = extruder_options(content);
-        if (!extruder) {
+        const auto extruder = sections.find("extruder");
+        if (extruder == sections.end()) {
             continue;
         }
-        if (const auto nozzle = extruder->find("nozzle_diameter"); nozzle != extruder->end()) {
+        if (const auto nozzle = extruder->second.find("nozzle_diameter");
+            nozzle != extruder->second.end()) {
             if (const auto mm = helix::text_io::parse_leading<double>(nozzle->second);
                 mm && *mm > 0.0) {
                 extruder_nozzle_diameter_ = *mm;
             }
         }
-        const auto control = extruder->find("control");
-        const auto fan = extruder->find("cooling_fan");
-        if (control != extruder->end()) {
+        const auto control = extruder->second.find("control");
+        const auto fan = extruder->second.find("cooling_fan");
+        if (control != extruder->second.end()) {
             extruder_control_ = control->second;
         }
-        extruder_cooling_fan_ = fan != extruder->end() ? fan->second : std::string();
+        extruder_cooling_fan_ = fan != extruder->second.end() ? fan->second : std::string();
         spdlog::info("[MoonrakerClientMock] Restart reads {}: [extruder] control={} "
                      "cooling_fan='{}'",
                      path, kalico_extruder_control(), extruder_cooling_fan_);
