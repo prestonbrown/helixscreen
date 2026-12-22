@@ -1466,7 +1466,9 @@ void MoonrakerDiscoverySequence::continue_discovery_objects(uint64_t seq) {
                                     spdlog::debug("[Moonraker Client] Configfile query failed, "
                                                   "continuing: {}",
                                                   err.message);
-                                });
+                                },
+                                0, // default timeout
+                                failed_passes_ > 0);
 
                             // Step 5: Query MCU information for printer detection
                             // Find all MCU objects (e.g., "mcu", "mcu EBBCan", "mcu rpi")
@@ -1612,7 +1614,9 @@ void MoonrakerDiscoverySequence::continue_discovery_objects(uint64_t seq) {
                                             // queries failed
                                             complete_discovery_subscription(seq);
                                         }
-                                    });
+                                    },
+                                    0, // default timeout
+                                    failed_passes_ > 0);
                             }
                         });
                 };
