@@ -661,7 +661,6 @@ void InputShaperPanel::start_once_bed_clear(char axis) {
 
 void InputShaperPanel::proceed_with_preflight(char axis) {
     current_axis_ = axis;
-    last_calibrated_axis_ = axis;
     recommended_type_.clear();
     recommended_freq_ = 0.0f;
 
@@ -777,7 +776,6 @@ void InputShaperPanel::start_calibration(char axis) {
     }
 
     current_axis_ = axis;
-    last_calibrated_axis_ = axis;
     calibration_lifetime_.invalidate();
     auto cal_tok = calibration_lifetime_.token();
 
@@ -1459,21 +1457,6 @@ helix::calibration::SelectedShaper InputShaperPanel::selected_shaper_for(char ax
 
     return helix::calibration::resolve_selected_shaper(res, chart_data.shaper_curves,
                                                        chart_data.selected_shaper);
-}
-
-bool InputShaperPanel::resolve_shaper_for_apply(char axis, std::string& out_type,
-                                                float& out_freq) const {
-    const helix::calibration::SelectedShaper sel = selected_shaper_for(axis);
-
-    if (!sel.is_valid()) {
-        spdlog::debug("[InputShaper] {} axis: no selectable shaper to apply (type='{}', freq={})",
-                      axis, sel.type, sel.frequency);
-        return false;
-    }
-
-    out_type = sel.type;
-    out_freq = sel.frequency;
-    return true;
 }
 
 void InputShaperPanel::populate_axis_result(char axis, const InputShaperResult& result) {
