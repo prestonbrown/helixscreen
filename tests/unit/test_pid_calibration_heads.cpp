@@ -60,6 +60,18 @@ class NozzleBlockedMock : public helix::AmsBackendMock {
     }
 };
 
+/// Serves one stored calibration history to CalibrationHistory::load().
+class StoredHistoryAPI : public MoonrakerAPI {
+  public:
+    using MoonrakerAPI::MoonrakerAPI;
+    void database_get_item(const std::string&, const std::string&,
+                           helix::SharedCallback<void(const nlohmann::json&)> on_success,
+                           ErrorCallback) override {
+        on_success(stored);
+    }
+    nlohmann::json stored;
+};
+
 struct PidHeadsFixture : LVGLTestFixture {
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
     helix::PrinterState state;
@@ -521,6 +533,39 @@ TEST_CASE_METHOD(PidHeadsFixture, "A finished calibration waits for the user's c
         CHECK_FALSE(sent("SAVE_CONFIG"));
         CHECK(client.call_count("printer.restart") == restarts);
         CHECK(panel.get_state() == PIDCalibrationPanel::State::IDLE);
+    }
+    SECTION("Keep for Now after an old-format record keeps each heater's own date and name") {
+        // Written before heaters kept their own date and summary: one date, no summaries.
+        StoredHistoryAPI stored_api{client, state};
+        helix::calibration::History old;
+        old["heaters"] = {
+            "2026-03-04", "Nozzle Kp 1, Bed Kp 2",
+            nlohmann::json{
+                {"extruder", {{"control", "pid"}, {"kp", 1.0}, {"ki", 0.5}, {"kd", 9.0}}},
+                {"heater_bed", {{"control", "pid"}, {"kp", 2.0}, {"ki", 0.25}, {"kd", 8.0}}}}};
+        stored_api.stored = helix::calibration::history_to_json(old);
+        history.load(stored_api);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        REQUIRE(history.entry("heaters") != nullptr);
+        REQUIRE(history.entry("heaters")->date == "2026-03-04");
+
+        Access::result_keep(panel);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+
+        const auto* kept = history.entry("heaters");
+        REQUIRE(kept != nullptr);
+        // The heater that was not tuned keeps the date the whole record had.
+        CHECK(kept->values["heater_bed"]["date"] == "2026-03-04");
+        CHECK(kept->values["extruder"]["date"] != "2026-03-04");
+        CHECK(kept->values["heater_bed"]["summary"].get<std::string>().rfind("Bed", 0) == 0);
+        // The joined summary names both heaters.
+        CHECK(kept->summary.find("Nozzle") != std::string::npos);
+        CHECK(kept->summary.find("Bed") != std::string::npos);
+        // The cards show each heater's own date.
+        const std::string bed = text("pid_bed_today");
+        const std::string nozzle = text("pid_nozzle_today");
+        CHECK(bed.find("Mar 4") != std::string::npos);
+        CHECK(nozzle.find("Mar 4") == std::string::npos);
     }
     SECTION("Discard restarts Klipper to drop the staged result") {
         Access::result_discard(panel);

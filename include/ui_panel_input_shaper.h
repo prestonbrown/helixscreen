@@ -311,13 +311,9 @@ class InputShaperPanel : public OverlayBase {
      */
     void refresh_axis_display(char axis);
 
-    /// Shaper the user has chosen for an axis, falling back to the firmware recommendation.
-    /// Returns false when there is nothing valid to apply.
-    bool resolve_shaper_for_apply(char axis, std::string& out_type, float& out_freq) const;
-
-    /// Same resolution as resolve_shaper_for_apply(), keeping the metrics the
-    /// config write does not need but the caller may. Invalid when the axis has
-    /// no result and no selection.
+    /// The shaper the user chose for an axis, falling back to the firmware recommendation,
+    /// with the metrics the config write does not need. Invalid when the axis has no
+    /// result and no selection.
     [[nodiscard]] helix::calibration::SelectedShaper selected_shaper_for(char axis) const;
 
     // Widget/client references (overlay_root_ inherited from OverlayBase)
@@ -480,7 +476,6 @@ class InputShaperPanel : public OverlayBase {
     char current_axis_ = 'X';
     /// MEASURING and not yet past the sweep: the live chart has data to stream.
     bool sweeping_ = false;
-    char last_calibrated_axis_ = 'X'; ///< Axis most recently calibrated (for apply)
     std::string recommended_type_;
     float recommended_freq_ = 0.0f;
 
