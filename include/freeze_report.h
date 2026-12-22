@@ -85,6 +85,13 @@ class PresentFailureWatch {
         return true;
     }
 
+    /// Forget the run under way. Frames either side of a time in the background are
+    /// not one run: nothing was presented in between.
+    void reset() {
+        failing_ = false;
+        reported_ = false;
+    }
+
     /// How long the current run of failures has lasted.
     uint32_t failing_ms(uint32_t now_ms) const {
         return failing_ ? now_ms - since_ms_ : 0;

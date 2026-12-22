@@ -44,6 +44,26 @@ TEST_CASE("A run of failed frames is a freeze only once it has lasted", "[freeze
     CHECK(watch.frame(true, 60000 + kAfter));
 }
 
+TEST_CASE("Failed frames either side of the background are not one run", "[freeze]") {
+    PresentFailureWatch watch;
+    constexpr uint32_t kAfter = PresentFailureWatch::kReportAfterMs;
+    constexpr uint32_t kBack = 3600000;
+
+    CHECK_FALSE(watch.frame(true, 1000));
+    watch.reset();
+    CHECK(watch.failing_ms(kBack) == 0);
+
+    // Failing again after the return is timed from there, and still reported.
+    CHECK_FALSE(watch.frame(true, kBack));
+    CHECK_FALSE(watch.frame(true, kBack + kAfter - 1));
+    CHECK(watch.frame(true, kBack + kAfter));
+
+    // A run already reported before the background does not silence one after it.
+    watch.reset();
+    CHECK_FALSE(watch.frame(true, 2 * kBack));
+    CHECK(watch.frame(true, 2 * kBack + kAfter));
+}
+
 TEST_CASE("A freeze report says what stopped, where, and what came before", "[freeze]") {
     helix::freeze_report::Freeze freeze;
     freeze.what = "main loop stopped";
