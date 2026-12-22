@@ -14,6 +14,7 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "calibration_catalog.h"
+#include "calibration_history_store.h"
 #include "core/observer_factory.h"
 #include "core/update_queue.h"
 #include "filament_database.h"
@@ -1584,4 +1585,24 @@ TEST_CASE_METHOD(BedMeshDialogFixture,
         CHECK(Modal::get_top() != naming);
         CHECK(any_sent(sent(), "G29"));
     }
+}
+
+TEST_CASE_METHOD(BedMeshPanelFlowFixture,
+                 "a finished standalone mesh calibration is recorded as run",
+                 "[bed_mesh_flow][history]") {
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+    set_bed(24.0, 0.0);
+
+    BedMeshPanel panel;
+    panel.set_api(&api);
+    panel.init_subjects();
+    REQUIRE(history.entry("bed_mesh") == nullptr);
+    calibrate_as(panel, "cold");
+
+    REQUIRE(successes.size() == 1); // the flow reached its end
+    const auto* entry = history.entry("bed_mesh");
+    REQUIRE(entry != nullptr);
+    CHECK(entry->values.value("profile", "") == "cold");
+    history.clear();
 }
