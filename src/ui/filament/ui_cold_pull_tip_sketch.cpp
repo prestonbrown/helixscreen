@@ -6,6 +6,7 @@
 #include "helix-xml/src/xml/lv_xml_parser.h"
 #include "helix-xml/src/xml/lv_xml_widget.h"
 #include "helix-xml/src/xml/parsers/lv_xml_obj_parser.h"
+#include "illustration_kit.h"
 #include "lvgl.h"
 #include "theme_manager.h"
 
@@ -18,6 +19,8 @@
 namespace helix::ui {
 
 namespace {
+
+namespace art = illustration;
 
 /// Along the tip as a fraction of its length, half thickness as a fraction of its height.
 struct ProfilePoint {
@@ -50,36 +53,6 @@ struct Frame {
     }
 };
 
-lv_point_precise_t pt(float x, float y) {
-    return {static_cast<lv_value_precise_t>(x), static_cast<lv_value_precise_t>(y)};
-}
-
-void fill_tri(lv_layer_t* layer, lv_point_precise_t a, lv_point_precise_t b, lv_point_precise_t c,
-              lv_color_t color, lv_opa_t opa) {
-    lv_draw_triangle_dsc_t dsc;
-    lv_draw_triangle_dsc_init(&dsc);
-    dsc.color = color;
-    dsc.opa = opa;
-    dsc.p[0] = a;
-    dsc.p[1] = b;
-    dsc.p[2] = c;
-    lv_draw_triangle(layer, &dsc);
-}
-
-void stroke(lv_layer_t* layer, lv_point_precise_t a, lv_point_precise_t b, lv_color_t color,
-            int32_t width, lv_opa_t opa) {
-    lv_draw_line_dsc_t dsc;
-    lv_draw_line_dsc_init(&dsc);
-    dsc.color = color;
-    dsc.width = width;
-    dsc.opa = opa;
-    dsc.round_start = 1;
-    dsc.round_end = 1;
-    dsc.p1 = a;
-    dsc.p2 = b;
-    lv_draw_line(layer, &dsc);
-}
-
 /// Fills the profile from @p from_along on, scaled across its thickness by @p scale.
 void fill_band(lv_layer_t* layer, const Frame& f, float scale, float from_along, lv_color_t color,
                lv_opa_t opa) {
@@ -93,25 +66,19 @@ void fill_band(lv_layer_t* layer, const Frame& f, float scale, float from_along,
         const float along0 = a.along + (b.along - a.along) * t;
         const float half0 = (a.half + (b.half - a.half) * t) * scale;
         const float half1 = b.half * scale;
-        const auto tl = pt(f.x(along0), f.y(-half0));
-        const auto bl = pt(f.x(along0), f.y(half0));
-        const auto tr = pt(f.x(b.along), f.y(-half1));
-        const auto br = pt(f.x(b.along), f.y(half1));
+        const auto tl = art::Pt{f.x(along0), f.y(-half0)};
+        const auto bl = art::Pt{f.x(along0), f.y(half0)};
+        const auto tr = art::Pt{f.x(b.along), f.y(-half1)};
+        const auto br = art::Pt{f.x(b.along), f.y(half1)};
         // Two antialiased triangles leave a visible seam down a long diagonal, so
         // the long runs are one rectangle or one triangle.
         if (half0 == half1) {
-            lv_draw_rect_dsc_t rect;
-            lv_draw_rect_dsc_init(&rect);
-            rect.bg_color = color;
-            rect.bg_opa = opa;
-            const lv_area_t area{static_cast<int32_t>(tl.x), static_cast<int32_t>(tl.y),
-                                 static_cast<int32_t>(br.x), static_cast<int32_t>(br.y)};
-            lv_draw_rect(layer, &rect, &area);
+            art::fill_pixels(layer, tl.x, tl.y, br.x, br.y, color, opa);
         } else if (half1 == 0.0f) {
-            fill_tri(layer, tl, br, bl, color, opa);
+            art::fill_triangle(layer, tl, br, bl, color, opa);
         } else {
-            fill_tri(layer, tl, tr, br, color, opa);
-            fill_tri(layer, tl, br, bl, color, opa);
+            art::fill_triangle(layer, tl, tr, br, color, opa);
+            art::fill_triangle(layer, tl, br, bl, color, opa);
         }
     }
 }
@@ -122,8 +89,8 @@ void stroke_edge(lv_layer_t* layer, const Frame& f, float scale, lv_color_t colo
     for (size_t i = 1; i < kProfile.size(); ++i) {
         const ProfilePoint& a = kProfile[i - 1];
         const ProfilePoint& b = kProfile[i];
-        stroke(layer, pt(f.x(a.along), f.y(a.half * scale)), pt(f.x(b.along), f.y(b.half * scale)),
-               color, width, opa);
+        art::stroke_round(layer, art::Pt{f.x(a.along), f.y(a.half * scale)},
+                          art::Pt{f.x(b.along), f.y(b.half * scale)}, color, width, opa);
     }
 }
 
@@ -131,17 +98,18 @@ void draw_wisp(lv_layer_t* layer, const Frame& f, lv_color_t color) {
     constexpr std::array<ProfilePoint, 4> kWisp = {
         {{0.97f, 0.00f}, {0.982f, -0.015f}, {0.992f, -0.05f}, {1.00f, -0.10f}}};
     for (size_t i = 1; i < kWisp.size(); ++i) {
-        stroke(layer, pt(f.x(kWisp[i - 1].along), f.y(kWisp[i - 1].half)),
-               pt(f.x(kWisp[i].along), f.y(kWisp[i].half)), color, 1, LV_OPA_COVER);
+        art::stroke_round(layer, art::Pt{f.x(kWisp[i - 1].along), f.y(kWisp[i - 1].half)},
+                          art::Pt{f.x(kWisp[i].along), f.y(kWisp[i].half)}, color, 1, LV_OPA_COVER);
     }
 }
 
 void draw_dirt(lv_layer_t* layer, const Frame& f, lv_color_t carbon, lv_color_t old_colour) {
     // The old colour stays where the melt was: the taper, streaking back into the body.
     fill_band(layer, f, 0.8f, 0.80f, old_colour, LV_OPA_80);
-    stroke(layer, pt(f.x(0.58f), f.y(0.06f)), pt(f.x(0.82f), f.y(0.05f)), old_colour, 2, LV_OPA_60);
-    stroke(layer, pt(f.x(0.66f), f.y(-0.08f)), pt(f.x(0.82f), f.y(-0.07f)), old_colour, 2,
-           LV_OPA_50);
+    art::stroke_round(layer, art::Pt{f.x(0.58f), f.y(0.06f)}, art::Pt{f.x(0.82f), f.y(0.05f)},
+                      old_colour, 2, LV_OPA_60);
+    art::stroke_round(layer, art::Pt{f.x(0.66f), f.y(-0.08f)}, art::Pt{f.x(0.82f), f.y(-0.07f)},
+                      old_colour, 2, LV_OPA_50);
 
     struct Speck {
         float along;
@@ -194,8 +162,8 @@ void on_draw(lv_event_t* e) {
     fill_band(layer, f, 1.0f, 0.0f, shade, LV_OPA_COVER);
     fill_band(layer, f, kInnerBand, 0.0f, body, LV_OPA_COVER);
     stroke_edge(layer, f, -0.42f, light, 2, LV_OPA_80);
-    stroke(layer, pt(f.x(kMeltStep), f.y(-0.25f)), pt(f.x(kMeltStep), f.y(0.25f)), shade, 2,
-           LV_OPA_70);
+    art::stroke_round(layer, art::Pt{f.x(kMeltStep), f.y(-0.25f)},
+                      art::Pt{f.x(kMeltStep), f.y(0.25f)}, shade, 2, LV_OPA_70);
     if (lv_obj_get_user_data(obj) != nullptr) {
         draw_dirt(layer, f, lv_color_darken(body, LV_OPA_90), theme_manager_get_color("primary"));
     }

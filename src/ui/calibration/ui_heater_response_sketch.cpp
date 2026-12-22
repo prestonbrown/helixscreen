@@ -6,6 +6,7 @@
 #include "helix-xml/src/xml/lv_xml_parser.h"
 #include "helix-xml/src/xml/lv_xml_widget.h"
 #include "helix-xml/src/xml/parsers/lv_xml_obj_parser.h"
+#include "illustration_kit.h"
 #include "lvgl.h"
 #include "theme_manager.h"
 
@@ -17,6 +18,8 @@
 namespace helix::ui {
 
 namespace {
+
+namespace art = illustration;
 
 /// The curves live in a 220 x 36 box with the target at y = 18.
 constexpr float kBoxW = 220.0f;
@@ -65,40 +68,19 @@ P bezier(const Cubic& c, float t) {
             w0 * c.a.y + w1 * c.c1.y + w2 * c.c2.y + w3 * c.b.y};
 }
 
-void stroke(lv_layer_t* layer, lv_point_precise_t a, lv_point_precise_t b, lv_color_t color,
-            int32_t width, int32_t dash) {
-    lv_draw_line_dsc_t dsc;
-    lv_draw_line_dsc_init(&dsc);
-    dsc.color = color;
-    dsc.width = width;
-    dsc.round_start = 1;
-    dsc.round_end = 1;
-    if (dash > 0) {
-        dsc.dash_width = dash;
-        dsc.dash_gap = dash;
-        dsc.round_start = 0;
-        dsc.round_end = 0;
-    }
-    dsc.p1 = a;
-    dsc.p2 = b;
-    lv_draw_line(layer, &dsc);
-}
-
 template <size_t N>
 void draw_curve(lv_layer_t* layer, const std::array<Cubic, N>& curve, const lv_area_t& c,
                 lv_color_t color) {
     const float sx = static_cast<float>(lv_area_get_width(&c)) / kBoxW;
     const float sy = static_cast<float>(lv_area_get_height(&c)) / kBoxH;
     auto map = [&](P p) {
-        return lv_point_precise_t{static_cast<lv_value_precise_t>(c.x1 + p.x * sx),
-                                  static_cast<lv_value_precise_t>(c.y1 + p.y * sy)};
+        return art::Pt{static_cast<float>(c.x1) + p.x * sx, static_cast<float>(c.y1) + p.y * sy};
     };
     for (const Cubic& seg : curve) {
-        lv_point_precise_t prev = map(seg.a);
+        art::Pt prev = map(seg.a);
         for (int i = 1; i <= kStepsPerSegment; ++i) {
-            const lv_point_precise_t next =
-                map(bezier(seg, static_cast<float>(i) / kStepsPerSegment));
-            stroke(layer, prev, next, color, 2, 0);
+            const art::Pt next = map(bezier(seg, static_cast<float>(i) / kStepsPerSegment));
+            art::stroke_round(layer, prev, next, color, 2);
             prev = next;
         }
     }
@@ -112,11 +94,10 @@ void on_draw(lv_event_t* e) {
     if (lv_area_get_width(&c) <= 0 || lv_area_get_height(&c) <= 0) {
         return;
     }
-    const auto target_y = static_cast<lv_value_precise_t>(
-        c.y1 + kTargetY * static_cast<float>(lv_area_get_height(&c)) / kBoxH);
-    stroke(layer, {static_cast<lv_value_precise_t>(c.x1), target_y},
-           {static_cast<lv_value_precise_t>(c.x2), target_y}, theme_manager_get_color("border"), 1,
-           4);
+    const float target_y =
+        static_cast<float>(c.y1) + kTargetY * static_cast<float>(lv_area_get_height(&c)) / kBoxH;
+    art::stroke(layer, {static_cast<float>(c.x1), target_y}, {static_cast<float>(c.x2), target_y},
+                theme_manager_get_color("border"), 1, LV_OPA_COVER, 4);
 
     const bool mpc = lv_obj_get_user_data(obj) != nullptr;
     if (mpc) {

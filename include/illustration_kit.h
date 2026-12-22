@@ -21,11 +21,19 @@ void fill_rect(lv_layer_t* layer, float x1, float y1, float x2, float y2, lv_col
                lv_opa_t opa = LV_OPA_COVER, float radius = 0.0f);
 void outline_rect(lv_layer_t* layer, float x1, float y1, float x2, float y2, lv_color_t color,
                   int32_t width, float radius = 0.0f);
-void fill_triangle(lv_layer_t* layer, Pt a, Pt b, Pt c, lv_color_t color);
+void fill_triangle(lv_layer_t* layer, Pt a, Pt b, Pt c, lv_color_t color,
+                   lv_opa_t opa = LV_OPA_COVER);
+/// fill_rect() on whole pixels, both corners inside: the coordinates are cut down to
+/// integers, for a drawing laid out against the edges of an lv_area_t.
+void fill_pixels(lv_layer_t* layer, float x1, float y1, float x2, float y2, lv_color_t color,
+                 lv_opa_t opa = LV_OPA_COVER, int32_t radius = 0);
 void fill_circle(lv_layer_t* layer, Pt center, float r, lv_color_t color);
 /// @p dash > 0 draws dashes that long with gaps the same.
 void stroke(lv_layer_t* layer, Pt a, Pt b, lv_color_t color, int32_t width,
             lv_opa_t opa = LV_OPA_COVER, int32_t dash = 0);
+/// stroke() with round ends, which join into a smooth polyline.
+void stroke_round(lv_layer_t* layer, Pt a, Pt b, lv_color_t color, int32_t width,
+                  lv_opa_t opa = LV_OPA_COVER);
 /// One line of text, centered on @p center. LVGL copies @p text.
 void text_centered(lv_layer_t* layer, const char* text, Pt center, const lv_font_t* font,
                    lv_color_t color);
