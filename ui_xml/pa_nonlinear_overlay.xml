@@ -31,7 +31,7 @@
         <bind_flag_if_eq subject="pa_nl_busy" flag="hidden" ref_value="2"/>
       </header_action>
       <header_action name="pa_nl_btn_discard" icon="close" text="Discard" callback="on_pa_nl_discard">
-        <bind_flag_if cond="pa_nl_stage ne 0 and pa_nl_stage ne 3" flag="hidden"/>
+        <bind_flag_if cond="pa_nl_stage ne 0 and pa_nl_stage ne 3 and pa_nl_stage ne 4" flag="hidden"/>
       </header_action>
     </overlay_panel-actions>
     <overlay_panel-overlay_content style_pad_left="#space_lg"
@@ -393,7 +393,7 @@
             </text_small>
           </lv_obj>
           <lv_obj width="0"
-                  height="content" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                  height="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
                   flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
             <lv_obj name="pa_nl_slicer_card"
                     width="100%" height="content" flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
@@ -410,32 +410,31 @@
                           long_mode="wrap"
                           text="Clear pressure advance in your slicer's filament profile. A slicer that sets it replaces these values at every print."/>
             </lv_obj>
+            <!-- Offered where the print-start macro applies pressure advance per material. It sits
+                 here because the longer locales leave the footer room for two buttons. -->
+            <ui_button name="pa_nl_btn_save_material"
+                       width="100%" height="#cal_button_h" variant="outline" bind_text="pa_nl_save_material">
+              <bind_state_if_eq subject="material_pa_ready" state="disabled" ref_value="0"/>
+              <event_cb trigger="clicked" callback="on_pa_nl_save_material"/>
+            </ui_button>
+            <text_small name="pa_nl_result_error"
+                        width="100%" bind_text="pa_nl_error" long_mode="wrap" style_text_color="#danger"/>
+            <!-- What Save to Config does, so it sits at the bottom, above that button. -->
+            <lv_obj width="1" height="0" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>
             <text_small name="pa_nl_result_hint"
                         width="100%" long_mode="wrap" style_text_color="#text_muted"
                         text="Sets the default for every filament on this extruder, and restarts Klipper.">
               <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
             </text_small>
-            <text_small name="pa_nl_result_error"
-                        width="100%" bind_text="pa_nl_error" long_mode="wrap" style_text_color="#danger"/>
           </lv_obj>
         </lv_obj>
         <lv_obj name="pa_nl_result_footer"
                 width="100%" height="#cal_footer_h" style_pad_all="0" style_bg_opa="0" style_border_width="1"
                 style_border_side="top" style_border_color="#border" flex_flow="row" style_flex_cross_place="center"
                 style_pad_gap="#space_sm" scrollable="false">
-          <ui_button name="pa_nl_btn_result_discard"
-                     height="#cal_button_h" variant="outline" icon="close" text="Discard">
-            <event_cb trigger="clicked" callback="on_pa_nl_discard"/>
-          </ui_button>
           <lv_obj width="0" height="1" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>
           <ui_button name="pa_nl_btn_keep" height="#cal_button_h" variant="secondary" text="Keep for Now">
             <event_cb trigger="clicked" callback="on_pa_nl_keep"/>
-          </ui_button>
-          <!-- Offered where the print-start macro applies pressure advance per material. -->
-          <ui_button name="pa_nl_btn_save_material"
-                     height="#cal_button_h" variant="outline" bind_text="pa_nl_save_material">
-            <bind_state_if_eq subject="material_pa_ready" state="disabled" ref_value="0"/>
-            <event_cb trigger="clicked" callback="on_pa_nl_save_material"/>
           </ui_button>
           <ui_button name="pa_nl_btn_save" height="#cal_button_h" icon="check" text="Save to Config">
             <event_cb trigger="clicked" callback="on_pa_nl_save"/>

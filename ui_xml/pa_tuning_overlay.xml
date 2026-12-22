@@ -402,7 +402,7 @@
             </text_small>
           </lv_obj>
           <lv_obj width="0"
-                  height="content" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                  height="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
                   flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
             <lv_obj name="pa_slicer_card"
                     width="100%" height="content" flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
@@ -418,11 +418,6 @@
                           long_mode="wrap"
                           text="Clear pressure advance in your slicer's filament profile. A slicer that sets it overwrites this value at every print."/>
             </lv_obj>
-            <text_small width="100%"
-                        long_mode="wrap" style_text_color="#text_muted"
-                        text="Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.">
-              <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
-            </text_small>
             <!-- Offered where the print-start macro applies pressure advance per material. It sits
                  here because the longer locales leave the footer room for two buttons. -->
             <ui_button name="pa_btn_save_material"
@@ -430,8 +425,13 @@
               <bind_state_if cond="material_pa_ready eq 0 or pa_tune_can_save_material eq 0" state="disabled"/>
               <event_cb trigger="clicked" callback="on_pa_tune_save_material"/>
             </ui_button>
-            <text_small name="pa_result_error"
-                        width="100%" bind_text="pa_tune_error" long_mode="wrap" style_text_color="#danger"/>
+            <!-- What Save to Config does, so it sits at the bottom, above that button. -->
+            <lv_obj width="1" height="0" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>
+            <text_small name="pa_result_hint"
+                        width="100%" long_mode="wrap" style_text_color="#text_muted"
+                        text="Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.">
+              <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+            </text_small>
           </lv_obj>
         </lv_obj>
         <lv_obj name="pa_result_footer"

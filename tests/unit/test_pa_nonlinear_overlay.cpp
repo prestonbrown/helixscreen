@@ -1069,6 +1069,9 @@ TEST_CASE_METHOD(
     set_int("pa_nl_stage", PaNonlinearOverlay::READY);
     CHECK(hidden(root, "pa_nl_btn_stop"));
     CHECK_FALSE(hidden(root, "pa_nl_btn_discard"));
+    // The result's Discard is this one too: its footer has no other.
+    set_int("pa_nl_stage", PaNonlinearOverlay::RESULT);
+    CHECK_FALSE(hidden(root, "pa_nl_btn_discard"));
 
     // One height for a one-sided pass, two for left against front.
     set_int("pa_nl_stage", PaNonlinearOverlay::JUDGE);
