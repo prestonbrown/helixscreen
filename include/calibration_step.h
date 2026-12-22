@@ -91,6 +91,9 @@ struct StepProgress {
     std::string phase;
     int percent = -1;
     StepLive live;
+    /// A second line under the phase while the step has something to say
+    /// about it; empty for none.
+    std::string detail;
 };
 
 /// What a step is given to run. Both callbacks are main-thread only, and done
