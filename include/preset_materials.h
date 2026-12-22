@@ -54,6 +54,12 @@ std::string name(int slot);
 /// All preset material names, slot-indexed.
 std::array<std::string, kPresetCount> all();
 
+/// The slot whose preset fits @p material: the one named exactly so, else the first
+/// of the same compatibility group whose nozzle temperature is in the material's
+/// range ("ASA" on the ABS slot, "PETG-CF" on PETG). -1 when none fits or the
+/// filament database cannot read the name.
+int slot_for_material(const std::string& material);
+
 /// Display label for a slot: "Bambu PLA" when a branded filament is attached to
 /// the slot, otherwise just the material name. Never use this as a material key.
 std::string display_label(int slot);
