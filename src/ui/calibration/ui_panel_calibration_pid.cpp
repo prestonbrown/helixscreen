@@ -27,6 +27,7 @@
 #include "core/timer_guard.h"
 #include "filament_database.h"
 #include "i_moonraker_api.h"
+#include "json_utils.h"
 #include "klippy_state.h"
 #include "locale_formats.h"
 #include "observe_language.h"
@@ -916,12 +917,16 @@ namespace {
 /// What a heater's stored result reads as: "Nozzle Kp 22.9 ..." or "Bed MPC".
 std::string heater_summary(const std::string& heater, const nlohmann::json& body) {
     const std::string label = heater == "heater_bed" ? lv_tr("Bed") : lv_tr("Nozzle");
-    if (body.value("control", "pid") == "mpc" || !body.contains("kp")) {
-        return body.value("control", "pid") == "mpc" ? fmt::format("{} MPC", label) : label;
+    if (helix::json_util::safe_string(body, "control", "pid") == "mpc") {
+        return fmt::format("{} MPC", label);
+    }
+    if (!body.contains("kp")) {
+        return label;
     }
     return fmt::format("{} {}", label,
-                       helix::calibration::format_pid(
-                           body["kp"].get<double>(), body.value("ki", 0.0), body.value("kd", 0.0)));
+                       helix::calibration::format_pid(helix::json_util::safe_double(body, "kp"),
+                                                      helix::json_util::safe_double(body, "ki"),
+                                                      helix::json_util::safe_double(body, "kd")));
 }
 
 } // namespace
@@ -963,7 +968,7 @@ void PIDCalibrationPanel::record_kept_result() {
     std::string joined;
     for (const auto& [name, body] : values.items()) {
         if (body.is_object() && body.contains("summary")) {
-            joined += (joined.empty() ? "" : ", ") + body["summary"].get<std::string>();
+            joined += (joined.empty() ? "" : ", ") + helix::json_util::safe_string(body, "summary");
         }
     }
     history.record(*api_, "heaters", joined, values);
@@ -2214,10 +2219,7 @@ void PIDCalibrationPanel::update_heater_cards() {
         if (last && last->values.is_object() && last->values.contains(heater)) {
             // A heater tuned since the entry was last written has its own date.
             const auto& body = last->values[heater];
-            std::string text = last->date;
-            if (body.is_object() && body.contains("date") && body["date"].is_string()) {
-                text = body["date"].get<std::string>();
-            }
+            const std::string text = helix::json_util::safe_string(body, "date", last->date);
             const auto date = helix::calibration::parse_iso_date(text);
             return date ? helix::locale::format_localized_month_day(&*date) : text;
         }
