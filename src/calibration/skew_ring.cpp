@@ -19,6 +19,42 @@ std::optional<double> middle(const Spot& spot) {
     return sorted.size() % 2 == 1 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2.0;
 }
 
+/// The standard deviation of one reading, pooled over every spot that was read again.
+double reading_sd(const Readings& readings) {
+    double squares = 0.0;
+    size_t freedom = 0;
+    for (const auto& direction : readings.spots) {
+        for (const Spot& spot : direction) {
+            const auto& values = spot.readings_mm;
+            if (values.size() < 2) {
+                continue;
+            }
+            double sum = 0.0;
+            for (const double v : values) {
+                sum += v;
+            }
+            const double mean = sum / static_cast<double>(values.size());
+            for (const double v : values) {
+                squares += (v - mean) * (v - mean);
+            }
+            freedom += values.size() - 1;
+        }
+    }
+    if (freedom == 0) {
+        return kAssumedReadingSdMm;
+    }
+    return std::max(std::sqrt(squares / static_cast<double>(freedom)), kMinReadingSdMm);
+}
+
+/// The variance of a direction's scale, from the readings behind its two spots.
+double scale_variance(const Readings& readings, Direction d, double sd, double both_nominal) {
+    double sum = 0.0;
+    for (const Side side : {Side::Outside, Side::Inside}) {
+        sum += sd * sd / static_cast<double>(readings.at(d, side).readings_mm.size());
+    }
+    return sum / (both_nominal * both_nominal);
+}
+
 /// How far the diagonals' average is from the straight directions'.
 double mismatch_of(const std::array<double, kDirections>& v) {
     const auto at = [&v](Direction d) { return v[static_cast<size_t>(d)]; };
@@ -73,7 +109,9 @@ bool worth_repeating(const Spot& spot) {
         return false;
     }
     const auto [low, high] = std::minmax_element(spot.readings_mm.begin(), spot.readings_mm.end());
-    return *high - *low > kSpreadMm;
+    // Two readings exactly the limit apart differ from it by rounding in binary.
+    constexpr double kRoundingMm = 1e-6;
+    return *high - *low > kSpreadMm + kRoundingMm;
 }
 
 std::optional<Result> solve(const Readings& readings) {
@@ -104,6 +142,10 @@ std::optional<Result> solve(const Readings& readings) {
     const double left_back = scale[static_cast<size_t>(Direction::LeftBack)];
     Result r;
     r.skew = 2.0 * (right_back - left_back) / (right_back + left_back);
+    // The diagonals' scales are both close to 1, so the skew moves one for one with each.
+    const double sd = reading_sd(readings);
+    r.skew_error = std::sqrt(scale_variance(readings, Direction::RightBack, sd, both_nominal) +
+                             scale_variance(readings, Direction::LeftBack, sd, both_nominal));
     r.scale_x = scale[static_cast<size_t>(Direction::LeftRight)];
     r.scale_y = scale[static_cast<size_t>(Direction::FrontBack)];
     r.mismatch = mismatch_of(scale);
@@ -114,6 +156,10 @@ std::optional<Result> solve(const Readings& readings) {
 
 bool consistent(const Result& result) {
     return result.mismatch <= kMaxMismatch;
+}
+
+bool skew_established(const Result& result) {
+    return std::abs(result.skew) > 2.0 * result.skew_error && consistent(result);
 }
 
 TurnedCheck compare_turned(const Result& normal, const Result& turned) {

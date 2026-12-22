@@ -73,13 +73,16 @@ enum class ReadingCheck {
 };
 [[nodiscard]] ReadingCheck check_reading(int ring_mm, Side side, double reading_mm);
 
-/// Readings of one spot further apart than this are worth taking again.
-inline constexpr double kSpreadMm = 0.04;
+/// Readings of one spot further apart than this are worth taking again. Provisional, until
+/// more rings have been measured.
+inline constexpr double kSpreadMm = 0.10;
 [[nodiscard]] bool worth_repeating(const Spot& spot);
 
 struct Result {
     /// Klipper's xy_skew: how far X shifts per mm of Y. Positive leans the back to the right.
     double skew = 0.0;
+    /// One standard deviation of @c skew, from how well the readings repeat.
+    double skew_error = 0.0;
     /// Printed length over nominal, as Orca's filament_shrink counts it (0.995 is 99.5%).
     double scale_x = 1.0;
     double scale_y = 1.0;
@@ -97,10 +100,19 @@ struct Result {
     }
 };
 
-/// Readings good to 0.02 mm stay under this 99% of the time. Over it, the skew is off by
-/// about as much as the skew a good printer has, so the spots are measured again.
-inline constexpr double kMaxMismatch = 0.0004;
+/// Over this the readings contradict each other by about as much as the skew a printer
+/// has, so the spots are measured again. Provisional, until more rings have been measured.
+inline constexpr double kMaxMismatch = 0.0008;
 [[nodiscard]] bool consistent(const Result& result);
+
+/// The standard deviation assumed for one reading when no spot has a repeat.
+inline constexpr double kAssumedReadingSdMm = 0.05;
+/// Repeats that happen to agree do not make a hand-held caliper better than this.
+inline constexpr double kMinReadingSdMm = 0.02;
+
+/// The skew is more than twice its own uncertainty and the readings are consistent():
+/// enough to save.
+[[nodiscard]] bool skew_established(const Result& result);
 
 /// nullopt while a spot has no reading, or its middle one is not plausible.
 [[nodiscard]] std::optional<Result> solve(const Readings& readings);

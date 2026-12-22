@@ -63,10 +63,11 @@ distance is (`RotationDistanceRunner`, `rotation_distance_overlay.xml`).
    +------------------------------------------------------+
    ```
 
-   One reading is enough to go on; up to three are kept and the middle one counts. A reading
-   3% off is refused with the likely reason (other ring, inside jaws). Readings more than
-   0.04 mm apart ask for one more. Order: all outsides, then all insides, so the caliper is
-   turned over once.
+   Each spot takes two readings; two more than 0.10 mm apart ask for a third, and the
+   middle one counts. A reading 3% off is refused with the likely reason (other ring, inside
+   jaws). Order: all outsides, then all insides, so the caliper is turned over once. A set
+   that contradicts itself asks once for the four spots of one side again; if it still does,
+   the print is uneven. Save is offered only for a skew more than twice its uncertainty.
 5. **Result**: skew as "0.12 mm per 100 mm" with a drawing that exaggerates it, shrinkage,
    and wall offset only when it matters. Then Save.
 6. **Check** (optional): print again with correction on, or turned 90 degrees, and compare.

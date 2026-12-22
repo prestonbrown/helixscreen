@@ -104,7 +104,15 @@ TEST_CASE("Skew ring: one slipped reading of three changes nothing", "[calibrati
     REQUIRE(result);
     CHECK(result->skew == Approx(0.002).margin(1e-5));
     CHECK(worth_repeating(spot));
-    CHECK_FALSE(worth_repeating(Spot{{good, good + 0.03}}));
+    CHECK_FALSE(worth_repeating(Spot{{good, good + 0.09}}));
+}
+
+TEST_CASE("Skew ring: readings more than 0.10 mm apart are worth taking again",
+          "[calibration][skew_ring]") {
+    // 111.81 - 111.71 is a hair over 0.1 in binary.
+    CHECK_FALSE(worth_repeating(Spot{{111.71, 111.81}}));
+    CHECK(worth_repeating(Spot{{111.73, 111.84}}));
+    CHECK_FALSE(worth_repeating(Spot{{111.73}}));
 }
 
 TEST_CASE("Skew ring: a missing or impossible reading gives no result",
@@ -143,7 +151,7 @@ TEST_CASE("Skew ring: readings that contradict each other are caught", "[calibra
     SECTION("a slip on one spot") {
         const auto d = GENERATE(Direction::LeftRight, Direction::RightBack, Direction::FrontBack,
                                 Direction::LeftBack);
-        const double slip = GENERATE(0.3, -0.3);
+        const double slip = GENERATE(0.4, -0.4);
         Readings r = printed(112, {0.001});
         const Side side = GENERATE(Side::Outside, Side::Inside);
         r.at(d, side).readings_mm[0] += slip;
@@ -167,6 +175,102 @@ TEST_CASE("Skew ring: readings that contradict each other are caught", "[calibra
         CHECK_FALSE(consistent(*result));
         CHECK(result->doubtful == Side::Outside);
     }
+}
+
+TEST_CASE("Skew ring: the contradiction limit is 0.08% of the length", "[calibration][skew_ring]") {
+    Result r;
+    r.mismatch = 0.00079;
+    CHECK(consistent(r));
+    r.mismatch = 0.00081;
+    CHECK_FALSE(consistent(r));
+}
+
+namespace {
+
+/// Ring 112 as measured by hand: dots 1 to 4, outside twice and inside once.
+Readings ring_112_by_hand() {
+    const std::vector<double> outside[4] = {
+        {111.71, 111.73}, {111.93, 111.94}, {111.73, 111.83}, {111.83, 111.74}};
+    const double inside[4] = {87.88, 88.03, 88.02, 87.89};
+    Readings r;
+    for (size_t i = 0; i < kDirections; ++i) {
+        r.at(static_cast<Direction>(i), Side::Outside).readings_mm = outside[i];
+        r.at(static_cast<Direction>(i), Side::Inside).readings_mm = {inside[i]};
+    }
+    return r;
+}
+
+/// Every spot of a perfect 112 ring, read twice the same.
+Readings twice_the_same() {
+    Readings r = printed(112, {});
+    for (auto& direction : r.spots) {
+        for (Spot& spot : direction) {
+            spot.readings_mm.push_back(spot.readings_mm[0]);
+        }
+    }
+    return r;
+}
+
+} // namespace
+
+TEST_CASE("Skew ring: a measured ring gives its skew with an uncertainty",
+          "[calibration][skew_ring]") {
+    const auto r = solve(ring_112_by_hand());
+    REQUIRE(r);
+    // Diagonals of 199.965 and 199.675 over 200.
+    CHECK(r->skew == Approx(0.00145).margin(5e-6));
+    // Repeats pooled: sqrt(0.0093 / 4) = 0.048 mm. Each diagonal is two outsides and one
+    // inside: sqrt(2 * (0.002325 / 2 + 0.002325)) / 200.
+    CHECK(r->skew_error == Approx(0.000418).margin(2e-6));
+    CHECK(consistent(*r));
+    CHECK(skew_established(*r));
+}
+
+TEST_CASE("Skew ring: the uncertainty of the skew follows the repeats",
+          "[calibration][skew_ring]") {
+    SECTION("no spot read twice: 0.05 mm a reading") {
+        const auto r = solve(printed(112, {}));
+        REQUIRE(r);
+        // sqrt(4 * 0.05^2) / 200
+        CHECK(r->skew_error == Approx(0.0005));
+    }
+    SECTION("repeats that agree are not trusted below 0.02 mm") {
+        const auto r = solve(twice_the_same());
+        REQUIRE(r);
+        // sqrt(4 * 0.02^2 / 2) / 200
+        CHECK(r->skew_error == Approx(0.0001414).margin(1e-6));
+    }
+    SECTION("a third reading of a diagonal narrows it") {
+        Readings r = twice_the_same();
+        Spot& spot = r.at(Direction::RightBack, Side::Outside);
+        spot.readings_mm.push_back(spot.readings_mm[0]);
+        const auto result = solve(r);
+        REQUIRE(result);
+        // sqrt(0.02^2 * (1/3 + 1/2 + 1/2 + 1/2)) / 200
+        CHECK(result->skew_error == Approx(0.0001354).margin(1e-6));
+    }
+    SECTION("repeats of a straight direction count towards the spread of a reading") {
+        Readings r = twice_the_same();
+        r.at(Direction::LeftRight, Side::Inside).readings_mm = {87.85, 88.15};
+        const auto result = solve(r);
+        REQUIRE(result);
+        // Pooled over 8 repeats: sqrt(0.045 / 8) = 0.075 mm, then sqrt(4 * 0.075^2 / 2) / 200.
+        CHECK(result->skew_error == Approx(0.00053).margin(1e-6));
+    }
+}
+
+TEST_CASE("Skew ring: a skew is established when it is over twice its uncertainty",
+          "[calibration][skew_ring]") {
+    Result r;
+    r.skew_error = 0.0004;
+    const double sign = GENERATE(1.0, -1.0);
+    r.skew = sign * 0.00081;
+    CHECK(skew_established(r));
+    r.skew = sign * 0.00079;
+    CHECK_FALSE(skew_established(r));
+    r.skew = sign * 0.002;
+    r.mismatch = 0.001;
+    CHECK_FALSE(skew_established(r));
 }
 
 TEST_CASE("Skew ring: a refused reading says what went wrong", "[calibration][skew_ring]") {
