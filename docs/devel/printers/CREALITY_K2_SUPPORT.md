@@ -20,14 +20,16 @@ covered by [K1 Series Support](CREALITY_K1_SUPPORT.md), where its user-confirmed
 recorded. The routing trap is described in `src/printer/ams_backend_cfs.cpp#"AmsBackendCfs::AmsBackendCfs("`.
 
 Detection has an entry for the K2, K2 Pro and K2 Plus, plus k2-improvements variants of the K2 Pro
-and K2 Plus, all sharing the `k2` preset. They are told apart by the model hostname or by the bed
-size the firmware declares in `gcode_macro product_param` (250-270, 290-310 and 340-360 mm); the
-mod's `_START_PRINT_VARS` macro picks the variant pair, and the bed picks the model within it. The
+and K2 Plus, all sharing the `k2` preset. They are told apart by their height: `stepper_z`
+`position_max` is about 350-360 mm on the K2 Plus, 303 mm on the K2 Pro and 270 mm on the K2, and a
+`build_volume_required` window on each entry rules out the other two on every firmware. The windows
+meet at 285 and 325 mm, and a `k2plus` or `k2pro` hostname outranks them, so a lowered travel limit
+does not rename the printer. The model hostname and the bed size stock firmware declares in `gcode_macro product_param` support that; the
+mod's `_START_PRINT_VARS` macro picks the variant pair. The
 mod documents only the K2 Plus, and a K2 Pro has been reported running it; with no report from a
-base K2 there is no base K2 variant, so a modded base K2 misses both mod windows and ties them,
-which detection offers as a choice and never saves. A K2 Plus or K2 Pro on the mod can also
-tie its Plus and Pro mod entries, because the mod's heuristic is definitive and the bonus that
-would separate them caps. When the printer was already saved as a type, the saved type
+base K2 there is no base K2 variant, and its height rules out both mod entries. Without a height the
+family ties, which detection offers as a choice and never saves. When the printer was already saved
+as a type, the saved type
 settles the tie only for a contender in its variant family: the saved type itself, or an entry
 related to it through `variant_of`. A contender that merely shares the saved type's picture
 does not count, and the identify step of the wizard preselects the printer the saved type

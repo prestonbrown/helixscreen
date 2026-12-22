@@ -1,0 +1,44 @@
+{
+  "provenance": "Fleet telemetry through 2026-12-11: the objects every one of 25 profiles of this machine reports, less the macros no detection rule reads. No device's own list is reproduced.",
+  "notes": [
+    "Sovol SV08 on mainline Klipper, without the stock probe_pressure",
+    "The hostname is a placeholder that names no model.",
+    "build_volume is the printable span telemetry carries, not the configured travel limits."
+  ],
+  "hostname": "localhost",
+  "kinematics": "corexy",
+  "mcu": "stm32h723xx",
+  "build_volume": {
+    "x_min": 0,
+    "x_max": 365,
+    "y_min": 0,
+    "y_max": 362,
+    "z_max": 347
+  },
+  "printer_objects": [
+    "gcode",
+    "webhooks",
+    "configfile",
+    "mcu",
+    "gcode_move",
+    "print_stats",
+    "virtual_sdcard",
+    "pause_resume",
+    "display_status",
+    "stepper_enable",
+    "tmc2209 extruder",
+    "heaters",
+    "motion_report",
+    "probe",
+    "quad_gantry_level",
+    "save_variables",
+    "exclude_object",
+    "heater_bed",
+    "idle_timeout",
+    "query_endstops",
+    "toolhead",
+    "extruder",
+    "system_stats",
+    "manual_probe"
+  ]
+}
