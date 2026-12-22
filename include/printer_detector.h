@@ -222,7 +222,10 @@ class PrinterDetector {
      * installer, so the home panel can resolve the correct printer image.
      * Several entries can share one preset; the one marked
      * `"preset_default": true` answers for the family, and a family without a
-     * marked entry answers with its first entry in database order.
+     * marked entry answers with its first entry in database order. A default
+     * that also sets `"preset_default_on_tie": true` names a preset install
+     * whose detection ties between the family's machines; without it such a tie
+     * saves no type.
      *
      * @param preset_name Platform preset name (e.g., "ad5x", "k1", "cc1")
      * @return Matching printer name, empty string if no entry matches

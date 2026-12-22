@@ -1,0 +1,49 @@
+{
+  "provenance": "Fleet telemetry through 2026-12-11: the objects every one of 2 profiles of this machine reports, less the macros no detection rule reads. No device's own list is reproduced.",
+  "notes": [
+    "Ender-3 V3, which reports corexz kinematics",
+    "The hostname is a placeholder that names no model.",
+    "build_volume is the printable span telemetry carries, not the configured travel limits."
+  ],
+  "hostname": "localhost",
+  "kinematics": "corexz",
+  "mcu": "gd32f303xe",
+  "build_volume": {
+    "x_min": 0,
+    "x_max": 229,
+    "y_min": 0,
+    "y_max": 231,
+    "z_max": 275
+  },
+  "printer_objects": [
+    "webhooks",
+    "configfile",
+    "mcu",
+    "mcu nozzle_mcu",
+    "mcu leveling_mcu",
+    "virtual_pins",
+    "gcode_move",
+    "print_stats",
+    "idle_timeout",
+    "filament_switch_sensor filament_sensor",
+    "heaters",
+    "gcode_macro _LINE_PURGE",
+    "probe",
+    "virtual_sdcard",
+    "tmc2209 stepper_x",
+    "tmc2209 stepper_y",
+    "tmc2209 stepper_z",
+    "tmc2209 extruder",
+    "heater_bed",
+    "bed_mesh",
+    "display_status",
+    "pause_resume",
+    "exclude_object",
+    "motion_report",
+    "query_endstops",
+    "system_stats",
+    "manual_probe",
+    "toolhead",
+    "extruder"
+  ]
+}

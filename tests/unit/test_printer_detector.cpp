@@ -1338,34 +1338,22 @@ PrinterHardwareData stock_q2_hardware(bool with_m4029) {
 
 TEST_CASE_METHOD(
     PrinterDetectorFixture,
-    "PrinterDetector: stock Q2 on 1.1.1 firmware stays a QIDI, not an Artillery or Max 4",
+    "PrinterDetector: stock Q2 on 1.1.1 firmware is a Q2, not an Artillery or an older QIDI",
     "[printer][qidi][q2][regression]") {
     auto result = PrinterDetector::detect(stock_q2_hardware(/*with_m4029=*/false));
     CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
             result.runner_up_confidence, result.margin(), result.tied_count);
 
     REQUIRE(result.detected());
-    // Nothing in the stock firmware names a model, so five QIDI entries tie
-    // and the winner is a tiebreak. The regression under guard is that the
-    // shared probe_air/multi_color_controller objects do not hand this
-    // machine to the Artillery M1 Pro or the Qidi Max 4. The family guard
-    // catches a drift to any other non-Qidi winner, not just the two named.
-    REQUIRE(result.type_name.rfind("Qidi", 0) == 0);
-    REQUIRE(result.type_name != "Artillery M1 Pro");
-    REQUIRE(result.type_name != "Qidi Max 4");
-    REQUIRE(result.margin() == 0);
-    REQUIRE(result.tied_count > 1);
-    REQUIRE_FALSE(PrinterDetector::meets_autosave_threshold(result));
+    // probe_air rules out the older QIDIs, and shared probe_air and
+    // multi_color_controller objects hand this machine to neither the
+    // Artillery M1 Pro nor the Qidi Max 4.
+    REQUIRE(result.type_name == "Qidi Q2");
+    REQUIRE(PrinterDetector::meets_autosave_threshold(result));
 }
 
 // On 01.01.02+ the M4029 macro vetoes the Artillery M1 Pro on its own, so the
 // demoted probe_air is what keeps the Qidi Max 4 off this profile.
-//
-// This case does NOT yet land on "Qidi Q2". Every Qidi entry fingerprints the
-// same shared stock firmware (chamber heater + M141/M191/CLEAR_NOZZLE) and
-// nothing model-specific outranks it, so five Qidi models tie on score and the
-// winner is decided by database order. Pinning the exact (wrong) winner here
-// would just cement that, so this asserts only the regression that is fixed.
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: stock Q2 on 01.01.02+ firmware is not an Artillery or a Max 4",
                  "[printer][qidi][q2][regression]") {
@@ -1408,6 +1396,75 @@ TEST_CASE("PrinterDetector: a stock Q2 and a stock Plus 4 are each named from th
         REQUIRE(result.type_name == "Qidi Plus 4");
         REQUIRE(result.margin() >= PrinterDetector::kDetectMinMargin);
     }
+}
+
+// Real machines whose hostname names no model, read through discovery's own
+// object parse. The objects alone either name the machine or leave an honest
+// tie that includes it; they never name another one.
+namespace {
+PrinterDetectionResult detect_fleet_capture(const char* name) {
+    const auto cap = helix::test::load_printer_capture(name);
+    helix::PrinterDiscovery discovery;
+    discovery.parse_objects(cap.at("printer_objects"));
+    discovery.set_hostname(cap.at("hostname").get<std::string>());
+    discovery.set_kinematics(cap.at("kinematics").get<std::string>());
+    discovery.set_mcu(cap.at("mcu").get<std::string>());
+    discovery.set_build_volume(helix::test::printer_capture(name).build_volume);
+    return PrinterDetector::auto_detect(discovery);
+}
+} // namespace
+
+TEST_CASE("PrinterDetector: a fleet machine on a generic hostname is named from its objects",
+          "[printer][detector][fleet]") {
+    const auto [capture, model] = GENERATE(table<const char*, const char*>({
+        {"flashforge_ad5x_afclite", "FlashForge Adventurer 5X"},
+        {"qidi_q2_load_cell", "Qidi Q2"},
+        {"flsun_s1_generic_host", "FLSUN S1 / S1 Pro"},
+    }));
+    const auto result = detect_fleet_capture(capture);
+    CAPTURE(capture, result.type_name, result.confidence, result.runner_up_type_name,
+            result.margin());
+    CHECK(result.type_name == model);
+    CHECK(PrinterDetector::meets_autosave_threshold(result));
+}
+
+TEST_CASE("PrinterDetector: a fleet machine its objects cannot name ties with its look-alikes",
+          "[printer][detector][fleet]") {
+    struct Row {
+        const char* capture;
+        const char* model;
+        std::vector<std::string> contenders;
+    };
+    const auto row = GENERATE(Row{"creality_k2_plus_stock_generic_host",
+                                  "Creality K2 Plus",
+                                  {"Creality K2", "Creality K2 Plus", "Creality K2 Pro"}},
+                              Row{"creality_k1_max_generic_host",
+                                  "Creality K1 Max",
+                                  {"Creality K1", "Creality K1 Max", "Creality K1C"}},
+                              Row{"creality_k1c_generic_host",
+                                  "Creality K1C",
+                                  {"Creality K1", "Creality K1 Max", "Creality K1C"}},
+                              Row{"creality_ender3_v3_generic_host",
+                                  "Creality Ender-3 V3",
+                                  {"Creality Ender-3 V3", "PrusaWire", "Voron Switchwire"}});
+    const auto result = detect_fleet_capture(row.capture);
+    auto contenders = result.contenders;
+    std::sort(contenders.begin(), contenders.end());
+    CAPTURE(row.capture, row.model, result.type_name, result.confidence, result.margin());
+    CHECK(contenders == row.contenders);
+    CHECK_FALSE(PrinterDetector::meets_autosave_threshold(result));
+}
+
+TEST_CASE("PrinterDetector: a T1 Pro whose enclosure light is t1_box_light is a T1 Pro",
+          "[printer][detector][flsun]") {
+    const PrinterHardwareData hardware{.heaters = {"extruder", "heater_bed"},
+                                       .hostname = "localhost",
+                                       .printer_objects = {"t1_box_light", "bed_mesh", "probe"},
+                                       .kinematics = "delta"};
+    const auto result = PrinterDetector::detect(hardware);
+    CAPTURE(result.type_name, result.confidence, result.margin());
+    CHECK(result.type_name == "FLSUN T1 Pro");
+    CHECK(PrinterDetector::meets_autosave_threshold(result));
 }
 
 // A real Qidi Q2, as its owner's machine reports itself
@@ -1463,9 +1520,12 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     // The overload the running app calls. It reads the margin off the result
     // rather than being handed one, so a tie reaches the decision as a tie: a
     // caller that lost the value would otherwise warn on evidence that fits
-    // five models equally (prestonbrown/helixscreen#1431). A Q2 on 1.1.1
-    // firmware carries nothing that separates it from the older QIDIs.
-    const auto tied = PrinterDetector::detect(stock_q2_hardware(/*with_m4029=*/false));
+    // several models equally (prestonbrown/helixscreen#1431). Without its
+    // probe_air a Q2 carries nothing that separates it from the older QIDIs.
+    auto probeless = stock_q2_hardware(/*with_m4029=*/false);
+    auto& objects = probeless.printer_objects;
+    objects.erase(std::remove(objects.begin(), objects.end(), "probe_air"), objects.end());
+    const auto tied = PrinterDetector::detect(probeless);
     REQUIRE(tied.detected());
     REQUIRE(tied.margin() == 0);
     CHECK(PrinterDetector::classify_type_mismatch("Qidi Max 4", tied, {}) ==
@@ -5095,14 +5155,13 @@ TEST_CASE_METHOD(
     SetUp();
     get_printer_state().set_printer_type_sync("");
 
-    // A renamed K1 with a CFS: its chamber fan separates it from the K1 Max
-    // and K1C, but not from its own CFS variant, and it stays below the
-    // autosave bar.
+    // A K1 with a CFS: its hostname separates it from the K1 Max and K1C, but
+    // not from its own CFS variant, and it stays below the autosave bar.
     const std::vector<std::string> objects = {"temperature_fan chamber_fan", "box"};
     helix::PrinterDiscovery discovery;
     discovery.parse_objects(nlohmann::json(objects));
     discovery.set_printer_objects(objects);
-    discovery.set_hostname("mainsailos");
+    discovery.set_hostname("k1");
 
     auto probe = PrinterDetector::auto_detect(discovery);
     CAPTURE(probe.type_name, probe.confidence, probe.runner_up_type_name,
@@ -5116,6 +5175,41 @@ TEST_CASE_METHOD(
     REQUIRE(PrinterDetector::auto_detect_and_save(discovery, &config));
     CHECK(config.get<std::string>(config.df() + helix::wizard::PRINTER_TYPE, "") ==
           probe.type_name);
+
+    get_printer_state().set_printer_type_sync("");
+    TearDown();
+}
+
+// The K1 and K1 Max share every setting, so their default entry opts in to
+// answering a tie between them: a K1 package on a host that names no model
+// still gets a type, and keeps its CFS variant.
+TEST_CASE_METHOD(helix::VariantPresetFixture,
+                 "auto_detect_and_save names a K1 preset install when the K1 and K1 Max tie",
+                 "[printer_detector][preset]") {
+    const bool cfs = GENERATE(false, true);
+    CAPTURE(cfs);
+    SetUp();
+    get_printer_state().set_printer_type_sync("");
+
+    const auto cap = helix::test::load_printer_capture("creality_k1_max_generic_host");
+    auto objects = cap.at("printer_objects");
+    if (cfs) {
+        objects.push_back("box");
+    }
+    helix::PrinterDiscovery discovery;
+    discovery.parse_objects(objects);
+    discovery.set_hostname(cap.at("hostname").get<std::string>());
+    discovery.set_kinematics(cap.at("kinematics").get<std::string>());
+
+    const auto probe = PrinterDetector::auto_detect(discovery);
+    CAPTURE(probe.type_name, probe.contenders);
+    REQUIRE(probe.ambiguous());
+
+    config.set_preset("k1");
+    REQUIRE(PrinterDetector::auto_detect_and_save(discovery, &config));
+    const std::string expected = cfs ? "Creality K1 (with CFS)" : "Creality K1";
+    CHECK(config.get<std::string>(config.df() + helix::wizard::PRINTER_TYPE, "") == expected);
+    CHECK(get_printer_state().profile_state().printer_type() == expected);
 
     get_printer_state().set_printer_type_sync("");
     TearDown();

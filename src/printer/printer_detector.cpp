@@ -2142,7 +2142,9 @@ bool PrinterDetector::auto_detect_and_save(const helix::PrinterDiscovery& discov
         // different one. A tie between two of the family's own machines saves
         // nothing: any name would be a guess between them, so the Printer
         // Manager's model row is where the choice is made
-        // (prestonbrown/helixscreen#1606).
+        // (prestonbrown/helixscreen#1606). The exception is a family whose
+        // default entry sets "preset_default_on_tie": its machines share every
+        // setting, so the default, or its variant in the tie, is saved.
         const std::string installed_preset = config->get_preset();
         const auto family_machines = std::count_if(
             result.contenders.begin(), result.contenders.end(), [&](const std::string& name) {
@@ -2153,6 +2155,20 @@ bool PrinterDetector::auto_detect_and_save(const helix::PrinterDiscovery& discov
             resolved = (result.detected() && preset_in_family(result.preset, installed_preset))
                            ? result.type_name
                            : get_name_for_preset(installed_preset);
+        } else if (!installed_preset.empty()) {
+            const std::string family_default = get_name_for_preset(installed_preset);
+            if (printer_flag(family_default, "preset_default_on_tie")) {
+                const auto tied_default =
+                    std::find_if(result.contenders.begin(), result.contenders.end(),
+                                 [&](const std::string& name) {
+                                     return name == family_default ||
+                                            relate_types(family_default, name).relation !=
+                                                TypeRelation::DifferentModel;
+                                 });
+                if (tied_default != result.contenders.end()) {
+                    resolved = *tied_default;
+                }
+            }
         }
 
         if (resolved.empty()) {

@@ -106,7 +106,11 @@ TEST_CASE_METHOD(FileCheckFixture, "Print waits on the file check only when an o
         CHECK(blocked_reason().empty());
     }
     SECTION("turning a step off while the file reads holds Print") {
-        // A printer whose option set renders a bed mesh row.
+        // A printer whose option set renders a bed mesh row, with the macro the
+        // option runs: without it the row is not offered.
+        const nlohmann::json k2_config = {
+            {"gcode_macro BED_MESH_CALIBRATE_START_PRINT", {{"gcode", "G28"}}}};
+        const helix::test::ScopedMacrosRead k2_macros(k2_config);
         get_printer_state().set_printer_type_sync("Creality K2 Plus");
         open();
         REQUIRE(can_print() == 1);
