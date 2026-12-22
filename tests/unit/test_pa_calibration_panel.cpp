@@ -724,10 +724,16 @@ TEST_CASE_METHOD(PAGaugeLaneFixture,
     // Loading another lane on the idle screen brings its temperature.
     panel().set_state_for_test(PACalibrationPanel::IDLE);
     const int before = panel().target_temp_for_test();
-    mock_->on_simulated_gcode_tool_changed(0);
+    mock_->on_simulated_gcode_tool_changed(2);
     helix::AmsState::instance().sync_from_backend();
     settle();
     CHECK(panel().target_temp_for_test() != before);
+
+    SlotInfo unknown;
+    unknown.material = "Mystery";
+    REQUIRE(helix::AmsState::instance().commit_slot_edit(2, lane(2), unknown).success());
+    panel().on_activate();
+    CHECK(panel().target_temp_for_test() == PACalibrationPanel::kTempNotChosen);
 }
 
 TEST_CASE_METHOD(PAGaugeLaneFixture,

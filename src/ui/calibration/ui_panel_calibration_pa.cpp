@@ -10,6 +10,7 @@
 #include "ui_temperature_utils.h"
 #include "ui_toast_manager.h"
 
+#include "active_material_provider.h"
 #include "ams_backend.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -234,7 +235,7 @@ void PACalibrationPanel::register_callbacks() {
         {"on_pa_cal_temp_up",
          [](lv_event_t*) {
              auto& panel = get_global_pa_cal_panel();
-             panel.target_temp_ = std::min(panel.target_temp_ + kTempStep, kTempMax);
+             panel.step_temp(+kTempStep);
              // The temperature no longer matches the preset that set it.
              panel.selected_preset_ = -1;
              panel.refresh_presets();
@@ -243,7 +244,7 @@ void PACalibrationPanel::register_callbacks() {
         {"on_pa_cal_temp_down",
          [](lv_event_t*) {
              auto& panel = get_global_pa_cal_panel();
-             panel.target_temp_ = std::max(panel.target_temp_ - kTempStep, kTempMin);
+             panel.step_temp(-kTempStep);
              panel.selected_preset_ = -1;
              panel.refresh_presets();
              panel.update_temp_display();
@@ -452,11 +453,11 @@ void PACalibrationPanel::refresh_presets() {
 }
 
 void PACalibrationPanel::update_temp_display() {
-    lv_subject_set_string(
-        &temp_display_,
-        fmt::format("{}°", helix::units::to_display_temp_whole(target_temp_)).c_str());
-    const std::string heat =
-        fmt::format(lv_tr("heats to {}°"), helix::units::to_display_temp_whole(target_temp_));
+    const bool chosen = target_temp_ != kTempNotChosen;
+    const int shown = helix::units::to_display_temp_whole(target_temp_);
+    lv_subject_set_string(&temp_display_, chosen ? fmt::format("{}°", shown).c_str() : "---");
+    const std::string heat = chosen ? fmt::format(lv_tr("heats to {}°"), shown)
+                                    : std::string(lv_tr("Pick the material below"));
     snprintf(intro_heat_buf_, sizeof(intro_heat_buf_), "%s", heat.c_str());
     lv_subject_set_string(&intro_heat_, intro_heat_buf_);
     char range[32];
@@ -539,6 +540,11 @@ std::optional<SlotInfo> PACalibrationPanel::measured_lane() const {
     return lane;
 }
 
+void PACalibrationPanel::step_temp(int delta) {
+    const int from = target_temp_ == kTempNotChosen ? kTempDefault : target_temp_;
+    target_temp_ = std::clamp(from + delta, kTempMin, kTempMax);
+}
+
 void PACalibrationPanel::follow_measured_lane() {
     const auto lane = measured_lane();
     if (!lane || state_ != IDLE) {
@@ -558,17 +564,15 @@ void PACalibrationPanel::follow_measured_lane() {
 
 void PACalibrationPanel::adopt_loaded_preset() {
     const auto slot = measured_lane();
-    if (!slot || slot->material.empty()) {
+    if (!slot) {
         return;
     }
-    for (int i = 0; i < kPresetSlots; ++i) {
-        const std::string name = helix::presets::name(i);
-        if (!name.empty() && helix::text_io::equals_ignore_case(name, slot->material)) {
-            selected_preset_ = i;
-            target_temp_ = std::clamp(slot_nozzle_temp(i), kTempMin, kTempMax);
-            return;
-        }
-    }
+    selected_preset_ = helix::presets::slot_for_material(slot->material);
+    // No preset: the temperature the spool itself states, or none.
+    const int temp = selected_preset_ >= 0
+                         ? slot_nozzle_temp(selected_preset_)
+                         : helix::build_active_material(*slot).material_info.print_temp;
+    target_temp_ = temp > 0 ? std::clamp(temp, kTempMin, kTempMax) : kTempNotChosen;
 }
 
 void PACalibrationPanel::refresh_intro() {
@@ -601,6 +605,10 @@ void PACalibrationPanel::refresh_intro() {
 // RUNNING
 
 void PACalibrationPanel::confirm_and_start() {
+    if (target_temp_ == kTempNotChosen) {
+        ToastManager::instance().show(ToastSeverity::WARNING, lv_tr("Pick the material below"));
+        return;
+    }
     ensure_bed_clear_then(lifetime_.token(), [this]() { confirm_once_bed_clear(); });
 }
 
@@ -780,8 +788,16 @@ void PACalibrationPanel::on_result(float k) {
         result_lane_ = measured_lane();
     }
     result_temp_ = target_temp_;
-    result_material_ =
-        selected_preset_ >= 0 ? helix::presets::name(selected_preset_) : filament_material_;
+    // The lane's own name where its preset is the one picked: "ASA" measured on the
+    // ABS/ASA preset is not ABS.
+    const std::string lane_material = result_lane_ ? result_lane_->material : std::string();
+    if (selected_preset_ >= 0) {
+        result_material_ = helix::presets::slot_for_material(lane_material) == selected_preset_
+                               ? lane_material
+                               : helix::presets::name(selected_preset_);
+    } else {
+        result_material_ = filament_material_.empty() ? lane_material : filament_material_;
+    }
 
     // The nozzle has no more work to do.
     finish_run_heat();

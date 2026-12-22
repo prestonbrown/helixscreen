@@ -9,6 +9,7 @@
 #include "core/temperature_units.h"
 #include "core/text_io.h"
 #include "filament_database.h"
+#include "filament_variants.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
 #include "material_settings_manager.h"
@@ -81,6 +82,34 @@ std::string name(int slot) {
 
 std::array<std::string, kPresetCount> all() {
     return MaterialSettingsManager::instance().get_preset_materials();
+}
+
+int slot_for_material(const std::string& material) {
+    if (material.empty()) {
+        return -1;
+    }
+    const auto materials = all();
+    for (int i = 0; i < kPresetCount; ++i) {
+        if (helix::text_io::equals_ignore_case(materials[static_cast<size_t>(i)], material)) {
+            return i;
+        }
+    }
+    // materials_compatible() calls a name it cannot read compatible with everything.
+    const auto read = [](const std::string& name) {
+        const auto own = filament::find_material(name);
+        return own ? own : filament::find_material(filament::extract_base_material(name));
+    };
+    const auto info = read(material);
+    for (int i = 0; i < kPresetCount && info; ++i) {
+        const std::string& preset = materials[static_cast<size_t>(i)];
+        const auto temps = slot_temps(i);
+        // A group spans grades that print far apart: PET-CF starts above PETG's range.
+        if (temps && temps->nozzle >= info->nozzle_min && temps->nozzle <= info->nozzle_max &&
+            read(preset) && filament::materials_compatible(preset, material)) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 namespace {

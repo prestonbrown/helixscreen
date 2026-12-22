@@ -109,6 +109,8 @@ class PACalibrationPanel : public OverlayBase {
     static constexpr int kTempMax = 300;
     static constexpr int kTempStep = 5;
     static constexpr int kTempDefault = 245;
+    /// target_temp_ while neither a preset nor the loaded spool gives one.
+    static constexpr int kTempNotChosen = 0;
 
     /// Considered "at target" once within this many degrees. Klipper settles
     /// slowly and the firmware command does its own final wait.
@@ -277,13 +279,15 @@ class PACalibrationPanel : public OverlayBase {
     /// The intro's filament card (the selected tool's filament and the last K)
     /// and its heat badge.
     void refresh_intro();
-    /// Selects the preset named like the selected tool's filament, and its
-    /// temperature, when there is one. Called as the screen opens.
+    /// Selects the preset that fits the measured filament and its temperature.
+    /// Without one, no preset and the spool's own temperature, or none.
     void adopt_loaded_preset();
     /// adopt_loaded_preset() when another lane's filament is measured than the
     /// preset was last chosen for. The preset is left alone while a run or its
     /// result is on screen, and where a slot's Calibrate PA chose the filament.
     void follow_measured_lane();
+    /// One tap on a temperature arrow, from the default when none is chosen.
+    void step_temp(int delta);
     /// The lane whose filament a run extrudes: the picked tool's where there is a
     /// picker, else the lane in the nozzle. Nullopt when the filament system names none.
     [[nodiscard]] std::optional<SlotInfo> measured_lane() const;

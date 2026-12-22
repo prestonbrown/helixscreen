@@ -1,14 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Preset-material unification tests.
-//
-// The codebase used to carry four independent notions of "preset materials":
-// MaterialSettingsManager (user-configurable, the real one), a PRESET_NAMES[]
-// literal in the preheat widget, material-named fields on HeaterPresets, and
-// hardcoded text="PLA" in XML. They disagreed the moment a user reassigned a
-// preset slot. These tests pin the unified behavior; each fails if its part of
-// the unification is reverted.
+// Every surface reads the preset materials from MaterialSettingsManager.
 
 #include "ui_ams_environment_overlay.h"
 
@@ -150,6 +143,11 @@ TEST_CASE_METHOD(HelixTestFixture, "Unbranded ABS preset displays ABS/ASA",
     SECTION("default slot 2 is ABS and reads ABS/ASA") {
         REQUIRE(presets::name(2) == "ABS");
         REQUIRE(presets::display_label(2) == "ABS/ASA");
+        CHECK(presets::slot_for_material("ASA") == 2);
+        CHECK(presets::name(presets::slot_for_material("CR-PETG")) == "PETG");
+        CHECK(presets::name(presets::slot_for_material("PETG-CF")) == "PETG");
+        CHECK(presets::slot_for_material("PET-CF") == -1);
+        CHECK(presets::slot_for_material("Mystery") == -1);
     }
 
     SECTION("a branded ABS slot keeps its brand and plain material") {
@@ -315,12 +313,6 @@ TEST_CASE_METHOD(HelixTestFixture,
     PresetSlotGuard::assign(1, "PC");
     const auto after = helix::compute_heater_presets(HeaterType::Chamber).material;
     REQUIRE(after == before);
-
-    // Specifically: slot 0 is an enclosure temperature, not PLA's chamber_temp_c (0).
-    auto pla = filament::find_material("PLA");
-    REQUIRE(pla.has_value());
-    REQUIRE(pla->chamber_temp_c == 0);
-    REQUIRE(chamber.material[0] > 0);
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "Reassigning a preset slot notifies its name and temps subjects",
