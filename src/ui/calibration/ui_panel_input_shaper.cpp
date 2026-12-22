@@ -403,8 +403,30 @@ void InputShaperPanel::set_api(IMoonrakerClient* client, IMoonrakerAPI* api) {
     api_ = api;
 
     // Create calibrator with API for delegated operations
-    calibrator_ = std::make_unique<helix::calibration::InputShaperCalibrator>(api_);
-    spdlog::debug("[InputShaper] Calibrator created");
+    if (api_) {
+        calibrator_ = std::make_unique<helix::calibration::InputShaperCalibrator>(api_);
+        spdlog::debug("[InputShaper] Calibrator created");
+    } else {
+        calibrator_.reset();
+    }
+}
+
+bool InputShaperPanel::ensure_calibrator() {
+    // Every entry point (Advanced row, Printer Manager chip, notices) reaches the panel
+    // through show(); none has to remember to wire the API first. A set_api() with an
+    // already-built calibrator would drop an in-flight preflight, so only fill a gap.
+    if (!calibrator_) {
+        set_api(get_moonraker_client(), get_moonraker_api());
+    }
+    return calibrator_ != nullptr;
+}
+
+void InputShaperPanel::fail_before_start(const std::string& message) {
+    spdlog::error("[InputShaper] Cannot start: {}", message);
+    calibrate_all_mode_ = false;
+    snprintf(is_error_message_buf_, sizeof(is_error_message_buf_), "%s", message.c_str());
+    lv_subject_set_string(&is_error_message_, is_error_message_buf_);
+    set_state(State::ERROR);
 }
 
 // LIFECYCLE HOOKS
@@ -414,6 +436,7 @@ void InputShaperPanel::on_activate() {
     OverlayBase::on_activate();
 
     spdlog::debug("[InputShaper] on_activate()");
+    ensure_calibrator();
 
     // A wake from the screensaver returns to the run or the results the user
     // left on screen; the run's callbacks kept landing behind it.
@@ -591,8 +614,8 @@ void InputShaperPanel::start_with_preflight(char axis) {
 }
 
 void InputShaperPanel::start_once_bed_clear(char axis) {
-    if (!calibrator_) {
-        on_calibration_error("Internal error: calibrator not available");
+    if (!ensure_calibrator()) {
+        fail_before_start(lv_tr("Not connected to the printer"));
         return;
     }
 
@@ -748,9 +771,8 @@ void InputShaperPanel::continue_calibrate_all_y() {
 }
 
 void InputShaperPanel::start_calibration(char axis) {
-    if (!calibrator_) {
-        spdlog::error("[InputShaper] No calibrator - cannot calibrate");
-        on_calibration_error("Internal error: calibrator not available");
+    if (!ensure_calibrator()) {
+        fail_before_start(lv_tr("Not connected to the printer"));
         return;
     }
 

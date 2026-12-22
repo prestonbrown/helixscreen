@@ -277,6 +277,10 @@ class InputShaperPanel : public OverlayBase {
     // Result callbacks (from IMoonrakerAPI)
     void on_calibration_result(const InputShaperResult& result);
     void on_calibration_error(const std::string& message);
+    /// Builds the calibrator from the app's API when no entry point wired one.
+    bool ensure_calibrator();
+    /// Error for a run that never started (on_calibration_error ignores errors outside MEASURING).
+    void fail_before_start(const std::string& message);
 
     // UI update helpers
     void populate_current_config(const InputShaperConfig& config);
