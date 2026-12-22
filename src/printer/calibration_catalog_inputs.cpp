@@ -19,6 +19,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "probe_sensor_manager.h"
+#include "probe_touch_z.h"
 #include "temperature_rules.h"
 #include "thermal_rate_model.h"
 #include "z_offset_calibration_approach.h"
@@ -78,9 +79,11 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
     }
     const auto probe = z_probe_type();
     in.nozzle_contact_probe = sensors::probe_contacts_nozzle(probe);
-    in.probe_sets_nozzle_height = sensors::probe_sets_nozzle_height(probe) ||
-                                  sensors::ProbeSensorManager::instance().z_probe_sets_z_by_touch();
     const auto& hardware = state.get_discovery();
+    in.probe_sets_nozzle_height =
+        sensors::probe_sets_nozzle_height(probe) ||
+        sensors::ProbeSensorManager::instance().z_probe_sets_z_by_touch() ||
+        sensors::touch_z::firmware_touch_sets_z(hardware);
     const auto& controls = hardware.heater_controls_in_config();
     in.has_heated_bed = hardware.has_heater_bed();
     in.nozzle_tuned = controls.count(state.temperature_state().active_extruder_name()) != 0;

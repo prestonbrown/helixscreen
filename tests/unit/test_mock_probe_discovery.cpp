@@ -278,7 +278,8 @@ TEST_CASE("Unset HELIX_MOCK_PROBE_TYPE reports the persona's own probe", "[mock]
     SECTION("a persona that inherits the default reports cartographer") {
         const auto type = helix::mock::PrinterType::VORON_24;
         CHECK(keys_of(helix::sim::mock_probe_status(type)) == Keys{"cartographer", "probe"});
-        CHECK(keys_of(mock_internal::get_mock_probe_config(type)) == Keys{"cartographer"});
+        CHECK(keys_of(mock_internal::get_mock_probe_config(type)) ==
+              Keys{"cartographer", "cartographer scan_model default"});
     }
 
     SECTION("cc1 reports its mainline load_cell_probe and nothing of cartographer's") {

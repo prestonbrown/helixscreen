@@ -564,12 +564,14 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
             // The Kalico port's K2 Plus (tests/fixtures/printers/
             // creality_k2_plus_jacobean.json): `[belt_mdl x]` / `[belt_mdl y]`
             // tensioners, the BELT_TENSION macro, and motor_control's Python
-            // CALIBRATE_CUT_POS, which is no gcode_macro. `box` rides on
-            // is_mock_cfs() (HELIX_MOCK_AMS=cfs); the cutter calibration needs it.
+            // CALIBRATE_CUT_POS, which is no gcode_macro, and the nozzle load
+            // cell's `prtouch`, which homes Z before every print in the mixed
+            // probe mode. `box` rides on is_mock_cfs() (HELIX_MOCK_AMS=cfs); the
+            // cutter calibration needs it.
             for (const char* obj :
                  {"motor_control", "fan_feedback", "temperature_sensor mcu_temp",
                   "chamber_heater_circulation_fan chamber_heater_fan", "belt_mdl x", "belt_mdl y",
-                  "gcode_macro BELT_TENSION", "led_idle_manager"}) {
+                  "gcode_macro BELT_TENSION", "led_idle_manager", "prtouch"}) {
                 mock_objects.push_back(obj);
             }
             break;

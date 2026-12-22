@@ -5,6 +5,7 @@
 #include "json_utils.h"
 #include "printer_discovery.h"
 
+#include <algorithm>
 #include <array>
 
 #include "hv/json.hpp"
@@ -86,6 +87,23 @@ bool from_config(ProbeSensorType type, const std::string& klipper_name,
     const auto value = section->find(row->config_key);
     return value != section->end() && value->is_string() &&
            value->get_ref<const std::string&>() == row->config_value;
+}
+
+namespace {
+
+// Objects whose firmware homes Z on the nozzle at every print start.
+// Jacobean's K2 firmware: extras/prtouch.py registers PRTOUCH_HOME, which its
+// START_PRINT runs whenever [prtouch] is loaded; in its mixed probe mode a
+// Cartographer scans the bed and this nozzle load cell sets Z.
+constexpr std::array<const char*, 1> kNozzleTouchHomers{{"prtouch"}};
+
+} // namespace
+
+bool firmware_touch_sets_z(const PrinterDiscovery& hw) {
+    const auto& objects = hw.printer_objects();
+    return std::any_of(kNozzleTouchHomers.begin(), kNozzleTouchHomers.end(), [&](const char* name) {
+        return std::find(objects.begin(), objects.end(), name) != objects.end();
+    });
 }
 
 } // namespace helix::sensors::touch_z

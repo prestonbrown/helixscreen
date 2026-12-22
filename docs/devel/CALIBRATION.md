@@ -124,8 +124,10 @@ adjusts each kept row for this printer:
 - **Z offset is absent** when the printer's firmware sets the nozzle height from its probe
   (`probe_sets_nozzle_height()`: Creality's PRTouch on the K1 and K2 series), or from a probe set
   up to touch the bed (`ProbeSensorManager::z_probe_sets_z_by_touch()`: a Cartographer with a touch
-  model, a Beacon with `home_method: contact`). Nothing is left to calibrate there, so neither the
-  Calibration screen nor the guided run offers it.
+  model, a Beacon with `home_method: contact`), or from a nozzle touch the firmware runs itself
+  (`touch_z::firmware_touch_sets_z()`: Jacobean's K2 `[prtouch]`, whose `PRTOUCH_HOME` sets Z at
+  every `START_PRINT` while a Cartographer does the scanning). Nothing is left to calibrate there,
+  so neither the Calibration screen nor the guided run offers it.
 - **A database tier replaces the default tier** for any step the printer's entry names.
 
 `CatalogInputs` is plain data so the catalog is testable without a printer.
@@ -318,6 +320,7 @@ starts from, is absent, so the tile falls back to its tier line.
 | `z_offset` | A Beacon proximity model's `model_offset`, else a Cartographer touch model's then scan model's `z_offset`, else the first probe-type section with a nonzero `z_offset`. Zero counts as untuned |
 | `heaters` | The `[extruder]` `control` when it is `pid`, `pid_v` or `mpc` ("PID", "MPC"). A vendor's shipped values count |
 | `bed_mesh` | A saved `[bed_mesh <name>]` profile, `default` preferred ("profile default") |
+| `probe_scan_calibration` | A saved `[cartographer scan_model <name>]`, `default` preferred ("model default"): what Jacobean's `PRTOUCH_SCAN_CALIBRATE` saves |
 | `input_shaper` | `shaper_type_<axis>` and `shaper_freq_<axis>` for each axis with a frequency above 0 ("X: MZV 36.7 · Y: EI 47.6") |
 
 **The fallback probe rule.** Jacobean's K2 firmware keeps a Creality `[prtouch]` section beside a

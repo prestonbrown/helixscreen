@@ -139,19 +139,32 @@ void heaters(const json& settings, ConfigResults& out) {
     }
 }
 
-// A saved profile is a [bed_mesh <name>] section; "default" is named first.
-void bed_mesh(const json& settings, ConfigResults& out) {
-    static constexpr std::string_view kPrefix = "bed_mesh ";
+// The name of a saved "<prefix><name>" section, "default" first; empty when none.
+std::string saved_section_name(const json& settings, std::string_view prefix) {
     std::string found;
-    ju::any_member(settings, [&found](const std::string& name, const json&) {
-        if (name.size() <= kPrefix.size() || name.compare(0, kPrefix.size(), kPrefix) != 0) {
+    ju::any_member(settings, [&found, prefix](const std::string& name, const json&) {
+        if (name.size() <= prefix.size() || name.compare(0, prefix.size(), prefix) != 0) {
             return false;
         }
-        found = name.substr(kPrefix.size());
+        found = name.substr(prefix.size());
         return found == "default";
     });
-    if (!found.empty()) {
+    return found;
+}
+
+// A saved profile is a [bed_mesh <name>] section.
+void bed_mesh(const json& settings, ConfigResults& out) {
+    if (const std::string found = saved_section_name(settings, "bed_mesh "); !found.empty()) {
         out["bed_mesh"] = fmt::format("profile {}", found);
+    }
+}
+
+// A scanning probe's saved scan model, the result of its scan calibration
+// (Jacobean's PRTOUCH_SCAN_CALIBRATE and Cartographer's own both save one).
+void probe_scan_calibration(const json& settings, ConfigResults& out) {
+    if (const std::string found = saved_section_name(settings, "cartographer scan_model ");
+        !found.empty()) {
+        out["probe_scan_calibration"] = fmt::format("model {}", found);
     }
 }
 
@@ -373,6 +386,7 @@ ConfigResults results_in_config(const json& settings) {
     heaters(settings, out);
     bed_mesh(settings, out);
     input_shaper(settings, out);
+    probe_scan_calibration(settings, out);
     return out;
 }
 
