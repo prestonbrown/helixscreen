@@ -541,7 +541,6 @@ translations:
   App Background: 앱 배경
   App startup encountered an error. Some features may be unavailable.: 앱 시작 중 오류가 발생했습니다. 일부 기능을 사용하지 못할 수 있습니다.
   Appearance: 화면 스타일
-  Appearance & Region: 화면 스타일 및 지역
   'Applied for this session only: {}': '현재 세션에만 적용됨: {}'
   ? "Applied to {} as linear_advance, the nonlinear model's high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder's config section."
   : "{}에 비선형 모델의 고속 기울기인 linear_advance 값으로 적용되었습니다. Klipper 재시작 시 초기화되므로 익스트루더 설정 섹션에 linear_advance = {}을(를) 입력하세요."
@@ -2635,6 +2634,7 @@ translations:
   HelixScreen is detecting your display orientation: 'HelixScreen이 디스플레이 방향을 감지하고 있습니다'
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : 'HelixScreen이 printer.cfg에서 [include helix-plr/*.cfg] 줄을 제거합니다. printer.cfg 옆에 백업이 보관되며 적용하려면 Klipper를 재시작해야 합니다. 이후 재개 시 프린터의 기본 메시 프로필을 사용합니다.'
+  HelixScreen restarts when you press Next, to apply the new size.: "'다음'을 누르면 새 크기를 적용하기 위해 HelixScreen이 재시작됩니다."
   HelixScreen will integrate with your filament changer for multi-spool/color print operations.: '멀티 스풀/다색 출력 작업을 위해 HelixScreen을 필라멘트 체인저와 연동합니다.'
   HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect.: 'HelixScreen이 이 내용을 printer.cfg에 기록하고 Klipper를 재시작합니다. 프린터 연결이 잠시 끊어집니다.'
   HelixScreen {} is available — tap Update: 'HelixScreen {} 버전을 사용할 수 있습니다 — 업데이트를 누르세요'
@@ -4129,6 +4129,7 @@ translations:
   Pick the Lane Here: '여기서 레인 선택'
   Pick the best band: '최적 구간 선택'
   Pick the material below: '아래에서 재질을 선택하세요'
+  Pick the size and look of the screen. You can change these later in Settings.: "화면 크기와 스타일을 선택합니다. 나중에 설정에서 변경할 수 있습니다."
   Pick up: '픽업'
   Pick up and park each tool in turn: '각 툴을 차례로 픽업 후 파킹'
   Pick up the tool, heat it, and pull the filament out: '툴을 픽업하고 가열한 뒤 필라멘트를 당겨 빼냅니다'
@@ -4619,6 +4620,8 @@ translations:
   Refresh Interval: '새로고침 간격'
   Refresh RFID: 'RFID 새로고침'
   Refresh Spoolman: 'Spoolman 새로고침'
+  Region & Units: "지역 및 단위"
+  RegionUnits: RegionUnits
   'Reheating...': '재가열 중...'
   Reinstall it afterwards by following {}.: '이후 {} 안내에 따라 다시 설치하세요.'
   Reinstall it afterwards.: '이후 다시 설치하세요.'
@@ -5187,7 +5190,7 @@ translations:
   Set max_accel to your highest.: 'max_accel 값을 최댓값으로 설정하세요.'
   Set temperature between {} and {}: '{}에서 {} 사이의 온도를 설정하세요'
   Set the X and Y belts with the motorized tensioners: '전동 텐셔너로 X 및 Y 벨트 장력 조절'
-  Set the clock, theme and units. You can change any of these later in Settings.: '시계, 테마 및 단위를 설정합니다. 나중에 설정에서 언제든지 변경할 수 있습니다.'
+  Set the clock, date and units. You can change any of these later in Settings.: "시계, 날짜 및 단위를 설정합니다. 나중에 설정에서 언제든지 변경할 수 있습니다."
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : '이 슬롯의 필라멘트 종류와 색상을 직접 설정하세요. 태그를 읽을 수 있는 경우 박스가 유휴 상태가 되면 라벨이 리더기를 향하도록 스풀을 다시 장착하세요'
   Set the filament type for this head in the filament panel, then resume.: '필라멘트 패널에서 이 헤드의 필라멘트 종류를 설정한 후 재개하세요.'

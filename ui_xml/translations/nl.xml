@@ -507,7 +507,6 @@
   <translation tag="App Background" nl="App-achtergrond"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." nl="Fout bij het opstarten van de app. Sommige functies zijn mogelijk niet beschikbaar."/>
   <translation tag="Appearance" nl="Weergave"/>
-  <translation tag="Appearance &amp; Region" nl="Weergave en regio"/>
   <translation tag="Applied for this session only: {}" nl="Alleen voor deze sessie toegepast: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." nl="Toegepast op {} als linear_advance, de helling bij hoge snelheid van het niet-lineaire model. Klipper vergeet dit na een herstart: vul {} in als linear_advance in de extrudersectie van de config."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." nl="Toegepast op {}. Klipper vergeet dit na een herstart: vul {} in als pressure advance in het filamentprofiel van je slicer, of sla het op bij de spoel."/>
@@ -2525,6 +2524,7 @@
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." nl="HelixScreen kan Moonraker op deze printer niet herstarten. Zet de printer uit en weer aan."/>
   <translation tag="HelixScreen is detecting your display orientation" nl="HelixScreen detecteert je schermoriëntatie"/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." nl="HelixScreen verwijdert zijn regels [include helix-plr/*.cfg] uit printer.cfg. Er blijft een back-up naast printer.cfg staan, en Klipper moet herstarten om het actief te maken. Hervatten gebruikt daarna het standaard meshprofiel van de printer."/>
+  <translation tag="HelixScreen restarts when you press Next, to apply the new size." nl="HelixScreen herstart zodra je op Volgende drukt, om de nieuwe grootte toe te passen."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." nl="HelixScreen werkt samen met je filamentwisselaar voor prints met meerdere spoelen/kleuren."/>
   <translation tag="HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect." nl="HelixScreen schrijft dit naar printer.cfg en herstart Klipper. De printer is kort niet verbonden."/>
   <translation tag="HelixScreen {} is available — tap Update" nl="HelixScreen {} is beschikbaar — tik op Bijwerken"/>
@@ -4008,6 +4008,7 @@
   <translation tag="Pick the Lane Here" nl="Kies de baan hier"/>
   <translation tag="Pick the best band" nl="Kies de beste band"/>
   <translation tag="Pick the material below" nl="Kies hieronder het materiaal"/>
+  <translation tag="Pick the size and look of the screen. You can change these later in Settings." nl="Kies de grootte en het uiterlijk van het scherm. Je kunt dit later wijzigen in Instellingen."/>
   <translation tag="Pick up" nl="Oppakken"/>
   <translation tag="Pick up and park each tool in turn" nl="Elke tool om de beurt oppakken en parkeren"/>
   <translation tag="Pick up the tool, heat it, and pull the filament out" nl="Pak de tool op, verwarm hem en trek het filament eruit"/>
@@ -4495,6 +4496,8 @@
   <translation tag="Refresh Interval" nl="Vernieuwingsinterval"/>
   <translation tag="Refresh RFID" nl="RFID vernieuwen"/>
   <translation tag="Refresh Spoolman" nl="Spoolman vernieuwen"/>
+  <translation tag="Region &amp; Units" nl="Regio en eenheden"/>
+  <translation tag="RegionUnits" nl="RegionUnits"/>
   <translation tag="Reheating..." nl="Opnieuw opwarmen..."/>
   <translation tag="Reinstall it afterwards by following {}." nl="Installeer het daarna opnieuw via {}."/>
   <translation tag="Reinstall it afterwards." nl="Installeer het daarna opnieuw."/>
@@ -5053,7 +5056,7 @@
   <translation tag="Set max_accel to your highest." nl="Stel max_accel in op je hoogste waarde."/>
   <translation tag="Set temperature between {} and {}" nl="Stel een temperatuur in tussen {} en {}"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" nl="Stel de X- en Y-riemen af met de gemotoriseerde spanners"/>
-  <translation tag="Set the clock, theme and units. You can change any of these later in Settings." nl="Stel klok, thema en eenheden in. Je kunt dit later wijzigen in Instellingen."/>
+  <translation tag="Set the clock, date and units. You can change any of these later in Settings." nl="Stel klok, datum en eenheden in. Je kunt dit later wijzigen in Instellingen."/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" nl="Stel filamenttype en kleur met de hand in voor dit slot. Als de tag leesbaar zou moeten zijn, plaats de spoel opnieuw met het label naar de lezer zodra de box inactief is"/>
   <translation tag="Set the filament type for this head in the filament panel, then resume." nl="Stel het filamenttype voor deze kop in via het filamentpaneel en hervat dan."/>
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." nl="Stel de schermhelderheid in en wanneer het rust. Je kunt dit later wijzigen in Instellingen."/>

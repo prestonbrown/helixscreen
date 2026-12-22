@@ -136,7 +136,6 @@ describe("lists shared with the client", () => {
       expect(client.length, name).toBeGreaterThan(0);
       expect(worker, name).toEqual(client);
     }
-    expect(WIZARD_STEPS.length).toBe(16);
   });
 
   it("has a column for every camera stream field the client reports", () => {

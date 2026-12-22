@@ -552,7 +552,6 @@
   <translation tag="App Background" ru="Фон приложения"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." ru="При запуске приложения произошла ошибка. Некоторые функции могут быть недоступны."/>
   <translation tag="Appearance" ru="Внешний вид"/>
-  <translation tag="Appearance &amp; Region" ru="Внешний вид и регион"/>
   <translation tag="Applied for this session only: {}" ru="Применено только на этот сеанс: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." ru="Применено к {} как linear_advance, наклон нелинейной модели на высокой скорости. Klipper забывает это при перезапуске: введите {} как linear_advance в секции экструдера конфигурации."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." ru="Применено к {}. Klipper забудет значение после перезапуска: укажите {} как Pressure Advance в профиле филамента в слайсере или сохраните его на катушку."/>
@@ -2585,6 +2584,7 @@
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." ru="HelixScreen не может перезапустить Moonraker на этом принтере. Выключите и снова включите принтер."/>
   <translation tag="HelixScreen is detecting your display orientation" ru="HelixScreen определяет ориентацию дисплея"/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." ru="HelixScreen удаляет свои строки [include helix-plr/*.cfg] из printer.cfg. Рядом с printer.cfg хранится резервная копия, а чтобы изменение вступило в силу, нужно перезапустить Klipper. При возобновлении будет использоваться стандартный профиль сетки принтера."/>
+  <translation tag="HelixScreen restarts when you press Next, to apply the new size." ru="HelixScreen перезапустится после нажатия «Далее», чтобы применить новый размер."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." ru="HelixScreen интегрируется с вашим сменщиком филамента для многокатушечной/многоцветной печати."/>
   <translation tag="HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect." ru="HelixScreen записывает это в printer.cfg и перезапускает Klipper. Принтер ненадолго отключится."/>
   <translation tag="HelixScreen {} is available — tap Update" ru="Доступен HelixScreen {} — нажмите «Обновить»"/>
@@ -4068,6 +4068,7 @@
   <translation tag="Pick the Lane Here" ru="Выбирать канал здесь"/>
   <translation tag="Pick the best band" ru="Выберите лучшую полосу"/>
   <translation tag="Pick the material below" ru="Выберите материал ниже"/>
+  <translation tag="Pick the size and look of the screen. You can change these later in Settings." ru="Выберите размер и внешний вид экрана. Это можно изменить позже в Настройках."/>
   <translation tag="Pick up" ru="Установить"/>
   <translation tag="Pick up and park each tool in turn" ru="Взять и поставить на место каждый инструмент по очереди"/>
   <translation tag="Pick up the tool, heat it, and pull the filament out" ru="Возьмите инструмент, нагрейте его и вытяните филамент"/>
@@ -4567,6 +4568,8 @@
   <translation tag="Refresh Interval" ru="Интервал обновления"/>
   <translation tag="Refresh RFID" ru="Обновить RFID"/>
   <translation tag="Refresh Spoolman" ru="Обновить Spoolman"/>
+  <translation tag="Region &amp; Units" ru="Регион и единицы"/>
+  <translation tag="RegionUnits" ru="RegionUnits"/>
   <translation tag="Reheating..." ru="Разогрев..."/>
   <translation tag="Reinstall it afterwards by following {}." ru="Затем установите его заново по инструкции {}."/>
   <translation tag="Reinstall it afterwards." ru="Затем установите его заново."/>
@@ -5125,7 +5128,7 @@
   <translation tag="Set max_accel to your highest." ru="Задайте max_accel по вашему максимуму."/>
   <translation tag="Set temperature between {} and {}" ru="Установите температуру от {} до {}"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" ru="Натянуть ремни X и Y моторизованными натяжителями"/>
-  <translation tag="Set the clock, theme and units. You can change any of these later in Settings." ru="Настройте часы, тему и единицы. Всё это можно изменить позже в Настройках."/>
+  <translation tag="Set the clock, date and units. You can change any of these later in Settings." ru="Настройте часы, дату и единицы. Всё это можно изменить позже в Настройках."/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" ru="Задайте тип и цвет филамента для этого слота вручную. Если метка должна читаться, переустановите катушку этикеткой к считывателю, когда блок простаивает"/>
   <translation tag="Set the filament type for this head in the filament panel, then resume." ru="Задайте тип филамента для этой головки на панели филамента, затем продолжите."/>
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." ru="Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках."/>

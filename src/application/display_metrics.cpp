@@ -196,11 +196,7 @@ ScaleDecision DisplayMetrics::decide_scale(int user_override_dpi,
     d.auto_scale = d.resolved.source == DpiSource::UserOverride
                        ? ui_scale_for_dpi(d.resolved.dpi)
                        : std::min(ui_scale_for_dpi(d.resolved.dpi / factor) * factor, kMaxScale);
-    d.ui_scale = scale_for_setting(scale_setting, d.auto_scale, factor);
-    if (scale_setting != kScaleSettingAutomatic && logical_w > 0 && logical_h > 0 &&
-        !scale_fits(logical_w, logical_h, d.ui_scale)) {
-        d.ui_scale = scale_for_setting(kScaleSettingAutomatic, d.auto_scale, factor);
-    }
+    d.ui_scale = resolve_setting_scale(scale_setting, d.auto_scale, factor, logical_w, logical_h);
     d.lvgl_dpi = static_cast<int32_t>(std::lround(kReferenceDpi * d.ui_scale));
     return d;
 }
@@ -327,6 +323,16 @@ double DisplayMetrics::scale_for_setting(int user_scale_percent, double auto_sca
         return fallback;
     }
     return std::clamp(setting_scale(user_scale_percent, layout_factor), 1.0, kMaxScale);
+}
+
+double DisplayMetrics::resolve_setting_scale(int user_scale_percent, double auto_scale,
+                                             double layout_factor, int width, int height) {
+    const double scale = scale_for_setting(user_scale_percent, auto_scale, layout_factor);
+    if (user_scale_percent != kScaleSettingAutomatic && width > 0 && height > 0 &&
+        !scale_fits(width, height, scale)) {
+        return scale_for_setting(kScaleSettingAutomatic, auto_scale, layout_factor);
+    }
+    return scale;
 }
 
 void DisplayMetrics::set_auto_scale(double scale) {

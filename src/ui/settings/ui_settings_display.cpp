@@ -321,12 +321,29 @@ void populate_ui_scale_row(lv_obj_t* root) {
                   percents.size());
 }
 
-void apply_ui_scale_pick(int index) {
+void store_ui_scale_pick(int index) {
     const std::vector<int> percents = ui_scale_percents();
     const int percent = (index >= 1 && index <= static_cast<int>(percents.size()))
                             ? percents[static_cast<size_t>(index - 1)]
                             : helix::DisplayMetrics::kScaleSettingAutomatic;
     DisplaySettingsManager::instance().set_ui_scale_percent(percent);
+}
+
+double running_ui_scale() {
+    return helix::DisplayMetrics::active_scale();
+}
+
+double stored_ui_scale() {
+    lv_display_t* display = lv_display_get_default();
+    return helix::DisplayMetrics::resolve_setting_scale(
+        DisplaySettingsManager::instance().get_ui_scale_percent(),
+        helix::DisplayMetrics::auto_scale(), helix::DisplayMetrics::layout_factor(),
+        display ? lv_display_get_horizontal_resolution(display) : 0,
+        display ? lv_display_get_vertical_resolution(display) : 0);
+}
+
+void apply_ui_scale_pick(int index) {
+    store_ui_scale_pick(index);
 
     // Applying live would need every screen to re-tier, and AssetManager only
     // ever registers font tiers upward (register_fonts_for_tier() early-returns

@@ -540,7 +540,6 @@ translations:
   App Background: 应用背景
   App startup encountered an error. Some features may be unavailable.: 应用程序启动时遇到错误。某些功能可能不可用。
   Appearance: 外观
-  Appearance & Region: "外观与区域"
   'Applied for this session only: {}': "仅本次会话生效：{}"
   ? "Applied to {} as linear_advance, the nonlinear model's high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder's config section."
   : "已作为 linear_advance 应用到 {}，即非线性模型的高速斜率。Klipper 重启后会丢失该值：请在挤出机配置段中将 {} 填为 linear_advance。"
@@ -2649,6 +2648,7 @@ translations:
   HelixScreen is detecting your display orientation: HelixScreen正在检测显示屏方向
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : HelixScreen 会从 printer.cfg 中移除其 [include helix-plr/*.cfg] 行。printer.cfg 旁边会保留一份备份，且需要重启 Klipper 才能生效。恢复时将使用打印机的默认网格配置。
+  HelixScreen restarts when you press Next, to apply the new size.: "点击“下一步”后，HelixScreen 会重启以应用新的大小。"
   HelixScreen will integrate with your filament changer for multi-spool/color print operations.: HelixScreen 将与您的耗材更换器集成，用于多料盘/多色打印操作。
   HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect.: HelixScreen 会将此写入 printer.cfg 并重启 Klipper。打印机将短暂断开连接。
   HelixScreen {} is available — tap Update: HelixScreen {} 已发布 — 点击更新
@@ -4156,6 +4156,7 @@ translations:
   Pick the Lane Here: '在此选择耗材通道'
   Pick the best band: 选择最佳区段
   Pick the material below: 请在下方选择材料
+  Pick the size and look of the screen. You can change these later in Settings.: "选择屏幕的大小和外观。之后可以在设置中更改。"
   Pick up: '装上'
   Pick up and park each tool in turn: 依次装上并停放每个工具
   Pick up the tool, heat it, and pull the filament out: "装上工具，加热后抽出耗材"
@@ -4649,6 +4650,8 @@ translations:
   Reinstall it afterwards.: '更新后请重新安装。'
   Relative vibration: 相对振动
   Refresh Spoolman: '刷新 Spoolman'
+  Region & Units: "区域与单位"
+  RegionUnits: RegionUnits
   Reheating...: 正在重新加热...
   Release Buffer Spring: '释放缓冲器弹簧'
   Release all stepper motors. Position will be lost.: 释放所有步进电机。位置信息将丢失。
@@ -5214,7 +5217,7 @@ translations:
   Set max_accel to your highest.: 请将 max_accel 设为你的最高值。
   Set temperature between {} and {}: 请设置 {} 到 {} 之间的温度
   Set the X and Y belts with the motorized tensioners: "用电动张紧器调整X和Y皮带"
-  Set the clock, theme and units. You can change any of these later in Settings.: "设置时钟、主题和单位。之后可以随时在设置中更改。"
+  Set the clock, date and units. You can change any of these later in Settings.: "设置时钟、日期和单位。之后可以随时在设置中更改。"
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : 请手动设置该槽位的耗材类型和颜色。若标签本应可读，请在料盒空闲时将料盘取出并使标签朝向读取器重新装入
   Set the filament type for this head in the filament panel, then resume.: '请在耗材面板中为此工具头设置耗材类型，然后恢复。'

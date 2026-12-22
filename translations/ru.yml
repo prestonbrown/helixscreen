@@ -540,7 +540,6 @@ translations:
   App Background: Фон приложения
   App startup encountered an error. Some features may be unavailable.: При запуске приложения произошла ошибка. Некоторые функции могут быть недоступны.
   Appearance: Внешний вид
-  Appearance & Region: "Внешний вид и регион"
   'Applied for this session only: {}': "Применено только на этот сеанс: {}"
   ? "Applied to {} as linear_advance, the nonlinear model's high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder's config section."
   : "Применено к {} как linear_advance, наклон нелинейной модели на высокой скорости. Klipper забывает это при перезапуске: введите {} как linear_advance в секции экструдера конфигурации."
@@ -2649,6 +2648,7 @@ translations:
   HelixScreen is detecting your display orientation: HelixScreen определяет ориентацию дисплея
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : HelixScreen удаляет свои строки [include helix-plr/*.cfg] из printer.cfg. Рядом с printer.cfg хранится резервная копия, а чтобы изменение вступило в силу, нужно перезапустить Klipper. При возобновлении будет использоваться стандартный профиль сетки принтера.
+  HelixScreen restarts when you press Next, to apply the new size.: "HelixScreen перезапустится после нажатия «Далее», чтобы применить новый размер."
   HelixScreen will integrate with your filament changer for multi-spool/color print operations.: HelixScreen интегрируется с вашим сменщиком филамента для многокатушечной/многоцветной печати.
   HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect.: HelixScreen записывает это в printer.cfg и перезапускает Klipper. Принтер ненадолго отключится.
   HelixScreen {} is available — tap Update: Доступен HelixScreen {} — нажмите «Обновить»
@@ -4156,6 +4156,7 @@ translations:
   Pick the Lane Here: 'Выбирать канал здесь'
   Pick the best band: Выберите лучшую полосу
   Pick the material below: Выберите материал ниже
+  Pick the size and look of the screen. You can change these later in Settings.: "Выберите размер и внешний вид экрана. Это можно изменить позже в Настройках."
   Pick up: 'Установить'
   Pick up and park each tool in turn: Взять и поставить на место каждый инструмент по очереди
   Pick up the tool, heat it, and pull the filament out: "Возьмите инструмент, нагрейте его и вытяните филамент"
@@ -4649,6 +4650,8 @@ translations:
   Reinstall it afterwards.: 'Затем установите его заново.'
   Relative vibration: Относительная вибрация
   Refresh Spoolman: 'Обновить Spoolman'
+  Region & Units: "Регион и единицы"
+  RegionUnits: RegionUnits
   Reheating...: Разогрев...
   Release Buffer Spring: 'Отпустить пружину буфера'
   Release all stepper motors. Position will be lost.: Отпустить все шаговые моторы. Позиция будет потеряна.
@@ -5214,7 +5217,7 @@ translations:
   Set max_accel to your highest.: Задайте max_accel по вашему максимуму.
   Set temperature between {} and {}: Установите температуру от {} до {}
   Set the X and Y belts with the motorized tensioners: "Натянуть ремни X и Y моторизованными натяжителями"
-  Set the clock, theme and units. You can change any of these later in Settings.: "Настройте часы, тему и единицы. Всё это можно изменить позже в Настройках."
+  Set the clock, date and units. You can change any of these later in Settings.: "Настройте часы, дату и единицы. Всё это можно изменить позже в Настройках."
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : Задайте тип и цвет филамента для этого слота вручную. Если метка должна читаться, переустановите катушку этикеткой к считывателю, когда блок простаивает
   Set the filament type for this head in the filament panel, then resume.: 'Задайте тип филамента для этой головки на панели филамента, затем продолжите.'

@@ -183,7 +183,7 @@ def dump(doc):
 # filament slot. No graph, no fans.
 G_DIS = ["temp_graph", "fan_stack"]
 glance_base = [
-    (("micro", "medium"), [("print_status", 0, 0, 6, 8), ("printer_image", 6, 0, 6, 4),
+    (("micro", "medium", "tiny@12x8"), [("print_status", 0, 0, 6, 8), ("printer_image", 6, 0, 6, 4),
         ("temperature", 6, 4, 2, 2), ("bed_temperature", 8, 4, 2, 2),
         ("notifications", 10, 4, 2, 2), ("@fil", 6, 6, 6, 2)], (12, 8)),
     (("micro@8x6",), [("print_status", 0, 0, 4, 6), ("printer_image", 4, 0, 4, 2),
@@ -195,17 +195,17 @@ glance_base = [
     (("small",), [("print_status", 0, 0, 6, 10), ("printer_image", 6, 0, 4, 6),
         ("temperature", 6, 6, 2, 2), ("bed_temperature", 8, 6, 2, 2),
         ("notifications", 6, 8, 2, 2), ("@fil", 8, 8, 2, 2)], (10, 10)),
-    (("tiny@14x10", "large@14x10", "xlarge@14x10"), [("print_status", 0, 0, 8, 10),
+    (("tiny@14x10", "small@14x10", "large@14x10", "xlarge@14x10"), [("print_status", 0, 0, 8, 10),
         ("printer_image", 8, 0, 6, 6), ("temperature", 8, 6, 2, 2),
         ("bed_temperature", 10, 6, 2, 2), ("notifications", 12, 6, 2, 2),
         ("@fil", 8, 8, 6, 2)], (14, 10)),
-    (("medium@14x8",), [("print_status", 0, 0, 8, 8), ("printer_image", 8, 0, 6, 4),
+    (("medium@14x8", "tiny@14x8"), [("print_status", 0, 0, 8, 8), ("printer_image", 8, 0, 6, 4),
         ("temperature", 8, 4, 2, 2), ("bed_temperature", 10, 4, 2, 2),
         ("notifications", 12, 4, 2, 2), ("@fil", 8, 6, 6, 2)], (14, 8)),
     (("xlarge@14x12",), [("print_status", 0, 0, 8, 12), ("printer_image", 8, 0, 6, 8),
         ("temperature", 8, 8, 2, 2), ("bed_temperature", 10, 8, 2, 2),
         ("notifications", 12, 8, 2, 2), ("@fil", 8, 10, 6, 2)], (14, 12)),
-    (("large", "xlarge", "large@16x10", "xlarge@16x10"), [("print_status", 0, 0, 8, 10),
+    (("large", "xlarge", "small@16x10", "large@16x10", "xlarge@16x10"), [("print_status", 0, 0, 8, 10),
         ("printer_image", 8, 0, 8, 6), ("temperature", 8, 6, 2, 2),
         ("bed_temperature", 10, 6, 2, 2), ("notifications", 12, 6, 4, 2),
         ("@fil", 8, 8, 8, 2)], (16, 10)),
@@ -218,16 +218,19 @@ glance_base = [
         ("@fil", 8, 12, 8, 2)], (16, 14)),
 ]
 glance_portrait = [
-    (("micro", "medium"), [("printer_image", 0, 0, 4, 4), ("temperature", 4, 0, 2, 2),
+    (("micro", "medium", "tiny@8x12"), [("printer_image", 0, 0, 4, 4), ("temperature", 4, 0, 2, 2),
         ("bed_temperature", 6, 0, 2, 2), ("notifications", 4, 2, 2, 2), ("@fil", 6, 2, 2, 2),
         ("print_status", 0, 4, 8, 8)], (8, 12)),
     (("tiny",), [("printer_image", 0, 0, 4, 4), ("temperature", 4, 0, 2, 2),
         ("bed_temperature", 6, 0, 2, 2), ("notifications", 4, 2, 2, 2), ("@fil", 6, 2, 2, 2),
         ("print_status", 0, 4, 8, 6)], (8, 10)),
+    (("tiny@8x14",), [("printer_image", 0, 0, 4, 4), ("temperature", 4, 0, 2, 2),
+        ("bed_temperature", 6, 0, 2, 2), ("notifications", 4, 2, 2, 2), ("@fil", 6, 2, 2, 2),
+        ("print_status", 0, 4, 8, 10)], (8, 14)),
     (("small",), [("printer_image", 0, 0, 4, 4), ("temperature", 4, 0, 2, 2),
         ("bed_temperature", 6, 0, 2, 2), ("notifications", 8, 0, 2, 2), ("@fil", 4, 2, 6, 2),
         ("print_status", 0, 4, 10, 6)], (10, 10)),
-    (("large",), [("printer_image", 0, 0, 6, 6), ("temperature", 6, 0, 4, 2),
+    (("large", "tiny@10x14", "small@10x14"), [("printer_image", 0, 0, 6, 6), ("temperature", 6, 0, 4, 2),
         ("bed_temperature", 6, 2, 4, 2), ("notifications", 6, 4, 4, 2),
         ("print_status", 0, 6, 10, 6), ("@fil", 0, 12, 10, 2)], (10, 14)),
     (("xlarge",), [("printer_image", 0, 0, 6, 6), ("temperature", 6, 0, 4, 2),
@@ -265,7 +268,7 @@ glance_ultrawide = [
         ("notifications", 30, 0, 4, 6), ("@fil", 22, 6, 12, 4)], (34, 10)),
 ]
 
-write("glance", 1, OrderedDict([
+write("glance", 2, OrderedDict([
     ("base", (glance_base, G_DIS, {})),
     ("portrait", (glance_portrait, G_DIS, glance_portrait_gaps)),
     ("ultrawide", (glance_ultrawide, G_DIS, {})),

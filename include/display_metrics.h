@@ -235,6 +235,14 @@ class DisplayMetrics {
     static double scale_for_setting(int user_scale_percent, double auto_scale,
                                     double layout_factor = 1.0);
 
+    /// The scale a stored setting takes on a @p width x @p height surface: the
+    /// scale_for_setting() result, or the automatic scale when an explicit setting
+    /// does not fit (scale_fits()). A surface of unknown size (width or height
+    /// not above 0) skips the fit check. decide_scale() and the wizard's restart
+    /// decision both resolve a setting through here.
+    static double resolve_setting_scale(int user_scale_percent, double auto_scale,
+                                        double layout_factor, int width, int height);
+
     /// The effective UI scale @p percent of @p layout_factor asks for, before any
     /// clamp: what the settings row judges its steps by.
     static double setting_scale(int percent, double layout_factor);

@@ -12,6 +12,7 @@
 #include "ui_wizard_led_select.h"
 #include "ui_wizard_preferences.h"
 #include "ui_wizard_printer_identify.h"
+#include "ui_wizard_region_units.h"
 #include "ui_wizard_screen_power.h"
 #include "ui_wizard_summary.h"
 #include "ui_wizard_telemetry.h"
@@ -37,6 +38,7 @@ std::vector<Step*> steps() {
     v.push_back(get_wizard_touch_calibration_step());           // TouchCalibration = 0
     v.push_back(get_wizard_language_chooser_step());            // Language
     v.push_back(helix::wizard::get_wizard_appearance_step());   // Appearance
+    v.push_back(helix::wizard::get_wizard_region_units_step()); // RegionUnits
     v.push_back(helix::wizard::get_wizard_screen_power_step()); // ScreenPower
     v.push_back(get_wizard_wifi_step());                        // Wifi
     v.push_back(get_wizard_connection_step());                  // Connection
