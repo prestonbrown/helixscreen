@@ -446,7 +446,10 @@ unload beside the bed and put the carriage back declares that with `_ZR_LOAD_UNL
 ([wondermaker-zr-ultra-s-fixes](https://github.com/GHswitt/wondermaker-zr-ultra-s-fixes), fixes
 12 and 13); only then does the row fill `ToolFeed::head_gcode` and `head_unload_gcode`. The
 firmware owns those operations whole (mount, heat, move, wipe, restore the carriage), so the
-backend's traits are `kTraitsWithFeedAndUnload`: the UI preheats neither way. A head whose
+backend's traits are `kTraitsWithFeedAndUnload`: the UI preheats neither way. They also say
+`filament_ops_mount_head`: a load or unload of a docked head is a tool change inside the op, so a
+paused print refuses it, while a plain swap (`T<n>`, from Pick up or the Home tool switcher) gets the paused-swap
+confirmation, since nothing homes. A head whose
 `filament<n>` switch reads filament is an Unload target
 (`AmsBackendToolChanger::slot_has_filament_at_toolhead()`).
 
@@ -462,6 +465,15 @@ probe (`[probe]` on the main board) is T0's, Z homing always mounts T0. The data
 calibration stays available there (`PrinterProfileState::z_offset_cal_refused()` refuses only the
 `firmware_managed` strategy, whose result is an absolute `SET_GCODE_OFFSET`); its mounted-tool
 question asks for T0.
+
+The Tool Offsets entry needs the macro `ZR_CALIBRATE_TOOL_OFFSETS`
+([wondermaker-zr-ultra-s-fixes](https://github.com/GHswitt/wondermaker-zr-ultra-s-fixes)). It opens
+an action:prompt; Start homes the printer and measures every head, then a second prompt lists the
+new offsets with their changes and saves them only on Save. The measurement runs from a
+`delayed_gcode`, so the Start button's rpc answers at once. The stock
+`CALIBRATE_OFFSET_ALL_RAPID_MODE` / `_FINE_MODE` do not bring up the entry: they accept samples
+0.5 mm apart and save head by head without asking, so a false trigger of the load cell can end up
+in the stored offsets.
 
 ## Automatic tool offset calibration
 
@@ -495,6 +507,7 @@ macro measures against, how it heats, or where the sensor is — all of that is 
 |-----|---------|------|------|
 | Snapmaker nozzle offset (builds with `HELIX_HAS_SNAPMAKER` only) | `snapmaker::nozzle_offset::supported` | `GuidedFlow` | the U1's guided flow |
 | INDX seat by hand | `indx::supports_seat_by_hand` | `GuidedFlow` | the seat-by-hand flow |
+| WonderMaker ZR | `toolchanger_addon::wondermaker_zr_present()` + `ZR_CALIBRATE_TOOL_OFFSETS` | `PrinterPrompt` | the macro alone |
 | klipper-toolchanger | `has_tool_changer()` + `CALIBRATE_TOOL_OFFSETS` | `Panel` | the panel above |
 | Changer firmware offset wizard | a tool changer in any dialect, or an `AFC_Toolchanger` unit, + `C5_CALIBRATE_OFFSETS` | `PrinterPrompt` | the macro alone (OpenCreator's wizard) |
 | Changer firmware prompt | a tool changer in any dialect (`has_tool_changer()` or `toolchanger_addon::present()`) + `CALIBRATE_EXTRUDERS` | `PrinterPrompt` | the macro alone |

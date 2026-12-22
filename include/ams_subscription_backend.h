@@ -531,6 +531,12 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// and the load unloads nothing first (load_unloads_toolhead_now()).
     AmsError refuse_load_if_printing() const;
 
+    /// refuse_if_printing() for a TOOL CHANGE: PAUSED refuses only where
+    /// filament_ops_self_home(). A backend whose loads mount a head
+    /// (filament_ops_mount_head()) runs no home in a plain swap, so the
+    /// paused-swap recovery stays open to it.
+    AmsError refuse_tool_change_if_printing() const;
+
     /// Refuse anything that moves the printer while a print holds it, paused or
     /// not: what a `moves_machine` control greys for. AmsErrorHelper::busy_with_print()
     /// when refused; success when api_ is null (print state unknown).

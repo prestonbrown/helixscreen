@@ -354,12 +354,13 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
 
     // Whether a print blocks these ops is print_blocks_filament_op(), the mirror
     // of AmsSubscriptionBackend::refuse_if_printing(): PRINTING always, PAUSED
-    // only on a backend whose filament macro homes itself (AD5X IFS). Reading
+    // only on a backend whose filament macro homes itself (AD5X IFS) or mounts a
+    // head (paused_refuses_filament_ops()). Reading
     // the raw print_active subject here — which is 1 for both — would keep the
     // menu greyed through the runout pause that is the whole recovery workflow.
     const auto lifecycle = get_printer_state().print_state().get_print_lifecycle();
     const bool print_blocks_op = helix::ui::print_blocks_filament_op(
-        lifecycle, backend_ && backend_->filament_ops_self_home());
+        lifecycle, backend_ && backend_->paused_refuses_filament_ops());
 
     // Check if system is busy (operation in progress). AmsSystemInfo::is_busy()
     // is the same predicate AmsSubscriptionBackend::check_preconditions() uses to

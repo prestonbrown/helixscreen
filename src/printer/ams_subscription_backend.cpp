@@ -1030,9 +1030,13 @@ AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
     // claim already excludes a second op for the whole window.
     if (op_moves_toolhead(op)) {
         // Parking leaves no tool for a paused job to resume with, so a paused
-        // job refuses it on every backend, whatever the others allow.
-        const AmsError e = op == FilamentOp::Load || op == FilamentOp::LoadMeasured
-                               ? refuse_load_if_printing()
+        // job refuses it on every backend, whatever the others allow. A tool
+        // change answers to a buried home only.
+        const bool load = op == FilamentOp::Load || op == FilamentOp::LoadMeasured;
+        const bool tool_change = op == FilamentOp::ChangeTool || op == FilamentOp::SelectSlot;
+        const AmsError e = load ? refuse_load_if_printing()
+                           : tool_change
+                               ? refuse_tool_change_if_printing()
                                : refuse_if_printing(/*paused_blocks=*/op == FilamentOp::ParkTool);
         if (!e.success()) {
             return e;
@@ -1220,7 +1224,7 @@ AmsError AmsSubscriptionBackend::refuse_if_printing(bool paused_blocks) const {
         return AmsErrorHelper::success();
     }
     const auto lifecycle = api_->printer_state().print_state().get_print_lifecycle();
-    const bool self_homes = paused_blocks || filament_ops_self_home();
+    const bool self_homes = paused_blocks || paused_refuses_filament_ops();
     // print_blocks_filament_op() is the rule, shared with every surface that
     // greys a filament-op button. This function's job is to map its answer onto
     // an AmsError, not to decide it a second time.
@@ -1236,15 +1240,26 @@ AmsError AmsSubscriptionBackend::refuse_load_if_printing() const {
     // A homed toolhead skips the firmware's own home where the backend says so,
     // and the load then homes no more than a backend that never self-homes.
     const bool unloads_first = load_unloads_toolhead_now();
+    const bool refuses_paused = paused_refuses_filament_ops();
     const bool homes_now =
-        unloads_first ? filament_ops_self_home()
-                      : filament_load_homes_now(filament_ops_self_home(),
-                                                self_home_skipped_when_homed(), toolhead_homed());
+        unloads_first ? refuses_paused
+                      : filament_load_homes_now(refuses_paused, self_home_skipped_when_homed(),
+                                                toolhead_homed());
     return refuse_print_block(backend_log_tag(), lifecycle,
-                              print_blocks_filament_load(lifecycle, filament_ops_self_home(),
+                              print_blocks_filament_load(lifecycle, refuses_paused,
                                                          self_home_skipped_when_homed(),
                                                          toolhead_homed(), unloads_first),
                               homes_now);
+}
+
+AmsError AmsSubscriptionBackend::refuse_tool_change_if_printing() const {
+    if (!api_) {
+        return AmsErrorHelper::success();
+    }
+    const auto lifecycle = api_->printer_state().print_state().get_print_lifecycle();
+    const bool self_homes = filament_ops_self_home();
+    return refuse_print_block(backend_log_tag(), lifecycle,
+                              print_blocks_filament_op(lifecycle, self_homes), self_homes);
 }
 
 bool AmsSubscriptionBackend::print_holds_printer() const {

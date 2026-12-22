@@ -265,7 +265,8 @@ a toast; the switcher's Park cell is also disabled while `job_holds_machine()`.
 
 A tool change is the opposite case: it is allowed while paused (behind a confirmation,
 see [Requesting a Tool Change from the UI](#requesting-a-tool-change-from-the-ui)) unless
-`filament_ops_self_home()` is true. While `T<n>` is in flight the
+`filament_ops_self_home()` is true. `filament_ops_mount_head()` (loads that mount a head) does
+not refuse it: only those loads and unloads are refused while paused. While `T<n>` is in flight the
 U1 never reads an empty carriage: the old head docks before the new one reports, so the
 backend holds the previous `current_tool` while a `T<n>` it sent has not landed (bounded
 by `kToolChangeWindow`), a head is in its `activating_move`, or the action is `SELECTING`.

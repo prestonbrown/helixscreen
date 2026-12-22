@@ -388,6 +388,19 @@ On a Creator 5 Pro running Z-Mod, the printer runs its own tool offset calibrati
 
 The printer measures the chosen tools and keeps the results itself; a tool left out keeps its previous offsets. HelixScreen shows each step of the run as a notification, and when the run finishes it shows every tool's offset from the first tool in X, Y and Z. The first tool is marked *(reference)*, and a tool that was left out is marked *(previous measurement)*: its numbers are the offsets it keeps from an earlier run. The entry appears only when Z-Mod's `CALIBRATE_EXTRUDERS` macro is present, and it is refused while a print is running.
 
+### WonderMaker ZR Ultra and ZR Ultra-S
+
+> Added in 1.2.
+
+On a ZR whose config has the `ZR_CALIBRATE_TOOL_OFFSETS` macro from [wondermaker-zr-ultra-s-fixes](https://github.com/GHswitt/wondermaker-zr-ultra-s-fixes), the printer runs its own tool offset calibration, and the Tool Offsets screen above does not open. Instead:
+
+1. Navigate to **Advanced > Calibration > Tool offsets**, or tap **Tool Offsets** on the Controls panel.
+2. The printer shows its own dialog, **Tool offsets**. Clear the bed, then tap **Start**, or **Cancel** to back out.
+3. The printer homes, heats each nozzle to 200 °C, wipes it, and measures it on the bed and the sensor post. This takes about 20 minutes.
+4. A second dialog lists the new X, Y and Z offsets of every tool from T0, with the change from the saved ones in brackets. Tap **Save** to keep them, or **Discard** to leave the saved offsets as they are.
+
+If the measurement stops with an error, the saved offsets stay unchanged. The printer's stock calibration macros do not bring up this entry.
+
 ### VRTX
 
 > Added in 1.2.
