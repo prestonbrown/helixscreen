@@ -786,16 +786,19 @@ so a parked per-grid copy carries its own:
   unknown keys all change the arrangement, and any of them makes the layout the user's.
 - **When it re-resolves:** at the top of `PanelWidgetManager::populate_widgets`
   (`refresh_live_default`), before enabled ids are collected and before the "Widget list
-  unchanged" early return. Only while the printer is connected and Klippy is READY (a teardown
-  or retarget zeroes subjects such as `ams_slot_count` and must not reshuffle the panel), only
+  unchanged" early return. Only while the printer is connected, Klippy is READY and a discovery
+  pass has completed (`printer_hardware_discovered`; a teardown or retarget zeroes subjects such
+  as `ams_slot_count`, and Klippy can report READY while they all still read 0), only
   for an unedited default, only when the signature differs, and not while home Edit Mode is open
   (`PanelWidgetConfig::set_edit_session_open`). The signature is compared before any entries
   are built. A changed signature saves once; an unchanged one writes nothing.
-- **Offline** (not CONNECTED): a pending block, or an unedited default whose grid changed, is
+- **Offline** (not CONNECTED, or READY before discovery completed): a pending block, or an unedited default whose grid changed, is
   resolved in memory so the panel has something to show, but the block stays pending (empty
   signature) and nothing is saved, since the subjects may still hold a previous printer's
   capabilities. A default that has already resolved is left as it is. The first READY populate
-  resolves the pending block from the printer's own values and writes once. While Klippy is
+  resolves the pending block from the printer's own values and writes once. An edit made before
+  that makes the layout the user's: its hash no longer matches, so the pending block is left
+  unapplied, on this run and after a restart. While Klippy is
   starting on a connected printer nothing resolves at all. The gate observers `setup_gate_observers()` registers cover every `requires`
   subject the table names as well as the registry gates, so a capability arriving late (an AMS
   backend coming up after connect) re-resolves the panel.

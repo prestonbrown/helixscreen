@@ -20,7 +20,9 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/breadcrumb_capture.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/failing_discovery_client.h"
 #include "../test_helpers/home_panel_test_access.h"
+#include "../test_helpers/moonraker_client_test_access.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/scoped_config_write_counter.h"
 #include "../test_helpers/scoped_int_subject.h"
@@ -34,18 +36,24 @@
 #include "grid_edit_mode.h"
 #include "grid_layout.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "led/led_auto_state.h"
+#include "led/led_controller.h"
+#include "moonraker_api.h"
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "scope_exit.h"
+#include "session_wiring.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
+#include "standard_macros.h"
 #include "theme_manager.h"
 #include "tool_state.h"
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <fcntl.h>
 #include <map>
 #include <memory>
@@ -126,7 +134,7 @@ class LiveDefaultFixture : public LVGLUITestFixture {
     }
 
     /// Pin every subject the shipped table consults: no AMS, an LED, a
-    /// filament sensor, nothing else, and a READY printer.
+    /// filament sensor, nothing else, and a READY, discovered printer.
     void pin_capabilities(int ams_slots) {
         pin("ams_slot_count", ams_slots);
         pin("home_dryer_available", 0);
@@ -137,6 +145,7 @@ class LiveDefaultFixture : public LVGLUITestFixture {
         pin("printer_has_spoolman", 0);
         pin("printer_connection_state", kConnected);
         pin("klippy_state", kReady);
+        pin("printer_hardware_discovered", 1);
     }
 
     void pin(const char* name, int value) {
@@ -1250,4 +1259,382 @@ TEST_CASE_METHOD(LiveDefaultFixture,
         CHECK(config(panel).is_unedited_default());
         CHECK(config(panel).default_signature() == signature);
     }
+}
+
+namespace {
+
+/// A four-toolhead printer on a 480x320 screen whose Klipper reports READY some
+/// time before discovery has read what the printer has.
+class ToolChangerBootFixture : public LiveDefaultFixture {
+  public:
+    ToolChangerBootFixture() {
+        use_geometry({"tiny 10x8", 480, 320, 418, 312, UiBreakpoint::Tiny, 10, 8});
+        pin("ams_is_tool_changer", 0);
+        pin_capabilities(0);
+        fresh_panel("home");
+    }
+    ~ToolChangerBootFixture() override {
+        PanelWidgetManager::clear_gate_observers("home");
+        HomePanelTestAccess::clear_page_containers(get_global_home_panel());
+    }
+
+    /// The default a tool changer resolves to, as settings.json holds it.
+    static nlohmann::json tool_changer_default() {
+        return node("tiny|10|8|tiny|snapmaker_u1|ams_is_tool_changer=1|table=1", "ce9bbb3f341c01b5",
+                    {{"printer_image", {0, 0, 4, 4}},
+                     {"fan_stack", {6, 0, 2, 2}},
+                     {"notifications", {8, 0, 2, 2}},
+                     {"print_status", {0, 4, 10, 4}},
+                     {"tool_switcher", {6, 2, 4, 2}}});
+    }
+
+    /// The default resolved while every capability read 0, saved over the one above.
+    static nlohmann::json undiscovered_default() {
+        return node("tiny|10|8|tiny|snapmaker_u1|ams_is_tool_changer=0,ams_slot_count=0,"
+                    "filament_sensor_count=0,home_dryer_available=0,led_controllable=0,"
+                    "printer_has_chamber=0,printer_has_spoolman=0|table=1",
+                    "0a91aca8865b493e",
+                    {{"printer_image", {0, 0, 4, 4}},
+                     {"temperature", {4, 0, 2, 2}},
+                     {"fan_stack", {4, 2, 2, 2}},
+                     {"notifications", {8, 0, 2, 2}},
+                     {"print_status", {0, 4, 10, 4}},
+                     {"bed_temperature", {6, 0, 2, 2}}});
+    }
+
+    void save_home(const nlohmann::json& home) {
+        Config* cfg = Config::get_instance();
+        cfg->set<nlohmann::json>(cfg->df() + "panel_widgets/home", home);
+    }
+
+    /// Start the app on the saved layout and connect to a READY Klipper.
+    void boot_until_ready() {
+        PanelWidgetManager::clear_gate_observers("home");
+        set("printer_connection_state", kDisconnected);
+        set("klippy_state", static_cast<int>(KlippyState::SHUTDOWN));
+        set("printer_hardware_discovered", 0);
+        set_capabilities(false);
+        config("home").mark_dirty();
+        PanelWidgetManager::instance().clear_panel_config("home");
+        container_ = make_container(418, 312);
+        HomePanel& home = get_global_home_panel();
+        HomePanelTestAccess::set_single_page_container(home, container_);
+        HomePanelTestAccess::populate(home);
+        HomePanelTestAccess::setup_gate_observers(home);
+        run_rebuild();
+        set("printer_connection_state", kConnected);
+        run_rebuild();
+        set("klippy_state", kReady);
+        run_rebuild();
+        settle_saves();
+    }
+
+    /// Discovery reads the hardware, then completes.
+    void finish_discovery() {
+        set_capabilities(true);
+        run_rebuild();
+        set("printer_hardware_discovered", 1);
+        run_rebuild();
+        settle_saves();
+    }
+
+    /// Where the saved layout puts each enabled widget.
+    std::map<std::string, std::array<int, 4>> saved_cells() {
+        std::map<std::string, std::array<int, 4>> cells;
+        const nlohmann::json home = saved_node("home");
+        for (const auto& w : home["pages"][0]["widgets"]) {
+            if (w["enabled"].get<bool>()) {
+                cells[w["id"].get<std::string>()] = {w["col"].get<int>(), w["row"].get<int>(),
+                                                     w["colspan"].get<int>(),
+                                                     w["rowspan"].get<int>()};
+            }
+        }
+        return cells;
+    }
+
+    ScopedConfigWriteCounter writes;
+
+  private:
+    static nlohmann::json node(const char* signature, const char* hash,
+                               const std::map<std::string, std::array<int, 4>>& cells) {
+        // In the order the resolver saves them, which the hash covers.
+        nlohmann::json widgets = nlohmann::json::array();
+        for (const char* id :
+             {"printer_image", "temperature", "fan_stack", "notifications", "print_status",
+              "tool_switcher", "led", "filament", "bed_temperature", "tips"}) {
+            const auto it = cells.find(id);
+            const std::array<int, 4> c =
+                it != cells.end() ? it->second : std::array<int, 4>{-1, -1, 2, 2};
+            widgets.push_back({{"id", id},
+                               {"enabled", it != cells.end()},
+                               {"col", c[0]},
+                               {"row", c[1]},
+                               {"colspan", c[2]},
+                               {"rowspan", c[3]}});
+        }
+        return {{"grid", "10x8"},
+                {"main_page_index", 0},
+                {"next_page_id", 1},
+                {"default", {{"signature", signature}, {"hash", hash}}},
+                {"pages", {{{"id", "main"}, {"widgets", widgets}}}}};
+    }
+
+    void set_capabilities(bool known) {
+        set("ams_is_tool_changer", known ? 1 : 0);
+        set("ams_slot_count", known ? 4 : 0);
+        set("filament_sensor_count", known ? 4 : 0);
+        set("led_controllable", known ? 1 : 0);
+        set("printer_has_chamber", known ? 1 : 0);
+        set("printer_has_spoolman", known ? 1 : 0);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ToolChangerBootFixture,
+                 "live default: Klipper READY before discovery completes saves nothing",
+                 "[live_default]") {
+    const nlohmann::json saved = tool_changer_default();
+    save_home(saved);
+
+    // Discovery never completes this time.
+    const int before = writes.writes();
+    boot_until_ready();
+    REQUIRE(config("home").is_unedited_default());
+    CHECK(saved_node("home") == saved);
+    CHECK(writes.writes() == before);
+    check_tile("tool_switcher", 6, 2, 4, 2);
+
+    // The next boot, with a Moonraker that answers.
+    boot_until_ready();
+    finish_discovery();
+    CHECK(config("home").is_unedited_default());
+    CHECK(saved_cells().at("tool_switcher") == std::array<int, 4>{6, 2, 4, 2});
+    CHECK(saved_cells().count("temperature") == 0);
+}
+
+TEST_CASE_METHOD(ToolChangerBootFixture,
+                 "live default: a default saved from undiscovered hardware recovers",
+                 "[live_default]") {
+    save_home(undiscovered_default());
+    boot_until_ready();
+    REQUIRE(config("home").is_unedited_default());
+    REQUIRE(saved_cells().count("tool_switcher") == 0);
+
+    finish_discovery();
+    CHECK(saved_cells() == std::map<std::string, std::array<int, 4>>{
+                               {"printer_image", {0, 0, 4, 4}},
+                               {"fan_stack", {6, 0, 2, 2}},
+                               {"notifications", {8, 0, 2, 2}},
+                               {"print_status", {0, 4, 10, 4}},
+                               {"tool_switcher", {6, 2, 4, 2}},
+                           });
+    check_tile("tool_switcher", 6, 2, 4, 2);
+}
+
+TEST_CASE_METHOD(ToolChangerBootFixture,
+                 "live default: a layout the user arranged survives slow and healthy boots",
+                 "[live_default]") {
+    const bool from_undiscovered = GENERATE(false, true);
+    INFO("arranged from the " << (from_undiscovered ? "undiscovered" : "tool changer")
+                              << " default");
+    nlohmann::json saved = from_undiscovered ? undiscovered_default() : tool_changer_default();
+    // The printer picture gives up its lower half.
+    for (auto& w : saved["pages"][0]["widgets"]) {
+        if (w["id"] == "printer_image") {
+            w["rowspan"] = 2;
+        }
+    }
+    save_home(saved);
+
+    boot_until_ready();
+    REQUIRE_FALSE(config("home").is_unedited_default());
+    CHECK(saved_node("home") == saved);
+
+    boot_until_ready();
+    finish_discovery();
+    CHECK(saved_node("home") == saved);
+}
+
+TEST_CASE_METHOD(ToolChangerBootFixture,
+                 "live default: a fresh layout is saved once discovery has completed",
+                 "[live_default]") {
+    boot_until_ready();
+    CHECK(config("home").has_pending_anchors());
+    CHECK(saved_node("home").is_null());
+
+    finish_discovery();
+    CHECK_FALSE(config("home").has_pending_anchors());
+    CHECK(saved_cells().count("tool_switcher") == 1);
+}
+
+TEST_CASE_METHOD(ToolChangerBootFixture,
+                 "live default: a Moonraker that stalls at boot, then answers, needs no reconnect",
+                 "[live_default][discovery_retry]") {
+    // The whole path: the real discovery, its wiring and the tool changer's own backend.
+    ScopedRuntimeConfig runtime;
+    get_runtime_config()->use_real_ams = true;
+    HardwareChangeTracker changes;
+    helix::test::FailingDiscoveryClient client(MoonrakerClientMock::PrinterType::VORON_24);
+    MoonrakerAPI api(client, get_printer_state());
+    ScopeExit teardown([&] {
+        helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+        PanelWidgetManager::clear_gate_observers("home");
+        AmsState::instance().clear_backends();
+        led::LedAutoState::instance().deinit();
+        led::LedController::instance().deinit();
+        StandardMacros::instance().reset();
+    });
+    wire_discovery(api, client, {changes, nullptr, nullptr, nullptr});
+    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
+    client.replies["printer.objects.list"] = {
+        {"objects",
+         {"extruder", "extruder1", "extruder2", "extruder3", "heater_bed", "fan", "toolhead",
+          "print_stats", "webhooks", "filament_detect", "led cavity_led"}}};
+
+    const nlohmann::json saved = tool_changer_default();
+    save_home(saved);
+    boot_until_ready();
+    client.time_out("printer.objects.list");
+    client.discover(nullptr);
+    run_rebuild();
+    settle_saves();
+    REQUIRE(client.requests["printer.objects.list"] == 1);
+    CHECK(saved_node("home") == saved);
+
+    // Moonraker answers again, on the same connection.
+    client.failing.clear();
+    MoonrakerClientTestAccess::health_tick_at(client, std::chrono::steady_clock::now() +
+                                                          std::chrono::seconds(6));
+    run_rebuild();
+    settle_saves();
+    REQUIRE(client.requests["printer.objects.list"] == 2);
+    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "printer_hardware_discovered")) == 1);
+    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_is_tool_changer")) == 1);
+    CHECK(config("home").is_unedited_default());
+    CHECK(saved_cells().at("tool_switcher") == std::array<int, 4>{6, 2, 4, 2});
+    check_tile("tool_switcher", 6, 2, 4, 2);
+}
+
+TEST_CASE_METHOD(ToolChangerBootFixture,
+                 "live default: a page edited before discovery completes stays as edited",
+                 "[live_default]") {
+    boot_until_ready();
+    auto& cfg = config("home");
+    REQUIRE(cfg.has_pending_anchors());
+
+    const std::string edit = GENERATE(as<std::string>{}, "move", "resize", "remove", "add");
+    INFO(edit);
+    const PanelWidgetEntry image = *entry("home", "printer_image");
+    REQUIRE(image.is_placed());
+    if (edit == "move") {
+        const PanelWidgetEntry bell = *entry("home", "notifications");
+        const PanelWidgetEntry fan = *entry("home", "fan_stack");
+        cfg.place_entry("notifications", 0, fan.col, fan.row, bell.colspan, bell.rowspan);
+        cfg.place_entry("fan_stack", 0, bell.col, bell.row, fan.colspan, fan.rowspan);
+    } else if (edit == "resize") {
+        cfg.place_entry("printer_image", 0, image.col, image.row, image.colspan, 2);
+    } else {
+        const auto& entries = cfg.page_entries(0);
+        const auto it = std::find_if(entries.begin(), entries.end(),
+                                     [](const auto& e) { return e.id == "fan_stack"; });
+        cfg.remove_from_page(0, static_cast<size_t>(it - entries.begin()));
+        if (edit == "add") {
+            cfg.place_entry("clock", 0, 4, 2, 2, 2);
+        }
+    }
+    cfg.save();
+    const auto edited = saved_cells();
+    REQUIRE_FALSE(edited.empty());
+
+    const bool restart = GENERATE(false, true);
+    INFO((restart ? "after a restart" : "in the same run"));
+    if (restart) {
+        boot_until_ready();
+        CHECK(saved_cells() == edited);
+    }
+    HomePanelTestAccess::populate(get_global_home_panel());
+    finish_discovery();
+    HomePanelTestAccess::populate(get_global_home_panel());
+    settle_saves();
+    CHECK(saved_cells() == edited);
+    for (const auto& e : config("home").page_entries(0)) {
+        CHECK(e.is_placed() == (edited.count(e.id) == 1));
+    }
+
+    // And on every boot after that.
+    boot_until_ready();
+    finish_discovery();
+    CHECK(saved_cells() == edited);
+}
+
+TEST_CASE_METHOD(ToolChangerBootFixture,
+                 "live default: an edit to a pending page saved without a hash is kept",
+                 "[live_default]") {
+    nlohmann::json home = undiscovered_default();
+    const std::string spelling = GENERATE(as<std::string>{}, "block", "anchors");
+    INFO(spelling);
+    if (spelling == "block") {
+        home["default"] = {{"signature", ""}, {"hash", ""}};
+    } else {
+        home.erase("default");
+        home["anchors"] = "pending";
+    }
+    save_home(home);
+    boot_until_ready();
+    REQUIRE(config("home").has_pending_anchors());
+    config("home").place_entry("printer_image", 0, 0, 0, 4, 2);
+    config("home").save();
+    const auto edited = saved_cells();
+
+    finish_discovery();
+    HomePanelTestAccess::populate(get_global_home_panel());
+    settle_saves();
+    CHECK(saved_cells() == edited);
+}
+
+TEST_CASE_METHOD(ToolChangerBootFixture,
+                 "live default: a page added before discovery completes keeps the whole layout",
+                 "[live_default]") {
+    // The default block covers every page, so a second one makes all of it the user's.
+    boot_until_ready();
+    REQUIRE(config("home").has_pending_anchors());
+    REQUIRE(config("home").add_page() == 1);
+    config("home").place_entry("clock", 1, 0, 0, 2, 2);
+    config("home").save();
+    const nlohmann::json edited = saved_node("home")["pages"];
+    REQUIRE(edited.size() == 2);
+
+    finish_discovery();
+    HomePanelTestAccess::populate(get_global_home_panel());
+    settle_saves();
+    CHECK(saved_node("home")["pages"] == edited);
+}
+
+TEST_CASE_METHOD(LiveDefaultFixture,
+                 "live default: a page edited while pending is ported to a new grid",
+                 "[live_default]") {
+    use_geometry(kMedium12x8);
+    pin_capabilities(0);
+    set("printer_hardware_discovered", 0);
+    ScopedConfigWriteCounter writes;
+    const std::string panel = fresh_panel("live_default_pending_grid");
+    populate(panel);
+    REQUIRE(config(panel).has_pending_anchors());
+    swap_temperatures(panel);
+    REQUIRE_FALSE(config(panel).is_unedited_default());
+
+    set("printer_hardware_discovered", GENERATE(0, 1));
+    container_ = make_container(kMedium10x8.content_w, kMedium10x8.content_h);
+    populate(panel);
+    CHECK(config(panel).grid_signature() == "10x8");
+    for (const auto& e : config(panel).page_entries(0)) {
+        if (e.is_placed()) {
+            CAPTURE(e.id, e.col, e.colspan);
+            CHECK(e.col + e.colspan <= 10);
+        }
+    }
+    const nlohmann::json saved = saved_node(panel);
+    REQUIRE(saved.contains("parked_grids"));
+    CHECK(saved["parked_grids"].contains("12x8"));
 }

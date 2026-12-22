@@ -510,6 +510,7 @@ class SeedPopulateFixture : public HomeLayoutSyncFixture {
         pin("printer_has_spoolman", 0);
         pin("printer_connection_state", static_cast<int>(ConnectionState::CONNECTED));
         pin("klippy_state", static_cast<int>(KlippyState::READY));
+        pin("printer_hardware_discovered", 1);
 
         lv_display_t* disp = lv_display_get_default();
         REQUIRE(disp != nullptr);
@@ -727,6 +728,22 @@ TEST_CASE_METHOD(SeedPopulateFixture, "invalid seed falls back to defaults",
     CHECK(default_seats() == defaults);
     CHECK(toasts.empty());
     CHECK_FALSE(HomeLayoutSync::instance().take_seed("printer_a").has_value());
+}
+
+TEST_CASE_METHOD(SeedPopulateFixture, "a held seed never replaces a home arranged meanwhile",
+                 "[home_layout_sync][seed]") {
+    connect_remote_with(valid_published_payload());
+    {
+        helix::test::ScopedIntSubject undiscovered("printer_hardware_discovered", 0);
+        populate();
+        REQUIRE(home().has_pending_anchors());
+        home().place_entry("printer_image", 0, 0, 0, 4, 2);
+    }
+    const auto arranged = seats();
+    clear_container();
+    populate();
+    CHECK(seats() == arranged);
+    CHECK(toasts.empty());
 }
 
 TEST_CASE_METHOD(SeedPopulateFixture, "late reply replaces an unedited default",

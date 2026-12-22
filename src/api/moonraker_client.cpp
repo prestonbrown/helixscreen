@@ -137,9 +137,10 @@ void MoonrakerClient::on_health_tick(std::chrono::steady_clock::time_point now) 
     process_timeouts();
 
     poll_klippy_state();
-    rediscover_after_settle();
+    rediscover_after_settle(now);
 
     discovery_.restart_if_stalled(now, discovery_stall_limit());
+    discovery_.retry_if_due(now);
 
     // Check for stalled reconnection
     ConnectionState state = connection_state_.load();
@@ -170,6 +171,7 @@ void MoonrakerClient::start_klippy_state_poll() {
     klippy_state_poll_->in_flight.store(false);
     klippy_state_poll_->for_discovery.store(false);
     klippy_state_poll_->rediscover.store(false);
+    klippy_state_poll_->overdue.store(false);
     klippy_state_poll_->started_at.store(steady_ticks_now());
     spdlog::debug("[Moonraker Client] Polling printer.info until Klippy's state settles");
 }
@@ -180,10 +182,19 @@ void MoonrakerClient::poll_klippy_state_until_settled() {
     poll_klippy_state();
 }
 
-void MoonrakerClient::rediscover_after_settle() {
-    if (!klippy_state_poll_->rediscover.exchange(false)) {
+void MoonrakerClient::rediscover_after_settle(std::chrono::steady_clock::time_point now) {
+    KlippyStatePoll& poll = *klippy_state_poll_;
+    if (!poll.rediscover.load() || now.time_since_epoch().count() < poll.rerun_not_before.load()) {
         return;
     }
+    if (!poll.rediscover.exchange(false)) {
+        return;
+    }
+    const auto delay = MoonrakerDiscoverySequence::retry_delay(poll.reruns.fetch_add(1));
+    poll.rerun_not_before.store(
+        (now + std::chrono::duration_cast<std::chrono::steady_clock::duration>(delay))
+            .time_since_epoch()
+            .count());
     helix::SharedCallback<void()> on_connected;
     {
         std::lock_guard<std::mutex> lk(reconnect_mutex_);
@@ -195,6 +206,8 @@ void MoonrakerClient::rediscover_after_settle() {
 
 void MoonrakerClient::stop_klippy_state_poll(const char* why) {
     klippy_state_poll_->rediscover.store(false);
+    klippy_state_poll_->reruns.store(0);
+    klippy_state_poll_->rerun_not_before.store(0);
     if (klippy_state_poll_->started_at.exchange(0) == 0) {
         return;
     }
@@ -209,16 +222,26 @@ void MoonrakerClient::poll_klippy_state() {
         return;
     }
     if (const long long elapsed = steady_ms_since(started); elapsed > kKlippyStatePollMaxMs) {
-        spdlog::warn("[Moonraker Client] Klippy state still unsettled {}ms after polling began — "
-                     "no longer polling printer.info",
-                     elapsed);
-        stop_klippy_state_poll("unsettled");
-        emit_event(moonraker_event::klippy_never_ready());
-        return;
+        // A deferred discovery has nothing else that is sure to run it, so its poll goes on,
+        // slowly, for as long as the socket is up.
+        const bool keep_asking = poll->for_discovery.load();
+        if (!poll->overdue.exchange(true)) {
+            spdlog::warn("[Moonraker Client] Klippy state still unsettled {}ms after polling "
+                         "began — {} polling printer.info",
+                         elapsed, keep_asking ? "slowing down" : "no longer");
+            if (!keep_asking) {
+                stop_klippy_state_poll("unsettled");
+            }
+            emit_event(moonraker_event::klippy_never_ready());
+        }
+        if (!keep_asking || steady_ms_since(poll->asked_at.load()) < kKlippyStateSlowPollMs) {
+            return;
+        }
     }
     if (poll->in_flight.exchange(true)) {
         return;
     }
+    poll->asked_at.store(steady_ticks_now());
 
     const uint64_t generation = poll->generation.load();
     send_jsonrpc(
@@ -915,7 +938,9 @@ void MoonrakerClient::on_ws_close() {
         // A replay this connection has not run yet is dropped; recording for it
         // would only cost every later frame until the next subscription.
         snapshot_freshness_.stop();
+        // After cleanup_all(): the requests it failed can have scheduled a retry.
         discovery_.end_pass();
+        discovery_.cancel_retry();
 
         if (was_connected_) {
             spdlog::warn("[Moonraker Client] WebSocket connection closed");
