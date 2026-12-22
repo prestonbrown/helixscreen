@@ -1291,8 +1291,10 @@ void WifiBackendWpaSupplicant::init_wpa() {
         std::lock_guard<std::mutex> lock(cmd_mutex_);
         if (conn == nullptr) {
             conn = wpa_ctrl_open2(wpa_socket.c_str(), cli_dir);
-            if (conn != nullptr)
+            if (conn != nullptr) {
                 spdlog::debug("[WifiBackend] Opened control connection");
+                ctrl_identity_ = socket_identity(wpa_socket);
+            }
         }
         ctrl_open = conn != nullptr;
         ctrl_socket_path_ = wpa_socket;
@@ -1329,6 +1331,7 @@ void WifiBackendWpaSupplicant::init_wpa() {
     }
 
     monitor_lost_ = false;
+    note_monitor_epoch();
     if (monitor_timer_ != kNoTimer)
         loop()->killTimer(monitor_timer_);
     monitor_timer_ =
@@ -1448,6 +1451,11 @@ void WifiBackendWpaSupplicant::request_monitor_check() {
     loop()->queueInLoop([this]() { check_monitor(); });
 }
 
+void WifiBackendWpaSupplicant::note_monitor_epoch() {
+    std::lock_guard<std::mutex> lock(cmd_mutex_);
+    monitor_epoch_ = ctrl_epoch_;
+}
+
 void WifiBackendWpaSupplicant::on_supplicant_lost(const char* why) {
     if (!monitor_lost_) {
         LOG_WARN_INTERNAL("wpa_supplicant {}; reattaching to its events when it is back", why);
@@ -1457,8 +1465,18 @@ void WifiBackendWpaSupplicant::on_supplicant_lost(const char* why) {
     // The join's network ids belong to the daemon that is gone, and a new one
     // numbers its networks afresh: finishing the join would edit whichever
     // entries now carry those ids. Fail it, and leave the entries to
-    // reconcile_saved_networks() once a daemon is back.
-    if (const auto join = take_pending_join()) {
+    // reconcile_saved_networks() once a daemon is back. A join started through
+    // a control connection that already reached the new daemon is that
+    // daemon's, and goes on.
+    std::optional<PendingJoin> join;
+    {
+        std::lock_guard<std::mutex> lock(join_mutex_);
+        if (pending_join_ && pending_join_->epoch <= monitor_epoch_) {
+            join = std::move(pending_join_);
+            pending_join_.reset();
+        }
+    }
+    if (join) {
         if (join_watchdog_timer_ != kNoTimer) {
             loop()->killTimer(join_watchdog_timer_);
             join_watchdog_timer_ = kNoTimer;
@@ -1519,6 +1537,8 @@ void WifiBackendWpaSupplicant::check_monitor() {
     // fresh process: catch up the way a start does, then report the link as
     // it stands now.
     sync_with_daemon();
+    // sync's commands have taken the control connection to this daemon.
+    note_monitor_epoch();
     const std::string status = send_command("STATUS");
     if (status.empty())
         return;
@@ -1829,7 +1849,20 @@ WifiBackendWpaSupplicant::IdScope* WifiBackendWpaSupplicant::id_scope() {
     return t_id_scope_ != nullptr && &t_id_scope_->backend == this ? t_id_scope_ : nullptr;
 }
 
-bool WifiBackendWpaSupplicant::reopen_ctrl_locked() {
+std::optional<WifiBackendWpaSupplicant::SocketIdentity>
+WifiBackendWpaSupplicant::socket_identity(const std::string& path) {
+    struct stat st {};
+    if (::stat(path.c_str(), &st) != 0)
+        return std::nullopt;
+    SocketIdentity id;
+    id.dev = static_cast<uint64_t>(st.st_dev);
+    id.ino = static_cast<uint64_t>(st.st_ino);
+    id.ctime_sec = static_cast<int64_t>(st.st_ctim.tv_sec);
+    id.ctime_nsec = static_cast<int64_t>(st.st_ctim.tv_nsec);
+    return id;
+}
+
+bool WifiBackendWpaSupplicant::reopen_ctrl_locked(bool* new_daemon) {
     if (ctrl_socket_path_.empty())
         return false;
     const char* cli_dir = ctrl_client_dir_.empty() ? nullptr : ctrl_client_dir_.c_str();
@@ -1839,6 +1872,12 @@ bool WifiBackendWpaSupplicant::reopen_ctrl_locked() {
     if (conn)
         wpa_ctrl_close(conn);
     conn = fresh;
+    // Read after the connect, so a file replaced in between reads as new. An
+    // unreadable file counts as new too: its ids then fail, never cross over.
+    const auto identity = socket_identity(ctrl_socket_path_);
+    if (new_daemon != nullptr)
+        *new_daemon = !identity || !ctrl_identity_ || !(*identity == *ctrl_identity_);
+    ctrl_identity_ = identity;
     return true;
 }
 
@@ -1897,8 +1936,9 @@ std::string WifiBackendWpaSupplicant::send_command(const std::string& cmd) {
     using helix::wifi::detail::CtrlRequestOutcome;
     auto request = [&]() {
         len = sizeof(resp) - 1;
-        const int rc = helix::wifi::wpa_ctrl_fd_request(wpa_ctrl_get_fd(conn), cmd.c_str(),
-                                                        cmd.length(), resp, &len);
+        const int rc =
+            helix::wifi::wpa_ctrl_fd_request(wpa_ctrl_get_fd(conn), cmd.c_str(), cmd.length(), resp,
+                                             &len, ctrl_reply_timeout_ms_.load());
         return helix::wifi::detail::classify_ctrl_request(rc, rc == 0 ? 0 : errno);
     };
     auto outcome = request();
@@ -1928,9 +1968,17 @@ std::string WifiBackendWpaSupplicant::send_command(const std::string& cmd) {
         if (outcome != CtrlRequestOutcome::PeerGone)
             LOG_ERROR_INTERNAL("Command failed: {}", safe_cmd);
         if (outcome == CtrlRequestOutcome::TimedOut) {
-            if (reopen_ctrl_locked()) {
+            // A daemon that exits with this request queued never answers it,
+            // and a restart can be done before the timeout: the reopen may
+            // reach a new daemon, which needs a new epoch. A slow daemon is
+            // still the one that gave out the ids, and keeps the epoch.
+            bool new_daemon = false;
+            if (reopen_ctrl_locked(&new_daemon)) {
+                if (new_daemon)
+                    ++ctrl_epoch_;
                 spdlog::info("[WifiBackend] Reopened the wpa_supplicant control connection after "
-                             "a timed-out request");
+                             "a timed-out request{}",
+                             new_daemon ? ", to a restarted daemon" : "");
             } else {
                 LOG_WARN_INTERNAL("Could not reopen the control connection to {} after a "
                                   "timeout: {}",

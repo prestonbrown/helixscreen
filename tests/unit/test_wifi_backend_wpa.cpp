@@ -1792,4 +1792,51 @@ TEST_CASE("wpa a proven key left to a join in flight survives the daemon exiting
     backend.stop();
 }
 
+TEST_CASE("wpa a request left unanswered by a daemon that restarted retires its ids",
+          "[network][wpa][2380]") {
+    SavedNetworkFixture fx;
+    fx.fake->set_reply("ADD_NETWORK", "2\n");
+    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000,
+                                     WifiBackendWpaSupplicant::kAuthFailResolveMs,
+                                     kNoMonitorCheckMs);
+    backend.set_ctrl_reply_timeout_for_test(100);
+    REQUIRE(backend.start().success());
+    // Hotspot is saved as network 1; the join adds network 2 and proves it, and
+    // its finish removes 1 and saves.
+    REQUIRE(backend.connect_network("Hotspot", "hotspot-key", false).success());
+    const int lists_before = count_command(*fx.fake, "LIST_NETWORKS");
+    auto hotspot_stored = [] {
+        for (const auto& net : helix::wifi::store::load())
+            if (net.ssid == "Hotspot" && net.psk == "hotspot-key")
+                return true;
+        return false;
+    };
+
+    SECTION("the daemon is replaced while the finish waits for its reply") {
+        fx.fake->hold_next_reply("LIST_NETWORKS");
+        fx.fake->push_event("<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:02 completed "
+                            "[id=2 id_str=]");
+        REQUIRE(helix_test::wait_until(
+            [&] { return count_command(*fx.fake, "LIST_NETWORKS") > lists_before; }, 2000, 1));
+        // Exits with the request queued and unanswered; a new daemon binds the path.
+        fx.fake->kill();
+        restart_fake(fx);
+        // The finish ends by keeping the proven key in HelixScreen's store.
+        REQUIRE(helix_test::wait_until(hotspot_stored, 2000));
+        // Network 1 here may be any network, and a save would write the result.
+        CHECK(count_command(*fx.fake, "REMOVE_NETWORK 1") == 0);
+        CHECK(count_command(*fx.fake, "SAVE_CONFIG") == 0);
+    }
+    SECTION("the same daemon answers too late") {
+        fx.fake->delay_next_reply("LIST_NETWORKS", 300);
+        fx.fake->push_event("<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:02 completed "
+                            "[id=2 id_str=]");
+        // A slow daemon is still the one that gave out the ids: the finish goes on.
+        REQUIRE(helix_test::wait_until([&] { return count_command(*fx.fake, "SAVE_CONFIG") > 0; },
+                                       2000));
+        CHECK(count_command(*fx.fake, "REMOVE_NETWORK 1") == 1);
+    }
+    backend.stop();
+}
+
 #endif // !__APPLE__
