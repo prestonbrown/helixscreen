@@ -351,7 +351,7 @@ The bundled `assets/config/printer_database.json` is schema-checked by the `[pri
 | `led_match` | Match LED/neopixel names |
 | `mcu_match` | Match MCU chip type |
 | `build_volume_range` | Match X/Y stepper travel from the configfile (not the bed mesh or print area) |
-| `build_volume_required` | Exclude the entry when the printer's known size is outside the window (`min_x` to `max_z`; X and Y printable span, Z height travel). An unreported axis never excludes |
+| `build_volume_required` | Exclude the entry when the printer's known size is outside the window (`min_x` to `max_z`; X and Y printable span, Z height travel). An unreported axis never excludes, nor does size when a `hostname_match` of 90 or more names the model |
 | `build_volume_exclude` | Exclude the entry when every axis the window names is known and inside it |
 | `macro_match` | Match G-code macro names |
 

@@ -928,6 +928,23 @@ int execute_heuristic(const json& heuristic, const PrinterHardwareData& hardware
     return 0; // No match
 }
 
+/// A hostname_match this strong names the model, not just its vendor or family.
+constexpr int kModelHostnameConfidence = 90;
+
+/// Whether the hostname names the model @p heuristics describe.
+bool hostname_names_model(const json& heuristics, const PrinterHardwareData& hardware) {
+    return std::any_of(heuristics.begin(), heuristics.end(), [&](const json& heuristic) {
+        return helix::json_util::safe_string(heuristic, "type") == "hostname_match" &&
+               helix::json_util::safe_int(heuristic, "confidence") >= kModelHostnameConfidence &&
+               execute_heuristic(heuristic, hardware) > 0;
+    });
+}
+
+bool is_size_exclusion(const json& heuristic) {
+    const std::string type = helix::json_util::safe_string(heuristic, "type");
+    return type == "build_volume_required" || type == "build_volume_exclude";
+}
+
 // Execute all heuristics for a printer and return combined confidence + reason
 PrinterDetectionResult execute_printer_heuristics(const json& printer,
                                                   const PrinterHardwareData& hardware) {
@@ -950,8 +967,13 @@ PrinterDetectionResult execute_printer_heuristics(const json& printer,
     std::vector<HeuristicMatch> matches;
     bool declares_kinematics = false;
     bool kinematics_matched = false;
+    // An owner can change a travel limit, so size never overrides such a hostname.
+    const bool model_named = hostname_names_model(*heuristics, hardware);
 
     for (const auto& heuristic : *heuristics) {
+        if (model_named && is_size_exclusion(heuristic)) {
+            continue;
+        }
         const bool is_kinematics =
             helix::json_util::safe_string(heuristic, "type") == "kinematics_match";
         declares_kinematics = declares_kinematics || is_kinematics;

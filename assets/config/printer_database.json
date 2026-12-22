@@ -24,7 +24,7 @@
     "object_exclude": "As led_exclude, over the full Klipper object list",
     "mcu_match": "Match against MCU chip type or serial pattern",
     "build_volume_range": "Match against the X/Y stepper travel Klipper resolves from the configfile (position_max minus position_min per axis), not the bed mesh or the advertised print area. Travel is the print area plus whatever overtravel the config allows (the four entries authored from a real config show +10 to +58 mm), so a window drawn tightly around the marketing size misses the machine it describes; author min/max from a real configfile. A heuristic setting \"measure\": \"declared_bed\" matches the bed size the firmware config declares instead of travel",
-    "build_volume_required": "Exclude this printer if its size is known and falls outside the window (min_x, max_x, min_y, max_y, min_z, max_z). X and Y are the printable span, Z the height travel. An axis the configfile did not report never excludes. For siblings whose objects are the same and whose sizes differ.",
+    "build_volume_required": "Exclude this printer if its size is known and falls outside the window (min_x, max_x, min_y, max_y, min_z, max_z). X and Y are the printable span, Z the height travel. An axis the configfile did not report never excludes, and neither does a size when a hostname_match of 90 or more names this model: an owner can change a travel limit. Siblings' windows should meet, so that no size rules out all of them. For siblings whose objects are the same and whose sizes differ.",
     "build_volume_exclude": "Exclude this printer if every axis the window names is known and inside it. The counterpart of build_volume_required, for an entry whose look-alike has a size of its own.",
     "macro_match": "Match against G-code macro names (gcode_macro objects)",
     "macro_exclude": "Exclude this printer if a G-code macro is present",
@@ -1446,7 +1446,7 @@
         },
         {
           "type": "build_volume_required",
-          "max_x": 260,
+          "max_x": 270,
           "confidence": 0,
           "reason": "A 220 mm bed; the K1 Max is the 300 mm machine of this family"
         }
@@ -1611,7 +1611,7 @@
         },
         {
           "type": "build_volume_required",
-          "max_x": 260,
+          "max_x": 270,
           "confidence": 0,
           "reason": "A 220 mm bed; the K1 Max is the 300 mm machine of this family"
         }
@@ -1731,7 +1731,7 @@
         },
         {
           "type": "build_volume_required",
-          "min_x": 280,
+          "min_x": 270,
           "confidence": 0,
           "reason": "The K1 Max has a 300 mm bed; the K1, K1C and K1 SE have 220 mm"
         }
@@ -1868,7 +1868,7 @@
         },
         {
           "type": "build_volume_required",
-          "min_x": 280,
+          "min_x": 270,
           "confidence": 0,
           "reason": "The K1 Max has a 300 mm bed; the K1, K1C and K1 SE have 220 mm"
         }
@@ -2044,8 +2044,7 @@
         },
         {
           "type": "build_volume_required",
-          "min_z": 335,
-          "max_z": 380,
+          "min_z": 325,
           "confidence": 0,
           "reason": "The K2 Plus is the K2 with about 350 mm of height; the Pro has about 300 and the K2 about 260"
         },
@@ -2255,8 +2254,7 @@
         },
         {
           "type": "build_volume_required",
-          "min_z": 335,
-          "max_z": 380,
+          "min_z": 325,
           "confidence": 0,
           "reason": "The K2 Plus is the K2 with about 350 mm of height; the Pro has about 300 and the K2 about 260"
         },
@@ -2393,8 +2391,7 @@
         },
         {
           "type": "build_volume_required",
-          "min_z": 335,
-          "max_z": 380,
+          "min_z": 325,
           "confidence": 0,
           "reason": "The K2 Plus is the K2 with about 350 mm of height; the Pro has about 300 and the K2 about 260"
         }
@@ -2563,7 +2560,7 @@
         },
         {
           "type": "build_volume_required",
-          "min_z": 290,
+          "min_z": 285,
           "max_z": 325,
           "confidence": 0,
           "reason": "The K2 Pro is the K2 with about 300 mm of height; the Plus has about 350 and the K2 about 260"
@@ -2767,7 +2764,7 @@
         },
         {
           "type": "build_volume_required",
-          "min_z": 290,
+          "min_z": 285,
           "max_z": 325,
           "confidence": 0,
           "reason": "The K2 Pro is the K2 with about 300 mm of height; the Plus has about 350 and the K2 about 260"
@@ -2886,7 +2883,7 @@
         },
         {
           "type": "build_volume_required",
-          "min_z": 290,
+          "min_z": 285,
           "max_z": 325,
           "confidence": 0,
           "reason": "The K2 Pro is the K2 with about 300 mm of height; the Plus has about 350 and the K2 about 260"
@@ -3053,7 +3050,6 @@
         },
         {
           "type": "build_volume_required",
-          "min_z": 245,
           "max_z": 285,
           "confidence": 0,
           "reason": "The K2 has about 260 mm of height; the Pro has about 300 and the Plus about 350"
@@ -3167,7 +3163,7 @@
         },
         {
           "type": "build_volume_required",
-          "max_x": 260,
+          "max_x": 270,
           "confidence": 0,
           "reason": "A 220 mm bed; the K1 Max is the 300 mm machine of this family"
         }
@@ -3282,7 +3278,7 @@
         },
         {
           "type": "build_volume_required",
-          "max_x": 260,
+          "max_x": 270,
           "confidence": 0,
           "reason": "A 220 mm bed; the K1 Max is the 300 mm machine of this family"
         }
@@ -3375,7 +3371,7 @@
         },
         {
           "type": "build_volume_required",
-          "max_x": 260,
+          "max_x": 270,
           "confidence": 0,
           "reason": "A 220 mm bed; the K1 Max is the 300 mm machine of this family"
         }
@@ -6439,7 +6435,7 @@
         },
         {
           "type": "build_volume_required",
-          "max_x": 420,
+          "max_x": 430,
           "confidence": 0,
           "reason": "The SV08 has a 350 mm bed; the SV08 Max has 500 mm"
         }
@@ -6532,7 +6528,7 @@
         },
         {
           "type": "build_volume_required",
-          "min_x": 450,
+          "min_x": 430,
           "confidence": 0,
           "reason": "The SV08 Max has a 500 mm bed; the SV08 has 350 mm"
         }

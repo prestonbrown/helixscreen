@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <set>
 #include <thread>
@@ -1404,14 +1405,21 @@ TEST_CASE("PrinterDetector: a stock Q2 and a stock Plus 4 are each named from th
 // object parse. The objects alone either name the machine or leave an honest
 // tie that includes it; they never name another one.
 namespace {
-PrinterDetectionResult detect_fleet_capture(const char* name) {
+/// @p adjust edits what discovery read before detection runs.
+PrinterDetectionResult detect_fleet_capture(
+    const char* name,
+    const std::function<void(helix::PrinterDiscovery&, BuildVolume&)>& adjust = nullptr) {
     const auto cap = helix::test::load_printer_capture(name);
     helix::PrinterDiscovery discovery;
     discovery.parse_objects(cap.at("printer_objects"));
     discovery.set_hostname(cap.at("hostname").get<std::string>());
     discovery.set_kinematics(cap.at("kinematics").get<std::string>());
     discovery.set_mcu(cap.at("mcu").get<std::string>());
-    discovery.set_build_volume(helix::test::printer_capture(name).build_volume);
+    BuildVolume volume = helix::test::printer_capture(name).build_volume;
+    if (adjust) {
+        adjust(discovery, volume);
+    }
+    discovery.set_build_volume(volume);
     return PrinterDetector::auto_detect(discovery);
 }
 } // namespace
@@ -1483,6 +1491,70 @@ TEST_CASE("PrinterDetector: an unreported size excludes nobody",
                                               : "Creality K2 Plus";
         CHECK(contenders == std::vector<std::string>{model});
     }
+}
+
+// An owner can lower a travel limit. Between and beyond the sizes the models
+// ship with (the windows' edges and both sides of them here), a family always
+// keeps a member: ruling all of them out would hand
+// a K2 package install the family's default, saved without a question.
+TEST_CASE("PrinterDetector: no size rules out a whole printer family",
+          "[printer][detector][build_volume]") {
+    struct Row {
+        const char* capture;
+        const char* family;
+        float BuildVolume::*axis;
+        std::vector<int> sizes;
+    };
+    const auto row =
+        GENERATE(Row{"creality_k2_plus_stock_generic_host",
+                     "Creality K2",
+                     &BuildVolume::z_max,
+                     {200, 284, 285, 286, 288, 291, 324, 325, 326, 330, 336, 381, 420}},
+                 Row{"creality_k1_max_generic_host",
+                     "Creality K1",
+                     &BuildVolume::x_max,
+                     {200, 261, 265, 269, 270, 271, 275, 281, 340}});
+    std::vector<std::string> ruled_out;
+    for (const int mm : row.sizes) {
+        const auto result =
+            detect_fleet_capture(row.capture, [&](helix::PrinterDiscovery&, BuildVolume& volume) {
+                volume.*row.axis = static_cast<float>(mm);
+            });
+        if (result.type_name.rfind(row.family, 0) != 0) {
+            ruled_out.push_back(std::to_string(mm) + ": " + result.type_name);
+        }
+    }
+    CAPTURE(row.capture);
+    CHECK(ruled_out == std::vector<std::string>{});
+}
+
+TEST_CASE("PrinterDetector: a hostname that names the model outranks its size",
+          "[printer][detector][build_volume]") {
+    struct Row {
+        const char* capture;
+        const char* hostname;
+        float BuildVolume::*axis;
+        float mm;
+        const char* model;
+    };
+    // 330 is a lowered K2 Plus; 303 and 270 are the K2 Pro's and the K2's own heights.
+    // "creality" names a maker, so there the size still decides.
+    const char* k2 = "creality_k2_plus_stock_generic_host";
+    const auto row =
+        GENERATE_COPY(Row{k2, "K2Plus-50C1", &BuildVolume::z_max, 330, "Creality K2 Plus"},
+                      Row{k2, "K2Plus-50C1", &BuildVolume::z_max, 303, "Creality K2 Plus"},
+                      Row{k2, "K2Plus-50C1", &BuildVolume::z_max, 270, "Creality K2 Plus"},
+                      Row{k2, "creality", &BuildVolume::z_max, 303, "Creality K2 Pro"},
+                      Row{"creality_k1_max_generic_host", "K1Max-50C1", &BuildVolume::x_max, 255,
+                          "Creality K1 Max"});
+    const auto result = detect_fleet_capture(
+        row.capture, [&](helix::PrinterDiscovery& discovery, BuildVolume& volume) {
+            discovery.set_hostname(row.hostname);
+            volume.*row.axis = row.mm;
+        });
+    CAPTURE(row.hostname, row.mm, result.type_name, result.confidence, result.margin());
+    CHECK(result.type_name == row.model);
+    CHECK(PrinterDetector::meets_autosave_threshold(result));
 }
 
 // The SV08's three limits together rule out a Voron 2.4; a 350 mm 2.4 shares

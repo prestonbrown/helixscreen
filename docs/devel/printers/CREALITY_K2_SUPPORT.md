@@ -22,8 +22,9 @@ recorded. The routing trap is described in `src/printer/ams_backend_cfs.cpp#"Ams
 Detection has an entry for the K2, K2 Pro and K2 Plus, plus k2-improvements variants of the K2 Pro
 and K2 Plus, all sharing the `k2` preset. They are told apart by their height: `stepper_z`
 `position_max` is about 350-360 mm on the K2 Plus, 303 mm on the K2 Pro and 270 mm on the K2, and a
-`build_volume_required` window on each entry rules out the other two on every firmware. The model
-hostname and the bed size stock firmware declares in `gcode_macro product_param` support that; the
+`build_volume_required` window on each entry rules out the other two on every firmware. The windows
+meet at 285 and 325 mm, and a `k2plus` or `k2pro` hostname outranks them, so a lowered travel limit
+does not rename the printer. The model hostname and the bed size stock firmware declares in `gcode_macro product_param` support that; the
 mod's `_START_PRINT_VARS` macro picks the variant pair. The
 mod documents only the K2 Plus, and a K2 Pro has been reported running it; with no report from a
 base K2 there is no base K2 variant, and its height rules out both mod entries. Without a height the
