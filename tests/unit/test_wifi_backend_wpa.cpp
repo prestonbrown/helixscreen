@@ -33,12 +33,15 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <sys/stat.h>
@@ -148,6 +151,11 @@ TEST_CASE("wpa ctrl request outcomes", "[network][wpa][2066]") {
     CHECK(classify_ctrl_request(0) == CtrlRequestOutcome::Reply);
     CHECK(classify_ctrl_request(-2) == CtrlRequestOutcome::TimedOut);
     CHECK(classify_ctrl_request(-1) == CtrlRequestOutcome::Failed);
+    // A refused send never reached a daemon; any other error may have.
+    CHECK(classify_ctrl_request(-1, ECONNREFUSED) == CtrlRequestOutcome::PeerGone);
+    CHECK(classify_ctrl_request(-1, ENOTCONN) == CtrlRequestOutcome::PeerGone);
+    CHECK(classify_ctrl_request(-1, EIO) == CtrlRequestOutcome::Failed);
+    CHECK(classify_ctrl_request(-2, ECONNREFUSED) == CtrlRequestOutcome::TimedOut);
 }
 
 // A datagram already queued on the control connection was sent before the
@@ -1386,6 +1394,188 @@ TEST_CASE("wpa proven credentials survive a join that ends without a save",
         CHECK(has_command(commands_since(*fx.fake, before), "SAVE_CONFIG"));
         CHECK(hotspot_stored());
     }
+}
+
+// wpa_supplicant restarting under a running HelixScreen (#2380). The fake's
+// kill() is a kill -9 (socket file left behind), stop() a clean exit.
+namespace {
+
+/// Long enough that no monitor check runs during a case: only the command path
+/// or CTRL-EVENT-TERMINATING can notice the restart.
+constexpr int kNoMonitorCheckMs = 60000;
+/// Short enough that a case sees several monitor checks within its budget.
+constexpr int kFastMonitorCheckMs = 10;
+
+/// A new daemon at the same socket path. @p before_start configures it first.
+void restart_fake(WpaFakeFixture& fx,
+                  const std::function<void(helix_test::WpaFakeSupplicant&)>& before_start = {}) {
+    fx.fake.reset();
+    fx.fake.emplace(fx.dir);
+    if (before_start)
+        before_start(*fx.fake);
+    REQUIRE(fx.fake->start());
+}
+
+int count_command(helix_test::WpaFakeSupplicant& fake, const std::string& cmd) {
+    const std::vector<std::string> cmds = fake.commands();
+    return static_cast<int>(std::count(cmds.begin(), cmds.end(), cmd));
+}
+
+/// The last data of each named event a backend dispatched.
+struct EventLog {
+    std::mutex m;
+    std::map<std::string, std::string> last;
+
+    void watch(WifiBackend& backend, const std::string& name) {
+        backend.register_event_callback(name, [this, name](const std::string& data) {
+            std::lock_guard<std::mutex> lock(m);
+            last[name] = data;
+        });
+    }
+    std::optional<std::string> get(const std::string& name) {
+        std::lock_guard<std::mutex> lock(m);
+        const auto it = last.find(name);
+        return it == last.end() ? std::nullopt : std::optional<std::string>(it->second);
+    }
+};
+
+} // namespace
+
+TEST_CASE("wpa commands reach a restarted wpa_supplicant", "[network][wpa][2380]") {
+    WpaFakeFixture fx;
+    WifiBackendWpaSupplicant backend(kWatchdogMs, WifiBackendWpaSupplicant::kJoinWatchdogMs,
+                                     WifiBackendWpaSupplicant::kAuthFailResolveMs,
+                                     kNoMonitorCheckMs);
+    REQUIRE(backend.start().success());
+    REQUIRE(backend.send_command("PING") == "PONG");
+
+    SECTION("killed") {
+        fx.fake->kill();
+    }
+    SECTION("clean exit") {
+        fx.fake->stop();
+    }
+    // Down for a while: commands fail, and keep failing, without blocking.
+    CHECK(backend.send_command("PING").empty());
+    CHECK(backend.send_command("PING").empty());
+
+    restart_fake(fx);
+    CHECK(backend.send_command("PING") == "PONG");
+    backend.stop();
+}
+
+TEST_CASE("wpa events arrive again after wpa_supplicant restarts", "[network][wpa][2380]") {
+    WpaFakeFixture fx;
+    WifiBackendWpaSupplicant backend(kWatchdogMs, WifiBackendWpaSupplicant::kJoinWatchdogMs,
+                                     WifiBackendWpaSupplicant::kAuthFailResolveMs,
+                                     kFastMonitorCheckMs);
+    ScanEventCounter scans;
+    scans.register_with(backend);
+    REQUIRE(backend.start().success());
+
+    SECTION("killed") {
+        fx.fake->kill();
+    }
+    SECTION("clean exit") {
+        fx.fake->push_event("<3>CTRL-EVENT-TERMINATING");
+        fx.fake->stop();
+    }
+    restart_fake(fx);
+
+    // No command from here: the monitor finds the new daemon on its own. Its
+    // STATUS comes after the ATTACH completes, so an event pushed then is read.
+    REQUIRE(helix_test::wait_until([&] { return count_command(*fx.fake, "STATUS") > 0; }, 2000));
+    REQUIRE(count_command(*fx.fake, "ATTACH") == 1);
+    REQUIRE(scans.get() == 0);
+    fx.fake->push_event("<3>CTRL-EVENT-SCAN-RESULTS ");
+    CHECK(scans.wait_for(1, 2000));
+    backend.stop();
+}
+
+TEST_CASE("wpa reports the link as it stands once wpa_supplicant is back", "[network][wpa][2380]") {
+    WpaFakeFixture fx;
+    WifiBackendWpaSupplicant backend(kWatchdogMs, WifiBackendWpaSupplicant::kJoinWatchdogMs,
+                                     WifiBackendWpaSupplicant::kAuthFailResolveMs,
+                                     kFastMonitorCheckMs);
+    EventLog events;
+    events.watch(backend, "CONNECTED");
+    events.watch(backend, "DISCONNECTED");
+    REQUIRE(backend.start().success());
+    fx.fake->kill();
+
+    SECTION("joined") {
+        restart_fake(fx, [](auto& fake) {
+            fake.set_reply("STATUS", "ssid=Home\nid=0\nwpa_state=COMPLETED\n");
+        });
+        REQUIRE(helix_test::wait_until([&] { return events.get("CONNECTED").has_value(); }, 2000));
+        CHECK(helix::wifi::wifi_connected_event_ssid(*events.get("CONNECTED")) ==
+              std::optional<std::string>("Home"));
+        CHECK_FALSE(events.get("DISCONNECTED"));
+    }
+    SECTION("not joined") {
+        restart_fake(fx, [](auto& fake) { fake.set_reply("STATUS", "wpa_state=DISCONNECTED\n"); });
+        REQUIRE(
+            helix_test::wait_until([&] { return events.get("DISCONNECTED").has_value(); }, 2000));
+        CHECK_FALSE(events.get("CONNECTED"));
+    }
+    backend.stop();
+}
+
+TEST_CASE("wpa a join in flight fails as soon as wpa_supplicant exits", "[network][wpa][2380]") {
+    SavedNetworkFixture fx;
+    fx.fake->set_reply("ADD_NETWORK", "2\n");
+    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000,
+                                     WifiBackendWpaSupplicant::kAuthFailResolveMs,
+                                     kNoMonitorCheckMs);
+    EventLog events;
+    events.watch(backend, "CONNECT_FAILED");
+    REQUIRE(backend.start().success());
+    REQUIRE(backend.connect_network("Home", "new-key", false).success());
+    const size_t before = fx.fake->commands().size();
+
+    fx.fake->push_event("<3>CTRL-EVENT-TERMINATING");
+    REQUIRE(helix_test::wait_until([&] { return events.get("CONNECT_FAILED").has_value(); }, 2000));
+    CHECK(helix::wifi::wifi_connect_failed_event_parse(*events.get("CONNECT_FAILED")).first ==
+          WiFiResult::CONNECTION_FAILED);
+    // Network 2 belongs to the daemon that is exiting; a new one may give the
+    // id to another network.
+    CHECK_FALSE(has_command(commands_since(*fx.fake, before), "REMOVE_NETWORK 2"));
+    backend.stop();
+}
+
+TEST_CASE("wpa stopping while reattaching to a restarted wpa_supplicant", "[network][wpa][2380]") {
+    WpaFakeFixture fx;
+    auto backend = std::make_unique<WifiBackendWpaSupplicant>(
+        kWatchdogMs, WifiBackendWpaSupplicant::kJoinWatchdogMs,
+        WifiBackendWpaSupplicant::kAuthFailResolveMs, kFastMonitorCheckMs);
+    REQUIRE(backend->start().success());
+    fx.fake->kill();
+    // The reattach blocks the loop on this ATTACH while the backend goes away.
+    restart_fake(fx, [](auto& fake) { fake.hold_next_reply("ATTACH"); });
+    REQUIRE(helix_test::wait_until([&] { return count_command(*fx.fake, "ATTACH") == 1; }, 2000));
+
+    SECTION("stop()") {
+        std::thread stopper([&] { backend->stop(); });
+        // stop() has begun once the backend reads as stopped; only then does
+        // the daemon answer the ATTACH.
+        REQUIRE(helix_test::wait_until([&] { return !backend->is_running(); }, 2000, 1));
+        fx.fake->release_held();
+        stopper.join();
+        // Nothing more is asked of the daemon on a backend that has stopped.
+        CHECK(count_command(*fx.fake, "STATUS") == 0);
+        CHECK(count_command(*fx.fake, "LIST_NETWORKS") == 0);
+    }
+    SECTION("destruction") {
+        // The destructor waits for the loop, which waits for the ATTACH.
+        std::thread releaser([&] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            fx.fake->release_held();
+        });
+        backend.reset();
+        releaser.join();
+    }
+    // The monitor the reattach opened is detached.
+    CHECK(count_command(*fx.fake, "DETACH") == 1);
 }
 
 #endif // !__APPLE__
