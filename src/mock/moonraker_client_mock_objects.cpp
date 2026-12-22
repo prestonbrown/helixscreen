@@ -689,6 +689,11 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     status_obj[name] = value;
                 }
             }
+            // CFS (HELIX_MOCK_AMS=cfs): the `box` frame a fresh read gets, as the
+            // Communication Test asks for it.
+            if (objects.contains("box") && self->impl().is_mock_cfs()) {
+                status_obj["box"] = self->impl().cfs_box_status_json();
+            }
             // INDX (HELIX_MOCK_AMS=indx): only the objects asked for.
             if (self->impl().is_mock_indx()) {
                 const auto indx = self->impl().indx_status_json();

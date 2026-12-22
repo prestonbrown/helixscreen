@@ -2577,14 +2577,6 @@ class MoonrakerClientMock::Impl {
     /// Read the HELIX_MOCK_MULTIACE_* knobs into the members (idempotent).
     void read_multiace_knobs();
 
-    // CFS mock (K1 stock dialect)
-    // HELIX_MOCK_AMS=cfs: pushes the `box` object so real discovery sets
-    // AmsType::CFS and the PRODUCTION AmsBackendCfs runs; try_create_mock()
-    // declines this value, same rule as the MedusaHC / IFS-module modes. Pair
-    // with HELIX_MOCK_PRINTER=k1 to latch the K1 macro dialect. gcode_script()
-    // answers the K1 calibration macros (BOX_FIND_CUT_POS,
-    // BOX_CUSTOM_COMMAND) with the response lines a real box firmware sends.
-    bool is_mock_cfs() const;
     /// The K2 Plus's `motor_control` and `fan_feedback` frames.
     void append_k2_status(json& status) const;
     // OpenAMS mock
@@ -2623,8 +2615,6 @@ class MoonrakerClientMock::Impl {
     /// Walk the dryer's countdown and the unit temperature by @p dt_s simulated seconds.
     void service_ace_dryer(double dt_s);
 
-    /// The `box` object frame, stock K1 shape (T1 unit, four bays).
-    [[nodiscard]] nlohmann::json cfs_box_status_json() const;
     /// Emit the BOX_FIND_CUT_POS response lines synchronously inside
     /// gcode_script, so they precede the RPC ack the way streamed gcode
     /// responses do against real hardware (the real sweep takes ~60s).
@@ -2687,6 +2677,17 @@ class MoonrakerClientMock::Impl {
     /// The configfile.settings sections the rig's config gives Klipper: each
     /// `[AFC_extruder <name>]` with its pins, distances and extruder_name; {} when no rig runs.
     [[nodiscard]] nlohmann::json afc_rig_config_sections() const;
+
+    // CFS mock (K1 stock dialect)
+    // HELIX_MOCK_AMS=cfs: pushes the `box` object so real discovery sets
+    // AmsType::CFS and the PRODUCTION AmsBackendCfs runs; try_create_mock()
+    // declines this value, same rule as the MedusaHC / IFS-module modes. Pair
+    // with HELIX_MOCK_PRINTER=k1 to latch the K1 macro dialect. gcode_script()
+    // answers the K1 calibration macros (BOX_FIND_CUT_POS,
+    // BOX_CUSTOM_COMMAND) with the response lines a real box firmware sends.
+    bool is_mock_cfs() const;
+    /// The `box` object frame, stock K1 shape (T1 unit, four bays).
+    [[nodiscard]] nlohmann::json cfs_box_status_json() const;
 
     // Bondtech INDX mock hardware (public for the mock tests)
     bool is_mock_indx() const;

@@ -1219,6 +1219,9 @@
   <translation tag="Command not allowed" pt="Comando não permitido"/>
   <translation tag="Common spools to start from" pt="Carretéis comuns para começar"/>
   <translation tag="Communication Test" pt="Teste de comunicação"/>
+  <translation tag="Communication test failed" pt="Teste de comunicação falhou"/>
+  <translation tag="Communication test inconclusive" pt="Teste de comunicação inconclusivo"/>
+  <translation tag="Communication test passed" pt="Teste de comunicação aprovado"/>
   <translation tag="Compact" pt="Compacto"/>
   <translation tag="Compare" pt="Comparar"/>
   <translation tag="Compare belt paths with a resonance sweep" pt="Compare os caminhos das correias com uma varredura de ressonância"/>
@@ -1839,6 +1842,7 @@
   <translation tag="Ethernet" pt="Ethernet"/>
   <translation tag="Ethernet IPv4" pt="IPv4 Ethernet"/>
   <translation tag="Events appear here after sessions and prints" pt="Eventos aparecem aqui após sessões e impressões"/>
+  <translation tag="Every CFS unit on the bus answered." pt="Todas as unidades CFS do barramento responderam."/>
   <translation tag="Every browser needs a new code to control this screen" pt="Cada navegador precisará de um novo código para controlar esta tela"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." pt="Cada navegador que pode controlar esta tela precisará do novo código de pareamento."/>
   <translation tag="Every extruder&apos;s temperature at once" pt="A temperatura de todos os extrusores"/>
@@ -3445,6 +3449,7 @@
   <translation tag="No API connection" pt="Sem conexão com a API"/>
   <translation tag="No Bluetooth printer selected — pick one in settings" pt="Nenhuma impressora Bluetooth selecionada — escolha uma nas configurações"/>
   <translation tag="No Bluetooth printers found" pt="Nenhuma impressora Bluetooth encontrada"/>
+  <translation tag="No CFS unit answered on the bus. Check the cable and power." pt="Nenhuma unidade CFS respondeu no barramento. Verifique o cabo e a alimentação."/>
   <translation tag="No Camera" pt="Sem câmera"/>
   <translation tag="No Endless Spool package is installed" pt="Nenhum plugin de carretel infinito instalado"/>
   <translation tag="No Filament Detected" pt="Filamento Não Detectado"/>
@@ -3467,6 +3472,7 @@
   <translation tag="No actions right now" pt="Nenhuma ação no momento"/>
   <translation tag="No active Spoolman spool." pt="Nenhum carretel ativo no Spoolman."/>
   <translation tag="No address from the network" pt="Nenhum endereço da rede"/>
+  <translation tag="No answer from the CFS" pt="Sem resposta do CFS"/>
   <translation tag="No answer from the printer; it may still be calibrating" pt="Sem resposta da impressora; ela ainda pode estar calibrando"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." pt="Sem resposta: verifique o endereço IP e se este dispositivo está no Wi-Fi da impressora, não nos dados móveis."/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." pt="Sem resposta: verifique o endereço IP e se este dispositivo está na rede da impressora."/>
@@ -3602,6 +3608,7 @@
   <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" pt="Não é uma ferramenta: as trocas de ferramenta e o filamento por ferramenta não incluirão este extrusor"/>
   <translation tag="Not added" pt="Não adicionado"/>
   <translation tag="Not all of it was saved: {}" pt="Nem tudo foi salvo: {}"/>
+  <translation tag="Not answering: {}. Check the cable and power." pt="Sem resposta: {}. Verifique o cabo e a alimentação."/>
   <translation tag="Not available here. Update from a terminal." pt="Não disponível aqui. Atualize a partir de um terminal."/>
   <translation tag="Not available now" pt="Indisponível no momento"/>
   <translation tag="Not calibrated" pt="Não calibrado"/>
@@ -3687,6 +3694,8 @@
   <translation tag="Nozzle Temperature" pt="Temperatura do Bico"/>
   <translation tag="Nozzle Temperatures" pt="Temperaturas dos bicos"/>
   <translation tag="Nozzle Temps" pt="Temps do bico"/>
+  <translation tag="Nozzle and link care" pt="Cuidados com bico e enlace"/>
+  <translation tag="Nozzle care" pt="Cuidados com o bico"/>
   <translation tag="Nozzle changed" pt="Bico alterado"/>
   <translation tag="Nozzle clean complete" pt="Limpeza do bico concluída"/>
   <translation tag="Nozzle clog detected" pt="Entupimento do bico detectado"/>
@@ -4320,6 +4329,7 @@
   <translation tag="RAM" pt="RAM"/>
   <translation tag="RFCOMM connect failed" pt="Falha ao conectar RFCOMM"/>
   <translation tag="RFCOMM connect failed: " pt="Falha ao conectar RFCOMM: "/>
+  <translation tag="RFID and nozzle care" pt="RFID e cuidados com o bico"/>
   <translation tag="RFID reader malfunction (left)" pt="Falha do leitor RFID (esquerdo)"/>
   <translation tag="RFID reader malfunction (right)" pt="Falha do leitor RFID (direito)"/>
   <translation tag="RFID, Auto-Refill, nozzle and link care" pt="RFID, reabastecimento automático, cuidados com bico e enlace"/>
@@ -5761,6 +5771,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." pt="A impressora não confirmou a alteração, por isso pode estar guardada ou não. Verifique a definição antes de guardar novamente."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." pt="A impressora não confirmou o início da impressão ({}). Ela ainda pode começar: verifique a impressora antes de iniciar de novo."/>
   <translation tag="The printer did not finish the calibration." pt="A impressora não concluiu a calibração."/>
+  <translation tag="The printer did not reply. Check that Klipper is running." pt="A impressora não respondeu. Verifique se o Klipper está em execução."/>
   <translation tag="The printer did not report its toolhead limits." pt="A impressora não informou os limites do cabeçote."/>
   <translation tag="The printer did not reset the filter" pt="A impressora não repôs o filtro"/>
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." pt="A impressora ainda não informou como pegar este cabeçote. Tente novamente quando o sistema de filamento terminar de se conectar."/>
@@ -5772,6 +5783,7 @@
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" pt="A impressora parou esta impressão e não pode retomá-la. Reiniciar do início?"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." pt="A impressora ainda não respondeu ao cancelamento. Ela para assim que concluir a sequência de início."/>
   <translation tag="The printer has not confirmed the change. Use the emergency stop if the nozzle is too low." pt="A impressora não confirmou a mudança. Use a parada de emergência se o bico estiver baixo demais."/>
+  <translation tag="The printer has not read the CFS yet. Try again in a few seconds." pt="A impressora ainda não leu o CFS. Tente novamente em alguns segundos."/>
   <translation tag="The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected." pt="A impressora ainda não informou seu Offset Z, então o treinador não sabe onde começar. Tente novamente quando ela estiver conectada."/>
   <translation tag="The printer has not reported its axis limits yet." pt="A impressora ainda não informou os limites dos eixos."/>
   <translation tag="The printer has not reported its maximum velocity yet." pt="A impressora ainda não informou a velocidade máxima."/>
@@ -5820,6 +5832,7 @@
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." pt="A impressora recusou essa porta: verifique a porta (o Moonraker costuma usar a 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." pt="A impressora recusou o comando que restaura seus limites de velocidade. Reinicie o Klipper antes de imprimir."/>
   <translation tag="The printer rejected the filament configuration. The print was not started." pt="A impressora rejeitou a configuração do filamento. A impressão não foi iniciada."/>
+  <translation tag="The printer replied without CFS status. Check that Klipper is running." pt="A impressora respondeu sem o estado do CFS. Verifique se o Klipper está em execução."/>
   <translation tag="The printer reported an error." pt="A impressora relatou um erro."/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." pt="A impressora informa as velocidades medidas das ventoinhas. O HelixScreen as mostra na tela Ventoinhas."/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." pt="A impressora não informa nenhum registro de lane, então só esvaziar o extrusor pode descarregar."/>

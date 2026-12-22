@@ -1219,6 +1219,9 @@
   <translation tag="Command not allowed" zh="命令不被允许"/>
   <translation tag="Common spools to start from" zh="从常用料盘开始"/>
   <translation tag="Communication Test" zh="通信测试"/>
+  <translation tag="Communication test failed" zh="通信测试失败"/>
+  <translation tag="Communication test inconclusive" zh="通信测试无法判定"/>
+  <translation tag="Communication test passed" zh="通信测试通过"/>
   <translation tag="Compact" zh="紧凑"/>
   <translation tag="Compare" zh="对比"/>
   <translation tag="Compare belt paths with a resonance sweep" zh="用共振扫频比较皮带路径"/>
@@ -1839,6 +1842,7 @@
   <translation tag="Ethernet" zh="以太网"/>
   <translation tag="Ethernet IPv4" zh="以太网 IPv4"/>
   <translation tag="Events appear here after sessions and prints" zh="会话和打印后事件将显示在此处"/>
+  <translation tag="Every CFS unit on the bus answered." zh="总线上的每个 CFS 单元都已应答。"/>
   <translation tag="Every browser needs a new code to control this screen" zh="每个浏览器都需要新代码才能控制此屏幕"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." zh="所有可以控制此屏幕的浏览器都需要新的配对码。"/>
   <translation tag="Every extruder&apos;s temperature at once" zh="同时查看所有挤出机温度"/>
@@ -3445,6 +3449,7 @@
   <translation tag="No API connection" zh="无 API 连接"/>
   <translation tag="No Bluetooth printer selected — pick one in settings" zh="未选择蓝牙打印机 — 请在设置中选择"/>
   <translation tag="No Bluetooth printers found" zh="未找到蓝牙打印机"/>
+  <translation tag="No CFS unit answered on the bus. Check the cable and power." zh="总线上没有 CFS 单元应答。请检查线缆和电源。"/>
   <translation tag="No Camera" zh="无摄像头"/>
   <translation tag="No Endless Spool package is installed" zh="未安装无限料盘插件"/>
   <translation tag="No Filament Detected" zh="未检测到耗材"/>
@@ -3467,6 +3472,7 @@
   <translation tag="No actions right now" zh="当前没有可用操作"/>
   <translation tag="No active Spoolman spool." zh="Spoolman中没有当前料盘。"/>
   <translation tag="No address from the network" zh="网络未分配地址"/>
+  <translation tag="No answer from the CFS" zh="CFS 无应答"/>
   <translation tag="No answer from the printer; it may still be calibrating" zh="打印机无应答；可能仍在校准"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." zh="无响应:请检查 IP 地址,并确认此设备连接的是打印机的 Wi-Fi,而不是移动数据。"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." zh="无响应:请检查 IP 地址,并确认此设备与打印机在同一网络。"/>
@@ -3602,6 +3608,7 @@
   <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" zh="不是工具：换工具和按工具的耗材将不包括此挤出机"/>
   <translation tag="Not added" zh="未添加"/>
   <translation tag="Not all of it was saved: {}" zh="部分内容未保存：{}"/>
+  <translation tag="Not answering: {}. Check the cable and power." zh="无应答：{}。请检查线缆和电源。"/>
   <translation tag="Not available here. Update from a terminal." zh="此处不可用。请通过终端更新。"/>
   <translation tag="Not available now" zh="当前不可用"/>
   <translation tag="Not calibrated" zh="未校准"/>
@@ -3687,6 +3694,8 @@
   <translation tag="Nozzle Temperature" zh="喷嘴温度"/>
   <translation tag="Nozzle Temperatures" zh="喷嘴温度"/>
   <translation tag="Nozzle Temps" zh="喷嘴温度"/>
+  <translation tag="Nozzle and link care" zh="喷嘴与链路维护"/>
+  <translation tag="Nozzle care" zh="喷嘴维护"/>
   <translation tag="Nozzle changed" zh="喷嘴已更改"/>
   <translation tag="Nozzle clean complete" zh="喷嘴清洁完成"/>
   <translation tag="Nozzle clog detected" zh="检测到喷嘴堵塞"/>
@@ -4320,6 +4329,7 @@
   <translation tag="RAM" zh="RAM"/>
   <translation tag="RFCOMM connect failed" zh="RFCOMM 连接失败"/>
   <translation tag="RFCOMM connect failed: " zh="RFCOMM 连接失败: "/>
+  <translation tag="RFID and nozzle care" zh="RFID 与喷嘴维护"/>
   <translation tag="RFID reader malfunction (left)" zh="RFID 读取器故障（左）"/>
   <translation tag="RFID reader malfunction (right)" zh="RFID 读取器故障（右）"/>
   <translation tag="RFID, Auto-Refill, nozzle and link care" zh="RFID、自动续料、喷嘴与链路维护"/>
@@ -5761,6 +5771,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." zh="打印机未确认此更改,因此它可能已保存。再次保存前请检查该设置。"/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." zh="打印机未确认打印已开始 ({})。它仍可能开始：再次开始前请检查打印机。"/>
   <translation tag="The printer did not finish the calibration." zh="打印机未完成校准。"/>
+  <translation tag="The printer did not reply. Check that Klipper is running." zh="打印机没有回复。请检查 Klipper 是否在运行。"/>
   <translation tag="The printer did not report its toolhead limits." zh="打印机未报告其工具头限制。"/>
   <translation tag="The printer did not reset the filter" zh="打印机未重置滤网"/>
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." zh="打印机尚未告知如何切换到此打印头。请在其耗材系统完成连接后重试。"/>
@@ -5772,6 +5783,7 @@
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" zh="打印机已停止此打印且无法恢复。从头重新开始？"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." zh="打印机尚未响应取消。启动流程完成后会停止。"/>
   <translation tag="The printer has not confirmed the change. Use the emergency stop if the nozzle is too low." zh="打印机尚未确认此更改。如果喷嘴太低，请使用紧急停止。"/>
+  <translation tag="The printer has not read the CFS yet. Try again in a few seconds." zh="打印机尚未读取 CFS。请几秒后重试。"/>
   <translation tag="The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected." zh="打印机尚未报告其 Z 偏移，教练无法确定起点。请在连接后重试。"/>
   <translation tag="The printer has not reported its axis limits yet." zh="打印机尚未报告其轴限位。"/>
   <translation tag="The printer has not reported its maximum velocity yet." zh="打印机尚未报告其最大速度。"/>
@@ -5820,6 +5832,7 @@
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." zh="打印机拒绝了该端口:请检查端口(Moonraker 通常为 7125)。"/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." zh="打印机拒绝了恢复其速度限制的命令。打印前请重启 Klipper。"/>
   <translation tag="The printer rejected the filament configuration. The print was not started." zh="打印机拒绝了耗材配置。打印未启动。"/>
+  <translation tag="The printer replied without CFS status. Check that Klipper is running." zh="打印机回复中没有 CFS 状态。请检查 Klipper 是否在运行。"/>
   <translation tag="The printer reported an error." zh="打印机报告了错误。"/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." zh="打印机会报告测得的风扇转速。HelixScreen 在风扇界面显示。"/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." zh="打印机没有耗材通道记录，所以只能通过清空挤出机来卸载。"/>

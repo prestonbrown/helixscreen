@@ -1219,6 +1219,9 @@
   <translation tag="Command not allowed" tr="Komuta izin verilmiyor"/>
   <translation tag="Common spools to start from" tr="Başlangıç için sık kullanılan makaralar"/>
   <translation tag="Communication Test" tr="İletişim Testi"/>
+  <translation tag="Communication test failed" tr="İletişim testi başarısız"/>
+  <translation tag="Communication test inconclusive" tr="İletişim testi sonuçsuz"/>
+  <translation tag="Communication test passed" tr="İletişim testi başarılı"/>
   <translation tag="Compact" tr="Kompakt"/>
   <translation tag="Compare" tr="Karşılaştır"/>
   <translation tag="Compare belt paths with a resonance sweep" tr="Rezonans taramasıyla kayış yollarını karşılaştır"/>
@@ -1839,6 +1842,7 @@
   <translation tag="Ethernet" tr="Ethernet"/>
   <translation tag="Ethernet IPv4" tr="Ethernet IPv4"/>
   <translation tag="Events appear here after sessions and prints" tr="Oturumlar ve baskılardan sonraki olaylar burada gösterilir"/>
+  <translation tag="Every CFS unit on the bus answered." tr="Veri yolundaki her CFS ünitesi yanıt verdi."/>
   <translation tag="Every browser needs a new code to control this screen" tr="Bu ekranı kontrol etmek için her tarayıcı yeni bir kod gerektirir"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." tr="Bu ekranı kontrol eden her tarayıcı yeni eşleştirme koduna ihtiyaç duyacak."/>
   <translation tag="Every extruder&apos;s temperature at once" tr="Tüm ekstrüderlerin sıcaklıkları bir arada"/>
@@ -3445,6 +3449,7 @@
   <translation tag="No API connection" tr="API bağlantısı yok"/>
   <translation tag="No Bluetooth printer selected — pick one in settings" tr="Bluetooth yazıcı seçilmedi — ayarlardan seçim yapın"/>
   <translation tag="No Bluetooth printers found" tr="Bluetooth yazıcı bulunamadı"/>
+  <translation tag="No CFS unit answered on the bus. Check the cable and power." tr="Veri yolunda hiçbir CFS ünitesi yanıt vermedi. Kabloyu ve gücü kontrol edin."/>
   <translation tag="No Camera" tr="Kamera Yok"/>
   <translation tag="No Endless Spool package is installed" tr="Kesintisiz Makara paketi kurulu değil"/>
   <translation tag="No Filament Detected" tr="Filament Algılanmadı"/>
@@ -3467,6 +3472,7 @@
   <translation tag="No actions right now" tr="Şu anda işlem yok"/>
   <translation tag="No active Spoolman spool." tr="Etkin Spoolman makarası yok."/>
   <translation tag="No address from the network" tr="Ağdan adres alınamadı"/>
+  <translation tag="No answer from the CFS" tr="CFS&apos;den yanıt yok"/>
   <translation tag="No answer from the printer; it may still be calibrating" tr="Yazıcı yanıt vermedi; kalibrasyon hâlâ sürüyor olabilir"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." tr="Yanıt yok. IP adresini ve mobil veri yerine yazıcının Wi-Fi ağına bağlı olduğunuzu kontrol edin."/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." tr="Yanıt yok. IP adresini ve cihazın yazıcıyla aynı ağda olduğunu kontrol edin."/>
@@ -3602,6 +3608,7 @@
   <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" tr="Baskı kafası değil: Bu ekstrüder kafa değişimlerine ve kafa başına filament hesabına dahil edilmez"/>
   <translation tag="Not added" tr="Eklenmedi"/>
   <translation tag="Not all of it was saved: {}" tr="Tamamı kaydedilmedi: {}"/>
+  <translation tag="Not answering: {}. Check the cable and power." tr="Yanıt vermiyor: {}. Kabloyu ve gücü kontrol edin."/>
   <translation tag="Not available here. Update from a terminal." tr="Buradan kullanılamıyor. Terminalden güncelleyin."/>
   <translation tag="Not available now" tr="Şu anda kullanılamıyor"/>
   <translation tag="Not calibrated" tr="Kalibre edilmedi"/>
@@ -3687,6 +3694,8 @@
   <translation tag="Nozzle Temperature" tr="Nozul Sıcaklığı"/>
   <translation tag="Nozzle Temperatures" tr="Nozul Sıcaklıkları"/>
   <translation tag="Nozzle Temps" tr="Nozul Sıcaklıkları"/>
+  <translation tag="Nozzle and link care" tr="Nozul ve bağlantı bakımı"/>
+  <translation tag="Nozzle care" tr="Nozul bakımı"/>
   <translation tag="Nozzle changed" tr="Nozul değiştirildi"/>
   <translation tag="Nozzle clean complete" tr="Nozul temizliği tamamlandı"/>
   <translation tag="Nozzle clog detected" tr="Nozul tıkanıklığı algılandı"/>
@@ -4320,6 +4329,7 @@
   <translation tag="RAM" tr="RAM"/>
   <translation tag="RFCOMM connect failed" tr="RFCOMM bağlantısı başarısız"/>
   <translation tag="RFCOMM connect failed: " tr="RFCOMM bağlantısı başarısız: "/>
+  <translation tag="RFID and nozzle care" tr="RFID ve nozul bakımı"/>
   <translation tag="RFID reader malfunction (left)" tr="RFID okuyucu arızası (sol)"/>
   <translation tag="RFID reader malfunction (right)" tr="RFID okuyucu arızası (sağ)"/>
   <translation tag="RFID, Auto-Refill, nozzle and link care" tr="RFID, otomatik yenileme, nozul ve bağlantı bakımı"/>
@@ -5761,6 +5771,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." tr="Yazıcı değişikliği onaylamadı, bu yüzden kaydedilmiş olabilir. Tekrar kaydetmeden önce ayarı kontrol edin."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." tr="Yazıcı baskının başladığını doğrulamadı ({}). Baskı yine de başlayabilir; yeniden başlatmadan önce yazıcıyı kontrol edin."/>
   <translation tag="The printer did not finish the calibration." tr="Yazıcı kalibrasyonu tamamlamadı."/>
+  <translation tag="The printer did not reply. Check that Klipper is running." tr="Yazıcı yanıt vermedi. Klipper&apos;ın çalıştığını kontrol edin."/>
   <translation tag="The printer did not report its toolhead limits." tr="Yazıcı, baskı kafası sınırlarını bildirmedi."/>
   <translation tag="The printer did not reset the filter" tr="Yazıcı filtre sayacını sıfırlamadı"/>
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." tr="Yazıcı bu baskı kafasının nasıl alınacağını henüz bildirmedi. Filament sistemi bağlantısını tamamladıktan sonra yeniden deneyin."/>
@@ -5772,6 +5783,7 @@
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" tr="Yazıcı bu baskıyı durdurdu ve sürdüremez. Baştan başlatılsın mı?"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." tr="Yazıcı henüz iptali onaylamadı. Başlatma sırası bittiğinde duracak."/>
   <translation tag="The printer has not confirmed the change. Use the emergency stop if the nozzle is too low." tr="Yazıcı değişikliği doğrulamadı. Nozul çok alçaktaysa acil durdurmayı kullanın."/>
+  <translation tag="The printer has not read the CFS yet. Try again in a few seconds." tr="Yazıcı CFS&apos;yi henüz okumadı. Birkaç saniye sonra tekrar deneyin."/>
   <translation tag="The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected." tr="Yazıcı henüz Z ofsetini bildirmediği için rehber başlangıç yüksekliğini belirleyemiyor. Bağlantı kurulduktan sonra tekrar deneyin."/>
   <translation tag="The printer has not reported its axis limits yet." tr="Yazıcı eksen sınırlarını henüz bildirmedi."/>
   <translation tag="The printer has not reported its maximum velocity yet." tr="Yazıcı azami hızını henüz bildirmedi."/>
@@ -5820,6 +5832,7 @@
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." tr="Yazıcı bu bağlantı noktasını reddetti: portu kontrol edin (Moonraker genellikle 7125 kullanır)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." tr="Yazıcı hız sınırlarını geri yükleyen komutu reddetti. Baskıdan önce Klipper&apos;ı yeniden başlatın."/>
   <translation tag="The printer rejected the filament configuration. The print was not started." tr="Yazıcı filament yapılandırmasını reddetti. Baskı başlatılmadı."/>
+  <translation tag="The printer replied without CFS status. Check that Klipper is running." tr="Yazıcı CFS durumu olmadan yanıt verdi. Klipper&apos;ın çalıştığını kontrol edin."/>
   <translation tag="The printer reported an error." tr="Yazıcı bir hata bildirdi."/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." tr="Yazıcı ölçülen fan hızlarını bildirir. HelixScreen bunları Fanlar ekranında gösterir."/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." tr="Yazıcıda kanal kaydı yok; bu nedenle filament yalnızca ekstrüder temizlenerek boşaltılabilir."/>

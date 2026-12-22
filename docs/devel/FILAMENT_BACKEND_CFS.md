@@ -40,7 +40,7 @@ reports stock again:
 | Capability | Present when | What changes |
 |------------|--------------|--------------|
 | Print mapping (`fork_has_print_mapping`) | `api_revision >= 2`, or `print_mapping_version == 1` | Manual load, swap and external-spool load send `BOX_SELECT_SLOT SLOT=<n>` instead of `T<n>` (`fork_slot_gcode`). During a print started with `BOX_PRINT_START MAP=`, `T<n>` is the file's tool `n` and loads its mapped slot; `BOX_SELECT_SLOT` always names the slot |
-| Per-box readings | `api_revision >= 2` and a `boxes[]` array | Each unit's environment comes from its own `boxes[]` entry |
+| Per-box readings | `api_revision >= 2` and a `boxes[]` array | Each unit's environment comes from its own `boxes[]` entry. Communication Test is offered (`fork_box_links_`): it queries `box` fresh and `comm_test_verdict()` reads it. Pass: every listed box `online`. Fail: one or more not online (named), or none listed. Inconclusive: `data_ready`/`driver_ready` false or no `boxes[]`. No answer: the query errors or times out (`kCommTestTimeoutMs`). box.py drops a box offline after 3 missed polls (1 s printing, 5 s idle), so a box unplugged seconds ago can still pass. Stock firmware gets no Communication Test: its unit `state` is not known to drop when a box stops answering |
 | `BOX_PRINT_MAP` (`fork_has_print_map`) | `api_revision >= 4` (`kForkPrintMapRevision`) | Tool remap is `RemapStrategy::PrePrintSend`. Revision 3 has the command without its `MAP=` clear and gets no remap |
 
 `SLOT=` and the slot side of `MAP=` take the firmware's global slot number,

@@ -1219,6 +1219,9 @@
   <translation tag="Command not allowed" nl="Opdracht niet toegestaan"/>
   <translation tag="Common spools to start from" nl="Veelgebruikte spoelen om mee te beginnen"/>
   <translation tag="Communication Test" nl="Communicatietest"/>
+  <translation tag="Communication test failed" nl="Communicatietest mislukt"/>
+  <translation tag="Communication test inconclusive" nl="Communicatietest onbeslist"/>
+  <translation tag="Communication test passed" nl="Communicatietest geslaagd"/>
   <translation tag="Compact" nl="Compact"/>
   <translation tag="Compare" nl="Vergelijken"/>
   <translation tag="Compare belt paths with a resonance sweep" nl="Riempaden vergelijken met een resonantiesweep"/>
@@ -1839,6 +1842,7 @@
   <translation tag="Ethernet" nl="Ethernet"/>
   <translation tag="Ethernet IPv4" nl="Ethernet-IPv4"/>
   <translation tag="Events appear here after sessions and prints" nl="Gebeurtenissen verschijnen hier na sessies en prints"/>
+  <translation tag="Every CFS unit on the bus answered." nl="Elke CFS-eenheid op de bus heeft geantwoord."/>
   <translation tag="Every browser needs a new code to control this screen" nl="Elke browser heeft een nieuwe code nodig om dit scherm te bedienen"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." nl="Elke browser die dit scherm kan bedienen, heeft de nieuwe koppelcode nodig."/>
   <translation tag="Every extruder&apos;s temperature at once" nl="Temperatuur van alle extruders tegelijk"/>
@@ -3445,6 +3449,7 @@
   <translation tag="No API connection" nl="Geen API-verbinding"/>
   <translation tag="No Bluetooth printer selected — pick one in settings" nl="Geen Bluetooth-printer geselecteerd — kies er een in de instellingen"/>
   <translation tag="No Bluetooth printers found" nl="Geen Bluetooth-printers gevonden"/>
+  <translation tag="No CFS unit answered on the bus. Check the cable and power." nl="Geen CFS-eenheid antwoordde op de bus. Controleer de kabel en voeding."/>
   <translation tag="No Camera" nl="Geen camera"/>
   <translation tag="No Endless Spool package is installed" nl="Er is geen pakket voor Eindeloze spoel geïnstalleerd"/>
   <translation tag="No Filament Detected" nl="Geen filament gedetecteerd"/>
@@ -3467,6 +3472,7 @@
   <translation tag="No actions right now" nl="Nu geen acties"/>
   <translation tag="No active Spoolman spool." nl="Geen actieve Spoolman-spoel."/>
   <translation tag="No address from the network" nl="Geen adres van het netwerk"/>
+  <translation tag="No answer from the CFS" nl="Geen antwoord van de CFS"/>
   <translation tag="No answer from the printer; it may still be calibrating" nl="Geen antwoord van de printer; mogelijk is hij nog aan het kalibreren"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." nl="Geen antwoord: controleer het IP-adres en of dit apparaat op de WiFi van de printer zit, niet op mobiele data."/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." nl="Geen antwoord: controleer het IP-adres en of dit apparaat op het netwerk van de printer zit."/>
@@ -3602,6 +3608,7 @@
   <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" nl="Geen tool: toolwissels en filament per tool gelden niet voor deze extruder"/>
   <translation tag="Not added" nl="Niet toegevoegd"/>
   <translation tag="Not all of it was saved: {}" nl="Niet alles is opgeslagen: {}"/>
+  <translation tag="Not answering: {}. Check the cable and power." nl="Antwoordt niet: {}. Controleer de kabel en voeding."/>
   <translation tag="Not available here. Update from a terminal." nl="Hier niet beschikbaar. Werk bij via een terminal."/>
   <translation tag="Not available now" nl="Nu niet beschikbaar"/>
   <translation tag="Not calibrated" nl="Niet gekalibreerd"/>
@@ -3687,6 +3694,8 @@
   <translation tag="Nozzle Temperature" nl="Nozzletemperatuur"/>
   <translation tag="Nozzle Temperatures" nl="Nozzletemperaturen"/>
   <translation tag="Nozzle Temps" nl="Nozzletemps"/>
+  <translation tag="Nozzle and link care" nl="Nozzle- en linkonderhoud"/>
+  <translation tag="Nozzle care" nl="Nozzle-onderhoud"/>
   <translation tag="Nozzle changed" nl="Nozzle gewisseld"/>
   <translation tag="Nozzle clean complete" nl="Nozzle reinigen voltooid"/>
   <translation tag="Nozzle clog detected" nl="Nozzleverstopping gedetecteerd"/>
@@ -4320,6 +4329,7 @@
   <translation tag="RAM" nl="RAM"/>
   <translation tag="RFCOMM connect failed" nl="RFCOMM-verbinding mislukt"/>
   <translation tag="RFCOMM connect failed: " nl="RFCOMM-verbinding mislukt: "/>
+  <translation tag="RFID and nozzle care" nl="RFID- en nozzle-onderhoud"/>
   <translation tag="RFID reader malfunction (left)" nl="Storing RFID-lezer (links)"/>
   <translation tag="RFID reader malfunction (right)" nl="Storing RFID-lezer (rechts)"/>
   <translation tag="RFID, Auto-Refill, nozzle and link care" nl="RFID, auto-bijvullen, nozzle- en linkonderhoud"/>
@@ -5761,6 +5771,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." nl="De printer bevestigde de wijziging niet, dus mogelijk is die wel opgeslagen. Controleer de instelling voordat je opnieuw opslaat."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." nl="De printer bevestigde niet dat de print is gestart ({}). Hij kan nog starten: controleer de printer voordat je hem opnieuw start."/>
   <translation tag="The printer did not finish the calibration." nl="De printer heeft de kalibratie niet afgerond."/>
+  <translation tag="The printer did not reply. Check that Klipper is running." nl="De printer antwoordde niet. Controleer of Klipper draait."/>
   <translation tag="The printer did not report its toolhead limits." nl="De printer heeft de limieten van zijn printkop niet gemeld."/>
   <translation tag="The printer did not reset the filter" nl="De printer heeft het filter niet gereset"/>
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." nl="De printer heeft nog niet doorgegeven hoe deze printkop moet worden opgepakt. Probeer het opnieuw zodra het filamentsysteem verbonden is."/>
@@ -5772,6 +5783,7 @@
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" nl="De printer heeft deze print stopgezet en kan hem niet hervatten. Opnieuw starten vanaf het begin?"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." nl="De printer heeft de annulering nog niet beantwoord. Hij stopt zodra zijn startreeks klaar is."/>
   <translation tag="The printer has not confirmed the change. Use the emergency stop if the nozzle is too low." nl="De printer heeft de wijziging niet bevestigd. Gebruik de noodstop als de nozzle te laag staat."/>
+  <translation tag="The printer has not read the CFS yet. Try again in a few seconds." nl="De printer heeft de CFS nog niet gelezen. Probeer het over een paar seconden opnieuw."/>
   <translation tag="The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected." nl="De printer heeft zijn Z-offset nog niet doorgegeven, dus de coach weet niet waar te beginnen. Probeer het opnieuw zodra hij verbonden is."/>
   <translation tag="The printer has not reported its axis limits yet." nl="De printer heeft zijn aslimieten nog niet doorgegeven."/>
   <translation tag="The printer has not reported its maximum velocity yet." nl="De printer heeft zijn maximale snelheid nog niet doorgegeven."/>
@@ -5820,6 +5832,7 @@
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." nl="De printer weigerde die poort: controleer de poort (Moonraker is meestal 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." nl="De printer weigerde het commando dat zijn snelheidslimieten herstelt. Herstart Klipper voor het printen."/>
   <translation tag="The printer rejected the filament configuration. The print was not started." nl="De printer heeft de filamentconfiguratie geweigerd. De print is niet gestart."/>
+  <translation tag="The printer replied without CFS status. Check that Klipper is running." nl="De printer antwoordde zonder CFS-status. Controleer of Klipper draait."/>
   <translation tag="The printer reported an error." nl="De printer meldde een fout."/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." nl="De printer meldt gemeten ventilatortoerentallen. HelixScreen toont ze op het scherm Ventilatoren."/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." nl="De printer meldt geen baanregistratie, dus alleen het leegmaken van de extruder kan hem ontladen."/>

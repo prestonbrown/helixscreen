@@ -1270,6 +1270,9 @@ translations:
   Command not allowed: 'Comando no permitido'
   Common spools to start from: Bobinas comunes para empezar
   Communication Test: 'Prueba de comunicación'
+  Communication test failed: 'Prueba de comunicación fallida'
+  Communication test inconclusive: 'Prueba de comunicación sin resultado'
+  Communication test passed: 'Prueba de comunicación superada'
   Compact: Compacto
   Compare: 'Comparar'
   Compare belt paths with a resonance sweep: "Compara las rutas de correa con un barrido de resonancia"
@@ -1947,6 +1950,7 @@ translations:
   Ethernet: Ethernet
   Ethernet IPv4: 'IPv4 de Ethernet'
   Events appear here after sessions and prints: Los eventos aparecen aquí después de sesiones e impresiones
+  Every CFS unit on the bus answered.: 'Todas las unidades CFS del bus respondieron.'
   Every browser needs a new code to control this screen: 'Cada navegador necesitará un código nuevo para controlar esta pantalla'
   Every browser that can control this screen will need the new pairing code.: 'Cada navegador que pueda controlar esta pantalla necesitará el nuevo código de emparejamiento.'
   Every extruder's temperature at once: La temperatura de todos los extrusores
@@ -3580,6 +3584,7 @@ translations:
   No API connection: Sin conexión a la API
   No Bluetooth printer selected — pick one in settings: No hay impresora Bluetooth seleccionada — elige una en ajustes
   No Bluetooth printers found: No se encontraron impresoras Bluetooth
+  No CFS unit answered on the bus. Check the cable and power.: 'Ninguna unidad CFS respondió en el bus. Revisa el cable y la alimentación.'
   No Camera: Sin Cámara
   No Endless Spool package is installed: No hay ningún plugin de bobina infinita instalado
   No Filament Detected: No se Detectó Filamento
@@ -3601,6 +3606,7 @@ translations:
   No accelerometer: Sin acelerómetro
   No actions right now: 'No hay acciones ahora'
   No active Spoolman spool.: No hay bobina activa en Spoolman.
+  No answer from the CFS: 'Sin respuesta del CFS'
   No answer from the printer; it may still be calibrating: Sin respuesta de la impresora; puede que siga calibrando
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "Sin respuesta: comprueba la dirección IP y que este dispositivo esté en el Wi-Fi de la impresora, no en datos móviles."
   "No answer: check the IP address and that this device is on the printer's network.": "Sin respuesta: comprueba la dirección IP y que este dispositivo esté en la red de la impresora."
@@ -3736,6 +3742,7 @@ translations:
   "Not a tool: tool changes and per-tool filament won't include this extruder": 'No es una herramienta: los cambios de herramienta y el filamento por herramienta no incluirán este extrusor'
   Not added: No agregado
   'Not all of it was saved: {}': 'No se guardó todo: {}'
+  'Not answering: {}. Check the cable and power.': 'No responde: {}. Revisa el cable y la alimentación.'
   Not available here. Update from a terminal.: No disponible aquí. Actualiza desde un terminal.
   Not available now: No disponible ahora
   Not calibrated: No calibrado
@@ -3827,6 +3834,8 @@ translations:
   Nozzle Temperature: Temperatura de Boquilla
   Nozzle Temperatures: 'Temperaturas de boquilla'
   Nozzle Temps: Temps de boquilla
+  Nozzle and link care: 'Cuidado de boquilla y enlace'
+  Nozzle care: 'Cuidado de boquilla'
   Nozzle changed: "Boquilla cambiada"
   Nozzle clean complete: Limpieza de boquilla completa
   Nozzle clog detected: Se detectó una obstrucción en la boquilla
@@ -4469,6 +4478,7 @@ translations:
   RAM: RAM
   RFCOMM connect failed: Error al conectar RFCOMM
   'RFCOMM connect failed: ': 'Error al conectar RFCOMM: '
+  RFID and nozzle care: 'RFID y cuidado de boquilla'
   RFID reader malfunction (left): Fallo del lector RFID (izquierdo)
   RFID reader malfunction (right): Fallo del lector RFID (derecho)
   RFID, Auto-Refill, nozzle and link care: RFID, rellenado automático, cuidado de boquilla y enlace
@@ -5963,6 +5973,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "La impresora no confirmó el cambio, así que puede que esté guardado o no. Revisa el ajuste antes de volver a guardar."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'La impresora no confirmó el inicio de la impresión ({}). Puede que aún empiece: revisa la impresora antes de iniciarla de nuevo.'
   The printer did not finish the calibration.: "La impresora no terminó la calibración."
+  The printer did not reply. Check that Klipper is running.: 'La impresora no respondió. Comprueba que Klipper esté en marcha.'
   The printer did not report its toolhead limits.: 'La impresora no informó de los límites de su cabezal.'
   The printer did not reset the filter: 'La impresora no restableció el filtro'
   The printer did not say whether it is printing. Try again.: 'La impresora no indicó si está imprimiendo. Inténtalo de nuevo.'
@@ -5973,6 +5984,7 @@ translations:
   The printer halted this print and cannot resume it. Restart from the beginning?: La impresora detuvo esta impresión y no puede reanudarla. ¿Reiniciar desde el principio?
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: 'La impresora aún no ha respondido a la cancelación. Se detendrá en cuanto termine su secuencia de inicio.'
   The printer has not confirmed the change. Use the emergency stop if the nozzle is too low.: La impresora no ha confirmado el cambio. Usa la parada de emergencia si la boquilla está demasiado baja.
+  The printer has not read the CFS yet. Try again in a few seconds.: 'La impresora aún no ha leído el CFS. Inténtalo de nuevo en unos segundos.'
   The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.: La impresora aún no ha informado su Offset Z, así que el asistente no sabe dónde empezar. Inténtalo de nuevo cuando esté conectada.
   The printer has not reported its axis limits yet.: 'La impresora aún no ha informado los límites de sus ejes.'
   The printer has not reported its maximum velocity yet.: 'La impresora aún no ha informado su velocidad máxima.'
@@ -6027,6 +6039,7 @@ translations:
   'The printer refused that port: check the port (Moonraker is usually 7125).': "La impresora rechazó ese puerto: comprueba el puerto (Moonraker suele usar el 7125)."
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: 'La impresora rechazó el comando que restablece sus límites de velocidad. Reinicie Klipper antes de imprimir.'
   The printer rejected the filament configuration. The print was not started.: La impresora rechazó la configuración de filamento. La impresión no se inició.
+  The printer replied without CFS status. Check that Klipper is running.: 'La impresora respondió sin estado del CFS. Comprueba que Klipper esté en marcha.'
   The printer reported an error.: "La impresora informó de un error."
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: 'La impresora informa de las velocidades medidas de los ventiladores. HelixScreen las muestra en la pantalla Ventiladores.'
   The printer reports no lane record, so only clearing the extruder can unload it.: 'La impresora no informa ningún registro de carril, así que solo vaciar el extrusor puede descargar.'

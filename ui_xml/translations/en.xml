@@ -1219,6 +1219,9 @@
   <translation tag="Command not allowed" en="Command not allowed"/>
   <translation tag="Common spools to start from" en="Common spools to start from"/>
   <translation tag="Communication Test" en="Communication Test"/>
+  <translation tag="Communication test failed" en="Communication test failed"/>
+  <translation tag="Communication test inconclusive" en="Communication test inconclusive"/>
+  <translation tag="Communication test passed" en="Communication test passed"/>
   <translation tag="Compact" en="Compact"/>
   <translation tag="Compare" en="Compare"/>
   <translation tag="Compare belt paths with a resonance sweep" en="Compare belt paths with a resonance sweep"/>
@@ -1839,6 +1842,7 @@
   <translation tag="Ethernet" en="Ethernet"/>
   <translation tag="Ethernet IPv4" en="Ethernet IPv4"/>
   <translation tag="Events appear here after sessions and prints" en="Events appear here after sessions and prints"/>
+  <translation tag="Every CFS unit on the bus answered." en="Every CFS unit on the bus answered."/>
   <translation tag="Every browser needs a new code to control this screen" en="Every browser needs a new code to control this screen"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." en="Every browser that can control this screen will need the new pairing code."/>
   <translation tag="Every extruder&apos;s temperature at once" en="Every extruder&apos;s temperature at once"/>
@@ -3445,6 +3449,7 @@
   <translation tag="No API connection" en="No API connection"/>
   <translation tag="No Bluetooth printer selected — pick one in settings" en="No Bluetooth printer selected — pick one in settings"/>
   <translation tag="No Bluetooth printers found" en="No Bluetooth printers found"/>
+  <translation tag="No CFS unit answered on the bus. Check the cable and power." en="No CFS unit answered on the bus. Check the cable and power."/>
   <translation tag="No Camera" en="No Camera"/>
   <translation tag="No Endless Spool package is installed" en="No Endless Spool package is installed"/>
   <translation tag="No Filament Detected" en="No Filament Detected"/>
@@ -3467,6 +3472,7 @@
   <translation tag="No actions right now" en="No actions right now"/>
   <translation tag="No active Spoolman spool." en="No active Spoolman spool."/>
   <translation tag="No address from the network" en="No address from the network"/>
+  <translation tag="No answer from the CFS" en="No answer from the CFS"/>
   <translation tag="No answer from the printer; it may still be calibrating" en="No answer from the printer; it may still be calibrating"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." en="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data."/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." en="No answer: check the IP address and that this device is on the printer&apos;s network."/>
@@ -3602,6 +3608,7 @@
   <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" en="Not a tool: tool changes and per-tool filament won&apos;t include this extruder"/>
   <translation tag="Not added" en="Not added"/>
   <translation tag="Not all of it was saved: {}" en="Not all of it was saved: {}"/>
+  <translation tag="Not answering: {}. Check the cable and power." en="Not answering: {}. Check the cable and power."/>
   <translation tag="Not available here. Update from a terminal." en="Not available here. Update from a terminal."/>
   <translation tag="Not available now" en="Not available now"/>
   <translation tag="Not calibrated" en="Not calibrated"/>
@@ -3687,6 +3694,8 @@
   <translation tag="Nozzle Temperature" en="Nozzle Temperature"/>
   <translation tag="Nozzle Temperatures" en="Nozzle Temperatures"/>
   <translation tag="Nozzle Temps" en="Nozzle Temps"/>
+  <translation tag="Nozzle and link care" en="Nozzle and link care"/>
+  <translation tag="Nozzle care" en="Nozzle care"/>
   <translation tag="Nozzle changed" en="Nozzle changed"/>
   <translation tag="Nozzle clean complete" en="Nozzle clean complete"/>
   <translation tag="Nozzle clog detected" en="Nozzle clog detected"/>
@@ -4320,6 +4329,7 @@
   <translation tag="RAM" en="RAM"/>
   <translation tag="RFCOMM connect failed" en="RFCOMM connect failed"/>
   <translation tag="RFCOMM connect failed: " en="RFCOMM connect failed: "/>
+  <translation tag="RFID and nozzle care" en="RFID and nozzle care"/>
   <translation tag="RFID reader malfunction (left)" en="RFID reader malfunction (left)"/>
   <translation tag="RFID reader malfunction (right)" en="RFID reader malfunction (right)"/>
   <translation tag="RFID, Auto-Refill, nozzle and link care" en="RFID, Auto-Refill, nozzle and link care"/>
@@ -5761,6 +5771,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." en="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." en="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again."/>
   <translation tag="The printer did not finish the calibration." en="The printer did not finish the calibration."/>
+  <translation tag="The printer did not reply. Check that Klipper is running." en="The printer did not reply. Check that Klipper is running."/>
   <translation tag="The printer did not report its toolhead limits." en="The printer did not report its toolhead limits."/>
   <translation tag="The printer did not reset the filter" en="The printer did not reset the filter"/>
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." en="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting."/>
@@ -5772,6 +5783,7 @@
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" en="The printer halted this print and cannot resume it. Restart from the beginning?"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." en="The printer has not answered the cancel yet. It stops once its start sequence finishes."/>
   <translation tag="The printer has not confirmed the change. Use the emergency stop if the nozzle is too low." en="The printer has not confirmed the change. Use the emergency stop if the nozzle is too low."/>
+  <translation tag="The printer has not read the CFS yet. Try again in a few seconds." en="The printer has not read the CFS yet. Try again in a few seconds."/>
   <translation tag="The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected." en="The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected."/>
   <translation tag="The printer has not reported its axis limits yet." en="The printer has not reported its axis limits yet."/>
   <translation tag="The printer has not reported its maximum velocity yet." en="The printer has not reported its maximum velocity yet."/>
@@ -5820,6 +5832,7 @@
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." en="The printer refused that port: check the port (Moonraker is usually 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." en="The printer refused the command that puts its speed limits back. Restart Klipper before printing."/>
   <translation tag="The printer rejected the filament configuration. The print was not started." en="The printer rejected the filament configuration. The print was not started."/>
+  <translation tag="The printer replied without CFS status. Check that Klipper is running." en="The printer replied without CFS status. Check that Klipper is running."/>
   <translation tag="The printer reported an error." en="The printer reported an error."/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." en="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen."/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." en="The printer reports no lane record, so only clearing the extruder can unload it."/>

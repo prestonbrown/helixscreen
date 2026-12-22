@@ -1270,6 +1270,9 @@ translations:
   Command not allowed: '命令不被允许'
   Common spools to start from: 从常用料盘开始
   Communication Test: '通信测试'
+  Communication test failed: '通信测试失败'
+  Communication test inconclusive: '通信测试无法判定'
+  Communication test passed: '通信测试通过'
   Compact: 紧凑
   Compare: '对比'
   Compare belt paths with a resonance sweep: "用共振扫频比较皮带路径"
@@ -1947,6 +1950,7 @@ translations:
   Ethernet: 以太网
   Ethernet IPv4: '以太网 IPv4'
   Events appear here after sessions and prints: 会话和打印后事件将显示在此处
+  Every CFS unit on the bus answered.: '总线上的每个 CFS 单元都已应答。'
   Every browser needs a new code to control this screen: '每个浏览器都需要新代码才能控制此屏幕'
   Every browser that can control this screen will need the new pairing code.: '所有可以控制此屏幕的浏览器都需要新的配对码。'
   Every extruder's temperature at once: 同时查看所有挤出机温度
@@ -3580,6 +3584,7 @@ translations:
   No API connection: 无 API 连接
   No Bluetooth printer selected — pick one in settings: 未选择蓝牙打印机 — 请在设置中选择
   No Bluetooth printers found: 未找到蓝牙打印机
+  No CFS unit answered on the bus. Check the cable and power.: '总线上没有 CFS 单元应答。请检查线缆和电源。'
   No Camera: 无摄像头
   No Endless Spool package is installed: 未安装无限料盘插件
   No Filament Detected: 未检测到耗材
@@ -3601,6 +3606,7 @@ translations:
   No accelerometer: 无加速度传感器
   No actions right now: '当前没有可用操作'
   No active Spoolman spool.: Spoolman中没有当前料盘。
+  No answer from the CFS: 'CFS 无应答'
   No answer from the printer; it may still be calibrating: 打印机无应答；可能仍在校准
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "无响应:请检查 IP 地址,并确认此设备连接的是打印机的 Wi-Fi,而不是移动数据。"
   "No answer: check the IP address and that this device is on the printer's network.": "无响应:请检查 IP 地址,并确认此设备与打印机在同一网络。"
@@ -3736,6 +3742,7 @@ translations:
   "Not a tool: tool changes and per-tool filament won't include this extruder": '不是工具：换工具和按工具的耗材将不包括此挤出机'
   Not added: 未添加
   'Not all of it was saved: {}': '部分内容未保存：{}'
+  'Not answering: {}. Check the cable and power.': '无应答：{}。请检查线缆和电源。'
   Not available here. Update from a terminal.: 此处不可用。请通过终端更新。
   Not available now: 当前不可用
   Not calibrated: 未校准
@@ -3827,6 +3834,8 @@ translations:
   Nozzle Temperature: 喷嘴温度
   Nozzle Temperatures: '喷嘴温度'
   Nozzle Temps: 喷嘴温度
+  Nozzle and link care: '喷嘴与链路维护'
+  Nozzle care: '喷嘴维护'
   Nozzle changed: "喷嘴已更改"
   Nozzle clean complete: 喷嘴清洁完成
   Nozzle clog detected: 检测到喷嘴堵塞
@@ -4469,6 +4478,7 @@ translations:
   RAM: RAM
   RFCOMM connect failed: RFCOMM 连接失败
   'RFCOMM connect failed: ': 'RFCOMM 连接失败: '
+  RFID and nozzle care: 'RFID 与喷嘴维护'
   RFID reader malfunction (left): RFID 读取器故障（左）
   RFID reader malfunction (right): RFID 读取器故障（右）
   RFID, Auto-Refill, nozzle and link care: RFID、自动续料、喷嘴与链路维护
@@ -5963,6 +5973,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "打印机未确认此更改,因此它可能已保存。再次保存前请检查该设置。"
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': '打印机未确认打印已开始 ({})。它仍可能开始：再次开始前请检查打印机。'
   The printer did not finish the calibration.: "打印机未完成校准。"
+  The printer did not reply. Check that Klipper is running.: '打印机没有回复。请检查 Klipper 是否在运行。'
   The printer did not report its toolhead limits.: '打印机未报告其工具头限制。'
   The printer did not reset the filter: '打印机未重置滤网'
   The printer did not say whether it is printing. Try again.: '打印机未报告是否正在打印。请重试。'
@@ -5973,6 +5984,7 @@ translations:
   The printer halted this print and cannot resume it. Restart from the beginning?: 打印机已停止此打印且无法恢复。从头重新开始？
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: '打印机尚未响应取消。启动流程完成后会停止。'
   The printer has not confirmed the change. Use the emergency stop if the nozzle is too low.: 打印机尚未确认此更改。如果喷嘴太低，请使用紧急停止。
+  The printer has not read the CFS yet. Try again in a few seconds.: '打印机尚未读取 CFS。请几秒后重试。'
   The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.: 打印机尚未报告其 Z 偏移，教练无法确定起点。请在连接后重试。
   The printer has not reported its axis limits yet.: '打印机尚未报告其轴限位。'
   The printer has not reported its maximum velocity yet.: '打印机尚未报告其最大速度。'
@@ -6027,6 +6039,7 @@ translations:
   'The printer refused that port: check the port (Moonraker is usually 7125).': "打印机拒绝了该端口:请检查端口(Moonraker 通常为 7125)。"
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: '打印机拒绝了恢复其速度限制的命令。打印前请重启 Klipper。'
   The printer rejected the filament configuration. The print was not started.: 打印机拒绝了耗材配置。打印未启动。
+  The printer replied without CFS status. Check that Klipper is running.: '打印机回复中没有 CFS 状态。请检查 Klipper 是否在运行。'
   The printer reported an error.: "打印机报告了错误。"
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: '打印机会报告测得的风扇转速。HelixScreen 在风扇界面显示。'
   The printer reports no lane record, so only clearing the extruder can unload it.: '打印机没有耗材通道记录，所以只能通过清空挤出机来卸载。'

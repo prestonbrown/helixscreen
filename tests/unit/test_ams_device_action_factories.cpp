@@ -154,11 +154,10 @@ TEST_CASE("ACE and CFS device actions keep their shipped field values",
     CHECK_FALSE(ace[2].current_value.has_value());
 
     const auto cfs = AmsBackendCfs(nullptr, nullptr).get_device_actions();
-    REQUIRE(cfs.size() == 3);
+    REQUIRE(cfs.size() == 2);
     CHECK(cfs[1].id == "nozzle_clean");
     CHECK(cfs[1].section == "maintenance");
-    CHECK(cfs[2].label == "Communication Test");
-    CHECK(cfs[2].enabled);
+    CHECK(cfs[1].enabled);
 }
 
 TEST_CASE("every default device action names an icon the font has",

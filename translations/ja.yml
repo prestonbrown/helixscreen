@@ -1270,6 +1270,9 @@ translations:
   Command not allowed: '許可されていないコマンドです'
   Common spools to start from: よく使うスプールから始める
   Communication Test: '通信テスト'
+  Communication test failed: '通信テストに失敗しました'
+  Communication test inconclusive: '通信テストの結果を判定できません'
+  Communication test passed: '通信テストに合格しました'
   Compact: コンパクト
   Compare: '比較'
   Compare belt paths with a resonance sweep: "共振スイープでベルトパスを比較"
@@ -1947,6 +1950,7 @@ translations:
   Ethernet: イーサネット
   Ethernet IPv4: 'イーサネット IPv4'
   Events appear here after sessions and prints: セッションと印刷の後にイベントがここに表示されます
+  Every CFS unit on the bus answered.: 'バス上のすべてのCFSユニットが応答しました。'
   Every browser needs a new code to control this screen: 'この画面を操作するには、各ブラウザに新しいコードが必要です'
   Every browser that can control this screen will need the new pairing code.: 'この画面を操作できるすべてのブラウザで、新しいペアリングコードが必要になります。'
   Every extruder's temperature at once: 全エクストルーダーの温度を一覧表示
@@ -3580,6 +3584,7 @@ translations:
   No API connection: API 接続なし
   No Bluetooth printer selected — pick one in settings: Bluetooth プリンターが選択されていません — 設定で選択してください
   No Bluetooth printers found: Bluetooth プリンターが見つかりません
+  No CFS unit answered on the bus. Check the cable and power.: 'バス上のCFSユニットが応答しません。ケーブルと電源を確認してください。'
   No Camera: カメラなし
   No Endless Spool package is installed: エンドレススプール用プラグインが未インストールです
   No Filament Detected: フィラメント未検出
@@ -3601,6 +3606,7 @@ translations:
   No accelerometer: 加速度センサーなし
   No actions right now: '現在利用できる操作はありません'
   No active Spoolman spool.: Spoolmanで使用中のスプールがありません。
+  No answer from the CFS: 'CFSから応答がありません'
   No answer from the printer; it may still be calibrating: プリンターから応答がありません。まだ校正中の可能性があります
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "応答がありません: IPアドレスと、このデバイスがモバイルデータではなくプリンターのWi-Fiに接続されているか確認してください。"
   "No answer: check the IP address and that this device is on the printer's network.": "応答がありません: IPアドレスと、このデバイスがプリンターと同じネットワークにあるか確認してください。"
@@ -3736,6 +3742,7 @@ translations:
   "Not a tool: tool changes and per-tool filament won't include this extruder": 'ツールではない：ツール交換とツールごとのフィラメントにこのエクストルーダーは含まれません'
   Not added: 未追加
   'Not all of it was saved: {}': '一部が保存されていません: {}'
+  'Not answering: {}. Check the cable and power.': '応答なし: {}。ケーブルと電源を確認してください。'
   Not available here. Update from a terminal.: ここでは利用できません。ターミナルから更新してください。
   Not available now: 現在は利用できません
   Not calibrated: キャリブレーション未実施
@@ -3827,6 +3834,8 @@ translations:
   Nozzle Temperature: ノズル温度
   Nozzle Temperatures: 'ノズル温度'
   Nozzle Temps: ノズル温度
+  Nozzle and link care: 'ノズルと接続のメンテナンス'
+  Nozzle care: 'ノズルのメンテナンス'
   Nozzle changed: "ノズルを変更しました"
   Nozzle clean complete: ノズル清掃完了
   Nozzle clog detected: ノズルの詰まりを検出しました
@@ -4469,6 +4478,7 @@ translations:
   RAM: RAM
   RFCOMM connect failed: RFCOMM 接続に失敗しました
   'RFCOMM connect failed: ': 'RFCOMM 接続に失敗しました: '
+  RFID and nozzle care: 'RFIDとノズルのメンテナンス'
   RFID reader malfunction (left): RFID リーダーの異常（左）
   RFID reader malfunction (right): RFID リーダーの異常（右）
   RFID, Auto-Refill, nozzle and link care: RFID、自動補充、ノズルと接続のメンテナンス
@@ -5963,6 +5973,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "プリンターが変更を確認しなかったため、保存されている可能性があります。もう一度保存する前に設定を確認してください。"
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'プリンターが印刷開始を確認しませんでした ({})。まだ開始する可能性があります。もう一度開始する前にプリンターを確認してください。'
   The printer did not finish the calibration.: "プリンターがキャリブレーションを完了しませんでした。"
+  The printer did not reply. Check that Klipper is running.: 'プリンターが応答しませんでした。Klipperが動作しているか確認してください。'
   The printer did not report its toolhead limits.: 'プリンターがツールヘッドの限界値を報告しませんでした。'
   The printer did not reset the filter: 'プリンターがフィルターをリセットしませんでした'
   The printer did not say whether it is printing. Try again.: 'プリンターが印刷中かどうかを返しませんでした。もう一度お試しください。'
@@ -5973,6 +5984,7 @@ translations:
   The printer halted this print and cannot resume it. Restart from the beginning?: プリンターはこの印刷を停止し、再開できません。最初からやり直しますか？
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: 'プリンターからキャンセルの応答がまだありません。開始シーケンスが終わると停止します。'
   The printer has not confirmed the change. Use the emergency stop if the nozzle is too low.: プリンターが変更を確認していません。ノズルが低すぎる場合は非常停止を使ってください。
+  The printer has not read the CFS yet. Try again in a few seconds.: 'プリンターはまだCFSを読み取っていません。数秒後にもう一度お試しください。'
   The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.: プリンターがまだZオフセットを報告していないため、コーチは開始位置を決められません。接続後にもう一度お試しください。
   The printer has not reported its axis limits yet.: 'プリンターがまだ軸の範囲を報告していません。'
   The printer has not reported its maximum velocity yet.: 'プリンターがまだ最大速度を報告していません。'
@@ -6027,6 +6039,7 @@ translations:
   'The printer refused that port: check the port (Moonraker is usually 7125).': "プリンターがそのポートを拒否しました: ポートを確認してください(Moonrakerは通常7125)。"
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: 'プリンターが速度制限を元に戻すコマンドを拒否しました。印刷する前に Klipper を再起動してください。'
   The printer rejected the filament configuration. The print was not started.: プリンターがフィラメント設定を拒否しました。印刷は開始されていません。
+  The printer replied without CFS status. Check that Klipper is running.: 'プリンターの応答にCFSの状態がありません。Klipperが動作しているか確認してください。'
   The printer reported an error.: "プリンターがエラーを報告しました。"
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: 'プリンターはファンの実測回転数を報告します。HelixScreenはファン画面に表示します。'
   The printer reports no lane record, so only clearing the extruder can unload it.: 'プリンターにレーン記録がないため、取り出すにはエクストルーダーを空にするしかありません。'
