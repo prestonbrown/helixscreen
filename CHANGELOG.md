@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.1.5] - 2026-12-21
 
-HelixScreen 1.1.5 is a fix release for the stable line. It fixes klipper-toolchanger tool numbering, makes Display Sleep work on Android tablets that keep the screen awake, and repairs a printer.cfg that the power-loss mesh include had broken. It also brings several AFC, CFS and Spoolman fixes, keeps file analysis off a print on small hosts, and makes the K-Touch's backlight and WiFi setup more reliable.
+HelixScreen 1.1.5 is a fix release for the stable line. It fixes klipper-toolchanger tool numbering, makes Display Sleep work on Android tablets that keep the screen awake, and repairs a printer.cfg that the power-loss mesh include had broken. It also brings several AFC, CFS and Spoolman fixes, keeps file analysis off a print on small hosts, makes failed WiFi joins retry and explain themselves, and makes the K-Touch's backlight and WiFi setup more reliable.
 
 ### Fixed
 
@@ -17,6 +17,11 @@ HelixScreen 1.1.5 is a fix release for the stable line. It fixes klipper-toolcha
 - **Add repairs a printer.cfg the old include broke** - a misplaced include shows as not added, and pressing Add moves it. If a SAVE_CONFIG ran in the broken state and left two blocks, they are merged the way Klipper would read them, newer values winning. printer.cfg is backed up first, any line that isn't ours is kept, and nothing is edited while a print runs.
 - **A repair asks for a Klipper restart** - restart Klipper before the next SAVE_CONFIG, or that SAVE_CONFIG overwrites the repair.
 - **QIDI power-loss resume** (#2342) - the resumed job's thumbnail loads, and the cache-copy mapping applies only on QIDI printers.
+
+**WiFi**
+
+- **A failed join retries once on a fresh profile** - a network that changed since it was saved no longer fails however right the password is, and a failed join says when WPA3 or a 2.4 GHz-only radio may be why.
+- **WiFi recovers when wpa_supplicant restarts** (#2380) - WiFi settings keep working without restarting HelixScreen, and a join that was in progress fails with a message instead of hanging.
 
 **Tool changers**
 
@@ -29,8 +34,8 @@ HelixScreen 1.1.5 is a fix release for the stable line. It fixes klipper-toolcha
 
 **Filament systems**
 
-- **AFC** (#2359, #2141) - on a carriage machine a lane no longer becomes the current lane on its own, each lane feeds the head its own extruder drives, CANVAS lanes read 1-4, a missing AFC.cfg no longer drops settings, and lanes on a unit without prep switches draw no prep sensor.
-- **CFS** - a loaded bay's path stops at the output tube while the toolhead switch reads empty.
+- **AFC** (#2359, #2141) - on a carriage machine a lane no longer becomes the current lane on its own, each lane feeds the head its own extruder drives, CANVAS lanes read 1-4, a missing AFC.cfg no longer drops settings, and lanes on a unit without prep switches draw no prep sensor. When AFC moves a tool to another lane, that lane keeps its own material and color.
+- **CFS** (#2375) - a loaded bay's path stops at the output tube while the toolhead switch reads empty. On Jacobean's K2 firmware the Communication Test reports passed, failed or no answer. Stock firmware doesn't report whether a unit is online, so the test is no longer offered there.
 - **ACE** - a filament edit on a slot no instance answers for is refused.
 - **INDX** (#2371) - a tool the Suite already has filament recorded for loads.
 - **Lane edits** - an edit keeps its colors until the printer echoes it, and stops waiting when its save times out. A multi-color spool's save is recognized however its colors are spelled.
@@ -45,7 +50,7 @@ HelixScreen 1.1.5 is a fix release for the stable line. It fixes klipper-toolcha
 - **Display sleep and wake reach firmware that switches its lights with the screen** (#2344).
 - **Timelapse** - every timelapse switch controls what records timelapses, and a change made on the printer is kept.
 - **Klipper not ready** - versions show, and discovery deferred at boot or after a restart runs once Klippy settles (#2362).
-- **Centered layouts** - the plugin install dialog and several empty states are centered.
+- **Centered layouts** - the plugin install dialog and several empty states are centered, and so are the arrows that page between filament units.
 - **Print Status tile** - while disconnected it ignores taps.
 - **Wizard** (#2354) - a crash when leaving some wizard steps is fixed.
 - **Safe mode** counts only crashes from the current boot.
