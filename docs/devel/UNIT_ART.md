@@ -135,7 +135,7 @@ The unit view draws both the same way, Preston's call: the lanes leave the unit 
 
 | Combiner | Units |
 |----------|-------|
-| internal | Box Turtle (open and enclosed), Bambu AMS 2 Pro, original Bambu AMS, OpenAMS, YAMMU, Creality CFS, Night Owl, ERCF and Tradrack (selectors) |
+| internal | Box Turtle (1.0 open and enclosed, and 1.1), Bambu AMS 2 Pro, original Bambu AMS, OpenAMS, YAMMU, Creality CFS, Night Owl, ERCF and Tradrack (selectors) |
 | external | ACE Pro and ACE Pro 2 (each ACE under multiACE too), QIDI Box, HTLF, HTLF 2 (Claymore), AD5X IFS, Elegoo Canvas, EMU, BTT ViViD, BMCU, MMX, 3MS, KMS, Quattro Box, Bambu AMS Lite |
 | none | AMS HT (one lane), Flashforge VDS (a standalone dryer: each chamber feeds on its own) |
 | no combiner at all | Toolchangers, the Snapmaker U1's SnapSwap, INDX, MedusaHC: every lane runs to its own head |
