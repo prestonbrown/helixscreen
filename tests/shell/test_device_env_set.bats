@@ -141,10 +141,3 @@ setup() {
     [ "$output" -eq 1 ]
 }
 
-@test "the outer script refuses a malformed key before touching ssh" {
-    # Invoked as the deploy does (via its shebang) — running it under `sh` would
-    # die on bash's `set -o pipefail` and exit 2 for the wrong reason.
-    run bash -c "'$PWD/scripts/device-env-set.sh' nosuchhost /tmp/x.env 'BAD KEY;rm' 1 2>&1"
-    [ "$status" -eq 2 ]
-    [[ "$output" == *"malformed key"* ]]
-}

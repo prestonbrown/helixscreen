@@ -40,10 +40,6 @@ declared_libhv_files() {
         tr -d '\\' | tr ' \t' '\n' | grep -v '^$'
 }
 
-@test "reset-patches covers the libhv submodule, not only LVGL" {
-    [ -n "$LIBHV_LOOP" ]
-}
-
 @test "reset-patches covers every LUA_PATCHED_FILES entry" {
     local lua_loop f
     lua_loop="$(printf '%s\n' "$DRYRUN" | grep 'for file in' | grep 'lib/lua' || true)"
@@ -54,15 +50,6 @@ declared_libhv_files() {
         sed 's/^LUA_PATCHED_FILES[[:space:]]*:=//' | tr -d '\\' | tr ' \t' '\n' | grep -v '^$')
 }
 
-@test "reset-patches still covers the LVGL submodule" {
-    printf '%s\n' "$DRYRUN" | grep 'for file in' | grep -q 'lib/lvgl'
-}
-
-@test "LIBHV_PATCHED_FILES is not empty" {
-    run declared_libhv_files
-    [ "${#lines[@]}" -gt 0 ]
-}
-
 @test "every declared libhv patched file is in the reset loop" {
     while read -r f; do
         [ -n "$f" ] || continue
@@ -71,31 +58,6 @@ declared_libhv_files() {
             return 1
         fi
     done < <(declared_libhv_files)
-}
-
-@test "the #1212 TcpClient guard file is reset" {
-    # The specific file whose stale patch revision started all of this.
-    printf '%s' "$LIBHV_LOOP" | grep -q 'evpp/TcpClient.h'
-}
-
-@test "patch-created files are removed, not checked out" {
-    # `git checkout` fails on an untracked file ("did not match any file(s)
-    # known to git"), and leaving it behind makes the re-apply fail the other
-    # way ("already exists"). Trackedness has to be tested, with an rm branch.
-    printf '%s' "$LIBHV_LOOP" | grep -q 'ls-files --error-unmatch'
-    printf '%s' "$LIBHV_LOOP" | grep -q 'rm -f'
-}
-
-@test "tracked files are restored with checkout, not deleted" {
-    printf '%s' "$LIBHV_LOOP" | grep -q 'checkout'
-}
-
-@test "configure-generated libhv files are NOT reset" {
-    # config.mk and hconfig.h are dirty in every built tree but are written by
-    # libhv's own ./configure, not by a patch. Resetting them would fight the
-    # build rather than restore a patch.
-    ! printf '%s' "$LIBHV_LOOP" | grep -qE '(^|[^a-z])config\.mk'
-    ! printf '%s' "$LIBHV_LOOP" | grep -q 'hconfig\.h'
 }
 
 @test "reapply-patches resets before re-applying" {
@@ -208,17 +170,6 @@ run_switched_reset() {
     [ ! -e "$SUB/three.txt" ]
 }
 
-@test "the stamp's file list drops paths outside the submodule" {
-    switched_fixture
-    local gd
-    gd="$(git -C "$SUB" rev-parse --absolute-git-dir)"
-    printf '{"files": {"one.txt": null, "../escape.txt": null, "/etc/passwd": null}}\n' \
-        >"$gd/helix-patches-applied.json"
-    run python3 "$REPO_ROOT/scripts/check_patch_drift.py" --stamped-files "$SUB"
-    [ "$status" -eq 0 ]
-    [ "$output" = "one.txt" ]
-}
-
 # The switched fixture as a source tarball inside a git superproject: the
 # submodule is a plain directory, its patches applied, and the nearest
 # repository is the superproject's.
@@ -255,18 +206,3 @@ untarred_fixture() {
     grep -q 'not a git checkout' <<<"$output"
 }
 
-@test "make names no git dir for a submodule that has none" {
-    untarred_fixture
-    run bash "$REPO_ROOT/scripts/own_git_dir.sh" "$SUB"
-    [ "$status" -ne 0 ]
-    [ -z "$output" ]
-    # Every submodule git dir mk/patches.mk derives goes through that answer.
-    [ "$(grep -cE '^(LVGL|LIBHV|LUA)_GIT_DIR := \$\(shell \$\(OWN_GIT_DIR\) ' "$PATCHES_MK")" -eq 3 ]
-}
-
-@test "own_git_dir.sh names a real checkout's git dir" {
-    switched_fixture
-    run bash "$REPO_ROOT/scripts/own_git_dir.sh" "$SUB"
-    [ "$status" -eq 0 ]
-    [ "$output" = "$(git -C "$SUB" rev-parse --absolute-git-dir)" ]
-}

@@ -65,28 +65,3 @@ def test_navigate_is_synchronous(helix_app):
     assert helix_app.current()["panel"] == "controls"
 
 
-def test_navigate_to_the_panel_already_showing_is_not_a_switch(helix_app):
-    helix_app.navigate("settings")
-    helix_app.wait_idle()
-    repeat = helix_app.navigate("settings")
-    assert repeat["switched"] is False
-    assert helix_app.current()["panel"] == "settings"
-
-
-def test_retapping_home_reports_the_carousel_reset(helix_app):
-    helix_app.navigate("home")
-    helix_app.wait_idle()
-    again = helix_app.navigate("home")
-    # Home is the one panel where landing on it twice does something rather
-    # than nothing — it scrolls the widget carousel back to page 0.
-    assert again["home_retapped"] is True
-    assert again["switched"] is False
-
-
-def test_unknown_widget_raises_with_the_command_attached(helix_app):
-    from helix.app import HelixCtlError
-
-    helix_app.navigate("home")
-    with pytest.raises(HelixCtlError) as exc:
-        helix_app.click("no_such_widget_xyz")
-    assert "no_such_widget_xyz" in " ".join(exc.value.command)

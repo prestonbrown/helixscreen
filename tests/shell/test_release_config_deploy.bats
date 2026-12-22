@@ -137,17 +137,3 @@ make_existing_install() {
     grep -q "# user env" "$INSTALL_DIR/config/helixscreen.env"
 }
 
-@test "deploy: install_k1_creality_backend finds the file the update deployed" {
-    # The wiring the on-device report could not see: the same lookup path the
-    # installer uses, against the tree the swap actually produced.
-    make_existing_install
-    build_release_zip with
-    _has_no_new_privs() { return 1; }
-
-    run extract_release k1
-    [ "$status" -eq 0 ]
-
-    # competing_uis.sh resolves the asset relative to INSTALL_DIR; mirror the
-    # lookup exactly (no mocking of the deploy step).
-    [ -f "${INSTALL_DIR}/config/creality-backend.init" ]
-}

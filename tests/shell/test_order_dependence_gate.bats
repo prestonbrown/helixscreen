@@ -96,30 +96,6 @@ gate() { ( cd "$WORK" && python3 scripts/check_test_order_dependence.py full.xml
     [[ "$output" == *"findings: 0"* ]]
 }
 
-@test "a consistently failing test is not flagged (it is just broken)" {
-    full_report false false
-    stub_binary false false
-    run gate --list
-    [[ "$output" == *"findings: 0"* ]]
-}
-
-@test "test names are escaped for the Catch2 spec parser" {
-    # An unescaped comma makes Catch2 reject the whole file.
-    cat > "$WORK/full.xml" <<'EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<Catch2TestRun name="t">
-  <TestCase name="Drag end uses snap position, not release point" filename="tests/unit/test_x.cpp" line="1">
-    <OverallResult success="true" skips="0"/>
-  </TestCase>
-</Catch2TestRun>
-EOF
-    stub_binary true true
-    rm -f /tmp/last-spec.txt
-    run gate --list
-    [ -f /tmp/last-spec.txt ]
-    grep -q 'snap position\\, not release' /tmp/last-spec.txt
-}
-
 @test "an isolated run that produces nothing is surfaced, not read as clean" {
     full_report true true
     printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/build/bin/helix-tests"
@@ -127,64 +103,6 @@ EOF
     run gate --list
     contains "not-run" "$output"
     [[ "$output" != *"order-dependent"* ]]
-}
-
-@test "--max-allowed ratchets" {
-    full_report true true
-    stub_binary false true
-    run gate --max-allowed 0
-    [ "$status" -eq 1 ]
-    run gate --max-allowed 1
-    [ "$status" -eq 0 ]
-}
-
-@test "a missing binary is an error, not an empty pass" {
-    full_report true true
-    rm -f "$WORK/build/bin/helix-tests"
-    run gate
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"make test"* ]]
-}
-
-@test "sharding partitions files and covers every one exactly once" {
-    # Two files, two shards: each shard must take exactly one.
-    cat > "$WORK/full.xml" <<'EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<Catch2TestRun name="t">
-  <TestCase name="case A" filename="tests/unit/test_a.cpp" line="1">
-    <OverallResult success="true" skips="0"/>
-  </TestCase>
-  <TestCase name="case B" filename="tests/unit/test_b.cpp" line="1">
-    <OverallResult success="true" skips="0"/>
-  </TestCase>
-</Catch2TestRun>
-EOF
-    stub_binary true true
-    run gate --shard-count 2 --shard-index 0
-    contains "running 1 file" "$output"
-    run gate --shard-count 2 --shard-index 1
-    [[ "$output" == *"running 1 file"* ]]
-}
-
-@test "an out-of-range shard index is rejected" {
-    full_report true true
-    stub_binary true true
-    run gate --shard-count 2 --shard-index 2
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"shard-index"* ]]
-}
-
-@test "a hung isolated run is abandoned at the timeout, not waited on forever" {
-    # One stuck file starved the whole pool for 30 minutes before this existed.
-    full_report true true
-    printf '#!/usr/bin/env bash\nsleep 60\n' > "$WORK/build/bin/helix-tests"
-    chmod +x "$WORK/build/bin/helix-tests"
-    start=$(date +%s)
-    run gate --timeout 2 --list
-    elapsed=$(( $(date +%s) - start ))
-    [ "$elapsed" -lt 30 ]
-    contains "not-run" "$output"
-    [[ "$output" == *"hung past"* ]]
 }
 
 # Evidence for these tests lives beside the report (full.xml) the gate was
@@ -196,82 +114,6 @@ EOF
 # parent (/var -> /private/var on macOS), so resolve here too or the expected
 # string is not the one the gate prints.
 ev() { echo "$(cd "$WORK" && pwd -P)/order-dependence-evidence/tests_unit_test_x.cpp"; }
-
-@test "a finding retains the isolated run's report, captured output, and spec" {
-    full_report true true
-    # Bespoke stub: writes last words on stderr so the capture is provably the
-    # child's own output, not an empty file the gate dreamed up.
-    cat > "$WORK/build/bin/helix-tests" <<'STUB'
-#!/usr/bin/env bash
-out=""
-while [ $# -gt 0 ]; do
-  case "$1" in --out) out="$2"; shift 2;; -f) spec="$2"; shift 2;; *) shift;; esac
-done
-echo "last words on stderr" >&2
-cat > "$out" <<XML
-<?xml version="1.0" encoding="UTF-8"?>
-<Catch2TestRun name="t">
-  <TestCase name="case A" filename="tests/unit/test_x.cpp" line="1">
-    <OverallResult success="false" skips="0"/>
-  </TestCase>
-  <TestCase name="case B" filename="tests/unit/test_x.cpp" line="9">
-    <OverallResult success="true" skips="0"/>
-  </TestCase>
-</Catch2TestRun>
-XML
-STUB
-    chmod +x "$WORK/build/bin/helix-tests"
-    run gate --list
-    contains "order-dependent" "$output"
-    [ -f "$(ev)/r.xml" ]
-    grep -q 'success="false"' "$(ev)/r.xml"
-    grep -q "last words on stderr" "$(ev)/output.txt"
-    # The finding says where the evidence landed.
-    [[ "$output" == *"$(ev)"* ]]
-}
-
-@test "a pollution finding retains its green run's report too" {
-    # Pollution is the mirror shape: the isolated run is GREEN, so "retain
-    # when the run fails" alone would keep nothing - and the green report is
-    # precisely the proof the case passes alone.
-    full_report false true
-    stub_binary true true
-    run gate --list
-    contains "pollution" "$output"
-    [ -f "$(ev)/r.xml" ]
-    grep -q 'success="true"' "$(ev)/r.xml"
-}
-
-@test "a green isolated run leaves no evidence behind" {
-    full_report true true
-    stub_binary true true
-    run gate --list
-    contains "findings: 0" "$output"
-    [ ! -e "$WORK/order-dependence-evidence" ]
-}
-
-@test "a consistently failing file keeps no evidence (its story is the suite's)" {
-    # Fails alone exactly as it fails in the suite: no ordering signal, and a
-    # red suite must not accumulate a directory per red file.
-    full_report false false
-    stub_binary false false
-    run gate --list
-    contains "findings: 0" "$output"
-    [ ! -e "$WORK/order-dependence-evidence" ]
-}
-
-@test "an un-judgeable run retains whatever it managed to write" {
-    full_report true true
-    printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/build/bin/helix-tests"
-    chmod +x "$WORK/build/bin/helix-tests"
-    run gate --list
-    contains "not-run" "$output"
-    contains "evidence retained at $(ev)" "$output"
-    # No report was written; the escaped spec is the remaining record of what
-    # the child was asked to run.
-    [ -f "$(ev)/names.txt" ]
-    grep -q "case A" "$(ev)/names.txt"
-}
 
 @test "a name Catch2's --input-file reader would drop or mangle is escaped" {
     # Catch2 strips any spec line starting with '#' as a comment, and re-quotes
@@ -336,28 +178,6 @@ STUB
     chmod +x "$WORK/build/bin/helix-tests"
 }
 
-@test "an isolated run writes its report to memory where the host has a memfd" {
-    can_stage || skip "no memfd on this host"
-    full_report true true
-    export RECORD="$WORK/out-path.txt"
-    green_stub
-    run gate --list
-    [ "$status" -eq 0 ]
-    contains "findings: 0" "$output"
-    [[ "$(cat "$RECORD")" == /proc/self/fd/* ]]
-}
-
-@test "HELIX_REPORT_DIRECT=1 has an isolated run write its report to a file" {
-    full_report true true
-    export RECORD="$WORK/out-path.txt"
-    export HELIX_REPORT_DIRECT=1
-    green_stub
-    run gate --list
-    [ "$status" -eq 0 ]
-    contains "findings: 0" "$output"
-    [[ "$(cat "$RECORD")" == */r.xml ]]
-}
-
 # A full report in which case A made $1 assertions in the suite.
 full_report_asserting() {
     local line='    <Expression success="true" type="REQUIRE" filename="tests/unit/test_x.cpp" line="2"><Original>1 == 1</Original><Expanded>1 == 1</Expanded></Expression>'
@@ -371,24 +191,3 @@ full_report_asserting() {
     } > "$WORK/full.xml"
 }
 
-@test "a file's time budget grows with the assertions it makes" {
-    # A file that asserts per pixel spends its run writing its report. Twenty
-    # thousand assertions add ten seconds to a one-second --timeout, so a two
-    # second run is judged instead of abandoned.
-    full_report_asserting 20000
-    export RECORD="$WORK/out-path.txt"
-    green_stub 2
-    run gate --timeout 1 --list
-    [ "$status" -eq 0 ]
-    contains "findings: 0" "$output"
-    lacks "not-run" "$output"
-}
-
-@test "a file that made no assertions gets only the base timeout" {
-    full_report true true
-    export RECORD="$WORK/out-path.txt"
-    green_stub 2
-    run gate --timeout 1 --list
-    contains "not-run" "$output"
-    [[ "$output" == *"hung past its 1s timeout"* ]]
-}

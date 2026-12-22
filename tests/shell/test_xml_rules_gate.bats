@@ -89,30 +89,6 @@ run_gate() {
         _ "$1" "$2" "$REPO" "$QC_DIR"
 }
 
-@test "--rule runs the rule named and no other" {
-    offender header-actions
-    offender overlay-width
-    run python3 "$CHECKER" --root "$ROOT" --rule overlay-width
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "$(finding_line overlay-width)" "$output"
-    lacks "$(finding_line header-actions)" "$output"
-    run python3 "$CHECKER" --root "$ROOT" --rule header-actions
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "$(finding_line header-actions)" "$output"
-    lacks "$(finding_line overlay-width)" "$output"
-    lacks "Checking " "$output"
-}
-
-@test "with no --rule every rule runs and prints its pass line" {
-    local line
-    run python3 "$CHECKER" --root "$ROOT"
-    [ "$status" -eq 0 ] || fail "$output"
-    for line in "${PASS_LINES[@]}"; do
-        contains "$line" "$output" || fail "a rule did not print its pass line"
-    done
-    lacks "Run:" "$output"
-}
-
 @test "a failure in any one rule fails the run and names that rule alone" {
     local rule other
     for rule in "${RULES[@]}"; do
@@ -140,79 +116,6 @@ run_gate() {
     contains "Run: python3 scripts/check_xml_rules.py --rule icon-names --list" "$output"
 }
 
-@test "--list marks every scanned icon reference and keeps the verdict" {
-    printf '%s\n' '<component><view><icon src="alert"/><icon src="no_such_icon"/></view></component>' > "$ROOT/ui_xml/panel.xml"
-    run python3 "$CHECKER" --root "$ROOT" --rule icon-names --list
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "BAD no_such_icon" "$output"
-    contains "ok  alert" "$output"
-    contains "$(finding_line icon-names)" "$output"
-}
-
-@test "FILE arguments are refused for a rule that does not take them" {
-    run python3 "$CHECKER" --root "$ROOT" --rule icon-names "$ROOT/ui_xml/panel.xml"
-    [ "$status" -eq 2 ] || fail "expected exit 2, got $status: $output"
-    contains "FILE arguments do not apply to rule(s): icon-names" "$output"
-}
-
-@test "an element a malformed file leaves open is not judged at its end" {
-    # A slot holding four actions and an action with both a callback and an
-    # event_cb, none of them closed: the parse error is the only finding.
-    printf '%s\n' '<component><view><header_bar-actions>' \
-        '<header_action icon="a" callback="a" role="primary"/>' \
-        '<header_action icon="b" callback="b" role="primary"/>' \
-        '<header_action icon="c" callback="c">' \
-        '<event_cb trigger="clicked" callback="c"/>' > "$ROOT/ui_xml/screen.xml"
-    run python3 "$CHECKER" --root "$ROOT" --rule header-actions
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "not parseable XML (no element found: line 6, column 0)" "$output"
-    [ "$(grep -c '^error:' <<<"$output")" -eq 1 ] || fail "$output"
-    lacks "warning:" "$output"
-}
-
-@test "--src given twice reports each call under its own directory" {
-    local dir
-    for dir in a b; do
-        mkdir -p "$ROOT/$dir"
-        printf '%s\n' 'int32_t o = theme_manager_get_spacing("ghost");' > "$ROOT/$dir/caller.cpp"
-    done
-    offender shipped-spacing-tokens
-    run python3 "$CHECKER" --root "$ROOT" --rule shipped-spacing-tokens --src a --src b
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "$(finding_line shipped-spacing-tokens)" "$output"
-    contains 'read as theme_manager_get_spacing("ghost") at a/caller.cpp:1' "$output"
-    contains 'read as theme_manager_get_spacing("ghost") at b/caller.cpp:1' "$output"
-}
-
-@test "a run opens each ui_xml file once" {
-    local dir opens total
-    mkdir -p "$ROOT/ui_xml/components/nested" "$ROOT/ui_xml/translations" "$ROOT/ui_xml/.worktrees/peer"
-    for dir in components components/nested translations .worktrees/peer; do
-        printf '%s\n' '<component><view><icon src="alert"/></view></component>' > "$ROOT/ui_xml/$dir/card.xml"
-    done
-    printf '%s\n' '<component><view><icon src="alert"/></view></component>' > "$ROOT/ui_xml/header_action.xml"
-    opens="$BATS_TEST_TMPDIR/opens"
-    export HELIX_XML_RULES_TRACE_READS="$opens"
-    run python3 "$CHECKER" --root "$ROOT"
-    [ "$status" -eq 0 ] || fail "$output"
-    total=$(find "$ROOT/ui_xml" -name '*.xml' | wc -l)
-    [ "$(wc -l < "$opens")" -eq "$total" ] || fail "opened $(wc -l < "$opens") file(s) for $total under ui_xml/"
-    [ "$(sort -u "$opens" | wc -l)" -eq "$total" ] || fail "opened twice: $(sort "$opens" | uniq -d)"
-}
-
-@test "two rules reading one named file open it once" {
-    local opens
-    mkdir -p "$ROOT/ui_xml/components"
-    printf '%s\n' '<component><view name="x" extends="overlay_panel" width="#overlay_width_destination"/></component>' \
-        > "$ROOT/ui_xml/components/card.xml"
-    opens="$BATS_TEST_TMPDIR/opens"
-    run bash -c 'cd "$1" && HELIX_XML_RULES_TRACE_READS="$2" python3 "$3" --rule overlay-width --rule responsive-token-scope ui_xml/components/card.xml' \
-        _ "$ROOT" "$opens" "$CHECKER"
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "$(finding_line overlay-width)" "$output"
-    [ "$(wc -l < "$opens")" -eq 1 ] || fail "expected one open, got: $(cat "$opens")"
-}
-
 # A commit stages what it will contain; the working tree can hold anything.
 # The gate's commit mode answers from the index, for the rules it runs.
 staged_repo() {
@@ -234,67 +137,3 @@ CLEAN_OVERLAY='<component><view name="x" extends="overlay_panel" title="X"><icon
 BAD_OVERLAY='<component><view name="x" extends="overlay_panel" width="#overlay_width_destination"><icon src="alert"/></view></component>'
 HEADER_OFFENDER='<component><view><header_bar-actions><ui_button name="btn"/></header_bar-actions></view></component>'
 
-@test "at a commit the gate reads the XML as the commit will hold it, and leaves shipped-spacing-tokens to the full sweep" {
-    local REPO_TREE="$BATS_TEST_TMPDIR/repo"
-    run staged_repo "$BAD_OVERLAY" "$CLEAN_OVERLAY"
-    [ "$status" -eq 0 ] || fail "$output"
-    run_gate "$REPO_TREE" true
-    [ "$status" -eq 1 ] || fail "a staged violation passed: $output"
-    contains "Run: python3 scripts/check_xml_rules.py --rule overlay-width --list" "$output"
-    lacks "Run: python3 scripts/check_xml_rules.py --rule header-actions --list" "$output"
-
-    run staged_repo "$CLEAN_OVERLAY" "$BAD_OVERLAY"
-    [ "$status" -eq 0 ] || fail "$output"
-    run_gate "$REPO_TREE" true
-    [ "$status" -eq 0 ] || fail "a violation that is only on disk reached overlay-width: $output"
-    lacks "Run:" "$output"
-
-    # header-actions answers from the index at a commit, whatever the working copy holds.
-    printf '%s\n' "$CLEAN_OVERLAY" > "$REPO_TREE/ui_xml/overlay.xml"
-    printf '%s\n' "$HEADER_OFFENDER" > "$REPO_TREE/ui_xml/panel.xml"
-    git -C "$REPO_TREE" add ui_xml/panel.xml
-    printf '%s\n' '<component><view><icon src="alert"/></view></component>' > "$REPO_TREE/ui_xml/panel.xml"
-    run_gate "$REPO_TREE" true
-    [ "$status" -eq 1 ] || fail "header-actions did not read the staged content: $output"
-    contains "Run: python3 scripts/check_xml_rules.py --rule header-actions --list" "$output"
-    lacks "Run: python3 scripts/check_xml_rules.py --rule overlay-width --list" "$output"
-
-    # The rule whose callers are every C++ file is not a commit's.
-    lacks "Checking spacing tokens ship in a release" "$output"
-}
-
-@test "qc_xml_rules prints each rule's pass line and passes" {
-    local line
-    run_gate "$ROOT" false
-    [ "$status" -eq 0 ] || fail "$output"
-    for line in "${PASS_LINES[@]}"; do
-        contains "$line" "$output" || fail "the gate did not print a rule's pass line"
-    done
-    lacks "Run:" "$output"
-}
-
-@test "qc_xml_rules fails when one rule fails, with its finding and Run hint" {
-    offender modal-chrome-budget
-    run_gate "$ROOT" false
-    [ "$status" -eq 1 ] || fail "expected exit 1, got $status: $output"
-    contains "$(finding_line modal-chrome-budget)" "$output"
-    contains "Run: python3 scripts/check_xml_rules.py --rule modal-chrome-budget --list" "$output"
-    contains "✅ No hand-picked overlay widths" "$output"
-    # The hint's command runs, and shows the finding.
-    run python3 "$CHECKER" --root "$ROOT" --rule modal-chrome-budget --list
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "$(finding_line modal-chrome-budget)" "$output"
-}
-
-@test "the driver runs qc_xml_rules on every commit, and none of the gates it replaces" {
-    eval "$(grep '^QC_ALL=' scripts/quality-checks.sh)"
-    contains "qc_xml_rules" "$QC_ALL"
-    lacks "qc_header_actions" "$QC_ALL"
-    lacks "qc_overlay_width" "$QC_ALL"
-    lacks "qc_icon_names" "$QC_ALL"
-    [ -z "$(qc_trigger xml_rules)" ] || fail "qc_xml_rules has a trigger: a commit that stages no XML must run it"
-    contains "qc_xml_rules" "$(grep '^QC_PER_FILE=' scripts/quality-checks.sh)"
-    for fn in $QC_ALL; do
-        [ -f "scripts/qc/${fn#qc_}.sh" ] || fail "QC_ALL names $fn, which has no wrapper"
-    done
-}

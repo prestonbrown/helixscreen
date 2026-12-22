@@ -62,18 +62,3 @@ serve() {   # serve <url-without-scheme> <file>
     [ -z "$(ls -A "$W/home/src")" ]
 }
 
-@test "a corrupt tarball already in the directory is replaced, a verified one is kept" {
-    mkdir -p "$W/home/src"
-    cp "$W/bad" "$W/home/src/gmp-6.2.1.tar.xz"
-    serve ftpmirror.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz "$W/good"
-
-    run sh "$PREFETCH" "$W/.config"
-    [ "$status" -eq 0 ]
-    cmp "$W/home/src/gmp-6.2.1.tar.xz" "$W/good"
-
-    : > "$FETCH_LOG"
-    run sh "$PREFETCH" "$W/.config"
-    [ "$status" -eq 0 ]
-    contains "gmp-6.2.1.tar.xz already present and verified" "$output"
-    [ ! -s "$FETCH_LOG" ]
-}

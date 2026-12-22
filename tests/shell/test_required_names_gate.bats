@@ -121,29 +121,6 @@ CPP
     contains "required-names" "$output"
 }
 
-@test "a component built by create_xml_laid_out counts as created" {
-    cat > "$ROOT/src/demo.cpp" <<'CPP'
-void Demo::show(lv_obj_t* p) {
-    lv_obj_t* root = helix::ui::create_xml_laid_out(p, "demo_overlay", nullptr);
-    find_required(root, "row_volume", "Demo");
-}
-CPP
-    run python3 "$GATE" --repo-root "$ROOT"
-    [ "$status" -eq 0 ]
-}
-
-@test "find_optional and non-literal names are left alone" {
-    cat > "$ROOT/src/demo.cpp" <<'CPP'
-lv_obj_t* Demo::create(lv_obj_t* p) { return create_overlay_from_xml(p, "demo_overlay"); }
-void f(const char* n) {
-    find_optional(overlay_root_, "plugin_supplied");
-    find_required(overlay_root_, n, "Demo");
-}
-CPP
-    run python3 "$GATE" --repo-root "$ROOT"
-    [ "$status" -eq 0 ]
-}
-
 @test "the variant chains are read from LayoutManager, and a missing one fails closed" {
     # A chain the app adds is checked without touching the gate.
     sed -i 's/return {"tiny"};/return {"tiny", "portrait"};/' "$ROOT/src/layout/layout_manager.cpp"

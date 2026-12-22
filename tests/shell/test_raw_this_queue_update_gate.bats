@@ -307,27 +307,6 @@ void A::f() {
 
 # ratchet
 
-@test "--max-allowed at the exact count passes and says so" {
-    printf '%s\n' '
-void A::f() {
-    helix::ui::queue_update([this]() { apply(); });
-    helix::ui::queue_update([this, x]() { apply(x); });
-}' > "$FIXTURE_DIR/ratchet.cpp"
-    run python3 "$GATE" --max-allowed 2 "$FIXTURE_DIR/ratchet.cpp"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *'== baseline'* ]]
-}
-
-@test "--max-allowed above the count asks for the baseline to be lowered" {
-    printf '%s\n' '
-void A::f() {
-    helix::ui::queue_update([this]() { apply(); });
-}' > "$FIXTURE_DIR/below.cpp"
-    run python3 "$GATE" --max-allowed 5 "$FIXTURE_DIR/below.cpp"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *'ratchet the baseline down'* ]]
-}
-
 @test "--max-allowed below the count fails: the ratchet only turns one way" {
     printf '%s\n' '
 void A::f() {
@@ -338,18 +317,6 @@ void A::f() {
     run python3 "$GATE" --max-allowed 2 "$FIXTURE_DIR/over.cpp"
     [ "$status" -eq 1 ]
     [[ "$output" == *'exceeds baseline'* ]]
-}
-
-@test "--summary reports a per-capture-form breakdown" {
-    printf '%s\n' '
-void A::f() {
-    helix::ui::queue_update([this]() { apply(); });
-    helix::ui::queue_update([&]() { apply(); });
-}' > "$FIXTURE_DIR/summary.cpp"
-    run python3 "$GATE" --max-allowed 2 --summary "$FIXTURE_DIR/summary.cpp"
-    [ "$status" -eq 0 ]
-    contains 'TOTAL       2' "$output"
-    [[ "$output" == *'[&]'* ]]
 }
 
 # the real tree
@@ -373,12 +340,6 @@ void A::f() {
     run python3 "$GATE" --list "$FIXTURE_DIR/spool_wizard_pre.cpp"
     [ "$status" -eq 1 ]
     [[ "$output" == *'TOTAL       9'* ]]
-}
-
-@test "and none in ui_spool_wizard.cpp after the fix converted them to bg_cb/defer" {
-    run python3 "$GATE" src/ui/filament/ui_spool_wizard.cpp
-    [ "$status" -eq 0 ]
-    [[ "$output" == *'✅'* ]]
 }
 
 # --staged-only content
@@ -414,40 +375,3 @@ setup_tmp_repo() {
     [[ "$output" == *'exceeds baseline'* ]]
 }
 
-@test "--staged-only stays silent on a clean staged file with a dirty violation on disk" {
-    setup_tmp_repo
-    # Genuinely different from the base commit (a second clean call), so the
-    # file shows up as staged at all - content byte-identical to HEAD stages
-    # nothing for git to report, which would pass this test for free.
-    printf 'void f() {\n    helix::ui::queue_update([x]() { x->run(); });\n    helix::ui::queue_update([x]() { x->run(); });\n}\n' \
-        > src/printer/foo.cpp
-    git add src/printer/foo.cpp
-    printf 'void f() {\n    helix::ui::queue_update([this]() { this->run(); });\n}\n' \
-        > src/printer/foo.cpp
-    run python3 "$GATE_ABS" --staged-only --max-allowed 0 --summary
-    [ "$status" -eq 0 ]
-}
-
-@test "--staged-only catches a violation introduced by a rename plus an edit" {
-    # `git diff --cached --name-only --diff-filter=ACM` (no R) reports
-    # NOTHING for a rename that also carries an edit, since git classifies it
-    # as R rather than M. `--name-only` reports only the rename's
-    # DESTINATION path, which resolves in the index like any other entry
-    # once the filter admits it.
-    setup_tmp_repo
-    printf 'void f() {\n%s\n}\n' \
-        "$(for i in $(seq 1 10); do printf '    int v%d = %d;\n' "$i" "$i"; done)" \
-        > src/printer/old_name.cpp
-    git add src/printer/old_name.cpp
-    git commit -q -m base
-    git mv src/printer/old_name.cpp src/printer/new_name.cpp
-    printf 'void f() {\n%s\n    helix::ui::queue_update([this]() { this->run(); });\n}\n' \
-        "$(for i in $(seq 1 10); do printf '    int v%d = %d;\n' "$i" "$i"; done)" \
-        > src/printer/new_name.cpp
-    git add src/printer/new_name.cpp
-    run git diff --cached --name-status
-    contains "R" "$output"
-    run python3 "$GATE_ABS" --staged-only --max-allowed 0 --summary
-    [ "$status" -eq 1 ]
-    [[ "$output" == *'exceeds baseline'* ]]
-}

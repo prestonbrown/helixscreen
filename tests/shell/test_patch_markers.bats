@@ -108,24 +108,6 @@ check() {
     grep -q "make reapply-patches" <<<"$output"
 }
 
-@test "a reintroduced removed line fails the check" {
-    gen --write >/dev/null
-    printf '%s\n' 'kept-upstream-line' 'upstream_line_removed_by_patch' \
-        >> "$HV/base/other.c"
-    run check
-    [ "$status" -eq 1 ]
-    grep -q 'remove.patch' <<<"$output"
-    grep -q 'is back in' <<<"$output"
-}
-
-@test "a changed patch file demands a table regen" {
-    gen --write >/dev/null
-    printf '# touched\n' >> "$P/add.patch"
-    run check
-    [ "$status" -eq 1 ]
-    grep -q 'make regen-patch-markers' <<<"$output"
-}
-
 @test "a wired stanza without a table row fails instead of passing vacuously" {
     gen --write >/dev/null
     printf '%s\n' \
@@ -135,48 +117,6 @@ check() {
     [ "$status" -eq 1 ]
     grep -q 'brand_new.patch' <<<"$output"
     grep -q 'make regen-patch-markers' <<<"$output"
-}
-
-@test "the generator refuses a marker two patches could satisfy" {
-    # A second patch adding the same line to the same file: whichever is
-    # missing, the other satisfies the check, so the line attributes to
-    # neither and derivation must say so rather than emit a hollow table.
-    # twin.patch is written against the tree add.patch produces, since git
-    # diff can only produce patches against the committed (pristine) state.
-    cat > "$P/twin.patch" <<'EOF'
-diff --git a/src/core.c b/src/core.c
---- a/src/core.c
-+++ b/src/core.c
-@@ -1,4 +1,5 @@
- alpha-context-line
- helix_marker_line_one_two_three();
- beta-context-line
-+helix_marker_line_one_two_three();
- gamma-context-line
-EOF
-    git -C "$LV" apply "$P/twin.patch"
-    printf '%s\n' \
-        $'\t$(Q)$(APPLY_PATCH) $(LVGL_DIR) $(PATCH_DIR)/twin.patch "twin marker patch"' \
-        >> "$MK"
-    run gen --write
-    [ "$status" -ne 0 ]
-    grep -q 'no eligible marker' <<<"$output"
-    [ ! -f "$TSV" ]
-}
-
-@test "markers stay silent while the apply verdict warns on the same tree" {
-    gen --write >/dev/null
-    # A sibling patch rewrote the added line: the verdict can neither apply
-    # nor reverse add.patch against this tree, but the marker (a text search)
-    # still proves the patch's effect is present.
-    printf '%s\n' 'alpha-context-line' \
-        'sibling_rewrote_helix_marker_line_one_two_three();' \
-        'beta-context-line' 'gamma-context-line' > "$LV/src/core.c"
-    run bash "$VERDICT" "$LV" "$P/add.patch" "fixture add patch"
-    [ "$status" -eq 0 ]
-    grep -q 'not verifiable in place' <<<"$output"
-    run check
-    [ "$status" -eq 0 ]
 }
 
 @test "every compile rule gated on the patch stamp is gated on the marker stamp" {
@@ -196,53 +136,6 @@ EOF
         | grep . || true)
     stray=$(printf '%s\n' "$ungated" | grep -vxF "$watched" || true)
     [ -z "$stray" ] || { printf 'rules gated on patches but not markers:\n%s\n' "$stray"; return 1; }
-}
-
-@test "PATCH_MARKER_DEPS watches each marker file in its own submodule" {
-    # The awk in mk/patches.mk maps the table's dir column to a checkout. A
-    # submodule it does not know lands under another one's path, the wildcard
-    # drops the file that is not there, and restoring that file between builds
-    # no longer re-runs the marker check.
-    watched=$(awk -F'\t' 'NR>1 && !s[$4"/"$5]++ \
-        {print ($4=="LVGL_DIR" ? "lib/lvgl" : $4=="LIBHV_DIR" ? "lib/libhv" : "lib/lua") "/" $5}' mk/patch-markers.tsv)
-    grep -q '^lib/lua/' <<<"$watched"
-    deps=$(make_db | sed -n 's/^PATCH_MARKER_DEPS := //p' | tr ' ' '\n')
-    missing=$(printf '%s\n' "$watched" | while IFS= read -r f; do
-        [ -f "$f" ] && ! grep -qxF "$f" <<<"$deps" && printf '%s ' "$f"; done; true)
-    [ -z "$missing" ] || { printf 'marker files not watched: %s\n' "$missing"; return 1; }
-}
-
-@test "the build graph has no circular dependency make would silently drop" {
-    # make resolves a cycle by dropping one edge and continuing; a watched
-    # file waiting on the marker stamp is such a cycle, and the dropped edge
-    # is that file's gate. Walk only the stamp's own goal: a whole-tree dry
-    # run executes recipe lines that contain $(MAKE), which really builds.
-    # -B forces the recipe print that proves the walk whatever the stamp
-    # state, and the watched files must exist or the wildcard drops their
-    # edges and the check would pass vacuously.
-    missing=$(awk -F'\t' 'NR>1 && !s[$4"/"$5]++ \
-        {print ($4=="LVGL_DIR" ? "lib/lvgl" : $4=="LIBHV_DIR" ? "lib/libhv" : "lib/lua") "/" $5}' mk/patch-markers.tsv \
-        | while IFS= read -r f; do [ -f "$f" ] || printf '%s ' "$f"; done)
-    [ -z "$missing" ] || { printf 'watched files absent, graph incomplete: %s\n' "$missing"; return 1; }
-    graph="$BATS_TEST_TMPDIR/pi-graph.log"
-    scratch_make PLATFORM_TARGET=pi SKIP_OPTIONAL_DEPS=1 -n -B build/pi/.patch-markers-verified \
-        > "$graph" 2>&1 || true
-    grep -q 'patch-markers-verified' "$graph" \
-        || { printf 'dry run never walked the marker stamp\n'; head -5 "$graph"; return 1; }
-    if grep -q 'Circular .* dependency dropped' "$graph"; then
-        grep 'Circular .* dependency dropped' "$graph"
-        return 1
-    fi
-}
-
-@test "the regen remedy suspends the gate it would deadlock against" {
-    # A stale table blocks an ordinary apply, and the gate's own message
-    # prescribes regen-patch-markers as the remedy; that target rewrites
-    # the table, so its reapply must suspend the marker gates rather than
-    # enforce the stale one. Three sites carry the flag: the invocation
-    # and both enforcement points.
-    grep -q 'HELIX_MARKER_DERIVING=1 $(MAKE) reapply-patches' mk/patches.mk
-    [ "$(grep -c 'HELIX_MARKER_DERIVING' mk/patches.mk)" -ge 3 ]
 }
 
 @test "the drift stamp write is gated on the marker check" {

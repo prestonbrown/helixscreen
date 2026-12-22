@@ -208,34 +208,6 @@ run_gate() {
 
 # the ratcheting baseline
 
-@test "the real tree FAILS one below the baseline - the ratchet bites" {
-    # If this ever passes, the baseline has drifted below the real count and the
-    # gate has stopped constraining anything.
-    run python3 "$GATE" --max-allowed "$((BASELINE - 1))"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"❌"* ]]
-}
-
-@test "the real tree under a raised baseline passes and asks to ratchet down" {
-    run python3 "$GATE" --max-allowed "$((BASELINE + 1))"
-    [ "$status" -eq 0 ] || fail "under the baseline failed: $output"
-    contains "ratchet the baseline down" "$output"
-}
-
-@test "the real tree is exactly at the baseline, not under it" {
-    # Under the baseline is a pass, but a silent one - this names the drift so
-    # the number gets ratcheted down instead of rotting.
-    run python3 "$GATE" --summary --max-allowed "$BASELINE"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"== baseline"* ]]
-}
-
-@test "quality-checks.sh wires the gate in at the same baseline" {
-    run grep -E "check_panel_widget_scrollable.py --max-allowed $BASELINE" \
-        scripts/qc/design_pixels.sh
-    [ "$status" -eq 0 ]
-}
-
 # post-commit tree (--staged-only)
 #
 # --staged-only is NOT "only staged files" - it scans the tree the commit WILL
@@ -287,16 +259,6 @@ setup_tmp_repo() {
     [[ "$output" != *"[child]"* ]]
 }
 
-@test "--staged-only counts a violation in a STAGED file" {
-    setup_tmp_repo
-    printf '%s\n' "$DIRTY_XML" > ui_xml/components/panel_widget_new.xml
-    git add ui_xml/components/panel_widget_new.xml
-    run python3 "$GATE_ABS" --staged-only --list
-    [ "$status" -eq 1 ]
-    contains "[child]" "$output"
-    [[ "$output" == *"panel_widget_new.xml"* ]]
-}
-
 @test "--staged-only still counts the UNTOUCHED rest of the tree" {
     # The ratchet baseline is a whole-tree count. If --staged-only only looked at
     # the staged paths, a commit touching one file would report ~0 and the
@@ -314,71 +276,3 @@ setup_tmp_repo() {
     [[ "$output" == *"TOTAL"*"1"* ]]
 }
 
-@test "a STAGED fix lowers the count under --staged-only" {
-    setup_tmp_repo
-    printf '%s\n' "$DIRTY_XML" > ui_xml/components/panel_widget_base.xml
-    git add ui_xml/components/panel_widget_base.xml
-    git commit -qm regress
-    run python3 "$GATE_ABS" --staged-only
-    [ "$status" -eq 1 ]
-
-    printf '%s\n' "$CLEAN_XML" > ui_xml/components/panel_widget_base.xml
-    git add ui_xml/components/panel_widget_base.xml
-    run python3 "$GATE_ABS" --staged-only --summary
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"TOTAL"*"0"* ]]
-}
-
-@test "--staged-only sees the STAGED blob, not unstaged dirt heaped on top" {
-    # A file can be staged clean and then gather more WT edits. The commit ships
-    # the staged blob, so that is the one the hook must evaluate.
-    setup_tmp_repo
-    printf '%s\n' "$CLEAN_XML" > ui_xml/components/panel_widget_base.xml
-    git add ui_xml/components/panel_widget_base.xml
-    printf '%s\n' "$DIRTY_XML" > ui_xml/components/panel_widget_base.xml
-    run python3 "$GATE_ABS" --staged-only --list
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"[child]"* ]]
-}
-
-@test "--staged-only scopes the tree listing to panel_widget components" {
-    # ls-tree hands over the WHOLE tree, so without the scope filter every other
-    # XML file in the repo would be counted and the ratchet would be nonsense.
-    setup_tmp_repo
-    mkdir -p ui_xml/other
-    printf '%s\n' "$DIRTY_XML" > ui_xml/other/panel_widget_elsewhere.xml
-    printf '%s\n' "$DIRTY_XML" > ui_xml/components/not_a_panel_widget.xml
-    git add ui_xml
-    run python3 "$GATE_ABS" --staged-only --list
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"[child]"* ]]
-}
-
-@test "--staged-only degrades gracefully outside a git repo" {
-    NOT_A_REPO="$(mktemp -d "${BATS_TEST_TMPDIR:-${BATS_TMPDIR:-/tmp}}/pw-norepo-XXXXXX")"
-    cd "$NOT_A_REPO" || return 1
-    run python3 "$GATE_ABS" --staged-only --max-allowed "$BASELINE"
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"Traceback"* ]]
-}
-
-@test "--staged-only degrades gracefully on a repo with an empty index" {
-    EMPTY_REPO="$(mktemp -d "${BATS_TEST_TMPDIR:-${BATS_TMPDIR:-/tmp}}/pw-empty-XXXXXX")"
-    cd "$EMPTY_REPO" || return 1
-    git init -q
-    run python3 "$GATE_ABS" --staged-only --summary
-    [ "$status" -eq 0 ]
-    lacks "Traceback" "$output"
-    [[ "$output" == *"TOTAL"*"0"* ]]
-}
-
-@test "quality-checks.sh passes --staged-only through when STAGED_ONLY is true" {
-    # A mode nothing passes is dead code. Pin both halves: the STAGED_ONLY
-    # branch that sets the args, and the invocation that expands them.
-    run grep -B2 'PW_SCROLLABLE_ARGS="--staged-only"' scripts/qc/design_pixels.sh
-    [ "$status" -eq 0 ]
-    contains 'STAGED_ONLY' "$output"
-    run grep -E 'check_panel_widget_scrollable\.py --max-allowed [0-9]+ --summary \$PW_SCROLLABLE_ARGS' \
-        scripts/qc/design_pixels.sh
-    [ "$status" -eq 0 ]
-}

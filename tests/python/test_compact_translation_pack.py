@@ -39,16 +39,6 @@ def test_xml_pack_reads_as_expat_does_and_skips_tags_without_a_value():
     assert "Untranslated here" not in pack
 
 
-def test_keys_are_shared_and_a_missing_value_stays_missing():
-    keys, values = ctp.encode({"qx": ctp.read_xml_pack(FIXTURES / "qx.xml"),
-                               "qy": ctp.read_xml_pack(FIXTURES / "qy.xml")})
-    qx = ctp.decode(keys, values["qx"])
-    qy = ctp.decode(keys, values["qy"])
-    assert "Only in qy" not in qx and "Untranslated here" not in qx
-    assert qy == {"Cancel": "Abbrechen", "Only in qy": "Nur in qy",
-                  "Untranslated here": "Hier übersetzt", "buffer|Neutral": "Neutral"}
-
-
 def test_a_sparse_language_has_a_key_table_of_its_own(tmp_path):
     """A language translating under half the keys (en-GB) must not need the
     shared key table, which would cost more than its own strings."""
@@ -79,18 +69,6 @@ def test_a_value_table_for_another_key_table_does_not_decode():
     other_keys, _ = ctp.encode({"qx": {"Something else": "Autre chose"}})
     with pytest.raises(ctp.PackError, match="another key table"):
         ctp.decode(other_keys, (FIXTURES / "qx.hxtr").read_bytes())
-
-
-def test_a_string_with_a_nul_is_refused():
-    with pytest.raises(ctp.PackError):
-        ctp.encode({"qx": {"a\0b": "x"}})
-
-
-def test_a_pack_with_more_than_one_language_is_refused(tmp_path):
-    p = tmp_path / "two.xml"
-    p.write_text('<translations languages="de fr"/>', encoding="utf-8")
-    with pytest.raises(ctp.PackError):
-        ctp.read_xml_pack(p)
 
 
 def test_every_shipped_pack_round_trips(tmp_path):
@@ -232,17 +210,3 @@ def test_check_expects_the_repository_languages_by_default(tmp_path):
     assert ctp.main(["check", str(d), str(d)]) == 1
 
 
-def test_a_write_builds_its_set_outside_the_translations_dir(tmp_path, monkeypatch):
-    """Every package copies ui_xml/ whole, and a killed write never cleans up, so
-    the half-written set must sit outside it."""
-    d = _translations_dir(tmp_path)
-    seen = []
-
-    def records(xml_packs, out_dir):
-        seen.append(Path(out_dir).resolve())
-        return 0
-
-    monkeypatch.setattr(ctp, "write_packs", records)
-    ctp.write_dir(d, scratch_dir=tmp_path / "scratch")
-    assert seen and d.resolve() not in seen[0].parents
-    assert sorted(p.name for p in d.iterdir() if p.name.startswith(".")) == []

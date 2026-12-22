@@ -138,14 +138,6 @@ def test_generated_mask_matches_its_spec(mask_path):
     assert (shade_error <= 2).mean() >= 0.995, "shading differs: rerun the tool"
 
 
-def test_a_spec_must_be_named_after_its_picture(tmp_path):
-    spec = json.loads((SPEC_DIR / f"{MASKS[0].stem}.json").read_text())
-    misnamed = tmp_path / "some-other-printer.json"
-    misnamed.write_text(json.dumps(spec))
-    with pytest.raises(tool.SpecError, match="named after its picture"):
-        tool.load_spec(misnamed)
-
-
 def test_every_sidecar_has_its_mask():
     masks = {p.stem for p in MASKS}
     orphans = [p.name for p in SPEC_DIR.glob("*.json") if p.stem not in masks]

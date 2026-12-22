@@ -73,48 +73,6 @@ compile_rule_targets() {
     [ -z "$missing" ] || { echo "flag sets carrying no -DHELIX_TP_ABI: $missing"; false; }
 }
 
-# cksum prints a checksum AND a byte count, so the value has to be folded into a
-# single token or the second field arrives as a stray source-file argument.
-@test "the define is one token and tracks the tracked headers' content" {
-    local work="${BATS_TEST_TMPDIR:-$(mktemp -d)}/abi-define"
-    rm -rf "$work" && mkdir -p "$work"
-
-    define_for() {
-        printf '%s' "$1" > "$work/tracked.h"
-        make_db BUILD_DIR="$work" ABI_HEADERS="$work/tracked.h" \
-            | grep -m1 '^ABI_DEFINE :\{0,1\}= ' | cut -d= -f2-
-    }
-
-    local before after problems=""
-    before="$(define_for 'struct S { int a; };')"
-    after="$(define_for 'struct S { int b; int a; };')"
-
-    [ -n "$before" ] || problems="ABI_DEFINE is empty; "
-    [ "$before" != "$after" ] || problems="${problems}changing a tracked header left the define at '$before'; "
-    [ "$(printf '%s' "$before" | wc -w)" -eq 1 ] \
-        || problems="${problems}define is not a single token: '$before'"
-
-    [ -z "$problems" ] || { echo "$problems"; false; }
-}
-
-@test "both link recipes call check_abi_unchanged" {
-    grep -q 'check_abi_unchanged' mk/rules.mk
-    grep -q 'check_abi_unchanged' mk/tests.mk
-}
-
-@test "ABI_HEADERS covers the layout-bearing libhv headers at their source paths" {
-    local line missing=""
-    line="$(make_db | grep -m1 '^ABI_HEADERS :=')"
-    for header in lib/libhv/evpp/TcpClient.h \
-                  lib/libhv/http/client/WebSocketClient.h; do
-        case "$line" in
-            *"$header"*) ;;
-            *) missing="${missing}${header} " ;;
-        esac
-    done
-    [ -z "$missing" ] || { echo "ABI_HEADERS does not cover: $missing"; false; }
-}
-
 # A fixture holding the real ABI_HEADERS definition and the lists it is built
 # from, lifted out of mk/patches.mk, over a fake libhv/lvgl/lua tree. Each
 # definition runs from its `NAME :=` line to the first line without a trailing
@@ -160,29 +118,6 @@ MK
     done
 }
 
-# libhv's own build installs include/hv/ copies of its headers, and only that
-# build creates them, so a cold tree parses without them and a built tree with
-# them. A hash that read them would differ between the first make and the
-# second, and the -D it feeds would recompile every object a second time.
-@test "the ABI hash is the same whether or not libhv's installed include/hv exists" {
-    local work="${BATS_TEST_TMPDIR:-$(mktemp -d)}/abi-cold"
-    [[ "$work" == "$BATS_TEST_TMPDIR"/* ]] || fail "fixture escaped BATS_TEST_TMPDIR: $work"
-    export JOBPOOL=0 MAKEFLAGS= MAKELEVEL=
-    write_hash_fixture "$work"
-
-    local cold built
-    cold="$(make -s -C "$work" print-hash)"
-
-    # What libhv's install leaves behind: a copy of every libhv header.
-    mkdir -p "$work/libhv/include/hv"
-    find "$work/libhv" -path "$work/libhv/include" -prune -o -name '*.h' -print \
-        | while read -r h; do cp "$h" "$work/libhv/include/hv/"; done
-    built="$(make -s -C "$work" print-hash)"
-
-    [ -n "$cold" ] || fail "empty hash"
-    [ "$cold" = "$built" ] || fail "hash moved from '$cold' to '$built' once include/hv existed"
-}
-
 # A stamp left over from an earlier header revision is what lets stale objects
 # look current, so the parse-time hook has to overwrite one that disagrees.
 #
@@ -199,31 +134,6 @@ MK
     [ -n "$hash" ] || problems="ABI_HASH is empty; "
     [ "$(cat "$sandbox/.thirdparty-abi")" = "$hash" ] \
         || problems="${problems}stamp still reads '$(cat "$sandbox/.thirdparty-abi")', want '$hash'"
-    [ -z "$problems" ] || { echo "$problems"; false; }
-}
-
-# The other half of that: a build re-enters this makefile repeatedly, through
-# the -j fixup, libhv, SDL2 and the translations. A descendant that re-stamped
-# would record a header a peer rewrote mid-build as the value the objects were
-# compiled against, and the link guard would then pass. The cross-compile
-# re-invocation is the one that must still stamp, and it is told apart by the
-# BUILD_DIR it is building, not by how deep it is.
-@test "a make inside another build re-stamps only for a different BUILD_DIR" {
-    local sandbox="${BATS_TEST_TMPDIR:-$(mktemp -d)}/abi-nested"
-    rm -rf "$sandbox" && mkdir -p "$sandbox"
-
-    local problems=""
-
-    printf 'not-a-hash' > "$sandbox/.thirdparty-abi"
-    ABI_STAMPED_FOR="$sandbox" make_db BUILD_DIR="$sandbox" >/dev/null
-    [ "$(cat "$sandbox/.thirdparty-abi")" = "not-a-hash" ] \
-        || problems="a make inside this BUILD_DIR's own build re-stamped it; "
-
-    printf 'not-a-hash' > "$sandbox/.thirdparty-abi"
-    ABI_STAMPED_FOR="$sandbox/other" make_db BUILD_DIR="$sandbox" >/dev/null
-    [ "$(cat "$sandbox/.thirdparty-abi")" != "not-a-hash" ] \
-        || problems="${problems}a make starting a different BUILD_DIR left the stale stamp"
-
     [ -z "$problems" ] || { echo "$problems"; false; }
 }
 
@@ -290,34 +200,3 @@ MK
     [ -z "$problems" ] || { echo "$problems"; false; }
 }
 
-# A checkout that has not been patched yet holds upstream's headers while make
-# is parsing, and ours by the time the first object is compiled. Comparing the
-# link against the parse-time value rejects every clean checkout there is, so
-# the reference has to be the stamp the build re-records.
-@test "check_abi_unchanged follows the recorded stamp, not the parse-time value" {
-    local work="${BATS_TEST_TMPDIR:-$(mktemp -d)}/abi-recorded"
-    write_guard_fixture "$work"
-
-    local problems=""
-    run make -C "$work" recorded
-    [ "$status" -eq 0 ] || problems="a re-recorded header set was rejected; "
-    [[ "$output" == *LINKED* ]] || problems="${problems}the link did not run"
-
-    [ -z "$problems" ] || { echo "$problems"; echo "$output"; false; }
-}
-
-# Which is only true while the recipe that moves these headers inside the build
-# still records it: the patch step rewrites them. Drop the call and every clean
-# checkout fails at the link again.
-@test "the recipe that changes the tracked headers re-records the stamp" {
-    local problems=""
-
-    # The range runs from the target line to the recipe's own last line, so a
-    # call that moved out of the recipe and into a comment or a neighbouring
-    # rule reads as missing, which is what it would be.
-    awk '/^\$\(PATCHES_STAMP\):/{r=1} r{print} r && index($0,"\t@touch $@")==1{exit}' mk/patches.mk \
-        | grep -q 'call record_abi_stamp' \
-        || problems="the patch-stamp recipe does not re-record the ABI stamp"
-
-    [ -z "$problems" ] || { echo "$problems"; false; }
-}

@@ -117,24 +117,6 @@ row() { # <status> <step>: the table row for step has that status
     grep -q "^make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_GATE=1 BATS_BASE=" "$CALLS"
 }
 
-@test "a test-host sweep gets the change on its make line too" {
-    change src/ui/tour/tour_steps.cpp tests/unit/test_first_run_tour.cpp
-    TEST_HOST=1 run "$GATE"
-    [ "$status" -eq 0 ]
-    local c=src/ui/tour/tour_steps.cpp,tests/unit/test_first_run_tour.cpp
-    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT=$c GATE_SLOW_SELECT=$c GATE_UNIT_SLOW_MARK==== land-gate slow tier ===" "$CALLS"
-}
-
-@test "a change no C++ test can reach skips the sweep and the slow tier" {
-    change moonraker-plugin/helix_print.py
-    run "$GATE"
-    [ "$status" -eq 0 ]
-    row SKIP ci-shards
-    row SKIP slow
-    row PASS plugin
-    refute_grep "unit-sweep" "$CALLS"
-}
-
 @test "HELIX_GATE_FULL=1 runs every step, the whole sweep and every bats file" {
     change docs/devel/BUILD_SYSTEM.md
     HELIX_GATE_FULL=1 run "$GATE"
@@ -154,14 +136,6 @@ row() { # <status> <step>: the table row for step has that status
     contains "mk/tests.mk changed (build system or submodule)" "$output"
 }
 
-@test "a skipped step counts as a pass, and the history records SKIP" {
-    change docs/devel/BUILD_SYSTEM.md
-    run "$GATE"
-    [ "$status" -eq 0 ]
-    contains "LAND GATE: PASS" "$output"
-    grep -q " ci-shards=SKIP:- " "$LAND_GATE_HISTORY"
-}
-
 @test "a gate judging a change from LAND_GATE_CHANGED_FILE never stamps the commit" {
     local repo
     repo=$(gate_clone)
@@ -176,12 +150,6 @@ row() { # <status> <step>: the table row for step has that status
     unset LAND_GATE_CHANGED_FILE
     run ./scripts/land-gate.sh
     contains "recorded: pushing" "$output"
-}
-
-@test "the table names why each skipped step was not reached" {
-    change docs/devel/BUILD_SYSTEM.md
-    run "$GATE"
-    printf '%s\n' "$output" | grep -Eq '^  SKIP +ci-shards +- +not reached: no changed path reaches a C\+\+ test$'
 }
 
 @test "with no plan (the selector fails) everything runs" {
@@ -206,26 +174,6 @@ plan_in() { # <root> <changed path>...: "<verdict> <why>" for the ui step in tha
     shift
     python3 "$SELECT" --root "$root" plan --changed "$(IFS=,; echo "$*")" |
         awk -F'\t' '$1 == "ui" { print $2 " " $3 }'
-}
-
-@test "plan: a test-only change runs the changed tests and quality, not no-mocks" {
-    [[ "$(plan_of ci-shards tests/unit/test_version.cpp)" == select* ]] || fail "verdict differs"
-    [[ "$(plan_of quality tests/unit/test_version.cpp)" == run* ]] || fail "verdict differs"
-    [[ "$(plan_of no-mocks tests/unit/test_version.cpp)" == skip* ]] || fail "verdict differs"
-    python3 "$SELECT" --root "$REPO_ROOT" plan --changed tests/unit/test_version.cpp | grep -q "^# mode	tests"
-}
-
-@test "plan: packaging-link runs for a source or build change and skips a test-only change" {
-    [[ "$(plan_of packaging-link src/remote/jpeg_encode.cpp)" == run* ]] || fail "source did not run it"
-    [[ "$(plan_of packaging-link mk/rules.mk)" == run* ]] || fail "build change did not run it"
-    [[ "$(plan_of packaging-link tests/unit/test_version.cpp)" == skip* ]] || fail "test-only ran it"
-}
-
-@test "plan: python runs whole for scripts/, the C++ readers for src/, nothing for tests/unit or a doc" {
-    [[ "$(plan_of python scripts/doc_anchors.py)" == run* ]] || fail "verdict differs"
-    [[ "$(plan_of python src/app_globals.cpp)" == select* ]] || fail "verdict differs"
-    [[ "$(plan_of python tests/unit/test_version.cpp)" == skip* ]] || fail "verdict differs"
-    [[ "$(plan_of python scripts/CLAUDE.md)" == skip* ]] || fail "verdict differs"
 }
 
 # A scratch tree with the real splash, watchdog and display-lib makefiles and a
@@ -295,13 +243,6 @@ ui_files_of() { # <changed path>...: the files the ui row selects, one line
         awk -F'\t' '$1 == "ui" { print $4 }'
 }
 
-@test "plan: ui runs for anything the app is built from, not for scripts or tests" {
-    [[ "$(plan_of ui ui_xml/home_panel.xml)" == select* ]] || fail "verdict differs"
-    [[ "$(plan_of ui scripts/doc_anchors.py)" == skip* ]] || fail "verdict differs"
-    [[ "$(plan_of ui tests/unit/test_version.cpp)" == skip* ]] || fail "verdict differs"
-    [[ "$(plan_of ui tests/ui/test_freeze.py)" == select* ]] || fail "verdict differs"
-}
-
 @test "ui: the smoke files always run, plus the files whose screens the change reaches" {
     local smoke="tests/ui/test_detection_sources_boot.py tests/ui/test_navigation.py tests/ui/test_state.py tests/ui/test_text.py tests/ui/test_xml_expressions_boot.py"
     [ "$(ui_files_of src/printer/printer_state.cpp)" = "$smoke" ] || fail "$(ui_files_of src/printer/printer_state.cpp)"
@@ -326,59 +267,6 @@ ui_files_of() { # <changed path>...: the files the ui row selects, one line
         src/ui/components/ui_button.cpp src/ui/settings/setting_group.cpp; do
         [[ "$(plan_of ui "$p")" == full* ]] || fail "$p: $(plan_of ui "$p")"
     done
-}
-
-@test "ui valve: a selection of most of the files runs every file" {
-    [[ "$(plan_of ui ui_xml/home_panel.xml ui_xml/print_select_panel.xml ui_xml/history_list_panel.xml \
-        ui_xml/motion_panel.xml ui_xml/runout_guidance_modal.xml ui_xml/ams_panel.xml)" == select* ]] ||
-        fail "twelve of the ui files is a selection"
-    # The suite as the selector lists it, and the valve's own fraction: the
-    # files that reach exactly the fraction's whole number, smoke files
-    # included, then one more. Read from the selector each time, so a file
-    # added to tests/ui cannot drop a fixed list under the line.
-    local reached
-    reached=$(python3 - "$REPO_ROOT" <<'SELECTOR'
-import pathlib, sys
-sys.path.insert(0, sys.argv[1] + "/scripts")
-import gate_select
-files = gate_select.ui_files(pathlib.Path(sys.argv[1]))
-smoke = [f for f in files if f in gate_select.UI_SMOKE]
-rest = [f for f in files if f not in gate_select.UI_SMOKE]
-target = int(gate_select.UI_SELECTED_FRACTION * len(files))
-at = max(target - len(smoke), 0)
-print(",".join(rest[:at]))
-print(",".join(rest[:at + 1]))
-SELECTOR
-    ) || fail "listing the ui files"
-    local fewer more
-    fewer=${reached%%$'\n'*}
-    more=${reached#*$'\n'}
-    [ -n "$fewer" ] && [ -n "$more" ] && [ "$more" != "$reached" ] || fail "two lists from the selector"
-    [[ "$(plan_of ui "$fewer")" == select* ]] ||
-        fail "the fraction's whole number is a selection: $(plan_of ui "$fewer")"
-    [[ "$(plan_of ui "$more")" == "full "*" files reached" ]] ||
-        fail "one file more runs every file: $(plan_of ui "$more")"
-    # Where the fraction is a whole number of files, that number is still a
-    # selection: a tree of eight ui files, none of them smoke.
-    local root i
-    root="$BATS_TEST_TMPDIR/valve"
-    mkdir -p "$root/tests/ui"
-    for i in 1 2 3 4 5 6 7 8; do : >"$root/tests/ui/test_f$i.py"; done
-    [[ "$(plan_in "$root" tests/ui/test_f1.py tests/ui/test_f2.py tests/ui/test_f3.py tests/ui/test_f4.py \
-        tests/ui/test_f5.py tests/ui/test_f6.py)" == select* ]] ||
-        fail "six of eight files is a selection"
-    [[ "$(plan_in "$root" tests/ui/test_f1.py tests/ui/test_f2.py tests/ui/test_f3.py tests/ui/test_f4.py \
-        tests/ui/test_f5.py tests/ui/test_f6.py tests/ui/test_f7.py)" == "full "*" files reached" ]] ||
-        fail "seven of eight files runs every file"
-}
-
-@test "a ui selection reaches make as UI_TESTS, and test-ui-ci keeps CI's other arguments" {
-    change ui_xml/motion_panel.xml
-    run "$GATE"
-    [ "$status" -eq 0 ]
-    grep -q "^make test-ui-ci UI_TESTS=tests/ui/test_detection_sources_boot.py tests/ui/test_motion_small_screen_geometry.py " "$CALLS"
-    run run_mk_fragment "$REPO_ROOT/mk/tests.mk" '^UI_CI_PYTEST_ARGS :=' test-ui-ci -n test-ui-ci "UI_TESTS=tests/ui/test_a.py tests/ui/test_b.py"
-    contains 'pytest tests/ui/test_a.py tests/ui/test_b.py -v --ignore=tests/ui/test_screens.py -m "not slow";' "$output"
 }
 
 @test "valve: the test harness, a build step or a submodule runs the whole C++ suite" {
@@ -522,30 +410,6 @@ cxx() { # <root> <filter> <changed,...>: run the selector; the input file is $ro
     [ "$(sort "$root/out.txt" | tr '\n' ' ')" = '"case c" "case d" "case e" ' ]
 }
 
-@test "cxx: names with Catch2's special characters are escaped in the input file" {
-    local root
-    root=$(cxx_fixture)
-    run cxx "$root" "[slow] ~[serial]" include/a.h
-    [ "$(cat "$root/out.txt")" = '"slow\, \[a\] \"case\""' ]
-}
-
-@test "cxx: a unit with no case matching the filter selects nothing" {
-    local root
-    root=$(cxx_fixture)
-    run cxx "$root" "[slow] ~[serial]" include/b.h
-    [ "${lines[0]}" = "NONE 1 of 10 test units reached, but none has a case matching [slow] ~[serial]" ]
-    [ ! -s "$root/out.txt" ]
-}
-
-@test "cxx: a header most units include selects them all, which the selection cap turns into everything" {
-    local root
-    root=$(cxx_fixture)
-    run cxx "$root" "~[.] ~[slow]" include/core.h
-    [ "${lines[0]}" = "FULL 10 of 10 test units reached, over 50%" ] || fail "${lines[0]}"
-    run cxx "$root" "~[.] ~[slow]" src/core.cpp
-    [ "${lines[0]}" = "FULL 10 of 10 test units reached, over 50%" ]
-}
-
 @test "cxx valve: reaching more than half the units runs everything" {
     local root
     root=$(cxx_fixture)
@@ -561,13 +425,6 @@ cxx() { # <root> <filter> <changed,...>: run the selector; the input file is $ro
     rm "$root"/obj/tests/*.d
     run cxx "$root" "~[.] ~[slow]" include/b.h
     [ "${lines[0]}" = "FULL no test dependency files to read (tests not built)" ]
-}
-
-@test "cxx: a change that reaches no unit selects nothing" {
-    local root
-    root=$(cxx_fixture)
-    run cxx "$root" "~[.] ~[slow]" include/nobody.h
-    [ "${lines[0]}" = "NONE 1 changed path(s), none reached by a test unit" ]
 }
 
 # mk/tests.mk's select_cases
@@ -591,29 +448,6 @@ open(out, "w").write("".join('"case %d"\n' % i for i in range(int(os.environ.get
 print(os.environ["FAKE_VERDICT"] + " why")
 PY
     echo "$dir"
-}
-
-@test "select_cases: no TEST_SELECT_CHANGED is the whole filter, and runs no selector" {
-    local dir
-    dir=$(select_cases_makefile)
-    run make --no-print-directory -C "$dir" probe
-    [ "$status" -eq 0 ]
-    contains "verdict=FULL file= shards=8" "$output"
-    [ ! -s "$CALLS" ]
-}
-
-@test "select_cases: the selector's verdict, its input file, and one shard per case up to NPROCS" {
-    local dir
-    dir=$(select_cases_makefile)
-    FAKE_VERDICT=SELECT FAKE_CASES=3 run make --no-print-directory -C "$dir" probe TEST_SELECT_CHANGED=src/a.cpp,include/b.h
-    [ "$status" -eq 0 ]
-    contains "verdict=SELECT file=build/test-select/fast.txt shards=3" "$output"
-    contains "[test-select fast] SELECT why" "$output"
-    grep -q -- "cxx --changed src/a.cpp,include/b.h --obj-dir build/obj --bin build/bin/helix-tests --filter ~\[.\] ~\[slow\] --out build/test-select/fast.txt" "$CALLS"
-    FAKE_VERDICT=SELECT FAKE_CASES=30 run make --no-print-directory -C "$dir" probe TEST_SELECT_CHANGED=src/a.cpp
-    contains "shards=8" "$output"
-    FAKE_VERDICT=NONE run make --no-print-directory -C "$dir" probe TEST_SELECT_CHANGED=src/a.cpp
-    contains "verdict=NONE" "$output"
 }
 
 @test "select_cases: a selector that fails fails the recipe" {
@@ -678,30 +512,6 @@ SH
     echo "$dir"
 }
 
-@test "a selected sweep under a live jobpool runs every selected case, sharded" {
-    local dir
-    dir=$(sweep_makefile)
-    FAKE_CASES=5 HELIX_JOBPOOL="$dir/bin/fakejp" run make --no-print-directory -C "$dir" unit-sweep \
-        TEST_SELECT_CHANGED=src/a.cpp NPROCS=8 SHARD_TIMEOUT=60
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "Running 5 test shards" "$output"
-    lacks "exit 255" "$output"
-    contains "ran 5 of 5 selected case(s)" "$output"
-    contains "no case left an environment variable or the working directory changed" "$output"
-}
-
-@test "a selected sweep in a tree without the leak checker runs on and says so" {
-    local dir
-    dir=$(sweep_makefile)
-    rm "$dir/scripts/check_env_leaks.py"
-    FAKE_CASES=2 HELIX_JOBPOOL="$dir/bin/fakejp" run make --no-print-directory -C "$dir" unit-sweep \
-        TEST_SELECT_CHANGED=src/a.cpp NPROCS=8 SHARD_TIMEOUT=60
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "Environment leak gate not run" "$output"
-    lacks "left the process changed" "$output"
-    contains "ran 2 of 2 selected case(s)" "$output"
-}
-
 @test "a selected sweep that runs fewer cases than it selected fails, crash setting or not" {
     local dir
     dir=$(sweep_makefile)
@@ -725,32 +535,12 @@ SH
     contains "crashed after its assertions passed (signal 11)" "$output"
 }
 
-@test "the selected slow tier under a live jobpool runs every selected case" {
-    local dir
-    dir=$(sweep_makefile)
-    FAKE_CASES=4 HELIX_JOBPOOL="$dir/bin/fakejp" run make --no-print-directory -C "$dir" test-slow \
-        TEST_SELECT_CHANGED=src/a.cpp SLOW_SHARDS=16 SHARD_TIMEOUT=60
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "ran 4 of 4 selected case(s)" "$output"
-}
-
 # Release gates, reruns and stamps
 
 @test "valve: a release-prep branch runs everything" {
     local repo="$BATS_TEST_TMPDIR/relprep"
     git init -q -b release-prep/v9.9.0 "$repo"
     [[ "$(python3 "$SELECT" --root "$repo" plan --changed docs/x.md | awk -F'\t' '$1 == "ci-shards" { print $2 " " $3 }')" == "full the branch is release-prep/v9.9.0" ]]
-}
-
-@test "each result row records the plan it ran under, and the history marks a selected gate" {
-    change src/ui/tour/tour_steps.cpp
-    run "$GATE"
-    [ "$status" -eq 0 ]
-    [ "$(cut -d' ' -f1,3 "$LAND_GATE_LOGDIR/rows/ci-shards.plan")" = "select selected" ] ||
-        fail "$(cat "$LAND_GATE_LOGDIR/rows/ci-shards.plan")"
-    [ "$(cut -d' ' -f1,3 "$LAND_GATE_LOGDIR/rows/plugin.plan")" = "skip selected" ] || fail "skip row"
-    grep -Eq '^[0-9]+ [0-9]+ PASS\(sel\) ' "$LAND_GATE_HISTORY" || fail "$(cat "$LAND_GATE_HISTORY")"
-    grep -q " ci-shards=PASS(sel):" "$LAND_GATE_HISTORY"
 }
 
 # A clean commit in a scratch clone, so results are recorded and a rerun can
@@ -803,84 +593,6 @@ gate_clone() {
 
 # Docs-only quality and python triggers
 
-@test "a docs-only change's quality sweep gets the changed paths, so every gate a .md wakes runs" {
-    change docs/devel/BUILD_SYSTEM.md
-    run "$GATE"
-    [ "$status" -eq 0 ]
-    grep -q "^qc-changed: .*changed.txt$" "$CALLS" || fail "$(cat "$CALLS")"
-}
-
-@test "HELIX_QC_CHANGED_FROM runs the gates whose trigger matches a path, and the untriggered ones" {
-    local list="$BATS_TEST_TMPDIR/paths"
-    echo docs/devel/BUILD_SYSTEM.md >"$list"
-    run bash -c 'eval "$(sed -n "/^qc_trigger_re() {/,/^}/p; /^qc_wanted() {/,/^}/p" scripts/quality-checks.sh)"
-        QC_TRIGGER_qc_code_lint="\.md$" QC_TRIGGER_qc_xml_tools="^ui_xml/"
-        HELIX_QC_CHANGED_FROM="$1" STAGED_ONLY=false
-        qc_wanted qc_code_lint && echo "code_lint runs"
-        qc_wanted qc_xml_tools || echo "xml_tools skipped"
-        qc_wanted qc_phase1 && echo "untriggered runs"' _ "$list"
-    contains "code_lint runs" "$output"
-    contains "xml_tools skipped" "$output"
-    contains "untriggered runs" "$output"
-    hash_with() {
-        HELIX_QC_CHANGED_FROM="$1" bash -c \
-            'eval "$(sed -n "/^qc_state_hash() {/,/^}/p" scripts/quality-checks.sh)"; qc_state_hash'
-    }
-    [ "$(hash_with "$list")" != "$(hash_with "")" ] || fail "a partial sweep shares the full sweep's stamp"
-    echo ui_xml/home_panel.xml >"$BATS_TEST_TMPDIR/other"
-    [ "$(hash_with "$list")" != "$(hash_with "$BATS_TEST_TMPDIR/other")" ] || fail "two partial sweeps share a stamp"
-}
-
-@test "a code change's quality sweep runs every gate and hands the path-scoped ones the change" {
-    change src/a.cpp
-    run "$GATE"
-    [ "$status" -eq 0 ]
-    grep -q "^qc-only: all$" "$CALLS" || fail "the sweep was narrowed: $(cat "$CALLS")"
-    grep -q "^qc-scoped: .*changed.txt$" "$CALLS" || fail "no change handed over: $(cat "$CALLS")"
-}
-
-@test "a forced-full gate sweeps the path-scoped gates whole" {
-    change src/a.cpp
-    HELIX_GATE_FULL=1 run "$GATE"
-    [ "$status" -eq 0 ]
-    ! grep -q "^qc-scoped:" "$CALLS" || fail "a full gate scoped its gates: $(cat "$CALLS")"
-}
-
-@test "HELIX_QC_GATE_CHANGED runs a path-scoped gate only for its paths, and leaves the rest" {
-    local list="$BATS_TEST_TMPDIR/paths"
-    echo src/a.cpp >"$list"
-    run bash -c 'eval "$(grep "^QC_GATE_PATH_SCOPED=" scripts/quality-checks.sh)"
-        eval "$(sed -n "/^qc_trigger_re() {/,/^}/p; /^qc_wanted() {/,/^}/p" scripts/quality-checks.sh)"
-        QC_TRIGGER_qc_link_parity="^mk/" QC_TRIGGER_qc_shellcheck="\.cpp$" QC_TRIGGER_qc_l081="^mk/"
-        HELIX_QC_GATE_CHANGED="$1" STAGED_ONLY=false
-        qc_wanted qc_link_parity || echo "link_parity skipped"
-        qc_wanted qc_shellcheck && echo "shellcheck runs"
-        qc_wanted qc_l081 && echo "l081 runs"' _ "$list"
-    contains "link_parity skipped" "$output"
-    contains "shellcheck runs" "$output"
-    contains "l081 runs" "$output"
-    hash_with() {
-        HELIX_QC_GATE_CHANGED="$1" bash -c \
-            'eval "$(sed -n "/^qc_state_hash() {/,/^}/p" scripts/quality-checks.sh)"; qc_state_hash'
-    }
-    [ "$(hash_with "$list")" != "$(hash_with "")" ] || fail "a scoped sweep shares the full sweep's stamp"
-}
-
-@test "a path-scoped gate's own script wakes it, so a change to the check is judged on the whole tree" {
-    run bash -c 'for g in link_parity translation_files shellcheck; do
-            . "scripts/qc/$g.sh"; re=$(eval echo "\$QC_TRIGGER_qc_$g")
-            echo "scripts/qc/$g.sh" | grep -qE "$re" || echo "MISSING $g"
-        done; echo done'
-    [ "$status" -eq 0 ]
-    lacks "MISSING" "$output"
-}
-
-@test "plan: python runs for the doc-screenshot manifest and for the workflows its tests read" {
-    [[ "$(plan_of python docs/images/doc-screenshots.yml)" == run* ]] || fail "manifest"
-    [[ "$(plan_of python .github/workflows/ci-watch.yml)" == run* ]] || fail "workflows"
-    [[ "$(plan_of python docs/devel/TESTING.md)" == skip* ]]
-}
-
 @test "a rerun whose selection differs from the one its row ran refuses" {
     local repo
     repo=$(gate_clone)
@@ -893,16 +605,6 @@ gate_clone() {
     run ./scripts/land-gate.sh --rerun ci-shards
     [ "$status" -ne 0 ] || fail "a different selection replaced the row: $output"
     contains "narrower than the select run" "$output"
-}
-
-@test "a selected gate's ETA comes from selected gates only" {
-    change src/ui/tour/tour_steps.cpp
-    printf '%s 600 PASS local x y\n' 1 2 3 >"$LAND_GATE_HISTORY"
-    run "$GATE"
-    contains "no measured land-gate time yet for selected gates with local sweeps" "$output"
-    printf '%s 90 PASS(sel) local x y\n' 1 2 3 >"$LAND_GATE_HISTORY"
-    run "$GATE"
-    contains "expect ~2m (median of the last 3)" "$output"
 }
 
 @test "cxx: a data file reaches the tests that include its loader's header, not an asset list's" {

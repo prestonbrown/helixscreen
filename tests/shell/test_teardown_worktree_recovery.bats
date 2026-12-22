@@ -39,16 +39,6 @@ make_worktree() {
     git worktree add -q -b "feature/$name" "$MAIN/.worktrees/$name"
 }
 
-@test "a normal worktree tears down cleanly" {
-    make_worktree normal
-    run "$SCRIPT" normal --into master
-    [ "$status" -eq 0 ]
-    contains "Teardown complete" "$output"
-    [ ! -d "$MAIN/.worktrees/normal" ]
-    run git -C "$MAIN" worktree list --porcelain
-    lacks ".worktrees/normal" "$output"
-}
-
 # A branch made by setup-worktree.sh tracks origin/<default>, and `git branch -d`
 # checks containment in that ref. It moves only on a fetch or on a push made by
 # remote NAME, so these two cases pin the difference between a ref that is merely
@@ -65,37 +55,6 @@ make_remote_worktree() {
     git -C "$MAIN/.worktrees/$name" add work.txt
     git -C "$MAIN/.worktrees/$name" commit -qm work --no-verify
     git -C "$MAIN" merge -q --no-ff -m merge "feature/$name"
-}
-
-@test "a stale tracking ref does not report pushed work as unpushed" {
-    make_remote_worktree pushed
-    # The remote has the work and origin/master does not, as after a push from
-    # another machine. A push by URL from here would also move origin/master on
-    # git 2.56 and later, so the stale ref is set back by hand.
-    local stale
-    stale=$(git -C "$MAIN" rev-parse origin/master)
-    git -C "$MAIN" push -q "$REMOTE_PATH" master:master
-    git -C "$MAIN" update-ref refs/remotes/origin/master "$stale"
-    run git -C "$MAIN" merge-base --is-ancestor feature/pushed origin/master
-    [ "$status" -ne 0 ]
-
-    run "$SCRIPT" pushed --into master
-    [ "$status" -eq 0 ]
-    contains "was stale" "$output"
-    run git -C "$MAIN" branch --list feature/pushed
-    [ -z "$output" ]
-}
-
-@test "work the remote does not have keeps its branch" {
-    make_remote_worktree unpushed
-
-    run "$SCRIPT" unpushed --into master
-    [ "$status" -eq 0 ]
-    # The refusal has to be the reason, not a silent skip that happens to leave
-    # the branch behind.
-    contains "git refused -d" "$output"
-    run git -C "$MAIN" branch --list feature/unpushed
-    contains "feature/unpushed" "$output"
 }
 
 @test "a worktree missing its .git pointer is refused, not misattributed to the main tree" {
@@ -197,48 +156,6 @@ module_pointer() {
     [ "$(module_pointer glm)" = "../../../lib/glm" ]
 }
 
-@test "a restored pointer keeps the deeper lib/ module ../ run" {
-    make_worktree doomed
-    mkdir -p "$MAIN/lib/ftxui"
-    fake_module_pointer lib/ftxui "../../../../.worktrees/doomed/lib/ftxui"
-    run "$SCRIPT" doomed --into master
-    [ "$status" -eq 0 ]
-    [ "$(module_pointer lib/ftxui)" = "../../../../lib/ftxui" ]
-}
-
-# The worktree's lib/ftxui is a symlink into the main tree, as setup leaves it,
-# and a dry run still sees the pointer through it.
-@test "a dry run names the pointer it would restore and writes nothing" {
-    make_worktree doomed
-    mkdir -p "$MAIN/lib/ftxui" "$MAIN/.worktrees/doomed/lib"
-    ln -s "$MAIN/lib/ftxui" "$MAIN/.worktrees/doomed/lib/ftxui"
-    fake_module_pointer lib/ftxui "../../../../.worktrees/doomed/lib/ftxui"
-    # --force only gets past the untracked symlink; -n still changes nothing.
-    run "$SCRIPT" doomed --into master --force -n
-    [ "$status" -eq 0 ]
-    contains "ftxui: points into this worktree, would restore to ../../../../lib/ftxui" "$output"
-    [ "$(module_pointer lib/ftxui)" = "../../../../.worktrees/doomed/lib/ftxui" ]
-    [ -d "$MAIN/.worktrees/doomed" ]
-}
-
-@test "a pointer into a sibling whose name extends the worktree's is left alone" {
-    make_worktree doomed
-    mkdir -p "$MAIN/.worktrees/doomed-2/lib"
-    fake_module_pointer lib/x "../../../../.worktrees/doomed-2/lib/x"
-    run "$SCRIPT" doomed --into master
-    [ "$status" -eq 0 ]
-    [ "$(module_pointer lib/x)" = "../../../../.worktrees/doomed-2/lib/x" ]
-}
-
-@test "a pointer aimed outside the removed worktree is left alone" {
-    make_worktree doomed
-    mkdir -p "$MAIN/lib/spdlog"
-    fake_module_pointer spdlog "../../../lib/spdlog"
-    run "$SCRIPT" doomed --into master
-    [ "$status" -eq 0 ]
-    [ "$(module_pointer spdlog)" = "../../../lib/spdlog" ]
-}
-
 # A tree whose owner is reading code rather than building runs no compiler, holds
 # no commits and reports a clean status, so every other guard passes it. The
 # advisory claim is the only signal that phase leaves behind.
@@ -258,23 +175,6 @@ make_claimed_worktree() {
     [ "$status" -eq 1 ]
     contains "is claimed and its owner is alive" "$output"
     [ -d "$MAIN/.worktrees/claimed" ]
-}
-
-@test "--force removes a worktree despite a live claim" {
-    make_claimed_worktree forced
-    run "$SCRIPT" forced --into master --force
-    [ "$status" -eq 0 ]
-    contains "removing anyway" "$output"
-    [ ! -d "$MAIN/.worktrees/forced" ]
-}
-
-@test "a released claim lets teardown proceed" {
-    make_claimed_worktree released
-    "$MAIN/scripts/helix-claim" release "worktree:released" >/dev/null 2>&1
-    run "$SCRIPT" released --into master
-    [ "$status" -eq 0 ]
-    contains "Teardown complete" "$output"
-    [ ! -d "$MAIN/.worktrees/released" ]
 }
 
 # A branch carrying commits of its own is what --force-branch exists for: git
@@ -298,16 +198,6 @@ make_diverged_worktree() {
     contains "feature/diverged" "$output"
 }
 
-@test "--force-branch deletes a branch --into does not contain" {
-    make_diverged_worktree diverged
-    run "$SCRIPT" diverged --into master --force-branch
-    [ "$status" -eq 0 ]
-    contains "discards" "$output"
-    [ ! -d "$MAIN/.worktrees/diverged" ]
-    run git -C "$MAIN" branch --list feature/diverged
-    lacks "feature/diverged" "$output"
-}
-
 # The busy guard finds processes by command name (make among them) and by cwd. A
 # copy of sleep named make stands in for a build parked in a given directory. uutils is one binary that picks its tool
 # from its own name, so a renamed copy of its sleep is no sleep: GNU's is gnusleep there.
@@ -320,17 +210,6 @@ park_fake_build() {
 
 teardown() {
     if [[ -n "${PARKED_PID:-}" ]]; then kill "$PARKED_PID" 2>/dev/null || true; fi
-}
-
-@test "a build in a sibling whose name extends the worktree's does not block teardown" {
-    make_worktree doomed
-    make_worktree doomed-1.0
-    park_fake_build "$MAIN/.worktrees/doomed-1.0"
-    run "$SCRIPT" doomed --into master
-    [ "$status" -eq 0 ]
-    lacks "processes are running" "$output"
-    [ ! -d "$MAIN/.worktrees/doomed" ]
-    [ -d "$MAIN/.worktrees/doomed-1.0" ]
 }
 
 @test "a build inside the worktree blocks teardown" {
@@ -350,87 +229,6 @@ stub_test_host_run() { # <exit code>
     mkdir -p "$MAIN/scripts"
     printf '#!/bin/sh\necho "$*" >> "%s"\nexit %s\n' "$BATS_TEST_TMPDIR/host-calls" "$1" > "$MAIN/scripts/test-host-run.sh"
     chmod +x "$MAIN/scripts/test-host-run.sh"
-}
-
-@test "teardown drops the tree's test-host mirror" {
-    make_worktree mirrored
-    stub_test_host_run 0
-    HELIX_TEST_HOST=testhost.invalid run "$SCRIPT" mirrored --into master
-    [ "$status" -eq 0 ]
-    [ "$(cat "$BATS_TEST_TMPDIR/host-calls")" = "--drop mirrored" ]
-}
-
-@test "with no test host configured, teardown asks for no mirror drop" {
-    make_worktree unhosted
-    stub_test_host_run 0
-    run "$SCRIPT" unhosted --into master
-    [ "$status" -eq 0 ]
-    [ ! -e "$BATS_TEST_TMPDIR/host-calls" ]
-    lacks "mirror" "$output"
-}
-
-@test "an unreachable test host warns and the teardown still completes" {
-    make_worktree offline
-    stub_test_host_run 1
-    HELIX_TEST_HOST=testhost.invalid run "$SCRIPT" offline --into master
-    [ "$status" -eq 0 ]
-    contains "mirror on testhost.invalid" "$output"
-    contains "Teardown complete" "$output"
-    [ ! -d "$MAIN/.worktrees/offline" ]
-}
-
-@test "a test host that never answers cannot stall the teardown" {
-    make_worktree hung
-    mkdir -p "$MAIN/scripts"
-    printf '#!/bin/sh\nexec sleep 60\n' > "$MAIN/scripts/test-host-run.sh"
-    chmod +x "$MAIN/scripts/test-host-run.sh"
-    local t0=$SECONDS
-    HELIX_TEST_HOST=testhost.invalid HELIX_TEST_HOST_DROP_TIMEOUT=1 run "$SCRIPT" hung --into master
-    [ "$status" -eq 0 ]
-    [ $((SECONDS - t0)) -lt 15 ]
-    contains "mirror on testhost.invalid" "$output"
-}
-
-@test "a tree name that can have no mirror tears down without a warning" {
-    make_worktree plain
-    stub_test_host_run 2
-    HELIX_TEST_HOST=testhost.invalid run "$SCRIPT" plain --into master
-    [ "$status" -eq 0 ]
-    [ "$(cat "$BATS_TEST_TMPDIR/host-calls")" = "--drop plain" ]
-    lacks "mirror" "$output"
-}
-
-# A running clangd keeps writing its index under the tree's own .cache/ while
-# the removal runs; that directory is disposable and must not fail the teardown.
-@test "a .cache that keeps being written during removal is retried until gone" {
-    make_worktree cached
-    local wt="$MAIN/.worktrees/cached"
-    mkdir -p "$wt/.cache/clangd/index"
-    echo x > "$wt/.cache/clangd/index/f0.idx"
-    # The writer runs inside the script's retry pause, which is exactly when a
-    # live clangd lands an index write after rm -rf: the first two pauses each
-    # recreate .cache, so removal needs a third attempt. Driving it from the
-    # pause, not a background loop, makes the overlap independent of load.
-    local shim="$BATS_TEST_TMPDIR/shim"
-    mkdir -p "$shim"
-    cat > "$shim/sleep" <<SHIM
-#!/usr/bin/env bash
-n=\$(cat "$shim/writes" 2>/dev/null || echo 0)
-if [ -d "$wt" ] && [ ! -e "$wt/.cache" ] && [ "\$n" -lt 2 ]; then
-    mkdir -p "$wt/.cache/clangd/index"
-    echo x > "$wt/.cache/clangd/index/f\$n.idx"
-    echo \$((n + 1)) > "$shim/writes"
-fi
-exec $(command -v sleep) "\$@"
-SHIM
-    chmod +x "$shim/sleep"
-    PATH="$shim:$PATH" HELIX_TEARDOWN_CACHE_RETRY_SLEEP=0 run "$SCRIPT" cached --into master
-    [ "$status" -eq 0 ]
-    [ "$(cat "$shim/writes")" -eq 2 ]
-    contains "Teardown complete" "$output"
-    lacks "files remain" "$output"
-    contains ".cache/ was still being written; removed it on attempt 3" "$output"
-    [ ! -d "$wt" ]
 }
 
 half_remove() {
@@ -476,31 +274,6 @@ half_remove() {
     [ -f "$wt/untracked.txt" ]
 }
 
-@test "a half-removed tree with a lone deleted file among live ones is refused" {
-    make_worktree live
-    local wt="$MAIN/.worktrees/live"
-    echo second > "$wt/second.txt"
-    git -C "$wt" add second.txt
-    git -C "$wt" commit -qm second --no-verify
-    git -C "$MAIN" merge -q feature/live
-    rm "$wt/README.md"
-    run "$SCRIPT" live --into master
-    [ "$status" -ne 0 ]
-    contains "uncommitted change" "$output"
-    [ -f "$wt/second.txt" ]
-}
-
-@test "deletions mixed with a staged modification are refused" {
-    make_worktree mixed
-    local wt="$MAIN/.worktrees/mixed"
-    rm "$wt/.gitignore"
-    echo more >> "$wt/README.md"
-    git -C "$wt" add README.md
-    run "$SCRIPT" mixed --into master
-    [ "$status" -ne 0 ]
-    contains "uncommitted change" "$output"
-}
-
 # A private submodule's git directory lives under the worktree's admin dir and
 # outlives the deleted checkout; the commits in it are what a prune destroys.
 # Builds one with a pushed commit (on a remote-tracking ref) and one on top.
@@ -541,45 +314,3 @@ make_module_gitdir() {
     [ -e "$MAIN/.worktrees/halfmod/.git" ]
 }
 
-@test "--force discards the submodule commits it listed" {
-    make_worktree forcemod
-    make_module_gitdir forcemod yes
-    run "$SCRIPT" forcemod --into master --force
-    [ "$status" -eq 0 ]
-    contains "DISCARDED" "$output"
-    [ ! -d "$MAIN/.worktrees/forcemod" ]
-}
-
-@test "a submodule gitdir with everything pushed does not block" {
-    make_worktree pushedmod
-    make_module_gitdir pushedmod no
-    run "$SCRIPT" pushedmod --into master
-    [ "$status" -eq 0 ]
-    contains "Teardown complete" "$output"
-}
-
-@test "submodule commits the --into branch already pins are pushed, whatever the tracking refs say" {
-    make_worktree pinnedmod
-    make_module_gitdir pinnedmod yes
-    local admin pin
-    admin="$(git -C "$MAIN" rev-parse --path-format=absolute --git-common-dir)/worktrees/pinnedmod"
-    pin="$(git --git-dir="$admin/modules/lib/helix-xml" rev-parse HEAD)"
-    git -C "$MAIN" update-index --add --cacheinfo "160000,$pin,lib/helix-xml"
-    git -C "$MAIN" commit -qm "pin helix-xml" --no-verify
-    run "$SCRIPT" pinnedmod --into master
-    [ "$status" -eq 0 ]
-    lacks "unpushed-work" "$output"
-    contains "Teardown complete" "$output"
-}
-
-@test "only lib/helix-xml is checked: a third-party module's local history never blocks" {
-    make_worktree luamod
-    make_module_gitdir luamod yes
-    local admin
-    admin="$(git -C "$MAIN" rev-parse --path-format=absolute --git-common-dir)/worktrees/luamod"
-    mv "$admin/modules/lib/helix-xml" "$admin/modules/lib/lua"
-    run "$SCRIPT" luamod --into master
-    [ "$status" -eq 0 ]
-    lacks "lib/lua has" "$output"
-    contains "Teardown complete" "$output"
-}

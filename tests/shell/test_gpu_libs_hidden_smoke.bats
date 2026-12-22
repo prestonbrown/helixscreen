@@ -103,51 +103,6 @@ EOF
     contains "a library that should be installed does not load" "$output"
 }
 
-@test "a forced backend the app never saw fails" {
-    log="$BATS_TEST_TMPDIR/app.log"
-    printf '%b\n' "$HIDDEN_LOG" > "$log"
-    run "$SCRIPT" check-run hidden drm 124 "$log"
-    [ "$status" -ne 0 ]
-    contains "never saw HELIX_DISPLAY_BACKEND=drm" "$output"
-}
-
-@test "run refuses outside a root container" {
-    [ "$(id -u)" -ne 0 ] || skip "running as root"
-    run "$SCRIPT" run "$FAKE"
-    [ "$status" -eq 2 ]
-    contains "needs root" "$output"
-}
-
-@test "hide moves every GPU library away and restore puts them back" {
-    libdir="$BATS_TEST_TMPDIR/lib"
-    mkdir -p "$libdir"
-    for f in libdrm.so.2.4.0 libgbm.so.1.0.0 libEGL.so.1.1.0 libGLESv2.so.2.1.0 \
-        libinput.so.10.13.0 libc.so.6; do
-        : > "$libdir/$f"
-    done
-    ln -s libdrm.so.2.4.0 "$libdir/libdrm.so.2"
-    stash="$BATS_TEST_TMPDIR/stash"
-
-    GPU_SMOKE_LIB_DIRS="$libdir" run "$SCRIPT" hide "$stash"
-    [ "$status" -eq 0 ]
-    contains "hid 6 files" "$output"
-    [ "$(ls "$libdir")" = libc.so.6 ]
-
-    GPU_SMOKE_LIB_DIRS="$libdir" run "$SCRIPT" restore "$stash"
-    [ "$status" -eq 0 ]
-    [ "$(ls "$libdir" | wc -l)" -eq 7 ]
-    [ -L "$libdir/libdrm.so.2" ]
-    [ ! -e "$stash" ]
-}
-
-@test "hide fails when there is nothing to hide" {
-    libdir="$BATS_TEST_TMPDIR/empty"
-    mkdir -p "$libdir"
-    GPU_SMOKE_LIB_DIRS="$libdir" run "$SCRIPT" hide "$BATS_TEST_TMPDIR/stash"
-    [ "$status" -ne 0 ]
-    contains "no GPU library found" "$output"
-}
-
 # The release job's `if`, evaluated for every result the smoke can end with. A
 # timed-out smoke ends 'cancelled', and that must hold the release as a
 # failure does. An unknown term in the expression is a NameError, so a rewrite

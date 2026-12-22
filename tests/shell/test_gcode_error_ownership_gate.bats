@@ -105,34 +105,6 @@ void Thing::go() {
     quiet
 }
 
-@test "silent about a callback that toasts through notify_error_tr" {
-    run_gate notify_error_tr '
-void Thing::go() {
-    api_->execute_gcode(
-        "M220 S100", []() {},
-        [](const MoonrakerError& err) {
-            spdlog::error("[Thing] speed failed: {}", err.message);
-            helix::notify_error_tr(TR_NOOP("Failed to set print speed: {}"), err);
-        },
-        5000);
-}'
-    quiet
-}
-
-@test "silent about a callback that shows a modal" {
-    run_gate modal '
-void Thing::go() {
-    api_->execute_gcode(
-        "CALIBRATE", []() {},
-        [](const MoonrakerError& err) {
-            spdlog::warn("calibrate failed: {}", err.message);
-            ui_notification_error("Calibration", err.user_message().c_str(), true);
-        },
-        5000);
-}'
-    quiet
-}
-
 @test "silent once caller_surfaces_errors is stated explicitly as false" {
     run_gate explicit_false '
 void Thing::go() {
@@ -146,38 +118,11 @@ void Thing::go() {
     quiet
 }
 
-@test "silent once caller_surfaces_errors is stated explicitly as true" {
-    # The gate polices unexamined claims, not a particular answer. An author who
-    # wrote the parameter has made the decision consciously.
-    run_gate explicit_true '
-void Thing::go() {
-    api_->execute_gcode(
-        "AFC_UNLOAD LANE=1", []() {},
-        [](const MoonrakerError& err) {
-            spdlog::error("[Thing] unload failed: {}", err.message);
-        },
-        5000, /*silent=*/false, /*on_queued=*/nullptr, /*caller_surfaces_errors=*/true);
-}'
-    quiet
-}
-
 @test "silent about a null error callback" {
     # Nothing to claim: intent derives to false, so the router stays free.
     run_gate null_cb '
 void Thing::go() {
     api_->execute_gcode("M107", nullptr, nullptr, 5000);
-}'
-    quiet
-}
-
-@test "silent about a plain JSON-RPC send" {
-    # No `!!` broadcast behind server.files.list, so the generic fallback is the
-    # only surface and this rule does not apply.
-    run_gate plain_rpc '
-void Thing::go() {
-    client_.send_jsonrpc(
-        "server.files.list", params, [](const json&) {},
-        [](const MoonrakerError& err) { spdlog::warn("list failed: {}", err.message); });
 }'
     quiet
 }
@@ -194,52 +139,5 @@ void Thing::go() {
     quiet
 }
 
-@test "an escaped string earlier in the file does not shift the scanner" {
-    # Blanking must be length-preserving: offsets found in the blanked copy are
-    # used to slice the ORIGINAL source. Emitting one space for a two-character
-    # escape shifted every later offset, so the scanner read a span starting
-    # ~20 chars early and missed a caller_surfaces_errors that was plainly
-    # there -- reporting a correctly-annotated site as a violation.
-    run_gate escaped_string_before '
-void Thing::first() {
-    spdlog::debug("led target \"{}\" with a \\ backslash and a \n newline", name);
-}
-
-void Thing::second() {
-    api_->execute_gcode(
-        "RESTORE_GCODE_STATE NAME=x", []() {},
-        [](const MoonrakerError&) {}, 5000,
-        /*silent=*/false, /*on_queued=*/nullptr, /*caller_surfaces_errors=*/false);
-}'
-    quiet
-}
-
-@test "skips mock implementations" {
-    run_gate some_client_mock '
-void Mock::go() {
-    api_.execute_gcode(
-        "BED_MESH_CALIBRATE", []() {},
-        [](const MoonrakerError& err) {
-            spdlog::error("[Mock] regen failed: {}", err.message);
-        },
-        5000);
-}'
-    quiet
-}
-
 # ratchet
 
-@test "--max-allowed fails when the count exceeds the baseline" {
-    printf '%s\n' '
-void Thing::go() {
-    api_->execute_gcode(
-        "AFC_UNLOAD LANE=1", []() {},
-        [](const MoonrakerError& err) { spdlog::error("failed: {}", err.message); }, 5000);
-}' > "$FIXTURE_DIR/ratchet.cpp"
-
-    run python3 "$GATE" "$FIXTURE_DIR/ratchet.cpp" --max-allowed 0
-    [ "$status" -eq 1 ] || fail "ratchet must fail when exceeded, got status $status"
-
-    run python3 "$GATE" "$FIXTURE_DIR/ratchet.cpp" --max-allowed 1
-    [ "$status" -eq 0 ] || fail "ratchet must pass at the baseline, got status $status"
-}

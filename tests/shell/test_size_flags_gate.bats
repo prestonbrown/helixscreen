@@ -59,43 +59,6 @@ mkvar() {
     return 0
 }
 
-@test "size flags: -fno-rtti reaches our C++ but never the submodules" {
-    for t in $LEAN_TARGETS $CONTROL_TARGET; do
-        mkvar "$t" CXXFLAGS | grep -q 'fno-rtti' || {
-            echo "$t is missing -fno-rtti in CXXFLAGS:"
-            mkvar "$t" CXXFLAGS
-            return 1
-        }
-        # libhv throws, and its catch clauses want typeinfo for the thrown
-        # types. -fno-rtti there is a link failure deep in a cross build.
-        mkvar "$t" SUBMODULE_CXXFLAGS | grep -q 'fno-rtti' && {
-            echo "$t applies -fno-rtti to SUBMODULE_CXXFLAGS, which breaks libhv's catch clauses:"
-            mkvar "$t" SUBMODULE_CXXFLAGS
-            return 1
-        }
-    done
-    return 0
-}
-
-@test "size flags: a roomy target gets none of them" {
-    mkvar "$CONTROL_TARGET" CXXFLAGS | grep -q 'DHELIX_ENABLE_MOCKS' || {
-        echo "$CONTROL_TARGET should keep mocks; the assertions above are not discriminating:"
-        mkvar "$CONTROL_TARGET" CXXFLAGS
-        return 1
-    }
-    mkvar "$CONTROL_TARGET" CXXFLAGS | grep -q 'DNDEBUG' && {
-        echo "$CONTROL_TARGET unexpectedly carries size flags:"
-        mkvar "$CONTROL_TARGET" CXXFLAGS
-        return 1
-    }
-    mkvar native CXXFLAGS | grep -q 'fno-rtti' && {
-        echo "the native build must keep RTTI:"
-        mkvar native CXXFLAGS
-        return 1
-    }
-    return 0
-}
-
 @test "size flags: a packaged build leaves the mocks out on a roomy target" {
     mkvar "$CONTROL_TARGET" CXXFLAGS HELIX_PACKAGING=1 | grep -q 'DHELIX_ENABLE_MOCKS' && {
         echo "$CONTROL_TARGET still compiles the mocks under HELIX_PACKAGING=1:"

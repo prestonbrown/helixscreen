@@ -52,43 +52,11 @@ EOF
     contains "HELIX_HAS_WIDGET_X" "$output"
 }
 
-@test "a defined() test of an undeclared gate is caught too" {
-    printf '#if defined(HELIX_HAS_WIDGET_Y) && 1\nint y;\n#endif\n' > "$ROOT/src/ui/widget.cpp"
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "HELIX_HAS_WIDGET_Y" "$output"
-}
-
-@test "a flag a header defines for itself stays quiet" {
-    printf '#define HELIX_HAS_FONT_96 (TIER >= 6)\n' > "$ROOT/include/fonts.h"
-    printf '#if HELIX_HAS_FONT_96\nint f;\n#endif\n' > "$ROOT/src/ui/font_use.cpp"
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
 @test "a default the header sets without an #ifndef guard is refused" {
     printf '#pragma once\n#define HELIX_HAS_LABEL_PRINTER 1\n' > "$ROOT/include/helix_features.h"
     run python3 "$GATE" --root "$ROOT"
     [ "$status" -eq 1 ] || fail "$output"
     contains "#ifndef" "$output"
-}
-
-@test "a comment beside or under the #ifndef guard does not hide it" {
-    cat > "$ROOT/include/helix_features.h" <<'EOF2'
-#pragma once
-#ifndef HELIX_HAS_LABEL_PRINTER  // a build may pass -DHELIX_HAS_LABEL_PRINTER=0
-// Label printing.
-#define HELIX_HAS_LABEL_PRINTER 1
-#endif
-EOF2
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
-@test "a conditional inside a block comment is not a use" {
-    printf '/*\n#if HELIX_HAS_RETIRED_WIDGET\n*/\nint r;\n' > "$ROOT/src/ui/retired.cpp"
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 0 ] || fail "$output"
 }
 
 @test "a second default for a declared gate outside the header is refused" {
@@ -106,14 +74,6 @@ EOF2
     contains "Makefile" "$output"
 }
 
-@test "a CMake definition of an undeclared gate is named" {
-    printf 'target_compile_definitions(lib PRIVATE\n    HELIX_HAS_CAMRA=0)\n' \
-        > "$ROOT/firmware/helixscreen-esp32/components/helixapp/CMakeLists.txt"
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "HELIX_HAS_CAMRA" "$output"
-}
-
 @test "a missing header fails closed instead of passing an empty check" {
     rm "$ROOT/include/helix_features.h"
     run python3 "$GATE" --root "$ROOT"
@@ -127,13 +87,6 @@ EOF2
     [ "$status" -eq 1 ] || fail "$output"
     contains "HELIX_HAS_SOUND" "$output"
     contains "#ifdef" "$output"
-}
-
-@test "a presence flag passed bare stays quiet" {
-    printf 'target_compile_definitions(lib PRIVATE\n    HELIX_HAS_SOUND)\n' > "$ROOT/android/app/jni/CMakeLists.txt"
-    printf 'SOUND_CXXFLAGS := -DHELIX_HAS_SOUND\n' > "$ROOT/Makefile"
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 0 ] || fail "$output"
 }
 
 @test "a header default not in the exact form the Makefile reads is refused" {

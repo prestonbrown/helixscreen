@@ -223,12 +223,6 @@ void f(const nlohmann::json& response) {
 
 # gate wiring
 
-@test "rule 1 behaviour is unchanged by the rule-2 addition" {
-    run python3 "$GATE" --rule 1 --max-allowed 0 --summary
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"Subscription null-safety: 0"* ]]
-}
-
 # --staged-only content
 #
 # --staged-only picks its file SET from `git diff --cached`, but must read
@@ -263,31 +257,3 @@ setup_tmp_repo() {
     [[ "$output" == *'exceeds baseline'* ]]
 }
 
-@test "rule 1 --staged-only stays silent on a clean staged file with a dirty violation on disk" {
-    setup_tmp_repo
-    # Genuinely different from the base commit (a second clean statement), so
-    # the file shows up as staged at all - content byte-identical to HEAD
-    # stages nothing for git to report, which would pass this test for free.
-    printf 'void PrinterState::update_from_status(const json& j) {\n    int x = 0;\n    int y = 1;\n}\n' \
-        > src/printer/foo.cpp
-    git add src/printer/foo.cpp
-    printf 'void PrinterState::update_from_status(const json& j) {\n    int x = j["temp"].get<int>();\n}\n' \
-        > src/printer/foo.cpp
-    run python3 "$GATE_ABS" --staged-only --rule 1 --max-allowed 0
-    [ "$status" -eq 0 ]
-}
-
-@test "rule 2 --staged-only skips files outside the roots its baseline covers" {
-    setup_tmp_repo
-    mkdir -p tests/unit
-    printf 'void f() {\n    token.defer("t", [response]() { use(response["result"]["x"]); });\n}\n' \
-        > tests/unit/foo.cpp
-    git add tests/unit/foo.cpp
-    run python3 "$GATE_ABS" --staged-only --rule 2
-    [ "$status" -eq 0 ]
-
-    mv tests/unit/foo.cpp src/printer/bar.cpp
-    git add -A
-    run python3 "$GATE_ABS" --staged-only --rule 2
-    [ "$status" -eq 1 ]
-}

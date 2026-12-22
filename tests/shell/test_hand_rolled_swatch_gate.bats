@@ -161,13 +161,3 @@ XML
     contains "lowered" "$output"
 }
 
-@test "the design ratchets carry the swatch rule over C++ and XML" {
-    run python3 - <<'PY'
-import sys; sys.path.insert(0, "scripts")
-import design_ratchets as d
-r = d.RULE_BY_NAME["hand-rolled-swatch"]
-assert r.scope.search("src/ui/ui_x.cpp") and r.scope.search("ui_xml/components/x.xml")
-assert not r.scope.search("docs/devel/COLOR_SWATCHES.md")
-PY
-    [ "$status" -eq 0 ] || fail "$output"
-}

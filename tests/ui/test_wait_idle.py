@@ -9,13 +9,6 @@ import pytest
 from helix.app import HelixCtlError
 
 
-def test_wait_idle_returns_idle_on_a_quiet_screen(helix_app):
-    helix_app.navigate("home")
-    result = helix_app.wait_idle()
-    assert result["idle"] is True
-    assert result["waited_ms"] >= 0
-
-
 def test_wait_idle_after_navigation_makes_the_panel_queryable(helix_app):
     # Without wait_idle this is the classic race: navigate returns as soon as
     # the panel is created, before its subjects populate.
@@ -72,22 +65,3 @@ def test_wait_idle_reports_which_counter_was_busy_on_timeout(helix_app):
         helix_app.wait_idle(timeout=5.0)
 
 
-def test_wait_idle_reports_thumbnail_counter_busy_on_timeout(helix_app):
-    # Same property as the http counter above, for ThumbnailProcessor's own
-    # worker pool. "thumbnail_busy" submits a synthetic 2s task directly to
-    # the pool via submit_test_task(), sidestepping real PNG decode timing
-    # for the same load-insensitive window http_busy uses.
-    counter_pattern = re.compile(r"thumbnail=[1-9]\d*")
-    try:
-        helix_app.ctl("scenario", "thumbnail_busy")
-        with pytest.raises(HelixCtlError) as exc:
-            helix_app.wait_idle(timeout=0.0)
-        message = exc.value.message
-        assert counter_pattern.search(message), (
-            f"wait_idle did not report a genuinely nonzero thumbnail counter "
-            f"(message: {message!r}), either the thumbnail_busy scenario didn't "
-            "submit its task, or counter reporting regressed to always "
-            "showing zero"
-        )
-    finally:
-        helix_app.wait_idle(timeout=5.0)

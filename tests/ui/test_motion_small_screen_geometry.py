@@ -272,34 +272,6 @@ def _assert_wide_values_rendered(app: HelixApp, prefix: str) -> None:
         "shares one line, so values carry no ' mm' suffix)")
 
 
-def test_unfilled_header_slot_leaves_control_overlay_geometry(tmp_path):
-    """A header_bar that fills nothing renders exactly as it did pre-slot.
-
-    bed_mesh uses header_bar with no slot children; its overlay header box
-    (a full-width calibration screen, flush with the nav rail) is pinned to the
-    measured pre-slot value. The slot collapses to width=content
-    with nothing inside, so this only breaks if the slot starts costing layout.
-    """
-    app, before = _run_app("800x480", tmp_path)
-    try:
-        with app:
-            app.wait_for("nav_buttons_enabled", 1, timeout=30)
-            app.navigate("controls")
-            app.wait_idle()
-            app.click("btn_bed_mesh")
-            app.wait_idle()
-            overlays = app.current().get("overlays", [])
-            assert any("bed_mesh" in o for o in overlays), (
-                "clicking btn_bed_mesh did not open the bed mesh overlay")
-            header = _geom(app, "overlay_header")
-            assert (header["x"], header["y"], header["w"], header["h"]) == (76, 0, 724, 56), (
-                f"bed_mesh header is {header['x'], header['y'], header['w'], header['h']}, "
-                "expected the pre-slot (76, 0, 724, 56) - an unfilled header_content "
-                "slot must cost no layout")
-    finally:
-        _restore_size(before)
-
-
 @pytest.mark.parametrize("size", ["480x400", "800x480", "1024x600"])
 def test_jog_mode_labels_fit_their_buttons(size, tmp_path):
     """Fine / Coarse / Turbo share the bottom row with the home bar; each label

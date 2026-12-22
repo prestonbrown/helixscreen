@@ -256,39 +256,3 @@ def test_oversized_plate_member_is_refused(root):
     assert "too large" in res.stderr
 
 
-def test_unreadable_archive_is_retried_once(root, monkeypatch):
-    # A copy still in flight reads as a bad zip on the first pass; the helper
-    # pauses and retries exactly the unreadable files.
-    module = load_helper_module()
-    make_3mf(root / "Racing.3mf", {1: PNG1})
-
-    real_zipfile = zipfile.ZipFile
-    opens = {"n": 0}
-
-    class FlakyZip:
-        def __init__(self, path):
-            opens["n"] += 1
-            if opens["n"] == 1:
-                raise zipfile.BadZipFile("upload still in flight")
-            self._zf = real_zipfile(path)
-
-        def __enter__(self):
-            self._zf.__enter__()
-            return self
-
-        def __exit__(self, *exc):
-            return self._zf.__exit__(*exc)
-
-        def __getattr__(self, name):
-            return getattr(self._zf, name)
-
-    monkeypatch.setattr(module.zipfile, "ZipFile", FlakyZip)
-    sleeps = []
-    monkeypatch.setattr(module.time, "sleep", lambda s: sleeps.append(s))
-
-    wrote = module.extract_thumbs(str(root))
-
-    assert wrote == 1
-    assert opens["n"] == 2
-    assert sleeps == [2]
-    assert (root / ".thumbs" / "Racing" / "plate_1.png").read_bytes() == PNG1

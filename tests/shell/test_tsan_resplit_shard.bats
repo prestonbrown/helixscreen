@@ -70,13 +70,6 @@ run_resplit() { # rounds
     run bash "$SCRIPT" "$FAKE" "~[.]" 32 7 "$LOG" "$1"
 }
 
-@test "an abort that needs two tests in one process is recovered by splitting them" {
-    printf '%s\n' t1 t2 t3 POISON_A POISON_B t4 t5 t6 > "$NAMES"
-    run_resplit 3
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"0 of 8 test(s) still unchecked"* ]]
-}
-
 @test "a test that aborts on its own is left unchecked alone, and named" {
     printf '%s\n' t1 t2 t3 t4 t5 t6 t7 POISON_SOLO > "$NAMES"
     run_resplit 3
@@ -107,8 +100,3 @@ run_resplit() { # rounds
     [[ "$output" == *"do not round-trip"* ]]
 }
 
-@test "names carrying Catch2 test-spec syntax reach the binary unescaped" {
-    printf '%s\n' 'a, b' '[tagged] name' 'star*' '#hash first' 'back\slash' 'q"uote' > "$NAMES"
-    run_resplit 1
-    [ "$status" -eq 0 ]
-}

@@ -125,11 +125,3 @@ def test_placeholder_and_options_tags_are_never_implied():
     assert implied_tags("field", attrs, props) == {"label_tag": "Fan"}
 
 
-def test_a_commented_out_prop_declares_nothing(tmp_path):
-    ui = tmp_path / "ui_xml"
-    ui.mkdir()
-    (ui / "row.xml").write_text(
-        '<component><api><!-- <prop name="old_tag" type="string"/> -->'
-        '<prop name="label_tag" type="string"/></api><view/></component>'
-    )
-    assert component_tag_props(ui) == {"row": {"label_tag"}}

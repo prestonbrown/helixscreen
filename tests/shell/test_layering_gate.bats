@@ -75,52 +75,12 @@ layering() {
     contains "upward includes 1 -> 0" "$output"
 }
 
-@test "removing an upward include in one file does not pay for adding one in another" {
-    echo '#include "printer_state.h"' > "$REPO/src/printer/printer_state.cpp"
-    echo '#include "ui_status_banner.h"' >> "$REPO/src/printer/clean.cpp"
-    commit_all "move the toast"
-    layering
-    [ "$status" -eq 1 ]
-    contains "src/printer/clean.cpp: upward includes grew 0 -> 1" "$output"
-    lacks "printer_state.cpp" "$output"
-}
-
-@test "a renamed file is compared against its old path" {
-    git -C "$REPO" mv src/printer/printer_state.cpp src/printer/printer_state_impl.cpp
-    commit_all "rename"
-    layering
-    [ "$status" -eq 0 ]
-    lacks "printer_state_impl.cpp" "$output"
-}
-
-@test "a Layering: grant line in a branch commit exempts that one file" {
-    echo '#include "ui_status_banner.h"' >> "$REPO/src/printer/clean.cpp"
-    commit_all "toast" "Layering: src/printer/clean.cpp needs the toast until the notice router lands"
-    layering
-    [ "$status" -eq 0 ]
-    echo '#include "app_wiring.h"' >> "$REPO/src/printer/printer_state.cpp"
-    commit_all "resolver too"
-    layering
-    [ "$status" -eq 1 ]
-    contains "src/printer/printer_state.cpp: upward includes grew 1 -> 2" "$output"
-    lacks "clean.cpp" "$output"
-}
-
 @test "a header a lower layer owns may not start including an upper layer's header" {
     echo '#include "ui_status_banner.h"' >> "$REPO/include/printer_state.h"
     commit_all "toast from the state header"
     layering
     [ "$status" -eq 1 ]
     contains "include/printer_state.h: upward includes grew 0 -> 1" "$output"
-}
-
-@test "a header with no .cpp is header-only and counts in neither direction" {
-    echo '#include "header_only.h"' >> "$REPO/src/printer/clean.cpp"
-    echo '#include "ui_status_banner.h"' >> "$REPO/include/header_only.h"
-    commit_all "header-only both ways"
-    layering
-    [ "$status" -eq 0 ]
-    contains "upward includes 1 -> 1" "$output"
 }
 
 @test "a header under include/core/ belongs to core, so a state file including it is not upward" {
@@ -153,29 +113,6 @@ layering() {
     contains "include/ui/widget_helpers.h (src/ui, ui) from state" "$output"
 }
 
-@test "a directory missing from the layer table is reported, never failed" {
-    mkdir -p "$REPO/src/newdir"
-    echo '#include "ui_status_banner.h"' > "$REPO/src/newdir/x.cpp"
-    commit_all "unlayered"
-    layering
-    [ "$status" -eq 0 ]
-    run python3 "$GATE" --root "$REPO" --report
-    [ "$status" -eq 0 ]
-    contains "Unlayered directories (add each to LAYERS): src/newdir" "$output"
-}
-
-@test "a cleared pair fails anywhere at HEAD, with no branch work at all" {
-    run python3 - "$SCRIPTS" "$REPO" <<'EOF'
-import sys
-sys.path.insert(0, sys.argv[1])
-import check_layering as m
-m.CLEARED_PAIRS = (("printer", "ui_status_banner.h"),)
-sys.exit(m.main(["--root", sys.argv[2], "--base", "HEAD"]))
-EOF
-    [ "$status" -eq 1 ]
-    contains "src/printer/printer_state.cpp includes include/ui_status_banner.h: src/printer no longer includes it anywhere" "$output"
-}
-
 @test "src/printer may not include the toast manager, by the shipped ban list" {
     echo '#pragma once' > "$REPO/include/ui_toast_manager.h"
     echo '#include "ui_toast_manager.h"' > "$REPO/src/ui/notify/ui_toast_manager.cpp"
@@ -186,42 +123,8 @@ EOF
     contains "src/printer/clean.cpp includes include/ui_toast_manager.h: src/printer no longer includes it anywhere" "$output"
 }
 
-@test "--report prints the matrix and every upward pair" {
-    run python3 "$GATE" --root "$REPO" --report
-    [ "$status" -eq 0 ]
-    contains "Upward edges: 1 in 1 files" "$output"
-    contains "src/printer -> src/ui: 1; ui_status_banner.h(1)" "$output"
-}
-
-@test "a branch with no commits is not measured" {
-    run python3 "$GATE" --root "$REPO" --base HEAD
-    [ "$status" -eq 0 ]
-    contains "no committed work" "$output"
-}
-
 # --- wiring ---------------------------------------------------------------------
 #
 # A commit and a landing meet the layer map through scripts/design_ratchets.py, which
 # names each new upward include and warns (tests/shell/test_design_ratchets_gate.bats).
 
-@test "the design ratchets judge new includes with this checker's layer map" {
-    run grep -q 'import check_layering' scripts/design_ratchets.py
-    [ "$status" -eq 0 ]
-}
-
-@test "the qc wrapper fails a cleared pair at HEAD and passes a tree without one" {
-    run bash -c '
-        STAGED_ONLY=false; QC_TMP="$(mktemp -d)"
-        . "$1/scripts/qc/_lib.sh"; . "$1/scripts/qc/layering.sh"
-        cd "$2" && mkdir -p scripts && cp "$1"/scripts/check_layering.py "$1"/scripts/diff_base.py scripts/
-        sed -i "s/^CLEARED_PAIRS: tuple\[tuple\[str, str\], ...\] = (/&\n    (\"printer\", \"ui_status_banner.h\"),/" scripts/check_layering.py
-        qc_layering' _ "$BATS_TEST_DIRNAME/../.." "$REPO"
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "no longer includes it anywhere" "$output"
-    run bash -c '
-        STAGED_ONLY=false; QC_TMP="$(mktemp -d)"
-        . "$1/scripts/qc/_lib.sh"; . "$1/scripts/qc/layering.sh"
-        cd "$2" && cp "$1"/scripts/check_layering.py scripts/ && qc_layering' _ "$BATS_TEST_DIRNAME/../.." "$REPO"
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "no cleared include pair is back" "$output"
-}

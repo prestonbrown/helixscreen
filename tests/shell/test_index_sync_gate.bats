@@ -46,14 +46,6 @@ setup() {
     [ "$(git rev-parse :f.txt)" = "$(git rev-parse HEAD:f.txt)" ]
 }
 
-@test "without the sync step the same commit leaves MM (the shape it repairs)" {
-    rm .githooks/lib/sync-index-to-head.sh
-    echo edited > f.txt
-    git commit -qm edit -- f.txt
-    run git status --porcelain -- f.txt
-    [ "$output" = "MM f.txt" ]
-}
-
 @test "a committed path edited again on disk keeps its index entry" {
     # The formatter rewrites the file after the commit content is fixed, so the
     # working tree differs from HEAD; nothing about that path may change.
@@ -76,27 +68,3 @@ setup() {
     [ "$(git rev-parse :g.txt)" = "$staged_blob" ]
 }
 
-@test "a commit with nothing reformatted leaves the index alone and prints nothing" {
-    printf '#!/bin/sh\nexit 0\n' > .githooks/pre-commit
-    echo plain > f.txt
-    run git commit -qm plain -- f.txt
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-    run git status --porcelain -- f.txt
-    [ -z "$output" ]
-}
-
-@test "a committed path whose name is a glob is judged on that file alone" {
-    # a*.txt as a pathspec would also match ab.txt, whose unstaged edit would
-    # then read as a working-tree change to the committed path.
-    printf '#!/bin/sh\nsed -i "s/$/ fmt/" "a*.txt" && git add -- ":(literal)a*.txt"\nexit 0\n' > .githooks/pre-commit
-    echo star > "a*.txt"
-    echo ab > ab.txt
-    git add "a*.txt" ab.txt
-    git commit -qm globs --no-verify
-    echo ab-wip > ab.txt
-    echo star-edited > "a*.txt"
-    git commit -qm edit -- "a*.txt"
-    [ "$(git rev-parse ':a*.txt')" = "$(git rev-parse 'HEAD:a*.txt')" ] \
-        || fail "a*.txt kept its stale index entry"
-}

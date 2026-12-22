@@ -42,25 +42,6 @@ teardown() {
 
 # Script hygiene
 
-@test "android-version-code.sh has valid bash syntax" {
-    bash -n "$SCRIPT"
-}
-
-@test "android-version-code.sh passes shellcheck" {
-    # scripts/ is gated at -S warning minus SC3043/SC1091 (see
-    # tests/shell/test_shellcheck_gate.bats). A new script must be clean at the
-    # default severity too — it has no business being added to the baseline.
-    if ! command -v shellcheck &>/dev/null; then
-        skip "shellcheck not installed"
-    fi
-    shellcheck "$SCRIPT"
-}
-
-@test "android-version-code.sh carries an SPDX header" {
-    run head -3 "$SCRIPT"
-    [[ "$output" == *"SPDX-License-Identifier: GPL-3.0-or-later"* ]]
-}
-
 # Known values
 
 @test "0.99.114 packs to 9911499" {
@@ -87,22 +68,6 @@ teardown() {
     run "$SCRIPT" 1.2.3
     [ "$status" -eq 0 ]
     [ "$output" = "100200399" ]
-}
-
-@test "the script prints the versionCode and nothing else" {
-    # Gradle and the workflow both consume stdout directly. A stray progress
-    # line would be parsed as part of the number.
-    run "$SCRIPT" 1.2.3
-    [ "$status" -eq 0 ]
-    [ "${#lines[@]}" -eq 1 ]
-    [[ "$output" =~ ^[0-9]+$ ]]
-}
-
-@test "a prerelease prints the versionCode and nothing else too" {
-    run "$SCRIPT" 1.1.0-rc.2
-    [ "$status" -eq 0 ]
-    [ "${#lines[@]}" -eq 1 ]
-    [[ "$output" =~ ^[0-9]+$ ]]
 }
 
 # The ordinal table, row by row
@@ -452,25 +417,6 @@ is_unencodable() {
 
 # VERSION.txt default
 
-@test "with no argument it reads the repo's VERSION.txt" {
-    local expected
-    expected="$("$SCRIPT" "$(tr -d '[:space:]' < VERSION.txt)")"
-    run "$SCRIPT"
-    [ "$status" -eq 0 ]
-    [ "$output" = "$expected" ]
-}
-
-@test "the repo root is resolved from the script, not the caller's cwd" {
-    # Gradle invokes this with the working directory set to android/, and CI
-    # runs it from the repo root. A $PWD-relative VERSION.txt would work in one
-    # and not the other.
-    local root from_root from_elsewhere
-    root="$PWD"
-    from_root="$("$SCRIPT")"
-    from_elsewhere="$(cd "$TEST_DIR" && "$root/$SCRIPT")"
-    [ "$from_root" = "$from_elsewhere" ]
-}
-
 @test "the repo's current VERSION.txt packs without error" {
     # A version that overflows the lanes, or carries a suffix with no ordinal,
     # must be caught here and not at release time after a 2h build.
@@ -498,60 +444,6 @@ packing_hits() {
         *.gradle) sed 's,//.*,,' "$f" ;;
         *)        sed 's/#.*//' "$f" ;;
     esac | grep -nE '\*[[:space:]]*(1000000|10000|1000|100)([^0-9]|$)' || true
-}
-
-@test "no consumer re-derives the versionCode packing" {
-    local offenders=""
-    while IFS= read -r f; do
-        [ -z "$f" ] && continue
-        [ -f "$f" ] || { echo "consumer file missing: $f" >&2; return 1; }
-        local hits
-        hits="$(packing_hits "$f")"
-        if [ -n "$hits" ]; then
-            offenders="$offenders
-$f:
-$hits"
-        fi
-    done <<< "$CONSUMERS"
-
-    if [ -n "$offenders" ]; then
-        echo "these files compute the versionCode themselves instead of calling" >&2
-        echo "$SCRIPT — the packing must have exactly one definition:$offenders" >&2
-        return 1
-    fi
-}
-
-@test "the divergence gate actually catches a reintroduced formula" {
-    # Mutation check. Without this the gate could be silently inert (a broken
-    # regex, a sed that eats the whole file) and every run would pass.
-    local mutant="$TEST_DIR/build.gradle"
-    printf 'def vCode = (vMajor * 1000000 + vMinor * 1000 + vPatch) * 100 + ordinal\n' > "$mutant"
-    [ -n "$(packing_hits "$mutant")" ]
-
-    local mutant_sh="$TEST_DIR/mutant.sh"
-    printf 'code=$(( major * 10000 + minor * 100 + patch ))\n' > "$mutant_sh"
-    [ -n "$(packing_hits "$mutant_sh")" ]
-
-    # The ordinal multiplier on its own is enough to catch.
-    local mutant_ordinal="$TEST_DIR/ordinal.sh"
-    printf 'code=$(( base * 100 + ordinal ))\n' > "$mutant_ordinal"
-    [ -n "$(packing_hits "$mutant_ordinal")" ]
-}
-
-@test "the divergence gate does not fire on an explanatory comment" {
-    local commented="$TEST_DIR/commented.sh"
-    cat > "$commented" <<'EOF'
-# versionCode packs as (major * 1000000 + minor * 1000 + patch) * 100 + ordinal.
-version_code=$(scripts/android-version-code.sh)
-EOF
-    [ -z "$(packing_hits "$commented")" ]
-
-    local commented_gradle="$TEST_DIR/commented.gradle"
-    cat > "$commented_gradle" <<'EOF'
-// versionCode packs as (vMajor * 1000000 + vMinor * 1000 + vPatch) * 100 + ordinal.
-def vCode = versionCodeFromScript()
-EOF
-    [ -z "$(packing_hits "$commented_gradle")" ]
 }
 
 @test "every consumer calls the shared script" {

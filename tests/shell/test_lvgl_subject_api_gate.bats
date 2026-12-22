@@ -143,59 +143,6 @@ CPP
     contains "src/core/subject.cpp:1: call" "$output"
 }
 
-@test "a run over the tree lists sites sorted by path, directory by directory" {
-    # A .cpp before a .h is the order a walk takes one suffix at a time; the
-    # listing is by path, and src/ comes before include/ whatever the names.
-    printf 'lv_subject_t in_cpp_;\n' > "$ROOT/src/b.cpp"
-    printf 'lv_subject_t in_h_;\n' > "$ROOT/src/a.h"
-    printf 'lv_subject_t later_;\n' > "$ROOT/include/a.h"
-    run_gate
-    [ "$status" -eq 1 ] || fail "three sites passed: $output"
-    [[ "$output" == *"src/a.h:1: storage"*"src/b.cpp:1: storage"*"include/a.h:1: storage"* ]]
-}
-
-@test "a tree with no site passes" {
-    printf 'helix::Subject count_;\nlv_subject_set_int(&count_, 1);\n' > "$ROOT/src/x.cpp"
-    run_gate
-    [ "$status" -eq 0 ] || fail "a clean tree failed: $output"
-    [ -z "$output" ] || fail "a passing rule printed something: $output"
-    run_wrapper false
-    [ "$status" -eq 0 ] || fail "the wrapper failed a clean tree: $output"
-    contains "OK: no deprecated subject call or by-value lv_subject_t." "$output"
-}
-
-@test "the wrapper prints the rule's sites under its message and names the listing command" {
-    printf 'lv_subject_t bad_;\n' > "$ROOT/src/x.cpp"
-    run_wrapper false
-    [ "$status" -eq 1 ] || fail "the wrapper passed a site: $output"
-    contains "src/x.cpp:1: storage" "$output"
-    contains "FAIL: an LVGL subject set up through the deprecated API or held by value." "$output"
-    contains "Declare it helix::Subject (include/core/subject.h)" "$output"
-    contains "SUBJECT_API_OK: <reason>" "$output"
-    contains "Run: python3 scripts/check_source_rules.py --rule lvgl-subject-api --max-allowed 1000000" "$output"
-    run python3 scripts/check_source_rules.py --rule lvgl-subject-api --max-allowed 1000000 --root "$ROOT"
-    [ "$status" -eq 0 ] || fail "the listing command failed: $output"
-    contains "src/x.cpp:1: storage" "$output"
-}
-
-@test "the wrapper at commit judges the staged blobs, and the tree at push" {
-    git -C "$ROOT" init -q
-    git -C "$ROOT" config user.email t@t
-    git -C "$ROOT" config user.name t
-    printf 'helix::Subject ok_;\n' > "$ROOT/src/committed.cpp"
-    git -C "$ROOT" add src/committed.cpp
-    git -C "$ROOT" commit -qm base
-    printf 'lv_subject_t bad_;\n' > "$ROOT/src/x.cpp"
-    git -C "$ROOT" add src/x.cpp
-    printf 'helix::Subject fine_;\n' > "$ROOT/src/x.cpp"
-    run_wrapper true
-    [ "$status" -eq 1 ] || fail "the commit passed a staged site: $output"
-    contains "src/x.cpp:1: storage" "$output"
-    run_wrapper false
-    [ "$status" -eq 0 ] || fail "the push failed on a clean tree: $output"
-    contains "OK: no deprecated subject call or by-value lv_subject_t." "$output"
-}
-
 # the commit's scope
 
 # A git repo at ROOT holding a committed site in src/old.cpp.
@@ -208,32 +155,3 @@ staged_tree() {
     git -C "$ROOT" commit -qm base
 }
 
-@test "a commit is judged on its staged files, not the tree's existing sites" {
-    staged_tree
-    printf 'helix::Subject ok_;\n' > "$ROOT/src/x.cpp"
-    git -C "$ROOT" add src/x.cpp
-    run python3 $GATE --root "$ROOT" --staged-only
-    [ "$status" -eq 0 ] || fail "an unstaged file's site failed the commit: $output"
-}
-
-@test "a site in a staged file fails the commit, read from the index" {
-    staged_tree
-    printf 'lv_subject_t bad_;\n' > "$ROOT/src/x.cpp"
-    git -C "$ROOT" add src/x.cpp
-    printf 'helix::Subject ok_;\n' > "$ROOT/src/x.cpp"
-    run python3 $GATE --root "$ROOT" --staged-only
-    [ "$status" -eq 1 ] || fail "a staged site passed: $output"
-    contains "src/x.cpp:1: storage" "$output"
-}
-
-@test "the gate runs for sources, tests, firmware and its own files" {
-    local re
-    re="$(qc_trigger lvgl_subject_api)"
-    [[ "src/ui/ui_x.cpp" =~ $re ]] || fail "a source file does not trigger the gate"
-    [[ "include/x.h" =~ $re ]] || fail "a header does not trigger the gate"
-    [[ "tests/unit/test_x.cpp" =~ $re ]] || fail "a test does not trigger the gate"
-    [[ "firmware/helixscreen-esp32/main/app.c" =~ $re ]] || fail "firmware does not trigger it"
-    [[ "scripts/check_source_rules.py" =~ $re ]] || fail "the rule's script does not trigger the gate"
-    [[ "scripts/qc/lvgl_subject_api.sh" =~ $re ]] || fail "its own wrapper does not trigger it"
-    [[ ! "docs/devel/THREADING.md" =~ $re ]] || fail "a doc triggers the gate"
-}

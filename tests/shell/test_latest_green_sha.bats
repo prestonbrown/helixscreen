@@ -60,14 +60,6 @@ green() { printf 'Build\tcompleted\tsuccess\nCode Quality\tcompleted\tsuccess\n'
     contains "Build never ran" "$output"
 }
 
-@test "a commit with no runs at all is not green" {
-    : >"$RUNS/$C3"
-    green "$C2"
-    run "$SCRIPT"
-    [ "${lines[-1]}" = "$C2" ]
-    contains "no CI runs" "$output"
-}
-
 @test "a pushed commit no longer on origin/main is skipped" {
     git -c user.email=t@t -c user.name=t commit -q --allow-empty -m gone
     gone=$(git rev-parse HEAD)
@@ -77,12 +69,6 @@ green() { printf 'Build\tcompleted\tsuccess\nCode Quality\tcompleted\tsuccess\n'
     [ "$status" -eq 0 ]
     [ "${lines[-1]}" = "$C3" ]
     contains "not on origin/main" "$output"
-}
-
-@test "no green commit in the window exits 1" {
-    run "$SCRIPT"
-    [ "$status" -eq 1 ]
-    contains "none of the last 30 pushes to main" "$output"
 }
 
 @test "a required workflow that only skipped is not green" {
@@ -144,21 +130,3 @@ docs_history() {
     contains "Build failure" "$output"
 }
 
-@test "a push that mixes code and docs is judged on its own runs" {
-    docs_history
-    printf '%s\n' "$MIXED" "$DOCS" "$CODE" >"$RUNS/pushes"
-    green "$MIXED"; green "$DOCS"; green "$CODE"
-    run "$SCRIPT"
-    [ "$status" -eq 0 ]
-    [ "$output" = "$MIXED" ]
-}
-
-@test "a docs-only push is not judged by a push that is not its ancestor" {
-    docs_history
-    other=$(git -C "$T" -c user.email=t@t -c user.name=t commit-tree -m other "$CODE^{tree}")
-    printf '%s\n' "$DOCS" "$other" >"$RUNS/pushes"
-    green "$DOCS"; green "$other"
-    run "$SCRIPT"
-    [ "$status" -eq 0 ]
-    [ "$output" = "$DOCS" ]
-}

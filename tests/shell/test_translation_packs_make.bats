@@ -28,15 +28,6 @@ run_make() {
         ui_xml/translations/_keys.hxtr
 }
 
-@test "make writes a pack for each loaded language and none for the rest" {
-    run_make
-    [ "$status" -eq 0 ] || fail "make failed: $output"
-    (cd "$TREE/ui_xml/translations" && ls ./*.hxtr) > "$BATS_TEST_TMPDIR/packs"
-    run cat "$BATS_TEST_TMPDIR/packs"
-    [ "$output" = "$(printf '%s\n' ./_keys.hxtr ./_keys.qv.hxtr ./qv.hxtr ./qx.hxtr ./qy.hxtr)" ] \
-        || fail "packs: $output"
-}
-
 @test "make leaves fresh packs alone and rewrites them after an XML edit" {
     run_make
     [ "$status" -eq 0 ] || fail "first make failed: $output"

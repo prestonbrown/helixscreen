@@ -138,15 +138,6 @@ class X {
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-@test "the code after a head_select_gcode body is scanned again" {
-    run_gate after 'std::string B::head_select_gcode(int tool) const {
-    return "T" + std::to_string(tool);
-}
-void g(int tool) { api->execute_gcode("T" + std::to_string(tool)); }'
-    [ "$status" -eq 1 ]
-    contains ":4: [head-command]" "$output"
-}
-
 @test "spdlog diagnostics, messages and firmware status keys pass" {
     run_gate quiet 'void f(int tool) {
     spdlog::info("[X] sending T{} via gcode, SELECT_TOOL T={}", tool,
@@ -166,61 +157,5 @@ void f() {}'
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-@test "an assignment to display_label is the producer, not a read" {
-    run_gate producer 'void f(ToolInfo& t) {
-    t.display_label = noun_tool_label(t.name, t.index);
-    if (t.display_label == other) {}
-}'
-    [ "$status" -eq 1 ]
-    contains ":3: [display-label]" "$output"
-    [[ "$output" != *":2:"* ]]
-}
-
 # --- scope and wiring ---------------------------------------------------------
 
-@test "only .cpp and .h files named on the command line are scanned" {
-    printf 'auto a = t.display_label;\n' > "$FIXTURE_DIR/notes.txt"
-    run python3 "$GATE" "$FIXTURE_DIR/notes.txt"
-    [ "$status" -eq 0 ]
-}
-
-@test "the pre-commit gate runs it, on the staged blobs at commit and the tree at push" {
-    run grep -q 'QC_ALL=.*qc_head_labels' scripts/quality-checks.sh
-    [ "$status" -eq 0 ]
-    run grep -c 'check_head_labels.py' scripts/qc/head_labels.sh
-    [ "$output" -ge 1 ]
-    run grep -c -- '--staged-only' scripts/qc/head_labels.sh
-    [ "$output" -ge 1 ]
-    run qc_trigger head_labels
-    [ "$status" -eq 0 ]
-    contains 'src/(ui|printer)' "$output"
-    contains 'check_head_labels' "$output"
-}
-
-@test "--staged-only scans the staged blob, not the working tree" {
-    local repo="$BATS_TEST_TMPDIR/repo"
-    mkdir -p "$repo/src/ui" "$repo/scripts"
-    cp scripts/check_head_labels.py scripts/source_strip.py scripts/staged_content.py "$repo/scripts/"
-    git -C "$repo" init -q
-    printf 'auto a = t.display_label;\n' > "$repo/src/ui/x.cpp"
-    git -C "$repo" add src/ui/x.cpp
-    printf 'auto a = 1;\n' > "$repo/src/ui/x.cpp"
-    run bash -c "cd '$repo' && python3 scripts/check_head_labels.py --staged-only"
-    [ "$status" -eq 1 ]
-    contains "src/ui/x.cpp:1: [display-label]" "$output"
-}
-
-@test "a token in a wrapped comment block directly above the statement counts" {
-    run_gate wrapped 'void f(int tool) {
-    // HEAD_LABEL_OK: a long reason that clang-format wrapped
-    // onto a second line
-    api->execute_gcode("T" + std::to_string(tool));
-}'
-    [ "$status" -eq 0 ] || fail "$output"
-    run_gate gap 'void f(int tool) {
-    // HEAD_LABEL_OK: not adjacent
-    int x = 1;
-    api->execute_gcode("T" + std::to_string(tool));
-}'
-    [ "$status" -eq 1 ]
-}

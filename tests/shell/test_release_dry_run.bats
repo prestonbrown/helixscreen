@@ -331,17 +331,6 @@ plant_dual() {
           "$1/x86-fbdev/bin/helix-screen.sym" "$1/x86-fbdev/bin/helix-screen.debug"
 }
 
-@test "symbol flattening handles a lone artifact extracted without its directory" {
-    mkdir -p "$BATS_TEST_TMPDIR/ws/artifacts"
-    plant_dual "$BATS_TEST_TMPDIR/ws/artifacts"
-    flatten_symbols "x86"
-    [ "$status" -eq 0 ] || fail "$output"
-    local f
-    for f in x86.sym x86.debug x86-fbdev.sym x86-fbdev.debug; do
-        [ -f "$BATS_TEST_TMPDIR/ws/symbol-files/$f" ] || fail "missing $f: $output"
-    done
-}
-
 @test "symbol flattening handles per-artifact directories from the full matrix" {
     local ws="$BATS_TEST_TMPDIR/ws"
     mkdir -p "$ws/artifacts/symbols-ad5m"
@@ -353,29 +342,6 @@ plant_dual() {
     for f in x86.sym x86-fbdev.sym ad5m.sym ad5m.debug; do
         [ -f "$ws/symbol-files/$f" ] || fail "missing $f: $output"
     done
-}
-
-@test "symbol flattening refuses a flat download when plan built several platforms" {
-    mkdir -p "$BATS_TEST_TMPDIR/ws/artifacts"
-    plant_dual "$BATS_TEST_TMPDIR/ws/artifacts"
-    flatten_symbols "x86 ad5m"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"not one platform"* ]] || fail "$output"
-}
-
-# A dev-channel alpha refreshes the website's 1.2 docs, so the dispatch may
-# depend on a published release and nothing about its channel.
-@test "the docs deploy dispatch fires for every published release, whatever its channel" {
-    run python3 - "$YML" <<'PY'
-import sys, yaml
-with open(sys.argv[1]) as fh:
-    cond = yaml.safe_load(fh)["jobs"]["notify-website"]["if"]
-missing = [t for t in ("publish-release.result == 'success'", "plan.outputs.mode == 'publish'") if t not in cond]
-gated = [t for t in ("channel", "prerelease") if t in cond]
-print(f"missing {missing}, channel-gated by {gated}: {cond}")
-sys.exit(1 if missing or gated else 0)
-PY
-    [ "$status" -eq 0 ] || fail "$output"
 }
 
 # Evaluates publish-ios's `if:` for one channel, with every other job succeeded

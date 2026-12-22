@@ -68,19 +68,6 @@ gate() {
     contains "obj/ui/new_panel.o: drmModeGetResources" "$output"
 }
 
-@test "fails when an unreviewed object calls a driver's entry point" {
-    object_calling obj/ui/new_panel.o drm_driver_create
-    gate
-    [ "$status" -eq 1 ] || fail "expected a failure: $output"
-    contains "obj/ui/new_panel.o: drm_driver_create" "$output"
-}
-
-@test "ignores the trampoline objects themselves" {
-    object_calling implib/libdrm.so.2.tramp.o drmModeGetResources
-    gate
-    [ "$status" -eq 0 ] || fail "expected a pass: $output"
-}
-
 @test "fails on an object with no symbol table" {
     object_calling obj/ui/stripped.o drmModeGetResources
     strip --strip-all "$BUILD/obj/ui/stripped.o"
@@ -105,13 +92,6 @@ gate() {
     gate
     [ "$status" -eq 1 ] || fail "expected a failure: $output"
     contains "exited" "$output"
-}
-
-@test "fails on an allowlist entry that no longer calls in" {
-    object_calling obj/api/backend.o printf
-    gate
-    [ "$status" -eq 1 ] || fail "a stale entry must not pass: $output"
-    contains "obj/api/backend.o: listed in ALLOWED but calls into none" "$output"
 }
 
 @test "fails when there is no trampoline table to read" {

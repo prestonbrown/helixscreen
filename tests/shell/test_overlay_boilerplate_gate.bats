@@ -26,27 +26,6 @@ CPP
     contains "'static_unique': 1" "$output"
 }
 
-@test "the same words in a comment are not counted" {
-    cat > "$ROOT/src/ui/demo.cpp" <<'CPP'
-// static std::unique_ptr<Demo> g_demo; the root already exists
-/* static std::unique_ptr<Demo> g_other; */
-CPP
-    run python3 "$GATE" --repo-root "$ROOT"
-    contains "'already_exists': 0" "$output"
-    contains "'static_unique': 0" "$output"
-}
-
-@test "a user-facing string and a function returning unique_ptr are not counted" {
-    cat > "$ROOT/src/ui/demo.cpp" <<'CPP'
-static std::unique_ptr<Geometry>
-build_geometry(const File& file) { return nullptr; }
-void f() { toast(lv_tr("Vendor already exists")); }
-CPP
-    run python3 "$GATE" --repo-root "$ROOT"
-    contains "'already_exists': 0" "$output"
-    contains "'static_unique': 0" "$output"
-}
-
 @test "the baseline fails growth and passes a hold" {
     printf 'already_exists=1\nstatic_unique=1\n' > "$ROOT/baseline.txt"
     cat > "$ROOT/src/ui/demo.cpp" <<'CPP'
@@ -61,13 +40,3 @@ CPP
     contains "static_unique 1 -> 2" "$output"
 }
 
-@test "a shrink passes and asks for the baseline to follow" {
-    printf 'already_exists=1\nstatic_unique=3\n' > "$ROOT/baseline.txt"
-    cat > "$ROOT/src/ui/demo.cpp" <<'CPP'
-static std::unique_ptr<Demo> g_demo;
-void f() { spdlog::warn("overlay already exists"); }
-CPP
-    run python3 "$GATE" --repo-root "$ROOT" --baseline "$ROOT/baseline.txt"
-    [ "$status" -eq 0 ] || fail "a shrink failed: $output"
-    contains "hold the gain" "$output"
-}

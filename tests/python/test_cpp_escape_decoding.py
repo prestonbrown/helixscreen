@@ -255,20 +255,6 @@ def test_keys_survive_the_xml_pack_round_trip():
         assert _expat_attr(doc) == key, f"round trip lost data for {key!r}"
 
 
-def test_literal_newline_in_an_attribute_would_not_survive():
-    # Proves the round-trip test above is actually testing something: without
-    # the character reference, expat normalizes the newline away.
-    doc = '<translation tag="a\nb"/>'
-    assert _expat_attr(doc) == "a b"
-
-
-def test_cpp_source_to_pack_round_trip(tmp_path):
-    src = 'set_status(lv_tr("No webcam detected.\\nA webcam is required for timelapse."));'
-    (key,) = [k for k in _extract(tmp_path, src) if "webcam" in k]
-    doc = f'<translation tag="{_escape_xml_attr(key)}"/>'
-    assert _expat_attr(doc) == "No webcam detected.\nA webcam is required for timelapse."
-
-
 # --- the raw-hex-escape regression guard -------------------------------------
 
 

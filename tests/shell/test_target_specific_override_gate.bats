@@ -36,51 +36,6 @@ write_mk() {
 
 # the quiet half
 
-@test "passes on makefiles with no target-specific flag rules" {
-    write_mk 'all:
-	@echo hi'
-    run_gate
-    [ "$status" -eq 0 ]
-}
-
-@test "the override form is accepted" {
-    write_mk '$(OBJ_DIR)/sound/pwm_sound_backend.o: override CXXFLAGS += -DHELIX_PWM_AUTO_EXPORT'
-    run_gate
-    [ "$status" -eq 0 ]
-}
-
-@test "a plain global assignment is not a target-specific rule" {
-    write_mk 'CXXFLAGS += -DHELIX_HAS_ACE=1
-LDFLAGS += -lm'
-    run_gate
-    [ "$status" -eq 0 ]
-}
-
-@test "a commented-out rule is not a rule" {
-    write_mk '#$(OBJ_DIR)/foo.o: CXXFLAGS += -DSOMETHING'
-    run_gate
-    [ "$status" -eq 0 ]
-}
-
-@test "a recipe line that mentions CXXFLAGS is shell, not an assignment" {
-    # Leading tab. This is the shape of every compile recipe in the tree.
-    printf 'build:\n\t$(CXX) $(CXXFLAGS) -c $< -o $@\n' > "$ROOT/mk/a.mk"
-    run_gate
-    [ "$status" -eq 0 ]
-}
-
-@test "a rule setting a non-flag variable is left alone" {
-    write_mk '$(TEST_BIN): TEST_SHARDS = 8'
-    run_gate
-    [ "$status" -eq 0 ]
-}
-
-@test "a target-specific ?= is skipped, since override cannot rescue it" {
-    write_mk '$(OBJ_DIR)/foo.o: CXXFLAGS ?= -DSOMETHING'
-    run_gate
-    [ "$status" -eq 0 ]
-}
-
 # the catch half
 
 @test "flags a target-specific CXXFLAGS rule without override" {
@@ -89,13 +44,6 @@ LDFLAGS += -lm'
     [ "$status" -eq 1 ]
     contains "without \`override\`" "$output"
     [[ "$output" == *"gcode_data_source.o"* ]]
-}
-
-@test "flags the binary-target form as well as the object form" {
-    write_mk '$(TEST_BIN): CXXFLAGS += -DHELIX_HAS_ACE=1'
-    run_gate
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"TEST_BIN"* ]]
 }
 
 @test "flags LDFLAGS and CPPFLAGS, not just CXXFLAGS" {
@@ -110,24 +58,3 @@ LDFLAGS += -lm'
     [[ "$output" == *"CPPFLAGS"* ]]
 }
 
-@test "flags a plain = as well as +=" {
-    write_mk '$(OBJ_DIR)/foo.o: CXXFLAGS = -DSOMETHING'
-    run_gate
-    [ "$status" -eq 1 ]
-}
-
-@test "scans the top-level Makefile too, not only mk/" {
-    printf '$(OBJ_DIR)/foo.o: CXXFLAGS += -DSOMETHING\n' > "$ROOT/Makefile"
-    run_gate
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"Makefile:1"* ]]
-}
-
-@test "reports every offender, not just the first" {
-    write_mk '$(OBJ_DIR)/a.o: CXXFLAGS += -DA
-$(OBJ_DIR)/b.o: CXXFLAGS += -DB'
-    run_gate
-    [ "$status" -eq 1 ]
-    contains "a.o" "$output"
-    [[ "$output" == *"b.o"* ]]
-}

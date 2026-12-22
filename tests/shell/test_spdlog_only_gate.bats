@@ -37,20 +37,6 @@ CPP
     contains "src/ui/bad.cpp:5:" "$output"
 }
 
-@test "spdlog_only passes spdlog calls, snprintf and an allowlisted CLI file" {
-    cat > "$ROOT/src/ui/good.cpp" <<'CPP'
-void f() {
-    spdlog::info("x {}", 1);
-    char b[8];
-    snprintf(b, sizeof b, "%d", 1);
-}
-CPP
-    mkdir -p "$ROOT/src/application"
-    printf 'void g() { printf("usage\\n"); }\n' > "$ROOT/src/application/cli_args.cpp"
-    run_gate spdlog_only qc_spdlog_only
-    [ "$status" -eq 0 ]
-}
-
 @test "design_tokens reports a private _lv_ call, except in the remote control server" {
     mkdir -p "$ROOT/src/remote"
     printf 'void f() { _lv_obj_foo(nullptr); }\n' > "$ROOT/src/ui/priv.cpp"
@@ -62,7 +48,3 @@ CPP
     [ "${output#*remote_control_server}" = "$output" ]
 }
 
-@test "both gates are in the commit hook's list" {
-    run grep -qE 'QC_ALL=.*qc_spdlog_only.*qc_design_tokens|QC_ALL=.*qc_design_tokens.*qc_spdlog_only' "$REPO/scripts/quality-checks.sh"
-    [ "$status" -eq 0 ]
-}

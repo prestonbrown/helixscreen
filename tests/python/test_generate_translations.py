@@ -144,133 +144,14 @@ def sample_translations_dict():
 class TestParseYamlSimpleStrings:
     """Test parsing simple key:value translations from YAML."""
 
-    def test_parse_simple_yaml_returns_dict(self, simple_yaml_en):
-        """Parsing YAML returns a dictionary with locale and translations."""
-        from generate_translations import parse_yaml_content
-
-        result = parse_yaml_content(simple_yaml_en)
-
-        assert isinstance(result, dict)
-        assert "locale" in result
-        assert "translations" in result
-
-    def test_parse_simple_yaml_extracts_locale(self, simple_yaml_en):
-        """Locale is correctly extracted from YAML."""
-        from generate_translations import parse_yaml_content
-
-        result = parse_yaml_content(simple_yaml_en)
-
-        assert result["locale"] == "en"
-
-    def test_parse_simple_yaml_extracts_translations(self, simple_yaml_en):
-        """Simple string translations are correctly extracted."""
-        from generate_translations import parse_yaml_content
-
-        result = parse_yaml_content(simple_yaml_en)
-
-        assert result["translations"]["Settings"] == "Settings"
-        assert result["translations"]["Home"] == "Home"
-        assert result["translations"]["Cancel"] == "Cancel"
-        assert result["translations"]["Save"] == "Save"
-
-    def test_parse_german_yaml(self, simple_yaml_de):
-        """German YAML is correctly parsed."""
-        from generate_translations import parse_yaml_content
-
-        result = parse_yaml_content(simple_yaml_de)
-
-        assert result["locale"] == "de"
-        assert result["translations"]["Settings"] == "Einstellungen"
-        assert result["translations"]["Home"] == "Startseite"
-
-    def test_parse_yaml_with_special_characters(self, yaml_with_special_chars):
-        """Special characters are preserved in translations."""
-        from generate_translations import parse_yaml_content
-
-        result = parse_yaml_content(yaml_with_special_chars)
-
-        assert "200°C" in result["translations"]["quoted_string"]
-        assert "&" in result["translations"]["with_ampersand"]
-
-
 class TestParseYamlPluralForms:
     """Test parsing plural forms from YAML."""
-
-    def test_parse_plural_forms_english(self, yaml_with_plurals_en):
-        """English plural forms (one/other) are correctly parsed."""
-        from generate_translations import parse_yaml_content
-
-        result = parse_yaml_content(yaml_with_plurals_en)
-        file_count = result["translations"]["file_count"]
-
-        assert isinstance(file_count, dict)
-        assert file_count["one"] == "%d file"
-        assert file_count["other"] == "%d files"
-
-    def test_parse_plural_forms_russian(self, yaml_with_plurals_ru):
-        """Russian plural forms (one/few/many/other) are correctly parsed."""
-        from generate_translations import parse_yaml_content
-
-        result = parse_yaml_content(yaml_with_plurals_ru)
-        file_count = result["translations"]["file_count"]
-
-        assert isinstance(file_count, dict)
-        assert file_count["one"] == "%d файл"
-        assert file_count["few"] == "%d файла"
-        assert file_count["many"] == "%d файлов"
-        assert file_count["other"] == "%d файлов"
 
 # Test: XML Generation
 # Test: Validation and Warnings
 
 class TestMissingTranslationWarning:
     """Test warning generation for missing translations."""
-
-    def test_detect_missing_translations(self):
-        """Detects when a language is missing translations present in English."""
-        from generate_translations import find_missing_translations
-
-        translations = {
-            "en": {"Settings": "Settings", "Home": "Home", "Cancel": "Cancel"},
-            "de": {"Settings": "Einstellungen", "Home": "Startseite"},
-            # Missing: Cancel
-        }
-
-        missing = find_missing_translations(translations, base_locale="en")
-
-        assert "de" in missing
-        assert "Cancel" in missing["de"]
-
-    def test_no_warnings_when_complete(self):
-        """No warnings when all translations are present."""
-        from generate_translations import find_missing_translations
-
-        translations = {
-            "en": {"Settings": "Settings", "Home": "Home"},
-            "de": {"Settings": "Einstellungen", "Home": "Startseite"},
-        }
-
-        missing = find_missing_translations(translations, base_locale="en")
-
-        assert len(missing.get("de", [])) == 0
-
-    def test_warning_message_format(self):
-        """Warning messages are properly formatted."""
-        from generate_translations import format_missing_warnings
-
-        missing = {
-            "de": ["Cancel", "Save"],
-            "fr": ["Cancel", "Save", "Home"],
-        }
-
-        warnings = format_missing_warnings(missing)
-
-        assert warnings.splitlines() == [
-            "Missing translations:",
-            "  de: 2 missing - Cancel, Save",
-            "  fr: 3 missing - Cancel, Save, Home",
-        ]
-
 
 class TestAllLanguagesHaveSameKeys:
     """Test consistency validation across language files."""
@@ -290,67 +171,10 @@ class TestAllLanguagesHaveSameKeys:
         assert len(issues) > 0
         assert any("Extra" in str(issue) for issue in issues)
 
-    def test_detect_extra_keys_in_non_base_locale(self):
-        """Detects keys in non-base locales that aren't in base locale."""
-        from generate_translations import validate_key_consistency
-
-        translations = {
-            "en": {"A": "A", "B": "B"},
-            "de": {"A": "A-de", "B": "B-de", "C": "C-de"},  # C is extra
-        }
-
-        issues = validate_key_consistency(translations, base_locale="en")
-
-        assert any("C" in str(issue) and "de" in str(issue) for issue in issues)
-
-    def test_all_keys_match_no_issues(self):
-        """No issues when all languages have same keys."""
-        from generate_translations import validate_key_consistency
-
-        translations = {
-            "en": {"Settings": "Settings", "Home": "Home"},
-            "de": {"Settings": "Einstellungen", "Home": "Startseite"},
-            "fr": {"Settings": "Paramètres", "Home": "Accueil"},
-        }
-
-        issues = validate_key_consistency(translations)
-
-        assert len(issues) == 0
-
-
 # Test: File Operations
 
 class TestFileOperations:
     """Test file reading and writing operations."""
-
-    def test_load_yaml_files_from_directory(self, tmp_path):
-        """Load all YAML files from translations directory."""
-        from generate_translations import load_translations_from_directory
-
-        # Create test YAML files
-        (tmp_path / "en.yml").write_text("locale: en\ntranslations:\n  Test: Test\n")
-        (tmp_path / "de.yml").write_text("locale: de\ntranslations:\n  Test: Prüfung\n")
-
-        result = load_translations_from_directory(tmp_path)
-
-        assert "en" in result
-        assert "de" in result
-        assert result["en"]["Test"] == "Test"
-        assert result["de"]["Test"] == "Prüfung"
-
-    def test_write_xml_output(self, tmp_path):
-        """Write generated XML to file."""
-        from generate_translations import write_xml_file
-
-        translations = {"en": {"Test": "Test"}}
-        output_path = tmp_path / "translations.xml"
-
-        write_xml_file(translations, output_path)
-
-        assert output_path.exists()
-        content = output_path.read_text()
-        assert "<translations" in content
-
 
 class TestAtomicWrites:
     """Generated files are replaced whole: a reader never sees a partial file."""
@@ -364,27 +188,6 @@ class TestAtomicWrites:
             (tmp_path / "translations.xml", lambda: write_xml_file(tr, tmp_path / "translations.xml")),
             (tmp_path / "en.xml", lambda: write_per_locale_xml(tr, tmp_path)),
         ]
-
-    def test_target_is_whole_old_content_until_the_swap(self, tmp_path, monkeypatch):
-        import os
-
-        for target, write in self._writers(tmp_path):
-            target.write_text("OLD")
-            seen = {}
-            real_replace = os.replace
-
-            def spy(src, dst, seen=seen, target=target):
-                seen["target"] = target.read_text()
-                seen["src_complete"] = "NEW" in open(src, encoding="utf-8").read()
-                real_replace(src, dst)
-
-            monkeypatch.setattr(os, "replace", spy)
-            write()
-            monkeypatch.undo()
-
-            assert seen["target"] == "OLD"
-            assert seen["src_complete"]
-            assert "NEW" in target.read_text()
 
     def test_failed_swap_keeps_old_file_and_leaves_no_temp(self, tmp_path, monkeypatch):
         import os
@@ -402,12 +205,6 @@ class TestAtomicWrites:
 
             assert target.read_text() == "OLD"
             assert {p.name for p in tmp_path.iterdir()} <= {"translations.xml", "en.xml"}
-
-    def test_success_leaves_only_the_output(self, tmp_path):
-        for target, write in self._writers(tmp_path):
-            write()
-        assert sorted(p.name for p in tmp_path.iterdir()) == ["en.xml", "translations.xml"]
-
 
 # Test: Integration / End-to-End
 

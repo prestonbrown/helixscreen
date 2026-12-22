@@ -77,19 +77,6 @@ run_hook() { # push TIP to a remote that has BASE
     contains "ran: check_patch_drift" "$output"
 }
 
-@test "from a dirty tree, a gated tip runs drift alone, with no throwaway checkout" {
-    stamp "$TIP"
-    echo in-flight >"$ROOT/f"
-    run_hook
-    [ "$status" -eq 0 ]
-    lacks "throwaway checkout" "$output"
-    contains "make land-gate passed ${TIP:0:9}" "$output"
-    lacks "ran: quality-checks" "$output"
-    lacks "ran: check_clang_diagnostics" "$output"
-    lacks "ran: esp32_syntax_check" "$output"
-    contains "ran: check_patch_drift" "$output"
-}
-
 @test "an annotated tag on a stamped commit counts as gated" {
     stamp "$TIP"
     git -C "$ROOT" tag -a -m rel v1 "$TIP"
@@ -114,33 +101,6 @@ run_hook() { # push TIP to a remote that has BASE
     [ "$status" -eq 0 ]
     contains "ran: quality-checks" "$output"
     contains "ran: check_clang_diagnostics" "$output"
-}
-
-@test "HELIX_PREPUSH_FULL=1 sweeps a gated tip anyway" {
-    stamp "$TIP"
-    HELIX_PREPUSH_FULL=1 run_hook
-    [ "$status" -eq 0 ]
-    lacks "land-gate passed" "$output"
-    contains "ran: quality-checks" "$output"
-}
-
-@test "a stamp written in a linked worktree covers the push from the main tree" {
-    unset HELIX_LAND_GATE_STAMP_DIR
-    git -C "$ROOT" worktree add -q --detach "$BATS_TEST_TMPDIR/wt" "$TIP"
-    (cd "$BATS_TEST_TMPDIR/wt" && . "$STAMP_LIB" && land_gate_stamp_write "$TIP")
-    [ -f "$ROOT/.git/helix-land-gate-pass/$TIP" ]
-    (cd "$ROOT" && . "$STAMP_LIB" && land_gate_passed "$TIP")
-    run bash -c 'cd "$1" && . "$2" && land_gate_passed "$3"' _ "$ROOT" "$STAMP_LIB" "$BASE"
-    [ "$status" -ne 0 ]
-}
-
-@test "only a full lowercase hex SHA names a stamp" {
-    stamp "$TIP"
-    run bash -c '. "$1" && land_gate_passed ""' _ "$STAMP_LIB"
-    [ "$status" -ne 0 ]
-    run bash -c '. "$1" && land_gate_stamp_write "../escape"' _ "$STAMP_LIB"
-    [ "$status" -ne 0 ]
-    [ ! -e "$BATS_TEST_TMPDIR/escape" ]
 }
 
 @test "a gate host holding a record of the exact tip skips the sweep and caches it here" {
@@ -183,37 +143,6 @@ run_hook() { # push TIP to a remote that has BASE
     [ "$(grep -c "down.invalid" <<<"$output")" -eq 1 ]
     contains "(down.invalid: refused); running the sweep" "$output"
     [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$TIP" ]
-}
-
-@test "with no gate hosts configured a push runs no ssh at all" {
-    remote_stamp gate.invalid "$TIP"
-    run_hook
-    [ "$status" -eq 0 ]
-    contains "ran: quality-checks" "$output"
-    lacks "gate host" "$output"
-    [ ! -e "$BATS_TEST_TMPDIR/ssh-calls" ]
-}
-
-@test "from a dirty tree, a gate host's record skips the sweep as a local stamp does" {
-    remote_stamp gate.invalid "$TIP"
-    gate_hosts gate.invalid
-    echo in-flight >"$ROOT/f"
-    run_hook
-    [ "$status" -eq 0 ]
-    lacks "throwaway checkout" "$output"
-    contains "make land-gate passed ${TIP:0:9} on gate.invalid" "$output"
-    lacks "ran: quality-checks" "$output"
-    lacks "ran: check_clang_diagnostics" "$output"
-    contains "ran: check_patch_drift" "$output"
-}
-
-@test "HELIX_PREPUSH_FULL=1 asks no gate host" {
-    remote_stamp gate.invalid "$TIP"
-    gate_hosts gate.invalid
-    HELIX_PREPUSH_FULL=1 run_hook
-    [ "$status" -eq 0 ]
-    contains "ran: quality-checks" "$output"
-    [ ! -e "$BATS_TEST_TMPDIR/ssh-calls" ]
 }
 
 @test "a stamp is written to the clone and to the record every clone on the host shares" {

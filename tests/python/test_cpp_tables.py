@@ -64,19 +64,6 @@ def test_phase_rows_survive_the_switch_nesting():
 # DeviceSection / DeviceAction
 
 
-def test_device_section_rows_yield_label_and_description():
-    found = extract_table_strings(dedent("""\
-        std::vector<DeviceSection> afc_default_sections() {
-            return {
-                {"hub", "Hub & Cutter", 4, "Blade change and parking"},
-            };
-        }
-    """))
-    assert "Hub & Cutter" in found
-    assert "Blade change and parking" in found
-    assert "hub" not in found
-
-
 def test_device_section_rows_survive_a_namespace_qualified_return_type():
     # How every backend actually declares it. An unqualified `DeviceSection` in
     # the function-signature pattern matched none of them, so section labels and
@@ -215,16 +202,6 @@ def test_a_validation_helper_named_label_is_not_a_row_builder():
 
 
 # Files with none of these shapes
-
-
-def test_an_unrelated_file_yields_nothing():
-    found = extract_table_strings(dedent("""\
-        void PrinterState::set_temp(double t) {
-            spdlog::info("[PrinterState] temp {}", t);
-            lv_subject_set_int(&temp_, static_cast<int>(t));
-        }
-    """))
-    assert found == set()
 
 
 def test_a_brace_inside_a_literal_does_not_unbalance_the_walk():

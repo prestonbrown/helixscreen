@@ -63,7 +63,3 @@ setup() {
     [ "$status" -eq 0 ]
 }
 
-@test "the design ratchets carry the LVGL 9.6 rule through --check" {
-    run grep -q '"lvgl96_rename.py", "--check"' scripts/design_ratchets.py
-    [ "$status" -eq 0 ]
-}

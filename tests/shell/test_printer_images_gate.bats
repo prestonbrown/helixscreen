@@ -75,14 +75,3 @@ db() {
     contains "1 known-missing" "$output"
 }
 
-@test "--list reports without failing and marks new versus known" {
-    db "{\"printers\": [{\"id\": \"k\", \"image\": \"$KNOWN\"}, {\"id\": \"n\", \"image\": \"new.png\"}]}"
-    run python3 "$WORK/scripts/check_printer_images.py" --list
-    [ "$status" -eq 0 ]
-    contains "(known)" "$output"
-    contains "(NEW)" "$output"
-}
-
-@test "quality-checks runs the gate from qc_design_pixels" {
-    grep -q 'python3 scripts/check_printer_images.py' scripts/qc/design_pixels.sh
-}

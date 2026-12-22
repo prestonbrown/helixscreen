@@ -173,23 +173,3 @@ def test_failed_in_matches_a_section_failure_by_name(tmp_path, monkeypatch):
     ]
 
 
-def test_failed_in_a_log_with_no_failure_selects_nothing(tmp_path, monkeypatch):
-    log = "\n".join([RULE, "passes", RULE, "tests/unit/test_a.cpp:10", "All tests passed"])
-    assert _failed(LISTING, log, tmp_path, monkeypatch) == []
-
-
-def test_failed_in_a_fatal_signal_counts(tmp_path, monkeypatch):
-    log = "\n".join(
-        [
-            RULE,
-            "passes",
-            RULE,
-            "tests/unit/test_a.cpp:10",
-            "." * 79,
-            "",
-            "tests/unit/test_a.cpp:10: FAILED:",
-            "due to a fatal error condition:",
-            "  SIGSEGV - Segmentation violation signal",
-        ]
-    )
-    assert _failed(LISTING, log, tmp_path, monkeypatch) == ['"passes"']

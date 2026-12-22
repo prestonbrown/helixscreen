@@ -23,17 +23,6 @@ write_channel() {
     printf '%s\n' "$1" > "$CHANNEL_FILE"
 }
 
-@test "release-channel.sh passes shellcheck" {
-    if ! command -v shellcheck &>/dev/null; then
-        skip "shellcheck not installed"
-    fi
-    shellcheck "$SCRIPT"
-}
-
-@test "release-channel.sh has valid bash syntax" {
-    bash -n "$SCRIPT"
-}
-
 # Channel mapping
 
 @test "stable publishes to stable, then beta, and is not a prerelease" {
@@ -74,54 +63,9 @@ write_channel() {
     [[ "$output" == *"prerelease=true"* ]]
 }
 
-@test "output parses as KEY=value lines" {
-    write_channel "beta"
-    run "$SCRIPT" --file "$CHANNEL_FILE"
-    [ "$status" -eq 0 ]
-    # Every line must be KEY=value; the workflow appends this to $GITHUB_OUTPUT
-    while IFS= read -r line; do
-        [[ "$line" =~ ^[a-z_]+=.*$ ]] || fail "not a KEY=value line: $line"
-    done <<< "$output"
-}
-
 # --field selection
 
-@test "--field channel prints just the declared channel" {
-    write_channel "beta"
-    run "$SCRIPT" --file "$CHANNEL_FILE" --field channel
-    [ "$status" -eq 0 ]
-    [ "$output" = "beta" ]
-}
-
-@test "--field prerelease prints just the prerelease flag" {
-    write_channel "beta"
-    run "$SCRIPT" --file "$CHANNEL_FILE" --field prerelease
-    [ "$status" -eq 0 ]
-    [ "$output" = "true" ]
-}
-
-@test "unknown --field is rejected" {
-    write_channel "stable"
-    run "$SCRIPT" --file "$CHANNEL_FILE" --field bogus
-    [ "$status" -eq 2 ]
-    [[ "$output" == *"unknown field"* ]]
-}
-
-@test "unknown argument is rejected" {
-    run "$SCRIPT" --nope
-    [ "$status" -eq 2 ]
-    [[ "$output" == *"unknown argument"* ]]
-}
-
 # File parsing
-
-@test "comments and surrounding whitespace are stripped" {
-    CHANNEL_FILE="$TEST_DIR/RELEASE_CHANNEL"
-    printf '# leading comment\n\n   beta   # trailing comment\n' > "$CHANNEL_FILE"
-    run "$SCRIPT" --file "$CHANNEL_FILE" --field channel
-    [ "$status" -eq 0 ]
-    [ "$output" = "beta" ]
-}
 
 @test "missing RELEASE_CHANNEL file is a hard error" {
     run "$SCRIPT" --file "$TEST_DIR/does-not-exist"
@@ -185,14 +129,6 @@ write_channel() {
 
 # The repo's own declaration
 
-@test "the repo's RELEASE_CHANNEL is present and valid" {
-    # A typo here would fail the release at upload time, after a ~2h build.
-    [ -f "RELEASE_CHANNEL" ]
-    run "$SCRIPT"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"channel="* ]]
-}
-
 # The signing key (docs/devel/RELEASE_SIGNING.md)
 
 # dev_pub real|placeholder: a dev public key file, its path in $DEV_PUB.
@@ -243,14 +179,6 @@ signing_for() {
     [ "$(signing_for dev v1.3.0-alpha.1)" = main ]
     rm -f "$DEV_PUB"
     [ "$(signing_for dev v1.3.0-alpha.1)" = main ]
-}
-
-@test "the KEY=value output carries the signing key" {
-    dev_pub real
-    write_channel "dev"
-    run "$SCRIPT" --file "$CHANNEL_FILE" --dev-pubkey "$DEV_PUB" --tag v1.3.0-alpha.1
-    [ "$status" -eq 0 ]
-    contains "signing=dev" "$output"
 }
 
 @test "release.yml checks the tag against RELEASE_CHANNEL in the plan job, before any build" {

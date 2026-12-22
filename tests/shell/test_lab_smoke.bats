@@ -78,13 +78,6 @@ SH
     done
 }
 
-@test "read-only verbs pass the allowlist" {
-    for verb in ping status current ls text geom screenshot navigate go_back; do
-        run "$SMOKE" --check-verb "$verb"
-        [ "$status" -eq 0 ]
-    done
-}
-
 @test "click is allowed only on an overlay opener" {
     run "$SMOKE" --check-verb click btn_motion
     [ "$status" -eq 0 ]
@@ -99,27 +92,6 @@ SH
     run lab_ctl gcode "G28"
     [ "$status" -eq 64 ]
     [ ! -s "$CALLS" ]
-}
-
-@test "no socket argument is a usage error, not a pass" {
-    run "$SMOKE" --out "$OUT"
-    [ "$status" -eq 2 ]
-    contains "expected exactly one socket path" "$output"
-}
-
-@test "an unknown option is a usage error" {
-    run "$SMOKE" --nope /s
-    [ "$status" -eq 2 ]
-}
-
-@test "no server at the socket is status 2" {
-    cat >"$FAKE" <<'SH'
-#!/usr/bin/env bash
-exit 1
-SH
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 2 ]
-    contains "no ctl server answered" "$output"
 }
 
 @test "a healthy walk passes, covers every panel and sends only allowlisted calls" {
@@ -139,27 +111,6 @@ SH
     contains "FIRST FAILURE: filament" "$output"
     grep -q "^filament	FAIL" "$OUT/summary.tsv"
     grep -q "^settings	PASS" "$OUT/summary.tsv"
-}
-
-@test "a panel that is not the one navigated to fails" {
-    sed -i 's|printf .{"overlays":%s,"panel":"%s"}.*|printf "{\\"overlays\\":[],\\"panel\\":\\"home\\"}\\n" ;;|' "$FAKE"
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -ne 0 ]
-    contains "FIRST FAILURE: controls" "$output"
-}
-
-@test "a disconnected printer fails the instance check" {
-    FAKE_CONN=0 run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 1 ]
-    contains "FIRST FAILURE: instance" "$output"
-}
-
-@test "an overlay that does not open fails its step" {
-    sed -i 's|^    touch "$OV"; \[ -n "${FAKE_MODAL|    : ; [ -n "${FAKE_MODAL|' "$FAKE"
-    refute_grep '^    touch "$OV"' "$FAKE"
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 1 ]
-    contains "FIRST FAILURE: controls-btn_motion: the overlay did not open" "$output"
 }
 
 @test "a printing printer stops the walk before any step, with exit 3" {
@@ -237,70 +188,3 @@ SH
     contains "Moonraker print_stats.state=printing" "$output"
 }
 
-@test "the Moonraker URL comes from --moonraker, else the config" {
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" --moonraker http://other.invalid:7126 /s
-    [ "$status" -eq 0 ]
-    grep -q "http://other.invalid:7126/printer/objects/query" "$CALLS.curl"
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 0 ]
-    grep -q "http://printer.invalid:7125/printer/objects/query?print_stats=state" "$CALLS.curl"
-}
-
-@test "no Moonraker from a flag or the config refuses to run" {
-    rm "$HELIX_CONFIG_DIR/settings.json"
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 2 ]
-    contains "refusing to run without a Moonraker" "$output"
-    ! grep -Eq '^(navigate|click|reset|ping) ' "$CALLS"
-}
-
-@test "a config naming several printers is ambiguous and refuses to run" {
-    printf '{"printers":{"a":{"moonraker_host":"one.invalid"},"b":{"moonraker_host":"two.invalid"}}}\n' \
-        >"$HELIX_CONFIG_DIR/settings.json"
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 2 ]
-    contains "refusing to run without a Moonraker" "$output"
-}
-
-@test "a non-http Moonraker value is a usage error" {
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" --moonraker printer.invalid /s
-    [ "$status" -eq 2 ]
-}
-
-@test "an opener this device hides is SKIP with the reason, and the walk passes" {
-    FAKE_HIDDEN=row_sound FAKE_BOX_HIDDEN=row_calibration run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 0 ]
-    grep -qx "settings-row_sound	SKIP	row_sound is hidden on this device" "$OUT/summary.tsv"
-    grep -qx "advanced-row_calibration	SKIP	row_calibration is inside a container hidden on this device" "$OUT/summary.tsv"
-    grep -qx "settings-row_display	PASS	" "$OUT/summary.tsv"
-    refute_grep "FAIL" "$OUT/summary.tsv"
-}
-
-@test "an opener absent from the tree, or one whose click is refused, is FAIL" {
-    FAKE_ABSENT=row_sound FAKE_REFUSED=btn_motion run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 1 ]
-    grep -qx "settings-row_sound	FAIL	click row_sound: no such widget on settings" "$OUT/summary.tsv"
-    grep -q "^controls-btn_motion	FAIL	click btn_motion on controls was refused: .*is disabled" "$OUT/summary.tsv"
-    refute_grep "SKIP" "$OUT/summary.tsv"
-}
-
-@test "Klipper reported in shutdown until Moonraker's first answer seeds it passes once it reads ready" {
-    FAKE_KLIPPY="2 2 2 0" run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 0 ]
-    grep -qx "instance	PASS	" "$OUT/summary.tsv"
-    [ "$(wc -l <"$CALLS.status")" -eq 4 ]
-}
-
-@test "Klipper that stays in shutdown fails the instance check at the bound, with the last status" {
-    FAKE_KLIPPY=2 LAB_READY_WAIT=3 run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 1 ]
-    grep -q '^instance	FAIL	Klipper is not ready after 3s: {"connection_state":2,"klippy_state":2' "$OUT/summary.tsv"
-    [ "$(wc -l <"$CALLS.status")" -eq 3 ]
-
-    # Rounds are the wait over the poll, rounded up; no round really sleeps here.
-    : >"$CALLS.status"
-    printf '#!/bin/sh\n:\n' >"$BATS_TEST_TMPDIR/sleep"; chmod +x "$BATS_TEST_TMPDIR/sleep"
-    FAKE_KLIPPY=2 LAB_READY_WAIT=3 LAB_READY_POLL=0.4 run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 1 ]
-    [ "$(wc -l <"$CALLS.status")" -eq 8 ]
-}

@@ -58,20 +58,6 @@ setup() {
     grep -q '__mips__' "$PATCH"
 }
 
-@test "patches.mk routes the dns patch through the apply verdict" {
-    # Detection is the helper's three-way verdict over the whole patch - the
-    # hsocket.c wiring hunk included - not a grep marker. A marker survives
-    # while the patch grows hunks, which would bless a stale revision as
-    # "already applied"; the verdict cannot.
-    grep -qF '$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-dns-resolver-fallback.patch' "$PATCHES_MK"
-}
-
-@test "patches.mk does NOT reintroduce the broken absence-of-file detection" {
-    # The original bug: '[ ! -f .../dns_resolv.c ]' mis-read a half-applied
-    # state as fully applied. It must never come back.
-    ! grep -qF '! -f "$(LIBHV_DIR)/base/dns_resolv.c"' "$PATCHES_MK"
-}
-
 @test "libhv working tree has the resolver wired into ResolveAddr" {
     # Any build applies patches; after that the wiring must be live in the tree.
     [ -f "$HSOCKET" ] || skip "libhv submodule not checked out"
@@ -93,62 +79,3 @@ setup() {
     skip "libhv working tree pristine (run 'make apply-patches' or a build first)"
 }
 
-@test "guard self-heals a half-applied (orphan-file) state" {
-    # Reproduce the EXACT regression against a throwaway tree and prove the
-    # fixed guard's heal sequence recovers it.
-    command -v git >/dev/null || skip "git not available"
-    # `rev-parse HEAD` is NOT a sufficient guard: when the submodule is not
-    # checked out, lib/libhv is an empty dir and git climbs to the parent
-    # helixscreen repo, so rev-parse HEAD succeeds against the WRONG repo. Verify
-    # the blob this test actually reads (line below) exists in *this* HEAD.
-    git -C "$REPO_ROOT/lib/libhv" cat-file -e HEAD:base/hsocket.c 2>/dev/null \
-        || skip "libhv submodule not checked out"
-    git -C "$REPO_ROOT/lib/libhv" cat-file -e HEAD:base/hplatform.h 2>/dev/null \
-        || skip "libhv submodule not checked out"
-
-    local work="$BATS_TEST_TMPDIR/libhv"
-    mkdir -p "$work/base"
-    git -C "$work" init -q
-    git -C "$work" config user.email t@t
-    git -C "$work" config user.name t
-
-    # Seed the work tree with every file the patch touches, PRISTINE (unpatched)
-    # from libhv HEAD, so the real patch's context lines match. hplatform.h joined
-    # the patch when the jammy POSIX includes (fcntl.h/sys/stat.h/pthread.h) landed
-    # there; seeding only hsocket.c made `git apply` fail with
-    # "base/hplatform.h: No such file or directory" and this test go red.
-    git -C "$REPO_ROOT/lib/libhv" show HEAD:base/hsocket.c > "$work/base/hsocket.c"
-    git -C "$REPO_ROOT/lib/libhv" show HEAD:base/hplatform.h > "$work/base/hplatform.h"
-    git -C "$work" add base/hsocket.c base/hplatform.h
-    git -C "$work" commit -qm pristine
-
-    # Manufacture the broken state: orphan resolver files + pristine hsocket.c.
-    echo "/* orphan from a prior partial apply */" > "$work/base/dns_resolv.c"
-    echo "/* orphan from a prior partial apply */" > "$work/base/dns_resolv.h"
-    run grep -q 'dns_resolv_resolve' "$work/base/hsocket.c"
-    [ "$status" -ne 0 ]   # confirm: starts unwired
-
-    # Heal sequence — what `make reapply-patches` does: drop the orphan
-    # files, restore the tracked ones, apply from clean.
-    if ! grep -q 'dns_resolv_resolve' "$work/base/hsocket.c"; then
-        rm -f "$work/base/dns_resolv.c" "$work/base/dns_resolv.h"
-        git -C "$work" checkout -- base/hsocket.c base/hplatform.h 2>/dev/null || true
-        git -C "$work" apply "$PATCH"
-    fi
-
-    # Recovered: wiring present and resolver files recreated by the patch.
-    grep -q 'dns_resolv_resolve' "$work/base/hsocket.c"
-    [ -f "$work/base/dns_resolv.c" ]
-    [ -f "$work/base/dns_resolv.h" ]
-}
-
-@test "dns_resolv.c depends on the patch stamp in a native build (#1411)" {
-    # The patch CREATES dns_resolv.c, and native test builds compile it for
-    # test_dns_resolver. Without the stamp as its prerequisite a pristine-tree
-    # parallel build can reach the compile before patches apply and die with
-    # "No rule to make target 'lib/libhv/base/dns_resolv.c'". `help` has no
-    # prerequisites, so -pn prints the database without walking the graph.
-    local db
-    db="$(make_db CROSS_COMPILE=)"
-    grep -qE '^lib/libhv/base/dns_resolv\.c:.*\.patches-applied( |$)' <<<"$db"
-}

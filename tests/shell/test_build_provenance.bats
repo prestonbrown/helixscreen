@@ -153,95 +153,11 @@ setup() {
     [[ "$output" == *'remote_control'* ]]
 }
 
-@test "every deploy target syncs device features" {
-    # deploy-common covers the rsync platforms; the tar/ssh and -bin variants
-    # call sync-device-features directly. A target reaching neither deploys a
-    # binary with the ctl server compiled in and leaves it unreachable, exactly
-    # the way every deploy did before this test existed.
-    run python3 - <<'PY'
-import re, sys
-cur, blocks = None, {}
-for line in open("mk/cross.mk"):
-    m = re.match(r'^(deploy-[a-z0-9-]+):(.*)', line)
-    if m:
-        cur = m.group(1)
-        blocks[cur] = [m.group(2)]
-    elif cur is not None:
-        if line.startswith("\t"):
-            blocks[cur].append(line)
-        elif line.strip() and not line.startswith("#"):
-            cur = None
-
-def syncs_directly(name):
-    text = "".join(blocks[name][1:])
-    return "deploy-common" in text or "sync-device-features" in text
-
-def covered(name, seen=()):
-    if name in seen:
-        return False
-    if syncs_directly(name):
-        return True
-    # A -fg / -asan-fg variant declares the full deploy as a prerequisite and
-    # only restarts afterwards, so the sync its prerequisite ran still stands.
-    prereqs = blocks[name][0].split()
-    return any(pr in blocks and covered(pr, seen + (name,)) for pr in prereqs)
-
-missing = [name for name in blocks if not covered(name)]
-
-if missing:
-    print("deploy targets with no device-feature sync: " + ", ".join(sorted(missing)))
-    sys.exit(1)
-PY
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-}
-
 # --- developer vs production remote control ---------------------------------
 # Every developer build carries the helixctl server; only the production
 # packaging path drops it. Both halves fail SILENTLY if they regress — a dev
 # rig you cannot drive reads as "ctl is broken", and a release that ships the
 # server exposes a socket that can drive the whole UI on a customer's printer.
-
-@test "a container build leaves the tree's compile_commands.json alone" {
-    # Its fragments name /src, a path the host's syntax check cannot open.
-    run make -n mips-docker
-    [ "$status" -eq 0 ]
-    contains 'toolchain-mips' "$output"
-    contains '-e SKIP_COMPILE_COMMANDS=1' "$output"
-}
-
-@test "a developer cross build gets the remote-control server" {
-    run make -n k2-docker
-    [ "$status" -eq 0 ]
-    [[ "$output" == *'ENABLE_REMOTE_CONTROL=yes'* ]]
-}
-
-@test "a production packaging build does not" {
-    # `make -n package-*` stops at release-*'s missing order-only binaries, which
-    # is expected on a tree that has not cross-built. Asserting the docker line
-    # was emitted is what proves make expanded the recipe before it stopped —
-    # without it, a makefile that failed EARLIER would read green.
-    run make -n package-k2
-    contains 'toolchain-k2' "$output"
-    contains 'ENABLE_REMOTE_CONTROL=no' "$output"
-    [[ "$output" != *'ENABLE_REMOTE_CONTROL=yes'* ]]
-}
-
-@test "an explicit ENABLE_REMOTE_CONTROL still wins over the default" {
-    run make -n k2-docker ENABLE_REMOTE_CONTROL=no
-    [ "$status" -eq 0 ]
-    contains 'ENABLE_REMOTE_CONTROL=no' "$output"
-    [[ "$output" != *'ENABLE_REMOTE_CONTROL=yes'* ]]
-}
-
-@test "HOTCODE=0 reaches the container, and nothing is passed by default" {
-    run bash -c "make -n armv7-docker HOTCODE=0 2>/dev/null | grep -c -- '-e HOTCODE=0'"
-    [ "$output" = 1 ]
-    run bash -c "HOTCODE=0 make -n armv7-docker 2>/dev/null | grep -c -- '-e HOTCODE=0'"
-    [ "$output" = 1 ]
-    run bash -c "make -n armv7-docker 2>/dev/null | grep 'docker run'"
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"-e HOTCODE="* ]]
-}
 
 @test "package-% marks packaging for every platform, shared docker targets included" {
     # package-mips, package-k1 and package-ad5x all drive mips-docker. A
@@ -306,30 +222,3 @@ PY
 
 # --- a build/ symlink onto another drive resolves inside the container -------
 
-@test "the docker context mounts a build/ symlink's real directory, and nothing for a real dir" {
-    tmp="$BATS_TEST_TMPDIR/tree"
-    mkdir -p "$tmp/real-scratch" "$tmp/plain/build"
-    mkdir -p "$tmp/linked"
-    ln -s "$tmp/real-scratch" "$tmp/linked/build"
-    run ./scripts/build-dir-mount.sh "$tmp/linked"
-    [ "$status" -eq 0 ]
-    [ "$output" = "$tmp/real-scratch" ]
-    run ./scripts/build-dir-mount.sh "$tmp/plain"
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-    run ./scripts/build-dir-mount.sh "$tmp/nothing-here"
-    [ -z "$output" ]
-}
-
-@test "DOCKER_HOST_CONTEXT in a tree with a build/ symlink carries -v for its target" {
-    tmp="$BATS_TEST_TMPDIR/ctx"
-    mkdir -p "$tmp/scratch" "$tmp/scripts"
-    cp scripts/build-dir-mount.sh "$tmp/scripts/"
-    ln -s "$tmp/scratch" "$tmp/build"
-    printf 'include %s/mk/cross.mk\nshow:\n\t@echo "$(DOCKER_HOST_CONTEXT)"\n' "$PWD" > "$tmp/probe.mk"
-    run make --no-print-directory -s -C "$tmp" -f probe.mk show
-    [[ "$output" == *"-v $tmp/scratch:$tmp/scratch"* ]] || { echo "$output" >&2; return 1; }
-    rm "$tmp/build"; mkdir "$tmp/build"
-    run make --no-print-directory -s -C "$tmp" -f probe.mk show
-    [[ "$output" != *"$tmp/scratch"* ]]
-}

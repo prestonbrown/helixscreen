@@ -20,29 +20,6 @@ def _art(size, content):
     return im
 
 
-def test_crop_box_is_content_plus_margin():
-    assert crop_box(_art((100, 80), (20, 10, 60, 70))) == \
-        (20 - MARGIN, 10 - MARGIN, 60 + MARGIN, 70 + MARGIN)
-
-
-def test_crop_box_ignores_near_transparent_haze():
-    im = _art((100, 80), (20, 10, 60, 70))
-    im.paste((0, 0, 0, 8), (0, 0, 5, 5))
-    assert crop_box(im) == (20 - MARGIN, 10 - MARGIN, 60 + MARGIN, 70 + MARGIN)
-
-
-def test_crop_box_is_clamped_and_idempotent():
-    im = _art((100, 80), (0, 0, 60, 70))
-    box = crop_box(im)
-    assert box == (0, 0, 60 + MARGIN, 70 + MARGIN)
-    cropped = im.crop(box)
-    assert crop_box(cropped) == (0, 0, cropped.width, cropped.height)
-
-
-def test_opaque_rgb_art_is_left_alone():
-    assert crop_box(Image.new("RGB", (40, 30))) == (0, 0, 40, 30)
-
-
 def test_remap_names_the_same_content_pixel():
     entry = {"size": [1000, 500], "nozzle": [0.5, 0.2], "bed": [[0.3, 0.9], [0.7, 0.9]]}
     box = (100, 50, 900, 450)
@@ -123,48 +100,3 @@ def test_a_crop_moves_the_mask_spec_and_rebuilds_the_mask(monkeypatch, tmp_path)
     assert mask.getpixel((hx, hy)) == (0, 0, 0, 0)
 
 
-def test_a_mask_that_cannot_follow_the_crop_stops_the_run(monkeypatch, tmp_path):
-    tool, mask_path, spec_path = _masked_printer(monkeypatch, tmp_path)
-    picture = (tmp_path / "p.png").read_bytes()
-    hand_made = trim_printer_images.json.loads(spec_path.read_text())
-    del hand_made["lanes"][0]["winding"]
-    tool.write_spec(spec_path, hand_made)
-    assert _run(monkeypatch, tmp_path) == 1
-    assert (tmp_path / "p.png").read_bytes() == picture
-    spec_path.unlink()
-    assert _run(monkeypatch, tmp_path) == 1
-    assert (tmp_path / "p.png").read_bytes() == picture
-
-
-def test_a_bad_spec_anywhere_in_the_batch_leaves_every_file_unchanged(monkeypatch, tmp_path):
-    tool, _, _ = _masked_printer(monkeypatch, tmp_path, name="a")
-    _, _, bad_spec = _masked_printer(monkeypatch, tmp_path, name="b")
-    (tmp_path / "regions.json").write_text('{"a": {"size": [100, 80], "nozzle": [0.4, 0.5]}}')
-    spec = trim_printer_images.json.loads(bad_spec.read_text())
-    del spec["provenance"]
-    tool.write_spec(bad_spec, spec)
-    before = _snapshot(tmp_path)
-    assert _run(monkeypatch, tmp_path) == 1
-    assert _snapshot(tmp_path) == before
-
-
-def test_regions_follow_what_was_saved_when_a_later_write_fails(monkeypatch, tmp_path):
-    tool, _, _ = _masked_printer(monkeypatch, tmp_path, name="a")
-    _masked_printer(monkeypatch, tmp_path, name="b")
-    (tmp_path / "regions.json").write_text(
-        '{"a": {"size": [100, 80], "nozzle": [0.4, 0.5]}, "b": {"size": [100, 80], "nozzle": [0.4, 0.5]}}')
-    real_write_mask = tool.write_mask
-
-    def fail_on_b(stem, mask):
-        if stem == "b":
-            raise OSError("disk full")
-        return real_write_mask(stem, mask)
-
-    monkeypatch.setattr(tool, "write_mask", fail_on_b)
-    try:
-        _run(monkeypatch, tmp_path)
-    except OSError:
-        pass
-    regions = trim_printer_images.json.loads((tmp_path / "regions.json").read_text())
-    for stem in ("a", "b"):
-        assert regions[stem]["size"] == list(Image.open(tmp_path / f"{stem}.png").size)

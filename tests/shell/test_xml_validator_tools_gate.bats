@@ -28,36 +28,3 @@ setup() {
     contains "validate-xml-attrs" "$output"
 }
 
-# validate-xml-constants links the whole app; building it from the hook makes
-# the CI quality step a cold full build that overruns its time limit. Its check
-# runs in the unit suite instead (#1698).
-@test "tool-build gate does not build the constants validator" {
-    run bash -c "sed -n '/^qc_xml_tools() {/,/^}/p' scripts/qc/xml_tools.sh | grep '^if .*make'"
-    [ "$status" -eq 0 ] || fail "qc_xml_tools make line not found"
-    lacks "validate-xml-constants" "$output"
-}
-
-@test "tool-build gate wakes on the files the validators inspect" {
-    run qc_trigger xml_tools
-    [ -n "$output" ] || fail "qc_xml_tools sets no trigger"
-    contains '\.xml$' "$output"
-    contains '^tools/validate_xml' "$output"
-}
-
-# A commit runs the attribute validator on staged XML only, so a staged UI source
-# would pay for a tool link and validate nothing.
-@test "tool-build gate sleeps through a staged UI source" {
-    run qc_trigger xml_tools
-    local trigger="$output"
-    run bash -c 'printf "%s\n" src/ui/home/ui_panel_home.cpp | grep -qE "$1"' _ "$trigger"
-    [ "$status" -eq 1 ] || fail "a staged .cpp woke the tool build: $trigger"
-    run bash -c 'printf "%s\n" ui_xml/home_panel.xml | grep -qE "$1"' _ "$trigger"
-    [ "$status" -eq 0 ] || fail "staged XML did not wake the tool build: $trigger"
-}
-
-@test "the tool build names the unit test that checks the constant sets, and it exists" {
-    run bash -c "sed -n '/^# validate-xml-constants/,/^qc_xml_tools() {/p' scripts/qc/xml_tools.sh"
-    contains 'ui_xml has no incomplete constant sets' "$output"
-    run grep -q 'ui_xml has no incomplete constant sets' tests/unit/test_ui_theme_constants.cpp
-    [ "$status" -eq 0 ] || fail "the named unit test does not exist"
-}

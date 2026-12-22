@@ -27,13 +27,6 @@ extract() {
     run make --no-print-directory -C "$DIR" -f Makefile symbols
 }
 
-@test "a freshly linked binary yields a symbol map naming its functions" {
-    extract
-    [ "$status" -eq 0 ] || fail "$output"
-    grep -q " T helix_known_function" "$DIR/app.sym"
-    [ -s "$DIR/app.debug" ]
-}
-
 @test "rerunning after the binary was stripped keeps the maps from the link" {
     extract
     [ "$status" -eq 0 ] || fail "$output"

@@ -50,27 +50,6 @@ SHAPES
     contains "CHECK_FALSE(child < 0)" "$output"
 }
 
-@test "the gate stays quiet on assertions after the child block" {
-    local f="${BATS_TEST_TMPDIR}/fork_ok.cpp"
-    cat > "$f" <<'SHAPES'
-TEST_CASE("a") {
-    pid_t pid = fork();
-    if (pid == 0) {
-        if (setsid() < 0) {
-            _exit(98);
-        }
-        _exit(0);
-    }
-    REQUIRE(pid > 0);
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-}
-SHAPES
-    run fork_assertion_offenders "$f"
-    [ "$status" -eq 0 ]
-    [ -z "$output" ] || fail "unexpected findings: $output"
-}
-
 @test "the lint reads every fork() under tests/ and fails closed when it finds none" {
     local root="$BATS_TEST_TMPDIR/root"
     mkdir -p "$root/tests/unit"

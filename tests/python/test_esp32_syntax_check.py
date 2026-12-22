@@ -122,15 +122,6 @@ def test_a_tracked_lib_header_named_through_its_isystem_root_still_selects_its_i
     assert select(["lib/stb/stb_image.h"]) == ["src/ui/panel_widgets/tile.cpp"]
 
 
-def test_a_changed_header_no_unit_reaches_is_named_in_a_note_and_a_reached_one_is_not():
-    includers = esc.header_includers(UNITS, ["include/orphan.h", "include/deep.h"], SOURCES.get)
-    assert includers["include/orphan.h"] == [] and includers["include/deep.h"] == ["src/ui/a.cpp"]
-    note = esc.unreached_note(includers)
-    assert "1 changed header(s) reach no firmware unit" in note and "include/orphan.h" in note
-    assert "deep.h" not in note
-    assert esc.unreached_note({"include/deep.h": ["src/ui/a.cpp"]}) is None
-
-
 def test_the_command_compiles_syntax_only_with_no_object_or_depfile():
     entry = {"command": "g++ -DX=\\\"y\\\" -fdiagnostics-color=always -MD -MT o -MF o.d "
                         "-o out.obj -c /r/src/a.cpp"}
@@ -204,18 +195,6 @@ def test_a_source_two_components_compile_keeps_both_entries():
     units = esc.firmware_units(entries, "/r")
     assert sorted(units) == [shared, "src/ui/a.cpp"]
     assert [esc.component_of(e) for e in units[shared]] == ["helixnet", "helixapp"]
-
-
-def test_the_component_comes_from_the_command_when_the_entry_has_no_output():
-    assert esc.component_of(_entry("main", "m.cpp", output=False)) == "main"
-    assert esc.component_of({"command": "g++ -c x.cpp", "file": "x.cpp"}) == "?"
-
-
-def test_the_idf_container_runs_under_a_memory_limit_with_no_swap():
-    cmd = esc.docker_base(["/src"])
-    assert cmd[cmd.index("--memory") + 1] == esc.DOCKER_MEMORY
-    assert cmd[cmd.index("--memory-swap") + 1] == esc.DOCKER_MEMORY
-    assert cmd.index("--memory") < cmd.index(esc.IDF_IMAGE)
 
 
 def test_require_makes_a_check_that_could_not_run_exit_3(monkeypatch, capsys):

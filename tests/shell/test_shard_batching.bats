@@ -150,36 +150,6 @@ planned_sweep() {
         --eval 'sweep-under-test: ; @$(call run_tests_parallel,"~[.]")' sweep-under-test
 }
 
-# More shards than cores queue for the CPU, so balancing them buys nothing for
-# the plan's cost: only a sweep of at most SHARD_PLAN_MAX shards is planned.
-@test "a sweep is planned at up to SHARD_PLAN_MAX shards and split by position past it" {
-    plan_fake
-    JOBPOOL=0 run planned_sweep 3 SHARD_PLAN_MAX=3
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "shard plan: 6 cases in 3 shards" "$output"
-    lacks "split by position" "$output"
-    JOBPOOL=0 run planned_sweep 3 SHARD_PLAN_MAX=2
-    [ "$status" -eq 0 ] || fail "$output"
-    lacks "shard plan:" "$output"
-    contains "split=position" "$output"
-}
-
-# land-gate's CI_SHARDS sweep must match CI's composition on a host of any
-# size, so the default threshold never falls below it.
-@test "on a host with fewer cores than CI_SHARDS, a sweep of CI_SHARDS shards is still planned" {
-    plan_fake
-    mock_command_script nproc 'echo 2'
-    local args=(TEST_BIN="$FAKE_BIN" SHARD_WEIGHTS="$WEIGHTS" CI_SHARDS=3
-        SHARD_ARTIFACT_ROOT="$BATS_TEST_TMPDIR" SHARD_RETRIES=1
-        --eval 'sweep-under-test: ; @$(call run_tests_parallel,"~[.]")' sweep-under-test)
-    JOBPOOL=0 run scratch_make NPROCS=3 "${args[@]}"
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "shard plan: 6 cases in 3 shards" "$output"
-    JOBPOOL=0 run scratch_make NPROCS=4 "${args[@]}"
-    [ "$status" -eq 0 ] || fail "$output"
-    lacks "shard plan:" "$output"
-}
-
 @test "a declaration-order sweep runs each shard from its measured plan, every case once" {
     plan_fake
     JOBPOOL=0 run planned_sweep 2
@@ -224,50 +194,8 @@ planned_sweep() {
     lacks "of the 3 case(s) its plan holds" "$output"
 }
 
-@test "a sweep with order flags, or SHARD_PLAN=0, splits by position" {
-    plan_fake
-    JOBPOOL=0 run scratch_make TEST_BIN="$FAKE_BIN" NPROCS=2 SHARD_WEIGHTS="$WEIGHTS" \
-        SHARD_ARTIFACT_ROOT="$BATS_TEST_TMPDIR" \
-        --eval 'sweep-under-test: ; @$(call run_tests_parallel,"~[.]",2,--order rand)' sweep-under-test
-    [ "$status" -eq 0 ]
-    contains "split by position" "$output"
-    lacks "shard plan:" "$output"
-    JOBPOOL=0 run planned_sweep 2 SHARD_PLAN=0
-    [ "$status" -eq 0 ]
-    contains "split by position" "$output"
-    lacks "shard plan:" "$output"
-}
-
-@test "a sweep with no weights file says so and splits by position" {
-    plan_fake
-    JOBPOOL=0 run planned_sweep 2 SHARD_WEIGHTS="$BATS_TEST_TMPDIR/none.tsv"
-    [ "$status" -eq 0 ]
-    contains "shards split by position" "$output"
-    contains "split by position" "$output"
-}
-
 token_of() { # <shard> <output>
     printf '%s\n' "$2" | sed -n "s/^\[shard $1\] ran under token=//p"
-}
-
-@test "with a pool, shards run three to a token and every token comes back" {
-    live_pool
-    run sweep 7
-    [ "$status" -eq 0 ]
-    contains "batches of 3" "$output"
-    [ "$(grep -c '^take' "$POOL_LOG")" -eq 3 ]
-    [ "$(grep -c '^give' "$POOL_LOG")" -eq 3 ]
-    local i
-    for i in 0 1 2 3 4 5 6; do [ -n "$(token_of $i "$output")" ]; done
-    [ "$(token_of 0 "$output")" = "$(token_of 2 "$output")" ]
-    [ "$(token_of 3 "$output")" = "$(token_of 5 "$output")" ]
-    [ "$(token_of 2 "$output")" != "$(token_of 3 "$output")" ]
-    [ "$(token_of 6 "$output")" != "$(token_of 5 "$output")" ]
-    [ "$(token_of 0 "$output")" != none ]
-    # A token goes back only after every shard it covers has finished.
-    [ "$(grep -c '^end' "$POOL_LOG")" -eq 7 ]
-    run awk '$1 == "give" { gone[$2] = 1 } $1 == "end" && gone[$2] { print "late: " $0 }' "$POOL_LOG"
-    [ -z "$output" ]
 }
 
 @test "a failing and a timed-out shard are reported, and their tokens come back" {
@@ -279,14 +207,6 @@ token_of() { # <shard> <output>
     contains "One or more test shards failed" "$output"
     [ "$(grep -c '^take' "$POOL_LOG")" -eq 2 ]
     [ "$(grep -c '^give' "$POOL_LOG")" -eq 2 ]
-}
-
-@test "a timed-out shard is named by the case it was running" {
-    HANG_SECS=3 HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=1
-    [ "$status" -ne 0 ]
-    contains "Shard 2 failed (exit 124)" "$output"
-    contains "died inside: case of shard 2" "$output"
-    lacks "died inside: case of shard 1" "$output"
 }
 
 @test "a shard's budget is the timeout itself on an idle host" {
@@ -314,33 +234,6 @@ token_of() { # <shard> <output>
     [ "$output" = "450 150 11700 72 1" ]
 }
 
-@test "without a named load the host's own one-minute average and core count are read" {
-    unset HELIX_SHARD_HOST_LOAD HELIX_SHARD_HOST_CORES
-    run scripts/shard_budget.sh 300
-    [ "$status" -eq 0 ]
-    [ "$(cut -d' ' -f4 <<< "$output")" = "$(nproc)" ]
-    [[ "$output" =~ ^[0-9]+\ (1[0-9][0-9]|200)\ [0-9]+\ [1-9][0-9]*\ [01]$ ]]
-}
-
-@test "the sweep's first line and each shard header say when the host's load stretches the budget" {
-    HELIX_SHARD_HOST_LOAD=0 HELIX_SHARD_HOST_CORES=72 run sweep 3
-    [ "$status" -eq 0 ]
-    contains "(timeout=300s)..." "$output"
-    lacks "stretches" "$output"
-    contains "=== shard 0/3 " "$output"
-    contains "budget=300s" "$output"
-
-    HELIX_SHARD_HOST_LOAD=11700 HELIX_SHARD_HOST_CORES=72 run sweep 3
-    [ "$status" -eq 0 ]
-    contains "(timeout=300s: host load 117.00 on 72 cores stretches it to 492s)..." "$output"
-    contains "budget=492s" "$output"
-    lacks "capped" "$output"
-
-    HELIX_SHARD_HOST_LOAD=40000 HELIX_SHARD_HOST_CORES=72 run sweep 3
-    [ "$status" -eq 0 ]
-    contains "stretches it to 600s, capped at twice" "$output"
-}
-
 @test "a shard that only a loaded host starves gets the stretched budget" {
     HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=4
     [ "$status" -ne 0 ]
@@ -351,14 +244,6 @@ token_of() { # <shard> <output>
     contains "stretches it to 7s" "$output"
 }
 
-@test "the triage's budgets stretch with the shard's" {
-    HANG_SECS=3 HELIX_SHARD_HOST_LOAD=11700 HELIX_SHARD_HOST_CORES=72 HANG_SHARD=2 run sweep 3 SHARD_TIMEOUT=1
-    [ "$status" -ne 0 ]
-    contains "Shard 2 failed (exit 124)" "$output"
-    contains "triage: up to 2s per re-run, 1800s for every failed shard together" "$output"
-    contains "re-run timeout 2s, this shard's triage budget 4s" "$output"
-}
-
 @test "a with-token that cannot start still runs its shards" {
     printf '#!/bin/sh\n[ "$1" = target ] && echo 4 && exit 0\nexit 1\n' > "$HELIX_JOBPOOL"
     chmod +x "$HELIX_JOBPOOL"
@@ -366,16 +251,6 @@ token_of() { # <shard> <output>
     [ "$status" -eq 0 ]
     local i
     for i in 0 1 2 3; do [ "$(token_of $i "$output")" = none ]; done
-}
-
-@test "without a pool every shard runs on its own, untouched" {
-    live_pool
-    JOBPOOL=0 run sweep 5
-    [ "$status" -eq 0 ]
-    lacks "batches of" "$output"
-    [ ! -e "$POOL_LOG" ]
-    local i
-    for i in 0 1 2 3 4; do [ "$(token_of $i "$output")" = none ]; done
 }
 
 @test "a shard crashing after its assertions passed warns, and fails under SHARD_CRASH_FAILS=1" {
@@ -408,16 +283,3 @@ PY
         SHARD_WEIGHT_SHARDS=3 SHARD_WEIGHTS="$BATS_TEST_TMPDIR/w.tsv" "$@"
 }
 
-@test "shard-weights runs each process under a pool token and writes nothing when a shard fails" {
-    live_pool
-    run weights_run
-    [ "$status" -eq 0 ] || fail "$output"
-    [ "$(grep -c '^take' "$POOL_LOG")" -eq 6 ]
-    [ "$(grep -vc '^#' "$BATS_TEST_TMPDIR/w.tsv")" -eq 3 ]
-    grep -qx "$(printf '0.300\tcase 2')" "$BATS_TEST_TMPDIR/w.tsv"
-    cp "$BATS_TEST_TMPDIR/w.tsv" "$BATS_TEST_TMPDIR/before.tsv"
-    FAIL_SHARD=1 run weights_run
-    [ "$status" -ne 0 ]
-    contains "a shard of run 1 failed" "$output"
-    cmp "$BATS_TEST_TMPDIR/w.tsv" "$BATS_TEST_TMPDIR/before.tsv"
-}

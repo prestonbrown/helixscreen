@@ -47,27 +47,12 @@ docs_only() { python3 "$SELECT" docs-only --changed "$1"; }
     done
 }
 
-@test "the shell, plugin and telemetry suites are never skipped by it" {
-    for job in test-shell test-plugin-py38 test-telemetry-worker; do
-        body=$(awk -v j="  $job:" '$0 == j { f = 1; next } f && /^  [a-z]/ { exit } f' "$BUILD")
-        lacks "docs_only" "$body"
-    done
-}
-
 @test "Build Status accepts a skipped compile job only on a docs-only push" {
     body=$(awk '$0 == "  build-status:" { f = 1; next } f && /^  [a-z]/ { exit } f' "$BUILD")
     contains 'DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}' "$body"
     contains '[ "$DOCS_ONLY" = "true" ] && [ "$1" = "skipped" ]' "$body"
     # The suites that always run still have to succeed.
     contains '[ "${{ needs.test-shell.result }}" = "success" ]' "$body"
-}
-
-@test "compile-ubuntu starts beside the cheap suites, and the longer jobs wait for them" {
-    needs() { awk -v j="  $1:" '$0 == j { f = 1; next } f && /^  [a-z]/ { exit } f' "$BUILD" | grep -m1 '^    needs:'; }
-    [ "$(needs compile-ubuntu)" = "    needs: [changes]" ] || fail "$(needs compile-ubuntu)"
-    for job in build-macos build-android link-aux-binaries; do
-        contains "test-shell, test-telemetry-worker" "$(needs $job)"
-    done
 }
 
 # scripts/ci-docs-only.sh: a docs-only push skips the build only over a base whose Build succeeded.

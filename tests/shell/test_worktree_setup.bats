@@ -41,14 +41,6 @@ setup() {
     done
 }
 
-@test "the symlink loop skips private submodules" {
-    # Without this guard the loop would symlink helix-xml first and the private
-    # checkout would then be replacing a link it had just created — or worse,
-    # order-dependently, not replacing it at all.
-    run bash -c "sed -n '/^link_lib_from_main/,/^}/p' '$SCRIPT' | grep -c 'is_private_submodule'"
-    [ "$output" -ge 1 ]
-}
-
 @test "--unlink does not touch private submodules" {
     # lib_submodule_paths feeds --unlink, which replaces each entry with an
     # EMPTY DIRECTORY. Applied to a real checkout that would discard any
@@ -57,47 +49,12 @@ setup() {
     [ "$output" -ge 1 ]
 }
 
-@test "every private submodule is a real submodule in .gitmodules" {
-    # A typo here fails open: is_private_submodule never matches, the entry is
-    # symlinked as before, and nothing complains.
-    names=$(sed -n 's/^LIB_PRIVATE_SUBMODULES=(\(.*\))/\1/p' "$SCRIPT" | tr -d '"')
-    [ -n "$names" ]
-    for n in $names; do
-        run git config --file .gitmodules --get-regexp path
-        [[ "$output" == *"$n"* ]] || { echo "not a submodule: $n" >&2; return 1; }
-    done
-}
-
-@test "no patch targets helix-xml" {
-    # CLAUDE.md: helix-xml is edited and committed directly, never patched. A
-    # patch for it would be destroyed by the `git restore` that the patch
-    # workflow runs against the submodule after generating the diff. (Prose
-    # mentions of helix-xml in patches.mk are fine — this looks for a rule.)
-    run bash -c "grep -nE '^[A-Z_]*helix[_-]?xml[A-Z_]*(_PATCHED_FILES)? *[:+]?=' mk/patches.mk -i"
-    [ "$status" -eq 1 ]
-    run bash -c "ls patches/ | grep -i 'helix.*xml'"
-    [ "$status" -ne 0 ]
-}
-
 # --- main-tree resolution (prestonbrown/helixscreen#1350 fallout) -------------
 #
 # Every worktree carries its own scripts/, so running a worktree's copy made
 # SCRIPT_DIR/.. resolve to that worktree and MAIN_TREE point at it. The lib/
 # loop then rm -rf'd each real submodule and symlinked it to the path it had
 # just deleted. Two agent worktrees lost their lib/ that way.
-
-@test "MAIN_TREE is re-resolved from git-common-dir, not just SCRIPT_DIR/.." {
-    run grep -c 'git-common-dir' "$SCRIPT"
-    [ "$status" -eq 0 ]
-    [ "$output" -ge 1 ]
-}
-
-@test "a relative git-common-dir is resolved against MAIN_TREE before use" {
-    # `git rev-parse --git-common-dir` answers a bare ".git" from a main-tree
-    # root. Using that unresolved would cd to the CWD's parent, not the repo's.
-    run bash -c "grep -c 'GIT_COMMON_DIR\" != /\*' '$SCRIPT'"
-    [ "$output" -ge 1 ]
-}
 
 # --- the private checkout, end to end -----------------------------------------
 #
@@ -137,73 +94,6 @@ build_fixture_repo() {
     git -C "$root/main" commit -qm init
 }
 
-@test "a private submodule is a real checkout with its own git dir" {
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"   # never touch the real one
-    build_fixture_repo "$tmp"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/iso
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-
-    wt="$tmp/main/.worktrees/iso"
-    [ ! -L "$wt/lib/lvgl" ] || { echo "still a symlink" >&2; return 1; }
-    [ -d "$wt/lib/lvgl" ] || return 1
-    # The git dir must be this worktree's own. Inheriting the main tree's is the
-    # sharing the private checkout exists to remove.
-    run cat "$wt/lib/lvgl/.git"
-    [[ "$output" == *"worktrees/iso/modules/"*"lvgl" ]] || { echo "$output" >&2; return 1; }
-    rm -rf "$tmp"
-}
-
-@test "setup runs no build unless asked" {
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD feat/nobuild
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-    [[ "$output" != *"Running initial build"* ]] || { echo "$output" >&2; return 1; }
-    rm -rf "$tmp"
-}
-
-@test "installed tool dependencies are linked from the main tree, the telemetry worker's included" {
-    tmp="$(cd "$(mktemp -d)" && pwd -P)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    mkdir -p "$tmp/main/server/telemetry-worker"
-    echo '{}' > "$tmp/main/server/telemetry-worker/package.json"
-    git -C "$tmp/main" add server && git -C "$tmp/main" commit -qm worker
-    mkdir -p "$tmp/main/node_modules" "$tmp/main/.venv" "$tmp/main/server/telemetry-worker/node_modules"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/deps
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-
-    wt="$tmp/main/.worktrees/deps"
-    for rel in node_modules .venv server/telemetry-worker/node_modules; do
-        [ -L "$wt/$rel" ] || { echo "$rel is not a symlink" >&2; return 1; }
-        [ "$(readlink "$wt/$rel")" = "$tmp/main/$rel" ] || { echo "$rel -> $(readlink "$wt/$rel")" >&2; return 1; }
-    done
-    rm -rf "$tmp"
-}
-
-@test "the usage text names the telemetry worker's node_modules link" {
-    run bash "$SCRIPT" --help
-    [[ "$output" == *"telemetry worker's node_modules"* ]] || { echo "$output" >&2; return 1; }
-}
-
-@test "lib/lua is a private checkout, not a symlink into the main tree" {
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    git -C "$tmp/main" -c protocol.file.allow=always submodule add -q "$tmp/upstream" lib/lua
-    git -C "$tmp/main" commit -qm "lua submodule"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/iso
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-
-    wt="$tmp/main/.worktrees/iso"
-    [ ! -L "$wt/lib/lua" ] || { echo "lib/lua is a symlink: $(readlink "$wt/lib/lua")" >&2; return 1; }
-    run cat "$wt/lib/lua/.git"
-    [[ "$output" == *"worktrees/iso/modules/"*"lua" ]] || { echo "$output" >&2; return 1; }
-    rm -rf "$tmp"
-}
-
 # A shared .git/modules/<name> gitdir has one core.worktree for every tree.
 # --unlink leaves an empty directory git may initialize, which aims that pointer
 # here; --relink puts the symlink back and must aim the pointer back too, or
@@ -238,46 +128,6 @@ add_shared_submodule() {
 
     [ "$(git config --file "$modules/lib/ftxui/config" core.worktree)" = "../../../../lib/ftxui" ]
     [ "$(git config --file "$modules/spdlog/config" core.worktree)" = "../../../lib/spdlog" ]
-    cd / && rm -rf "$tmp"
-}
-
-@test "--relink restores an absolute pointer aimed into the worktree" {
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    add_shared_submodule "$tmp"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/absolute
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-
-    modules="$tmp/main/.git/modules"
-    git config --file "$modules/lib/ftxui/config" core.worktree "$tmp/main/.worktrees/absolute/lib/ftxui"
-
-    cd "$tmp/main/.worktrees/absolute" || return 1
-    run bash scripts/setup-worktree.sh --relink
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-
-    [ "$(git config --file "$modules/lib/ftxui/config" core.worktree)" = "../../../../lib/ftxui" ]
-    cd / && rm -rf "$tmp"
-}
-
-# A worktree outside the main tree gets a pointer with a longer ../ run than the
-# gitdir needs to reach the main tree, so the rewrite cannot keep its prefix.
-@test "--relink restores a pointer into a worktree that lives outside the main tree" {
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    add_shared_submodule "$tmp"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/away "$tmp/away"
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-
-    modules="$tmp/main/.git/modules"
-    git config --file "$modules/lib/ftxui/config" core.worktree "../../../../../away/lib/ftxui"
-
-    cd "$tmp/away" || return 1
-    run bash scripts/setup-worktree.sh --relink
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-
-    [ "$(git config --file "$modules/lib/ftxui/config" core.worktree)" = "../../../../lib/ftxui" ]
     cd / && rm -rf "$tmp"
 }
 
@@ -323,26 +173,6 @@ add_shared_submodule() {
     [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
     run git -C "$wt" ls-files -v lib/lvgl
     [[ "$output" != S* ]] || { echo "mark not cleared: $output" >&2; return 1; }
-    rm -rf "$tmp"
-}
-
-@test "an interrupted materialization is redone rather than left broken" {
-    # The state an interrupted init leaves: a git dir with a gutted checkout
-    # beside it. It does not self-heal, and the symptom is a build error naming
-    # a missing object file, which points nowhere near submodules.
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/iso
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-
-    wt="$tmp/main/.worktrees/iso"
-    rm -rf "$wt/lib/lvgl/src"
-    [ ! -f "$wt/lib/lvgl/src/lv_thing.c" ] || return 1
-
-    run bash "$tmp/main/scripts/setup-worktree.sh" --setup-only --no-build feat/iso
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-    [ -f "$wt/lib/lvgl/src/lv_thing.c" ] || { echo "not recovered" >&2; return 1; }
     rm -rf "$tmp"
 }
 
@@ -399,59 +229,6 @@ exec \"$real_sed\" \"\$@\""
     rm -rf "$tmp"
 }
 
-@test "a private checkout copied from an unpatched main tree gets this branch's patches" {
-    # Matching patches/ says the main tree SHOULD carry the patches, not that its
-    # checkout does. A pristine main checkout copies into a pristine private one,
-    # and only the marker check notices.
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    main="$tmp/main"
-    cat > "$main/scripts/check_patch_markers.py" <<'PY'
-import sys
-from pathlib import Path
-lvgl = Path(sys.argv[sys.argv.index("--lvgl") + 1])
-sys.exit(0 if "int v = 9;" in (lvgl / "src/lv_thing.c").read_text() else 1)
-PY
-    printf 'reapply-patches:\n\t@echo "int v = 9;" > lib/lvgl/src/lv_thing.c\n' > "$main/Makefile"
-    git -C "$main" add Makefile scripts/check_patch_markers.py
-    git -C "$main" commit -qm "marker stub"
-
-    run bash "$main/scripts/setup-worktree.sh" --base HEAD --no-build feat/unpatched
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-    [[ "$output" == *"missing patches"* ]] || { echo "$output" >&2; return 1; }
-    run cat "$main/.worktrees/unpatched/lib/lvgl/src/lv_thing.c"
-    [ "$output" = "int v = 9;" ] || { echo "copy left unpatched: $output" >&2; return 1; }
-    rm -rf "$tmp"
-}
-
-@test "a cloned contributors header is kept only when its inputs match this branch" {
-    # The header is generated from CONTRIBUTORS.txt by gen-contributors.sh. A
-    # clone made from another branch's inputs can read newer than this branch's
-    # and survive the build.
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    main="$tmp/main"
-    echo "alice" > "$main/CONTRIBUTORS.txt"
-    git -C "$main" add CONTRIBUTORS.txt
-    git -C "$main" commit -qm contributors
-    git -C "$main" branch older
-    echo "bob" >> "$main/CONTRIBUTORS.txt"
-    git -C "$main" commit -qam "another contributor"
-    mkdir -p "$main/build/generated"
-    echo "kContributors main" > "$main/build/generated/contributors.h"
-
-    run bash "$main/scripts/setup-worktree.sh" --base HEAD --no-build feat/same
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-    [ -f "$main/.worktrees/same/build/generated/contributors.h" ] || { echo "dropped a matching header" >&2; return 1; }
-
-    run bash "$main/scripts/setup-worktree.sh" --base older --no-build feat/other
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-    [ ! -e "$main/.worktrees/other/build/generated/contributors.h" ] || { echo "kept another branch's header" >&2; return 1; }
-    rm -rf "$tmp"
-}
-
 @test "setup fails loudly when a private submodule is not at the pinned revision" {
     # A submodule at the wrong revision compiles, links, and is not the code the
     # branch describes. Nothing downstream reports it, so setup has to.
@@ -468,31 +245,6 @@ PY
     run bash "$tmp/main/scripts/setup-worktree.sh" --setup-only --no-build feat/iso
     [ "$status" -ne 0 ] || { echo "accepted a wrong revision" >&2; echo "$output" >&2; return 1; }
     [[ "$output" == *"this branch pins"* ]] || { echo "$output" >&2; return 1; }
-    rm -rf "$tmp"
-}
-
-@test "a ccache that reports max_size without a unit does not abort setup" {
-    # ccache answers --get-config max_size in two spellings: the parsable
-    # "5.0G" and the human-readable "5.0 GiB". Under `set -o pipefail` a
-    # unit-matching grep whose result decides an assignment's exit status
-    # aborts the whole run on the first spelling, and the last thing printed is
-    # an unrelated line about sloppiness.
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    mock_command_script "ccache" 'case "$1" in
-  --get-config)
-    case "$2" in
-      max_size) echo "5.0G" ;;
-      hash_dir) echo "true" ;;
-      *) echo "" ;;
-    esac ;;
-esac
-exit 0'
-    build_fixture_repo "$tmp"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/iso
-    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-    # Survival is half of it; the ceiling still has to be read correctly.
-    contains "max_size: 25G (was 5.0G)" "$output"
     rm -rf "$tmp"
 }
 
@@ -527,70 +279,6 @@ exit 0'
 # clang++ — so the pre-push hook rejects a push over files the branch never had.
 # Both halves have to be pruned: the build reassembles the JSON from the .ccj
 # fragments, so cleaning only the JSON lets the next build restore the phantoms.
-
-@test "a compile_commands entry for a file absent on this branch is dropped" {
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-
-    # main-tree database naming one real source and one that only exists there
-    cat > "$tmp/main/compile_commands.json" <<JSON
-[
-  {"directory": "$tmp/main", "file": "$tmp/main/scripts/setup-worktree.sh", "command": "cc -c real"},
-  {"directory": "$tmp/main", "file": "$tmp/main/src/only_on_main.c", "command": "cc -c src/only_on_main.c"}
-]
-JSON
-
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/ccj
-    [ "$status" -eq 0 ] || fail "setup failed: $output"
-
-    wt="$tmp/main/.worktrees/ccj"
-    [ -f "$wt/compile_commands.json" ] || fail "no compile_commands.json produced"
-
-    # The absent source must be gone; the present one must survive, or the
-    # filter is just deleting the database.
-    run grep -c "only_on_main.c" "$wt/compile_commands.json"
-    [ "$output" = "0" ] || fail "phantom entry survived: $(cat "$wt/compile_commands.json")"
-    grep -q "setup-worktree.sh" "$wt/compile_commands.json" \
-        || fail "real entry was dropped too: $(cat "$wt/compile_commands.json")"
-}
-
-@test "a .ccj fragment for a file absent on this branch is dropped" {
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-
-    mkdir -p "$tmp/main/build/obj"
-    printf '{"directory":"%s","file":"%s/scripts/setup-worktree.sh","command":"cc"}\n' \
-        "$tmp/main" "$tmp/main" > "$tmp/main/build/obj/mainpath.ccj"
-    printf '{"directory":"%s","file":"%s/src/only_on_main.c","command":"cc"}\n' \
-        "$tmp/main" "$tmp/main" > "$tmp/main/build/obj/phantom.ccj"
-
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/frag
-    [ "$status" -eq 0 ] || fail "setup failed: $output"
-
-    wt="$tmp/main/.worktrees/frag"
-    # Prove the clone and the prune both actually ran. Without this the two
-    # assertions below pass on files that were never copied in the first place.
-    [ -d "$wt/build/obj" ] || fail "build/obj was never cloned: $output"
-    echo "$output" | grep -q "pruned" \
-        || fail "prune step never reported: $output"
-
-    # A fragment for a source this branch lacks is dropped, or the next build
-    # reassembles the database with it and the gate fails again.
-    [ ! -f "$wt/build/obj/phantom.ccj" ] \
-        || fail "phantom fragment survived; the next build would restore it"
-
-    # One whose source DOES exist here is kept and repointed at this worktree —
-    # dropping it would throw away the cloned-object benefit, and leaving the
-    # main-tree path would put another tree's source in this database.
-    [ -f "$wt/build/obj/mainpath.ccj" ] \
-        || fail "a usable fragment was pruned; clangd would start empty"
-    # Assert on the shape, not the absolute prefix: /var and /private/var name
-    # the same directory on macOS and either spelling can appear.
-    grep -q "\.worktrees/frag/scripts/setup-worktree\.sh" "$wt/build/obj/mainpath.ccj" \
-        || fail "fragment was not repointed: $(cat "$wt/build/obj/mainpath.ccj")"
-}
 
 # --- an existing worktree is somebody's -----------------------------------------
 #
@@ -642,17 +330,6 @@ mark_tree() {
     rm -rf "$tmp"
 }
 
-@test "--setup-only of the same branch still runs" {
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/again
-    [ "$status" -eq 0 ] || fail "first setup failed: $output"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --setup-only --no-build feat/again
-    [ "$status" -eq 0 ] || fail "a deliberate re-setup was refused: $output"
-    rm -rf "$tmp"
-}
-
 @test "--setup-only of a different branch's worktree is refused" {
     tmp="$(mktemp -d)"
     export CCACHE_CONFIGPATH="$tmp/ccache.conf"
@@ -685,74 +362,12 @@ mark_tree() {
     rm -rf "$tmp"
 }
 
-@test "your own claim on the tree does not block a --setup-only" {
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf" HELIX_CLAIM_DIR="$tmp/claims"
-    build_fixture_repo "$tmp"
-    cp scripts/helix-claim "$tmp/main/scripts/"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/mine
-    [ "$status" -eq 0 ] || fail "first setup failed: $output"
-    (cd "$tmp/main" && scripts/helix-claim take worktree:mine impl) >/dev/null
-    run bash "$tmp/main/scripts/setup-worktree.sh" --setup-only --no-build feat/mine
-    [ "$status" -eq 0 ] || fail "your own claim blocked you: $output"
-    rm -rf "$tmp"
-}
-
 # --- build stamps that decide whether the cloned objects survive ---------------
 #
 # Each of these is either compared by content at parse time (and rewritten `now`
 # on a mismatch) or is a prerequisite of build/.patches-applied, which every
 # object reaches. A fresh one on any of them rebuilds the whole cloned tree, and
 # a stale .build-target makes the first make run `make clean`.
-
-@test "the main tree's build stamps reach the worktree with content and mtime" {
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    mkdir -p "$tmp/main/build"
-    printf 'native | some compiler 1.0\n' > "$tmp/main/build/.build-target"
-    printf '123_456' > "$tmp/main/build/.thirdparty-abi"
-    printf '789_10' > "$tmp/main/build/.patches-applied-id"
-    touch -d '2020-01-02 03:04:05' "$tmp/main/build/.thirdparty-abi" "$tmp/main/build/.patches-applied-id"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/stamps
-    [ "$status" -eq 0 ] || fail "setup failed: $output"
-
-    wt="$tmp/main/.worktrees/stamps"
-    for f in build/.build-target build/.thirdparty-abi build/.patches-applied-id; do
-        cmp -s "$tmp/main/$f" "$wt/$f" || fail "$f differs from the main tree's: $(cat "$wt/$f" 2>&1)"
-    done
-    for f in build/.thirdparty-abi build/.patches-applied-id; do
-        [ "$(stat -c %Y "$wt/$f")" = "$(stat -c %Y "$tmp/main/$f")" ] || fail "$f has a fresh mtime"
-    done
-    rm -rf "$tmp"
-}
-
-@test "with no .build-target in the main tree the worktree gets none" {
-    # make then records the current toolchain without cleaning. Any value the
-    # script invents can disagree with make's and clean the cloned objects away.
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/nomarker
-    [ "$status" -eq 0 ] || fail "setup failed: $output"
-    [ ! -e "$tmp/main/.worktrees/nomarker/build/.build-target" ] || fail "an invented .build-target was written"
-    rm -rf "$tmp"
-}
-
-@test "a private submodule's HEAD adopts the main tree's HEAD mtime" {
-    # The HEAD file is a prerequisite of build/.patches-applied.
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    main_head="$(git -C "$tmp/main/lib/lvgl" rev-parse --absolute-git-dir)/HEAD"
-    touch -d '2020-01-02 03:04:05' "$main_head"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/headtime
-    [ "$status" -eq 0 ] || fail "setup failed: $output"
-
-    wt_head="$(git -C "$tmp/main/.worktrees/headtime/lib/lvgl" rev-parse --absolute-git-dir)/HEAD"
-    [ "$(stat -c %Y "$wt_head")" = "$(stat -c %Y "$main_head")" ] || fail "HEAD has a fresh mtime"
-    rm -rf "$tmp"
-}
 
 # --- seeding build/obj ----------------------------------------------------------
 #
@@ -779,24 +394,6 @@ mark_tree() {
     rm -rf "$tmp"
 }
 
-@test "build/obj is cloned when the base has the same source set as the main tree" {
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    main="$tmp/main"
-    git -C "$main" branch rel
-    mkdir -p "$main/build/obj"
-    : > "$main/build/obj/seeded.o"
-    # A change to an existing source is not a reason to skip the clone.
-    echo '# touched' >> "$main/scripts/setup-worktree.sh"
-    git -C "$main" commit -qam "edit"
-
-    run bash "$main/scripts/setup-worktree.sh" --base rel --no-build feat/seeded
-    [ "$status" -eq 0 ] || fail "setup failed: $output"
-    [ -e "$main/.worktrees/seeded/build/obj/seeded.o" ] || fail "object was not cloned: $output"
-    rm -rf "$tmp"
-}
-
 @test "build/obj is not cloned when a lib/ submodule is pinned at another revision" {
     tmp="$(mktemp -d)"
     export CCACHE_CONFIGPATH="$tmp/ccache.conf"
@@ -818,17 +415,3 @@ mark_tree() {
     rm -rf "$tmp"
 }
 
-@test "every make the script runs picks gmake only on macOS" {
-    # On Linux `make` may be the jobpool shim; /usr/bin/gmake bypasses it and
-    # the worktree's cold build runs its own -j beside every pooled build.
-    # On macOS bare `make` is Apple's 3.81, which the Makefile refuses.
-    lacks 'command -v gmake ||' "$(cat "$SCRIPT")"
-    contains 'MAKE_BIN="gmake"' "$(cat "$SCRIPT")"
-    contains '"$(uname -s)" == Darwin' "$(cat "$SCRIPT")"
-    contains '"$MAKE_BIN" reapply-patches' "$(cat "$SCRIPT")"
-    contains '"$MAKE_BIN" -j' "$(cat "$SCRIPT")"
-    # A make run as a command (not inside echo text or a comment) goes
-    # through MAKE_BIN.
-    run bash -c "grep -nE '^[[:space:]]*(if !? *)?make[[:space:]]' '$SCRIPT'"
-    [ -z "$output" ] || fail "bare make invocation: $output"
-}

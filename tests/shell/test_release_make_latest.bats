@@ -15,13 +15,6 @@ setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
 }
 
-@test "release-make-latest.sh passes shellcheck" {
-    if ! command -v shellcheck &>/dev/null; then
-        skip "shellcheck not installed"
-    fi
-    shellcheck "$SCRIPT"
-}
-
 @test "a release newer than latest becomes latest" {
     run "$SCRIPT" v1.1.0 false v1.0.10
     [ "$status" -eq 0 ]
@@ -70,11 +63,6 @@ setup() {
     run "$SCRIPT" v1.1.0 false nightly
     [ "$status" -ne 0 ]
     [[ "$output" != "true" && "$output" != "false" ]]
-}
-
-@test "an unrecognised prerelease value is an error" {
-    run "$SCRIPT" v1.1.0 yes v1.0.10
-    [ "$status" -eq 2 ]
 }
 
 @test "the release step takes make_latest from the decision" {

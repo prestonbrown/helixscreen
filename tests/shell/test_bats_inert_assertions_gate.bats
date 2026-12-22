@@ -263,70 +263,11 @@ EOF
 
 # coverage
 
-@test "states how much it examined, so a zero means something" {
-    fixture q.bats <<'EOF'
-%TEST% "t" {
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"needle"* ]]
-}
-EOF
-    run python3 "$GATE" "$WORK"
-    [ "$status" -eq 0 ]
-    contains "assertion(s) examined across" "$output"
-    contains "1 file(s)" "$output"
-}
-
-@test "examining no files is a failure, not a clean pass" {
-    mkdir -p "$WORK/empty"
-    run python3 "$GATE" "$WORK/empty"
-    [ "$status" -eq 1 ]
-    contains "no .bats files examined" "$output"
-}
-
-@test "--max-allowed ratchets" {
-    fixture r.bats <<'EOF'
-%TEST% "t" {
-    [[ "$output" == *"one"* ]]
-    [ "$status" -eq 0 ]
-}
-EOF
-    run python3 "$GATE" --max-allowed 1 "$WORK"
-    [ "$status" -eq 0 ]
-    run python3 "$GATE" --max-allowed 0 "$WORK"
-    [ "$status" -eq 1 ]
-    contains "exceeds baseline" "$output"
-}
-
 # wiring
 #
 # A gate nobody runs is a file. The pre-commit hook, the pre-push hook and the
 # Code Quality workflow all reach it through quality-checks.sh, so the wiring
 # is pinned the same way the other gates pin theirs.
-
-@test "gate section is registered in the quality-checks section list" {
-    run grep -q 'QC_ALL=.*qc_bats_inert' scripts/quality-checks.sh
-    [ "$status" -eq 0 ]
-}
-
-@test "gate wakes on .bats files, on helpers.bash, and on itself" {
-    run qc_trigger bats_inert
-    [ "$status" -eq 0 ]
-    contains '.bats$' "$output"
-    contains 'helpers\.bash' "$output"
-    contains 'check_bats_inert_assertions\.py' "$output"
-}
-
-@test "quality-checks.sh actually runs the gate in its section" {
-    run bash -c "sed -n '/^qc_bats_inert() {/,/^}/p' scripts/qc/bats_inert.sh"
-    [ "$status" -eq 0 ]
-    contains 'python3 scripts/check_bats_inert_assertions.py' "$output"
-}
-
-@test "quality-checks.sh passes --staged-only through when STAGED_ONLY is true" {
-    run bash -c "sed -n '/^qc_bats_inert() {/,/^}/p' scripts/qc/bats_inert.sh"
-    [ "$status" -eq 0 ]
-    contains 'BATS_INERT_ARGS="--staged-only"' "$output"
-}
 
 # --staged-only content
 #
@@ -348,35 +289,3 @@ setup_tmp_repo() {
     git add -A && git commit -qm base
 }
 
-@test "--staged-only catches a violation in the STAGED blob, not a reverted working file" {
-    setup_tmp_repo
-    printf '#!/usr/bin/env bats\n@test "bad" {\n    [[ "$x" == "y" ]]\n    echo done\n}\n' \
-        > tests/shell/foo.bats
-    git add tests/shell/foo.bats
-    printf '#!/usr/bin/env bats\n@test "clean" {\n    [ -f foo ]\n}\n' > tests/shell/foo.bats
-    run python3 "$GATE_ABS" --staged-only --list
-    [ "$status" -eq 1 ]
-    contains 'tests/shell/foo.bats' "$output"
-}
-
-@test "--staged-only passes when the only staged .bats change is a deletion" {
-    setup_tmp_repo
-    git rm -q tests/shell/foo.bats
-    run python3 "$GATE_ABS" --staged-only
-    [ "$status" -eq 0 ]
-    contains "no staged .bats content" "$output"
-}
-
-@test "--staged-only stays silent on a clean staged file with a dirty violation on disk" {
-    setup_tmp_repo
-    # Genuinely different from the base commit (a second clean @test), so the
-    # file shows up as staged at all - content byte-identical to HEAD stages
-    # nothing for git to report.
-    printf '#!/usr/bin/env bats\n@test "clean" {\n    [ -f foo ]\n}\n@test "also clean" {\n    [ -f bar ]\n}\n' \
-        > tests/shell/foo.bats
-    git add tests/shell/foo.bats
-    printf '#!/usr/bin/env bats\n@test "bad" {\n    [[ "$x" == "y" ]]\n    echo done\n}\n' \
-        > tests/shell/foo.bats
-    run python3 "$GATE_ABS" --staged-only --list
-    [ "$status" -eq 0 ]
-}

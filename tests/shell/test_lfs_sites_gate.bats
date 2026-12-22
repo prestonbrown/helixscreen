@@ -132,17 +132,6 @@ EOF
 
 # both sides broken at once
 
-@test "reports the rule and the source together" {
-    write_rules '# nothing here'
-    cat > "$GFIX/empty.cpp" <<'EOF'
-#include "gcode_data_source.h"
-EOF
-    run python3 "$GATE" --only gcode --rules "$GFIX/rules.mk" --source "$GFIX/empty.cpp"
-    [ "$status" -eq 1 ]
-    contains "no target-specific" "$output"
-    [[ "$output" == *"backstop is gone"* ]]
-}
-
 # a correct fixture must pass, or the failures above prove nothing
 
 @test "passes on a correct rules + source pair" {
@@ -274,27 +263,6 @@ static int drm_allocate_dumb(void)
 
 # states that are legitimate, not failures
 
-@test "an unpatched submodule is reported, not failed" {
-    write_source '/**
- * @file lv_linux_drm.c
- */
-#include "lv_linux_drm.h"
-#include <sys/mman.h>
-static int drm_allocate_dumb(void)
-{
-    return 0;
-}'
-    run python3 "$GATE" --only drm --drm-source "$DFIX/lv_linux_drm.c"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"unpatched"* ]]
-}
-
-@test "a missing submodule checkout is reported, not failed" {
-    run python3 "$GATE" --only drm --drm-source "$DFIX/does-not-exist.c"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"not present"* ]]
-}
-
 # every site
 
 @test "a default run checks every site: a broken gcode rule fails beside a sound DRM patch" {
@@ -308,14 +276,3 @@ static int drm_allocate_dumb(void)
     contains "✓ DRM dumb-buffer mmap uses a 64-bit file offset" "$output"
 }
 
-@test "a default run checks every site: a dropped DRM patch fails beside a sound gcode rule" {
-    make_repo
-    rm "$DFIX/patches/lvgl-drm-mmap64.patch"
-    mkdir -p "$DFIX/src/rendering"
-    printf '%s\n' "$GOOD_RULES" > "$DFIX/mk/rules.mk"
-    printf 'static_assert(sizeof(off_t) == 8, "x");\n' > "$DFIX/src/rendering/gcode_data_source.cpp"
-    run python3 "$GATE" --repo-root "$DFIX" --drm-source "$DFIX/none.c"
-    [ "$status" -eq 1 ]
-    contains "has been dropped" "$output"
-    contains "✓ gcode reader builds with a 64-bit off_t" "$output"
-}

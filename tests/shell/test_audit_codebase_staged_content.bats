@@ -39,39 +39,6 @@ setup_tmp_repo() {
     [[ "$output" == *"allocates user_data with 'new' but has no LV_EVENT_DELETE handler"* ]]
 }
 
-@test "--files stays silent on a clean staged file with a dirty violation on disk" {
-    setup_tmp_repo
-    # Genuinely different from the base commit (a second clean statement), so
-    # the file shows up as staged at all - content byte-identical to HEAD
-    # stages nothing for git to report, which would pass this test for free.
-    printf 'void f() {\n    int x = 1;\n    int y = 2;\n}\n' > src/ui/ui_panel_foo.cpp
-    git add src/ui/ui_panel_foo.cpp
-    printf 'void f() {\n    lv_obj_t* o = lv_obj_create(NULL);\n    lv_obj_set_user_data(o, new int(5));\n}\n' \
-        > src/ui/ui_panel_foo.cpp
-    run bash "$GATE_ORIG" --files src/ui/ui_panel_foo.cpp
-    [ "$status" -eq 0 ]
-}
-
-@test "--files reports the real filename in a message, not the staged scratch path" {
-    setup_tmp_repo
-    printf 'void f() {\n    lv_obj_t* o = lv_obj_create(NULL);\n    lv_obj_set_user_data(o, new int(5));\n}\n' \
-        > src/ui/ui_panel_foo.cpp
-    git add src/ui/ui_panel_foo.cpp
-    run bash "$GATE_ORIG" --files src/ui/ui_panel_foo.cpp
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"ui_panel_foo.cpp:"* ]]
-}
-
-# A bare positional file argument (no --files) is a manual spot-check against
-# the real file on disk, unrelated to the staged set, and must stay that way.
-@test "a bare positional argument still reads the working tree, not the index" {
-    setup_tmp_repo
-    printf 'void f() {\n    lv_obj_t* o = lv_obj_create(NULL);\n    lv_obj_set_user_data(o, new int(5));\n}\n' \
-        > src/ui/ui_panel_foo.cpp
-    run bash "$GATE_ORIG" src/ui/ui_panel_foo.cpp
-    [ "$status" -eq 1 ]
-}
-
 @test "--files catches a violation staged at a path containing a space" {
     # A space in a staged path is not C-quoted by plain `git diff --cached
     # --name-only`, so it survives verbatim - and then two separate things

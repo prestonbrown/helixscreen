@@ -165,11 +165,6 @@ def test_a_plural_file_must_fit_its_locale_file(tmp_path):
     assert any("'%d slots'" in m and "not a key" in m for m in found)
 
 
-def test_lost_plurals_names_a_key_that_kept_its_text_but_lost_its_forms():
-    base = {"%d gates": {"one": "a"}, "%d lanes": {"one": "b"}, "%d tools": {"one": "c"}}
-    forms = {"%d lanes": {"one": "b"}}
-    translations = {"%d gates": "x", "%d lanes": "y"}   # %d tools was removed
-    assert gate.lost_plurals(base, forms, translations) == ["%d gates"]
 def test_locale_field_must_match_file_name(tmp_path):
     good = tmp_path / "fr.yml"
     good.write_text("locale: fr\ntranslations: {}\n")

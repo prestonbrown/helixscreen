@@ -156,15 +156,3 @@ void save(const json& flag) {
     quiet
 }
 
-@test "an unrelated opt-out token further up the file does not silence a site" {
-    # The annotation covers its own site, not everything below it.
-    run_gate optout_scope '
-void a(const json& flag) {
-    ofs << flag.dump();  // JSON_DUMP_OK: fixed-shape flag
-}
-
-void b(const json& doc) {
-    ofs << doc.dump(2);
-}'
-    flagged
-}

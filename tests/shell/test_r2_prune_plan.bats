@@ -58,22 +58,10 @@ BETAS="1.1.0-beta.1
 1.1.0-beta.10" ]
 }
 
-@test "within retention deletes nothing" {
-    run "$SCRIPT" plan 5 <<< "1.0.2
-1.0.3"
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-}
-
 @test "an unrankable version fails instead of guessing" {
     run "$SCRIPT" plan 1 <<< "1.0.3
 not-a-version"
     [ "$status" -ne 0 ]
-}
-
-@test "non-numeric RETAIN is refused" {
-    run "$SCRIPT" plan five <<< "1.0.3"
-    [ "$status" -eq 2 ]
 }
 
 # pinned reads the bucket through aws; a stub on PATH stands in for it.

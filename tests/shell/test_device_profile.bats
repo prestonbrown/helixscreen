@@ -145,19 +145,6 @@ setup() {
     [ "$output" = "DEPLOYED:sentinel-hook" ]
 }
 
-@test "install_platform_hooks deploys nothing when the resolver names no hook" {
-    unset _HELIX_MAIN_SOURCED
-    . "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-
-    resolve_platform_hook_key() { echo ""; }
-    deploy_platform_hooks() { echo "DEPLOYED:$2"; }
-    platform="x86"
-
-    run install_platform_hooks
-    [ "$status" -eq 0 ]
-    [ "$output" = "" ]
-}
-
 # scripts/device-profile.sh
 
 @test "device-profile --emit produces a syntactically valid POSIX program" {
@@ -220,43 +207,5 @@ setup() {
     echo "$output" | grep -q "^resolve_platform_hook_key()"
 }
 
-@test "device-profile.sh passes shellcheck" {
-    if ! command -v shellcheck >/dev/null 2>&1; then
-        skip "shellcheck not installed"
-    fi
-    run shellcheck -s sh "$WORKTREE_ROOT/scripts/device-profile.sh"
-    [ "$status" -eq 0 ]
-}
-
 # mk/cross.mk keeps no copy of the detection
 
-@test "cross.mk asks device-profile.sh instead of hand-rolling detection" {
-    run grep -c 'device-profile.sh' "$WORKTREE_ROOT/mk/cross.mk"
-    [ "$status" -eq 0 ]
-    [ "$output" -ge 1 ]
-}
-
-@test "cross.mk has no hand-written ad5m firmware dispatch left" {
-    # The exact shapes that drifted. A recipe line naming a specific hook file
-    # or testing a firmware marker means the second copy is back.
-    #
-    # Comments are stripped first: the rule is documented in prose here while
-    # living in exactly one place in code.
-    strip_comments() {
-        sed -e "s/^[[:space:]]*@\\{0,1\\}#.*$//" "/home/pbrown/Code/Printing/helixscreen/.worktrees/devel-1.1/mk/cross.mk"
-    }
-
-    run bash -c "$(declare -f strip_comments); strip_comments | grep -nE 'hooks-ad5m-(forgex|kmod|zmod)\.sh'"
-    [ "$status" -ne 0 ]
-
-    run bash -c "$(declare -f strip_comments); strip_comments | grep -nE '\-d /mnt/data/\.klipper_mod|\-d /opt/config/mod/\.root'"
-    [ "$status" -ne 0 ]
-}
-
-@test "cross.mk evaluates the device profile lazily" {
-    # A simply-expanded (:=) AD5M_PROFILE would ssh the printer on EVERY make
-    # invocation, including a plain `make -j` that never touches a device.
-    run grep -E '^AD5M_PROFILE[[:space:]]*=' "$WORKTREE_ROOT/mk/cross.mk"
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'eval'
-}

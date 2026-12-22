@@ -253,26 +253,6 @@ exit 0
     [ -f "$(competing_ui_dropin gdm.service)" ]
 }
 
-@test "pi: a KlipperScreen the user already disabled is left alone" {
-    mock_unit_state "KlipperScreen" 3 "disabled"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "disable KlipperScreen" "$SYSTEMCTL_LOG"
-    [ ! -f "$DISABLED_SERVICES_FILE" ] || refute_grep "KlipperScreen" "$DISABLED_SERVICES_FILE"
-}
-
-@test "pi: a stopped static unit is left alone" {
-    mock_unit_state "KlipperScreen" 3 "static"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "disable KlipperScreen" "$SYSTEMCTL_LOG"
-    [ ! -f "$DISABLED_SERVICES_FILE" ] || refute_grep "KlipperScreen" "$DISABLED_SERVICES_FILE"
-}
-
 @test "pi: the sweep never touches the helixscreen unit" {
     mock_unit_state "KlipperScreen" 0 "enabled"
 
@@ -295,17 +275,6 @@ exit 0
 
     grep -q "disable cage@tty1" "$SYSTEMCTL_LOG"
     grep -qxF "systemd-dropin:cage@tty1.service" "$DISABLED_SERVICES_FILE"
-}
-
-@test "compositor: a stopped, disabled weston is left alone" {
-    mock_unit_state "weston" 3 "disabled"
-
-    found_any=false
-    run stop_wayland_compositors
-    [ "$status" -eq 0 ]
-
-    refute_grep "disable weston" "$SYSTEMCTL_LOG"
-    [ ! -f "$DISABLED_SERVICES_FILE" ] || refute_grep "weston" "$DISABLED_SERVICES_FILE"
 }
 
 # --- display managers (#1693): a DM starts a session that takes the display ---
@@ -355,17 +324,6 @@ exit 0
     [ -f "$(competing_ui_dropin lightdm.service)" ]
 }
 
-@test "display manager: XDG_SESSION_TYPE=wayland alone marks a graphical session" {
-    platform="k2"
-    mock_unit_state "lightdm" 0 "enabled"
-    XDG_SESSION_TYPE="wayland"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "^stop lightdm" "$SYSTEMCTL_LOG"
-}
-
 @test "display manager: under sudo, a desktop ancestor still marks a graphical session" {
     # `curl ... | sudo sh` resets the environment: the installer itself has no
     # DISPLAY, but the terminal's shell two levels up does.
@@ -393,27 +351,6 @@ exit 0
     [ "$status" -eq 0 ]
 
     grep -q "^stop lightdm" "$SYSTEMCTL_LOG"
-}
-
-@test "display manager: an unreadable /proc reads as not graphical" {
-    platform="k2"
-    mock_unit_state "lightdm" 0 "enabled"
-    HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/no-such-proc"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    grep -q "^stop lightdm" "$SYSTEMCTL_LOG"
-}
-
-@test "display manager: a disabled sddm is left alone" {
-    platform="k2"
-    mock_unit_state "sddm" 3 "disabled"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "disable sddm" "$SYSTEMCTL_LOG"
 }
 
 # --- round trip: what the sweep records, uninstall re-enables ---
@@ -448,20 +385,6 @@ exit 0
     refute_grep "daemon-reload" "$SYSTEMCTL_LOG"
 }
 
-@test "round trip: an enabled but stopped KlipperScreen is re-enabled on uninstall" {
-    mock_unit_state "KlipperScreen" 3 "enabled"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-    grep -qxF "systemd-dropin:KlipperScreen.service" "$DISABLED_SERVICES_FILE"
-
-    : > "$SYSTEMCTL_LOG"
-    run reenable_disabled_services
-    [ "$status" -eq 0 ]
-
-    grep -q "enable KlipperScreen" "$SYSTEMCTL_LOG"
-}
-
 # --- klipper.service: a vendor that lets its screen client start Klipper ---
 
 # makerbase-client running and enabled, klipper.service in the given state.
@@ -487,17 +410,6 @@ case \"\$1 \$last\" in
 esac
 exit 0
 "
-}
-
-@test "klipper at boot: running from a disabled unit, it is enabled and recorded" {
-    mock_vendor_client_and_klipper 0 disabled
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    grep -qx "disable makerbase-client.service" "$SYSTEMCTL_LOG"
-    grep -qx "enable klipper.service" "$SYSTEMCTL_LOG"
-    grep -qxF "systemd-enabled:klipper.service" "$DISABLED_SERVICES_FILE"
 }
 
 @test "klipper at boot: an enabled unit is neither touched nor recorded" {

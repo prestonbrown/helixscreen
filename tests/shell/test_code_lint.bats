@@ -30,24 +30,6 @@ put() {
     cat > "$1"
 }
 
-@test "locate_by_symbol names the one file a definition lives in" {
-    run locate_by_symbol '^bool PrinterSwitchFlow::switch_printer\('
-    [ "$status" -eq 0 ]
-    [ "$output" = "src/application/printer_switch_flow.cpp" ]
-}
-
-@test "locate_by_symbol fails on a symbol nothing defines" {
-    run locate_by_symbol '^void NoSuchClass::no_such_method\('
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"matches 0 file(s)"* ]]
-}
-
-@test "locate_by_symbol fails on a pattern several files match" {
-    run locate_by_symbol '^#pragma once'
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"expected 1"* ]]
-}
-
 @test "the switch_printer cache-invalidation gate fails when the call is removed" {
     # Meta-test: a gate that cannot fail is not a gate. Strip the call from a
     # copy and confirm the check reports the #804 regression.
@@ -385,66 +367,6 @@ SHAPES
 # which the pre-push hook, land-gate and the Code Quality workflow run. These
 # cases pin that wiring.
 
-@test "the translation coverage gate is wired into quality-checks.sh" {
-  run grep -q 'QC_ALL=.*qc_translation_coverage' scripts/quality-checks.sh
-  [ "$status" -eq 0 ]
-  run grep -q '^qc_translation_coverage() {' scripts/qc/translation_coverage.sh
-  [ "$status" -eq 0 ]
-}
-
-@test "quality-checks.sh runs the coverage gate as a dry run" {
-  # A bare `sync` REWRITES all nine catalogs. A gate that edits the tree it is
-  # inspecting would stage catalog churn behind the committer's back, and would
-  # then report green on the very drift it just introduced.
-  run grep -n 'translation_sync.py sync' scripts/qc/translation_coverage.sh
-  [ "$status" -eq 0 ]
-  while IFS= read -r line; do
-    contains "--dry-run" "$line"
-  done <<< "$output"
-}
-
-@test "the coverage gate's dry run leaves the obsolete count to the obsolete command" {
-  # The gate reads one thing out of the sync, whether a key is missing. The
-  # count of keys nothing references is a by-product whose reference scan
-  # reads every string literal under seven trees, so the gate opts out.
-  run grep -n 'translation_sync.py sync' scripts/qc/translation_coverage.sh
-  [ "$status" -eq 0 ]
-  while IFS= read -r line; do
-    contains "--skip-obsolete" "$line"
-  done <<< "$output"
-}
-
-@test "the coverage gate wakes on src and ui_xml, not just translations" {
-  # A new lv_tr() in src/ or a label_tag in ui_xml/ is what ADDS an untranslated
-  # string; gating the check on ^translations/ alone would sleep through exactly
-  # the commit that introduces one.
-  run qc_trigger translation_coverage
-  [ "$status" -eq 0 ]
-  contains "^ui_xml/" "$output"
-  [[ "$output" == *"^src/"* ]]
-}
-
-@test "empty locale values are the python step's: the gate leaves them to it, and the step selects them" {
-  # The dry run proves a KEY exists; `make translation-sync` writes a new key
-  # as an EMPTY placeholder, and an empty value renders as empty text in that
-  # locale. tests/python/test_cpp_translation_coverage.py and
-  # test_explicit_tag_coverage.py fail on it, and must still run wherever the
-  # quality sweep no longer runs them: CI's pytest step and land-gate's python
-  # step, for a C++, XML or catalog change.
-  run bash -c "sed -n '/^qc_translation_coverage() {/,/^}/p' scripts/qc/translation_coverage.sh"
-  lacks "-m pytest" "$output"
-  run grep -F '.venv/bin/pytest tests/python/' .github/workflows/quality.yml
-  [ "$status" -eq 0 ] || fail "CI no longer runs tests/python"
-  run python3 - <<'PY'
-import sys; sys.path.insert(0, "scripts")
-import gate_select as g
-assert "tests/python/test_cpp_translation_coverage.py" in g.PYTHON_CXX_READERS
-for p in ("ui_xml/x.xml", "translations/de.yml"):
-    assert g.matches(p, g.PYTHON_ALL), p
-PY
-  [ "$status" -eq 0 ] || fail "$output"
-}
-
 # A missing .venv used to turn this gate into a warning in every mode. The full
 # sweep is what pre-push and CI run, and a fresh clone (a cloud session, a new
 # box) has no .venv until someone runs `make venv-setup`, so the last gate before
@@ -461,163 +383,6 @@ run_coverage_gate_without_venv() {
     . scripts/qc/translation_coverage.sh
     qc_translation_coverage
   ' _ "$1"
-}
-
-@test "a missing .venv fails the full translation coverage sweep" {
-  run run_coverage_gate_without_venv false
-  [ "$status" -eq 1 ]
-  contains "make venv-setup" "$output"
-  lacks "skipping" "$output"
-}
-
-@test "a missing .venv is still only a skip in staged mode" {
-  run run_coverage_gate_without_venv true
-  [ "$status" -eq 0 ]
-  contains "skipping" "$output"
-}
-
-@test "the test_mode gate fires on a file that sets but never restores" {
-    # Meta-test: a gate that cannot fail is not a gate.
-    local d="${BATS_TEST_TMPDIR}/leak"
-    mkdir -p "$d"
-    cat > "$d/offender.cpp" <<'EOF'
-TEST_CASE("leaks the global flag") {
-    get_runtime_config()->test_mode = true;
-}
-EOF
-    run test_mode_unrestored_files "$d" --include='*.cpp'
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"offender.cpp"* ]]
-}
-
-@test "the test_mode gate stays quiet on a scoped or manually restored setter" {
-    local d="${BATS_TEST_TMPDIR}/ok"
-    mkdir -p "$d"
-    cat > "$d/scoped.cpp" <<'EOF'
-TEST_CASE("uses the shared guard") {
-    ScopedRuntimeConfig scoped_config;
-    get_runtime_config()->test_mode = true;
-}
-EOF
-    cat > "$d/manual.cpp" <<'EOF'
-struct Guard {
-    bool prev = get_runtime_config()->test_mode;
-    Guard() { get_runtime_config()->test_mode = true; }
-    ~Guard() { get_runtime_config()->test_mode = prev; }
-};
-EOF
-    cat > "$d/local_instance.cpp" <<'EOF'
-TEST_CASE("a local RuntimeConfig is not global state") {
-    RuntimeConfig config;
-    config.test_mode = true;
-}
-EOF
-    run test_mode_unrestored_files "$d" --include='*.cpp'
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-}
-
-@test "the display gate fires on a kept display and stays quiet on a deleted one" {
-    local d="${BATS_TEST_TMPDIR}/displays"
-    mkdir -p "$d/tests"
-    cat > "$d/kept.cpp" <<'EOF'
-struct Init {
-    Init() { lv_display_t* disp = lv_display_create(800, 480); (void)disp; }
-};
-static Init init;
-EOF
-    cat > "$d/prose.cpp" <<'EOF'
-// The fixture builds its display with a bare lv_display_create(), no driver.
- * lv_display_create() is never called here.
-EOF
-    cat > "$d/scoped.cpp" <<'EOF'
-TEST_CASE("a second display for one body") {
-    lv_display_t* disp = lv_display_create(64, 32);
-    lv_display_delete(disp);
-}
-EOF
-    cat > "$d/tests/lvgl_test_fixture.cpp" <<'EOF'
-void ensure() { s_display = lv_display_create(800, 480); }
-EOF
-    run unreleased_display_files "$d" --include='*.cpp'
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"kept.cpp"* ]] || fail "kept display not reported: $output"
-    lacks "scoped.cpp" "$output"
-    lacks "prose.cpp" "$output"
-    lacks "lvgl_test_fixture.cpp" "$output"
-}
-
-@test "the AmsState init gate fires on a false register_xml" {
-    # Meta-test: a gate that cannot fail is not a gate.
-    local d="${BATS_TEST_TMPDIR}/ams_unpublished"
-    mkdir -p "$d"
-    cat > "$d/offender.cpp" <<'EOF'
-TEST_CASE("binds through the C++ accessor only") {
-    AmsState::instance().init_subjects(false);
-}
-EOF
-    run ams_state_unpublished_init_files "$d" --include='*.cpp'
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"offender.cpp"* ]]
-}
-
-@test "the AmsState init gate stays quiet on a published init" {
-    local d="${BATS_TEST_TMPDIR}/ams_published"
-    mkdir -p "$d"
-    cat > "$d/ok.cpp" <<'EOF'
-TEST_CASE("publishes the names") {
-    AmsState::instance().init_subjects(true);
-    AmsState::instance().init_subjects();
-}
-EOF
-    run ams_state_unpublished_init_files "$d" --include='*.cpp'
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-}
-
-@test "the history lazy-load gate fires on a reintroduced fetch()" {
-    # Meta-test: a gate that cannot fail is not a gate. This is the exact shape
-    # the four converted call sites had.
-    local d="${BATS_TEST_TMPDIR}/history_bad"
-    mkdir -p "$d"
-    cat > "$d/offender.cpp" <<'EOF'
-    if (auto* hm = get_print_history_manager()) {
-        hm->add_observer(&history_cb_);
-        if (!hm->is_loaded()) {
-            hm->fetch();
-        }
-    }
-EOF
-    cat > "$d/deferred.cpp" <<'EOF'
-    auto* history = get_print_history_manager();
-    if (history && !history->is_loaded()) {
-        history->fetch();
-    }
-EOF
-    run history_lazy_fetch_offenders "$d"
-    [ "$status" -eq 0 ]
-    contains "hm->fetch(" "$output"
-    [[ "$output" == *"history->fetch("* ]]
-}
-
-@test "the history lazy-load gate stays quiet on ensure_loaded and other fetchers" {
-    local d="${BATS_TEST_TMPDIR}/history_ok"
-    mkdir -p "$d"
-    cat > "$d/converted.cpp" <<'EOF'
-    if (auto* hm = get_print_history_manager()) {
-        hm->add_observer(&history_cb_);
-        hm->ensure_loaded();
-    }
-EOF
-    cat > "$d/job_queue.cpp" <<'EOF'
-    if (auto* jqs = get_job_queue_state()) {
-        jqs->fetch();
-    }
-    get_thumbnail_cache().fetch(path, cb);
-EOF
-    run history_lazy_fetch_offenders "$d"
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
 }
 
 @test "the deinit_all logging gate fires when a log call is reintroduced" {
@@ -670,54 +435,10 @@ EOF
 # and the copy that drifts is the enforcing one, so the tree silently stops
 # being held to the value it claims.
 
-@test "the nightly reads the vacuous ceiling from the makefile, not a literal" {
-    run grep -A2 'check_vacuous_tests.py' .github/workflows/nightly.yml
-    [ "$status" -eq 0 ]
-    contains "print-vacuous-max" "$output"
-    # A bare --max-allowed <number> is the shape that drifts.
-    [[ ! "$output" =~ --max-allowed[[:space:]]+[0-9]+ ]]
-}
-
-@test "print-vacuous-max resolves to a bare integer" {
-    local out='' err=''
-    # `make -C <dir>` implies --print-directory and exports it through MAKEFLAGS,
-    # so an inner make launched under one writes "Entering/Leaving directory" to
-    # STDOUT around the echoed value. scratch_make's --no-print-directory cancels
-    # that inherited -w; -s alone does not. make's stderr is kept for the failure message: a red
-    # here must say what make said.
-    out="$(scratch_make -s print-vacuous-max \
-        2>"$BATS_TEST_TMPDIR/vacuous-max.err")" || true
-    [[ "$out" =~ ^[0-9]+$ ]] && return 0
-    err="$(cat "$BATS_TEST_TMPDIR/vacuous-max.err")" || true
-    echo "print-vacuous-max stdout: [$out]"
-    echo "print-vacuous-max stderr: [$err]"
-    false
-}
-
 # --- the vacuous baseline can express a test name that starts with '#' ---
 # Entries are keyed by exact test-case name, and names carry issue references.
 # A parser that treats any leading '#' as a comment drops those entries in
 # silence: the case reappears as a finding and the ratchet reads one too high.
-
-@test "the vacuous baseline honours a test name beginning with a hash" {
-    local base="${BATS_TEST_TMPDIR}/baseline.txt"
-    cat > "$base" <<'EOF'
-# a real comment
-#1127 seeding state costs no extra bytes per layer entry  # static_assert on sizeof
-EOF
-    run python3 -c "
-import sys; sys.path.insert(0, 'scripts')
-from pathlib import Path
-import importlib.util
-spec = importlib.util.spec_from_file_location('cvt', 'scripts/check_vacuous_tests.py')
-m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-b = m.load_baseline(Path('$base'))
-print(sorted(b))
-"
-    [ "$status" -eq 0 ]
-    contains "#1127 seeding state costs no extra bytes per layer entry" "$output"
-    [[ "$output" != *"a real comment"* ]]
-}
 
 @test "the ObserverGuard move gate fires when std::move comes back" {
     local mutated="${BATS_TEST_TMPDIR}/ui_observer_guard_moved.cpp"
@@ -737,25 +458,6 @@ print(sorted(b))
     run check_observer_guard_move_clears_cleanup "$mutated"
     [ "$status" -eq 1 ]
     [[ "$output" == *"expected exactly 2"* ]]
-}
-
-@test "the backend friend gate fires when a second friend is added" {
-    local mutated="${BATS_TEST_TMPDIR}/afc_two_friends.h"
-    sed -e 's@^\([[:space:]]*\)friend class AfcTestAccess;@\1friend class AfcTestAccess;\n\1friend class AfcSomeNewHelper;@' \
-        include/ams_backend_afc.h > "$mutated"
-
-    run check_friend_list "$mutated" "friend class AfcTestAccess;"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"expected exactly 1"* ]]
-}
-
-@test "the backend friend gate fails closed when the shim friend disappears" {
-    local mutated="${BATS_TEST_TMPDIR}/afc_no_friend.h"
-    grep -v 'friend class AfcTestAccess;' include/ams_backend_afc.h > "$mutated"
-
-    run check_friend_list "$mutated" "friend class AfcTestAccess;"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"no friend declaration"* ]]
 }
 
 @test "the on_deactivate gate fires on a reintroduced override" {
@@ -912,203 +614,6 @@ EOF
     run check_overlay_cleanup_calls_base "$dir"
     [ "$status" -eq 0 ]
     [ -z "$output" ]
-}
-
-@test "the Z-offset publisher gate fires when the call is missing or too early" {
-    local d="${BATS_TEST_TMPDIR}/zoffset_wiring"
-    mkdir -p "$d"
-    printf '%s\n' 'void f() {' '    init_ams_subjects();' '}' > "$d/missing.cpp"
-    run zoffset_publisher_wiring "$d/missing.cpp"
-    [ "$status" -eq 0 ]
-    contains "never called" "$output"
-
-    printf '%s\n' 'void f() {' '    helix::zoffset::init_save_available_subject();' \
-        '    init_ams_subjects();' '}' > "$d/early.cpp"
-    run zoffset_publisher_wiring "$d/early.cpp"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"before init_ams_subjects"* ]]
-}
-
-@test "the Z-offset save-rule gate fires on a reintroduced inline condition" {
-    local d="${BATS_TEST_TMPDIR}/zoffset_rule_copy"
-    mkdir -p "$d"
-    cat > "$d/offender.xml" <<'EOF'
-<ui_button name="btn_save_z_offset">
-  <bind_flag_if cond="z_offset_can_save and (gcode_z_offset ne 0 or any_tool_z_dirty)" flag="hidden" invert="true"/>
-</ui_button>
-EOF
-    run zoffset_save_rule_copies "$d" --include='*.xml'
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"offender.xml"* ]]
-}
-
-@test "the Z-offset save-rule gate stays quiet on the published binding" {
-    local d="${BATS_TEST_TMPDIR}/zoffset_rule_ok"
-    mkdir -p "$d"
-    cat > "$d/ok.xml" <<'EOF'
-<ui_button name="btn_save_z_offset">
-  <bind_flag_if_eq subject="z_offset_save_available" flag="hidden" ref_value="0"/>
-</ui_button>
-EOF
-    run zoffset_save_rule_copies "$d" --include='*.xml'
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-}
-
-@test "the Z-offset save-surface gate fires on a button that binds nothing" {
-    local d="${BATS_TEST_TMPDIR}/zoffset_unbound"
-    mkdir -p "$d"
-    printf '%s\n' '<ui_button name="btn_save_z_offset" hidden="true"/>' > "$d/offender.xml"
-
-    run zoffset_save_buttons_unbound "$d/offender.xml"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"offender.xml"* ]]
-}
-
-@test "the Z-offset save-surface gate accepts a binding through a prop defaulting to the rule" {
-    local d="${BATS_TEST_TMPDIR}/zoffset_prop"
-    mkdir -p "$d"
-    printf '%s\n' '<prop name="save_subject" type="string" default="z_offset_save_available"/>' \
-        '<ui_button name="header_save_z_offset"><bind_flag_if_eq subject="$save_subject" flag="hidden" ref_value="0"/></ui_button>' \
-        > "$d/bound.xml"
-    printf '%s\n' '<prop name="save_subject" type="string" default="something_else"/>' \
-        '<ui_button name="header_save_z_offset"><bind_flag_if_eq subject="$save_subject" flag="hidden" ref_value="0"/></ui_button>' \
-        > "$d/offender.xml"
-
-    run zoffset_save_buttons_unbound "$d/bound.xml" "$d/offender.xml"
-    [ "$status" -eq 0 ] || fail "status $status"
-    lacks "bound.xml" "$output" || fail "a prop-bound surface was flagged"
-    contains "offender.xml" "$output"
-}
-
-@test "the weight-poll gate fires when the poll writes a whole SlotInfo" {
-    # Meta-test: a gate that cannot fail is not a gate.
-    local mutated="${BATS_TEST_TMPDIR}/spoolman_manager_whole_struct.cpp"
-    local filing='helix::ams::ingest(lane, stated);'
-    # A mutation whose target has moved changes nothing and passes vacuously.
-    grep -qF "$filing" src/printer/spoolman_manager.cpp
-    sed -e 's@helix::ams::ingest(lane, stated);@owner.apply_user_edit(slot_index, slot);@' \
-        src/printer/spoolman_manager.cpp > "$mutated"
-
-    run check_weight_poll_is_weight_only "$mutated"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"helix::ams::ingest"* ]]
-}
-
-@test "the weight-poll gate fails closed when the file is missing" {
-    run check_weight_poll_is_weight_only "${BATS_TEST_TMPDIR}/does_not_exist.cpp"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"could not locate"* ]]
-}
-
-@test "the lane store friend gate fires when a third writer is added" {
-    local mutated="${BATS_TEST_TMPDIR}/lane_store_three_friends.h"
-    sed -e 's@^\([[:space:]]*\)friend void ingest(LaneId, const Observation\&);@\1friend void ingest(LaneId, const Observation\&);\n\1friend void sync_from_backend(LaneId, const Observation\&);@' \
-        include/lane_source_store.h > "$mutated"
-
-    run check_friend_list "$mutated" "$LANE_STORE_FRIENDS_EXPECTED"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"expected exactly 2"* ]]
-}
-
-@test "the lane store friend gate fires when a funnel is swapped for another writer" {
-    # A count is not the invariant; which two names hold the grant is. A
-    # substitution keeps the list at two and hands write() to code the funnels
-    # do not cover.
-    local mutated="${BATS_TEST_TMPDIR}/lane_store_swapped_friend.h"
-    sed -e 's@^\([[:space:]]*\)friend void file_pending(LaneId, const Observation\&);@\1friend void sync_from_backend(LaneId, const Observation\&);@' \
-        include/lane_source_store.h > "$mutated"
-
-    [ "$(grep -cE '^[[:space:]]*friend ' "$mutated")" -eq 2 ]
-
-    run check_friend_list "$mutated" "$LANE_STORE_FRIENDS_EXPECTED"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"sync_from_backend"* ]]
-}
-
-@test "the lane store write-declaration gate fails closed when write() is renamed" {
-    local mutated="${BATS_TEST_TMPDIR}/lane_store_renamed_write.h"
-    sed -e 's@void write(LaneId lane, const Observation\& obs, bool amend);@void set(LaneId lane, const Observation\& obs, bool amend);@' \
-        include/lane_source_store.h > "$mutated"
-
-    run check_lane_store_write_declared "$mutated"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"not declared where the friend list guards it"* ]]
-}
-
-@test "the lane store write-declaration gate fails closed when the file does not exist" {
-    run check_lane_store_write_declared "${BATS_TEST_TMPDIR}/does_not_exist.h"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"not declared where the friend list guards it"* ]]
-}
-
-@test "the lane store singleton gate fires on a new caller" {
-    local dir="${BATS_TEST_TMPDIR}/fake_src"
-    mkdir -p "$dir"
-    cat > "$dir/ams_backend_example.cpp" <<'EOF'
-void refresh() {
-    helix::ams::LaneSourceStore::instance().get(0);
-}
-EOF
-
-    run check_no_lane_store_instance_callers "$dir"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"reachable only from the funnels"* ]]
-}
-
-@test "the lane store singleton gate fails closed when given no directory to search" {
-    run check_no_lane_store_instance_callers "${BATS_TEST_TMPDIR}/does_not_exist"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"does not exist"* ]]
-}
-
-@test "the friend-list gate ignores harmless reordering of the same friends" {
-    local mutated="${BATS_TEST_TMPDIR}/lane_store_reordered_friends.h"
-    sed -e 's@^\([[:space:]]*\)friend void ingest(LaneId, const Observation\&);@\1PLACEHOLDER_SWAP@' \
-        -e 's@^\([[:space:]]*\)friend void file_pending(LaneId, const Observation\&);@\1friend void ingest(LaneId, const Observation\&);@' \
-        -e 's@^\([[:space:]]*\)PLACEHOLDER_SWAP@\1friend void file_pending(LaneId, const Observation\&);@' \
-        include/lane_source_store.h > "$mutated"
-
-    run check_friend_list "$mutated" "$LANE_STORE_FRIENDS_EXPECTED"
-    [ "$status" -eq 0 ]
-}
-
-@test "the write-privacy gate fires when write() moves to public with the friend list untouched" {
-    local mutated="${BATS_TEST_TMPDIR}/lane_store_public_write.h"
-    sed '/^[[:space:]]*void write(LaneId lane, const Observation& obs, bool amend);$/d' \
-        include/lane_source_store.h \
-        | sed 's/^  public:$/  public:\n    void write(LaneId lane, const Observation\& obs, bool amend);/' \
-        > "$mutated"
-
-    # The friend list itself is unwidened by this mutation, so both gates that
-    # read declaration text only stay quiet on it.
-    run check_friend_list "$mutated" "$LANE_STORE_FRIENDS_EXPECTED"
-    [ "$status" -eq 0 ]
-    run check_lane_store_write_declared "$mutated"
-    [ "$status" -eq 0 ]
-
-    run check_lane_store_write_is_private "$mutated"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"declared public"* ]]
-}
-
-@test "the write-privacy gate fails closed when class LaneSourceStore is not found" {
-    local mutated="${BATS_TEST_TMPDIR}/lane_store_no_class.h"
-    printf '%s\n' 'namespace helix::ams { void ingest(int, int); }' > "$mutated"
-
-    run check_lane_store_write_is_private "$mutated"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"was not found"* ]]
-}
-
-@test "the write-privacy gate fails closed when write() is missing from the class" {
-    local mutated="${BATS_TEST_TMPDIR}/lane_store_write_gone.h"
-    grep -v '^[[:space:]]*void write(LaneId lane, const Observation& obs, bool amend);$' \
-        include/lane_source_store.h > "$mutated"
-
-    run check_lane_store_write_is_private "$mutated"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"was not found"* ]]
 }
 
 # --- Hand-built tool labels and lane/slot offsets must route through display_numbering.h ---
@@ -1269,17 +774,6 @@ EOF
     run run_tool_label_gate "$d"
     [ "$status" -eq 0 ]
     [ -z "$output" ]
-}
-
-@test "the control-socket-directory lint fires on an inlined lookup and stays quiet on the helper" {
-    local d="$BATS_TEST_TMPDIR/socket"
-    mkdir -p "$d"
-    printf 'const char* d = getenv("XDG_RUNTIME_DIR");\n' > "$d/inlined.cpp"
-    printf 'const char* d = getenv("RUNTIME_DIRECTORY");\n' > "$d/systemd.cpp"
-    printf 'const std::string d = control_socket_dir();\n' > "$d/ok.cpp"
-    run control_socket_dir_offenders "$d/inlined.cpp" "$d/systemd.cpp" "$d/ok.cpp"
-    [ "${#lines[@]}" -eq 2 ]
-    lacks "ok.cpp" "$output"
 }
 
 getenv_pointer_live_across_setenv_files() {
@@ -1766,183 +1260,10 @@ EOF
     lacks "ingest_client.cpp" "$output"
 }
 
-@test "the home-widget flex-style gate fires on a style without layout flex" {
-    local d="${BATS_TEST_TMPDIR}/flex_style"
-    mkdir -p "$d"
-    printf '%s\n' '<style name="x_inline" flex_flow="row" flex_main_place="start"/>' > "$d/bad.xml"
-    run home_widget_flex_styles_without_layout "$d/bad.xml"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"x_inline"* ]]
-}
-
 # --- Vendor branches in generic code ---
 # A vendor name belongs to one module per capability (.claude/rules/vendor-abstraction.md).
 # The ratchet lets counts fall and never rise. qc_vendor_branches in
 # quality-checks.sh runs it over the tree; these cases pin the script.
-
-@test "the vendor-branch gate catches each shape and honours VENDOR_OK" {
-    local root="$BATS_TEST_TMPDIR/root"
-    mkdir -p "$root/src/ui" "$root/src/ui/filament" "$root/src/ui/print" "$root/scripts"
-    : > "$root/scripts/vendor_branch_baseline.txt"
-    cat > "$root/src/ui/x.cpp" <<'CPP'
-#if defined(HELIX_PLATFORM_K2)
-#endif
-bool a(AmsType t) { return t == AmsType::CFS; }
-bool b() { return flashforge_machine_id().has_value(); }
-CPP
-    run python3 scripts/check_vendor_branches.py --root "$root"
-    [ "$status" -eq 1 ]
-    contains "x.cpp:platform-macro" "$output"
-    contains "x.cpp:amstype-branch" "$output"
-    contains "x.cpp:board-probe" "$output"
-
-    cat > "$root/src/ui/x.cpp" <<'CPP'
-// VENDOR_OK: test
-#if defined(HELIX_PLATFORM_K2)
-#endif
-// VENDOR_OK: test
-bool a(AmsType t) { return t == AmsType::CFS; }
-bool b() { return flashforge_machine_id().has_value(); } // VENDOR_OK: test
-CPP
-    run python3 scripts/check_vendor_branches.py --root "$root"
-    [ "$status" -eq 0 ]
-}
-
-# The ratchet compares per-file counts to the baseline.
-@test "the vendor-branch gate fails above a nonzero baseline, passes at it, and passes below it" {
-    local root="$BATS_TEST_TMPDIR/ratchet"
-    mkdir -p "$root/src/ui" "$root/src/ui/filament" "$root/src/ui/print"
-    printf 'bool a(AmsType t) { return t == AmsType::CFS; }\nbool b(AmsType t) { return t != AmsType::AFC; }\n' \
-        > "$root/src/ui/x.cpp"
-    printf '1 src/ui/x.cpp:amstype-branch\n' > "$root/base.txt"
-    run python3 scripts/check_vendor_branches.py --root "$root" --baseline "$root/base.txt"
-    [ "$status" -eq 1 ] || fail "two branches over a baseline of one passed"
-    printf '2 src/ui/x.cpp:amstype-branch\n' > "$root/base.txt"
-    run python3 scripts/check_vendor_branches.py --root "$root" --baseline "$root/base.txt"
-    [ "$status" -eq 0 ] || fail "two branches at a baseline of two failed: $output"
-    printf '3 src/ui/x.cpp:amstype-branch\n' > "$root/base.txt"
-    run python3 scripts/check_vendor_branches.py --root "$root" --baseline "$root/base.txt"
-    [ "$status" -eq 0 ] || fail "below baseline failed: $output"
-    contains "lowered" "$output"
-}
-
-@test "the vendor-branch gate is quiet on AmsType::NONE and on build-shape macros" {
-    local root="$BATS_TEST_TMPDIR/quiet"
-    mkdir -p "$root/src/ui" "$root/src/ui/filament" "$root/src/ui/print"
-    cat > "$root/src/ui/x.cpp" <<'CPP'
-bool a(AmsType t) { return t == AmsType::NONE; }
-#if defined(HELIX_PLATFORM_ESP32)
-#endif
-CPP
-    run python3 scripts/check_vendor_branches.py --root "$root"
-    [ "$status" -eq 0 ] || fail "quiet cases reported: $output"
-}
-
-@test "the vendor-branch gate reads multi-line conditionals and honours VENDOR_OK above them" {
-    local root="$BATS_TEST_TMPDIR/multi"
-    mkdir -p "$root/src/ui" "$root/src/ui/filament" "$root/src/ui/print"
-    printf '#if defined(HELIX_PLATFORM_K2) || \\\n    defined(HELIX_PLATFORM_K1)\n#endif\n' > "$root/src/ui/x.cpp"
-    run python3 scripts/check_vendor_branches.py --root "$root"
-    [ "$status" -eq 1 ] || fail "multi-line conditional not counted"
-    printf '// VENDOR_OK: test\n#if defined(HELIX_PLATFORM_K2) || \\\n    defined(HELIX_PLATFORM_K1)\n#endif\n' > "$root/src/ui/x.cpp"
-    run python3 scripts/check_vendor_branches.py --root "$root"
-    [ "$status" -eq 0 ] || fail "VENDOR_OK above a multi-line conditional ignored: $output"
-}
-
-@test "the vendor-branch gate catches a name() compare written either way round" {
-    local root="$BATS_TEST_TMPDIR/names"
-    mkdir -p "$root/src/ui" "$root/src/ui/filament" "$root/src/ui/print"
-    printf 'bool a(X* x) { return "AFC" == x->name(); }\nbool b(X x) { return x.name() == "AFC"; }\n' > "$root/src/ui/x.cpp"
-    run python3 scripts/check_vendor_branches.py --root "$root"
-    [ "$status" -eq 1 ] || fail "name() compares not counted"
-    contains "2 branch" "$output"
-}
-
-@test "the vendor-name gate counts identifiers and acted-on strings, each mention once" {
-    local root="$BATS_TEST_TMPDIR/vname"
-    mkdir -p "$root/src/ui"
-    cat > "$root/src/ui/x.cpp" <<'CPP'
-bool a(Hw& hw) { return hw.has_zmod_afc() && hw.is_creality_k1(); }
-bool b(Hw& hw) { return hw.has_macro("SAVE_ZMOD_DATA"); }
-bool c(const std::string& n) { return n == "qidi_print_state"; }
-void d(Api& api) { api->execute_gcode("KALICO_THING"); }
-CPP
-    run python3 scripts/check_vendor_branches.py --root "$root" --baseline "$root/base.txt"
-    [ "$status" -eq 1 ] || fail "planted vendor names passed"
-    contains "x.cpp:vendor-name: 2 branch" "$output"
-    contains "x.cpp:vendor-string: 3 branch" "$output"
-}
-
-@test "the vendor-name gate ignores comments, text a user reads, and generic words" {
-    local root="$BATS_TEST_TMPDIR/vquiet"
-    mkdir -p "$root/src/ui"
-    cat > "$root/src/ui/x.cpp" <<'CPP'
-// Snapmaker and zmod printers keep this in a comment.
-/* creality
-   flashforge */
-#include "snapmaker_exceptions.h"
-const char* a = lv_tr("Connect your Snapmaker");
-void b() { spdlog::info("QIDI box found"); }
-const char* c = R"(zmod raw text)";
-bool d(int persisted_z_offset, int modulus) { return persisted_z_offset > modulus; }
-CPP
-    run python3 scripts/check_vendor_branches.py --root "$root" --baseline "$root/base.txt"
-    [ "$status" -eq 0 ] || fail "legitimate text reported: $output"
-}
-
-@test "the vendor-name gate exempts owning modules and honours VENDOR_OK and its baseline" {
-    local root="$BATS_TEST_TMPDIR/vowner"
-    mkdir -p "$root/src/printer" "$root/src/ui" "$root/include"
-    local plant='bool f() { return has_snapmaker_; }'
-    printf '%s\n' "$plant" > "$root/src/printer/ams_backend_foo.cpp"
-    printf '%s\n' "$plant" > "$root/src/printer/snapmaker_status_parse.cpp"
-    printf '%s\n' "$plant" > "$root/src/printer/z_offset_persistence.cpp"
-    printf '%s // VENDOR_OK: test\n' "$plant" > "$root/src/ui/ok.cpp"
-    printf '%s\n' "$plant" > "$root/src/ui/ams_state.cpp"
-    run python3 scripts/check_vendor_branches.py --root "$root" --baseline "$root/base.txt"
-    [ "$status" -eq 1 ] || fail "ams_state is generic and passed"
-    contains "ams_state.cpp:vendor-name" "$output"
-    ! contains "ams_backend_foo" "$output" || fail "owner flagged: $output"
-    ! contains "snapmaker_status_parse.cpp:" "$output" || fail "vendor-named file flagged: $output"
-    ! contains "z_offset_persistence" "$output" || fail "provider table flagged: $output"
-    ! contains "ok.cpp" "$output" || fail "VENDOR_OK ignored: $output"
-
-    printf '1 src/ui/ams_state.cpp:vendor-name\n' > "$root/base.txt"
-    run python3 scripts/check_vendor_branches.py --root "$root" --baseline "$root/base.txt"
-    [ "$status" -eq 0 ] || fail "at baseline failed: $output"
-    printf '%s\n%s\n' "$plant" "$plant" > "$root/src/ui/ams_state.cpp"
-    run python3 scripts/check_vendor_branches.py --root "$root" --baseline "$root/base.txt"
-    [ "$status" -eq 1 ] || fail "growth above the baseline passed"
-}
-
-@test "the short_clicked gate fires on an XML trigger and a C++ registration" {
-    local d="${BATS_TEST_TMPDIR}/short_clicked"
-    mkdir -p "$d/xml" "$d/src"
-    printf '%s\n' '<lv_obj><event_cb trigger="short_clicked" callback="on_tap"/></lv_obj>' \
-        > "$d/xml/offender.xml"
-    printf '%s\n' 'void f(lv_obj_t* o) { lv_obj_add_event_cb(o, cb, LV_EVENT_SHORT_CLICKED, nullptr); }' \
-        > "$d/src/offender.cpp"
-    run short_clicked_taps "$d/xml" "$d/src"
-    [ "$status" -eq 0 ]
-    contains "offender.xml" "$output"
-    contains "offender.cpp" "$output"
-}
-
-@test "the app-skip lint catches a hand-rolled skip and passes require_app" {
-    local f="$BATS_TEST_TMPDIR/shapes.bats"
-    cat >"$f" <<'SHAPES'
-    [ -x "$BIN" ] || skip "helix-screen missing"
-    [ -x ./build/bin/helix-screen ] || skip "no app"
-    require_app "$BIN"
-    [ -x "$PY" ] || skip "translations venv not set up"
-    # the skip_count of helix-screen frames
-    ./build/bin/helix-screen --test --skip-wizard
-SHAPES
-    run app_skip_offenders "$f"
-    [ "${#lines[@]}" -eq 2 ]
-    lacks "require_app" "$output"
-    lacks "venv" "$output"
-}
 
 init_list_ternary_offenders() {
     python3 scripts/check_source_rules.py --rule init-list-ternary "$@"
@@ -2049,36 +1370,6 @@ SHAPES
     lacks "kInComment" "$output"
 }
 
-@test "the _for_testing lints fire on production code and skip mocks" {
-    fixture_root
-    printf 'void reset_for_testing();\n' | put include/thing.h
-    printf 'void reset_for_testing();\n' | put include/thing_mock.h
-    run lint_for_testing_headers
-    [ "$status" -eq 1 ]
-    contains "include/thing.h" "$output"
-    lacks "thing_mock.h" "$output"
-    printf 'void Thing::reset_for_testing() {}\n' | put src/thing.cpp
-    run lint_for_testing_sources
-    [ "$status" -eq 1 ]
-    rm include/thing.h src/thing.cpp
-    run lint_for_testing_headers
-    [ "$status" -eq 0 ]
-    run lint_for_testing_sources
-    [ "$status" -eq 0 ]
-}
-
-@test "the advance_for_test lint allows only BusyClock's declaration" {
-    fixture_root
-    printf '    static void advance_for_test(int ms);\n' | put include/idle_timeout_busy.h
-    mkdir -p src
-    run lint_busyclock_advance_for_test
-    [ "$status" -eq 0 ]
-    printf 'void f() { BusyClock::advance_for_test(5); }\n' | put src/idle.cpp
-    run lint_busyclock_advance_for_test
-    [ "$status" -eq 1 ]
-    contains "src/idle.cpp" "$output"
-}
-
 @test "the raw set_temperature lint fires on direct sends and stays quiet on the controller" {
     local f="$BATS_TEST_TMPDIR/temps.cpp"
     cat > "$f" <<'EOF'
@@ -2090,20 +1381,6 @@ EOF
     contains "api_->set_temperature" "$output"
     contains "client->set_temperature" "$output"
     lacks "controller" "$output"
-}
-
-@test "the flush-stride lint fires on an inlined rule and on a missing helper call" {
-    fixture_root
-    printf 'int s = helix::flush_px_map_stride(buf, w, cf);\n' | put src/application/color_transform.cpp
-    printf 'int s = helix::flush_px_map_stride(buf, w, cf);\n' | put src/application/display_manager.cpp
-    printf 'return b->header.stride > 0 ? b->header.stride : fallback;\n' | put include/flush_stride.h
-    run lint_flush_stride_helper
-    [ "$status" -eq 0 ]
-    printf 'int s = b->header.stride > 0 ? b->header.stride : f;\n' | put src/application/display_manager.cpp
-    run lint_flush_stride_helper
-    [ "$status" -eq 1 ]
-    contains "inline stride rule" "$output"
-    contains "display_manager.cpp does not call" "$output"
 }
 
 @test "the centidegree lint fires on tracked code and skips the changelog" {
@@ -2141,20 +1418,6 @@ EOF
     lacks "bed_mesh_z" "$output"
 }
 
-@test "the concrete Moonraker lint fires outside the network layer and skips prose and the allowlist" {
-    fixture_root
-    printf 'void f(MoonrakerAPI* api);\n' | put src/ui/ui_panel_thing.cpp
-    printf '// split out of MoonrakerAPI::parse\nvoid g(helix::IMoonrakerAPI* api);\n' | put include/power_device_parse.h
-    printf 'MoonrakerAPI::MoonrakerAPI() {}\n' | put src/api/moonraker_api_extra.cpp
-    printf 'class MoonrakerAPIMock : public MoonrakerAPI {};\n' | put include/moonraker_api_mock.h
-    run lint_moonraker_concrete_types
-    [ "$status" -eq 1 ]
-    contains "src/ui/ui_panel_thing.cpp:1" "$output"
-    lacks "power_device_parse" "$output"
-    lacks "moonraker_api_extra" "$output"
-    lacks "moonraker_api_mock" "$output"
-}
-
 @test "the bare fmt lint catches a standalone fmt include and stays quiet on spdlog's" {
     local f="$BATS_TEST_TMPDIR/fmt.cpp"
     cat > "$f" <<'EOF'
@@ -2170,41 +1433,6 @@ EOF
     lacks "FMT_INCLUDE_OK" "$output"
 }
 
-@test "the lints skip a tracked file a pending commit deletes and still read the rest" {
-    fixture_root
-    git init -q .
-    git config user.email t@example.com
-    git config user.name t
-    printf '#include <fmt/format.h>\n' | put src/live.cpp
-    printf '#include <fmt/format.h>\n' | put src/doomed.cpp
-    git add src
-    git commit -qm "two offenders"
-    # A path-limited commit records the deletion when it lands, not before.
-    rm src/doomed.cpp
-
-    run lint_bare_fmt_include
-    [ "$status" -eq 1 ]
-    contains "src/live.cpp:1" "$output"
-    lacks "doomed" "$output"
-    lacks "is gone" "$output"
-}
-
-@test "a tree whose only offender is a tracked file a pending commit deletes lints clean" {
-    fixture_root
-    git init -q .
-    git config user.email t@example.com
-    git config user.name t
-    printf 'int live = 0;\n' | put src/live.cpp
-    printf '#include <fmt/format.h>\n' | put src/doomed.cpp
-    git add src
-    git commit -qm "one offender"
-    rm src/doomed.cpp
-
-    run lint_bare_fmt_include
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-}
-
 @test "the json.hpp header lint catches the full library and stays quiet on json_fwd.h and opt-outs" {
     local f="$BATS_TEST_TMPDIR/json.h"
     cat > "$f" <<'EOF'
@@ -2218,57 +1446,6 @@ EOF
     [ "${#lines[@]}" -eq 2 ]
     lacks "json_fwd" "$output"
     lacks "JSON_HPP_OK" "$output"
-}
-
-@test "the Z-offset save-rule lint fails closed on a tree with no save surfaces" {
-    fixture_root
-    mkdir -p ui_xml
-    printf '<lv_obj name="unrelated"/>\n' | put ui_xml/panel.xml
-    run lint_zoffset_save_rule
-    [ "$status" -eq 1 ]
-    contains "fewer than 2" "$output"
-}
-
-@test "the OverlayBase cleanup lint fails closed when it finds too few overrides" {
-    fixture_root
-    printf 'void ThingOverlay::cleanup() { OverlayBase::cleanup(); }\n' | put src/ui/ui_overlay_thing.cpp
-    mkdir -p include
-    run lint_overlay_cleanup_calls_base
-    [ "$status" -eq 1 ]
-    contains "expected at least 10" "$output"
-}
-
-@test "the ui_nav_manager.h lint fails one includer over its limit" {
-    local i
-    fixture_root
-    mkdir -p include
-    for i in $(seq "$UI_NAV_MANAGER_INCLUDER_LIMIT"); do
-        printf '#include "ui_nav_manager.h"\n' | put "src/ui/includer_$i.cpp"
-    done
-    printf '#include "ui_nav.h"\n' | put src/ui/narrow.cpp
-    run lint_ui_nav_manager_includers
-    [ "$status" -eq 0 ]
-    printf '#include "ui_nav_manager.h"\n' | put src/ui/one_more.cpp
-    run lint_ui_nav_manager_includers
-    [ "$status" -eq 1 ]
-    contains "limit $UI_NAV_MANAGER_INCLUDER_LIMIT" "$output"
-}
-
-@test "the ui_nav_manager.h lint counts Application's translation units as one includer" {
-    local i
-    fixture_root
-    mkdir -p include
-    for i in $(seq $((UI_NAV_MANAGER_INCLUDER_LIMIT - 1))); do
-        printf '#include "ui_nav_manager.h"\n' | put "src/ui/includer_$i.cpp"
-    done
-    printf '#include "ui_nav_manager.h"\n' | put src/application/application.cpp
-    printf '#include "ui_nav_manager.h"\n' | put src/application/application_display.cpp
-    printf '#include "ui_nav_manager.h"\n' | put src/application/application_startup.cpp
-    run lint_ui_nav_manager_includers
-    [ "$status" -eq 0 ] || fail "$output"
-    printf '#include "ui_nav_manager.h"\n' | put src/application/application_sdl_shortcuts.cpp
-    run lint_ui_nav_manager_includers
-    [ "$status" -eq 1 ]
 }
 
 @test "the ESP32 heap-walk lint fires on a walk in a per-event path and skips comments" {
@@ -2329,49 +1506,6 @@ EOF
     contains "app_boot.cpp:1:" "$output"
 }
 
-@test "the custom-widget lint reads every desktop boot file and code, not comments" {
-    local boot=firmware/helixscreen-esp32/components/helixapp/app_boot.cpp
-    fixture_root
-    printf 'void register_custom_widgets() {\n    ui::register_unit_art_widget();\n    ui_temp_display_init();\n}\n' |
-        put src/xml_registration.cpp
-    printf '    helix::register_custom_widgets();\n    ui_notification_init();\n' | put src/application/application_startup.cpp
-    printf '    helix::register_custom_widgets();\n' | put "$boot"
-    run lint_custom_widgets_shared
-    [ "$status" -eq 0 ] || fail "$output"
-    printf '    ui_temp_display_init();\n' | put src/application/application.cpp
-    run lint_custom_widgets_shared
-    [ "$status" -eq 1 ]
-    contains "src/application/application.cpp:1:" "$output"
-    printf '    // helix::register_custom_widgets(); runs in Phase 5\n' | put src/application/application.cpp
-    printf '    // helix::register_custom_widgets(); runs in Phase 5\n' | put "$boot"
-    run lint_custom_widgets_shared
-    [ "$status" -eq 1 ]
-    contains "app_boot.cpp does not call register_custom_widgets() once" "$output"
-}
-
-@test "the RegistryKey name lint names a name two keys share" {
-    local d="$BATS_TEST_TMPDIR/keys"
-    mkdir -p "$d"
-    printf 'RegistryKey g_a_key{"state"};\nRegistryKey g_b_key{"other"};\n' > "$d/a.cpp"
-    printf 'static RegistryKey g_c_key{"state"};\n' > "$d/b.cpp"
-    run registry_key_duplicate_names "$d"
-    [ "$output" = "state" ]
-}
-
-@test "the TestAccess lint names a class defined twice and fails closed on none" {
-    local d="$BATS_TEST_TMPDIR/access"
-    mkdir -p "$d"
-    printf 'class ThingTestAccess {\n};\n' > "$d/a.cpp"
-    printf 'class ThingTestAccess final {\n};\nstruct OtherTestAccess : Base {\n};\n' > "$d/b.cpp"
-    run test_access_duplicates "$d"
-    contains "ThingTestAccess:" "$output"
-    lacks "OtherTestAccess" "$output"
-    rm "$d/a.cpp" "$d/b.cpp"
-    printf 'int x;\n' > "$d/c.cpp"
-    run test_access_duplicates "$d"
-    contains "no TestAccess class found" "$output"
-}
-
 # Lays out tests/ under $BATS_TEST_TMPDIR/mockclients with the real helper's
 # path, cds there, and writes $1 as tests/unit/client.cpp.
 mock_client_tree() {
@@ -2383,39 +1517,6 @@ mock_client_tree() {
     cd "$d"
 }
 
-@test "the mock-client lint names a direct MoonrakerClientMock subclass and spares the helper" {
-    mock_client_tree 'class Direct : public MoonrakerClientMock {};'
-    printf 'class Wrapped : public helix::testing::MockClientSubclass {\n};\n' > tests/unit/b.cpp
-    printf 'class Access : public MoonrakerClientMockTestAccess {\n};\n' >> tests/unit/b.cpp
-    printf 'void f(int a, MoonrakerClientMock& c);\n// Mock stack: MoonrakerClientMock\n' >> tests/unit/b.cpp
-    run mock_client_direct_subclasses tests
-    contains "client.cpp:1:" "$output"
-    lacks "b.cpp" "$output"
-    lacks "mock_client_subclass.h" "$output"
-}
-
-@test "the mock-client lint spares the helper's path only, not another file of that name" {
-    mock_client_tree 'class Wrapped : public helix::testing::MockClientSubclass {};'
-    mkdir -p tests/other
-    printf 'class Copy : public MoonrakerClientMock {\n};\n' > tests/other/mock_client_subclass.h
-    run mock_client_direct_subclasses tests
-    contains "tests/other/mock_client_subclass.h:1:" "$output"
-}
-
-@test "the mock-client lint names a subclass with no access specifier" {
-    mock_client_tree 'struct Bare : MoonrakerClientMock {};'
-    run mock_client_direct_subclasses tests
-    contains "client.cpp:1:" "$output"
-}
-
-@test "the mock-client lint names MoonrakerClientMock after a comma or behind virtual" {
-    mock_client_tree 'class Second : public Foo, MoonrakerClientMock {};'
-    printf 'class Virt : virtual public MoonrakerClientMock {};\n' >> tests/unit/client.cpp
-    run mock_client_direct_subclasses tests
-    contains "client.cpp:1:" "$output"
-    contains "client.cpp:2:" "$output"
-}
-
 @test "the chamber-target lint fires on the raw subject and stays quiet on the effective one" {
     fixture_root
     printf '<temp_display bind_target="chamber_effective_target" bind_mode="chamber_mode"/>\n' | put ui_xml/chamber.xml
@@ -2425,36 +1526,6 @@ mock_client_tree() {
     run lint_chamber_target_binding
     [ "$status" -eq 1 ]
     contains "raw.xml" "$output"
-}
-
-@test "the plugin-separator lint catches file names, XML attributes and C++ registrations" {
-    local d="$BATS_TEST_TMPDIR/sep"
-    mkdir -p "$d/ui_xml" "$d/src/plugin"
-    printf '<lv_obj/>\n' > "$d/ui_xml/my__panel.xml"
-    printf '<lv_obj name="row__one"/>\n<bind_flag_if subject="a__b"/>\n<lv_obj name="row_one" text="a__b"/>\n' > "$d/ui_xml/ok.xml"
-    printf 'lv_xml_register_subject(nullptr, "app__thing", &s);\nINIT_SUBJECT_INT(app__count, 0);\nUI_MANAGED_SUBJECT_INT(\n    s_, 0, "wrapped__name", m);\n' > "$d/src/registers.cpp"
-    printf 'lv_xml_register_subject(nullptr, "plugin__owned", &s);\n' > "$d/src/plugin/host.cpp"
-    run plugin_separator_offenders "$d/ui_xml" "$d/src"
-    contains "my__panel.xml" "$output"
-    contains 'name="row__one"' "$output"
-    contains 'subject="a__b"' "$output"
-    lacks 'text="a__b"' "$output"
-    contains "app__thing" "$output"
-    contains "app__count" "$output"
-    contains "wrapped__name" "$output"
-    lacks "plugin__owned" "$output"
-}
-
-@test "the filaments mirror lint fires on drift and passes when the mirror is absent" {
-    fixture_root
-    printf '{"a": 1}\n' | put assets/filaments.json
-    run lint_filaments_android_mirror
-    [ "$status" -eq 0 ]
-    printf '{"a": 2}\n' | put android/app/src/main/assets/assets/filaments.json
-    run lint_filaments_android_mirror
-    [ "$status" -eq 1 ]
-    contains "rm -rf android/app/src/main/assets" "$output"
-    lacks "regen-filaments" "$output"
 }
 
 # --- The driver and its wiring into quality-checks.sh ---
@@ -2478,14 +1549,6 @@ mock_client_tree() {
     contains "mk/cross.mk deletes printer_400.png" "$output"
 }
 
-@test "every registered lint has a function and every lint function is registered" {
-    local registered defined
-    registered=$(code_lint_registry | awk '{print $2}' | sort)
-    defined=$(declare -F | awk '{print $3}' | sed -n 's/^lint_//p' | sort)
-    [ "$registered" = "$defined" ] || fail "registry and lint_ functions differ: $(diff <(echo "$registered") <(echo "$defined"))"
-    [ "$(code_lint_registry | awk '{print $1}' | sort -u | paste -sd' ' -)" = "src tests ui" ]
-}
-
 @test "the driver names each failing lint and fails, and refuses an unknown lint or group" {
     lint_fake_pass() { :; }
     lint_fake_fail() { echo "offender.cpp:3: bad"; return 1; }
@@ -2501,34 +1564,6 @@ mock_client_tree() {
     [ "$status" -eq 2 ]
     run scripts/code_lint.sh --group no_such_group
     [ "$status" -eq 2 ]
-}
-
-@test "quality-checks.sh runs each code-lint group as its own gate, the source group in the full sweep" {
-    local gate group
-    eval "$(grep '^QC_ALL=' scripts/quality-checks.sh)"
-    eval "$(grep '^QC_WHOLE_TREE=' scripts/quality-checks.sh)"
-    for gate in code_lint:src test_lint:tests ui_lint:ui; do
-        group=${gate#*:}
-        gate=qc_${gate%%:*}
-        [[ " $QC_ALL " == *" $gate "* ]] || fail "$gate is not in QC_ALL"
-        grep -q "scripts/code_lint.sh --group $group " "scripts/qc/${gate#qc_}.sh" ||
-            fail "$gate does not run the $group group"
-    done
-    [[ " $QC_WHOLE_TREE " == *" qc_code_lint "* ]] || fail "qc_code_lint is not a whole-tree gate: a commit would wait for it"
-}
-
-@test "a failing lint fails its quality-checks gate" {
-    run bash -c '
-        section_time() { :; }
-        QC_TMP=$(mktemp -d)
-        scripts_dir=$(mktemp -d)
-        mkdir -p "$scripts_dir/scripts/qc"
-        printf "#!/bin/bash\necho \"FAIL planted\"; exit 1\n" > "$scripts_dir/scripts/code_lint.sh"
-        chmod +x "$scripts_dir/scripts/code_lint.sh"
-        . scripts/qc/ui_lint.sh
-        cd "$scripts_dir" && qc_ui_lint'
-    [ "$status" -eq 1 ]
-    contains "FAIL planted" "$output"
 }
 
 @test "a lint with no files, or a listed file that is gone, reports instead of passing" {

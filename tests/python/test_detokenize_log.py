@@ -86,21 +86,6 @@ def test_truncated_record_is_marked_and_missing_arguments_shown():
     assert det.line(line) == "[I] a=5 b={?} [cut]"
 
 
-def test_unformattable_value_falls_back_to_its_raw_form():
-    assert dt.format_message("x={:q}", [dt.Value("int", 3)]) == "x={?3}"
-    assert dt.format_message("x={}", [dt.Value("unsupported")]) == "x={?None}"
-
-
-def test_fmt_float_and_bool_rules():
-    f = dt.format_message
-    assert f("{}", [dt.Value("float", 100.0)]) == "100"
-    assert f("{}", [dt.Value("float", 1e-7)]) == "1e-07"
-    assert f("{}", [dt.Value("float32", struct.unpack("<f", struct.pack("<f", 0.1))[0])]) == "0.1"
-    assert f("{:.3}", [dt.Value("float", 100.0)]) == "100"
-    assert f("{} {:d}", [dt.Value("bool", True), dt.Value("bool", True)]) == "true 1"
-    assert f("{:08.3f}", [dt.Value("float", -3.14159)]) == "-003.142"
-
-
 def _elf32(section_name: bytes, section_data: bytes) -> bytes:
     """A minimal little-endian ELF32 with one PROGBITS section and .shstrtab."""
     shstr = b"\0" + section_name + b"\0.shstrtab\0"

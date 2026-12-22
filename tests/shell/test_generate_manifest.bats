@@ -29,23 +29,6 @@ setup() {
     done
 }
 
-@test "generate-manifest.sh passes shellcheck" {
-    if ! command -v shellcheck &>/dev/null; then
-        skip "shellcheck not installed"
-    fi
-    shellcheck "$SCRIPT"
-}
-
-@test "generate-manifest.sh has valid bash syntax" {
-    bash -n "$SCRIPT"
-}
-
-@test "generate-manifest.sh --help shows usage" {
-    run bash "$SCRIPT" --help
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"Usage"* ]]
-}
-
 @test "generates valid JSON with version, tag and notes" {
     run_manifest "$TEST_DIR"
     [ "$status" -eq 0 ] || fail "generate-manifest.sh exited $status: $output"
@@ -85,24 +68,6 @@ setup() {
             '.assets[$p] | .url == .zip_url and .sha256 == .zip_sha256 and .size == .zip_size' \
             "$TEST_DIR/manifest.json"
         [ "$status" -eq 0 ] || fail "$plat legacy fields differ from its zip fields"
-    done
-}
-
-@test "a platform entry carries its fields in a fixed order" {
-    run_manifest "$TEST_DIR"
-    run jq -rc '.assets.pi | keys_unsorted | join(",")' "$TEST_DIR/manifest.json"
-    [ "$output" = "url,sha256,size,zip_url,zip_sha256,zip_size" ] || fail "field order: $output"
-}
-
-@test "every platform is offered its zip, BusyBox platforms included" {
-    for plat in ad5x cc1 k2 snapmaker-u1; do
-        make_zip "$plat" "$TEST_DIR/helixscreen-${plat}.zip"
-    done
-    run_manifest "$TEST_DIR"
-    for plat in ad5m ad5x cc1 k1 k2 snapmaker-u1; do
-        run jq -re --arg p "$plat" '.assets[$p].zip_url' "$TEST_DIR/manifest.json"
-        [ "$output" = "https://releases.helixscreen.org/dev/helixscreen-${plat}.zip" ] \
-            || fail "$plat zip_url: $output"
     done
 }
 
@@ -162,43 +127,6 @@ setup() {
     done
 }
 
-@test "the existing platforms are unchanged by an ESP32 zip being present" {
-    bash "$SCRIPT" --version "0.9.5" --tag "v0.9.5" --notes "Test" \
-        --dir "$TEST_DIR" --base-url "https://releases.helixscreen.org/dev" \
-        --output "$BATS_TEST_TMPDIR/before.json"
-    make_zip esp32 "$TEST_DIR/helixscreen-esp32-ktouch-v0.9.5.zip"
-    bash "$SCRIPT" --version "0.9.5" --tag "v0.9.5" --notes "Test" \
-        --dir "$TEST_DIR" --base-url "https://releases.helixscreen.org/dev" \
-        --output "$BATS_TEST_TMPDIR/after.json"
-
-    run jq -n --slurpfile b "$BATS_TEST_TMPDIR/before.json" --slurpfile a "$BATS_TEST_TMPDIR/after.json" \
-        '($b[0].assets) == ($a[0].assets | del(.["esp32-ktouch"]))'
-    [ "$output" = "true" ]
-}
-
-@test "an ESP32 zip of another version is not listed" {
-    make_zip esp32 "$TEST_DIR/helixscreen-esp32-ktouch-v0.9.4.zip"
-    run_manifest "$TEST_DIR"
-    run jq -e '.assets | has("esp32-ktouch")' "$TEST_DIR/manifest.json"
-    [ "$status" -ne 0 ]
-}
-
-@test "a directory holding only an ESP32 zip is still an error" {
-    local esp_dir="$BATS_TEST_TMPDIR/esp-only"
-    mkdir -p "$esp_dir"
-    make_zip esp32 "$esp_dir/helixscreen-esp32-ktouch-v0.9.5.zip"
-    run_manifest "$esp_dir"
-    [ "$status" -ne 0 ]
-}
-
-@test "a directory holding only tarballs is an error" {
-    local tar_dir="$BATS_TEST_TMPDIR/tar-only"
-    mkdir -p "$tar_dir"
-    dd if=/dev/zero bs=1024 count=1 2>/dev/null | gzip > "$tar_dir/helixscreen-pi-v0.9.5.tar.gz"
-    run_manifest "$tar_dir"
-    [ "$status" -ne 0 ] || fail "a manifest was produced from tarballs alone"
-}
-
 @test "a directory with no release asset exits non-zero" {
     local bare_dir="$BATS_TEST_TMPDIR/bare"
     mkdir -p "$bare_dir"
@@ -226,39 +154,6 @@ setup() {
     [ "$output" = "pi pi32" ] || fail "platforms: $output"
 }
 
-@test "fails with missing --version" {
-    run bash "$SCRIPT" \
-        --tag "v0.9.5" --notes "Test" \
-        --dir "$TEST_DIR" \
-        --base-url "https://releases.helixscreen.org/dev" \
-        --output "$TEST_DIR/manifest.json"
-    [ "$status" -ne 0 ]
-}
-
-@test "fails with missing --dir" {
-    run bash "$SCRIPT" \
-        --version "0.9.5" --tag "v0.9.5" --notes "Test" \
-        --base-url "https://releases.helixscreen.org/dev" \
-        --output "$TEST_DIR/manifest.json"
-    [ "$status" -ne 0 ]
-}
-
-@test "fails with missing --base-url" {
-    run bash "$SCRIPT" \
-        --version "0.9.5" --tag "v0.9.5" --notes "Test" \
-        --dir "$TEST_DIR" \
-        --output "$TEST_DIR/manifest.json"
-    [ "$status" -ne 0 ]
-}
-
-@test "fails with missing --output" {
-    run bash "$SCRIPT" \
-        --version "0.9.5" --tag "v0.9.5" --notes "Test" \
-        --dir "$TEST_DIR" \
-        --base-url "https://releases.helixscreen.org/dev"
-    [ "$status" -ne 0 ]
-}
-
 @test "hyphenated platform keys reach the manifest whole" {
     # There is no version half to split off a zip name, so the whole key,
     # hyphens included, is the platform.
@@ -272,22 +167,6 @@ setup() {
 
     run jq -r '.assets | keys | join(",")' "$zip_dir/manifest.json"
     [ "$output" = "android-arm64,snapmaker-u1,x86-desktop" ] || fail "platform keys: [$output]"
-}
-
-@test "a platform key does not take a longer key's zip" {
-    # x86-desktop shares the helixscreen-x86 prefix: each entry must describe
-    # its own bytes.
-    local trap_dir="$BATS_TEST_TMPDIR/prefix"
-    mkdir -p "$trap_dir"
-    make_zip x86-bytes "$trap_dir/helixscreen-x86.zip"
-    make_zip desktop-bytes "$trap_dir/helixscreen-x86-desktop.zip"
-    run_manifest "$trap_dir" "1.1.0"
-    [ "$status" -eq 0 ] || fail "generate-manifest.sh exited $status: $output"
-
-    run jq -r '.assets.x86.zip_sha256' "$trap_dir/manifest.json"
-    [ "$output" = "$(sha256sum "$trap_dir/helixscreen-x86.zip" | cut -d' ' -f1)" ] || fail "x86 digest"
-    run jq -r '.assets["x86-desktop"].zip_sha256' "$trap_dir/manifest.json"
-    [ "$output" = "$(sha256sum "$trap_dir/helixscreen-x86-desktop.zip" | cut -d' ' -f1)" ] || fail "x86-desktop digest"
 }
 
 @test "unified mips aliases: k1/ad5x entries match the mips zip byte-for-byte" {

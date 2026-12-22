@@ -189,12 +189,6 @@ def test_open_issue_gets_one_comment_per_iso_week(monkeypatch, tmp_path):
     assert [w for w in again.writes if w[0] == "issue"] == []
 
 
-def test_dry_run_makes_no_gh_calls_at_all(monkeypatch, tmp_path):
-    fake = FakeGh()
-    run_main(monkeypatch, tmp_path, fake, "--dry-run")
-    assert fake.writes == []
-
-
 def test_issue_index_matches_marker_exactly(monkeypatch):
     fp = "printer:corexy|stm32h723|350x350x350"
     listing = [

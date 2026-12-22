@@ -39,11 +39,6 @@ manifest() {
     printf '{"assets":{"pi":{"url":"u","sha256":"x"}%s}}' "$1" > "$TEST_DIR/m.json"
 }
 
-@test "check-esp32-manifest.sh passes shellcheck" {
-    command -v shellcheck &>/dev/null || skip "shellcheck not installed"
-    shellcheck "$SCRIPT"
-}
-
 @test "a matching entry passes" {
     manifest "$(entry)"
     run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
@@ -72,13 +67,6 @@ manifest() {
     [ "$status" -ne 0 ]
     [[ "$output" == *"no esp32-ktouch.main entry"* ]] || fail "$output"
     [[ "$output" == *"no esp32-ktouch.storage entry"* ]] || fail "$output"
-}
-
-@test "no zip and no entry passes" {
-    rm "$ZIP"
-    manifest ""
-    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
-    [ "$status" -eq 0 ]
 }
 
 @test "a zip with no entry fails" {

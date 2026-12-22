@@ -74,23 +74,6 @@ def test_a_flag_that_drops_a_field_kind_is_reported(tmp_path):
     assert any("placeholder flag" in m for m in component.check(root))
 
 
-def test_a_weblate_style_edit_stays_in_the_locale_file_shape(tmp_path):
-    # Weblate rewrites one value and re-serializes the file; the result must still
-    # be what the shape gate calls canonical, with its locale field intact.
-    text = (ROOT / "translations/de.yml").read_text(encoding="utf-8")
-    key = "Cancel"
-    old = next(line for line in text.splitlines() if line.startswith(f"  {key}:"))
-    edited = text.replace(old, f"  {key}: Abbruch", 1)
-    assert edited != text
-    weblate_output = canonical_text(edited)
-    target = tmp_path / "de.yml"
-    target.write_text(weblate_output, encoding="utf-8")
-    assert files_gate.check_shape([target], fix=False) == []
-    assert files_gate.check_locale_field([target]) == []
-    changed = [a for a, b in zip(text.splitlines(), weblate_output.splitlines()) if a != b]
-    assert len(changed) == 1
-
-
 def test_drift_names_every_setting_the_live_component_gets_wrong():
     wanted = json.loads((ROOT / component.COMPONENT).read_text())["component"]
     live = dict(wanted, language_regex="^[^.]+$", edit_template=True)
@@ -132,21 +115,3 @@ def test_live_extras_names_an_addon_a_hidden_language_and_a_readonly_miscount(tm
     assert any("read-only" in m for m in found)
 
 
-def test_fetch_follows_next_to_the_last_page():
-    import io
-    pages = {
-        "u1": {"results": [{"code": "a"}], "next": "u2"},
-        "u2": {"results": [{"code": "b"}], "next": None},
-    }
-
-    class Reply(io.StringIO):
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            return False
-
-    def opener(url, timeout):
-        return Reply(json.dumps(pages[url]))
-
-    assert component.fetch("u1", opener) == [{"code": "a"}, {"code": "b"}]

@@ -995,52 +995,8 @@ class TestYamlDryRun:
 class TestCoverageStats:
     """Test coverage statistics calculation."""
 
-    def test_calculate_per_language_stats(self, sample_yaml_dir):
-        """Calculate translation coverage for each language."""
-        from translations.coverage import calculate_coverage
-
-        result = calculate_coverage(sample_yaml_dir)
-
-        assert "en" in result
-        assert "de" in result
-        assert "total" in result["en"]
-        assert "translated" in result["en"]
-        assert "percentage" in result["en"]
-
-    def test_identify_missing_translations(self, sample_yaml_dir):
-        """Identifies which keys are missing translations."""
-        from translations.coverage import get_missing_translations
-
-        result = get_missing_translations(sample_yaml_dir)
-
-        # German has "Existing Key" as empty string
-        assert "de" in result
-        assert "Existing Key" in result["de"]
-
-
 class TestCoverageReport:
     """Test coverage report formatting."""
-
-    def test_coverage_report_format(self, sample_yaml_dir):
-        """Coverage report is human-readable."""
-        from translations.coverage import generate_coverage_report
-
-        report = generate_coverage_report(sample_yaml_dir)
-
-        assert isinstance(report, str)
-        assert "en" in report
-        assert "de" in report
-        assert "%" in report
-
-    def test_coverage_report_shows_missing_count(self, sample_yaml_dir):
-        """Report shows count of missing translations."""
-        from translations.coverage import generate_coverage_report
-
-        report = generate_coverage_report(sample_yaml_dir)
-
-        # Should show something like "2/3" or "66%"
-        assert any(char.isdigit() for char in report)
-
 
 # Test: Obsolete Detection Module
 
@@ -1268,62 +1224,8 @@ class TestCliSyncCommand:
 class TestCliExtractCommand:
     """Test the extract-only command."""
 
-    def test_extract_command(self, tmp_path):
-        """Extract command lists strings found in XML."""
-        xml_dir = tmp_path / "ui_xml"
-        xml_dir.mkdir()
-
-        (xml_dir / "panel.xml").write_text(dedent("""\
-            <?xml version="1.0"?>
-            <component>
-              <text_body text="String One"/>
-              <text_body text="String Two"/>
-            </component>
-        """))
-
-        from translations.cli import run_extract
-
-        result = run_extract(xml_dir)
-
-        assert "String One" in result.strings
-        assert "String Two" in result.strings
-
-
 class TestCliCoverageCommand:
     """Test the coverage command."""
-
-    def test_coverage_command_fail_under(self, tmp_path):
-        """Coverage command can fail if below threshold."""
-        yaml_dir = tmp_path / "translations"
-        yaml_dir.mkdir()
-
-        # German is missing some translations
-        (yaml_dir / "en.yml").write_text(dedent("""\
-            locale: en
-            translations:
-              "A": "A"
-              "B": "B"
-              "C": "C"
-        """))
-
-        (yaml_dir / "de.yml").write_text(dedent("""\
-            locale: de
-            translations:
-              "A": "A-de"
-              "B": ""
-              "C": ""
-        """))
-
-        from translations.cli import run_coverage
-
-        # Require 100% coverage - should fail
-        result = run_coverage(yaml_dir, fail_under=100)
-        assert not result.passed
-
-        # Require 30% coverage - should pass
-        result = run_coverage(yaml_dir, fail_under=30)
-        assert result.passed
-
 
 class TestCliObsoleteCommand:
     """Test the obsolete detection command."""

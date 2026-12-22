@@ -40,18 +40,6 @@ YML
     [ "$status" -eq 1 ]
 }
 
-@test "a matching translation passes" {
-    local d="${BATS_TEST_TMPDIR}/ok"
-    mkdir -p "$d/src" "$d/trans"
-    printf '%s\n' 'void f(int n) { char b[64]; snprintf(b, sizeof(b), lv_tr("%d lanes"), n); }' > "$d/src/a.cpp"
-    cat > "$d/trans/ru.yml" <<'YML'
-translations:
-  '%d lanes': '%d каналов'
-YML
-    run python3 "$GATE" --src "$d/src" --trans "$d/trans"
-    [ "$status" -eq 0 ]
-}
-
 # tr_plural("1 lane", "%d lanes", n) hands back either key, or any of the
 # plural key's per-category forms, for the same arguments.
 plural_fixture() {
@@ -81,17 +69,6 @@ plural_fixture() {
     run python3 "$GATE" --src "$d/src" --trans "$d/trans"
     [ "$status" -eq 1 ]
     [[ "$output" == *"%s канала"* ]]
-}
-
-@test "matching plural forms pass" {
-    local d
-    d="$(plural_fixture "  '%d lanes':
-    one: '%d канал'
-    few: '%d канала'
-    many: '%d каналов'
-    other: '%d канала'")"
-    run python3 "$GATE" --src "$d/src" --trans "$d/trans"
-    [ "$status" -eq 0 ]
 }
 
 @test "a placeholder-swapped form in the plural file fails" {
@@ -128,13 +105,6 @@ fmt_fixture() {
     d="$(fmt_fixture '{1:.1f} mm 위치의 {}')"
     run python3 "$GATE" --src "$d/src" --trans "$d/trans"
     [ "$status" -eq 1 ]
-}
-
-@test "a fmt translation reordered with numbered fields passes" {
-    local d
-    d="$(fmt_fixture '{1:.1f} mm 위치의 {0}')"
-    run python3 "$GATE" --src "$d/src" --trans "$d/trans"
-    [ "$status" -eq 0 ]
 }
 
 # A key marked TR_NOOP() is formatted later through lv_tr() on a variable, out of

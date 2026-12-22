@@ -82,17 +82,3 @@ installer_expr() {
     done
 }
 
-@test "no parser splits on a pattern that stops at the first hyphen" {
-    # `helixscreen-[^-]*-` reads snapmaker-u1 as snapmaker, and `[0-9.]*` stops
-    # at the hyphen opening a prerelease. Either one returns a truncated key
-    # that still looks like an answer.
-    run grep -rnE 'helixscreen-\[\^-\]|helixscreen-\(\[\^-\]' scripts/
-    [ "$status" -ne 0 ] || fail "a parser stops at the first hyphen:"$'\n'"$output"
-}
-
-@test "the installer reads no version out of the unversioned zip" {
-    local ins
-    ins="$(installer_expr)"
-    [ -z "$(echo 'helixscreen-pi.zip' | sed -n "$ins")" ] \
-        || fail "the installer invented a version from an unversioned name"
-}

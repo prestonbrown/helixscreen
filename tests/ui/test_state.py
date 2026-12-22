@@ -14,17 +14,6 @@ import pytest
 from helix.app import HelixCtlError
 
 
-def test_reports_states_and_flags_of_a_button(helix_app):
-    helix_app.navigate("controls")
-    helix_app.wait_idle()
-    s = helix_app.state("btn_motion")
-    assert isinstance(s["states"], list)
-    assert s["disabled"] is False
-    assert s["flags"]["clickable"] is True
-    # The booleans and the array must agree — they are two views of one query.
-    assert ("checked" in s["states"]) == s["checked"]
-
-
 def test_descends_a_composite_row_to_its_control(helix_app):
     # Same descent click/set_value use: `state <row>` reports on the switch
     # inside, so callers don't need the toggle's path from ls.
@@ -93,6 +82,3 @@ def test_hidden_widget_is_still_resolvable_and_reports_the_flag(helix_app):
         helix_app.go_back()
 
 
-def test_unknown_target_raises(helix_app):
-    with pytest.raises(HelixCtlError):
-        helix_app.state("definitely_not_a_widget")

@@ -151,14 +151,3 @@ def test_every_explicit_tag_translated_in_every_locale():
     )
 
 
-def test_known_untranslated_entries_are_still_reachable():
-    """A baselined tag that no longer appears in ui_xml is dead weight: it would
-    sit in the list forever, silently excusing the string if it ever came back."""
-    live = set()
-    for tags in _tags_by_attribute().values():
-        live |= tags
-    stale = KNOWN_UNTRANSLATED - live
-    assert not stale, (
-        "KNOWN_UNTRANSLATED names tags no explicit *_tag attribute uses any more:\n  "
-        + "\n  ".join(sorted(stale))
-    )

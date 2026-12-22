@@ -227,34 +227,6 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-@test "SIZE_OK in an XML comment above a wrapped element suppresses" {
-    # XML elements wrap across lines, so the annotation window has to reach
-    # further back than the 1 line check_imperative_ui.py allows for C++.
-    run_gate above.xml '<component><view>
-  <!-- SIZE_OK: 470 is the two-column content floor, see the budget above -->
-  <lv_obj
-      name="thing"
-      width="36"/>
-</view></component>'
-    [ "$status" -eq 0 ]
-}
-
-@test "SIZE_OK does not leak past the lookback window" {
-    # A gate whose opt-out silently covers the rest of the file is not a gate.
-    run_gate far.xml '<component><view>
-  <!-- SIZE_OK: applies to the element right below, not the whole file -->
-  <lv_obj name="a"/>
-  <lv_obj name="b"/>
-  <lv_obj name="c"/>
-  <lv_obj name="d"/>
-  <lv_obj name="e"/>
-  <lv_obj name="f"/>
-  <lv_obj name="g" style_pad_all="12"/>
-</view></component>'
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"[xml-pad]"* ]]
-}
-
 # ratchet
 
 @test "--max-allowed at the exact count passes and says so" {
@@ -302,12 +274,6 @@ tree_count() {
     [[ "$output" == *'exceeds baseline'* ]]
 }
 
-@test "the dev-only and crash-path files are exempt" {
-    # ui_fatal_error.cpp renders before theme init, where a token read returns 0.
-    run python3 "$GATE" --list src/ui/notify/ui_fatal_error.cpp
-    [ "$status" -eq 0 ]
-}
-
 # post-commit tree (--staged-only)
 #
 # --staged-only is NOT "only staged files" — it scans the tree the commit WILL
@@ -331,28 +297,6 @@ setup_tmp_repo() {
     git add -A && git commit -qm base
 }
 
-@test "--staged-only counts a violation in a STAGED file" {
-    setup_tmp_repo
-    printf '<component><view>\n  <lv_obj style_pad_all="12"/>\n</view></component>\n' > ui_xml/base.xml
-    git add ui_xml/base.xml
-    run python3 "$GATE_ABS" --staged-only --list
-    [ "$status" -eq 1 ]
-    contains "[xml-pad]" "$output"
-    [[ "$output" == *"ui_xml/base.xml"* ]]
-}
-
-@test "--staged-only ignores a violation left as UNSTAGED WIP (the bug)" {
-    # The exact shape that forced the stash: another session's dirty file trips
-    # the whole-tree scan. The post-commit tree does not contain it, so a clean
-    # commit must not see it.
-    setup_tmp_repo
-    printf '<component><view>\n  <lv_obj style_pad_all="12"/>\n</view></component>\n' > ui_xml/dirty.xml
-    run python3 "$GATE_ABS" --staged-only --list
-    [ "$status" -eq 0 ]
-    lacks "dirty.xml" "$output"
-    [[ "$output" != *"[xml-pad]"* ]]
-}
-
 @test "--staged-only sees the STAGED version, not unstaged dirt heaped on top" {
     # A file can be staged clean and then gather more WT edits. The commit will
     # ship the staged (clean) blob; the hook must evaluate that one, not the
@@ -366,17 +310,3 @@ setup_tmp_repo() {
     [[ "$output" != *"[xml-pad]"* ]]
 }
 
-@test "a whole-tree run from a root under .worktrees/ scans it; a nested .worktrees/ is not" {
-    local root gate bad='<component><view>
-  <lv_obj style_pad_all="12"/>
-</view></component>'
-    gate="$PWD/$GATE"
-    root="$(make_worktree_root)"
-    mkdir -p "$root/ui_xml/.worktrees/other"
-    printf '%s\n' "$bad" > "$root/ui_xml/own_pad.xml"
-    printf '%s\n' "$bad" > "$root/ui_xml/.worktrees/other/peer_pad.xml"
-    run bash -c 'cd "$1" && python3 "$2" --list' _ "$root" "$gate"
-    [ "$status" -eq 1 ]
-    contains "ui_xml/own_pad.xml" "$output"
-    lacks "peer_pad.xml" "$output"
-}

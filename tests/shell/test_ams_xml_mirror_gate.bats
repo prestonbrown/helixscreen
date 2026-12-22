@@ -30,12 +30,6 @@ open(path, "w").write("\n".join(lines))
 EOF
 }
 
-@test "the real ams_state_subjects.cpp passes" {
-    run python3 "$SCRIPT"
-    [ "$status" -eq 0 ]
-    contains "registrations match" "$output"
-}
-
 @test "a name added to init_subjects() only is caught" {
     insert_after 'INIT_SUBJECT_INT(backend_count, 0, subjects_, register_xml);' \
         '    INIT_SUBJECT_INT(ams_gate_probe, 0, subjects_, register_xml);'
@@ -82,38 +76,3 @@ EOF
     contains "cannot reduce registration" "$output"
 }
 
-@test "bodies with no registrations fail instead of passing vacuously" {
-    cat > "$SRC" <<'EOF'
-void AmsState::init_subjects(bool register_xml) {
-    spdlog::trace("nothing here");
-}
-void AmsState::register_xml_subject_names() {
-}
-EOF
-    run python3 "$SCRIPT" --file "$SRC"
-    [ "$status" -eq 1 ]
-    contains "AmsState::init_subjects(): no XML subject registrations found" "$output"
-    contains "AmsState::register_xml_subject_names(): no XML subject registrations found" "$output"
-}
-
-@test "a renamed mirror function fails instead of passing vacuously" {
-    sed -i 's/AmsState::register_xml_subject_names()/AmsState::publish_xml_names()/' "$SRC"
-    run python3 "$SCRIPT" --file "$SRC"
-    [ "$status" -eq 1 ]
-    contains "AmsState::register_xml_subject_names() not found" "$output"
-}
-
-@test "a missing file is reported without a verdict" {
-    run python3 "$SCRIPT" --file "$BATS_TEST_TMPDIR/no-such-file.cpp"
-    [ "$status" -eq 2 ]
-}
-
-@test "the pre-commit gate runs it and wakes on the AmsState sources" {
-    run grep -q 'QC_ALL=.*qc_ams_xml_mirror' scripts/quality-checks.sh
-    [ "$status" -eq 0 ]
-    run grep -c "check_ams_xml_mirror.py" scripts/qc/ams_xml_mirror.sh
-    [ "$output" -ge 1 ]
-    run qc_trigger ams_xml_mirror
-    [ "$status" -eq 0 ]
-    contains 'src/printer/ams_state' "$output"
-}

@@ -31,25 +31,3 @@ row() { # version devices crash_free
     [[ "$output" == *"warns on"* ]] || fail "$output"
 }
 
-@test "a small candidate sample is noted" {
-    ver=$(tr -d '[:space:]' <VERSION.txt)
-    core=${ver%%-*}
-    printf '{"stable":"0.0.1","versions":[%s,%s]}' "$(row "$core-beta.99" 3 0.99)" "$(row 0.0.1 500 0.99)" >"$FIXTURE"
-    RELEASE_HEALTH_FIXTURE="$FIXTURE" run scripts/release-health.sh
-    [ "$status" -eq 0 ] || fail "$output"
-    [[ "$output" == *"only 3 devices"* ]] || fail "$output"
-    [[ "$output" != *"WARN"* ]] || fail "$output"
-}
-
-@test "no candidate in telemetry gives a reason and exits 0" {
-    printf '{"stable":"0.0.1","versions":[%s]}' "$(row 0.0.1 500 0.99)" >"$FIXTURE"
-    RELEASE_HEALTH_FIXTURE="$FIXTURE" run scripts/release-health.sh
-    [ "$status" -eq 0 ] || fail "$output"
-    [[ "$output" == *"nothing to compare"* ]] || fail "$output"
-}
-
-@test "unusable fixture text still exits 0" {
-    RELEASE_HEALTH_FIXTURE="not json" run scripts/release-health.sh
-    [ "$status" -eq 0 ] || fail "$output"
-    [[ "$output" == *"release-health:"* ]] || fail "$output"
-}

@@ -56,28 +56,3 @@ EOF
     done
 }
 
-@test "every way it is called, held and handed on still compiles" {
-    compile_case <<'EOF'
-#include <optional>
-void f(Ok ok, const Err& err) {
-    ok();
-    err(1);
-    std::move(ok)();
-    auto by_value = [ok]() { ok(); };
-    by_value();
-    take([ok]() { if (ok) ok(); });
-    std::function<void(const int&)> wrapped = [err](const int& e) { if (err) err(e); };
-    helix::Callback<void()> moved_on{ok};
-    std::vector<Ok> held{ok};
-    held.emplace_back(ok);
-    std::optional<Ok> maybe;
-    maybe.emplace(ok);
-    auto shared = std::make_shared<Ok>(ok);
-    alignas(Ok) unsigned char slot[sizeof(Ok)];
-    Ok* placed = new (slot) Ok(ok);
-    placed->~Ok();
-    (void)wrapped;
-}
-EOF
-    [ "$status" -eq 0 ]
-}

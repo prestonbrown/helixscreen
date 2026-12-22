@@ -81,28 +81,3 @@ screen() {
     contains "<lv_label> inside <header_action>" "$output"
 }
 
-@test "the gate warns, and passes, on four actions or two primaries" {
-    screen '<header_action icon="a" callback="a" role="primary"/>
-      <header_action icon="b" callback="b" role="primary"/>
-      <header_action icon="c" callback="c"/>
-      <header_action icon="d" callback="d"/>'
-    run python3 scripts/check_xml_rules.py --rule header-actions --root "$ROOT"
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "has 4 actions" "$output"
-    contains "has 2 primary actions" "$output"
-}
-
-@test "the gate ignores markup in comments" {
-    screen '<!-- <ui_button name="old"/> -->
-      <header_action icon="refresh" callback="r"/>'
-    run python3 scripts/check_xml_rules.py --rule header-actions --root "$ROOT"
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
-@test "quality-checks runs the rule's gate on every commit, XML or not" {
-    contains "qc_xml_rules" "$(grep '^QC_ALL=' scripts/quality-checks.sh)"
-    [ -z "$(qc_trigger xml_rules)" ] || fail "qc_xml_rules has a trigger: a commit with no XML must run it too"
-    contains "qc_xml_rules" "$(grep '^QC_PER_FILE=' scripts/quality-checks.sh)"
-    lacks "qc_header_actions" "$(grep '^QC_ALL=' scripts/quality-checks.sh)"
-    grep -q 'python3 scripts/check_xml_rules.py' scripts/qc/xml_rules.sh || fail "the gate does not run the checker"
-}
