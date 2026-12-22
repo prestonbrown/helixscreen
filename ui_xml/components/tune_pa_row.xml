@@ -19,10 +19,11 @@
         style_flex_cross_place="center" scrollable="false">
     <!-- Under a nonlinear model the steps move linear_advance, the model's
          high-speed slope, so the label names that instead of K. -->
-    <text_small name="pa_label" text="PA" style_text_color="#text_muted">
+    <text_small name="pa_label" text="PA" style_text_color="#text_muted" style_pad_right="#space_xs">
       <bind_flag_if_eq subject="extruder_pa_nonlinear" flag="hidden" ref_value="1"/>
     </text_small>
-    <text_small name="pa_label_nonlinear" text="Lin. adv." style_text_color="#text_muted" hidden="true">
+    <text_small name="pa_label_nonlinear"
+                text="Lin. adv." style_text_color="#text_muted" style_pad_right="#space_xs" hidden="true">
       <bind_flag_if_eq subject="extruder_pa_nonlinear" flag="hidden" ref_value="0"/>
     </text_small>
     <lv_obj width="content"
