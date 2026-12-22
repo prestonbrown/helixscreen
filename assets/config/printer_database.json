@@ -3203,6 +3203,13 @@
           "confidence": 30,
           "reason": "GD32F303 main MCU (Creality CR4NU board)",
           "corroborating": true
+        },
+        {
+          "type": "kinematics_exclude",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 0,
+          "reason": "The Hi is a bed slinger; z_align and prtouch_v3 on a CoreXY machine are the K2 series"
         }
       ]
     },
