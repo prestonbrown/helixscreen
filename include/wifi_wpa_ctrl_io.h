@@ -28,6 +28,6 @@ int wpa_ctrl_fd_pending(int fd);
 /// ATTACH (@p attach) or DETACH the connection from the event stream:
 /// wpa_ctrl_attach() / wpa_ctrl_detach(). 0 on "OK\n", -1 on any other reply,
 /// else wpa_ctrl_fd_request()'s error.
-int wpa_ctrl_fd_attach(int fd, bool attach);
+int wpa_ctrl_fd_attach(int fd, bool attach, int timeout_ms = kWpaCtrlReplyTimeoutMs);
 
 } // namespace helix::wifi

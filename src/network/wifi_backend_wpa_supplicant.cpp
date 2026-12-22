@@ -363,6 +363,7 @@ bool is_hidden_scan_ssid(const std::string& ssid) {
 #include <future>
 #include <optional>
 #include <sstream>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <unordered_map>
@@ -507,12 +508,26 @@ ScanTrigger classify_scan_reply(const std::string& reply) {
     return ScanTrigger::Failed;
 }
 
-CtrlRequestOutcome classify_ctrl_request(int wpa_ctrl_rc) {
+bool ctrl_peer_gone(int err) {
+    switch (err) {
+    case ECONNREFUSED:
+    case ENOTCONN:
+    case ENOENT:
+    case EPIPE:
+    case ECONNRESET:
+    case EDESTADDRREQ:
+        return true;
+    default:
+        return false;
+    }
+}
+
+CtrlRequestOutcome classify_ctrl_request(int wpa_ctrl_rc, int err) {
     if (wpa_ctrl_rc == 0)
         return CtrlRequestOutcome::Reply;
     if (wpa_ctrl_rc == -2)
         return CtrlRequestOutcome::TimedOut;
-    return CtrlRequestOutcome::Failed;
+    return ctrl_peer_gone(err) ? CtrlRequestOutcome::PeerGone : CtrlRequestOutcome::Failed;
 }
 } // namespace helix::wifi::detail
 
@@ -734,11 +749,11 @@ bool WifiBackendWpaSupplicant::supplicant_accepting() {
 }
 
 WifiBackendWpaSupplicant::WifiBackendWpaSupplicant(int scan_watchdog_ms, int join_watchdog_ms,
-                                                   int auth_fail_resolve_ms)
+                                                   int auth_fail_resolve_ms, int monitor_check_ms)
     : hv::EventLoopThread(nullptr), conn(nullptr),
       mon_conn(nullptr), // Initialize monitor connection
       scan_watchdog_ms_(scan_watchdog_ms), join_watchdog_ms_(join_watchdog_ms),
-      auth_fail_resolve_ms_(auth_fail_resolve_ms),
+      auth_fail_resolve_ms_(auth_fail_resolve_ms), monitor_check_ms_(monitor_check_ms),
       dhcp_(std::make_unique<helix::wifi::DhcpClientKeeper>(
           helix::board::current_info().app_starts_wifi_dhcp, helix::wifi::system_dhcp_probes())) {
     spdlog::debug("[WifiBackend] Initialized (wpa_supplicant mode)");
@@ -1279,44 +1294,76 @@ void WifiBackendWpaSupplicant::init_wpa() {
         return;
     }
 
-    mon_conn = wpa_ctrl_open2(wpa_socket.c_str(),
-                              cli_dir); // SECURITY: Use member variable to prevent leak
-    if (mon_conn == nullptr) {
-        LOG_ERROR_INTERNAL("Failed to open monitor connection to {}", wpa_socket);
-        dispatch_event("INIT_FAILED", "Failed to connect to wpa_supplicant monitor");
+    std::string attach_failure;
+    switch (
+        attach_monitor(wpa_socket, cli_dir, helix::wifi::kWpaCtrlReplyTimeoutMs, attach_failure)) {
+    case MonitorAttach::Attached:
+        break;
+    case MonitorAttach::Aborted:
+        spdlog::debug("[WifiBackend] Shutdown requested before attach, aborting");
         signal_init_complete();
         return;
+    case MonitorAttach::Failed:
+        LOG_ERROR_INTERNAL("{} ({})", attach_failure, wpa_socket);
+        dispatch_event("INIT_FAILED", attach_failure);
+        signal_init_complete();
+        return;
+    }
+
+    monitor_lost_ = false;
+    if (monitor_timer_ != kNoTimer)
+        loop()->killTimer(monitor_timer_);
+    monitor_timer_ =
+        loop()->setInterval(monitor_check_ms_, [this](hv::TimerID) { check_monitor(); });
+
+    sync_with_daemon();
+
+    // Reached only with live control + monitor connections registered — the
+    // backend is genuinely up. This is the one place init_succeeded_ goes true.
+    init_succeeded_ = true;
+
+    spdlog::debug("[WifiBackend] wpa_supplicant backend initialized successfully");
+    signal_init_complete();
+}
+
+void WifiBackendWpaSupplicant::sync_with_daemon() {
+    resolve_and_store_interface();
+    resolve_5ghz_support();
+    reconcile_saved_networks();
+}
+
+WifiBackendWpaSupplicant::MonitorAttach
+WifiBackendWpaSupplicant::attach_monitor(const std::string& socket_path, const char* cli_dir,
+                                         int attach_timeout_ms, std::string& why) {
+    mon_conn = wpa_ctrl_open2(socket_path.c_str(), cli_dir);
+    if (mon_conn == nullptr) {
+        why = "Failed to connect to wpa_supplicant monitor";
+        return MonitorAttach::Failed;
     }
 
     // Check for shutdown before the potentially blocking ATTACH request.
-    // This is the critical check: the ATTACH request can block for 5+ seconds
-    // when wpa_supplicant is unresponsive, and the destructor may be waiting.
+    // The ATTACH request can block for seconds when wpa_supplicant is
+    // unresponsive, and the destructor may be waiting.
     if (shutdown_requested_.load()) {
-        spdlog::debug("[WifiBackend] Shutdown requested before attach, aborting");
         wpa_ctrl_close(mon_conn);
         mon_conn = nullptr;
-        signal_init_complete();
-        return;
+        return MonitorAttach::Aborted;
     }
 
-    if (helix::wifi::wpa_ctrl_fd_attach(wpa_ctrl_get_fd(mon_conn), true) != 0) {
-        LOG_ERROR_INTERNAL("Failed to attach to wpa_supplicant events");
-        dispatch_event("INIT_FAILED", "Failed to attach to wpa_supplicant events");
+    if (helix::wifi::wpa_ctrl_fd_attach(wpa_ctrl_get_fd(mon_conn), true, attach_timeout_ms) != 0) {
+        why = "Failed to attach to wpa_supplicant events";
         wpa_ctrl_close(mon_conn);
         mon_conn = nullptr; // Clear member to avoid double-close
-        signal_init_complete();
-        return;
+        return MonitorAttach::Failed;
     }
     spdlog::debug("[WifiBackend] Attached to wpa_supplicant event stream");
 
     int monfd = wpa_ctrl_get_fd(mon_conn);
     if (monfd < 0) {
-        LOG_ERROR_INTERNAL("Failed to get monitor socket file descriptor");
-        dispatch_event("INIT_FAILED", "Failed to initialize wpa_supplicant communication");
+        why = "Failed to initialize wpa_supplicant communication";
         wpa_ctrl_close(mon_conn);
         mon_conn = nullptr; // Clear member to avoid double-close
-        signal_init_complete();
-        return;
+        return MonitorAttach::Failed;
     }
     spdlog::trace("[WifiBackend] Monitor socket fd: {}", monfd);
 
@@ -1326,37 +1373,134 @@ void WifiBackendWpaSupplicant::init_wpa() {
     // twice, and the second close can land on a descriptor another thread has
     // just been handed. dup() rather than fcntl(F_DUPFD) because the sanitizers
     // intercept it, so their fd tables stay accurate.
+    mon_io_ = nullptr;
     int io_fd = ::dup(monfd);
     if (io_fd >= 0) {
         ::fcntl(io_fd, F_SETFD, FD_CLOEXEC);
         mon_io_ = hio_get(loop()->loop(), io_fd);
     }
     if (mon_io_ == nullptr) {
-        LOG_ERROR_INTERNAL("Failed to register monitor socket with libhv");
-        dispatch_event("INIT_FAILED", "Failed to initialize WiFi event handling");
+        why = "Failed to initialize WiFi event handling";
         if (io_fd >= 0) {
             ::close(io_fd);
         }
         wpa_ctrl_close(mon_conn);
         mon_conn = nullptr;
-        signal_init_complete();
-        return;
+        return MonitorAttach::Failed;
     }
 
     hio_set_context(mon_io_, this); // Store 'this' pointer for static callback
     hio_setcb_read(mon_io_, WifiBackendWpaSupplicant::_handle_wpa_events); // Static trampoline
     hio_read_start(mon_io_); // Start monitoring socket for events
+    return MonitorAttach::Attached;
+}
 
-    resolve_and_store_interface();
-    resolve_5ghz_support();
-    reconcile_saved_networks();
+void WifiBackendWpaSupplicant::close_monitor(bool detach) {
+    // Stop libhv I/O monitoring first, so no read callback fires during the
+    // teardown below. This closes libhv's duplicate of the monitor socket; the
+    // monitor connection's own fd stays open for the DETACH.
+    if (mon_io_) {
+        spdlog::trace("[WifiBackend] Stopping libhv I/O monitoring");
+        hio_read_stop(mon_io_);
+        hio_close(mon_io_);
+        mon_io_ = nullptr;
+    }
 
-    // Reached only with live control + monitor connections registered — the
-    // backend is genuinely up. This is the one place init_succeeded_ goes true.
-    init_succeeded_ = true;
+    if (mon_conn) {
+        if (detach) {
+            spdlog::trace("[WifiBackend] Detaching from wpa_supplicant events");
+            helix::wifi::wpa_ctrl_fd_attach(wpa_ctrl_get_fd(mon_conn), false);
+        }
+        wpa_ctrl_close(mon_conn);
+        mon_conn = nullptr;
+    }
+}
 
-    spdlog::debug("[WifiBackend] wpa_supplicant backend initialized successfully");
-    signal_init_complete();
+/// How long a reattach waits for the daemon's ATTACH reply. It blocks the loop
+/// thread, and a daemon that just came back answers at once.
+static constexpr int kMonitorReattachTimeoutMs = 2000;
+
+void WifiBackendWpaSupplicant::request_monitor_check() {
+    if (!init_succeeded_.load() || shutdown_requested_.load() || !event_loop_active() || !loop())
+        return;
+    if (monitor_check_queued_.exchange(true))
+        return;
+    // Queued, never run inline: callers hold cmd_mutex_ or sit inside the
+    // monitor's own read callback.
+    loop()->queueInLoop([this]() { check_monitor(); });
+}
+
+void WifiBackendWpaSupplicant::on_supplicant_lost(const char* why) {
+    if (!monitor_lost_) {
+        LOG_WARN_INTERNAL("wpa_supplicant {}; reattaching to its events when it is back", why);
+    }
+    monitor_lost_ = true;
+    close_monitor(/*detach=*/false);
+
+    // The join's network ids belong to the daemon that is gone, and a new one
+    // numbers its networks afresh: finishing the join would edit whichever
+    // entries now carry those ids. Fail it, and leave the entries to
+    // reconcile_saved_networks() once a daemon is back.
+    if (const auto join = take_pending_join()) {
+        if (join_watchdog_timer_ != kNoTimer) {
+            loop()->killTimer(join_watchdog_timer_);
+            join_watchdog_timer_ = kNoTimer;
+        }
+        spdlog::info("[WifiBackend] The join in flight ended with wpa_supplicant");
+        dispatch_event("CONNECT_FAILED",
+                       helix::wifi::wifi_connect_failed_event_data(WiFiResult::CONNECTION_FAILED,
+                                                                   "WiFi service stopped"));
+    }
+}
+
+void WifiBackendWpaSupplicant::check_monitor() {
+    monitor_check_queued_ = false;
+    if (!init_succeeded_.load() || shutdown_requested_.load())
+        return;
+
+    if (!monitor_lost_) {
+        // The PONG comes back as an ordinary datagram on the monitor and is
+        // ignored there. Only the send matters: a socket whose daemon exited
+        // refuses it at once.
+        if (mon_conn && (::send(wpa_ctrl_get_fd(mon_conn), "PING", 4, MSG_DONTWAIT) >= 0 ||
+                         !helix::wifi::detail::ctrl_peer_gone(errno)))
+            return;
+        on_supplicant_lost("is gone");
+    }
+
+    std::string socket_path;
+    std::string cli_dir;
+    {
+        std::lock_guard<std::mutex> lock(cmd_mutex_);
+        socket_path = ctrl_socket_path_;
+        cli_dir = ctrl_client_dir_;
+    }
+    std::string why;
+    if (socket_path.empty() ||
+        attach_monitor(socket_path, cli_dir.empty() ? nullptr : cli_dir.c_str(),
+                       kMonitorReattachTimeoutMs, why) != MonitorAttach::Attached) {
+        spdlog::debug("[WifiBackend] wpa_supplicant not back yet: {}", why);
+        return;
+    }
+    // stop() or the destructor arrived during the ATTACH. Their cleanup runs
+    // after this on the loop and closes what was just opened.
+    if (!init_succeeded_.load() || shutdown_requested_.load())
+        return;
+    monitor_lost_ = false;
+    spdlog::info("[WifiBackend] Reattached to wpa_supplicant events");
+
+    // Everything the daemon announced while we were away is lost, and it is a
+    // fresh process: catch up the way a start does, then report the link as
+    // it stands now.
+    sync_with_daemon();
+    const std::string status = send_command("STATUS");
+    if (status.empty())
+        return;
+    const std::string_view link = helix::wifi::detail::status_joined_ssid(status).empty()
+                                      ? "<3>CTRL-EVENT-DISCONNECTED"
+                                      : "<3>CTRL-EVENT-CONNECTED";
+    std::string event(link);
+    handle_wpa_events(event.data(), static_cast<int>(event.size()));
 }
 
 // Why we can or cannot see the wpa config, in one log-safe line: ownership and
@@ -1490,32 +1634,18 @@ void WifiBackendWpaSupplicant::cleanup_wpa() {
         }
         persist_carried(*join);
     }
-    if (join_watchdog_timer_ != kNoTimer) {
-        if (event_loop_active() && loop()) {
-            loop()->killTimer(join_watchdog_timer_);
+    for (hv::TimerID* timer : {&join_watchdog_timer_, &monitor_timer_}) {
+        if (*timer != kNoTimer) {
+            if (event_loop_active() && loop()) {
+                loop()->killTimer(*timer);
+            }
+            *timer = kNoTimer;
         }
-        join_watchdog_timer_ = kNoTimer;
     }
+    monitor_lost_ = false;
 
     spdlog::trace("[WifiBackend] Cleaning up wpa_supplicant connections");
-
-    // Stop libhv I/O monitoring first, so no read callback fires during the
-    // teardown below. This closes libhv's duplicate of the monitor socket; the
-    // monitor connection's own fd stays open for the DETACH.
-    if (mon_io_) {
-        spdlog::trace("[WifiBackend] Stopping libhv I/O monitoring");
-        hio_read_stop(mon_io_);
-        hio_close(mon_io_);
-        mon_io_ = nullptr;
-    }
-
-    if (mon_conn) {
-        spdlog::trace("[WifiBackend] Detaching from wpa_supplicant events");
-        helix::wifi::wpa_ctrl_fd_attach(wpa_ctrl_get_fd(mon_conn),
-                                        false); // Detach from event stream
-        wpa_ctrl_close(mon_conn);               // Close monitor connection
-        mon_conn = nullptr;
-    }
+    close_monitor(/*detach=*/true);
 
     // Close control connection (under lock to avoid closing while send_command is using it)
     {
@@ -1569,6 +1699,18 @@ void WifiBackendWpaSupplicant::handle_wpa_events(void* data, int len) {
     std::string event = std::string(static_cast<char*>(data), len);
 
     spdlog::trace("[WifiBackend] Event received: {}", helix::redact::names_in_text(event));
+
+    if (event.find("CTRL-EVENT-TERMINATING") != std::string::npos) {
+        // The daemon is exiting; its socket goes with it. Queued: this runs
+        // inside the monitor's own read callback, which must not close it.
+        if (event_loop_active() && loop()) {
+            loop()->queueInLoop([this]() {
+                if (init_succeeded_.load() && !monitor_lost_)
+                    on_supplicant_lost("is exiting");
+            });
+        }
+        return;
+    }
 
     // Determine which callback (if any) should receive this event
     std::string callback_name = map_event_to_callback(event);
@@ -1636,21 +1778,17 @@ static std::string sanitize_command_for_log(const std::string& cmd) {
     return helix::redact::names_in_text(cmd);
 }
 
-void WifiBackendWpaSupplicant::reopen_ctrl_locked() {
+bool WifiBackendWpaSupplicant::reopen_ctrl_locked() {
     if (ctrl_socket_path_.empty())
-        return;
+        return false;
     const char* cli_dir = ctrl_client_dir_.empty() ? nullptr : ctrl_client_dir_.c_str();
     struct wpa_ctrl* fresh = wpa_ctrl_open2(ctrl_socket_path_.c_str(), cli_dir);
-    if (fresh == nullptr) {
-        LOG_WARN_INTERNAL("Could not reopen the control connection to {} after a timeout: {}",
-                          ctrl_socket_path_, strerror(errno));
-        return;
-    }
+    if (fresh == nullptr)
+        return false;
     if (conn)
         wpa_ctrl_close(conn);
     conn = fresh;
-    spdlog::info("[WifiBackend] Reopened the wpa_supplicant control connection after a "
-                 "timed-out request");
+    return true;
 }
 
 std::string WifiBackendWpaSupplicant::send_command(const std::string& cmd) {
@@ -1689,14 +1827,50 @@ std::string WifiBackendWpaSupplicant::send_command(const std::string& cmd) {
                       stale_len, safe_cmd);
     }
 
-    int result = helix::wifi::wpa_ctrl_fd_request(wpa_ctrl_get_fd(conn), cmd.c_str(), cmd.length(),
-                                                  resp, &len);
-    const auto outcome = helix::wifi::detail::classify_ctrl_request(result);
-    if (outcome != helix::wifi::detail::CtrlRequestOutcome::Reply) {
-        LOG_ERROR_INTERNAL("Command failed: {} (error code: {})", safe_cmd, result);
-        if (outcome == helix::wifi::detail::CtrlRequestOutcome::TimedOut)
-            reopen_ctrl_locked();
+    using helix::wifi::detail::CtrlRequestOutcome;
+    auto request = [&]() {
+        len = sizeof(resp) - 1;
+        const int rc = helix::wifi::wpa_ctrl_fd_request(wpa_ctrl_get_fd(conn), cmd.c_str(),
+                                                        cmd.length(), resp, &len);
+        return helix::wifi::detail::classify_ctrl_request(rc, rc == 0 ? 0 : errno);
+    };
+    auto outcome = request();
+
+    if (outcome == CtrlRequestOutcome::PeerGone) {
+        // wpa_supplicant exited or restarted. The request never reached a
+        // daemon, so a fresh connection can carry it once. While the daemon
+        // stays down every command lands here: one warning, then debug.
+        const bool reopened = reopen_ctrl_locked();
+        if (!ctrl_lost_logged_) {
+            LOG_WARN_INTERNAL("wpa_supplicant refused {} on {}; {}", safe_cmd, ctrl_socket_path_,
+                              reopened ? "reconnected" : "it is not accepting connections");
+            ctrl_lost_logged_ = true;
+        } else {
+            spdlog::debug("[WifiBackend] wpa_supplicant still refusing {}", safe_cmd);
+        }
+        if (reopened)
+            outcome = request();
+        request_monitor_check();
+    }
+
+    if (outcome != CtrlRequestOutcome::Reply) {
+        if (outcome != CtrlRequestOutcome::PeerGone)
+            LOG_ERROR_INTERNAL("Command failed: {}", safe_cmd);
+        if (outcome == CtrlRequestOutcome::TimedOut) {
+            if (reopen_ctrl_locked()) {
+                spdlog::info("[WifiBackend] Reopened the wpa_supplicant control connection after "
+                             "a timed-out request");
+            } else {
+                LOG_WARN_INTERNAL("Could not reopen the control connection to {} after a "
+                                  "timeout: {}",
+                                  ctrl_socket_path_, strerror(errno));
+            }
+        }
         return "";
+    }
+    if (ctrl_lost_logged_) {
+        spdlog::info("[WifiBackend] wpa_supplicant is answering commands again");
+        ctrl_lost_logged_ = false;
     }
 
     // SECURITY: Validate len before using as array index

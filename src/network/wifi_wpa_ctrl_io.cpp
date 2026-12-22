@@ -70,10 +70,10 @@ int wpa_ctrl_fd_pending(int fd) {
     return ::poll(&pfd, 1, 0) > 0 ? 1 : 0;
 }
 
-int wpa_ctrl_fd_attach(int fd, bool attach) {
+int wpa_ctrl_fd_attach(int fd, bool attach, int timeout_ms) {
     char buf[10];
     size_t len = sizeof(buf);
-    const int rc = wpa_ctrl_fd_request(fd, attach ? "ATTACH" : "DETACH", 6, buf, &len);
+    const int rc = wpa_ctrl_fd_request(fd, attach ? "ATTACH" : "DETACH", 6, buf, &len, timeout_ms);
     if (rc < 0) {
         return rc;
     }

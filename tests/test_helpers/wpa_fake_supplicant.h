@@ -22,11 +22,13 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -43,6 +45,8 @@ class WpaFakeSupplicant {
     explicit WpaFakeSupplicant(std::string dir) : dir_(std::move(dir)) {}
     ~WpaFakeSupplicant() {
         stop();
+        if (killed_)
+            ::unlink((dir_ + "/wlan0").c_str());
     }
 
     WpaFakeSupplicant(const WpaFakeSupplicant&) = delete;
@@ -56,6 +60,9 @@ class WpaFakeSupplicant {
         sockaddr_un addr{};
         addr.sun_family = AF_UNIX;
         std::strncpy(addr.sun_path, path.c_str(), sizeof(addr.sun_path) - 1);
+        // A daemon killed outright leaves its socket file behind; the next
+        // one removes it before binding, as wpa_supplicant does.
+        ::unlink(path.c_str());
         if (::bind(fd_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
             return false;
         }
@@ -64,9 +71,26 @@ class WpaFakeSupplicant {
         return true;
     }
 
+    /// A clean exit: the socket closes and its file goes.
     void stop() {
+        if (close_socket())
+            ::unlink((dir_ + "/wlan0").c_str());
+    }
+
+    /// The daemon dies without cleaning up (kill -9): the socket closes and
+    /// its file stays. Clients connected to it have their sends refused.
+    void kill() {
+        killed_ = close_socket();
+    }
+
+  private:
+    bool close_socket() {
         if (!running_.exchange(false))
-            return;
+            return false;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            held_cv_.notify_all();
+        }
         ::shutdown(fd_, SHUT_RDWR);
         if (thread_.joinable())
             thread_.join();
@@ -77,9 +101,10 @@ class WpaFakeSupplicant {
         late_threads_.clear();
         ::close(fd_);
         fd_ = -1;
-        ::unlink((dir_ + "/wlan0").c_str());
+        return true;
     }
 
+  public:
     /// Push an unsolicited event to every ATTACHed monitor client, the way
     /// wpa_supplicant broadcasts CTRL-EVENT-* lines.
     void push_event(const std::string& event) {
@@ -113,6 +138,18 @@ class WpaFakeSupplicant {
     void delay_next_reply(const std::string& cmd, int delay_ms) {
         std::lock_guard<std::mutex> lock(mutex_);
         delayed_[cmd] = delay_ms;
+    }
+
+    /// Hold the reply to the next @p cmd until release_held(), so a test can
+    /// act while the client is blocked waiting for it.
+    void hold_next_reply(const std::string& cmd) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        held_.insert(cmd);
+    }
+    void release_held() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        released_ = true;
+        held_cv_.notify_all();
     }
 
     /// Delayed replies sent so far, and how many reached a live client address.
@@ -161,8 +198,10 @@ class WpaFakeSupplicant {
             int delay_ms = -1;
             std::string trailing;
             bool has_trailing = false;
+            bool held = false;
             {
                 std::lock_guard<std::mutex> lock(mutex_);
+                held = held_.erase(cmd) > 0;
                 const auto d = delayed_.find(cmd);
                 if (d != delayed_.end()) {
                     delay_ms = d->second;
@@ -173,6 +212,17 @@ class WpaFakeSupplicant {
                     trailing = t->second;
                     has_trailing = true;
                 }
+            }
+            if (held) {
+                late_threads_.emplace_back([this, peer, peer_len, msg = answer_to(cmd)]() {
+                    {
+                        std::unique_lock<std::mutex> lock(mutex_);
+                        held_cv_.wait(lock, [this] { return released_ || !running_; });
+                    }
+                    ::sendto(fd_, msg.data(), msg.size(), 0,
+                             reinterpret_cast<const sockaddr*>(&peer), peer_len);
+                });
+                continue;
             }
             if (delay_ms >= 0) {
                 late_threads_.emplace_back(
@@ -230,6 +280,7 @@ class WpaFakeSupplicant {
     int fd_{-1};
     std::thread thread_;
     std::atomic<bool> running_{false};
+    bool killed_{false};
     mutable std::mutex mutex_;
     std::vector<Peer> monitors_;
     std::vector<std::string> commands_;
@@ -237,6 +288,9 @@ class WpaFakeSupplicant {
     std::map<std::string, std::string> trailing_;
     std::map<std::string, int> delayed_;
     std::vector<std::thread> late_threads_;
+    std::set<std::string> held_;
+    bool released_{false};
+    std::condition_variable held_cv_;
     std::atomic<int> trailing_sent_{0};
     std::atomic<int> late_sent_{0};
     std::atomic<int> late_delivered_{0};

@@ -191,9 +191,11 @@ enum class CtrlRequestOutcome {
     Reply,    ///< wpa_ctrl_fd_request() returned a reply datagram.
     TimedOut, ///< No reply within wpa_ctrl's 10 s; the daemon may still answer late.
     Failed,   ///< send/select/recv error; nothing is left in flight.
+    PeerGone, ///< The send was refused: the daemon's socket is gone. It never got the request.
 };
 
-/// Classify a wpa_ctrl_fd_request() return code (0, -2 timeout, -1 or other errors).
+/// Classify a wpa_ctrl_fd_request() return code (0, -2 timeout, -1 or other
+/// errors) and the errno it left (@p err).
 ///
 /// wpa_ctrl has no request ids: a request takes the first non-event datagram
 /// on the socket as its reply. A TimedOut request leaves its reply owed, and
@@ -202,7 +204,16 @@ enum class CtrlRequestOutcome {
 /// every later command read the previous command's reply (#2066: SCAN
 /// "failing" with a STATUS dump, RSSI=-48, wpa_state=SCANNING). The caller
 /// must retire a connection whose request TimedOut.
-CtrlRequestOutcome classify_ctrl_request(int wpa_ctrl_rc);
+///
+/// A datagram socket stays connected to the socket it was opened on. When
+/// wpa_supplicant exits or restarts, that socket is gone and every send on the
+/// old connection is refused (ECONNREFUSED once, ENOTCONN after). Such a
+/// request reached no daemon, so the caller can reopen and send it again.
+CtrlRequestOutcome classify_ctrl_request(int wpa_ctrl_rc, int err = 0);
+
+/// Whether a send error means the daemon's control socket is gone
+/// (ECONNREFUSED, ENOTCONN, ENOENT, EPIPE, ECONNRESET, EDESTADDRREQ).
+bool ctrl_peer_gone(int err);
 } // namespace helix::wifi::detail
 
 /**
@@ -245,7 +256,13 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
      */
     explicit WifiBackendWpaSupplicant(int scan_watchdog_ms = 15000,
                                       int join_watchdog_ms = kJoinWatchdogMs,
-                                      int auth_fail_resolve_ms = kAuthFailResolveMs);
+                                      int auth_fail_resolve_ms = kAuthFailResolveMs,
+                                      int monitor_check_ms = kMonitorCheckMs);
+
+    /// How often the event monitor checks that wpa_supplicant is still the one
+    /// it attached to, and retries the attach while it is gone. wpa_cli pings
+    /// its daemon at the same interval.
+    static constexpr int kMonitorCheckMs = 5000;
 
     /// How long a join may leave the other saved networks disabled before the
     /// backend gives up on it and re-enables them: past WiFiManager's 45 s
@@ -525,8 +542,12 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     /// Swap conn for a fresh connection after a request timed out. Each
     /// connection binds its own client address and closing one unlinks it, so
     /// the late reply wpa_supplicant still owes has nowhere to land. Keeps the
-    /// old connection when no new one can be opened. Caller holds cmd_mutex_.
-    void reopen_ctrl_locked();
+    /// old connection when no new one can be opened, and returns whether it
+    /// swapped. Caller holds cmd_mutex_.
+    bool reopen_ctrl_locked();
+    /// A refused send has been logged and no reply has come since: further
+    /// refusals log at debug until the daemon answers again. Guarded by cmd_mutex_.
+    bool ctrl_lost_logged_{false};
 
     /// Serializes start(): the boot-time start_async() worker and a radio-on
     /// bringup from WiFiManager can both call it.
@@ -600,6 +621,38 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     const int join_watchdog_ms_;
     const int auth_fail_resolve_ms_;
     std::function<void()> before_enable_others_for_test_;
+
+    // Event monitor recovery (#2380). A UNIX datagram socket reports no hangup:
+    // the monitor connection outlives a wpa_supplicant restart, attached to a
+    // socket nothing reads, and its events stop for good. The check timer pings
+    // the daemon on it (a send to a dead socket is refused at once), and while
+    // the monitor is down retries the attach. CTRL-EVENT-TERMINATING and a
+    // refused command both bring the check forward.
+    const int monitor_check_ms_;
+    hv::TimerID monitor_timer_{kNoTimer}; ///< loop-thread only
+    bool monitor_lost_{false};            ///< loop-thread only
+    std::atomic<bool> monitor_check_queued_{false};
+
+    enum class MonitorAttach { Attached, Aborted, Failed };
+    /// LOOP THREAD. Opens the monitor connection on @p socket_path, ATTACHes it
+    /// and registers it with the loop. On anything but Attached, mon_conn and
+    /// mon_io_ are left null and @p why says what failed.
+    MonitorAttach attach_monitor(const std::string& socket_path, const char* cli_dir,
+                                 int attach_timeout_ms, std::string& why);
+    /// LOOP THREAD. Stops and closes the monitor connection; DETACHes it first
+    /// only when @p detach (a daemon that is gone cannot answer).
+    void close_monitor(bool detach);
+    /// LOOP THREAD. One monitor check: ping the daemon, and on a refusal (or
+    /// while the monitor is down) reattach and resynchronize.
+    void check_monitor();
+    /// Any thread. Runs check_monitor() on the loop soon; one at a time.
+    void request_monitor_check();
+    /// LOOP THREAD. What a freshly attached daemon needs: the interface it
+    /// serves, its 5 GHz support, and saved networks a join left behind.
+    void sync_with_daemon();
+    /// LOOP THREAD. The daemon this backend attached to is gone: drop the
+    /// monitor and fail a join in flight (its network ids died with it).
+    void on_supplicant_lost(const char* why);
 
     /// SELECT_NETWORK @p join's id and record it as the join in flight, as one
     /// step under join_mutex_. A join it supersedes loses its added entry and
