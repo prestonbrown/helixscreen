@@ -13,7 +13,9 @@
 #include "app_globals.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_events.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
+#include "tool_state.h"
 
 #include <chrono>
 #include <string>
@@ -111,6 +113,40 @@ TEST_CASE_METHOD(DiscoveryRetryFixture,
     }
     CHECK(announced_ == 1);
     CHECK(client_.silent_failures == asked - 1);
+}
+
+TEST_CASE_METHOD(DiscoveryRetryFixture,
+                 "Discovery retry: object queries that hang raise no toast on a retry",
+                 "[discovery][discovery_retry]") {
+    // Moonraker itself answers; whatever it has to ask Klipper times out. The tool
+    // offsets are asked for from every pass's hardware callback.
+    auto& tools = ToolState::instance();
+    tools.deinit_subjects();
+    tools.init_subjects(false);
+    PrinterDiscovery changer;
+    changer.parse_objects(json{"toolchanger", "tool T0", "tool T1", "extruder", "extruder1"});
+    tools.init_tools(changer);
+    client_.set_on_hardware_discovered(
+        [&](const PrinterDiscovery&) { tools.query_tool_offsets(&client_, changer); });
+    client_.time_out("printer.objects.query");
+    client_.time_out("printer.objects.subscribe");
+    discover();
+    REQUIRE(announced_ == 1);
+    const int queries = client_.requests["printer.objects.query"];
+    REQUIRE(queries >= 3); // the offsets, the configfile and at least one MCU
+
+    client_.loud_failures.clear();
+    client_.silent_failures = 0;
+    tick_after(seconds(6));
+    REQUIRE(client_.requests["printer.objects.query"] == 2 * queries);
+    for (const auto& [method, count] : client_.loud_failures) {
+        INFO(method);
+        CHECK(count == 0);
+    }
+    CHECK(client_.silent_failures == queries + 1);
+
+    client_.set_on_hardware_discovered(nullptr);
+    tools.deinit_subjects();
 }
 
 TEST_CASE_METHOD(DiscoveryRetryFixture, "Discovery retry: a new connection or a close cancels it",

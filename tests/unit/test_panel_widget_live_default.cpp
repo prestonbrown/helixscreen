@@ -1173,6 +1173,48 @@ TEST_CASE_METHOD(LiveDefaultFixture,
 }
 
 TEST_CASE_METHOD(LiveDefaultFixture,
+                 "live default: opening edit mode on a moved screen is not an edit",
+                 "[live_default][grid_edit]") {
+    use_geometry(kMedium12x8);
+    pin_capabilities(0);
+    const bool pending = GENERATE(true, false);
+    INFO((pending ? "still waiting for discovery" : "resolved"));
+    set("printer_hardware_discovered", pending ? 0 : 1);
+    ScopedConfigWriteCounter writes;
+    const std::string panel = fresh_panel("live_default_edit_sync");
+    populate(panel);
+    REQUIRE(config(panel).has_pending_anchors() == pending);
+    const PanelWidgetEntry nozzle = *entry(panel, "temperature");
+    const PanelWidgetEntry bed = *entry(panel, "bed_temperature");
+    const bool already_edited = GENERATE(false, true);
+    INFO((already_edited ? "arranged by the user before" : "never edited"));
+    if (already_edited) {
+        const PanelWidgetEntry image = *entry(panel, "printer_image");
+        config(panel).place_entry("printer_image", 0, image.col, image.row, image.colspan, 2);
+        REQUIRE_FALSE(config(panel).is_unedited_default());
+    }
+
+    // The screen shows the two tiles in each other's cells.
+    for (const auto& [id, cell] : {std::pair{"temperature", bed}, {"bed_temperature", nozzle}}) {
+        lv_obj_t* tile = lv_obj_find_by_name(container_, id);
+        REQUIRE(tile != nullptr);
+        lv_obj_set_grid_cell(tile, LV_GRID_ALIGN_STRETCH, cell.col, cell.colspan,
+                             LV_GRID_ALIGN_STRETCH, cell.row, cell.rowspan);
+    }
+    helix::GridEditMode edit;
+    REQUIRE(edit.enter(container_, &config(panel), 0));
+    REQUIRE(entry(panel, "temperature")->col == bed.col); // the sync did move them
+    CHECK(config(panel).is_unedited_default() == !already_edited);
+
+    // A tile moved in the session is an edit all the same.
+    config(panel).place_entry("temperature", 0, nozzle.col, nozzle.row, 2, 2);
+    config(panel).place_entry("bed_temperature", 0, bed.col, bed.row, 2, 2);
+    CHECK_FALSE(config(panel).is_unedited_default());
+    CHECK_FALSE(config(panel).has_pending_anchors());
+    edit.exit();
+}
+
+TEST_CASE_METHOD(LiveDefaultFixture,
                  "live default: a gate observer names its gate in the crash breadcrumbs",
                  "[live_default]") {
     use_geometry(kMedium12x8);
@@ -1474,6 +1516,8 @@ TEST_CASE_METHOD(ToolChangerBootFixture,
     // The whole path: the real discovery, its wiring and the tool changer's own backend.
     ScopedRuntimeConfig runtime;
     get_runtime_config()->use_real_ams = true;
+    // A mock backend from the fixture's setup would keep discovery from creating one.
+    AmsState::instance().clear_backends();
     HardwareChangeTracker changes;
     helix::test::FailingDiscoveryClient client(MoonrakerClientMock::PrinterType::VORON_24);
     MoonrakerAPI api(client, get_printer_state());
