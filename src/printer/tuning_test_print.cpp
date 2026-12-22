@@ -59,7 +59,8 @@ std::string first_known(const std::vector<MacroParam>& params, const char* const
 bool is_tuner_print(std::string_view filename) {
     return filename == kFirmwarePaTowerPrintName ||
            filename.find(kPaTowerFile) != std::string_view::npos ||
-           filename.find(kFirstLayerCoachFilePrefix) != std::string_view::npos;
+           filename.find(kFirstLayerCoachFilePrefix) != std::string_view::npos ||
+           filename.find(kSkewRingFilePrefix) != std::string_view::npos;
 }
 
 MachineMacros pick_machine_macros(const std::vector<std::string>& start_candidates,

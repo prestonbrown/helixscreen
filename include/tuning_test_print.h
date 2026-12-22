@@ -24,6 +24,8 @@ inline constexpr const char* kPaTowerFile = "helix_pa_tuning.gcode";
 inline constexpr const char* kFirmwarePaTowerPrintName = "PA tower";
 /// The prefix of every file the First-Layer Coach uploads.
 inline constexpr const char* kFirstLayerCoachFilePrefix = "helix_first_layer_coach";
+/// The prefix of the file the skew calibration uploads.
+inline constexpr const char* kSkewRingFilePrefix = "helix_skew_ring";
 
 /// Whether @p filename is a test print one of the tuners prints. The tuner
 /// shows that print's end itself, so the ordinary completion alert stays out of

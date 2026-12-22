@@ -68,6 +68,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `trim_printer_images.py` | Crop printer images to visible content, remap `regions.json` and rebuild any filament mask from its moved spec; `--check` in quality-checks |
 | `printer_filament_mask.py` | A printer picture's live-filament mask from its spec in `printer_filament_specs/` (the spec is also its sidecar) (venv python); the output still needs a check against a photo. Format: `assets/images/printer_filament/README.md`; tests `tests/python/test_printer_filament_mask.py` |
 | `gen_layout_templates.py` | Writes the Glance and Pro home layout templates (`assets/config/layout_templates/`) from per-grid layouts; checks each covers its grid. Freshness: `tests/python/test_gen_layout_templates.py` |
+| `gen_skew_ring_toolpaths.py` | Slices `tools/skew_ring/` with OpenSCAD and OrcaSlicer into the skew ring toolpaths (`assets/skew_ring/`); run by hand |
 | `gen_splash_3d.py` | Composite 3D logo onto full-screen splash canvases |
 | `esp32_splash_image.py` | The K-Touch boot splash PNG embedded in the app image; `--check` fails when it no longer matches the logo. Tests: `tests/python/test_esp32_splash_image.py` |
 | `LVGLImage.py` | Python library for LVGL binary image format conversion |

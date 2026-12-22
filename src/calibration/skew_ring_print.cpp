@@ -1,0 +1,323 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "skew_ring_print.h"
+
+#include "core/text_io.h"
+
+#include <spdlog/fmt/fmt.h>
+#include <spdlog/spdlog.h>
+
+#include <algorithm>
+#include <cmath>
+#include <zlib.h>
+
+namespace helix::skew_ring {
+
+namespace {
+
+struct Nozzle {
+    float mm;
+    const char* tag;
+};
+constexpr Nozzle kNozzles[] = {{0.4f, "04"}, {0.6f, "06"}};
+constexpr float kNozzleToleranceMm = 0.05f;
+
+constexpr double kFilamentDiameterMm = 1.75;
+constexpr std::string_view kHeaderTag = "; helix-skew-ring ";
+/// Room between the prime line and the ring's front tabs.
+constexpr double kPrimeClearMm = 3.0;
+/// prime_line_lines() draws this far in front of the bed's front edge.
+constexpr double kPrimeInsetMm = 5.0;
+/// A move is never slowed below 1 mm/s.
+constexpr double kMinFeedMmMin = 60.0;
+
+/// The words of a G0/G1 line; an absent one is nullopt.
+struct Move {
+    std::optional<double> x, y, z, e, f;
+};
+
+std::optional<Move> parse_move(std::string_view line) {
+    if (line.substr(0, 3) != "G1 " && line.substr(0, 3) != "G0 ") {
+        return std::nullopt;
+    }
+    Move m;
+    line.remove_prefix(3);
+    while (!line.empty()) {
+        const char axis = line.front();
+        line.remove_prefix(1);
+        const auto value = text_io::scan_number<double>(line);
+        if (!value) {
+            return std::nullopt;
+        }
+        switch (axis) {
+        case 'X':
+            m.x = value;
+            break;
+        case 'Y':
+            m.y = value;
+            break;
+        case 'Z':
+            m.z = value;
+            break;
+        case 'E':
+            m.e = value;
+            break;
+        case 'F':
+            m.f = value;
+            break;
+        default:
+            return std::nullopt;
+        }
+        line = text_io::trim(line);
+    }
+    return m;
+}
+
+/// Moves a toolpath onto the bed and holds its extrusion to the flow limit.
+class Placer {
+  public:
+    Placer(const PrintJob& job, bool primed)
+        : cx_((job.bed.x_min + job.bed.x_max) / 2.0), cy_((job.bed.y_min + job.bed.y_max) / 2.0),
+          max_flow_(job.max_flow_mm3_s), drop_retract_(primed) {}
+
+    void line(std::string_view in, const LineSink& out) {
+        const auto parsed = parse_move(in);
+        if (!parsed) {
+            out(in);
+            return;
+        }
+        const Move& m = *parsed;
+        if (m.f) {
+            file_feed_ = *m.f;
+        }
+        const double x = m.x.value_or(x_);
+        const double y = m.y.value_or(y_);
+        const double z = m.z.value_or(z_);
+        const double length = std::hypot(x - x_, y - y_, z - z_);
+        x_ = x;
+        y_ = y;
+        z_ = z;
+
+        // The prime line leaves the nozzle retracted, which stands in for the
+        // toolpath's opening retraction.
+        if (drop_retract_ && m.e) {
+            drop_retract_ = false;
+            if (*m.e < 0.0 && !m.x && !m.y && !m.z) {
+                return;
+            }
+        }
+
+        double feed = file_feed_;
+        if (max_flow_ > 0.0 && m.e && *m.e > 0.0 && (m.x || m.y) && length > 0.0) {
+            const double volume = *m.e * M_PI * kFilamentDiameterMm * kFilamentDiameterMm / 4.0;
+            const double most = std::floor(max_flow_ * length / volume * 60.0);
+            if (most >= kMinFeedMmMin) {
+                feed = std::min(feed, most);
+            }
+        }
+        // F is modal: a move names it when it needs another speed than the
+        // printer holds, which also restores the file's after a slowed move.
+        const bool write_feed = feed > 0.0 && (m.f || feed != sent_feed_);
+        if (write_feed) {
+            sent_feed_ = feed;
+        }
+
+        text_.assign(in.substr(0, 2));
+        if (m.x) {
+            fmt::format_to(std::back_inserter(text_), " X{:.3f}", *m.x + cx_);
+        }
+        if (m.y) {
+            fmt::format_to(std::back_inserter(text_), " Y{:.3f}", *m.y + cy_);
+        }
+        if (m.z) {
+            fmt::format_to(std::back_inserter(text_), " Z{:.3f}", *m.z);
+        }
+        if (m.e) {
+            fmt::format_to(std::back_inserter(text_), " E{:.5f}", *m.e);
+        }
+        if (write_feed) {
+            fmt::format_to(std::back_inserter(text_), " F{:.0f}", feed);
+        }
+        out(text_);
+    }
+
+  private:
+    double cx_;
+    double cy_;
+    double max_flow_;
+    bool drop_retract_;
+    // The toolpath's own position, centered on 0,0. Its first move is a travel,
+    // so where it starts from is never measured.
+    double x_ = 0.0;
+    double y_ = 0.0;
+    double z_ = 0.0;
+    double file_feed_ = 0.0;
+    double sent_feed_ = 0.0;
+    std::string text_;
+};
+
+bool ring_fits(const tuning::PrintArea& bed, int ring_mm) {
+    const double room = std::min(bed.x_max - bed.x_min, bed.y_max - bed.y_min);
+    return ring_mm + kTabsMm <= room;
+}
+
+bool prime_fits(const tuning::PrintArea& bed, int ring_mm) {
+    const double ring_front = (bed.y_min + bed.y_max) / 2.0 - (ring_mm + kTabsMm) / 2.0;
+    return ring_front - (bed.y_min + kPrimeInsetMm) >= kPrimeClearMm;
+}
+
+void open_file(const ToolpathInfo& info, const PrintJob& job, bool primed, const LineSink& out) {
+    const tuning::MachineSetup& m = job.machine;
+    out("; generated by HelixScreen Skew Calibration");
+    out(fmt::format("; estimated printing time (normal mode) = {}m {}s", info.seconds / 60,
+                    info.seconds % 60));
+    out(fmt::format("; total layer number: {}", info.layers));
+    out(fmt::format("; layer_height = {:.2f}", info.layer_mm));
+    out(fmt::format("; first_layer_height = {:.2f}", info.first_layer_mm));
+    out(fmt::format("; max_z_height = {:.2f}", info.height_mm));
+    out(fmt::format("; first_layer_temperature = {}", m.nozzle_temp));
+    out(fmt::format("; first_layer_bed_temperature = {}", m.bed_temp));
+    out(fmt::format("; filament used [mm] = {:.1f}", info.filament_mm));
+    if (!m.material.empty()) {
+        out(fmt::format("; filament_type = {}", m.material));
+    }
+    for (const auto& l : tuning::machine_ready_lines(m)) {
+        out(l);
+    }
+    out("G90");
+    out("M83");
+    // After the start macro, which may load a skew profile.
+    if (job.clear_skew) {
+        out("SET_SKEW CLEAR=1");
+    }
+    out("M107");
+    if (primed) {
+        for (const auto& l : tuning::prime_line_lines(
+                 job.bed, static_cast<float>(info.first_layer_mm), info.line_width_mm,
+                 static_cast<float>(kFilamentDiameterMm), job.max_flow_mm3_s)) {
+            out(l);
+        }
+    } else {
+        // The start macro leaves the nozzle wherever its purge ended.
+        out("G1 Z5 F600");
+    }
+}
+
+} // namespace
+
+std::optional<std::string> toolpath_asset(float nozzle_mm, int ring_mm) {
+    if (std::find(kRingSizesMm.begin(), kRingSizesMm.end(), ring_mm) == kRingSizesMm.end()) {
+        return std::nullopt;
+    }
+    for (const Nozzle& n : kNozzles) {
+        if (std::abs(nozzle_mm - n.mm) <= kNozzleToleranceMm) {
+            return fmt::format("assets/skew_ring/ring_{}_n{}.gcode.gz", ring_mm, n.tag);
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<ToolpathInfo> parse_toolpath_info(std::string_view line) {
+    if (line.substr(0, kHeaderTag.size()) != kHeaderTag) {
+        return std::nullopt;
+    }
+    line.remove_prefix(kHeaderTag.size());
+    ToolpathInfo info;
+    // The fields in the order the generator writes them.
+    auto field = [&line](std::string_view key, auto& value) {
+        line = text_io::trim(line);
+        if (!text_io::consume_literal(line, key)) {
+            return false;
+        }
+        const auto read = text_io::scan_number<std::decay_t<decltype(value)>>(line);
+        if (read) {
+            value = *read;
+        }
+        return read.has_value();
+    };
+    if (field("size=", info.ring_mm) && field("nozzle=", info.nozzle_mm) &&
+        field("first_layer=", info.first_layer_mm) && field("layer=", info.layer_mm) &&
+        field("line_width=", info.line_width_mm) && field("height=", info.height_mm) &&
+        field("layers=", info.layers) && field("seconds=", info.seconds) &&
+        field("filament_mm=", info.filament_mm)) {
+        return info;
+    }
+    return std::nullopt;
+}
+
+ToolpathLines lines_of_file(std::string path) {
+    return [path = std::move(path)](const LineSink& sink) {
+        gzFile file = gzopen(path.c_str(), "rb");
+        if (!file) {
+            spdlog::error("[SkewRing] cannot open {}", path);
+            return false;
+        }
+        char buffer[256];
+        bool whole = true;
+        while (whole && gzgets(file, buffer, sizeof(buffer))) {
+            std::string_view line(buffer);
+            // Every line ends in a newline; one without is cut off or too long.
+            whole = !line.empty() && line.back() == '\n';
+            if (whole) {
+                line.remove_suffix(1);
+                sink(line);
+            }
+        }
+        int error = Z_OK;
+        gzerror(file, &error);
+        const bool closed = gzclose(file) == Z_OK;
+        if (!whole || error != Z_OK || !closed) {
+            spdlog::error("[SkewRing] {} is damaged", path);
+            return false;
+        }
+        return true;
+    };
+}
+
+ToolpathLines lines_of_text(std::string_view text) {
+    return [text](const LineSink& sink) {
+        std::string_view rest = text;
+        while (!rest.empty()) {
+            const size_t end = rest.find('\n');
+            sink(rest.substr(0, end));
+            rest.remove_prefix(end == std::string_view::npos ? rest.size() : end + 1);
+        }
+        return true;
+    };
+}
+
+std::string upload_filename() {
+    return std::string(tuning::kSkewRingFilePrefix) + ".gcode";
+}
+
+bool assemble(const ToolpathLines& toolpath, const PrintJob& job, const LineSink& out) {
+    if (!toolpath) {
+        return false;
+    }
+    std::optional<Placer> placer;
+    bool first = true;
+    const bool read = toolpath([&](std::string_view line) {
+        if (first) {
+            first = false;
+            const auto info = parse_toolpath_info(line);
+            if (!info || !ring_fits(job.bed, info->ring_mm)) {
+                spdlog::error("[SkewRing] toolpath has no header or does not fit the bed");
+                return;
+            }
+            const bool primed = prime_fits(job.bed, info->ring_mm);
+            placer.emplace(job, primed);
+            open_file(*info, job, primed, out);
+        } else if (placer) {
+            placer->line(line, out);
+        }
+    });
+    if (!read || !placer) {
+        return false;
+    }
+    for (const auto& l : tuning::machine_finish_lines(job.machine)) {
+        out(l);
+    }
+    return true;
+}
+
+} // namespace helix::skew_ring
