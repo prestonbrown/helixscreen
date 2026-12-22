@@ -2046,8 +2046,8 @@ translations:
   Extruder motor calibration failed: エクストルーダーモーターの校正に失敗しました
   Extruder to Nozzle: 'エクストルーダーからノズルまで'
   Extruder too cold: エクストルーダーが冷えています
-  Extrudes {:.1f}% too little: '押し出しが{:.1f}%不足'
-  Extrudes {:.1f}% too much: '押し出しが{:.1f}%過剰'
+  Extrudes {:.1f}% too little: '押し出しが{:.1f}%少ない'
+  Extrudes {:.1f}% too much: '押し出しが{:.1f}%多い'
   Extruding: '押し出し中'
   Extruding prime line...: プライムラインを押し出し中...
   Extruding...: "押し出し中..."
@@ -4516,7 +4516,7 @@ translations:
   Purging old filament: "古いフィラメントをパージ中"
   Purging...: パージ中...
   Push it in by hand and extrude until it comes out: '手で押し込み、出てくるまで押し出す'
-  Push it in by hand and load until plastic comes out: '手で押し込み、樹脂が出てくるまでロードする'
+  Push it in by hand and load until plastic comes out: '手で押し込み、フィラメントが出てくるまでロードする'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "清掃用フィラメントを止まるまでエクストルーダーに押し込み、押し出しをタップしてください。"
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "フィラメントを止まるまでエクストルーダーに差し込んでください。自動的につかまれます。または「押し出し」をタップしてください。"
   Push the filament into the head until the extruder grabs it, then try again.: 'エクストルーダーがつかむまでフィラメントをヘッドに押し込んでから、もう一度お試しください。'

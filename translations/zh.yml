@@ -4516,7 +4516,7 @@ translations:
   Purging old filament: "正在清除旧耗材"
   Purging...: 正在清料...
   Push it in by hand and extrude until it comes out: '用手推入并挤出，直到耗材流出'
-  Push it in by hand and load until plastic comes out: '用手推入并装载，直到有塑料流出'
+  Push it in by hand and load until plastic comes out: '用手推入并装载，直到有耗材流出'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "将清洁耗材推入挤出机直到推不动,然后点击挤出。"
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "将耗材推入挤出机直到推不动为止。挤出机会自动咬入，或点击“挤出”。"
   Push the filament into the head until the extruder grabs it, then try again.: '请将耗材推入工具头直到挤出机咬住，然后重试。'
