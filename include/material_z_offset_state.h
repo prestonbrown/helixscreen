@@ -98,8 +98,15 @@ class MaterialZOffsetState {
                            const std::string& filename);
     /// The screen's start did not go ahead: clear any hint it sent.
     void note_screen_start_failed(IMoonrakerAPI* api);
-    /// The print running now names @p first as its first filament.
-    void note_print_file(const std::string& first);
+    /// Whether the print's material is only known from what its file passes the
+    /// start macro: the row's macro applies an offset without reporting which.
+    [[nodiscard]] bool material_from_print_file() const;
+    /// The start macro of the print running now is given @p material (empty =
+    /// none, so it applies DEFAULT).
+    void note_print_file(const std::string& material);
+    /// A new print's material is still being read: no save is offered under the
+    /// last print's.
+    void note_print_file_pending();
 
     /// Where a Save writes now, or nullopt for the machine-wide save. While
     /// active() and no material can be named, an empty optional's
@@ -180,8 +187,9 @@ class MaterialZOffsetState {
 
     Table table_;
     std::map<std::string, int> restart_pending_;
-    /// The current or last print's first filament; "known" once a print was seen.
-    std::string print_first_;
+    /// The material the current or last print's file gives the start macro;
+    /// known while print_seen_.
+    std::string print_material_;
     bool print_seen_ = false;
     /// The config file holding the section, once found this session.
     std::string config_file_;

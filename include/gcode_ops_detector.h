@@ -282,5 +282,11 @@ class GCodeOpsDetector {
     find_first_command(std::string_view content, const std::set<std::string>& commands);
 };
 
+/// The value of @p key on the print start call in @p head, the first part of a
+/// G-code file. Empty when the call does not pass it, nullopt when @p head holds
+/// no print start call.
+[[nodiscard]] std::optional<std::string> print_start_param(std::string_view head,
+                                                           std::string_view key);
+
 } // namespace gcode
 } // namespace helix

@@ -219,6 +219,12 @@ class ActivePrintMediaManager {
     void describe_archive_plate(const std::string& filename, const std::string& archive, int plate,
                                 const ThumbnailLoadContext& ctx, bool skip_thumbnail);
 
+    /// Tell the per-material Z offset which material the print's start macro is
+    /// given, reading it from the file's start call where that is the only
+    /// source. Main thread only.
+    void note_start_material(const std::string& gcode_path, const FileMetadata& metadata,
+                             const ThumbnailLoadContext& ctx);
+
     PrinterState& printer_state_;
     IMoonrakerAPI* api_ = nullptr;
     ObserverGuard print_filename_observer_;

@@ -482,3 +482,26 @@ TEST_CASE("GCodeOpsDetector - every line's operation command is recorded", "[gco
               {OperationType::BED_MESH, "BED_MESH_PROFILE"},
               {OperationType::BED_MESH, "BED_MESH_CALIBRATE_START_PRINT"}});
 }
+
+TEST_CASE("GCodeOpsDetector: a parameter of the print start call",
+          "[gcode][ops][material_zoffset]") {
+    using helix::gcode::print_start_param;
+    using Material = std::optional<std::string>;
+    CHECK(print_start_param("G21\nSTART_PRINT BED_TEMP=100 MATERIAL=\"ASA\"\nT2\n", "MATERIAL") ==
+          Material("ASA"));
+    CHECK(print_start_param("PRINT_START MATERIAL=PETG-CF BED=80\r\n", "MATERIAL") ==
+          Material("PETG-CF"));
+    CHECK(print_start_param("PRINT_START BED=80 MATERIAL=PETG\r\n", "MATERIAL") ==
+          Material("PETG"));
+    // The call passes no material: the macro applies DEFAULT.
+    CHECK(print_start_param("START_PRINT EXTRUDER_TEMP=220 BED_TEMP=60\n", "MATERIAL") ==
+          Material(""));
+    CHECK(print_start_param("G28\nM109 S220\n", "MATERIAL") == std::nullopt);
+
+    // Thumbnails ahead of the call, longer than the detector's default window.
+    std::string head;
+    for (int i = 0; i < 1500; ++i) {
+        head += "; " + std::string(76, 'A') + "\n";
+    }
+    CHECK(print_start_param(head + "START_PRINT MATERIAL=ABS\n", "MATERIAL") == Material("ABS"));
+}

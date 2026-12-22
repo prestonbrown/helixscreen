@@ -19,12 +19,15 @@
 #include "../test_helpers/thumbnail_test_png.h"
 #include "../ui_test_utils.h"
 #include "active_print_media_manager.h"
+#include "app_globals.h"
 #include "async_lifetime_guard.h"
 #include "core/gcode_filename.h"
+#include "material_z_offset_state.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_file_api.h"
 #include "moonraker_file_transfer_api.h"
+#include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "test_helpers/update_queue_test_access.h"
 #include "three_mf_reader.h"
@@ -676,8 +679,13 @@ class StubTransferAPI : public MoonrakerFileTransferAPI {
         (void)root;
         (void)path;
         (void)max_bytes;
-        (void)on_success;
+        partial_successes_.push_back(std::move(on_success));
         partial_errors_.push_back(std::move(on_error));
+    }
+    /// Answer the Nth held header request (0-based) with @p content.
+    void fire_partial(size_t index, const std::string& content) {
+        REQUIRE(index < partial_successes_.size());
+        partial_successes_[index](content);
     }
     [[nodiscard]] size_t partial_count() const {
         return partial_errors_.size();
@@ -766,6 +774,7 @@ class StubTransferAPI : public MoonrakerFileTransferAPI {
     int download_count_ = 0;
     std::string last_thumbnail_path_;
     std::vector<Captured> captured_;
+    std::vector<StringCallback> partial_successes_;
     std::vector<ErrorCallback> partial_errors_;
     std::map<std::string, std::string> archives_;
     std::vector<uint64_t> range_offsets_;
@@ -2239,4 +2248,92 @@ TEST_CASE_METHOD(ActivePrintMediaAsyncFixture,
     drain();
     CHECK(std::find(offsets.begin(), offsets.end(), entry_offset(bytes, "Metadata/plate_5.png")) !=
           offsets.end());
+}
+
+namespace {
+
+using helix::material_zoffset::MaterialZOffsetState;
+
+/// A printer whose own start macro keeps the per-material table, with Z offset
+/// by material on.
+class StartMaterialFixture : public ActivePrintMediaAsyncFixture {
+  public:
+    StartMaterialFixture() {
+        discover(json::array({"gcode_macro START_PRINT", "gcode_macro _START_PRINT_VARS"}));
+        offsets().set_enabled(nullptr, true);
+    }
+    ~StartMaterialFixture() {
+        offsets().set_enabled(nullptr, false);
+        discover(json::array());
+    }
+
+  protected:
+    static MaterialZOffsetState& offsets() {
+        return MaterialZOffsetState::instance();
+    }
+    static void discover(const json& objects) {
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(objects);
+        get_printer_state().set_hardware(hw);
+        offsets().on_discovery(get_printer_state().get_discovery());
+    }
+    /// Start @p file, whose project lists PLA first, and answer its metadata.
+    void start(const std::string& file) {
+        set_print_filename_no_drain(file);
+        drain();
+        // With a thumbnail, so the start block is the only read of the file's head.
+        FileMetadata metadata = make_metadata_with_thumb(10, unique_thumb_path("start_material"));
+        metadata.filament_type = "PLA;PLA;ASA;ASA";
+        files().fire_last(metadata);
+        drain();
+    }
+    static std::string save_material() {
+        const auto target = offsets().save_target();
+        return target ? target->material : "(withheld)";
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(StartMaterialFixture,
+                 "ActivePrintMediaManager: a Z offset save goes to the material the file gives "
+                 "its start macro",
+                 "[ActivePrintMediaManager][material_zoffset]") {
+    start("asa_part.gcode");
+    REQUIRE(transfers_stub().partial_count() == 1);
+    CHECK(save_material() == "(withheld)");
+
+    SECTION("a later filament of the project") {
+        transfers_stub().fire_partial(0, "START_PRINT BED_TEMP=100 MATERIAL=\"ASA\"\nT2\n");
+        drain();
+        CHECK(save_material() == "ASA");
+    }
+    SECTION("no material passed: the default the macro applied") {
+        transfers_stub().fire_partial(0, "START_PRINT BED_TEMP=100\nT2\n");
+        drain();
+        CHECK(save_material() == "DEFAULT");
+    }
+    SECTION("no start call, or no answer: the first filament") {
+        if (GENERATE(true, false)) {
+            transfers_stub().fire_partial(0, "G28\n");
+        } else {
+            transfers_stub().fire_partial_error_last(make_error("read failed"));
+        }
+        drain();
+        CHECK(save_material() == "PLA");
+    }
+    SECTION("the next print: nothing is saved under the last one's, late answers included") {
+        transfers_stub().fire_partial(0, "START_PRINT MATERIAL=ASA\n");
+        drain();
+        REQUIRE(save_material() == "ASA");
+        start("petg_part.gcode");
+        REQUIRE(transfers_stub().partial_count() == 2);
+        CHECK(save_material() == "(withheld)");
+        transfers_stub().fire_partial(0, "START_PRINT MATERIAL=ASA\n");
+        drain();
+        CHECK(save_material() == "(withheld)");
+        transfers_stub().fire_partial(1, "START_PRINT MATERIAL=PETG\n");
+        drain();
+        CHECK(save_material() == "PETG");
+    }
 }

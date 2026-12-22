@@ -151,7 +151,7 @@ void MaterialZOffsetState::reset_printer_scope() {
     table_ = {};
     restart_pending_.clear();
     table_loaded_ = false;
-    print_first_.clear();
+    print_material_.clear();
     print_seen_ = false;
     for (auto& done : dropped) {
         if (done && *done) {
@@ -365,8 +365,8 @@ bool MaterialZOffsetState::start_macro_applies() const {
 
 std::string MaterialZOffsetState::print_material() const {
     // Where the start macro reports what it applied, that is the entry; else
-    // the start macro applied the slicer's first filament.
-    return reports_application(hw()) ? table_.applied : print_first_;
+    // it applied the material the print's file gave it.
+    return reports_application(hw()) ? table_.applied : print_material_;
 }
 
 bool MaterialZOffsetState::material_known() const {
@@ -425,12 +425,24 @@ void MaterialZOffsetState::note_screen_start_failed(IMoonrakerAPI* api) {
                        /*caller_surfaces_errors=*/false);
 }
 
-void MaterialZOffsetState::note_print_file(const std::string& first) {
-    if (print_seen_ && first == print_first_) {
+bool MaterialZOffsetState::material_from_print_file() const {
+    return supported(hw()) && !reports_application(hw());
+}
+
+void MaterialZOffsetState::note_print_file(const std::string& material) {
+    if (print_seen_ && material == print_material_) {
         return;
     }
-    print_first_ = first;
+    print_material_ = material;
     print_seen_ = true;
+    bump();
+}
+
+void MaterialZOffsetState::note_print_file_pending() {
+    if (!print_seen_) {
+        return;
+    }
+    print_seen_ = false;
     bump();
 }
 
