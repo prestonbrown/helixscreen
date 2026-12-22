@@ -1219,6 +1219,9 @@
   <translation tag="Command not allowed" ko="허용되지 않는 명령"/>
   <translation tag="Common spools to start from" ko="기본 시작용 일반 스풀"/>
   <translation tag="Communication Test" ko="통신 테스트"/>
+  <translation tag="Communication test failed" ko="통신 테스트 실패"/>
+  <translation tag="Communication test inconclusive" ko="통신 테스트 결과를 판단할 수 없음"/>
+  <translation tag="Communication test passed" ko="통신 테스트 통과"/>
   <translation tag="Compact" ko="컴팩트"/>
   <translation tag="Compare" ko="비교"/>
   <translation tag="Compare belt paths with a resonance sweep" ko="공진 스윕으로 벨트 경로 비교"/>
@@ -1839,6 +1842,7 @@
   <translation tag="Ethernet" ko="이더넷"/>
   <translation tag="Ethernet IPv4" ko="이더넷 IPv4"/>
   <translation tag="Events appear here after sessions and prints" ko="세션 및 출력 후 이벤트가 여기에 표시됩니다"/>
+  <translation tag="Every CFS unit on the bus answered." ko="버스의 모든 CFS 유닛이 응답했습니다."/>
   <translation tag="Every browser needs a new code to control this screen" ko="각 브라우저는 이 화면을 제어하기 위해 새 코드가 필요합니다"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." ko="이 화면을 제어할 수 있는 모든 브라우저에 새 페어링 코드가 필요합니다."/>
   <translation tag="Every extruder&apos;s temperature at once" ko="모든 익스트루더 온도를 한 번에 확인"/>
@@ -3445,6 +3449,7 @@
   <translation tag="No API connection" ko="API 연결 없음"/>
   <translation tag="No Bluetooth printer selected — pick one in settings" ko="선택된 Bluetooth 프린터가 없습니다 — 설정에서 선택하세요"/>
   <translation tag="No Bluetooth printers found" ko="Bluetooth 프린터를 찾을 수 없습니다"/>
+  <translation tag="No CFS unit answered on the bus. Check the cable and power." ko="버스에서 응답한 CFS 유닛이 없습니다. 케이블과 전원을 확인하세요."/>
   <translation tag="No Camera" ko="카메라 없음"/>
   <translation tag="No Endless Spool package is installed" ko="무한 스풀 패키지가 설치되어 있지 않습니다"/>
   <translation tag="No Filament Detected" ko="필라멘트가 감지되지 않음"/>
@@ -3467,6 +3472,7 @@
   <translation tag="No actions right now" ko="현재 수행할 작업 없음"/>
   <translation tag="No active Spoolman spool." ko="활성화된 Spoolman 스풀이 없습니다."/>
   <translation tag="No address from the network" ko="네트워크에서 주소를 할당받지 못함"/>
+  <translation tag="No answer from the CFS" ko="CFS 응답 없음"/>
   <translation tag="No answer from the printer; it may still be calibrating" ko="프린터에서 응답이 없습니다. 아직 보정이 진행 중일 수 있습니다"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." ko="응답 없음: IP 주소와 이 기기가 모바일 데이터가 아닌 프린터와 동일한 WiFi에 연결되어 있는지 확인하세요."/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." ko="응답 없음: IP 주소와 이 기기가 프린터와 동일한 네트워크에 연결되어 있는지 확인하세요."/>
@@ -3602,6 +3608,7 @@
   <translation tag="Not a tool: tool changes and per-tool filament won&apos;t include this extruder" ko="툴 아님: 툴 변경 및 툴별 필라멘트 목록에서 이 익스트루더가 제외됩니다"/>
   <translation tag="Not added" ko="추가되지 않음"/>
   <translation tag="Not all of it was saved: {}" ko="일부가 저장되지 않음: {}"/>
+  <translation tag="Not answering: {}. Check the cable and power." ko="응답 없음: {}. 케이블과 전원을 확인하세요."/>
   <translation tag="Not available here. Update from a terminal." ko="여기에서는 사용할 수 없습니다. 터미널에서 업데이트하세요."/>
   <translation tag="Not available now" ko="현재 사용할 수 없음"/>
   <translation tag="Not calibrated" ko="보정되지 않음"/>
@@ -3687,6 +3694,8 @@
   <translation tag="Nozzle Temperature" ko="노즐 온도"/>
   <translation tag="Nozzle Temperatures" ko="노즐 온도"/>
   <translation tag="Nozzle Temps" ko="노즐 온도"/>
+  <translation tag="Nozzle and link care" ko="노즐 및 링크 관리"/>
+  <translation tag="Nozzle care" ko="노즐 관리"/>
   <translation tag="Nozzle changed" ko="노즐 교체됨"/>
   <translation tag="Nozzle clean complete" ko="노즐 청소 완료"/>
   <translation tag="Nozzle clog detected" ko="노즐 막힘 감지됨"/>
@@ -4320,6 +4329,7 @@
   <translation tag="RAM" ko="RAM"/>
   <translation tag="RFCOMM connect failed" ko="RFCOMM 연결 실패"/>
   <translation tag="RFCOMM connect failed: " ko="RFCOMM 연결 실패: "/>
+  <translation tag="RFID and nozzle care" ko="RFID 및 노즐 관리"/>
   <translation tag="RFID reader malfunction (left)" ko="RFID 리더기 오작동 (왼쪽)"/>
   <translation tag="RFID reader malfunction (right)" ko="RFID 리더기 오작동 (오른쪽)"/>
   <translation tag="RFID, Auto-Refill, nozzle and link care" ko="RFID, 자동 리필, 노즐 및 링크 관리"/>
@@ -5761,6 +5771,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." ko="프린터가 변경을 확인하지 않아 저장되었을 수도 있습니다. 다시 저장하기 전에 설정을 확인하세요."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." ko="프린터에서 출력 시작이 확인되지 않았습니다 ({}). 아직 시작 중일 수 있으니 다시 실행하기 전에 프린터 상태를 확인하세요."/>
   <translation tag="The printer did not finish the calibration." ko="프린터가 보정을 완료하지 못했습니다."/>
+  <translation tag="The printer did not reply. Check that Klipper is running." ko="프린터가 응답하지 않았습니다. Klipper가 실행 중인지 확인하세요."/>
   <translation tag="The printer did not report its toolhead limits." ko="프린터에서 툴헤드 한계 범위가 보고되지 않았습니다."/>
   <translation tag="The printer did not reset the filter" ko="프린터에서 필터 카운터가 초기화되지 않았습니다"/>
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." ko="프린터에서 아직 이 툴헤드를 픽업하는 방법을 전달받지 못했습니다. 필라멘트 시스템 연결이 완료된 후 다시 시도하세요."/>
@@ -5772,6 +5783,7 @@
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" ko="프린터가 이 출력을 중단했으며 재개할 수 없습니다. 처음부터 다시 시작할까요?"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." ko="프린터가 취소 요청에 아직 응답하지 않았습니다. 시작 시퀀스가 끝나면 중지됩니다."/>
   <translation tag="The printer has not confirmed the change. Use the emergency stop if the nozzle is too low." ko="프린터에서 변경 사항이 아직 확인되지 않았습니다. 노즐이 너무 낮으면 비상 정지를 사용하세요."/>
+  <translation tag="The printer has not read the CFS yet. Try again in a few seconds." ko="프린터가 아직 CFS를 읽지 않았습니다. 몇 초 후 다시 시도하세요."/>
   <translation tag="The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected." ko="프린터에서 Z 오프셋이 아직 보고되지 않아 코치가 시작 지점을 계산할 수 없습니다. 연결된 후 다시 시도하세요."/>
   <translation tag="The printer has not reported its axis limits yet." ko="프린터에서 축 한계 범위가 아직 보고되지 않았습니다."/>
   <translation tag="The printer has not reported its maximum velocity yet." ko="프린터에서 최대 속도가 아직 보고되지 않았습니다."/>
@@ -5820,6 +5832,7 @@
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." ko="프린터가 해당 포트를 거부했습니다: 포트 번호를 확인하세요 (Moonraker 기본값은 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." ko="프린터가 속도 제한을 복원하는 명령을 거부했습니다. 출력 전에 Klipper를 재시작하세요."/>
   <translation tag="The printer rejected the filament configuration. The print was not started." ko="프린터가 필라멘트 구성을 거부하여 출력이 시작되지 않았습니다."/>
+  <translation tag="The printer replied without CFS status. Check that Klipper is running." ko="프린터가 CFS 상태 없이 응답했습니다. Klipper가 실행 중인지 확인하세요."/>
   <translation tag="The printer reported an error." ko="프린터에서 오류가 보고되었습니다."/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." ko="프린터가 측정된 팬 회전 속도를 보고하며 팬 화면에서 확인할 수 있습니다."/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." ko="프린터에 레인 기록이 없어 익스트루더 비우기 방식으로만 언로드할 수 있습니다."/>

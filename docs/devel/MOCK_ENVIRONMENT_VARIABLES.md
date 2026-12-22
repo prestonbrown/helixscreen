@@ -1303,7 +1303,9 @@ one: `api_version` 1, `api_revision` 4 (so tool remap is the `BOX_PRINT_MAP` pre
 one `slots[]` entry per bay of each box `HELIX_MOCK_CFS_BOXES` lists (box 1's four bays hold
 PLA, PLA, PETG and ABS; the others are empty), and the `external: true` holder numbered
 past the last bay, so Filament Mapping offers the external spool. The holder reads
-`present: false` with no material, as an empty one does. The box gcode is not simulated in
+`present: false` with no material, as an empty one does. `boxes[]` lists each box online,
+which offers the Communication Test; `HELIX_MOCK_CFS_OFFLINE=<addresses>` (`2`, `24`) marks
+those boxes not answering, so the test fails naming them. The box gcode is not simulated in
 this mode, and `HELIX_MOCK_CFS_BOXES=none` is not: box 1 is always on the bus here.
 
 `HELIX_MOCK_CFS_OPERATION=<step>` (with `HELIX_MOCK_CFS_FORK=1`) publishes `box.operation` as a

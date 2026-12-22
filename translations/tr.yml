@@ -1264,6 +1264,9 @@ translations:
   "Command not allowed": "Komuta izin verilmiyor"
   "Common spools to start from": "Başlangıç için sık kullanılan makaralar"
   "Communication Test": "İletişim Testi"
+  Communication test failed: 'İletişim testi başarısız'
+  Communication test inconclusive: 'İletişim testi sonuçsuz'
+  Communication test passed: 'İletişim testi başarılı'
   "Compact": "Kompakt"
   "Compare": "Karşılaştır"
   "Compare belt paths with a resonance sweep": "Rezonans taramasıyla kayış yollarını karşılaştır"
@@ -1927,6 +1930,7 @@ translations:
   "Ethernet": "Ethernet"
   "Ethernet IPv4": "Ethernet IPv4"
   "Events appear here after sessions and prints": "Oturumlar ve baskılardan sonraki olaylar burada gösterilir"
+  Every CFS unit on the bus answered.: 'Veri yolundaki her CFS ünitesi yanıt verdi.'
   "Every browser needs a new code to control this screen": "Bu ekranı kontrol etmek için her tarayıcı yeni bir kod gerektirir"
   "Every browser that can control this screen will need the new pairing code.": "Bu ekranı kontrol eden her tarayıcı yeni eşleştirme koduna ihtiyaç duyacak."
   "Every extruder's temperature at once": "Tüm ekstrüderlerin sıcaklıkları bir arada"
@@ -3527,6 +3531,7 @@ translations:
   "No API connection": "API bağlantısı yok"
   "No Bluetooth printer selected — pick one in settings": "Bluetooth yazıcı seçilmedi — ayarlardan seçim yapın"
   "No Bluetooth printers found": "Bluetooth yazıcı bulunamadı"
+  No CFS unit answered on the bus. Check the cable and power.: 'Veri yolunda hiçbir CFS ünitesi yanıt vermedi. Kabloyu ve gücü kontrol edin.'
   "No Camera": "Kamera Yok"
   "No Endless Spool package is installed": "Kesintisiz Makara paketi kurulu değil"
   "No Filament Detected": "Filament Algılanmadı"
@@ -3548,6 +3553,7 @@ translations:
   "No accelerometer": "İvmeölçer yok"
   "No actions right now": "Şu anda işlem yok"
   "No active Spoolman spool.": "Etkin Spoolman makarası yok."
+  No answer from the CFS: 'CFS''den yanıt yok'
   "No answer from the printer; it may still be calibrating": "Yazıcı yanıt vermedi; kalibrasyon hâlâ sürüyor olabilir"
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "Yanıt yok. IP adresini ve mobil veri yerine yazıcının Wi-Fi ağına bağlı olduğunuzu kontrol edin."
   "No answer: check the IP address and that this device is on the printer's network.": "Yanıt yok. IP adresini ve cihazın yazıcıyla aynı ağda olduğunu kontrol edin."
@@ -3681,6 +3687,7 @@ translations:
   "Not a tool: tool changes and per-tool filament won't include this extruder": "Baskı kafası değil: Bu ekstrüder kafa değişimlerine ve kafa başına filament hesabına dahil edilmez"
   "Not added": "Eklenmedi"
   'Not all of it was saved: {}': 'Tamamı kaydedilmedi: {}'
+  'Not answering: {}. Check the cable and power.': 'Yanıt vermiyor: {}. Kabloyu ve gücü kontrol edin.'
   "Not available here. Update from a terminal.": "Buradan kullanılamıyor. Terminalden güncelleyin."
   "Not available now": "Şu anda kullanılamıyor"
   "Not calibrated": "Kalibre edilmedi"
@@ -3771,6 +3778,8 @@ translations:
   "Nozzle Temperature": "Nozul Sıcaklığı"
   "Nozzle Temperatures": "Nozul Sıcaklıkları"
   "Nozzle Temps": "Nozul Sıcaklıkları"
+  Nozzle and link care: 'Nozul ve bağlantı bakımı'
+  Nozzle care: 'Nozul bakımı'
   "Nozzle changed": "Nozul değiştirildi"
   "Nozzle clean complete": "Nozul temizliği tamamlandı"
   "Nozzle clog detected": "Nozul tıkanıklığı algılandı"
@@ -4408,6 +4417,7 @@ translations:
   "RAM": "RAM"
   "RFCOMM connect failed": "RFCOMM bağlantısı başarısız"
   "RFCOMM connect failed: ": "RFCOMM bağlantısı başarısız: "
+  RFID and nozzle care: 'RFID ve nozul bakımı'
   "RFID reader malfunction (left)": "RFID okuyucu arızası (sol)"
   "RFID reader malfunction (right)": "RFID okuyucu arızası (sağ)"
   "RFID, Auto-Refill, nozzle and link care": "RFID, otomatik yenileme, nozul ve bağlantı bakımı"
@@ -5868,6 +5878,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "Yazıcı değişikliği onaylamadı, bu yüzden kaydedilmiş olabilir. Tekrar kaydetmeden önce ayarı kontrol edin."
   "The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.": "Yazıcı baskının başladığını doğrulamadı ({}). Baskı yine de başlayabilir; yeniden başlatmadan önce yazıcıyı kontrol edin."
   "The printer did not finish the calibration.": "Yazıcı kalibrasyonu tamamlamadı."
+  The printer did not reply. Check that Klipper is running.: 'Yazıcı yanıt vermedi. Klipper''ın çalıştığını kontrol edin.'
   "The printer did not report its toolhead limits.": "Yazıcı, baskı kafası sınırlarını bildirmedi."
   "The printer did not reset the filter": "Yazıcı filtre sayacını sıfırlamadı"
   "The printer did not say whether it is printing. Try again.": "Yazıcı baskı yapıp yapmadığını bildirmedi. Yeniden deneyin."
@@ -5928,6 +5939,7 @@ translations:
   "The printer refused that port: check the port (Moonraker is usually 7125).": "Yazıcı bu bağlantı noktasını reddetti: portu kontrol edin (Moonraker genellikle 7125 kullanır)."
   "The printer refused the command that puts its speed limits back. Restart Klipper before printing.": "Yazıcı hız sınırlarını geri yükleyen komutu reddetti. Baskıdan önce Klipper'ı yeniden başlatın."
   "The printer rejected the filament configuration. The print was not started.": "Yazıcı filament yapılandırmasını reddetti. Baskı başlatılmadı."
+  The printer replied without CFS status. Check that Klipper is running.: 'Yazıcı CFS durumu olmadan yanıt verdi. Klipper''ın çalıştığını kontrol edin.'
   "The printer reported an error.": "Yazıcı bir hata bildirdi."
   "The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.": "Yazıcı ölçülen fan hızlarını bildirir. HelixScreen bunları Fanlar ekranında gösterir."
   "The printer reports no lane record, so only clearing the extruder can unload it.": "Yazıcıda kanal kaydı yok; bu nedenle filament yalnızca ekstrüder temizlenerek boşaltılabilir."
@@ -7442,6 +7454,7 @@ translations:
   "The print ended before the first strip. Nothing was changed.": "Baskı ilk şeritten önce sona erdi. Hiçbir ayar değiştirilmedi."
   "The print is canceled and you judge the strips printed so far.": "Baskı iptal edilir ve o ana kadar basılan şeritleri değerlendirirsiniz."
   "The printer has not confirmed the change. Use the emergency stop if the nozzle is too low.": "Yazıcı değişikliği doğrulamadı. Nozul çok alçaktaysa acil durdurmayı kullanın."
+  The printer has not read the CFS yet. Try again in a few seconds.: 'Yazıcı CFS''yi henüz okumadı. Birkaç saniye sonra tekrar deneyin.'
   "The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.": "Yazıcı henüz Z ofsetini bildirmediği için rehber başlangıç yüksekliğini belirleyemiyor. Bağlantı kurulduktan sonra tekrar deneyin."
   "The rest of the strips print at the start height.": "Kalan şeritler başlangıç yüksekliğinde basılır."
   "The plugin that drives this dryer stopped. A cycle already running continues on the dryer.": "Kurutucuyu yöneten eklenti durdu. Başlatılmış kurutma döngüsü cihazda devam eder."

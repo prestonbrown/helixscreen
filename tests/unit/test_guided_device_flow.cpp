@@ -16,6 +16,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/device_action_controls.h"
+#include "../test_helpers/notice_capture.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "ams_backend_mock.h"
 #include "ams_cfs_calibration.h"
@@ -101,6 +102,17 @@ class CountingMock : public AmsBackendMock, public ICfsCalibration {
     }
     bool last_chute_saved_position(double&, double&) const override {
         return false;
+    }
+    /// "answered" reports its end when the test calls held_done, as a printer
+    /// answering later does.
+    DeviceActionDone held_done;
+    AmsError run_device_action(const std::string& id, const std::any& value,
+                               DeviceActionDone done) override {
+        if (id == "answered") {
+            held_done = std::move(done);
+            return AmsErrorHelper::success();
+        }
+        return AmsBackendMock::run_device_action(id, value, std::move(done));
     }
 };
 
@@ -214,6 +226,33 @@ TEST_CASE_METHOD(GuidedFlowFixture,
     click(lv_obj_find_by_name(get_ams_device_section_detail_overlay().get_root(), "plain_action"));
     CHECK(starts == 1);
     CHECK(last_executed() == "plain_action");
+}
+
+TEST_CASE_METHOD(GuidedFlowFixture, "a button the printer answers later shows the answer",
+                 "[ams][guided-flow][comm_test]") {
+    helix::test::ScopedNoticeCapture notices;
+    lv_obj_t* btn = open_section_and_find({button("answered", "")}, "answered");
+    click(btn);
+    REQUIRE(backend->held_done);
+    // Nothing is claimed before the printer answers.
+    CHECK(notices.all().empty());
+
+    SECTION("a result with a headline shows it, detail included") {
+        backend->held_done(AmsError(AmsResult::SUCCESS, "", "Test passed", "Every unit answered."));
+        settle();
+        REQUIRE(notices.count("Test passed") == 1);
+        CHECK(notices.all().back().detail == "Every unit answered.");
+    }
+    SECTION("a failure shows as an error") {
+        backend->held_done(AmsError(AmsResult::NOT_CONNECTED, "", "Test failed", "Unit 2 silent."));
+        settle();
+        CHECK(notices.count_errors_ending_with("Test failed") == 1);
+    }
+    SECTION("a plain success says it started") {
+        backend->held_done(AmsErrorHelper::success());
+        settle();
+        CHECK(notices.count("answered started") == 1);
+    }
 }
 
 TEST_CASE_METHOD(GuidedFlowFixture, "an unregistered guided flow never executes its action",

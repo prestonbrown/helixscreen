@@ -59,9 +59,9 @@ Tap the gear in the Filament System panel's header to open the Multi-Filament Sy
 
 | Action | What It Does |
 |--------|--------------|
-| **Refresh RFID** | Re-read the spool tags and remaining length in every unit, which is useful after swapping spools while the printer was off |
+| **Refresh RFID** | Re-read the spool tags and remaining length in every unit, which is useful after swapping spools while the printer was off. Stock firmware only: the community K2 Plus firmware reads tags when a spool goes in and has no re-read command |
 | **Clean Nozzle** | Wipe the nozzle on the CFS's silicone cleaning strip |
-| **Communication Test** | Test the link between the printer and the CFS units |
+| **Communication Test** | Ask the printer whether each CFS unit is answering, and show the result: passed, failed with the units that are not answering, or no answer. Community K2 Plus firmware only: stock firmware reports no per-unit link state to judge by |
 
 On a K1 with the CFS upgrade, a **Calibration** section adds **Calibrate Cutter** and **Calibrate Purge Chute**.
 

@@ -1201,6 +1201,7 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
         }
         fork_select_slot_ = false;
         fork_print_map_ = false;
+        fork_box_links_ = false;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             drop_box_operation_locked();
@@ -1267,6 +1268,7 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
                          select_slot ? "present" : "absent", fork_api_revision(state),
                          select_slot ? "BOX_SELECT_SLOT" : "T<n>");
         }
+        fork_box_links_ = fork_api_revision(state) >= 2;
         const bool print_map = fork_has_print_map(state);
         if (fork_print_map_.exchange(print_map) != print_map) {
             spdlog::info("[AMS CFS] Fork BOX_PRINT_MAP {} (API revision {}): tool remap {}",
@@ -5084,8 +5086,13 @@ std::vector<helix::printer::DeviceSection> AmsBackendCfs::get_device_sections() 
     // a taxonomy with one or two members each. The device-operations overlay
     // renders only actions whose section matches one declared here.
     using helix::printer::device_section;
+    // Described by what the section holds on this firmware: Refresh RFID and
+    // the link test are each offered only where the firmware supports them.
     std::vector<helix::printer::DeviceSection> sections = {
-        device_section("maintenance", 0, TR_NOOP("RFID, nozzle and link care")),
+        device_section("maintenance", 0,
+                       offers_rfid_refresh()    ? TR_NOOP("RFID and nozzle care")
+                       : fork_box_links_.load() ? TR_NOOP("Nozzle and link care")
+                                                : TR_NOOP("Nozzle care")),
     };
     if (macro_variant_ == CfsMacroVariant::K1) {
         sections.push_back(
@@ -5108,20 +5115,20 @@ std::vector<helix::printer::DeviceSection> AmsBackendCfs::get_device_sections() 
 std::vector<helix::printer::DeviceAction> AmsBackendCfs::get_device_actions() const {
     using DA = helix::printer::DeviceAction;
     std::vector<DA> actions;
-    // The Fork reads tags on insert and at startup and has no command to
-    // re-read one.
-    if (macro_variant_ != CfsMacroVariant::Fork) {
+    if (offers_rfid_refresh()) {
         actions.push_back(DA::button("refresh_rfid", "Refresh RFID", "maintenance", "",
                                      "Re-read spool RFID tags and remaining length"));
     }
-    std::vector<DA> common = {
-        DA::button("nozzle_clean", "Clean Nozzle", "maintenance", "",
-                   "Wipe nozzle on silicone cleaning strip")
-            .with_machine_motion(),
-        DA::button("comm_test", "Communication Test", "maintenance", "",
-                   "Test RS-485 link to CFS units"),
-    };
-    actions.insert(actions.end(), common.begin(), common.end());
+    actions.push_back(DA::button("nozzle_clean", "Clean Nozzle", "maintenance", "",
+                                 "Wipe nozzle on silicone cleaning strip")
+                          .with_machine_motion());
+    // A link test needs a reading that says whether each box answered: only the
+    // Fork's boxes[] carries one. Stock firmware's unit state is not known to
+    // drop when a box stops answering, so it could only ever report a pass.
+    if (fork_box_links_.load()) {
+        actions.push_back(DA::button("comm_test", "Communication Test", "maintenance", "",
+                                     "Test RS-485 link to CFS units"));
+    }
     // Every calibration action moves the toolhead (the cutter and chute home it,
     // the K2 belt macro may), and only one calibration may run at a time.
     std::vector<DA> calibration;
@@ -5190,9 +5197,7 @@ AmsError AmsBackendCfs::do_execute_device_action(const std::string& action_id,
     }
 
     if (action_id == "comm_test") {
-        // Query box state as a connectivity test
-        query_box_state();
-        return AmsErrorHelper::success();
+        return do_run_device_action(action_id, value, nullptr);
     }
 
     if (action_id == "calibrate_cutter") {
@@ -5212,6 +5217,102 @@ AmsError AmsBackendCfs::do_execute_device_action(const std::string& action_id,
     }
 
     return AmsErrorHelper::not_supported("Unknown action: " + action_id);
+}
+
+AmsError AmsBackendCfs::comm_test_verdict(const nlohmann::json& box_json) {
+    namespace ju = helix::json_util;
+    const auto not_ready = [] {
+        return AmsError(AmsResult::WRONG_STATE, "CFS status not ready",
+                        lv_tr("Communication test inconclusive"),
+                        lv_tr("The printer has not read the CFS yet. Try again in a few seconds."));
+    };
+    const nlohmann::json* boxes = ju::find_array(box_json, "boxes");
+    // Before the first poll boxes[] is empty and data_ready false; neither
+    // says anything about the link yet.
+    if (boxes == nullptr || !ju::safe_bool(box_json, "data_ready", false) ||
+        !ju::safe_bool(box_json, "driver_ready", false)) {
+        return not_ready();
+    }
+    std::vector<std::string> silent;
+    int listed = 0;
+    for (const auto& entry : *boxes) {
+        const int address = entry.is_object() ? ju::safe_int(entry, "address", 0) : 0;
+        if (address < 1) {
+            continue;
+        }
+        ++listed;
+        if (!ju::safe_bool(entry, "online", false)) {
+            silent.push_back("CFS Unit " + std::to_string(address));
+        }
+    }
+    if (listed == 0) {
+        return AmsError(AmsResult::NOT_CONNECTED, "No CFS enumerated on the RS-485 bus",
+                        lv_tr("Communication test failed"),
+                        lv_tr("No CFS unit answered on the bus. Check the cable and power."));
+    }
+    if (!silent.empty()) {
+        std::string names;
+        for (const auto& name : silent) {
+            names += names.empty() ? name : ", " + name;
+        }
+        return AmsError(
+            AmsResult::NOT_CONNECTED, "Not answering: " + names, lv_tr("Communication test failed"),
+            fmt::format(fmt::runtime(lv_tr("Not answering: {}. Check the cable and power.")),
+                        names));
+    }
+    return AmsError(AmsResult::SUCCESS, "", lv_tr("Communication test passed"),
+                    lv_tr("Every CFS unit on the bus answered."));
+}
+
+AmsError AmsBackendCfs::do_run_device_action(const std::string& action_id, const std::any& value,
+                                             DeviceActionDone on_done) {
+    if (action_id != "comm_test") {
+        return AmsSubscriptionBackend::do_run_device_action(action_id, value, std::move(on_done));
+    }
+    if (!fork_box_links_.load()) {
+        return AmsErrorHelper::not_supported("Communication test");
+    }
+    if (!client_) {
+        return AmsErrorHelper::not_connected();
+    }
+    // A fresh read rather than the merged state: the answer must come from the
+    // printer now, and no answer at all is a result of its own.
+    const nlohmann::json params =
+        helix::json_util::objects_params(helix::json_util::null_object({"box"}));
+    auto done = std::make_shared<DeviceActionDone>(std::move(on_done));
+    auto token = lifetime_.token();
+    client_->send_jsonrpc(
+        "printer.objects.query", params,
+        [token, done](const nlohmann::json& response) {
+            const nlohmann::json* box =
+                helix::json_util::find_path(response, "result", "status", "box");
+            AmsError verdict = box != nullptr ? comm_test_verdict(*box)
+                                              : AmsError(AmsResult::TIMEOUT, "Reply without box",
+                                                         lv_tr("No answer from the CFS"),
+                                                         lv_tr("The printer replied without CFS "
+                                                               "status. Check that Klipper is "
+                                                               "running."));
+            token.defer("AmsBackendCfs::comm_test", [done, verdict = std::move(verdict)]() {
+                spdlog::info("[AMS CFS] Communication test: {} {}", verdict.user_msg,
+                             verdict.technical_msg);
+                if (*done) {
+                    (*done)(verdict);
+                }
+            });
+        },
+        [token, done](const MoonrakerError& err) {
+            AmsError verdict(AmsResult::TIMEOUT, "Communication test query failed: " + err.message,
+                             lv_tr("No answer from the CFS"),
+                             lv_tr("The printer did not reply. Check that Klipper is running."));
+            token.defer("AmsBackendCfs::comm_test_failed", [done, verdict = std::move(verdict)]() {
+                spdlog::warn("[AMS CFS] {}", verdict.technical_msg);
+                if (*done) {
+                    (*done)(verdict);
+                }
+            });
+        },
+        kCommTestTimeoutMs, /*silent=*/true);
+    return AmsErrorHelper::success();
 }
 
 // Cutter / purge-chute calibration and K2 belt tensioning

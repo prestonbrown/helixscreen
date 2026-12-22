@@ -1270,6 +1270,9 @@ translations:
   Command not allowed: 'Команда запрещена'
   Common spools to start from: Популярные катушки для начала
   Communication Test: 'Проверка связи'
+  Communication test failed: 'Проверка связи не пройдена'
+  Communication test inconclusive: 'Проверка связи не дала результата'
+  Communication test passed: 'Проверка связи пройдена'
   Compact: Компактный
   Compare: 'Сравнить'
   Compare belt paths with a resonance sweep: "Сравнение путей ремней резонансным свипом"
@@ -1947,6 +1950,7 @@ translations:
   Ethernet: Ethernet
   Ethernet IPv4: 'IPv4 Ethernet'
   Events appear here after sessions and prints: События появятся здесь после сессий и печатей
+  Every CFS unit on the bus answered.: 'Все блоки CFS на шине ответили.'
   Every browser needs a new code to control this screen: 'Каждому браузеру понадобится новый код для управления этим экраном'
   Every browser that can control this screen will need the new pairing code.: 'Каждому браузеру, который может управлять этим экраном, понадобится новый код сопряжения.'
   Every extruder's temperature at once: Температура всех экструдеров
@@ -3580,6 +3584,7 @@ translations:
   No API connection: Нет соединения с API
   No Bluetooth printer selected — pick one in settings: Bluetooth-принтер не выбран — выберите его в настройках
   No Bluetooth printers found: Bluetooth-принтеры не найдены
+  No CFS unit answered on the bus. Check the cable and power.: 'Ни один блок CFS не ответил на шине. Проверьте кабель и питание.'
   No Camera: Нет камеры
   No Endless Spool package is installed: Плагин бесконечной катушки не установлен
   No Filament Detected: Филамент не обнаружен
@@ -3601,6 +3606,7 @@ translations:
   No accelerometer: Нет акселерометра
   No actions right now: 'Сейчас нет действий'
   No active Spoolman spool.: Нет активной катушки Spoolman.
+  No answer from the CFS: 'Нет ответа от CFS'
   No answer from the printer; it may still be calibrating: Принтер не отвечает; возможно, калибровка ещё идёт
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "Нет ответа: проверьте IP-адрес и что это устройство в Wi-Fi принтера, а не в мобильной сети."
   "No answer: check the IP address and that this device is on the printer's network.": "Нет ответа: проверьте IP-адрес и что это устройство в сети принтера."
@@ -3736,6 +3742,7 @@ translations:
   "Not a tool: tool changes and per-tool filament won't include this extruder": 'Не инструмент: смены инструмента и филамент по инструментам не будут учитывать этот экструдер'
   Not added: Не добавлено
   'Not all of it was saved: {}': 'Сохранено не всё: {}'
+  'Not answering: {}. Check the cable and power.': 'Не отвечает: {}. Проверьте кабель и питание.'
   Not available here. Update from a terminal.: Здесь недоступно. Обновите через терминал.
   Not available now: Сейчас недоступно
   Not calibrated: Не откалиброван
@@ -3827,6 +3834,8 @@ translations:
   Nozzle Temperature: Температура сопла
   Nozzle Temperatures: 'Температуры сопел'
   Nozzle Temps: Темп. сопел
+  Nozzle and link care: 'Уход за соплом и связью'
+  Nozzle care: 'Уход за соплом'
   Nozzle changed: "Сопло изменено"
   Nozzle clean complete: Очистка сопла завершена
   Nozzle clog detected: Обнаружено засорение сопла
@@ -4469,6 +4478,7 @@ translations:
   RAM: RAM
   RFCOMM connect failed: Не удалось подключиться по RFCOMM
   'RFCOMM connect failed: ': 'Не удалось подключиться по RFCOMM: '
+  RFID and nozzle care: 'RFID и уход за соплом'
   RFID reader malfunction (left): Неисправность RFID-считывателя (левый)
   RFID reader malfunction (right): Неисправность RFID-считывателя (правый)
   RFID, Auto-Refill, nozzle and link care: RFID, автопополнение, уход за соплом и связью
@@ -5963,6 +5973,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "Принтер не подтвердил изменение, поэтому оно могло сохраниться. Проверьте настройку перед повторным сохранением."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'Принтер не подтвердил начало печати ({}). Печать ещё может начаться: проверьте принтер, прежде чем запускать её снова.'
   The printer did not finish the calibration.: "Принтер не завершил калибровку."
+  The printer did not reply. Check that Klipper is running.: 'Принтер не ответил. Проверьте, что Klipper запущен.'
   The printer did not report its toolhead limits.: 'Принтер не сообщил пределы печатающей головки.'
   The printer did not reset the filter: 'Принтер не сбросил счётчик фильтра'
   The printer did not say whether it is printing. Try again.: 'Принтер не сообщил, идёт ли печать. Повторите попытку.'
@@ -5973,6 +5984,7 @@ translations:
   The printer halted this print and cannot resume it. Restart from the beginning?: Принтер остановил эту печать и не может её возобновить. Начать с начала?
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: 'Принтер ещё не ответил на отмену. Он остановится, как только завершит стартовую последовательность.'
   The printer has not confirmed the change. Use the emergency stop if the nozzle is too low.: Принтер не подтвердил изменение. Используйте аварийную остановку, если сопло слишком низко.
+  The printer has not read the CFS yet. Try again in a few seconds.: 'Принтер ещё не прочитал CFS. Повторите через несколько секунд.'
   The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.: Принтер ещё не сообщил своё Смещение Z, поэтому помощник не знает, с чего начать. Попробуйте снова после подключения.
   The printer has not reported its axis limits yet.: 'Принтер ещё не сообщил пределы осей.'
   The printer has not reported its maximum velocity yet.: 'Принтер ещё не сообщил максимальную скорость.'
@@ -6027,6 +6039,7 @@ translations:
   'The printer refused that port: check the port (Moonraker is usually 7125).': "Принтер отклонил этот порт: проверьте порт (Moonraker обычно использует 7125)."
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: 'Принтер отклонил команду, возвращающую его ограничения скорости. Перезапустите Klipper перед печатью.'
   The printer rejected the filament configuration. The print was not started.: Принтер отклонил конфигурацию филамента. Печать не была запущена.
+  The printer replied without CFS status. Check that Klipper is running.: 'Принтер ответил без состояния CFS. Проверьте, что Klipper запущен.'
   The printer reported an error.: "Принтер сообщил об ошибке."
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: 'Принтер сообщает измеренные скорости вентиляторов. HelixScreen показывает их на экране «Вентиляторы».'
   The printer reports no lane record, so only clearing the extruder can unload it.: 'Принтер не сообщает запись канала, поэтому выгрузить можно только очисткой экструдера.'
