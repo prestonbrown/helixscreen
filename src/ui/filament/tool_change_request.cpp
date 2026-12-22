@@ -38,6 +38,12 @@ AmsError spools_on_bed_refusal() {
                     lv_tr(spool_latch_message()), "");
 }
 
+AmsError firmware_busy_refusal(const char* activity) {
+    return AmsError(AmsResult::WRONG_STATE,
+                    fmt::format("Tool change blocked: firmware busy ({})", activity),
+                    lv_tr(activity), lv_tr("Wait for the current operation to complete"));
+}
+
 AmsError needs_attention_refusal() {
     return AmsError(AmsResult::WRONG_STATE, "Tool change blocked: filament system paused",
                     lv_tr("The filament system needs attention"),
@@ -60,6 +66,9 @@ ToolChangeDecision decide_tool_change(const ToolChangeInputs& in) {
     AmsError refusal = tool_change_print_refusal(in.lifecycle, in.filament_ops_self_home);
     if (!refusal.success()) {
         return {ToolChangeVerdict::RefusePrint, std::move(refusal)};
+    }
+    if (in.firmware_activity) {
+        return {ToolChangeVerdict::RefuseFirmwareBusy, firmware_busy_refusal(in.firmware_activity)};
     }
     if (in.backend_action == AmsAction::PAUSED) {
         return {ToolChangeVerdict::RefuseNeedsAttention, needs_attention_refusal()};
@@ -84,6 +93,7 @@ ToolChangeInputs tool_change_inputs(const PrinterState& printer_state, int tool_
     ToolChangeInputs in;
     in.lifecycle = printer_state.print_state().get_print_lifecycle();
     in.spools_on_bed = printer_state.print_state().spool_latch_active();
+    in.firmware_activity = printer_state.print_state().motion_holding_firmware_activity();
     if (AmsBackend* backend = AmsState::instance().get_backend()) {
         in.filament_ops_self_home = backend->filament_ops_self_home();
         in.backend_action = backend->get_system_info().action;
@@ -121,6 +131,7 @@ void report_withheld(const ToolChangeDecision& decision, int tool_index) {
         spdlog::info("[ToolChange] T{} ignored: filament system busy", tool_index);
         notify_ams_warning(decision.refusal);
         break;
+    case ToolChangeVerdict::RefuseFirmwareBusy:
     case ToolChangeVerdict::RefuseNeedsAttention:
     case ToolChangeVerdict::RefuseSpoolsOnBed:
     case ToolChangeVerdict::RefusePrint:
@@ -226,6 +237,7 @@ ToolChangeVerdict offer_tool_change(const PrinterState& printer_state, int tool_
     switch (decision.verdict) {
     case ToolChangeVerdict::AlreadyActive:
     case ToolChangeVerdict::Busy:
+    case ToolChangeVerdict::RefuseFirmwareBusy:
     case ToolChangeVerdict::RefuseNeedsAttention:
     case ToolChangeVerdict::RefuseSpoolsOnBed:
     case ToolChangeVerdict::RefusePrint:

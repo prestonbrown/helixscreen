@@ -31,6 +31,7 @@ enum class ToolChangeVerdict : uint8_t {
     AlreadyActive,        ///< The tool is the mounted one: nothing to change
     RefuseSpoolsOnBed,    ///< Spools lie on the bed: the head must not move
     RefusePrint,          ///< A print owns the toolhead (print_blocks_filament_op)
+    RefuseFirmwareBusy,   ///< The firmware is moving the machine itself (a calibration, an update)
     RefuseNeedsAttention, ///< The filament system is paused waiting on the user
     Busy,                 ///< The filament system is mid-operation: the tap is ignored
     ConfirmPaused,        ///< Paused job: always confirmed, the head moves into the part
@@ -43,6 +44,8 @@ struct ToolChangeInputs {
     PrintState lifecycle = PrintState::Idle;
     bool filament_ops_self_home = false; ///< AmsBackend::filament_ops_self_home(); false with none
     bool spools_on_bed = false;          ///< PrintStateTracker::spool_latch_active()
+    /// PrinterPrintState::motion_holding_firmware_activity(): untranslated, nullptr when none.
+    const char* firmware_activity = nullptr;
     AmsAction backend_action = AmsAction::IDLE; ///< AmsSystemInfo::action; IDLE with none
     bool already_active = false;                ///< The requested tool is the mounted one
     bool confirm_enabled = true;                ///< SafetySettingsManager tool-change confirmation
@@ -70,6 +73,9 @@ struct ToolChangeDecision {
 
 /// The refusal every move gets while spools lie on the bed.
 [[nodiscard]] AmsError spools_on_bed_refusal();
+
+/// The refusal a tool change gets while the firmware runs @p activity (untranslated).
+[[nodiscard]] AmsError firmware_busy_refusal(const char* activity);
 
 /// What a tool change ignored while the filament system is mid-operation shows.
 [[nodiscard]] AmsError busy_refusal();

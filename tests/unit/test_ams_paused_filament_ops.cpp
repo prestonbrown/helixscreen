@@ -441,7 +441,8 @@ TEST_CASE_METHOD(PausedGateFixture,
     }
 
     SECTION("load and unload are refused and send nothing") {
-        for (const AmsError& err : {backend->load_filament(1), backend->unload_filament(1)}) {
+        for (const AmsError& err : {backend->load_filament(1), backend->load_filament_measured(1),
+                                    backend->unload_filament(1)}) {
             REQUIRE_FALSE(err.success());
             CHECK(err.user_msg == "Can't move filament while the print is paused");
         }

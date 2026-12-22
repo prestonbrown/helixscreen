@@ -2349,10 +2349,10 @@ void FilamentPanel::update_filament_op_buttons() {
 
     // Whether a print blocks the op is print_blocks_filament_op(), the mirror of
     // AmsSubscriptionBackend::refuse_if_printing(). PRINTING always blocks;
-    // PAUSED blocks only on a backend whose filament macro homes itself (AD5X
-    // IFS). Reading the raw print_active subject here would grey the buttons
-    // through every runout pause on every other backend — i.e. exactly when the
-    // user needs them.
+    // PAUSED blocks only on a backend whose filament macro homes itself or mounts
+    // a head (paused_refuses_filament_ops()). Reading the raw print_active subject here would grey
+    // the buttons through every runout pause on every other backend — i.e. exactly when the user
+    // needs them.
     const auto lifecycle = printer_state_.print_state().get_print_lifecycle();
     const bool print_blocks_op =
         helix::ui::print_blocks_filament_op(lifecycle, backend->paused_refuses_filament_ops());

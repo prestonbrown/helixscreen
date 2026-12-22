@@ -119,6 +119,17 @@ TEST_CASE("decide_tool_change: Paused on a self-homing backend refuses",
     CHECK(d.refusal.user_msg == "Can't move filament while the print is paused");
 }
 
+TEST_CASE("decide_tool_change: a firmware routine moving the machine refuses, naming itself",
+          "[tool_change][decision]") {
+    auto in = idle_inputs();
+    in.firmware_activity = "Calibrating input shaper";
+    in.confirm_enabled = false;
+    const auto d = decide_tool_change(in);
+    CHECK(d.verdict == ToolChangeVerdict::RefuseFirmwareBusy);
+    CHECK_FALSE(d.dispatches());
+    CHECK(d.refusal.user_msg == lv_tr("Calibrating input shaper"));
+}
+
 TEST_CASE("decide_tool_change: a busy filament system ignores the request",
           "[tool_change][decision]") {
     for (AmsAction a : {AmsAction::LOADING, AmsAction::UNLOADING, AmsAction::SELECTING,
@@ -209,6 +220,21 @@ TEST_CASE_METHOD(OfferFixture, "offer_tool_change: setting off changes tool at o
     CHECK(successes == 1);
     CHECK(declines == 0);
     CHECK(ModalStack::instance().stack_empty());
+}
+
+TEST_CASE_METHOD(OfferFixture,
+                 "offer_tool_change: only a firmware routine that moves the machine refuses",
+                 "[tool_change][offer]") {
+    set_confirm(false);
+    state().print_state().set_firmware_activity("Calibrating input shaper", true);
+    CHECK(offer(1) == ToolChangeVerdict::RefuseFirmwareBusy);
+    CHECK(rig.backend->change_tool_calls == 0);
+    CHECK(declines == 1);
+
+    state().print_state().set_firmware_activity("Adjusting bed screws", false);
+    CHECK(offer(1) == ToolChangeVerdict::Immediate);
+    CHECK(rig.backend->change_tool_calls == 1);
+    state().print_state().set_firmware_activity(nullptr, false);
 }
 
 TEST_CASE_METHOD(OfferFixture, "offer_tool_change: setting on asks, naming the tool",
