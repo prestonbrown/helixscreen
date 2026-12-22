@@ -38,6 +38,8 @@ void AmsBackendCfs::set_discovery(const helix::PrinterDiscovery& discovery) {
         return name.rfind(kK2BeltMotorPrefix, 0) == 0;
     });
     has_k2_cutter_calibration_ = helix::calibration::k2_cutter_calibration_available(discovery);
+    has_extended_zone_transform_ =
+        std::find(objects.begin(), objects.end(), "extended_zone_transform") != objects.end();
     spdlog::debug("[AMS CFS] Motorized belt tensioners: {}, K2 cutter calibration: {}",
                   has_belt_motors_, has_k2_cutter_calibration_);
 }

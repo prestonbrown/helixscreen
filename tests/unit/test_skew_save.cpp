@@ -5,8 +5,10 @@
 
 #include "../test_helpers/happy_hare_test_access.h"
 #include "ams_backend_afc.h"
+#include "ams_backend_cfs.h"
 #include "ams_backend_happy_hare.h"
 #include "klipper_config_editor.h"
+#include "printer_discovery.h"
 #include "skew_save.h"
 
 #include <map>
@@ -480,4 +482,83 @@ TEST_CASE("a config line is inserted into a macro without touching another byte"
           "[gcode_macro A]\ngcode:\n    G28\n# note: x\n    G1 Z1\n    M84\n\n[b]\n");
     CHECK_FALSE(KlipperConfigEditor::insert_value_line(macro, "gcode_macro A", "gcode", 6, "M84"));
     CHECK_FALSE(KlipperConfigEditor::insert_value_line(macro, "gcode_macro A", "gcode", 1, "M84"));
+}
+
+TEST_CASE("skew is turned off by name for a filament system that restores by name",
+          "[calibration][skew_save]") {
+    PrinterConfig config = single(kPlainMacros);
+    config.files["printer.cfg"] += "[gcode_macro _AFC_GLOBAL_VARS]\ngcode:\n"
+                                   "variable_disable_skew_correction: False\n";
+    const SkewSupport afc{SkewSupport::Kind::TurnsOff, "gcode_macro _afc_global_vars",
+                          "variable_disable_skew_correction"};
+    const std::string off_line =
+        "  SKEW_PROFILE LOAD=helixscreen_off  # HelixScreen skew correction\n";
+
+    const Plan with_afc = planned(config, 0.0012, {afc});
+    const Files afc_files = applied(config, with_afc);
+    const std::string& text = afc_files.at("printer.cfg");
+    CHECK(text.find("[skew_correction helixscreen_off]\nxy_skew: 0.000000\n"
+                    "xz_skew: 0.000000\nyz_skew: 0.000000\n") != std::string::npos);
+    CHECK(text.find("gcode:\n" + off_line + "  G1 Z50\n") != std::string::npos);
+    CHECK(text.find("gcode:\n" + off_line + "  M104 S0\n") != std::string::npos);
+    CHECK(text.find("SET_SKEW") == std::string::npos);
+    CHECK(removed(afc_files) == config.files);
+    CHECK_FALSE(planned(config_of(afc_files), 0.0012, {afc}).needs_restart());
+
+    // Saved first without it, then with it: the line is swapped, never doubled.
+    const Files plain = applied(config, planned(config));
+    const Plan swap = planned(config_of(plain), 0.0012, {afc});
+    const Files swapped = applied(config_of(plain), swap);
+    REQUIRE(swap.macros.size() == 2);
+    CHECK(swap.macros[0].line ==
+          "SKEW_PROFILE LOAD=helixscreen_off  # HelixScreen skew correction");
+    CHECK(swap.macros[0].replaces == "SET_SKEW CLEAR=1  # HelixScreen skew correction");
+    CHECK(swap.macros[0].macro == "END_PRINT");
+    CHECK(swapped.at("printer.cfg").find("SET_SKEW") == std::string::npos);
+    CHECK(removed(swapped) == config.files);
+
+    // And back, once it is gone.
+    const Files back = applied(config_of(afc_files), planned(config_of(afc_files)));
+    CHECK(back.at("printer.cfg").find("LOAD=helixscreen_off  #") == std::string::npos);
+    CHECK(back.at("printer.cfg").find("gcode:\n" + kClear + "  G1 Z50\n") != std::string::npos);
+    CHECK(removed(back) == config.files);
+}
+
+TEST_CASE("a hand-written clear does not stand in for the off profile",
+          "[calibration][skew_save]") {
+    PrinterConfig config = single(replaced(kPlainMacros, "  G1 Z50\n", "  SET_SKEW CLEAR=1\n"));
+    config.files["printer.cfg"] += "[gcode_macro _AFC_GLOBAL_VARS]\ngcode:\n"
+                                   "variable_disable_skew_correction: True\n";
+    const SkewSupport afc{SkewSupport::Kind::TurnsOff, "gcode_macro _afc_global_vars",
+                          "variable_disable_skew_correction"};
+    CHECK(planned(config, 0.0012, {afc}).macros.size() == 3);
+    CHECK(planned(config).macros.size() == 2);
+}
+
+TEST_CASE("CFS corrects its own moves only with the zone transform and a new enough box",
+          "[calibration][skew_save][ams]") {
+    using Kind = SkewSupport::Kind;
+    struct Cfs : helix::printer::AmsBackendCfs {
+        Cfs() : AmsBackendCfs(nullptr, nullptr) {}
+        using AmsBackendCfs::handle_status_update;
+    };
+    const auto kind = [](bool zone, int revision) {
+        Cfs cfs;
+        nlohmann::json objects = nlohmann::json::array({"box"});
+        if (zone)
+            objects.push_back("extended_zone_transform");
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(objects);
+        cfs.set_discovery(hw);
+        const nlohmann::json box = {
+            {"api_version", 1}, {"api_revision", revision}, {"slots", nlohmann::json::array()}};
+        cfs.handle_status_update({{"params", nlohmann::json::array({{{"box", box}}, 0})}});
+        auto* support = cfs.as<helix::ISkewSupport>();
+        REQUIRE(support);
+        return support->skew_support().kind;
+    };
+    CHECK(kind(true, 6) == Kind::CorrectsOwnMoves);
+    CHECK(kind(true, 7) == Kind::CorrectsOwnMoves);
+    CHECK(kind(true, 5) == Kind::Unknown);
+    CHECK(kind(false, 6) == Kind::Unknown);
 }
