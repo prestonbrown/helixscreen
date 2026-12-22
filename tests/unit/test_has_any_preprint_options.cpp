@@ -23,6 +23,7 @@
 #include "ui_print_light_timelapse.h"
 
 #include "../test_helpers/printer_state_test_access.h"
+#include "../test_helpers/scoped_macros_read.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
@@ -166,13 +167,19 @@ TEST_CASE("has_any_preprint_options: framework option count drives card alone",
     PrinterState& state = fresh_state();
 
     // Plugin off, no hardware caps, no timelapse. K2 Plus contributes
-    // framework options (bed_mesh + ai_detect) via printer-type DB lookup —
-    // the aggregate must see those even though plugin is off.
+    // framework options (bed_mesh + ai_detect) via printer-type DB lookup, each
+    // needing its macro. The printer type is known before the macros are.
     state.set_helix_plugin_installed(false);
     state.set_hardware(hardware_with(false, false, false, false, false));
     REQUIRE(read_aggregate(state) == 0);
 
     state.set_printer_type_sync("Creality K2 Plus");
+    REQUIRE(read_aggregate(state) == 0);
+
+    const nlohmann::json k2_config = {
+        {"gcode_macro BED_MESH_CALIBRATE_START_PRINT", {{"gcode", "G28"}}}};
+    const helix::test::ScopedMacrosRead k2_macros(k2_config);
+    state.set_hardware(hardware_with(false, false, false, false, false));
     REQUIRE(read_aggregate(state) == 1);
 }
 
