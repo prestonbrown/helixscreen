@@ -23,6 +23,7 @@ setup() {
 #!/bin/sh
 printf '%s\n' "$*" >> "$OLDCC_LOG"
 for a in "$@"; do
+    case "$a" in -Werror=c++20-*|-Wno-error=c++20-*) echo "error: no option '$a'" >&2; exit 1 ;; esac
     case "$a" in *.cpp) grep -q 'from_chars<float>' "$a" && { echo "$a: error: no from_chars<float>" >&2; exit 1; } ;; esac
 done
 exit 0
@@ -38,7 +39,8 @@ ccj() {
 import json, sys
 root, files = sys.argv[1], sys.argv[2:]
 print(json.dumps([{"directory": root, "file": f"{root}/{f}",
-                   "arguments": ["ccache", "/usr/bin/clang++", "-std=c++20", "-c", "-o",
+                   "arguments": ["ccache", "/usr/bin/clang++", "-std=c++20",
+                                 "-Werror=c++20-extensions", "-Wno-error=c++20-designator", "-c", "-o",
                                  f"build/{f}.o", f]} for f in files]))
 EOF
 }

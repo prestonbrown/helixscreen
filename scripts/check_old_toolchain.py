@@ -42,7 +42,8 @@ COMPILER_NAMES = {"clang++", "clang", "g++", "gcc", "cc", "c++"}
 
 
 def rewrite_argv(argv: list[str], compiler: str) -> list[str] | None:
-    """Swap the recorded compiler for `compiler`, drop -o, add -fsyntax-only.
+    """Swap the recorded compiler for `compiler`, drop -o and the per-warning
+    error settings, add -fsyntax-only.
 
     Returns None if no recognizable compiler token is found (a malformed or
     unexpected entry) rather than guessing.
@@ -58,6 +59,10 @@ def rewrite_argv(argv: list[str], compiler: str) -> list[str] | None:
             skip_next = True
             continue
         if not replaced and arg == "ccache":
+            continue
+        # Which warnings are errors is the recorded compiler's own setting, and an
+        # older one refuses to run on a warning name it does not know.
+        if arg.startswith(("-Werror=", "-Wno-error=")):
             continue
         if not replaced and os.path.basename(arg) in COMPILER_NAMES:
             out.append(compiler)
