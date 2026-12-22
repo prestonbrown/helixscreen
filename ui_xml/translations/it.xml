@@ -511,6 +511,7 @@
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." it="Applicato a {} come linear_advance, la pendenza ad alta velocità del modello non lineare. Klipper lo dimentica al riavvio: inserisci {} come linear_advance nella sezione dell&apos;estrusore della configurazione."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." it="Applicato a {}. Klipper lo dimentica al riavvio: inserisci {} come Pressure Advance nel profilo filamento dello slicer, oppure salvalo sulla bobina."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." it="Applicato a {}. Klipper dimentica il valore al riavvio: salva {} nella configurazione, inseriscilo come Pressure advance nel profilo filamento del tuo slicer o salvalo sulla bobina."/>
+  <translation tag="Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer&apos;s filament profile." it="Applicato a {}. Klipper dimentica il valore al riavvio: salva {} nella configurazione o inseriscilo come Pressure advance nel profilo filamento del tuo slicer."/>
   <translation tag="Applied: the next print uses it. Save it to keep it after a restart." it="Applicato: la prossima stampa lo usa. Salvalo per mantenerlo dopo un riavvio."/>
   <translation tag="Applies after the next Klipper restart" it="Si applica dopo il prossimo riavvio di Klipper"/>
   <translation tag="Applies to" it="Si applica a"/>
@@ -5978,6 +5979,7 @@
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." it="La scheda della bobina è stata salvata, ma non la corsia: {}."/>
   <translation tag="The step didn&apos;t finish" it="Il passaggio non è stato completato"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." it="La subnet mask non è valida. Usa una forma come 255.255.255.0 o 24."/>
+  <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." it="Il lettore di tag imposta Pressure Advance su questa stampante, quindi un valore salvato sulla bobina non verrebbe usato."/>
   <translation tag="The temperature was changed elsewhere." it="La temperatura è stata modificata altrove."/>
   <translation tag="The tensioners pull each belt to its target" it="I tenditori portano ogni cinghia alla tensione obiettivo"/>
   <translation tag="The test tower is not in the printer&apos;s config yet." it="La torre di test non è ancora nella configurazione della stampante."/>

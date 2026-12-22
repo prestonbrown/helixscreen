@@ -1069,6 +1069,9 @@ TEST_CASE_METHOD(
     set_int("pa_nl_stage", PaNonlinearOverlay::READY);
     CHECK(hidden(root, "pa_nl_btn_stop"));
     CHECK_FALSE(hidden(root, "pa_nl_btn_discard"));
+    // The result's Discard is this one too: its footer has no other.
+    set_int("pa_nl_stage", PaNonlinearOverlay::RESULT);
+    CHECK_FALSE(hidden(root, "pa_nl_btn_discard"));
 
     // One height for a one-sided pass, two for left against front.
     set_int("pa_nl_stage", PaNonlinearOverlay::JUDGE);
@@ -1117,6 +1120,14 @@ TEST_CASE_METHOD(NonlinearFixture,
     set_int("pa_tune_can_save_config", 1);
     CHECK_FALSE(disabled(root, "pa_btn_save_config"));
 
+    // Discard is the header's, on the result as while picking a band.
+    for (int stage : {helix::ui::PaTuningOverlay::SETUP, helix::ui::PaTuningOverlay::PICK,
+                      helix::ui::PaTuningOverlay::RESULT}) {
+        CAPTURE(stage);
+        set_int("pa_tune_stage", stage);
+        CHECK(hidden(root, "pa_btn_discard") == (stage == helix::ui::PaTuningOverlay::SETUP));
+    }
+
     // The band row shows only when a band was picked; a held value has none.
     set_int("pa_tune_band_picked", 0);
     CHECK(hidden(root, "pa_result_band"));
@@ -1128,6 +1139,29 @@ TEST_CASE_METHOD(NonlinearFixture,
     CHECK(hidden(root, "pa_btn_save_spool"));
     set_int("pa_tune_can_save_spool", 1);
     CHECK_FALSE(hidden(root, "pa_btn_save_spool"));
+
+    // A tag reader that sets PA never reads the lane's or the filament's K, so the save gives
+    // way to a line that says so.
+    CHECK(hidden(root, "pa_owner_note"));
+    set_int("spool_tags_owns_pa", 1);
+    CHECK(hidden(root, "pa_btn_save_spool"));
+    // Save to Config reports on the status line, so a report shows at every screen size.
+    const int breakpoint = lv_subject_get_int(lv_xml_get_subject(nullptr, "ui_breakpoint"));
+    for (int size : {0, 1, 3}) {
+        CAPTURE(size);
+        set_int("ui_breakpoint", size);
+        set_int("pa_tune_save_reported", 0);
+        CHECK(hidden(root, "pa_spoolman_text") == (size == 0));
+        CHECK(hidden(root, "pa_owner_note") == (size == 0));
+        CHECK_FALSE(hidden(root, "pa_result_note"));
+        set_int("pa_tune_save_reported", 1);
+        CHECK_FALSE(hidden(root, "pa_spoolman_text"));
+        // The card holds the report or the advice, not both.
+        CHECK(hidden(root, "pa_owner_note"));
+        CHECK(hidden(root, "pa_result_note"));
+    }
+    set_int("ui_breakpoint", breakpoint);
+    set_int("spool_tags_owns_pa", 0);
     lv_obj_delete(root);
     linear.deinit_subjects();
 }

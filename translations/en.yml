@@ -552,6 +552,8 @@ translations:
   : "Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer's filament profile, or save it to the spool."
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   : "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
+  ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
+  : "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Applied: the next print uses it. Save it to keep it after a restart.'
   Applies after the next Klipper restart: Applies after the next Klipper restart
   Applies to: Applies to
@@ -6144,6 +6146,7 @@ translations:
   "The spool's record was saved, but not the lane: {}.": "The spool's record was saved, but not the lane: {}."
   The step didn't finish: The step didn't finish
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.
+  The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.
   The temperature was changed elsewhere.: The temperature was changed elsewhere.
   The tensioners pull each belt to its target: The tensioners pull each belt to its target
   The test tower is not in the printer's config yet.: The test tower is not in the printer's config yet.

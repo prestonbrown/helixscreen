@@ -25,6 +25,8 @@
 #include "printer_network_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "spool_tag_controller.h"
+#include "spool_tag_service.h"
 #include "spoolman_types.h"
 #include "theme_manager.h"
 #include "tool_state.h"
@@ -231,6 +233,38 @@ TEST_CASE_METHOD(TunerFixture, "with beta features off a result saves to the act
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(server.filament_updates.size() == patches + 1);
     CHECK(server.filament_updates.back().data["extra"][kSpoolmanPaExtraKey] == "0.0100");
+}
+
+TEST_CASE_METHOD(TunerFixture, "a result names no save target while a tag reader sets PA",
+                 "[pa_tune][pa_tuner][spool_tags]") {
+    auto& tags = helix::spool_tags::controller();
+    tags.attach([](const std::string&, const nlohmann::json&,
+                   std::function<void(const nlohmann::json&)>,
+                   std::function<void(const std::string&)>) {},
+                nullptr);
+    const bool owned = GENERATE(true, false);
+    CAPTURE(owned);
+    tags.update_from_status({{"lanetag_klipper", {{"contract", "1.0"}, {"pa_override", owned}}}});
+    REQUIRE(tags.owns_pressure_advance() == owned);
+
+    start_session();
+    printing(1);
+    report_k(0.0);
+    printing(22);
+    report_k(0.01);
+    status({{"print_stats", {{"state", "complete"}}}});
+    overlay.select_band_for_test(1);
+    overlay.apply_pick_for_test();
+    helix::ui::UpdateQueue::instance().drain();
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(overlay.stage() == PaTuningOverlay::RESULT);
+    const std::string line =
+        lv_subject_get_string(lv_xml_get_subject(nullptr, "pa_tune_spoolman_text"));
+    CHECK(line.empty() == owned);
+    const std::string note =
+        lv_subject_get_string(lv_xml_get_subject(nullptr, "pa_tune_result_note"));
+    CHECK((note.find("to the spool") == std::string::npos) == owned);
+    tags.detach();
 }
 
 TEST_CASE_METHOD(TunerFixture,
@@ -883,4 +917,36 @@ TEST_CASE_METHOD(SaveWiringFixture, "a Save to Config that fails gives the butto
     overlay.save_to_config_for_test();
     REQUIRE(saved_text_is("The change was not saved. Your config was put back."));
     CHECK(flag("pa_tune_can_save_config") == 1);
+}
+
+TEST_CASE_METHOD(SaveWiringFixture,
+                 "a Save to Config that fails says so while a tag reader sets PA",
+                 "[pa_tune][settings_apply][wiring][spool_tags]") {
+    auto& tags = helix::spool_tags::controller();
+    tags.attach([](const std::string&, const nlohmann::json&,
+                   std::function<void(const nlohmann::json&)>,
+                   std::function<void(const std::string&)>) {},
+                nullptr);
+    tags.update_from_status({{"lanetag_klipper", {{"contract", "1.0"}, {"pa_override", true}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(flag("spool_tags_owns_pa") == 1);
+    REQUIRE(overlay.stage() == PaTuningOverlay::RESULT);
+    lv_obj_t* root =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "pa_tuning_overlay", nullptr));
+    REQUIRE(root != nullptr);
+    lv_obj_t* line = lv_obj_find_by_name(root, "pa_spoolman_text");
+    REQUIRE(line != nullptr);
+
+    mock_api.transfers_mock().set_config_upload_error("printer.cfg",
+                                                      MoonrakerError::unknown("disk full"));
+    overlay.save_to_config_for_test();
+    const bool reported = saved_text_is("The change was not saved. Your config was put back.");
+    const bool line_hidden = lv_obj_has_flag(line, LV_OBJ_FLAG_HIDDEN);
+    const std::string text = lv_label_get_text(line);
+    lv_obj_delete(root);
+    tags.detach();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(reported);
+    CHECK_FALSE(line_hidden);
+    CHECK(text.find("not saved") != std::string::npos);
 }

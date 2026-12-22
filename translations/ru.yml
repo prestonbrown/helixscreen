@@ -547,6 +547,8 @@ translations:
   : 'Применено к {}. Klipper забудет значение после перезапуска: укажите {} как Pressure Advance в профиле филамента в слайсере или сохраните его на катушку.'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   : "Применено к {}. Klipper забывает значение при перезапуске: сохраните {} в конфигурации, введите его как Pressure advance в профиле филамента слайсера или сохраните на катушке."
+  ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
+  : 'Применено к {}. Klipper забывает значение при перезапуске: сохраните {} в конфигурации или введите его как Pressure advance в профиле филамента слайсера.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Применено: следующая печать его использует. Сохраните, чтобы он остался после перезапуска.'
   Applies after the next Klipper restart: "Применится после следующего перезапуска Klipper"
   Applies to: Применяется к
@@ -6183,6 +6185,7 @@ translations:
   "The spool's record was saved, but not the lane: {}.": 'Запись катушки сохранена, а канал нет: {}.'
   The step didn't finish: "Шаг не завершён"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Недопустимая маска подсети. Используйте формат вроде 255.255.255.0 или 24.'
+  The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'На этом принтере Pressure Advance задаёт считыватель меток, поэтому значение, сохранённое на катушке, не использовалось бы.'
   The temperature was changed elsewhere.: "Температуру изменили в другом месте."
   The tensioners pull each belt to its target: 'Натяжители тянут каждый ремень до целевого натяжения'
   The test tower is not in the printer's config yet.: "Тестовой башни пока нет в конфигурации принтера."

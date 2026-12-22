@@ -32,7 +32,7 @@
         <bind_flag_if cond="pa_tune_stage ne 1 and pa_tune_stage ne 2" flag="hidden"/>
       </header_action>
       <header_action name="pa_btn_discard" icon="close" text="Discard" callback="on_pa_tune_discard">
-        <bind_flag_if_not_eq subject="pa_tune_stage" flag="hidden" ref_value="3"/>
+        <bind_flag_if cond="pa_tune_stage ne 3 and pa_tune_stage ne 4" flag="hidden"/>
       </header_action>
     </overlay_panel-actions>
     <overlay_panel-overlay_content style_pad_left="#space_lg"
@@ -365,7 +365,10 @@
                       bind_text="pa_tune_result_k" style_text_font="#font_display" style_text_color="#text"/>
             <text_small name="pa_result_note"
                         width="100%" bind_text="pa_tune_result_note" long_mode="wrap" style_text_align="center"
-                        style_text_color="#success"/>
+                        style_text_color="#success">
+              <!-- The advice to save gives way to how the save went; the card holds one of them. -->
+              <bind_flag_if_eq subject="pa_tune_save_reported" flag="hidden" ref_value="1"/>
+            </text_small>
             <pa_value_row label="Before" bind_value="pa_tune_before_k"/>
             <!-- The band row only when a band was picked: a held value has none. -->
             <lv_obj name="pa_result_band"
@@ -373,23 +376,33 @@
                     scrollable="false">
               <bind_flag_if_eq subject="pa_tune_band_picked" flag="hidden" ref_value="0"/>
               <pa_value_row bind_label="pa_tune_pick_band" bind_value="pa_tune_pick_range">
-                <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+                <bind_flag_if cond="ui_breakpoint eq 0 or (ui_breakpoint eq 1 and spool_tags_owns_pa eq 1)"
+                              flag="hidden"/>
               </pa_value_row>
             </lv_obj>
-            <!-- Save to Spool lives on the card: the footer holds the saves that write the printer. -->
+            <!-- Save to Spool lives on the card: the footer holds the save that writes printer.cfg. -->
             <ui_button name="pa_btn_save_spool"
                        width="100%" height="#cal_button_h" variant="outline" icon="spoolman" text="Save to Spool">
-              <bind_flag_if_eq subject="pa_tune_can_save_spool" flag="hidden" ref_value="0"/>
+              <bind_flag_if cond="pa_tune_can_save_spool eq 0 or spool_tags_owns_pa eq 1" flag="hidden"/>
               <event_cb trigger="clicked" callback="on_pa_tune_save_spool"/>
             </ui_button>
+            <!-- A tag reader's PA override applies its own stored K, so a K saved to the lane or the
+                 Spoolman filament would never be used. -->
+            <text_small name="pa_owner_note"
+                        width="100%"
+                        text="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used."
+                        long_mode="wrap" style_text_align="center" style_text_color="#text_muted" hidden="true">
+              <bind_flag_if cond="spool_tags_owns_pa eq 0 or pa_tune_save_reported eq 1 or ui_breakpoint eq 0"
+                            flag="hidden"/>
+            </text_small>
             <text_small name="pa_spoolman_text"
                         width="100%" bind_text="pa_tune_spoolman_text" long_mode="wrap" style_text_align="center"
                         style_text_color="#text_muted">
-              <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+              <bind_flag_if cond="ui_breakpoint eq 0 and pa_tune_save_reported eq 0" flag="hidden"/>
             </text_small>
           </lv_obj>
           <lv_obj width="0"
-                  height="content" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                  height="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
                   flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
             <lv_obj name="pa_slicer_card"
                     width="100%" height="content" flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
@@ -405,31 +418,29 @@
                           long_mode="wrap"
                           text="Clear pressure advance in your slicer's filament profile. A slicer that sets it overwrites this value at every print."/>
             </lv_obj>
-            <text_small width="100%"
-                        long_mode="wrap" style_text_color="#text_muted"
+            <!-- Offered where the print-start macro applies pressure advance per material. It sits
+                 here because the longer locales leave the footer room for two buttons. -->
+            <ui_button name="pa_btn_save_material"
+                       width="100%" height="#cal_button_h" variant="outline" bind_text="pa_tune_save_material">
+              <bind_state_if cond="material_pa_ready eq 0 or pa_tune_can_save_material eq 0" state="disabled"/>
+              <event_cb trigger="clicked" callback="on_pa_tune_save_material"/>
+            </ui_button>
+            <!-- What Save to Config does, so it sits at the bottom, above that button. -->
+            <lv_obj width="1" height="0" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>
+            <text_small name="pa_result_hint"
+                        width="100%" long_mode="wrap" style_text_color="#text_muted"
                         text="Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.">
               <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
             </text_small>
-            <text_small name="pa_result_error"
-                        width="100%" bind_text="pa_tune_error" long_mode="wrap" style_text_color="#danger"/>
           </lv_obj>
         </lv_obj>
         <lv_obj name="pa_result_footer"
                 width="100%" height="#cal_footer_h" style_pad_all="0" style_bg_opa="0" style_border_width="1"
                 style_border_side="top" style_border_color="#border" flex_flow="row" style_flex_cross_place="center"
                 style_pad_gap="#space_sm" scrollable="false">
-          <ui_button name="pa_btn_result_discard" height="#cal_button_h" variant="outline" icon="close" text="Discard">
-            <event_cb trigger="clicked" callback="on_pa_tune_discard"/>
-          </ui_button>
           <lv_obj width="0" height="1" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>
           <ui_button name="pa_btn_done" height="#cal_button_h" variant="secondary" text="Keep for Now">
             <event_cb trigger="clicked" callback="on_pa_tune_done"/>
-          </ui_button>
-          <!-- Offered where the print-start macro applies pressure advance per material. -->
-          <ui_button name="pa_btn_save_material"
-                     height="#cal_button_h" variant="outline" bind_text="pa_tune_save_material">
-            <bind_state_if cond="material_pa_ready eq 0 or pa_tune_can_save_material eq 0" state="disabled"/>
-            <event_cb trigger="clicked" callback="on_pa_tune_save_material"/>
           </ui_button>
           <ui_button name="pa_btn_save_config" height="#cal_button_h" icon="check" text="Save to Config">
             <bind_state_if_eq subject="pa_tune_can_save_config" state="disabled" ref_value="0"/>
