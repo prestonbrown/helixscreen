@@ -143,10 +143,12 @@ TEST_CASE("unit art geometry: a unit with an entry sensor per lane draws it unde
         CAPTURE(id);
         REQUIRE(checked > 0);
     }
-    // HTLF has no prep sensor and no per-lane spool geometry to hang one on.
-    for (int n = 1; n <= kMaxArtLanes; ++n) {
-        CAPTURE(n);
-        CHECK(unit_art_geometry("htlf", n) == nullptr);
+    // The HTLFs have no prep sensor and no per-lane spool geometry to hang one on.
+    for (const char* id : {"htlf", "claymore"}) {
+        for (int n = 1; n <= kMaxArtLanes; ++n) {
+            CAPTURE(id, n);
+            CHECK(unit_art_geometry(id, n) == nullptr);
+        }
     }
 }
 

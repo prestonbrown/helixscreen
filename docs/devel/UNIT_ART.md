@@ -55,7 +55,7 @@ Each unit bakes at two tiers: `full` (320 px wide) and `thumb` (40 px wide, bold
 
 - A unit built in several lane counts sets `lane_variants` and bakes each count to `assets/images/units/<id>/<n>/`. A lane count without baked art keeps the live tray shell and loses only the picture.
 - `stub_art` bakes a second drawing, the body alone with a tube per lane, under `stubs/`. Units that hold no spools (BMCU, MMX, 3MS, AD5X IFS) can show either look, chosen by `HELIX_UNIT_ART_FEEDER` (`docs/devel/ENVIRONMENT_VARIABLES.md#helix_unit_art_feeder`).
-- A selector that stands in front of the spools (ERCF, Tradrack, HTLF) draws no spools, only its body and a filament stub per gate.
+- A selector that stands in front of the spools (ERCF, Tradrack, HTLF, HTLF 2 Claymore) draws no spools, only its body and a filament stub per gate.
 - `face_art` bakes a selector rail head-on for the path screen (ERCF and Tradrack), with a `RailFaceArt` row per gate count. A unit with face art and no carriage, the HTLF, passes each lane through to its own outlet below its inlet: its cam turns in place. Its art is baked at its one lane count, and on a HUB or MIXED path it stands between the spools and the hub or the lane sensors, with each lane bending in to its inlet and leaving its own outlet (`src/ui/filament/ui_filament_path_plan.cpp#through_art_rect`).
 - The drying glow is a runtime image over the drawing, limited to the chamber around the spools by `unit_art_chamber_mask`. It runs only while the unit dries, and `unit_art_glow_for` turns it off on reduced-effects boards and stops it pulsing when animations are off.
 
@@ -136,7 +136,7 @@ The unit view draws both the same way, Preston's call: the lanes leave the unit 
 | Combiner | Units |
 |----------|-------|
 | internal | Box Turtle (open and enclosed), Bambu AMS 2 Pro, original Bambu AMS, OpenAMS, YAMMU, Creality CFS, Night Owl, ERCF and Tradrack (selectors) |
-| external | ACE Pro and ACE Pro 2 (each ACE under multiACE too), QIDI Box, HTLF, AD5X IFS, Elegoo Canvas, EMU, BTT ViViD, BMCU, MMX, 3MS, KMS, Quattro Box, Bambu AMS Lite |
+| external | ACE Pro and ACE Pro 2 (each ACE under multiACE too), QIDI Box, HTLF, HTLF 2 (Claymore), AD5X IFS, Elegoo Canvas, EMU, BTT ViViD, BMCU, MMX, 3MS, KMS, Quattro Box, Bambu AMS Lite |
 | none | AMS HT (one lane), Flashforge VDS (a standalone dryer: each chamber feeds on its own) |
 | no combiner at all | Toolchangers, the Snapmaker U1's SnapSwap, INDX, MedusaHC: every lane runs to its own head |
 
