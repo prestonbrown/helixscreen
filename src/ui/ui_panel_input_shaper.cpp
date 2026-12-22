@@ -99,12 +99,25 @@ static void on_input_shaper_row_clicked(lv_event_t* e) {
     (void)e;
     spdlog::debug("[InputShaper] Input Shaping row clicked");
 
-    auto& panel = get_global_input_shaper_panel();
+    open_input_shaper_panel(lv_display_get_screen_active(nullptr), get_moonraker_client(),
+                            get_moonraker_api());
+}
+
+// NAMESPACE_OK: beside get_global_input_shaper_panel(), the global every entry point calls
+void wire_input_shaper_panel(InputShaperPanel& panel, IMoonrakerClient* client,
+                             IMoonrakerAPI* api) {
     // set_api() rebuilds the calibrator, which would drop an in-flight preflight.
     if (!panel.get_root()) {
-        panel.set_api(get_moonraker_client(), get_moonraker_api());
+        panel.set_api(client, api);
     }
-    panel.show(lv_display_get_screen_active(nullptr));
+}
+
+// NAMESPACE_OK: beside get_global_input_shaper_panel(), the global every entry point calls
+void open_input_shaper_panel(lv_obj_t* parent_screen, IMoonrakerClient* client,
+                             IMoonrakerAPI* api) {
+    auto& panel = get_global_input_shaper_panel();
+    wire_input_shaper_panel(panel, client, api);
+    panel.show(parent_screen);
 }
 
 // ============================================================================
@@ -399,8 +412,20 @@ void InputShaperPanel::set_api(IMoonrakerClient* client, IMoonrakerAPI* api) {
     api_ = api;
 
     // Create calibrator with API for delegated operations
-    calibrator_ = std::make_unique<helix::calibration::InputShaperCalibrator>(api_);
-    spdlog::debug("[InputShaper] Calibrator created");
+    if (api_) {
+        calibrator_ = std::make_unique<helix::calibration::InputShaperCalibrator>(api_);
+        spdlog::debug("[InputShaper] Calibrator created");
+    } else {
+        calibrator_.reset();
+    }
+}
+
+void InputShaperPanel::fail_before_start(const std::string& message) {
+    spdlog::error("[InputShaper] Cannot start: {}", message);
+    calibrate_all_mode_ = false;
+    snprintf(is_error_message_buf_, sizeof(is_error_message_buf_), "%s", message.c_str());
+    lv_subject_copy_string(&is_error_message_, is_error_message_buf_);
+    set_state(State::ERROR);
 }
 
 // ============================================================================
@@ -585,7 +610,7 @@ void InputShaperPanel::set_state(State new_state) {
 
 void InputShaperPanel::start_with_preflight(char axis) {
     if (!calibrator_) {
-        on_calibration_error("Internal error: calibrator not available");
+        fail_before_start(lv_tr("Not connected to the printer"));
         return;
     }
 
@@ -744,8 +769,7 @@ void InputShaperPanel::continue_calibrate_all_y() {
 
 void InputShaperPanel::start_calibration(char axis) {
     if (!calibrator_) {
-        spdlog::error("[InputShaper] No calibrator - cannot calibrate");
-        on_calibration_error("Internal error: calibrator not available");
+        fail_before_start(lv_tr("Not connected to the printer"));
         return;
     }
 
