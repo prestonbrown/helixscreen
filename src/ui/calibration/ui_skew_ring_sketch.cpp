@@ -64,6 +64,10 @@ void quad(lv_layer_t* layer, art::Pt a, art::Pt b, art::Pt c, art::Pt d, lv_colo
           lv_opa_t opa = LV_OPA_COVER) {
     art::fill_triangle(layer, a, b, c, color, opa);
     art::fill_triangle(layer, a, c, d, color, opa);
+    if (opa == LV_OPA_COVER) {
+        // The two triangles' antialiased edges leave a seam along the diagonal.
+        art::stroke(layer, a, c, color, 1);
+    }
 }
 
 /// A rectangle in a face's own axes.
@@ -168,12 +172,7 @@ void on_draw(lv_event_t* e) {
     face_rect(layer, f, lit_degrees, -face, face, -kSlotHalf * 0.85f, kSlotHalf * 0.85f, tool,
               LV_OPA_40);
     for (const float a : {lit_degrees, lit_degrees + 180.0f}) {
-        face_rect(layer, f, a, face, face + reach, -kSlotHalf * 0.85f, kSlotHalf * 0.85f, tool);
-        // An arrowhead showing which way the jaws press: in on the outside, out inside.
-        const float tip = face + (outside ? 0.5f : -0.5f);
-        const float base = face + reach * 0.55f;
-        art::fill_triangle(layer, f.at(a, tip, 0.0f), f.at(a, base, -5.0f), f.at(a, base, 5.0f),
-                           tool);
+        face_rect(layer, f, a, face, face + reach, -kSlotHalf, kSlotHalf, tool);
     }
 }
 

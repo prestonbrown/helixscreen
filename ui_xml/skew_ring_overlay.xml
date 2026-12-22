@@ -45,27 +45,27 @@
             <event_cb trigger="clicked" callback="on_skew_ring_show_last"/>
           </ui_button>
         </lv_obj>
-        <lv_obj name="skew_ring_presets_a"
-                width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
-                style_border_width="0" flex_flow="row" scrollable="false">
-          <cal_intro_chip name="skew_ring_preset_0"
-                          bind_label="preset_material_0_name" no_detail="true" choice="skew_ring_preset" value="0"
-                          index="0" callback="on_skew_ring_preset"/>
-          <cal_intro_chip name="skew_ring_preset_1"
-                          bind_label="preset_material_1_name" no_detail="true" choice="skew_ring_preset" value="1"
-                          index="1" callback="on_skew_ring_preset"/>
-        </lv_obj>
-        <lv_obj name="skew_ring_presets_b"
-                width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
-                style_border_width="0" flex_flow="row" scrollable="false">
-          <cal_intro_chip name="skew_ring_preset_2"
-                          bind_label="preset_material_2_name" no_detail="true" choice="skew_ring_preset" value="2"
-                          index="2" callback="on_skew_ring_preset"/>
-          <cal_intro_chip name="skew_ring_preset_3"
-                          bind_label="preset_material_3_name" no_detail="true" choice="skew_ring_preset" value="3"
-                          index="3" callback="on_skew_ring_preset"/>
-        </lv_obj>
         <calibration_intro-settings>
+          <lv_obj name="skew_ring_presets_a"
+                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                  style_border_width="0" flex_flow="row" scrollable="false">
+            <cal_intro_chip name="skew_ring_preset_0"
+                            bind_label="preset_material_0_name" no_detail="true" choice="skew_ring_preset" value="0"
+                            index="0" callback="on_skew_ring_preset"/>
+            <cal_intro_chip name="skew_ring_preset_1"
+                            bind_label="preset_material_1_name" no_detail="true" choice="skew_ring_preset" value="1"
+                            index="1" callback="on_skew_ring_preset"/>
+          </lv_obj>
+          <lv_obj name="skew_ring_presets_b"
+                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                  style_border_width="0" flex_flow="row" scrollable="false">
+            <cal_intro_chip name="skew_ring_preset_2"
+                            bind_label="preset_material_2_name" no_detail="true" choice="skew_ring_preset" value="2"
+                            index="2" callback="on_skew_ring_preset"/>
+            <cal_intro_chip name="skew_ring_preset_3"
+                            bind_label="preset_material_3_name" no_detail="true" choice="skew_ring_preset" value="3"
+                            index="3" callback="on_skew_ring_preset"/>
+          </lv_obj>
           <text_small name="skew_ring_size_line"
                       width="100%" bind_text="skew_ring_ring_text" style_text_font="#cal_font_detail"
                       style_text_color="#text_muted"/>
