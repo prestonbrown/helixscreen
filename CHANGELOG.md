@@ -51,6 +51,7 @@ HelixScreen 1.1.5 is a fix release for the stable line. It fixes klipper-toolcha
 - **Timelapse** - every timelapse switch controls what records timelapses, and a change made on the printer is kept.
 - **Klipper not ready** - versions show, and discovery deferred at boot or after a restart runs once Klippy settles (#2362).
 - **Centered layouts** - the plugin install dialog and several empty states are centered, and so are the arrows that page between filament units.
+- **Qidi Q2 and Plus 4** (#2351) - a printer on its factory name is recognized as the right model. A stock Q2 could be taken for a Plus 4, and a Plus 4 for a Sovol.
 - **Print Status tile** - while disconnected it ignores taps.
 - **Wizard** (#2354) - a crash when leaving some wizard steps is fixed.
 - **Safe mode** counts only crashes from the current boot.
