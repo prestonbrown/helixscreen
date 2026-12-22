@@ -616,9 +616,11 @@ void LanePaApplier::withdraw_table() {
 
 void LanePaApplier::on_preparing_retired() {
     // A screen start that ended without printing leaves no job for the table: the next
-    // job, started here or elsewhere, gets its own.
-    if (!job_ || job_->seen_holding ||
-        get_printer_state().print_state().last_preparing_exit() == PreparingExit::Confirmed) {
+    // job, started here or elsewhere, gets its own. The notice arrives through the update
+    // queue, so a newer start can already be preparing: the table is then that start's.
+    const auto& print = get_printer_state().print_state();
+    if (!job_ || job_->seen_holding || print.has_preparing_job() ||
+        print.last_preparing_exit() == PreparingExit::Confirmed) {
         return;
     }
     spdlog::info("[LanePaApplier] {} never printed: its lane table is dropped", job_->file);

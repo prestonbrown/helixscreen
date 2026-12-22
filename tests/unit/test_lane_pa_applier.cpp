@@ -570,6 +570,21 @@ TEST_CASE_METHOD(TableFixture, "a start that never printed leaves no table behin
     CHECK(scripts.sent.empty());
 }
 
+TEST_CASE_METHOD(TableFixture, "a start replaced by another leaves the new one's table alone",
+                 "[lane_pa][lane_table]") {
+    auto& print = get_printer_state().print_state();
+    print.begin_preparing(helix::PrintJobRef{"old.gcode", "", ""});
+    print.retire_preparing(helix::PreparingExit::Superseded);
+    applier().attach();
+    print.begin_preparing(helix::PrintJobRef{"benchy.gcode", "", ""});
+
+    // The old start's retirement is still queued when the new job's table is made.
+    load("benchy.gcode", record_using({0, 1}, false));
+    CHECK(scripts.sent.size() == 3);
+    print.retire_preparing(helix::PreparingExit::Cancelled);
+    pump();
+}
+
 namespace {
 
 /// The plugin's file analysis answering @p tools for any file, and the lane table's
