@@ -53,7 +53,6 @@ class WizardRegionUnitsStep : public Step {
     void on_date_format_picked(int index);
 
   private:
-    lv_obj_t* root_ = nullptr;
     SubjectManager subjects_;
     helix::Subject tz_attention_{};
     bool temp_unit_follows_region_ = false;
