@@ -66,7 +66,29 @@ TEST_CASE("a printing job that sets pressure advance owns it", "[pa_source]") {
 TEST_CASE("a source with no K never claims one", "[pa_source]") {
     Inputs in;
     in.live_k = 0.0f;
+    in.config_k = 0.02f;
     CHECK(classify(in).kind == Kind::ByHand);
+}
+
+TEST_CASE("a K nothing claims is by hand only when the other sources are known", "[pa_source]") {
+    Inputs in = everything_at(0.0333f);
+    in.printing = true;
+    in.job_sets_pa = false;
+    CHECK(classify(in).kind == Kind::ByHand);
+
+    SECTION("a print whose file has not been read") {
+        in.job_sets_pa.reset();
+        CHECK(classify(in).kind == Kind::Unknown);
+        CHECK(source_label(classify(in)).empty());
+        in.printing = false; // no job, so no file to know about
+        CHECK(classify(in).kind == Kind::ByHand);
+    }
+    SECTION("a config that has not been read") {
+        in.config_k.reset();
+        CHECK(classify(in).kind == Kind::Unknown);
+        in.live_k = 0.045f; // a K that matches still names its source
+        CHECK(classify(in).kind == Kind::Lane);
+    }
 }
 
 TEST_CASE("a source line names the lane and the material", "[pa_source]") {

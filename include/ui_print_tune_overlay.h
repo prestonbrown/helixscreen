@@ -269,6 +269,7 @@ class PrintTuneOverlay : public OverlayBase {
     char tune_pa_buf_[16] = "--";
     helix::Subject tune_pa_source_subject_{};
     char tune_pa_source_buf_[64] = "";
+    helix::Subject tune_pa_source_known_subject_{}; ///< 1 while the source line has text
     helix::Subject tune_pa_session_subject_{};
 
     // Actual speed/flow display subjects
