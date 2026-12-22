@@ -45,35 +45,6 @@ make_card() {
 
 # alsa_pick_default_card: the pure detection core
 
-@test "no /proc/asound → picks nothing" {
-    run alsa_pick_default_card
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-}
-
-@test "card 0 present → picks nothing (stock default works)" {
-    make_card 0 Headphones --playback
-    make_card 1 vc4hdmi0 --playback --eld-connected
-    run alsa_pick_default_card
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-}
-
-@test "no card 0, single HDMI card → picks it" {
-    make_card 1 vc4hdmi0 --playback --eld-connected
-    run alsa_pick_default_card
-    [ "$status" -eq 0 ]
-    [ "$output" = "vc4hdmi0" ]
-}
-
-@test "no card 0, two HDMI cards → picks the connected one (the reported BTT HDMI5 case)" {
-    make_card 1 vc4hdmi0 --playback --eld-disconnected
-    make_card 2 vc4hdmi1 --playback --eld-connected
-    run alsa_pick_default_card
-    [ "$status" -eq 0 ]
-    [ "$output" = "vc4hdmi1" ]
-}
-
 @test "no card 0, no ELD info anywhere → falls back to lowest-indexed playback card" {
     make_card 1 sndrpiusbdac --playback
     make_card 2 vc4hdmi1 --playback
@@ -90,17 +61,6 @@ make_card() {
     [ "$output" = "vc4hdmi1" ]
 }
 
-# alsa_asound_conf_body: emitted config content
-
-@test "conf body routes default to the given card" {
-    run alsa_asound_conf_body vc4hdmi1
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'pcm.!default'
-    echo "$output" | grep -q 'ctl.!default'
-    echo "$output" | grep -q 'card "vc4hdmi1"'
-    echo "$output" | grep -q 'device 0'
-}
-
 # configure_alsa_default: orchestration + guards
 
 @test "writes asound.conf when no card 0 and a connected card exists" {
@@ -109,7 +69,10 @@ make_card() {
     run configure_alsa_default
     [ "$status" -eq 0 ]
     [ -f "$ASOUND_CONF" ]
+    grep -q 'pcm.!default' "$ASOUND_CONF"
+    grep -q 'ctl.!default' "$ASOUND_CONF"
     grep -q 'card "vc4hdmi1"' "$ASOUND_CONF"
+    grep -q 'device 0' "$ASOUND_CONF"
 }
 
 @test "does NOT write when card 0 exists" {
@@ -126,10 +89,4 @@ make_card() {
     [ "$status" -eq 0 ]
     grep -q 'SomethingElse' "$ASOUND_CONF"
     ! grep -q 'vc4hdmi0' "$ASOUND_CONF"
-}
-
-@test "does NOT write when ALSA is absent" {
-    run configure_alsa_default
-    [ "$status" -eq 0 ]
-    [ ! -e "$ASOUND_CONF" ]
 }

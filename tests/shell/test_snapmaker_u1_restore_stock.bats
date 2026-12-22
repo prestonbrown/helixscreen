@@ -84,14 +84,23 @@ boot_delegate() {
     contains "-t helixscreen" "$(cat "$LOGGER_LOG")"
 }
 
-@test "u1 boot delegate: trigger with /userdata/helixscreen gone -> still restored" {
-    touch "$HELIX_U1_RESTORE_TRIGGER"
-    rm -rf "$MOCK_ROOT/userdata/helixscreen"
-
-    run boot_delegate
-    [ "$status" -eq 0 ]
-    [ -x "$MOCK_ROOT/usr/bin/gui" ] || fail "gui not re-enabled"
-    grep -q STOCK "$MOCK_ROOT/etc/init.d/S99input-event-daemon" || fail "launcher not restored"
+@test "u1 boot delegate: a triggered restore with parts missing brings gui back and stays stock" {
+    local missing
+    for missing in userdata/helixscreen etc/helixscreen; do
+        echo "row: $missing"
+        rm -rf "$MOCK_ROOT" "$INIT_LOG"
+        setup
+        touch "$HELIX_U1_RESTORE_TRIGGER"
+        rm -rf "$MOCK_ROOT/$missing"
+        run boot_delegate
+        [ "$status" -eq 0 ] && [ -x "$MOCK_ROOT/usr/bin/gui" ] || { echo "row: $missing: gui off: $output"; return 1; }
+        lacks start "$(cat "$INIT_LOG" 2>/dev/null)"
+        [ "$missing" != userdata/helixscreen ] || grep -q STOCK "$MOCK_ROOT/etc/init.d/S99input-event-daemon" ||
+            { echo "row: $missing: launcher not restored"; return 1; }
+        rm -f "$INIT_LOG"
+        run boot_delegate
+        [ "$status" -eq 0 ] && [ ! -e "$INIT_LOG" ] || { echo "row: $missing: next boot started HelixScreen"; return 1; }
+    done
 }
 
 @test "u1 boot delegate: trigger at shutdown (stop) -> left for the next boot" {
@@ -114,32 +123,30 @@ boot_delegate() {
     contains "cannot be removed" "$(cat "$HELIX_U1_RESTORE_LOG")"
 }
 
-@test "u1 boot delegate: trigger with the overlay restore missing -> gui re-enabled, HelixScreen not started" {
-    touch "$HELIX_U1_RESTORE_TRIGGER"
-    rm -rf "$MOCK_ROOT/etc/helixscreen"
-
-    run boot_delegate
-    [ "$status" -eq 0 ]
-    [ -x "$MOCK_ROOT/usr/bin/gui" ] || fail "gui not re-enabled"
-    lacks start "$(cat "$INIT_LOG" 2>/dev/null)"
-}
-
-@test "u1 boot delegate: install directory gone -> stock screen switched back on" {
-    rm -rf "$MOCK_ROOT/userdata/helixscreen"
-
-    run boot_delegate
-    [ "$status" -eq 0 ]
-    [ -x "$MOCK_ROOT/usr/bin/gui" ] || fail "gui still disabled"
-    contains "No usable HelixScreen launcher found" "$(cat "$HELIX_U1_RESTORE_LOG")"
-}
-
-@test "u1 boot delegate: launcher not executable -> stock screen switched back on" {
-    chmod a-x "$MOCK_ROOT/userdata/helixscreen/config/helixscreen.init"
-
-    run boot_delegate
-    [ "$status" -eq 0 ]
-    [ -x "$MOCK_ROOT/usr/bin/gui" ] || fail "gui still disabled"
-    [ ! -e "$INIT_LOG" ]
+@test "u1 boot delegate: a broken HelixScreen install switches the stock screen back on" {
+    local how init="$MOCK_ROOT/userdata/helixscreen/config/helixscreen.init" says
+    for how in "no directory" "not executable" "no binary" "start fails"; do
+        echo "row: $how"
+        rm -rf "$MOCK_ROOT" "$INIT_LOG" "$HELIX_U1_RESTORE_LOG"
+        setup
+        says=""
+        case $how in
+            "no directory") rm -rf "$MOCK_ROOT/userdata/helixscreen"; says="No usable HelixScreen launcher found" ;;
+            "not executable") chmod a-x "$init" ;;
+            "no binary")
+                cp "$WORKTREE_ROOT/config/helixscreen.init" "$init"
+                chmod +x "$init"
+                rm -f "$MOCK_ROOT/userdata/helixscreen/bin/helix-screen" ;;
+            "start fails")
+                printf '#!/bin/sh\necho "$1" >> "%s"\nexit 1\n' "$INIT_LOG" > "$init"
+                says="HelixScreen failed to start" ;;
+        esac
+        run boot_delegate
+        [ "$status" -eq 0 ] && [ -x "$MOCK_ROOT/usr/bin/gui" ] || { echo "row: $how: gui off: $output"; return 1; }
+        [ -z "$says" ] || contains "$says" "$(cat "$HELIX_U1_RESTORE_LOG")"
+        [ "$how" != "not executable" ] || [ ! -e "$INIT_LOG" ] || { echo "row: $how: init ran"; return 1; }
+        [ "$how" != "start fails" ] || [ "$(cat "$INIT_LOG")" = start ] || { echo "row: $how"; return 1; }
+    done
 }
 
 # The Settings row is offered only where the app sees the trigger path.
@@ -155,66 +162,23 @@ pre_start_exports() {
     '
 }
 
-@test "u1 restore trigger: stock firmware exports the trigger path to the app" {
+@test "u1 restore trigger: only stock firmware (the --force gate) exports the trigger path" {
     export HELIX_DROPBEAR_INIT="$BATS_TEST_TMPDIR/S50dropbear"
-    printf '#!/bin/sh\n[ x"$(custom_misc vertype 2>/dev/null)" = x"dbg" ] || exit 0\n' > "$HELIX_DROPBEAR_INIT"
     export -n HELIX_U1_RESTORE_TRIGGER
-
-    run pre_start_exports
-    [ "$status" -eq 0 ]
-    contains "HELIX_U1_RESTORE_TRIGGER=/home/lava/printer_data/config/helixscreen-restore-stock" "$output"
-}
-
-@test "u1 restore trigger: PAXX firmware (no --force gate) does not export it" {
-    export HELIX_DROPBEAR_INIT="$BATS_TEST_TMPDIR/S50dropbear"
-    printf '#!/bin/sh\n# [ x"$(custom_misc vertype 2>/dev/null)" = x"dbg" ] || exit 0\n' > "$HELIX_DROPBEAR_INIT"
-    export -n HELIX_U1_RESTORE_TRIGGER
-
-    run pre_start_exports
-    [ "$status" -eq 0 ]
-    contains "not exported" "$output"
-}
-
-@test "u1 boot delegate: the real helixscreen.init without its binary -> stock screen switched back on" {
-    # helixscreen.init exits 0 before the platform hook (and SSH) when
-    # bin/helix-screen is not executable, so it must not count as a launcher.
-    cp "$WORKTREE_ROOT/config/helixscreen.init" "$MOCK_ROOT/userdata/helixscreen/config/helixscreen.init"
-    chmod +x "$MOCK_ROOT/userdata/helixscreen/config/helixscreen.init"
-    rm -f "$MOCK_ROOT/userdata/helixscreen/bin/helix-screen"
-
-    run boot_delegate
-    [ "$status" -eq 0 ]
-    [ -x "$MOCK_ROOT/usr/bin/gui" ] || fail "gui still disabled: $output"
-}
-
-@test "u1 boot delegate: HelixScreen start fails -> stock screen switched back on" {
-    printf '#!/bin/sh\necho "$1" >> "%s"\nexit 1\n' "$INIT_LOG" \
-        > "$MOCK_ROOT/userdata/helixscreen/config/helixscreen.init"
-
-    run boot_delegate
-    [ "$status" -eq 0 ]
-    [ "$(cat "$INIT_LOG")" = start ]
-    [ -x "$MOCK_ROOT/usr/bin/gui" ] || fail "gui still disabled"
-    contains "HelixScreen failed to start" "$(cat "$HELIX_U1_RESTORE_LOG")"
+    local comment want
+    while IFS='|' read -r comment want; do
+        printf '#!/bin/sh\n%s[ x"$(custom_misc vertype 2>/dev/null)" = x"dbg" ] || exit 0\n' "$comment" > "$HELIX_DROPBEAR_INIT"
+        run pre_start_exports
+        [ "$status" -eq 0 ] && [[ "$output" == *"$want"* ]] || { echo "row: '$comment': $output"; return 1; }
+    done <<'ROWS'
+|HELIX_U1_RESTORE_TRIGGER=/home/lava/printer_data/config/helixscreen-restore-stock
+# |not exported
+ROWS
 }
 
 @test "u1 boot delegate: stock screen already on -> HelixScreen not started beside it" {
     chmod +x "$MOCK_ROOT/usr/bin/gui"
 
-    run boot_delegate
-    [ "$status" -eq 0 ]
-    [ ! -e "$INIT_LOG" ] || fail "init called: $(cat "$INIT_LOG")"
-}
-
-@test "u1 boot delegate: restore without the overlay script -> next boot does not start HelixScreen" {
-    touch "$HELIX_U1_RESTORE_TRIGGER"
-    rm -rf "$MOCK_ROOT/etc/helixscreen"
-    run boot_delegate
-    [ "$status" -eq 0 ]
-    [ -x "$MOCK_ROOT/usr/bin/gui" ] || fail "gui not re-enabled"
-    rm -f "$INIT_LOG"
-
-    # The delegate is still in place, but gui now owns the screen.
     run boot_delegate
     [ "$status" -eq 0 ]
     [ ! -e "$INIT_LOG" ] || fail "init called: $(cat "$INIT_LOG")"

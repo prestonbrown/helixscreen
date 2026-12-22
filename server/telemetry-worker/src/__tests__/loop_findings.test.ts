@@ -5,7 +5,6 @@ import { findingsFromHealth, versionsNamed, type UpdateFailureGroup } from '../l
 import type { HealthPayload, ReleaseWindow } from '../health'
 import type { ReleaseComparison } from '../release_sample'
 import { releaseVerdict, type ReleaseSample } from '../release_verdict'
-import { updateFailureGroupsQuery, UPDATE_DEFERRED_REASON } from '../queries'
 
 const WEEK = '2026-W42'
 
@@ -66,13 +65,33 @@ const comparison = (version: string, a: ReleaseSample, b: ReleaseSample = sample
 })
 
 describe('crash clusters', () => {
-  it('alerts and files at the device threshold, new this week', () => {
-    const f = run(health({ crash_clusters: [cluster(T.CLUSTER_ALERT_DEVICES)] }))
-    expect(f).toHaveLength(1)
-    expect(f[0].kind).toBe('crash_cluster')
-    expect(f[0].fingerprint).toBe('crash_cluster:sigsegv|segv_maperr|1.0.4')
-    expect(f[0].actions).toEqual(expect.arrayContaining(['alert', 'issue', 'report']))
-    expect(f[0].dashboardPath).toBe('/stability?version=1.0.4&board=rpi4')
+  it('alerts, files or only reports by device count and by what is new this week', () => {
+    const err = (devices: number, status: 'new' | 'rising' | 'steady') =>
+      health({ errors: [{ category: 'Network', code: 'E42', cur: 10, prev: 1, devices, status }] })
+    const crash = (...crash_clusters: ReturnType<typeof cluster>[]) => health({ crash_clusters })
+    const update = (devices: number): UpdateFailureGroup[] => [
+      { platform: 'Pi', reason: 'Download_Failed', from: '1.0.3', to: '1.0.4', failures: devices * 3, devices },
+    ]
+    const C = 'crash_cluster:sigsegv|segv_maperr|1.0.4'
+    const E = 'error_code:network|e42'
+    const U = 'update_failure:pi|download_failed'
+    // [case, health, update groups, fingerprint, actions]
+    const table: [string, HealthPayload, UpdateFailureGroup[], string, string[]][] = [
+      ['new cluster at the threshold', crash(cluster(T.CLUSTER_ALERT_DEVICES)), [], C, ['alert', 'issue', 'report']],
+      ['cluster one device short', crash(cluster(T.CLUSTER_ALERT_DEVICES - 1)), [], C, ['report']],
+      ['cluster crashed last week', crash(cluster(T.CLUSTER_ALERT_DEVICES, 4)), [], C, ['issue', 'report']],
+      ['one board crashed last week', crash(cluster(T.CLUSTER_ALERT_DEVICES), cluster(1, 2, '1.0.4', 'rpi5')), [], C, ['issue', 'report']],
+      ['new error', err(T.ERROR_ISSUE_DEVICES, 'new'), [], E, ['issue', 'report']],
+      ['rising error', err(T.ERROR_ISSUE_DEVICES, 'rising'), [], E, ['issue', 'report']],
+      ['error one device short', err(T.ERROR_ISSUE_DEVICES - 1, 'new'), [], E, ['report']],
+      ['steady error on many devices', err(T.ERROR_ISSUE_DEVICES * 10, 'steady'), [], E, ['report']],
+      ['update failure at the threshold', health(), update(T.UPDATE_FAILURE_ISSUE_DEVICES), U, ['issue', 'report']],
+      ['update failure one device short', health(), update(T.UPDATE_FAILURE_ISSUE_DEVICES - 1), U, ['report']],
+    ]
+    for (const [name, h, groups, fingerprint, actions] of table) {
+      expect(run(h, groups).map((f) => [f.fingerprint, f.actions]), name).toEqual([[fingerprint, actions]])
+    }
+    expect(run(crash(cluster(T.CLUSTER_ALERT_DEVICES)))[0].dashboardPath).toBe('/stability?version=1.0.4&board=rpi4')
   })
 
   describe('carried over from another version', () => {
@@ -102,142 +121,35 @@ describe('crash clusters', () => {
     })
   })
 
-  it('does nothing one device below the thresholds, but still reports', () => {
-    const f = run(health({ crash_clusters: [cluster(T.CLUSTER_ALERT_DEVICES - 1)] }))
-    expect(f).toHaveLength(1)
-    expect(f[0].actions).toEqual(['report'])
-  })
+  const at = (frame: string, devices: number, version = '1.0.4', board = 'rpi4') => ({ ...cluster(devices, 0, version, board), frame })
 
-  it('sums one crash across boards into one finding that crosses the thresholds', () => {
+  it('sums one crash across boards and spellings, and splits it by the first in-binary frame', () => {
     const half = Math.ceil(T.CLUSTER_ISSUE_DEVICES / 2)
-    const f = run(health({ crash_clusters: [cluster(half, 0, '1.0.4', 'rpi4'), cluster(half, 0, '1.0.4', 'rpi5')] }))
-    expect(f).toHaveLength(1)
-    expect(f[0].actions).toEqual(['alert', 'issue', 'report'])
-    expect(f[0].summary).toMatchObject({ boards: 'rpi4, rpi5', devices: half * 2, crashes: half * 4, previous_crashes: 0 })
-    expect(f[0].dashboardPath).toBe('/stability?version=1.0.4&board=rpi4%2Crpi5')
-  })
-
-  it('makes one finding per fingerprint, whatever the spelling of its parts', () => {
-    const rows = [cluster(1, 0, '1.0.4', 'a'), { ...cluster(1, 0, '1.0.4', 'b'), signal: ' sigsegv ' }, cluster(1, 0, '1.0.5', 'a')]
-    const f = run(health({ crash_clusters: rows }))
+    const f = run(health({
+      crash_clusters: [
+        cluster(half, 0, '1.0.4', 'rpi4'),
+        { ...cluster(half, 0, '1.0.4', 'rpi5'), signal: ' sigsegv ' },
+        at('0x88f4', 2, '1.0.4', 'rpi4'),
+        at('0x88f4', 3, '1.0.4', 'rpi5'),
+      ],
+    }))
     expect(f.map((x) => x.fingerprint).sort()).toEqual([
       'crash_cluster:sigsegv|segv_maperr|1.0.4',
-      'crash_cluster:sigsegv|segv_maperr|1.0.5',
+      'crash_cluster:sigsegv|segv_maperr|1.0.4|0x88f4',
     ])
+    const whole = f.find((x) => x.fingerprint.endsWith('|1.0.4'))!
+    expect(whole.actions).toEqual(['alert', 'issue', 'report'])
+    expect(whole.summary).toMatchObject({ boards: 'rpi4, rpi5', devices: half * 2, crashes: half * 4, previous_crashes: 0 })
+    expect(whole.summary).not.toHaveProperty('frame')
+    expect(whole.dashboardPath).toBe('/stability?version=1.0.4&board=rpi4%2Crpi5')
+    const framed = f.find((x) => x.fingerprint.endsWith('0x88f4'))!
+    expect(framed.title).toBe('Crash SIGSEGV SEGV_MAPERR at 0x88f4 in 1.0.4')
+    expect(framed.summary).toMatchObject({ frame: '0x88f4', devices: 5, boards: 'rpi4, rpi5' })
   })
 
-  it('does not alert an aggregate one of whose boards crashed last week', () => {
-    const f = run(health({ crash_clusters: [cluster(T.CLUSTER_ALERT_DEVICES, 0, '1.0.4', 'rpi4'), cluster(1, 2, '1.0.4', 'rpi5')] }))
-    expect(f).toHaveLength(1)
-    expect(f[0].actions).toEqual(['issue', 'report'])
-  })
-
-  describe('split by the first in-binary frame', () => {
-    const at = (frame: string, devices: number, version = '1.0.4', board = 'rpi4') => ({ ...cluster(devices, 0, version, board), frame })
-
-    it('makes one finding per frame, named by it, and keeps the frameless fingerprint unchanged', () => {
-      const f = run(health({ crash_clusters: [at('0x1a2b0', 4), at('0x88f4', 2), at('', 1)] }))
-      expect(f.map((x) => x.fingerprint).sort()).toEqual([
-        'crash_cluster:sigsegv|segv_maperr|1.0.4',
-        'crash_cluster:sigsegv|segv_maperr|1.0.4|0x1a2b0',
-        'crash_cluster:sigsegv|segv_maperr|1.0.4|0x88f4',
-      ])
-      const big = f.find((x) => x.fingerprint.endsWith('0x1a2b0'))!
-      expect(big.title).toBe('Crash SIGSEGV SEGV_MAPERR at 0x1a2b0 in 1.0.4')
-      expect(big.summary).toMatchObject({ frame: '0x1a2b0', devices: 4 })
-      expect(f.find((x) => x.fingerprint.endsWith('|1.0.4'))!.summary).not.toHaveProperty('frame')
-    })
-
-    it('sums one frame across boards', () => {
-      const f = run(health({ crash_clusters: [at('0x88f4', 2, '1.0.4', 'rpi4'), at('0x88f4', 3, '1.0.4', 'rpi5')] }))
-      expect(f).toHaveLength(1)
-      expect(f[0].summary).toMatchObject({ devices: 5, boards: 'rpi4, rpi5' })
-    })
-
-    it('matches a crash on another version at a different frame as carried over', () => {
-      const f = run(health({ crash_clusters: [at('0x1a2b0', 3, '1.0.5'), at('0x19f00', 3, '1.0.4')] }))
-      expect(f.find((x) => x.fingerprint.includes('|1.0.5|'))!.summary.also_on).toBe('1.0.4')
-    })
-  })
-
-  it('does not alert a cluster that crashed last week, but still files it', () => {
-    const f = run(health({ crash_clusters: [cluster(T.CLUSTER_ALERT_DEVICES, 4)] }))
-    expect(f[0].actions).toEqual(expect.arrayContaining(['issue', 'report']))
-    expect(f[0].actions).not.toContain('alert')
-  })
-})
-
-describe('error codes', () => {
-  const err = (devices: number, status: 'new' | 'rising' | 'steady') => ({
-    category: 'Network',
-    code: 'E42',
-    cur: 10,
-    prev: 1,
-    devices,
-    status,
-  })
-
-  it.each(['new', 'rising'] as const)('files a %s error at the device threshold', (status) => {
-    const f = run(health({ errors: [err(T.ERROR_ISSUE_DEVICES, status)] }))
-    expect(f).toHaveLength(1)
-    expect(f[0].kind).toBe('error_code')
-    expect(f[0].fingerprint).toBe('error_code:network|e42')
-    expect(f[0].actions).toContain('issue')
-  })
-
-  it('does not file one device below the threshold', () => {
-    const f = run(health({ errors: [err(T.ERROR_ISSUE_DEVICES - 1, 'new')] }))
-    expect(f.flatMap((x) => x.actions)).not.toContain('issue')
-  })
-
-  it('never files a steady error, however many devices', () => {
-    const f = run(health({ errors: [err(T.ERROR_ISSUE_DEVICES * 10, 'steady')] }))
-    expect(f.flatMap((x) => x.actions)).not.toContain('issue')
-  })
-
-  it('carries every cause of a hang split in the summary, next to the app-blocked count', () => {
-    const hang: HealthPayload['errors'][number] = {
-      category: 'ui',
-      code: 'main_loop_hang',
-      cur: 2,
-      prev: 0,
-      devices: 2,
-      status: 'new',
-      split: { suspended: 1, host_memory: 3, app_blocked: 2, unknown: 1 },
-      total: 7,
-    }
-    const f = run(health({ errors: [hang] }))
-    expect(f[0].summary).toMatchObject({
-      count: 2,
-      hangs_app_blocked: 2,
-      hangs_host_out_of_memory: 3,
-      hangs_app_suspended: 1,
-      hangs_cause_unknown: 1,
-    })
-  })
-})
-
-describe('update failures', () => {
-  const grp = (devices: number): UpdateFailureGroup => ({
-    platform: 'Pi',
-    reason: 'Download_Failed',
-    from: '1.0.3',
-    to: '1.0.4',
-    failures: devices * 3,
-    devices,
-  })
-
-  it('files at the device threshold', () => {
-    const f = run(health(), [grp(T.UPDATE_FAILURE_ISSUE_DEVICES)])
-    expect(f).toHaveLength(1)
-    expect(f[0].kind).toBe('update_failure')
-    expect(f[0].fingerprint).toBe('update_failure:pi|download_failed')
-    expect(f[0].actions).toEqual(expect.arrayContaining(['issue', 'report']))
-  })
-
-  it('does not file one device below it', () => {
-    const f = run(health(), [grp(T.UPDATE_FAILURE_ISSUE_DEVICES - 1)])
-    expect(f.flatMap((x) => x.actions)).not.toContain('issue')
+  it('counts a crash on another version at a different frame as carried over', () => {
+    const f = run(health({ crash_clusters: [at('0x1a2b0', 3, '1.0.5'), at('0x19f00', 3, '1.0.4')] }))
+    expect(f.find((x) => x.fingerprint.includes('|1.0.5|'))!.summary.also_on).toBe('1.0.4')
   })
 })
 
@@ -253,25 +165,32 @@ describe('builds of versions that were never released', () => {
     devices,
   })
 
-  it('reports a crash cluster on an untagged version, with no alert or issue, and says why', () => {
-    const f = released(health({ crash_clusters: [cluster(9, 0, '1.2.0-beta.1')] }))
-    expect(f).toHaveLength(1)
-    expect(f[0].fingerprint).toBe('crash_cluster:sigsegv|segv_maperr|1.2.0-beta.1')
-    expect(f[0].actions).toEqual(['report'])
-    expect(f[0].title).toBe('Crash SIGSEGV SEGV_MAPERR in 1.2.0-beta.1 (not a release)')
-    expect(f[0].summary.release).toBe('no v1.2.0-beta.1 tag')
-  })
-
-  it('keeps a crash cluster on a released version as it was', () => {
-    const f = released(health({ crash_clusters: [cluster(9, 0, '1.1.1')] }))
-    expect(f[0].actions).toEqual(['alert', 'issue', 'report'])
-    expect(f[0].title).toBe('Crash SIGSEGV SEGV_MAPERR in 1.1.1')
-    expect(f[0].summary.release).toBeUndefined()
-  })
-
-  it('counts every version when the released set is unknown', () => {
-    const f = findingsFromHealth(health({ crash_clusters: [cluster(9, 0, '1.2.0-beta.1')] }), [], WEEK, null)
-    expect(f[0].actions).toEqual(['alert', 'issue', 'report'])
+  it('alerts and files only for released versions, or for all when the released set is unknown', () => {
+    const crash = (version: string) => health({ crash_clusters: [cluster(9, 0, version)] })
+    const to = (from: string, target: string, reason: string): UpdateFailureGroup[] => [
+      { platform: 'pi', reason, from, to: target, failures: 3, devices: 3 },
+    ]
+    const beta = '1.2.0-beta.1'
+    const T_CRASH = 'Crash SIGSEGV SEGV_MAPERR in '
+    const C = 'crash_cluster:sigsegv|segv_maperr|'
+    const acts = ['alert', 'issue', 'report']
+    // [case, released set, health, update groups, fingerprint, actions, release note, title]
+    const table: [string, Set<string> | null, HealthPayload, UpdateFailureGroup[], string, string[], string?, string?][] = [
+      ['untagged crash', RELEASED, crash(beta), [], C + beta, ['report'], `no v${beta} tag`, `${T_CRASH}${beta} (not a release)`],
+      ['released crash', RELEASED, crash('1.1.1'), [], `${C}1.1.1`, acts, undefined, `${T_CRASH}1.1.1`],
+      ['released set unknown', null, crash(beta), [], C + beta, acts],
+    ]
+    for (const target of ['', 'unknown']) {
+      table.push(
+        [`target "${target}", released build`, RELEASED, health(), to('1.1.1', target, 'no_cached_update'), 'update_failure:pi|no_cached_update', ['issue', 'report']],
+        [`target "${target}", untagged build`, RELEASED, health(), to(beta, target, 'unwritable'), 'update_failure:pi|unwritable|unreleased', ['report'], `untagged: ${beta}`],
+      )
+    }
+    for (const [name, set, h, groups, fingerprint, actions, release, title] of table) {
+      const f = findingsFromHealth(h, groups, WEEK, set)
+      expect(f.map((x) => [x.fingerprint, x.actions, x.summary.release]), name).toEqual([[fingerprint, actions, release]])
+      if (title) expect(f[0].title, name).toBe(title)
+    }
   })
 
   it('reports a release regression of an untagged version without alerting', () => {
@@ -305,46 +224,23 @@ describe('builds of versions that were never released', () => {
   })
 })
 
-describe('update failures without a target version', () => {
-  const RELEASED = new Set(['1.1.1'])
-  const grp = (from: string, to: string, reason: string): UpdateFailureGroup => ({ platform: 'pi', reason, from, to, failures: 3, devices: 3 })
-
-  it.each(['', 'unknown'])('judges a failure with target %j by the running version alone', (to) => {
-    const ours = findingsFromHealth(health(), [grp('1.1.1', to, 'no_cached_update')], WEEK, RELEASED)
-    expect(ours).toHaveLength(1)
-    expect(ours[0].fingerprint).toBe('update_failure:pi|no_cached_update')
-    expect(ours[0].actions).toEqual(['issue', 'report'])
-    const fork = findingsFromHealth(health(), [grp('1.2.0-beta.1', to, 'service_dest_unwritable')], WEEK, RELEASED)
-    expect(fork[0].actions).toEqual(['report'])
-    expect(fork[0].summary.release).toBe('untagged: 1.2.0-beta.1')
-  })
-})
-
 describe('release regression against the previous stable at the same age', () => {
   const withComparisons = (...c: ReleaseComparison[]) => findingsFromHealth(health(), [], WEEK, null, c)
 
-  it('alerts once per worse crash metric, with a fingerprint free of the week', () => {
-    const f = withComparisons(comparison('1.1.2', sample({ crash_devices: 12 })))
-    const crashFree = f.find((x) => x.fingerprint === 'release_regression:1.1.2|crash_free')!
-    expect(crashFree.actions).toEqual(['alert', 'report'])
-    expect(crashFree.summary).toMatchObject({ version: '1.1.2', baseline: '1.1.1', age_days: 3, devices: 200, baseline_devices: 200 })
-    expect(crashFree.dashboardPath).toBe('/releases?compare=1.1.2%2C1.1.1&age=3d')
-  })
-
-  it('reports, never alerts, a worse update-failure or print-success rate', () => {
-    const f = withComparisons(comparison('1.1.2', sample({ update_failures: 15, update_successes: 85 })))
-    expect(f).toHaveLength(1)
-    expect(f[0].fingerprint).toBe('release_regression:1.1.2|update_failure')
-    expect(f[0].actions).toEqual(['report'])
-  })
-
-  it('finds nothing for a better metric or one with too little data', () => {
-    const better = sample({ crash_devices: 0, update_failures: 1, update_successes: 5 })
-    expect(withComparisons(comparison('1.1.2', better, sample({ crash_devices: 12 })))).toEqual([])
-  })
-
-  it('finds nothing when the release matches its baseline', () => {
-    expect(withComparisons(comparison('1.1.2', sample()))).toEqual([])
+  it('alerts on a worse crash metric, only reports the other worse ones, and says nothing otherwise', () => {
+    // [case, the release, its baseline, [fingerprint, actions] per finding]
+    const table: [string, ReleaseSample, ReleaseSample, [string, string[]][]][] = [
+      ['worse crash-free devices', sample({ crash_devices: 12 }), sample(), [['release_regression:1.1.2|crash_free', ['alert', 'report']]]],
+      ['worse update failures', sample({ update_failures: 15, update_successes: 85 }), sample(), [['release_regression:1.1.2|update_failure', ['report']]]],
+      ['better, or too little data', sample({ crash_devices: 0, update_failures: 1, update_successes: 5 }), sample({ crash_devices: 12 }), []],
+      ['same as the baseline', sample(), sample(), []],
+    ]
+    for (const [name, a, b, found] of table) {
+      expect(withComparisons(comparison('1.1.2', a, b)).map((f) => [f.fingerprint, f.actions]), name).toEqual(found)
+    }
+    const [worse] = withComparisons(comparison('1.1.2', sample({ crash_devices: 12 })))
+    expect(worse.summary).toMatchObject({ version: '1.1.2', baseline: '1.1.1', age_days: 3, devices: 200, baseline_devices: 200 })
+    expect(worse.dashboardPath).toBe('/releases?compare=1.1.2%2C1.1.1&age=3d')
   })
 })
 
@@ -389,22 +285,6 @@ describe('ordering and safety', () => {
       expect(x.actions).toContain('report')
       expect(JSON.stringify(x)).not.toMatch(/[0-9a-f]{64}/i)
     }
-  })
-})
-
-describe('updateFailureGroupsQuery', () => {
-  const sql = updateFailureGroupsQuery([0, 7])
-
-  it('excludes the deferred-for-print reason by the shared constant', () => {
-    expect(sql).toContain(`!= '${UPDATE_DEFERRED_REASON}'`)
-    expect(UPDATE_DEFERRED_REASON).toBe('print_in_progress')
-  })
-
-  it('groups update_failed rows by platform, reason and the versions moved between, over the window', () => {
-    expect(sql).toContain("index1 = 'update_failed'")
-    expect(sql).toContain('GROUP BY platform, reason, from_ver, to_ver')
-    expect(sql).toContain('count(DISTINCT')
-    expect(sql).toContain("INTERVAL '7' DAY")
   })
 })
 

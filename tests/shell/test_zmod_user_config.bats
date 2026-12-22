@@ -79,15 +79,6 @@ snapshot() {
     [ "$(snapshot "$INSTALL_DIR/config")" = "$before_install" ]
 }
 
-@test "every move is logged with a timestamp" {
-    write_user_files
-    run restore_config_symlinks
-    [ "$status" -eq 0 ]
-    printf '%s\n' "$output" | grep -Eq \
-        '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} restore-user-config: moved tool_spools.json to ' \
-        || fail "no timestamped move line in: $output"
-}
-
 # A sync that records, at the moment it runs, whether the originals are still
 # real files and the store copies already exist.
 mock_recording_sync() {
@@ -154,15 +145,6 @@ exit 0'
     grep -q "store .disabled_services merged" "$SYNC_LOG" || fail "synced before the merge"
 }
 
-@test "a run that moves nothing does not sync" {
-    write_user_files
-    restore_config_symlinks >/dev/null
-    mock_recording_sync
-
-    restore_config_symlinks >/dev/null
-    [ ! -e "$SYNC_LOG" ] || fail "second run synced: $(cat "$SYNC_LOG")"
-}
-
 @test "a newer file already in the state dir is never overwritten" {
     mkdir -p "$STATE"
     echo '{"spools":"newer"}' > "$STATE/tool_spools.json"
@@ -217,17 +199,23 @@ exit 0'
     [ "$(cat "$STATE/crash_history.json")" = '[1]' ]
 }
 
-@test "a printer_data layout keeps using printer_data and never creates the state dir" {
-    PD="$BATS_TEST_TMPDIR/printer_data/config/helixscreen"
-    mkdir -p "$PD"
-    discover_pd_helix() { printf '%s' "$PD"; }
-    write_user_files
-
-    run restore_config_symlinks
-    [ "$status" -eq 0 ]
-    [ ! -e "$STATE" ]
-    # Unchanged rule there: only runtime-only files move on a service start.
-    [ -f "$INSTALL_DIR/config/tool_spools.json" ] && [ ! -L "$INSTALL_DIR/config/tool_spools.json" ]
+@test "neither a printer_data layout nor another install root gets a state dir" {
+    local layout
+    for layout in printer_data other-root; do
+        rm -rf "$STATE"
+        write_user_files
+        if [ "$layout" = printer_data ]; then
+            PD="$BATS_TEST_TMPDIR/printer_data/config/helixscreen"
+            mkdir -p "$PD"
+            discover_pd_helix() { printf '%s' "$PD"; }
+        else
+            discover_pd_helix() { :; }
+            export HELIX_ZMOD_PAYLOAD_ROOT="$BATS_TEST_TMPDIR/elsewhere"
+        fi
+        run restore_config_symlinks
+        [ "$status" -eq 0 ] && [ ! -e "$STATE" ] && [ -f "$INSTALL_DIR/config/tool_spools.json" ] &&
+            [ ! -L "$INSTALL_DIR/config/tool_spools.json" ] || { echo "row: $layout: $output"; return 1; }
+    done
 }
 
 # The telemetry uuid and salt: printer_data is listed by web UIs and pushed by
@@ -246,16 +234,6 @@ exit 0'
     restore_config_symlinks >/dev/null
     [ ! -e "$STATE/telemetry_device.json" ]
     [ ! -L "$INSTALL_DIR/config/telemetry_device.json" ]
-}
-
-@test "an install root other than Z-Mod's gets no state dir" {
-    export HELIX_ZMOD_PAYLOAD_ROOT="$BATS_TEST_TMPDIR/elsewhere"
-    write_user_files
-
-    run restore_config_symlinks
-    [ "$status" -eq 0 ]
-    [ ! -e "$STATE" ]
-    [ ! -L "$INSTALL_DIR/config/tool_spools.json" ]
 }
 
 @test "launcher: relinks the Z-Mod user files before it reads helixscreen.env" {

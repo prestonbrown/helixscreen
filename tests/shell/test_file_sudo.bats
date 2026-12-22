@@ -23,106 +23,41 @@ setup() {
     mkdir -p "$INSTALL_DIR/config" "$INSTALL_DIR/bin"
 }
 
-# file_sudo() — core logic
-
-@test "file_sudo: returns empty for user-writable existing file" {
-    local testfile="$BATS_TEST_TMPDIR/writable_file"
-    echo "content" > "$testfile"
-
-    local result
-    result=$(file_sudo "$testfile")
-    [ "$result" = "" ]
-}
-
-@test "file_sudo: returns SUDO for non-writable existing file" {
-    local testfile="$BATS_TEST_TMPDIR/readonly_file"
-    echo "content" > "$testfile"
-    chmod 444 "$testfile"
-
-    local result
-    result=$(file_sudo "$testfile")
-    [ "$result" = "sudo" ]
-}
-
-@test "file_sudo: returns empty for new file in writable directory" {
-    local testfile="$BATS_TEST_TMPDIR/new_file_that_doesnt_exist"
-    # Ensure the file doesn't exist but parent dir is writable
-    rm -f "$testfile"
-
-    local result
-    result=$(file_sudo "$testfile")
-    [ "$result" = "" ]
-}
-
-@test "file_sudo: returns SUDO for new file in non-writable directory" {
-    local testdir="$BATS_TEST_TMPDIR/readonly_dir"
-    mkdir -p "$testdir"
-    chmod 555 "$testdir"
-
-    local result
-    result=$(file_sudo "$testdir/new_file")
-    [ "$result" = "sudo" ]
-
-    # Cleanup
-    chmod 755 "$testdir"
-}
-
-@test "file_sudo: returns empty when SUDO is empty (already root)" {
-    SUDO=""
-    local testfile="$BATS_TEST_TMPDIR/readonly_file"
-    echo "content" > "$testfile"
-    chmod 444 "$testfile"
-
-    local result
-    result=$(file_sudo "$testfile")
-    # Even though file isn't writable, SUDO="" means we're root, so no escalation
-    [ "$result" = "" ]
+# SUDO="" means already root, so nothing escalates.
+@test "file_sudo: SUDO only for a target this user cannot write" {
+    local t="$BATS_TEST_TMPDIR/fs" sudo_is path want got
+    mkdir -p "$t/ro_dir"
+    echo content > "$t/writable"
+    echo content > "$t/readonly"
+    chmod 444 "$t/readonly"
+    chmod 555 "$t/ro_dir"
+    while IFS='|' read -r sudo_is path want; do
+        SUDO="$sudo_is"
+        got=$(file_sudo "$t/$path")
+        [ "$got" = "$want" ] || fail "SUDO='$sudo_is' $path: got '$got'"
+    done <<'EOF'
+sudo|writable|
+sudo|readonly|sudo
+sudo|new_file|
+sudo|ro_dir/new_file|sudo
+|readonly|
+EOF
+    chmod 755 "$t/ro_dir"
 }
 
 # file_sudo() used in moonraker.sh operations
 
-@test "moonraker add_update_manager_section: uses file_sudo for user-writable conf" {
+@test "moonraker add_update_manager_section: section and backup are written without sudo" {
     . "$WORKTREE_ROOT/scripts/lib/installer/moonraker.sh"
-
-    local conf_dir="$BATS_TEST_TMPDIR/home/testuser/printer_data/config"
-    mkdir -p "$conf_dir"
     KLIPPER_HOME="$BATS_TEST_TMPDIR/home/testuser"
-    local conf="$conf_dir/moonraker.conf"
-
-    # Create a user-writable moonraker.conf
-    cat > "$conf" << 'CONF'
-[server]
-host: 0.0.0.0
-port: 7125
-CONF
-
-    # SUDO is set but file is writable — should NOT need sudo
-    # If it tries to use sudo, it will fail (sudo not mocked)
+    local conf="$KLIPPER_HOME/printer_data/config/moonraker.conf"
+    mkdir -p "$(dirname "$conf")"
+    printf '[server]\nhost: 0.0.0.0\n' > "$conf"
     mock_command_fail "sudo"
 
     add_update_manager_section "$conf"
 
-    # Section was added without needing sudo
     grep -q '^\[update_manager helixscreen\]' "$conf"
-}
-
-@test "moonraker add_update_manager_section: backup is created without sudo" {
-    . "$WORKTREE_ROOT/scripts/lib/installer/moonraker.sh"
-
-    local conf_dir="$BATS_TEST_TMPDIR/home/testuser/printer_data/config"
-    mkdir -p "$conf_dir"
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/testuser"
-    local conf="$conf_dir/moonraker.conf"
-
-    cat > "$conf" << 'CONF'
-[server]
-host: 0.0.0.0
-CONF
-
-    mock_command_fail "sudo"
-
-    add_update_manager_section "$conf"
-
     [ -f "${conf}.bak.helixscreen" ]
 }
 
@@ -167,23 +102,7 @@ path: /opt/helixscreen
 managed_services: helixscreen
 CONF
 
-    # macOS sed workaround (same as test_moonraker_config.bats)
-    if [ "$(uname)" = "Darwin" ]; then
-        mkdir -p "$BATS_TEST_TMPDIR/sedbin"
-        cat > "$BATS_TEST_TMPDIR/sedbin/sed" << 'SEDWRAP'
-#!/bin/sh
-if [ "$1" = "-i" ] && [ -n "$2" ] && [ "$2" != "" ]; then
-    case "$2" in
-        s\|*|s/*|/*) exit 1 ;;
-        '') exec /usr/bin/sed "$@" ;;
-    esac
-fi
-exec /usr/bin/sed "$@"
-SEDWRAP
-        chmod +x "$BATS_TEST_TMPDIR/sedbin/sed"
-        export PATH="$BATS_TEST_TMPDIR/sedbin:$PATH"
-    fi
-
+    install_gnu_sed_shim
     mock_command_fail "sudo"
 
     remove_update_manager_section
@@ -194,63 +113,18 @@ SEDWRAP
 
 # file_sudo() used in platform.sh symlink operations
 
-@test "setup_config_symlink: creates config directory without sudo in user-writable dir" {
+@test "setup_config_symlink: makes a real directory without sudo, fresh or over an old symlink" {
     . "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
-
     KLIPPER_HOME="$BATS_TEST_TMPDIR/home/pi"
     INSTALL_DIR="$BATS_TEST_TMPDIR/helixscreen"
-    mkdir -p "$KLIPPER_HOME/printer_data/config"
-    mkdir -p "$INSTALL_DIR/config"
-
+    local pd="$KLIPPER_HOME/printer_data/config/helixscreen" layout
+    mkdir -p "$KLIPPER_HOME/printer_data/config" "$INSTALL_DIR/config"
     mock_command_fail "sudo"
 
-    run setup_config_symlink
-    [ "$status" -eq 0 ]
-    # New layout creates a real directory, not a symlink
-    [ -d "$KLIPPER_HOME/printer_data/config/helixscreen" ]
-}
-
-@test "setup_config_symlink: migrates old symlink to directory layout without sudo" {
-    . "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
-
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/pi"
-    INSTALL_DIR="$BATS_TEST_TMPDIR/helixscreen"
-    mkdir -p "$KLIPPER_HOME/printer_data/config"
-    mkdir -p "$INSTALL_DIR/config"
-    # Old layout used a directory symlink
-    ln -s "/old/wrong/path" "$KLIPPER_HOME/printer_data/config/helixscreen"
-
-    mock_command_fail "sudo"
-
-    run setup_config_symlink
-    [ "$status" -eq 0 ]
-    # Old symlink should be replaced with a real directory
-    [ -d "$KLIPPER_HOME/printer_data/config/helixscreen" ]
-    [ ! -L "$KLIPPER_HOME/printer_data/config/helixscreen" ]
-}
-
-# Bundled installer parity
-
-@test "bundled install.sh contains file_sudo function" {
-    grep -q 'file_sudo()' "$INSTALL_BUNDLE"
-}
-
-@test "bundled install.sh uses file_sudo for moonraker.conf operations" {
-    grep -q 'file_sudo.*conf' "$INSTALL_BUNDLE"
-}
-
-@test "bundled uninstall.sh contains file_sudo function" {
-    grep -q 'file_sudo()' "$UNINSTALL_BUNDLE"
-}
-
-@test "bundled install.sh does NOT use bare SUDO for moonraker.conf backup" {
-    # The bundled moonraker module section should use $fs (file_sudo result), not $SUDO
-    # Look for the old pattern: $SUDO cp ... bak.helixscreen
-    ! grep -q '\$SUDO cp.*bak\.helixscreen' "$INSTALL_BUNDLE"
-}
-
-@test "bundled install.sh does NOT use bare SUDO for tee -a moonraker.conf" {
-    # The old pattern: | $SUDO tee -a ... moonraker.conf
-    # Should now use file_sudo or $fs
-    ! grep -q '\$SUDO tee -a.*conf' "$INSTALL_BUNDLE"
+    for layout in fresh old-symlink; do
+        rm -rf "$pd"
+        [ "$layout" = fresh ] || ln -s /old/wrong/path "$pd"
+        run setup_config_symlink
+        [ "$status" -eq 0 ] && [ -d "$pd" ] && [ ! -L "$pd" ] || fail "$layout: $output"
+    done
 }

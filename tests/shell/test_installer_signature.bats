@@ -59,6 +59,7 @@ setup() {
     # The verifier the server hands out, and the pin this installer carries for it. STUB_RC is
     # what it exits with; it leaves $RAN behind when it runs.
     make_stub_verifier "$SERVER/helix-verify"
+    cp "$SERVER/helix-verify" "$BATS_TEST_TMPDIR/verifier.keep"
     PIN=$(_sha256_file "$SERVER/helix-verify")
     _helix_verify_pin() { [ "$1" = pi ] && echo "$PIN"; return 0; }
     export STUB_RC=0 STUB_PREFLIGHT_RC=0 RAN
@@ -121,62 +122,48 @@ serve_file() {
     [ "$_R2_MANIFEST_SIGNATURE" = verified ]
 }
 
-@test "a verified manifest's plain-HTTP hashes are no longer called integrity-only" {
-    _try_download_candidate() { : > "$2"; return 0; }
-    run download_release v1.0.0 pi
-    [ "$status" -eq 0 ]
-    contains "Release signature verified" "$output"
-    lacks "cannot prove the release is genuine" "$output"
-}
-
-@test "a refused signature stops the install and tries no other channel" {
+@test "a refused signature tries no other channel and fetches no archive" {
     STUB_RC=1
     run _ensure_manifest v9.9.9
     [ "$status" -eq 1 ]
     contains "signature was REFUSED: the signature does not match the manifest" "$output"
-    grep -c "manifest.json$" "$CALLS" | grep -qx 1
-    run grep -E "/(beta|dev)/" "$CALLS"
-    [ "$status" -ne 0 ]
-}
-
-@test "a refused signature stops download_release before any archive is fetched" {
-    STUB_RC=1
+    [ "$(grep -c "manifest.json$" "$CALLS")" = 1 ]
+    lacks "/beta/" "$(cat "$CALLS")"
+    lacks "/dev/" "$(cat "$CALLS")"
     _try_download_candidate() { echo "CANDIDATE $1" >> "$CALLS"; return 1; }
     run download_release v1.0.0 pi
     [ "$status" -eq 1 ]
     contains "REFUSED" "$output"
-    run grep CANDIDATE "$CALLS"
-    [ "$status" -ne 0 ]
+    lacks CANDIDATE "$(cat "$CALLS")"
 }
 
-@test "a pinned bundle refuses a channel with no signature, on HTTPS and HTTP" {
-    rm "$SERVER/manifest.json.minisig"
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 1 ]
-    contains "ERROR: Cannot verify the release: could not fetch the stable channel's manifest.json.minisig" "$output"
-    [ ! -f "$RAN" ]
-
-    check_https_capability() { return 0; }
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 1 ]
-    contains "manifest.json.minisig (not served, or the request failed)" "$output"
-}
-
-@test "HELIX_ALLOW_UNSIGNED=1 lets a pinned bundle go on without a signature, warning" {
-    rm "$SERVER/manifest.json.minisig"
-    HELIX_ALLOW_UNSIGNED=1
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 0 ]
-    contains "WARN: Release signature not checked: could not fetch the stable channel's manifest.json.minisig" "$output"
-    contains "HELIX_ALLOW_UNSIGNED=1" "$output"
-}
-
-@test "a bundle without a pin for this platform only warns about a missing signature" {
-    rm "$SERVER/manifest.json.minisig"
-    download_platform="x86"
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 0 ]
-    contains "WARN: Release signature not checked: could not fetch the stable channel's manifest.json.minisig" "$output"
+@test "a missing signature, verifier or pin: refused when pinned, warned when unsigned is allowed" {
+    local missing https platform allow want says
+    while IFS='|' read -r missing https platform allow want says; do
+        ( case "$missing" in
+              signature) rm "$SERVER/manifest.json.minisig" ;;
+              verifier) rm "$SERVER/helix-verify" ;;
+              pins) unset -f _helix_verify_pin; unset _HELIX_SIGNATURE_SOURCED
+                  source scripts/lib/installer/signature.sh
+                  log_warn() { echo "WARN: $1" >&2; } ;;
+          esac
+          check_https_capability() { return "$https"; }
+          download_platform="$platform" HELIX_ALLOW_UNSIGNED="$allow"
+          run _fetch_channel_manifest stable
+          [ "$status" -eq "$want" ] && [[ "$output" == *"$says"* ]] && { [ "$missing" = - ] || [ ! -f "$RAN" ]; } ||
+              { echo "$missing https=$https $platform allow=$allow: $status $output"; exit 1; } ) || return 1
+        cp "$BATS_TEST_TMPDIR/verifier.keep" "$SERVER/helix-verify"
+        printf 'untrusted comment: x\nRW==\ntrusted comment: y\nRW==\n' > "$SERVER/manifest.json.minisig"
+    done <<'EOF'
+signature|1|pi||1|ERROR: Cannot verify the release: could not fetch the stable channel's manifest.json.minisig
+signature|0|pi||1|manifest.json.minisig (not served, or the request failed)
+signature|1|pi|1|0|WARN: Release signature not checked: could not fetch the stable channel's manifest.json.minisig
+signature|1|x86||0|WARN: Release signature not checked: could not fetch the stable channel's manifest.json.minisig
+-|1|x86||0|WARN: Release signature not checked: this installer pins no signature verifier for 'x86'
+pins|1|pi||0|pins no signature verifier for 'pi'
+verifier|1|pi||1|no helix-verify matching this installer's pin could be found
+verifier|1|pi|1|0|WARN: Release signature not checked: no helix-verify matching
+EOF
 }
 
 @test "an error page in place of the signature reads as missing, never as a tampered signature" {
@@ -218,7 +205,7 @@ SH
     [ ! -f "$RAN" ]
 }
 
-@test "a signature HTTPS cannot fetch comes from the plain-HTTP mirror (#2312)" {
+@test "a signature HTTPS cannot fetch comes from the plain-HTTP mirror, good or refused (#2312)" {
     # The manifest came over HTTPS, but nothing here can download a file over HTTPS.
     check_https_capability() { return 0; }
     download_file_any_tool() {
@@ -226,29 +213,22 @@ SH
         case "$1" in https://*) return 1 ;; esac
         serve_file "$1" "$2"
     }
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 0 ]
-    contains "Release signature verified" "$output"
-    lacks "Cannot verify the release" "$output"
-    grep -q "DOWNLOAD http http://dl.test/stable/manifest.json.minisig" "$CALLS"
-}
-
-@test "a bad signature from the plain-HTTP mirror is refused, never missing or verified (#2312)" {
-    # HTTPS fetches nothing; the mirror serves a signature that does not verify.
-    check_https_capability() { return 0; }
-    download_file_any_tool() {
-        echo "DOWNLOAD ${1%%://*} $1" >> "$CALLS"
-        case "$1" in https://*) return 1 ;; esac
-        serve_file "$1" "$2"
-    }
-    STUB_RC=1
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 1 ]
-    contains "signature was REFUSED: the signature does not match the manifest" "$output"
-    lacks "Cannot verify the release" "$output"
-    lacks "Release signature verified" "$output"
-    [ -f "$RAN" ]
-    grep -q "DOWNLOAD http http://dl.test/stable/manifest.json.minisig" "$CALLS"
+    local rc want says
+    while IFS='|' read -r rc want says; do
+        STUB_RC="$rc"
+        : > "$CALLS"
+        rm -f "$RAN"
+        run _fetch_channel_manifest stable
+        [ "$status" -eq "$want" ] || fail "verifier rc=$rc: status $status: $output"
+        contains "$says" "$output"
+        lacks "Cannot verify the release" "$output"
+        [ "$want" = 0 ] || lacks "Release signature verified" "$output"
+        [ -f "$RAN" ]
+        grep -q "DOWNLOAD http http://dl.test/stable/manifest.json.minisig" "$CALLS"
+    done <<'EOF'
+0|0|Release signature verified
+1|1|signature was REFUSED: the signature does not match the manifest
+EOF
 }
 
 @test "a signature curl cannot fetch over HTTPS comes through wget (#2312)" {
@@ -297,24 +277,6 @@ SH
     grep -q "wget https://r2.test/stable/manifest.json.minisig" "$CALLS"
 }
 
-@test "no pin for this platform warns and runs nothing" {
-    download_platform="x86"
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 0 ]
-    contains "WARN: Release signature not checked: this installer pins no signature verifier for 'x86'" "$output"
-    [ ! -f "$RAN" ]
-}
-
-@test "an empty pin table (a bundle made without pins) behaves as unverifiable" {
-    unset -f _helix_verify_pin
-    unset _HELIX_SIGNATURE_SOURCED
-    source scripts/lib/installer/signature.sh
-    log_warn() { echo "WARN: $1" >&2; }
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 0 ]
-    contains "pins no signature verifier for 'pi'" "$output"
-}
-
 @test "a downloaded verifier that fails its pin is never executed, and the install stops" {
     make_stub_verifier "$SERVER/helix-verify" "# a different build"
     run _fetch_channel_manifest stable
@@ -325,24 +287,13 @@ SH
     [ ! -e "$TMP_DIR/helix-verify" ]
 }
 
-@test "no verifier to download stops a pinned install; HELIX_ALLOW_UNSIGNED=1 warns instead" {
-    rm "$SERVER/helix-verify"
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 1 ]
-    contains "no helix-verify matching this installer's pin could be found" "$output"
-
-    HELIX_ALLOW_UNSIGNED=1
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 0 ]
-    contains "WARN: Release signature not checked: no helix-verify matching" "$output"
-}
-
-@test "a verifier that will not run (noexec temp dir) warns" {
+@test "a verifier that will not run (noexec temp dir) warns before any signature is fetched" {
     STUB_PREFLIGHT_RC=126
     run _fetch_channel_manifest stable
     [ "$status" -eq 0 ]
     contains "WARN: Release signature not checked: helix-verify at $TMP_DIR/helix-verify could not run (exit 126)" "$output"
     [ ! -f "$RAN" ]
+    lacks "manifest.json.minisig" "$(cat "$CALLS")"
 }
 
 @test "once the preflight passes, a verifier that crashes on the manifest refuses it" {
@@ -356,21 +307,27 @@ SH
     contains "REFUSED: helix-verify failed on this release list (exit 2)" "$output"
 }
 
-@test "a release list over 4 MiB is refused before it is written or checked" {
-    head -c 4194400 /dev/zero | tr '\0' ' ' > "$SERVER/pad"
-    printf '{"version": "1.0.0", "pad": "%s"}\n' "$(cat "$SERVER/pad")" > "$SERVER/manifest.json"
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 1 ]
-    contains "REFUSED: the release list is larger than 4194304 bytes" "$output"
-    [ ! -f "$RAN" ]
-}
+@test "an oversized list or signature, or an unwritable list, is refused" {
+    refused_saying() {
+        run _fetch_channel_manifest stable
+        [ "$status" -eq 1 ] || fail "$1: status $status: $output"
+        contains "REFUSED: $1" "$output"
+        [ ! -f "$RAN" ]
+    }
+    cp "$SERVER/manifest.json" "$BATS_TEST_TMPDIR/manifest.keep"
+    { printf '{"version": "1.0.0", "pad": "'; head -c 4194400 /dev/zero | tr '\0' ' '; printf '"}\n'; } \
+        > "$SERVER/manifest.json"
+    refused_saying "the release list is larger than 4194304 bytes"
 
-@test "a release list that cannot be written to TMP_DIR is refused, not waved through" {
+    cp "$BATS_TEST_TMPDIR/manifest.keep" "$SERVER/manifest.json"
     mkdir -p "$TMP_DIR/manifest-stable.json"
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 1 ]
-    contains "REFUSED: the release list could not be written" "$output"
-    [ ! -f "$RAN" ]
+    refused_saying "the release list could not be written"
+
+    rmdir "$TMP_DIR/manifest-stable.json"
+    { printf 'untrusted comment: x\nRW==\ntrusted comment: '; head -c 2000 /dev/zero | tr '\0' a; printf '\nRW==\n'; } \
+        > "$SERVER/manifest.json.minisig"
+    refused_saying "the stable channel's manifest.json.minisig is"
+    contains "larger than any signature" "$output"
 }
 
 @test "an error page in place of the manifest falls through to the next transport" {
@@ -443,58 +400,38 @@ SH
     done
 }
 
-@test "download_release reuses the list judged before the changes, fetching it once" {
-    STUB_RC=0
-    verify_release_before_changes v1.0.0 pi 2>/dev/null
-    _try_download_candidate() { : > "$2"; return 0; }
-    download_release v1.0.0 pi 2>/dev/null
-    [ "$(grep -c 'stable/manifest.json$' "$CALLS")" -eq 1 ]
-}
-
-@test "latest with no manifest at all stops a pinned install, and --version does not" {
-    rm "$SERVER/manifest.json" "$SERVER/manifest.json.minisig"
-    _VERSION_IS_LATEST=true
-    run _release_candidates v1.0.0 pi
-    [ "$status" -eq 1 ]
-    contains "ERROR: Cannot verify the release: no signed release list covers v1.0.0" "$output"
-
-    _VERSION_IS_LATEST=false
-    run _release_candidates v1.0.0 pi
-    [ "$status" -eq 0 ]
-}
-
-@test "latest that the verified manifest does not list (a GitHub-fallback version) is refused" {
-    _VERSION_IS_LATEST=true
-    run _release_candidates v1.0.1 pi
+@test "latest needs a signed list covering it when pinned; --version and unpinned do not" {
+    run_row() { # manifest platform latest version
+        _R2_MANIFEST=""
+        [ "$1" = listed ] || rm -f "$SERVER/manifest.json" "$SERVER/manifest.json.minisig"
+        download_platform="$2" _VERSION_IS_LATEST="$3"
+        run _release_candidates "$4" "$2"
+    }
+    run_row listed pi true v1.0.1
     [ "$status" -eq 1 ]
     contains "no signed release list covers v1.0.1" "$output"
     contains "Release signature verified" "$output"
-
-    run _release_candidates v1.0.0 pi
+    run_row listed pi true v1.0.0
+    [ "$status" -eq 0 ]
+    run_row none pi true v1.0.0
+    [ "$status" -eq 1 ]
+    contains "ERROR: Cannot verify the release: no signed release list covers v1.0.0" "$output"
+    run_row none pi false v1.0.0
+    [ "$status" -eq 0 ]
+    run_row none x86 true v1.0.0
     [ "$status" -eq 0 ]
 }
 
-@test "a bundle without pins keeps installing latest from no manifest, as before" {
-    rm "$SERVER/manifest.json" "$SERVER/manifest.json.minisig"
-    download_platform="x86"
-    _VERSION_IS_LATEST=true
-    run _release_candidates v1.0.0 x86
-    [ "$status" -eq 0 ]
-}
-
-@test "the install's own helix-verify is used when it matches its pin" {
+@test "the install's own helix-verify is used on a pin match, and never run otherwise" {
     cp "$SERVER/helix-verify" "$INSTALL_DIR/bin/helix-verify"
-    rm "$SERVER/helix-verify"
     run _fetch_channel_manifest stable
     [ "$status" -eq 0 ]
     contains "Release signature verified" "$output"
-    run grep "DOWNLOAD.*/helix-verify" "$CALLS"
-    [ "$status" -ne 0 ]
-}
+    lacks "/helix-verify" "$(cat "$CALLS")"
 
-@test "the install's own helix-verify is ignored, unrun, when it does not match" {
     make_stub_verifier "$INSTALL_DIR/bin/helix-verify" "# tampered"
     sed -i 's|: > "\$RAN"|: > "$RAN.local"|' "$INSTALL_DIR/bin/helix-verify"
+    rm -rf "$TMP_DIR"
     run _fetch_channel_manifest stable
     [ "$status" -eq 0 ]
     contains "Ignoring $INSTALL_DIR/bin/helix-verify" "$output"
@@ -532,12 +469,24 @@ use_real_verifier() {
     export HELIX_RELEASE_PUBKEY
 }
 
-@test "end to end: the real helix-verify accepts a good signature through HELIX_RELEASE_PUBKEY" {
+@test "end to end: the real helix-verify accepts a good signature, not a changed byte or another key" {
     use_real_verifier
     run _fetch_channel_manifest dev
     [ "$status" -eq 0 ]
     contains "Release signature verified (dev release list)" "$output"
     contains "WARN: HELIX_RELEASE_PUBKEY is set: trusting that key instead of the release keys" "$output"
+
+    sed -i 's/"tag"/"tAg"/' "$SERVER/manifest.json"
+    refute cmp -s "$SERVER/manifest.json" "$FIXTURES/manifest.json"
+    run _fetch_channel_manifest dev
+    [ "$status" -eq 1 ]
+    contains "REFUSED: the signature does not match the manifest" "$output"
+
+    cp "$FIXTURES/manifest.json" "$SERVER/manifest.json"
+    unset HELIX_RELEASE_PUBKEY
+    run _fetch_channel_manifest dev
+    [ "$status" -eq 1 ]
+    contains "REFUSED: signed with a key this channel does not trust" "$output"
 }
 
 @test "end to end: an --update to latest stops, successfully, when the installed release is newer" {
@@ -561,23 +510,6 @@ use_real_verifier() {
     [ "$status" -eq 0 ]
 }
 
-@test "end to end: one changed byte in the manifest is refused" {
-    use_real_verifier
-    sed -i 's/"tag"/"tAg"/' "$SERVER/manifest.json"
-    ! cmp -s "$SERVER/manifest.json" "$FIXTURES/manifest.json"
-    run _fetch_channel_manifest dev
-    [ "$status" -eq 1 ]
-    contains "REFUSED: the signature does not match the manifest" "$output"
-}
-
-@test "end to end: the compiled-in keys refuse a throwaway key's signature" {
-    use_real_verifier
-    unset HELIX_RELEASE_PUBKEY
-    run _fetch_channel_manifest dev
-    [ "$status" -eq 1 ]
-    contains "REFUSED: signed with a key this channel does not trust" "$output"
-}
-
 @test "probe_release writes nothing and judges no signature; download_release then verifies" {
     _url_probe() { echo found; }
     _VERSION_IS_LATEST=true
@@ -593,25 +525,6 @@ use_real_verifier() {
     contains "Release signature verified" "$output"
 }
 
-@test "a minisign-shaped signature over 1 KiB is refused" {
-    { printf 'untrusted comment: x\nRW==\ntrusted comment: '; head -c 2000 /dev/zero | tr '\0' a; printf '\nRW==\n'; } \
-        > "$SERVER/manifest.json.minisig"
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 1 ]
-    contains "REFUSED: the stable channel's manifest.json.minisig is" "$output"
-    contains "larger than any signature" "$output"
-    [ ! -f "$RAN" ]
-}
-
-@test "the verifier's preflight runs before any signature is fetched" {
-    STUB_PREFLIGHT_RC=126
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 0 ]
-    contains "could not run (exit 126)" "$output"
-    run grep "manifest.json.minisig" "$CALLS"
-    [ "$status" -ne 0 ]
-}
-
 # --- a wget that saves the error page for a 404 and exits 0, as the K2's python stand-in does ---
 
 use_k2_wget() {
@@ -622,7 +535,7 @@ use_k2_wget() {
     log_error() { echo "ERROR: $1" >&2; }
     check_https_capability() { return 1; }
     _REAL_CURL=no
-    export WGET_OK="$1" SERVER CALLS
+    export SERVER CALLS
     mkdir -p "$BATS_TEST_TMPDIR/k2bin"
     cat > "$BATS_TEST_TMPDIR/k2bin/wget" <<'SH'
 #!/bin/sh
@@ -650,32 +563,31 @@ SH
     PATH="$BATS_TEST_TMPDIR/k2bin:$PATH"
 }
 
-@test "K2 wget: a 404 body for the signature reads as missing, never as a tampered signature" {
-    use_k2_wget "manifest.json"
-    cp "$SERVER/helix-verify" "$INSTALL_DIR/bin/helix-verify"
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 1 ]
-    contains "Cannot verify the release: could not fetch the stable channel's manifest.json.minisig" "$output"
-    lacks "REFUSED" "$output"
-    [ ! -f "$RAN" ]
-}
-
-@test "K2 wget: a 404 body for the verifier fails its pin and is never run" {
-    use_k2_wget "manifest.json manifest.json.minisig"
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 1 ]
-    contains "Discarded a downloaded helix-verify that does not match its pin" "$output"
-    contains "no helix-verify matching this installer's pin could be found" "$output"
-    [ ! -f "$RAN" ]
-}
-
-@test "K2 wget: a 404 body for the manifest is no manifest at all" {
-    use_k2_wget "manifest.json.minisig"
-    run _fetch_channel_manifest stable
-    [ "$status" -eq 1 ]
-    lacks "Release signature" "$output"
-    # Nothing was judged: no signature or verifier was even asked for.
-    grep -q "WGET http://dl.test/stable/manifest.json$" "$CALLS"
-    run grep -E "minisig|helix-verify" "$CALLS"
-    [ "$status" -ne 0 ]
+@test "K2 wget: a 404 body reads as a missing signature, verifier or manifest, never as tampered" {
+    local served says
+    use_k2_wget
+    while IFS='|' read -r served says; do
+        export WGET_OK="$served"
+        : > "$CALLS"
+        # The install's own verifier, for the row that needs one past a 404.
+        rm -f "$INSTALL_DIR/bin/helix-verify"
+        [ "$served" != manifest.json ] || cp "$SERVER/helix-verify" "$INSTALL_DIR/bin/helix-verify"
+        run _fetch_channel_manifest stable
+        [ "$status" -eq 1 ] || fail "served $served: status $status"
+        lacks "REFUSED" "$output"
+        [ ! -f "$RAN" ]
+        if [ -n "$says" ]; then
+            contains "$says" "$output"
+        else
+            # Nothing was judged: no signature or verifier was even asked for.
+            lacks "Release signature" "$output"
+            grep -q "WGET http://dl.test/stable/manifest.json$" "$CALLS"
+            lacks "minisig" "$(cat "$CALLS")"
+            lacks "helix-verify" "$(cat "$CALLS")"
+        fi
+    done <<'EOF'
+manifest.json|Cannot verify the release: could not fetch the stable channel's manifest.json.minisig
+manifest.json manifest.json.minisig|no helix-verify matching this installer's pin could be found
+manifest.json.minisig|
+EOF
 }

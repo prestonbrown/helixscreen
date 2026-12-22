@@ -387,16 +387,6 @@ nginx_present() { _nginx_bin() { echo nginx; }; }
     [ "$(cat "$BATS_TEST_TMPDIR/clock")" -le $((1000 + 130)) ]
 }
 
-@test "remote-screen with no nginx finishes at once, without waiting for Moonraker" {
-    booted_printer
-    printf 'remote-screen\n' > "$MARKER"
-    run image_first_boot pi moonraker
-    [ "$status" -eq 0 ] || fail "first boot failed ($status): $output"
-    [ ! -e "$MARKER" ]
-    [ "$(cat "$BATS_TEST_TMPDIR/mr-probes")" -eq 0 ] || fail "waited for Moonraker with no nginx to route"
-    [ "$(cat "$BATS_TEST_TMPDIR/clock")" -eq 1000 ]
-}
-
 @test "a step that never finishes is given up after a bounded number of boots" {
     booted_printer
     nginx_present

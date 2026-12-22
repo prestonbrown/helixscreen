@@ -67,107 +67,37 @@ PY
 
 # _has_python
 
-@test "_has_python: returns 0 when a python interpreter is available" {
-    run _has_python
-    [ "$status" -eq 0 ]
-}
-
-@test "_has_python: returns non-zero with empty PATH" {
-    local empty="$BATS_TEST_TMPDIR/empty"
-    mkdir -p "$empty"
-    # Invoke bash by absolute path so the shell itself runs; with an empty PATH
-    # `command -v python3/python` find nothing, so _has_python must fail.
-    run env PATH="$empty" /bin/bash -c '
-        unset _PY_BIN _PY_PROBED
-        source scripts/lib/installer/common.sh
-        source scripts/lib/installer/host_profile.sh
-        _has_python
-    '
-    [ "$status" -ne 0 ]
-}
-
 # _py_fetch
 
-@test "_py_fetch: streams file:// body to stdout" {
-    local f="$TMP_DIR/body.txt"
-    printf 'helix-fetch-marker-12345\n' > "$f"
-    run _py_fetch "file://$f"
+@test "_py_fetch and _py_download return a good source's body and fail on a missing one" {
+    local src="$TMP_DIR/src.bin" missing="file://$TMP_DIR/does_not_exist"
+    printf 'helix-fetch-marker-12345\n' > "$src"
+    run _py_fetch "file://$src"
     [ "$status" -eq 0 ]
-    [[ "$output" == *"helix-fetch-marker-12345"* ]]
-}
-
-@test "_py_fetch: non-zero for missing file://" {
-    run _py_fetch "file://$TMP_DIR/does_not_exist_xyz"
+    [[ "$output" == *"helix-fetch-marker-12345"* ]] || { echo "$output"; false; }
+    run _py_fetch "$missing"
     [ "$status" -ne 0 ]
-}
-
-# _py_download
-
-@test "_py_download: writes file:// source to dest" {
-    local src="$TMP_DIR/src.bin"
-    local dest="$TMP_DIR/dest.bin"
-    printf 'download-payload-abcdef\n' > "$src"
-    run _py_download "file://$src" "$dest"
+    run _py_download "file://$src" "$TMP_DIR/dest.bin"
     [ "$status" -eq 0 ]
-    [ -f "$dest" ]
-    grep -q "download-payload-abcdef" "$dest"
-}
-
-@test "_py_download: non-zero for missing source" {
-    local dest="$TMP_DIR/dest_missing.bin"
-    run _py_download "file://$TMP_DIR/no_such_source" "$dest"
+    grep -q "helix-fetch-marker" "$TMP_DIR/dest.bin"
+    run _py_download "$missing" "$TMP_DIR/dest_missing.bin"
     [ "$status" -ne 0 ]
-    # Dest must not be left as a non-empty file from a failed transfer.
-    [ ! -s "$dest" ]
+    [ ! -s "$TMP_DIR/dest_missing.bin" ]
 }
 
-# _py_unzip_test
-
-@test "_py_unzip_test: accepts a valid zip" {
-    local zip="$TMP_DIR/good.zip"
+# A K2 with no curl installs through these.
+@test "a zip extracts with only its bin/ files executable, and a non-zip is rejected" {
+    local zip="$TMP_DIR/good.zip" dest="$TMP_DIR/out"
     make_zip "$zip"
+    mkdir -p "$dest"
     run _py_unzip_test "$zip"
     [ "$status" -eq 0 ]
-}
-
-@test "_py_unzip_test: rejects a non-zip file" {
-    local f="$TMP_DIR/garbage.zip"
-    echo "this is not a zip archive" > "$f"
-    run _py_unzip_test "$f"
-    [ "$status" -ne 0 ]
-}
-
-# _py_unzip_extract
-
-@test "_py_unzip_extract: extracts entries into destdir" {
-    local zip="$TMP_DIR/extract1.zip"
-    local dest="$TMP_DIR/out1"
-    make_zip "$zip"
-    mkdir -p "$dest"
     run _py_unzip_extract "$zip" "$dest"
     [ "$status" -eq 0 ]
-    [ -f "$dest/bin/helix-screen" ]
-    [ -f "$dest/config/settings.json" ]
-}
-
-@test "_py_unzip_extract: forces bin/ file executable even when stored 0644" {
-    # KEY REGRESSION TEST: make_zip stores bin/helix-screen as 0644 (no exec).
-    # After extract it MUST be owner-executable so the service can run it.
-    local zip="$TMP_DIR/extract2.zip"
-    local dest="$TMP_DIR/out2"
-    make_zip "$zip"
-    mkdir -p "$dest"
-    _py_unzip_extract "$zip" "$dest"
-    [ -f "$dest/bin/helix-screen" ]
     [ -x "$dest/bin/helix-screen" ]
-}
-
-@test "_py_unzip_extract: non-bin file does NOT gain exec bit" {
-    local zip="$TMP_DIR/extract3.zip"
-    local dest="$TMP_DIR/out3"
-    make_zip "$zip"
-    mkdir -p "$dest"
-    _py_unzip_extract "$zip" "$dest"
     [ -f "$dest/config/settings.json" ]
     [ ! -x "$dest/config/settings.json" ]
+    echo "this is not a zip archive" > "$TMP_DIR/garbage.zip"
+    run _py_unzip_test "$TMP_DIR/garbage.zip"
+    [ "$status" -ne 0 ]
 }

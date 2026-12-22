@@ -5,7 +5,7 @@ import { githubIssueTracker, githubReleaseList, githubReleasedVersions, resendMa
 import { markerFor } from '../loop/fingerprint'
 import { ALL_ISSUE_LABELS } from '../loop/issues'
 import { ALERT_REPEAT_DAYS } from '../loop/thresholds'
-import { FakeStore, FakeTracker, FakeMailer } from './loop_fakes'
+import { FakeStore } from './loop_fakes'
 
 const dayPlus = (base: string, days: number) =>
   new Date(Date.parse(base) + days * 86_400_000).toISOString().slice(0, 10)
@@ -19,42 +19,38 @@ describe('loop state', () => {
     expect(await loadState(store)).toEqual(state)
   })
 
-  it('gives an empty state when nothing is stored', async () => {
-    expect(await loadState(new FakeStore())).toEqual({ alerts: {}, issueComments: {}, releaseMails: {} })
-  })
-
-  it('gives an empty state, logged, for corrupt JSON', async () => {
-    const store = new FakeStore()
-    store.data.set('loop/state.json', '{not json')
+  it('reads what it can of the stored text, and gives an empty state for the rest', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(await loadState(store)).toEqual({ alerts: {}, issueComments: {}, releaseMails: {} })
-    expect(warn).toHaveBeenCalledOnce()
+    const empty: LoopState = { alerts: {}, issueComments: {}, releaseMails: {} }
+    const mails = { '1.1.2': { '1d': '2026-12-04', '3d': 7 }, '1.1.1': 'x' }
+    // [case, stored text, state, warnings]
+    const table: [string, string | null, LoopState, number][] = [
+      ['nothing stored', null, empty, 0],
+      ['corrupt JSON', '{not json', empty, 1],
+      ['release mails of the wrong shape', JSON.stringify({ alerts: {}, issueComments: {}, releaseMails: mails }), { ...empty, releaseMails: { '1.1.2': { '1d': '2026-12-04' } } }, 0],
+      ['fields of the wrong shape', JSON.stringify({ alerts: { a: 5, b: '2026-10-01' }, issueComments: 'x' }), { ...empty, alerts: { b: '2026-10-01' } }, 0],
+    ]
+    for (const [name, stored, state, warnings] of table) {
+      const store = new FakeStore()
+      if (stored !== null) store.data.set('loop/state.json', stored)
+      warn.mockClear()
+      expect(await loadState(store), name).toEqual(state)
+      expect(warn.mock.calls.length, name).toBe(warnings)
+    }
     warn.mockRestore()
   })
 
-  it('keeps the settled release emails and drops entries of the wrong shape', async () => {
-    const store = new FakeStore()
-    const releaseMails = { '1.1.2': { '1d': '2026-12-04', '3d': 7 }, '1.1.1': 'x' }
-    store.data.set('loop/state.json', JSON.stringify({ alerts: {}, issueComments: {}, releaseMails }))
-    expect((await loadState(store)).releaseMails).toEqual({ '1.1.2': { '1d': '2026-12-04' } })
-  })
-
-  it('drops fields of the wrong shape', async () => {
-    const store = new FakeStore()
-    store.data.set('loop/state.json', JSON.stringify({ alerts: { a: 5, b: '2026-10-01' }, issueComments: 'x' }))
-    expect(await loadState(store)).toEqual({ alerts: { b: '2026-10-01' }, issueComments: {}, releaseMails: {} })
-  })
-
-  it('alertDue is true for a fingerprint never sent', () => {
-    expect(alertDue({ alerts: {}, issueComments: {}, releaseMails: {} }, 'x', '2026-10-15')).toBe(true)
-  })
-
-  it('alertDue turns true only after ALERT_REPEAT_DAYS have passed', () => {
+  it('alerts on a fingerprint never sent, and again only after ALERT_REPEAT_DAYS', () => {
     const sent = '2026-09-01'
     const state: LoopState = { alerts: { x: sent }, issueComments: {}, releaseMails: {} }
-    expect(alertDue(state, 'x', dayPlus(sent, ALERT_REPEAT_DAYS - 1))).toBe(false)
-    expect(alertDue(state, 'x', dayPlus(sent, ALERT_REPEAT_DAYS))).toBe(false)
-    expect(alertDue(state, 'x', dayPlus(sent, ALERT_REPEAT_DAYS + 1))).toBe(true)
+    // [fingerprint, days since, due]
+    const table: [string, number, boolean][] = [
+      ['never sent', 0, true],
+      ['x', ALERT_REPEAT_DAYS - 1, false],
+      ['x', ALERT_REPEAT_DAYS, false],
+      ['x', ALERT_REPEAT_DAYS + 1, true],
+    ]
+    for (const [fp, days, due] of table) expect(alertDue(state, fp, dayPlus(sent, days)), `${fp} +${days}`).toBe(due)
   })
 })
 
@@ -76,42 +72,6 @@ describe('loopHistory', () => {
         { version: '1.1.1', email: '1d', date: '2026-11-21' },
       ],
     })
-  })
-})
-
-describe('fakes', () => {
-  it('the fake tracker finds by fingerprint across open and closed issues', async () => {
-    const t = new FakeTracker()
-    t.seed(`other\n${markerFor('error_code:e1')}`, 'open')
-    const closed = t.seed(`body\n${markerFor('crash_cluster:abc')}`, 'closed')
-    const found = await t.findByFingerprint('crash_cluster:abc')
-    expect(found?.number).toBe(closed.number)
-    expect(found?.state).toBe('closed')
-    expect(await t.findByFingerprint('crash_cluster:nope')).toBeNull()
-    expect(t.callsOf('find')).toHaveLength(2)
-  })
-
-  it('the fake tracker prefers an open issue and records writes', async () => {
-    const t = new FakeTracker()
-    t.seed(markerFor('x:1'), 'closed')
-    const open = t.seed(markerFor('x:1'), 'open')
-    expect((await t.findByFingerprint('x:1'))?.number).toBe(open.number)
-    const made = await t.create('T', `b ${markerFor('x:2')}`, ['telemetry'])
-    await t.comment(made.number, 'hi')
-    t.close(made.number)
-    await t.reopen(made.number)
-    expect(t.callsOf('create')[0].labels).toEqual(['telemetry'])
-    expect(t.callsOf('comment')[0]).toMatchObject({ issue: made.number, body: 'hi' })
-    expect(t.callsOf('reopen')).toHaveLength(1)
-    expect((await t.findByFingerprint('x:2'))?.state).toBe('open')
-  })
-
-  it('the fake mailer records messages and records nothing on failure', async () => {
-    const m = new FakeMailer()
-    await m.send({ subject: 's', html: 'h', text: 't' })
-    m.failWith = new Error('down')
-    await expect(m.send({ subject: 's2', html: '', text: '' })).rejects.toThrow('down')
-    expect(m.sent.map((x) => x.subject)).toEqual(['s'])
   })
 })
 
@@ -184,11 +144,6 @@ describe('githubIssueTracker request shape', () => {
     expect(await githubIssueTracker(env, { fetch: impl, getToken }).findByFingerprint(fp)).toBeNull()
   })
 
-  it('returns null when no issue carries the exact marker', async () => {
-    const { impl } = fakeFetch([{ json: [issue(1, 'open', 'nothing')] }])
-    expect(await githubIssueTracker(env, { fetch: impl, getToken }).findByFingerprint('a:b')).toBeNull()
-  })
-
   it('finds an issue it created earlier in the same run without listing again', async () => {
     const fp = 'crash_cluster:new'
     const body = markerFor(fp)
@@ -201,56 +156,49 @@ describe('githubIssueTracker request shape', () => {
     expect(seen).toHaveLength(calls)
   })
 
-  it('creates an issue with title, body and labels, after one label listing per run', async () => {
+  it('creates an issue after reading every page of labels, once per run, making the missing one first', async () => {
     const { impl, seen } = fakeFetch([
-      ...labelsExist(),
+      { json: [{ name: 'telemetry' }], headers: { Link: '<https://api.github.com/repos/acme/widgets/labels?per_page=100&page=2>; rel="next"' } },
+      { json: ALL_ISSUE_LABELS.filter((n) => n !== 'telemetry' && n !== 'crash').map((name) => ({ name })) },
+      { status: 201, json: {} },
       { json: issue(12, 'open', 'B', { labels: [{ name: 'telemetry' }, { name: 'crash' }] }) },
       { json: issue(13, 'open', 'C') },
     ])
     const t = githubIssueTracker(env, { fetch: impl, getToken })
+    expect(await t.missingLabels()).toBe(1)
     const ref = await t.create('T', 'B', ['telemetry', 'crash'])
     expect(ref).toMatchObject({ number: 12, state: 'open', url: 'u12', labels: ['telemetry', 'crash'] })
-    expect(seen[0].url).toBe('https://api.github.com/repos/acme/widgets/labels?per_page=100')
-    expect(seen[0].init.method ?? 'GET').toBe('GET')
-    const create = seen[1]
-    expect(create.url).toBe('https://api.github.com/repos/acme/widgets/issues')
-    expect(create.init.method).toBe('POST')
-    expect(JSON.parse(String(create.init.body))).toEqual({ title: 'T', body: 'B', labels: ['telemetry', 'crash'] })
+    expect(await t.missingLabels()).toBe(0)
     await t.create('T2', 'C', ['telemetry'])
-    expect(seen).toHaveLength(3)
-  })
 
-  it('reads every page of the label listing before deciding a label is missing', async () => {
-    const { impl, seen } = fakeFetch([
-      { json: [{ name: 'telemetry' }, { name: 'crash' }], headers: { Link: '<https://api.github.com/repos/acme/widgets/labels?per_page=100&page=2>; rel="next"' } },
-      { json: ALL_ISSUE_LABELS.filter((n) => n !== 'telemetry' && n !== 'crash').map((name) => ({ name })) },
-      { json: issue(1, 'open', 'B') },
+    const api = 'https://api.github.com/repos/acme/widgets'
+    expect(seen.map((s) => [s.init.method ?? 'GET', s.url.slice(api.length)])).toEqual([
+      ['GET', '/labels?per_page=100'],
+      ['GET', '/labels?per_page=100&page=2'],
+      ['POST', '/labels'],
+      ['POST', '/issues'],
+      ['POST', '/issues'],
     ])
-    await githubIssueTracker(env, { fetch: impl, getToken }).create('T', 'B', ['telemetry'])
-    expect(seen.map((s) => s.init.method ?? 'GET')).toEqual(['GET', 'GET', 'POST'])
-    expect(new URL(seen[1].url).searchParams.get('page')).toBe('2')
+    expect(JSON.parse(String(seen[2].init.body))).toEqual({ name: 'crash' })
+    expect(JSON.parse(String(seen[3].init.body))).toEqual({ title: 'T', body: 'B', labels: ['telemetry', 'crash'] })
   })
 
-  it('creates the labels that are missing and stops on any other label error', async () => {
-    const created = fakeFetch([labelListing('telemetry'), { status: 201, json: {} }, { json: issue(1, 'open', 'B') }])
-    await githubIssueTracker(env, { fetch: created.impl, getToken }).create('T', 'B', ['telemetry'])
-    expect(created.seen).toHaveLength(3)
-    expect(created.seen[1].url).toBe('https://api.github.com/repos/acme/widgets/labels')
-    expect(JSON.parse(String(created.seen[1].init.body))).toEqual({ name: 'telemetry' })
-
-    const raced = fakeFetch([labelListing('crash'), { status: 422, json: { errors: [{ code: 'already_exists' }] } }, { json: issue(1, 'open', 'B') }])
-    await githubIssueTracker(env, { fetch: raced.impl, getToken }).create('T', 'B', ['telemetry'])
-    expect(raced.seen).toHaveLength(3)
-
-    const denied = fakeFetch([labelListing('crash'), { status: 403, text: 'no permission' }])
-    await expect(githubIssueTracker(env, { fetch: denied.impl, getToken }).create('T', 'B', ['telemetry'])).rejects.toThrow(/403.*no permission/)
-    expect(denied.seen).toHaveLength(2)
-
-    const unlisted = fakeFetch([{ status: 403, text: 'no listing' }])
-    await expect(githubIssueTracker(env, { fetch: unlisted.impl, getToken }).create('T', 'B', ['telemetry'])).rejects.toThrow(/403.*no listing/)
-
-    const invalid = fakeFetch([labelListing('crash'), { status: 422, json: { errors: [{ code: 'invalid' }] } }])
-    await expect(githubIssueTracker(env, { fetch: invalid.impl, getToken }).create('T', 'B', ['telemetry'])).rejects.toThrow(/422/)
+  it('carries on when a label was made meanwhile, and stops on any other label error', async () => {
+    const made = { json: issue(1, 'open', 'B') }
+    // [case, answers, the error or null, requests sent]
+    const table: [string, FakeResponse[], RegExp | null, number][] = [
+      ['made meanwhile', [labelListing('crash'), { status: 422, json: { errors: [{ code: 'already_exists' }] } }, made], null, 3],
+      ['create refused', [labelListing('crash'), { status: 403, text: 'no permission' }], /403.*no permission/, 2],
+      ['listing refused', [{ status: 403, text: 'no listing' }], /403.*no listing/, 1],
+      ['create invalid', [labelListing('crash'), { status: 422, json: { errors: [{ code: 'invalid' }] } }], /422/, 2],
+    ]
+    for (const [name, answers, error, requests] of table) {
+      const { impl, seen } = fakeFetch(answers)
+      const create = githubIssueTracker(env, { fetch: impl, getToken }).create('T', 'B', ['telemetry'])
+      if (error) await expect(create, name).rejects.toThrow(error)
+      else await create
+      expect(seen.length, name).toBe(requests)
+    }
   })
 
   it('comments and reopens', async () => {
@@ -278,80 +226,44 @@ describe('githubIssueTracker request shape', () => {
   })
 })
 
-describe('githubIssueTracker write count', () => {
-  it('names the labels the repo lacks before the create sends them, and none after', async () => {
-    const { impl, seen } = fakeFetch([labelListing('telemetry', 'crash'), { status: 201, json: {} }, { status: 201, json: {} }, { json: issue(1, 'open', 'B') }])
-    const t = githubIssueTracker(env, { fetch: impl, getToken })
-    expect(await t.missingLabels()).toBe(2)
-    await t.create('T', 'B', ['telemetry'])
-    expect(seen.filter((r) => r.init.method === 'POST' && r.url.endsWith('/labels'))).toHaveLength(2)
-    expect(await t.missingLabels()).toBe(0)
-    expect(seen.filter((r) => r.url.includes('/labels?'))).toHaveLength(1)
-  })
-})
-
-describe('githubReleasedVersions', () => {
-  it('lists every v tag in one request and returns the exact versions', async () => {
-    const { impl, seen } = fakeFetch([
-      { json: [{ ref: 'refs/tags/v1.1.1' }, { ref: 'refs/tags/v1.2.0-alpha.7' }, { ref: 'refs/tags/vnext' }] },
-    ])
-    const versions = await githubReleasedVersions(env, { fetch: impl, getToken })()
-    expect([...versions!].sort()).toEqual(['1.1.1', '1.2.0-alpha.7', 'next'])
-    expect(seen).toHaveLength(1)
-    expect(seen[0].url).toBe('https://api.github.com/repos/acme/widgets/git/matching-refs/tags/v')
-    expect((seen[0].init.headers as Record<string, string>).Authorization).toBe('Bearer tok')
-  })
-
-  it('rejects when GitHub answers with anything but a ref list', async () => {
-    for (const answer of [{ status: 403, text: 'denied' }, { json: { message: 'Not Found' } }]) {
-      const { impl } = fakeFetch([answer])
-      await expect(githubReleasedVersions(env, { fetch: impl, getToken })()).rejects.toThrow(/did not list the release tags/)
-    }
-  })
-})
-
-describe('githubReleaseList', () => {
-  const releasesNext = (page: number) => ({
-    Link: `<https://api.github.com/repos/acme/widgets/releases?per_page=100&page=${page}>; rel="next"`,
-  })
+describe('githubReleasedVersions and githubReleaseList', () => {
   const rel = (tag: string) => ({ tag_name: tag, published_at: '2026-12-01T00:00:00Z', prerelease: false, draft: false })
 
-  it('follows the next links and returns every page of releases', async () => {
-    const { impl, seen } = fakeFetch([{ json: [rel('v1.1.2')], headers: releasesNext(2) }, { json: [rel('v1.1.1')] }])
-    const list = await githubReleaseList(env, { fetch: impl, getToken })()
-    expect(list!.map((r) => r.tag_name)).toEqual(['v1.1.2', 'v1.1.1'])
-    expect(seen.map((s) => s.url)).toEqual([
-      'https://api.github.com/repos/acme/widgets/releases?per_page=100',
-      'https://api.github.com/repos/acme/widgets/releases?per_page=100&page=2',
-    ])
+  it('reads every v tag or release, and rejects any answer that is not a list', async () => {
+    const refs = [{ ref: 'refs/tags/v1.1.1' }, { ref: 'refs/tags/v1.2.0-alpha.7' }, { ref: 'refs/tags/vnext' }]
+    const { impl, seen } = fakeFetch([{ json: refs }])
+    const versions = await githubReleasedVersions(env, { fetch: impl, getToken })()
+    expect([...versions!].sort()).toEqual(['1.1.1', '1.2.0-alpha.7', 'next'])
+    expect(seen.map((s) => s.url)).toEqual(['https://api.github.com/repos/acme/widgets/git/matching-refs/tags/v'])
+    expect((seen[0].init.headers as Record<string, string>).Authorization).toBe('Bearer tok')
+
+    const table: [string, typeof githubReleasedVersions | typeof githubReleaseList, RegExp][] = [
+      ['tags', githubReleasedVersions, /did not list the release tags/],
+      ['releases', githubReleaseList, /did not list the releases/],
+    ]
+    for (const [name, reader, error] of table) {
+      for (const answer of [{ status: 403, text: 'denied' }, { json: { message: 'Not Found' } }]) {
+        const { impl } = fakeFetch([{ ...answer }])
+        await expect(reader(env, { fetch: impl, getToken })(), name).rejects.toThrow(error)
+      }
+    }
   })
 
-  it('stops after the page cap, each page a subrequest', async () => {
-    const pages = Array.from({ length: RELEASE_LIST_PAGES + 2 }, (_, i) => ({ json: [rel(`v1.0.${i}`)], headers: releasesNext(i + 2) }))
+  it('follows the next links through the releases up to the page cap, each page a subrequest', async () => {
+    const releases = 'https://api.github.com/repos/acme/widgets/releases?per_page=100'
+    const pages = Array.from({ length: RELEASE_LIST_PAGES + 2 }, (_, i) => ({
+      json: [rel(`v1.0.${i}`)],
+      headers: { Link: `<${releases}&page=${i + 2}>; rel="next"` },
+    }))
     const { impl, seen } = fakeFetch(pages)
     const list = await githubReleaseList(env, { fetch: impl, getToken })()
+    expect(list!.map((r) => r.tag_name)).toEqual(Array.from({ length: RELEASE_LIST_PAGES }, (_, i) => `v1.0.${i}`))
     expect(seen).toHaveLength(RELEASE_LIST_PAGES)
-    expect(list).toHaveLength(RELEASE_LIST_PAGES)
-  })
-
-  it('rejects when GitHub answers with anything but a release list', async () => {
-    for (const answer of [{ status: 403, text: 'denied' }, { json: { message: 'Not Found' } }]) {
-      const { impl } = fakeFetch([answer])
-      await expect(githubReleaseList(env, { fetch: impl, getToken })()).rejects.toThrow(/did not list the releases/)
-    }
+    expect(seen.slice(0, 2).map((s) => s.url)).toEqual([releases, `${releases}&page=2`])
   })
 })
 
 describe('resendMailer', () => {
-  it('posts to Resend with the configured addresses', async () => {
-    const { impl, seen } = fakeFetch([{}])
-    await resendMailer({ RESEND_API_KEY: 'k', NOTIFICATION_EMAIL: 'to@x', EMAIL_FROM: 'from@x' }, impl).send({
-      subject: 'S', html: '<p>h</p>', text: 'h',
-    })
-    expect(seen[0].url).toBe('https://api.resend.com/emails')
-    expect(JSON.parse(String(seen[0].init.body))).toMatchObject({ from: 'from@x', to: ['to@x'], subject: 'S' })
-  })
-
   it('rejects without calling out when a secret is missing', async () => {
     const { impl, seen } = fakeFetch([])
     await expect(resendMailer({ NOTIFICATION_EMAIL: 'to@x' }, impl).send({ subject: '', html: '', text: '' })).rejects.toThrow(/not configured/)

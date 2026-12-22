@@ -10,19 +10,7 @@
 # assertions. This wrapper is what puts it in `make test-shell`; without it the
 # suite runs and the launcher's selection logic is covered by nothing.
 
-@test "launcher binary selection suite passes" {
+@test "launcher binary selection suite passes and runs all 8 checks" {
     run bash tests/test_launcher_select.sh
-    if [ "$status" -ne 0 ]; then
-        echo "$output"
-    fi
-    [ "$status" -eq 0 ]
-}
-
-@test "launcher selection suite actually asserts something" {
-    # A harness that silently stopped finding the functions it extracts would
-    # exit 0 having checked nothing, and the wrapper above would call that a
-    # pass. Pin the count so a vanished test is a red, not a quieter green.
-    run bash tests/test_launcher_select.sh
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"Total tests: 8"* ]]
+    [ "$status" -eq 0 ] && [[ "$output" == *"Total tests: 8"* ]] || { echo "$output"; return 1; }
 }

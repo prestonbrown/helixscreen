@@ -29,9 +29,32 @@ setup() {
     unset HELIX_IGNORE_FIRMWARE_MANAGED
 }
 
-@test "stock firmware, no hook: guard passes" {
-    run _refuse_if_firmware_managed
-    [ "$status" -eq 0 ]
+# The hook binds its package only when gui selects helixscreen and the package
+# is there; gui defaults to snapmaker, and only /oem's config is read.
+@test "the guard passes wherever the firmware hook binds nothing" {
+    local hook gui package want
+    while IFS='|' read -r hook gui package; do
+        rm -rf "$HELIX_FIRMWARE_MANAGED_MARKER" && mkdir -p "$HELIX_FIRMWARE_MANAGED_MARKER"
+        [ -z "$hook" ] || paxx_hook
+        [ -z "$package" ] || paxx_package
+        case "$gui" in
+            lava:*)
+                mkdir -p "$HELIX_FIRMWARE_MANAGED_MARKER/home/lava/printer_data/config/extended"
+                printf '[components]\ngui: helixscreen\n' \
+                    > "$HELIX_FIRMWARE_MANAGED_MARKER/home/lava/printer_data/config/extended/extended2.cfg" ;;
+            ?*) paxx_gui "$gui" ;;
+        esac
+        run _refuse_if_firmware_managed
+        [ "$status" -eq 0 ] || fail "hook=$hook gui=$gui package=$package: refused: $output"
+    done <<'EOF'
+||
+hook|snapmaker|
+hook||
+hook|helixscreen|
+hook|snapmaker|package
+hook||package
+hook|lava:helixscreen|package
+EOF
 }
 
 paxx_hook() {
@@ -59,52 +82,8 @@ paxx_gui() {
     run _refuse_if_firmware_managed
     [ "$status" -ne 0 ]
     contains "managed by your firmware" "$output"
-    [[ "$output" == *"HELIX_IGNORE_FIRMWARE_MANAGED=1"* ]]
-}
-
-@test "lmd hook with gui: snapmaker and no package: guard passes" {
-    paxx_hook
-    paxx_gui snapmaker
-    run _refuse_if_firmware_managed
-    [ "$status" -eq 0 ]
-}
-
-@test "lmd hook without extended2.cfg: guard passes, as the hook binds nothing" {
-    paxx_hook
-    run _refuse_if_firmware_managed
-    [ "$status" -eq 0 ]
-}
-
-@test "gui: helixscreen with no package to bind: guard passes" {
-    paxx_hook
-    paxx_gui helixscreen
-    run _refuse_if_firmware_managed
-    [ "$status" -eq 0 ]
-}
-
-@test "PAXX package beside our install with gui: snapmaker: guard passes" {
-    paxx_hook
-    paxx_gui snapmaker
-    paxx_package
-    run _refuse_if_firmware_managed
-    [ "$status" -eq 0 ]
-}
-
-@test "hook and package with no extended2.cfg: guard passes, gui defaults to snapmaker" {
-    paxx_hook
-    paxx_package
-    run _refuse_if_firmware_managed
-    [ "$status" -eq 0 ]
-}
-
-@test "a config only under /home/lava/printer_data is not the one the hook reads" {
-    paxx_hook
-    paxx_package
-    local dir="$HELIX_FIRMWARE_MANAGED_MARKER/home/lava/printer_data/config/extended"
-    mkdir -p "$dir"
-    printf '[components]\ngui: helixscreen\n' > "$dir/extended2.cfg"
-    run _refuse_if_firmware_managed
-    [ "$status" -eq 0 ]
+    contains "HELIX_IGNORE_FIRMWARE_MANAGED=1" "$output"
+    contains "$HELIX_FIRMWARE_MANAGED_MARKER/etc/hooks/lmd.d/30-helixscreen.sh" "$output"
 }
 
 @test "hook and package with an unparsable config: guard aborts (fails closed)" {
@@ -165,13 +144,4 @@ paxx_gui() {
     export HELIX_IGNORE_FIRMWARE_MANAGED=1
     run _refuse_if_firmware_managed
     [ "$status" -eq 0 ]
-}
-
-@test "detected hook path is reported in the abort message" {
-    paxx_hook
-    paxx_gui helixscreen
-    paxx_package
-    run _refuse_if_firmware_managed
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"$HELIX_FIRMWARE_MANAGED_MARKER/etc/hooks/lmd.d/30-helixscreen.sh"* ]]
 }

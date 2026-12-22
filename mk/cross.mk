@@ -2735,7 +2735,8 @@ endef
 define assert-no-remote-control
 	@feat=$$(sed -n 's/^remote_control=//p' $(1)/.build-features 2>/dev/null); \
 	if [ -z "$$feat" ]; then \
-		echo "$(YELLOW)  WARNING: $(1)/.build-features missing or unstamped — cannot confirm this binary has no remote-control server$(RESET)"; \
+		echo "$(RED)$(BOLD)✗ $(1)/.build-features is missing or unstamped: nothing proves this binary has no remote-control server. Rebuild it.$(RESET)"; \
+		exit 1; \
 	elif [ "$$feat" = "yes" ]; then \
 		echo "$(RED)$(BOLD)✗ $(1)/helix-screen was built WITH the remote-control server.$(RESET)"; \
 		echo "$(YELLOW)  A release must not ship it. Rebuild with HELIX_PACKAGING=1 (what$(RESET)"; \
@@ -2754,7 +2755,8 @@ endef
 define assert-diag-uploads
 	@feat=$$(sed -n 's/^diag_uploads=//p' $(1)/.build-features 2>/dev/null); \
 	if [ -z "$$feat" ]; then \
-		echo "$(YELLOW)  WARNING: $(1)/.build-features missing or unstamped — cannot confirm this binary carries the upload marker$(RESET)"; \
+		echo "$(RED)$(BOLD)✗ $(1)/.build-features is missing or unstamped: nothing proves this binary carries the upload marker. Rebuild it.$(RESET)"; \
+		exit 1; \
 	elif [ "$$feat" != "yes" ]; then \
 		echo "$(RED)$(BOLD)✗ $(1)/helix-screen was built WITHOUT diagnostic uploads enabled.$(RESET)"; \
 		echo "$(YELLOW)  A release must upload crash telemetry. Rebuild with HELIX_PACKAGING=1$(RESET)"; \

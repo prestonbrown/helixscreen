@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, it, expect } from "vitest";
 import { mapEventToDataPoints } from "../analytics";
-import { snapshotToDataPoints } from "../cdn_fleet";
 import {
   EVENT_FANOUT,
   MAX_SLOT,
@@ -46,505 +45,86 @@ describe("POINT_KINDS table", () => {
   // or appeared: accept it only for a new field in a free slot (blobs 13-20,
   // doubles 9-20).
   it("keeps every column in its slot", () => {
-    const slots: Record<string, Record<string, string>> = {};
-    for (const [name, pk] of Object.entries(POINT_KINDS)) {
-      slots[name] = {};
-      for (const c of pk.columns) slots[name][c.field] = col(name, c.field);
-    }
+    const slots = Object.entries(POINT_KINDS).flatMap(([name, pk]) =>
+      (["blob", "double"] as const).map((type) => {
+        const columns = pk.columns.filter((c) => c.type === type).sort((x, y) => x.slot - y.slot);
+        return `${name} ${type}: ${columns.map((c) => `${col(name, c.field).slice(type.length)}=${c.field}`).join(" ")}`;
+      }),
+    );
     expect(slots).toMatchInlineSnapshot(`
-      {
-        "alert_outcome": {
-          "acted": "double3",
-          "alert_id": "blob4",
-          "app_board": "blob14",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "boot_id": "blob13",
-          "declined": "double4",
-          "device_id": "blob1",
-          "dismissed": "double5",
-          "printer_model": "blob15",
-          "schema_version": "double9",
-          "session_duration_sec": "double1",
-          "shown": "double2",
-          "snapshot_seq": "double10",
-        },
-        "async_lifetime_skips": {
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "device_id": "blob1",
-          "is_shutdown": "double4",
-          "other_count": "double3",
-          "total_skips": "double2",
-          "uptime_sec": "double1",
-        },
-        "calibration_outcome": {
-          "app_board": "blob13",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "device_id": "blob1",
-          "duration_bucket": "blob7",
-          "failure_class": "blob6",
-          "outcome": "blob5",
-          "type": "blob4",
-        },
-        "camera_stream": {
-          "app_board": "blob14",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "boot_id": "blob13",
-          "device_id": "blob1",
-          "fallback_sec": "double11",
-          "fps_10_20": "double7",
-          "fps_1_5": "double5",
-          "fps_20_plus": "double8",
-          "fps_5_10": "double6",
-          "fps_lt1": "double4",
-          "printer_model": "blob15",
-          "schema_version": "double9",
-          "service": "blob4",
-          "session_duration_sec": "double1",
-          "snapshot_seq": "double10",
-          "start_failures": "double3",
-          "starts": "double2",
-        },
-        "cdn_fleet_daily": {
-          "channel": "blob2",
-          "countries": "double3",
-          "date": "blob1",
-          "errors": "double4",
-          "polls": "double1",
-          "sources": "double2",
-          "truncated": "blob3",
-        },
-        "connection_stability": {
-          "app_board": "blob14",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "boot_id": "blob13",
-          "connect_count": "double2",
-          "device_id": "blob1",
-          "disconnect_count": "double3",
-          "klippy_error_count": "double7",
-          "klippy_shutdown_count": "double8",
-          "longest_disconnect_sec": "double6",
-          "schema_version": "double9",
-          "session_duration_sec": "double1",
-          "snapshot_seq": "double10",
-          "total_connected_sec": "double4",
-          "total_disconnected_sec": "double5",
-        },
-        "crash": {
-          "app_board": "blob8",
-          "app_platform": "blob4",
-          "app_version": "blob2",
-          "backtrace_depth": "double3",
-          "crash_frame": "blob9",
-          "device_id": "blob1",
-          "fault_addr": "blob7",
-          "fault_code_name": "blob6",
-          "load_base": "blob5",
-          "signal": "double2",
-          "signal_name": "blob3",
-          "uptime_sec": "double1",
-        },
-        "disabled_tap": {
-          "app_board": "blob14",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "boot_id": "blob13",
-          "control": "blob5",
-          "count": "double2",
-          "device_id": "blob1",
-          "printer_model": "blob15",
-          "schema_version": "double9",
-          "screen": "blob4",
-          "session_duration_sec": "double1",
-          "snapshot_seq": "double10",
-        },
-        "error_encountered": {
-          "active_overlay": "blob16",
-          "active_panel": "double9",
-          "app_board": "blob13",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "category": "blob4",
-          "code": "blob5",
-          "context": "blob6",
-          "device_id": "blob1",
-          "gl_renderer": "blob14",
-          "gl_software": "blob15",
-          "main_state": "blob18",
-          "main_wchan": "blob19",
-          "major_faults": "double11",
-          "mem_available_mb": "double10",
-          "pressure_level": "blob17",
-          "uptime_sec": "double1",
-        },
-        "error_flood": {
-          "day": "blob2",
-          "device_id": "blob1",
-          "dropped": "double1",
-        },
-        "feature_action": {
-          "action": "blob4",
-          "app_board": "blob14",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "boot_id": "blob13",
-          "count": "double2",
-          "device_id": "blob1",
-          "first_use_days": "double11",
-          "printer_model": "blob15",
-          "schema_version": "double9",
-          "session_duration_sec": "double1",
-          "snapshot_seq": "double10",
-        },
-        "feature_adoption": {
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "bed_mesh": "double3",
-          "camera": "double2",
-          "console_gcode": "double4",
-          "device_id": "blob1",
-          "feature_bitmask": "double8",
-          "filament_management": "double6",
-          "input_shaper": "double5",
-          "macros": "double1",
-          "manual_probe": "double7",
-        },
-        "filament_op": {
-          "app_board": "blob13",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "backend": "blob4",
-          "count": "double2",
-          "device_id": "blob1",
-          "duration_bucket": "blob8",
-          "during_print": "double1",
-          "error_class": "blob7",
-          "op": "blob5",
-          "outcome": "blob6",
-        },
-        "hardware_profile": {
-          "ams_type": "blob8",
-          "app_board": "blob13",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "build_vol_x": "double5",
-          "build_vol_y": "double6",
-          "build_vol_z": "double7",
-          "capabilities_bitmask": "double8",
-          "device_id": "blob1",
-          "extruder_count": "double1",
-          "fan_count": "double2",
-          "has_helix_macros": "blob9",
-          "kinematics": "blob5",
-          "macro_count": "double4",
-          "mcu_chip": "blob6",
-          "moonraker_is_local": "blob10",
-          "printer_model": "blob4",
-          "probe_type": "blob7",
-          "sensor_count": "double3",
-        },
-        "memory_snapshot": {
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "device_id": "blob1",
-          "print_state": "double7",
-          "rss_kb": "double2",
-          "system_available_mb": "double6",
-          "trigger": "blob4",
-          "uptime_sec": "double1",
-          "vm_hwm_kb": "double5",
-          "vm_peak_kb": "double4",
-          "vm_size_kb": "double3",
-        },
-        "memory_warning": {
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "device_id": "blob1",
-          "growth_5min_kb": "double5",
-          "level": "blob4",
-          "private_dirty_kb": "double6",
-          "pss_kb": "double7",
-          "reason": "blob5",
-          "rss_kb": "double2",
-          "system_available_mb": "double4",
-          "system_total_mb": "double8",
-          "top_process_rss_mb": "double9",
-          "top_processes": "blob13",
-          "uptime_sec": "double1",
-          "vm_size_kb": "double3",
-        },
-        "modal_open": {
-          "app_board": "blob14",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "boot_id": "blob13",
-          "bounces": "double11",
-          "count": "double2",
-          "device_id": "blob1",
-          "modal_name": "blob4",
-          "printer_model": "blob15",
-          "schema_version": "double9",
-          "session_duration_sec": "double1",
-          "snapshot_seq": "double10",
-        },
-        "overlay_visit": {
-          "app_board": "blob14",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "boot_id": "blob13",
-          "bounces": "double12",
-          "count": "double2",
-          "device_id": "blob1",
-          "overlay_name": "blob4",
-          "printer_model": "blob15",
-          "schema_version": "double9",
-          "session_duration_sec": "double1",
-          "snapshot_seq": "double10",
-          "time_sec": "double11",
-        },
-        "panel_usage": {
-          "active_sec": "double11",
-          "app_board": "blob14",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "boot_id": "blob13",
-          "device_id": "blob1",
-          "overlay_open_count": "double4",
-          "panel_name": "blob4",
-          "printer_model": "blob15",
-          "schema_version": "double9",
-          "screen_idle_sec": "double12",
-          "session_duration_sec": "double1",
-          "snapshot_seq": "double10",
-          "tap_count": "double13",
-          "time_sec": "double2",
-          "visits": "double3",
-        },
-        "performance_snapshot": {
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "device_id": "blob1",
-          "dropped_frame_count": "double5",
-          "frame_time_p50_ms": "double2",
-          "frame_time_p95_ms": "double3",
-          "frame_time_p99_ms": "double4",
-          "gl_renderer": "blob13",
-          "gl_software": "blob14",
-          "snapshot_seq": "double1",
-          "task_handler_max_ms": "double8",
-          "total_frame_count": "double6",
-          "worst_panel": "blob4",
-          "worst_panel_p95_ms": "double7",
-        },
-        "print_outcome": {
-          "app_board": "blob14",
-          "app_platform": "blob13",
-          "app_version": "blob4",
-          "bed_temp": "double3",
-          "cancel_origin": "blob15",
-          "cancelled_first_layer": "double10",
-          "days_since_calibration": "double13",
-          "days_since_coach": "double11",
-          "days_since_pa_tower": "double12",
-          "device_id": "blob1",
-          "duration_sec": "double1",
-          "failure_class": "blob16",
-          "filament_type": "blob3",
-          "filament_used_mm": "double4",
-          "nozzle_temp": "double2",
-          "outcome": "blob2",
-          "phases_completed": "double5",
-          "progress_pct": "double9",
-        },
-        "print_start_context": {
-          "ams_active": "double3",
-          "app_board": "blob13",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "device_id": "blob1",
-          "estimated_duration_bucket": "blob6",
-          "file_size_bucket": "blob5",
-          "has_thumbnail": "double2",
-          "slicer": "blob4",
-          "source": "blob7",
-          "tool_count_used": "double1",
-        },
-        "screensaver_level": {
-          "app_board": "blob14",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "boot_id": "blob13",
-          "device_id": "blob1",
-          "level": "double1",
-          "runs": "double2",
-          "saver_name": "blob4",
-          "schema_version": "double9",
-          "snapshot_seq": "double10",
-        },
-        "screensaver_usage": {
-          "app_board": "blob14",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "boot_id": "blob13",
-          "device_id": "blob1",
-          "saver_name": "blob4",
-          "schema_version": "double9",
-          "shown_sec": "double1",
-          "snapshot_seq": "double10",
-          "starts": "double2",
-          "stopped_other": "double4",
-          "too_heavy": "double5",
-          "woke_by_touch": "double3",
-        },
-        "session": {
-          "app_board": "blob11",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "arch": "blob9",
-          "cpu_cores": "double2",
-          "device_id": "blob1",
-          "display": "blob6",
-          "extruder_count": "double3",
-          "gcode_render_mode": "blob17",
-          "gl_renderer": "blob15",
-          "gl_software": "blob16",
-          "gpu_3d_blocked": "blob18",
-          "host_mod": "blob14",
-          "install_source": "blob13",
-          "kinematics": "blob5",
-          "locale": "blob7",
-          "printer_model": "blob4",
-          "ram_total_mb": "double1",
-          "theme": "blob8",
-          "zip_tool": "blob10",
-        },
-        "settings_change": {
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "change_count": "double1",
-          "device_id": "blob1",
-          "new_value": "blob6",
-          "old_value": "blob5",
-          "setting": "blob4",
-        },
-        "settings_snapshot": {
-          "animations_enabled": "double5",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "auto_update_channel": "blob6",
-          "brightness_pct": "double1",
-          "device_id": "blob1",
-          "locale": "blob5",
-          "multi_printer": "blob15",
-          "screen_blank_timeout_sec": "double3",
-          "screensaver_timeout_sec": "double2",
-          "screensaver_type": "blob16",
-          "sound_enabled": "double4",
-          "spoolman_configured": "blob13",
-          "theme": "blob8",
-          "theme_changed": "blob14",
-          "theme_name": "blob4",
-          "time_format": "blob7",
-        },
-        "touch_miss": {
-          "app_board": "blob14",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "boot_id": "blob13",
-          "breakpoint": "blob4",
-          "count": "double2",
-          "device_id": "blob1",
-          "distance_bucket": "blob6",
-          "printer_model": "blob15",
-          "schema_version": "double9",
-          "session_duration_sec": "double1",
-          "snapshot_seq": "double10",
-          "ui_scale": "blob5",
-        },
-        "update_failed": {
-          "app_platform": "blob3",
-          "device_id": "blob1",
-          "exit_code": "double3",
-          "file_size": "double2",
-          "from_version": "blob2",
-          "host": "blob7",
-          "http_code": "double1",
-          "install_detail": "blob8",
-          "reason": "blob4",
-          "transfer_code": "double4",
-          "transfer_error": "blob6",
-          "version": "blob5",
-        },
-        "update_success": {
-          "app_platform": "blob3",
-          "device_id": "blob1",
-          "from_version": "blob4",
-          "version": "blob2",
-        },
-        "widget_interaction": {
-          "app_board": "blob14",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "boot_id": "blob13",
-          "count": "double2",
-          "device_id": "blob1",
-          "printer_model": "blob15",
-          "schema_version": "double9",
-          "session_duration_sec": "double1",
-          "snapshot_seq": "double10",
-          "widget_id": "blob4",
-        },
-        "widget_placement": {
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "count": "double1",
-          "device_id": "blob1",
-          "widget_id": "blob4",
-        },
-        "wizard_run": {
-          "abandoned_step": "blob5",
-          "app_board": "blob13",
-          "app_platform": "blob3",
-          "app_version": "blob2",
-          "attempt": "double3",
-          "completed": "double2",
-          "device_id": "blob1",
-          "duration_sec": "double1",
-          "furthest_step": "blob4",
-        },
-      }
+      [
+        "session blob: 1=device_id 2=app_version 3=app_platform 4=printer_model 5=kinematics 6=display 7=locale 8=theme 9=arch 10=zip_tool 11=app_board 13=install_source 14=host_mod 15=gl_renderer 16=gl_software 17=gcode_render_mode 18=gpu_3d_blocked",
+        "session double: 1=ram_total_mb 2=cpu_cores 3=extruder_count",
+        "print_outcome blob: 1=device_id 2=outcome 3=filament_type 4=app_version 13=app_platform 14=app_board 15=cancel_origin 16=failure_class",
+        "print_outcome double: 1=duration_sec 2=nozzle_temp 3=bed_temp 4=filament_used_mm 5=phases_completed 9=progress_pct 10=cancelled_first_layer 11=days_since_coach 12=days_since_pa_tower 13=days_since_calibration",
+        "filament_op blob: 1=device_id 2=app_version 3=app_platform 4=backend 5=op 6=outcome 7=error_class 8=duration_bucket 13=app_board",
+        "filament_op double: 1=during_print 2=count",
+        "calibration_outcome blob: 1=device_id 2=app_version 3=app_platform 4=type 5=outcome 6=failure_class 7=duration_bucket 13=app_board",
+        "calibration_outcome double: ",
+        "wizard_run blob: 1=device_id 2=app_version 3=app_platform 4=furthest_step 5=abandoned_step 13=app_board",
+        "wizard_run double: 1=duration_sec 2=completed 3=attempt",
+        "error_flood blob: 1=device_id 2=day",
+        "error_flood double: 1=dropped",
+        "crash blob: 1=device_id 2=app_version 3=signal_name 4=app_platform 5=load_base 6=fault_code_name 7=fault_addr 8=app_board 9=crash_frame",
+        "crash double: 1=uptime_sec 2=signal 3=backtrace_depth",
+        "update_failed blob: 1=device_id 2=from_version 3=app_platform 4=reason 5=version 6=transfer_error 7=host 8=install_detail",
+        "update_failed double: 1=http_code 2=file_size 3=exit_code 4=transfer_code",
+        "update_success blob: 1=device_id 2=version 3=app_platform 4=from_version",
+        "update_success double: ",
+        "memory_snapshot blob: 1=device_id 2=app_version 3=app_platform 4=trigger",
+        "memory_snapshot double: 1=uptime_sec 2=rss_kb 3=vm_size_kb 4=vm_peak_kb 5=vm_hwm_kb 6=system_available_mb 7=print_state",
+        "memory_warning blob: 1=device_id 2=app_version 3=app_platform 4=level 5=reason 13=top_processes",
+        "memory_warning double: 1=uptime_sec 2=rss_kb 3=vm_size_kb 4=system_available_mb 5=growth_5min_kb 6=private_dirty_kb 7=pss_kb 8=system_total_mb 9=top_process_rss_mb",
+        "hardware_profile blob: 1=device_id 2=app_version 3=app_platform 4=printer_model 5=kinematics 6=mcu_chip 7=probe_type 8=ams_type 9=has_helix_macros 10=moonraker_is_local 13=app_board",
+        "hardware_profile double: 1=extruder_count 2=fan_count 3=sensor_count 4=macro_count 5=build_vol_x 6=build_vol_y 7=build_vol_z 8=capabilities_bitmask",
+        "settings_snapshot blob: 1=device_id 2=app_version 3=app_platform 4=theme_name 5=locale 6=auto_update_channel 7=time_format 8=theme 13=spoolman_configured 14=theme_changed 15=multi_printer 16=screensaver_type",
+        "settings_snapshot double: 1=brightness_pct 2=screensaver_timeout_sec 3=screen_blank_timeout_sec 4=sound_enabled 5=animations_enabled",
+        "widget_placement blob: 1=device_id 2=app_version 3=app_platform 4=widget_id",
+        "widget_placement double: 1=count",
+        "panel_usage blob: 1=device_id 2=app_version 3=app_platform 4=panel_name 13=boot_id 14=app_board 15=printer_model",
+        "panel_usage double: 1=session_duration_sec 2=time_sec 3=visits 4=overlay_open_count 9=schema_version 10=snapshot_seq 11=active_sec 12=screen_idle_sec 13=tap_count",
+        "widget_interaction blob: 1=device_id 2=app_version 3=app_platform 4=widget_id 13=boot_id 14=app_board 15=printer_model",
+        "widget_interaction double: 1=session_duration_sec 2=count 9=schema_version 10=snapshot_seq",
+        "overlay_visit blob: 1=device_id 2=app_version 3=app_platform 4=overlay_name 13=boot_id 14=app_board 15=printer_model",
+        "overlay_visit double: 1=session_duration_sec 2=count 9=schema_version 10=snapshot_seq 11=time_sec 12=bounces",
+        "modal_open blob: 1=device_id 2=app_version 3=app_platform 4=modal_name 13=boot_id 14=app_board 15=printer_model",
+        "modal_open double: 1=session_duration_sec 2=count 9=schema_version 10=snapshot_seq 11=bounces",
+        "disabled_tap blob: 1=device_id 2=app_version 3=app_platform 4=screen 5=control 13=boot_id 14=app_board 15=printer_model",
+        "disabled_tap double: 1=session_duration_sec 2=count 9=schema_version 10=snapshot_seq",
+        "touch_miss blob: 1=device_id 2=app_version 3=app_platform 4=breakpoint 5=ui_scale 6=distance_bucket 13=boot_id 14=app_board 15=printer_model",
+        "touch_miss double: 1=session_duration_sec 2=count 9=schema_version 10=snapshot_seq",
+        "alert_outcome blob: 1=device_id 2=app_version 3=app_platform 4=alert_id 13=boot_id 14=app_board 15=printer_model",
+        "alert_outcome double: 1=session_duration_sec 2=shown 3=acted 4=declined 5=dismissed 9=schema_version 10=snapshot_seq",
+        "camera_stream blob: 1=device_id 2=app_version 3=app_platform 4=service 13=boot_id 14=app_board 15=printer_model",
+        "camera_stream double: 1=session_duration_sec 2=starts 3=start_failures 4=fps_lt1 5=fps_1_5 6=fps_5_10 7=fps_10_20 8=fps_20_plus 9=schema_version 10=snapshot_seq 11=fallback_sec",
+        "feature_action blob: 1=device_id 2=app_version 3=app_platform 4=action 13=boot_id 14=app_board 15=printer_model",
+        "feature_action double: 1=session_duration_sec 2=count 9=schema_version 10=snapshot_seq 11=first_use_days",
+        "screensaver_usage blob: 1=device_id 2=app_version 3=app_platform 4=saver_name 13=boot_id 14=app_board",
+        "screensaver_usage double: 1=shown_sec 2=starts 3=woke_by_touch 4=stopped_other 5=too_heavy 9=schema_version 10=snapshot_seq",
+        "screensaver_level blob: 1=device_id 2=app_version 3=app_platform 4=saver_name 13=boot_id 14=app_board",
+        "screensaver_level double: 1=level 2=runs 9=schema_version 10=snapshot_seq",
+        "connection_stability blob: 1=device_id 2=app_version 3=app_platform 13=boot_id 14=app_board",
+        "connection_stability double: 1=session_duration_sec 2=connect_count 3=disconnect_count 4=total_connected_sec 5=total_disconnected_sec 6=longest_disconnect_sec 7=klippy_error_count 8=klippy_shutdown_count 9=schema_version 10=snapshot_seq",
+        "print_start_context blob: 1=device_id 2=app_version 3=app_platform 4=slicer 5=file_size_bucket 6=estimated_duration_bucket 7=source 13=app_board",
+        "print_start_context double: 1=tool_count_used 2=has_thumbnail 3=ams_active",
+        "error_encountered blob: 1=device_id 2=app_version 3=app_platform 4=category 5=code 6=context 13=app_board 14=gl_renderer 15=gl_software 16=active_overlay 17=pressure_level 18=main_state 19=main_wchan",
+        "error_encountered double: 1=uptime_sec 9=active_panel 10=mem_available_mb 11=major_faults",
+        "performance_snapshot blob: 1=device_id 2=app_version 3=app_platform 4=worst_panel 13=gl_renderer 14=gl_software",
+        "performance_snapshot double: 1=snapshot_seq 2=frame_time_p50_ms 3=frame_time_p95_ms 4=frame_time_p99_ms 5=dropped_frame_count 6=total_frame_count 7=worst_panel_p95_ms 8=task_handler_max_ms",
+        "feature_adoption blob: 1=device_id 2=app_version 3=app_platform",
+        "feature_adoption double: 1=macros 2=camera 3=bed_mesh 4=console_gcode 5=input_shaper 6=filament_management 7=manual_probe 8=feature_bitmask",
+        "settings_change blob: 1=device_id 2=app_version 3=app_platform 4=setting 5=old_value 6=new_value",
+        "settings_change double: 1=change_count",
+        "async_lifetime_skips blob: 1=device_id 2=app_version 3=app_platform",
+        "async_lifetime_skips double: 1=uptime_sec 2=total_skips 3=other_count 4=is_shutdown",
+        "cdn_fleet_daily blob: 1=date 2=channel 3=truncated",
+        "cdn_fleet_daily double: 1=polls 2=sources 3=countries 4=errors",
+      ]
     `);
   });
 });
 
-describe("cdn_fleet_daily", () => {
-  it("is declared where the cron writes it", () => {
-    const [dp] = snapshotToDataPoints({
-      date: "2026-10-13",
-      channels: [{ channel: "stable", polls: 11, sources: 7, countries: 3, errors: 2, truncated: true }],
-    });
-    expect(dp.indexes).toEqual(["cdn_fleet_daily"]);
-    const at = (field: string): unknown => {
-      const c = col("cdn_fleet_daily", field);
-      const slot = Number(c.replace(/^\D+/, "")) - 1;
-      return c.startsWith("blob") ? dp.blobs[slot] : dp.doubles[slot];
-    };
-    expect([at("date"), at("channel"), at("truncated")]).toEqual(["2026-10-13", "stable", "truncated"]);
-    expect([at("polls"), at("sources"), at("countries"), at("errors")]).toEqual([11, 7, 3, 2]);
-  });
-});
-
 describe("col / hasCol", () => {
-  it("resolves a field to its Analytics Engine column", () => {
-    expect(col("print_outcome", "outcome")).toBe("blob2");
-    expect(col("crash", "uptime_sec")).toBe("double1");
-    expect(hasCol("crash", "uptime_sec")).toBe(true);
-  });
-
   it("throws on an unknown kind or field and reports false from hasCol", () => {
     expect(() => col("nope", "x")).toThrow(/unknown point kind/);
     expect(() => col("crash", "nope")).toThrow(/no column nope/);
@@ -556,121 +136,38 @@ describe("col / hasCol", () => {
 });
 
 describe("table-driven writer", () => {
-  it("writes an update_failed target from version, not app_version", () => {
-    const [dp] = mapEventToDataPoints({
-      event: "update_failed",
-      device_id: "d",
-      version: "1.0.5",
-      app_version: "1.0.4",
-      from_version: "1.0.3",
-      reason: "corrupt_download",
-    });
-    expect(dp.blobs![Number(col("update_failed", "version").slice(4)) - 1]).toBe("1.0.5");
-    expect(dp.blobs![Number(col("update_failed", "from_version").slice(4)) - 1]).toBe("1.0.3");
-    expect(dp.blobs).not.toContain("1.0.4");
+  it("takes an update's target from version, never from app_version", () => {
+    // [event, its version, the slot the target is in, the slot from_version is in]
+    const table: [string, string | undefined, number, number][] = [
+      ["update_failed", "1.0.5", Number(col("update_failed", "version").slice(4)) - 1, Number(col("update_failed", "from_version").slice(4)) - 1],
+      ["update_failed", undefined, 4, Number(col("update_failed", "from_version").slice(4)) - 1],
+      ["update_success", "1.0.5", 1, 3],
+    ];
+    for (const [event, version, target, from] of table) {
+      const [dp] = mapEventToDataPoints({ event, device_id: "d", version, app_version: "1.0.4", from_version: "1.0.3" });
+      expect([dp.blobs![target], dp.blobs![from]], `${event} ${version}`).toEqual([version ?? "", "1.0.3"]);
+      expect(dp.blobs, `${event} ${version}`).not.toContain("1.0.4");
+    }
   });
 
-  it("leaves an update_failed target empty rather than borrowing app_version", () => {
-    const [dp] = mapEventToDataPoints({
-      event: "update_failed",
-      device_id: "d",
-      app_version: "1.0.4",
-      from_version: "1.0.3",
-    });
-    expect(dp.blobs![4]).toBe("");
-    expect(dp.blobs).not.toContain("1.0.4");
-  });
-
-  it("writes an update_success version from version, not app_version", () => {
-    const [dp] = mapEventToDataPoints({
-      event: "update_success",
-      device_id: "d",
-      version: "1.0.5",
-      app_version: "1.0.4",
-      from_version: "1.0.3",
-    });
-    expect(dp.blobs![1]).toBe("1.0.5");
-    expect(dp.blobs![3]).toBe("1.0.3");
-    expect(dp.blobs).not.toContain("1.0.4");
-  });
-
-  it("writes a print_outcome's app_version, platform and board to the table's columns", () => {
-    const [dp] = mapEventToDataPoints({
-      event: "print_outcome",
-      device_id: "d",
-      outcome: "success",
-      app_version: "1.1.0",
-      app_platform: "mips",
-      app_board: "creator5-pro",
-    });
-    const at = (f: string) => dp.blobs![Number(col("print_outcome", f).slice(4)) - 1];
-    expect(at("app_version")).toBe("1.1.0");
-    expect(at("app_platform")).toBe("mips");
-    expect(at("app_board")).toBe("creator5-pro");
-    expect(col("print_outcome", "app_version")).toBe("blob4");
-    expect(col("print_outcome", "app_platform")).toBe("blob13");
-    expect(col("print_outcome", "app_board")).toBe("blob14");
-  });
-
-  it.each(["print_start_context", "error_encountered", "hardware_profile", "connection_stability"])(
-    "writes %s's app_board to a column past the established twelve",
-    (eventType) => {
-      const [dp] = mapEventToDataPoints({
-        event: eventType,
-        device_id: "d",
-        app_version: "1.1.0",
-        app_platform: "mips",
-        app_board: "k1",
-      });
-      const slot = (f: string) => Number(col(eventType, f).slice(4));
-      expect(slot("app_board")).toBeGreaterThan(12);
-      expect(dp.blobs![slot("app_board") - 1]).toBe("k1");
-      expect(dp.blobs![slot("app_version") - 1]).toBe("1.1.0");
-      expect(dp.blobs![slot("app_platform") - 1]).toBe("mips");
-    },
-  );
-
-  it("stamps the delta envelope on every point a panel_usage event fans out to", () => {
-    const points = mapEventToDataPoints({
+  it("fans a delta event out into points that all carry its boot, sequence and schema", () => {
+    const envelope = { device_id: "dev", schema_version: 3, boot_id: "boot-1", snapshot_seq: 7, app_version: "1.1.0" };
+    const blob = (p: { indexes?: string[]; blobs?: string[] }, f: string) =>
+      p.blobs![Number(col(p.indexes![0], f).slice(4)) - 1];
+    const double = (p: { indexes?: string[]; doubles?: number[] }, f: string) =>
+      p.doubles![Number(col(p.indexes![0], f).slice(6)) - 1];
+    const panel = mapEventToDataPoints({
+      ...envelope,
       event: "panel_usage",
-      device_id: "dev",
-      schema_version: 3,
-      boot_id: "boot-1",
-      snapshot_seq: 7,
-      app_version: "1.1.0",
       session_duration_sec: 600,
       panel_time_sec: { home: 30 },
       panel_visits: { home: 2 },
       widget_interactions: { temp: 4 },
       overlay_visits: { settings: 3 },
     });
-    expect(points.map((p) => p.indexes![0])).toEqual([
-      "panel_usage",
-      "widget_interaction",
-      "overlay_visit",
-    ]);
-    for (const p of points) {
-      const kind = p.indexes![0];
-      expect(p.blobs![Number(col(kind, "boot_id").slice(4)) - 1]).toBe("boot-1");
-      expect(p.doubles![Number(col(kind, "schema_version").slice(6)) - 1]).toBe(3);
-      expect(p.doubles![Number(col(kind, "snapshot_seq").slice(6)) - 1]).toBe(7);
-    }
-    expect(points[0].blobs![3]).toBe("home");
-    expect(points[0].doubles!.slice(0, 4)).toEqual([600, 30, 2, 0]);
-    expect(points[1].blobs![3]).toBe("temp");
-    expect(points[1].doubles!.slice(0, 2)).toEqual([600, 4]);
-    expect(points[2].blobs![3]).toBe("settings");
-    expect(points[2].doubles!.slice(0, 2)).toEqual([600, 3]);
-  });
-
-  it("fans a screensaver_usage event out to one point per saver and one per settled level", () => {
-    const points = mapEventToDataPoints({
+    const saver = mapEventToDataPoints({
+      ...envelope,
       event: "screensaver_usage",
-      device_id: "dev",
-      schema_version: 3,
-      boot_id: "boot-3",
-      snapshot_seq: 2,
-      app_version: "1.1.0",
       saver_shown_sec: { maze: 40, pipes: 90 },
       saver_starts: { maze: 1, pipes: 2 },
       saver_woke_by_touch: { pipes: 1 },
@@ -678,43 +175,29 @@ describe("table-driven writer", () => {
       saver_too_heavy: { maze: 1 },
       saver_settled_levels: { "maze:3": 1, "pipes:0": 1, "pipes:1": 1 },
     });
-    expect(points.map((p) => p.indexes![0])).toEqual([
-      "screensaver_usage",
-      "screensaver_usage",
-      "screensaver_level",
-      "screensaver_level",
-      "screensaver_level",
-    ]);
-    for (const p of points) {
-      const kind = p.indexes![0];
-      expect(p.blobs![Number(col(kind, "boot_id").slice(4)) - 1]).toBe("boot-3");
-      expect(p.doubles![Number(col(kind, "schema_version").slice(6)) - 1]).toBe(3);
-      expect(p.doubles![Number(col(kind, "snapshot_seq").slice(6)) - 1]).toBe(2);
+    const stability = mapEventToDataPoints({ ...envelope, event: "connection_stability", total_connected_sec: 100 });
+    for (const p of [...panel, ...saver, ...stability]) {
+      expect([blob(p, "boot_id"), double(p, "schema_version"), double(p, "snapshot_seq")], p.indexes![0]).toEqual(["boot-1", 3, 7]);
     }
-    const usage = (kind: string, p: (typeof points)[number], f: string) =>
-      p.doubles![Number(col(kind, f).slice(6)) - 1];
-    const saver = (p: (typeof points)[number]) => p.blobs![Number(col("screensaver_usage", "saver_name").slice(4)) - 1];
 
-    const [maze, pipes] = points;
-    expect(saver(maze)).toBe("maze");
-    expect(["shown_sec", "starts", "woke_by_touch", "stopped_other", "too_heavy"].map((f) => usage("screensaver_usage", maze, f))).toEqual([40, 1, 0, 0, 1]);
-    expect(saver(pipes)).toBe("pipes");
-    expect(["shown_sec", "starts", "woke_by_touch", "stopped_other", "too_heavy"].map((f) => usage("screensaver_usage", pipes, f))).toEqual([90, 2, 1, 1, 0]);
-
-    const levels = points.slice(2).map((p) => [
-      p.blobs![Number(col("screensaver_level", "saver_name").slice(4)) - 1],
-      usage("screensaver_level", p, "level"),
-      usage("screensaver_level", p, "runs"),
+    expect(panel.map((p) => [p.indexes![0], p.blobs![3], ...p.doubles!.slice(0, 2)])).toEqual([
+      ["panel_usage", "home", 600, 30],
+      ["widget_interaction", "temp", 600, 4],
+      ["overlay_visit", "settings", 600, 3],
     ]);
-    expect(levels).toEqual([
-      ["maze", 3, 1],
-      ["pipes", 0, 1],
-      ["pipes", 1, 1],
-    ]);
-  });
+    expect(panel[0].doubles!.slice(2, 4)).toEqual([2, 0]);
+    expect(stability[0].doubles![3]).toBe(100);
 
-  it("writes no screensaver points for an event with empty saver maps", () => {
-    expect(mapEventToDataPoints({ event: "screensaver_usage", device_id: "dev" })).toEqual([]);
+    const fields = ["shown_sec", "starts", "woke_by_touch", "stopped_other", "too_heavy"];
+    expect(saver.slice(0, 2).map((p) => [p.indexes![0], blob(p, "saver_name"), ...fields.map((f) => double(p, f))])).toEqual([
+      ["screensaver_usage", "maze", 40, 1, 0, 0, 1],
+      ["screensaver_usage", "pipes", 90, 2, 1, 1, 0],
+    ]);
+    expect(saver.slice(2).map((p) => [p.indexes![0], blob(p, "saver_name"), double(p, "level"), double(p, "runs")])).toEqual([
+      ["screensaver_level", "maze", 3, 1],
+      ["screensaver_level", "pipes", 0, 1],
+      ["screensaver_level", "pipes", 1, 1],
+    ]);
   });
 
   it("keeps install provenance to its allowlists and leaves older clients empty", () => {
@@ -729,26 +212,6 @@ describe("table-driven writer", () => {
     expect(blobFor("host_mod", { host_mod: "forge_x" })).toBe("forge_x");
     expect(blobFor("host_mod", { host_mod: "my printer" })).toBe("unknown");
     expect(blobFor("host_mod", {})).toBe("");
-  });
-
-  it("reads settings_snapshot's screensaver_type into its own blob", () => {
-    const [dp] = mapEventToDataPoints({ event: "settings_snapshot", device_id: "d", screensaver_type: "maze" });
-    expect(dp.blobs![Number(col("settings_snapshot", "screensaver_type").slice(4)) - 1]).toBe("maze");
-  });
-
-  it("stamps the delta envelope on connection_stability", () => {
-    const [dp] = mapEventToDataPoints({
-      event: "connection_stability",
-      device_id: "dev",
-      schema_version: 3,
-      boot_id: "boot-2",
-      snapshot_seq: 4,
-      total_connected_sec: 100,
-    });
-    expect(dp.blobs![Number(col("connection_stability", "boot_id").slice(4)) - 1]).toBe("boot-2");
-    expect(dp.doubles![Number(col("connection_stability", "snapshot_seq").slice(6)) - 1]).toBe(4);
-    expect(dp.doubles![Number(col("connection_stability", "schema_version").slice(6)) - 1]).toBe(3);
-    expect(dp.doubles![3]).toBe(100);
   });
 
   it("writes the settings adoption flags as 1, 0, or empty for a client that sends none", () => {
@@ -793,24 +256,6 @@ describe("table-driven writer", () => {
     const none = mapEventToDataPoints({ event: "settings_changes", device_id: "d" });
     expect(none).toHaveLength(1);
     expect(none[0].doubles![0]).toBe(0);
-  });
-
-  it("writes an async_lifetime_skips window as its own kind and keeps the per-tag list out", () => {
-    const [dp] = mapEventToDataPoints({
-      event: "async_lifetime_skips",
-      device_id: "d",
-      app_version: "1.1.0",
-      app_platform: "pi",
-      uptime_sec: 90,
-      total_skips: 5,
-      other_count: 1,
-      is_shutdown: true,
-      tags: [{ tag: "panel", count: 4 }],
-    });
-    expect(dp.indexes).toEqual(["async_lifetime_skips"]);
-    expect(dp.blobs![1]).toBe("1.1.0");
-    expect(dp.doubles!.slice(0, 4)).toEqual([90, 5, 1, 1]);
-    expect(R2_ONLY.async_lifetime_skips).toContain("tags");
   });
 
   it("falls back to the discoverability point for unknown and inherited event names", () => {

@@ -46,26 +46,19 @@ place_from() {
     grep -q '\[helix-init\] Left cgroup /ext/firmware-config (memory.max 67108864)' "$LOGFILE"
 }
 
-@test "a start already in the root cgroup moves nothing and says nothing" {
-    place_from "0::/"
-    [ "$status" -eq 0 ]
-    [ ! -s "$HELIX_CGROUP_ROOT/cgroup.procs" ]
-    [ "${#lines[@]}" -eq 2 ]
-    [ ! -e "$LOGFILE" ]
-}
-
-@test "a cgroup v1 host has no unified line: nothing is moved" {
-    place_from "4:memory:/apps" "1:name=systemd:/"
-    [ "$status" -eq 0 ]
-    [ ! -s "$HELIX_CGROUP_ROOT/cgroup.procs" ]
-}
-
-@test "no cgroup v2 mount: nothing is moved and the start goes on" {
-    rm "$HELIX_CGROUP_ROOT/cgroup.procs"
-    place_from "0::/ext/firmware-config"
-    [ "$status" -eq 0 ]
-    [ ! -e "$HELIX_CGROUP_ROOT/cgroup.procs" ]
-    [ "${#lines[@]}" -eq 2 ]
+@test "a host already in the root cgroup, on cgroup v1, or without a v2 mount moves nothing" {
+    local name a b
+    while IFS='|' read -r name a b; do
+        : > "$HELIX_CGROUP_ROOT/cgroup.procs"
+        [ "$name" != "no v2 mount" ] || rm "$HELIX_CGROUP_ROOT/cgroup.procs"
+        place_from "$a" ${b:+"$b"}
+        [ "$status" -eq 0 ] && [ ! -s "$HELIX_CGROUP_ROOT/cgroup.procs" ] && [ "${#lines[@]}" -eq 2 ] &&
+            [ ! -e "$LOGFILE" ] || { echo "row: $name: $output"; return 1; }
+    done <<'ROWS'
+already at root|0::/
+cgroup v1|4:memory:/apps|1:name=systemd:/
+no v2 mount|0::/ext/firmware-config
+ROWS
 }
 
 @test "a refused move is logged and the start goes on" {

@@ -11,6 +11,7 @@ every venv the gate runs from.
 
 import os
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -21,6 +22,11 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import helix_gcode_reader as reader  # noqa: E402
+from helix_print import load_component  # noqa: E402
+from moonraker_fakes import (  # noqa: E402
+    MockConfigHelper, MockDatabase, MockFileManager, MockHistory, MockKlippy,
+    MockKlippyApis, MockServer,
+)
 
 TIMEOUT_ENV = "HELIX_PLUGIN_TEST_TIMEOUT_S"
 DEFAULT_TIMEOUT_S = 300.0
@@ -90,3 +96,39 @@ def full_priority_background_work(monkeypatch):
     monkeypatch.setattr(reader, "lower_thread_priority",
                         lambda increment=reader.BACKGROUND_NICE: True)
     monkeypatch.setattr(reader, "worker_argv", script_args)
+
+
+@pytest.fixture
+def temp_gcodes_dir():
+    """Create a temporary directory for G-code files."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        yield tmpdir
+
+
+@pytest.fixture
+def mock_server():
+    """Create a mock Moonraker server."""
+    return MockServer()
+
+
+@pytest.fixture
+def helix_print_component(mock_server, temp_gcodes_dir):
+    """Create a HelixPrint component instance for testing."""
+    # Set up mock components
+    mock_server.components["file_manager"] = MockFileManager(temp_gcodes_dir)
+    mock_server.components["database"] = MockDatabase()
+    mock_server.components["klippy_connection"] = MockKlippy()
+    mock_server.components["klippy_apis"] = MockKlippyApis()
+    mock_server.components["history"] = MockHistory()
+
+    # Create config
+    config = MockConfigHelper(mock_server, {
+        "temp_dir": ".helix_temp",
+        "symlink_dir": ".helix_print",
+        "cleanup_delay": 3600,
+        "enabled": True,
+    })
+
+    # Create component
+    component = load_component(config)
+    return component

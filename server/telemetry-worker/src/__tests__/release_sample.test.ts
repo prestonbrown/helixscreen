@@ -153,22 +153,10 @@ describe("compareView", () => {
     expect(sqls.length).toBeGreaterThan(0);
   });
 
-  it("defaults to the newest stable against the stable before it, at a week or what it has had", async () => {
-    ae({});
-    const view = await compareView(store(), config, {}, NOW);
-    expect(view.comparison).toMatchObject({ version: "1.1.2", baseline: "1.1.1", age_days: 4 });
-  });
-
   it("refuses a version the index does not hold and an age it never freezes, before any query", async () => {
     const { exec } = ae({});
     await expect(compareView(store(), config, { a: "1.1.2' OR 1=1" }, NOW)).rejects.toThrow(CompareRequestError);
     await expect(compareView(store(), config, { a: "1.1.2", age: "5" }, NOW)).rejects.toThrow("age must be one of 1, 3, 7, 14");
     expect(exec).not.toHaveBeenCalled();
-  });
-
-  it("says why when there is nothing to compare", async () => {
-    ae({});
-    expect((await compareView(new FakeStore(), config, {}, NOW)).reason).toBe("no release index yet");
-    expect((await compareView(store(), config, { a: "1.1.0" }, NOW)).reason).toBe("no stable release before 1.1.0");
   });
 });

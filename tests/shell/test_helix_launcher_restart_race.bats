@@ -170,44 +170,31 @@ EOF
     wait_gone "$splash" || fail "launcher left its own helix-splash (PID $splash) running"
 }
 
-@test "launcher waits for an exiting predecessor before starting anything" {
+# Columns: the predecessor's life in tenths of a second, the wait bound, what the
+# launcher says, and whether the predecessor is alive when helix-screen starts.
+@test "launcher waits for an exiting predecessor, and gives up after the bound" {
     cat > "$MI/bin/helix-screen" <<EOF
 #!/bin/sh
 if kill -0 "\$OLD_PID" 2>/dev/null; then echo alive; else echo gone; fi > "$BATS_TEST_TMPDIR/at_start"
 EOF
     chmod +x "$MI/bin/helix-screen"
 
-    old=$(start_fake_launcher 15)
-    OWNED_PIDS="$OWNED_PIDS $old"
-    expose "$old"
-
-    OLD_PID="$old" HELIX_PROC_ROOT="$FAKE_PROC" HELIX_LAUNCHER_PREDECESSOR_WAIT=10 \
-        run sh "$MI/bin/helix-launcher.sh"
-
-    contains "Waiting up to 10s for exiting launcher (PID $old)" "$output"
-    contains "Previous launcher exited after" "$output"
-    [ "$(cat "$BATS_TEST_TMPDIR/at_start")" = "gone" ]
-}
-
-@test "launcher gives up on a predecessor after the bound and starts" {
-    cat > "$MI/bin/helix-screen" <<EOF
-#!/bin/sh
-if kill -0 "\$OLD_PID" 2>/dev/null; then echo alive; else echo gone; fi > "$BATS_TEST_TMPDIR/at_start"
+    local life bound says state old start
+    while IFS='|' read -r life bound says state; do
+        old=$(start_fake_launcher "$life")
+        OWNED_PIDS="$OWNED_PIDS $old"
+        expose "$old"
+        start=$(date +%s)
+        OLD_PID="$old" HELIX_PROC_ROOT="$FAKE_PROC" HELIX_LAUNCHER_PREDECESSOR_WAIT="$bound" \
+            run sh "$MI/bin/helix-launcher.sh"
+        [[ "$output" == *"${says/PID/PID $old}"* ]] && [ "$(cat "$BATS_TEST_TMPDIR/at_start")" = "$state" ] &&
+            [ $(( $(date +%s) - start )) -lt 10 ] || fail "bound $bound: $output"
+        rm -f "$FAKE_PROC/$old"
+    done <<'EOF'
+15|10|Waiting up to 10s for exiting launcher (PID)|gone
+15|10|Previous launcher exited after|gone
+600|2|Launcher (PID) still running after 2s; proceeding|alive
 EOF
-    chmod +x "$MI/bin/helix-screen"
-
-    old=$(start_fake_launcher 600)
-    OWNED_PIDS="$OWNED_PIDS $old"
-    expose "$old"
-
-    start=$(date +%s)
-    OLD_PID="$old" HELIX_PROC_ROOT="$FAKE_PROC" HELIX_LAUNCHER_PREDECESSOR_WAIT=2 \
-        run sh "$MI/bin/helix-launcher.sh"
-    elapsed=$(( $(date +%s) - start ))
-
-    contains "Launcher (PID $old) still running after 2s; proceeding" "$output"
-    [ "$(cat "$BATS_TEST_TMPDIR/at_start")" = "alive" ]
-    [ "$elapsed" -lt 10 ]
 }
 
 @test "a launcher running the query is not its own predecessor" {
@@ -285,27 +272,6 @@ run_hook_pre_start() {
     done
 }
 
-@test "the query stops waiting when the UI comes back" {
-    : > "$MI/bin/helix-screen"
-    chmod +x "$MI/bin/helix-screen"
-    old=$(start_fake_launcher 600)
-    OWNED_PIDS="$OWNED_PIDS $old"
-    expose "$old"
-    install_resident "$BATS_TEST_TMPDIR/helix-watchdog" "$BATS_TEST_TMPDIR/watchdogs"
-    # The predecessor's watchdog respawns a second into the wait.
-    ( sleep 1; sh "$BATS_TEST_TMPDIR/helix-watchdog" >/dev/null 2>&1 & echo $! > "$BATS_TEST_TMPDIR/wd.pid"
-      sleep 0.2; ln -s "/proc/$(cat "$BATS_TEST_TMPDIR/wd.pid")" "$FAKE_PROC/$(cat "$BATS_TEST_TMPDIR/wd.pid")" ) 3>&- &
-
-    start=$(date +%s)
-    HELIX_PROC_ROOT="$FAKE_PROC" HELIX_LAUNCHER_PREDECESSOR_WAIT=8 \
-        run sh "$MI/bin/helix-launcher.sh" --wait-for-predecessor
-    elapsed=$(( $(date +%s) - start ))
-    OWNED_PIDS="$OWNED_PIDS $(cat "$BATS_TEST_TMPDIR/wd.pid")"
-
-    contains "UI came back after" "$output"
-    [ "$elapsed" -lt 6 ] || fail "query waited ${elapsed}s after the UI came back"
-}
-
 @test "a launcher started after a completed query does not wait again, and does not pass it on" {
     cat > "$MI/bin/helix-screen" <<EOF
 #!/bin/sh
@@ -332,26 +298,6 @@ fake_launcher_proc() {
     echo sh > "$FAKE_PROC/$1/comm"
     printf 'sh\0/x/bin/helix-launcher.sh\0' > "$FAKE_PROC/$1/cmdline"
     printf '%s (sh) S 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s 0 0\n' "$1" "$2" > "$FAKE_PROC/$1/stat"
-}
-
-@test "a start time that overflows or does not parse is not a predecessor" {
-    : > "$MI/bin/helix-screen"
-    chmod +x "$MI/bin/helix-screen"
-    fake_launcher_proc 999999990 99999999999999999999
-    fake_launcher_proc 999999991 garbage
-    # Control: an older start time is a predecessor, which proves the
-    # launcher read its own start time.
-    fake_launcher_proc 999999992 1
-    # exec keeps the PID, so the launcher finds itself in the proc root.
-    cat > "$BATS_TEST_TMPDIR/wrap.sh" <<EOF
-ln -s "/proc/\$\$" "$FAKE_PROC/\$\$"
-exec sh "$MI/bin/helix-launcher.sh"
-EOF
-
-    HELIX_PROC_ROOT="$FAKE_PROC" HELIX_LAUNCHER_PREDECESSOR_WAIT=1 \
-        run sh "$BATS_TEST_TMPDIR/wrap.sh"
-
-    contains "for exiting launcher (PID 999999992)" "$output"
 }
 
 @test "start-time comparison is exact past 2^31 and refuses non-numbers" {

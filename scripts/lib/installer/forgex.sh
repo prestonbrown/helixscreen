@@ -741,10 +741,11 @@ install_forgex_logged_wrapper() {
 # The logged binary writes directly to /dev/fb0, bypassing screen.sh patches
 
 if [ -f /tmp/helixscreen_active ]; then
-    # Remove --send-to-screen and related args, keep everything else
-    args=""
+    # Remove --send-to-screen and related args, keep everything else as it came:
+    # each kept argument goes back on the end of the list, still one argument
     skip_next=0
     for arg in "$@"; do
+        shift
         if [ $skip_next -eq 1 ]; then
             skip_next=0
             continue
@@ -754,13 +755,11 @@ if [ -f /tmp/helixscreen_active ]; then
             --screen-no-followup) continue ;;
             --screen-level) skip_next=1; continue ;;
             --screen-queue) skip_next=1; continue ;;
-            *) args="$args $arg" ;;
+            *) set -- "$@" "$arg" ;;
         esac
     done
-    exec /opt/config/mod/.bin/exec/logged-real $args
-else
-    exec /opt/config/mod/.bin/exec/logged-real "$@"
 fi
+exec /opt/config/mod/.bin/exec/logged-real "$@"
 WRAPPER_EOF
 
     $SUDO chmod +x "$logged_wrapper"

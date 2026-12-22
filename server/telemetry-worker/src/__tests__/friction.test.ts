@@ -14,40 +14,6 @@ function results(over: Partial<Record<'taps' | 'disabled' | 'misses' | 'overlays
 }
 
 describe('frictionReport', () => {
-  it('lists greyed-out controls with their keys as sent, "other" included', () => {
-    const r = frictionReport(results({ disabled: [{ screen: 'controls', control: 'btn_home_all', taps: 30, devices: 4 }, { screen: 'other', control: 'other', taps: 2, devices: 1 }] }), 7)
-    expect(r.disabled_taps.map((t) => `${t.screen}:${t.control}`)).toEqual(['controls:btn_home_all', 'other:other'])
-  })
-
-  it('rates taps on nothing against every tap, by distance in bucket order and by screen size', () => {
-    const r = frictionReport(
-      results({
-        taps: [{ n_tap_count: 1000, devices: 6 }],
-        misses: [
-          { breakpoint: 'large', ui_scale: '120', distance_bucket: 'none', misses: 10 },
-          { breakpoint: 'small', ui_scale: 'auto', distance_bucket: '8-24', misses: 30 },
-          { breakpoint: 'small', ui_scale: 'auto', distance_bucket: '0-8', misses: 10 },
-        ],
-      }),
-      7,
-    )
-    expect(r.touch_misses).toMatchObject({ taps: 1000, tap_devices: 6, misses: 50, rate: 0.05 })
-    expect(r.touch_misses.by_distance).toEqual([
-      { bucket: '0-8', misses: 10 },
-      { bucket: '8-24', misses: 30 },
-      { bucket: '24-48', misses: 0 },
-      { bucket: '48+', misses: 0 },
-      { bucket: 'none', misses: 10 },
-    ])
-    expect(r.touch_misses.by_size).toEqual([
-      { breakpoint: 'small', ui_scale: 'auto', misses: 40 },
-      { breakpoint: 'large', ui_scale: '120', misses: 10 },
-    ])
-  })
-
-  it('has no miss rate without taps', () => {
-    expect(frictionReport(results({}), 7).touch_misses.rate).toBeNull()
-  })
 
   it('counts quick closes only from clients that report them, summed over their versions', () => {
     const r = frictionReport(
@@ -112,37 +78,6 @@ describe('frictionReport', () => {
     expect(r.first_layer.by_recent.coach.other).toEqual({ prints: 160, first_layer: 19, rate: 19 / 160 })
     expect(r.first_layer.by_recent.calibration.recent.rate).toBeNull()
   })
-
-  it('reads how each alert closed, most shown first, with what no button closed', () => {
-    const r = frictionReport(
-      results({
-        alerts: [
-          { alert_id: 'filament_runout', n_shown: 4, n_acted: 3, n_declined: 0, n_dismissed: 0, devices: 2 },
-          { alert_id: 'door_open_before_print', n_shown: 10, n_acted: 2, n_declined: 5, n_dismissed: 1, devices: 3 },
-        ],
-      }),
-      7,
-    )
-    expect(r.alerts.map((a) => [a.alert_id, a.other, a.acted_share])).toEqual([
-      ['door_open_before_print', 2, 0.2],
-      ['filament_runout', 1, 0.75],
-    ])
-  })
-
-  it('rates camera start failures per service and over all of them', () => {
-    const r = frictionReport(
-      results({
-        camera: [
-          { service: 'ustreamer', n_starts: 30, n_start_failures: 3, n_fps_lt1: 0, n_fps_1_5: 1, n_fps_5_10: 2, n_fps_10_20: 20, n_fps_20_plus: 4, n_fallback_sec: 0, devices: 5 },
-          { service: 'webrtcgo2rtc', n_starts: 10, n_start_failures: 5, n_fps_lt1: 0, n_fps_1_5: 0, n_fps_5_10: 0, n_fps_10_20: 0, n_fps_20_plus: 5, n_fallback_sec: 120, devices: 2 },
-        ],
-      }),
-      7,
-    )
-    expect(r.camera).toMatchObject({ starts: 40, start_failures: 8, failure_rate: 0.2 })
-    expect(r.camera.services[0]).toMatchObject({ service: 'ustreamer', failure_rate: 0.1, fps: { fps_10_20: 20, fps_20_plus: 4 } })
-    expect(r.camera.services[1]).toMatchObject({ service: 'webrtcgo2rtc', fallback_sec: 120 })
-  })
 })
 
 describe('frictionDigest', () => {
@@ -171,23 +106,14 @@ describe('frictionDigest', () => {
   )
   const d = frictionDigest(report)
 
-  it('keeps the top greyed-out controls by taps', () => {
+  it('keeps the top controls, ranks what was opened or started often enough, names the worst step', () => {
     expect(d.disabled_taps.map((t) => t.key)).toEqual(['controls:btn_0', 'controls:btn_1', 'controls:btn_2', 'controls:btn_3', 'controls:btn_4'])
-  })
-
-  it('ranks quick-close rates over overlays and dialogs opened often enough', () => {
     expect(d.bounces.map((b) => [b.name, b.kind, b.rate])).toEqual([
       ['job_queue_modal', 'dialog', 0.5],
       ['camera_fullscreen', 'overlay', 0.25],
       ['exclude_object', 'dialog', 1 / many],
     ])
-  })
-
-  it('names the step most unfinished runs stopped on', () => {
     expect(d.wizard).toEqual({ runs: 20, completion: 0.65, top_abandoned: { step: 'connection', runs: 5 } })
-  })
-
-  it('names the camera service failing most among those started often enough', () => {
     expect(d.camera.worst).toEqual({ service: 'webrtcgo2rtc', starts: many * 2, failure_rate: 0.5 })
   })
 

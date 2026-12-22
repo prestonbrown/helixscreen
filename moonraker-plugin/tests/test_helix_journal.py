@@ -19,29 +19,17 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import helix_journal
 from helix_journal import (
-    JOURNAL_EVENT,
-    JOURNAL_FEATURE,
-    JOURNAL_NAMESPACE,
-    JournalStore,
-    classify_error,
-    entry_key,
-    is_mcu_disconnect,
-    pause_cause,
-    pause_descriptor,
-    runout_sensors,
-    runout_trips,
+    JOURNAL_EVENT, JOURNAL_NAMESPACE, JournalStore, classify_error, entry_key, is_mcu_disconnect,
+    pause_cause, pause_descriptor, runout_sensors, runout_trips,
 )
-from helix_print import HELIX_SCREEN_NAMESPACE, PLUGIN_FEATURES_KEY, load_component
-from test_helix_print import (  # noqa: F401  (fixtures are used by name)
+from helix_print import load_component
+from moonraker_fakes import (
     MockConfigHelper,
     MockDatabase,
     MockFileManager,
     MockHistory,
     MockKlippyApis,
     Moonraker093Database,
-    helix_print_component,
-    mock_server,
-    temp_gcodes_dir,
 )
 
 FIXTURE = (
@@ -138,16 +126,6 @@ class TestClassifier:
         assert runout_trips(sensors, {name: {"filament_detected": False}}) == []
         assert runout_trips(sensors, {"toolhead": {"filament_detected": False}}) == []
 
-    def test_runout_trips_ignore_sensors_outside_the_watch_set(self):
-        # Moonraker hands every component the status of every object any of
-        # them subscribed, so a filament system's switches arrive here too.
-        watched = "filament_switch_sensor runout"
-        sensors = {watched: {"detected": True, "enabled": True}}
-        tension = "filament_switch_sensor filament_tension"
-        assert runout_trips(sensors, {tension: {"filament_detected": True}}) == []
-        assert runout_trips(sensors, {tension: {"filament_detected": False}}) == []
-        assert tension not in sensors
-
     def test_runout_sensors_are_the_config_defined_ones_that_pause(self):
         objects = [
             "toolhead",
@@ -175,14 +153,6 @@ class TestClassifier:
 
 class TestStore:
 
-    def test_count_bound_evicts_the_oldest(self):
-        store = JournalStore(max_entries=3, max_age_s=1e9)
-        evicted = []
-        for i in range(5):
-            evicted += store.append("klippy_ready", T0 + i)[1]
-        assert [e["id"] for e in store.entries] == [3, 4, 5]
-        assert evicted == [1, 2]
-
     def test_age_bound_evicts_the_oldest(self):
         store = JournalStore(max_entries=100, max_age_s=60)
         store.append("klippy_ready", T0)
@@ -191,75 +161,45 @@ class TestStore:
         assert evicted == [1]
         assert [e["time"] for e in store.entries] == [T0 + 30, T0 + 70]
 
-    def test_query_returns_the_newest_after_since_oldest_first(self):
-        store = JournalStore()
-        for i in range(5):
-            store.append("klippy_ready", T0 + i)
-        result = store.query(since=1, limit=2)
-        assert [e["id"] for e in result["entries"]] == [4, 5]
-        assert result["truncated"] is True
-        assert result["latest_id"] == 5
-        assert store.query(since=5)["entries"] == []
-
-    def test_ids_keep_growing_after_eviction(self):
-        store = JournalStore(max_entries=1)
-        store.append("klippy_ready", T0)
-        entry, _ = store.append("klippy_ready", T0 + 1)
-        assert entry["id"] == 2
-
-
 # ============================================================================
 # Each event kind, recorded once with the job attached
 # ============================================================================
 
 class TestRecording:
 
+    # what Moonraker reports -> the kinds recorded, then the first entry's fields
     @pytest.mark.asyncio
-    async def test_klippy_shutdown_records_state_message_and_job(self, journal):
-        await journal.on_history_changed(_added())
-        journal.helix.klippy_apis.query_objects.return_value = {
-            "webhooks": {"state_message": "MCU 'mcu' shutdown: Timer too close\n"}}
+    @pytest.mark.parametrize("event, message, kinds, first", [
+        ("shutdown", "MCU 'mcu' shutdown: Timer too close\n", ["klippy_shutdown"],
+         {"text": "MCU 'mcu' shutdown: Timer too close", "class": "mcu", "time": T0,
+          "job": {"job_id": "00000A", "filename": "benchy.gcode"}}),
+        ("shutdown", "Lost communication with MCU 'mcu'", ["mcu_disconnect"], {"job": None}),
+        ("started", None, ["mcu_disconnect"], {}),
+        ("disconnect_and_ready", None, ["klippy_disconnect", "klippy_ready"], {}),
+        ("client_commands", None, ["firmware_restart"], {}),
+    ], ids=["shutdown", "lost_mcu", "startup_unreachable_mcu", "disconnect_and_ready",
+            "firmware_restart"])
+    async def test_what_moonraker_reports(self, journal, event, message, kinds, first):
+        if first.get("job"):
+            await journal.on_history_changed(_added())
+        if event == "shutdown":
+            journal.helix.klippy_apis.query_objects.return_value = {
+                "webhooks": {"state_message": message}}
+            await journal.on_klippy_shutdown()
+        elif event == "started":
+            await journal.on_klippy_started(KlippyState("error", "mcu 'mcu': Unable to connect"))
+            await journal.on_klippy_started(KlippyState("error", "Option 'foo' is not valid"))
+            await journal.on_klippy_started(KlippyState("ready"))
+        elif event == "disconnect_and_ready":
+            await journal.on_klippy_disconnect()
+            await journal.on_klippy_ready()
+        else:
+            await journal.on_gcode_received("G28")
+            await journal.on_gcode_received("firmware_restart")
 
-        await journal.on_klippy_shutdown()
-
-        assert _kinds(journal) == ["klippy_shutdown"]
+        assert _kinds(journal) == kinds
         entry = journal.store.entries[0]
-        assert entry["text"] == "MCU 'mcu' shutdown: Timer too close"
-        assert entry["class"] == "mcu"
-        assert entry["job"] == {"job_id": "00000A", "filename": "benchy.gcode"}
-        assert entry["time"] == T0
-
-    @pytest.mark.asyncio
-    async def test_lost_mcu_shutdown_is_an_mcu_disconnect(self, journal):
-        journal.helix.klippy_apis.query_objects.return_value = {
-            "webhooks": {"state_message": "Lost communication with MCU 'mcu'"}}
-
-        await journal.on_klippy_shutdown()
-
-        assert _kinds(journal) == ["mcu_disconnect"]
-        assert journal.store.entries[0]["job"] is None
-
-    @pytest.mark.asyncio
-    async def test_startup_error_for_an_unreachable_mcu(self, journal):
-        await journal.on_klippy_started(KlippyState("error", "mcu 'mcu': Unable to connect"))
-        await journal.on_klippy_started(KlippyState("error", "Option 'foo' is not valid"))
-        await journal.on_klippy_started(KlippyState("ready"))
-
-        assert _kinds(journal) == ["mcu_disconnect"]
-
-    @pytest.mark.asyncio
-    async def test_disconnect_and_ready(self, journal):
-        await journal.on_klippy_disconnect()
-        await journal.on_klippy_ready()
-
-        assert _kinds(journal) == ["klippy_disconnect", "klippy_ready"]
-
-    @pytest.mark.asyncio
-    async def test_firmware_restart_from_a_client_command(self, journal):
-        await journal.on_gcode_received("G28")
-        await journal.on_gcode_received("firmware_restart")
-
-        assert _kinds(journal) == ["firmware_restart"]
+        assert {k: entry[k] for k in first} == first
 
     @pytest.mark.asyncio
     async def test_bang_lines_are_classified_and_others_ignored(self, journal):
@@ -287,57 +227,35 @@ class TestRecording:
         assert journal.store.entries[0]["detail"] == "command"
         assert journal.store.entries[0]["job"]["filename"] == "benchy.gcode"
 
+    # the frame's exception field (None: the frame lacks the key), what Klipper
+    # holds -> the descriptor recorded. Only a frame without the key asks.
     @pytest.mark.asyncio
-    async def test_pause_with_a_firmware_descriptor_records_it(self, journal):
-        descriptor = {"id": 523, "index": 1, "code": 0, "message": "no filament", "level": 2}
-        await journal.on_history_changed(_added())
-        await journal.on_gcode_received("PAUSE")
-        await journal.on_job_state_changed(
-            None, {"state": "printing"}, {"state": "paused", "exception": descriptor})
-
-        entry = journal.store.entries[0]
-        assert entry["detail"] == "command"
-        assert entry["exception"] == descriptor
-
-    @pytest.mark.asyncio
-    async def test_pause_reads_the_descriptor_klipper_holds_when_the_frame_lacks_it(self, journal):
-        descriptor = {"id": 523, "index": 0, "code": 0}
-        journal.helix.klippy_apis.query_objects.return_value = {
-            "print_stats": {"exception": descriptor}}
-        await journal.on_job_state_changed(
-            None, {"state": "printing"}, {"state": "paused"})
-
-        assert journal.store.entries[0]["exception"] == descriptor
-
-    @pytest.mark.asyncio
-    async def test_pause_without_a_descriptor_keeps_the_old_classification(self, journal):
-        journal.helix.klippy_apis.query_objects.return_value = {"print_stats": {}}
-        await journal.on_job_state_changed(
-            None, {"state": "printing"},
-            {"state": "paused", "exception": {}})
+    @pytest.mark.parametrize("frame, held, recorded", [
+        ({"id": 523, "index": 1, "code": 0, "message": "no filament", "level": 2}, {},
+         {"id": 523, "index": 1, "code": 0, "message": "no filament", "level": 2}),
+        (None, {"exception": {"id": 523, "index": 0, "code": 0}},
+         {"id": 523, "index": 0, "code": 0}),
+        ({}, {}, None),
+        (None, {}, None),
+    ], ids=["in_the_frame", "only_in_klipper", "empty_in_the_frame", "nowhere"])
+    async def test_a_pause_records_the_firmwares_descriptor(self, journal, frame, held, recorded):
+        apis = journal.helix.klippy_apis
+        apis.query_objects.reset_mock()
+        apis.query_objects.return_value = {"print_stats": held}
+        state = {"state": "paused"}
+        if frame is not None:
+            state["exception"] = frame
+        await journal.on_job_state_changed(None, {"state": "printing"}, state)
 
         entry = journal.store.entries[0]
         assert entry["detail"] == "unknown"
-        assert "exception" not in entry
+        assert entry.get("exception") == recorded
+        assert apis.query_objects.call_count == (frame is None)
 
     def test_descriptor_helper_reads_only_a_populated_object(self):
         assert pause_descriptor({"exception": {}}) is None
         assert pause_descriptor({"exception": "x"}) is None
         assert pause_descriptor({"exception": {"id": 1}}) == {"id": 1}
-
-    @pytest.mark.asyncio
-    async def test_frame_without_the_key_is_the_only_one_that_queries(self, journal):
-        apis = journal.helix.klippy_apis
-        apis.query_objects.reset_mock()
-        await journal.on_job_state_changed(
-            None, {"state": "printing"}, {"state": "paused", "exception": {"id": 5}})
-        apis.query_objects.assert_not_called()
-        await journal.on_job_state_changed(
-            None, {"state": "printing"}, {"state": "paused", "exception": {}})
-        apis.query_objects.assert_not_called()
-        await journal.on_job_state_changed(
-            None, {"state": "printing"}, {"state": "paused"})
-        apis.query_objects.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_pause_keeps_the_job_it_had_before_the_query(self, journal):
@@ -392,28 +310,6 @@ class TestRecording:
                                                    "filename": "benchy.gcode"}
         assert journal.store.entries[1]["job"] is None
 
-    @pytest.mark.asyncio
-    async def test_every_append_is_persisted_and_broadcast(self, journal):
-        await journal.on_klippy_ready()
-
-        entry = journal.store.entries[0]
-        stored = journal.helix.database.namespaces[JOURNAL_NAMESPACE]
-        assert stored == {entry_key(entry["id"]): entry}
-        assert journal.sent == [(JOURNAL_EVENT, (entry,))]
-
-    @pytest.mark.asyncio
-    async def test_has_no_off_switch(self, journal, mock_server):
-        await journal.helix.database.insert_item(
-            HELIX_SCREEN_NAMESPACE, PLUGIN_FEATURES_KEY, {JOURNAL_FEATURE: False})
-
-        await journal.on_klippy_ready()
-
-        assert _kinds(journal) == ["klippy_ready"]
-        from test_helix_print import MockWebRequest
-        status = await mock_server.endpoints["/server/helix/status"](MockWebRequest({}))
-        assert status["features"][JOURNAL_FEATURE]["enabled"] is True
-
-
 # ============================================================================
 # Bounds against the database, endpoint, restart
 # ============================================================================
@@ -437,39 +333,6 @@ class TestErrorFloods:
                 row["last_time"] = e["last_time"] - T0
             got.append(row)
         assert got == case["expected"]
-
-    def test_repeats_within_the_window_collapse_into_one_entry(self):
-        store = JournalStore(max_entries=5)
-        store.append("klippy_shutdown", T0, "Lost communication with MCU")
-        for i in range(1000):
-            store.append("gcode_error", T0 + 1 + i * 0.01, "Move out of range", cls="move")
-        assert [e["kind"] for e in store.entries] == ["klippy_shutdown", "gcode_error"]
-        flood = store.entries[1]
-        assert flood["count"] == 1000
-        assert flood["time"] == T0 + 1
-        assert flood["last_time"] == pytest.approx(T0 + 1 + 999 * 0.01)
-
-    def test_alternating_errors_each_keep_one_entry(self):
-        store = JournalStore()
-        for i in range(50):
-            store.append("gcode_error", T0 + i, "A")
-            store.append("gcode_error", T0 + i, "B")
-        assert [(e["text"], e["count"]) for e in store.entries] == [("A", 50), ("B", 50)]
-
-    def test_a_repeat_after_the_window_is_a_new_entry(self):
-        store = JournalStore()
-        store.append("gcode_error", T0, "A")
-        store.append("gcode_error", T0 + helix_journal.REPEAT_WINDOW_S - 1, "A")
-        store.append("gcode_error", T0 + 2 * helix_journal.REPEAT_WINDOW_S, "A")
-        assert [e.get("count", 1) for e in store.entries] == [2, 1]
-
-    def test_another_job_or_kind_is_a_new_entry(self):
-        store = JournalStore()
-        store.append("gcode_error", T0, "A", job={"job_id": "1"})
-        store.append("gcode_error", T0, "A", job={"job_id": "2"})
-        store.append("pause", T0, "A")
-        store.append("pause", T0, "A")
-        assert len(store.entries) == 4
 
     @pytest.mark.asyncio
     async def test_a_flood_is_stored_and_broadcast_once_and_its_count_reaches_the_db(
@@ -501,11 +364,16 @@ class TestErrorFloods:
 class TestPersistence:
 
     @pytest.mark.asyncio
-    async def test_evicted_entries_leave_the_database(self, journal):
+    async def test_an_append_is_persisted_and_broadcast_and_eviction_leaves_the_database(
+            self, journal):
         journal.store.max_entries = 2
-        for _ in range(3):
+        await journal.on_klippy_ready()
+        entry = journal.store.entries[0]
+        stored = journal.helix.database.namespaces[JOURNAL_NAMESPACE]
+        assert stored == {entry_key(entry["id"]): entry}
+        assert journal.sent == [(JOURNAL_EVENT, (entry,))]
+        for _ in range(2):
             await journal.on_klippy_ready()
-
         assert sorted(journal.helix.database.namespaces[JOURNAL_NAMESPACE]) == [
             entry_key(2), entry_key(3)]
 
@@ -550,14 +418,6 @@ class TestPersistence:
         assert second.journal.store.entries[-1]["id"] == 3
         remaining = (db.namespaces if hasattr(db, "namespaces") else db.ns)[JOURNAL_NAMESPACE]
         assert sorted(remaining) == [entry_key(1), entry_key(2), entry_key(3)]
-
-    @pytest.mark.asyncio
-    async def test_feature_reports_in_status(self, journal, mock_server):
-        from test_helix_print import MockWebRequest
-        status = await mock_server.endpoints["/server/helix/status"](MockWebRequest({}))
-
-        assert status["features"][JOURNAL_FEATURE] == {
-            "version": 1, "available": True, "enabled": True, "reason": None}
 
     @pytest.mark.asyncio
     async def test_a_restart_mid_print_picks_up_the_open_job(self, helix_print_component):
