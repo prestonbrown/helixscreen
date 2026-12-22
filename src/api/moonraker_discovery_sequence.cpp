@@ -1370,7 +1370,9 @@ void MoonrakerDiscoverySequence::query_configfile(uint64_t seq) {
             // Configfile query failed - not critical, continue with discovery
             spdlog::debug("[Moonraker Client] Configfile query failed, continuing: {}",
                           err.message);
-        });
+        },
+        0, // default timeout
+        failed_passes_ > 0);
 }
 
 void MoonrakerDiscoverySequence::on_configfile(uint64_t seq, const json& config_response) {
@@ -1597,7 +1599,9 @@ void MoonrakerDiscoverySequence::query_mcu_info(uint64_t seq) {
             },
             [this, seq, mcu_obj, state](const MoonrakerError& err) {
                 on_mcu_query_failed(seq, mcu_obj, state, err);
-            });
+            },
+            0, // default timeout
+            failed_passes_ > 0);
     }
 }
 

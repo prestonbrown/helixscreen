@@ -793,8 +793,13 @@ void ToolState::query_tool_offsets(IMoonrakerClient* client,
                 on_applied();
             }
         });
-    client->send_jsonrpc("printer.objects.query", nlohmann::json{{"objects", objects}},
-                         std::move(cb));
+    // Silent: every discovery pass asks again, a retried one included.
+    client->send_jsonrpc(
+        "printer.objects.query", nlohmann::json{{"objects", objects}}, std::move(cb),
+        [](const MoonrakerError& err) {
+            spdlog::debug("[ToolState] Tool offset query failed: {}", err.message);
+        },
+        0, /*silent=*/true);
 }
 
 std::vector<ToolInfo>& ToolState::object_tools() {
