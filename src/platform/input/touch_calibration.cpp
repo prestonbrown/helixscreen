@@ -585,7 +585,8 @@ void order_range(int& lo, int& hi) {
 }
 
 /// Whether one axis' observed extremes escape its configured range.
-bool axis_escapes(int observed_min, int observed_max, int configured_min, int configured_max) {
+bool axis_escapes(int observed_min, int observed_max, int configured_min, int configured_max,
+                  float slack) {
     order_range(configured_min, configured_max);
 
     // A zero-span configured range is not a range: lv_evdev skips the scale but
@@ -595,7 +596,9 @@ bool axis_escapes(int observed_min, int observed_max, int configured_min, int co
     if (configured_min == configured_max) {
         return false;
     }
-    return observed_min < configured_min || observed_max > configured_max;
+    const float margin = slack * static_cast<float>(configured_max - configured_min);
+    return static_cast<float>(configured_min - observed_min) > margin ||
+           static_cast<float>(observed_max - configured_max) > margin;
 }
 
 } // namespace
@@ -655,7 +658,7 @@ TouchObservedExtremes touch_observed_in_configured_axes(const TouchObservedExtre
 }
 
 TouchRangeViolation touch_range_violation(const TouchObservedExtremes& observed,
-                                          const TouchPipelineInfo& configured) {
+                                          const TouchPipelineInfo& configured, float slack) {
     TouchRangeViolation violation;
     if (!configured.configured_valid || observed.distinct_samples == 0) {
         return violation;
@@ -663,8 +666,8 @@ TouchRangeViolation touch_range_violation(const TouchObservedExtremes& observed,
 
     const TouchObservedExtremes seen =
         touch_observed_in_configured_axes(observed, configured.swap_axes);
-    violation.x = axis_escapes(seen.min_x, seen.max_x, configured.min_x, configured.max_x);
-    violation.y = axis_escapes(seen.min_y, seen.max_y, configured.min_y, configured.max_y);
+    violation.x = axis_escapes(seen.min_x, seen.max_x, configured.min_x, configured.max_x, slack);
+    violation.y = axis_escapes(seen.min_y, seen.max_y, configured.min_y, configured.max_y, slack);
 
     // A DisplaySize range is a guess about the declared one, and a Stored range
     // is where the display's edges sit inside the digitizer's output: the panel
@@ -681,14 +684,16 @@ TouchRangeViolation touch_range_violation(const TouchObservedExtremes& observed,
     }
     if (judged_against_declared && configured.declared_valid) {
         const bool swap = configured.swap_axes;
-        violation.x = violation.x &&
-                      axis_escapes(seen.min_x, seen.max_x,
-                                   swap ? configured.declared_min_y : configured.declared_min_x,
-                                   swap ? configured.declared_max_y : configured.declared_max_x);
-        violation.y = violation.y &&
-                      axis_escapes(seen.min_y, seen.max_y,
-                                   swap ? configured.declared_min_x : configured.declared_min_y,
-                                   swap ? configured.declared_max_x : configured.declared_max_y);
+        violation.x =
+            violation.x &&
+            axis_escapes(seen.min_x, seen.max_x,
+                         swap ? configured.declared_min_y : configured.declared_min_x,
+                         swap ? configured.declared_max_y : configured.declared_max_x, slack);
+        violation.y =
+            violation.y &&
+            axis_escapes(seen.min_y, seen.max_y,
+                         swap ? configured.declared_min_x : configured.declared_min_y,
+                         swap ? configured.declared_max_x : configured.declared_max_y, slack);
     }
     return violation;
 }

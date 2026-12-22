@@ -33,8 +33,8 @@ namespace {
 CalibrationContext* s_active_ctx = nullptr; // ACTIVE_INSTANCE_OK: indev callback context
 
 // Guards s_active_ctx and the diagnostics state behind it (pipeline, observed,
-// range_violation_reported, capture_active, transposed_guess_votes). The span
-// check has its own mutex in touch_calibration.cpp.
+// range_violation_reported, capture_active, transposed_guess_votes,
+// range_violation_votes). The span check has its own mutex in touch_calibration.cpp.
 //
 // Everything that writes those runs on the LVGL main thread, but a debug bundle
 // snapshots them from the collect worker (DebugBundleCollector::collect() runs on
@@ -64,8 +64,8 @@ void correct_transposed_guess(CalibrationContext& ctx, const TouchRangeSettings&
 }
 
 /// Fold one CHANGED raw digitizer reading into the observed extremes, correct a
-/// DisplaySize range the reading disproves, and otherwise raise telemetry the
-/// first time one of them proves the configured range wrong.
+/// DisplaySize range the reading disproves, and otherwise raise telemetry once
+/// several readings of one press prove the configured range wrong.
 ///
 /// Out-of-range is the only signal that fires telemetry. A compressed span is
 /// reported in the debug bundle and never judged here: a user who simply never
@@ -107,8 +107,9 @@ void note_raw_sample(CalibrationContext& ctx, int raw_x, int raw_y) {
             pipe.max_y = corrected.max_y;
             pipe.stored = corrected;
         } else if (!ctx.range_violation_reported) {
-            const TouchRangeViolation violation = touch_range_violation(ctx.observed, pipe);
-            if (!violation.any()) {
+            const TouchRangeViolation violation =
+                touch_range_violation(sample, pipe, kAbsRangeTolerance);
+            if (!violation.any() || ++ctx.range_violation_votes < kRangeViolationCorroboration) {
                 return;
             }
             ctx.range_violation_reported = true;
@@ -160,11 +161,13 @@ void calibrated_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
         ctx->original_read_cb(indev, data);
     }
 
-    // Corroboration against a DisplaySize range counts within one press. Only
-    // this thread writes the count, so the unlocked read cannot miss a vote.
-    if (data->state == LV_INDEV_STATE_RELEASED && ctx->transposed_guess_votes != 0) {
+    // Corroboration counts within one press. Only this thread writes the counts,
+    // so the unlocked read cannot miss a vote.
+    if (data->state == LV_INDEV_STATE_RELEASED &&
+        (ctx->transposed_guess_votes != 0 || ctx->range_violation_votes != 0)) {
         std::lock_guard<std::mutex> lock(s_diag_mutex);
         ctx->transposed_guess_votes = 0;
+        ctx->range_violation_votes = 0;
     }
 
     // Stash the pre-swap, pre-scale digitizer reading behind the coordinate we
@@ -256,6 +259,7 @@ void set_touch_configured_range(bool swap_axes, int min_x, int min_y, int max_x,
     // programmed.
     s_active_ctx->observed = TouchObservedExtremes{};
     s_active_ctx->range_violation_reported = false;
+    s_active_ctx->range_violation_votes = 0;
 }
 
 void set_touch_capture_active(bool active) {

@@ -692,11 +692,40 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     rig.press(574, 300);
     rig.press(700, 300);
+    rig.press(701, 300);
+    rig.press(702, 300);
 
     CHECK(rig.reprograms == 0);
-    // Past the declared range, so the existing telemetry still fires.
+    // Repeatedly past the declared range, so the range telemetry fires.
     CHECK(rig.ctx.range_violation_reported);
     CHECK_FALSE(load_touch_range().valid);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "touch diagnostics: a healthy panel's stray readings do not report its range",
+                 "[touch][touch-diagnostics][wrapper][2377]") {
+    TransposedGuessRig rig(make_pipeline(0, 480, 0, 320), 480, 320);
+
+    SECTION("a few units past the edge, however often") {
+        for (int i = 0; i < 6; i++) {
+            rig.press(100 + i, -14);
+        }
+    }
+    SECTION("one garbage reading in each of many presses") {
+        for (int i = 0; i < 6; i++) {
+            rig.press(100 + i, 100);
+            rig.press(4095, 100);
+            rig.release();
+        }
+    }
+    CHECK_FALSE(rig.ctx.range_violation_reported);
+
+    // The same panel does report once one press keeps landing outside.
+    rig.press(100, 470);
+    rig.press(101, 471);
+    CHECK_FALSE(rig.ctx.range_violation_reported);
+    rig.press(102, 472);
+    CHECK(rig.ctx.range_violation_reported);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
