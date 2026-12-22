@@ -48,6 +48,11 @@ int nozzle_pct_below(int pct, int tip_y, int clear_row) {
     return std::max(pct / 5, std::min(pct, fits));
 }
 
+int nozzle_pct_left_of(int pct, int cx, int limit_x) {
+    const int fits = (limit_x - cx) * 100 / kNozzleHalfWidth;
+    return std::max(pct / 5, std::min(pct, fits));
+}
+
 RulerRows rows_filling(int box_h, int margin) {
     RulerRows r;
     r.top = margin;
