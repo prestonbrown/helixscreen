@@ -80,6 +80,18 @@ class MoonrakerClientTestAccess {
             std::chrono::duration_cast<std::chrono::steady_clock::duration>(ms).count();
     }
 
+    // The same for when the poll last sent printer.info.
+    static void age_klippy_state_poll_request(MoonrakerClient& c, std::chrono::milliseconds ms) {
+        c.klippy_state_poll_->asked_at -=
+            std::chrono::duration_cast<std::chrono::steady_clock::duration>(ms).count();
+    }
+
+    // Move the connection generation on, as connect() does when it begins another
+    // connection, without dialing one.
+    static void begin_connection(MoonrakerClient& c) {
+        c.connection_generation_.fetch_add(1);
+    }
+
     // Take the shared lock a WebSocket trampoline holds for as long as its callback
     // runs. A test holding it stands in for a callback that has not returned, which
     // is what disconnect()'s bounded drain is waiting on. Acquire it from a thread

@@ -85,6 +85,7 @@ constexpr CapabilityDef kCapabilityDefs[] = {
     {Capability::HasLedObject, "printer_has_led_object", 0},
     {Capability::EnclosureTopFitted, "printer_enclosure_top_fitted", 0},
     {Capability::HardwareGeneration, "printer_hardware_generation", 0},
+    {Capability::HardwareDiscovered, "printer_hardware_discovered", 0},
 };
 static_assert(std::size(kCapabilityDefs) == kCapabilityCount);
 
@@ -326,6 +327,10 @@ void PrinterCapabilitiesState::render_tool_offset_cal_description() {
 
 void PrinterCapabilitiesState::on_language_changed() {
     render_tool_offset_cal_description();
+}
+
+void PrinterCapabilitiesState::set_hardware_discovered(bool discovered) {
+    set_capability(Capability::HardwareDiscovered, discovered ? 1 : 0);
 }
 
 void PrinterCapabilitiesState::bump_hardware_generation() {

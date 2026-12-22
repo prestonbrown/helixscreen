@@ -371,7 +371,8 @@ class PanelWidgetConfig {
     /// unedited default) is left for switch_to_grid() to restore. Per-widget
     /// config carries across for every id that survives.
     ///
-    /// @p persist false is for a printer that is not CONNECTED and READY: a
+    /// @p persist false is for a printer that is not CONNECTED, READY and
+    /// discovered: a
     /// pending block, or a default whose grid changed, is resolved in memory
     /// for display and left pending (empty signature), with nothing saved;
     /// an already resolved default on the same grid is left alone.
@@ -424,8 +425,11 @@ class PanelWidgetConfig {
     /// the defaults path, so a layout that predates this or that a user has
     /// since arranged reads as "already placed" and is never overwritten. The
     /// older `anchors: "pending"` key reads the same way.
+    ///
+    /// A pending layout the user has edited (is_unedited_default() is false) is
+    /// theirs and does not count, though its block stays: there is nothing to apply.
     bool has_pending_anchors() const {
-        return has_default_ && default_signature_.empty();
+        return is_unedited_default() && default_signature_.empty();
     }
 
     /// Grid signature the saved coordinates are expressed in ("6x14"), or ""
@@ -480,7 +484,8 @@ class PanelWidgetConfig {
     bool import_layout(const helix::home_layout::ParsedLayout& layout, int cols, int rows);
 
     /// Apply the default anchors for a now-known grid, stamp the default block
-    /// with their signature and hash, and persist. No-op unless has_pending_anchors().
+    /// with their signature and hash, and persist. Only pending pages the user has not
+    /// edited are touched; no-op unless has_pending_anchors().
     void apply_pending_anchors(int grid_cols, int grid_rows);
 
     /// Check if config uses grid format (has any entries with col/row fields)

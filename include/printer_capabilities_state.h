@@ -69,6 +69,8 @@ enum class Capability : uint8_t {
     EnclosureTopFitted,          ///< 1 = firmware reports a removable enclosure top fitted;
                                  ///< 0 = removed, not reported yet, or no such report
     HardwareGeneration,          ///< bumped whenever discovery or kinematics changes
+    HardwareDiscovered,          ///< 1 = a discovery pass of this printer has completed, so a 0
+                                 ///< in any capability is its answer and not a missing one
     Count
 };
 
@@ -323,6 +325,11 @@ class PrinterCapabilitiesState {
 
     /// Announce that discovered hardware changed (a new discovery, new kinematics).
     void bump_hardware_generation();
+
+    /// Say whether this printer's discovery has completed (Capability::HardwareDiscovered).
+    /// Main thread only. It stays set across a reconnect or a Klipper restart, since the
+    /// capability subjects keep the last pass's answers too.
+    void set_hardware_discovered(bool discovered);
 
     /// Death signal for every capability subject; pass it to observe<V>().
     [[nodiscard]] SubjectLifetime get_subjects_lifetime() const {

@@ -27,7 +27,7 @@ enum class MoonrakerEventType {
     KLIPPY_DISCONNECTED, ///< Klipper firmware disconnected from Moonraker
     KLIPPY_SHUTDOWN,     ///< Klipper firmware entered shutdown state (M112, thermal, error)
     KLIPPY_READY,        ///< Klipper firmware ready
-    DISCOVERY_FAILED,    ///< Printer discovery failed (non-retryable — RPC/server error)
+    DISCOVERY_FAILED,    ///< Printer discovery failed (RPC/server error); shown once, then retried
     DISCOVERY_DEFERRED,  ///< Discovery deferred waiting on Klippy (auto-retries on state change)
     REQUEST_TIMEOUT,     ///< JSON-RPC request timed out
     LOGIN_REFUSED        ///< Moonraker requires a login this client's credential does not satisfy

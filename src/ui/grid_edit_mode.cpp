@@ -1131,6 +1131,9 @@ void GridEditMode::sync_config_from_screen() {
         return;
     }
 
+    // The positions copied here are where the screen already shows the tiles, not
+    // the user's edit, so a layout that is still the default stays one.
+    const bool default_live = config_->is_unedited_default();
     auto& mut_entries = config_->page_entries_mut(static_cast<size_t>(page_index_));
     bool any_changed = false;
 
@@ -1180,6 +1183,9 @@ void GridEditMode::sync_config_from_screen() {
     }
 
     if (any_changed) {
+        if (default_live) {
+            config_->restamp_default_hash();
+        }
         config_->save_soon();
         spdlog::info("[GridEditMode] Synced config positions from screen layout");
     }
