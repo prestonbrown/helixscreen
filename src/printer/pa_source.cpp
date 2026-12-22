@@ -36,7 +36,7 @@ Source classify(const Inputs& in) {
     return {Kind::ByHand, {}};
 }
 
-std::string label(const Source& source) {
+std::string source_label(const Source& source) {
     switch (source.kind) {
     case Kind::PrintFile:
         return lv_tr("From the print file");

@@ -40,6 +40,6 @@ struct Source {
 
 /// The line under the value: "From the print file", "From Lane 2", "From the filament",
 /// "From PLA", "Printer default", "Set by hand".
-[[nodiscard]] std::string label(const Source& source);
+[[nodiscard]] std::string source_label(const Source& source);
 
 } // namespace helix::pa_source

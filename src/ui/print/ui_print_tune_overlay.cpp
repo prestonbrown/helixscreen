@@ -498,7 +498,7 @@ std::string PrintTuneOverlay::pa_source_text() const {
         in.material_k =
             helix::material_zoffset::MaterialZOffsetState::instance().pa_k_for(lane->info.material);
     }
-    return helix::pa_source::label(helix::pa_source::classify(in));
+    return helix::pa_source::source_label(helix::pa_source::classify(in));
 }
 
 void PrintTuneOverlay::handle_pa_source_help() {
