@@ -18,6 +18,7 @@
 
 #include "ams_backend_afc.h"
 #include "ams_types.h"
+#include "core/update_queue.h"
 #include "printer_discovery.h"
 #include "test_helpers/afc_test_access.h"
 
@@ -47,6 +48,10 @@ nlohmann::json load_capture() {
 class AfcCaptureHelper : public AmsBackendAfc {
   public:
     AfcCaptureHelper() : AmsBackendAfc(nullptr, nullptr) {}
+    // The frames queue main-thread work, which must run while the backend is alive.
+    ~AfcCaptureHelper() override {
+        helix::ui::UpdateQueue::instance().drain();
+    }
 
     void feed(const nlohmann::json& status) {
         nlohmann::json notification;

@@ -7,6 +7,7 @@
 #include "ui_print_tune_overlay.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_fixtures.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_indx.h"
@@ -31,6 +32,7 @@
 #include "theme_manager.h"
 #include "tool_state.h"
 #include "tune_controller.h"
+#include "xml_registration.h"
 
 #include <chrono>
 #include <thread>
@@ -919,7 +921,23 @@ TEST_CASE_METHOD(SaveWiringFixture, "a Save to Config that fails gives the butto
     CHECK(flag("pa_tune_can_save_config") == 1);
 }
 
-TEST_CASE_METHOD(SaveWiringFixture,
+namespace {
+
+/// SaveWiringFixture with the app's globals, theme and widgets, which building the overlay
+/// from its XML needs; the theme wants no screen present while it initializes.
+struct SaveWiringXmlFixture : SaveWiringFixture {
+    SaveWiringXmlFixture() {
+        lv_obj_delete(m_test_screen);
+        m_test_screen = nullptr;
+        XMLTestFixture::setup_global_xml_registrations_once();
+        helix::register_xml_on_first_use();
+        create_test_screen();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(SaveWiringXmlFixture,
                  "a Save to Config that fails says so while a tag reader sets PA",
                  "[pa_tune][settings_apply][wiring][spool_tags]") {
     auto& tags = helix::spool_tags::controller();
