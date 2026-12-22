@@ -581,6 +581,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 // A probe's saved calibration, which the Calibration hub reads from settings.
                 status_obj["configfile"]["settings"].merge_patch(
                     probe_saved_sections(self->impl().get_printer_type()));
+                status_obj["configfile"]["settings"].merge_patch(self->impl().skew_sections());
                 const json skip_sections = self->impl().skip_wrapper_sections();
                 status_obj["configfile"]["settings"].merge_patch(skip_sections);
                 status_obj["configfile"]["settings"].merge_patch(
@@ -1456,6 +1457,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 // A probe's saved calibration, which the Calibration hub reads from settings.
                 status_obj["configfile"]["settings"].merge_patch(
                     probe_saved_sections(self->impl().get_printer_type()));
+                status_obj["configfile"]["settings"].merge_patch(self->impl().skew_sections());
                 const json skip_sections = self->impl().skip_wrapper_sections();
                 status_obj["configfile"]["settings"].merge_patch(skip_sections);
                 status_obj["configfile"]["settings"].merge_patch(

@@ -8,6 +8,7 @@
 #include "chamber_heater_backend.h"
 #include "core/text_io.h"
 #include "env_knobs.h"
+#include "klipper_config_editor.h"
 #include "macro_param_cache.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
@@ -150,6 +151,27 @@ std::optional<std::map<std::string, std::string>> extruder_options(const std::st
     return options;
 }
 
+/// @p content's [skew_correction] sections, as configfile.settings lists them.
+nlohmann::json skew_sections_of(const std::string& content) {
+    nlohmann::json out = nlohmann::json::object();
+    const auto structure = helix::system::KlipperConfigEditor::parse_structure(content);
+    for (const auto& [section, parsed] : structure.sections) {
+        if (section.rfind("skew_correction", 0) != 0) {
+            continue;
+        }
+        const std::string name = helix::text_io::to_lower(section);
+        out[name] = nlohmann::json::object();
+        for (const char* axis : {"xy_skew", "xz_skew", "yz_skew"}) {
+            if (const auto key = structure.find_key(section, axis)) {
+                const std::string value =
+                    helix::system::KlipperConfigEditor::config_value(key->value);
+                out[name][axis] = helix::text_io::parse_leading<double>(value).value_or(0.0);
+            }
+        }
+    }
+    return out;
+}
+
 } // namespace
 
 void MoonrakerClientMock::Impl::simulate_config_file_written_body(const std::string& path,
@@ -171,6 +193,9 @@ void MoonrakerClientMock::Impl::apply_written_config() {
         if (keeps_old_values) {
             spdlog::info("[MoonrakerClientMock] Restart keeps the old values of {}", path);
             continue;
+        }
+        if (path == "printer.cfg") {
+            skew_sections_ = skew_sections_of(content);
         }
         const auto extruder = extruder_options(content);
         if (!extruder) {
