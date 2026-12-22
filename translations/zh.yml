@@ -5785,7 +5785,8 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "从上方和侧面观察拐角。从热床向上测量。"
   The curve draws in as the axis sweeps: '曲线随轴扫描绘制'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: 切刀未复位。请检查切刀机构上是否缠绕耗材
-  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.: "切刀未校准。请先手动将耗材从工具头中拉出，然后运行 校准 > 切刀位置。刚校准过？请重启 Klipper 以载入该位置。"
+  ? The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.
+  : "切刀未校准。请先手动将耗材从工具头中拉出，然后运行 校准 > 切刀位置。刚校准过？请重启 Klipper 以载入该位置。"
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: 切刀未对准。请使用 CALIBRATE_CUT_POS 重新校准
   The drawing shown for this unit. Automatic uses what the system reports: '此单元显示的图示。自动使用系统报告的内容'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: '{1} 的驱动过热，通常是运行电流设置过高或驱动散热不足。'

@@ -5785,7 +5785,8 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "Os cantos, vistos de cima e de lado. Meça para cima a partir da mesa."
   The curve draws in as the axis sweeps: 'A curva é desenhada durante a varredura do eixo'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: A lâmina não retornou. Verifique se há filamento enrolado no mecanismo de corte
-  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.: "O cortador não está calibrado. Puxe o filamento do cabeçote à mão e depois execute Calibração > Posição do cortador. Acabou de calibrar? Reinicie o Klipper para carregar a posição."
+  ? The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.
+  : "O cortador não está calibrado. Puxe o filamento do cabeçote à mão e depois execute Calibração > Posição do cortador. Acabou de calibrar? Reinicie o Klipper para carregar a posição."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: O cortador está desalinhado. Recalibre com CALIBRATE_CUT_POS
   The drawing shown for this unit. Automatic uses what the system reports: 'O desenho mostrado para esta unidade. Automático usa o que o sistema informa'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: O driver de {1} esquentou demais, geralmente por uma corrente de operação alta demais ou pouco resfriamento sobre os drivers.
