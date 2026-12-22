@@ -51,7 +51,8 @@ function sectionText(s: Section): string {
   const lines = [s.title, '-'.repeat(s.title.length)]
   if (!s.rows.length) lines.push(s.empty ?? 'None.')
   for (const row of s.rows) {
-    const cells = row.map((c, i) => (i > 0 && s.head?.[i] ? `${s.head[i]} ${cellText(c)}` : cellText(c)))
+    // An empty cell would leave its column's name standing alone.
+    const cells = row.map((c, i) => (i > 0 && s.head?.[i] && cellText(c) ? `${s.head[i]} ${cellText(c)}` : cellText(c))).filter(Boolean)
     lines.push(`- ${cells.join(', ')}`)
   }
   return lines.join('\n')

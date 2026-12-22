@@ -1967,14 +1967,13 @@ fix_ad5m_klipper_config() {
         return 0
     fi
 
-    # Find config file with screws_tilt_adjust containing exactly "CW-M4"
-    # (not "CCW-M4" — grep -w ensures word boundary so CW-M4 won't match CCW-M4)
+    # Only the setting counts: a comment may name either value.
+    local wrong='^\(screw_thread:[[:space:]]*\)CW-M4\([[:space:]]*\)$'
     local target_file=""
     for cfg_file in "$config_dir"/printer.base.cfg "$config_dir"/printer.cfg; do
         [ -f "$cfg_file" ] || continue
         if grep -q '\[screws_tilt_adjust\]' "$cfg_file" && \
-           grep -qw 'CW-M4' "$cfg_file" && \
-           ! grep -qw 'CCW-M4' "$cfg_file"; then
+           grep -q "$wrong" "$cfg_file"; then
             target_file="$cfg_file"
             break
         fi
@@ -1997,14 +1996,12 @@ fix_ad5m_klipper_config() {
     fi
     note_install_copy "$backup_file"
 
-    # Fix: replace exactly "CW-M4" with "CCW-M4" on screw_thread lines only.
-    # Anchored on line start (^) and end ($) to prevent matching CCW-M4.
     # Uses temp file instead of sed -i for portability (macOS vs BusyBox).
     local tmp_file="${target_file}.tmp"
-    $SUDO sed 's/^\(screw_thread:[[:space:]]*\)CW-M4$/\1CCW-M4/' "$target_file" > "$tmp_file"
+    $SUDO sed "s/$wrong/\1CCW-M4\2/" "$target_file" > "$tmp_file"
     $SUDO mv "$tmp_file" "$target_file"
 
-    if grep -qw 'CCW-M4' "$target_file"; then
+    if grep -q '^screw_thread:[[:space:]]*CCW-M4' "$target_file" && ! grep -q "$wrong" "$target_file"; then
         log_note "Fixed AD5M screw_thread: CW-M4 → CCW-M4"
     else
         log_warn "Failed to fix screw_thread, restoring backup"
