@@ -131,7 +131,8 @@ TEST_CASE("AFC virtual tools: a tool moving lanes does not carry its old lane's 
         afc.lane_data(boot.lane_data);
     }
 
-    const SlotInfo* booted = find_slot(afc.get_system_info(), "Box_Turtle Turtle_1", 1);
+    const AmsSystemInfo at_boot = afc.get_system_info();
+    const SlotInfo* booted = find_slot(at_boot, "Box_Turtle Turtle_1", 1);
     REQUIRE(booted != nullptr);
     REQUIRE(booted->spoolman_id == 70); // precondition: boot state reads right
 
