@@ -55,6 +55,17 @@ jobs:
         git update-ref "refs/remotes/origin/${{ github.base_ref }}" HEAD^1
         git log --oneline -1 "origin/${{ github.base_ref }}"
 
+    # qc_plugin_version compares with the last release tag HEAD descends from, so
+    # it needs history back to that tag. Only the tags are stored as refs: the
+    # branch gates measure from the remote refs the checkout set.
+    - name: Fetch history back to the release tags
+      run: |
+        unshallow=""
+        [ "$(git rev-parse --is-shallow-repository)" = false ] || unshallow=--unshallow
+        git fetch --quiet --refmap= --no-tags $unshallow --filter=blob:none \
+          origin "$GITHUB_SHA" '+refs/tags/v*:refs/tags/v*'
+        git describe --tags --match 'v[0-9]*' --abbrev=0
+
     # lib/helix-xml is a submodule, and quality-checks.sh regenerates the XML
     # linter schema from lib/helix-xml/src/xml on its failing-lint path. An
     # uninitialized submodule yields a schema with no widgets rather than an
