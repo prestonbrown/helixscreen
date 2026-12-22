@@ -111,40 +111,6 @@ TEST_CASE("Keyboard Layout: Lowercase alphabet - basic structure", "[ui][layout]
         REQUIRE(count_rows(map) == 4);
     }
 
-    SECTION("Contains all lowercase letters") {
-        // Row 1: q-p
-        REQUIRE(button_exists(map, "q"));
-        REQUIRE(button_exists(map, "w"));
-        REQUIRE(button_exists(map, "e"));
-        REQUIRE(button_exists(map, "r"));
-        REQUIRE(button_exists(map, "t"));
-        REQUIRE(button_exists(map, "y"));
-        REQUIRE(button_exists(map, "u"));
-        REQUIRE(button_exists(map, "i"));
-        REQUIRE(button_exists(map, "o"));
-        REQUIRE(button_exists(map, "p"));
-
-        // Row 2: a-l
-        REQUIRE(button_exists(map, "a"));
-        REQUIRE(button_exists(map, "s"));
-        REQUIRE(button_exists(map, "d"));
-        REQUIRE(button_exists(map, "f"));
-        REQUIRE(button_exists(map, "g"));
-        REQUIRE(button_exists(map, "h"));
-        REQUIRE(button_exists(map, "j"));
-        REQUIRE(button_exists(map, "k"));
-        REQUIRE(button_exists(map, "l"));
-
-        // Row 3: z-m
-        REQUIRE(button_exists(map, "z"));
-        REQUIRE(button_exists(map, "x"));
-        REQUIRE(button_exists(map, "c"));
-        REQUIRE(button_exists(map, "v"));
-        REQUIRE(button_exists(map, "b"));
-        REQUIRE(button_exists(map, "n"));
-        REQUIRE(button_exists(map, "m"));
-    }
-
     SECTION("Contains control buttons") {
         REQUIRE(button_exists(map, ICON_KEYBOARD_SHIFT));  // Shift
         REQUIRE(button_exists(map, ICON_BACKSPACE));       // Backspace

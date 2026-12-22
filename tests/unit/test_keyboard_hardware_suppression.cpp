@@ -115,11 +115,24 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE_FALSE(KeyboardManager::instance().is_visible());
     CHECK(lv_obj_has_state(ta, LV_STATE_FOCUSED));
 
-    // What a keypad indev in this group delivers for each key.
-    lv_group_send_data(policy.group, 'o');
-    lv_group_send_data(policy.group, 'k');
+    // Typed on a keypad device in this group. Enter's release clicks the field it types in.
+    settings.set_hide_keyboard_with_hardware(false);
+    static lv_indev_data_t sample;
+    lv_indev_t* keypad = lv_indev_create();
+    lv_indev_set_type(keypad, LV_INDEV_TYPE_KEYPAD);
+    lv_indev_set_group(keypad, policy.group);
+    lv_indev_set_read_cb(keypad, [](lv_indev_t*, lv_indev_data_t* data) { *data = sample; });
+    for (uint32_t key : {uint32_t{'o'}, uint32_t{'k'}, uint32_t{LV_KEY_ENTER}}) {
+        sample.key = key;
+        for (lv_indev_state_t state : {LV_INDEV_STATE_PRESSED, LV_INDEV_STATE_RELEASED}) {
+            sample.state = state;
+            lv_indev_read(keypad);
+        }
+    }
     CHECK(std::string(lv_textarea_get_text(ta)) == "ok");
+    CHECK_FALSE(KeyboardManager::instance().is_visible());
 
+    lv_indev_delete(keypad);
     lv_obj_delete(ta);
 }
 

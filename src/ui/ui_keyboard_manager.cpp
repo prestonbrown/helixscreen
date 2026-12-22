@@ -442,7 +442,12 @@ void KeyboardManager::textarea_focus_event_cb(lv_event_t* e) {
         // Without an input group (a touch-only device) LVGL sends no FOCUSED for a tap on
         // the object last pressed, so after the keyboard closes the tap itself has to
         // raise it. hide() unlinks the field at once; is_visible() stays true while the
-        // keyboard slides out.
+        // keyboard slides out. A keypad's click is Enter released on a physical keyboard,
+        // which submits the field; `ctl click` has no device.
+        lv_indev_t* indev = lv_event_get_indev(e);
+        if (indev != nullptr && lv_indev_get_type(indev) == LV_INDEV_TYPE_KEYPAD) {
+            return;
+        }
         if (!mgr.is_visible() || lv_keyboard_get_textarea(mgr.keyboard_) != textarea) {
             spdlog::debug("[KeyboardManager] Focused textarea tapped: {}", (void*)textarea);
             mgr.show(textarea);
