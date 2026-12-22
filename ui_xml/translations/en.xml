@@ -2720,6 +2720,7 @@
   <translation tag="Installing the timelapse plugin..." en="Installing the timelapse plugin..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." en="Installing {} firmware from this screen is not available yet."/>
   <translation tag="Installing..." en="Installing..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." en="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." en="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart."/>
   <translation tag="Intensity" en="Intensity"/>
   <translation tag="Interactive calibration for all lanes" en="Interactive calibration for all lanes"/>
@@ -4067,6 +4068,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." en="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value."/>
   <translation tag="Pressure advance from the nozzle sensor" en="Pressure advance from the nozzle sensor"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." en="Pressure advance keeps corners sharp and lines even."/>
+  <translation tag="Pressure advance per lane" en="Pressure advance per lane"/>
   <translation tag="Pressure advance tuning" en="Pressure advance tuning"/>
   <translation tag="Pressure advance {} is written to the {} section." en="Pressure advance {} is written to the {} section."/>
   <translation tag="Pressure on the bed" en="Pressure on the bed"/>

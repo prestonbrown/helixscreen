@@ -2813,6 +2813,8 @@ translations:
   "Installing the timelapse plugin...": "Timelapse eklentisi kuruluyor..."
   "Installing {} firmware from this screen is not available yet.": "{} firmware'inin bu ekrandan kurulması henüz desteklenmiyor."
   "Installing...": "Yükleniyor..."
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : 'Baskı kanal değiştirdiğinde her kanalın kayıtlı pressure advance değerini uygulayan bir Klipper modülü kurar. Bir sonraki Klipper yeniden başlatmasından sonra çalışır.'
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : Nozulun kuvvet sensörüyle basınç ilerlemesini ölçen bir Klipper modülü kurar. Bir sonraki Klipper yeniden başlatmasından sonra Kalibrasyon altında görünür.
   "Intensity": "Yoğunluk"
@@ -4152,6 +4154,7 @@ translations:
   : "Kule yükseldikçe Pressure Advance artar. Köşeleri inceleyin: istediğiniz an - veya + tuşuna dokunarak artışı durdurabilir ve değeri değerlendirebilirsiniz."
   Pressure advance from the nozzle sensor: Nozul sensöründen basınç ilerlemesi
   "Pressure advance keeps corners sharp and lines even.": "Pressure Advance köşeleri keskin, çizgileri dengeli tutar."
+  Pressure advance per lane: 'Kanal başına pressure advance'
   "Pressure advance tuning": "Basınç ilerlemesi ayarı"
   "Pressure advance {} is written to the {} section.": "Pressure Advance {} değeri {} bölümüne yazıldı."
   "Pressure on the bed": "Tabla üzerindeki basınç"

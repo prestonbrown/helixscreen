@@ -154,6 +154,12 @@
                                      description="Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart."
                                      subject="plugin_feature_on_pa_gauge" callback="on_plugin_feature_switch_changed"/>
         </lv_obj>
+        <!-- PRESSURE ADVANCE PER LANE: the plugin's lane_pa feature, only where a
+             filament system reports which lane is loaded -->
+        <plugin_feature_toggle_row name="row_lane_pa"
+                                   feature="lane_pa" label="Pressure advance per lane" icon="gauge"
+                                   description="Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart."
+                                   subject="plugin_feature_on_lane_pa" callback="on_plugin_feature_switch_changed"/>
         <setting_action_row name="row_macro_buttons"
                             label="Macro Buttons" icon="script_text"
                             description="Configure quick buttons and standard macros"

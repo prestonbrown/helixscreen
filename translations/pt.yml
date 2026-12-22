@@ -2846,6 +2846,8 @@ translations:
   Installing the timelapse plugin...: 'Instalando o plugin de timelapse...'
   Installing {} firmware from this screen is not available yet.: 'A instalação do firmware da {} por esta tela ainda não está disponível.'
   Installing...: Instalando...
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : 'Instala um módulo do Klipper que aplica o pressure advance salvo de cada lane quando uma impressão troca de lane. Funciona após a próxima reinicialização do Klipper.'
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : 'Instala um módulo do Klipper que mede o Pressure Advance com o sensor de força do bico. Ele aparece em Calibração após a próxima reinicialização do Klipper.'
   Intensity: Intensidade
@@ -4212,6 +4214,7 @@ translations:
   : 'O Pressure Advance sobe à medida que a torre cresce. Observe os cantos: toque em - ou + quando quiser e a rampa para, para você julgar seu próprio valor.'
   Pressure advance from the nozzle sensor: 'Pressure Advance pelo sensor do bico'
   Pressure advance keeps corners sharp and lines even.: O Pressure Advance mantém os cantos nítidos e as linhas uniformes.
+  Pressure advance per lane: 'Pressure advance por lane'
   Pressure advance tuning: 'Ajuste de Pressure Advance'
   Pressure advance {} is written to the {} section.: "Pressure advance {} é gravado na seção {}."
   Pressure on the bed: Pressão na mesa

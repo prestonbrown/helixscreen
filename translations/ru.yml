@@ -2846,6 +2846,8 @@ translations:
   Installing the timelapse plugin...: 'Установка плагина таймлапса...'
   Installing {} firmware from this screen is not available yet.: 'Установка прошивки {} с этого экрана пока недоступна.'
   Installing...: Установка...
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : 'Устанавливает модуль Klipper, который применяет сохранённый pressure advance каждого канала, когда печать меняет канал. Работает после следующего перезапуска Klipper.'
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : 'Устанавливает модуль Klipper, который измеряет Pressure Advance датчиком усилия сопла. Он появится в разделе Калибровка после следующего перезапуска Klipper.'
   Intensity: Интенсивность
@@ -4212,6 +4214,7 @@ translations:
   : 'Pressure Advance растёт вместе с башней. Следите за углами: нажмите - или + в любой момент, и рампа остановится, чтобы вы оценили своё значение.'
   Pressure advance from the nozzle sensor: 'Pressure Advance по датчику сопла'
   Pressure advance keeps corners sharp and lines even.: Pressure Advance сохраняет углы чёткими, а линии ровными.
+  Pressure advance per lane: 'Pressure advance для каждого канала'
   Pressure advance tuning: 'Настройка Pressure Advance'
   Pressure advance {} is written to the {} section.: "Pressure advance {} записывается в раздел {}."
   Pressure on the bed: Давление на стол

@@ -2720,6 +2720,7 @@
   <translation tag="Installing the timelapse plugin..." pt="Instalando o plugin de timelapse..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." pt="A instalação do firmware da {} por esta tela ainda não está disponível."/>
   <translation tag="Installing..." pt="Instalando..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." pt="Instala um módulo do Klipper que aplica o pressure advance salvo de cada lane quando uma impressão troca de lane. Funciona após a próxima reinicialização do Klipper."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." pt="Instala um módulo do Klipper que mede o Pressure Advance com o sensor de força do bico. Ele aparece em Calibração após a próxima reinicialização do Klipper."/>
   <translation tag="Intensity" pt="Intensidade"/>
   <translation tag="Interactive calibration for all lanes" pt="Calibração interativa para todas as lanes"/>
@@ -4067,6 +4068,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." pt="O Pressure Advance sobe à medida que a torre cresce. Observe os cantos: toque em - ou + quando quiser e a rampa para, para você julgar seu próprio valor."/>
   <translation tag="Pressure advance from the nozzle sensor" pt="Pressure Advance pelo sensor do bico"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." pt="O Pressure Advance mantém os cantos nítidos e as linhas uniformes."/>
+  <translation tag="Pressure advance per lane" pt="Pressure advance por lane"/>
   <translation tag="Pressure advance tuning" pt="Ajuste de Pressure Advance"/>
   <translation tag="Pressure advance {} is written to the {} section." pt="Pressure advance {} é gravado na seção {}."/>
   <translation tag="Pressure on the bed" pt="Pressão na mesa"/>

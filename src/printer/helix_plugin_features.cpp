@@ -3,7 +3,9 @@
 #include "helix_plugin_features.h"
 
 #include "json_utils.h"
+#include "lane_pressure_advance.h"
 #include "lvgl.h"
+#include "pa_calibration.h"
 
 #include <algorithm>
 #include <iterator>
@@ -51,7 +53,7 @@ PluginFeatureMap parse_plugin_features(const nlohmann::json& status_result) {
 }
 
 bool plugin_feature_edits_printer_cfg(std::string_view name) {
-    return name == "pa_gauge" || name == "lane_pa";
+    return name == pacal::kPaGaugeFeature || name == lane_pa::kLanePaFeature;
 }
 
 std::string plugin_restart_message(const PluginFeatureMap& features) {

@@ -2835,6 +2835,8 @@ translations:
   Installing the timelapse plugin...: Installing the timelapse plugin...
   Installing {} firmware from this screen is not available yet.: Installing {} firmware from this screen is not available yet.
   Installing...: Installing...
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   Intensity: Intensity
@@ -4187,6 +4189,7 @@ translations:
   : 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
   Pressure advance from the nozzle sensor: Pressure advance from the nozzle sensor
   Pressure advance keeps corners sharp and lines even.: Pressure advance keeps corners sharp and lines even.
+  Pressure advance per lane: Pressure advance per lane
   Pressure advance tuning: Pressure advance tuning
   Pressure advance {} is written to the {} section.: Pressure advance {} is written to the {} section.
   Pressure on the bed: Pressure on the bed

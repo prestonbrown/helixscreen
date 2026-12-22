@@ -2720,6 +2720,7 @@
   <translation tag="Installing the timelapse plugin..." it="Installazione del plugin timelapse..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." it="L&apos;installazione del firmware {} da questo schermo non è ancora disponibile."/>
   <translation tag="Installing..." it="Installazione in corso..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." it="Installa un modulo Klipper che applica il pressure advance salvato di ogni corsia quando una stampa cambia corsia. Funziona dopo il prossimo riavvio di Klipper."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." it="Installa un modulo Klipper che misura il Pressure Advance con il sensore di forza dell&apos;ugello. Compare in Calibrazione dopo il prossimo riavvio di Klipper."/>
   <translation tag="Intensity" it="Intensità"/>
   <translation tag="Interactive calibration for all lanes" it="Calibrazione interattiva per tutte le corsie"/>
@@ -4067,6 +4068,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." it="Il Pressure Advance sale man mano che la torre cresce. Osserva gli angoli: tocca - o + quando vuoi e la rampa si ferma così puoi valutare il tuo valore."/>
   <translation tag="Pressure advance from the nozzle sensor" it="Pressure Advance dal sensore dell&apos;ugello"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." it="Il Pressure Advance mantiene gli angoli netti e le linee uniformi."/>
+  <translation tag="Pressure advance per lane" it="Pressure advance per corsia"/>
   <translation tag="Pressure advance tuning" it="Taratura Pressure Advance"/>
   <translation tag="Pressure advance {} is written to the {} section." it="Pressure advance {} viene scritto nella sezione {}."/>
   <translation tag="Pressure on the bed" it="Pressione sul piano"/>

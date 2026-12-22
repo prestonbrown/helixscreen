@@ -2720,6 +2720,7 @@
   <translation tag="Installing the timelapse plugin..." tr="Timelapse eklentisi kuruluyor..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." tr="{} firmware&apos;inin bu ekrandan kurulması henüz desteklenmiyor."/>
   <translation tag="Installing..." tr="Yükleniyor..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." tr="Baskı kanal değiştirdiğinde her kanalın kayıtlı pressure advance değerini uygulayan bir Klipper modülü kurar. Bir sonraki Klipper yeniden başlatmasından sonra çalışır."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." tr="Nozulun kuvvet sensörüyle basınç ilerlemesini ölçen bir Klipper modülü kurar. Bir sonraki Klipper yeniden başlatmasından sonra Kalibrasyon altında görünür."/>
   <translation tag="Intensity" tr="Yoğunluk"/>
   <translation tag="Interactive calibration for all lanes" tr="Tüm Kanallar İçin Etkileşimli Kalibrasyon"/>
@@ -4067,6 +4068,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." tr="Kule yükseldikçe Pressure Advance artar. Köşeleri inceleyin: istediğiniz an - veya + tuşuna dokunarak artışı durdurabilir ve değeri değerlendirebilirsiniz."/>
   <translation tag="Pressure advance from the nozzle sensor" tr="Nozul sensöründen basınç ilerlemesi"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." tr="Pressure Advance köşeleri keskin, çizgileri dengeli tutar."/>
+  <translation tag="Pressure advance per lane" tr="Kanal başına pressure advance"/>
   <translation tag="Pressure advance tuning" tr="Basınç ilerlemesi ayarı"/>
   <translation tag="Pressure advance {} is written to the {} section." tr="Pressure Advance {} değeri {} bölümüne yazıldı."/>
   <translation tag="Pressure on the bed" tr="Tabla üzerindeki basınç"/>

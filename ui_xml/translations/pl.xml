@@ -2780,6 +2780,7 @@
   <translation tag="Installing the timelapse plugin..." pl="Instalowanie wtyczki timelapse..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." pl="Instalacja firmware {} z tego ekranu nie jest jeszcze dostępna."/>
   <translation tag="Installing..." pl="Instalowanie..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." pl="Instaluje moduł Klippera, który stosuje zapisany pressure advance każdego toru, gdy wydruk zmienia tor. Działa po następnym restarcie Klippera."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." pl="Instaluje moduł Klippera, który mierzy pressure advance czujnikiem siły dyszy. Pojawi się w Kalibracji po następnym restarcie Klippera."/>
   <translation tag="Intensity" pl="Intensywność"/>
   <translation tag="Interactive calibration for all lanes" pl="Interaktywna kalibracja wszystkich torów"/>
@@ -4133,6 +4134,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." pl="Pressure advance rośnie wraz z wieżą. Obserwuj narożniki: dotknij - lub + w dowolnej chwili, a rampa się zatrzyma, abyś ocenił własną wartość."/>
   <translation tag="Pressure advance from the nozzle sensor" pl="Pressure advance z czujnika dyszy"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." pl="Pressure advance utrzymuje ostre narożniki i równe linie."/>
+  <translation tag="Pressure advance per lane" pl="Pressure advance dla każdego toru"/>
   <translation tag="Pressure advance tuning" pl="Strojenie pressure advance"/>
   <translation tag="Pressure advance {} is written to the {} section." pl="Pressure advance {} zapisano w sekcji {}."/>
   <translation tag="Pressure on the bed" pl="Nacisk na stół"/>

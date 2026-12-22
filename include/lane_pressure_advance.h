@@ -20,6 +20,11 @@
 namespace helix::lane_pa {
 
 /// The largest linear pressure advance K a lane record may hold, in seconds.
+/// The plugin feature that installs the lane PA companion. It changes the K a
+/// print runs with, so it is off until opted into.
+inline constexpr const char* kLanePaFeature = "lane_pa";
+inline constexpr int kLanePaMinVersion = 1;
+
 inline constexpr float kMaxK = 2.0f;
 
 /// Two Ks closer than this are the same K: Klipper reports 6 decimals, a record keeps 4.

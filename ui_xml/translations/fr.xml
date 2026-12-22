@@ -2728,6 +2728,7 @@
   <translation tag="Installing the timelapse plugin..." fr="Installation du plugin timelapse..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." fr="L&apos;installation du firmware {} depuis cet écran n&apos;est pas encore disponible."/>
   <translation tag="Installing..." fr="Installation..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." fr="Installe un module Klipper qui applique le pressure advance enregistré de chaque voie quand une impression change de voie. Il fonctionne après le prochain redémarrage de Klipper."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." fr="Installe un module Klipper qui mesure le Pressure Advance avec le capteur de force de la buse. Il apparaît dans Calibration après le prochain redémarrage de Klipper."/>
   <translation tag="Intensity" fr="Intensité"/>
   <translation tag="Interactive calibration for all lanes" fr="Calibration interactive pour toutes les voies"/>
@@ -4075,6 +4076,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." fr="Le Pressure Advance augmente avec la hauteur de la tour. Observez les angles : touchez - ou + quand vous voulez et la rampe s&apos;arrête pour que vous jugiez votre propre valeur."/>
   <translation tag="Pressure advance from the nozzle sensor" fr="Pressure Advance par le capteur de buse"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." fr="Le Pressure Advance garde les angles nets et les lignes régulières."/>
+  <translation tag="Pressure advance per lane" fr="Pressure advance par voie"/>
   <translation tag="Pressure advance tuning" fr="Réglage du Pressure Advance"/>
   <translation tag="Pressure advance {} is written to the {} section." fr="Pressure advance {} est écrit dans la section {}."/>
   <translation tag="Pressure on the bed" fr="Pression sur le plateau"/>

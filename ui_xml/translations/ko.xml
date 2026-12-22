@@ -2720,6 +2720,7 @@
   <translation tag="Installing the timelapse plugin..." ko="타임랩스 플러그인 설치 중..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." ko="이 화면에서 {} 펌웨어를 설치하는 기능은 아직 지원되지 않습니다."/>
   <translation tag="Installing..." ko="설치 중..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." ko="출력 중 레인이 바뀔 때 각 레인에 저장된 Pressure Advance를 적용하는 Klipper 모듈을 설치합니다. 다음 Klipper 재시작 후에 작동합니다."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." ko="노즐의 힘 센서로 프레셔 어드밴스를 측정하는 Klipper 모듈을 설치합니다. 다음 Klipper 재시작 후 보정 메뉴에 나타납니다."/>
   <translation tag="Intensity" ko="강도"/>
   <translation tag="Interactive calibration for all lanes" ko="모든 레인 대화형 보정"/>
@@ -4067,6 +4068,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." ko="타워가 높아질수록 프레셔 어드밴스 값이 증가합니다. 모서리를 관찰하다가 원하는 시점에 - 또는 + 를 누르면 증가가 멈추므로 직접 최적 값을 판별할 수 있습니다."/>
   <translation tag="Pressure advance from the nozzle sensor" ko="노즐 센서로 측정한 프레셔 어드밴스"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." ko="프레셔 어드밴스는 모서리를 날카롭게 하고 압출 라인을 균일하게 유지합니다."/>
+  <translation tag="Pressure advance per lane" ko="레인별 Pressure Advance"/>
   <translation tag="Pressure advance tuning" ko="프레셔 어드밴스 튜닝"/>
   <translation tag="Pressure advance {} is written to the {} section." ko="프레셔 어드밴스 {} 값이 {} 섹션에 기록됩니다."/>
   <translation tag="Pressure on the bed" ko="베드 압력"/>

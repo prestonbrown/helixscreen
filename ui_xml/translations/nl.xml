@@ -2720,6 +2720,7 @@
   <translation tag="Installing the timelapse plugin..." nl="Timelapse-plug-in installeren..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." nl="{}-firmware installeren vanaf dit scherm is nog niet beschikbaar."/>
   <translation tag="Installing..." nl="Installeren..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." nl="Installeert een Klipper-module die de opgeslagen pressure advance van elke baan toepast wanneer een print van baan wisselt. Werkt na de volgende herstart van Klipper."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." nl="Installeert een Klipper-module die pressure advance meet met de krachtsensor van de nozzle. Verschijnt onder Kalibratie na de volgende herstart van Klipper."/>
   <translation tag="Intensity" nl="Intensiteit"/>
   <translation tag="Interactive calibration for all lanes" nl="Interactieve kalibratie voor alle banen"/>
@@ -4067,6 +4068,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." nl="Pressure advance stijgt naarmate de toren groeit. Let op de hoeken: tik wanneer je wilt op - of + en de oploop stopt, zodat je zelf een waarde kunt beoordelen."/>
   <translation tag="Pressure advance from the nozzle sensor" nl="Pressure advance via de nozzlesensor"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." nl="Pressure advance houdt hoeken scherp en lijnen gelijkmatig."/>
+  <translation tag="Pressure advance per lane" nl="Pressure advance per baan"/>
   <translation tag="Pressure advance tuning" nl="Pressure advance afstellen"/>
   <translation tag="Pressure advance {} is written to the {} section." nl="Pressure advance {} wordt in de sectie {} geschreven."/>
   <translation tag="Pressure on the bed" nl="Druk op het bed"/>

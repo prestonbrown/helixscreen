@@ -2720,6 +2720,7 @@
   <translation tag="Installing the timelapse plugin..." zh="正在安装延时摄影插件..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." zh="暂不支持从此屏幕安装 {} 固件。"/>
   <translation tag="Installing..." zh="正在安装..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." zh="安装一个 Klipper 模块，在打印切换耗材通道时应用每个耗材通道保存的 Pressure Advance。下次 Klipper 重启后生效。"/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." zh="安装一个 Klipper 模块，用喷嘴的力传感器测量压力提前。下次重启 Klipper 后，它会出现在校准中。"/>
   <translation tag="Intensity" zh="强度"/>
   <translation tag="Interactive calibration for all lanes" zh="所有耗材通道的交互式校准"/>
@@ -4067,6 +4068,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." zh="压力提前随测试塔升高而增加。查看角落: 随时点击-或+,自动步进就会停止,方便你判断自己的数值。"/>
   <translation tag="Pressure advance from the nozzle sensor" zh="通过喷嘴传感器测量压力提前"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." zh="压力提前能让转角分明、线条均匀。"/>
+  <translation tag="Pressure advance per lane" zh="按耗材通道的 Pressure Advance"/>
   <translation tag="Pressure advance tuning" zh="压力提前调校"/>
   <translation tag="Pressure advance {} is written to the {} section." zh="Pressure advance {} 将写入 {} 部分。"/>
   <translation tag="Pressure on the bed" zh="热床受压"/>

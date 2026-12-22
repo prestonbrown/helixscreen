@@ -2831,6 +2831,8 @@ translations:
   Installing the timelapse plugin...: '타임랩스 플러그인 설치 중...'
   Installing {} firmware from this screen is not available yet.: '이 화면에서 {} 펌웨어를 설치하는 기능은 아직 지원되지 않습니다.'
   Installing...: '설치 중...'
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : '출력 중 레인이 바뀔 때 각 레인에 저장된 Pressure Advance를 적용하는 Klipper 모듈을 설치합니다. 다음 Klipper 재시작 후에 작동합니다.'
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : 노즐의 힘 센서로 프레셔 어드밴스를 측정하는 Klipper 모듈을 설치합니다. 다음 Klipper 재시작 후 보정 메뉴에 나타납니다.
   Intensity: '강도'
@@ -4184,6 +4186,7 @@ translations:
   : '타워가 높아질수록 프레셔 어드밴스 값이 증가합니다. 모서리를 관찰하다가 원하는 시점에 - 또는 + 를 누르면 증가가 멈추므로 직접 최적 값을 판별할 수 있습니다.'
   Pressure advance from the nozzle sensor: 노즐 센서로 측정한 프레셔 어드밴스
   Pressure advance keeps corners sharp and lines even.: '프레셔 어드밴스는 모서리를 날카롭게 하고 압출 라인을 균일하게 유지합니다.'
+  Pressure advance per lane: '레인별 Pressure Advance'
   Pressure advance tuning: '프레셔 어드밴스 튜닝'
   Pressure advance {} is written to the {} section.: '프레셔 어드밴스 {} 값이 {} 섹션에 기록됩니다.'
   Pressure on the bed: '베드 압력'

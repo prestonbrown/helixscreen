@@ -2720,6 +2720,7 @@
   <translation tag="Installing the timelapse plugin..." de="Zeitraffer-Plugin wird installiert..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." de="Die Installation der {}-Firmware über diesen Bildschirm ist noch nicht verfügbar."/>
   <translation tag="Installing..." de="Installiere..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." de="Installiert ein Klipper-Modul, das den gespeicherten Pressure Advance jeder Spur anwendet, wenn ein Druck die Spur wechselt. Es wirkt nach dem nächsten Klipper-Neustart."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." de="Installiert ein Klipper-Modul, das Pressure Advance mit dem Kraftsensor der Düse misst. Es erscheint nach dem nächsten Klipper-Neustart unter Kalibrierung."/>
   <translation tag="Intensity" de="Intensität"/>
   <translation tag="Interactive calibration for all lanes" de="Interaktive Kalibrierung für alle Spuren"/>
@@ -4067,6 +4068,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." de="Pressure Advance steigt mit der Turmhöhe. Beobachte die Ecken: Tippe jederzeit - oder +, dann stoppt die Rampe und du kannst deinen eigenen Wert beurteilen."/>
   <translation tag="Pressure advance from the nozzle sensor" de="Pressure Advance über den Düsensensor"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." de="Pressure Advance hält Ecken scharf und Linien gleichmäßig."/>
+  <translation tag="Pressure advance per lane" de="Pressure Advance pro Spur"/>
   <translation tag="Pressure advance tuning" de="Pressure-Advance-Tuning"/>
   <translation tag="Pressure advance {} is written to the {} section." de="Pressure Advance {} wird in den Abschnitt {} geschrieben."/>
   <translation tag="Pressure on the bed" de="Druck auf dem Bett"/>

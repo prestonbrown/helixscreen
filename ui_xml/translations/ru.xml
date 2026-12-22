@@ -2780,6 +2780,7 @@
   <translation tag="Installing the timelapse plugin..." ru="Установка плагина таймлапса..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." ru="Установка прошивки {} с этого экрана пока недоступна."/>
   <translation tag="Installing..." ru="Установка..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." ru="Устанавливает модуль Klipper, который применяет сохранённый pressure advance каждого канала, когда печать меняет канал. Работает после следующего перезапуска Klipper."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." ru="Устанавливает модуль Klipper, который измеряет Pressure Advance датчиком усилия сопла. Он появится в разделе Калибровка после следующего перезапуска Klipper."/>
   <translation tag="Intensity" ru="Интенсивность"/>
   <translation tag="Interactive calibration for all lanes" ru="Интерактивная калибровка всех каналов"/>
@@ -4133,6 +4134,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." ru="Pressure Advance растёт вместе с башней. Следите за углами: нажмите - или + в любой момент, и рампа остановится, чтобы вы оценили своё значение."/>
   <translation tag="Pressure advance from the nozzle sensor" ru="Pressure Advance по датчику сопла"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." ru="Pressure Advance сохраняет углы чёткими, а линии ровными."/>
+  <translation tag="Pressure advance per lane" ru="Pressure advance для каждого канала"/>
   <translation tag="Pressure advance tuning" ru="Настройка Pressure Advance"/>
   <translation tag="Pressure advance {} is written to the {} section." ru="Pressure advance {} записывается в раздел {}."/>
   <translation tag="Pressure on the bed" ru="Давление на стол"/>

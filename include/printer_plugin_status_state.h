@@ -6,6 +6,7 @@
 #include "fit_check.h"
 #include "helix_plugin_features.h"
 #include "json_fwd.h"
+#include "lane_pressure_advance.h"
 #include "pa_calibration.h"
 #include "platform_info.h"
 #include "plr_backend.h"
@@ -39,7 +40,7 @@ struct PluginSwitchFeature {
     const char* on_subject;
 };
 
-inline constexpr std::array<PluginSwitchFeature, 6> kPluginSwitchFeatures = {{
+inline constexpr std::array<PluginSwitchFeature, 7> kPluginSwitchFeatures = {{
     {kPlrFeatureName, kPlrFeatureMinVersion, false, true, "plugin_feature_mode_plr", nullptr},
     {kPrintHooksFeature, kPrintHooksMinVersion, true, true, "plugin_feature_mode_print_hooks",
      "plugin_feature_on_print_hooks"},
@@ -52,6 +53,8 @@ inline constexpr std::array<PluginSwitchFeature, 6> kPluginSwitchFeatures = {{
      "plugin_feature_on_fit_check_blocks_autostart"},
     {pacal::kPaGaugeFeature, pacal::kPaGaugeMinVersion, false, true, "plugin_feature_mode_pa_gauge",
      "plugin_feature_on_pa_gauge"},
+    {lane_pa::kLanePaFeature, lane_pa::kLanePaMinVersion, false, true,
+     "plugin_feature_mode_lane_pa", "plugin_feature_on_lane_pa"},
 }};
 
 /// helix_plugin_installed values once the probe has answered (-1 before). A
