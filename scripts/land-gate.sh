@@ -764,6 +764,19 @@ fi
 echo "→ plan: $(plan_mode) ($(wc -l <"$CHANGED_LIST" | tr -d ' ') changed path(s) since ${GATE_BASE:0:10}; HELIX_GATE_FULL=1 runs everything)"
 awk -F'\t' '$1 !~ /^#/ { printf "    %-17s %-6s  %s\n", $1, $2, $3 }' "$PLAN" 2>/dev/null
 
+# Test growth is judged before any lane starts, so an over-budget batch costs a
+# second. Only main carries the budget: a release line takes ports as they come.
+# A train stacked on one that has not landed names it in TEST_GROWTH_BASE, so it
+# answers for its own commits only.
+growth_base=${TEST_GROWTH_BASE:-$GATE_BASE}
+if [ -z "$RERUN" ] && [ -z "${LAND_GATE_CHANGED_FILE:-}" ] && [ -n "$growth_base" ] &&
+    { [ -n "${TEST_GROWTH_BASE:-}" ] || git merge-base --is-ancestor "$growth_base" origin/main 2>/dev/null; }; then
+    if ! "$(dirname "$SELF")/check_test_growth.sh" "$growth_base"; then
+        echo "LAND GATE: FAIL ($judged)"
+        exit 1
+    fi
+fi
+
 # The app build applies patches/ to the submodules while bats, the freshness
 # checks and a test-host C++ run's copy of the tree already read them. Applied
 # first, every lane sees fully patched submodules; with the stamp current it is
