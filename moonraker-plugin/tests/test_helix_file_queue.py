@@ -15,9 +15,11 @@ import pytest
 
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent))
 
 import helix_file_queue as fq
 from helix_file_queue import FileEvent, FileTracker, RecordStore, WorkQueue, file_event
+from moonraker_fakes import FakeDatabase, NsItemsOnlyDatabase
 
 
 def _payload(action, path, old=None, root="gcodes"):
@@ -112,55 +114,31 @@ class TestWorkQueue:
         assert len(queue) == 0
 
     @pytest.mark.asyncio
-    async def test_an_item_that_raises_does_not_stop_the_queue(self):
+    async def test_neither_a_raising_gate_nor_a_raising_item_stops_later_work(self):
         seen = []
+        gate = [False, RuntimeError("db gone")]     # stop, raise, then go
 
         async def process(key, item):
             seen.append(key)
-            if key == "a":
+            if key == "c":
                 raise RuntimeError("boom")
 
-        queue = WorkQueue(process)
-        queue.put("a")
-        queue.put("b")
-        await queue.wait_idle()
-        assert seen == ["a", "b"]
-
-    @pytest.mark.asyncio
-    async def test_a_gate_that_says_stop_drops_the_queue(self):
-        seen = []
-
-        async def process(key, item):
-            seen.append(key)
-
         async def ready():
-            return False
+            answer = gate.pop(0) if gate else True
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
 
         queue = WorkQueue(process, ready)
         queue.put("a")
         await queue.wait_idle()
-        assert seen == [] and "a" not in queue
-
-    @pytest.mark.asyncio
-    async def test_a_gate_that_raises_does_not_kill_the_queue_for_good(self):
-        seen = []
-        calls = []
-
-        async def process(key, item):
-            seen.append(key)
-
-        async def ready():
-            calls.append(1)
-            if len(calls) == 1:
-                raise RuntimeError("db gone")
-            return True
-
-        queue = WorkQueue(process, ready)
-        queue.put("a")
-        await queue.wait_idle()
+        assert seen == [] and "a" not in queue      # told to stop: the queue is dropped
         queue.put("b")
         await queue.wait_idle()
-        assert "b" in seen
+        queue.put("c")
+        queue.put("d")
+        await queue.wait_idle()
+        assert seen[-2:] == ["c", "d"]
 
     @pytest.mark.asyncio
     async def test_cancel_stops_the_worker(self):
@@ -181,34 +159,12 @@ class TestWorkQueue:
 # Records
 # ============================================================================
 
-class _Db:
-    def __init__(self, whole_namespace_reads=True):
-        self.ns = {}
-        self.whole = whole_namespace_reads
-
-    async def insert_item(self, namespace, key, value):
-        self.ns.setdefault(namespace, {})[key[0]] = value
-
-    async def get_item(self, namespace, key=None, default=None):
-        if key is None:
-            if not self.whole:
-                raise KeyError(namespace)
-            return dict(self.ns[namespace]) if namespace in self.ns else default
-        return self.ns.get(namespace, {}).get(key[0], default)
-
-    async def delete_item(self, namespace, key):
-        self.ns.get(namespace, {}).pop(key[0], None)
-
-    async def ns_items(self, namespace):
-        return list(self.ns.get(namespace, {}).items())
-
-
 class TestRecordStore:
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("whole", [True, False])
-    async def test_load_reads_the_namespace_either_way(self, whole):
-        db = _Db(whole)
+    @pytest.mark.parametrize("database", [FakeDatabase, NsItemsOnlyDatabase])
+    async def test_load_reads_the_namespace_either_way(self, database):
+        db = database()
         store = RecordStore(lambda: db, "ns", "test records")
         await store.save("a.gcode", {"x": 1})
         await store.save("b.gcode", 2)
@@ -217,28 +173,18 @@ class TestRecordStore:
         assert await store.load() == {"b.gcode": 2}
 
     @pytest.mark.asyncio
-    async def test_no_database_is_an_empty_store(self):
-        store = RecordStore(lambda: None, "ns", "test records")
-        assert await store.load() == {}
-        await store.save("a", 1)
-        await store.delete("a")
-
-    @pytest.mark.asyncio
-    async def test_a_failing_database_is_logged_not_raised(self):
+    async def test_an_absent_or_failing_database_is_an_empty_store(self):
         class Broken:
-            async def get_item(self, *a):
+            async def fail(self, *a):
                 raise RuntimeError("x")
 
-            async def insert_item(self, *a):
-                raise RuntimeError("x")
+            get_item = insert_item = delete_item = fail
 
-            async def delete_item(self, *a):
-                raise RuntimeError("x")
-
-        store = RecordStore(lambda: Broken(), "ns", "test records")
-        assert await store.load() == {}
-        await store.save("a", 1)
-        await store.delete("a")
+        for database in (None, Broken()):
+            store = RecordStore(lambda: database, "ns", "test records")
+            assert await store.load() == {}
+            await store.save("a", 1)
+            await store.delete("a")
 
 
 # ============================================================================
@@ -254,5 +200,3 @@ def test_scan_skips_hidden_paths_and_keeps_what_the_filter_keeps(tmp_path):
     assert sorted(found) == ["a.gcode", "d/b.gcode"]
     st = os.stat(str(tmp_path / "a.gcode"))
     assert found["a.gcode"] == (5, st.st_mtime)
-
-

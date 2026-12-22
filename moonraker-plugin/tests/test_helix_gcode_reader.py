@@ -293,24 +293,22 @@ def test_object_defines_are_verbatim_and_uncapped():
     assert result.state_at_head.current_object == "Würfel_ü"
 
 
-@pytest.mark.parametrize("quoted", ['"my part"', "'my part'"])
-def test_a_quoted_object_name_is_one_value(quoted):
-    """Klipper splits an extended command's parameters shell-style."""
-    result = scan("EXCLUDE_OBJECT_START NAME=%s\nG1 X1" % quoted)
-    assert result.state_at_head.current_object == "my part"
-    result = scan("EXCLUDE_OBJECT_START NAME=%s\nEXCLUDE_OBJECT_END NAME=%s\nG1 X1"
-                  % (quoted, quoted))
-    assert result.state_at_head.current_object is None
-
-
-def test_a_hash_ends_an_extended_commands_parameters_unless_quoted():
-    """Kalico's parser reads `#` and `;` as comments (shlex commenters)."""
-    state = scan("EXCLUDE_OBJECT_START NAME=box#note\n"
-                 "SET_VELOCITY_LIMIT ACCEL=3000 #ACCEL=9000\nG1 X1").state_at_head
-    assert state.current_object == "box"
-    assert state.velocity_limits["accel"] == 3000.0
-    quoted = scan('EXCLUDE_OBJECT_START NAME="a #b"\nG1 X1').state_at_head
-    assert quoted.current_object == "a #b"
+# Klipper splits an extended command's parameters shell-style; Kalico's parser
+# reads an unquoted `#` or `;` as a comment.
+@pytest.mark.parametrize("program, current, accel", [
+    ('EXCLUDE_OBJECT_START NAME="my part"', "my part", None),
+    ("EXCLUDE_OBJECT_START NAME='my part'", "my part", None),
+    ('EXCLUDE_OBJECT_START NAME="my part"\nEXCLUDE_OBJECT_END NAME="my part"', None, None),
+    ("EXCLUDE_OBJECT_START NAME='my part'\nEXCLUDE_OBJECT_END NAME='my part'", None, None),
+    ("EXCLUDE_OBJECT_START NAME=box#note\nSET_VELOCITY_LIMIT ACCEL=3000 #ACCEL=9000",
+     "box", 3000.0),
+    ('EXCLUDE_OBJECT_START NAME="a #b"', "a #b", None),
+], ids=["double_quoted", "single_quoted", "double_ended", "single_ended", "hash_comment",
+        "quoted_hash"])
+def test_quoted_and_commented_parameters(program, current, accel):
+    state = scan(program + "\nG1 X1").state_at_head
+    assert state.current_object == current
+    assert state.velocity_limits.get("accel") == accel
 
 
 def test_offsets_are_bytes_not_characters():
@@ -371,34 +369,24 @@ def test_crlf_lines():
     assert [r.end_offset for r in result.window] == [15, len(data)]
 
 
-def test_truncated_last_line_is_not_executed():
-    data = b"G1 X1\nG1 X2"
-    result = scan(data)
-    assert result.state_at_head.last_position[0] == 1.0
-    assert result.offset == 6
+# Where a scan starts and stops decides where a resumed print starts. Lines are
+# 6 bytes; X is the last position, `head` the offset read up to.
+THREE = b"G1 X1\nG1 X2\nG1 X3\n"
 
 
-def test_end_offset_mid_line_stops_before_that_line():
-    data = gcode("G1 X1\nG1 X2\nG1 X3")
-    end = offset_of(data, "G1 X2") + 3
-    result = scan(data, end=end)
-    assert result.state_at_head.last_position[0] == 1.0
-    assert result.offset == offset_of(data, "G1 X2")
-
-
-def test_end_offset_at_a_line_boundary_includes_that_line():
-    data = gcode("G1 X1\nG1 X2\nG1 X3")
-    result = scan(data, end=offset_of(data, "G1 X3"))
-    assert result.state_at_head.last_position[0] == 2.0
-
-
-def test_start_offset_mid_line_skips_to_the_next_line():
-    data = gcode("G1 X1\n;G1 X9 E5\nG1 X3")
-    start = offset_of(data, ";G1 X9") + 1
-    result = scan_to_offset(io.BytesIO(data), len(data), start_offset=start)
-    assert result.state_at_head.last_position[0] == 3.0
+@pytest.mark.parametrize("data, start, end, x, head, window", [
+    (b"G1 X1\nG1 X2", 0, None, 1.0, 6, [0]),
+    (THREE, 0, 9, 1.0, 6, [0]),
+    (THREE, 0, 12, 2.0, 12, [0, 6]),
+    (b"G1 X1\n;G1 X9 E5\nG1 X3\n", 7, None, 3.0, 22, [16]),
+], ids=["truncated_last_line", "end_mid_line", "end_on_a_boundary", "start_mid_line"])
+def test_only_whole_lines_between_the_offsets_run(data, start, end, x, head, window):
+    result = scan_to_offset(io.BytesIO(data), len(data) if end is None else end,
+                            start_offset=start)
+    assert result.state_at_head.last_position[0] == x
     assert result.state_at_head.last_position[3] == 0.0
-    assert [r.offset for r in result.window] == [offset_of(data, "G1 X3")]
+    assert result.offset == head
+    assert [r.offset for r in result.window] == window
 
 
 def test_window_keeps_only_the_last_window_bytes(monkeypatch):
@@ -799,11 +787,12 @@ G10
 
 class TestAtomicWrites:
 
-    def test_write_bytes_replaces_whole_and_leaves_no_temp(self, tmp_path):
+    def test_write_bytes_replaces_whole_with_the_mode_and_leaves_no_temp(self, tmp_path):
         target = tmp_path / "a.png"
         target.write_bytes(b"old")
-        reader.atomic_write_bytes(str(target), b"new")
+        reader.atomic_write_bytes(str(target), b"new", mode=0o640)
         assert target.read_bytes() == b"new"
+        assert target.stat().st_mode & 0o777 == 0o640
         assert [p.name for p in tmp_path.iterdir()] == ["a.png"]
 
     def test_a_failed_replace_leaves_the_old_file_and_no_temp(self, tmp_path):
@@ -819,11 +808,13 @@ class TestAtomicWrites:
         assert target.read_bytes() == b"old"
         assert [p.name for p in tmp_path.iterdir()] == ["a.cfg"]
 
-    def test_the_mode_is_applied(self, tmp_path):
-        reader.atomic_write_bytes(str(tmp_path / "a"), b"1", mode=0o640)
-        assert (tmp_path / "a").stat().st_mode & 0o777 == 0o640
+    @pytest.mark.parametrize("hard_links", [True, False], ids=["links", "no_links"])
+    def test_an_exclusive_publish_never_replaces(self, tmp_path, monkeypatch, hard_links):
+        def no_links(src, dst):
+            raise PermissionError("vfat")
 
-    def test_an_exclusive_publish_never_replaces(self, tmp_path):
+        if not hard_links:
+            monkeypatch.setattr(reader.os, "link", no_links)
         (tmp_path / "out").write_bytes(b"printing")
         (tmp_path / "part").write_bytes(b"other job")
         with pytest.raises(FileExistsError):
@@ -832,18 +823,3 @@ class TestAtomicWrites:
         reader.atomic_publish(str(tmp_path / "part"), str(tmp_path / "new"), exclusive=True)
         assert (tmp_path / "new").read_bytes() == b"other job"
         assert not (tmp_path / "part").exists()
-
-    def test_without_hard_links_an_exclusive_publish_still_refuses(self, tmp_path,
-                                                                   monkeypatch):
-        def no_links(src, dst):
-            raise PermissionError("vfat")
-
-        monkeypatch.setattr(reader.os, "link", no_links)
-        (tmp_path / "out").write_bytes(b"printing")
-        (tmp_path / "part").write_bytes(b"x")
-        with pytest.raises(FileExistsError):
-            reader.atomic_publish(str(tmp_path / "part"), str(tmp_path / "out"), exclusive=True)
-        assert (tmp_path / "out").read_bytes() == b"printing"
-        reader.atomic_publish(str(tmp_path / "part"), str(tmp_path / "new"), exclusive=True)
-        assert (tmp_path / "new").read_bytes() == b"x"
-

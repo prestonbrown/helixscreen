@@ -9,8 +9,9 @@ Run with: pytest tests/test_helix_plr.py -v
 import asyncio
 import json
 import os
-import time
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -20,17 +21,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import helix_plr
 from helix_plr import (
-    HomingCheck,
-    PlrProfile,
-    StorageVerdict,
-    check_xy_homing,
-    classify_block_device,
-    effective_tier,
-    parse_profile,
-    unlisted_guard,
-    saving_enabled,
-    storage_verdict,
-    user_enabled,
+    HomingCheck, PlrProfile, StorageVerdict, check_xy_homing, classify_block_device, parse_profile,
+    unlisted_guard, saving_enabled, storage_verdict,
 )
 
 
@@ -178,37 +170,45 @@ def test_profile_bad_types_take_defaults():
 # --------------------------------------------------------------------------
 
 
+def homes(gcode, **kw):
+    return {"homing_override": dict(kw, gcode=gcode)}
+
+
 @pytest.mark.parametrize(
     "settings, kin, expected",
     [
-        ({}, "corexy", HomingCheck(True, None)),
-        ({"homing_override": {"axes": "z", "gcode": "G28 Z"}}, "corexy", HomingCheck(True, None)),
-        ({"homing_override": {"axes": "xyz", "gcode": "G28 X\nG28 Y"}}, "corexy",
-         HomingCheck(True, None)),
-        ({"homing_override": {"axes": "xyz", "gcode": "G28 X Y\nG1 X100 Y100\nG28 Z"}},
-         "corexy", HomingCheck(False, "override_homes_z")),
-        ({"homing_override": {"gcode": "G28 ; all"}}, "cartesian",
-         HomingCheck(False, "override_homes_z")),
-        ({"homing_override": {"axes": "xy", "gcode": ["G28 X0", "g28 z0"]}}, "corexy",
-         HomingCheck(False, "override_homes_z")),
-        ({}, "delta", HomingCheck(False, "delta_kinematics")),
+        ({}, "corexy", (True, None, False)),
+        (homes("G28 Z", axes="z"), "corexy", (True, None, False)),
+        (homes("G28 X\nG28 Y", axes="xyz"), "corexy", (True, None, True)),
+        (homes("G28 X Y\nG1 X100 Y100\nG28 Z", axes="xyz"), "corexy",
+         (False, "override_homes_z", True)),
+        (homes("G28 ; all"), "cartesian", (False, "override_homes_z", True)),
+        (homes(["G28 X0", "g28 z0"], axes="xy"), "corexy", (False, "override_homes_z", True)),
+        ({}, "delta", (False, "delta_kinematics", False)),
+        (homes("G28 X\nG28 Y", axes="xyz", set_position_z=0.0), "corexy",
+         (False, "override_sets_z", True)),
+        (homes("_HOME_X\n_HOME_Y\n_HOME_Z", axes="xyz"), "corexy",
+         (False, "override_unknown", True)),
+        (homes("{% if 'x' not in printer.toolhead.homed_axes %}\nG28 X\n{% endif %}\n"
+               "G90\nG1 X100 F6000\nG28 Y", axes="xyz"), "corexy", (True, None, True)),
+        (homes("SET_KINEMATIC_POSITION Z=0\nG28 X Y", axes="xy"), "corexy",
+         (False, "override_unknown", True)),
+        (homes("{% if 'x' not in params %}_HOME_Z{% endif %}\nG28 X Y", axes="xyz"), "corexy",
+         (False, "override_unknown", True)),
+        (homes("{% if True %}G28 Z{% endif %}", axes="xyz"), "corexy",
+         (False, "override_homes_z", True)),
     ],
 )
 def test_check_xy_homing(settings, kin, expected):
-    assert check_xy_homing(settings, kin)[:2] == expected[:2]
+    assert check_xy_homing(settings, kin) == HomingCheck(*expected)
 
 
 # --------------------------------------------------------------------------
 # The `plr` feature through helix_print
 # --------------------------------------------------------------------------
 
-from test_helix_print import (  # noqa: E402
-    MockConfigHelper,
-    MockDatabase,
-    MockFileManager,
-    MockHistory,
-    MockKlippyApis,
-    MockServer,
+from moonraker_fakes import (
+    MockConfigHelper, MockDatabase, MockFileManager, MockHistory, MockKlippyApis, MockServer,
 )
 from helix_print import load_component  # noqa: E402
 
@@ -242,36 +242,6 @@ def helix(tmp_path, fake_sys):
     component.plr.sys_root = fake_sys.root
     component.plr.runtime_storage = component.plr.detect_storage()
     return component
-
-
-def test_plr_feature_is_unavailable_without_a_profile(helix):
-    status = run(helix._handle_status(None))
-    assert status["features"]["plr"] == {
-        "version": 3, "available": False, "enabled": False, "reason": "not_listed",
-        "saving": False}
-
-
-def test_plr_feature_is_unavailable_at_tier_0(helix):
-    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 0}))
-    entry = run(helix._handle_status(None))["features"]["plr"]
-    assert (entry["available"], entry["reason"]) == (False, "not_listed")
-    assert run(helix.feature_enabled("plr")) is False
-
-
-def test_saving_stops_at_tier_0_even_when_the_user_turned_it_on(helix):
-    db = helix.database
-    run(db.insert_item("helix-screen", "plr_profile", {"tier": 0}))
-    run(db.insert_item("helix-screen", "plr_user", {"enabled": True}))
-    entry = run(helix._handle_status(None))["features"]["plr"]
-    assert (entry["enabled"], entry["saving"]) == (False, False)
-    assert run(helix.plr._saving()) is False
-
-
-def test_plr_feature_defaults_off_on_a_listed_printer(helix):
-    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1}))
-    status = run(helix._handle_status(None))
-    assert status["features"]["plr"] == {
-        "version": 3, "available": True, "enabled": False, "reason": None, "saving": False}
 
 
 def test_plr_feature_follows_a_profile_written_after_start(helix):
@@ -350,31 +320,73 @@ def plr_entry(helix):
     return run(helix._handle_status(None))["features"]["plr"]
 
 
-def test_an_unlisted_printer_acts_at_tier_1(helix):
-    run(helix.database.insert_item("helix-screen", "plr_profile", UNLISTED))
-    ready_with(helix)
+LISTED = {"tier": 1, "listed": True}
+# (profile, user switch, disk type, Klippy read) -> (available, enabled, saving, reason).
+# A Klippy read of None means no ready yet; otherwise it is the printer's print_stats.
+AVAILABILITY = {
+    "no_profile": (None, None, None, None, (False, False, False, "not_listed")),
+    "tier_0": ({"tier": 0}, None, None, None, (False, False, False, "not_listed")),
+    "tier_0_user_on": ({"tier": 0}, {"enabled": True}, None, None,
+                       (False, False, False, "not_listed")),
+    "listed_off_by_default": ({"tier": 1}, None, None, None, (True, False, False, None)),
+    "emmc": ({"tier": 1}, None, "MMC", None, (True, True, True, None)),
+    "emmc_user_off": ({"tier": 1}, {"enabled": False}, "MMC", None, (True, False, False, None)),
+    "sd_beats_the_hint": ({"tier": 2, "storage_hint": "emmc"}, None, "SD", None,
+                          (True, False, False, None)),
+    "sd_user_on": ({"tier": 2, "storage_hint": "emmc"}, {"enabled": True}, "SD", None,
+                   (True, True, True, None)),
+    "unlisted_sd": (UNLISTED, None, "SD", {}, (True, False, False, None)),
+    "unlisted_emmc": (UNLISTED, None, "MMC", {}, (True, True, True, None)),
+    "tier_0_gantry": ({"tier": 0, "listed": True, "reason": "gantry_drops"}, None, None, {},
+                      (False, False, False, "gantry_drops")),
+    "tier_0_delta": ({"tier": 0, "listed": True, "reason": "delta_kinematics"}, None, None, {},
+                     (False, False, False, "delta_kinematics")),
+    "vendor": ({"tier": 0, "backend": "vendor", "listed": True, "reason": "firmware_recovery"},
+               None, None, {"print_stats": {"power_loss": 0}},
+               (False, False, False, "firmware_recovery")),
+}
+
+
+def use_disk(helix, fake_sys, kind):
+    disk = fake_sys.disk("mmcblk0", {"device/type": kind})
+    helix.plr.runtime_storage = classify_block_device(fake_sys.root, fake_sys.link(disk))
+
+
+@pytest.mark.parametrize("row", AVAILABILITY)
+def test_plr_feature_entry(helix, fake_sys, row):
+    profile, user, disk, klippy, expected = AVAILABILITY[row]
+    if disk:
+        use_disk(helix, fake_sys, disk)
+    for key, value in (("plr_profile", profile), ("plr_user", user)):
+        if value is not None:
+            run(helix.database.insert_item("helix-screen", key, value))
+    # plugin_features is not PLR's switch.
+    run(helix.database.insert_item("helix-screen", "plugin_features", {"plr": True}))
+    if klippy is not None:
+        ready_with(helix, {}, klippy)
+    available, enabled, saving, reason = expected
+    assert plr_entry(helix) == {"version": 3, "available": available, "enabled": enabled,
+                                "reason": reason, "saving": saving}
+    assert run(helix.feature_enabled("plr")) is enabled
+    assert run(helix.plr._saving()) is saving
+    if klippy is not None:
+        backend = ("generic", 1) if available else ("none", 0)
+        assert helix.plr.backend(run(helix.plr.profile())) == backend
+
+
+@pytest.mark.parametrize("profile, settings, status", [
+    (UNLISTED, {}, None),
+    (dict(UNLISTED, xy_home_gcode="MY_HOME_XY"), {"homing_override": {"gcode": "MY_HOME_ALL"}},
+     None),
+    (LISTED, {"quad_gantry_level": {}}, {"print_stats": {"power_loss": 0}}),
+], ids=["unlisted", "unlisted_own_xy_homing", "listed_on_a_levelled_gantry"])
+def test_a_ready_printer_acts_at_tier_1(helix, profile, settings, status):
+    run(helix.database.insert_item("helix-screen", "plr_profile", profile))
+    ready_with(helix, settings, status)
     entry = plr_entry(helix)
     assert (entry["available"], entry["reason"]) == (True, None)
-    assert helix.plr.backend(run(helix.plr.profile())) == ("generic", 1)
     reply = run(helix.plr.status_reply())
     assert (reply["tier"], reply["backend"]) == (1, "generic")
-
-
-def test_an_unlisted_printer_saves_nothing_by_default_on_an_sd_card(helix, fake_sys):
-    disk = fake_sys.disk("mmcblk0", {"device/type": "SD"})
-    helix.plr.runtime_storage = classify_block_device(fake_sys.root, fake_sys.link(disk))
-    run(helix.database.insert_item("helix-screen", "plr_profile", UNLISTED))
-    ready_with(helix)
-    entry = plr_entry(helix)
-    assert (entry["available"], entry["saving"]) == (True, False)
-
-
-def test_an_unlisted_printer_saves_by_default_on_emmc(helix, fake_sys):
-    disk = fake_sys.disk("mmcblk0", {"device/type": "MMC"})
-    helix.plr.runtime_storage = classify_block_device(fake_sys.root, fake_sys.link(disk))
-    run(helix.database.insert_item("helix-screen", "plr_profile", UNLISTED))
-    ready_with(helix)
-    assert plr_entry(helix)["saving"] is True
 
 
 @pytest.mark.parametrize(
@@ -399,14 +411,6 @@ def test_an_unlisted_printer_klipper_rules_out_is_unavailable(helix, settings, s
     assert run(helix.plr._saving()) is False
     # The screens read the map before Klippy was ready; they read it again.
     assert "helix_print:helix_features_changed" in events
-
-
-def test_a_listed_printer_keeps_its_tier_on_a_levelled_gantry(helix):
-    run(helix.database.insert_item("helix-screen", "plr_profile",
-                                   {"tier": 1, "listed": True}))
-    ready_with(helix, {"quad_gantry_level": {}}, {"print_stats": {"power_loss": 0}})
-    assert plr_entry(helix)["available"] is True
-    assert helix.plr.backend(run(helix.plr.profile())) == ("generic", 1)
 
 
 @pytest.mark.parametrize(
@@ -434,18 +438,15 @@ def test_an_unlisted_printer_with_unsafe_xy_homing_acts_at_tier_0(helix, setting
     assert run(helix.plr._saving()) is False
 
 
-def test_an_unlisted_printer_with_its_own_xy_homing_stays_available(helix):
-    run(helix.database.insert_item("helix-screen", "plr_profile",
-                                   dict(UNLISTED, xy_home_gcode="MY_HOME_XY")))
-    ready_with(helix, {"homing_override": {"gcode": "MY_HOME_ALL"}})
-    assert plr_entry(helix)["available"] is True
-
-
-def test_an_unlisted_printer_is_unavailable_until_klipper_is_read(helix):
+def test_an_unlisted_printer_waits_for_klipper_to_be_read(helix):
     run(helix.database.insert_item("helix-screen", "plr_profile", UNLISTED))
-    entry = plr_entry(helix)
-    assert (entry["available"], entry["reason"]) == (False, "klipper_config_unread")
-    assert helix.plr.backend(run(helix.plr.profile())) == ("none", 0)
+    for read_again in (False, True):
+        entry = plr_entry(helix)
+        assert (entry["available"], entry["reason"]) == (False, "klipper_config_unread")
+        assert helix.plr.backend(run(helix.plr.profile())) == ("none", 0)
+        ready_with(helix)
+        assert plr_entry(helix)["available"] is True
+        helix.plr.on_klippy_gone()
 
 
 def _configfile_fails(helix, monkeypatch):
@@ -496,16 +497,6 @@ def test_an_unlisted_printer_whose_klipper_read_fails_stays_unavailable(helix, f
     assert run(helix.plr._saving()) is False
 
 
-def test_klippy_going_away_withholds_an_unlisted_printer_until_read_again(helix):
-    run(helix.database.insert_item("helix-screen", "plr_profile", UNLISTED))
-    ready_with(helix)
-    assert plr_entry(helix)["available"] is True
-    helix.plr.on_klippy_gone()
-    assert plr_entry(helix)["reason"] == "klipper_config_unread"
-    ready_with(helix)
-    assert plr_entry(helix)["available"] is True
-
-
 def test_a_listed_printer_ignores_an_unread_klipper(helix):
     run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
     helix.klippy_apis.get_object_list.return_value = ["print_stats", "virtual_sdcard"]
@@ -530,56 +521,41 @@ def test_a_superseded_ready_config_never_decides_the_guard(helix):
     assert plr_entry(helix)["available"] is False
 
 
-@pytest.mark.parametrize("reason", ["gantry_drops", "delta_kinematics", "firmware_recovery"])
-def test_a_model_listed_at_tier_0_reports_its_reason(helix, reason):
-    run(helix.database.insert_item("helix-screen", "plr_profile",
-                                   {"tier": 0, "listed": True, "reason": reason}))
-    ready_with(helix)
-    entry = plr_entry(helix)
-    assert (entry["available"], entry["reason"]) == (False, reason)
-
-
 ZRESTORE_SECTIONS = {"gcode_macro _zrestore": {"gcode": "RESPOND"},
                      "gcode_macro _zrestore_ok": {"gcode": "ZRESTORE"}}
 
 
-def test_a_firmware_that_prompts_its_own_recovery_displaces_plr(helix):
-    # Listed at tier 1, but Z-Mod raises its own restore prompt: one recovery,
-    # the firmware's, whatever HelixScreen version asks.
-    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
+ZRESTORE_ANY_CASE = {"gcode_macro _ZRestore": {"gcode": "RESPOND"},
+                     "GCODE_MACRO _ZRESTORE_OK": {"gcode": "ZRESTORE"}}
+# (configfile macros, save_variables) -> the firmware recovers by itself. Z-Mod
+# saves its record unless SAVE_ZMOD_DATA SAVE_RESTORE=0; unset reads 1.
+FIRMWARE_RECOVERY = {
+    "both_macros": (ZRESTORE_SECTIONS, None, True),
+    "both_macros_unset": (ZRESTORE_SECTIONS, {}, True),
+    "both_macros_saving": (ZRESTORE_SECTIONS, {"save_restore": 1}, True),
+    "any_case": (ZRESTORE_ANY_CASE, None, True),
+    "switched_off": (ZRESTORE_SECTIONS, {"save_restore": 0}, False),
+    "only_zrestore": ({"gcode_macro _zrestore": {"gcode": "RESPOND"}}, None, False),
+    "only_zrestore_ok": ({"gcode_macro _zrestore_ok": {"gcode": "ZRESTORE"}}, None, False),
+    "no_macros": ({}, {"save_restore": 1}, False),
+}
+
+
+@pytest.mark.parametrize("row", FIRMWARE_RECOVERY)
+def test_a_firmware_that_prompts_its_own_recovery_displaces_plr(helix, row):
+    macros, variables, firmware = FIRMWARE_RECOVERY[row]
+    run(helix.database.insert_item("helix-screen", "plr_profile", LISTED))
     run(helix.database.insert_item("helix-screen", "plr_user", {"enabled": True}))
-    ready_with(helix, ZRESTORE_SECTIONS)
+    ready_with(helix, macros, variables=variables)
+    if variables is not None:
+        run(helix.plr.on_status_update({"save_variables": {"variables": variables}}))
     entry = plr_entry(helix)
-    assert (entry["available"], entry["reason"], entry["saving"]) == \
-        (False, "firmware_recovery", False)
-    assert helix.plr.backend(run(helix.plr.profile())) == ("none", 0)
-    assert run(helix.plr._saving()) is False
-
-
-@pytest.mark.parametrize("section", sorted(ZRESTORE_SECTIONS))
-def test_one_restore_macro_alone_is_a_users_own(helix, section):
-    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
-    ready_with(helix, {section: ZRESTORE_SECTIONS[section]})
-    assert plr_entry(helix)["available"] is True
-    assert helix.plr.backend(run(helix.plr.profile())) == ("generic", 1)
-
-
-@pytest.mark.parametrize("variables", [None, {}, {"save_restore": 1}])
-def test_the_firmware_restore_counts_while_it_saves_its_record(helix, variables):
-    # Z-Mod saves its record unless SAVE_ZMOD_DATA SAVE_RESTORE=0; unset reads 1.
-    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
-    ready_with(helix, ZRESTORE_SECTIONS, variables=variables)
-    assert plr_entry(helix)["reason"] == "firmware_recovery"
-
-
-def test_a_firmware_restore_switched_off_leaves_plr_to_act(helix):
-    # SAVE_RESTORE=0: Z-Mod keeps its macros but saves no record, so its
-    # prompt never comes and the plugin's recovery is the only one.
-    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
-    ready_with(helix, ZRESTORE_SECTIONS, variables={"save_restore": 0})
-    assert plr_entry(helix)["available"] is True
-    assert helix.plr.firmware_prompt is False
-    assert helix.plr.backend(run(helix.plr.profile())) == ("generic", 1)
+    assert helix.plr.firmware_prompt is firmware
+    assert (entry["available"], entry["reason"], entry["saving"]) == (
+        (False, "firmware_recovery", False) if firmware else (True, None, True))
+    assert helix.plr.backend(run(helix.plr.profile())) == (
+        ("none", 0) if firmware else ("generic", 1))
+    assert run(helix.plr._saving()) is (not firmware)
 
 
 def test_an_unread_restore_switch_leaves_the_marker_unknown(helix):
@@ -628,13 +604,6 @@ def test_a_restore_switch_changed_mid_session_is_followed(helix):
     assert plr_entry(helix)["reason"] == "firmware_recovery"
 
 
-def test_save_variables_mean_nothing_without_the_restore_macros(helix):
-    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
-    ready_with(helix, variables={"save_restore": 1})
-    run(helix.plr.on_status_update({"save_variables": {"variables": {"save_restore": 1}}}))
-    assert helix.plr.firmware_prompt is False
-
-
 def test_a_superseded_ready_does_not_overwrite_the_marker(helix):
     run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
     apis = helix.klippy_apis
@@ -662,52 +631,10 @@ def test_a_superseded_ready_does_not_overwrite_the_marker(helix):
     assert helix.plr.firmware_prompt is False
 
 
-def test_the_restore_macros_are_matched_whatever_their_case(helix):
-    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1, "listed": True}))
-    ready_with(helix, {"gcode_macro _ZRestore": {"gcode": "RESPOND"},
-                       "GCODE_MACRO _ZRESTORE_OK": {"gcode": "ZRESTORE"}})
-    assert plr_entry(helix)["reason"] == "firmware_recovery"
-
-
-def test_a_vendor_listing_never_acts(helix):
-    run(helix.database.insert_item("helix-screen", "plr_profile",
-                                   {"tier": 0, "backend": "vendor", "listed": True,
-                                    "reason": "firmware_recovery"}))
-    ready_with(helix, {}, {"print_stats": {"power_loss": 0}})
-    assert plr_entry(helix)["reason"] == "firmware_recovery"
-    assert helix.plr.backend(run(helix.plr.profile())) == ("none", 0)
-
-
 def test_plr_profile_tier_is_read_at_init(tmp_path, fake_sys):
     component = make_helix(tmp_path, {("helix-screen", "plr_profile"): {"tier": 1}})
     # The sync probe alone, with no status read since init.
     assert component.plr.availability() == (True, None)
-
-
-def test_plr_feature_follows_storage_tier_and_switch(helix, fake_sys):
-    db = helix.database
-    disk = fake_sys.disk("mmcblk0", {"device/type": "MMC"})
-    helix.plr.sys_root = fake_sys.root
-    helix.plr.runtime_storage = classify_block_device(fake_sys.root, fake_sys.link(disk))
-    run(db.insert_item("helix-screen", "plr_profile", {"tier": 1}))
-    entry = run(helix._handle_status(None))["features"]["plr"]
-    assert entry["enabled"] is True and entry["saving"] is True
-    run(db.insert_item("helix-screen", "plr_user", {"enabled": False}))
-    entry = run(helix._handle_status(None))["features"]["plr"]
-    assert entry["enabled"] is False and entry["saving"] is False
-    # plugin_features is not PLR's switch
-    run(db.insert_item("helix-screen", "plugin_features", {"plr": True}))
-    assert run(helix._handle_status(None))["features"]["plr"]["enabled"] is False
-
-
-def test_plr_feature_on_sd_needs_the_user(helix, fake_sys):
-    db = helix.database
-    disk = fake_sys.disk("mmcblk0", {"device/type": "SD"})
-    helix.plr.runtime_storage = classify_block_device(fake_sys.root, fake_sys.link(disk))
-    run(db.insert_item("helix-screen", "plr_profile", {"tier": 2, "storage_hint": "emmc"}))
-    assert run(helix._handle_status(None))["features"]["plr"]["enabled"] is False
-    run(db.insert_item("helix-screen", "plr_user", {"enabled": True}))
-    assert run(helix._handle_status(None))["features"]["plr"]["enabled"] is True
 
 
 def test_plr_feature_reports_why_it_cannot_run(helix):
@@ -745,17 +672,8 @@ def test_storage_detection_reads_the_data_dir(tmp_path, fake_sys, monkeypatch):
 # --------------------------------------------------------------------------
 
 from helix_plr import (  # noqa: E402
-    SLOT_PAYLOAD_MAX,
-    SLOT_SIZE,
-    SavePolicy,
-    SlotStore,
-    build_record,
-    decode_slot,
-    encode_slot,
-    fit_record,
-    mesh_cfg,
-    mesh_record,
-    snapshot_objects,
+    SLOT_PAYLOAD_MAX, SLOT_SIZE, SavePolicy, SlotStore, build_record, decode_slot, encode_slot,
+    fit_record, mesh_cfg, mesh_record,
 )
 
 
@@ -818,28 +736,22 @@ def _damage(path, slot, how):
     path.write_bytes(bytes(data))
 
 
-@pytest.mark.parametrize("how", ["crc", "truncated", "magic", "length"])
-def test_a_torn_newer_slot_falls_back_to_the_older(store, how):
-    store.write(payload(1))  # slot 1
-    store.write(payload(2))  # slot 0
-    _damage(store.path, 0, how)
-    assert store.load() == {"n": 1, "seq": 1}
-
-
-@pytest.mark.parametrize("how", ["crc", "truncated"])
-def test_a_torn_older_slot_does_not_matter(store, how):
+# Writing 1 then 2 leaves record 1 in slot 1 and record 2 in slot 0.
+@pytest.mark.parametrize("damage, loaded", [
+    ([(0, "crc")], 1),
+    ([(0, "truncated")], 1),
+    ([(0, "magic")], 1),
+    ([(0, "length")], 1),
+    ([(1, "crc")], 2),
+    ([(1, "truncated")], 2),
+    ([(0, "crc"), (1, "crc")], None),
+])
+def test_a_torn_slot_falls_back_to_the_other(store, damage, loaded):
     store.write(payload(1))
     store.write(payload(2))
-    _damage(store.path, 1, how)
-    assert store.load() == {"n": 2, "seq": 2}
-
-
-def test_both_slots_torn_is_no_snapshot(store):
-    store.write(payload(1))
-    store.write(payload(2))
-    _damage(store.path, 0, "crc")
-    _damage(store.path, 1, "crc")
-    assert store.load() is None
+    for slot, how in damage:
+        _damage(store.path, slot, how)
+    assert store.load() == (loaded and {"n": loaded, "seq": loaded})
 
 
 def test_a_wrong_sized_file_is_reinitialised(tmp_path):
@@ -910,13 +822,19 @@ def test_build_record_tolerates_missing_objects():
     assert r["file_position"] is None and r["retraction"] is None and r["heaters"] == {}
 
 
-def test_snapshot_objects_subscribes_the_families():
-    subs = snapshot_objects(["print_stats", "toolhead", "extruder", "extruder1",
-                             "extruder_stepper belt", "heater_generic chamber", "fan_generic x",
-                             "gcode_macro M", "virtual_sdcard", "webhooks"])
+def test_klippy_ready_subscribes_the_families_and_checks_virtual_sdcard(plr, helix):
+    apis = helix.klippy_apis
+    apis.get_object_list.return_value = [
+        "print_stats", "toolhead", "extruder", "extruder1", "extruder_stepper belt",
+        "heater_generic chamber", "fan_generic x", "gcode_macro M", "webhooks"]
+    apis.subscribe_objects.return_value = {"toolhead": {"extruder": "extruder"}}
+    run(plr.on_klippy_ready())
+    assert plr.has_virtual_sdcard is False
+    subs = apis.subscribe_objects.call_args[0][0]
     assert sorted(subs) == ["extruder", "extruder1", "fan_generic x", "gcode_macro M",
-                            "heater_generic chamber", "print_stats", "toolhead", "virtual_sdcard"]
+                            "heater_generic chamber", "print_stats", "toolhead"]
     assert all(v is None for v in subs.values())
+    assert plr.status == {"toolhead": {"extruder": "extruder"}}
 
 
 def test_mesh_record_and_cfg():
@@ -1058,7 +976,9 @@ def test_snapshots_are_saved_while_printing(plr):
     assert plr.store.load()["layer"] == 2                    # layer change saves at once
 
 
-def test_nothing_is_saved_when_saving_is_off_or_idle(plr, helix):
+def test_nothing_is_saved_without_a_job_when_idle_or_switched_off(plr, helix):
+    tick(plr, **printing_status(100))           # no job yet
+    assert plr.store.load() is None
     added(plr)
     tick(plr, **printing_status(100, state="standby"))
     assert plr.store.load() is None
@@ -1068,34 +988,23 @@ def test_nothing_is_saved_when_saving_is_off_or_idle(plr, helix):
     assert plr.store.load() is None
 
 
-def test_nothing_is_saved_without_a_job(plr):
-    tick(plr, **printing_status(100))
-    assert plr.store.load() is None
-
-
-@pytest.mark.parametrize("status", ["completed", "cancelled"])
-def test_finished_jobs_clear_the_snapshot(plr, helix, status):
+@pytest.mark.parametrize("status, job_id, kept, recorded", [
+    ("completed", "0000A1", False, None),
+    ("cancelled", "0000A1", False, None),
+    ("error", "0000A1", True, "error"),
+    ("klippy_shutdown", "0000A1", True, "klippy_shutdown"),
+    ("klippy_disconnect", "0000A1", True, "klippy_disconnect"),
+    ("completed", "0000FF", True, None),        # another job's finish
+])
+def test_how_a_job_ends_decides_the_snapshot(plr, helix, status, job_id, kept, recorded):
     added(plr)
     tick(plr, **printing_status(100))
-    finished(plr, status)
-    assert plr.store.load() is None
-    assert run(helix.database.get_item("helix_plr", "job")) is None
-
-
-@pytest.mark.parametrize("status", ["error", "klippy_shutdown", "klippy_disconnect"])
-def test_failed_jobs_keep_the_snapshot(plr, helix, status):
-    added(plr)
-    tick(plr, **printing_status(100))
-    finished(plr, status)
-    assert plr.store.load()["file_position"] == 100
-    assert run(helix.database.get_item("helix_plr", "job"))["finished_status"] == status
-
-
-def test_another_jobs_finish_is_ignored(plr):
-    added(plr)
-    tick(plr, **printing_status(100))
-    finished(plr, "completed", job_id="0000FF")
-    assert plr.store.load()["file_position"] == 100
+    finished(plr, status, job_id=job_id)
+    snapshot = plr.store.load()
+    assert (snapshot and snapshot["file_position"]) == (100 if kept else None)
+    job = run(helix.database.get_item("helix_plr", "job"))
+    assert (job is not None) is kept
+    assert (job or {}).get("finished_status") == recorded
 
 
 def test_the_job_record_survives_a_restart(plr, helix):
@@ -1137,17 +1046,6 @@ def test_overflowing_objects_go_to_the_job_record(plr, helix):
     assert plr.store.load()["overflow"] == ["macro_vars", "objects"]
     job = run(helix.database.get_item("helix_plr", "job"))
     assert len(job["overflow"]["objects"]) == 30
-
-
-def test_klippy_ready_subscribes_and_checks_virtual_sdcard(plr, helix):
-    apis = helix.klippy_apis
-    apis.get_object_list.return_value = ["print_stats", "toolhead", "extruder", "webhooks"]
-    apis.subscribe_objects.return_value = {"toolhead": {"extruder": "extruder"}}
-    run(plr.on_klippy_ready())
-    assert plr.has_virtual_sdcard is False
-    subs = apis.subscribe_objects.call_args[0][0]
-    assert sorted(subs) == ["extruder", "print_stats", "toolhead"]
-    assert plr.status == {"toolhead": {"extruder": "extruder"}}
 
 
 def test_every_write_is_synced(store, monkeypatch):
@@ -1235,22 +1133,25 @@ def test_follower_never_reads_past_file_position(gfile):
     assert summary.last.offset < 3000
 
 
-def test_follower_stops_once_a_complete_index_appears(gfile, monkeypatch):
+@pytest.mark.parametrize("appears", ["at_start", "mid_print"])
+def test_a_complete_index_is_neither_read_again_nor_written(gfile, monkeypatch, appears):
     data = gfile.read_bytes()
     index = helix_gcode_reader.layer_index_path(gfile.parent, "part.gcode")
-    f = LayerFollower(gfile, index, ident(gfile), limiter=NoThrottle())
-    f.step(0)                                       # loaded: no index yet
+    throttle = NoThrottle()
+    f = LayerFollower(gfile, index, ident(gfile), limiter=throttle)
+    if appears == "mid_print":
+        f.step(0)                                   # loaded: no index yet
     helix_gcode_reader.write_layer_index(index, ident(gfile), [], [], len(data))
     before = open(index, "rb").read()
-    f.step(len(data) // 4)
-    assert f.complete
+    f.step(len(data) // 4)                          # finds the index complete
     reads = []
-    scan = helix_gcode_reader.scan_to_offset
-    monkeypatch.setattr(helix_gcode_reader, "scan_to_offset",
-                        lambda *a, **k: (reads.append(a), scan(*a, **k))[1])
+    monkeypatch.setattr(helix_gcode_reader, "scan_to_offset", lambda *a, **k: reads.append(a))
+    calls = throttle.calls
     f.step(len(data) // 2)
     f.finish(None)
-    assert reads == [] and open(index, "rb").read() == before
+    assert f.complete is True and f.offset < len(data)
+    assert reads == [] and throttle.calls == calls and open(index, "rb").read() == before
+    assert appears == "mid_print" or calls == 0
 
 
 def test_follower_resumes_from_its_index_after_a_restart(gfile):
@@ -1267,18 +1168,6 @@ def test_follower_resumes_from_its_index_after_a_restart(gfile):
     lines = open(index).read().splitlines()
     layers = [json.loads(l)["layer"] for l in lines[1:] if "layer" in json.loads(l)]
     assert layers == list(range(1, 41))          # no layer twice, none missing
-
-
-def test_a_complete_index_is_not_followed_again(gfile):
-    data = gfile.read_bytes()
-    index = helix_gcode_reader.layer_index_path(gfile.parent, "part.gcode")
-    a = LayerFollower(gfile, index, ident(gfile), limiter=NoThrottle())
-    a.step(len(data))
-    a.finish(len(data))
-    throttle = NoThrottle()
-    b = LayerFollower(gfile, index, ident(gfile), limiter=throttle)
-    b.step(len(data))
-    assert b.complete is True and b.offset < len(data) and throttle.calls == 0
 
 
 def test_follower_is_throttled(gfile, monkeypatch):
@@ -1306,7 +1195,8 @@ class SyncExecutor:
         pass
 
 
-def test_component_follows_the_print_and_closes_the_index(plr, helix, monkeypatch):
+@pytest.mark.parametrize("status, complete", [("completed", True), ("cancelled", False)])
+def test_component_follows_the_print(plr, helix, monkeypatch, status, complete):
     monkeypatch.setattr(helix_plr, "FOLLOW_MIN_BYTES", 1000)
     path = helix.gc_path / "sub" / "part.gcode"
     path.write_bytes(layered_gcode())
@@ -1316,25 +1206,18 @@ def test_component_follows_the_print_and_closes_the_index(plr, helix, monkeypatc
     plr.follower = None
     tick(plr, **printing_status(500))
     assert plr.follower is not None and plr.follower.offset == 0   # under FOLLOW_MIN_BYTES
-    tick(plr, 0.1, **printing_status(size // 2, layer=2))
-    assert 0 < plr.follower.offset <= size // 2
+    tick(plr, 0.1, **printing_status(size // 2, layer=2))          # a layer change follows
+    first = plr.follower.offset
+    assert 0 < first <= size // 2
+    tick(plr, helix_plr.FOLLOW_INTERVAL_S, **printing_status(size * 3 // 4, layer=2))
+    assert first < plr.follower.offset <= size * 3 // 4             # and so does the interval
     tick(plr, 0.1, **printing_status(size, layer=3))
     follower = plr.follower
-    finished(plr, "completed")
+    finished(plr, status)
     index = helix_gcode_reader.layer_index_path(helix.gc_path, "sub/part.gcode")
-    assert helix_gcode_reader.read_layer_index(index, ident(path)).complete is True
-    assert plr.follower is None and follower.complete is True
-
-
-def test_component_follows_on_the_interval_too(plr, helix, monkeypatch):
-    path = helix.gc_path / "sub" / "part.gcode"
-    path.write_bytes(layered_gcode())
-    plr._follow_executor = SyncExecutor()
-    added(plr)
-    tick(plr, **printing_status(600))
-    assert plr.follower.offset == 0
-    tick(plr, helix_plr.FOLLOW_INTERVAL_S, **printing_status(700))
-    assert 0 < plr.follower.offset <= 700
+    summary = helix_gcode_reader.read_layer_index(index, ident(path))
+    assert summary.last is not None and summary.complete is complete
+    assert plr.follower is None and follower.complete is complete
 
 
 def printing_from(path, position, layer=1):
@@ -1382,18 +1265,6 @@ def test_a_follower_whose_file_is_gone_retries_after_a_pause(plr, helix, monkeyp
     assert len(steps) == 3
     # Rebuilt from the current target: the job's own file, the copy being gone.
     assert plr.follower.path == (helix.gc_path / "sub" / "part.gcode").resolve()
-
-
-def test_a_cancelled_print_leaves_the_index_open(plr, helix):
-    path = helix.gc_path / "sub" / "part.gcode"
-    path.write_bytes(layered_gcode())
-    plr._follow_executor = SyncExecutor()
-    added(plr)
-    tick(plr, helix_plr.FOLLOW_INTERVAL_S, **printing_status(path.stat().st_size))
-    finished(plr, "cancelled")
-    index = helix_gcode_reader.layer_index_path(helix.gc_path, "sub/part.gcode")
-    summary = helix_gcode_reader.read_layer_index(index, ident(path))
-    assert summary.last is not None and summary.complete is False
 
 
 # --------------------------------------------------------------------------
@@ -1628,15 +1499,35 @@ def test_status_says_when_a_snapshot_has_no_job_record(plr, resume):
     assert reply["snapshot"] is None and reply["resume_unaccounted"] is True
 
 
-def test_status_blocks_a_job_that_finished_normally(plr, helix, resume):
+def _job_completed(plr, helix, data):
     helix.history.jobs.clear()
     helix.history.add_job("0000B2", status="completed")
-    assert run(plr.handle_status(Req()))["offer"]["blocked_by"] == ["not_interrupted"]
 
 
-def test_status_blocks_an_edited_file(plr, helix, resume):
-    (helix.gc_path / "sub" / "part.gcode").write_bytes(resume + b"G1 X1\n")
-    assert run(plr.handle_status(Req()))["offer"]["blocked_by"] == ["file_changed"]
+def _file_edited(plr, helix, data):
+    (helix.gc_path / "sub" / "part.gcode").write_bytes(data + b"G1 X1\n")
+
+
+def _snapshot_of_another_job(plr, helix, data):
+    edit_snapshot(plr, job_id="0000ZZ")
+
+
+def _no_room_to_lift(plr, helix, data):
+    plr.axis_max = [220.0, 220.0, 2.5]
+
+
+@pytest.mark.parametrize("arrange, blocked", [
+    (_job_completed, "not_interrupted"),
+    (_file_edited, "file_changed"),
+    (_snapshot_of_another_job, "no_snapshot"),
+    (_no_room_to_lift, "no_lift_room"),
+])
+def test_a_blocked_offer_refuses_the_plan_too(plr, helix, resume, arrange, blocked):
+    arrange(plr, helix, resume)
+    assert run(plr.handle_status(Req()))["offer"]["blocked_by"] == [blocked]
+    if blocked != "no_lift_room":                   # the plan does not check lift room
+        with pytest.raises(Exception, match="plr_no_plan: " + blocked):
+            run(plr.handle_plan(Req()))
 
 
 def test_plan_finds_the_measured_point(plr, resume):
@@ -1655,38 +1546,39 @@ def test_plan_finds_the_measured_point(plr, resume):
     assert run(plr.handle_plan(Req()))["plan_id"] == reply["plan_id"]   # same snapshot
 
 
-def test_plan_refused_without_an_offer(plr, helix, resume):
-    helix.history.jobs.clear()
-    helix.history.add_job("0000B2", status="completed")
-    with pytest.raises(Exception, match="plr_no_plan: not_interrupted"):
+@pytest.mark.parametrize("field, value, error", [
+    ("active_extruder", "extruder1", "multi_material"),
+    ("excluded", ["evil\nG28"], "unsafe_value"),
+    ("live_pos", None, "no_live_position"),
+], ids=["multi_material", "unsafe_name", "no_live_position"])
+def test_a_snapshot_that_cannot_be_planned(plr, helix, resume, field, value, error):
+    edit_snapshot(plr, **{field: value})
+    before = len(sent(helix))
+    with pytest.raises(Exception, match="plr_scan_failed: " + error):
         run(plr.handle_plan(Req()))
+    assert sent(helix)[before:] == [] and plr._plan is None
 
 
-def test_plan_refuses_multi_material(plr, resume):
-    record = plr.store.load()
-    record["active_extruder"] = "extruder1"
-    plr.store.write(fit_record(record)[0])
-    with pytest.raises(Exception, match="plr_scan_failed: multi_material"):
-        run(plr.handle_plan(Req()))
-
-
-def test_plan_warns_about_a_lost_mesh_and_a_cold_bed(plr, helix, resume):
+@pytest.mark.parametrize("reported, warnings, extra", [
+    ({"heater_bed": {"temperature": 30.0}, "bed_mesh": {"profiles": {}}},
+     ["mesh_unavailable", "cold_bed"], ["accept_no_mesh", "accept_cold_bed"]),
+    ({"bed_mesh": {"profiles": {"helix_plr": {}}}}, [], []),       # the include file has it
+], ids=["lost_mesh_cold_bed", "include_file_mesh"])
+def test_the_plan_warns_from_what_klipper_reports(plr, helix, resume, reported, warnings,
+                                                  extra):
     plr.job["mesh"] = {"profile": "adaptive", "saved": False, "min": [0, 0], "max": [1, 1],
                        "points": [[0.0]]}
 
-    base = plr.printer.query
-
     async def query(objects):
-        out = await base(objects)
-        out.update({k: v for k, v in {"heater_bed": {"temperature": 30.0},
-                                       "bed_mesh": {"profiles": {}}}.items() if k in objects})
+        out = await plr.printer.query(objects)
+        out.update({k: v for k, v in reported.items() if k in objects})
         return out
 
     helix.klippy_apis.query_objects.side_effect = query
     reply = run(plr.handle_plan(Req()))
-    assert reply["warnings"] == ["mesh_unavailable", "cold_bed"]
-    assert reply["requires"] == ["part_attached", "z_confirmed", "accept_no_mesh",
-                                 "accept_cold_bed"]
+    assert reply["warnings"] == warnings
+    assert reply["requires"] == ["part_attached", "z_confirmed"] + extra
+    assert ("bed_mesh" in reply["restores"]) is (not warnings)
 
 
 def test_a_kept_plan_reports_the_bed_as_it_is_now(plr, helix, resume):
@@ -1708,22 +1600,6 @@ def test_a_kept_plan_reports_the_bed_as_it_is_now(plr, helix, resume):
     run(plr.handle_prepare(Req(plan_id=again["plan_id"])))
     with pytest.raises(Exception, match="plr_missing_confirmation: accept_cold_bed"):
         commit(plr, again["plan_id"])
-
-
-def test_include_file_mesh_needs_no_extra_confirmation(plr, helix, resume):
-    plr.job["mesh"] = {"profile": "adaptive", "saved": False, "min": [0, 0], "max": [1, 1],
-                       "points": [[0.0]]}
-    original = helix.klippy_apis.query_objects.side_effect
-
-    async def query(objects):
-        out = await original(objects)
-        if "bed_mesh" in out:
-            out["bed_mesh"] = {"profiles": {"helix_plr": {}}}
-        return out
-
-    helix.klippy_apis.query_objects.side_effect = query
-    reply = run(plr.handle_plan(Req()))
-    assert "mesh_unavailable" not in reply["warnings"] and "bed_mesh" in reply["restores"]
 
 
 def full_resume(plr, plan_id, **commit):
@@ -1763,19 +1639,22 @@ def test_prepare_then_commit_starts_the_job(plr, helix, resume, monkeypatch):
     assert commit[0] == "M140 S60"                          # the bed is re-asserted first
 
 
-def test_a_resume_inside_an_object_enters_it_again(plr, helix, resume_in_object):
+@pytest.mark.parametrize("name, command_name", [
+    ("box.stl_id_0_copy_0", "box.stl_id_0_copy_0"), ("'my part'", '"my part"')])
+def test_a_resume_inside_an_object_enters_it_again(plr, helix, name, command_name):
+    data = power_cut_in_layer_4(plr, helix, straight_layers(name))
     reply = run(plr.handle_plan(Req()))
-    layer4 = resume_in_object.index(b"SET_PRINT_STATS_INFO CURRENT_LAYER=4")
-    assert reply["resume_offset"] == resume_in_object.index(b"G1 X49 Y10", layer4)
+    layer4 = data.index(b"SET_PRINT_STATS_INFO CURRENT_LAYER=4")
+    assert reply["resume_offset"] == data.index(b"G1 X49 Y10", layer4)
     full_resume(plr, reply["plan_id"])
     start = sent(helix)[-1].split("\n")
     assert start[0].startswith("M23 ") and start[1].startswith("M26 S")
-    assert start[-2:] == ["EXCLUDE_OBJECT_START NAME=box.stl_id_0_copy_0", "M24"]
+    assert start[-2:] == ["EXCLUDE_OBJECT_START NAME=%s" % command_name, "M24"]
 
 
-def exclude(plr, *names):
+def edit_snapshot(plr, **changes):
     record = plr.store.load()
-    record["excluded"] = list(names)
+    record.update(changes)
     plr.store.write(fit_record(record)[0])
 
 
@@ -1784,31 +1663,22 @@ def peg_in_layer4(data):
     return data.index(b"G1 X121 Y30", data.index(b"SET_PRINT_STATS_INFO CURRENT_LAYER=4"))
 
 
-def test_an_excluded_object_open_at_the_resume_point_is_skipped(plr, helix, resume_in_object):
+@pytest.mark.parametrize("name, excluded", [
+    ("box.stl_id_0_copy_0", "BOX.STL_ID_0_COPY_0"), ('"my part"', "MY PART")])
+def test_an_excluded_object_open_at_the_resume_point_is_skipped(plr, helix, name, excluded):
     """The resume starts past the excluded block, at the next object's first
     printed move, and lands where that move starts, never on the box."""
-    exclude(plr, "BOX.STL_ID_0_COPY_0")
+    data = power_cut_in_layer_4(plr, helix, straight_layers(name))
+    edit_snapshot(plr, excluded=[excluded])
     reply = run(plr.handle_plan(Req()))
-    assert reply["resume_offset"] == peg_in_layer4(resume_in_object)
+    assert reply["resume_offset"] == peg_in_layer4(data)
     assert reply["retrace_estimate_mm"] == 0.0
     full_resume(plr, reply["plan_id"])
     start = sent(helix)[-1].split("\n")
-    assert "EXCLUDE_OBJECT NAME=BOX.STL_ID_0_COPY_0" in start
+    assert any(line.startswith("EXCLUDE_OBJECT NAME=") and excluded in line for line in start)
     assert start[-2:] == ["EXCLUDE_OBJECT_START NAME=peg", "M24"]
     assert any("G1 X120 Y30 F6000" in c for c in sent(helix))
     assert not any("G1 X100 Y10 F6000" in c for c in sent(helix))
-
-
-def test_a_quoted_name_excluded_and_open_at_the_resume_point_is_skipped(plr, helix):
-    data = power_cut_in_layer_4(plr, helix, straight_layers('"my part"'))
-    exclude(plr, "MY PART")
-    assert run(plr.handle_plan(Req()))["resume_offset"] == peg_in_layer4(data)
-
-
-def test_a_quoted_name_open_at_the_resume_point_is_entered_again(plr, helix):
-    power_cut_in_layer_4(plr, helix, straight_layers("'my part'"))
-    full_resume(plr, run(plr.handle_plan(Req()))["plan_id"])
-    assert sent(helix)[-1].split("\n")[-2:] == ['EXCLUDE_OBJECT_START NAME="my part"', "M24"]
 
 
 def test_the_plan_layer_is_the_files_count_at_the_resume_line():
@@ -1818,14 +1688,6 @@ def test_the_plan_layer_is_the_files_count_at_the_resume_line():
     assert helix_plr._resume_layer(state, 4) == 5
     state.layer_source = "count"              # not a number print_stats ever showed
     assert helix_plr._resume_layer(state, 4) == 4
-
-
-def test_a_name_no_command_can_carry_refuses_the_plan(plr, helix, resume):
-    exclude(plr, "evil\nG28")
-    before = len(sent(helix))
-    with pytest.raises(Exception, match="plr_scan_failed: unsafe_value"):
-        run(plr.handle_plan(Req()))
-    assert sent(helix)[before:] == [] and plr._plan is None
 
 
 def test_commit_refuses_missing_confirmations_and_the_wrong_z(plr, resume):
@@ -1855,73 +1717,47 @@ def test_a_stale_plan_is_refused(plr, resume):
         run(plr.handle_prepare(Req(plan_id=plan_id)))
 
 
-def test_a_printing_printer_is_busy(plr, helix, resume):
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-
-    async def printing(objects):
-        return {"print_stats": {"state": "printing"}}
-
-    helix.klippy_apis.query_objects.side_effect = printing
-    with pytest.raises(Exception, match="plr_busy"):
-        run(plr.handle_prepare(Req(plan_id=plan_id)))
-
-
-def test_prepare_waits_out_gcode_another_client_is_running(plr, helix, resume):
+@pytest.mark.parametrize("step, state, idle, busy", [
+    ("prepare", "printing", [], "plr_busy"),
     # Another client's restore holds Klipper's G-code queue: nothing of the
     # resume may move the machine beside it.
+    ("prepare", "standby", ["Printing"] * 100, "plr_busy: the printer is busy running G-code"),
+    ("commit", "standby", ["Printing"] * 100, "plr_busy: the printer is busy running G-code"),
+    # A jog finishing as the button is tapped is no reason to refuse.
+    ("prepare", "standby", ["Printing", "Printing"], None),
+], ids=["printing", "prepare_beside_gcode", "commit_beside_gcode", "short_command"])
+def test_a_busy_printer_is_left_alone(plr, helix, resume, step, state, idle, busy):
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    before = len(sent(helix))
-    plr.printer.idle = ["Printing"] * 100
-    with pytest.raises(Exception, match="plr_busy: the printer is busy running G-code"):
+    if step == "commit":
         run(plr.handle_prepare(Req(plan_id=plan_id)))
-    assert sent(helix)[before:] == []
-
-
-def test_prepare_goes_ahead_once_a_short_command_finishes(plr, helix, resume):
-    # A jog or a temperature set finishing as the button is tapped is no reason
-    # to refuse.
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    plr.printer.idle = ["Printing", "Printing"]
-    assert run(plr.handle_prepare(Req(plan_id=plan_id)))["ok"]
-
-
-def test_commit_waits_out_gcode_another_client_is_running(plr, helix, resume):
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    run(plr.handle_prepare(Req(plan_id=plan_id)))
     before = len(sent(helix))
-    plr.printer.idle = ["Printing"] * 100
-    with pytest.raises(Exception, match="plr_busy: the printer is busy running G-code"):
-        run(plr.handle_commit(Req(plan_id=plan_id, z_reference="trusted",
-                                  confirmations={"part_attached": True, "z_confirmed": True})))
+    plr.printer.state, plr.printer.idle = state, list(idle)
+    call = (lambda: commit(plr, plan_id)) if step == "commit" else (
+        lambda: run(plr.handle_prepare(Req(plan_id=plan_id))))
+    if busy is None:
+        assert call()["ok"]
+        return
+    with pytest.raises(Exception, match=busy):
+        call()
     assert sent(helix)[before:] == []
-    assert plr._sequence == "prepared"
+    assert plr._sequence == ("prepared" if step == "commit" else None)
 
 
-def test_status_withholds_the_offer_where_the_firmware_prompts_its_own(plr, resume):
-    assert run(plr.status_reply())["offer"]["available"] is True
-    plr.firmware_prompt = True
-    offer = run(plr.status_reply())["offer"]
-    assert offer["available"] is False
-    assert "firmware_recovery" in offer["blocked_by"]
-
-
-def test_prepare_and_commit_refuse_where_the_firmware_prompts_its_own(plr, helix, resume):
+def test_nothing_is_offered_or_run_where_the_firmware_prompts_its_own(plr, helix, resume):
     # An older app that never learnt the firmware row still asks.
+    assert run(plr.status_reply())["offer"]["available"] is True
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    plr.firmware_prompt = True
-    before = len(sent(helix))
-    with pytest.raises(Exception, match="firmware_recovery"):
-        run(plr.handle_prepare(Req(plan_id=plan_id)))
-    assert sent(helix)[before:] == []
-
-    plr.firmware_prompt = False
-    run(plr.handle_prepare(Req(plan_id=plan_id)))
-    plr.firmware_prompt = True
-    before = len(sent(helix))
-    with pytest.raises(Exception, match="firmware_recovery"):
-        run(plr.handle_commit(Req(plan_id=plan_id, z_reference="trusted",
-                                  confirmations={"part_attached": True, "z_confirmed": True})))
-    assert sent(helix)[before:] == []
+    for step in (lambda: run(plr.handle_prepare(Req(plan_id=plan_id))),
+                 lambda: commit(plr, plan_id)):
+        plr.firmware_prompt = True
+        offer = run(plr.status_reply())["offer"]
+        assert offer["available"] is False and "firmware_recovery" in offer["blocked_by"]
+        before = len(sent(helix))
+        with pytest.raises(Exception, match="firmware_recovery"):
+            step()
+        assert sent(helix)[before:] == []
+        plr.firmware_prompt = False
+        step()
 
 
 def ready_again(plr, helix, configfile_fails=False, during_read=None):
@@ -2001,12 +1837,26 @@ def test_a_failed_start_unmarks_and_turns_heaters_off(plr, helix, resume, monkey
     assert sent(helix)[-1] == HEATERS_OFF
 
 
-def test_a_klipper_error_in_prepare_fails_safe(plr, helix, resume):
+@pytest.mark.parametrize("where, error", [
+    ("homing", "plr_klippy_error: Endstop"),
+    ("bed_heat", "plr_klippy_error: bed_wait timed out"),
+    ("nozzle_heat_in_commit", "nozzle_in_place timed out"),
+])
+def test_a_failing_step_fails_safe(plr, helix, resume, where, error):
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
-
-    plr.printer.fail("G28", "Endstop x still triggered")
-    with pytest.raises(Exception, match="plr_klippy_error: Endstop"):
+    if where == "nozzle_heat_in_commit":
         run(plr.handle_prepare(Req(plan_id=plan_id)))
+        plr.printer.heats, plr.printer.bed = False, 60.0
+        plr.printer.nozzle = 25.0                       # cooled while the screen asked
+    elif where == "bed_heat":
+        plr.printer.heats = False
+    else:
+        plr.printer.fail("G28", "Endstop x still triggered")
+    with pytest.raises(Exception, match=error):
+        if where == "nozzle_heat_in_commit":
+            commit(plr, plan_id)
+        else:
+            run(plr.handle_prepare(Req(plan_id=plan_id)))
     assert sent(helix)[-1] == HEATERS_OFF
     assert plr.store.load() is not None
 
@@ -2030,37 +1880,42 @@ def test_discard_deletes_the_snapshot(plr, helix, resume):
         run(plr.handle_prepare(Req(plan_id="x")))
 
 
-def test_a_long_scan_replies_pending_and_announces_the_plan(plr, resume, monkeypatch):
-    import threading
+@pytest.fixture
+def slow_plan(plr, monkeypatch):
+    """A plan scan that outlasts the synchronous wait; returns (gate, submits)."""
     gate = threading.Event()
+    submits = []
+    pool = ThreadPoolExecutor(1)
 
     class SlowExecutor:
-        def __init__(self):
-            from concurrent.futures import ThreadPoolExecutor
-            self.pool = ThreadPoolExecutor(1)
-
         def submit(self, fn, *args):
-            def slow():
-                gate.wait(5)
-                return fn(*args)
-            return self.pool.submit(slow)
+            submits.append(fn)
+            return pool.submit(lambda: (gate.wait(5), fn(*args))[1])
 
         def shutdown(self, wait=True):
-            self.pool.shutdown(wait)
+            pool.shutdown(wait)
 
     plr._plan_executor = SlowExecutor()
     monkeypatch.setattr(helix_plr, "PLAN_SYNC_WAIT_S", 0.05)
+    return gate, submits
+
+
+async def plan_announced(plr):
+    for _ in range(100):
+        if any(e == "helix_print:plr_plan_ready" for e, _ in plr.events):
+            return
+        await asyncio.sleep(0.02)
+
+
+def test_a_long_scan_replies_pending_and_announces_the_plan(plr, resume, slow_plan):
+    gate, _ = slow_plan
 
     async def scenario():
         first = await plr.handle_plan(Req())
         plr.clock.t += 1.0
         again = await plr.handle_plan(Req())
         gate.set()
-        import asyncio
-        for _ in range(100):
-            if any(e == "helix_print:plr_plan_ready" for e, _ in plr.events):
-                break
-            await asyncio.sleep(0.02)
+        await plan_announced(plr)
         return first, again, await plr.handle_plan(Req())
 
     first, again, ready = run(scenario())
@@ -2089,7 +1944,11 @@ def test_a_root_level_file_starts_without_a_link(plr, helix, resume, monkeypatch
     assert not (helix.gc_path / RESUME_LINK).exists()
 
 
-def test_the_resumed_job_is_named_after_the_file_and_the_link_removed(plr, helix, resume):
+def test_the_resumed_job_keeps_its_name_and_mesh_and_drops_the_link(plr, helix, resume,
+                                                                    tmp_path):
+    cfg = tmp_path / "printer_data" / "config" / "helix-plr" / "mesh.cfg"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text("[bed_mesh helix_plr]\n")
     patched = []
 
     async def patch(info, state):
@@ -2099,10 +1958,13 @@ def test_the_resumed_job_is_named_after_the_file_and_the_link_removed(plr, helix
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
     full_resume(plr, plan_id)
     added(plr, job_id="0000D4", filename=RESUME_LINK)
-    assert plr.job["history_name"] == "sub/part.gcode"
+    assert cfg.exists() and plr.job["history_name"] == "sub/part.gcode"
     finished(plr, "completed", job_id="0000D4")
     assert patched == [("0000D4", "sub/part.gcode", "completed")]
     assert not (helix.gc_path / RESUME_LINK).exists()
+    cfg.write_text("[bed_mesh helix_plr]\n")
+    added(plr, job_id="0000F7", filename=RESUME_LINK)        # a later print, not a resume
+    assert not cfg.exists()
 
 
 def test_the_plr_endpoints_are_registered(helix):
@@ -2213,7 +2075,7 @@ def qidi_resume_in_object(plr, helix, resume_in_object, qidi_printer):
 
 def test_qidi_resumes_after_an_excluded_object_open_at_the_cut(plr, helix, qidi_resume_in_object):
     _, cache = qidi_resume_in_object
-    exclude(plr, "BOX.STL_ID_0_COPY_0")
+    edit_snapshot(plr, excluded=["BOX.STL_ID_0_COPY_0"])
     reply = run(plr.handle_plan(Req()))
     assert reply["resume_offset"] == peg_in_layer4((cache / "part.gcode").read_bytes())
 
@@ -2253,18 +2115,39 @@ def reconnect_with_a_slow_qidi_check(plr, helix):
     plr._sleep = yielding_sleep
 
 
-def test_status_asked_at_klippy_ready_waits_for_the_qidi_check(plr, helix, qidi_resume):
-    reconnect_with_a_slow_qidi_check(plr, helix)
+# fresh: a new Moonraker, no backend detected for any connection yet.
+# help_s: how long each step of the gcode/help check takes. startup_turns: how
+# long Klippy is still starting when status is asked.
+@pytest.mark.parametrize("fresh, help_s, startup_turns", [
+    (False, 0.0, 0), (True, 1.0, 0), (True, 0.0, 40),
+], ids=["at_klippy_ready", "check_slower_than_15s", "while_klippy_starts"])
+def test_status_waits_for_the_qidi_check(plr, helix, qidi_resume, fresh, help_s,
+                                         startup_turns):
+    (restart_moonraker if fresh else reconnect_with_a_slow_qidi_check)(plr, helix)
+    if startup_turns:
+        helix.server.components["klippy_connection"] = StartingKlippy()
+    if help_s:
+        async def slower_help(*args):
+            for _ in range(20):
+                plr.clock.t += help_s
+                await asyncio.sleep(0)
+            return {"SDCARD_POWER_OFF_CONTINUES_PINT_FILE": "resume"}
+
+        helix.klippy_apis._send_klippy_request = slower_help
+    started = plr.clock.t
 
     async def scenario():
         status = asyncio.ensure_future(plr.handle_status(Req()))
-        await asyncio.sleep(0)
+        for _ in range(max(1, startup_turns)):
+            await asyncio.sleep(0)
+        helix.server.components["klippy_connection"] = ReadyKlippy()
         await plr.on_klippy_ready()
         return await status
 
     reply = run(scenario())
     assert (reply["backend"], reply["tier"]) == ("qidi_print_state", 2)
     assert reply["offer"] == {"available": True, "blocked_by": []}
+    assert plr.clock.t - started >= 20 * help_s
 
 
 def test_the_wait_for_klippy_ready_is_bounded(plr, helix, qidi_resume):
@@ -2289,46 +2172,6 @@ def restart_moonraker(plr, helix):
     """A fresh Moonraker: no backend detected yet for any connection."""
     reconnect_with_a_slow_qidi_check(plr, helix)
     plr.qidi = None
-
-
-def test_a_qidi_check_slower_than_15s_still_answers_its_backend(plr, helix, qidi_resume):
-    restart_moonraker(plr, helix)
-    started = plr.clock.t
-
-    async def slower_help(*args):
-        for _ in range(20):
-            plr.clock.t += 1.0
-            await asyncio.sleep(0)
-        return {"SDCARD_POWER_OFF_CONTINUES_PINT_FILE": "resume"}
-
-    helix.klippy_apis._send_klippy_request = slower_help
-
-    async def scenario():
-        status = asyncio.ensure_future(plr.handle_status(Req()))
-        await asyncio.sleep(0)
-        await plr.on_klippy_ready()
-        return await status
-
-    reply = run(scenario())
-    assert (reply["backend"], reply["tier"]) == ("qidi_print_state", 2)
-    assert plr.clock.t - started >= 20.0
-
-
-def test_status_asked_while_klippy_starts_waits_for_its_ready(plr, helix, qidi_resume):
-    restart_moonraker(plr, helix)
-    starting = StartingKlippy()
-    helix.server.components["klippy_connection"] = starting
-
-    async def scenario():
-        status = asyncio.ensure_future(plr.handle_status(Req()))
-        for _ in range(40):                 # 10 s of Klippy startup
-            await asyncio.sleep(0)
-        helix.server.components["klippy_connection"] = ReadyKlippy()
-        await plr.on_klippy_ready()
-        return await status
-
-    reply = run(scenario())
-    assert (reply["backend"], reply["tier"]) == ("qidi_print_state", 2)
 
 
 def test_a_failed_backend_detection_answers_at_once(plr, helix, qidi_resume, monkeypatch):
@@ -2558,7 +2401,6 @@ def test_a_stopped_follower_abandons_its_plate_extraction(plr, helix, monkeypatc
 
 
 def test_the_follower_and_the_plan_never_extract_the_plate_at_once(monkeypatch, tmp_path):
-    import threading
     archive = printed_archive(tmp_path, [(1, b"plate\n")])
     dest = tmp_path / "scratch" / "printing.gcode"
     lock = threading.Lock()
@@ -2674,7 +2516,6 @@ def commit(plr, plan_id):
 def test_two_prepares_at_once_run_one(plr, helix, resume):
     """Two screens, or a retry, tapping Prepare together: the second is
     refused before either sends anything."""
-    import asyncio
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
     query = plr.printer.query
 
@@ -2695,67 +2536,73 @@ def test_two_prepares_at_once_run_one(plr, helix, resume):
     assert sum(1 for s in sent(helix) if s.startswith("SET_KINEMATIC_POSITION")) == 1
 
 
-def test_abort_between_commit_steps_sends_nothing_more(plr, helix, resume):
+# Where the abort lands: the step it is in, and either the script or call being
+# sent, or "wait" for a heat wait with the given printer attributes.
+ABORTS = {
+    "bed_heat_wait": ("prepare", "wait", {"heats": False}),
+    "nozzle_in_place_wait": ("prepare", "wait", {"nozzle_rate": 0.0}),
+    "last_prepare_step": ("prepare", "G28", {}),
+    "between_commit_steps": ("commit", "SET_GCODE_OFFSET", {}),
+    "last_commit_step": ("commit", "G92 E", {}),
+    "nozzle_wait_in_commit": ("commit", "wait", {"heats": False, "bed": 60.0, "nozzle": 25.0}),
+    "before_qidis_resume_call": ("commit", "qidi_write", {}),
+}
+
+
+@pytest.mark.parametrize("row", ABORTS)
+def test_an_abort_stops_the_sequence_where_it_lands(plr, helix, resume, request, row):
+    step, at, printer = ABORTS[row]
+    if at == "qidi_write":
+        request.getfixturevalue("qidi_resume")
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    run(plr.handle_prepare(Req(plan_id=plan_id)))
-    real = plr.printer.run_gcode
-
-    async def gcode(script):
-        if script.startswith("SET_GCODE_OFFSET"):          # the restore step
-            await plr.handle_abort(Req(plan_id=plan_id))
-        return await real(script)
-
-    helix.klippy_apis.run_gcode.side_effect = gcode
-    with pytest.raises(Exception, match="aborted"):
-        commit(plr, plan_id)
-    assert not any("M109" in s for s in sent(helix))
-
-
-def test_abort_during_the_last_prepare_step_stays_aborted(plr, helix, resume):
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    real = plr.printer.run_gcode
-
-    async def gcode(script):
-        if script.startswith("G28"):
-            await plr.handle_abort(Req(plan_id=plan_id))
-        return await real(script)
-
-    helix.klippy_apis.run_gcode.side_effect = gcode
-    with pytest.raises(Exception, match="aborted"):
+    if step == "commit":
         run(plr.handle_prepare(Req(plan_id=plan_id)))
-    assert plr._sequence == "aborted"
-    with pytest.raises(Exception, match="plr_no_plan"):
-        commit(plr, plan_id)
+    for name, value in printer.items():
+        setattr(plr.printer, name, value)
+    aborted_at = []
 
-
-def test_abort_during_the_last_commit_step_never_starts_the_print(plr, helix, resume):
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    run(plr.handle_prepare(Req(plan_id=plan_id)))
-    real = plr.printer.run_gcode
-
-    async def gcode(script):
-        if "G92 E" in script:                       # move_to_resume, the last step
-            await plr.handle_abort(Req(plan_id=plan_id))
-        return await real(script)
-
-    helix.klippy_apis.run_gcode.side_effect = gcode
-    with pytest.raises(Exception, match="aborted"):
-        commit(plr, plan_id)
-    assert not any(s.startswith("M23") for s in sent(helix))
-    assert not (helix.gc_path / RESUME_LINK).exists()
-
-
-def test_abort_during_a_heat_wait_stops_before_any_motion(plr, helix, resume):
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    plr.printer.heats = False
-
-    async def abort_while_waiting(seconds):
+    async def abort():
+        aborted_at.append(len(sent(helix)))
         await plr.handle_abort(Req(plan_id=plan_id))
 
-    plr._sleep = abort_while_waiting
+    if at == "wait":
+        async def abort_while_waiting(seconds):
+            await abort()
+
+        plr._sleep = abort_while_waiting
+    elif at == "qidi_write":
+        write = plr.qidi._write
+
+        async def write_then_abort(rows):
+            ok = await write(rows)
+            await abort()
+            return ok
+
+        plr.qidi._write = write_then_abort
+    else:
+        async def gcode(script):
+            if at in script:
+                await abort()
+            return await plr.printer.run_gcode(script)
+
+        helix.klippy_apis.run_gcode.side_effect = gcode
     with pytest.raises(Exception, match="aborted"):
-        run(plr.handle_prepare(Req(plan_id=plan_id)))
-    assert not any(s.startswith(("SET_KINEMATIC", "G28")) for s in sent(helix))
+        if step == "commit":
+            commit(plr, plan_id)
+        else:
+            run(plr.handle_prepare(Req(plan_id=plan_id)))
+    assert set(sent(helix)[aborted_at[0]:]) == {HEATERS_OFF}
+    assert plr._sequence == "aborted"
+    assert not (helix.gc_path / RESUME_LINK).exists()
+    if row == "nozzle_in_place_wait":
+        assert "M104 S220" in sent(helix)
+        assert not any(line.startswith(MOTION) for s in sent(helix) for line in s.splitlines())
+    if row == "nozzle_wait_in_commit":
+        assert any(s.endswith("M104 S220") for s in sent(helix))
+    if at == "qidi_write":
+        assert helix.klippy_apis.power_off_print.await_count == 0
+    with pytest.raises(Exception, match="plr_no_plan"):
+        commit(plr, plan_id)
 
 
 MOTION = ("SET_KINEMATIC_POSITION", "G91", "G1 ", "G0 ", "G28")
@@ -2769,23 +2616,10 @@ def moved_before_hot(printer, target=220.0, bed_target=60.0, since=0):
             and (nozzle < target - 1.0 or bed < bed_target - 1.0)]
 
 
-def test_prepare_heats_the_nozzle_in_place_before_anything_moves(plr, helix, resume):
+def test_prepare_heats_bed_and_nozzle_in_place_before_anything_moves(plr, helix, resume):
     """After a cut the nozzle is frozen into the part: a cold lift or XY
-    homing tears it off the bed."""
-    plr.printer.nozzle_rate = 40.0
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    run(plr.handle_prepare(Req(plan_id=plan_id)))
-    assert any(s.startswith("G28") for s in sent(helix))
-    assert moved_before_hot(plr.printer) == []
-    steps = [p["step"] for e, p in plr.events if e == "helix_print:plr_progress"
-             and p["state"] == "done"]
-    assert steps[:2] == ["bed_wait", "nozzle_in_place"]
-
-
-def test_prepare_starts_bed_and_nozzle_together_and_moves_once_both_are_hot(
-        plr, helix, resume):
-    """The nozzle frees itself while the bed reheats and the part grips
-    again; nothing lifts before both are at temperature."""
+    homing tears it off the bed. It frees itself while the bed reheats; then
+    (R30) lift, retract at print temperature, standby, home XY."""
     plr.printer.bed = 25.0
     plr.printer.bed_rate = 5.0
     plr.printer.nozzle_rate = 40.0
@@ -2793,15 +2627,10 @@ def test_prepare_starts_bed_and_nozzle_together_and_moves_once_both_are_hot(
     run(plr.handle_prepare(Req(plan_id=plan_id)))
     nozzle_set = [bed for script, _, bed in plr.printer.log if script == "M104 S220"]
     assert nozzle_set == [25.0]                     # sent before the bed had warmed at all
-    assert any(s.startswith("G28") for s in sent(helix))
     assert moved_before_hot(plr.printer) == []
-
-
-def test_the_nozzle_drops_to_standby_once_lifted_and_retracts_while_hot(plr, helix, resume):
-    """R30: lift, retract at print temperature, standby, then home XY."""
-    plr.printer.nozzle_rate = 40.0
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    run(plr.handle_prepare(Req(plan_id=plan_id)))
+    steps = [p["step"] for e, p in plr.events if e == "helix_print:plr_progress"
+             and p["state"] == "done"]
+    assert steps[:2] == ["bed_wait", "nozzle_in_place"]
     scripts = [script for script, _, _ in plr.printer.log]
     standby = scripts.index("M83\nG1 E-1 F2100\nM104 S150")
     assert scripts[standby - 1].startswith("SET_KINEMATIC_POSITION")     # the lift
@@ -2845,22 +2674,6 @@ def test_qidi_heats_the_nozzle_in_place_in_prepare_and_again_before_qidis_resume
     assert at_resume and at_resume[0] >= 219.0
 
 
-def test_abort_during_the_in_place_nozzle_wait_stops_before_any_motion(plr, helix, resume):
-    plr.printer.nozzle_rate = 0.0                   # the bed heats, the nozzle never does
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-
-    async def abort_while_waiting(seconds):
-        await plr.handle_abort(Req(plan_id=plan_id))
-
-    plr._sleep = abort_while_waiting
-    with pytest.raises(Exception, match="aborted"):
-        run(plr.handle_prepare(Req(plan_id=plan_id)))
-    assert "M104 S220" in sent(helix)
-    assert not any(line.startswith(MOTION) for s in sent(helix) for line in s.splitlines())
-    assert sent(helix)[-1] == HEATERS_OFF
-    assert plr._sequence == "aborted"
-
-
 def test_no_nozzle_temperature_is_refused_rather_than_moved_cold(plr, helix, resume):
     record = plr.store.load()
     record["heaters"]["extruder"]["target"] = 0.0   # and the file sets none
@@ -2876,14 +2689,6 @@ def test_no_nozzle_temperature_is_refused_rather_than_moved_cold(plr, helix, res
     assert sent(helix) == []
 
 
-def test_a_heat_wait_times_out(plr, helix, resume):
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    plr.printer.heats = False
-    with pytest.raises(Exception, match="plr_klippy_error: bed_wait timed out"):
-        run(plr.handle_prepare(Req(plan_id=plan_id)))
-    assert sent(helix)[-1] == HEATERS_OFF
-
-
 def test_the_chamber_wait_is_polled_and_skippable(plr, helix, resume):
     record = plr.store.load()
     record["heaters"]["heater_generic chamber"] = {"target": 45.0, "temp": 25.0}
@@ -2897,26 +2702,24 @@ def test_the_chamber_wait_is_polled_and_skippable(plr, helix, resume):
     plr.printer.nozzle = 220.0
     run(plr.handle_prepare(Req(plan_id=plan_id, skip_chamber_wait=True)))
     assert "SET_HEATER_TEMPERATURE HEATER=chamber TARGET=45" in sent(helix)
+    # Commit does not wait for the chamber prepare skipped.
+    assert commit(plr, plan_id) == {"ok": True, "job_started": True}
 
 
-def test_commit_after_a_klipper_restart_needs_a_new_prepare(plr, helix, resume):
+@pytest.mark.parametrize("lost", ["klipper_restarted", "motors_off"])
+def test_commit_after_losing_what_prepare_set_needs_a_new_prepare(plr, helix, resume, lost):
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
     run(plr.handle_prepare(Req(plan_id=plan_id)))
-    plr.on_klippy_gone()
-    plr.klippy_ready = True
-    plr.firmware_prompt = False  # the configfile read found no restore prompt
+    if lost == "motors_off":
+        plr.printer.homed = ""                          # idle_timeout's M84
+    else:
+        plr.on_klippy_gone()
+        plr.klippy_ready = True
+        plr.firmware_prompt = False  # the configfile read found no restore prompt
     with pytest.raises(Exception, match="plr_stale_plan"):
         commit(plr, plan_id)
     assert plr._sequence is None
     assert not any(s.startswith("M23") for s in sent(helix))
-
-
-def test_commit_after_motors_off_needs_a_new_prepare(plr, helix, resume):
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    run(plr.handle_prepare(Req(plan_id=plan_id)))
-    plr.printer.homed = ""                          # idle_timeout's M84
-    with pytest.raises(Exception, match="plr_stale_plan"):
-        commit(plr, plan_id)
 
 
 def test_a_retried_prepare_never_redeclares_the_snapshot_z(plr, helix, resume):
@@ -2939,66 +2742,19 @@ def test_a_retried_prepare_never_redeclares_the_snapshot_z(plr, helix, resume):
     assert not any("G1 Z5 F300" in s for s in retry)
 
 
-def test_no_room_to_lift_means_no_offer(plr, helix, resume):
-    plr.axis_max = [220.0, 220.0, 2.5]
-    assert run(plr.handle_status(Req()))["offer"]["blocked_by"] == ["no_lift_room"]
-
-
 @pytest.mark.parametrize("lift, expected", [(0, 5.0), (-3, 5.0), (0.5, 2.0), (8, 8.0)])
 def test_profile_lift_is_never_below_the_minimum(lift, expected):
     assert parse_profile({"z_lift_mm": lift}).z_lift_mm == expected
 
 
-def test_a_snapshot_without_a_live_position_is_not_planned(plr, resume):
-    record = plr.store.load()
-    record["live_pos"] = None
-    plr.store.write(fit_record(record)[0])
-    with pytest.raises(Exception, match="plr_scan_failed: no_live_position"):
-        run(plr.handle_plan(Req()))
-
-
-def test_a_snapshot_of_another_job_is_not_offered(plr, resume):
-    record = plr.store.load()
-    record["job_id"] = "0000ZZ"
-    plr.store.write(fit_record(record)[0])
-    assert run(plr.handle_status(Req()))["offer"]["blocked_by"] == ["no_snapshot"]
-
-
-def test_a_failed_background_plan_reports_its_error_once(plr, resume, monkeypatch):
-    import threading
-    gate = threading.Event()
-    record = plr.store.load()
-    record["active_extruder"] = "extruder1"
-    plr.store.write(fit_record(record)[0])
-    submits = []
-
-    class SlowExecutor:
-        def __init__(self):
-            from concurrent.futures import ThreadPoolExecutor
-            self.pool = ThreadPoolExecutor(1)
-
-        def submit(self, fn, *args):
-            submits.append(fn)
-
-            def slow():
-                gate.wait(5)
-                return fn(*args)
-            return self.pool.submit(slow)
-
-        def shutdown(self, wait=True):
-            self.pool.shutdown(wait)
-
-    plr._plan_executor = SlowExecutor()
-    monkeypatch.setattr(helix_plr, "PLAN_SYNC_WAIT_S", 0.05)
+def test_a_failed_background_plan_reports_its_error_once(plr, resume, slow_plan):
+    gate, submits = slow_plan
+    edit_snapshot(plr, active_extruder="extruder1")
 
     async def scenario():
-        import asyncio
         first = await plr.handle_plan(Req())
         gate.set()
-        for _ in range(100):
-            if any(e == "helix_print:plr_plan_ready" for e, _ in plr.events):
-                break
-            await asyncio.sleep(0.02)
+        await plan_announced(plr)
         errors = []
         for _ in range(2):
             try:
@@ -3012,22 +2768,6 @@ def test_a_failed_background_plan_reports_its_error_once(plr, resume, monkeypatc
     assert first["pending"] is True and "multi_material" in ready[0]["error"]
     assert len(errors) == 2 and all("multi_material" in e for e in errors)
     assert len(submits) == 1
-
-
-def test_qidi_abort_before_quidis_resume_call_stops_it(plr, helix, qidi_resume):
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    run(plr.handle_prepare(Req(plan_id=plan_id)))
-    write = plr.qidi._write
-
-    async def write_then_abort(rows):
-        ok = await write(rows)
-        await plr.handle_abort(Req(plan_id=plan_id))
-        return ok
-
-    plr.qidi._write = write_then_abort
-    with pytest.raises(Exception, match="aborted"):
-        commit(plr, plan_id)
-    assert helix.klippy_apis.power_off_print.await_count == 0
 
 
 def test_qidi_refuses_a_cache_file_that_is_not_the_snapshots(plr, helix, qidi_resume):
@@ -3086,21 +2826,6 @@ def test_the_purge_line_runs_inside_the_bed_not_the_travel(plr, resume):
     assert plr._plan.park_xy == (220.0, 220.0)
 
 
-@pytest.mark.parametrize(
-    "override, reason",
-    [
-        ({"axes": "xyz", "gcode": "G28 X\nG28 Y", "set_position_z": 0.0}, "override_sets_z"),
-        ({"axes": "xyz", "gcode": "_HOME_X\n_HOME_Y\n_HOME_Z"}, "override_unknown"),
-        ({"axes": "xyz", "gcode": "{% if 'x' not in printer.toolhead.homed_axes %}\n"
-                                  "G28 X\n{% endif %}\nG90\nG1 X100 F6000\nG28 Y"}, None),
-        ({"axes": "xy", "gcode": "SET_KINEMATIC_POSITION Z=0\nG28 X Y"}, "override_unknown"),
-    ],
-)
-def test_homing_overrides_that_may_move_z(override, reason):
-    check = check_xy_homing({"homing_override": override}, "corexy")
-    assert check == HomingCheck(reason is None, reason, True)
-
-
 def test_qidi_refuses_a_landing_below_the_plastic(plr, helix, qidi_resume):
     record = plr.store.load()
     record["gcode_offset"] = [0.0, 0.0, -0.1, 0.0]
@@ -3121,19 +2846,6 @@ def test_qidi_landing_counts_the_mesh(plr, helix, qidi_resume):
 # --------------------------------------------------------------------------
 # Resumed job's mesh, index pruning, one frame at a time
 # --------------------------------------------------------------------------
-
-
-def test_a_resumed_job_keeps_the_mesh_it_resumed_with(plr, helix, resume, tmp_path):
-    cfg = tmp_path / "printer_data" / "config" / "helix-plr" / "mesh.cfg"
-    cfg.parent.mkdir(parents=True, exist_ok=True)
-    cfg.write_text("[bed_mesh helix_plr]\n")
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    full_resume(plr, plan_id)
-    added(plr, job_id="0000F6", filename=RESUME_LINK)
-    assert cfg.exists()
-    assert plr.job["history_name"] == "sub/part.gcode"
-    added(plr, job_id="0000F7", filename=RESUME_LINK)        # a later print, not a resume
-    assert not cfg.exists()
 
 
 def test_a_complete_follower_is_not_stepped_again(plr, helix, monkeypatch):
@@ -3199,19 +2911,7 @@ def test_a_waiting_qidi_snapshots_external_index_is_protected(plr, helix, tmp_pa
     assert os.path.exists(index) and not os.path.exists(other)
 
 
-def test_a_follower_never_writes_into_a_complete_index(gfile):
-    data = gfile.read_bytes()
-    index = helix_gcode_reader.layer_index_path(gfile.parent, "part.gcode")
-    helix_gcode_reader.write_layer_index(index, ident(gfile), [], [], len(data))
-    before = open(index, "rb").read()
-    f = LayerFollower(gfile, index, ident(gfile), limiter=NoThrottle())
-    f.step(len(data) // 2)
-    f.finish(None)
-    assert open(index, "rb").read() == before
-
-
 def test_two_status_frames_at_once_save_one_snapshot(plr):
-    import asyncio
     added(plr)
     saving = plr._saving
 
@@ -3286,18 +2986,6 @@ def test_a_failing_qidi_row_write_does_not_stop_the_snapshot_loop(plr, helix, qi
     assert plr.store.load()["file_position"] == 200
 
 
-def test_a_skipped_chamber_wait_is_not_waited_for_in_commit(plr, helix, resume):
-    record = plr.store.load()
-    record["heaters"]["heater_generic chamber"] = {"target": 45.0, "temp": 25.0}
-    plr.store.write(fit_record(record)[0])
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    plr.printer.heats = False
-    plr.printer.bed = 60.0
-    plr.printer.nozzle = 220.0
-    run(plr.handle_prepare(Req(plan_id=plan_id, skip_chamber_wait=True)))
-    assert commit(plr, plan_id) == {"ok": True, "job_started": True}
-
-
 def test_turning_saving_off_keeps_an_existing_offer(plr, helix, resume):
     run(helix.database.insert_item("helix-screen", "plr_user", {"enabled": False}))
     entry = run(helix._handle_status(None))["features"]["plr"]
@@ -3332,14 +3020,23 @@ def tier1(plr, helix):
     run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1}))
 
 
-def test_reprepare_after_a_tier1_jog_lifts_before_homing(plr, helix, resume):
+@pytest.mark.parametrize("restarted", [False, True])
+def test_reprepare_after_a_tier1_jog(plr, helix, resume, restarted):
+    """Still homed, it lifts again before homing; after a Klipper restart the
+    lift cannot be declared from a position nobody knows."""
     tier1(plr, helix)
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
     run(plr.handle_prepare(Req(plan_id=plan_id)))
     plr.printer.z = 0.8                                  # the user jogged down onto the part
     run(plr.handle_abort(Req(plan_id=plan_id)))
+    if restarted:
+        plr.printer.homed = ""
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
     before = len(sent(helix))
+    if restarted:
+        with pytest.raises(Exception, match="plr_stale_plan: position_unknown"):
+            run(plr.handle_prepare(Req(plan_id=plan_id)))
+        return
     run(plr.handle_prepare(Req(plan_id=plan_id)))
     again = sent(helix)[before:]
     assert not any(s.startswith("SET_KINEMATIC_POSITION") for s in again)
@@ -3374,7 +3071,6 @@ def test_a_homed_lift_fits_under_the_top_of_travel(plr, helix, resume):
 
 
 def test_abort_then_reopen_waits_for_the_old_run(plr, helix, resume):
-    import asyncio
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
     run(plr.handle_prepare(Req(plan_id=plan_id)))
     plr.printer.nozzle = 220.0
@@ -3416,47 +3112,27 @@ def test_abort_then_reopen_waits_for_the_old_run(plr, helix, resume):
     assert run(plr.handle_plan(Req()))["method"] == "measured"   # free again once it exited
 
 
-def test_abort_during_the_nozzle_wait_skips_the_purge(plr, helix, resume):
+@pytest.mark.parametrize("old, override, xy_home, homes_with, refused", [
+    (True, True, None, "G28 X Y", True),
+    (True, False, None, "G28 X Y", False),
+    (True, False, "_CG28 X Y", "_CG28 X Y", True),
+    (False, False, "_CG28 X Y", "_CG28 X Y", False),
+], ids=["old_override", "old_plain_g28", "old_custom", "new_custom"])
+def test_xy_homing_needs_set_homed_where_it_is_not_plain_g28(plr, helix, resume, old, override,
+                                                             xy_home, homes_with, refused):
+    if xy_home:
+        run(helix.database.insert_item("helix-screen", "plr_profile", {
+            "tier": 2, "z_holds_unpowered": True, "xy_home_gcode": xy_home}))
+    plr.printer.old_klipper = old
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    run(plr.handle_prepare(Req(plan_id=plan_id)))
-    plr.printer.heats = False
-    plr.printer.bed = 60.0
-    plr.printer.nozzle = 25.0                       # cooled while the screen asked
-
-    async def abort_while_waiting(seconds):
-        await plr.handle_abort(Req(plan_id=plan_id))
-
-    plr._sleep = abort_while_waiting
-    with pytest.raises(Exception, match="aborted"):
-        commit(plr, plan_id)
-    assert not any(s.startswith("M83\nG1 X") for s in sent(helix))
-    assert any(s.endswith("M104 S220") for s in sent(helix))
-
-
-def test_the_nozzle_wait_times_out(plr, helix, resume):
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    run(plr.handle_prepare(Req(plan_id=plan_id)))
-    plr.printer.heats = False
-    plr.printer.bed = 60.0
-    plr.printer.nozzle = 25.0                       # cooled while the screen asked
-    with pytest.raises(Exception, match="nozzle_in_place timed out"):
-        commit(plr, plan_id)
-
-
-def test_old_klipper_without_set_homed_refuses_an_override(plr, helix, resume):
-    plr.printer.old_klipper = True
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    plr.homing = HomingCheck(True, None, True)
-    with pytest.raises(Exception, match="set_homed_unsupported"):
+    if override:
+        plr.homing = HomingCheck(True, None, True)
+    if refused:
+        with pytest.raises(Exception, match="set_homed_unsupported"):
+            run(plr.handle_prepare(Req(plan_id=plan_id)))
+    else:
         run(plr.handle_prepare(Req(plan_id=plan_id)))
-    assert "G28 X Y" not in sent(helix)
-
-
-def test_old_klipper_with_plain_g28_still_prepares(plr, helix, resume):
-    plr.printer.old_klipper = True
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    run(plr.handle_prepare(Req(plan_id=plan_id)))
-    assert "G28 X Y" in sent(helix)
+    assert (homes_with in sent(helix)) is (not refused)
 
 
 def test_tier1_with_nowhere_to_heat_is_refused(plr, helix, resume):
@@ -3476,43 +3152,6 @@ def test_tier1_with_nowhere_to_heat_is_refused(plr, helix, resume):
         run(plr.handle_plan(Req()))
 
 
-@pytest.mark.parametrize("gcode", ["{% if 'x' not in params %}_HOME_Z{% endif %}\nG28 X Y",
-                                   "{% if True %}G28 Z{% endif %}"])
-def test_one_line_template_conditionals_are_read(gcode):
-    check = check_xy_homing({"homing_override": {"axes": "xyz", "gcode": gcode}}, "corexy")
-    assert check.xy_home_safe is False
-
-
-def test_a_restart_after_a_tier1_jog_refuses_rather_than_declaring_the_lift(plr, helix, resume):
-    tier1(plr, helix)
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    run(plr.handle_prepare(Req(plan_id=plan_id)))
-    plr.printer.z = 0.8                                  # jogged down onto the part
-    run(plr.handle_abort(Req(plan_id=plan_id)))
-    plr.printer.homed = ""                               # then Klipper restarted
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    with pytest.raises(Exception, match="plr_stale_plan: position_unknown"):
-        run(plr.handle_prepare(Req(plan_id=plan_id)))
-
-
-def test_old_klipper_refuses_a_custom_xy_homing_command(plr, helix, resume):
-    run(helix.database.insert_item("helix-screen", "plr_profile", {
-        "tier": 2, "z_holds_unpowered": True, "xy_home_gcode": "_CG28 X Y"}))
-    plr.printer.old_klipper = True
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    with pytest.raises(Exception, match="set_homed_unsupported"):
-        run(plr.handle_prepare(Req(plan_id=plan_id)))
-    assert not any(s.startswith("_CG28") for s in sent(helix))
-
-
-def test_a_custom_xy_homing_command_runs_where_set_homed_works(plr, helix, resume):
-    run(helix.database.insert_item("helix-screen", "plr_profile", {
-        "tier": 2, "z_holds_unpowered": True, "xy_home_gcode": "_CG28 X Y"}))
-    plan_id = run(plr.handle_plan(Req()))["plan_id"]
-    run(plr.handle_prepare(Req(plan_id=plan_id)))
-    assert "_CG28 X Y" in sent(helix)
-
-
 # --------------------------------------------------------------------------
 # The mesh-include line in printer.cfg (server.helix.plr.mesh_include)
 # --------------------------------------------------------------------------
@@ -3525,32 +3164,6 @@ def printer_cfg(plr, text=None):
     return path
 
 
-def test_mesh_include_status_reports_the_line(plr):
-    printer_cfg(plr, "[printer]\nkinematics: corexy\n")
-    assert run(plr.handle_mesh_include(Req())) == {"present": False}
-    printer_cfg(plr, "[printer]\n[include helix-plr/*.cfg]\n")
-    assert run(plr.handle_mesh_include(Req())) == {"present": True}
-
-
-def test_mesh_include_add_writes_the_lines_and_a_rolling_backup(plr):
-    cfg = printer_cfg(plr, "[printer]\nkinematics: corexy\n")
-    reply = run(plr.handle_mesh_include(Req(action="add")))
-    assert reply == {"present": True, "changed": True}
-    assert cfg.read_text() == (
-        "[printer]\n"
-        "kinematics: corexy\n"
-        "# Added by HelixScreen: lets a power-loss resume reload the print's bed mesh\n"
-        "[include helix-plr/*.cfg]\n")
-    backup = cfg.parent / "printer.cfg.helixscreen-bak"
-    assert backup.read_text() == "[printer]\nkinematics: corexy\n"
-
-
-def test_mesh_include_add_appends_after_a_file_with_no_final_newline(plr):
-    printer_cfg(plr, "[printer]\nkinematics: corexy")
-    run(plr.handle_mesh_include(Req(action="add")))
-    assert printer_cfg(plr).read_text().startswith("[printer]\nkinematics: corexy\n#")
-
-
 AUTOSAVE_TAIL = (
     "\n"
     "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
@@ -3561,51 +3174,63 @@ AUTOSAVE_TAIL = (
     "#*#\n"
     "#*# [bed_mesh default]\n"
     "#*# version = 1\n")
-MESH_LINES = (
-    "# Added by HelixScreen: lets a power-loss resume reload the print's bed mesh\n"
-    "[include helix-plr/*.cfg]\n")
+
+HEAD = "[printer]\nkinematics: corexy\n"
+MARKER = "# Added by HelixScreen: lets a power-loss resume reload the print's bed mesh\n"
+INCLUDE = "[include helix-plr/*.cfg]\n"
+OURS = MARKER + INCLUDE
+# (printer.cfg before, action, after, a restart is asked for). after None: unchanged.
+MESH_EDITS = {
+    "status_absent": (HEAD, None, None, False),
+    "status_by_hand": ("[printer]\n" + INCLUDE, None, None, False),
+    "add": (HEAD, "add", HEAD + OURS, False),
+    "add_no_final_newline": (HEAD.rstrip("\n"), "add", HEAD + OURS, False),
+    "add_above_autosave": (HEAD + AUTOSAVE_TAIL, "add", HEAD + OURS + AUTOSAVE_TAIL, False),
+    "add_in_autosave_file": ("[printer]\n" + AUTOSAVE_TAIL, "add",
+                             "[printer]\n" + OURS + AUTOSAVE_TAIL, False),
+    "add_moves_ours_above": (HEAD + AUTOSAVE_TAIL + OURS, "add", HEAD + OURS + AUTOSAVE_TAIL,
+                             True),
+    "add_keeps_a_hand_line": ("[printer]\n" + INCLUDE + AUTOSAVE_TAIL + OURS, "add",
+                              "[printer]\n" + INCLUDE + AUTOSAVE_TAIL, True),
+    "add_below_block_no_final_newline": (
+        "[printer]\n" + AUTOSAVE_TAIL.rstrip("\n"), "add",
+        "[printer]\n" + OURS + AUTOSAVE_TAIL.rstrip("\n"), False),
+    "add_by_hand_already": ("[printer]\n" + INCLUDE, "add", None, False),
+    "add_over_a_lone_marker": ("[printer]\n" + MARKER, "add", "[printer]\n" + OURS, False),
+    "add_stray_marker_and_low_include": (
+        "[printer]\n" + MARKER + AUTOSAVE_TAIL + INCLUDE, "add",
+        "[printer]\n" + OURS + AUTOSAVE_TAIL, True),
+    "remove_only_ours": (
+        "[printer]\n  " + MARKER + "[include helix-plr/*.cfg]  \n"
+        "[include helix-plr/mesh.cfg]\n[include my_macros/*.cfg]\n", "remove",
+        "[printer]\n[include helix-plr/mesh.cfg]\n[include my_macros/*.cfg]\n", False),
+    "remove_nothing": ("[printer]\n", "remove", None, False),
+}
 
 
-def test_mesh_include_add_goes_above_the_autosave_block(plr):
-    head = "[printer]\nkinematics: corexy\n"
-    cfg = printer_cfg(plr, head + AUTOSAVE_TAIL)
-    reply = run(plr.handle_mesh_include(Req(action="add")))
-    assert reply == {"present": True, "changed": True}
-    assert cfg.read_text() == head + MESH_LINES + AUTOSAVE_TAIL
-
-
-def test_mesh_include_below_the_autosave_block_is_moved_above_it(plr):
-    head = "[printer]\nkinematics: corexy\n"
-    cfg = printer_cfg(plr, head + AUTOSAVE_TAIL + MESH_LINES)
-    assert run(plr.handle_mesh_include(Req())) == {"present": False}
-    reply = run(plr.handle_mesh_include(Req(action="add")))
-    assert (reply["present"], reply["changed"], reply["restart_required"]) == (True, True, True)
-    assert cfg.read_text() == head + MESH_LINES + AUTOSAVE_TAIL
-    assert run(plr.handle_mesh_include(Req())) == {"present": True}
-
-
-def test_mesh_include_move_leaves_a_hand_include_above_the_block_alone(plr):
-    head = "[printer]\n[include helix-plr/*.cfg]\n"
-    cfg = printer_cfg(plr, head + AUTOSAVE_TAIL + MESH_LINES)
-    run(plr.handle_mesh_include(Req(action="add")))
-    assert cfg.read_text() == head + AUTOSAVE_TAIL
-
-
-def test_mesh_include_add_below_a_block_in_a_file_with_no_final_newline(plr):
-    head = "[printer]\n"
-    tail = AUTOSAVE_TAIL.rstrip("\n")
-    cfg = printer_cfg(plr, head + tail)
-    run(plr.handle_mesh_include(Req(action="add")))
-    assert cfg.read_text() == head + MESH_LINES + tail
-
-
-def test_mesh_include_add_in_autosave_file_is_idempotent(plr):
-    cfg = printer_cfg(plr, "[printer]\n" + AUTOSAVE_TAIL)
-    run(plr.handle_mesh_include(Req(action="add")))
-    once = cfg.read_text()
-    assert run(plr.handle_mesh_include(Req(action="add"))) == {"present": True,
-                                                               "changed": False}
-    assert cfg.read_text() == once
+@pytest.mark.parametrize("row", MESH_EDITS)
+def test_mesh_include_edits(plr, helix, row):
+    before, action, after, restart = MESH_EDITS[row]
+    cfg = printer_cfg(plr, before)
+    backup = cfg.parent / "printer.cfg.helixscreen-bak"
+    reply = run(plr.handle_mesh_include(Req(action=action) if action else Req()))
+    present = {"add": True, "remove": False, None: row == "status_by_hand"}[action]
+    assert reply["present"] is present
+    assert reply.get("changed", False) is (after is not None)
+    assert reply.get("restart_required", False) is restart
+    helix.klippy_apis.run_gcode.assert_not_awaited()
+    assert cfg.read_text() == (before if after is None else after)
+    assert (backup.read_text() if backup.exists() else None) == (
+        None if after is None else before)
+    if not restart:
+        assert not (cfg.parent / ".helix_backups").exists()
+    if action:
+        # Asked again it changes nothing, the backup included.
+        backup.write_text("sentinel")
+        assert run(plr.handle_mesh_include(Req(action=action)))["changed"] is False
+        assert cfg.read_text() == (before if after is None else after)
+        assert backup.read_text() == "sentinel"
+    assert run(plr.handle_mesh_include(Req())) == {"present": present}
 
 
 from klipper_autosave import read_autosave, save_config  # noqa: E402
@@ -3616,7 +3241,7 @@ SPLIT_HEAD = "[printer]\nkinematics: corexy\n"
 def split_printer_cfg(head=SPLIT_HEAD):
     """printer.cfg after the include was appended below the SAVE_CONFIG block
     (Klipper discards the block) and a SAVE_CONFIG then wrote a second block."""
-    broken = head + AUTOSAVE_TAIL + MESH_LINES
+    broken = head + AUTOSAVE_TAIL + OURS
     assert read_autosave(broken) is None
     return save_config(broken, {"probe": {"z_offset": "2.0"}})
 
@@ -3627,189 +3252,141 @@ def printing(helix, state):
     helix.klippy_apis.query_objects.side_effect = query
 
 
-def test_mesh_include_add_merges_a_split_autosave_block(plr):
-    cfg = printer_cfg(plr, split_printer_cfg())
+def _split():
+    return split_printer_cfg()
+
+
+def _ours_already_above():
+    # Our lines sit above the header, but the blank line between the two blocks
+    # still makes Klipper discard both.
+    moved = SPLIT_HEAD + OURS + split_printer_cfg()[len(SPLIT_HEAD):].replace(OURS, "", 1)
+    assert read_autosave(moved) is None
+    return moved
+
+
+def _hand_include_above():
+    return split_printer_cfg("[printer]\n" + INCLUDE)
+
+
+def _user_lines_below():
+    return save_config(SPLIT_HEAD + AUTOSAVE_TAIL + "[include my_macros.cfg]\n" + OURS,
+                       {"probe": {"z_offset": "2.0"}})
+
+
+def _crlf_without_final_newline():
+    return split_printer_cfg().rstrip("\n").replace("\n", "\r\n")
+
+
+@pytest.mark.parametrize("damaged, moved, markers", [
+    (_split, [], 1),
+    (_ours_already_above, [], 1),
+    (_hand_include_above, [], 0),
+    (_user_lines_below, ["[include my_macros.cfg]"], 1),
+    (_crlf_without_final_newline, [], 1),
+])
+def test_mesh_include_add_repairs_a_damaged_printer_cfg(plr, helix, damaged, moved, markers):
+    original = damaged().encode()
+    cfg = plr._config_dir() / "printer.cfg"
+    cfg.write_bytes(original)
     assert run(plr.handle_mesh_include(Req())) == {"present": False}
     reply = run(plr.handle_mesh_include(Req(action="add")))
-    assert reply["present"] is True and reply["changed"] is True
-    assert reply["repaired"] == {"blocks": 2, "moved": [], "overridden": []}
+    assert (reply["present"], reply["changed"], reply["restart_required"]) == (True, True, True)
+    assert reply["repaired"] == {"blocks": 2, "moved": moved, "overridden": []}
     assert "merged 2 SAVE_CONFIG blocks" in reply["message"]
-    text = cfg.read_text()
+    assert "restarted before any SAVE_CONFIG" in reply["message"]
+    helix.klippy_apis.run_gcode.assert_not_awaited()
+    text = cfg.read_bytes().decode()
     assert read_autosave(text) == {
         "stepper_z": {"position_endstop": "1.234"},
         "bed_mesh default": {"version": "1"},
         "probe": {"z_offset": "2.0"},
     }
-    assert text.startswith(SPLIT_HEAD + MESH_LINES + "\n#*# <")
-    assert text.count(MESH_LINES) == 1
+    assert text.count("[include helix-plr/*.cfg]") == 1
+    assert text.count("# Added by HelixScreen") == markers
+    for line in ["[include helix-plr/*.cfg]"] + moved:
+        assert text.index(line) < text.index("#*# <")
+    backups = list((plr._config_dir() / ".helix_backups").glob("printer.cfg.helixbak-*"))
+    assert [b.read_bytes() for b in backups] == [original]
+    assert (plr._config_dir() / "printer.cfg.helixscreen-bak").read_bytes() == original
     assert run(plr.handle_mesh_include(Req())) == {"present": True}
     assert run(plr.handle_mesh_include(Req(action="add")))["changed"] is False
 
 
-def test_mesh_include_above_a_split_block_is_not_present_until_merged(plr):
-    # Our lines already sit above the header, but the blank line between the
-    # two blocks still makes Klipper discard both.
-    split = split_printer_cfg()
-    moved = SPLIT_HEAD + MESH_LINES + split[len(SPLIT_HEAD):].replace(MESH_LINES, "", 1)
-    assert read_autosave(moved) is None
-    cfg = printer_cfg(plr, moved)
-    assert run(plr.handle_mesh_include(Req())) == {"present": False}
-    assert run(plr.handle_mesh_include(Req(action="add")))["changed"] is True
-    assert read_autosave(cfg.read_text())["probe"] == {"z_offset": "2.0"}
-    assert cfg.read_text().count(MESH_LINES) == 1
+def unreadable_block_cfg():
+    return ("[printer]\n" + AUTOSAVE_TAIL + "\n" + AUTOSAVE_TAIL.replace(
+        "#*# [", "#*# stray line\n#*# [", 1))
 
 
-def test_mesh_include_merge_keeps_a_timestamped_backup(plr):
-    original = split_printer_cfg()
-    printer_cfg(plr, original)
-    run(plr.handle_mesh_include(Req(action="add")))
-    backups = list((plr._config_dir() / ".helix_backups").glob("printer.cfg.helixbak-*"))
-    assert [b.read_text() for b in backups] == [original]
-    assert (plr._config_dir() / "printer.cfg.helixscreen-bak").read_text() == original
+def _state(state):
+    return lambda plr, helix, monkeypatch, cfg: printing(helix, state)
 
 
-def test_mesh_include_plain_add_keeps_no_timestamped_backup(plr):
-    printer_cfg(plr, "[printer]\n" + AUTOSAVE_TAIL)
-    run(plr.handle_mesh_include(Req(action="add")))
-    assert not (plr._config_dir() / ".helix_backups").exists()
+def _query_fails(plr, helix, monkeypatch, cfg):
+    helix.klippy_apis.query_objects.side_effect = RuntimeError("klippy busy")
 
 
-def test_mesh_include_merge_waits_while_printing(plr, helix):
-    original = split_printer_cfg()
-    cfg = printer_cfg(plr, original)
-    for state in ("printing", "paused"):
-        printing(helix, state)
-        with pytest.raises(Exception, match="plr_busy"):
-            run(plr.handle_mesh_include(Req(action="add")))
-        assert cfg.read_text() == original
-    printing(helix, "standby")
-    assert run(plr.handle_mesh_include(Req(action="add")))["changed"] is True
-    assert read_autosave(cfg.read_text()) is not None
-
-
-def test_mesh_include_merge_refuses_when_the_print_state_query_fails(plr, helix):
-    original = split_printer_cfg()
-    cfg = printer_cfg(plr, original)
-
-    async def query(objects):
-        raise RuntimeError("klippy busy")
-    helix.klippy_apis.query_objects.side_effect = query
-    with pytest.raises(Exception, match="plr_klippy_error"):
-        run(plr.handle_mesh_include(Req(action="add")))
-    assert cfg.read_text() == original
-
-
-def test_mesh_include_split_block_with_a_hand_include_above_is_not_present(plr):
-    head = "[printer]\n[include helix-plr/*.cfg]\n"
-    cfg = printer_cfg(plr, split_printer_cfg(head))
-    assert run(plr.handle_mesh_include(Req())) == {"present": False}
-    run(plr.handle_mesh_include(Req(action="add")))
-    text = cfg.read_text()
-    assert text.count("[include helix-plr/*.cfg]") == 1
-    assert "# Added by HelixScreen" not in text
-    assert read_autosave(text)["probe"] == {"z_offset": "2.0"}
-
-
-def test_mesh_include_stray_marker_above_and_include_below_leave_one_marker(plr):
-    cfg = printer_cfg(plr, "[printer]\n" + MESH_LINES.split("\n")[0] + "\n"
-                      + AUTOSAVE_TAIL + "[include helix-plr/*.cfg]\n")
-    run(plr.handle_mesh_include(Req(action="add")))
-    text = cfg.read_text()
-    assert text.count("# Added by HelixScreen") == 1
-    assert text.count("[include helix-plr/*.cfg]") == 1
-    assert read_autosave(text) is not None
-
-
-def test_mesh_include_user_lines_below_the_block_move_above_it(plr):
-    broken = SPLIT_HEAD + AUTOSAVE_TAIL + "[include my_macros.cfg]\n" + MESH_LINES
-    cfg = printer_cfg(plr, save_config(broken, {"probe": {"z_offset": "2.0"}}))
-    reply = run(plr.handle_mesh_include(Req(action="add")))
-    assert reply["repaired"]["moved"] == ["[include my_macros.cfg]"]
-    text = cfg.read_text()
-    assert text.index("[include my_macros.cfg]") < text.index("#*# <")
-    assert read_autosave(text)["probe"] == {"z_offset": "2.0"}
-
-
-def test_mesh_include_merge_in_a_crlf_file_without_a_final_newline(plr):
-    cfg = plr._config_dir() / "printer.cfg"
-    cfg.write_bytes(split_printer_cfg().rstrip("\n").replace("\n", "\r\n").encode())
-    run(plr.handle_mesh_include(Req(action="add")))
-    text = cfg.read_bytes().decode()
-    assert read_autosave(text)["probe"] == {"z_offset": "2.0"}
-    assert run(plr.handle_mesh_include(Req())) == {"present": True}
-
-
-def test_mesh_include_add_is_idempotent(plr):
-    printer_cfg(plr, "[printer]\n")
-    assert run(plr.handle_mesh_include(Req(action="add"))) == {"present": True,
-                                                               "changed": True}
-    before = printer_cfg(plr).read_text()
-    backup = plr._config_dir() / "printer.cfg.helixscreen-bak"
-    backup.write_text("sentinel")
-    assert run(plr.handle_mesh_include(Req(action="add"))) == {"present": True,
-                                                               "changed": False}
-    assert printer_cfg(plr).read_text() == before
-    assert backup.read_text() == "sentinel"
-
-
-def test_mesh_include_add_on_a_hand_added_line_changes_nothing(plr):
-    printer_cfg(plr, "[printer]\n[include helix-plr/*.cfg]\n")
-    assert run(plr.handle_mesh_include(Req(action="add"))) == {"present": True,
-                                                               "changed": False}
-    assert not (plr._config_dir() / "printer.cfg.helixscreen-bak").exists()
-
-
-def test_mesh_include_add_replaces_a_lone_marker(plr):
-    printer_cfg(plr, "[printer]\n"
-                     "# Added by HelixScreen: lets a power-loss resume reload the print's bed mesh\n")
-    run(plr.handle_mesh_include(Req(action="add")))
-    text = printer_cfg(plr).read_text()
-    assert text.count("# Added by HelixScreen") == 1
-
-
-def test_mesh_include_remove_strips_only_our_lines(plr):
-    cfg = printer_cfg(plr, "[printer]\n"
-                           "  # Added by HelixScreen: lets a power-loss resume reload the print's bed mesh\n"
-                           "[include helix-plr/*.cfg]  \n"
-                           "[include helix-plr/mesh.cfg]\n"
-                           "[include my_macros/*.cfg]\n")
-    reply = run(plr.handle_mesh_include(Req(action="remove")))
-    assert reply == {"present": False, "changed": True}
-    assert cfg.read_text() == ("[printer]\n"
-                               "[include helix-plr/mesh.cfg]\n"
-                               "[include my_macros/*.cfg]\n")
-    backup = cfg.parent / "printer.cfg.helixscreen-bak"
-    assert "helix-plr/*.cfg" in backup.read_text()
-
-
-def test_mesh_include_remove_is_idempotent(plr):
-    printer_cfg(plr, "[printer]\n")
-    assert run(plr.handle_mesh_include(Req(action="remove"))) == {"present": False,
-                                                                  "changed": False}
-    assert not (plr._config_dir() / "printer.cfg.helixscreen-bak").exists()
-
-
-def test_mesh_include_refuses_when_printer_cfg_cannot_be_read(plr):
-    with pytest.raises(Exception, match="plr_config_read"):
-        run(plr.handle_mesh_include(Req()))
-
-
-def test_mesh_include_refuses_when_the_write_fails(plr, monkeypatch):
-    printer_cfg(plr, "[printer]\n")
-
+def _write_fails(plr, helix, monkeypatch, cfg):
     def disk_full(*args, **kwargs):
         raise OSError("disk full")
 
     monkeypatch.setattr(helix_plr, "write_mesh_include_change", disk_full)
-    with pytest.raises(Exception, match="plr_config_write"):
-        run(plr.handle_mesh_include(Req(action="add")))
-    assert printer_cfg(plr).read_text() == "[printer]\n"
 
 
-def test_mesh_include_refuses_an_unknown_action(plr):
-    printer_cfg(plr, "[printer]\n")
-    with pytest.raises(Exception, match="plr_bad_action"):
-        run(plr.handle_mesh_include(Req(action="toggle")))
+def _edited_during_the_query(plr, helix, monkeypatch, cfg):
+    async def query(objects):
+        cfg.write_bytes(cfg.read_bytes() + b"[extra]\n")
+        return {"print_stats": {"state": "standby"}}
+
+    helix.klippy_apis.query_objects.side_effect = query
+
+
+def _firmware_owns_it(plr, helix, monkeypatch, cfg):
+    helix.firmware_managed = True
+    assert run(plr.handle_mesh_include(Req())) == {"present": False}
+
+
+def _nothing(plr, helix, monkeypatch, cfg):
+    pass
+
+
+NOT_UTF8 = b"\xff\xfe[printer]\n"
+# (printer.cfg or None for no file, what goes wrong, action, error)
+REFUSALS = {
+    "printing": (_split, _state("printing"), "add", "plr_busy"),
+    "paused": (_split, _state("paused"), "add", "plr_busy"),
+    "state_unknown": (_split, _query_fails, "add", "plr_klippy_error"),
+    "changed_during_the_edit": (_split, _edited_during_the_query, "add", "plr_config_moved"),
+    "unreadable_block": (unreadable_block_cfg, _nothing, "add", "plr_autosave_unreadable"),
+    "write_fails": ("[printer]\n", _write_fails, "add", "plr_config_write"),
+    "unknown_action": ("[printer]\n", _nothing, "toggle", "plr_bad_action"),
+    "no_printer_cfg": (None, _nothing, None, "plr_config_read"),
+    "not_utf8_status": (NOT_UTF8, _nothing, None, "plr_config_read"),
+    "not_utf8_add": (NOT_UTF8, _nothing, "add", "plr_config_read"),
+    "firmware_add": ("[printer]\n" + AUTOSAVE_TAIL, _firmware_owns_it, "add",
+                     "plr_firmware_managed"),
+    "firmware_remove": ("[printer]\n" + AUTOSAVE_TAIL, _firmware_owns_it, "remove",
+                        "plr_firmware_managed"),
+}
+
+
+@pytest.mark.parametrize("row", REFUSALS)
+def test_mesh_include_refusals_leave_printer_cfg_alone(plr, helix, monkeypatch, row):
+    before, goes_wrong, action, error = REFUSALS[row]
+    cfg = plr._config_dir() / "printer.cfg"
+    if callable(before):
+        before = before()
+    if isinstance(before, str):
+        before = before.encode()
+    if before is not None:
+        cfg.write_bytes(before)
+    goes_wrong(plr, helix, monkeypatch, cfg)
+    with pytest.raises(Exception, match=error):
+        run(plr.handle_mesh_include(Req(action=action) if action else Req()))
+    if row == "changed_during_the_edit":
+        before += b"[extra]\n"                 # the other writer's edit survives
+    assert (cfg.read_bytes() if cfg.exists() else None) == before
+    if row != "changed_during_the_edit":
+        assert not (cfg.parent / "printer.cfg.helixscreen-bak").exists()
 
 
 def test_a_failed_rename_leaves_printer_cfg_unchanged(plr):
@@ -3825,103 +3402,26 @@ def test_a_failed_rename_leaves_printer_cfg_unchanged(plr):
     assert (cfg.parent / "printer.cfg.helixscreen-bak").read_text() == "[printer]\n"
 
 
-def test_uninstall_mesh_include_strips_the_lines_and_the_directory(plr, tmp_path):
+@pytest.mark.parametrize("before, ours_dir, after, problem", [
+    (("[printer]\n" + OURS).encode(), True, b"[printer]\n", False),
+    (b"[printer]\n", False, b"[printer]\n", False),
+    (NOT_UTF8, False, NOT_UTF8, True),
+], ids=["ours_present", "nothing_there", "not_utf8"])
+def test_uninstall_mesh_include(plr, before, ours_dir, after, problem):
     config = plr._config_dir()
-    (config / "printer.cfg").write_text(
-        "[printer]\n# Added by HelixScreen: lets a power-loss resume reload the print's bed mesh\n"
-        "[include helix-plr/*.cfg]\n")
-    (config / "helix-plr").mkdir()
-    (config / "helix-plr" / "mesh.cfg").write_text("[bed_mesh helix_plr]\n")
+    (config / "printer.cfg").write_bytes(before)
+    if ours_dir:
+        (config / "helix-plr").mkdir()
+        (config / "helix-plr" / "mesh.cfg").write_text("[bed_mesh helix_plr]\n")
 
-    assert helix_plr.uninstall_mesh_include(config) is None
+    result = helix_plr.uninstall_mesh_include(config)
 
-    assert (config / "printer.cfg").read_text() == "[printer]\n"
-    assert (config / "printer.cfg.helixscreen-bak").read_text().count("helix-plr") == 1
+    assert ("printer.cfg" in result) if problem else (result is None)
+    assert (config / "printer.cfg").read_bytes() == after
+    backup = config / "printer.cfg.helixscreen-bak"
+    assert (backup.read_bytes() if backup.exists() else None) == (
+        None if before == after else before)
     assert not (config / "helix-plr").exists()
-
-
-def test_uninstall_mesh_include_with_nothing_there_touches_nothing(plr):
-    config = plr._config_dir()
-    (config / "printer.cfg").write_text("[printer]\n")
-
-    assert helix_plr.uninstall_mesh_include(config) is None
-
-    assert (config / "printer.cfg").read_text() == "[printer]\n"
-    assert not (config / "printer.cfg.helixscreen-bak").exists()
-
-
-def test_mesh_include_refuses_a_config_that_is_not_utf8(plr):
-    (plr._config_dir() / "printer.cfg").write_bytes(b"\xff\xfe[printer]\n")
-    with pytest.raises(Exception, match="plr_config_read"):
-        run(plr.handle_mesh_include(Req()))
-    with pytest.raises(Exception, match="plr_config_read"):
-        run(plr.handle_mesh_include(Req(action="add")))
-
-
-def test_uninstall_mesh_include_reports_a_config_that_is_not_utf8(plr):
-    config = plr._config_dir()
-    (config / "printer.cfg").write_bytes(b"\xff\xfe[printer]\n")
-    problem = helix_plr.uninstall_mesh_include(config)
-    assert problem is not None
-    assert "printer.cfg" in problem
-
-
-def test_mesh_include_below_the_save_config_block_reads_as_not_present():
-    save = ("\n#*# <---------------------- SAVE_CONFIG ---------------------->\n"
-            "#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n#*#\n")
-    text = "[printer]\n" + save + helix_plr.MESH_INCLUDE_LINE + "\n"
-    assert not helix_plr.mesh_include_present(text)
-
-def test_mesh_include_block_edit_asks_for_a_restart_and_sends_none(plr, helix):
-    printer_cfg(plr, split_printer_cfg())
-    reply = run(plr.handle_mesh_include(Req(action="add")))
-    helix.klippy_apis.run_gcode.assert_not_awaited()
-    assert reply["restart_required"] is True
-    assert "restarted before any SAVE_CONFIG" in reply["message"]
-
-
-def test_mesh_include_plain_add_asks_for_no_restart(plr, helix):
-    printer_cfg(plr, "[printer]\n" + AUTOSAVE_TAIL)
-    reply = run(plr.handle_mesh_include(Req(action="add")))
-    assert reply == {"present": True, "changed": True}
-
-
-def unreadable_block_cfg():
-    return ("[printer]\n" + AUTOSAVE_TAIL + "\n" + AUTOSAVE_TAIL.replace(
-        "#*# [", "#*# stray line\n#*# [", 1))
-
-
-def test_mesh_include_unreadable_block_is_refused_untouched(plr, helix):
-    text = unreadable_block_cfg()
-    cfg = printer_cfg(plr, text)
-    with pytest.raises(Exception, match="plr_autosave_unreadable"):
-        run(plr.handle_mesh_include(Req(action="add")))
-    assert cfg.read_text() == text
-    assert not (cfg.parent / "printer.cfg.helixscreen-bak").exists()
-
-
-def test_mesh_include_refuses_when_printer_cfg_changes_during_the_edit(plr, helix):
-    cfg = printer_cfg(plr, split_printer_cfg())
-    edited = cfg.read_text() + "[extra]\n"
-
-    async def query(objects):
-        cfg.write_text(edited)
-        return {"print_stats": {"state": "standby"}}
-    helix.klippy_apis.query_objects.side_effect = query
-    with pytest.raises(Exception, match="plr_config_moved"):
-        run(plr.handle_mesh_include(Req(action="add")))
-    assert cfg.read_text() == edited
-
-
-def test_mesh_include_is_refused_when_the_firmware_owns_printer_cfg(plr, helix):
-    text = "[printer]\n" + AUTOSAVE_TAIL
-    cfg = printer_cfg(plr, text)
-    helix.firmware_managed = True
-    assert run(plr.handle_mesh_include(Req())) == {"present": False}
-    for action in ("add", "remove"):
-        with pytest.raises(Exception, match="plr_firmware_managed"):
-            run(plr.handle_mesh_include(Req(action=action)))
-    assert cfg.read_text() == text
 
 
 def test_firmware_managed_comes_from_the_helix_print_section(tmp_path):

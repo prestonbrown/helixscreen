@@ -182,56 +182,36 @@ def test_a_file_name_the_app_quotes_is_stored_whole(name, written):
     assert job_rows(companion) == {"lane2": {"extruder": "extruder", "k": 0.045}}
 
 
+def test_the_table_through_one_job():
+    printer, companion = make(job="", state="standby")
+    stats = printer.objects["print_stats"].status
+    load_row(printer, file="first.gcode", lane="lane1", pa=0.03)
+    load_row(printer, lane="lane2", pa=0.05)            # another file's row replaces the table
+    assert job_rows(companion) == {}                    # no job names a file yet
+    companion._tick(0)                                  # loaded before the start: it stays
+    stats["filename"] = "first.gcode"
+    assert job_rows(companion) == {}
+    stats["filename"] = JOB
+    assert job_rows(companion) == {"lane2": {"extruder": "extruder", "k": 0.05}}
+    stats["state"] = "printing"
+    companion._tick(0)
+    assert list(job_rows(companion)) == ["lane2"]
+    stats["state"] = "complete"
+    companion._tick(0)
+    # The next job under the same file name must not inherit the rows.
+    stats["state"] = "printing"
+    assert job_rows(companion) == {}
+    load_row(printer)
+    printer.gcode.run("HELIX_PA_TABLE", CLEAR=1)
+    assert job_rows(companion) == {}
+
+
 def test_rows_for_another_file_are_ignored():
     printer, companion = make()
     load_row(printer, file="other.gcode")
     assert job_rows(companion) == {}
     printer.gcode.run("CHANGE_TOOL", LANE="lane2")
     assert printer.gcode.scripts == []
-
-
-def test_rows_count_once_the_job_names_their_file():
-    printer, companion = make(job="")
-    load_row(printer)
-    assert job_rows(companion) == {}
-    printer.objects["print_stats"].status["filename"] = JOB
-    assert job_rows(companion) == {"lane2": {"extruder": "extruder", "k": 0.045}}
-
-
-def test_a_row_for_another_file_replaces_the_table():
-    printer, companion = make(state="standby")
-    load_row(printer, file="first.gcode", lane="lane1", pa=0.03)
-    load_row(printer, file=JOB, lane="lane2", pa=0.05)
-    printer.objects["print_stats"].status["filename"] = "first.gcode"
-    assert job_rows(companion) == {}
-    printer.objects["print_stats"].status["filename"] = JOB
-    assert list(job_rows(companion)) == ["lane2"]
-
-
-def test_the_table_clears_when_the_job_ends():
-    printer, companion = make()
-    load_row(printer)
-    companion._tick(0)
-    assert list(job_rows(companion)) == ["lane2"]
-    printer.objects["print_stats"].status["state"] = "complete"
-    companion._tick(0)
-    # The next job under the same file name must not inherit the rows.
-    printer.objects["print_stats"].status["state"] = "printing"
-    assert job_rows(companion) == {}
-
-
-def test_a_table_loaded_before_the_job_starts_survives_until_it_ends():
-    printer, companion = make(state="standby")
-    load_row(printer)
-    companion._tick(0)
-    assert list(job_rows(companion)) == ["lane2"]
-
-
-def test_clear_empties_the_table():
-    printer, companion = make()
-    load_row(printer)
-    printer.gcode.run("HELIX_PA_TABLE", CLEAR=1)
-    assert job_rows(companion) == {}
 
 
 def test_an_out_of_range_k_is_refused_and_stores_nothing():
@@ -252,66 +232,56 @@ def test_the_wrapper_calls_the_original_then_sends_the_loaded_lanes_row():
     assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.04500"]
 
 
-def test_the_wrapper_returns_the_originals_result():
+@pytest.mark.parametrize("row_lane, loaded", [
+    ("lane3", "lane2"),             # the loaded lane has no row
+    ("lane2", None),                # no lane loaded
+])
+def test_a_change_with_nothing_to_send_still_returns_the_originals_result(row_lane, loaded):
     printer, _ = make()
-    assert printer.gcode.ready_gcode_handlers["CHANGE_TOOL"](FakeGcmd(LANE="lane2")) == "done"
-
-
-def test_a_lane_with_no_row_sends_nothing():
-    printer, _ = make()
-    load_row(printer, lane="lane3")
-    printer.gcode.run("CHANGE_TOOL", LANE="lane2")
+    load_row(printer, lane=row_lane)
+    gcmd = FakeGcmd()
+    gcmd.get = lambda key, default=None: loaded         # the lane the change leaves in
+    assert printer.gcode.ready_gcode_handlers["CHANGE_TOOL"](gcmd) == "done"
     assert printer.gcode.scripts == []
 
 
-def test_no_loaded_lane_sends_nothing():
-    printer, _ = make()
-    load_row(printer, lane="lane2")
-    printer.objects["AFC"].status["current_load"] = None
-    printer.gcode.ready_gcode_handlers["CHANGE_TOOL"](FakeGcmd(LANE=None))
-    assert printer.gcode.scripts == []
+def companion_on(objects, **commands):
+    """A companion, ready, on a printing printer with `objects` and the
+    lane-change `commands`."""
+    printer = FakePrinter({"print_stats": FakeStatusObject({"state": "printing",
+                                                            "filename": JOB}),
+                           **{k: FakeStatusObject(v) for k, v in objects.items()}})
+    for name, fn in commands.items():
+        printer.gcode.register_command(name, fn)
+    companion = lane_pa.HelixLanePa(FakeConfig(printer))
+    printer.handlers["klippy:ready"]()
+    return printer, companion
 
 
 def test_the_originals_exception_propagates_and_no_pressure_advance_is_sent():
-    printer = FakePrinter({"AFC": FakeStatusObject({"current_load": "lane1"}),
-                           "print_stats": FakeStatusObject({"state": "printing",
-                                                           "filename": JOB})})
-
     def failing(gcmd):
         raise GcodeError("lane jammed")
 
-    printer.gcode.register_command("CHANGE_TOOL", failing)
-    lane_pa.HelixLanePa(FakeConfig(printer))
-    printer.handlers["klippy:ready"]()
+    printer, _ = companion_on({"AFC": {"current_load": "lane1"}}, CHANGE_TOOL=failing)
     load_row(printer, lane="lane1")
     with pytest.raises(GcodeError, match="jammed"):
         printer.gcode.run("CHANGE_TOOL", LANE="lane1")
     assert printer.gcode.scripts == []
 
 
-def test_a_failure_applying_never_fails_the_change():
-    printer, _ = make()
-    load_row(printer, lane="lane2")
-
-    def broken(script):
-        raise RuntimeError("queue gone")
-
-    printer.gcode.run_script_from_command = broken
-    gcmd = printer.gcode.run("CHANGE_TOOL", LANE="lane2")
-    assert "could not apply" in gcmd.info[-1]
-
-
-def test_a_failure_applying_at_print_start_never_fails_print_start():
-    # HELIX_LANE_PA_APPLY runs inside PRINT_START: an error there would abort the print.
+# HELIX_LANE_PA_APPLY runs inside PRINT_START: an error there would abort the print.
+@pytest.mark.parametrize("command", ["CHANGE_TOOL", "HELIX_LANE_PA_APPLY"])
+def test_a_failure_applying_never_fails_the_command(command):
     printer, _ = make()
     load_row(printer, lane="lane1", extruder="no_such_extruder")
+    load_row(printer, lane="lane2")
 
     def refused(script):
         raise GcodeError("unknown extruder")
 
     printer.gcode.run_script_from_command = refused
-    gcmd = printer.gcode.run("HELIX_LANE_PA_APPLY")
-    assert "could not apply" in gcmd.info[-1]
+    params = {"LANE": "lane2"} if command == "CHANGE_TOOL" else {}
+    assert "could not apply" in printer.gcode.run(command, **params).info[-1]
 
 
 def test_every_registered_t_command_is_wrapped_once():
@@ -404,27 +374,17 @@ def test_each_backend_names_its_loaded_lane(name, status, expected):
 
 
 def test_happy_hare_applies_the_gate_after_mmu_change_tool():
-    printer = FakePrinter({"mmu": FakeStatusObject({"gate": 0}),
-                           "print_stats": FakeStatusObject({"state": "printing",
-                                                           "filename": JOB})})
-
     def change(gcmd):
         printer.objects["mmu"].status["gate"] = gcmd.get_int("TOOL")
 
-    printer.gcode.register_command("MMU_CHANGE_TOOL", change)
-    lane_pa.HelixLanePa(FakeConfig(printer))
-    printer.handlers["klippy:ready"]()
+    printer, _ = companion_on({"mmu": {"gate": 0}}, MMU_CHANGE_TOOL=change)
     load_row(printer, lane="3", extruder="extruder", pa=0.06)
     printer.gcode.run("MMU_CHANGE_TOOL", TOOL=3)
     assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.06000"]
 
 
 def test_cfs_commands_registered_at_box_ready_are_wrapped():
-    printer = FakePrinter({"box": FakeStatusObject({"loaded_slot": 1}),
-                           "print_stats": FakeStatusObject({"state": "printing",
-                                                           "filename": JOB})})
-    lane_pa.HelixLanePa(FakeConfig(printer))
-    printer.handlers["klippy:ready"]()
+    printer, _ = companion_on({"box": {"loaded_slot": 1}})
     printer.gcode.register_command("T1", lambda gcmd: None)
     printer.handlers["box:ready"]()
     load_row(printer, lane="1", pa=0.07)
@@ -432,31 +392,20 @@ def test_cfs_commands_registered_at_box_ready_are_wrapped():
     assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.07000"]
 
 
-def test_a_stock_creality_box_is_no_lane_backend():
-    # Creality's own box module has no `loaded_slot`: nothing can say which
-    # lane is in, so the companion stays unavailable and the material entry
-    # applies at print start.
-    printer = FakePrinter({"box": FakeStatusObject({"T1": {}, "filament": 1}),
-                           "print_stats": FakeStatusObject({"state": "printing",
-                                                           "filename": JOB})})
-    companion = lane_pa.HelixLanePa(FakeConfig(printer))
-    printer.handlers["klippy:ready"]()
+# Creality's own box module never has `loaded_slot`: nothing can say which lane
+# is in, so the material entry applies at print start instead.
+@pytest.mark.parametrize("box, slot_once_ready, available", [
+    ({"T1": {}, "filament": 1}, None, False),
+    ({}, 2, True),
+], ids=["stock_creality", "names_its_slot_once_ready"])
+def test_a_box_is_a_lane_backend_once_it_names_its_slot(box, slot_once_ready, available):
+    printer, companion = companion_on({"box": box})
     assert companion.available is False
-    assert companion.get_status(0)["available"] is False
+    if slot_once_ready is not None:
+        printer.objects["box"].status["loaded_slot"] = slot_once_ready
     printer.handlers["box:ready"]()
-    assert companion.available is False
-
-
-def test_a_box_that_names_its_slot_once_ready_becomes_available():
-    printer = FakePrinter({"box": FakeStatusObject({}),
-                           "print_stats": FakeStatusObject({"state": "printing",
-                                                           "filename": JOB})})
-    companion = lane_pa.HelixLanePa(FakeConfig(printer))
-    printer.handlers["klippy:ready"]()
-    assert companion.available is False
-    printer.objects["box"].status["loaded_slot"] = 2
-    printer.handlers["box:ready"]()
-    assert companion.available is True
+    assert companion.available is available
+    assert companion.get_status(0)["available"] is available
 
 
 def test_the_loaded_row_is_the_loaded_lanes_or_nothing():
@@ -528,32 +477,27 @@ def test_a_new_k_for_the_applied_lane_applies():
                                      "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.05000"]
 
 
-def test_a_lane_loaded_by_hand_while_paused_applies_its_row():
-    printer, companion = make(state="paused")
+@pytest.mark.parametrize("state, how, sent", [
+    # AFC's infinite spool loads the backup lane with a Python call, not CHANGE_TOOL.
+    ("printing", "no_command", 1),
+    ("paused", "no_command", 1),
+    ("standby", "no_command", 0),
+    ("printing", "command", 1),
+])
+def test_a_newly_loaded_lanes_row_goes_out_once(state, how, sent):
+    printer, companion = make(state=state)
+    load_row(printer, lane="lane1", pa=0.04)
     load_row(printer, lane="lane2", pa=0.06)
-    tick(printer, companion)
-    printer.objects["AFC"].status["current_load"] = "lane2"
-    tick(printer, companion)
-    assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.06000"]
-
-
-def test_a_change_the_wrapper_applied_is_not_applied_again():
-    printer, companion = make()
-    load_row(printer, lane="lane2", pa=0.06)
-    tick(printer, companion)
-    printer.gcode.run("CHANGE_TOOL", LANE="lane2")
-    assert len(printer.gcode.scripts) == 1
-    tick(printer, companion)
-    assert len(printer.gcode.scripts) == 1
-
-
-def test_no_job_watch_apply_without_a_running_job():
-    printer, companion = make(state="standby")
-    load_row(printer, lane="lane2", pa=0.06)
-    tick(printer, companion)
-    printer.objects["AFC"].status["current_load"] = "lane2"
     tick(printer, companion)
     assert printer.gcode.scripts == []
+    if how == "command":
+        printer.gcode.run("CHANGE_TOOL", LANE="lane2")
+    else:
+        printer.objects["AFC"].status["current_load"] = "lane2"
+    tick(printer, companion)
+    tick(printer, companion)
+    assert printer.gcode.scripts == \
+        ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.06000"] * sent
 
 
 # --- HELIX_LANE_PA_APPLY and availability -----------------------------------
@@ -566,10 +510,7 @@ def test_apply_sends_the_loaded_lanes_row_now():
 
 
 def test_an_unavailable_companion_refuses_its_commands():
-    printer = FakePrinter({"print_stats": FakeStatusObject({"state": "printing",
-                                                           "filename": JOB})})
-    companion = lane_pa.HelixLanePa(FakeConfig(printer))
-    printer.handlers["klippy:ready"]()
+    printer, companion = companion_on({})
     assert companion.available is False
     for name, params in (("HELIX_PA_TABLE", dict(FILE=JOB, LANE="a", EXTRUDER="e", PA=0.1)),
                          ("HELIX_LANE_PA_APPLY", {})):

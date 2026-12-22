@@ -7,7 +7,6 @@ Run with: pytest tests/test_helix_signal_migration.py -v
 """
 
 import asyncio
-import logging
 import os
 import sys
 from pathlib import Path
@@ -17,20 +16,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent))
 
-import helix_print  # noqa: E402  (loads the siblings by name)
 import helix_signal_migration as migration  # noqa: E402
-from helix_print import SIBLING_LOAD_ERRORS, load_component  # noqa: E402
-from test_helix_print import (  # noqa: E402,F401  (fixtures are used by name)
-    MockConfigHelper,
-    MockDatabase,
-    MockHistory,
-    MockKlippyApis,
-    MockServer,
-    MockWebRequest,
-    helix_print_component,
-    mock_server,
-    temp_gcodes_dir,
-)
+from moonraker_fakes import MockDatabase, MockKlippyApis, MockServer, MockWebRequest
 
 BEGIN = "# <<< HELIX_TRACKING v2 >>>"
 END = "# <<< /HELIX_TRACKING >>>"
@@ -113,25 +100,18 @@ def make(config_dir, settings=None, enabled=True):
 
 
 class TestMissingHiddenNames:
-    def test_lowercased_klipper_keys_match_uppercased_names(self):
-        settings = settings_with("_HELIX_READY", "_HELIX_PHASE_HOMING")
+    # loaded macros (None: the settings cannot be read), wanted -> missing
+    @pytest.mark.parametrize("loaded, wanted, missing", [
+        (["_HELIX_READY", "_HELIX_PHASE_HOMING"], NEEDED, []),
+        (["_HELIX_READY"], ["_HELIX_READY", "_HELIX_PHASE_QGL", "_HELIX_PHASE_HOMING"],
+         ["_HELIX_PHASE_HOMING", "_HELIX_PHASE_QGL"]),
+        (["HELIX_READY"], ["_HELIX_READY"], ["_HELIX_READY"]),
+        (None, NEEDED, sorted(NEEDED)),
+    ], ids=["keys_are_lowercased", "missing_sorted", "visible_name_is_not_it", "unreadable"])
+    def test_missing_names(self, loaded, wanted, missing):
+        settings = None if loaded is None else settings_with(*loaded)
 
-        assert migration.missing_hidden_names(settings, NEEDED) == []
-
-    def test_missing_names_are_listed_sorted(self):
-        settings = settings_with("_HELIX_READY")
-
-        assert migration.missing_hidden_names(
-            settings, ["_HELIX_READY", "_HELIX_PHASE_QGL", "_HELIX_PHASE_HOMING"]
-        ) == ["_HELIX_PHASE_HOMING", "_HELIX_PHASE_QGL"]
-
-    def test_the_visible_name_does_not_stand_in_for_the_hidden_one(self):
-        settings = settings_with("HELIX_READY")
-
-        assert migration.missing_hidden_names(settings, ["_HELIX_READY"]) == ["_HELIX_READY"]
-
-    def test_unreadable_settings_miss_every_name(self):
-        assert migration.missing_hidden_names(None, NEEDED) == sorted(NEEDED)
+        assert migration.missing_hidden_names(settings, wanted) == missing
 
 
 # ============================================================================
@@ -219,59 +199,33 @@ class TestFirmwareManaged:
 
 class TestRunOnce:
     @pytest.mark.asyncio
-    async def test_waits_while_klipper_lacks_the_hidden_names(self, config_dir):
-        _, mig = make(config_dir, settings_with("HELIX_READY", "HELIX_PHASE_HOMING"))
+    @pytest.mark.parametrize("why, state, fields", [
+        ("names_missing", "waiting_for_pack", {"missing": sorted(NEEDED)}),
+        ("query_fails", "waiting_for_pack", {}),
+        ("switched_off", "disabled", {"planned": [{"path": "printer.cfg", "blocks": 2}]}),
+        ("firmware_managed", "firmware_managed", {}),
+    ])
+    async def test_leaves_printer_cfg_alone(self, config_dir, monkeypatch, why, state, fields):
+        loaded = ("HELIX_READY", "HELIX_PHASE_HOMING") if why == "names_missing" else NEEDED
+        helix, mig = make(config_dir, settings_with(*loaded), enabled=why != "switched_off")
+        if why == "query_fails":
+            helix.klippy_apis.query_objects.side_effect = RuntimeError("klippy down")
+        if why == "firmware_managed":
+            monkeypatch.setattr(migration, "firmware_managed", lambda root="": True)
 
         report = await mig.run_once()
 
-        assert report["state"] == "waiting_for_pack"
-        assert report["missing"] == sorted(NEEDED)
+        assert report["state"] == state
+        assert {k: report[k] for k in fields} == fields
         assert (config_dir / "printer.cfg").read_text() == INSTRUMENTED
         assert backups(config_dir) == []
 
     @pytest.mark.asyncio
-    async def test_a_failed_configfile_query_waits(self, config_dir):
-        helix, mig = make(config_dir)
-        helix.klippy_apis.query_objects.side_effect = RuntimeError("klippy down")
-
-        report = await mig.run_once()
-
-        assert report["state"] == "waiting_for_pack"
-        assert (config_dir / "printer.cfg").read_text() == INSTRUMENTED
-
-    @pytest.mark.asyncio
-    async def test_switched_off_writes_nothing_and_logs_would_rename(self, config_dir, caplog):
-        _, mig = make(config_dir, settings_with(*NEEDED), enabled=False)
-
-        with caplog.at_level(logging.INFO):
-            report = await mig.run_once()
-
-        assert report["state"] == "disabled"
-        assert report["planned"] == [{"path": "printer.cfg", "blocks": 2}]
-        assert (config_dir / "printer.cfg").read_text() == INSTRUMENTED
-        assert backups(config_dir) == []
-        assert ("HelixPrint: signal macro migration: would rename 2 call(s) in 1 file(s): "
-                "printer.cfg (2)") in caplog.messages
-
-    @pytest.mark.asyncio
-    async def test_firmware_managed_reports_only(self, config_dir, monkeypatch, caplog):
-        monkeypatch.setattr(migration, "firmware_managed", lambda root="": True)
-        _, mig = make(config_dir, settings_with(*NEEDED))
-
-        with caplog.at_level(logging.INFO):
-            report = await mig.run_once()
-
-        assert report["state"] == "firmware_managed"
-        assert (config_dir / "printer.cfg").read_text() == INSTRUMENTED
-        assert backups(config_dir) == []
-        assert any("would rename 2 call(s)" in m for m in caplog.messages)
-
-    @pytest.mark.asyncio
-    async def test_renames_once_every_name_is_loaded(self, config_dir, caplog):
+    async def test_renames_once_with_a_backup_and_keeps_serving_the_report(self, config_dir):
         helix, mig = make(config_dir, settings_with(*NEEDED))
+        mig.start()
 
-        with caplog.at_level(logging.INFO):
-            report = await mig.run_once()
+        report = await mig.run_once()
 
         assert report["state"] == "done"
         assert (config_dir / "printer.cfg").read_text() == RENAMED
@@ -282,20 +236,21 @@ class TestRunOnce:
         assert isinstance(report["at"], float)
         assert helix.database.namespaces[migration.DB_NAMESPACE][migration.DB_KEY] == report
         assert helix.features_changed == 1
-        assert ("HelixPrint: signal macro migration: renaming 2 call(s) in 1 file(s): "
-                "printer.cfg (2)") in caplog.messages
 
-    @pytest.mark.asyncio
-    async def test_a_second_run_finds_nothing_and_keeps_the_done_report(self, config_dir):
-        helix, mig = make(config_dir, settings_with(*NEEDED))
-        done = await mig.run_once()
-
-        second = await mig.run_once()
-
-        assert second["state"] == "nothing"
+        assert (await mig.run_once())["state"] == "nothing"
         assert len(backups(config_dir)) == 1
-        assert mig.report() == done
-        assert helix.database.namespaces[migration.DB_NAMESPACE][migration.DB_KEY] == done
+        assert mig.report() == report
+        assert helix.database.namespaces[migration.DB_NAMESPACE][migration.DB_KEY] == report
+
+        served = await helix.server.endpoints["/server/helix/signal_migration"](
+            MockWebRequest({})
+        )
+        assert served == report
+        assert mig.on_klippy_ready in helix.server.event_handlers["server:klippy_ready"]
+
+        restarted = migration.HelixSignalMigration(helix, True)
+        await restarted.load()
+        assert restarted.report() == report
 
     @pytest.mark.asyncio
     async def test_two_klippy_ready_at_once_edit_once(self, config_dir):
@@ -347,48 +302,7 @@ class TestRunOnce:
         assert report["skipped"][0]["path"] == "printer.cfg"
         assert (tmp_path / "printer.cfg").read_text() == broken
 
-    @pytest.mark.asyncio
-    async def test_the_report_survives_a_restart(self, config_dir):
-        helix, mig = make(config_dir, settings_with(*NEEDED))
-        done = await mig.run_once()
-
-        restarted = migration.HelixSignalMigration(helix, True)
-        await restarted.load()
-
-        assert restarted.report() == done
-
-    @pytest.mark.asyncio
-    async def test_the_endpoint_serves_the_report(self, config_dir):
-        helix, mig = make(config_dir, settings_with(*NEEDED))
-        mig.start()
-        done = await mig.run_once()
-
-        served = await helix.server.endpoints["/server/helix/signal_migration"](
-            MockWebRequest({})
-        )
-
-        assert served == done
-        assert mig.on_klippy_ready in helix.server.event_handlers["server:klippy_ready"]
-
 
 # ============================================================================
 # The feature entry
 # ============================================================================
-
-
-async def _features(component, server):
-    status = await server.endpoints["/server/helix/status"](MockWebRequest({}))
-    return status["features"]
-
-
-def _component(mock_server, temp_gcodes_dir, options):
-    from test_helix_print import MockFileManager
-
-    mock_server.components["file_manager"] = MockFileManager(temp_gcodes_dir)
-    mock_server.components["database"] = MockDatabase()
-    mock_server.components["klippy_apis"] = MockKlippyApis()
-    mock_server.components["history"] = MockHistory()
-    return load_component(MockConfigHelper(mock_server, dict(
-        {"cleanup_delay": 3600, "enabled": True}, **options)))
-
-

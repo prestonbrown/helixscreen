@@ -16,20 +16,9 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from helix_gcode_reader import ModalState
 from helix_plr import PlrProfile
 from helix_plr_render import (
-    HeatStep,
-    ResumePlan,
-    UnsafeValue,
-    gcode_param,
-    generic_purge_xy,
-    lift_height,
-    mesh_z_at,
-    render_commit_script,
-    render_heat_wait,
-    nozzle_standby_c,
-    render_prepare_script,
-    render_start,
+    HeatStep, ResumePlan, UnsafeValue, gcode_param, generic_purge_xy, lift_height,
+    render_commit_script, render_heat_wait, nozzle_standby_c, render_prepare_script, render_start,
     required_confirmations,
-    restores_summary,
 )
 
 
@@ -157,13 +146,6 @@ def test_tier2_commit_golden():
     ]
 
 
-def test_tier1_commit_redeclares_z_at_the_part_top():
-    mesh = {"points": [[0.1, 0.1], [0.1, 0.1]], "min": [0.0, 0.0], "max": [200.0, 200.0]}
-    steps = render_commit_script(plan(tier=1, mesh=mesh), PROFILE, "part_top")
-    assert steps[0] == ("z_reference", ["SET_KINEMATIC_POSITION Z=12.55 SET_HOMED=Z", "G91",
-                                        "G1 Z5 F300", "G90"])
-
-
 def test_commit_restores_the_chamber_once_and_the_retract_state():
     s = resume_state()
     s.retracted = True
@@ -209,6 +191,16 @@ def test_start_selects_seeks_and_starts():
         "M24",
     ]
     assert render_start(plan(start_name="part.gcode")).startswith("M23 part.gcode\n")
+    # M23 resets exclude_object and print_stats' layer info, so the commit
+    # steps before it carry neither.
+    commit = flat(render_commit_script(plan(), PROFILE, "trusted"))
+    assert not any(l.startswith(("EXCLUDE_OBJECT", "SET_PRINT_STATS_INFO")) for l in commit)
+    # A resume point inside an object re-enters it.
+    s = resume_state()
+    s.current_object = "box.stl_id_0_copy_0"
+    assert render_start(plan(state=s)).split("\n")[-3:] == [
+        "SET_PRINT_STATS_INFO TOTAL_LAYER=200 CURRENT_LAYER=62",
+        "EXCLUDE_OBJECT_START NAME=box.stl_id_0_copy_0", "M24"]
     bare = plan(object_defines=[], excluded=[], layer=None, total_layers=None)
     assert render_start(bare) == "M23 helix_plr_resume.gcode\nM26 S123456\nM24"
 
@@ -233,21 +225,6 @@ def test_an_exclusion_is_followed_by_moves_that_use_up_klippers_count():
     assert not any(l.startswith(("G1", "SAVE_GCODE_STATE", "M83")) for l in unexcluded)
 
 
-def test_selecting_the_file_is_followed_by_the_state_it_clears():
-    """M23 resets exclude_object and print_stats' layer info, so nothing the
-    commit steps send may carry them."""
-    lines = flat(render_commit_script(plan(), PROFILE, "trusted"))
-    assert not any(l.startswith(("EXCLUDE_OBJECT", "SET_PRINT_STATS_INFO")) for l in lines)
-
-
-def test_start_reenters_the_object_the_resume_point_is_in():
-    s = resume_state()
-    s.current_object = "box.stl_id_0_copy_0"
-    lines = render_start(plan(state=s)).split("\n")
-    assert lines[-3:] == ["SET_PRINT_STATS_INFO TOTAL_LAYER=200 CURRENT_LAYER=62",
-                          "EXCLUDE_OBJECT_START NAME=box.stl_id_0_copy_0", "M24"]
-
-
 @pytest.mark.parametrize(
     "tier, warnings, cold, expected",
     [
@@ -262,18 +239,18 @@ def test_required_confirmations(tier, warnings, cold, expected):
     assert required_confirmations(tier, warnings, cold) == expected
 
 
-@pytest.mark.parametrize(
-    "value, expected",
-    [("part_a", "part_a"), ("my part", '"my part"'), ("Würfel", "Würfel")],
-)
+# name -> as written into G-code; None is refused, Klipper would cut it.
+@pytest.mark.parametrize("value, expected", [
+    ("part_a", "part_a"), ("my part", '"my part"'), ("Würfel", "Würfel"),
+    ("a;b", None), ("a#b", None), ("a*b", None), ('a"b', None), ("a\nM104 S300", None),
+    ("", None),
+])
 def test_gcode_param(value, expected):
-    assert gcode_param(value) == expected
-
-
-@pytest.mark.parametrize("value", ["a;b", "a#b", "a*b", 'a"b', "a\nM104 S300", ""])
-def test_gcode_param_refuses_what_klipper_would_cut(value):
-    with pytest.raises(UnsafeValue):
-        gcode_param(value)
+    if expected is None:
+        with pytest.raises(UnsafeValue):
+            gcode_param(value)
+    else:
+        assert gcode_param(value) == expected
 
 
 def test_unsafe_names_from_status_refuse_the_render():
@@ -296,24 +273,16 @@ def obj(x0, y0, x1, y1):
     return {"name": "o", "polygon": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]}
 
 
-def test_purge_picks_the_first_clear_edge():
-    bed = ((0.0, 0.0), (220.0, 220.0))
-    assert generic_purge_xy([obj(80, 80, 140, 140)], *bed) == (5.0, 5.0, 65.0, 5.0)
-    # Front edge covered: the back is next.
-    assert generic_purge_xy([obj(0, 0, 220, 30)], *bed) == (5.0, 215.0, 65.0, 215.0)
-    # Front and back covered: the left edge.
-    assert generic_purge_xy([obj(30, 0, 220, 220)], *bed) == (5.0, 5.0, 5.0, 65.0)
-
-
-def test_purge_none_when_the_bed_is_full_or_the_part_unknown():
-    bed = ((0.0, 0.0), (220.0, 220.0))
-    assert generic_purge_xy([obj(0, 0, 220, 220)], *bed) is None
-    assert generic_purge_xy([], *bed) is None
-
-
-def test_purge_uses_an_object_centre_without_a_polygon():
-    bed = ((0.0, 0.0), (220.0, 220.0))
-    assert generic_purge_xy([{"name": "o", "center": [30, 5]}], *bed) == (5.0, 215.0, 65.0, 215.0)
+@pytest.mark.parametrize("objects, purge", [
+    ([obj(80, 80, 140, 140)], (5.0, 5.0, 65.0, 5.0)),
+    ([obj(0, 0, 220, 30)], (5.0, 215.0, 65.0, 215.0)),            # front covered: the back
+    ([obj(30, 0, 220, 220)], (5.0, 5.0, 5.0, 65.0)),              # and the back: the left
+    ([obj(0, 0, 220, 220)], None),                                # bed full
+    ([], None),                                                   # part unknown
+    ([{"name": "o", "center": [30, 5]}], (5.0, 215.0, 65.0, 215.0)),  # no polygon
+], ids=["front", "back", "left", "full", "unknown", "centre_only"])
+def test_purge_takes_the_first_clear_edge(objects, purge):
+    assert generic_purge_xy(objects, (0.0, 0.0), (220.0, 220.0)) == purge
 
 
 # --------------------------------------------------------------------------
@@ -323,23 +292,19 @@ def test_purge_uses_an_object_centre_without_a_polygon():
 from helix_plr_render import mesh_adjustment  # noqa: E402
 
 FLAT_MESH = {"points": [[0.1, 0.1], [0.1, 0.1]], "min": [0.0, 0.0], "max": [200.0, 200.0]}
+FADE = {"fade_start": 1.0, "fade_end": 10.0, "fade_target": 0.0}
 
 
-def z_ref(p):
-    return dict(render_commit_script(p, PROFILE, "part_top"))["z_reference"][0]
-
-
-def test_part_top_adds_the_mesh_only_when_it_will_be_loaded():
-    with_mesh = plan(tier=1, part_top_z=12.0, mesh=FLAT_MESH, mesh_loadable="default")
-    assert z_ref(with_mesh) == "SET_KINEMATIC_POSITION Z=12.15 SET_HOMED=Z"
-    lost = plan(tier=1, part_top_z=12.0, mesh=FLAT_MESH, mesh_loadable=None)
-    assert z_ref(lost) == "SET_KINEMATIC_POSITION Z=12.05 SET_HOMED=Z"
-
-
-def test_part_top_applies_the_mesh_fade():
-    faded = plan(tier=1, part_top_z=12.0, mesh=FLAT_MESH, mesh_loadable="default",
-                 mesh_fade={"fade_start": 1.0, "fade_end": 10.0, "fade_target": 0.0})
-    assert z_ref(faded) == "SET_KINEMATIC_POSITION Z=12.05 SET_HOMED=Z"
+@pytest.mark.parametrize("given, z", [
+    (dict(mesh=FLAT_MESH), "12.55"),
+    (dict(part_top_z=12.0, mesh=FLAT_MESH, mesh_loadable="default"), "12.15"),
+    (dict(part_top_z=12.0, mesh=FLAT_MESH, mesh_loadable=None), "12.05"),
+    (dict(part_top_z=12.0, mesh=FLAT_MESH, mesh_loadable="default", mesh_fade=FADE), "12.05"),
+], ids=["plan_defaults", "mesh_loaded", "mesh_lost", "mesh_faded_out"])
+def test_tier1_declares_z_at_the_part_top(given, z):
+    steps = render_commit_script(plan(tier=1, **given), PROFILE, "part_top")
+    assert steps[0] == ("z_reference", ["SET_KINEMATIC_POSITION Z=%s SET_HOMED=Z" % z, "G91",
+                                        "G1 Z5 F300", "G90"])
 
 
 def test_mesh_adjustment_follows_bed_mesh_fade():

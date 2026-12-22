@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent))
 
 import helix_config
+import klipper_autosave
 from helix_config import (
     ConfigEditRefused,
     atomic_write,
@@ -31,14 +32,7 @@ from helix_config import (
     read_config,
     write_plan,
 )
-from helix_print import HELIX_SCREEN_NAMESPACE, PLUGIN_FEATURES_KEY
-from test_helix_print import (  # noqa: F401  (fixtures are used by name)
-    MockFileManager,
-    MockWebRequest,
-    helix_print_component,
-    mock_server,
-    temp_gcodes_dir,
-)
+from moonraker_fakes import ConfigFileManager, MockWebRequest
 
 # Shared with tests/unit/test_klipper_config_editor.cpp
 TREE = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "klipper_config_tree"
@@ -116,19 +110,9 @@ def klipper_effective(root: Path, strip_duplicates: bool = True):
             line[4:] for line in data[pos + len(AUTOSAVE_HEADER):].strip().split("\n")
         ) + "\n"
     regular_config = _klipper_config(regular, filename)
-    # PrinterConfig._strip_duplicates: the regular config wins
-    lines, section = autosave.split("\n"), None
-    for i, line in enumerate(lines):
-        pruned = line.split("#")[0].split(";")[0].rstrip()
-        if not pruned or pruned[0].isspace():
-            continue
-        if pruned[0] == "[":
-            section = pruned[1:-1].strip()
-            continue
-        field = pruned.split("=")[0].split(":")[0].strip().lower()
-        if strip_duplicates and regular_config.has_option(section, field):
-            lines[i] = "#" + line
-    config = _klipper_config(regular + "\n".join(lines), filename)
+    if strip_duplicates:                    # PrinterConfig: the regular config wins
+        autosave = klipper_autosave.strip_duplicates(autosave, regular_config)
+    config = _klipper_config(regular + autosave, filename)
     return {s: dict(config.items(s)) for s in config.sections()}
 
 
@@ -440,34 +424,30 @@ class TestSaveConfigShadow:
         ]
         assert "-#*# control = pid" in plan.diff()
 
-    def test_a_last_block_section_left_empty_takes_the_separator_before_it(self, tmp_path):
-        (tmp_path / "printer.cfg").write_text(
-            "[input_shaper]\nshaper_type_x: ei\nshaper_freq_x: 40\n" + ISSUE_2157_ROOT)
+    @pytest.mark.parametrize("emptied", ["last", "first"])
+    def test_a_block_section_left_empty_takes_one_separator_with_it(self, tmp_path, emptied):
+        regular = "[input_shaper]\nshaper_type_x: ei\nshaper_freq_x: 40\n"
+        block = ISSUE_2157_ROOT
+        if emptied == "first":
+            others = block.split("#*#\n", 1)[1].split("#*# [input_shaper]")[0]
+            block = ("\n" + "\n".join(helix_config.AUTOSAVE_HEADER_LINES) + "\n"
+                     + "#*# [input_shaper]\n#*# shaper_type_x = mzv\n#*# shaper_freq_x = 48.2\n#*#\n"
+                     + others)
+        (tmp_path / "printer.cfg").write_text(regular + block)
         (tmp_path / "machine.cfg").write_text(ISSUE_2157_INCLUDE)
         plan = plan_edits(tmp_path, [
             _set("input_shaper", "shaper_type_x", "zv", "ei"),
             _set("input_shaper", "shaper_freq_x", "41", "40"),
         ])
         body = _autosave_body(plan.changed["printer.cfg"])
-        assert body[-3:] == ["#*# pid_ki = 2.451", "#*# pid_kd = 79.647", ""]
+        if emptied == "last":
+            assert body[-3:] == ["#*# pid_ki = 2.451", "#*# pid_kd = 79.647", ""]
+        else:
+            assert body[:2] == ["#*# [extruder]", "#*# pid_version = 1"]
+        assert not any("input_shaper" in line or "shaper_" in line for line in body)
         write_plan(tmp_path, plan, 1700000000.0)
         assert klipper_effective(tmp_path, False)["input_shaper"] == {
             "shaper_type_x": "zv", "shaper_freq_x": "41"}
-
-    def test_a_first_block_section_left_empty_takes_the_separator_after_it(self, tmp_path):
-        block = ISSUE_2157_ROOT.split("#*#\n", 1)[1].split("#*# [input_shaper]")[0]
-        (tmp_path / "printer.cfg").write_text(
-            "[input_shaper]\nshaper_type_x: ei\nshaper_freq_x: 40\n\n"
-            + "\n".join(helix_config.AUTOSAVE_HEADER_LINES) + "\n"
-            + "#*# [input_shaper]\n#*# shaper_type_x = mzv\n#*# shaper_freq_x = 48.2\n#*#\n"
-            + block)
-        plan = plan_edits(tmp_path, [
-            _set("input_shaper", "shaper_type_x", "zv", "ei"),
-            _set("input_shaper", "shaper_freq_x", "41", "40"),
-        ])
-        body = _autosave_body(plan.changed["printer.cfg"])
-        assert body[:2] == ["#*# [extruder]", "#*# pid_version = 1"]
-        assert not any("input_shaper" in line or "shaper_" in line for line in body)
 
     def test_remove_also_drops_the_blocks_copy(self, shadowed_tree):
         plan = plan_edits(shadowed_tree, [{"section": "extruder", "option": "control",
@@ -565,17 +545,6 @@ class TestWrite:
 # ============================================================================
 # Endpoints and the feature
 # ============================================================================
-
-class ConfigFileManager(MockFileManager):
-    def __init__(self, gcodes_path, config_path):
-        super().__init__(gcodes_path)
-        self._config_path = config_path
-
-    def get_directory(self, name):
-        if name == "config":
-            return self._config_path
-        return super().get_directory(name)
-
 
 @pytest.fixture
 def component(helix_print_component, mock_server, tree_copy, temp_gcodes_dir):  # noqa: F811
@@ -687,8 +656,9 @@ class TestKlipperOracle:
 
 
 class TestRepairAutosave:
-    def test_a_split_block_merges_with_the_later_values(self):
-        text = split_file()
+    @pytest.mark.parametrize("final_newline", [True, False])
+    def test_a_split_block_merges_with_the_later_values(self, final_newline):
+        text = split_file() if final_newline else split_file().rstrip("\n")
         assert text.count(HEADER) == 2 and read_autosave(text) is None
         repair = helix_config.repair_autosave(text)
         assert repair.changed and repair.blocks == 2
@@ -700,6 +670,8 @@ class TestRepairAutosave:
         }
         assert repair.moved == [INCLUDE.strip()]
         assert repair.overridden == ["stepper_z: position_endstop"]
+        again = helix_config.repair_autosave(repair.text)
+        assert not again.changed and again.text == repair.text
 
     def test_the_merge_is_what_save_config_writes_from_both_blocks(self):
         # Had Klipper read the first block, the second SAVE_CONFIG would have
@@ -749,21 +721,11 @@ class TestRepairAutosave:
         repair = helix_config.repair_autosave(text)
         assert not repair.changed and repair.text == text
 
-    def test_repair_is_idempotent(self):
-        once = helix_config.repair_autosave(split_file()).text
-        again = helix_config.repair_autosave(once)
-        assert not again.changed and again.text == once
-
     def test_crlf_files_stay_crlf(self):
         text = split_file().replace("\n", "\r\n")
         repair = helix_config.repair_autosave(text)
         assert repair.text == (HEAD + INCLUDE + MERGED_BLOCK).replace("\n", "\r\n")
         assert read_autosave(repair.text) is not None
-
-    def test_a_file_without_a_final_newline(self):
-        text = split_file().rstrip("\n")
-        repair = helix_config.repair_autosave(text)
-        assert repair.text == HEAD + INCLUDE + MERGED_BLOCK
 
     def test_a_block_configparser_cannot_read_is_left_alone(self):
         text = HEAD + OLD_BLOCK + "\n" + HEADER + "#*# no section here\n"

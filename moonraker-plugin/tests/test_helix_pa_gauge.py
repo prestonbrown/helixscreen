@@ -113,30 +113,48 @@ def _ready(objects, values=None):
 
 # --- ready callback ---------------------------------------------------------
 
-def test_stock_k2_is_available_with_the_prtouch_source():
-    mcu = FakeMcu()
-    companion = _ready({
-        "prtouch_v3": _prtouch(SimpleNamespace(oid=4, mcu=mcu)),
-        "motion_report": _motion_report(),
-        "configfile": _configfile({"box": K2_BOX}),
-    })
-    status = companion.get_status(0.)
-    assert status["available"], status["reason"]
-    assert status["source"] == "prtouch"
-    assert status["profile"] == "creality_cfs"
+def _stock_prtouch(mcu):
+    return _prtouch(SimpleNamespace(oid=4, mcu=mcu))
+
+
+CELL = SimpleNamespace(add_client=lambda cb: None)
+PURGE = {"purge_x": "5", "purge_y": "5"}
+STOCK_LOOKUPS = {"start_prtouch_pres", "read_prtouch_pres", "stop_prtouch_pres"}
+
+
+# (mcu -> objects, config section) -> force source, profile, and the handles
+# looked up on the MCU.
+@pytest.mark.parametrize("objects, values, source, profile, lookups", [
     # Our own handles on Creality's channel, not the stock wrapper's.
-    assert {name for name, _, oid in mcu.lookups} == {
-        "start_prtouch_pres", "read_prtouch_pres", "stop_prtouch_pres"}
+    (lambda mcu: {"prtouch_v3": _stock_prtouch(mcu), "motion_report": _motion_report(),
+                  "configfile": _configfile({"box": K2_BOX})},
+     None, "prtouch", "creality_cfs", STOCK_LOOKUPS),
+    # Creality names its motion report's map `trapqs`.
+    (lambda mcu: {"prtouch_v3": _stock_prtouch(mcu), "motion_report": _motion_report("trapqs"),
+                  "configfile": _configfile({"box": K2_BOX})},
+     None, "prtouch", "creality_cfs", STOCK_LOOKUPS),
+    # Kalico's K2 config (CS1237 on the nozzle MCU) registers the cell inside
+    # [load_cell_probe], reachable only through get_load_cell().
+    (lambda mcu: {"load_cell_probe": SimpleNamespace(get_load_cell=lambda: CELL),
+                  "motion_report": _motion_report(), "configfile": _configfile({})},
+     PURGE, "load_cell", "generic", set()),
+    (lambda mcu: {"load_cell": CELL, "motion_report": _motion_report(),
+                  "configfile": _configfile({})},
+     dict(PURGE, wiggle="14"), "load_cell", "generic", set()),
+    # A query of our own for ack_prtouch would replace the handler Jacobean's
+    # prtouch registered for that reply, and Z homing would then wait for an
+    # ack it never sees.
+    (lambda mcu: {"prtouch": _jacobean_prtouch(mcu), "motion_report": _motion_report(),
+                  "configfile": _configfile({"box": JACOBEAN_BOX})},
+     None, "prtouch", "jacobean_cfs", set()),
+], ids=["stock_k2", "creality_trapqs", "load_cell_probe", "upstream_load_cell", "jacobean_k2"])
+def test_a_printer_with_a_force_sensor_is_available(objects, values, source, profile, lookups):
+    mcu = FakeMcu()
+    status = _ready(objects(mcu), values).get_status(0.)
+    assert status["available"], status["reason"]
+    assert (status["source"], status["profile"]) == (source, profile)
+    assert {name for name, _, _ in mcu.lookups} == lookups
     assert all(oid == 4 for _, _, oid in mcu.lookups)
-
-
-def test_creality_motion_report_names_its_map_trapqs():
-    companion = _ready({
-        "prtouch_v3": _prtouch(SimpleNamespace(oid=4, mcu=FakeMcu())),
-        "motion_report": _motion_report("trapqs"),
-        "configfile": _configfile({"box": K2_BOX}),
-    })
-    assert companion.get_status(0.)["available"]
 
 
 BOX_CONFIG = _configfile({"box": K2_BOX})
@@ -177,32 +195,6 @@ def test_a_failing_handle_lookup_is_a_reason_not_a_crash():
     assert "start_prtouch_pres" in status["reason"]
 
 
-def test_a_load_cell_inside_a_load_cell_probe_is_a_source():
-    # Kalico's K2 config (CS1237 on the nozzle MCU) registers the cell inside
-    # [load_cell_probe], reachable only through get_load_cell().
-    cell = SimpleNamespace(add_client=lambda cb: None)
-    companion = _ready({
-        "load_cell_probe": SimpleNamespace(get_load_cell=lambda: cell),
-        "motion_report": _motion_report(),
-        "configfile": _configfile({}),
-    }, {"purge_x": "5", "purge_y": "5"})
-    status = companion.get_status(0.)
-    assert status["available"], status["reason"]
-    assert status["source"] == "load_cell"
-
-
-def test_upstream_load_cell_is_a_source():
-    companion = _ready({
-        "load_cell": SimpleNamespace(add_client=lambda cb: None),
-        "motion_report": _motion_report(),
-        "configfile": _configfile({}),
-    }, {"purge_x": "5", "purge_y": "5", "wiggle": "14"})
-    status = companion.get_status(0.)
-    assert status["available"], status["reason"]
-    assert status["source"] == "load_cell"
-    assert status["profile"] == "generic"
-
-
 # --- routine profiles -------------------------------------------------------
 
 def test_creality_profile_reads_the_box_section():
@@ -235,34 +227,6 @@ def _statuses(**objects):
     return lambda name: objects.get(name)
 
 
-def test_creality_preflight_passes_with_motors_ready_and_a_known_lane():
-    profile, _ = gauge.profile_from_settings({"box": K2_BOX}, {})
-    status = _statuses(motor_control={"motor_ready": True}, box=LOADED_BOX)
-    assert gauge.preflight(profile, status) is None
-
-
-def test_creality_preflight_waits_for_motor_init():
-    # The K2 keeps initialising its closed-loop motors after Klipper reports
-    # ready; a homing move in that window breaks the motor bus.
-    profile, _ = gauge.profile_from_settings({"box": K2_BOX}, {})
-    status = _statuses(motor_control={"motor_ready": False}, box=LOADED_BOX)
-    assert "motors" in gauge.preflight(profile, status)
-
-
-def test_creality_preflight_needs_the_cfs_to_know_the_loaded_lane():
-    # With no lane on record BOX_START_PRINT feeds nothing, and the extruder
-    # grinds the filament against the box's take-up within seconds.
-    profile, _ = gauge.profile_from_settings({"box": K2_BOX}, {})
-    unknown = {"state": "connect", "T1": {"filament": "None"}, "T2": {"filament": "None"}}
-    status = _statuses(motor_control={"motor_ready": True}, box=unknown)
-    assert "load" in gauge.preflight(profile, status)
-
-
-def test_generic_profile_has_no_preflight():
-    profile, _ = gauge.profile_from_settings({}, {"purge_x": "5", "purge_y": "5"})
-    assert gauge.preflight(profile, _statuses()) is None
-
-
 # --- Jacobean's K2 firmware (Kalico, community box.py) ---------------------
 
 JACOBEAN_BOX = {
@@ -286,23 +250,6 @@ def _jacobean_prtouch(mcu=None, log=None):
         pres_oid=7, pres_mcu=mcu or FakeMcu(),
         start_pres_cmd=FakeSendCmd(log, "start"), stop_pres_cmd=FakeSendCmd(log, "stop"),
         read_pres_cmd=FakeSendCmd(log, "read"))
-
-
-def test_jacobean_k2_is_available_through_its_prtouch_commands():
-    mcu = FakeMcu()
-    companion = _ready({
-        "prtouch": _jacobean_prtouch(mcu),
-        "motion_report": _motion_report(),
-        "configfile": _configfile({"box": JACOBEAN_BOX}),
-    })
-    status = companion.get_status(0.)
-    assert status["available"], status["reason"]
-    assert status["source"] == "prtouch"
-    assert status["profile"] == "jacobean_cfs"
-    # A query of our own for ack_prtouch would replace the handler prtouch
-    # registered for that reply, and Z homing would then wait for an ack it
-    # never sees.
-    assert mcu.lookups == []
 
 
 def test_jacobean_source_streams_with_the_prtouch_commands():
@@ -349,41 +296,41 @@ def _jacobean_box(loaded_slot, detected, slot_loaded=True):
             "slots": slots}
 
 
-def test_jacobean_feed_starts_tracking_on_the_loaded_slot():
-    profile, _ = gauge.profile_from_settings({"box": JACOBEAN_BOX}, {})
-    status = _statuses(motor_control={"motor_ready": True}, box=_jacobean_box(1, True))
-    assert gauge.feed_start_gcode(profile, status) == ["BOX_LOAD SLOT=1"]
-
-
-def test_stock_feed_start_is_the_profile_command():
-    profile, _ = gauge.profile_from_settings({"box": K2_BOX}, {})
-    assert gauge.feed_start_gcode(profile, _statuses()) == ["BOX_START_PRINT"]
-
-
-def test_jacobean_preflight_passes_with_filament_at_the_head():
-    profile, _ = gauge.profile_from_settings({"box": JACOBEAN_BOX}, {})
-    status = _statuses(motor_control={"motor_ready": True}, box=_jacobean_box(0, True))
-    assert gauge.preflight(profile, status) is None
-
-
-@pytest.mark.parametrize("box", [
-    _jacobean_box(-1, False),
-    _jacobean_box(0, False),
-    _jacobean_box(-1, True),
-    _jacobean_box(0, True, slot_loaded=False),
-])
-def test_jacobean_preflight_needs_a_loaded_slot_at_the_head(box):
-    # BOX_LOAD on a slot that is not at the head feeds it there, a load the
-    # user did not ask the calibration for.
-    profile, _ = gauge.profile_from_settings({"box": JACOBEAN_BOX}, {})
+@pytest.mark.parametrize("settings, box, expected", [
+    (JACOBEAN_BOX, _jacobean_box(1, True), ["BOX_LOAD SLOT=1"]),
+    (K2_BOX, None, ["BOX_START_PRINT"]),
+], ids=["jacobean_loaded_slot", "stock"])
+def test_feed_start_gcode(settings, box, expected):
+    profile, _ = gauge.profile_from_settings({"box": settings}, {})
     status = _statuses(motor_control={"motor_ready": True}, box=box)
-    assert "load" in gauge.preflight(profile, status)
+    assert gauge.feed_start_gcode(profile, status) == expected
 
 
-def test_jacobean_preflight_waits_for_motor_init():
-    profile, _ = gauge.profile_from_settings({"box": JACOBEAN_BOX}, {})
-    status = _statuses(motor_control={"motor_ready": False}, box=_jacobean_box(0, True))
-    assert "motors" in gauge.preflight(profile, status)
+UNKNOWN_LANE = {"state": "connect", "T1": {"filament": "None"}, "T2": {"filament": "None"}}
+
+
+# The K2 keeps initialising its closed-loop motors after Klipper reports ready,
+# and a homing move in that window breaks the motor bus. With no lane on record
+# BOX_START_PRINT feeds nothing and the extruder grinds the filament. BOX_LOAD
+# on a slot that is not at the head feeds it there, a load nobody asked for.
+@pytest.mark.parametrize("settings, motors, box, reason", [
+    ({"box": K2_BOX}, True, LOADED_BOX, None),
+    ({"box": K2_BOX}, False, LOADED_BOX, "motors"),
+    ({"box": K2_BOX}, True, UNKNOWN_LANE, "load"),
+    ({}, None, None, None),
+    ({"box": JACOBEAN_BOX}, True, _jacobean_box(0, True), None),
+    ({"box": JACOBEAN_BOX}, False, _jacobean_box(0, True), "motors"),
+    ({"box": JACOBEAN_BOX}, True, _jacobean_box(-1, False), "load"),
+    ({"box": JACOBEAN_BOX}, True, _jacobean_box(0, False), "load"),
+    ({"box": JACOBEAN_BOX}, True, _jacobean_box(-1, True), "load"),
+    ({"box": JACOBEAN_BOX}, True, _jacobean_box(0, True, slot_loaded=False), "load"),
+])
+def test_preflight(settings, motors, box, reason):
+    profile, _ = gauge.profile_from_settings(settings, {} if settings else PURGE)
+    status = _statuses() if motors is None else \
+        _statuses(motor_control={"motor_ready": motors}, box=box)
+    said = gauge.preflight(profile, status)
+    assert said is None if reason is None else reason in said
 
 
 # --- sweep G-code -----------------------------------------------------------
@@ -512,7 +459,7 @@ class _Gcmd:
         self.said.append(text)
 
 
-def _failing_sweep(monkeypatch, **params):
+def _failing_sweep(monkeypatch, also_dies=(), **params):
     """A companion whose sweep dies after the force log started."""
     monkeypatch.setattr(gauge, "preflight", lambda profile, status_of: None)
     monkeypatch.setattr(gauge, "feed_start_gcode", lambda profile, status_of: [])
@@ -531,6 +478,8 @@ def _failing_sweep(monkeypatch, **params):
         if script == "SWEEP":
             companion.logging = True
             raise RuntimeError("sweep died")
+        if script in also_dies:
+            raise RuntimeError(script + " died")
     companion.gcode = SimpleNamespace(run_script_from_command=run)
     with pytest.raises(RuntimeError, match="sweep died"):
         companion.cmd_HELIX_PA_CALIBRATE(_Gcmd(**params))
@@ -547,24 +496,7 @@ def test_a_sweep_that_raises_ends_the_stream_restores_pa_and_cools_the_heater(mo
 
 
 def test_a_failing_feed_stop_cannot_skip_the_rest(monkeypatch):
-    monkeypatch.setattr(gauge, "preflight", lambda profile, status_of: None)
-    monkeypatch.setattr(gauge, "feed_start_gcode", lambda profile, status_of: [])
-    monkeypatch.setattr(gauge, "warmup_gcode", lambda profile: [])
-    monkeypatch.setattr(gauge, "sweep_gcode", lambda profile, ks: ["SWEEP"])
-    companion = _ready({"toolhead": _Toolhead(), "heaters": object()})
-    companion.available = True
-    companion.profile = {"goto": [], "feed_stop": ["FEED_STOP"], "wipe": [], "park": []}
-    companion.reactor = SimpleNamespace(monotonic=lambda: 0.0, pause=lambda t: None)
-    companion.source = SimpleNamespace(end=lambda: None)
-    scripts = []
-
-    def run(script):
-        scripts.append(script)
-        if script in ("SWEEP", "FEED_STOP"):
-            raise RuntimeError(script + " died")
-    companion.gcode = SimpleNamespace(run_script_from_command=run)
-    with pytest.raises(RuntimeError, match="SWEEP died"):
-        companion.cmd_HELIX_PA_CALIBRATE(_Gcmd())
+    _, scripts = _failing_sweep(monkeypatch, also_dies=("FEED_STOP",))
     assert scripts[-1] == "M104 S0"
 
 
