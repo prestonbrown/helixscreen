@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The rotation distance run against the mock printer: what it sends, and when it stops.
+
+#include "../lvgl_test_fixture.h"
+#include "ams_backend_mock.h"
+#include "ams_state.h"
+#include "app_globals.h"
+#include "core/update_queue.h"
+#include "moonraker_api_mock.h"
+#include "moonraker_client_mock.h"
+#include "panel_widget_manager.h"
+#include "post_op_cooldown_manager.h"
+#include "printer_discovery.h"
+#include "printer_state.h"
+#include "printer_temperature_state.h"
+#include "rotation_distance_runner.h"
+#include "setting_rules.h"
+#include "temperature_controller.h"
+#include "test_helpers/mock_client_subclass.h"
+#include "test_helpers/scoped_shared_resource.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
+
+using namespace helix;
+using namespace helix::ui;
+using rotation_distance::EndReason;
+using rotation_distance::Stage;
+using json = nlohmann::json;
+
+namespace {
+
+/// Holds each command's replies so a test decides when the printer answers.
+class HeldApi : public MoonrakerAPIMock {
+  public:
+    using MoonrakerAPIMock::MoonrakerAPIMock;
+    void execute_gcode(const std::string& gcode, SuccessCallback on_success, ErrorCallback on_error,
+                       uint32_t timeout_ms, bool silent, SuccessCallback on_queued,
+                       bool caller_surfaces_errors, bool bypass_busy_gate) override {
+        (void)on_error;
+        (void)timeout_ms;
+        (void)silent;
+        (void)on_queued;
+        (void)caller_surfaces_errors;
+        (void)bypass_busy_gate;
+        sent.push_back(gcode);
+        if (gcode.find("G1 E") != std::string::npos) {
+            reply = on_success;
+        }
+    }
+    std::vector<std::string> sent;
+    SuccessCallback reply;
+};
+
+class RunnerFixture : public LVGLTestFixture {
+  public:
+    RunnerFixture() : client(MoonrakerClientMock::PrinterType::VORON_24) {
+        state.init_subjects(false);
+        state.temperature_state().init_extruders({"extruder", "extruder1"});
+        state.set_klippy_state_sync(KlippyState::READY);
+        state.set_printer_connection_state(2, "Connected");
+        client.connect("ws://mock/websocket", []() {}, []() {});
+        PrinterDiscovery hw;
+        hw.parse_extruder_drives({{"extruder",
+                                   {{"rotation_distance", 22.68},
+                                    {"gear_ratio", json::array({json::array({50.0, 10.0})})},
+                                    {"max_extrude_only_distance", 101.0}}}});
+        state.set_hardware(hw);
+        api = std::make_unique<HeldApi>(client, state);
+        previous_api_ = get_moonraker_api();
+        set_moonraker_api(api.get());
+        controller = std::make_unique<helix_test::ScopedSharedResource<TemperatureController>>(
+            std::make_shared<TemperatureController>(state, api.get()));
+        AmsState::instance().init_subjects(true);
+        AmsState::instance().clear_backends();
+        PostOpCooldownManager::instance().init();
+        drain();
+        runner = std::make_unique<RotationDistanceRunner>(state);
+    }
+    ~RunnerFixture() override {
+        runner.reset();
+        controller.reset();
+        AmsState::instance().clear_backends();
+        set_moonraker_api(previous_api_);
+        drain();
+        client.disconnect();
+        api.reset();
+    }
+
+    static void drain() {
+        UpdateQueue::instance().drain_until_empty();
+    }
+    void feed(double actual_c, double target_c) {
+        state.update_from_status({{"extruder", {{"temperature", actual_c}, {"target", target_c}}}});
+        drain();
+    }
+    [[nodiscard]] Stage stage() const {
+        return runner->flow()->stage();
+    }
+    void to_extruding() {
+        REQUIRE(runner->start() == RotationDistanceRefusal::Ok);
+        const int target = runner->flow()->params().target_c;
+        feed(25, target);
+        feed(target, target);
+        REQUIRE(stage() == Stage::Mark);
+        runner->set_mark(120.0);
+        api->sent.clear();
+        runner->extrude();
+        REQUIRE(api->sent.size() == 1);
+    }
+
+    helix::testing::ShutdownFirst<helix::testing::MockClientSubclass> client;
+    PrinterState state;
+    std::unique_ptr<HeldApi> api;
+    std::unique_ptr<helix_test::ScopedSharedResource<TemperatureController>> controller;
+    std::unique_ptr<RotationDistanceRunner> runner;
+
+  private:
+    IMoonrakerAPI* previous_api_ = nullptr;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(RunnerFixture, "rotation distance run: refuses what it cannot measure",
+                 "[rotation_distance]") {
+    REQUIRE(runner->can_start() == RotationDistanceRefusal::Ok);
+    SECTION("filament a lane system holds") {
+        AmsState::instance().set_backend(std::make_unique<AmsBackendMock>(4));
+        REQUIRE(AmsState::instance().get_backend()->is_filament_loaded());
+        CHECK(runner->start() == RotationDistanceRefusal::LaneLoaded);
+    }
+    SECTION("an extruder with no rotation_distance") {
+        state.update_from_status({{"toolhead", {{"extruder", "extruder1"}}}});
+        drain();
+        CHECK(runner->start() == RotationDistanceRefusal::NoDrive);
+    }
+    SECTION("a print") {
+        state.update_from_status({{"print_stats", {{"state", "printing"}}}});
+        drain();
+        CHECK(runner->start() == RotationDistanceRefusal::JobHoldsMachine);
+    }
+}
+
+TEST_CASE_METHOD(RunnerFixture, "rotation distance run: another tool stops the extrusion",
+                 "[rotation_distance]") {
+    to_extruding();
+    state.update_from_status({{"toolhead", {{"extruder", "extruder1"}}}});
+    drain();
+    api->sent.clear();
+    REQUIRE(api->reply);
+    api->reply();
+    drain();
+    CHECK(runner->flow()->end_reason() == EndReason::ToolChanged);
+    for (const auto& g : api->sent) {
+        CHECK(g.find("G1 E") == std::string::npos);
+    }
+}
+
+TEST_CASE_METHOD(RunnerFixture, "rotation distance run: SIGTERM waits only for a hot nozzle",
+                 "[rotation_distance][sigterm]") {
+    REQUIRE_FALSE(CleanupHold::any_held_signal_safe());
+    to_extruding();
+    CHECK(CleanupHold::any_held_signal_safe());
+    runner->before_disconnect();
+    drain();
+    CHECK_FALSE(CleanupHold::any_held_signal_safe());
+    CHECK_FALSE(runner->running());
+}
+
+TEST_CASE("rotation distance settings: live alone, a restart with the gears",
+          "[rotation_distance][setting_apply]") {
+    using namespace helix::settings_apply;
+    const auto live = rules::rotation_distance("extruder1", 22.0564);
+    CHECK(route_for(live) == Route::Live);
+    CHECK(live.section == "extruder1");
+    CHECK(live.live_gcode == "SET_EXTRUDER_ROTATION_DISTANCE EXTRUDER=extruder1 DISTANCE=22.056");
+
+    const auto geared = rules::extruder_gearing("extruder", 22.68, "50:17");
+    CHECK(route_for(geared) == Route::Restart);
+    REQUIRE(geared.edits.size() == 2);
+    CHECK(geared.edits[1].value == "50:17");
+    // No gearing comments the line out rather than writing an empty value.
+    CHECK(rules::extruder_gearing("extruder", 4.6, "").edits[1].type ==
+          helix::system::ConfigEdit::Type::REMOVE_KEY);
+}

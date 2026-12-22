@@ -605,6 +605,14 @@ AmsBackend* AmsState::get_backend() const {
     return registry_.get(0);
 }
 
+bool AmsState::lane_seated() const {
+    const AmsBackend* backend = get_backend();
+    if (!backend || backend->is_bypass_active()) {
+        return false;
+    }
+    return backend->get_system_info().current_slot >= 0 && backend->is_filament_loaded();
+}
+
 int AmsState::lane_holding_spool(const LinkedSpool& link, int except) const {
     const AmsBackend* backend = get_backend();
     if (backend == nullptr || !link.any()) {

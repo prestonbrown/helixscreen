@@ -26,6 +26,16 @@ namespace helix::settings_apply::rules {
 [[nodiscard]] SettingChange nonlinear_pressure_advance(const std::string& extruder,
                                                        const pa::NonlinearValues& values);
 
+/// The measured @p rotation_distance of @p extruder. Its command answers only on the
+/// console, so there is no readback.
+[[nodiscard]] SettingChange rotation_distance(const std::string& extruder,
+                                              double rotation_distance);
+
+/// @p extruder's gearing and the rotation distance measured for it, which only a restart
+/// loads. An empty @p gear_ratio ("50:17") comments the key out.
+[[nodiscard]] SettingChange extruder_gearing(const std::string& extruder, double rotation_distance,
+                                             const std::string& gear_ratio);
+
 /// The input shaper for @p edits, one `shaper_type_<axis>` or `shaper_freq_<axis>` edit
 /// per key. The command exists only while the config already has an `[input_shaper]`
 /// section (@p section_configured); a printer without one restarts to load it. Klipper

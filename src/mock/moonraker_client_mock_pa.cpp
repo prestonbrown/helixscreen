@@ -131,6 +131,16 @@ json MoonrakerClientMock::Impl::pressure_advance_status(const PressureAdvance& p
     return status;
 }
 
+void MoonrakerClientMock::Impl::gcode_set_rotation_distance(const std::string& gcode) {
+    const std::string extruder =
+        helix::gcode::gcode_param_value(gcode, "EXTRUDER").value_or("extruder");
+    if (auto v = number_param(gcode, "DISTANCE"); v && *v != 0.0) {
+        live_rotation_distance_.store(*v);
+    }
+    dispatch_gcode_response(fmt::format("// Extruder '{}' rotation distance set to {:.6f}",
+                                        extruder, live_rotation_distance_.load()));
+}
+
 MoonrakerClientMock::Impl::GcodeResult
 MoonrakerClientMock::Impl::gcode_set_pressure_advance(const std::string& gcode) {
     // Klipper defaults EXTRUDER to the active one; the mock prints on "extruder".

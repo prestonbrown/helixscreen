@@ -65,6 +65,8 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
      Tier::OnRequest, 10, false, true, true, false, kPrereqBedClear | kPrereqAccelerometer},
     {StepKind::TipForming, "tip_forming", TR_NOOP("Tip forming"), Tier::OnRequest, 10,
      true, false, true, true, kPrereqNone},
+    {StepKind::RotationDistance, "rotation_distance", TR_NOOP("Rotation distance"),
+     Tier::OnRequest, 10, true, false, false, true, kPrereqNone},
 }};
 // clang-format on
 
@@ -120,6 +122,8 @@ bool applies(const StepRow& row, const CatalogInputs& in) {
         return in.supports_ripple_check;
     case StepKind::TipForming:
         return in.has_tip_forming_tuning;
+    case StepKind::RotationDistance:
+        return in.has_extruder_drive;
     }
     return false;
 }

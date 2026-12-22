@@ -622,6 +622,7 @@ src/printer/save_config_live.cpp
 # settings_apply: the one way a screen changes a Klipper setting (save, live command or RESTART).
 src/printer/setting_apply.cpp
 src/printer/setting_rules.cpp
+src/calibration/rotation_distance.cpp
 src/ui/screen_secrets.cpp
 src/ui/effects/scroll_blit.cpp
 src/ui/settings/setting_group.cpp

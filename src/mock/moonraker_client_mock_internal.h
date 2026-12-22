@@ -39,6 +39,12 @@ constexpr double kMockProbeMargin = 15.0;
 // the mock's SCREWS_TILT_CALCULATE output agrees with the config it reports.
 constexpr const char* kMockScrewThread = "CW-M3";
 
+// The mock extruder's drive, a Voron Clockwork 2's.
+inline const nlohmann::json kMockExtruderDrive = {
+    {"rotation_distance", 22.6789511},
+    {"gear_ratio", nlohmann::json::array({nlohmann::json::array({50.0, 10.0})})},
+    {"max_extrude_only_distance", 101.0}};
+
 // The K2 chamber thermostat's configured resting target (its configfile
 // target_temp, captured live in docs/devel/CHAMBER_HEATER.md's verification
 // log). The fan reports this target whenever no M141 set is live, and the

@@ -351,6 +351,8 @@ constexpr GuardedFile kGuardedFiles[] = {
     {"ui_xml/ams_lane_pull_out_modal.xml", 1},
     // Run the pass heats, loads, forms a tip and unloads; Start and Run it again lead to it.
     {"ui_xml/tip_forming_overlay.xml", 1},
+    // Start, and the primary that extrudes the measured length.
+    {"ui_xml/rotation_distance_overlay.xml", 2},
     {"ui_xml/batch_filament_modal.xml", 1},
     {"ui_xml/bed_drying_modal.xml", 1},
     // Start on the intro, and the primary that answers a hand-on prompt or resumes.
