@@ -19,7 +19,9 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/breadcrumb_capture.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/failing_discovery_client.h"
 #include "../test_helpers/home_panel_test_access.h"
+#include "../test_helpers/moonraker_client_test_access.h"
 #include "../test_helpers/page_default_record.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/scoped_config_write_counter.h"
@@ -34,6 +36,9 @@
 #include "grid_edit_mode.h"
 #include "grid_layout.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "led/led_auto_state.h"
+#include "led/led_controller.h"
+#include "moonraker_api.h"
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
@@ -41,12 +46,15 @@
 #include "printer_temperature_state.h"
 #include "runtime_config.h"
 #include "scope_exit.h"
+#include "session_wiring.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
+#include "standard_macros.h"
 #include "theme_manager.h"
 #include "tool_state.h"
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <fcntl.h>
 #include <map>
 #include <memory>
@@ -1480,4 +1488,53 @@ TEST_CASE_METHOD(ToolChangerBootFixture,
     finish_discovery();
     CHECK_FALSE(config("home").has_pending_anchors());
     CHECK(saved_cells().count("tool_switcher") == 1);
+}
+
+TEST_CASE_METHOD(ToolChangerBootFixture,
+                 "live default: a Moonraker that stalls at boot, then answers, needs no reconnect",
+                 "[live_default][discovery_retry]") {
+    // The whole path: the real discovery, its wiring and the tool changer's own backend.
+    ScopedRuntimeConfig runtime;
+    get_runtime_config()->use_real_ams = true;
+    HardwareChangeTracker changes;
+    helix::testing::ShutdownFirst<helix::test::FailingDiscoveryClient> client(
+        MoonrakerClientMock::PrinterType::VORON_24);
+    MoonrakerAPI api(client, get_printer_state());
+    ScopeExit teardown([&] {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        PanelWidgetManager::clear_gate_observers("home");
+        AmsState::instance().clear_backends();
+        led::LedAutoState::instance().deinit();
+        led::LedController::instance().deinit();
+        StandardMacros::instance().reset();
+    });
+    wire_discovery(api, client, {changes, nullptr, nullptr, nullptr});
+    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
+    client.replies["printer.objects.list"] = {
+        {"objects",
+         {"extruder", "extruder1", "extruder2", "extruder3", "heater_bed", "fan", "toolhead",
+          "print_stats", "webhooks", "filament_detect", "led cavity_led"}}};
+
+    const nlohmann::json saved = tool_changer_default();
+    save_home(saved);
+    boot_until_ready();
+    client.time_out("printer.objects.list");
+    client.discover(nullptr);
+    run_rebuild();
+    settle_saves();
+    REQUIRE(client.requests["printer.objects.list"] == 1);
+    CHECK(saved_node("home") == saved);
+
+    // Moonraker answers again, on the same connection.
+    client.failing.clear();
+    MoonrakerClientTestAccess::health_tick_at(client, std::chrono::steady_clock::now() +
+                                                          std::chrono::seconds(6));
+    run_rebuild();
+    settle_saves();
+    REQUIRE(client.requests["printer.objects.list"] == 2);
+    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "printer_hardware_discovered")) == 1);
+    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_is_tool_changer")) == 1);
+    CHECK(config("home").is_unedited_default());
+    CHECK(saved_cells().at("tool_switcher") == std::array<int, 4>{6, 2, 4, 2});
+    check_tile("tool_switcher", 6, 2, 4, 2);
 }

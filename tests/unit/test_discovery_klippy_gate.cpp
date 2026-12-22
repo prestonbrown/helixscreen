@@ -298,14 +298,6 @@ class HeldStepClient : public ClaimQueryClient {
             held_success.push_back(std::move(cb));
             return 1;
         }
-        if (method == "server.info") {
-            // The mock's component list has no timelapse, so its settings query never goes out.
-            cb = [inner = std::move(cb)](const json& response) {
-                json with_timelapse = response;
-                with_timelapse["result"]["components"].push_back("timelapse");
-                inner(with_timelapse);
-            };
-        }
         return MoonrakerClientMock::send_jsonrpc(method, params, std::move(cb));
     }
 
@@ -320,6 +312,14 @@ class HeldStepClient : public ClaimQueryClient {
             held_success.push_back(std::move(success_cb));
             held_error.push_back(std::move(error_cb));
             return 1;
+        }
+        if (method == "server.info") {
+            // The mock's component list has no timelapse, so its settings query never goes out.
+            success_cb = [inner = std::move(success_cb)](const json& response) {
+                json with_timelapse = response;
+                with_timelapse["result"]["components"].push_back("timelapse");
+                inner(with_timelapse);
+            };
         }
         return ClaimQueryClient::send_jsonrpc(method, params, std::move(success_cb),
                                               std::move(error_cb), timeout_ms, silent, intent);
@@ -380,10 +380,12 @@ TEST_CASE("A discovery step acts on its reply only while its pass is current",
          json{{"result", {{"status", json::object()}}}}},
         {"claim failure", "printer.objects.query", 0, false, true, true, json()},
         {"server.info reply", "server.info", 1, false, false, false, server_reply},
+        {"server.info failure", "server.info", 1, false, false, true, json()},
         {"spoolman reply", "server.spoolman.status", 0, false, false, false,
          json{{"result", {{"spoolman_connected", false}}}}},
         {"spoolman failure", "server.spoolman.status", 0, false, false, true, json()},
         {"printer.info reply", "printer.info", 0, false, false, false, printer_reply},
+        {"printer.info failure", "printer.info", 0, false, false, true, json()},
         {"mcu reply", "printer.objects.query", 0, true, false, false,
          json{{"result", {{"status", json::object()}}}}},
         {"mcu failure", "printer.objects.query", 0, true, false, true, json()},

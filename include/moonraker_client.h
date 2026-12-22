@@ -979,7 +979,8 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
     /// because Moonraker announces a successful start (notify_klippy_ready) but never
     /// a failed one: without the poll a startup error reads as SHUTDOWN forever. The
     /// health timer drives it; it ends on a ready/shutdown/error answer, on
-    /// notify_klippy_ready, on a socket close, or after kKlippyStatePollMaxMs.
+    /// notify_klippy_ready, on a socket close, or after kKlippyStatePollMaxMs, which only
+    /// slows a poll that a deferred discovery waits on.
     /// Shared with the poll's response callbacks so they never capture `this`.
     struct KlippyStatePoll {
         std::atomic<SteadyTicks> started_at{0}; ///< 0 = not polling
@@ -987,20 +988,26 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
         std::atomic<bool> in_flight{false};
         /// Started by a discovery that deferred, rather than by Klippy going away.
         std::atomic<bool> for_discovery{false};
-        /// That discovery can run now: the next health tick reruns it.
+        /// That discovery can run now: the next health tick past rerun_not_before
+        /// reruns it.
         std::atomic<bool> rediscover{false};
+        std::atomic<SteadyTicks> asked_at{0};         ///< When printer.info was last sent
+        std::atomic<bool> overdue{false};             ///< Past kKlippyStatePollMaxMs
+        std::atomic<int> reruns{0};                   ///< Reruns since the last stop
+        std::atomic<SteadyTicks> rerun_not_before{0}; ///< 0 = the first rerun waits for nothing
     };
     std::shared_ptr<KlippyStatePoll> klippy_state_poll_ = std::make_shared<KlippyStatePoll>();
     static constexpr int kKlippyStatePollMaxMs = 120000;
+    static constexpr int kKlippyStateSlowPollMs = 60000;
 
     void start_klippy_state_poll();
     void stop_klippy_state_poll(const char* why);
     /// Rerun a discovery that deferred on Klippy's state, once the poll has seen
     /// it settle. notify_klippy_ready cannot be relied on for this: Moonraker can
     /// send it while server.info still answers "startup", and never sends another.
-    /// Health-tick paced, so a server that keeps answering "startup" is asked
-    /// once per tick.
-    void rediscover_after_settle();
+    /// The first rerun is immediate; while the server keeps answering "startup"
+    /// each one after it waits longer (MoonrakerDiscoverySequence::retry_delay()).
+    void rediscover_after_settle(std::chrono::steady_clock::time_point now);
 
     // Object-destruction guard, and the only liveness guard this client has. Reset
     // ONLY in the destructor. The install-once WS trampolines capture a weak_ptr to

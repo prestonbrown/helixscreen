@@ -199,7 +199,7 @@ enum class MoonrakerEventType {
     KLIPPY_DISCONNECTED,  // Klipper firmware disconnected
     KLIPPY_SHUTDOWN,      // Klipper firmware entered shutdown state (M112, thermal, error)
     KLIPPY_READY,         // Klipper firmware ready
-    DISCOVERY_FAILED,     // Printer discovery failed (non-retryable)
+    DISCOVERY_FAILED,     // Printer discovery failed; shown once, then retried
     DISCOVERY_DEFERRED,   // Discovery waiting on Klippy (retries on state change)
     REQUEST_TIMEOUT,      // JSON-RPC request timed out
     LOGIN_REFUSED         // Moonraker refused this client's login (once per credential)
@@ -245,7 +245,10 @@ arrives on success; a startup error (a `printer.cfg` mistake, an MCU that will n
 `key298`) produces no notification at all, and without help the app would read `SHUTDOWN` forever.
 So after `notify_klippy_disconnected` the client polls `printer.info` from its health tick until
 Klippy answers `ready`, `shutdown` or `error`, `notify_klippy_ready` arrives, the socket closes, or
-two minutes pass (`include/moonraker_client.h#KlippyStatePoll`). `startup` and Moonraker's own
+two minutes pass (`include/moonraker_client.h#KlippyStatePoll`). A discovery that the Klippy gate
+deferred starts the same poll and is rerun when it settles; that poll drops to once a minute after
+two minutes instead of ending, and the waits between reruns grow while `server.info` keeps saying
+`startup`. `startup` and Moonraker's own
 `disconnected` keep it polling. The answer goes through the same webhooks mapping as a status frame
 (`PrinterState::apply_klippy_status()`), so `KlippyState::ERROR` and Klipper's message reach the
 recovery dialog like any other state change, and an answer from before the socket last closed is
@@ -260,6 +263,16 @@ again with its own callbacks (`src/api/moonraker_discovery_sequence.cpp#restart_
 prestonbrown/helixscreen#2273). Each restart doubles the wait before the next, and a pass still
 stuck after three fails as `DISCOVERY_FAILED`; a pass started from outside (connect,
 `notify_klippy_*`, the wizard) begins the count again.
+
+**A failed pass is retried.** Moonraker can answer a request discovery needs (`server.info`,
+`printer.objects.list`, `printer.info`) with an error, or leave it or the subscribe unanswered, while
+the socket stays up. No reconnect or `notify_klippy_ready` has to follow, so the health tick runs
+the pass again (`src/api/moonraker_discovery_sequence.cpp#retry_if_due`,
+prestonbrown/helixscreen#2384): 5 seconds after the first failure, doubling to a minute, for as long
+as the socket is up. Only the first failure is shown. A close, a new connection, a completed pass or
+a pass started from outside cancels the retry. A caller that passed its own `on_error` (the wizard)
+is told and not retried. The ESP32 client has its own chain: a timed-out request there reconnects,
+and an error answer waits for `notify_klippy_ready` or a reconnect.
 
 `PrinterRecoveryService` (`include/printer_recovery_service.h`) uses the same
 `printer.info` answer to verify a restart instead of trusting that Moonraker accepted it:
