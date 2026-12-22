@@ -277,6 +277,11 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     void set_before_enable_others_for_test(std::function<void()> hook) {
         before_enable_others_for_test_ = std::move(hook);
     }
+    /// Runs in connect_network() between the new entry's last SET_NETWORK and
+    /// its SELECT. Test seam for work that lands while a join is being built.
+    void set_before_select_for_test(std::function<void()> hook) {
+        before_select_for_test_ = std::move(hook);
+    }
 
     /**
      * @brief The wpa_supplicant control-socket directory in use, "" when none.
@@ -621,6 +626,10 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     const int join_watchdog_ms_;
     const int auth_fail_resolve_ms_;
     std::function<void()> before_enable_others_for_test_;
+    std::function<void()> before_select_for_test_;
+    /// connect_network() calls between their first command and the SELECT that
+    /// records the join: their entry is marked unproven but is no join's yet.
+    std::atomic<int> joins_building_{0};
 
     // Event monitor recovery (#2380). A UNIX datagram socket reports no hangup:
     // the monitor connection outlives a wpa_supplicant restart, attached to a
@@ -693,7 +702,9 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     /// Saves @p join's carried credentials (SAVE_CONFIG, then the store
     /// fallback); nothing when it carries none.
     void persist_carried(const PendingJoin& join);
-    /// Removes every entry still marked kUnprovenIdStr. Returns whether any was.
+    /// Removes every entry still marked kUnprovenIdStr, except one a live join
+    /// owns: the join in flight's, and any while a join is being built.
+    /// Returns whether any was removed.
     bool remove_unproven_entries(const std::string& list_networks_reply);
     /// Network @p id's priority (0 when unset or unreadable).
     int network_priority(const std::string& id);

@@ -1578,4 +1578,51 @@ TEST_CASE("wpa stopping while reattaching to a restarted wpa_supplicant", "[netw
     CHECK(count_command(*fx.fake, "DETACH") == 1);
 }
 
+namespace {
+
+/// A restarted daemon that already holds network 2, marked unproven: the entry
+/// a join builds, as LIST_NETWORKS and GET_NETWORK report it.
+void holds_unproven_entry_2(helix_test::WpaFakeSupplicant& fake) {
+    fake.set_reply("LIST_NETWORKS",
+                   "network id / ssid / bssid / flags\n2\tHotspot\tany\t[DISABLED]\n");
+    fake.set_reply("GET_NETWORK 2 id_str", "\"helix-pending\"");
+    fake.set_reply("ADD_NETWORK", "2\n");
+}
+
+} // namespace
+
+TEST_CASE("wpa a reattach leaves the entry of a live join alone", "[network][wpa][2380]") {
+    SavedNetworkFixture fx;
+    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000,
+                                     WifiBackendWpaSupplicant::kAuthFailResolveMs,
+                                     kNoMonitorCheckMs);
+    REQUIRE(backend.start().success());
+    fx.fake->kill();
+
+    SECTION("a join being built") {
+        restart_fake(fx, holds_unproven_entry_2);
+        // The join's first command is refused, which starts the reattach; the
+        // join waits before its SELECT until the reattach has resynchronized.
+        backend.set_before_select_for_test([&] {
+            helix_test::wait_until([&] { return count_command(*fx.fake, "STATUS") > 0; }, 2000);
+        });
+        REQUIRE(backend.connect_network("Hotspot", "hotspot-key", false).success());
+        REQUIRE(count_command(*fx.fake, "STATUS") > 0);
+    }
+    SECTION("a join in flight") {
+        restart_fake(fx, [](auto& fake) {
+            holds_unproven_entry_2(fake);
+            fake.hold_next_reply("ATTACH");
+        });
+        // The reattach waits on its ATTACH while the join reaches SELECT.
+        REQUIRE(backend.connect_network("Hotspot", "hotspot-key", false).success());
+        REQUIRE(count_command(*fx.fake, "SELECT_NETWORK 2") == 1);
+        fx.fake->release_held();
+        REQUIRE(
+            helix_test::wait_until([&] { return count_command(*fx.fake, "STATUS") > 0; }, 2000));
+    }
+    CHECK(count_command(*fx.fake, "REMOVE_NETWORK 2") == 0);
+    backend.stop();
+}
+
 #endif // !__APPLE__

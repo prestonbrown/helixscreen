@@ -2209,6 +2209,18 @@ WiFiError WifiBackendWpaSupplicant::connect_network(const std::string& ssid,
 
     spdlog::info("[WifiBackend] Connecting to network '{}'", helix::redact::ssid(clean_ssid));
 
+    // From the first command to the SELECT that records it, this join's entry
+    // is marked unproven and belongs to no pending join.
+    struct BuildingJoin {
+        std::atomic<int>& count;
+        explicit BuildingJoin(std::atomic<int>& c) : count(c) {
+            ++count;
+        }
+        ~BuildingJoin() {
+            --count;
+        }
+    } building(joins_building_);
+
     // The join runs on an entry of its own. A saved entry for the same SSID
     // keeps its key until this one is proven: success removes it (one entry
     // per SSID, so nothing duplicate is left to roam between), failure removes
@@ -2287,6 +2299,9 @@ WiFiError WifiBackendWpaSupplicant::connect_network(const std::string& ssid,
     join.replaces = saved_id;
     join.added = true;
     join.id_str = replaced_id_str;
+    if (before_select_for_test_) {
+        before_select_for_test_();
+    }
     const std::string select_result = select_and_track(std::move(join));
     if (select_result != "OK\n") {
         LOG_ERROR_INTERNAL("Failed to select network: {}", select_result);
@@ -2620,8 +2635,23 @@ void WifiBackendWpaSupplicant::persist_carried(const PendingJoin& join) {
 }
 
 bool WifiBackendWpaSupplicant::remove_unproven_entries(const std::string& list_networks_reply) {
+    // A join being built has marked its entry but is not recorded yet. Its
+    // entry is in @p list_networks_reply only if the join began before that
+    // LIST, so a check made after it covers every such entry.
+    if (joins_building_.load() > 0) {
+        spdlog::debug("[WifiBackend] A join is being built; leaving unproven entries to it");
+        return false;
+    }
+    std::string in_flight;
+    {
+        std::lock_guard<std::mutex> lock(join_mutex_);
+        if (pending_join_ && pending_join_->added)
+            in_flight = pending_join_->id;
+    }
     bool removed = false;
     for (const auto& id : helix::wifi::detail::list_network_ids(list_networks_reply)) {
+        if (id == in_flight)
+            continue;
         const auto id_str = network_value(send_command("GET_NETWORK " + id + " id_str"));
         if (id_str && is_unproven_id_str(*id_str)) {
             spdlog::info("[WifiBackend] Removing network id {} left by a join that never finished",
