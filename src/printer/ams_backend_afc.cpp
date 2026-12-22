@@ -1718,6 +1718,13 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
             }
         }
 
+        // This frame's lanes stated their own spools under the mapping it set up,
+        // which is the moment a parked lane_data payload exists to wait for.
+        if (lanes_updated && !firmware_mapped_slots_.empty() && !lane_data_parking_closed_) {
+            lane_data_parking_closed_ = true;
+            pending_tool_lane_data_.reset();
+        }
+
         // After processing lane updates, reconcile filament_loaded from the slot
         // statuses. Unconditional: no AFC version publishes a filament_loaded
         // key on the AFC object (AFC.py get_status, v1.1.0 and v1.2.0:2531-2564),
@@ -5035,17 +5042,22 @@ void AmsBackendAfc::parse_lane_data(const nlohmann::json& lane_data) {
             }
         } else {
             // No lane claims this tool (yet), or the mapping is still the
-            // identity placeholder initialize_slots() seeded. Park the whole
-            // payload: the DB query is one-shot, so the record must survive
-            // until a firmware-asserted mapping arrives — parse_afc_stepper()
-            // replays it.
+            // identity placeholder initialize_slots() seeded. Until the first
+            // status frame that maps lanes, the whole payload parks: the DB
+            // query is one-shot, so the record must survive for
+            // parse_afc_stepper() to replay. After that frame it is dropped
+            // (lane_data_parking_closed_).
             has_unresolved_tool_key = true;
         }
     }
 
-    if (has_unresolved_tool_key) {
+    if (has_unresolved_tool_key && !lane_data_parking_closed_) {
         pending_tool_lane_data_ = lane_data;
     } else {
+        if (has_unresolved_tool_key) {
+            spdlog::debug("[AMS AFC] lane_data: tool keys no mapped lane claims are dropped; "
+                          "lane status already names every lane's spool");
+        }
         pending_tool_lane_data_.reset();
     }
 
@@ -5582,6 +5594,7 @@ void AmsBackendAfc::initialize_slots(const std::vector<std::string>& lane_names)
     // No lane has asserted a mapping yet — the identity map above is a
     // placeholder. parse_lane_data()'s T(n) join must not trust it.
     firmware_mapped_slots_.clear();
+    lane_data_parking_closed_ = false;
 
     // Clear pre-init storage now that registry is initialized
     discovered_lane_names_.clear();

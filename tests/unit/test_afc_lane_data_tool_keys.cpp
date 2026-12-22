@@ -16,7 +16,7 @@
  *   - T(n) records apply once a tool mapping exists (even non-identity ones)
  *   - a T(n)-only payload never bootstraps the slot registry (keys are tools)
  *   - a payload that arrives before any mapping is parked and replayed when
- *     the mapping lands — query_lane_data() is one-shot and never retried
+ *     the first mapped frame lands — query_lane_data() is one-shot and never retried
  */
 
 #include "ams_backend_afc.h"
@@ -193,8 +193,13 @@ TEST_CASE("T-keyed payload arriving before the mapping is parked and replayed",
     });
     CHECK(helper.color(0) == kDefaultColor); // parked, not dropped
 
-    // The subscription catches up and names lane1's tool.
-    helper.feed_stepper("lane1", {{"map", "T0"}});
+    // The subscription's first frame is AFC's whole snapshot, every lane's map in
+    // one frame.
+    nlohmann::json snapshot;
+    snapshot["AFC_stepper lane2"] = {{"map", "T1"}};
+    snapshot["AFC_stepper lane1"] = {{"map", "T0"}};
+    AfcTestAccess::handle_status_update(
+        helper, nlohmann::json{{"params", nlohmann::json::array({snapshot, 0.0})}});
 
     // query_lane_data() is one-shot and never retried, so the parked payload
     // must have been replayed against the new mapping.
@@ -203,7 +208,24 @@ TEST_CASE("T-keyed payload arriving before the mapping is parked and replayed",
     CHECK(helper.brand(0) == "Overture");
 }
 
-TEST_CASE("parked payload with no matching mapping stays parked", "[afc][lane_data][tool_keys]") {
+TEST_CASE("a lane frame that maps nothing leaves a T-keyed payload parked",
+          "[afc][lane_data][tool_keys]") {
+    AfcLaneDataToolKeyHelper helper({"lane1", "lane2"});
+    helper.feed_lane_data({
+        {"T0", tool_record("#FF0000", "PLA", "Red PLA", "Overture", 7)},
+    });
+
+    // A live sensor delta can reach the backend before the subscription's
+    // snapshot does, and it says nothing about which lane holds T0.
+    helper.feed_stepper("lane2", {{"prep", true}});
+    CHECK(helper.color(0) == kDefaultColor);
+
+    helper.feed_stepper("lane1", {{"map", "T0"}});
+    CHECK(helper.color(0) == 0xFF0000);
+    CHECK(helper.spoolman_id(0) == 7);
+}
+
+TEST_CASE("a parked payload no lane claims paints no lane", "[afc][lane_data][tool_keys]") {
     AfcLaneDataToolKeyHelper helper({"lane1", "lane2"});
 
     helper.feed_lane_data({
