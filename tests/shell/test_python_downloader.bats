@@ -85,10 +85,6 @@ PY
     [ ! -s "$TMP_DIR/dest_missing.bin" ]
 }
 
-# _py_download
-
-# _py_unzip_test
-
 # A K2 with no curl installs through these.
 @test "a zip extracts with only its bin/ files executable, and a non-zip is rejected" {
     local zip="$TMP_DIR/good.zip" dest="$TMP_DIR/out"
@@ -105,5 +101,3 @@ PY
     run _py_unzip_test "$TMP_DIR/garbage.zip"
     [ "$status" -ne 0 ]
 }
-
-# _py_unzip_extract

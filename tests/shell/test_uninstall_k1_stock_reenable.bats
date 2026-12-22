@@ -221,8 +221,10 @@ stage_clean() {
     mkdir -p "$PD_HELIX"
     echo '{"theme":"dark"}' > "$PD_HELIX/settings.json"
     echo "$LEDGER" > "$PD_HELIX/.disabled_services"
+    uninstall_qidi_3mf_thumbs() { echo ran >> "$BATS_TEST_TMPDIR/thumbs_removed"; }
     run clean_old_installation k1
     [ "$status" -eq 0 ]
+    [ -s "$BATS_TEST_TMPDIR/thumbs_removed" ] || fail "3mf thumbnail units left behind"
     [ ! -f "$PD_HELIX/settings.json" ]
     grep -qF "$LEDGER" "$PD_HELIX/.disabled_services"
 

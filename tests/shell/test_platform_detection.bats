@@ -67,6 +67,7 @@ detect_on() {
         sed -n "/^$f()/,/^}/p" "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
     done | sed -E "s#([ \"])/(usr|etc|mnt|home|oem|lib|proc|opt|root|ZMOD)\b#\1$root/\2#g" > "$BATS_TEST_TMPDIR/detect.sh"
     # env -i drops the suite's exported functions, which would answer command -v.
+    # sandbox-gap-reviewed: this PATH holds grep, cat, tr and the row's own fakes, nothing else.
     /usr/bin/env -i PATH="$bin" HOST_MOD_ROOT="${HOST_MOD_ROOT:-}" HOST_MOD_CHROOT="${HOST_MOD_CHROOT:-}" \
         "$BASH" -c 'log_warn() { :; }; . "$1"; "$2"' _ "$BATS_TEST_TMPDIR/detect.sh" "$fn"
 }
@@ -337,10 +338,6 @@ user choice|1|$mine|$mine
 ROWS
 }
 
-# Source code regression tests
-
-# AD5M ZMOD firmware detection tests
-
 @test "AD5M: set_install_paths points the state root at the dot-prefixed name" {
     detect_tmp_dir() { TMP_DIR="/tmp/helixscreen-install"; }
 
@@ -398,23 +395,6 @@ ROWS
     [ -d "$root/hx-clean" ]
     [ -e "$root/hx-clean/keepme/file" ]
 }
-
-# One mod-flavor detector, called for ad5x too
-
-# Creality K2 platform detection tests
-
-# Snapmaker U1 platform detection tests
-
-# Artillery M1 detection must NOT collide with QIDI Q2 (#1027).
-# The M1 fingerprint is algo_app.service (Artillery's proprietary AI service).
-# makerbase-client.services is the generic MKS-board LCD client shipped by
-# other MakerBase-class SBCs too (QIDI Q2: hostname linaro-alip, user mks),
-# so it must NOT be treated as a standalone M1 marker.
-
-# #1027 reopened: algo_app.service is NOT exclusive to the M1 — the QIDI Q2
-# ships it too (field-confirmed: algo_app present, makerbase-client absent on a
-# Q2). So M1 detection must be vetoed by the QIDI-class fingerprint (hostname
-# linaro-alip + /home/mks) or the Q2 is still misdetected as m1.
 
 # Run _is_qidi_class_sbc against a fake root holding one hostname and a Klipper home.
 qidi_class_for() {

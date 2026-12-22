@@ -106,8 +106,6 @@ EOF
     echo "$name"
 }
 
-# --- the name list ---
-
 # --- stop_qidi_competing_uis(): the QD_Q2 binary (firmware 1.1.x) ---
 
 # The unit goes down first so nothing respawns the client, which is then killed
@@ -118,12 +116,12 @@ EOF
     mock_command_script "systemctl" "echo \"systemctl \$@\" >> \"$order\"; exit 0"
     kill_process_by_path() { echo "kill $1" >> "$BATS_TEST_TMPDIR/order.log"; return 0; }
     export -f kill_process_by_path
+    mock_command "sleep" ""
     for user in mks qidi; do
         echo "row: $user"
         rm -f "$order"
         bin="$(write_qd_client "$user")"
-        found_any=false
-        run stop_qidi_competing_uis
+        run stop_competing_uis
         [ "$status" -eq 0 ] && [ ! -x "$bin" ] && grep -qF "sysv-chmod:$bin" "$DISABLED_SERVICES_FILE" ||
             { echo "row: $user: binary not parked: $output"; return 1; }
         grep -qxF "kill $bin" "$order" || { echo "row: $user: not killed by path: $(cat "$order")"; return 1; }
@@ -158,7 +156,6 @@ EOF
             { echo "row: $unit: touched"; return 1; }
     done
 }
-
 
 @test "qidi handler: never touches the helixscreen unit" {
     local systemctl_log="$BATS_TEST_TMPDIR/systemctl.log"
@@ -230,8 +227,6 @@ exit 0"
     refute_grep "makerbase-tuning" "$log"
 }
 
-# --- ordering: the unit goes down before the binary ---
-
 # --- the empty-sweep report ---
 #
 # log_warn is a no-op stub from helpers, so these capture it locally to assert
@@ -263,7 +258,3 @@ vendor firmware|1|k1|WARN
 generic pi|1|pi|INFO
 ROWS
 }
-
-# --- the stock client carries more than the screen ---
-
-# --- wiring ---

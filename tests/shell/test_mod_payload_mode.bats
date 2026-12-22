@@ -1097,18 +1097,6 @@ seed_legacy_install() {
         || fail "the custom root's update_manager stanza survived --clean"
 }
 
-# A payload root inside the mod's tree is never armed
-#
-# A Moonraker update replaces the whole root, and inside the mod's tree only
-# the mod's OTA may do that. host_refuse_mod_owned exempts the payload, so the
-# refusal is payload_updater_blocker's.
-
-# The --help copy states the AD5M truth
-#
-# The AD5M Forge-X shape is auto-detected, so --help must not say "On an
-# AD5M Forge-X host the payload contract is not auto-detected". The copy must say both rigs auto-detect and that a
-# legacy standalone install is offered adoption, not silent relocation.
-
 # The service lives in the mod's chroot and starts at boot, so host service
 # manager advice is wrong, and an update replaces the tree that holds any log.
 @test "payload-mode summary says how to start the service and names no host service manager" {

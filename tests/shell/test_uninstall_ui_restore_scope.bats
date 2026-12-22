@@ -288,12 +288,14 @@ run_module_uninstall() {
     run run_module_uninstall '
         sentinel() { [ -f "$HELIX_STATE_VAR_LIB/.uninstalling" ] && echo "+sentinel"; }
         remove_update_manager_section() { echo "section $(sentinel)" >> "$ORDER"; }
+        uninstall_qidi_3mf_thumbs() { echo thumbs >> "$ORDER"; }
         rm() {
             case "$*" in "-rf $INSTALL_DIR") echo "tree $(sentinel)" >> "$ORDER" ;; esac
             command rm "$@"
         }'
     [ "$status" -eq 0 ]
     [ "$(cat "$ORDER")" = "section +sentinel
+thumbs
 tree +sentinel" ] || fail "order: $(cat "$ORDER")"
 }
 

@@ -22,7 +22,7 @@ import helix_storage
 from helix_storage import (
     AUTO_CLEANUP_FEATURE, CONSUMERS, CONSUMERS_BY_NAME, FREE_SPACE_FLOOR_BYTES, STORAGE_FEATURE,
     StorageError, classify_gcodes_path, cleanup_tops, root_problem, free_space_refusal,
-    parse_older_than, resolve_consumer, scan_usage,
+    parse_older_than, resolve_consumer, scan_usage, cleanup_candidates,
 )
 from helix_print import HELIX_AUX_PROVIDER, HELIX_SCREEN_NAMESPACE, PLUGIN_FEATURES_KEY, PrintInfo
 from moonraker_fakes import MockWebRequest
@@ -150,6 +150,13 @@ class TestScanUsage:
                                        "cleanable": False}
 
 
+def test_sidecar_cleanup_leaves_a_worker_temp_to_the_prune():
+    sidecars = CONSUMERS_BY_NAME["analysis_sidecars"]
+    files = [("/i/a.gcode.layers.jsonl", 1, 0.0), ("/i/b.gcode.layers.jsonl.tmp", 2, 0.0)]
+    assert cleanup_candidates(sidecars, files, 1000.0, 0.0, set()) == [
+        ("/i/a.gcode.layers.jsonl", 1)]
+
+
 # ============================================================================
 # Free-space floor
 # ============================================================================
@@ -164,6 +171,9 @@ class TestFreeSpaceRefusal:
         assert refusal is not None
         assert "100 MB" in refusal
         assert "Settings > System > Storage" in refusal
+
+    def test_an_unreadable_volume_never_refuses(self):
+        assert free_space_refusal(None, 10 ** 12) is None
 
 def _free(monkeypatch, free_bytes):
     monkeypatch.setattr(helix_storage, "disk_usage",

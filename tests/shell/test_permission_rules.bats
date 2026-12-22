@@ -99,20 +99,6 @@ ROWS
     done
 }
 
-# Backlight udev rule
-
-# Polkit NetworkManager rule (.pkla format)
-
-# Polkit JavaScript rules format (newer systems)
-
-# Regression: @@HELIX_USER@@ must NEVER appear in deployed polkit files
-
-# nmcli requirement
-
-# Regression: directory checks must use $SUDO (root-only parent dir)
-# On Debian 11, /etc/polkit-1/localauthority/ is mode 700 (root-only).
-# Without $SUDO, `test -d .../50-local.d` fails even though it exists.
-
 # Debian 12+ reads rules.d; Debian 11 has only the .pkla directory.
 @test "install_permission_rules picks the rule format from the polkit directories it finds" {
     local rules="$HELIX_POLKIT_DIR/rules.d" pkla="$HELIX_POLKIT_DIR/localauthority/50-local.d"
@@ -148,10 +134,6 @@ neither||none
 ROWS
 }
 
-# nmcli requirement
-
-# Config file validation
-
 # Install-flow wiring (#1343)
 #
 # Every test above calls install_permission_rules() DIRECTLY, which is exactly
@@ -174,12 +156,13 @@ _stub_installer_steps() {
     for fn in $(grep -h '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*()[[:space:]]*{' \
                     "$WORKTREE_ROOT"/scripts/lib/installer/*.sh \
                 | sed 's/[[:space:]]*().*//' | sort -u); do
-        case "$fn" in main|apply_install) continue ;; esac
+        case "$fn" in main|apply_install|download_step) continue ;; esac
         eval "${fn}() { printf '%s %s\n' '$fn' \"\$*\" >> \"\$FLOW_LOG\"; }"
     done
 }
 
-# Source main.sh, stub everything under main() and apply_install(), and answer
+# Source main.sh, stub everything under main(), apply_install() and
+# download_step(), and answer
 # the few calls they actually branch on.
 _setup_install_flow() {
     FLOW_LOG="$BATS_TEST_TMPDIR/flow.log"
@@ -232,6 +215,33 @@ _flow_line() {
         [ "${write:-999}" -lt "${fix:-0}" ] && [ "$fix" -lt "$start" ] ||
             { echo "row: main $args: last config write=$write owner fix=$fix start=$start"; return 1; }
     done
+}
+
+# Steps that nothing else would notice missing: each runs on the named platform
+# between the two steps beside it.
+@test "install runs each platform step where the flow needs it" {
+    local platform download call after before at lo hi
+    _setup_install_flow
+    detect_platform() { echo "$platform"; }
+    get_download_platform() { echo "$download"; }
+    get_latest_version() { echo v1.0.0; }
+    while IFS='|' read -r platform download call after before; do
+        : > "$FLOW_LOG"
+        run main
+        [ "$status" -eq 0 ] || { echo "row: $call: $output"; return 1; }
+        at=$(grep -nE "^$call *$" "$FLOW_LOG" | head -1 | cut -d: -f1)
+        lo=$(_flow_line "$after")
+        hi=$(_flow_line "$before")
+        [ -n "$at" ] && [ -n "$lo" ] && [ -n "$hi" ] && [ "$lo" -lt "$at" ] && [ "$at" -lt "$hi" ] ||
+            { echo "row: $call: $after=$lo call=$at $before=$hi"; return 1; }
+    done <<'ROWS'
+m1|pi|download_release v1.0.0 pi|confirm_point|extract_release
+pi|pi|open_plugin_to_moonraker|fix_install_ownership|start_service
+pi|pi|install_qidi_3mf_thumbs|extract_release|start_service
+k1|k1|record_k1_stock_ui_disable|extract_release|setup_config_symlink
+pi|pi|setup_config_symlink quiet|seed_update_channel|start_service
+pi|pi|retire_legacy_config_backups|start_service|print_summary
+ROWS
 }
 
 # logind power-off/reboot rule (ensure-polkit-rule.sh)

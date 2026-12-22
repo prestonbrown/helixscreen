@@ -141,7 +141,6 @@ ROWS
 # answers "n", so a row that comes out x86-desktop was not asked.
 @test "the x86 flavor follows the flag, then the install on disk, then the session" {
     local name setup flag want reason item
-    local kiosk_home="make_kiosk_install $HOME/helixscreen"
     printf 'n\n' > "$BATS_TEST_TMPDIR/tty"
     while IFS='|' read -r name setup flag want reason; do
         echo "row: $name"

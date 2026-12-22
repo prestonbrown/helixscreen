@@ -94,12 +94,3 @@ ROWS
     detect_klipper_user
     [ "$KLIPPER_HOME" = "$KLIPPER_HOMES_ROOT/testuser" ]
 }
-
-
-
-
-
-
-# These tests exercise the actual detection logic with mocked environments.
-# Since detect_platform() reads real filesystem paths, we redefine it inline
-# with controlled inputs (same pattern as the bitness tests).

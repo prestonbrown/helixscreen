@@ -112,10 +112,6 @@ nothing|||fail|curl,_wget,_or_python3 tar gunzip
 ROWS
 }
 
-# check_requirements
-
-# python3 download/extraction fallback
-
 # check_disk_space
 
 # A 100 MB or 10 MB free filesystem as GNU and BusyBox df print it; BusyBox

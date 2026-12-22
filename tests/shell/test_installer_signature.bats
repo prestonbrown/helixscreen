@@ -477,7 +477,7 @@ use_real_verifier() {
     contains "WARN: HELIX_RELEASE_PUBKEY is set: trusting that key instead of the release keys" "$output"
 
     sed -i 's/"tag"/"tAg"/' "$SERVER/manifest.json"
-    ! cmp -s "$SERVER/manifest.json" "$FIXTURES/manifest.json"
+    refute cmp -s "$SERVER/manifest.json" "$FIXTURES/manifest.json"
     run _fetch_channel_manifest dev
     [ "$status" -eq 1 ]
     contains "REFUSED: the signature does not match the manifest" "$output"

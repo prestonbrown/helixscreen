@@ -208,7 +208,8 @@ make_custom_root() {
         [ -d "${!kept}" ] || { echo "row: $name: $kept root was removed"; return 1; }
         # The generic sweeps that follow agree with the arm, and the record goes with its root.
         [ "$INSTALL_DIR" = "${!gone}" ] || { echo "row: $name: INSTALL_DIR=$INSTALL_DIR"; return 1; }
-        [ "$gone" != custom ] || { [ ! -d "$custom-repo" ] && [ ! -e "$MOD_DATA/helixscreen_payload_root" ]; }
+        [ "$gone" != custom ] || { [ ! -d "$custom-repo" ] && [ ! -e "$MOD_DATA/helixscreen_payload_root" ]; } ||
+            { echo "row: $name: the repo clone or the record is left"; return 1; }
     done <<'ROWS'
 flag|yes||custom|default
 record||yes|custom|default

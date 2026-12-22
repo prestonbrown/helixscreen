@@ -1038,6 +1038,8 @@ def test_a_saved_mesh_writes_no_cfg(plr, tmp_path):
 
 
 def test_overflowing_objects_go_to_the_job_record(plr, helix):
+    run(helix.database.insert_item("helix-screen", "plr_profile", {
+        "tier": 2, "z_holds_unpowered": True, "macro_vars": {"_STATE": ["count"]}}))
     added(plr)
     s = printing_status(100)
     s["exclude_object"]["objects"] = [{"name": "obj%d" % i, "polygon": [[i, i]] * 30}
@@ -1046,6 +1048,7 @@ def test_overflowing_objects_go_to_the_job_record(plr, helix):
     assert plr.store.load()["overflow"] == ["macro_vars", "objects"]
     job = run(helix.database.get_item("helix_plr", "job"))
     assert len(job["overflow"]["objects"]) == 30
+    assert job["overflow"]["macro_vars"] == {"_STATE": {"count": 3}}
 
 
 def test_every_write_is_synced(store, monkeypatch):

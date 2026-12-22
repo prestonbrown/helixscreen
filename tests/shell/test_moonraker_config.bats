@@ -1024,15 +1024,6 @@ exec $real \"\$@\""
     done
 }
 
-# remove_moonraker_asvc
-#
-# ensure_moonraker_asvc had no removal counterpart, so uninstall left
-# helixscreen in the allowlist forever (observed on a CC1 running COSMOS).
-
-# configure_moonraker_updates + asvc integration
-
-# cleanup_unsupported_options
-
 # disable_system_updates_on_buildroot
 
 # Helper: make is_buildroot_distro() return true by pointing OS_RELEASE_FILE

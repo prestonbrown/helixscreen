@@ -138,5 +138,3 @@ EOF
 }
 
 # --- Boot ordering tests (Plymouth, not multi-user.target) ---
-
-# --- Substitution edge cases ---

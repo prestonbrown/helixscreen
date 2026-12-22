@@ -396,14 +396,6 @@ CONF
     grep -qx "/opt/PROGRAM/ffstartup-arm" "$auto_run"
 }
 
-# kill_process_by_name
-
-# Bundle regeneration
-
-# Robustness: partial/corrupt state, missing dependencies, permission issues
-
-# Regression: key patterns must exist in generated output
-
 @test "regression: uninstall.sh kills watchdog before screen" {
     # Watchdog must be killed BEFORE helix-screen to prevent crash dialog
     local watchdog_line

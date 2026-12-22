@@ -274,7 +274,7 @@ EOF
             [ "$status" -eq 0 ] && cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig" &&
                 [ ! -e "$ROUTE_FILE" ] && [ ! -e "$ROUTE_MARKER" ] || exit 1
             if [ "$state" = "no /access/user" ]; then
-                contains "404" "$output"
+                contains "404" "$output" || exit 1
                 grep -q "http://127.0.0.1:1/access/user" "$CURL_LOG"
             fi
         ) || { echo "row: $state"; return 1; }

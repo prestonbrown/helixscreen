@@ -175,7 +175,7 @@ describe('weeklyEmail', () => {
       Releases, week over week
       ------------------------
       - 1.0.4, Devices 120 (+20% week over week), Crash-free 95.0% (-2.0 pt), Crash rate 0.012 per session (+0.002), Update failure 3.0%, 3 of 100 (+2.0 pt), Print success 90.0% (-2.0 pt)
-      - 2 other versions, Devices 9, Crash-free , Crash rate , Update failure , Print success 
+      - 2 other versions, Devices 9
 
       New and rising error codes
       --------------------------

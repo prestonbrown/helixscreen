@@ -162,6 +162,24 @@ hooks_fixture() {
 
 # --- SysV and procd: no systemd unit, restore runs from the init script ---
 
+# The shipped init script's `start`, against this install, with every path it
+# writes outside it moved into the sandbox. The daemon is a stand-in.
+run_init_start() {
+    local init="$BATS_TEST_TMPDIR/S99helixscreen" run_dir="$BATS_TEST_TMPDIR/run"
+    mkdir -p "$INSTALL_DIR/bin"
+    printf '#!/bin/sh\nexec sleep 5\n' > "$INSTALL_DIR/bin/helix-screen"
+    chmod +x "$INSTALL_DIR/bin/helix-screen"
+    sed -e "s|^DAEMON_DIR=\"/opt/helixscreen\"|DAEMON_DIR=\"$INSTALL_DIR\"|" \
+        -e "s|^HELIX_PD_HELIX=\"\"|HELIX_PD_HELIX=\"$PD\"|" \
+        -e "s|/var/lib/helixscreen|$BATS_TEST_TMPDIR/var-lib|g" \
+        -e "s|/var/run|$run_dir|g" -e "s|/var/log|$BATS_TEST_TMPDIR/var-log|g" \
+        -e 's|/usr/sbin:/usr/bin:/sbin:/bin:||' \
+        "$WORKTREE_ROOT/config/helixscreen.init" > "$init"
+    mock_command_script "pidof" 'exit 1'
+    HOME="$BATS_TEST_TMPDIR/home" TMPDIR="$BATS_TEST_TMPDIR" run sh "$init" start
+    [ ! -f "$run_dir/helixscreen.pid" ] || kill "$(cat "$run_dir/helixscreen.pid")" 2>/dev/null || true
+}
+
 @test "a SysV web update (no systemd unit) gets env, themes, ledgers and hooks back as the init script runs it" {
     . "$WORKTREE_ROOT/scripts/lib/installer/service.sh"
     mkdir -p "$INSTALL_DIR/assets/config/platform" "$INSTALL_DIR/config/themes" "$PD"
@@ -176,10 +194,12 @@ hooks_fixture() {
     echo 'HELIX_X=default' > "$INSTALL_DIR/config/helixscreen.env"
     mkdir -p "$INSTALL_DIR/config/themes" "$INSTALL_DIR/assets/config/platform"
     echo shipped > "$INSTALL_DIR/config/themes/shipped.json"
-    echo '# k1 hooks' > "$INSTALL_DIR/assets/config/platform/hooks-k1.sh"
+    # The restored hooks say so when the init script sources them.
+    echo ': > "$BATS_TEST_TMPDIR/hooks_sourced"' > "$INSTALL_DIR/assets/config/platform/hooks-k1.sh"
     cp "$RESTORE" "$INSTALL_DIR/config/restore-user-config.sh"
-    HELIX_PD_HELIX_DIR="$PD" run sh "$INSTALL_DIR/config/restore-user-config.sh"
-    [ "$status" -eq 0 ]
+    run_init_start
+    [ "$status" -eq 0 ] || fail "init start: $output"
+    [ -e "$BATS_TEST_TMPDIR/hooks_sourced" ] || fail "hooks were not back before the init script read them"
     [ -L "$INSTALL_DIR/config/helixscreen.env" ]
     [ "$(cat "$INSTALL_DIR/config/helixscreen.env")" = "HELIX_X=1" ]
     [ -L "$INSTALL_DIR/config/themes" ]
