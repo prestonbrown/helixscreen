@@ -1268,7 +1268,8 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
                          select_slot ? "present" : "absent", fork_api_revision(state),
                          select_slot ? "BOX_SELECT_SLOT" : "T<n>");
         }
-        fork_box_links_ = fork_api_revision(state) >= 2;
+        fork_box_links_ = fork_api_revision(state) >= 2 &&
+                          helix::json_util::find_array(state, "boxes") != nullptr;
         const bool print_map = fork_has_print_map(state);
         if (fork_print_map_.exchange(print_map) != print_map) {
             spdlog::info("[AMS CFS] Fork BOX_PRINT_MAP {} (API revision {}): tool remap {}",
@@ -5286,25 +5287,29 @@ AmsError AmsBackendCfs::do_run_device_action(const std::string& action_id, const
         [token, done](const nlohmann::json& response) {
             const nlohmann::json* box =
                 helix::json_util::find_path(response, "result", "status", "box");
-            AmsError verdict = box != nullptr ? comm_test_verdict(*box)
-                                              : AmsError(AmsResult::TIMEOUT, "Reply without box",
-                                                         lv_tr("No answer from the CFS"),
-                                                         lv_tr("The printer replied without CFS "
-                                                               "status. Check that Klipper is "
-                                                               "running."));
-            token.defer("AmsBackendCfs::comm_test", [done, verdict = std::move(verdict)]() {
-                spdlog::info("[AMS CFS] Communication test: {} {}", verdict.user_msg,
-                             verdict.technical_msg);
-                if (*done) {
-                    (*done)(verdict);
-                }
-            });
+            // The verdict translates its text, which only the main thread may do.
+            token.defer("AmsBackendCfs::comm_test",
+                        [done, box = box != nullptr ? *box : nlohmann::json()]() {
+                            const AmsError verdict =
+                                !box.is_null() ? comm_test_verdict(box)
+                                               : AmsError(AmsResult::TIMEOUT, "Reply without box",
+                                                          lv_tr("No answer from the CFS"),
+                                                          lv_tr("The printer replied without CFS "
+                                                                "status. Check that Klipper is "
+                                                                "running."));
+                            spdlog::info("[AMS CFS] Communication test: {} {}", verdict.user_msg,
+                                         verdict.technical_msg);
+                            if (*done) {
+                                (*done)(verdict);
+                            }
+                        });
         },
         [token, done](const MoonrakerError& err) {
-            AmsError verdict(AmsResult::TIMEOUT, "Communication test query failed: " + err.message,
-                             lv_tr("No answer from the CFS"),
-                             lv_tr("The printer did not reply. Check that Klipper is running."));
-            token.defer("AmsBackendCfs::comm_test_failed", [done, verdict = std::move(verdict)]() {
+            token.defer("AmsBackendCfs::comm_test_failed", [done, message = err.message]() {
+                const AmsError verdict(
+                    AmsResult::TIMEOUT, "Communication test query failed: " + message,
+                    lv_tr("No answer from the CFS"),
+                    lv_tr("The printer did not reply. Check that Klipper is running."));
                 spdlog::warn("[AMS CFS] {}", verdict.technical_msg);
                 if (*done) {
                     (*done)(verdict);

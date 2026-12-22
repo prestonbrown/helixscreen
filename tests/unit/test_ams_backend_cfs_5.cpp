@@ -1097,6 +1097,13 @@ TEST_CASE("CFS comm test is offered only where the firmware reports each box's l
         fork.fire_status(make_cfs_notification(make_flat_fork_box()));
         CHECK_FALSE(find_action(fork, "comm_test").has_value());
     }
+    SECTION("Fork at the revision, with no unit list") {
+        helix::test::StartedBackend<CfsRemapHelper> fork;
+        auto frame = fork_frame_with_links({{1, true}});
+        frame.erase("boxes");
+        fork.fire_status(make_cfs_notification(frame));
+        CHECK_FALSE(find_action(fork, "comm_test").has_value());
+    }
     SECTION("stock firmware") {
         CfsRemapHelper stock;
         CHECK(find_action(stock, "refresh_rfid").has_value());
