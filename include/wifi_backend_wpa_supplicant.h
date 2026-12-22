@@ -104,6 +104,7 @@ std::optional<int> priority_to_lead(const std::vector<std::pair<std::string, int
 #include "hv/EventLoop.h"
 #include "hv/EventLoopThread.h"
 #include "hv/hloop.h"
+#include "wifi_wpa_ctrl_io.h"
 
 #include <atomic>
 #include <condition_variable>
@@ -286,6 +287,10 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     /// its SELECT. Test seam for work that lands while a join is being built.
     void set_before_select_for_test(std::function<void()> hook) {
         before_select_for_test_ = std::move(hook);
+    }
+    /// How long a command waits for its reply (wpa_ctrl's 10 s by default).
+    void set_ctrl_reply_timeout_for_test(int timeout_ms) {
+        ctrl_reply_timeout_ms_ = timeout_ms;
     }
 
     /**
@@ -556,8 +561,27 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     /// connection binds its own client address and closing one unlinks it, so
     /// the late reply wpa_supplicant still owes has nowhere to land. Keeps the
     /// old connection when no new one can be opened, and returns whether it
-    /// swapped. Caller holds cmd_mutex_.
-    bool reopen_ctrl_locked();
+    /// swapped. @p new_daemon, when given, says whether the socket it reached
+    /// is a different one from the last connection's. Caller holds cmd_mutex_.
+    bool reopen_ctrl_locked(bool* new_daemon = nullptr);
+
+    /// Which socket file a control connection was opened on. Every bind makes
+    /// a new file, so a daemon that restarted answers on a different one: the
+    /// inode, and the change time where a filesystem reuses inodes.
+    struct SocketIdentity {
+        uint64_t dev = 0;
+        uint64_t ino = 0;
+        int64_t ctime_sec = 0;
+        int64_t ctime_nsec = 0;
+        bool operator==(const SocketIdentity& o) const {
+            return dev == o.dev && ino == o.ino && ctime_sec == o.ctime_sec &&
+                   ctime_nsec == o.ctime_nsec;
+        }
+    };
+    /// nullopt when the file cannot be read: the caller treats that as a new daemon.
+    static std::optional<SocketIdentity> socket_identity(const std::string& path);
+    /// The socket file conn was opened on. Guarded by cmd_mutex_.
+    std::optional<SocketIdentity> ctrl_identity_;
     /// Bumped each time conn is replaced after a refusal: a new daemon, which
     /// numbers its networks afresh. Guarded by cmd_mutex_.
     uint64_t ctrl_epoch_{0};
@@ -659,6 +683,7 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     const int auth_fail_resolve_ms_;
     std::function<void()> before_enable_others_for_test_;
     std::function<void()> before_select_for_test_;
+    std::atomic<int> ctrl_reply_timeout_ms_{helix::wifi::kWpaCtrlReplyTimeoutMs};
     /// connect_network() calls between their first command and the SELECT that
     /// records the join: their entry is marked unproven but is no join's yet.
     std::atomic<int> joins_building_{0};
