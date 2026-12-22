@@ -20,6 +20,7 @@
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/update_queue_test_access.h"
+#include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_device_action_value.h"
 #include "ams_error.h"
@@ -65,6 +66,17 @@ class CountingMock : public AmsBackendMock {
     AmsError calibrate_cutter(std::function<void(bool, const std::string&)>) override {
         ++cutter_calibrations;
         return AmsErrorHelper::success();
+    }
+    /// "answered" reports its end when the test calls held_done, as a printer
+    /// answering later does.
+    DeviceActionDone held_done;
+    AmsError run_device_action(const std::string& id, const std::any& value,
+                               DeviceActionDone done) override {
+        if (id == "answered") {
+            held_done = std::move(done);
+            return AmsErrorHelper::success();
+        }
+        return AmsBackendMock::run_device_action(id, value, std::move(done));
     }
 };
 
@@ -172,6 +184,45 @@ TEST_CASE_METHOD(GuidedFlowFixture,
     click(lv_obj_find_by_name(get_ams_device_section_detail_overlay().get_root(), "plain_action"));
     CHECK(starts == 1);
     CHECK(last_executed() == "plain_action");
+}
+
+TEST_CASE_METHOD(GuidedFlowFixture, "a button the printer answers later shows the answer",
+                 "[ams][guided-flow][comm_test]") {
+    std::vector<std::string> infos;
+    std::vector<std::string> errors;
+    struct HooksOff {
+        ~HooksOff() {
+            helix::ui::set_test_notification_info_hook(nullptr);
+            helix::ui::set_test_notification_error_hook(nullptr);
+        }
+    } hooks_off;
+    helix::ui::set_test_notification_info_hook([&](const std::string& m) { infos.push_back(m); });
+    helix::ui::set_test_notification_error_hook([&](const std::string& m) { errors.push_back(m); });
+
+    lv_obj_t* btn = open_section_and_find({button("answered", "")}, "answered");
+    click(btn);
+    REQUIRE(backend->held_done);
+    // Nothing is claimed before the printer answers.
+    CHECK(infos.empty());
+    CHECK(errors.empty());
+
+    SECTION("a result with a headline shows it, detail included") {
+        backend->held_done(AmsError(AmsResult::SUCCESS, "", "Test passed", "Every unit answered."));
+        settle();
+        CHECK(infos == std::vector<std::string>{"Test passed - Every unit answered."});
+        CHECK(errors.empty());
+    }
+    SECTION("a failure shows as an error") {
+        backend->held_done(AmsError(AmsResult::NOT_CONNECTED, "", "Test failed", "Unit 2 silent."));
+        settle();
+        CHECK(errors == std::vector<std::string>{"Test failed - Unit 2 silent."});
+        CHECK(infos.empty());
+    }
+    SECTION("a plain success says it started") {
+        backend->held_done(AmsErrorHelper::success());
+        settle();
+        CHECK(infos == std::vector<std::string>{"answered started"});
+    }
 }
 
 TEST_CASE_METHOD(GuidedFlowFixture, "an unregistered guided flow never executes its action",

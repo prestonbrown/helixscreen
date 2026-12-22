@@ -6598,9 +6598,9 @@ long configfile_queries(const helix::test::FakeMoonrakerClient& client) {
 
 } // namespace
 
-TEST_CASE("CFS with no registered unit stays single-spool across Refresh RFID and Comm test",
+TEST_CASE("CFS with no registered unit stays single-spool across Refresh RFID",
           "[ams][cfs][bypass][1904][1933]") {
-    // Both actions re-query the box; neither is a new session, so neither may
+    // The action re-queries the box; that is not a new session, so it may not
     // reopen the settle window or fetch the configfile again.
     helix::test::FakeMoonrakerClient client;
     UnansweredClientCfs cfs(&client);
@@ -6611,13 +6611,10 @@ TEST_CASE("CFS with no registered unit stays single-spool across Refresh RFID an
     CfsTestAccess::handle_status(cfs, make_cfs_notification(make_empty_bus_box()));
     REQUIRE(cfs.get_system_info().external_spool_only);
 
-    for (const char* action : {"refresh_rfid", "comm_test"}) {
-        CAPTURE(action);
-        REQUIRE(cfs.execute_device_action(action, std::any{}).result == AmsResult::SUCCESS);
-        // The re-query's answer arrives as a full box frame.
-        CfsTestAccess::handle_status(cfs, make_cfs_notification(make_empty_bus_box()));
-        CHECK(cfs.get_system_info().external_spool_only);
-    }
+    REQUIRE(cfs.execute_device_action("refresh_rfid", std::any{}).result == AmsResult::SUCCESS);
+    // The re-query's answer arrives as a full box frame.
+    CfsTestAccess::handle_status(cfs, make_cfs_notification(make_empty_bus_box()));
+    CHECK(cfs.get_system_info().external_spool_only);
     CHECK(configfile_queries(client) == 1);
 }
 
@@ -7131,6 +7128,183 @@ TEST_CASE("CFS fork: commands name the firmware slot, not the bay position",
         REQUIRE(backend.push_info(6, info).success());
         REQUIRE(backend.captured.size() == 1);
         CHECK(backend.captured[0].find(" BRAND=\"\" NAME=\"\" ") != std::string::npos);
+    }
+}
+
+namespace {
+
+/// A Fork frame with four bays on each box address in @p addresses.
+json make_fork_box_on(const std::vector<int>& addresses) {
+    json box = make_flat_fork_box();
+    json slots = json::array();
+    for (const int address : addresses) {
+        for (int local = 0; local < 4; ++local) {
+            slots.push_back({{"index", (address - 1) * 4 + local},
+                             {"external", false},
+                             {"present", true},
+                             {"loaded", false},
+                             {"material", "PLA"},
+                             {"color", "#111111"}});
+        }
+    }
+    box["slots"] = slots;
+    box["loaded_slot"] = -1;
+    box["runout"] = nullptr;
+    return box;
+}
+
+/// A revision 2 Fork frame whose boxes[] lists @p online per address.
+json fork_frame_with_links(const std::vector<std::pair<int, bool>>& online) {
+    std::vector<int> addresses;
+    json boxes = json::array();
+    for (const auto& [address, up] : online) {
+        addresses.push_back(address);
+        boxes.push_back({{"address", address}, {"online", up}, {"temp_c", up ? json(24) : json()}});
+    }
+    json box = make_fork_box_on(addresses);
+    box["api_revision"] = 2;
+    box["boxes"] = boxes;
+    return box;
+}
+
+/// The Communication Test's box query, answered by the test.
+const helix::test::FakeMoonrakerClient::RpcCall*
+comm_test_query(helix::test::FakeMoonrakerClient& client) {
+    const helix::test::FakeMoonrakerClient::RpcCall* found = nullptr;
+    for (const auto& call : client.rpc_calls) {
+        if (call.method == "printer.objects.query" && call.params.contains("objects") &&
+            call.params["objects"].contains("box") && call.params["objects"].size() == 1) {
+            found = &call;
+        }
+    }
+    return found;
+}
+
+} // namespace
+
+TEST_CASE("CFS comm test verdict reads each box's link", "[ams][cfs][fork][comm_test]") {
+    json box = fork_frame_with_links({{1, true}, {2, true}});
+
+    SECTION("every box answering passes") {
+        const AmsError v = AmsBackendCfs::comm_test_verdict(box);
+        CHECK(v.result == AmsResult::SUCCESS);
+        CHECK(v.user_msg == "Communication test passed");
+    }
+    SECTION("a box not answering fails and is named") {
+        box["boxes"][1]["online"] = false;
+        const AmsError v = AmsBackendCfs::comm_test_verdict(box);
+        CHECK(v.result == AmsResult::NOT_CONNECTED);
+        CHECK(v.user_msg == "Communication test failed");
+        CHECK(v.suggestion.find("CFS Unit 2") != std::string::npos);
+        CHECK(v.suggestion.find("CFS Unit 1") == std::string::npos);
+    }
+    SECTION("no box found on the bus fails") {
+        box["boxes"] = json::array();
+        CHECK(AmsBackendCfs::comm_test_verdict(box).result == AmsResult::NOT_CONNECTED);
+    }
+    SECTION("no status to judge by is not a pass") {
+        for (const char* flag : {"data_ready", "driver_ready"}) {
+            CAPTURE(flag);
+            json unready = box;
+            unready[flag] = false;
+            CHECK(AmsBackendCfs::comm_test_verdict(unready).result == AmsResult::WRONG_STATE);
+        }
+        json no_boxes = box;
+        no_boxes.erase("boxes");
+        CHECK(AmsBackendCfs::comm_test_verdict(no_boxes).result == AmsResult::WRONG_STATE);
+    }
+}
+
+TEST_CASE("CFS comm test is offered only where the firmware reports each box's link",
+          "[ams][cfs][fork][comm_test]") {
+    SECTION("Fork with boxes[]") {
+        CfsRemapHelper fork;
+        CfsTestAccess::handle_status(fork,
+                                     make_cfs_notification(fork_frame_with_links({{1, true}})));
+        CHECK(find_action(fork, "comm_test").has_value());
+    }
+    SECTION("Fork before boxes[]") {
+        CfsRemapHelper fork;
+        CfsTestAccess::handle_status(fork, make_cfs_notification(make_flat_fork_box()));
+        CHECK_FALSE(find_action(fork, "comm_test").has_value());
+    }
+    SECTION("Fork at the revision, with no unit list") {
+        CfsRemapHelper fork;
+        auto frame = fork_frame_with_links({{1, true}});
+        frame.erase("boxes");
+        CfsTestAccess::handle_status(fork, make_cfs_notification(frame));
+        CHECK_FALSE(find_action(fork, "comm_test").has_value());
+    }
+    SECTION("stock firmware") {
+        CfsRemapHelper stock;
+        CHECK(find_action(stock, "refresh_rfid").has_value());
+        CHECK_FALSE(find_action(stock, "comm_test").has_value());
+    }
+}
+
+TEST_CASE("CFS maintenance row promises only what its page offers", "[ams][cfs][fork][comm_test]") {
+    const auto maintenance = [](AmsBackendCfs& b) {
+        const auto sections = b.get_device_sections();
+        REQUIRE_FALSE(sections.empty());
+        REQUIRE(sections.front().id == "maintenance");
+        return sections.front().description;
+    };
+    SECTION("stock: Refresh RFID and Clean Nozzle") {
+        CfsRemapHelper stock;
+        CHECK(maintenance(stock) == "RFID and nozzle care");
+    }
+    SECTION("Fork with box links: Clean Nozzle and the link test, no RFID") {
+        CfsRemapHelper fork;
+        CfsTestAccess::handle_status(fork,
+                                     make_cfs_notification(fork_frame_with_links({{1, true}})));
+        CHECK(maintenance(fork) == "Nozzle and link care");
+    }
+    SECTION("Fork before box links: Clean Nozzle alone") {
+        CfsRemapHelper fork;
+        CfsTestAccess::handle_status(fork, make_cfs_notification(make_flat_fork_box()));
+        CHECK(maintenance(fork) == "Nozzle care");
+    }
+}
+
+TEST_CASE("CFS comm test reports the printer's answer", "[ams][cfs][fork][comm_test]") {
+    helix::test::FakeMoonrakerClient client;
+    UnansweredClientCfs fork(&client);
+    fork.mark_running();
+    CfsTestAccess::handle_status(
+        fork, make_cfs_notification(fork_frame_with_links({{1, true}, {2, true}})));
+
+    std::optional<AmsError> answer;
+    REQUIRE(fork.run_device_action("comm_test", {}, [&answer](const AmsError& r) { answer = r; })
+                .success());
+    const auto* query = comm_test_query(client);
+    REQUIRE(query != nullptr);
+    // Nothing is reported before the printer answers.
+    helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+    REQUIRE_FALSE(answer.has_value());
+
+    SECTION("a fresh reading with a box gone quiet fails, though the last frame said online") {
+        json reply = fork_frame_with_links({{1, true}, {2, false}});
+        query->success_cb(json{{"result", {{"status", {{"box", reply}}}}}});
+        helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+        REQUIRE(answer.has_value());
+        CHECK(answer->result == AmsResult::NOT_CONNECTED);
+    }
+    SECTION("every box answering passes") {
+        json reply = fork_frame_with_links({{1, true}, {2, true}});
+        query->success_cb(json{{"result", {{"status", {{"box", reply}}}}}});
+        helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+        REQUIRE(answer.has_value());
+        CHECK(answer->result == AmsResult::SUCCESS);
+    }
+    SECTION("no answer is its own result") {
+        MoonrakerError err;
+        err.type = MoonrakerErrorType::TIMEOUT;
+        err.message = "timed out";
+        query->error_cb(err);
+        helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+        REQUIRE(answer.has_value());
+        CHECK(answer->result == AmsResult::TIMEOUT);
+        CHECK(answer->user_msg == "No answer from the CFS");
     }
 }
 

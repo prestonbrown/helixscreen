@@ -844,6 +844,9 @@
   <translation tag="Command failed" ru="Ошибка команды"/>
   <translation tag="Common spools to start from" ru="Популярные катушки для начала"/>
   <translation tag="Communication Test" ru="Проверка связи"/>
+  <translation tag="Communication test failed" ru="Проверка связи не пройдена"/>
+  <translation tag="Communication test inconclusive" ru="Проверка связи не дала результата"/>
+  <translation tag="Communication test passed" ru="Проверка связи пройдена"/>
   <translation tag="Compact" ru="Компактный"/>
   <translation tag="Compare belt paths with a resonance sweep" ru="Сравнение путей ремней резонансным свипом"/>
   <translation tag="Compare your belt paths" ru="Сравните пути ремней"/>
@@ -1326,6 +1329,7 @@
   <translation tag="Estimating..." ru="Оценка..."/>
   <translation tag="Ethernet" ru="Ethernet"/>
   <translation tag="Events appear here after sessions and prints" ru="События появятся здесь после сессий и печатей"/>
+  <translation tag="Every CFS unit on the bus answered." ru="Все блоки CFS на шине ответили."/>
   <translation tag="Every browser needs a new code to control this screen" ru="Каждому браузеру понадобится новый код для управления этим экраном"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." ru="Каждому браузеру, который может управлять этим экраном, понадобится новый код сопряжения."/>
   <translation tag="Every extruder&apos;s temperature at once" ru="Температура всех экструдеров"/>
@@ -2457,6 +2461,7 @@
   <translation tag="No API connection" ru="Нет соединения с API"/>
   <translation tag="No Bluetooth printer selected — pick one in settings" ru="Bluetooth-принтер не выбран — выберите его в настройках"/>
   <translation tag="No Bluetooth printers found" ru="Bluetooth-принтеры не найдены"/>
+  <translation tag="No CFS unit answered on the bus. Check the cable and power." ru="Ни один блок CFS не ответил на шине. Проверьте кабель и питание."/>
   <translation tag="No Camera" ru="Нет камеры"/>
   <translation tag="No Endless Spool package is installed" ru="Плагин бесконечной катушки не установлен"/>
   <translation tag="No Filament Detected" ru="Филамент не обнаружен"/>
@@ -2476,6 +2481,7 @@
   <translation tag="No USB printers found" ru="USB-принтеры не найдены"/>
   <translation tag="No actions right now" ru="Сейчас нет действий"/>
   <translation tag="No active Spoolman spool." ru="Нет активной катушки Spoolman."/>
+  <translation tag="No answer from the CFS" ru="Нет ответа от CFS"/>
   <translation tag="No answer from the printer; it may still be calibrating" ru="Принтер не отвечает; возможно, калибровка ещё идёт"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." ru="Нет ответа: проверьте IP-адрес и что это устройство в Wi-Fi принтера, а не в мобильной сети."/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." ru="Нет ответа: проверьте IP-адрес и что это устройство в сети принтера."/>
@@ -2585,6 +2591,7 @@
   <translation tag="Not Now" ru="Не сейчас"/>
   <translation tag="Not Supported" ru="Не поддерживается"/>
   <translation tag="Not added" ru="Не добавлено"/>
+  <translation tag="Not answering: {}. Check the cable and power." ru="Не отвечает: {}. Проверьте кабель и питание."/>
   <translation tag="Not available here. Update from a terminal." ru="Здесь недоступно. Обновите через терминал."/>
   <translation tag="Not available now" ru="Сейчас недоступно"/>
   <translation tag="Not calibrated" ru="Не откалиброван"/>
@@ -2640,6 +2647,8 @@
   <translation tag="Nozzle Temperature" ru="Температура сопла"/>
   <translation tag="Nozzle Temperatures" ru="Температуры сопел"/>
   <translation tag="Nozzle Temps" ru="Темп. сопел"/>
+  <translation tag="Nozzle and link care" ru="Уход за соплом и связью"/>
+  <translation tag="Nozzle care" ru="Уход за соплом"/>
   <translation tag="Nozzle clean complete" ru="Очистка сопла завершена"/>
   <translation tag="Nozzle clog detected" ru="Обнаружено засорение сопла"/>
   <translation tag="Nozzle diameter" ru="Диаметр сопла"/>
@@ -3121,6 +3130,7 @@
   <translation tag="RAM" ru="RAM"/>
   <translation tag="RFCOMM connect failed" ru="Не удалось подключиться по RFCOMM"/>
   <translation tag="RFCOMM connect failed: " ru="Не удалось подключиться по RFCOMM: "/>
+  <translation tag="RFID and nozzle care" ru="RFID и уход за соплом"/>
   <translation tag="RFID reader malfunction (left)" ru="Неисправность RFID-считывателя (левый)"/>
   <translation tag="RFID reader malfunction (right)" ru="Неисправность RFID-считывателя (правый)"/>
   <translation tag="RFID, Auto-Refill, nozzle and link care" ru="RFID, автопополнение, уход за соплом и связью"/>
@@ -4045,6 +4055,7 @@
   <translation tag="The printer did not change its bed check" ru="Принтер не изменил проверку стола"/>
   <translation tag="The printer did not change its bed check: {}" ru="Принтер не изменил проверку стола: {}"/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." ru="Принтер не подтвердил начало печати ({}). Печать ещё может начаться: проверьте принтер, прежде чем запускать её снова."/>
+  <translation tag="The printer did not reply. Check that Klipper is running." ru="Принтер не ответил. Проверьте, что Klipper запущен."/>
   <translation tag="The printer did not reset the filter" ru="Принтер не сбросил счётчик фильтра"/>
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." ru="Принтер ещё не сообщил, как взять эту печатающую головку. Повторите попытку, когда его система подачи филамента завершит подключение."/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." ru="Принтер не знает этот материал, поэтому Бесконечная катушка не может подобрать ей пару."/>
@@ -4052,6 +4063,7 @@
   <translation tag="The printer finishes this measurement on its own." ru="Принтер завершит это измерение сам."/>
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" ru="Принтер остановил эту печать и не может её возобновить. Начать с начала?"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." ru="Принтер ещё не ответил на отмену. Он остановится, как только завершит стартовую последовательность."/>
+  <translation tag="The printer has not read the CFS yet. Try again in a few seconds." ru="Принтер ещё не прочитал CFS. Повторите через несколько секунд."/>
   <translation tag="The printer has not reported its axis limits yet." ru="Принтер ещё не сообщил пределы осей."/>
   <translation tag="The printer has not reported its maximum velocity yet." ru="Принтер ещё не сообщил максимальную скорость."/>
   <translation tag="The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number." ru="Принтер нагревает сопло, делает несколько коротких тестовых перемещений в углу стола и сам их измеряет. Он повторяет, пока показания не сойдутся, и затем сообщает одно число."/>
@@ -4074,6 +4086,7 @@
   <translation tag="The printer records lane {} in the toolhead, not this one" ru="По записи принтера в печатающей головке канал {}, а не этот"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." ru="Принтер отклонил этот порт: проверьте порт (Moonraker обычно использует 7125)."/>
   <translation tag="The printer rejected the filament configuration. The print was not started." ru="Принтер отклонил конфигурацию филамента. Печать не была запущена."/>
+  <translation tag="The printer replied without CFS status. Check that Klipper is running." ru="Принтер ответил без состояния CFS. Проверьте, что Klipper запущен."/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." ru="Принтер сообщает измеренные скорости вентиляторов. HelixScreen показывает их на экране «Вентиляторы»."/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." ru="Принтер не сообщает запись канала, поэтому выгрузить можно только очисткой экструдера."/>
   <translation tag="The printer requires an encrypted connection, but it rejected the encrypted job: HTTP {} {}" ru="Принтер требует зашифрованного соединения, но отклонил зашифрованное задание: HTTP {} {}"/>

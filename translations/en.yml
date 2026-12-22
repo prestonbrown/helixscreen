@@ -866,6 +866,9 @@ translations:
   Command failed: Command failed
   Common spools to start from: Common spools to start from
   Communication Test: Communication Test
+  Communication test failed: Communication test failed
+  Communication test inconclusive: Communication test inconclusive
+  Communication test passed: Communication test passed
   Compact: Compact
   Compare belt paths with a resonance sweep: Compare belt paths with a resonance sweep
   Compare your belt paths: Compare your belt paths
@@ -1390,6 +1393,7 @@ translations:
   Ethernet: Ethernet
   Events appear here after sessions and prints: Events appear here after sessions
     and prints
+  Every CFS unit on the bus answered.: Every CFS unit on the bus answered.
   Every browser needs a new code to control this screen: Every browser needs a new code to control this screen
   Every browser that can control this screen will need the new pairing code.: Every browser that can control this screen will need the new pairing code.
   Every extruder's temperature at once: Every extruder's temperature at once
@@ -2580,6 +2584,7 @@ translations:
   No Bluetooth printer selected — pick one in settings: No Bluetooth printer selected
     — pick one in settings
   No Bluetooth printers found: No Bluetooth printers found
+  No CFS unit answered on the bus. Check the cable and power.: No CFS unit answered on the bus. Check the cable and power.
   No Camera: No Camera
   No Endless Spool package is installed: No Endless Spool package is installed
   No Filament Detected: No Filament Detected
@@ -2600,6 +2605,7 @@ translations:
   No USB printers found: No USB printers found
   No actions right now: No actions right now
   No active Spoolman spool.: No active Spoolman spool.
+  No answer from the CFS: No answer from the CFS
   No answer from the printer; it may still be calibrating: No answer from the printer; it may still be calibrating
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data."
   "No answer: check the IP address and that this device is on the printer's network.": "No answer: check the IP address and that this device is on the printer's network."
@@ -2712,6 +2718,7 @@ translations:
   Not Now: Not Now
   Not Supported: Not Supported
   Not added: Not added
+  'Not answering: {}. Check the cable and power.': 'Not answering: {}. Check the cable and power.'
   Not available here. Update from a terminal.: Not available here. Update from a terminal.
   Not available now: Not available now
   Not calibrated: Not calibrated
@@ -2770,6 +2777,8 @@ translations:
   Nozzle Temperature: Nozzle Temperature
   Nozzle Temperatures: Nozzle Temperatures
   Nozzle Temps: Nozzle Temps
+  Nozzle and link care: Nozzle and link care
+  Nozzle care: Nozzle care
   'Nozzle clean complete': 'Nozzle clean complete'
   Nozzle clog detected: Nozzle clog detected
   Nozzle diameter: Nozzle diameter
@@ -3265,6 +3274,7 @@ translations:
   RAM: RAM
   RFCOMM connect failed: RFCOMM connect failed
   'RFCOMM connect failed: ': 'RFCOMM connect failed: '
+  RFID and nozzle care: RFID and nozzle care
   RFID reader malfunction (left): RFID reader malfunction (left)
   RFID reader malfunction (right): RFID reader malfunction (right)
   RFID, Auto-Refill, nozzle and link care: RFID, Auto-Refill, nozzle and link care
@@ -4251,6 +4261,7 @@ translations:
   The printer did not change its bed check: The printer did not change its bed check
   'The printer did not change its bed check: {}': 'The printer did not change its bed check: {}'
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.'
+  The printer did not reply. Check that Klipper is running.: The printer did not reply. Check that Klipper is running.
   The printer did not reset the filter: The printer did not reset the filter
   The printer doesn't know this material, so Endless Spool can't pair it.: The printer doesn't know this material, so Endless Spool can't pair it.
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.
@@ -4258,6 +4269,7 @@ translations:
   The printer halted this print and cannot resume it. Restart from the beginning?: The
     printer halted this print and cannot resume it. Restart from the beginning?
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: The printer has not answered the cancel yet. It stops once its start sequence finishes.
+  The printer has not read the CFS yet. Try again in a few seconds.: The printer has not read the CFS yet. Try again in a few seconds.
   The printer has not reported its axis limits yet.: The printer has not reported its axis limits yet.
   The printer has not reported its maximum velocity yet.: The printer has not reported its maximum velocity yet.
   ? The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number.
@@ -4284,6 +4296,7 @@ translations:
   'The printer refused that port: check the port (Moonraker is usually 7125).': 'The printer refused that port: check the port (Moonraker is usually 7125).'
   The printer rejected the filament configuration. The print was not started.: The
     printer rejected the filament configuration. The print was not started.
+  The printer replied without CFS status. Check that Klipper is running.: The printer replied without CFS status. Check that Klipper is running.
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.
   The printer reports no lane record, so only clearing the extruder can unload it.: The printer reports no lane record, so only clearing the extruder can unload it.
   'The printer requires an encrypted connection, but it rejected the encrypted job: HTTP {} {}': 'The printer requires an encrypted connection, but it rejected the encrypted job: HTTP {} {}'

@@ -805,6 +805,9 @@
   <translation tag="Command failed" ja="コマンドに失敗しました"/>
   <translation tag="Common spools to start from" ja="よく使うスプールから始める"/>
   <translation tag="Communication Test" ja="通信テスト"/>
+  <translation tag="Communication test failed" ja="通信テストに失敗しました"/>
+  <translation tag="Communication test inconclusive" ja="通信テストの結果を判定できません"/>
+  <translation tag="Communication test passed" ja="通信テストに合格しました"/>
   <translation tag="Compact" ja="コンパクト"/>
   <translation tag="Compare belt paths with a resonance sweep" ja="共振スイープでベルトパスを比較"/>
   <translation tag="Compare your belt paths" ja="ベルト経路を比較"/>
@@ -1284,6 +1287,7 @@
   <translation tag="Estimating..." ja="推定中..."/>
   <translation tag="Ethernet" ja="イーサネット"/>
   <translation tag="Events appear here after sessions and prints" ja="セッションと印刷の後にイベントがここに表示されます"/>
+  <translation tag="Every CFS unit on the bus answered." ja="バス上のすべてのCFSユニットが応答しました。"/>
   <translation tag="Every browser needs a new code to control this screen" ja="この画面を操作するには、各ブラウザに新しいコードが必要です"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." ja="この画面を操作できるすべてのブラウザで、新しいペアリングコードが必要になります。"/>
   <translation tag="Every extruder&apos;s temperature at once" ja="全エクストルーダーの温度を一覧表示"/>
@@ -2412,6 +2416,7 @@
   <translation tag="No API connection" ja="API 接続なし"/>
   <translation tag="No Bluetooth printer selected — pick one in settings" ja="Bluetooth プリンターが選択されていません — 設定で選択してください"/>
   <translation tag="No Bluetooth printers found" ja="Bluetooth プリンターが見つかりません"/>
+  <translation tag="No CFS unit answered on the bus. Check the cable and power." ja="バス上のCFSユニットが応答しません。ケーブルと電源を確認してください。"/>
   <translation tag="No Camera" ja="カメラなし"/>
   <translation tag="No Endless Spool package is installed" ja="エンドレススプール用プラグインが未インストールです"/>
   <translation tag="No Filament Detected" ja="フィラメント未検出"/>
@@ -2431,6 +2436,7 @@
   <translation tag="No USB printers found" ja="USBプリンターが見つかりません"/>
   <translation tag="No actions right now" ja="現在利用できる操作はありません"/>
   <translation tag="No active Spoolman spool." ja="Spoolmanで使用中のスプールがありません。"/>
+  <translation tag="No answer from the CFS" ja="CFSから応答がありません"/>
   <translation tag="No answer from the printer; it may still be calibrating" ja="プリンターから応答がありません。まだ校正中の可能性があります"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." ja="応答がありません: IPアドレスと、このデバイスがモバイルデータではなくプリンターのWi-Fiに接続されているか確認してください。"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." ja="応答がありません: IPアドレスと、このデバイスがプリンターと同じネットワークにあるか確認してください。"/>
@@ -2540,6 +2546,7 @@
   <translation tag="Not Now" ja="今はしない"/>
   <translation tag="Not Supported" ja="サポートされていません"/>
   <translation tag="Not added" ja="未追加"/>
+  <translation tag="Not answering: {}. Check the cable and power." ja="応答なし: {}。ケーブルと電源を確認してください。"/>
   <translation tag="Not available here. Update from a terminal." ja="ここでは利用できません。ターミナルから更新してください。"/>
   <translation tag="Not available now" ja="現在は利用できません"/>
   <translation tag="Not calibrated" ja="キャリブレーション未実施"/>
@@ -2595,6 +2602,8 @@
   <translation tag="Nozzle Temperature" ja="ノズル温度"/>
   <translation tag="Nozzle Temperatures" ja="ノズル温度"/>
   <translation tag="Nozzle Temps" ja="ノズル温度"/>
+  <translation tag="Nozzle and link care" ja="ノズルと接続のメンテナンス"/>
+  <translation tag="Nozzle care" ja="ノズルのメンテナンス"/>
   <translation tag="Nozzle clean complete" ja="ノズル清掃完了"/>
   <translation tag="Nozzle clog detected" ja="ノズルの詰まりを検出しました"/>
   <translation tag="Nozzle diameter" ja="ノズル径"/>
@@ -3064,6 +3073,7 @@
   <translation tag="RAM" ja="RAM"/>
   <translation tag="RFCOMM connect failed" ja="RFCOMM 接続に失敗しました"/>
   <translation tag="RFCOMM connect failed: " ja="RFCOMM 接続に失敗しました: "/>
+  <translation tag="RFID and nozzle care" ja="RFIDとノズルのメンテナンス"/>
   <translation tag="RFID reader malfunction (left)" ja="RFID リーダーの異常（左）"/>
   <translation tag="RFID reader malfunction (right)" ja="RFID リーダーの異常（右）"/>
   <translation tag="RFID, Auto-Refill, nozzle and link care" ja="RFID、自動補充、ノズルと接続のメンテナンス"/>
@@ -3982,6 +3992,7 @@
   <translation tag="The printer did not change its bed check" ja="プリンターはベッドチェックを変更しませんでした"/>
   <translation tag="The printer did not change its bed check: {}" ja="プリンターはベッドチェックを変更しませんでした：{}"/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." ja="プリンターが印刷開始を確認しませんでした ({})。まだ開始する可能性があります。もう一度開始する前にプリンターを確認してください。"/>
+  <translation tag="The printer did not reply. Check that Klipper is running." ja="プリンターが応答しませんでした。Klipperが動作しているか確認してください。"/>
   <translation tag="The printer did not reset the filter" ja="プリンターがフィルターをリセットしませんでした"/>
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." ja="このツールヘッドを取り付ける方法がまだプリンターから送られていません。フィラメントシステムの接続が完了してから、もう一度お試しください。"/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." ja="プリンターはこの素材を認識していないため、エンドレススプールでペアにできません。"/>
@@ -3989,6 +4000,7 @@
   <translation tag="The printer finishes this measurement on its own." ja="この測定はプリンターが最後まで行います。"/>
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" ja="プリンターはこの印刷を停止し、再開できません。最初からやり直しますか？"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." ja="プリンターからキャンセルの応答がまだありません。開始シーケンスが終わると停止します。"/>
+  <translation tag="The printer has not read the CFS yet. Try again in a few seconds." ja="プリンターはまだCFSを読み取っていません。数秒後にもう一度お試しください。"/>
   <translation tag="The printer has not reported its axis limits yet." ja="プリンターがまだ軸の範囲を報告していません。"/>
   <translation tag="The printer has not reported its maximum velocity yet." ja="プリンターがまだ最大速度を報告していません。"/>
   <translation tag="The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number." ja="プリンターはノズルを加熱し、プレートの隅で短いテスト移動を数回行って自ら測定します。測定値が一致するまで繰り返し、最後にひとつの数値を報告します。"/>
@@ -4011,6 +4023,7 @@
   <translation tag="The printer records lane {} in the toolhead, not this one" ja="プリンターの記録ではツールヘッドにあるのはレーン{}で、このレーンではありません"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." ja="プリンターがそのポートを拒否しました: ポートを確認してください(Moonrakerは通常7125)。"/>
   <translation tag="The printer rejected the filament configuration. The print was not started." ja="プリンターがフィラメント設定を拒否しました。印刷は開始されませんでした。"/>
+  <translation tag="The printer replied without CFS status. Check that Klipper is running." ja="プリンターの応答にCFSの状態がありません。Klipperが動作しているか確認してください。"/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." ja="プリンターはファンの実測回転数を報告します。HelixScreenはファン画面に表示します。"/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." ja="プリンターにレーン記録がないため、取り出すにはエクストルーダーを空にするしかありません。"/>
   <translation tag="The printer requires an encrypted connection, but it rejected the encrypted job: HTTP {} {}" ja="プリンターは暗号化接続を必要としますが、暗号化されたジョブを拒否しました: HTTP {} {}"/>

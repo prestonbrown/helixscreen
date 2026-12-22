@@ -805,6 +805,9 @@
   <translation tag="Command failed" de="Befehl fehlgeschlagen"/>
   <translation tag="Common spools to start from" de="Gängige Spulen zum Start"/>
   <translation tag="Communication Test" de="Kommunikationstest"/>
+  <translation tag="Communication test failed" de="Kommunikationstest fehlgeschlagen"/>
+  <translation tag="Communication test inconclusive" de="Kommunikationstest ohne Ergebnis"/>
+  <translation tag="Communication test passed" de="Kommunikationstest bestanden"/>
   <translation tag="Compact" de="Kompakt"/>
   <translation tag="Compare belt paths with a resonance sweep" de="Riemenpfade mit einem Resonanz-Sweep vergleichen"/>
   <translation tag="Compare your belt paths" de="Riemenpfade vergleichen"/>
@@ -1284,6 +1287,7 @@
   <translation tag="Estimating..." de="Schätzung..."/>
   <translation tag="Ethernet" de="Ethernet"/>
   <translation tag="Events appear here after sessions and prints" de="Ereignisse erscheinen hier nach Sitzungen und Drucken"/>
+  <translation tag="Every CFS unit on the bus answered." de="Jede CFS-Einheit am Bus hat geantwortet."/>
   <translation tag="Every browser needs a new code to control this screen" de="Jeder Browser braucht einen neuen Code, um diesen Bildschirm zu steuern"/>
   <translation tag="Every browser that can control this screen will need the new pairing code." de="Jeder Browser, der diesen Bildschirm steuern kann, braucht den neuen Kopplungscode."/>
   <translation tag="Every extruder&apos;s temperature at once" de="Alle Extrudertemperaturen auf einmal"/>
@@ -2412,6 +2416,7 @@
   <translation tag="No API connection" de="Keine API-Verbindung"/>
   <translation tag="No Bluetooth printer selected — pick one in settings" de="Kein Bluetooth-Drucker ausgewählt — in den Einstellungen auswählen"/>
   <translation tag="No Bluetooth printers found" de="Keine Bluetooth-Drucker gefunden"/>
+  <translation tag="No CFS unit answered on the bus. Check the cable and power." de="Keine CFS-Einheit hat am Bus geantwortet. Kabel und Stromversorgung prüfen."/>
   <translation tag="No Camera" de="Keine Kamera"/>
   <translation tag="No Endless Spool package is installed" de="Kein Plugin für die Endlosspule installiert"/>
   <translation tag="No Filament Detected" de="Kein Filament erkannt"/>
@@ -2431,6 +2436,7 @@
   <translation tag="No USB printers found" de="Keine USB-Drucker gefunden"/>
   <translation tag="No actions right now" de="Gerade keine Aktionen"/>
   <translation tag="No active Spoolman spool." de="Keine aktive Spoolman-Spule."/>
+  <translation tag="No answer from the CFS" de="Keine Antwort vom CFS"/>
   <translation tag="No answer from the printer; it may still be calibrating" de="Keine Antwort vom Drucker; die Kalibrierung läuft möglicherweise noch"/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s Wi-Fi, not mobile data." de="Keine Antwort: Prüfe die IP-Adresse und ob dieses Gerät im WLAN des Druckers ist, nicht in mobilen Daten."/>
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." de="Keine Antwort: Prüfe die IP-Adresse und ob dieses Gerät im Netzwerk des Druckers ist."/>
@@ -2540,6 +2546,7 @@
   <translation tag="Not Now" de="Nicht jetzt"/>
   <translation tag="Not Supported" de="Nicht unterstützt"/>
   <translation tag="Not added" de="Nicht hinzugefügt"/>
+  <translation tag="Not answering: {}. Check the cable and power." de="Antwortet nicht: {}. Kabel und Stromversorgung prüfen."/>
   <translation tag="Not available here. Update from a terminal." de="Hier nicht verfügbar. Update über ein Terminal."/>
   <translation tag="Not available now" de="Derzeit nicht verfügbar"/>
   <translation tag="Not calibrated" de="Nicht kalibriert"/>
@@ -2595,6 +2602,8 @@
   <translation tag="Nozzle Temperature" de="Düsentemperatur"/>
   <translation tag="Nozzle Temperatures" de="Düsentemperaturen"/>
   <translation tag="Nozzle Temps" de="Düsentemperaturen"/>
+  <translation tag="Nozzle and link care" de="Düsen- und Verbindungspflege"/>
+  <translation tag="Nozzle care" de="Düsenpflege"/>
   <translation tag="Nozzle clean complete" de="Düsenreinigung abgeschlossen"/>
   <translation tag="Nozzle clog detected" de="Verstopfte Düse erkannt"/>
   <translation tag="Nozzle diameter" de="Düsendurchmesser"/>
@@ -3064,6 +3073,7 @@
   <translation tag="RAM" de="RAM"/>
   <translation tag="RFCOMM connect failed" de="RFCOMM-Verbindung fehlgeschlagen"/>
   <translation tag="RFCOMM connect failed: " de="RFCOMM-Verbindung fehlgeschlagen: "/>
+  <translation tag="RFID and nozzle care" de="RFID- und Düsenpflege"/>
   <translation tag="RFID reader malfunction (left)" de="Fehlfunktion des RFID-Lesers (links)"/>
   <translation tag="RFID reader malfunction (right)" de="Fehlfunktion des RFID-Lesers (rechts)"/>
   <translation tag="RFID, Auto-Refill, nozzle and link care" de="RFID, automatisches Nachfüllen, Düsen- und Verbindungspflege"/>
@@ -3982,6 +3992,7 @@
   <translation tag="The printer did not change its bed check" de="Der Drucker hat seine Bettprüfung nicht geändert"/>
   <translation tag="The printer did not change its bed check: {}" de="Der Drucker hat seine Bettprüfung nicht geändert: {}"/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." de="Der Drucker hat den Druckstart nicht bestätigt ({}). Er kann trotzdem noch starten: Prüfe den Drucker, bevor du ihn erneut startest."/>
+  <translation tag="The printer did not reply. Check that Klipper is running." de="Der Drucker hat nicht geantwortet. Prüfen, ob Klipper läuft."/>
   <translation tag="The printer did not reset the filter" de="Der Drucker hat den Filter nicht zurückgesetzt"/>
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." de="Der Drucker hat noch nicht mitgeteilt, wie dieser Druckkopf aufgenommen wird. Versuche es erneut, sobald sein Filamentsystem fertig verbunden ist."/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." de="Der Drucker kennt dieses Material nicht, daher kann die Endlosspule es nicht zuordnen."/>
@@ -3989,6 +4000,7 @@
   <translation tag="The printer finishes this measurement on its own." de="Der Drucker beendet diese Messung selbst."/>
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" de="Der Drucker hat diesen Druck angehalten und kann ihn nicht fortsetzen. Von vorne neu starten?"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." de="Der Drucker hat den Abbruch noch nicht bestätigt. Er hält an, sobald seine Startsequenz beendet ist."/>
+  <translation tag="The printer has not read the CFS yet. Try again in a few seconds." de="Der Drucker hat das CFS noch nicht gelesen. In ein paar Sekunden erneut versuchen."/>
   <translation tag="The printer has not reported its axis limits yet." de="Der Drucker hat seine Achsgrenzen noch nicht gemeldet."/>
   <translation tag="The printer has not reported its maximum velocity yet." de="Der Drucker hat seine Höchstgeschwindigkeit noch nicht gemeldet."/>
   <translation tag="The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number." de="Der Drucker heizt die Düse, macht ein paar kurze Testbewegungen in einer Ecke der Platte und misst sie selbst. Er wiederholt, bis die Messwerte übereinstimmen, und meldet dann eine Zahl."/>
@@ -4011,6 +4023,7 @@
   <translation tag="The printer records lane {} in the toolhead, not this one" de="Der Drucker verzeichnet Spur {} im Druckkopf, nicht diese"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." de="Der Drucker hat diesen Port abgelehnt: Prüfe den Port (Moonraker nutzt meist 7125)."/>
   <translation tag="The printer rejected the filament configuration. The print was not started." de="Der Drucker hat die Filamentkonfiguration abgelehnt. Der Druck wurde nicht gestartet."/>
+  <translation tag="The printer replied without CFS status. Check that Klipper is running." de="Der Drucker hat ohne CFS-Status geantwortet. Prüfen, ob Klipper läuft."/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." de="Der Drucker meldet gemessene Lüfterdrehzahlen. HelixScreen zeigt sie im Lüfter-Bildschirm an."/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." de="Der Drucker meldet keine Spuraufzeichnung, daher kann nur das Leeren des Extruders entladen."/>
   <translation tag="The printer requires an encrypted connection, but it rejected the encrypted job: HTTP {} {}" de="Der Drucker verlangt eine verschlüsselte Verbindung, hat den verschlüsselten Auftrag aber abgelehnt: HTTP {} {}"/>

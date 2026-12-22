@@ -452,6 +452,8 @@ void show_detail_notification(ToastSeverity severity, const char* message, const
         // there is exactly one implementation of "toast with just a message".
         if (severity == ToastSeverity::ERROR) {
             ui_notification_error(nullptr, message, false);
+        } else if (severity == ToastSeverity::INFO) {
+            ui_notification_info(message);
         } else {
             ui_notification_warning(message);
         }
@@ -501,6 +503,11 @@ void ui_notification_error_with_detail(const char* message, const char* detail) 
 
 void ui_notification_warning_with_detail(const char* message, const char* detail) {
     show_detail_notification(ToastSeverity::WARNING, message, detail, 8000);
+}
+
+// NAMESPACE_OK: joins this header's global ui_notification_* free-function API
+void ui_notification_info_with_detail(const char* message, const char* detail) {
+    show_detail_notification(ToastSeverity::INFO, message, detail, 8000);
 }
 
 // NAMESPACE_OK: joins this header's global ui_notification_* free-function API

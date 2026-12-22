@@ -594,12 +594,26 @@ void AmsDeviceSectionDetailOverlay::on_action_clicked(lv_event_t* e) {
             if (flow->start) {
                 flow->start(action->label);
             }
-        } else if (overlay.execute(*action, {}).success()) {
-            // Whole sentence, not "{} {}" over two separately translated
-            // words: German sends the participle to the end of the
-            // clause and Japanese renders this as 〜を開始しました, and
-            // neither can be reached by concatenating "label" + "started".
-            NOTIFY_INFO(lv_tr("{} started"), device_action_label(*action));
+        } else {
+            // A backend whose printer answers later reports once it has, even if
+            // this overlay has closed by then. An answer with a headline of its
+            // own (a test's result) shows that; any other says it started.
+            const std::string label = device_action_label(*action);
+            overlay.execute(*action, {}, [label](const AmsError& result) {
+                if (!result.success()) {
+                    helix::ui::notify_ams_error(result);
+                } else if (!result.user_msg.empty()) {
+                    spdlog::info("[USER] {} ({})", result.user_msg, result.suggestion);
+                    ui_notification_info_with_detail(result.user_msg.c_str(),
+                                                     result.suggestion.c_str());
+                } else {
+                    // Whole sentence, not "{} {}" over two separately translated
+                    // words: German sends the participle to the end of the
+                    // clause and Japanese renders this as 〜を開始しました, and
+                    // neither can be reached by concatenating "label" + "started".
+                    NOTIFY_INFO(lv_tr("{} started"), label);
+                }
+            });
         }
     }
 

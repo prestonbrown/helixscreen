@@ -471,6 +471,19 @@ class AmsBackendCfs : public AmsSubscriptionBackend {
     [[nodiscard]] std::vector<helix::printer::DeviceSection> get_device_sections() const override;
     [[nodiscard]] std::vector<helix::printer::DeviceAction> get_device_actions() const override;
     AmsError do_execute_device_action(const std::string& action_id, const std::any& value) override;
+    /// Communication Test answers once a fresh `box` read has come back.
+    AmsError do_run_device_action(const std::string& action_id, const std::any& value,
+                                  DeviceActionDone on_done) override;
+
+    /// What a fresh Fork `box` reading says about the RS-485 link: success when
+    /// every box the firmware enumerated answered within its last polls, a
+    /// NOT_CONNECTED failure naming the boxes that did not (or that none was
+    /// found), and WRONG_STATE while the firmware has no status to judge by.
+    /// user_msg is the headline, suggestion the detail.
+    [[nodiscard]] static AmsError comm_test_verdict(const nlohmann::json& box_json);
+
+    /// How long the Communication Test waits for the printer's reply.
+    static constexpr uint32_t kCommTestTimeoutMs = 10000;
 
     // --- Cutter / purge-chute calibration (K1 stock dialect only) ---
     //
@@ -972,6 +985,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend {
     /// to when a box that spoke the Fork dialect reports stock units again.
     CfsMacroVariant model_macro_variant_ = CfsMacroVariant::K2;
 
+    /// The firmware has a command that re-reads spool tags. The Fork reads tags
+    /// on insert and at startup only.
+    [[nodiscard]] bool offers_rfid_refresh() const {
+        return macro_variant_ != CfsMacroVariant::Fork;
+    }
+
     /// Save-response line captured by the last chute save (main thread only:
     /// written when the save completes, read by last_chute_saved_position).
     std::string last_chute_save_line_;
@@ -1016,6 +1035,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend {
     /// Fork firmware registers BOX_PRINT_MAP (fork_has_print_map() of the
     /// merged flat state). Same writer and lifetime as fork_select_slot_.
     std::atomic<bool> fork_print_map_{false};
+
+    /// Fork firmware reports each box's link in `boxes[]` (revision 2 and later),
+    /// the only reading a Communication Test can judge by. Same writer and
+    /// lifetime as fork_select_slot_.
+    std::atomic<bool> fork_box_links_{false};
     /// box.unload_after_print_enabled as last reported: -1 when the firmware
     /// reports no such option (stock, which always unloads), else 0 or 1.
     std::atomic<int> unload_after_print_{-1};

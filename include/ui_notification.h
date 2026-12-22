@@ -226,6 +226,13 @@ void ui_notification_error_with_detail(const char* message, const char* detail);
 void ui_notification_warning_with_detail(const char* message, const char* detail);
 
 /**
+ * @brief Show an info toast with a second line, such as what a test found
+ * @see ui_notification_error_with_detail
+ */
+// NAMESPACE_OK: joins this header's global ui_notification_* free-function API
+void ui_notification_info_with_detail(const char* message, const char* detail);
+
+/**
  * @brief Show a warning toast with a "what to do" second line that never
  *        auto-dismisses
  *
