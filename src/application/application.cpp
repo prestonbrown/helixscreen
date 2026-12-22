@@ -1030,6 +1030,9 @@ int Application::run(int argc, char** argv) {
 int Application::main_loop() {
     spdlog::info("[Application] Entering main loop");
     m_running = true;
+#ifdef __ANDROID__
+    helix::MainLoopHeartbeat::set_thread_id(gettid());
+#endif
 
     uint32_t start_time = DisplayManager::get_ticks();
     m_last_timeout_check = start_time;
@@ -1218,6 +1221,10 @@ int Application::main_loop() {
                 std::chrono::duration_cast<std::chrono::microseconds>(frame_end - frame_start)
                     .count();
             TelemetryManager::instance().record_frame_time(static_cast<uint32_t>(frame_us));
+
+#ifdef __ANDROID__
+            watch_presented_frames(current_tick);
+#endif
 
             m_splash_manager.run_handoff_frame(m_display.get(), current_tick);
 

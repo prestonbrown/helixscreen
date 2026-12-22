@@ -38,15 +38,27 @@ class MainLoopHeartbeat {
         return armed_.load(std::memory_order_relaxed);
     }
 
+    /// The kernel thread id of the thread that runs the loop, set once as it starts.
+    /// 0 before that. On Android the loop does not run on the process's first thread.
+    static void set_thread_id(int tid) noexcept {
+        thread_id_.store(tid, std::memory_order_relaxed);
+    }
+
+    static int thread_id() noexcept {
+        return thread_id_.load(std::memory_order_relaxed);
+    }
+
     /// Test seam: forget that the loop ever ran.
     static void reset() noexcept {
         counter_.store(0, std::memory_order_relaxed);
+        thread_id_.store(0, std::memory_order_relaxed);
         armed_.store(false, std::memory_order_relaxed);
     }
 
   private:
     static inline std::atomic<uint64_t> counter_{0};
     static inline std::atomic<bool> armed_{false};
+    static inline std::atomic<int> thread_id_{0};
 };
 
 /**
@@ -131,6 +143,21 @@ class MainLoopHangDetector {
 
         reported_ = true;
         return static_cast<uint32_t>(stalled_ms);
+    }
+
+    /**
+     * @brief Restart the stall clock: the platform has the loop parked, so time
+     *        until the next sample does not count.
+     *
+     * A loop that is still stuck once the platform shows the app again is then
+     * timed from there and reported, whatever happened while it was hidden.
+     */
+    void hold(uint64_t count, uint64_t now_ms) noexcept {
+        seeded_ = true;
+        last_count_ = count;
+        last_change_ms_ = now_ms;
+        reported_ = false;
+        recovered_ms_ = 0;
     }
 
   private:

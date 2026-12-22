@@ -11,6 +11,7 @@
 #include "config.h"
 #include "core/file_io.h"
 #include "core/update_queue.h"
+#include "freeze_report.h"
 #include "helix_version.h"
 #include "platform_table.h"
 #include "printer_plugin_status_state.h"
@@ -1404,6 +1405,26 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
     write_file("crash.txt", "signal:11\nname:SIGSEGV\ntimestamp:1600000000\n");
     CHECK(helix::DebugBundleCollector::find_crash_txt(temp_dir_.string()).find("SIGSEGV") !=
           std::string::npos);
+}
+
+TEST_CASE_METHOD(DebugBundleTestFixture,
+                 "DebugBundleCollector: a bundle carries the last freeze report, sanitized",
+                 "[debug-bundle][freeze]") {
+    helix::ScopedEnv config_dir("HELIX_CONFIG_DIR", temp_dir_.c_str());
+    REQUIRE(helix::freeze_report::path() == (temp_dir_ / "freeze_report.txt").string());
+    CHECK_FALSE(helix::DebugBundleCollector::collect().contains("freeze_report"));
+
+    helix::freeze_report::Freeze freeze;
+    freeze.what = "main loop stopped";
+    freeze.stalled_ms = 20001;
+    freeze.log_tail = "link to aa:bb:cc:dd:ee:ff up";
+    REQUIRE(helix::freeze_report::save(freeze));
+
+    const auto bundle = helix::DebugBundleCollector::collect();
+    REQUIRE(bundle.contains("freeze_report"));
+    const auto text = bundle["freeze_report"].get<std::string>();
+    CHECK(text.find("main loop stopped for 20001 ms") != std::string::npos);
+    CHECK(text.find("aa:bb:cc:dd:ee:ff") == std::string::npos);
 }
 
 // Update diagnostics [debug-bundle][update]
