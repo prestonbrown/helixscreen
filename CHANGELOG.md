@@ -5,6 +5,112 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-beta.2] - 2026-12-21
+
+The second beta of the 1.2 line. It adds the Gauge PA pressure advance measurement for printers with a nozzle force sensor, a new lane editor and a spool registry that works without Spoolman, and a large round of work to make the K2 and other small boards feel faster. It also repairs a printer.cfg that the power-loss include had broken, and makes failed WiFi joins retry and explain themselves. Saving a pressure advance or input shaper value now applies it live. Features can still arrive between betas.
+
+**Upgrading with the power-loss mesh include?** Earlier builds could put the include after Klipper's SAVE_CONFIG block, where Klipper ignores every saved value. Open **Settings > Printing** and press **Add**: it moves the include above the block, merges a block a SAVE_CONFIG split in two, backs printer.cfg up first, and asks you to restart Klipper.
+
+### Added
+
+**Pressure advance**
+
+- **Gauge PA** (#1934) - on a printer with a nozzle force sensor, a **Gauge PA** switch in **Settings > Printing** installs a Klipper companion that measures pressure advance from the force the nozzle feels while the flow changes. The measured K is recorded and can be saved to its spool. It fits K from the slow-down steps, refuses a flat signal, stops a run that fails, and keeps the fit from stalling Klipper. It runs on the K2 community firmware through its own commands and the wastebin, and reads a load cell set up inside Kalico's `[load_cell_probe]`. It refuses to start while the K2's motors initialize or the CFS has no loaded lane on record.
+- **Calibrate PA from a slot** - a lane's menu offers **Calibrate PA** for the slot feeding the nozzle, opening the calibration at the spool's temperature with its material named on the result.
+- **File analysis flags a file that sets pressure advance itself**, so you know the sliced value will override the measured one.
+- **Klipper companions** - HelixScreen can install the small Klipper add-ons that a feature needs. A switch that needs one installs it, and a printer whose firmware manages printer.cfg is left alone.
+
+**Filament and spools**
+
+- **A new lane editor** - the editor has a lane strip with the lane's filament, color and remaining weight, a Slot Settings row, **Clear** and **My Spools**. Each confirmed change saves and the editor stays open. The Filament panel lists brands on the left and products on the right, the color panel leads with the printer's lane colors and keeps a pick only on **Confirm**, and the Remaining keypad offers 250, 500, 750 and 1000 g.
+- **Spools without Spoolman** (#1861) - a printer running LaneTag for Klipper keeps its own spool registry. The **Filament Management** screen lists, adds, edits and archives those spools by hand, a lane can hold one, linked lanes stay in step with the registry, and spools can be copied into Spoolman later. The screen is translated in every language.
+- **Endless Spool as a header chip** - the diagram no longer moves when Endless Spool is on, and a long chain notifies once.
+- **Multi-color lanes show their colors inside the tube**, with smooth band edges.
+- **INDX Load and Measure** (#2371) - a tool that already holds filament loads by INDX's own question, and Load and Measure is offered.
+- **Custom bed drying** - the bed-drying dialog ends in **Custom**: a bed temperature of 45 to 90 C and a length of 1 to 48 hours, remembered between runs.
+- **First-Layer Coach** - while it is judging, tap a strip in the list to judge that one.
+- **Nozzle size of a print another client started** - when a print starts from Fluidd or another app, a question asks whether the nozzle size is right. An opted-in upload hold also covers a nozzle size mismatch. On Kalico the nozzle size is saved to the config and applied live.
+
+**Home screen and display**
+
+- **A Files tile that fills a page** - a full-page Files tile shows the print file panel, and the Print Files button on the print card jumps to it.
+- **Printer pictures** - a plain flat top for the Creator 5 block.
+
+### Fixed
+
+**printer.cfg and power-loss recovery**
+
+- **The power-loss include goes above SAVE_CONFIG** - the include no longer ends up after Klipper's SAVE_CONFIG block, and one placed there shows as not added.
+- **Add repairs a broken printer.cfg** - it merges a block the old include split, in both the power-loss and companion includes, and never duplicates the include when it moves it.
+- **A repair asks for a Klipper restart** - the screen offers it once, keeps asking across a Moonraker restart, and clears the request only when Klipper holds the repaired block. It waits for a running job to end, and refuses when the print state cannot be read.
+- **Printers whose firmware manages printer.cfg** - the companions never edit it and their switches are hidden.
+
+**Network and WiFi**
+
+- **A failed WiFi join retries once on a fresh profile** - a network that changed since it was saved no longer fails however right the password is. The retry keeps a profile that holds its own address settings and replaces the old one only when the new one joins.
+- **WiFi failures name a likely cause** - a WPA3-only network is marked in the scan, and a failed join in Settings or the setup wizard says when WPA3 or a 2.4 GHz-only radio may be why.
+- **Printers found after a Klipper restart** (#2362) - hardware discovery that was deferred at boot or after a restart runs once Klipper settles.
+
+**Tool changers**
+
+- **Tool numbers follow the printer** (#2297) - each head is named by its own tool number, not its position, and slicer tool numbers pick the head that holds them. A tool changer with remapped or out-of-order numbers no longer shows "Tool is not assigned".
+- **Z-Mod heads** - a load heats before it loads, shows its real steps and ends on the firmware's reply, a console load reads as loading, and a cleared head reads as unset instead of a written gray PLA.
+- **A lane edit that names no tool number asks for no remap.**
+
+**Android**
+
+- **Display Sleep on a tablet that stays awake** (#2370) - Display Sleep dims behind a tap-to-wake overlay instead of leaving a black screen, and follows plugging the tablet in or out.
+- **A lost graphics context recovers** (#2370) - the renderer is rebuilt, and retried each frame if it could not be remade.
+
+**Filament systems**
+
+- **K2 CFS** - the step bar follows the box's own operation, a hand-pull and a cool-down read as such, a command the box stops shows its instruction, and a loaded bay's path stops at the output tube while the toolhead switch reads empty. A stopped command the app started is no longer recorded as a success, and a cut-short product name no longer returns the box's old one.
+- **AFC lanes keep their own spool when tools move** - when AFC gives a tool to another lane, as it does when a print starts, that lane no longer shows the material and color of the lane the tool came from.
+- **Lane labels and page arrows** - the temperature and humidity card no longer covers a lane's tool tag, and the arrows that page between units are centered in their buttons.
+- **An idle hand-pull stays quiet after a reconnect** (#1497).
+- **Spoolman** - the active spool is no longer linked to a second lane.
+- **INDX** (#2371) - a Suite load keeps the tool's material and color.
+- **Lane edits** - an edit keeps its colors until the printer echoes it, stops waiting when its save times out, and goes to the lane shown. A spool moves out of its old lane only once the new one holds it, a half-saved change says which half, and a filament without a material asks for one.
+- **Colors** - a clear blue names as Blue and a dark teal as Teal, not Cyan. A multi-color spool's save is recognized however its colors are spelled.
+- **Remaining keypad** - a whole-number field opens on the current value, so **Set** alone keeps a fractional weight.
+
+**Settings and saves**
+
+- **A failed save says what happened** - the message names the setting and whether it was put back, and a backup whose file was not restored is kept and named.
+- **A running print refuses a restart** - an undo or a save that needs Klipper to restart checks for a job first, and a lost reply is not reported as a failure.
+- **Config edits restart Klipper with RESTART** instead of FIRMWARE_RESTART, so the printer's boards are not reset.
+- **Z offset** - Save works with Z Offset by Material off where the start macro applies per-material offsets, and the saved line promises only what Save would write.
+- **Pressure advance sweep** - undoing an interrupted sweep restores every extruder and the limits Klipper was running, and square corner velocity keeps its decimals.
+- **Timelapse** - on a printer whose firmware records timelapses (Snapmaker U1), every switch controls the firmware's setting, and a change made on the printer becomes your choice.
+
+**Display and UI**
+
+- **UI scale** - Settings lists only the scales that fit the screen, and a stored scale that does not fit starts at Automatic. An 800x480 panel can no longer pick a layout narrower than the smallest one.
+- **G-code preview** - strokes draw at their real width and antialiased on every board, and a layer that cannot be read says when part of it was drawn.
+- **Smaller fixes** - "No printers found" is centered in printer setup, plugin dialogs are centered and width-capped, the Filament panel's columns clear their scrollbars, and a restart toast is translated in every language.
+
+**Large and small hosts**
+
+- **File analysis stays off a print on hosts under 256 MB**, and .3mf conversion is paced while a print runs.
+- **An update asks for the space it uses**, and the error says how much it needs.
+
+### Changed
+
+**Performance on the K2 and other small boards** (#2374)
+
+- **Screens open faster** - closed screens keep their widgets while memory allows, and the most-opened ones are built in quiet moments after boot. A board with less free memory releases them under pressure and on a theme or layout change.
+- **Covered screens stop drawing** - heater pulses, fan spins and the printer picture's glow stop while something covers them, and progress bar sheens and pulses follow the **Animations** setting.
+- **Unit drawings and thumbnails** decode once and are held once, in an 8 MB image cache on boards with enough memory that empties under memory pressure.
+- **Fewer wasted layouts** - text areas and images skip forced layouts until their first size, and LED Settings builds its per-state rows only while auto state is on.
+- **Filament lines and regular expressions** - gradient filament lines take a third of the line draws, and pattern matching skips starts that cannot match.
+- **K1 and other MIPS printers** - the program binary is ordered by traced hot code, so less of it pages in from the flash.
+
+**Other changes**
+
+- **The spool screen is named Filament Management** in every language and the user guide.
+- **Saving applies live** - saving a linear or nonlinear pressure advance, an input shaper or a Kalico nozzle size applies it with no Klipper restart where Klipper allows it, and restarts Klipper otherwise.
+- **Debug bundles** show per-step timing and an "Uploading..." status.
+
 ## [1.2.0-beta.1] - 2026-12-18
 
 The first beta of the 1.2 line, published to the Beta and Dev channels. A beta is intended to be usable day to day and may have rough edges; features can still arrive between betas, and the feature freeze starts at the first release candidate. iPhone and iPad testers can join through the public TestFlight link. Over 1.1, 1.2 brings:
@@ -11721,6 +11827,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-beta.2]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.1...v1.2.0-beta.2
 [1.2.0-beta.1]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.12...v1.2.0-beta.1
 [1.2.0-alpha.12]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.11...v1.2.0-alpha.12
 [1.2.0-alpha.11]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.10...v1.2.0-alpha.11
