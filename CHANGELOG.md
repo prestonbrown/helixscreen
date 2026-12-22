@@ -50,7 +50,7 @@ HelixScreen 1.1.5 is a fix release for the stable line. It fixes klipper-toolcha
 - **Display sleep and wake reach firmware that switches its lights with the screen** (#2344).
 - **Timelapse** - every timelapse switch controls what records timelapses, and a change made on the printer is kept.
 - **Klipper not ready** - versions show, and discovery deferred at boot or after a restart runs once Klippy settles (#2362).
-- **Centered layouts** - the plugin install dialog and several empty states are centered, and so are the arrows that page between filament units.
+- **Centered layouts** - the plugin install dialog and several empty states are centered, and so are the arrows that page between filament units. On the Tune screen, the speed row fits at 480x320.
 - **Qidi Q2 and Plus 4** (#2351) - a printer on its factory name is recognized as the right model. A stock Q2 could be taken for a Plus 4, and a Plus 4 for a Sovol.
 - **Other printer models** - an AD5X on current Z-Mod and an FLSUN S1 are recognized, and a renamed Creality K2 or Ender-3 V3 is no longer taken for a different printer: the setup wizard asks which one it is.
 - **Print Status tile** - while disconnected it ignores taps.
