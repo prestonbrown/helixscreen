@@ -955,156 +955,25 @@ void InputShaperPanel::cancel_calibration() {
     set_state(State::IDLE);
 }
 
-void InputShaperPanel::apply_recommendation() {
-    if (!calibrator_) {
-        spdlog::error("[InputShaper] Cannot apply - no calibrator");
-        return;
-    }
-
-    auto tok = lifetime_.token();
-
-    // If both axes have results, apply X first then chain Y
-    if (x_result_.is_valid() && y_result_.is_valid()) {
-        std::string x_type = x_result_.shaper_type;
-        float x_freq = x_result_.shaper_freq;
-        if (!resolve_shaper_for_apply('X', x_type, x_freq)) {
-            x_type = x_result_.shaper_type;
-            x_freq = x_result_.shaper_freq;
-        }
-
-        // Resolve Y now, not in the X-success callback: Save closes the panel and
-        // clears the results before that callback runs.
-        std::string y_type = recommended_type_;
-        float y_freq = recommended_freq_;
-        if (!resolve_shaper_for_apply('Y', y_type, y_freq)) {
-            y_type = recommended_type_;
-            y_freq = recommended_freq_;
-        }
-
-        spdlog::info("[InputShaper] Applying X axis shaper: {} @ {:.1f} Hz", x_type, x_freq);
-
-        helix::calibration::ApplyConfig x_config;
-        x_config.axis = 'X';
-        x_config.shaper_type = x_type;
-        x_config.frequency = x_freq;
-
-        calibrator_->apply_settings(
-            x_config,
-            [this, tok, x_type, x_freq, y_type, y_freq]() {
-                // L081 Mechanism C: calls apply_y_after_x() (which touches
-                // api_/lifetime_). Marshal to main.
-                tok.defer("InputShaperPanel::apply_x_success", [this, x_type, x_freq, y_type,
-                                                                y_freq]() {
-                    spdlog::info("[InputShaper] X axis settings applied");
-                    record_applied_shaper('X', x_type, x_freq);
-                    // Chain Y apply if we have a recommendation
-                    if (!y_type.empty() && y_freq > 0) {
-                        apply_y_after_x(y_type, y_freq);
-                    } else {
-                        ToastManager::instance().show(
-                            ToastSeverity::SUCCESS, lv_tr("Input shaper settings applied!"), 2500);
-                    }
-                });
-            },
-            [tok](const std::string& err) {
-                spdlog::error("[InputShaper] Failed to apply X settings: {}", err);
-                tok.defer("InputShaperPanel::apply_x_error", []() {
-                    ToastManager::instance().show(ToastSeverity::ERROR,
-                                                  lv_tr("Failed to apply settings"), 3000);
-                });
-            });
-    } else if (!recommended_type_.empty() && recommended_freq_ > 0) {
-        // Single axis apply
-        std::string type = recommended_type_;
-        float freq = recommended_freq_;
-        if (!resolve_shaper_for_apply(last_calibrated_axis_, type, freq)) {
-            type = recommended_type_;
-            freq = recommended_freq_;
-        }
-
-        spdlog::info("[InputShaper] Applying {} axis shaper: {} @ {:.1f} Hz", last_calibrated_axis_,
-                     type, freq);
-
-        helix::calibration::ApplyConfig config;
-        config.axis = last_calibrated_axis_;
-        config.shaper_type = type;
-        config.frequency = freq;
-
-        calibrator_->apply_settings(
-            config,
-            [this, tok, axis = last_calibrated_axis_, type, freq]() {
-                spdlog::info("[InputShaper] Settings applied successfully");
-                tok.defer("InputShaperPanel::apply_success", [this, axis, type, freq]() {
-                    record_applied_shaper(axis, type, freq);
-                    ToastManager::instance().show(ToastSeverity::SUCCESS,
-                                                  lv_tr("Input shaper settings applied!"), 2500);
-                });
-            },
-            [tok](const std::string& err) {
-                spdlog::error("[InputShaper] Failed to apply settings: {}", err);
-                tok.defer("InputShaperPanel::apply_error", []() {
-                    ToastManager::instance().show(ToastSeverity::ERROR,
-                                                  lv_tr("Failed to apply settings"), 3000);
-                });
-            });
-    } else {
-        spdlog::error("[InputShaper] Cannot apply - no valid recommendation");
-    }
-}
-
-void InputShaperPanel::record_applied_shaper(char axis, const std::string& type, float freq) {
+void InputShaperPanel::record_saved_shaper(const std::vector<helix::system::ConfigEdit>& edits) {
     if (!api_) {
         return;
     }
+    const InputShaperConfig saved =
+        helix::settings_apply::rules::shaper_config_from_edits(edits, nullptr);
     auto& history = helix::calibration::CalibrationHistory::instance();
-    // The two axes apply one after the other: each keeps what the other recorded.
+    // A one-axis save keeps what the other axis recorded.
     nlohmann::json values = nlohmann::json::object();
     if (const auto* last = history.entry("input_shaper")) {
         values = last->values;
     }
-    values[std::string(1, static_cast<char>(std::tolower(axis)))] = {{"type", type},
-                                                                     {"freq", freq}};
+    if (!saved.shaper_type_x.empty()) {
+        values["x"] = {{"type", saved.shaper_type_x}, {"freq", saved.shaper_freq_x}};
+    }
+    if (!saved.shaper_type_y.empty()) {
+        values["y"] = {{"type", saved.shaper_type_y}, {"freq", saved.shaper_freq_y}};
+    }
     history.record(*api_, "input_shaper", "", values);
-}
-
-void InputShaperPanel::apply_y_after_x(const std::string& shaper_type, float freq) {
-    spdlog::info("[InputShaper] Applying Y axis shaper: {} @ {:.1f} Hz", shaper_type, freq);
-
-    helix::calibration::ApplyConfig y_config;
-    y_config.axis = 'Y';
-    y_config.shaper_type = shaper_type;
-    y_config.frequency = freq;
-
-    auto tok = lifetime_.token();
-    calibrator_->apply_settings(
-        y_config,
-        [this, tok, shaper_type, freq]() {
-            // L081 Mechanism C: reads api_, calls lifetime_.token() (member access).
-            // Marshal to main.
-            tok.defer("InputShaperPanel::apply_y_success", [this, shaper_type, freq]() {
-                spdlog::info("[InputShaper] Both axis settings applied");
-                record_applied_shaper('Y', shaper_type, freq);
-                ToastManager::instance().show(ToastSeverity::SUCCESS,
-                                              lv_tr("Input shaper settings applied!"), 2500);
-                // Refresh the current config display
-                if (api_) {
-                    auto tok2 = lifetime_.token();
-                    api_->advanced().get_input_shaper_config(
-                        [this, tok2](const InputShaperConfig& config) {
-                            tok2.defer("InputShaperPanel::populate_after_y",
-                                       [this, config]() { populate_current_config(config); });
-                        },
-                        [](const MoonrakerError&) {});
-                }
-            });
-        },
-        [tok](const std::string& err) {
-            spdlog::error("[InputShaper] Failed to apply Y settings: {}", err);
-            tok.defer("InputShaperPanel::apply_y_error", []() {
-                ToastManager::instance().show(ToastSeverity::WARNING,
-                                              lv_tr("X axis applied, but Y axis failed"), 4000);
-            });
-        });
 }
 
 void InputShaperPanel::save_configuration() {
@@ -1173,6 +1042,7 @@ void InputShaperPanel::apply_shaper_change(helix::settings_apply::SettingChange 
                 return;
             }
             if (result.outcome == Outcome::SavedForNextRestart) {
+                record_saved_shaper(edits);
                 ToastManager::instance().show(
                     ToastSeverity::WARNING,
                     lv_tr(helix::settings_apply::saved_for_next_restart_message()), 5000);
@@ -1185,6 +1055,7 @@ void InputShaperPanel::apply_shaper_change(helix::settings_apply::SettingChange 
                     helix::settings_apply::rules::shaper_config_from_edits(
                         edits, has_config_before_ ? &config_before_ : nullptr));
             }
+            record_saved_shaper(edits);
             spdlog::info("[InputShaper] Input shaper settings saved ({})",
                          result.route == helix::settings_apply::Route::Live ? "live"
                                                                             : "Klipper restarted");
@@ -2276,11 +2147,6 @@ void InputShaperPanel::handle_measure_clicked() {
 void InputShaperPanel::handle_cancel_clicked() {
     spdlog::debug("[InputShaper] Cancel clicked");
     cancel_calibration();
-}
-
-void InputShaperPanel::handle_apply_clicked() {
-    spdlog::debug("[InputShaper] Apply clicked");
-    apply_recommendation();
 }
 
 void InputShaperPanel::handle_close_clicked() {
