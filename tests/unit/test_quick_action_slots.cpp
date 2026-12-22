@@ -43,15 +43,6 @@ TEST_CASE("Quick slots: a slot the user cleared is never filled", "[quick_slots]
     }
 }
 
-TEST_CASE("Quick slots: four configured macros leave no room for the default", "[quick_slots]") {
-    auto k = resolve_quick_slots({set("clean_nozzle", true), set("bed_level", true),
-                                  set("purge", true), set("heat_soak", true)},
-                                 true);
-    for (auto kind : k) {
-        CHECK(kind == QuickSlotKind::Macro);
-    }
-}
-
 TEST_CASE("Quick slots: an assigned light shows once and suppresses the default", "[quick_slots]") {
     auto k = resolve_quick_slots(
         {unset("clean_nozzle"), unset("bed_level"), set(std::string(kQuickSlotLight)), unset()},

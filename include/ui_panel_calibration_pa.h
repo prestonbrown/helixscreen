@@ -20,6 +20,7 @@
 #include <lvgl.h>
 #include <optional>
 #include <string>
+#include <utility>
 
 /**
  * @file ui_panel_calibration_pa.h
@@ -279,6 +280,10 @@ class PACalibrationPanel : public OverlayBase {
     /// Selects the preset named like the selected tool's filament, and its
     /// temperature, when there is one. Called as the screen opens.
     void adopt_loaded_preset();
+    /// adopt_loaded_preset() when another lane's filament is measured than the
+    /// preset was last chosen for. The preset is left alone while a run or its
+    /// result is on screen, and where a slot's Calibrate PA chose the filament.
+    void follow_measured_lane();
     /// The lane whose filament a run extrudes: the picked tool's where there is a
     /// picker, else the lane in the nozzle. Nullopt when the filament system names none.
     [[nodiscard]] std::optional<SlotInfo> measured_lane() const;
@@ -328,7 +333,9 @@ class PACalibrationPanel : public OverlayBase {
     bool have_result_ = false;
     /// Tool and temperature the stored result came from. A K with no material
     /// or temperature attached to it is nearly useless a week later.
-    int result_tool_ = 0; ///< -1 when no lane fed the measured nozzle
+    /// The lane measured, as it was when the result came. Nullopt when none fed
+    /// the nozzle, and then no lane takes the result.
+    std::optional<SlotInfo> result_lane_;
     int result_temp_ = 0;
     std::string result_material_;
     /// The material of the filament the panel was opened for, named on the
@@ -429,6 +436,10 @@ class PACalibrationPanel : public OverlayBase {
     /// Follows the printer's own active tool, so the chips show what is
     /// actually mounted rather than what was last tapped.
     ObserverGuard active_tool_observer_;
+    ObserverGuard current_slot_observer_;
+    ObserverGuard filament_loaded_observer_;
+    /// The measured lane and its material the preset was last chosen for.
+    std::pair<int, std::string> preset_lane_{-1, {}};
 
     // Heat-up tracking
     ObserverGuard temp_observer_;

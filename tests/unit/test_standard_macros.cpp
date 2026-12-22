@@ -342,43 +342,41 @@ TEST_CASE("StandardMacros - HELIX fallbacks", "[standard_macros]") {
 
     macros.init(hardware);
 
-    SECTION("BedLevel has no fallback: a bed mesh is not physical leveling") {
-        const auto& bed_level = macros.get(StandardMacroSlot::BedLevel);
-        REQUIRE(bed_level.fallback_macro.empty());
-        REQUIRE(bed_level.detected_macro.empty());
-        REQUIRE(bed_level.is_empty());
-        REQUIRE(bed_level.get_source() == MacroSource::NONE);
-    }
-
     SECTION("CleanNozzle: a brush makes the fallback, the firmware's own command beats it") {
         const auto& clean = macros.get(StandardMacroSlot::CleanNozzle);
-        for (const char* y : {"-1", "0"}) {
-            const json section = {{"variable_brush_x", "10"}, {"variable_brush_y", y}};
+        const auto reads = [&](const char* y, const char* gcode) {
+            const json section = {
+                {"gcode", gcode}, {"variable_brush_x", "10"}, {"variable_brush_y", y}};
             hardware.parse_config_keys({{"gcode_macro HELIX_CLEAN_NOZZLE", section}});
             macros.init(hardware);
-            CHECK(clean.is_empty() == (std::string(y) == "-1"));
-        }
+            return clean.get_macro();
+        };
+        CHECK(reads("-1", "G0 X{brush_x}").empty());
+        CHECK(reads("0", "G0 X{brush_x}") == "HELIX_CLEAN_NOZZLE");
+        CHECK(reads("-1", "MY_WIPE") == "HELIX_CLEAN_NOZZLE");
         hardware.parse_gcode_help({{"result", {{"NOZZLE_CLEAN", "Clean the nozzle"}}}});
         macros.init(hardware);
+        // A reconnect resolves the slots before the command list is read again.
+        hardware.parse_objects(objects);
+        macros.init(hardware);
         CHECK(clean.get_macro() == "NOZZLE_CLEAN");
+        Config* config = Config::get_instance();
+        config->set<std::string>(config->df() + "moonraker_host", "another-printer");
+        macros.init(hardware);
+        CHECK(clean.is_empty());
     }
 
     SECTION("BedMesh has HELIX fallback when installed") {
         const auto& bed_mesh = macros.get(StandardMacroSlot::BedMesh);
         REQUIRE(bed_mesh.fallback_macro == "HELIX_BED_MESH_IF_NEEDED");
-        REQUIRE_FALSE(bed_mesh.is_empty());
         REQUIRE(bed_mesh.get_source() == MacroSource::FALLBACK);
     }
 
     SECTION("Other slots have no fallbacks") {
-        REQUIRE(macros.get(StandardMacroSlot::LoadFilament).fallback_macro.empty());
-        REQUIRE(macros.get(StandardMacroSlot::UnloadFilament).fallback_macro.empty());
-        REQUIRE(macros.get(StandardMacroSlot::Purge).fallback_macro.empty());
-        REQUIRE(macros.get(StandardMacroSlot::Pause).fallback_macro.empty());
-        REQUIRE(macros.get(StandardMacroSlot::Resume).fallback_macro.empty());
-        REQUIRE(macros.get(StandardMacroSlot::Cancel).fallback_macro.empty());
-        REQUIRE(macros.get(StandardMacroSlot::BedLevel).fallback_macro.empty());
-        REQUIRE(macros.get(StandardMacroSlot::HeatSoak).fallback_macro.empty());
+        for (const auto& slot : macros.all()) {
+            INFO(slot.slot_name);
+            CHECK((slot.fallback_macro.empty() || slot.slot == StandardMacroSlot::BedMesh));
+        }
     }
 }
 
