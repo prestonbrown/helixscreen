@@ -26,6 +26,7 @@
 #include "pa_tower_start.h"
 #include "panel_widget_manager.h"
 #include "preset_materials.h"
+#include "print_area.h"
 #include "print_job_state.h"
 #include "print_lifecycle_state.h"
 #include "printer_discovery.h"
@@ -218,7 +219,6 @@ void SkewRingRunner::init_subjects() {
     UI_MANAGED_SUBJECT_INT(has_last_, 0, "skew_ring_has_last", subjects_);
     UI_MANAGED_SUBJECT_INT(has_error_, 0, "skew_ring_has_error", subjects_);
     UI_MANAGED_SUBJECT_INT(choosing_subject_, 0, "skew_ring_choosing", subjects_);
-    UI_MANAGED_SUBJECT_INT(cool_, 0, "skew_ring_cool", subjects_);
     UI_MANAGED_SUBJECT_INT(direction_, -1, "skew_ring_direction", subjects_);
     UI_MANAGED_SUBJECT_INT(side_, 0, "skew_ring_side", subjects_);
     UI_MANAGED_SUBJECT_INT(ring_subject_, skew_ring::kRingSizesMm[0], "skew_ring_mm", subjects_);
@@ -319,7 +319,7 @@ float SkewRingRunner::nozzle_mm() const {
 
 std::vector<int> SkewRingRunner::rings_that_fit() const {
     std::vector<int> rings;
-    if (const auto area = test_print_area(state_)) {
+    if (const auto area = tuning::print_area_of(state_)) {
         const double room = std::min(area->x_max - area->x_min, area->y_max - area->y_min);
         for (const int ring : skew_ring::kRingSizesMm) {
             if (ring + skew_ring::kTabsMm <= room) {
@@ -437,7 +437,7 @@ void SkewRingRunner::begin_print() {
                          "its filament system has finished connecting."));
         return;
     }
-    job.bed = *test_print_area(state_);
+    job.bed = *tuning::print_area_of(state_);
     const int tool = tool_number_for_extruder(job.machine.heater).value_or(0);
     const auto branded = MaterialSettingsManager::instance().get_preset_filament(preset_);
     job.max_flow_mm3_s = max_flow::limit_for(job.machine.material,
@@ -928,11 +928,9 @@ void SkewRingRunner::publish_measure() {
 
 void SkewRingRunner::publish_cooling() {
     if (stage_ != SkewRingStage::Cooling) {
-        lv_subject_set_int(&cool_, 0);
         return;
     }
     const int bed = bed_c();
-    lv_subject_set_int(&cool_, bed > 0 && bed < kCoolBedC ? 1 : 0);
     spot_.set(bed > 0 ? fmt::format(fmt::runtime(lv_tr("Bed {}")), units::format_display_temp(bed))
                       : std::string());
     lv_subject_set_int(&ring_subject_, current_ ? current_->session.ring_mm() : printing_ring_);

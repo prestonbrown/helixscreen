@@ -221,10 +221,8 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: print, cool, measure", "[calibration][
     CHECK(api->files_mock().deleted_files() == std::vector<std::string>{"gcodes/" + kFile});
 
     CHECK(runner->buttons().primary.label == "Skip");
-    CHECK(number("skew_ring_cool") == 0);
     bed_temp(39);
     CHECK(runner->buttons().primary.label == "Measure");
-    CHECK(number("skew_ring_cool") == 1);
     CHECK(runner->stage() == SkewRingStage::Cooling);
     runner->skip_cooling();
     CHECK(runner->stage() == SkewRingStage::Measuring);

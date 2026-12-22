@@ -24,7 +24,7 @@
 #include "thermal_rate_model.h"
 #include "z_offset_calibration_approach.h"
 #if !defined(HELIX_PLATFORM_ESP32)
-#include "pa_tower_start.h"
+#include "print_area.h"
 #include "skew_ring.h"
 #endif
 
@@ -94,7 +94,7 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
     in.has_heated_bed = hardware.has_heater_bed();
 #if !defined(HELIX_PLATFORM_ESP32)
     // The firmware ships neither the ring's toolpaths nor its screen.
-    if (const auto area = helix::ui::test_print_area(state)) {
+    if (const auto area = helix::tuning::print_area_of(state)) {
         in.skew_ring_fits = helix::skew_ring::pick_ring(*area).has_value();
     }
 #endif

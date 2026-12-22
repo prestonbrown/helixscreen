@@ -13,10 +13,6 @@
 #include <functional>
 #include <string>
 
-namespace helix {
-class PrinterState;
-}
-
 namespace helix::ui {
 
 /// Whether the app knows the tower's head holds no filament. @p tool is the tool the tower
@@ -40,8 +36,5 @@ void confirm_tower_print(const std::string& message, LifetimeToken owner,
 /// The bed area a test print may use, from the printer's axes, plate and kinematics.
 /// nullopt when the axes are unknown.
 [[nodiscard]] std::optional<helix::tuning::PrintArea> test_print_area();
-/// The same for @p state.
-[[nodiscard]] std::optional<helix::tuning::PrintArea>
-test_print_area(const helix::PrinterState& state);
 
 } // namespace helix::ui

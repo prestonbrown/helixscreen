@@ -238,7 +238,6 @@ class SkewRingRunner {
     helix::Subject has_last_{};
     helix::Subject has_error_{};
     helix::Subject choosing_subject_{};
-    helix::Subject cool_{};
     helix::Subject direction_{};
     helix::Subject side_{};
     helix::Subject ring_subject_{};

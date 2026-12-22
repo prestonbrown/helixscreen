@@ -11,9 +11,9 @@
 #include "bed_drying_controller.h"
 #include "bed_plate_context.h"
 #include "macro_param_cache.h"
+#include "print_area.h"
 #include "print_start_analyzer.h"
 #include "printer_discovery.h"
-#include "printer_motion_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/filament_ops_widget.h"
 #include "system/usage_actions.h"
@@ -77,33 +77,7 @@ helix::tuning::MachineMacros test_print_macros() {
 }
 
 std::optional<helix::tuning::PrintArea> test_print_area() {
-    return test_print_area(get_printer_state());
-}
-
-std::optional<helix::tuning::PrintArea> test_print_area(const helix::PrinterState& state) {
-    const AxisBounds machine = state.motion_state().get_axis_bounds();
-    const AxisBounds gcode = state.motion_state().get_gcode_axis_bounds();
-    helix::tuning::AreaSources src;
-    src.has_axes = gcode.has_x && gcode.has_y;
-    src.axis_x_min = gcode.x_min;
-    src.axis_x_max = gcode.x_max;
-    src.axis_y_min = gcode.y_min;
-    src.axis_y_max = gcode.y_max;
-    const auto& discovery = state.get_discovery();
-    src.round_bed = circular_bed_kinematics(discovery.kinematics());
-    const BuildVolume& volume = discovery.build_volume();
-    if (volume.plate_x_max > volume.plate_x_min && volume.plate_y_max > volume.plate_y_min) {
-        // The plate is declared in machine space; shift it by the same offset
-        // that turns the machine axes into gcode ones.
-        const float dx = gcode.x_min - machine.x_min;
-        const float dy = gcode.y_min - machine.y_min;
-        src.has_plate = true;
-        src.plate_x_min = volume.plate_x_min + dx;
-        src.plate_x_max = volume.plate_x_max + dx;
-        src.plate_y_min = volume.plate_y_min + dy;
-        src.plate_y_max = volume.plate_y_max + dy;
-    }
-    return helix::tuning::printable_area(src);
+    return helix::tuning::print_area_of(get_printer_state());
 }
 
 } // namespace helix::ui
