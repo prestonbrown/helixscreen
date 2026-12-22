@@ -54,12 +54,22 @@ extern "C" void __sanitizer_cov_pcs_init(const uintptr_t* begin, const uintptr_t
     }
 }
 
+#ifdef HELIX_MUTANTS
+unsigned char helix_mutant_hits[kMutantSlots];
+int helix_mutant_active = 0;
+#endif
+
 namespace {
 class CovmapListener : public Catch::EventListenerBase {
   public:
     using Catch::EventListenerBase::EventListenerBase;
 
     void testRunStarting(Catch::TestRunInfo const& /*info*/) override {
+#ifdef HELIX_MUTANTS
+        counters().assign(1, {helix_mutant_hits, helix_mutant_hits + kMutantSlots});
+        const char* active = std::getenv("HELIX_MUTANT");
+        mutant_ = active ? std::atoi(active) : 0;
+#endif
         const char* dir = std::getenv("HELIX_COVMAP_OUT");
         if (!dir) {
             return;
@@ -83,9 +93,15 @@ class CovmapListener : public Catch::EventListenerBase {
             std::memset(r.begin, 0, static_cast<size_t>(r.end - r.begin));
         }
         start_ = std::chrono::steady_clock::now();
+#ifdef HELIX_MUTANTS
+        helix_mutant_active = mutant_;
+#endif
     }
 
     void testCaseEnded(Catch::TestCaseStats const& stats) override {
+#ifdef HELIX_MUTANTS
+        helix_mutant_active = 0;
+#endif
         if (!out_) {
             return;
         }
@@ -122,6 +138,9 @@ class CovmapListener : public Catch::EventListenerBase {
   private:
     std::FILE* out_ = nullptr;
     std::chrono::steady_clock::time_point start_;
+#ifdef HELIX_MUTANTS
+    int mutant_ = 0;
+#endif
 };
 } // namespace
 CATCH_REGISTER_LISTENER(CovmapListener)
