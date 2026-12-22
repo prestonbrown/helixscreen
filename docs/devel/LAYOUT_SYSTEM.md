@@ -704,6 +704,12 @@ the caller fall back to `build_default_grid`'s hardcoded printer image, print st
   the print status filling the rest of the image's height, and under the image the bed mesh
   and a tall fan stack beside a full-width temperature graph. A tool changer's strip takes the
   temperature tiles' place in the band. Tips are off.
+- the printer panels under a UI Scale setting, whose grid is not the one their scaled tier is
+  authored on. Each repeats the table of the tier that owns the grid: `tiny@12x8` (800x480 at
+  150%, 1024x600 at 175%) is medium's, `small@14x10` (1024x600 at 150%) is `tiny@14x10`'s,
+  `tiny@14x8` (1280x720 at 200%) is `medium@14x8`'s and `small@16x10` (1280x720 at 175%) is
+  `large@16x10`'s. In portrait, `tiny@8x12` is medium's, `tiny@10x14` and `small@10x14` are
+  large's, and `tiny@8x14` (720x1280 at 200%) is medium's with two more rows of print status
 
 What every table shares: notifications in the top-right corner; temperatures, fans and the
 spool slot (the AMS tile, or a pair of `ENV_FIL` readouts) beside the printer image;
@@ -725,7 +731,7 @@ the page, in the `serialize_pages()` payload, so a parked per-grid copy carries 
 ```json
 "pages": [ { "id": "main", "widgets": [ ... ],
              "default": { "template": "glance",
-                          "signature": "<tier>|<cols>|<rows>|<variant chain>|<preset>|<subject>=<value>,...|table=<version>|template=glance@1",
+                          "signature": "<tier>|<cols>|<rows>|<variant chain>|<preset>|<subject>=<value>,...|table=<version>|template=glance@2",
                           "hash": "<arrangement hash>" } } ]
 ```
 
