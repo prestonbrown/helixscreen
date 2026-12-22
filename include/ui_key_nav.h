@@ -62,6 +62,11 @@ class KeyNavigator {
     /// its new root the counterpart of the control its old root remembered.
     void remember_focus(lv_obj_t* root, lv_obj_t* target);
 
+    /// @p keyboard is closing: key focus returns to @p field, the one it typed into. A focused
+    /// widget that hides hands LVGL's focus to the next object in the group, and a field there
+    /// would raise the keyboard again.
+    void keyboard_closing(lv_obj_t* keyboard, lv_obj_t* field);
+
     /// Runs the Back route. Returns false when nothing handled it.
     bool back();
 
@@ -136,7 +141,8 @@ class KeyNavigator {
     std::function<void()> root_back_;
     std::function<lv_obj_t*()> scope_provider_;
     WeakWidget moving_to_;
-    WeakWidget stepped_; ///< the value widget a key moved in this edit, owed its release
+    WeakWidget typed_in_; ///< the field a closed keyboard typed into, until a key moves focus
+    WeakWidget stepped_;  ///< the value widget a key moved in this edit, owed its release
     bool key_input_last_ = false;
     bool restore_queued_ = false;
 };

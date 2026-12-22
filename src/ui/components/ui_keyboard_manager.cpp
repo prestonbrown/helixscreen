@@ -1521,6 +1521,7 @@ void KeyboardManager::hide() {
     longpress_state_ = LP_IDLE;
 
     lv_keyboard_set_textarea(keyboard_, nullptr);
+    helix::ui::KeyNavigator::instance().keyboard_closing(keyboard_, context_textarea_);
     NavigationManager::instance().set_navbar_estop_keyboard_top(-1);
 
     if (keyboard_animations_enabled()) {
