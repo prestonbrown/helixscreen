@@ -152,17 +152,17 @@ TEST_CASE_METHOD(MacroButtonsInteractionFixture,
                  "Macro Buttons: each quick button dropdown writes its own slot key",
                  "[macro_buttons][ui_interaction]") {
     const auto& slots = StandardMacros::instance().all();
-    REQUIRE(slots.size() >= 3);
-
-    pick("row_quick_button_2", 3);
-    CHECK(stored(kQuickButtonKeys[1]) == slots[2].slot_name);
+    const auto clean = static_cast<int>(StandardMacroSlot::CleanNozzle);
+    pick("row_quick_button_2", clean + 1);
+    CHECK(stored(kQuickButtonKeys[1]) == "clean_nozzle");
+    // Button 1's default is the same action, so it gives way.
+    CHECK(lv_dropdown_get_selected(dropdown_in("row_quick_button_1")) == 0);
     // The neighbors were never written.
     CHECK(stored(kQuickButtonKeys[0]) == "<unset>");
     CHECK(stored(kQuickButtonKeys[2]) == "<unset>");
 
     pick("row_quick_button_4", 1);
     CHECK(stored(kQuickButtonKeys[3]) == slots[0].slot_name);
-    CHECK(stored(kQuickButtonKeys[1]) == slots[2].slot_name);
 }
 
 TEST_CASE_METHOD(MacroButtonsInteractionFixture,

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ams_types.h"
 #include "calibration_owned_heat.h"
 #include "core/observer_guard.h"
 #include "core/static_panel_registry.h"
@@ -278,6 +279,9 @@ class PACalibrationPanel : public OverlayBase {
     /// Selects the preset named like the selected tool's filament, and its
     /// temperature, when there is one. Called as the screen opens.
     void adopt_loaded_preset();
+    /// The lane whose filament a run extrudes: the picked tool's where there is a
+    /// picker, else the lane in the nozzle. Nullopt when the filament system names none.
+    [[nodiscard]] std::optional<SlotInfo> measured_lane() const;
     /// Find the spool the result belongs to, record the result for other
     /// clients, and offer Save to Spool when the spool can hold it.
     void store_result(const std::string& provider_id);
@@ -324,7 +328,7 @@ class PACalibrationPanel : public OverlayBase {
     bool have_result_ = false;
     /// Tool and temperature the stored result came from. A K with no material
     /// or temperature attached to it is nearly useless a week later.
-    int result_tool_ = 0;
+    int result_tool_ = 0; ///< -1 when no lane fed the measured nozzle
     int result_temp_ = 0;
     std::string result_material_;
     /// The material of the filament the panel was opened for, named on the

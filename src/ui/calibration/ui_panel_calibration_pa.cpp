@@ -380,7 +380,13 @@ void PACalibrationPanel::refresh_tools(bool adopt_active) {
     lv_subject_set_int(&multi_tool_, per_tool ? 1 : 0);
     lv_subject_set_int(&tool_count_, std::max(1, count));
 
-    if (selected_tool_ >= count) {
+    if (!per_tool) {
+        // No picker: the run measures whatever is mounted, and on a lane system
+        // the active tool is the loaded lane. A run keeps the tool it began on.
+        if (state_ != HEATING && state_ != MEASURING) {
+            selected_tool_ = std::max(0, tools.active_tool_index());
+        }
+    } else if (selected_tool_ >= count) {
         selected_tool_ = 0;
     }
     // Opening on the tool the machine already has mounted saves the common
@@ -493,14 +499,28 @@ void PACalibrationPanel::update_phase_rows() {
     lv_subject_set_int(&phase_state_[kPhaseMeasure], measure);
 }
 
-void PACalibrationPanel::adopt_loaded_preset() {
+std::optional<SlotInfo> PACalibrationPanel::measured_lane() const {
     AmsBackend* backend = AmsState::instance().get_backend();
     if (!backend) {
-        return;
+        return std::nullopt;
     }
     const AmsSystemInfo sys = backend->get_system_info();
-    const SlotInfo* slot = sys.get_slot_global(helix::ui::resolve_op_button_slot(
-        sys, selected_tool_, helix::ToolState::instance().tool_count()));
+    const SlotInfo* slot = nullptr;
+    if (lv_subject_get_int(&multi_tool_) != 0) {
+        // The tool->slot step is refresh_tools()'s, so the card and the tool
+        // chips always agree.
+        slot = sys.get_slot_global(helix::ui::resolve_op_button_slot(
+            sys, selected_tool_, helix::ToolState::instance().tool_count()));
+    } else if (sys.filament_loaded) {
+        // With an empty nozzle the active tool still names a lane, so only the
+        // loaded lane says what a run extrudes.
+        slot = sys.get_active_slot();
+    }
+    return slot ? std::optional<SlotInfo>(*slot) : std::nullopt;
+}
+
+void PACalibrationPanel::adopt_loaded_preset() {
+    const auto slot = measured_lane();
     if (!slot || slot->material.empty()) {
         return;
     }
@@ -516,17 +536,7 @@ void PACalibrationPanel::adopt_loaded_preset() {
 
 void PACalibrationPanel::refresh_intro() {
     // The filament on the tool being measured, when the filament system knows.
-    // The tool->slot step is refresh_tools()'s, so the card and the tool chips
-    // always agree.
-    auto& tools = helix::ToolState::instance();
-    AmsBackend* backend = AmsState::instance().get_backend();
-    const SlotInfo* slot = nullptr;
-    AmsSystemInfo sys;
-    if (backend) {
-        sys = backend->get_system_info();
-        slot = sys.get_slot_global(
-            helix::ui::resolve_op_button_slot(sys, selected_tool_, tools.tool_count()));
-    }
+    const auto slot = measured_lane();
     const bool known = slot && !slot->material.empty();
     lv_subject_set_int(&has_filament_, known ? 1 : 0);
     if (known) {
@@ -723,7 +733,8 @@ void PACalibrationPanel::on_result(float k) {
 
     result_k_ = k;
     have_result_ = true;
-    result_tool_ = selected_tool_;
+    // No lane fed an empty nozzle or the external spool, so none takes the result.
+    result_tool_ = measured_lane() ? selected_tool_ : -1;
     result_temp_ = target_temp_;
     result_material_ =
         selected_preset_ >= 0 ? helix::presets::name(selected_preset_) : filament_material_;

@@ -673,7 +673,7 @@ TEST_CASE_METHOD(PACalPanelFixture, "PA calibration: every head of an 8-tool cha
 
 namespace {
 
-/// A measured result on a printer whose lanes feed one extruder.
+/// A measured result on a printer whose lanes feed one extruder, lane 1 loaded.
 class PAGaugeLaneFixture : public PAGaugeResultFixture {
   protected:
     PAGaugeLaneFixture() {
@@ -681,16 +681,17 @@ class PAGaugeLaneFixture : public PAGaugeResultFixture {
         tools.deinit_subjects();
         tools.init_subjects(false);
         auto mock = std::make_unique<helix::AmsBackendMock>(3);
-        mock->set_operation_delay(0);
+        mock->on_simulated_gcode_tool_changed(1);
         helix::AmsState::instance().set_backend(std::move(mock));
         helix::AmsState::instance().init_subjects(true);
         helix::AmsState::instance().sync_from_backend();
         helix::ToolTopology topology;
         topology.tool_count = 3;
-        topology.active_tool = 0;
+        topology.active_tool = 1;
         topology.tool_to_slot = {0, 1, 2};
         topology.tool_extruder = {"extruder", "extruder", "extruder"};
         tools.set_ams_topology(topology);
+        panel().on_activate();
     }
     ~PAGaugeLaneFixture() override {
         helix::AmsState::instance().clear_backends();
@@ -709,7 +710,7 @@ TEST_CASE_METHOD(PAGaugeLaneFixture,
 
     panel().save_to_spool_for_test();
     settle();
-    const auto lane = helix::AmsState::instance().lane_feeding_tool(0);
+    const auto lane = helix::AmsState::instance().lane_feeding_tool(1);
     REQUIRE(lane.has_value());
     CHECK(lane->info.pressure_advance == std::optional<float>(0.05f));
     CHECK(lane->info.pressure_advance_source == "calibration");
@@ -720,9 +721,9 @@ TEST_CASE_METHOD(PAGaugeLaneFixture,
                  "PA calibration: Save to Spool writes the lane and the filament",
                  "[pa_calibration_panel][lane_pa][spoolman]") {
     auto& server = client_.spoolman_mock();
-    const int active = server.get_mock_active_spool_id();
+    const int loaded = helix::AmsState::instance().lane_feeding_tool(1)->info.spoolman_id;
     for (auto& spool : server.get_mock_spools()) {
-        if (spool.id == active) {
+        if (spool.id == loaded) {
             spool.filament_id = 7;
         }
     }
@@ -733,7 +734,7 @@ TEST_CASE_METHOD(PAGaugeLaneFixture,
     panel().save_to_spool_for_test();
     settle();
     REQUIRE(server.filament_updates.size() == patches + 1);
-    const auto lane = helix::AmsState::instance().lane_feeding_tool(0);
+    const auto lane = helix::AmsState::instance().lane_feeding_tool(1);
     REQUIRE(lane.has_value());
     CHECK(lane->info.pressure_advance == std::optional<float>(0.0812f));
 }

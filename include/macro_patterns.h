@@ -41,6 +41,18 @@ inline const std::vector<std::string>& clean_nozzle() {
 }
 
 /**
+ * @brief Commands a Klipper extra registers that clean the nozzle on hardware the
+ *        firmware knows (a silicone pad or scraper)
+ *
+ * An extra's command has no gcode_macro object, so only printer.gcode.help can say
+ * the printer has one. Read by PrinterDiscovery::parse_gcode_help().
+ */
+inline const std::vector<std::string>& clean_nozzle_commands() {
+    static const std::vector<std::string> kCommands = {"NOZZLE_CLEAN", "BOX_NOZZLE_CLEAN"};
+    return kCommands;
+}
+
+/**
  * @brief Macro names that mean "purge or prime the nozzle"
  *
  * Read by PrinterDiscovery's macro scan (purge_line_macro_, the backing store

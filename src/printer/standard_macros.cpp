@@ -483,6 +483,13 @@ void StandardMacros::init(const helix::PrinterDiscovery& hardware,
     // Run auto-detection
     auto_detect(hardware);
 
+    // A command a Klipper extra registers is the printer's own as much as a macro
+    // is, so it ranks with detection, ahead of the HELIX fallback.
+    if (auto& clean = slots_[static_cast<size_t>(StandardMacroSlot::CleanNozzle)];
+        clean.detected_macro.empty()) {
+        clean.detected_macro = hardware.nozzle_clean_command();
+    }
+
     // Check which fallbacks are actually available on this printer
     for (auto& slot : slots_) {
         if (!slot.fallback_macro.empty()) {
@@ -491,6 +498,11 @@ void StandardMacros::init(const helix::PrinterDiscovery& hardware,
                               slot.fallback_macro, slot.slot_name);
                 slot.fallback_macro.clear();
             }
+        }
+        // Without a brush the macro only retracts, which is not a clean.
+        if (slot.slot == StandardMacroSlot::CleanNozzle &&
+            !hardware.helix_clean_nozzle_has_brush()) {
+            slot.fallback_macro.clear();
         }
     }
 
