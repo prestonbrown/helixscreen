@@ -61,11 +61,14 @@ bool platform_defaults_to_external_updates() {
 }
 
 // Board resolution (board_identity.cpp) asks platform_info.cpp whether this host is a
-// Centauri Carbon 1. An ESP32 panel never is.
+// Centauri Carbon 1 or an FLSUN V400. An ESP32 panel never is.
 bool elegoo_cosmos_host(const std::string&) {
     return false;
 }
 bool centauri_carbon_partition_present(const std::string&) {
+    return false;
+}
+bool device_tree_soc_is(const std::string&, const std::string&) {
     return false;
 }
 } // namespace helix
