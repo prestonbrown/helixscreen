@@ -104,7 +104,7 @@ TEST_CASE("Rollback support: every fact must hold, and some platforms never can"
     for (const auto& [key, board] :
          {std::pair{"k2", Board::K2}, std::pair{"x86-desktop", Board::Generic},
           std::pair{"android", Board::Generic}, std::pair{"esp32", Board::Generic},
-          std::pair{"riscv-future", Board::Generic}}) {
+          std::pair{"riscv-future", Board::Generic}, std::pair{"armv7", Board::FlsunV400}}) {
         auto f = supported_facts();
         f.platform_key = key;
         f.board = board;

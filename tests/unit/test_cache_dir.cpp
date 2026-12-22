@@ -595,6 +595,8 @@ TEST_CASE("board_cache_candidates names each board's rung", "[cache]") {
     CHECK(paths(Board::Ad5m, FlashForgeModTree::None) == V{"/data/.helixscreen/cache/x"});
     CHECK(paths(Board::Cc1, FlashForgeModTree::None) ==
           V{"/user-resource/helixscreen-state/cache/x"});
+    CHECK(paths(Board::FlsunV400, FlashForgeModTree::None) ==
+          V{"/user-resource/helixscreen-state/cache/x"});
     CHECK(paths(Board::K2, FlashForgeModTree::None) ==
           V{"/mnt/UDISK/helixscreen-state/cache/x", "/usr/data/helixscreen-state/cache/x"});
     CHECK(paths(Board::K1, FlashForgeModTree::None) == V{"/usr/data/helixscreen-state/cache/x"});
