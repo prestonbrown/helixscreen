@@ -36,6 +36,13 @@ constexpr const char* kPanelMacro = "CALIBRATE_TOOL_OFFSETS";
 /// it in save_variables itself, so the panel only has to run it.
 constexpr const char* kVrtxPanelMacro = "VRTX_CALIBRATE";
 
+/// The WonderMaker ZR's calibration with checked samples (GHswitt/wondermaker-zr-ultra-s-fixes):
+/// an action:prompt whose Start measures every head against T0, followed by a second prompt
+/// with the new offsets and their changes that asks whether to save them. The stock
+/// CALIBRATE_OFFSET_ALL_* macros are not offered: they accept samples 0.5 mm apart and save
+/// head by head without asking, so one false trigger of the load cell ends up in the offsets.
+constexpr const char* kZrPromptMacro = "ZR_CALIBRATE_TOOL_OFFSETS";
+
 /// Z-Mod's Creator 5 calibration (c5pro_display_off.cfg): opens "remove the build
 /// plate" in an action:prompt whose OK runs _T_CALIBRATE_EXTRUDERS with the same
 /// parameters.
@@ -89,6 +96,10 @@ bool vrtx_panel_detect(const PrinterDiscovery& hw) {
     return hw.has_tool_changer() && hw.has_macro(kVrtxPanelMacro);
 }
 
+bool zr_prompt_detect(const PrinterDiscovery& hw) {
+    return toolchanger_addon::wondermaker_zr_present(hw) && hw.has_macro(kZrPromptMacro);
+}
+
 bool prompt_detect(const PrinterDiscovery& hw) {
     return is_tool_changer(hw) && hw.has_macro(kPromptMacro);
 }
@@ -107,6 +118,9 @@ const Row kRows[] = {
 #endif
     {"INDX seat by hand", indx::supports_seat_by_hand, ProcedureKind::GuidedFlow,
      indx::kSeatByHandFlowId, TR_NOOP("Seat a tool by hand for the first Z home")},
+    // Before klipper-toolchanger: a [toolchanger] on a ZR is only a view (toolchanger_addon).
+    {"WonderMaker ZR", zr_prompt_detect, ProcedureKind::PrinterPrompt, kZrPromptMacro,
+     kMeasureDescription},
     {"klipper-toolchanger", panel_detect, ProcedureKind::Panel, kPanelMacro, kMeasureDescription},
     {"VRTX", vrtx_panel_detect, ProcedureKind::Panel, kVrtxPanelMacro, kMeasureDescription,
      /*needs_homed_idle=*/true, /*persists_itself=*/true},
