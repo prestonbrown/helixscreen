@@ -42,7 +42,7 @@
               style_flex_cross_place="center" style_pad_gap="#space_sm" clickable="true" style_radius="#border_radius">
         <style name="styles.press_wash" selector="pressed"/>
         <event_cb trigger="clicked" callback="on_tune_units_toggle"/>
-        <text_small text="Print Speed" style_max_width="32%" long_mode="dots" clickable="false" event_bubble="true"/>
+        <text_small text="Speed" style_max_width="25%" long_mode="dots" clickable="false" event_bubble="true"/>
         <text_heading name="speed_display" bind_text="tune_speed_display" clickable="false" event_bubble="true"/>
         <lv_obj height="1" flex_grow="1" style_pad_all="0" scrollable="false" clickable="false" event_bubble="true"/>
         <text_small name="actual_speed_display"
