@@ -11,6 +11,7 @@
 #include "config.h"
 #include "core/static_panel_registry.h"
 #include "display_settings_manager.h"
+#include "platform_info.h"
 #include "theme_loader.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
@@ -19,17 +20,6 @@
 #include <spdlog/spdlog.h>
 
 namespace helix::wizard {
-
-namespace {
-/// A phone or tablet OS owns the process: the app cannot start itself again, and the
-/// user reopens it.
-constexpr bool kCanSelfRestart =
-#if defined(HELIX_PLATFORM_ANDROID) || defined(HELIX_PLATFORM_IOS)
-    false;
-#else
-    true;
-#endif
-} // namespace
 
 WizardAppearanceStep* get_wizard_appearance_step() {
     return &lazy_global<WizardAppearanceStep>("WizardAppearanceStep");
@@ -64,8 +54,9 @@ void WizardAppearanceStep::apply_theme_by_index(int index) {
 }
 
 bool WizardAppearanceStep::ui_scale_needs_restart() {
-    return helix::wizard_ui_scale_needs_restart(
-        helix::settings::running_ui_scale(), helix::settings::stored_ui_scale(), kCanSelfRestart);
+    return helix::wizard_ui_scale_needs_restart(helix::settings::running_ui_scale(),
+                                                helix::settings::stored_ui_scale(),
+                                                !helix::is_sandboxed_app_platform());
 }
 
 void WizardAppearanceStep::refresh_restart_note() {
@@ -84,7 +75,11 @@ bool WizardAppearanceStep::restarts_instead_of_leaving(StepId resume_after) {
     spdlog::info("[WizardAppearance] UI scale {:.2f} -> {:.2f}: restarting, wizard resumes at {}",
                  helix::settings::running_ui_scale(), helix::settings::stored_ui_scale(),
                  to_string(resume_after));
-    helix::wizard_store_resume_step(Config::get_instance(), resume_after);
+    if (!helix::wizard_store_resume_step(Config::get_instance(), resume_after)) {
+        spdlog::warn("[WizardAppearance] Could not save the wizard resume step; the new UI scale "
+                     "applies on the next start");
+        return false;
+    }
     app_request_restart_service();
     return true;
 }

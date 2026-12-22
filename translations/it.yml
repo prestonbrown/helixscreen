@@ -540,7 +540,6 @@ translations:
   App Background: Sfondo applicazione
   App startup encountered an error. Some features may be unavailable.: Si è verificato un errore all'avvio dell'app. Alcune funzioni potrebbero non essere disponibili.
   Appearance: Aspetto
-  Appearance & Region: "Aspetto e regione"
   'Applied for this session only: {}': "Applicato solo per questa sessione: {}"
   ? "Applied to {} as linear_advance, the nonlinear model's high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder's config section."
   : "Applicato a {} come linear_advance, la pendenza ad alta velocità del modello non lineare. Klipper lo dimentica al riavvio: inserisci {} come linear_advance nella sezione dell'estrusore della configurazione."
@@ -5219,7 +5218,6 @@ translations:
   Set temperature between {} and {}: Imposta una temperatura tra {} e {}
   Set the X and Y belts with the motorized tensioners: "Regola le cinghie X e Y con i tenditori motorizzati"
   Set the clock, date and units. You can change any of these later in Settings.: "Imposta orologio, data e unità. Puoi cambiarli in seguito nelle Impostazioni."
-  Set the clock, theme and units. You can change any of these later in Settings.: "Imposta orologio, tema e unità. Puoi cambiarli in seguito nelle Impostazioni."
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : Impostare a mano tipo e colore del filamento per questo slot. Se il tag dovrebbe essere leggibile, reinserire la bobina con l'etichetta rivolta verso il lettore quando la box è inattiva
   Set the filament type for this head in the filament panel, then resume.: 'Imposta il tipo di filamento per questa testina nel pannello filamento, poi riprendi.'

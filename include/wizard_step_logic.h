@@ -146,8 +146,13 @@ std::optional<wizard::StepId> wizard_resume_step(int stored, bool wizard_require
 /// resumed step cannot loop. Saves the config when it clears something.
 std::optional<wizard::StepId> wizard_take_resume_step(Config* config, bool wizard_required);
 
-/// Store @p step as the one to reopen on after a restart. Saves the config.
-void wizard_store_resume_step(Config* config, wizard::StepId step);
+/// Store @p step as the one to reopen on after a restart, and save the config.
+/// @return false when it could not be saved: no restart may rely on it then.
+bool wizard_store_resume_step(Config* config, wizard::StepId step);
+
+/// The step the wizard opens on: an explicit --wizard-step (@p cli_step >= 0) wins,
+/// then a step stored for a restart, else the first (0).
+int wizard_initial_step(int cli_step, std::optional<wizard::StepId> resume);
 
 /// Count of non-skipped entries.
 int wizard_visible_count(const std::vector<StepSkip>&);

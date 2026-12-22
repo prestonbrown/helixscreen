@@ -219,10 +219,9 @@ bool Application::run_wizard() {
     }
 
     // Determine initial wizard step (step 0 = touch calibration, auto-skipped if not needed)
-    int initial_step = (m_args.wizard_step >= 0) ? m_args.wizard_step : 0;
+    int initial_step = helix::wizard_initial_step(m_args.wizard_step, resume_step);
 
     if (resume_step && m_args.wizard_step < 0) {
-        initial_step = static_cast<int>(*resume_step);
         spdlog::info("[Application] Wizard resumes at step {} after a restart",
                      helix::wizard::to_string(*resume_step));
     }

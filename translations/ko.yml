@@ -541,7 +541,6 @@ translations:
   App Background: 앱 배경
   App startup encountered an error. Some features may be unavailable.: 앱 시작 중 오류가 발생했습니다. 일부 기능을 사용하지 못할 수 있습니다.
   Appearance: 화면 스타일
-  Appearance & Region: 화면 스타일 및 지역
   'Applied for this session only: {}': '현재 세션에만 적용됨: {}'
   ? "Applied to {} as linear_advance, the nonlinear model's high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder's config section."
   : "{}에 비선형 모델의 고속 기울기인 linear_advance 값으로 적용되었습니다. Klipper 재시작 시 초기화되므로 익스트루더 설정 섹션에 linear_advance = {}을(를) 입력하세요."
@@ -5192,7 +5191,6 @@ translations:
   Set temperature between {} and {}: '{}에서 {} 사이의 온도를 설정하세요'
   Set the X and Y belts with the motorized tensioners: '전동 텐셔너로 X 및 Y 벨트 장력 조절'
   Set the clock, date and units. You can change any of these later in Settings.: "시계, 날짜 및 단위를 설정합니다. 나중에 설정에서 언제든지 변경할 수 있습니다."
-  Set the clock, theme and units. You can change any of these later in Settings.: '시계, 테마 및 단위를 설정합니다. 나중에 설정에서 언제든지 변경할 수 있습니다.'
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : '이 슬롯의 필라멘트 종류와 색상을 직접 설정하세요. 태그를 읽을 수 있는 경우 박스가 유휴 상태가 되면 라벨이 리더기를 향하도록 스풀을 다시 장착하세요'
   Set the filament type for this head in the filament panel, then resume.: '필라멘트 패널에서 이 헤드의 필라멘트 종류를 설정한 후 재개하세요.'

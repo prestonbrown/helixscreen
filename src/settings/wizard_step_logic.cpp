@@ -246,12 +246,19 @@ std::optional<wizard::StepId> wizard_take_resume_step(Config* config, bool wizar
     return wizard_resume_step(stored, wizard_required);
 }
 
-void wizard_store_resume_step(Config* config, wizard::StepId step) {
+bool wizard_store_resume_step(Config* config, wizard::StepId step) {
     if (!config) {
-        return;
+        return false;
     }
     config->set<int>(kWizardResumeStep, static_cast<int>(step));
-    config->save();
+    return config->save();
+}
+
+int wizard_initial_step(int cli_step, std::optional<wizard::StepId> resume) {
+    if (cli_step >= 0) {
+        return cli_step;
+    }
+    return resume ? static_cast<int>(*resume) : 0;
 }
 
 } // namespace helix

@@ -552,7 +552,6 @@
   <translation tag="App Background" pl="Tło aplikacji"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." pl="Podczas startu aplikacji wystąpił błąd. Niektóre funkcje mogą być niedostępne."/>
   <translation tag="Appearance" pl="Wygląd"/>
-  <translation tag="Appearance &amp; Region" pl="Wygląd i region"/>
   <translation tag="Applied for this session only: {}" pl="Zastosowano tylko na tę sesję: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." pl="Zastosowano do {} jako linear_advance, czyli nachylenie modelu nieliniowego przy dużej prędkości. Klipper zapomina to po restarcie: wpisz {} jako linear_advance w sekcji ekstrudera w konfiguracji."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." pl="Zastosowano do {}. Klipper zapomina to po restarcie: wpisz {} jako Pressure advance w profilu filamentu w slicerze albo zapisz w szpuli."/>
@@ -5130,7 +5129,6 @@
   <translation tag="Set temperature between {} and {}" pl="Ustaw temperaturę od {} do {}"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" pl="Ustaw pasy X i Y napinaczami z silnikiem"/>
   <translation tag="Set the clock, date and units. You can change any of these later in Settings." pl="Ustaw zegar, datę i jednostki. Każde z tych ustawień zmienisz później w Ustawieniach."/>
-  <translation tag="Set the clock, theme and units. You can change any of these later in Settings." pl="Ustaw zegar, motyw i jednostki. Każde z tych ustawień zmienisz później w Ustawieniach."/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" pl="Ustaw ręcznie typ i kolor filamentu dla tego slotu. Jeśli tag powinien być czytelny, gdy Box jest bezczynny, włóż szpulę ponownie etykietą w stronę czytnika"/>
   <translation tag="Set the filament type for this head in the filament panel, then resume." pl="Ustaw typ filamentu dla tej głowicy w panelu filamentu, potem wznów."/>
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." pl="Ustaw jasność ekranu i kiedy ma się wygaszać. Zmienisz to później w Ustawieniach."/>

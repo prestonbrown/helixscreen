@@ -544,7 +544,6 @@ translations:
   App Background: Tło aplikacji
   App startup encountered an error. Some features may be unavailable.: Podczas startu aplikacji wystąpił błąd. Niektóre funkcje mogą być niedostępne.
   Appearance: Wygląd
-  Appearance & Region: Wygląd i region
   'Applied for this session only: {}': 'Zastosowano tylko na tę sesję: {}'
   ? 'Applied to {} as linear_advance, the nonlinear model''s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder''s config section.'
   : 'Zastosowano do {} jako linear_advance, czyli nachylenie modelu nieliniowego przy dużej prędkości. Klipper zapomina to po restarcie: wpisz {} jako linear_advance w sekcji ekstrudera w konfiguracji.'
@@ -5308,7 +5307,6 @@ translations:
   Set temperature between {} and {}: Ustaw temperaturę od {} do {}
   Set the X and Y belts with the motorized tensioners: Ustaw pasy X i Y napinaczami z silnikiem
   Set the clock, date and units. You can change any of these later in Settings.: "Ustaw zegar, datę i jednostki. Każde z tych ustawień zmienisz później w Ustawieniach."
-  Set the clock, theme and units. You can change any of these later in Settings.: Ustaw zegar, motyw i jednostki. Każde z tych ustawień zmienisz później w Ustawieniach.
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : Ustaw ręcznie typ i kolor filamentu dla tego slotu. Jeśli tag powinien być czytelny, gdy Box jest bezczynny, włóż szpulę ponownie etykietą w stronę czytnika
   Set the filament type for this head in the filament panel, then resume.: Ustaw typ filamentu dla tej głowicy w panelu filamentu, potem wznów.

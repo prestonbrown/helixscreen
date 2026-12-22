@@ -507,7 +507,6 @@
   <translation tag="App Background" nl="App-achtergrond"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." nl="Fout bij het opstarten van de app. Sommige functies zijn mogelijk niet beschikbaar."/>
   <translation tag="Appearance" nl="Weergave"/>
-  <translation tag="Appearance &amp; Region" nl="Weergave en regio"/>
   <translation tag="Applied for this session only: {}" nl="Alleen voor deze sessie toegepast: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." nl="Toegepast op {} als linear_advance, de helling bij hoge snelheid van het niet-lineaire model. Klipper vergeet dit na een herstart: vul {} in als linear_advance in de extrudersectie van de config."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." nl="Toegepast op {}. Klipper vergeet dit na een herstart: vul {} in als pressure advance in het filamentprofiel van je slicer, of sla het op bij de spoel."/>
@@ -5058,7 +5057,6 @@
   <translation tag="Set temperature between {} and {}" nl="Stel een temperatuur in tussen {} en {}"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" nl="Stel de X- en Y-riemen af met de gemotoriseerde spanners"/>
   <translation tag="Set the clock, date and units. You can change any of these later in Settings." nl="Stel klok, datum en eenheden in. Je kunt dit later wijzigen in Instellingen."/>
-  <translation tag="Set the clock, theme and units. You can change any of these later in Settings." nl="Stel klok, thema en eenheden in. Je kunt dit later wijzigen in Instellingen."/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" nl="Stel filamenttype en kleur met de hand in voor dit slot. Als de tag leesbaar zou moeten zijn, plaats de spoel opnieuw met het label naar de lezer zodra de box inactief is"/>
   <translation tag="Set the filament type for this head in the filament panel, then resume." nl="Stel het filamenttype voor deze kop in via het filamentpaneel en hervat dan."/>
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." nl="Stel de schermhelderheid in en wanneer het rust. Je kunt dit later wijzigen in Instellingen."/>
