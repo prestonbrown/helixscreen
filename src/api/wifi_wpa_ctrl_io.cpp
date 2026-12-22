@@ -30,7 +30,7 @@ int wpa_ctrl_fd_request(int fd, const char* cmd, size_t cmd_len, char* reply, si
     while (::send(fd, cmd, cmd_len, 0) < 0) {
         const bool busy = errno == EAGAIN || errno == EBUSY || errno == EWOULDBLOCK;
         if (!busy || Clock::now() - send_started > kSendRetryWindow) {
-            return -1;
+            return kWpaCtrlNotSent;
         }
         std::this_thread::sleep_for(std::chrono::seconds(1));
     }
@@ -70,10 +70,10 @@ int wpa_ctrl_fd_pending(int fd) {
     return ::poll(&pfd, 1, 0) > 0 ? 1 : 0;
 }
 
-int wpa_ctrl_fd_attach(int fd, bool attach) {
+int wpa_ctrl_fd_attach(int fd, bool attach, int timeout_ms) {
     char buf[10];
     size_t len = sizeof(buf);
-    const int rc = wpa_ctrl_fd_request(fd, attach ? "ATTACH" : "DETACH", 6, buf, &len);
+    const int rc = wpa_ctrl_fd_request(fd, attach ? "ATTACH" : "DETACH", 6, buf, &len, timeout_ms);
     if (rc < 0) {
         return rc;
     }
