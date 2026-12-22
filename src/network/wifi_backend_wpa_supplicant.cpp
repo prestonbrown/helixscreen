@@ -1331,6 +1331,7 @@ void WifiBackendWpaSupplicant::init_wpa() {
     }
 
     monitor_lost_ = false;
+    note_monitor_epoch();
     if (monitor_timer_ != kNoTimer)
         loop()->killTimer(monitor_timer_);
     monitor_timer_ =
@@ -1450,6 +1451,11 @@ void WifiBackendWpaSupplicant::request_monitor_check() {
     loop()->queueInLoop([this]() { check_monitor(); });
 }
 
+void WifiBackendWpaSupplicant::note_monitor_epoch() {
+    std::lock_guard<std::mutex> lock(cmd_mutex_);
+    monitor_epoch_ = ctrl_epoch_;
+}
+
 void WifiBackendWpaSupplicant::on_supplicant_lost(const char* why) {
     if (!monitor_lost_) {
         LOG_WARN_INTERNAL("wpa_supplicant {}; reattaching to its events when it is back", why);
@@ -1459,8 +1465,18 @@ void WifiBackendWpaSupplicant::on_supplicant_lost(const char* why) {
     // The join's network ids belong to the daemon that is gone, and a new one
     // numbers its networks afresh: finishing the join would edit whichever
     // entries now carry those ids. Fail it, and leave the entries to
-    // reconcile_saved_networks() once a daemon is back.
-    if (const auto join = take_pending_join()) {
+    // reconcile_saved_networks() once a daemon is back. A join started through
+    // a control connection that already reached the new daemon is that
+    // daemon's, and goes on.
+    std::optional<PendingJoin> join;
+    {
+        std::lock_guard<std::mutex> lock(join_mutex_);
+        if (pending_join_ && pending_join_->epoch <= monitor_epoch_) {
+            join = std::move(pending_join_);
+            pending_join_.reset();
+        }
+    }
+    if (join) {
         if (join_watchdog_timer_ != kNoTimer) {
             loop()->killTimer(join_watchdog_timer_);
             join_watchdog_timer_ = kNoTimer;
@@ -1521,6 +1537,8 @@ void WifiBackendWpaSupplicant::check_monitor() {
     // fresh process: catch up the way a start does, then report the link as
     // it stands now.
     sync_with_daemon();
+    // sync's commands have taken the control connection to this daemon.
+    note_monitor_epoch();
     const std::string status = send_command("STATUS");
     if (status.empty())
         return;
