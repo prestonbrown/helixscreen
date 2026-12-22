@@ -22,6 +22,7 @@
 #include "app_globals.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
+#include "macro_manager.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
@@ -136,12 +137,8 @@ TEST_CASE_METHOD(MacrosSettingsFixture, "helix_macros_status maps every discover
     state().set_hardware(discovery_with({"gcode_macro START_PRINT", "bed_mesh"}));
     REQUIRE(macros_status() == static_cast<int>(S::NotInstalled));
 
-    state().set_hardware(
-        discovery_with({"gcode_macro HELIX_READY", "gcode_macro HELIX_ENDED",
-                        "gcode_macro HELIX_RESET", "gcode_macro HELIX_START_PRINT",
-                        "gcode_macro HELIX_CLEAN_NOZZLE", "gcode_macro HELIX_BED_MESH_IF_NEEDED",
-                        "gcode_macro HELIX_UNLOAD_FILAMENT", "gcode_macro _HELIX_PLAN",
-                        "gcode_macro HELIX_MATERIAL_OFFSET", "gcode_macro _HELIX_MATERIAL_PA"}));
+    // Every section the bundled pack defines: the current version, active.
+    state().set_hardware(discovery_with(helix::MacroManager::pack_section_names()));
     REQUIRE(macros_status() == static_cast<int>(S::Installed));
 
     state().set_hardware(
@@ -182,11 +179,8 @@ TEST_CASE_METHOD(MacrosSettingsFixture,
 
     // Discovery reporting the CURRENT pack active means a restart landed: the
     // pending flag is stale by definition and clears.
-    state().set_hardware(
-        discovery_with({"gcode_macro HELIX_READY", "gcode_macro HELIX_START_PRINT",
-                        "gcode_macro HELIX_CLEAN_NOZZLE", "gcode_macro HELIX_BED_MESH_IF_NEEDED",
-                        "gcode_macro HELIX_UNLOAD_FILAMENT", "gcode_macro _HELIX_PLAN",
-                        "gcode_macro HELIX_MATERIAL_OFFSET", "gcode_macro _HELIX_MATERIAL_PA"}));
+    // Every section the bundled pack defines: the current version, active.
+    state().set_hardware(discovery_with(helix::MacroManager::pack_section_names()));
     REQUIRE(macros_status() == static_cast<int>(S::Installed));
 
     // Pending set while the macros are active never masks the truth.
