@@ -401,21 +401,6 @@ jobs:
         pip install pytest
         if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
 
-    # Invoked directly rather than through `make test-ui-pytest`: that target's
-    # .venv check exists to catch a local dev who forgot `make venv-setup`, which
-    # doesn't apply here — this runner's Python comes from actions/setup-python,
-    # not a repo-local .venv, so requiring one would just be a false failure.
-    #
-    # --ignore=tests/ui/test_screens.py excludes the 8 golden-image tests. The
-    # other 38 tests assert on behavior (navigation, wait_idle, text reading,
-    # capture mechanics, screen state) and are portable across machines; the
-    # goldens compare pixels, and cross-machine font rasterization is exactly the
-    # golden-portability risk the design spec calls out (see
-    # docs/devel/UI_TESTING.md § "Out-of-Process Tests" / the design spec's Risks
-    # section). Goldens stay a local-only gate until someone deliberately captures
-    # them inside a fixed container with pinned fonts — don't "fix" this by
-    # dropping the --ignore; that trades a green build for flaky pixel diffs
-    # unrelated to whatever change actually broke it.
     # The Moonraker plugin runs on the printer inside Moonraker, so no C++ test
     # reaches it and these are its only coverage. They need no binary and no
     # printer -- the Moonraker component surface is mocked -- which is why they
@@ -427,15 +412,21 @@ jobs:
       timeout-minutes: 2
       run: pytest moonraker-plugin/tests/ -v
 
+    # Invoked directly rather than through `make test-ui-pytest`: that target's
+    # .venv check exists to catch a local dev who forgot `make venv-setup`, which
+    # doesn't apply here — this runner's Python comes from actions/setup-python,
+    # not a repo-local .venv, so requiring one would just be a false failure.
+    #
     # -m "not slow" leaves the minutes-long screen sweeps to nightly.yml.
-    - name: Run out-of-process UI tests (pytest, excluding goldens)
+    - name: Run out-of-process UI tests (pytest)
       if: matrix.leg == 1
       timeout-minutes: 5
-      run: pytest tests/ui/ -v --ignore=tests/ui/test_screens.py -m "not slow"
+      run: pytest tests/ui/ -v -m "not slow"
 
     # tests/ui/conftest.py writes a screenshot, an app log and a state dump per
-    # failing case. Without this they die with the runner, which is what makes a
-    # UI failure that does not reproduce locally undiagnosable.
+    # failing case into ui-artifacts/<test name>/. Without this they die with the
+    # runner, which is what makes a UI failure that does not reproduce locally
+    # undiagnosable.
     - name: Upload UI failure artifacts
       if: failure()
       uses: actions/upload-artifact@v7

@@ -26,8 +26,7 @@
 # ships bash 3.2, which supports neither `declare -A` nor `declare -g` — and
 # fails *silently* on them (the shell reports an error but still exits 0), so
 # every macOS caller read this table as empty. That took out screenshot.sh,
-# the doc screenshot batch and tests/ui/test_screens.py, the last of which surfaced
-# it only as a KeyError a hundred lines away from the cause.
+# and the doc screenshot batch.
 #
 # Comment lines and blank lines are ignored by both accessors below.
 SCREENSHOT_RECIPES="

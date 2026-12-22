@@ -189,7 +189,7 @@ durations; logs are in `build/land-gate/`.
 - A missing `.venv` is `make venv-setup`, not a reason to skip the UI step.
 
 On a release line without `make land-gate`, run `make test-all` and
-`.venv/bin/python -m pytest tests/ui/ -v --ignore=tests/ui/test_screens.py -m "not slow"`
+`.venv/bin/python -m pytest tests/ui/ -v -m "not slow"`
 instead, and `make regen-xml-schema && make lint-xml` for the schema.
 
 ### Release-only builds

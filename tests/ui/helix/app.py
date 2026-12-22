@@ -39,13 +39,13 @@ def _short_socket_path(path: Path) -> tuple[Path, str | None]:
 
 # Seed written to "<HELIX_CONFIG_DIR>/settings-test.json" at boot. It is a
 # literal, not a copy of the gitignored config/settings-test.json, whose values
-# differ per machine. Only keys the goldens are sensitive to; the rest comes from
-# the app's compiled-in defaults.
+# differ per machine. Only keys a test is sensitive to; the rest comes from the
+# app's compiled-in defaults.
 _TEST_SEED_SETTINGS: dict = {
     # Desktop defaults animations on, so a capture lands mid-transition.
     "display": {
         "animations_enabled": False,
-        # Theme and dark_mode repaint every golden, so both are pinned.
+        # Theme and dark_mode repaint every screen, so both are pinned.
         "theme": "helixscreen",
     },
     "dark_mode": True,
@@ -99,8 +99,6 @@ class HelixApp:
         # Headless by default: a visible window steals the developer's focus and
         # keystrokes. =dummy and =wayland are respected; any other value becomes
         # wayland under a Wayland session, where XWayland's GLX path crashes.
-        # Exporting SDL_VIDEODRIVER at all moves off the renderer the goldens
-        # were captured with, so unset it before running them.
         if not env.get("SDL_VIDEODRIVER"):
             env["SDL_VIDEODRIVER"] = "dummy"
         headless = env["SDL_VIDEODRIVER"] == "dummy"
@@ -416,10 +414,9 @@ class HelixApp:
     def capture(self, target: str | None = None, stable: bool = True):
         """Capture to a temp PNG and return it as a Pillow image.
 
-        `stable` defaults to True here (unlike the raw `screenshot` command)
-        because this is the golden/pixel-comparison entry point — a caller
-        reaching for an in-memory image almost always wants the frame-hash
-        gate, not a best-effort snapshot that might land mid-repaint.
+        `stable` defaults to True here (unlike the raw `screenshot` command):
+        a caller reaching for an in-memory image almost always wants the
+        frame-hash gate, not a best-effort snapshot that might land mid-repaint.
         """
         from PIL import Image
 
