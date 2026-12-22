@@ -1,0 +1,10 @@
+{
+  "_source": "configfile.settings.box on a K2 Plus running the community box.py module (api_version 1, revision 6), 2026-12-21: the section has pre_cut_pos_x and cut_pos_y and no cut_pos_x, the cutter never calibrated. The numbers are box.py's own defaults for the options it reads, not the printer's.",
+  "box": {
+    "pre_cut_pos_x": 10.0,
+    "cut_pos_y": 200.0,
+    "pre_cut_cal_pos_x": -5.0,
+    "check_cut_pos_x_max": -5.5,
+    "check_cut_pos_x_min": -9.5
+  }
+}

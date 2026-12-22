@@ -181,6 +181,7 @@ void CalibrationHistory::record(IMoonrakerAPI& api, const std::string& step_id,
     HistoryEntry e{iso_date(std::time(nullptr)), summary,
                    values.is_object() ? values : json::object()};
     history_[step_id] = e;
+    recorded_this_session_.insert(step_id);
     bump();
     if (!loaded_) {
         // Writing before a load succeeds would replace the stored history
@@ -213,6 +214,7 @@ void CalibrationHistory::clear() {
     loaded_ = false;
     history_.clear();
     pending_.clear();
+    recorded_this_session_.clear();
     resume_.reset();
     resume_pending_ = false;
     bump();

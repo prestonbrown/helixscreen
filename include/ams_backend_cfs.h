@@ -19,6 +19,7 @@ namespace helix::printer {
 #if HELIX_HAS_CFS
 
 #include "ams_cfs_calibration.h"
+#include "ams_loaded_lane_key.h"
 #include "ams_print_area_intrusion.h"
 #include "ams_print_routing.h"
 #include "ams_slot_material_codes.h"
@@ -139,6 +140,7 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                       public IPrintAreaIntrusion,
                       public ISpoolmanTagLinks,
                       public helix::ISlotMaterialCodes,
+                      public helix::ILoadedLaneKey,
                       public helix::IStepOperation {
   public:
     AmsBackendCfs(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
@@ -158,6 +160,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::ISlotMaterialCodes>()) {
             return static_cast<helix::ISlotMaterialCodes*>(this);
+        }
+        // Creality's own box status has no `loaded_slot`; only the community box.py's does.
+        if (tag == helix::type_tag<helix::ILoadedLaneKey>() &&
+            schema_.load(std::memory_order_relaxed) == CfsSchema::Flat) {
+            return static_cast<helix::ILoadedLaneKey*>(this);
         }
         // Only a box that publishes `operation` has a step list to show; every
         // other box keeps the coarse bar.
@@ -250,6 +257,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         // sensor reads empty for the whole time the printer sits idle.
         t.parks_filament_off_toolhead_when_idle = true;
         t.firmware_owns_lane_identity = true;
+        // The action is set when the script is sent, which an unload's UI
+        // preheat comes before: nothing is published through that wait.
+        t.holds_optimistic_action = true;
         return t;
     }();
     /// kTraits, plus the pre-print send on Fork firmware with BOX_PRINT_MAP.
@@ -272,10 +282,25 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     AmsError do_load_filament(int slot_index) override;
     AmsError do_unload_filament(int slot_index) override;
     AmsError do_select_slot(int slot_index) override;
+
+  public:
+    /// Unavailable both ways while uncalibrated_cutter_reason() holds.
+    [[nodiscard]] HeadFilamentOps head_filament_ops(int head) const override;
+    void note_operation_pending() override;
+    void note_operation_abandoned() override;
+    [[nodiscard]] bool failure_reported_by_firmware() const override;
+
+  protected:
     AmsError do_change_tool(int tool_number) override;
 
   public:
     AmsError reset() override;
+    /// False on Jacobean's module: it has no error-clear command. Its latched
+    /// fault clears when the next command takes the path, when the box answers
+    /// OK again, or on a Klipper restart.
+    [[nodiscard]] bool reset_available() const override {
+        return !reset_gcode(macro_variant_).empty();
+    }
     AmsError recover() override;
 
   protected:
@@ -408,6 +433,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// otherwise (box.py's default T<n> = slot n).
     [[nodiscard]] bool default_print_routing_is_identity() const override {
         return macro_variant_ == CfsMacroVariant::Fork;
+    }
+
+    /// The slot number, which the community box.py status names as `loaded_slot`.
+    [[nodiscard]] std::string loaded_lane_key(int slot, int /*tool*/) const override {
+        return std::to_string(slot);
     }
 
     /// `BOX_PRINT_MAP MAP=<tool>:<slot>,...` for the next print, or "" when
@@ -990,6 +1020,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Defers insert probes while the box is busy and releases them when idle.
     void gate_insert_probes_locked(BoxFrame& frame);
     void apply_box_active_slot_locked(BoxFrame& frame);
+    /// A fatal fault the module latched puts an idle machine in ERROR with its
+    /// text outside a print, and its clearing returns it to IDLE.
+    void apply_box_fault_locked(const BoxFrame& frame);
+    /// Shows the latched box fault as ERROR, outside a job and between
+    /// commands. Under mutex_.
+    void raise_box_fault_locked();
     /// The lane resolve convergence point, once per bay.
     void converge_box_lanes_locked(BoxFrame& frame);
     void apply_filament_sensor(const cfs::FilamentSensorDelta& sensor);
@@ -1084,8 +1120,8 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     ///
     /// Payload layout only. The command dialect is selected independently;
     /// Flat + Fork is supported, while an unidentified Flat implementation is
-    /// kept off stock command paths.
-    CfsSchema schema_ = CfsSchema::Stock;
+    /// kept off stock command paths. Atomic so capability() can ask it without the lock.
+    std::atomic<CfsSchema> schema_{CfsSchema::Stock};
 
     /// slots[] index of the `external: true` entry in the last Flat payload,
     /// -1 when none was seen. The Fork firmware registers `T<external_slot>`
@@ -1368,6 +1404,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// with the unit registration. False until that answer lands. Guarded by
     /// mutex_.
     bool has_chute_extrude_pos_ = false;
+    /// configfile's `[box] cut_pos_x` is set (cfs::has_cut_position), read with
+    /// the unit registration. nullopt until that answer lands. Guarded by mutex_.
+    std::optional<bool> configured_cut_position_;
+    /// CALIBRATE_CUT_POS reported a saved cut position on the console this
+    /// session, whoever ran it: configfile shows it only after a restart.
+    mutable std::atomic<bool> cut_position_saved_{false};
     /// True once kRegisteredUnitSettle has passed this session without the
     /// frames showing a unit. Guarded by mutex_.
     bool unit_settle_expired_ = false;
@@ -1387,6 +1429,13 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Adopt what box.cfg says about the purge chute: the wiper behind it and
     /// whether it declares an extrude position. Main thread.
     void apply_chute_config(const std::optional<ChuteWiperLine>& wiper, bool chute);
+    /// Why a load or unload must not start: on Jacobean's module with filament
+    /// in the toolhead and no cutter position, both skip the cut and stall.
+    /// Empty when nothing stands in the way. Main thread.
+    [[nodiscard]] std::string uncalibrated_cutter_reason() const;
+    /// The refusal a command that cuts gets while uncalibrated_cutter_reason()
+    /// holds; success otherwise. Main thread.
+    [[nodiscard]] AmsError refuse_uncalibrated_cut() const;
     void finish_unit_settle();
     /// Re-runs the empty-bus verdict outside a frame and announces a change.
     /// Main thread; takes mutex_.
@@ -1611,13 +1660,25 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         PullPrompt, ///< the command waits for the user to pull the filament out
         Stopped,    ///< a command stopped in a print: the module's own instruction
         UserStop,   ///< a change outside a print ended for the user to act
+        Failed,     ///< a command failed: the module's latched fault, else the script's error
     };
     /// The notice system_info_.operation_detail holds and its text, so only that
     /// text is withdrawn. Under mutex_.
     BoxNotice box_notice_ = BoxNotice::None;
     std::string box_notice_detail_;
+    /// The last failure is a script Klipper refused with a coded `!!` raise,
+    /// which GcodeErrorRouter shows decoded; its ERROR settles to IDLE once
+    /// AmsState has seen it. Cleared when a command starts. Under mutex_.
+    bool failure_shown_by_console_ = false;
     /// The stopped command's message as last applied. Under mutex_.
     std::string box_stopped_message_;
+    /// The fatal fault the module holds in boxes[i].fault, as the last flat frame
+    /// listed it (parse_fatal_box_fault). Under mutex_.
+    std::optional<cfs::FatalBoxFault> box_fault_;
+    /// The fault box_fault_ held when the UI started an operation: the box
+    /// keeps it until a command takes the path, so it raises no ERROR again
+    /// until the operation dispatches or is abandoned. Under mutex_.
+    std::optional<cfs::FatalBoxFault> acknowledged_box_fault_;
     /// The stopped command on show when the app dispatched its own is an earlier
     /// one's (a pause the user answers with a load): its resent frames say nothing
     /// about the new command. Cleared by a running frame, or by a stop whose
@@ -1733,11 +1794,13 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     // Reset phase tracker on op completion. Caller must hold mutex_.
     void end_phase_tracking();
 
-    // Body of dispatch_action_script's failure callbacks: log, settle to IDLE so
-    // the UI does not sit on a "loading" spinner, and stop phase tracking. Takes
-    // mutex_ itself. Shared by both failure dispositions, which differ only in
-    // whether the envelope's unwind gcode follows.
-    void abort_action_state(const MoonrakerError& err);
+    // Body of dispatch_action_script's failure callbacks: log, stop phase
+    // tracking and settle the action. Klipper's refusal of the script is a
+    // failed operation (ERROR, with the module's fault or the error as its
+    // text); a lost connection, a timeout, or a failure before the script was
+    // sent says nothing of the outcome (IDLE, marked stopped). Takes mutex_
+    // itself.
+    void abort_action_state(const MoonrakerError& err, bool script_sent = true);
 
     // Body of dispatch_action_script's success callback: verify the operation
     // achieved what it was asked to, then settle to IDLE (or ERROR when it did

@@ -71,6 +71,8 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
         helix::SharedCallback<void(const MoonrakerError&)> error_cb;
         /// The four-argument form's timeout; 0 for the others
         uint32_t timeout_ms = 0;
+        /// What the caller promised about reporting a failure; the full form only
+        std::optional<helix::rpc_error_policy::CallerIntent> intent = std::nullopt;
     };
 
     /// How respond_to() answers one method. Runs inside send_jsonrpc, on the
@@ -338,8 +340,8 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
                  helix::SharedCallback<void(const nlohmann::json&)> success_cb,
                  helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms,
                  bool /*silent*/,
-                 std::optional<helix::rpc_error_policy::CallerIntent> /*intent*/) override {
-        rpc_calls.push_back({method, params, success_cb, error_cb, timeout_ms});
+                 std::optional<helix::rpc_error_policy::CallerIntent> intent) override {
+        rpc_calls.push_back({method, params, success_cb, error_cb, timeout_ms, intent});
         answer(method, params, success_cb, error_cb);
         return ++next_request_id_;
     }

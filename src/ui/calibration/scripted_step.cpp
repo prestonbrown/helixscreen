@@ -59,14 +59,17 @@ void ScriptedStep::start(StepContext& ctx) {
     run_next();
 }
 
-void ScriptedStep::report(const std::string& phase) {
+void ScriptedStep::report(const std::string& phase, double fraction, const std::string& detail) {
     if (!ctx_ || !ctx_->progress) {
         return;
     }
     const size_t total = variant().actions.size();
     StepProgress p;
     p.phase = phase;
-    p.percent = total == 0 ? -1 : static_cast<int>(position() * 100 / total);
+    p.detail = detail;
+    p.percent = total == 0 ? -1
+                           : static_cast<int>((static_cast<double>(position()) + fraction) * 100.0 /
+                                              static_cast<double>(total));
     ctx_->progress(p);
 }
 
@@ -155,6 +158,12 @@ void ScriptedStep::listen_for(const RoutineAction& a) {
     }
     static unsigned s_serial = 0;
     reply_handler_ = "scripted_step_" + std::to_string(++s_serial);
+    const ProgressSource* source = a.progress;
+    progress_fraction_ = 0.0;
+    if (source) {
+        progress_range_ = {source->start_fallback, source->end_fallback};
+        load_progress_range(a);
+    }
     const bool positioned = a.op == RoutineOp::PositionedGcode;
     const std::string waits = positioned ? a.waits_reply : "";
     const std::string done = positioned ? a.done_reply : "";
@@ -162,12 +171,25 @@ void ScriptedStep::listen_for(const RoutineAction& a) {
     // reach the main thread in that order. Lines of anything else are ignored.
     api_->register_method_callback(
         "notify_gcode_response", reply_handler_,
-        [tok = lifetime_.token(), waits, done, this](const nlohmann::json& msg) {
+        [tok = lifetime_.token(), waits, done, source, a, this](const nlohmann::json& msg) {
             const std::string* line = helix::first_gcode_response_param(msg);
             if (!line) {
                 return;
             }
-            if (line->rfind("!!", 0) == 0) {
+            if (source && (firmware_reply_begins(*line, source->prefix) ||
+                           firmware_reply_begins(*line, source->done_prefix))) {
+                tok.defer("ScriptedStep::progress_line", [this, a, text = *line]() {
+                    if (!ctx_ || !gcode_in_flight_) {
+                        return;
+                    }
+                    const auto fraction = progress_fraction(*a.progress, text, progress_range_);
+                    if (!fraction) {
+                        return;
+                    }
+                    progress_fraction_ = std::max(progress_fraction_, *fraction);
+                    report(lv_tr(a.phase), progress_fraction_, firmware_reply_text(text));
+                });
+            } else if (line->rfind("!!", 0) == 0) {
                 tok.defer("ScriptedStep::error_reply",
                           [this, text = *line]() { error_line_ = text; });
             } else if (firmware_reply_is(*line, done)) {
@@ -176,6 +198,19 @@ void ScriptedStep::listen_for(const RoutineAction& a) {
                 tok.defer("ScriptedStep::waits_reply", [this]() { waits_reply_seen_ = true; });
             }
         });
+}
+
+void ScriptedStep::load_progress_range(const RoutineAction& a) {
+    if (!api_ || !a.progress) {
+        return;
+    }
+    api_->query_configfile(
+        [tok = lifetime_.token(), this, a](const nlohmann::json& config) {
+            // The range is only read, so a copy of the answer's two ends crosses over.
+            const ProgressRange range = progress_range(*a.progress, config);
+            tok.defer("ScriptedStep::progress_range", [this, range]() { progress_range_ = range; });
+        },
+        [](const MoonrakerError&) {});
 }
 
 void ScriptedStep::stop_listening() {
@@ -222,7 +257,7 @@ void ScriptedStep::command_lost(const RoutineAction& a, bool connection_lost) {
                  connection_lost ? "lost with the connection" : "unanswered",
                  seconds_since(sent_at_));
     overdue_ = true;
-    report(lv_tr("Waiting for the printer to finish"));
+    report(lv_tr("Waiting for the printer to finish"), progress_fraction_);
     if (connection_lost) {
         host_.when_reconnected(session_at_send_, [this, tok = lifetime_.token(), a]() {
             tok.defer("ScriptedStep::reconnected", [this, a]() {

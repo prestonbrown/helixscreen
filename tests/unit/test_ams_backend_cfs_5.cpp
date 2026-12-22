@@ -1003,8 +1003,9 @@ TEST_CASE("CFS fork: buttons send only commands the fork registers", "[ams][cfs]
     backend.fire_status(make_cfs_notification(make_flat_fork_box()));
     backend.captured.clear();
 
-    SECTION("Reset sends no stock error clear") {
-        REQUIRE(backend.reset().success());
+    SECTION("Reset is not offered and sends no stock error clear") {
+        CHECK_FALSE(backend.reset_available());
+        CHECK(backend.reset().result == AmsResult::NOT_SUPPORTED);
         CHECK(backend.captured.empty());
     }
     SECTION("Recover resumes through RESUME") {

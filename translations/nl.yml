@@ -1298,6 +1298,7 @@ translations:
   Computing calibration...: Kalibratie berekenen...
   Config Dir: Configmap
   Config Edit Failed: Config bewerken mislukt
+  Config default applies: 'De standaardwaarde uit de config geldt'
   Config editing: Config bewerken
   Config-defined (read-only): Gedefinieerd in config (alleen-lezen)
   Configuration added successfully.: Configuratie toegevoegd.
@@ -1450,6 +1451,7 @@ translations:
   'Klipper: {}': 'Klipper: {}'
   'Learn the basics: the setup wizard, moving around the screens, and touch gestures.': 'Leer de basis: de installatiewizard, navigeren tussen schermen en aanraakgebaren.'
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Laad een nieuwe spoel in {} of zet automatisch bijvullen aan met een passende spoel, hervat dan.
+  Load a spool into the lane first: 'Plaats eerst een spoel in de baan'
   Load all stopped: Alles laden gestopt
   Load and Measure: 'Laden en meten'
   "Load and purge": "Laden en purgen"
@@ -1904,6 +1906,7 @@ translations:
   Enter a name for this profile: Vul een naam in voor dit profiel
   'Enter a name for your custom theme:': 'Vul een naam in voor je eigen thema:'
   Enter a subnet mask.: Vul een subnetmasker in.
+  Enter a value from 0 to {}: 'Voer een waarde van 0 tot {} in'
   Enter an IP address.: Vul een IP-adres in.
   Enter network name: Netwerknaam invoeren
   Enter password: Wachtwoord invoeren
@@ -2345,6 +2348,7 @@ translations:
   Fit the heater model with the part fan off: Bepaal het verwarmingsmodel met de printventilator uit
   Fit the induction heater's safety model: Bepaal het veiligheidsmodel van de inductieverwarming
   Fix or remove that include line, then restart Klipper.: Herstel of verwijder die include-regel en herstart Klipper.
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "Verhelp de oorzaak en voer de opdracht opnieuw uit. Een herstart van Klipper wist de fout ook."
   Fix the macro on that line, then restart Klipper.: Herstel de macro op die regel en herstart Klipper.
   Fix the reason shown for the shutdown, then restart the firmware.: Verhelp de getoonde oorzaak van de shutdown en herstart de firmware.
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Corrigeer de spelling of verwijder de regel uit de printerconfiguratie en herstart Klipper.
@@ -2409,6 +2413,13 @@ translations:
   From Printer: Van printer
   From SpoolmanDB: Uit SpoolmanDB
   From Version: Van versie
+  From calibration: 'Uit kalibratie'
+  From calibration, {} mm: 'Uit kalibratie, {} mm'
+  From the filament: 'Van het filament'
+  From the lane: 'Van de baan'
+  From the material: 'Van het materiaal'
+  From the print file: 'Uit het printbestand'
+  From {}: 'Van {}'
   Front: Voorkant
   Front Left: Linksvoor
   Front Right: Rechtsvoor
@@ -2857,6 +2868,8 @@ translations:
   Installing the timelapse plugin...: Timelapse-plug-in installeren...
   Installing {} firmware from this screen is not available yet.: '{}-firmware installeren vanaf dit scherm is nog niet beschikbaar.'
   Installing...: Installeren...
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : 'Installeert een Klipper-module die de opgeslagen pressure advance van elke baan toepast wanneer een print van baan wisselt. Werkt na de volgende herstart van Klipper.'
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : Installeert een Klipper-module die pressure advance meet met de krachtsensor van de nozzle. Verschijnt onder Kalibratie na de volgende herstart van Klipper.
   Intensity: Intensiteit
@@ -3730,6 +3743,7 @@ translations:
   No jobs in queue: Geen opdrachten in de wachtrij
   No lane holds filament: Geen baan bevat filament
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: Geen baan bevat filament, dus er kan niets worden teruggetrokken. Vrijmaken knipt het filament in de extruder af en trekt het terug.
+  No lane to save to: 'Geen baan om op te slaan'
   No macro devices configured: Geen macro-apparaten geconfigureerd
   No macros available: Geen macro's beschikbaar
   No matches in SpoolmanDB: Geen resultaten in SpoolmanDB
@@ -4299,6 +4313,7 @@ translations:
   : 'Pressure advance stijgt naarmate de toren groeit. Let op de hoeken: tik wanneer je wilt op - of + en de oploop stopt, zodat je zelf een waarde kunt beoordelen.'
   Pressure advance from the nozzle sensor: Pressure advance via de nozzlesensor
   Pressure advance keeps corners sharp and lines even.: Pressure advance houdt hoeken scherp en lijnen gelijkmatig.
+  Pressure advance per lane: 'Pressure advance per baan'
   Pressure advance tuning: Pressure advance afstellen
   Pressure advance {} is written to the {} section.: Pressure advance {} wordt in de sectie {} geschreven.
   Pressure on the bed: Druk op het bed
@@ -5024,6 +5039,8 @@ translations:
   Saved to crash_report.txt (QR not available): Opgeslagen in crash_report.txt (QR niet beschikbaar)
   Saved to printer configuration.: Opgeslagen in printerconfiguratie.
   Saved to the printer config. It survives a restart.: Opgeslagen in de printerconfig. Het blijft na een herstart behouden.
+  Saved to {} and its Spoolman filament.: 'Opgeslagen op {} en het bijbehorende Spoolman-filament.'
+  Saved to {}.: 'Opgeslagen op {}.'
   Saved to {}. It applies whenever this filament becomes active.: Opgeslagen op {}. Het wordt toegepast zodra dit filament actief wordt.
   Saved values, and whether to ask before running: Opgeslagen waarden, en of er gevraagd wordt voor het uitvoeren
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Opgeslagen, maar Spoolman is offline, dus prijs, locatie, lot en notities niet.'
@@ -5035,6 +5052,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Slaat op in de Klipper-configuratie en herstart Klipper."
   Saves to Klipper config and restarts firmware.: Slaat op in Klipper-config en herstart de firmware.
   'Saves to Spoolman spool #{}': 'Slaat op in Spoolman-spoel #{}'
+  Saves to {}.: 'Wordt opgeslagen op {}.'
   Saves when the filament operation finishes.: Wordt opgeslagen als de filamentactie klaar is.
   Saves when the filament operation on {} finishes.: Wordt opgeslagen als de filamentactie op {} klaar is.
   Saves when the load finishes.: Wordt opgeslagen als het laden klaar is.
@@ -5211,6 +5229,7 @@ translations:
   Set and watch the chamber temperature: Kamertemperatuur instellen en volgen
   Set and watch the nozzle temperature: Nozzletemperatuur instellen en volgen
   Set both heights: Beide hoogtes instellen
+  Set by hand: 'Met de hand ingesteld'
   Set by tag reader: 'Ingesteld door taglezer'
   Set duration between 1 and {} minutes: Stel een duur in tussen 1 en {} minuten
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: Stel de helderheid van het scherm in en wanneer het rust. Je kunt dit later wijzigen in Instellingen.
@@ -5231,6 +5250,9 @@ translations:
   Set up: Instellen
   Set up your label printer in Settings: Stel je labelprinter in via Instellingen
   Set what is really selected and loaded. Nothing moves.: Stel in wat echt geselecteerd en geladen is. Er beweegt niets.
+  Sets the default for every filament on this extruder, and restarts Klipper.: 'Stelt de standaardwaarde in voor elk filament op deze extruder en start Klipper opnieuw.'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : 'Stelt de standaardwaarde in voor elk filament op deze extruder. De opgeslagen waarde van een spoel of baan vervangt die zolang die spoel geladen is.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "Maakt de printer klaar voor handwerk.\n\n- De kamerverlichting gaat aan en blijft aan.\n- De verwarming gaat uit en de motoren worden vrijgegeven.\n- De printkop blijft onder stroom: zet de printer uit voordat je iets loskoppelt.\n- Tik opnieuw op Servicemodus om af te sluiten."
   Setting the nozzle height: Nozzlehoogte instellen
@@ -5415,6 +5437,7 @@ translations:
   Spoolman Server: Spoolman-server
   Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: Spoolman heeft al "{}" van dit merk in een vergelijkbare kleur. Gebruiken voor baan {}, of nieuw filament toevoegen?
   Spoolman connected!: Spoolman verbonden!
+  'Spoolman filament: {} applies': 'Spoolman-filament: {} geldt'
   Spoolman found! Configuring...: Spoolman gevonden! Configureren...
   Spoolman has no spools configured: Spoolman heeft geen spoelen geconfigureerd
   Spoolman is not available.: Spoolman is niet beschikbaar.
@@ -5855,6 +5878,8 @@ translations:
   The corners, from above and the side. Measure up from the plate.: De hoeken, van boven en van opzij. Meet omhoog vanaf de plaat.
   The curve draws in as the axis sweeps: De curve wordt getekend terwijl de as zwaait
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: Het snijmes keerde niet terug — controleer of er filament om het snijmechanisme gewikkeld zit
+  ? The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.
+  : "De snijder is niet gekalibreerd. Trek het filament met de hand uit de printkop en voer daarna Kalibratie > Snijderpositie uit. Net gekalibreerd? Herstart Klipper om de positie te laden."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: De snijder is niet goed uitgelijnd — kalibreer opnieuw met CALIBRATE_CUT_POS
   The drawing shown for this unit. Automatic uses what the system reports: De afbeelding voor deze unit. Automatisch gebruikt wat het systeem meldt
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: De driver voor {1} werd te heet, meestal door een te hoge run current of te weinig koeling boven de drivers.
@@ -6031,6 +6056,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: De print eindigde voordat er een laag geprint was. Er is niets gewijzigd.
   The print ended before the first strip. Nothing was changed.: De print eindigde vóór de eerste strook. Er is niets gewijzigd.
   The print file is damaged: Het printbestand is beschadigd
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : 'Het printbestand gaat voor tijdens de hele print.
+
+    Daarna de baan, dan Spoolman, dan het materiaal, dan de printerconfiguratie.
+
+    "Met de hand ingesteld": hier of op een ander scherm gewijzigd.'
   The print is canceled and you judge the strips printed so far.: De print wordt geannuleerd en je beoordeelt de tot nu toe geprinte stroken.
   The print is canceled and you judge what has printed so far.: De print wordt geannuleerd en je beoordeelt wat er tot nu toe geprint is.
   The print is canceled and you pick the best band from what has printed so far.: De print wordt geannuleerd en je kiest de beste band uit wat er tot nu toe geprint is.
@@ -6859,6 +6890,7 @@ translations:
   Use for Next Load: 'Voor volgende lading'
   Use printer type to select image: Printertype gebruiken om afbeelding te kiezen
   Use Scan: Scan gebruiken
+  Use the default: 'Standaard gebruiken'
   Use the home layout set on the printer's own screen: Gebruik de startindeling van het scherm van de printer zelf
   User intervention required: Ingrijpen door gebruiker vereist
   Uses tool T{}, and this printer's last tool is T{}.: Gebruikt tool T{}, en de laatste tool van deze printer is T{}.
@@ -6983,6 +7015,7 @@ translations:
   When this spool runs out, the print pauses.: Als deze spoel op is, pauzeert de print.
   Where UI sounds play: Waar UI-geluiden spelen
   Where sides converge: Waar de zijden samenkomen
+  Where this pressure advance came from: 'Waar deze pressure advance vandaan komt'
   Where to look: Waar te kijken
   Whether filament is loaded: Of er filament geladen is
   Which macro switches the ACE path back on: Welke macro het ACE-pad weer inschakelt

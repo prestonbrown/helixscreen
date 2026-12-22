@@ -2,12 +2,15 @@
 
 #include "calibration_routines.h"
 
+#include "core/text_io.h"
 #include "gcode_response_lines.h"
 #include "hardware_object_table.h"
+#include "json_utils.h"
 #include "printer_discovery.h"
 #include "translation_loader.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string_view>
 
 namespace helix::calibration {
@@ -107,6 +110,16 @@ constexpr std::string_view kBeltModulePrefix = "belt_mdl ";
 constexpr const char* kKalicoBeltMacro = "BELT_TENSION";
 constexpr const char* kK2CutterCommand = "CALIBRATE_CUT_POS";
 
+// motor_control.py#cmd_CALIBRATE_CUT_POS prints one line per 0.1 mm stroke
+// from [box] pre_cut_cal_pos_x toward check_cut_pos_x_min, then its summary.
+constexpr ProgressSource kK2CutterProgress{"Cut calibration: probing X=",
+                                           "Cut calibration complete",
+                                           "box",
+                                           "pre_cut_cal_pos_x",
+                                           "check_cut_pos_x_min",
+                                           -5.0,
+                                           -9.5};
+
 bool kalico_k2_detect(const PrinterDiscovery& hw) {
     return hw.is_kalico() &&
            (has_object_with_prefix(hw, kBeltModulePrefix) || has_object(hw, "motor_control"));
@@ -200,7 +213,9 @@ bool kalico_k2_has_cutter_calibration(const PrinterDiscovery& hw) {
 
 std::vector<RoutineVariant> kalico_k2_cutter_variants(const PrinterDiscovery&) {
     // The search steps the toolhead 0.1 mm at a time.
-    return {{"", {routine_gcode(kK2CutterCommand, TR_NOOP("Finding the cutter"), 5 * kMinuteMs)}}};
+    return {{"",
+             {routine_gcode(kK2CutterCommand, TR_NOOP("Finding the cutter"), 5 * kMinuteMs,
+                            &kK2CutterProgress)}}};
 }
 
 bool kalico_k2_has_probe_scan_calibration(const PrinterDiscovery& hw) {
@@ -252,11 +267,58 @@ bool firmware_reply_is(std::string_view line, std::string_view reply) {
     return line == reply;
 }
 
+std::string firmware_reply_text(std::string_view line) {
+    line = strip_respond_info_prefix(line);
+    while (!line.empty() && (line.back() == ' ' || line.back() == '\r' || line.back() == '\n')) {
+        line.remove_suffix(1);
+    }
+    return std::string(line);
+}
+
 bool firmware_reply_begins(std::string_view line, std::string_view reply) {
     if (reply.empty()) {
         return false;
     }
     return strip_respond_info_prefix(line).substr(0, reply.size()) == reply;
+}
+
+namespace {
+std::optional<double> config_number(const nlohmann::json& config, const char* section,
+                                    const char* key) {
+    const nlohmann::json* v = json_util::find_path(config, section, key);
+    if (!v) {
+        return std::nullopt;
+    }
+    if (v->is_number()) {
+        return v->get<double>();
+    }
+    return v->is_string() ? text_io::parse_double(v->get_ref<const std::string&>()) : std::nullopt;
+}
+} // namespace
+
+ProgressRange progress_range(const ProgressSource& source, const nlohmann::json& config) {
+    return {config_number(config, source.section, source.start_key).value_or(source.start_fallback),
+            config_number(config, source.section, source.end_key).value_or(source.end_fallback)};
+}
+
+std::optional<double> progress_fraction(const ProgressSource& source, std::string_view line,
+                                        const ProgressRange& range) {
+    if (firmware_reply_begins(line, source.done_prefix)) {
+        return 1.0;
+    }
+    if (!firmware_reply_begins(line, source.prefix)) {
+        return std::nullopt;
+    }
+    const double span = range.end - range.start;
+    if (span == 0.0) {
+        return std::nullopt;
+    }
+    const auto at = text_io::parse_leading<double>(
+        strip_respond_info_prefix(line).substr(std::string_view(source.prefix).size()));
+    if (!at || !std::isfinite(*at)) {
+        return std::nullopt;
+    }
+    return std::clamp((*at - range.start) / span, 0.0, 1.0);
 }
 
 bool k2_cutter_calibration_available(const PrinterDiscovery& hw) {

@@ -36,6 +36,9 @@
 #include "input_sensor_manager.h"
 #include "json_utils.h"
 #include "lvgl.h"
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "lane_pa_applier.h"
+#endif
 #include "material_z_offset_state.h"
 #include "pre_start_exclude.h"
 #include "print_3mf.h"
@@ -273,8 +276,8 @@ void PrintStartController::execute_print_start() {
     const std::optional<helix::GateChoice> timelapse_choice = timelapse_choice_;
     timelapse_choice_.reset();
 
-    auto start_now = [this, ps, prep_manager, filename_to_print, path = path_, thumbnail_path,
-                      on_started, on_cancelled, update_button, show_detail, exclude_picks,
+    auto start_now = [this, ps, filename_to_print, path = path_, thumbnail_path, on_started,
+                      on_cancelled, update_button, show_detail, exclude_picks,
                       scan_key = file_scan_key(), start_params, primary_material,
                       timelapse_choice]() {
         // Navigate to print status panel IMMEDIATELY (optimistic navigation)
@@ -286,6 +289,10 @@ void PrintStartController::execute_print_start() {
         // duration of a host-side pre-start block.
         printer_state_.print_state().begin_preparing(
             helix::PrintJobRef{filename_to_print, path, ""});
+        // The job this start is for. Stop can withdraw it while the start waits on the
+        // lane table, and another job can begin preparing in that wait.
+        const int preparing_epoch =
+            lv_subject_get_int(printer_state_.print_state().get_preparing_epoch_subject());
 
         if (navigate_to_print_status_) {
             spdlog::info("[PrintStartController] Navigating to print status panel (preparing...)");
@@ -297,131 +304,165 @@ void PrintStartController::execute_print_start() {
 
         helix::material_zoffset::MaterialZOffsetState::instance().note_screen_start(
             api_, primary_material, gcode::join_gcode_path(path, filename_to_print));
+        // The start's end: called from a background HTTP thread, so LVGL work is deferred.
+        // A start that never reached the printer ends here too, with success false and no error.
+        auto on_completion = [update_button, show_detail, on_cancelled, ps, api = api_,
+                              hyperlapse =
+                                  timelapse_choice == helix::GateChoice::TimelapseHyperlapse](
+                                 bool success, const std::string& error) {
+            helix::ui::queue_update(
+                "PrintStartController::execute_print_start",
+                [success, error, update_button, show_detail, on_cancelled, ps, api, hyperlapse]() {
+                    // Not end_without_print(): that runs before any navigation, and
+                    // refreshes the button and reports the cancel together. Here every
+                    // failure reports the cancel, an abandoned start (no error) included,
+                    // while the button refresh waits for a failure with an error to
+                    // unwind the navigation and re-show the file view it belongs to.
+                    if (!success && on_cancelled) {
+                        on_cancelled();
+                    }
+                    if (!success) {
+                        helix::ui::gcode_viewer_discard_handoff();
+                        helix::material_zoffset::MaterialZOffsetState::instance()
+                            .note_screen_start_failed(api);
+                        helix::TimelapseState::instance().start_ended_without_print();
+                    }
+                    if (success && hyperlapse && api) {
+                        // The plugin starts its Hyperlapse timer when the mode
+                        // changes mid-print, so the switch waits for the start.
+                        helix::TimelapseState::instance().record_print_as_hyperlapse(
+                            api->timelapse(), ps->print_state().get_print_lifecycle_subject(),
+                            ps->get_subjects_lifetime());
+                    }
+                    if (success) {
+                        // Deliberately does NOT end preparation: the RPC
+                        // succeeding is when PRINT_START BEGINS. The printer's
+                        // own PRINTING report retires the claim (Confirmed).
+                        spdlog::debug("[PrintStartController] Print started successfully");
+                    } else if (!error.empty()) {
+                        NOTIFY_ERROR(lv_tr("Print preparation failed: {}"), error);
+                        LOG_ERROR_INTERNAL("[PrintStartController] Print preparation failed: {}",
+                                           error);
+                        ps->print_state().retire_preparing(helix::PreparingExit::Failed);
 
-        if (timelapse_choice == helix::GateChoice::TimelapseOff && api_) {
-            // Owed before the start sends enabled=False, so the flag comes back
-            // at this print's end even across a restart.
-            helix::TimelapseState::instance().begin_print_without_timelapse(
-                api_->timelapse(), printer_state_.print_state().get_print_lifecycle_subject(),
-                printer_state_.get_subjects_lifetime());
-            prep_manager->force_start_option_off("timelapse");
-        }
-        const bool hyperlapse = timelapse_choice == helix::GateChoice::TimelapseHyperlapse;
+                        // Only unwind the optimistic navigation if the print
+                        // status overlay is still what the user is looking at.
+                        // Preparation can fail a full minute after we pushed it
+                        // (upload/prep timeout), by which point they may have
+                        // navigated several overlays on — popping blind then
+                        // closes THEIR screen, and the re-show below rebuilds
+                        // widgets that same pop just destroyed (#1221).
+                        // get_cached_overlay() is the widget push_overlay()
+                        // actually put on the stack, and it goes null with
+                        // destroy-on-close — the same handle the auto-nav gate
+                        // checks membership with (print_start_navigation.cpp).
+                        if (helix::nav::is_on_top(PrintStatusPanel::get_cached_overlay())) {
+                            spdlog::info("[PrintStartController] Navigating back to print select "
+                                         "after failure");
+                            helix::nav::go_back(); // Pop print status overlay
 
-        prep_manager->start_print(
-            filename_to_print, path,
-            // Navigation callback - called when Moonraker confirms print start
-            // Sets thumbnail source so PrintStatusPanel loads the correct thumbnail
-            // NOTE: Called from background HTTP thread - must defer LVGL calls to main thread
-            // The object picks follow it: Klipper resets exclude_object as a print starts.
-            helix::ui::with_pre_start_exclusions(
-                [ps, filename_to_print, path, thumbnail_path, on_started]() {
-                    std::string full_path = gcode::join_gcode_path(path, filename_to_print);
-                    helix::ui::queue_update(
-                        "PrintStartController::execute_print_start",
-                        [ps, full_path, thumbnail_path, on_started]() {
-                            // begin_preparing() already recorded this job's identity, but a
-                            // start that never opened a preparing window still needs it, and
-                            // re-stating it is idempotent.
-                            ps->print_state().set_print_identity_override(full_path);
-
-                            // If we have a pre-extracted thumbnail (USB/embedded), set it directly
-                            // This bypasses Moonraker metadata lookup which doesn't have USB file
-                            // info
-                            if (!thumbnail_path.empty()) {
-                                // Tag it with the same identity handed to
-                                // set_print_identity_override() above: the manager cannot infer
-                                // it here, since Moonraker may not have reported the
-                                // print filename yet.
-                                helix::get_active_print_media_manager().set_thumbnail_path(
-                                    full_path, thumbnail_path);
-                                spdlog::debug(
-                                    "[PrintStartController] Set extracted thumbnail path: {}",
-                                    thumbnail_path);
+                            if (show_detail) {
+                                show_detail();
                             }
-
-                            spdlog::debug("[PrintStartController] Print start confirmed, thumbnail "
-                                          "source set: {}",
-                                          full_path);
-                            if (on_started) {
-                                on_started();
-                            }
-                        });
-                },
-                exclude_picks),
-            // Completion callback
-            // NOTE: Called from background HTTP thread - must defer LVGL calls to main thread
-            [update_button, show_detail, on_cancelled, ps, api = api_,
-             hyperlapse](bool success, const std::string& error) {
-                helix::ui::queue_update(
-                    "PrintStartController::execute_print_start",
-                    [success, error, update_button, show_detail, on_cancelled, ps, api,
-                     hyperlapse]() {
-                        // Not end_without_print(): that runs before any navigation, and
-                        // refreshes the button and reports the cancel together. Here every
-                        // failure reports the cancel, an abandoned start (no error) included,
-                        // while the button refresh waits for a failure with an error to
-                        // unwind the navigation and re-show the file view it belongs to.
-                        if (!success && on_cancelled) {
-                            on_cancelled();
+                        } else {
+                            spdlog::info("[PrintStartController] Print status no longer on top — "
+                                         "leaving navigation alone after failure");
                         }
-                        if (!success) {
-                            helix::ui::gcode_viewer_discard_handoff();
-                            helix::material_zoffset::MaterialZOffsetState::instance()
-                                .note_screen_start_failed(api);
-                            helix::TimelapseState::instance().start_ended_without_print();
-                        }
-                        if (success && hyperlapse && api) {
-                            // The plugin starts its Hyperlapse timer when the mode
-                            // changes mid-print, so the switch waits for the start.
-                            helix::TimelapseState::instance().record_print_as_hyperlapse(
-                                api->timelapse(), ps->print_state().get_print_lifecycle_subject(),
-                                ps->get_subjects_lifetime());
-                        }
-                        if (success) {
-                            // Deliberately does NOT end preparation: the RPC
-                            // succeeding is when PRINT_START BEGINS. The printer's
-                            // own PRINTING report retires the claim (Confirmed).
-                            spdlog::debug("[PrintStartController] Print started successfully");
-                        } else if (!error.empty()) {
-                            NOTIFY_ERROR(lv_tr("Print preparation failed: {}"), error);
-                            LOG_ERROR_INTERNAL(
-                                "[PrintStartController] Print preparation failed: {}", error);
-                            ps->print_state().retire_preparing(helix::PreparingExit::Failed);
 
-                            // Only unwind the optimistic navigation if the print
-                            // status overlay is still what the user is looking at.
-                            // Preparation can fail a full minute after we pushed it
-                            // (upload/prep timeout), by which point they may have
-                            // navigated several overlays on — popping blind then
-                            // closes THEIR screen, and the re-show below rebuilds
-                            // widgets that same pop just destroyed (#1221).
-                            // get_cached_overlay() is the widget push_overlay()
-                            // actually put on the stack, and it goes null with
-                            // destroy-on-close — the same handle the auto-nav gate
-                            // checks membership with (print_start_navigation.cpp).
-                            if (helix::nav::is_on_top(PrintStatusPanel::get_cached_overlay())) {
-                                spdlog::info(
-                                    "[PrintStartController] Navigating back to print select "
-                                    "after failure");
-                                helix::nav::go_back(); // Pop print status overlay
+                        if (update_button) {
+                            update_button();
+                        }
+                    }
+                });
+        };
+        // The start can be held past this controller and its prep manager; it runs only
+        // while the controller lives, and finds the prep manager again when it does.
+        const helix::LifetimeToken tok = lifetime_.token();
+        auto begin_start = [this, tok, ps, filename_to_print, path, thumbnail_path, on_started,
+                            exclude_picks, scan_key, start_params, timelapse_choice,
+                            preparing_epoch, on_completion]() {
+            if (tok.expired()) {
+                return;
+            }
+            auto* prep_manager = active_prep_manager();
+            if (prep_manager == nullptr) {
+                on_completion(false, "");
+                return;
+            }
+            if (lv_subject_get_int(ps->print_state().get_preparing_epoch_subject()) !=
+                preparing_epoch) {
+                spdlog::info("[PrintStartController] Start of {} abandoned - no longer being "
+                             "prepared",
+                             filename_to_print);
+                on_completion(false, "");
+                return;
+            }
+            if (timelapse_choice == helix::GateChoice::TimelapseOff && api_) {
+                // Owed before the start sends enabled=False, so the flag comes back
+                // at this print's end even across a restart.
+                helix::TimelapseState::instance().begin_print_without_timelapse(
+                    api_->timelapse(), printer_state_.print_state().get_print_lifecycle_subject(),
+                    printer_state_.get_subjects_lifetime());
+                prep_manager->force_start_option_off("timelapse");
+            }
+            prep_manager->start_print(
+                filename_to_print, path,
+                // Navigation callback - called when Moonraker confirms print start
+                // Sets thumbnail source so PrintStatusPanel loads the correct thumbnail
+                // NOTE: Called from background HTTP thread - must defer LVGL calls to main thread
+                // The object picks follow it: Klipper resets exclude_object as a print starts.
+                helix::ui::with_pre_start_exclusions(
+                    [ps, filename_to_print, path, thumbnail_path, on_started]() {
+                        std::string full_path = gcode::join_gcode_path(path, filename_to_print);
+                        helix::ui::queue_update(
+                            "PrintStartController::execute_print_start",
+                            [ps, full_path, thumbnail_path, on_started]() {
+                                // begin_preparing() already recorded this job's identity, but a
+                                // start that never opened a preparing window still needs it, and
+                                // re-stating it is idempotent.
+                                ps->print_state().set_print_identity_override(full_path);
 
-                                if (show_detail) {
-                                    show_detail();
+                                // If we have a pre-extracted thumbnail (USB/embedded), set it
+                                // directly This bypasses Moonraker metadata lookup which doesn't
+                                // have USB file info
+                                if (!thumbnail_path.empty()) {
+                                    // Tag it with the same identity handed to
+                                    // set_print_identity_override() above: the manager cannot infer
+                                    // it here, since Moonraker may not have reported the
+                                    // print filename yet.
+                                    helix::get_active_print_media_manager().set_thumbnail_path(
+                                        full_path, thumbnail_path);
+                                    spdlog::debug(
+                                        "[PrintStartController] Set extracted thumbnail path: {}",
+                                        thumbnail_path);
                                 }
-                            } else {
-                                spdlog::info(
-                                    "[PrintStartController] Print status no longer on top — "
-                                    "leaving navigation alone after failure");
-                            }
 
-                            if (update_button) {
-                                update_button();
-                            }
-                        }
-                    });
-            },
-            scan_key, start_params);
+                                spdlog::debug(
+                                    "[PrintStartController] Print start confirmed, thumbnail "
+                                    "source set: {}",
+                                    full_path);
+                                if (on_started) {
+                                    on_started();
+                                }
+                            });
+                    },
+                    exclude_picks),
+                on_completion, scan_key, start_params);
+        };
+#if !defined(HELIX_PLATFORM_ESP32)
+        // The job's lane table goes to the companion beside the material hint, and the
+        // start waits for its acknowledgment: PRINT_START reads the table.
+        // A start the applier drops (the printer going, another job taking it) ends here.
+        helix::lane_pa::applier().on_job_start(api_,
+                                               gcode::join_gcode_path(path, filename_to_print),
+                                               std::move(begin_start), [tok, on_completion]() {
+                                                   if (!tok.expired()) {
+                                                       on_completion(false, "");
+                                                   }
+                                               });
+#else
+        begin_start();
+#endif
     };
 
     // Some backends (Snapmaker U1) must emit firmware-native print_task_config

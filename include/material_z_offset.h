@@ -55,6 +55,9 @@ struct Table {
     /// The printer-side switch for pressure advance by material, where the
     /// row carries it; nullopt until read.
     std::optional<bool> pa_enabled;
+    /// Storage key -> K for each material whose saved pressure advance entry runs a linear
+    /// model (the only entry a single K stands for).
+    std::map<std::string, float> pa_linear;
 };
 
 // Detection

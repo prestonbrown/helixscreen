@@ -495,7 +495,7 @@ captures are in #2048 (from a community contributor).
 | `type`, `vendor`, `name` | Material family, brand and product label |
 | `color` | `"#"` + the `0RRGGBB` value written to `color_value`, lower-case |
 | `minTemp`, `maxTemp` | Nozzle range as floats (`190.0`) |
-| `pressure` | Always `"0.04"`; no per-slot pressure advance is kept |
+| `pressure` | The lane's K to three decimals when it holds a valid one, else `"0.04"` (`kDaemonUnsetPressure`) |
 
 Behavior:
 

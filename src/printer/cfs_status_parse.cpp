@@ -211,6 +211,32 @@ std::optional<BoxOperation> parse_box_operation(const nlohmann::json& operation)
     return parsed;
 }
 
+std::optional<FatalBoxFault> parse_fatal_box_fault(const nlohmann::json& box_state) {
+    const auto* boxes = json_util::find_array(box_state, "boxes");
+    if (boxes == nullptr) {
+        return std::nullopt;
+    }
+    int position = 0;
+    for (const auto& entry : *boxes) {
+        const int here = position++;
+        const nlohmann::json* fault = json_util::find_object(entry, "fault");
+        if (fault == nullptr || json_util::safe_string(*fault, "category", "") != "fatal") {
+            continue;
+        }
+        const std::string title = json_util::safe_string(*fault, "title", "");
+        const std::string message = json_util::safe_string(*fault, "message", "");
+        FatalBoxFault out;
+        out.box = json_util::safe_int(entry, "address", here);
+        if (title.empty()) {
+            out.text = message.empty() ? json_util::safe_string(*fault, "status", "") : message;
+        } else {
+            out.text = message.empty() ? title : title + ". " + message;
+        }
+        return out;
+    }
+    return std::nullopt;
+}
+
 std::optional<ChuteWiperLine> parse_chute_wiper(const nlohmann::json& configfile_settings) {
     const nlohmann::json* box = json_util::find_member(configfile_settings, "box");
     if (!box) {
@@ -237,6 +263,15 @@ bool has_chute_extrude_pos(const nlohmann::json& configfile_settings) {
     const nlohmann::json* option =
         section ? json_util::find_member(*section, "has_extrude_pos") : nullptr;
     return option && json_util::as_bool(*option);
+}
+
+std::optional<bool> has_cut_position(const nlohmann::json& configfile_settings) {
+    const nlohmann::json* section = json_util::find_member(configfile_settings, "box");
+    if (!section || !section->is_object()) {
+        return std::nullopt;
+    }
+    const nlohmann::json* option = json_util::find_member(*section, "cut_pos_x");
+    return option && std::isfinite(json_util::as_double(*option, std::nan("")));
 }
 
 bool has_registered_unit(const nlohmann::json& configfile_settings) {

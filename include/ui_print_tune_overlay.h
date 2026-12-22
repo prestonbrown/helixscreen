@@ -125,6 +125,8 @@ class PrintTuneOverlay : public OverlayBase {
 
     /// Nudge the active extruder's pressure advance by @p steps of the PA step.
     void handle_pa_adjust(int steps);
+    /// The ⓘ beside the value: how to read the source line.
+    void handle_pa_source_help();
 
     /// Open the pressure-advance tuner, when a tuning print is running.
     void handle_open_pa_tuner();
@@ -134,6 +136,8 @@ class PrintTuneOverlay : public OverlayBase {
 
     /// Re-render the PA readout from the printer's reported value.
     void update_pa_display();
+    /// The source line under the value; empty while the K is unknown or a nonlinear model runs.
+    [[nodiscard]] std::string pa_source_text() const;
 
     /**
      * @brief Update display from current speed/flow values
@@ -263,6 +267,8 @@ class PrintTuneOverlay : public OverlayBase {
     /// print is running that the tuner could be reopened for.
     helix::Subject tune_pa_subject_{};
     char tune_pa_buf_[16] = "--";
+    helix::Subject tune_pa_source_subject_{};
+    char tune_pa_source_buf_[64] = "";
     helix::Subject tune_pa_session_subject_{};
 
     // Actual speed/flow display subjects

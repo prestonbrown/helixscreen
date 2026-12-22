@@ -8,6 +8,7 @@
 #include "ui_ams_edit_overlay.h"
 #include "ui_ams_lane_settings.h"
 #include "ui_color_picker_page.h"
+#include "ui_component_keypad.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_swatch.h"
@@ -1619,10 +1620,10 @@ TEST_CASE_METHOD(PagesFixture, "a firmware-kept runout reads on the summary, rea
         open(1, describe_lane(*mock, 1, "PLA"));
         REQUIRE(access.shown("lane_line"));
         CHECK(lane_line() == "Continues from " + third + " on runout");
-        CHECK_FALSE(access.shown("lane_line_chevron"));
-        // A tap opens nothing, so the row is not named for the Endless Spool switch.
+        // Nothing about the runout opens, so the row is not named for the Endless Spool switch:
+        // it opens the lane's page, where its pressure advance is.
         REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_lane_tap")) ==
-                static_cast<int>(helix::spool_assign::LaneTap::None));
+                static_cast<int>(helix::spool_assign::LaneTap::LanePage));
         CHECK(access.subject_text("ams_edit_lane_title") != lv_tr("Endless Spool"));
     }
     SECTION("on, without one: pauses") {
@@ -1631,22 +1632,33 @@ TEST_CASE_METHOD(PagesFixture, "a firmware-kept runout reads on the summary, rea
         REQUIRE(access.shown("lane_line"));
         CHECK(lane_line() == "Pauses on runout (no matching spool)");
     }
-    SECTION("off, and switchable: pauses, and the row opens the switch") {
+    SECTION(
+        "off, and switchable: pauses; the row opens the lane's K, whose page opens the switch") {
         mock->caps.enabled = EndlessSpoolEnabled::Off;
         mock->caps.switchable = true;
         open(1, describe_lane(*mock, 1, "PLA"));
         REQUIRE(access.shown("lane_line"));
         CHECK(lane_line() == "Pauses on runout (automatic refill off)");
         CHECK(access.shown("lane_line_chevron"));
+        REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_pa_row_visible")) == 1);
         CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_lane_tap")) ==
-              static_cast<int>(helix::spool_assign::LaneTap::RefillToggle));
-        // It opens the unit's Endless Spool switch, so it is named for that, not the lane.
-        CHECK(access.subject_text("ams_edit_lane_title") == lv_tr("Endless Spool"));
+              static_cast<int>(helix::spool_assign::LaneTap::LanePage));
+        CHECK(access.subject_text("ams_edit_lane_title") != lv_tr("Endless Spool"));
+        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_runout_card_switch")) == 1);
     }
-    SECTION("unsupported: no row") {
+    SECTION("on and switchable: the lane page's runout card still opens the switch") {
+        mock->caps.switchable = true;
+        mock->backup = 2;
+        open(1, describe_lane(*mock, 1, "PLA"));
+        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_runout_card_switch")) == 1);
+    }
+    SECTION("unsupported: no runout line, and the row still opens the lane's page") {
         mock->caps.availability = EndlessSpoolAvailability::Unsupported;
         open(1, describe_lane(*mock, 1, "PLA"));
-        CHECK_FALSE(access.shown("lane_line"));
+        CHECK(lane_line().empty());
+        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_lane_tap")) ==
+              static_cast<int>(helix::spool_assign::LaneTap::LanePage));
+        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_runout_card_switch")) == 0);
     }
     close_editor_overlay();
 }
@@ -1851,4 +1863,73 @@ TEST_CASE_METHOD(PagesFixture, "the spool list is titled as the button that open
     REQUIRE(access.page() == AmsEditOverlay::kPageList);
     CHECK(std::string(lv_label_get_text(access.widget("header_title"))) == lv_tr("My Spools"));
     close_editor_overlay();
+}
+
+TEST_CASE_METHOD(PagesFixture, "the lane page edits the lane's own pressure advance",
+                 "[ams_edit_overlay][pages][lane_pa]") {
+    const SlotInfo lane = describe_lane(*backend, 1, "PLA");
+    open(1, lane);
+    access.open_page(AmsEditOverlay::kPageLane);
+    REQUIRE(access.shown("pa_row"));
+    CHECK(access.subject_text("ams_edit_pa_value") == "Not set");
+    CHECK(access.subject_text("ams_edit_pa_note") == "Config default applies");
+
+    SECTION("an entered K is written to the lane, as the user's") {
+        CHECK(access.stage_pressure_advance(0.0425f).empty());
+        settle();
+        settle();
+        REQUIRE(result.has_value());
+        CHECK(result->saved);
+        const SlotInfo saved = backend->get_slot_info(1);
+        CHECK(saved.pressure_advance == std::optional<float>(0.0425f));
+        CHECK(saved.pressure_advance_source == "user");
+        CHECK(access.subject_text("ams_edit_pa_value") == "0.0425");
+        CHECK(access.subject_text("ams_edit_pa_note") == "Set by hand");
+    }
+
+    SECTION("clearing it writes a lane with no K") {
+        REQUIRE(access.stage_pressure_advance(0.05f).empty());
+        settle();
+        settle();
+        REQUIRE(backend->get_slot_info(1).pressure_advance.has_value());
+        result.reset();
+
+        CHECK(access.stage_pressure_advance(std::nullopt).empty());
+        settle();
+        settle();
+        REQUIRE(result.has_value());
+        const SlotInfo saved = backend->get_slot_info(1);
+        CHECK_FALSE(saved.pressure_advance.has_value());
+        CHECK(saved.pressure_advance_source.empty());
+        CHECK(access.subject_text("ams_edit_pa_value") == "Not set");
+    }
+
+    SECTION("the keypad takes a K to its fourth decimal") {
+        ui_keypad_init(lv_screen_active());
+        access.click("btn_pa_value");
+        settle();
+        process_lvgl(400);
+        settle();
+        for (const char* key : {"btn_0", "btn_dot", "btn_0", "btn_3", "btn_2", "btn_5"}) {
+            lv_obj_t* btn = lv_obj_find_by_name(helix::nav::top_overlay(), key);
+            REQUIRE(btn != nullptr);
+            lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
+        }
+        CHECK(std::string(lv_subject_get_string(ui_keypad_get_display_subject())) == "0.0325");
+        lv_obj_send_event(lv_obj_find_by_name(helix::nav::top_overlay(), "btn_set"),
+                          LV_EVENT_CLICKED, nullptr);
+        settle();
+        process_lvgl(400);
+        settle();
+        CHECK(backend->get_slot_info(1).pressure_advance == std::optional<float>(0.0325f));
+    }
+
+    SECTION("a K no lane may hold is refused and nothing changes") {
+        CHECK_FALSE(access.stage_pressure_advance(3.5f).empty());
+        CHECK_FALSE(access.stage_pressure_advance(-0.1f).empty());
+        settle();
+        CHECK_FALSE(result.has_value());
+        CHECK_FALSE(backend->get_slot_info(1).pressure_advance.has_value());
+        CHECK_FALSE(access.is_dirty());
+    }
 }

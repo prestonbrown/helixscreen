@@ -1255,6 +1255,7 @@
   <translation tag="Computing calibration..." fr="Calcul de la calibration..."/>
   <translation tag="Config Dir" fr="Dossier de configuration"/>
   <translation tag="Config Edit Failed" fr="Échec de la modification de la configuration"/>
+  <translation tag="Config default applies" fr="La valeur par défaut de la config s&apos;applique"/>
   <translation tag="Config editing" fr="Modification de la configuration"/>
   <translation tag="Config-defined (read-only)" fr="Défini par la config (lecture seule)"/>
   <translation tag="Configuration added successfully." fr="Configuration ajoutée avec succès."/>
@@ -1811,6 +1812,7 @@
   <translation tag="Enter a name for this profile" fr="Entrez un nom pour ce profil"/>
   <translation tag="Enter a name for your custom theme:" fr="Entrez un nom pour votre thème personnalisé :"/>
   <translation tag="Enter a subnet mask." fr="Saisissez un masque de sous-réseau."/>
+  <translation tag="Enter a value from 0 to {}" fr="Saisissez une valeur de 0 à {}"/>
   <translation tag="Enter an IP address." fr="Saisissez une adresse IP."/>
   <translation tag="Enter network name" fr="Saisir le nom du réseau"/>
   <translation tag="Enter password" fr="Entrez le mot de passe"/>
@@ -2232,6 +2234,7 @@
   <translation tag="Fit the heater model with the part fan off" fr="Ajuster le modèle de chauffage, ventilateur de pièce éteint"/>
   <translation tag="Fit the induction heater&apos;s safety model" fr="Ajuster le modèle de sécurité du chauffage à induction"/>
   <translation tag="Fix or remove that include line, then restart Klipper." fr="Corrigez ou supprimez cette ligne include, puis redémarrez Klipper."/>
+  <translation tag="Fix the cause, then run the command again. A Klipper restart also clears the error." fr="Corrigez la cause, puis relancez la commande. Un redémarrage de Klipper efface aussi l&apos;erreur."/>
   <translation tag="Fix the macro on that line, then restart Klipper." fr="Corrigez la macro à cette ligne, puis redémarrez Klipper."/>
   <translation tag="Fix the reason shown for the shutdown, then restart the firmware." fr="Corrigez la cause indiquée de l&apos;arrêt, puis redémarrez le firmware."/>
   <translation tag="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper." fr="Corrigez l&apos;orthographe ou supprimez la ligne de la configuration de l&apos;imprimante, puis redémarrez Klipper."/>
@@ -2296,6 +2299,13 @@
   <translation tag="From Printer" fr="Depuis l&apos;imprimante"/>
   <translation tag="From SpoolmanDB" fr="Depuis SpoolmanDB"/>
   <translation tag="From Version" fr="Depuis la version"/>
+  <translation tag="From calibration" fr="Issu de la calibration"/>
+  <translation tag="From calibration, {} mm" fr="Issu de la calibration, {} mm"/>
+  <translation tag="From the filament" fr="Du filament"/>
+  <translation tag="From the lane" fr="De la voie"/>
+  <translation tag="From the material" fr="Du matériau"/>
+  <translation tag="From the print file" fr="Du fichier d&apos;impression"/>
+  <translation tag="From {}" fr="De {}"/>
   <translation tag="Front" fr="Avant"/>
   <translation tag="Front Left" fr="Avant gauche"/>
   <translation tag="Front Right" fr="Avant droit"/>
@@ -2723,6 +2733,7 @@
   <translation tag="Installing the timelapse plugin..." fr="Installation du plugin timelapse..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." fr="L&apos;installation du firmware {} depuis cet écran n&apos;est pas encore disponible."/>
   <translation tag="Installing..." fr="Installation..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." fr="Installe un module Klipper qui applique le pressure advance enregistré de chaque voie quand une impression change de voie. Il fonctionne après le prochain redémarrage de Klipper."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." fr="Installe un module Klipper qui mesure le Pressure Advance avec le capteur de force de la buse. Il apparaît dans Calibration après le prochain redémarrage de Klipper."/>
   <translation tag="Intensity" fr="Intensité"/>
   <translation tag="Interactive calibration for all lanes" fr="Calibration interactive pour toutes les voies"/>
@@ -3027,6 +3038,7 @@
   <translation tag="Load a matching spool, or load any slot by hand and resume." fr="Chargez une bobine correspondante, ou chargez n&apos;importe quel slot à la main et reprenez."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" fr="Chargez une nouvelle bobine dans ce slot, ou activez le réapprovisionnement automatique pour basculer sur une bobine équivalente"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." fr="Chargez une nouvelle bobine dans {}, ou activez le réapprovisionnement automatique avec une bobine correspondante, puis reprenez."/>
+  <translation tag="Load a spool into the lane first" fr="Placez d&apos;abord une bobine dans la voie"/>
   <translation tag="Load all stopped" fr="Chargement global arrêté"/>
   <translation tag="Load and Measure" fr="Charger et mesurer"/>
   <translation tag="Load and purge" fr="Charger et purger"/>
@@ -3522,6 +3534,7 @@
   <translation tag="No jobs in queue" fr="Aucun travail en file"/>
   <translation tag="No lane holds filament" fr="Aucune voie ne contient de filament"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." fr="Aucune voie ne contient de filament, donc aucune ne peut être rétractée. Le vidage coupe le filament dans l&apos;extrudeur et le retire."/>
+  <translation tag="No lane to save to" fr="Aucune voie où enregistrer"/>
   <translation tag="No macro devices configured" fr="Aucun appareil de macro configuré"/>
   <translation tag="No macros available" fr="Aucune macro disponible"/>
   <translation tag="No matches in SpoolmanDB" fr="Aucun résultat dans SpoolmanDB"/>
@@ -4073,6 +4086,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." fr="Le Pressure Advance augmente avec la hauteur de la tour. Observez les angles : touchez - ou + quand vous voulez et la rampe s&apos;arrête pour que vous jugiez votre propre valeur."/>
   <translation tag="Pressure advance from the nozzle sensor" fr="Pressure Advance par le capteur de buse"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." fr="Le Pressure Advance garde les angles nets et les lignes régulières."/>
+  <translation tag="Pressure advance per lane" fr="Pressure advance par voie"/>
   <translation tag="Pressure advance tuning" fr="Réglage du Pressure Advance"/>
   <translation tag="Pressure advance {} is written to the {} section." fr="Pressure advance {} est écrit dans la section {}."/>
   <translation tag="Pressure on the bed" fr="Pression sur le plateau"/>
@@ -4780,6 +4794,8 @@
   <translation tag="Saved to crash_report.txt (QR not available)" fr="Enregistré dans crash_report.txt (QR non disponible)"/>
   <translation tag="Saved to printer configuration." fr="Enregistré dans la configuration de l&apos;imprimante."/>
   <translation tag="Saved to the printer config. It survives a restart." fr="Enregistré dans la config de l&apos;imprimante. Elle survit à un redémarrage."/>
+  <translation tag="Saved to {} and its Spoolman filament." fr="Enregistré sur {} et sur son filament Spoolman."/>
+  <translation tag="Saved to {}." fr="Enregistré sur {}."/>
   <translation tag="Saved to {}. It applies whenever this filament becomes active." fr="Enregistré sur {}. Appliqué chaque fois que ce filament devient actif."/>
   <translation tag="Saved values, and whether to ask before running" fr="Valeurs enregistrées et demande de confirmation avant exécution ou non"/>
   <translation tag="Saved {} mm" fr="Enregistré {} mm"/>
@@ -4794,6 +4810,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." fr="Enregistre dans la configuration de Klipper et redémarre Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." fr="Enregistre dans la config Klipper et redémarre le firmware."/>
   <translation tag="Saves to Spoolman spool #{}" fr="Enregistre dans la bobine Spoolman #{}"/>
+  <translation tag="Saves to {}." fr="S&apos;enregistre sur {}."/>
   <translation tag="Saves when the filament operation finishes." fr="Enregistré à la fin de l&apos;opération de filament."/>
   <translation tag="Saves when the filament operation on {} finishes." fr="Enregistré à la fin de l&apos;opération de filament sur {}."/>
   <translation tag="Saves when the load finishes." fr="Enregistré à la fin du chargement."/>
@@ -4966,6 +4983,7 @@
   <translation tag="Set and watch the chamber temperature" fr="Régler et suivre la température de l&apos;enceinte"/>
   <translation tag="Set and watch the nozzle temperature" fr="Régler et suivre la température de la buse"/>
   <translation tag="Set both heights" fr="Définissez les deux hauteurs"/>
+  <translation tag="Set by hand" fr="Réglé à la main"/>
   <translation tag="Set by tag reader" fr="Réglé par le lecteur d&apos;étiquettes"/>
   <translation tag="Set duration between 1 and {} minutes" fr="Définissez une durée entre 1 et {} minutes"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." fr="Choisissez la luminosité de l&apos;écran et quand il se met en veille. Vous pourrez tout modifier plus tard dans Paramètres."/>
@@ -4985,6 +5003,8 @@
   <translation tag="Set up" fr="Configurer"/>
   <translation tag="Set up your label printer in Settings" fr="Configurez votre imprimante d&apos;étiquettes dans les Paramètres"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." fr="Indiquez ce qui est réellement sélectionné et chargé. Rien ne bouge."/>
+  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." fr="Définit la valeur par défaut de tous les filaments de cet extrudeur et redémarre Klipper."/>
+  <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." fr="Définit la valeur par défaut de tous les filaments de cet extrudeur. La valeur enregistrée d&apos;une bobine ou d&apos;une voie la remplace tant que cette bobine est chargée."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." fr="Prépare l&apos;imprimante pour une intervention manuelle.&#10;&#10;- L&apos;éclairage de chambre s&apos;allume et reste allumé.&#10;- Les chauffages s&apos;éteignent et les moteurs sont relâchés.&#10;- La tête d&apos;outil reste alimentée : éteignez l&apos;imprimante avant de débrancher quoi que ce soit.&#10;- Touchez Mode service à nouveau pour le quitter."/>
   <translation tag="Setting the nozzle height" fr="Réglage de la hauteur de la buse"/>
   <translation tag="Settings" fr="Paramètres"/>
@@ -5166,6 +5186,7 @@
   <translation tag="Spoolman Server" fr="Serveur Spoolman"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" fr="Spoolman a déjà « {} » de cette marque dans une couleur proche. L’utiliser pour la voie {}, ou ajouter un nouveau filament ?"/>
   <translation tag="Spoolman connected!" fr="Spoolman connecté !"/>
+  <translation tag="Spoolman filament: {} applies" fr="Filament Spoolman : {} s&apos;applique"/>
   <translation tag="Spoolman found! Configuring..." fr="Spoolman trouvé ! Configuration..."/>
   <translation tag="Spoolman has no spools configured" fr="Spoolman n&apos;a aucune bobine configurée"/>
   <translation tag="Spoolman is not available." fr="Spoolman n&apos;est pas disponible."/>
@@ -5581,6 +5602,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." fr="Les coins, vus du dessus et de côté. Mesurez vers le haut depuis le plateau."/>
   <translation tag="The curve draws in as the axis sweeps" fr="La courbe se trace pendant le balayage de l&apos;axe"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" fr="La lame n&apos;est pas revenue. Vérifiez qu&apos;aucun filament n&apos;est enroulé autour du mécanisme de coupe"/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." fr="Le coupeur n&apos;est pas calibré. Retirez le filament de la tête d&apos;outil à la main, puis lancez Calibration &gt; Position du coupeur. Vous venez de le calibrer ? Redémarrez Klipper pour charger la position."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" fr="Le coupe-filament est désaligné. Recalibrez avec CALIBRATE_CUT_POS"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" fr="Le dessin affiché pour cette unité. Automatique utilise ce que le système indique"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." fr="Le pilote de {1} a trop chauffé, généralement à cause d&apos;un courant moteur réglé trop haut ou d&apos;un refroidissement insuffisant des pilotes."/>
@@ -5747,6 +5769,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." fr="L&apos;impression s&apos;est terminée avant la première couche. Rien n&apos;a été modifié."/>
   <translation tag="The print ended before the first strip. Nothing was changed." fr="L&apos;impression s&apos;est terminée avant la première bande. Rien n&apos;a été modifié."/>
   <translation tag="The print file is damaged" fr="Le fichier d&apos;impression est endommagé"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." fr="Le fichier d&apos;impression l&apos;emporte pour toute l&apos;impression.&#10;Puis la voie, puis Spoolman, puis le matériau, puis la configuration de l&apos;imprimante.&#10;&quot;Réglé à la main&quot; : modifié ici ou depuis un autre écran."/>
   <translation tag="The print is canceled and you judge the strips printed so far." fr="L&apos;impression est annulée et vous jugez les bandes imprimées jusqu&apos;ici."/>
   <translation tag="The print is canceled and you judge what has printed so far." fr="L&apos;impression est annulée et vous jugez ce qui a été imprimé jusque-là."/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." fr="L&apos;impression est annulée et vous choisissez la meilleure bande parmi ce qui a été imprimé."/>
@@ -6506,6 +6529,7 @@
   <translation tag="Use first HID scanner found" fr="Utiliser le premier scanner HID trouvé"/>
   <translation tag="Use for Next Load" fr="Pour le prochain chargement"/>
   <translation tag="Use printer type to select image" fr="Utiliser le type d&apos;imprimante pour sélectionner l&apos;image"/>
+  <translation tag="Use the default" fr="Utiliser la valeur par défaut"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" fr="Utiliser la disposition d&apos;accueil définie sur l&apos;écran de l&apos;imprimante"/>
   <translation tag="Use {:.1f} mm" fr="Utiliser {:.1f} mm"/>
   <translation tag="Use {}" fr="Utiliser {}"/>
@@ -6632,6 +6656,7 @@
   <translation tag="When this spool runs out, the print pauses." fr="Quand cette bobine est vide, l&apos;impression se met en pause."/>
   <translation tag="Where UI sounds play" fr="Où jouent les sons de l&apos;interface"/>
   <translation tag="Where sides converge" fr="Où les côtés convergent"/>
+  <translation tag="Where this pressure advance came from" fr="D&apos;où vient cette avance de pression"/>
   <translation tag="Where to look" fr="Où regarder"/>
   <translation tag="Whether filament is loaded" fr="Si du filament est chargé"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" fr="Indique si les flèches Z suivent le plateau ou la valeur Z"/>

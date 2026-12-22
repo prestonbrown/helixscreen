@@ -1,11 +1,14 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "ams_types.h"
 #include "lane_observation.h"
 #include "lane_resolver.h"
 #include "lane_sources.h"
+#include "lane_translation.h"
 
 #include "../catch_amalgamated.hpp"
 
+using helix::SlotInfo;
 using helix::ams::Observation;
 using helix::ams::ObservationSource;
 
@@ -337,4 +340,74 @@ TEST_CASE("A value observed as empty blanks what a weaker source knows", "[lane]
     const auto r = helix::ams::resolve(lane);
     CHECK(r.brand == "");
     CHECK(r.spool_name == "Kingroon Basic PETG");
+}
+
+TEST_CASE("A lane's pressure advance resolves from the strongest source that states it",
+          "[lane][resolver][lane_pa]") {
+    helix::ams::LaneSources lane;
+    Observation record = from(ObservationSource::Record);
+    record.pressure_advance = std::optional<float>(0.03f);
+    record.pressure_advance_nozzle_mm = std::optional<double>(0.4);
+    record.pressure_advance_source = "calibration";
+    lane.apply(record);
+    CHECK(helix::ams::resolve(lane).pressure_advance == std::optional<std::optional<float>>(0.03f));
+
+    // A pending edit that states "none" withdraws the record's K.
+    Observation pending = from(ObservationSource::Pending);
+    pending.pressure_advance = std::optional<float>();
+    lane.apply(pending);
+    const auto r = helix::ams::resolve(lane);
+    REQUIRE(r.pressure_advance.has_value());
+    CHECK_FALSE(r.pressure_advance->has_value());
+}
+
+TEST_CASE(
+    "Changing a lane's material or spool drops its pressure advance unless the same save sets one",
+    "[lane][resolver][lane_pa]") {
+    SlotInfo original;
+    original.material = "PLA";
+    original.spoolman_id = 4;
+    original.pressure_advance = 0.03f;
+    original.pressure_advance_nozzle_mm = 0.4;
+    original.pressure_advance_source = "calibration";
+
+    const auto dropped = [](const Observation& obs) {
+        return obs.pressure_advance.has_value() && !obs.pressure_advance->has_value() &&
+               obs.pressure_advance_nozzle_mm.has_value() &&
+               !obs.pressure_advance_nozzle_mm->has_value() &&
+               obs.pressure_advance_source == std::optional<std::string>("");
+    };
+
+    SECTION("a material change") {
+        original.spoolman_id = 0;
+        SlotInfo edited = original;
+        edited.material = "PETG";
+        CHECK(dropped(helix::ams::user_edit_observation(original, edited)));
+    }
+    SECTION("another spool") {
+        SlotInfo edited = original;
+        edited.spoolman_id = 9;
+        CHECK(dropped(helix::ams::user_edit_observation(original, edited)));
+    }
+    SECTION("an edit that keeps the spool and material leaves it alone") {
+        SlotInfo edited = original;
+        edited.brand = "Polymaker";
+        CHECK_FALSE(
+            helix::ams::user_edit_observation(original, edited).pressure_advance.has_value());
+    }
+    SECTION("a save that sets a K with the material change keeps that K") {
+        SlotInfo edited = original;
+        edited.material = "PETG";
+        edited.pressure_advance = 0.05f;
+        const Observation obs = helix::ams::user_edit_observation(original, edited);
+        REQUIRE(obs.pressure_advance.has_value());
+        CHECK(*obs.pressure_advance == std::optional<float>(0.05f));
+    }
+    SECTION("an entry cleared by hand states none") {
+        SlotInfo edited = original;
+        edited.pressure_advance.reset();
+        const Observation obs = helix::ams::user_edit_observation(original, edited);
+        REQUIRE(obs.pressure_advance.has_value());
+        CHECK_FALSE(obs.pressure_advance->has_value());
+    }
 }

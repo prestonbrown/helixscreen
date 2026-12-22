@@ -748,6 +748,13 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
                 {"available", has_sensor},
                 {"enabled", has_sensor && gauge_opt_in.is_boolean() && gauge_opt_in.get<bool>()},
                 {"reason", has_sensor ? json(nullptr) : json("no_force_sensor")}};
+            // lane_pa changes the K a print runs with, so it is off until opted into.
+            const json lane_opt_in = self->mock_db_get("helix-screen", "plugin_features.lane_pa");
+            response["result"]["features"]["lane_pa"] = {
+                {"version", 1},
+                {"available", true},
+                {"enabled", lane_opt_in.is_boolean() && lane_opt_in.get<bool>()},
+                {"reason", nullptr}};
             response["result"]["features"]["klipper_companions"] = {
                 {"version", 1}, {"available", true}, {"enabled", true}, {"reason", nullptr}};
             // A companion's include repair edited Klipper's SAVE_CONFIG block.

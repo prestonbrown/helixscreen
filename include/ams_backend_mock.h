@@ -6,6 +6,7 @@
 #include "ams_backend.h"
 #include "ams_dryer.h"
 #include "ams_gate_selector.h"
+#include "ams_loaded_lane_key.h"
 #include "ams_print_routing.h"
 #include "ams_slot_material_codes.h"
 #include "slot_registry.h"
@@ -35,7 +36,8 @@ class AmsBackendMock : public AmsBackend,
                        public IGateSelector,
                        public IDryer,
                        public IPrintRouting,
-                       public helix::ISlotMaterialCodes {
+                       public helix::ISlotMaterialCodes,
+                       public helix::ILoadedLaneKey {
   public:
     /// The mock keeps whatever an edit gives a slot, colors included, unless
     /// a test says otherwise (set_stores_multi_color_for_testing()).
@@ -61,6 +63,9 @@ class AmsBackendMock : public AmsBackend,
         }
         if (tag == helix::type_tag<helix::ISlotMaterialCodes>()) {
             return static_cast<helix::ISlotMaterialCodes*>(this);
+        }
+        if (tag == helix::type_tag<helix::ILoadedLaneKey>()) {
+            return static_cast<helix::ILoadedLaneKey*>(this);
         }
         return AmsBackend::capability(tag);
     }
@@ -103,6 +108,8 @@ class AmsBackendMock : public AmsBackend,
     // State queries
     [[nodiscard]] AmsSystemInfo get_system_info() const override;
     [[nodiscard]] AmsType get_type() const override;
+    /// Named as the backend the mock stands in for names it.
+    [[nodiscard]] std::string loaded_lane_key(int slot, int tool) const override;
     [[nodiscard]] SlotInfo get_slot_info(int slot_index) const override;
     [[nodiscard]] AmsAction get_current_action() const override;
     [[nodiscard]] int get_current_tool() const override;

@@ -89,6 +89,18 @@ class CfsTestAccess {
         slot->spool_name = "Linked Spool";
         return true;
     }
+    /// Put a lane pressure advance K on the live slot (global index).
+    static bool seed_live_pressure_advance(helix::printer::AmsBackendCfs& b, int slot_index,
+                                           float k) {
+        std::lock_guard<std::mutex> lock(b.mutex_);
+        SlotInfo* slot = b.system_info_.get_slot_global(slot_index);
+        if (!slot)
+            return false;
+        slot->pressure_advance = k;
+        slot->pressure_advance_nozzle_mm = 0.4f;
+        slot->pressure_advance_source = "user";
+        return true;
+    }
     static std::optional<std::string> last_rfid_uid(const helix::printer::AmsBackendCfs& b,
                                                     int slot_index) {
         std::lock_guard<std::mutex> lock(b.mutex_);
@@ -246,6 +258,12 @@ class CfsTestAccess {
     /// including phase verification.
     static void complete_action(helix::printer::AmsBackendCfs& b) {
         b.finish_action();
+    }
+
+    /// Run the real failure path of the action script (the gcode-script error
+    /// callback body, without its unwind sends).
+    static void fail_action(helix::printer::AmsBackendCfs& b, const MoonrakerError& err) {
+        b.abort_action_state(err);
     }
 
     /// Run the real on_started (declaration restore + initial query; the

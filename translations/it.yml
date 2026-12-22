@@ -1299,6 +1299,7 @@ translations:
   Computing calibration...: Calcolo calibrazione...
   Config Dir: Dir configurazione
   Config Edit Failed: 'Modifica della configurazione non riuscita'
+  Config default applies: 'Vale il valore predefinito della configurazione'
   Config editing: 'Modifica della configurazione'
   Config-defined (read-only): Definito nella configurazione (sola lettura)
   Configuration added successfully.: Configurazione aggiunta con successo.
@@ -1451,6 +1452,7 @@ translations:
   'Klipper: {}': "Klipper: {}"
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "Le basi: la procedura guidata di configurazione, come spostarsi tra le schermate e i gesti touch."
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Carica una nuova bobina in {}, oppure attiva la ricarica automatica con una bobina corrispondente, poi riprendi.
+  Load a spool into the lane first: 'Inserisci prima una bobina nella corsia'
   Load all stopped: Caricamento di tutti interrotto
   Load and Measure: 'Carica e misura'
   "Load and purge": "Carica e spurga"
@@ -1911,6 +1913,7 @@ translations:
   Enter a name for this profile: "Inserisci un nome per questo profilo"
   'Enter a name for your custom theme:': 'Inserisci un nome per il tuo tema personalizzato:'
   Enter a subnet mask.: 'Inserisci una subnet mask.'
+  Enter a value from 0 to {}: 'Inserisci un valore da 0 a {}'
   Enter an IP address.: 'Inserisci un indirizzo IP.'
   Enter network name: Inserisci il nome della rete
   Enter password: Inserisci password
@@ -2337,6 +2340,7 @@ translations:
   Fit the heater model with the part fan off: Adatta il modello del riscaldatore con la ventola pezzo spenta
   Fit the induction heater's safety model: Adatta il modello di sicurezza del riscaldatore a induzione
   Fix or remove that include line, then restart Klipper.: Correggi o rimuovi quella riga di include, poi riavvia Klipper.
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "Risolvi la causa, poi esegui di nuovo il comando. Anche un riavvio di Klipper cancella l'errore."
   Fix the macro on that line, then restart Klipper.: Correggi la macro su quella riga, poi riavvia Klipper.
   Fix the reason shown for the shutdown, then restart the firmware.: 'Risolvi la causa indicata per lo spegnimento, poi riavvia il firmware.'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Correggi l'ortografia o rimuovi la riga dalla configurazione della stampante, poi riavvia Klipper.
@@ -2402,6 +2406,13 @@ translations:
   From Printer: 'Dalla stampante'
   From SpoolmanDB: 'Da SpoolmanDB'
   From Version: Dalla versione
+  From calibration: 'Dalla calibrazione'
+  From calibration, {} mm: 'Dalla calibrazione, {} mm'
+  From the filament: 'Dal filamento'
+  From the lane: 'Dalla corsia'
+  From the material: 'Dal materiale'
+  From the print file: 'Dal file di stampa'
+  From {}: 'Da {}'
   Front: 'Davanti'
   Front Left: 'Davanti sinistra'
   Front Right: 'Davanti destra'
@@ -2840,6 +2851,8 @@ translations:
   Installing the timelapse plugin...: 'Installazione del plugin timelapse...'
   Installing {} firmware from this screen is not available yet.: 'L''installazione del firmware {} da questo schermo non è ancora disponibile.'
   Installing...: Installazione in corso...
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : 'Installa un modulo Klipper che applica il pressure advance salvato di ogni corsia quando una stampa cambia corsia. Funziona dopo il prossimo riavvio di Klipper.'
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : 'Installa un modulo Klipper che misura il Pressure Advance con il sensore di forza dell''ugello. Compare in Calibrazione dopo il prossimo riavvio di Klipper.'
   Intensity: Intensità
@@ -3645,6 +3658,7 @@ translations:
   No jobs in queue: Nessun lavoro in coda
   No lane holds filament: 'Nessuna corsia contiene filamento'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: 'Nessuna corsia contiene filamento, quindi nessuna può essere ritratta. Lo svuotamento taglia il filamento nell''estrusore e lo estrae.'
+  No lane to save to: 'Nessuna corsia su cui salvare'
   No macro devices configured: Nessun dispositivo macro configurato
   No macros available: Nessuna macro disponibile
   No matches in SpoolmanDB: 'Nessun risultato in SpoolmanDB'
@@ -4210,6 +4224,7 @@ translations:
   : 'Il Pressure Advance sale man mano che la torre cresce. Osserva gli angoli: tocca - o + quando vuoi e la rampa si ferma così puoi valutare il tuo valore.'
   Pressure advance from the nozzle sensor: 'Pressure Advance dal sensore dell''ugello'
   Pressure advance keeps corners sharp and lines even.: Il Pressure Advance mantiene gli angoli netti e le linee uniformi.
+  Pressure advance per lane: 'Pressure advance per corsia'
   Pressure advance tuning: 'Taratura Pressure Advance'
   Pressure advance {} is written to the {} section.: "Pressure advance {} viene scritto nella sezione {}."
   Pressure on the bed: Pressione sul piano
@@ -4929,6 +4944,8 @@ translations:
   Saved to crash_report.txt (QR not available): Salvato in crash_report.txt (QR non disponibile)
   Saved to printer configuration.: Salvato nella configurazione stampante.
   Saved to the printer config. It survives a restart.: "Salvato nella configurazione della stampante. Resta valido dopo un riavvio."
+  Saved to {} and its Spoolman filament.: 'Salvato su {} e sul relativo filamento Spoolman.'
+  Saved to {}.: 'Salvato su {}.'
   Saved to {}. It applies whenever this filament becomes active.: Salvato su {}. Viene applicato ogni volta che questo filamento diventa attivo.
   Saved values, and whether to ask before running: 'Valori salvati e se chiedere prima di eseguire'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Salvato, ma Spoolman è offline, quindi prezzo, posizione, lotto e note no.'
@@ -4940,6 +4957,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Salva nella configurazione di Klipper e riavvia Klipper."
   Saves to Klipper config and restarts firmware.: Salva nella configurazione Klipper e riavvia il firmware.
   'Saves to Spoolman spool #{}': 'Salva nella bobina Spoolman #{}'
+  Saves to {}.: 'Salva su {}.'
   Saves when the filament operation finishes.: 'Salva al termine dell''operazione sul filamento.'
   Saves when the filament operation on {} finishes.: 'Salva al termine dell''operazione sul filamento su {}.'
   Saves when the load finishes.: 'Salva al termine del caricamento.'
@@ -5117,6 +5135,7 @@ translations:
   Set and watch the chamber temperature: Imposta e monitora la temperatura camera
   Set and watch the nozzle temperature: Imposta e monitora la temperatura ugello
   Set both heights: "Imposta entrambe le altezze"
+  Set by hand: 'Impostato a mano'
   Set by tag reader: 'Impostato dal lettore di tag'
   Set duration between 1 and {} minutes: 'Imposta una durata tra 1 e {} minuti'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Scegli la luminosità dello schermo e quando va a riposo. Puoi cambiare tutto più tardi in Impostazioni.'
@@ -5137,6 +5156,9 @@ translations:
   Set up: Configura
   Set up your label printer in Settings: Configura la stampante etichette nelle Impostazioni
   Set what is really selected and loaded. Nothing moves.: 'Imposta cosa è davvero selezionato e caricato. Nulla si muove.'
+  Sets the default for every filament on this extruder, and restarts Klipper.: 'Imposta il valore predefinito per tutti i filamenti di questo estrusore e riavvia Klipper.'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : 'Imposta il valore predefinito per tutti i filamenti di questo estrusore. Il valore salvato di una bobina o di una corsia lo sostituisce finché quella bobina è caricata.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "Prepara la stampante per lavorare a mano.\n\n- La luce della camera si accende e resta accesa.\n- I riscaldatori si spengono e i motori vengono rilasciati.\n- La testina resta alimentata: spegni la stampante prima di scollegare qualsiasi cosa.\n- Tocca di nuovo Modalità assistenza per uscire."
   Setting the nozzle height: Impostazione dell'altezza dell'ugello
@@ -5320,6 +5342,7 @@ translations:
   Spoolman Server: Server Spoolman
   Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "Spoolman ha già \"{}\" di questa marca in un colore simile. Usarlo per la corsia {} o aggiungere un nuovo filamento?"
   Spoolman connected!: Spoolman connesso!
+  'Spoolman filament: {} applies': 'Filamento Spoolman: vale {}'
   Spoolman found! Configuring...: Spoolman trovato! Configurazione...
   Spoolman has no spools configured: Spoolman non ha bobine configurate
   Spoolman is not available.: Spoolman non è disponibile.
@@ -5762,6 +5785,8 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "Gli angoli, dall'alto e di lato. Misura verso l'alto dal piano."
   The curve draws in as the axis sweeps: 'La curva si disegna durante la scansione dell''asse'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: La lama non è rientrata. Verificare che non ci sia filamento avvolto attorno al meccanismo di taglio
+  ? The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.
+  : "La taglierina non è calibrata. Estrai a mano il filamento dalla testina, poi esegui Calibrazione > Posizione taglierina. Appena calibrata? Riavvia Klipper per caricare la posizione."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: La taglierina è disallineata. Ricalibrare con CALIBRATE_CUT_POS
   The drawing shown for this unit. Automatic uses what the system reports: 'Il disegno mostrato per questa unità. Automatico usa ciò che il sistema riporta'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: Il driver di {1} si è surriscaldato, di solito per una corrente di funzionamento troppo alta o un raffreddamento insufficiente dei driver.
@@ -5940,6 +5965,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: La stampa è terminata prima di stampare uno strato. Non è stato cambiato nulla.
   The print ended before the first strip. Nothing was changed.: La stampa è terminata prima della prima striscia. Non è cambiato nulla.
   The print file is damaged: Il file di stampa è danneggiato
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : 'Il file di stampa prevale per tutta la stampa.
+
+    Poi la corsia, poi Spoolman, poi il materiale, poi la configurazione della stampante.
+
+    "Impostato a mano": cambiato qui o da un''altra schermata.'
   The print is canceled and you judge the strips printed so far.: La stampa viene annullata e giudichi le strisce stampate finora.
   The print is canceled and you judge what has printed so far.: "La stampa viene annullata e valuti quanto stampato finora."
   The print is canceled and you pick the best band from what has printed so far.: La stampa viene annullata e scegli la fascia migliore tra quanto stampato finora.
@@ -6744,6 +6775,7 @@ translations:
   Use for Next Load: 'Per il prossimo caricamento'
   Use printer type to select image: Usa il tipo di stampante per selezionare l'immagine
   Use Scan: Usa scansione
+  Use the default: 'Usa il valore predefinito'
   Use the home layout set on the printer's own screen: "Usa il layout iniziale impostato sullo schermo della stampante"
   User intervention required: 'Intervento manuale richiesto'
   Uses tool T{}, and this printer's last tool is T{}.: 'Usa lo strumento T{}, e l''ultimo strumento di questa stampante è T{}.'
@@ -6867,6 +6899,7 @@ translations:
   When this spool runs out, the print pauses.: 'Quando questa bobina si esaurisce, la stampa va in pausa.'
   Where UI sounds play: Dove vengono riprodotti i suoni dell'interfaccia
   Where sides converge: Dove convergono i lati
+  Where this pressure advance came from: 'Da dove viene questo pressure advance'
   Where to look: "Dove guardare"
   Whether filament is loaded: Se il filamento è caricato
   Which macro switches the ACE path back on: 'Quale macro riattiva il percorso ACE'

@@ -1216,6 +1216,13 @@ struct SlotInfo {
     float remaining_weight_g = -1; ///< Remaining filament weight in grams (-1=unknown)
     float total_weight_g = -1;     ///< Total spool weight in grams (-1=unknown)
 
+    /// The linear pressure advance K (seconds) found for the spool in this lane; unset = none
+    std::optional<float> pressure_advance;
+    /// Nozzle diameter the K was found with; unset = unknown, and the K applies
+    std::optional<double> pressure_advance_nozzle_mm;
+    /// Where the K came from: "spoolman", "calibration", "tag" or "user"; empty with no K
+    std::string pressure_advance_source;
+
     // Endless spool support (Happy Hare)
     int endless_spool_group = -1; ///< Endless spool group (-1=not grouped)
 
@@ -1349,7 +1356,8 @@ struct SlotInfo {
         return std::tie(s.color_rgb, s.color_name, s.material, s.brand, s.catalog_id,
                         s.product_name, s.spool_name, s.spoolman_id, s.local_spool_id,
                         s.spoolman_filament_id, s.spoolman_vendor_id, s.spoolman_orca_filament_id,
-                        s.remaining_weight_g, s.total_weight_g);
+                        s.remaining_weight_g, s.total_weight_g, s.pressure_advance,
+                        s.pressure_advance_nozzle_mm, s.pressure_advance_source);
     }
 
     /**
@@ -1396,6 +1404,13 @@ struct SlotInfo {
         return product_name.empty() ? spool_name : product_name;
     }
 
+    /// Drop the lane's pressure advance K with the nozzle and source it came with
+    void clear_pressure_advance() {
+        pressure_advance.reset();
+        pressure_advance_nozzle_mm.reset();
+        pressure_advance_source.clear();
+    }
+
     void clear_spoolman_link() {
         set_spool_link(*this, LinkedSpool{});
         spoolman_filament_id = 0;
@@ -1414,6 +1429,7 @@ struct SlotInfo {
      */
     void unlink_as_different_filament(const SlotInfo& before) {
         clear_spoolman_link();
+        clear_pressure_advance();
         constexpr float kEditedEpsilonG = 0.1f;
         if (std::abs(remaining_weight_g - before.remaining_weight_g) <= kEditedEpsilonG) {
             remaining_weight_g = -1.0f;

@@ -12,6 +12,7 @@
 #include "display_awake_hold.h"
 #include "i_moonraker_api.h"
 #include "overlay_base.h"
+#include "pa_result_store.h"
 #include "pa_tuning.h"
 #include "setting_apply.h"
 #include "spoolman_types.h"
@@ -321,6 +322,8 @@ class PaTuningOverlay : public OverlayBase {
     void apply_pick();
     void show_result();
     void save_to_spool();
+    /// The line under Save to Spool: what the lookup found, and the lane it also writes to.
+    std::string spoolman_status_text(std::optional<helix::pa::SpoolLookup> found) const;
     /// Ask, then write the result as pressure_advance in the extruder's config section.
     void save_to_config();
     void write_config();
@@ -367,6 +370,8 @@ class PaTuningOverlay : public OverlayBase {
     int layer_at_observe_ = 0;
     /// Spoolman's active spool when the result was shown, if any.
     std::optional<SpoolInfo> active_spool_;
+    /// The lane Save to Spool writes to, when one feeds the tuned tool and holds a spool.
+    std::optional<helix::pa::LaneTarget> lane_target_;
     bool raise_on_start_ = true;
     std::function<lv_obj_t*()> print_status_page_source_;
     bool start_analysis_in_flight_ = false;

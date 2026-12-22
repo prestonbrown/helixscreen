@@ -14,6 +14,7 @@
 #include "ams_lane_move.h"
 #include "ams_lane_recovery.h"
 #include "ams_load_sensor_place.h"
+#include "ams_loaded_lane_key.h"
 #include "ams_narration_matcher.h"
 #include "ams_next_spool.h"
 #include "ams_one_lane_per_spool.h"
@@ -189,6 +190,7 @@ struct AfcUnitInfo {
 };
 
 class AmsBackendAfc : public AmsSubscriptionBackend,
+                      public helix::ILoadedLaneKey,
                       public helix::ILaneRecovery,
                       public helix::ILaneMove,
                       public helix::INarrationMatcher,
@@ -271,6 +273,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
             return static_cast<helix::IAmsStatistics*>(this);
         }
 #endif
+        if (tag == helix::type_tag<helix::ILoadedLaneKey>()) {
+            return static_cast<helix::ILoadedLaneKey*>(this);
+        }
         return AmsSubscriptionBackend::capability(tag);
     }
 
@@ -908,6 +913,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override;
     /// The lane's AFC config name (`lane1`), which a tag reader names it by.
     [[nodiscard]] std::string tag_lane_name(int slot_index) const override;
+    /// The lane name, which AFC's status names as `current_load`.
+    [[nodiscard]] std::string loaded_lane_key(int slot, int /*tool*/) const override {
+        return tag_lane_name(slot);
+    }
 
   private:
     /// Whether AFC has Spoolman configured, from its status `spoolman` (a URL,

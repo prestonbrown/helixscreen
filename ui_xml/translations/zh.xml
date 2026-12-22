@@ -1248,6 +1248,7 @@
   <translation tag="Computing calibration..." zh="正在计算校准..."/>
   <translation tag="Config Dir" zh="配置目录"/>
   <translation tag="Config Edit Failed" zh="配置编辑失败"/>
+  <translation tag="Config default applies" zh="使用配置中的默认值"/>
   <translation tag="Config editing" zh="配置编辑"/>
   <translation tag="Config-defined (read-only)" zh="配置定义（只读）"/>
   <translation tag="Configuration added successfully." zh="配置添加成功。"/>
@@ -1803,6 +1804,7 @@
   <translation tag="Enter a name for this profile" zh="输入此配置的名称"/>
   <translation tag="Enter a name for your custom theme:" zh="输入自定义主题名称："/>
   <translation tag="Enter a subnet mask." zh="请输入子网掩码。"/>
+  <translation tag="Enter a value from 0 to {}" zh="请输入0到{}之间的值"/>
   <translation tag="Enter an IP address." zh="请输入 IP 地址。"/>
   <translation tag="Enter network name" zh="输入网络名称"/>
   <translation tag="Enter password" zh="输入密码"/>
@@ -2224,6 +2226,7 @@
   <translation tag="Fit the heater model with the part fan off" zh="在模型风扇关闭时测定加热器模型"/>
   <translation tag="Fit the induction heater&apos;s safety model" zh="测定感应加热器的安全模型"/>
   <translation tag="Fix or remove that include line, then restart Klipper." zh="请修正或删除该 include 行，然后重启 Klipper。"/>
+  <translation tag="Fix the cause, then run the command again. A Klipper restart also clears the error." zh="排除原因后重新运行该命令。重启 Klipper 也会清除该错误。"/>
   <translation tag="Fix the macro on that line, then restart Klipper." zh="请修正该行的宏，然后重启 Klipper。"/>
   <translation tag="Fix the reason shown for the shutdown, then restart the firmware." zh="请修复显示的关机原因，然后重启固件。"/>
   <translation tag="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper." zh="请修正拼写，或从打印机配置中删除该行，然后重启 Klipper。"/>
@@ -2288,6 +2291,13 @@
   <translation tag="From Printer" zh="从打印机"/>
   <translation tag="From SpoolmanDB" zh="来自 SpoolmanDB"/>
   <translation tag="From Version" zh="起始版本"/>
+  <translation tag="From calibration" zh="来自校准"/>
+  <translation tag="From calibration, {} mm" zh="来自校准，{} mm"/>
+  <translation tag="From the filament" zh="来自耗材"/>
+  <translation tag="From the lane" zh="来自耗材通道"/>
+  <translation tag="From the material" zh="来自材料"/>
+  <translation tag="From the print file" zh="来自打印文件"/>
+  <translation tag="From {}" zh="来自 {}"/>
   <translation tag="Front" zh="前"/>
   <translation tag="Front Left" zh="左前"/>
   <translation tag="Front Right" zh="右前"/>
@@ -2715,6 +2725,7 @@
   <translation tag="Installing the timelapse plugin..." zh="正在安装延时摄影插件..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." zh="暂不支持从此屏幕安装 {} 固件。"/>
   <translation tag="Installing..." zh="正在安装..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." zh="安装一个 Klipper 模块，在打印切换耗材通道时应用每个耗材通道保存的 Pressure Advance。下次 Klipper 重启后生效。"/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." zh="安装一个 Klipper 模块，用喷嘴的力传感器测量压力提前。下次重启 Klipper 后，它会出现在校准中。"/>
   <translation tag="Intensity" zh="强度"/>
   <translation tag="Interactive calibration for all lanes" zh="所有耗材通道的交互式校准"/>
@@ -3019,6 +3030,7 @@
   <translation tag="Load a matching spool, or load any slot by hand and resume." zh="请加载匹配的料盘，或手动加载任意槽位后恢复。"/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" zh="请在此槽位装入新料盘，或开启自动续料以切换到匹配的料盘"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." zh="请在 {} 中装入新料盘，或开启自动续料并使用匹配的料盘，然后恢复。"/>
+  <translation tag="Load a spool into the lane first" zh="请先将料盘放入耗材通道"/>
   <translation tag="Load all stopped" zh="全部装载已停止"/>
   <translation tag="Load and Measure" zh="加载并测量"/>
   <translation tag="Load and purge" zh="加载并排料"/>
@@ -3514,6 +3526,7 @@
   <translation tag="No jobs in queue" zh="队列中无任务"/>
   <translation tag="No lane holds filament" zh="没有耗材通道装有耗材"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." zh="没有耗材通道有耗材，所以无法回抽。清空会切断挤出机里的耗材并将其抽出。"/>
+  <translation tag="No lane to save to" zh="没有可保存的耗材通道"/>
   <translation tag="No macro devices configured" zh="未配置宏设备"/>
   <translation tag="No macros available" zh="无可用宏"/>
   <translation tag="No matches in SpoolmanDB" zh="SpoolmanDB 中无匹配项"/>
@@ -4065,6 +4078,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." zh="压力提前随测试塔升高而增加。查看角落: 随时点击-或+,自动步进就会停止,方便你判断自己的数值。"/>
   <translation tag="Pressure advance from the nozzle sensor" zh="通过喷嘴传感器测量压力提前"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." zh="压力提前能让转角分明、线条均匀。"/>
+  <translation tag="Pressure advance per lane" zh="按耗材通道的 Pressure Advance"/>
   <translation tag="Pressure advance tuning" zh="压力提前调校"/>
   <translation tag="Pressure advance {} is written to the {} section." zh="Pressure advance {} 将写入 {} 部分。"/>
   <translation tag="Pressure on the bed" zh="热床受压"/>
@@ -4772,6 +4786,8 @@
   <translation tag="Saved to crash_report.txt (QR not available)" zh="已保存到 crash_report.txt（二维码不可用）"/>
   <translation tag="Saved to printer configuration." zh="已保存到打印机配置。"/>
   <translation tag="Saved to the printer config. It survives a restart." zh="已保存到打印机配置。重启后仍然有效。"/>
+  <translation tag="Saved to {} and its Spoolman filament." zh="已保存到{}及其Spoolman耗材。"/>
+  <translation tag="Saved to {}." zh="已保存到{}。"/>
   <translation tag="Saved to {}. It applies whenever this filament becomes active." zh="已保存到{}。每当该耗材启用时都会应用。"/>
   <translation tag="Saved values, and whether to ask before running" zh="保存的值,以及运行前是否询问"/>
   <translation tag="Saved {} mm" zh="已保存 {} mm"/>
@@ -4786,6 +4802,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." zh="保存到 Klipper 配置并重启 Klipper。"/>
   <translation tag="Saves to Klipper config and restarts firmware." zh="保存到 Klipper 配置并重启固件。"/>
   <translation tag="Saves to Spoolman spool #{}" zh="保存到 Spoolman 料盘 #{}"/>
+  <translation tag="Saves to {}." zh="将保存到{}。"/>
   <translation tag="Saves when the filament operation finishes." zh="耗材操作完成后保存。"/>
   <translation tag="Saves when the filament operation on {} finishes." zh="{} 的耗材操作完成后保存。"/>
   <translation tag="Saves when the load finishes." zh="装载完成后保存。"/>
@@ -4958,6 +4975,7 @@
   <translation tag="Set and watch the chamber temperature" zh="设置并监控腔体温度"/>
   <translation tag="Set and watch the nozzle temperature" zh="设置并监控喷嘴温度"/>
   <translation tag="Set both heights" zh="设置两个高度"/>
+  <translation tag="Set by hand" zh="手动设置"/>
   <translation tag="Set by tag reader" zh="由标签读取器设置"/>
   <translation tag="Set duration between 1 and {} minutes" zh="请设置 1 到 {} 分钟之间的时长"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." zh="设置屏幕亮度以及何时休眠。以后可在“设置”中更改。"/>
@@ -4977,6 +4995,8 @@
   <translation tag="Set up" zh="设置"/>
   <translation tag="Set up your label printer in Settings" zh="在设置中配置标签打印机"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." zh="设置实际选择和加载的状态。不会移动任何部件。"/>
+  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." zh="设置此挤出机上所有耗材的默认值，并重启Klipper。"/>
+  <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." zh="设置此挤出机上所有耗材的默认值。料盘或耗材通道已保存的值会在该料盘装载期间取代它。"/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." zh="为手动作业准备打印机。&#10;&#10;- 腔体灯打开并保持常亮。&#10;- 加热器关闭，电机释放。&#10;- 工具头仍然通电：拔出任何部件前请先关闭打印机电源。&#10;- 再次点按检修模式即可退出。"/>
   <translation tag="Setting the nozzle height" zh="正在设置喷嘴高度"/>
   <translation tag="Settings" zh="设置"/>
@@ -5158,6 +5178,7 @@
   <translation tag="Spoolman Server" zh="Spoolman 服务器"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" zh="Spoolman 中已有此品牌颜色相近的“{}”。用于耗材通道{}，还是添加新耗材？"/>
   <translation tag="Spoolman connected!" zh="Spoolman 已连接！"/>
+  <translation tag="Spoolman filament: {} applies" zh="Spoolman耗材：使用{}"/>
   <translation tag="Spoolman found! Configuring..." zh="已找到 Spoolman！正在配置..."/>
   <translation tag="Spoolman has no spools configured" zh="Spoolman 未配置料盘"/>
   <translation tag="Spoolman is not available." zh="Spoolman不可用。"/>
@@ -5573,6 +5594,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." zh="从上方和侧面观察拐角。从热床向上测量。"/>
   <translation tag="The curve draws in as the axis sweeps" zh="曲线随轴扫描绘制"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" zh="切刀未复位。请检查切刀机构上是否缠绕耗材"/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." zh="切刀未校准。请先手动将耗材从工具头中拉出，然后运行 校准 &gt; 切刀位置。刚校准过？请重启 Klipper 以载入该位置。"/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" zh="切刀未对准。请使用 CALIBRATE_CUT_POS 重新校准"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" zh="此单元显示的图示。自动使用系统报告的内容"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." zh="{1} 的驱动过热，通常是运行电流设置过高或驱动散热不足。"/>
@@ -5739,6 +5761,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." zh="打印在任何一层完成前就结束了。未做任何更改。"/>
   <translation tag="The print ended before the first strip. Nothing was changed." zh="打印在第一条测试条之前就结束了。未做任何更改。"/>
   <translation tag="The print file is damaged" zh="打印文件已损坏"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." zh="打印文件在整个打印过程中优先。&#10;其次是耗材通道、Spoolman、材料、打印机配置。&#10;“手动设置”：在此处或其他界面更改。"/>
   <translation tag="The print is canceled and you judge the strips printed so far." zh="打印将被取消，你将评判目前已打印的测试条。"/>
   <translation tag="The print is canceled and you judge what has printed so far." zh="打印将被取消，你根据已打印的部分进行判断。"/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." zh="打印将被取消,你可以从已打印的部分中选择最佳区段。"/>
@@ -6498,6 +6521,7 @@
   <translation tag="Use first HID scanner found" zh="使用找到的第一个 HID 扫描器"/>
   <translation tag="Use for Next Load" zh="用于下次加载"/>
   <translation tag="Use printer type to select image" zh="使用打印机类型选择图片"/>
+  <translation tag="Use the default" zh="使用默认值"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" zh="使用打印机自身屏幕上设置的主屏幕布局"/>
   <translation tag="Use {:.1f} mm" zh="使用 {:.1f} mm"/>
   <translation tag="Use {}" zh="使用 {}"/>
@@ -6624,6 +6648,7 @@
   <translation tag="When this spool runs out, the print pauses." zh="此料盘用尽时，打印将暂停。"/>
   <translation tag="Where UI sounds play" zh="界面声音的播放位置"/>
   <translation tag="Where sides converge" zh="两侧交会处"/>
+  <translation tag="Where this pressure advance came from" zh="此压力提前量的来源"/>
   <translation tag="Where to look" zh="观察位置"/>
   <translation tag="Whether filament is loaded" zh="耗材是否已装载"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" zh="Z 按钮跟随热床还是 Z 值"/>

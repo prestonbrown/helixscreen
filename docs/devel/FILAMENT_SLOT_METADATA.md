@@ -85,6 +85,7 @@ types every supported Orca release carries.
 | `spool` | `{"tracker": "local", "id": "<number>"}` when the lane is linked to a spool of the printer's own registry (§7 "Registry spools"), with `spool_id` `null`; omitted otherwise. Read only in that shape, and only when the record states no `spool_id` (`src/printer/local_spool_ref.cpp#parse_local_ref`) |
 | `bed_temp`, `nozzle_temp` | numbers resolved from the material at write time, or `null` |
 | `remaining_weight_g`, `total_weight_g` | numbers or `null` |
+| `pressure_advance`, `pressure_advance_source`, `pressure_advance_nozzle_mm` | the lane's linear K (seconds, 4 decimals, `null` when unset or outside 0 to 2), where it came from (`spoolman`, `calibration`, `tag`, `user`) and the nozzle it was found with (mm, `null` = unknown, the K applies). Spool identity: Clear Spool, a spool link change and the insert rule drop all three. On AFC, Happy Hare and IFS-with-writer the extras namespace keeps them, since no firmware holds them |
 | `scan_time` | `null` |
 | `helix_color_name`, `helix_catalog_id`, `helix_product_name`, `helix_spoolman_vendor_id`, `helix_fingerprint`, `helix_filament_id_source` | HelixScreen's own keys, omitted when empty |
 | `helix_cleared_over` | `{"filament_type", "color": "#RRGGBB"}`: the lane was cleared while firmware with no "nothing set" value stated this pair, and reads unset while it still does (`FilamentSlotOverride::cleared_over`); omitted otherwise |

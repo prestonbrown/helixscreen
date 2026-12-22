@@ -131,7 +131,10 @@ class ScriptedStep : public CalibrationStep {
     void listen_for(const RoutineAction& a);
     void stop_listening();
     void ask_if_done(const RoutineAction& a);
-    void report(const std::string& phase);
+    void report(const std::string& phase, double fraction = 0.0, const std::string& detail = {});
+    /// Read @p a's progress range from the printer's config; until it answers
+    /// the source's fallback range stands.
+    void load_progress_range(const RoutineAction& a);
     void fail(std::string why, std::string cause = {});
     void finish(StepOutcome outcome);
 
@@ -154,6 +157,10 @@ class ScriptedStep : public CalibrationStep {
     bool waits_reply_seen_ = false;
     bool done_reply_seen_ = false;
     std::string error_line_;
+    /// The action in flight's progress range, and how far through it the
+    /// console lines have said it is (never backward).
+    ProgressRange progress_range_;
+    double progress_fraction_ = 0.0;
     /// The PositionedGcode in flight is the send after the firmware's waits_reply.
     bool resent_ = false;
     /// The notify_gcode_response handler listening for it, or empty.

@@ -846,13 +846,45 @@
             <event_cb trigger="value_changed" callback="ams_edit_backup_dd_cb"/>
           </lv_dropdown>
         </lv_obj>
+        <!-- The lane's own pressure advance: the K a print uses while this spool feeds. -->
+        <lv_obj name="pa_row"
+                width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_sm"
+                scrollable="false" hidden="true">
+          <style name="nav_row"/>
+          <bind_flag_if_eq subject="ams_edit_pa_row_visible" flag="hidden" ref_value="0"/>
+          <lv_obj height="content"
+                  flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" style_bg_opa="0"
+                  style_border_width="0" scrollable="false">
+            <text_body name="pa_label" text="Pressure advance"/>
+            <text_small name="pa_note"
+                        width="100%" bind_text="ams_edit_pa_note" long_mode="wrap" style_text_color="#text_muted"/>
+          </lv_obj>
+          <ui_button name="btn_pa_clear"
+                     width="content" height="#button_height" text="Use the default" variant="outline" hidden="true">
+            <bind_flag_if_eq subject="ams_edit_pa_set" flag="hidden" ref_value="0"/>
+            <event_cb trigger="clicked" callback="ams_edit_pa_clear_cb"/>
+          </ui_button>
+          <ui_button name="btn_pa_value"
+                     width="content" height="#button_height" bind_text="ams_edit_pa_value" icon="pencil"
+                     variant="secondary">
+            <event_cb trigger="clicked" callback="ams_edit_pa_row_cb"/>
+          </ui_button>
+        </lv_obj>
         <!-- What a runout of this lane will do, in one sentence. -->
         <lv_obj name="runout_card"
                 width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_sm"
                 scrollable="false">
           <style name="nav_row"/>
+          <style name="styles.press_wash" selector="pressed"/>
+          <bind_flag_if_eq subject="ams_edit_runout_card_switch" flag="clickable" ref_value="1"/>
+          <event_cb trigger="clicked" callback="ams_edit_runout_card_cb"/>
           <icon src="infinity" size="sm" variant="primary"/>
           <text_body name="runout_text" flex_grow="1" bind_text="ams_edit_runout_text" long_mode="wrap"/>
+          <!-- Where the unit has an Endless Spool switch, the card opens it. -->
+          <icon name="runout_card_chevron"
+                src="chevron_right" size="sm" variant="muted" clickable="false" event_bubble="true" hidden="true">
+            <bind_flag_if_eq subject="ams_edit_runout_card_switch" flag="hidden" ref_value="0"/>
+          </icon>
         </lv_obj>
         <!-- Why the printer will not switch spools (Off, Unknown, NeedsPlugin). -->
         <lv_obj name="endless_reason"

@@ -26,6 +26,7 @@
 #include "ams_backend_cfs.h"
 #include "ams_backend_happy_hare.h"
 #include "ams_backend_snapmaker.h"
+#include "ams_error_bridge.h"
 #include "ams_state.h"
 #include "ams_step_operation.h"
 #include "ams_types.h"
@@ -35,8 +36,10 @@
 #include "filament_op_heater.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_error.h"
 #include "post_op_cooldown_manager.h"
 #include "printer_temperature_state.h"
+#include "recovery_modal_presenter.h"
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/ams_sidebar_xml.h"
 #include "test_helpers/ams_state_test_access.h"
@@ -49,6 +52,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -1185,4 +1189,206 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         CHECK(AmsState::instance().get_active_step_operation() ==
               helix::StepOperationType::LOAD_FRESH);
     }
+}
+
+namespace {
+
+nlohmann::json load_cfs_fixture(const char* name) {
+    const std::string src = __FILE__;
+    const std::string path = src.substr(0, src.rfind("tests/unit/")) + "tests/fixtures/" + name;
+    std::ifstream f(path);
+    INFO("fixture missing: " << path);
+    REQUIRE(f.is_open());
+    nlohmann::json j;
+    f >> j;
+    return j;
+}
+
+/// Jacobean's box.py module with slot 1 loaded and at the toolhead sensor.
+using ForkCfs = helix::test::WiredBackend<helix::printer::CfsOptimisticBackend>;
+
+/// box.py, refusing the unload when the sidebar dispatches it.
+class RefusingForkCfs : public ForkCfs {
+  public:
+    AmsError do_unload_filament(int /*slot_index*/) override {
+        return AmsError(AmsResult::WRONG_STATE, "refused", "refused", "");
+    }
+};
+
+template <typename Cfs = ForkCfs> Cfs& build_fork_cfs(OptimisticSidebarFixture& fx) {
+    auto& cfs = fx.build<Cfs>();
+    REQUIRE(cfs.start().success());
+    for (const nlohmann::json& params :
+         {nlohmann::json{{"box", load_cfs_fixture("cfs_fork_four_box_L8MMBCCK.json")}},
+          nlohmann::json{
+              {"box", {{"loaded_slot", 1}, {"filament_detected", true}}},
+              {"filament_switch_sensor filament_sensor", {{"filament_detected", true}}}}}) {
+        cfs.fire_status(nlohmann::json{{"params", nlohmann::json::array({params, 0.0})}});
+    }
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    AmsState::instance().sync_from_backend();
+    return cfs;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "CFS box.py unload: the step list shows from the preheat to the end",
+                 "[ams][optimistic_action][cfs][preheat]") {
+    auto& cfs = build_fork_cfs(*this);
+    const nlohmann::json stall = load_cfs_fixture("cfs_k2plus_unload_hub_stall.json");
+    set_nozzle(25, 0);
+
+    sidebar_->handle_unload(1);
+    REQUIRE(heater_.get().pending());
+    REQUIRE(cfs.dispatched.empty());
+    // The sidebar's preheat: the module has said nothing yet.
+    let_watchdog_run();
+    settle_queue();
+    CHECK(shown_action() != AmsAction::IDLE);
+    CHECK(shown_steps() == helix::StepOperationType::UNLOAD);
+    CHECK(steps_shown());
+
+    set_nozzle(220, 220);
+    REQUIRE(cfs.dispatched.size() == 1);
+    cfs.fire_status(nlohmann::json{{"params", nlohmann::json::array({stall["running"], 0.0})}});
+    let_watchdog_run();
+    settle_queue();
+    CHECK(shown_action() == AmsAction::UNLOADING);
+    CHECK(shown_steps() == helix::StepOperationType::UNLOAD);
+    CHECK(steps_shown());
+}
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "CFS box.py: a retried unload heats past the fault the box still holds",
+                 "[ams][optimistic_action][cfs][preheat]") {
+    auto& cfs = build_fork_cfs(*this);
+    const nlohmann::json stall = load_cfs_fixture("cfs_k2plus_unload_hub_stall.json");
+    const auto fault_frame = [&]() {
+        cfs.fire_status(nlohmann::json{{"params", nlohmann::json::array({stall["failed"], 0.0})}});
+        let_watchdog_run();
+        settle_queue();
+    };
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::AmsErrorBridge bridge(presenter);
+    bridge.start();
+    set_nozzle(25, 0);
+
+    // The stall the last unload left latched, shown and then closed.
+    fault_frame();
+    REQUIRE(shown_action() == AmsAction::ERROR);
+    REQUIRE(presenter.is_visible());
+    presenter.dismiss();
+
+    // The user cleared the jam and unloads again on a cold nozzle; the box
+    // keeps reporting the old fault until a command takes the path.
+    sidebar_->handle_unload(1);
+    REQUIRE(heater_.get().pending());
+    fault_frame();
+    CHECK(shown_action() != AmsAction::ERROR);
+    CHECK(steps_shown());
+    CHECK_FALSE(presenter.is_visible());
+}
+
+namespace {
+
+/// The stall frame with its fault moved to the box at @p index of two.
+nlohmann::json fault_on_box(const nlohmann::json& stall, int index) {
+    nlohmann::json frame = stall["failed"];
+    nlohmann::json faulted = frame["box"]["boxes"][0];
+    nlohmann::json clear = faulted;
+    clear["fault"] = nullptr;
+    clear["state"] = "IDLE";
+    clear["status"] = "OK";
+    clear["status_code"] = 0;
+    nlohmann::json second = index == 1 ? faulted : clear;
+    second["address"] = 2;
+    second["slots"] = nlohmann::json::array({4, 5, 6, 7});
+    frame["box"]["boxes"] = nlohmann::json::array({index == 0 ? faulted : clear, second});
+    return frame;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "CFS box.py: the latched fault comes back when the retry never runs",
+                 "[ams][optimistic_action][cfs][preheat]") {
+    const nlohmann::json stall = load_cfs_fixture("cfs_k2plus_unload_hub_stall.json");
+    const auto frame = [&](auto& cfs, const nlohmann::json& f) {
+        cfs.fire_status(nlohmann::json{{"params", nlohmann::json::array({f, 0.0})}});
+        let_watchdog_run();
+        settle_queue();
+    };
+    set_nozzle(25, 0);
+
+    SECTION("the preheat is canceled") {
+        auto& cfs = build_fork_cfs(*this);
+        frame(cfs, stall["failed"]);
+        REQUIRE(shown_action() == AmsAction::ERROR);
+        sidebar_->handle_unload(1);
+        REQUIRE(heater_.get().pending());
+        REQUIRE(heater_.get().cancel());
+        settle_queue();
+        frame(cfs, stall["failed"]);
+        CHECK(shown_action() == AmsAction::ERROR);
+    }
+    SECTION("the backend refuses the dispatch") {
+        auto& cfs = build_fork_cfs<RefusingForkCfs>(*this);
+        frame(cfs, stall["failed"]);
+        REQUIRE(shown_action() == AmsAction::ERROR);
+        set_nozzle(220, 220);
+        sidebar_->handle_unload(1);
+        settle_queue();
+        frame(cfs, stall["failed"]);
+        CHECK(shown_action() == AmsAction::ERROR);
+    }
+    SECTION("the retry runs and stops with nothing said of its outcome") {
+        auto& cfs = build_fork_cfs(*this);
+        frame(cfs, stall["failed"]);
+        REQUIRE(shown_action() == AmsAction::ERROR);
+        sidebar_->handle_unload(1);
+        set_nozzle(220, 220);
+        REQUIRE(cfs.dispatched.size() == 1);
+        helix::CfsTestAccess::fail_action(cfs,
+                                          MoonrakerError::timeout("printer.gcode.script", 1000));
+        settle_queue();
+        frame(cfs, stall["failed"]);
+        CHECK(shown_action() == AmsAction::ERROR);
+    }
+    SECTION("the sidebar closes before the heater reports, then the preheat is canceled") {
+        auto& cfs = build_fork_cfs(*this);
+        frame(cfs, stall["failed"]);
+        REQUIRE(shown_action() == AmsAction::ERROR);
+        sidebar_->handle_unload(1);
+        REQUIRE(heater_.get().pending());
+        sidebar_->cleanup();
+        sidebar_.reset();
+        REQUIRE(heater_.get().cancel());
+        settle_queue();
+        // No sidebar is left to run its watchdog.
+        cfs.fire_status(nlohmann::json{{"params", nlohmann::json::array({stall["failed"], 0.0})}});
+        settle_queue();
+        CHECK(shown_action() == AmsAction::ERROR);
+    }
+    SECTION("the same fault on another box is a new one") {
+        auto& cfs = build_fork_cfs(*this);
+        frame(cfs, fault_on_box(stall, 0));
+        REQUIRE(shown_action() == AmsAction::ERROR);
+        sidebar_->handle_unload(1);
+        REQUIRE(heater_.get().pending());
+        frame(cfs, fault_on_box(stall, 0));
+        REQUIRE(shown_action() != AmsAction::ERROR);
+        frame(cfs, fault_on_box(stall, 1));
+        CHECK(shown_action() == AmsAction::ERROR);
+    }
+}
+
+TEST_CASE_METHOD(OptimisticSidebarFixture,
+                 "CFS box.py: no Reset button where the module has no error clear",
+                 "[ams][cfs][reset]") {
+    (void)build_fork_cfs(*this);
+    let_watchdog_run();
+    lv_subject_t* reset_shown = lv_xml_get_subject(nullptr, "ams_sidebar_supports_reset");
+    REQUIRE(reset_shown != nullptr);
+    CHECK(lv_subject_get_int(reset_shown) == 0);
 }

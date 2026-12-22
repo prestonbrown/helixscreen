@@ -8,6 +8,7 @@
 #include "ace_status_parse.h"
 #include "ams_bypass_policy.h"
 #include "ams_dryer.h"
+#include "ams_loaded_lane_key.h"
 #include "ams_subscription_backend.h"
 #include "async_lifetime_guard.h"
 #include "filament_slot_override.h"
@@ -60,13 +61,23 @@ namespace helix {
  */
 class AceTestAccess;
 
-class AmsBackendAce : public AmsSubscriptionBackend, public helix::IDryer {
+class AmsBackendAce : public AmsSubscriptionBackend,
+                      public helix::IDryer,
+                      public helix::ILoadedLaneKey {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<helix::IDryer>()) {
             return static_cast<helix::IDryer*>(this);
         }
+        if (tag == helix::type_tag<helix::ILoadedLaneKey>()) {
+            return static_cast<helix::ILoadedLaneKey*>(this);
+        }
         return AmsSubscriptionBackend::capability(tag);
+    }
+
+    /// The tool number, which the ace status names as `current_index`.
+    [[nodiscard]] std::string loaded_lane_key(int /*slot*/, int tool) const override {
+        return tool >= 0 ? std::to_string(tool) : std::string();
     }
 
     AmsBackendAce(IMoonrakerAPI* api, helix::IMoonrakerClient* client);

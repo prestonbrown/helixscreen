@@ -1299,6 +1299,7 @@ translations:
   Computing calibration...: Вычисление калибровки...
   Config Dir: Директория конфигурации
   Config Edit Failed: 'Не удалось изменить конфигурацию'
+  Config default applies: 'Применяется значение по умолчанию из конфигурации'
   Config editing: 'Редактирование конфигурации'
   Config-defined (read-only): Определено в конфигурации (только чтение)
   Configuration added successfully.: Конфигурация успешно добавлена.
@@ -1451,6 +1452,7 @@ translations:
   'Klipper: {}': "Klipper: {}"
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "Основы: мастер настройки, переход между экранами и жесты касания."
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Загрузите новую катушку в {} или включите автопополнение с подходящей катушкой, затем продолжите.
+  Load a spool into the lane first: 'Сначала установите катушку в канал'
   Load all stopped: 'Загрузка всех остановлена'
   Load and Measure: 'Загрузить и измерить'
   "Load and purge": "Загрузка и прочистка"
@@ -1911,6 +1913,7 @@ translations:
   Enter a name for this profile: "Введите имя для этого профиля"
   'Enter a name for your custom theme:': 'Введите название для вашей темы:'
   Enter a subnet mask.: 'Введите маску подсети.'
+  Enter a value from 0 to {}: 'Введите значение от 0 до {}'
   Enter an IP address.: 'Введите IP-адрес.'
   Enter network name: Введите имя сети
   Enter password: Введите пароль
@@ -2337,6 +2340,7 @@ translations:
   Fit the heater model with the part fan off: Определить модель нагревателя при выключенном обдуве
   Fit the induction heater's safety model: Определить модель безопасности индукционного нагревателя
   Fix or remove that include line, then restart Klipper.: Исправьте или удалите эту строку include, затем перезапустите Klipper.
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "Устраните причину и выполните команду снова. Перезапуск Klipper тоже сбрасывает ошибку."
   Fix the macro on that line, then restart Klipper.: Исправьте макрос в этой строке, затем перезапустите Klipper.
   Fix the reason shown for the shutdown, then restart the firmware.: 'Устраните указанную причину отключения, затем перезапустите прошивку.'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Исправьте написание или удалите строку из конфигурации принтера, затем перезапустите Klipper.
@@ -2402,6 +2406,13 @@ translations:
   From Printer: 'С принтера'
   From SpoolmanDB: 'Из SpoolmanDB'
   From Version: С версии
+  From calibration: 'По результатам калибровки'
+  From calibration, {} mm: 'По результатам калибровки, {} мм'
+  From the filament: 'Из филамента'
+  From the lane: 'Из канала'
+  From the material: 'Из материала'
+  From the print file: 'Из файла печати'
+  From {}: 'Из {}'
   Front: 'Спереди'
   Front Left: 'Спереди слева'
   Front Right: 'Спереди справа'
@@ -2840,6 +2851,8 @@ translations:
   Installing the timelapse plugin...: 'Установка плагина таймлапса...'
   Installing {} firmware from this screen is not available yet.: 'Установка прошивки {} с этого экрана пока недоступна.'
   Installing...: Установка...
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : 'Устанавливает модуль Klipper, который применяет сохранённый pressure advance каждого канала, когда печать меняет канал. Работает после следующего перезапуска Klipper.'
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : 'Устанавливает модуль Klipper, который измеряет Pressure Advance датчиком усилия сопла. Он появится в разделе Калибровка после следующего перезапуска Klipper.'
   Intensity: Интенсивность
@@ -3645,6 +3658,7 @@ translations:
   No jobs in queue: Очередь пуста
   No lane holds filament: 'Ни в одном канале нет филамента'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: 'Ни в одном канале нет филамента, поэтому втянуть нечего. Очистка обрезает филамент в экструдере и извлекает его.'
+  No lane to save to: 'Нет канала для сохранения'
   No macro devices configured: Макро-устройства не настроены
   No macros available: Нет доступных макросов
   No matches in SpoolmanDB: 'Нет совпадений в SpoolmanDB'
@@ -4210,6 +4224,7 @@ translations:
   : 'Pressure Advance растёт вместе с башней. Следите за углами: нажмите - или + в любой момент, и рампа остановится, чтобы вы оценили своё значение.'
   Pressure advance from the nozzle sensor: 'Pressure Advance по датчику сопла'
   Pressure advance keeps corners sharp and lines even.: Pressure Advance сохраняет углы чёткими, а линии ровными.
+  Pressure advance per lane: 'Pressure advance для каждого канала'
   Pressure advance tuning: 'Настройка Pressure Advance'
   Pressure advance {} is written to the {} section.: "Pressure advance {} записывается в раздел {}."
   Pressure on the bed: Давление на стол
@@ -4929,6 +4944,8 @@ translations:
   Saved to crash_report.txt (QR not available): Сохранено в crash_report.txt (QR недоступен)
   Saved to printer configuration.: Сохранено в конфигурацию принтера.
   Saved to the printer config. It survives a restart.: "Сохранено в конфигурации принтера. Значение сохранится после перезапуска."
+  Saved to {} and its Spoolman filament.: 'Сохранено в {} и в связанном филаменте Spoolman.'
+  Saved to {}.: 'Сохранено в {}.'
   Saved to {}. It applies whenever this filament becomes active.: Сохранено в {}. Применяется каждый раз, когда этот филамент становится активным.
   Saved values, and whether to ask before running: 'Сохранённые значения и запрос перед запуском'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Сохранено, но Spoolman не в сети, поэтому цена, расположение, партия и заметки не сохранены.'
@@ -4940,6 +4957,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Сохраняет в конфигурации Klipper и перезапускает Klipper."
   Saves to Klipper config and restarts firmware.: Сохраняет в конфигурацию Klipper и перезапускает прошивку.
   'Saves to Spoolman spool #{}': 'Сохраняется в катушку Spoolman #{}'
+  Saves to {}.: 'Будет сохранено в {}.'
   Saves when the filament operation finishes.: 'Сохранится после завершения операции с филаментом.'
   Saves when the filament operation on {} finishes.: 'Сохранится после завершения операции с филаментом: {}.'
   Saves when the load finishes.: 'Сохранится после завершения загрузки.'
@@ -5117,6 +5135,7 @@ translations:
   Set and watch the chamber temperature: Установка и контроль температуры камеры
   Set and watch the nozzle temperature: Установка и контроль температуры сопла
   Set both heights: "Задайте обе высоты"
+  Set by hand: 'Задано вручную'
   Set by tag reader: 'Задаётся считывателем меток'
   Set duration between 1 and {} minutes: 'Установите длительность от 1 до {} минут'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках.'
@@ -5137,6 +5156,9 @@ translations:
   Set up: Настроить
   Set up your label printer in Settings: Настройте принтер этикеток в Настройках
   Set what is really selected and loaded. Nothing moves.: 'Укажите, что на самом деле выбрано и загружено. Ничего не двигается.'
+  Sets the default for every filament on this extruder, and restarts Klipper.: 'Задаёт значение по умолчанию для всех филаментов этого экструдера и перезапускает Klipper.'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : 'Задаёт значение по умолчанию для всех филаментов этого экструдера. Значение, сохранённое для катушки или канала, заменяет его, пока эта катушка загружена.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "Готовит принтер к ручной работе.\n\n- Подсветка камеры включается и остаётся включённой.\n- Нагреватели выключаются, моторы отпускаются.\n- Печатающая головка остаётся под питанием: выключите принтер, прежде чем что-либо отсоединять.\n- Нажмите «Сервисный режим» ещё раз, чтобы выйти."
   Setting the nozzle height: Установка высоты сопла
@@ -5320,6 +5342,7 @@ translations:
   Spoolman Server: Сервер Spoolman
   Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "В Spoolman уже есть «{}» этой марки близкого цвета. Использовать его для канала {} или добавить новый филамент?"
   Spoolman connected!: Spoolman подключен!
+  'Spoolman filament: {} applies': 'Филамент Spoolman: применяется {}'
   Spoolman found! Configuring...: Spoolman найден! Настройка...
   Spoolman has no spools configured: В Spoolman нет настроенных катушек
   Spoolman is not available.: Spoolman недоступен.
@@ -5762,6 +5785,8 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "Углы, сверху и сбоку. Измеряйте вверх от стола."
   The curve draws in as the axis sweeps: 'Кривая строится по ходу развёртки оси'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: Лезвие не вернулось. Проверьте, не намотался ли филамент на режущий механизм
+  ? The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.
+  : "Резак не откалиброван. Вытяните филамент из печатающей головки вручную, затем запустите Калибровка > Положение резака. Только что откалибровали? Перезапустите Klipper, чтобы загрузить положение."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: Резак смещён. Выполните повторную калибровку командой CALIBRATE_CUT_POS
   The drawing shown for this unit. Automatic uses what the system reports: 'Рисунок, который показывается для этого узла. Автоматический использует то, что сообщает система'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: Драйвер {1} перегрелся, обычно из-за слишком высокого тока мотора или недостаточного охлаждения драйверов.
@@ -5940,6 +5965,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: Печать завершилась до первого слоя. Ничего не изменено.
   The print ended before the first strip. Nothing was changed.: Печать закончилась до первой полоски. Ничего не изменено.
   The print file is damaged: Файл печати повреждён
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : 'Файл печати главнее на всю печать.
+
+    Затем канал, Spoolman, материал и конфигурация принтера.
+
+    "Задано вручную": изменено здесь или на другом экране.'
   The print is canceled and you judge the strips printed so far.: Печать будет отменена, и вы оцените уже напечатанные полоски.
   The print is canceled and you judge what has printed so far.: "Печать отменяется, а вы оцениваете то, что уже напечатано."
   The print is canceled and you pick the best band from what has printed so far.: Печать будет отменена, и вы выберете лучшую полосу из уже напечатанного.
@@ -6744,6 +6775,7 @@ translations:
   Use for Next Load: 'Для следующей загрузки'
   Use printer type to select image: Использовать тип принтера для выбора изображения
   Use Scan: Взять скан
+  Use the default: 'Использовать по умолчанию'
   Use the home layout set on the printer's own screen: "Использовать раскладку главного экрана, заданную на экране принтера"
   User intervention required: 'Требуется ручное вмешательство'
   Uses tool T{}, and this printer's last tool is T{}.: 'Использует инструмент T{}, а последний инструмент этого принтера — T{}.'
@@ -6867,6 +6899,7 @@ translations:
   When this spool runs out, the print pauses.: 'Когда эта катушка закончится, печать приостановится.'
   Where UI sounds play: Где воспроизводятся звуки интерфейса
   Where sides converge: Где стороны сходятся
+  Where this pressure advance came from: 'Откуда взято это опережение давления'
   Where to look: "Куда смотреть"
   Whether filament is loaded: Загружен ли филамент
   Which macro switches the ACE path back on: 'Какой макрос снова включает тракт ACE'

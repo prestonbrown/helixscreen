@@ -255,6 +255,18 @@ bool MaterialZOffsetState::pa_enabled() const {
     return config && config->get<bool>(pa_enabled_key(*config), false);
 }
 
+std::optional<float> MaterialZOffsetState::pa_k_for(const std::string& material) const {
+    if (!pa_enabled()) {
+        return std::nullopt;
+    }
+    const auto key = material_pa::storage_key(material);
+    if (!key) {
+        return std::nullopt;
+    }
+    const auto it = table_.pa_linear.find(*key);
+    return it == table_.pa_linear.end() ? std::nullopt : std::optional<float>(it->second);
+}
+
 void MaterialZOffsetState::set_pa_enabled(IMoonrakerAPI* api, bool on) {
     Config* config = Config::get_instance();
     if (config && on != pa_enabled()) {
