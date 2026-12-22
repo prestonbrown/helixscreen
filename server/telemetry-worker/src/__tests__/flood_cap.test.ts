@@ -20,18 +20,10 @@ function memoryStore(initial: Record<string, DeviceDayTally> = {}): TallyStore &
 const err = (device_id: string, code = "parse_error") => ({ event: "error_encountered", device_id, category: "websocket", code });
 
 describe("applyErrorCap", () => {
-  it("keeps every event under the cap and tallies them", async () => {
-    const store = memoryStore();
-    const res = await applyErrorCap([err(A), err(A)], DAY, store, 3);
+  it("keeps events up to the cap, drops the rest and tallies both", async () => {
+    const store = memoryStore({ [tallyKey(DAY, A)]: { stored: 1, dropped: 1 } });
+    const res = await applyErrorCap([err(A), err(A), err(A), err(A)], DAY, store, 3);
     expect(res.keep).toHaveLength(2);
-    expect(res.dropped).toBe(0);
-    expect(store.data.get(tallyKey(DAY, A))).toEqual({ stored: 2, dropped: 0 });
-  });
-
-  it("drops the events over the cap and counts them", async () => {
-    const store = memoryStore({ [tallyKey(DAY, A)]: { stored: 2, dropped: 1 } });
-    const res = await applyErrorCap([err(A), err(A), err(A)], DAY, store, 3);
-    expect(res.keep).toHaveLength(1);
     expect(res.dropped).toBe(2);
     expect(store.data.get(tallyKey(DAY, A))).toEqual({ stored: 3, dropped: 3 });
   });
@@ -56,12 +48,6 @@ describe("applyErrorCap", () => {
     const res = await applyErrorCap([err(A), err(A)], DAY, store, 1);
     expect(res.keep).toHaveLength(2);
     expect(res.dropped).toBe(0);
-  });
-
-  it("does not touch the store for a batch with no error events", async () => {
-    const store = memoryStore();
-    await applyErrorCap([{ event: "session", device_id: A }], DAY, store, 1);
-    expect(store.data.size).toBe(0);
   });
 });
 

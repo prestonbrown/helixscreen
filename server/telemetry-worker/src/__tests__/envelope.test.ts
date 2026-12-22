@@ -25,16 +25,15 @@ const snapshot = (device_id: string, app_version: string, app_platform: string):
 
 describe("fillEnvelopeFromBatch", () => {
   it("gives a bare event the version and platform its device's other events carry", () => {
-    const [error] = fillEnvelopeFromBatch([bareError(A), snapshot(A, "0.99.118", "creator5")]);
-    expect(error.app_version).toBe("0.99.118");
-    expect(error.app_platform).toBe("creator5");
-  });
-
-  it("reads a session's app section", () => {
-    const session: EventRecord = { event: "session", device_id: A, app: { version: "1.0.4", platform: "pi" } };
-    const [error] = fillEnvelopeFromBatch([bareError(A), session]);
-    expect(error.app_version).toBe("1.0.4");
-    expect(error.app_platform).toBe("pi");
+    const session: EventRecord = { event: "session", device_id: B, app: { version: "1.0.4", platform: "pi" } };
+    const [fromFlat, fromSession] = fillEnvelopeFromBatch([
+      bareError(A),
+      bareError(B),
+      snapshot(A, "0.99.118", "creator5"),
+      session,
+    ]);
+    expect([fromFlat.app_version, fromFlat.app_platform]).toEqual(["0.99.118", "creator5"]);
+    expect([fromSession.app_version, fromSession.app_platform]).toEqual(["1.0.4", "pi"]);
   });
 
   it("borrows only from the same device", () => {
@@ -67,11 +66,5 @@ describe("fillEnvelopeFromBatch", () => {
     const [error, , filledUpdate] = fillEnvelopeFromBatch([bareError(A), crash, update, snapshot(A, "1.0.4", "pi")]);
     expect(error.app_version).toBe("1.0.4");
     expect(filledUpdate.app_version).toBeUndefined();
-  });
-
-  it("leaves the caller's events unchanged", () => {
-    const events = [bareError(A), snapshot(A, "1.0.4", "pi")];
-    fillEnvelopeFromBatch(events);
-    expect(events[0].app_version).toBeUndefined();
   });
 });

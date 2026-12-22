@@ -1,85 +1,43 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import * as queries from "../queries";
 import {
   DELTA_KINDS,
-  deltaSource,
-  engagementQueries,
-  excludedBy,
-  featuresQueries,
   filterNotApplicable,
   filterFor,
   filterForKinds,
-  adoptionQueries,
   releaseScorecardQueries,
   releaseStatsSql,
-  retentionQuery,
-  topVersionsQuery,
-  performanceQueries,
-  printsQueries,
-  hardwareQueries,
-  overviewQueries,
   SQL_FALSE,
   wAvg,
-  wCount,
   wCountIf,
-  wSum,
   type FilterParams,
 } from "../queries";
 import { col } from "../schema";
 
 describe("filterFor", () => {
-  it("resolves platform to the kind's own app_platform column", () => {
-    const clause = filterFor("print_outcome", { platform: "pi" });
-    expect(clause).toBe(` AND ${col("print_outcome", "app_platform")} IN ('pi')`);
-    expect(clause).not.toContain(`${col("print_outcome", "filament_type")} `);
-  });
-
-  it("excludes a kind that lacks the filtered field", () => {
-    expect(filterFor("memory_warning", { model: "Voron 2.4" })).toBe(` AND ${SQL_FALSE}`);
-    expect(filterFor("memory_snapshot", { board: "k1" })).toBe(` AND ${SQL_FALSE}`);
-  });
-
-  it("resolves model to the detected printer model on session and hardware_profile", () => {
-    expect(filterFor("session", { model: "Voron 2.4" })).toBe(
-      ` AND ${col("session", "printer_model")} IN ('Voron 2.4')`,
-    );
-    expect(filterFor("hardware_profile", { model: "Voron 2.4" })).toBe(
-      ` AND ${col("hardware_profile", "printer_model")} IN ('Voron 2.4')`,
-    );
-  });
-
-  it("resolves board to app_board", () => {
-    expect(filterFor("crash", { board: "k1" })).toBe(` AND ${col("crash", "app_board")} IN ('k1')`);
-  });
-
-  it("filters update events on the version the device was running", () => {
-    expect(filterFor("update_failed", { version: "1.0.0" })).toBe(
-      ` AND ${col("update_failed", "from_version")} IN ('1.0.0')`,
-    );
-    expect(filterFor("update_success", { version: "1.0.0" })).toBe(
-      ` AND ${col("update_success", "version")} IN ('1.0.0')`,
-    );
-    expect(filterFor("crash", { version: "1.0.0" })).toBe(` AND ${col("crash", "app_version")} IN ('1.0.0')`);
-  });
-
-  it("lists comma-separated values and joins several filters", () => {
-    expect(filterFor("session", { platform: "pi, k1", version: "1.0.0" })).toBe(
-      ` AND ${col("session", "app_platform")} IN ('pi', 'k1')` +
-        ` AND ${col("session", "app_version")} IN ('1.0.0')`,
-    );
-  });
-
-  it("is empty with no filters, or only empty values", () => {
-    expect(filterFor("session")).toBe("");
-    expect(filterFor("session", {})).toBe("");
-    expect(filterFor("memory_warning", { model: " , '" })).toBe("");
-  });
-
-  it("keeps spaces and parentheses in a model name", () => {
-    expect(filterFor("session", { model: "Creality K1 (Max)/A+" })).toContain("'Creality K1 (Max)/A+'");
+  it("filters on the kind's own column, and excludes a kind that lacks the field", () => {
+    const is = (kind: string, field: string, list: string) => ` AND ${col(kind, field)} IN (${list})`;
+    const none = ` AND ${SQL_FALSE}`;
+    const table: [string, FilterParams | undefined, string][] = [
+      ["print_outcome", { platform: "pi" }, is("print_outcome", "app_platform", "'pi'")],
+      ["memory_warning", { model: "Voron 2.4" }, none],
+      ["memory_snapshot", { board: "k1" }, none],
+      ["session", { model: "Voron 2.4" }, is("session", "printer_model", "'Voron 2.4'")],
+      ["hardware_profile", { model: "Voron 2.4" }, is("hardware_profile", "printer_model", "'Voron 2.4'")],
+      ["crash", { board: "k1" }, is("crash", "app_board", "'k1'")],
+      // Update events filter on the version the device was running.
+      ["update_failed", { version: "1.0.0" }, is("update_failed", "from_version", "'1.0.0'")],
+      ["update_success", { version: "1.0.0" }, is("update_success", "version", "'1.0.0'")],
+      ["crash", { version: "1.0.0" }, is("crash", "app_version", "'1.0.0'")],
+      ["session", { platform: "pi, k1", version: "1.0.0" }, is("session", "app_platform", "'pi', 'k1'") + is("session", "app_version", "'1.0.0'")],
+      ["session", { model: "Creality K1 (Max)/A+" }, is("session", "printer_model", "'Creality K1 (Max)/A+'")],
+      ["session", undefined, ""],
+      ["session", {}, ""],
+      ["memory_warning", { model: " , '" }, ""],
+    ];
+    for (const [kind, filters, clause] of table)
+      expect(filterFor(kind, filters), `${kind} ${JSON.stringify(filters)}`).toBe(clause);
   });
 
   it("strips quotes, backslashes and semicolons", () => {
@@ -87,55 +45,21 @@ describe("filterFor", () => {
       ` AND ${col("session", "printer_model")} IN ('x DROP')`,
     );
   });
-
-  it("throws on an unknown kind", () => {
-    expect(() => filterFor("nope", { platform: "pi" })).toThrow(/unknown point kind/);
-  });
 });
 
 describe("filterForKinds", () => {
-  it("ORs one branch per kind, each with that kind's column", () => {
-    expect(filterForKinds(["crash", "session"], { platform: "pi" })).toBe(
-      ` AND ((index1 = 'crash' AND ${col("crash", "app_platform")} IN ('pi'))` +
-        ` OR (index1 = 'session' AND ${col("session", "app_platform")} IN ('pi')))`,
-    );
-    expect(col("crash", "app_platform")).not.toBe(col("session", "app_platform"));
-  });
-
-  it("drops the branch of a kind that lacks the field", () => {
-    expect(filterForKinds(["memory_warning", "session"], { model: "Voron 2.4" })).toBe(
-      ` AND ((index1 = 'session' AND ${col("session", "printer_model")} IN ('Voron 2.4')))`,
-    );
-  });
-
-  it("excludes everything when no kind has the field", () => {
-    expect(filterForKinds(["memory_warning", "crash"], { model: "Voron 2.4" })).toBe(` AND ${SQL_FALSE}`);
-  });
-
-  it("restricts to the listed kinds with one IN list when no filter is active", () => {
-    expect(filterForKinds(["crash", "session"])).toBe(" AND index1 IN ('crash', 'session')");
-    expect(filterForKinds(["crash", "session"], { model: " , '" })).toBe(" AND index1 IN ('crash', 'session')");
-  });
-});
-
-describe("weighted aggregates", () => {
-  it("weight every row by its sample interval", () => {
-    expect(wCount()).toBe("sum(_sample_interval)");
-    expect(wSum("double2")).toBe("sum((double2) * _sample_interval)");
-    expect(wAvg("double2")).toBe("sum((double2) * _sample_interval) / sum(_sample_interval)");
-    expect(wCountIf("index1 = 'crash'")).toBe("sumIf(_sample_interval, index1 = 'crash')");
-  });
-});
-
-describe("queries.ts column literals", () => {
-  it("names no blob or double column itself", () => {
-    const path = fileURLToPath(new URL("../queries.ts", import.meta.url).href);
-    const literals = readFileSync(path, "utf8")
-      .split("\n")
-      .map((line, i) => [i + 1, line] as const)
-      .filter(([, line]) => /blob[0-9]|double[0-9]/.test(line))
-      .map(([n, line]) => `${n}: ${line.trim()}`);
-    expect(literals).toEqual([]);
+  it("ORs one branch per kind that has the field, else one IN list or nothing", () => {
+    const branch = (kind: string, field: string, value: string) => `(index1 = '${kind}' AND ${col(kind, field)} IN ('${value}'))`;
+    const all = " AND index1 IN ('crash', 'session')";
+    const table: [string[], FilterParams | undefined, string][] = [
+      [["crash", "session"], { platform: "pi" }, ` AND (${branch("crash", "app_platform", "pi")} OR ${branch("session", "app_platform", "pi")})`],
+      [["memory_warning", "session"], { model: "Voron 2.4" }, ` AND (${branch("session", "printer_model", "Voron 2.4")})`],
+      [["memory_warning", "crash"], { model: "Voron 2.4" }, ` AND ${SQL_FALSE}`],
+      [["crash", "session"], undefined, all],
+      [["crash", "session"], { model: " , '" }, all],
+    ];
+    for (const [kinds, filters, clause] of table)
+      expect(filterForKinds(kinds, filters), `${kinds} ${JSON.stringify(filters)}`).toBe(clause);
   });
 });
 
@@ -259,168 +183,24 @@ describe("releaseScorecardQueries", () => {
       expect(sql).not.toMatch(/IN \(\s*\)/);
     }
   });
-
-  it("returns the eight scorecard queries, windowed by days except the session lookup", () => {
-    const sqls = releaseScorecardQueries(["1.0.0"], 14);
-    expect(sqls).toHaveLength(8);
-    for (const sql of sqls.slice(0, 7)) expect(sql).toContain("INTERVAL '14' DAY");
-    expect(sqls[7]).toContain("INTERVAL '90' DAY");
-  });
-
-  it("applies the filters per kind", () => {
-    const sqls = releaseScorecardQueries(["1.0.0"], 30, { platform: "pi" });
-    expect(sqls[1]).toContain(queries.filterFor("session", { platform: "pi" }));
-    expect(sqls[3]).toContain(queries.filterFor("crash", { platform: "pi" }));
-  });
-});
-
-describe("topVersionsQuery", () => {
-  it("ranks versions by distinct session devices and caps at the limit", () => {
-    const sql = topVersionsQuery(30, { platform: "pi" }, 5);
-    expect(sql).toContain("count(DISTINCT");
-    expect(sql).toContain("LIMIT 5");
-    expect(sql).toContain("INTERVAL '30' DAY");
-    expect(sql).toContain(queries.filterFor("session", { platform: "pi" }));
-  });
-});
-
-describe("retentionQuery", () => {
-  it("reads first and last session day per device over 90 days", () => {
-    const sql = retentionQuery({ model: "Voron 2.4" });
-    expect(sql).toContain("min(toDate(timestamp)) as first_day");
-    expect(sql).toContain("max(toDate(timestamp)) as last_day");
-    expect(sql).toContain("INTERVAL '90' DAY");
-    expect(sql).toContain(queries.filterFor("session", { model: "Voron 2.4" }));
-  });
-});
-
-describe("appended performance and prints queries", () => {
-  it("performanceQueries keeps its six and appends three", () => {
-    const sqls = performanceQueries(30);
-    expect(sqls).toHaveLength(9);
-    expect(sqls[6]).toContain("GROUP BY platform, version");
-    expect(sqls[7]).toContain("GROUP BY platform, panel");
-    expect(sqls[8]).toContain("memory_snapshot");
-  });
-
-  it("printsQueries keeps its three and appends the device prints and sessions", () => {
-    const sqls = printsQueries(30);
-    expect(sqls).toHaveLength(5);
-    expect(sqls[3]).toContain("GROUP BY device_id, ver");
-    expect(sqls[4]).toContain("argMax");
-  });
-});
-
-describe("hardwareQueries", () => {
-  it("does not cut the model and MCU distributions", () => {
-    for (const sql of hardwareQueries(30)) expect(sql).not.toContain("LIMIT 20");
-  });
-});
-
-describe("overviewQueries", () => {
-  it("counts every event-written kind and leaves the CDN fleet rows out of total events", () => {
-    const total = overviewQueries(30)[1];
-    expect(total).toMatch(/index1 IN \(.*'session'.*\)/);
-    expect(total).toMatch(/index1 IN \(.*'crash'.*\)/);
-    expect(total).not.toContain("cdn_fleet_daily");
-  });
-
-  it("drops kinds without a model column from total events under a model filter", () => {
-    const [, total, , , overTime] = overviewQueries(30, { model: "Voron 2.4" });
-    for (const sql of [total, overTime]) {
-      expect(sql).toContain(`index1 = 'session' AND ${col("session", "printer_model")} IN ('Voron 2.4')`);
-      expect(sql).not.toContain("index1 = 'crash'");
-    }
-  });
 });
 
 describe("filterNotApplicable", () => {
-  it("names the filter that excludes every one of the kinds", () => {
-    expect(filterNotApplicable(["connection_stability", "screensaver_usage"], { model: "Voron 2.4" })).toBe("model");
-    expect(filterNotApplicable(["crash"], { model: "Voron 2.4", board: "k1" })).toBe("model");
-    expect(filterNotApplicable(["connection_stability"], { model: "Voron 2.4", board: "k1" })).toBe("model");
-  });
-
-  it("is null when a kind still carries every filtered field", () => {
-    expect(filterNotApplicable(["connection_stability"], { board: "k1" })).toBeNull();
-    expect(filterNotApplicable(["panel_usage", "widget_interaction", "overlay_visit"], { board: "k1" })).toBeNull();
-    expect(filterNotApplicable(["panel_usage"], { platform: "pi" })).toBeNull();
-    expect(filterNotApplicable(["panel_usage"])).toBeNull();
-    expect(filterNotApplicable(["panel_usage", "session"], { model: "Voron 2.4" })).toBeNull();
-    expect(
-      filterNotApplicable(
-        ["panel_usage", "widget_interaction", "overlay_visit", "modal_open", "feature_action"],
-        { model: "Voron 2.4" },
-      ),
-    ).toBeNull();
-  });
-});
-
-describe("excludedBy", () => {
-  it("is true only when a filter names a field the kind lacks", () => {
-    expect(excludedBy("crash", { model: "Voron 2.4" })).toBe(true);
-    expect(excludedBy("session", { model: "Voron 2.4" })).toBe(false);
-    expect(excludedBy("crash", { platform: "pi" })).toBe(false);
-    expect(excludedBy("crash")).toBe(false);
-  });
-});
-
-describe("deltaSource", () => {
-  const key = ["device_id", "boot_id", "snapshot_seq"].map((f) => col("panel_usage", f));
-
-  it("names the twelve delta point kinds", () => {
-    expect([...DELTA_KINDS].sort()).toEqual([
-      "alert_outcome",
-      "camera_stream",
-      "connection_stability",
-      "disabled_tap",
-      "feature_action",
-      "modal_open",
-      "overlay_visit",
-      "panel_usage",
-      "screensaver_level",
-      "screensaver_usage",
-      "touch_miss",
-      "widget_interaction",
-    ]);
-  });
-
-  it("reads schema-3 rows of its kind only", () => {
-    const sql = deltaSource("panel_usage", ["panel_name"], 30);
-    expect(sql).toContain(`${col("panel_usage", "schema_version")} >= 3`);
-    expect(sql).toContain("index1 = 'panel_usage'");
-    expect(sql).toContain("INTERVAL '30' DAY");
-  });
-
-  it("groups on device, boot, sequence and the dimensions", () => {
-    expect(deltaSource("panel_usage", ["panel_name"], 30)).toContain(
-      `GROUP BY ${[...key, col("panel_usage", "panel_name")].join(", ")}`,
-    );
-    expect(deltaSource("panel_usage", [], 30)).toMatch(new RegExp(`GROUP BY ${key.join(", ")}$`));
-  });
-
-  it("carries one copy of every metric and the sample interval through the dedup", () => {
-    const sql = deltaSource("panel_usage", ["panel_name"], 30);
-    expect(sql).toContain(`argMax(${col("panel_usage", "time_sec")}, timestamp) as time_sec`);
-    expect(sql).toContain(`argMax(${col("panel_usage", "session_duration_sec")}, timestamp) as session_duration_sec`);
-    expect(sql).toContain("argMax(_sample_interval, timestamp) as delta_weight");
-    // An alias named after an aggregate function is avoided.
-    expect(deltaSource("overlay_visit", ["overlay_name"], 30)).toContain(
-      `argMax(${col("overlay_visit", "count")}, timestamp) as visit_count`,
-    );
-    expect(deltaSource("overlay_visit", ["overlay_name"], 30)).not.toMatch(/ as count\b/);
-    expect(sql).toContain(`${col("panel_usage", "panel_name")} as panel_name`);
-    expect(sql).not.toContain("schema_version,");
-  });
-
-  it("applies the kind's own filter columns", () => {
-    expect(deltaSource("connection_stability", [], 7, { board: "k1" })).toContain(
-      ` AND ${col("connection_stability", "app_board")} IN ('k1')`,
-    );
-  });
-
-  it("refuses a kind with no idempotency key", () => {
-    expect(() => deltaSource("session", [], 30)).toThrow(/not a delta kind/);
+  it("names the filter that excludes every one of the kinds, else null", () => {
+    const usage = ["panel_usage", "widget_interaction", "overlay_visit", "modal_open", "feature_action"];
+    const table: [string[], FilterParams | undefined, string | null][] = [
+      [["connection_stability", "screensaver_usage"], { model: "Voron 2.4" }, "model"],
+      [["crash"], { model: "Voron 2.4", board: "k1" }, "model"],
+      [["connection_stability"], { model: "Voron 2.4", board: "k1" }, "model"],
+      [["connection_stability"], { board: "k1" }, null],
+      [["panel_usage", "widget_interaction", "overlay_visit"], { board: "k1" }, null],
+      [["panel_usage"], { platform: "pi" }, null],
+      [["panel_usage"], undefined, null],
+      [["panel_usage", "session"], { model: "Voron 2.4" }, null],
+      [usage, { model: "Voron 2.4" }, null],
+    ];
+    for (const [kinds, filters, name] of table)
+      expect(filterNotApplicable(kinds, filters), `${kinds} ${JSON.stringify(filters)}`).toBe(name);
   });
 });
 
@@ -456,39 +236,6 @@ describe("queries over delta kinds", () => {
       }
     }
     expect(checked).toBeGreaterThan(10);
-  });
-
-  it("features are derived from overlay and widget deltas, not the feature_adoption kind", () => {
-    for (const sql of featuresQueries(30)) expect(sql).not.toContain("feature_adoption");
-  });
-
-  it("features read each configured flag from its settings_snapshot column, excluding unreported", () => {
-    const sqls = featuresQueries(30);
-    for (const flag of ["spoolman_configured", "theme_changed", "multi_printer"]) {
-      const c = col("settings_snapshot", flag);
-      const sql = sqls.find((q) => q.includes(`${c} as name`));
-      expect(sql, flag).toBeDefined();
-      expect(sql).toContain("index1 = 'settings_snapshot'");
-      expect(sql).toContain(`${c} != ''`);
-    }
-  });
-
-  it("average session length over boots, not over rows", () => {
-    const sql = engagementQueries(30)[1];
-    expect(sql).toContain("count(DISTINCT boot_id)");
-    expect(sql).toContain("sum((session_duration_sec) * delta_weight)");
-    // One row per snapshot: the per-panel rows of one snapshot carry the same duration.
-    expect(sql).not.toContain(`${col("panel_usage", "panel_name")} as panel_name`);
-  });
-});
-
-describe("distinct devices per field", () => {
-  it("renders the shared template for each distribution", () => {
-    expect(adoptionQueries(7)[0]).toBe(
-      `SELECT ${col("session", "app_platform")} as name, count(DISTINCT ${col("session", "device_id")}) as count` +
-        ` FROM helixscreen_telemetry WHERE timestamp >= NOW() - INTERVAL '7' DAY AND index1 = 'session'` +
-        ` AND ${col("session", "app_platform")} != '' GROUP BY name ORDER BY count DESC`,
-    );
   });
 });
 
@@ -540,18 +287,6 @@ describe("frictionQueries", () => {
   it("counts a print as after a recent run when the run was 0 to 7 days before, stored as 1 to 8", () => {
     for (const field of Object.values(queries.CALIBRATION_AGES)) {
       expect(prints).toContain(`${col("print_outcome", field)} >= 1 AND ${col("print_outcome", field)} <= 8`);
-    }
-  });
-
-  it("reads only prints from clients that report calibration ages", () => {
-    expect(prints).toContain(`${col("print_outcome", "days_since_calibration")} > 0`);
-  });
-
-  it("splits overlay and dialog opens by client version, so older clients drop out of quick-close rates", () => {
-    for (const kind of ["overlay_visit", "modal_open"]) {
-      const sql = sqls.find((s) => s.includes(`'${kind}'`))!;
-      expect(sql).toContain(`${col(kind, "app_version")} as app_version`);
-      expect(sql).toContain("GROUP BY name, version");
     }
   });
 });

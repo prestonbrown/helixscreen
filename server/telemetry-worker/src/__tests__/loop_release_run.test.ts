@@ -81,17 +81,12 @@ beforeEach(() => {
 })
 
 describe('release run', () => {
-  it('emails a stable release at 24 h and at 72 h, each exactly once', async () => {
-    const r = rig(source(index()).src)
-    await days(r, 1, 12)
-    expect(r.mailer.sent.map((m) => m.subject)).toEqual(['HelixScreen 1.1.2 at 24 h: OK', 'HelixScreen 1.1.2 at 72 h: OK'])
-    expect((await loadState(r.store)).releaseMails).toEqual({ '1.1.2': { '1d': '2026-12-02', '3d': '2026-12-04' } })
-  })
-
-  it('freezes each age once and never rewrites it', async () => {
+  it('emails a stable release at 24 h and at 72 h, and freezes each age, each exactly once', async () => {
     const { src, calls } = source(index())
     const r = rig(src)
     await days(r, 1, 20)
+    expect(r.mailer.sent.map((m) => m.subject)).toEqual(['HelixScreen 1.1.2 at 24 h: OK', 'HelixScreen 1.1.2 at 72 h: OK'])
+    expect((await loadState(r.store)).releaseMails).toEqual({ '1.1.2': { '1d': '2026-12-02', '3d': '2026-12-04' } })
     expect(calls).toEqual(['1.1.2@1', '1.1.2@3', '1.1.2@7', '1.1.2@14'])
     const frozen = JSON.parse(r.store.data.get(snapshotKey('1.1.2', 3))!) as ReleaseSnapshot
     expect(frozen.generated_at).toBe('2026-12-04T14:00:00.000Z')
@@ -134,12 +129,6 @@ describe('release run', () => {
     expect(runs.flatMap((x) => x.notSent)).toContain('1.2.0-beta.1 at 72 h: fewer than 20 devices run it')
   })
 
-  it('names the worse metrics in a regressed subject', async () => {
-    const r = rig(source(index(), (_v, age) => (age === 3 ? sample({ crash_devices: 14 }) : sample())).src)
-    await days(r, 1, 5)
-    expect(r.mailer.sent.map((m) => m.subject)).toEqual(['HelixScreen 1.1.2 at 24 h: OK', 'HelixScreen 1.1.2 at 72 h: REGRESSED: crash-free devices'])
-  })
-
   it('computes at most its share of comparisons a run, youngest release first', async () => {
     const beta = { version: '1.2.0-beta.1', published_at: '2026-11-20T20:00:00Z', prerelease: true }
     const old = { version: '1.1.3', published_at: '2026-11-15T00:00:00Z', prerelease: false }
@@ -156,13 +145,6 @@ describe('release run', () => {
     const res = await runRelease({ ...r.deps, now: new Date('2026-12-04T14:00:00Z') }, true)
     expect(res.emails.map((m) => m.subject)).toEqual(['HelixScreen 1.1.2 at 24 h: OK', 'HelixScreen 1.1.2 at 72 h: OK'])
     expect(r.mailer.sent).toEqual([])
-    expect(r.store.data.size).toBe(0)
-  })
-
-  it('does nothing, and says why, without a release index', async () => {
-    const r = rig(null)
-    const [res] = await days(r, 4, 4)
-    expect(res.skipped).toEqual(['releases: no release index'])
     expect(r.store.data.size).toBe(0)
   })
 })

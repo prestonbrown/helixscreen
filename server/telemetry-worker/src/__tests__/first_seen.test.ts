@@ -10,27 +10,19 @@ import { FakeStore } from "./loop_fakes";
 const register = (devices: Record<string, [string, string]>, since = "2026-09-01"): FirstSeen => ({ since, updated: "2026-12-01", devices });
 
 describe("mergeFirstSeen", () => {
-  it("keeps each device's earliest first day and latest last day", () => {
-    const stored = register({ a: ["2026-10-01", "2026-11-01"] });
-    const next = mergeFirstSeen(stored, [{ key: "a", first: "2026-11-30", last: "2026-12-07" }, { key: "b", first: "2026-12-06", last: "2026-12-07" }], "2026-12-08");
-    expect(next.devices).toEqual({ a: ["2026-10-01", "2026-12-07"], b: ["2026-12-06", "2026-12-07"] });
-    expect(next.since).toBe("2026-09-01");
-    expect(next.updated).toBe("2026-12-08");
-  });
-
-  it("never moves a latest day back for a row that arrives late", () => {
-    const stored = register({ a: ["2026-10-01", "2026-12-07"] });
-    expect(mergeFirstSeen(stored, [{ key: "a", first: "2026-12-05", last: "2026-12-05" }], "2026-12-08").devices.a).toEqual(["2026-10-01", "2026-12-07"]);
+  it("keeps each device's earliest first day and latest last day, a late row included", () => {
+    const stored = register({ a: ["2026-10-01", "2026-11-01"], late: ["2026-10-01", "2026-12-07"] });
+    const row = (key: string, first: string, last = first) => ({ key, first, last });
+    const next = mergeFirstSeen(stored, [row("a", "2026-11-30", "2026-12-07"), row("b", "2026-12-06", "2026-12-07"), row("late", "2026-12-05")], "2026-12-08");
+    expect(next.devices).toEqual({ a: ["2026-10-01", "2026-12-07"], late: ["2026-10-01", "2026-12-07"], b: ["2026-12-06", "2026-12-07"] });
+    expect([next.since, next.updated]).toEqual(["2026-09-01", "2026-12-08"]);
+    // A new register starts at the earliest day the first read saw.
+    expect(mergeFirstSeen(null, [row("a", "2026-09-10", "2026-12-01"), row("b", "2026-09-12")], "2026-12-08").since).toBe("2026-09-10");
   });
 
   it("drops a device silent for more than a year, and keeps one silent for exactly a year", () => {
     const stored = register({ gone: ["2025-01-01", "2025-12-07"], kept: ["2025-01-01", "2025-12-08"] });
     expect(Object.keys(mergeFirstSeen(stored, [], "2026-12-08").devices)).toEqual(["kept"]);
-  });
-
-  it("starts the register at the earliest day the first read saw", () => {
-    const next = mergeFirstSeen(null, [{ key: "a", first: "2026-09-10", last: "2026-12-01" }, { key: "b", first: "2026-09-12", last: "2026-09-12" }], "2026-12-08");
-    expect(next.since).toBe("2026-09-10");
   });
 });
 

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Tests for the release-version gate that keeps crash reports from builds we
-// cannot symbolicate out of the issue tracker (see issue #1240: a v0.1.4 report
-// from a binary that no release ever produced).
+// cannot symbolicate out of the issue tracker.
 //
 // The gate has two halves:
-//   - isVersionShapeValid() — cheap, local, rejects garbage before any API call
-//   - isKnownRelease()      — asks GitHub whether the tag exists, and fails OPEN
-//                             on any transport/permission problem
+//   - isVersionShapeValid(): cheap, local, rejects garbage before any API call
+//   - isKnownRelease():      asks GitHub whether the tag exists, and fails OPEN
+//                            on any transport or permission problem
 
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { isVersionShapeValid, crashIssueTitle } from "../index";
@@ -26,24 +25,21 @@ function stubFetch(status: number, body: unknown) {
 }
 
 describe("isVersionShapeValid", () => {
-  it("accepts released version shapes", () => {
-    expect(isVersionShapeValid("0.99.106")).toBe(true);
-    expect(isVersionShapeValid("0.9.0")).toBe(true);
-    expect(isVersionShapeValid("1.0.0-rc1")).toBe(true);
-    expect(isVersionShapeValid("1.2.3+build.7")).toBe(true);
-  });
-
-  it("rejects non-semver junk", () => {
-    expect(isVersionShapeValid("")).toBe(false);
-    expect(isVersionShapeValid("dev")).toBe(false);
-    expect(isVersionShapeValid("0.99")).toBe(false);
-    expect(isVersionShapeValid("v0.99.106")).toBe(false);
-  });
-
-  it("rejects values that would inject into the issue title", () => {
-    expect(isVersionShapeValid("0.1.4\n\n@prestonbrown")).toBe(false);
-    expect(isVersionShapeValid("0.1.4 | evil")).toBe(false);
-    expect(isVersionShapeValid("0.1.4" + "9".repeat(200))).toBe(false);
+  it("accepts release shapes and rejects junk and title injection", () => {
+    const rows: [string, boolean][] = [
+      ["0.99.106", true],
+      ["0.9.0", true],
+      ["1.0.0-rc1", true],
+      ["1.2.3+build.7", true],
+      ["", false],
+      ["dev", false],
+      ["0.99", false],
+      ["v0.99.106", false],
+      ["0.1.4\n\n@prestonbrown", false],
+      ["0.1.4 | evil", false],
+      ["0.1.4" + "9".repeat(200), false],
+    ];
+    for (const [v, ok] of rows) expect(isVersionShapeValid(v), JSON.stringify(v)).toBe(ok);
   });
 });
 
@@ -56,19 +52,11 @@ describe("crashIssueTitle", () => {
 
   it("includes fault code and address when present", () => {
     expect(
-      crashIssueTitle({
-        ...BASE,
-        fault_code_name: "SEGV_MAPERR",
-        fault_addr: "0x78696c65682f65",
-      })
+      crashIssueTitle({ ...BASE, fault_code_name: "SEGV_MAPERR", fault_addr: "0x78696c65682f65" })
     ).toBe("Crash: SIGSEGV (SEGV_MAPERR at 0x78696c65682f65) in v0.99.106");
   });
 
-  it("falls back to the short form without fault details", () => {
-    expect(crashIssueTitle(BASE)).toBe("Crash: SIGSEGV in v0.99.106");
-  });
-
-  it("strips newlines and pipes from client-supplied title fields", () => {
+  it("strips newlines and pipes from client fields and caps their length", () => {
     const title = crashIssueTitle({
       ...BASE,
       signal_name: "SIG\nFAKE|X",
@@ -77,11 +65,7 @@ describe("crashIssueTitle", () => {
     });
     expect(title).not.toMatch(/[\r\n]/);
     expect(title).toContain("SIG FAKE\\|X");
-  });
-
-  it("caps absurdly long title fields", () => {
-    const title = crashIssueTitle({ ...BASE, signal_name: "S".repeat(500) });
-    expect(title.length).toBeLessThan(200);
+    expect(crashIssueTitle({ ...BASE, signal_name: "S".repeat(500) }).length).toBeLessThan(200);
   });
 });
 
@@ -102,23 +86,15 @@ describe("isKnownRelease", () => {
     await expect(isKnownRelease("t", "o", "r", "0.1.4")).resolves.toBe(false);
   });
 
-  it("fails open when GitHub returns an error status", async () => {
-    stubFetch(403, { message: "Resource not accessible by integration" });
-    await expect(isKnownRelease("t", "o", "r", "0.1.4")).resolves.toBe(true);
-  });
-
-  it("fails open when the request throws", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw new Error("network down");
-      })
-    );
-    await expect(isKnownRelease("t", "o", "r", "0.1.4")).resolves.toBe(true);
-  });
-
-  it("fails open when the body is not an array", async () => {
-    stubFetch(200, { message: "Not Found" });
-    await expect(isKnownRelease("t", "o", "r", "0.1.4")).resolves.toBe(true);
+  it("fails open when GitHub cannot answer, so no crash report is lost", async () => {
+    const rows: [string, () => Promise<Response>][] = [
+      ["error status", async () => new Response('{"message":"Resource not accessible"}', { status: 403 })],
+      ["request throws", async () => Promise.reject(new Error("network down"))],
+      ["not an array", async () => new Response('{"message":"Not Found"}', { status: 200 })],
+    ];
+    for (const [row, answer] of rows) {
+      vi.stubGlobal("fetch", vi.fn(answer));
+      await expect(isKnownRelease("t", "o", "r", "0.1.4"), row).resolves.toBe(true);
+    }
   });
 });

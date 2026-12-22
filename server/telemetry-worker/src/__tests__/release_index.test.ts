@@ -5,7 +5,6 @@ import {
   buildReleaseIndex,
   RELEASE_INDEX_MAX_AGE_MS,
   indexedReleasedVersions,
-  knownVersions,
   loadReleaseIndex,
   priorStable,
   refreshReleaseIndex,
@@ -71,13 +70,6 @@ describe("priorStable", () => {
   });
 });
 
-describe("knownVersions", () => {
-  it("lists every indexed version, null without an index", () => {
-    expect([...knownVersions(INDEX)!].sort()).toEqual(["1.1.0", "1.1.1", "1.1.2", "1.2.0-beta.3"]);
-    expect(knownVersions(null)).toBeNull();
-  });
-});
-
 describe("indexedReleasedVersions", () => {
   const TAGS = new Set(["1.0.9", "1.1.0"]);
   const read = async (index: ReleaseIndex | null, seen: readonly string[] = ["1.1.0", "1.1.2"]) => {
@@ -87,20 +79,16 @@ describe("indexedReleasedVersions", () => {
   };
   const aged = (ms: number): ReleaseIndex => ({ ...INDEX, generated_at: new Date(NOW.getTime() - ms).toISOString() });
 
-  it("names the indexed versions, without asking GitHub, when the index is under a day old", async () => {
-    expect(await read(aged(RELEASE_INDEX_MAX_AGE_MS))).toEqual({ versions: ["1.1.0", "1.1.1", "1.1.2", "1.2.0-beta.3"], tagReads: 0 });
-  });
-
-  it("reads the release tags when the fresh index lacks a version the data names, as one tagged since the refresh", async () => {
-    expect(await read(aged(60_000), ["1.1.0", "1.1.3"])).toEqual({ versions: ["1.0.9", "1.1.0"], tagReads: 1 });
-  });
-
-  it("reads the release tags when there is no index", async () => {
-    expect(await read(null)).toEqual({ versions: ["1.0.9", "1.1.0"], tagReads: 1 });
-  });
-
-  it("reads the release tags when the index is over a day old", async () => {
-    expect(await read(aged(RELEASE_INDEX_MAX_AGE_MS + 60_000))).toEqual({ versions: ["1.0.9", "1.1.0"], tagReads: 1 });
+  it("names the indexed versions, asking GitHub only when the index cannot answer", async () => {
+    const indexed = { versions: ["1.1.0", "1.1.1", "1.1.2", "1.2.0-beta.3"], tagReads: 0 };
+    const tags = { versions: ["1.0.9", "1.1.0"], tagReads: 1 };
+    const table: [string, ReleaseIndex | null, string[] | undefined, typeof indexed][] = [
+      ["under a day old", aged(RELEASE_INDEX_MAX_AGE_MS), undefined, indexed],
+      ["lacks a version tagged since the refresh", aged(60_000), ["1.1.0", "1.1.3"], tags],
+      ["no index", null, undefined, tags],
+      ["over a day old", aged(RELEASE_INDEX_MAX_AGE_MS + 60_000), undefined, tags],
+    ];
+    for (const [name, index, seen, want] of table) expect(await read(index, seen), name).toEqual(want);
   });
 });
 

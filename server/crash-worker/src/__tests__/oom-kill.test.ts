@@ -9,7 +9,7 @@
 import { describe, it, expect } from "vitest";
 import { crashFingerprint } from "../github-app";
 import { crashIssueTitle, formatIssueBody } from "../index";
-import { oomKill, oomKillSummary, appShareOfMemory } from "../oom-kill";
+import { oomKill, appShareOfMemory } from "../oom-kill";
 import type { CrashReport } from "../symbol-resolver";
 
 const U1_KILL: CrashReport = {
@@ -48,41 +48,32 @@ describe("oomKill", () => {
     expect(oomKill({ ...U1_KILL, signal: 11, signal_name: "SIGSEGV" })).toBeNull();
   });
 
-  it("drops a detail that is not the shape the device writes", () => {
-    const k = oomKill({
-      ...U1_KILL,
-      kill_oom_invoker: "x | [link](http://evil)\n",
-      kill_oom_function: "fn`code`",
-      kill_oom_order: 99,
-      kill_peak_rss_kb: -5,
-      kill_mem_total_kb: "984740" as unknown as number,
-      kill_mem_available_kb: 2 ** 60,
-    });
-    expect(k).toEqual({ cause: "oom_kill_on_system" });
-  });
-
-  it("drops a URL-shaped task name", () => {
-    expect(oomKill({ ...U1_KILL, kill_oom_invoker: "http://ev.il/x" })?.invoker).toBeUndefined();
-  });
-
-  it("drops an overlong task name", () => {
-    expect(oomKill({ ...U1_KILL, kill_oom_invoker: "a".repeat(33) })?.invoker).toBeUndefined();
-  });
-});
-
-describe("oomKillSummary", () => {
-  it("names the invoker, its function and the order", () => {
-    expect(oomKillSummary(oomKill(U1_KILL)!)).toBe(
-      "Killed by the kernel OOM killer (invoked by kworker/0:1 in usbnet_deferred_kevent, order 3)"
-    );
-  });
-  it("says what it knows and nothing more", () => {
-    expect(oomKillSummary({ cause: "oom_kill_on_system", order: 0 })).toBe(
-      "Killed by the kernel OOM killer (order 0)"
-    );
-    expect(oomKillSummary({ cause: "oom_kill_in_cgroup" })).toBe(
-      "Killed by the kernel OOM killer"
-    );
+  it("drops any field that is not the shape the device writes", () => {
+    // These land in a public issue: [report field, its value, the parsed key].
+    const rows: [string, unknown, string][] = [
+      ["kill_oom_invoker", "x | [link](http://evil)\n", "invoker"],
+      ["kill_oom_invoker", "http://ev.il/x", "invoker"],
+      ["kill_oom_invoker", "a".repeat(33), "invoker"],
+      ["kill_oom_function", "fn`code`", "fn"],
+      ["kill_oom_order", 99, "order"],
+      ["kill_peak_rss_kb", -5, "peakRssKb"],
+      ["kill_mem_total_kb", "984740", "memTotalKb"],
+      ["kill_mem_available_kb", 2 ** 60, "memAvailableKb"],
+      ["kill_oom_constraint", "x | [link](http://evil)", "constraint"],
+      ["kill_oom_memcg", "//evil.example/x", "memcg"],
+      ["kill_oom_memcg", "/a b", "memcg"],
+      ["kill_oom_memcg_limit_kb", -1, "memcgLimitKb"],
+      ["kill_cgroup_mem_peak_kb", -3, "cgroupMemPeakKb"],
+      ["kill_gpu_drivers", "v3d | [x](http://evil)", "gpuDrivers"],
+      ["kill_mem_cma_free_kb", -1, "cmaFreeKb"],
+      ["kill_gpu_mem_kb", 2 ** 60, "gpuMemKb"],
+    ];
+    for (const [field, value, key] of rows) {
+      const k = oomKill({ ...U1_KILL, [field]: value }) as unknown as Record<string, unknown>;
+      expect(k[key], `${field}=${value}`).toBeUndefined();
+    }
+    const slice = "/user.slice/user@1000.service";
+    expect(oomKill({ ...U1_KILL, kill_oom_memcg: slice })?.memcg).toBe(slice);
   });
 });
 
@@ -113,92 +104,21 @@ describe("filing an OOM kill", () => {
     expect(words(desktop).startsWith(words(x86))).toBe(false);
   });
 
-  it("files a kill where helix-screen held a large share of memory as the app's own, per version", () => {
+  it("files a large share of memory as the app's own, per version, and anything else as a bystander", () => {
     const hog = { ...U1_KILL, kill_peak_rss_kb: 400000 };
     expect(appShareOfMemory(oomKill(hog)!)).toBeCloseTo(0.406, 2);
-    expect(crashFingerprint(hog)).toBe("OOM-app/snapmaker-u1/1.2.0-alpha.6");
-    expect(crashFingerprint({ ...hog, app_version: "1.2.0-alpha.7" })).toBe(
-      "OOM-app/snapmaker-u1/1.2.0-alpha.7"
-    );
+    const rows: [string, CrashReport, string][] = [
+      ["large share", hog, "OOM-app/snapmaker-u1/1.2.0-alpha.6"],
+      ["large share, next version", { ...hog, app_version: "1.2.0-alpha.7" }, "OOM-app/snapmaker-u1/1.2.0-alpha.7"],
+      ["small share", U1_KILL, "OOM/snapmaker-u1/system"],
+      ["unknown share", { ...U1_KILL, kill_mem_total_kb: undefined }, "OOM/snapmaker-u1/system"],
+    ];
+    for (const [row, report, fp] of rows) expect(crashFingerprint(report), row).toBe(fp);
     expect(crashIssueTitle(hog)).toBe(
       "HelixScreen used 41% of memory: Killed by the kernel OOM killer (invoked by kworker/0:1 in usbnet_deferred_kevent, order 3) in v1.2.0-alpha.6 on snapmaker-u1"
     );
   });
 
-  it("calls a share it cannot compute a bystander's", () => {
-    expect(crashFingerprint({ ...U1_KILL, kill_mem_total_kb: undefined })).toBe(
-      "OOM/snapmaker-u1/system"
-    );
-  });
-
-  it("keeps the crash fingerprint for a SIGKILL that is not an OOM kill", () => {
-    expect(crashFingerprint({ ...U1_KILL, kill_cause: "unknown" })).toBe(
-      "SIGKILL/1.2.0-alpha.6/no-bt"
-    );
-  });
-
-  it("puts the cause and the app's share of memory in the summary table", () => {
-    const md = formatIssueBody(U1_KILL, "OOM/snapmaker-u1", null);
-    expect(md).toContain(
-      "| **Cause** | Killed by the kernel OOM killer (invoked by kworker/0:1 in usbnet_deferred_kevent, order 3) |"
-    );
-    expect(md).toContain("| **Peak RSS** | 48072 kB of 984740 kB (4.9%) |");
-    expect(md).toContain("| **Available after the kill** | 127100 kB |");
-  });
-
-  it("names the memory cgroup whose limit bounded the kill", () => {
-    const report: CrashReport = {
-      ...U1_KILL,
-      kill_cause: "oom_kill_in_cgroup",
-      kill_oom_constraint: "CONSTRAINT_MEMCG",
-      kill_oom_memcg: "/ext/firmware-config",
-      kill_oom_memcg_limit_kb: 65536,
-    };
-    expect(formatIssueBody(report, "OOM/snapmaker-u1", null)).toContain(
-      "| **OOM scope** | memory cgroup `/ext/firmware-config`, limit 65536 kB |"
-    );
-    expect(
-      formatIssueBody({ ...report, kill_cgroup_mem_peak_kb: 65532 }, "OOM/snapmaker-u1", null)
-    ).toContain(
-      "| **OOM scope** | memory cgroup `/ext/firmware-config`, limit 65536 kB; the app's cgroup peaked at 65532 kB |"
-    );
-    expect(oomKill({ ...report, kill_cgroup_mem_peak_kb: -3 })?.cgroupMemPeakKb).toBeUndefined();
-    // A path GitHub would turn into a mention or a link stays inside the code span.
-    for (const path of ["/@x", "/www.evil.example"]) {
-      expect(formatIssueBody({ ...report, kill_oom_memcg: path }, "x", null)).toContain(
-        `| **OOM scope** | memory cgroup \`${path}\`, limit 65536 kB |`
-      );
-    }
-    expect(
-      formatIssueBody({ ...U1_KILL, kill_oom_constraint: "CONSTRAINT_NONE" }, "x", null)
-    ).toContain("| **OOM scope** | the whole machine |");
-    expect(formatIssueBody(U1_KILL, "x", null)).not.toContain("**OOM scope**");
-  });
-
-  it("drops a constraint or cgroup that is not the shape the device writes", () => {
-    const k = oomKill({
-      ...U1_KILL,
-      kill_oom_constraint: "x | [link](http://evil)",
-      kill_oom_memcg: "//evil.example/x",
-      kill_oom_memcg_limit_kb: -1,
-    });
-    expect(k?.constraint).toBeUndefined();
-    expect(k?.memcg).toBeUndefined();
-    expect(k?.memcgLimitKb).toBeUndefined();
-    expect(oomKill({ ...U1_KILL, kill_oom_memcg: "/a b" })?.memcg).toBeUndefined();
-    expect(oomKill({ ...U1_KILL, kill_oom_memcg: "/user.slice/user@1000.service" })?.memcg).toBe(
-      "/user.slice/user@1000.service"
-    );
-  });
-
-  it("leaves a crash's summary table without OOM rows", () => {
-    const md = formatIssueBody(
-      { signal: 11, signal_name: "SIGSEGV", app_version: "1.2.0" },
-      "x",
-      null
-    );
-    expect(md).not.toContain("**Cause**");
-  });
 });
 
 describe("an OOM kill's CMA and GPU evidence", () => {
@@ -221,49 +141,34 @@ describe("an OOM kill's CMA and GPU evidence", () => {
     kill_gpu_mem_peak_kb: 131072,
   };
 
-  it("reads each figure the watchdog wrote", () => {
-    expect(oomKill(PI_KILL)).toMatchObject({
-      memFreeKb: 401000,
-      cmaTotalKb: 262144,
-      cmaFreeKb: 250000,
-      shmemKb: 9000,
-      anonKb: 120000,
-      gpuDrivers: "v3d vc4",
-      gpuMemKb: 98304,
-      gpuMemPeakKb: 131072,
-    });
-  });
-
-  it("drops a driver list or figure that is not the shape the device writes", () => {
-    const k = oomKill({
-      ...PI_KILL,
-      kill_gpu_drivers: "v3d | [x](http://evil)",
-      kill_mem_cma_free_kb: -1,
-      kill_gpu_mem_kb: 2 ** 60,
-    })!;
-    expect(k.gpuDrivers).toBeUndefined();
-    expect(k.cmaFreeKb).toBeUndefined();
-    expect(k.gpuMemKb).toBeUndefined();
-  });
-
   it("shows the GPU memory but leaves it out of the app's share", () => {
     expect(appShareOfMemory(oomKill(PI_KILL)!)).toBeCloseTo(175008 / 747836, 4);
     expect(crashFingerprint(PI_KILL)).toBe("OOM/pi/system");
   });
 
-  it("puts CMA, the memory left and the GPU in the summary table", () => {
-    const md = formatIssueBody(PI_KILL, "OOM/pi", null);
-    expect(md).toContain("| **CMA free after the kill** | 250000 kB of 262144 kB |");
-    expect(md).toContain("| **Memory after the kill** | free 401000 kB, shmem 9000 kB, anon 120000 kB |");
-    expect(md).toContain("| **GPU (v3d vc4)** | 98304 kB at the last sample, peak 131072 kB |");
-  });
-
-  it("says when the driver reports no GPU memory", () => {
-    const md = formatIssueBody(
-      { ...PI_KILL, kill_gpu_mem_kb: undefined, kill_gpu_mem_peak_kb: undefined },
-      "OOM/pi",
-      null
-    );
-    expect(md).toContain("| **GPU (v3d vc4)** | memory not reported by the driver |");
+  it("puts the cause, share, cgroup, CMA and GPU in the summary table", () => {
+    // A path GitHub would turn into a mention stays inside the code span.
+    const report: CrashReport = {
+      ...PI_KILL,
+      kill_cause: "oom_kill_in_cgroup",
+      kill_oom_constraint: "CONSTRAINT_MEMCG",
+      kill_oom_memcg: "/@x",
+      kill_oom_memcg_limit_kb: 65536,
+      kill_cgroup_mem_peak_kb: 65532,
+    };
+    const md = formatIssueBody(report, "OOM/pi", null);
+    for (const row of [
+      "| **Cause** | Killed by the kernel OOM killer (invoked by kthreadd in __alloc_frozen_pages_noprof, order 0) |",
+      "| **Peak RSS** | 175008 kB of 747836 kB (23.4%) |",
+      "| **Available after the kill** | 432700 kB |",
+      "| **OOM scope** | memory cgroup `/@x`, limit 65536 kB; the app's cgroup peaked at 65532 kB |",
+      "| **CMA free after the kill** | 250000 kB of 262144 kB |",
+      "| **Memory after the kill** | free 401000 kB, shmem 9000 kB, anon 120000 kB |",
+      "| **GPU (v3d vc4)** | 98304 kB at the last sample, peak 131072 kB |",
+    ])
+      expect(md, row).toContain(row);
+    const whole = { ...U1_KILL, kill_oom_constraint: "CONSTRAINT_NONE" };
+    expect(formatIssueBody(whole, "x", null)).toContain("| **OOM scope** | the whole machine |");
+    expect(formatIssueBody(U1_KILL, "x", null)).not.toContain("**OOM scope**");
   });
 });

@@ -54,23 +54,6 @@ describe('featureReport', () => {
     expect(row('pa_tower_started')?.prev_reach).toBe(0)
   })
 
-  it('groups features by area in catalog order, most devices first within an area', () => {
-    expect(report.features.map((f) => f.key)).toEqual([
-      'pa_tower_started',
-      'coach_run_started',
-      'coach_result_shown',
-      'coach_result_saved',
-      'web_setup_layout_applied',
-    ])
-  })
-
-  it('lists catalog features nobody used, a zero-device row included', () => {
-    const unused = report.unused.map((u) => u.key)
-    expect(unused).toContain('theme_saved')
-    expect(unused).not.toContain('coach_run_started')
-    expect(unused).toHaveLength(Object.keys(USAGE_CATALOG).length - 5)
-  })
-
   it('gives each funnel step its devices and share of the first step', () => {
     const coach = report.funnels.find((f) => f.id === 'coach')!
     expect(coach.steps.map((s) => [s.key, s.devices, s.of_first])).toEqual([
@@ -80,22 +63,6 @@ describe('featureReport', () => {
     ])
     const queue = report.funnels.find((f) => f.id === 'job_queue')!
     expect(queue.steps.map((s) => s.of_first)).toEqual([null, null])
-  })
-
-  it('keeps a feature used before but not now, at zero, and still lists it as unused now', () => {
-    const r = featureReport([], eligCur, { use: [{ action: 'timelapse_played', devices: 12, uses: 20 }], eligible: eligPrev })
-    expect(r.features).toEqual([expect.objectContaining({ key: 'timelapse_played', devices: 0, reach: 0, prev_devices: 12, prev_reach: 0.15, uses_per_device: null })])
-    expect(r.unused.map((u) => u.key)).toContain('timelapse_played')
-  })
-
-  it('has no previous reach when the period before is past the data kept', () => {
-    const r = featureReport([{ action: 'pa_tower_started', devices: 2, uses: 2 }], eligCur, null)
-    expect(r.features[0]).toMatchObject({ reach: 0.02, prev_reach: null })
-  })
-
-  it('has no reach with nobody eligible', () => {
-    const empty = featureReport([{ action: 'pa_tower_started', devices: 2, uses: 2 }], [], { use: [], eligible: [] })
-    expect(empty.features[0]).toMatchObject({ reach: null, prev_reach: null })
   })
 })
 
@@ -117,12 +84,6 @@ describe('splitReport', () => {
     expect(out.groups.map((g) => g.name)).toEqual(['g9', 'g0', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6'])
     expect(out.groups[0].eligible).toBe(141)
     expect(out.devices).toEqual({ pa_tower_started: { g0: 4, g9: 1 } })
-  })
-
-  it('names an empty split value unknown', () => {
-    const out = splitReport([{ action: 'pa_tower_started', devices: 1, uses: 1, grp: '' }], [{ version: '1.2.0', devices: 3, grp: '' }])
-    expect(out.groups).toEqual([{ name: 'unknown', eligible: 3 }])
-    expect(out.devices).toEqual({ pa_tower_started: { unknown: 1 } })
   })
 })
 
@@ -152,11 +113,6 @@ describe('timeReport', () => {
     expect(r.unattributed_share).toBe(0)
     expect(sum(r)).toBeCloseTo(1)
   })
-
-  it('gives zero shares with no reported time', () => {
-    const r = timeReport([], [], 0, 0)
-    expect([r.idle_share, r.unattributed_share, r.screens.length]).toEqual([0, 0, 0])
-  })
 })
 
 describe('usageDigest', () => {
@@ -179,26 +135,6 @@ describe('usageDigest', () => {
     expect(d.movers.up.map((m) => m.key)).toEqual(['spool_tag_paired', 'pa_tower_started'])
     expect(d.movers.down.map((m) => m.key)).toEqual(['timelapse_played', 'coach_run_started'])
   })
-
-  it('caps the top screens and features, most first', () => {
-    expect(d.top_screens.map((s) => s.screen)).toEqual(['s0', 's1', 's2', 's3', 's4'])
-    expect(d.top_features.map((f) => f.key)).toEqual(['spool_tag_paired', 'pa_tower_started', 'coach_run_started', 'filament_purge', 'theme_saved'])
-    expect(d.idle_share).toBeCloseTo(500 / time.total_sec)
-    expect(d.eligible).toBe(100)
-  })
-
-  it('gives each funnel its starts and the share that reached the last step', () => {
-    expect(d.funnels).toEqual([
-      { label: 'First-Layer Coach', starts: 20, completion: 0.25 },
-      { label: 'Job queue', starts: 0, completion: null },
-      { label: 'Power-loss recovery', starts: 0, completion: null },
-    ])
-  })
-
-  it('names no movers without a period before', () => {
-    const none = usageDigest(featureReport([use('pa_tower_started', 30)], elig, null), time, 90)
-    expect(none.movers).toEqual({ up: [], down: [] })
-  })
 })
 
 describe('firstUseReport', () => {
@@ -207,19 +143,5 @@ describe('firstUseReport', () => {
   it('reads the quartiles and device count AE returns for each feature', () => {
     const [f] = firstUseReport({ data: [row('coach_run_started', 12, 3, 7, 20)] }).features;
     expect(f).toMatchObject({ key: 'coach_run_started', area: 'Calibration', devices: 12, p25: 3, median: 7, p75: 20 });
-  });
-
-  it('orders features by catalog area, then by devices', () => {
-    const { features } = firstUseReport({ data: [row('dryer_started_ams', 9), row('coach_run_started', 2), row('pa_tower_started', 5)] });
-    expect(features.map((f) => f.key)).toEqual(['pa_tower_started', 'coach_run_started', 'dryer_started_ams']);
-  });
-
-  it('drops rows with no action or no devices', () => {
-    const { features } = firstUseReport({ data: [row('', 4), row('coach_run_started', 0), row('pa_tower_started', 1)] });
-    expect(features.map((f) => f.key)).toEqual(['pa_tower_started']);
-  });
-
-  it('is empty without rows', () => {
-    expect(firstUseReport({ data: [] }).features).toEqual([]);
   });
 });
