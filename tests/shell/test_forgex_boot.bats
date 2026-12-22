@@ -63,8 +63,8 @@ EOF
     [ "$output" = "$(printf '[%s]\n' --send-to-screen 'two words' --screen-level 3 keep)" ] || fail "inactive: $output"
 
     touch "$flag"
-    run sh "$BATS_TEST_TMPDIR/wrapper" a --send-to-screen --screen-level 3 --screen-queue q --screen-no-followup b
-    [ "$output" = "$(printf '[%s]\n' a b)" ] || fail "active: $output"
+    run sh "$BATS_TEST_TMPDIR/wrapper" "a  b" --send-to-screen --screen-level 3 --screen-queue q --screen-no-followup "*" last
+    [ "$output" = "$(printf '[%s]\n' "a  b" "*" last)" ] || fail "active: $output"
 }
 
 # --- helixscreen_active flag coordination ---

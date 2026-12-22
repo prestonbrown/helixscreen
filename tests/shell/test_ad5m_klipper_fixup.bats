@@ -62,6 +62,7 @@ EOF
 @test "klipper_mod's CW-M4 becomes CCW-M4, backed up first, and a second run changes nothing" {
     local cfg="$KLIPPER_HOME/printer_data/config/printer.base.cfg"
     _create_config "CW-M4"
+    echo "# CCW-M4 is the right value for these screws" >> "$cfg"
     platform="ad5m" AD5M_FIRMWARE="klipper_mod"
 
     run fix_ad5m_klipper_config
@@ -69,7 +70,7 @@ EOF
     run fix_ad5m_klipper_config
     [ "$status" -eq 0 ]
 
-    [ "$(grep 'screw_thread' "$cfg")" = "screw_thread: CCW-M4" ]
+    [ "$(grep '^screw_thread' "$cfg")" = "screw_thread: CCW-M4" ]
     grep -q 'screw_thread: CW-M4' "$cfg.pre-helix"
 }
 
