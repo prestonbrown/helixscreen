@@ -1745,4 +1745,47 @@ TEST_CASE("wpa a sequence cut by a restart never uses the old daemon's ids",
     backend.stop();
 }
 
+TEST_CASE("wpa a proven key left to a join in flight survives the daemon exiting",
+          "[network][wpa][2380]") {
+    SavedNetworkFixture fx;
+    fx.fake->set_reply("ADD_NETWORK", "2\n");
+    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000,
+                                     WifiBackendWpaSupplicant::kAuthFailResolveMs,
+                                     kNoMonitorCheckMs);
+    ScanEventCounter scans;
+    scans.register_with(backend);
+    EventLog events;
+    events.watch(backend, "CONNECT_FAILED");
+    REQUIRE(backend.start().success());
+    REQUIRE(backend.connect_network("Hotspot", "hotspot-key", false).success());
+
+    // Hotspot's key proves itself while a join of Home is in flight: its save
+    // is left to that join.
+    std::atomic<bool> second_join{false};
+    std::atomic<bool> second_join_ok{false};
+    backend.set_before_enable_others_for_test([&] {
+        if (!second_join.exchange(true)) {
+            second_join_ok = backend.connect_saved_network("Home").success();
+        }
+    });
+    fx.fake->push_event("<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:02 completed "
+                        "[id=2 id_str=]");
+    fx.fake->push_event("<3>CTRL-EVENT-SCAN-RESULTS \n");
+    REQUIRE(scans.wait_for(1));
+    REQUIRE(second_join_ok);
+    auto hotspot_stored = [] {
+        for (const auto& net : helix::wifi::store::load())
+            if (net.ssid == "Hotspot" && net.psk == "hotspot-key")
+                return true;
+        return false;
+    };
+    REQUIRE_FALSE(hotspot_stored());
+
+    fx.fake->push_event("<3>CTRL-EVENT-TERMINATING");
+    REQUIRE(helix_test::wait_until([&] { return events.get("CONNECT_FAILED").has_value(); }, 2000));
+    CHECK(hotspot_stored());
+    backend.set_before_enable_others_for_test(nullptr);
+    backend.stop();
+}
+
 #endif // !__APPLE__

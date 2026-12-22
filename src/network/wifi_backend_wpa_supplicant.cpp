@@ -1463,6 +1463,12 @@ void WifiBackendWpaSupplicant::on_supplicant_lost(const char* why) {
             join_watchdog_timer_ = kNoTimer;
         }
         spdlog::info("[WifiBackend] The join in flight ended with wpa_supplicant");
+        // Keys of earlier joins that proved themselves and left their save to
+        // this one. No daemon is left to SAVE_CONFIG them: HelixScreen's store
+        // keeps them, and reconcile_saved_networks() hands them to the next.
+        for (const auto& cred : join->carried) {
+            helix::wifi::store::save({cred.ssid, cred.password});
+        }
         dispatch_event("CONNECT_FAILED",
                        helix::wifi::wifi_connect_failed_event_data(WiFiResult::CONNECTION_FAILED,
                                                                    "WiFi service stopped"));
