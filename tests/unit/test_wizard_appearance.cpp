@@ -1,28 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_settings_display.h"
 #include "ui_wizard_appearance.h"
 
 #include "../../src/ui/wizard/wizard_step_registry.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "config.h"
+#include "display_metrics.h"
 #include "display_settings_manager.h"
 #include "settings_manager.h"
-#include "system_settings_manager.h"
 #include "theme_loader.h"
 #include "theme_manager.h"
 
 #include <lvgl/lvgl.h>
 
-#include <algorithm>
+#include <cmath>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using helix::TimeFormat;
 using helix::wizard::StepId;
 
-TEST_CASE("Appearance and Screen & Power show on the first printer only",
+TEST_CASE("Appearance, Region & Units and Screen & Power show on the first printer only",
           "[wizard][appearance][screen_power]") {
-    for (const StepId id : {StepId::Appearance, StepId::ScreenPower}) {
+    for (const StepId id : {StepId::Appearance, StepId::RegionUnits, StepId::ScreenPower}) {
         CAPTURE(static_cast<int>(id));
         helix::wizard::Step* step = helix::wizard::step_by_id(id);
         REQUIRE(step != nullptr);
@@ -57,50 +59,46 @@ void pick(lv_obj_t* dropdown, uint32_t index) {
     lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
 }
 
+/// Puts back the stored UI size, however the test ends.
+struct UiScaleRestore {
+    int stored = helix::DisplaySettingsManager::instance().get_ui_scale_percent();
+    ~UiScaleRestore() {
+        helix::DisplaySettingsManager::instance().set_ui_scale_percent(stored);
+    }
+};
+
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Appearance rows write the setting Settings reads",
+TEST_CASE_METHOD(LVGLUITestFixture, "Appearance page holds UI Scale, Theme and Dark Mode in order",
                  "[wizard][appearance]") {
     SettingsManager::instance().init_subjects();
-    auto& display = helix::DisplaySettingsManager::instance();
-
     auto* step = helix::wizard::get_wizard_appearance_step();
     step->register_callbacks();
     lv_obj_t* root = step->create(test_screen());
     REQUIRE(root != nullptr);
 
-    SECTION("timezone") {
-        display.set_timezone_by_index(0);
-        lv_obj_t* dd = row_widget(root, "row_timezone", "dropdown");
-        // The wizard offers the same list as Settings.
-        const std::string options = helix::DisplaySettingsManager::get_timezone_options();
-        CHECK(lv_dropdown_get_option_count(dd) ==
-              static_cast<uint32_t>(std::count(options.begin(), options.end(), '\n') + 1));
-        pick(dd, 3);
-        CHECK(display.get_timezone_index() == 3);
-        CHECK_FALSE(display.get_timezone().empty());
-        // The row binds the setting: a change made elsewhere (the browser) shows here.
-        display.set_timezone_by_index(5);
-        CHECK(lv_dropdown_get_selected(dd) == 5);
-        display.set_timezone_by_index(0);
-    }
+    lv_obj_t* scale = lv_obj_find_by_name(root, "row_ui_scale");
+    lv_obj_t* theme = lv_obj_find_by_name(root, "row_theme");
+    lv_obj_t* dark = lv_obj_find_by_name(root, "row_dark_mode");
+    REQUIRE(scale != nullptr);
+    REQUIRE(theme != nullptr);
+    REQUIRE(dark != nullptr);
+    CHECK(lv_obj_get_index(scale) < lv_obj_get_index(theme));
+    CHECK(lv_obj_get_index(theme) < lv_obj_get_index(dark));
 
-    SECTION("time format") {
-        display.set_time_format(TimeFormat::HOUR_12);
-        pick(row_widget(root, "row_time_format", "dropdown"), 1);
-        CHECK(display.get_time_format() == TimeFormat::HOUR_24);
-        pick(row_widget(root, "row_time_format", "dropdown"), 0);
-        CHECK(display.get_time_format() == TimeFormat::HOUR_12);
-    }
+    // The region rows live on the next page.
+    CHECK(lv_obj_find_by_name(root, "row_timezone") == nullptr);
+    CHECK(lv_obj_find_by_name(root, "row_temp_unit") == nullptr);
+    step->cleanup();
+}
 
-    SECTION("speed and flow units") {
-        display.set_speed_flow_physical_units(false);
-        lv_obj_t* sw = row_widget(root, "row_speed_flow_units", "toggle");
-        lv_obj_add_state(sw, LV_STATE_CHECKED);
-        lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
-        CHECK(display.get_speed_flow_physical_units());
-        display.set_speed_flow_physical_units(false);
-    }
+TEST_CASE_METHOD(LVGLUITestFixture, "Appearance: Theme row applies the theme live",
+                 "[wizard][appearance]") {
+    SettingsManager::instance().init_subjects();
+    auto* step = helix::wizard::get_wizard_appearance_step();
+    step->register_callbacks();
+    lv_obj_t* root = step->create(test_screen());
+    REQUIRE(root != nullptr);
 
     SECTION("theme") {
         const auto themes = helix::discover_themes(helix::get_themes_directory());
@@ -123,33 +121,55 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Appearance rows write the setting Settings 
     step->cleanup();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Appearance: an unpicked clock format takes the language's",
-                 "[wizard][appearance]") {
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Appearance: a UI Scale pick that changes the size shows the restart note",
+                 "[wizard][appearance][ui_scale]") {
     SettingsManager::instance().init_subjects();
+    UiScaleRestore restore;
     auto& display = helix::DisplaySettingsManager::instance();
-    auto* config = helix::Config::get_instance();
-    auto& system = helix::SystemSettingsManager::instance();
-    const std::string language = system.get_language();
-
-    system.set_language("de");
-    if (config->exists("/display")) {
-        config->get_json("/display").erase("time_format");
-    }
-    REQUIRE_FALSE(config->exists("/display/time_format"));
+    display.set_ui_scale_percent(helix::DisplayMetrics::kScaleSettingAutomatic);
 
     auto* step = helix::wizard::get_wizard_appearance_step();
     step->register_callbacks();
-    REQUIRE(step->create(test_screen()) != nullptr);
-    CHECK(display.get_time_format() == TimeFormat::HOUR_24);
-    // Shown, not saved: the clock keeps following the language until picked.
-    CHECK_FALSE(config->exists("/display/time_format"));
-    step->cleanup();
+    lv_obj_t* root = step->create(test_screen());
+    REQUIRE(root != nullptr);
+    lv_obj_t* dd = row_widget(root, "row_ui_scale", "dropdown");
+    lv_obj_t* note = lv_obj_find_by_name(root, "ui_scale_restart_note");
+    REQUIRE(note != nullptr);
+    lv_subject_t* restart = lv_xml_get_subject(nullptr, "wizard_appearance_scale_restart");
+    REQUIRE(restart != nullptr);
 
-    // A format the user already picked is left alone.
-    display.set_time_format(TimeFormat::HOUR_12);
-    REQUIRE(step->create(test_screen()) != nullptr);
-    CHECK(display.get_time_format() == TimeFormat::HOUR_12);
-    step->cleanup();
+    // Nothing picked: no restart, and the note is hidden.
+    CHECK(lv_subject_get_int(restart) == 0);
+    CHECK(lv_obj_is_hidden(note));
+    CHECK_FALSE(step->restarts_instead_of_leaving(StepId::RegionUnits));
 
-    system.set_language(language);
+    const std::vector<int> fitting = helix::settings::ui_scale_percents();
+    REQUIRE_FALSE(fitting.empty());
+    const double running = helix::DisplayMetrics::active_scale();
+    // Pick the first offered size that is not the running one.
+    uint32_t other = 0;
+    for (size_t i = 0; i < fitting.size(); ++i) {
+        if (std::abs(helix::DisplayMetrics::resolve_setting_scale(
+                         fitting[i], helix::DisplayMetrics::auto_scale(),
+                         helix::DisplayMetrics::layout_factor(), 800, 480) -
+                     running) > 1e-6) {
+            other = static_cast<uint32_t>(i + 1);
+            break;
+        }
+    }
+    REQUIRE(other != 0);
+    {
+        pick(dd, other);
+        CHECK(display.get_ui_scale_percent() == fitting[other - 1]);
+        CHECK(lv_subject_get_int(restart) == 1);
+        CHECK_FALSE(lv_obj_is_hidden(note));
+
+        // Changed back: the note goes and Next restarts nothing.
+        pick(dd, 0);
+        CHECK(lv_subject_get_int(restart) == 0);
+        CHECK(lv_obj_is_hidden(note));
+        CHECK_FALSE(step->restarts_instead_of_leaving(StepId::RegionUnits));
+    }
+    step->cleanup();
 }

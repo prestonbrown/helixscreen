@@ -91,8 +91,9 @@ These are the steps in the order they appear. Each one is shown only when its co
 |------------------------|-----------------|
 | **Printer Setup: Touch Calibration** | Your touchscreen needs calibrating (usually a resistive screen) and has not been calibrated yet. See the [Touch Calibration guide](touch-calibration.md). |
 | **Printer Setup: Language** | No language other than English has been chosen on this screen yet. |
-| **Appearance & Region** | The first printer only, right after Language. Sets the timezone, time format, date format, theme, dark mode, speed and flow units and temperature unit. Rows left alone follow your language and timezone, and you can change all of them later in Settings. |
-| **Screen & Power** | The first printer only, right after Appearance & Region. Sets the brightness, the screensaver, when the screen dims and sleeps, and the interface size, described below. |
+| **Appearance** | The first printer only, right after Language. Sets the interface size (only on screens with more than one size that fits), the theme and dark mode. A new interface size restarts HelixScreen when you tap **Next**, and setup carries on from the next step. On the Android and iPhone apps the size applies the next time you open the app. |
+| **Region & Units** | The first printer only, right after Appearance. Sets the timezone, time format, date format, speed and flow units and temperature unit. Rows left alone follow your language and timezone, and you can change all of them later in Settings. |
+| **Screen & Power** | The first printer only, right after Region & Units. Sets the brightness, the screensaver, and when the screen dims and sleeps, described below. |
 | **Printer Setup: Network** | Always on the first printer, except in the Android and iPhone apps. |
 | **Printer Setup: Connection** | Always. |
 | **Printer Setup: Identity** | Your printer has no ready-made profile (see [Preset Setup](#preset-setup)). |
@@ -116,7 +117,6 @@ This step sets up the screen itself, with the same rows as **Settings > Display*
 - **Screensaver**, where the build includes screensavers.
 - **Screen Dim**, how long the screen waits before it dims. Once you pick a screensaver, this row becomes **Screensaver after**, because the same timer starts the screensaver instead.
 - **Display Sleep**, how long the screen waits before it turns off.
-- **UI Scale**, only on screens big or sharp enough for more than one size. It offers the sizes that still fit your screen, and a new size appears after HelixScreen restarts.
 
 Nothing here changes unless you pick it, so you can tap **Next** to keep the defaults.
 
@@ -196,7 +196,7 @@ This step offers a few choices: opening the slot editor when you load a new spoo
 1. **Show Printer Switcher**: adds a printer button to the navigation bar.
 2. **+ Add Printer**: runs the setup wizard for another printer.
 
-One screen can control several printers. Open **Settings > Connection > Printers** and tap **+ Add Printer**. The wizard runs again for the new printer, without the Network, Language and Appearance & Region steps, which belong to the screen and are already set.
+One screen can control several printers. Open **Settings > Connection > Printers** and tap **+ Add Printer**. The wizard runs again for the new printer, without the Network, Language, Appearance, and Region & Units steps, which belong to the screen and are already set.
 
 On the first step of an added printer the button reads **Cancel** instead of **Back**. Tapping it drops the new printer and takes you back to the one you were using.
 

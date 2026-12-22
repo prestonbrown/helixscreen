@@ -8,6 +8,8 @@
 
 #include <lvgl/lvgl.h>
 
+#include <cstddef>
+
 /**
  * @file bed_mesh_overlays.h
  * @brief Grid lines, axes, labels and heatmap overlays for bed mesh visualization
@@ -87,14 +89,16 @@ void render_numeric_axis_ticks(lv_layer_t* layer, const bed_mesh_renderer_t* ren
                                int canvas_width, int canvas_height);
 
 /**
- * @brief Draw a single axis tick label at the given screen position
+ * @brief Which of a list of text boxes to draw so that no two drawn ones overlap
  *
- * @param use_decimals If true, formats with 2 decimal places (for Z-axis mm values)
- *                     If false, formats as whole number (for X/Y axis values)
+ * Boxes come in priority order: each is kept unless it overlaps an earlier kept box.
+ * Boxes that only touch do not overlap. Pure; used for the 3D view's axis numbers.
+ *
+ * @param boxes Inclusive-coordinate boxes (lv_area_t), highest priority first
+ * @param count Number of boxes
+ * @param keep  Out: keep[i] is true when boxes[i] is drawn; `count` entries
  */
-void draw_axis_tick_label(lv_layer_t* layer, lv_draw_label_dsc_t* label_dsc, int screen_x,
-                          int screen_y, int offset_x, int offset_y, double value, int canvas_width,
-                          int canvas_height, bool use_decimals = false);
+void select_non_overlapping_boxes(const lv_area_t* boxes, size_t count, bool* keep);
 
 /**
  * @brief Draw the 2D heatmap's border, touched-cell highlight and Z tooltip

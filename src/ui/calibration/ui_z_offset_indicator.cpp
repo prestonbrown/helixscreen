@@ -412,6 +412,8 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
     const int32_t range_bottom =
         L.compact ? y0 + 3 + range_sz.y - note_font->base_line : y0 + 2 + pill_h;
 
+    int32_t pill_y = y0 + 2;
+
     // The fixed nozzle, then the marker at its tip. A box shorter than the
     // reference shrinks the nozzle with its rows. The micro column's plain note
     // sits over the nozzle's block, so there the nozzle shrinks further until
@@ -425,6 +427,16 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
     if (d.tape_range && L.compact &&
         x0 + nozzle_cx + kNozzleHalfWidth * nozzle_pct / 100 >= range_left) {
         nozzle_pct = nozzle_pct_below(nozzle_pct, tip, range_bottom - y0);
+    } else if (d.tape_range && !L.compact &&
+               x0 + nozzle_cx + kNozzleHalfWidth * nozzle_pct / 100 >= range_left - 2) {
+        // The pill grows with the font and can reach back over the nozzle's block: it drops to
+        // the box's bottom right, below the tip, where a bare ruler has nothing; with a bed
+        // drawn there the nozzle shrinks clear of the pill instead.
+        if (!d.tape_bed && y0 + h - pill_h - 2 > y0 + tip + 4) {
+            pill_y = y0 + h - pill_h - 2;
+        } else {
+            nozzle_pct = nozzle_pct_left_of(nozzle_pct, x0 + nozzle_cx, range_left - 2);
+        }
     }
     draw_nozzle(layer, d, x0 + nozzle_cx, y0 + tip, nozzle_pct);
     dashed_segment(layer, d.color_warning, LV_OPA_COVER, 2,
@@ -447,10 +459,10 @@ void tape_draw(lv_layer_t* layer, const ZOffsetIndicatorData& d, const lv_area_t
         draw_text(layer, range.c_str(), note_font, d.color_text_subtle, LV_TEXT_ALIGN_RIGHT, x0,
                   y0 + 3, c.x2 - 5);
     } else {
-        fill_rect(layer, d.color_overlay, LV_OPA_COVER, pill_h / 2, c.x2 + 1 - pill_w, y0 + 2,
-                  c.x2 + 1, y0 + 2 + pill_h);
+        fill_rect(layer, d.color_overlay, LV_OPA_COVER, pill_h / 2, c.x2 + 1 - pill_w, pill_y,
+                  c.x2 + 1, pill_y + pill_h);
         draw_text(layer, range.c_str(), note_font, d.color_text_muted, LV_TEXT_ALIGN_CENTER,
-                  c.x2 + 1 - pill_w, y0 + 4, c.x2);
+                  c.x2 + 1 - pill_w, pill_y + 2, c.x2);
     }
 }
 

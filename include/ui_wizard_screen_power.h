@@ -9,11 +9,9 @@
 namespace helix::wizard {
 
 /// Wizard page for the screen itself: brightness, the screensaver, when the screen
-/// dims or starts the saver, when it sleeps, and the UI size. Every row is the
-/// Settings > Display row, with its callback and option list, so there is no
-/// second copy of the state. Rows the platform cannot honour hide themselves
-/// through the subjects Settings uses; the UI size row shows only where more than
-/// one size fits the screen.
+/// dims or starts the saver, and when it sleeps. Every row is the Settings > Display
+/// row, with its callback and option list, so there is no second copy of the state.
+/// Rows the platform cannot honour hide themselves through the subjects Settings uses.
 class WizardScreenPowerStep : public Step {
   public:
     StepId id() const override {
@@ -40,10 +38,6 @@ class WizardScreenPowerStep : public Step {
     void register_callbacks() override;
     lv_obj_t* create(lv_obj_t* parent) override;
     void cleanup() override;
-
-  private:
-    SubjectManager subjects_;
-    helix::Subject show_ui_scale_{};
 };
 
 WizardScreenPowerStep* get_wizard_screen_power_step();

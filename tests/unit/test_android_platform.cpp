@@ -59,7 +59,7 @@ TEST_CASE("Wizard navigation and numbering pass over skipped steps", "[android][
     const std::optional<StepId> none;
     const std::vector<S> wifi{S::Wifi};
     const std::vector<S> middle{S::Wifi, S::AmsIdentify, S::LedSelect};
-    const std::vector<S> early{S::Wifi, S::ScreenPower, S::Appearance, S::Language};
+    const std::vector<S> early{S::Wifi, S::ScreenPower, S::RegionUnits, S::Appearance, S::Language};
     struct Row {
         std::vector<S> skipped;
         S from;
@@ -70,16 +70,17 @@ TEST_CASE("Wizard navigation and numbering pass over skipped steps", "[android][
     const Row rows[] = {
         {{}, S::TouchCalibration, S::Language, none, 1},
         {{}, S::Calibration, none, {}, last},
-        {wifi, S::ScreenPower, S::Connection, S::Appearance, 4},
+        {wifi, S::RegionUnits, S::ScreenPower, S::Appearance, 4},
+        {wifi, S::ScreenPower, S::Connection, S::RegionUnits, 5},
         // Standing on a skipped step still finds the next visible one.
-        {wifi, S::Wifi, S::Connection, S::ScreenPower, 5},
-        {wifi, S::Connection, S::PrinterIdentify, S::ScreenPower, 5},
-        {wifi, S::PrinterIdentify, {}, S::Connection, 6},
+        {wifi, S::Wifi, S::Connection, S::ScreenPower, 6},
+        {wifi, S::Connection, S::PrinterIdentify, S::ScreenPower, 6},
+        {wifi, S::PrinterIdentify, {}, S::Connection, 7},
         {wifi, S::Calibration, none, {}, last - 1},
         {middle, S::FanSelect, S::FilamentSensor, {}, 0},
-        {middle, S::FilamentSensor, {}, S::FanSelect, 9},
+        {middle, S::FilamentSensor, {}, S::FanSelect, 10},
         {early, S::Connection, {}, S::TouchCalibration, 2},
-        {{S::Wifi, S::ScreenPower, S::Appearance, S::Language, S::TouchCalibration},
+        {{S::Wifi, S::ScreenPower, S::RegionUnits, S::Appearance, S::Language, S::TouchCalibration},
          S::Connection,
          {},
          none,

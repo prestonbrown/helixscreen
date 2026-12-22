@@ -5,7 +5,6 @@
 
 #include "../../src/ui/wizard/wizard_step_registry.h"
 #include "../lvgl_ui_test_fixture.h"
-#include "display_metrics.h"
 #include "display_settings_manager.h"
 #include "screensaver_registry.h"
 #include "settings_manager.h"
@@ -19,6 +18,7 @@
 using helix::DisplaySettingsManager;
 using helix::settings::fitting_ui_scale_percents;
 using helix::settings::ui_scale_has_choice;
+
 TEST_CASE("UI scale: only sizes that keep the smallest layout are offered as a choice",
           "[wizard][screen_power][display_settings]") {
     using helix::settings::auto_ui_scale_percent;
@@ -68,14 +68,12 @@ struct DisplaySettingsRestore {
     int dim = mgr.get_display_dim_sec();
     int sleep = mgr.get_display_sleep_sec();
     int brightness = mgr.get_brightness();
-    int scale = mgr.get_ui_scale_percent();
     int saver = mgr.get_screensaver_type();
     ~DisplaySettingsRestore() {
         mgr.set_screensaver_type(saver);
         mgr.set_display_dim_sec(dim);
         mgr.set_display_sleep_sec(sleep);
         mgr.set_brightness(brightness);
-        mgr.set_ui_scale_percent(scale);
     }
 };
 
@@ -113,17 +111,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Screen & Power rows write the setting Setti
         CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "settings_brightness")) == 40);
         lv_obj_send_event(slider, LV_EVENT_RELEASED, nullptr);
         CHECK(display.get_brightness() == 40);
-    }
-
-    SECTION("UI scale offers only the sizes that fit, and stores the one picked") {
-        const std::vector<int> fitting = helix::settings::ui_scale_percents();
-        REQUIRE_FALSE(fitting.empty());
-        lv_obj_t* dd = row_widget(root, "row_ui_scale", "dropdown");
-        CHECK(lv_dropdown_get_option_count(dd) == fitting.size() + 1);
-        pick(dd, static_cast<uint32_t>(fitting.size()));
-        CHECK(display.get_ui_scale_percent() == fitting.back());
-        pick(dd, 0);
-        CHECK(display.get_ui_scale_percent() == helix::DisplayMetrics::kScaleSettingAutomatic);
     }
 
 #if HELIX_ENABLE_SCREENSAVER

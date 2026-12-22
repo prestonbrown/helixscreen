@@ -59,3 +59,14 @@ TEST_CASE("z offset tape: the guide reads against the estimate, or from the star
         CHECK(g.tone == row.tone);
     }
 }
+
+TEST_CASE("z offset tape: a nozzle beside the range pill shrinks to clear its left edge",
+          "[zoffset][tape]") {
+    // Center on column 100: the block reaches 42 * pct / 100 to the right.
+    const int pct = nozzle_pct_left_of(100, 100, 130);
+    CHECK(pct == 71);
+    CHECK(100 + kNozzleHalfWidth * pct / 100 <= 130);
+    // Already clear: unchanged. No room at all: a fifth of the size remains.
+    CHECK(nozzle_pct_left_of(100, 100, 160) == 100);
+    CHECK(nozzle_pct_left_of(100, 100, 90) == 20);
+}

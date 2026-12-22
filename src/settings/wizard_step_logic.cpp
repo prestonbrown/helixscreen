@@ -7,6 +7,8 @@
 #include <spdlog/spdlog.h>
 
 #include <atomic>
+#include <cmath>
+#include <optional>
 #include <string>
 
 namespace helix {
@@ -218,6 +220,45 @@ std::vector<wizard::StepId> wizard_deferred_hardware_steps(const std::vector<Ste
         }
     }
     return out;
+}
+
+bool wizard_ui_scale_needs_restart(double running_scale, double pending_scale,
+                                   bool can_self_restart) {
+    return can_self_restart && std::abs(pending_scale - running_scale) > 1e-6;
+}
+
+std::optional<wizard::StepId> wizard_resume_step(int stored, bool wizard_required) {
+    if (!wizard_required || stored < 0 || stored >= wizard::STEP_COUNT) {
+        return std::nullopt;
+    }
+    return static_cast<wizard::StepId>(stored);
+}
+
+std::optional<wizard::StepId> wizard_take_resume_step(Config* config, bool wizard_required) {
+    if (!config || !config->exists(kWizardResumeStep)) {
+        return std::nullopt;
+    }
+    const int stored = config->get<int>(kWizardResumeStep, -1);
+    if (stored != -1) {
+        config->set<int>(kWizardResumeStep, -1);
+        config->save();
+    }
+    return wizard_resume_step(stored, wizard_required);
+}
+
+bool wizard_store_resume_step(Config* config, wizard::StepId step) {
+    if (!config) {
+        return false;
+    }
+    config->set<int>(kWizardResumeStep, static_cast<int>(step));
+    return config->save();
+}
+
+int wizard_initial_step(int cli_step, std::optional<wizard::StepId> resume) {
+    if (cli_step >= 0) {
+        return cli_step;
+    }
+    return resume ? static_cast<int>(*resume) : 0;
 }
 
 } // namespace helix

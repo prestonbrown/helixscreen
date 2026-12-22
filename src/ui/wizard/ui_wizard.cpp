@@ -1254,6 +1254,13 @@ static void on_next_clicked(lv_event_t* e) {
         return;
     }
 
+    // A step may restart the app instead of leaving (Appearance, for a new UI size); the
+    // restart reopens the wizard on `next`.
+    if (helix::wizard::Step* leaving = helix::wizard::step_by_id(current);
+        leaving && leaving->restarts_instead_of_leaving(*next)) {
+        return;
+    }
+
     // Fast path: auto-validate the connection step when there is nothing to ask.
     // Two cases qualify, both requiring a live connection:
     //   - preset first-run, where a complete preset is already applied;

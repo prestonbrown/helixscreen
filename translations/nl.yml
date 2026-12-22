@@ -541,7 +541,6 @@ translations:
   App Background: App-achtergrond
   App startup encountered an error. Some features may be unavailable.: Fout bij het opstarten van de app. Sommige functies zijn mogelijk niet beschikbaar.
   Appearance: Weergave
-  Appearance & Region: Weergave en regio
   'Applied for this session only: {}': 'Alleen voor deze sessie toegepast: {}'
   ? 'Applied to {} as linear_advance, the nonlinear model''s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder''s config section.'
   : 'Toegepast op {} als linear_advance, de helling bij hoge snelheid van het niet-lineaire model. Klipper vergeet dit na een herstart: vul {} in als linear_advance in de extrudersectie van de config.'
@@ -2663,6 +2662,7 @@ translations:
   HelixScreen is detecting your display orientation: HelixScreen detecteert je schermoriëntatie
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : HelixScreen verwijdert zijn regels [include helix-plr/*.cfg] uit printer.cfg. Er blijft een back-up naast printer.cfg staan, en Klipper moet herstarten om het actief te maken. Hervatten gebruikt daarna het standaard meshprofiel van de printer.
+  HelixScreen restarts when you press Next, to apply the new size.: "HelixScreen herstart zodra je op Volgende drukt, om de nieuwe grootte toe te passen."
   HelixScreen will integrate with your filament changer for multi-spool/color print operations.: HelixScreen werkt samen met je filamentwisselaar voor prints met meerdere spoelen/kleuren.
   HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect.: HelixScreen schrijft dit naar printer.cfg en herstart Klipper. De printer is kort niet verbonden.
   HelixScreen {} is available — tap Update: HelixScreen {} is beschikbaar — tik op Bijwerken
@@ -4242,6 +4242,7 @@ translations:
   Pick the Lane Here: 'Kies de baan hier'
   Pick the best band: Kies de beste band
   Pick the material below: Kies hieronder het materiaal
+  Pick the size and look of the screen. You can change these later in Settings.: "Kies de grootte en het uiterlijk van het scherm. Je kunt dit later wijzigen in Instellingen."
   Pick up: Oppakken
   Pick up and park each tool in turn: Elke tool om de beurt oppakken en parkeren
   Pick up the tool, heat it, and pull the filament out: Pak de tool op, verwarm hem en trek het filament eruit
@@ -4741,6 +4742,8 @@ translations:
   Refresh Interval: Vernieuwingsinterval
   Refresh RFID: RFID vernieuwen
   Refresh Spoolman: Spoolman vernieuwen
+  Region & Units: "Regio en eenheden"
+  RegionUnits: RegionUnits
   Reheating...: Opnieuw opwarmen...
   Reinstall it afterwards by following {}.: Installeer het daarna opnieuw via {}.
   Reinstall it afterwards.: Installeer het daarna opnieuw.
@@ -5309,7 +5312,7 @@ translations:
   Set max_accel to your highest.: Stel max_accel in op je hoogste waarde.
   Set temperature between {} and {}: Stel een temperatuur in tussen {} en {}
   Set the X and Y belts with the motorized tensioners: Stel de X- en Y-riemen af met de gemotoriseerde spanners
-  Set the clock, theme and units. You can change any of these later in Settings.: Stel klok, thema en eenheden in. Je kunt dit later wijzigen in Instellingen.
+  Set the clock, date and units. You can change any of these later in Settings.: "Stel klok, datum en eenheden in. Je kunt dit later wijzigen in Instellingen."
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : Stel filamenttype en kleur met de hand in voor dit slot. Als de tag leesbaar zou moeten zijn, plaats de spoel opnieuw met het label naar de lezer zodra de box inactief is
   Set the filament type for this head in the filament panel, then resume.: Stel het filamenttype voor deze kop in via het filamentpaneel en hervat dan.
