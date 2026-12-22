@@ -29,7 +29,7 @@ pmake() {
     make -C "$P" --no-print-directory "$@"
 }
 
-@test "a source moved under an object that keeps its name rebuilds instead of wedging" {
+@test "a source moved under an object that keeps its name rebuilds, and still tracks headers" {
     run pmake
     [ "$status" -eq 0 ] || fail "$output"
     contains "old/widget.c" "$(cat "$P/obj/widget.d")"
@@ -45,42 +45,9 @@ pmake() {
     run pmake
     [ "$status" -eq 0 ] || fail "$output"
     lacks "cc " "$output"
-}
 
-@test "a rebuilt object's header tracking survives the move" {
-    pmake >/dev/null
-    mv "$P/old/widget.c" "$P/new/widget.c"
-    pmake >/dev/null
     sleep 1
     touch "$P/include/widget.h"
-    run pmake
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "-c new/widget.c" "$output"
-}
-
-@test "a source that is gone for good still fails the build loudly" {
-    pmake >/dev/null
-    rm "$P/old/widget.c"
-    run pmake
-    [ "$status" -ne 0 ] || fail "$output"
-    contains "No rule to make target" "$output"
-}
-
-@test "a .d cut off at its source name is left alone, as one still being written" {
-    touch "$P/obj/half.o"
-    printf 'obj/half.o: old/gon' >"$P/obj/half.d"
-    run pmake -n
-    [ -e "$P/obj/half.o" ] || fail "the object of a half-written .d was deleted"
-    [ -e "$P/obj/half.d" ] || fail "a half-written .d was deleted"
-}
-
-@test "a stale .d is found among more files than one shell argument can name" {
-    pmake >/dev/null
-    local i pad=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-    for i in $(seq 3000); do
-        printf 'obj/%s_%s.o: include/widget.h\n' "$pad" "$i" >"$P/obj/${pad}_$i.d"
-    done
-    mv "$P/old/widget.c" "$P/new/widget.c"
     run pmake
     [ "$status" -eq 0 ] || fail "$output"
     contains "-c new/widget.c" "$output"

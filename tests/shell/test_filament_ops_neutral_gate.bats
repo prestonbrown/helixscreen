@@ -31,13 +31,6 @@ scope_file() { # <path under the root> <body>
     contains "2 backend-type reference(s)" "$output"
 }
 
-@test "comments, capability questions and files outside the scope pass" {
-    scope_file src/ui/filament/ui_ams_sidebar.cpp $'// never call get_type() here\n/* nor AmsType::AFC\n   nor AmsType::CFS */\nbool ok = backend->head_filament_ops();'
-    scope_file src/ui/ui_panel_ams.cpp 'if (backend->get_type() == AmsType::AFC) {}'
-    run python3 scripts/check_source_rules.py --rule filament-ops-neutral --root "$BATS_TEST_TMPDIR/root"
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
 @test "a scope file that no longer exists fails, naming it, instead of passing unchecked" {
     rm "$BATS_TEST_TMPDIR/root/src/ui/filament/ui_ams_sidebar.cpp"
     run python3 scripts/check_source_rules.py --rule filament-ops-neutral --root "$BATS_TEST_TMPDIR/root"

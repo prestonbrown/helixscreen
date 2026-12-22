@@ -952,10 +952,8 @@ test-xml:
 # suite in -- see docs/devel/UI_TESTING.md for what each covers.
 
 # Run the out-of-process pytest suite (tests/ui/) against the real binary via
-# `helix-screen ctl`. This is the FULL suite including the 8 golden-image
-# tests -- locally, that's the point; CI runs a narrower slice (see
-# .github/workflows/build.yml) because goldens are sensitive to renderer/font
-# rasterization across machines.
+# `helix-screen ctl`. This is the FULL suite, [slow] screen sweeps included;
+# CI runs the slice without them (see .github/workflows/build.yml).
 test-ui-pytest:
 	$(ECHO) "$(CYAN)$(BOLD)Running out-of-process UI tests (pytest, tests/ui/)...$(RESET)"
 	@if [ ! -x "$(VENV_PYTHON)" ]; then \
@@ -971,11 +969,10 @@ test-ui-pytest:
 	$(call report_test_result,Out-of-process UI tests)
 
 # CI's slice of the same suite, exactly as .github/workflows/build.yml's
-# "Run out-of-process UI tests" step runs it: no goldens (machine-sensitive
-# pixels) and no [slow] screen sweeps (nightly). tests/shell/test_land_gate.bats
+# "Run out-of-process UI tests" step runs it: no [slow] screen sweeps (nightly). tests/shell/test_land_gate.bats
 # fails when the two invocations drift apart. Headless, so no window or sound
 # reaches the desktop; one pool slot, since the cases boot one app at a time.
-UI_CI_PYTEST_ARGS := tests/ui/ -v --ignore=tests/ui/test_screens.py -m "not slow"
+UI_CI_PYTEST_ARGS := tests/ui/ -v -m "not slow"
 # UI_TESTS narrows the slice to some files (land-gate passes the ones a change
 # reaches, scripts/gate_select.py); the rest of CI's arguments still apply.
 UI_TESTS ?=

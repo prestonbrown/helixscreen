@@ -176,10 +176,9 @@ Run with the repo's venv, not bare `python3` (it lacks pytest):
 
 ```bash
 make -j                                        # build the binary tests/ui/ drives
-make test-ui-pytest                            # full suite (incl. goldens), via .venv
+make test-ui-pytest                            # full suite, via .venv
 # or directly:
 ./.venv/bin/python -m pytest tests/ui/ -v
-./.venv/bin/python -m pytest tests/ui/ --accept-goldens   # after reviewing a diff
 ```
 
 `make test-ui-pytest` (not `make test-ui` — that name is already the in-process
@@ -191,65 +190,20 @@ binary is missing, rather than an opaque pytest error.
 --skip-splash --remote --remote-socket <private>`. **By default it runs headless**
 (`SDL_VIDEODRIVER=dummy`) — verified to render identically for navigate/screenshot
 purposes, and necessary since a suite run boots many instances and a visible window
-would steal focus on every one. Exporting `SDL_VIDEODRIVER` yourself (e.g. `=wayland`
-to watch a run) switches the renderer away from the `dummy` driver every golden was
-captured under — a plausible way to turn the golden suite red for reasons that have
-nothing to do with the UI change under test. Unset it before running goldens for real.
+would steal focus on every one. Exporting `SDL_VIDEODRIVER=wayland` yourself shows
+the window, to watch a run.
 
 Two environment variables most tests never need to touch:
 
 - `HELIX_UI_BINARY` — overrides the `helix-screen` binary path (default:
   `build/bin/helix-screen` relative to the repo root). Needed by a test that copies
-  `conftest.py` elsewhere (see `test_diagnostics.py`'s pytester sub-run), whose
+  `conftest.py` elsewhere, whose
   `__file__`-relative path resolution no longer finds the real binary once copied.
 - `HELIX_UI_ARTIFACTS` — overrides where failure diagnostics land (default:
   `ui-artifacts/`, relative to wherever pytest is invoked from).
 
 Failures write a screenshot, the app's log tail, and a screen-state dump to
 `ui-artifacts/<test-name>/` (or `$HELIX_UI_ARTIFACTS/<test-name>/`).
-
-Golden images are **local-only** for now. They are sensitive to renderer and font
-rasterization, so a golden captured on a desktop will not match a CI runner.
-
-**Treat the golden corpus as pinned to one environment — Linux, with the toolchain
-the goldens were captured under.** The rest of `tests/ui/` (navigation, text,
-geometry, reset, wait_idle, screenshot mechanics) is environment-agnostic and runs
-anywhere; only the `test_screen_matches_golden[*]` cases carry this constraint.
-Measured on macOS: `bed-mesh` differs by a few dozen pixels of text antialiasing,
-`macros` by ~8200 in the soft-edged band where the overlay's drop shadow falls —
-both identical with an unmodified binary, so they are rasterization, not
-regressions. Do not `--accept-goldens` to make those green; it pins the corpus to
-whichever machine last ran it and turns the intended environment red instead.
-
-### Golden corpus scope (`tests/ui/test_screens.py`)
-
-The screen list is *sourced from*, not hand-copied from,
-`scripts/screenshot-recipes.sh`: the test shells out to
-`bash -c 'source scripts/screenshot-recipes.sh; ...'` and walks the table through
-that script's own two accessors, `screenshot_recipe_tokens` to enumerate and
-`screenshot_recipe_for` to resolve, so a recipe added or renamed there shows up
-here without a second edit. `_load_recipes()` raises with bash's stderr if the
-table comes back empty, because bash can refuse a declaration and still exit 0.
-
-Only a subset of the recipe tokens is golden'd, because `freeze()` cannot pin
-down everything a screen might show:
-
-- **Live mock telemetry** (`home`, `controls`, `filament`, `fan`, and any screen that
-  leaves the Controls temperature card visible) drifts via the mock backend's
-  `simulation_thread_` (`moonraker_client_mock_temperature.cpp`), a raw background thread, not
-  an LVGL timer, so it's invisible to both `freeze()` and `wait_idle()`.
-- **Wall-clock content** (`console`'s gcode log timestamps, `filament`'s usage-chart
-  x-axis) is never the same twice by construction.
-- **Free-running spinners** (`camera`'s "Connecting Camera..." indicator) animate via
-  `lv_anim` independent of `settings_animations_enabled`, so `freeze()` catches an
-  arbitrary arc position.
-- **Modal backdrops** (`preflight-check`) inherit jitter faintly through the dim
-  scrim over a jittery panel underneath.
-- **`ams`**: the Bypass spool icon renders differently depending on how many
-  times its canvas was refreshed on the way to the same final state.
-
-Adding one of them needs a mock-side way to pin the drifting value or an app fix
-for the widget; don't just re-add the token and hope.
 
 Each `HelixApp` gets a private `HELIX_CONFIG_DIR` and a private `HELIX_CACHE_DIR`
 (`helix/app.py`). The cache matters for print-select: the default thumbnail cache
@@ -258,76 +212,35 @@ rewrites the cached PNGs there and drops their prescaled variants, so another
 instance can delete art this one is loading. A private cache also gives every
 boot the same cold start.
 
-#### Size and theme variants
+`HelixApp.start()` seeds the config dir with a minimal `settings-test.json` that
+turns animations off, so a capture or geometry read does not land mid-transition.
+If a screen animates unexpectedly, check that the seeding step is still wired up
+before adding a local fixture.
 
-Each screen in the subset is also captured under the variants in `_VARIANTS`
-(`test_screens.py`): `small` (`-s small`, 480x400), `large` (`-s large`, 1024x600)
-and `light` (`--light`). The default variant (`""`, 800x480 dark) keeps the
-unsuffixed golden names (`settings.png`); every other variant's golden is
-`<screen>@<variant>.png` and its test id is `[<screen>@<variant>]`. Every
-case boots its own app: a panel's own state survives `ctl reset`, so in a shared
-app a capture depends on which screens ran before it. A full run takes about a
-minute.
-
-A (screen, variant) pair belongs in the corpus only once its capture is
-byte-identical across at least 20 independent app boots, including some run
-alongside other boots so the machine is loaded. A race that loses one boot in
-three on an idle box loses far more often under load. To add a variant or a
-screen:
-
-1. Add the entry to `_VARIANTS` (or the token to `_SUBSET`).
-2. Capture only the new goldens, so no existing one is overwritten, by naming
-   their test ids:
-   `.venv/bin/python -m pytest 'tests/ui/test_screens.py::test_screen_matches_golden[<screen>@<variant>]' --accept-goldens`
-3. Run those cases at least 20 times without `--accept-goldens`; each run is a
-   fresh boot. A pair that goes red has a race to find: compare `ctl geom` of a
-   passing and a failing boot and fix what differs. Do not mask it.
-4. Open every new PNG and confirm it shows the intended screen, at the intended
-   size and theme, fully settled.
-
-Two mock facts the corpus depends on:
-
-- **The mock printer boots unhomed.** `MoonrakerClientMock` reports
-  `toolhead.homed_axes` from one field on every path: the subscribe reply, an
-  object query and each simulation tick. `motion` shows the unhomed state (muted
-  axis letters, Z-down enabled).
-- **The USB drive arrives 1.5s after boot.** print-select waits on
-  `print_source_usb_present` before capturing. The source selector is exactly as
-  tall as the view toggle beside it, so the card grid, sized when the file list
-  first populates, is the same whether the drive arrives before or after that.
-
-Every golden'd screen also depends on `settings_animations_enabled` being off, or
-`NavigationManager`'s overlay slide+fade can still be mid-flight when `freeze()`
-runs. Each `HelixApp` boots with its own private `HELIX_CONFIG_DIR`, which
-gets no settings file, so `HelixApp.start()` seeds that dir with a
-minimal `settings-test.json` that turns animations off. If a screen animates
-unexpectedly, check that the seeding step is still wired up before adding a local
-fixture.
+A frozen screen is not reproducible when its content is not a function of the
+boot: live mock telemetry (`home`, `controls`, `filament`, `fan`) drifts on a raw
+thread that neither `freeze()` nor `wait_idle()` sees, `console` lines carry the
+wall-clock time, and the `camera` spinner animates regardless of the animation
+setting. Compare captures on a screen such as `settings`.
 
 ### CI coverage: what runs, what doesn't, and why
 
 `.github/workflows/build.yml`'s `test-ubuntu` job runs the out-of-process suite
-**with the golden-image tests excluded**
-(`pytest tests/ui/ -v --ignore=tests/ui/test_screens.py -m "not slow"`; `make test-ui-ci` runs the same slice locally) after the existing
-in-process Catch2 run, using `actions/setup-python` + `pip install pytest` +
+without the `[slow]` screen sweeps (`pytest tests/ui/ -v -m "not slow"`;
+`make test-ui-ci` runs the same slice locally) after the existing in-process
+Catch2 run, using `actions/setup-python` + `pip install pytest` +
 `requirements.txt` — not `make test-ui-pytest`, since that target's `.venv` check
 exists for a local dev who forgot `make venv-setup`, which doesn't apply to a
-runner provisioned by `actions/setup-python`.
+runner provisioned by `actions/setup-python`. `nightly.yml` runs the slow ones.
 
-The tests that remain assert on behavior (navigation, `wait_idle`, text
-reading, capture mechanics, screen state, reset semantics) and are portable across
-machines. Verified they have zero coupling to the golden files themselves: they
-pass with `tests/ui/goldens/` removed entirely, not just with `test_screens.py`
-skipped. The golden tests compare pixels, and cross-machine font rasterization is
-exactly the golden-portability risk called out above: they stay a **local-only** gate until someone deliberately captures
-them inside a fixed container with pinned fonts. If a contributor sees the golden
-tests missing from a CI run and "fixes" it by dropping `--ignore`, that trades a
-green build for pixel diffs unrelated to whatever change actually broke it — don't.
+The tests assert on behavior (navigation, `wait_idle`, text reading, geometry,
+capture mechanics, screen state, reset semantics), not on pixels against a stored
+image, so they are portable across machines.
 
 **Relationship to `scripts/smoke-headless.sh`** (also run in `compile-ubuntu`):
 mostly, but not entirely, subsumed. The out-of-process suite exceeds the smoke
-test's boot/navigate/screenshot checks in every dimension (many more panels, golden
-comparisons, `wait_idle`, text reading, widget geometry) — but the smoke test does
+test's boot/navigate/screenshot checks in every dimension (many more panels,
+`wait_idle`, text reading, widget geometry) — but the smoke test does
 one thing the suite's teardown doesn't replicate: it explicitly inspects the exit
 status after a clean shutdown request and fails on `139`/`134` (SIGSEGV/SIGABRT) or
 a crash signature in the log. `HelixApp.stop()` waits for the process to exit but

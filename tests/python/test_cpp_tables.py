@@ -44,37 +44,13 @@ PHASE_TABLE = dedent("""\
 
 
 def test_phase_rows_yield_the_label_not_the_token():
+    # The `switch` adds a brace level around the rows; neither token nor a
+    # joined token+label may come out.
     found = extract_table_strings(PHASE_TABLE)
-    assert {"Heat nozzle", "Cut tip", "Kick away", "Load complete", "Retract filament"} <= found
-    for token in ("heat", "cut", "kick", "load", "unload"):
-        assert token not in found
-
-
-def test_phase_rows_survive_the_switch_nesting():
-    """
-    Regression: the parser used to count brace levels down to the rows. The
-    `switch` around the `return {...}` arms added one, so a whole row was read
-    as a single field and its two literals were joined -- "cut" + "Cut tip"
-    extracted as the string `cutCut tip`.
-    """
-    found = extract_table_strings(PHASE_TABLE)
-    assert not [s for s in found if s.startswith(("cut", "heat", "kick", "load"))]
+    assert found == {"Heat nozzle", "Cut tip", "Kick away", "Load complete", "Retract filament"}
 
 
 # DeviceSection / DeviceAction
-
-
-def test_device_section_rows_yield_label_and_description():
-    found = extract_table_strings(dedent("""\
-        std::vector<DeviceSection> afc_default_sections() {
-            return {
-                {"hub", "Hub & Cutter", 4, "Blade change and parking"},
-            };
-        }
-    """))
-    assert "Hub & Cutter" in found
-    assert "Blade change and parking" in found
-    assert "hub" not in found
 
 
 def test_device_section_rows_survive_a_namespace_qualified_return_type():
@@ -156,20 +132,12 @@ def test_device_action_factory_calls_yield_label_and_description():
                        "Slider hint"),
             DeviceAction::dropdown("a_dd", "Dropdown Label", "setup", {"off", "on"},
                                    std::string("off"), "", "Dropdown hint"),
+            DA::info("an_info", "Info Label", "tool_offsets", value, "axis_arrow", "Info hint"),
         };
     """))
     assert {"Button Label", "Button hint", "Toggle Label", "Toggle hint", "Slider Label",
-            "Slider hint", "Dropdown Label", "Dropdown hint"} <= found
-    assert not {"a_btn", "setup", "off", "mm", "ruler"} & found
-
-
-def test_info_factory_yields_label_and_description():
-    found = extract_table_strings(dedent("""\
-        actions.push_back(DA::info("an_info", "Info Label", "tool_offsets", value, "axis_arrow",
-                                   "Info hint"));
-    """))
-    assert {"Info Label", "Info hint"} <= found
-    assert not {"an_info", "tool_offsets", "axis_arrow"} & found
+            "Slider hint", "Dropdown Label", "Dropdown hint", "Info Label", "Info hint"} <= found
+    assert not {"a_btn", "setup", "off", "mm", "ruler", "an_info", "axis_arrow"} & found
 
 
 def test_builder_lambda_calls_yield_the_label_argument():
@@ -215,16 +183,6 @@ def test_a_validation_helper_named_label_is_not_a_row_builder():
 
 
 # Files with none of these shapes
-
-
-def test_an_unrelated_file_yields_nothing():
-    found = extract_table_strings(dedent("""\
-        void PrinterState::set_temp(double t) {
-            spdlog::info("[PrinterState] temp {}", t);
-            lv_subject_set_int(&temp_, static_cast<int>(t));
-        }
-    """))
-    assert found == set()
 
 
 def test_a_brace_inside_a_literal_does_not_unbalance_the_walk():

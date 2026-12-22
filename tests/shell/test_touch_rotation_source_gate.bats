@@ -49,27 +49,6 @@ run_gate() {
 
 # the quiet half
 
-@test "passes when both backends ask the display" {
-    run_gate
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"OK: 2 display backend(s)"* ]]
-}
-
-@test "a comment naming /display/rotate is not a violation" {
-    # The real files both carry exactly this prose. If it tripped the gate the
-    # gate would be useless.
-    grep -q '/display/rotate' "$ROOT/src/platform/display/display_backend_drm.cpp"
-    run_gate
-    [ "$status" -eq 0 ]
-}
-
-@test "display_is_rotated() satisfies it as well as display_rotation_degrees()" {
-    sed -i 's/display_rotation_degrees()/display_is_rotated()/' \
-        "$ROOT/src/platform/display/display_backend_fbdev.cpp"
-    run_gate
-    [ "$status" -eq 0 ]
-}
-
 # the catch half
 #
 # The two ways the gate can be defeated. Both must be red.

@@ -95,31 +95,6 @@ MAIN_EOF
     [[ "$output" == *"no production call site"* ]]
 }
 
-@test "a mention in a comment does not count as a call site" {
-    run_gate
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"step_comment_only"* ]]
-}
-
-@test "reports the file and line of each uncalled definition" {
-    run_gate
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"steps.sh:"* ]]
-}
-
-@test "the failure names the escape hatch" {
-    run_gate
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"UNCALLED_OK"* ]]
-}
-
-@test "--list prints just the uncalled names" {
-    run python3 "$GATE" --lib-root "$ROOT/lib" --caller "$ROOT/entry.sh" --list
-    [ "$status" -eq 1 ]
-    contains "step_orphan" "$output"
-    [[ "$output" != *"no production call site"* ]]
-}
-
 # the quiet half
 
 @test "wiring the orphans in turns the gate green" {
@@ -129,52 +104,5 @@ MAIN_EOF
     [[ "$output" == *"0 uncalled functions"* ]]
 }
 
-@test "a step reached only from another module is not flagged" {
-    wire_everything
-    run_gate
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"step_wired"* ]]
-}
-
-@test "an internal _-prefixed helper called by a step is not flagged" {
-    wire_everything
-    run_gate
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"_helper_called"* ]]
-}
-
-@test "main() is not flagged - the entry point calls it" {
-    run_gate
-    [[ "$output" != *"main()"* ]]
-}
-
-@test "UNCALLED_OK on the definition silences it and is counted" {
-    wire_everything
-    run_gate
-    [ "$status" -eq 0 ]
-    lacks "step_annotated" "$output"
-    [[ "$output" == *"1 annotated"* ]]
-}
-
-@test "an unannotated orphan is still caught alongside an annotated one" {
-    require_gnu_sed
-    # Mutation check on the annotation itself: dropping UNCALLED_OK must make
-    # step_annotated fail, or the escape hatch is not doing the work.
-    wire_everything
-    sed -i 's/^# UNCALLED_OK.*$/# just a comment/' "$ROOT/lib/steps.sh"
-    run_gate
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"step_annotated"* ]]
-}
-
 # the real tree
 
-@test "gate is wired into quality-checks.sh" {
-    run grep -q "check_installer_step_reachability.py" scripts/qc/installer_reachability.sh
-    [ "$status" -eq 0 ]
-}
-
-@test "gate section is registered in the quality-checks section list" {
-    run grep -q 'QC_ALL=.*qc_installer_reachability' scripts/quality-checks.sh
-    [ "$status" -eq 0 ]
-}

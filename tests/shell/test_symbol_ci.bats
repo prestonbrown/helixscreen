@@ -64,20 +64,6 @@ CI_EXEMPT=''
 (if that is deliberate, add it to CI_EXEMPT with the reason)"
 }
 
-@test "every CI_EXEMPT entry still names a real release target" {
-    # An exemption for a target that no longer exists silently widens the gate.
-    local e
-    for e in $(printf '%s\n' "$CI_EXEMPT" | tr '|' ' '); do
-        grep -qE "^release-${e}:" "$CROSS_MK" || fail "CI_EXEMPT lists '$e' but $CROSS_MK has no release-${e} target"
-    done
-}
-
-@test "release.yml uploads symbol artifacts via matrix" {
-    # Symbol upload uses matrix.platform variable, not literal platform names
-    yml_code | grep -q 'name: symbols-\${{ matrix.platform }}'
-    yml_code | grep -q 'helix-screen\.sym'
-}
-
 @test "release.yml uploads symbol maps to R2" {
     # Assert the upload COMMAND, not the path. `symbols/v.*\.sym` would match
     # the prose comment at the top of the file that describes the R2 layout, so

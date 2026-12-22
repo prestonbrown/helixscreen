@@ -26,8 +26,7 @@
 # ships bash 3.2, which supports neither `declare -A` nor `declare -g` — and
 # fails *silently* on them (the shell reports an error but still exits 0), so
 # every macOS caller read this table as empty. That took out screenshot.sh,
-# the doc screenshot batch and tests/ui/test_screens.py, the last of which surfaced
-# it only as a KeyError a hundred lines away from the cause.
+# and the doc screenshot batch.
 #
 # Comment lines and blank lines are ignored by both accessors below.
 SCREENSHOT_RECIPES="
@@ -51,7 +50,6 @@ print-select       navigate print-select
 # widens the image (docs/devel/HELIXCTL.md, section Home-grid layout without
 # gestures), so the recipe carries no pixel coordinates; a default that puts
 # other widgets in those cells needs their ids here instead.
-# tests/ui/test_callouts_recipe.py runs it against the default.
 callouts-2x2       navigate home
 callouts-4x2       navigate home; home remove temperature; home remove bed_temperature; home remove ams; home resize printer_image 4 2; wait_idle
 callouts-untagged  navigate home

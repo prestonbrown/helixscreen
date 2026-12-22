@@ -26,9 +26,7 @@ from translations.yaml_manager import load_yaml_file_readonly  # noqa: E402
 # The trees `make translation-sync` passes as its C++ sources.
 CPP_SOURCE_DIRS = ("src", "include")
 
-# A floor, only to keep the gate from going vacuous if the extractor stops
-# matching. It sits well below the real population so ordinary churn never
-# trips it. Measured at 1923 on 2026-09-21.
+# A floor well below the real count, so ordinary churn never trips it.
 MIN_CPP_STRINGS = 1500
 
 
@@ -39,18 +37,10 @@ def _cpp_strings() -> set:
     return found
 
 
-def test_cpp_scan_is_not_vacuous():
-    """A gate that silently matches nothing passes everything."""
-    found = _cpp_strings()
-    assert len(found) >= MIN_CPP_STRINGS, (
-        f"C++ extractor found only {len(found)} translatable strings, "
-        f"expected at least {MIN_CPP_STRINGS} -- the scan is probably broken, "
-        "not the code"
-    )
-
-
 def test_every_cpp_string_translated_in_every_locale():
     found = _cpp_strings()
+    # A scan that matches nothing would pass everything.
+    assert len(found) >= MIN_CPP_STRINGS, f"C++ extractor found only {len(found)} strings"
 
     locales = sorted((REPO_ROOT / "translations").glob("*.yml"))
     assert {p.stem for p in locales} == shipped_locale_codes(), (

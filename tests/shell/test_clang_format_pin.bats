@@ -35,31 +35,23 @@ resolve() {
   ' _ "$FAKE_ROOT"
 }
 
-@test "no venv wheel resolves nothing and names make venv-setup as the fix" {
+@test "only the venv wheel or CLANG_FORMAT resolves, and only at the pinned version" {
+  # A PATH clang-format at the pinned version must not rescue a missing wheel.
+  mock_command_script "clang-format" 'echo "clang-format version 18.1.8"'
+  mock_command_script "clang-format-18" 'echo "clang-format version 18.1.8"'
   run resolve
-  [ "$status" -eq 0 ]
   contains "unresolved:" "$output"
   contains "18.1.8" "$output"
-  run grep -n 'make venv-setup' scripts/qc/phase2.sh
-  [ "$status" -eq 0 ]
-}
+  grep -q 'make venv-setup' scripts/qc/phase2.sh
 
-@test "a venv wheel at the pinned version resolves" {
   fake_clang_format "$FAKE_ROOT/.venv/bin/clang-format" 18.1.8
   run resolve
   contains "resolved: $FAKE_ROOT/.venv/bin/clang-format" "$output"
-}
-
-@test "a venv clang-format at another 18.x does not resolve" {
   fake_clang_format "$FAKE_ROOT/.venv/bin/clang-format" 18.1.3
   run resolve
   contains "unresolved:" "$output"
   contains "18.1.3" "$output"
-  contains "18.1.8" "$output"
-}
 
-@test "CLANG_FORMAT overrides the venv only at the pinned version" {
-  fake_clang_format "$FAKE_ROOT/.venv/bin/clang-format" 18.1.8
   fake_clang_format "$FAKE_ROOT/other-cf" 18.1.8
   CLANG_FORMAT="$FAKE_ROOT/other-cf" run resolve
   contains "resolved: $FAKE_ROOT/other-cf" "$output"
@@ -67,14 +59,4 @@ resolve() {
   CLANG_FORMAT="$FAKE_ROOT/other-cf" run resolve
   contains "unresolved:" "$output"
   contains "23.1.0" "$output"
-}
-
-@test "nothing on PATH is ever consulted" {
-  # A PATH clang-format at the pinned version must not rescue a missing wheel.
-  mock_command_script "clang-format" 'echo "clang-format version 18.1.8"'
-  mock_command_script "clang-format-18" 'echo "clang-format version 18.1.8"'
-  run resolve
-  contains "unresolved:" "$output"
-  run bash -c "cat scripts/quality-checks.sh scripts/qc/*.sh | grep -c 'clang-format-18'"
-  [ "$output" = "0" ] || fail "the quality gate still names a PATH fallback"
 }

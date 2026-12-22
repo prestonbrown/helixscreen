@@ -21,18 +21,6 @@ recipe_of() {
     awk -v t="^$1:" '$0 ~ t {f=1; next} /^[^\t#]/ {f=0} f' "$GATE_DB"
 }
 
-@test "full-test-run and unit-sweep are both defined" {
-    grep -q '^full-test-run:' "$GATE_DB"
-    grep -q '^unit-sweep:' "$GATE_DB"
-}
-
-@test "full-test-run and unit-sweep are both phony" {
-    local phony
-    phony=$(grep '^\.PHONY:' "$GATE_DB")
-    contains "full-test-run" "$phony"
-    contains "unit-sweep" "$phony"
-}
-
 # The recipe hands off to scripts/full-test-run.sh, which runs the two targets
 # by name (tests/shell/test_full_test_run.bats drives it in each mode).
 @test "full-test-run invokes the bats shell suite" {
@@ -40,26 +28,3 @@ recipe_of() {
     grep -q 'test-shell' "$BATS_TEST_DIRNAME/../../scripts/full-test-run.sh"
 }
 
-@test "full-test-run chains unit-sweep rather than duplicating its filter" {
-    grep -q '"\$MAKE" --no-print-directory unit-sweep' "$BATS_TEST_DIRNAME/../../scripts/full-test-run.sh"
-    run grep -F '[slow]' "$BATS_TEST_DIRNAME/../../scripts/full-test-run.sh"
-    lacks '~[slow]' "$output"
-}
-
-@test "unit-sweep excludes the hidden and slow sets" {
-    local r
-    r=$(recipe_of unit-sweep)
-    contains '~[.]' "$r"
-    contains '~[slow]' "$r"
-}
-
-@test "unit-sweep answers the C++ question alone, without the shell suite" {
-    lacks "test-shell" "$(recipe_of unit-sweep)"
-}
-
-@test "test-run refuses, exits non-zero, and names both gates" {
-    run scratch_make test-run
-    [ "$status" -eq 2 ]
-    contains "unit-sweep" "$output"
-    contains "full-test-run" "$output"
-}

@@ -139,8 +139,7 @@
 # pre-push skips the quality sweep when it pushes exactly that commit. A
 # result set for the commit that is not all PASS removes its stamp.
 #
-# Outside this gate: [.] (nightly), the goldens (nightly and
-# local-only), build.yml's telemetry-worker vitest
+# Outside this gate: [.] (nightly), build.yml's telemetry-worker vitest
 # (server/telemetry-worker: `npm install && npm test`), and every ESP32
 # firmware compile: CI's esp32-build job is the ESP32 check.
 set -uo pipefail

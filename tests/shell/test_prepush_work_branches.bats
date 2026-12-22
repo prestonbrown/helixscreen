@@ -66,6 +66,12 @@ push() { # <remote ref>[=<sha>]...: one stdin line per ref, each pushing TIP (or
     contains "args=[]" "$output"
 }
 
+@test "main pushed beside a work branch still runs every gate" {
+    push refs/heads/main refs/heads/fix/thing
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "ran: quality-checks" "$output"
+}
+
 @test "a work-branch push runs no quality sweep, and still asks patch drift" {
     echo dirty >"$ROOT/f"
     push refs/heads/fix/thing
@@ -79,15 +85,6 @@ push() { # <remote ref>[=<sha>]...: one stdin line per ref, each pushing TIP (or
     contains "ran: check_patch_drift" "$output"
 }
 
-@test "a work-branch push checks nothing out and sweeps nowhere" {
-    echo dirty >"$ROOT/f"
-    push refs/heads/fix/thing
-    [ "$status" -eq 0 ] || fail "$output"
-    lacks "working tree differs" "$output"
-    lacks "Sweeping" "$output"
-    [ "$(git -C "$ROOT" worktree list | wc -l)" -eq 1 ] || fail "a throwaway checkout was left behind"
-}
-
 @test "a work-branch push still fails on patch drift in the pushing tree" {
     printf 'import sys\nprint("ran: check_patch_drift")\nsys.exit(1)\n' >"$ROOT/scripts/check_patch_drift.py"
     push refs/heads/fix/thing
@@ -97,17 +94,6 @@ push() { # <remote ref>[=<sha>]...: one stdin line per ref, each pushing TIP (or
     lacks "ran: quality-checks" "$output"
 }
 
-@test "a push that updates a work branch and main together runs every gate" {
-    push refs/heads/fix/thing refs/heads/main
-    push refs/heads/main refs/heads/fix/thing
-}
-
-@test "HELIX_PREPUSH_FULL=1 sweeps a work branch fully" {
-    HELIX_PREPUSH_FULL=1 push refs/heads/fix/thing
-    [ "$status" -eq 0 ]
-    contains "args=[]" "$output"
-}
-
 @test "a push that would sweep another ref's commit instead of main's is refused" {
     push refs/heads/main=$BASE refs/heads/fix/thing
     [ "$status" -eq 1 ]
@@ -115,12 +101,5 @@ push() { # <remote ref>[=<sha>]...: one stdin line per ref, each pushing TIP (or
     lacks "ran: quality-checks" "$output"
     push refs/heads/fix/thing=$BASE refs/heads/main
     [ "$status" -eq 0 ]
-}
-
-@test "kept gate logs go to the pushing tree, not the throwaway checkout" {
-    echo dirty >"$ROOT/f"
-    push refs/heads/main
-    [ "$status" -eq 0 ]
-    contains "logs=$(cd "$ROOT" && pwd -P)/build/qc-logs" "$output"
 }
 

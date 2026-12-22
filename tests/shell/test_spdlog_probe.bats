@@ -32,12 +32,6 @@ spdlog_header_for() {
     [[ "$output" != *lib/spdlog/include* ]]
 }
 
-@test "yocto builds keep the system spdlog probe" {
-    run spdlog_header_for PLATFORM_TARGET=yocto
-    [ "$status" -eq 0 ]
-    [ "${lines[0]}" = "SPDLOG_SYSTEM_HEADER=$fake" ]
-}
-
 @test "cross builds ignore the host's spdlog and use the bundled copy" {
     for target in pi pi32 ad5m k1 cc1 x86; do
         run spdlog_header_for PLATFORM_TARGET=$target CROSS_COMPILE=

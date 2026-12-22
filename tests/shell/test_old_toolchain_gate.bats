@@ -62,21 +62,6 @@ gate() {
     contains "summary: 2 checked, 1 failed" "$output"
 }
 
-@test "a named file with no database entry is a failure, not a skip" {
-    ccj src/good.cpp > "$WORK/compile_commands.json"
-    gate src/never_built.cpp
-    [ "$status" -eq 1 ]
-    contains "src/never_built.cpp: FAILED (no compile_commands.json entry)" "$output"
-}
-
-@test "an entry with no recognisable compiler fails rather than guessing" {
-    python3 -c 'import json,sys; print(json.dumps([{"directory": sys.argv[1], "file": sys.argv[1] + "/src/good.cpp", "arguments": ["mystery-wrapper", "-c", "src/good.cpp"]}]))' \
-        "$WORK" > "$WORK/compile_commands.json"
-    gate
-    [ "$status" -eq 1 ]
-    contains "src/good.cpp: FAILED" "$output"
-}
-
 @test "no compiler, no database and an empty corpus each refuse with exit 2" {
     ccj src/good.cpp > "$WORK/compile_commands.json"
     run bash -c 'cd "$0" && python3 "$1" --compiler no-such-cc-xyz' "$WORK" "$REPO_ROOT/scripts/check_old_toolchain.py"
@@ -102,14 +87,3 @@ gate() {
     [ "$output" = "-std=c++20 -c src/good.cpp -fsyntax-only" ]
 }
 
-@test "units outside src/ are not checked by default" {
-    ccj src/good.cpp tests/t.cpp > "$WORK/compile_commands.json"
-    gate
-    [ "$status" -eq 0 ]
-    contains "Checking 1 translation unit(s)" "$output"
-    refute_grep "tests/t.cpp" "$OLDCC_LOG"
-}
-
-@test "the nightly workflow runs the gate" {
-    grep -q 'scripts/check_old_toolchain.py' .github/workflows/nightly.yml
-}

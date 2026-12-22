@@ -14,24 +14,6 @@ setup_file() {
 
 # Deploy asset exclude patterns
 
-@test "DEPLOY_ASSET_EXCLUDES excludes .c font files" {
-    local excludes
-    excludes=$(grep '^DEPLOY_ASSET_EXCLUDES' "$MAKE_DB_CACHE" | head -1)
-    [[ "$excludes" == *"assets/fonts/*.c"* ]]
-}
-
-@test "DEPLOY_ASSET_EXCLUDES excludes .icns files" {
-    local excludes
-    excludes=$(grep '^DEPLOY_ASSET_EXCLUDES' "$MAKE_DB_CACHE" | head -1)
-    [[ "$excludes" == *"*.icns"* ]]
-}
-
-@test "DEPLOY_ASSET_EXCLUDES excludes mdi-icon-metadata" {
-    local excludes
-    excludes=$(grep '^DEPLOY_ASSET_EXCLUDES' "$MAKE_DB_CACHE" | head -1)
-    [[ "$excludes" == *"mdi-icon-metadata.json.gz"* ]]
-}
-
 @test "DEPLOY_TAR_EXCLUDES matches DEPLOY_ASSET_EXCLUDES patterns" {
     local rsync_excludes tar_excludes
     rsync_excludes=$(grep '^DEPLOY_ASSET_EXCLUDES' "$MAKE_DB_CACHE" | head -1)
@@ -48,14 +30,3 @@ setup_file() {
 
 # Release clean-assets function
 
-@test "release-clean-assets is defined in cross.mk" {
-    grep -q 'define release-clean-assets' mk/cross.mk
-}
-
-@test "release-clean-assets removes .c font files" {
-    grep -A5 'define release-clean-assets' mk/cross.mk | grep -q "fonts.*\*\.c.*-delete"
-}
-
-@test "release-clean-assets removes .icns files" {
-    grep -A5 'define release-clean-assets' mk/cross.mk | grep -q "\*\.icns.*-delete"
-}

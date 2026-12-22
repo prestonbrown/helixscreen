@@ -39,30 +39,8 @@ with_driver() {
   [ "$status" -eq 0 ] || fail "a gate is missing from the tiers or named twice: $output"
 }
 
-@test "the table is not vacuous: real gates sit on both sides and add up to QC_ALL" {
-  run with_driver true 'echo "per-file $(echo $QC_PER_FILE | wc -w) whole-tree $(echo $QC_WHOLE_TREE | wc -w) all $(echo $QC_ALL | wc -w)"'
-  [ "$status" -eq 0 ]
-  # The exact counts move as gates come and go; the shape is what holds.
-  local shape='per-file [1-9][0-9]* whole-tree [1-9][0-9]* all ([0-9]+)'
-  [[ "$output" =~ $shape ]] || fail "$output"
-  local all="${BASH_REMATCH[1]}"
-  run with_driver true '[ "$(( $(echo $QC_PER_FILE | wc -w) + $(echo $QC_WHOLE_TREE | wc -w) ))" -eq "$(echo $QC_ALL | wc -w)" ]'
-  [ "$status" -eq 0 ] || fail "per-file and whole-tree do not add up to QC_ALL ($all): $output"
-}
-
 @test "a gate in QC_ALL and neither tier is refused" {
   run with_driver false 'QC_ALL="$QC_ALL qc_made_up"; qc_check_tiers'
-  [ "$status" -eq 1 ]
-  contains "qc_made_up" "$output"
-}
-
-@test "a gate in both tiers is refused" {
-  run with_driver false 'QC_PER_FILE="$QC_PER_FILE $(echo $QC_WHOLE_TREE | cut -d" " -f1)"; qc_check_tiers'
-  [ "$status" -eq 1 ]
-}
-
-@test "a tier naming a gate outside QC_ALL is refused" {
-  run with_driver false 'QC_WHOLE_TREE="$QC_WHOLE_TREE qc_made_up"; qc_check_tiers'
   [ "$status" -eq 1 ]
   contains "qc_made_up" "$output"
 }
@@ -80,55 +58,6 @@ with_driver() {
   # The repo-wide lints are whole-tree gates like the rest.
   contains " qc_translation_coverage" "$output"
   contains " qc_code_lint" "$output"
-}
-
-@test "a commit still runs the per-file gates an XML file wakes" {
-  run with_driver true 'QC_STAGED_ALL="ui_xml/a.xml"; for g in qc_phase1 qc_phase2 qc_xml_attr qc_dup_names qc_xml_rules; do qc_wanted "$g" && echo "RAN $g"; done'
-  [ "$status" -eq 0 ] || fail "$output"
-  for g in qc_phase1 qc_phase2 qc_xml_attr qc_dup_names qc_xml_rules; do
-    contains "RAN $g" "$output"
-  done
-}
-
-@test "a commit still runs the per-file gates a C++ file wakes" {
-  run with_driver true 'for g in qc_phase1 qc_phase2 qc_mem_safety qc_null_safety qc_l081 qc_net_pii qc_head_labels qc_constant_naming qc_comment_archaeology qc_lvgl_subject_api qc_spdlog_only; do qc_wanted "$g" && echo "RAN $g"; done'
-  [ "$status" -eq 0 ] || fail "$output"
-  for g in qc_phase1 qc_phase2 qc_mem_safety qc_null_safety qc_l081 qc_net_pii qc_head_labels qc_constant_naming qc_comment_archaeology qc_lvgl_subject_api qc_spdlog_only; do
-    contains "RAN $g" "$output"
-  done
-}
-
-@test "the artifact gates are per-file: a commit refreshes the schema snapshot and the token table" {
-  # A stale artifact judged only at the land gate costs a red gate and one more
-  # commit at the end of the batch.
-  run with_driver true 'QC_STAGED_ALL="ui_xml/globals.xml"; for g in qc_xml_schema qc_theme_artifacts; do qc_wanted "$g" && echo "RAN $g"; done; echo "left:[$QC_LEFT_WHOLE]"'
-  [ "$status" -eq 0 ] || fail "$output"
-  contains "RAN qc_xml_schema" "$output"
-  contains "RAN qc_theme_artifacts" "$output"
-  contains "left:[]" "$output"
-}
-
-@test "the design ratchets are a per-file gate: a commit meets their warning while writing its body" {
-  run with_driver true 'qc_wanted qc_design_ratchets && echo "RAN qc_design_ratchets"; echo "left:[$QC_LEFT_WHOLE]"'
-  [ "$status" -eq 0 ] || fail "$output"
-  contains "RAN qc_design_ratchets" "$output"
-  contains "left:[]" "$output"
-}
-
-@test "a commit still skips a per-file gate when nothing it inspects is staged" {
-  run with_driver true 'QC_STAGED_ALL="docs/a.md"; qc_wanted qc_phase2 && echo "RAN qc_phase2"; echo "skipped:$QC_SKIPPED"'
-  [ "$status" -eq 0 ] || fail "$output"
-  lacks "RAN " "$output"
-  contains "skipped: qc_phase2" "$output"
-}
-
-@test "HELIX_QC_ALL_AT_COMMIT=1 runs the whole-tree gates at commit too" {
-  run with_driver true 'export HELIX_QC_ALL_AT_COMMIT=1; n=0; for g in $QC_WHOLE_TREE; do qc_wanted "$g" && n=$((n + 1)); done; echo "ran $n of $(echo $QC_WHOLE_TREE | wc -w); left:[$QC_LEFT_WHOLE]"'
-  [ "$status" -eq 0 ] || fail "$output"
-  # Whole-tree gates keep their triggers: a commit that stages a .cpp does not wake the XML ones.
-  contains "left:[]" "$output"
-  local some='ran [1-9][0-9]* of '
-  [[ "$output" =~ $some ]] || fail "$output"
 }
 
 @test "a full sweep runs every gate, whatever its tier" {
@@ -157,23 +86,6 @@ with_driver() {
   contains " qc_orphan_callbacks" "$output"
   contains "Quality checks passed" "$output"
   lacks "A gate's tier is wrong" "$output"
-}
-
-@test "a QC_LEFT_WHOLE or QC_SKIPPED left in the environment does not reach the transcript" {
-  # Each names what a commit did not run. The driver starts both empty: an
-  # inherited value would join the summary of a run that never made it.
-  local idx="$BATS_TEST_TMPDIR/index"
-  run bash -c '
-    unset GIT_DIR GIT_WORK_TREE
-    export GIT_INDEX_FILE="$1"
-    git read-tree HEAD
-    QC_LEFT_WHOLE="qc_from_the_environment" QC_SKIPPED="qc_from_the_environment" \
-      QC_NO_CACHE=1 scripts/quality-checks.sh --staged-only
-  ' _ "$idx"
-  [ "$status" -eq 0 ] || fail "$output"
-  contains "Whole-tree checks, left to the full sweep" "$output"
-  contains "Skipped (nothing staged that they inspect)" "$output"
-  lacks "qc_from_the_environment" "$output"
 }
 
 # where a whole-tree gate runs

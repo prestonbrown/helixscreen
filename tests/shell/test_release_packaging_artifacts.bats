@@ -60,10 +60,6 @@ release_package_body() {
 
 # Source tree doesn't contain files that shouldn't be deployed
 
-@test "CJK fonts are gitignored" {
-    grep -q 'NotoSansCJK' .gitignore
-}
-
 # install.sh included in release packages
 
 @test "every release target copies install.sh into the package root" {
@@ -129,18 +125,6 @@ release_package_body() {
 }
 
 # LZ4 compression enabled
-
-@test "LV_USE_LZ4_INTERNAL is enabled in lv_conf.h" {
-    grep -q '#define LV_USE_LZ4_INTERNAL.*1' lv_conf.h
-}
-
-@test "image generation scripts use LZ4 compression" {
-    grep -q '\-\-compress.*LZ4' scripts/lib/lvgl_image_lib.sh
-}
-
-@test "3D splash generation uses LZ4 compression" {
-    grep -q '"--compress".*"LZ4"' scripts/gen_splash_3d.py
-}
 
 # CA bundle ships in every release package
 

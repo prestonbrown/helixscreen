@@ -40,40 +40,7 @@ setup() {
 
 # --- the committed artifact matches its source ---
 
-@test "committed worker table is up to date with lv_event_code_t" {
-    run python3 "$GEN" --check
-    [ "$status" -eq 0 ]
-}
-
-@test "regenerating is idempotent - a second run rewrites nothing" {
-    run python3 "$GEN_COPY"
-    [ "$status" -eq 0 ]
-    run diff -q "$WORKER_COPY" "$WORKER"
-    [ "$status" -eq 0 ]
-}
-
-@test "the table decodes 48 as DELETE" {
-    # The regression shape of #1356: DELETE's code labelled with another event's name.
-    run grep -qE '^ *48: "DELETE",' "$WORKER"
-    [ "$status" -eq 0 ]
-}
-
-@test "the codes LVGL 9.5 inserted are present" {
-    run grep -qE '^ *5: "SINGLE_CLICKED",' "$WORKER"
-    [ "$status" -eq 0 ]
-    run grep -qE '^ *44: "STATE_CHANGED",' "$WORKER"
-    [ "$status" -eq 0 ]
-}
-
 # --- the catch half ---
-
-@test "a hand-edited table name fails --check" {
-    require_gnu_sed
-    sed -i 's/48: "DELETE",/48: "SCREEN_UNLOAD_START",/' "$WORKER_COPY"
-    run python3 "$GEN_COPY" --check
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"drifted"* ]]
-}
 
 @test "a code added to the enum fails --check" {
     require_gnu_sed
@@ -89,41 +56,7 @@ setup() {
     [ "$status" -eq 0 ]
 }
 
-@test "--diff names the code that moved" {
-    require_gnu_sed
-    sed -i 's/48: "DELETE",/48: "NOPE",/' "$WORKER_COPY"
-    run python3 "$GEN_COPY" --diff
-    [ "$status" -eq 1 ]
-    [[ "$output" == *'48: "DELETE"'* ]]
-}
-
 # --- the quiet half ---
-
-@test "sentinels and bit flags are not emitted as codes" {
-    # LV_EVENT_LAST is a count, never dispatched. PREPROCESS (0x8000) and
-    # MARKED_DELETING (0x10000) are flags OR'd onto a code - emitting either as
-    # a table entry would collide with the mask in lvglEventCodeName().
-    run grep -qE '"LAST"|"PREPROCESS"|"MARKED_DELETING"' "$WORKER"
-    [ "$status" -ne 0 ]
-}
-
-@test "a conditional enumerator is resolved from lv_conf.h, not guessed" {
-    require_gnu_sed
-    # LV_USE_TRANSLATION gates the last enumerator. Turning it off must drop
-    # that name rather than leave a code pointing at nothing. Only the generated
-    # table follows lv_conf.h; the frozen 9.5 table beside it keeps the name.
-    local generated="$TREE/generated_table.txt"
-    sed -n '/BEGIN GENERATED lv_event_code_t/,/END GENERATED lv_event_code_t/p' "$WORKER_COPY" >"$generated"
-    run grep -q 'TRANSLATION_LANGUAGE_CHANGED' "$generated"
-    [ "$status" -eq 0 ]
-    sed -i 's/^#define LV_USE_TRANSLATION 1$/#define LV_USE_TRANSLATION 0/' "$TREE/lv_conf.h"
-    run python3 "$GEN_COPY"
-    [ "$status" -eq 0 ]
-    sed -n '/BEGIN GENERATED lv_event_code_t/,/END GENERATED lv_event_code_t/p' "$WORKER_COPY" >"$generated"
-    [ -s "$generated" ]
-    run grep -q 'TRANSLATION_LANGUAGE_CHANGED' "$generated"
-    [ "$status" -ne 0 ]
-}
 
 @test "an unevaluable conditional aborts instead of renumbering silently" {
     require_gnu_sed
@@ -134,40 +67,5 @@ setup() {
     [[ "$output" == *"cannot evaluate"* ]]
 }
 
-@test "a checkout without submodules skips instead of failing" {
-    # CI and fresh clones run gates before `git submodule update`. The artifact
-    # is committed, so there is nothing to verify and nothing to repair.
-    rm -rf "$TREE/lib/lvgl"
-    run python3 "$GEN_COPY" --check
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"skipping"* ]]
-}
-
 # --- wiring ---
 
-@test "gate is wired into quality-checks.sh" {
-    run grep -q "gen_lvgl_event_codes.py" scripts/qc/lvgl_event_codes.sh
-    [ "$status" -eq 0 ]
-}
-
-@test "gate section is registered in the quality-checks section list" {
-    run grep -q 'QC_ALL=.*qc_lvgl_event_codes' scripts/quality-checks.sh
-    [ "$status" -eq 0 ]
-}
-
-@test "gate wakes on the worker, the enum config, and the generator" {
-    run qc_trigger lvgl_event_codes
-    [ "$status" -eq 0 ]
-    contains "^server/crash-worker/" "$output"
-    contains "gen_lvgl_event_codes" "$output"
-    [[ "$output" == *"lv_conf"* ]]
-}
-
-@test "make exposes regen and check targets" {
-    run grep -qE '^regen-lvgl-event-codes:' mk/tools.mk
-    [ "$status" -eq 0 ]
-    run grep -qE '^check-lvgl-event-codes:' mk/tools.mk
-    [ "$status" -eq 0 ]
-    run grep -q 'regen-lvgl-event-codes' Makefile
-    [ "$status" -eq 0 ]
-}

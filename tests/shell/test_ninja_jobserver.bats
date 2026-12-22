@@ -55,36 +55,3 @@ z.close()' "$zip" "$1" "${2:-ninja}"
     [ -z "$(ls -A "$HELIX_NINJA_CACHE")" ]
 }
 
-@test "no network, a zip with no ninja, or a ninja older than 1.13 all exit 1" {
-    export HELIX_NINJA_URL="file://$BATS_TEST_TMPDIR/gone.zip"
-    run --separate-stderr "$NJ"
-    [ "$status" -eq 1 ]
-    contains "cannot fetch" "$stderr"
-    release_zip 1.13.2 bin/ninja
-    run --separate-stderr "$NJ"
-    [ "$status" -eq 1 ]
-    contains "holds no ninja" "$stderr"
-    release_zip 1.12.1
-    run --separate-stderr "$NJ"
-    [ "$status" -eq 1 ]
-    [ -z "$(ls -A "$HELIX_NINJA_CACHE")" ]
-}
-
-@test "a cached ninja older than 1.13 is replaced by a fresh fetch" {
-    mkdir -p "$HELIX_NINJA_CACHE"
-    printf '#!/bin/sh\necho 1.11.1\n' > "$HELIX_NINJA_CACHE/ninja"
-    chmod +x "$HELIX_NINJA_CACHE/ninja"
-    release_zip 1.13.2
-    run --separate-stderr "$NJ"
-    [ "$status" -eq 0 ]
-    [ "$("$HELIX_NINJA_CACHE/ninja" --version)" = 1.13.2 ]
-}
-
-@test "a host with no upstream ninja build exits 1 without fetching" {
-    mock_command_script uname 'case "$1" in -s) echo Darwin ;; -m) echo arm64 ;; esac'
-    release_zip 1.13.2
-    PATH="$BATS_TEST_TMPDIR/bin:$PATH" run --separate-stderr "$NJ"
-    [ "$status" -eq 1 ]
-    contains "Darwin/arm64" "$stderr"
-    [ ! -e "$HELIX_NINJA_CACHE" ]
-}

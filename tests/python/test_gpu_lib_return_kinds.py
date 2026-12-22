@@ -9,6 +9,8 @@ caller reads 0 as success, or an integer where it reads a floating-point registe
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
@@ -40,35 +42,17 @@ EGLAPI EGLint EGLAPIENTRY eglGetError (void);
 """
 
 
-def test_signed_libdrm_and_libinput_integers_fail_negative(tmp_path):
-    decls = _decls(tmp_path)
-    assert kind_of("drmIoctl", return_prefix(decls, "drmIoctl")) == "i"
-    assert kind_of("libinput_dispatch", return_prefix(decls, "libinput_dispatch")) == "i"
-
-
-def test_every_get_fd_fails_negative(tmp_path):
-    decls = _decls(tmp_path)
-    assert kind_of("gbm_bo_get_fd", return_prefix(decls, "gbm_bo_get_fd")) == "i"
-
-
-def test_doubles_fail_with_zero_double(tmp_path):
-    decls = _decls(tmp_path)
-    name = "libinput_event_pointer_get_dx"
-    assert kind_of(name, return_prefix(decls, name)) == "d"
-
-
-def test_pointers_unsigned_enums_void_and_egl_fail_with_zero(tmp_path):
-    decls = _decls(tmp_path)
-    for name in ["drmModeGetResources", "gbm_create_device", "drmGetVersionNumber",
-                 "drmModeFreeResources", "gbm_bo_get_stride", "libinput_event_get_type",
-                 "eglInitialize", "eglGetError"]:
-        assert kind_of(name, return_prefix(decls, name)) == "z", name
-
-
-def test_an_undeclared_function_fails_with_zero(tmp_path):
-    decls = _decls(tmp_path)
-    assert return_prefix(decls, "drmNotInTheHeader") is None
-    assert kind_of("drmNotInTheHeader", None) == "z"
+@pytest.mark.parametrize("name, kind", [
+    ("drmIoctl", "i"), ("libinput_dispatch", "i"), ("gbm_bo_get_fd", "i"),
+    ("libinput_event_pointer_get_dx", "d"),
+    ("drmModeGetResources", "z"), ("gbm_create_device", "z"), ("drmGetVersionNumber", "z"),
+    ("drmModeFreeResources", "z"), ("gbm_bo_get_stride", "z"), ("libinput_event_get_type", "z"),
+    ("eglInitialize", "z"), ("eglGetError", "z"), ("drmNotInTheHeader", "z"),
+])
+def test_the_failure_kind_follows_the_declared_type(tmp_path, name, kind):
+    header = tmp_path / "h.h"
+    header.write_text(HEADER)
+    assert kind_of(name, return_prefix(declarations([header]), name)) == kind
 
 
 def test_writes_a_table_sorted_by_name(tmp_path, monkeypatch):
@@ -84,9 +68,3 @@ def test_writes_a_table_sorted_by_name(tmp_path, monkeypatch):
     rows = [line.strip() for line in out.read_text().splitlines() if line.strip().startswith('{"')]
     assert rows == ['{"drmIoctl", \'i\'},', '{"drmModeGetResources", \'z\'},',
                     '{"libinput_dispatch", \'i\'},']
-
-
-def _decls(tmp_path):
-    header = tmp_path / "h.h"
-    header.write_text(HEADER)
-    return declarations([header])

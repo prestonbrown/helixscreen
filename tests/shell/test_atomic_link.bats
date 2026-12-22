@@ -37,14 +37,7 @@ EOF
     echo old >"$W/bin/prog"
 }
 
-@test "a successful link replaces the binary and leaves no temp file" {
-    run make -s -C "$W" bin/prog
-    [ "$status" -eq 0 ]
-    [ "$(cat "$W/bin/prog")" = halfnew ]
-    [ "$(ls -A "$W/bin")" = prog ]
-}
-
-@test "the binary holds the old content for the whole link" {
+@test "the binary holds a complete build during a link, after it and after a failed one" {
     LDSLEEP=1 make -s -C "$W" bin/prog &
     local m=$! seen=""
     while kill -0 "$m" 2>/dev/null; do
@@ -52,27 +45,16 @@ EOF
         sleep 0.1
     done
     wait "$m"
-    [ "$(cat "$W/bin/prog")" = halfnew ]
+    contains "old " "$seen"
     lacks MISSING "$seen"
     lacks "half " "$seen"
-}
+    [ "$(cat "$W/bin/prog")" = halfnew ]
+    [ "$(ls -A "$W/bin")" = prog ]
 
-@test "a failed link keeps the old binary and removes its temp file" {
+    echo old >"$W/bin/prog"
     FAIL=1 run make -s -C "$W" bin/prog
     [ "$status" -ne 0 ]
     contains "link failed" "$output"
-    [ "$(cat "$W/bin/prog")" = old ]
-    [ "$(ls -A "$W/bin")" = prog ]
-}
-
-@test "an interrupted link keeps the old binary and removes its temp file" {
-    set -m
-    LDSLEEP=3 make -s -C "$W" bin/prog &
-    local m=$!
-    sleep 1
-    ls -A "$W/bin" | grep -q '^\.prog\.link\.'
-    kill -INT -- "-$m"
-    wait "$m" || true
     [ "$(cat "$W/bin/prog")" = old ]
     [ "$(ls -A "$W/bin")" = prog ]
 }

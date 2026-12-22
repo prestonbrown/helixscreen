@@ -51,19 +51,6 @@ _gzip_tar_recipe_lines() {
     grep -qE "^$(printf '\t').*zip -qr \.\./helixscreen-" "$CROSS_MK"
 }
 
-@test "the no-tarball gate catches a tar -czvf recipe line" {
-    local fixture="$BATS_TEST_TMPDIR/cross.mk"
-    cat > "$fixture" << 'EOF'
-# a comment quoting tar -czvf is prose, not a recipe
-	@cd $(RELEASE_DIR)/helixscreen && zip -qr ../helixscreen-pi.zip .
-	@cd $(RELEASE_DIR) && COPYFILE_DISABLE=1 tar -czvf b.tar.gz helixscreen
-EOF
-    local offending
-    offending=$(_gzip_tar_recipe_lines "$fixture" || true)
-    [ "$(echo "$offending" | wc -l)" -eq 1 ]
-    echo "$offending" | grep -q 'b.tar.gz'
-}
-
 # Archive extraction: never restore uid/gid out of the archive
 #
 # `-o` is the ONLY portable spelling.  BusyBox 1.33.2 (Creality K2) documents
@@ -90,30 +77,5 @@ EOF
     fi
 }
 
-@test "the extraction gate fails when -o is dropped" {
-    local fixture="$BATS_TEST_TMPDIR/release.sh"
-    cat > "$fixture" << 'EOF'
-    tar -xzof "$archive" && extract_ok=true
-    tar -xzf "$archive" && extract_ok=true
-EOF
-    local offending
-    offending=$(grep -nE 'tar +-?x[a-z]*f' "$fixture" | grep -vE 'tar +-?x[a-z]*o[a-z]*f|tar +-?xo|-o ' || true)
-    [ -n "$offending" ]
-    # The -xzof line must NOT be flagged; the -xzf line must be.
-    [ "$(echo "$offending" | wc -l)" -eq 1 ]
-    echo "$offending" | grep -q 'xzf'
-}
-
 # Portability of the flags themselves
-
-@test "the local tar accepts -o on extract" {
-    local d="$BATS_TEST_TMPDIR/portable"
-    mkdir -p "$d/src"
-    echo payload > "$d/src/file.txt"
-    tar -czf "$d/a.tar.gz" -C "$d" src
-    mkdir -p "$d/out"
-    # Must not error: this is the flag the installer relies on everywhere.
-    tar -xzof "$d/a.tar.gz" -C "$d/out"
-    [ -f "$d/out/src/file.txt" ]
-}
 

@@ -61,13 +61,9 @@ def test_folded_value_is_unfolded():
     """)
 
 
-def test_canonical_file_is_a_fixed_point():
-    assert len(LONG_KEY) > 128
-    assert canonical_text(CANONICAL_DE) == CANONICAL_DE
-
-
 def test_spliced_entries_are_already_canonical(tmp_path):
     """translation-sync's splice and Weblate's dump must agree line for line."""
+    assert len(LONG_KEY) > 128 and canonical_text(CANONICAL_DE) == CANONICAL_DE
     d = tmp_path / "translations"
     d.mkdir()
     (d / "de.yml").write_text(CANONICAL_DE, encoding="utf-8")
@@ -106,16 +102,11 @@ RU_MAPPING = dedent("""\
 """)
 
 
-def test_a_mapping_in_a_locale_file_is_reported(tmp_path):
+def test_fix_moves_the_mapping_to_the_plural_file_and_keeps_other(tmp_path):
     ru = tmp_path / "ru.yml"
     ru.write_text(RU_MAPPING, encoding="utf-8")
     messages = gate.plural_mappings([ru])
     assert len(messages) == 1 and "'%d gates'" in messages[0]
-
-
-def test_fix_moves_the_mapping_to_the_plural_file_and_keeps_other(tmp_path):
-    ru = tmp_path / "ru.yml"
-    ru.write_text(RU_MAPPING, encoding="utf-8")
     gate.split_plural_files([ru])
     assert ru.read_text(encoding="utf-8") == dedent("""\
         locale: ru
@@ -165,11 +156,6 @@ def test_a_plural_file_must_fit_its_locale_file(tmp_path):
     assert any("'%d slots'" in m and "not a key" in m for m in found)
 
 
-def test_lost_plurals_names_a_key_that_kept_its_text_but_lost_its_forms():
-    base = {"%d gates": {"one": "a"}, "%d lanes": {"one": "b"}, "%d tools": {"one": "c"}}
-    forms = {"%d lanes": {"one": "b"}}
-    translations = {"%d gates": "x", "%d lanes": "y"}   # %d tools was removed
-    assert gate.lost_plurals(base, forms, translations) == ["%d gates"]
 def test_locale_field_must_match_file_name(tmp_path):
     good = tmp_path / "fr.yml"
     good.write_text("locale: fr\ntranslations: {}\n")

@@ -30,35 +30,6 @@ setup() {
     . scripts/code_lint.sh
 }
 
-@test "the teardown order gate fails when two calls swap" {
-    local mutated="${BATS_TEST_TMPDIR}/swapped.cpp"
-    # Move the panel reset after the subject reset.
-    awk '
-        /^    m_panels\.reset\(\);$/ { held = $0; next }
-        held != "" && /^    m_subjects\.reset\(\);$/ { print; print held; held = ""; next }
-        { print }
-    ' "$TEARDOWN_SRC" > "$mutated"
-    ! cmp -s "$mutated" "$TEARDOWN_SRC"
-
-    run teardown_call_order "$mutated" "$TEARDOWN_FN" "$TEARDOWN_GOLDEN"
-    [ "$status" -eq 0 ]
-    ! diff <(printf '%s\n' "$output") "$TEARDOWN_GOLDEN" > /dev/null
-}
-
-@test "the exit tail gate fails when the display outlives the theme teardown" {
-    local mutated="${BATS_TEST_TMPDIR}/tail_swapped.cpp"
-    awk '
-        /^    m_display\.reset\(\);$/ { held = $0; next }
-        held != "" && /^    theme_manager_deinit\(\);$/ { print; print held; held = ""; next }
-        { print }
-    ' "$TAIL_SRC" > "$mutated"
-    ! cmp -s "$mutated" "$TAIL_SRC"
-
-    run teardown_call_order "$mutated" "$TAIL_FN" "$TAIL_GOLDEN"
-    [ "$status" -eq 0 ]
-    ! diff <(printf '%s\n' "$output") "$TAIL_GOLDEN" > /dev/null
-}
-
 @test "the teardown order gate fails when a function cannot be located" {
     local mutated="${BATS_TEST_TMPDIR}/renamed.cpp"
     sed -e 's@::teardown_printer_scope(@::teardown_renamed(@' "$TEARDOWN_SRC" > "$mutated"

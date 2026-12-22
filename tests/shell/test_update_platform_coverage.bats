@@ -40,6 +40,12 @@ _release_matrix_platforms() {
     release_matrix_platforms "$RELEASE_YML"
 }
 
+# The quoted return values of current_key()'s body.
+_current_keys() {
+    awk '/std::string current_key\(\)/,/^}/' "$PLATFORM_TABLE_CPP" |
+        grep -oE 'return "[a-z0-9_-]+"' | grep -oE '"[a-z0-9_-]+"' | tr -d '"' | sort -u
+}
+
 @test "every HELIX_PLATFORM_* in cross.mk has a branch in current_key()" {
     # Extract the -DHELIX_PLATFORM_X tokens from mk/cross.mk. The set is
     # authoritative: every platform we build for is tagged with one of these.
@@ -69,70 +75,29 @@ _release_matrix_platforms() {
     fi
 }
 
-@test "every release.yml platform has a known_platforms entry in the unit test" {
-    local platforms
-    platforms=$(_release_matrix_platforms)
-
-    [ -n "$platforms" ]
-
-    # Pull known_platforms vector from test_update_checker.cpp.
-    # The literal is split across lines; slurp a window and keep only quoted
-    # tokens.
-    local known
+@test "release platforms and current_key() keys are in known_platforms, and each key has a table row" {
+    local matrix returns known p missing=""
+    matrix=$(_release_matrix_platforms)
+    returns=$(_current_keys)
+    # The vector's literal is split across lines; keep only its quoted tokens.
     known=$(awk '/std::vector<std::string> known_platforms = \{/,/\};/' \
             "$TEST_UPDATE_CHECKER_CPP" | grep -oE '"[a-z0-9_-]+"' | tr -d '"')
-
-    [ -n "$known" ]
-
-    local missing=""
-    for p in $platforms; do
-        if ! echo "$known" | grep -qx "$p"; then
-            missing="$missing $p"
-        fi
-    done
-
-    if [ -n "$missing" ]; then
-        echo "Release matrix ships these platforms but known_platforms in"
-        echo "tests/unit/test_update_checker.cpp is missing:"
-        echo "   $missing"
-        echo ""
-        echo "Add them to known_platforms so current_key() tests catch"
-        echo "the missing #elif branch that would ship the wrong tarball."
-        false
-    fi
-}
-
-@test "every string returned by current_key() is in known_platforms" {
-    # Extract the quoted return values from current_key()'s body.
-    local returns
-    returns=$(awk '/std::string current_key\(\)/,/^}/' \
-              "$PLATFORM_TABLE_CPP" | grep -oE 'return "[a-z0-9_-]+"' \
-              | grep -oE '"[a-z0-9_-]+"' | tr -d '"' | sort -u)
-
+    [ -n "$matrix" ]
     [ -n "$returns" ]
-
-    local known
-    known=$(awk '/std::vector<std::string> known_platforms = \{/,/\};/' \
-            "$TEST_UPDATE_CHECKER_CPP" | grep -oE '"[a-z0-9_-]+"' | tr -d '"')
-
     [ -n "$known" ]
 
-    local bad=""
-    for r in $returns; do
-        if ! echo "$known" | grep -qx "$r"; then
-            bad="$bad $r"
-        fi
+    for p in $matrix; do
+        grep -qx "$p" <<<"$known" || missing="$missing release.yml:$p"
     done
-
-    if [ -n "$bad" ]; then
-        echo "current_key() returns strings that are not in the test's"
-        echo "known_platforms allowlist:"
-        echo "   $bad"
-        echo ""
-        echo "Either fix the typo in the return string or add the key to"
-        echo "known_platforms in tests/unit/test_update_checker.cpp."
+    for p in $returns; do
+        grep -qx "$p" <<<"$known" || missing="$missing current_key:$p"
+        grep -qE "^    \{\"$p\"," "$PLATFORM_TABLE_CPP" || missing="$missing no-kPlatforms-row:$p"
+    done
+    [ -z "$missing" ] || {
+        echo "platform keys missing:$missing"
+        echo "known_platforms is in tests/unit/test_update_checker.cpp."
         false
-    fi
+    }
 }
 
 @test "crash worker KNOWN_PLATFORMS covers current_key() plus declared retired keys" {
@@ -142,10 +107,7 @@ _release_matrix_platforms() {
     # sending their compile-time key forever, so each one stays listed here
     # (declared below) with a one-line reason beside its entry in the worker.
     local returns
-    returns=$(awk '/std::string current_key\(\)/,/^}/' \
-              "$PLATFORM_TABLE_CPP" | grep -oE 'return "[a-z0-9_-]+"' \
-              | grep -oE '"[a-z0-9_-]+"' | tr -d '"' | sort -u)
-
+    returns=$(_current_keys)
     [ -n "$returns" ]
 
     local worker
@@ -286,17 +248,4 @@ _release_matrix_platforms() {
             false
         fi
     done
-}
-
-@test "every key current_key() returns has a row in the platform table" {
-    local returns
-    returns=$(awk '/std::string current_key\(\)/,/^}/' "$PLATFORM_TABLE_CPP" \
-              | grep -oE 'return "[a-z0-9_-]+"' | grep -oE '"[a-z0-9_-]+"' | tr -d '"' | sort -u)
-    [ -n "$returns" ]
-
-    local missing=""
-    for r in $returns; do
-        grep -qE "^    \{\"$r\"," "$PLATFORM_TABLE_CPP" || missing="$missing $r"
-    done
-    [ -z "$missing" ] || { echo "no kPlatforms row for:$missing"; false; }
 }

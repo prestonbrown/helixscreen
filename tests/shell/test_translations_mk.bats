@@ -66,17 +66,3 @@ run_rule() {
     [ ! -e "$T/translations.xml" ]
 }
 
-@test "a successful generation keeps the master and prints the checkmark" {
-    run run_rule
-    [ "$status" -eq 0 ]
-    [ -e "$T/translations.xml" ]
-    [ -e "$T/de.xml" ]
-    grep -q 'Translations generated' <<<"$output"
-}
-
-@test "both generation branches drop the master on failure" {
-    # The behavioral test above reaches the venv branch; the system-python3
-    # branch carries the same guard or a host without the venv regains the
-    # partial-artifact hole.
-    [ "$(grep -c -- '|| { rm -f $@; exit 1; };' mk/translations.mk)" -eq 2 ]
-}

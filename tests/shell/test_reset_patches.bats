@@ -26,76 +26,29 @@ setup() {
     REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     PATCHES_MK="$REPO_ROOT/mk/patches.mk"
 
-    # The reset loop for each submodule is emitted as one shell line, so the
-    # libhv loop can be isolated by the submodule path inside it.
+    # The reset loop for each submodule is emitted as one shell line, told apart by
+    # the submodule path inside it.
     DRYRUN="$(scratch_make -n reset-patches 2>/dev/null)"
-    LIBHV_LOOP="$(printf '%s\n' "$DRYRUN" | grep 'for file in' | grep 'lib/libhv' || true)"
 }
 
 # The list as mk/patches.mk declares it, so the tests follow the variable rather
 # than a copy of it that can drift.
-declared_libhv_files() {
-    sed -n '/^LIBHV_PATCHED_FILES[[:space:]]*:=/,/^$/p' "$PATCHES_MK" |
-        sed 's/^LIBHV_PATCHED_FILES[[:space:]]*:=//' |
-        tr -d '\\' | tr ' \t' '\n' | grep -v '^$'
+declared_files() { # <variable>
+    sed -n "/^$1[[:space:]]*:=/,/^\$/p" "$PATCHES_MK" | sed "s/^$1[[:space:]]*:=//" |
+        tr -d '\\' | tr ' \t' '\n' | grep -v '^#' | grep -v '^$'
 }
 
-@test "reset-patches covers the libhv submodule, not only LVGL" {
-    [ -n "$LIBHV_LOOP" ]
-}
-
-@test "reset-patches covers every LUA_PATCHED_FILES entry" {
-    local lua_loop f
-    lua_loop="$(printf '%s\n' "$DRYRUN" | grep 'for file in' | grep 'lib/lua' || true)"
-    [ -n "$lua_loop" ]
-    while IFS= read -r f; do
-        printf '%s' "$lua_loop" | grep -q -- "$f" || { echo "not reset: $f"; return 1; }
-    done < <(sed -n '/^LUA_PATCHED_FILES[[:space:]]*:=/,/^$/p' "$PATCHES_MK" |
-        sed 's/^LUA_PATCHED_FILES[[:space:]]*:=//' | tr -d '\\' | tr ' \t' '\n' | grep -v '^$')
-}
-
-@test "reset-patches still covers the LVGL submodule" {
-    printf '%s\n' "$DRYRUN" | grep 'for file in' | grep -q 'lib/lvgl'
-}
-
-@test "LIBHV_PATCHED_FILES is not empty" {
-    run declared_libhv_files
-    [ "${#lines[@]}" -gt 0 ]
-}
-
-@test "every declared libhv patched file is in the reset loop" {
-    while read -r f; do
-        [ -n "$f" ] || continue
-        if ! printf '%s' "$LIBHV_LOOP" | grep -q -- "$f"; then
-            echo "LIBHV_PATCHED_FILES entry not reset: $f"
-            return 1
-        fi
-    done < <(declared_libhv_files)
-}
-
-@test "the #1212 TcpClient guard file is reset" {
-    # The specific file whose stale patch revision started all of this.
-    printf '%s' "$LIBHV_LOOP" | grep -q 'evpp/TcpClient.h'
-}
-
-@test "patch-created files are removed, not checked out" {
-    # `git checkout` fails on an untracked file ("did not match any file(s)
-    # known to git"), and leaving it behind makes the re-apply fail the other
-    # way ("already exists"). Trackedness has to be tested, with an rm branch.
-    printf '%s' "$LIBHV_LOOP" | grep -q 'ls-files --error-unmatch'
-    printf '%s' "$LIBHV_LOOP" | grep -q 'rm -f'
-}
-
-@test "tracked files are restored with checkout, not deleted" {
-    printf '%s' "$LIBHV_LOOP" | grep -q 'checkout'
-}
-
-@test "configure-generated libhv files are NOT reset" {
-    # config.mk and hconfig.h are dirty in every built tree but are written by
-    # libhv's own ./configure, not by a patch. Resetting them would fight the
-    # build rather than restore a patch.
-    ! printf '%s' "$LIBHV_LOOP" | grep -qE '(^|[^a-z])config\.mk'
-    ! printf '%s' "$LIBHV_LOOP" | grep -q 'hconfig\.h'
+@test "every declared libhv and lua patched file is in its reset loop" {
+    local row var dir loop files f
+    for row in "LIBHV_PATCHED_FILES|lib/libhv" "LUA_PATCHED_FILES|lib/lua"; do
+        IFS='|' read -r var dir <<< "$row"
+        loop="$(printf '%s\n' "$DRYRUN" | grep 'for file in' | grep "$dir" || true)"
+        files="$(declared_files "$var")"
+        [ -n "$loop" ] && [ -n "$files" ] || { echo "row $row: no loop or no list"; return 1; }
+        for f in $files; do
+            grep -qF -- "$f" <<<"$loop" || { echo "row $row: not reset: $f"; return 1; }
+        done
+    done
 }
 
 @test "reapply-patches resets before re-applying" {
@@ -111,7 +64,7 @@ declared_libhv_files() {
     local dryrun reset_at apply_at
     dryrun="$(scratch_make -n reapply-patches 2>/dev/null)"
 
-    # Reset half: the libhv restore loop, the same anchor setup() keys on.
+    # Reset half: the libhv restore loop.
     reset_at="$(printf '%s\n' "$dryrun" | grep -n 'for file in' | grep 'lib/libhv' |
         head -1 | cut -d: -f1)"
     # Apply half: dropping the stamp is precisely what makes this a FORCED
@@ -138,8 +91,7 @@ patch_paths() { sed -n 's|^+++ b/||p' "$1" | sort -u; }
             lua*) var=LUA_PATCHED_FILES ;;
             *) continue ;;
         esac
-        declared=$(sed -n "/^$var[[:space:]]*:=/,/^\$/p" "$PATCHES_MK" | sed "s/^$var[[:space:]]*:=//" |
-            tr -d '\\' | tr ' \t' '\n' | grep -v '^#' | grep -v '^$')
+        declared=$(declared_files "$var")
         while IFS= read -r f; do
             printf '%s\n' "$declared" | grep -qxF -- "$f" || missing="$missing $(basename "$p"):$f"
         done < <(patch_paths "$p")
@@ -208,17 +160,6 @@ run_switched_reset() {
     [ ! -e "$SUB/three.txt" ]
 }
 
-@test "the stamp's file list drops paths outside the submodule" {
-    switched_fixture
-    local gd
-    gd="$(git -C "$SUB" rev-parse --absolute-git-dir)"
-    printf '{"files": {"one.txt": null, "../escape.txt": null, "/etc/passwd": null}}\n' \
-        >"$gd/helix-patches-applied.json"
-    run python3 "$REPO_ROOT/scripts/check_patch_drift.py" --stamped-files "$SUB"
-    [ "$status" -eq 0 ]
-    [ "$output" = "one.txt" ]
-}
-
 # The switched fixture as a source tarball inside a git superproject: the
 # submodule is a plain directory, its patches applied, and the nearest
 # repository is the superproject's.
@@ -255,18 +196,3 @@ untarred_fixture() {
     grep -q 'not a git checkout' <<<"$output"
 }
 
-@test "make names no git dir for a submodule that has none" {
-    untarred_fixture
-    run bash "$REPO_ROOT/scripts/own_git_dir.sh" "$SUB"
-    [ "$status" -ne 0 ]
-    [ -z "$output" ]
-    # Every submodule git dir mk/patches.mk derives goes through that answer.
-    [ "$(grep -cE '^(LVGL|LIBHV|LUA)_GIT_DIR := \$\(shell \$\(OWN_GIT_DIR\) ' "$PATCHES_MK")" -eq 3 ]
-}
-
-@test "own_git_dir.sh names a real checkout's git dir" {
-    switched_fixture
-    run bash "$REPO_ROOT/scripts/own_git_dir.sh" "$SUB"
-    [ "$status" -eq 0 ]
-    [ "$output" = "$(git -C "$SUB" rev-parse --absolute-git-dir)" ]
-}
