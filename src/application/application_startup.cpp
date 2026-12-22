@@ -490,15 +490,13 @@ extern "C" uint32_t lv_sdl_sw_update_times(lv_display_t* display, uint64_t* uplo
                                            uint64_t* copy_ns, uint64_t* present_ns);
 
 void Application::watch_presented_frames(uint32_t now_ms) {
-    static uint32_t last_serial = 0;
-    static helix::freeze_report::PresentFailureWatch watch;
     uint64_t upload = 0, copy = 0, present = 0;
     const uint32_t serial =
         lv_sdl_sw_update_times(lv_display_get_default(), &upload, &copy, &present);
-    if (serial == last_serial) {
+    if (serial == m_present_serial) {
         return;
     }
-    last_serial = serial;
+    m_present_serial = serial;
     // SDL_RenderPresent() returns nothing: the thread's error string is where a failed
     // eglSwapBuffers or eglMakeCurrent shows. It stays set until cleared.
     const std::string error = SDL_GetError();
@@ -508,13 +506,20 @@ void Application::watch_presented_frames(uint32_t now_ms) {
     if (failed) {
         SDL_ClearError();
     }
-    const uint32_t failing_ms = watch.failing_ms(now_ms);
-    if (watch.frame(failed, now_ms)) {
+    const uint32_t failing_ms = m_present_watch.failing_ms(now_ms);
+    if (m_present_watch.frame(failed, now_ms)) {
         helix::freeze_report::Freeze freeze;
         freeze.what = "frames not reaching the screen: " + error;
         freeze.stalled_ms = failing_ms;
         save_freeze(std::move(freeze), app_backgrounded());
     }
+}
+
+void Application::restart_presented_frame_watch() {
+    // SDL restores the GL context as the app returns, and an attempt that failed on the
+    // way leaves its error set after the context is good again.
+    SDL_ClearError();
+    m_present_watch.reset();
 }
 #endif
 

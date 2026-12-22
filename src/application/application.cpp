@@ -1370,6 +1370,9 @@ void Application::on_enter_foreground() {
         return;
     m_backgrounded = false;
     spdlog::info("[Application] Resuming from background");
+#ifdef __ANDROID__
+    restart_presented_frame_watch();
+#endif
 
     // 1. Re-enable rendering
     lv_display_enable_invalidation(lv_display_get_default(), true);

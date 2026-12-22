@@ -6,6 +6,7 @@
 #include "async_lifetime_guard.h"
 #include "cli_args.h"
 #include "core/observer_guard.h"
+#include "freeze_report.h"
 #include "gcode_preview_sweep.h"
 #include "gcode_response_routing.h"
 #include "lvgl/lvgl.h"
@@ -151,6 +152,9 @@ class Application {
 #ifdef __ANDROID__
     /// Save a freeze report when frames stop reaching the screen while the loop runs.
     void watch_presented_frames(uint32_t now_ms);
+
+    /// Start judging frames afresh: called on the return from the background.
+    void restart_presented_frame_watch();
 #endif
 
     // Owned managers (in initialization order)
@@ -207,6 +211,10 @@ class Application {
     void on_enter_background();
     void on_enter_foreground();
     bool m_backgrounded = false;
+#ifdef __ANDROID__
+    helix::freeze_report::PresentFailureWatch m_present_watch;
+    uint32_t m_present_serial = 0; ///< the last frame watch_presented_frames() judged
+#endif
 
     // Debounce for force_reconnect: on_enter_foreground and the DisplayManager
     // sleep callback can both fire for the same wake event. Without this, the
