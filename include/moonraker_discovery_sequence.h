@@ -85,9 +85,11 @@ class MoonrakerDiscoverySequence {
      *
      * Must be called on every disconnect so that the next connection's
      * notify_klippy_* handlers correctly retry discovery if the gate rejected
-     * the initial attempt. Paired with reset_identified().
+     * the initial attempt, and after the pending requests were failed, so a retry
+     * their errors scheduled goes too. Paired with reset_identified().
      */
     void reset_completion() {
+        cancel_retry();
         discovery_completed_.store(false);
         reset_subscription_state();
     }
@@ -125,9 +127,8 @@ class MoonrakerDiscoverySequence {
      * started with, and the step it was waiting on is logged.
      *
      * Each restart doubles the wait before the next one. A pass still stuck after
-     * kMaxStallRestarts restarts fails through the usual error path
-     * (DISCOVERY_FAILED and its on_error). A pass started from outside (connect,
-     * notify_klippy_*, the wizard) begins the count again.
+     * kMaxStallRestarts restarts fails like any other (retry_if_due()). A pass started from outside
+     * (connect, notify_klippy_*, the wizard) begins the count again.
      *
      * WebSocket thread (the health tick); safe against start() on any thread.
      *
@@ -135,6 +136,32 @@ class MoonrakerDiscoverySequence {
      */
     bool restart_if_stalled(std::chrono::steady_clock::time_point now,
                             std::chrono::milliseconds limit);
+
+    /**
+     * @brief Run discovery again once the wait after a failed pass is over.
+     *
+     * A pass fails when a request it cannot continue without errors or times out: the
+     * Klippy gate and version server.info, printer.objects.list, printer.info, and a
+     * printer.objects.subscribe nobody answered. Moonraker can do that while its socket
+     * stays up, and then neither a reconnect nor notify_klippy_ready may ever come
+     * (prestonbrown/helixscreen#2384).
+     *
+     * Only a pass started without an on_error is retried; one with it has told its
+     * caller, who decides. The waits are retry_delay(), for as long as the socket is up.
+     * A pass started from outside, a disconnect or a completed pass cancels the retry.
+     *
+     * WebSocket thread (the health tick); safe against start() on any thread.
+     *
+     * @return true when it started a pass
+     */
+    bool retry_if_due(std::chrono::steady_clock::time_point now);
+
+    /// Forget a scheduled retry and the run of failures behind it.
+    void cancel_retry();
+
+    /// The wait before attempt @p attempt (0 = the first retry): doubles from 5 seconds,
+    /// up to a minute.
+    [[nodiscard]] static std::chrono::milliseconds retry_delay(int attempt);
 
     /// The pass has its result, or its socket closed: nothing is waited on. A close
     /// ends the pass, and the next connection runs discovery from its open.
@@ -247,8 +274,18 @@ class MoonrakerDiscoverySequence {
 
     /// End pass @p seq and hand @p reason to its on_error, once, dropping on_complete with
     /// it. A pass started since owns the callbacks and the step marker, so a stale @p seq
-    /// does nothing.
+    /// does nothing. For an end a retry would not help: a deferral, which the Klippy state
+    /// poll reruns, and a refused login.
     void report_discovery_error(uint64_t seq, const std::string& reason);
+
+    /// Pass @p seq cannot go on without a request that failed. The first of a run of
+    /// failures is announced (DISCOVERY_FAILED); then the pass goes to its on_error, or
+    /// without one waits for retry_if_due().
+    void fail_pass(uint64_t seq, const std::string& reason,
+                   std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
+
+    /// The version server.info or printer.info request of pass @p seq failed.
+    void on_step_failed(uint64_t seq, const char* method, const MoonrakerError& err);
 
     // The identify reply: a refused login stops discovery, anything else carries on to the
     // Klippy gate.
@@ -364,7 +401,6 @@ class MoonrakerDiscoverySequence {
     // a reply from a superseded pass or a recycled connection before touching anything.
     void on_objects_listed(uint64_t seq, const json& response);
     void on_objects_list_failed(uint64_t seq, const MoonrakerError& err);
-    void report_objects_list_failure(uint64_t seq, const std::string& reason);
     void query_status_claims(uint64_t seq, const json& claim_query);
     void on_status_claims(uint64_t seq, const json& status);
     void on_server_info(uint64_t seq, const json& info_response);
@@ -452,11 +488,18 @@ class MoonrakerDiscoverySequence {
     helix::SharedCallback<void(const std::string&)> on_error_discovery_;
     int consecutive_restarts_{0};
     static constexpr int kMaxStallRestarts = 3;
+    /// When the failed pass runs again, while retry_pending_. Under pass_mutex_.
+    std::chrono::steady_clock::time_point retry_at_{};
+    bool retry_pending_{false};
+    /// Passes failed in a row. Written under pass_mutex_; a pass reads it to send its
+    /// requests silently when it is a retry, since the first failure was already shown.
+    std::atomic<int> failed_passes_{0};
     std::atomic<uint64_t> discovery_generation_{0};
     std::atomic<uint64_t> discovery_sequence_{
         0}; // Moves on with every pass; older replies are stale
 
-    /// Install a pass's callbacks and take its sequence number. Caller holds pass_mutex_.
+    /// Install a pass's callbacks and take its sequence number, replacing any scheduled
+    /// retry. Caller holds pass_mutex_.
     uint64_t begin_pass_locked(helix::SharedCallback<void()> on_complete,
                                helix::SharedCallback<void(const std::string&)> on_error);
     /// Send the first request of pass @p seq. Caller does not hold pass_mutex_.
