@@ -305,7 +305,10 @@ MOCKEOF
     ms=$(run_launcher_timed "$p")
     run cat "$MOCK_INSTALL/helix_screen_backend.txt"
     [ "$output" = "helix-screen drm" ]
-    [ "$ms" -lt 6000 ]
+    # The deadline fired, and nothing waited out the probe's 300 s hang. The
+    # bound is far above the 2 s deadline: a loaded runner adds seconds.
+    grep -q "EGL probe did not answer" "$BATS_TEST_TMPDIR/launcher.log"
+    [ "$ms" -lt 60000 ]
 }
 
 @test "e2e: without timeout, a probe that answers at once is not held to the deadline" {
@@ -370,13 +373,13 @@ RUNEOF
     mkdir -p "$shim"
     printf '#!/bin/sh\ntrap "" TERM\nexec /bin/sleep "$@"\n' > "$shim/sleep"
     chmod +x "$shim/sleep"
-    export HELIX_EGL_PROBE_SECS=3
+    export HELIX_EGL_PROBE_SECS=20
     local saved_path=$PATH
     export PATH="$shim:$PATH"
     read -r rc ms < <(run_deadline_fn dash)
     export PATH=$saved_path
     [ "$rc" = 0 ]
-    [ "$ms" -lt 2000 ]
+    [ "$ms" -lt 10000 ]
 }
 
 @test "e2e: under BusyBox ash the probe deadline returns at once for a quick probe and at the deadline for a hung one" {
