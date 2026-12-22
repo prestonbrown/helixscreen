@@ -446,7 +446,10 @@ unload beside the bed and put the carriage back declares that with `_ZR_LOAD_UNL
 ([wondermaker-zr-ultra-s-fixes](https://github.com/GHswitt/wondermaker-zr-ultra-s-fixes), fixes
 12 and 13); only then does the row fill `ToolFeed::head_gcode` and `head_unload_gcode`. The
 firmware owns those operations whole (mount, heat, move, wipe, restore the carriage), so the
-backend's traits are `kTraitsWithFeedAndUnload`: the UI preheats neither way. A head whose
+backend's traits are `kTraitsWithFeedAndUnload`: the UI preheats neither way. They also say
+`filament_ops_mount_head`: a load or unload of a docked head is a tool change inside the op, so a
+paused print refuses it, while a plain swap (`T<n>`, from Pick up or the Home tool switcher) gets the paused-swap
+confirmation, since nothing homes. A head whose
 `filament<n>` switch reads filament is an Unload target
 (`AmsBackendToolChanger::slot_has_filament_at_toolhead()`).
 

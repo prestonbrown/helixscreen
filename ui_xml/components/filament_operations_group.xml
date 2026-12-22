@@ -138,11 +138,13 @@
       <!-- Pick up / Park the tool the row aims at (hidden when neither
            applies). Park carries the Home tool switcher's Park glyph. Where
            the heads crowd the cells (tool_action_crowded) both show the
-           glyph alone and give the cells the label's width. -->
+           glyph alone and give the cells the label's width. Pick up answers
+           to the tool-change verdict, which confirms a paused job's swap, so
+           it carries no toolhead guard; Park does: a print resumed with its
+           tool docked prints nothing. -->
       <ui_button name="btn_target_tool_pickup"
                  width="content" height="#touch_target_min" style_pad_hor="#space_sm" icon="swap_horizontal"
-                 text="Pick up" style_text_font="#font_small" moves_machine="true" hidden="true"
-                 label_hidden_cond="$tool_action_crowded">
+                 text="Pick up" style_text_font="#font_small" hidden="true" label_hidden_cond="$tool_action_crowded">
         <style name="tool_action_label_w"/>
         <bind_style_if name="tool_action_glyph_w" cond="$tool_action_crowded"/>
         <bind_flag_if_not_eq subject="filament_target_tool_action" flag="hidden" ref_value="1"/>

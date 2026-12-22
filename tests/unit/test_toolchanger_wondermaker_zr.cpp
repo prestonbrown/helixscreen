@@ -224,20 +224,24 @@ TEST_CASE("A ZR head with filament is an unload target the firmware runs",
     CHECK(tc.sent().back() == "UNLOAD_FILAMENT T=1");
 }
 
-TEST_CASE("A paused print refuses the ZR's mounting load and unload",
+TEST_CASE("A paused print refuses the ZR's mounting load and unload, not a swap",
           "[toolchanger][wondermaker_zr][feed]") {
     // Each one mounts a docked head: a tool change in the middle of the job.
     ToolChangerHelper mounting(4);
     wire_zr(mounting, zr_discovery(/*mounting_load=*/true));
-    CHECK(helix::print_blocks_filament_op(PrintState::Paused, mounting.filament_ops_self_home()));
+    CHECK(helix::print_blocks_filament_op(PrintState::Paused,
+                                          mounting.paused_refuses_filament_ops()));
     CHECK_FALSE(
-        helix::print_blocks_filament_op(PrintState::Idle, mounting.filament_ops_self_home()));
+        helix::print_blocks_filament_op(PrintState::Idle, mounting.paused_refuses_filament_ops()));
+    // Nothing homes, so a plain swap keeps the paused-swap confirmation.
+    CHECK(mounting.filament_ops_mount_head());
+    CHECK_FALSE(mounting.filament_ops_self_home());
 
     // Stock macros offer no load or unload, so a pause keeps the usual rule.
     ToolChangerHelper stock(4);
     wire_zr(stock, zr_discovery(/*mounting_load=*/false));
     CHECK_FALSE(
-        helix::print_blocks_filament_op(PrintState::Paused, stock.filament_ops_self_home()));
+        helix::print_blocks_filament_op(PrintState::Paused, stock.paused_refuses_filament_ops()));
 }
 
 namespace to_ = helix::tool_offsets;

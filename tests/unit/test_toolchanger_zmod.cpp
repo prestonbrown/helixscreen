@@ -763,7 +763,8 @@ TEST_CASE("A C5 feed leaves the carriage alone, so a paused print may still load
     ToolChangerHelper tc(4);
     wire_zmod_with(tc, zmod_c5_afclite_discovery());
     REQUIRE(tc.traits().load_feeds_filament);
-    CHECK_FALSE(helix::print_blocks_filament_op(PrintState::Paused, tc.filament_ops_self_home()));
+    CHECK_FALSE(
+        helix::print_blocks_filament_op(PrintState::Paused, tc.paused_refuses_filament_ops()));
 }
 
 TEST_CASE("Without the afclite shim there is no feed", "[toolchanger][zmod][feed]") {

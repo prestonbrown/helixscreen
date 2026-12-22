@@ -212,10 +212,11 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
                                                                         : kTraitsWithFeed)
                           : mounts_to_feed_  ? kTraitsMountFeed
                                              : kTraits;
-        // A firmware feed that mounts a docked head changes tools, which a paused
-        // print cannot absorb: refused while paused, as on MedusaHC.
+        // A firmware feed that mounts a docked head changes tools inside the load
+        // or unload, which a paused print cannot absorb: refused while paused.
+        // Nothing homes, so a plain swap keeps the paused-swap confirmation.
         if (tool_feed_.present && tool_feed_.mounts_head) {
-            t.filament_ops_self_home = true;
+            t.filament_ops_mount_head = true;
         }
         t.tool_number_style = tool_number_style_;
         t.toolhead_style_hint = head_style_;
