@@ -8,6 +8,7 @@
 #include "core/observer_factory.h"
 #include "core/update_queue.h"
 #include "exception_policy.h"
+#include "gcode_ops_detector.h"
 #include "gcode_parser.h"
 #include "json_utils.h"
 #include "material_z_offset_state.h"
@@ -30,7 +31,9 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cassert>
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <stdexcept>
@@ -427,6 +430,68 @@ void ActivePrintMediaManager::describe_archive_plate(const std::string& filename
 #endif
 }
 
+void ActivePrintMediaManager::note_start_material(const std::string& gcode_path,
+                                                  const FileMetadata& metadata,
+                                                  const ThumbnailLoadContext& ctx) {
+    auto& offsets = helix::material_zoffset::MaterialZOffsetState::instance();
+    const std::string first = helix::material_zoffset::first_filament(metadata.filament_type);
+    if (!offsets.material_from_print_file() || !api_) {
+        offsets.note_print_file(first);
+        return;
+    }
+    // The filament list names every filament of the project, printed or not, so
+    // its first entry can be one this print never uses.
+    offsets.note_print_file_pending();
+    constexpr uint64_t kStartBlockBytes = 32 * 1024;
+    const uint64_t wanted = metadata.gcode_start_byte > 0
+                                ? metadata.gcode_start_byte + kStartBlockBytes
+                                : helix::kPrinterStopScanBytes;
+    const auto max_bytes =
+        static_cast<size_t>(std::min<uint64_t>(wanted, helix::kPrinterStopScanBytes));
+    read_start_material(gcode_path, max_bytes, first, ctx, /*retries_left=*/1);
+}
+
+void ActivePrintMediaManager::read_start_material(const std::string& gcode_path, size_t max_bytes,
+                                                  const std::string& first,
+                                                  const ThumbnailLoadContext& ctx,
+                                                  int retries_left) {
+    api_->transfers().download_file_partial(
+        "gcodes", gcode_path, max_bytes,
+        [tok = lifetime_.token(), ctx, first, gcode_path](const std::string& head) {
+            // bg thread: parse locally only.
+            const auto material = helix::gcode::print_start_param(head, "MATERIAL");
+            tok.defer("ActivePrintMediaManager::start_material",
+                      [ctx, first, gcode_path, material]() {
+                          if (!ctx.is_valid()) {
+                              return;
+                          }
+                          if (!material) {
+                              spdlog::info("[ActivePrintMediaManager] No print start call in the "
+                                           "head of '{}', taking its first filament '{}'",
+                                           gcode_path, first);
+                          }
+                          helix::material_zoffset::MaterialZOffsetState::instance().note_print_file(
+                              material.value_or(first));
+                      });
+        },
+        lifetime_.bg_cb(
+            "ActivePrintMediaManager::start_material_error",
+            [this, ctx, first, gcode_path, max_bytes, retries_left](const MoonrakerError& err) {
+                if (!ctx.is_valid()) {
+                    return;
+                }
+                spdlog::warn("[ActivePrintMediaManager] Could not read the start of '{}' for its "
+                             "material ({} retries left): {}",
+                             gcode_path, retries_left, err.message);
+                if (retries_left > 0 && api_) {
+                    read_start_material(gcode_path, max_bytes, first, ctx, retries_left - 1);
+                    return;
+                }
+                helix::material_zoffset::MaterialZOffsetState::instance()
+                    .note_print_file_unreadable();
+            }));
+}
+
 void ActivePrintMediaManager::process_filename(const char* raw_filename) {
     // Empty filename means print ended or idle - DON'T clear immediately
     // The thumbnail/metadata should persist so the user can see what was printing
@@ -637,8 +702,7 @@ void ActivePrintMediaManager::load_thumbnail_for_file(const std::string& filenam
                 }
 
                 printer_state_.print_state().set_print_materials(materials_in_metadata(metadata));
-                helix::material_zoffset::MaterialZOffsetState::instance().note_print_file(
-                    helix::material_zoffset::first_filament(metadata.filament_type));
+                note_start_material(metadata_filename, metadata, ctx);
                 helix::print_cost::ActivePrintCost::instance().set_file(metadata_filename,
                                                                         metadata);
 

@@ -6120,6 +6120,7 @@
   <translation tag="This print does not report layers, so no layer pause can be scheduled." en="This print does not report layers, so no layer pause can be scheduled."/>
   <translation tag="This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?" en="This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?"/>
   <translation tag="This print never reports layer {}." en="This print never reports layer {}."/>
+  <translation tag="This print&apos;s file could not be read, so its material is unknown. Enter {} mm for it in Settings &gt; Printing &gt; Z Offset by Material." en="This print&apos;s file could not be read, so its material is unknown. Enter {} mm for it in Settings &gt; Printing &gt; Z Offset by Material."/>
   <translation tag="This printer can record timelapses. Turn recording on or off in the timelapse settings." en="This printer can record timelapses. Turn recording on or off in the timelapse settings."/>
   <translation tag="This printer cannot calibrate tool offsets automatically" en="This printer cannot calibrate tool offsets automatically"/>
   <translation tag="This printer cannot stream the sweep to the screen" en="This printer cannot stream the sweep to the screen"/>

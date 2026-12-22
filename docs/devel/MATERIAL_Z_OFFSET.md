@@ -145,8 +145,14 @@ refuses anything ending in `SAVE_CONFIG` while a job holds the machine.
   has run since Klipper started (`apply_count > 0`). Before then the material is unknown
   and **no save is offered** (`save_withheld()`): with the feature on, the machine-wide
   save is never the fallback, because the start macro would re-apply on top of the fold.
-- **`_START_PRINT_VARS`:** the first filament of the current or last print's file, which is
-  what the slicer passes as `MATERIAL=`.
+- **`_START_PRINT_VARS`:** the `MATERIAL=` on the current or last print's own start call, read
+  from the head of the file (`ActivePrintMediaManager::note_start_material()`,
+  `gcode::print_start_param()`). The metadata's filament list names every filament of the project,
+  printed or not, so its first entry is only the fallback: for a file with no `START_PRINT` or
+  `PRINT_START` call, and a `.3mf` archive. Until the read answers, no save is offered. A read
+  that fails twice leaves the material unknown (`material_unreadable()`): Save stays offered for
+  the user's own Z steps, writes nothing, never folds into the probe, and says which value to
+  enter by hand in the Settings overlay.
 - **An empty material** (the slicer passed none) is DEFAULT, for applying and for saving.
 
 `current_save_availability()` asks the same target: with the feature on, the offset is
@@ -226,7 +232,7 @@ Each one is a decision or a gap a reader will otherwise rediscover:
   `HELIX_MATERIAL_OFFSET` last.
 - **The vendor row takes the slicer's material only.** `_START_PRINT_VARS` has no input for
   the screen's most-by-weight pick, so on a multi-material file a screen start applies and
-  saves the first filament. Passing it would mean rewriting the file's `START_PRINT` line.
+  saves the material the slicer passed. Passing it would mean rewriting the file's `START_PRINT` line.
 - **HelixScreen's row needs the macro to have run since Klipper started.** Before
   `apply_count` moves, the material is unknown and the save is withheld; a `PRINT_START` that
   never calls the macro never offers a save while the feature is on.

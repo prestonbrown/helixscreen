@@ -6372,6 +6372,8 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: '此打印未报告层信息，因此无法设置按层暂停。'
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: 本次打印需要约 %.0fg，但料盘仅剩约 %.0fg。仍要开始吗？
   This print never reports layer {}.: '此打印从不报告第 {} 层。'
+  ? This print's file could not be read, so its material is unknown. Enter {} mm for it in Settings > Printing > Z Offset by Material.
+  : "无法读取本次打印的文件，因此材料未知。请在 设置 > 打印 > 按材料 Z 偏移 中为该材料输入 {} mm。"
   This printer can record timelapses. Turn recording on or off in the timelapse settings.: '此打印机可以录制延时摄影。在延时摄影设置中开启或关闭录制。'
   This printer cannot calibrate tool offsets automatically: 此打印机无法自动校准工具偏移
   This printer cannot stream the sweep to the screen: '此打印机无法在屏幕上实时显示扫描'

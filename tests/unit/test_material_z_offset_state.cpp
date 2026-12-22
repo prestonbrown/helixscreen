@@ -17,6 +17,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/gcode_recording_api.h"
 #include "../test_helpers/modal_answer.h"
+#include "../test_helpers/notice_capture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
@@ -1025,4 +1026,37 @@ TEST_CASE("row names keep materials that differ only in punctuation apart",
     }
     CHECK(parts.size() == names.size());
     CHECK(zoffset_name_part("PLA") == "pla");
+}
+
+TEST_CASE_METHOD(MaterialStateFixture,
+                 "material zoffset state: a print whose file could not be read saves nothing and "
+                 "says what to enter",
+                 "[material_zoffset][zoffset]") {
+    using helix::zoffset::SaveRoute;
+    discover({"START_PRINT", "_START_PRINT_VARS"}, true);
+    enable();
+    status(json{{"gcode_macro _START_PRINT_VARS", {{"offset_petg", 0.05}, {"offset_default", 0}}}});
+    state().note_print_file("PETG");
+    state().note_print_file_unreadable();
+
+    adjusted_mm(0.05, 0.0);
+    CHECK_FALSE(helix::zoffset::save_available()); // the macro's own offset is not the user's
+
+    adjusted_mm(0.09, 0.04);
+    REQUIRE(helix::zoffset::save_available());
+    CHECK_FALSE(helix::zoffset::folds_global(helix::zoffset::current_save_availability()));
+    CHECK(helix::zoffset::current_save_route() == SaveRoute::PerMaterial);
+
+    helix::test::ScopedNoticeCapture notices;
+    helix::zoffset::save_dirty_offsets_shared();
+    process_lvgl(50);
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    CHECK(api.sent.empty());
+    REQUIRE(notices.all().size() == 1);
+    CHECK(notices.all().front().message.find("+0.090") != std::string::npos);
+
+    // The next print's file reads: a Save names its material again.
+    state().note_print_file("PETG");
+    CHECK(state().save_target().has_value());
+    CHECK_FALSE(state().material_unreadable());
 }

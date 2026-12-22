@@ -6472,6 +6472,8 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: Deze print meldt geen lagen, dus er kan geen laagpauze worden ingepland.
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: Deze print heeft ongeveer %.0fg nodig, maar de spoel heeft nog ongeveer %.0fg. Toch starten?
   This print never reports layer {}.: Deze print meldt laag {} nooit.
+  ? This print's file could not be read, so its material is unknown. Enter {} mm for it in Settings > Printing > Z Offset by Material.
+  : "Het bestand van deze print kon niet worden gelezen, dus het materiaal is onbekend. Voer er {} mm voor in bij Instellingen > Printen > Z-offset per materiaal."
   This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Deze printer kan timelapses opnemen. Zet opnemen aan of uit in de timelapse-instellingen.'
   This printer cannot calibrate tool offsets automatically: Deze printer kan tool-offsets niet automatisch kalibreren
   This printer cannot stream the sweep to the screen: Deze printer kan de sweep niet naar het scherm streamen

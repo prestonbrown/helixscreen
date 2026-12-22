@@ -6192,6 +6192,7 @@
   <translation tag="This print does not report layers, so no layer pause can be scheduled." ru="Эта печать не сообщает слои, поэтому паузу на слое запланировать нельзя."/>
   <translation tag="This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?" ru="Для этой печати нужно около %.0fг, но на катушке осталось около %.0fг. Всё равно начать?"/>
   <translation tag="This print never reports layer {}." ru="Эта печать никогда не сообщает слой {}."/>
+  <translation tag="This print&apos;s file could not be read, so its material is unknown. Enter {} mm for it in Settings &gt; Printing &gt; Z Offset by Material." ru="Не удалось прочитать файл этой печати, поэтому материал неизвестен. Введите для него {} мм в Настройки &gt; Печать &gt; Z-Offset по материалу."/>
   <translation tag="This printer can record timelapses. Turn recording on or off in the timelapse settings." ru="Этот принтер умеет записывать таймлапсы. Включить или выключить запись можно в настройках таймлапса."/>
   <translation tag="This printer cannot calibrate tool offsets automatically" ru="Этот принтер не может калибровать смещения инструментов автоматически"/>
   <translation tag="This printer cannot stream the sweep to the screen" ru="Этот принтер не может показывать развёртку на экране"/>

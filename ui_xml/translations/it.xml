@@ -6120,6 +6120,7 @@
   <translation tag="This print does not report layers, so no layer pause can be scheduled." it="Questa stampa non riporta gli strati, quindi non è possibile programmare una pausa a uno strato."/>
   <translation tag="This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?" it="Questa stampa richiede circa %.0fg ma la bobina ne ha circa %.0fg rimanenti. Avviare comunque?"/>
   <translation tag="This print never reports layer {}." it="Questa stampa non riporta mai lo strato {}."/>
+  <translation tag="This print&apos;s file could not be read, so its material is unknown. Enter {} mm for it in Settings &gt; Printing &gt; Z Offset by Material." it="Impossibile leggere il file di questa stampa, quindi il materiale è sconosciuto. Inserisci {} mm per quel materiale in Impostazioni &gt; Stampa &gt; Z-Offset per materiale."/>
   <translation tag="This printer can record timelapses. Turn recording on or off in the timelapse settings." it="Questa stampante può registrare timelapse. Attiva o disattiva la registrazione nelle impostazioni del timelapse."/>
   <translation tag="This printer cannot calibrate tool offsets automatically" it="Questa stampante non può calibrare automaticamente gli offset degli strumenti"/>
   <translation tag="This printer cannot stream the sweep to the screen" it="Questa stampante non può mostrare la scansione sullo schermo"/>
