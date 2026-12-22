@@ -209,6 +209,15 @@ def ensure_include(config_dir: str, job_active: bool = False, now: Optional[floa
     return added
 
 
+def lane_backend_objects(objects: List[str], status: Dict[str, Any]) -> List[str]:
+    """`objects` without a `box` whose status never names the loaded lane: stock
+    Creality firmware has a `box` too, and no lane companion can follow it."""
+    box = status.get("box")
+    if isinstance(box, dict) and "loaded_slot" not in box:
+        return [o for o in objects if o != "box"]
+    return objects
+
+
 def include_present(config_dir: str) -> bool:
     """Whether printer.cfg already includes the companion sections."""
     try:
@@ -428,8 +437,12 @@ class CompanionManager:
         if info.get("state") == "ready":
             try:
                 objects = list(await apis.get_object_list())
-                stats = await apis.query_objects({"print_stats": ["state"]})
+                query: Dict[str, Any] = {"print_stats": ["state"]}
+                if "box" in objects:
+                    query["box"] = ["loaded_slot"]
+                stats = await apis.query_objects(query)
                 job_active = stats.get("print_stats", {}).get("state") in ("printing", "paused")
+                objects = lane_backend_objects(objects, stats)
             except Exception:
                 # An unread print state is not an idle one: block edits wait.
                 objects = None
