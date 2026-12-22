@@ -13,6 +13,7 @@
 #include "app_globals.h"
 #include "bed_plate_context.h"
 #include "calibration_config_results.h"
+#include "calibration_history_store.h"
 #include "calibration_run_steps.h"
 #include "config.h"
 #include "core/observer_factory.h"
@@ -623,6 +624,18 @@ bool ZOffsetCalibrationPanel::wants_warm_bed() const {
     return lv_subject_get_int(&warm_bed_subject_) == 1;
 }
 
+void ZOffsetCalibrationPanel::record_kept_result() {
+    // A guided run records its steps itself, with its own summary.
+    if (run_done_ || !api_) {
+        return;
+    }
+    const double z = run_strategy() == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED
+                         ? static_cast<double>(cumulative_z_delta_)
+                         : static_cast<double>(final_offset_);
+    helix::calibration::CalibrationHistory::instance().record(
+        *api_, "z_offset", helix::calibration::format_z_offset(z), {{"z_offset", z}});
+}
+
 void ZOffsetCalibrationPanel::finish_run(RunEnd end) {
     // The run chrome stays until the panel is dismissed, so its slide-out
     // never shows the standalone header.
@@ -1106,7 +1119,10 @@ void ZOffsetCalibrationPanel::send_accept() {
                 // No bg-thread tok.expired() — tok.defer() gates on the main thread (L081).
                 spdlog::info("[ZOffsetCal] SET_GCODE_OFFSET applied — firmware/macros handle save");
                 tok.defer("ZOffsetCalibrationPanel::on_calibration_result(gcode_offset_ok)",
-                          [this]() { on_calibration_result(true, ""); });
+                          [this]() {
+                              record_kept_result();
+                              on_calibration_result(true, "");
+                          });
             },
             [this, tok](const MoonrakerError& err) {
                 // No bg-thread tok.expired() — tok.defer() gates on the main thread (L081).
@@ -1130,7 +1146,10 @@ void ZOffsetCalibrationPanel::send_accept() {
             "ACCEPT",
             [this, tok]() {
                 tok.defer("ZOffsetCalibrationPanel::on_calibration_result(accept_nosave_ok)",
-                          [this]() { on_calibration_result(true, ""); });
+                          [this]() {
+                              record_kept_result();
+                              on_calibration_result(true, "");
+                          });
             },
             [this, tok](const MoonrakerError& err) {
                 tok.defer("ZOffsetCalibrationPanel::on_calibration_result(accept_nosave_fail)",
@@ -1395,8 +1414,10 @@ void ZOffsetCalibrationPanel::save_staged_result() {
     auto token = lifetime_.token();
     helix::zoffset::save_accepted_calibration(
         api_, save_config_watch_, run_strategy(), helix::SharedCallback<void()>([this, token]() {
-            token.defer("ZOffsetCalibrationPanel::on_calibration_result(save_ok)",
-                        [this]() { on_calibration_result(true, ""); });
+            token.defer("ZOffsetCalibrationPanel::on_calibration_result(save_ok)", [this]() {
+                record_kept_result();
+                on_calibration_result(true, "");
+            });
         }),
         helix::SharedCallback<void(const std::string&)>([this, token](const std::string& error) {
             token.defer("ZOffsetCalibrationPanel::on_calibration_result(save_fail)",
@@ -1411,6 +1432,7 @@ void ZOffsetCalibrationPanel::handle_result_keep() {
     }
     // ACCEPT staged it: Klipper keeps it until a save or a restart; nothing to send.
     spdlog::info("[ZOffsetCal] Result: Keep for Now");
+    record_kept_result();
     set_state(State::IDLE);
     helix::nav::go_back();
 }

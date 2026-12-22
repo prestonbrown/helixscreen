@@ -14,6 +14,7 @@
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "calibration_history_store.h"
 #include "config.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
@@ -136,8 +137,12 @@ TEST_CASE_METHOD(TunerFixture, "the tuner ramps K on its own print and takes a n
     CHECK(shown("pa_tune_band_k_0") == "0.0000");
 
     overlay.select_band_for_test(0);
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
     overlay.apply_pick_for_test();
     CHECK(overlay.stage() == PaTuningOverlay::RESULT);
+    CHECK(history.entry("pa_tuning") != nullptr);
+    history.clear();
     CHECK(client.last_send_script() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0000");
     CHECK(shown("pa_tune_result_k") == "0.0000");
     // A classic K can be written to the extruder's config section, and saved per material.

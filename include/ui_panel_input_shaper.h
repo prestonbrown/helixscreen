@@ -277,6 +277,8 @@ class InputShaperPanel : public OverlayBase {
     // Result callbacks (from IMoonrakerAPI)
     void on_calibration_result(const InputShaperResult& result);
     void on_calibration_error(const std::string& message);
+    /// Records an applied shaper for the Calibration screen, merged with the other axis.
+    void record_applied_shaper(char axis, const std::string& type, float freq);
     /// Error for a run that never started (on_calibration_error ignores errors outside MEASURING).
     void fail_before_start(const std::string& message);
 

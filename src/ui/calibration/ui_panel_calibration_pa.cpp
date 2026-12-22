@@ -14,6 +14,7 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "bed_plate_context.h"
+#include "calibration_history_store.h"
 #include "calibration_intro_text.h"
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
@@ -781,6 +782,10 @@ void PACalibrationPanel::store_result(const std::string& provider_id) {
     if (!api_) {
         return;
     }
+
+    helix::calibration::CalibrationHistory::instance().record(
+        *api_, "pressure_advance", fmt::format("K {}", helix::pa::format_k(result_k_)),
+        {{"k", result_k_}});
 
     helix::pa::SavedK saved;
     saved.k = result_k_;

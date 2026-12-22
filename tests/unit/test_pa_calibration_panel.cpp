@@ -18,6 +18,7 @@
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "calibration_history_store.h"
 #include "cleanup_hold.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
@@ -247,6 +248,20 @@ TEST_CASE_METHOD(PACalPanelFixture, "PA calibration: a result is still shown on 
     settle();
     CHECK(panel().get_state() == PACalibrationPanel::COMPLETE);
     CHECK(panel().last_result() == Catch::Approx(0.042f));
+}
+
+TEST_CASE_METHOD(PAHeaterFixture, "PA calibration: a measured K is recorded as a run",
+                 "[pa_cal][history]") {
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+    panel().set_state_for_test(PACalibrationPanel::MEASURING);
+    REQUIRE(history.entry("pressure_advance") == nullptr);
+
+    panel().on_result_for_test(0.042f);
+    settle();
+
+    CHECK(history.entry("pressure_advance") != nullptr);
+    history.clear();
 }
 
 TEST_CASE_METHOD(PAHeaterFixture, "PA calibration: SIGTERM sees the heater held only during a run",

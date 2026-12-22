@@ -16,6 +16,7 @@
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "calibration_history_store.h"
 #include "core/operation_timeout_guard.h"
 #include "core/update_queue.h"
 #include "moonraker_advanced_api.h"
@@ -492,14 +493,23 @@ TEST_CASE_METHOD(PidHeadsFixture, "A finished calibration waits for the user's c
     CHECK(subject_int("pid_result_in_run_2") == 1);
     CHECK(subject_int("pid_result_in_run_3") == 0);
 
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
     SECTION("Save to Config writes it") {
         Access::result_save(panel);
         helix::ui::UpdateQueue::instance().drain_until_empty();
         CHECK(sent("SAVE_CONFIG"));
+        // The record waits for the restart that confirms the save.
+        CHECK(history.entry("heaters") == nullptr);
+        set_global_klippy(helix::KlippyState::STARTUP);
+        set_global_klippy(helix::KlippyState::READY);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(history.entry("heaters") != nullptr);
     }
     SECTION("Keep for Now sends nothing") {
         Access::result_keep(panel);
         helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(history.entry("heaters") != nullptr);
         CHECK_FALSE(sent("SAVE_CONFIG"));
         CHECK(client.call_count("printer.restart") == restarts);
         CHECK(panel.get_state() == PIDCalibrationPanel::State::IDLE);
@@ -510,7 +520,9 @@ TEST_CASE_METHOD(PidHeadsFixture, "A finished calibration waits for the user's c
         CHECK_FALSE(sent("SAVE_CONFIG"));
         CHECK(client.call_count("printer.restart") == restarts + 1);
         CHECK(panel.get_state() == PIDCalibrationPanel::State::IDLE);
+        CHECK(history.entry("heaters") == nullptr);
     }
+    history.clear();
 }
 
 TEST_CASE_METHOD(PidHeadsFixture, "A run that switched the heater's control saves at once",

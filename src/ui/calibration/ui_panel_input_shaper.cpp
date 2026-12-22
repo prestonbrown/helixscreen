@@ -17,6 +17,7 @@
 #include "app_globals.h"
 #include "bed_plate_context.h"
 #include "calibration_catalog.h"
+#include "calibration_history_store.h"
 #include "calibration_intro_text.h"
 #include "core/static_panel_registry.h"
 #include "core/static_subject_registry.h"
@@ -989,11 +990,13 @@ void InputShaperPanel::apply_recommendation() {
 
         calibrator_->apply_settings(
             x_config,
-            [this, tok, y_type, y_freq]() {
+            [this, tok, x_type, x_freq, y_type, y_freq]() {
                 // L081 Mechanism C: calls apply_y_after_x() (which touches
                 // api_/lifetime_). Marshal to main.
-                tok.defer("InputShaperPanel::apply_x_success", [this, y_type, y_freq]() {
+                tok.defer("InputShaperPanel::apply_x_success", [this, x_type, x_freq, y_type,
+                                                                y_freq]() {
                     spdlog::info("[InputShaper] X axis settings applied");
+                    record_applied_shaper('X', x_type, x_freq);
                     // Chain Y apply if we have a recommendation
                     if (!y_type.empty() && y_freq > 0) {
                         apply_y_after_x(y_type, y_freq);
@@ -1029,9 +1032,10 @@ void InputShaperPanel::apply_recommendation() {
 
         calibrator_->apply_settings(
             config,
-            [tok]() {
+            [this, tok, axis = last_calibrated_axis_, type, freq]() {
                 spdlog::info("[InputShaper] Settings applied successfully");
-                tok.defer("InputShaperPanel::apply_success", []() {
+                tok.defer("InputShaperPanel::apply_success", [this, axis, type, freq]() {
+                    record_applied_shaper(axis, type, freq);
                     ToastManager::instance().show(ToastSeverity::SUCCESS,
                                                   lv_tr("Input shaper settings applied!"), 2500);
                 });
@@ -1048,6 +1052,21 @@ void InputShaperPanel::apply_recommendation() {
     }
 }
 
+void InputShaperPanel::record_applied_shaper(char axis, const std::string& type, float freq) {
+    if (!api_) {
+        return;
+    }
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    // The two axes apply one after the other: each keeps what the other recorded.
+    nlohmann::json values = nlohmann::json::object();
+    if (const auto* last = history.entry("input_shaper")) {
+        values = last->values;
+    }
+    values[std::string(1, static_cast<char>(std::tolower(axis)))] = {{"type", type},
+                                                                     {"freq", freq}};
+    history.record(*api_, "input_shaper", "", values);
+}
+
 void InputShaperPanel::apply_y_after_x(const std::string& shaper_type, float freq) {
     spdlog::info("[InputShaper] Applying Y axis shaper: {} @ {:.1f} Hz", shaper_type, freq);
 
@@ -1059,11 +1078,12 @@ void InputShaperPanel::apply_y_after_x(const std::string& shaper_type, float fre
     auto tok = lifetime_.token();
     calibrator_->apply_settings(
         y_config,
-        [this, tok]() {
+        [this, tok, shaper_type, freq]() {
             // L081 Mechanism C: reads api_, calls lifetime_.token() (member access).
             // Marshal to main.
-            tok.defer("InputShaperPanel::apply_y_success", [this]() {
+            tok.defer("InputShaperPanel::apply_y_success", [this, shaper_type, freq]() {
                 spdlog::info("[InputShaper] Both axis settings applied");
+                record_applied_shaper('Y', shaper_type, freq);
                 ToastManager::instance().show(ToastSeverity::SUCCESS,
                                               lv_tr("Input shaper settings applied!"), 2500);
                 // Refresh the current config display
