@@ -189,6 +189,12 @@ InputShaperPanel& get_global_input_shaper_panel() {
     return *reinterpret_cast<InputShaperPanel*>(storage);
 }
 
+// src/ui/ui_panel_input_shaper.cpp: the Printer Manager chip and the chamber-air
+// notice open the panel through this; the stub shows the same toast as the row.
+void open_input_shaper_panel(lv_obj_t*, helix::IMoonrakerClient*, helix::IMoonrakerAPI*) {
+    helix::ui::show_feature_unavailable_toast();
+}
+
 // src/ui/ui_panel_screws_tilt.cpp (DEFINE_GLOBAL_PANEL)
 ScrewsTiltPanel& get_global_screws_tilt_panel() {
     alignas(ScrewsTiltPanel) EXT_RAM_BSS_ATTR static unsigned char storage[sizeof(ScrewsTiltPanel)];

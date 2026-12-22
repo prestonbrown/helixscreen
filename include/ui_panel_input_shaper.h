@@ -250,6 +250,8 @@ class InputShaperPanel : public OverlayBase {
     // Result callbacks (from IMoonrakerAPI)
     void on_calibration_result(const InputShaperResult& result);
     void on_calibration_error(const std::string& message);
+    /// Error for a run that never started (on_calibration_error ignores errors outside MEASURING).
+    void fail_before_start(const std::string& message);
 
     // UI update helpers
     void populate_current_config(const InputShaperConfig& config);
@@ -570,6 +572,16 @@ class InputShaperPanel : public OverlayBase {
 // Global instance accessor
 // Defined out of line: the ESP32 build, which excludes this panel, supplies its own.
 InputShaperPanel& get_global_input_shaper_panel();
+
+/// Gives a panel that is not on screen the app's API (and so its calibrator).
+// NAMESPACE_OK: beside get_global_input_shaper_panel(), the global every entry point calls
+void wire_input_shaper_panel(InputShaperPanel& panel, helix::IMoonrakerClient* client,
+                             helix::IMoonrakerAPI* api);
+
+/// Opens the panel wired to @p client and @p api: the one way in for every entry point.
+// NAMESPACE_OK: beside get_global_input_shaper_panel(), the global every entry point calls
+void open_input_shaper_panel(lv_obj_t* parent_screen, helix::IMoonrakerClient* client,
+                             helix::IMoonrakerAPI* api);
 
 /**
  * @brief Register XML event callbacks for input shaper panel
