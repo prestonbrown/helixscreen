@@ -156,7 +156,7 @@ constexpr ShellRow kShellRows[] = {
     {"box_turtle_enclosed", "Box Turtle (enclosed)"},
     {"btt_vivid", "BTT ViViD"},
     {"cfs", "Creality CFS"},
-    {"claymore", "HTLF 2 (Claymore)"},
+    {"claymore", "HTLF 2 Claymore"},
     {"elegoo_canvas", "Elegoo Canvas"},
     {"emu", "EMU"},
     {"ercf_rail", "ERCF"},
