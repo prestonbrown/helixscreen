@@ -13,6 +13,7 @@
 #include "app_globals.h"
 #include "calibration_history_store.h"
 #include "core/update_queue.h"
+#include "display_settings_manager.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
@@ -124,29 +125,37 @@ template <class Base> class RunnerFixtureOn : public Base {
         state.update_from_status({{"extruder", {{"temperature", actual_c}, {"target", target_c}}}});
         drain();
     }
-    [[nodiscard]] Stage stage() const {
-        return runner->flow()->stage();
+    [[nodiscard]] RotationDistanceRunner& run() const {
+        return run_ ? *run_ : *runner;
     }
-    void to_result(double left) {
-        to_extruding();
+    [[nodiscard]] Stage stage() const {
+        return run().flow()->stage();
+    }
+    /// @p another measures one more pass from the result of the last.
+    void to_result(double left, bool another = false) {
+        to_extruding(another);
         while (stage() == Stage::Extruding) {
             const auto reply = api->reply;
             reply();
             drain();
         }
         REQUIRE(stage() == Stage::Measure);
-        runner->measured(left);
+        run().measured(left);
         REQUIRE(stage() == Stage::Result);
     }
-    void to_extruding() {
-        REQUIRE(runner->start() == RotationDistanceRefusal::Ok);
-        const int target = runner->flow()->params().target_c;
+    void to_extruding(bool another = false) {
+        if (another) {
+            run().again();
+        } else {
+            REQUIRE(run().start() == RotationDistanceRefusal::Ok);
+        }
+        const int target = run().flow()->params().target_c;
         feed(25, target);
         feed(target, target);
         REQUIRE(stage() == Stage::Mark);
-        runner->set_mark(120.0);
+        run().set_mark(120.0);
         api->sent.clear();
-        runner->extrude();
+        run().extrude();
         REQUIRE(api->sent.size() == 1);
     }
 
@@ -155,6 +164,8 @@ template <class Base> class RunnerFixtureOn : public Base {
     std::unique_ptr<HeldApi> api;
     std::unique_ptr<helix_test::ScopedSharedResource<TemperatureController>> controller;
     std::unique_ptr<RotationDistanceRunner> runner;
+    /// The runner under test when the app shares it; else @c runner.
+    RotationDistanceRunner* run_ = nullptr;
 
   private:
     IMoonrakerAPI* previous_api_ = nullptr;
@@ -332,7 +343,7 @@ TEST_CASE_METHOD(RunnerFixture,
                                                  : rotation_distance::SaveOutcome::NextRestart));
     CHECK(runner->flow()->params().drive.rotation_distance ==
           Catch::Approx(answers ? 22.0 : 22.68));
-    // The skip button is "Measure again" here.
+    // The skip button starts another pass here.
     lv_subject_t* skip_hidden = lv_xml_get_subject(nullptr, "rot_dist_skip_hidden");
     REQUIRE(skip_hidden);
     CHECK(lv_subject_get_int(skip_hidden) == (answers ? 0 : 1));
@@ -392,4 +403,94 @@ TEST_CASE_METHOD(RunnerUiFixture,
     drain();
     CHECK(shared->flow()->mark_mm() == Catch::Approx(120.5));
     NavigationManager::instance().shutdown();
+}
+
+TEST_CASE_METHOD(RunnerUiFixture,
+                 "rotation distance screen: each result's buttons do what they are for",
+                 "[rotation_distance]") {
+    runner->init_subjects();
+    get_printer_state().init_subjects(false);
+    get_printer_state().set_klippy_state_sync(KlippyState::READY);
+    api->set_config_files({{"printer.cfg", "[extruder]\nrotation_distance: 22.68\n"}});
+    std::shared_ptr<RotationDistanceRunner> shared(std::move(runner));
+    helix_test::ScopedSharedResource<RotationDistanceRunner> scoped(shared);
+    get_rotation_distance_overlay().register_callbacks();
+
+    struct Case {
+        const char* result;
+        std::vector<double> left; ///< what each pass measures, the last one shown
+        bool no_match;
+        Stage skip; ///< the stage a tap leads to; Result where the button is hidden
+        Stage primary;
+    };
+    const auto c = GENERATE(values<Case>({
+        {"accurate", {20.0}, false, Stage::Result, Stage::Result},
+        {"a trim, too little fed", {23.0}, false, Stage::Heating, Stage::Saving},
+        {"a trim, too much fed", {17.0}, false, Stage::Heating, Stage::Saving},
+        {"far off once, no gearing fits", {60.0}, true, Stage::Result, Stage::Heating},
+        {"far off twice, no gearing fits", {60.0, 61.0}, true, Stage::Saving, Stage::Heating},
+    }));
+    const bool skip = GENERATE(true, false);
+    CAPTURE(c.result, skip);
+
+    run_ = shared.get();
+    for (size_t i = 0; i < c.left.size(); ++i) {
+        to_result(c.left[i], /*another=*/i > 0);
+    }
+    if (c.no_match) {
+        shared->no_match();
+        REQUIRE(shared->flow()->stage() == Stage::Result);
+        REQUIRE(shared->flow()->matches().empty());
+    }
+    const Stage expected = skip ? c.skip : c.primary;
+    lv_subject_t* hidden =
+        lv_xml_get_subject(nullptr, skip ? "rot_dist_skip_hidden" : "rot_dist_primary_hidden");
+    REQUIRE(hidden);
+    if (skip) {
+        CHECK((lv_subject_get_int(hidden) == 1) == (expected == Stage::Result));
+    }
+    lv_xml_get_event_cb(nullptr, skip ? "on_rot_dist_skip" : "on_rot_dist_primary")(nullptr);
+    CHECK(static_cast<int>(shared->flow()->stage()) == static_cast<int>(expected));
+    shared->cancel();
+    drain();
+    calibration::CalibrationHistory::instance().clear();
+}
+
+TEST_CASE_METHOD(
+    LVGLUITestFixture,
+    "rotation distance drawing: a slow strand is repainted when it moves, not each frame",
+    "[rotation_distance]") {
+    helix::Subject stage{};
+    helix::Subject fed{};
+    stage.init_int(static_cast<int>(Stage::Extruding));
+    fed.init_int(0);
+    lv_xml_register_subject(nullptr, "test_rot_stage", &stage);
+    lv_xml_register_subject(nullptr, "test_rot_fed", &fed);
+    const char* attrs[] = {"width",          "200",      "height",       "260",  "bind_stage",
+                           "test_rot_stage", "bind_fed", "test_rot_fed", nullptr};
+    auto* obj = static_cast<lv_obj_t*>(
+        lv_xml_create(lv_screen_active(), "rotation_distance_sketch", attrs));
+    REQUIRE(obj);
+    DisplaySettingsManager::instance().set_animations_enabled(true);
+    bool drawn = false;
+    int repaints = 0;
+    lv_obj_add_event_cb(
+        obj, [](lv_event_t* e) { *static_cast<bool*>(lv_event_get_user_data(e)) = true; },
+        LV_EVENT_DRAW_MAIN, &drawn);
+    process_lvgl(100);
+    lv_refr_now(nullptr);
+    // 1 mm a second, as the measured extrusion feeds.
+    for (int mm = 1; mm <= 5; ++mm) {
+        lv_subject_set_int(&fed, mm * 10);
+        for (int frame = 0; frame < 30; ++frame) {
+            drawn = false;
+            process_lvgl(33);
+            lv_refr_now(nullptr);
+            repaints += drawn ? 1 : 0;
+        }
+    }
+    INFO("repaints in 5 s: " << repaints);
+    CHECK(repaints >= 5);  // it still moves smoothly
+    CHECK(repaints <= 25); // about two per pixel of travel
+    lv_obj_delete(obj);
 }

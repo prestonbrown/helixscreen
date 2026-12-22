@@ -17,7 +17,6 @@
 namespace helix::ui {
 
 using rotation_distance::Stage;
-using rotation_distance::Verdict;
 
 namespace {
 
@@ -48,10 +47,18 @@ void RotationDistanceOverlay::register_callbacks() {
          }},
         {"on_rot_dist_start",
          [](lv_event_t*) { with_runner([](RotationDistanceRunner& r) { (void)r.start(); }); }},
-        {"on_rot_dist_back", [](lv_event_t*) { get_rotation_distance_overlay().back_clicked(); }},
-        {"on_rot_dist_skip", [](lv_event_t*) { get_rotation_distance_overlay().skip_clicked(); }},
+        {"on_rot_dist_back",
+         [](lv_event_t*) {
+             get_rotation_distance_overlay().clicked(&RotationDistanceButtons::back);
+         }},
+        {"on_rot_dist_skip",
+         [](lv_event_t*) {
+             get_rotation_distance_overlay().clicked(&RotationDistanceButtons::skip);
+         }},
         {"on_rot_dist_primary",
-         [](lv_event_t*) { get_rotation_distance_overlay().primary_clicked(); }},
+         [](lv_event_t*) {
+             get_rotation_distance_overlay().clicked(&RotationDistanceButtons::primary);
+         }},
         {"on_rot_dist_edit_mark",
          [](lv_event_t*) { get_rotation_distance_overlay().enter_distance(); }},
         {"on_rot_dist_edit",
@@ -98,93 +105,48 @@ void RotationDistanceOverlay::enter_distance() {
     ui_keypad_show(&config);
 }
 
-void RotationDistanceOverlay::back_clicked() {
-    auto* runner = get_rotation_distance_runner();
-    if (runner && runner->flow() && runner->flow()->stage() == Stage::Gear) {
-        runner->back_to_result();
-        return;
-    }
-    // Leaving ends the run in on_dismissed().
-    helix::nav::go_back();
-}
-
-void RotationDistanceOverlay::skip_clicked() {
+void RotationDistanceOverlay::clicked(RotationDistanceButton RotationDistanceButtons::*button) {
     auto* runner = get_rotation_distance_runner();
     const auto* flow = runner ? runner->flow() : nullptr;
-    if (!flow) {
-        return;
-    }
-    switch (flow->stage()) {
-    case Stage::Mark:
-        if (flow->mark_mm() > 0.0) {
-            enter_distance();
-        } else {
-            runner->prime();
-        }
+    // Without a run the footer has only the way out.
+    const auto act =
+        flow ? (rotation_distance_buttons(*flow).*button).act : RotationDistanceAct::Leave;
+    switch (act) {
+    case RotationDistanceAct::None:
         break;
-    case Stage::Measure:
-        runner->mark_gone();
-        break;
-    case Stage::Result:
-        if (flow->matches().empty()) {
-            runner->save();
-        } else {
-            runner->again();
-        }
-        break;
-    case Stage::Gear:
-        runner->no_match();
-        break;
-    case Stage::Saved:
-        runner->again();
-        break;
-    default:
-        break;
-    }
-}
-
-void RotationDistanceOverlay::primary_clicked() {
-    auto* runner = get_rotation_distance_runner();
-    const auto* flow = runner ? runner->flow() : nullptr;
-    if (!flow) {
-        return;
-    }
-    switch (flow->stage()) {
-    case Stage::Mark:
-        if (flow->planned_mm() > 0.0) {
-            runner->extrude();
-        } else {
-            enter_distance();
-        }
-        break;
-    case Stage::Measure:
-        enter_distance();
-        break;
-    case Stage::Result:
-        if (flow->result().verdict == Verdict::Trim) {
-            runner->save();
-        } else if (flow->result().verdict == Verdict::Accurate) {
-            helix::nav::go_back();
-        } else if (!flow->matches().empty()) {
-            runner->show_gears();
-        } else {
-            runner->again();
-        }
-        break;
-    case Stage::Gear:
-        runner->save_gear();
-        break;
-    case Stage::Saved:
-        if (flow->must_verify()) {
-            runner->again();
-        } else {
-            helix::nav::go_back();
-        }
-        break;
-    case Stage::Ended:
+    case RotationDistanceAct::Leave:
+        // Leaving ends the run in on_dismissed().
         helix::nav::go_back();
         break;
-    default:
+    case RotationDistanceAct::EnterDistance:
+        enter_distance();
+        break;
+    case RotationDistanceAct::Prime:
+        runner->prime();
+        break;
+    case RotationDistanceAct::Extrude:
+        runner->extrude();
+        break;
+    case RotationDistanceAct::MarkGone:
+        runner->mark_gone();
+        break;
+    case RotationDistanceAct::Save:
+        runner->save();
+        break;
+    case RotationDistanceAct::Again:
+        runner->again();
+        break;
+    case RotationDistanceAct::ShowGears:
+        runner->show_gears();
+        break;
+    case RotationDistanceAct::SaveGear:
+        runner->save_gear();
+        break;
+    case RotationDistanceAct::BackToResult:
+        runner->back_to_result();
+        break;
+    case RotationDistanceAct::NoMatch:
+        runner->no_match();
         break;
     }
 }

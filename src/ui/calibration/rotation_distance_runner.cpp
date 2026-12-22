@@ -112,6 +112,81 @@ RotationDistanceRunner* get_rotation_distance_runner() {
     return PanelWidgetManager::instance().shared_resource<RotationDistanceRunner>();
 }
 
+RotationDistanceButtons rotation_distance_buttons(const rotation_distance::Flow& f) {
+    using Act = RotationDistanceAct;
+    RotationDistanceButtons b;
+    b.back = {Act::Leave, lv_tr("Stop")};
+    switch (f.stage()) {
+    case Stage::Setup:
+    case Stage::Heating:
+    case Stage::Extruding:
+        break;
+    case Stage::Mark:
+        if (f.mark_mm() > 0.0) {
+            b.skip = {Act::EnterDistance, lv_tr("Change distance")};
+        } else {
+            b.skip = {Act::Prime,
+                      fmt::format(fmt::runtime(lv_tr("Load {} mm")), std::lround(f.prime_mm()))};
+        }
+        if (f.planned_mm() > 0.0) {
+            b.primary = {Act::Extrude, fmt::format(fmt::runtime(lv_tr("Extrude {} mm")),
+                                                   std::lround(f.planned_mm()))};
+        } else {
+            b.primary = {Act::EnterDistance, lv_tr("Enter distance to mark")};
+        }
+        b.primary_off = f.busy();
+        break;
+    case Stage::Measure:
+        b.skip = {Act::MarkGone, lv_tr("The mark went in")};
+        b.primary = {Act::EnterDistance, lv_tr("Enter remaining distance")};
+        break;
+    case Stage::Result: {
+        const RotationDistanceButton again{Act::Again, lv_tr("Run again")};
+        b.back = {Act::Leave, lv_tr("Close")};
+        b.primary = again;
+        if (f.result().verdict == Verdict::Trim) {
+            b.skip = again;
+            b.primary = {Act::Save, lv_tr("Save")};
+        } else if (f.result().verdict == Verdict::Accurate) {
+            b.back = {};
+            b.primary = {Act::Leave, lv_tr("Done")};
+        } else if (!f.matches().empty()) {
+            b.skip = again;
+            b.primary = {Act::ShowGears, lv_tr("Fix the gears")};
+        } else if (f.result().verdict == Verdict::GearSuspect && f.far_off_repeated()) {
+            b.skip = {Act::Save, lv_tr("Save anyway")};
+        }
+        break;
+    }
+    case Stage::Gear:
+        b.back = {Act::BackToResult, lv_tr("Back")};
+        b.skip = {Act::NoMatch, lv_tr("None of these")};
+        b.primary = {Act::SaveGear, lv_tr("Save and restart")};
+        break;
+    case Stage::Saving:
+        b.back = {};
+        break;
+    case Stage::Saved:
+        b.back = {};
+        b.primary = {Act::Leave, lv_tr("Done")};
+        if (f.must_verify()) {
+            b.back = {Act::Leave, lv_tr("Close")};
+            b.primary = {Act::Again, lv_tr("Run again")};
+        } else if (f.save_outcome() == SaveOutcome::Applied) {
+            b.skip = {Act::Again, lv_tr("Run again")};
+        }
+        break;
+    case Stage::Ended:
+        b.back = {};
+        b.primary = {Act::Leave, lv_tr("Done")};
+        break;
+    }
+    if (f.busy()) {
+        b.skip = {};
+    }
+    return b;
+}
+
 RotationDistanceRunner::RotationDistanceRunner(PrinterState& state, Clock clock)
     : state_(state), clock_(std::move(clock)) {}
 
@@ -904,81 +979,19 @@ void RotationDistanceRunner::set_words(const std::string& title, const std::stri
 }
 
 void RotationDistanceRunner::publish_buttons() {
-    const Flow& f = *flow_;
-    const char* back = lv_tr("Stop");
-    std::string skip;
-    std::string primary;
-    bool primary_off = false;
-    switch (f.stage()) {
-    case Stage::Setup:
-    case Stage::Heating:
-    case Stage::Extruding:
-        break;
-    case Stage::Mark:
-        skip = f.mark_mm() > 0.0
-                   ? std::string(lv_tr("Change distance"))
-                   : fmt::format(fmt::runtime(lv_tr("Load {} mm")), std::lround(f.prime_mm()));
-        primary = f.planned_mm() > 0.0 ? fmt::format(fmt::runtime(lv_tr("Extrude {} mm")),
-                                                     std::lround(f.planned_mm()))
-                                       : std::string(lv_tr("Enter distance to mark"));
-        primary_off = f.busy();
-        break;
-    case Stage::Measure:
-        skip = lv_tr("The mark went in");
-        primary = lv_tr("Enter remaining distance");
-        break;
-    case Stage::Result:
-        back = lv_tr("Close");
-        primary = lv_tr("Run again");
-        if (f.result().verdict == Verdict::Trim) {
-            skip = primary;
-            primary = lv_tr("Save");
-        } else if (f.result().verdict == Verdict::Accurate) {
-            back = nullptr;
-            primary = lv_tr("Done");
-        } else if (!f.matches().empty()) {
-            skip = primary;
-            primary = lv_tr("Fix the gears");
-        } else if (f.result().verdict == Verdict::GearSuspect && f.far_off_repeated()) {
-            skip = lv_tr("Save anyway");
+    const RotationDistanceButtons b = rotation_distance_buttons(*flow_);
+    // A hidden button keeps its words, so nothing flickers on the way out.
+    const auto show = [](const RotationDistanceButton& button, auto& text, lv_subject_t* hidden) {
+        const bool shown = button.act != RotationDistanceAct::None;
+        if (shown) {
+            text.set(button.label);
         }
-        break;
-    case Stage::Gear:
-        back = lv_tr("Back");
-        skip = lv_tr("None of these");
-        primary = lv_tr("Save and restart");
-        break;
-    case Stage::Saving:
-        back = nullptr;
-        break;
-    case Stage::Saved:
-        back = nullptr;
-        primary = lv_tr("Done");
-        if (f.must_verify()) {
-            back = lv_tr("Close");
-            primary = lv_tr("Run again");
-        } else if (f.save_outcome() == SaveOutcome::Applied) {
-            skip = lv_tr("Run again");
-        }
-        break;
-    case Stage::Ended:
-        back = nullptr;
-        primary = lv_tr("Done");
-        break;
-    }
-    if (back) {
-        back_.set(back);
-    }
-    if (!skip.empty()) {
-        skip_.set(skip);
-    }
-    if (!primary.empty()) {
-        primary_.set(primary);
-    }
-    lv_subject_set_int(&back_hidden_, back ? 0 : 1);
-    lv_subject_set_int(&skip_hidden_, !skip.empty() && !f.busy() ? 0 : 1);
-    lv_subject_set_int(&primary_hidden_, primary.empty() ? 1 : 0);
-    lv_subject_set_int(&primary_off_, primary_off ? 1 : 0);
+        lv_subject_set_int(hidden, shown ? 0 : 1);
+    };
+    show(b.back, back_, &back_hidden_);
+    show(b.skip, skip_, &skip_hidden_);
+    show(b.primary, primary_, &primary_hidden_);
+    lv_subject_set_int(&primary_off_, b.primary_off ? 1 : 0);
 }
 
 } // namespace helix::ui

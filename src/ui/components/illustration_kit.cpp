@@ -24,6 +24,32 @@ float smoothstep(float u) {
     return u * u * (3.0f - 2.0f * u);
 }
 
+void fill_area(lv_layer_t* layer, const lv_area_t& area, lv_color_t color, lv_opa_t opa,
+               int32_t radius) {
+    lv_draw_rect_dsc_t dsc;
+    lv_draw_rect_dsc_init(&dsc);
+    dsc.bg_color = color;
+    dsc.bg_opa = opa;
+    dsc.radius = radius;
+    lv_draw_rect(layer, &dsc, &area);
+}
+
+void draw_line(lv_layer_t* layer, Pt a, Pt b, lv_color_t color, int32_t width, lv_opa_t opa,
+               int32_t dash, bool round_ends) {
+    lv_draw_line_dsc_t dsc;
+    lv_draw_line_dsc_init(&dsc);
+    dsc.color = color;
+    dsc.width = width;
+    dsc.opa = opa;
+    dsc.dash_width = dash;
+    dsc.dash_gap = dash;
+    dsc.round_start = round_ends ? 1 : 0;
+    dsc.round_end = round_ends ? 1 : 0;
+    dsc.p1 = precise(a);
+    dsc.p2 = precise(b);
+    lv_draw_line(layer, &dsc);
+}
+
 } // namespace
 
 void fill_rect(lv_layer_t* layer, float x1, float y1, float x2, float y2, lv_color_t color,
@@ -31,13 +57,15 @@ void fill_rect(lv_layer_t* layer, float x1, float y1, float x2, float y2, lv_col
     if (x2 <= x1 || y2 <= y1) {
         return;
     }
-    lv_draw_rect_dsc_t dsc;
-    lv_draw_rect_dsc_init(&dsc);
-    dsc.bg_color = color;
-    dsc.bg_opa = opa;
-    dsc.radius = static_cast<int32_t>(radius);
-    const lv_area_t area = area_of(x1, y1, x2, y2);
-    lv_draw_rect(layer, &dsc, &area);
+    fill_area(layer, area_of(x1, y1, x2, y2), color, opa, static_cast<int32_t>(radius));
+}
+
+void fill_pixels(lv_layer_t* layer, float x1, float y1, float x2, float y2, lv_color_t color,
+                 lv_opa_t opa, int32_t radius) {
+    fill_area(layer,
+              {static_cast<int32_t>(x1), static_cast<int32_t>(y1), static_cast<int32_t>(x2),
+               static_cast<int32_t>(y2)},
+              color, opa, radius);
 }
 
 void outline_rect(lv_layer_t* layer, float x1, float y1, float x2, float y2, lv_color_t color,
@@ -53,11 +81,11 @@ void outline_rect(lv_layer_t* layer, float x1, float y1, float x2, float y2, lv_
     lv_draw_rect(layer, &dsc, &area);
 }
 
-void fill_triangle(lv_layer_t* layer, Pt a, Pt b, Pt c, lv_color_t color) {
+void fill_triangle(lv_layer_t* layer, Pt a, Pt b, Pt c, lv_color_t color, lv_opa_t opa) {
     lv_draw_triangle_dsc_t dsc;
     lv_draw_triangle_dsc_init(&dsc);
     dsc.color = color;
-    dsc.opa = LV_OPA_COVER;
+    dsc.opa = opa;
     dsc.p[0] = precise(a);
     dsc.p[1] = precise(b);
     dsc.p[2] = precise(c);
@@ -71,16 +99,11 @@ void fill_circle(lv_layer_t* layer, Pt center, float r, lv_color_t color) {
 
 void stroke(lv_layer_t* layer, Pt a, Pt b, lv_color_t color, int32_t width, lv_opa_t opa,
             int32_t dash) {
-    lv_draw_line_dsc_t dsc;
-    lv_draw_line_dsc_init(&dsc);
-    dsc.color = color;
-    dsc.width = width;
-    dsc.opa = opa;
-    dsc.dash_width = dash;
-    dsc.dash_gap = dash;
-    dsc.p1 = precise(a);
-    dsc.p2 = precise(b);
-    lv_draw_line(layer, &dsc);
+    draw_line(layer, a, b, color, width, opa, dash, false);
+}
+
+void stroke_round(lv_layer_t* layer, Pt a, Pt b, lv_color_t color, int32_t width, lv_opa_t opa) {
+    draw_line(layer, a, b, color, width, opa, 0, true);
 }
 
 void text_centered(lv_layer_t* layer, const char* text, Pt center, const lv_font_t* font,

@@ -44,6 +44,38 @@ enum class RotationDistanceRefusal : int {
     LaneLoaded, ///< a filament system holds the filament: it cannot be marked and hand fed
 };
 
+/// What a footer button does.
+enum class RotationDistanceAct {
+    None, ///< the button is hidden
+    Leave,
+    EnterDistance,
+    Prime,
+    Extrude,
+    MarkGone,
+    Save,
+    Again,
+    ShowGears,
+    SaveGear,
+    BackToResult,
+    NoMatch,
+};
+
+struct RotationDistanceButton {
+    RotationDistanceAct act = RotationDistanceAct::None;
+    std::string label;
+};
+
+/// The footer for a moment of the run: each button's words and what a tap on it does.
+struct RotationDistanceButtons {
+    RotationDistanceButton back;
+    RotationDistanceButton skip;
+    RotationDistanceButton primary;
+    bool primary_off = false; ///< shown but disabled
+};
+
+[[nodiscard]] RotationDistanceButtons
+rotation_distance_buttons(const rotation_distance::Flow& flow);
+
 class RotationDistanceRunner {
   public:
     using Clock = std::function<std::chrono::steady_clock::time_point()>;

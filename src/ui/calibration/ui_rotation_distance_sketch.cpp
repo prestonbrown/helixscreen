@@ -28,12 +28,17 @@ using rotation_distance::Stage;
 constexpr uint32_t kCaliperLoopMs = 4500;
 /// How long the strand takes to reach a new bind_fed value, which arrives once a second.
 constexpr uint32_t kFedGlideMs = 1000;
+/// The strand moves a pixel or two a second while Klipper extrudes on the same CPU, so the
+/// drawing is repainted by the distance moved and not by the frame.
+constexpr float kRepaintPx = 0.5f;
 
 struct Sketch {
     int stage = 0;
     int mark = 0;     ///< tenths of a mm, 0 for none typed
-    float fed = 0.0f; ///< tenths of a mm, as drawn
-    int asked = 0;    ///< tenths of a mm
+    float fed = 0.0f; ///< tenths of a mm
+    float painted_fed = 0.0f;
+    float px_per_tenth = 0.0f; ///< the drawing's scale, 0 before it is first drawn
+    int asked = 0;             ///< tenths of a mm
     float opening = 1.0f;
     std::string readout;
     std::string target;
@@ -45,7 +50,7 @@ Sketch* sketch_of(void* obj) {
 
 void on_draw(lv_event_t* e) {
     auto* obj = lv_event_get_current_target_obj(e);
-    const Sketch* s = sketch_of(obj);
+    Sketch* s = sketch_of(obj);
     lv_layer_t* layer = lv_event_get_layer(e);
     lv_area_t c;
     lv_obj_get_content_coords(obj, &c);
@@ -80,6 +85,7 @@ void on_draw(lv_event_t* e) {
                                   ? static_cast<float>(s->mark)
                                   : static_cast<float>(rotation_distance::kSuggestedMarkMm) * 10.0f;
     const float px_per_tenth = (rim - top) / mark_tenths;
+    s->px_per_tenth = px_per_tenth;
     const float moved = s->fed * px_per_tenth;
     // Where the mark is, and on the result where it should have stopped. The gap between them is
     // a few pixels at scale, so it is drawn at least a line of text tall.
@@ -192,7 +198,11 @@ void opening_exec(void* obj, int32_t t_ms) {
 void fed_exec(void* obj, int32_t hundredths) {
     if (Sketch* s = sketch_of(obj)) {
         s->fed = static_cast<float>(hundredths) / 10.0f;
-        lv_obj_invalidate(static_cast<lv_obj_t*>(obj));
+        const float moved_px = std::fabs(s->fed - s->painted_fed) * s->px_per_tenth;
+        if (moved_px >= kRepaintPx || s->px_per_tenth <= 0.0f) {
+            s->painted_fed = s->fed;
+            lv_obj_invalidate(static_cast<lv_obj_t*>(obj));
+        }
     }
 }
 

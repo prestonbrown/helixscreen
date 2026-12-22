@@ -2,6 +2,7 @@
 #pragma once
 
 #include "overlay_base.h"
+#include "rotation_distance_runner.h"
 
 namespace helix::ui {
 
@@ -23,10 +24,8 @@ class RotationDistanceOverlay : public OverlayBase {
     void on_deactivating(DeactivateReason reason) override;
     void on_dismissed() override;
 
-    // The footer's buttons, whose meaning follows the run's stage.
-    void back_clicked();
-    void skip_clicked();
-    void primary_clicked();
+    /// A tap on one of the footer's buttons: does what rotation_distance_buttons() gives it.
+    void clicked(RotationDistanceButton RotationDistanceButtons::*button);
     /// The caliper's reading, on the keypad: to the mark, or what is left after extruding.
     void enter_distance();
 };
