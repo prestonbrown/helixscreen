@@ -445,7 +445,8 @@ class PanelWidgetConfig {
     /// unedited default) is left for switch_to_grid() to restore. Per-widget
     /// config carries across for every id that survives.
     ///
-    /// @p persist false is for a printer that is not CONNECTED and READY: a
+    /// @p persist false is for a printer that is not CONNECTED, READY and
+    /// discovered: a
     /// pending block, or a default whose grid changed, is resolved in memory
     /// for display and left pending (empty signature), with nothing saved;
     /// an already resolved default on the same grid is left alone.

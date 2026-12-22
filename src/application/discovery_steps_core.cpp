@@ -21,6 +21,7 @@
 #include "light_button_config.h"
 #include "material_z_offset_state.h"
 #include "pa_calibration_run.h"
+#include "printer_capabilities_state.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
 #include "printer_fan_state.h"
@@ -290,6 +291,12 @@ void settle_light_buttons_step(DiscoveryContext&) {
     settle_light_buttons();
 }
 
+// Last, so whatever persists a decision based on the capability subjects waits until every
+// step above has written them.
+void hardware_discovered_step(DiscoveryContext& ctx) {
+    ctx.api.printer_state().capabilities_state().set_hardware_discovered(true);
+}
+
 constexpr DiscoveryStep kCoreSteps[] = {
     {"set_hardware", false, set_hardware_step, nullptr},
     {"zoffset_persistence", false, zoffset_persistence_step, nullptr},
@@ -308,6 +315,7 @@ constexpr DiscoveryStep kCoreSteps[] = {
     {"pending_remap_recovery", false, pending_remap_recovery_step, nullptr},
     {"timelapse_mode_restore", false, timelapse_mode_restore_step, nullptr},
     {"settle_light_buttons", false, settle_light_buttons_step, nullptr},
+    {"hardware_discovered", false, hardware_discovered_step, nullptr},
 };
 
 } // namespace

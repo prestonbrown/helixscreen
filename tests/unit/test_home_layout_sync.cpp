@@ -510,6 +510,7 @@ class SeedPopulateFixture : public HomeLayoutSyncFixture {
         pin("printer_has_spoolman", 0);
         pin("printer_connection_state", static_cast<int>(ConnectionState::CONNECTED));
         pin("klippy_state", static_cast<int>(KlippyState::READY));
+        pin("printer_hardware_discovered", 1);
 
         lv_display_t* disp = lv_display_get_default();
         REQUIRE(disp != nullptr);

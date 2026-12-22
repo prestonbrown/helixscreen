@@ -747,12 +747,13 @@ the page, in the `serialize_pages()` payload, so a parked per-grid copy carries 
   hash still matches the whole layout; otherwise the layout loads as the user's.
 - **When it re-resolves:** at the top of `PanelWidgetManager::populate_widgets`
   (`refresh_live_default`), before enabled ids are collected and before the "Widget list
-  unchanged" early return. Only while the printer is connected and Klippy is READY (a teardown
-  or retarget zeroes subjects such as `ams_slot_count` and must not reshuffle the panel), only
+  unchanged" early return. Only while the printer is connected, Klippy is READY and a discovery
+  pass has completed (`printer_hardware_discovered`; a teardown or retarget zeroes subjects such
+  as `ams_slot_count`, and Klippy can report READY while they all still read 0), only
   for an unedited page, only when its signature differs, and not while home Edit Mode is open
   (`PanelWidgetConfig::set_edit_session_open`). The signature is compared before any entries
   are built. A changed signature saves once; an unchanged one writes nothing.
-- **Offline** (not CONNECTED): a pending block, or an unedited default whose grid changed, is
+- **Offline** (not CONNECTED, or READY before discovery completed): a pending block, or an unedited default whose grid changed, is
   resolved in memory so the panel has something to show, but the block stays pending (empty
   signature) and nothing is saved, since the subjects may still hold a previous printer's
   capabilities. A default that has already resolved is left as it is. The first READY populate
