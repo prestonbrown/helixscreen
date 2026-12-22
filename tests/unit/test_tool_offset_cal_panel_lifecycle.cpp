@@ -11,9 +11,11 @@
  */
 
 #include "ui_guided_device_flow.h"
+#include "ui_modal.h"
 #include "ui_panel_calibration_tool_offset.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../toolchanger_panel_fixture.h"
 #include "app_globals.h"
@@ -263,6 +265,8 @@ TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: Save commits a pending
     panel.init_subjects();
     panel.on_activate();
     client->clear_gcode_script_history();
+    // The Save button's confirmation reads the facts again, so a Z-only save reaches here
+    // when the tools went clean while its dialog was up.
     panel.send_save();
     // The apply's success callback sends SAVE_CONFIG; pump until both are out.
     REQUIRE(pump_until([&] { return client->gcode_script_history().size() >= 2; }, 50));
@@ -270,6 +274,16 @@ TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: Save commits a pending
     const auto& hist = client->gcode_script_history();
     CHECK(hist[hist.size() - 2] == "Z_OFFSET_APPLY_PROBE");
     CHECK(hist.back() == "SAVE_CONFIG");
+
+    // Saving only the machine-wide Z adjustment calibrated no tool.
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+    ps.set_klippy_state_sync(helix::KlippyState::STARTUP);
+    ps.set_klippy_state_sync(helix::KlippyState::READY);
+    for (int i = 0; i < 50; ++i) {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+    CHECK(history.entry("tool_offsets") == nullptr);
 
     panel.on_deactivate(DeactivateReason::NavigateAway);
     panel.cleanup();
@@ -433,7 +447,10 @@ TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: a saved calibration is
     client->clear_gcode_script_history();
     REQUIRE(history.entry("tool_offsets") == nullptr);
 
-    panel.send_save();
+    panel.save_offsets(); // the Save button's handler
+    if (ModalStack::instance().top_dialog()) {
+        helix::test::answer_top_modal("btn_primary"); // the restart warning
+    }
     // Nothing is recorded until the printer has taken the save.
     // The save ends in SAVE_CONFIG, which restarts Klipper; the restart confirms it.
     REQUIRE(pump_until(

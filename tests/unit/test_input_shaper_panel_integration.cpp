@@ -14,7 +14,6 @@
  * full SHAPER_CALIBRATE transcript.
  */
 
-#include "../../include/calibration_history_store.h"
 #include "../../include/calibration_types.h"
 #include "../../include/core/update_queue.h"
 #include "../../include/input_shaper_calibrator.h"
@@ -404,75 +403,6 @@ TEST_CASE_METHOD(InputShaperDeltaFixture,
     // stays clear - LVGL hides children through the parent, not their flags).
     CHECK_FALSE(lv_obj_is_hidden(view_widget(view_, "fw_overwrite_warn_y")));
     CHECK(lv_obj_is_hidden(view_widget(view_, "result_card_x")));
-}
-
-TEST_CASE_METHOD(InputShaperDeltaFixture,
-                 "close drops the stored X result so a Y-only apply never sends X",
-                 "[input_shaper][panel][apply][stale_x]") {
-    // RAII spdlog capture: the mock client logs every SET_INPUT_SHAPER with
-    // its full arguments, which is the observable for what Apply sent.
-    class GcodeLogCapture {
-      public:
-        GcodeLogCapture() : sink_(std::make_shared<spdlog::sinks::ringbuffer_sink_mt>(256)) {
-            sink_->set_level(spdlog::level::trace);
-            helix::attach_log_sink(*spdlog::default_logger(), sink_);
-        }
-        ~GcodeLogCapture() {
-            helix::detach_log_sink(*spdlog::default_logger(), sink_);
-        }
-        [[nodiscard]] int count(const std::string& needle) const {
-            int n = 0;
-            for (const auto& l : sink_->last_formatted(256)) {
-                if (l.find(needle) != std::string::npos) {
-                    ++n;
-                }
-            }
-            return n;
-        }
-
-      private:
-        std::shared_ptr<spdlog::sinks::ringbuffer_sink_mt> sink_;
-    } capture;
-
-    auto& history = helix::calibration::CalibrationHistory::instance();
-    history.clear();
-
-    // 1. Calibrate All stores an X result.
-    panel_->handle_calibrate_all_clicked();
-    REQUIRE(pump_until([&] { return panel_state() == 2; }, false));
-    REQUIRE(subject_int("is_results_has_x") == 1);
-
-    // 2. Close the results - clear_results() must drop the stored X result.
-    panel_->handle_close_clicked();
-    helix::ui::UpdateQueue::instance().drain();
-
-    // 3. A later Y-only calibration + Apply must send SET_INPUT_SHAPER for Y
-    //    only; a stale x_result_ would silently re-send X with the previous
-    //    session's values.
-    panel_->handle_calibrate_y_clicked();
-    REQUIRE(pump_until([&] { return panel_state() == 2; }, false));
-
-    panel_->handle_apply_clicked();
-    // The apply chain is async (lifetime-deferred success callbacks)
-    for (int i = 0; i < 20; ++i) {
-        lv_tick_inc(100);
-        lv_timer_handler_safe();
-        helix::ui::UpdateQueue::instance().drain();
-        if (capture.count("SET_INPUT_SHAPER") > 0) {
-            break;
-        }
-    }
-
-    CHECK(capture.count("SHAPER_TYPE_X") == 0);
-    CHECK(capture.count("SHAPER_TYPE_Y") == 1);
-
-    // The applied shaper is what the Calibration screen records: Y only, and
-    // not the discarded Calibrate All's X.
-    const auto* recorded = history.entry("input_shaper");
-    REQUIRE(recorded != nullptr);
-    CHECK(recorded->values.contains("y"));
-    CHECK_FALSE(recorded->values.contains("x"));
-    history.clear();
 }
 
 // Test print pattern

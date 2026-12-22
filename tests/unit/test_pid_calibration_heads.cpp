@@ -507,9 +507,17 @@ TEST_CASE_METHOD(PidHeadsFixture, "A finished calibration waits for the user's c
         CHECK(history.entry("heaters") != nullptr);
     }
     SECTION("Keep for Now sends nothing") {
+        // The bed was tuned in an earlier run; tuning the nozzle must not erase it.
+        history.record(api, "heaters", "Bed Kp 1",
+                       nlohmann::json{{"heater_bed", {{"control", "pid"}, {"kp", 1.0}}}});
         Access::result_keep(panel);
         helix::ui::UpdateQueue::instance().drain_until_empty();
-        CHECK(history.entry("heaters") != nullptr);
+        REQUIRE(history.entry("heaters") != nullptr);
+        const auto& kept = history.entry("heaters")->values;
+        CHECK(kept.contains("heater_bed"));
+        REQUIRE(kept.contains("extruder"));
+        CHECK(kept["extruder"]["kp"].get<double>() == Catch::Approx(25.0));
+        CHECK_FALSE(kept["extruder"]["date"].get<std::string>().empty());
         CHECK_FALSE(sent("SAVE_CONFIG"));
         CHECK(client.call_count("printer.restart") == restarts);
         CHECK(panel.get_state() == PIDCalibrationPanel::State::IDLE);

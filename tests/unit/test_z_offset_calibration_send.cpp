@@ -298,6 +298,50 @@ bool sent_any(const std::vector<std::string>& scripts, const std::string& needle
 } // namespace
 
 TEST_CASE_METHOD(CalibrationSendFixture,
+                 "Calibration accept: the recorded run holds the staged value",
+                 "[ui_integration][zoffset][history]") {
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+
+    SECTION("Save to Config") {
+        auto& settings = helix::SettingsManager::instance();
+        settings.init_subjects();
+        settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Show));
+        use_strategy(ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
+        MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+        MoonrakerAPI api(client, get_printer_state());
+        ZOffsetCalibrationPanel panel;
+        panel.init_subjects();
+        panel.set_api(&api);
+        helix::MoonrakerClientMockTestAccess::stage_config_change(client, "probe", "z_offset",
+                                                                  "1.234");
+        send_accept_of(panel);
+        for (int i = 0; i < 20; ++i) {
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+        }
+        REQUIRE(panel.get_state() == ZOffsetCalibrationPanel::State::REVIEW);
+        ZOffsetCalibrationTestAccess::result_save(panel);
+        for (int i = 0; i < 20; ++i) {
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+        }
+        // The save is confirmed by the restart it ends in.
+        state().set_klippy_state_sync(helix::KlippyState::STARTUP);
+        state().set_klippy_state_sync(helix::KlippyState::READY);
+        for (int i = 0; i < 20; ++i) {
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+        }
+        settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Auto));
+    }
+    SECTION("saving off") {
+        probe_accept_scripts(helix::zoffset::SaveMode::Hide);
+    }
+
+    REQUIRE(history.entry("z_offset") != nullptr);
+    CHECK(history.entry("z_offset")->values["z_offset"].get<double>() == Catch::Approx(1.234));
+    history.clear();
+}
+
+TEST_CASE_METHOD(CalibrationSendFixture,
                  "Calibration accept: saving off accepts without writing the config",
                  "[ui_integration][zoffset][save-toggle]") {
     const auto sent = probe_accept_scripts(helix::zoffset::SaveMode::Hide);
@@ -340,7 +384,9 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     SECTION("Keep for Now leaves it staged") {
         ZOffsetCalibrationTestAccess::result_keep(panel);
         settle();
-        CHECK(history.entry("z_offset") != nullptr);
+        REQUIRE(history.entry("z_offset") != nullptr);
+        // The staged value SAVE_CONFIG would write, not the nozzle height at ACCEPT.
+        CHECK(history.entry("z_offset")->values["z_offset"].get<double>() == Catch::Approx(1.234));
         CHECK_FALSE(sent_any(client.gcode_script_history(), "SAVE_CONFIG"));
         CHECK(client.call_count("printer.restart") == restarts);
     }

@@ -594,10 +594,14 @@ void ToolOffsetCalibrationPanel::send_save() {
         api, save_watch_, ps.profile_state().z_offset_save_strategy(), ps.get_discovery(),
         helix::zoffset::folds_global(facts),
         object_lifetime_.bg_cb("ToolOffsetCal::saved",
-                               [this, api]() {
+                               [this, api, tools_saved = facts.tools_dirty]() {
                                    last_error_.clear();
-                                   helix::calibration::CalibrationHistory::instance().record(
-                                       *api, "tool_offsets", "", nlohmann::json::object());
+                                   // A save of only the machine-wide Z adjustment calibrated no
+                                   // tool.
+                                   if (tools_saved) {
+                                       helix::calibration::CalibrationHistory::instance().record(
+                                           *api, "tool_offsets", "", nlohmann::json::object());
+                                   }
                                    lv_subject_set_string(&status_, lv_tr("Offsets saved"));
                                    NOTIFY_SUCCESS("{}", lv_tr("Tool offsets saved"));
                                }),

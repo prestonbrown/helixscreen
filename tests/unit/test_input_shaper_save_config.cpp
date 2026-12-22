@@ -40,6 +40,7 @@
 #include "../test_helpers/moonraker_client_test_access.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
+#include "calibration_history_store.h"
 #include "core/http_executor.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
@@ -52,7 +53,9 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
+using nlohmann::json;
 using namespace helix;
 using namespace helix::ui;
 
@@ -584,4 +587,56 @@ TEST_CASE_METHOD(SaveConfigFixture,
     CHECK(applied->shaper_type_x == "mzv");
     CHECK(applied->shaper_freq_x == Catch::Approx(41.6f));
     get_printer_state().calibration_state().reset_klippy_volatile();
+}
+
+// The Calibration screen records the shaper the Save button kept.
+
+TEST_CASE_METHOD(SaveConfigFixture, "the Save button records the saved shaper for both axes",
+                 "[input_shaper][save_config][history]") {
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+    ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
+    ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
+    client_.set_config_settings_section("input_shaper", {{"shaper_type_x", "mzv"},
+                                                         {"shaper_freq_x", 41.6},
+                                                         {"shaper_type_y", "mzv"},
+                                                         {"shaper_freq_y", 32.6}});
+    REQUIRE(history.entry("input_shaper") == nullptr);
+
+    panel_.handle_save_clicked();
+    REQUIRE(settle());
+
+    const auto* entry = history.entry("input_shaper");
+    REQUIRE(entry != nullptr);
+    CHECK(entry->values["x"]["type"] == "mzv");
+    CHECK(entry->values["x"]["freq"].get<double>() == Catch::Approx(41.6));
+    CHECK(entry->values["y"]["type"] == "mzv");
+    CHECK(entry->values["y"]["freq"].get<double>() == Catch::Approx(32.6));
+    history.clear();
+}
+
+TEST_CASE_METHOD(SaveConfigFixture, "a shaper saved for the next restart is recorded too",
+                 "[input_shaper][save_config][history]") {
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+    InputShaperConfig before;
+    before.is_configured = true;
+    before.shaper_type_x = "mzv";
+    before.shaper_freq_x = 47.4f;
+    before.shaper_type_y = "mzv";
+    before.shaper_freq_y = 35.0f;
+    ::InputShaperPanelTestAccess::seed_config_before(panel_, before);
+    ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
+    ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
+    auto* previous_api = get_moonraker_api();
+
+    panel_.handle_save_clicked();
+    // The printer changes while the save is in flight: the file is written, the live command
+    // is not sent, and the next restart reads the shaper.
+    set_moonraker_api(&api_);
+    REQUIRE(settle());
+    set_moonraker_api(previous_api);
+
+    CHECK(history.entry("input_shaper") != nullptr);
+    history.clear();
 }

@@ -198,7 +198,6 @@ class InputShaperPanel : public OverlayBase {
     void handle_calibrate_y_clicked();
     void handle_calibrate_all_clicked();
     void handle_cancel_clicked();
-    void handle_apply_clicked();
     void handle_close_clicked();
     void handle_retry_clicked();
     void handle_save_clicked();
@@ -238,7 +237,6 @@ class InputShaperPanel : public OverlayBase {
     /// Stop the live chart's stream and hide its host.
     void stop_preview();
     void cancel_calibration();
-    void apply_recommendation();
     void save_configuration();
     /// Applies the shaper save; a result that needs a restart asks first.
     void apply_shaper_change(helix::settings_apply::SettingChange change,
@@ -256,15 +254,6 @@ class InputShaperPanel : public OverlayBase {
     void on_preflight_error(const std::string& message);
     void continue_calibrate_all_y();
 
-    /**
-     * @brief Second half of the X-then-Y apply chain
-     *
-     * Takes the resolved Y values by value: they are worked out synchronously in
-     * apply_recommendation(), before the panel can be reset out from under the
-     * X-apply callback (Save closes the panel and clears the results).
-     */
-    void apply_y_after_x(const std::string& shaper_type, float freq);
-
     // Live-before snapshot: the config active when the current run began, so
     // the results cards can show what changed. Queried fresh at run start - the
     // config may have changed since the panel opened, and what SAVE_CONFIG
@@ -277,8 +266,8 @@ class InputShaperPanel : public OverlayBase {
     // Result callbacks (from IMoonrakerAPI)
     void on_calibration_result(const InputShaperResult& result);
     void on_calibration_error(const std::string& message);
-    /// Records an applied shaper for the Calibration screen, merged with the other axis.
-    void record_applied_shaper(char axis, const std::string& type, float freq);
+    /// Records a saved shaper for the Calibration screen, merged with the other axis.
+    void record_saved_shaper(const std::vector<helix::system::ConfigEdit>& edits);
     /// Error for a run that never started (on_calibration_error ignores errors outside MEASURING).
     void fail_before_start(const std::string& message);
 

@@ -912,22 +912,37 @@ void PIDCalibrationPanel::send_save_config() {
 }
 
 void PIDCalibrationPanel::record_kept_result() {
-    if (!api_) {
+    if (!api_ || run_heater_.empty()) {
         return;
     }
-    const std::string label = selected_heater_ == Heater::BED ? lv_tr("Bed") : lv_tr("Nozzle");
+    // The heaters tune one at a time: each keeps what the other recorded, with its own date.
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    nlohmann::json values = nlohmann::json::object();
+    if (const auto* last = history.entry("heaters")) {
+        values = last->values;
+    }
+    const std::string label = run_heater_ == "heater_bed" ? lv_tr("Bed") : lv_tr("Nozzle");
     const bool mpc = selected_method_ == CalibMethod::MPC;
-    nlohmann::json values = {{"control", mpc ? "mpc" : "pid"}};
+    nlohmann::json heater = {{"control", mpc ? "mpc" : "pid"},
+                             {"date", helix::calibration::iso_date(std::time(nullptr))}};
     std::string summary = fmt::format("{} MPC", label);
     if (!mpc) {
-        values["kp"] = result_kp_;
-        values["ki"] = result_ki_;
-        values["kd"] = result_kd_;
+        heater["kp"] = result_kp_;
+        heater["ki"] = result_ki_;
+        heater["kd"] = result_kd_;
         summary = fmt::format("{} {}", label,
                               helix::calibration::format_pid(result_kp_, result_ki_, result_kd_));
     }
-    helix::calibration::CalibrationHistory::instance().record(
-        *api_, "heaters", summary, nlohmann::json{{heater_name(), std::move(values)}});
+    heater["summary"] = summary;
+    values[run_heater_] = std::move(heater);
+
+    std::string joined;
+    for (const auto& [name, body] : values.items()) {
+        if (body.is_object() && body.contains("summary")) {
+            joined += (joined.empty() ? "" : ", ") + body["summary"].get<std::string>();
+        }
+    }
+    history.record(*api_, "heaters", joined, values);
 }
 
 void PIDCalibrationPanel::fetch_old_pid_values() {
