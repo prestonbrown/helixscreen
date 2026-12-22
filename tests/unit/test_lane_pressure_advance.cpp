@@ -200,12 +200,27 @@ TEST_CASE("a lane's K note says where it came from, else what applies instead", 
 
 TEST_CASE("a K entered on a lane belongs to the nozzle of the extruder it feeds", "[lane_pa]") {
     using helix::lane_pa::lane_k_extruder;
-    const std::vector<std::string> changer = {"extruder", "extruder1"};
-    const std::vector<std::string> hub = {"extruder", "extruder", "extruder"};
-    CHECK(lane_k_extruder(1, changer) == std::optional<std::string>("extruder1"));
-    CHECK(lane_k_extruder(2, hub) == std::optional<std::string>("extruder"));
+    using helix::lane_pa::ToolFeed;
+    const std::vector<ToolFeed> hub = {{-1, "extruder"}, {-1, "extruder"}, {-1, "extruder"}};
+    CHECK(lane_k_extruder(2, 2, hub) == std::optional<std::string>("extruder"));
     // A lane mapped to no tool: the one extruder, else no nozzle anyone can name.
-    CHECK(lane_k_extruder(-1, hub) == std::optional<std::string>("extruder"));
-    CHECK(lane_k_extruder(-1, {}) == std::optional<std::string>("extruder"));
-    CHECK_FALSE(lane_k_extruder(-1, changer).has_value());
+    CHECK(lane_k_extruder(1, -1, hub) == std::optional<std::string>("extruder"));
+    CHECK(lane_k_extruder(1, -1, {}) == std::optional<std::string>("extruder"));
+    const std::vector<ToolFeed> unfixed = {{-1, "extruder"}, {-1, "extruder1"}};
+    CHECK(lane_k_extruder(0, 1, unfixed) == std::optional<std::string>("extruder1"));
+    CHECK_FALSE(lane_k_extruder(0, -1, unfixed).has_value());
+}
+
+TEST_CASE("a tool changer's lane K goes to the head its slot feeds, whatever T number it has",
+          "[lane_pa]") {
+    using helix::lane_pa::lane_k_extruder;
+    using helix::lane_pa::ToolFeed;
+    // Heads in slot order; ASSIGN_TOOL moved T0 onto the second head and T1 onto the first.
+    const std::vector<ToolFeed> heads = {{0, "extruder"}, {1, "extruder1"}};
+    CHECK(lane_k_extruder(1, 0, heads) == std::optional<std::string>("extruder1"));
+    CHECK(lane_k_extruder(0, 1, heads) == std::optional<std::string>("extruder"));
+    // Heads numbered T0, T2, T3: file tool 2 is the second head, on slot 1.
+    const std::vector<ToolFeed> gapped = {{0, "extruder"}, {1, "extruder1"}, {2, "extruder2"}};
+    CHECK(lane_k_extruder(1, 2, gapped) == std::optional<std::string>("extruder1"));
+    CHECK(lane_k_extruder(2, 3, gapped) == std::optional<std::string>("extruder2"));
 }

@@ -13,13 +13,21 @@ std::string format_k(float k) {
     return fmt::format("{:.{}f}", k, kKDecimals);
 }
 
-std::optional<std::string> lane_k_extruder(int tool,
-                                           const std::vector<std::string>& tool_extruders) {
-    if (tool >= 0 && static_cast<size_t>(tool) < tool_extruders.size()) {
-        return tool_extruders[static_cast<size_t>(tool)];
+std::optional<std::string> lane_k_extruder(int slot, int tool, const std::vector<ToolFeed>& tools) {
+    // A slot fixed to one tool decides, whatever G-code number that tool answers to now.
+    if (slot >= 0) {
+        for (const ToolFeed& feed : tools) {
+            if (feed.slot == slot) {
+                return feed.extruder;
+            }
+        }
+    }
+    if (tool >= 0 && static_cast<size_t>(tool) < tools.size()) {
+        return tools[static_cast<size_t>(tool)].extruder;
     }
     std::optional<std::string> only;
-    for (const std::string& extruder : tool_extruders) {
+    for (const ToolFeed& feed : tools) {
+        const std::string& extruder = feed.extruder;
         if (extruder.empty() || extruder == only) {
             continue;
         }
