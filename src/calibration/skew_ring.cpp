@@ -74,8 +74,13 @@ std::optional<Result> solve(const Readings& readings) {
     r.skew = 2.0 * (right_back - left_back) / (right_back + left_back);
     r.scale_x = scale[static_cast<size_t>(Direction::LeftRight)];
     r.scale_y = scale[static_cast<size_t>(Direction::FrontBack)];
+    r.mismatch = std::abs((right_back + left_back) - (r.scale_x + r.scale_y)) / 2.0;
     r.wall_offset_mm = offsets / static_cast<double>(kDirections);
     return r;
+}
+
+bool consistent(const Result& result) {
+    return result.mismatch <= kMaxMismatch;
 }
 
 TurnedCheck compare_turned(const Result& normal, const Result& turned) {

@@ -133,3 +133,35 @@ TEST_CASE("Skew ring: the largest ring that fits the bed with its tabs",
     CHECK(pick_ring(bed(235, 110)) == 92);
     CHECK_FALSE(pick_ring(bed(100, 100)));
 }
+
+TEST_CASE("Skew ring: readings that contradict each other are caught", "[calibration][skew_ring]") {
+    // Nothing a printer does to the ring counts as a contradiction.
+    const auto distorted = solve(printed(112, {0.004, 0.998, 0.993, 0.12}));
+    REQUIRE(distorted);
+    CHECK(consistent(*distorted));
+
+    SECTION("a slip on one spot") {
+        const auto d = GENERATE(Direction::LeftRight, Direction::RightBack, Direction::FrontBack,
+                                Direction::LeftBack);
+        const double slip = GENERATE(0.3, -0.3);
+        Readings r = printed(112, {0.001});
+        r.at(d, Side::Outside).readings_mm[0] += slip;
+        const auto result = solve(r);
+        REQUIRE(result);
+        CHECK_FALSE(consistent(*result));
+    }
+    SECTION("a set taken by hand, one reading a spot") {
+        Readings r;
+        const double measured[4][2] = {
+            {111.71, 87.88}, {111.93, 88.03}, {111.73, 88.02}, {111.83, 87.89}};
+        for (size_t i = 0; i < kDirections; ++i) {
+            r.at(static_cast<Direction>(i), Side::Outside).readings_mm = {measured[i][0]};
+            r.at(static_cast<Direction>(i), Side::Inside).readings_mm = {measured[i][1]};
+        }
+        const auto result = solve(r);
+        REQUIRE(result);
+        // Its diagonals differ by 0.24 mm over 200, and its two pairs by 0.17.
+        CHECK(result->skew == Approx(0.0012).margin(1e-5));
+        CHECK_FALSE(consistent(*result));
+    }
+}

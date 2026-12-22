@@ -75,11 +75,20 @@ struct Result {
     double scale_y = 1.0;
     /// Added to an outside length and taken off an inside one.
     double wall_offset_mm = 0.0;
+    /// How far the readings contradict each other, as a share of the length. Skew, axis
+    /// scales and wall offset leave the diagonals' average equal to that of the straight
+    /// directions, so what is left between the two is reading error.
+    double mismatch = 0.0;
 
     [[nodiscard]] double scale() const {
         return (scale_x + scale_y) / 2.0;
     }
 };
+
+/// Readings good to 0.02 mm stay under this 99% of the time. Over it, the skew is off by
+/// about as much as the skew a good printer has, so the spots are measured again.
+inline constexpr double kMaxMismatch = 0.0004;
+[[nodiscard]] bool consistent(const Result& result);
 
 /// nullopt while a spot has no reading, or its middle one is not plausible.
 [[nodiscard]] std::optional<Result> solve(const Readings& readings);
