@@ -32,7 +32,7 @@
         style_border_width="0" style_shadow_width="0" style_radius="#border_radius" style_pad_top="0"
         style_pad_bottom="0" style_pad_left="#cal_hub_tile_pad" style_pad_right="#cal_hub_tile_pad"
         style_pad_gap="#cal_hub_tile_pad" scrollable="false" flex_flow="row" style_flex_main_place="start"
-        style_flex_cross_place="center">
+        style_flex_cross_place="center" style_flex_track_place="center">
     <bind_flag_if_eq subject="cal_shown_${step}" flag="hidden" ref_value="0"/>
     <style name="styles.press_wash" selector="pressed"/>
     <bind_style_if name="tile_half" cond="ui_is_portrait eq 0 and ui_breakpoint gt 0"/>
@@ -53,7 +53,7 @@
             scrollable="false" clickable="false" event_bubble="true">
       <text_body name="tile_name"
                  width="100%" text="$label" translation_tag="$label_tag" style_text_font="#cal_font_name"
-                 long_mode="dots" clickable="false" event_bubble="true"/>
+                 long_mode="wrap" clickable="false" event_bubble="true"/>
       <text_small name="tile_status_idle"
                   width="100%" bind_text="cal_status_${step}" style_text_font="#cal_font_detail" long_mode="dots"
                   style_text_color="#text_muted" clickable="false" event_bubble="true">
