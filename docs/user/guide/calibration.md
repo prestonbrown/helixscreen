@@ -520,7 +520,7 @@ Rotation distance tells Klipper how much filament the extruder moves for each tu
 
 - A caliper. A ruler is too coarse: being 1 mm off is already 1%
 - A marker
-- A loose piece of filament you can feed by hand, about 30 cm. If a filament system has a lane loaded, unload it first
+- A loose piece of filament you can feed by hand, about 60 cm, enough for two runs. If a filament system has a lane loaded, unload it first
 
 The **Rotation distance** tile appears when your Klipper configuration sets a rotation distance for the extruder.
 
@@ -528,25 +528,27 @@ The **Rotation distance** tile appears when your Klipper configuration sets a ro
 
 1. Navigate to **Advanced > Calibration > Rotation distance**.
 2. Pick the filament and tap **Start**. The nozzle heats.
-3. Push the filament in by hand. Tap **Extrude 10 mm** until it comes out of the nozzle.
+3. Push the filament in by hand. Tap **Load 25 mm** until plastic comes out of the nozzle.
 4. Pick a fixed point where the filament goes in, such as the inlet, the collet or the end of the Bowden tube. Mark the filament about 120 mm from it.
-5. Measure from that point to the mark, tap **Enter distance** and type what the caliper shows. It does not have to be exactly 120.
-6. Tap **Extrude**. The printer feeds 100 mm slowly, which takes just under two minutes. If the mark is closer than 110 mm it feeds 50 mm. Do not touch the filament.
-7. Measure from the same point to the mark again and type the distance. If the mark disappeared into the extruder, tap **The mark went in**.
+5. Measure from that point to the mark, tap **Enter distance to mark** and type what the caliper shows. It does not have to be exactly 120.
+6. Tap **Extrude 100 mm**. The printer feeds it slowly, which takes just under two minutes, and the drawing follows the mark. A mark closer than 110 mm feeds less, down to 50 mm, which is less exact. Do not touch the filament.
+7. Measure from the same point to the mark again, tap **Enter remaining distance** and type it. If the mark disappeared into the extruder, tap **The mark went in**.
 
-The nozzle turns off as soon as the filament has been fed.
+The nozzle turns off as soon as the filament has been fed, or when you tap **Stop** or go back.
 
 ### The Result
+
+The drawing shows where the mark stopped and where it should have stopped, with the gap in red. The gap is drawn larger than it is.
 
 | It says | What to do |
 |---------|------------|
 | **Already accurate** | Nothing. The difference is smaller than a caliper can tell |
-| **New rotation distance** | Tap **Save**. It takes effect right away and stays after a restart. On an older Klipper it takes effect at the next Klipper restart, and the screen says so |
-| **Far off: check the gears** | The gear ratio in your configuration probably belongs to another extruder. Tap **Fix the gears** and pick your extruder. This restarts Klipper. Then measure again to check it. If your extruder is not listed, tap **None of these**. You can then measure again or tap **Save anyway**, which saves the new rotation distance and leaves the gear ratio alone |
+| **Extrudes 1.8% too little** (or too much) | Tap **Save**, or **Run again** first to see whether the result repeats. A save takes effect right away and stays after a restart. On an older Klipper it takes effect at the next Klipper restart, and the screen says so |
+| **Far off: check both distances** | Check the two numbers you typed first. If they are right, the gear ratio in your configuration probably belongs to another extruder. Tap **Fix the gears** and pick your extruder. This restarts Klipper. Then run it again to check it. If your extruder is not listed, tap **None of these** and run it again. When the second run agrees with the first, **Save anyway** appears. It saves the new rotation distance and leaves the gear ratio alone |
 | **The filament hardly moved** | Check that the extruder grips the filament, the nozzle is not clogged, and the motor turns the right way |
-| **Far too much came out** | Tap **Measure again**. The next try feeds only 20 mm |
+| **Far too much came out** | Tap **Run again**. The next try feeds only 20 mm |
 
-Typed the wrong number? Tap **Enter it again**; there is no need to extrude again.
+Typed a wrong number? Tap **First distance** or **Remaining** to correct it. There is no need to extrude again.
 
 After you save, check the flow ratios in your slicer. They were tuned with the old value.
 

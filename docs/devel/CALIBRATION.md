@@ -52,7 +52,7 @@ cover those. The end-user view is [docs/user/guide/calibration.md](../user/guide
 | `include/rotation_distance.h`, `src/calibration/rotation_distance.cpp` | Rotation distance: the drive as the config reports it, the measure-and-trim formula and its verdicts, the known-extruder table. No LVGL |
 | `include/rotation_distance_flow.h`, `src/calibration/rotation_distance_flow.cpp` | `rotation_distance::Flow`: events in, actions out |
 | `include/rotation_distance_runner.h`, `src/ui/calibration/rotation_distance_runner.cpp` | `RotationDistanceRunner`: applies the flow's actions, owns the heat and the save, publishes `rot_dist_*` |
-| `include/ui_rotation_distance_overlay.h`, `src/ui/calibration/ui_rotation_distance_overlay.cpp`, `ui_xml/rotation_distance_overlay.xml`, `ui_xml/components/rotation_distance_sketch.xml` | Calibration -> Rotation distance |
+| `include/ui_rotation_distance_overlay.h`, `src/ui/calibration/ui_rotation_distance_overlay.cpp`, `ui_xml/rotation_distance_overlay.xml`, `src/ui/calibration/ui_rotation_distance_sketch.cpp` | Calibration -> Rotation distance |
 
 Tests: `tests/unit/test_calibration_catalog.cpp` (`[calibration_catalog]`),
 `tests/unit/test_calibration_routines.cpp` (`[calibration_routines]`),
@@ -913,8 +913,9 @@ Calibration -> Rotation distance is Klipper's measure-and-trim procedure
 caliper's reading from a fixed point to the mark, the printer extrudes, and the user types what
 is left. The new value is `old * actual / requested`.
 
-**Length.** 100 mm when the mark is at least 110 mm out, 50 mm down to 60 mm, so a slightly long
-result still leaves a mark. It goes out at 1 mm/s in 10 mm commands (less when
+**Length.** 100 mm when the mark is at least 110 mm out. Nearer marks feed less, in 10 mm steps
+down to 50 mm at 60 mm (`extrude_length_for()`), so a slightly long result still leaves a mark. It
+goes out at 1 mm/s in 10 mm commands (less when
 `max_extrude_only_distance` is smaller), each with relative E and flow at 100% inside
 `SAVE_GCODE_STATE`. Stop acts between commands.
 
@@ -926,7 +927,7 @@ result still leaves a mark. It goes out at 1 mm/s in 10 mm commands (less when
 **When a save is live.** Klipper answers an unknown command with an info line, not an error, so a
 Klipper without `SET_EXTRUDER_ROTATION_DISTANCE` (before 2022-01-29) would seem to accept the save.
 Only an answer to the query above proves the command (`Flow::live_command_known()`). Without one
-the value is saved for the next restart, the screen says so, and it does not offer Measure again:
+the value is saved for the next restart, the screen says so, and it does not offer Run again:
 the old value still runs.
 
 **Verdicts** (`rotation_distance::evaluate()`):
@@ -934,10 +935,21 @@ the old value still runs.
 | Off by | Verdict | Offers |
 |--------|---------|--------|
 | up to 0.5% | Accurate | nothing to save: a caliper cannot tell |
-| up to 10% | Trim | Save, live when the command is known, through `rules::rotation_distance()` |
-| more | GearSuspect | the known extruders that fit, or Measure again. With no fit, or after "None of these", also Save anyway: the distance alone, as for Trim |
+| up to 10% | Trim | Run again, or Save, live when the command is known, through `rules::rotation_distance()` |
+| more | GearSuspect | the known extruders that fit, or Run again. With no fit, or after "None of these", Save anyway (the distance alone, as for Trim) once a second pass lands within 5% of the first (`Flow::far_off_repeated()`): a mistyped distance looks the same as a wrong gear |
 | hardly moved | NoFeed | what to check |
 | mark went inside | MarkGone | a 20 mm pass, which only rules a gear error in or out |
+
+**Correcting a distance.** The result keeps both typed distances, and `Flow::correct_mark()` and
+`Flow::measured()` work it out again from a new one without another extrusion.
+
+**The drawing.** `<rotation_distance_sketch>` follows the stage: a caliper from the tube's rim to
+the mark, the strand moving while the printer feeds, and on the result the gap between where the
+mark stopped and where it should have. Klipper reports nothing while it extrudes, so the position
+comes from the time and the commanded speed (`Flow::extruding_mm()`), held at the end of each
+command until its reply. Its parts (strand, PTFE tube, caliper, shapes, text) are
+`include/illustration_kit.h`, for any drawn instruction. `HELIX_MOCK_EXTRUDE_REALTIME=1` makes the
+mock take as long as the printer does.
 
 **A wrong gear ratio.** The formula hides one behind an odd `rotation_distance`, so a result
 over 10% off is compared as filament per motor turn (`rotation_distance / gear_ratio`, scaled by

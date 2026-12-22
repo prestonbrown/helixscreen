@@ -155,6 +155,7 @@
   <translation tag="2. Take the PEI sheet off the bed when asked" zh="2. 提示时从热床上取下 PEI 板"/>
   <translation tag="20 minutes" zh="20分钟"/>
   <translation tag="20 mm is too short to be exact. Measure again over the full length." zh="20 mm 太短，无法精确测量。请用完整长度重新测量。"/>
+  <translation tag="20 mm is too short to be exact. Run it again over the full length." zh="20 mm 太短，无法精确测量。请用完整长度重新运行。"/>
   <translation tag="24 Hour" zh="24 小时"/>
   <translation tag="24-hour" zh="24小时制"/>
   <translation tag="24H" zh="24小时"/>
@@ -906,6 +907,7 @@
   <translation tag="Calibration saved" zh="校准已保存"/>
   <translation tag="Calibration saved but cannot apply on SDL display" zh="校准已保存，但无法在 SDL 显示上应用"/>
   <translation tag="Calibration stopped" zh="校准已停止"/>
+  <translation tag="Calibration stopped. The nozzle heater is off." zh="校准已停止。喷嘴加热器已关闭。"/>
   <translation tag="Calibration succeeded, but the frequency chart data couldn&apos;t be read." zh="校准成功，但无法读取频率图表数据。"/>
   <translation tag="Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer." zh="校准成功。频率图表仅在 HelixScreen 运行于打印机上时可用。"/>
   <translation tag="Calibration timed out. Please try again." zh="校准超时。请重试。"/>
@@ -1821,10 +1823,12 @@
   <translation tag="Enter a value from 0 to {}" zh="请输入0到{}之间的值"/>
   <translation tag="Enter an IP address." zh="请输入 IP 地址。"/>
   <translation tag="Enter distance" zh="输入距离"/>
+  <translation tag="Enter distance to mark" zh="输入到标记的距离"/>
   <translation tag="Enter it again" zh="重新输入"/>
   <translation tag="Enter network name" zh="输入网络名称"/>
   <translation tag="Enter password" zh="输入密码"/>
   <translation tag="Enter printer IP address first" zh="请先输入打印机 IP 地址"/>
+  <translation tag="Enter remaining distance" zh="输入剩余距离"/>
   <translation tag="Enter the IP address and port of your Spoolman server." zh="输入 Spoolman 服务器的 IP 地址和端口。"/>
   <translation tag="Entry" zh="入口"/>
   <translation tag="Entry Sensor" zh="入口传感器"/>
@@ -1913,6 +1917,7 @@
   <translation tag="Extrude failed: {}" zh="挤出失败: {}"/>
   <translation tag="Extrude may still be running — response timed out" zh="挤出可能仍在运行 — 响应超时"/>
   <translation tag="Extrude more" zh="继续挤出"/>
+  <translation tag="Extrude {} mm" zh="挤出 {} mm"/>
   <translation tag="Extrude/retract feedrate (Saved)" zh="挤出/回抽速度（已保存）"/>
   <translation tag="Extruded past the nozzle after each load" zh="每次装载后从喷嘴挤出的长度"/>
   <translation tag="Extruder" zh="挤出机"/>
@@ -1929,6 +1934,8 @@
   <translation tag="Extruder motor calibration failed" zh="挤出机电机校准失败"/>
   <translation tag="Extruder to Nozzle" zh="挤出机至喷嘴"/>
   <translation tag="Extruder too cold" zh="挤出机温度过低"/>
+  <translation tag="Extrudes {:.1f}% too little" zh="挤出量少了 {:.1f}%"/>
+  <translation tag="Extrudes {:.1f}% too much" zh="挤出量多了 {:.1f}%"/>
   <translation tag="Extruding" zh="正在挤出"/>
   <translation tag="Extruding prime line..." zh="正在挤出引导线..."/>
   <translation tag="Extruding..." zh="正在挤出..."/>
@@ -2074,6 +2081,8 @@
   <translation tag="FanSelect" zh="风扇选择"/>
   <translation tag="Fans" zh="风扇"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." zh="除模型冷却风扇外的其他风扇。在风扇界面控制。"/>
+  <translation tag="Far off twice" zh="两次偏差都过大"/>
+  <translation tag="Far off: check both distances" zh="偏差过大：检查两个距离"/>
   <translation tag="Far off: check the gears" zh="偏差过大：检查齿轮"/>
   <translation tag="Far too much came out" zh="挤出过多"/>
   <translation tag="Farther" zh="更远"/>
@@ -2239,6 +2248,7 @@
   <translation tag="Firmware restart failed: {}" zh="固件重启失败: {}"/>
   <translation tag="Firmware restarting..." zh="固件重启中..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" zh="固件将 X 轴保存为 Y 轴的值；实测的 X 轴结果已被丢弃"/>
+  <translation tag="First distance" zh="第一次距离"/>
   <translation tag="First it heats and homes, about {}" zh="先加热并归零，约 {}"/>
   <translation tag="First pull" zh="首次回抽"/>
   <translation tag="First-Layer Coach" zh="首层教练"/>
@@ -2676,6 +2686,8 @@
   <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." zh="如果实际安装的是 {:g} mm 喷嘴，请在 设置 &gt; 打印 &gt; 工具头 中设置。"/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." zh="如果挤出机没有张紧杆,请参阅打印机手册。"/>
   <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." zh="如果实际安装的喷嘴与文件一致，请在 设置 &gt; 打印 &gt; 工具头 中设置。"/>
+  <translation tag="If they are right, run it again. A result that repeats can be saved." zh="如果距离无误，请重新运行。结果重复出现时即可保存。"/>
+  <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." zh="如果距离无误，配置中的齿轮比可能属于其他挤出机。"/>
   <translation tag="Ignore" zh="忽略"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" zh="忽略滚动后抬起手指时触发的点击"/>
   <translation tag="Ignored: never warns" zh="已忽略：从不警告"/>
@@ -2976,6 +2988,7 @@
   <translation tag="Leave empty for no unit" zh="留空则不显示单位"/>
   <translation tag="Leave it" zh="保持不变"/>
   <translation tag="Leave it off" zh="保持关闭"/>
+  <translation tag="Leave the filament free to move. A mark at {} mm or more extrudes the full {} mm, which is more exact." zh="让耗材能自由移动。标记在 {} mm 或更远时会挤出完整的 {} mm，结果更精确。"/>
   <translation tag="Leave the filament free to move. This is slow on purpose." zh="让耗材能自由移动。速度慢是有意为之。"/>
   <translation tag="Leave this off for a clogged nozzle." zh="喷嘴堵塞时请保持关闭。"/>
   <translation tag="LedSelect" zh="LED选择"/>
@@ -3092,6 +3105,7 @@
   <translation tag="Load the lane to the nozzle" zh="将耗材通道加载到喷嘴"/>
   <translation tag="Load the required filaments or start anyway?" zh="加载所需耗材还是直接开始？"/>
   <translation tag="Load {}" zh="加载{}"/>
+  <translation tag="Load {} mm" zh="装载 {} mm"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." zh="在此加载、卸载和排料。先选择材料以设置其温度。"/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." zh="加载、卸载和更换料盘，设置温度，并监控耗材传感器。"/>
   <translation tag="Load, unload, purge, and extrude filament" zh="装载、卸载、清洗和挤出耗材"/>
@@ -3253,6 +3267,7 @@
   <translation tag="Mark available failed" zh="标记为可用失败"/>
   <translation tag="Mark done" zh="标记完成"/>
   <translation tag="Mark it about 120 mm from a fixed point, such as the inlet" zh="在距固定点（如入口）约 120 mm 处做标记"/>
+  <translation tag="Mark it about 120 mm from a fixed point, such as the inlet or the end of the PTFE tube" zh="在距固定点（如入口或 PTFE 管末端）约 120 mm 处做标记"/>
   <translation tag="Mark it and measure to the mark with a caliper" zh="做标记，并用卡尺测量到标记的距离"/>
   <translation tag="Mark {} done?" zh="将 {} 标记为完成？"/>
   <translation tag="Master volume level" zh="主音量"/>
@@ -3290,12 +3305,14 @@
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" zh="测量每个工具头的 X、Y、Z 偏移（约 20 分钟）"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" zh="自动测量每个工具的 XYZ 偏移"/>
   <translation tag="Measure from that point to the mark" zh="测量该点到标记的距离"/>
+  <translation tag="Measure from that point to the mark and enter it" zh="测量该点到标记的距离并输入"/>
   <translation tag="Measure from the same point to the mark." zh="从同一点测量到标记。"/>
   <translation tag="Measure pressure advance" zh="测量压力提前"/>
   <translation tag="Measure pressure advance automatically" zh="自动测量压力提前"/>
   <translation tag="Measure resonances" zh="测量共振"/>
   <translation tag="Measure this zone first" zh="请先测量此区间"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." zh="从热床开始测量高度。边角干净、没有多余也没有缺口的位置对应正确的K值。每一行是一个高度范围,以及打印时打印机报告的K值。"/>
+  <translation tag="Measure what remains" zh="测量剩余部分"/>
   <translation tag="Measure your own" zh="自行测量"/>
   <translation tag="Measured" zh="实测"/>
   <translation tag="Measured (shaper off)" zh="实测（关闭整形）"/>
@@ -3815,6 +3832,8 @@
   <translation tag="One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance)." zh="单次纯耗材移动 {1} mm 超过了打印机允许的 {2} mm（max_extrude_only_distance）。"/>
   <translation tag="One save for everything. Klipper may restart." zh="一次保存全部内容。Klipper 可能会重启。"/>
   <translation tag="One tap runs this macro. Dangerous macros still ask." zh="单击即可运行此宏。危险宏仍会询问。"/>
+  <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little less." zh="齿轮转一圈移动 {:.3f} mm，而不是 {:.3f}。使用新值后，Klipper 会让它少转一点。"/>
+  <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." zh="齿轮转一圈移动 {:.3f} mm，而不是 {:.3f}。使用新值后，Klipper 会让它多转一点。"/>
   <translation tag="One-time setup" zh="一次性设置"/>
   <translation tag="Only on {0}: {1} Hz" zh="仅 {0}：{1} Hz"/>
   <translation tag="Only what the steps you picked need, asked once" zh="只询问所选步骤需要的项目，仅问一次"/>
@@ -4347,6 +4366,7 @@
   <translation tag="Purging..." zh="正在清料..."/>
   <translation tag="Push filament into the toolhead by hand, then tap Resume." zh="请用手将耗材推入工具头，然后点按恢复。"/>
   <translation tag="Push it in by hand and extrude until it comes out" zh="用手推入并挤出，直到耗材流出"/>
+  <translation tag="Push it in by hand and load until plastic comes out" zh="用手推入并装载，直到有塑料流出"/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." zh="将清洁耗材推入挤出机直到推不动,然后点击挤出。"/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." zh="将耗材推入挤出机直到推不动为止。挤出机会自动咬入，或点击“挤出”。"/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." zh="请将耗材推入工具头直到挤出机咬住，然后重试。"/>
@@ -4492,6 +4512,7 @@
   <translation tag="Remaining" zh="剩余"/>
   <translation tag="Remaining (g)" zh="剩余 (g)"/>
   <translation tag="Remaining Weight (g)" zh="剩余重量（克）"/>
+  <translation tag="Remaining distance" zh="剩余距离"/>
   <translation tag="Remaining weight" zh="剩余重量"/>
   <translation tag="Remap tools and Endless Spool backups" zh="重新分配工具和无限料盘备用"/>
   <translation tag="Remember slot spool details across an eject" zh="弹出后记住槽位的料盘详情"/>
@@ -4715,6 +4736,7 @@
   <translation tag="Run a cold pull or replace the nozzle" zh="请执行冷拉清理或更换喷嘴"/>
   <translation tag="Run a fingernail across the strip and look at it closely, then compare." zh="用指甲划过测试条，仔细看看，然后对比。"/>
   <translation tag="Run a macro you choose, in one tap" zh="一键运行选定的宏"/>
+  <translation tag="Run again" zh="重新运行"/>
   <translation tag="Run brush cleaning sequence" zh="运行刷子清洁流程"/>
   <translation tag="Run everything again · about {} min" zh="全部重新运行 · 约 {} 分钟"/>
   <translation tag="Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)" zh="即使喷嘴处于冷态也执行耗材进料/退料 (适用于自行加热喷嘴的宏)"/>
@@ -5544,6 +5566,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} a little more." zh="这次转动还没有体现出来。请将 {0} 再拉紧一点。"/>
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." zh="这次转动还没有体现出来。请将 {0} 再拉紧一整圈。"/>
   <translation tag="That was a big change. Measure again to check it." zh="改动较大。请重新测量以确认。"/>
+  <translation tag="That was a big change. Run it again to check it." zh="改动较大。请重新运行以确认。"/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" zh="ACE 与挤出机一起推送已加载的耗材。驱动程序会在加载后开启送料辅助"/>
   <translation tag="The ACE state can&apos;t be read." zh="无法读取 ACE 状态。"/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." zh="BLTouch 探针销未报告固件预期的状态：探针销弯曲或卡住、自检故障（红灯闪烁）、接线松动，或仿制品需要设置触摸模式选项。"/>
@@ -5715,6 +5738,7 @@
   <translation tag="The gateway does not answer ping, but the internet works" zh="网关不响应 ping,但互联网可用"/>
   <translation tag="The gateway is not a valid address." zh="网关不是有效地址。"/>
   <translation tag="The gateway is not on the same subnet as the IP address." zh="网关与 IP 地址不在同一子网。"/>
+  <translation tag="The gear ratio in the config is probably wrong, but no extruder we know fits." zh="配置中的齿轮比可能有误，但没有匹配的已知挤出机。"/>
   <translation tag="The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight." zh="配置中的齿轮比可能有误。下次只挤出 20 mm，使标记保持可见。"/>
   <translation tag="The gear ratio in the config probably belongs to another extruder." zh="配置中的齿轮比可能属于其他挤出机。"/>
   <translation tag="The head did not go back into its dock." zh="工具头未回到停靠位。"/>
@@ -7071,6 +7095,7 @@
   <translation tag="runs on its own" zh="自动运行"/>
   <translation tag="screwdriver or hex key" zh="螺丝刀或内六角扳手"/>
   <translation tag="set manually" zh="手动设置"/>
+  <translation tag="should be {:.2f}" zh="应为 {:.2f}"/>
   <translation tag="similar color" zh="相近颜色"/>
   <translation tag="sleep {} min" zh="{} 分钟后休眠"/>
   <translation tag="slots)" zh="个槽位)"/>
@@ -7274,6 +7299,7 @@
   <translation tag="{} missing" zh="{} 个缺失"/>
   <translation tag="{} mm above last time" zh="比上次高 {} mm"/>
   <translation tag="{} mm below last time" zh="比上次低 {} mm"/>
+  <translation tag="{} mm was extruded. Measure from the same point to the mark." zh="已挤出 {} mm。从同一点测量到标记。"/>
   <translation tag="{} more taps to {} beta features" zh="再点击 {} 次以{}测试功能"/>
   <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." zh="{} 需要检查：INDX 不知道它是否已安装到工具头上。请手动检查。"/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." zh="{} 需要 HelixPrint 插件。将打印原始文件。"/>

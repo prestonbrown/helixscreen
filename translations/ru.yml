@@ -177,6 +177,7 @@ translations:
   2. Take the PEI sheet off the bed when asked: 2. Снимите лист PEI со стола, когда появится запрос
   20 minutes: 20 минут
   20 mm is too short to be exact. Measure again over the full length.: '20 мм слишком мало для точности. Измерьте снова на полной длине.'
+  20 mm is too short to be exact. Run it again over the full length.: '20 мм слишком мало для точности. Повторите на полной длине.'
   24 Hour: 24 часа
   24-hour: 24-часовой
   24H: '24 Ч'
@@ -944,6 +945,7 @@ translations:
   Calibration saved: Калибровка сохранена
   Calibration saved but cannot apply on SDL display: Калибровка сохранена, но не может быть применена на SDL дисплее
   Calibration stopped: Калибровка остановлена
+  Calibration stopped. The nozzle heater is off.: 'Калибровка остановлена. Нагреватель сопла выключен.'
   Calibration succeeded, but the frequency chart data couldn't be read.: Калибровка завершена успешно, но не удалось прочитать данные графика частот.
   Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer.: Калибровка завершена успешно. График частот доступен, только когда HelixScreen работает на принтере.
   Calibration timed out. Please try again.: Время истекло. Попробуйте снова.
@@ -1474,6 +1476,7 @@ translations:
   Load stopped: 'Загрузка остановлена'
   "Load, unload, purge, and extrude filament": "Загрузка, выгрузка, прочистка и экструзия филамента"
   Load {}: 'Загрузить {}'
+  Load {} mm: 'Загрузить {} мм'
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Здесь можно загрузить, выгрузить и прочистить филамент. Сначала выберите материал, чтобы задать его температуру."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Загружайте, выгружайте и меняйте катушки, задавайте температуру и следите за датчиками филамента."
   Long hair: 'Длинная нить'
@@ -1932,10 +1935,12 @@ translations:
   Enter a value from 0 to {}: 'Введите значение от 0 до {}'
   Enter an IP address.: 'Введите IP-адрес.'
   Enter distance: 'Ввести расстояние'
+  Enter distance to mark: 'Ввести расстояние до метки'
   Enter it again: 'Ввести заново'
   Enter network name: Введите имя сети
   Enter password: Введите пароль
   Enter printer IP address first: Сначала введите IP-адрес принтера
+  Enter remaining distance: 'Ввести оставшееся расстояние'
   Enter the IP address and port of your Spoolman server.: Введите IP-адрес и порт вашего сервера Spoolman.
   Entry: 'Вход'
   Entry Sensor: Датчик входа
@@ -2024,6 +2029,7 @@ translations:
   'Extrude failed: {}': 'Ошибка экструзии: {}'
   Extrude may still be running — response timed out: Экструзия может ещё выполняться — время ожидания истекло
   Extrude more: "Ещё экструзия"
+  Extrude {} mm: 'Выдавить {} мм'
   Extrude/retract feedrate (Saved): Скорость экструзии/ретракции (Сохранено)
   Extruded past the nozzle after each load: 'Выдавливается через сопло после каждой загрузки'
   Extruder: Экструдер
@@ -2040,6 +2046,8 @@ translations:
   Extruder motor calibration failed: Не удалась калибровка двигателя экструдера
   Extruder to Nozzle: 'Экструдер до сопла'
   Extruder too cold: Экструдер слишком холодный
+  Extrudes {:.1f}% too little: 'Выдавливает на {:.1f}% меньше'
+  Extrudes {:.1f}% too much: 'Выдавливает на {:.1f}% больше'
   Extruding: 'Экструзия'
   Extruding prime line...: Экструзия линии подготовки...
   Extruding...: "Экструзия..."
@@ -2188,6 +2196,8 @@ translations:
   FanSelect: Выбор вентилятора
   Fans: Вентиляторы
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Вентиляторы, кроме обдува модели. Управляются на экране «Вентиляторы».'
+  Far off twice: 'Дважды большое отклонение'
+  'Far off: check both distances': 'Большое отклонение: проверьте оба расстояния'
   'Far off: check the gears': 'Большое отклонение: проверьте шестерни'
   Far too much came out: 'Вышло слишком много'
   Farther: Дальше
@@ -2355,6 +2365,7 @@ translations:
   'Firmware restart failed: {}': 'Ошибка перезапуска прошивки: {}'
   Firmware restarting...: Перезапуск прошивки...
   Firmware saved X = Y's value; the measured X result was discarded: Прошивка сохранила для X значение Y; результат измерения X был отброшен
+  First distance: 'Первое расстояние'
   First it heats and homes, about {}: Сначала нагрев и парковка, около {}
   First pull: 'Первый отвод'
   First-Layer Coach: Помощник первого слоя
@@ -2803,6 +2814,8 @@ translations:
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Если установлены сопла, указанные в файле, укажите их в Настройки > Печать > Печатающая головка.'
   The size is saved and takes effect at the next Klipper restart.: 'Размер сохранён и вступит в силу при следующем перезапуске Klipper.'
   If the extruder has no tension lever, see your printer's manual.: "Если у экструдера нет рычага прижима, см. руководство к принтеру."
+  If they are right, run it again. A result that repeats can be saved.: 'Если они верны, повторите. Повторившийся результат можно сохранить.'
+  If they are right, the gear ratio in the config probably belongs to another extruder.: 'Если они верны, передаточное число в конфигурации, вероятно, от другого экструдера.'
   Ignore: Игнорировать
   Ignore the click that fires when you lift after scrolling: Игнорировать клик, возникающий при отпускании после прокрутки
   'Ignored: never warns': 'Игнорируется: без предупреждений'
@@ -3125,6 +3138,7 @@ translations:
   Leave empty for no unit: 'Оставьте пустым, чтобы скрыть единицу'
   Leave it: 'Оставить'
   Leave it off: 'Оставить выключенным'
+  Leave the filament free to move. A mark at {} mm or more extrudes the full {} mm, which is more exact.: 'Филамент должен двигаться свободно. При метке на {} мм или дальше выдавливаются все {} мм, это точнее.'
   Leave the filament free to move. This is slow on purpose.: 'Филамент должен двигаться свободно. Это намеренно медленно.'
   Leave this off for a clogged nozzle.: "Если сопло забито, оставьте это выключенным."
   LedSelect: Выбор LED
@@ -3393,6 +3407,7 @@ translations:
   Mark available failed: "Ошибка отметки доступности"
   Mark done: "Выполнено"
   Mark it about 120 mm from a fixed point, such as the inlet: 'Отметьте его примерно в 120 мм от неподвижной точки, например от входа'
+  Mark it about 120 mm from a fixed point, such as the inlet or the end of the PTFE tube: 'Отметьте его примерно в 120 мм от неподвижной точки, например от входа или конца трубки PTFE'
   Mark it and measure to the mark with a caliper: 'Отметьте его и измерьте штангенциркулем до метки'
   Mark {} done?: "Отметить {} выполненным?"
   Master volume level: Основной уровень громкости
@@ -3431,6 +3446,7 @@ translations:
   Measure each toolhead's X, Y and Z offset (about 20 minutes): Измерить смещение X, Y и Z каждой головки (около 20 минут)
   Measure every tool's XYZ offset automatically: Автоматически измеряет смещение XYZ каждого инструмента
   Measure from that point to the mark: 'Измерьте от этой точки до метки'
+  Measure from that point to the mark and enter it: 'Измерьте от этой точки до метки и введите значение'
   Measure from the same point to the mark.: 'Измерьте от той же точки до метки.'
   Measure pressure advance: Измерить Pressure Advance
   Measure pressure advance automatically: 'Автоматически измеряет Pressure Advance'
@@ -3438,6 +3454,7 @@ translations:
   Measure this zone first: "Сначала измерьте эту зону"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Отсчитывайте высоту от стола. Острые углы без наплывов и пропусков означают верный K. Каждая строка - диапазон высот и K, который принтер сообщал во время его печати.
+  Measure what remains: 'Измерьте остаток'
   Measure your own: 'Измерить свой'
   Measured: 'Измерено'
   Measured (shaper off): Измерено (шейпер выключен)
@@ -3959,6 +3976,8 @@ translations:
   One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance).: Одно перемещение только филамента на {1} мм длиннее допустимых для принтера {2} мм (max_extrude_only_distance).
   One save for everything. Klipper may restart.: 'Одно сохранение для всего. Klipper может перезапуститься.'
   One tap runs this macro. Dangerous macros still ask.: 'Один тап запускает этот макрос. Опасные макросы всё равно запрашивают подтверждение.'
+  One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little less.: 'Один оборот шестерни подаёт {:.3f} мм, а не {:.3f}. С новым значением Klipper вращает её чуть меньше.'
+  One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: 'Один оборот шестерни подаёт {:.3f} мм, а не {:.3f}. С новым значением Klipper вращает её чуть больше.'
   One-time setup: "Первоначальная настройка"
   'Only on {0}: {1} Hz': "Только {0}: {1} Гц"
   Only what the steps you picked need, asked once: Только то, что нужно выбранным шагам, спрашивается один раз
@@ -4497,6 +4516,7 @@ translations:
   Purging old filament: "Прочистка от старого филамента"
   Purging...: Прочистка...
   Push it in by hand and extrude until it comes out: 'Вставьте его рукой и выдавливайте, пока не выйдет'
+  Push it in by hand and load until plastic comes out: 'Вставьте его рукой и загружайте, пока не выйдет пластик'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Вставьте чистящий филамент в экструдер до упора и нажмите Экструзия."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Вставьте филамент в экструдер до упора. Он будет захвачен автоматически, или нажмите «Экструзия»."
   Push the filament into the head until the extruder grabs it, then try again.: 'Вставьте филамент в головку до захвата экструдером, затем попробуйте снова.'
@@ -4869,6 +4889,7 @@ translations:
   Run a cold pull or replace the nozzle: Выполните холодную протяжку или замените сопло
   Run a fingernail across the strip and look at it closely, then compare.: Проведите ногтем по полоске, рассмотрите её вблизи и сравните.
   Run a macro you choose, in one tap: Выбранный макрос одним нажатием
+  Run again: 'Повторить'
   Run brush cleaning sequence: 'Запустить последовательность очистки щёткой'
   Run everything again · about {} min: 'Запустить всё снова · около {} мин'
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): Выполнять загрузку/выгрузку филамента даже при холодном сопле (для макросов, которые сами нагревают сопло)
@@ -5722,6 +5743,7 @@ translations:
   That turn didn't register yet. Tighten {0} a little more.: "Этот поворот ещё не отразился. Натяните {0} ещё немного."
   That turn didn't register yet. Tighten {0} one more full turn.: "Этот поворот ещё не отразился. Натяните {0} ещё на один полный оборот."
   That was a big change. Measure again to check it.: 'Это большое изменение. Измерьте снова для проверки.'
+  That was a big change. Run it again to check it.: 'Это большое изменение. Повторите для проверки.'
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "ACE проталкивает загруженный филамент вместе с экструдером. Драйвер включает помощь подачи после загрузки"
   The ACE state can't be read.: "Не удаётся прочитать состояние ACE."
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -5912,6 +5934,7 @@ translations:
   The gateway does not answer ping, but the internet works: "Шлюз не отвечает на ping, но интернет работает"
   The gateway is not a valid address.: 'Шлюз не является допустимым адресом.'
   The gateway is not on the same subnet as the IP address.: 'Шлюз находится не в той же подсети, что и IP-адрес.'
+  The gear ratio in the config is probably wrong, but no extruder we know fits.: 'Передаточное число в конфигурации, вероятно, неверно, но ни один известный экструдер не подходит.'
   The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight.: 'Передаточное число в конфигурации, вероятно, неверно. В следующий раз будет выдавлено только 20 мм, чтобы метка осталась видна.'
   The gear ratio in the config probably belongs to another extruder.: 'Передаточное число в конфигурации, вероятно, от другого экструдера.'
   The head did not go back into its dock.: 'Головка не вернулась в док.'
@@ -7327,6 +7350,7 @@ translations:
   right where the paper dragged last time: "ровно там, где бумага цеплялась в прошлый раз"
   screwdriver or hex key: 'отвёртка или шестигранник'
   set manually: 'вручную'
+  should be {:.2f}: 'должно быть {:.2f}'
   similar color: похожий цвет
   sleep {} min: сон через {} мин
   slots): слотов)
@@ -7531,6 +7555,7 @@ translations:
   '{} missing': 'отсутствует: {}'
   '{} mm above last time': "на {} мм выше прошлого раза"
   '{} mm below last time': "на {} мм ниже прошлого раза"
+  '{} mm was extruded. Measure from the same point to the mark.': 'Выдавлено {} мм. Измерьте от той же точки до метки.'
   '{} more taps to {} beta features': '{} нажатия до {} бета-функций'
   '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': "{} нужно проверить: INDX не знает, установлен ли он на печатающую головку. Проверьте вручную."
   '{} needs the HelixPrint plugin. Printing original file.': 'Для {} нужен плагин HelixPrint. Печатается исходный файл.'
@@ -7623,6 +7648,7 @@ translations:
   Price per kWh: "Цена за кВт·ч"
   'Price, location, lot, notes': 'Цена, место, партия, заметки'
   'Product': 'Продукт'
+  Remaining distance: 'Оставшееся расстояние'
   'Remaining weight': 'Остаток веса'
   'Reset to tag': 'Восстановить по метке'
   'Save the Z-offset after the print: saving restarts Klipper.': "Сохраните Z-Offset после печати: сохранение перезапускает Klipper."

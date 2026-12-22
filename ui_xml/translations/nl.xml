@@ -155,6 +155,7 @@
   <translation tag="2. Take the PEI sheet off the bed when asked" nl="2. Haal de PEI-plaat van het bed als daarom wordt gevraagd"/>
   <translation tag="20 minutes" nl="20 minuten"/>
   <translation tag="20 mm is too short to be exact. Measure again over the full length." nl="20 mm is te kort om nauwkeurig te zijn. Meet opnieuw over de volle lengte."/>
+  <translation tag="20 mm is too short to be exact. Run it again over the full length." nl="20 mm is te kort om nauwkeurig te zijn. Doe het opnieuw over de volle lengte."/>
   <translation tag="24 Hour" nl="24-uurs"/>
   <translation tag="24-hour" nl="24-uurs"/>
   <translation tag="24H" nl="24U"/>
@@ -906,6 +907,7 @@
   <translation tag="Calibration saved" nl="Kalibratie opgeslagen"/>
   <translation tag="Calibration saved but cannot apply on SDL display" nl="Kalibratie opgeslagen maar kan niet worden toegepast op SDL-scherm"/>
   <translation tag="Calibration stopped" nl="Kalibratie gestopt"/>
+  <translation tag="Calibration stopped. The nozzle heater is off." nl="Kalibratie gestopt. De nozzleverwarming is uit."/>
   <translation tag="Calibration succeeded, but the frequency chart data couldn&apos;t be read." nl="Kalibratie gelukt, maar de frequentiegrafiek kon niet worden gelezen."/>
   <translation tag="Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer." nl="Kalibratie gelukt. De frequentiegrafiek is alleen beschikbaar als HelixScreen op de printer draait."/>
   <translation tag="Calibration timed out. Please try again." nl="Time-out bij kalibratie. Probeer het opnieuw."/>
@@ -1821,10 +1823,12 @@
   <translation tag="Enter a value from 0 to {}" nl="Voer een waarde van 0 tot {} in"/>
   <translation tag="Enter an IP address." nl="Vul een IP-adres in."/>
   <translation tag="Enter distance" nl="Afstand invoeren"/>
+  <translation tag="Enter distance to mark" nl="Afstand tot markering invoeren"/>
   <translation tag="Enter it again" nl="Opnieuw invoeren"/>
   <translation tag="Enter network name" nl="Netwerknaam invoeren"/>
   <translation tag="Enter password" nl="Wachtwoord invoeren"/>
   <translation tag="Enter printer IP address first" nl="Vul eerst het IP-adres van de printer in"/>
+  <translation tag="Enter remaining distance" nl="Resterende afstand invoeren"/>
   <translation tag="Enter the IP address and port of your Spoolman server." nl="Vul het IP-adres en de poort van je Spoolman-server in."/>
   <translation tag="Entry" nl="Ingang"/>
   <translation tag="Entry Sensor" nl="Ingangssensor"/>
@@ -1913,6 +1917,7 @@
   <translation tag="Extrude failed: {}" nl="Extruderen mislukt: {}"/>
   <translation tag="Extrude may still be running — response timed out" nl="Extruderen loopt mogelijk nog — time-out bij antwoord"/>
   <translation tag="Extrude more" nl="Meer extruderen"/>
+  <translation tag="Extrude {} mm" nl="{} mm extruderen"/>
   <translation tag="Extrude/retract feedrate (Saved)" nl="Extrusie-/retractiesnelheid (opgeslagen)"/>
   <translation tag="Extruded past the nozzle after each load" nl="Na elke keer laden door de nozzle geëxtrudeerd"/>
   <translation tag="Extruder" nl="Extruder"/>
@@ -1929,6 +1934,8 @@
   <translation tag="Extruder motor calibration failed" nl="Kalibratie extrudermotor mislukt"/>
   <translation tag="Extruder to Nozzle" nl="Extruder naar nozzle"/>
   <translation tag="Extruder too cold" nl="Extruder te koud"/>
+  <translation tag="Extrudes {:.1f}% too little" nl="Extrudeert {:.1f}% te weinig"/>
+  <translation tag="Extrudes {:.1f}% too much" nl="Extrudeert {:.1f}% te veel"/>
   <translation tag="Extruding" nl="Bezig met extruderen"/>
   <translation tag="Extruding prime line..." nl="Primelijn extruderen..."/>
   <translation tag="Extruding..." nl="Extruderen..."/>
@@ -2074,6 +2081,8 @@
   <translation tag="FanSelect" nl="Ventilator kiezen"/>
   <translation tag="Fans" nl="Ventilatoren"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." nl="Ventilatoren naast de printkoelventilator. Bedien ze in het ventilatorscherm."/>
+  <translation tag="Far off twice" nl="Twee keer ver ernaast"/>
+  <translation tag="Far off: check both distances" nl="Ver ernaast: controleer beide afstanden"/>
   <translation tag="Far off: check the gears" nl="Ver ernaast: controleer de tandwielen"/>
   <translation tag="Far too much came out" nl="Er kwam veel te veel uit"/>
   <translation tag="Farther" nl="Verder"/>
@@ -2239,6 +2248,7 @@
   <translation tag="Firmware restart failed: {}" nl="Firmware herstarten mislukt: {}"/>
   <translation tag="Firmware restarting..." nl="Firmware herstart..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" nl="Firmware heeft X = de waarde van Y opgeslagen; het gemeten X-resultaat is verworpen"/>
+  <translation tag="First distance" nl="Eerste afstand"/>
   <translation tag="First it heats and homes, about {}" nl="Eerst opwarmen en homen, ongeveer {}"/>
   <translation tag="First pull" nl="Eerste trek"/>
   <translation tag="First-Layer Coach" nl="Eerste-laagcoach"/>
@@ -2676,6 +2686,8 @@
   <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." nl="Is een {:g} mm-nozzle gemonteerd, stel die dan in bij Instellingen &gt; Printen &gt; Printkop."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." nl="Heeft de extruder geen spanhendel, zie dan de handleiding van je printer."/>
   <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." nl="Zijn de nozzles gemonteerd zoals het bestand aangeeft, stel ze dan in bij Instellingen &gt; Printen &gt; Printkop."/>
+  <translation tag="If they are right, run it again. A result that repeats can be saved." nl="Kloppen ze, doe het dan opnieuw. Een resultaat dat zich herhaalt kan worden opgeslagen."/>
+  <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." nl="Kloppen ze, dan hoort de overbrengingsverhouding in de configuratie waarschijnlijk bij een andere extruder."/>
   <translation tag="Ignore" nl="Negeren"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" nl="Negeer de klik die volgt als je na het scrollen loslaat"/>
   <translation tag="Ignored: never warns" nl="Genegeerd: waarschuwt nooit"/>
@@ -2976,6 +2988,7 @@
   <translation tag="Leave empty for no unit" nl="Leeg laten voor geen eenheid"/>
   <translation tag="Leave it" nl="Zo laten"/>
   <translation tag="Leave it off" nl="Uit laten"/>
+  <translation tag="Leave the filament free to move. A mark at {} mm or more extrudes the full {} mm, which is more exact." nl="Laat het filament vrij bewegen. Met een markering op {} mm of meer wordt de volle {} mm geëxtrudeerd, wat nauwkeuriger is."/>
   <translation tag="Leave the filament free to move. This is slow on purpose." nl="Laat het filament vrij bewegen. Dit gaat met opzet langzaam."/>
   <translation tag="Leave this off for a clogged nozzle." nl="Laat dit uit bij een verstopte nozzle."/>
   <translation tag="LedSelect" nl="LED kiezen"/>
@@ -3092,6 +3105,7 @@
   <translation tag="Load the lane to the nozzle" nl="Baan tot de nozzle laden"/>
   <translation tag="Load the required filaments or start anyway?" nl="Benodigde filamenten laden of toch starten?"/>
   <translation tag="Load {}" nl="{} laden"/>
+  <translation tag="Load {} mm" nl="{} mm laden"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." nl="Laad, ontlaad en purge vanaf hier. Kies eerst een materiaal om de temperaturen in te stellen."/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." nl="Laad, ontlaad en wissel spoelen, stel temperaturen in en bewaak runoutsensoren."/>
   <translation tag="Load, unload, purge, and extrude filament" nl="Filament laden, ontladen, purgen en extruderen"/>
@@ -3253,6 +3267,7 @@
   <translation tag="Mark available failed" nl="Markeren als beschikbaar mislukt"/>
   <translation tag="Mark done" nl="Markeren als gedaan"/>
   <translation tag="Mark it about 120 mm from a fixed point, such as the inlet" nl="Markeer het ongeveer 120 mm van een vast punt, zoals de inlaat"/>
+  <translation tag="Mark it about 120 mm from a fixed point, such as the inlet or the end of the PTFE tube" nl="Markeer het ongeveer 120 mm van een vast punt, zoals de inlaat of het uiteinde van de PTFE-buis"/>
   <translation tag="Mark it and measure to the mark with a caliper" nl="Markeer het en meet met een schuifmaat tot de markering"/>
   <translation tag="Mark {} done?" nl="{} markeren als gedaan?"/>
   <translation tag="Master volume level" nl="Hoofdvolume"/>
@@ -3290,12 +3305,14 @@
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" nl="Meet de X-, Y- en Z-offset van elke printkop (ongeveer 20 minuten)"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" nl="Meet de XYZ-offset van elke tool automatisch"/>
   <translation tag="Measure from that point to the mark" nl="Meet van dat punt tot de markering"/>
+  <translation tag="Measure from that point to the mark and enter it" nl="Meet van dat punt tot de markering en voer de waarde in"/>
   <translation tag="Measure from the same point to the mark." nl="Meet van hetzelfde punt tot de markering."/>
   <translation tag="Measure pressure advance" nl="Pressure advance meten"/>
   <translation tag="Measure pressure advance automatically" nl="Pressure advance automatisch meten"/>
   <translation tag="Measure resonances" nl="Resonanties meten"/>
   <translation tag="Measure this zone first" nl="Meet eerst deze zone"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." nl="Meet vanaf de plaat omhoog. Scherpe hoeken zonder bolling en zonder gat geven de juiste K aan. Elke rij is een hoogtebereik met de K die de printer tijdens het printen meldde."/>
+  <translation tag="Measure what remains" nl="Meet wat er overblijft"/>
   <translation tag="Measure your own" nl="Zelf meten"/>
   <translation tag="Measured" nl="Gemeten"/>
   <translation tag="Measured (shaper off)" nl="Gemeten (shaper uit)"/>
@@ -3815,6 +3832,8 @@
   <translation tag="One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance)." nl="Eén filamentbeweging van {1} mm is langer dan de {2} mm die de printer toestaat (max_extrude_only_distance)."/>
   <translation tag="One save for everything. Klipper may restart." nl="Eén keer opslaan voor alles. Klipper kan herstarten."/>
   <translation tag="One tap runs this macro. Dangerous macros still ask." nl="Eén tik voert deze macro uit. Gevaarlijke macro&apos;s vragen nog steeds."/>
+  <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little less." nl="Eén omwenteling van het tandwiel verplaatst {:.3f} mm, niet {:.3f}. Met de nieuwe waarde draait Klipper het iets minder."/>
+  <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." nl="Eén omwenteling van het tandwiel verplaatst {:.3f} mm, niet {:.3f}. Met de nieuwe waarde draait Klipper het iets meer."/>
   <translation tag="One-time setup" nl="Eenmalige instelling"/>
   <translation tag="Only on {0}: {1} Hz" nl="Alleen op {0}: {1} Hz"/>
   <translation tag="Only what the steps you picked need, asked once" nl="Alleen wat de gekozen stappen nodig hebben, één keer gevraagd"/>
@@ -4347,6 +4366,7 @@
   <translation tag="Purging..." nl="Purgen..."/>
   <translation tag="Push filament into the toolhead by hand, then tap Resume." nl="Duw het filament met de hand in de printkop en tik dan op Hervatten."/>
   <translation tag="Push it in by hand and extrude until it comes out" nl="Duw het er met de hand in en extrudeer tot het eruit komt"/>
+  <translation tag="Push it in by hand and load until plastic comes out" nl="Duw het er met de hand in en laad tot er kunststof uitkomt"/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." nl="Duw het reinigingsfilament in de extruder tot het niet verder kan en tik dan op Extruderen."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." nl="Duw het filament in de extruder tot het niet verder kan. Het wordt automatisch gepakt, of tik op Extruderen."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." nl="Duw het filament in de printkop tot de extruder het pakt en probeer het opnieuw."/>
@@ -4492,6 +4512,7 @@
   <translation tag="Remaining" nl="Resterend"/>
   <translation tag="Remaining (g)" nl="Resterend (g)"/>
   <translation tag="Remaining Weight (g)" nl="Restgewicht (g)"/>
+  <translation tag="Remaining distance" nl="Resterende afstand"/>
   <translation tag="Remaining weight" nl="Restgewicht"/>
   <translation tag="Remap tools and Endless Spool backups" nl="Tools en reserves van eindeloze spoel opnieuw toewijzen"/>
   <translation tag="Remember slot spool details across an eject" nl="Spoelgegevens van slot onthouden na uitwerpen"/>
@@ -4715,6 +4736,7 @@
   <translation tag="Run a cold pull or replace the nozzle" nl="Doe een cold pull of vervang de nozzle"/>
   <translation tag="Run a fingernail across the strip and look at it closely, then compare." nl="Haal een vingernagel over de strook, bekijk hem goed en vergelijk."/>
   <translation tag="Run a macro you choose, in one tap" nl="Een macro naar keuze, met één tik"/>
+  <translation tag="Run again" nl="Opnieuw uitvoeren"/>
   <translation tag="Run brush cleaning sequence" nl="Borstelreiniging uitvoeren"/>
   <translation tag="Run everything again · about {} min" nl="Alles opnieuw uitvoeren · ongeveer {} min"/>
   <translation tag="Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)" nl="Filament laden/ontladen ook met koude nozzle (voor macro&apos;s die de nozzle zelf opwarmen)"/>
@@ -5544,6 +5566,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} a little more." nl="Die draai is nog niet geregistreerd. Draai {0} nog iets strakker."/>
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." nl="Die draai is nog niet geregistreerd. Draai {0} nog een volle slag strakker."/>
   <translation tag="That was a big change. Measure again to check it." nl="Dat was een grote wijziging. Meet opnieuw om het te controleren."/>
+  <translation tag="That was a big change. Run it again to check it." nl="Dat was een grote wijziging. Doe het opnieuw om het te controleren."/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" nl="De ACE duwt het geladen filament mee met de extruder. De driver zet Invoerhulp aan na het laden"/>
   <translation tag="The ACE state can&apos;t be read." nl="De ACE-status kan niet worden gelezen."/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." nl="De BLTouch-pin meldde niet de status die de firmware verwachtte: een verbogen of vastzittende pin, een zelftestfout (rood knipperend), losse bedrading of een kloon die zijn touch-mode-opties nodig heeft."/>
@@ -5715,6 +5738,7 @@
   <translation tag="The gateway does not answer ping, but the internet works" nl="De gateway reageert niet op ping, maar internet werkt"/>
   <translation tag="The gateway is not a valid address." nl="De gateway is geen geldig adres."/>
   <translation tag="The gateway is not on the same subnet as the IP address." nl="De gateway zit niet in hetzelfde subnet als het IP-adres."/>
+  <translation tag="The gear ratio in the config is probably wrong, but no extruder we know fits." nl="De overbrengingsverhouding in de configuratie klopt waarschijnlijk niet, maar geen bekende extruder past."/>
   <translation tag="The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight." nl="De overbrengingsverhouding in de configuratie klopt waarschijnlijk niet. De volgende poging extrudeert maar 20 mm, zodat de markering zichtbaar blijft."/>
   <translation tag="The gear ratio in the config probably belongs to another extruder." nl="De overbrengingsverhouding in de configuratie hoort waarschijnlijk bij een andere extruder."/>
   <translation tag="The head did not go back into its dock." nl="De kop ging niet terug in zijn dock."/>
@@ -7071,6 +7095,7 @@
   <translation tag="runs on its own" nl="loopt vanzelf"/>
   <translation tag="screwdriver or hex key" nl="schroevendraaier of inbussleutel"/>
   <translation tag="set manually" nl="handmatig ingesteld"/>
+  <translation tag="should be {:.2f}" nl="hoort {:.2f} te zijn"/>
   <translation tag="similar color" nl="vergelijkbare kleur"/>
   <translation tag="sleep {} min" nl="slaapstand na {} min"/>
   <translation tag="slots)" nl="slots)"/>
@@ -7274,6 +7299,7 @@
   <translation tag="{} missing" nl="{} ontbreekt"/>
   <translation tag="{} mm above last time" nl="{} mm hoger dan vorige keer"/>
   <translation tag="{} mm below last time" nl="{} mm lager dan vorige keer"/>
+  <translation tag="{} mm was extruded. Measure from the same point to the mark." nl="Er is {} mm geëxtrudeerd. Meet van hetzelfde punt tot de markering."/>
   <translation tag="{} more taps to {} beta features" nl="Nog {} tikken: bètafuncties {}"/>
   <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." nl="{} moet worden gecontroleerd: INDX weet niet of hij op de kop zit. Controleer het met de hand."/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." nl="{} heeft de HelixPrint-plug-in nodig. Origineel bestand wordt geprint."/>

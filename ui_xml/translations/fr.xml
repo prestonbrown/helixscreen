@@ -162,6 +162,7 @@
   <translation tag="2. Take the PEI sheet off the bed when asked" fr="2. Retirez la plaque PEI du plateau lorsque cela vous est demandé"/>
   <translation tag="20 minutes" fr="20 minutes"/>
   <translation tag="20 mm is too short to be exact. Measure again over the full length." fr="20 mm, c&apos;est trop court pour être précis. Mesurez à nouveau sur toute la longueur."/>
+  <translation tag="20 mm is too short to be exact. Run it again over the full length." fr="20 mm, c&apos;est trop court pour être précis. Relancez sur toute la longueur."/>
   <translation tag="24 Hour" fr="24 heures"/>
   <translation tag="24-hour" fr="24 heures"/>
   <translation tag="24H" fr="24 H"/>
@@ -913,6 +914,7 @@
   <translation tag="Calibration saved" fr="Calibration enregistrée"/>
   <translation tag="Calibration saved but cannot apply on SDL display" fr="Calibration enregistrée mais impossible à appliquer sur un écran SDL"/>
   <translation tag="Calibration stopped" fr="Étalonnage arrêté"/>
+  <translation tag="Calibration stopped. The nozzle heater is off." fr="Calibration arrêtée. Le chauffage de la buse est éteint."/>
   <translation tag="Calibration succeeded, but the frequency chart data couldn&apos;t be read." fr="Calibration réussie, mais les données du graphique de fréquence n&apos;ont pas pu être lues."/>
   <translation tag="Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer." fr="Calibration réussie. Le graphique de fréquence n&apos;est disponible que lorsque HelixScreen s&apos;exécute sur l&apos;imprimante."/>
   <translation tag="Calibration timed out. Please try again." fr="Délai expiré. Veuillez réessayer."/>
@@ -1829,10 +1831,12 @@
   <translation tag="Enter a value from 0 to {}" fr="Saisissez une valeur de 0 à {}"/>
   <translation tag="Enter an IP address." fr="Saisissez une adresse IP."/>
   <translation tag="Enter distance" fr="Saisir la distance"/>
+  <translation tag="Enter distance to mark" fr="Saisir la distance au repère"/>
   <translation tag="Enter it again" fr="Saisir à nouveau"/>
   <translation tag="Enter network name" fr="Saisir le nom du réseau"/>
   <translation tag="Enter password" fr="Entrez le mot de passe"/>
   <translation tag="Enter printer IP address first" fr="Entrez d&apos;abord l&apos;adresse IP de l&apos;imprimante"/>
+  <translation tag="Enter remaining distance" fr="Saisir la distance restante"/>
   <translation tag="Enter the IP address and port of your Spoolman server." fr="Entrez l&apos;adresse IP et le port de votre serveur Spoolman."/>
   <translation tag="Entry" fr="Entrée"/>
   <translation tag="Entry Sensor" fr="Capteur d&apos;entrée"/>
@@ -1921,6 +1925,7 @@
   <translation tag="Extrude failed: {}" fr="Échec de l&apos;extrusion : {}"/>
   <translation tag="Extrude may still be running — response timed out" fr="Extrusion peut-être encore en cours — délai dépassé"/>
   <translation tag="Extrude more" fr="Extruder plus"/>
+  <translation tag="Extrude {} mm" fr="Extruder {} mm"/>
   <translation tag="Extrude/retract feedrate (Saved)" fr="Vitesse d&apos;extrusion/rétraction (Sauvegardée)"/>
   <translation tag="Extruded past the nozzle after each load" fr="Extrudé par la buse après chaque chargement"/>
   <translation tag="Extruder" fr="Extrudeur"/>
@@ -1937,6 +1942,8 @@
   <translation tag="Extruder motor calibration failed" fr="Échec de l&apos;étalonnage du moteur d&apos;extrudeur"/>
   <translation tag="Extruder to Nozzle" fr="Extrudeur à la buse"/>
   <translation tag="Extruder too cold" fr="Extrudeur trop froid"/>
+  <translation tag="Extrudes {:.1f}% too little" fr="Extrude {:.1f}% de moins que demandé"/>
+  <translation tag="Extrudes {:.1f}% too much" fr="Extrude {:.1f}% de plus que demandé"/>
   <translation tag="Extruding" fr="Extrusion"/>
   <translation tag="Extruding prime line..." fr="Extrusion de la ligne d&apos;amorçage..."/>
   <translation tag="Extruding..." fr="Extrusion..."/>
@@ -2082,6 +2089,8 @@
   <translation tag="FanSelect" fr="Choisir le ventilateur"/>
   <translation tag="Fans" fr="Ventilateurs"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." fr="Ventilateurs autres que celui de refroidissement de la pièce. Commandez-les sur l&apos;écran Ventilateurs."/>
+  <translation tag="Far off twice" fr="Très éloigné deux fois"/>
+  <translation tag="Far off: check both distances" fr="Très éloigné : vérifiez les deux distances"/>
   <translation tag="Far off: check the gears" fr="Très éloigné : vérifiez les engrenages"/>
   <translation tag="Far too much came out" fr="Beaucoup trop de filament est sorti"/>
   <translation tag="Farther" fr="Plus loin"/>
@@ -2247,6 +2256,7 @@
   <translation tag="Firmware restart failed: {}" fr="Échec du redémarrage firmware : {}"/>
   <translation tag="Firmware restarting..." fr="Redémarrage du firmware..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" fr="Le firmware a enregistré la valeur de Y pour X ; le résultat mesuré de X a été écarté"/>
+  <translation tag="First distance" fr="Première distance"/>
   <translation tag="First it heats and homes, about {}" fr="D&apos;abord chauffe et prise d&apos;origine, environ {}"/>
   <translation tag="First pull" fr="Premier retrait"/>
   <translation tag="First-Layer Coach" fr="Coach de première couche"/>
@@ -2684,6 +2694,8 @@
   <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." fr="Si une buse de {:g} mm est montée, indiquez-la dans Paramètres &gt; Impression &gt; Tête d&apos;outil."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." fr="Si l&apos;extrudeur n&apos;a pas de levier de tension, consultez le manuel de votre imprimante."/>
   <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." fr="Si les buses montées sont celles du fichier, indiquez-les dans Paramètres &gt; Impression &gt; Tête d&apos;outil."/>
+  <translation tag="If they are right, run it again. A result that repeats can be saved." fr="Si elles sont justes, relancez. Un résultat qui se répète peut être enregistré."/>
+  <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." fr="Si elles sont justes, le rapport d&apos;engrenage de la configuration appartient probablement à un autre extrudeur."/>
   <translation tag="Ignore" fr="Ignorer"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" fr="Ignorer le clic déclenché au relâchement après un défilement"/>
   <translation tag="Ignored: never warns" fr="Ignoré : n&apos;avertit jamais"/>
@@ -2984,6 +2996,7 @@
   <translation tag="Leave empty for no unit" fr="Laisser vide pour aucune unité"/>
   <translation tag="Leave it" fr="La laisser"/>
   <translation tag="Leave it off" fr="Le laisser désactivé"/>
+  <translation tag="Leave the filament free to move. A mark at {} mm or more extrudes the full {} mm, which is more exact." fr="Laissez le filament bouger librement. Un repère à {} mm ou plus permet d&apos;extruder les {} mm complets, ce qui est plus précis."/>
   <translation tag="Leave the filament free to move. This is slow on purpose." fr="Laissez le filament bouger librement. C&apos;est lent exprès."/>
   <translation tag="Leave this off for a clogged nozzle." fr="Laissez désactivé si la buse est bouchée."/>
   <translation tag="LedSelect" fr="Choisir la LED"/>
@@ -3100,6 +3113,7 @@
   <translation tag="Load the lane to the nozzle" fr="Charger la voie jusqu&apos;à la buse"/>
   <translation tag="Load the required filaments or start anyway?" fr="Charger les filaments requis ou démarrer quand même ?"/>
   <translation tag="Load {}" fr="Charger {}"/>
+  <translation tag="Load {} mm" fr="Charger {} mm"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." fr="Chargez, déchargez et purgez ici. Choisissez d&apos;abord un matériau pour régler ses températures."/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." fr="Chargez, déchargez et changez de bobine, réglez les températures et surveillez les capteurs de filament."/>
   <translation tag="Load, unload, purge, and extrude filament" fr="Charger, décharger, purger et extruder le filament"/>
@@ -3261,6 +3275,7 @@
   <translation tag="Mark available failed" fr="Échec du marquage disponible"/>
   <translation tag="Mark done" fr="Marquer fait"/>
   <translation tag="Mark it about 120 mm from a fixed point, such as the inlet" fr="Marquez-le à environ 120 mm d&apos;un point fixe, comme l&apos;entrée"/>
+  <translation tag="Mark it about 120 mm from a fixed point, such as the inlet or the end of the PTFE tube" fr="Marquez-le à environ 120 mm d&apos;un point fixe, comme l&apos;entrée ou l&apos;extrémité du tube PTFE"/>
   <translation tag="Mark it and measure to the mark with a caliper" fr="Marquez-le et mesurez jusqu&apos;au repère avec un pied à coulisse"/>
   <translation tag="Mark {} done?" fr="Marquer {} comme fait ?"/>
   <translation tag="Master volume level" fr="Niveau de volume principal"/>
@@ -3298,12 +3313,14 @@
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" fr="Mesure l&apos;offset X, Y et Z de chaque tête d&apos;outil (environ 20 minutes)"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" fr="Mesure automatiquement l&apos;offset XYZ de chaque outil"/>
   <translation tag="Measure from that point to the mark" fr="Mesurez de ce point jusqu&apos;au repère"/>
+  <translation tag="Measure from that point to the mark and enter it" fr="Mesurez de ce point jusqu&apos;au repère et saisissez la valeur"/>
   <translation tag="Measure from the same point to the mark." fr="Mesurez du même point jusqu&apos;au repère."/>
   <translation tag="Measure pressure advance" fr="Mesurer le pressure advance"/>
   <translation tag="Measure pressure advance automatically" fr="Mesure automatiquement le Pressure Advance"/>
   <translation tag="Measure resonances" fr="Mesurer les résonances"/>
   <translation tag="Measure this zone first" fr="Mesurez d&apos;abord cette zone"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." fr="Mesurez depuis le plateau. Des angles nets sans renflement ni trou indiquent le bon K. Chaque ligne est une plage de hauteur et le K signalé par l&apos;imprimante pendant son impression."/>
+  <translation tag="Measure what remains" fr="Mesurez ce qui reste"/>
   <translation tag="Measure your own" fr="Mesurer le vôtre"/>
   <translation tag="Measured" fr="Mesuré"/>
   <translation tag="Measured (shaper off)" fr="Mesuré (shaper désactivé)"/>
@@ -3823,6 +3840,8 @@
   <translation tag="One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance)." fr="Un déplacement de filament seul de {1} mm dépasse les {2} mm autorisés par l&apos;imprimante (max_extrude_only_distance)."/>
   <translation tag="One save for everything. Klipper may restart." fr="Un seul enregistrement pour tout. Klipper peut redémarrer."/>
   <translation tag="One tap runs this macro. Dangerous macros still ask." fr="Un appui exécute cette macro. Les macros dangereuses demandent toujours confirmation."/>
+  <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little less." fr="Un tour de l&apos;engrenage déplace {:.3f} mm, pas {:.3f}. Avec la nouvelle valeur, Klipper le tourne un peu moins."/>
+  <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." fr="Un tour de l&apos;engrenage déplace {:.3f} mm, pas {:.3f}. Avec la nouvelle valeur, Klipper le tourne un peu plus."/>
   <translation tag="One-time setup" fr="Configuration initiale"/>
   <translation tag="Only on {0}: {1} Hz" fr="Seulement sur {0} : {1} Hz"/>
   <translation tag="Only what the steps you picked need, asked once" fr="Seulement ce dont les étapes choisies ont besoin, demandé une fois"/>
@@ -4355,6 +4374,7 @@
   <translation tag="Purging..." fr="Purge..."/>
   <translation tag="Push filament into the toolhead by hand, then tap Resume." fr="Poussez le filament à la main dans la tête d&apos;outil, puis touchez Reprendre."/>
   <translation tag="Push it in by hand and extrude until it comes out" fr="Insérez-le à la main et extrudez jusqu&apos;à ce qu&apos;il sorte"/>
+  <translation tag="Push it in by hand and load until plastic comes out" fr="Insérez-le à la main et chargez jusqu&apos;à ce que du plastique sorte"/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." fr="Poussez le filament de nettoyage dans l&apos;extrudeur jusqu&apos;en butée, puis appuyez sur Extruder."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." fr="Poussez le filament dans l&apos;extrudeur jusqu&apos;en butée. Il est saisi automatiquement, ou appuyez sur Extruder."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." fr="Poussez le filament dans la tête jusqu&apos;à ce que l&apos;extrudeur l&apos;entraîne, puis réessayez."/>
@@ -4500,6 +4520,7 @@
   <translation tag="Remaining" fr="Restant"/>
   <translation tag="Remaining (g)" fr="Restant (g)"/>
   <translation tag="Remaining Weight (g)" fr="Poids restant (g)"/>
+  <translation tag="Remaining distance" fr="Distance restante"/>
   <translation tag="Remaining weight" fr="Poids restant"/>
   <translation tag="Remap tools and Endless Spool backups" fr="Réattribuer les outils et les secours de bobine infinie"/>
   <translation tag="Remember slot spool details across an eject" fr="Mémoriser les détails de la bobine du slot après une éjection"/>
@@ -4723,6 +4744,7 @@
   <translation tag="Run a cold pull or replace the nozzle" fr="Effectuez un cold pull ou remplacez la buse"/>
   <translation tag="Run a fingernail across the strip and look at it closely, then compare." fr="Passez un ongle sur la bande, regardez-la de près, puis comparez."/>
   <translation tag="Run a macro you choose, in one tap" fr="Lancer une macro choisie en un appui"/>
+  <translation tag="Run again" fr="Relancer"/>
   <translation tag="Run brush cleaning sequence" fr="Exécuter la séquence de nettoyage par brosse"/>
   <translation tag="Run everything again · about {} min" fr="Tout relancer · environ {} min"/>
   <translation tag="Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)" fr="Charger/décharger le filament même lorsque la buse est froide (pour les macros qui chauffent la buse elles-mêmes)"/>
@@ -5552,6 +5574,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} a little more." fr="Ce tour ne s&apos;est pas encore vu. Tendez {0} un peu plus."/>
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." fr="Ce tour ne s&apos;est pas encore vu. Tendez {0} d&apos;un tour complet de plus."/>
   <translation tag="That was a big change. Measure again to check it." fr="C&apos;est un grand changement. Mesurez à nouveau pour le vérifier."/>
+  <translation tag="That was a big change. Run it again to check it." fr="C&apos;est un grand changement. Relancez pour le vérifier."/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" fr="L&apos;ACE pousse le filament chargé en même temps que l&apos;extrudeur. Le pilote active l&apos;assistance d&apos;alimentation après un chargement"/>
   <translation tag="The ACE state can&apos;t be read." fr="L&apos;état de l&apos;ACE ne peut pas être lu."/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." fr="La tige du BLTouch n&apos;a pas indiqué l&apos;état attendu par le firmware : une tige tordue ou bloquée, un défaut d&apos;autotest (rouge clignotant), un câblage desserré, ou un clone qui a besoin de ses options de mode touch."/>
@@ -5723,6 +5746,7 @@
   <translation tag="The gateway does not answer ping, but the internet works" fr="La passerelle ne répond pas au ping, mais Internet fonctionne"/>
   <translation tag="The gateway is not a valid address." fr="La passerelle n&apos;est pas une adresse valide."/>
   <translation tag="The gateway is not on the same subnet as the IP address." fr="La passerelle n&apos;est pas dans le même sous-réseau que l&apos;adresse IP."/>
+  <translation tag="The gear ratio in the config is probably wrong, but no extruder we know fits." fr="Le rapport d&apos;engrenage de la configuration est probablement faux, mais aucun extrudeur connu ne correspond."/>
   <translation tag="The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight." fr="Le rapport d&apos;engrenage de la configuration est probablement faux. Le prochain essai n&apos;extrude que 20 mm pour que le repère reste visible."/>
   <translation tag="The gear ratio in the config probably belongs to another extruder." fr="Le rapport d&apos;engrenage de la configuration appartient probablement à un autre extrudeur."/>
   <translation tag="The head did not go back into its dock." fr="La tête n&apos;est pas retournée dans son dock."/>
@@ -7079,6 +7103,7 @@
   <translation tag="runs on its own" fr="fonctionne seul"/>
   <translation tag="screwdriver or hex key" fr="tournevis ou clé Allen"/>
   <translation tag="set manually" fr="manuel"/>
+  <translation tag="should be {:.2f}" fr="attendu : {:.2f}"/>
   <translation tag="similar color" fr="couleur proche"/>
   <translation tag="sleep {} min" fr="veille dans {} min"/>
   <translation tag="slots)" fr="emplacements)"/>
@@ -7283,6 +7308,7 @@
   <translation tag="{} missing" fr="{} manquant(s)"/>
   <translation tag="{} mm above last time" fr="{} mm au-dessus de la dernière fois"/>
   <translation tag="{} mm below last time" fr="{} mm sous la dernière fois"/>
+  <translation tag="{} mm was extruded. Measure from the same point to the mark." fr="{} mm ont été extrudés. Mesurez du même point jusqu&apos;au repère."/>
   <translation tag="{} more taps to {} beta features" fr="{} appuis supplémentaires pour {} les fonctionnalités bêta"/>
   <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." fr="{} doit être vérifié : INDX ne sait pas s&apos;il est engagé sur la tête d&apos;outil. Vérifiez à la main."/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." fr="{} nécessite le plugin HelixPrint. Impression du fichier original."/>

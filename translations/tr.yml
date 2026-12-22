@@ -176,6 +176,7 @@ translations:
   "2. Take the PEI sheet off the bed when asked": "2. İstendiğinde PEI levhayı tabladan çıkarın"
   "20 minutes": "20 dakika"
   20 mm is too short to be exact. Measure again over the full length.: '20 mm kesin sonuç için çok kısa. Tam uzunlukta yeniden ölçün.'
+  20 mm is too short to be exact. Run it again over the full length.: '20 mm kesin sonuç için çok kısa. Tam uzunlukta yeniden çalıştırın.'
   "24 Hour": "24 Saat"
   "24-hour": "24 saatlik"
   "24H": "24H"
@@ -941,6 +942,7 @@ translations:
   "Calibration saved": "Kalibrasyon kaydedildi"
   "Calibration saved but cannot apply on SDL display": "Kalibrasyon kaydedildi ancak SDL ekranına uygulanamıyor"
   "Calibration stopped": "Kalibrasyon durduruldu"
+  Calibration stopped. The nozzle heater is off.: 'Kalibrasyon durduruldu. Nozul ısıtıcısı kapalı.'
   "Calibration succeeded, but the frequency chart data couldn't be read.": "Kalibrasyon başarılı, ancak frekans grafiğinin verileri okunamadı."
   "Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer.": "Kalibrasyon başarılı. Frekans grafiği yalnızca HelixScreen yazıcı üzerinde çalışırken kullanılabilir."
   "Calibration timed out. Please try again.": "Kalibrasyon zaman aşımına uğradı. Yeniden deneyin."
@@ -1465,6 +1467,7 @@ translations:
   "Load stopped": "Yükleme durdu"
   "Load, unload, purge, and extrude filament": "Filament yükle, boşalt, temizle ve ekstrüde et"
   "Load {}": "{} yükle"
+  Load {} mm: '{} mm yükle'
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Buradan filament yükleyebilir, boşaltabilir ve akıtabilirsiniz. Önce sıcaklıkları ayarlamak için malzeme seçin."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Filament yükleyip boşaltın, makara değiştirin, sıcaklıkları ayarlayın ve filament bitiş sensörlerini izleyin."
   "Long hair": "Uzun iplik"
@@ -1910,10 +1913,12 @@ translations:
   Enter a value from 0 to {}: '0 ile {} arasında bir değer girin'
   "Enter an IP address.": "IP adresini girin."
   Enter distance: 'Mesafe gir'
+  Enter distance to mark: 'İşarete olan mesafeyi gir'
   Enter it again: 'Yeniden gir'
   "Enter network name": "Ağ adını girin"
   "Enter password": "Parolayı girin"
   "Enter printer IP address first": "Önce yazıcının IP adresini girin"
+  Enter remaining distance: 'Kalan mesafeyi gir'
   "Enter the IP address and port of your Spoolman server.": "Spoolman sunucunuzun IP adresini ve portunu girin."
   "Entry": "Giriş"
   "Entry Sensor": "Giriş Sensörü"
@@ -2002,6 +2007,7 @@ translations:
   "Extrude failed: {}": "Filament çıkarma başarısız: {}"
   "Extrude may still be running — response timed out": "Yanıt zaman aşımına uğradı — filament çıkarma hâlâ sürüyor olabilir"
   "Extrude more": "Daha fazla filament sür"
+  Extrude {} mm: '{} mm ekstrüde et'
   "Extrude/retract feedrate (Saved)": "Filament verme/geri çekme hızı (Kaydedildi)"
   "Extruded past the nozzle after each load": "Her yüklemeden sonra nozuldan çıkarılan filament"
   "Extruder": "Ekstrüder"
@@ -2018,6 +2024,8 @@ translations:
   "Extruder motor calibration failed": "Ekstrüder motor kalibrasyonu başarısız"
   "Extruder to Nozzle": "Ekstrüderden Nozula"
   "Extruder too cold": "Ekstrüder çok soğuk"
+  Extrudes {:.1f}% too little: '%{:.1f} eksik ekstrüde ediyor'
+  Extrudes {:.1f}% too much: '%{:.1f} fazla ekstrüde ediyor'
   Extruding: 'Ekstrüde ediliyor'
   "Extruding prime line...": "İlk filament çizgisi basılıyor..."
   "Extruding...": "Filament sürülüyor..."
@@ -2166,6 +2174,8 @@ translations:
   "FanSelect": "FanSelect"
   "Fans": "Fanlar"
   "Fans besides the part cooling fan. Control them on the Fans screen.": "Parça soğutma fanı dışındaki fanlar. Bunları Fanlar ekranından yönetin."
+  Far off twice: 'İki kez çok sapmış'
+  'Far off: check both distances': 'Çok sapmış: iki mesafeyi de kontrol edin'
   'Far off: check the gears': 'Çok sapmış: dişlileri kontrol edin'
   Far too much came out: 'Çok fazla filament çıktı'
   "Farther": "Daha Uzak"
@@ -2768,6 +2778,8 @@ translations:
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Dosyada belirtilen nozullar takılıysa, bunları Ayarlar > Yazdırılıyor > Baskı Kafası bölümünde ayarlayın.'
   The size is saved and takes effect at the next Klipper restart.: 'Boyut kaydedildi ve Klipper''ın bir sonraki yeniden başlatılmasında geçerli olur.'
   "If the extruder has no tension lever, see your printer's manual.": "Ekstrüderde gerginlik kolu yoksa yazıcının kılavuzuna bakın."
+  If they are right, run it again. A result that repeats can be saved.: 'Doğruysalar yeniden çalıştırın. Tekrarlanan bir sonuç kaydedilebilir.'
+  If they are right, the gear ratio in the config probably belongs to another extruder.: 'Doğruysalar yapılandırmadaki dişli oranı muhtemelen başka bir ekstrüdere ait.'
   "Ignore": "Yoksay"
   "Ignore the click that fires when you lift after scrolling": "Kaydırmadan sonra parmağınızı kaldırırken oluşan tıklamayı yok say"
   "Ignored: never warns": "Yok sayıldı: uyarı vermez"
@@ -3073,6 +3085,7 @@ translations:
   "Leave empty for no unit": "Birim kullanmamak için boş bırakın"
   "Leave it": "Olduğu gibi bırak"
   "Leave it off": "Kapalı bırak"
+  Leave the filament free to move. A mark at {} mm or more extrudes the full {} mm, which is more exact.: 'Filamentin serbestçe hareket etmesine izin verin. İşaret {} mm veya daha uzaktaysa {} mm''nin tamamı ekstrüde edilir, bu daha kesindir.'
   Leave the filament free to move. This is slow on purpose.: 'Filamentin serbestçe hareket etmesine izin verin. Bilerek yavaştır.'
   "Leave this off for a clogged nozzle.": "Nozul tıkalıysa bu seçeneği kapalı bırakın."
   "LedSelect": "LedSelect"
@@ -3338,6 +3351,7 @@ translations:
   "Mark available failed": "Kullanılabilir olarak işaretleme başarısız"
   "Mark done": "Tamamlandı Olarak İşaretle"
   Mark it about 120 mm from a fixed point, such as the inlet: 'Giriş gibi sabit bir noktadan yaklaşık 120 mm uzağı işaretleyin'
+  Mark it about 120 mm from a fixed point, such as the inlet or the end of the PTFE tube: 'Giriş veya PTFE tüpün ucu gibi sabit bir noktadan yaklaşık 120 mm uzağı işaretleyin'
   Mark it and measure to the mark with a caliper: 'İşaretleyin ve kumpasla işarete kadar ölçün'
   "Mark {} done?": "{} tamamlandı olarak işaretlensin mi?"
   "Master volume level": "Ana ses seviyesi"
@@ -3376,6 +3390,7 @@ translations:
   "Measure each toolhead's X, Y and Z offset (about 20 minutes)": "Her baskı kafasının X, Y ve Z ofsetini ölç (yaklaşık 20 dakika)"
   "Measure every tool's XYZ offset automatically": "Her baskı kafasının XYZ ofsetini otomatik ölç"
   Measure from that point to the mark: 'O noktadan işarete kadar ölçün'
+  Measure from that point to the mark and enter it: 'O noktadan işarete kadar ölçün ve değeri girin'
   Measure from the same point to the mark.: 'Aynı noktadan işarete kadar ölçün.'
   "Measure pressure advance": "Pressure Advance değerini ölç"
   "Measure pressure advance automatically": "Pressure Advance değerini otomatik ölç"
@@ -3383,6 +3398,7 @@ translations:
   "Measure this zone first": "Önce bu bölgeyi ölç"
   ? "Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed."
   : "Tabladan yukarı doğru ölçün. Şişkinliksiz ve boşluksuz keskin köşeler doğru K değerini gösterir. Her satır bir yükseklik aralığına ve yazıcının baskı sırasında bildirdiği K değerine karşılık gelir."
+  Measure what remains: 'Kalanı ölçün'
   "Measure your own": "Kendiniz ölçün"
   Measured: 'Ölçülen'
   "Measured (shaper off)": "Ölçüldü (titreşim filtresi kapalı)"
@@ -3901,6 +3917,8 @@ translations:
   "One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance).": "{1} mm uzunluğundaki yalnızca filament hareketi, yazıcının izin verdiği {2} mm sınırını aşıyor (max_extrude_only_distance)."
   "One save for everything. Klipper may restart.": "Tüm ayarlar için tek kaydetme. Klipper yeniden başlayabilir."
   "One tap runs this macro. Dangerous macros still ask.": "Tek dokunuşla bu makro çalışır. Tehlikeli makrolar yine de onay ister."
+  One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little less.: 'Dişlinin bir turu {:.3f} mm ilerletir, {:.3f} değil. Yeni değerle Klipper onu biraz daha az döndürür.'
+  One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: 'Dişlinin bir turu {:.3f} mm ilerletir, {:.3f} değil. Yeni değerle Klipper onu biraz daha fazla döndürür.'
   "One-time setup": "Tek seferlik kurulum"
   "Only on {0}: {1} Hz": "Yalnızca {0}: {1} Hz"
   "Only what the steps you picked need, asked once": "Yalnızca seçtiğiniz adımların gerektirdikleri; bir kez sorulur"
@@ -4434,6 +4452,7 @@ translations:
   "Purging old filament": "Eski filament temizleniyor"
   "Purging...": "Filament temizleniyor..."
   Push it in by hand and extrude until it comes out: 'Elle itin ve çıkana kadar ekstrüde edin'
+  Push it in by hand and load until plastic comes out: 'Elle itin ve plastik çıkana kadar yükleyin'
   "Push the cleaning filament into the extruder until it stops, then tap Extrude.": "Temizleme filamentini durana kadar ekstrüdere itin, ardından Ekstrüde Et seçeneğine dokunun."
   "Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.": "Filamenti durana kadar ekstrüdere itin. Otomatik olarak kavranır; gerekirse Ekstrüde Et seçeneğine dokunun."
   "Push the filament into the head until the extruder grabs it, then try again.": "Filamenti ekstrüder kavrayana kadar baskı kafasına itin, ardından yeniden deneyin."
@@ -4580,6 +4599,7 @@ translations:
   "Remaining": "Kalan"
   "Remaining (g)": "Kalan (g)"
   "Remaining Weight (g)": "Kalan Ağırlık (g)"
+  Remaining distance: 'Kalan mesafe'
   "Remaining weight": "Kalan ağırlık"
   Remap tools and Endless Spool backups: "Araçları ve Kesintisiz Makara yedeklerini yeniden eşle"
   "Remember slot spool details across an eject": "Çıkarma işleminden sonra yuva ve makara bilgilerini hatırla"
@@ -4802,6 +4822,7 @@ translations:
   "Run a bed mesh calibration and save it, or fix the profile name in the start G-code.": "Tabla yüzey haritası kalibrasyonu yapıp kaydedin veya başlangıç G-code dosyasındaki profil adını düzeltin."
   "Run a cold pull or replace the nozzle": "Soğuk çekme işlemi yapın veya nozulu değiştirin"
   "Run a macro you choose, in one tap": "Seçtiğiniz bir makroyu tek dokunuşla çalıştırın"
+  Run again: 'Yeniden çalıştır'
   "Run brush cleaning sequence": "Fırçayla temizleme işlemini çalıştır"
   "Run everything again · about {} min": "Her şeyi yeniden çalıştır · yaklaşık {} dk"
   "Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)": "Nozul soğukken de filament yükleme/boşaltma işlemini çalıştır (nozulu kendisi ısıtan makrolar için)"
@@ -5643,6 +5664,7 @@ translations:
   "That turn didn't register yet. Tighten {0} a little more.": "Bu çevirme hareketi henüz algılanmadı. {0} gergisini biraz daha sıkın."
   "That turn didn't register yet. Tighten {0} one more full turn.": "Bu çevirme hareketi henüz algılanmadı. {0} gergisini bir tam tur daha sıkın."
   That was a big change. Measure again to check it.: 'Bu büyük bir değişiklikti. Kontrol için yeniden ölçün.'
+  That was a big change. Run it again to check it.: 'Bu büyük bir değişiklikti. Kontrol için yeniden çalıştırın.'
   "The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load": "ACE, yüklü filamenti ekstrüderle birlikte iter. Sürücü, yükleme sonrasında Besleme Desteğini açar."
   "The ACE state can't be read.": "ACE durumu okunamıyor."
   ? "The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options."
@@ -5821,6 +5843,7 @@ translations:
   "The gateway does not answer ping, but the internet works": "Ağ geçidi ping isteğine yanıt vermiyor ancak internet çalışıyor"
   "The gateway is not a valid address.": "Ağ geçidi adresi geçersiz."
   "The gateway is not on the same subnet as the IP address.": "Ağ geçidi IP adresiyle aynı alt ağda değil."
+  The gear ratio in the config is probably wrong, but no extruder we know fits.: 'Yapılandırmadaki dişli oranı muhtemelen yanlış, ancak bilinen hiçbir ekstrüder uymuyor.'
   The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight.: 'Yapılandırmadaki dişli oranı muhtemelen yanlış. Sonraki deneme işaret görünür kalsın diye yalnızca 20 mm ekstrüde eder.'
   The gear ratio in the config probably belongs to another extruder.: 'Yapılandırmadaki dişli oranı muhtemelen başka bir ekstrüdere ait.'
   "The head did not go back into its dock.": "Baskı kafası yuvasına geri dönmedi."
@@ -7194,6 +7217,7 @@ translations:
   "runs on its own": "kendiliğinden çalışır"
   "screwdriver or hex key": "tornavida veya alyan anahtarı"
   "set manually": "elle ayarla"
+  should be {:.2f}: 'olması gereken {:.2f}'
   "similar color": "benzer renk"
   "sleep {} min": "{} dakika uyku"
   "slots)": "yuvalar)"
@@ -7397,6 +7421,7 @@ translations:
   "{} missing": "{} eksik"
   "{} mm above last time": "öncekinden {} mm yukarıda"
   "{} mm below last time": "öncekinden {} mm aşağıda"
+  '{} mm was extruded. Measure from the same point to the mark.': '{} mm ekstrüde edildi. Aynı noktadan işarete kadar ölçün.'
   "{} more taps to {} beta features": "{} dokunuş sonra {} beta özelliği açılır"
   '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': "{} kontrol edilmeli: INDX kafaya oturup oturmadığını bilmiyor. Elle kontrol edin."
   "{} needs the HelixPrint plugin. Printing original file.": "{} için HelixPrint eklentisi gerekli. Orijinal dosya yazdırılıyor."
@@ -7503,6 +7528,7 @@ translations:
   "Dryer fault": "Kurutucu arızası"
   "Dryers": "Kurutucular"
   "Fine-tune it": "İnce ayar yap"
+  First distance: 'İlk mesafe'
   "First it heats and homes, about {}": "Önce ısınır ve referans konumuna döner, yaklaşık {}"
   "First-Layer Coach": "İlk Katman Rehberi"
   "First-layer coach": "İlk katman rehberi"

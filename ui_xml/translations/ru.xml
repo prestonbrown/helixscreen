@@ -200,6 +200,7 @@
   <translation tag="2. Take the PEI sheet off the bed when asked" ru="2. Снимите лист PEI со стола, когда появится запрос"/>
   <translation tag="20 minutes" ru="20 минут"/>
   <translation tag="20 mm is too short to be exact. Measure again over the full length." ru="20 мм слишком мало для точности. Измерьте снова на полной длине."/>
+  <translation tag="20 mm is too short to be exact. Run it again over the full length." ru="20 мм слишком мало для точности. Повторите на полной длине."/>
   <translation tag="24 Hour" ru="24 часа"/>
   <translation tag="24-hour" ru="24-часовой"/>
   <translation tag="24H" ru="24 Ч"/>
@@ -957,6 +958,7 @@
   <translation tag="Calibration saved" ru="Калибровка сохранена"/>
   <translation tag="Calibration saved but cannot apply on SDL display" ru="Калибровка сохранена, но не может быть применена на SDL дисплее"/>
   <translation tag="Calibration stopped" ru="Калибровка остановлена"/>
+  <translation tag="Calibration stopped. The nozzle heater is off." ru="Калибровка остановлена. Нагреватель сопла выключен."/>
   <translation tag="Calibration succeeded, but the frequency chart data couldn&apos;t be read." ru="Калибровка завершена успешно, но не удалось прочитать данные графика частот."/>
   <translation tag="Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer." ru="Калибровка завершена успешно. График частот доступен, только когда HelixScreen работает на принтере."/>
   <translation tag="Calibration timed out. Please try again." ru="Время истекло. Попробуйте снова."/>
@@ -1878,10 +1880,12 @@
   <translation tag="Enter a value from 0 to {}" ru="Введите значение от 0 до {}"/>
   <translation tag="Enter an IP address." ru="Введите IP-адрес."/>
   <translation tag="Enter distance" ru="Ввести расстояние"/>
+  <translation tag="Enter distance to mark" ru="Ввести расстояние до метки"/>
   <translation tag="Enter it again" ru="Ввести заново"/>
   <translation tag="Enter network name" ru="Введите имя сети"/>
   <translation tag="Enter password" ru="Введите пароль"/>
   <translation tag="Enter printer IP address first" ru="Сначала введите IP-адрес принтера"/>
+  <translation tag="Enter remaining distance" ru="Ввести оставшееся расстояние"/>
   <translation tag="Enter the IP address and port of your Spoolman server." ru="Введите IP-адрес и порт вашего сервера Spoolman."/>
   <translation tag="Entry" ru="Вход"/>
   <translation tag="Entry Sensor" ru="Датчик входа"/>
@@ -1970,6 +1974,7 @@
   <translation tag="Extrude failed: {}" ru="Ошибка экструзии: {}"/>
   <translation tag="Extrude may still be running — response timed out" ru="Экструзия может ещё выполняться — время ожидания истекло"/>
   <translation tag="Extrude more" ru="Ещё экструзия"/>
+  <translation tag="Extrude {} mm" ru="Выдавить {} мм"/>
   <translation tag="Extrude/retract feedrate (Saved)" ru="Скорость экструзии/ретракции (Сохранено)"/>
   <translation tag="Extruded past the nozzle after each load" ru="Выдавливается через сопло после каждой загрузки"/>
   <translation tag="Extruder" ru="Экструдер"/>
@@ -1986,6 +1991,8 @@
   <translation tag="Extruder motor calibration failed" ru="Не удалась калибровка двигателя экструдера"/>
   <translation tag="Extruder to Nozzle" ru="Экструдер до сопла"/>
   <translation tag="Extruder too cold" ru="Экструдер слишком холодный"/>
+  <translation tag="Extrudes {:.1f}% too little" ru="Выдавливает на {:.1f}% меньше"/>
+  <translation tag="Extrudes {:.1f}% too much" ru="Выдавливает на {:.1f}% больше"/>
   <translation tag="Extruding" ru="Экструзия"/>
   <translation tag="Extruding prime line..." ru="Экструзия линии подготовки..."/>
   <translation tag="Extruding..." ru="Экструзия..."/>
@@ -2131,6 +2138,8 @@
   <translation tag="FanSelect" ru="Выбор вентилятора"/>
   <translation tag="Fans" ru="Вентиляторы"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." ru="Вентиляторы, кроме обдува модели. Управляются на экране «Вентиляторы»."/>
+  <translation tag="Far off twice" ru="Дважды большое отклонение"/>
+  <translation tag="Far off: check both distances" ru="Большое отклонение: проверьте оба расстояния"/>
   <translation tag="Far off: check the gears" ru="Большое отклонение: проверьте шестерни"/>
   <translation tag="Far too much came out" ru="Вышло слишком много"/>
   <translation tag="Farther" ru="Дальше"/>
@@ -2296,6 +2305,7 @@
   <translation tag="Firmware restart failed: {}" ru="Ошибка перезапуска прошивки: {}"/>
   <translation tag="Firmware restarting..." ru="Перезапуск прошивки..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" ru="Прошивка сохранила для X значение Y; результат измерения X был отброшен"/>
+  <translation tag="First distance" ru="Первое расстояние"/>
   <translation tag="First it heats and homes, about {}" ru="Сначала нагрев и парковка, около {}"/>
   <translation tag="First pull" ru="Первый отвод"/>
   <translation tag="First-Layer Coach" ru="Помощник первого слоя"/>
@@ -2736,6 +2746,8 @@
   <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." ru="Если установлено сопло {:g} мм, укажите его в Настройки &gt; Печать &gt; Печатающая головка."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." ru="Если у экструдера нет рычага прижима, см. руководство к принтеру."/>
   <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." ru="Если установлены сопла, указанные в файле, укажите их в Настройки &gt; Печать &gt; Печатающая головка."/>
+  <translation tag="If they are right, run it again. A result that repeats can be saved." ru="Если они верны, повторите. Повторившийся результат можно сохранить."/>
+  <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." ru="Если они верны, передаточное число в конфигурации, вероятно, от другого экструдера."/>
   <translation tag="Ignore" ru="Игнорировать"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" ru="Игнорировать клик, возникающий при отпускании после прокрутки"/>
   <translation tag="Ignored: never warns" ru="Игнорируется: без предупреждений"/>
@@ -3036,6 +3048,7 @@
   <translation tag="Leave empty for no unit" ru="Оставьте пустым, чтобы скрыть единицу"/>
   <translation tag="Leave it" ru="Оставить"/>
   <translation tag="Leave it off" ru="Оставить выключенным"/>
+  <translation tag="Leave the filament free to move. A mark at {} mm or more extrudes the full {} mm, which is more exact." ru="Филамент должен двигаться свободно. При метке на {} мм или дальше выдавливаются все {} мм, это точнее."/>
   <translation tag="Leave the filament free to move. This is slow on purpose." ru="Филамент должен двигаться свободно. Это намеренно медленно."/>
   <translation tag="Leave this off for a clogged nozzle." ru="Если сопло забито, оставьте это выключенным."/>
   <translation tag="LedSelect" ru="Выбор LED"/>
@@ -3152,6 +3165,7 @@
   <translation tag="Load the lane to the nozzle" ru="Загрузить канал до сопла"/>
   <translation tag="Load the required filaments or start anyway?" ru="Загрузить нужные филаменты или начать без них?"/>
   <translation tag="Load {}" ru="Загрузить {}"/>
+  <translation tag="Load {} mm" ru="Загрузить {} мм"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." ru="Здесь можно загрузить, выгрузить и прочистить филамент. Сначала выберите материал, чтобы задать его температуру."/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." ru="Загружайте, выгружайте и меняйте катушки, задавайте температуру и следите за датчиками филамента."/>
   <translation tag="Load, unload, purge, and extrude filament" ru="Загрузка, выгрузка, прочистка и экструзия филамента"/>
@@ -3313,6 +3327,7 @@
   <translation tag="Mark available failed" ru="Ошибка отметки доступности"/>
   <translation tag="Mark done" ru="Выполнено"/>
   <translation tag="Mark it about 120 mm from a fixed point, such as the inlet" ru="Отметьте его примерно в 120 мм от неподвижной точки, например от входа"/>
+  <translation tag="Mark it about 120 mm from a fixed point, such as the inlet or the end of the PTFE tube" ru="Отметьте его примерно в 120 мм от неподвижной точки, например от входа или конца трубки PTFE"/>
   <translation tag="Mark it and measure to the mark with a caliper" ru="Отметьте его и измерьте штангенциркулем до метки"/>
   <translation tag="Mark {} done?" ru="Отметить {} выполненным?"/>
   <translation tag="Master volume level" ru="Основной уровень громкости"/>
@@ -3350,12 +3365,14 @@
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" ru="Измерить смещение X, Y и Z каждой головки (около 20 минут)"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" ru="Автоматически измеряет смещение XYZ каждого инструмента"/>
   <translation tag="Measure from that point to the mark" ru="Измерьте от этой точки до метки"/>
+  <translation tag="Measure from that point to the mark and enter it" ru="Измерьте от этой точки до метки и введите значение"/>
   <translation tag="Measure from the same point to the mark." ru="Измерьте от той же точки до метки."/>
   <translation tag="Measure pressure advance" ru="Измерить Pressure Advance"/>
   <translation tag="Measure pressure advance automatically" ru="Автоматически измеряет Pressure Advance"/>
   <translation tag="Measure resonances" ru="Измерить резонансы"/>
   <translation tag="Measure this zone first" ru="Сначала измерьте эту зону"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." ru="Отсчитывайте высоту от стола. Острые углы без наплывов и пропусков означают верный K. Каждая строка - диапазон высот и K, который принтер сообщал во время его печати."/>
+  <translation tag="Measure what remains" ru="Измерьте остаток"/>
   <translation tag="Measure your own" ru="Измерить свой"/>
   <translation tag="Measured" ru="Измерено"/>
   <translation tag="Measured (shaper off)" ru="Измерено (шейпер выключен)"/>
@@ -3875,6 +3892,8 @@
   <translation tag="One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance)." ru="Одно перемещение только филамента на {1} мм длиннее допустимых для принтера {2} мм (max_extrude_only_distance)."/>
   <translation tag="One save for everything. Klipper may restart." ru="Одно сохранение для всего. Klipper может перезапуститься."/>
   <translation tag="One tap runs this macro. Dangerous macros still ask." ru="Один тап запускает этот макрос. Опасные макросы всё равно запрашивают подтверждение."/>
+  <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little less." ru="Один оборот шестерни подаёт {:.3f} мм, а не {:.3f}. С новым значением Klipper вращает её чуть меньше."/>
+  <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." ru="Один оборот шестерни подаёт {:.3f} мм, а не {:.3f}. С новым значением Klipper вращает её чуть больше."/>
   <translation tag="One-time setup" ru="Первоначальная настройка"/>
   <translation tag="Only on {0}: {1} Hz" ru="Только {0}: {1} Гц"/>
   <translation tag="Only what the steps you picked need, asked once" ru="Только то, что нужно выбранным шагам, спрашивается один раз"/>
@@ -4419,6 +4438,7 @@
   <translation tag="Purging..." ru="Прочистка..."/>
   <translation tag="Push filament into the toolhead by hand, then tap Resume." ru="Вставьте филамент в печатающую головку вручную, затем нажмите «Продолжить»."/>
   <translation tag="Push it in by hand and extrude until it comes out" ru="Вставьте его рукой и выдавливайте, пока не выйдет"/>
+  <translation tag="Push it in by hand and load until plastic comes out" ru="Вставьте его рукой и загружайте, пока не выйдет пластик"/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." ru="Вставьте чистящий филамент в экструдер до упора и нажмите Экструзия."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." ru="Вставьте филамент в экструдер до упора. Он будет захвачен автоматически, или нажмите «Экструзия»."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ru="Вставьте филамент в головку до захвата экструдером, затем попробуйте снова."/>
@@ -4564,6 +4584,7 @@
   <translation tag="Remaining" ru="Осталось"/>
   <translation tag="Remaining (g)" ru="Осталось (г)"/>
   <translation tag="Remaining Weight (g)" ru="Оставшийся вес (г)"/>
+  <translation tag="Remaining distance" ru="Оставшееся расстояние"/>
   <translation tag="Remaining weight" ru="Остаток веса"/>
   <translation tag="Remap tools and Endless Spool backups" ru="Переназначить инструменты и резервы бесконечной катушки"/>
   <translation tag="Remember slot spool details across an eject" ru="Запоминать данные катушки слота после извлечения"/>
@@ -4787,6 +4808,7 @@
   <translation tag="Run a cold pull or replace the nozzle" ru="Выполните холодную протяжку или замените сопло"/>
   <translation tag="Run a fingernail across the strip and look at it closely, then compare." ru="Проведите ногтем по полоске, рассмотрите её вблизи и сравните."/>
   <translation tag="Run a macro you choose, in one tap" ru="Выбранный макрос одним нажатием"/>
+  <translation tag="Run again" ru="Повторить"/>
   <translation tag="Run brush cleaning sequence" ru="Запустить последовательность очистки щёткой"/>
   <translation tag="Run everything again · about {} min" ru="Запустить всё снова · около {} мин"/>
   <translation tag="Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)" ru="Выполнять загрузку/выгрузку филамента даже при холодном сопле (для макросов, которые сами нагревают сопло)"/>
@@ -5616,6 +5638,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} a little more." ru="Этот поворот ещё не отразился. Натяните {0} ещё немного."/>
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." ru="Этот поворот ещё не отразился. Натяните {0} ещё на один полный оборот."/>
   <translation tag="That was a big change. Measure again to check it." ru="Это большое изменение. Измерьте снова для проверки."/>
+  <translation tag="That was a big change. Run it again to check it." ru="Это большое изменение. Повторите для проверки."/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" ru="ACE проталкивает загруженный филамент вместе с экструдером. Драйвер включает помощь подачи после загрузки"/>
   <translation tag="The ACE state can&apos;t be read." ru="Не удаётся прочитать состояние ACE."/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." ru="Щуп BLTouch не сообщил состояние, которого ожидала прошивка: щуп погнут или залип, ошибка самопроверки (мигает красным), ослаблена проводка или клону нужны параметры режима касания."/>
@@ -5787,6 +5810,7 @@
   <translation tag="The gateway does not answer ping, but the internet works" ru="Шлюз не отвечает на ping, но интернет работает"/>
   <translation tag="The gateway is not a valid address." ru="Шлюз не является допустимым адресом."/>
   <translation tag="The gateway is not on the same subnet as the IP address." ru="Шлюз находится не в той же подсети, что и IP-адрес."/>
+  <translation tag="The gear ratio in the config is probably wrong, but no extruder we know fits." ru="Передаточное число в конфигурации, вероятно, неверно, но ни один известный экструдер не подходит."/>
   <translation tag="The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight." ru="Передаточное число в конфигурации, вероятно, неверно. В следующий раз будет выдавлено только 20 мм, чтобы метка осталась видна."/>
   <translation tag="The gear ratio in the config probably belongs to another extruder." ru="Передаточное число в конфигурации, вероятно, от другого экструдера."/>
   <translation tag="The head did not go back into its dock." ru="Головка не вернулась в док."/>
@@ -7146,6 +7170,7 @@
   <translation tag="runs on its own" ru="работает сам"/>
   <translation tag="screwdriver or hex key" ru="отвёртка или шестигранник"/>
   <translation tag="set manually" ru="вручную"/>
+  <translation tag="should be {:.2f}" ru="должно быть {:.2f}"/>
   <translation tag="similar color" ru="похожий цвет"/>
   <translation tag="sleep {} min" ru="сон через {} мин"/>
   <translation tag="slots)" ru="слотов)"/>
@@ -7358,6 +7383,7 @@
   <translation tag="{} missing" ru="отсутствует: {}"/>
   <translation tag="{} mm above last time" ru="на {} мм выше прошлого раза"/>
   <translation tag="{} mm below last time" ru="на {} мм ниже прошлого раза"/>
+  <translation tag="{} mm was extruded. Measure from the same point to the mark." ru="Выдавлено {} мм. Измерьте от той же точки до метки."/>
   <translation tag="{} more taps to {} beta features" ru="{} нажатия до {} бета-функций"/>
   <translation tag="{} more taps to {} beta features_few" ru="{} нажатия до {} бета-функций"/>
   <translation tag="{} more taps to {} beta features_many" ru="{} нажатий до {} бета-функций"/>

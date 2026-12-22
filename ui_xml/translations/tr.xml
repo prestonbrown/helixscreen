@@ -155,6 +155,7 @@
   <translation tag="2. Take the PEI sheet off the bed when asked" tr="2. İstendiğinde PEI levhayı tabladan çıkarın"/>
   <translation tag="20 minutes" tr="20 dakika"/>
   <translation tag="20 mm is too short to be exact. Measure again over the full length." tr="20 mm kesin sonuç için çok kısa. Tam uzunlukta yeniden ölçün."/>
+  <translation tag="20 mm is too short to be exact. Run it again over the full length." tr="20 mm kesin sonuç için çok kısa. Tam uzunlukta yeniden çalıştırın."/>
   <translation tag="24 Hour" tr="24 Saat"/>
   <translation tag="24-hour" tr="24 saatlik"/>
   <translation tag="24H" tr="24H"/>
@@ -906,6 +907,7 @@
   <translation tag="Calibration saved" tr="Kalibrasyon kaydedildi"/>
   <translation tag="Calibration saved but cannot apply on SDL display" tr="Kalibrasyon kaydedildi ancak SDL ekranına uygulanamıyor"/>
   <translation tag="Calibration stopped" tr="Kalibrasyon durduruldu"/>
+  <translation tag="Calibration stopped. The nozzle heater is off." tr="Kalibrasyon durduruldu. Nozul ısıtıcısı kapalı."/>
   <translation tag="Calibration succeeded, but the frequency chart data couldn&apos;t be read." tr="Kalibrasyon başarılı, ancak frekans grafiğinin verileri okunamadı."/>
   <translation tag="Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer." tr="Kalibrasyon başarılı. Frekans grafiği yalnızca HelixScreen yazıcı üzerinde çalışırken kullanılabilir."/>
   <translation tag="Calibration timed out. Please try again." tr="Kalibrasyon zaman aşımına uğradı. Yeniden deneyin."/>
@@ -1821,10 +1823,12 @@
   <translation tag="Enter a value from 0 to {}" tr="0 ile {} arasında bir değer girin"/>
   <translation tag="Enter an IP address." tr="IP adresini girin."/>
   <translation tag="Enter distance" tr="Mesafe gir"/>
+  <translation tag="Enter distance to mark" tr="İşarete olan mesafeyi gir"/>
   <translation tag="Enter it again" tr="Yeniden gir"/>
   <translation tag="Enter network name" tr="Ağ adını girin"/>
   <translation tag="Enter password" tr="Parolayı girin"/>
   <translation tag="Enter printer IP address first" tr="Önce yazıcının IP adresini girin"/>
+  <translation tag="Enter remaining distance" tr="Kalan mesafeyi gir"/>
   <translation tag="Enter the IP address and port of your Spoolman server." tr="Spoolman sunucunuzun IP adresini ve portunu girin."/>
   <translation tag="Entry" tr="Giriş"/>
   <translation tag="Entry Sensor" tr="Giriş Sensörü"/>
@@ -1913,6 +1917,7 @@
   <translation tag="Extrude failed: {}" tr="Filament çıkarma başarısız: {}"/>
   <translation tag="Extrude may still be running — response timed out" tr="Yanıt zaman aşımına uğradı — filament çıkarma hâlâ sürüyor olabilir"/>
   <translation tag="Extrude more" tr="Daha fazla filament sür"/>
+  <translation tag="Extrude {} mm" tr="{} mm ekstrüde et"/>
   <translation tag="Extrude/retract feedrate (Saved)" tr="Filament verme/geri çekme hızı (Kaydedildi)"/>
   <translation tag="Extruded past the nozzle after each load" tr="Her yüklemeden sonra nozuldan çıkarılan filament"/>
   <translation tag="Extruder" tr="Ekstrüder"/>
@@ -1929,6 +1934,8 @@
   <translation tag="Extruder motor calibration failed" tr="Ekstrüder motor kalibrasyonu başarısız"/>
   <translation tag="Extruder to Nozzle" tr="Ekstrüderden Nozula"/>
   <translation tag="Extruder too cold" tr="Ekstrüder çok soğuk"/>
+  <translation tag="Extrudes {:.1f}% too little" tr="%{:.1f} eksik ekstrüde ediyor"/>
+  <translation tag="Extrudes {:.1f}% too much" tr="%{:.1f} fazla ekstrüde ediyor"/>
   <translation tag="Extruding" tr="Ekstrüde ediliyor"/>
   <translation tag="Extruding prime line..." tr="İlk filament çizgisi basılıyor..."/>
   <translation tag="Extruding..." tr="Filament sürülüyor..."/>
@@ -2074,6 +2081,8 @@
   <translation tag="FanSelect" tr="FanSelect"/>
   <translation tag="Fans" tr="Fanlar"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." tr="Parça soğutma fanı dışındaki fanlar. Bunları Fanlar ekranından yönetin."/>
+  <translation tag="Far off twice" tr="İki kez çok sapmış"/>
+  <translation tag="Far off: check both distances" tr="Çok sapmış: iki mesafeyi de kontrol edin"/>
   <translation tag="Far off: check the gears" tr="Çok sapmış: dişlileri kontrol edin"/>
   <translation tag="Far too much came out" tr="Çok fazla filament çıktı"/>
   <translation tag="Farther" tr="Daha Uzak"/>
@@ -2239,6 +2248,7 @@
   <translation tag="Firmware restart failed: {}" tr="Firmware yeniden başlatılamadı: {}"/>
   <translation tag="Firmware restarting..." tr="Firmware yeniden başlatılıyor..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" tr="Firmware X için Y değerini kaydetti; ölçülen X sonucu kullanılmadı."/>
+  <translation tag="First distance" tr="İlk mesafe"/>
   <translation tag="First it heats and homes, about {}" tr="Önce ısınır ve referans konumuna döner, yaklaşık {}"/>
   <translation tag="First pull" tr="İlk çekiş"/>
   <translation tag="First-Layer Coach" tr="İlk Katman Rehberi"/>
@@ -2676,6 +2686,8 @@
   <translation tag="If a {:g} mm nozzle is fitted, set it in Settings &gt; Printing &gt; Toolhead." tr="{:g} mm nozul takılıysa, bunu Ayarlar &gt; Yazdırılıyor &gt; Baskı Kafası bölümünde ayarlayın."/>
   <translation tag="If the extruder has no tension lever, see your printer&apos;s manual." tr="Ekstrüderde gerginlik kolu yoksa yazıcının kılavuzuna bakın."/>
   <translation tag="If the nozzles are fitted as the file says, set them in Settings &gt; Printing &gt; Toolhead." tr="Dosyada belirtilen nozullar takılıysa, bunları Ayarlar &gt; Yazdırılıyor &gt; Baskı Kafası bölümünde ayarlayın."/>
+  <translation tag="If they are right, run it again. A result that repeats can be saved." tr="Doğruysalar yeniden çalıştırın. Tekrarlanan bir sonuç kaydedilebilir."/>
+  <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." tr="Doğruysalar yapılandırmadaki dişli oranı muhtemelen başka bir ekstrüdere ait."/>
   <translation tag="Ignore" tr="Yoksay"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" tr="Kaydırmadan sonra parmağınızı kaldırırken oluşan tıklamayı yok say"/>
   <translation tag="Ignored: never warns" tr="Yok sayıldı: uyarı vermez"/>
@@ -2976,6 +2988,7 @@
   <translation tag="Leave empty for no unit" tr="Birim kullanmamak için boş bırakın"/>
   <translation tag="Leave it" tr="Olduğu gibi bırak"/>
   <translation tag="Leave it off" tr="Kapalı bırak"/>
+  <translation tag="Leave the filament free to move. A mark at {} mm or more extrudes the full {} mm, which is more exact." tr="Filamentin serbestçe hareket etmesine izin verin. İşaret {} mm veya daha uzaktaysa {} mm&apos;nin tamamı ekstrüde edilir, bu daha kesindir."/>
   <translation tag="Leave the filament free to move. This is slow on purpose." tr="Filamentin serbestçe hareket etmesine izin verin. Bilerek yavaştır."/>
   <translation tag="Leave this off for a clogged nozzle." tr="Nozul tıkalıysa bu seçeneği kapalı bırakın."/>
   <translation tag="LedSelect" tr="LedSelect"/>
@@ -3092,6 +3105,7 @@
   <translation tag="Load the lane to the nozzle" tr="Kanaldaki filamenti nozzle&apos;a kadar yükleyin"/>
   <translation tag="Load the required filaments or start anyway?" tr="Gerekli filamentler yüklensin mi, yoksa yine de başlatılsın mı?"/>
   <translation tag="Load {}" tr="{} yükle"/>
+  <translation tag="Load {} mm" tr="{} mm yükle"/>
   <translation tag="Load, unload, and purge from here. Choose a material to set its temperatures first." tr="Buradan filament yükleyebilir, boşaltabilir ve akıtabilirsiniz. Önce sıcaklıkları ayarlamak için malzeme seçin."/>
   <translation tag="Load, unload, and swap spools, set temperatures, and monitor runout sensors." tr="Filament yükleyip boşaltın, makara değiştirin, sıcaklıkları ayarlayın ve filament bitiş sensörlerini izleyin."/>
   <translation tag="Load, unload, purge, and extrude filament" tr="Filament yükle, boşalt, temizle ve ekstrüde et"/>
@@ -3253,6 +3267,7 @@
   <translation tag="Mark available failed" tr="Kullanılabilir olarak işaretleme başarısız"/>
   <translation tag="Mark done" tr="Tamamlandı Olarak İşaretle"/>
   <translation tag="Mark it about 120 mm from a fixed point, such as the inlet" tr="Giriş gibi sabit bir noktadan yaklaşık 120 mm uzağı işaretleyin"/>
+  <translation tag="Mark it about 120 mm from a fixed point, such as the inlet or the end of the PTFE tube" tr="Giriş veya PTFE tüpün ucu gibi sabit bir noktadan yaklaşık 120 mm uzağı işaretleyin"/>
   <translation tag="Mark it and measure to the mark with a caliper" tr="İşaretleyin ve kumpasla işarete kadar ölçün"/>
   <translation tag="Mark {} done?" tr="{} tamamlandı olarak işaretlensin mi?"/>
   <translation tag="Master volume level" tr="Ana ses seviyesi"/>
@@ -3290,12 +3305,14 @@
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" tr="Her baskı kafasının X, Y ve Z ofsetini ölç (yaklaşık 20 dakika)"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" tr="Her baskı kafasının XYZ ofsetini otomatik ölç"/>
   <translation tag="Measure from that point to the mark" tr="O noktadan işarete kadar ölçün"/>
+  <translation tag="Measure from that point to the mark and enter it" tr="O noktadan işarete kadar ölçün ve değeri girin"/>
   <translation tag="Measure from the same point to the mark." tr="Aynı noktadan işarete kadar ölçün."/>
   <translation tag="Measure pressure advance" tr="Pressure Advance değerini ölç"/>
   <translation tag="Measure pressure advance automatically" tr="Pressure Advance değerini otomatik ölç"/>
   <translation tag="Measure resonances" tr="Rezonansları ölç"/>
   <translation tag="Measure this zone first" tr="Önce bu bölgeyi ölç"/>
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." tr="Tabladan yukarı doğru ölçün. Şişkinliksiz ve boşluksuz keskin köşeler doğru K değerini gösterir. Her satır bir yükseklik aralığına ve yazıcının baskı sırasında bildirdiği K değerine karşılık gelir."/>
+  <translation tag="Measure what remains" tr="Kalanı ölçün"/>
   <translation tag="Measure your own" tr="Kendiniz ölçün"/>
   <translation tag="Measured" tr="Ölçülen"/>
   <translation tag="Measured (shaper off)" tr="Ölçüldü (titreşim filtresi kapalı)"/>
@@ -3815,6 +3832,8 @@
   <translation tag="One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance)." tr="{1} mm uzunluğundaki yalnızca filament hareketi, yazıcının izin verdiği {2} mm sınırını aşıyor (max_extrude_only_distance)."/>
   <translation tag="One save for everything. Klipper may restart." tr="Tüm ayarlar için tek kaydetme. Klipper yeniden başlayabilir."/>
   <translation tag="One tap runs this macro. Dangerous macros still ask." tr="Tek dokunuşla bu makro çalışır. Tehlikeli makrolar yine de onay ister."/>
+  <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little less." tr="Dişlinin bir turu {:.3f} mm ilerletir, {:.3f} değil. Yeni değerle Klipper onu biraz daha az döndürür."/>
+  <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." tr="Dişlinin bir turu {:.3f} mm ilerletir, {:.3f} değil. Yeni değerle Klipper onu biraz daha fazla döndürür."/>
   <translation tag="One-time setup" tr="Tek seferlik kurulum"/>
   <translation tag="Only on {0}: {1} Hz" tr="Yalnızca {0}: {1} Hz"/>
   <translation tag="Only what the steps you picked need, asked once" tr="Yalnızca seçtiğiniz adımların gerektirdikleri; bir kez sorulur"/>
@@ -4347,6 +4366,7 @@
   <translation tag="Purging..." tr="Filament temizleniyor..."/>
   <translation tag="Push filament into the toolhead by hand, then tap Resume." tr="Filamenti baskı kafasına elle itin, ardından Devam Et’e dokunun."/>
   <translation tag="Push it in by hand and extrude until it comes out" tr="Elle itin ve çıkana kadar ekstrüde edin"/>
+  <translation tag="Push it in by hand and load until plastic comes out" tr="Elle itin ve plastik çıkana kadar yükleyin"/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." tr="Temizleme filamentini durana kadar ekstrüdere itin, ardından Ekstrüde Et seçeneğine dokunun."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." tr="Filamenti durana kadar ekstrüdere itin. Otomatik olarak kavranır; gerekirse Ekstrüde Et seçeneğine dokunun."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." tr="Filamenti ekstrüder kavrayana kadar baskı kafasına itin, ardından yeniden deneyin."/>
@@ -4492,6 +4512,7 @@
   <translation tag="Remaining" tr="Kalan"/>
   <translation tag="Remaining (g)" tr="Kalan (g)"/>
   <translation tag="Remaining Weight (g)" tr="Kalan Ağırlık (g)"/>
+  <translation tag="Remaining distance" tr="Kalan mesafe"/>
   <translation tag="Remaining weight" tr="Kalan ağırlık"/>
   <translation tag="Remap tools and Endless Spool backups" tr="Araçları ve Kesintisiz Makara yedeklerini yeniden eşle"/>
   <translation tag="Remember slot spool details across an eject" tr="Çıkarma işleminden sonra yuva ve makara bilgilerini hatırla"/>
@@ -4715,6 +4736,7 @@
   <translation tag="Run a cold pull or replace the nozzle" tr="Soğuk çekme işlemi yapın veya nozulu değiştirin"/>
   <translation tag="Run a fingernail across the strip and look at it closely, then compare." tr="Tırnağınızı şeridin üzerinde gezdirin, yakından inceleyin ve karşılaştırın."/>
   <translation tag="Run a macro you choose, in one tap" tr="Seçtiğiniz bir makroyu tek dokunuşla çalıştırın"/>
+  <translation tag="Run again" tr="Yeniden çalıştır"/>
   <translation tag="Run brush cleaning sequence" tr="Fırçayla temizleme işlemini çalıştır"/>
   <translation tag="Run everything again · about {} min" tr="Her şeyi yeniden çalıştır · yaklaşık {} dk"/>
   <translation tag="Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)" tr="Nozul soğukken de filament yükleme/boşaltma işlemini çalıştır (nozulu kendisi ısıtan makrolar için)"/>
@@ -5544,6 +5566,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} a little more." tr="Bu çevirme hareketi henüz algılanmadı. {0} gergisini biraz daha sıkın."/>
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." tr="Bu çevirme hareketi henüz algılanmadı. {0} gergisini bir tam tur daha sıkın."/>
   <translation tag="That was a big change. Measure again to check it." tr="Bu büyük bir değişiklikti. Kontrol için yeniden ölçün."/>
+  <translation tag="That was a big change. Run it again to check it." tr="Bu büyük bir değişiklikti. Kontrol için yeniden çalıştırın."/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" tr="ACE, yüklü filamenti ekstrüderle birlikte iter. Sürücü, yükleme sonrasında Besleme Desteğini açar."/>
   <translation tag="The ACE state can&apos;t be read." tr="ACE durumu okunamıyor."/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." tr="BLTouch pimi, yazılımın beklediği durumu bildirmedi. Pim eğilmiş veya sıkışmış olabilir; kırmızı yanıp sönen öz test hatası, gevşek kablo ya da dokunma modu ayarı gerektiren uyumlu bir sensör olabilir."/>
@@ -5715,6 +5738,7 @@
   <translation tag="The gateway does not answer ping, but the internet works" tr="Ağ geçidi ping isteğine yanıt vermiyor ancak internet çalışıyor"/>
   <translation tag="The gateway is not a valid address." tr="Ağ geçidi adresi geçersiz."/>
   <translation tag="The gateway is not on the same subnet as the IP address." tr="Ağ geçidi IP adresiyle aynı alt ağda değil."/>
+  <translation tag="The gear ratio in the config is probably wrong, but no extruder we know fits." tr="Yapılandırmadaki dişli oranı muhtemelen yanlış, ancak bilinen hiçbir ekstrüder uymuyor."/>
   <translation tag="The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight." tr="Yapılandırmadaki dişli oranı muhtemelen yanlış. Sonraki deneme işaret görünür kalsın diye yalnızca 20 mm ekstrüde eder."/>
   <translation tag="The gear ratio in the config probably belongs to another extruder." tr="Yapılandırmadaki dişli oranı muhtemelen başka bir ekstrüdere ait."/>
   <translation tag="The head did not go back into its dock." tr="Baskı kafası yuvasına geri dönmedi."/>
@@ -7071,6 +7095,7 @@
   <translation tag="runs on its own" tr="kendiliğinden çalışır"/>
   <translation tag="screwdriver or hex key" tr="tornavida veya alyan anahtarı"/>
   <translation tag="set manually" tr="elle ayarla"/>
+  <translation tag="should be {:.2f}" tr="olması gereken {:.2f}"/>
   <translation tag="similar color" tr="benzer renk"/>
   <translation tag="sleep {} min" tr="{} dakika uyku"/>
   <translation tag="slots)" tr="yuvalar)"/>
@@ -7274,6 +7299,7 @@
   <translation tag="{} missing" tr="{} eksik"/>
   <translation tag="{} mm above last time" tr="öncekinden {} mm yukarıda"/>
   <translation tag="{} mm below last time" tr="öncekinden {} mm aşağıda"/>
+  <translation tag="{} mm was extruded. Measure from the same point to the mark." tr="{} mm ekstrüde edildi. Aynı noktadan işarete kadar ölçün."/>
   <translation tag="{} more taps to {} beta features" tr="{} dokunuş sonra {} beta özelliği açılır"/>
   <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." tr="{} kontrol edilmeli: INDX kafaya oturup oturmadığını bilmiyor. Elle kontrol edin."/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." tr="{} için HelixPrint eklentisi gerekli. Orijinal dosya yazdırılıyor."/>
