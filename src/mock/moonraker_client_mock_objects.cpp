@@ -260,6 +260,18 @@ std::string mock_probe_type(helix::mock::PrinterType type) {
     return own.empty() ? "none" : std::string(own);
 }
 
+namespace {
+// A probe's saved calibration sections, as SAVE_CONFIG writes them.
+json probe_saved_sections(helix::mock::PrinterType type) {
+    json cfg = json::object();
+    if (mock_probe_type(type) == "cartographer") {
+        // The scan model its status names as current_model: a calibrated scan.
+        cfg["cartographer scan_model default"] = {{"z_offset", "0.000"}};
+    }
+    return cfg;
+}
+} // namespace
+
 json get_mock_probe_config(helix::mock::PrinterType type) {
     const std::string probe_type = mock_probe_type(type);
 
@@ -269,6 +281,7 @@ json get_mock_probe_config(helix::mock::PrinterType type) {
     }
     if (probe_type == "cartographer") {
         cfg["cartographer"] = {{"z_offset", "0.000"}, {"speed", "5"}};
+        cfg.merge_patch(probe_saved_sections(type));
     } else if (probe_type == "beacon") {
         // accel_axes_map is what a Beacon with its onboard accelerometer configures.
         cfg["beacon"] = {{"z_offset", "0.000"}, {"speed", "5"}, {"accel_axes_map", "x,y,z"}};
@@ -564,6 +577,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 // Klipper lists every gcode_macro in settings too, with its gcode
                 // text; the macro call-graph analyzers read them from there.
                 status_obj["configfile"]["settings"].merge_patch(get_mock_gcode_macro_config());
+                // A probe's saved calibration, which the Calibration hub reads from settings.
+                status_obj["configfile"]["settings"].merge_patch(
+                    probe_saved_sections(self->impl().get_printer_type()));
                 const json skip_sections = self->impl().skip_wrapper_sections();
                 status_obj["configfile"]["settings"].merge_patch(skip_sections);
                 status_obj["configfile"]["settings"].merge_patch(
@@ -1430,6 +1446,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 // Klipper lists every gcode_macro in settings too, with its gcode
                 // text; the macro call-graph analyzers read them from there.
                 status_obj["configfile"]["settings"].merge_patch(get_mock_gcode_macro_config());
+                // A probe's saved calibration, which the Calibration hub reads from settings.
+                status_obj["configfile"]["settings"].merge_patch(
+                    probe_saved_sections(self->impl().get_printer_type()));
                 const json skip_sections = self->impl().skip_wrapper_sections();
                 status_obj["configfile"]["settings"].merge_patch(skip_sections);
                 status_obj["configfile"]["settings"].merge_patch(

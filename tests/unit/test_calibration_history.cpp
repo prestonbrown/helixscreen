@@ -546,6 +546,13 @@ TEST_CASE("results_in_config reads each step's tuned value from configfile.setti
         s["cartographer touch_model default"] = {{"z_offset", -0.06}};
         CHECK(results_in_config(s).at("z_offset") == "-0.060 mm");
     }
+    SECTION("a saved Cartographer scan model is the probe scan calibration") {
+        CHECK(r.count("probe_scan_calibration") == 0);
+        json s = settings;
+        // PRTOUCH_SCAN_CALIBRATE's model: the nozzle sets Z, so its offset is 0.
+        s["cartographer scan_model default"] = {{"z_offset", 0.0}};
+        CHECK(results_in_config(s).at("probe_scan_calibration") == "model default");
+    }
     SECTION("MPC counts once calibrated; watermark has nothing tuned") {
         json s = settings;
         s["extruder"]["control"] = "mpc";

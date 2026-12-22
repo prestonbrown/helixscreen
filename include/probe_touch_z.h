@@ -36,4 +36,9 @@ struct StatusField {
 [[nodiscard]] bool from_config(ProbeSensorType type, const std::string& klipper_name,
                                const PrinterDiscovery& hw);
 
+/// Whether the firmware finds Z with a nozzle touch of its own before every print,
+/// whichever probe scans the bed: the nozzle then sets the height, as a touch probe
+/// does.
+[[nodiscard]] bool firmware_touch_sets_z(const PrinterDiscovery& hw);
+
 } // namespace helix::sensors::touch_z

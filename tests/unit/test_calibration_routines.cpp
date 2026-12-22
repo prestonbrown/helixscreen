@@ -29,6 +29,7 @@
 #include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "probe_touch_z.h"
 #include "scripted_step.h"
 
 #include <algorithm>
@@ -102,6 +103,15 @@ TEST_CASE("routines: Cartographer mode has no PRTouch probe scan routine",
     const auto ids = available_routine_ids(hw);
     CHECK(std::find(ids.begin(), ids.end(), "probe_scan_calibration") == ids.end());
     CHECK(std::find(ids.begin(), ids.end(), "cutter") != ids.end());
+}
+
+TEST_CASE("routines: the Kalico K2's nozzle touch sets Z in mixed mode, not Cartographer mode",
+          "[calibration_routines][zoffset_touch]") {
+    // Mixed: PRTouch homes Z on the nozzle before every print, the Cartographer scans.
+    CHECK(helix::sensors::touch_z::firmware_touch_sets_z(kalico_k2()));
+    // Cartographer mode: the Cartographer does both, so its own touch setup decides.
+    CHECK_FALSE(helix::sensors::touch_z::firmware_touch_sets_z(
+        from_capture("creality_k2_plus_jacobean_cartographer", true)));
 }
 
 TEST_CASE("routines: none on a printer no provider row matches", "[calibration_routines]") {
