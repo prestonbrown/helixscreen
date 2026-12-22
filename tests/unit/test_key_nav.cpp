@@ -997,13 +997,25 @@ TEST_CASE_METHOD(CoverFx, "a dialog raised onto the top layer outranks the scree
     process_lvgl(400);
 }
 
-TEST_CASE_METHOD(CoverFx, "a keyboard left open under the lock screen gets no keys", "[key_nav]") {
+TEST_CASE_METHOD(CoverFx, "Back hands the keys to the field; the lock screen outranks the keyboard",
+                 "[key_nav]") {
     auto& kb = KeyboardManager::instance();
     kb.init(test_screen());
+    kb.register_textarea(lv_textarea_create(layout)); // first in the group and the layer
     lv_obj_t* field = lv_textarea_create(layout);
-    lv_obj_set_size(field, 120, 32);
+    lv_obj_set_pos(field, 300, 20);
     kb.register_textarea(field);
-    kb.show(field);
+    lv_group_focus_obj(field); // as a touch does
+    REQUIRE(kb.is_visible());
+    keys.press(LV_KEY_ESC);
+    process_lvgl(400);
+    keys.press(LV_KEY_ENTER);
+    REQUIRE(keys.focused() == kb.get_instance());
+    keys.press(LV_KEY_ESC);
+    process_lvgl(400);
+    CHECK_FALSE(kb.is_visible());
+    CHECK(keys.focused() == field);
+    keys.press(LV_KEY_ENTER);
     helix::ScopeExit reset_keyboard([] {
         KeyboardManager::instance().reset();
         helix::ui::UpdateQueue::instance().drain();

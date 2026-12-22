@@ -405,6 +405,7 @@ void KeyNavigator::reset() {
     root_back_ = nullptr;
     scope_provider_ = nullptr;
     moving_to_.reset();
+    typed_in_.reset();
     stepped_.reset();
     key_input_last_ = false;
     restore_queued_ = false;
@@ -581,6 +582,7 @@ void KeyNavigator::focus(lv_group_t* g, lv_obj_t* root, lv_obj_t* target) {
         lv_obj_add_event_cb(target, draw_ring_over_children, LV_EVENT_DRAW_POST, nullptr);
     }
 
+    typed_in_.reset();
     WeakWidget alive(target);
     moving_to_ = alive;
     lv_group_focus_obj(target);
@@ -610,6 +612,20 @@ void KeyNavigator::remember_focus(lv_obj_t* root, lv_obj_t* target) {
     memory_[root] = WeakWidget(target);
 }
 
+void KeyNavigator::keyboard_closing(lv_obj_t* keyboard, lv_obj_t* field) {
+    if (field == nullptr || lv_obj_is_hidden(keyboard)) {
+        return;
+    }
+    typed_in_ = WeakWidget(field);
+    lv_group_t* g = lv_obj_get_group(keyboard);
+    if (g == nullptr || lv_group_get_focused(g) != keyboard || lv_obj_get_group(field) != g) {
+        return;
+    }
+    moving_to_ = WeakWidget(field);
+    lv_group_focus_obj(field);
+    moving_to_.reset();
+}
+
 bool KeyNavigator::focus_in_scope(lv_group_t* g, lv_obj_t* root, uint32_t key) {
     if (root == nullptr) {
         return false;
@@ -617,12 +633,11 @@ bool KeyNavigator::focus_in_scope(lv_group_t* g, lv_obj_t* root, uint32_t key) {
     lv_obj_update_layout(root);
     const std::vector<lv_obj_t*> list = candidates(root);
     lv_obj_t* target = nullptr;
-    auto it = memory_.find(root);
-    if (it != memory_.end()) {
-        lv_obj_t* remembered = it->second.get();
-        if (remembered != nullptr &&
-            std::find(list.begin(), list.end(), remembered) != list.end()) {
-            target = remembered;
+    // A field just typed into outranks the layer's memory: a touch may have focused it.
+    for (lv_obj_t* last : {typed_in_.get(), remembered_focus(root)}) {
+        if (target == nullptr && last != nullptr &&
+            std::find(list.begin(), list.end(), last) != list.end()) {
+            target = last;
         }
     }
     if (target == nullptr) {
