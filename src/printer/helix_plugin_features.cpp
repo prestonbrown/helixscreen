@@ -32,18 +32,24 @@ PluginFeatureMap parse_plugin_features(const nlohmann::json& status_result) {
             saving != nullptr && saving->is_boolean()) {
             entry.saving = saving->get<bool>();
         }
-        // A companions feature lists its modules; one whose include repair
-        // edited Klipper's block says so.
+        // A companions feature lists its modules. One whose include repair edited
+        // Klipper's block says so, and its message wins; a module linked or
+        // unlinked since Klipper started loads or leaves at the next restart.
         if (const nlohmann::json* modules = json_util::find_member(value, "companions");
             modules != nullptr && modules->is_object()) {
             for (auto m = modules->begin(); m != modules->end(); ++m) {
-                if (m.value().is_object() &&
-                    json_util::safe_bool(m.value(), "restart_required", false)) {
+                if (!m.value().is_object()) {
+                    continue;
+                }
+                if (json_util::safe_bool(m.value(), "restart_required", false)) {
                     entry.restart_message = json_util::safe_string(m.value(), "message", "");
                     if (entry.restart_message.empty()) {
                         entry.restart_message = "Klipper must be restarted";
                     }
                     break;
+                }
+                if (json_util::safe_bool(m.value(), "restart_pending", false)) {
+                    entry.restart_message = "Klipper must be restarted to load the change";
                 }
             }
         }
