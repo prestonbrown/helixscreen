@@ -34,13 +34,20 @@ int spool_feeding_tool(int tool) {
 }
 
 std::optional<LaneTarget> lane_for_result(int tool) {
-    auto& ams = AmsState::instance();
-    const auto lane = ams.lane_feeding_tool(tool);
-    const AmsBackend* backend = ams.get_backend();
-    if (!lane || backend == nullptr || !lane->info.is_present()) {
+    auto lane = AmsState::instance().lane_feeding_tool(tool);
+    if (!lane) {
         return std::nullopt;
     }
-    return LaneTarget{lane->slot, ui::backend_lane_label(*backend, lane->slot)};
+    lane->info.global_index = lane->slot;
+    return lane_target(lane->info);
+}
+
+std::optional<LaneTarget> lane_target(const SlotInfo& lane) {
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (backend == nullptr || !lane.is_present()) {
+        return std::nullopt;
+    }
+    return LaneTarget{lane.global_index, ui::backend_lane_label(*backend, lane.global_index)};
 }
 
 std::optional<double> nozzle_on(const std::string& extruder) {

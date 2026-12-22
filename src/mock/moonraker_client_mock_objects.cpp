@@ -245,7 +245,9 @@ json get_mock_gcode_macro_config() {
     if (helix::mock::timelapse_helix_macros_loaded()) {
         // As the pack ships it: no brush position.
         cfg["gcode_macro HELIX_CLEAN_NOZZLE"] = {
-            {"gcode", "G1 E-2 F300"}, {"variable_brush_x", "-1"}, {"variable_brush_y", "-1"}};
+            {"gcode", "{% if brush_x >= 0 %}G0 X{brush_x}{% else %}G1 E-2{% endif %}"},
+            {"variable_brush_x", "-1"},
+            {"variable_brush_y", "-1"}};
     }
     return cfg;
 }

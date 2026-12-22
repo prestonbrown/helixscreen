@@ -1016,15 +1016,17 @@ class PrinterDiscovery {
     }
 
     /// The command a Klipper extra registers to clean the nozzle, which macros()
-    /// cannot list. Empty when the printer has none.
-    [[nodiscard]] const std::string& nozzle_clean_command() const {
+    /// cannot list. Empty when the printer has none, nullopt until its command
+    /// list was read.
+    [[nodiscard]] const std::optional<std::string>& nozzle_clean_command() const {
         return nozzle_clean_command_;
     }
 
-    /// False when the config leaves HELIX_CLEAN_NOZZLE without a brush position:
-    /// the macro then only retracts. True until the config says so.
-    [[nodiscard]] bool helix_clean_nozzle_has_brush() const {
-        return helix_clean_nozzle_has_brush_;
+    /// Whether HELIX_CLEAN_NOZZLE would do more than retract: false when its gcode
+    /// wipes at brush_x and brush_y and the config sets no position. Nullopt until
+    /// the config was read.
+    [[nodiscard]] std::optional<bool> helix_clean_nozzle_cleans() const {
+        return helix_clean_nozzle_cleans_;
     }
 
     /// @brief Alias for nozzle_clean_macro()
@@ -1320,8 +1322,8 @@ class PrinterDiscovery {
     std::string screws_tilt_builtin_;   ///< Empty = no SCREWS_TILT_CALCULATE wrapper
     std::unordered_set<std::string> helix_macros_;
     std::string nozzle_clean_macro_;
-    std::string nozzle_clean_command_;
-    bool helix_clean_nozzle_has_brush_ = true;
+    std::optional<std::string> nozzle_clean_command_;
+    std::optional<bool> helix_clean_nozzle_cleans_;
     std::string purge_line_macro_;
     std::string heat_soak_macro_;
 

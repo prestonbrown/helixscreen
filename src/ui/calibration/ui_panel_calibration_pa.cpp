@@ -187,6 +187,7 @@ void PACalibrationPanel::register_callbacks() {
              auto& panel = get_global_pa_cal_panel();
              panel.set_state(IDLE);
              lv_subject_set_int(&panel.progress_, 0);
+             panel.follow_measured_lane();
          }},
         {"on_pa_cal_tool",
          [](lv_event_t* e) {
@@ -270,6 +271,13 @@ void PACalibrationPanel::on_activate() {
         tool_state.get_active_tool_subject(), this,
         [](PACalibrationPanel* self, int) { self->refresh_tools(); },
         tool_state.get_subjects_lifetime());
+    // A load, unload or swap need not move the active tool.
+    auto& ams = AmsState::instance();
+    const auto on_lane = [](PACalibrationPanel* self, int) { self->refresh_tools(); };
+    current_slot_observer_ = helix::ui::observe<int>(ams.get_current_slot_subject(), this, on_lane,
+                                                     ams.get_subjects_lifetime());
+    filament_loaded_observer_ = helix::ui::observe<int>(ams.get_filament_loaded_subject(), this,
+                                                        on_lane, ams.get_subjects_lifetime());
 
     // A wake from the screensaver resumes what the screen showed: the run, its
     // result or its error, and the user's selection.
@@ -287,6 +295,7 @@ void PACalibrationPanel::on_activate() {
     // slate, except for the last measured value, which is the most useful
     // thing on the screen when coming back.
     attempts_seen_ = 0;
+    set_state(IDLE);
 
     // Seed from the mounted tool exactly once, as the screen opens.
     refresh_tools(/*adopt_active=*/true);
@@ -297,13 +306,14 @@ void PACalibrationPanel::on_activate() {
     refresh_presets();
     update_temp_display();
     refresh_intro();
-    set_state(IDLE);
 
     spdlog::debug("[{}] on_activate (tool={}, temp={})", get_name(), selected_tool_, target_temp_);
 }
 
 void PACalibrationPanel::on_deactivating(DeactivateReason reason) {
     active_tool_observer_.reset();
+    current_slot_observer_.reset();
+    filament_loaded_observer_.reset();
     // An idle screen is not a walk-away: the run keeps its heater and its
     // result wait, and the nozzle watch that starts the measurement stays on.
     // Only the remaining-time clock stops; the wake restarts it.
@@ -357,6 +367,8 @@ void PACalibrationPanel::finish_run_heat() {
 
 void PACalibrationPanel::cleanup() {
     active_tool_observer_.reset();
+    current_slot_observer_.reset();
+    filament_loaded_observer_.reset();
     stop_heat_tracking();
     OverlayBase::cleanup();
 }
@@ -421,6 +433,7 @@ void PACalibrationPanel::refresh_tools(bool adopt_active) {
         }
         lv_subject_set_string(&tool_sub_[i], sub.c_str());
     }
+    follow_measured_lane();
     refresh_intro();
 }
 
@@ -505,18 +518,42 @@ std::optional<SlotInfo> PACalibrationPanel::measured_lane() const {
         return std::nullopt;
     }
     const AmsSystemInfo sys = backend->get_system_info();
-    const SlotInfo* slot = nullptr;
+    int index = -1;
     if (lv_subject_get_int(&multi_tool_) != 0) {
         // The tool->slot step is refresh_tools()'s, so the card and the tool
         // chips always agree.
-        slot = sys.get_slot_global(helix::ui::resolve_op_button_slot(
-            sys, selected_tool_, helix::ToolState::instance().tool_count()));
+        index = helix::ui::resolve_op_button_slot(sys, selected_tool_,
+                                                  helix::ToolState::instance().tool_count());
     } else if (sys.filament_loaded) {
-        // With an empty nozzle the active tool still names a lane, so only the
-        // loaded lane says what a run extrudes.
-        slot = sys.get_active_slot();
+        // The active tool names a lane with the nozzle empty, and need not be the
+        // one mapped to the loaded lane, so only the loaded lane says what a run
+        // extrudes.
+        index = sys.current_slot;
     }
-    return slot ? std::optional<SlotInfo>(*slot) : std::nullopt;
+    const SlotInfo* slot = sys.get_slot_global(index);
+    if (!slot) {
+        return std::nullopt;
+    }
+    SlotInfo lane = *slot;
+    lane.global_index = index;
+    return lane;
+}
+
+void PACalibrationPanel::follow_measured_lane() {
+    const auto lane = measured_lane();
+    if (!lane || state_ != IDLE) {
+        return;
+    }
+    std::pair<int, std::string> now{lane->global_index, lane->material};
+    if (now == preset_lane_) {
+        return;
+    }
+    preset_lane_ = std::move(now);
+    if (filament_material_.empty()) {
+        adopt_loaded_preset();
+        refresh_presets();
+        update_temp_display();
+    }
 }
 
 void PACalibrationPanel::adopt_loaded_preset() {
@@ -733,8 +770,15 @@ void PACalibrationPanel::on_result(float k) {
 
     result_k_ = k;
     have_result_ = true;
-    // No lane fed an empty nozzle or the external spool, so none takes the result.
-    result_tool_ = measured_lane() ? selected_tool_ : -1;
+    if (lv_subject_get_int(&multi_tool_) != 0) {
+        const auto fed = AmsState::instance().lane_feeding_tool(selected_tool_);
+        result_lane_ = fed ? std::optional<SlotInfo>(fed->info) : std::nullopt;
+        if (result_lane_) {
+            result_lane_->global_index = fed->slot;
+        }
+    } else {
+        result_lane_ = measured_lane();
+    }
     result_temp_ = target_temp_;
     result_material_ =
         selected_preset_ >= 0 ? helix::presets::name(selected_preset_) : filament_material_;
@@ -787,7 +831,7 @@ void PACalibrationPanel::on_result(float k) {
 
 void PACalibrationPanel::store_result(const std::string& provider_id) {
     result_spool_.reset();
-    lane_target_ = helix::pa::lane_for_result(result_tool_);
+    lane_target_ = result_lane_ ? helix::pa::lane_target(*result_lane_) : std::nullopt;
     lv_subject_set_int(&can_save_spool_, lane_target_ ? 1 : 0);
     lv_subject_set_string(&spool_text_, spool_status_text(std::nullopt).c_str());
     if (!api_) {
@@ -809,7 +853,7 @@ void PACalibrationPanel::store_result(const std::string& provider_id) {
     // The measured tool's own spool when the printer assigns spools per tool;
     // Spoolman's single active spool otherwise.
     helix::pa::find_result_spool(
-        *api_, helix::pa::spool_feeding_tool(result_tool_),
+        *api_, result_lane_ ? std::max(0, result_lane_->spoolman_id) : 0,
         object_lifetime_.bg_cb(
             "PACalibrationPanel::result_spool",
             [this, saved](helix::pa::SpoolLookup found, const std::optional<SpoolInfo>& spool) {
