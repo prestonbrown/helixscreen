@@ -365,7 +365,10 @@
                       bind_text="pa_tune_result_k" style_text_font="#font_display" style_text_color="#text"/>
             <text_small name="pa_result_note"
                         width="100%" bind_text="pa_tune_result_note" long_mode="wrap" style_text_align="center"
-                        style_text_color="#success"/>
+                        style_text_color="#success">
+              <!-- The advice to save gives way to how the save went; the card holds one of them. -->
+              <bind_flag_if_eq subject="pa_tune_save_reported" flag="hidden" ref_value="1"/>
+            </text_small>
             <pa_value_row label="Before" bind_value="pa_tune_before_k"/>
             <!-- The band row only when a band was picked: a held value has none. -->
             <lv_obj name="pa_result_band"
@@ -373,7 +376,8 @@
                     scrollable="false">
               <bind_flag_if_eq subject="pa_tune_band_picked" flag="hidden" ref_value="0"/>
               <pa_value_row bind_label="pa_tune_pick_band" bind_value="pa_tune_pick_range">
-                <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+                <bind_flag_if cond="ui_breakpoint eq 0 or (ui_breakpoint eq 1 and spool_tags_owns_pa eq 1)"
+                              flag="hidden"/>
               </pa_value_row>
             </lv_obj>
             <!-- Save to Spool lives on the card: the footer holds the save that writes printer.cfg. -->
@@ -388,12 +392,13 @@
                         width="100%"
                         text="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used."
                         long_mode="wrap" style_text_align="center" style_text_color="#text_muted" hidden="true">
-              <bind_flag_if_eq subject="spool_tags_owns_pa" flag="hidden" ref_value="0"/>
+              <bind_flag_if cond="spool_tags_owns_pa eq 0 or pa_tune_save_reported eq 1 or ui_breakpoint eq 0"
+                            flag="hidden"/>
             </text_small>
             <text_small name="pa_spoolman_text"
                         width="100%" bind_text="pa_tune_spoolman_text" long_mode="wrap" style_text_align="center"
                         style_text_color="#text_muted">
-              <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+              <bind_flag_if cond="ui_breakpoint eq 0 and pa_tune_save_reported eq 0" flag="hidden"/>
             </text_small>
           </lv_obj>
           <lv_obj width="0"

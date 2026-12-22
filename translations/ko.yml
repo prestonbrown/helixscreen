@@ -543,6 +543,8 @@ translations:
   : "{}에 적용되었습니다. Klipper 재시작 시 초기화되므로 슬라이서의 필라멘트 프로필에 Pressure Advance 값으로 {}을(를) 입력하거나 스풀에 저장하세요."
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   : "{}에 적용되었습니다. Klipper 재시작 시 초기화되므로 설정에 {}을(를) 저장하거나, 슬라이서 필라멘트 프로필에 Pressure Advance 값으로 입력하거나, 스풀에 저장하세요."
+  ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
+  : '{}에 적용되었습니다. Klipper 재시작 시 초기화되므로 설정에 {}을(를) 저장하거나, 슬라이서 필라멘트 프로필에 Pressure Advance 값으로 입력하세요.'
   'Applied: the next print uses it. Save it to keep it after a restart.': '적용됨: 다음 출력부터 사용됩니다. 재시작 후에도 유지하려면 저장하세요.'
   Applies after the next Klipper restart: 다음 Klipper 재시작 후 적용됩니다
   Applies to: 적용 대상

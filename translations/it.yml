@@ -542,6 +542,8 @@ translations:
   : 'Applicato a {}. Klipper lo dimentica al riavvio: inserisci {} come Pressure Advance nel profilo filamento dello slicer, oppure salvalo sulla bobina.'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   : "Applicato a {}. Klipper dimentica il valore al riavvio: salva {} nella configurazione, inseriscilo come Pressure advance nel profilo filamento del tuo slicer o salvalo sulla bobina."
+  ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
+  : 'Applicato a {}. Klipper dimentica il valore al riavvio: salva {} nella configurazione o inseriscilo come Pressure advance nel profilo filamento del tuo slicer.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Applicato: la prossima stampa lo usa. Salvalo per mantenerlo dopo un riavvio.'
   Applies after the next Klipper restart: "Si applica dopo il prossimo riavvio di Klipper"
   Applies to: Si applica a

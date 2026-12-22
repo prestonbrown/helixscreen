@@ -506,6 +506,7 @@
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." ko="{}에 비선형 모델의 고속 기울기인 linear_advance 값으로 적용되었습니다. Klipper 재시작 시 초기화되므로 익스트루더 설정 섹션에 linear_advance = {}을(를) 입력하세요."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." ko="{}에 적용되었습니다. Klipper 재시작 시 초기화되므로 슬라이서의 필라멘트 프로필에 Pressure Advance 값으로 {}을(를) 입력하거나 스풀에 저장하세요."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." ko="{}에 적용되었습니다. Klipper 재시작 시 초기화되므로 설정에 {}을(를) 저장하거나, 슬라이서 필라멘트 프로필에 Pressure Advance 값으로 입력하거나, 스풀에 저장하세요."/>
+  <translation tag="Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer&apos;s filament profile." ko="{}에 적용되었습니다. Klipper 재시작 시 초기화되므로 설정에 {}을(를) 저장하거나, 슬라이서 필라멘트 프로필에 Pressure Advance 값으로 입력하세요."/>
   <translation tag="Applied: the next print uses it. Save it to keep it after a restart." ko="적용됨: 다음 출력부터 사용됩니다. 재시작 후에도 유지하려면 저장하세요."/>
   <translation tag="Applies after the next Klipper restart" ko="다음 Klipper 재시작 후 적용됩니다"/>
   <translation tag="Applies to" ko="적용 대상"/>

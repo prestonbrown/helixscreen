@@ -550,6 +550,8 @@ translations:
   : ""
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   : ''
+  ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
+  : ''
   'Applied: the next print uses it. Save it to keep it after a restart.': ''
   Applies after the next Klipper restart: ''
   Applies to: ''

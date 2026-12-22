@@ -543,6 +543,8 @@ translations:
   : 'Toegepast op {}. Klipper vergeet dit na een herstart: vul {} in als pressure advance in het filamentprofiel van je slicer, of sla het op bij de spoel.'
   ? 'Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer''s filament profile, or save it to the spool.'
   : 'Toegepast op {}. Klipper vergeet dit na een herstart: sla {} op in de config, vul het in als pressure advance in het filamentprofiel van je slicer, of sla het op bij de spoel.'
+  ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
+  : 'Toegepast op {}. Klipper vergeet dit na een herstart: sla {} op in de config of vul het in als pressure advance in het filamentprofiel van je slicer.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Toegepast: de volgende print gebruikt het. Sla het op om het na een herstart te behouden.'
   Applies after the next Klipper restart: Geldt na de volgende Klipper-herstart
   Applies to: Geldt voor

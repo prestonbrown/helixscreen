@@ -213,6 +213,7 @@ void PaTuningOverlay::init_subjects() {
                                   subjects_);
         UI_MANAGED_SUBJECT_INT(can_save_spool_, 0, "pa_tune_can_save_spool", subjects_);
         UI_MANAGED_SUBJECT_INT(can_save_config_, 0, "pa_tune_can_save_config", subjects_);
+        UI_MANAGED_SUBJECT_INT(save_reported_, 0, "pa_tune_save_reported", subjects_);
         UI_MANAGED_SUBJECT_INT(can_save_material_, 0, "pa_tune_can_save_material", subjects_);
         UI_MANAGED_SUBJECT_STRING(error_, error_buf_, "", "pa_tune_error", subjects_);
         UI_MANAGED_SUBJECT_STRING(time_line_, time_line_buf_, "", "pa_tune_time_line", subjects_);
@@ -1404,6 +1405,7 @@ void PaTuningOverlay::show_result() {
     lv_subject_set_int(&can_save_spool_, 0);
     lv_subject_set_int(&can_save_config_, 0);
     lv_subject_set_int(&can_save_material_, 0);
+    lv_subject_set_int(&save_reported_, 0);
 
     // Under a nonlinear model the tower swept linear_advance. That is no
     // classic K: a spool or a slicer reading the published record would apply
@@ -1422,14 +1424,15 @@ void PaTuningOverlay::show_result() {
         return;
     }
 
-    lv_subject_set_string(
-        &result_note_,
-        fmt::format(
-            fmt::runtime(lv_tr("Applied to {}. Klipper forgets it on restart: save {} to the "
-                               "config, or enter it as Pressure advance in your "
-                               "slicer's filament profile, or save it to the spool.")),
-            extruder_label(), text)
-            .c_str());
+    const char* note =
+        helix::spool_tags::controller().owns_pressure_advance()
+            ? lv_tr("Applied to {}. Klipper forgets it on restart: save {} to the config, or "
+                    "enter it as Pressure advance in your slicer's filament profile.")
+            : lv_tr("Applied to {}. Klipper forgets it on restart: save {} to the "
+                    "config, or enter it as Pressure advance in your "
+                    "slicer's filament profile, or save it to the spool.");
+    lv_subject_set_string(&result_note_,
+                          fmt::format(fmt::runtime(note), extruder_label(), text).c_str());
     lane_target_ = helix::pa::lane_for_result(helix::pa::result_tool(tuned_tool_));
     lv_subject_set_int(&can_save_spool_, lane_target_ ? 1 : 0);
     lv_subject_set_string(&spoolman_text_, spoolman_status_text(std::nullopt).c_str());
@@ -1448,7 +1451,10 @@ void PaTuningOverlay::show_result() {
             "PaTuningOverlay::result_spool",
             [this](helix::pa::SpoolLookup found, const std::optional<SpoolInfo>& spool) {
                 active_spool_ = spool;
-                lv_subject_set_string(&spoolman_text_, spoolman_status_text(found).c_str());
+                // A save that already reported keeps its line.
+                if (lv_subject_get_int(&save_reported_) == 0) {
+                    lv_subject_set_string(&spoolman_text_, spoolman_status_text(found).c_str());
+                }
                 lv_subject_set_int(&can_save_spool_,
                                    lane_target_ || found == helix::pa::SpoolLookup::Found ? 1 : 0);
                 publish_result();
@@ -1495,6 +1501,7 @@ void PaTuningOverlay::save_to_spool() {
     helix::pa::SaveCallbacks done;
     done.saved =
         object_lifetime_.bg_cb("PaTuningOverlay::spool_saved", [this](const std::string& note) {
+            lv_subject_set_int(&save_reported_, 1);
             lv_subject_set_string(&spoolman_text_, note.c_str());
         });
     done.spoolman_failed = object_lifetime_.bg_cb(
@@ -1535,6 +1542,7 @@ void PaTuningOverlay::write_config() {
         return;
     }
     lv_subject_set_int(&can_save_config_, 0);
+    lv_subject_set_int(&save_reported_, 1);
     lv_subject_set_string(&spoolman_text_, lv_tr("Saving Configuration..."));
     const bool started = applier_.apply(
         *api_, helix::settings_apply::rules::pressure_advance(extruder_, *k),

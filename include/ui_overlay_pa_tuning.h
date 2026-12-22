@@ -434,6 +434,8 @@ class PaTuningOverlay : public OverlayBase {
     char spoolman_text_buf_[160] = {};
     helix::Subject can_save_spool_{};
     helix::Subject can_save_config_{};
+    /// 1 once a save has something to say, so its line shows on the smallest screens too.
+    helix::Subject save_reported_{};
     /// The result is a classic K, which Save for <material> stores.
     helix::Subject can_save_material_{};
 

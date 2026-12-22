@@ -1142,11 +1142,22 @@ TEST_CASE_METHOD(NonlinearFixture,
     CHECK(hidden(root, "pa_owner_note"));
     set_int("spool_tags_owns_pa", 1);
     CHECK(hidden(root, "pa_btn_save_spool"));
-    CHECK_FALSE(hidden(root, "pa_owner_note"));
-    // The status line stays: Save to Config reports on it.
-    if (lv_subject_get_int(lv_xml_get_subject(nullptr, "ui_breakpoint")) != 0) {
+    // Save to Config reports on the status line, so a report shows at every screen size.
+    const int breakpoint = lv_subject_get_int(lv_xml_get_subject(nullptr, "ui_breakpoint"));
+    for (int size : {0, 1, 3}) {
+        CAPTURE(size);
+        set_int("ui_breakpoint", size);
+        set_int("pa_tune_save_reported", 0);
+        CHECK(hidden(root, "pa_spoolman_text") == (size == 0));
+        CHECK(hidden(root, "pa_owner_note") == (size == 0));
+        CHECK_FALSE(hidden(root, "pa_result_note"));
+        set_int("pa_tune_save_reported", 1);
         CHECK_FALSE(hidden(root, "pa_spoolman_text"));
+        // The card holds the report or the advice, not both.
+        CHECK(hidden(root, "pa_owner_note"));
+        CHECK(hidden(root, "pa_result_note"));
     }
+    set_int("ui_breakpoint", breakpoint);
     set_int("spool_tags_owns_pa", 0);
     lv_obj_delete(root);
     linear.deinit_subjects();
