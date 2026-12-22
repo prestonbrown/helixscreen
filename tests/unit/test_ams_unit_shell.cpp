@@ -147,11 +147,12 @@ TEST_CASE("unit shell: every unit names where its lanes merge", "[ams][unit-art]
         {"night_owl", Combiner::Internal},     {"ercf_rail", Combiner::Internal},
         {"tradrack_rail", Combiner::Internal}, {"ace_pro", Combiner::External},
         {"qidi_box", Combiner::External},      {"htlf", Combiner::External},
-        {"ad5x_ifs", Combiner::External},      {"elegoo_canvas", Combiner::External},
-        {"emu", Combiner::External},           {"btt_vivid", Combiner::External},
-        {"bmcu", Combiner::External},          {"mmx", Combiner::External},
-        {"3ms", Combiner::External},           {"kms", Combiner::External},
-        {"quattro_box", Combiner::External},   {"ams_ht", Combiner::Absent},
+        {"claymore", Combiner::External},      {"ad5x_ifs", Combiner::External},
+        {"elegoo_canvas", Combiner::External}, {"emu", Combiner::External},
+        {"btt_vivid", Combiner::External},     {"bmcu", Combiner::External},
+        {"mmx", Combiner::External},           {"3ms", Combiner::External},
+        {"kms", Combiner::External},           {"quattro_box", Combiner::External},
+        {"ams_ht", Combiner::Absent},
     };
     for (const auto& [id, combiner] : table) {
         CAPTURE(id);
@@ -172,9 +173,10 @@ TEST_CASE("unit shell: feeders resolve from what their backends report", "[ams][
     CHECK(id(AmsType::AFC, "BMCU BMCU_1") == "bmcu");
     CHECK(id(AmsType::AFC, "HTLF HTLF_1") == "htlf");
     CHECK(id(AmsType::AFC, "HTLF Turtle_1") == "htlf");
-    // AFC names read "<type> <instance>": only the type token identifies an HTLF, and the
-    // Claymore is one.
-    CHECK(id(AmsType::AFC, "Claymore HTLF_claymore_1") == "htlf");
+    // AFC names read "<type> <instance>": only the type token identifies an HTLF. The
+    // Claymore is the HTLF 2, an enclosed feeder with a drawing of its own.
+    CHECK(id(AmsType::AFC, "Claymore HTLF_claymore_1") == "claymore");
+    CHECK(id(AmsType::AFC, "HTLF claymore_1") == "htlf");
     CHECK(id(AmsType::AFC, "Box_Turtle claymore_1") == "box_turtle");
     CHECK(id(AmsType::AFC, "Box_Turtle my_htlf") == "box_turtle");
     CHECK(id(AmsType::AFC, "HTLF vivid_1") == "htlf");
@@ -182,7 +184,7 @@ TEST_CASE("unit shell: feeders resolve from what their backends report", "[ams][
     CHECK(id(AmsType::AFC, "ACE ACE_1") == "ace_pro");
     CHECK(id(AmsType::AFC, "ACE2 Turtle_1") == "ace_pro");
     CHECK(id(AmsType::AFC, "CFS CFS_1") == "cfs");
-    CHECK(id(AmsType::AFC, "Claymore ace 2") == "htlf");
+    CHECK(id(AmsType::AFC, "Claymore ace 2") == "claymore");
     CHECK(id(AmsType::HAPPY_HARE, "MMX") == "mmx");
     CHECK(id(AmsType::HAPPY_HARE, "3MS") == "3ms");
     // A YAMMU reports vendor "Other": only its opt-in display_name identifies it.

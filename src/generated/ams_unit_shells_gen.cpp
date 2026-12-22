@@ -52,6 +52,8 @@ constexpr ProfilePoint k_mmx_cheek[] = {{0.0000f, 0.00f}, {1.0000f, 0.00f}};
 constexpr FrontPart k_htlf_front[] = {{FrontAnchor::Span, 1.00f, 1.00f, 1.00f, 13.00f, 0x3f9a6e, 3}, {FrontAnchor::Lane, -14.00f, 14.00f, 4.00f, 10.00f, 0xd3b97f, 2}};
 constexpr ProfilePoint k_htlf_cheek[] = {{0.0000f, 0.00f}, {1.0000f, 0.00f}};
 constexpr RailFaceArt k_htlf_face[] = {{4, 1.69235f, 0.44159f, 0.10514f, -0.00212f, 0.44159f, 0.99392f}};
+constexpr FrontPart k_claymore_front[] = {{FrontAnchor::Span, 1.00f, 1.00f, 1.00f, 13.00f, 0x3f9a6e, 3}, {FrontAnchor::Lane, -14.00f, 14.00f, 4.00f, 10.00f, 0xd3b97f, 2}};
+constexpr ProfilePoint k_claymore_cheek[] = {{0.0000f, 0.00f}, {1.0000f, 0.00f}};
 constexpr FrontPart k_3ms_front[] = {{FrontAnchor::Span, 1.00f, 1.00f, 1.00f, 13.00f, 0x35c4c4, 3}, {FrontAnchor::Lane, -14.00f, 14.00f, 4.00f, 10.00f, 0x3e4044, 2}};
 constexpr ProfilePoint k_3ms_cheek[] = {{0.0000f, 0.00f}, {1.0000f, 0.00f}};
 constexpr FrontPart k_ad5x_ifs_front[] = {{FrontAnchor::Span, 1.00f, 1.00f, 1.00f, 13.00f, 0x8a7f76, 3}, {FrontAnchor::Lane, -14.00f, 14.00f, 4.00f, 10.00f, 0xe7e4dc, 2}};
@@ -140,6 +142,7 @@ const UnitShell kShells[] = {
     {"quattro_box", k_quattro_box_cheek, 2, k_quattro_box_dome, 17, 4, 0.00f, 36.0f, 9.0f, true, Combiner::External, false, 0x3b3836, 0x000000, k_quattro_box_front, 3, false, 0x0, nullptr, 0, nullptr, 0, 0x000000, 0.0f, false, 0x1b, {0x403d3b, 0xc67aff, 0x000000}, 0},
     {"mmx", k_mmx_cheek, 2, nullptr, 0, 4, 0.00f, 14.0f, 8.0f, false, Combiner::External, false, 0x1f2022, 0x000000, k_mmx_front, 2, true, 0x0, nullptr, 0, nullptr, 0, 0x000000, 0.0f, true},
     {"htlf", k_htlf_cheek, 2, nullptr, 0, 4, 0.00f, 14.0f, 8.0f, false, Combiner::External, false, 0x3f9a6e, 0x000000, k_htlf_front, 2, false, 0x0, nullptr, 0, k_htlf_face, 1, 0x000000, 0.0f, true},
+    {"claymore", k_claymore_cheek, 2, nullptr, 0, 4, 0.00f, 14.0f, 8.0f, false, Combiner::External, false, 0x3f9a6e, 0x000000, k_claymore_front, 2, false, 0x0, nullptr, 0, nullptr, 0, 0x000000, 0.0f, true},
     {"3ms", k_3ms_cheek, 2, nullptr, 0, 4, 0.00f, 14.0f, 8.0f, false, Combiner::External, false, 0x35c4c4, 0x000000, k_3ms_front, 2, true, 0x0, nullptr, 0, nullptr, 0, 0x000000, 0.0f, true},
     {"ad5x_ifs", k_ad5x_ifs_cheek, 2, nullptr, 0, 4, 0.00f, 14.0f, 8.0f, false, Combiner::External, true, 0x8a7f76, 0x000000, k_ad5x_ifs_front, 2, true, 0x0, nullptr, 0, nullptr, 0, 0x000000, 0.0f, true},
     {"elegoo_canvas", k_elegoo_canvas_cheek, 2, nullptr, 0, 4, 0.00f, 14.0f, 8.0f, false, Combiner::External, true, 0x1a1b1f, 0x000000, k_elegoo_canvas_front, 2, true, 0x0, nullptr, 0, nullptr, 0, 0x000000, 0.0f, true},

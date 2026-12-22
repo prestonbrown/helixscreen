@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 
 from unit_art import build, kit, spool  # noqa: E402
-from unit_art.units import ace_pro, ad5x_ifs, ams_ht, ams_lite, bmcu, box_turtle, cfs, elegoo_canvas, emu, htlf, mmx, night_owl, quattro_box, rail, three_ms, yammu  # noqa: E402
+from unit_art.units import ace_pro, ad5x_ifs, ams_ht, ams_lite, bmcu, box_turtle, cfs, claymore, elegoo_canvas, emu, htlf, mmx, night_owl, quattro_box, rail, three_ms, yammu  # noqa: E402
 
 
 @functools.cache
@@ -241,7 +241,7 @@ def test_manifest_lists_every_lane_mask(tmp_path):
 
 
 # Selectors that stand in front of the spools draw none: the rails and the HTLF.
-SPOOL_UNITS = [u for u in build.UNITS if u.carriage_step is None and u.id != htlf.UNIT.id]
+SPOOL_UNITS = [u for u in build.UNITS if u.carriage_step is None and u.id not in (htlf.UNIT.id, claymore.UNIT.id)]
 # Cabinets taller than the shared frame grow it, so their spools draw smaller.
 TALL_UNITS = [yammu.UNIT]
 
@@ -436,7 +436,7 @@ def test_the_htlf_body_continues_below_its_outlets():
     assert htlf.PROFILE[0] == (0.0, 0.0)
 
 
-@pytest.mark.parametrize("unit", FEEDERS + [htlf.UNIT, rail.ERCF, rail.TRADRACK], ids=lambda u: u.id)
+@pytest.mark.parametrize("unit", FEEDERS + [htlf.UNIT, claymore.UNIT, rail.ERCF, rail.TRADRACK], ids=lambda u: u.id)
 def test_a_unit_in_front_of_loose_spools_leaves_them_the_plain_tray(unit):
     table = build.generate_shell_table([unit, ace_pro.UNIT])
     shells = table.split("const UnitShell kShells[] = {")[1].split("};")[0]
@@ -457,12 +457,25 @@ def test_the_htlf_face_has_an_outlet_under_each_inlet_and_no_carriage(tmp_path):
     assert (face / "body.png").is_file() and not (face / "carriage.png").exists()
 
 
-def test_the_htlf_stands_in_front_of_its_spools_so_it_draws_a_stub_per_lane_and_none():
+@pytest.mark.parametrize("unit", [htlf.UNIT, claymore.UNIT], ids=lambda u: u.id)
+def test_the_htlfs_stand_in_front_of_their_spools_so_they_draw_a_stub_per_lane_and_none(unit):
     scene = kit.Scene(kit.ART_CAMERA)
-    htlf.UNIT.draw_art(scene, ["#ffffff"] * htlf.UNIT.lanes, "full")
+    unit.draw_art(scene, ["#ffffff"] * unit.lanes, "full")
     assert scene.spool_radius is None
-    assert {i.lane for i in scene.items if i.lane is not None} == set(range(htlf.UNIT.lanes))
-    assert htlf.UNIT.stub_art is None
+    assert {i.lane for i in scene.items if i.lane is not None} == set(range(unit.lanes))
+    assert unit.stub_art is None
+
+
+def test_the_claymores_lanes_sit_over_its_four_hex_lamps_and_the_shell_covers_their_stubs():
+    # The lane pitch is the CAD's, wider across the middle; each stub starts behind the shell.
+    assert len(claymore.CENTERS) == claymore.UNIT.lanes == 4
+    pitches = [b - a for a, b in zip(claymore.CENTERS, claymore.CENTERS[1:])]
+    assert pitches[1] > pitches[0] and pitches[1] > pitches[2]
+    scene = kit.Scene(kit.ART_CAMERA)
+    claymore.UNIT.draw_art(scene, ["#ffffff"] * 4, "full")
+    layers = {i.layer for i in scene.items if i.lane is not None}
+    assert "front" not in layers
+    assert any(i.layer == "front" and i.lane is None for i in scene.items)
 
 
 def test_the_canvas_shell_lets_its_dark_frame_show():
