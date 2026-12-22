@@ -596,3 +596,8 @@ kill_lane_hook() {
             { echo "row: $row"; echo "$output"; return 1; }
     done
 }
+
+@test "the quality step requires a link boundary verdict" {
+    TEST_HOST=1 MAKE_QUALITY_HOOK='echo "link required: ${HELIX_LINK_BOUNDARY_REQUIRED:-no}" >> "$CALLS"' run "$GATE"
+    grep -qx "link required: 1" "$CALLS"
+}

@@ -58,6 +58,13 @@ BETAS="1.1.0-beta.1
 1.1.0-beta.10" ]
 }
 
+@test "a count to keep that is no number deletes nothing" {
+    run "$SCRIPT" plan "" <<< "1.0.3"
+    [ "$status" -eq 2 ] || fail "empty: $output"
+    run "$SCRIPT" plan 1O <<< "1.0.3"
+    [ "$status" -eq 2 ] || fail "1O: $output"
+}
+
 @test "an unrankable version fails instead of guessing" {
     run "$SCRIPT" plan 1 <<< "1.0.3
 not-a-version"

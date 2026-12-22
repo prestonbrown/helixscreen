@@ -58,6 +58,7 @@ setup() {
 
 @test "the ESP32 firmware zip is listed as esp32-ktouch with url, sha256 and size" {
     make_zip esp32 "$TEST_DIR/helixscreen-esp32-ktouch-v0.9.5.zip"
+    make_zip esp32 "$TEST_DIR/helixscreen-esp32-ktouch-v0.9.4.zip" # another version, never listed
     run_manifest "$TEST_DIR"
 
     run jq -r '.assets | keys | join(" ")' "$TEST_DIR/manifest.json"
@@ -98,6 +99,14 @@ setup() {
         run jq -r --arg p "$part" '.assets["esp32-ktouch"][$p].size' "$TEST_DIR/manifest.json"
         [ "$output" = "$(wc -c < "$f" | tr -d ' ')" ] || fail "$part size: $output"
     done
+}
+
+@test "a directory holding only an ESP32 zip is still an error" {
+    local esp_dir="$BATS_TEST_TMPDIR/esp-only"
+    mkdir -p "$esp_dir"
+    make_zip esp32 "$esp_dir/helixscreen-esp32-ktouch-v0.9.5.zip"
+    run_manifest "$esp_dir"
+    [ "$status" -ne 0 ]
 }
 
 @test "a directory with no release asset exits non-zero" {

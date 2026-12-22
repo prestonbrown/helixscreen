@@ -277,6 +277,28 @@ require_jq() {
     done
 }
 
+@test "a following channel answering 200 with no body is dropped, not read as the last manifest" {
+    require_jq
+    run_guard_served "1.1.2" stable "stable beta" stable=1.1.1 beta=@empty
+    [ "$status" -eq 0 ]
+    contains "beta/manifest.json names no version" "$output"
+    [ "$(cat "$BATS_TEST_TMPDIR/out")" = "channels=stable" ]
+}
+
+@test "an unorderable following version is dropped, even with the override" {
+    require_jq
+    ALLOW=true run_guard_served "1.1.2" stable "stable beta" stable=1.1.1 beta=1.2.0.beta.1
+    [ "$status" -eq 0 ]
+    contains "cannot order 1.1.2 against the served 1.2.0.beta.1" "$output"
+    [ "$(cat "$BATS_TEST_TMPDIR/out")" = "channels=stable" ]
+}
+
+@test "the guard refuses a declared channel missing from the list" {
+    run "$GUARD" --version 1.1.2 --declared stable --channels "beta" --base-url "https://x/"
+    [ "$status" -eq 2 ]
+    contains "not among" "$output"
+}
+
 # --sort
 #
 # The ordering cases still are not written here. A shuffle of the corpus has to

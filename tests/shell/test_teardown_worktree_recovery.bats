@@ -263,15 +263,29 @@ half_remove() {
     [ -d "$wt" ]
 }
 
-@test "real modifications next to deletions still refuse" {
-    make_worktree dirty
-    local wt="$MAIN/.worktrees/dirty"
-    echo more >> "$wt/README.md"
-    echo scratch > "$wt/untracked.txt"
-    run "$SCRIPT" dirty --into master
+@test "a half-removed tree with a lone deleted file among live ones is refused" {
+    make_worktree live
+    local wt="$MAIN/.worktrees/live"
+    echo second > "$wt/second.txt"
+    git -C "$wt" add second.txt
+    git -C "$wt" commit -qm second --no-verify
+    git -C "$MAIN" merge -q feature/live
+    rm "$wt/README.md"
+    run "$SCRIPT" live --into master
     [ "$status" -ne 0 ]
     contains "uncommitted change" "$output"
-    [ -f "$wt/untracked.txt" ]
+    [ -f "$wt/second.txt" ]
+}
+
+@test "deletions mixed with a staged modification are refused" {
+    make_worktree mixed
+    local wt="$MAIN/.worktrees/mixed"
+    rm "$wt/.gitignore"
+    echo more >> "$wt/README.md"
+    git -C "$wt" add README.md
+    run "$SCRIPT" mixed --into master
+    [ "$status" -ne 0 ]
+    contains "uncommitted change" "$output"
 }
 
 # A private submodule's git directory lives under the worktree's admin dir and

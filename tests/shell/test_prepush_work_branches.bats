@@ -66,6 +66,12 @@ push() { # <remote ref>[=<sha>]...: one stdin line per ref, each pushing TIP (or
     contains "args=[]" "$output"
 }
 
+@test "main pushed beside a work branch still runs every gate" {
+    push refs/heads/main refs/heads/fix/thing
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "ran: quality-checks" "$output"
+}
+
 @test "a work-branch push runs no quality sweep, and still asks patch drift" {
     echo dirty >"$ROOT/f"
     push refs/heads/fix/thing
