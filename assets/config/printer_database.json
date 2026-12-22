@@ -1304,6 +1304,8 @@
       "probe_type": "prtouch_v2",
       "preset": "k1",
       "preset_default": true,
+      "preset_default_on_tie": true,
+      "_preset_default_on_tie_comment": "The K1 and K1 Max differ in picture and name only, so a K1 preset install that ties between them saves this entry rather than none",
       "_preset_default_comment": "The k1 family's default: a K1 preset install whose detection names no K1 machine persists this entry, the base model, rather than database order",
       "print_start_profile": "creality_k1",
       "pre_print_options": {

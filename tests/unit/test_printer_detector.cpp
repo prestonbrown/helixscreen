@@ -5155,14 +5155,13 @@ TEST_CASE_METHOD(
     SetUp();
     get_printer_state().set_printer_type_sync("");
 
-    // A renamed K1 with a CFS: its chamber fan separates it from the K1 Max
-    // and K1C, but not from its own CFS variant, and it stays below the
-    // autosave bar.
+    // A K1 with a CFS: its hostname separates it from the K1 Max and K1C, but
+    // not from its own CFS variant, and it stays below the autosave bar.
     const std::vector<std::string> objects = {"temperature_fan chamber_fan", "box"};
     helix::PrinterDiscovery discovery;
     discovery.parse_objects(nlohmann::json(objects));
     discovery.set_printer_objects(objects);
-    discovery.set_hostname("mainsailos");
+    discovery.set_hostname("k1");
 
     auto probe = PrinterDetector::auto_detect(discovery);
     CAPTURE(probe.type_name, probe.confidence, probe.runner_up_type_name,
@@ -5176,6 +5175,41 @@ TEST_CASE_METHOD(
     REQUIRE(PrinterDetector::auto_detect_and_save(discovery, &config));
     CHECK(config.get<std::string>(config.df() + helix::wizard::PRINTER_TYPE, "") ==
           probe.type_name);
+
+    get_printer_state().set_printer_type_sync("");
+    TearDown();
+}
+
+// The K1 and K1 Max share every setting, so their default entry opts in to
+// answering a tie between them: a K1 package on a host that names no model
+// still gets a type, and keeps its CFS variant.
+TEST_CASE_METHOD(helix::VariantPresetFixture,
+                 "auto_detect_and_save names a K1 preset install when the K1 and K1 Max tie",
+                 "[printer_detector][preset]") {
+    const bool cfs = GENERATE(false, true);
+    CAPTURE(cfs);
+    SetUp();
+    get_printer_state().set_printer_type_sync("");
+
+    const auto cap = helix::test::load_printer_capture("creality_k1_max_generic_host");
+    auto objects = cap.at("printer_objects");
+    if (cfs) {
+        objects.push_back("box");
+    }
+    helix::PrinterDiscovery discovery;
+    discovery.parse_objects(objects);
+    discovery.set_hostname(cap.at("hostname").get<std::string>());
+    discovery.set_kinematics(cap.at("kinematics").get<std::string>());
+
+    const auto probe = PrinterDetector::auto_detect(discovery);
+    CAPTURE(probe.type_name, probe.contenders);
+    REQUIRE(probe.ambiguous());
+
+    config.set_preset("k1");
+    REQUIRE(PrinterDetector::auto_detect_and_save(discovery, &config));
+    const std::string expected = cfs ? "Creality K1 (with CFS)" : "Creality K1";
+    CHECK(config.get<std::string>(config.df() + helix::wizard::PRINTER_TYPE, "") == expected);
+    CHECK(get_printer_state().profile_state().printer_type() == expected);
 
     get_printer_state().set_printer_type_sync("");
     TearDown();
