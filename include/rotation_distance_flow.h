@@ -137,6 +137,10 @@ class Flow {
     /// What Klipper runs now, when it says so; the config's value until then. A value from
     /// before a restart-free save is stale in configfile.settings, so the answer wins.
     void set_live_distance(double rotation_distance);
+    /// Klipper has answered with its live value, so it knows the command that changes it.
+    [[nodiscard]] bool live_command_known() const {
+        return live_command_known_;
+    }
 
     [[nodiscard]] Actions start(TimePoint now);
     [[nodiscard]] Actions prime(TimePoint now);
@@ -197,6 +201,7 @@ class Flow {
     double extruded_mm_ = 0.0;
     double chunk_mm_ = 0.0;
     bool coarse_ = false;
+    bool live_command_known_ = false;
     bool gear_saved_ = false;
     bool holds_heater_ = false;
     bool target_seen_ = false;

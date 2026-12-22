@@ -44,6 +44,10 @@ struct SettingChange {
     std::vector<system::ExpectedSetting> expected;
     /// The command that makes the value effective now; empty when only a restart can.
     std::string live_gcode;
+    /// The printer has not shown that it knows live_gcode. Klipper answers an unknown command
+    /// with an info line, not an error, so its success proves nothing: the change is saved for
+    /// the next restart and the command is not sent.
+    bool live_unproven = false;
     /// Empty when the firmware reports the value nowhere (input shaper).
     std::vector<Readback> readbacks;
     /// A calibration's staged values for this section (configfile.save_config_pending_items)
@@ -68,7 +72,7 @@ enum class Route {
 
 enum class Outcome {
     Applied,             ///< saved and in effect
-    SavedForNextRestart, ///< saved; the printer refused the command or did not take the value
+    SavedForNextRestart, ///< saved; the command was refused, unproven, or did not take
     Failed,              ///< not saved, or undone; `error` says why
     NeedsRestart,        ///< nothing written: only a restart can apply it; ask, then repeat
 };
