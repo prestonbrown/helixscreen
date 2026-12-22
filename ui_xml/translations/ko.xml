@@ -154,6 +154,7 @@
   <translation tag="2. Results show how much to turn each screw" ko="2. 각 나사를 얼마나 돌려야 하는지 결과가 표시됩니다"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" ko="2. 안내가 표시되면 베드에서 PEI 시트를 제거하세요"/>
   <translation tag="20 minutes" ko="20분"/>
+  <translation tag="20 mm is too short to be exact. Measure again over the full length." ko="20 mm는 정확히 재기에 너무 짧습니다. 전체 길이로 다시 측정하세요."/>
   <translation tag="24 Hour" ko="24시간제"/>
   <translation tag="24-hour" ko="24시간제"/>
   <translation tag="24H" ko="24시간"/>
@@ -216,6 +217,7 @@
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." ko="몇 분 정도 소요되며 대부분 가열 시간입니다. 육안으로 판별할 필요가 없습니다."/>
   <translation tag="A first-layer offset and bed mesh for each material" ko="재질별 첫 레이어 오프셋 및 베드 메시"/>
   <translation tag="A folder name in moonraker.conf is unsafe." ko="moonraker.conf의 폴더 이름이 안전하지 않습니다."/>
+  <translation tag="A gear ratio in the config is probably wrong, but no extruder we know fits. Measure again to be sure." ko="설정의 기어비가 잘못된 것 같지만 맞는 익스트루더를 찾지 못했습니다. 확인을 위해 다시 측정하세요."/>
   <translation tag="A grid marks a material with a stored bed mesh, loaded at print start for prints that do not mesh." ko="격자 표시는 저장된 베드 메시가 있는 재질을 나타내며, 메시 측정을 건너뛰는 출력 시작 시 불러옵니다."/>
   <translation tag="A guided series of towers the firmware prints itself, each sweeping one value of the nonlinear model while you judge the slow and fast sides. Three towers for direct drive, four for Bowden." ko="펌웨어가 직접 출력하는 단계별 테스트 타워입니다. 각 타워는 비선형 모델의 값 하나를 변경하며 출력되며, 사용자는 저속 및 고속 면을 보고 판별합니다. 직결식은 타워 3개, 보우덴은 4개를 출력합니다."/>
   <translation tag="A hair is pulled from soft plastic. A skinny dip melts it off." ko="녹은 플라스틱에서 실처럼 길게 늘어졌습니다. 스키니 딥(Skinny dip)으로 녹여 제거합니다."/>
@@ -262,6 +264,7 @@
   <translation tag="A print started" ko="출력이 시작되었습니다"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." ko="베드 위에 스풀이 올려진 상태로 표시된 채 출력이 시작되었습니다. 아직 베드에 있다면 지금 비상 정지(E-stop)로 프린터를 멈추세요."/>
   <translation tag="A print started, so the calibration did not start." ko="출력이 시작되어 보정을 시작하지 않았습니다."/>
+  <translation tag="A print started." ko="출력이 시작되었습니다."/>
   <translation tag="A print took the printer." ko="다른 출력 작업이 프린터를 사용 중입니다."/>
   <translation tag="A required setting is missing" ko="필수 설정이 누락되었습니다"/>
   <translation tag="A restart is already in progress" ko="이미 재시작이 진행 중입니다"/>
@@ -449,6 +452,7 @@
   <translation tag="Allow cold load/unload" ko="저온 로드/언로드 허용"/>
   <translation tag="Allow display to sleep during active prints" ko="출력 중 화면 절전 허용"/>
   <translation tag="Allwinner" ko="Allwinner"/>
+  <translation tag="Already accurate" ko="이미 정확합니다"/>
   <translation tag="Already connecting — wait a moment and try again" ko="이미 연결 중입니다 — 잠시 후 다시 시도하세요"/>
   <translation tag="Already mounted" ko="이미 마운트됨"/>
   <translation tag="Also keep this mesh for {}. Its prints that do not mesh load it at the start." ko="{}용으로도 이 메시를 유지합니다. 메시 측정을 하지 않는 해당 재질 출력 시작 시 이 메시를 불러옵니다."/>
@@ -493,6 +497,7 @@
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." ko="다른 필라멘트가 이미 툴헤드에 있어 Box가 {}을(를) 공급하지 않습니다."/>
   <translation tag="Another filament operation is heating the nozzle." ko="다른 필라멘트 작업에서 노즐을 가열하고 있습니다."/>
   <translation tag="Another print is in progress." ko="다른 출력이 진행 중입니다."/>
+  <translation tag="Another tool was selected." ko="다른 툴이 선택되었습니다."/>
   <translation tag="Another toolhead is active" ko="다른 툴헤드가 활성화되어 있습니다"/>
   <translation tag="Another update is already running" ko="다른 업데이트가 이미 실행 중입니다"/>
   <translation tag="Any notes..." ko="메모 입력..."/>
@@ -528,6 +533,7 @@
   <translation tag="Ask before turning off the stepper motors" ko="스테퍼 모터를 끄기 전에 확인"/>
   <translation tag="Ask every time" ko="매번 확인"/>
   <translation tag="Ask for parameters" ko="파라미터 입력 요청"/>
+  <translation tag="Asked for" ko="요청량"/>
   <translation tag="Assign" ko="할당"/>
   <translation tag="Assign Klipper macros to control LEDs via on/off, toggle, or presets" ko="켜기/끄기, 토글 또는 프리셋으로 LED를 제어할 Klipper 매크로를 할당하세요"/>
   <translation tag="Assign Spool" ko="스풀 할당"/>
@@ -992,6 +998,7 @@
   <translation tag="Change Printer Host" ko="프린터 호스트 변경"/>
   <translation tag="Change Tool" ko="툴 교체"/>
   <translation tag="Change Tool While Paused" ko="일시정지 중 툴 교체"/>
+  <translation tag="Change distance" ko="거리 변경"/>
   <translation tag="Change heater control?" ko="히터 제어 방식을 변경할까요?"/>
   <translation tag="Change it before starting the print." ko="출력을 시작하기 전에 변경하세요."/>
   <translation tag="Change nozzle size on {}?" ko="{}의 노즐 크기를 변경할까요?"/>
@@ -1031,6 +1038,7 @@
   <translation tag="Check that the camera&apos;s live view works, or turn off timelapse for this print, then resume." ko="카메라 실시간 화면이 정상 작동하는지 확인하거나 이 출력의 타임랩스를 끈 후 재개하세요."/>
   <translation tag="Check that the cutter cut fully and pull the filament back by hand if needed, then retry." ko="커터가 필라멘트를 완전히 절단했는지 확인하고 필요 시 손으로 필라멘트를 당겨 뺀 후 다시 시도하세요."/>
   <translation tag="Check that the cutter mechanism is properly installed" ko="커터 장치가 올바르게 장착되어 있는지 확인하세요"/>
+  <translation tag="Check that the extruder grips it, the nozzle is not clogged, and it turns the right way." ko="익스트루더가 필라멘트를 잡는지, 노즐이 막히지 않았는지, 올바른 방향으로 도는지 확인하세요."/>
   <translation tag="Check that the model fits the bed and that the slicer&apos;s bed size matches this printer, and check macros that park or purge." ko="모델이 베드 크기 안에 들어오는지, 슬라이서의 베드 크기가 이 프린터와 일치하는지, 그리고 파킹 또는 퍼지 매크로를 확인하세요."/>
   <translation tag="Check that the printer is powered on and connected to the network" ko="프린터 전원이 켜져 있고 네트워크에 연결되어 있는지 확인하세요"/>
   <translation tag="Check that the spool turns freely and lane {1}&apos;s tube is not kinked, and clear debris from the pinch roller." ko="스풀이 자유롭게 회전하는지, 레인 {1}의 튜브가 꺾이지 않았는지 확인하고 핀치 롤러의 이물질을 제거하세요."/>
@@ -1189,6 +1197,7 @@
   <translation tag="Clog in head T{1}" ko="헤드 T{1} 막힘"/>
   <translation tag="Clogged nozzle? Extruding is optional: tap Done to go on." ko="노즐이 막혔나요? 압출은 선택 사항입니다. 계속하려면 완료를 누르세요."/>
   <translation tag="Close" ko="닫기"/>
+  <translation tag="Close enough for a full test" ko="전체 테스트를 할 만큼 가깝습니다"/>
   <translation tag="Close feeder" ko="피더 닫기"/>
   <translation tag="Close feeder macro" ko="피더 닫기 매크로"/>
   <translation tag="Close the Box lid, check the Box power and start drying again. If it keeps failing, the heater or its sensor needs checking." ko="박스 뚜껑을 닫고 박스 전원을 확인한 후 건조를 다시 시작하세요. 계속 실패하면 히터나 센서를 점검해야 합니다."/>
@@ -1425,6 +1434,7 @@
   <translation tag="Could not restore the previous IPv4 settings yet. Retrying for up to two minutes." ko="이전 IPv4 설정을 아직 복원할 수 없습니다. 최대 2분 동안 다시 시도합니다."/>
   <translation tag="Could not restore the stock screen" ko="기본 화면을 복원할 수 없습니다"/>
   <translation tag="Could not restore: {}" ko="복원할 수 없음: {}"/>
+  <translation tag="Could not save" ko="저장하지 못했습니다"/>
   <translation tag="Could not save filament" ko="필라멘트를 저장할 수 없습니다"/>
   <translation tag="Could not save the drying state" ko="건조 상태를 저장할 수 없습니다"/>
   <translation tag="Could not save the drying state: nothing was heated" ko="건조 상태를 저장할 수 없음: 가열된 항목이 없습니다"/>
@@ -1618,10 +1628,13 @@
   <translation tag="Distance from hub to toolhead" ko="허브에서 툴헤드까지의 거리"/>
   <translation tag="Distance from lane extruder to hub" ko="레인 익스트루더에서 허브까지의 거리"/>
   <translation tag="Distance from toolhead sensor to nozzle tip" ko="툴헤드 센서에서 노즐 끝까지의 거리"/>
+  <translation tag="Distance left" ko="남은 거리"/>
   <translation tag="Distance moved per jog button tap" ko="조그 버튼을 한 번 누를 때 이동하는 거리"/>
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." ko="조그 버튼을 한 번 누를 때 이동하는 거리입니다. 화살표 레이아웃에서는 모든 거리를 단계별로 선택할 수 있습니다."/>
+  <translation tag="Distance to the mark" ko="표시까지의 거리"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." ko="코팅된 노즐에는 콜드 풀을 실행하지 마세요. 콜드 풀은 현재 활성화된 툴에서 실행됩니다."/>
   <translation tag="Do not power off your printer." ko="프린터 전원을 끄지 마세요."/>
+  <translation tag="Do not touch the filament until this is done." ko="끝날 때까지 필라멘트를 만지지 마세요."/>
   <translation tag="Do not touch the filament yet." ko="아직 필라멘트를 만지지 마세요."/>
   <translation tag="Do not touch the nozzle or bed" ko="노즐이나 베드를 만지지 마세요"/>
   <translation tag="Do not touch the nozzle or the bed." ko="노즐이나 베드를 만지지 마세요."/>
@@ -1806,6 +1819,8 @@
   <translation tag="Enter a subnet mask." ko="서브넷 마스크를 입력하세요."/>
   <translation tag="Enter a value from 0 to {}" ko="0에서 {} 사이의 값을 입력하세요"/>
   <translation tag="Enter an IP address." ko="IP 주소를 입력하세요."/>
+  <translation tag="Enter distance" ko="거리 입력"/>
+  <translation tag="Enter it again" ko="다시 입력"/>
   <translation tag="Enter network name" ko="네트워크 이름 입력"/>
   <translation tag="Enter password" ko="비밀번호 입력"/>
   <translation tag="Enter printer IP address first" ko="먼저 프린터 IP 주소를 입력하세요"/>
@@ -1891,6 +1906,7 @@
   <translation tag="Extra distance to move once sensors clear" ko="센서가 해제된 후 추가로 이동할 거리"/>
   <translation tag="Extra prime to compensate ooze" ko="흘러내림을 보상하기 위한 추가 프라임"/>
   <translation tag="Extrude" ko="압출"/>
+  <translation tag="Extrude 10 mm" ko="10 mm 압출"/>
   <translation tag="Extrude Length" ko="압출 길이"/>
   <translation tag="Extrude Speed" ko="압출 속도"/>
   <translation tag="Extrude failed: {}" ko="압출 실패: {}"/>
@@ -1912,6 +1928,7 @@
   <translation tag="Extruder motor calibration failed" ko="익스트루더 모터 보정 실패"/>
   <translation tag="Extruder to Nozzle" ko="익스트루더에서 노즐까지"/>
   <translation tag="Extruder too cold" ko="익스트루더 온도가 너무 낮습니다"/>
+  <translation tag="Extruding" ko="압출 중"/>
   <translation tag="Extruding prime line..." ko="프라임 라인 압출 중..."/>
   <translation tag="Extruding..." ko="압출 중..."/>
   <translation tag="Extrusion too large for {}" ko="{}의 압출량이 너무 큽니다"/>
@@ -2056,6 +2073,8 @@
   <translation tag="FanSelect" ko="FanSelect"/>
   <translation tag="Fans" ko="팬"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." ko="파트 쿨링 팬 외의 추가 팬입니다. 팬 화면에서 제어할 수 있습니다."/>
+  <translation tag="Far off: check the gears" ko="차이가 큼: 기어 확인"/>
+  <translation tag="Far too much came out" ko="너무 많이 나왔습니다"/>
   <translation tag="Farther" ko="더 멀게"/>
   <translation tag="Fast sections print at {}, {} of the {} limit of {}." ko="고속 구간은 {3}의 한계치인 {2}의 {1} 수준인 {0} 속도로 출력됩니다."/>
   <translation tag="Fast: {}, {}." ko="빠름: {}, {}."/>
@@ -2165,6 +2184,7 @@
   <translation tag="Filament saved" ko="필라멘트 저장됨"/>
   <translation tag="Filament sensor available for runout detection" ko="소진 감지에 사용 가능한 필라멘트 센서"/>
   <translation tag="Filament sensor available. Add to config for runout detection?" ko="사용 가능한 필라멘트 센서가 있습니다. 소진 감지를 위해 구성에 추가할까요?"/>
+  <translation tag="Filament should come out of the nozzle." ko="노즐에서 필라멘트가 나와야 합니다."/>
   <translation tag="Filament slot menu" ko="필라멘트 슬롯 메뉴"/>
   <translation tag="Filament snapped inside CFS" ko="CFS 내부에서 필라멘트가 끊어졌습니다"/>
   <translation tag="Filament stalled between CFS hub and extruder sensor" ko="CFS 허브와 익스트루더 센서 사이에서 필라멘트 이송이 멈췄습니다"/>
@@ -2227,6 +2247,7 @@
   <translation tag="Fit the induction heater&apos;s safety model" ko="유도 가열 히터의 안전 모델 보정"/>
   <translation tag="Fix or remove that include line, then restart Klipper." ko="해당 include 줄을 수정하거나 제거한 후 Klipper를 재시작하세요."/>
   <translation tag="Fix the cause, then run the command again. A Klipper restart also clears the error." ko="원인을 해결한 뒤 명령을 다시 실행하세요. Klipper를 재시작해도 오류가 지워집니다."/>
+  <translation tag="Fix the gears" ko="기어 수정"/>
   <translation tag="Fix the macro on that line, then restart Klipper." ko="해당 줄의 매크로를 수정한 후 Klipper를 재시작하세요."/>
   <translation tag="Fix the reason shown for the shutdown, then restart the firmware." ko="표시된 셧다운 원인을 해결한 후 펌웨어를 재시작하세요."/>
   <translation tag="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper." ko="프린터 구성에서 철자를 수정하거나 해당 줄을 제거한 후 Klipper를 재시작하세요."/>
@@ -2249,6 +2270,7 @@
   <translation tag="Flow calibration is not allowed for this filament with a 0.2 mm nozzle." ko="0.2 mm 노즐에서는 이 필라멘트의 유량 보정이 허용되지 않습니다."/>
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." ko="유량 보정이 허용되지 않는 필라멘트 및 노즐 조합에 대해 유량 보정이 켜져 있습니다."/>
   <translation tag="Flow calibration not allowed for {}" ko="{}에는 유량 보정이 허용되지 않습니다"/>
+  <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." ko="슬라이서에서 조정한 유량 비율은 이전 값 기준입니다. 다시 확인하세요."/>
   <translation tag="Flow type" ko="유량 유형"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." ko="유량: 기어가 공급하는 양 중 익스트루더가 가져가는 비율."/>
   <translation tag="FlowGuard" ko="FlowGuard"/>
@@ -2330,6 +2352,7 @@
   <translation tag="Gear Spool Speed" ko="기어 스풀 속도"/>
   <translation tag="Gear Unload Speed" ko="기어 언로드 속도"/>
   <translation tag="Gear motor synced" ko="기어 모터 동기화됨"/>
+  <translation tag="Gear ratio {}" ko="기어비 {}"/>
   <translation tag="Gear sync" ko="기어 동기화"/>
   <translation tag="Generic" ko="일반"/>
   <translation tag="Get help and share feedback" ko="도움말 확인 및 피드백 보내기"/>
@@ -2768,6 +2791,7 @@
   <translation tag="It runs on its own" ko="자동으로 실행됩니다"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." ko="완료되면 결과를 저장하고 Klipper를 재시작합니다."/>
   <translation tag="It starts with your {} macro." ko="{} 매크로로 시작합니다."/>
+  <translation tag="It waited too long, so the nozzle was turned off." ko="너무 오래 기다려 노즐을 껐습니다."/>
   <translation tag="It will be hidden from this list." ko="이 목록에서 숨겨집니다."/>
   <translation tag="It&apos;s a new spool" ko="새 스풀입니다"/>
   <translation tag="It&apos;s a tool" ko="툴입니다"/>
@@ -2805,6 +2829,7 @@
   <translation tag="Keep Printing" ko="출력 계속하기"/>
   <translation tag="Keep Spool Info on Eject" ko="배출 시 스풀 정보 유지"/>
   <translation tag="Keep Tuning" ko="튜닝 계속하기"/>
+  <translation tag="Keep a loose piece of filament, a marker and a caliper at hand." ko="필라멘트 조각, 마커, 캘리퍼스를 준비하세요."/>
   <translation tag="Keep clear of the printer while the toolhead is moving" ko="툴헤드가 움직이는 동안 프린터에서 떨어져 있으세요"/>
   <translation tag="Keep current" ko="현재 값 유지"/>
   <translation tag="Keep current ({})" ko="현재 값 유지 ({})"/>
@@ -2950,6 +2975,7 @@
   <translation tag="Leave empty for no unit" ko="단위가 없으면 비워 두세요"/>
   <translation tag="Leave it" ko="그대로 두기"/>
   <translation tag="Leave it off" ko="꺼진 상태로 유지"/>
+  <translation tag="Leave the filament free to move. This is slow on purpose." ko="필라멘트가 자유롭게 움직이게 두세요. 일부러 느리게 진행합니다."/>
   <translation tag="Leave this off for a clogged nozzle." ko="노즐이 막힌 경우 이 옵션을 꺼 두세요."/>
   <translation tag="LedSelect" ko="LedSelect"/>
   <translation tag="Left" ko="왼쪽"/>
@@ -3027,12 +3053,14 @@
   <translation tag="Load Profile" ko="프로필 로드"/>
   <translation tag="Load T{}" ko="T{} 로드"/>
   <translation tag="Load a filament first before trying to unload" ko="언로드하기 전에 먼저 필라멘트를 로드하세요"/>
+  <translation tag="Load a loose piece of filament by hand" ko="필라멘트 조각을 손으로 넣으세요"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." ko="일치하는 스풀을 로드하거나 아무 슬롯이나 수동으로 로드한 후 재개하세요."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" ko="이 슬롯에 새 스풀을 로드하거나 일치하는 스풀로 전환되도록 자동 리필(Auto-Refill)을 켜세요"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." ko="{}에 새 스풀을 로드하거나 일치하는 스풀로 자동 리필을 켠 후 재개하세요."/>
   <translation tag="Load a spool into the lane first" ko="먼저 레인에 스풀을 넣으세요"/>
   <translation tag="Load all stopped" ko="전체 로드 중지됨"/>
   <translation tag="Load and Measure" ko="로드 후 측정"/>
+  <translation tag="Load and mark the filament" ko="필라멘트를 넣고 표시하세요"/>
   <translation tag="Load and purge" ko="로드 및 퍼지"/>
   <translation tag="Load and unload" ko="로드 및 언로드"/>
   <translation tag="Load and unload filament at the tool by hand" ko="툴에서 손으로 직접 필라멘트 로드 및 언로드"/>
@@ -3193,6 +3221,7 @@
   <translation tag="Maintenance Task" ko="유지보수 작업"/>
   <translation tag="Make a smaller adjustment." ko="조정 폭을 더 줄이세요."/>
   <translation tag="Make color, material and spool changes in Spoolman." ko="색상, 재질 및 스풀 변경은 Spoolman에서 진행하세요."/>
+  <translation tag="Make it at least {} mm from the point you measure to." ko="측정 지점에서 {} mm 이상 떨어진 곳에 표시하세요."/>
   <translation tag="Make sure every nozzle is clean." ko="모든 노즐이 깨끗한지 확인하세요."/>
   <translation tag="Make sure every nozzle is clean. Clear the bed first." ko="모든 노즐이 깨끗한지 확인하고 먼저 베드를 비우세요."/>
   <translation tag="Make sure motor power is on, reseat the driver and check its pin in the printer&apos;s configuration, then restart the firmware." ko="모터 전원이 켜져 있는지 확인하고 드라이버를 다시 장착한 뒤 프린터 구성의 핀 설정을 점검하고 펌웨어를 재시작하세요."/>
@@ -3222,6 +3251,8 @@
   <translation tag="Mark a printer you enclosed yourself" ko="직접 인클로저를 장착한 프린터로 표시"/>
   <translation tag="Mark available failed" ko="사용 가능 표시 실패"/>
   <translation tag="Mark done" ko="완료로 표시"/>
+  <translation tag="Mark it about 120 mm from a fixed point, such as the inlet" ko="입구 같은 고정된 지점에서 약 120 mm 떨어진 곳에 표시하세요"/>
+  <translation tag="Mark it and measure to the mark with a caliper" ko="표시한 뒤 캘리퍼스로 표시까지 측정하세요"/>
   <translation tag="Mark {} done?" ko="{} 항목을 완료로 표시할까요?"/>
   <translation tag="Master volume level" ko="마스터 볼륨 수준"/>
   <translation tag="Match Mode" ko="일치 모드"/>
@@ -3257,6 +3288,8 @@
   <translation tag="Measure again" ko="다시 측정"/>
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" ko="각 툴헤드의 X, Y, Z 오프셋 측정 (약 20분 소요)"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" ko="모든 툴의 XYZ 오프셋 자동 측정"/>
+  <translation tag="Measure from that point to the mark" ko="그 지점에서 표시까지 측정하세요"/>
+  <translation tag="Measure from the same point to the mark." ko="같은 지점에서 표시까지 측정하세요."/>
   <translation tag="Measure pressure advance" ko="압력 선행(Pressure Advance) 측정"/>
   <translation tag="Measure pressure advance automatically" ko="압력 선행(Pressure Advance) 자동 측정"/>
   <translation tag="Measure resonances" ko="공진 측정"/>
@@ -3362,6 +3395,7 @@
   <translation tag="Move the toolhead end to end by hand to spread it." ko="손으로 툴헤드를 끝에서 끝까지 왕복 이동시켜 도포하세요."/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." ko="툴헤드 이동, 축 원점 복귀, 베드 수평 보정 및 온도, 팬, 기타 모션 설정을 미세 조정합니다."/>
   <translation tag="Move would go past the printer&apos;s limits" ko="이동 위치가 프린터의 작동 한계를 벗어납니다"/>
+  <translation tag="Moved" ko="이동량"/>
   <translation tag="Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal." ko="각 축의 진동 주파수를 측정하기 위해 프린트헤드를 이동합니다. 약 2~3분 정도 소요되며 소음이 발생하지만 정상적인 현상입니다."/>
   <translation tag="Moves to {} {:g} mm, below this printer&apos;s {:g} mm." ko="Moves to {} {:g} mm, below this printer&apos;s {:g} mm."/>
   <translation tag="Moves to {} {:g} mm, past this printer&apos;s {:g} mm." ko="Moves to {} {:g} mm, past this printer&apos;s {:g} mm."/>
@@ -3440,6 +3474,7 @@
   <translation tag="New plugin available: {}. Enable it in Settings &gt; Plugins." ko="새 플러그인을 사용할 수 있습니다: {}. 설정 &gt; 플러그인에서 활성화하세요."/>
   <translation tag="New printer successfully added" ko="새 프린터가 추가되었습니다"/>
   <translation tag="New profile name" ko="새 프로필 이름"/>
+  <translation tag="New rotation distance" ko="새 회전 거리"/>
   <translation tag="Next" ko="다음"/>
   <translation tag="Next Layer" ko="다음 레이어"/>
   <translation tag="Next Zone" ko="다음 영역"/>
@@ -3518,6 +3553,7 @@
   <translation tag="No file loaded" ko="로드된 파일 없음"/>
   <translation tag="No file to reprint" ko="다시 출력할 파일이 없습니다"/>
   <translation tag="No files available for printing" ko="출력 가능한 파일이 없습니다"/>
+  <translation tag="No gear ratio set" ko="기어비 설정 없음"/>
   <translation tag="No hotend" ko="핫엔드 없음"/>
   <translation tag="No hub configured" ko="구성된 허브 없음"/>
   <translation tag="No humidity sensor detected" ko="감지된 습도 센서가 없습니다"/>
@@ -3605,6 +3641,7 @@
   <translation tag="No width sensor detected" ko="감지된 직경(폭) 센서가 없습니다"/>
   <translation tag="None" ko="없음"/>
   <translation tag="None (disable)" ko="없음 (비활성화)"/>
+  <translation tag="None of these" ko="해당 없음"/>
   <translation tag="Nonlinear" ko="비선형"/>
   <translation tag="Nonlinear Pressure Advance" ko="비선형 압력 선행 (Nonlinear Pressure Advance)"/>
   <translation tag="Nonlinear offset" ko="비선형 오프셋"/>
@@ -3681,6 +3718,7 @@
   <translation tag="Nothing to tune here" ko="여기서 튜닝할 항목 없음"/>
   <translation tag="Nothing to unload: no filament at the nozzle" ko="언로드할 항목 없음: 노즐에 필라멘트가 없습니다"/>
   <translation tag="Nothing waits to be saved." ko="저장 대기 중인 항목이 없습니다."/>
+  <translation tag="Nothing was changed." ko="변경된 것이 없습니다."/>
   <translation tag="Nothing was changed. Temperature and material are kept, so a retry is one tap." ko="변경된 내용이 없습니다. 온도와 재질이 유지되므로 한 번만 눌러 다시 시도할 수 있습니다."/>
   <translation tag="Nothing was saved" ko="저장된 항목 없음"/>
   <translation tag="Nothing was saved and the heaters are off." ko="저장된 항목이 없으며 히터가 꺼졌습니다."/>
@@ -4307,6 +4345,7 @@
   <translation tag="Purging old filament" ko="기존 필라멘트 퍼지 중"/>
   <translation tag="Purging..." ko="퍼지 중..."/>
   <translation tag="Push filament into the toolhead by hand, then tap Resume." ko="손으로 필라멘트를 툴헤드 안으로 밀어 넣은 후 재개를 누르세요."/>
+  <translation tag="Push it in by hand and extrude until it comes out" ko="손으로 밀어 넣고 나올 때까지 압출하세요"/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." ko="클리닝 필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣은 후 압출을 누르세요."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." ko="필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣으세요. 자동으로 물리거나 압출을 눌러 공급할 수 있습니다."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ko="익스트루더가 필라멘트를 물릴 때까지 헤드 안으로 밀어 넣은 후 다시 시도하세요."/>
@@ -4386,6 +4425,7 @@
   <translation tag="Ready" ko="준비됨"/>
   <translation tag="Ready for filament operations" ko="필라멘트 작업 준비됨"/>
   <translation tag="Ready to calibrate" ko="보정 준비됨"/>
+  <translation tag="Ready to extrude" ko="압출 준비 완료"/>
   <translation tag="Rear" ko="후면"/>
   <translation tag="Rear Left" ko="좌측 후면"/>
   <translation tag="Rear Right" ko="우측 후면"/>
@@ -4654,6 +4694,7 @@
   <translation tag="Rotate" ko="회전"/>
   <translation tag="Rotating tips for using your printer" ko="프린터 사용 팁 순환 표시"/>
   <translation tag="Rotation" ko="회전"/>
+  <translation tag="Rotation distance" ko="회전 거리"/>
   <translation tag="Rotation: %d° - %ds remaining (or wait to retry)" ko="회전: %d° - %d초 남음 (또는 대기 후 재시도)"/>
   <translation tag="Round lines with gaps; peels off" ko="둥근 압출 라인 사이에 틈이 있으며 쉽게 떨어짐"/>
   <translation tag="Round {}" ko="{}라운드"/>
@@ -4751,7 +4792,9 @@
   <translation tag="Save a support bundle" ko="지원 번들 저장"/>
   <translation tag="Save all" ko="모두 저장"/>
   <translation tag="Save and Restart" ko="저장 후 재시작"/>
+  <translation tag="Save and restart" ko="저장 후 재시작"/>
   <translation tag="Save and restart Klipper" ko="저장 후 Klipper 재시작"/>
+  <translation tag="Save anyway" ko="그래도 저장"/>
   <translation tag="Save as {} mesh?" ko="{} 메시로 저장할까요?"/>
   <translation tag="Save calibration" ko="보정 저장"/>
   <translation tag="Save changes to persist them across restarts?" ko="재시작 후에도 유지되도록 변경 사항을 저장할까요?"/>
@@ -4761,6 +4804,7 @@
   <translation tag="Save offsets?" ko="오프셋을 저장할까요?"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." ko="출력 후 Z 오프셋 저장: 저장 시 Klipper가 재시작됩니다."/>
   <translation tag="Save the changes to this spool?" ko="이 스풀의 변경 사항을 저장할까요?"/>
+  <translation tag="Save the corrected value" ko="보정된 값을 저장하세요"/>
   <translation tag="Save the new heater values to printer.cfg?" ko="새 히터 값을 printer.cfg에 저장할까요?"/>
   <translation tag="Save the new heater values to printer.cfg? Klipper restarts." ko="새 히터 값을 printer.cfg에 저장할까요? Klipper가 재시작됩니다."/>
   <translation tag="Save tip forming" ko="끝부분 성형 설정 저장"/>
@@ -4809,6 +4853,7 @@
   <translation tag="Saves when the load on {} finishes." ko="{}의 로드가 완료되면 저장됩니다."/>
   <translation tag="Saves when the unload finishes." ko="언로드가 완료되면 저장됩니다."/>
   <translation tag="Saves when the unload on {} finishes." ko="{}의 언로드가 완료되면 저장됩니다."/>
+  <translation tag="Saving" ko="저장 중"/>
   <translation tag="Saving 1 result" ko="결과 1개 저장 중"/>
   <translation tag="Saving Configuration..." ko="구성 저장 중..."/>
   <translation tag="Saving Z-offset..." ko="Z 오프셋 저장 중..."/>
@@ -5125,6 +5170,7 @@
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." ko="일부 필라멘트가 슬라이서 설정과 일치하지 않습니다."/>
   <translation tag="Some mapped slots are short on filament:" ko="매핑된 일부 슬롯의 필라멘트 잔량이 부족합니다:"/>
   <translation tag="Some settings will take effect after restart." ko="일부 설정은 재시작 후에 적용됩니다."/>
+  <translation tag="Something else changed the nozzle temperature." ko="다른 작업이 노즐 온도를 변경했습니다."/>
   <translation tag="Something is on the build plate" ko="빌드 플레이트 위에 물체가 감지됨"/>
   <translation tag="Something on the bed?" ko="베드 위에 물체가 있나요?"/>
   <translation tag="Something rests on the bed, the nozzle is touching it, or the load cell has a fault." ko="베드 위에 물체가 놓여 있거나, 노즐이 베드에 닿아 있거나, 로드셀에 오류가 있습니다."/>
@@ -5496,6 +5542,7 @@
   <translation tag="That turn didn&apos;t register yet. Loosen {0} one more full turn." ko="조절량이 아직 감지되지 않았습니다. {0}을(를) 한 바퀴 더 푸세요."/>
   <translation tag="That turn didn&apos;t register yet. Tighten {0} a little more." ko="조절량이 아직 감지되지 않았습니다. {0}을(를) 조금 더 조이세요."/>
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." ko="조절량이 아직 감지되지 않았습니다. {0}을(를) 한 바퀴 더 조이세요."/>
+  <translation tag="That was a big change. Measure again to check it." ko="변화가 큽니다. 다시 측정하여 확인하세요."/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" ko="ACE가 익스트루더와 함께 로드된 필라멘트를 밀어줍니다. 로드 완료 후 드라이버가 공급 보조(Feed Assist)를 켭니다"/>
   <translation tag="The ACE state can&apos;t be read." ko="ACE 상태를 읽을 수 없습니다."/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." ko="BLTouch 핀이 펌웨어에서 예상한 상태를 보고하지 않았습니다. 핀 휨 또는 고착, 자가 진단 오류(빨간색 점멸), 배선 풀림 또는 호환(클론) 제품의 터치 모드 옵션 설정이 필요한지 확인하세요."/>
@@ -5582,9 +5629,11 @@
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" ko="첫 레이어 코치는 각 스트립이 시작될 때 프린터가 보내는 메시지를 수신해야 하지만, 현재 프린터 구성에 해당 모듈이 로드되어 있지 않습니다. printer.cfg에 다음 줄을 추가하고 Klipper를 재시작한 후 다시 시도하세요: [respond]"/>
   <translation tag="The colors this head was printed in" ko="이 헤드 부품이 출력된 색상"/>
   <translation tag="The colors this unit was printed in" ko="이 유닛 부품이 출력된 색상"/>
+  <translation tag="The config has no rotation distance for this extruder." ko="설정에 이 익스트루더의 회전 거리가 없습니다."/>
   <translation tag="The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper&apos;s message names the file." ko="존재하지 않는 파일을 구성에서 참조하거나 열고 있습니다. 주로 제거된 플러그인이 남긴 include 줄이 원인이며, Klipper 메시지에 해당 파일 이름이 표시됩니다."/>
   <translation tag="The configuration names pin &apos;{1}&apos;, which board &apos;{2}&apos; does not have." ko="구성에 지정된 &apos;{1}&apos; 핀이 &apos;{2}&apos; 보드에 존재하지 않습니다."/>
   <translation tag="The configuration needs a missing module" ko="구성에 필요한 모듈이 누락되었습니다"/>
+  <translation tag="The connection dropped while filament was moving. Mark the filament again." ko="필라멘트가 움직이는 동안 연결이 끊겼습니다. 필라멘트에 다시 표시하세요."/>
   <translation tag="The connection to Klipper was lost" ko="Klipper와의 연결이 끊어졌습니다"/>
   <translation tag="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled." ko="컨트롤러 보드가 요청된 스텝 속도를 처리하지 못했습니다. 주로 높은 마이크로스텝과 고속 이동이 겹치거나 호스트가 일시 정지된 것이 원인입니다."/>
   <translation tag="The controller boards Klipper runs on. See their load in the system settings." ko="Klipper가 실행되는 컨트롤러 보드입니다. 시스템 설정에서 부하 상태를 확인할 수 있습니다."/>
@@ -5596,6 +5645,7 @@
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" ko="커터 날이 원래 위치로 복귀하지 않았습니다 — 절단 장치 주변에 필라멘트가 감겨 있는지 확인하세요"/>
   <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." ko="커터가 보정되지 않았습니다. 필라멘트를 툴헤드에서 손으로 빼낸 다음 보정 &gt; 커터 위치를 실행하세요. 방금 보정했나요? 위치를 불러오려면 Klipper를 재시작하세요."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" ko="커터 정렬이 어긋났습니다 — CALIBRATE_CUT_POS 명령으로 다시 보정하세요"/>
+  <translation tag="The difference is smaller than a caliper can tell. Nothing to change." ko="캘리퍼스로 구분할 수 없을 만큼 작은 차이입니다. 바꿀 것이 없습니다."/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" ko="이 유닛에 표시할 그래픽입니다. 자동을 선택하면 시스템에서 보고된 장치를 사용합니다"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." ko="{1}의 드라이버가 과열되었습니다. 주로 구동 전류(run current)가 너무 높게 설정되었거나 드라이버 냉각이 부족한 것이 원인입니다."/>
   <translation tag="The driver for {1} reported an error, and the firmware stopped the printer." ko="{1}의 드라이버에서 오류가 보고되어 펌웨어가 프린터를 정지시켰습니다."/>
@@ -5620,6 +5670,7 @@
   <translation tag="The filament did not leave the toolhead" ko="필라멘트가 툴헤드에서 빠져나오지 않았습니다"/>
   <translation tag="The filament did not reach the head in time." ko="제한 시간 내에 필라멘트가 헤드에 도달하지 못했습니다."/>
   <translation tag="The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again." ko="필라멘트가 노즐에 도달하지 못했습니다. CFS에서 오류는 보고되지 않았으나 툴헤드 센서에서 필라멘트가 감지되지 않습니다. 스풀이 제대로 장착되었는지와 이동 경로가 막히지 않았는지 확인한 후 다시 시도하세요."/>
+  <translation tag="The filament hardly moved" ko="필라멘트가 거의 움직이지 않았습니다"/>
   <translation tag="The filament left the slot" ko="필라멘트가 슬롯을 빠져나갔습니다"/>
   <translation tag="The filament may have snapped or the feed tube come loose. Clear any broken piece and seat the tube at both ends, then load the head again." ko="필라멘트가 끊어졌거나 공급 튜브가 빠졌을 수 있습니다. 끊어진 조각을 제거하고 양쪽 끝의 튜브를 단단히 끼운 후 헤드를 다시 로드하세요."/>
   <translation tag="The filament may not have fully retracted — try again or manually pull" ko="필라멘트가 완전히 리트랙트되지 않았을 수 있습니다 — 다시 시도하거나 손으로 당겨 빼내세요"/>
@@ -5663,6 +5714,8 @@
   <translation tag="The gateway does not answer ping, but the internet works" ko="게이트웨이가 ping에 응답하지 않지만 인터넷 연결은 정상입니다"/>
   <translation tag="The gateway is not a valid address." ko="게이트웨이 주소가 올바르지 않습니다."/>
   <translation tag="The gateway is not on the same subnet as the IP address." ko="게이트웨이 주소가 IP 주소와 동일한 서브넷에 있지 않습니다."/>
+  <translation tag="The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight." ko="설정의 기어비가 잘못된 것 같습니다. 다음에는 표시가 보이도록 20 mm만 압출합니다."/>
+  <translation tag="The gear ratio in the config probably belongs to another extruder." ko="설정의 기어비가 다른 익스트루더의 값인 것 같습니다."/>
   <translation tag="The head did not go back into its dock." ko="헤드가 도크로 복귀하지 않았습니다."/>
   <translation tag="The head is already set that way" ko="헤드가 이미 해당 설정으로 지정되어 있습니다"/>
   <translation tag="The head on the carriage does not read as properly picked up, so it was not parked." ko="캐리지의 헤드가 정상적으로 픽업된 상태로 인식되지 않아 파킹되지 않았습니다."/>
@@ -5709,6 +5762,8 @@
   <translation tag="The lowest strip you can pick: the one before you backed off." ko="선택할 수 있는 가장 낮은 스트립: 중단하기 직전의 스트립입니다."/>
   <translation tag="The macro failed while running. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." ko="매크로 실행 중 오류가 발생했습니다. 주로 슬라이서가 전달하지 않은 매개변수나 프린터에 없는 객체를 참조할 때 발생합니다."/>
   <translation tag="The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." ko="매크로 실행 중 오류가 발생했습니다: {3}. 주로 슬라이서가 전달하지 않은 매개변수나 프린터에 없는 객체를 참조할 때 발생합니다."/>
+  <translation tag="The mark is too close" ko="표시가 너무 가깝습니다"/>
+  <translation tag="The mark went in" ko="표시가 들어갔음"/>
   <translation tag="The measured offset between toolheads is outside the allowed range." ko="측정된 툴헤드 간 오프셋이 허용 범위를 벗어났습니다."/>
   <translation tag="The message your printer&apos;s macros show (M117)" ko="프린터 매크로가 표시하는 상태 메시지 (M117)"/>
   <translation tag="The most this hotend melts, any material" ko="재질과 무관하게 이 핫엔드가 녹일 수 있는 최대 유량"/>
@@ -5802,6 +5857,7 @@
   <translation tag="The printer did not start the tower." ko="프린터가 테스트 타워 출력을 시작하지 못했습니다."/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." ko="프린터가 이 재질을 인식하지 못해 무한 스풀로 연결할 수 없습니다."/>
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." ko="프린터가 모서리에서 압출하며 측정값이 일치할 때까지 자동으로 반복합니다. 육안으로 판별할 필요가 없습니다."/>
+  <translation tag="The printer extrudes slowly, then you measure again" ko="프린터가 천천히 압출한 뒤 다시 측정합니다"/>
   <translation tag="The printer finishes this measurement on its own." ko="프린터가 이 측정을 자동으로 완료합니다."/>
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" ko="프린터가 이 출력을 중단했으며 재개할 수 없습니다. 처음부터 다시 시작할까요?"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." ko="프린터가 취소 요청에 아직 응답하지 않았습니다. 시작 시퀀스가 끝나면 중지됩니다."/>
@@ -5854,6 +5910,7 @@
   <translation tag="The printer records lane {} in the toolhead, not this one" ko="프린터에는 이 레인이 아닌 레인 {}이(가) 툴헤드에 로드된 것으로 기록되어 있습니다"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." ko="프린터가 해당 포트를 거부했습니다: 포트 번호를 확인하세요 (Moonraker 기본값은 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." ko="프린터가 속도 제한을 복원하는 명령을 거부했습니다. 출력 전에 Klipper를 재시작하세요."/>
+  <translation tag="The printer refused to extrude." ko="프린터가 압출을 거부했습니다."/>
   <translation tag="The printer rejected the filament configuration. The print was not started." ko="프린터가 필라멘트 구성을 거부하여 출력이 시작되지 않았습니다."/>
   <translation tag="The printer replied without CFS status. Check that Klipper is running." ko="프린터가 CFS 상태 없이 응답했습니다. Klipper가 실행 중인지 확인하세요."/>
   <translation tag="The printer reported an error." ko="프린터에서 오류가 보고되었습니다."/>
@@ -5994,6 +6051,7 @@
   <translation tag="These tools have incompatible materials loaded:" ko="다음 툴에 호환되지 않는 재질이 로드되어 있습니다:"/>
   <translation tag="These tools have no filament loaded:" ko="다음 툴에 로드된 필라멘트가 없습니다:"/>
   <translation tag="These tools have no matching filament loaded:" ko="다음 툴에 일치하는 필라멘트가 로드되어 있지 않습니다:"/>
+  <translation tag="These would explain the result. Saving restarts Klipper." ko="결과와 맞는 익스트루더입니다. 저장하면 Klipper가 재시작됩니다."/>
   <translation tag="This .3mf has no sliced plate to print." ko="이 .3mf 파일에는 출력할 슬라이싱된 플레이트가 없습니다."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." ko="이 .3mf 파일은 대기열에 추가하기 전에 G-code로 변환해야 합니다. 대신 여기에서 바로 출력하세요."/>
   <translation tag="This .3mf has to be converted to G-code on the printer before it can print." ko="이 .3mf 파일은 출력하기 전에 프린터에서 G-code로 변환해야 합니다."/>
@@ -6422,6 +6480,7 @@
   <translation tag="Unload the filament first. The printer is power cycled halfway through." ko="먼저 필라멘트를 언로드하세요. 진행 도중 프린터 전원이 껐다 켜집니다."/>
   <translation tag="Unload the filament from the toolhead by hand, then reconnect the Box or restart." ko="손으로 툴헤드에서 필라멘트를 언로드한 후 박스를 다시 연결하거나 재시작하세요."/>
   <translation tag="Unload the head, or pull the leftover filament out of its feed tube, then load the head again." ko="헤드를 언로드하거나 공급 튜브에서 남은 필라멘트를 빼낸 후 헤드를 다시 로드하세요."/>
+  <translation tag="Unload the lane first. This needs a loose piece of filament fed by hand." ko="먼저 레인을 언로드하세요. 손으로 넣는 필라멘트 조각이 필요합니다."/>
   <translation tag="Unload the toolhead by hand, then load again." ko="손으로 툴헤드를 언로드한 후 다시 로드하세요."/>
   <translation tag="Unload the toolhead first" ko="먼저 툴헤드를 언로드하세요"/>
   <translation tag="Unload the toolhead first, then eject the slot." ko="먼저 툴헤드를 언로드한 후 슬롯을 배출하세요."/>
@@ -6656,6 +6715,7 @@
   <translation tag="Which belt is each path?" ko="각 경로에 해당하는 벨트는 무엇인가요?"/>
   <translation tag="Which belt is which?" ko="어느 쪽이 어떤 벨트인가요?"/>
   <translation tag="Which computer the Advanced power rows act on" ko="고급 전원 옵션이 제어할 대상 컴퓨터"/>
+  <translation tag="Which extruder is it?" ko="어떤 익스트루더인가요?"/>
   <translation tag="Which lane is in the toolhead?" ko="툴헤드에 들어가 있는 레인은 무엇인가요?"/>
   <translation tag="Which macro switches the ACE path back on" ko="ACE 경로를 다시 켜는 매크로"/>
   <translation tag="Which macro switches the ACE path off for bypass" ko="바이패스를 위해 ACE 경로를 끄는 매크로"/>
@@ -6837,6 +6897,7 @@
   <translation tag="[{}] was found {} times in the config files printer.cfg loads, expected once" ko="printer.cfg가 불러오는 구성 파일에서 [{}] 섹션이 {}번 발견되었습니다 (1번만 정의되어야 함)"/>
   <translation tag="a newer version" ko="새 버전"/>
   <translation tag="a temporary mesh profile &apos;{}&apos;" ko="임시 메시 프로필 &apos;{}&apos;"/>
+  <translation tag="about 10 min" ko="약 10분"/>
   <translation tag="about 2 min" ko="약 2분"/>
   <translation tag="about 4 min" ko="약 4분"/>
   <translation tag="about 6 min with heat-up" ko="예열 포함 약 6분"/>
@@ -6956,10 +7017,12 @@
   <translation tag="mm before clog" ko="mm 이동 후 막힘 판정"/>
   <translation tag="mm:" ko="mm:"/>
   <translation tag="needs" ko="필요:"/>
+  <translation tag="needs a caliper and a marker" ko="캘리퍼스와 마커 필요"/>
   <translation tag="needs approval" ko="승인 필요"/>
   <translation tag="needs you" ko="사용자 확인 필요"/>
   <translation tag="never" ko="사용 안 함"/>
   <translation tag="never sleeps" ko="절전 안 함"/>
+  <translation tag="no gears" ko="기어 없음"/>
   <translation tag="no heat" ko="가열 없음"/>
   <translation tag="no restart" ko="재시작 없음"/>
   <translation tag="no tone" ko="신호음 없음"/>

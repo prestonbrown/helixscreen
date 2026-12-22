@@ -176,6 +176,7 @@ translations:
   2. Results show how much to turn each screw: 2. Os resultados mostram quanto girar cada parafuso
   2. Take the PEI sheet off the bed when asked: 2. Retire a folha PEI da mesa quando solicitado
   20 minutes: 20 minutos
+  20 mm is too short to be exact. Measure again over the full length.: '20 mm é curto demais para ser exato. Meça novamente no comprimento total.'
   24 Hour: 24 horas
   24-hour: 24 horas
   24H: '24 H'
@@ -240,6 +241,7 @@ translations:
   A few minutes, nearly all of it heating. You judge nothing by eye.: 'Alguns minutos, quase todo aquecendo. Você não julga nada a olho.'
   A first-layer offset and bed mesh for each material: "Um offset de primeira camada e uma malha da mesa para cada material"
   A folder name in moonraker.conf is unsafe.: "Um nome de pasta em moonraker.conf não é seguro."
+  A gear ratio in the config is probably wrong, but no extruder we know fits. Measure again to be sure.: 'Uma relação de engrenagem na configuração provavelmente está errada, mas nenhum extrusor conhecido corresponde. Meça novamente para ter certeza.'
   A grid marks a material with a stored bed mesh, loaded at print start for prints that do not mesh.: "Uma grade marca um material com uma malha salva, carregada no início das impressões que não fazem malha."
   ? A guided series of towers the firmware prints itself, each sweeping one value of the nonlinear model while you judge the slow and fast sides. Three towers for direct drive, four for Bowden.
   : "Uma série guiada de torres que o próprio firmware imprime. Cada uma varia um valor do modelo não linear enquanto você avalia o lado lento e o rápido. Três torres para direct drive, quatro para Bowden."
@@ -292,6 +294,7 @@ translations:
   A print started: 'Uma impressão foi iniciada'
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: "Uma impressão começou com carretéis marcados como na mesa. Se ainda estiverem lá, pare a impressora agora com a Parada de Emergência."
   A print started, so the calibration did not start.: "Uma impressão foi iniciada, por isso a calibração não foi iniciada."
+  A print started.: 'Uma impressão começou.'
   A print took the printer.: "Uma impressão assumiu a impressora."
   A required setting is missing: Uma configuração obrigatória está faltando
   A restart is already in progress: Já há uma reinicialização em andamento
@@ -479,6 +482,7 @@ translations:
   Allow cold load/unload: Permitir carga/descarga a frio
   Allow display to sleep during active prints: Permitir suspensão da tela durante impressões
   Allwinner: Allwinner
+  Already accurate: 'Já está preciso'
   Already connecting — wait a moment and try again: Já está conectando — aguarde um momento e tente novamente
   Already mounted: 'Já montada'
   Also keep this mesh for {}. Its prints that do not mesh load it at the start.: "Manter esta malha também para {}? As impressões dele sem malha a carregam no início."
@@ -525,6 +529,7 @@ translations:
   Another filament is already in the toolhead, so the Box will not feed {}.: Já há outro filamento no cabeçote, então a Caixa não vai alimentar {}.
   Another filament operation is heating the nozzle.: "Outra operação de filamento está aquecendo o bico."
   Another print is in progress.: 'Outra impressão está em andamento.'
+  Another tool was selected.: 'Outra ferramenta foi selecionada.'
   Another toolhead is active: 'Outro cabeçote está ativo'
   Another update is already running: 'Outra atualização já está em andamento'
   Any notes...: Alguma nota...
@@ -564,6 +569,7 @@ translations:
   Ask before turning off the stepper motors: 'Perguntar antes de desligar os motores de passo'
   Ask every time: 'Perguntar sempre'
   Ask for parameters: 'Perguntar parâmetros'
+  Asked for: 'Solicitado'
   Assign: Atribuir
   Assign Klipper macros to control LEDs via on/off, toggle, or presets: Atribuir macros Klipper para controlar LEDs via ligar/desligar, alternar ou predefinições
   Assign Spool: Atribuir Carretel
@@ -1029,6 +1035,7 @@ translations:
   Change Printer Host: Alterar Host da Impressora
   Change Tool: Trocar Ferramenta
   Change Tool While Paused: Trocar Ferramenta com Impressão Pausada
+  Change distance: 'Alterar distância'
   Change heater control?: Alterar o controle do aquecedor?
   Change it before starting the print.: 'Altere antes de iniciar a impressão.'
   Change nozzle size on {}?: "Alterar o tamanho do bico em {}?"
@@ -1070,6 +1077,7 @@ translations:
   Check that the camera's live view works, or turn off timelapse for this print, then resume.: 'Verifique se a visualização ao vivo da câmera funciona, ou desligue o timelapse nesta impressão, e retome.'
   Check that the cutter cut fully and pull the filament back by hand if needed, then retry.: Verifique se o cortador cortou por completo e puxe o filamento de volta à mão se necessário, e tente novamente.
   Check that the cutter mechanism is properly installed: Verifique se o mecanismo de corte está instalado corretamente
+  Check that the extruder grips it, the nozzle is not clogged, and it turns the right way.: 'Verifique se o extrusor prende o filamento, se o bico não está entupido e se ele gira no sentido certo.'
   ? Check that the model fits the bed and that the slicer's bed size matches this printer, and check macros that park or purge.
   : Verifique se o modelo cabe na mesa e se o tamanho da mesa no fatiador corresponde a esta impressora, e verifique as macros que estacionam ou purgam.
   Check that the printer is powered on and connected to the network: Verifique se a impressora está ligada e conectada à rede
@@ -1239,6 +1247,7 @@ translations:
   Clog in head T{1}: Entupimento no cabeçote T{1}
   'Clogged nozzle? Extruding is optional: tap Done to go on.': "Bico entupido? Extrudar é opcional: toque em Concluído para continuar."
   Close: Fechar
+  Close enough for a full test: 'Próximo o bastante para um teste completo'
   Close feeder: Fechar alimentador
   Close feeder macro: Macro de fechar alimentador
   ? Close the Box lid, check the Box power and start drying again. If it keeps failing, the heater or its sensor needs checking.
@@ -1455,6 +1464,7 @@ translations:
   Load a spool into the lane first: 'Coloque primeiro um carretel na lane'
   Load all stopped: Carregamento de todos interrompido
   Load and Measure: 'Carregar e medir'
+  Load and mark the filament: 'Carregue e marque o filamento'
   "Load and purge": "Carregar e purgar"
   "Load and unload": "Carregar e descarregar"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
@@ -1529,6 +1539,7 @@ translations:
   Could not restore the previous IPv4 settings yet. Retrying for up to two minutes.: 'Ainda não foi possível restaurar as configurações IPv4 anteriores. Tentando novamente por até dois minutos.'
   Could not restore the stock screen: 'Não foi possível restaurar a tela original'
   'Could not restore: {}': 'Não foi possível restaurar: {}'
+  Could not save: 'Não foi possível salvar'
   Could not save filament: Não foi possível salvar o filamento
   Could not save the drying state: Não foi possível salvar o estado da secagem
 
@@ -1721,10 +1732,13 @@ translations:
   Distance from hub to toolhead: 'Distância do hub ao cabeçote'
   Distance from lane extruder to hub: 'Distância do extrusor da lane ao hub'
   Distance from toolhead sensor to nozzle tip: 'Distância do sensor do cabeçote à ponta do bico'
+  Distance left: 'Distância restante'
   Distance moved per jog button tap: Distância movida por toque no botão de movimento
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: 'Distância movida por toque no botão de movimento. As disposições com setas oferecem cada distância como passo.'
+  Distance to the mark: 'Distância até a marca'
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "Não faça extração a frio em um bico revestido. A extração a frio é feita na ferramenta ativa."
   Do not power off your printer.: Não desligue sua impressora.
+  Do not touch the filament until this is done.: 'Não toque no filamento até terminar.'
   Do not touch the filament yet.: "Ainda não toque no filamento."
   Do not touch the nozzle or bed: 'Não toque no bico nem na mesa'
   Do not touch the nozzle or the bed.: 'Não toque no bico nem na mesa.'
@@ -1915,6 +1929,8 @@ translations:
   Enter a subnet mask.: 'Digite uma máscara de sub-rede.'
   Enter a value from 0 to {}: 'Digite um valor de 0 a {}'
   Enter an IP address.: 'Digite um endereço IP.'
+  Enter distance: 'Inserir distância'
+  Enter it again: 'Inserir novamente'
   Enter network name: Digite o nome da rede
   Enter password: Digite a senha
   Enter printer IP address first: Insira o endereço IP da impressora primeiro
@@ -2000,6 +2016,7 @@ translations:
   Extra distance to move once sensors clear: 'Distância adicional a mover quando os sensores liberam'
   Extra prime to compensate ooze: Prime extra para compensar vazamento
   Extrude: Extrudar
+  Extrude 10 mm: 'Extrudar 10 mm'
   Extrude Length: Comprimento de extrusão
   Extrude Speed: Velocidade de extrusão
   'Extrude failed: {}': 'Falha ao extrudar: {}'
@@ -2021,6 +2038,7 @@ translations:
   Extruder motor calibration failed: Falha na calibração do motor do extrusor
   Extruder to Nozzle: 'Extrusor ao bico'
   Extruder too cold: Extrusor frio demais
+  Extruding: 'Extrudando'
   Extruding prime line...: Extrudando linha de preparação...
   Extruding...: "Extrudando..."
   Extrusion too large for {}: 'Extrusão grande demais para {}'
@@ -2168,6 +2186,8 @@ translations:
   FanSelect: Seleção de ventoinha
   Fans: Ventoinhas
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Ventoinhas além da de resfriamento da peça. Controle-as na tela Ventoinhas.'
+  'Far off: check the gears': 'Muito fora: verifique as engrenagens'
+  Far too much came out: 'Saiu filamento demais'
   Farther: Mais Longe
   Fast sections print at {}, {} of the {} limit of {}.: "Trechos rápidos imprimem a {}, {} do limite de {} de {}."
   'Fast: {}, {}.': "Rápido: {}, {}."
@@ -2280,6 +2300,7 @@ translations:
   Filament saved: Filamento salvo
   Filament sensor available for runout detection: Sensor de filamento disponível para detecção de fim de filamento
   Filament sensor available. Add to config for runout detection?: 'Sensor de filamento disponível. Adicionar à configuração para detectar o fim do filamento?'
+  Filament should come out of the nozzle.: 'Deve sair filamento do bico.'
   Filament slot menu: 'Menu do slot de filamento'
   Filament snapped inside CFS: O filamento partiu dentro do CFS
   Filament stalled between CFS hub and extruder sensor: O filamento parou entre o hub do CFS e o sensor do extrusor
@@ -2341,6 +2362,7 @@ translations:
   Fit the induction heater's safety model: Ajustar o modelo de segurança do aquecedor por indução
   Fix or remove that include line, then restart Klipper.: Corrija ou remova essa linha de include e reinicie o Klipper.
   Fix the cause, then run the command again. A Klipper restart also clears the error.: "Corrija a causa e execute o comando novamente. Reiniciar o Klipper também limpa o erro."
+  Fix the gears: 'Corrigir engrenagens'
   Fix the macro on that line, then restart Klipper.: Corrija a macro nessa linha e reinicie o Klipper.
   Fix the reason shown for the shutdown, then restart the firmware.: 'Corrija o motivo exibido para o desligamento e reinicie o firmware.'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Corrija a grafia ou remova a linha da configuração da impressora e reinicie o Klipper.
@@ -2364,6 +2386,7 @@ translations:
   Flow calibration is not allowed for this filament with a 0.2 mm nozzle.: 'A calibração de fluxo não é permitida para este filamento com bico de 0.2 mm.'
   Flow calibration is on for a filament and nozzle pair that does not allow it.: 'A calibração de fluxo está ligada para um par de filamento e bico que não a permite.'
   Flow calibration not allowed for {}: 'Calibração de fluxo não permitida para {}'
+  Flow ratios tuned in your slicer were set on the old value. Check them again.: 'Os fluxos ajustados no fatiador usavam o valor antigo. Verifique-os novamente.'
   Flow type: "Tipo de fluxo"
   "Flow: how much of the gear's feed the extruder takes.": 'Fluxo: quanto da alimentação da engrenagem o extrusor consome.'
   FlowGuard: 'FlowGuard'
@@ -2446,6 +2469,7 @@ translations:
   Gear Spool Speed: 'Velocidade da engrenagem a partir do carretel'
   Gear Unload Speed: 'Velocidade de descarregamento da engrenagem'
   Gear motor synced: Motor da engrenagem sincronizado
+  Gear ratio {}: 'Relação de engrenagem {}'
   Gear sync: Sincronização de engrenagem
   Generic: Genérico
   Get help and share feedback: Obter ajuda e enviar feedback
@@ -2896,6 +2920,7 @@ translations:
   It runs on its own: 'Roda sozinho'
   It saves the result and restarts Klipper when it finishes.: 'Ao terminar, salva o resultado e reinicia o Klipper.'
   It starts with your {} macro.: Ela começa com a sua macro {}.
+  It waited too long, so the nozzle was turned off.: 'A espera foi longa demais, então o bico foi desligado.'
   It will be hidden from this list.: 'Ficará oculto nesta lista.'
   It's a new spool: É um carretel novo
   It's a tool: 'É uma ferramenta'
@@ -2934,6 +2959,7 @@ translations:
   Keep PID: Manter PID
   Keep Printing: Continuar Imprimindo
   Keep Spool Info on Eject: Manter Informações do Carretel ao Ejetar
+  Keep a loose piece of filament, a marker and a caliper at hand.: 'Tenha à mão um pedaço solto de filamento, um marcador e um paquímetro.'
   Keep clear of the printer while the toolhead is moving: Afaste-se da impressora enquanto o cabeçote se move
   Keep current: Manter atual
   Keep current ({}): Manter atual ({})
@@ -3097,6 +3123,7 @@ translations:
   Leave empty for no unit: 'Deixar vazio para não mostrar unidade'
   Leave it: 'Deixar'
   Leave it off: 'Deixar desligado'
+  Leave the filament free to move. This is slow on purpose.: 'Deixe o filamento livre para se mover. É lento de propósito.'
   Leave this off for a clogged nozzle.: "Deixe desativado se o bico estiver entupido."
   LedSelect: Seleção de LED
   Left: 'Esquerda'
@@ -3173,6 +3200,7 @@ translations:
   Load Filament: Carregar Filamento
   Load T{}: 'Carregar T{}'
   Load a filament first before trying to unload: Carregue primeiro filamento antes de tentar descarregar
+  Load a loose piece of filament by hand: 'Carregue à mão um pedaço solto de filamento'
   Load a matching spool, or load any slot by hand and resume.: Carregue um carretel correspondente, ou carregue qualquer slot à mão e retome.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Carregue um novo carretel neste slot, ou ative o reabastecimento automático para mudar para um equivalente
   Load and unload filament at the tool by hand: 'Carregue e descarregue o filamento à mão na ferramenta'
@@ -3328,6 +3356,7 @@ translations:
   Maintenance Task: "Tarefa de manutenção"
   Make a smaller adjustment.: 'Faça um ajuste menor.'
   Make color, material and spool changes in Spoolman.: "Altere cor, material e carretel no Spoolman."
+  Make it at least {} mm from the point you measure to.: 'Faça-a a pelo menos {} mm do ponto de medição.'
   Make sure every nozzle is clean.: Certifique-se de que todos os bicos estejam limpos.
   "Make sure every nozzle is clean. Clear the bed first.": "Certifique-se de que todos os bicos estejam limpos. Libere a mesa primeiro."
   ? Make sure motor power is on, reseat the driver and check its pin in the printer's configuration, then restart the firmware.
@@ -3361,6 +3390,8 @@ translations:
 
   Mark available failed: "Falha ao marcar disponível"
   Mark done: "Marcar feito"
+  Mark it about 120 mm from a fixed point, such as the inlet: 'Marque-o a cerca de 120 mm de um ponto fixo, como a entrada'
+  Mark it and measure to the mark with a caliper: 'Marque-o e meça até a marca com um paquímetro'
   Mark {} done?: "Marcar {} como feito?"
   Master volume level: Nível de volume principal
   Match Mode: 'Modo de correspondência'
@@ -3397,6 +3428,8 @@ translations:
   Measure again: 'Medir novamente'
   Measure each toolhead's X, Y and Z offset (about 20 minutes): Mede o offset X, Y e Z de cada cabeçote (cerca de 20 minutos)
   Measure every tool's XYZ offset automatically: Mede o offset XYZ de cada ferramenta automaticamente
+  Measure from that point to the mark: 'Meça desse ponto até a marca'
+  Measure from the same point to the mark.: 'Meça do mesmo ponto até a marca.'
   Measure pressure advance: Medir pressure advance
   Measure pressure advance automatically: 'Mede o Pressure Advance automaticamente'
   Measure resonances: Medir ressonâncias
@@ -3500,6 +3533,7 @@ translations:
   Move the toolhead end to end by hand to spread it.: "Mova o cabeçote à mão de ponta a ponta para espalhar."
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Mova o cabeçote, referencie eixos, nivele a mesa e ajuste temperaturas, ventoinhas e outras configurações de movimento.'
   Move would go past the printer's limits: O movimento passaria dos limites da impressora
+  Moved: 'Movido'
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
   : Move o cabeçote para medir frequências de vibração em cada eixo. Leva 2-3 minutos. A impressora fará barulho — isso é normal.
   Moves to {} {:g} mm, below this printer's {:g} mm.: 'Move para {} {:g} mm, abaixo dos {:g} mm desta impressora.'
@@ -3576,6 +3610,7 @@ translations:
   'New plugin available: {}. Enable it in Settings > Plugins.': 'Novo plugin disponível: {}. Ative-o em Configurações > Plugins.'
   New printer successfully added: Nova impressora adicionada com sucesso
   New profile name: Novo nome do perfil
+  New rotation distance: 'Nova distância de rotação'
   Next: Próximo
   Next Zone: "Próxima zona"
   Next Zone (~{} min): "Próx. zona (~{} min)"
@@ -3650,6 +3685,7 @@ translations:
   No file loaded: Nenhum arquivo carregado
   No file to reprint: Nenhum arquivo para reimprimir
   No files available for printing: Nenhum arquivo disponível para impressão
+  No gear ratio set: 'Nenhuma relação de engrenagem definida'
   No hotend: Sem hotend
   No hub configured: 'Nenhum Hub configurado'
   No humidity sensor detected: 'Nenhum sensor de umidade detectado'
@@ -3740,6 +3776,7 @@ translations:
   No width sensor detected: 'Nenhum sensor de largura detectado'
   None: Nenhum
   None (disable): Nenhum (desativar)
+  None of these: 'Nenhum destes'
   Nonlinear: "Não linear"
   Nonlinear Pressure Advance: "Pressure Advance não linear"
   Nonlinear offset: "Offset não linear"
@@ -3819,9 +3856,11 @@ translations:
   Which belt is each path?: "Qual correia é cada caminho?"
   Which belt is which?: "Qual correia é qual?"
   Which computer the Advanced power rows act on: 'Qual computador as linhas de energia do Avançado afetam'
+  Which extruder is it?: 'Qual é o extrusor?'
   'Which lane is in the toolhead?': 'Qual via está na cabeça?'
   'Choose which lane is in the toolhead to unload it': 'Escolha qual via está na cabeça para descarregá-la'
   "Nothing waits to be saved.": "Nada aguardando para ser salvo."
+  Nothing was changed.: 'Nada foi alterado.'
   Nothing was changed. Temperature and material are kept, so a retry is one tap.: 'Nada foi alterado. A temperatura e o material são mantidos, repetir é um toque.'
   Nothing was saved: Nada foi salvo
   Nothing was saved and the heaters are off.: Nada foi salvo e os aquecedores estão desligados.
@@ -4455,6 +4494,7 @@ translations:
   Purging nozzle: Purgando bico
   Purging old filament: "Purgando filamento anterior"
   Purging...: Purgando...
+  Push it in by hand and extrude until it comes out: 'Empurre-o à mão e extrude até sair'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Empurre o filamento de limpeza na extrusora até parar e toque em Extrudar."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Empurre o filamento no extrusor até parar. Ele é puxado automaticamente, ou toque em Extrudar."
   Push the filament into the head until the extruder grabs it, then try again.: 'Empurre o filamento no cabeçote até o extrusor prendê-lo e tente novamente.'
@@ -4536,6 +4576,7 @@ translations:
   Ready: Pronto
   Ready for filament operations: Pronto para operações de filamento
   Ready to calibrate: Pronto para calibrar
+  Ready to extrude: 'Pronto para extrudar'
   Rear: 'Trás'
   Rear Left: 'Trás esquerda'
   Rear Right: 'Trás direita'
@@ -4805,6 +4846,7 @@ translations:
   Rotate: Girar
   Rotating tips for using your printer: Dicas rotativas para sua impressora
   Rotation: Rotação
+  Rotation distance: 'Distância de rotação'
   'Rotation: %d° - %ds remaining (or wait to retry)': 'Rotação: %d° - %ds restantes (ou aguarde para repetir)'
   Round lines with gaps; peels off: Linhas redondas com folgas; descola
   Round {}: "Rodada {}"
@@ -4907,7 +4949,9 @@ translations:
   Save a support bundle: Guardar um pacote de suporte
   Save all: 'Salvar tudo'
   Save and Restart: "Salvar e reiniciar"
+  Save and restart: 'Salvar e reiniciar'
   Save and restart Klipper: Salvar e reiniciar o Klipper
+  Save anyway: 'Salvar mesmo assim'
   Save as {} mesh?: "Salvar como malha de {}?"
   Save calibration: Salvar calibração
   Save changes to persist them across restarts?: Salvar alterações para persistir entre reinicializações?
@@ -4916,6 +4960,7 @@ translations:
   Save for {}: "Salvar para {}"
   Save keeps the values this pass ran. Try again runs the marked changes.: 'Salvar mantém os valores desta passagem. Tentar novamente usa as mudanças marcadas.'
   Save offsets?: Salvar offsets?
+  Save the corrected value: 'Salve o valor corrigido'
   Save the new heater values to printer.cfg?: Salvar os novos valores do aquecedor em printer.cfg?
   Save the new heater values to printer.cfg? Klipper restarts.: Salvar os novos valores do aquecedor em printer.cfg? O Klipper reinicia.
   Save tip forming: 'Salvar formação de ponta'
@@ -4964,6 +5009,7 @@ translations:
   Saves when the load on {} finishes.: 'Salva quando o carregamento em {} terminar.'
   Saves when the unload finishes.: 'Salva quando o descarregamento terminar.'
   Saves when the unload on {} finishes.: 'Salva quando o descarregamento em {} terminar.'
+  Saving: 'Salvando'
   Saving 1 result: Salvando 1 resultado
   Saving Configuration...: Salvando Configuração...
   Saving Z-offset...: Salvando Z-offset...
@@ -5290,6 +5336,7 @@ translations:
   Some filaments don't match the slicer's intent.: Alguns filamentos não correspondem à intenção do fatiador.
   'Some mapped slots are short on filament:': 'Alguns slots mapeados estão com pouco filamento:'
   Some settings will take effect after restart.: Algumas configurações terão efeito após reiniciar.
+  Something else changed the nozzle temperature.: 'Outra coisa alterou a temperatura do bico.'
   Something is on the build plate: 'Há algo na placa'
   Something on the bed?: 'Algo na mesa?'
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: Algo está apoiado na mesa, o bico está tocando nela ou a célula de carga tem um defeito.
@@ -5672,6 +5719,7 @@ translations:
   That turn didn't register yet. Loosen {0} one more full turn.: "Esse giro ainda não apareceu. Afrouxe {0} mais uma volta completa."
   That turn didn't register yet. Tighten {0} a little more.: "Esse giro ainda não apareceu. Aperte {0} um pouco mais."
   That turn didn't register yet. Tighten {0} one more full turn.: "Esse giro ainda não apareceu. Aperte {0} mais uma volta completa."
+  That was a big change. Measure again to check it.: 'Foi uma mudança grande. Meça novamente para conferir.'
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "O ACE empurra o filamento carregado junto com o extrusor. O driver ativa a assistência de alimentação após um carregamento"
   The ACE state can't be read.: "Não é possível ler o estado do ACE."
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -5771,10 +5819,12 @@ translations:
   : 'O treinador espera uma mensagem que a impressora envia no início de cada faixa, e a configuração desta impressora não carrega o módulo que a envia. Adicione esta linha ao printer.cfg, reinicie o Klipper e tente novamente: [respond]'
   The colors this head was printed in: 'As cores em que este cabeçote foi impresso'
   The colors this unit was printed in: 'As cores em que esta unidade foi impressa'
+  The config has no rotation distance for this extruder.: 'A configuração não tem distância de rotação para este extrusor.'
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
   : A configuração inclui ou abre um arquivo que não existe, muitas vezes a linha de include que um plugin removido deixou para trás. A mensagem do Klipper indica o arquivo.
   The configuration names pin '{1}', which board '{2}' does not have.: A configuração cita o pino '{1}', que a placa '{2}' não tem.
   The configuration needs a missing module: A configuração precisa de um módulo ausente
+  The connection dropped while filament was moving. Mark the filament again.: 'A conexão caiu enquanto o filamento se movia. Marque o filamento novamente.'
   The connection to Klipper was lost: 'A conexão com o Klipper foi perdida'
   ? The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled.
   : A placa controladora não conseguiu acompanhar a taxa de passos pedida, geralmente porque micropassos altos se somam a uma velocidade alta, ou o host travou.
@@ -5788,6 +5838,7 @@ translations:
   ? The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.
   : "O cortador não está calibrado. Puxe o filamento do cabeçote à mão e depois execute Calibração > Posição do cortador. Acabou de calibrar? Reinicie o Klipper para carregar a posição."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: O cortador está desalinhado. Recalibre com CALIBRATE_CUT_POS
+  The difference is smaller than a caliper can tell. Nothing to change.: 'A diferença é menor do que um paquímetro consegue medir. Nada a alterar.'
   The drawing shown for this unit. Automatic uses what the system reports: 'O desenho mostrado para esta unidade. Automático usa o que o sistema informa'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: O driver de {1} esquentou demais, geralmente por uma corrente de operação alta demais ou pouco resfriamento sobre os drivers.
   The driver for {1} reported an error, and the firmware stopped the printer.: O driver de {1} relatou um erro, e o firmware parou a impressora.
@@ -5814,6 +5865,7 @@ translations:
   The filament did not reach the head in time.: 'O filamento não chegou ao cabeçote a tempo.'
   ? The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again.
   : O filamento não chegou ao bico. O CFS não reportou nenhum erro, mas o sensor do cabeçote ainda não detecta filamento. Verifique se o carretel está bem encaixado e se o caminho está livre, e tente novamente.
+  The filament hardly moved: 'O filamento quase não se moveu'
   The filament left the slot: O filamento saiu do slot
   ? The filament may have snapped or the feed tube come loose. Clear any broken piece and seat the tube at both ends, then load the head again.
   : 'O filamento pode ter rompido ou o tubo de alimentação se soltado. Remova qualquer pedaço quebrado, encaixe o tubo nas duas pontas e carregue o cabeçote novamente.'
@@ -5858,6 +5910,8 @@ translations:
   The gateway does not answer ping, but the internet works: "O gateway não responde ao ping, mas a internet funciona"
   The gateway is not a valid address.: 'O gateway não é um endereço válido.'
   The gateway is not on the same subnet as the IP address.: 'O gateway não está na mesma sub-rede que o endereço IP.'
+  The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight.: 'A relação de engrenagem na configuração provavelmente está errada. A próxima tentativa extruda só 20 mm, para a marca continuar visível.'
+  The gear ratio in the config probably belongs to another extruder.: 'A relação de engrenagem na configuração provavelmente é de outro extrusor.'
   The head did not go back into its dock.: 'O cabeçote não voltou para a doca.'
   The head is already set that way: "O cabeçote já está definido assim"
   The head on the carriage does not read as properly picked up, so it was not parked.: 'O cabeçote no carro não aparece como pego corretamente, por isso não foi estacionado.'
@@ -5912,6 +5966,8 @@ translations:
   : A macro falhou durante a execução. Uma macro geralmente falha assim quando usa um parâmetro que o fatiador não passou ou um objeto que a impressora não tem.
   ? 'The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.'
   : 'A macro falhou durante a execução: {3}. Uma macro geralmente falha assim quando usa um parâmetro que o fatiador não passou ou um objeto que a impressora não tem.'
+  The mark is too close: 'A marca está perto demais'
+  The mark went in: 'A marca entrou'
   The measured offset between toolheads is outside the allowed range.: 'O offset medido entre os cabeçotes está fora da faixa permitida.'
   The message your printer's macros show (M117): 'A mensagem que as macros da sua impressora mostram (M117)'
   The most this hotend melts, any material: "O máximo que este hotend derrete, qualquer material"
@@ -6011,6 +6067,7 @@ translations:
   The printer did not start the tower.: "A impressora não iniciou a torre."
   The printer doesn't know this material, so Endless Spool can't pair it.: 'A impressora não conhece este material, então o Carretel infinito não pode emparelhá-lo.'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: 'A impressora extruda num canto e repete até as leituras coincidirem. Você não julga nada a olho.'
+  The printer extrudes slowly, then you measure again: 'A impressora extruda devagar e depois você mede novamente'
   The printer finishes this measurement on its own.: 'A impressora conclui esta medição por conta própria.'
   The printer halted this print and cannot resume it. Restart from the beginning?: A impressora parou esta impressão e não pode retomá-la. Reiniciar do início?
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: 'A impressora ainda não respondeu ao cancelamento. Ela para assim que concluir a sequência de início.'
@@ -6069,6 +6126,7 @@ translations:
   The printer records lane {} in the toolhead, not this one: 'A impressora registra a lane {} no cabeçote, não esta'
   'The printer refused that port: check the port (Moonraker is usually 7125).': "A impressora recusou essa porta: verifique a porta (o Moonraker costuma usar a 7125)."
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: 'A impressora recusou o comando que restaura seus limites de velocidade. Reinicie o Klipper antes de imprimir.'
+  The printer refused to extrude.: 'A impressora se recusou a extrudar.'
   The printer rejected the filament configuration. The print was not started.: A impressora rejeitou a configuração do filamento. A impressão não foi iniciada.
   The printer replied without CFS status. Check that Klipper is running.: 'A impressora respondeu sem o estado do CFS. Verifique se o Klipper está em execução.'
   The printer reported an error.: "A impressora relatou um erro."
@@ -6209,6 +6267,7 @@ translations:
   'These tools have incompatible materials loaded:': 'Estas ferramentas têm materiais incompatíveis carregados:'
   'These tools have no filament loaded:': 'Estas ferramentas não têm filamento carregado:'
   'These tools have no matching filament loaded:': 'Estas ferramentas não têm filamento correspondente carregado:'
+  These would explain the result. Saving restarts Klipper.: 'Estes explicariam o resultado. Salvar reinicia o Klipper.'
   This .3mf has no sliced plate to print.: 'Este .3mf não tem nenhuma placa fatiada para imprimir.'
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: 'Este .3mf precisa ser convertido em G-code antes de entrar na fila. Imprima-o daqui.'
   The printer's tools changed. Reopen the Tool Map.: "As ferramentas da impressora mudaram. Abra o mapa de ferramentas novamente."
@@ -6679,6 +6738,7 @@ translations:
   Unload the filament first. The printer is power cycled halfway through.: "Descarregue o filamento primeiro. No meio do processo a impressora é desligada e ligada."
   Unload the filament from the toolhead by hand, then reconnect the Box or restart.: Descarregue o filamento do cabeçote à mão e reconecte a Caixa ou reinicie.
   Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: 'Descarregue o cabeçote, ou puxe o filamento restante do tubo de alimentação, e carregue o cabeçote novamente.'
+  Unload the lane first. This needs a loose piece of filament fed by hand.: 'Descarregue a lane primeiro. É preciso um pedaço solto de filamento inserido à mão.'
   Unload the toolhead by hand, then load again.: Descarregue o cabeçote à mão e carregue novamente.
   Unload the toolhead first: Descarregue o cabeçote primeiro
   Unload the toolhead first, then eject the slot.: Descarregue o cabeçote primeiro e depois ejete o slot.
@@ -7084,6 +7144,7 @@ translations:
   '[{}] was found {} times in the config files printer.cfg loads, expected once': "[{}] foi encontrado {} vezes nos arquivos de configuração que o printer.cfg carrega; esperado uma vez"
   a newer version: 'uma versão mais recente'
   a temporary mesh profile '{}': 'um perfil de malha temporário ''{}'''
+  about 10 min: 'cerca de 10 min'
   about 2 min: cerca de 2 min
   about 4 min: cerca de 4 min
   about 6 min with heat-up: cerca de 6 min com aquecimento
@@ -7202,10 +7263,12 @@ translations:
   mm before clog: mm antes da obstrução
   'mm:': 'mm:'
   needs: precisa
+  needs a caliper and a marker: 'requer paquímetro e marcador'
   needs approval: requer aprovação
   needs you: 'precisa de você'
   never: nunca
   never sleeps: nunca dorme
+  no gears: 'sem engrenagens'
   no heat: sem aquecer
   no restart: sem reinício
   no tone: 'sem tom'

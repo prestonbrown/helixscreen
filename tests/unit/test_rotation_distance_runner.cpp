@@ -2,7 +2,12 @@
 
 // The rotation distance run against the mock printer: what it sends, and when it stops.
 
+#include "ui_component_keypad.h"
+#include "ui_nav_manager.h"
+#include "ui_rotation_distance_overlay.h"
+
 #include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -20,6 +25,7 @@
 #include "test_helpers/mock_client_subclass.h"
 #include "test_helpers/scoped_shared_resource.h"
 
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -57,9 +63,9 @@ class HeldApi : public MoonrakerAPIMock {
     SuccessCallback reply;
 };
 
-class RunnerFixture : public LVGLTestFixture {
+template <class Base> class RunnerFixtureOn : public Base {
   public:
-    RunnerFixture() : client(MoonrakerClientMock::PrinterType::VORON_24) {
+    RunnerFixtureOn() : client(MoonrakerClientMock::PrinterType::VORON_24) {
         state.init_subjects(false);
         state.temperature_state().init_extruders({"extruder", "extruder1"});
         state.set_klippy_state_sync(KlippyState::READY);
@@ -82,7 +88,7 @@ class RunnerFixture : public LVGLTestFixture {
         drain();
         runner = std::make_unique<RotationDistanceRunner>(state);
     }
-    ~RunnerFixture() override {
+    ~RunnerFixtureOn() override {
         runner.reset();
         controller.reset();
         AmsState::instance().clear_backends();
@@ -123,6 +129,10 @@ class RunnerFixture : public LVGLTestFixture {
   private:
     IMoonrakerAPI* previous_api_ = nullptr;
 };
+
+using RunnerFixture = RunnerFixtureOn<LVGLTestFixture>;
+/// With the XML components, for the keypad.
+using RunnerUiFixture = RunnerFixtureOn<LVGLUITestFixture>;
 
 } // namespace
 
@@ -187,4 +197,42 @@ TEST_CASE("rotation distance settings: live alone, a restart with the gears",
     // No gearing comments the line out rather than writing an empty value.
     CHECK(rules::extruder_gearing("extruder", 4.6, "").edits[1].type ==
           helix::system::ConfigEdit::Type::REMOVE_KEY);
+}
+
+TEST_CASE_METHOD(RunnerUiFixture,
+                 "rotation distance screen: a distance typed on the keypad reaches the run",
+                 "[rotation_distance]") {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels) {
+        p = lv_obj_create(lv_screen_active());
+    }
+    NavigationManager::instance().set_panels(panels.data());
+    ui_keypad_init(lv_screen_active());
+
+    std::shared_ptr<RotationDistanceRunner> shared(std::move(runner));
+    helix_test::ScopedSharedResource<RotationDistanceRunner> scoped(shared);
+    REQUIRE(shared->start() == RotationDistanceRefusal::Ok);
+    const int target = shared->flow()->params().target_c;
+    feed(25, target);
+    feed(target, target);
+    REQUIRE(shared->flow()->stage() == Stage::Mark);
+
+    RotationDistanceOverlay overlay;
+    overlay.on_activate();
+    overlay.enter_distance();
+    // The keypad opens on top, so the screen under it is deactivated.
+    overlay.on_deactivate(DeactivateReason::NavigateAway);
+    process_lvgl(100);
+    lv_obj_t* keypad = lv_obj_find_by_name(lv_screen_active(), "keypad_panel");
+    REQUIRE(keypad != nullptr);
+    for (const char* key : {"btn_1", "btn_2", "btn_0", "btn_dot", "btn_5"}) {
+        lv_obj_t* btn = lv_obj_find_by_name(keypad, key);
+        REQUIRE(btn != nullptr);
+        lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
+    }
+    lv_xml_get_event_cb(nullptr, "on_keypad_confirm")(nullptr);
+    process_lvgl(600);
+    drain();
+    CHECK(shared->flow()->mark_mm() == Catch::Approx(120.5));
+    NavigationManager::instance().shutdown();
 }

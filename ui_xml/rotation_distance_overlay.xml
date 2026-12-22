@@ -100,7 +100,17 @@
           </text_small>
           <text_body name="rot_dist_detail_text"
                      width="100%" bind_text="rot_dist_detail" long_mode="wrap" style_text_font="#cal_font_detail"
-                     style_text_color="#text_muted"/>
+                     style_text_color="#text_muted">
+            <bind_flag_if_eq subject="rot_dist_has_detail" flag="hidden" ref_value="0"/>
+          </text_body>
+          <lv_obj name="rot_dist_mark_steps"
+                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                  style_border_width="0" flex_flow="column" scrollable="false">
+            <bind_flag_if_eq subject="rot_dist_marking" flag="hidden" ref_value="0"/>
+            <cal_intro_step number="1" text="Push it in by hand and extrude until it comes out"/>
+            <cal_intro_step number="2" text="Mark it about 120 mm from a fixed point, such as the inlet"/>
+            <cal_intro_step number="3" text="Measure from that point to the mark"/>
+          </lv_obj>
           <spinner name="rot_dist_spinner" size="md">
             <bind_flag_if cond="rot_dist_busy eq 0 or rot_dist_stage eq 3" flag="hidden"/>
           </spinner>

@@ -176,6 +176,7 @@ translations:
   2. Results show how much to turn each screw: 2. 各ネジをどれだけ回すか結果が表示されます
   2. Take the PEI sheet off the bed when asked: 2. 指示が出たらPEIシートをベッドから取り外します
   20 minutes: 20分
+  20 mm is too short to be exact. Measure again over the full length.: '20 mmでは短すぎて正確に測れません。全長でもう一度測定してください。'
   24 Hour: 24時間
   24-hour: 24時間制
   24H: '24時間'
@@ -240,6 +241,7 @@ translations:
   A few minutes, nearly all of it heating. You judge nothing by eye.: '数分かかりますが、そのほとんどは加熱です。目視での判断は不要です。'
   A first-layer offset and bed mesh for each material: "素材ごとの1層目オフセットとベッドメッシュ"
   A folder name in moonraker.conf is unsafe.: "moonraker.conf のフォルダー名が安全ではありません。"
+  A gear ratio in the config is probably wrong, but no extruder we know fits. Measure again to be sure.: '設定のギア比が間違っている可能性がありますが、一致する既知のエクストルーダーがありません。確認のため、もう一度測定してください。'
   A grid marks a material with a stored bed mesh, loaded at print start for prints that do not mesh.: "グリッドは保存済みベッドメッシュのある素材を示します。メッシュを取らない印刷の開始時に読み込まれます。"
   ? A guided series of towers the firmware prints itself, each sweeping one value of the nonlinear model while you judge the slow and fast sides. Three towers for direct drive, four for Bowden.
   : "ファームウェア自身が印刷する、ガイド付きのタワーシリーズです。各タワーは非線形モデルの値を1つずつ変化させ、低速側と高速側を見て判断します。ダイレクトドライブは3本、ボーデンは4本です。"
@@ -292,6 +294,7 @@ translations:
   A print started: '印刷が開始されました'
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: "スプールがベッド上にあるとされている状態で印刷が開始されました。まだ置かれている場合は、今すぐ緊急停止でプリンターを止めてください。"
   A print started, so the calibration did not start.: "印刷が開始されたため、キャリブレーションは開始されませんでした。"
+  A print started.: '印刷が開始されました。'
   A print took the printer.: "印刷がプリンターを使用し始めました。"
   A required setting is missing: 必要な設定がありません
   A restart is already in progress: 再起動はすでに進行中です
@@ -479,6 +482,7 @@ translations:
   Allow cold load/unload: 低温でのロード/アンロードを許可
   Allow display to sleep during active prints: 印刷中のスリープを許可
   Allwinner: Allwinner
+  Already accurate: 'すでに正確です'
   Already connecting — wait a moment and try again: 接続処理中です — 少し待ってからもう一度お試しください
   Already mounted: '装着済み'
   Also keep this mesh for {}. Its prints that do not mesh load it at the start.: "このメッシュを {} 用にも保存しますか？その素材のメッシュを取らない印刷は開始時にこれを読み込みます。"
@@ -525,6 +529,7 @@ translations:
   Another filament is already in the toolhead, so the Box will not feed {}.: ツールヘッドに別のフィラメントがあるため、ボックスは {} を送りません。
   Another filament operation is heating the nozzle.: "別のフィラメント操作がノズルを加熱しています。"
   Another print is in progress.: '別の印刷が進行中です。'
+  Another tool was selected.: '別のツールが選択されました。'
   Another toolhead is active: '別のツールヘッドが使用中です'
   Another update is already running: '別の更新が既に実行中です'
   Any notes...: メモ...
@@ -564,6 +569,7 @@ translations:
   Ask before turning off the stepper motors: 'ステッピングモーターをオフにする前に確認する'
   Ask every time: '常に確認する'
   Ask for parameters: 'パラメータを確認する'
+  Asked for: '指定量'
   Assign: 割り当て
   Assign Klipper macros to control LEDs via on/off, toggle, or presets: Klipper マクロを割り当ててオン/オフ、トグル、プリセットで LED を制御
   Assign Spool: スプールを割り当て
@@ -1029,6 +1035,7 @@ translations:
   Change Printer Host: プリンターホスト変更
   Change Tool: ツール交換
   Change Tool While Paused: 一時停止中のツール交換
+  Change distance: '距離を変更'
   Change heater control?: ヒーターの制御を変更しますか？
   Change it before starting the print.: '印刷を始める前に変更してください。'
   Change nozzle size on {}?: "{} のノズルサイズを変更しますか？"
@@ -1070,6 +1077,7 @@ translations:
   Check that the camera's live view works, or turn off timelapse for this print, then resume.: 'カメラのライブ映像が映るか確認するか、この印刷のタイムラプスをオフにしてから再開してください。'
   Check that the cutter cut fully and pull the filament back by hand if needed, then retry.: カッターが完全にカットしたことを確認し、必要なら手でフィラメントを引き戻してから再試行してください。
   Check that the cutter mechanism is properly installed: カッター機構が正しく取り付けられているか確認してください
+  Check that the extruder grips it, the nozzle is not clogged, and it turns the right way.: 'エクストルーダーがフィラメントをつかんでいるか、ノズルが詰まっていないか、正しい方向に回るかを確認してください。'
   ? Check that the model fits the bed and that the slicer's bed size matches this printer, and check macros that park or purge.
   : モデルがベッドに収まること、スライサーのベッドサイズがこのプリンターと一致することを確認し、パークやパージを行うマクロも確認してください。
   Check that the printer is powered on and connected to the network: プリンターの電源が入っていて、ネットワークに接続されているか確認してください
@@ -1239,6 +1247,7 @@ translations:
   Clog in head T{1}: ヘッド T{1} の詰まり
   'Clogged nozzle? Extruding is optional: tap Done to go on.': "ノズルが詰まっていますか？押し出しは任意です。「完了」をタップして進んでください。"
   Close: 閉じる
+  Close enough for a full test: 'フルテストに進める精度です'
   Close feeder: フィーダーを閉じる
   Close feeder macro: フィーダーを閉じるマクロ
   ? Close the Box lid, check the Box power and start drying again. If it keeps failing, the heater or its sensor needs checking.
@@ -1455,6 +1464,7 @@ translations:
   Load a spool into the lane first: '先にレーンにスプールをセットしてください'
   Load all stopped: 'すべてのロードを停止しました'
   Load and Measure: '装填して測定'
+  Load and mark the filament: 'フィラメントを入れて印を付ける'
   "Load and purge": "ロードとパージ"
   "Load and unload": "装填と排出"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
@@ -1529,6 +1539,7 @@ translations:
   Could not restore the previous IPv4 settings yet. Retrying for up to two minutes.: '以前のIPv4設定をまだ復元できていません。最大2分間再試行します。'
   Could not restore the stock screen: '標準画面に戻せませんでした'
   'Could not restore: {}': '元に戻せませんでした: {}'
+  Could not save: '保存できませんでした'
   Could not save filament: フィラメントを保存できませんでした
   Could not save the drying state: 乾燥の状態を保存できませんでした
 
@@ -1721,10 +1732,13 @@ translations:
   Distance from hub to toolhead: 'ハブからツールヘッドまでの距離'
   Distance from lane extruder to hub: 'レーンのエクストルーダーからハブまでの距離'
   Distance from toolhead sensor to nozzle tip: 'ツールヘッドセンサーからノズル先端までの距離'
+  Distance left: '残りの距離'
   Distance moved per jog button tap: ジョグボタン1回あたりの移動距離
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: 'ジョグボタン1回あたりの移動距離。方向キーレイアウトでは各距離をステップとして選べます。'
+  Distance to the mark: '印までの距離'
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "コーティングされたノズルにはコールドプルを行わないでください。コールドプルはアクティブなツールで実行されます。"
   Do not power off your printer.: プリンターの電源を切らないでください。
+  Do not touch the filament until this is done.: '完了するまでフィラメントに触れないでください。'
   Do not touch the filament yet.: "まだフィラメントに触れないでください。"
   Do not touch the nozzle or bed: 'ノズルとベッドに触れないでください'
   Do not touch the nozzle or the bed.: 'ノズルとベッドに触れないでください。'
@@ -1915,6 +1929,8 @@ translations:
   Enter a subnet mask.: 'サブネットマスクを入力してください。'
   Enter a value from 0 to {}: '0から{}までの値を入力してください'
   Enter an IP address.: 'IPアドレスを入力してください。'
+  Enter distance: '距離を入力'
+  Enter it again: '入力し直す'
   Enter network name: ネットワーク名を入力
   Enter password: パスワードを入力
   Enter printer IP address first: 先にプリンターのIPアドレスを入力してください
@@ -2000,6 +2016,7 @@ translations:
   Extra distance to move once sensors clear: 'センサーが解除された後に追加で移動する距離'
   Extra prime to compensate ooze: 滲み出しを補正するための追加プライム
   Extrude: 押し出し
+  Extrude 10 mm: '10 mm押し出す'
   Extrude Length: 押し出し長
   Extrude Speed: 押し出し速度
   'Extrude failed: {}': '押出に失敗しました: {}'
@@ -2021,6 +2038,7 @@ translations:
   Extruder motor calibration failed: エクストルーダーモーターの校正に失敗しました
   Extruder to Nozzle: 'エクストルーダーからノズルまで'
   Extruder too cold: エクストルーダーが冷えています
+  Extruding: '押し出し中'
   Extruding prime line...: プライムラインを押し出し中...
   Extruding...: "押し出し中..."
   Extrusion too large for {}: '{} の押し出し量が大きすぎます'
@@ -2168,6 +2186,8 @@ translations:
   FanSelect: ファン選択
   Fans: ファン
   Fans besides the part cooling fan. Control them on the Fans screen.: 'パーツ冷却ファン以外のファン。ファン画面で操作できます。'
+  'Far off: check the gears': '大きなずれ: ギアを確認'
+  Far too much came out: '押し出し量が多すぎます'
   Farther: 遠く
   Fast sections print at {}, {} of the {} limit of {}.: "高速部分は{}、{}で印刷します({}の上限{})。"
   'Fast: {}, {}.': "高速: {}、{}。"
@@ -2280,6 +2300,7 @@ translations:
   Filament saved: フィラメントを保存しました
   Filament sensor available for runout detection: フィラメント切れ検出用のフィラメントセンサーが利用可能です
   Filament sensor available. Add to config for runout detection?: 'フィラメントセンサーが使用可能です。フィラメント切れ検出のために設定に追加しますか？'
+  Filament should come out of the nozzle.: 'ノズルからフィラメントが出てくるはずです。'
   Filament slot menu: 'フィラメントスロットのメニュー'
   Filament snapped inside CFS: CFS 内でフィラメントが折れました
   Filament stalled between CFS hub and extruder sensor: CFS ハブとエクストルーダーセンサーの間でフィラメントが止まりました
@@ -2341,6 +2362,7 @@ translations:
   Fit the induction heater's safety model: 誘導ヒーターの安全モデルを測定
   Fix or remove that include line, then restart Klipper.: そのインクルード行を修正または削除してから、Klipper を再起動してください。
   Fix the cause, then run the command again. A Klipper restart also clears the error.: "原因を取り除いてから、コマンドをもう一度実行してください。Klipper を再起動してもエラーは解除されます。"
+  Fix the gears: 'ギアを修正'
   Fix the macro on that line, then restart Klipper.: その行のマクロを修正してから、Klipper を再起動してください。
   Fix the reason shown for the shutdown, then restart the firmware.: '表示された停止理由を解決してから、ファームウェアを再起動してください。'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: 綴りを修正するか、プリンター設定からその行を削除してから、Klipper を再起動してください。
@@ -2364,6 +2386,7 @@ translations:
   Flow calibration is not allowed for this filament with a 0.2 mm nozzle.: '0.2 mm ノズルではこのフィラメントのフローキャリブレーションはできません。'
   Flow calibration is on for a filament and nozzle pair that does not allow it.: '対応していないフィラメントとノズルの組み合わせでフローキャリブレーションがオンになっています。'
   Flow calibration not allowed for {}: '{} はフローキャリブレーションできません'
+  Flow ratios tuned in your slicer were set on the old value. Check them again.: 'スライサーで調整したフロー比は古い値に基づいています。もう一度確認してください。'
   Flow type: "フロータイプ"
   "Flow: how much of the gear's feed the extruder takes.": 'フロー: ギアの送り量のうちエクストルーダーが引き込む割合。'
   FlowGuard: 'FlowGuard'
@@ -2446,6 +2469,7 @@ translations:
   Gear Spool Speed: 'ギアのスプール速度'
   Gear Unload Speed: 'ギアのアンロード速度'
   Gear motor synced: ギアモーターを同期しました
+  Gear ratio {}: 'ギア比 {}'
   Gear sync: ギア同期
   Generic: 汎用
   Get help and share feedback: ヘルプとフィードバック
@@ -2896,6 +2920,7 @@ translations:
   It runs on its own: '自動で進みます'
   It saves the result and restarts Klipper when it finishes.: '完了すると結果を保存し、Klipperを再起動します。'
   It starts with your {} macro.: '{}マクロで開始します。'
+  It waited too long, so the nozzle was turned off.: '待ち時間が長すぎたため、ノズルをオフにしました。'
   It will be hidden from this list.: 'このリストから非表示になります。'
   It's a new spool: 新しいスプールです
   It's a tool: 'ツールです'
@@ -2934,6 +2959,7 @@ translations:
   Keep PID: PID のまま
   Keep Printing: 印刷を続行
   Keep Spool Info on Eject: 取り出し時にスプール情報を保持
+  Keep a loose piece of filament, a marker and a caliper at hand.: '短く切ったフィラメント、ペン、ノギスを用意してください。'
   Keep clear of the printer while the toolhead is moving: ツールヘッドが動いている間はプリンターから離れてください
   Keep current: 現状維持
   Keep current ({}): 現在の値を維持 ({})
@@ -3097,6 +3123,7 @@ translations:
   Leave empty for no unit: '空にすると単位を表示しません'
   Leave it: 'そのままにする'
   Leave it off: 'オフのままにする'
+  Leave the filament free to move. This is slow on purpose.: 'フィラメントが自由に動くようにしてください。ゆっくりなのは意図的です。'
   Leave this off for a clogged nozzle.: "ノズルが詰まっている場合はオフのままにしてください。"
   LedSelect: LED選択
   Left: '左'
@@ -3173,6 +3200,7 @@ translations:
   Load Filament: フィラメントを装填
   Load T{}: 'T{}を装填'
   Load a filament first before trying to unload: 排出する前にまずフィラメントを装填してください
+  Load a loose piece of filament by hand: '短く切ったフィラメントを手で入れる'
   Load a matching spool, or load any slot by hand and resume.: 一致するスプールを装填するか、任意のスロットに手動で装填して再開してください。
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: このスロットに新しいスプールをセットするか、自動補充を有効にして一致するスプールに切り替えてください
   Load and unload filament at the tool by hand: 'フィラメントはツールで手動でロード・アンロードしてください'
@@ -3328,6 +3356,7 @@ translations:
   Maintenance Task: "メンテナンス項目"
   Make a smaller adjustment.: '調整量を小さくしてください。'
   Make color, material and spool changes in Spoolman.: "色、素材、スプールの変更は Spoolman で行ってください。"
+  Make it at least {} mm from the point you measure to.: '測定する点から少なくとも{} mm離して付けてください。'
   Make sure every nozzle is clean.: すべてのノズルが清潔であることを確認してください。
   "Make sure every nozzle is clean. Clear the bed first.": "すべてのノズルが清潔であることを確認してください。先にベッドの上を片付けてください。"
   ? Make sure motor power is on, reseat the driver and check its pin in the printer's configuration, then restart the firmware.
@@ -3361,6 +3390,8 @@ translations:
 
   Mark available failed: "利用可能にできませんでした"
   Mark done: "完了にする"
+  Mark it about 120 mm from a fixed point, such as the inlet: '入口などの固定点から約120 mmの位置に印を付ける'
+  Mark it and measure to the mark with a caliper: '印を付け、ノギスで印までの距離を測る'
   Mark {} done?: "{} を完了にしますか？"
   Master volume level: マスター音量
   Match Mode: '一致モード'
@@ -3397,6 +3428,8 @@ translations:
   Measure again: '再測定'
   Measure each toolhead's X, Y and Z offset (about 20 minutes): 各ツールヘッドのX・Y・Zオフセットを計測します（約20分）
   Measure every tool's XYZ offset automatically: 各ツールの XYZ オフセットを自動で測定します
+  Measure from that point to the mark: 'その点から印までを測る'
+  Measure from the same point to the mark.: '同じ点から印までを測ってください。'
   Measure pressure advance: Pressure Advanceを測定
   Measure pressure advance automatically: 'Pressure Advance を自動で測定します'
   Measure resonances: 共振を測定
@@ -3500,6 +3533,7 @@ translations:
   Move the toolhead end to end by hand to spread it.: "ツールヘッドを手で端から端まで動かしてなじませます。"
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': ツールヘッドを動かし、軸をホーミングし、ベッドをレベリングし、温度、ファン、その他のモーション設定を微調整します。
   Move would go past the printer's limits: 移動がプリンターの範囲を超えます
+  Moved: '移動量'
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
   : プリントヘッドを移動させて各軸の振動周波数を測定します。2〜3分かかります。プリンターから音がしますが、これは正常です。
   Moves to {} {:g} mm, below this printer's {:g} mm.: '{} {:g} mmへ移動します。このプリンターの下限は{:g} mmです。'
@@ -3576,6 +3610,7 @@ translations:
   'New plugin available: {}. Enable it in Settings > Plugins.': '新しいプラグインが利用可能です: {}。設定 > プラグインで有効化してください。'
   New printer successfully added: 新しいプリンターを追加しました
   New profile name: 新しいプロファイル名
+  New rotation distance: '新しい回転距離'
   Next: 次へ
   Next Zone: "次のゾーン"
   Next Zone (~{} min): "次のゾーン(約{}分)"
@@ -3650,6 +3685,7 @@ translations:
   No file loaded: ファイルが読み込まれていません
   No file to reprint: 再印刷するファイルがありません
   No files available for printing: 印刷可能なファイルがありません
+  No gear ratio set: 'ギア比の設定なし'
   No hotend: ホットエンドなし
   No hub configured: 'Hub が設定されていません'
   No humidity sensor detected: '湿度センサーが検出されません'
@@ -3740,6 +3776,7 @@ translations:
   No width sensor detected: '幅センサーが検出されません'
   None: なし
   None (disable): なし (無効)
+  None of these: 'どれでもない'
   Nonlinear: "非線形"
   Nonlinear Pressure Advance: "非線形 Pressure Advance"
   Nonlinear offset: "非線形オフセット"
@@ -3819,9 +3856,11 @@ translations:
   Which belt is each path?: "各パスはどのベルト?"
   Which belt is which?: "どのベルトがどれ?"
   Which computer the Advanced power rows act on: '詳細設定の電源項目が操作するコンピューター'
+  Which extruder is it?: 'どのエクストルーダーですか?'
   'Which lane is in the toolhead?': 'ツールヘッドに入っているのはどのレーンですか？'
   'Choose which lane is in the toolhead to unload it': '取り出すには、ツールヘッドに入っているレーンを選んでください'
   "Nothing waits to be saved.": "保存待ちのものはありません。"
+  Nothing was changed.: '何も変更されていません。'
   Nothing was changed. Temperature and material are kept, so a retry is one tap.: '何も変更されていません。温度と材料は保持されるので、再試行はワンタップです。'
   Nothing was saved: 何も保存されていません
   Nothing was saved and the heaters are off.: 何も保存されず、ヒーターはオフです。
@@ -4455,6 +4494,7 @@ translations:
   Purging nozzle: ノズルをパージ中
   Purging old filament: "古いフィラメントをパージ中"
   Purging...: パージ中...
+  Push it in by hand and extrude until it comes out: '手で押し込み、出てくるまで押し出す'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "清掃用フィラメントを止まるまでエクストルーダーに押し込み、押し出しをタップしてください。"
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "フィラメントを止まるまでエクストルーダーに差し込んでください。自動的につかまれます。または「押し出し」をタップしてください。"
   Push the filament into the head until the extruder grabs it, then try again.: 'エクストルーダーがつかむまでフィラメントをヘッドに押し込んでから、もう一度お試しください。'
@@ -4536,6 +4576,7 @@ translations:
   Ready: 準備完了
   Ready for filament operations: フィラメント操作の準備ができています
   Ready to calibrate: キャリブレーション準備完了
+  Ready to extrude: '押し出しの準備ができました'
   Rear: '奥'
   Rear Left: '左奥'
   Rear Right: '右奥'
@@ -4805,6 +4846,7 @@ translations:
   Rotate: 回転
   Rotating tips for using your printer: プリンターの使い方のヒントを順に表示
   Rotation: 回転
+  Rotation distance: '回転距離'
   'Rotation: %d° - %ds remaining (or wait to retry)': '回転: %d° - %ds残り (待つと再試行)'
   Round lines with gaps; peels off: 丸い線にすき間、はがれる
   Round {}: "ラウンド {}"
@@ -4907,7 +4949,9 @@ translations:
   Save a support bundle: サポートバンドルを保存
   Save all: 'すべて保存'
   Save and Restart: "保存して再起動"
+  Save and restart: '保存して再起動'
   Save and restart Klipper: 保存してKlipperを再起動
+  Save anyway: 'それでも保存'
   Save as {} mesh?: "{} のメッシュとして保存しますか？"
   Save calibration: 校正を保存
   Save changes to persist them across restarts?: 再起動後も変更を保持するために保存しますか？
@@ -4916,6 +4960,7 @@ translations:
   Save for {}: "{} 用に保存"
   Save keeps the values this pass ran. Try again runs the marked changes.: '保存するとこのパスの値が残ります。再試行すると印の付いた変更で実行します。'
   Save offsets?: オフセットを保存しますか？
+  Save the corrected value: '補正した値を保存する'
   Save the new heater values to printer.cfg?: 新しいヒーター値をprinter.cfgに保存しますか？
   Save the new heater values to printer.cfg? Klipper restarts.: 新しいヒーター値をprinter.cfgに保存しますか？Klipperが再起動します。
   Save tip forming: '先端成形を保存'
@@ -4964,6 +5009,7 @@ translations:
   Saves when the load on {} finishes.: '{} の装填の完了時に保存します。'
   Saves when the unload finishes.: '排出の完了時に保存します。'
   Saves when the unload on {} finishes.: '{} の排出の完了時に保存します。'
+  Saving: '保存中'
   Saving 1 result: 1件の結果を保存
   Saving Configuration...: 設定を保存中...
   Saving Z-offset...: Zオフセットを保存中...
@@ -5290,6 +5336,7 @@ translations:
   Some filaments don't match the slicer's intent.: 一部のフィラメントがスライサーの設定と一致しません。
   'Some mapped slots are short on filament:': '一部の割り当て済みスロットのフィラメントが不足しています:'
   Some settings will take effect after restart.: 一部の設定は再起動後に有効になります。
+  Something else changed the nozzle temperature.: 'ほかの操作でノズル温度が変更されました。'
   Something is on the build plate: 'ビルドプレートに何かあります'
   Something on the bed?: 'ベッドに何かありますか？'
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: ベッドに何かが載っている、ノズルが接触している、またはロードセルに異常があります。
@@ -5672,6 +5719,7 @@ translations:
   That turn didn't register yet. Loosen {0} one more full turn.: "その回転はまだ反映されていません。{0}をもう1回転緩めてください。"
   That turn didn't register yet. Tighten {0} a little more.: "その回転はまだ反映されていません。{0}をもう少し締めてください。"
   That turn didn't register yet. Tighten {0} one more full turn.: "その回転はまだ反映されていません。{0}をもう1回転締めてください。"
+  That was a big change. Measure again to check it.: '大きな変更です。もう一度測定して確認してください。'
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "ACEがエクストルーダーとともに装填済みのフィラメントを送り出します。ドライバーは装填後に送りアシストをオンにします"
   The ACE state can't be read.: "ACEの状態を読み取れません。"
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -5771,10 +5819,12 @@ translations:
   : 'コーチは各ストリップの開始時にプリンターが送るメッセージを待ちますが、このプリンターの設定はそれを送るモジュールを読み込んでいません。printer.cfg にこの行を追加し、Klipperを再起動してからもう一度お試しください: [respond]'
   The colors this head was printed in: 'このツールヘッドを印刷した色'
   The colors this unit was printed in: 'このユニットを印刷した色'
+  The config has no rotation distance for this extruder.: 'このエクストルーダーの回転距離が設定にありません。'
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
   : 設定が存在しないファイルをインクルードまたは開こうとしています。削除したプラグインのインクルード行が残っていることがよくあります。Klipper のメッセージにファイル名が示されています。
   The configuration names pin '{1}', which board '{2}' does not have.: 設定でピン '{1}' が指定されていますが、ボード '{2}' にはそのピンがありません。
   The configuration needs a missing module: 設定に必要なモジュールがありません
+  The connection dropped while filament was moving. Mark the filament again.: 'フィラメントの移動中に接続が切れました。もう一度印を付けてください。'
   The connection to Klipper was lost: 'Klipperとの接続が切れました'
   ? The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled.
   : 制御ボードが要求されたステップレートに追いつけませんでした。通常、高いマイクロステップと高速の組み合わせ、またはホストの処理停止が原因です。
@@ -5788,6 +5838,7 @@ translations:
   ? The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.
   : "カッターがキャリブレーションされていません。フィラメントをツールヘッドから手で引き抜いてから、キャリブレーション > カッター位置 を実行してください。キャリブレーションしたばかりですか？Klipperを再起動して位置を読み込んでください。"
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: カッターの位置がずれています。CALIBRATE_CUT_POS で再校正してください
+  The difference is smaller than a caliper can tell. Nothing to change.: 'ノギスで測れる差より小さい値です。変更は不要です。'
   The drawing shown for this unit. Automatic uses what the system reports: 'このユニットに表示する図。自動はシステムの報告に従います'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: '{1} のドライバーが過熱しました。通常、run current の設定が高すぎるか、ドライバーの冷却不足が原因です。'
   The driver for {1} reported an error, and the firmware stopped the printer.: '{1} のドライバーがエラーを報告したため、ファームウェアがプリンターを停止しました。'
@@ -5814,6 +5865,7 @@ translations:
   The filament did not reach the head in time.: 'フィラメントが時間内にヘッドに届きませんでした。'
   ? The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again.
   : フィラメントがノズルに到達しませんでした。CFSはエラーを報告していませんが、ツールヘッドセンサーはまだフィラメントを検出していません。スプールが正しく取り付けられ、フィラメント経路が塞がれていないことを確認して、再試行してください。
+  The filament hardly moved: 'フィラメントがほとんど動きませんでした'
   The filament left the slot: フィラメントがスロットから抜けました
   ? The filament may have snapped or the feed tube come loose. Clear any broken piece and seat the tube at both ends, then load the head again.
   : 'フィラメントが切れたか、送りチューブが外れた可能性があります。切れ端を取り除き、チューブの両端を差し直してから、ヘッドに再度装填してください。'
@@ -5858,6 +5910,8 @@ translations:
   The gateway does not answer ping, but the internet works: "ゲートウェイはpingに応答しませんが、インターネットは使えます"
   The gateway is not a valid address.: 'ゲートウェイが有効なアドレスではありません。'
   The gateway is not on the same subnet as the IP address.: 'ゲートウェイがIPアドレスと同じサブネットにありません。'
+  The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight.: '設定のギア比が間違っている可能性があります。次は印が見えるように20 mmだけ押し出します。'
+  The gear ratio in the config probably belongs to another extruder.: '設定のギア比は別のエクストルーダーのものである可能性があります。'
   The head did not go back into its dock.: 'ヘッドがドックに戻りませんでした。'
   The head is already set that way: "ヘッドはすでにその設定です"
   The head on the carriage does not read as properly picked up, so it was not parked.: 'キャリッジのヘッドが正しく装着されていると検出されないため、ドックに戻しませんでした。'
@@ -5912,6 +5966,8 @@ translations:
   : 実行中にマクロが失敗しました。スライサーが渡していないパラメーターや、プリンターにないオブジェクトを使うと、マクロはこのように失敗することがよくあります。
   ? 'The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.'
   : '実行中にマクロが失敗しました: {3}。スライサーが渡していないパラメーターや、プリンターにないオブジェクトを使うと、マクロはこのように失敗することがよくあります。'
+  The mark is too close: '印が近すぎます'
+  The mark went in: '印が中に入った'
   The measured offset between toolheads is outside the allowed range.: '測定したツールヘッド間のオフセットが許容範囲外です。'
   The message your printer's macros show (M117): 'プリンターのマクロが表示するメッセージ (M117)'
   The most this hotend melts, any material: "このホットエンドが溶かせる最大量(全材料)"
@@ -6011,6 +6067,7 @@ translations:
   The printer did not start the tower.: "プリンターがタワーを開始しませんでした。"
   The printer doesn't know this material, so Endless Spool can't pair it.: 'プリンターはこの素材を認識していないため、エンドレススプールでペアにできません。'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: 'プリンターは隅で押出しを行い、測定値が一致するまで繰り返します。目視での判断は不要です。'
+  The printer extrudes slowly, then you measure again: 'プリンターがゆっくり押し出した後、もう一度測る'
   The printer finishes this measurement on its own.: 'この測定はプリンターが最後まで行います。'
   The printer halted this print and cannot resume it. Restart from the beginning?: プリンターはこの印刷を停止し、再開できません。最初からやり直しますか？
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: 'プリンターからキャンセルの応答がまだありません。開始シーケンスが終わると停止します。'
@@ -6069,6 +6126,7 @@ translations:
   The printer records lane {} in the toolhead, not this one: 'プリンターの記録ではツールヘッドにあるのはレーン{}で、このレーンではありません'
   'The printer refused that port: check the port (Moonraker is usually 7125).': "プリンターがそのポートを拒否しました: ポートを確認してください(Moonrakerは通常7125)。"
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: 'プリンターが速度制限を元に戻すコマンドを拒否しました。印刷する前に Klipper を再起動してください。'
+  The printer refused to extrude.: 'プリンターが押し出しを拒否しました。'
   The printer rejected the filament configuration. The print was not started.: プリンターがフィラメント設定を拒否しました。印刷は開始されていません。
   The printer replied without CFS status. Check that Klipper is running.: 'プリンターの応答にCFSの状態がありません。Klipperが動作しているか確認してください。'
   The printer reported an error.: "プリンターがエラーを報告しました。"
@@ -6209,6 +6267,7 @@ translations:
   'These tools have incompatible materials loaded:': 'これらのツールには互換性のない素材がロードされています:'
   'These tools have no filament loaded:': 'これらのツールにフィラメントが装填されていません:'
   'These tools have no matching filament loaded:': 'これらのツールに一致するフィラメントが装填されていません:'
+  These would explain the result. Saving restarts Klipper.: '結果に合うエクストルーダーです。保存するとKlipperが再起動します。'
   This .3mf has no sliced plate to print.: 'この .3mf には印刷できるスライス済みプレートがありません。'
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: 'この .3mf はキューに追加する前に G-code に変換する必要があります。ここから印刷してください。'
   The printer's tools changed. Reopen the Tool Map.: "プリンターのツールが変わりました。ツールマップを開き直してください。"
@@ -6679,6 +6738,7 @@ translations:
   Unload the filament first. The printer is power cycled halfway through.: "先にフィラメントをアンロードしてください。途中でプリンターの電源を入れ直します。"
   Unload the filament from the toolhead by hand, then reconnect the Box or restart.: ツールヘッドからフィラメントを手で排出してから、ボックスを再接続するか再起動してください。
   Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: 'ヘッドから排出するか、送りチューブに残ったフィラメントを引き抜いてから、再度装填してください。'
+  Unload the lane first. This needs a loose piece of filament fed by hand.: '先にレーンを排出してください。手で入れる短いフィラメントが必要です。'
   Unload the toolhead by hand, then load again.: ツールヘッドから手動で排出してから、もう一度装填してください。
   Unload the toolhead first: 先にツールヘッドから排出してください
   Unload the toolhead first, then eject the slot.: 先にツールヘッドから排出してから、スロットを取り出してください。
@@ -7084,6 +7144,7 @@ translations:
   '[{}] was found {} times in the config files printer.cfg loads, expected once': "[{}] が printer.cfg の読み込む設定ファイルに {} 回見つかりました (1回のみ想定)"
   a newer version: '新しいバージョン'
   a temporary mesh profile '{}': '一時的なメッシュプロファイル ''{}'''
+  about 10 min: '約10分'
   about 2 min: 約2分
   about 4 min: 約4分
   about 6 min with heat-up: 加熱込みで約6分
@@ -7202,10 +7263,12 @@ translations:
   mm before clog: 詰まりまでの距離 (mm)
   'mm:': 'mm:'
   needs: 必要
+  needs a caliper and a marker: 'ノギスとペンが必要'
   needs approval: 承認が必要
   needs you: '操作が必要'
   never: なし
   never sleeps: スリープしない
+  no gears: 'ギアなし'
   no heat: 加熱なし
   no restart: 再起動なし
   no tone: '音なし'

@@ -123,6 +123,7 @@ class RotationDistanceRunner {
     void publish();
     void publish_buttons();
     void publish_result();
+    void set_words(const std::string& title, const std::string& detail);
 
     PrinterState& state_;
     Clock clock_;
@@ -162,6 +163,8 @@ class RotationDistanceRunner {
     helix::Subject progress_{};
     helix::Subject busy_{};
     helix::Subject has_result_{};
+    helix::Subject has_detail_{};
+    helix::Subject marking_{};
     helix::Subject match_count_{};
     helix::Subject match_{};
     helix::Subject back_hidden_{};

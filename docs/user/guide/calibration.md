@@ -27,7 +27,7 @@ Each tile also says where that calibration stands:
 | **Never run · optional** | Nothing found; worth doing, but not needed for good prints |
 | **Run when needed** | A calibration to run only when you have a reason to, such as a specific print problem |
 
-Only a guided calibration (below) records a **Done** date. A calibration you run from its own tile updates your printer, but its tile keeps showing the value from the configuration.
+A guided calibration (below) and a saved rotation distance record a **Done** date. Any other calibration you run from its own tile updates your printer, but its tile keeps showing the value from the configuration.
 
 The calibration history lives on the printer, so every screen connected to the same printer sees the same dates.
 
@@ -510,6 +510,46 @@ Cut the formed end off, then push the filament back into its lane so the unit lo
 **Save** writes the values to the `[AFC_form_tip]` section of `AFC.cfg`, and AFC uses them from the next unload with no restart. If tip forming is turned off in AFC, HelixScreen asks whether to turn it on too. If `AFC.cfg` has no `[AFC_form_tip]` section, HelixScreen shows the lines to add by hand.
 
 Leaving without saving puts AFC's own values back. If you leave while the filament is moving, that happens once the move ends.
+---
+
+## Rotation Distance
+
+Rotation distance tells Klipper how much filament the extruder moves for each turn. When it is off, every print gets too much or too little plastic. This calibration measures it with a caliper. Run it when you build a printer, change the extruder or its gears, or see over- or under-extrusion on every filament.
+
+### What You Need
+
+- A caliper. A ruler is too coarse: being 1 mm off is already 1%
+- A marker
+- A loose piece of filament you can feed by hand, about 30 cm. If a filament system has a lane loaded, unload it first
+
+The **Rotation distance** tile appears when your Klipper configuration sets a rotation distance for the extruder.
+
+### Measuring
+
+1. Navigate to **Advanced > Calibration > Rotation distance**.
+2. Pick the filament and tap **Start**. The nozzle heats.
+3. Push the filament in by hand. Tap **Extrude 10 mm** until it comes out of the nozzle.
+4. Pick a fixed point where the filament goes in, such as the inlet, the collet or the end of the Bowden tube. Mark the filament about 120 mm from it.
+5. Measure from that point to the mark, tap **Enter distance** and type what the caliper shows. It does not have to be exactly 120.
+6. Tap **Extrude**. The printer feeds 100 mm slowly, which takes just under two minutes. If the mark is closer than 110 mm it feeds 50 mm. Do not touch the filament.
+7. Measure from the same point to the mark again and type the distance. If the mark disappeared into the extruder, tap **The mark went in**.
+
+The nozzle turns off as soon as the filament has been fed.
+
+### The Result
+
+| It says | What to do |
+|---------|------------|
+| **Already accurate** | Nothing. The difference is smaller than a caliper can tell |
+| **New rotation distance** | Tap **Save**. It takes effect right away and stays after a restart |
+| **Far off: check the gears** | The gear ratio in your configuration probably belongs to another extruder. Tap **Fix the gears** and pick your extruder. This restarts Klipper. Then measure again to check it |
+| **The filament hardly moved** | Check that the extruder grips the filament, the nozzle is not clogged, and the motor turns the right way |
+| **Far too much came out** | Tap **Measure again**. The next try feeds only 20 mm |
+
+Typed the wrong number? Tap **Enter it again**; there is no need to extrude again.
+
+After you save, check the flow ratios in your slicer. They were tuned with the old value.
+
 ---
 
 ## Belt Balance

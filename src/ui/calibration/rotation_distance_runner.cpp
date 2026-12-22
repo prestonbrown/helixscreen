@@ -148,6 +148,8 @@ void RotationDistanceRunner::init_subjects() {
     UI_MANAGED_SUBJECT_INT(progress_, 0, "rot_dist_progress", subjects_);
     UI_MANAGED_SUBJECT_INT(busy_, 0, "rot_dist_busy", subjects_);
     UI_MANAGED_SUBJECT_INT(has_result_, 0, "rot_dist_has_result", subjects_);
+    UI_MANAGED_SUBJECT_INT(has_detail_, 0, "rot_dist_has_detail", subjects_);
+    UI_MANAGED_SUBJECT_INT(marking_, 0, "rot_dist_marking", subjects_);
     UI_MANAGED_SUBJECT_INT(match_count_, 0, "rot_dist_match_count", subjects_);
     UI_MANAGED_SUBJECT_INT(match_, 0, "rot_dist_match", subjects_);
     UI_MANAGED_SUBJECT_INT(back_hidden_, 0, "rot_dist_back_hidden", subjects_);
@@ -653,6 +655,7 @@ void RotationDistanceRunner::publish() {
     }
     int progress = 0;
     std::string live;
+    bool marking = false;
     std::string title;
     std::string detail;
     switch (stage) {
@@ -679,9 +682,7 @@ void RotationDistanceRunner::publish() {
                 static_cast<int>(rotation_distance::kMinMarkMm));
         } else {
             title = lv_tr("Load and mark the filament");
-            detail = lv_tr("Push the filament in by hand and extrude until it comes out. Pick a "
-                           "fixed point where it goes in, mark the filament about 120 mm from it, "
-                           "and measure that distance with the caliper.");
+            marking = true;
         }
         break;
     case Stage::Extruding:
@@ -721,9 +722,9 @@ void RotationDistanceRunner::publish() {
         break;
     }
     if (stage != Stage::Result) {
-        title_.set(title);
-        detail_.set(detail);
+        set_words(title, detail);
     }
+    lv_subject_set_int(&marking_, marking ? 1 : 0);
     live_.set(live);
     mark_label_.set(f.mark_mm() > 0.0
                         ? mm_text(f.mark_mm(), 2)
@@ -793,8 +794,13 @@ void RotationDistanceRunner::publish_result() {
         detail = save_error_.empty() ? std::string(lv_tr("Nothing was changed."))
                                      : std::string(lv_tr(save_error_.c_str()));
     }
+    set_words(title, detail);
+}
+
+void RotationDistanceRunner::set_words(const std::string& title, const std::string& detail) {
     title_.set(title);
     detail_.set(detail);
+    lv_subject_set_int(&has_detail_, detail.empty() ? 0 : 1);
 }
 
 void RotationDistanceRunner::publish_buttons() {

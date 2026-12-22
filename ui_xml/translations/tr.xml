@@ -154,6 +154,7 @@
   <translation tag="2. Results show how much to turn each screw" tr="2. Sonuçlar her vidanın ne kadar çevrileceğini gösterir"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" tr="2. İstendiğinde PEI levhayı tabladan çıkarın"/>
   <translation tag="20 minutes" tr="20 dakika"/>
+  <translation tag="20 mm is too short to be exact. Measure again over the full length." tr="20 mm kesin sonuç için çok kısa. Tam uzunlukta yeniden ölçün."/>
   <translation tag="24 Hour" tr="24 Saat"/>
   <translation tag="24-hour" tr="24 saatlik"/>
   <translation tag="24H" tr="24H"/>
@@ -216,6 +217,7 @@
   <translation tag="A few minutes, nearly all of it heating. You judge nothing by eye." tr="Birkaç dakika sürer; sürenin neredeyse tamamı ısıtmaya ayrılır. Gözle değerlendirme yapmanız gerekmez."/>
   <translation tag="A first-layer offset and bed mesh for each material" tr="Her malzeme için ilk katman ofseti ve tabla yüzey haritası"/>
   <translation tag="A folder name in moonraker.conf is unsafe." tr="moonraker.conf içindeki klasör adı güvenli değil."/>
+  <translation tag="A gear ratio in the config is probably wrong, but no extruder we know fits. Measure again to be sure." tr="Yapılandırmadaki dişli oranı muhtemelen yanlış, ancak bilinen hiçbir ekstrüder uymuyor. Emin olmak için yeniden ölçün."/>
   <translation tag="A grid marks a material with a stored bed mesh, loaded at print start for prints that do not mesh." tr="Izgara simgesi, kayıtlı tabla yüzey haritası olan malzemeyi gösterir. Yeni ölçüm yapılmayan baskılarda bu harita başlangıçta yüklenir."/>
   <translation tag="A guided series of towers the firmware prints itself, each sweeping one value of the nonlinear model while you judge the slow and fast sides. Three towers for direct drive, four for Bowden." tr="Firmware, doğrusal olmayan modelin her seferinde bir değerini tarayan test kuleleri basar. Yavaş ve hızlı bölümleri değerlendirirsiniz. Doğrudan beslemede üç, Bowden sisteminde dört kule kullanılır."/>
   <translation tag="A hair is pulled from soft plastic. A skinny dip melts it off." tr="Yumuşak plastikten ince bir iplik çekiliyor. İnce daldırma hareketi bunu eriterek giderir."/>
@@ -262,6 +264,7 @@
   <translation tag="A print started" tr="Baskı başladı"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." tr="Makaralar tablaya yerleştirilmiş olarak işaretliyken baskı başladı. Makaralar hâlâ tabladaysa yazıcıyı hemen acil durdurma (E-stop) ile durdurun."/>
   <translation tag="A print started, so the calibration did not start." tr="Baskı başladığı için kalibrasyon başlatılmadı."/>
+  <translation tag="A print started." tr="Bir baskı başladı."/>
   <translation tag="A print took the printer." tr="Yazıcı baskı işlemi için ayrıldı."/>
   <translation tag="A required setting is missing" tr="Gerekli bir ayar eksik"/>
   <translation tag="A restart is already in progress" tr="Yeniden başlatma zaten devam ediyor"/>
@@ -449,6 +452,7 @@
   <translation tag="Allow cold load/unload" tr="Soğukken Filament Yükleme/Boşaltmaya İzin Ver"/>
   <translation tag="Allow display to sleep during active prints" tr="Baskı sırasında ekranın uyumasına izin ver"/>
   <translation tag="Allwinner" tr="Allwinner"/>
+  <translation tag="Already accurate" tr="Zaten doğru"/>
   <translation tag="Already connecting — wait a moment and try again" tr="Bağlantı kuruluyor — biraz bekleyip yeniden deneyin"/>
   <translation tag="Already mounted" tr="Zaten bağlanmış"/>
   <translation tag="Also keep this mesh for {}. Its prints that do not mesh load it at the start." tr="Bu tabla haritasını {} için de sakla. Yeni ölçüm yapılmayan baskılarda başlangıçta yüklenir."/>
@@ -493,6 +497,7 @@
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." tr="Baskı kafasında başka bir filament bulunduğundan Box, {} filamentini beslemeyecek."/>
   <translation tag="Another filament operation is heating the nozzle." tr="Başka bir filament işlemi nozulu ısıtıyor."/>
   <translation tag="Another print is in progress." tr="Başka bir baskı devam ediyor."/>
+  <translation tag="Another tool was selected." tr="Başka bir takım seçildi."/>
   <translation tag="Another toolhead is active" tr="Başka bir baskı kafası etkin"/>
   <translation tag="Another update is already running" tr="Başka bir güncelleme zaten çalışıyor"/>
   <translation tag="Any notes..." tr="Notlar..."/>
@@ -528,6 +533,7 @@
   <translation tag="Ask before turning off the stepper motors" tr="Adım motorlarını kapatmadan önce sor"/>
   <translation tag="Ask every time" tr="Her seferinde sor"/>
   <translation tag="Ask for parameters" tr="Parametreleri sor"/>
+  <translation tag="Asked for" tr="İstenen"/>
   <translation tag="Assign" tr="Ata"/>
   <translation tag="Assign Klipper macros to control LEDs via on/off, toggle, or presets" tr="LED’leri açma, kapama, değiştirme veya ön ayarlarla kontrol etmek için Klipper makroları ata"/>
   <translation tag="Assign Spool" tr="Makara Ata"/>
@@ -992,6 +998,7 @@
   <translation tag="Change Printer Host" tr="Yazıcı Sunucu Ayarları"/>
   <translation tag="Change Tool" tr="Baskı Kafasını Değiştir"/>
   <translation tag="Change Tool While Paused" tr="Duraklatılmışken Kafayı Değiştir"/>
+  <translation tag="Change distance" tr="Mesafeyi değiştir"/>
   <translation tag="Change heater control?" tr="Isıtıcı kontrolü değiştirilsin mi?"/>
   <translation tag="Change it before starting the print." tr="Baskıyı başlatmadan önce değiştirin."/>
   <translation tag="Change nozzle size on {}?" tr="{} kafasının nozul çapı değiştirilsin mi?"/>
@@ -1031,6 +1038,7 @@
   <translation tag="Check that the camera&apos;s live view works, or turn off timelapse for this print, then resume." tr="Kameranın canlı görüntüsünü kontrol edin veya bu baskı için hızlandırılmış çekimi kapatıp devam edin."/>
   <translation tag="Check that the cutter cut fully and pull the filament back by hand if needed, then retry." tr="Kesicinin filamenti tamamen kestiğini kontrol edin. Gerekirse filamenti elle geri çekip yeniden deneyin."/>
   <translation tag="Check that the cutter mechanism is properly installed" tr="Kesici mekanizmanın doğru takıldığını kontrol edin"/>
+  <translation tag="Check that the extruder grips it, the nozzle is not clogged, and it turns the right way." tr="Ekstrüderin filamenti kavradığını, nozulun tıkalı olmadığını ve doğru yöne döndüğünü kontrol edin."/>
   <translation tag="Check that the model fits the bed and that the slicer&apos;s bed size matches this printer, and check macros that park or purge." tr="Modelin tablaya sığdığını, dilimleyicideki tabla ölçülerinin yazıcıyla eşleştiğini ve park/temizleme makrolarını kontrol edin."/>
   <translation tag="Check that the printer is powered on and connected to the network" tr="Yazıcının açık ve ağa bağlı olduğunu kontrol edin"/>
   <translation tag="Check that the spool turns freely and lane {1}&apos;s tube is not kinked, and clear debris from the pinch roller." tr="Makaranın serbestçe döndüğünü, {1} kanalındaki tüpün bükülmediğini kontrol edin ve baskı silindirindeki kalıntıları temizleyin."/>
@@ -1189,6 +1197,7 @@
   <translation tag="Clog in head T{1}" tr="T{1} kafasında tıkanıklık"/>
   <translation tag="Clogged nozzle? Extruding is optional: tap Done to go on." tr="Nozul tıkalı mı? Filament çıkarma isteğe bağlıdır; devam etmek için Bitti&apos;ye dokunun."/>
   <translation tag="Close" tr="Kapat"/>
+  <translation tag="Close enough for a full test" tr="Tam test için yeterince yakın"/>
   <translation tag="Close feeder" tr="Besleyiciyi kapat"/>
   <translation tag="Close feeder macro" tr="Besleyici kapatma makrosu"/>
   <translation tag="Close the Box lid, check the Box power and start drying again. If it keeps failing, the heater or its sensor needs checking." tr="Kutu kapağını kapatın, kutunun güç bağlantısını kontrol edip kurutmayı yeniden başlatın. Hata sürerse ısıtıcı ve sensörünü kontrol edin."/>
@@ -1425,6 +1434,7 @@
   <translation tag="Could not restore the previous IPv4 settings yet. Retrying for up to two minutes." tr="Önceki IPv4 ayarları henüz geri yüklenemedi. İki dakikaya kadar yeniden denenecek."/>
   <translation tag="Could not restore the stock screen" tr="Orijinal ekran geri yüklenemedi"/>
   <translation tag="Could not restore: {}" tr="Geri yüklenemedi: {}"/>
+  <translation tag="Could not save" tr="Kaydedilemedi"/>
   <translation tag="Could not save filament" tr="Filament kaydedilemedi"/>
   <translation tag="Could not save the drying state" tr="Kurutma durumu kaydedilemedi"/>
   <translation tag="Could not save the drying state: nothing was heated" tr="Kurutma durumu kaydedilemedi: hiçbir ısıtıcı çalıştırılmadı"/>
@@ -1618,10 +1628,13 @@
   <translation tag="Distance from hub to toolhead" tr="Dağıtıcıdan baskı kafasına mesafe"/>
   <translation tag="Distance from lane extruder to hub" tr="Kanal ekstrüderinden dağıtıcıya mesafe"/>
   <translation tag="Distance from toolhead sensor to nozzle tip" tr="Kafa sensöründen nozul ucuna mesafe"/>
+  <translation tag="Distance left" tr="Kalan mesafe"/>
   <translation tag="Distance moved per jog button tap" tr="Hareket düğmesine her dokunuştaki mesafe"/>
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." tr="Hareket düğmesine her dokunuşta gidilen mesafe. Ok düzenlerinde her mesafe ayrı adım olarak bulunur."/>
+  <translation tag="Distance to the mark" tr="İşarete olan mesafe"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." tr="Kaplamalı nozula soğuk çekme uygulamayın. İşlem etkin baskı kafasında yapılır."/>
   <translation tag="Do not power off your printer." tr="Yazıcınızı kapatmayın."/>
+  <translation tag="Do not touch the filament until this is done." tr="Bitene kadar filamente dokunmayın."/>
   <translation tag="Do not touch the filament yet." tr="Henüz filamente dokunmayın."/>
   <translation tag="Do not touch the nozzle or bed" tr="Nozula veya tablaya dokunmayın"/>
   <translation tag="Do not touch the nozzle or the bed." tr="Nozula veya tablaya dokunmayın."/>
@@ -1806,6 +1819,8 @@
   <translation tag="Enter a subnet mask." tr="Alt ağ maskesini girin."/>
   <translation tag="Enter a value from 0 to {}" tr="0 ile {} arasında bir değer girin"/>
   <translation tag="Enter an IP address." tr="IP adresini girin."/>
+  <translation tag="Enter distance" tr="Mesafe gir"/>
+  <translation tag="Enter it again" tr="Yeniden gir"/>
   <translation tag="Enter network name" tr="Ağ adını girin"/>
   <translation tag="Enter password" tr="Parolayı girin"/>
   <translation tag="Enter printer IP address first" tr="Önce yazıcının IP adresini girin"/>
@@ -1891,6 +1906,7 @@
   <translation tag="Extra distance to move once sensors clear" tr="Sensörler boşa çıktıktan sonra gidilecek ek mesafe"/>
   <translation tag="Extra prime to compensate ooze" tr="Sızmayı telafi etmek için ek filament verme"/>
   <translation tag="Extrude" tr="Filament İlerlet"/>
+  <translation tag="Extrude 10 mm" tr="10 mm ekstrüde et"/>
   <translation tag="Extrude Length" tr="Filament Çıkarma Uzunluğu"/>
   <translation tag="Extrude Speed" tr="Filament Çıkarma Hızı"/>
   <translation tag="Extrude failed: {}" tr="Filament çıkarma başarısız: {}"/>
@@ -1912,6 +1928,7 @@
   <translation tag="Extruder motor calibration failed" tr="Ekstrüder motor kalibrasyonu başarısız"/>
   <translation tag="Extruder to Nozzle" tr="Ekstrüderden Nozula"/>
   <translation tag="Extruder too cold" tr="Ekstrüder çok soğuk"/>
+  <translation tag="Extruding" tr="Ekstrüde ediliyor"/>
   <translation tag="Extruding prime line..." tr="İlk filament çizgisi basılıyor..."/>
   <translation tag="Extruding..." tr="Filament sürülüyor..."/>
   <translation tag="Extrusion too large for {}" tr="{} için ekstrüzyon miktarı çok fazla"/>
@@ -2056,6 +2073,8 @@
   <translation tag="FanSelect" tr="FanSelect"/>
   <translation tag="Fans" tr="Fanlar"/>
   <translation tag="Fans besides the part cooling fan. Control them on the Fans screen." tr="Parça soğutma fanı dışındaki fanlar. Bunları Fanlar ekranından yönetin."/>
+  <translation tag="Far off: check the gears" tr="Çok sapmış: dişlileri kontrol edin"/>
+  <translation tag="Far too much came out" tr="Çok fazla filament çıktı"/>
   <translation tag="Farther" tr="Daha Uzak"/>
   <translation tag="Fast sections print at {}, {} of the {} limit of {}." tr="Hızlı bölümler {} hızında basılır; bu, {} oranına karşılık gelir ({} sınırı: {})."/>
   <translation tag="Fast: {}, {}." tr="Hızlı: {}, {}."/>
@@ -2165,6 +2184,7 @@
   <translation tag="Filament saved" tr="Filament kaydedildi"/>
   <translation tag="Filament sensor available for runout detection" tr="Filament bitiş algılaması için sensör kullanılabilir"/>
   <translation tag="Filament sensor available. Add to config for runout detection?" tr="Filament sensörü mevcut. Bitiş algılaması için yapılandırmaya eklensin mi?"/>
+  <translation tag="Filament should come out of the nozzle." tr="Nozuldan filament çıkmalı."/>
   <translation tag="Filament slot menu" tr="Filament yuvası menüsü"/>
   <translation tag="Filament snapped inside CFS" tr="Filament CFS içinde koptu"/>
   <translation tag="Filament stalled between CFS hub and extruder sensor" tr="Filament CFS dağıtıcısı ile ekstrüder sensörü arasında takıldı"/>
@@ -2227,6 +2247,7 @@
   <translation tag="Fit the induction heater&apos;s safety model" tr="İndüksiyon ısıtıcısının güvenlik modelini ayarla"/>
   <translation tag="Fix or remove that include line, then restart Klipper." tr="İlgili include satırını düzeltin veya kaldırın, ardından Klipper&apos;ı yeniden başlatın."/>
   <translation tag="Fix the cause, then run the command again. A Klipper restart also clears the error." tr="Nedeni giderin, ardından komutu yeniden çalıştırın. Klipper&apos;ı yeniden başlatmak da hatayı temizler."/>
+  <translation tag="Fix the gears" tr="Dişlileri düzelt"/>
   <translation tag="Fix the macro on that line, then restart Klipper." tr="O satırdaki makroyu düzeltip Klipper&apos;ı yeniden başlatın."/>
   <translation tag="Fix the reason shown for the shutdown, then restart the firmware." tr="Kapanmaya neden olan sorunu giderin, ardından firmware’i yeniden başlatın."/>
   <translation tag="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper." tr="Yazıcı yapılandırmasındaki yazımı düzeltin veya satırı kaldırın, ardından Klipper&apos;ı yeniden başlatın."/>
@@ -2249,6 +2270,7 @@
   <translation tag="Flow calibration is not allowed for this filament with a 0.2 mm nozzle." tr="Bu filamentin 0,2 mm nozulla akış kalibrasyonu desteklenmiyor."/>
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." tr="Akış kalibrasyonu desteklemeyen bir filament ve nozul çifti için etkinleştirilmiş."/>
   <translation tag="Flow calibration not allowed for {}" tr="{} için akış kalibrasyonuna izin verilmiyor"/>
+  <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." tr="Dilimleyicide ayarlanan akış oranları eski değere göreydi. Yeniden kontrol edin."/>
   <translation tag="Flow type" tr="Akış türü"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." tr="Akış: dişlinin beslediğinin ne kadarını ekstrüderin aldığı."/>
   <translation tag="FlowGuard" tr="FlowGuard"/>
@@ -2330,6 +2352,7 @@
   <translation tag="Gear Spool Speed" tr="Makara dişlisi hızı"/>
   <translation tag="Gear Unload Speed" tr="Boşaltma Dişlisi Hızı"/>
   <translation tag="Gear motor synced" tr="Dişli motoru eşitlendi"/>
+  <translation tag="Gear ratio {}" tr="Dişli oranı {}"/>
   <translation tag="Gear sync" tr="Dişli eşitleme"/>
   <translation tag="Generic" tr="Genel"/>
   <translation tag="Get help and share feedback" tr="Yardım al ve geri bildirim gönder"/>
@@ -2768,6 +2791,7 @@
   <translation tag="It runs on its own" tr="Kendi kendine çalışır"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." tr="Tamamlandığında sonucu kaydeder ve Klipper&apos;ı yeniden başlatır."/>
   <translation tag="It starts with your {} macro." tr="{} makronuzla başlar."/>
+  <translation tag="It waited too long, so the nozzle was turned off." tr="Çok uzun beklendi, bu yüzden nozul kapatıldı."/>
   <translation tag="It will be hidden from this list." tr="Bu listeden gizlenecek."/>
   <translation tag="It&apos;s a new spool" tr="Bu yeni bir makara"/>
   <translation tag="It&apos;s a tool" tr="Bu bir baskı kafası"/>
@@ -2805,6 +2829,7 @@
   <translation tag="Keep Printing" tr="Baskıya Devam Et"/>
   <translation tag="Keep Spool Info on Eject" tr="Çıkarırken makara bilgilerini koru"/>
   <translation tag="Keep Tuning" tr="Ayarlamaya Devam Et"/>
+  <translation tag="Keep a loose piece of filament, a marker and a caliper at hand." tr="Boşta bir filament parçası, bir kalem ve bir kumpas hazır bulundurun."/>
   <translation tag="Keep clear of the printer while the toolhead is moving" tr="Baskı kafası hareket ederken yazıcıdan uzak durun"/>
   <translation tag="Keep current" tr="Mevcut değeri koru"/>
   <translation tag="Keep current ({})" tr="Mevcut değeri koru ({})"/>
@@ -2950,6 +2975,7 @@
   <translation tag="Leave empty for no unit" tr="Birim kullanmamak için boş bırakın"/>
   <translation tag="Leave it" tr="Olduğu gibi bırak"/>
   <translation tag="Leave it off" tr="Kapalı bırak"/>
+  <translation tag="Leave the filament free to move. This is slow on purpose." tr="Filamentin serbestçe hareket etmesine izin verin. Bilerek yavaştır."/>
   <translation tag="Leave this off for a clogged nozzle." tr="Nozul tıkalıysa bu seçeneği kapalı bırakın."/>
   <translation tag="LedSelect" tr="LedSelect"/>
   <translation tag="Left" tr="Sol"/>
@@ -3027,12 +3053,14 @@
   <translation tag="Load Profile" tr="Profil Yükle"/>
   <translation tag="Load T{}" tr="T{} yükle"/>
   <translation tag="Load a filament first before trying to unload" tr="Boşaltmayı denemeden önce bir filament yükleyin"/>
+  <translation tag="Load a loose piece of filament by hand" tr="Boşta bir filament parçasını elle yükleyin"/>
   <translation tag="Load a matching spool, or load any slot by hand and resume." tr="Eşleşen bir makara takın veya herhangi bir yuvayı elle yükleyip baskıya devam edin."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" tr="Bu yuvaya yeni bir makara takın veya eşleşen makaraya geçmek için otomatik takviyeyi açın"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." tr="{} bölümüne yeni bir makara takın veya uyumlu makaradan otomatik takviyeyi açıp baskıyı sürdürün."/>
   <translation tag="Load a spool into the lane first" tr="Önce kanala bir makara yerleştirin"/>
   <translation tag="Load all stopped" tr="Tüm yükleme işlemleri durdu"/>
   <translation tag="Load and Measure" tr="Yükle ve Ölç"/>
+  <translation tag="Load and mark the filament" tr="Filamenti yükleyin ve işaretleyin"/>
   <translation tag="Load and purge" tr="Yükle ve Nozul Temizle"/>
   <translation tag="Load and unload" tr="Yükle ve Boşalt"/>
   <translation tag="Load and unload filament at the tool by hand" tr="Filamenti baskı kafasına elle yükleyin veya boşaltın"/>
@@ -3193,6 +3221,7 @@
   <translation tag="Maintenance Task" tr="Bakım Görevi"/>
   <translation tag="Make a smaller adjustment." tr="Daha küçük bir ayar yapın."/>
   <translation tag="Make color, material and spool changes in Spoolman." tr="Renk, malzeme ve makara değişikliklerini Spoolman üzerinden yapın."/>
+  <translation tag="Make it at least {} mm from the point you measure to." tr="Ölçtüğünüz noktadan en az {} mm uzağa koyun."/>
   <translation tag="Make sure every nozzle is clean." tr="Tüm nozulların temiz olduğundan emin olun."/>
   <translation tag="Make sure every nozzle is clean. Clear the bed first." tr="Tüm nozulların temiz olduğundan emin olun. Önce tablayı boşaltın."/>
   <translation tag="Make sure motor power is on, reseat the driver and check its pin in the printer&apos;s configuration, then restart the firmware." tr="Motor beslemesini kontrol edin, sürücüyü yeniden yerine oturtun ve yapılandırmadaki pin atamasını doğrulayın; ardından firmware’i yeniden başlatın."/>
@@ -3222,6 +3251,8 @@
   <translation tag="Mark a printer you enclosed yourself" tr="Sonradan kabine aldığınız yazıcıyı işaretleyin"/>
   <translation tag="Mark available failed" tr="Kullanılabilir olarak işaretleme başarısız"/>
   <translation tag="Mark done" tr="Tamamlandı Olarak İşaretle"/>
+  <translation tag="Mark it about 120 mm from a fixed point, such as the inlet" tr="Giriş gibi sabit bir noktadan yaklaşık 120 mm uzağı işaretleyin"/>
+  <translation tag="Mark it and measure to the mark with a caliper" tr="İşaretleyin ve kumpasla işarete kadar ölçün"/>
   <translation tag="Mark {} done?" tr="{} tamamlandı olarak işaretlensin mi?"/>
   <translation tag="Master volume level" tr="Ana ses seviyesi"/>
   <translation tag="Match Mode" tr="Eşleştirme Modu"/>
@@ -3257,6 +3288,8 @@
   <translation tag="Measure again" tr="Yeniden ölç"/>
   <translation tag="Measure each toolhead&apos;s X, Y and Z offset (about 20 minutes)" tr="Her baskı kafasının X, Y ve Z ofsetini ölç (yaklaşık 20 dakika)"/>
   <translation tag="Measure every tool&apos;s XYZ offset automatically" tr="Her baskı kafasının XYZ ofsetini otomatik ölç"/>
+  <translation tag="Measure from that point to the mark" tr="O noktadan işarete kadar ölçün"/>
+  <translation tag="Measure from the same point to the mark." tr="Aynı noktadan işarete kadar ölçün."/>
   <translation tag="Measure pressure advance" tr="Pressure Advance değerini ölç"/>
   <translation tag="Measure pressure advance automatically" tr="Pressure Advance değerini otomatik ölç"/>
   <translation tag="Measure resonances" tr="Rezonansları ölç"/>
@@ -3362,6 +3395,7 @@
   <translation tag="Move the toolhead end to end by hand to spread it." tr="Eşit dağıtmak için baskı kafasını elle bir uçtan diğerine hareket ettirin."/>
   <translation tag="Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings." tr="Baskı kafasını hareket ettirin, eksenleri referanslayın, tablayı düzleyin; sıcaklıkları, fanları ve diğer hareket ayarlarını hassas biçimde düzenleyin."/>
   <translation tag="Move would go past the printer&apos;s limits" tr="Hareket, yazıcının sınırlarını aşacak"/>
+  <translation tag="Moved" tr="Hareket"/>
   <translation tag="Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal." tr="Her eksenin titreşim frekanslarını ölçmek için baskı kafasını hareket ettirir. 2–3 dakika sürer. Yazıcının ses çıkarması normaldir."/>
   <translation tag="Moves to {} {:g} mm, below this printer&apos;s {:g} mm." tr="{} eksenini {:g} mm konumuna taşımaya çalışıyor; bu yazıcının {:g} mm alt sınırının altında."/>
   <translation tag="Moves to {} {:g} mm, past this printer&apos;s {:g} mm." tr="{} eksenini {:g} mm konumuna taşımaya çalışıyor; bu yazıcının {:g} mm üst sınırının üzerinde."/>
@@ -3440,6 +3474,7 @@
   <translation tag="New plugin available: {}. Enable it in Settings &gt; Plugins." tr="Yeni eklenti mevcut: {}. Ayarlar &gt; Eklentiler bölümünden etkinleştirin."/>
   <translation tag="New printer successfully added" tr="Yeni yazıcı başarıyla eklendi"/>
   <translation tag="New profile name" tr="Yeni profil adı"/>
+  <translation tag="New rotation distance" tr="Yeni dönüş mesafesi"/>
   <translation tag="Next" tr="İleri"/>
   <translation tag="Next Layer" tr="Sonraki Katman"/>
   <translation tag="Next Zone" tr="Sonraki bölge"/>
@@ -3518,6 +3553,7 @@
   <translation tag="No file loaded" tr="Yüklü dosya yok"/>
   <translation tag="No file to reprint" tr="Yeniden yazdırılacak dosya yok"/>
   <translation tag="No files available for printing" tr="Yazdırılabilecek dosya yok"/>
+  <translation tag="No gear ratio set" tr="Dişli oranı ayarlı değil"/>
   <translation tag="No hotend" tr="Sıcak uç yok"/>
   <translation tag="No hub configured" tr="Yapılandırılmış dağıtıcı yok"/>
   <translation tag="No humidity sensor detected" tr="Nem sensörü algılanmadı"/>
@@ -3605,6 +3641,7 @@
   <translation tag="No width sensor detected" tr="Filament çap sensörü algılanmadı"/>
   <translation tag="None" tr="Yok"/>
   <translation tag="None (disable)" tr="Yok (devre dışı)"/>
+  <translation tag="None of these" tr="Hiçbiri"/>
   <translation tag="Nonlinear" tr="Doğrusal olmayan"/>
   <translation tag="Nonlinear Pressure Advance" tr="Doğrusal Olmayan Pressure Advance"/>
   <translation tag="Nonlinear offset" tr="Doğrusal olmayan ofset"/>
@@ -3681,6 +3718,7 @@
   <translation tag="Nothing to tune here" tr="Burada ayarlanacak bir şey yok"/>
   <translation tag="Nothing to unload: no filament at the nozzle" tr="Boşaltılacak bir şey yok: nozulda filament bulunmuyor"/>
   <translation tag="Nothing waits to be saved." tr="Kaydedilmeyi bekleyen değişiklik yok."/>
+  <translation tag="Nothing was changed." tr="Hiçbir şey değiştirilmedi."/>
   <translation tag="Nothing was changed. Temperature and material are kept, so a retry is one tap." tr="Hiçbir şey değiştirilmedi. Sıcaklık ve malzeme ayarları korundu; tek dokunuşla yeniden deneyebilirsiniz."/>
   <translation tag="Nothing was saved" tr="Hiçbir şey kaydedilmedi"/>
   <translation tag="Nothing was saved and the heaters are off." tr="Hiçbir şey kaydedilmedi ve ısıtıcılar kapalı."/>
@@ -4307,6 +4345,7 @@
   <translation tag="Purging old filament" tr="Eski filament temizleniyor"/>
   <translation tag="Purging..." tr="Filament temizleniyor..."/>
   <translation tag="Push filament into the toolhead by hand, then tap Resume." tr="Filamenti baskı kafasına elle itin, ardından Devam Et’e dokunun."/>
+  <translation tag="Push it in by hand and extrude until it comes out" tr="Elle itin ve çıkana kadar ekstrüde edin"/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." tr="Temizleme filamentini durana kadar ekstrüdere itin, ardından Ekstrüde Et seçeneğine dokunun."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." tr="Filamenti durana kadar ekstrüdere itin. Otomatik olarak kavranır; gerekirse Ekstrüde Et seçeneğine dokunun."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." tr="Filamenti ekstrüder kavrayana kadar baskı kafasına itin, ardından yeniden deneyin."/>
@@ -4386,6 +4425,7 @@
   <translation tag="Ready" tr="Hazır"/>
   <translation tag="Ready for filament operations" tr="Filament işlemleri için hazır"/>
   <translation tag="Ready to calibrate" tr="Kalibrasyona hazır"/>
+  <translation tag="Ready to extrude" tr="Ekstrüzyona hazır"/>
   <translation tag="Rear" tr="Arka"/>
   <translation tag="Rear Left" tr="Arka sol"/>
   <translation tag="Rear Right" tr="Arka sağ"/>
@@ -4654,6 +4694,7 @@
   <translation tag="Rotate" tr="Döndür"/>
   <translation tag="Rotating tips for using your printer" tr="Yazıcınızı kullanmaya yönelik dönüşümlü ipuçları"/>
   <translation tag="Rotation" tr="Döndürme"/>
+  <translation tag="Rotation distance" tr="Dönüş mesafesi"/>
   <translation tag="Rotation: %d° - %ds remaining (or wait to retry)" tr="Dönüş: %d° - %ds kaldı (veya yeniden denemeyi bekleyin)"/>
   <translation tag="Round lines with gaps; peels off" tr="Aralıklı yuvarlak çizgiler; tabladan ayrılıyor"/>
   <translation tag="Round {}" tr="Tur {}"/>
@@ -4751,7 +4792,9 @@
   <translation tag="Save a support bundle" tr="Destek paketi kaydet"/>
   <translation tag="Save all" tr="Tümünü Kaydet"/>
   <translation tag="Save and Restart" tr="Kaydet ve Yeniden Başlat"/>
+  <translation tag="Save and restart" tr="Kaydet ve yeniden başlat"/>
   <translation tag="Save and restart Klipper" tr="Kaydet ve Klipper&apos;ı Yeniden Başlat"/>
+  <translation tag="Save anyway" tr="Yine de kaydet"/>
   <translation tag="Save as {} mesh?" tr="{} ağı olarak kaydedilsin mi?"/>
   <translation tag="Save calibration" tr="Kalibrasyonu kaydet"/>
   <translation tag="Save changes to persist them across restarts?" tr="Değişiklikler yeniden başlatma sonrasında da korunsun mu?"/>
@@ -4761,6 +4804,7 @@
   <translation tag="Save offsets?" tr="Ofsetler kaydedilsin mi?"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." tr="Z ofsetini baskıdan sonra kaydedin: kaydetmek Klipper&apos;ı yeniden başlatır."/>
   <translation tag="Save the changes to this spool?" tr="Bu makaraya yapılan değişiklikler kaydedilsin mi?"/>
+  <translation tag="Save the corrected value" tr="Düzeltilen değeri kaydedin"/>
   <translation tag="Save the new heater values to printer.cfg?" tr="Yeni ısıtıcı değerleri printer.cfg dosyasına kaydedilsin mi?"/>
   <translation tag="Save the new heater values to printer.cfg? Klipper restarts." tr="Yeni ısıtıcı değerleri printer.cfg dosyasına kaydedilsin mi? Klipper yeniden başlatılır."/>
   <translation tag="Save tip forming" tr="Uç şekillendirmeyi kaydet"/>
@@ -4809,6 +4853,7 @@
   <translation tag="Saves when the load on {} finishes." tr="{} üzerine yükleme tamamlandığında kaydeder."/>
   <translation tag="Saves when the unload finishes." tr="Boşaltma tamamlandığında kaydeder."/>
   <translation tag="Saves when the unload on {} finishes." tr="{} üzerindeki boşaltma tamamlandığında kaydeder."/>
+  <translation tag="Saving" tr="Kaydediliyor"/>
   <translation tag="Saving 1 result" tr="1 sonuç kaydediliyor"/>
   <translation tag="Saving Configuration..." tr="Yapılandırma kaydediliyor..."/>
   <translation tag="Saving Z-offset..." tr="Z ofseti kaydediliyor..."/>
@@ -5125,6 +5170,7 @@
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." tr="Bazı filamentler dilimleyicide belirlenen malzemelerle eşleşmiyor."/>
   <translation tag="Some mapped slots are short on filament:" tr="Eşleştirilmiş bazı yuvalardaki filament miktarı yetersiz:"/>
   <translation tag="Some settings will take effect after restart." tr="Bazı ayarlar yeniden başlatmadan sonra geçerli olacak."/>
+  <translation tag="Something else changed the nozzle temperature." tr="Nozul sıcaklığını başka bir şey değiştirdi."/>
   <translation tag="Something is on the build plate" tr="Baskı tablasının üzerinde bir şey var"/>
   <translation tag="Something on the bed?" tr="Tablanın üzerinde bir şey mi var?"/>
   <translation tag="Something rests on the bed, the nozzle is touching it, or the load cell has a fault." tr="Tablanın üzerinde bir nesne var, nozul tablaya temas ediyor veya yük hücresinde arıza var."/>
@@ -5496,6 +5542,7 @@
   <translation tag="That turn didn&apos;t register yet. Loosen {0} one more full turn." tr="Bu çevirme hareketi henüz algılanmadı. {0} gergisini bir tam tur daha gevşetin."/>
   <translation tag="That turn didn&apos;t register yet. Tighten {0} a little more." tr="Bu çevirme hareketi henüz algılanmadı. {0} gergisini biraz daha sıkın."/>
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." tr="Bu çevirme hareketi henüz algılanmadı. {0} gergisini bir tam tur daha sıkın."/>
+  <translation tag="That was a big change. Measure again to check it." tr="Bu büyük bir değişiklikti. Kontrol için yeniden ölçün."/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" tr="ACE, yüklü filamenti ekstrüderle birlikte iter. Sürücü, yükleme sonrasında Besleme Desteğini açar."/>
   <translation tag="The ACE state can&apos;t be read." tr="ACE durumu okunamıyor."/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." tr="BLTouch pimi, yazılımın beklediği durumu bildirmedi. Pim eğilmiş veya sıkışmış olabilir; kırmızı yanıp sönen öz test hatası, gevşek kablo ya da dokunma modu ayarı gerektiren uyumlu bir sensör olabilir."/>
@@ -5582,9 +5629,11 @@
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" tr="Rehber, her şerit başladığında yazıcının gönderdiği mesajı bekler. Yazıcı yapılandırması bu mesajı gönderen modülü yüklemiyor. printer.cfg dosyasına şu satırı ekleyin, Klipper&apos;ı yeniden başlatın ve tekrar deneyin: [respond]"/>
   <translation tag="The colors this head was printed in" tr="Bu kafanın basıldığı renkler"/>
   <translation tag="The colors this unit was printed in" tr="Bu ünitenin basıldığı renkler"/>
+  <translation tag="The config has no rotation distance for this extruder." tr="Yapılandırmada bu ekstrüder için dönüş mesafesi yok."/>
   <translation tag="The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper&apos;s message names the file." tr="Yapılandırma, bulunmayan bir dosyayı içeriyor veya açmaya çalışıyor. Genellikle kaldırılan bir eklentinin bıraktığı include satırından kaynaklanır. Dosyanın adı Klipper mesajında belirtilir."/>
   <translation tag="The configuration names pin &apos;{1}&apos;, which board &apos;{2}&apos; does not have." tr="Yapılandırmada belirtilen &apos;{1}&apos; pini, &apos;{2}&apos; kartında bulunmuyor."/>
   <translation tag="The configuration needs a missing module" tr="Yapılandırma, eksik bir modül gerektiriyor"/>
+  <translation tag="The connection dropped while filament was moving. Mark the filament again." tr="Filament hareket ederken bağlantı koptu. Filamenti yeniden işaretleyin."/>
   <translation tag="The connection to Klipper was lost" tr="Klipper bağlantısı kesildi"/>
   <translation tag="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled." tr="Kontrol kartı istenen adım hızına yetişemedi. Genellikle yüksek mikro-adımlama ile yüksek hızın birleşmesi veya ana bilgisayarın takılması nedeniyle olur."/>
   <translation tag="The controller boards Klipper runs on. See their load in the system settings." tr="Klipper&apos;ın çalıştığı kontrol kartları. Yük durumlarını sistem ayarlarında inceleyin."/>
@@ -5596,6 +5645,7 @@
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" tr="Kesici bıçak geri dönmedi — kesme mekanizmasına dolanmış filament olup olmadığını kontrol edin"/>
   <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." tr="Kesici kalibre edilmedi. Filamenti takım kafasından elle çekip çıkarın, ardından Kalibrasyon &gt; Kesici konumu adımını çalıştırın. Az önce kalibre ettiniz mi? Konumu yüklemek için Klipper&apos;ı yeniden başlatın."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" tr="Kesici hizası bozulmuş — CALIBRATE_CUT_POS ile yeniden kalibre edin"/>
+  <translation tag="The difference is smaller than a caliper can tell. Nothing to change." tr="Fark bir kumpasın ölçebileceğinden küçük. Değiştirilecek bir şey yok."/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" tr="Bu ünite için gösterilecek çizim. Otomatik seçim sistemin bildirdiğini kullanır"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." tr="{1} motor sürücüsü aşırı ısındı. Genellikle çalışma akımının çok yüksek olması veya sürücü soğutmasının yetersizliği nedeniyle olur."/>
   <translation tag="The driver for {1} reported an error, and the firmware stopped the printer." tr="{1} motor sürücüsü hata bildirdi ve ürün yazılımı yazıcıyı durdurdu."/>
@@ -5620,6 +5670,7 @@
   <translation tag="The filament did not leave the toolhead" tr="Filament baskı kafasından çıkmadı"/>
   <translation tag="The filament did not reach the head in time." tr="Filament baskı kafasına zamanında ulaşmadı."/>
   <translation tag="The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again." tr="Filament nozula ulaşmadı. CFS hata bildirmedi ancak baskı kafası sensörü hâlâ filament algılamıyor. Makaranın doğru oturduğunu ve filament yolunun açık olduğunu kontrol edip yeniden deneyin."/>
+  <translation tag="The filament hardly moved" tr="Filament neredeyse hiç hareket etmedi"/>
   <translation tag="The filament left the slot" tr="Filament yuvadan çıktı"/>
   <translation tag="The filament may have snapped or the feed tube come loose. Clear any broken piece and seat the tube at both ends, then load the head again." tr="Filament kopmuş veya besleme tüpü gevşemiş olabilir. Kopuk parçaları çıkarın, tüpün iki ucunu yerine oturtun ve kafaya yeniden filament yükleyin."/>
   <translation tag="The filament may not have fully retracted — try again or manually pull" tr="Filament tamamen geri çekilmemiş olabilir — yeniden deneyin veya elle çekin"/>
@@ -5663,6 +5714,8 @@
   <translation tag="The gateway does not answer ping, but the internet works" tr="Ağ geçidi ping isteğine yanıt vermiyor ancak internet çalışıyor"/>
   <translation tag="The gateway is not a valid address." tr="Ağ geçidi adresi geçersiz."/>
   <translation tag="The gateway is not on the same subnet as the IP address." tr="Ağ geçidi IP adresiyle aynı alt ağda değil."/>
+  <translation tag="The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight." tr="Yapılandırmadaki dişli oranı muhtemelen yanlış. Sonraki deneme işaret görünür kalsın diye yalnızca 20 mm ekstrüde eder."/>
+  <translation tag="The gear ratio in the config probably belongs to another extruder." tr="Yapılandırmadaki dişli oranı muhtemelen başka bir ekstrüdere ait."/>
   <translation tag="The head did not go back into its dock." tr="Baskı kafası yuvasına geri dönmedi."/>
   <translation tag="The head is already set that way" tr="Baskı kafası zaten bu şekilde ayarlı"/>
   <translation tag="The head on the carriage does not read as properly picked up, so it was not parked." tr="Taşıyıcıdaki baskı kafası doğru takılmış olarak algılanmadığı için yuvasına bırakılamadı."/>
@@ -5709,6 +5762,8 @@
   <translation tag="The lowest strip you can pick: the one before you backed off." tr="Seçebileceğiniz en alçak şerit: geri çekilmeden önceki şerit."/>
   <translation tag="The macro failed while running. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." tr="Makro çalışırken başarısız oldu. Genellikle dilimleyicinin göndermediği bir parametreyi veya yazıcıda bulunmayan bir nesneyi kullandığında bu hata oluşur."/>
   <translation tag="The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." tr="Makro çalışırken başarısız oldu: {3}. Genellikle dilimleyicinin göndermediği bir parametreyi veya yazıcıda bulunmayan bir nesneyi kullandığında bu hata oluşur."/>
+  <translation tag="The mark is too close" tr="İşaret çok yakın"/>
+  <translation tag="The mark went in" tr="İşaret içeri girdi"/>
   <translation tag="The measured offset between toolheads is outside the allowed range." tr="Baskı kafaları arasında ölçülen ofset izin verilen aralığın dışında."/>
   <translation tag="The message your printer&apos;s macros show (M117)" tr="Yazıcı makrolarının gösterdiği mesaj (M117)"/>
   <translation tag="The most this hotend melts, any material" tr="Bu hotend&apos;in herhangi bir malzemede eritebildiği en yüksek miktar"/>
@@ -5802,6 +5857,7 @@
   <translation tag="The printer did not start the tower." tr="Yazıcı test kulesini başlatamadı."/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." tr="Yazıcı bu malzemeyi tanımıyor; bu nedenle Endless Spool eşleştiremiyor."/>
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." tr="Yazıcı bir köşede ekstrüzyon yapar ve ölçümler tutarlı olana kadar tekrarlar. Görsel değerlendirme gerekmez."/>
+  <translation tag="The printer extrudes slowly, then you measure again" tr="Yazıcı yavaşça ekstrüde eder, sonra yeniden ölçersiniz"/>
   <translation tag="The printer finishes this measurement on its own." tr="Yazıcı bu ölçümü kendisi tamamlar."/>
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" tr="Yazıcı bu baskıyı durdurdu ve sürdüremez. Baştan başlatılsın mı?"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." tr="Yazıcı henüz iptali onaylamadı. Başlatma sırası bittiğinde duracak."/>
@@ -5854,6 +5910,7 @@
   <translation tag="The printer records lane {} in the toolhead, not this one" tr="Yazıcı, bu değil {} kanalının baskı kafasında yüklü olduğunu kaydediyor"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." tr="Yazıcı bu bağlantı noktasını reddetti: portu kontrol edin (Moonraker genellikle 7125 kullanır)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." tr="Yazıcı hız sınırlarını geri yükleyen komutu reddetti. Baskıdan önce Klipper&apos;ı yeniden başlatın."/>
+  <translation tag="The printer refused to extrude." tr="Yazıcı ekstrüde etmeyi reddetti."/>
   <translation tag="The printer rejected the filament configuration. The print was not started." tr="Yazıcı filament yapılandırmasını reddetti. Baskı başlatılmadı."/>
   <translation tag="The printer replied without CFS status. Check that Klipper is running." tr="Yazıcı CFS durumu olmadan yanıt verdi. Klipper&apos;ın çalıştığını kontrol edin."/>
   <translation tag="The printer reported an error." tr="Yazıcı bir hata bildirdi."/>
@@ -5994,6 +6051,7 @@
   <translation tag="These tools have incompatible materials loaded:" tr="Bu kafalarda uyumsuz malzemeler yüklü:"/>
   <translation tag="These tools have no filament loaded:" tr="Bu kafalarda filament yüklü değil:"/>
   <translation tag="These tools have no matching filament loaded:" tr="Bu kafalarda eşleşen filament yüklü değil:"/>
+  <translation tag="These would explain the result. Saving restarts Klipper." tr="Bunlar sonucu açıklar. Kaydetmek Klipper&apos;ı yeniden başlatır."/>
   <translation tag="This .3mf has no sliced plate to print." tr="Bu .3mf dosyasında yazdırılacak dilimlenmiş tabla bulunmuyor."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." tr="Bu .3mf dosyası sıraya alınmadan önce G-code&apos;a dönüştürülmelidir. Bunun yerine buradan yazdırın."/>
   <translation tag="This .3mf has to be converted to G-code on the printer before it can print." tr="Bu .3mf dosyasının yazdırılmadan önce yazıcıda G-code&apos;a dönüştürülmesi gerekiyor."/>
@@ -6422,6 +6480,7 @@
   <translation tag="Unload the filament first. The printer is power cycled halfway through." tr="Önce filamenti boşaltın. İşlemin ortasında yazıcı kapatılıp açılır."/>
   <translation tag="Unload the filament from the toolhead by hand, then reconnect the Box or restart." tr="Filamenti baskı kafasından elle boşaltın, ardından kutuyu yeniden bağlayın veya yeniden başlatın."/>
   <translation tag="Unload the head, or pull the leftover filament out of its feed tube, then load the head again." tr="Baskı kafasını boşaltın veya kalan filamenti besleme borusundan çekin; ardından kafaya yeniden filament yükleyin."/>
+  <translation tag="Unload the lane first. This needs a loose piece of filament fed by hand." tr="Önce kanalı boşaltın. Bunun için elle beslenen boşta bir filament parçası gerekir."/>
   <translation tag="Unload the toolhead by hand, then load again." tr="Filamenti baskı kafasından elle boşaltın, ardından yeniden yükleyin."/>
   <translation tag="Unload the toolhead first" tr="Önce baskı kafasından filamenti boşaltın"/>
   <translation tag="Unload the toolhead first, then eject the slot." tr="Önce baskı kafasından filamenti boşaltın, ardından yuvadaki filamenti çıkarın."/>
@@ -6656,6 +6715,7 @@
   <translation tag="Which belt is each path?" tr="Hangi yol hangi kayışa ait?"/>
   <translation tag="Which belt is which?" tr="Hangi kayış hangisi?"/>
   <translation tag="Which computer the Advanced power rows act on" tr="Gelişmiş güç satırlarının hangi bilgisayarı kontrol ettiği"/>
+  <translation tag="Which extruder is it?" tr="Hangi ekstrüder?"/>
   <translation tag="Which lane is in the toolhead?" tr="Baskı kafasında hangi kanalın filamenti var?"/>
   <translation tag="Which macro switches the ACE path back on" tr="ACE yolunu yeniden açan makro"/>
   <translation tag="Which macro switches the ACE path off for bypass" tr="Baypas için ACE yolunu kapatan makro"/>
@@ -6837,6 +6897,7 @@
   <translation tag="[{}] was found {} times in the config files printer.cfg loads, expected once" tr="printer.cfg dosyasının yüklediği yapılandırma dosyalarında [{}] bölümü {} kez bulundu; yalnızca bir kez bulunmalıydı"/>
   <translation tag="a newer version" tr="daha yeni bir sürüm"/>
   <translation tag="a temporary mesh profile &apos;{}&apos;" tr="geçici bir tabla ağı profili &apos;{}&apos;"/>
+  <translation tag="about 10 min" tr="yaklaşık 10 dk"/>
   <translation tag="about 2 min" tr="yaklaşık 2 dakika"/>
   <translation tag="about 4 min" tr="yaklaşık 4 dakika"/>
   <translation tag="about 6 min with heat-up" tr="Isıtma dâhil yaklaşık 6 dk"/>
@@ -6956,10 +7017,12 @@
   <translation tag="mm before clog" tr="tıkanmaya kalan mm"/>
   <translation tag="mm:" tr="mm:"/>
   <translation tag="needs" tr="gerekiyor"/>
+  <translation tag="needs a caliper and a marker" tr="kumpas ve kalem gerekir"/>
   <translation tag="needs approval" tr="onay gerekiyor"/>
   <translation tag="needs you" tr="müdahaleniz gerekli"/>
   <translation tag="never" tr="asla"/>
   <translation tag="never sleeps" tr="asla uyku moduna geçmez"/>
+  <translation tag="no gears" tr="dişli yok"/>
   <translation tag="no heat" tr="ısıtma yok"/>
   <translation tag="no restart" tr="yeniden başlatma yok"/>
   <translation tag="no tone" tr="titreşim algılanmadı"/>
