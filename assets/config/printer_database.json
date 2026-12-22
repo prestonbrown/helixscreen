@@ -1338,8 +1338,7 @@
           "field": "printer_objects",
           "pattern": "temperature_fan chamber_fan",
           "confidence": 80,
-          "reason": "Temperature-controlled chamber fan; the K1, K1 Max, K1C and K2 all report it, so it supports a match and never names the model",
-          "corroborating": true
+          "reason": "Temperature-controlled chamber fan"
         },
         {
           "type": "build_volume_range",
@@ -1475,8 +1474,7 @@
           "field": "printer_objects",
           "pattern": "temperature_fan chamber_fan",
           "confidence": 80,
-          "reason": "Temperature-controlled chamber fan; the K1, K1 Max, K1C and K2 all report it, so it supports a match and never names the model",
-          "corroborating": true
+          "reason": "Temperature-controlled chamber fan"
         },
         {
           "type": "object_exists",
@@ -1625,8 +1623,7 @@
           "field": "printer_objects",
           "pattern": "camera",
           "confidence": 60,
-          "reason": "Camera object or macro; helper scripts add camera macros to any printer, so it supports a match and never names the model",
-          "corroborating": true
+          "reason": "Built-in camera (K1 Max has AI camera)"
         },
         {
           "type": "build_volume_range",
@@ -1734,8 +1731,7 @@
           "field": "printer_objects",
           "pattern": "camera",
           "confidence": 60,
-          "reason": "Camera object or macro; helper scripts add camera macros to any printer, so it supports a match and never names the model",
-          "corroborating": true
+          "reason": "Built-in camera (K1 Max has AI camera)"
         },
         {
           "type": "object_exists",
@@ -3207,13 +3203,6 @@
           "confidence": 30,
           "reason": "GD32F303 main MCU (Creality CR4NU board)",
           "corroborating": true
-        },
-        {
-          "type": "kinematics_exclude",
-          "field": "kinematics",
-          "pattern": "corexy",
-          "confidence": 0,
-          "reason": "The Hi is a bed slinger; z_align and prtouch_v3 on a CoreXY machine are the K2 series"
         }
       ]
     },

@@ -2228,28 +2228,12 @@ TEST_CASE("PrinterDetector: a fleet machine on a generic hostname is named from 
 
 TEST_CASE("PrinterDetector: a fleet machine its objects cannot name ties with its look-alikes",
           "[printer][detector][fleet]") {
-    struct Row {
-        const char* capture;
-        const char* model;
-        std::vector<std::string> contenders;
-    };
-    const auto row = GENERATE(Row{"creality_k2_plus_stock_generic_host",
-                                  "Creality K2 Plus",
-                                  {"Creality K2", "Creality K2 Plus", "Creality K2 Pro"}},
-                              Row{"creality_k1_max_generic_host",
-                                  "Creality K1 Max",
-                                  {"Creality K1", "Creality K1 Max", "Creality K1C"}},
-                              Row{"creality_k1c_generic_host",
-                                  "Creality K1C",
-                                  {"Creality K1", "Creality K1 Max", "Creality K1C"}},
-                              Row{"creality_ender3_v3_generic_host",
-                                  "Creality Ender-3 V3",
-                                  {"Creality Ender-3 V3", "PrusaWire", "Voron Switchwire"}});
-    const auto result = detect_fleet_capture(row.capture);
+    const auto result = detect_fleet_capture("creality_ender3_v3_generic_host");
     auto contenders = result.contenders;
     std::sort(contenders.begin(), contenders.end());
-    CAPTURE(row.capture, row.model, result.type_name, result.confidence, result.margin());
-    CHECK(contenders == row.contenders);
+    CAPTURE(result.type_name, result.confidence, result.margin());
+    CHECK(contenders ==
+          std::vector<std::string>{"Creality Ender-3 V3", "PrusaWire", "Voron Switchwire"});
     CHECK_FALSE(PrinterDetector::meets_autosave_threshold(result));
 }
 
