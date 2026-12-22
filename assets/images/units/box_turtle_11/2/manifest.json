@@ -25,13 +25,13 @@
         }
       ],
       "regions": {
-        "back_main": {
-          "color": "full_back_main.png",
-          "shade": "full_back_main_shade.png"
-        },
         "back_accent": {
           "color": "full_back_accent.png",
           "shade": "full_back_accent_shade.png"
+        },
+        "back_panels": {
+          "color": "full_back_panels.png",
+          "shade": "full_back_panels_shade.png"
         },
         "front_main": {
           "color": "full_front_main.png",
@@ -40,6 +40,10 @@
         "front_accent": {
           "color": "full_front_accent.png",
           "shade": "full_front_accent_shade.png"
+        },
+        "front_panels": {
+          "color": "full_front_panels.png",
+          "shade": "full_front_panels_shade.png"
         }
       },
       "vents": "full_vents.png",
@@ -63,13 +67,13 @@
         }
       ],
       "regions": {
-        "back_main": {
-          "color": "thumb_back_main.png",
-          "shade": "thumb_back_main_shade.png"
-        },
         "back_accent": {
           "color": "thumb_back_accent.png",
           "shade": "thumb_back_accent_shade.png"
+        },
+        "back_panels": {
+          "color": "thumb_back_panels.png",
+          "shade": "thumb_back_panels_shade.png"
         },
         "front_main": {
           "color": "thumb_front_main.png",
@@ -78,6 +82,10 @@
         "front_accent": {
           "color": "thumb_front_accent.png",
           "shade": "thumb_front_accent_shade.png"
+        },
+        "front_panels": {
+          "color": "thumb_front_panels.png",
+          "shade": "thumb_front_panels_shade.png"
         }
       }
     }

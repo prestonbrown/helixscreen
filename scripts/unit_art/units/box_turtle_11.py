@@ -45,7 +45,7 @@ def _cubes(sc, x0, x1, z0, z1, to_plane, color, cell=CELL):
 def _corner_cover(sc, cx, cy):
     """A chunky corner cover."""
     post = [(cx, cy), (cx, cy + POST), (cx + POST, cy + POST), (cx + POST, cy)][::-1]
-    with sc.painted("main"):
+    with sc.painted("panels"):
         sc.prism(post, 0.0, POST_TOP, BODY, amb=0.8, dif=0.5, spec=0.25, power=14)
         sc.poly([(cx, cy, POST_TOP), (cx + POST, cy, POST_TOP), (cx + POST, cy + POST, POST_TOP), (cx, cy + POST, POST_TOP)], kit.shift(BODY, 22))
 
@@ -128,7 +128,7 @@ def _shell():
         rail=int(GOLD[1:], 16),
         accent=int(GOLD[1:], 16),
         corner=int(BODY[1:], 16),
-        regions={"body": "main", "rail": "accent", "accent": "accent", "panel": "main", "corner": "main"},
+        regions={"body": "main", "rail": "accent", "accent": "accent", "panel": "panels", "corner": "panels"},
         combiner="internal",
     )
 
