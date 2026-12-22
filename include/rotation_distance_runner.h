@@ -121,6 +121,7 @@ class RotationDistanceRunner {
     [[nodiscard]] int heater_target_c() const;
     [[nodiscard]] TimePoint now() const;
     void publish_setup();
+    void publish_preset();
     void publish_refusal(RotationDistanceRefusal refusal);
     void publish();
     void publish_buttons();

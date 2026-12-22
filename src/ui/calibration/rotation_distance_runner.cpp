@@ -207,9 +207,10 @@ RotationDistanceRefusal RotationDistanceRunner::can_start() const {
     if (!state_.get_discovery().extruder_drive(extruder)) {
         return RotationDistanceRefusal::NoDrive;
     }
-    // A tool changer reports its mounted tool as loaded, which says nothing about filament.
+    // A plain tool changer reports its mounted tool as loaded, which says nothing about
+    // filament.
     const AmsBackend* ams = AmsState::instance().get_backend();
-    if (AmsState::instance().lane_seated() && !ams->supports_per_tool_spool_assignment()) {
+    if (AmsState::instance().lane_seated() && is_filament_system(ams->get_type())) {
         return RotationDistanceRefusal::LaneLoaded;
     }
     return RotationDistanceRefusal::Ok;
@@ -247,7 +248,7 @@ void RotationDistanceRunner::prepare_setup() {
 void RotationDistanceRunner::select_preset(int slot) {
     if (slot >= 0 && slot < presets::kPresetCount) {
         preset_ = slot;
-        publish_setup();
+        publish_preset();
     }
 }
 
@@ -267,6 +268,14 @@ void RotationDistanceRunner::publish_setup() {
     const auto* drive = state_.get_discovery().extruder_drive(extruder);
     now_value_.set(drive ? mm_text(drive->rotation_distance, 3) : "");
     now_gear_.set(drive ? gear_line(drive->gear_text) : "");
+    publish_preset();
+}
+
+void RotationDistanceRunner::publish_preset() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    const std::string& extruder = state_.temperature_state().active_extruder_name();
     lv_subject_set_int(&preset_subject_, preset_);
     heat_badge_.set(fmt::format(fmt::runtime(lv_tr("heats to {}")),
                                 units::format_display_temp(preset_target_c(extruder))));

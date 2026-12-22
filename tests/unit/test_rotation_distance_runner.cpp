@@ -45,13 +45,16 @@ using json = nlohmann::json;
 
 namespace {
 
-/// A tool changer, whose backend calls the mounted tool loaded.
-class ToolChangerMock : public AmsBackendMock {
+/// A loaded backend of the given type.
+class TypedMock : public AmsBackendMock {
   public:
-    ToolChangerMock() : AmsBackendMock(4) {}
+    explicit TypedMock(AmsType type) : AmsBackendMock(4), type_(type) {}
     AmsType get_type() const override {
-        return AmsType::TOOL_CHANGER;
+        return type_;
     }
+
+  private:
+    AmsType type_;
 };
 
 /// Holds each command's replies so a test decides when the printer answers.
@@ -176,8 +179,12 @@ TEST_CASE_METHOD(RunnerFixture, "rotation distance run: refuses what it cannot m
         drain();
         CHECK(runner->start() == RotationDistanceRefusal::NoDrive);
     }
+    SECTION("filament a head-swapping printer feeds from a lane") {
+        AmsState::instance().set_backend(std::make_unique<TypedMock>(AmsType::SNAPMAKER));
+        CHECK(runner->can_start() == RotationDistanceRefusal::LaneLoaded);
+    }
     SECTION("but not a tool changer's mounted tool") {
-        AmsState::instance().set_backend(std::make_unique<ToolChangerMock>());
+        AmsState::instance().set_backend(std::make_unique<TypedMock>(AmsType::TOOL_CHANGER));
         REQUIRE(AmsState::instance().lane_seated());
         CHECK(runner->can_start() == RotationDistanceRefusal::Ok);
     }
@@ -239,6 +246,23 @@ TEST_CASE_METHOD(RunnerFixture,
     CHECK(runner->flow()->end_reason() == EndReason::Refused);
     CHECK(std::count(api->sent.begin(), api->sent.end(),
                      "RESTORE_GCODE_STATE NAME=helix_rotation_distance") == 1);
+}
+
+TEST_CASE_METHOD(RunnerFixture,
+                 "rotation distance setup: the live value stays when the filament is picked",
+                 "[rotation_distance]") {
+    runner->init_subjects();
+    runner->prepare_setup();
+    lv_subject_t* now_value = lv_xml_get_subject(nullptr, "rot_dist_now");
+    REQUIRE(now_value);
+    client.dispatch_method_callback(
+        "notify_gcode_response",
+        {{"params", {"// Extruder 'extruder' rotation distance set to 22.056000"}}});
+    drain();
+    const std::string live = lv_subject_get_string(now_value);
+    CHECK(live.find("22.056") != std::string::npos);
+    runner->select_preset(1);
+    CHECK(lv_subject_get_string(now_value) == live);
 }
 
 TEST_CASE_METHOD(RunnerFixture,
