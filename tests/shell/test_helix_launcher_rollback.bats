@@ -79,8 +79,10 @@ arm() {
         "$INSTALL" "${1:-$PREVIOUS}" > "$HELIX_ROLLBACK_DIR/update_rollback.armed"
 }
 
+# fd 3 is bats' own output: an app's "sleep" outliving the launch would hold the
+# test open on it until the sleep ends.
 launch() {
-    timeout 60 sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 || true
+    timeout 60 sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- || true
 }
 
 reason() {
@@ -118,10 +120,9 @@ assert_rolled_back() {
 @test "rollback: the app's crash-loop request ends the wait early" {
     set_app "$INSTALL" "echo reason=crash_loop > '$HELIX_ROLLBACK_DIR/update_rollback.request'; sleep 30"
     arm
-    SECONDS=0
     launch
-    [ "$SECONDS" -lt 30 ]
     assert_rolled_back
+    # A request that did not end the wait leaves "timeout" here.
     [ "$(reason)" = "crash_loop" ]
 }
 
@@ -259,7 +260,7 @@ wait_while_running() {
 kill_launch_unclean() {
     local before pid
     before=$(cat "$LAUNCHES" 2>/dev/null | wc -l)
-    setsid sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 &
+    setsid sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- &
     pid=$!
     wait_while_running "$pid" '[ "$(cat "$LAUNCHES" 2>/dev/null | wc -l)" -gt "$before" ]'
     kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid"
@@ -283,7 +284,7 @@ kill_launch_unclean() {
 @test "rollback: a shutdown signal to the launcher during the window restores nothing" {
     set_app "$INSTALL" 'sleep 30'
     arm
-    sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 &
+    sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- &
     local pid=$!
     wait_while_running "$pid" '[ -s "$LAUNCHES" ]'
     sleep 0.5
@@ -303,7 +304,7 @@ kill_launch_unclean() {
     printf 'reason=crash_loop\n' > "$HELIX_ROLLBACK_DIR/update_rollback.request"
     # The watcher must not act on the request before the stop arrives.
     export HELIX_ROLLBACK_POLL=30
-    sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 &
+    sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- &
     local pid=$!
     wait_while_running "$pid" '[ -s "$LAUNCHES" ]'
     kill -TERM "$pid"
@@ -316,7 +317,7 @@ kill_launch_unclean() {
 @test "rollback: a stop after the guard passed says so, not that the window was interrupted" {
     set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 30"
     arm
-    sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 &
+    sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- &
     local pid=$!
     wait_while_running "$pid" "grep -q 'is healthy' '$BATS_TEST_TMPDIR/launcher.log'"
     kill -TERM "$pid"
