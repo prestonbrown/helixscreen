@@ -606,11 +606,13 @@ TEST_CASE("release_asset_keys gives a Creator 5 no legacy asset",
     // The armv7 build ships one package per board, so each board falls through to its own.
     CHECK(release_asset_keys("armv7", Board::Ad5m) == Keys{"armv7", "ad5m"});
     CHECK(release_asset_keys("armv7", Board::Cc1) == Keys{"armv7", "cc1"});
+    CHECK(release_asset_keys("armv7", Board::FlsunV400) == Keys{"armv7", "cc1"});
     // The zip an install came from: the board's package for armv7, none for a board
     // without one, and the key itself for every other build.
     using helix::platform::package_asset_key;
     CHECK(package_asset_key("armv7", Board::Ad5m) == "ad5m");
     CHECK(package_asset_key("armv7", Board::Cc1) == "cc1");
+    CHECK(package_asset_key("armv7", Board::FlsunV400) == "cc1");
     CHECK(package_asset_key("armv7", Board::Generic).empty());
     CHECK(package_asset_key("armv7", Board::K1).empty());
     CHECK(package_asset_key("mips", Board::K1) == "mips");

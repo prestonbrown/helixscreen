@@ -175,6 +175,12 @@ bool elegoo_cosmos_host(const std::string& probe_root = "/");
 /// ranks it below the AD5M's markers. Resolves under `probe_root` (default "/").
 bool centauri_carbon_partition_present(const std::string& probe_root = "/");
 
+/// True when an entry of the host's device tree `compatible` list contains @p soc
+/// ("sun50iw10" matches "arm,sun50iw10p1"). False on a host without a device tree. Boards
+/// of different makers share a SoC, so this narrows a board and never names one alone.
+/// Resolves under `probe_root` (default "/").
+bool device_tree_soc_is(const std::string& soc, const std::string& probe_root = "/");
+
 /// The printer-database spelling of a board ("FlashForge Creator 5 Pro"), the
 /// same names ad5x_board_name() prints in the installer.
 const char* flashforge_machine_display_name(FlashForgeMachine machine);

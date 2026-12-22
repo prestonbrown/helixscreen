@@ -142,6 +142,42 @@ TEST_CASE("board::resolve names an armv7 board only from its own firmware's evid
           Board::Generic);
 }
 
+/// A host whose device tree lists @p compatible, NUL-separated as the kernel writes it.
+void write_dt_compatible(const fs::path& root, const std::vector<std::string>& compatible) {
+    fs::create_directories(root / "proc/device-tree");
+    std::ofstream out(root / "proc/device-tree/compatible", std::ios::binary);
+    for (const auto& entry : compatible)
+        out.write(entry.c_str(), static_cast<std::streamsize>(entry.size() + 1));
+}
+
+TEST_CASE("the FLSUN V400 is the Centauri's partition on the V400's SoC", "[board]") {
+    TempDirGuard tmp;
+    const std::vector<std::string> r818{"allwinner,r818", "arm,sun50iw10p1"};
+    const fs::path v400 = tmp.path / "v400";
+    fs::create_directories(v400 / "user-resource");
+    write_dt_compatible(v400, r818);
+    // It runs the Centauri Carbon's package, which must not name it a Centauri.
+    const auto r = resolve_with_evidence("armv7", v400.string(), "helixscreen-cc1.zip");
+    CHECK(r.board == Board::FlsunV400);
+    CHECK(r.evidence == Evidence::UserResourceAndSoc);
+
+    const fs::path centauri = tmp.path / "centauri";
+    fs::create_directories(centauri / "user-resource");
+    write_dt_compatible(centauri, {"allwinner,r528", "arm,sun8iw20p1"});
+    CHECK(resolve("armv7", centauri.string()) == Board::Cc1);
+    // COSMOS's own files name the Centauri whatever the SoC.
+    const fs::path cosmos = tmp.path / "cosmos";
+    fs::create_directories(cosmos / "user-resource");
+    fs::create_directories(cosmos / "etc/klipper/config");
+    std::ofstream(cosmos / "etc/klipper/config/cosmos.conf") << "[ui]\n";
+    write_dt_compatible(cosmos, r818);
+    CHECK(resolve("armv7", cosmos.string()) == Board::Cc1);
+    // Creality's Sonic Pad has the same SoC and no such partition.
+    const fs::path sonic = tmp.path / "sonic";
+    write_dt_compatible(sonic, r818);
+    CHECK(resolve("armv7", sonic.string()) == Board::Generic);
+}
+
 TEST_CASE("an armv7 host with no board markers takes the board its package is for", "[board]") {
     TempDirGuard tmp;
     const std::string bare = (tmp.path / "bare").string();
@@ -197,8 +233,9 @@ TEST_CASE("board::resolve never probes for a compile-time board", "[board]") {
 }
 
 TEST_CASE("every Board has a row and its key round-trips", "[board]") {
-    const std::set<std::string> expected = {
-        "generic", "ad5m", "ad5x", "creator5", "creator5-pro", "k1", "k2", "cc1", "snapmaker-u1"};
+    const std::set<std::string> expected = {"generic",      "ad5m",        "ad5x", "creator5",
+                                            "creator5-pro", "k1",          "k2",   "cc1",
+                                            "flsun-v400",   "snapmaker-u1"};
     std::set<std::string> seen;
     for (int i = 0; i < helix::board::kBoardCount; ++i) {
         const auto b = static_cast<Board>(i);
@@ -214,36 +251,39 @@ TEST_CASE("board rows carry the spec's values", "[board]") {
     // streamer is woken on v4l2_open.
     for (Board b : {Board::Ad5m, Board::Ad5x, Board::Creator5, Board::Creator5Pro})
         CHECK_FALSE(info(b).local_camera_probe_safe);
-    for (Board b : {Board::Generic, Board::K1, Board::K2, Board::Cc1, Board::SnapmakerU1})
+    for (Board b :
+         {Board::Generic, Board::K1, Board::K2, Board::Cc1, Board::FlsunV400, Board::SnapmakerU1})
         CHECK(info(b).local_camera_probe_safe);
 
     // The jz_pwm piezo is on the AD5X family only.
     for (Board b : {Board::Ad5x, Board::Creator5, Board::Creator5Pro})
         CHECK(info(b).has_jz_pwm_piezo);
-    for (Board b :
-         {Board::Generic, Board::Ad5m, Board::K1, Board::K2, Board::Cc1, Board::SnapmakerU1})
+    for (Board b : {Board::Generic, Board::Ad5m, Board::K1, Board::K2, Board::Cc1, Board::FlsunV400,
+                    Board::SnapmakerU1})
         CHECK_FALSE(info(b).has_jz_pwm_piezo);
 
     CHECK(info(Board::K2).reduced_effects);
     for (Board b : {Board::Generic, Board::Ad5m, Board::Ad5x, Board::Creator5, Board::Creator5Pro,
-                    Board::K1, Board::Cc1, Board::SnapmakerU1})
+                    Board::K1, Board::Cc1, Board::FlsunV400, Board::SnapmakerU1})
         CHECK_FALSE(info(b).reduced_effects);
 
     for (Board b : {Board::Ad5m, Board::Ad5x, Board::Creator5, Board::Creator5Pro})
         CHECK(info(b).firmware_dims_backlight_after_boot);
-    for (Board b : {Board::Generic, Board::K1, Board::K2, Board::Cc1, Board::SnapmakerU1})
+    for (Board b :
+         {Board::Generic, Board::K1, Board::K2, Board::Cc1, Board::FlsunV400, Board::SnapmakerU1})
         CHECK_FALSE(info(b).firmware_dims_backlight_after_boot);
 
     CHECK(std::string(info(Board::SnapmakerU1).firmware_package_dir) == "/oem/apps/helixscreen");
     CHECK(std::string(info(Board::SnapmakerU1).installer_root) == "/userdata/helixscreen");
     for (Board b : {Board::Generic, Board::Ad5m, Board::Ad5x, Board::Creator5, Board::Creator5Pro,
-                    Board::K1, Board::K2, Board::Cc1})
+                    Board::K1, Board::K2, Board::Cc1, Board::FlsunV400})
         CHECK(info(b).firmware_package_dir == nullptr);
 
     CHECK(std::string(info(Board::Ad5x).legacy_release_asset) == "ad5x");
     CHECK(std::string(info(Board::K1).legacy_release_asset) == "k1");
     CHECK(std::string(info(Board::Ad5m).legacy_release_asset) == "ad5m");
     CHECK(std::string(info(Board::Cc1).legacy_release_asset) == "cc1");
+    CHECK(std::string(info(Board::FlsunV400).legacy_release_asset) == "cc1");
     for (Board b :
          {Board::Generic, Board::Creator5, Board::Creator5Pro, Board::K2, Board::SnapmakerU1})
         CHECK(info(b).legacy_release_asset == nullptr);
@@ -252,13 +292,13 @@ TEST_CASE("board rows carry the spec's values", "[board]") {
     // its backlight.
     CHECK(info(Board::Ad5m).sysfs_pwm_buzzer);
     for (Board b : {Board::Generic, Board::Ad5x, Board::Creator5, Board::Creator5Pro, Board::K1,
-                    Board::K2, Board::Cc1, Board::SnapmakerU1})
+                    Board::K2, Board::Cc1, Board::FlsunV400, Board::SnapmakerU1})
         CHECK_FALSE(info(b).sysfs_pwm_buzzer);
 
     // Only the AD5M's firmware leaves DHCP on a Wi-Fi join it did not make to nobody.
     CHECK(info(Board::Ad5m).app_starts_wifi_dhcp);
     for (Board b : {Board::Generic, Board::Ad5x, Board::Creator5, Board::Creator5Pro, Board::K1,
-                    Board::K2, Board::Cc1, Board::SnapmakerU1})
+                    Board::K2, Board::Cc1, Board::FlsunV400, Board::SnapmakerU1})
         CHECK_FALSE(info(b).app_starts_wifi_dhcp);
 
     CHECK(std::string(info(Board::Generic).display_name).empty());
