@@ -85,11 +85,13 @@ struct HandLine {
 struct MacroEdit {
     std::string macro; ///< uppercased
     std::string file;
-    std::string line;     ///< as written, without indentation
-    std::string replaces; ///< the line it takes the place of; empty for a plain add
-    int line_number = 0;  ///< 1-based: in the new file when adding, in the old when removing
-    std::string previous; ///< the line above, trimmed
-    std::string next;     ///< the line below, trimmed
+    std::string line;      ///< as written, without indentation
+    std::string replaces;  ///< the line it takes the place of; empty for a plain add
+    int line_number = 0;   ///< 1-based: in the new file when adding, in the old when removing
+    bool at_start = false; ///< the first line of the macro's gcode
+    bool at_end = false;   ///< the last
+    std::string previous;  ///< the line above, trimmed
+    std::string next;      ///< the line below, trimmed
     bool removed = false;
 };
 
@@ -108,7 +110,9 @@ struct Plan {
     std::vector<MacroEdit> macros;
     std::vector<std::string> sections_added;
     std::vector<std::string> sections_removed;
-    std::string start_macro; ///< empty on removal
+    std::vector<std::string> lines_added;   ///< to printer.cfg outside the macros, blanks left out
+    std::vector<std::string> lines_removed; ///< the same, on removal
+    std::string start_macro;                ///< empty on removal
     std::string end_macro;
     std::string cancel_macro;
     /// Start and end macros besides the chosen ones that nothing calls: a slicer using
@@ -134,6 +138,17 @@ struct Outcome {
 /// reported in Plan::fit and refuses nothing.
 [[nodiscard]] Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
                            const std::vector<ams::SkewSupport>& filament);
+
+/// The printer.cfg lines that define correction and the `helixscreen` profile holding
+/// @p skew, each section led by a blank line. @p bare adds [skew_correction], @p profile the
+/// profile; an axis named in @p autosaved is left to the SAVE_CONFIG block.
+[[nodiscard]] std::vector<std::string> section_lines(double skew, bool bare = true,
+                                                     bool profile = true,
+                                                     const std::set<std::string>& autosaved = {});
+
+/// The skew @p config holds saved: the `helixscreen` profile's xy_skew, once a macro line
+/// written here loads it. nullopt otherwise.
+[[nodiscard]] std::optional<double> saved_skew(const PrinterConfig& config);
 
 /// What taking it out again changes: the marked macro lines, the sections written here and
 /// any filament system option changed for it.

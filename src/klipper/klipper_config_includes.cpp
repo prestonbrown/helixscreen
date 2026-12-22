@@ -508,15 +508,17 @@ void download_include_graph(std::vector<std::string> listing, const std::string&
                        std::move(on_error), max_in_flight, max_depth);
 }
 
-ConfigListFn api_config_list(IMoonrakerAPI& api, std::string suffix) {
-    return [&api, tok = api.lifetime_token(),
-            suffix = std::move(suffix)](const std::string& dir, bool whole_tree,
-                                        helix::SharedCallback<void(std::vector<std::string>)> ok,
-                                        helix::SharedCallback<void(std::string, bool)> fail) {
+ConfigListFn
+api_config_list(IMoonrakerAPI& api, std::string suffix,
+                helix::SharedCallback<void(const std::string&, const FileInfo&)> seen) {
+    return [&api, tok = api.lifetime_token(), suffix = std::move(suffix),
+            seen = std::move(seen)](const std::string& dir, bool whole_tree,
+                                    helix::SharedCallback<void(std::vector<std::string>)> ok,
+                                    helix::SharedCallback<void(std::string, bool)> fail) {
         // Queued directly for the reason api_config_download() is: the next step
         // of the walk runs from a completion on a background thread.
         helix::ui::queue_update(
-            "ConfigIncludes::list", [&api, tok, suffix, dir, whole_tree, ok, fail]() {
+            "ConfigIncludes::list", [&api, tok, suffix, seen, dir, whole_tree, ok, fail]() {
                 if (tok.expired()) {
                     fail("the printer disconnected", false);
                     return;
@@ -531,12 +533,15 @@ ConfigListFn api_config_list(IMoonrakerAPI& api, std::string suffix) {
                 if (whole_tree) {
                     api.files().list_files(
                         "config", "", true,
-                        [keep, ok](const std::vector<FileInfo>& files) {
+                        [keep, seen, ok](const std::vector<FileInfo>& files) {
                             std::vector<std::string> out;
                             for (const auto& f : files) {
                                 std::string path = f.path.empty() ? f.filename : f.path;
-                                if (!f.is_dir && keep(path))
-                                    out.push_back(std::move(path));
+                                if (f.is_dir || !keep(path))
+                                    continue;
+                                if (seen)
+                                    seen(path, f);
+                                out.push_back(std::move(path));
                             }
                             ok(std::move(out));
                         },
@@ -545,12 +550,15 @@ ConfigListFn api_config_list(IMoonrakerAPI& api, std::string suffix) {
                 }
                 api.files().get_directory(
                     "config", dir,
-                    [keep, dir, ok](const std::vector<FileInfo>& files) {
+                    [keep, seen, dir, ok](const std::vector<FileInfo>& files) {
                         std::vector<std::string> out;
                         for (const auto& f : files) {
                             std::string path = dir.empty() ? f.filename : dir + "/" + f.filename;
-                            if (!f.is_dir && keep(path))
-                                out.push_back(std::move(path));
+                            if (f.is_dir || !keep(path))
+                                continue;
+                            if (seen)
+                                seen(path, f);
+                            out.push_back(std::move(path));
                         }
                         ok(std::move(out));
                     },

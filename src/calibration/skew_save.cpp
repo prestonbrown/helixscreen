@@ -485,7 +485,8 @@ std::string record_line(const std::string& section, const std::string& key,
 /// Put @p records and @p sections into the root file's marked block, making the block ahead
 /// of the SAVE_CONFIG block (which is Klipper's) when there is none.
 std::string add_to_block(const std::string& root, const std::vector<std::string>& records,
-                         const std::vector<std::string>& sections) {
+                         const std::vector<std::string>& sections,
+                         std::vector<std::string>& written) {
     const auto lines = split(root);
     std::vector<std::string> added = records;
     added.insert(added.end(), sections.begin(), sections.end());
@@ -496,10 +497,14 @@ std::string add_to_block(const std::string& root, const std::vector<std::string>
     for (const auto& line : added)
         text += line + eol;
     std::string result = root;
+    std::copy_if(added.begin(), added.end(), std::back_inserter(written),
+                 [](const std::string& line) { return !line.empty(); });
     if (const auto block = find_block(lines)) {
         result.insert(line_offset(root, block->second), text);
         return result;
     }
+    written.insert(written.begin(), kBlockBegin);
+    written.emplace_back(kBlockEnd);
     text = kBlockBegin + eol + text + kBlockEnd;
     const int save_config = KlipperConfigEditor::parse_structure(root).save_config_line;
     if (save_config >= 0) {
@@ -556,16 +561,21 @@ std::string macro_at(const Macros& macros, const std::string& file, int index) {
     return {};
 }
 
-MacroEdit describe(const std::vector<std::string>& lines, const std::string& macro,
-                   const std::string& file, int index, bool removed) {
-    return {macro,
-            file,
-            trimmed(lines[index]),
-            {},
-            index + 1,
-            neighbor(lines, index - 1),
-            neighbor(lines, index + 1),
-            removed};
+MacroEdit describe(const std::vector<std::string>& lines, const Macros& macros,
+                   const std::string& macro, const std::string& file, int index, bool removed) {
+    MacroEdit edit;
+    edit.macro = macro;
+    edit.file = file;
+    edit.line = trimmed(lines[index]);
+    edit.line_number = index + 1;
+    edit.previous = neighbor(lines, index - 1);
+    edit.next = neighbor(lines, index + 1);
+    edit.removed = removed;
+    if (const auto it = macros.find(macro); it != macros.end()) {
+        edit.at_start = index == it->second.gcode.line_number + 1;
+        edit.at_end = index == it->second.gcode.end_line;
+    }
+    return edit;
 }
 
 std::vector<HandLine> hand_lines(const std::string& start, const std::string& end) {
@@ -655,6 +665,45 @@ Refusal apply_filament(std::map<std::string, std::string>& files, const ams::Ske
 
 } // namespace
 
+std::vector<std::string> section_lines(double skew, bool bare, bool profile,
+                                       const std::set<std::string>& autosaved) {
+    std::vector<std::string> lines;
+    if (bare)
+        lines = {"", std::string("[") + kSkewSection + "]"};
+    if (profile) {
+        lines.insert(lines.end(), {"", std::string("[") + kProfileSection + "]",
+                                   fmt::format("xy_skew: {:.6f}", skew)});
+        // An xz or yz the SAVE_CONFIG block holds stays in force; Klipper needs all three.
+        for (const char* other : {"xz_skew", "yz_skew"}) {
+            if (!autosaved.count(other))
+                lines.push_back(std::string(other) + ": 0.000000");
+        }
+    }
+    return lines;
+}
+
+std::optional<double> saved_skew(const PrinterConfig& config) {
+    if (!config.files.count(kRootFile))
+        return std::nullopt;
+    const Macros macros = read_macros(config.files);
+    const bool loaded = std::any_of(macros.begin(), macros.end(), [&](const auto& entry) {
+        const Body body = read_body(config.files, entry.second);
+        return std::any_of(body.lines.begin(), body.lines.end(), [](const Body::Line& l) {
+            return l.raw.find(kLineMark) != std::string::npos && is_our_load(l.command);
+        });
+    });
+    const auto sections = section_map(config.files);
+    const auto profile = sections.find(kProfileSection);
+    if (!loaded || profile == sections.end())
+        return std::nullopt;
+    const auto key =
+        KlipperConfigEditor::parse_structure(config.files.at(profile->second.file_path))
+            .find_key(kProfileSection, "xy_skew");
+    if (!key)
+        return std::nullopt;
+    return helix::text_io::parse_leading<double>(KlipperConfigEditor::config_value(key->value));
+}
+
 Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
              const std::vector<ams::SkewSupport>& filament) {
     if (!std::isfinite(skew) || std::fabs(skew) > kMaxSkew)
@@ -724,7 +773,7 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
             const size_t at = content.find(command.text, line_offset(content, i));
             content.replace(at, command.text.size(), off_line);
             lines = split(content);
-            MacroEdit edit = describe(lines, macro_at(macros, path, i), path, i, false);
+            MacroEdit edit = describe(lines, macros, macro_at(macros, path, i), path, i, false);
             edit.replaces = command.text + kLineMark;
             result.macros.push_back(std::move(edit));
         }
@@ -754,12 +803,12 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
 
     const std::string value = fmt::format("{:.6f}", skew);
     const auto sections = section_map(files);
-    std::vector<std::string> block;
-    if (!sections.count(kSkewSection)) {
-        block = {"", std::string("[") + kSkewSection + "]"};
+    const bool add_bare = !sections.count(kSkewSection);
+    if (add_bare)
         result.sections_added.push_back(kSkewSection);
-    }
     const auto saved = autosaved_keys(files.at(kRootFile), kProfileSection);
+    const bool add_profile = !sections.count(kProfileSection);
+    std::vector<std::string> block = section_lines(skew, add_bare, add_profile, saved);
     if (const auto profile = sections.find(kProfileSection); profile != sections.end()) {
         const auto key = KlipperConfigEditor::parse_structure(files.at(profile->second.file_path))
                              .find_key(kProfileSection, "xy_skew");
@@ -768,8 +817,13 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
         if (held.empty() || !KlipperConfigEditor::config_values_equal(held, value)) {
             std::vector<ConfigEdit> edits = {{ConfigEdit::Type::ADD_KEY, "xy_skew", value}};
             for (const char* other : {"xz_skew", "yz_skew"}) {
-                if (!saved.count(other))
-                    edits.push_back({ConfigEdit::Type::ADD_IF_ABSENT, other, "0.000000"});
+                if (saved.count(other))
+                    continue;
+                edits.push_back({ConfigEdit::Type::ADD_IF_ABSENT, other, "0.000000"});
+                if (!KlipperConfigEditor::parse_structure(files.at(profile->second.file_path))
+                         .find_key(kProfileSection, other))
+                    result.values.push_back(
+                        {profile->second.file_path, kProfileSection, other, "", "0.000000"});
             }
             if (!set_option(files, kProfileSection, edits))
                 return refuse(Refusal::NotEditable, kProfileSection, by_hand);
@@ -777,13 +831,6 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
                 {profile->second.file_path, kProfileSection, "xy_skew", held, value});
         }
     } else {
-        block.insert(block.end(), {"", std::string("[") + kProfileSection + "]"});
-        block.push_back("xy_skew: " + value);
-        // An xz or yz the SAVE_CONFIG block holds stays in force; Klipper needs all three.
-        for (const char* other : {"xz_skew", "yz_skew"}) {
-            if (!saved.count(other))
-                block.push_back(std::string(other) + ": 0.000000");
-        }
         result.sections_added.push_back(kProfileSection);
         result.values.push_back({kRootFile, kProfileSection, "xy_skew", "", value});
     }
@@ -792,7 +839,7 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
                                    "xy_skew: 0.000000", "xz_skew: 0.000000", "yz_skew: 0.000000"});
         result.sections_added.push_back(kOffProfileSection);
     }
-    files[kRootFile] = add_to_block(files.at(kRootFile), records, block);
+    files[kRootFile] = add_to_block(files.at(kRootFile), records, block, result.lines_added);
 
     // Macro lines, bottom of each file first so the positions above stay good.
     const Macros current = read_macros(files);
@@ -830,7 +877,7 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
         const auto lines = split(files.at(macro.file));
         for (int i = macro.gcode.line_number + 1; i <= macro.gcode.end_line; ++i) {
             if (lines[i].find(kLineMark) != std::string::npos) {
-                result.macros.push_back(describe(lines, name, macro.file, i, false));
+                result.macros.push_back(describe(lines, done, name, macro.file, i, false));
                 break;
             }
         }
@@ -864,7 +911,7 @@ Outcome remove(const PrinterConfig& config) {
                 !(is_our_load(command) || turns_correction_off(command)))
                 continue;
             result.macros.insert(result.macros.begin(),
-                                 describe(lines, macro_at(macros, path, i), path, i, true));
+                                 describe(lines, macros, macro_at(macros, path, i), path, i, true));
             content = without_line(content, i);
         }
     }
@@ -876,6 +923,10 @@ Outcome remove(const PrinterConfig& config) {
             continue;
         std::vector<Record> records;
         std::set<std::string> in_block;
+        for (int i = block->first; i <= block->second; ++i) {
+            if (!trimmed(lines[i]).empty())
+                result.lines_removed.push_back(lines[i]);
+        }
         for (int i = block->first + 1; i < block->second; ++i) {
             if (const auto record = parse_record(lines[i], i))
                 records.push_back(*record);

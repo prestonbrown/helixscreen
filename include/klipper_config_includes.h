@@ -16,6 +16,7 @@ namespace helix {
 class IMoonrakerAPI;
 }
 struct MoonrakerError;
+struct FileInfo;
 
 namespace helix::system {
 
@@ -121,7 +122,11 @@ using ConfigDownloadFailureFn =
 /// One directory goes through server.files.get_directory, the whole tree through
 /// server.files.list, always from the main thread, for the reason
 /// api_config_download() gives. Once the API is gone the request fails untouched.
-[[nodiscard]] ConfigListFn api_config_list(IMoonrakerAPI& api, std::string suffix);
+/// @p seen, when set, is told each kept file's path and listing entry, on the thread the
+/// listing answers on.
+[[nodiscard]] ConfigListFn
+api_config_list(IMoonrakerAPI& api, std::string suffix,
+                helix::SharedCallback<void(const std::string&, const FileInfo&)> seen = {});
 
 /// Download @p root_file and every file its [include] chain reaches, listing only
 /// the directories those includes name. Failures behave as download_include_graph()
