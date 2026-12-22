@@ -587,9 +587,16 @@ bool PanelWidgetConfig::is_unedited_default() const {
 }
 
 bool PanelWidgetConfig::has_pending_anchors() const {
-    return std::any_of(pages_.begin(), pages_.end(), [](const PageConfig& p) {
-        return p.dflt.present && p.dflt.signature.empty();
-    });
+    for (size_t i = 0; i < pages_.size(); ++i) {
+        if (page_is_pending(i)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool PanelWidgetConfig::page_is_pending(size_t page_index) const {
+    return page_is_unedited(page_index) && pages_[page_index].dflt.signature.empty();
 }
 
 std::string PanelWidgetConfig::page_template(size_t page_index) const {
@@ -1746,13 +1753,12 @@ void PanelWidgetConfig::apply_pending_anchors(int grid_cols, int grid_rows) {
     // answer for this grid is whatever build_default_grid() says for it.
     int resolved = 0;
     for (size_t i = 0; i < pages_.size(); ++i) {
-        const PageDefault& d = pages_[i].dflt;
-        if (!d.present || !d.signature.empty()) {
+        if (!page_is_pending(i)) {
             continue;
         }
         std::string signature;
-        auto rebuilt =
-            build_default_grid_with_seed(grid_cols, grid_rows, &signature, d.template_name);
+        auto rebuilt = build_default_grid_with_seed(grid_cols, grid_rows, &signature,
+                                                    pages_[i].dflt.template_name);
         if (rebuilt.empty()) {
             continue;
         }

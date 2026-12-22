@@ -929,6 +929,14 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
     // (a resolution enables and disables widgets, a restored grid is another
     // arrangement), so the list is collected again after one does.
     bool entries_replaced = false;
+    // A page the user arranged beside one still pending: its tracks move to the
+    // new grid first, since resolving the pending page stamps that grid on both.
+    if (!layout_state_transient && content_box_measured && widget_config.has_pending_anchors() &&
+        !widget_config.is_unedited_default() && !widget_config.grid_signature().empty() &&
+        widget_config.stamped_grid() != std::pair(grid_dims.cols, grid_dims.rows)) {
+        widget_config.switch_to_grid(grid_dims.cols, grid_dims.rows);
+        entries_replaced = true;
+    }
     if (layout_state_transient) {
         spdlog::debug("[PanelWidgetManager] '{}': deferring layout resolution — Klipper is not "
                       "READY, so this arrangement is transient",

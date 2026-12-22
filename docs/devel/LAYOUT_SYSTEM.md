@@ -757,7 +757,9 @@ the page, in the `serialize_pages()` payload, so a parked per-grid copy carries 
   resolved in memory so the panel has something to show, but the block stays pending (empty
   signature) and nothing is saved, since the subjects may still hold a previous printer's
   capabilities. A default that has already resolved is left as it is. The first READY populate
-  resolves the pending block from the printer's own values and writes once. While Klippy is
+  resolves the pending block from the printer's own values and writes once. An edit made before
+  that makes the page the user's: its hash no longer matches, so the pending block is left
+  unapplied, on this run and after a restart. While Klippy is
   starting on a connected printer nothing resolves at all. The gate observers `setup_gate_observers()` registers cover every `requires`
   subject the table names as well as the registry gates, so a capability arriving late (an AMS
   backend coming up after connect) re-resolves the panel.

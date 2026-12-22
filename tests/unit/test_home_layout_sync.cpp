@@ -729,6 +729,21 @@ TEST_CASE_METHOD(SeedPopulateFixture, "invalid seed falls back to defaults",
     CHECK_FALSE(HomeLayoutSync::instance().take_seed("printer_a").has_value());
 }
 
+TEST_CASE_METHOD(SeedPopulateFixture, "a held seed never replaces a home arranged meanwhile",
+                 "[home_layout_sync][seed]") {
+    connect_remote_with(valid_published_payload());
+    {
+        helix::test::ScopedIntSubject undiscovered("printer_hardware_discovered", 0);
+        populate();
+        REQUIRE(home().has_pending_anchors());
+        home().place_entry("clock", 0, 0, 0, 2, 2);
+    }
+    const auto arranged = seats();
+    CHECK_FALSE(HomeLayoutSync::instance().seed_pending_default(home(), 12, 8));
+    CHECK(seats() == arranged);
+    CHECK(toasts.empty());
+}
+
 TEST_CASE_METHOD(SeedPopulateFixture, "late reply replaces an unedited default",
                  "[home_layout_sync][seed]") {
     default_seats();

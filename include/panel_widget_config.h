@@ -501,7 +501,13 @@ class PanelWidgetConfig {
     /// the defaults path, so a layout that predates this or that a user has
     /// since arranged reads as "already placed" and is never overwritten. The
     /// older `anchors: "pending"` key reads the same way.
+    ///
+    /// A pending page the user has edited (page_is_unedited() is false) is theirs
+    /// and does not count, though its record stays: there is nothing to apply.
     bool has_pending_anchors() const;
+
+    /// has_pending_anchors() for page @p page_index alone.
+    bool page_is_pending(size_t page_index) const;
 
     /// Grid signature the saved coordinates are expressed in ("6x14"), or ""
     /// when the layout predates per-grid storage and has not been stamped yet.
@@ -560,7 +566,8 @@ class PanelWidgetConfig {
                        bool keep_screen_scoped = false);
 
     /// Apply the default anchors for a now-known grid, stamp the default block
-    /// with their signature and hash, and persist. No-op unless has_pending_anchors().
+    /// with their signature and hash, and persist. Only pending pages the user has not
+    /// edited are touched; no-op unless has_pending_anchors().
     void apply_pending_anchors(int grid_cols, int grid_rows);
 
     /// Check if config uses grid format (has any entries with col/row fields)

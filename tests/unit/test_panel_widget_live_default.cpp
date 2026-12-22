@@ -1538,3 +1538,169 @@ TEST_CASE_METHOD(ToolChangerBootFixture,
     CHECK(saved_cells().at("tool_switcher") == std::array<int, 4>{6, 2, 4, 2});
     check_tile("tool_switcher", 6, 2, 4, 2);
 }
+
+TEST_CASE_METHOD(ToolChangerBootFixture,
+                 "live default: a page edited before discovery completes stays as edited",
+                 "[live_default]") {
+    boot_until_ready();
+    auto& cfg = config("home");
+    REQUIRE(cfg.has_pending_anchors());
+
+    const std::string edit = GENERATE(as<std::string>{}, "move", "resize", "remove", "add");
+    INFO(edit);
+    const PanelWidgetEntry image = *entry("home", "printer_image");
+    REQUIRE(image.is_placed());
+    if (edit == "move") {
+        const PanelWidgetEntry bell = *entry("home", "notifications");
+        const PanelWidgetEntry fan = *entry("home", "fan_stack");
+        cfg.place_entry("notifications", 0, fan.col, fan.row, bell.colspan, bell.rowspan);
+        cfg.place_entry("fan_stack", 0, bell.col, bell.row, fan.colspan, fan.rowspan);
+    } else if (edit == "resize") {
+        cfg.place_entry("printer_image", 0, image.col, image.row, image.colspan, 2);
+    } else {
+        const auto& entries = cfg.page_entries(0);
+        const auto it = std::find_if(entries.begin(), entries.end(),
+                                     [](const auto& e) { return e.id == "fan_stack"; });
+        cfg.remove_from_page(0, static_cast<size_t>(it - entries.begin()));
+        if (edit == "add") {
+            cfg.place_entry("clock", 0, 4, 2, 2, 2);
+        }
+    }
+    cfg.save();
+    const auto edited = saved_cells();
+    REQUIRE_FALSE(edited.empty());
+
+    const bool restart = GENERATE(false, true);
+    INFO((restart ? "after a restart" : "in the same run"));
+    if (restart) {
+        boot_until_ready();
+        CHECK(saved_cells() == edited);
+    }
+    HomePanelTestAccess::populate(get_global_home_panel());
+    finish_discovery();
+    HomePanelTestAccess::populate(get_global_home_panel());
+    settle_saves();
+    CHECK(saved_cells() == edited);
+    for (const auto& e : config("home").page_entries(0)) {
+        CHECK(e.is_placed() == (edited.count(e.id) == 1));
+    }
+
+    // And on every boot after that.
+    boot_until_ready();
+    finish_discovery();
+    CHECK(saved_cells() == edited);
+}
+
+TEST_CASE_METHOD(ToolChangerBootFixture,
+                 "live default: an edit to a pending page saved without a hash is kept",
+                 "[live_default]") {
+    nlohmann::json home = undiscovered_default();
+    const std::string spelling = GENERATE(as<std::string>{}, "page", "panel", "anchors");
+    INFO(spelling);
+    if (spelling == "page") {
+        home["pages"][0]["default"] = {{"signature", ""}, {"hash", ""}};
+    } else {
+        home["pages"][0].erase("default");
+        if (spelling == "panel") {
+            home["default"] = {{"signature", ""}, {"hash", ""}};
+        } else {
+            home["anchors"] = "pending";
+        }
+    }
+    save_home(home);
+    boot_until_ready();
+    REQUIRE(config("home").has_pending_anchors());
+    config("home").place_entry("printer_image", 0, 0, 0, 4, 2);
+    config("home").save();
+    const auto edited = saved_cells();
+
+    finish_discovery();
+    HomePanelTestAccess::populate(get_global_home_panel());
+    settle_saves();
+    CHECK(saved_cells() == edited);
+}
+
+TEST_CASE_METHOD(ToolChangerBootFixture,
+                 "live default: an untouched page resolves beside one edited before discovery",
+                 "[live_default]") {
+    // Both pages wait for discovery; the second holds what the first had no room for.
+    nlohmann::json home = tool_changer_default();
+    nlohmann::json second = home["pages"][0];
+    second["id"] = "page_1";
+    for (nlohmann::json* page : {&home["pages"][0], &second}) {
+        (*page)["default"] = {{"signature", ""}, {"hash", "ce9bbb3f341c01b5"}};
+    }
+    second["widgets"] = nlohmann::json::array({{{"id", "clock"},
+                                                {"enabled", true},
+                                                {"col", 0},
+                                                {"row", 0},
+                                                {"colspan", 2},
+                                                {"rowspan", 2}}});
+    const int edited_page = GENERATE(0, 1);
+    INFO("edited page " << edited_page);
+    if (edited_page == 0) {
+        // A stored edit: the first page's hash is of another arrangement.
+        home["pages"][0]["widgets"][0]["rowspan"] = 2;
+        second["default"]["hash"] = "";
+    }
+    home["pages"].push_back(second);
+    save_home(home);
+    boot_until_ready();
+    REQUIRE(config("home").has_pending_anchors());
+    REQUIRE(config("home").page_is_pending(static_cast<size_t>(1 - edited_page)));
+    REQUIRE_FALSE(config("home").page_is_unedited(static_cast<size_t>(edited_page)));
+    const auto placed_on = [&](int page) {
+        std::map<std::string, std::array<int, 4>> cells;
+        for (const auto& e : config("home").page_entries(static_cast<size_t>(page))) {
+            if (e.is_placed()) {
+                cells[e.id] = {e.col, e.row, e.colspan, e.rowspan};
+            }
+        }
+        return cells;
+    };
+    const auto edited = placed_on(edited_page);
+    REQUIRE_FALSE(edited.empty());
+
+    finish_discovery();
+    HomePanelTestAccess::populate(get_global_home_panel());
+    CHECK(placed_on(edited_page) == edited);
+    CHECK_FALSE(config("home").has_pending_anchors());
+    CHECK(config("home").page_is_unedited(static_cast<size_t>(1 - edited_page)));
+}
+
+TEST_CASE_METHOD(LiveDefaultFixture,
+                 "live default: a page edited while pending is ported to a new grid",
+                 "[live_default]") {
+    use_geometry(kMedium12x8);
+    pin_capabilities(0);
+    set("printer_hardware_discovered", 0);
+    ScopedConfigWriteCounter writes;
+    const std::string panel = fresh_panel("live_default_pending_grid");
+    populate(panel);
+    REQUIRE(config(panel).has_pending_anchors());
+    swap_temperatures(panel);
+    // A second page still waiting for discovery.
+    REQUIRE(config(panel).add_page_from_template("", -1, 12, 8) == 1);
+    config(panel).flush_pending_save();
+    nlohmann::json node = saved_node(panel);
+    node["pages"][1]["default"]["signature"] = "";
+    Config* cfg = Config::get_instance();
+    cfg->set<nlohmann::json>(cfg->df() + "panel_widgets/" + panel, node);
+    config(panel).mark_dirty();
+    REQUIRE(config(panel).has_pending_anchors());
+    REQUIRE_FALSE(config(panel).page_is_unedited(0));
+
+    set("printer_hardware_discovered", GENERATE(0, 1));
+    container_ = make_container(kMedium10x8.content_w, kMedium10x8.content_h);
+    populate(panel);
+    CHECK(config(panel).grid_signature() == "10x8");
+    for (const auto& e : config(panel).page_entries(0)) {
+        if (e.is_placed()) {
+            CAPTURE(e.id, e.col, e.colspan);
+            CHECK(e.col + e.colspan <= 10);
+        }
+    }
+    const nlohmann::json saved = saved_node(panel);
+    REQUIRE(saved.contains("parked_grids"));
+    CHECK(saved["parked_grids"].contains("12x8"));
+}

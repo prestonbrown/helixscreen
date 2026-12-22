@@ -154,6 +154,11 @@ bool HomeLayoutSync::seed_pending_default(PanelWidgetConfig& config, int cols, i
         spdlog::debug("[HomeLayoutSync] Home layout was saved before; not seeding it");
         return false;
     }
+    if (!config.is_unedited_default()) {
+        spdlog::debug("[HomeLayoutSync] Home was arranged before discovery completed; not "
+                      "replacing it with the printer's layout");
+        return false;
+    }
     return import_seed(config, *seed, cols, rows);
 }
 
