@@ -436,6 +436,24 @@ def test_the_htlf_body_continues_below_its_outlets():
     assert htlf.PROFILE[0] == (0.0, 0.0)
 
 
+def test_the_htlfs_belt_wheel_shows_above_a_right_wall_that_dips_over_it():
+    top = htlf.DIAL_Z + htlf.DIAL_R * 1.1
+    assert top <= htlf.H
+    dip = [z for y, z in htlf.RIGHT_WALL_PROFILE if abs(y - htlf.DIAL_Y) < htlf.DIAL_R * 1.2 and z < htlf.H]
+    assert dip and max(dip) < top
+
+
+def test_the_htlfs_lamps_are_the_hexagon_logo_where_there_is_room_and_squares_where_not():
+    def lamp_items(tier):
+        scene = kit.Scene(kit.ART_CAMERA)
+        htlf.UNIT.draw_art(scene, ["#ffffff"] * 4, tier)
+        return [i for i in scene.items if i.fill == htlf.LAMP]
+
+    assert all(i.closed for i in lamp_items("thumb")) and len(lamp_items("thumb")) == 4
+    full = lamp_items("full")
+    assert len([i for i in full if not i.closed]) == 4 * 3
+
+
 @pytest.mark.parametrize("unit", FEEDERS + [htlf.UNIT, claymore.UNIT, rail.ERCF, rail.TRADRACK], ids=lambda u: u.id)
 def test_a_unit_in_front_of_loose_spools_leaves_them_the_plain_tray(unit):
     table = build.generate_shell_table([unit, ace_pro.UNIT])
