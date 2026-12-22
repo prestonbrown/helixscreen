@@ -4,6 +4,7 @@
 // Arrow, OK and Back navigation (#1871): keys go through a real keypad input device
 // into KeyNavigator, and the tests read where LVGL's focus lands.
 
+#include "ui_fonts.h"
 #include "ui_key_nav.h"
 #include "ui_keyboard_manager.h"
 #include "ui_modal.h"
@@ -997,26 +998,50 @@ TEST_CASE_METHOD(CoverFx, "a dialog raised onto the top layer outranks the scree
     process_lvgl(400);
 }
 
-TEST_CASE_METHOD(CoverFx, "Back hands the keys to the field; the lock screen outranks the keyboard",
+std::string selected_key(lv_obj_t* board) {
+    const uint32_t id = lv_buttonmatrix_get_selected_button(board);
+    const char* text = lv_buttonmatrix_get_button_text(board, id);
+    return text != nullptr ? text : "";
+}
+
+TEST_CASE_METHOD(CoverFx,
+                 "A closing keyboard hands the keys to its field; the lock screen outranks it",
                  "[key_nav]") {
     auto& kb = KeyboardManager::instance();
     kb.init(test_screen());
     kb.register_textarea(lv_textarea_create(layout)); // first in the group and the layer
     lv_obj_t* field = lv_textarea_create(layout);
     lv_obj_set_pos(field, 300, 20);
+    lv_textarea_set_one_line(field, true);
     kb.register_textarea(field);
+    UITest::init(test_screen());
+    // The keys come back while the keyboard still slides out.
+    helix::DisplaySettingsManager::instance().set_animations_enabled(true);
     lv_group_focus_obj(field); // as a touch does
     REQUIRE(kb.is_visible());
     keys.press(LV_KEY_ESC);
     process_lvgl(400);
-    keys.press(LV_KEY_ENTER);
-    REQUIRE(keys.focused() == kb.get_instance());
-    keys.press(LV_KEY_ESC);
-    process_lvgl(400);
-    CHECK_FALSE(kb.is_visible());
-    CHECK(keys.focused() == field);
+    // Back, then OK on the keyboard's own Return and Close keys, which act on the press.
+    for (const char* closer : {"", ICON_KEYBOARD_RETURN, ICON_KEYBOARD_CLOSE}) {
+        CAPTURE(closer);
+        keys.press(LV_KEY_ENTER);
+        lv_obj_t* board = kb.get_instance();
+        REQUIRE(keys.focused() == board);
+        if (!*closer) {
+            keys.press(LV_KEY_ENTER); // a first key is selected, touchscreen or not
+            CHECK(std::string(lv_textarea_get_text(field)) == "q");
+        }
+        for (int i = 0; *closer && i < 60 && closer != selected_key(board); ++i) {
+            keys.press(i % 12 == 11 ? LV_KEY_DOWN : LV_KEY_RIGHT);
+        }
+        keys.press(*closer ? LV_KEY_ENTER : LV_KEY_ESC);
+        process_lvgl(400);
+        CHECK_FALSE(kb.is_visible());
+        CHECK(keys.focused() == field);
+    }
     keys.press(LV_KEY_ENTER);
     helix::ScopeExit reset_keyboard([] {
+        UITest::cleanup();
         KeyboardManager::instance().reset();
         helix::ui::UpdateQueue::instance().drain();
     });
