@@ -342,10 +342,7 @@ TEST_CASE("StandardMacros - HELIX fallbacks", "[standard_macros]") {
 
     macros.init(hardware);
 
-    SECTION("BedLevel has no fallback (removed in favor of BedMesh slot)") {
-        // BedLevel no longer uses HELIX_BED_MESH_IF_NEEDED as a fallback.
-        // The new BedMesh slot handles bed mesh calibration separately.
-        // BedLevel is now only for physical leveling (QGL, Z_TILT_ADJUST).
+    SECTION("BedLevel has no fallback: a bed mesh is not physical leveling") {
         const auto& bed_level = macros.get(StandardMacroSlot::BedLevel);
         REQUIRE(bed_level.fallback_macro.empty());
         REQUIRE(bed_level.detected_macro.empty());
@@ -353,11 +350,17 @@ TEST_CASE("StandardMacros - HELIX fallbacks", "[standard_macros]") {
         REQUIRE(bed_level.get_source() == MacroSource::NONE);
     }
 
-    SECTION("CleanNozzle has HELIX fallback when installed") {
-        const auto& clean_nozzle = macros.get(StandardMacroSlot::CleanNozzle);
-        REQUIRE(clean_nozzle.fallback_macro == "HELIX_CLEAN_NOZZLE");
-        REQUIRE_FALSE(clean_nozzle.is_empty());
-        REQUIRE(clean_nozzle.get_source() == MacroSource::FALLBACK);
+    SECTION("CleanNozzle: a brush makes the fallback, the firmware's own command beats it") {
+        const auto& clean = macros.get(StandardMacroSlot::CleanNozzle);
+        for (const char* y : {"-1", "0"}) {
+            const json section = {{"variable_brush_x", "10"}, {"variable_brush_y", y}};
+            hardware.parse_config_keys({{"gcode_macro HELIX_CLEAN_NOZZLE", section}});
+            macros.init(hardware);
+            CHECK(clean.is_empty() == (std::string(y) == "-1"));
+        }
+        hardware.parse_gcode_help({{"result", {{"NOZZLE_CLEAN", "Clean the nozzle"}}}});
+        macros.init(hardware);
+        CHECK(clean.get_macro() == "NOZZLE_CLEAN");
     }
 
     SECTION("BedMesh has HELIX fallback when installed") {

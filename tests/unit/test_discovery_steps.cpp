@@ -135,14 +135,17 @@ TEST_CASE("the core discovery steps run in this order", "[discovery_steps]") {
     for (const DiscoveryStep& step : helix::discovery_core_steps()) {
         core.emplace_back(step.name);
     }
+    // clang-format off
     const std::vector<std::string> expected = {
-        "set_hardware",           "zoffset_persistence",  "material_zoffset",
-        "standalone_dryers",      "spool_tags",           "pa_run_recovery",
-        "temp_graph_seed",        "status_dispatch",      "software_versions",
-        "auto_detect_printer",    "heal_heater_roles",    "safety_limits",
-        "helix_plugin_check",     "job_queue_fetch",      "pending_remap_recovery",
-        "timelapse_mode_restore", "settle_light_buttons", "hardware_discovered",
+        "set_hardware",            "zoffset_persistence",     "material_zoffset",
+        "standalone_dryers",       "spool_tags",              "pa_run_recovery",
+        "temp_graph_seed",         "status_dispatch",         "software_versions",
+        "auto_detect_printer",     "standard_macros",         "heal_heater_roles",
+        "safety_limits",           "helix_plugin_check",      "job_queue_fetch",
+        "pending_remap_recovery",  "timelapse_mode_restore",  "settle_light_buttons",
+        "hardware_discovered",
     };
+    // clang-format on
     CHECK(core == expected);
 }
 

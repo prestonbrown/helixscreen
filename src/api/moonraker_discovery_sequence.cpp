@@ -1306,6 +1306,7 @@ void MoonrakerDiscoverySequence::on_printer_info(uint64_t seq, const json& print
     // Must check configfile.config keys instead.
     // Also query configfile.settings for macro fan analysis (M106/M107/M141).
     query_configfile(seq);
+    query_gcode_help(seq);
 
     query_mcu_info(seq);
 }
@@ -1369,6 +1370,23 @@ void MoonrakerDiscoverySequence::query_configfile(uint64_t seq) {
         [](const MoonrakerError& err) {
             // Configfile query failed - not critical, continue with discovery
             spdlog::debug("[Moonraker Client] Configfile query failed, continuing: {}",
+                          err.message);
+        },
+        0, // default timeout
+        failed_passes_ > 0);
+}
+
+void MoonrakerDiscoverySequence::query_gcode_help(uint64_t seq) {
+    client_.send_jsonrpc(
+        "printer.gcode.help", json::object(),
+        [this, seq](const json& response) {
+            if (is_stale() || !is_current_sequence(seq))
+                return;
+            std::lock_guard<std::mutex> lock(hardware_mutex_);
+            hardware_->parse_gcode_help(response);
+        },
+        [](const MoonrakerError& err) {
+            spdlog::debug("[Moonraker Client] Command list query failed, continuing: {}",
                           err.message);
         },
         0, // default timeout

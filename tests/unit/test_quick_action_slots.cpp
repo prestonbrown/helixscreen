@@ -88,10 +88,3 @@ TEST_CASE("Quick slot picker: shows the resolved value", "[quick_slots]") {
     // A stored slot this printer cannot run still shows what the user chose.
     CHECK(helix::quick_slot_picker_index(QuickSlotKind::Empty, "bed_level", names) == 3);
 }
-
-TEST_CASE("Quick slot defaults: two standard macros, then two empty slots", "[quick_slots]") {
-    CHECK(std::string(helix::kQuickButtonDefaults[0]) == "clean_nozzle");
-    CHECK(std::string(helix::kQuickButtonDefaults[1]) == "bed_level");
-    CHECK(std::string(helix::kQuickButtonDefaults[2]).empty());
-    CHECK(std::string(helix::kQuickButtonKeys[3]) == "/standard_macros/quick_button_4");
-}

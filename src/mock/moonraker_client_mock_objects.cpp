@@ -7,6 +7,7 @@
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock_internal.h"
 #include "printer_discovery.h"
+#include "timelapse_host_mock.h"
 
 #include <spdlog/spdlog.h>
 
@@ -241,6 +242,11 @@ json get_mock_gcode_macro_config() {
     cfg["gcode_macro unload_filament"] = {{"gcode",
                                            "{% set TEMP = params.TEMP|default(220)|int %}\n"
                                            "M109 S{TEMP}\nG1 E-50 F300"}};
+    if (helix::mock::timelapse_helix_macros_loaded()) {
+        // As the pack ships it: no brush position.
+        cfg["gcode_macro HELIX_CLEAN_NOZZLE"] = {
+            {"gcode", "G1 E-2 F300"}, {"variable_brush_x", "-1"}, {"variable_brush_y", "-1"}};
+    }
     return cfg;
 }
 
@@ -368,6 +374,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
         }
         if (self->impl().get_printer_type() == MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS) {
             commands["SET_NOZZLE_DIAMETER"] = "Set the nozzle diameter";
+        }
+        if (self->impl().is_mock_cfs() && std::getenv("HELIX_MOCK_CFS_FORK") != nullptr) {
+            commands["NOZZLE_CLEAN"] = "Clean the nozzle; RETURN=1 comes back afterwards";
         }
         if (self->impl().is_mock_afc_rig()) {
             // The AFC DEV lane commands the AFC mock answers.
