@@ -63,6 +63,16 @@ struct Readings {
 inline constexpr double kPlausiblePercent = 3.0;
 [[nodiscard]] bool plausible(int ring_mm, Side side, double reading_mm);
 
+/// What a typed reading looks like, so a refusal can say what went wrong.
+enum class ReadingCheck {
+    Ok,
+    Inches,     ///< the caliper shows inches
+    OtherJaws,  ///< the ring's other side: inside for outside, or the reverse
+    OtherRing,  ///< the same side of another shipped ring
+    Implausible ///< none of those: a typing slip, or a caliper that is not zeroed
+};
+[[nodiscard]] ReadingCheck check_reading(int ring_mm, Side side, double reading_mm);
+
 /// Readings of one spot further apart than this are worth taking again.
 inline constexpr double kSpreadMm = 0.04;
 [[nodiscard]] bool worth_repeating(const Spot& spot);
@@ -79,6 +89,8 @@ struct Result {
     /// scales and wall offset leave the diagonals' average equal to that of the straight
     /// directions, so what is left between the two is reading error.
     double mismatch = 0.0;
+    /// The side whose own readings contradict each other more: the one to measure again.
+    Side doubtful = Side::Outside;
 
     [[nodiscard]] double scale() const {
         return (scale_x + scale_y) / 2.0;

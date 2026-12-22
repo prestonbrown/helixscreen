@@ -145,10 +145,12 @@ TEST_CASE("Skew ring: readings that contradict each other are caught", "[calibra
                                 Direction::LeftBack);
         const double slip = GENERATE(0.3, -0.3);
         Readings r = printed(112, {0.001});
-        r.at(d, Side::Outside).readings_mm[0] += slip;
+        const Side side = GENERATE(Side::Outside, Side::Inside);
+        r.at(d, side).readings_mm[0] += slip;
         const auto result = solve(r);
         REQUIRE(result);
         CHECK_FALSE(consistent(*result));
+        CHECK(result->doubtful == side);
     }
     SECTION("a set taken by hand, one reading a spot") {
         Readings r;
@@ -163,5 +165,27 @@ TEST_CASE("Skew ring: readings that contradict each other are caught", "[calibra
         // Its diagonals differ by 0.24 mm over 200, and its two pairs by 0.17.
         CHECK(result->skew == Approx(0.0012).margin(1e-5));
         CHECK_FALSE(consistent(*result));
+        CHECK(result->doubtful == Side::Outside);
     }
+}
+
+TEST_CASE("Skew ring: a refused reading says what went wrong", "[calibration][skew_ring]") {
+    struct Case {
+        int ring;
+        Side side;
+        double reading;
+        ReadingCheck expected;
+    };
+    const auto c = GENERATE(Case{112, Side::Outside, 111.71, ReadingCheck::Ok},
+                            Case{112, Side::Inside, 87.88, ReadingCheck::Ok},
+                            Case{112, Side::Outside, 4.398, ReadingCheck::Inches},
+                            Case{112, Side::Inside, 3.460, ReadingCheck::Inches},
+                            Case{112, Side::Outside, 87.88, ReadingCheck::OtherJaws},
+                            Case{112, Side::Inside, 111.71, ReadingCheck::OtherJaws},
+                            Case{112, Side::Outside, 91.8, ReadingCheck::OtherRing},
+                            Case{92, Side::Inside, 87.88, ReadingCheck::OtherRing},
+                            Case{112, Side::Outside, 117.1, ReadingCheck::Implausible},
+                            Case{112, Side::Outside, 0.0, ReadingCheck::Implausible});
+    CAPTURE(c.ring, c.reading);
+    CHECK(check_reading(c.ring, c.side, c.reading) == c.expected);
 }
