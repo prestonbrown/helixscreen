@@ -1597,7 +1597,7 @@
   },
   {
     "name": "Sovol SV08 detected hostname-free (probe_pressure keystone)",
-    "note": "probe_pressure is the required hostname-free discriminator vs a Voron 2.4 (both are QGL/4-Z corexy). Without it, an SV08 correctly stays ambiguous with the Voron 2.4. What it cannot do is tell the base SV08 from the Max: only the bed size separates those, and a volume corroborates without identifying, so the family is pinned and the siblings tie.",
+    "note": "probe_pressure outranks the QGL evidence an SV08 shares with a Voron 2.4, and the 350 mm bed rules out the SV08 Max.",
     "hardware": {
       "heaters": ["extruder", "heater_bed"],
       "sensors": [],
@@ -1609,14 +1609,12 @@
       "kinematics": "corexy",
       "build_volume": {"x_min": 0, "x_max": 355, "y_min": 0, "y_max": 364, "z_max": 347}
     },
-    "detected": true,
-    "family": "Sovol SV08",
-    "runner_family": "Sovol SV08",
-    "tie": true
+    "autosave": true,
+    "expect": "Sovol SV08"
   },
   {
-    "name": "hostname-free 500mm SV08 resolves to the family, not a sibling",
-    "note": "The family is identified from the load cell, not from the bed size. Base and Max are indistinguishable here, so they tie and the sibling is the runner-up. If one ever pulled ahead it would be on evidence other than the volume, and this assertion is the place that would tell us.",
+    "name": "hostname-free 500mm SV08 is the Max",
+    "note": "The load cell identifies the family and the 500 mm bed rules out the base SV08.",
     "hardware": {
       "heaters": ["extruder", "heater_bed"],
       "sensors": [],
@@ -1628,10 +1626,8 @@
       "kinematics": "corexy",
       "build_volume": {"x_min": 0, "x_max": 500, "y_min": 0, "y_max": 500, "z_max": 500}
     },
-    "detected": true,
-    "family": "Sovol SV08",
-    "runner_family": "Sovol SV08",
-    "tie": true
+    "autosave": true,
+    "expect": "Sovol SV08 Max"
   },
   {
     "name": "Sovol SV07 detected hostname-free and NOT swallowed by SV06 ACE",

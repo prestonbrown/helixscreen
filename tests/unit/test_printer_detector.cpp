@@ -724,7 +724,8 @@ TEST_CASE_METHOD(
 // product_param bed on either, so stepper travel is what names the model. No K2
 // Pro on this firmware has been captured: its machine here is the real K2 Plus
 // capture with the K2 Pro config's travel (config/k2-pro/printer.cfg: X -4 to
-// 302, Y -6.5 to 302) and without the Plus's second Z stepper and z_tilt.
+// 302, Y -6.5 to 302), a K2 Pro's 303 mm of height, and without the Plus's second Z stepper and
+// z_tilt.
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: Jacobean's firmware on a K2 Pro is named by its travel",
                  "[printer][detector][build_volume][k2][2148]") {
@@ -739,6 +740,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
         hardware.build_volume.x_max = 302.0f;
         hardware.build_volume.y_min = -6.5f;
         hardware.build_volume.y_max = 302.0f;
+        hardware.build_volume.z_max = 303.0f;
         return hardware;
     };
     using PD = PrinterDetector;
@@ -748,7 +750,6 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
         CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
                 result.runner_up_confidence, result.margin(), result.tied_count);
         REQUIRE(result.type_name == "Creality K2 Pro (Jacobean firmware)");
-        CHECK(result.runner_up_type_name == "Creality K2 Plus (Jacobean firmware)");
         CHECK(result.margin() >= PD::kDetectMinMargin);
         CHECK(PD::meets_autosave_threshold(result));
 
@@ -762,7 +763,8 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
         CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
                 result.runner_up_confidence, result.margin(), result.tied_count);
         REQUIRE(result.type_name == "Creality K2 Plus (Jacobean firmware)");
-        CHECK(result.runner_up_type_name == "Creality K2 Pro (Jacobean firmware)");
+        CHECK(result.contenders ==
+              std::vector<std::string>{"Creality K2 Plus (Jacobean firmware)"});
         CHECK(result.margin() >= PD::kDetectMinMargin);
     }
 
@@ -1420,6 +1422,9 @@ TEST_CASE("PrinterDetector: a fleet machine on a generic hostname is named from 
         {"flashforge_ad5x_afclite", "FlashForge Adventurer 5X"},
         {"qidi_q2_load_cell", "Qidi Q2"},
         {"flsun_s1_generic_host", "FLSUN S1 / S1 Pro"},
+        {"creality_k2_plus_stock_generic_host", "Creality K2 Plus"},
+        {"creality_k2_plus_k2improvements_generic_host", "Creality K2 Plus (k2-improvements)"},
+        {"sovol_sv08_generic_host", "Sovol SV08"},
     }));
     const auto result = detect_fleet_capture(capture);
     CAPTURE(capture, result.type_name, result.confidence, result.runner_up_type_name,
@@ -1435,24 +1440,84 @@ TEST_CASE("PrinterDetector: a fleet machine its objects cannot name ties with it
         const char* model;
         std::vector<std::string> contenders;
     };
-    const auto row = GENERATE(Row{"creality_k2_plus_stock_generic_host",
-                                  "Creality K2 Plus",
-                                  {"Creality K2", "Creality K2 Plus", "Creality K2 Pro"}},
-                              Row{"creality_k1_max_generic_host",
-                                  "Creality K1 Max",
-                                  {"Creality K1", "Creality K1 Max", "Creality K1C"}},
-                              Row{"creality_k1c_generic_host",
-                                  "Creality K1C",
-                                  {"Creality K1", "Creality K1 Max", "Creality K1C"}},
-                              Row{"creality_ender3_v3_generic_host",
-                                  "Creality Ender-3 V3",
-                                  {"Creality Ender-3 V3", "PrusaWire", "Voron Switchwire"}});
+    const auto row =
+        GENERATE(Row{"creality_k1c_generic_host", "Creality K1C", {"Creality K1", "Creality K1C"}},
+                 Row{"creality_ender3_v3_generic_host",
+                     "Creality Ender-3 V3",
+                     {"Creality Ender-3 V3", "PrusaWire", "Voron Switchwire"}});
     const auto result = detect_fleet_capture(row.capture);
     auto contenders = result.contenders;
     std::sort(contenders.begin(), contenders.end());
     CAPTURE(row.capture, row.model, result.type_name, result.confidence, result.margin());
     CHECK(contenders == row.contenders);
     CHECK_FALSE(PrinterDetector::meets_autosave_threshold(result));
+}
+
+// The 300 mm bed rules out the K1's 220 mm siblings. What is left is shared K1
+// evidence, which offers the K1 Max without the certainty to save it.
+TEST_CASE("PrinterDetector: a K1 Max is offered by its bed, not saved",
+          "[printer][detector][fleet]") {
+    const auto result = detect_fleet_capture("creality_k1_max_generic_host");
+    CAPTURE(result.type_name, result.confidence, result.margin(), result.runner_up_type_name);
+    CHECK(result.type_name == "Creality K1 Max");
+    CHECK_FALSE(result.ambiguous());
+    CHECK_FALSE(PrinterDetector::meets_autosave_threshold(result));
+}
+
+// A size rule judges only what the configfile reported: with no volume the K2
+// family's objects tie again rather than losing or gaining a member.
+TEST_CASE("PrinterDetector: an unreported size excludes nobody",
+          "[printer][detector][build_volume]") {
+    auto hardware = helix::test::printer_capture("creality_k2_plus_stock_generic_host");
+    const float height = GENERATE(0.0f, 270.0f, 303.0f, 360.0f);
+    hardware.build_volume.z_max = height;
+    auto contenders = PrinterDetector::detect(hardware).contenders;
+    std::sort(contenders.begin(), contenders.end());
+    CAPTURE(height);
+    if (height == 0.0f) {
+        CHECK(contenders ==
+              std::vector<std::string>{"Creality K2", "Creality K2 Plus", "Creality K2 Pro"});
+    } else {
+        const char* model = height < 280.0f   ? "Creality K2"
+                            : height < 320.0f ? "Creality K2 Pro"
+                                              : "Creality K2 Plus";
+        CHECK(contenders == std::vector<std::string>{model});
+    }
+}
+
+// The SV08's three limits together rule out a Voron 2.4; a 350 mm 2.4 shares
+// at most two of them.
+TEST_CASE("PrinterDetector: a 350 mm Voron 2.4 is not ruled out by an SV08's size",
+          "[printer][detector][build_volume]") {
+    auto hardware = helix::test::printer_capture("sovol_sv08_generic_host");
+    hardware.build_volume.z_max = GENERATE(0.0f, 330.0f);
+    const auto result = PrinterDetector::detect(hardware);
+    CAPTURE(hardware.build_volume.z_max, result.type_name, result.confidence);
+    CHECK(result.type_name == "Voron 2.4");
+}
+
+// HelixScreen's own macro pack adds _HELIX_PHASE_Z_TILT to any printer.
+TEST_CASE("PrinterDetector: a macro's name is not a hardware object",
+          "[printer][detector][objects]") {
+    const PrinterHardwareData bare{.heaters = {"extruder", "heater_bed"},
+                                   .hostname = "localhost",
+                                   .printer_objects = {"bed_mesh"},
+                                   .kinematics = "corexy",
+                                   .objects_reported = true};
+    auto with_macros = bare;
+    for (const char* name : {"_HELIX_PHASE_Z_TILT", "QUAD_GANTRY_LEVEL", "RELOAD_CAMERA"}) {
+        with_macros.printer_objects.push_back(std::string("gcode_macro ") + name);
+    }
+    const auto expected = PrinterDetector::detect(bare);
+    const auto result = PrinterDetector::detect(with_macros);
+    CAPTURE(result.type_name, result.confidence);
+    CHECK(result.confidence == expected.confidence);
+    CHECK(result.contenders == expected.contenders);
+
+    // A pattern that names a macro still reaches it.
+    auto ratos = bare;
+    ratos.printer_objects.emplace_back("gcode_macro RatOS");
+    CHECK(PrinterDetector::detect(ratos).confidence > expected.confidence);
 }
 
 TEST_CASE("PrinterDetector: a T1 Pro whose enclosure light is t1_box_light is a T1 Pro",
@@ -4293,17 +4358,17 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
 // Build volume reaches detection from configfile.settings
 
 // The creality_k2_plus and creality_k2_pro database entries are identical apart
-// from their k2plus/k2pro hostname heuristic and their build_volume_range
-// window. A host named plainly "creality-k2" matches neither hostname pattern,
-// so the bed is the ONLY thing that can tell the two apart. Both windows opt
-// in as separators: a bed inside one entry's window gives that entry a real
-// margin over the sibling, enough to auto-save; a bed in neither window leaves
-// the family tie, which stays a guess nothing may persist. The windows read
-// the bed size the firmware config declares (Creality's gcode_macro
-// product_param): on both real machines stepper travel overshoots the bed to
-// reach the nozzle-clean position. A config that declares no bed leaves the
-// tie. The discovery-side parse fills the reading before detection runs; the
-// safety-limits fetch, the other writer of the volume, runs after it.
+// from their k2plus/k2pro hostname heuristic, their height and their
+// build_volume_range window. A host named plainly "creality-k2" matches neither
+// hostname pattern, so size is the ONLY thing that can tell the two apart. The
+// height travel rules out the siblings on every firmware. The bed windows are
+// separators, which decide when no height is reported: a bed inside one entry's
+// window gives that entry a real margin over the sibling, enough to auto-save;
+// a bed in neither window leaves the family tie, which stays a guess nothing may
+// persist. The windows read the bed size the firmware config declares
+// (Creality's gcode_macro product_param): on both real machines X and Y travel
+// overshoots the bed to reach the nozzle-clean position. The discovery-side parse fills the reading
+// before detection runs; the safety-limits fetch, the other writer of the volume, runs after it.
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: build volume from configfile.settings decides K2 Pro vs K2 Plus",
                  "[printer][build_volume][detector][1606]") {
@@ -4333,6 +4398,12 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
         return settings;
     };
 
+    // Leaves the declared bed as the only size evidence.
+    auto without_height = [](nlohmann::json settings) {
+        settings.erase("stepper_z");
+        return settings;
+    };
+
     auto parse_settings = [](helix::PrinterDiscovery& disc, const nlohmann::json& settings) {
         REQUIRE(disc.parse_build_volume(settings));
     };
@@ -4358,7 +4429,8 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
 
     SECTION("A declared 300mm bed separates the K2 Pro") {
         helix::PrinterDiscovery disc = make_discovery();
-        parse_settings(disc, with_declared_bed(settings_of("creality_k2_pro"), "300"));
+        parse_settings(disc,
+                       without_height(with_declared_bed(settings_of("creality_k2_pro"), "300")));
         // CHECK, not REQUIRE: the point of the section is the verdict below, and
         // a REQUIRE here would abort before the verdict could be observed.
         CHECK(disc.build_volume().declared_bed_x == 300.0f);
@@ -4382,7 +4454,8 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
         objects.erase(std::remove(objects.begin(), objects.end(), "heater_generic chamber_heater"),
                       objects.end());
         disc.set_printer_objects(objects);
-        parse_settings(disc, with_declared_bed(settings_of("creality_k2_pro"), "260"));
+        parse_settings(disc,
+                       without_height(with_declared_bed(settings_of("creality_k2_pro"), "260")));
         CHECK(disc.build_volume().declared_bed_x == 260.0f);
 
         auto result = PrinterDetector::auto_detect(disc);
@@ -4409,31 +4482,24 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
                 result.runner_up_confidence, result.margin(), result.tied_count);
         REQUIRE(result.detected());
         REQUIRE(result.type_name == "Creality K2 Plus");
-        REQUIRE(result.runner_up_type_name == "Creality K2 Pro");
         REQUIRE(result.margin() >= PrinterDetector::kDetectMinMargin);
         REQUIRE(PrinterDetector::meets_autosave_threshold(result));
         // A separated detection leaves nothing to choose between.
         CHECK(result.contenders == std::vector<std::string>{"Creality K2 Plus"});
     }
 
-    SECTION("A config that declares no bed leaves the family tie") {
-        // The K2 Pro report as recorded, with no product_param. Its stepper
-        // travel is present but never stands in for the bed: the family is
-        // pinned, the model is not, and the tie must stay unpersisted.
+    SECTION("A config that declares no bed is named by its height") {
+        // The K2 Pro report as recorded, with no product_param.
         helix::PrinterDiscovery disc = make_discovery();
         parse_settings(disc, settings_of("creality_k2_pro"));
-        CHECK(disc.build_volume().x_max == 302.0f);
+        CHECK(disc.build_volume().z_max == 303.0f);
         CHECK(disc.build_volume().declared_bed_x == 0.0f);
 
         auto result = PrinterDetector::auto_detect(disc);
         CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
                 result.runner_up_confidence, result.margin(), result.tied_count);
-        REQUIRE(result.detected());
-        REQUIRE(result.type_name.rfind("Creality K2", 0) == 0);
-        REQUIRE(result.runner_up_type_name.rfind("Creality K2", 0) == 0);
-        REQUIRE(result.runner_up_confidence == result.confidence);
-        REQUIRE(result.margin() == 0);
-        REQUIRE_FALSE(PrinterDetector::meets_autosave_threshold(result));
+        CHECK(result.contenders == std::vector<std::string>{"Creality K2 Pro"});
+        REQUIRE(PrinterDetector::meets_autosave_threshold(result));
     }
 
     SECTION("Conflicting hostname and bed keep the winner and force no autosave") {
@@ -4446,7 +4512,8 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
         // persisting a guess over either reading.
         helix::PrinterDiscovery disc = make_discovery();
         disc.set_hostname("creality-k2plus");
-        parse_settings(disc, with_declared_bed(settings_of("creality_k2_pro"), "300"));
+        parse_settings(disc,
+                       without_height(with_declared_bed(settings_of("creality_k2_pro"), "300")));
 
         auto result = PrinterDetector::auto_detect(disc);
         CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
@@ -4480,7 +4547,8 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
         disc.set_printer_objects({"extruder", "heater_bed", "bed_mesh", "motor_control"});
         disc.set_hostname("mainsailos");
         disc.parse_config_keys(nlohmann::json{{"printer", {{"kinematics", "corexy"}}}});
-        parse_settings(disc, with_declared_bed(settings_of("creality_k2_pro"), "300"));
+        parse_settings(disc,
+                       without_height(with_declared_bed(settings_of("creality_k2_pro"), "300")));
 
         auto result = PrinterDetector::auto_detect(disc);
         CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
@@ -4500,8 +4568,8 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
 
 // The two real K2s on record: the K2 Plus capture and the community K2 Pro
 // report. A hostname carrying the model ("K2Plus-50C1", "K2Pro") names the
-// machine on its own. Under a plain "k2" hostname the declared bed is the only
-// fact separating the siblings. The Plus capture declares its own; the Pro
+// machine on its own. Under a plain "k2" hostname the height and the declared bed
+// separate the siblings. The Plus capture declares its own; the Pro
 // report records none, so one section supplies Creality's 300mm spec.
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: real K2 captures resolve to their own variant",
@@ -4529,7 +4597,6 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
         CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
                 result.runner_up_confidence, result.margin(), result.tied_count);
         REQUIRE(result.type_name == "Creality K2 Plus");
-        REQUIRE(result.runner_up_type_name == "Creality K2 Pro");
         REQUIRE(result.margin() >= PrinterDetector::kDetectMinMargin);
         REQUIRE(PrinterDetector::meets_autosave_threshold(result));
     }
@@ -4551,6 +4618,7 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
         REQUIRE(hardware.build_volume.declared_bed_x == 0.0f);
         hardware.build_volume.declared_bed_x = 300.0f;
         hardware.build_volume.declared_bed_y = 300.0f;
+        hardware.build_volume.z_max = 0.0f; // the bed is the only size evidence
 
         auto result = PrinterDetector::detect(hardware);
         CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
@@ -4561,20 +4629,16 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
         REQUIRE(PrinterDetector::meets_autosave_threshold(result));
     }
 
-    SECTION("The K2 Pro report under a plain k2 hostname, as recorded, stays a tie") {
-        // No declared bed, and nothing falls back to travel: the siblings tie
-        // and nothing may persist.
+    SECTION("The K2 Pro report under a plain k2 hostname, as recorded, is named by its height") {
         PrinterHardwareData hardware = printer_capture("creality_k2_pro");
         hardware.hostname = "k2";
+        REQUIRE(hardware.build_volume.declared_bed_x == 0.0f);
 
         auto result = PrinterDetector::detect(hardware);
         CAPTURE(result.type_name, result.confidence, result.runner_up_type_name,
                 result.runner_up_confidence, result.margin(), result.tied_count);
-        REQUIRE(result.type_name.rfind("Creality K2", 0) == 0);
-        REQUIRE(result.runner_up_type_name.rfind("Creality K2", 0) == 0);
-        REQUIRE(result.margin() == 0);
-        REQUIRE(result.ambiguous());
-        REQUIRE_FALSE(PrinterDetector::meets_autosave_threshold(result));
+        CHECK(result.contenders == std::vector<std::string>{"Creality K2 Pro"});
+        REQUIRE(PrinterDetector::meets_autosave_threshold(result));
     }
 }
 

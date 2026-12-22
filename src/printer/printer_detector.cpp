@@ -36,6 +36,7 @@
 #include <cerrno>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -632,6 +633,50 @@ bool check_build_volume_range(const BuildVolume& volume, const json& heuristic) 
 
     return true;
 }
+
+// Where a printer's size stands against a build_volume_required or
+// build_volume_exclude window. Each axis the window names is judged alone: X
+// and Y by the printable span, Z by the height travel. An axis the configfile
+// did not report is unknown, never outside.
+enum class SizeFit { Inside, Outside, Unknown };
+
+SizeFit fit_build_volume(const BuildVolume& volume, const json& heuristic) {
+    const std::array<std::tuple<const char*, const char*, float>, 3> axes{{
+        {"min_x", "max_x", helix::printable_axis_span(volume.x_min, volume.x_max)},
+        {"min_y", "max_y", helix::printable_axis_span(volume.y_min, volume.y_max)},
+        {"min_z", "max_z", volume.z_max},
+    }};
+    SizeFit fit = SizeFit::Inside;
+    for (const auto& [min_key, max_key, size] : axes) {
+        const float low = helix::json_util::safe_float(heuristic, min_key, 0.0f);
+        const float high = helix::json_util::safe_float(heuristic, max_key, 0.0f);
+        if (low <= 0.0f && high <= 0.0f) {
+            continue;
+        }
+        if (size <= 0.0f) {
+            fit = SizeFit::Unknown;
+        } else if ((low > 0.0f && size < low) || (high > 0.0f && size > high)) {
+            return SizeFit::Outside;
+        }
+    }
+    return fit;
+}
+
+// The Klipper objects an object_* rule reads. A macro is a name somebody chose,
+// not hardware, so it is left out unless the pattern asks for macros.
+std::vector<std::string> objects_for_pattern(const PrinterHardwareData& hardware,
+                                             const std::string& pattern) {
+    constexpr const char* kMacroPrefix = "gcode_macro ";
+    const std::string wanted = helix::text_io::to_lower(pattern);
+    if (wanted.find("gcode_macro") != std::string::npos) {
+        return hardware.printer_objects;
+    }
+    std::vector<std::string> objects;
+    std::copy_if(hardware.printer_objects.begin(), hardware.printer_objects.end(),
+                 std::back_inserter(objects),
+                 [&](const std::string& object) { return object.rfind(kMacroPrefix, 0) != 0; });
+    return objects;
+}
 } // namespace
 
 // Heuristic Execution Engine
@@ -666,8 +711,9 @@ int execute_heuristic(const json& heuristic, const PrinterHardwareData& hardware
         if (!hardware.objects_reported) {
             return 0;
         }
-        auto field_data = get_field_data(hardware, field);
         std::string pattern = helix::json_util::safe_string(heuristic, "pattern");
+        auto field_data = type == "object_required" ? objects_for_pattern(hardware, pattern)
+                                                    : get_field_data(hardware, field);
         if (!has_pattern(field_data, pattern)) {
             spdlog::debug("[PrinterDetector] Excluded by {}: '{}' absent from {}", type, pattern,
                           field);
@@ -678,8 +724,9 @@ int execute_heuristic(const json& heuristic, const PrinterHardwareData& hardware
         // Presence as evidence against: the entry's machine never carries this
         // pattern, so a snapshot that has it is some other machine. The
         // counterpart of *_required for the sibling that lacks the hardware.
-        auto field_data = get_field_data(hardware, field);
         std::string pattern = helix::json_util::safe_string(heuristic, "pattern");
+        auto field_data = type == "object_exclude" ? objects_for_pattern(hardware, pattern)
+                                                   : get_field_data(hardware, field);
         if (has_pattern(field_data, pattern)) {
             spdlog::debug("[PrinterDetector] Excluded by {}: '{}' present in {}", type, pattern,
                           field);
@@ -732,7 +779,7 @@ int execute_heuristic(const json& heuristic, const PrinterHardwareData& hardware
     } else if (type == "object_exists") {
         // Check if a Klipper object exists in the printer_objects list
         std::string pattern = helix::json_util::safe_string(heuristic, "pattern");
-        if (has_pattern(hardware.printer_objects, pattern)) {
+        if (has_pattern(objects_for_pattern(hardware, pattern), pattern)) {
             spdlog::debug("[PrinterDetector] Found object '{}' (confidence: {})", pattern,
                           confidence);
             return confidence;
@@ -773,6 +820,13 @@ int execute_heuristic(const json& heuristic, const PrinterHardwareData& hardware
             spdlog::debug("[PrinterDetector] Matched build volume range (confidence: {})",
                           confidence);
             return confidence;
+        }
+    } else if (type == "build_volume_required" || type == "build_volume_exclude") {
+        const SizeFit fit = fit_build_volume(hardware.build_volume, heuristic);
+        if (fit == (type == "build_volume_required" ? SizeFit::Outside : SizeFit::Inside)) {
+            spdlog::debug("[PrinterDetector] Excluded by {}: {}", type,
+                          helix::json_util::safe_string(heuristic, "reason"));
+            return kHeuristicExclude;
         }
     } else if (type == "mcu_match") {
         // Match against MCU chip type
