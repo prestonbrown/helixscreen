@@ -1248,6 +1248,7 @@
   <translation tag="Computing calibration..." ja="キャリブレーション計算中..."/>
   <translation tag="Config Dir" ja="設定ディレクトリ"/>
   <translation tag="Config Edit Failed" ja="設定の編集に失敗しました"/>
+  <translation tag="Config default applies" ja="設定の既定値が適用されます"/>
   <translation tag="Config editing" ja="設定の編集"/>
   <translation tag="Config-defined (read-only)" ja="設定で定義済み（読み取り専用）"/>
   <translation tag="Configuration added successfully." ja="設定が正常に追加されました。"/>
@@ -1803,6 +1804,7 @@
   <translation tag="Enter a name for this profile" ja="このプロファイルの名前を入力"/>
   <translation tag="Enter a name for your custom theme:" ja="カスタムテーマの名前を入力してください:"/>
   <translation tag="Enter a subnet mask." ja="サブネットマスクを入力してください。"/>
+  <translation tag="Enter a value from 0 to {}" ja="0から{}までの値を入力してください"/>
   <translation tag="Enter an IP address." ja="IPアドレスを入力してください。"/>
   <translation tag="Enter network name" ja="ネットワーク名を入力"/>
   <translation tag="Enter password" ja="パスワードを入力"/>
@@ -2289,6 +2291,13 @@
   <translation tag="From Printer" ja="プリンターから"/>
   <translation tag="From SpoolmanDB" ja="SpoolmanDB から"/>
   <translation tag="From Version" ja="更新前バージョン"/>
+  <translation tag="From calibration" ja="キャリブレーションの結果"/>
+  <translation tag="From calibration, {} mm" ja="キャリブレーションの結果、{} mm"/>
+  <translation tag="From the filament" ja="フィラメントから"/>
+  <translation tag="From the lane" ja="レーンから"/>
+  <translation tag="From the material" ja="材料から"/>
+  <translation tag="From the print file" ja="印刷ファイルから"/>
+  <translation tag="From {}" ja="{} から"/>
   <translation tag="Front" ja="手前"/>
   <translation tag="Front Left" ja="左手前"/>
   <translation tag="Front Right" ja="右手前"/>
@@ -2716,6 +2725,7 @@
   <translation tag="Installing the timelapse plugin..." ja="タイムラプスプラグインをインストール中..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." ja="この画面からの {} ファームウェアのインストールはまだ利用できません。"/>
   <translation tag="Installing..." ja="インストール中..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." ja="印刷がレーンを切り替えるときに、各レーンに保存された Pressure Advance を適用する Klipper モジュールをインストールします。次回の Klipper 再起動後に有効になります。"/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." ja="ノズルの力センサーで Pressure Advance を測定する Klipper モジュールをインストールします。次回の Klipper 再起動後、キャリブレーションに表示されます。"/>
   <translation tag="Intensity" ja="強度"/>
   <translation tag="Interactive calibration for all lanes" ja="全レーンの対話式キャリブレーション"/>
@@ -3020,6 +3030,7 @@
   <translation tag="Load a matching spool, or load any slot by hand and resume." ja="一致するスプールを装填するか、任意のスロットに手動で装填して再開してください。"/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" ja="このスロットに新しいスプールをセットするか、自動補充を有効にして一致するスプールに切り替えてください"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." ja="{} に新しいスプールを装填するか、一致するスプールで自動補充をオンにしてから、再開してください。"/>
+  <translation tag="Load a spool into the lane first" ja="先にレーンにスプールをセットしてください"/>
   <translation tag="Load all stopped" ja="すべてのロードを停止しました"/>
   <translation tag="Load and Measure" ja="装填して測定"/>
   <translation tag="Load and purge" ja="ロードとパージ"/>
@@ -3515,6 +3526,7 @@
   <translation tag="No jobs in queue" ja="キューにジョブがありません"/>
   <translation tag="No lane holds filament" ja="フィラメントのあるレーンがありません"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." ja="フィラメントが入っているレーンがないため、引き戻せるレーンはありません。空にすると、エクストルーダー内のフィラメントを切断して引き抜きます。"/>
+  <translation tag="No lane to save to" ja="保存できるレーンがありません"/>
   <translation tag="No macro devices configured" ja="マクロデバイスが設定されていません"/>
   <translation tag="No macros available" ja="利用可能なマクロがありません"/>
   <translation tag="No matches in SpoolmanDB" ja="SpoolmanDB に一致なし"/>
@@ -4066,6 +4078,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." ja="タワーが高くなるにつれてPressure Advanceが上がります。角を見てください: いつでも-か+をタップするとランプが止まり、自分の値を判断できます。"/>
   <translation tag="Pressure advance from the nozzle sensor" ja="ノズルセンサーによる Pressure Advance"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." ja="Pressure Advance は角をシャープに、線を均一に保ちます。"/>
+  <translation tag="Pressure advance per lane" ja="レーンごとの Pressure Advance"/>
   <translation tag="Pressure advance tuning" ja="Pressure Advance調整"/>
   <translation tag="Pressure advance {} is written to the {} section." ja="Pressure advance {}を{}セクションに書き込みます。"/>
   <translation tag="Pressure on the bed" ja="ベッドに圧力がかかっています"/>
@@ -4773,6 +4786,8 @@
   <translation tag="Saved to crash_report.txt (QR not available)" ja="crash_report.txt に保存しました（QR 利用不可）"/>
   <translation tag="Saved to printer configuration." ja="プリンター設定に保存しました。"/>
   <translation tag="Saved to the printer config. It survives a restart." ja="プリンターの設定に保存しました。再起動後も保持されます。"/>
+  <translation tag="Saved to {} and its Spoolman filament." ja="{}とそのSpoolmanフィラメントに保存しました。"/>
+  <translation tag="Saved to {}." ja="{}に保存しました。"/>
   <translation tag="Saved to {}. It applies whenever this filament becomes active." ja="{}に保存しました。このフィラメントが使用中になるたびに適用されます。"/>
   <translation tag="Saved values, and whether to ask before running" ja="保存した値と、実行前に確認するかどうか"/>
   <translation tag="Saved {} mm" ja="保存値 {} mm"/>
@@ -4787,6 +4802,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." ja="Klipper の設定に保存し、Klipper を再起動します。"/>
   <translation tag="Saves to Klipper config and restarts firmware." ja="Klipper 設定に保存してファームウェアを再起動します。"/>
   <translation tag="Saves to Spoolman spool #{}" ja="Spoolman スプール #{} に保存"/>
+  <translation tag="Saves to {}." ja="{}に保存されます。"/>
   <translation tag="Saves when the filament operation finishes." ja="フィラメント操作の完了時に保存します。"/>
   <translation tag="Saves when the filament operation on {} finishes." ja="{} のフィラメント操作の完了時に保存します。"/>
   <translation tag="Saves when the load finishes." ja="装填の完了時に保存します。"/>
@@ -4959,6 +4975,7 @@
   <translation tag="Set and watch the chamber temperature" ja="チャンバー温度の設定と監視"/>
   <translation tag="Set and watch the nozzle temperature" ja="ノズル温度の設定と監視"/>
   <translation tag="Set both heights" ja="両方の高さを設定"/>
+  <translation tag="Set by hand" ja="手動で設定"/>
   <translation tag="Set by tag reader" ja="タグリーダーが設定"/>
   <translation tag="Set duration between 1 and {} minutes" ja="時間は 1〜{} 分にしてください"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." ja="画面の明るさと休止するタイミングを設定します。すべて後で「設定」から変更できます。"/>
@@ -4978,6 +4995,8 @@
   <translation tag="Set up" ja="セットアップ"/>
   <translation tag="Set up your label printer in Settings" ja="設定でラベルプリンターをセットアップしてください"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." ja="実際に選択・装填されている状態を設定します。何も動きません。"/>
+  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." ja="このエクストルーダーのすべてのフィラメントの既定値を設定し、Klipperを再起動します。"/>
+  <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." ja="このエクストルーダーのすべてのフィラメントの既定値を設定します。スプールまたはレーンに保存された値は、そのスプールが装填されている間、この値より優先されます。"/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." ja="手作業で整備できるようプリンターを準備します。&#10;&#10;- チャンバーライトが点灯し、点灯したままになります。&#10;- ヒーターがオフになり、モーターが解放されます。&#10;- ツールヘッドには電源が入ったままです。何かを抜く前にプリンターの電源を切ってください。&#10;- もう一度サービスモードをタップすると終了します。"/>
   <translation tag="Setting the nozzle height" ja="ノズルの高さを設定中"/>
   <translation tag="Settings" ja="設定"/>
@@ -5159,6 +5178,7 @@
   <translation tag="Spoolman Server" ja="Spoolman サーバー"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" ja="Spoolman には、このブランドの近い色の「{}」がすでにあります。レーン {} に使用しますか、それとも新しいフィラメントを追加しますか？"/>
   <translation tag="Spoolman connected!" ja="Spoolman に接続しました！"/>
+  <translation tag="Spoolman filament: {} applies" ja="Spoolmanフィラメント: {}が適用されます"/>
   <translation tag="Spoolman found! Configuring..." ja="Spoolman を検出しました！設定中..."/>
   <translation tag="Spoolman has no spools configured" ja="Spoolman にスプールが設定されていません"/>
   <translation tag="Spoolman is not available." ja="Spoolmanを利用できません。"/>
@@ -5741,6 +5761,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." ja="レイヤーが印刷される前に印刷が終了しました。何も変更されていません。"/>
   <translation tag="The print ended before the first strip. Nothing was changed." ja="最初のストリップの前に印刷が終了しました。何も変更していません。"/>
   <translation tag="The print file is damaged" ja="印刷ファイルが破損しています"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." ja="印刷ファイルが印刷全体で優先されます。&#10;次にレーン、Spoolman、材料、プリンター設定の順です。&#10;「手動で設定」: ここまたは別の画面で変更されました。"/>
   <translation tag="The print is canceled and you judge the strips printed so far." ja="印刷をキャンセルし、ここまで印刷されたストリップを判定します。"/>
   <translation tag="The print is canceled and you judge what has printed so far." ja="印刷はキャンセルされ、ここまでに印刷された部分で判断します。"/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." ja="印刷をキャンセルし、ここまで印刷された中から最適な区間を選びます。"/>
@@ -6500,6 +6521,7 @@
   <translation tag="Use first HID scanner found" ja="最初に見つかった HID スキャナーを使用"/>
   <translation tag="Use for Next Load" ja="次の装填に使用"/>
   <translation tag="Use printer type to select image" ja="プリンタータイプで画像を選択"/>
+  <translation tag="Use the default" ja="既定値を使う"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ja="プリンター本体の画面で設定したホームレイアウトを使用"/>
   <translation tag="Use {:.1f} mm" ja="{:.1f} mm を使用"/>
   <translation tag="Use {}" ja="{} を使用"/>
@@ -6626,6 +6648,7 @@
   <translation tag="When this spool runs out, the print pauses." ja="このスプールが切れると、印刷を一時停止します。"/>
   <translation tag="Where UI sounds play" ja="UIサウンドの再生先"/>
   <translation tag="Where sides converge" ja="両側が収束する位置"/>
+  <translation tag="Where this pressure advance came from" ja="このプレッシャーアドバンスの出どころ"/>
   <translation tag="Where to look" ja="見る場所"/>
   <translation tag="Whether filament is loaded" ja="フィラメントの装填状態"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" ja="ZボタンがベッドとZ値のどちらに従うか"/>

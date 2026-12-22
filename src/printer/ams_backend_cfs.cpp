@@ -2894,6 +2894,7 @@ AmsError AmsBackendCfs::push_slot_identity_to_firmware(
             write.written_code = material_data;
             write.held_code = base_material;
             write.color_rgb = info.color_rgb;
+            write.pressure_advance = info.pressure_advance;
             daemon_record = helix::cfs::daemon_material_for(write);
         }
         if (material_data.empty() || material_data == "-1") {
@@ -6182,6 +6183,7 @@ bool AmsBackendCfs::note_insert_edge_locked(SlotInfo& slot, int slot_index) {
 
 void AmsBackendCfs::clear_override_fields(SlotInfo& slot) const {
     slot.clear_spoolman_link();
+    slot.clear_pressure_advance();
     slot.remaining_weight_g = -1.0f;
     slot.catalog_id.clear();
     slot.product_name.clear();

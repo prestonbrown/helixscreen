@@ -5,6 +5,7 @@
 
 #include "ams_feeder_control.h"
 #include "ams_lane_empty_settle.h"
+#include "ams_loaded_lane_key.h"
 #include "ams_own_tool_numbers.h"
 #include "ams_step_model.h"
 #include "ams_subscription_backend.h"
@@ -71,7 +72,8 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
                               public helix::IStepOperation,
                               public helix::IToolPark,
                               public helix::ILaneEmptySettle,
-                              public helix::IOwnToolNumbers {
+                              public helix::IOwnToolNumbers,
+                              public helix::ILoadedLaneKey {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<helix::IFeederControl>()) {
@@ -88,6 +90,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::IOwnToolNumbers>()) {
             return static_cast<helix::IOwnToolNumbers*>(this);
+        }
+        if (tag == helix::type_tag<helix::ILoadedLaneKey>()) {
+            return static_cast<helix::ILoadedLaneKey*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -112,6 +117,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
      * @param tool_names Vector of tool names
      */
     void set_discovered_tools(std::vector<std::string> tool_names);
+
+    /// The tool's name, which the toolchanger status names as `tool`.
+    [[nodiscard]] std::string loaded_lane_key(int slot, int tool) const override;
 
     /// Each tool's configured number, keyed by lowercased tool name (from
     /// PrinterDiscovery::configured_tool_numbers()). A mapping reset returns

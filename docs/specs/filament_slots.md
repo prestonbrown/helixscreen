@@ -220,6 +220,9 @@ does not know is `null` (the RFC's V-S2), never `""`, `0` or a placeholder.
 | `filament_id` | string or null | OrcaSlicer's filament id. On a lane linked to a Spoolman spool whose filament carries the `orca_filament_id` extra (the RFC's §6), HelixScreen writes that id, since the tracker wins on identity, and marks it with `helix_filament_id_source: "spoolman"`. Otherwise it writes the id its catalog records for the user's catalog pick when no other product carries the same id. Failing both, it writes the id of the material family's Generic preset, the same `Generic <family> @System` preset OrcaSlicer's own fallback targets, and marks it `helix_filament_id_source: "generic"`; that names the material, not a product. With no Generic preset for the family the field is `null`. It never derives an id from a brand or product name, and never writes a Bambu `GF*` code or a numeric value. |
 | `bed_temp`, `nozzle_temp` | int or null | Celsius. From the user's entry, the linked spool's filament, or HelixScreen's material table, in that order; a range is written as its midpoint. |
 | `remaining_weight_g`, `total_weight_g` | number or null | Grams. |
+| `pressure_advance` | number or null | Klipper's linear pressure advance K in seconds for the spool in this lane, rounded to 4 decimals. Never a nonlinear model's value; writers MUST NOT put `linear_advance` here. A value outside 0 to 2 is read as unset. |
+| `pressure_advance_source` | string or null | Where the K came from: `"spoolman"`, `"calibration"` (a tuner or printer measured it), `"tag"` or `"user"`. Written with a K. |
+| `pressure_advance_nozzle_mm` | number or null | Nozzle diameter in millimeters the K was found with. A consumer SHOULD NOT apply the K on a nozzle of another size; absent means unknown, and the K applies. One K per lane, not a map per size. |
 | `scan_time` | string | ISO-8601 UTC, second precision, stamped on every write. |
 | `helix_color_name` | string | The color's own name (`"Galaxy Black"`). A name made only of HelixScreen's derived color vocabulary (`"Dark Gray"`) is read as absent and recomputed from `color`. |
 | `helix_catalog_id`, `helix_product_name` | string | The HelixScreen catalog product the user picked. |
@@ -622,6 +625,9 @@ its own record (§1).
 
 ## Changelog
 
+- **v2.5 (2026-12)**: §3: new keys `pressure_advance`, `pressure_advance_source` and
+  `pressure_advance_nozzle_mm`, a lane's linear pressure advance K. Records without
+  them read as unset.
 - **v2.4 (2026-12)**: §3: new key `helix_cleared_over`, a cleared lane on
   firmware that cannot store "nothing", with the type and colour the firmware
   stated at the clear. Records without it are unaffected.

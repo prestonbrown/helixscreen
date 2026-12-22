@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import helix_companions as hc
 
 GAUGE = hc.COMPANIONS[0]
+LANE_PA = next(c for c in hc.COMPANIONS if c.name == "helix_lane_pa")
 KLIPPER = "/usr/share/klipper"
 FORCE = ["prtouch_v3", "extruder", "toolhead"]
 
@@ -28,7 +29,14 @@ def _plan(**kw):
     args = dict(enabled={"pa_gauge"}, objects=FORCE, installed={}, klipper_path=KLIPPER,
                 klippy_error="", job_active=False)
     args.update(kw)
-    return hc.plan_actions(hc.COMPANIONS, **args)
+    return hc.plan_actions([GAUGE], **args)
+
+
+def _plan_lane_pa(**kw):
+    args = dict(enabled={"lane_pa"}, objects=["AFC", "extruder"], installed={},
+                klipper_path=KLIPPER, klippy_error="", job_active=False)
+    args.update(kw)
+    return hc.plan_actions([LANE_PA], **args)
 
 
 def test_enabled_companion_with_its_sensor_is_installed_and_waits_for_a_restart():
@@ -38,6 +46,16 @@ def test_enabled_companion_with_its_sensor_is_installed_and_waits_for_a_restart(
     # the user's to give.
     assert ("restart",) not in actions
     assert ("restart_pending", "helix_pa_gauge") in actions
+
+
+def test_lane_pa_installs_for_a_lane_backend_and_both_files_are_linked():
+    assert ("install", "helix_lane_pa") in _plan_lane_pa()
+    assert LANE_PA.files == ("helix_lane_pa.py", "helix_lane_pa_providers.py")
+
+
+def test_lane_pa_is_unavailable_without_a_lane_backend():
+    assert _plan_lane_pa(objects=["extruder"]) == [
+        ("unavailable", "helix_lane_pa", "no_lane_backend")]
 
 
 def test_current_install_does_nothing():

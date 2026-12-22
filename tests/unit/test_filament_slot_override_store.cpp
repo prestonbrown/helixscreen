@@ -1305,3 +1305,75 @@ TEST_CASE("an Orca filament id is usable only as one token naming a preset",
         CHECK_FALSE(helix::is_usable_orca_filament_id(id));
     }
 }
+
+// Lane pressure advance
+
+TEST_CASE("a lane's pressure advance round-trips through its record",
+          "[filament_slot_override][lane_pa]") {
+    FilamentSlotOverride o = polymaker_pla();
+    o.pressure_advance = 0.032f;
+    o.pressure_advance_nozzle_mm = 0.4;
+    o.pressure_advance_source = "calibration";
+    const json wire = helix::ams::to_lane_data_record(0, o);
+    CHECK(wire["pressure_advance"] == 0.032);
+    CHECK(wire["pressure_advance_nozzle_mm"] == 0.4);
+    CHECK(wire["pressure_advance_source"] == "calibration");
+
+    const auto parsed = helix::ams::from_lane_data_record(wire);
+    REQUIRE(parsed.has_value());
+    CHECK(parsed->second.pressure_advance == std::optional<float>(0.032f));
+    CHECK(parsed->second.pressure_advance_nozzle_mm == std::optional<double>(0.4));
+    CHECK(parsed->second.pressure_advance_source == "calibration");
+}
+
+TEST_CASE("an unset pressure advance is null on the wire and unset on read",
+          "[filament_slot_override][lane_pa]") {
+    const json wire = helix::ams::to_lane_data_record(0, polymaker_pla());
+    for (const char* key :
+         {"pressure_advance", "pressure_advance_source", "pressure_advance_nozzle_mm"}) {
+        INFO(key);
+        REQUIRE(wire.contains(key));
+        CHECK(wire[key].is_null());
+    }
+    const auto parsed = helix::ams::from_lane_data_record(wire);
+    REQUIRE(parsed.has_value());
+    CHECK_FALSE(parsed->second.pressure_advance.has_value());
+}
+
+TEST_CASE("a pressure advance outside 0 to 2 reads as unset, with its nozzle and source",
+          "[filament_slot_override][lane_pa]") {
+    for (const double bad : {-0.01, 2.5, 50.0}) {
+        INFO(bad);
+        const auto parsed =
+            helix::ams::from_lane_data_record(json{{"lane", "0"},
+                                                   {"pressure_advance", bad},
+                                                   {"pressure_advance_source", "user"},
+                                                   {"pressure_advance_nozzle_mm", 0.4}});
+        REQUIRE(parsed.has_value());
+        CHECK_FALSE(parsed->second.pressure_advance.has_value());
+        CHECK_FALSE(parsed->second.pressure_advance_nozzle_mm.has_value());
+        CHECK(parsed->second.pressure_advance_source.empty());
+    }
+    const auto zero =
+        helix::ams::from_lane_data_record(json{{"lane", "0"}, {"pressure_advance", 0.0}});
+    REQUIRE(zero.has_value());
+    CHECK(zero->second.pressure_advance == std::optional<float>(0.0f));
+}
+
+TEST_CASE("an extras namespace keeps a lane's pressure advance",
+          "[filament_slot_override][extras][lane_pa]") {
+    MockPrinter printer;
+    FilamentSlotOverrideStore store(&printer.api, "afc", LaneKeyStyle::Lane,
+                                    "helix-screen-afc-overrides");
+    REQUIRE(store.holds_extras_only());
+    FilamentSlotOverride o = polymaker_pla();
+    o.pressure_advance = 0.045f;
+    o.pressure_advance_nozzle_mm = 0.6;
+    o.pressure_advance_source = "user";
+    store.save_async(0, o, nullptr);
+    const json stored = printer.client.mock_db_get("helix-screen-afc-overrides", "lane1");
+    REQUIRE(stored.is_object());
+    CHECK(stored["pressure_advance"] == 0.045);
+    CHECK(stored["pressure_advance_nozzle_mm"] == 0.6);
+    CHECK(stored["pressure_advance_source"] == "user");
+}

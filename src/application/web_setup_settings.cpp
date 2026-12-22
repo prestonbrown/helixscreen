@@ -391,6 +391,7 @@ const std::vector<ExcludedRow> kExcluded = {
     {"plugin_feature_row_print_hooks", kPluginFeature},
     {"plugin_feature_row_photos", kPluginFeature},
     {"plugin_feature_row_pa_gauge", kPluginFeature},
+    {"plugin_feature_row_lane_pa", kPluginFeature},
     {"greyed_row", "the greyed stand-in of a plugin feature switch: it changes nothing"},
     {"row_telemetry", "consent: telemetry is opted into on the device, beside what it sends"},
     {"row_update_channel",

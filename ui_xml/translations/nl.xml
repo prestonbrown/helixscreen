@@ -1248,6 +1248,7 @@
   <translation tag="Computing calibration..." nl="Kalibratie berekenen..."/>
   <translation tag="Config Dir" nl="Configmap"/>
   <translation tag="Config Edit Failed" nl="Config bewerken mislukt"/>
+  <translation tag="Config default applies" nl="De standaardwaarde uit de config geldt"/>
   <translation tag="Config editing" nl="Config bewerken"/>
   <translation tag="Config-defined (read-only)" nl="Gedefinieerd in config (alleen-lezen)"/>
   <translation tag="Configuration added successfully." nl="Configuratie toegevoegd."/>
@@ -1803,6 +1804,7 @@
   <translation tag="Enter a name for this profile" nl="Vul een naam in voor dit profiel"/>
   <translation tag="Enter a name for your custom theme:" nl="Vul een naam in voor je eigen thema:"/>
   <translation tag="Enter a subnet mask." nl="Vul een subnetmasker in."/>
+  <translation tag="Enter a value from 0 to {}" nl="Voer een waarde van 0 tot {} in"/>
   <translation tag="Enter an IP address." nl="Vul een IP-adres in."/>
   <translation tag="Enter network name" nl="Netwerknaam invoeren"/>
   <translation tag="Enter password" nl="Wachtwoord invoeren"/>
@@ -2289,6 +2291,13 @@
   <translation tag="From Printer" nl="Van printer"/>
   <translation tag="From SpoolmanDB" nl="Uit SpoolmanDB"/>
   <translation tag="From Version" nl="Van versie"/>
+  <translation tag="From calibration" nl="Uit kalibratie"/>
+  <translation tag="From calibration, {} mm" nl="Uit kalibratie, {} mm"/>
+  <translation tag="From the filament" nl="Van het filament"/>
+  <translation tag="From the lane" nl="Van de baan"/>
+  <translation tag="From the material" nl="Van het materiaal"/>
+  <translation tag="From the print file" nl="Uit het printbestand"/>
+  <translation tag="From {}" nl="Van {}"/>
   <translation tag="Front" nl="Voorkant"/>
   <translation tag="Front Left" nl="Linksvoor"/>
   <translation tag="Front Right" nl="Rechtsvoor"/>
@@ -2716,6 +2725,7 @@
   <translation tag="Installing the timelapse plugin..." nl="Timelapse-plug-in installeren..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." nl="{}-firmware installeren vanaf dit scherm is nog niet beschikbaar."/>
   <translation tag="Installing..." nl="Installeren..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." nl="Installeert een Klipper-module die de opgeslagen pressure advance van elke baan toepast wanneer een print van baan wisselt. Werkt na de volgende herstart van Klipper."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." nl="Installeert een Klipper-module die pressure advance meet met de krachtsensor van de nozzle. Verschijnt onder Kalibratie na de volgende herstart van Klipper."/>
   <translation tag="Intensity" nl="Intensiteit"/>
   <translation tag="Interactive calibration for all lanes" nl="Interactieve kalibratie voor alle banen"/>
@@ -3020,6 +3030,7 @@
   <translation tag="Load a matching spool, or load any slot by hand and resume." nl="Laad een passende spoel, of laad een willekeurig slot met de hand en hervat."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" nl="Laad een nieuwe spoel in dit slot, of zet Auto-Refill aan om naar een passende te wisselen"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." nl="Laad een nieuwe spoel in {} of zet automatisch bijvullen aan met een passende spoel, hervat dan."/>
+  <translation tag="Load a spool into the lane first" nl="Plaats eerst een spoel in de baan"/>
   <translation tag="Load all stopped" nl="Alles laden gestopt"/>
   <translation tag="Load and Measure" nl="Laden en meten"/>
   <translation tag="Load and purge" nl="Laden en purgen"/>
@@ -3515,6 +3526,7 @@
   <translation tag="No jobs in queue" nl="Geen opdrachten in de wachtrij"/>
   <translation tag="No lane holds filament" nl="Geen baan bevat filament"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." nl="Geen baan bevat filament, dus er kan niets worden teruggetrokken. Vrijmaken knipt het filament in de extruder af en trekt het terug."/>
+  <translation tag="No lane to save to" nl="Geen baan om op te slaan"/>
   <translation tag="No macro devices configured" nl="Geen macro-apparaten geconfigureerd"/>
   <translation tag="No macros available" nl="Geen macro&apos;s beschikbaar"/>
   <translation tag="No matches in SpoolmanDB" nl="Geen resultaten in SpoolmanDB"/>
@@ -4066,6 +4078,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." nl="Pressure advance stijgt naarmate de toren groeit. Let op de hoeken: tik wanneer je wilt op - of + en de oploop stopt, zodat je zelf een waarde kunt beoordelen."/>
   <translation tag="Pressure advance from the nozzle sensor" nl="Pressure advance via de nozzlesensor"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." nl="Pressure advance houdt hoeken scherp en lijnen gelijkmatig."/>
+  <translation tag="Pressure advance per lane" nl="Pressure advance per baan"/>
   <translation tag="Pressure advance tuning" nl="Pressure advance afstellen"/>
   <translation tag="Pressure advance {} is written to the {} section." nl="Pressure advance {} wordt in de sectie {} geschreven."/>
   <translation tag="Pressure on the bed" nl="Druk op het bed"/>
@@ -4773,6 +4786,8 @@
   <translation tag="Saved to crash_report.txt (QR not available)" nl="Opgeslagen in crash_report.txt (QR niet beschikbaar)"/>
   <translation tag="Saved to printer configuration." nl="Opgeslagen in printerconfiguratie."/>
   <translation tag="Saved to the printer config. It survives a restart." nl="Opgeslagen in de printerconfig. Het blijft na een herstart behouden."/>
+  <translation tag="Saved to {} and its Spoolman filament." nl="Opgeslagen op {} en het bijbehorende Spoolman-filament."/>
+  <translation tag="Saved to {}." nl="Opgeslagen op {}."/>
   <translation tag="Saved to {}. It applies whenever this filament becomes active." nl="Opgeslagen op {}. Het wordt toegepast zodra dit filament actief wordt."/>
   <translation tag="Saved values, and whether to ask before running" nl="Opgeslagen waarden, en of er gevraagd wordt voor het uitvoeren"/>
   <translation tag="Saved {} mm" nl="{} mm opgeslagen"/>
@@ -4787,6 +4802,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." nl="Slaat op in de Klipper-configuratie en herstart Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." nl="Slaat op in Klipper-config en herstart de firmware."/>
   <translation tag="Saves to Spoolman spool #{}" nl="Slaat op in Spoolman-spoel #{}"/>
+  <translation tag="Saves to {}." nl="Wordt opgeslagen op {}."/>
   <translation tag="Saves when the filament operation finishes." nl="Wordt opgeslagen als de filamentactie klaar is."/>
   <translation tag="Saves when the filament operation on {} finishes." nl="Wordt opgeslagen als de filamentactie op {} klaar is."/>
   <translation tag="Saves when the load finishes." nl="Wordt opgeslagen als het laden klaar is."/>
@@ -4959,6 +4975,7 @@
   <translation tag="Set and watch the chamber temperature" nl="Kamertemperatuur instellen en volgen"/>
   <translation tag="Set and watch the nozzle temperature" nl="Nozzletemperatuur instellen en volgen"/>
   <translation tag="Set both heights" nl="Beide hoogtes instellen"/>
+  <translation tag="Set by hand" nl="Met de hand ingesteld"/>
   <translation tag="Set by tag reader" nl="Ingesteld door taglezer"/>
   <translation tag="Set duration between 1 and {} minutes" nl="Stel een duur in tussen 1 en {} minuten"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." nl="Stel de helderheid van het scherm in en wanneer het rust. Je kunt dit later wijzigen in Instellingen."/>
@@ -4978,6 +4995,8 @@
   <translation tag="Set up" nl="Instellen"/>
   <translation tag="Set up your label printer in Settings" nl="Stel je labelprinter in via Instellingen"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." nl="Stel in wat echt geselecteerd en geladen is. Er beweegt niets."/>
+  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." nl="Stelt de standaardwaarde in voor elk filament op deze extruder en start Klipper opnieuw."/>
+  <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." nl="Stelt de standaardwaarde in voor elk filament op deze extruder. De opgeslagen waarde van een spoel of baan vervangt die zolang die spoel geladen is."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." nl="Maakt de printer klaar voor handwerk.&#10;&#10;- De kamerverlichting gaat aan en blijft aan.&#10;- De verwarming gaat uit en de motoren worden vrijgegeven.&#10;- De printkop blijft onder stroom: zet de printer uit voordat je iets loskoppelt.&#10;- Tik opnieuw op Servicemodus om af te sluiten."/>
   <translation tag="Setting the nozzle height" nl="Nozzlehoogte instellen"/>
   <translation tag="Settings" nl="Instellingen"/>
@@ -5159,6 +5178,7 @@
   <translation tag="Spoolman Server" nl="Spoolman-server"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" nl="Spoolman heeft al &quot;{}&quot; van dit merk in een vergelijkbare kleur. Gebruiken voor baan {}, of nieuw filament toevoegen?"/>
   <translation tag="Spoolman connected!" nl="Spoolman verbonden!"/>
+  <translation tag="Spoolman filament: {} applies" nl="Spoolman-filament: {} geldt"/>
   <translation tag="Spoolman found! Configuring..." nl="Spoolman gevonden! Configureren..."/>
   <translation tag="Spoolman has no spools configured" nl="Spoolman heeft geen spoelen geconfigureerd"/>
   <translation tag="Spoolman is not available." nl="Spoolman is niet beschikbaar."/>
@@ -5741,6 +5761,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." nl="De print eindigde voordat er een laag geprint was. Er is niets gewijzigd."/>
   <translation tag="The print ended before the first strip. Nothing was changed." nl="De print eindigde vóór de eerste strook. Er is niets gewijzigd."/>
   <translation tag="The print file is damaged" nl="Het printbestand is beschadigd"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." nl="Het printbestand gaat voor tijdens de hele print.&#10;Daarna de baan, dan Spoolman, dan het materiaal, dan de printerconfiguratie.&#10;&quot;Met de hand ingesteld&quot;: hier of op een ander scherm gewijzigd."/>
   <translation tag="The print is canceled and you judge the strips printed so far." nl="De print wordt geannuleerd en je beoordeelt de tot nu toe geprinte stroken."/>
   <translation tag="The print is canceled and you judge what has printed so far." nl="De print wordt geannuleerd en je beoordeelt wat er tot nu toe geprint is."/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." nl="De print wordt geannuleerd en je kiest de beste band uit wat er tot nu toe geprint is."/>
@@ -6500,6 +6521,7 @@
   <translation tag="Use first HID scanner found" nl="Eerste gevonden HID-scanner gebruiken"/>
   <translation tag="Use for Next Load" nl="Voor volgende lading"/>
   <translation tag="Use printer type to select image" nl="Printertype gebruiken om afbeelding te kiezen"/>
+  <translation tag="Use the default" nl="Standaard gebruiken"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" nl="Gebruik de startindeling van het scherm van de printer zelf"/>
   <translation tag="Use {:.1f} mm" nl="{:.1f} mm gebruiken"/>
   <translation tag="Use {}" nl="{} gebruiken"/>
@@ -6626,6 +6648,7 @@
   <translation tag="When this spool runs out, the print pauses." nl="Als deze spoel op is, pauzeert de print."/>
   <translation tag="Where UI sounds play" nl="Waar UI-geluiden spelen"/>
   <translation tag="Where sides converge" nl="Waar de zijden samenkomen"/>
+  <translation tag="Where this pressure advance came from" nl="Waar deze pressure advance vandaan komt"/>
   <translation tag="Where to look" nl="Waar te kijken"/>
   <translation tag="Whether filament is loaded" nl="Of er filament geladen is"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" nl="Of de Z-pijlen het bed of de Z-waarde volgen"/>

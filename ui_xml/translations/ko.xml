@@ -1248,6 +1248,7 @@
   <translation tag="Computing calibration..." ko="보정 값 계산 중..."/>
   <translation tag="Config Dir" ko="설정 디렉터리"/>
   <translation tag="Config Edit Failed" ko="설정 편집 실패"/>
+  <translation tag="Config default applies" ko="구성 기본값이 적용됩니다"/>
   <translation tag="Config editing" ko="설정 편집"/>
   <translation tag="Config-defined (read-only)" ko="설정 파일에 정의됨 (읽기 전용)"/>
   <translation tag="Configuration added successfully." ko="설정이 추가되었습니다."/>
@@ -1803,6 +1804,7 @@
   <translation tag="Enter a name for this profile" ko="이 프로필의 이름을 입력하세요"/>
   <translation tag="Enter a name for your custom theme:" ko="사용자 지정 테마 이름을 입력하세요:"/>
   <translation tag="Enter a subnet mask." ko="서브넷 마스크를 입력하세요."/>
+  <translation tag="Enter a value from 0 to {}" ko="0에서 {} 사이의 값을 입력하세요"/>
   <translation tag="Enter an IP address." ko="IP 주소를 입력하세요."/>
   <translation tag="Enter network name" ko="네트워크 이름 입력"/>
   <translation tag="Enter password" ko="비밀번호 입력"/>
@@ -2289,6 +2291,13 @@
   <translation tag="From Printer" ko="프린터 기준"/>
   <translation tag="From SpoolmanDB" ko="SpoolmanDB 기준"/>
   <translation tag="From Version" ko="이전 버전"/>
+  <translation tag="From calibration" ko="보정 결과"/>
+  <translation tag="From calibration, {} mm" ko="보정 결과, {} mm"/>
+  <translation tag="From the filament" ko="필라멘트에서"/>
+  <translation tag="From the lane" ko="레인에서"/>
+  <translation tag="From the material" ko="재료에서"/>
+  <translation tag="From the print file" ko="출력 파일에서"/>
+  <translation tag="From {}" ko="{}에서"/>
   <translation tag="Front" ko="전면"/>
   <translation tag="Front Left" ko="좌측 전면"/>
   <translation tag="Front Right" ko="우측 전면"/>
@@ -2716,6 +2725,7 @@
   <translation tag="Installing the timelapse plugin..." ko="타임랩스 플러그인 설치 중..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." ko="이 화면에서 {} 펌웨어를 설치하는 기능은 아직 지원되지 않습니다."/>
   <translation tag="Installing..." ko="설치 중..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." ko="출력 중 레인이 바뀔 때 각 레인에 저장된 Pressure Advance를 적용하는 Klipper 모듈을 설치합니다. 다음 Klipper 재시작 후에 작동합니다."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." ko="노즐의 힘 센서로 프레셔 어드밴스를 측정하는 Klipper 모듈을 설치합니다. 다음 Klipper 재시작 후 보정 메뉴에 나타납니다."/>
   <translation tag="Intensity" ko="강도"/>
   <translation tag="Interactive calibration for all lanes" ko="모든 레인 대화형 보정"/>
@@ -3020,6 +3030,7 @@
   <translation tag="Load a matching spool, or load any slot by hand and resume." ko="일치하는 스풀을 로드하거나 아무 슬롯이나 수동으로 로드한 후 재개하세요."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" ko="이 슬롯에 새 스풀을 로드하거나 일치하는 스풀로 전환되도록 자동 리필(Auto-Refill)을 켜세요"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." ko="{}에 새 스풀을 로드하거나 일치하는 스풀로 자동 리필을 켠 후 재개하세요."/>
+  <translation tag="Load a spool into the lane first" ko="먼저 레인에 스풀을 넣으세요"/>
   <translation tag="Load all stopped" ko="전체 로드 중지됨"/>
   <translation tag="Load and Measure" ko="로드 후 측정"/>
   <translation tag="Load and purge" ko="로드 및 퍼지"/>
@@ -3515,6 +3526,7 @@
   <translation tag="No jobs in queue" ko="대기열에 작업 없음"/>
   <translation tag="No lane holds filament" ko="필라멘트가 들어 있는 레인이 없습니다"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." ko="필라멘트가 들어 있는 레인이 없어 뒤로 되감을 수 없습니다. 비우기를 실행하면 익스트루더 내부의 필라멘트를 절단한 후 빼냅니다."/>
+  <translation tag="No lane to save to" ko="저장할 레인이 없습니다"/>
   <translation tag="No macro devices configured" ko="구성된 매크로 장치 없음"/>
   <translation tag="No macros available" ko="사용 가능한 매크로 없음"/>
   <translation tag="No matches in SpoolmanDB" ko="SpoolmanDB에서 일치하는 항목 없음"/>
@@ -4066,6 +4078,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." ko="타워가 높아질수록 프레셔 어드밴스 값이 증가합니다. 모서리를 관찰하다가 원하는 시점에 - 또는 + 를 누르면 증가가 멈추므로 직접 최적 값을 판별할 수 있습니다."/>
   <translation tag="Pressure advance from the nozzle sensor" ko="노즐 센서로 측정한 프레셔 어드밴스"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." ko="프레셔 어드밴스는 모서리를 날카롭게 하고 압출 라인을 균일하게 유지합니다."/>
+  <translation tag="Pressure advance per lane" ko="레인별 Pressure Advance"/>
   <translation tag="Pressure advance tuning" ko="프레셔 어드밴스 튜닝"/>
   <translation tag="Pressure advance {} is written to the {} section." ko="프레셔 어드밴스 {} 값이 {} 섹션에 기록됩니다."/>
   <translation tag="Pressure on the bed" ko="베드 압력"/>
@@ -4773,6 +4786,8 @@
   <translation tag="Saved to crash_report.txt (QR not available)" ko="crash_report.txt에 저장됨 (QR 코드 사용 불가)"/>
   <translation tag="Saved to printer configuration." ko="프린터 구성에 저장되었습니다."/>
   <translation tag="Saved to the printer config. It survives a restart." ko="프린터 구성에 저장되었습니다. 재시작 후에도 유지됩니다."/>
+  <translation tag="Saved to {} and its Spoolman filament." ko="{}와(과) 해당 Spoolman 필라멘트에 저장되었습니다."/>
+  <translation tag="Saved to {}." ko="{}에 저장되었습니다."/>
   <translation tag="Saved to {}. It applies whenever this filament becomes active." ko="{}에 저장되었습니다. 이 필라멘트가 활성화될 때마다 적용됩니다."/>
   <translation tag="Saved values, and whether to ask before running" ko="저장된 값 및 실행 전 확인 창 표시 여부"/>
   <translation tag="Saved {} mm" ko="{} mm 저장됨"/>
@@ -4787,6 +4802,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." ko="Klipper 설정에 저장하고 Klipper를 재시작합니다."/>
   <translation tag="Saves to Klipper config and restarts firmware." ko="Klipper 구성에 저장하고 펌웨어를 재시작합니다."/>
   <translation tag="Saves to Spoolman spool #{}" ko="Spoolman 스풀 #{}에 저장"/>
+  <translation tag="Saves to {}." ko="{}에 저장됩니다."/>
   <translation tag="Saves when the filament operation finishes." ko="필라멘트 작업이 완료되면 저장됩니다."/>
   <translation tag="Saves when the filament operation on {} finishes." ko="{}의 필라멘트 작업이 완료되면 저장됩니다."/>
   <translation tag="Saves when the load finishes." ko="로드가 완료되면 저장됩니다."/>
@@ -4959,6 +4975,7 @@
   <translation tag="Set and watch the chamber temperature" ko="챔버 온도 설정 및 모니터링"/>
   <translation tag="Set and watch the nozzle temperature" ko="노즐 온도 설정 및 모니터링"/>
   <translation tag="Set both heights" ko="두 높이 모두 설정"/>
+  <translation tag="Set by hand" ko="직접 설정"/>
   <translation tag="Set by tag reader" ko="태그 리더가 설정"/>
   <translation tag="Set duration between 1 and {} minutes" ko="1분에서 {}분 사이의 시간을 설정하세요"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." ko="화면 밝기와 절전 전환 시간을 설정합니다. 나중에 설정에서 언제든지 변경할 수 있습니다."/>
@@ -4978,6 +4995,8 @@
   <translation tag="Set up" ko="설정"/>
   <translation tag="Set up your label printer in Settings" ko="설정에서 라벨 프린터를 구성하세요"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." ko="실제로 선택되고 로드된 상태를 수동으로 지정합니다. 모터는 움직이지 않습니다."/>
+  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." ko="이 익스트루더의 모든 필라멘트에 대한 기본값을 설정하고 Klipper를 다시 시작합니다."/>
+  <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." ko="이 익스트루더의 모든 필라멘트에 대한 기본값을 설정합니다. 스풀이나 레인에 저장된 값은 해당 스풀이 장착된 동안 이 값을 대체합니다."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." ko="프린터를 손으로 작업할 수 있도록 준비합니다.&#10;&#10;- 챔버 조명이 켜지고 계속 켜져 있습니다.&#10;- 히터가 꺼지고 모터 고정이 해제됩니다.&#10;- 툴헤드에는 전원이 계속 공급됩니다. 무엇이든 분리하기 전에 프린터 전원을 끄세요.&#10;- 종료하려면 서비스 모드를 다시 탭하세요."/>
   <translation tag="Setting the nozzle height" ko="노즐 높이 설정 중"/>
   <translation tag="Settings" ko="설정"/>
@@ -5159,6 +5178,7 @@
   <translation tag="Spoolman Server" ko="Spoolman 서버"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" ko="Spoolman에 이 브랜드의 비슷한 색상 &quot;{}&quot; 필라멘트가 이미 있습니다. 레인 {}에 이 필라멘트를 사용할까요, 아니면 새 필라멘트를 추가할까요?"/>
   <translation tag="Spoolman connected!" ko="Spoolman에 연결되었습니다!"/>
+  <translation tag="Spoolman filament: {} applies" ko="Spoolman 필라멘트: {} 적용"/>
   <translation tag="Spoolman found! Configuring..." ko="Spoolman을 찾았습니다! 구성 중..."/>
   <translation tag="Spoolman has no spools configured" ko="Spoolman에 구성된 스풀이 없습니다"/>
   <translation tag="Spoolman is not available." ko="Spoolman을 사용할 수 없습니다."/>
@@ -5741,6 +5761,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." ko="레이어가 하나도 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다."/>
   <translation tag="The print ended before the first strip. Nothing was changed." ko="첫 번째 스트립이 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다."/>
   <translation tag="The print file is damaged" ko="출력 파일이 손상되었습니다"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." ko="출력 파일이 출력 전체에서 우선합니다.&#10;그다음 레인, Spoolman, 재료, 프린터 설정 순입니다.&#10;&quot;직접 설정&quot;: 여기나 다른 화면에서 변경됨."/>
   <translation tag="The print is canceled and you judge the strips printed so far." ko="출력이 취소되며 지금까지 출력된 스트립을 기준으로 판별합니다."/>
   <translation tag="The print is canceled and you judge what has printed so far." ko="출력이 취소되며 지금까지 출력된 부분을 기준으로 판별합니다."/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." ko="출력이 취소되며 지금까지 출력된 구간 중 최적 구간을 선택합니다."/>
@@ -6500,6 +6521,7 @@
   <translation tag="Use first HID scanner found" ko="처음 감지된 HID 스캐너 사용"/>
   <translation tag="Use for Next Load" ko="다음 로드에 사용"/>
   <translation tag="Use printer type to select image" ko="프린터 유형에 따라 이미지 자동 선택"/>
+  <translation tag="Use the default" ko="기본값 사용"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ko="프린터 자체 화면에 설정된 홈 레이아웃 사용"/>
   <translation tag="Use {:.1f} mm" ko="Use {:.1f} mm"/>
   <translation tag="Use {}" ko="{} 사용"/>
@@ -6626,6 +6648,7 @@
   <translation tag="When this spool runs out, the print pauses." ko="이 스풀이 소진되면 출력이 일시정지됩니다."/>
   <translation tag="Where UI sounds play" ko="UI 사운드 출력 장치"/>
   <translation tag="Where sides converge" ko="양쪽 면이 수렴하는 위치"/>
+  <translation tag="Where this pressure advance came from" ko="이 압력 어드밴스의 출처"/>
   <translation tag="Where to look" ko="확인할 위치"/>
   <translation tag="Whether filament is loaded" ko="필라멘트 로드 여부"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" ko="Z축 화살표 이동 방향 기준 (베드 이동 또는 Z 좌표 값)"/>

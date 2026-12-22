@@ -5,14 +5,24 @@
 
 #include "ui_callback_helpers.h"
 
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "lane_pa_applier.h"
+#endif
+#include "material_z_offset_state.h"
+#include "pa_source.h"
+#include "print_lifecycle_state.h"
 #include "printer_discovery.h"
 #include "printer_motion_state.h"
+#include "printer_print_state.h"
 #include "printer_profile_state.h"
 #include "printer_temperature_state.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_overlay_pa_tuning.h"
 #endif
 
+#include "ui_modal.h"
+
+#include "ams_state.h"
 #include "core/observer_factory.h"
 #include "display_numbering.h"
 #include "display_settings_manager.h"
@@ -105,6 +115,8 @@ void PrintTuneOverlay::init_subjects() {
                               "tune_actual_flow_display", subjects_);
 
     UI_MANAGED_SUBJECT_STRING(tune_pa_subject_, tune_pa_buf_, "--", "tune_pa_display", subjects_);
+    UI_MANAGED_SUBJECT_STRING(tune_pa_source_subject_, tune_pa_source_buf_, "", "tune_pa_source",
+                              subjects_);
     UI_MANAGED_SUBJECT_INT(tune_pa_session_subject_, 0, "tune_pa_session_active", subjects_);
 
     // Which z-step amount is selected. Seeded from the last-persisted choice
@@ -148,6 +160,8 @@ void PrintTuneOverlay::register_callbacks() {
              if (auto steps = helix::ui::event_user_int(e))
                  get_print_tune_overlay().handle_pa_adjust(*steps);
          }},
+        {"on_tune_pa_source_help",
+         [](lv_event_t*) { get_print_tune_overlay().handle_pa_source_help(); }},
         {"on_tune_open_pa_tuner",
          [](lv_event_t*) { get_print_tune_overlay().handle_open_pa_tuner(); }},
         {"on_tune_units_toggle",
@@ -185,6 +199,13 @@ void PrintTuneOverlay::on_activate() {
 #if !defined(HELIX_PLATFORM_ESP32)
     lv_subject_set_int(&tune_pa_session_subject_,
                        helix::ui::get_global_pa_tuning_overlay().session_active() ? 1 : 0);
+    // The line naming where the K came from needs the config's and the filament's K, which
+    // only a lookup knows at idle.
+    helix::lane_pa::applier().refresh_lookups(api_, [this]() {
+        if (overlay_active_) {
+            update_pa_display();
+        }
+    });
 #endif
     spdlog::debug("[PrintTuneOverlay] Activated - synced to state");
 }
@@ -442,6 +463,51 @@ void PrintTuneOverlay::update_pa_display() {
     lv_strlcpy(tune_pa_buf_, helix::tune::pressure_advance_text(value).c_str(),
                sizeof(tune_pa_buf_));
     lv_subject_set_string(&tune_pa_subject_, tune_pa_buf_);
+
+    lv_strlcpy(tune_pa_source_buf_, pa_source_text().c_str(), sizeof(tune_pa_source_buf_));
+    lv_subject_set_string(&tune_pa_source_subject_, tune_pa_source_buf_);
+}
+
+std::string PrintTuneOverlay::pa_source_text() const {
+    auto& temperature = printer_state_->temperature_state();
+    const std::string& extruder = temperature.active_extruder_name();
+    const std::optional<float> live = temperature.extruder_pressure_advance(extruder);
+    if (!live || temperature.extruder_pa_model(extruder).nonlinear()) {
+        return {};
+    }
+    helix::pa_source::Inputs in;
+    in.live_k = *live;
+    in.printing = job_holds_machine(printer_state_->print_state().get_print_lifecycle());
+#if !defined(HELIX_PLATFORM_ESP32)
+    // The firmware has no job table to know the file or the config by.
+    auto& applier = helix::lane_pa::applier();
+    in.job_sets_pa = applier.job_sets_pressure_advance();
+    in.config_k = applier.config_k(extruder);
+#endif
+
+    auto& ams = AmsState::instance();
+    const auto* tool = helix::ToolState::instance().active_tool();
+    const auto lane = tool ? ams.lane_feeding_tool(tool->index) : std::nullopt;
+    if (lane && lane->info.is_present() && ams.get_backend() != nullptr) {
+        in.lane_k = lane->info.pressure_advance;
+        in.lane_label = helix::ui::backend_lane_label(*ams.get_backend(), lane->slot);
+#if !defined(HELIX_PLATFORM_ESP32)
+        in.filament_k = applier.filament_k(lane->info.spoolman_id);
+#endif
+        in.material = lane->info.material;
+        in.material_k =
+            helix::material_zoffset::MaterialZOffsetState::instance().pa_k_for(lane->info.material);
+    }
+    return helix::pa_source::label(helix::pa_source::classify(in));
+}
+
+void PrintTuneOverlay::handle_pa_source_help() {
+    helix::ui::modal_alert(lv_tr("Where this pressure advance came from"),
+                           lv_tr("The print file wins for the whole print.\n"
+                                 "Then the lane, then Spoolman, then the material, then the "
+                                 "printer config.\n"
+                                 "\"Set by hand\": changed here or from another screen."),
+                           ModalSeverity::Info);
 }
 
 void PrintTuneOverlay::handle_pa_adjust(int steps) {

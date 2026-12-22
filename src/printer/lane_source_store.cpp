@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -56,18 +57,38 @@ void merge_observed_fields(Observation& into, const Observation& from) {
     });
 }
 
+template <typename T> struct is_optional : std::false_type {};
+template <typename T> struct is_optional<std::optional<T>> : std::true_type {};
+
 template <typename T> bool is_cleared(const T& value) {
     if constexpr (std::is_same_v<T, std::string>) {
         return value.empty();
     } else if constexpr (std::is_same_v<T, int>) {
         return value == 0;
+    } else if constexpr (is_optional<T>::value) {
+        return !value.has_value();
     } else {
         return false;
     }
 }
 
+/// A pressure advance K is stored to 4 decimals and a nozzle diameter to 2, so an echo of an
+/// entered value differs from it by up to half that last place.
+constexpr float kKEchoEpsilon = 1e-4f;
+constexpr double kNozzleEchoEpsilonMm = 0.01;
+
 template <typename T> bool same_value(const T& a, const T& b) {
-    if constexpr (std::is_same_v<T, float>) {
+    if constexpr (is_optional<T>::value) {
+        if (a.has_value() != b.has_value())
+            return false;
+        if (!a.has_value())
+            return true;
+        if constexpr (std::is_same_v<typename T::value_type, float>) {
+            return std::fabs(*a - *b) <= kKEchoEpsilon;
+        } else {
+            return std::fabs(*a - *b) <= kNozzleEchoEpsilonMm;
+        }
+    } else if constexpr (std::is_same_v<T, float>) {
         return std::fabs(a - b) <= kWeightEchoEpsilonG;
     } else if constexpr (std::is_same_v<T, uint32_t>) {
         return (a & 0xFFFFFFu) == (b & 0xFFFFFFu);

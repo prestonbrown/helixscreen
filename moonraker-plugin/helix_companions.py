@@ -65,6 +65,14 @@ COMPANIONS: Tuple[Companion, ...] = (
         missing_reason="no_force_sensor",
         version=1,
     ),
+    Companion(
+        name="helix_lane_pa",
+        files=("helix_lane_pa.py", "helix_lane_pa_providers.py"),
+        feature="lane_pa",
+        needs_any=("AFC", "mmu", "toolchanger", "box", "ace"),
+        missing_reason="no_lane_backend",
+        version=1,
+    ),
 )
 
 

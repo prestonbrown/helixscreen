@@ -19,6 +19,7 @@ namespace helix::printer {
 #if HELIX_HAS_CFS
 
 #include "ams_cfs_calibration.h"
+#include "ams_loaded_lane_key.h"
 #include "ams_print_area_intrusion.h"
 #include "ams_print_routing.h"
 #include "ams_slot_material_codes.h"
@@ -139,6 +140,7 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                       public IPrintAreaIntrusion,
                       public ISpoolmanTagLinks,
                       public helix::ISlotMaterialCodes,
+                      public helix::ILoadedLaneKey,
                       public helix::IStepOperation {
   public:
     AmsBackendCfs(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
@@ -158,6 +160,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         }
         if (tag == helix::type_tag<helix::ISlotMaterialCodes>()) {
             return static_cast<helix::ISlotMaterialCodes*>(this);
+        }
+        // Creality's own box status has no `loaded_slot`; only the community box.py's does.
+        if (tag == helix::type_tag<helix::ILoadedLaneKey>() &&
+            schema_.load(std::memory_order_relaxed) == CfsSchema::Flat) {
+            return static_cast<helix::ILoadedLaneKey*>(this);
         }
         // Only a box that publishes `operation` has a step list to show; every
         // other box keeps the coarse bar.
@@ -426,6 +433,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// otherwise (box.py's default T<n> = slot n).
     [[nodiscard]] bool default_print_routing_is_identity() const override {
         return macro_variant_ == CfsMacroVariant::Fork;
+    }
+
+    /// The slot number, which the community box.py status names as `loaded_slot`.
+    [[nodiscard]] std::string loaded_lane_key(int slot, int /*tool*/) const override {
+        return std::to_string(slot);
     }
 
     /// `BOX_PRINT_MAP MAP=<tool>:<slot>,...` for the next print, or "" when
@@ -1108,8 +1120,8 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     ///
     /// Payload layout only. The command dialect is selected independently;
     /// Flat + Fork is supported, while an unidentified Flat implementation is
-    /// kept off stock command paths.
-    CfsSchema schema_ = CfsSchema::Stock;
+    /// kept off stock command paths. Atomic so capability() can ask it without the lock.
+    std::atomic<CfsSchema> schema_{CfsSchema::Stock};
 
     /// slots[] index of the `external: true` entry in the last Flat payload,
     /// -1 when none was seen. The Fork firmware registers `T<external_slot>`

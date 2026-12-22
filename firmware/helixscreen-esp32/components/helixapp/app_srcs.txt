@@ -227,6 +227,7 @@ src/printer/reactor_clock.cpp
 src/printer/batch_feed_reconcile.cpp
 src/printer/cfs_daemon_sync.cpp
 src/printer/cfs_status_parse.cpp
+src/printer/lane_pressure_advance.cpp
 src/printer/lane_resolver.cpp
 src/printer/lane_apply.cpp
 src/printer/lane_source_store.cpp
@@ -375,6 +376,7 @@ src/printer/stepper_resonance_calibration.cpp
 src/printer/chamber_air_modes.cpp
 src/printer/chamber_air_state.cpp
 src/printer/pa_calibration.cpp
+src/printer/pa_source.cpp
 src/calibration/flashforge_pa_sweep.cpp
 src/calibration/flashforge_pa_sweep_run.cpp
 src/printer/pa_tuning.cpp

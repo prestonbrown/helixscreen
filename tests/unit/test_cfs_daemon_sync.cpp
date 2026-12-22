@@ -96,8 +96,10 @@ struct EditRig {
         backend.captured.clear();
     }
 
-    AmsError edit(int slot, const std::string& material, const std::string& brand, uint32_t color) {
+    AmsError edit(int slot, const std::string& material, const std::string& brand, uint32_t color,
+                  std::optional<float> pressure_advance = std::nullopt) {
         SlotInfo info;
+        info.pressure_advance = pressure_advance;
         info.material = material;
         info.brand = brand;
         info.color_rgb = color;
@@ -401,4 +403,46 @@ TEST_CASE("CFS edit: a daemon that is there receives the bay's frame", "[cfs][da
     CHECK(body["boxId"] == 1);
     CHECK(body["id"] == 1);
     CHECK(body["color"] == "#0123456");
+}
+
+TEST_CASE("daemon frame: pressure is the lane's K, else the value for a bay with none",
+          "[cfs][daemon_sync][lane_pa]") {
+    DaemonMaterial m;
+    m.type = "PLA";
+    const auto pressure = [&m] {
+        const json frame = json::parse(encode_modify_material(m), nullptr, false);
+        return frame["params"]["modifyMaterial"]["pressure"];
+    };
+
+    CHECK(pressure() == "0.04");
+    m.pressure_advance = 0.0425f;
+    CHECK(pressure() == "0.043");
+    m.pressure_advance = 0.028f;
+    CHECK(pressure() == "0.028");
+    m.pressure_advance = 0.0f;
+    CHECK(pressure() == "0.000");
+    // A K no lane may hold is not sent as one.
+    m.pressure_advance = 5.0f;
+    CHECK(pressure() == "0.04");
+}
+
+TEST_CASE("CFS edit: the notice carries the edited lane's K", "[cfs][daemon_sync][lane_pa]") {
+    EditRig rig;
+
+    SECTION("a lane with a K") {
+        REQUIRE(rig.edit(0, "PETG", "Generic", 0xFF0000, 0.031f).success());
+        REQUIRE(rig.backend.notices.size() == 1);
+        REQUIRE(rig.backend.notices[0].pressure_advance.has_value());
+        CHECK(*rig.backend.notices[0].pressure_advance == Catch::Approx(0.031f));
+    }
+    SECTION("a lane with none") {
+        REQUIRE(rig.edit(0, "PETG", "Generic", 0xFF0000).success());
+        REQUIRE(rig.backend.notices.size() == 1);
+        CHECK_FALSE(rig.backend.notices[0].pressure_advance.has_value());
+    }
+    SECTION("a color-only write on a bay that keeps its material") {
+        REQUIRE(rig.edit(1, "Unobtanium", "ACME", 0x00FF00, 0.05f).success());
+        REQUIRE(rig.backend.notices.size() == 1);
+        CHECK(rig.backend.notices[0].pressure_advance == std::optional<float>(0.05f));
+    }
 }

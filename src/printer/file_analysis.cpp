@@ -104,6 +104,10 @@ std::optional<FileAnalysisRecord> record_of(const json& r) {
         rec.layer_index = json_util::safe_string(*layers, "index");
     }
     rec.pauses = json_util::safe_int(r, "pauses", 0);
+    if (const json* sets = json_util::find_member(r, "sets_pressure_advance");
+        sets != nullptr && sets->is_boolean()) {
+        rec.sets_pressure_advance = sets->get<bool>();
+    }
     for (const auto& t : rec.tools) {
         rec.fit.tools.insert(t.tool);
     }

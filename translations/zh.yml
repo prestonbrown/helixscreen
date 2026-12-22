@@ -1299,6 +1299,7 @@ translations:
   Computing calibration...: 正在计算校准...
   Config Dir: 配置目录
   Config Edit Failed: '配置编辑失败'
+  Config default applies: '使用配置中的默认值'
   Config editing: '配置编辑'
   Config-defined (read-only): 配置定义（只读）
   Configuration added successfully.: 配置添加成功。
@@ -1451,6 +1452,7 @@ translations:
   'Klipper: {}': "Klipper: {}"
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "了解基本操作：设置向导、在界面间切换以及触摸手势。"
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: 请在 {} 中装入新料盘，或开启自动续料并使用匹配的料盘，然后恢复。
+  Load a spool into the lane first: '请先将料盘放入耗材通道'
   Load all stopped: '全部装载已停止'
   Load and Measure: '加载并测量'
   "Load and purge": "加载并排料"
@@ -1911,6 +1913,7 @@ translations:
   Enter a name for this profile: "输入此配置的名称"
   'Enter a name for your custom theme:': 输入自定义主题名称：
   Enter a subnet mask.: '请输入子网掩码。'
+  Enter a value from 0 to {}: '请输入0到{}之间的值'
   Enter an IP address.: '请输入 IP 地址。'
   Enter network name: 输入网络名称
   Enter password: 输入密码
@@ -2403,6 +2406,13 @@ translations:
   From Printer: '从打印机'
   From SpoolmanDB: '来自 SpoolmanDB'
   From Version: 起始版本
+  From calibration: '来自校准'
+  From calibration, {} mm: '来自校准，{} mm'
+  From the filament: '来自耗材'
+  From the lane: '来自耗材通道'
+  From the material: '来自材料'
+  From the print file: '来自打印文件'
+  From {}: '来自 {}'
   Front: '前'
   Front Left: '左前'
   Front Right: '右前'
@@ -2841,6 +2851,8 @@ translations:
   Installing the timelapse plugin...: '正在安装延时摄影插件...'
   Installing {} firmware from this screen is not available yet.: '暂不支持从此屏幕安装 {} 固件。'
   Installing...: 正在安装...
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : '安装一个 Klipper 模块，在打印切换耗材通道时应用每个耗材通道保存的 Pressure Advance。下次 Klipper 重启后生效。'
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : '安装一个 Klipper 模块，用喷嘴的力传感器测量压力提前。下次重启 Klipper 后，它会出现在校准中。'
   Intensity: 强度
@@ -3646,6 +3658,7 @@ translations:
   No jobs in queue: 队列中无任务
   No lane holds filament: '没有耗材通道装有耗材'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: '没有耗材通道有耗材，所以无法回抽。清空会切断挤出机里的耗材并将其抽出。'
+  No lane to save to: '没有可保存的耗材通道'
   No macro devices configured: 未配置宏设备
   No macros available: 无可用宏
   No matches in SpoolmanDB: 'SpoolmanDB 中无匹配项'
@@ -4211,6 +4224,7 @@ translations:
   : '压力提前随测试塔升高而增加。查看角落: 随时点击-或+,自动步进就会停止,方便你判断自己的数值。'
   Pressure advance from the nozzle sensor: '通过喷嘴传感器测量压力提前'
   Pressure advance keeps corners sharp and lines even.: 压力提前能让转角分明、线条均匀。
+  Pressure advance per lane: '按耗材通道的 Pressure Advance'
   Pressure advance tuning: '压力提前调校'
   Pressure advance {} is written to the {} section.: "Pressure advance {} 将写入 {} 部分。"
   Pressure on the bed: 热床受压
@@ -4930,6 +4944,8 @@ translations:
   Saved to crash_report.txt (QR not available): 已保存到 crash_report.txt（二维码不可用）
   Saved to printer configuration.: 已保存到打印机配置。
   Saved to the printer config. It survives a restart.: "已保存到打印机配置。重启后仍然有效。"
+  Saved to {} and its Spoolman filament.: '已保存到{}及其Spoolman耗材。'
+  Saved to {}.: '已保存到{}。'
   Saved to {}. It applies whenever this filament becomes active.: 已保存到{}。每当该耗材启用时都会应用。
   Saved values, and whether to ask before running: '保存的值,以及运行前是否询问'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: '已保存，但 Spoolman 离线，因此价格、位置、批次和备注未保存。'
@@ -4941,6 +4957,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "保存到 Klipper 配置并重启 Klipper。"
   Saves to Klipper config and restarts firmware.: 保存到 Klipper 配置并重启固件。
   'Saves to Spoolman spool #{}': '保存到 Spoolman 料盘 #{}'
+  Saves to {}.: '将保存到{}。'
   Saves when the filament operation finishes.: '耗材操作完成后保存。'
   Saves when the filament operation on {} finishes.: '{} 的耗材操作完成后保存。'
   Saves when the load finishes.: '装载完成后保存。'
@@ -5118,6 +5135,7 @@ translations:
   Set and watch the chamber temperature: 设置并监控腔体温度
   Set and watch the nozzle temperature: 设置并监控喷嘴温度
   Set both heights: "设置两个高度"
+  Set by hand: '手动设置'
   Set by tag reader: '由标签读取器设置'
   Set duration between 1 and {} minutes: '请设置 1 到 {} 分钟之间的时长'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: '设置屏幕亮度以及何时休眠。以后可在“设置”中更改。'
@@ -5138,6 +5156,9 @@ translations:
   Set up: 设置
   Set up your label printer in Settings: 在设置中配置标签打印机
   Set what is really selected and loaded. Nothing moves.: '设置实际选择和加载的状态。不会移动任何部件。'
+  Sets the default for every filament on this extruder, and restarts Klipper.: '设置此挤出机上所有耗材的默认值，并重启Klipper。'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : '设置此挤出机上所有耗材的默认值。料盘或耗材通道已保存的值会在该料盘装载期间取代它。'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "为手动作业准备打印机。\n\n- 腔体灯打开并保持常亮。\n- 加热器关闭，电机释放。\n- 工具头仍然通电：拔出任何部件前请先关闭打印机电源。\n- 再次点按检修模式即可退出。"
   Setting the nozzle height: 正在设置喷嘴高度
@@ -5321,6 +5342,7 @@ translations:
   Spoolman Server: Spoolman 服务器
   Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "Spoolman 中已有此品牌颜色相近的“{}”。用于耗材通道{}，还是添加新耗材？"
   Spoolman connected!: Spoolman 已连接！
+  'Spoolman filament: {} applies': 'Spoolman耗材：使用{}'
   Spoolman found! Configuring...: 已找到 Spoolman！正在配置...
   Spoolman has no spools configured: Spoolman 未配置料盘
   Spoolman is not available.: Spoolman不可用。
@@ -5942,6 +5964,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: 打印在任何一层完成前就结束了。未做任何更改。
   The print ended before the first strip. Nothing was changed.: 打印在第一条测试条之前就结束了。未做任何更改。
   The print file is damaged: 打印文件已损坏
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : '打印文件在整个打印过程中优先。
+
+    其次是耗材通道、Spoolman、材料、打印机配置。
+
+    “手动设置”：在此处或其他界面更改。'
   The print is canceled and you judge the strips printed so far.: 打印将被取消，你将评判目前已打印的测试条。
   The print is canceled and you judge what has printed so far.: "打印将被取消，你根据已打印的部分进行判断。"
   The print is canceled and you pick the best band from what has printed so far.: 打印将被取消,你可以从已打印的部分中选择最佳区段。
@@ -6746,6 +6774,7 @@ translations:
   Use for Next Load: '用于下次加载'
   Use printer type to select image: 使用打印机类型选择图片
   Use Scan: 使用扫描
+  Use the default: '使用默认值'
   Use the home layout set on the printer's own screen: "使用打印机自身屏幕上设置的主屏幕布局"
   User intervention required: '需要手动干预'
   Uses tool T{}, and this printer's last tool is T{}.: '使用工具 T{}，而此打印机的最后一个工具是 T{}。'
@@ -6869,6 +6898,7 @@ translations:
   When this spool runs out, the print pauses.: '此料盘用尽时，打印将暂停。'
   Where UI sounds play: 界面声音的播放位置
   Where sides converge: 两侧交会处
+  Where this pressure advance came from: '此压力提前量的来源'
   Where to look: "观察位置"
   Whether filament is loaded: 耗材是否已装载
   Which macro switches the ACE path back on: '重新开启ACE通路的宏'

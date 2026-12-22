@@ -1248,6 +1248,7 @@
   <translation tag="Computing calibration..." tr="Kalibrasyon hesaplanıyor..."/>
   <translation tag="Config Dir" tr="Yapılandırma Dizini"/>
   <translation tag="Config Edit Failed" tr="Yapılandırma Düzenleme Başarısız"/>
+  <translation tag="Config default applies" tr="Yapılandırma varsayılanı geçerli"/>
   <translation tag="Config editing" tr="Yapılandırma düzenleme"/>
   <translation tag="Config-defined (read-only)" tr="Yapılandırmada tanımlı (salt okunur)"/>
   <translation tag="Configuration added successfully." tr="Yapılandırma başarıyla eklendi."/>
@@ -1803,6 +1804,7 @@
   <translation tag="Enter a name for this profile" tr="Bu profil için ad girin"/>
   <translation tag="Enter a name for your custom theme:" tr="Özel temanıza bir ad verin:"/>
   <translation tag="Enter a subnet mask." tr="Alt ağ maskesini girin."/>
+  <translation tag="Enter a value from 0 to {}" tr="0 ile {} arasında bir değer girin"/>
   <translation tag="Enter an IP address." tr="IP adresini girin."/>
   <translation tag="Enter network name" tr="Ağ adını girin"/>
   <translation tag="Enter password" tr="Parolayı girin"/>
@@ -2289,6 +2291,13 @@
   <translation tag="From Printer" tr="Yazıcıdan"/>
   <translation tag="From SpoolmanDB" tr="SpoolmanDB&apos;den"/>
   <translation tag="From Version" tr="Önceki Sürüm"/>
+  <translation tag="From calibration" tr="Kalibrasyondan"/>
+  <translation tag="From calibration, {} mm" tr="Kalibrasyondan, {} mm"/>
+  <translation tag="From the filament" tr="Filamentten"/>
+  <translation tag="From the lane" tr="Kanaldan"/>
+  <translation tag="From the material" tr="Malzemeden"/>
+  <translation tag="From the print file" tr="Baskı dosyasından"/>
+  <translation tag="From {}" tr="{} kaynağından"/>
   <translation tag="Front" tr="Ön"/>
   <translation tag="Front Left" tr="Ön Sol"/>
   <translation tag="Front Right" tr="Ön Sağ"/>
@@ -2716,6 +2725,7 @@
   <translation tag="Installing the timelapse plugin..." tr="Timelapse eklentisi kuruluyor..."/>
   <translation tag="Installing {} firmware from this screen is not available yet." tr="{} firmware&apos;inin bu ekrandan kurulması henüz desteklenmiyor."/>
   <translation tag="Installing..." tr="Yükleniyor..."/>
+  <translation tag="Installs a Klipper module that applies each lane&apos;s saved pressure advance when a print changes lanes. It works after the next Klipper restart." tr="Baskı kanal değiştirdiğinde her kanalın kayıtlı pressure advance değerini uygulayan bir Klipper modülü kurar. Bir sonraki Klipper yeniden başlatmasından sonra çalışır."/>
   <translation tag="Installs a Klipper module that measures pressure advance with the nozzle&apos;s force sensor. It appears under Calibration after the next Klipper restart." tr="Nozulun kuvvet sensörüyle basınç ilerlemesini ölçen bir Klipper modülü kurar. Bir sonraki Klipper yeniden başlatmasından sonra Kalibrasyon altında görünür."/>
   <translation tag="Intensity" tr="Yoğunluk"/>
   <translation tag="Interactive calibration for all lanes" tr="Tüm Kanallar İçin Etkileşimli Kalibrasyon"/>
@@ -3020,6 +3030,7 @@
   <translation tag="Load a matching spool, or load any slot by hand and resume." tr="Eşleşen bir makara takın veya herhangi bir yuvayı elle yükleyip baskıya devam edin."/>
   <translation tag="Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one" tr="Bu yuvaya yeni bir makara takın veya eşleşen makaraya geçmek için otomatik takviyeyi açın"/>
   <translation tag="Load a new spool into {}, or turn on auto refill with a matching spool, then resume." tr="{} bölümüne yeni bir makara takın veya uyumlu makaradan otomatik takviyeyi açıp baskıyı sürdürün."/>
+  <translation tag="Load a spool into the lane first" tr="Önce kanala bir makara yerleştirin"/>
   <translation tag="Load all stopped" tr="Tüm yükleme işlemleri durdu"/>
   <translation tag="Load and Measure" tr="Yükle ve Ölç"/>
   <translation tag="Load and purge" tr="Yükle ve Nozul Temizle"/>
@@ -3515,6 +3526,7 @@
   <translation tag="No jobs in queue" tr="Kuyrukta iş yok"/>
   <translation tag="No lane holds filament" tr="Hiçbir kanalda filament yok"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." tr="Hiçbir kanalda filament yok; bu nedenle geri çekilecek filament bulunmuyor. Temizleme işlemi, ekstrüderdeki filamenti kesip geri çeker."/>
+  <translation tag="No lane to save to" tr="Kaydedilecek kanal yok"/>
   <translation tag="No macro devices configured" tr="Yapılandırılmış makro cihazı yok"/>
   <translation tag="No macros available" tr="Kullanılabilir makro yok"/>
   <translation tag="No matches in SpoolmanDB" tr="SpoolmanDB&apos;de eşleşme bulunamadı"/>
@@ -4066,6 +4078,7 @@
   <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." tr="Kule yükseldikçe Pressure Advance artar. Köşeleri inceleyin: istediğiniz an - veya + tuşuna dokunarak artışı durdurabilir ve değeri değerlendirebilirsiniz."/>
   <translation tag="Pressure advance from the nozzle sensor" tr="Nozul sensöründen basınç ilerlemesi"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." tr="Pressure Advance köşeleri keskin, çizgileri dengeli tutar."/>
+  <translation tag="Pressure advance per lane" tr="Kanal başına pressure advance"/>
   <translation tag="Pressure advance tuning" tr="Basınç ilerlemesi ayarı"/>
   <translation tag="Pressure advance {} is written to the {} section." tr="Pressure Advance {} değeri {} bölümüne yazıldı."/>
   <translation tag="Pressure on the bed" tr="Tabla üzerindeki basınç"/>
@@ -4773,6 +4786,8 @@
   <translation tag="Saved to crash_report.txt (QR not available)" tr="crash_report.txt dosyasına kaydedildi (QR kullanılamıyor)"/>
   <translation tag="Saved to printer configuration." tr="Yazıcı yapılandırmasına kaydedildi."/>
   <translation tag="Saved to the printer config. It survives a restart." tr="Yazıcı yapılandırmasına kaydedildi. Yeniden başlatmadan sonra da korunur."/>
+  <translation tag="Saved to {} and its Spoolman filament." tr="{} konumuna ve Spoolman filamentine kaydedildi."/>
+  <translation tag="Saved to {}." tr="{} konumuna kaydedildi."/>
   <translation tag="Saved to {}. It applies whenever this filament becomes active." tr="{} konumuna kaydedildi. Bu filament etkin olduğunda uygulanır."/>
   <translation tag="Saved values, and whether to ask before running" tr="Kaydedilen değerler ve çalıştırmadan önce onay istenip istenmeyeceği"/>
   <translation tag="Saved {} mm" tr="{} mm kaydedildi"/>
@@ -4787,6 +4802,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." tr="Klipper yapılandırmasına kaydeder ve Klipper&apos;ı yeniden başlatır."/>
   <translation tag="Saves to Klipper config and restarts firmware." tr="Klipper yapılandırmasına kaydeder ve firmware’i yeniden başlatır."/>
   <translation tag="Saves to Spoolman spool #{}" tr="Spoolman makarası #{} için kaydeder"/>
+  <translation tag="Saves to {}." tr="{} konumuna kaydedilecek."/>
   <translation tag="Saves when the filament operation finishes." tr="Filament işlemi tamamlandığında kaydeder."/>
   <translation tag="Saves when the filament operation on {} finishes." tr="{} üzerindeki filament işlemi tamamlandığında kaydeder."/>
   <translation tag="Saves when the load finishes." tr="Yükleme tamamlandığında kaydeder."/>
@@ -4959,6 +4975,7 @@
   <translation tag="Set and watch the chamber temperature" tr="Hazne sıcaklığını ayarla ve izle"/>
   <translation tag="Set and watch the nozzle temperature" tr="Nozul sıcaklığını ayarla ve izle"/>
   <translation tag="Set both heights" tr="Her iki yüksekliği de ayarla"/>
+  <translation tag="Set by hand" tr="Elle ayarlandı"/>
   <translation tag="Set by tag reader" tr="Etiket okuyucu tarafından ayarlandı"/>
   <translation tag="Set duration between 1 and {} minutes" tr="Süreyi 1 ile {} dakika arasında ayarlayın"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." tr="Ekran parlaklığını ve ne zaman uykuya geçeceğini ayarlayın. Bunları daha sonra Ayarlar&apos;dan değiştirebilirsiniz."/>
@@ -4978,6 +4995,8 @@
   <translation tag="Set up" tr="Kur"/>
   <translation tag="Set up your label printer in Settings" tr="Etiket yazıcınızı Ayarlar&apos;dan kurun"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." tr="Gerçekte seçili ve yüklü olanı belirtin. Herhangi bir hareket gerçekleşmez."/>
+  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." tr="Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar ve Klipper&apos;ı yeniden başlatır."/>
+  <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." tr="Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar. Bir makara veya kanal için kaydedilen değer, o makara yüklü olduğu sürece bunun yerine geçer."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." tr="Yazıcıyı elle çalışmaya hazırlar.&#10;&#10;- Kabin ışığı yanar ve açık kalır.&#10;- Isıtıcılar kapanır ve motorlar serbest bırakılır.&#10;- Baskı kafası enerjili kalır: herhangi bir şeyi çıkarmadan önce yazıcıyı kapatın.&#10;- Çıkmak için Servis Modu&apos;na tekrar dokunun."/>
   <translation tag="Setting the nozzle height" tr="Nozul yüksekliği ayarlanıyor"/>
   <translation tag="Settings" tr="Ayarlar"/>
@@ -5159,6 +5178,7 @@
   <translation tag="Spoolman Server" tr="Spoolman sunucusu"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" tr="Spoolman&apos;da bu markanın benzer renkte &quot;{}&quot; filamenti zaten var. {} kanalı için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"/>
   <translation tag="Spoolman connected!" tr="Spoolman bağlantısı kuruldu!"/>
+  <translation tag="Spoolman filament: {} applies" tr="Spoolman filamenti: {} geçerli"/>
   <translation tag="Spoolman found! Configuring..." tr="Spoolman bulundu! Yapılandırılıyor..."/>
   <translation tag="Spoolman has no spools configured" tr="Spoolman’da yapılandırılmış makara yok"/>
   <translation tag="Spoolman is not available." tr="Spoolman kullanılamıyor."/>
@@ -5741,6 +5761,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." tr="Hiçbir katman basılmadan baskı sona erdi. Hiçbir şey değiştirilmedi."/>
   <translation tag="The print ended before the first strip. Nothing was changed." tr="Baskı ilk şeritten önce sona erdi. Hiçbir ayar değiştirilmedi."/>
   <translation tag="The print file is damaged" tr="Baskı dosyası bozuk"/>
+  <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." tr="Baskı dosyası tüm baskı boyunca geçerlidir.&#10;Sonra kanal, Spoolman, malzeme ve yazıcı yapılandırması gelir.&#10;&quot;Elle ayarlandı&quot;: burada veya başka bir ekrandan değiştirildi."/>
   <translation tag="The print is canceled and you judge the strips printed so far." tr="Baskı iptal edilir ve o ana kadar basılan şeritleri değerlendirirsiniz."/>
   <translation tag="The print is canceled and you judge what has printed so far." tr="Baskı iptal edilecek; şimdiye kadar basılan kısmı değerlendireceksiniz."/>
   <translation tag="The print is canceled and you pick the best band from what has printed so far." tr="Baskı iptal edilecek; basılmış bantlar arasından en iyisini seçeceksiniz."/>
@@ -6500,6 +6521,7 @@
   <translation tag="Use first HID scanner found" tr="Bulunan ilk HID tarayıcıyı kullan"/>
   <translation tag="Use for Next Load" tr="Sonraki yüklemede kullan"/>
   <translation tag="Use printer type to select image" tr="Görseli yazıcı türüne göre seç"/>
+  <translation tag="Use the default" tr="Varsayılanı kullan"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" tr="Yazıcının kendi ekranındaki ana sayfa düzenini kullan"/>
   <translation tag="Use {:.1f} mm" tr="{:.1f} mm kullan"/>
   <translation tag="Use {}" tr="{} kullan"/>
@@ -6626,6 +6648,7 @@
   <translation tag="When this spool runs out, the print pauses." tr="Bu makara bittiğinde baskı duraklar."/>
   <translation tag="Where UI sounds play" tr="Arayüz seslerinin çalınacağı yer"/>
   <translation tag="Where sides converge" tr="Kenarların birleştiği yer"/>
+  <translation tag="Where this pressure advance came from" tr="Bu basınç ilerlemesinin kaynağı"/>
   <translation tag="Where to look" tr="Nereye bakmalı"/>
   <translation tag="Whether filament is loaded" tr="Filamentin yüklü olup olmadığı"/>
   <translation tag="Whether the Z arrows follow the bed or the Z value" tr="Z oklarının tabla hareketini mi yoksa Z değerini mi takip edeceği"/>

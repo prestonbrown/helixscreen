@@ -25,7 +25,20 @@
     <text_small name="pa_label_nonlinear" text="Lin. adv." style_text_color="#text_muted" hidden="true">
       <bind_flag_if_eq subject="extruder_pa_nonlinear" flag="hidden" ref_value="0"/>
     </text_small>
-    <text_heading name="pa_display" bind_text="tune_pa_display" style_pad_right="#space_xs"/>
+    <lv_obj width="content"
+            height="content" style_pad_all="0" flex_flow="column" scrollable="false" style_pad_right="#space_xs">
+      <text_heading name="pa_display" bind_text="tune_pa_display"/>
+      <!-- Which source set the K now running: the print file, the lane, the filament, the
+           material or the config. The icon opens how to read it. -->
+      <lv_obj width="content"
+              height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xxs"
+              style_flex_cross_place="center" scrollable="false" clickable="true">
+        <bind_flag_if_eq subject="spool_tags_owns_pa" flag="hidden" ref_value="1"/>
+        <text_small name="pa_source" bind_text="tune_pa_source" style_text_color="#text_muted"/>
+        <icon src="info_outline" size="xs" variant="muted" clickable="false" event_bubble="true"/>
+        <event_cb trigger="clicked" callback="on_tune_pa_source_help"/>
+      </lv_obj>
+    </lv_obj>
     <!-- A spool tag reader's PA override sets K for the spools it reads, so the steps
          are disabled and the row says who sets it. -->
     <text_small name="pa_owner"

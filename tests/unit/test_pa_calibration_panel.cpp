@@ -15,6 +15,8 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_shared_resource.h"
+#include "ams_backend_mock.h"
+#include "ams_state.h"
 #include "app_globals.h"
 #include "cleanup_hold.h"
 #include "core/static_panel_registry.h"
@@ -29,6 +31,7 @@
 #include "printer_temperature_state.h"
 #include "subject_initializer.h"
 #include "temperature_controller.h"
+#include "tool_state.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -651,4 +654,71 @@ TEST_CASE_METHOD(PACalPanelFixture, "PA calibration: every head of an 8-tool cha
         CHECK(lv_xml_get_subject(nullptr, fmt::format("pa_cal_tool_sub_{}", head).c_str()) !=
               nullptr);
     }
+}
+
+namespace {
+
+/// A measured result on a printer whose lanes feed one extruder.
+class PAGaugeLaneFixture : public PAGaugeResultFixture {
+  protected:
+    PAGaugeLaneFixture() {
+        auto& tools = helix::ToolState::instance();
+        tools.deinit_subjects();
+        tools.init_subjects(false);
+        auto mock = std::make_unique<helix::AmsBackendMock>(3);
+        mock->set_operation_delay(0);
+        helix::AmsState::instance().set_backend(std::move(mock));
+        helix::AmsState::instance().init_subjects(true);
+        helix::AmsState::instance().sync_from_backend();
+        helix::ToolTopology topology;
+        topology.tool_count = 3;
+        topology.active_tool = 0;
+        topology.tool_to_slot = {0, 1, 2};
+        topology.tool_extruder = {"extruder", "extruder", "extruder"};
+        tools.set_ams_topology(topology);
+    }
+    ~PAGaugeLaneFixture() override {
+        helix::AmsState::instance().clear_backends();
+        helix::ToolState::instance().deinit_subjects();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(PAGaugeLaneFixture,
+                 "PA calibration: a lane alone is enough to offer Save to Spool",
+                 "[pa_calibration_panel][lane_pa]") {
+    client_.set_mock_spoolman_enabled(false);
+    finish_run(0.05f);
+    CHECK(subject_int("pa_cal_can_save_spool") == 1);
+
+    panel().save_to_spool_for_test();
+    settle();
+    const auto lane = helix::AmsState::instance().lane_feeding_tool(0);
+    REQUIRE(lane.has_value());
+    CHECK(lane->info.pressure_advance == std::optional<float>(0.05f));
+    CHECK(lane->info.pressure_advance_source == "calibration");
+    CHECK(subject_int("pa_cal_can_save_spool") == 0);
+}
+
+TEST_CASE_METHOD(PAGaugeLaneFixture,
+                 "PA calibration: Save to Spool writes the lane and the filament",
+                 "[pa_calibration_panel][lane_pa][spoolman]") {
+    auto& server = client_.spoolman_mock();
+    const int active = server.get_mock_active_spool_id();
+    for (auto& spool : server.get_mock_spools()) {
+        if (spool.id == active) {
+            spool.filament_id = 7;
+        }
+    }
+    finish_run(0.0812f);
+    REQUIRE(subject_int("pa_cal_can_save_spool") == 1);
+
+    const size_t patches = server.filament_updates.size();
+    panel().save_to_spool_for_test();
+    settle();
+    REQUIRE(server.filament_updates.size() == patches + 1);
+    const auto lane = helix::AmsState::instance().lane_feeding_tool(0);
+    REQUIRE(lane.has_value());
+    CHECK(lane->info.pressure_advance == std::optional<float>(0.0812f));
 }

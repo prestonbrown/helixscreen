@@ -1302,6 +1302,7 @@ translations:
   Computing calibration...: Computing calibration...
   Config Dir: Config Dir
   Config Edit Failed: Config Edit Failed
+  Config default applies: Config default applies
   Config editing: Config editing
   Config-defined (read-only): Config-defined (read-only)
   Configuration added successfully.: Configuration added successfully.
@@ -1454,6 +1455,7 @@ translations:
   'Klipper: {}': 'Klipper: {}'
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "Learn the basics: the setup wizard, moving around the screens, and touch gestures."
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Load a new spool into {}, or turn on auto refill with a matching spool, then resume.
+  Load a spool into the lane first: Load a spool into the lane first
   Load all stopped: Load all stopped
   Load and Measure: Load and Measure
   "Load and purge": "Load and purge"
@@ -1904,6 +1906,7 @@ translations:
   Enter a name for this profile: Enter a name for this profile
   'Enter a name for your custom theme:': 'Enter a name for your custom theme:'
   Enter a subnet mask.: Enter a subnet mask.
+  Enter a value from 0 to {}: Enter a value from 0 to {}
   Enter an IP address.: Enter an IP address.
   Enter network name: Enter network name
   Enter password: Enter password
@@ -2394,6 +2397,13 @@ translations:
   From Printer: From Printer
   From SpoolmanDB: From SpoolmanDB
   From Version: From Version
+  From calibration: From calibration
+  From calibration, {} mm: From calibration, {} mm
+  From the filament: From the filament
+  From the lane: From the lane
+  From the material: From the material
+  From the print file: From the print file
+  From {}: From {}
   Front: Front
   Front Left: Front Left
   Front Right: Front Right
@@ -2830,6 +2840,8 @@ translations:
   Installing the timelapse plugin...: Installing the timelapse plugin...
   Installing {} firmware from this screen is not available yet.: Installing {} firmware from this screen is not available yet.
   Installing...: Installing...
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   Intensity: Intensity
@@ -3625,6 +3637,7 @@ translations:
   No jobs in queue: No jobs in queue
   No lane holds filament: No lane holds filament
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.
+  No lane to save to: No lane to save to
   No macro devices configured: No macro devices configured
   No macros available: No macros available
   No matches in SpoolmanDB: No matches in SpoolmanDB
@@ -4186,6 +4199,7 @@ translations:
   : 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
   Pressure advance from the nozzle sensor: Pressure advance from the nozzle sensor
   Pressure advance keeps corners sharp and lines even.: Pressure advance keeps corners sharp and lines even.
+  Pressure advance per lane: Pressure advance per lane
   Pressure advance tuning: Pressure advance tuning
   Pressure advance {} is written to the {} section.: Pressure advance {} is written to the {} section.
   Pressure on the bed: Pressure on the bed
@@ -4906,6 +4920,8 @@ translations:
   Saved to crash_report.txt (QR not available): Saved to crash_report.txt (QR not available)
   Saved to printer configuration.: Saved to printer configuration.
   Saved to the printer config. It survives a restart.: Saved to the printer config. It survives a restart.
+  Saved to {} and its Spoolman filament.: Saved to {} and its Spoolman filament.
+  Saved to {}.: Saved to {}.
   Saved to {}. It applies whenever this filament becomes active.: Saved to {}. It applies whenever this filament becomes active.
   Saved values, and whether to ask before running: Saved values, and whether to ask before running
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: Saved, but Spoolman is offline, so price, location, lot and notes weren't.
@@ -4917,6 +4933,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: Saves to Klipper config and restarts Klipper.
   Saves to Klipper config and restarts firmware.: Saves to Klipper config and restarts firmware.
   'Saves to Spoolman spool #{}': 'Saves to Spoolman spool #{}'
+  Saves to {}.: Saves to {}.
   Saves when the filament operation finishes.: Saves when the filament operation finishes.
   Saves when the filament operation on {} finishes.: Saves when the filament operation on {} finishes.
   Saves when the load finishes.: Saves when the load finishes.
@@ -5093,6 +5110,7 @@ translations:
   Set and watch the chamber temperature: Set and watch the chamber temperature
   Set and watch the nozzle temperature: Set and watch the nozzle temperature
   Set both heights: Set both heights
+  Set by hand: Set by hand
   Set by tag reader: Set by tag reader
   Set duration between 1 and {} minutes: Set duration between 1 and {} minutes
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: Set how bright the screen is and when it rests. You can change any of these later in Settings.
@@ -5113,6 +5131,9 @@ translations:
   Set up: Set up
   Set up your label printer in Settings: Set up your label printer in Settings
   Set what is really selected and loaded. Nothing moves.: Set what is really selected and loaded. Nothing moves.
+  Sets the default for every filament on this extruder, and restarts Klipper.: Sets the default for every filament on this extruder, and restarts Klipper.
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   Setting the nozzle height: Setting the nozzle height
@@ -5296,6 +5317,7 @@ translations:
   Spoolman Server: Spoolman Server
   Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?
   Spoolman connected!: Spoolman connected!
+  'Spoolman filament: {} applies': 'Spoolman filament: {} applies'
   Spoolman found! Configuring...: Spoolman found! Configuring...
   Spoolman has no spools configured: Spoolman has no spools configured
   Spoolman is not available.: Spoolman is not available.
@@ -5909,6 +5931,8 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: The print ended before any layer was printed. Nothing was changed.
   The print ended before the first strip. Nothing was changed.: The print ended before the first strip. Nothing was changed.
   The print file is damaged: The print file is damaged
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
   The print is canceled and you judge the strips printed so far.: The print is canceled and you judge the strips printed so far.
   The print is canceled and you judge what has printed so far.: The print is canceled and you judge what has printed so far.
   The print is canceled and you pick the best band from what has printed so far.: The print is canceled and you pick the best band from what has printed so far.
@@ -6713,6 +6737,7 @@ translations:
   Use for Next Load: Use for Next Load
   Use printer type to select image: Use printer type to select image
   Use Scan: Use Scan
+  Use the default: Use the default
   Use the home layout set on the printer's own screen: Use the home layout set on the printer's own screen
   User intervention required: User intervention required
   Uses tool T{}, and this printer's last tool is T{}.: Uses tool T{}, and this printer's last tool is T{}.
@@ -6837,6 +6862,7 @@ translations:
   When this spool runs out, the print pauses.: When this spool runs out, the print pauses.
   Where UI sounds play: Where UI sounds play
   Where sides converge: Where sides converge
+  Where this pressure advance came from: Where this pressure advance came from
   Where to look: Where to look
   Whether filament is loaded: Whether filament is loaded
   Which macro switches the ACE path back on: Which macro switches the ACE path back on

@@ -27,6 +27,7 @@ struct SupervisedFx : LVGLUITestFixture {
         entry.enabled = true;
         features["pa_gauge"] = entry;
         features["print_hooks"] = entry;
+        features["lane_pa"] = entry;
         get_printer_state().set_helix_plugin_features(features);
         helix::ui::UpdateQueue::instance().drain();
     }
@@ -39,9 +40,13 @@ struct SupervisedFx : LVGLUITestFixture {
     }
 
     int pa_gauge_mode() {
+        return switch_mode(pacal::kPaGaugeFeature);
+    }
+
+    int switch_mode(const char* feature) {
         auto& state = get_printer_state().plugin_status_state();
         for (size_t i = 0; i < kPluginSwitchFeatures.size(); ++i) {
-            if (std::string(kPluginSwitchFeatures[i].name) == pacal::kPaGaugeFeature) {
+            if (std::string(kPluginSwitchFeatures[i].name) == feature) {
                 return lv_subject_get_int(state.get_switch_mode_subject(i));
             }
         }
@@ -77,4 +82,16 @@ TEST_CASE_METHOD(SupervisedFx,
     state.set_features(state.features());
     CHECK(state.plugin_feature(pacal::kPaGaugeFeature, 1) == PluginFeatureState::Absent);
     CHECK(pa_gauge_mode() == static_cast<int>(PluginSwitchMode::Hidden));
+}
+
+TEST_CASE_METHOD(SupervisedFx, "the lane PA companion has a switch the user can turn on",
+                 "[plugin_feature][firmware_supervised][lane_pa]") {
+    auto& state = get_printer_state().plugin_status_state();
+    set_firmware_supervised_override(0);
+    state.set_features(state.features());
+    CHECK(switch_mode(lane_pa::kLanePaFeature) == static_cast<int>(PluginSwitchMode::Switch));
+
+    set_firmware_supervised_override(1);
+    state.set_features(state.features());
+    CHECK(switch_mode(lane_pa::kLanePaFeature) == static_cast<int>(PluginSwitchMode::Hidden));
 }

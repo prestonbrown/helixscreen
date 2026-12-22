@@ -65,6 +65,9 @@ struct FileAnalysisRecord {
     int layer_count = 0;
     std::string layer_index; ///< gcodes-relative sidecar path, or empty
     int pauses = 0;
+    /// The file sets pressure advance itself (a SET_PRESSURE_ADVANCE with ADVANCE=); unset when
+    /// the record does not say.
+    std::optional<bool> sets_pressure_advance;
     /// The record's `bounds`, `header` and tool numbers, as the fit check reads them.
     FitFile fit;
 };

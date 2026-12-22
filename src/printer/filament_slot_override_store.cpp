@@ -11,6 +11,7 @@
 #include "filament_variants.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
+#include "lane_pressure_advance.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "local_spool_ref.h"
@@ -20,6 +21,7 @@
 #include <spdlog/spdlog.h>
 
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdio>
 #include <ctime>
@@ -85,6 +87,13 @@ nlohmann::json positive_or_null(int value) {
 
 nlohmann::json weight_or_null(float grams) {
     return grams >= 0.0f ? nlohmann::json(grams) : nlohmann::json(nullptr);
+}
+
+/// @p value to @p decimals places as a double, or null when unset. Rounded as a double so a
+/// float K of 0.032 is written as 0.032 and not 0.03200000151.
+nlohmann::json rounded_or_null(std::optional<double> value, double scale) {
+    return value.has_value() ? nlohmann::json(std::round(*value * scale) / scale)
+                             : nlohmann::json(nullptr);
 }
 
 } // namespace
@@ -195,6 +204,14 @@ nlohmann::json to_lane_data_record(int slot_index, const FilamentSlotOverride& o
     j.add("nozzle_temp", positive_or_null(temps.nozzle_temp));
     j.add("remaining_weight_g", weight_or_null(o.remaining_weight_g));
     j.add("total_weight_g", weight_or_null(o.total_weight_g));
+    const bool has_k =
+        o.pressure_advance.has_value() && helix::lane_pa::valid_k(*o.pressure_advance);
+    j.add("pressure_advance",
+          rounded_or_null(has_k ? std::optional<double>(*o.pressure_advance) : std::nullopt, 1e4));
+    j.add("pressure_advance_source",
+          has_k ? text_or_null(o.pressure_advance_source) : nlohmann::json(nullptr));
+    j.add("pressure_advance_nozzle_mm",
+          has_k ? rounded_or_null(o.pressure_advance_nozzle_mm, 1e2) : nlohmann::json(nullptr));
     j.add("scan_time", nullptr);
     // HelixScreen's own keys. Omitted when empty, so a lane without them
     // squats no names in the shared namespace.
@@ -316,6 +333,16 @@ std::optional<std::pair<int, FilamentSlotOverride>> from_lane_data_record(const 
     }
     o.remaining_weight_g = helix::json_util::safe_float(j, "remaining_weight_g", -1.0f);
     o.total_weight_g = helix::json_util::safe_float(j, "total_weight_g", -1.0f);
+    // A K outside what a lane may hold is no K, and takes its nozzle and source with it.
+    if (const auto k = helix::json_util::read_field<double>(j, "pressure_advance");
+        k && helix::lane_pa::valid_k(static_cast<float>(*k))) {
+        o.pressure_advance = static_cast<float>(*k);
+        o.pressure_advance_source = helix::json_util::safe_string(j, "pressure_advance_source");
+        if (const auto nozzle =
+                helix::json_util::read_field<double>(j, "pressure_advance_nozzle_mm");
+            nozzle && *nozzle > 0.0)
+            o.pressure_advance_nozzle_mm = *nozzle;
+    }
     o.color_name = string_with_alias(j, "helix_color_name", "color_name");
     // A name describe_color() could give is a cache of the hex, possibly from
     // older naming: the display derives it afresh, and the next write omits it.
@@ -359,6 +386,10 @@ FilamentSlotOverride extras_only(const FilamentSlotOverride& o, ExtrasFields fie
     if (fields.total_weight) {
         kept.total_weight_g = o.total_weight_g;
     }
+    // No firmware holds a lane's K, so the extras namespace is its only home.
+    kept.pressure_advance = o.pressure_advance;
+    kept.pressure_advance_nozzle_mm = o.pressure_advance_nozzle_mm;
+    kept.pressure_advance_source = o.pressure_advance_source;
     kept.fingerprint = o.fingerprint;
     kept.local_spool_id = spool_link_of(o).local_spool_id;
     return kept;
@@ -437,6 +468,9 @@ FilamentSlotOverride user_override_from_slot_info(const SlotInfo& edited,
     ovr.spoolman_orca_filament_id = edited.spoolman_orca_filament_id;
     ovr.remaining_weight_g = edited.remaining_weight_g;
     ovr.total_weight_g = edited.total_weight_g;
+    ovr.pressure_advance = edited.pressure_advance;
+    ovr.pressure_advance_nozzle_mm = edited.pressure_advance_nozzle_mm;
+    ovr.pressure_advance_source = edited.pressure_advance_source;
     ovr.color_name = edited.color_name;
     // A linked spool owns its material, so a linked record keeps the spool's
     // spelling; a backend's normalized spelling is for firmware.
@@ -1089,6 +1123,9 @@ bool persist_override_external_identity(FilamentSlotOverrideStore* store,
         ovr.product_name.clear();
         ovr.remaining_weight_g = spoolman.remaining_weight_g.value_or(-1.0f);
         ovr.total_weight_g = spoolman.total_weight_g.value_or(-1.0f);
+        ovr.pressure_advance.reset();
+        ovr.pressure_advance_nozzle_mm.reset();
+        ovr.pressure_advance_source.clear();
         changed = true;
     }
     const auto take = [&changed](auto& field, const auto& state) {
@@ -1150,6 +1187,9 @@ FilamentSlotOverride external_lane_record(const SlotInfo& spool) {
     ovr.spoolman_orca_filament_id = spool.spoolman_orca_filament_id;
     ovr.remaining_weight_g = spool.remaining_weight_g;
     ovr.total_weight_g = spool.total_weight_g;
+    ovr.pressure_advance = spool.pressure_advance;
+    ovr.pressure_advance_nozzle_mm = spool.pressure_advance_nozzle_mm;
+    ovr.pressure_advance_source = spool.pressure_advance_source;
     ovr.catalog_id = spool.catalog_id;
     ovr.product_name = spool.product_name;
     // User-set data (settings store / Spoolman): default gray = never picked,
@@ -1181,6 +1221,9 @@ SlotInfo external_spool_from_record(const FilamentSlotOverride& record) {
     info.spoolman_orca_filament_id = record.spoolman_orca_filament_id;
     info.remaining_weight_g = record.remaining_weight_g;
     info.total_weight_g = record.total_weight_g;
+    info.pressure_advance = record.pressure_advance;
+    info.pressure_advance_nozzle_mm = record.pressure_advance_nozzle_mm;
+    info.pressure_advance_source = record.pressure_advance_source;
     info.color_name = record.color_name;
     info.catalog_id = record.catalog_id;
     info.product_name = record.product_name;

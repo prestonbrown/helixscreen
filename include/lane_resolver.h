@@ -50,6 +50,12 @@ struct ResolvedLane {
 
     std::optional<float> remaining_weight_g;
     std::optional<float> total_weight_g;
+
+    /// The lane's pressure advance: engaged when a source stated it, and an engaged
+    /// empty inner optional is a stated "none".
+    std::optional<std::optional<float>> pressure_advance;
+    std::optional<std::optional<double>> pressure_advance_nozzle_mm;
+    std::optional<std::string> pressure_advance_source;
 };
 
 /// The spool a lane is linked to: the one the strongest of Pending, Firmware

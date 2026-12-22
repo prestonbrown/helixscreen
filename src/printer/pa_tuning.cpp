@@ -341,9 +341,4 @@ std::string extruder_for_spool(int spool_id, const std::vector<SpoolOnExtruder>&
     return active_extruder;
 }
 
-bool should_auto_apply_on_activation(bool printing, bool nonlinear_model,
-                                     std::optional<float> saved_k, bool owned_elsewhere) {
-    return !printing && !nonlinear_model && !owned_elsewhere && saved_k.has_value();
-}
-
 } // namespace helix::pa

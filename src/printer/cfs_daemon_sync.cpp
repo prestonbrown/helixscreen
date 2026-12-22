@@ -9,6 +9,7 @@
 #include "external_spool_slot.h"
 #include "filament_catalog.h"
 #include "json_utils.h"
+#include "lane_pressure_advance.h"
 #include "random_bytes.h"
 
 #include <spdlog/spdlog.h>
@@ -342,6 +343,12 @@ std::string daemon_color(uint32_t color_rgb) {
 }
 
 std::string encode_modify_material(const DaemonMaterial& material) {
+    std::string pressure = kDaemonUnsetPressure;
+    if (material.pressure_advance && helix::lane_pa::valid_k(*material.pressure_advance)) {
+        char text[16];
+        std::snprintf(text, sizeof(text), "%.3f", static_cast<double>(*material.pressure_advance));
+        pressure = text;
+    }
     const nlohmann::json frame = {{"method", "set"},
                                   {"params",
                                    {{"modifyMaterial",
@@ -354,7 +361,7 @@ std::string encode_modify_material(const DaemonMaterial& material) {
                                       {"color", daemon_color(material.color_rgb)},
                                       {"minTemp", static_cast<double>(material.min_temp_c)},
                                       {"maxTemp", static_cast<double>(material.max_temp_c)},
-                                      {"pressure", kDaemonDefaultPressure}}}}}};
+                                      {"pressure", pressure}}}}}};
     return helix::json_util::safe_dump(frame);
 }
 
@@ -382,6 +389,7 @@ std::optional<DaemonMaterial> daemon_material_for(const SlotWrite& write) {
     out.box_id = address->box_id;
     out.slot_id = address->slot_id;
     out.color_rgb = write.color_rgb;
+    out.pressure_advance = write.pressure_advance;
     return out;
 }
 

@@ -1299,6 +1299,7 @@ translations:
   Computing calibration...: キャリブレーション計算中...
   Config Dir: 設定ディレクトリ
   Config Edit Failed: '設定の編集に失敗しました'
+  Config default applies: '設定の既定値が適用されます'
   Config editing: '設定の編集'
   Config-defined (read-only): 設定で定義済み（読み取り専用）
   Configuration added successfully.: 設定が正常に追加されました。
@@ -1451,6 +1452,7 @@ translations:
   'Klipper: {}': "Klipper: {}"
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "基本：セットアップウィザード、画面の移動、タッチ操作。"
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: '{} に新しいスプールを装填するか、一致するスプールで自動補充をオンにしてから、再開してください。'
+  Load a spool into the lane first: '先にレーンにスプールをセットしてください'
   Load all stopped: 'すべてのロードを停止しました'
   Load and Measure: '装填して測定'
   "Load and purge": "ロードとパージ"
@@ -1911,6 +1913,7 @@ translations:
   Enter a name for this profile: "このプロファイルの名前を入力"
   'Enter a name for your custom theme:': 'カスタムテーマの名前を入力してください:'
   Enter a subnet mask.: 'サブネットマスクを入力してください。'
+  Enter a value from 0 to {}: '0から{}までの値を入力してください'
   Enter an IP address.: 'IPアドレスを入力してください。'
   Enter network name: ネットワーク名を入力
   Enter password: パスワードを入力
@@ -2403,6 +2406,13 @@ translations:
   From Printer: 'プリンターから'
   From SpoolmanDB: 'SpoolmanDB から'
   From Version: 更新前バージョン
+  From calibration: 'キャリブレーションの結果'
+  From calibration, {} mm: 'キャリブレーションの結果、{} mm'
+  From the filament: 'フィラメントから'
+  From the lane: 'レーンから'
+  From the material: '材料から'
+  From the print file: '印刷ファイルから'
+  From {}: '{} から'
   Front: '手前'
   Front Left: '左手前'
   Front Right: '右手前'
@@ -2841,6 +2851,8 @@ translations:
   Installing the timelapse plugin...: 'タイムラプスプラグインをインストール中...'
   Installing {} firmware from this screen is not available yet.: 'この画面からの {} ファームウェアのインストールはまだ利用できません。'
   Installing...: インストール中...
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : '印刷がレーンを切り替えるときに、各レーンに保存された Pressure Advance を適用する Klipper モジュールをインストールします。次回の Klipper 再起動後に有効になります。'
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : 'ノズルの力センサーで Pressure Advance を測定する Klipper モジュールをインストールします。次回の Klipper 再起動後、キャリブレーションに表示されます。'
   Intensity: 強度
@@ -3646,6 +3658,7 @@ translations:
   No jobs in queue: キューにジョブがありません
   No lane holds filament: 'フィラメントのあるレーンがありません'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: 'フィラメントが入っているレーンがないため、引き戻せるレーンはありません。空にすると、エクストルーダー内のフィラメントを切断して引き抜きます。'
+  No lane to save to: '保存できるレーンがありません'
   No macro devices configured: マクロデバイスが設定されていません
   No macros available: 利用可能なマクロがありません
   No matches in SpoolmanDB: 'SpoolmanDB に一致なし'
@@ -4211,6 +4224,7 @@ translations:
   : 'タワーが高くなるにつれてPressure Advanceが上がります。角を見てください: いつでも-か+をタップするとランプが止まり、自分の値を判断できます。'
   Pressure advance from the nozzle sensor: 'ノズルセンサーによる Pressure Advance'
   Pressure advance keeps corners sharp and lines even.: Pressure Advance は角をシャープに、線を均一に保ちます。
+  Pressure advance per lane: 'レーンごとの Pressure Advance'
   Pressure advance tuning: 'Pressure Advance調整'
   Pressure advance {} is written to the {} section.: "Pressure advance {}を{}セクションに書き込みます。"
   Pressure on the bed: ベッドに圧力がかかっています
@@ -4930,6 +4944,8 @@ translations:
   Saved to crash_report.txt (QR not available): crash_report.txt に保存しました（QR 利用不可）
   Saved to printer configuration.: プリンター設定に保存しました。
   Saved to the printer config. It survives a restart.: "プリンターの設定に保存しました。再起動後も保持されます。"
+  Saved to {} and its Spoolman filament.: '{}とそのSpoolmanフィラメントに保存しました。'
+  Saved to {}.: '{}に保存しました。'
   Saved to {}. It applies whenever this filament becomes active.: '{}に保存しました。このフィラメントが使用中になるたびに適用されます。'
   Saved values, and whether to ask before running: '保存した値と、実行前に確認するかどうか'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: '保存しましたが、Spoolmanがオフラインのため、価格、場所、ロット、メモは保存されていません。'
@@ -4941,6 +4957,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Klipper の設定に保存し、Klipper を再起動します。"
   Saves to Klipper config and restarts firmware.: Klipper 設定に保存してファームウェアを再起動します。
   'Saves to Spoolman spool #{}': 'Spoolman スプール #{} に保存'
+  Saves to {}.: '{}に保存されます。'
   Saves when the filament operation finishes.: 'フィラメント操作の完了時に保存します。'
   Saves when the filament operation on {} finishes.: '{} のフィラメント操作の完了時に保存します。'
   Saves when the load finishes.: '装填の完了時に保存します。'
@@ -5118,6 +5135,7 @@ translations:
   Set and watch the chamber temperature: チャンバー温度の設定と監視
   Set and watch the nozzle temperature: ノズル温度の設定と監視
   Set both heights: "両方の高さを設定"
+  Set by hand: '手動で設定'
   Set by tag reader: 'タグリーダーが設定'
   Set duration between 1 and {} minutes: '時間は 1〜{} 分にしてください'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: '画面の明るさと休止するタイミングを設定します。すべて後で「設定」から変更できます。'
@@ -5138,6 +5156,9 @@ translations:
   Set up: セットアップ
   Set up your label printer in Settings: 設定でラベルプリンターをセットアップしてください
   Set what is really selected and loaded. Nothing moves.: '実際に選択・装填されている状態を設定します。何も動きません。'
+  Sets the default for every filament on this extruder, and restarts Klipper.: 'このエクストルーダーのすべてのフィラメントの既定値を設定し、Klipperを再起動します。'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : 'このエクストルーダーのすべてのフィラメントの既定値を設定します。スプールまたはレーンに保存された値は、そのスプールが装填されている間、この値より優先されます。'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "手作業で整備できるようプリンターを準備します。\n\n- チャンバーライトが点灯し、点灯したままになります。\n- ヒーターがオフになり、モーターが解放されます。\n- ツールヘッドには電源が入ったままです。何かを抜く前にプリンターの電源を切ってください。\n- もう一度サービスモードをタップすると終了します。"
   Setting the nozzle height: ノズルの高さを設定中
@@ -5321,6 +5342,7 @@ translations:
   Spoolman Server: Spoolman サーバー
   Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "Spoolman には、このブランドの近い色の「{}」がすでにあります。レーン {} に使用しますか、それとも新しいフィラメントを追加しますか？"
   Spoolman connected!: Spoolman に接続しました！
+  'Spoolman filament: {} applies': 'Spoolmanフィラメント: {}が適用されます'
   Spoolman found! Configuring...: Spoolman を検出しました！設定中...
   Spoolman has no spools configured: Spoolman にスプールが設定されていません
   Spoolman is not available.: Spoolmanを利用できません。
@@ -5942,6 +5964,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: レイヤーが印刷される前に印刷が終了しました。何も変更されていません。
   The print ended before the first strip. Nothing was changed.: 最初のストリップの前に印刷が終了しました。何も変更していません。
   The print file is damaged: 印刷ファイルが破損しています
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : '印刷ファイルが印刷全体で優先されます。
+
+    次にレーン、Spoolman、材料、プリンター設定の順です。
+
+    「手動で設定」: ここまたは別の画面で変更されました。'
   The print is canceled and you judge the strips printed so far.: 印刷をキャンセルし、ここまで印刷されたストリップを判定します。
   The print is canceled and you judge what has printed so far.: "印刷はキャンセルされ、ここまでに印刷された部分で判断します。"
   The print is canceled and you pick the best band from what has printed so far.: 印刷をキャンセルし、ここまで印刷された中から最適な区間を選びます。
@@ -6746,6 +6774,7 @@ translations:
   Use for Next Load: '次の装填に使用'
   Use printer type to select image: プリンタータイプで画像を選択
   Use Scan: スキャンを使用
+  Use the default: '既定値を使う'
   Use the home layout set on the printer's own screen: "プリンター本体の画面で設定したホームレイアウトを使用"
   User intervention required: '手動での対応が必要です'
   Uses tool T{}, and this printer's last tool is T{}.: 'ツールT{}を使用しますが、このプリンターの最後のツールはT{}です。'
@@ -6869,6 +6898,7 @@ translations:
   When this spool runs out, the print pauses.: 'このスプールが切れると、印刷を一時停止します。'
   Where UI sounds play: UIサウンドの再生先
   Where sides converge: 両側が収束する位置
+  Where this pressure advance came from: 'このプレッシャーアドバンスの出どころ'
   Where to look: "見る場所"
   Whether filament is loaded: フィラメントの装填状態
   Which macro switches the ACE path back on: 'ACE経路を再びオンにするマクロ'

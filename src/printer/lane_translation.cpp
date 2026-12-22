@@ -49,6 +49,7 @@ enum class FieldKind {
     PositiveId, ///< Zero is "unset", so a stored zero declares nothing.
     Weight,     ///< Negative is the "unknown" sentinel.
     Flag,       ///< A bool; a record states it only when it holds one.
+    Optional,   ///< A std::optional value; unset is "none", and an edit states a move to it.
 };
 
 /// Who owns a field's value on a lane bound to a spool.
@@ -149,7 +150,18 @@ constexpr auto kFieldRoster = std::make_tuple(
                              &FilamentSlotOverride::remaining_weight_g,
                              &Observation::remaining_weight_g),
     field<FieldKind::Weight>("total_weight_g", &SlotInfo::total_weight_g,
-                             &FilamentSlotOverride::total_weight_g, &Observation::total_weight_g));
+                             &FilamentSlotOverride::total_weight_g, &Observation::total_weight_g),
+    // The lane's pressure advance belongs to the spool in the lane: whichever source the lane
+    // ranks highest states it, and an edit may state a move to "none".
+    field<FieldKind::Optional>("pressure_advance", &SlotInfo::pressure_advance,
+                               &FilamentSlotOverride::pressure_advance,
+                               &Observation::pressure_advance),
+    field<FieldKind::Optional>("pressure_advance_nozzle_mm", &SlotInfo::pressure_advance_nozzle_mm,
+                               &FilamentSlotOverride::pressure_advance_nozzle_mm,
+                               &Observation::pressure_advance_nozzle_mm),
+    field<FieldKind::Text>("pressure_advance_source", &SlotInfo::pressure_advance_source,
+                           &FilamentSlotOverride::pressure_advance_source,
+                           &Observation::pressure_advance_source));
 
 static_assert(std::tuple_size_v<decltype(kFieldRoster)> ==
                   std::tuple_size_v<decltype(std::declval<Observation&>().fields())>,
@@ -221,6 +233,15 @@ Observation user_edit_observation(const SlotInfo& opened, const SlotInfo& commit
         (obs.brand.has_value() && moved(original.brand, edited.brand))) {
         obs.product_name = edited.product_name;
         obs.catalog_id = edited.catalog_id;
+    }
+    // A K belongs to the spool it was found on: moving to another spool or another material
+    // drops it, unless the same edit sets one.
+    const bool spool_moved =
+        binding_changed || (obs.material.has_value() && moved(original.material, edited.material));
+    if (spool_moved && !obs.pressure_advance.has_value()) {
+        obs.pressure_advance = std::optional<float>();
+        obs.pressure_advance_nozzle_mm = std::optional<double>();
+        obs.pressure_advance_source = std::string();
     }
     return obs;
 }
@@ -305,12 +326,22 @@ Observation record_observation(const FilamentSlotOverride& record) {
             } else if constexpr (Row::kind == FieldKind::Flag) {
                 if (value.has_value())
                     obs.*(f.obs) = *value;
+            } else if constexpr (Row::kind == FieldKind::Optional) {
+                if (value.has_value())
+                    obs.*(f.obs) = value;
             } else {
                 if (is_declarable_weight(value))
                     obs.*(f.obs) = value;
             }
         }
     });
+    // The record is the only home of a lane's K, so one without it states "none": that is
+    // what retires a cleared K's pending edit and clears a K the slot still holds.
+    if (!record.pressure_advance.has_value()) {
+        obs.pressure_advance = std::optional<float>();
+        obs.pressure_advance_nozzle_mm = std::optional<double>();
+        obs.pressure_advance_source = std::string();
+    }
     // A record that states one color clears a list another source holds.
     if (record.colors_stated && record.multi_color_hexes.empty()) {
         obs.multi_color_hexes = std::string();

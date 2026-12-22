@@ -192,11 +192,32 @@ Pairings need Spoolman. With Spoolman 0.27.0 or newer they live in Spoolman's ow
 
 ### Pressure advance per filament
 
-> Added in 1.1.
+A printer can get its pressure advance from five places. When more than one has a value, the first one in this list wins:
 
-When you finish a [pressure advance test tower](calibration.md#pressure-advance-tuning-test-tower), **Save to Spool** stores the value on that spool's **filament** in Spoolman, in an extra field named `pressure_advance` (HelixScreen creates the field the first time). Every spool of that filament shares it.
+1. **Your print file.** If your slicer's filament profile has pressure advance turned on (OrcaSlicer: **Enable pressure advance**), the file sets it, and that value is used for the whole print.
+2. **The lane.** The value saved on the lane the spool is in: **Save to Spool** after a calibration, or **Edit Spool > Lane Settings > Pressure advance**.
+3. **The spool's filament in Spoolman.** Saved by **Save to Spool** when you use Spoolman. Every spool of that filament shares it.
+4. **The material.** Saved with **Save for PLA** (or your material) after a calibration.
+5. **The printer's config.** Saved with **Save to Config**. This is the default for every filament.
 
-Afterwards, when a spool of that filament becomes active, HelixScreen sets that pressure advance on the extruder the spool feeds (on a tool changer, the tool the spool is assigned to). It does this only when nothing is printing, so a pressure advance your slicer sets at the start of a print wins for that print.
+HelixScreen sets the lane or Spoolman value when a spool starts feeding. With a print file that leaves pressure advance alone, it also sets it during a print:
+
+- At the start, for the loaded lane. **Pressure advance by material** decides only whether the material's value is used when the lane has none.
+- At each filament change, including a runout or endless-spool swap to a backup lane, within about 2 seconds.
+- Only with the HelixPrint plugin and its pressure advance helper installed.
+- Only on AFC, Happy Hare, klipper-toolchanger, Anycubic ACE, and a Creality CFS running the community box firmware. Stock CFS, IFS and ZMOD keep the start's value for the whole print.
+
+**Why didn't my saved value apply?**
+
+- Your print file sets pressure advance. Turn it off in the slicer's filament profile to use saved values.
+- The value was saved for a different nozzle size. Calibrate again on this nozzle.
+- A spool tag reader is set to control pressure advance.
+- Your printer uses a nonlinear pressure advance model (Kalico). Saved values are single numbers and are not used there.
+- The pressure advance helper is not installed. Then a lane value is not used during a print.
+- Your filament system has no change during a print (stock CFS, IFS, ZMOD). Then each lane prints with the start's value.
+- A higher entry in the list has a value. A lane value hides the Spoolman one.
+
+**Which one is in use?** Open **Tune** while printing. The **PA** row says where the current value came from, for example "From Lane 2" or "From the print file". **Edit Spool > Lane Settings** shows what applies while a lane has no value of its own.
 
 **Getting it into OrcaSlicer.** OrcaSlicer does not read Spoolman directly. [spoolman2slicer](https://github.com/bofh69/spoolman2slicer) turns your Spoolman filaments into OrcaSlicer profiles, and its templates already read the `pressure_advance` field. HelixScreen also keeps the latest results in Moonraker's database for slicer plugins to read.
 

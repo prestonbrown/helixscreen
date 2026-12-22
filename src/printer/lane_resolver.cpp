@@ -46,6 +46,12 @@ void lay_identity(const Observation& obs, ResolvedLane& out) {
         out.spoolman_vendor_id = *obs.spoolman_vendor_id;
     if (obs.spoolman_orca_filament_id.has_value())
         out.spoolman_orca_filament_id = *obs.spoolman_orca_filament_id;
+    if (obs.pressure_advance.has_value())
+        out.pressure_advance = *obs.pressure_advance;
+    if (obs.pressure_advance_nozzle_mm.has_value())
+        out.pressure_advance_nozzle_mm = *obs.pressure_advance_nozzle_mm;
+    if (obs.pressure_advance_source.has_value())
+        out.pressure_advance_source = *obs.pressure_advance_source;
 }
 
 /// Whether a source stronger than the strongest one stating @p field names a

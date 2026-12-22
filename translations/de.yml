@@ -1299,6 +1299,7 @@ translations:
   Computing calibration...: Kalibrierung wird berechnet...
   Config Dir: Konfig-Verzeichnis
   Config Edit Failed: 'Konfigurationsänderung fehlgeschlagen'
+  Config default applies: 'Der Konfigurationsstandard gilt'
   Config editing: 'Konfiguration bearbeiten'
   Config-defined (read-only): Konfigurationsdefiniert (schreibgeschützt)
   Configuration added successfully.: Konfiguration erfolgreich hinzugefügt.
@@ -1451,6 +1452,7 @@ translations:
   'Klipper: {}': "Klipper: {}"
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "Die Grundlagen: der Einrichtungsassistent, die Navigation zwischen den Bildschirmen und Touch-Gesten."
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: Eine neue Spule in {} laden oder das automatische Nachfüllen mit einer passenden Spule aktivieren, dann fortsetzen.
+  Load a spool into the lane first: 'Zuerst eine Spule in die Spur legen'
   Load all stopped: Laden gestoppt
   Load and Measure: 'Laden und messen'
   "Load and purge": "Laden und Spülen"
@@ -1911,6 +1913,7 @@ translations:
   Enter a name for this profile: "Geben Sie einen Namen für dieses Profil ein"
   'Enter a name for your custom theme:': 'Geben Sie einen Namen für Ihr benutzerdefiniertes Thema ein:'
   Enter a subnet mask.: 'Gib eine Subnetzmaske ein.'
+  Enter a value from 0 to {}: 'Wert von 0 bis {} eingeben'
   Enter an IP address.: 'Gib eine IP-Adresse ein.'
   Enter network name: Netzwerknamen eingeben
   Enter password: Passwort eingeben
@@ -2403,6 +2406,13 @@ translations:
   From Printer: 'Vom Drucker'
   From SpoolmanDB: 'Aus SpoolmanDB'
   From Version: Von Version
+  From calibration: 'Aus der Kalibrierung'
+  From calibration, {} mm: 'Aus der Kalibrierung, {} mm'
+  From the filament: 'Vom Filament'
+  From the lane: 'Von der Spur'
+  From the material: 'Vom Material'
+  From the print file: 'Aus der Druckdatei'
+  From {}: 'Von {}'
   Front: 'Vorne'
   Front Left: 'Vorne links'
   Front Right: 'Vorne rechts'
@@ -2841,6 +2851,8 @@ translations:
   Installing the timelapse plugin...: 'Zeitraffer-Plugin wird installiert...'
   Installing {} firmware from this screen is not available yet.: 'Die Installation der {}-Firmware über diesen Bildschirm ist noch nicht verfügbar.'
   Installing...: Installiere...
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : 'Installiert ein Klipper-Modul, das den gespeicherten Pressure Advance jeder Spur anwendet, wenn ein Druck die Spur wechselt. Es wirkt nach dem nächsten Klipper-Neustart.'
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : 'Installiert ein Klipper-Modul, das Pressure Advance mit dem Kraftsensor der Düse misst. Es erscheint nach dem nächsten Klipper-Neustart unter Kalibrierung.'
   Intensity: Intensität
@@ -3646,6 +3658,7 @@ translations:
   No jobs in queue: Keine Aufträge in der Warteschlange
   No lane holds filament: 'Keine Spur enthält Filament'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: 'Keine Spur enthält Filament, also kann keine zurückgezogen werden. Beim Leeren wird das Filament im Extruder abgeschnitten und herausgezogen.'
+  No lane to save to: 'Keine Spur zum Speichern'
   No macro devices configured: Keine Makro-Geräte konfiguriert
   No macros available: Keine Makros verfügbar
   No matches in SpoolmanDB: 'Keine Treffer in SpoolmanDB'
@@ -4211,6 +4224,7 @@ translations:
   : 'Pressure Advance steigt mit der Turmhöhe. Beobachte die Ecken: Tippe jederzeit - oder +, dann stoppt die Rampe und du kannst deinen eigenen Wert beurteilen.'
   Pressure advance from the nozzle sensor: 'Pressure Advance über den Düsensensor'
   Pressure advance keeps corners sharp and lines even.: Pressure Advance hält Ecken scharf und Linien gleichmäßig.
+  Pressure advance per lane: 'Pressure Advance pro Spur'
   Pressure advance tuning: 'Pressure-Advance-Tuning'
   Pressure advance {} is written to the {} section.: "Pressure Advance {} wird in den Abschnitt {} geschrieben."
   Pressure on the bed: Druck auf dem Bett
@@ -4930,6 +4944,8 @@ translations:
   Saved to crash_report.txt (QR not available): In crash_report.txt gespeichert (QR nicht verfügbar)
   Saved to printer configuration.: In Druckerkonfiguration gespeichert.
   Saved to the printer config. It survives a restart.: "In der Druckerkonfiguration gespeichert. Der Wert bleibt nach einem Neustart erhalten."
+  Saved to {} and its Spoolman filament.: 'Auf {} und im zugehörigen Spoolman-Filament gespeichert.'
+  Saved to {}.: 'Auf {} gespeichert.'
   Saved to {}. It applies whenever this filament becomes active.: Auf {} gespeichert. Der Wert wird angewendet, sobald dieses Filament aktiv wird.
   Saved values, and whether to ask before running: 'Gespeicherte Werte und ob vor dem Ausführen gefragt wird'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Gespeichert, aber Spoolman ist offline, daher Preis, Standort, Los und Notizen nicht.'
@@ -4941,6 +4957,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Speichert in der Klipper-Konfiguration und startet Klipper neu."
   Saves to Klipper config and restarts firmware.: Speichert in Klipper-Konfiguration und startet Firmware neu.
   'Saves to Spoolman spool #{}': 'Speichert in Spoolman-Spule #{}'
+  Saves to {}.: 'Speichert auf {}.'
   Saves when the filament operation finishes.: 'Wird gespeichert, wenn der Filamentvorgang abgeschlossen ist.'
   Saves when the filament operation on {} finishes.: 'Wird gespeichert, wenn der Filamentvorgang an {} abgeschlossen ist.'
   Saves when the load finishes.: 'Wird gespeichert, wenn das Laden abgeschlossen ist.'
@@ -5118,6 +5135,7 @@ translations:
   Set and watch the chamber temperature: Kammertemperatur setzen und verfolgen
   Set and watch the nozzle temperature: Düsentemperatur setzen und verfolgen
   Set both heights: "Beide Höhen festlegen"
+  Set by hand: 'Von Hand eingestellt'
   Set by tag reader: 'Vom Tag-Leser gesetzt'
   Set duration between 1 and {} minutes: 'Stellen Sie eine Dauer zwischen 1 und {} Minuten ein'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Lege fest, wie hell der Bildschirm ist und wann er ruht. Du kannst alles später in den Einstellungen ändern.'
@@ -5138,6 +5156,9 @@ translations:
   Set up: Einrichten
   Set up your label printer in Settings: Etikettendrucker in Einstellungen einrichten
   Set what is really selected and loaded. Nothing moves.: 'Festlegen, was wirklich ausgewählt und geladen ist. Nichts bewegt sich.'
+  Sets the default for every filament on this extruder, and restarts Klipper.: 'Legt den Standard für jedes Filament dieses Extruders fest und startet Klipper neu.'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : 'Legt den Standard für jedes Filament dieses Extruders fest. Der gespeicherte Wert einer Spule oder Spur ersetzt ihn, solange diese Spule geladen ist.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "Bereitet den Drucker für Arbeiten von Hand vor.\n\n- Das Kammerlicht geht an und bleibt an.\n- Die Heizungen gehen aus und die Motoren werden freigegeben.\n- Der Werkzeugkopf bleibt mit Strom versorgt: Schalte den Drucker aus, bevor du etwas absteckst.\n- Zum Beenden erneut auf Servicemodus tippen."
   Setting the nozzle height: Düsenhöhe wird festgelegt
@@ -5321,6 +5342,7 @@ translations:
   Spoolman Server: Spoolman-Server
   Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "Spoolman hat bereits „{}“ von dieser Marke in einer ähnlichen Farbe. Dieses für Spur {} verwenden oder ein neues Filament hinzufügen?"
   Spoolman connected!: Spoolman verbunden!
+  'Spoolman filament: {} applies': 'Spoolman-Filament: {} gilt'
   Spoolman found! Configuring...: Spoolman gefunden! Wird konfiguriert...
   Spoolman has no spools configured: Spoolman hat keine Spulen konfiguriert
   Spoolman is not available.: Spoolman ist nicht verfügbar.
@@ -5942,6 +5964,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: Der Druck endete, bevor eine Schicht gedruckt wurde. Nichts wurde geändert.
   The print ended before the first strip. Nothing was changed.: Der Druck endete vor dem ersten Streifen. Nichts wurde geändert.
   The print file is damaged: Die Druckdatei ist beschädigt
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : 'Die Druckdatei gilt für den ganzen Druck.
+
+    Danach die Spur, dann Spoolman, dann das Material, dann die Druckerkonfiguration.
+
+    "Von Hand eingestellt": hier oder auf einem anderen Bildschirm geändert.'
   The print is canceled and you judge the strips printed so far.: Der Druck wird abgebrochen, und du beurteilst die bisher gedruckten Streifen.
   The print is canceled and you judge what has printed so far.: "Der Druck wird abgebrochen und du beurteilst, was bisher gedruckt wurde."
   The print is canceled and you pick the best band from what has printed so far.: Der Druck wird abgebrochen und du wählst den besten Bereich aus dem bisher Gedruckten.
@@ -6746,6 +6774,7 @@ translations:
   Use for Next Load: 'Für nächste Ladung'
   Use printer type to select image: Druckertyp zur Bildauswahl verwenden
   Use Scan: Scan verwenden
+  Use the default: 'Standard verwenden'
   Use the home layout set on the printer's own screen: "Das Startbildschirm-Layout vom Bildschirm des Druckers verwenden"
   User intervention required: 'Manueller Eingriff erforderlich'
   Uses tool T{}, and this printer's last tool is T{}.: 'Verwendet Werkzeug T{}, das letzte Werkzeug dieses Druckers ist T{}.'
@@ -6869,6 +6898,7 @@ translations:
   When this spool runs out, the print pauses.: 'Wenn diese Spule ausläuft, pausiert der Druck.'
   Where UI sounds play: Wo UI-Töne abgespielt werden
   Where sides converge: Wo die Seiten zusammenlaufen
+  Where this pressure advance came from: 'Woher dieser Pressure Advance kommt'
   Where to look: "Worauf du achten musst"
   Whether filament is loaded: Ob Filament geladen ist
   Which macro switches the ACE path back on: 'Welches Makro den ACE-Pfad wieder einschaltet'

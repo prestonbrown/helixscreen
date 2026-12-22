@@ -4,8 +4,9 @@
 The C++ side (include/material_pa.h, tests/unit/test_material_pa.cpp) writes
 helix_pa_<key>_* into [save_variables]; this renders the shipped macro against
 those names with Klipper's template delimiters and checks the command it sends
-at print start: the material's entry, else the extruder's config values, every
-parameter named, nothing at all while the switch is off.
+at print start: the loaded lane's row, else the material's entry, else the
+extruder's config values, every parameter named; with the switch off, only a
+lane row.
 """
 
 import textwrap
@@ -187,6 +188,79 @@ def test_the_offset_macro_hands_over_its_key(material, key):
     assert f'_HELIX_MATERIAL_PA KEY="{key}"' in lines
 
 
-def test_the_offset_macro_leaves_pa_alone_while_it_is_off():
+def test_the_offset_macro_hands_over_its_key_with_the_switch_off():
+    # The lane's own K does not wait for the material switch, so the PA macro
+    # always runs and decides.
     lines = offset_macro_lines("PLA", {})
-    assert not any(line.startswith("_HELIX_MATERIAL_PA") for line in lines)
+    assert '_HELIX_MATERIAL_PA KEY="pla"' in lines
+
+
+# --- the lane table of the helix_lane_pa companion ---------------------------
+
+LANE_ROWS = {"lane1": {"extruder": "extruder", "k": 0.03}}
+SET_LANE = "SET_GCODE_VARIABLE MACRO=_HELIX_MATERIAL_PA VARIABLE=applied VALUE='\"LANE\"'"
+
+
+def with_lane_table(job_rows, loaded="lane1", **kw):
+    """The companion holding @job_rows while lane @loaded is in."""
+    p = printer(dict(PLA_TANH, helix_material_pa_enabled=1), KALICO_TANH_CFG, KALICO_TANH_LIVE)
+    row = dict(job_rows[loaded], lane=loaded) if loaded in job_rows else {}
+    p["helix_lane_pa"] = {"available": True, "job_rows": job_rows, "loaded_row": row}
+    p.update(kw)
+    return p
+
+
+def test_a_job_with_lane_rows_applies_the_loaded_lane_and_not_the_material():
+    lines = render("_HELIX_MATERIAL_PA", with_lane_table(LANE_ROWS), {"KEY": "pla"})
+    assert lines == ["_HELIX_MATERIAL_PA_LANE"]
+    lane = render("_HELIX_MATERIAL_PA_LANE", with_lane_table(LANE_ROWS), {})
+    assert lane[0] == "HELIX_LANE_PA_APPLY"
+    assert SET_LANE in lane
+    assert pa_lines(lines + lane) == []
+
+
+def test_a_job_with_no_rows_keeps_the_material_entry():
+    lines = render("_HELIX_MATERIAL_PA", with_lane_table({}), {"KEY": "pla"})
+    assert "_HELIX_MATERIAL_PA_LANE" not in lines
+    assert len(pa_lines(lines)) == 1
+    assert "SET_GCODE_VARIABLE MACRO=_HELIX_MATERIAL_PA VARIABLE=applied VALUE='\"PLA\"'" in lines
+
+
+def test_a_loaded_lane_with_no_row_keeps_the_material_entry():
+    # A table whose rows the loaded lane is not among, as on a backend whose
+    # status names no loaded lane: the material entry still applies.
+    lines = render("_HELIX_MATERIAL_PA", with_lane_table(LANE_ROWS, loaded="lane2"),
+                   {"KEY": "pla"})
+    assert "_HELIX_MATERIAL_PA_LANE" not in lines
+    assert len(pa_lines(lines)) == 1
+    assert "SET_GCODE_VARIABLE MACRO=_HELIX_MATERIAL_PA VARIABLE=applied VALUE='\"PLA\"'" in lines
+
+
+def test_without_the_companion_the_material_entry_applies():
+    p = with_lane_table(LANE_ROWS)
+    del p["helix_lane_pa"]
+    lines = render("_HELIX_MATERIAL_PA", p, {"KEY": "pla"})
+    assert "_HELIX_MATERIAL_PA_LANE" not in lines
+    assert len(pa_lines(lines)) == 1
+
+
+def test_the_lane_row_applies_with_the_material_switch_off():
+    p = with_lane_table(LANE_ROWS)
+    p["save_variables"]["variables"]["helix_material_pa_enabled"] = 0
+    assert render("_HELIX_MATERIAL_PA", p, {"KEY": "pla"}) == ["_HELIX_MATERIAL_PA_LANE"]
+
+
+def test_the_material_switch_off_and_no_lane_row_sends_nothing():
+    p = with_lane_table(LANE_ROWS, loaded="lane2")
+    p["save_variables"]["variables"]["helix_material_pa_enabled"] = 0
+    assert render("_HELIX_MATERIAL_PA", p, {"KEY": "pla"}) == []
+
+
+def test_several_extruders_still_apply_the_lane_table():
+    p = with_lane_table(LANE_ROWS)
+    p["configfile"]["settings"]["extruder1"] = KLIPPER_CFG
+    lines = render("_HELIX_MATERIAL_PA", p, {"KEY": "pla"})
+    assert "_HELIX_MATERIAL_PA_LANE" in lines
+    # Several extruders without a lane row stay silent about the material.
+    p["helix_lane_pa"]["loaded_row"] = {}
+    assert pa_lines(render("_HELIX_MATERIAL_PA", p, {"KEY": "pla"})) == []

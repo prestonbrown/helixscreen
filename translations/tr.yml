@@ -1293,6 +1293,7 @@ translations:
   "Computing calibration...": "Kalibrasyon hesaplanıyor..."
   "Config Dir": "Yapılandırma Dizini"
   "Config Edit Failed": "Yapılandırma Düzenleme Başarısız"
+  Config default applies: 'Yapılandırma varsayılanı geçerli'
   "Config editing": "Yapılandırma düzenleme"
   "Config-defined (read-only)": "Yapılandırmada tanımlı (salt okunur)"
   "Configuration added successfully.": "Yapılandırma başarıyla eklendi."
@@ -1444,6 +1445,7 @@ translations:
   "Klipper: {}": "Klipper: {}"
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": "Kurulum sihirbazı, ekranlar arasında gezinme ve dokunma hareketleri gibi temel özellikleri öğrenin."
   "Load a new spool into {}, or turn on auto refill with a matching spool, then resume.": "{} bölümüne yeni bir makara takın veya uyumlu makaradan otomatik takviyeyi açıp baskıyı sürdürün."
+  Load a spool into the lane first: 'Önce kanala bir makara yerleştirin'
   "Load all stopped": "Tüm yükleme işlemleri durdu"
   Load and Measure: 'Yükle ve Ölç'
   "Load and purge": "Yükle ve Nozul Temizle"
@@ -1891,6 +1893,7 @@ translations:
   "Enter a name for this profile": "Bu profil için ad girin"
   "Enter a name for your custom theme:": "Özel temanıza bir ad verin:"
   "Enter a subnet mask.": "Alt ağ maskesini girin."
+  Enter a value from 0 to {}: '0 ile {} arasında bir değer girin'
   "Enter an IP address.": "IP adresini girin."
   "Enter network name": "Ağ adını girin"
   "Enter password": "Parolayı girin"
@@ -2374,6 +2377,13 @@ translations:
   "From Printer": "Yazıcıdan"
   "From SpoolmanDB": "SpoolmanDB'den"
   "From Version": "Önceki Sürüm"
+  From calibration: 'Kalibrasyondan'
+  From calibration, {} mm: 'Kalibrasyondan, {} mm'
+  From the filament: 'Filamentten'
+  From the lane: 'Kanaldan'
+  From the material: 'Malzemeden'
+  From the print file: 'Baskı dosyasından'
+  From {}: '{} kaynağından'
   "Front": "Ön"
   "Front Left": "Ön Sol"
   "Front Right": "Ön Sağ"
@@ -2808,6 +2818,8 @@ translations:
   "Installing the timelapse plugin...": "Timelapse eklentisi kuruluyor..."
   "Installing {} firmware from this screen is not available yet.": "{} firmware'inin bu ekrandan kurulması henüz desteklenmiyor."
   "Installing...": "Yükleniyor..."
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : 'Baskı kanal değiştirdiğinde her kanalın kayıtlı pressure advance değerini uygulayan bir Klipper modülü kurar. Bir sonraki Klipper yeniden başlatmasından sonra çalışır.'
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : Nozulun kuvvet sensörüyle basınç ilerlemesini ölçen bir Klipper modülü kurar. Bir sonraki Klipper yeniden başlatmasından sonra Kalibrasyon altında görünür.
   "Intensity": "Yoğunluk"
@@ -3593,6 +3605,7 @@ translations:
   "No jobs in queue": "Kuyrukta iş yok"
   "No lane holds filament": "Hiçbir kanalda filament yok"
   "No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.": "Hiçbir kanalda filament yok; bu nedenle geri çekilecek filament bulunmuyor. Temizleme işlemi, ekstrüderdeki filamenti kesip geri çeker."
+  No lane to save to: 'Kaydedilecek kanal yok'
   "No macro devices configured": "Yapılandırılmış makro cihazı yok"
   "No macros available": "Kullanılabilir makro yok"
   "No matches in SpoolmanDB": "SpoolmanDB'de eşleşme bulunamadı"
@@ -4151,6 +4164,7 @@ translations:
   : "Kule yükseldikçe Pressure Advance artar. Köşeleri inceleyin: istediğiniz an - veya + tuşuna dokunarak artışı durdurabilir ve değeri değerlendirebilirsiniz."
   Pressure advance from the nozzle sensor: Nozul sensöründen basınç ilerlemesi
   "Pressure advance keeps corners sharp and lines even.": "Pressure Advance köşeleri keskin, çizgileri dengeli tutar."
+  Pressure advance per lane: 'Kanal başına pressure advance'
   "Pressure advance tuning": "Basınç ilerlemesi ayarı"
   "Pressure advance {} is written to the {} section.": "Pressure Advance {} değeri {} bölümüne yazıldı."
   "Pressure on the bed": "Tabla üzerindeki basınç"
@@ -4866,6 +4880,8 @@ translations:
   "Saved to crash_report.txt (QR not available)": "crash_report.txt dosyasına kaydedildi (QR kullanılamıyor)"
   "Saved to printer configuration.": "Yazıcı yapılandırmasına kaydedildi."
   "Saved to the printer config. It survives a restart.": "Yazıcı yapılandırmasına kaydedildi. Yeniden başlatmadan sonra da korunur."
+  Saved to {} and its Spoolman filament.: '{} konumuna ve Spoolman filamentine kaydedildi.'
+  Saved to {}.: '{} konumuna kaydedildi.'
   "Saved to {}. It applies whenever this filament becomes active.": "{} konumuna kaydedildi. Bu filament etkin olduğunda uygulanır."
   "Saved values, and whether to ask before running": "Kaydedilen değerler ve çalıştırmadan önce onay istenip istenmeyeceği"
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Kaydedildi, ancak Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar kaydedilmedi.'
@@ -4877,6 +4893,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Klipper yapılandırmasına kaydeder ve Klipper'ı yeniden başlatır."
   "Saves to Klipper config and restarts firmware.": "Klipper yapılandırmasına kaydeder ve firmware’i yeniden başlatır."
   "Saves to Spoolman spool #{}": "Spoolman makarası #{} için kaydeder"
+  Saves to {}.: '{} konumuna kaydedilecek.'
   "Saves when the filament operation finishes.": "Filament işlemi tamamlandığında kaydeder."
   "Saves when the filament operation on {} finishes.": "{} üzerindeki filament işlemi tamamlandığında kaydeder."
   "Saves when the load finishes.": "Yükleme tamamlandığında kaydeder."
@@ -5050,6 +5067,7 @@ translations:
   "Set and watch the chamber temperature": "Hazne sıcaklığını ayarla ve izle"
   "Set and watch the nozzle temperature": "Nozul sıcaklığını ayarla ve izle"
   "Set both heights": "Her iki yüksekliği de ayarla"
+  Set by hand: 'Elle ayarlandı'
   Set by tag reader: "Etiket okuyucu tarafından ayarlandı"
   "Set duration between 1 and {} minutes": "Süreyi 1 ile {} dakika arasında ayarlayın"
   "Set how bright the screen is and when it rests. You can change any of these later in Settings.": "Ekran parlaklığını ve ne zaman uykuya geçeceğini ayarlayın. Bunları daha sonra Ayarlar'dan değiştirebilirsiniz."
@@ -5070,6 +5088,9 @@ translations:
   "Set up": "Kur"
   "Set up your label printer in Settings": "Etiket yazıcınızı Ayarlar'dan kurun"
   "Set what is really selected and loaded. Nothing moves.": "Gerçekte seçili ve yüklü olanı belirtin. Herhangi bir hareket gerçekleşmez."
+  Sets the default for every filament on this extruder, and restarts Klipper.: 'Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar ve Klipper''ı yeniden başlatır.'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : 'Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar. Bir makara veya kanal için kaydedilen değer, o makara yüklü olduğu sürece bunun yerine geçer.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "Yazıcıyı elle çalışmaya hazırlar.\n\n- Kabin ışığı yanar ve açık kalır.\n- Isıtıcılar kapanır ve motorlar serbest bırakılır.\n- Baskı kafası enerjili kalır: herhangi bir şeyi çıkarmadan önce yazıcıyı kapatın.\n- Çıkmak için Servis Modu'na tekrar dokunun."
   "Setting the nozzle height": "Nozul yüksekliği ayarlanıyor"
@@ -5253,6 +5274,7 @@ translations:
   "Spoolman Server": "Spoolman sunucusu"
   "Spoolman already has \"{}\" from this brand in a close color. Use it for lane {}, or add a new filament?": "Spoolman'da bu markanın benzer renkte \"{}\" filamenti zaten var. {} kanalı için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"
   "Spoolman connected!": "Spoolman bağlantısı kuruldu!"
+  'Spoolman filament: {} applies': 'Spoolman filamenti: {} geçerli'
   "Spoolman found! Configuring...": "Spoolman bulundu! Yapılandırılıyor..."
   "Spoolman has no spools configured": "Spoolman’da yapılandırılmış makara yok"
   "Spoolman is not available.": "Spoolman kullanılamıyor."
@@ -6630,6 +6652,7 @@ translations:
   Use for Next Load: 'Sonraki yüklemede kullan'
   "Use printer type to select image": "Görseli yazıcı türüne göre seç"
   "Use Scan": "Taramayı Kullan"
+  Use the default: 'Varsayılanı kullan'
   "Use the home layout set on the printer's own screen": "Yazıcının kendi ekranındaki ana sayfa düzenini kullan"
   "User intervention required": "Kullanıcı müdahalesi gerekiyor"
   "Uses tool T{}, and this printer's last tool is T{}.": "T{} baskı kafasını kullanıyor; bu yazıcının son baskı kafası T{}."
@@ -6754,6 +6777,7 @@ translations:
   "When this spool runs out, the print pauses.": "Bu makara bittiğinde baskı duraklar."
   "Where UI sounds play": "Arayüz seslerinin çalınacağı yer"
   "Where sides converge": "Kenarların birleştiği yer"
+  Where this pressure advance came from: 'Bu basınç ilerlemesinin kaynağı'
   "Where to look": "Nereye bakmalı"
   "Whether filament is loaded": "Filamentin yüklü olup olmadığı"
   "Which macro switches the ACE path back on": "ACE yolunu yeniden açan makro"
@@ -7454,6 +7478,12 @@ translations:
   "The dryer is not answering. Set up ff-vds: {}": "Kurutucu yanıt vermiyor. ff-vds yapılandırın: {}"
   "The lowest strip you can pick: the one before you backed off.": "Seçebileceğiniz en alçak şerit: geri çekilmeden önceki şerit."
   "The print ended before the first strip. Nothing was changed.": "Baskı ilk şeritten önce sona erdi. Hiçbir ayar değiştirilmedi."
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : 'Baskı dosyası tüm baskı boyunca geçerlidir.
+
+    Sonra kanal, Spoolman, malzeme ve yazıcı yapılandırması gelir.
+
+    "Elle ayarlandı": burada veya başka bir ekrandan değiştirildi.'
   "The print is canceled and you judge the strips printed so far.": "Baskı iptal edilir ve o ana kadar basılan şeritleri değerlendirirsiniz."
   "The printer has not confirmed the change. Use the emergency stop if the nozzle is too low.": "Yazıcı değişikliği doğrulamadı. Nozul çok alçaktaysa acil durdurmayı kullanın."
   The printer has not read the CFS yet. Try again in a few seconds.: 'Yazıcı CFS''yi henüz okumadı. Birkaç saniye sonra tekrar deneyin.'

@@ -17,7 +17,8 @@ firmware-measured calibration is a separate screen (`include/ui_panel_calibratio
 | `ui_xml/components/tune_pa_row.xml` | The Tune overlay's live K row, both orientations |
 | `src/printer/printer_temperature_state.cpp` | Parses `extruder*.pressure_advance` / `smooth_time`; `extruder_pressure_advance` subject (K x 10000, -1 unknown) |
 | `src/api/moonraker_spoolman_api.cpp#set_spoolman_filament_extra_number` | Writes the Spoolman filament extra field, defining it first |
-| `src/printer/spoolman_active_spool_sync.cpp#apply_saved_pressure_advance` | Applies a spool's saved K when it becomes active |
+| `src/printer/lane_pa_applier.cpp#on_lanes_changed` | Applies a lane's K (else its filament's) when the lane starts feeding an extruder, and for Spoolman's active spool (`on_spoolman_spool`) |
+| `src/printer/lane_pressure_advance.cpp#decide_activation` | The one decision: lane K, else filament K, and why nothing applies |
 
 ## How a run works
 
@@ -111,6 +112,58 @@ keeps the ramp going, and the Tune overlay shows a Tuner button while a run is a
 
 ## Persistence
 
+### Which value applies
+
+Five sources can set an extruder's pressure advance. The higher one wins whenever both apply. The
+app's decision is `src/printer/lane_pressure_advance.cpp#decide_activation`, the job's table is
+`src/printer/lane_pressure_advance.cpp#build_table`, sent by
+`src/printer/lane_pa_applier.cpp#send_table`; the Klipper side is the `helix_lane_pa` companion.
+
+| # | Source | Stored in | Written by | Applied | Blocked by |
+|---|---|---|---|---|---|
+| 1 | Print file | the G-code (`SET_PRESSURE_ADVANCE ... ADVANCE=`; analysis field `sets_pressure_advance`) | the slicer (Orca: filament `enable_pressure_advance`) | where the file says, usually after the start G-code and at each filament change | nothing: it owns PA for the whole job once it sets it anywhere |
+| 2 | Lane K | lane record `pressure_advance`, `pressure_advance_nozzle_mm`, `pressure_advance_source` (`lane_data`, or the extras namespace on AFC / Happy Hare / IFS) | Save to Spool in both tuners and the gauge panel; Edit Spool > Lane Settings | idle: when the lane starts feeding; at print start: `_HELIX_MATERIAL_PA` applies the loaded lane's row, whatever the material switch says; mid-print: `helix_lane_pa` at each lane change, on the backends listed below | rule 1; a print in progress (app); a nonlinear model; a spool tag reader that owns PA; a nozzle of another size (falls to 3) |
+| 3 | Spoolman filament K | filament extra `pressure_advance` | Save to Spool (with Spoolman) | as 2, for a lane with no K of its own; with no lane, when Spoolman's active spool changes | as 2 |
+| 4 | Material default | `[save_variables]` `helix_pa_<material>_*`, switch `helix_material_pa_enabled` | Save for <material> in both tuners | print start, by `HELIX_MATERIAL_OFFSET` -> `_HELIX_MATERIAL_PA`; mid-print, as a table row for a lane with neither 2 nor 3 (linear entries only) | rules 1-3; more than one extruder; switch off |
+| 5 | Config | `[extruder] pressure_advance` in printer.cfg | Save to Config | Klipper start; as the table's last fallback | everything above |
+
+A print in progress stops only the app. Mid-print changes are made in Klipper, at the change
+command, so they take effect before the new color's first move. The table is built from the
+file's analysis (plugin feature `file_analysis`), the Spoolman filament Ks and the configured
+Ks. It holds a row for every present lane with a K source, not only the lanes feeding the file's
+tools, so a runout or endless-spool backup has one. It is sent when a print starts from the
+screen or begins elsewhere, as one script (CLEAR and rows together, so no lane change lands
+between them), and a K saved while the job runs resends only its row. A row that arrives for the
+lane the job has loaded applies at once, once per lane and K. A print the screen starts waits for the table's acknowledgment
+(at most 4 seconds) before it sends the start, so `PRINT_START` sees the rows; it applies the
+loaded lane's row there whether or not the material-PA switch is on, which governs only the
+material fallback (rung 4). A job started elsewhere (Mainsail, a macro) loads its table once it begins,
+after `PRINT_START`; its lanes apply at the first lane change.
+
+Mid-print, the companion applies a row on a lane change through the backend's change command
+(`CHANGE_TOOL`, `MMU_CHANGE_TOOL`, `SELECT_TOOL`, `ACE_CHANGE_TOOL`), and its job watch applies
+it within about 2 seconds of any other change of the loaded lane: a runout or endless-spool
+swap, a load by hand while paused, a box that loads by itself. Backends with a mid-print apply:
+AFC, Happy Hare, klipper-toolchanger, ACE, and the community `box.py` CFS (its status names
+`loaded_slot`). Stock Creality CFS, IFS and ZMOD have none: their lanes get the start's K only.
+
+Examples:
+
+- *Orca file with PA on, four lanes.* The file sends its K after the start and at each change.
+  HelixScreen loads no table.
+- *Orca file with PA off, lanes 1 and 3; lane 1 has K 0.032, lane 3 none, lane 3's filament has
+  0.041 in Spoolman.* At the change to lane 3 the companion sends 0.041; back to lane 1, 0.032.
+- *No Spoolman, lane 2 has no K, PLA has a material entry 0.045.* Idle: nothing is sent. Changes
+  to lane 2 apply 0.045 from the material entry.
+- *A job started from Mainsail, lane 2 has K 0.032, PLA has a material entry 0.045.* The table
+  loads after `PRINT_START` ran, so the start applies the material entry's 0.045 to the first
+  lane; the first lane change applies each lane's own K.
+- *A lane with no K, no Spoolman K, no material entry.* The config's `pressure_advance`.
+
+The Tune PA row says which source set the K now running (`src/printer/pa_source.cpp#classify`):
+a source claims the line only when its K equals the live K within 5e-5, otherwise it reads
+"Set by hand".
+
 ### Per material
 
 `helix::material_pa` (`include/material_pa.h`, tests `tests/unit/test_material_pa.cpp` tag
@@ -125,8 +178,8 @@ keeps the ramp going, and the Tune overlay shows a Tuner button while a run is a
 | `_offset`, `_velocity`, `_time_offset`, `_smooth_time` | not written | written |
 
 The key is the Z offset macro's (`material_zoffset::helix_key()`), since `HELIX_MATERIAL_OFFSET`
-builds both and passes it as `_HELIX_MATERIAL_PA KEY="<key>"`, only while the switch is on, so
-the off path sends nothing new. The macro drops `" ' \ # ; *` from the material and turns a tab
+builds both and passes it as `_HELIX_MATERIAL_PA KEY="<key>"`. With the switch off the PA macro
+sends only a loaded lane's row, so without one the off path sends nothing. The macro drops `" ' \ # ; *` from the material and turns a tab
 into a space first: Klipper's parser cuts arguments at `#`, `;` and `*`, and a tab splits one. An
 empty material has no entry. A save clears the model (`""`) first and writes it last, and the
 macro uses an entry only with a model it can run, so a save that stops partway is never used.
@@ -179,13 +232,9 @@ Spoolman (0.22 among them) replaces a filament's whole `extra` dict on `PATCH`, 
 releases merge per key; the write reads the filament first and sends the merged dict, so
 both keep the user's other extra fields. The mock replaces, the stricter behaviour.
 
-When a spool becomes active (`notify_active_spool_set`, never the startup sync) and its
-filament carries a K, HelixScreen applies it to the extruder whose tool holds that spool
-(`pa::extruder_for_spool()`; the active extruder otherwise), **unless a print is running**.
-Save to Spool writes to the tuned tool's spool when tools carry spools, else Spoolman's
-active spool. A slicer that sets PA in its start gcode (OrcaSlicer does when the filament
-profile enables pressure advance) runs after the activation and wins, and an AMS swap
-mid-print never overrides the slicer.
+Save to Spool writes to the tuned tool's lane when a lane feeds it, and to Spoolman's filament
+when the lane holds a Spoolman spool (or Spoolman's active spool when tools carry no lane). How
+those values are applied is in [Which value applies](#which-value-applies).
 
 ### Moonraker database
 
@@ -224,7 +273,8 @@ What OrcaSlicer reads today (checked against `OrcaSlicer/OrcaSlicer` main, 2026-
 - Filament settings `enable_pressure_advance` (default off) and `pressure_advance`. When
   enabled, Orca emits `SET_PRESSURE_ADVANCE ADVANCE=<k> EXTRUDER=...` at print start and
   on tool changes, overriding whatever the printer had. HelixScreen's activation apply runs
-  before the print and never during one, so what the slicer sends wins for that print.
+  before the print and never during one, so what the slicer sends wins for that print (see
+  [Which value applies](#which-value-applies)).
 - Python plugins (merged in PR #14530, 2.5.0-alpha) get **read-only** preset access
   (`orca.host` `config_value` / `current_filament_presets`); writing presets is only
   proposed (PR #16518). Network access goes through a per-plugin permission prompt.
@@ -255,7 +305,7 @@ generic code names the firmware:
   `extruder_pressure_advance` subject carries the primary value and `extruder_pa_nonlinear`
   relabels the Tune row.
 - Under a nonlinear model a classic result is never saved to a spool, published, or
-  auto-applied on spool activation (`pa::should_auto_apply_on_activation`).
+  auto-applied on spool activation (`lane_pa::decide_activation`).
 - `SET_PRESSURE_ADVANCE MODEL=` switches models at runtime. The firmware keeps any parameter a
   command leaves out, so `pa::restore_model_gcode` names every one.
 

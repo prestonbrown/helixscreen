@@ -45,6 +45,7 @@
 #include "helix_version.h"
 #include "job_queue_state.h"
 #include "json_utils.h"
+#include "lane_pa_applier.h"
 #include "led/led_auto_state.h"
 #include "led/led_controller.h"
 #include "light_button_config.h"
@@ -765,6 +766,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
         helix::settings::get_about_settings_overlay().detach_print_hours(*m_moonraker->client());
         helix::spoolman_sync::detach(*m_moonraker->client());
     }
+    helix::lane_pa::applier().detach();
 
     // Unsubscribe bed mesh, power device and sensor state
     helix::BedMeshState::instance().detach();

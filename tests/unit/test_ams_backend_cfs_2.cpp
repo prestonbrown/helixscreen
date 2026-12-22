@@ -1186,6 +1186,31 @@ TEST_CASE("CFS clear_slot_override drops the whole Spoolman link",
     CHECK(info.total_weight_g == before.total_weight_g);
 }
 
+TEST_CASE("CFS clear_slot_override drops the lane's pressure advance", "[ams][cfs][lane_pa]") {
+    CfsTmpCacheDir tmp("clear_lane_k");
+    MockPrinter mock_printer;
+    auto& api = mock_printer.api;
+
+    helix::test::RegisteredWired<AmsBackendCfs> backend_reg(&api);
+    auto& backend = *backend_reg;
+    auto store = std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "cfs");
+    CfsTestAccess::inject_override_store(backend, std::move(store));
+
+    json box = make_single_unit_box({"101001", "101001", "101001", "101001"},
+                                    {"0FF5500", "0FFFFFF", "00A2989", "0C12E1F"});
+    backend.fire_status(make_cfs_notification(box));
+    REQUIRE(CfsTestAccess::seed_live_pressure_advance(backend, 0, 0.045f));
+    REQUIRE(backend.get_slot_info(0).pressure_advance.has_value());
+
+    backend.clear_slot_override(0);
+
+    // The next spool in this slot must not inherit the last one's K.
+    auto info = backend.get_slot_info(0);
+    CHECK_FALSE(info.pressure_advance.has_value());
+    CHECK_FALSE(info.pressure_advance_nozzle_mm.has_value());
+    CHECK(info.pressure_advance_source.empty());
+}
+
 TEST_CASE("CFS first RFID observation does NOT clear override",
           "[ams][cfs][filament_slot_override]") {
     // Even when the override was saved against a different (now-stale)

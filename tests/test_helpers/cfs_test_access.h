@@ -89,6 +89,18 @@ class CfsTestAccess {
         slot->spool_name = "Linked Spool";
         return true;
     }
+    /// Put a lane pressure advance K on the live slot (global index).
+    static bool seed_live_pressure_advance(helix::printer::AmsBackendCfs& b, int slot_index,
+                                           float k) {
+        std::lock_guard<std::mutex> lock(b.mutex_);
+        SlotInfo* slot = b.system_info_.get_slot_global(slot_index);
+        if (!slot)
+            return false;
+        slot->pressure_advance = k;
+        slot->pressure_advance_nozzle_mm = 0.4f;
+        slot->pressure_advance_source = "user";
+        return true;
+    }
     static std::optional<std::string> last_rfid_uid(const helix::printer::AmsBackendCfs& b,
                                                     int slot_index) {
         std::lock_guard<std::mutex> lock(b.mutex_);

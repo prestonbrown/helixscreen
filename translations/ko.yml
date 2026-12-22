@@ -1298,6 +1298,7 @@ translations:
   Computing calibration...: '보정 값 계산 중...'
   Config Dir: '설정 디렉터리'
   Config Edit Failed: '설정 편집 실패'
+  Config default applies: '구성 기본값이 적용됩니다'
   Config editing: '설정 편집'
   Config-defined (read-only): '설정 파일에 정의됨 (읽기 전용)'
   Configuration added successfully.: '설정이 추가되었습니다.'
@@ -1450,6 +1451,7 @@ translations:
   'Klipper: {}': 'Klipper: {}'
   "Learn the basics: the setup wizard, moving around the screens, and touch gestures.": '설정 마법사, 화면 이동, 터치 제스처 등 기본 사용법을 익힙니다.'
   Load a new spool into {}, or turn on auto refill with a matching spool, then resume.: '{}에 새 스풀을 로드하거나 일치하는 스풀로 자동 리필을 켠 후 재개하세요.'
+  Load a spool into the lane first: '먼저 레인에 스풀을 넣으세요'
   Load all stopped: '전체 로드 중지됨'
   Load and Measure: '로드 후 측정'
   "Load and purge": "로드 및 퍼지"
@@ -1900,6 +1902,7 @@ translations:
   Enter a name for this profile: '이 프로필의 이름을 입력하세요'
   'Enter a name for your custom theme:': '사용자 지정 테마 이름을 입력하세요:'
   Enter a subnet mask.: '서브넷 마스크를 입력하세요.'
+  Enter a value from 0 to {}: '0에서 {} 사이의 값을 입력하세요'
   Enter an IP address.: 'IP 주소를 입력하세요.'
   Enter network name: '네트워크 이름 입력'
   Enter password: '비밀번호 입력'
@@ -2390,6 +2393,13 @@ translations:
   From Printer: '프린터 기준'
   From SpoolmanDB: 'SpoolmanDB 기준'
   From Version: '이전 버전'
+  From calibration: '보정 결과'
+  From calibration, {} mm: '보정 결과, {} mm'
+  From the filament: '필라멘트에서'
+  From the lane: '레인에서'
+  From the material: '재료에서'
+  From the print file: '출력 파일에서'
+  From {}: '{}에서'
   Front: '전면'
   Front Left: '좌측 전면'
   Front Right: '우측 전면'
@@ -2826,6 +2836,8 @@ translations:
   Installing the timelapse plugin...: '타임랩스 플러그인 설치 중...'
   Installing {} firmware from this screen is not available yet.: '이 화면에서 {} 펌웨어를 설치하는 기능은 아직 지원되지 않습니다.'
   Installing...: '설치 중...'
+  ? Installs a Klipper module that applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart.
+  : '출력 중 레인이 바뀔 때 각 레인에 저장된 Pressure Advance를 적용하는 Klipper 모듈을 설치합니다. 다음 Klipper 재시작 후에 작동합니다.'
   ? Installs a Klipper module that measures pressure advance with the nozzle's force sensor. It appears under Calibration after the next Klipper restart.
   : 노즐의 힘 센서로 프레셔 어드밴스를 측정하는 Klipper 모듈을 설치합니다. 다음 Klipper 재시작 후 보정 메뉴에 나타납니다.
   Intensity: '강도'
@@ -3622,6 +3634,7 @@ translations:
   No jobs in queue: '대기열에 작업 없음'
   No lane holds filament: '필라멘트가 들어 있는 레인이 없습니다'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: '필라멘트가 들어 있는 레인이 없어 뒤로 되감을 수 없습니다. 비우기를 실행하면 익스트루더 내부의 필라멘트를 절단한 후 빼냅니다.'
+  No lane to save to: '저장할 레인이 없습니다'
   No macro devices configured: '구성된 매크로 장치 없음'
   No macros available: '사용 가능한 매크로 없음'
   No matches in SpoolmanDB: 'SpoolmanDB에서 일치하는 항목 없음'
@@ -4183,6 +4196,7 @@ translations:
   : '타워가 높아질수록 프레셔 어드밴스 값이 증가합니다. 모서리를 관찰하다가 원하는 시점에 - 또는 + 를 누르면 증가가 멈추므로 직접 최적 값을 판별할 수 있습니다.'
   Pressure advance from the nozzle sensor: 노즐 센서로 측정한 프레셔 어드밴스
   Pressure advance keeps corners sharp and lines even.: '프레셔 어드밴스는 모서리를 날카롭게 하고 압출 라인을 균일하게 유지합니다.'
+  Pressure advance per lane: '레인별 Pressure Advance'
   Pressure advance tuning: '프레셔 어드밴스 튜닝'
   Pressure advance {} is written to the {} section.: '프레셔 어드밴스 {} 값이 {} 섹션에 기록됩니다.'
   Pressure on the bed: '베드 압력'
@@ -4903,6 +4917,8 @@ translations:
   Saved to crash_report.txt (QR not available): 'crash_report.txt에 저장됨 (QR 코드 사용 불가)'
   Saved to printer configuration.: '프린터 구성에 저장되었습니다.'
   Saved to the printer config. It survives a restart.: '프린터 구성에 저장되었습니다. 재시작 후에도 유지됩니다.'
+  Saved to {} and its Spoolman filament.: '{}와(과) 해당 Spoolman 필라멘트에 저장되었습니다.'
+  Saved to {}.: '{}에 저장되었습니다.'
   Saved to {}. It applies whenever this filament becomes active.: '{}에 저장되었습니다. 이 필라멘트가 활성화될 때마다 적용됩니다.'
   Saved values, and whether to ask before running: '저장된 값 및 실행 전 확인 창 표시 여부'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: '저장되었지만 Spoolman이 오프라인 상태이므로 가격, 위치, 로트 번호 및 메모는 저장되지 않았습니다.'
@@ -4914,6 +4930,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Klipper 설정에 저장하고 Klipper를 재시작합니다."
   Saves to Klipper config and restarts firmware.: 'Klipper 구성에 저장하고 펌웨어를 재시작합니다.'
   'Saves to Spoolman spool #{}': 'Spoolman 스풀 #{}에 저장'
+  Saves to {}.: '{}에 저장됩니다.'
   Saves when the filament operation finishes.: '필라멘트 작업이 완료되면 저장됩니다.'
   Saves when the filament operation on {} finishes.: '{}의 필라멘트 작업이 완료되면 저장됩니다.'
   Saves when the load finishes.: '로드가 완료되면 저장됩니다.'
@@ -5090,6 +5107,7 @@ translations:
   Set and watch the chamber temperature: '챔버 온도 설정 및 모니터링'
   Set and watch the nozzle temperature: '노즐 온도 설정 및 모니터링'
   Set both heights: '두 높이 모두 설정'
+  Set by hand: '직접 설정'
   Set by tag reader: '태그 리더가 설정'
   Set duration between 1 and {} minutes: '1분에서 {}분 사이의 시간을 설정하세요'
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: '화면 밝기와 절전 전환 시간을 설정합니다. 나중에 설정에서 언제든지 변경할 수 있습니다.'
@@ -5110,6 +5128,9 @@ translations:
   Set up: '설정'
   Set up your label printer in Settings: '설정에서 라벨 프린터를 구성하세요'
   Set what is really selected and loaded. Nothing moves.: '실제로 선택되고 로드된 상태를 수동으로 지정합니다. 모터는 움직이지 않습니다.'
+  Sets the default for every filament on this extruder, and restarts Klipper.: '이 익스트루더의 모든 필라멘트에 대한 기본값을 설정하고 Klipper를 다시 시작합니다.'
+  ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
+  : '이 익스트루더의 모든 필라멘트에 대한 기본값을 설정합니다. 스풀이나 레인에 저장된 값은 해당 스풀이 장착된 동안 이 값을 대체합니다.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
   : "프린터를 손으로 작업할 수 있도록 준비합니다.\n\n- 챔버 조명이 켜지고 계속 켜져 있습니다.\n- 히터가 꺼지고 모터 고정이 해제됩니다.\n- 툴헤드에는 전원이 계속 공급됩니다. 무엇이든 분리하기 전에 프린터 전원을 끄세요.\n- 종료하려면 서비스 모드를 다시 탭하세요."
   Setting the nozzle height: '노즐 높이 설정 중'
@@ -5294,6 +5315,7 @@ translations:
   Spoolman Server: 'Spoolman 서버'
   Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: 'Spoolman에 이 브랜드의 비슷한 색상 "{}" 필라멘트가 이미 있습니다. 레인 {}에 이 필라멘트를 사용할까요, 아니면 새 필라멘트를 추가할까요?'
   Spoolman connected!: 'Spoolman에 연결되었습니다!'
+  'Spoolman filament: {} applies': 'Spoolman 필라멘트: {} 적용'
   Spoolman found! Configuring...: 'Spoolman을 찾았습니다! 구성 중...'
   Spoolman has no spools configured: 'Spoolman에 구성된 스풀이 없습니다'
   Spoolman is not available.: 'Spoolman을 사용할 수 없습니다.'
@@ -5906,6 +5928,12 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: '레이어가 하나도 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다.'
   The print ended before the first strip. Nothing was changed.: '첫 번째 스트립이 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다.'
   The print file is damaged: '출력 파일이 손상되었습니다'
+  ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
+  : '출력 파일이 출력 전체에서 우선합니다.
+
+    그다음 레인, Spoolman, 재료, 프린터 설정 순입니다.
+
+    "직접 설정": 여기나 다른 화면에서 변경됨.'
   The print is canceled and you judge the strips printed so far.: '출력이 취소되며 지금까지 출력된 스트립을 기준으로 판별합니다.'
   The print is canceled and you judge what has printed so far.: '출력이 취소되며 지금까지 출력된 부분을 기준으로 판별합니다.'
   The print is canceled and you pick the best band from what has printed so far.: '출력이 취소되며 지금까지 출력된 구간 중 최적 구간을 선택합니다.'
@@ -6710,6 +6738,7 @@ translations:
   Use for Next Load: '다음 로드에 사용'
   Use printer type to select image: '프린터 유형에 따라 이미지 자동 선택'
   Use Scan: '스캔 사용'
+  Use the default: '기본값 사용'
   Use the home layout set on the printer's own screen: '프린터 자체 화면에 설정된 홈 레이아웃 사용'
   User intervention required: '사용자 조치 필요'
   Uses tool T{}, and this printer's last tool is T{}.: '이 파일은 T{0} 툴을 사용하지만, 현재 프린터의 마지막 툴 번호는 T{1}입니다.'
@@ -6834,6 +6863,7 @@ translations:
   When this spool runs out, the print pauses.: '이 스풀이 소진되면 출력이 일시정지됩니다.'
   Where UI sounds play: 'UI 사운드 출력 장치'
   Where sides converge: '양쪽 면이 수렴하는 위치'
+  Where this pressure advance came from: '이 압력 어드밴스의 출처'
   Where to look: '확인할 위치'
   Whether filament is loaded: '필라멘트 로드 여부'
   Which macro switches the ACE path back on: 'ACE 경로를 다시 켜는 매크로'
