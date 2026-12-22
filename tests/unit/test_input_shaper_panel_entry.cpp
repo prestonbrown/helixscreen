@@ -72,13 +72,11 @@ class InputShaperEntryFixture : public LVGLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(InputShaperEntryFixture,
-                 "opening the panel builds the calibrator from the app's API",
+                 "wiring a fresh panel builds the calibrator from the app's API",
                  "[input_shaper][panel]") {
-    set_moonraker_client(&mock_client_);
-    set_moonraker_api(api_.get());
     REQUIRE(panel_->get_calibrator() == nullptr);
 
-    panel_->on_activate();
+    wire_input_shaper_panel(*panel_, &mock_client_, api_.get());
 
     CHECK(panel_->get_calibrator() != nullptr);
 }

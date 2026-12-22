@@ -105,12 +105,22 @@ static void on_input_shaper_row_clicked(lv_event_t* e) {
     (void)e;
     spdlog::debug("[InputShaper] Input Shaping row clicked");
 
-    auto& panel = get_global_input_shaper_panel();
+    open_input_shaper_panel(lv_screen_active(), get_moonraker_client(), get_moonraker_api());
+}
+
+void wire_input_shaper_panel(InputShaperPanel& panel, IMoonrakerClient* client,
+                             IMoonrakerAPI* api) {
     // set_api() rebuilds the calibrator, which would drop an in-flight preflight.
     if (!panel.get_root()) {
-        panel.set_api(get_moonraker_client(), get_moonraker_api());
+        panel.set_api(client, api);
     }
-    panel.show(lv_screen_active());
+}
+
+void open_input_shaper_panel(lv_obj_t* parent_screen, IMoonrakerClient* client,
+                             IMoonrakerAPI* api) {
+    auto& panel = get_global_input_shaper_panel();
+    wire_input_shaper_panel(panel, client, api);
+    panel.show(parent_screen);
 }
 
 // XML EVENT CALLBACK REGISTRATION
@@ -411,16 +421,6 @@ void InputShaperPanel::set_api(IMoonrakerClient* client, IMoonrakerAPI* api) {
     }
 }
 
-bool InputShaperPanel::ensure_calibrator() {
-    // Every entry point (Advanced row, Printer Manager chip, notices) reaches the panel
-    // through show(); none has to remember to wire the API first. A set_api() with an
-    // already-built calibrator would drop an in-flight preflight, so only fill a gap.
-    if (!calibrator_) {
-        set_api(get_moonraker_client(), get_moonraker_api());
-    }
-    return calibrator_ != nullptr;
-}
-
 void InputShaperPanel::fail_before_start(const std::string& message) {
     spdlog::error("[InputShaper] Cannot start: {}", message);
     calibrate_all_mode_ = false;
@@ -436,7 +436,6 @@ void InputShaperPanel::on_activate() {
     OverlayBase::on_activate();
 
     spdlog::debug("[InputShaper] on_activate()");
-    ensure_calibrator();
 
     // A wake from the screensaver returns to the run or the results the user
     // left on screen; the run's callbacks kept landing behind it.
@@ -614,7 +613,7 @@ void InputShaperPanel::start_with_preflight(char axis) {
 }
 
 void InputShaperPanel::start_once_bed_clear(char axis) {
-    if (!ensure_calibrator()) {
+    if (!calibrator_) {
         fail_before_start(lv_tr("Not connected to the printer"));
         return;
     }
@@ -771,7 +770,7 @@ void InputShaperPanel::continue_calibrate_all_y() {
 }
 
 void InputShaperPanel::start_calibration(char axis) {
-    if (!ensure_calibrator()) {
+    if (!calibrator_) {
         fail_before_start(lv_tr("Not connected to the printer"));
         return;
     }
