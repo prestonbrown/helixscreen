@@ -173,6 +173,7 @@ translations:
   2. Take the PEI sheet off the bed when asked: 2. Haal de PEI-plaat van het bed als daarom wordt gevraagd
   20 minutes: 20 minuten
   20 mm is too short to be exact. Measure again over the full length.: '20 mm is te kort om nauwkeurig te zijn. Meet opnieuw over de volle lengte.'
+  20 mm is too short to be exact. Run it again over the full length.: '20 mm is te kort om nauwkeurig te zijn. Doe het opnieuw over de volle lengte.'
   24 Hour: 24-uurs
   24-hour: 24-uurs
   24H: 24U
@@ -945,6 +946,7 @@ translations:
   Calibration saved: Kalibratie opgeslagen
   Calibration saved but cannot apply on SDL display: Kalibratie opgeslagen maar kan niet worden toegepast op SDL-scherm
   Calibration stopped: Kalibratie gestopt
+  Calibration stopped. The nozzle heater is off.: 'Kalibratie gestopt. De nozzleverwarming is uit.'
   Calibration succeeded, but the frequency chart data couldn't be read.: Kalibratie gelukt, maar de frequentiegrafiek kon niet worden gelezen.
   Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer.: Kalibratie gelukt. De frequentiegrafiek is alleen beschikbaar als HelixScreen op de printer draait.
   Calibration timed out. Please try again.: Time-out bij kalibratie. Probeer het opnieuw.
@@ -1473,6 +1475,7 @@ translations:
   Load stopped: Laden gestopt
   Load, unload, purge, and extrude filament: Filament laden, ontladen, purgen en extruderen
   Load {}: '{} laden'
+  Load {} mm: '{} mm laden'
   Load, unload, and purge from here. Choose a material to set its temperatures first.: Laad, ontlaad en purge vanaf hier. Kies eerst een materiaal om de temperaturen in te stellen.
   Load, unload, and swap spools, set temperatures, and monitor runout sensors.: Laad, ontlaad en wissel spoelen, stel temperaturen in en bewaak runoutsensoren.
   Long hair: Lange draad
@@ -1925,10 +1928,12 @@ translations:
   Enter a value from 0 to {}: 'Voer een waarde van 0 tot {} in'
   Enter an IP address.: Vul een IP-adres in.
   Enter distance: 'Afstand invoeren'
+  Enter distance to mark: 'Afstand invoeren'
   Enter it again: 'Opnieuw invoeren'
   Enter network name: Netwerknaam invoeren
   Enter password: Wachtwoord invoeren
   Enter printer IP address first: Vul eerst het IP-adres van de printer in
+  Enter remaining distance: 'Afstand invoeren'
   Enter the IP address and port of your Spoolman server.: Vul het IP-adres en de poort van je Spoolman-server in.
   Entry: Ingang
   Entry Sensor: Ingangssensor
@@ -2017,6 +2022,7 @@ translations:
   'Extrude failed: {}': 'Extruderen mislukt: {}'
   Extrude may still be running — response timed out: Extruderen loopt mogelijk nog — time-out bij antwoord
   Extrude more: Meer extruderen
+  Extrude {} mm: '{} mm extruderen'
   Extrude/retract feedrate (Saved): Extrusie-/retractiesnelheid (opgeslagen)
   Extruded past the nozzle after each load: Na elke keer laden door de nozzle geëxtrudeerd
   Extruder: Extruder
@@ -2033,6 +2039,8 @@ translations:
   Extruder motor calibration failed: Kalibratie extrudermotor mislukt
   Extruder to Nozzle: Extruder naar nozzle
   Extruder too cold: Extruder te koud
+  Extrudes {:.1f}% too little: 'Extrudeert {:.1f}% te weinig'
+  Extrudes {:.1f}% too much: 'Extrudeert {:.1f}% te veel'
   Extruding: 'Bezig met extruderen'
   Extruding prime line...: Primelijn extruderen...
   Extruding...: Extruderen...
@@ -2197,6 +2205,8 @@ translations:
   FanSelect: Ventilator kiezen
   Fans: Ventilatoren
   Fans besides the part cooling fan. Control them on the Fans screen.: Ventilatoren naast de printkoelventilator. Bedien ze in het ventilatorscherm.
+  Far off twice: 'Twee keer ver ernaast'
+  'Far off: check both distances': 'Ver ernaast: controleer beide afstanden'
   'Far off: check the gears': 'Ver ernaast: controleer de tandwielen'
   Far too much came out: 'Er kwam veel te veel uit'
   Farther: Verder
@@ -2363,6 +2373,7 @@ translations:
   'Firmware restart failed: {}': 'Firmware herstarten mislukt: {}'
   Firmware restarting...: Firmware herstart...
   Firmware saved X = Y's value; the measured X result was discarded: Firmware heeft X = de waarde van Y opgeslagen; het gemeten X-resultaat is verworpen
+  First distance: 'Eerste'
   First it heats and homes, about {}: Eerst opwarmen en homen, ongeveer {}
   First pull: Eerste trek
   First-Layer Coach: Eerste-laagcoach
@@ -2816,6 +2827,8 @@ translations:
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Zijn de nozzles gemonteerd zoals het bestand aangeeft, stel ze dan in bij Instellingen > Printen > Printkop.'
   The size is saved and takes effect at the next Klipper restart.: 'De maat is opgeslagen en gaat in bij de volgende herstart van Klipper.'
   If the extruder has no tension lever, see your printer's manual.: Heeft de extruder geen spanhendel, zie dan de handleiding van je printer.
+  If they are right, run it again. A result that repeats can be saved.: 'Kloppen ze, doe het dan opnieuw. Een resultaat dat zich herhaalt kan worden opgeslagen.'
+  If they are right, the gear ratio in the config probably belongs to another extruder.: 'Kloppen ze, dan hoort de overbrengingsverhouding in de configuratie waarschijnlijk bij een andere extruder.'
   Ignore: Negeren
   Ignore the click that fires when you lift after scrolling: Negeer de klik die volgt als je na het scrollen loslaat
   'Ignored: never warns': 'Genegeerd: waarschuwt nooit'
@@ -3148,6 +3161,7 @@ translations:
   Leave empty for no unit: Leeg laten voor geen eenheid
   Leave it: Zo laten
   Leave it off: Uit laten
+  Leave the filament free to move. A mark at {} mm or more extrudes the full {} mm, which is more exact.: 'Laat het filament vrij bewegen. Met een markering op {} mm of meer wordt de volle {} mm geëxtrudeerd, wat nauwkeuriger is.'
   Leave the filament free to move. This is slow on purpose.: 'Laat het filament vrij bewegen. Dit gaat met opzet langzaam.'
   Leave this off for a clogged nozzle.: Laat dit uit bij een verstopte nozzle.
   LedSelect: LED kiezen
@@ -3434,6 +3448,7 @@ translations:
   Mark available failed: Markeren als beschikbaar mislukt
   Mark done: Markeren als gedaan
   Mark it about 120 mm from a fixed point, such as the inlet: 'Markeer het ongeveer 120 mm van een vast punt, zoals de inlaat'
+  Mark it about 120 mm from a fixed point, such as the inlet or the end of the PTFE tube: 'Markeer het ongeveer 120 mm van een vast punt, zoals de inlaat of het uiteinde van de PTFE-buis'
   Mark it and measure to the mark with a caliper: 'Markeer het en meet met een schuifmaat tot de markering'
   Mark {} done?: '{} markeren als gedaan?'
   Master volume level: Hoofdvolume
@@ -3500,6 +3515,7 @@ translations:
   Measure each toolhead's X, Y and Z offset (about 20 minutes): Meet de X-, Y- en Z-offset van elke printkop (ongeveer 20 minuten)
   Measure every tool's XYZ offset automatically: Meet de XYZ-offset van elke tool automatisch
   Measure from that point to the mark: 'Meet van dat punt tot de markering'
+  Measure from that point to the mark and enter it: 'Meet van dat punt tot de markering en voer de waarde in'
   Measure from the same point to the mark.: 'Meet van hetzelfde punt tot de markering.'
   Measure pressure advance: Pressure advance meten
   Measure pressure advance automatically: Pressure advance automatisch meten
@@ -3507,6 +3523,7 @@ translations:
   Measure this zone first: Meet eerst deze zone
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Meet vanaf de plaat omhoog. Scherpe hoeken zonder bolling en zonder gat geven de juiste K aan. Elke rij is een hoogtebereik met de K die de printer tijdens het printen meldde.
+  Measure what remains: 'Meet wat er overblijft'
   Measure your own: Zelf meten
   Measured: 'Gemeten'
   Measured (shaper off): Gemeten (shaper uit)
@@ -4046,6 +4063,8 @@ translations:
   One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance).: Eén filamentbeweging van {1} mm is langer dan de {2} mm die de printer toestaat (max_extrude_only_distance).
   One save for everything. Klipper may restart.: Eén keer opslaan voor alles. Klipper kan herstarten.
   One tap runs this macro. Dangerous macros still ask.: Eén tik voert deze macro uit. Gevaarlijke macro's vragen nog steeds.
+  One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little less.: 'Eén omwenteling van het tandwiel verplaatst {:.3f} mm, niet {:.3f}. Met de nieuwe waarde draait Klipper het iets minder.'
+  One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: 'Eén omwenteling van het tandwiel verplaatst {:.3f} mm, niet {:.3f}. Met de nieuwe waarde draait Klipper het iets meer.'
   One-time setup: Eenmalige instelling
   'Only on {0}: {1} Hz': 'Alleen op {0}: {1} Hz'
   Only what the steps you picked need, asked once: Alleen wat de gekozen stappen nodig hebben, één keer gevraagd
@@ -4586,6 +4605,7 @@ translations:
   Purging old filament: Oud filament purgen
   Purging...: Purgen...
   Push it in by hand and extrude until it comes out: 'Duw het er met de hand in en extrudeer tot het eruit komt'
+  Push it in by hand and load until plastic comes out: 'Duw het er met de hand in en laad tot er kunststof uitkomt'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: Duw het reinigingsfilament in de extruder tot het niet verder kan en tik dan op Extruderen.
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: Duw het filament in de extruder tot het niet verder kan. Het wordt automatisch gepakt, of tik op Extruderen.
   Push the filament into the head until the extruder grabs it, then try again.: Duw het filament in de printkop tot de extruder het pakt en probeer het opnieuw.
@@ -4738,6 +4758,7 @@ translations:
   Remaining: Resterend
   Remaining (g): Resterend (g)
   Remaining Weight (g): Restgewicht (g)
+  Remaining distance: 'Resterende afstand'
   Remaining weight: Restgewicht
   Remap tools and Endless Spool backups: "Tools en reserves van eindeloze spoel opnieuw toewijzen"
   Remember slot spool details across an eject: Spoelgegevens van slot onthouden na uitwerpen
@@ -4963,6 +4984,7 @@ translations:
   Run a cold pull or replace the nozzle: Doe een cold pull of vervang de nozzle
   Run a fingernail across the strip and look at it closely, then compare.: Haal een vingernagel over de strook, bekijk hem goed en vergelijk.
   Run a macro you choose, in one tap: Een macro naar keuze, met één tik
+  Run again: 'Opnieuw uitvoeren'
   Run brush cleaning sequence: Borstelreiniging uitvoeren
   Run everything again · about {} min: Alles opnieuw uitvoeren · ongeveer {} min
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): Filament laden/ontladen ook met koude nozzle (voor macro's die de nozzle zelf opwarmen)
@@ -5817,6 +5839,7 @@ translations:
   That turn didn't register yet. Tighten {0} a little more.: Die draai is nog niet geregistreerd. Draai {0} nog iets strakker.
   That turn didn't register yet. Tighten {0} one more full turn.: Die draai is nog niet geregistreerd. Draai {0} nog een volle slag strakker.
   That was a big change. Measure again to check it.: 'Dat was een grote wijziging. Meet opnieuw om het te controleren.'
+  That was a big change. Run it again to check it.: 'Dat was een grote wijziging. Doe het opnieuw om het te controleren.'
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: De ACE duwt het geladen filament mee met de extruder. De driver zet Invoerhulp aan na het laden
   The ACE state can't be read.: De ACE-status kan niet worden gelezen.
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -6006,6 +6029,7 @@ translations:
   The gateway does not answer ping, but the internet works: De gateway reageert niet op ping, maar internet werkt
   The gateway is not a valid address.: De gateway is geen geldig adres.
   The gateway is not on the same subnet as the IP address.: De gateway zit niet in hetzelfde subnet als het IP-adres.
+  The gear ratio in the config is probably wrong, but no extruder we know fits.: 'De overbrengingsverhouding in de configuratie klopt waarschijnlijk niet, maar geen bekende extruder past.'
   The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight.: 'De overbrengingsverhouding in de configuratie klopt waarschijnlijk niet. De volgende poging extrudeert maar 20 mm, zodat de markering zichtbaar blijft.'
   The gear ratio in the config probably belongs to another extruder.: 'De overbrengingsverhouding in de configuratie hoort waarschijnlijk bij een andere extruder.'
   The head did not go back into its dock.: De kop ging niet terug in zijn dock.
@@ -6063,7 +6087,7 @@ translations:
   ? 'The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.'
   : 'De macro faalde tijdens het uitvoeren: {3}. Een macro faalt meestal zo als hij een parameter gebruikt die de slicer niet meegaf, of een object dat de printer niet heeft.'
   The mark is too close: 'De markering zit te dichtbij'
-  The mark went in: 'Markering verdwenen'
+  The mark went in: 'Markering weg'
   The measured offset between toolheads is outside the allowed range.: De gemeten offset tussen printkoppen ligt buiten het toegestane bereik.
   The message your printer's macros show (M117): Het bericht dat de macro's van je printer tonen (M117)
   The most this hotend melts, any material: Het maximum dat dit hotend smelt, elk materiaal
@@ -7446,6 +7470,7 @@ translations:
   runs on its own: loopt vanzelf
   screwdriver or hex key: schroevendraaier of inbussleutel
   set manually: handmatig ingesteld
+  should be {:.2f}: 'doel: {:.2f}'
   similar color: vergelijkbare kleur
   sleep {} min: slaapstand na {} min
   slots): slots)
@@ -7650,6 +7675,7 @@ translations:
   '{} missing': '{} ontbreekt'
   '{} mm above last time': '{} mm hoger dan vorige keer'
   '{} mm below last time': '{} mm lager dan vorige keer'
+  '{} mm was extruded. Measure from the same point to the mark.': 'Er is {} mm geëxtrudeerd. Meet van hetzelfde punt tot de markering.'
   '{} more taps to {} beta features': 'Nog {} tikken: bètafuncties {}'
   '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': "{} moet worden gecontroleerd: INDX weet niet of hij op de kop zit. Controleer het met de hand."
   '{} needs the HelixPrint plugin. Printing original file.': '{} heeft de HelixPrint-plug-in nodig. Origineel bestand wordt geprint.'

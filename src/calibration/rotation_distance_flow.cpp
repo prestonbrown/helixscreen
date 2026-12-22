@@ -5,6 +5,7 @@
 #include <spdlog/fmt/fmt.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <utility>
 
@@ -66,6 +67,8 @@ Actions Flow::heat(TimePoint now) {
     extruded_mm_ = 0.0;
     requested_mm_ = 0.0;
     mark_mm_ = 0.0;
+    remaining_mm_ = 0.0;
+    far_off_repeated_ = false;
     Actions a;
     a.heater_target_c = params_.target_c;
     return a;
@@ -75,17 +78,28 @@ Actions Flow::start(TimePoint now) {
     return stage_ == Stage::Setup ? heat(now) : Actions{};
 }
 
+double Flow::prime_mm() const {
+    return std::min<double>(kPrimeMm, params_.drive.max_extrude_mm);
+}
+
 Actions Flow::prime(TimePoint now) {
     Actions a;
     if (stage_ == Stage::Mark && !busy()) {
         since_ = now;
-        const double mm = std::min<double>(kPrimeMm, params_.drive.max_extrude_mm);
         send(a, fmt::format("SAVE_GCODE_STATE NAME=helix_rotation_distance\n"
                             "M83\nG1 E{:g} F{}\nM400\n"
                             "RESTORE_GCODE_STATE NAME=helix_rotation_distance",
-                            mm, kPrimeSpeedMmMin));
+                            prime_mm(), kPrimeSpeedMmMin));
     }
     return a;
+}
+
+double Flow::extruding_mm(TimePoint now) const {
+    if (stage_ != Stage::Extruding || !busy()) {
+        return extruded_mm_;
+    }
+    const double s = std::chrono::duration<double>(now - since_).count();
+    return extruded_mm_ + std::clamp(s * kMeasureSpeedMmMin / 60.0, 0.0, chunk_mm_);
 }
 
 Actions Flow::next_chunk() {
@@ -150,10 +164,26 @@ Actions Flow::measured(double remaining_mm) {
     if (!(remaining_mm > 0.0)) {
         return mark_gone();
     }
-    result_ = evaluate(params_.drive, requested_mm_, mark_mm_, remaining_mm, coarse_);
-    matches_ = gear_matches(params_.drive, result_);
+    remaining_mm_ = remaining_mm;
+    work_out();
     stage_ = Stage::Result;
     return {};
+}
+
+void Flow::work_out() {
+    result_ = evaluate(params_.drive, requested_mm_, mark_mm_, remaining_mm_, coarse_);
+    matches_ = gear_matches(params_.drive, result_);
+    far_off_repeated_ =
+        result_.verdict == Verdict::GearSuspect && last_far_off_ > 0.0 &&
+        std::fabs(result_.mm_per_motor_turn / last_far_off_ - 1.0) * 100.0 <= kRepeatPercent;
+}
+
+void Flow::correct_mark(double mark_mm) {
+    if (stage_ == Stage::Result && remaining_mm_ > 0.0) {
+        mark_mm_ = mark_mm;
+        save_outcome_ = SaveOutcome::None;
+        work_out();
+    }
 }
 
 Actions Flow::mark_gone() {
@@ -162,6 +192,8 @@ Actions Flow::mark_gone() {
     }
     result_ = rotation_distance::mark_gone(requested_mm_);
     matches_.clear();
+    remaining_mm_ = 0.0;
+    far_off_repeated_ = false;
     stage_ = Stage::Result;
     return {};
 }
@@ -174,11 +206,13 @@ void Flow::edit_measurement() {
 }
 
 Actions Flow::save() {
-    // A gearing no known extruder explains can still be saved as a distance: the formula
-    // makes the extrusion right whatever the ratio claims.
+    // A gearing no known extruder explains can still be saved as a distance, since the formula
+    // makes the extrusion right whatever the ratio claims. One pass that far off is more
+    // likely a wrong reading, so it takes a second that agrees.
     const bool allowed =
-        stage_ == Stage::Result && (result_.verdict == Verdict::Trim ||
-                                    (result_.verdict == Verdict::GearSuspect && matches_.empty()));
+        stage_ == Stage::Result &&
+        (result_.verdict == Verdict::Trim ||
+         (result_.verdict == Verdict::GearSuspect && matches_.empty() && far_off_repeated_));
     if (!allowed) {
         return {};
     }
@@ -252,6 +286,9 @@ Actions Flow::again(TimePoint now) {
     if (stage_ != Stage::Result && stage_ != Stage::Gear && stage_ != Stage::Saved) {
         return {};
     }
+    last_far_off_ = stage_ != Stage::Saved && result_.verdict == Verdict::GearSuspect
+                        ? result_.mm_per_motor_turn
+                        : 0.0;
     coarse_ = stage_ == Stage::Result && result_.verdict == Verdict::MarkGone;
     return heat(now);
 }

@@ -219,6 +219,7 @@ translations:
   2. Take the PEI sheet off the bed when asked: 2. Retirez la plaque PEI du plateau lorsque cela vous est demandé
   20 minutes: 20 minutes
   20 mm is too short to be exact. Measure again over the full length.: '20 mm, c''est trop court pour être précis. Mesurez à nouveau sur toute la longueur.'
+  20 mm is too short to be exact. Run it again over the full length.: '20 mm, c''est trop court pour être précis. Relancez sur toute la longueur.'
   24 Hour: 24 heures
   24-hour: 24 heures
   24H: '24 H'
@@ -979,6 +980,7 @@ translations:
   Calibration saved: Calibration enregistrée
   Calibration saved but cannot apply on SDL display: Calibration enregistrée mais impossible à appliquer sur un écran SDL
   Calibration stopped: Étalonnage arrêté
+  Calibration stopped. The nozzle heater is off.: 'Calibration arrêtée. Le chauffage de la buse est éteint.'
   Calibration succeeded, but the frequency chart data couldn't be read.: Calibration réussie, mais les données du graphique de fréquence n'ont pas pu être lues.
   Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer.: Calibration réussie. Le graphique de fréquence n'est disponible que lorsque HelixScreen s'exécute sur l'imprimante.
   Calibration timed out. Please try again.: Délai expiré. Veuillez réessayer.
@@ -1504,6 +1506,7 @@ translations:
   Load stopped: 'Chargement arrêté'
   "Load, unload, purge, and extrude filament": "Charger, décharger, purger et extruder le filament"
   Load {}: 'Charger {}'
+  Load {} mm: 'Charger {} mm'
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Chargez, déchargez et purgez ici. Choisissez d'abord un matériau pour régler ses températures."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Chargez, déchargez et changez de bobine, réglez les températures et surveillez les capteurs de filament."
   Long hair: 'Long fil'
@@ -1959,10 +1962,12 @@ translations:
   Enter a value from 0 to {}: 'Saisissez une valeur de 0 à {}'
   Enter an IP address.: 'Saisissez une adresse IP.'
   Enter distance: 'Saisir la distance'
+  Enter distance to mark: 'Saisir la distance'
   Enter it again: 'Saisir à nouveau'
   Enter network name: Saisir le nom du réseau
   Enter password: Entrez le mot de passe
   Enter printer IP address first: Entrez d'abord l'adresse IP de l'imprimante
+  Enter remaining distance: 'Saisir la distance'
   Enter the IP address and port of your Spoolman server.: Entrez l'adresse IP et le port de votre serveur Spoolman.
   Entry: 'Entrée'
   Entry Sensor: Capteur d'entrée
@@ -2051,6 +2056,7 @@ translations:
   'Extrude failed: {}': 'Échec de l''extrusion : {}'
   Extrude may still be running — response timed out: Extrusion peut-être encore en cours — délai dépassé
   Extrude more: "Extruder plus"
+  Extrude {} mm: 'Extruder {} mm'
   Extrude/retract feedrate (Saved): Vitesse d'extrusion/rétraction (Sauvegardée)
   Extruded past the nozzle after each load: 'Extrudé par la buse après chaque chargement'
   Extruder: Extrudeur
@@ -2067,6 +2073,8 @@ translations:
   Extruder motor calibration failed: Échec de l'étalonnage du moteur d'extrudeur
   Extruder to Nozzle: 'Extrudeur à la buse'
   Extruder too cold: Extrudeur trop froid
+  Extrudes {:.1f}% too little: 'Extrude {:.1f}% de moins'
+  Extrudes {:.1f}% too much: 'Extrude {:.1f}% de plus'
   Extruding: 'Extrusion'
   Extruding prime line...: Extrusion de la ligne d'amorçage...
   Extruding...: "Extrusion..."
@@ -2213,6 +2221,8 @@ translations:
   Fan {} stopped: Le ventilateur {} s'est arrêté
   Fans: Ventilateurs
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Ventilateurs autres que celui de refroidissement de la pièce. Commandez-les sur l''écran Ventilateurs.'
+  Far off twice: 'Très éloigné deux fois'
+  'Far off: check both distances': 'Très éloigné : vérifiez les deux distances'
   'Far off: check the gears': 'Très éloigné : vérifiez les engrenages'
   Far too much came out: 'Beaucoup trop de filament est sorti'
   Farther: Plus loin
@@ -2379,6 +2389,7 @@ translations:
   'Firmware restart failed: {}': 'Échec du redémarrage firmware : {}'
   Firmware restarting...: Redémarrage du firmware...
   Firmware saved X = Y's value; the measured X result was discarded: Le firmware a enregistré la valeur de Y pour X ; le résultat mesuré de X a été écarté
+  First distance: 'Première'
   First it heats and homes, about {}: D'abord chauffe et prise d'origine, environ {}
   First pull: 'Premier retrait'
   First-Layer Coach: Coach de première couche
@@ -2825,6 +2836,8 @@ translations:
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'Si les buses montées sont celles du fichier, indiquez-les dans Paramètres > Impression > Tête d''outil.'
   The size is saved and takes effect at the next Klipper restart.: 'La taille est enregistrée et prendra effet au prochain redémarrage de Klipper.'
   If the extruder has no tension lever, see your printer's manual.: "Si l'extrudeur n'a pas de levier de tension, consultez le manuel de votre imprimante."
+  If they are right, run it again. A result that repeats can be saved.: 'Si elles sont justes, relancez. Un résultat qui se répète peut être enregistré.'
+  If they are right, the gear ratio in the config probably belongs to another extruder.: 'Si elles sont justes, le rapport d''engrenage de la configuration appartient probablement à un autre extrudeur.'
   Ignore: Ignorer
   Ignore the click that fires when you lift after scrolling: Ignorer le clic déclenché au relâchement après un défilement
   'Ignored: never warns': 'Ignoré : n''avertit jamais'
@@ -3147,6 +3160,7 @@ translations:
   Leave empty for no unit: 'Laisser vide pour aucune unité'
   Leave it: 'La laisser'
   Leave it off: 'Le laisser désactivé'
+  Leave the filament free to move. A mark at {} mm or more extrudes the full {} mm, which is more exact.: 'Laissez le filament bouger librement. Un repère à {} mm ou plus permet d''extruder les {} mm complets, ce qui est plus précis.'
   Leave the filament free to move. This is slow on purpose.: 'Laissez le filament bouger librement. C''est lent exprès.'
   Leave this off for a clogged nozzle.: "Laissez désactivé si la buse est bouchée."
   Left: 'Gauche'
@@ -3411,6 +3425,7 @@ translations:
   Mark available failed: "Échec du marquage disponible"
   Mark done: "Marquer fait"
   Mark it about 120 mm from a fixed point, such as the inlet: 'Marquez-le à environ 120 mm d''un point fixe, comme l''entrée'
+  Mark it about 120 mm from a fixed point, such as the inlet or the end of the PTFE tube: 'Marquez-le à environ 120 mm d''un point fixe, comme l''entrée ou l''extrémité du tube PTFE'
   Mark it and measure to the mark with a caliper: 'Marquez-le et mesurez jusqu''au repère avec un pied à coulisse'
   Mark {} done?: "Marquer {} comme fait ?"
   Master volume level: Niveau de volume principal
@@ -3448,6 +3463,7 @@ translations:
   Measure each toolhead's X, Y and Z offset (about 20 minutes): Mesure l'offset X, Y et Z de chaque tête d'outil (environ 20 minutes)
   Measure every tool's XYZ offset automatically: Mesure automatiquement l'offset XYZ de chaque outil
   Measure from that point to the mark: 'Mesurez de ce point jusqu''au repère'
+  Measure from that point to the mark and enter it: 'Mesurez de ce point jusqu''au repère et saisissez la valeur'
   Measure from the same point to the mark.: 'Mesurez du même point jusqu''au repère.'
   Measure pressure advance: Mesurer le pressure advance
   Measure pressure advance automatically: 'Mesure automatiquement le Pressure Advance'
@@ -3455,6 +3471,7 @@ translations:
   Measure this zone first: "Mesurez d'abord cette zone"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Mesurez depuis le plateau. Des angles nets sans renflement ni trou indiquent le bon K. Chaque ligne est une plage de hauteur et le K signalé par l'imprimante pendant son impression.
+  Measure what remains: 'Mesurez ce qui reste'
   Measure your own: 'Mesurer le vôtre'
   Measured: 'Mesuré'
   Measured (shaper off): Mesuré (shaper désactivé)
@@ -3973,6 +3990,8 @@ translations:
   One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance).: Un déplacement de filament seul de {1} mm dépasse les {2} mm autorisés par l'imprimante (max_extrude_only_distance).
   One save for everything. Klipper may restart.: 'Un seul enregistrement pour tout. Klipper peut redémarrer.'
   One tap runs this macro. Dangerous macros still ask.: 'Un appui exécute cette macro. Les macros dangereuses demandent toujours confirmation.'
+  One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little less.: 'Un tour de l''engrenage déplace {:.3f} mm, pas {:.3f}. Avec la nouvelle valeur, Klipper le tourne un peu moins.'
+  One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: 'Un tour de l''engrenage déplace {:.3f} mm, pas {:.3f}. Avec la nouvelle valeur, Klipper le tourne un peu plus.'
   One-time setup: "Configuration initiale"
   'Only on {0}: {1} Hz': "Seulement sur {0} : {1} Hz"
   Only what the steps you picked need, asked once: Seulement ce dont les étapes choisies ont besoin, demandé une fois
@@ -4504,6 +4523,7 @@ translations:
   Purging old filament: "Purge de l'ancien filament"
   Purging...: Purge...
   Push it in by hand and extrude until it comes out: 'Insérez-le à la main et extrudez jusqu''à ce qu''il sorte'
+  Push it in by hand and load until plastic comes out: 'Insérez-le à la main et chargez jusqu''à ce que du plastique sorte'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Poussez le filament de nettoyage dans l'extrudeur jusqu'en butée, puis appuyez sur Extruder."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Poussez le filament dans l'extrudeur jusqu'en butée. Il est saisi automatiquement, ou appuyez sur Extruder."
   Push the filament into the head until the extruder grabs it, then try again.: 'Poussez le filament dans la tête jusqu''à ce que l''extrudeur l''entraîne, puis réessayez.'
@@ -4874,6 +4894,7 @@ translations:
   Run a cold pull or replace the nozzle: Effectuez un cold pull ou remplacez la buse
   Run a fingernail across the strip and look at it closely, then compare.: Passez un ongle sur la bande, regardez-la de près, puis comparez.
   Run a macro you choose, in one tap: Lancer une macro choisie en un appui
+  Run again: 'Relancer'
   Run brush cleaning sequence: 'Exécuter la séquence de nettoyage par brosse'
   Run everything again · about {} min: 'Tout relancer · environ {} min'
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): Charger/décharger le filament même lorsque la buse est froide (pour les macros qui chauffent la buse elles-mêmes)
@@ -5725,6 +5746,7 @@ translations:
   That turn didn't register yet. Tighten {0} a little more.: "Ce tour ne s'est pas encore vu. Tendez {0} un peu plus."
   That turn didn't register yet. Tighten {0} one more full turn.: "Ce tour ne s'est pas encore vu. Tendez {0} d'un tour complet de plus."
   That was a big change. Measure again to check it.: 'C''est un grand changement. Mesurez à nouveau pour le vérifier.'
+  That was a big change. Run it again to check it.: 'C''est un grand changement. Relancez pour le vérifier.'
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "L'ACE pousse le filament chargé en même temps que l'extrudeur. Le pilote active l'assistance d'alimentation après un chargement"
   The ACE state can't be read.: "L'état de l'ACE ne peut pas être lu."
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -5915,6 +5937,7 @@ translations:
   The gateway does not answer ping, but the internet works: "La passerelle ne répond pas au ping, mais Internet fonctionne"
   The gateway is not a valid address.: 'La passerelle n''est pas une adresse valide.'
   The gateway is not on the same subnet as the IP address.: 'La passerelle n''est pas dans le même sous-réseau que l''adresse IP.'
+  The gear ratio in the config is probably wrong, but no extruder we know fits.: 'Le rapport d''engrenage de la configuration est probablement faux, mais aucun extrudeur connu ne correspond.'
   The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight.: 'Le rapport d''engrenage de la configuration est probablement faux. Le prochain essai n''extrude que 20 mm pour que le repère reste visible.'
   The gear ratio in the config probably belongs to another extruder.: 'Le rapport d''engrenage de la configuration appartient probablement à un autre extrudeur.'
   The head did not go back into its dock.: 'La tête n''est pas retournée dans son dock.'
@@ -7329,6 +7352,7 @@ translations:
   right where the paper dragged last time: "pile là où le papier a frotté la dernière fois"
   screwdriver or hex key: 'tournevis ou clé Allen'
   set manually: 'manuel'
+  should be {:.2f}: 'attendu : {:.2f}'
   similar color: couleur proche
   sleep {} min: veille dans {} min
   slots): emplacements)
@@ -7533,6 +7557,7 @@ translations:
   '{} missing': '{} manquant(s)'
   '{} mm above last time': "{} mm au-dessus de la dernière fois"
   '{} mm below last time': "{} mm sous la dernière fois"
+  '{} mm was extruded. Measure from the same point to the mark.': '{} mm ont été extrudés. Mesurez du même point jusqu''au repère.'
   '{} more taps to {} beta features': '{} appuis supplémentaires pour {} les fonctionnalités bêta'
   '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': "{} doit être vérifié : INDX ne sait pas s'il est engagé sur la tête d'outil. Vérifiez à la main."
   '{} needs the HelixPrint plugin. Printing original file.': '{} nécessite le plugin HelixPrint. Impression du fichier original.'
@@ -7625,6 +7650,7 @@ translations:
   Price per kWh: "Prix par kWh"
   'Price, location, lot, notes': 'Prix, emplacement, lot, notes'
   'Product': 'Produit'
+  Remaining distance: 'Distance restante'
   'Remaining weight': 'Poids restant'
   'Reset to tag': 'Rétablir depuis le tag'
   'Save the Z-offset after the print: saving restarts Klipper.': "Enregistrez le Z-Offset après l'impression : l'enregistrement redémarre Klipper."

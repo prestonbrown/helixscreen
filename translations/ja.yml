@@ -177,6 +177,7 @@ translations:
   2. Take the PEI sheet off the bed when asked: 2. 指示が出たらPEIシートをベッドから取り外します
   20 minutes: 20分
   20 mm is too short to be exact. Measure again over the full length.: '20 mmでは短すぎて正確に測れません。全長でもう一度測定してください。'
+  20 mm is too short to be exact. Run it again over the full length.: '20 mmでは短すぎて正確に測れません。全長でもう一度実行してください。'
   24 Hour: 24時間
   24-hour: 24時間制
   24H: '24時間'
@@ -944,6 +945,7 @@ translations:
   Calibration saved: 校正を保存しました
   Calibration saved but cannot apply on SDL display: キャリブレーションは保存されましたが SDL ディスプレイには適用できません
   Calibration stopped: キャリブレーション停止
+  Calibration stopped. The nozzle heater is off.: 'キャリブレーションを停止しました。ノズルヒーターはオフです。'
   Calibration succeeded, but the frequency chart data couldn't be read.: キャリブレーションは成功しましたが、周波数グラフのデータを読み取れませんでした。
   Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer.: キャリブレーションは成功しました。周波数グラフは HelixScreen がプリンター上で動作している場合のみ利用できます。
   Calibration timed out. Please try again.: タイムアウトしました。もう一度お試しください。
@@ -1474,6 +1476,7 @@ translations:
   Load stopped: 'ロードを停止しました'
   "Load, unload, purge, and extrude filament": "フィラメントのロード、アンロード、パージ、押し出し"
   Load {}: '{}を装填'
+  Load {} mm: '{} mmロード'
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "ここで装填、排出、パージを行います。先に材料を選ぶと温度が設定されます。"
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "スプールの装填、排出、交換、温度の設定、フィラメントセンサーの監視ができます。"
   Long hair: '長い糸'
@@ -1932,10 +1935,12 @@ translations:
   Enter a value from 0 to {}: '0から{}までの値を入力してください'
   Enter an IP address.: 'IPアドレスを入力してください。'
   Enter distance: '距離を入力'
+  Enter distance to mark: '印までの距離を入力'
   Enter it again: '入力し直す'
   Enter network name: ネットワーク名を入力
   Enter password: パスワードを入力
   Enter printer IP address first: 先にプリンターのIPアドレスを入力してください
+  Enter remaining distance: '残りの距離を入力'
   Enter the IP address and port of your Spoolman server.: Spoolman サーバーのIPアドレスとポートを入力してください。
   Entry: '入口'
   Entry Sensor: 入口センサー
@@ -2024,6 +2029,7 @@ translations:
   'Extrude failed: {}': '押出に失敗しました: {}'
   Extrude may still be running — response timed out: 押出がまだ実行中の可能性があります — 応答タイムアウト
   Extrude more: "さらに押し出し"
+  Extrude {} mm: '{} mm押し出す'
   Extrude/retract feedrate (Saved): 押し出し/引き戻し速度（保存済み）
   Extruded past the nozzle after each load: 'ロードのたびにノズルから押し出す量'
   Extruder: エクストルーダー
@@ -2040,6 +2046,8 @@ translations:
   Extruder motor calibration failed: エクストルーダーモーターの校正に失敗しました
   Extruder to Nozzle: 'エクストルーダーからノズルまで'
   Extruder too cold: エクストルーダーが冷えています
+  Extrudes {:.1f}% too little: '押し出しが{:.1f}%少ない'
+  Extrudes {:.1f}% too much: '押し出しが{:.1f}%多い'
   Extruding: '押し出し中'
   Extruding prime line...: プライムラインを押し出し中...
   Extruding...: "押し出し中..."
@@ -2188,6 +2196,8 @@ translations:
   FanSelect: ファン選択
   Fans: ファン
   Fans besides the part cooling fan. Control them on the Fans screen.: 'パーツ冷却ファン以外のファン。ファン画面で操作できます。'
+  Far off twice: '2回とも大きなずれ'
+  'Far off: check both distances': '大きなずれ: 両方の距離を確認'
   'Far off: check the gears': '大きなずれ: ギアを確認'
   Far too much came out: '押し出し量が多すぎます'
   Farther: 遠く
@@ -2355,6 +2365,7 @@ translations:
   'Firmware restart failed: {}': 'ファームウェア再起動に失敗しました: {}'
   Firmware restarting...: ファームウェア再起動中...
   Firmware saved X = Y's value; the measured X result was discarded: ファームウェアは X の値として Y の値を保存しました。測定された X の結果は破棄されました。
+  First distance: '最初の距離'
   First it heats and homes, about {}: まず加熱とホーミング、約 {}
   First pull: '最初の引き抜き'
   First-Layer Coach: 1層目コーチ
@@ -2803,6 +2814,8 @@ translations:
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: 'ファイルの指定どおりのノズルが取り付けられている場合は、設定 > 印刷 > ツールヘッドで設定してください。'
   The size is saved and takes effect at the next Klipper restart.: 'サイズは保存されました。次回のKlipper再起動時に反映されます。'
   If the extruder has no tension lever, see your printer's manual.: "エクストルーダーにテンションレバーがない場合は、プリンターのマニュアルを参照してください。"
+  If they are right, run it again. A result that repeats can be saved.: '距離が正しければ、もう一度実行してください。同じ結果が続けば保存できます。'
+  If they are right, the gear ratio in the config probably belongs to another extruder.: '距離が正しければ、設定のギア比は別のエクストルーダーのものである可能性があります。'
   Ignore: 無視
   Ignore the click that fires when you lift after scrolling: スクロール後に指を離したときに発生するクリックを無視
   'Ignored: never warns': '無視：警告しません'
@@ -3125,6 +3138,7 @@ translations:
   Leave empty for no unit: '空にすると単位を表示しません'
   Leave it: 'そのままにする'
   Leave it off: 'オフのままにする'
+  Leave the filament free to move. A mark at {} mm or more extrudes the full {} mm, which is more exact.: 'フィラメントが自由に動くようにしてください。印が{} mm以上なら{} mmすべてを押し出し、より正確になります。'
   Leave the filament free to move. This is slow on purpose.: 'フィラメントが自由に動くようにしてください。ゆっくりなのは意図的です。'
   Leave this off for a clogged nozzle.: "ノズルが詰まっている場合はオフのままにしてください。"
   LedSelect: LED選択
@@ -3393,6 +3407,7 @@ translations:
   Mark available failed: "利用可能にできませんでした"
   Mark done: "完了にする"
   Mark it about 120 mm from a fixed point, such as the inlet: '入口などの固定点から約120 mmの位置に印を付ける'
+  Mark it about 120 mm from a fixed point, such as the inlet or the end of the PTFE tube: '入口やPTFE チューブの端などの固定点から約120 mmの位置に印を付ける'
   Mark it and measure to the mark with a caliper: '印を付け、ノギスで印までの距離を測る'
   Mark {} done?: "{} を完了にしますか？"
   Master volume level: マスター音量
@@ -3431,6 +3446,7 @@ translations:
   Measure each toolhead's X, Y and Z offset (about 20 minutes): 各ツールヘッドのX・Y・Zオフセットを計測します（約20分）
   Measure every tool's XYZ offset automatically: 各ツールの XYZ オフセットを自動で測定します
   Measure from that point to the mark: 'その点から印までを測る'
+  Measure from that point to the mark and enter it: 'その点から印までを測って入力する'
   Measure from the same point to the mark.: '同じ点から印までを測ってください。'
   Measure pressure advance: Pressure Advanceを測定
   Measure pressure advance automatically: 'Pressure Advance を自動で測定します'
@@ -3438,6 +3454,7 @@ translations:
   Measure this zone first: "まずこのゾーンを測定"
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : ベッドから高さを測ってください。膨らみもすき間もないきれいな角が正しいKです。各行は高さの範囲と、その印刷中にプリンターが報告したKです。
+  Measure what remains: '残りを測定'
   Measure your own: '自分で測定'
   Measured: '測定値'
   Measured (shaper off): 測定値（シェーパーオフ時）
@@ -3959,6 +3976,8 @@ translations:
   One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance).: フィラメントのみの移動 {1} mm が、プリンターの許容値 {2} mm（max_extrude_only_distance）を超えています。
   One save for everything. Klipper may restart.: 'すべてを一度に保存します。Klipper が再起動することがあります。'
   One tap runs this macro. Dangerous macros still ask.: 'ワンタップでこのマクロを実行します。危険なマクロは確認を求めます。'
+  One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little less.: 'ギア1回転で動くのは{:.3f} mmで、{:.3f}ではありません。新しい値ではKlipperが回す量が少し減ります。'
+  One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: 'ギア1回転で動くのは{:.3f} mmで、{:.3f}ではありません。新しい値ではKlipperが回す量が少し増えます。'
   One-time setup: "初回セットアップ"
   'Only on {0}: {1} Hz': "{0}のみ: {1} Hz"
   Only what the steps you picked need, asked once: 選んだステップに必要なものだけを一度だけ確認します
@@ -4497,6 +4516,7 @@ translations:
   Purging old filament: "古いフィラメントをパージ中"
   Purging...: パージ中...
   Push it in by hand and extrude until it comes out: '手で押し込み、出てくるまで押し出す'
+  Push it in by hand and load until plastic comes out: '手で押し込み、フィラメントが出てくるまでロードする'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "清掃用フィラメントを止まるまでエクストルーダーに押し込み、押し出しをタップしてください。"
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "フィラメントを止まるまでエクストルーダーに差し込んでください。自動的につかまれます。または「押し出し」をタップしてください。"
   Push the filament into the head until the extruder grabs it, then try again.: 'エクストルーダーがつかむまでフィラメントをヘッドに押し込んでから、もう一度お試しください。'
@@ -4869,6 +4889,7 @@ translations:
   Run a cold pull or replace the nozzle: コールドプルを行うか、ノズルを交換してください
   Run a fingernail across the strip and look at it closely, then compare.: ストリップを爪でなぞり、よく見て比べてください。
   Run a macro you choose, in one tap: 選んだマクロをワンタップで実行
+  Run again: '再実行'
   Run brush cleaning sequence: 'ブラシ清掃シーケンスを実行'
   Run everything again · about {} min: 'すべてもう一度実行 · 約{}分'
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): ノズルが冷えていてもフィラメントのロード/アンロードを実行 (ノズルを自分で加熱するマクロ向け)
@@ -5722,6 +5743,7 @@ translations:
   That turn didn't register yet. Tighten {0} a little more.: "その回転はまだ反映されていません。{0}をもう少し締めてください。"
   That turn didn't register yet. Tighten {0} one more full turn.: "その回転はまだ反映されていません。{0}をもう1回転締めてください。"
   That was a big change. Measure again to check it.: '大きな変更です。もう一度測定して確認してください。'
+  That was a big change. Run it again to check it.: '大きな変更です。もう一度実行して確認してください。'
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "ACEがエクストルーダーとともに装填済みのフィラメントを送り出します。ドライバーは装填後に送りアシストをオンにします"
   The ACE state can't be read.: "ACEの状態を読み取れません。"
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -5912,6 +5934,7 @@ translations:
   The gateway does not answer ping, but the internet works: "ゲートウェイはpingに応答しませんが、インターネットは使えます"
   The gateway is not a valid address.: 'ゲートウェイが有効なアドレスではありません。'
   The gateway is not on the same subnet as the IP address.: 'ゲートウェイがIPアドレスと同じサブネットにありません。'
+  The gear ratio in the config is probably wrong, but no extruder we know fits.: '設定のギア比が間違っている可能性がありますが、一致する既知のエクストルーダーがありません。'
   The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight.: '設定のギア比が間違っている可能性があります。次は印が見えるように20 mmだけ押し出します。'
   The gear ratio in the config probably belongs to another extruder.: '設定のギア比は別のエクストルーダーのものである可能性があります。'
   The head did not go back into its dock.: 'ヘッドがドックに戻りませんでした。'
@@ -7329,6 +7352,7 @@ translations:
   right where the paper dragged last time: "前回紙が引っかかった位置ちょうど"
   screwdriver or hex key: 'ドライバーまたは六角レンチ'
   set manually: '手動設定'
+  should be {:.2f}: '本来は{:.2f}'
   similar color: 近い色
   sleep {} min: '{}分でスリープ'
   slots): スロット)
@@ -7533,6 +7557,7 @@ translations:
   '{} missing': '未検出 {} 件'
   '{} mm above last time': "前回より {} mm 上"
   '{} mm below last time': "前回より {} mm 下"
+  '{} mm was extruded. Measure from the same point to the mark.': '{} mm押し出しました。同じ点から印までを測ってください。'
   '{} more taps to {} beta features': あと{}回タップでベータ機能を{}
   '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': "{}の確認が必要です：INDXはツールヘッドに装着されているか分かりません。手で確認してください。"
   '{} needs the HelixPrint plugin. Printing original file.': '{} には HelixPrint プラグインが必要です。元のファイルを印刷します。'
@@ -7625,6 +7650,7 @@ translations:
   Price per kWh: "kWh単価"
   'Price, location, lot, notes': '価格、場所、ロット、メモ'
   'Product': '製品'
+  Remaining distance: '残りの距離'
   'Remaining weight': '残り重量'
   'Reset to tag': 'タグから復元'
   'Save the Z-offset after the print: saving restarts Klipper.': "印刷後に Z-Offset を保存してください。保存すると Klipper が再起動します。"

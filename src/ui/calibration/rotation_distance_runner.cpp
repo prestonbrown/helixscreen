@@ -29,6 +29,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "hv/json.hpp"
@@ -148,7 +149,11 @@ void RotationDistanceRunner::init_subjects() {
     UI_MANAGED_SUBJECT_INT(progress_, 0, "rot_dist_progress", subjects_);
     UI_MANAGED_SUBJECT_INT(busy_, 0, "rot_dist_busy", subjects_);
     UI_MANAGED_SUBJECT_INT(has_result_, 0, "rot_dist_has_result", subjects_);
+    UI_MANAGED_SUBJECT_INT(has_marks_, 0, "rot_dist_has_marks", subjects_);
     UI_MANAGED_SUBJECT_INT(has_detail_, 0, "rot_dist_has_detail", subjects_);
+    UI_MANAGED_SUBJECT_INT(mark_tenths_, 0, "rot_dist_mark_tenths", subjects_);
+    UI_MANAGED_SUBJECT_INT(asked_tenths_, 0, "rot_dist_asked_tenths", subjects_);
+    UI_MANAGED_SUBJECT_INT(fed_tenths_, 0, "rot_dist_fed_tenths", subjects_);
     UI_MANAGED_SUBJECT_INT(marking_, 0, "rot_dist_marking", subjects_);
     UI_MANAGED_SUBJECT_INT(match_count_, 0, "rot_dist_match_count", subjects_);
     UI_MANAGED_SUBJECT_INT(match_, 0, "rot_dist_match", subjects_);
@@ -165,9 +170,10 @@ void RotationDistanceRunner::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(detail_.subject, detail_.buf, "", "rot_dist_detail", subjects_);
     UI_MANAGED_SUBJECT_STRING(live_.subject, live_.buf, "", "rot_dist_live", subjects_);
     UI_MANAGED_SUBJECT_STRING(mark_label_.subject, mark_label_.buf, "", "rot_dist_mark", subjects_);
-    UI_MANAGED_SUBJECT_STRING(asked_.subject, asked_.buf, "", "rot_dist_asked", subjects_);
+    UI_MANAGED_SUBJECT_STRING(marks_.subject, marks_.buf, "", "rot_dist_marks", subjects_);
     UI_MANAGED_SUBJECT_STRING(moved_.subject, moved_.buf, "", "rot_dist_moved", subjects_);
     UI_MANAGED_SUBJECT_STRING(error_.subject, error_.buf, "", "rot_dist_error", subjects_);
+    UI_MANAGED_SUBJECT_STRING(target_.subject, target_.buf, "", "rot_dist_target", subjects_);
     UI_MANAGED_SUBJECT_STRING(new_value_.subject, new_value_.buf, "", "rot_dist_new", subjects_);
     UI_MANAGED_SUBJECT_STRING(back_.subject, back_.buf, "", "rot_dist_back", subjects_);
     UI_MANAGED_SUBJECT_STRING(skip_.subject, skip_.buf, "", "rot_dist_skip", subjects_);
@@ -610,6 +616,13 @@ void RotationDistanceRunner::mark_gone() {
     }
 }
 
+void RotationDistanceRunner::correct_mark(double mm) {
+    if (flow_) {
+        flow_->correct_mark(mm);
+        step({});
+    }
+}
+
 void RotationDistanceRunner::edit_measurement() {
     if (flow_) {
         flow_->edit_measurement();
@@ -722,7 +735,14 @@ void RotationDistanceRunner::publish() {
             detail = lv_tr("Filament should come out of the nozzle.");
         } else if (f.planned_mm() > 0.0) {
             title = lv_tr("Ready to extrude");
-            detail = lv_tr("Leave the filament free to move. This is slow on purpose.");
+            detail = f.coarse() || f.planned_mm() >= rotation_distance::kFullLengthMm
+                         ? std::string(lv_tr("Leave the filament free to move. This is slow on "
+                                             "purpose."))
+                         : fmt::format(fmt::runtime(lv_tr("Leave the filament free to move. A mark "
+                                                          "at {} mm or more extrudes the full {} "
+                                                          "mm, which is more exact.")),
+                                       static_cast<int>(rotation_distance::kFullMarkMm),
+                                       static_cast<int>(rotation_distance::kFullLengthMm));
         } else if (f.mark_mm() > 0.0) {
             title = lv_tr("The mark is too close");
             detail = fmt::format(
@@ -736,12 +756,13 @@ void RotationDistanceRunner::publish() {
     case Stage::Extruding:
         title = lv_tr("Extruding");
         detail = lv_tr("Do not touch the filament until this is done.");
-        progress = static_cast<int>(f.extruded_mm() * 100.0 / f.requested_mm());
-        live = fmt::format("{:.0f} / {:.0f} mm", f.extruded_mm(), f.requested_mm());
+        live = fmt::format("{:.0f} / {:.0f} mm", f.extruding_mm(now()), f.requested_mm());
         break;
     case Stage::Measure:
-        title = lv_tr("Measure again");
-        detail = lv_tr("Measure from the same point to the mark.");
+        title = lv_tr("Measure what remains");
+        detail = fmt::format(
+            fmt::runtime(lv_tr("{} mm was extruded. Measure from the same point to the mark.")),
+            std::lround(f.requested_mm()));
         break;
     case Stage::Result:
         publish_result();
@@ -758,7 +779,7 @@ void RotationDistanceRunner::publish() {
         if (f.save_outcome() == SaveOutcome::NextRestart) {
             detail = lv_tr(settings_apply::saved_for_next_restart_message());
         } else if (f.must_verify()) {
-            detail = lv_tr("That was a big change. Measure again to check it.");
+            detail = lv_tr("That was a big change. Run it again to check it.");
         } else {
             detail = lv_tr("Flow ratios tuned in your slicer were set on the old value. Check "
                            "them again.");
@@ -774,9 +795,19 @@ void RotationDistanceRunner::publish() {
     }
     lv_subject_set_int(&marking_, marking ? 1 : 0);
     live_.set(live);
-    mark_label_.set(f.mark_mm() > 0.0
-                        ? mm_text(f.mark_mm(), 2)
-                        : fmt::format("~{:.0f} mm", rotation_distance::kSuggestedMarkMm));
+    if (stage == Stage::Measure) {
+        mark_label_.set("? mm");
+    } else if (stage == Stage::Result && f.remaining_mm() > 0.0) {
+        mark_label_.set(mm_text(f.remaining_mm(), 2));
+    } else {
+        mark_label_.set(f.mark_mm() > 0.0
+                            ? mm_text(f.mark_mm(), 2)
+                            : fmt::format("~{:.0f} mm", rotation_distance::kSuggestedMarkMm));
+    }
+    lv_subject_set_int(&mark_tenths_, static_cast<int>(std::lround(f.mark_mm() * 10.0)));
+    const double fed = stage == Stage::Result ? f.result().actual_mm : f.extruding_mm(now());
+    lv_subject_set_int(&asked_tenths_, static_cast<int>(std::lround(f.requested_mm() * 10.0)));
+    lv_subject_set_int(&fed_tenths_, static_cast<int>(std::lround(fed * 10.0)));
     lv_subject_set_int(&progress_, progress);
     lv_subject_set_int(&busy_, f.busy() || stage == Stage::Saving ? 1 : 0);
     const auto& matches = f.matches();
@@ -798,9 +829,13 @@ void RotationDistanceRunner::publish_result() {
     const auto& r = f.result();
     const bool measured = r.verdict != Verdict::MarkGone;
     const bool usable = measured && r.verdict != Verdict::NoFeed;
-    asked_.set(mm_text(r.requested_mm, 0));
+    lv_subject_set_int(&has_marks_, f.remaining_mm() > 0.0 ? 1 : 0);
+    marks_.set(f.remaining_mm() > 0.0
+                   ? fmt::format("{:.2f} - {:.2f} mm", f.mark_mm(), f.remaining_mm())
+                   : "");
     moved_.set(measured ? mm_text(r.actual_mm, 2) : "");
-    error_.set(measured ? fmt::format("{:+.1f}%", r.error_percent) : "");
+    error_.set(measured ? fmt::format("{:.0f} mm, {:+.1f}%", r.requested_mm, r.error_percent) : "");
+    target_.set(fmt::format(fmt::runtime(lv_tr("should be {:.2f}")), f.mark_mm() - r.requested_mm));
     new_value_.set(usable ? mm_text(r.rotation_distance, 3) : "--");
     now_value_.set(mm_text(f.params().drive.rotation_distance, 3));
     now_gear_.set(gear_line(f.params().drive.gear_text));
@@ -813,14 +848,31 @@ void RotationDistanceRunner::publish_result() {
         detail = lv_tr("The difference is smaller than a caliper can tell. Nothing to change.");
         break;
     case Verdict::Trim:
-        title = lv_tr("New rotation distance");
+        title =
+            fmt::format(fmt::runtime(r.error_percent < 0.0 ? lv_tr("Extrudes {:.1f}% too little")
+                                                           : lv_tr("Extrudes {:.1f}% too much")),
+                        std::fabs(r.error_percent));
+        detail = fmt::format(
+            fmt::runtime(
+                r.error_percent < 0.0
+                    ? lv_tr("One turn of the gear moves {:.3f} mm, not {:.3f}. With the new "
+                            "value Klipper turns it a little more.")
+                    : lv_tr("One turn of the gear moves {:.3f} mm, not {:.3f}. With the new "
+                            "value Klipper turns it a little less.")),
+            r.rotation_distance, f.params().drive.rotation_distance);
         break;
     case Verdict::GearSuspect:
-        title = lv_tr("Far off: check the gears");
-        detail = f.matches().empty()
-                     ? lv_tr("A gear ratio in the config is probably wrong, but no extruder we "
-                             "know fits. Measure again to be sure.")
-                     : lv_tr("The gear ratio in the config probably belongs to another extruder.");
+        title = lv_tr("Far off: check both distances");
+        if (!f.matches().empty()) {
+            detail = lv_tr("If they are right, the gear ratio in the config probably belongs to "
+                           "another extruder.");
+        } else if (f.far_off_repeated()) {
+            title = lv_tr("Far off twice");
+            detail = lv_tr("The gear ratio in the config is probably wrong, but no extruder we "
+                           "know fits.");
+        } else {
+            detail = lv_tr("If they are right, run it again. A result that repeats can be saved.");
+        }
         break;
     case Verdict::NoFeed:
         title = lv_tr("The filament hardly moved");
@@ -834,7 +886,7 @@ void RotationDistanceRunner::publish_result() {
         break;
     case Verdict::Recheck:
         title = lv_tr("Close enough for a full test");
-        detail = lv_tr("20 mm is too short to be exact. Measure again over the full length.");
+        detail = lv_tr("20 mm is too short to be exact. Run it again over the full length.");
         break;
     }
     if (f.save_outcome() == SaveOutcome::Failed) {
@@ -854,8 +906,8 @@ void RotationDistanceRunner::set_words(const std::string& title, const std::stri
 void RotationDistanceRunner::publish_buttons() {
     const Flow& f = *flow_;
     const char* back = lv_tr("Stop");
-    const char* skip = nullptr;
-    const char* primary = nullptr;
+    std::string skip;
+    std::string primary;
     bool primary_off = false;
     switch (f.stage()) {
     case Stage::Setup:
@@ -863,18 +915,23 @@ void RotationDistanceRunner::publish_buttons() {
     case Stage::Extruding:
         break;
     case Stage::Mark:
-        skip = f.mark_mm() > 0.0 ? lv_tr("Change distance") : lv_tr("Extrude 10 mm");
-        primary = f.planned_mm() > 0.0 ? lv_tr("Extrude") : lv_tr("Enter distance");
+        skip = f.mark_mm() > 0.0
+                   ? std::string(lv_tr("Change distance"))
+                   : fmt::format(fmt::runtime(lv_tr("Load {} mm")), std::lround(f.prime_mm()));
+        primary = f.planned_mm() > 0.0 ? fmt::format(fmt::runtime(lv_tr("Extrude {} mm")),
+                                                     std::lround(f.planned_mm()))
+                                       : std::string(lv_tr("Enter distance to mark"));
         primary_off = f.busy();
         break;
     case Stage::Measure:
         skip = lv_tr("The mark went in");
-        primary = lv_tr("Enter distance");
+        primary = lv_tr("Enter remaining distance");
         break;
     case Stage::Result:
         back = lv_tr("Close");
-        primary = lv_tr("Measure again");
+        primary = lv_tr("Run again");
         if (f.result().verdict == Verdict::Trim) {
+            skip = primary;
             primary = lv_tr("Save");
         } else if (f.result().verdict == Verdict::Accurate) {
             back = nullptr;
@@ -882,7 +939,7 @@ void RotationDistanceRunner::publish_buttons() {
         } else if (!f.matches().empty()) {
             skip = primary;
             primary = lv_tr("Fix the gears");
-        } else if (f.result().verdict == Verdict::GearSuspect) {
+        } else if (f.result().verdict == Verdict::GearSuspect && f.far_off_repeated()) {
             skip = lv_tr("Save anyway");
         }
         break;
@@ -899,9 +956,9 @@ void RotationDistanceRunner::publish_buttons() {
         primary = lv_tr("Done");
         if (f.must_verify()) {
             back = lv_tr("Close");
-            primary = lv_tr("Measure again");
+            primary = lv_tr("Run again");
         } else if (f.save_outcome() == SaveOutcome::Applied) {
-            skip = lv_tr("Measure again");
+            skip = lv_tr("Run again");
         }
         break;
     case Stage::Ended:
@@ -912,15 +969,15 @@ void RotationDistanceRunner::publish_buttons() {
     if (back) {
         back_.set(back);
     }
-    if (skip) {
+    if (!skip.empty()) {
         skip_.set(skip);
     }
-    if (primary) {
+    if (!primary.empty()) {
         primary_.set(primary);
     }
     lv_subject_set_int(&back_hidden_, back ? 0 : 1);
-    lv_subject_set_int(&skip_hidden_, skip && !f.busy() ? 0 : 1);
-    lv_subject_set_int(&primary_hidden_, primary ? 0 : 1);
+    lv_subject_set_int(&skip_hidden_, !skip.empty() && !f.busy() ? 0 : 1);
+    lv_subject_set_int(&primary_hidden_, primary.empty() ? 1 : 0);
     lv_subject_set_int(&primary_off_, primary_off ? 1 : 0);
 }
 

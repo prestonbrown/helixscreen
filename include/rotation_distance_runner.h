@@ -75,6 +75,8 @@ class RotationDistanceRunner {
     void extrude();
     void measured(double remaining_mm);
     void mark_gone();
+    /// The distance before extruding, typed wrong.
+    void correct_mark(double mm);
     void edit_measurement();
     void save();
     void show_gears();
@@ -166,7 +168,11 @@ class RotationDistanceRunner {
     helix::Subject progress_{};
     helix::Subject busy_{};
     helix::Subject has_result_{};
+    helix::Subject has_marks_{};
     helix::Subject has_detail_{};
+    helix::Subject mark_tenths_{};
+    helix::Subject asked_tenths_{};
+    helix::Subject fed_tenths_{};
     helix::Subject marking_{};
     helix::Subject match_count_{};
     helix::Subject match_{};
@@ -182,9 +188,10 @@ class RotationDistanceRunner {
     Text<384> detail_;
     Text<32> live_;
     Text<24> mark_label_;
-    Text<24> asked_;
+    Text<32> marks_;
     Text<24> moved_;
-    Text<24> error_;
+    Text<32> error_;
+    Text<48> target_;
     Text<24> new_value_;
     Text<48> back_;
     Text<48> skip_;

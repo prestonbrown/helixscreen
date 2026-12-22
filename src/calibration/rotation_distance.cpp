@@ -81,7 +81,8 @@ double extrude_length_for(double mark_mm, bool coarse) {
     if (coarse) {
         return kCoarseLengthMm;
     }
-    return mark_mm >= kFullLengthMm + kMarkMarginMm ? kFullLengthMm : kShortLengthMm;
+    const double steps = std::floor(mark_mm / (kLengthStepMm * kFullMarkMm / kFullLengthMm));
+    return std::clamp(steps * kLengthStepMm, kShortLengthMm, kFullLengthMm);
 }
 
 Result evaluate(const Drive& drive, double requested_mm, double mark_mm, double remaining_mm,

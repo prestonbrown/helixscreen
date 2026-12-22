@@ -5,6 +5,7 @@
 #include "ui_callback_helpers.h"
 #include "ui_component_keypad.h"
 #include "ui_nav.h"
+#include "ui_toast_manager.h"
 
 #include "core/static_panel_registry.h"
 #include "rotation_distance_runner.h"
@@ -51,6 +52,8 @@ void RotationDistanceOverlay::register_callbacks() {
         {"on_rot_dist_skip", [](lv_event_t*) { get_rotation_distance_overlay().skip_clicked(); }},
         {"on_rot_dist_primary",
          [](lv_event_t*) { get_rotation_distance_overlay().primary_clicked(); }},
+        {"on_rot_dist_edit_mark",
+         [](lv_event_t*) { get_rotation_distance_overlay().enter_distance(); }},
         {"on_rot_dist_edit",
          [](lv_event_t*) { with_runner([](RotationDistanceRunner& r) { r.edit_measurement(); }); }},
         {"on_rot_dist_match",
@@ -68,20 +71,28 @@ void RotationDistanceOverlay::enter_distance() {
         return;
     }
     const bool after = flow->stage() == Stage::Measure;
+    const bool correcting = flow->stage() == Stage::Result;
     ui_keypad_config_t config{};
     config.min_value = 0.0f;
     config.max_value = static_cast<float>(rotation_distance::kMaxMarkMm);
     config.allow_decimal = true;
     config.max_fraction_digits = 2;
-    config.title_label = after ? lv_tr("Distance left") : lv_tr("Distance to the mark");
+    config.title_label = after ? lv_tr("Remaining distance") : lv_tr("Distance to the mark");
     config.unit_label = "mm";
     // The keypad covers this screen, which ends lifetime_; object_lifetime_ goes on.
-    config.on_confirm = [after, token = object_lifetime_.token()](float v) {
+    config.on_confirm = [after, correcting, token = object_lifetime_.token()](float v) {
         if (token.expired()) {
             return;
         }
-        with_runner([after, v](RotationDistanceRunner& r) {
-            after ? r.measured(static_cast<double>(v)) : r.set_mark(static_cast<double>(v));
+        with_runner([after, correcting, v](RotationDistanceRunner& r) {
+            const auto mm = static_cast<double>(v);
+            if (after) {
+                r.measured(mm);
+            } else if (correcting) {
+                r.correct_mark(mm);
+            } else {
+                r.set_mark(mm);
+            }
         });
     };
     ui_keypad_show(&config);
@@ -185,7 +196,16 @@ void RotationDistanceOverlay::on_deactivating(DeactivateReason reason) {
 }
 
 void RotationDistanceOverlay::on_dismissed() {
-    with_runner([](RotationDistanceRunner& r) { r.cancel(); });
+    with_runner([](RotationDistanceRunner& r) {
+        const bool was_hot = r.running() && r.flow()->holds_heater();
+        r.cancel();
+        // The screen that showed the run is gone, so say that the run is too.
+        if (was_hot && !r.flow()->holds_heater() &&
+            r.flow()->end_reason() == rotation_distance::EndReason::Canceled) {
+            ToastManager::instance().show(ToastSeverity::INFO,
+                                          lv_tr("Calibration stopped. The nozzle heater is off."));
+        }
+    });
 }
 
 void open_rotation_distance_overlay() {

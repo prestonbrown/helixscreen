@@ -176,6 +176,7 @@ translations:
   2. Take the PEI sheet off the bed when asked: 2. Take the PEI sheet off the bed when asked
   20 minutes: 20 minutes
   20 mm is too short to be exact. Measure again over the full length.: 20 mm is too short to be exact. Measure again over the full length.
+  20 mm is too short to be exact. Run it again over the full length.: 20 mm is too short to be exact. Run it again over the full length.
   24 Hour: 24 Hour
   24-hour: 24-hour
   24H: 24H
@@ -949,6 +950,7 @@ translations:
   Calibration saved: Calibration saved
   Calibration saved but cannot apply on SDL display: Calibration saved but cannot apply on SDL display
   Calibration stopped: Calibration stopped
+  Calibration stopped. The nozzle heater is off.: Calibration stopped. The nozzle heater is off.
   Calibration succeeded, but the frequency chart data couldn't be read.: Calibration succeeded, but the frequency chart data couldn't be read.
   Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer.: Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer.
   Calibration timed out. Please try again.: Calibration timed out. Please try again.
@@ -1477,6 +1479,7 @@ translations:
   Load stopped: Load stopped
   "Load, unload, purge, and extrude filament": "Load, unload, purge, and extrude filament"
   Load {}: Load {}
+  Load {} mm: Load {} mm
   "Load, unload, and purge from here. Choose a material to set its temperatures first.": "Load, unload, and purge from here. Choose a material to set its temperatures first."
   "Load, unload, and swap spools, set temperatures, and monitor runout sensors.": "Load, unload, and swap spools, set temperatures, and monitor runout sensors."
   Long hair: Long hair
@@ -1925,10 +1928,12 @@ translations:
   Enter a value from 0 to {}: Enter a value from 0 to {}
   Enter an IP address.: Enter an IP address.
   Enter distance: Enter distance
+  Enter distance to mark: Enter distance to mark
   Enter it again: Enter it again
   Enter network name: Enter network name
   Enter password: Enter password
   Enter printer IP address first: Enter printer IP address first
+  Enter remaining distance: Enter remaining distance
   Enter the IP address and port of your Spoolman server.: Enter the IP address and port of your Spoolman server.
   Entry: Entry
   Entry Sensor: Entry Sensor
@@ -2017,6 +2022,7 @@ translations:
   'Extrude failed: {}': 'Extrude failed: {}'
   Extrude may still be running — response timed out: Extrude may still be running — response timed out
   Extrude more: Extrude more
+  Extrude {} mm: Extrude {} mm
   Extrude/retract feedrate (Saved): Extrude/retract feedrate (Saved)
   Extruded past the nozzle after each load: Extruded past the nozzle after each load
   Extruder: Extruder
@@ -2033,6 +2039,8 @@ translations:
   Extruder motor calibration failed: Extruder motor calibration failed
   Extruder to Nozzle: Extruder to Nozzle
   Extruder too cold: Extruder too cold
+  Extrudes {:.1f}% too little: Extrudes {:.1f}% too little
+  Extrudes {:.1f}% too much: Extrudes {:.1f}% too much
   Extruding: Extruding
   'Extruding prime line...': 'Extruding prime line...'
   Extruding...: Extruding...
@@ -2181,6 +2189,8 @@ translations:
   FanSelect: FanSelect
   Fans: Fans
   Fans besides the part cooling fan. Control them on the Fans screen.: Fans besides the part cooling fan. Control them on the Fans screen.
+  Far off twice: Far off twice
+  'Far off: check both distances': 'Far off: check both distances'
   'Far off: check the gears': 'Far off: check the gears'
   Far too much came out: Far too much came out
   Farther: Farther
@@ -2347,6 +2357,7 @@ translations:
   'Firmware restart failed: {}': 'Firmware restart failed: {}'
   Firmware restarting...: Firmware restarting...
   Firmware saved X = Y's value; the measured X result was discarded: Firmware saved X = Y's value; the measured X result was discarded
+  First distance: First distance
   First it heats and homes, about {}: First it heats and homes, about {}
   First pull: First pull
   First-Layer Coach: First-Layer Coach
@@ -2792,6 +2803,8 @@ translations:
   If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.: If the nozzles are fitted as the file says, set them in Settings > Printing > Toolhead.
   The size is saved and takes effect at the next Klipper restart.: The size is saved and takes effect at the next Klipper restart.
   If the extruder has no tension lever, see your printer's manual.: If the extruder has no tension lever, see your printer's manual.
+  If they are right, run it again. A result that repeats can be saved.: If they are right, run it again. A result that repeats can be saved.
+  If they are right, the gear ratio in the config probably belongs to another extruder.: If they are right, the gear ratio in the config probably belongs to another extruder.
   Ignore: Ignore
   Ignore the click that fires when you lift after scrolling: Ignore the click that fires when you lift after scrolling
   'Ignored: never warns': 'Ignored: never warns'
@@ -3103,6 +3116,7 @@ translations:
   Leave empty for no unit: Leave empty for no unit
   Leave it: Leave it
   Leave it off: Leave it off
+  Leave the filament free to move. A mark at {} mm or more extrudes the full {} mm, which is more exact.: Leave the filament free to move. A mark at {} mm or more extrudes the full {} mm, which is more exact.
   Leave the filament free to move. This is slow on purpose.: Leave the filament free to move. This is slow on purpose.
   Leave this off for a clogged nozzle.: Leave this off for a clogged nozzle.
   LedSelect: LedSelect
@@ -3368,6 +3382,7 @@ translations:
   Mark available failed: Mark available failed
   Mark done: Mark done
   Mark it about 120 mm from a fixed point, such as the inlet: Mark it about 120 mm from a fixed point, such as the inlet
+  Mark it about 120 mm from a fixed point, such as the inlet or the end of the PTFE tube: Mark it about 120 mm from a fixed point, such as the inlet or the end of the PTFE tube
   Mark it and measure to the mark with a caliper: Mark it and measure to the mark with a caliper
   Mark {} done?: Mark {} done?
   Master volume level: Master volume level
@@ -3406,6 +3421,7 @@ translations:
   Measure each toolhead's X, Y and Z offset (about 20 minutes): Measure each toolhead's X, Y and Z offset (about 20 minutes)
   Measure every tool's XYZ offset automatically: Measure every tool's XYZ offset automatically
   Measure from that point to the mark: Measure from that point to the mark
+  Measure from that point to the mark and enter it: Measure from that point to the mark and enter it
   Measure from the same point to the mark.: Measure from the same point to the mark.
   Measure pressure advance: Measure pressure advance
   Measure pressure advance automatically: Measure pressure advance automatically
@@ -3413,6 +3429,7 @@ translations:
   Measure this zone first: Measure this zone first
   ? Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
   : Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed.
+  Measure what remains: Measure what remains
   Measure your own: Measure your own
   Measured: Measured
   Measured (shaper off): Measured (shaper off)
@@ -3936,6 +3953,8 @@ translations:
   One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance).: One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance).
   One save for everything. Klipper may restart.: One save for everything. Klipper may restart.
   One tap runs this macro. Dangerous macros still ask.: One tap runs this macro. Dangerous macros still ask.
+  One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little less.: One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little less.
+  One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.
   One-time setup: One-time setup
   'Only on {0}: {1} Hz': 'Only on {0}: {1} Hz'
   Only what the steps you picked need, asked once: Only what the steps you picked need, asked once
@@ -4473,6 +4492,7 @@ translations:
   Purging old filament: Purging old filament
   Purging...: Purging...
   Push it in by hand and extrude until it comes out: Push it in by hand and extrude until it comes out
+  Push it in by hand and load until plastic comes out: Push it in by hand and load until plastic comes out
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: Push the cleaning filament into the extruder until it stops, then tap Extrude.
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.
   Push the filament into the head until the extruder grabs it, then try again.: Push the filament into the head until the extruder grabs it, then try again.
@@ -4619,6 +4639,7 @@ translations:
   Remaining: Remaining
   Remaining (g): Remaining (g)
   Remaining Weight (g): Remaining Weight (g)
+  Remaining distance: Remaining distance
   Remaining weight: Remaining weight
   Remap tools and Endless Spool backups: Remap tools and Endless Spool backups
   Remember slot spool details across an eject: Remember slot spool details across an eject
@@ -4844,6 +4865,7 @@ translations:
   Run a cold pull or replace the nozzle: Run a cold pull or replace the nozzle
   Run a fingernail across the strip and look at it closely, then compare.: Run a fingernail across the strip and look at it closely, then compare.
   Run a macro you choose, in one tap: Run a macro you choose, in one tap
+  Run again: Run again
   Run brush cleaning sequence: Run brush cleaning sequence
   Run everything again · about {} min: Run everything again · about {} min
   Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves): Run filament load/unload even when the nozzle is cold (for macros that heat the nozzle themselves)
@@ -5692,6 +5714,7 @@ translations:
   That turn didn't register yet. Tighten {0} a little more.: That turn didn't register yet. Tighten {0} a little more.
   That turn didn't register yet. Tighten {0} one more full turn.: That turn didn't register yet. Tighten {0} one more full turn.
   That was a big change. Measure again to check it.: That was a big change. Measure again to check it.
+  That was a big change. Run it again to check it.: That was a big change. Run it again to check it.
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load
   The ACE state can't be read.: The ACE state can't be read.
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -5880,6 +5903,7 @@ translations:
   The gateway does not answer ping, but the internet works: The gateway does not answer ping, but the internet works
   The gateway is not a valid address.: The gateway is not a valid address.
   The gateway is not on the same subnet as the IP address.: The gateway is not on the same subnet as the IP address.
+  The gear ratio in the config is probably wrong, but no extruder we know fits.: The gear ratio in the config is probably wrong, but no extruder we know fits.
   The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight.: The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight.
   The gear ratio in the config probably belongs to another extruder.: The gear ratio in the config probably belongs to another extruder.
   The head did not go back into its dock.: The head did not go back into its dock.
@@ -7286,6 +7310,7 @@ translations:
   runs on its own: runs on its own
   screwdriver or hex key: screwdriver or hex key
   set manually: set manually
+  should be {:.2f}: should be {:.2f}
   similar color: similar color
   sleep {} min: sleep {} min
   slots): slots)
@@ -7490,6 +7515,7 @@ translations:
   '{} missing': '{} missing'
   '{} mm above last time': '{} mm above last time'
   '{} mm below last time': '{} mm below last time'
+  '{} mm was extruded. Measure from the same point to the mark.': '{} mm was extruded. Measure from the same point to the mark.'
   '{} more taps to {} beta features': '{} more taps to {} beta features'
   '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.'
   '{} needs the HelixPrint plugin. Printing original file.': '{} needs the HelixPrint plugin. Printing original file.'

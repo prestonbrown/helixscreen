@@ -43,17 +43,20 @@ struct KnownExtruder {
 };
 [[nodiscard]] const std::vector<KnownExtruder>& known_extruders();
 
-/// Extruded for a normal measurement, and what stays between the mark and the reference
-/// point afterwards, so a result slightly long still leaves a mark to measure to.
+/// Extruded for a normal measurement: as much as the mark allows between these two, in
+/// kLengthStepMm steps. A tenth more stays between the mark and the reference point, so a
+/// result as long as a trim can be still leaves a mark to measure to.
 inline constexpr double kFullLengthMm = 100.0;
 inline constexpr double kShortLengthMm = 50.0;
-inline constexpr double kMarkMarginMm = 10.0;
+inline constexpr double kLengthStepMm = 10.0;
+/// The mark distance that gets kFullLengthMm.
+inline constexpr double kFullMarkMm = 110.0;
 /// After a mark that ran into the extruder: short enough for a 5:1 error to stay visible
 /// from the suggested mark.
 inline constexpr double kCoarseLengthMm = 20.0;
 /// Where the screen suggests the mark. A common caliper reads 150 mm.
 inline constexpr double kSuggestedMarkMm = 120.0;
-inline constexpr double kMinMarkMm = kShortLengthMm + kMarkMarginMm;
+inline constexpr double kMinMarkMm = 60.0;
 inline constexpr double kMaxMarkMm = 200.0;
 
 /// How much to extrude with the mark @p mark_mm from the reference point; 0 when the mark
