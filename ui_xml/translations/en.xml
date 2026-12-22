@@ -2224,6 +2224,7 @@
   <translation tag="Fit the heater model with the part fan off" en="Fit the heater model with the part fan off"/>
   <translation tag="Fit the induction heater&apos;s safety model" en="Fit the induction heater&apos;s safety model"/>
   <translation tag="Fix or remove that include line, then restart Klipper." en="Fix or remove that include line, then restart Klipper."/>
+  <translation tag="Fix the cause, then run the command again. A Klipper restart also clears the error." en="Fix the cause, then run the command again. A Klipper restart also clears the error."/>
   <translation tag="Fix the macro on that line, then restart Klipper." en="Fix the macro on that line, then restart Klipper."/>
   <translation tag="Fix the reason shown for the shutdown, then restart the firmware." en="Fix the reason shown for the shutdown, then restart the firmware."/>
   <translation tag="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper." en="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper."/>
@@ -5573,6 +5574,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." en="The corners, from above and the side. Measure up from the plate."/>
   <translation tag="The curve draws in as the axis sweeps" en="The curve draws in as the axis sweeps"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" en="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism"/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." en="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" en="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" en="The drawing shown for this unit. Automatic uses what the system reports"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." en="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers."/>

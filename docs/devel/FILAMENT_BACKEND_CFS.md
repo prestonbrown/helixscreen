@@ -247,7 +247,7 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   `finish_action` verification reads the intent latched at dispatch instead. The phase synth does
   not write. A command the app did not dispatch (a print's tool change, a macro, the box's
   screen) borrows that direction for as long as it runs, so the bar and the busy state show, and
-  hands IDLE back at its end. Any command that stopped or failed, the app's own included, sets
+  hands IDLE back at its end. Any command that stopped, the app's own included, sets
   `AmsSystemInfo::operation_stopped`, so telemetry does not record its idle as a success: with a
   print open the module only warns, and the app's script still succeeds. A stopped command
   (`state` not `running`) names no step and offers no step list.
@@ -275,6 +275,51 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   The same count marks a borrowed command (a console `BOX_UNLOAD`) that ends `null` after such a
   line as stopped for telemetry; his warnings during a command (an uncalibrated cutter, an unknown
   RFID tag) come before its last running frame and do not count.
+- **Failed script:** Klipper refusing the app's script, or a command in it raising, ends the
+  operation in ERROR with the module's fault (below) or the error as the status line, so
+  telemetry records a failure classed by that text and AmsErrorBridge raises the fault. A
+  timeout, a lost connection or a failure before the script went out says nothing of the
+  outcome: IDLE, marked `operation_stopped`. The user's next command clears it. The refusal
+  reaches the user once: here the backend claims the RPC report (`caller_surfaces_errors`), so
+  GcodeErrorRouter's toast of the same `!!` prose stands down for the bridge's dialog. On stock
+  firmware the `!!` copy is a coded raise the router decodes with unit and slot, so that dialog
+  is the report: the ERROR lasts one sync, for telemetry, then settles to IDLE, and Reset's
+  `BOX_ERROR_CLEAR` clears the box's own error.
+- **Box faults:** the module latches a fatal fault per box in `boxes[i].fault` (`category`
+  `fatal`, `title`, `message`) until the box answers OK again or a new command takes the path;
+  the top level carries no `fault`. Outside a print an idle machine, or the app's failed command,
+  shows it as ERROR with "<title>. <message>" on the status line until the box drops it, a new
+  command starts, or Klipper restarts. A console command that failed reaches ERROR this way too.
+  In a print the module pauses the job and states its own instruction, so the fault is left to
+  it. An `advisory` fault (a box off the load path, a noisy cable) is no error.
+- **UI preheat:** an unload the sidebar starts on a cold nozzle heats first and sends the script
+  after, so the backend publishes no action through that wait. `holds_optimistic_action` keeps
+  the sidebar's HEATING and its step list up until the backend's first action. The sidebar calls
+  `note_operation_pending()` first: a fault the box still holds from the last command is set
+  aside, so it neither ends the hold nor raises ERROR while the nozzle heats. It stands again
+  when the operation dispatches, when the sidebar abandons it (`note_operation_abandoned()`: a
+  canceled or failed preheat, a refusal), or when the box drops it or reports another; a fault
+  is its box's address and wording.
+- **No error clear:** box.py registers no `BOX_ERROR_CLEAR`, so `reset_available()` is false:
+  the sidebar hides Reset, the device operations overlay hides Home, and `reset()` refuses. A
+  fault's modal says what clears it instead: running the command again, or a Klipper restart.
+- **Uncalibrated cutter:** without `[box] cut_pos_x` in configfile (`cfs::has_cut_position`)
+  his unload and swap skip the cut and pull on filament still held at the nozzle, and
+  `CALIBRATE_CUT_POS` refuses while filament is loaded. With the toolhead sensor reading
+  filament, `head_filament_ops()` makes load and unload Unavailable. Load, unload, a swap sent
+  as a tool change, and turning bypass off (its `_free_filament` skips the cut too) all refuse
+  through `refuse_uncalibrated_cut()`, the reason saying to pull the filament out by hand and
+  calibrate. configfile changes only on a Klipper
+  restart (Kalico builds `configfile.settings` once, at config load), so a cutter calibration
+  recorded this session (`CalibrationHistory`) or CALIBRATE_CUT_POS's console line "Cut
+  calibration saved cut_pos_x=..." from any client lifts it too. A calibration from before the
+  app started is unseen until Klipper restarts, so the reason also names that restart. No signal
+  tells a Klipper restart the app missed from one it saw, so the app keeps no calibration across
+  its own restarts: keeping one could lift the gate over a position that was reverted.
+- **Known limit, stuck toolhead sensor:** the gate trusts the toolhead sensor. One stuck
+  reading filament (a faulty switch, or a broken piece above the cutter that cannot be pulled)
+  keeps load and unload Unavailable, and `CALIBRATE_CUT_POS` refuses too. The way out is the
+  console: set `[box] cut_pos_x` in printer.cfg and restart Klipper.
 - **Current slot:** a frame that reports no loaded bay clears the current slot while the module
   runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
   app's until the box names it. Without `operation` the old rule holds (kept while the action is

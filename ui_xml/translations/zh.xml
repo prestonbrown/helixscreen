@@ -2224,6 +2224,7 @@
   <translation tag="Fit the heater model with the part fan off" zh="在模型风扇关闭时测定加热器模型"/>
   <translation tag="Fit the induction heater&apos;s safety model" zh="测定感应加热器的安全模型"/>
   <translation tag="Fix or remove that include line, then restart Klipper." zh="请修正或删除该 include 行，然后重启 Klipper。"/>
+  <translation tag="Fix the cause, then run the command again. A Klipper restart also clears the error." zh="排除原因后重新运行该命令。重启 Klipper 也会清除该错误。"/>
   <translation tag="Fix the macro on that line, then restart Klipper." zh="请修正该行的宏，然后重启 Klipper。"/>
   <translation tag="Fix the reason shown for the shutdown, then restart the firmware." zh="请修复显示的关机原因，然后重启固件。"/>
   <translation tag="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper." zh="请修正拼写，或从打印机配置中删除该行，然后重启 Klipper。"/>
@@ -5573,6 +5574,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." zh="从上方和侧面观察拐角。从热床向上测量。"/>
   <translation tag="The curve draws in as the axis sweeps" zh="曲线随轴扫描绘制"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" zh="切刀未复位。请检查切刀机构上是否缠绕耗材"/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." zh="切刀未校准。请先手动将耗材从工具头中拉出，然后运行 校准 &gt; 切刀位置。刚校准过？请重启 Klipper 以载入该位置。"/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" zh="切刀未对准。请使用 CALIBRATE_CUT_POS 重新校准"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" zh="此单元显示的图示。自动使用系统报告的内容"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." zh="{1} 的驱动过热，通常是运行电流设置过高或驱动散热不足。"/>

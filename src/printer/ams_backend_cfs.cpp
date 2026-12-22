@@ -8,6 +8,7 @@
 #include "ams_fault_event.h"
 #include "ams_state.h"
 #include "ams_tool_map_sync.h"
+#include "calibration_history_store.h"
 #include "cfs_status_parse.h"
 #include "core/error_reporting.h"
 #include "core/observer_factory.h"
@@ -1008,6 +1009,8 @@ struct AmsBackendCfs::BoxFrame {
     std::optional<std::vector<int>> flat_runout_edges;
     /// The merged `state`: a delta omits it while unchanged.
     std::string bus_state;
+    /// The fatal fault a flat box's merged boxes[] holds.
+    std::optional<cfs::FatalBoxFault> box_fault;
     /// This frame's own `vender` entries, the insert edges' input.
     std::vector<cfs::BayVender> bay_venders;
     bool has_unit_data = false;
@@ -1331,6 +1334,7 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
         frame.flat_runout_edges = parse_flat_runout_edges(state);
     }
     frame.bus_state = helix::json_util::safe_string(state, "state", "");
+    frame.box_fault = is_flat ? cfs::parse_fatal_box_fault(state) : std::nullopt;
     frame.bay_venders = cfs::parse_bay_venders(box);
     frame.has_unit_data = has_unit_data;
     frame.print_holds_machine = print_holds_machine;
@@ -1635,6 +1639,77 @@ void AmsBackendCfs::apply_box_frame_locked(BoxFrame& f) {
     }
 
     converge_box_lanes_locked(f);
+    apply_box_fault_locked(f);
+}
+
+void AmsBackendCfs::note_operation_pending() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    acknowledged_box_fault_ = box_fault_;
+    if (system_info_.action == AmsAction::ERROR && box_notice_ == BoxNotice::Failed) {
+        clear_box_notice_locked(BoxNotice::Failed);
+        system_info_.action = AmsAction::IDLE;
+    }
+}
+
+bool AmsBackendCfs::failure_reported_by_firmware() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return failure_shown_by_console_;
+}
+
+void AmsBackendCfs::note_operation_abandoned() {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!acknowledged_box_fault_) {
+            return;
+        }
+        acknowledged_box_fault_.reset();
+        raise_box_fault_locked();
+    }
+    emit_event(EVENT_STATE_CHANGED);
+}
+
+void AmsBackendCfs::apply_box_fault_locked(const BoxFrame& f) {
+    if (!f.is_flat) {
+        return;
+    }
+    const bool had = box_fault_.has_value();
+    box_fault_ = f.box_fault;
+    if (box_fault_ != acknowledged_box_fault_) {
+        acknowledged_box_fault_.reset();
+    }
+    const bool shown = system_info_.action == AmsAction::ERROR && box_notice_ == BoxNotice::Failed;
+    if (!box_fault_) {
+        if (had && shown) {
+            spdlog::info("{} Box fault cleared - ERROR -> IDLE", backend_log_tag());
+            clear_box_notice_locked(BoxNotice::Failed);
+            system_info_.action = AmsAction::IDLE;
+        }
+        return;
+    }
+    // The fault the user is retrying past waits for that operation to end.
+    if (acknowledged_box_fault_) {
+        return;
+    }
+    raise_box_fault_locked();
+}
+
+void AmsBackendCfs::raise_box_fault_locked() {
+    if (!box_fault_) {
+        return;
+    }
+    const bool shown = system_info_.action == AmsAction::ERROR && box_notice_ == BoxNotice::Failed;
+    // In a print the module pauses the job and states what it needs, and a
+    // command still under way settles itself (the app's script through
+    // abort_action_state, which takes the fault's wording).
+    if (job_holds_machine(last_lifecycle_) || (system_info_.action != AmsAction::IDLE && !shown)) {
+        return;
+    }
+    if (!shown || box_notice_detail_ != box_fault_->text) {
+        spdlog::warn("{} Box fault on box {}: {}", backend_log_tag(), box_fault_->box,
+                     box_fault_->text);
+    }
+    system_info_.action = AmsAction::ERROR;
+    set_box_notice_locked(BoxNotice::Failed, box_fault_->text);
 }
 
 void AmsBackendCfs::apply_box_units_locked(BoxFrame& f) {
@@ -1807,10 +1882,17 @@ void AmsBackendCfs::begin_unit_settle() {
             const std::optional<ChuteWiperLine> wiper =
                 settings ? cfs::parse_chute_wiper(*settings) : std::nullopt;
             const bool chute = settings && cfs::has_chute_extrude_pos(*settings);
-            token.defer("AmsBackendCfs::unit_registration", [this, registration, wiper, chute]() {
-                apply_chute_config(wiper, chute);
-                apply_unit_registration(registration);
-            });
+            const std::optional<bool> cut =
+                settings ? cfs::has_cut_position(*settings) : std::nullopt;
+            token.defer("AmsBackendCfs::unit_registration",
+                        [this, registration, wiper, chute, cut]() {
+                            apply_chute_config(wiper, chute);
+                            {
+                                std::lock_guard<std::mutex> lock(mutex_);
+                                configured_cut_position_ = cut;
+                            }
+                            apply_unit_registration(registration);
+                        });
         },
         [this, token = lifetime_.token()](const MoonrakerError& err) {
             spdlog::warn("[AMS CFS] configfile query failed, no registered unit assumed: {}",
@@ -2259,6 +2341,10 @@ AmsError AmsBackendCfs::do_load_filament(int slot_index) {
     auto err = reject_if_flat_schema("Load");
     if (err.result != AmsResult::SUCCESS)
         return err;
+    // With filament in the toolhead a load is a swap, which cuts first.
+    if (auto refused = refuse_uncalibrated_cut(); !refused.success()) {
+        return refused;
+    }
 
     // The bypass sentinel is a target, not a bad slot. load_gcode() resolves
     // through CfsMaterialDb::slot_to_tnn(), which has no TNN for it, so this
@@ -2344,10 +2430,57 @@ AmsError AmsBackendCfs::do_load_filament(int slot_index) {
     return dispatch_action_script(std::move(gcode));
 }
 
+std::string AmsBackendCfs::uncalibrated_cutter_reason() const {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        // box_change.py's _cutter_ready(): without cut_pos_x the unload and the
+        // swap skip the cut and pull on filament still held at the nozzle.
+        // Nothing in the toolhead means nothing to cut.
+        if (macro_variant_ != CfsMacroVariant::Fork || configured_cut_position_ != false ||
+            !system_info_.filament_loaded || cut_position_saved_.load(std::memory_order_relaxed)) {
+            return {};
+        }
+    }
+    // The module takes the new position at once; configfile shows it only
+    // after Klipper's next restart.
+    if (helix::calibration::CalibrationHistory::instance().recorded_this_session("cutter")) {
+        return {};
+    }
+    // CALIBRATE_CUT_POS refuses while filament is loaded, so it comes out by hand.
+    // A calibration from before this app started is in effect but unseen until
+    // Klipper restarts: configfile is the only record of it.
+    return lv_tr("The cutter is not calibrated. Pull the filament out of the toolhead by hand, "
+                 "then run Calibration > Cutter position. Just calibrated it? Restart Klipper "
+                 "to load the position.");
+}
+
+AmsError AmsBackendCfs::refuse_uncalibrated_cut() const {
+    std::string reason = uncalibrated_cutter_reason();
+    if (reason.empty()) {
+        return AmsErrorHelper::success();
+    }
+    return AmsError(AmsResult::WRONG_STATE, "Cutter position not calibrated", std::move(reason),
+                    "");
+}
+
+HeadFilamentOps AmsBackendCfs::head_filament_ops(int head) const {
+    HeadFilamentOps ops = AmsBackend::head_filament_ops(head);
+    if (std::string reason = uncalibrated_cutter_reason(); !reason.empty()) {
+        ops.load = FilamentOpSupport::Unavailable;
+        ops.unload = FilamentOpSupport::Unavailable;
+        ops.load_reason = reason;
+        ops.unload_reason = std::move(reason);
+    }
+    return ops;
+}
+
 AmsError AmsBackendCfs::do_unload_filament(int slot_index) {
     auto err = reject_if_flat_schema("Unload");
     if (err.result != AmsResult::SUCCESS)
         return err;
+    if (auto refused = refuse_uncalibrated_cut(); !refused.success()) {
+        return refused;
+    }
 
     // The slot is passed on although CFS ignores it for a bay and
     // runs one unload script: the bypass sentinel needs it, because the
@@ -2403,6 +2536,11 @@ AmsError AmsBackendCfs::do_change_tool(int tool) {
         // base's per-lane arm reaches only the inline get_topology() constant.
         needs_unload = needs_unload_before_load(system_info_, tool);
     }
+    // A swap cuts first: the same gate as an unload.
+    if (auto refused = needs_unload ? refuse_uncalibrated_cut() : AmsErrorHelper::success();
+        !refused.success()) {
+        return refused;
+    }
 
     // `tool` is a routing key over firmware's T0-T15 table, not a bay index:
     // plan_load() feeds a lane's mapped_tool here verbatim, and that key can
@@ -2435,14 +2573,10 @@ AmsError AmsBackendCfs::reset() {
     auto err = check_preconditions();
     if (err.result != AmsResult::SUCCESS)
         return err;
-    const std::string gcode = reset_gcode(macro_variant_);
-    if (gcode.empty()) {
-        // Nothing to clear on this dialect: re-read the box so the sidebar
-        // shows what the firmware holds now.
-        query_box_state();
-        return AmsErrorHelper::success();
+    if (!reset_available()) {
+        return AmsErrorHelper::not_supported("Reset");
     }
-    return execute_gcode(gcode);
+    return execute_gcode(reset_gcode(macro_variant_));
 }
 
 AmsError AmsBackendCfs::recover() {
@@ -3186,6 +3320,11 @@ AmsError AmsBackendCfs::disable_bypass() {
         if (!is_bypass_active()) {
             return AmsErrorHelper::success();
         }
+        // Its _free_filament skips the cut without a cut position, as the bay
+        // unload does.
+        if (auto refused = refuse_uncalibrated_cut(); !refused.success()) {
+            return refused;
+        }
         {
             std::lock_guard<std::mutex> lock(mutex_);
             system_info_.action = AmsAction::UNLOADING;
@@ -3758,17 +3897,49 @@ std::string AmsBackendCfs::swap_gcode(int idx, CfsMacroVariant variant, bool for
                           /*wipe_after=*/true);
 }
 
-void AmsBackendCfs::abort_action_state(const MoonrakerError& err) {
-    // Klipper rejection (key849, busy, etc.) and timeouts both land here. Either
-    // way the driver isn't running our script anymore, so flip back to IDLE so
-    // the UI doesn't get stuck on a "loading" spinner.
+void AmsBackendCfs::abort_action_state(const MoonrakerError& err, bool script_sent) {
     spdlog::error("[AMS CFS] Action script failed: {}", err.message);
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        system_info_.action = AmsAction::IDLE;
         end_phase_tracking();
+        if (!script_sent || err.is_transport_loss()) {
+            // Nothing says how the command went, so it is neither a success
+            // nor a failure to report.
+            system_info_.action = AmsAction::IDLE;
+            system_info_.operation_stopped = true;
+        } else {
+            // Klipper refused the script, or a command in it raised: the
+            // operation failed. The module's own wording of a fault it latched
+            // outranks the error line.
+            system_info_.action = AmsAction::ERROR;
+            set_box_notice_locked(BoxNotice::Failed,
+                                  box_fault_
+                                      ? box_fault_->text
+                                      : MoonrakerError::extract_friendly_message(err.message));
+            // Stock firmware raises the refusal as a coded `!!` line, decoded with
+            // its unit and slot by GcodeErrorRouter: that dialog is the report.
+            // box.py's line is prose, and the module's latched fault is what the
+            // app's dialog shows.
+            failure_shown_by_console_ =
+                macro_variant_ != CfsMacroVariant::Fork && err.raised_by_klipper();
+        }
     }
     emit_event(EVENT_STATE_CHANGED);
+    // Stock holds no fault of the app's: the box's own error clears with
+    // BOX_ERROR_CLEAR. The ERROR stays one sync, long enough for AmsState and
+    // telemetry to see the operation fail, then settles to IDLE.
+    lifetime_.defer("AmsBackendCfs::settle_console_failure", [this]() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (system_info_.action != AmsAction::ERROR || box_notice_ != BoxNotice::Failed ||
+                !failure_shown_by_console_) {
+                return;
+            }
+            clear_box_notice_locked(BoxNotice::Failed);
+            system_info_.action = AmsAction::IDLE;
+        }
+        emit_event(EVENT_STATE_CHANGED);
+    });
 }
 
 AmsError AmsBackendCfs::dispatch_action_script(std::string gcode) {
@@ -3788,7 +3959,8 @@ AmsError AmsBackendCfs::dispatch_action_script(std::string gcode) {
     // the `!!` stream, which GcodeErrorRouter renders as a second error toast
     // stacked on the real one.
     auto on_predispatch_error = [this, token](const MoonrakerError& err) {
-        token.defer("AmsBackendCfs::predispatch_err", [this, err]() { abort_action_state(err); });
+        token.defer("AmsBackendCfs::predispatch_err",
+                    [this, err]() { abort_action_state(err, /*script_sent=*/false); });
     };
 
     auto on_error = [this, token](const MoonrakerError& err) {
@@ -3838,15 +4010,16 @@ AmsError AmsBackendCfs::dispatch_action_script(std::string gcode) {
     // Homing, timeout, error plumbing and the Fork bypass all live in the base
     // helper. What stays here is CFS's own unwind: phase tracking, the K2
     // fan restore, and RESTORE_GCODE_STATE.
-    // caller_surfaces_errors=false: on_error above only logs, unwinds phase
-    // tracking and fires cleanup gcode — nothing the user ever sees. Claiming
-    // the report would record the rejection for dedup and silence
-    // GcodeErrorRouter's `!!` copy, which is the only surface left. See
-    // include/rpc_error_policy.h.
+    // Who reports a refusal (include/rpc_error_policy.h): on box.py the
+    // ERROR on_error raises is the report, a dialog with the module's latched
+    // fault, so the backend claims it and GcodeErrorRouter's toast of the
+    // same `!!` prose stands down. Stock firmware's `!!` copy is a coded raise
+    // the router decodes with unit and slot, so it keeps the report there, and
+    // its G28 leg reports nothing of its own.
+    const bool fork = macro_variant_ == CfsMacroVariant::Fork;
     return ensure_homed_then(std::move(gcode), std::move(on_complete), std::move(on_error),
-                             IMoonrakerAPI::kAmsOperationTimeoutMs,
-                             /*skip_homing=*/macro_variant_ == CfsMacroVariant::Fork,
-                             /*silent=*/false, /*caller_surfaces_errors=*/false,
+                             IMoonrakerAPI::kAmsOperationTimeoutMs, /*skip_homing=*/fork,
+                             /*silent=*/false, /*caller_surfaces_errors=*/fork,
                              std::move(on_predispatch_error));
 }
 
@@ -3875,6 +4048,9 @@ void AmsBackendCfs::begin_phase_tracking() {
     system_info_.operation_stopped = false;
     box_user_step_.reset();
     clear_box_notice_locked(BoxNotice::UserStop);
+    clear_box_notice_locked(BoxNotice::Failed);
+    acknowledged_box_fault_.reset();
+    failure_shown_by_console_ = false;
     box_stop_predates_dispatch_ = box_operation_ && !box_operation_->running;
     // Latch the intent NOW. Every caller sets system_info_.action immediately
     // before calling us, and apply_synthesized_action_locked() will overwrite
@@ -4073,6 +4249,11 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
         system_info_.operation_stopped = false;
         clear_box_notice_locked(BoxNotice::Stopped);
         clear_box_notice_locked(BoxNotice::UserStop);
+        // A new command supersedes the last one's failure.
+        if (system_info_.action == AmsAction::ERROR && box_notice_ == BoxNotice::Failed) {
+            system_info_.action = AmsAction::IDLE;
+        }
+        clear_box_notice_locked(BoxNotice::Failed);
         box_error_lines_at_frame_ = box_error_lines_.load(std::memory_order_relaxed);
         // A change stops on pull and insert (UserStep): _op_step() and the raise run
         // in one reactor slice, so the last frame shows the step still ahead. Outside
@@ -4206,6 +4387,7 @@ void AmsBackendCfs::settle_box_user_stop_locked() {
 void AmsBackendCfs::set_box_notice_locked(BoxNotice kind, std::string text) {
     box_notice_ = kind;
     box_notice_detail_ = std::move(text);
+    failure_shown_by_console_ = false;
     system_info_.operation_detail = box_notice_detail_;
 }
 
@@ -4240,6 +4422,11 @@ void AmsBackendCfs::drop_box_operation_locked() {
     box_operation_.reset();
     system_info_.operation_phase = -1;
     system_info_.operation_stopped = false;
+    if (system_info_.action == AmsAction::ERROR && box_notice_ == BoxNotice::Failed) {
+        system_info_.action = AmsAction::IDLE;
+    }
+    box_fault_.reset();
+    acknowledged_box_fault_.reset();
     clear_box_notice_locked(box_notice_);
     if (box_operation_borrowed_action_) {
         if (system_info_.action == *box_operation_borrowed_action_ && !phase_tracker_.active) {
@@ -4342,8 +4529,11 @@ void AmsBackendCfs::apply_synthesized_action_locked() {
     } else if (phase_tracker_.started_with_filament && !phase_tracker_.seen_filament_drop) {
         // Swap or unload, before the cutter trips — Cut/Tip phase.
         synth = AmsAction::CUTTING;
-    } else if (phase_tracker_.seen_filament_drop && !phase_tracker_.seen_filament_rise) {
-        // After cut, before new filament arrives (or whole unload retract).
+    } else if ((phase_tracker_.seen_filament_drop && !phase_tracker_.seen_filament_rise) ||
+               phase_tracker_.intent == AmsAction::UNLOADING) {
+        // After cut, before new filament arrives (or whole unload retract). An
+        // unload feeds nothing, so it stays an unload even when the filament
+        // started short of the toolhead sensor and never crosses it.
         synth = AmsAction::UNLOADING;
     } else {
         // Fresh-load feed, post-feed swap, or post-purge tail.
@@ -4584,9 +4774,15 @@ std::optional<helix::ErrorEvent> AmsBackendCfs::current_error() const {
     if (const std::string clear = reset_gcode(macro_variant_); !clear.empty()) {
         actions.push_back({lv_tr("Reset CFS"), clear, "cfs::error_clear", "danger"});
     }
+    std::string detail = lv_tr(system_info_.operation_detail.c_str());
+    if (actions.empty()) {
+        // No command clears the box's error: say what does.
+        detail += "\n\n";
+        detail += lv_tr("Fix the cause, then run the command again. A Klipper restart also clears "
+                        "the error.");
+    }
     return helix::make_ams_fault_event(helix::ErrorSource::CFS, lv_tr("Filament operation failed"),
-                                       lv_tr(system_info_.operation_detail.c_str()),
-                                       std::move(actions));
+                                       std::move(detail), std::move(actions));
 }
 
 bool AmsBackendCfs::job_end_clears_box_error(PrintState prev, PrintState now,
@@ -4793,6 +4989,11 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
     // router presents every event as an error. Nothing is claimed, so the line
     // still reaches every other reader.
     const std::string_view text = helix::strip_respond_info_prefix(raw_line);
+    // motor_control.py's CALIBRATE_CUT_POS, from our routine or a console:
+    // "Cut calibration saved cut_pos_x=-8.7000".
+    if (text.rfind("Cut calibration saved cut_pos_x=", 0) == 0) {
+        cut_position_saved_.store(true, std::memory_order_relaxed);
+    }
     if (helix::text_io::contains_ignore_case(text, "Loading Box ")) {
         if (const auto loaded = flat_box_slot_named(text)) {
             tube_runout_warned_.erase(*loaded);

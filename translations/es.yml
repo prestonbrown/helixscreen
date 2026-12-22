@@ -2337,6 +2337,7 @@ translations:
   Fit the heater model with the part fan off: Ajustar el modelo del calentador con el ventilador de pieza apagado
   Fit the induction heater's safety model: Ajustar el modelo de seguridad del calentador de inducción
   Fix or remove that include line, then restart Klipper.: Corrige o elimina esa línea include y reinicia Klipper.
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "Corrija la causa y vuelva a ejecutar el comando. Reiniciar Klipper también borra el error."
   Fix the macro on that line, then restart Klipper.: Corrige la macro en esa línea y reinicia Klipper.
   Fix the reason shown for the shutdown, then restart the firmware.: 'Corrige la causa indicada del apagado y reinicia el firmware.'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Corrige la ortografía o elimina la línea de la configuración de la impresora, y reinicia Klipper.
@@ -5762,6 +5763,7 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "Las esquinas, desde arriba y de lado. Mide hacia arriba desde la cama."
   The curve draws in as the axis sweeps: 'La curva se dibuja mientras el eje hace el barrido'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: La cuchilla no regresó. Compruebe si hay filamento enrollado en el mecanismo de corte
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.: "El cortador no está calibrado. Saque el filamento del cabezal a mano y luego ejecute Calibración > Posición del cortador. ¿Acabas de calibrarlo? Reinicia Klipper para cargar la posición."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: El cortador está desalineado. Recalíbrelo con CALIBRATE_CUT_POS
   The drawing shown for this unit. Automatic uses what the system reports: 'El dibujo que se muestra para esta unidad. Automático usa lo que informa el sistema'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: El driver de {1} se calentó demasiado, normalmente por una corriente de trabajo demasiado alta o poca refrigeración en los drivers.

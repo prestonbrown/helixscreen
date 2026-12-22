@@ -2224,6 +2224,7 @@
   <translation tag="Fit the heater model with the part fan off" es="Ajustar el modelo del calentador con el ventilador de pieza apagado"/>
   <translation tag="Fit the induction heater&apos;s safety model" es="Ajustar el modelo de seguridad del calentador de inducción"/>
   <translation tag="Fix or remove that include line, then restart Klipper." es="Corrige o elimina esa línea include y reinicia Klipper."/>
+  <translation tag="Fix the cause, then run the command again. A Klipper restart also clears the error." es="Corrija la causa y vuelva a ejecutar el comando. Reiniciar Klipper también borra el error."/>
   <translation tag="Fix the macro on that line, then restart Klipper." es="Corrige la macro en esa línea y reinicia Klipper."/>
   <translation tag="Fix the reason shown for the shutdown, then restart the firmware." es="Corrige la causa indicada del apagado y reinicia el firmware."/>
   <translation tag="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper." es="Corrige la ortografía o elimina la línea de la configuración de la impresora, y reinicia Klipper."/>
@@ -5573,6 +5574,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." es="Las esquinas, desde arriba y de lado. Mide hacia arriba desde la cama."/>
   <translation tag="The curve draws in as the axis sweeps" es="La curva se dibuja mientras el eje hace el barrido"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" es="La cuchilla no regresó. Compruebe si hay filamento enrollado en el mecanismo de corte"/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." es="El cortador no está calibrado. Saque el filamento del cabezal a mano y luego ejecute Calibración &gt; Posición del cortador. ¿Acabas de calibrarlo? Reinicia Klipper para cargar la posición."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" es="El cortador está desalineado. Recalíbrelo con CALIBRATE_CUT_POS"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" es="El dibujo que se muestra para esta unidad. Automático usa lo que informa el sistema"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." es="El driver de {1} se calentó demasiado, normalmente por una corriente de trabajo demasiado alta o poca refrigeración en los drivers."/>

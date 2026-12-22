@@ -2345,6 +2345,7 @@ translations:
   Fit the heater model with the part fan off: Bepaal het verwarmingsmodel met de printventilator uit
   Fit the induction heater's safety model: Bepaal het veiligheidsmodel van de inductieverwarming
   Fix or remove that include line, then restart Klipper.: Herstel of verwijder die include-regel en herstart Klipper.
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "Verhelp de oorzaak en voer de opdracht opnieuw uit. Een herstart van Klipper wist de fout ook."
   Fix the macro on that line, then restart Klipper.: Herstel de macro op die regel en herstart Klipper.
   Fix the reason shown for the shutdown, then restart the firmware.: Verhelp de getoonde oorzaak van de shutdown en herstart de firmware.
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Corrigeer de spelling of verwijder de regel uit de printerconfiguratie en herstart Klipper.
@@ -5855,6 +5856,7 @@ translations:
   The corners, from above and the side. Measure up from the plate.: De hoeken, van boven en van opzij. Meet omhoog vanaf de plaat.
   The curve draws in as the axis sweeps: De curve wordt getekend terwijl de as zwaait
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: Het snijmes keerde niet terug — controleer of er filament om het snijmechanisme gewikkeld zit
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.: "De snijder is niet gekalibreerd. Trek het filament met de hand uit de printkop en voer daarna Kalibratie > Snijderpositie uit. Net gekalibreerd? Herstart Klipper om de positie te laden."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: De snijder is niet goed uitgelijnd — kalibreer opnieuw met CALIBRATE_CUT_POS
   The drawing shown for this unit. Automatic uses what the system reports: De afbeelding voor deze unit. Automatisch gebruikt wat het systeem meldt
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: De driver voor {1} werd te heet, meestal door een te hoge run current of te weinig koeling boven de drivers.

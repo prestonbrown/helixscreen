@@ -1553,7 +1553,7 @@ class AmsBackend : public AmsCapabilityHost {
      *
      * A runtime answer, unlike supports_reset(): one backend can drive machines
      * where the command exists and machines where it does not. The device
-     * operations overlay's Home button follows it.
+     * operations overlay's Home button and the sidebar's Reset button follow it.
      */
     [[nodiscard]] virtual bool reset_available() const {
         return true;
@@ -3060,6 +3060,35 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] bool holds_optimistic_action() const {
         return traits().holds_optimistic_action;
+    }
+
+    /**
+     * @brief The UI started a load or unload it sends after its preheat
+     *
+     * Called before the preheat when holds_optimistic_action() is true. A fault
+     * the backend latched before now is what the user is retrying past, so it
+     * must neither end the held action nor raise again while the nozzle heats.
+     * Default: nothing.
+     */
+    virtual void note_operation_pending() {}
+
+    /**
+     * @brief The operation note_operation_pending() announced will not run
+     *
+     * Its preheat was canceled or failed, or the backend refused it. A fault
+     * set aside for it stands again. Default: nothing.
+     */
+    virtual void note_operation_abandoned() {}
+
+    /**
+     * @brief Whether the last operation's failure reached the user from the firmware
+     *
+     * True from a failure the firmware raised as its own coded fault, which
+     * GcodeErrorRouter shows decoded, until the next operation starts. A
+     * fallback error dialog for it would say less, a second time. Default: false.
+     */
+    [[nodiscard]] virtual bool failure_reported_by_firmware() const {
+        return false;
     }
 
     /**

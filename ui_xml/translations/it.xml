@@ -2224,6 +2224,7 @@
   <translation tag="Fit the heater model with the part fan off" it="Adatta il modello del riscaldatore con la ventola pezzo spenta"/>
   <translation tag="Fit the induction heater&apos;s safety model" it="Adatta il modello di sicurezza del riscaldatore a induzione"/>
   <translation tag="Fix or remove that include line, then restart Klipper." it="Correggi o rimuovi quella riga di include, poi riavvia Klipper."/>
+  <translation tag="Fix the cause, then run the command again. A Klipper restart also clears the error." it="Risolvi la causa, poi esegui di nuovo il comando. Anche un riavvio di Klipper cancella l&apos;errore."/>
   <translation tag="Fix the macro on that line, then restart Klipper." it="Correggi la macro su quella riga, poi riavvia Klipper."/>
   <translation tag="Fix the reason shown for the shutdown, then restart the firmware." it="Risolvi la causa indicata per lo spegnimento, poi riavvia il firmware."/>
   <translation tag="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper." it="Correggi l&apos;ortografia o rimuovi la riga dalla configurazione della stampante, poi riavvia Klipper."/>
@@ -5573,6 +5574,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." it="Gli angoli, dall&apos;alto e di lato. Misura verso l&apos;alto dal piano."/>
   <translation tag="The curve draws in as the axis sweeps" it="La curva si disegna durante la scansione dell&apos;asse"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" it="La lama non è rientrata. Verificare che non ci sia filamento avvolto attorno al meccanismo di taglio"/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." it="La taglierina non è calibrata. Estrai a mano il filamento dalla testina, poi esegui Calibrazione &gt; Posizione taglierina. Appena calibrata? Riavvia Klipper per caricare la posizione."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" it="La taglierina è disallineata. Ricalibrare con CALIBRATE_CUT_POS"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" it="Il disegno mostrato per questa unità. Automatico usa ciò che il sistema riporta"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." it="Il driver di {1} si è surriscaldato, di solito per una corrente di funzionamento troppo alta o un raffreddamento insufficiente dei driver."/>

@@ -2232,6 +2232,7 @@
   <translation tag="Fit the heater model with the part fan off" fr="Ajuster le modèle de chauffage, ventilateur de pièce éteint"/>
   <translation tag="Fit the induction heater&apos;s safety model" fr="Ajuster le modèle de sécurité du chauffage à induction"/>
   <translation tag="Fix or remove that include line, then restart Klipper." fr="Corrigez ou supprimez cette ligne include, puis redémarrez Klipper."/>
+  <translation tag="Fix the cause, then run the command again. A Klipper restart also clears the error." fr="Corrigez la cause, puis relancez la commande. Un redémarrage de Klipper efface aussi l&apos;erreur."/>
   <translation tag="Fix the macro on that line, then restart Klipper." fr="Corrigez la macro à cette ligne, puis redémarrez Klipper."/>
   <translation tag="Fix the reason shown for the shutdown, then restart the firmware." fr="Corrigez la cause indiquée de l&apos;arrêt, puis redémarrez le firmware."/>
   <translation tag="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper." fr="Corrigez l&apos;orthographe ou supprimez la ligne de la configuration de l&apos;imprimante, puis redémarrez Klipper."/>
@@ -5581,6 +5582,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." fr="Les coins, vus du dessus et de côté. Mesurez vers le haut depuis le plateau."/>
   <translation tag="The curve draws in as the axis sweeps" fr="La courbe se trace pendant le balayage de l&apos;axe"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" fr="La lame n&apos;est pas revenue. Vérifiez qu&apos;aucun filament n&apos;est enroulé autour du mécanisme de coupe"/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." fr="Le coupeur n&apos;est pas calibré. Retirez le filament de la tête d&apos;outil à la main, puis lancez Calibration &gt; Position du coupeur. Vous venez de le calibrer ? Redémarrez Klipper pour charger la position."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" fr="Le coupe-filament est désaligné. Recalibrez avec CALIBRATE_CUT_POS"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" fr="Le dessin affiché pour cette unité. Automatique utilise ce que le système indique"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." fr="Le pilote de {1} a trop chauffé, généralement à cause d&apos;un courant moteur réglé trop haut ou d&apos;un refroidissement insuffisant des pilotes."/>

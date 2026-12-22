@@ -2337,6 +2337,7 @@ translations:
   Fit the heater model with the part fan off: Heizungsmodell bei ausgeschaltetem Bauteillüfter ermitteln
   Fit the induction heater's safety model: Sicherheitsmodell der Induktionsheizung ermitteln
   Fix or remove that include line, then restart Klipper.: Diese Include-Zeile korrigieren oder entfernen, dann Klipper neu starten.
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "Die Ursache beheben und den Befehl erneut ausführen. Ein Neustart von Klipper löscht den Fehler ebenfalls."
   Fix the macro on that line, then restart Klipper.: Makro in dieser Zeile korrigieren, dann Klipper neu starten.
   Fix the reason shown for the shutdown, then restart the firmware.: 'Die angezeigte Ursache der Abschaltung beheben, dann die Firmware neu starten.'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Schreibweise korrigieren oder die Zeile aus der Druckerkonfiguration entfernen, dann Klipper neu starten.
@@ -5762,6 +5763,7 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "Die Ecken, von oben und von der Seite. Vom Heizbett aus nach oben messen."
   The curve draws in as the axis sweeps: 'Die Kurve entsteht während des Achsdurchlaufs'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: Die Schneidklinge ist nicht zurückgefahren. Prüfen, ob Filament um den Schneidmechanismus gewickelt ist
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.: "Der Schneider ist nicht kalibriert. Das Filament von Hand aus dem Werkzeugkopf ziehen, dann Kalibrierung > Schneiderposition ausführen. Gerade kalibriert? Klipper neu starten, um die Position zu laden."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: Der Schneider ist verstellt. Mit CALIBRATE_CUT_POS neu kalibrieren
   The drawing shown for this unit. Automatic uses what the system reports: 'Die Zeichnung für diese Einheit. Automatisch nutzt, was das System meldet'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: Der Treiber für {1} wurde zu heiß, meist durch einen zu hohen Motorstrom oder zu wenig Kühlung der Treiber.

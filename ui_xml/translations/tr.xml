@@ -2224,6 +2224,7 @@
   <translation tag="Fit the heater model with the part fan off" tr="Parça fanı kapalıyken ısıtıcı modelini ayarla"/>
   <translation tag="Fit the induction heater&apos;s safety model" tr="İndüksiyon ısıtıcısının güvenlik modelini ayarla"/>
   <translation tag="Fix or remove that include line, then restart Klipper." tr="İlgili include satırını düzeltin veya kaldırın, ardından Klipper&apos;ı yeniden başlatın."/>
+  <translation tag="Fix the cause, then run the command again. A Klipper restart also clears the error." tr="Nedeni giderin, ardından komutu yeniden çalıştırın. Klipper&apos;ı yeniden başlatmak da hatayı temizler."/>
   <translation tag="Fix the macro on that line, then restart Klipper." tr="O satırdaki makroyu düzeltip Klipper&apos;ı yeniden başlatın."/>
   <translation tag="Fix the reason shown for the shutdown, then restart the firmware." tr="Kapanmaya neden olan sorunu giderin, ardından firmware’i yeniden başlatın."/>
   <translation tag="Fix the spelling or remove the line from the printer&apos;s configuration, then restart Klipper." tr="Yazıcı yapılandırmasındaki yazımı düzeltin veya satırı kaldırın, ardından Klipper&apos;ı yeniden başlatın."/>
@@ -5573,6 +5574,7 @@
   <translation tag="The corners, from above and the side. Measure up from the plate." tr="Köşeleri üstten ve yandan inceleyin. Ölçümü plakadan yukarı doğru yapın."/>
   <translation tag="The curve draws in as the axis sweeps" tr="Eksen tarama yaparken eğri çizilir"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" tr="Kesici bıçak geri dönmedi — kesme mekanizmasına dolanmış filament olup olmadığını kontrol edin"/>
+  <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." tr="Kesici kalibre edilmedi. Filamenti takım kafasından elle çekip çıkarın, ardından Kalibrasyon &gt; Kesici konumu adımını çalıştırın. Az önce kalibre ettiniz mi? Konumu yüklemek için Klipper&apos;ı yeniden başlatın."/>
   <translation tag="The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS" tr="Kesici hizası bozulmuş — CALIBRATE_CUT_POS ile yeniden kalibre edin"/>
   <translation tag="The drawing shown for this unit. Automatic uses what the system reports" tr="Bu ünite için gösterilecek çizim. Otomatik seçim sistemin bildirdiğini kullanır"/>
   <translation tag="The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers." tr="{1} motor sürücüsü aşırı ısındı. Genellikle çalışma akımının çok yüksek olması veya sürücü soğutmasının yetersizliği nedeniyle olur."/>

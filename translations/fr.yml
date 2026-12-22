@@ -2361,6 +2361,7 @@ translations:
   Fit the heater model with the part fan off: Ajuster le modèle de chauffage, ventilateur de pièce éteint
   Fit the induction heater's safety model: Ajuster le modèle de sécurité du chauffage à induction
   Fix or remove that include line, then restart Klipper.: Corrigez ou supprimez cette ligne include, puis redémarrez Klipper.
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "Corrigez la cause, puis relancez la commande. Un redémarrage de Klipper efface aussi l'erreur."
   Fix the macro on that line, then restart Klipper.: Corrigez la macro à cette ligne, puis redémarrez Klipper.
   Fix the reason shown for the shutdown, then restart the firmware.: 'Corrigez la cause indiquée de l''arrêt, puis redémarrez le firmware.'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Corrigez l'orthographe ou supprimez la ligne de la configuration de l'imprimante, puis redémarrez Klipper.
@@ -5765,6 +5766,7 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "Les coins, vus du dessus et de côté. Mesurez vers le haut depuis le plateau."
   The curve draws in as the axis sweeps: 'La courbe se trace pendant le balayage de l''axe'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: La lame n'est pas revenue. Vérifiez qu'aucun filament n'est enroulé autour du mécanisme de coupe
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.: "Le coupeur n'est pas calibré. Retirez le filament de la tête d'outil à la main, puis lancez Calibration > Position du coupeur. Vous venez de le calibrer ? Redémarrez Klipper pour charger la position."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: Le coupe-filament est désaligné. Recalibrez avec CALIBRATE_CUT_POS
   The drawing shown for this unit. Automatic uses what the system reports: 'Le dessin affiché pour cette unité. Automatique utilise ce que le système indique'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: Le pilote de {1} a trop chauffé, généralement à cause d'un courant moteur réglé trop haut ou d'un refroidissement insuffisant des pilotes.

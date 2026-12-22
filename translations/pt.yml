@@ -2337,6 +2337,7 @@ translations:
   Fit the heater model with the part fan off: Ajustar o modelo do aquecedor com a ventoinha da peça desligada
   Fit the induction heater's safety model: Ajustar o modelo de segurança do aquecedor por indução
   Fix or remove that include line, then restart Klipper.: Corrija ou remova essa linha de include e reinicie o Klipper.
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "Corrija a causa e execute o comando novamente. Reiniciar o Klipper também limpa o erro."
   Fix the macro on that line, then restart Klipper.: Corrija a macro nessa linha e reinicie o Klipper.
   Fix the reason shown for the shutdown, then restart the firmware.: 'Corrija o motivo exibido para o desligamento e reinicie o firmware.'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Corrija a grafia ou remova a linha da configuração da impressora e reinicie o Klipper.
@@ -5762,6 +5763,7 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "Os cantos, vistos de cima e de lado. Meça para cima a partir da mesa."
   The curve draws in as the axis sweeps: 'A curva é desenhada durante a varredura do eixo'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: A lâmina não retornou. Verifique se há filamento enrolado no mecanismo de corte
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.: "O cortador não está calibrado. Puxe o filamento do cabeçote à mão e depois execute Calibração > Posição do cortador. Acabou de calibrar? Reinicie o Klipper para carregar a posição."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: O cortador está desalinhado. Recalibre com CALIBRATE_CUT_POS
   The drawing shown for this unit. Automatic uses what the system reports: 'O desenho mostrado para esta unidade. Automático usa o que o sistema informa'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: O driver de {1} esquentou demais, geralmente por uma corrente de operação alta demais ou pouco resfriamento sobre os drivers.

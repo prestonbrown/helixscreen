@@ -2325,6 +2325,7 @@ translations:
   Fit the heater model with the part fan off: '파트 쿨링 팬을 끈 상태에서 히터 모델 보정'
   Fit the induction heater's safety model: '유도 가열 히터의 안전 모델 보정'
   Fix or remove that include line, then restart Klipper.: '해당 include 줄을 수정하거나 제거한 후 Klipper를 재시작하세요.'
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "원인을 해결한 뒤 명령을 다시 실행하세요. Klipper를 재시작해도 오류가 지워집니다."
   Fix the macro on that line, then restart Klipper.: '해당 줄의 매크로를 수정한 후 Klipper를 재시작하세요.'
   Fix the reason shown for the shutdown, then restart the firmware.: '표시된 셧다운 원인을 해결한 후 펌웨어를 재시작하세요.'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: '프린터 구성에서 철자를 수정하거나 해당 줄을 제거한 후 Klipper를 재시작하세요.'
@@ -5728,6 +5729,7 @@ translations:
   The corners, from above and the side. Measure up from the plate.: '위쪽과 측면에서 본 모서리 형태입니다. 플레이트 바닥에서부터 높이를 측정하세요.'
   The curve draws in as the axis sweeps: '축이 스윕하는 동안 응답 곡선이 실시간으로 그려집니다'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: '커터 날이 원래 위치로 복귀하지 않았습니다 — 절단 장치 주변에 필라멘트가 감겨 있는지 확인하세요'
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.: "커터가 보정되지 않았습니다. 필라멘트를 툴헤드에서 손으로 빼낸 다음 보정 > 커터 위치를 실행하세요. 방금 보정했나요? 위치를 불러오려면 Klipper를 재시작하세요."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: '커터 정렬이 어긋났습니다 — CALIBRATE_CUT_POS 명령으로 다시 보정하세요'
   The drawing shown for this unit. Automatic uses what the system reports: '이 유닛에 표시할 그래픽입니다. 자동을 선택하면 시스템에서 보고된 장치를 사용합니다'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: '{1}의 드라이버가 과열되었습니다. 주로 구동 전류(run current)가 너무 높게 설정되었거나 드라이버 냉각이 부족한 것이 원인입니다.'

@@ -2337,6 +2337,7 @@ translations:
   Fit the heater model with the part fan off: Adatta il modello del riscaldatore con la ventola pezzo spenta
   Fit the induction heater's safety model: Adatta il modello di sicurezza del riscaldatore a induzione
   Fix or remove that include line, then restart Klipper.: Correggi o rimuovi quella riga di include, poi riavvia Klipper.
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "Risolvi la causa, poi esegui di nuovo il comando. Anche un riavvio di Klipper cancella l'errore."
   Fix the macro on that line, then restart Klipper.: Correggi la macro su quella riga, poi riavvia Klipper.
   Fix the reason shown for the shutdown, then restart the firmware.: 'Risolvi la causa indicata per lo spegnimento, poi riavvia il firmware.'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Correggi l'ortografia o rimuovi la riga dalla configurazione della stampante, poi riavvia Klipper.
@@ -5762,6 +5763,7 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "Gli angoli, dall'alto e di lato. Misura verso l'alto dal piano."
   The curve draws in as the axis sweeps: 'La curva si disegna durante la scansione dell''asse'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: La lama non è rientrata. Verificare che non ci sia filamento avvolto attorno al meccanismo di taglio
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.: "La taglierina non è calibrata. Estrai a mano il filamento dalla testina, poi esegui Calibrazione > Posizione taglierina. Appena calibrata? Riavvia Klipper per caricare la posizione."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: La taglierina è disallineata. Ricalibrare con CALIBRATE_CUT_POS
   The drawing shown for this unit. Automatic uses what the system reports: 'Il disegno mostrato per questa unità. Automatico usa ciò che il sistema riporta'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: Il driver di {1} si è surriscaldato, di solito per una corrente di funzionamento troppo alta o un raffreddamento insufficiente dei driver.

@@ -2337,6 +2337,7 @@ translations:
   Fit the heater model with the part fan off: パーツファンをオフにしてヒーターモデルを測定
   Fit the induction heater's safety model: 誘導ヒーターの安全モデルを測定
   Fix or remove that include line, then restart Klipper.: そのインクルード行を修正または削除してから、Klipper を再起動してください。
+  Fix the cause, then run the command again. A Klipper restart also clears the error.: "原因を取り除いてから、コマンドをもう一度実行してください。Klipper を再起動してもエラーは解除されます。"
   Fix the macro on that line, then restart Klipper.: その行のマクロを修正してから、Klipper を再起動してください。
   Fix the reason shown for the shutdown, then restart the firmware.: '表示された停止理由を解決してから、ファームウェアを再起動してください。'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: 綴りを修正するか、プリンター設定からその行を削除してから、Klipper を再起動してください。
@@ -5762,6 +5763,7 @@ translations:
   The corners, from above and the side. Measure up from the plate.: "角を上と横から見ます。ベッドから上へ測ってください。"
   The curve draws in as the axis sweeps: '軸のスイープに合わせて曲線が描かれます'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: カッターの刃が戻りませんでした。切断機構にフィラメントが巻き付いていないか確認してください
+  The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.: "カッターがキャリブレーションされていません。フィラメントをツールヘッドから手で引き抜いてから、キャリブレーション > カッター位置 を実行してください。キャリブレーションしたばかりですか？Klipperを再起動して位置を読み込んでください。"
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: カッターの位置がずれています。CALIBRATE_CUT_POS で再校正してください
   The drawing shown for this unit. Automatic uses what the system reports: 'このユニットに表示する図。自動はシステムの報告に従います'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: '{1} のドライバーが過熱しました。通常、run current の設定が高すぎるか、ドライバーの冷却不足が原因です。'
