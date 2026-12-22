@@ -154,6 +154,7 @@ constexpr ShellRow kShellRows[] = {
     {"bmcu", "BMCU"},
     {"box_turtle", "Box Turtle"},
     {"box_turtle_enclosed", "Box Turtle (enclosed)"},
+    {"box_turtle_11", "Box Turtle 1.1"},
     {"btt_vivid", "BTT ViViD"},
     {"cfs", "Creality CFS"},
     {"claymore", "HTLF 2 Claymore"},
