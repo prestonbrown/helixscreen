@@ -41,7 +41,7 @@ struct LineRow {
 constexpr auto kNoStep = PrintStartPhase::IDLE;
 
 /// The shipped profile @p name, never the Generic fallback a missing file yields.
-std::shared_ptr<PrintStartProfile> shipped(const char* name) {
+std::shared_ptr<PrintStartProfile> shipped_profile(const char* name) {
     auto profile = PrintStartProfile::load(name);
     REQUIRE(profile != nullptr);
     REQUIRE_FALSE(profile->is_default());
@@ -66,7 +66,7 @@ template <size_t N> void check_lines(const PrintStartProfile& profile, const Lin
 } // namespace
 
 TEST_CASE("PrintStartProfile: forge_x signal formats", "[profile][print][signal]") {
-    auto profile = shipped("forge_x");
+    auto profile = shipped_profile("forge_x");
     struct Signal {
         const char* line;
         PrintStartPhase phase;
@@ -107,7 +107,7 @@ TEST_CASE("PrintStartProfile: forge_x signal formats", "[profile][print][signal]
 
 TEST_CASE("PrintStartProfile: forge_x response patterns match temperature wait lines",
           "[profile][print][pattern]") {
-    auto profile = shipped("forge_x");
+    auto profile = shipped_profile("forge_x");
     REQUIRE(profile != nullptr);
 
     REQUIRE_FALSE(profile->is_default());
@@ -277,7 +277,7 @@ TEST_CASE("PrintStartProfile: creality_k1 reads captured K1C responses", "[profi
         {"File selected", kNoStep},
         {"Done printing file", kNoStep},
     };
-    check_lines(*shipped("creality_k1"), rows);
+    check_lines(*shipped_profile("creality_k1"), rows);
 }
 
 // Captured from a live U1, whose PRINT_START macro is empty: SET_ACTION_CODE echoes carry the
@@ -327,12 +327,12 @@ TEST_CASE("PrintStartProfile: snapmaker_u1 reads captured U1 signals and lines",
     };
 #undef SET_CODE
 #undef CHANGED
-    check_lines(*shipped("snapmaker_u1"), rows);
+    check_lines(*shipped_profile("snapmaker_u1"), rows);
 }
 
 // Every line is verbatim from K2 Plus klippy.log captures; see PRINT_START_PROFILES.md.
 TEST_CASE("PrintStartProfile: creality_k2 reads captured K2 Plus lines", "[profile][print][k2]") {
-    auto profile = shipped("creality_k2");
+    auto profile = shipped_profile("creality_k2");
     const LineRow rows[] = {
         {"// [DEBUG]_handle_home_rails_begin", PrintStartPhase::HOMING},
         {"[DEBUG]_handle_home_rails_begin", PrintStartPhase::HOMING},
@@ -388,11 +388,11 @@ TEST_CASE("PrintStartProfile: what a shipped profile must not carry",
           "[profile][print][phase_object][status_signals]") {
     // The U1 idles ~90s in state=printing with heater targets cleared, so a temps-ready timer
     // would announce priming before it has homed.
-    CHECK(shipped("snapmaker_u1")->silent_progression().empty());
+    CHECK(shipped_profile("snapmaker_u1")->silent_progression().empty());
     // An AD5M's bed runs -110..110: a both-axes-negative rule fires on the mesh's first point.
-    CHECK(shipped("forge_x")->status_signals().empty());
+    CHECK(shipped_profile("forge_x")->status_signals().empty());
 
-    const auto k2 = shipped("creality_k2");
+    const auto k2 = shipped_profile("creality_k2");
     CHECK_FALSE(k2->has_phase_object());
     CHECK(k2->phase_object_name().empty());
     CHECK(k2->phase_object_field().empty());
@@ -410,7 +410,7 @@ TEST_CASE("PrintStartProfile: what a shipped profile must not carry",
 
 TEST_CASE("PrintStartProfile: forge_x names steps from state strings and positive console lines",
           "[profile][print][phase_object][pattern]") {
-    auto profile = shipped("forge_x");
+    auto profile = shipped_profile("forge_x");
     REQUIRE(profile->has_phase_object());
     CHECK(profile->phase_object_name() == "operation_context");
     CHECK(profile->phase_object_field() == "current_state");
@@ -544,9 +544,9 @@ TEST_CASE("PrintStartProfile: a pattern's hold, probe flag and owned phases",
         REQUIRE(profile->try_match_state(state, r));
         CHECK(r.counts_probes);
     }
-    REQUIRE(shipped("forge_x")->try_match_state("mesh_validation/CHECKING MESH", r));
+    REQUIRE(shipped_profile("forge_x")->try_match_state("mesh_validation/CHECKING MESH", r));
     CHECK_FALSE(r.counts_probes);
-    REQUIRE(shipped("forge_x")->try_match_state("kamp/LEVELING", r));
+    REQUIRE(shipped_profile("forge_x")->try_match_state("kamp/LEVELING", r));
     CHECK(r.counts_probes);
 
     REQUIRE(profile->try_match_pattern("clear", r));
@@ -884,7 +884,7 @@ TEST_CASE("PrintStartProfile: the K2 profiles' tag patterns read the K2 tag stre
         {"// probe at 190.000,8.000 is z=-0.580000", none, 0},
     };
     for (const char* name : {"creality_k2", "k2_improvements"}) {
-        auto profile = shipped(name);
+        auto profile = shipped_profile(name);
         for (const auto& row : rows) {
             CAPTURE(name, row.line);
             PrintStartProfile::MatchResult r;

@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ams_backend_afc.h"
 #include "test_helpers/afc_test_fixtures.h"
 
 #include "../catch_amalgamated.hpp"

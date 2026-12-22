@@ -18,7 +18,7 @@ using namespace helix;
 
 namespace {
 
-int number(const char* subject) {
+int json_number(const char* subject) {
     return lv_subject_get_int(lv_xml_get_subject(nullptr, subject));
 }
 
@@ -65,10 +65,10 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
     for (const auto& row : rows) {
         INFO(row.critical << " critical, " << row.missing << " missing, " << row.fresh << " new");
         validation.set_hardware_validation_result(verdict(row.critical, row.missing, row.fresh));
-        CHECK(number("hardware_critical_count") == row.critical);
-        CHECK(number("hardware_warning_count") == row.missing);
-        CHECK(number("hardware_info_count") == row.fresh);
-        CHECK(number("hardware_status_level") == row.level);
+        CHECK(json_number("hardware_critical_count") == row.critical);
+        CHECK(json_number("hardware_warning_count") == row.missing);
+        CHECK(json_number("hardware_info_count") == row.fresh);
+        CHECK(json_number("hardware_status_level") == row.level);
         CHECK(text("hardware_status_title") == row.title);
         CHECK(text("hardware_status_detail") == row.detail);
         CHECK(text("hardware_issues_label") == row.label);
@@ -95,8 +95,8 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState,
     state.init_subjects(true);
 
     CHECK_FALSE(state.hardware_validation_state().has_hardware_issues());
-    CHECK(number("hardware_status_level") == 0);
-    CHECK(number("hardware_critical_count") == 0);
+    CHECK(json_number("hardware_status_level") == 0);
+    CHECK(json_number("hardware_critical_count") == 0);
     CHECK(text("hardware_status_title") == "Healthy");
     CHECK(text("hardware_issues_label") == "No Hardware Issues");
 }

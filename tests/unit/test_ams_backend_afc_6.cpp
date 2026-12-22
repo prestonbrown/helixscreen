@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ams_backend_afc.h"
 #include "ams_backend_afc_split_common.h"
 
 TEST_CASE_METHOD(AfcFourLanes, "AFC a zero weight on a lane with no identity reads as unknown",

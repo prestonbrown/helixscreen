@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ams_backend_happy_hare.h"
 #include "ams_backend_happy_hare_split_common.h"
 
 TEST_CASE("get_device_actions shows the configured and live values",

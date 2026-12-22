@@ -1,5 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// TEST_MIRROR_OK: draws the shipped ui_xml
 
 #include "../test_helpers/xml_stand_in_subject.h"
 #include "../ui_test_utils.h"

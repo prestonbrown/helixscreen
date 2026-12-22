@@ -19,7 +19,7 @@ using nlohmann::json;
 namespace {
 
 /// "id|category|order|default|needs_material|strategy and its fields"
-std::string summary(const PrePrintOption& o) {
+std::string option_summary(const PrePrintOption& o) {
     const char* category = o.category == PrePrintCategory::Mechanical   ? "mechanical"
                            : o.category == PrePrintCategory::Quality    ? "quality"
                            : o.category == PrePrintCategory::Monitoring ? "monitoring"
@@ -76,7 +76,7 @@ TEST_CASE("parse_pre_print_option reads each strategy and its fields",
         const auto parsed = parse_pre_print_option(json::parse(row.option));
         REQUIRE(parsed.has_value());
         CHECK(parsed->strategy_kind == row.kind);
-        CHECK(summary(*parsed) == row.parsed);
+        CHECK(option_summary(*parsed) == row.parsed);
     }
     const auto keyed = parse_pre_print_option({{"id", "x"},
                                                {"label_key", "a.label"},

@@ -64,9 +64,9 @@ TEST_CASE("resolve_op_button_slot picks the lane the buttons act on",
     }
 }
 
-// The UI's copy of the backend's refuse_if_printing(): a paused job blocks only a backend whose
+// The UI disables an operation the backend would refuse: a paused job blocks only a backend whose
 // filament macros home themselves (AD5X IFS probes a loadcell nozzle into the part).
-TEST_CASE("print_blocks_filament_op mirrors refuse_if_printing",
+TEST_CASE("print_blocks_filament_op: a paused job blocks only backends that home themselves",
           "[filament][op_slot][print_guard]") {
     struct Row {
         PrintState state;

@@ -116,7 +116,7 @@ lv_obj_t* find_tile(lv_obj_t* container, const char* id) {
 }
 
 /// Column, row, column span, row span of a grid child.
-std::array<int, 4> cell_of(lv_obj_t* obj) {
+std::array<int, 4> placed_cell(lv_obj_t* obj) {
     return {lv_obj_get_style_grid_cell_column_pos(obj, LV_PART_MAIN),
             lv_obj_get_style_grid_cell_row_pos(obj, LV_PART_MAIN),
             lv_obj_get_style_grid_cell_column_span(obj, LV_PART_MAIN),
@@ -389,7 +389,7 @@ TEST_CASE_METHOD(ManagerFixture,
     REQUIRE(gated_led != nullptr);
     REQUIRE(widgets.size() == 1); // the gated led has no instance
     PanelWidget* clock_instance = widgets[0].get();
-    const auto led_cell = cell_of(gated_led);
+    const auto led_cell = placed_cell(gated_led);
 
     // Un-gate: only the led tile is replaced, in the cell it held.
     lv_subject_set_int(gate, 1);
@@ -409,7 +409,7 @@ TEST_CASE_METHOD(ManagerFixture,
     lv_obj_t* live_led = find_tile(container, "led");
     REQUIRE(live_led != nullptr);
     CHECK(live_led != gated_led);
-    CHECK(cell_of(live_led) == led_cell);
+    CHECK(placed_cell(live_led) == led_cell);
 
     // The manager's cache names the swapped state, so the same list is a no-op.
     CHECK(mgr.populate_widgets(panel_id, container, 1).empty());
@@ -481,7 +481,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     for (uint32_t i = 0; i < lv_obj_get_child_count(container); ++i) {
         lv_obj_t* child = lv_obj_get_child(container, static_cast<int32_t>(i));
         if (!lv_obj_get_name(child) && !lv_obj_is_hidden(child))
-            CHECK(cell_of(child)[0] != 2); // the retired tile's column, which the clock leaves
+            CHECK(placed_cell(child)[0] != 2); // the retired tile's column, which the clock leaves
     }
     const auto& saved = mgr.get_widget_config(panel_id).page_entries(1);
     REQUIRE(saved.size() == 2);
@@ -495,8 +495,8 @@ TEST_CASE_METHOD(XMLTestFixture,
     lv_obj_t* returned = find_tile(container, "retire-plug__tile");
     REQUIRE(clock_tile != nullptr);
     REQUIRE(returned != nullptr);
-    const auto a = cell_of(clock_tile);
-    const auto b = cell_of(returned);
+    const auto a = placed_cell(clock_tile);
+    const auto b = placed_cell(returned);
     CHECK(a[0] == 3);
     CHECK(a[1] == 0);
     CHECK(

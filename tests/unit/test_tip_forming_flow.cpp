@@ -145,18 +145,19 @@ TEST_CASE("try again adopts the adjusted values only once a pass runs them", "[t
         CHECK(f.stage() == TipFormStage::Forming);
         CHECK(f.values().cooling_moves == 10);
         CHECK(f.pass() == 2);
-        return;
     }
-    SECTION("refused") {
-        (void)f.refused("Put the strand back");
+    SECTION("never run: a save writes the pass that ran") {
+        SECTION("refused") {
+            (void)f.refused("Put the strand back");
+        }
+        SECTION("backed out of") {
+            (void)f.back();
+        }
+        REQUIRE(f.stage() == TipFormStage::Result);
+        CHECK(f.values().cooling_moves == 8);
+        CHECK(f.save(false).save);
+        CHECK(f.values().cooling_moves == 8);
     }
-    SECTION("backed out of") {
-        (void)f.back();
-    }
-    REQUIRE(f.stage() == TipFormStage::Result);
-    CHECK(f.values().cooling_moves == 8);
-    CHECK(f.save(false).save);
-    CHECK(f.values().cooling_moves == 8); // what the save writes: the pass that ran
 }
 
 TEST_CASE("back from the confirm returns where it came from", "[tip_forming_flow]") {
@@ -186,10 +187,9 @@ TEST_CASE("leaving restores what the firmware had unless it was saved", "[tip_fo
         CHECK(out.form_tip == 0);
         CHECK(out.release_heat);
         CHECK_FALSE(out.save);
-        return;
     }
-    (void)f.judged(TipShape::CleanTaper);
     SECTION("saved with tip forming turned on: both stay") {
+        (void)f.judged(TipShape::CleanTaper);
         const TipFormActions saved = f.save(true);
         CHECK(saved.save);
         CHECK(saved.save_form_tip_on);
@@ -203,6 +203,7 @@ TEST_CASE("leaving restores what the firmware had unless it was saved", "[tip_fo
         CHECK(out.release_heat);
     }
     SECTION("saved with tip forming left off: it goes back off") {
+        (void)f.judged(TipShape::CleanTaper);
         const TipFormActions saved = f.save(false);
         CHECK_FALSE(saved.save_form_tip_on);
         CHECK(saved.apply);
@@ -213,6 +214,7 @@ TEST_CASE("leaving restores what the firmware had unless it was saved", "[tip_fo
         CHECK(out.form_tip == 0);
     }
     SECTION("a failed save returns to the result with the error") {
+        (void)f.judged(TipShape::CleanTaper);
         (void)f.save(false);
         CHECK_FALSE(f.save_finished(false, "no [AFC_form_tip] section").record);
         CHECK(f.stage() == TipFormStage::Result);
