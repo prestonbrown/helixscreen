@@ -1451,7 +1451,6 @@ void WifiBackendWpaSupplicant::on_supplicant_lost(const char* why) {
         LOG_WARN_INTERNAL("wpa_supplicant {}; reattaching to its events when it is back", why);
     }
     monitor_lost_ = true;
-    close_monitor(/*detach=*/false);
 
     // The join's network ids belong to the daemon that is gone, and a new one
     // numbers its networks afresh: finishing the join would edit whichever
@@ -1489,6 +1488,9 @@ void WifiBackendWpaSupplicant::check_monitor() {
             return;
         on_supplicant_lost("is gone");
     }
+    // A lost monitor is closed here, never where it was found lost: that can
+    // be its own read callback.
+    close_monitor(/*detach=*/false);
 
     std::string socket_path;
     std::string cli_dir;
@@ -1732,14 +1734,11 @@ void WifiBackendWpaSupplicant::handle_wpa_events(void* data, int len) {
     spdlog::trace("[WifiBackend] Event received: {}", helix::redact::names_in_text(event));
 
     if (event.find("CTRL-EVENT-TERMINATING") != std::string::npos) {
-        // The daemon is exiting; its socket goes with it. Queued: this runs
-        // inside the monitor's own read callback, which must not close it.
-        if (event_loop_active() && loop()) {
-            loop()->queueInLoop([this]() {
-                if (init_succeeded_.load() && !monitor_lost_)
-                    on_supplicant_lost("is exiting");
-            });
-        }
+        // The daemon is exiting; its socket goes with it. Handled here, on
+        // the monitor that read it: nothing is queued that could later land
+        // on a monitor attached after this one.
+        if (init_succeeded_.load() && !monitor_lost_)
+            on_supplicant_lost("is exiting");
         return;
     }
 

@@ -691,8 +691,9 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     /// LOOP THREAD. What a freshly attached daemon needs: the interface it
     /// serves, its 5 GHz support, and saved networks a join left behind.
     void sync_with_daemon();
-    /// LOOP THREAD. The daemon this backend attached to is gone: drop the
-    /// monitor and fail a join in flight (its network ids died with it).
+    /// LOOP THREAD. The daemon this backend attached to is gone: mark the
+    /// monitor lost (check_monitor() closes it) and fail a join in flight (its
+    /// network ids died with it). Safe inside the monitor's read callback.
     void on_supplicant_lost(const char* why);
 
     /// SELECT_NETWORK @p join's id and record it as the join in flight, as one
