@@ -13,6 +13,7 @@
 #include "core/subject.h"
 #include "json_fwd.h"
 #include "skew_ring_session.h"
+#include "skew_save_runner.h"
 #include "subject_managed_panel.h"
 #include "tuning_test_print.h"
 
@@ -40,6 +41,7 @@ enum class SkewRingStage : int {
     Measuring = 4,
     Result = 5,
     Failed = 6, ///< the print could not be started
+    Save = 7,   ///< saving or removing the skew; SkewSaveRunner says which page
 };
 
 /// Why printing the ring is refused, or Ok.
@@ -56,6 +58,8 @@ enum class SkewRingRefusal : int {
 enum class SkewRingAct {
     None, ///< the button is hidden
     Leave,
+    RingGood,   ///< the printed ring is flat and whole
+    PrintAgain, ///< it is not
     SkipCooling,
     EnterReading,
     Next,
@@ -63,6 +67,8 @@ enum class SkewRingAct {
     Clear,
     MeasureAgain,
     ToSetup,
+    SaveConfirm,
+    SaveClose,
 };
 
 struct SkewRingButton {
@@ -98,7 +104,7 @@ struct SkewRingWords {
     std::string size_detail; ///< the filament_shrink value for OrcaSlicer
     std::string walls;       ///< empty when the wall offset does not matter
     std::string walls_detail;
-    std::string note; ///< empty unless the print is uneven
+    std::string note; ///< empty unless the print is uneven or the skew is large
 };
 [[nodiscard]] SkewRingWords skew_ring_words(const skew_ring::Result& result, bool uneven);
 
@@ -139,6 +145,9 @@ class SkewRingRunner {
     void continue_measuring();
     void show_last();
 
+    /// The answers to "did the ring come out flat and in one piece?".
+    void ring_good();
+    void print_again();
     void skip_cooling();
     /// A caliper reading of the current spot.
     void enter(double mm);
@@ -147,6 +156,16 @@ class SkewRingRunner {
     void clear();
     /// From the result: the same ring, from the first spot.
     void measure_again();
+
+    /// From the result: list what saving its skew changes. Only where Save is offered.
+    void save_skew();
+    /// From setup: list what removing the saved skew changes.
+    void remove_skew();
+    /// Back to the page the save pages were opened from.
+    void close_save();
+    [[nodiscard]] SkewSaveRunner& saver() {
+        return save_;
+    }
 
     [[nodiscard]] SkewRingStage stage() const {
         return stage_;
@@ -176,6 +195,9 @@ class SkewRingRunner {
     void begin_cooling();
     void watch_bed(bool on);
     void start_session(int ring_mm, const std::string& material);
+    /// Why the ring cannot be printed now, or true after asking @p title / @p message.
+    void confirm_print(const char* title, const char* message, std::function<void()> on_yes);
+    [[nodiscard]] bool can_save() const;
     void finish();
     void store();
     [[nodiscard]] int chosen_ring() const;
@@ -196,6 +218,10 @@ class SkewRingRunner {
     int preset_ = 0;
     /// Measuring, with no ring picked yet.
     bool choosing_ = false;
+    /// Cooling, with the printed ring not yet said to be good.
+    bool inspecting_ = false;
+    /// The page the save pages return to.
+    SkewRingStage save_from_ = SkewRingStage::Setup;
     std::optional<SkewRingRecord> current_;
     std::optional<SkewRingRecord> last_;
     /// Why the last print did not end in a ring, shown on Setup and Failed.
@@ -219,6 +245,7 @@ class SkewRingRunner {
     ObserverGuard print_state_observer_;
     ObserverGuard bed_observer_;
     AsyncLifetimeGuard lifetime_;
+    SkewSaveRunner save_;
 
     /// A string subject with its buffer.
     template <size_t N> struct Text {
@@ -244,6 +271,7 @@ class SkewRingRunner {
     helix::Subject has_walls_{};
     helix::Subject has_note_{};
     helix::Subject can_save_{};
+    helix::Subject inspect_subject_{};
     helix::Subject back_hidden_{};
     helix::Subject skip_hidden_{};
     helix::Subject primary_hidden_{};

@@ -3,7 +3,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Guided skew and shrinkage calibration. SkewRingRunner owns the run and every
      skew_ring_* subject. skew_ring_stage: 0 setup, 1 preparing the print, 2 printing,
-     3 cooling, 4 measuring, 5 result, 6 the print could not start. -->
+     3 cooling, 4 measuring, 5 result, 6 the print could not start, 7 saving or removing
+     the skew. -->
 <component>
   <view name="skew_ring_overlay"
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_bg_opa="255"
@@ -43,6 +44,16 @@
                       style_text_color="#text_muted"/>
           <ui_button name="btn_skew_ring_show_last" text="Show" variant="outline">
             <event_cb trigger="clicked" callback="on_skew_ring_show_last"/>
+          </ui_button>
+        </lv_obj>
+        <lv_obj name="skew_ring_saved"
+                width="100%" height="content" style_pad_all="0" style_pad_gap="#space_xxs" style_bg_opa="0"
+                style_border_width="0" flex_flow="column" scrollable="false">
+          <bind_flag_if_eq subject="skew_ring_has_saved" flag="hidden" ref_value="0"/>
+          <text_small name="skew_ring_saved_line"
+                      width="100%" long_mode="wrap" bind_text="skew_ring_saved_text" style_text_font="#cal_font_detail"/>
+          <ui_button name="btn_skew_ring_remove" text="Remove" variant="outline">
+            <event_cb trigger="clicked" callback="on_skew_ring_remove"/>
           </ui_button>
         </lv_obj>
         <calibration_intro-settings>
@@ -107,8 +118,17 @@
             <bind_flag_if_eq subject="skew_ring_stage" flag="hidden" ref_value="5"/>
           </text_heading>
           <spinner name="skew_ring_spinner" size="md">
-            <bind_flag_if_not_eq subject="skew_ring_stage" flag="hidden" ref_value="1"/>
+            <bind_flag_if cond="skew_ring_stage ne 1 and (skew_ring_stage ne 7 or skew_ring_save_busy eq 0)"
+                          flag="hidden"/>
           </spinner>
+          <!-- SAVE OR REMOVE (7): every line of the change, scrolled when it is long. -->
+          <lv_obj name="skew_ring_save_list"
+                  width="100%" height="0" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                  scrollable="true" scroll_dir="ver">
+            <bind_flag_if_not_eq subject="skew_ring_stage" flag="hidden" ref_value="7"/>
+            <text_small name="skew_ring_save_text"
+                        width="100%" long_mode="wrap" bind_text="skew_ring_save_body" style_text_font="#cal_font_detail"/>
+          </lv_obj>
           <text_body name="skew_ring_spot_text" width="100%" bind_text="skew_ring_spot" long_mode="wrap">
             <bind_flag_if cond="skew_ring_stage ne 3 and skew_ring_stage ne 4" flag="hidden"/>
           </text_body>
@@ -128,8 +148,8 @@
           </text_small>
           <text_small name="skew_ring_instruction"
                       width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
-                      text="Flat back against both tabs, beam on the pads.">
-            <bind_flag_if cond="skew_ring_stage ne 4 or skew_ring_choosing eq 1 or ui_breakpoint lt 2" flag="hidden"/>
+                      text="Drop each jaw into the slot between the tabs, and rest the beam on the raised pads.">
+            <bind_flag_if cond="skew_ring_stage ne 4 or skew_ring_choosing eq 1" flag="hidden"/>
           </text_small>
           <text_body name="skew_ring_detail_text"
                      width="100%" bind_text="skew_ring_detail" long_mode="wrap" style_text_font="#cal_font_detail"
@@ -187,6 +207,9 @@
                   width="100%" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0"
                   scrollable="false">
             <bind_flag_if cond="skew_ring_stage ne 5 or skew_ring_can_save eq 0" flag="hidden"/>
+            <ui_button name="btn_skew_ring_save" width="100%" text="Save skew">
+              <event_cb trigger="clicked" callback="on_skew_ring_save"/>
+            </ui_button>
           </lv_obj>
         </lv_obj>
       </lv_obj>

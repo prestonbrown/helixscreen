@@ -18,6 +18,15 @@ namespace {
 /// A caliper reads no further; a longer number is a typing slip the runner refuses.
 constexpr float kMaxReadingMm = 999.0f;
 
+/// A new page of the save list starts at its first line.
+void rewind_save_list() {
+    if (lv_obj_t* root = get_skew_ring_overlay().get_root()) {
+        if (lv_obj_t* list = lv_obj_find_by_name(root, "skew_ring_save_list")) {
+            lv_obj_scroll_to_y(list, 0, LV_ANIM_OFF);
+        }
+    }
+}
+
 template <typename F> void with_runner(F&& fn) {
     if (auto* r = get_skew_ring_runner()) {
         fn(*r);
@@ -50,6 +59,16 @@ void SkewRingOverlay::register_callbacks() {
              const int ring = event_user_int(e).value_or(0);
              with_runner([ring](SkewRingRunner& r) { r.choose_ring(ring); });
          }},
+        {"on_skew_ring_save",
+         [](lv_event_t*) {
+             rewind_save_list();
+             with_runner([](SkewRingRunner& r) { r.save_skew(); });
+         }},
+        {"on_skew_ring_remove",
+         [](lv_event_t*) {
+             rewind_save_list();
+             with_runner([](SkewRingRunner& r) { r.remove_skew(); });
+         }},
         {"on_skew_ring_back",
          [](lv_event_t*) { get_skew_ring_overlay().clicked(&SkewRingButtons::back); }},
         {"on_skew_ring_skip",
@@ -67,6 +86,19 @@ void SkewRingOverlay::clicked(SkewRingButton SkewRingButtons::*button) {
         break;
     case SkewRingAct::Leave:
         helix::nav::go_back();
+        break;
+    case SkewRingAct::RingGood:
+        runner->ring_good();
+        break;
+    case SkewRingAct::PrintAgain:
+        runner->print_again();
+        break;
+    case SkewRingAct::SaveConfirm:
+        rewind_save_list();
+        runner->saver().confirm();
+        break;
+    case SkewRingAct::SaveClose:
+        runner->close_save();
         break;
     case SkewRingAct::SkipCooling:
         runner->skip_cooling();
