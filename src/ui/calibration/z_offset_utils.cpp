@@ -637,8 +637,13 @@ SaveAvailability current_save_availability() {
     const int live = lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject());
     if (by_material.active()) {
         const auto target = by_material.save_target();
-        facts.manual_save_supported = target.has_value();
-        facts.global_dirty = target && live != target->stored.value_or(0);
+        // With the material unreadable there is no stored value to compare, so
+        // the user's own steps are what is unsaved. The Save then explains itself.
+        const bool unreadable = by_material.material_unreadable();
+        facts.manual_save_supported = target.has_value() || unreadable;
+        facts.global_dirty =
+            target ? live != target->stored.value_or(0)
+                   : unreadable && ps.motion_state().get_pending_z_offset_delta() != 0;
     }
     return facts;
 }
@@ -650,9 +655,10 @@ bool save_available() {
 namespace {
 
 /// Z offset by material owns the gcode offset: folding it into the probe would
-/// double it.
+/// double it. Still true when the print's material could not be read.
 bool material_owns_gcode_offset() {
-    return helix::material_zoffset::MaterialZOffsetState::instance().save_target().has_value();
+    const auto& by_material = helix::material_zoffset::MaterialZOffsetState::instance();
+    return by_material.save_target().has_value() || by_material.material_unreadable();
 }
 
 } // namespace
@@ -891,8 +897,7 @@ void republish_save_available(lv_observer_t*, lv_subject_t*) {
     // The guard follows the route a tap would take: machine-wide while a job
     // holds the machine is blocked, and every route while a filament
     // operation runs.
-    const bool per_material =
-        helix::material_zoffset::MaterialZOffsetState::instance().save_target().has_value();
+    const bool per_material = material_owns_gcode_offset();
     storage->publish(facts.save_enabled, save_available(facts),
                      (!per_material && machine_motion_blocked_now()) ||
                          filament_operation_active());
@@ -1070,9 +1075,8 @@ void run_material_save(const std::string& material, int microns) {
 } // namespace
 
 SaveRoute current_save_route() {
-    const auto& by_material = helix::material_zoffset::MaterialZOffsetState::instance();
-    return save_route(save_available(current_save_availability()),
-                      by_material.save_target().has_value(), machine_motion_blocked_now());
+    return save_route(save_available(current_save_availability()), material_owns_gcode_offset(),
+                      machine_motion_blocked_now());
 }
 
 void save_dirty_offsets_shared() {
@@ -1107,6 +1111,16 @@ void save_dirty_offsets_shared() {
 
     if (route == SaveRoute::PerMaterial) {
         const int live = lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject());
+        if (!target) {
+            spdlog::warn("[ZOffsetUtils] Z-offset not saved: the print's material is unknown");
+            NOTIFY_WARNING(
+                "{}", fmt::format(fmt::runtime(lv_tr(
+                                      "This print's file could not be read, so its material is "
+                                      "unknown. Enter {} mm for it in Settings > Printing > Z "
+                                      "Offset by Material.")),
+                                  fmt::format("{:+.3f}", live / 1000.0)));
+            return;
+        }
         const std::string material = target->material;
         // Naming the material is the point: a Save changes only its entry.
         const std::string message = fmt::format(

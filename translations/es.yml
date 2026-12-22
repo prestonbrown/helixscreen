@@ -6372,6 +6372,8 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: 'Esta impresión no informa capas, así que no se puede programar una pausa en una capa.'
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: Esta impresión necesita aproximadamente %.0fg pero la bobina tiene aproximadamente %.0fg restantes. ¿Iniciar de todos modos?
   This print never reports layer {}.: 'Esta impresión nunca informa la capa {}.'
+  ? This print's file could not be read, so its material is unknown. Enter {} mm for it in Settings > Printing > Z Offset by Material.
+  : "No se pudo leer el archivo de esta impresión, así que se desconoce su material. Introduce {} mm para él en Ajustes > Impresión > Z-Offset por material."
   This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Esta impresora puede grabar timelapses. Activa o desactiva la grabación en los ajustes de timelapse.'
   This printer cannot calibrate tool offsets automatically: Esta impresora no puede calibrar los offsets de herramienta automáticamente
   This printer cannot stream the sweep to the screen: 'Esta impresora no puede mostrar el barrido en pantalla'

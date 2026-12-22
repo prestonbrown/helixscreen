@@ -6192,6 +6192,7 @@
   <translation tag="This print does not report layers, so no layer pause can be scheduled." pl="Ten wydruk nie raportuje warstw, więc nie można zaplanować pauzy na warstwie."/>
   <translation tag="This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?" pl="Ten wydruk wymaga około %.0fg, a na szpuli zostało około %.0fg. Rozpocząć mimo to?"/>
   <translation tag="This print never reports layer {}." pl="Ten wydruk nigdy nie zgłasza warstwy {}."/>
+  <translation tag="This print&apos;s file could not be read, so its material is unknown. Enter {} mm for it in Settings &gt; Printing &gt; Z Offset by Material." pl="Nie udało się odczytać pliku tego wydruku, więc jego materiał jest nieznany. Wpisz dla niego {} mm w Ustawienia &gt; Drukowanie &gt; Offset Z według materiału."/>
   <translation tag="This printer can record timelapses. Turn recording on or off in the timelapse settings." pl="Ta drukarka może nagrywać timelapse. Włącz lub wyłącz nagrywanie w ustawieniach timelapse."/>
   <translation tag="This printer cannot calibrate tool offsets automatically" pl="Ta drukarka nie może automatycznie kalibrować offsetów narzędzi"/>
   <translation tag="This printer cannot stream the sweep to the screen" pl="Ta drukarka nie może przesyłać przemiatania na ekran"/>

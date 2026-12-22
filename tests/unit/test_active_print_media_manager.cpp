@@ -2313,14 +2313,31 @@ TEST_CASE_METHOD(StartMaterialFixture,
         drain();
         CHECK(save_material() == "DEFAULT");
     }
-    SECTION("no start call, or no answer: the first filament") {
-        if (GENERATE(true, false)) {
-            transfers_stub().fire_partial(0, "G28\n");
-        } else {
-            transfers_stub().fire_partial_error_last(make_error("read failed"));
-        }
+    SECTION("no start call: the first filament") {
+        transfers_stub().fire_partial(0, "G28\n");
         drain();
         CHECK(save_material() == "PLA");
+    }
+    SECTION("a failed read is tried once more") {
+        transfers_stub().fire_partial_error_last(make_error("read failed"));
+        drain();
+        REQUIRE(transfers_stub().partial_count() == 2);
+        CHECK_FALSE(offsets().material_unreadable());
+
+        SECTION("and answers") {
+            transfers_stub().fire_partial(1, "START_PRINT MATERIAL=ASA\n");
+            drain();
+            CHECK(save_material() == "ASA");
+        }
+        SECTION("and fails: no material is guessed, until the next print") {
+            transfers_stub().fire_partial_error_last(make_error("read failed"));
+            drain();
+            CHECK(transfers_stub().partial_count() == 2);
+            CHECK(save_material() == "(withheld)");
+            CHECK(offsets().material_unreadable());
+            start("petg_part.gcode");
+            CHECK_FALSE(offsets().material_unreadable());
+        }
     }
     SECTION("the next print: nothing is saved under the last one's, late answers included") {
         transfers_stub().fire_partial(0, "START_PRINT MATERIAL=ASA\n");

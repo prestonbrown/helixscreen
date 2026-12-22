@@ -6372,6 +6372,8 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: 'この印刷はレイヤーを報告しないため、レイヤーでの一時停止は予約できません。'
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: この印刷には約 %.0fg 必要ですが、スプールの残量は約 %.0fg です。それでも開始しますか？
   This print never reports layer {}.: 'この印刷はレイヤー {} を報告しません。'
+  ? This print's file could not be read, so its material is unknown. Enter {} mm for it in Settings > Printing > Z Offset by Material.
+  : "この印刷のファイルを読み取れなかったため、素材が不明です。設定 > 印刷 > 素材別 Z-Offset で、その素材に {} mm を入力してください。"
   This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'このプリンターはタイムラプスを録画できます。録画のオン・オフはタイムラプス設定で切り替えます。'
   This printer cannot calibrate tool offsets automatically: このプリンターはツールオフセットを自動でキャリブレートできません
   This printer cannot stream the sweep to the screen: 'このプリンターはスイープを画面に表示できません'

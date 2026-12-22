@@ -6372,6 +6372,8 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: 'Эта печать не сообщает слои, поэтому паузу на слое запланировать нельзя.'
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: Для этой печати нужно около %.0fг, но на катушке осталось около %.0fг. Всё равно начать?
   This print never reports layer {}.: 'Эта печать никогда не сообщает слой {}.'
+  ? This print's file could not be read, so its material is unknown. Enter {} mm for it in Settings > Printing > Z Offset by Material.
+  : "Не удалось прочитать файл этой печати, поэтому материал неизвестен. Введите для него {} мм в Настройки > Печать > Z-Offset по материалу."
   This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Этот принтер умеет записывать таймлапсы. Включить или выключить запись можно в настройках таймлапса.'
   This printer cannot calibrate tool offsets automatically: Этот принтер не может калибровать смещения инструментов автоматически
   This printer cannot stream the sweep to the screen: 'Этот принтер не может показывать развёртку на экране'

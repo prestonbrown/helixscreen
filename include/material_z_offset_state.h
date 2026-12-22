@@ -107,6 +107,11 @@ class MaterialZOffsetState {
     /// A new print's material is still being read: no save is offered under the
     /// last print's.
     void note_print_file_pending();
+    /// The print's file could not be read: its material stays unknown, and a
+    /// Save says so rather than guessing whose entry to write.
+    void note_print_file_unreadable();
+    /// A Save cannot name the print's material because its file could not be read.
+    [[nodiscard]] bool material_unreadable() const;
 
     /// Where a Save writes now, or nullopt for the machine-wide save. While
     /// active() and no material can be named, an empty optional's
@@ -191,6 +196,7 @@ class MaterialZOffsetState {
     /// known while print_seen_.
     std::string print_material_;
     bool print_seen_ = false;
+    bool print_unreadable_ = false;
     /// The config file holding the section, once found this session.
     std::string config_file_;
     /// Saves waiting for the one running to finish.

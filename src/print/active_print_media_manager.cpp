@@ -448,6 +448,13 @@ void ActivePrintMediaManager::note_start_material(const std::string& gcode_path,
                                 : helix::kPrinterStopScanBytes;
     const auto max_bytes =
         static_cast<size_t>(std::min<uint64_t>(wanted, helix::kPrinterStopScanBytes));
+    read_start_material(gcode_path, max_bytes, first, ctx, /*retries_left=*/1);
+}
+
+void ActivePrintMediaManager::read_start_material(const std::string& gcode_path, size_t max_bytes,
+                                                  const std::string& first,
+                                                  const ThumbnailLoadContext& ctx,
+                                                  int retries_left) {
     api_->transfers().download_file_partial(
         "gcodes", gcode_path, max_bytes,
         [tok = lifetime_.token(), ctx, first, gcode_path](const std::string& head) {
@@ -469,14 +476,19 @@ void ActivePrintMediaManager::note_start_material(const std::string& gcode_path,
         },
         lifetime_.bg_cb(
             "ActivePrintMediaManager::start_material_error",
-            [ctx, first, gcode_path](const MoonrakerError& err) {
+            [this, ctx, first, gcode_path, max_bytes, retries_left](const MoonrakerError& err) {
                 if (!ctx.is_valid()) {
                     return;
                 }
-                spdlog::warn("[ActivePrintMediaManager] Could not read the start of "
-                             "'{}', taking its first filament '{}': {}",
-                             gcode_path, first, err.message);
-                helix::material_zoffset::MaterialZOffsetState::instance().note_print_file(first);
+                spdlog::warn("[ActivePrintMediaManager] Could not read the start of '{}' for its "
+                             "material ({} retries left): {}",
+                             gcode_path, retries_left, err.message);
+                if (retries_left > 0 && api_) {
+                    read_start_material(gcode_path, max_bytes, first, ctx, retries_left - 1);
+                    return;
+                }
+                helix::material_zoffset::MaterialZOffsetState::instance()
+                    .note_print_file_unreadable();
             }));
 }
 

@@ -6256,6 +6256,8 @@ translations:
   "This print does not report layers, so no layer pause can be scheduled.": "Bu baskı katman bilgisi bildirmediğinden katmanda duraklatma planlanamıyor."
   "This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?": "Bu baskı yaklaşık %.0fg gerektiriyor, ancak makarada yaklaşık %.0fg kaldı. Yine de başlatılsın mı?"
   "This print never reports layer {}.": "Bu baskı hiçbir zaman {} katmanını bildirmiyor."
+  ? This print's file could not be read, so its material is unknown. Enter {} mm for it in Settings > Printing > Z Offset by Material.
+  : "Bu baskının dosyası okunamadı, bu yüzden malzemesi bilinmiyor. Ayarlar > Yazdırma > Malzemeye Göre Z Ofseti bölümünde bu malzeme için {} mm girin."
   This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Bu yazıcı timelapse kaydedebilir. Kaydı timelapse ayarlarından açıp kapatın.'
   "This printer cannot calibrate tool offsets automatically": "Bu yazıcı kafa ofsetlerini otomatik kalibre edemiyor"
   "This printer cannot stream the sweep to the screen": "Bu yazıcı tarama verilerini ekrana aktaramıyor"

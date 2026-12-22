@@ -6120,6 +6120,7 @@
   <translation tag="This print does not report layers, so no layer pause can be scheduled." tr="Bu baskı katman bilgisi bildirmediğinden katmanda duraklatma planlanamıyor."/>
   <translation tag="This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?" tr="Bu baskı yaklaşık %.0fg gerektiriyor, ancak makarada yaklaşık %.0fg kaldı. Yine de başlatılsın mı?"/>
   <translation tag="This print never reports layer {}." tr="Bu baskı hiçbir zaman {} katmanını bildirmiyor."/>
+  <translation tag="This print&apos;s file could not be read, so its material is unknown. Enter {} mm for it in Settings &gt; Printing &gt; Z Offset by Material." tr="Bu baskının dosyası okunamadı, bu yüzden malzemesi bilinmiyor. Ayarlar &gt; Yazdırma &gt; Malzemeye Göre Z Ofseti bölümünde bu malzeme için {} mm girin."/>
   <translation tag="This printer can record timelapses. Turn recording on or off in the timelapse settings." tr="Bu yazıcı timelapse kaydedebilir. Kaydı timelapse ayarlarından açıp kapatın."/>
   <translation tag="This printer cannot calibrate tool offsets automatically" tr="Bu yazıcı kafa ofsetlerini otomatik kalibre edemiyor"/>
   <translation tag="This printer cannot stream the sweep to the screen" tr="Bu yazıcı tarama verilerini ekrana aktaramıyor"/>

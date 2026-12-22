@@ -6372,6 +6372,8 @@ translations:
   This print does not report layers, so no layer pause can be scheduled.: 'Dieser Druck meldet keine Schichten, daher kann keine Pause bei einer Schicht geplant werden.'
   This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?: Dieser Druck benötigt etwa %.0fg, aber die Spule hat noch etwa %.0fg übrig. Trotzdem starten?
   This print never reports layer {}.: 'Dieser Druck meldet Schicht {} nie.'
+  ? This print's file could not be read, so its material is unknown. Enter {} mm for it in Settings > Printing > Z Offset by Material.
+  : "Die Datei dieses Drucks konnte nicht gelesen werden, daher ist das Material unbekannt. Trage dafür {} mm unter Einstellungen > Drucken > Z-Offset nach Material ein."
   This printer can record timelapses. Turn recording on or off in the timelapse settings.: 'Dieser Drucker kann Zeitraffer aufnehmen. Schalte die Aufnahme in den Zeitraffer-Einstellungen ein oder aus.'
   This printer cannot calibrate tool offsets automatically: Dieser Drucker kann Werkzeug-Offsets nicht automatisch kalibrieren
   This printer cannot stream the sweep to the screen: 'Dieser Drucker kann den Durchlauf nicht live anzeigen'

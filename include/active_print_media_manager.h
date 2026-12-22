@@ -224,6 +224,11 @@ class ActivePrintMediaManager {
     /// source. Main thread only.
     void note_start_material(const std::string& gcode_path, const FileMetadata& metadata,
                              const ThumbnailLoadContext& ctx);
+    /// The read behind note_start_material(). @p first stands in when the file
+    /// has no start call; a read that keeps failing leaves the material unknown.
+    void read_start_material(const std::string& gcode_path, size_t max_bytes,
+                             const std::string& first, const ThumbnailLoadContext& ctx,
+                             int retries_left);
 
     PrinterState& printer_state_;
     IMoonrakerAPI* api_ = nullptr;

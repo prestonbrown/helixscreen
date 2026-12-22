@@ -6120,6 +6120,7 @@
   <translation tag="This print does not report layers, so no layer pause can be scheduled." zh="此打印未报告层信息，因此无法设置按层暂停。"/>
   <translation tag="This print needs about %.0fg but the spool has about %.0fg remaining. Start anyway?" zh="本次打印需要约 %.0fg，但料盘仅剩约 %.0fg。仍要开始吗？"/>
   <translation tag="This print never reports layer {}." zh="此打印从不报告第 {} 层。"/>
+  <translation tag="This print&apos;s file could not be read, so its material is unknown. Enter {} mm for it in Settings &gt; Printing &gt; Z Offset by Material." zh="无法读取本次打印的文件，因此材料未知。请在 设置 &gt; 打印 &gt; 按材料 Z 偏移 中为该材料输入 {} mm。"/>
   <translation tag="This printer can record timelapses. Turn recording on or off in the timelapse settings." zh="此打印机可以录制延时摄影。在延时摄影设置中开启或关闭录制。"/>
   <translation tag="This printer cannot calibrate tool offsets automatically" zh="此打印机无法自动校准工具偏移"/>
   <translation tag="This printer cannot stream the sweep to the screen" zh="此打印机无法在屏幕上实时显示扫描"/>

@@ -153,6 +153,7 @@ void MaterialZOffsetState::reset_printer_scope() {
     table_loaded_ = false;
     print_material_.clear();
     print_seen_ = false;
+    print_unreadable_ = false;
     for (auto& done : dropped) {
         if (done && *done) {
             const Done answer = std::move(*done);
@@ -435,15 +436,27 @@ void MaterialZOffsetState::note_print_file(const std::string& material) {
     }
     print_material_ = material;
     print_seen_ = true;
+    print_unreadable_ = false;
     bump();
 }
 
 void MaterialZOffsetState::note_print_file_pending() {
-    if (!print_seen_) {
+    if (!print_seen_ && !print_unreadable_) {
         return;
     }
     print_seen_ = false;
+    print_unreadable_ = false;
     bump();
+}
+
+void MaterialZOffsetState::note_print_file_unreadable() {
+    print_seen_ = false;
+    print_unreadable_ = true;
+    bump();
+}
+
+bool MaterialZOffsetState::material_unreadable() const {
+    return active() && material_from_print_file() && print_unreadable_;
 }
 
 std::optional<std::pair<std::string, std::string>>

@@ -149,8 +149,10 @@ refuses anything ending in `SAVE_CONFIG` while a job holds the machine.
   from the head of the file (`ActivePrintMediaManager::note_start_material()`,
   `gcode::print_start_param()`). The metadata's filament list names every filament of the project,
   printed or not, so its first entry is only the fallback: for a file with no `START_PRINT` or
-  `PRINT_START` call, a read that failed, and a `.3mf` archive. Until the read answers, no save
-  is offered.
+  `PRINT_START` call, and a `.3mf` archive. Until the read answers, no save is offered. A read
+  that fails twice leaves the material unknown (`material_unreadable()`): Save stays offered for
+  the user's own Z steps, writes nothing, never folds into the probe, and says which value to
+  enter by hand in the Settings overlay.
 - **An empty material** (the slicer passed none) is DEFAULT, for applying and for saving.
 
 `current_save_availability()` asks the same target: with the feature on, the offset is
