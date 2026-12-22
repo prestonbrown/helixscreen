@@ -682,13 +682,15 @@ class StubTransferAPI : public MoonrakerFileTransferAPI {
         partial_successes_.push_back(std::move(on_success));
         partial_errors_.push_back(std::move(on_error));
     }
-    /// Answer the Nth held header request (0-based) with @p content.
-    void fire_partial(size_t index, const std::string& content) {
-        REQUIRE(index < partial_successes_.size());
-        partial_successes_[index](content);
-    }
     [[nodiscard]] size_t partial_count() const {
         return partial_errors_.size();
+    }
+
+    /// Answer the most recent held header request with @p content.
+    void fire_partial_last(const std::string& content) {
+        REQUIRE(!partial_successes_.empty());
+        auto cb = partial_successes_.back();
+        cb(content);
     }
 
     /// Serve @p bytes as the file @p path to the ranged and tail reads a .3mf
@@ -713,12 +715,40 @@ class StubTransferAPI : public MoonrakerFileTransferAPI {
         (void)root;
         auto it = archives_.find(path);
         if (it == archives_.end()) {
+            if (path.find(".gcode") != std::string::npos) {
+                reads_.push_back({offset, len, std::move(on_success), std::move(on_error)});
+                return;
+            }
             on_error(MoonrakerError::file_not_found("download_file_range", path));
             return;
         }
         range_offsets_.push_back(offset);
         const std::string& f = it->second;
         on_success(offset < f.size() ? f.substr(static_cast<size_t>(offset), len) : "");
+    }
+    /// A ranged read of a G-code file, held open until the test answers it.
+    struct HeldRead {
+        uint64_t offset;
+        size_t len;
+        StringCallback on_success;
+        ErrorCallback on_error;
+        /// Answer as the server would for a file holding @p file.
+        void serve(const std::string& file) const {
+            auto cb = on_success;
+            cb(offset < file.size() ? file.substr(static_cast<size_t>(offset), len) : "");
+        }
+        void fail(const MoonrakerError& err) const {
+            auto cb = on_error;
+            cb(err);
+        }
+    };
+    /// Copied out: answering one can start another.
+    [[nodiscard]] HeldRead read(size_t index) const {
+        REQUIRE(index < reads_.size());
+        return reads_[index];
+    }
+    [[nodiscard]] size_t read_count() const {
+        return reads_.size();
     }
     [[nodiscard]] const std::vector<uint64_t>& range_offsets() const {
         return range_offsets_;
@@ -774,6 +804,7 @@ class StubTransferAPI : public MoonrakerFileTransferAPI {
     int download_count_ = 0;
     std::string last_thumbnail_path_;
     std::vector<Captured> captured_;
+    std::vector<HeldRead> reads_;
     std::vector<StringCallback> partial_successes_;
     std::vector<ErrorCallback> partial_errors_;
     std::map<std::string, std::string> archives_;
@@ -2277,15 +2308,41 @@ class StartMaterialFixture : public ActivePrintMediaAsyncFixture {
         get_printer_state().set_hardware(hw);
         offsets().on_discovery(get_printer_state().get_discovery());
     }
-    /// Start @p file, whose project lists PLA first, and answer its metadata.
-    void start(const std::string& file) {
+    /// Moonraker's answer for a file whose project lists PLA first and whose
+    /// first G or M line is at @p start_byte (0 = it did not say).
+    static FileMetadata project(uint64_t start_byte) {
+        FileMetadata metadata = make_metadata(10);
+        metadata.filament_type = "PLA;PLA;ASA;ASA";
+        metadata.gcode_start_byte = start_byte;
+        return metadata;
+    }
+    void name(const std::string& file) {
         set_print_filename_no_drain(file);
         drain();
-        // With a thumbnail, so the start block is the only read of the file's head.
-        FileMetadata metadata = make_metadata_with_thumb(10, unique_thumb_path("start_material"));
-        metadata.filament_type = "PLA;PLA;ASA;ASA";
-        files().fire_last(metadata);
+    }
+    void start(const std::string& file, uint64_t start_byte = 1) {
+        name(file);
+        files().fire_last(project(start_byte));
         drain();
+    }
+    void serve(size_t read, const std::string& file) {
+        transfers_stub().read(read).serve(file);
+        drain();
+    }
+    void fail(size_t read) {
+        transfers_stub().read(read).fail(make_error("read failed"));
+        drain();
+    }
+    size_t reads() {
+        return transfers_stub().read_count();
+    }
+    /// @p bytes of the comment lines an embedded thumbnail takes.
+    static std::string thumbnails(size_t bytes) {
+        std::string out;
+        while (out.size() < bytes) {
+            out += "; " + std::string(77, 'A') + "\n";
+        }
+        return out;
     }
     static std::string save_material() {
         const auto target = offsets().save_target();
@@ -2300,39 +2357,33 @@ TEST_CASE_METHOD(StartMaterialFixture,
                  "its start macro",
                  "[ActivePrintMediaManager][material_zoffset]") {
     start("asa_part.gcode");
-    REQUIRE(transfers_stub().partial_count() == 1);
+    REQUIRE(reads() == 1);
     CHECK(save_material() == "(withheld)");
 
     SECTION("a later filament of the project") {
-        transfers_stub().fire_partial(0, "START_PRINT BED_TEMP=100 MATERIAL=\"ASA\"\nT2\n");
-        drain();
+        serve(0, "START_PRINT BED_TEMP=100 MATERIAL=\"ASA\"\nT2\n");
         CHECK(save_material() == "ASA");
     }
     SECTION("no material passed: the default the macro applied") {
-        transfers_stub().fire_partial(0, "START_PRINT BED_TEMP=100\nT2\n");
-        drain();
+        serve(0, "START_PRINT BED_TEMP=100\nT2\n");
         CHECK(save_material() == "DEFAULT");
     }
     SECTION("no start call: the first filament") {
-        transfers_stub().fire_partial(0, "G28\n");
-        drain();
+        serve(0, "G28\n");
         CHECK(save_material() == "PLA");
     }
     SECTION("a failed read is tried once more") {
-        transfers_stub().fire_partial_error_last(make_error("read failed"));
-        drain();
-        REQUIRE(transfers_stub().partial_count() == 2);
+        fail(0);
+        REQUIRE(reads() == 2);
         CHECK_FALSE(offsets().material_unreadable());
 
         SECTION("and answers") {
-            transfers_stub().fire_partial(1, "START_PRINT MATERIAL=ASA\n");
-            drain();
+            serve(1, "START_PRINT MATERIAL=ASA\n");
             CHECK(save_material() == "ASA");
         }
         SECTION("and fails: no material is guessed, until the next print") {
-            transfers_stub().fire_partial_error_last(make_error("read failed"));
-            drain();
-            CHECK(transfers_stub().partial_count() == 2);
+            fail(1);
+            CHECK(reads() == 2);
             CHECK(save_material() == "(withheld)");
             CHECK(offsets().material_unreadable());
             start("petg_part.gcode");
@@ -2340,17 +2391,93 @@ TEST_CASE_METHOD(StartMaterialFixture,
         }
     }
     SECTION("the next print: nothing is saved under the last one's, late answers included") {
-        transfers_stub().fire_partial(0, "START_PRINT MATERIAL=ASA\n");
-        drain();
+        serve(0, "START_PRINT MATERIAL=ASA\n");
         REQUIRE(save_material() == "ASA");
         start("petg_part.gcode");
-        REQUIRE(transfers_stub().partial_count() == 2);
+        REQUIRE(reads() == 2);
         CHECK(save_material() == "(withheld)");
-        transfers_stub().fire_partial(0, "START_PRINT MATERIAL=ASA\n");
-        drain();
+        serve(0, "START_PRINT MATERIAL=ASA\n");
         CHECK(save_material() == "(withheld)");
-        transfers_stub().fire_partial(1, "START_PRINT MATERIAL=PETG\n");
-        drain();
+        serve(1, "START_PRINT MATERIAL=PETG\n");
         CHECK(save_material() == "PETG");
     }
+}
+
+TEST_CASE_METHOD(StartMaterialFixture,
+                 "ActivePrintMediaManager: the start call is found past any size of thumbnails",
+                 "[ActivePrintMediaManager][material_zoffset]") {
+    const std::string images = thumbnails(600 * 1024);
+    // The call comes before the first G or M line, which is what Moonraker reports.
+    const std::string call = "START_PRINT MATERIAL=ASA\n";
+    const std::string file = images + call + "G28\n";
+
+    SECTION("Moonraker says where the commands start") {
+        start("big.gcode", images.size() + call.size());
+        REQUIRE(reads() == 1);
+        CHECK(transfers_stub().read(0).len <= 64 * 1024);
+        serve(0, file);
+        CHECK(save_material() == "ASA");
+    }
+    SECTION("it does not: a read that stops inside the thumbnails guesses nothing") {
+        start("big.gcode", 0);
+        REQUIRE(reads() == 1);
+        serve(0, file);
+        CHECK(save_material() == "(withheld)");
+        CHECK(offsets().material_unreadable());
+    }
+    SECTION("it does not, and the whole file was read: the first filament") {
+        start("small.gcode", 0);
+        serve(0, "G28\nG1 X5\n");
+        CHECK(save_material() == "PLA");
+    }
+}
+
+TEST_CASE_METHOD(StartMaterialFixture,
+                 "ActivePrintMediaManager: a print with no metadata never saves a Z offset under "
+                 "the last print's material",
+                 "[ActivePrintMediaManager][material_zoffset]") {
+    start("pla_part.gcode");
+    serve(0, "START_PRINT MATERIAL=PLA\n");
+    REQUIRE(save_material() == "PLA");
+
+    name("petg_part.gcode");
+    CHECK(save_material() == "(withheld)");
+    files().fire_error_last(make_error("Metadata not available"));
+    drain();
+    CHECK(save_material() == "(withheld)");
+    REQUIRE(reads() == 2);
+
+    SECTION("the file itself names it") {
+        serve(1, "START_PRINT MATERIAL=PETG\n");
+        CHECK(save_material() == "PETG");
+    }
+    SECTION("a file with no start call has no filament list to guess from") {
+        serve(1, "G28\n");
+        CHECK(offsets().material_unreadable());
+    }
+    SECTION("the file cannot be read either") {
+        fail(1);
+        fail(2);
+        CHECK(offsets().material_unreadable());
+    }
+}
+
+TEST_CASE_METHOD(StartMaterialFixture,
+                 "ActivePrintMediaManager: giving up on a thumbnail keeps the start call's answer",
+                 "[ActivePrintMediaManager][material_zoffset]") {
+    // No thumbnail in the metadata, and the file's header is known to hold none
+    // before the last attempt: that attempt starts a load of its own on giving up.
+    start("plain.gcode");
+    REQUIRE(transfers_stub().partial_count() == 1);
+    transfers_stub().fire_partial_last("G28\n");
+    drain();
+    while (TestAccess::fire_pending_retry(manager())) {
+        drain();
+        files().fire_last(project(1));
+        drain();
+    }
+    REQUIRE(transfers_stub().partial_count() == 1);
+    REQUIRE(reads() > 1);
+    serve(reads() - 1, "START_PRINT MATERIAL=ASA\n");
+    CHECK(save_material() == "ASA");
 }
