@@ -63,13 +63,11 @@ void add_block(std::string& text, const std::string& head, const std::vector<std
     }
 }
 
-/// The config and macro lines that save @p skew, for the user to type in.
-std::string by_hand_text(const std::vector<skew_save::HandLine>& lines, double skew) {
-    std::vector<std::string> sections = skew_save::section_lines(skew);
-    sections.erase(sections.begin()); // the blank line leading the first section
+/// The config and macro lines @p outcome gives the user to type in.
+std::string by_hand_text(const skew_save::Outcome& outcome) {
     std::string text;
-    add_block(text, lv_tr("Add to printer.cfg:"), sections);
-    for (const auto& hand : lines) {
+    add_block(text, lv_tr("Add to printer.cfg:"), outcome.by_hand_config);
+    for (const auto& hand : outcome.by_hand) {
         add_block(
             text,
             fmt::format(fmt::runtime(hand.at_top ? lv_tr("{}, add as its first line:")
@@ -220,7 +218,7 @@ std::string skew_save_refusal_text(const skew_save::Outcome& outcome, double ske
         break;
     }
     if (by_hand) {
-        text += "\n\n" + by_hand_text(outcome.by_hand, skew);
+        text += "\n\n" + by_hand_text(outcome);
     }
     return text;
 }

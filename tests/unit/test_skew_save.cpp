@@ -524,6 +524,45 @@ TEST_CASE("skew is turned off by name for a filament system that restores by nam
     CHECK(removed(back) == config.files);
 }
 
+TEST_CASE("lines to add by hand come with everything they need", "[calibration][skew_save]") {
+    const PrinterConfig no_cancel = single(
+        "[gcode_macro START_PRINT]\ngcode:\n  G28\n[gcode_macro END_PRINT]\ngcode:\n  M84\n");
+    const std::vector<std::string> profile = {"[skew_correction]",
+                                              "",
+                                              "[skew_correction helixscreen]",
+                                              "xy_skew: 0.001200",
+                                              "xz_skew: 0.000000",
+                                              "yz_skew: 0.000000"};
+
+    SECTION("no filament system: the profile") {
+        const Outcome o = plan(no_cancel, 0.0012, bed350(), {});
+        REQUIRE(o.refusal == Refusal::NoCancelMacro);
+        CHECK(o.by_hand_config == profile);
+    }
+    SECTION("one that restores by name: the off profile, its load, and the option") {
+        const SkewSupport afc{SkewSupport::Kind::TurnsOff, "gcode_macro _afc_global_vars",
+                              "variable_disable_skew_correction"};
+        const Outcome o = plan(no_cancel, 0.0012, bed350(), {afc});
+        REQUIRE(o.refusal == Refusal::NoCancelMacro);
+        auto expected = profile;
+        for (const char* line :
+             {"", "[skew_correction helixscreen_off]", "xy_skew: 0.000000", "xz_skew: 0.000000",
+              "yz_skew: 0.000000", "", "[gcode_macro _afc_global_vars]",
+              "variable_disable_skew_correction: True"})
+            expected.push_back(line);
+        CHECK(o.by_hand_config == expected);
+        REQUIRE(o.by_hand.size() == 3);
+        CHECK(o.by_hand[1].line == "SKEW_PROFILE LOAD=helixscreen_off");
+        CHECK(o.by_hand[2].line == "SKEW_PROFILE LOAD=helixscreen_off");
+    }
+    SECTION("one that may not cope: no lines at all") {
+        const Outcome o = plan(no_cancel, 0.0012, bed350(), {SkewSupport{}});
+        CHECK(o.refusal == Refusal::FilamentSystem);
+        CHECK(o.by_hand.empty());
+        CHECK(o.by_hand_config.empty());
+    }
+}
+
 TEST_CASE("a hand-written clear does not stand in for the off profile",
           "[calibration][skew_save]") {
     PrinterConfig config = single(replaced(kPlainMacros, "  G1 Z50\n", "  SET_SKEW CLEAR=1\n"));

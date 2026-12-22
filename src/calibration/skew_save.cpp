@@ -578,18 +578,57 @@ MacroEdit describe(const std::vector<std::string>& lines, const Macros& macros,
     return edit;
 }
 
-std::vector<HandLine> hand_lines(const std::string& start, const std::string& end) {
-    return {{start.empty() ? "START_PRINT" : start, kLoadLine, false},
-            {end.empty() ? "END_PRINT" : end, kClearLine, true},
-            {kCancelMacro, kClearLine, true}};
-}
+/// What the user adds themselves in place of a refused plan.
+struct ByHand {
+    std::vector<HandLine> lines;
+    std::vector<std::string> config;
+};
 
-Outcome refuse(Refusal refusal, std::string detail = {}, std::vector<HandLine> by_hand = {}) {
+Outcome refuse(Refusal refusal, std::string detail = {}, ByHand by_hand = {}) {
     Outcome outcome;
     outcome.refusal = refusal;
     outcome.detail = std::move(detail);
-    outcome.by_hand = std::move(by_hand);
+    outcome.by_hand = std::move(by_hand.lines);
+    outcome.by_hand_config = std::move(by_hand.config);
     return outcome;
+}
+
+/// The off profile's config lines, led by a blank one.
+std::vector<std::string> off_section_lines() {
+    return {"", std::string("[") + kOffProfileSection + "]", "xy_skew: 0.000000",
+            "xz_skew: 0.000000", "yz_skew: 0.000000"};
+}
+
+/// What @p support's option has to say for @p skew.
+std::string option_value(const ams::SkewSupport& support, double skew, const BedLimits& limits) {
+    if (support.kind != ams::SkewSupport::Kind::NeedsMargin)
+        return "True";
+    // How far correction moves X at the far edge, to the next 0.1 mm.
+    return fmt::format("{:.1f}",
+                       std::ceil(std::fabs(skew) * limits.axes.y_max * 10.0 - 1e-6) / 10.0);
+}
+
+ByHand by_hand_for(const std::string& start, const std::string& end, double skew,
+                   const BedLimits& limits, const std::vector<ams::SkewSupport>& filament,
+                   const char* off_line) {
+    ByHand hand;
+    hand.lines = {{start.empty() ? "START_PRINT" : start, kLoadLine, false},
+                  {end.empty() ? "END_PRINT" : end, off_line, true},
+                  {kCancelMacro, off_line, true}};
+    hand.config = section_lines(skew);
+    hand.config.erase(hand.config.begin()); // the blank line leading the first section
+    if (off_line == std::string_view(kOffLine)) {
+        const auto off = off_section_lines();
+        hand.config.insert(hand.config.end(), off.begin(), off.end());
+    }
+    for (const auto& support : filament) {
+        if (support.option.empty())
+            continue;
+        hand.config.insert(hand.config.end(),
+                           {"", "[" + support.section + "]",
+                            support.option + ": " + option_value(support, skew, limits)});
+    }
+    return hand;
 }
 
 /// Set @p section @p key in whichever file Klipper reads it from. False when no edit works.
@@ -631,14 +670,11 @@ Refusal apply_filament(std::map<std::string, std::string>& files, const ams::Ske
         return Refusal::NotEditable;
     const std::string current = KlipperConfigEditor::config_value(key->value);
 
-    std::string wanted = "True";
+    const std::string wanted = option_value(support, skew, limits);
     if (support.kind == Kind::NeedsMargin) {
-        // How far correction moves X at the far edge, to the next 0.1 mm.
-        const double margin = std::ceil(std::fabs(skew) * limits.axes.y_max * 10.0 - 1e-6) / 10.0;
         const auto held = helix::text_io::parse_leading<double>(current);
-        if (held && *held >= margin)
+        if (held && *held >= helix::text_io::parse_leading<double>(wanted).value_or(0.0))
             return Refusal::None;
-        wanted = fmt::format("{:.1f}", margin);
     } else if (helix::text_io::to_lower(current) == "true") {
         return Refusal::None;
     }
@@ -710,6 +746,11 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
         return refuse(Refusal::ImplausibleSkew, fmt::format("{:.6f}", skew));
     if (!config.files.count(kRootFile))
         return refuse(Refusal::NoConfig, kRootFile);
+    // Ahead of every refusal that hands out lines to add: correction would move this
+    // system's cutter and bin strokes, whoever writes the lines.
+    if (std::any_of(filament.begin(), filament.end(),
+                    [](const auto& f) { return f.kind == ams::SkewSupport::Kind::Unknown; }))
+        return refuse(Refusal::FilamentSystem);
 
     const Macros macros = read_macros(config.files);
     Plan result;
@@ -728,7 +769,12 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
     std::vector<std::string> unused;
     result.cancel_macro = pick_macro(config, macros, {kCancelMacro}, unused);
 
-    const auto by_hand = hand_lines(result.start_macro, result.end_macro);
+    const bool switches = std::any_of(filament.begin(), filament.end(), [](const auto& f) {
+        return f.kind == ams::SkewSupport::Kind::TurnsOff;
+    });
+    const char* off_line = switches ? kOffLine : kClearLine;
+    const ByHand by_hand =
+        by_hand_for(result.start_macro, result.end_macro, skew, limits, filament, off_line);
     if (result.start_macro.empty())
         return refuse(Refusal::NoStartMacro, {}, by_hand);
     if (result.end_macro.empty())
@@ -753,10 +799,6 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
             return refuse(Refusal::Conflict, own);
     }
 
-    const bool switches = std::any_of(filament.begin(), filament.end(), [](const auto& f) {
-        return f.kind == ams::SkewSupport::Kind::TurnsOff;
-    });
-    const char* off_line = switches ? kOffLine : kClearLine;
     // A filament system that restores by name needs the off profile loaded by name; with
     // none, a hand-written SET_SKEW CLEAR=1 does as well as the load.
     bool (*off)(const Command&) = switches ? is_off_load : turns_correction_off;
@@ -835,8 +877,8 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
         result.values.push_back({kRootFile, kProfileSection, "xy_skew", "", value});
     }
     if (switches && !sections.count(kOffProfileSection)) {
-        block.insert(block.end(), {"", std::string("[") + kOffProfileSection + "]",
-                                   "xy_skew: 0.000000", "xz_skew: 0.000000", "yz_skew: 0.000000"});
+        const auto off = off_section_lines();
+        block.insert(block.end(), off.begin(), off.end());
         result.sections_added.push_back(kOffProfileSection);
     }
     files[kRootFile] = add_to_block(files.at(kRootFile), records, block, result.lines_added);

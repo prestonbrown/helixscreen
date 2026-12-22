@@ -922,6 +922,7 @@ SkewRingButtons SkewRingRunner::buttons() const {
         }
         break;
     case SkewRingStage::Result:
+        b.back = {};
         b.skip = {Act::MeasureAgain, lv_tr("Measure again")};
         b.primary = {Act::Leave, lv_tr("Done")};
         break;

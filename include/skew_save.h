@@ -130,6 +130,8 @@ struct Outcome {
     Refusal refusal = Refusal::None;
     std::string detail; ///< untranslated: the macro, file or line the refusal is about
     std::vector<HandLine> by_hand;
+    /// The config text @c by_hand needs: without its sections the lines load nothing.
+    std::vector<std::string> by_hand_config;
 };
 
 /// What saving @p skew (Klipper's xy_skew) changes. @p filament holds one answer per
