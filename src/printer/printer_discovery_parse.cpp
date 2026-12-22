@@ -1109,6 +1109,7 @@ void PrinterDiscovery::clear() {
     objects_.clear();
     sections_.clear();
     has_respond_.reset();
+    extruder_drives_.clear();
 
     // Hardware lists
     heaters_.clear();
@@ -1356,6 +1357,17 @@ void PrinterDiscovery::parse_stepper_geometry(const nlohmann::json& settings) {
     // All-wheel drive: a second motor on a belt path, two of the four by the front frame.
     has_awd_steppers_ = helix::json_util::find_object(settings, "stepper_x1") != nullptr ||
                         helix::json_util::find_object(settings, "stepper_y1") != nullptr;
+}
+
+void PrinterDiscovery::parse_extruder_drives(const nlohmann::json& settings) {
+    extruder_drives_ = rotation_distance::drives_from(settings);
+}
+
+const rotation_distance::Drive*
+PrinterDiscovery::extruder_drive(const std::string& extruder) const {
+    const auto it = std::find_if(extruder_drives_.begin(), extruder_drives_.end(),
+                                 [&](const auto& d) { return d.section == extruder; });
+    return it == extruder_drives_.end() ? nullptr : &*it;
 }
 
 void PrinterDiscovery::parse_leveling_probe_points(const nlohmann::json& settings) {

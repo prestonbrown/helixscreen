@@ -176,6 +176,7 @@ translations:
   2. Results show how much to turn each screw: 2. Результаты покажут, насколько повернуть каждый винт
   2. Take the PEI sheet off the bed when asked: 2. Снимите лист PEI со стола, когда появится запрос
   20 minutes: 20 минут
+  20 mm is too short to be exact. Measure again over the full length.: '20 мм слишком мало для точности. Измерьте снова на полной длине.'
   24 Hour: 24 часа
   24-hour: 24-часовой
   24H: '24 Ч'
@@ -240,6 +241,7 @@ translations:
   A few minutes, nearly all of it heating. You judge nothing by eye.: 'Несколько минут, почти всё время нагрев. Ничего не нужно оценивать на глаз.'
   A first-layer offset and bed mesh for each material: "Смещение первого слоя и сетка стола для каждого материала"
   A folder name in moonraker.conf is unsafe.: "Имя папки в moonraker.conf небезопасно."
+  A gear ratio in the config is probably wrong, but no extruder we know fits. Measure again to be sure.: 'Передаточное число в конфигурации, вероятно, неверно, но ни один известный экструдер не подходит. Измерьте снова, чтобы убедиться.'
   A grid marks a material with a stored bed mesh, loaded at print start for prints that do not mesh.: "Сетка отмечает материал с сохранённой сеткой стола, которая загружается при старте печати без построения сетки."
   ? A guided series of towers the firmware prints itself, each sweeping one value of the nonlinear model while you judge the slow and fast sides. Three towers for direct drive, four for Bowden.
   : "Пошаговая серия башен, которые прошивка печатает сама. Каждая перебирает одно значение нелинейной модели, а вы оцениваете медленную и быструю стороны. Три башни для директа, четыре для боудена."
@@ -292,6 +294,7 @@ translations:
   A print started: 'Началась печать'
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: "Печать началась, когда катушки отмечены как лежащие на столе. Если они всё ещё там, немедленно остановите принтер аварийной остановкой."
   A print started, so the calibration did not start.: "Началась печать, поэтому калибровка не запущена."
+  A print started.: 'Началась печать.'
   A print took the printer.: "Печать заняла принтер."
   A required setting is missing: Отсутствует обязательный параметр
   A restart is already in progress: Перезапуск уже выполняется
@@ -479,6 +482,7 @@ translations:
   Allow cold load/unload: Разрешить холодную загрузку/выгрузку
   Allow display to sleep during active prints: Разрешить спящий режим дисплея во время печати
   Allwinner: Allwinner
+  Already accurate: 'Уже точно'
   Already connecting — wait a moment and try again: Подключение уже выполняется — подождите и попробуйте снова
   Already mounted: 'Уже установлен'
   Also keep this mesh for {}. Its prints that do not mesh load it at the start.: "Сохранить эту сетку и для {}? Его печати без построения сетки загрузят её при старте."
@@ -525,6 +529,7 @@ translations:
   Another filament is already in the toolhead, so the Box will not feed {}.: В печатающей головке уже есть другой филамент, поэтому Бокс не будет подавать {}.
   Another filament operation is heating the nozzle.: "Другая операция с филаментом нагревает сопло."
   Another print is in progress.: 'Идёт другая печать.'
+  Another tool was selected.: 'Выбран другой инструмент.'
   Another toolhead is active: 'Активна другая печатающая головка'
   Another update is already running: 'Уже выполняется другое обновление'
   Any notes...: Заметки...
@@ -564,6 +569,7 @@ translations:
   Ask before turning off the stepper motors: 'Спрашивать перед отключением шаговых моторов'
   Ask every time: 'Спрашивать каждый раз'
   Ask for parameters: 'Спрашивать параметры'
+  Asked for: 'Запрошено'
   Assign: Назначить
   Assign Klipper macros to control LEDs via on/off, toggle, or presets: Назначьте макросы Klipper для управления LED через вкл/выкл, переключение или пресеты
   Assign Spool: Назначить катушку
@@ -1029,6 +1035,7 @@ translations:
   Change Printer Host: Изменить хост принтера
   Change Tool: Сменить инструмент
   Change Tool While Paused: Смена инструмента при паузе
+  Change distance: 'Изменить расстояние'
   Change heater control?: Изменить управление нагревателем?
   Change it before starting the print.: 'Измените это перед началом печати.'
   Change nozzle size on {}?: "Изменить размер сопла на {}?"
@@ -1070,6 +1077,7 @@ translations:
   Check that the camera's live view works, or turn off timelapse for this print, then resume.: 'Проверьте, что изображение с камеры работает, или выключите таймлапс для этой печати, затем продолжите.'
   Check that the cutter cut fully and pull the filament back by hand if needed, then retry.: Убедитесь, что резак полностью обрезал филамент, при необходимости вытяните его вручную, затем повторите.
   Check that the cutter mechanism is properly installed: Проверьте правильность установки режущего механизма
+  Check that the extruder grips it, the nozzle is not clogged, and it turns the right way.: 'Проверьте, что экструдер захватывает пруток, сопло не забито и вращение идёт в нужную сторону.'
   ? Check that the model fits the bed and that the slicer's bed size matches this printer, and check macros that park or purge.
   : Убедитесь, что модель помещается на столе и что размер стола в слайсере совпадает с этим принтером, и проверьте макросы парковки и прочистки.
   Check that the printer is powered on and connected to the network: Проверьте, что принтер включён и подключён к сети
@@ -1239,6 +1247,7 @@ translations:
   Clog in head T{1}: Засор в головке T{1}
   'Clogged nozzle? Extruding is optional: tap Done to go on.': "Сопло забито? Экструзия необязательна: нажмите «Готово», чтобы продолжить."
   Close: Закрыть
+  Close enough for a full test: 'Достаточно близко для полного теста'
   Close feeder: Закрыть фидер
   Close feeder macro: Макрос для закрытия фидера
   ? Close the Box lid, check the Box power and start drying again. If it keeps failing, the heater or its sensor needs checking.
@@ -1455,6 +1464,7 @@ translations:
   Load a spool into the lane first: 'Сначала установите катушку в канал'
   Load all stopped: 'Загрузка всех остановлена'
   Load and Measure: 'Загрузить и измерить'
+  Load and mark the filament: 'Загрузите и отметьте филамент'
   "Load and purge": "Загрузка и прочистка"
   "Load and unload": "Загрузка и выгрузка"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
@@ -1529,6 +1539,7 @@ translations:
   Could not restore the previous IPv4 settings yet. Retrying for up to two minutes.: 'Пока не удалось восстановить прежние настройки IPv4. Повторные попытки в течение двух минут.'
   Could not restore the stock screen: 'Не удалось вернуть штатный экран'
   'Could not restore: {}': 'Не удалось восстановить: {}'
+  Could not save: 'Не удалось сохранить'
   Could not save filament: Не удалось сохранить филамент
   Could not save the drying state: Не удалось сохранить состояние сушки
 
@@ -1721,10 +1732,13 @@ translations:
   Distance from hub to toolhead: 'Расстояние от хаба до печатающей головки'
   Distance from lane extruder to hub: 'Расстояние от канала экструдера до хаба'
   Distance from toolhead sensor to nozzle tip: 'Расстояние от датчика печатающей головки до кончика сопла'
+  Distance left: 'Оставшееся расстояние'
   Distance moved per jog button tap: Расстояние за одно нажатие кнопки перемещения
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: 'Расстояние за одно нажатие кнопки перемещения. Раскладки со стрелками предлагают каждое расстояние как шаг.'
+  Distance to the mark: 'Расстояние до метки'
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "Не выполняйте холодную протяжку на сопле с покрытием. Протяжка выполняется на активном инструменте."
   Do not power off your printer.: Не выключайте принтер.
+  Do not touch the filament until this is done.: 'Не трогайте филамент до завершения.'
   Do not touch the filament yet.: "Пока не трогайте филамент."
   Do not touch the nozzle or bed: 'Не трогайте сопло и стол'
   Do not touch the nozzle or the bed.: 'Не прикасайтесь к соплу и столу.'
@@ -1915,6 +1929,8 @@ translations:
   Enter a subnet mask.: 'Введите маску подсети.'
   Enter a value from 0 to {}: 'Введите значение от 0 до {}'
   Enter an IP address.: 'Введите IP-адрес.'
+  Enter distance: 'Ввести расстояние'
+  Enter it again: 'Ввести заново'
   Enter network name: Введите имя сети
   Enter password: Введите пароль
   Enter printer IP address first: Сначала введите IP-адрес принтера
@@ -2000,6 +2016,7 @@ translations:
   Extra distance to move once sensors clear: 'Дополнительное расстояние после освобождения датчиков'
   Extra prime to compensate ooze: Дополнительная подача для компенсации вытекания
   Extrude: Экструзия
+  Extrude 10 mm: 'Выдавить 10 мм'
   Extrude Length: Длина экструзии
   Extrude Speed: Скорость экструзии
   'Extrude failed: {}': 'Ошибка экструзии: {}'
@@ -2021,6 +2038,7 @@ translations:
   Extruder motor calibration failed: Не удалась калибровка двигателя экструдера
   Extruder to Nozzle: 'Экструдер до сопла'
   Extruder too cold: Экструдер слишком холодный
+  Extruding: 'Экструзия'
   Extruding prime line...: Экструзия линии подготовки...
   Extruding...: "Экструзия..."
   Extrusion too large for {}: 'Слишком большая экструзия: {}'
@@ -2168,6 +2186,8 @@ translations:
   FanSelect: Выбор вентилятора
   Fans: Вентиляторы
   Fans besides the part cooling fan. Control them on the Fans screen.: 'Вентиляторы, кроме обдува модели. Управляются на экране «Вентиляторы».'
+  'Far off: check the gears': 'Большое отклонение: проверьте шестерни'
+  Far too much came out: 'Вышло слишком много'
   Farther: Дальше
   Fast sections print at {}, {} of the {} limit of {}.: "Быстрые участки печатаются на {}, {} из лимита {} в {}."
   'Fast: {}, {}.': "Быстро: {}, {}."
@@ -2280,6 +2300,7 @@ translations:
   Filament saved: Филамент сохранён
   Filament sensor available for runout detection: Датчик филамента доступен для обнаружения окончания
   Filament sensor available. Add to config for runout detection?: 'Доступен датчик филамента. Добавить в конфигурацию для обнаружения окончания филамента?'
+  Filament should come out of the nozzle.: 'Из сопла должен выходить филамент.'
   Filament slot menu: 'Меню слота филамента'
   Filament snapped inside CFS: Филамент сломался внутри CFS
   Filament stalled between CFS hub and extruder sensor: Филамент остановился между хабом CFS и датчиком экструдера
@@ -2341,6 +2362,7 @@ translations:
   Fit the induction heater's safety model: Определить модель безопасности индукционного нагревателя
   Fix or remove that include line, then restart Klipper.: Исправьте или удалите эту строку include, затем перезапустите Klipper.
   Fix the cause, then run the command again. A Klipper restart also clears the error.: "Устраните причину и выполните команду снова. Перезапуск Klipper тоже сбрасывает ошибку."
+  Fix the gears: 'Исправить передачу'
   Fix the macro on that line, then restart Klipper.: Исправьте макрос в этой строке, затем перезапустите Klipper.
   Fix the reason shown for the shutdown, then restart the firmware.: 'Устраните указанную причину отключения, затем перезапустите прошивку.'
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Исправьте написание или удалите строку из конфигурации принтера, затем перезапустите Klipper.
@@ -2364,6 +2386,7 @@ translations:
   Flow calibration is not allowed for this filament with a 0.2 mm nozzle.: 'Калибровка потока недоступна для этого филамента с соплом 0,2 мм.'
   Flow calibration is on for a filament and nozzle pair that does not allow it.: 'Калибровка потока включена для пары филамента и сопла, где она недоступна.'
   Flow calibration not allowed for {}: 'Калибровка потока недоступна: {}'
+  Flow ratios tuned in your slicer were set on the old value. Check them again.: 'Коэффициенты потока в слайсере настроены по старому значению. Проверьте их снова.'
   Flow type: "Тип потока"
   "Flow: how much of the gear's feed the extruder takes.": 'Поток: какую долю подачи шестерни забирает экструдер.'
   FlowGuard: 'FlowGuard'
@@ -2446,6 +2469,7 @@ translations:
   Gear Spool Speed: 'Скорость шестерни от катушки'
   Gear Unload Speed: 'Скорость выгрузки шестерни'
   Gear motor synced: Шестерёнчатый мотор синхронизирован
+  Gear ratio {}: 'Передаточное число {}'
   Gear sync: Синхронизация шестерни
   Generic: Общий
   Get help and share feedback: Получить помощь и поделиться отзывом
@@ -2896,6 +2920,7 @@ translations:
   It runs on its own: 'Всё выполняется само'
   It saves the result and restarts Klipper when it finishes.: 'По завершении результат сохраняется, и Klipper перезапускается.'
   It starts with your {} macro.: Начинается с вашего макроса {}.
+  It waited too long, so the nozzle was turned off.: 'Ожидание было слишком долгим, поэтому сопло выключено.'
   It will be hidden from this list.: 'Она будет скрыта из этого списка.'
   It's a new spool: Это новая катушка
   It's a tool: 'Это инструмент'
@@ -2934,6 +2959,7 @@ translations:
   Keep PID: Оставить PID
   Keep Printing: Продолжить печать
   Keep Spool Info on Eject: Сохранять данные катушки при извлечении
+  Keep a loose piece of filament, a marker and a caliper at hand.: 'Держите под рукой отрезок филамента, маркер и штангенциркуль.'
   Keep clear of the printer while the toolhead is moving: Не приближайтесь к принтеру, пока перемещается печатающая головка
   Keep current: Оставить текущую
   Keep current ({}): Оставить текущее ({})
@@ -3097,6 +3123,7 @@ translations:
   Leave empty for no unit: 'Оставьте пустым, чтобы скрыть единицу'
   Leave it: 'Оставить'
   Leave it off: 'Оставить выключенным'
+  Leave the filament free to move. This is slow on purpose.: 'Филамент должен двигаться свободно. Это намеренно медленно.'
   Leave this off for a clogged nozzle.: "Если сопло забито, оставьте это выключенным."
   LedSelect: Выбор LED
   Left: 'Слева'
@@ -3173,6 +3200,7 @@ translations:
   Load Filament: Загрузить филамент
   Load T{}: 'Загрузить T{}'
   Load a filament first before trying to unload: Сначала загрузите филамент, прежде чем пытаться его выгрузить
+  Load a loose piece of filament by hand: 'Загрузите вручную отрезок филамента'
   Load a matching spool, or load any slot by hand and resume.: Загрузите подходящую катушку или вручную загрузите любой слот и продолжите.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Установите новую катушку в этот слот или включите автопополнение для переключения на подходящую
   Load and unload filament at the tool by hand: 'Загружайте и выгружайте филамент вручную на инструменте'
@@ -3328,6 +3356,7 @@ translations:
   Maintenance Task: "Задача обслуживания"
   Make a smaller adjustment.: 'Сделайте изменение меньше.'
   Make color, material and spool changes in Spoolman.: "Меняйте цвет, материал и катушку в Spoolman."
+  Make it at least {} mm from the point you measure to.: 'Сделайте её не ближе {} мм от точки измерения.'
   Make sure every nozzle is clean.: Убедитесь, что все сопла чистые.
   "Make sure every nozzle is clean. Clear the bed first.": "Убедитесь, что все сопла чистые. Сначала освободите стол."
   ? Make sure motor power is on, reseat the driver and check its pin in the printer's configuration, then restart the firmware.
@@ -3361,6 +3390,8 @@ translations:
 
   Mark available failed: "Ошибка отметки доступности"
   Mark done: "Выполнено"
+  Mark it about 120 mm from a fixed point, such as the inlet: 'Отметьте его примерно в 120 мм от неподвижной точки, например от входа'
+  Mark it and measure to the mark with a caliper: 'Отметьте его и измерьте штангенциркулем до метки'
   Mark {} done?: "Отметить {} выполненным?"
   Master volume level: Основной уровень громкости
   Match Mode: 'Режим сопоставления'
@@ -3397,6 +3428,8 @@ translations:
   Measure again: 'Измерить снова'
   Measure each toolhead's X, Y and Z offset (about 20 minutes): Измерить смещение X, Y и Z каждой головки (около 20 минут)
   Measure every tool's XYZ offset automatically: Автоматически измеряет смещение XYZ каждого инструмента
+  Measure from that point to the mark: 'Измерьте от этой точки до метки'
+  Measure from the same point to the mark.: 'Измерьте от той же точки до метки.'
   Measure pressure advance: Измерить Pressure Advance
   Measure pressure advance automatically: 'Автоматически измеряет Pressure Advance'
   Measure resonances: Измерить резонансы
@@ -3500,6 +3533,7 @@ translations:
   Move the toolhead end to end by hand to spread it.: "Подвигайте головку вручную от края до края, чтобы распределить."
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Перемещайте печатающую головку, паркуйте оси, выравнивайте стол и точно настраивайте температуры, вентиляторы и другие параметры движения.'
   Move would go past the printer's limits: Перемещение выйдет за пределы принтера
+  Moved: 'Сдвинулось'
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
   : Перемещает печатающую головку для измерения частот вибрации по каждой оси. Занимает 2-3 минуты. Принтер будет шуметь — это нормально.
   Moves to {} {:g} mm, below this printer's {:g} mm.: 'Перемещение к {} {:g} мм, ниже предела этого принтера {:g} мм.'
@@ -3576,6 +3610,7 @@ translations:
   'New plugin available: {}. Enable it in Settings > Plugins.': 'Доступен новый плагин: {}. Включите его в разделе Настройки > Плагины.'
   New printer successfully added: Новый принтер успешно добавлен
   New profile name: Новое имя профиля
+  New rotation distance: 'Новая дистанция вращения'
   Next: Далее
   Next Zone: "Следующая зона"
   Next Zone (~{} min): "След. зона (~{} мин)"
@@ -3650,6 +3685,7 @@ translations:
   No file loaded: Файл не загружен
   No file to reprint: Нет файла для повторной печати
   No files available for printing: Нет файлов для печати
+  No gear ratio set: 'Передаточное число не задано'
   No hotend: Нет хотэнда
   No hub configured: 'Hub не настроен'
   No humidity sensor detected: 'Датчик влажности не обнаружен'
@@ -3740,6 +3776,7 @@ translations:
   No width sensor detected: 'Датчик диаметра не обнаружен'
   None: Нет
   None (disable): Нет (отключить)
+  None of these: 'Ни один из них'
   Nonlinear: "Нелинейный"
   Nonlinear Pressure Advance: "Нелинейный Pressure Advance"
   Nonlinear offset: "Нелинейное смещение"
@@ -3819,9 +3856,11 @@ translations:
   Which belt is each path?: "Какой ремень у каждого пути?"
   Which belt is which?: "Где какой ремень?"
   Which computer the Advanced power rows act on: 'На какой компьютер действуют пункты питания в разделе Дополнительно'
+  Which extruder is it?: 'Какой это экструдер?'
   'Which lane is in the toolhead?': 'Какая дорожка в печатающей головке?'
   'Choose which lane is in the toolhead to unload it': 'Выберите, какая дорожка в печатающей головке, чтобы выгрузить её'
   "Nothing waits to be saved.": "Нечего сохранять."
+  Nothing was changed.: 'Ничего не изменено.'
   Nothing was changed. Temperature and material are kept, so a retry is one tap.: 'Ничего не изменилось. Температура и материал сохранены, повторить можно одним нажатием.'
   Nothing was saved: Ничего не сохранено
   Nothing was saved and the heaters are off.: Ничего не сохранено, нагреватели выключены.
@@ -4455,6 +4494,7 @@ translations:
   Purging nozzle: Прочистка сопла
   Purging old filament: "Прочистка от старого филамента"
   Purging...: Прочистка...
+  Push it in by hand and extrude until it comes out: 'Вставьте его рукой и выдавливайте, пока не выйдет'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Вставьте чистящий филамент в экструдер до упора и нажмите Экструзия."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Вставьте филамент в экструдер до упора. Он будет захвачен автоматически, или нажмите «Экструзия»."
   Push the filament into the head until the extruder grabs it, then try again.: 'Вставьте филамент в головку до захвата экструдером, затем попробуйте снова.'
@@ -4536,6 +4576,7 @@ translations:
   Ready: Готов
   Ready for filament operations: Готово к операциям с филаментом
   Ready to calibrate: Готов к калибровке
+  Ready to extrude: 'Готово к экструзии'
   Rear: 'Сзади'
   Rear Left: 'Сзади слева'
   Rear Right: 'Сзади справа'
@@ -4805,6 +4846,7 @@ translations:
   Rotate: Вращать
   Rotating tips for using your printer: Сменяющиеся советы по печати
   Rotation: Поворот
+  Rotation distance: 'Дистанция вращения'
   'Rotation: %d° - %ds remaining (or wait to retry)': 'Поворот: %d° - осталось %ds (или подождите для повтора)'
   Round lines with gaps; peels off: Круглые линии с зазорами; отслаивается
   Round {}: "Раунд {}"
@@ -4907,7 +4949,9 @@ translations:
   Save a support bundle: Сохранить пакет для поддержки
   Save all: 'Сохранить все'
   Save and Restart: "Сохранить и перезапустить"
+  Save and restart: 'Сохранить и перезапустить'
   Save and restart Klipper: Сохранить и перезапустить Klipper
+  Save anyway: 'Всё равно сохранить'
   Save as {} mesh?: "Сохранить как сетку {}?"
   Save calibration: Сохранить калибровку
   Save changes to persist them across restarts?: Сохранить изменения, чтобы они сохранились после перезапуска?
@@ -4916,6 +4960,7 @@ translations:
   Save for {}: "Сохранить для {}"
   Save keeps the values this pass ran. Try again runs the marked changes.: 'Сохранить оставит значения этого прохода. Повторить запустит отмеченные изменения.'
   Save offsets?: Сохранить смещения?
+  Save the corrected value: 'Сохраните исправленное значение'
   Save the new heater values to printer.cfg?: Сохранить новые значения нагревателя в printer.cfg?
   Save the new heater values to printer.cfg? Klipper restarts.: Сохранить новые значения нагревателя в printer.cfg? Klipper перезапустится.
   Save tip forming: 'Сохранить формирование кончика'
@@ -4964,6 +5009,7 @@ translations:
   Saves when the load on {} finishes.: 'Сохранится после завершения загрузки: {}.'
   Saves when the unload finishes.: 'Сохранится после завершения выгрузки.'
   Saves when the unload on {} finishes.: 'Сохранится после завершения выгрузки: {}.'
+  Saving: 'Сохранение'
   Saving 1 result: Сохранение 1 результата
   Saving Configuration...: Сохранение конфигурации...
   Saving Z-offset...: Сохранение Z-offset...
@@ -5290,6 +5336,7 @@ translations:
   Some filaments don't match the slicer's intent.: Некоторые филаменты не соответствуют замыслу слайсера.
   'Some mapped slots are short on filament:': 'В некоторых сопоставленных слотах мало филамента:'
   Some settings will take effect after restart.: Некоторые настройки вступят в силу после перезапуска.
+  Something else changed the nozzle temperature.: 'Что-то другое изменило температуру сопла.'
   Something is on the build plate: 'На печатной пластине что-то есть'
   Something on the bed?: 'Что-то на столе?'
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: На столе что-то лежит, сопло касается его или тензодатчик неисправен.
@@ -5672,6 +5719,7 @@ translations:
   That turn didn't register yet. Loosen {0} one more full turn.: "Этот поворот ещё не отразился. Ослабьте {0} ещё на один полный оборот."
   That turn didn't register yet. Tighten {0} a little more.: "Этот поворот ещё не отразился. Натяните {0} ещё немного."
   That turn didn't register yet. Tighten {0} one more full turn.: "Этот поворот ещё не отразился. Натяните {0} ещё на один полный оборот."
+  That was a big change. Measure again to check it.: 'Это большое изменение. Измерьте снова для проверки.'
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "ACE проталкивает загруженный филамент вместе с экструдером. Драйвер включает помощь подачи после загрузки"
   The ACE state can't be read.: "Не удаётся прочитать состояние ACE."
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -5771,10 +5819,12 @@ translations:
   : 'Помощник ждёт сообщение, которое принтер отправляет в начале каждой полоски, а конфигурация этого принтера не загружает модуль, который его отправляет. Добавьте эту строку в printer.cfg, перезапустите Klipper и попробуйте снова: [respond]'
   The colors this head was printed in: 'Цвета, в которых напечатана эта печатающая головка'
   The colors this unit was printed in: 'Цвета, в которых напечатан этот блок'
+  The config has no rotation distance for this extruder.: 'В конфигурации нет дистанции вращения для этого экструдера.'
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
   : Конфигурация включает или открывает несуществующий файл, часто это строка include, оставшаяся от удалённого плагина. Файл указан в сообщении Klipper.
   The configuration names pin '{1}', which board '{2}' does not have.: В конфигурации указан пин '{1}', которого нет на плате '{2}'.
   The configuration needs a missing module: Конфигурации нужен отсутствующий модуль
+  The connection dropped while filament was moving. Mark the filament again.: 'Связь прервалась во время движения филамента. Отметьте филамент заново.'
   The connection to Klipper was lost: 'Связь с Klipper потеряна'
   ? The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled.
   : Плата управления не справилась с заданной частотой шагов, обычно из-за большого микрошага при высокой скорости или зависания хоста.
@@ -5788,6 +5838,7 @@ translations:
   ? The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.
   : "Резак не откалиброван. Вытяните филамент из печатающей головки вручную, затем запустите Калибровка > Положение резака. Только что откалибровали? Перезапустите Klipper, чтобы загрузить положение."
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: Резак смещён. Выполните повторную калибровку командой CALIBRATE_CUT_POS
+  The difference is smaller than a caliper can tell. Nothing to change.: 'Разница меньше, чем может показать штангенциркуль. Менять нечего.'
   The drawing shown for this unit. Automatic uses what the system reports: 'Рисунок, который показывается для этого узла. Автоматический использует то, что сообщает система'
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: Драйвер {1} перегрелся, обычно из-за слишком высокого тока мотора или недостаточного охлаждения драйверов.
   The driver for {1} reported an error, and the firmware stopped the printer.: Драйвер {1} сообщил об ошибке, и прошивка остановила принтер.
@@ -5814,6 +5865,7 @@ translations:
   The filament did not reach the head in time.: 'Филамент не дошёл до головки вовремя.'
   ? The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again.
   : Филамент не дошёл до сопла. CFS не сообщила об ошибке, но датчик печатающей головки по-прежнему не видит филамент. Проверьте, что катушка установлена правильно и путь свободен, затем повторите попытку.
+  The filament hardly moved: 'Филамент почти не сдвинулся'
   The filament left the slot: Филамент вышел из слота
   ? The filament may have snapped or the feed tube come loose. Clear any broken piece and seat the tube at both ends, then load the head again.
   : 'Возможно, филамент оборвался или трубка подачи отошла. Уберите обломок и закрепите трубку с обоих концов, затем снова загрузите головку.'
@@ -5858,6 +5910,8 @@ translations:
   The gateway does not answer ping, but the internet works: "Шлюз не отвечает на ping, но интернет работает"
   The gateway is not a valid address.: 'Шлюз не является допустимым адресом.'
   The gateway is not on the same subnet as the IP address.: 'Шлюз находится не в той же подсети, что и IP-адрес.'
+  The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight.: 'Передаточное число в конфигурации, вероятно, неверно. В следующий раз будет выдавлено только 20 мм, чтобы метка осталась видна.'
+  The gear ratio in the config probably belongs to another extruder.: 'Передаточное число в конфигурации, вероятно, от другого экструдера.'
   The head did not go back into its dock.: 'Головка не вернулась в док.'
   The head is already set that way: "Головка уже настроена так"
   The head on the carriage does not read as properly picked up, so it was not parked.: 'Головка на каретке не числится правильно взятой, поэтому её не поставили в док.'
@@ -5912,6 +5966,8 @@ translations:
   : Макрос завершился ошибкой при выполнении. Обычно так бывает, когда макрос использует параметр, который слайсер не передал, или объект, которого нет у принтера.
   ? 'The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.'
   : 'Макрос завершился ошибкой при выполнении: {3}. Обычно так бывает, когда макрос использует параметр, который слайсер не передал, или объект, которого нет у принтера.'
+  The mark is too close: 'Метка слишком близко'
+  The mark went in: 'Метка ушла внутрь'
   The measured offset between toolheads is outside the allowed range.: 'Измеренное смещение между печатающими головками вне допустимого диапазона.'
   The message your printer's macros show (M117): 'Сообщение, которое показывают макросы принтера (M117)'
   The most this hotend melts, any material: "Сколько этот хотенд плавит максимум, любой материал"
@@ -6011,6 +6067,7 @@ translations:
   The printer did not start the tower.: "Принтер не запустил башню."
   The printer doesn't know this material, so Endless Spool can't pair it.: 'Принтер не знает этот материал, поэтому Бесконечная катушка не может подобрать ей пару.'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: 'Принтер выдавливает пластик в углу и повторяет, пока показания не сойдутся. Ничего не нужно оценивать на глаз.'
+  The printer extrudes slowly, then you measure again: 'Принтер медленно выдавливает, затем вы измеряете снова'
   The printer finishes this measurement on its own.: 'Принтер завершит это измерение сам.'
   The printer halted this print and cannot resume it. Restart from the beginning?: Принтер остановил эту печать и не может её возобновить. Начать с начала?
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: 'Принтер ещё не ответил на отмену. Он остановится, как только завершит стартовую последовательность.'
@@ -6069,6 +6126,7 @@ translations:
   The printer records lane {} in the toolhead, not this one: 'По записи принтера в печатающей головке канал {}, а не этот'
   'The printer refused that port: check the port (Moonraker is usually 7125).': "Принтер отклонил этот порт: проверьте порт (Moonraker обычно использует 7125)."
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: 'Принтер отклонил команду, возвращающую его ограничения скорости. Перезапустите Klipper перед печатью.'
+  The printer refused to extrude.: 'Принтер отказался выдавливать.'
   The printer rejected the filament configuration. The print was not started.: Принтер отклонил конфигурацию филамента. Печать не была запущена.
   The printer replied without CFS status. Check that Klipper is running.: 'Принтер ответил без состояния CFS. Проверьте, что Klipper запущен.'
   The printer reported an error.: "Принтер сообщил об ошибке."
@@ -6209,6 +6267,7 @@ translations:
   'These tools have incompatible materials loaded:': 'В этих инструментах загружены несовместимые материалы:'
   'These tools have no filament loaded:': 'В эти инструменты не загружен филамент:'
   'These tools have no matching filament loaded:': 'В этих инструментах нет подходящего филамента:'
+  These would explain the result. Saving restarts Klipper.: 'Они объяснили бы результат. Сохранение перезапустит Klipper.'
   This .3mf has no sliced plate to print.: 'В этом .3mf нет нарезанной пластины для печати.'
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: 'Этот .3mf нужно преобразовать в G-code, прежде чем ставить в очередь. Напечатайте его отсюда.'
   The printer's tools changed. Reopen the Tool Map.: "Инструменты принтера изменились. Откройте карту инструментов снова."
@@ -6679,6 +6738,7 @@ translations:
   Unload the filament first. The printer is power cycled halfway through.: "Сначала выгрузите филамент. На полпути принтер нужно выключить и включить."
   Unload the filament from the toolhead by hand, then reconnect the Box or restart.: Вручную выгрузите филамент из печатающей головки, затем переподключите Бокс или перезапустите.
   Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: 'Выгрузите головку или вытащите остаток филамента из её трубки подачи, затем снова загрузите головку.'
+  Unload the lane first. This needs a loose piece of filament fed by hand.: 'Сначала выгрузите канал. Нужен отдельный отрезок филамента, подаваемый вручную.'
   Unload the toolhead by hand, then load again.: Вручную выгрузите печатающую головку, затем загрузите снова.
   Unload the toolhead first: Сначала выгрузите печатающую головку
   Unload the toolhead first, then eject the slot.: Сначала выгрузите печатающую головку, затем извлеките слот.
@@ -7084,6 +7144,7 @@ translations:
   '[{}] was found {} times in the config files printer.cfg loads, expected once': "[{}] найден {} раз в файлах конфигурации, которые загружает printer.cfg; ожидался один"
   a newer version: 'более новая версия'
   a temporary mesh profile '{}': 'временный профиль сетки ''{}'''
+  about 10 min: 'около 10 мин'
   about 2 min: около 2 мин
   about 4 min: около 4 мин
   about 6 min with heat-up: около 6 мин с нагревом
@@ -7202,10 +7263,12 @@ translations:
   mm before clog: мм до засора
   'mm:': 'мм:'
   needs: требуется
+  needs a caliper and a marker: 'нужны штангенциркуль и маркер'
   needs approval: требует подтверждения
   needs you: 'нужны вы'
   never: никогда
   never sleeps: никогда не спит
+  no gears: 'без шестерён'
   no heat: без нагрева
   no restart: без перезапуска
   no tone: 'нет тона'

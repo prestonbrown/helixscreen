@@ -4,6 +4,7 @@
 
 #include "core/text_io.h"
 #include "pa_tuning.h"
+#include "rotation_distance.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -55,6 +56,28 @@ SettingChange nonlinear_pressure_advance(const std::string& extruder,
         {extruder, "smooth_time", values.smooth_time, kTolerance},
     };
     return change;
+}
+
+SettingChange rotation_distance(const std::string& extruder, double rotation_distance) {
+    const std::string value = helix::rotation_distance::format_distance(rotation_distance);
+    SettingChange change;
+    change.section = extruder;
+    change.edits = {{ConfigEdit::Type::ADD_KEY, "rotation_distance", value}};
+    change.expected = {{extruder, "rotation_distance", value}};
+    change.live_gcode =
+        "SET_EXTRUDER_ROTATION_DISTANCE EXTRUDER=" + extruder + " DISTANCE=" + value;
+    return change;
+}
+
+SettingChange extruder_gearing(const std::string& extruder, double rotation_distance,
+                               const std::string& gear_ratio) {
+    const std::string value = helix::rotation_distance::format_distance(rotation_distance);
+    return restart_only(
+        extruder,
+        {{ConfigEdit::Type::ADD_KEY, "rotation_distance", value},
+         {gear_ratio.empty() ? ConfigEdit::Type::REMOVE_KEY : ConfigEdit::Type::ADD_KEY,
+          "gear_ratio", gear_ratio}},
+        {{extruder, "rotation_distance", value}});
 }
 
 SettingChange input_shaper(const std::vector<ConfigEdit>& edits, bool section_configured) {

@@ -113,6 +113,12 @@ git log --no-merges --oneline 3a389b8cc2..main --not origin/release/1.1
   leaves the printer unreachable undoes itself. The row appears where NetworkManager manages the
   printer's network.
 
+- **Rotation distance calibration** - Calibration > Rotation distance walks you through
+  measuring how much filament the extruder really feeds: mark the filament, measure it with a
+  caliper, let the printer extrude, measure again, save. The new value works without a restart.
+  When the result is far off, it lists the extruders whose gear ratio would explain it and fixes
+  the gear ratio too.
+
 ### Changed
 
 **Printing**

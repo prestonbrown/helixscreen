@@ -1,0 +1,155 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Guided extruder rotation distance calibration. RotationDistanceRunner owns the run and
+     every rot_dist_* subject. rot_dist_stage: 0 setup, 1 heating, 2 load and mark,
+     3 extruding, 4 measure, 5 result, 6 pick the extruder, 7 saving, 8 saved, 9 ended. -->
+<component>
+  <view name="rotation_distance_overlay"
+        extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_bg_opa="255"
+        style_bg_color="#card_bg" style_pad_all="0" style_pad_gap="0" style_border_width="0" scrollable="false"
+        flex_flow="column">
+    <header_bar name="overlay_header" title="Rotation distance"/>
+    <!-- ================================================================ -->
+    <!-- SETUP (0) -->
+    <!-- ================================================================ -->
+    <lv_obj name="rot_dist_setup"
+            width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
+      <bind_flag_if_not_eq subject="rot_dist_stage" flag="hidden" ref_value="0"/>
+      <calibration_intro name="rot_dist_intro"
+                         settings_micro_hidden_cond="1" left_label="Now" right_label="What it does"
+                         primary_name="btn_rot_dist_start" primary_text="Start" primary_callback="on_rot_dist_start"
+                         primary_moves_machine="true">
+        <lv_obj name="rot_dist_now_card"
+                width="100%" height="content" style_radius="#border_radius" style_bg_color="#elevated_bg"
+                style_bg_opa="24%" style_border_width="0" style_pad_hor="#space_md" style_pad_ver="#space_sm"
+                style_pad_gap="#space_xxs" flex_flow="column" scrollable="false">
+          <text_small name="rot_dist_now_value"
+                      width="100%" bind_text="rot_dist_now" style_text_font="#cal_font_name_bold"
+                      style_text_color="#text"/>
+          <text_small name="rot_dist_now_gears"
+                      width="100%" bind_text="rot_dist_now_gear" long_mode="dots" style_text_font="#cal_font_detail"
+                      style_text_color="#text_muted"/>
+        </lv_obj>
+        <cal_intro_section_label name="rot_dist_material_label" text="Filament" style_margin_top="#space_xs"/>
+        <lv_obj name="rot_dist_presets_a"
+                width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                style_border_width="0" flex_flow="row" scrollable="false">
+          <cal_intro_chip name="rot_dist_preset_0"
+                          bind_label="preset_material_0_name" no_detail="true" choice="rot_dist_preset" value="0"
+                          index="0" callback="on_rot_dist_preset"/>
+          <cal_intro_chip name="rot_dist_preset_1"
+                          bind_label="preset_material_1_name" no_detail="true" choice="rot_dist_preset" value="1"
+                          index="1" callback="on_rot_dist_preset"/>
+        </lv_obj>
+        <lv_obj name="rot_dist_presets_b"
+                width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                style_border_width="0" flex_flow="row" scrollable="false">
+          <cal_intro_chip name="rot_dist_preset_2"
+                          bind_label="preset_material_2_name" no_detail="true" choice="rot_dist_preset" value="2"
+                          index="2" callback="on_rot_dist_preset"/>
+          <cal_intro_chip name="rot_dist_preset_3"
+                          bind_label="preset_material_3_name" no_detail="true" choice="rot_dist_preset" value="3"
+                          index="3" callback="on_rot_dist_preset"/>
+        </lv_obj>
+        <calibration_intro-settings>
+          <cal_intro_step name="rot_dist_step_0" number="1" text="Load a loose piece of filament by hand"/>
+          <cal_intro_step name="rot_dist_step_1" number="2" text="Mark it and measure to the mark with a caliper"/>
+          <cal_intro_step name="rot_dist_step_2" number="3" text="The printer extrudes slowly, then you measure again"/>
+          <cal_intro_step name="rot_dist_step_3" number="4" text="Save the corrected value"/>
+        </calibration_intro-settings>
+        <calibration_intro-badges>
+          <text_small name="rot_dist_refused"
+                      width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#danger"
+                      bind_text="rot_dist_refusal_text">
+            <bind_flag_if_eq subject="rot_dist_refusal" flag="hidden" ref_value="0"/>
+          </text_small>
+          <cal_intro_badge name="rot_dist_badge_caliper" text="needs a caliper and a marker"/>
+          <cal_intro_badge name="rot_dist_badge_time" text="about 10 min"/>
+          <cal_intro_badge name="rot_dist_badge_heat" bind="rot_dist_heat" variant="warm"/>
+        </calibration_intro-badges>
+      </calibration_intro>
+    </lv_obj>
+    <!-- ================================================================ -->
+    <!-- THE RUN (1 to 9) -->
+    <!-- ================================================================ -->
+    <lv_obj name="rot_dist_run"
+            width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="0" style_bg_opa="0" style_border_width="0"
+            flex_flow="column" scrollable="false">
+      <bind_flag_if_eq subject="rot_dist_stage" flag="hidden" ref_value="0"/>
+      <lv_obj name="rot_dist_body"
+              width="100%" height="0" flex_grow="1" style_pad_left="#cal_page_pad_x" style_pad_right="#cal_page_pad_x"
+              style_pad_top="#space_sm" style_pad_bottom="#space_sm" style_pad_gap="#space_lg" style_bg_opa="0"
+              style_border_width="0" flex_flow="row" scrollable="false">
+        <lv_obj name="rot_dist_picture"
+                width="35%" height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
+          <bind_flag_if cond="rot_dist_stage ne 2 and rot_dist_stage ne 4" flag="hidden"/>
+          <rotation_distance_sketch name="rot_dist_sketch"/>
+        </lv_obj>
+        <lv_obj name="rot_dist_ring_box"
+                width="35%" height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
+          <bind_flag_if cond="rot_dist_stage ne 1 and rot_dist_stage ne 3" flag="hidden"/>
+          <helix_progress_arc name="rot_dist_ring" align="center" bind_value="rot_dist_progress"/>
+        </lv_obj>
+        <lv_obj name="rot_dist_words"
+                width="0" height="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                style_border_width="0" flex_flow="column" style_flex_main_place="center" scrollable="false">
+          <text_heading name="rot_dist_title_text" width="100%" bind_text="rot_dist_title" long_mode="wrap"/>
+          <text_small name="rot_dist_live_text" width="100%" bind_text="rot_dist_live">
+            <bind_flag_if cond="rot_dist_stage ne 1 and rot_dist_stage ne 3" flag="hidden"/>
+          </text_small>
+          <text_body name="rot_dist_detail_text"
+                     width="100%" bind_text="rot_dist_detail" long_mode="wrap" style_text_font="#cal_font_detail"
+                     style_text_color="#text_muted">
+            <bind_flag_if_eq subject="rot_dist_has_detail" flag="hidden" ref_value="0"/>
+          </text_body>
+          <lv_obj name="rot_dist_mark_steps"
+                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                  style_border_width="0" flex_flow="column" scrollable="false">
+            <bind_flag_if_eq subject="rot_dist_marking" flag="hidden" ref_value="0"/>
+            <cal_intro_step number="1" text="Push it in by hand and extrude until it comes out"/>
+            <cal_intro_step number="2" text="Mark it about 120 mm from a fixed point, such as the inlet"/>
+            <cal_intro_step number="3" text="Measure from that point to the mark"/>
+          </lv_obj>
+          <spinner name="rot_dist_spinner" size="md">
+            <bind_flag_if cond="rot_dist_busy eq 0 or rot_dist_stage eq 3" flag="hidden"/>
+          </spinner>
+          <!-- RESULT (5) -->
+          <lv_obj name="rot_dist_values"
+                  width="100%" height="content" style_pad_hor="#space_sm" style_pad_ver="#space_xs"
+                  style_bg_color="#elevated_bg" style_bg_opa="24%" style_border_width="0" style_radius="#border_radius"
+                  flex_flow="column" style_pad_gap="0" scrollable="false">
+            <bind_flag_if cond="rot_dist_stage ne 5 or rot_dist_has_result eq 0" flag="hidden"/>
+            <pa_value_row label="Asked for" bind_value="rot_dist_asked"/>
+            <pa_value_row label="Moved" bind_value="rot_dist_moved" bind_detail="rot_dist_error"/>
+            <pa_value_row label="Rotation distance" bind_value="rot_dist_new" bind_detail="rot_dist_now"/>
+          </lv_obj>
+          <ui_button name="btn_rot_dist_edit" text="Enter it again" variant="ghost">
+            <bind_flag_if cond="rot_dist_stage ne 5" flag="hidden"/>
+            <event_cb trigger="clicked" callback="on_rot_dist_edit"/>
+          </ui_button>
+          <!-- PICK THE EXTRUDER (6) -->
+          <lv_obj name="rot_dist_matches"
+                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                  style_border_width="0" flex_flow="row_wrap" scrollable="false">
+            <bind_flag_if_not_eq subject="rot_dist_stage" flag="hidden" ref_value="6"/>
+            <repeat count="rot_dist_match_count">
+              <cal_intro_chip name="rot_dist_match_${i}"
+                              bind_label="rot_dist_match_label_${i}" bind_detail="rot_dist_match_detail_${i}"
+                              choice="rot_dist_match" value="$i" index="$i" callback="on_rot_dist_match"
+                              style_min_width="45%"/>
+            </repeat>
+          </lv_obj>
+        </lv_obj>
+      </lv_obj>
+      <wizard_frame_footer name="rot_dist_footer"
+                           back_subject="rot_dist_back" back_callback="on_rot_dist_back" back_name="btn_rot_dist_back"
+                           back_hide_subject="rot_dist_back_hidden" skip_subject="rot_dist_skip"
+                           skip_callback="on_rot_dist_skip" skip_name="btn_rot_dist_skip"
+                           skip_hide_subject="rot_dist_skip_hidden" primary_subject="rot_dist_primary"
+                           primary_callback="on_rot_dist_primary" primary_name="btn_rot_dist_primary"
+                           primary_hide_subject="rot_dist_primary_hidden" primary_disabled_cond="rot_dist_primary_off"
+                           primary_moves_machine="true" primary_needs_printer="0"/>
+    </lv_obj>
+  </view>
+</component>

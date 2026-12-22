@@ -68,6 +68,7 @@
 #include "chamber_stall_prompt.h"
 #include "cold_pull_runner.h"
 #if !defined(HELIX_PLATFORM_ESP32)
+#include "rotation_distance_runner.h"
 #include "tip_forming_runner.h"
 #endif
 #include "ui_config_restart_offer.h"
@@ -140,6 +141,8 @@ SubjectInitializer::~SubjectInitializer() {
     widgets.unregister_shared_resource<helix::ui::ColdPullRunner>(m_cold_pull_runner.get());
 #if !defined(HELIX_PLATFORM_ESP32)
     widgets.unregister_shared_resource<helix::ui::TipFormRunner>(m_tip_form_runner.get());
+    widgets.unregister_shared_resource<helix::ui::RotationDistanceRunner>(
+        m_rotation_distance_runner.get());
 #endif
 }
 
@@ -150,6 +153,9 @@ void SubjectInitializer::before_disconnect() {
 #if !defined(HELIX_PLATFORM_ESP32)
     if (m_tip_form_runner) {
         m_tip_form_runner->before_disconnect();
+    }
+    if (m_rotation_distance_runner) {
+        m_rotation_distance_runner->before_disconnect();
     }
 #endif
     if (m_filament_op_heater) {
@@ -513,6 +519,13 @@ void SubjectInitializer::init_temperature_control(helix::IMoonrakerAPI* api) {
     m_tip_form_runner->init_subjects();
     helix::PanelWidgetManager::instance().register_shared_resource<helix::ui::TipFormRunner>(
         m_tip_form_runner.get());
+    // The rotation distance calibration: a hot nozzle outlives the overlay.
+    m_rotation_distance_runner =
+        std::make_unique<helix::ui::RotationDistanceRunner>(get_printer_state());
+    m_rotation_distance_runner->init_subjects();
+    helix::PanelWidgetManager::instance()
+        .register_shared_resource<helix::ui::RotationDistanceRunner>(
+            m_rotation_distance_runner.get());
 #endif
 
     // Drying on the heated bed (prestonbrown/helixscreen#1730). restore() brings

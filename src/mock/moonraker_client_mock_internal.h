@@ -27,6 +27,16 @@
  * the mock implementation modules and should not be included by external code.
  */
 
+namespace helix::mock {
+
+// The mock extruder's drive, a Voron Clockwork 2's.
+inline const nlohmann::json kMockExtruderDrive = {
+    {"rotation_distance", 22.6789511},
+    {"gear_ratio", nlohmann::json::array({nlohmann::json::array({50.0, 10.0})})},
+    {"max_extrude_only_distance", 101.0}};
+
+} // namespace helix::mock
+
 namespace mock_internal {
 
 // Mock Printer Configuration Constants

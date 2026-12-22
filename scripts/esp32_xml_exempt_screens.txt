@@ -58,6 +58,7 @@ components/panel_widget_camera.xml
 components/panel_widget_gcode_console.xml
 components/panel_widget_toolhead.xml
 components/printer_type_row.xml
+components/rotation_distance_sketch.xml
 components/spaghetti_detection_modal.xml
 components/timelapse_macro_card.xml
 components/upgrade_banner.xml
@@ -78,6 +79,7 @@ panel_belt_tension.xml
 printer_dashboard_overlay.xml
 printer_image_tagger_overlay.xml
 qr_scanner_overlay.xml
+rotation_distance_overlay.xml
 rotation_probe_screen.xml
 screws_tilt_panel.xml
 screws_tilt_share_modal.xml

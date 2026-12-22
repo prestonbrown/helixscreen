@@ -26,6 +26,7 @@
 #include "motor_ripple_types.h"
 #include "pa_tower_plan.h"
 #include "preprint_skip_wrappers.h"
+#include "rotation_distance.h"
 #include "signal_macro_names.h"
 
 #include <optional>
@@ -774,6 +775,14 @@ class PrinterDiscovery {
      */
     void parse_pa_test_size(const nlohmann::json& settings);
 
+    /// Read every extruder section's rotation_distance, gear_ratio and
+    /// max_extrude_only_distance, replacing what was known.
+    void parse_extruder_drives(const nlohmann::json& settings);
+
+    /// The drive of config section @p extruder ("extruder1"), or nullptr when the config
+    /// gives it no rotation_distance.
+    [[nodiscard]] const rotation_distance::Drive* extruder_drive(const std::string& extruder) const;
+
     /// Record whether the config loads [respond], which echoes RESPOND lines
     /// into the G-code response stream (the First-Layer Coach's strip markers).
     void parse_respond(const nlohmann::json& settings);
@@ -1341,6 +1350,7 @@ class PrinterDiscovery {
                                              ///< target, not the heater's.
     float filament_diameter_mm_ = filament::kDefaultDiameterMm; ///< [extruder] filament_diameter
     std::optional<std::pair<float, float>> pa_test_size_mm_;    ///< [pa_test] size_x, size_y
+    std::vector<rotation_distance::Drive> extruder_drives_;     ///< per [extruder*] section
     std::optional<bool> has_respond_;                           ///< [respond] loaded
     std::optional<helix::pa::PaTestConfig> pa_test_config_;     ///< [pa_test] knobs
     std::optional<calibration::ripple::MotorGeometry> stepper_x_geometry_;

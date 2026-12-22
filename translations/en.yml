@@ -175,6 +175,7 @@ translations:
   2. Results show how much to turn each screw: 2. Results show how much to turn each screw
   2. Take the PEI sheet off the bed when asked: 2. Take the PEI sheet off the bed when asked
   20 minutes: 20 minutes
+  20 mm is too short to be exact. Measure again over the full length.: 20 mm is too short to be exact. Measure again over the full length.
   24 Hour: 24 Hour
   24-hour: 24-hour
   24H: 24H
@@ -238,6 +239,7 @@ translations:
   A few minutes, nearly all of it heating. You judge nothing by eye.: 'A few minutes, nearly all of it heating. You judge nothing by eye.'
   A first-layer offset and bed mesh for each material: A first-layer offset and bed mesh for each material
   A folder name in moonraker.conf is unsafe.: "A folder name in moonraker.conf is unsafe."
+  A gear ratio in the config is probably wrong, but no extruder we know fits. Measure again to be sure.: A gear ratio in the config is probably wrong, but no extruder we know fits. Measure again to be sure.
   A grid marks a material with a stored bed mesh, loaded at print start for prints that do not mesh.: A grid marks a material with a stored bed mesh, loaded at print start for prints that do not mesh.
   ? A guided series of towers the firmware prints itself, each sweeping one value of the nonlinear model while you judge the slow and fast sides. Three towers for direct drive, four for Bowden.
   : A guided series of towers the firmware prints itself, each sweeping one value of the nonlinear model while you judge the slow and fast sides. Three towers for direct drive, four for Bowden.
@@ -290,6 +292,7 @@ translations:
   A print started: A print started
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.
   A print started, so the calibration did not start.: A print started, so the calibration did not start.
+  A print started.: A print started.
   A print took the printer.: A print took the printer.
   A required setting is missing: A required setting is missing
   A restart is already in progress: A restart is already in progress
@@ -484,6 +487,7 @@ translations:
   Allow cold load/unload: Allow cold load/unload
   Allow display to sleep during active prints: Allow display to sleep during active prints
   Allwinner: Allwinner
+  Already accurate: Already accurate
   Already connecting — wait a moment and try again: Already connecting — wait a moment and try again
   Already mounted: Already mounted
   Also keep this mesh for {}. Its prints that do not mesh load it at the start.: Also keep this mesh for {}. Its prints that do not mesh load it at the start.
@@ -530,6 +534,7 @@ translations:
   Another filament is already in the toolhead, so the Box will not feed {}.: Another filament is already in the toolhead, so the Box will not feed {}.
   Another filament operation is heating the nozzle.: Another filament operation is heating the nozzle.
   Another print is in progress.: Another print is in progress.
+  Another tool was selected.: Another tool was selected.
   Another toolhead is active: Another toolhead is active
   Another update is already running: Another update is already running
   Any notes...: Any notes...
@@ -569,6 +574,7 @@ translations:
   Ask before turning off the stepper motors: 'Ask before turning off the stepper motors'
   Ask every time: Ask every time
   Ask for parameters: Ask for parameters
+  Asked for: Asked for
   Assign: Assign
   Assign Klipper macros to control LEDs via on/off, toggle, or presets: Assign Klipper macros to control LEDs via on/off, toggle, or presets
   Assign Spool: Assign Spool
@@ -1034,6 +1040,7 @@ translations:
   Change Printer Host: Change Printer Host
   Change Tool: Change Tool
   Change Tool While Paused: Change Tool While Paused
+  Change distance: Change distance
   Change heater control?: Change heater control?
   Change it before starting the print.: Change it before starting the print.
   Change nozzle size on {}?: Change nozzle size on {}?
@@ -1075,6 +1082,7 @@ translations:
   Check that the camera's live view works, or turn off timelapse for this print, then resume.: Check that the camera's live view works, or turn off timelapse for this print, then resume.
   Check that the cutter cut fully and pull the filament back by hand if needed, then retry.: Check that the cutter cut fully and pull the filament back by hand if needed, then retry.
   Check that the cutter mechanism is properly installed: Check that the cutter mechanism is properly installed
+  Check that the extruder grips it, the nozzle is not clogged, and it turns the right way.: Check that the extruder grips it, the nozzle is not clogged, and it turns the right way.
   ? Check that the model fits the bed and that the slicer's bed size matches this printer, and check macros that park or purge.
   : Check that the model fits the bed and that the slicer's bed size matches this printer, and check macros that park or purge.
   Check that the printer is powered on and connected to the network: Check that the printer is powered on and connected to the network
@@ -1242,6 +1250,7 @@ translations:
   Clog in head T{1}: Clog in head T{1}
   'Clogged nozzle? Extruding is optional: tap Done to go on.': 'Clogged nozzle? Extruding is optional: tap Done to go on.'
   Close: Close
+  Close enough for a full test: Close enough for a full test
   Close feeder: Close feeder
   Close feeder macro: Close feeder macro
   ? Close the Box lid, check the Box power and start drying again. If it keeps failing, the heater or its sensor needs checking.
@@ -1458,6 +1467,7 @@ translations:
   Load a spool into the lane first: Load a spool into the lane first
   Load all stopped: Load all stopped
   Load and Measure: Load and Measure
+  Load and mark the filament: Load and mark the filament
   "Load and purge": "Load and purge"
   "Load and unload": "Load and unload"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
@@ -1531,6 +1541,7 @@ translations:
   Could not restore the previous IPv4 settings yet. Retrying for up to two minutes.: Could not restore the previous IPv4 settings yet. Retrying for up to two minutes.
   Could not restore the stock screen: Could not restore the stock screen
   'Could not restore: {}': 'Could not restore: {}'
+  Could not save: Could not save
   Could not save filament: Could not save filament
   Could not save the drying state: Could not save the drying state
   'Could not save the drying state: nothing was heated': 'Could not save the drying state: nothing was heated'
@@ -1721,10 +1732,13 @@ translations:
   Distance from hub to toolhead: Distance from hub to toolhead
   Distance from lane extruder to hub: Distance from lane extruder to hub
   Distance from toolhead sensor to nozzle tip: Distance from toolhead sensor to nozzle tip
+  Distance left: Distance left
   Distance moved per jog button tap: Distance moved per jog button tap
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: Distance moved per jog button tap. The arrow layouts offer every distance as a step.
+  Distance to the mark: Distance to the mark
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: Do not cold pull a coated nozzle. The cold pull runs on the active tool.
   Do not power off your printer.: Do not power off your printer.
+  Do not touch the filament until this is done.: Do not touch the filament until this is done.
   Do not touch the filament yet.: Do not touch the filament yet.
   Do not touch the nozzle or bed: Do not touch the nozzle or bed
   Do not touch the nozzle or the bed.: Do not touch the nozzle or the bed.
@@ -1908,6 +1922,8 @@ translations:
   Enter a subnet mask.: Enter a subnet mask.
   Enter a value from 0 to {}: Enter a value from 0 to {}
   Enter an IP address.: Enter an IP address.
+  Enter distance: Enter distance
+  Enter it again: Enter it again
   Enter network name: Enter network name
   Enter password: Enter password
   Enter printer IP address first: Enter printer IP address first
@@ -1993,6 +2009,7 @@ translations:
   Extra distance to move once sensors clear: Extra distance to move once sensors clear
   Extra prime to compensate ooze: Extra prime to compensate ooze
   Extrude: Extrude
+  Extrude 10 mm: Extrude 10 mm
   Extrude Length: Extrude Length
   Extrude Speed: Extrude Speed
   'Extrude failed: {}': 'Extrude failed: {}'
@@ -2014,6 +2031,7 @@ translations:
   Extruder motor calibration failed: Extruder motor calibration failed
   Extruder to Nozzle: Extruder to Nozzle
   Extruder too cold: Extruder too cold
+  Extruding: Extruding
   'Extruding prime line...': 'Extruding prime line...'
   Extruding...: Extruding...
   Extrusion too large for {}: Extrusion too large for {}
@@ -2161,6 +2179,8 @@ translations:
   FanSelect: FanSelect
   Fans: Fans
   Fans besides the part cooling fan. Control them on the Fans screen.: Fans besides the part cooling fan. Control them on the Fans screen.
+  'Far off: check the gears': 'Far off: check the gears'
+  Far too much came out: Far too much came out
   Farther: Farther
   Fast sections print at {}, {} of the {} limit of {}.: Fast sections print at {}, {} of the {} limit of {}.
   'Fast: {}, {}.': 'Fast: {}, {}.'
@@ -2272,6 +2292,7 @@ translations:
   Filament saved: Filament saved
   Filament sensor available for runout detection: Filament sensor available for runout detection
   Filament sensor available. Add to config for runout detection?: Filament sensor available. Add to config for runout detection?
+  Filament should come out of the nozzle.: Filament should come out of the nozzle.
   Filament slot menu: Filament slot menu
   Filament snapped inside CFS: Filament snapped inside CFS
   Filament stalled between CFS hub and extruder sensor: Filament stalled between CFS hub and extruder sensor
@@ -2333,6 +2354,7 @@ translations:
   Fit the induction heater's safety model: Fit the induction heater's safety model
   Fix or remove that include line, then restart Klipper.: Fix or remove that include line, then restart Klipper.
   Fix the cause, then run the command again. A Klipper restart also clears the error.: Fix the cause, then run the command again. A Klipper restart also clears the error.
+  Fix the gears: Fix the gears
   Fix the macro on that line, then restart Klipper.: Fix the macro on that line, then restart Klipper.
   Fix the reason shown for the shutdown, then restart the firmware.: Fix the reason shown for the shutdown, then restart the firmware.
   Fix the spelling or remove the line from the printer's configuration, then restart Klipper.: Fix the spelling or remove the line from the printer's configuration, then restart Klipper.
@@ -2355,6 +2377,7 @@ translations:
   Flow calibration is not allowed for this filament with a 0.2 mm nozzle.: Flow calibration is not allowed for this filament with a 0.2 mm nozzle.
   Flow calibration is on for a filament and nozzle pair that does not allow it.: Flow calibration is on for a filament and nozzle pair that does not allow it.
   Flow calibration not allowed for {}: Flow calibration not allowed for {}
+  Flow ratios tuned in your slicer were set on the old value. Check them again.: Flow ratios tuned in your slicer were set on the old value. Check them again.
   Flow type: Flow type
   "Flow: how much of the gear's feed the extruder takes.": "Flow: how much of the gear's feed the extruder takes."
   FlowGuard: FlowGuard
@@ -2437,6 +2460,7 @@ translations:
   Gear Spool Speed: Gear Spool Speed
   Gear Unload Speed: Gear Unload Speed
   Gear motor synced: Gear motor synced
+  Gear ratio {}: Gear ratio {}
   Gear sync: Gear sync
   Generic: Generic
   Get help and share feedback: Get help and share feedback
@@ -2885,6 +2909,7 @@ translations:
   It runs on its own: It runs on its own
   It saves the result and restarts Klipper when it finishes.: It saves the result and restarts Klipper when it finishes.
   It starts with your {} macro.: It starts with your {} macro.
+  It waited too long, so the nozzle was turned off.: It waited too long, so the nozzle was turned off.
   It will be hidden from this list.: It will be hidden from this list.
   It's a new spool: It's a new spool
   It's a tool: It's a tool
@@ -2922,6 +2947,7 @@ translations:
   Keep PID: Keep PID
   Keep Printing: Keep Printing
   Keep Spool Info on Eject: Keep Spool Info on Eject
+  Keep a loose piece of filament, a marker and a caliper at hand.: Keep a loose piece of filament, a marker and a caliper at hand.
   Keep clear of the printer while the toolhead is moving: Keep clear of the printer while the toolhead is moving
   Keep current: Keep current
   Keep current ({}): Keep current ({})
@@ -3075,6 +3101,7 @@ translations:
   Leave empty for no unit: Leave empty for no unit
   Leave it: Leave it
   Leave it off: Leave it off
+  Leave the filament free to move. This is slow on purpose.: Leave the filament free to move. This is slow on purpose.
   Leave this off for a clogged nozzle.: Leave this off for a clogged nozzle.
   LedSelect: LedSelect
   Left: Left
@@ -3150,6 +3177,7 @@ translations:
   Load Filament: Load Filament
   Load T{}: Load T{}
   Load a filament first before trying to unload: Load a filament first before trying to unload
+  Load a loose piece of filament by hand: Load a loose piece of filament by hand
   Load a matching spool, or load any slot by hand and resume.: Load a matching spool, or load any slot by hand and resume.
   Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one: Load a new spool in this slot, or turn on Auto-Refill to switch to a matching one
   Load and unload filament at the tool by hand: Load and unload filament at the tool by hand
@@ -3305,6 +3333,7 @@ translations:
   Maintenance Task: Maintenance Task
   Make a smaller adjustment.: Make a smaller adjustment.
   Make color, material and spool changes in Spoolman.: Make color, material and spool changes in Spoolman.
+  Make it at least {} mm from the point you measure to.: Make it at least {} mm from the point you measure to.
   Make sure every nozzle is clean.: Make sure every nozzle is clean.
   Make sure every nozzle is clean. Clear the bed first.: Make sure every nozzle is clean. Clear the bed first.
   ? Make sure motor power is on, reseat the driver and check its pin in the printer's configuration, then restart the firmware.
@@ -3336,6 +3365,8 @@ translations:
   Mark a printer you enclosed yourself: Mark a printer you enclosed yourself
   Mark available failed: Mark available failed
   Mark done: Mark done
+  Mark it about 120 mm from a fixed point, such as the inlet: Mark it about 120 mm from a fixed point, such as the inlet
+  Mark it and measure to the mark with a caliper: Mark it and measure to the mark with a caliper
   Mark {} done?: Mark {} done?
   Master volume level: Master volume level
   Match Mode: Match Mode
@@ -3372,6 +3403,8 @@ translations:
   Measure again: Measure again
   Measure each toolhead's X, Y and Z offset (about 20 minutes): Measure each toolhead's X, Y and Z offset (about 20 minutes)
   Measure every tool's XYZ offset automatically: Measure every tool's XYZ offset automatically
+  Measure from that point to the mark: Measure from that point to the mark
+  Measure from the same point to the mark.: Measure from the same point to the mark.
   Measure pressure advance: Measure pressure advance
   Measure pressure advance automatically: Measure pressure advance automatically
   Measure resonances: Measure resonances
@@ -3480,6 +3513,7 @@ translations:
   Move the toolhead end to end by hand to spread it.: Move the toolhead end to end by hand to spread it.
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.'
   Move would go past the printer's limits: Move would go past the printer's limits
+  Moved: Moved
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
   : Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
   Moves to {} {:g} mm, below this printer's {:g} mm.: Moves to {} {:g} mm, below this printer's {:g} mm.
@@ -3555,6 +3589,7 @@ translations:
   'New plugin available: {}. Enable it in Settings > Plugins.': 'New plugin available: {}. Enable it in Settings > Plugins.'
   New printer successfully added: New printer successfully added
   New profile name: New profile name
+  New rotation distance: New rotation distance
   Next: Next
   Next Zone: Next Zone
   Next Zone (~{} min): Next Zone (~{} min)
@@ -3629,6 +3664,7 @@ translations:
   No file loaded: No file loaded
   No file to reprint: No file to reprint
   No files available for printing: No files available for printing
+  No gear ratio set: No gear ratio set
   No hotend: No hotend
   No hub configured: No hub configured
   No humidity sensor detected: No humidity sensor detected
@@ -3717,6 +3753,7 @@ translations:
   No width sensor detected: No width sensor detected
   None: None
   None (disable): None (disable)
+  None of these: None of these
   Nonlinear: Nonlinear
   Nonlinear Pressure Advance: Nonlinear Pressure Advance
   Nonlinear offset: Nonlinear offset
@@ -3796,9 +3833,11 @@ translations:
   Which belt is each path?: Which belt is each path?
   Which belt is which?: Which belt is which?
   Which computer the Advanced power rows act on: 'Which computer the Advanced power rows act on'
+  Which extruder is it?: Which extruder is it?
   'Which lane is in the toolhead?': 'Which lane is in the toolhead?'
   'Choose which lane is in the toolhead to unload it': 'Choose which lane is in the toolhead to unload it'
   Nothing waits to be saved.: Nothing waits to be saved.
+  Nothing was changed.: Nothing was changed.
   Nothing was changed. Temperature and material are kept, so a retry is one tap.: Nothing was changed. Temperature and material are kept, so a retry is one tap.
   Nothing was saved: Nothing was saved
   Nothing was saved and the heaters are off.: Nothing was saved and the heaters are off.
@@ -4431,6 +4470,7 @@ translations:
   Purging nozzle: Purging nozzle
   Purging old filament: Purging old filament
   Purging...: Purging...
+  Push it in by hand and extrude until it comes out: Push it in by hand and extrude until it comes out
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: Push the cleaning filament into the extruder until it stops, then tap Extrude.
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.
   Push the filament into the head until the extruder grabs it, then try again.: Push the filament into the head until the extruder grabs it, then try again.
@@ -4512,6 +4552,7 @@ translations:
   Ready: Ready
   Ready for filament operations: Ready for filament operations
   Ready to calibrate: Ready to calibrate
+  Ready to extrude: Ready to extrude
   Rear: Rear
   Rear Left: Rear Left
   Rear Right: Rear Right
@@ -4780,6 +4821,7 @@ translations:
   Rotate: Rotate
   Rotating tips for using your printer: Rotating tips for using your printer
   Rotation: Rotation
+  Rotation distance: Rotation distance
   'Rotation: %d° - %ds remaining (or wait to retry)': 'Rotation: %d° - %ds remaining (or wait to retry)'
   Round lines with gaps; peels off: Round lines with gaps; peels off
   Round {}: Round {}
@@ -4881,7 +4923,9 @@ translations:
   Save a support bundle: Save a support bundle
   Save all: Save all
   Save and Restart: Save and Restart
+  Save and restart: Save and restart
   Save and restart Klipper: Save and restart Klipper
+  Save anyway: Save anyway
   Save as {} mesh?: Save as {} mesh?
   Save calibration: Save calibration
   Save changes to persist them across restarts?: Save changes to persist them across restarts?
@@ -4892,6 +4936,7 @@ translations:
   Save offsets?: Save offsets?
   'Save the Z-offset after the print: saving restarts Klipper.': 'Save the Z-offset after the print: saving restarts Klipper.'
   Save the changes to this spool?: Save the changes to this spool?
+  Save the corrected value: Save the corrected value
   Save the new heater values to printer.cfg?: Save the new heater values to printer.cfg?
   Save the new heater values to printer.cfg? Klipper restarts.: Save the new heater values to printer.cfg? Klipper restarts.
   Save tip forming: Save tip forming
@@ -4940,6 +4985,7 @@ translations:
   Saves when the load on {} finishes.: Saves when the load on {} finishes.
   Saves when the unload finishes.: Saves when the unload finishes.
   Saves when the unload on {} finishes.: Saves when the unload on {} finishes.
+  Saving: Saving
   Saving 1 result: Saving 1 result
   Saving Configuration...: Saving Configuration...
   Saving Z-offset...: Saving Z-offset...
@@ -5265,6 +5311,7 @@ translations:
   Some filaments don't match the slicer's intent.: Some filaments don't match the slicer's intent.
   'Some mapped slots are short on filament:': 'Some mapped slots are short on filament:'
   Some settings will take effect after restart.: Some settings will take effect after restart.
+  Something else changed the nozzle temperature.: Something else changed the nozzle temperature.
   Something is on the build plate: Something is on the build plate
   Something on the bed?: Something on the bed?
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: Something rests on the bed, the nozzle is touching it, or the load cell has a fault.
@@ -5642,6 +5689,7 @@ translations:
   That turn didn't register yet. Loosen {0} one more full turn.: That turn didn't register yet. Loosen {0} one more full turn.
   That turn didn't register yet. Tighten {0} a little more.: That turn didn't register yet. Tighten {0} a little more.
   That turn didn't register yet. Tighten {0} one more full turn.: That turn didn't register yet. Tighten {0} one more full turn.
+  That was a big change. Measure again to check it.: That was a big change. Measure again to check it.
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load
   The ACE state can't be read.: The ACE state can't be read.
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -5739,10 +5787,12 @@ translations:
   : "The coach listens for a message the printer sends as each strip starts, and this printer's configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]"
   The colors this head was printed in: The colors this head was printed in
   The colors this unit was printed in: The colors this unit was printed in
+  The config has no rotation distance for this extruder.: The config has no rotation distance for this extruder.
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
   : The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
   The configuration names pin '{1}', which board '{2}' does not have.: The configuration names pin '{1}', which board '{2}' does not have.
   The configuration needs a missing module: The configuration needs a missing module
+  The connection dropped while filament was moving. Mark the filament again.: The connection dropped while filament was moving. Mark the filament again.
   The connection to Klipper was lost: The connection to Klipper was lost
   ? The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled.
   : The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled.
@@ -5756,6 +5806,7 @@ translations:
   ? The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.
   : The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration > Cutter position. Just calibrated it? Restart Klipper to load the position.
   The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS: The cutter is out of alignment — recalibrate with CALIBRATE_CUT_POS
+  The difference is smaller than a caliper can tell. Nothing to change.: The difference is smaller than a caliper can tell. Nothing to change.
   The drawing shown for this unit. Automatic uses what the system reports: The drawing shown for this unit. Automatic uses what the system reports
   The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.: The driver for {1} got too hot, usually from a run current set too high or too little cooling over the drivers.
   The driver for {1} reported an error, and the firmware stopped the printer.: The driver for {1} reported an error, and the firmware stopped the printer.
@@ -5782,6 +5833,7 @@ translations:
   The filament did not reach the head in time.: The filament did not reach the head in time.
   ? The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again.
   : The filament did not reach the nozzle. The CFS reported no error, but the toolhead sensor still sees no filament. Check that the spool is seated and the path is clear, then try again.
+  The filament hardly moved: The filament hardly moved
   The filament left the slot: The filament left the slot
   ? The filament may have snapped or the feed tube come loose. Clear any broken piece and seat the tube at both ends, then load the head again.
   : The filament may have snapped or the feed tube come loose. Clear any broken piece and seat the tube at both ends, then load the head again.
@@ -5826,6 +5878,8 @@ translations:
   The gateway does not answer ping, but the internet works: The gateway does not answer ping, but the internet works
   The gateway is not a valid address.: The gateway is not a valid address.
   The gateway is not on the same subnet as the IP address.: The gateway is not on the same subnet as the IP address.
+  The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight.: The gear ratio in the config is probably wrong. The next try extrudes only 20 mm, so the mark stays in sight.
+  The gear ratio in the config probably belongs to another extruder.: The gear ratio in the config probably belongs to another extruder.
   The head did not go back into its dock.: The head did not go back into its dock.
   The head is already set that way: The head is already set that way
   The head on the carriage does not read as properly picked up, so it was not parked.: The head on the carriage does not read as properly picked up, so it was not parked.
@@ -5880,6 +5934,8 @@ translations:
   : The macro failed while running. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.
   ? 'The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.'
   : 'The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.'
+  The mark is too close: The mark is too close
+  The mark went in: The mark went in
   The measured offset between toolheads is outside the allowed range.: The measured offset between toolheads is outside the allowed range.
   The message your printer's macros show (M117): The message your printer's macros show (M117)
   The most this hotend melts, any material: The most this hotend melts, any material
@@ -5974,6 +6030,7 @@ translations:
   The printer did not start the tower.: The printer did not start the tower.
   The printer doesn't know this material, so Endless Spool can't pair it.: The printer doesn't know this material, so Endless Spool can't pair it.
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.
+  The printer extrudes slowly, then you measure again: The printer extrudes slowly, then you measure again
   The printer finishes this measurement on its own.: 'The printer finishes this measurement on its own.'
   The printer halted this print and cannot resume it. Restart from the beginning?: The printer halted this print and cannot resume it. Restart from the beginning?
   The printer has not answered the cancel yet. It stops once its start sequence finishes.: The printer has not answered the cancel yet. It stops once its start sequence finishes.
@@ -6030,6 +6087,7 @@ translations:
   The printer records lane {} in the toolhead, not this one: The printer records lane {} in the toolhead, not this one
   'The printer refused that port: check the port (Moonraker is usually 7125).': 'The printer refused that port: check the port (Moonraker is usually 7125).'
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: The printer refused the command that puts its speed limits back. Restart Klipper before printing.
+  The printer refused to extrude.: The printer refused to extrude.
   The printer rejected the filament configuration. The print was not started.: The printer rejected the filament configuration. The print was not started.
   The printer replied without CFS status. Check that Klipper is running.: The printer replied without CFS status. Check that Klipper is running.
   The printer reported an error.: The printer reported an error.
@@ -6170,6 +6228,7 @@ translations:
   'These tools have incompatible materials loaded:': 'These tools have incompatible materials loaded:'
   'These tools have no filament loaded:': 'These tools have no filament loaded:'
   'These tools have no matching filament loaded:': 'These tools have no matching filament loaded:'
+  These would explain the result. Saving restarts Klipper.: These would explain the result. Saving restarts Klipper.
   This .3mf has no sliced plate to print.: This .3mf has no sliced plate to print.
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: This .3mf has to be converted to G-code before it can be queued. Print it from here instead.
   The printer's tools changed. Reopen the Tool Map.: The printer's tools changed. Reopen the Tool Map.
@@ -6639,6 +6698,7 @@ translations:
   Unload the filament first. The printer is power cycled halfway through.: Unload the filament first. The printer is power cycled halfway through.
   Unload the filament from the toolhead by hand, then reconnect the Box or restart.: Unload the filament from the toolhead by hand, then reconnect the Box or restart.
   Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: Unload the head, or pull the leftover filament out of its feed tube, then load the head again.
+  Unload the lane first. This needs a loose piece of filament fed by hand.: Unload the lane first. This needs a loose piece of filament fed by hand.
   Unload the toolhead by hand, then load again.: Unload the toolhead by hand, then load again.
   Unload the toolhead first: Unload the toolhead first
   Unload the toolhead first, then eject the slot.: Unload the toolhead first, then eject the slot.
@@ -7048,6 +7108,7 @@ translations:
   '[{}] was found {} times in the config files printer.cfg loads, expected once': '[{}] was found {} times in the config files printer.cfg loads, expected once'
   a newer version: a newer version
   a temporary mesh profile '{}': a temporary mesh profile '{}'
+  about 10 min: about 10 min
   about 2 min: about 2 min
   about 4 min: about 4 min
   about 6 min with heat-up: about 6 min with heat-up
@@ -7167,10 +7228,12 @@ translations:
   mm before clog: mm before clog
   'mm:': 'mm:'
   needs: needs
+  needs a caliper and a marker: needs a caliper and a marker
   needs approval: needs approval
   needs you: needs you
   never: never
   never sleeps: never sleeps
+  no gears: no gears
   no heat: no heat
   no restart: no restart
   no tone: no tone

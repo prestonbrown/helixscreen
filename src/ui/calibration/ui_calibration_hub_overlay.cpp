@@ -15,6 +15,7 @@
 #include "printer_discovery.h"
 #include "printer_state.h"
 #if !defined(HELIX_PLATFORM_ESP32)
+#include "rotation_distance_runner.h"
 #include "tip_forming_runner.h"
 #endif
 
@@ -45,6 +46,7 @@ bool tile_shows_reading(calibration::StepKind kind) {
     case StepKind::VerticalArtifact:
     case StepKind::VibrationCheck:
     case StepKind::TipForming:
+    case StepKind::RotationDistance:
         break;
     }
     return false;
@@ -190,6 +192,12 @@ void init_calibration_hub_row_handler() {
          [](lv_event_t*) {
 #if !defined(HELIX_PLATFORM_ESP32)
              open_tip_forming_overlay();
+#endif
+         }},
+        {"on_rotation_distance_clicked",
+         [](lv_event_t*) {
+#if !defined(HELIX_PLATFORM_ESP32)
+             open_rotation_distance_overlay();
 #endif
          }},
         {"on_guided_calibration_clicked",

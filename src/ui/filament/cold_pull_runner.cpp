@@ -63,16 +63,6 @@ std::string commandable_part_fan(PrinterState& state) {
     return fan;
 }
 
-/// The seated lane, when a filament system has one in the head.
-bool lane_seated() {
-    AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend || backend->is_bypass_active()) {
-        return false;
-    }
-    const AmsSystemInfo info = backend->get_system_info();
-    return info.current_slot >= 0 && backend->is_filament_loaded();
-}
-
 } // namespace
 
 ColdPullRefusal cold_pull_refusal(PrintState lifecycle, bool preheat_pending, bool klippy_ready,
@@ -232,7 +222,7 @@ ColdPullRefusal ColdPullRunner::start(ColdPullMaterial material, ColdPullTemps t
     }
     p.homed = toolhead_is_homed(state_);
     p.has_park_macro = !StandardMacros::instance().get(StandardMacroSlot::ParkToolhead).is_empty();
-    p.toolhead_loaded = lane_seated();
+    p.toolhead_loaded = AmsState::instance().lane_seated();
     p.hold_pressure = hold_pressure;
 
     spdlog::info("{} Start: {} soak {}°C pull {}°C, fan '{}' (was {}%), floor {}°C, homed {}, "

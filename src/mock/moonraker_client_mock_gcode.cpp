@@ -1653,6 +1653,9 @@ int MoonrakerClientMock::Impl::gcode_script_body(const std::string& raw_gcode) {
     } else if (has_token(g, "SET_PRESSURE_ADVANCE")) {
         gcode_set_pressure_advance(g);
     }
+    if (is_command(g, "SET_EXTRUDER_ROTATION_DISTANCE")) {
+        gcode_set_rotation_distance(g);
+    }
     if (is_command(g, "PRINT_PA_TOWER")) {
         if (auto tower = gcode_print_pa_tower(g)) {
             return *tower;

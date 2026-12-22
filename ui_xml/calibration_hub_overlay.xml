@@ -115,6 +115,9 @@
         <calibration_hub_tile name="cal_tile_tip_forming"
                               step="tip_forming" icon="nozzle" icon_hidden="false" label="Tip forming"
                               callback="on_tip_forming_clicked"/>
+        <calibration_hub_tile name="cal_tile_rotation_distance"
+                              step="rotation_distance" icon="ruler" icon_hidden="false" label="Rotation distance"
+                              callback="on_rotation_distance_clicked"/>
       </lv_obj>
     </overlay_panel-overlay_content>
   </view>

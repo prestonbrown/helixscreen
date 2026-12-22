@@ -66,10 +66,12 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
     in.supports_ripple_check = has(Capability::SupportsRippleCheck);
     in.hide_manual_z_calibration = has(Capability::HideManualZCalibration);
 #if !defined(HELIX_PLATFORM_ESP32)
-    // The firmware's build leaves the tuner out.
+    // The firmware's build leaves both tuners out.
     if (AmsBackend* ams = AmsState::instance().get_backend()) {
         in.has_tip_forming_tuning = ams->as<ITipForming>() != nullptr;
     }
+    in.has_extruder_drive = state.get_discovery().extruder_drive(
+                                state.temperature_state().active_extruder_name()) != nullptr;
 #endif
     in.z_offset_reapplied_per_head = profile.z_offset_reapplied_per_head();
     in.z_strategy = profile.z_offset_calibration_strategy();

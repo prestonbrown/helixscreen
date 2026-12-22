@@ -1827,6 +1827,8 @@ class MoonrakerClientMock::Impl {
     /// ConnectionState is DISCONNECTED and must not gate sends by itself).
     std::atomic<bool> sim_link_down_{false}; ///< also read by the restart thread
     std::atomic<bool> update_manager_busy_{false};
+    /// What SET_EXTRUDER_ROTATION_DISTANCE left in effect.
+    std::atomic<double> live_rotation_distance_{22.6789511};
     std::atomic<bool> awd_steppers_{false};   ///< see awd_stepper_sections()
     mutable std::mutex update_manager_mutex_; ///< guards the entries and the job
     std::map<std::string, MockUpdateEntry> update_manager_entries_;
@@ -2904,6 +2906,8 @@ class MoonrakerClientMock::Impl {
     GcodeResult gcode_test_resonances(const std::string& gcode);
     GcodeResult gcode_set_led(const std::string& gcode);
     GcodeResult gcode_set_pressure_advance(const std::string& gcode);
+    /// Answers with the value in effect, as Klipper does with and without DISTANCE.
+    void gcode_set_rotation_distance(const std::string& gcode);
     GcodeResult gcode_tuning_tower(const std::string& gcode);
     GcodeResult gcode_print_pa_tower(const std::string& gcode);
     /// Applies the armed sweep for the layer the print has reached, and ends the

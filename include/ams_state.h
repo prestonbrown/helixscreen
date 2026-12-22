@@ -405,6 +405,10 @@ class AmsState {
      */
     [[nodiscard]] AmsBackend* get_backend() const;
 
+    /// Whether a filament system holds the filament now in the toolhead, rather than a
+    /// spool fed by hand or through a bypass. Main thread only.
+    [[nodiscard]] bool lane_seated() const;
+
     /**
      * @brief The lane of the primary backend, other than @p except, linked to the spool
      * @p link names (Spoolman or registry); -1 when none is, or @p link names none.
