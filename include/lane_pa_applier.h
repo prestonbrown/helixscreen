@@ -25,6 +25,10 @@ class IMoonrakerAPI;
 
 namespace helix::lane_pa {
 
+/// The extruder a K on slot @p slot (feeding G-code tool @p tool, or -1) belongs to, by the
+/// printer's tools as ToolState lists them now. lane_k_extruder() is the rule.
+[[nodiscard]] std::optional<std::string> lane_extruder_now(int slot, int tool);
+
 /**
  * @brief Sets an extruder's pressure advance when a lane's spool starts feeding it, at idle.
  *

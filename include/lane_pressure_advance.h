@@ -119,11 +119,17 @@ inline constexpr int kKDecimals = 4;
 /// A K as the editor and the notes show it: kKDecimals decimals.
 [[nodiscard]] std::string format_k(float k);
 
-/// The extruder whose nozzle a K entered on a lane was found with: the one feeding G-code tool
-/// @p tool, by @p tool_extruders (each tool's extruder). A lane that feeds no tool belongs to
-/// the printer's one extruder, and to none known where there are several.
-[[nodiscard]] std::optional<std::string>
-lane_k_extruder(int tool, const std::vector<std::string>& tool_extruders);
+/// A printer tool as the lane rule reads it, in ToolState's order.
+struct ToolFeed {
+    int slot = -1;        ///< the first filament system's slot that always feeds it, else -1
+    std::string extruder; ///< the extruder (heater) it prints with
+};
+
+/// The extruder a lane's K belongs to: the one of the tool its slot @p slot always feeds (a
+/// tool changer's head), else of tool number @p tool in @p tools, else the printer's one
+/// extruder. Where there are several and neither names one, none is known.
+[[nodiscard]] std::optional<std::string> lane_k_extruder(int slot, int tool,
+                                                         const std::vector<ToolFeed>& tools);
 
 /// "lane", "filament", "material", "config" or "none".
 [[nodiscard]] std::string source_name(Source s);

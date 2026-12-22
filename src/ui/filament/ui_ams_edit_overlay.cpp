@@ -46,6 +46,7 @@
 #include "helix/xml/indexed_subject_pool.h"
 #include "klipper_extruder_naming.h"
 #include "label_printer_settings.h"
+#include "lane_pa_applier.h"
 #include "lane_pressure_advance.h"
 #include "lane_spool_history.h"
 #include "lane_translation.h"
@@ -3116,11 +3117,7 @@ void AmsEditOverlay::load_lane_settings() {
 }
 
 std::optional<std::string> AmsEditOverlay::lane_extruder() const {
-    std::vector<std::string> tool_extruders;
-    for (const helix::ToolInfo& tool : helix::ToolState::instance().tools()) {
-        tool_extruders.push_back(tool.effective_heater());
-    }
-    return helix::lane_pa::lane_k_extruder(lane_original_.tool, tool_extruders);
+    return helix::lane_pa::lane_extruder_now(slot_index_, lane_original_.tool);
 }
 
 void AmsEditOverlay::update_pa_row() {
