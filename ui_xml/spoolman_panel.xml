@@ -2,6 +2,10 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
+  <styles>
+    <!-- The scrollbar at the list's very edge, in its right padding, clear of the rows. -->
+    <style name="spool_scrollbar_edge" pad_right="0"/>
+  </styles>
   <!-- Main panel container -->
   <view name="spoolman_panel"
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_border_width="0"
@@ -44,8 +48,9 @@
       <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
       <!-- Spool List (scrollable) - visible when state = SPOOLS (2) -->
       <lv_obj name="spool_list"
-              width="100%" flex_grow="1" style_pad_all="0" scrollable="true" flex_flow="column"
-              style_pad_gap="#space_sm" hidden="true">
+              width="100%" flex_grow="1" style_pad_all="0" style_pad_right="#space_md" scrollable="true"
+              flex_flow="column" style_pad_gap="#space_sm" hidden="true">
+        <style name="spool_scrollbar_edge" selector="scrollbar"/>
         <bind_flag_if_not_eq subject="spoolman_panel_state" flag="hidden" ref_value="2"/>
       </lv_obj>
       <!-- Empty State - visible when state = EMPTY (1) -->
