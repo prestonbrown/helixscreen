@@ -211,6 +211,11 @@ enum class CtrlRequestOutcome {
 /// request reached no daemon, so the caller can reopen and send it again.
 CtrlRequestOutcome classify_ctrl_request(int wpa_ctrl_rc, int err = 0);
 
+/// Whether @p cmd names a network by id (SET_NETWORK 3 ..., REMOVE_NETWORK 3).
+/// Ids are the daemon's own: a restarted wpa_supplicant numbers its networks
+/// afresh, so such a command must never be resent to it.
+bool ctrl_command_names_network(const std::string& cmd);
+
 /// Whether a send error means the daemon's control socket is gone
 /// (ECONNREFUSED, ENOTCONN, ENOENT, EPIPE, ECONNRESET, EDESTADDRREQ).
 bool ctrl_peer_gone(int err);
@@ -553,6 +558,29 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     /// old connection when no new one can be opened, and returns whether it
     /// swapped. Caller holds cmd_mutex_.
     bool reopen_ctrl_locked();
+    /// Bumped each time conn is replaced after a refusal: a new daemon, which
+    /// numbers its networks afresh. Guarded by cmd_mutex_.
+    uint64_t ctrl_epoch_{0};
+
+    /// A command sequence that uses network ids (or saves the config). The ids
+    /// it holds were learned in one ctrl_epoch_: its first reply's, or the one
+    /// given. Once the epoch moves on, its id-bearing commands and SAVE_CONFIG
+    /// fail without reaching the new daemon. Scopes nest per thread.
+    struct IdScope {
+        explicit IdScope(WifiBackendWpaSupplicant& owner,
+                         std::optional<uint64_t> ids_epoch = std::nullopt);
+        ~IdScope();
+        IdScope(const IdScope&) = delete;
+        IdScope& operator=(const IdScope&) = delete;
+
+        WifiBackendWpaSupplicant& backend;
+        std::optional<uint64_t> epoch;
+        IdScope* outer;
+    };
+    static thread_local IdScope* t_id_scope_;
+    /// The innermost IdScope of this backend on the calling thread, or null.
+    IdScope* id_scope();
+
     /// A refused send has been logged and no reply has come since: further
     /// refusals log at debug until the daemon answers again. Guarded by cmd_mutex_.
     bool ctrl_lost_logged_{false};
@@ -617,6 +645,7 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
         /// it skipped its save because this join was in flight.
         std::vector<Credentials> carried;
         uint64_t generation = 0;
+        uint64_t epoch = 0; ///< ctrl_epoch_ of the daemon that gave out id
     };
     /// id_str of an entry a join added and has not proven yet. An entry still
     /// marked at start belongs to a join that never finished and is removed.
