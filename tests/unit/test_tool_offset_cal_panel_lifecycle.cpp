@@ -17,6 +17,7 @@
 #include "../test_helpers/printer_state_test_access.h"
 #include "../toolchanger_panel_fixture.h"
 #include "app_globals.h"
+#include "calibration_history_store.h"
 #include "core/update_queue.h"
 #include "moonraker_error.h"
 #include "printer_capabilities_state.h"
@@ -417,4 +418,37 @@ TEST_CASE_METHOD(ToolCalPanelFixture,
 
     helix::ui::unregister_guided_device_flow(helix::snapmaker::nozzle_offset::kGuidedFlowId);
     get_printer_state().set_hardware(helix::PrinterDiscovery{});
+}
+
+TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: a saved calibration is recorded as run",
+                 "[ui_integration][toolchanger][tool_offset_cal][history]") {
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+    helix::ToolState::instance().set_tool_offset_local(1, helix::Axis::X, -120);
+    REQUIRE_FALSE(helix::ToolState::instance().dirty_tool_indices().empty());
+
+    helix::ui::ToolOffsetCalibrationPanel panel;
+    panel.init_subjects();
+    panel.on_activate();
+    client->clear_gcode_script_history();
+    REQUIRE(history.entry("tool_offsets") == nullptr);
+
+    panel.send_save();
+    // Nothing is recorded until the printer has taken the save.
+    // The save ends in SAVE_CONFIG, which restarts Klipper; the restart confirms it.
+    REQUIRE(pump_until(
+        [&] {
+            const auto& h = client->gcode_script_history();
+            return std::find(h.begin(), h.end(), "SAVE_CONFIG") != h.end();
+        },
+        50));
+    CHECK(history.entry("tool_offsets") == nullptr);
+    auto& ps = get_printer_state();
+    ps.set_klippy_state_sync(helix::KlippyState::STARTUP);
+    ps.set_klippy_state_sync(helix::KlippyState::READY);
+    REQUIRE(pump_until([&] { return history.entry("tool_offsets") != nullptr; }, 50));
+
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    panel.cleanup();
+    history.clear();
 }
