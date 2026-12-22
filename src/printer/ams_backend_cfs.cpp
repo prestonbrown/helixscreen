@@ -252,6 +252,15 @@ bool AmsBackendCfs::owns_filament_sensor(const std::string& bare_name,
     return bare_name == "filament_sensor";
 }
 
+helix::ams::SkewSupport AmsBackendCfs::skew_support() const {
+    // extended_zone_transform is the module that aims a service move where skew correction
+    // will land it. api_revision 6 or higher says the box module is a build that goes with it.
+    constexpr int kSkewAwareRevision = 6;
+    if (!has_extended_zone_transform_ || box_api_revision_.load() < kSkewAwareRevision)
+        return {};
+    return {helix::ams::SkewSupport::Kind::CorrectsOwnMoves, "", ""};
+}
+
 void AmsBackendCfs::on_started() {
     spdlog::info("[AMS CFS] Backend started — querying initial box state");
 
@@ -259,6 +268,7 @@ void AmsBackendCfs::on_started() {
     // the auto-refill bit has been seen describe the last one.
     stock_box_state_ = nlohmann::json::object();
     flat_box_state_ = nlohmann::json::object();
+    box_api_revision_ = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         endless_spool_enable_reported_ = false;
@@ -1205,6 +1215,7 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
         fork_select_slot_ = false;
         fork_print_map_ = false;
         fork_box_links_ = false;
+        box_api_revision_ = 0;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             drop_box_operation_locked();
@@ -1246,6 +1257,9 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds
         stock_box_state_.merge_patch(box);
     }
     const nlohmann::json& state = is_flat ? flat_box_state_ : stock_box_state_;
+    if (is_flat) {
+        box_api_revision_ = fork_api_revision(state);
+    }
 
     if (is_flat && schema_ != CfsSchema::Flat) {
         schema_ = CfsSchema::Flat;

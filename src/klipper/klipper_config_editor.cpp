@@ -150,6 +150,11 @@ ConfigStructure KlipperConfigEditor::parse_structure(const std::string& content)
                 current_multiline_key->end_line = i;
                 continue;
             }
+            // Klipper strips a comment line before it reads the value, so one at the
+            // left edge leaves the value open for the indented lines after it.
+            if (raw_line[0] == '#' || raw_line[0] == ';') {
+                continue;
+            }
             // Non-indented, non-empty line ends the multi-line value
             current_multiline_key = nullptr;
         }
@@ -261,11 +266,12 @@ ConfigStructure KlipperConfigEditor::parse_structure(const std::string& content)
         result.sections[current_section].line_end = last_line;
     }
 
-    // Blank lines after a value separate it from what follows; they are not part of it.
+    // Blank and left-edge comment lines after a value are not part of it.
     for (auto& [name, sec] : result.sections) {
         for (auto& key : sec.keys) {
             while (key.end_line > key.line_number &&
-                   helix::text_io::trim(lines[key.end_line]).empty()) {
+                   (helix::text_io::trim(lines[key.end_line]).empty() ||
+                    lines[key.end_line][0] == '#' || lines[key.end_line][0] == ';')) {
                 --key.end_line;
             }
         }
@@ -448,6 +454,42 @@ std::optional<std::string> KlipperConfigEditor::add_key(const std::string& conte
 
     bool trailing = !content.empty() && content.back() == '\n';
     return join_lines(lines, trailing);
+}
+
+std::optional<std::string> KlipperConfigEditor::insert_value_line(const std::string& content,
+                                                                  const std::string& section,
+                                                                  const std::string& key,
+                                                                  int before_line,
+                                                                  const std::string& line) {
+    const auto found = parse_structure(content).find_key(section, key);
+    if (!found || before_line <= found->line_number || before_line > found->end_line + 1)
+        return std::nullopt;
+
+    const auto lines = split_lines(content);
+    std::string indent;
+    for (int i = found->line_number + 1; i <= found->end_line; ++i) {
+        const size_t text = lines[i].find_first_not_of(" \t\r");
+        if (text == std::string::npos || text == 0 || lines[i][text] == '#' ||
+            lines[i][text] == ';')
+            continue;
+        if (indent.empty() || text < indent.size())
+            indent = lines[i].substr(0, text);
+    }
+    if (indent.empty())
+        indent = "    ";
+
+    size_t offset = 0;
+    for (int i = 0; i < before_line && offset != std::string::npos; ++i) {
+        const size_t newline = content.find('\n', offset);
+        offset = newline == std::string::npos ? newline : newline + 1;
+    }
+    const std::string eol = content.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+    std::string result = content;
+    if (offset == std::string::npos) // appending to a file with no final newline
+        result += eol + indent + line;
+    else
+        result.insert(offset, indent + line + eol);
+    return result;
 }
 
 std::optional<std::string> KlipperConfigEditor::add_section(const std::string& content,
@@ -1925,6 +1967,34 @@ void KlipperConfigEditor::file_api_multi_edit(IMoonrakerAPI& api, const std::str
             // Steps 5-6: Back up each file, upload each, then restart
             write_and_restart(api, plan.files, on_success, on_error, restart_timeout_ms, expected,
                               restart);
+        },
+        on_error);
+}
+
+void KlipperConfigEditor::safe_write_files(IMoonrakerAPI& api, std::vector<FileRewrite> files,
+                                           SuccessCallback on_success, ErrorCallback on_error,
+                                           int restart_timeout_ms,
+                                           std::vector<ExpectedSetting> expected) {
+    spdlog::info("[ConfigEditor] Starting safe rewrite of {} file(s)", files.size());
+    const std::string label = files.empty() ? std::string() : files.front().path;
+    if (refuse_while_supervised(label, on_error) || refuse_while_restart_blocked(label, on_error)) {
+        return;
+    }
+    load_config_files(
+        api,
+        [this, &api, files, on_success, on_error, restart_timeout_ms,
+         expected](std::map<std::string, SectionLocation>) {
+            std::vector<std::pair<std::string, std::string>> writes;
+            for (const auto& file : files) {
+                if (get_cached_file(file.path) != file.before) {
+                    if (on_error)
+                        on_error(not_saved_text(file.path + " changed since it was read"));
+                    return;
+                }
+                writes.emplace_back(file.path, file.after);
+            }
+            write_and_restart(api, std::move(writes), on_success, on_error, restart_timeout_ms,
+                              expected, RestartKind::Klipper);
         },
         on_error);
 }

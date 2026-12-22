@@ -153,6 +153,7 @@ src/calibration/shaper_response.cpp  # not in the v1 Core+AMS cut
 src/calibration/shaper_selection.cpp  # not in the v1 Core+AMS cut
 src/calibration/sweep_response_estimator.cpp  # not in the v1 Core+AMS cut
 src/calibration/skew_ring.cpp  # not in the v1 Core+AMS cut
+src/calibration/skew_save.cpp  # not in the v1 Core+AMS cut
 src/calibration/skew_ring_print.cpp  # calibration print; the image ships no ring toolpaths
 src/calibration/skew_ring_session.cpp  # not in the v1 Core+AMS cut
 src/calibration/sweep_synth.cpp  # not in the v1 Core+AMS cut
