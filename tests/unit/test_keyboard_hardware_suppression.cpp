@@ -96,7 +96,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         lv_obj_t* ta = focus_new_textarea(test_screen(), policy.group);
         CHECK(KeyboardManager::instance().is_visible() == row.keyboard_shown);
 
-        lv_group_focus_obj(nullptr);
         lv_obj_delete(ta);
         KeyboardManager::instance().hide();
         process_lvgl(400);
@@ -121,7 +120,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_group_send_data(policy.group, 'k');
     CHECK(std::string(lv_textarea_get_text(ta)) == "ok");
 
-    lv_group_focus_obj(nullptr);
     lv_obj_delete(ta);
 }
 
@@ -168,7 +166,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(KeyboardManager::instance().is_visible());
     CHECK(lv_keyboard_get_textarea(kb) == nullptr);
 
-    lv_group_focus_obj(nullptr);
     lv_obj_delete(second);
     lv_obj_delete(first);
 }
@@ -195,7 +192,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Hiding a suppressed keyboard leaves the scr
 
     CHECK(lv_obj_get_y(placed) == 37);
 
-    lv_group_focus_obj(nullptr);
     lv_obj_delete(ta);
     lv_obj_delete(placed);
 }
@@ -205,11 +201,9 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[keyboard][keyboard_popover]") {
     ScopedKeyboardPolicy policy(test_screen());
     lv_obj_t* kb = KeyboardManager::instance().get_instance();
-    REQUIRE(kb != nullptr);
     lv_keyboard_set_popovers(kb, false);
 
     lv_obj_t* ta = focus_new_textarea(test_screen(), policy.group);
-    KeyboardManager::instance().show(ta);
 
     const char* const* map = keyboard_layout_get_map(KEYBOARD_LAYOUT_ALPHA_LC, false);
     const lv_buttonmatrix_ctrl_t* ctrl = keyboard_layout_get_ctrl_map(KEYBOARD_LAYOUT_ALPHA_LC);
@@ -229,6 +223,5 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
     REQUIRE(popover_keys > 0);
 
-    lv_group_focus_obj(nullptr);
     lv_obj_delete(ta);
 }

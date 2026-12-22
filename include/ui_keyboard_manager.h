@@ -54,7 +54,7 @@ class KeyboardManager {
      * @brief Register a textarea with the keyboard system
      *
      * Adds event handlers to the textarea so the keyboard automatically shows
-     * when focused and hides when defocused.
+     * when focused or tapped and hides when defocused.
      *
      * @param textarea The textarea widget to register
      */
@@ -74,7 +74,7 @@ class KeyboardManager {
      * <text_input> registers every textarea it creates, so a field that takes its
      * value some other way - a numeric keypad, a picker - has to opt back out or the
      * tap raises the software keyboard underneath whatever it opened. Removes the
-     * focus hooks and drops the widget from the input group; the delete hook stays,
+     * focus and tap hooks and drops the widget from the input group; the delete hook stays,
      * so the manager still forgets the widget when it dies.
      *
      * @param textarea The textarea to stop managing. Safe on null and on a widget

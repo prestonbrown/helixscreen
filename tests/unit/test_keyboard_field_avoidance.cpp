@@ -11,6 +11,7 @@
 #include "ui_update_queue.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../ui_test_utils.h"
 #include "display_settings_manager.h"
 #include "lvgl/lvgl.h"
 
@@ -167,30 +168,36 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A field's reveal target is lifted above the
         CHECK(bottom_of(field) < keyboard_top());
     }
 
-    lv_group_focus_obj(nullptr);
-    process_lvgl(400);
     lv_obj_delete(page);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "A field already above the keyboard leaves the page alone",
+TEST_CASE_METHOD(LVGLUITestFixture, "Every tap on a field raises the keyboard, page left alone",
                  "[keyboard][keyboard_avoidance]") {
-    ScopedAnimatedKeyboard kb(test_screen());
-
+    ScopedAnimatedKeyboard scoped(test_screen());
+    if (GENERATE(false, true)) {
+        lv_group_set_default(nullptr); // a touch-only device has no input group
+    }
+    UITest::init(test_screen());
+    auto& keyboard = KeyboardManager::instance();
     // A screen child resting below the top on purpose.
     lv_obj_t* placed = lv_obj_create(test_screen());
     lv_obj_set_y(placed, 37);
     lv_obj_t* high = make_field(test_screen(), 10, 10);
-    lv_obj_update_layout(test_screen());
-    REQUIRE(lv_obj_get_y(placed) == 37);
 
-    lv_group_focus_obj(high);
-    process_lvgl(400);
-    REQUIRE(KeyboardManager::instance().is_visible());
-    REQUIRE(bottom_of(high) < keyboard_top());
-    lv_obj_update_layout(placed);
-    CHECK(lv_obj_get_y(placed) == 37);
+    // Closing the keyboard leaves the field focused. The third tap lands mid slide-out.
+    for (int tap = 1; tap <= 3; ++tap) {
+        CAPTURE(tap);
+        REQUIRE(UITest::click(high));
+        process_lvgl(400);
+        REQUIRE(keyboard.is_visible());
+        REQUIRE(bottom_of(high) < keyboard_top());
+        CHECK((tap > 1 || top_edge_of(placed) == 37));
+        keyboard.hide();
+        process_lvgl(tap == 2 ? 0 : 400);
+        CHECK(keyboard.is_visible() == (tap == 2)); // no reopening by itself
+    }
 
-    lv_group_focus_obj(nullptr);
+    UITest::cleanup();
     lv_obj_delete(high);
     lv_obj_delete(placed);
 }
