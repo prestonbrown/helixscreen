@@ -194,8 +194,8 @@ enum class CtrlRequestOutcome {
     PeerGone, ///< The send was refused: the daemon's socket is gone. It never got the request.
 };
 
-/// Classify a wpa_ctrl_fd_request() return code (0, -2 timeout, -1 or other
-/// errors) and the errno it left (@p err).
+/// Classify a wpa_ctrl_fd_request() return code (0, -2 timeout,
+/// kWpaCtrlNotSent, -1 or other errors) and the errno it left (@p err).
 ///
 /// wpa_ctrl has no request ids: a request takes the first non-event datagram
 /// on the socket as its reply. A TimedOut request leaves its reply owed, and
@@ -208,7 +208,7 @@ enum class CtrlRequestOutcome {
 /// A datagram socket stays connected to the socket it was opened on. When
 /// wpa_supplicant exits or restarts, that socket is gone and every send on the
 /// old connection is refused (ECONNREFUSED once, ENOTCONN after). Such a
-/// request reached no daemon, so the caller can reopen and send it again.
+/// request was never sent, so the caller can reopen and send it again.
 CtrlRequestOutcome classify_ctrl_request(int wpa_ctrl_rc, int err = 0);
 
 /// Whether @p cmd names a network by id (SET_NETWORK 3 ..., REMOVE_NETWORK 3).

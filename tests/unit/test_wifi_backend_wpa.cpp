@@ -30,6 +30,7 @@
 #include "wifi_backend_wpa_supplicant.h"
 #include "wifi_regdomain.h"
 #include "wifi_saved_config.h"
+#include "wifi_wpa_ctrl_io.h"
 
 #include <algorithm>
 #include <atomic>
@@ -151,10 +152,13 @@ TEST_CASE("wpa ctrl request outcomes", "[network][wpa][2066]") {
     CHECK(classify_ctrl_request(0) == CtrlRequestOutcome::Reply);
     CHECK(classify_ctrl_request(-2) == CtrlRequestOutcome::TimedOut);
     CHECK(classify_ctrl_request(-1) == CtrlRequestOutcome::Failed);
-    // A refused send never reached a daemon; any other error may have.
-    CHECK(classify_ctrl_request(-1, ECONNREFUSED) == CtrlRequestOutcome::PeerGone);
-    CHECK(classify_ctrl_request(-1, ENOTCONN) == CtrlRequestOutcome::PeerGone);
-    CHECK(classify_ctrl_request(-1, EIO) == CtrlRequestOutcome::Failed);
+    // A send refused for a socket that is gone never reached a daemon. A
+    // later error, or a send failing for another reason, is not that.
+    using helix::wifi::kWpaCtrlNotSent;
+    CHECK(classify_ctrl_request(kWpaCtrlNotSent, ECONNREFUSED) == CtrlRequestOutcome::PeerGone);
+    CHECK(classify_ctrl_request(kWpaCtrlNotSent, ENOTCONN) == CtrlRequestOutcome::PeerGone);
+    CHECK(classify_ctrl_request(kWpaCtrlNotSent, EMSGSIZE) == CtrlRequestOutcome::Failed);
+    CHECK(classify_ctrl_request(-1, ECONNREFUSED) == CtrlRequestOutcome::Failed);
     CHECK(classify_ctrl_request(-2, ECONNREFUSED) == CtrlRequestOutcome::TimedOut);
 }
 

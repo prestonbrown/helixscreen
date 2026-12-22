@@ -543,7 +543,9 @@ CtrlRequestOutcome classify_ctrl_request(int wpa_ctrl_rc, int err) {
         return CtrlRequestOutcome::Reply;
     if (wpa_ctrl_rc == -2)
         return CtrlRequestOutcome::TimedOut;
-    return ctrl_peer_gone(err) ? CtrlRequestOutcome::PeerGone : CtrlRequestOutcome::Failed;
+    if (wpa_ctrl_rc == helix::wifi::kWpaCtrlNotSent && ctrl_peer_gone(err))
+        return CtrlRequestOutcome::PeerGone;
+    return CtrlRequestOutcome::Failed;
 }
 } // namespace helix::wifi::detail
 
