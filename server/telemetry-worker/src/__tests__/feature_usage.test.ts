@@ -288,7 +288,7 @@ describe("WIZARD_STEPS", () => {
     const names = [...body.matchAll(/^\s*([A-Z]\w*)\b/gm)].map((m) =>
       m[1].replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase(),
     );
-    expect(names.length).toBe(16);
+    expect(names.length).toBe(17);
     expect(WIZARD_STEPS).toEqual(names);
   });
 });

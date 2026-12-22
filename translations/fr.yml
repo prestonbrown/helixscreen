@@ -579,7 +579,6 @@ translations:
   App Background: Arrière-plan de l'application
   App startup encountered an error. Some features may be unavailable.: Le démarrage de l'application a rencontré une erreur. Certaines fonctionnalités peuvent être indisponibles.
   Appearance: Apparence
-  Appearance & Region: "Apparence et région"
   'Applied for this session only: {}': "Appliqué pour cette session uniquement : {}"
   ? "Applied to {} as linear_advance, the nonlinear model's high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder's config section."
   : "Appliqué à {} comme linear_advance, la pente à haute vitesse du modèle non linéaire. Klipper l'oublie au redémarrage : saisissez {} comme linear_advance dans la section de l'extrudeur de la configuration."
@@ -2671,6 +2670,7 @@ translations:
   HelixScreen is detecting your display orientation: HelixScreen détecte l'orientation de votre écran
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : 'HelixScreen supprime ses lignes [include helix-plr/*.cfg] de printer.cfg. Une sauvegarde est conservée à côté de printer.cfg, et Klipper doit redémarrer pour que le changement prenne effet. Une reprise utilisera alors le profil de maillage par défaut de l''imprimante.'
+  HelixScreen restarts when you press Next, to apply the new size.: "HelixScreen redémarre quand vous appuyez sur Suivant, pour appliquer la nouvelle taille."
   HelixScreen will integrate with your filament changer for multi-spool/color print operations.: HelixScreen s'intégrera avec votre changeur de filament pour les opérations d'impression multi-bobines/couleurs.
   HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect.: HelixScreen écrira ceci dans printer.cfg et redémarrera Klipper. L'imprimante se déconnectera brièvement.
   HelixScreen {} is available — tap Update: HelixScreen {} est disponible — appuyez sur Mettre à jour
@@ -4168,6 +4168,7 @@ translations:
   Pick the Lane Here: 'Choisir la voie ici'
   Pick the best band: Choisir la meilleure bande
   Pick the material below: Choisissez le matériau ci-dessous
+  Pick the size and look of the screen. You can change these later in Settings.: "Choisissez la taille et l'apparence de l'écran. Vous pourrez les modifier plus tard dans les Paramètres."
   Pick up: 'Monter'
   Pick up and park each tool in turn: Prendre et ranger chaque outil tour à tour
   Pick up the tool, heat it, and pull the filament out: "Prenez l'outil, chauffez-le et retirez le filament"
@@ -4654,6 +4655,8 @@ translations:
   Reinstall it afterwards.: 'Réinstallez-le ensuite.'
   Relative vibration: Vibration relative
   Refresh Spoolman: 'Actualiser Spoolman'
+  Region & Units: "Région et unités"
+  RegionUnits: RegionUnits
   Reheating...: Réchauffe...
   Release Buffer Spring: 'Relâcher le ressort du tampon'
   Release all stepper motors. Position will be lost.: Relâcher tous les moteurs pas à pas. La position sera perdue.
@@ -5219,7 +5222,7 @@ translations:
   Set max_accel to your highest.: Réglez max_accel sur votre valeur la plus élevée.
   Set temperature between {} and {}: Définissez une température entre {} et {}
   Set the X and Y belts with the motorized tensioners: "Régler les courroies X et Y avec les tendeurs motorisés"
-  Set the clock, theme and units. You can change any of these later in Settings.: "Réglez l'horloge, le thème et les unités. Vous pourrez tout modifier plus tard dans les Paramètres."
+  Set the clock, date and units. You can change any of these later in Settings.: "Réglez l'horloge, la date et les unités. Vous pourrez tout modifier plus tard dans les Paramètres."
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : Réglez à la main le type et la couleur du filament pour ce slot. Si l'étiquette devrait être lisible, remettez la bobine en place, étiquette face au lecteur, une fois la boîte au repos
   Set the filament type for this head in the filament panel, then resume.: 'Définissez le type de filament de cette tête dans le panneau filament, puis reprenez.'

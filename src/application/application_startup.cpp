@@ -63,6 +63,7 @@
 #include "wifi_link_monitor.h"
 #include "wifi_manager.h"
 #include "wizard_config_paths.h"
+#include "wizard_step_logic.h"
 #include "xml_hot_reloader.h"
 #include "xml_registration.h"
 #if HELIX_ENABLE_SCREENSAVER
@@ -165,6 +166,11 @@ bool Application::run_wizard() {
     bool wizard_required =
         (m_args.force_wizard || m_config->is_wizard_required()) && !m_args.skip_wizard;
 
+    // A restart the Appearance page asked for reopens the wizard after that page. The
+    // value is read and cleared here whether or not the wizard runs, so a crash cannot
+    // loop on it and a later wizard run never inherits it.
+    const auto resume_step = helix::wizard_take_resume_step(m_config, wizard_required);
+
     if (!wizard_required) {
         return false;
     }
@@ -213,7 +219,12 @@ bool Application::run_wizard() {
     }
 
     // Determine initial wizard step (step 0 = touch calibration, auto-skipped if not needed)
-    int initial_step = (m_args.wizard_step >= 0) ? m_args.wizard_step : 0;
+    int initial_step = helix::wizard_initial_step(m_args.wizard_step, resume_step);
+
+    if (resume_step && m_args.wizard_step < 0) {
+        spdlog::info("[Application] Wizard resumes at step {} after a restart",
+                     helix::wizard::to_string(*resume_step));
+    }
 
     // If step 0 was explicitly requested, force-show touch calibration (for visual testing)
     if (m_args.wizard_step == 0) {

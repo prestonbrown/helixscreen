@@ -514,7 +514,6 @@
   <translation tag="App Background" fr="Arrière-plan de l&apos;application"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." fr="Le démarrage de l&apos;application a rencontré une erreur. Certaines fonctionnalités peuvent être indisponibles."/>
   <translation tag="Appearance" fr="Apparence"/>
-  <translation tag="Appearance &amp; Region" fr="Apparence et région"/>
   <translation tag="Applied for this session only: {}" fr="Appliqué pour cette session uniquement : {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." fr="Appliqué à {} comme linear_advance, la pente à haute vitesse du modèle non linéaire. Klipper l&apos;oublie au redémarrage : saisissez {} comme linear_advance dans la section de l&apos;extrudeur de la configuration."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." fr="Appliqué à {}. Klipper l&apos;oublie au redémarrage : saisissez {} comme Pressure Advance dans le profil de filament de votre trancheur, ou enregistrez-le sur la bobine."/>
@@ -2533,6 +2532,7 @@
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." fr="HelixScreen ne peut pas redémarrer Moonraker sur cette imprimante. Éteignez puis rallumez l&apos;imprimante."/>
   <translation tag="HelixScreen is detecting your display orientation" fr="HelixScreen détecte l&apos;orientation de votre écran"/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." fr="HelixScreen supprime ses lignes [include helix-plr/*.cfg] de printer.cfg. Une sauvegarde est conservée à côté de printer.cfg, et Klipper doit redémarrer pour que le changement prenne effet. Une reprise utilisera alors le profil de maillage par défaut de l&apos;imprimante."/>
+  <translation tag="HelixScreen restarts when you press Next, to apply the new size." fr="HelixScreen redémarre quand vous appuyez sur Suivant, pour appliquer la nouvelle taille."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." fr="HelixScreen s&apos;intégrera avec votre changeur de filament pour les opérations d&apos;impression multi-bobines/couleurs."/>
   <translation tag="HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect." fr="HelixScreen écrira ceci dans printer.cfg et redémarrera Klipper. L&apos;imprimante se déconnectera brièvement."/>
   <translation tag="HelixScreen {} is available — tap Update" fr="HelixScreen {} est disponible — appuyez sur Mettre à jour"/>
@@ -4016,6 +4016,7 @@
   <translation tag="Pick the Lane Here" fr="Choisir la voie ici"/>
   <translation tag="Pick the best band" fr="Choisir la meilleure bande"/>
   <translation tag="Pick the material below" fr="Choisissez le matériau ci-dessous"/>
+  <translation tag="Pick the size and look of the screen. You can change these later in Settings." fr="Choisissez la taille et l&apos;apparence de l&apos;écran. Vous pourrez les modifier plus tard dans les Paramètres."/>
   <translation tag="Pick up" fr="Monter"/>
   <translation tag="Pick up and park each tool in turn" fr="Prendre et ranger chaque outil tour à tour"/>
   <translation tag="Pick up the tool, heat it, and pull the filament out" fr="Prenez l&apos;outil, chauffez-le et retirez le filament"/>
@@ -4503,6 +4504,8 @@
   <translation tag="Refresh Interval" fr="Intervalle de rafraîchissement"/>
   <translation tag="Refresh RFID" fr="Actualiser le RFID"/>
   <translation tag="Refresh Spoolman" fr="Actualiser Spoolman"/>
+  <translation tag="Region &amp; Units" fr="Région et unités"/>
+  <translation tag="RegionUnits" fr="RegionUnits"/>
   <translation tag="Reheating..." fr="Réchauffe..."/>
   <translation tag="Reinstall it afterwards by following {}." fr="Réinstallez-le ensuite en suivant {}."/>
   <translation tag="Reinstall it afterwards." fr="Réinstallez-le ensuite."/>
@@ -5061,7 +5064,7 @@
   <translation tag="Set max_accel to your highest." fr="Réglez max_accel sur votre valeur la plus élevée."/>
   <translation tag="Set temperature between {} and {}" fr="Définissez une température entre {} et {}"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" fr="Régler les courroies X et Y avec les tendeurs motorisés"/>
-  <translation tag="Set the clock, theme and units. You can change any of these later in Settings." fr="Réglez l&apos;horloge, le thème et les unités. Vous pourrez tout modifier plus tard dans les Paramètres."/>
+  <translation tag="Set the clock, date and units. You can change any of these later in Settings." fr="Réglez l&apos;horloge, la date et les unités. Vous pourrez tout modifier plus tard dans les Paramètres."/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" fr="Réglez à la main le type et la couleur du filament pour ce slot. Si l&apos;étiquette devrait être lisible, remettez la bobine en place, étiquette face au lecteur, une fois la boîte au repos"/>
   <translation tag="Set the filament type for this head in the filament panel, then resume." fr="Définissez le type de filament de cette tête dans le panneau filament, puis reprenez."/>
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." fr="Choisissez la luminosité de l&apos;écran et quand il se met en veille. Vous pourrez tout modifier plus tard dans Paramètres."/>

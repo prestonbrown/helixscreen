@@ -333,6 +333,11 @@ void app_globals_init_subjects() {
     spdlog::trace("[App Globals] Global subjects initialized");
 }
 
+void helix::reset_quit_request_for_test() {
+    g_quit_requested.store(false, std::memory_order_release);
+    g_restart_after_quit.store(false, std::memory_order_release);
+}
+
 void helix::reset_app_globals_subject_values_for_test() {
     if (!g_subjects_initialized) {
         app_globals_init_subjects();

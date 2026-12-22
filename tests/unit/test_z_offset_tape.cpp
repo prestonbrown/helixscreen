@@ -168,6 +168,17 @@ TEST_CASE("z offset tape: a crowded nozzle shrinks to clear the range note", "[z
     CHECK(nozzle_pct_below(30, 10, 19) == 6);
 }
 
+TEST_CASE("z offset tape: a nozzle beside the range pill shrinks to clear its left edge",
+          "[zoffset][tape]") {
+    // Center on column 100: the block reaches 42 * pct / 100 to the right.
+    const int pct = nozzle_pct_left_of(100, 100, 130);
+    CHECK(pct == 71);
+    CHECK(100 + kNozzleHalfWidth * pct / 100 <= 130);
+    // Already clear: unchanged. No room at all: a fifth of the size remains.
+    CHECK(nozzle_pct_left_of(100, 100, 160) == 100);
+    CHECK(nozzle_pct_left_of(100, 100, 90) == 20);
+}
+
 TEST_CASE("z offset tape: a bare ruler fills its box with the tip centered", "[zoffset][tape]") {
     const RulerRows r = rows_filling(107, 9);
     CHECK(r.top == 9);

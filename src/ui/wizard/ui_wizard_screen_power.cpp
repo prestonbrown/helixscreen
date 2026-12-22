@@ -3,7 +3,6 @@
 #include "ui_wizard_screen_power.h"
 
 #include "ui_settings_display.h"
-#include "ui_wizard_helpers.h"
 
 #include "core/static_panel_registry.h"
 
@@ -15,12 +14,7 @@ WizardScreenPowerStep* get_wizard_screen_power_step() {
     return &lazy_global<WizardScreenPowerStep>("WizardScreenPowerStep");
 }
 
-void WizardScreenPowerStep::init_subjects() {
-    subjects_.deinit_all();
-    const bool choice = helix::settings::fitting_ui_scale_has_choice();
-    helix::ui::wizard::init_int_subject(subjects_, show_ui_scale_, choice ? 1 : 0,
-                                        "wizard_screen_show_ui_scale");
-}
+void WizardScreenPowerStep::init_subjects() {}
 
 void WizardScreenPowerStep::register_callbacks() {
     // The rows reuse the Display overlay's callbacks, which it registers only when first opened.
@@ -38,7 +32,6 @@ lv_obj_t* WizardScreenPowerStep::create(lv_obj_t* parent) {
     helix::settings::populate_screensaver_row(root);
     helix::settings::select_dim_rows(root);
     helix::settings::select_sleep_row(root);
-    helix::settings::populate_ui_scale_row(root);
     return root;
 }
 

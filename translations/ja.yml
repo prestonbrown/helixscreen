@@ -540,7 +540,6 @@ translations:
   App Background: アプリ背景
   App startup encountered an error. Some features may be unavailable.: アプリの起動中にエラーが発生しました。一部の機能が利用できない場合があります。
   Appearance: 外観
-  Appearance & Region: "外観と地域"
   'Applied for this session only: {}': "このセッションのみ適用: {}"
   ? "Applied to {} as linear_advance, the nonlinear model's high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder's config section."
   : "{} を linear_advance として適用しました。これは非線形モデルの高速域の傾きです。Klipper は再起動すると忘れます。プリンター設定のエクストルーダーのセクションに、linear_advance として {} を入力してください。"
@@ -2649,6 +2648,7 @@ translations:
   HelixScreen is detecting your display orientation: HelixScreenがディスプレイの向きを検出しています
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : HelixScreen は printer.cfg から [include helix-plr/*.cfg] の行を削除します。printer.cfg の横にバックアップが保存され、反映には Klipper の再起動が必要です。再開時にはプリンターのデフォルトのメッシュプロファイルが使われます。
+  HelixScreen restarts when you press Next, to apply the new size.: "「次へ」を押すと、新しいサイズを適用するため HelixScreen が再起動します。"
   HelixScreen will integrate with your filament changer for multi-spool/color print operations.: HelixScreen はマルチスプール/カラー印刷操作のためにフィラメントチェンジャーと連携します。
   HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect.: HelixScreenがこれをprinter.cfgに書き込み、Klipperを再起動します。プリンターは一時的に切断されます。
   HelixScreen {} is available — tap Update: HelixScreen {} が利用可能です — 「更新」をタップ
@@ -4156,6 +4156,7 @@ translations:
   Pick the Lane Here: 'ここでレーンを選択'
   Pick the best band: 最適な区間を選択
   Pick the material below: 下で材料を選択
+  Pick the size and look of the screen. You can change these later in Settings.: "画面のサイズと見た目を選びます。あとから設定で変更できます。"
   Pick up: '装着'
   Pick up and park each tool in turn: 各ツールを順に取り付けて戻す
   Pick up the tool, heat it, and pull the filament out: "ツールを取り付けて加熱し、フィラメントを引き抜いてください"
@@ -4649,6 +4650,8 @@ translations:
   Reinstall it afterwards.: '更新後に再インストールしてください。'
   Relative vibration: 相対振動
   Refresh Spoolman: 'Spoolmanを再読み込み'
+  Region & Units: "地域と単位"
+  RegionUnits: RegionUnits
   Reheating...: 再加熱中...
   Release Buffer Spring: 'バッファーのばねを解放'
   Release all stepper motors. Position will be lost.: すべてのステッピングモーターを解放します。位置情報は失われます。
@@ -5214,7 +5217,7 @@ translations:
   Set max_accel to your highest.: max_accel を最も高い値に設定してください。
   Set temperature between {} and {}: 温度は {}〜{} にしてください
   Set the X and Y belts with the motorized tensioners: "電動テンショナーでXとYのベルトを調整します"
-  Set the clock, theme and units. You can change any of these later in Settings.: "時計、テーマ、単位を設定します。あとから設定でいつでも変更できます。"
+  Set the clock, date and units. You can change any of these later in Settings.: "時計、日付、単位を設定します。あとから設定でいつでも変更できます。"
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : このスロットのフィラメントの種類と色を手動で設定してください。タグが読み取れるはずの場合は、ボックスが停止しているときにラベルをリーダー側に向けてスプールを入れ直してください
   Set the filament type for this head in the filament panel, then resume.: 'フィラメント画面でこのヘッドのフィラメントの種類を設定してから、再開してください。'

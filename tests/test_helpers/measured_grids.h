@@ -53,6 +53,18 @@ inline const std::vector<MeasuredGrid> kMeasuredGrids = {
     {"large portrait 1080x2400 at 180%", 600, 1333, 584, 1178, 10, 10, 20},
     {"ultrawide 1920x480",      1920,  480,  1830,  466,   5,   30,  8},
     {"ultrawide 2560x720",      2560,  720,  2464,  700,  10,   34, 10},
+    // The printer panels at the UI Scale steps whose grid is not their tier's own.
+    {"800x480 at 125%", 640, 384, 556, 376, 2, 14, 10},
+    {"800x480 at 150%", 533, 320, 449, 312, 2, 12, 8},
+    {"1024x600 at 150%", 683, 400, 595, 388, 4, 14, 10},
+    {"1024x600 at 175%", 585, 343, 501, 335, 2, 12, 8},
+    {"1280x720 at 175%", 731, 411, 643, 399, 4, 16, 10},
+    {"1280x720 at 200%", 640, 360, 556, 352, 2, 14, 8},
+    {"480x800 at 125%", 384, 640, 376, 526, 2, 10, 14},
+    {"480x800 at 150%", 320, 533, 312, 445, 2, 8, 12},
+    {"600x1024 at 150%", 400, 683, 388, 563, 4, 10, 14},
+    {"600x1024 at 175%", 343, 585, 335, 469, 2, 8, 12},
+    {"720x1280 at 200%", 360, 640, 352, 524, 2, 8, 14},
     // The iOS app lays out in SDL's logical size (native pixels less all four safe-area insets,
     // halved), measured landscape in the iOS 18.6 simulator. The iPhone 16 (1101x558 logical,
     // 245 DPI, scale 1.087) measured content 972x542 and gutter 5: in layout pixels, the medium

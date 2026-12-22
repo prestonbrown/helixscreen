@@ -55,6 +55,7 @@
 #include "ui_toast_manager.h"
 #include "ui_wizard_appearance.h"
 #include "ui_wizard_preferences.h"
+#include "ui_wizard_region_units.h"
 #include "ui_wizard_screen_power.h"
 
 #include "esp_attr.h"
@@ -336,13 +337,17 @@ void MacroManager::remove_skips(SuccessCallback, ErrorCallback) {}
 
 } // namespace helix
 
-// The firmware runs no first-run wizard, so the registry's Appearance, Screen & Power and
-// Preferences steps never run, and no step is named for telemetry; these only have to resolve.
+// The firmware runs no first-run wizard, so the registry's Appearance, Region & Units, Screen &
+// Power and Preferences steps never run, and no step is named for telemetry; these only have to
+// resolve.
 namespace helix::wizard {
 std::string telemetry_key(StepId) {
     return {};
 }
 WizardAppearanceStep* get_wizard_appearance_step() {
+    return nullptr;
+}
+WizardRegionUnitsStep* get_wizard_region_units_step() {
     return nullptr;
 }
 WizardPreferencesStep* get_wizard_preferences_step() {

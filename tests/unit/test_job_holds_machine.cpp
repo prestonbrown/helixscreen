@@ -854,7 +854,7 @@ constexpr const char* kNoMachineControlFiles[] = {
     "ui_xml/wizard_led_select.xml",
     "ui_xml/wizard_preferences.xml",
     "ui_xml/wizard_printer_identify.xml",
-    "ui_xml/wizard_screen_power.xml",
+    "ui_xml/wizard_region_units.xml",
     "ui_xml/wizard_touch_calibration.xml",
     "ui_xml/wizard_vendor_row.xml",
     "ui_xml/wizard_wifi_setup.xml",
