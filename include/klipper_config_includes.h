@@ -4,6 +4,7 @@
 #pragma once
 
 #include "helix_shared_callback.h"
+#include "moonraker_types.h"
 
 #include <cstddef>
 #include <functional>
@@ -16,7 +17,6 @@ namespace helix {
 class IMoonrakerAPI;
 }
 struct MoonrakerError;
-struct FileInfo;
 
 namespace helix::system {
 
