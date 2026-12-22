@@ -622,9 +622,13 @@ TouchObservedExtremes touch_observed_in_configured_axes(const TouchObservedExtre
  * between it and the declared range is a touch past the visible area (lv_evdev
  * clamps it to the edge), not proof the range is wrong. Without a declared range
  * the configured one alone decides.
+ *
+ * @param slack Fraction of each range's span a reading may pass its ends by and still
+ *              count as inside. 0 reports any escape; a caller raising an alarm passes
+ *              kAbsRangeTolerance, since healthy panels overshoot by a few units.
  */
 TouchRangeViolation touch_range_violation(const TouchObservedExtremes& observed,
-                                          const TouchPipelineInfo& configured);
+                                          const TouchPipelineInfo& configured, float slack = 0.0f);
 
 /**
  * @brief Whether raw readings prove a DisplaySize range guessed wrong

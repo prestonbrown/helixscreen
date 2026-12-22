@@ -78,6 +78,11 @@ struct CalibrationContext {
     /// DisplaySize range on their own, counted toward
     /// kTransposedGuessCorroboration. Cleared on release. Same mutex.
     int transposed_guess_votes = 0;
+
+    /// Changed pressed samples in the current press that each fell well outside the
+    /// configured range, counted toward kRangeViolationCorroboration. Cleared on
+    /// release. Same mutex.
+    int range_violation_votes = 0;
 };
 
 /// Samples within one press that must each disprove a DisplaySize range before
@@ -85,6 +90,11 @@ struct CalibrationContext {
 /// persist a wrong range, and a real touch near the edge yields several changed
 /// samples within one press.
 inline constexpr int kTransposedGuessCorroboration = 3;
+
+/// Samples within one press that must each fall outside the configured range by more
+/// than kAbsRangeTolerance before it is reported as wrong. Controllers emit lone
+/// garbage coordinates (4095, large negatives) on panels whose range is right.
+inline constexpr int kRangeViolationCorroboration = 3;
 
 /// Read callback wrapper that applies affine touch calibration.
 /// Chains to original_read_cb first, then transforms coordinates.
