@@ -143,15 +143,16 @@ TEST_CASE("unit shell: every unit names where its lanes merge", "[ams][unit-art]
     using helix::ui::tray::Combiner;
     const std::pair<const char*, Combiner> table[] = {
         {"box_turtle", Combiner::Internal},    {"box_turtle_enclosed", Combiner::Internal},
-        {"ams_2_pro", Combiner::Internal},     {"cfs", Combiner::Internal},
-        {"night_owl", Combiner::Internal},     {"ercf_rail", Combiner::Internal},
-        {"tradrack_rail", Combiner::Internal}, {"ace_pro", Combiner::External},
-        {"qidi_box", Combiner::External},      {"htlf", Combiner::External},
-        {"ad5x_ifs", Combiner::External},      {"elegoo_canvas", Combiner::External},
-        {"emu", Combiner::External},           {"btt_vivid", Combiner::External},
-        {"bmcu", Combiner::External},          {"mmx", Combiner::External},
-        {"3ms", Combiner::External},           {"kms", Combiner::External},
-        {"quattro_box", Combiner::External},   {"ams_ht", Combiner::Absent},
+        {"box_turtle_11", Combiner::Internal}, {"ams_2_pro", Combiner::Internal},
+        {"cfs", Combiner::Internal},           {"night_owl", Combiner::Internal},
+        {"ercf_rail", Combiner::Internal},     {"tradrack_rail", Combiner::Internal},
+        {"ace_pro", Combiner::External},       {"qidi_box", Combiner::External},
+        {"htlf", Combiner::External},          {"ad5x_ifs", Combiner::External},
+        {"elegoo_canvas", Combiner::External}, {"emu", Combiner::External},
+        {"btt_vivid", Combiner::External},     {"bmcu", Combiner::External},
+        {"mmx", Combiner::External},           {"3ms", Combiner::External},
+        {"kms", Combiner::External},           {"quattro_box", Combiner::External},
+        {"ams_ht", Combiner::Absent},
     };
     for (const auto& [id, combiner] : table) {
         CAPTURE(id);
@@ -295,4 +296,22 @@ TEST_CASE("unit shell: a multiACE unit is drawn by its model, never its name",
     CHECK(shell("ACE spare", "Creality CFS Nano") == "cfs");
     CHECK(shell("Upper", "ACE 2 Pro (ace2k)") == "ace_pro");
     CHECK(shell("ACE 1", "") == "");
+}
+
+TEST_CASE("unit shell: the Box Turtle 1.1 is a pick, never what detection chooses",
+          "[ams][unit-art]") {
+    // AFC reports no hardware revision, so a Turtle keeps the 1.0 drawing until the user picks.
+    AmsSystemInfo info = one_unit(AmsType::AFC, "Box_Turtle Turtle_1");
+    REQUIRE(unit_shell_for(info, 0) != nullptr);
+    CHECK(std::string(unit_shell_for(info, 0)->id) == "box_turtle");
+
+    bool offered = false;
+    for (const auto& choice : helix::ui::tray::unit_shell_choices(info.units[0]))
+        offered = offered || std::string(choice.shell_id) == "box_turtle_11";
+    CHECK(offered);
+
+    const UnitShell* picked = unit_shell_for(info, 0, /*has_dryer=*/false, {"box_turtle_11"});
+    REQUIRE(picked != nullptr);
+    CHECK(std::string(picked->id) == "box_turtle_11");
+    CHECK(picked->art_lanes == info.units[0].slot_count);
 }
