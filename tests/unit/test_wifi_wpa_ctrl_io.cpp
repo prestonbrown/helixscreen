@@ -7,6 +7,7 @@
 #include "../test_helpers/fd_floor.h"
 #include "wifi_wpa_ctrl_io.h"
 
+#include <cerrno>
 #include <string>
 #include <sys/select.h>
 #include <sys/socket.h>
@@ -14,6 +15,7 @@
 
 #include "../catch_amalgamated.hpp"
 
+using helix::wifi::kWpaCtrlNotSent;
 using helix::wifi::wpa_ctrl_fd_attach;
 using helix::wifi::wpa_ctrl_fd_pending;
 using helix::wifi::wpa_ctrl_fd_request;
@@ -50,6 +52,16 @@ struct CtrlPair {
 };
 
 } // namespace
+
+TEST_CASE("wpa ctrl request reports a send to a closed daemon as never sent", "[wifi][2380]") {
+    CtrlPair pair;
+    close(pair.daemon);
+    pair.daemon = -1;
+    char reply[64];
+    size_t len = sizeof(reply);
+    CHECK(wpa_ctrl_fd_request(pair.client, "PING", 4, reply, &len, 50) == kWpaCtrlNotSent);
+    CHECK(errno == ECONNREFUSED);
+}
 
 TEST_CASE("wpa ctrl request past FD_SETSIZE skips events and returns the reply", "[wifi][2283]") {
     CtrlPair pair;

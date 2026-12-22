@@ -26,6 +26,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <set>
@@ -55,7 +56,7 @@ class WpaFakeSupplicant {
     bool start() {
         const std::string path = dir_ + "/wlan0";
         fd_ = ::socket(AF_UNIX, SOCK_DGRAM, 0);
-        if (fd_ < 0)
+        if (fd_.load() < 0)
             return false;
         sockaddr_un addr{};
         addr.sun_family = AF_UNIX;
@@ -63,7 +64,7 @@ class WpaFakeSupplicant {
         // A daemon killed outright leaves its socket file behind; the next
         // one removes it before binding, as wpa_supplicant does.
         ::unlink(path.c_str());
-        if (::bind(fd_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+        if (::bind(fd_.load(), reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
             return false;
         }
         running_ = true;
@@ -85,13 +86,13 @@ class WpaFakeSupplicant {
 
   private:
     bool close_socket() {
-        if (!running_.exchange(false))
-            return false;
+        const bool was_running = running_.exchange(false);
         {
             std::lock_guard<std::mutex> lock(mutex_);
             held_cv_.notify_all();
         }
-        ::shutdown(fd_, SHUT_RDWR);
+        if (const int fd = fd_.load(); fd >= 0)
+            ::shutdown(fd, SHUT_RDWR);
         if (thread_.joinable())
             thread_.join();
         for (auto& t : late_threads_) {
@@ -99,9 +100,9 @@ class WpaFakeSupplicant {
                 t.join();
         }
         late_threads_.clear();
-        ::close(fd_);
-        fd_ = -1;
-        return true;
+        if (const int fd = fd_.exchange(-1); fd >= 0)
+            ::close(fd);
+        return was_running;
     }
 
   public:
@@ -110,8 +111,8 @@ class WpaFakeSupplicant {
     void push_event(const std::string& event) {
         std::lock_guard<std::mutex> lock(mutex_);
         for (const auto& m : monitors_) {
-            ::sendto(fd_, event.data(), event.size(), 0, reinterpret_cast<const sockaddr*>(&m.addr),
-                     m.len);
+            ::sendto(fd_.load(), event.data(), event.size(), 0,
+                     reinterpret_cast<const sockaddr*>(&m.addr), m.len);
         }
     }
 
@@ -152,6 +153,15 @@ class WpaFakeSupplicant {
         held_cv_.notify_all();
     }
 
+    /// After answering the next @p cmd, die at once (as kill() does) and run
+    /// @p next, which starts the daemon that replaces this one. Whatever the
+    /// client sends after that reply reaches the new daemon only.
+    void hand_over_after(const std::string& cmd, std::function<void()> next) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        hand_over_cmd_ = cmd;
+        hand_over_next_ = std::move(next);
+    }
+
     /// Delayed replies sent so far, and how many reached a live client address.
     int late_replies_sent() const {
         return late_sent_.load();
@@ -177,8 +187,8 @@ class WpaFakeSupplicant {
         while (running_) {
             sockaddr_storage peer{};
             socklen_t peer_len = sizeof(peer);
-            const ssize_t n =
-                ::recvfrom(fd_, buf, sizeof(buf), 0, reinterpret_cast<sockaddr*>(&peer), &peer_len);
+            const ssize_t n = ::recvfrom(fd_.load(), buf, sizeof(buf), 0,
+                                         reinterpret_cast<sockaddr*>(&peer), &peer_len);
             if (n <= 0) {
                 if (!running_)
                     return;
@@ -219,7 +229,7 @@ class WpaFakeSupplicant {
                         std::unique_lock<std::mutex> lock(mutex_);
                         held_cv_.wait(lock, [this] { return released_ || !running_; });
                     }
-                    ::sendto(fd_, msg.data(), msg.size(), 0,
+                    ::sendto(fd_.load(), msg.data(), msg.size(), 0,
                              reinterpret_cast<const sockaddr*>(&peer), peer_len);
                 });
                 continue;
@@ -230,13 +240,33 @@ class WpaFakeSupplicant {
                         for (int waited = 0; waited < delay_ms && running_; waited += 10)
                             std::this_thread::sleep_for(std::chrono::milliseconds(10));
                         const ssize_t sent =
-                            ::sendto(fd_, msg.data(), msg.size(), 0,
+                            ::sendto(fd_.load(), msg.data(), msg.size(), 0,
                                      reinterpret_cast<const sockaddr*>(&peer), peer_len);
                         late_sent_.fetch_add(1);
                         if (sent >= 0)
                             late_delivered_.fetch_add(1);
                     });
                 continue;
+            }
+            std::function<void()> next;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                if (!hand_over_cmd_.empty() && cmd == hand_over_cmd_) {
+                    hand_over_cmd_.clear();
+                    next = std::move(hand_over_next_);
+                }
+            }
+            if (next) {
+                // Refuse everything from here (a send to a socket shut for
+                // reading fails with EPIPE), and have the successor bound
+                // before the client can read this reply and send again.
+                running_ = false;
+                ::shutdown(fd_.load(), SHUT_RD);
+                next();
+                reply(peer, peer_len, answer_to(cmd));
+                if (const int fd = fd_.exchange(-1); fd >= 0)
+                    ::close(fd);
+                return;
             }
             reply(peer, peer_len, answer_to(cmd));
             if (has_trailing) {
@@ -273,11 +303,14 @@ class WpaFakeSupplicant {
     }
 
     void reply(const sockaddr_storage& peer, socklen_t len, const std::string& msg) {
-        ::sendto(fd_, msg.data(), msg.size(), 0, reinterpret_cast<const sockaddr*>(&peer), len);
+        ::sendto(fd_.load(), msg.data(), msg.size(), 0, reinterpret_cast<const sockaddr*>(&peer),
+                 len);
     }
 
     std::string dir_;
-    int fd_{-1};
+    std::atomic<int> fd_{-1};
+    std::string hand_over_cmd_;
+    std::function<void()> hand_over_next_;
     std::thread thread_;
     std::atomic<bool> running_{false};
     bool killed_{false};

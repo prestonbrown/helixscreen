@@ -194,8 +194,8 @@ enum class CtrlRequestOutcome {
     PeerGone, ///< The send was refused: the daemon's socket is gone. It never got the request.
 };
 
-/// Classify a wpa_ctrl_fd_request() return code (0, -2 timeout, -1 or other
-/// errors) and the errno it left (@p err).
+/// Classify a wpa_ctrl_fd_request() return code (0, -2 timeout,
+/// kWpaCtrlNotSent, -1 or other errors) and the errno it left (@p err).
 ///
 /// wpa_ctrl has no request ids: a request takes the first non-event datagram
 /// on the socket as its reply. A TimedOut request leaves its reply owed, and
@@ -208,8 +208,13 @@ enum class CtrlRequestOutcome {
 /// A datagram socket stays connected to the socket it was opened on. When
 /// wpa_supplicant exits or restarts, that socket is gone and every send on the
 /// old connection is refused (ECONNREFUSED once, ENOTCONN after). Such a
-/// request reached no daemon, so the caller can reopen and send it again.
+/// request was never sent, so the caller can reopen and send it again.
 CtrlRequestOutcome classify_ctrl_request(int wpa_ctrl_rc, int err = 0);
+
+/// Whether @p cmd names a network by id (SET_NETWORK 3 ..., REMOVE_NETWORK 3).
+/// Ids are the daemon's own: a restarted wpa_supplicant numbers its networks
+/// afresh, so such a command must never be resent to it.
+bool ctrl_command_names_network(const std::string& cmd);
 
 /// Whether a send error means the daemon's control socket is gone
 /// (ECONNREFUSED, ENOTCONN, ENOENT, EPIPE, ECONNRESET, EDESTADDRREQ).
@@ -276,6 +281,11 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     /// seam for a second join landing in that gap.
     void set_before_enable_others_for_test(std::function<void()> hook) {
         before_enable_others_for_test_ = std::move(hook);
+    }
+    /// Runs in connect_network() between the new entry's last SET_NETWORK and
+    /// its SELECT. Test seam for work that lands while a join is being built.
+    void set_before_select_for_test(std::function<void()> hook) {
+        before_select_for_test_ = std::move(hook);
     }
 
     /**
@@ -445,6 +455,9 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
      * @param len Length of event data in bytes
      */
     void handle_wpa_events(void* data, int len);
+    /// LOOP THREAD. The link is up: our DHCP client if needed, and CONNECTED
+    /// to the manager with the joined network's name.
+    void report_connected();
 
     /**
      * @brief Static trampoline for C callback compatibility
@@ -545,6 +558,29 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     /// old connection when no new one can be opened, and returns whether it
     /// swapped. Caller holds cmd_mutex_.
     bool reopen_ctrl_locked();
+    /// Bumped each time conn is replaced after a refusal: a new daemon, which
+    /// numbers its networks afresh. Guarded by cmd_mutex_.
+    uint64_t ctrl_epoch_{0};
+
+    /// A command sequence that uses network ids (or saves the config). The ids
+    /// it holds were learned in one ctrl_epoch_: its first reply's, or the one
+    /// given. Once the epoch moves on, its id-bearing commands and SAVE_CONFIG
+    /// fail without reaching the new daemon. Scopes nest per thread.
+    struct IdScope {
+        explicit IdScope(WifiBackendWpaSupplicant& owner,
+                         std::optional<uint64_t> ids_epoch = std::nullopt);
+        ~IdScope();
+        IdScope(const IdScope&) = delete;
+        IdScope& operator=(const IdScope&) = delete;
+
+        WifiBackendWpaSupplicant& backend;
+        std::optional<uint64_t> epoch;
+        IdScope* outer;
+    };
+    static thread_local IdScope* t_id_scope_;
+    /// The innermost IdScope of this backend on the calling thread, or null.
+    IdScope* id_scope();
+
     /// A refused send has been logged and no reply has come since: further
     /// refusals log at debug until the daemon answers again. Guarded by cmd_mutex_.
     bool ctrl_lost_logged_{false};
@@ -609,6 +645,7 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
         /// it skipped its save because this join was in flight.
         std::vector<Credentials> carried;
         uint64_t generation = 0;
+        uint64_t epoch = 0; ///< ctrl_epoch_ of the daemon that gave out id
     };
     /// id_str of an entry a join added and has not proven yet. An entry still
     /// marked at start belongs to a join that never finished and is removed.
@@ -621,6 +658,10 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     const int join_watchdog_ms_;
     const int auth_fail_resolve_ms_;
     std::function<void()> before_enable_others_for_test_;
+    std::function<void()> before_select_for_test_;
+    /// connect_network() calls between their first command and the SELECT that
+    /// records the join: their entry is marked unproven but is no join's yet.
+    std::atomic<int> joins_building_{0};
 
     // Event monitor recovery (#2380). A UNIX datagram socket reports no hangup:
     // the monitor connection outlives a wpa_supplicant restart, attached to a
@@ -650,8 +691,9 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     /// LOOP THREAD. What a freshly attached daemon needs: the interface it
     /// serves, its 5 GHz support, and saved networks a join left behind.
     void sync_with_daemon();
-    /// LOOP THREAD. The daemon this backend attached to is gone: drop the
-    /// monitor and fail a join in flight (its network ids died with it).
+    /// LOOP THREAD. The daemon this backend attached to is gone: mark the
+    /// monitor lost (check_monitor() closes it) and fail a join in flight (its
+    /// network ids died with it). Safe inside the monitor's read callback.
     void on_supplicant_lost(const char* why);
 
     /// SELECT_NETWORK @p join's id and record it as the join in flight, as one
@@ -693,7 +735,9 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
     /// Saves @p join's carried credentials (SAVE_CONFIG, then the store
     /// fallback); nothing when it carries none.
     void persist_carried(const PendingJoin& join);
-    /// Removes every entry still marked kUnprovenIdStr. Returns whether any was.
+    /// Removes every entry still marked kUnprovenIdStr, except one a live join
+    /// owns: the join in flight's, and any while a join is being built.
+    /// Returns whether any was removed.
     bool remove_unproven_entries(const std::string& list_networks_reply);
     /// Network @p id's priority (0 when unset or unreadable).
     int network_priority(const std::string& id);

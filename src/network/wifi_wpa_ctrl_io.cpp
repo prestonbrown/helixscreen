@@ -30,7 +30,7 @@ int wpa_ctrl_fd_request(int fd, const char* cmd, size_t cmd_len, char* reply, si
     while (::send(fd, cmd, cmd_len, 0) < 0) {
         const bool busy = errno == EAGAIN || errno == EBUSY || errno == EWOULDBLOCK;
         if (!busy || Clock::now() - send_started > kSendRetryWindow) {
-            return -1;
+            return kWpaCtrlNotSent;
         }
         std::this_thread::sleep_for(std::chrono::seconds(1));
     }
