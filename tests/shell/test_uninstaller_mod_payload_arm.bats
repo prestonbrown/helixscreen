@@ -89,34 +89,16 @@ EOF
     AD5M_FIRMWARE=forge_x
 }
 
-@test "armed run restores the mod display mode and removes the payload root" {
+@test "armed run restores the display mode, drops the stanza and removes the payload root" {
     HELIX_MOD_PAYLOAD=1
-
     run uninstall_mod_payload
     [ "$status" -eq 0 ] || fail "armed run failed: $output"
-
-    # The display mode went back to the recorded arrival mode...
-    grep -q "^display = 'STOCK'$" "$MOD_DATA/variables.cfg" \
-        || fail "display mode not restored to STOCK"
-    # ...and the record is consumed.
-    [ ! -e "$MOD_DATA/helixscreen_prev_display" ] \
-        || fail "restore record survived the armed run"
-    # The payload subtree itself is gone.
+    grep -q "^display = 'STOCK'$" "$MOD_DATA/variables.cfg" || fail "display mode not restored"
+    [ ! -e "$MOD_DATA/helixscreen_prev_display" ] || fail "restore record survived"
     [ ! -d "$PAYLOAD_ROOT" ] || fail "payload root still present"
-}
-
-@test "armed run drops the auto-update stanza but keeps the rest of the user conf" {
-    HELIX_MOD_PAYLOAD=1
-
-    run uninstall_mod_payload
-    [ "$status" -eq 0 ] || fail "armed run failed: $output"
-
-    ! grep -q 'update_manager helixscreen' "$USER_CONF" \
-        || fail "stanza survived the payload uninstall"
-    grep -q '^\[include /usr/data/config/mod/moonraker.conf\]$' "$USER_CONF" \
-        || fail "the mod's own include was collateral damage"
-    grep -q '^\[server\]$' "$USER_CONF" \
-        || fail "an unrelated section was dropped"
+    refute_grep 'update_manager helixscreen' "$USER_CONF"
+    grep -q '^\[include /usr/data/config/mod/moonraker.conf\]$' "$USER_CONF" || fail "the mod's include was lost"
+    grep -q '^\[server\]$' "$USER_CONF" || fail "an unrelated section was dropped"
 }
 
 @test "unarmed run leaves the payload root alone" {
@@ -156,52 +138,26 @@ EOF
 # own forge_x branch. A second call finds the restore record already consumed
 # and must not fall back to GUPPY, which would rewrite a still-HEADLESS rig.
 
-@test "an armed uninstall restores the display exactly once across the stacked callers" {
-    # HEADLESS arrival: record says HEADLESS, cfg says HEADLESS. The damaging
-    # shape -- run 1 "restores" HEADLESS->HEADLESS (cfg still reads HEADLESS),
-    # so run 2's GUPPY fallback fires and rewrites it.
-    printf 'HEADLESS\n' > "$MOD_DATA/helixscreen_prev_display"
-    HELIX_MOD_PAYLOAD=1
-    AD5M_FIRMWARE=forge_x
-    PREVIOUS_UI_SCRIPT=""
-    PREVIOUS_UIS=""
-    platform=ad5x
-    make_sudo_shim
-
-    uninstall_mod_payload
-    reenable_previous_ui
-
-    # The rig keeps the mode it arrived on...
-    grep -q "^display = 'HEADLESS'$" "$MOD_DATA/variables.cfg" \
-        || fail "stacked callers rewrote a HEADLESS rig to $(sed -n "s/^display = '\(.*\)'/\1/p" "$MOD_DATA/variables.cfg")"
-    # ...and the restore itself ran exactly once (one sed on variables.cfg).
-    [ "$(grep -c "sed -i .*variables.cfg" "$BATS_TEST_TMPDIR/sudo.log")" -eq 1 ] \
-        || fail "display restore ran $(grep -c "sed -i .*variables.cfg" "$BATS_TEST_TMPDIR/sudo.log") times"
-    [ ! -d "$PAYLOAD_ROOT" ] || fail "payload root survived the armed run"
-    case "${restored_ui:-}" in
-        *GuppyScreen*) fail "a HEADLESS arrival was reported as GuppyScreen restored";;
-    esac
-}
-
-@test "an armed uninstall honors the recorded mode across the stacked callers" {
-    # STOCK arrival: run 1 restores STOCK; the stacked runs 2 and 3 must not
-    # touch it again (they cannot turn it into GUPPY today, but the honor the
-    # record invariant is the contract this pins).
-    grep -q "^display = 'HEADLESS'$" "$MOD_DATA/variables.cfg" \
-        || fail "fixture setup failed: cfg should still be HEADLESS"
-    HELIX_MOD_PAYLOAD=1
-    AD5M_FIRMWARE=forge_x
-    PREVIOUS_UI_SCRIPT=""
-    PREVIOUS_UIS=""
-    platform=ad5x
-    make_sudo_shim
-
-    uninstall_mod_payload
-    reenable_previous_ui
-
-    grep -q "^display = 'STOCK'$" "$MOD_DATA/variables.cfg" \
-        || fail "recorded STOCK was not honored across the stacked callers"
-    [ "$(grep -c "sed -i .*variables.cfg" "$BATS_TEST_TMPDIR/sudo.log")" -eq 1 ]
+# A second restore of a HEADLESS arrival would read it as GuppyScreen's and
+# rewrite it, so the stacked callers restore once, to the recorded mode.
+@test "an armed uninstall restores the recorded display mode exactly once across its callers" {
+    local mode
+    for mode in HEADLESS STOCK; do
+        rm -f "$BATS_TEST_TMPDIR/sudo.log"
+        printf "[Variables]\ndisplay = 'HEADLESS'\n" > "$MOD_DATA/variables.cfg"
+        printf '%s\n' "$mode" > "$MOD_DATA/helixscreen_prev_display"
+        mkdir -p "$PAYLOAD_ROOT/bin"
+        (
+            HELIX_MOD_PAYLOAD=1 AD5M_FIRMWARE=forge_x PREVIOUS_UI_SCRIPT="" PREVIOUS_UIS="" platform=ad5x
+            INSTALL_DIR="$PAYLOAD_ROOT"
+            make_sudo_shim
+            uninstall_mod_payload
+            reenable_previous_ui
+            case "${restored_ui:-}" in *GuppyScreen*) exit 1 ;; esac
+        ) || { echo "row: $mode: failed or reported GuppyScreen"; return 1; }
+        grep -q "^display = '$mode'$" "$MOD_DATA/variables.cfg" || { echo "row: $mode: $(cat "$MOD_DATA/variables.cfg")"; return 1; }
+        [ "$(grep -c "sed -i .*variables.cfg" "$BATS_TEST_TMPDIR/sudo.log")" -eq 1 ] || { echo "row: $mode: not once"; return 1; }
+    done
 }
 
 @test "the arm restores the display only for the flavor the takeover targeted" {
@@ -237,103 +193,51 @@ make_custom_root() {
     printf 'clone\n' > "$CUSTOM_ROOT-repo/HEAD"
 }
 
-@test "an armed uninstall with --payload-root removes exactly the custom root" {
+@test "an armed uninstall removes one root: the flag's, else the recorded one, else the default" {
+    local name flag record gone kept
     make_custom_root
-    MOD_PAYLOAD_ROOT="$CUSTOM_ROOT"
-    HELIX_MOD_PAYLOAD=1
-    AD5M_FIRMWARE=forge_x
-
-    # Direct call: the arm repoints INSTALL_DIR at the resolved root, and a
-    # run-wrapped call would mutate only the subshell's copy.
-    uninstall_mod_payload
-
-    [ ! -d "$CUSTOM_ROOT" ] || fail "the named payload root survived"
-    [ ! -d "$CUSTOM_ROOT-repo" ] || fail "the named root's updater clone survived"
-    [ -d "$PAYLOAD_ROOT" ] || fail "the probed default root was removed instead"
-    # The resolved root becomes this run's one install target, so the generic
-    # sweeps that follow the arm agree with it.
-    [ "$INSTALL_DIR" = "$CUSTOM_ROOT" ]
-}
-
-@test "an armed uninstall without the flag removes the install-time recorded root" {
-    make_custom_root
-    printf '%s\n' "$CUSTOM_ROOT" > "$MOD_DATA/helixscreen_payload_root"
-    HELIX_MOD_PAYLOAD=1
-    AD5M_FIRMWARE=forge_x
-
-    run uninstall_mod_payload
-    [ "$status" -eq 0 ] || fail "armed run failed: $output"
-
-    [ ! -d "$CUSTOM_ROOT" ] || fail "the recorded payload root survived"
-    [ -d "$PAYLOAD_ROOT" ] || fail "the probed default root was removed instead"
-    # The record is consumed with the root it named.
-    [ ! -e "$MOD_DATA/helixscreen_payload_root" ] \
-        || fail "payload-root record survived the removal it directed"
-}
-
-@test "an armed uninstall with neither flag nor record falls back to the probed default" {
-    # The original contract, now the third tier of the resolution.
-    make_custom_root   # a decoy root nothing points at
-    HELIX_MOD_PAYLOAD=1
-    AD5M_FIRMWARE=forge_x
-
-    run uninstall_mod_payload
-    [ "$status" -eq 0 ] || fail "armed run failed: $output"
-
-    [ ! -d "$PAYLOAD_ROOT" ] || fail "probed default not removed"
-    [ -d "$CUSTOM_ROOT" ] || fail "an unrecorded decoy root was removed"
+    local custom="$CUSTOM_ROOT" default="$PAYLOAD_ROOT"
+    while IFS='|' read -r name flag record gone kept; do
+        mkdir -p "$default/bin" "$default/config"
+        make_custom_root
+        rm -f "$MOD_DATA/helixscreen_payload_root"
+        [ -z "$record" ] || printf '%s\n' "$custom" > "$MOD_DATA/helixscreen_payload_root"
+        HELIX_MOD_PAYLOAD=1 AD5M_FIRMWARE=forge_x INSTALL_DIR="$default" MOD_PAYLOAD_ROOT="${flag:+$custom}"
+        uninstall_mod_payload >/dev/null || { echo "row: $name: failed"; return 1; }
+        [ ! -d "${!gone}" ] || { echo "row: $name: $gone root survived"; return 1; }
+        [ -d "${!kept}" ] || { echo "row: $name: $kept root was removed"; return 1; }
+        # The generic sweeps that follow agree with the arm, and the record goes with its root.
+        [ "$INSTALL_DIR" = "${!gone}" ] || { echo "row: $name: INSTALL_DIR=$INSTALL_DIR"; return 1; }
+        [ "$gone" != custom ] || { [ ! -d "$custom-repo" ] && [ ! -e "$MOD_DATA/helixscreen_payload_root" ]; }
+    done <<'ROWS'
+flag|yes||custom|default
+record||yes|custom|default
+neither|||default|custom
+ROWS
 }
 
 # --- bundle main() wiring: the arm must be reachable from the shipped CLI ---
 
-_bundle_main_body() {
-    # main()'s own body with comments stripped, so a comment naming the arm
-    # cannot satisfy the grep (the same trap the platform-restore wiring hit).
-    awk '/^main\(\) \{/{c=1} c{print} c&&/^\}/{exit}' \
-        "$UNINSTALL_BUNDLE" | sed 's/#.*//'
-}
 
-@test "bundle main() accepts a --mod-payload flag" {
-    local body
-    body=$(_bundle_main_body)
-    [ -n "$body" ] || fail "main() not found in the bundle"
-    grep -q -- '--mod-payload' <<< "$body" \
-        || fail "main() does not parse --mod-payload"
-}
-
-@test "bundle main() accepts a --payload-root path" {
-    # The uninstall-side half of the same flag the installer takes: an
-    # operator who installed to a custom root needs to name it again.
-    local body
-    body=$(_bundle_main_body)
-    [ -n "$body" ] || fail "main() not found in the bundle"
-    grep -q -- '--payload-root' <<< "$body" \
-        || fail "main() does not parse --payload-root"
-}
-
-@test "bundle main() detects the mod flavor for ad5x, like the installer does" {
-    # main.sh runs the unified flavor detector for BOTH Adventurer platforms
-    # (a Forge-X AD5X is not misread as the ZMOD layout). The bundle
-    # must run it for ad5x too: otherwise AD5M_FIRMWARE stays empty on the
-    # AD5X rig and every forge_x branch in the uninstaller, including the
-    # payload arm's display restore, was dead there.
-    local body
-    body=$(_bundle_main_body)
-    [ -n "$body" ] || fail "main() not found in the bundle"
-    grep -q 'detect_mod_flavor' <<< "$body" \
-        || fail "main() does not run the unified mod-flavor detector"
-}
-
-@test "bundle main() routes the arm through uninstall_mod_payload" {
-    local body
-    body=$(_bundle_main_body)
-    [ -n "$body" ] || fail "main() not found in the bundle"
-    grep -q 'uninstall_mod_payload' <<< "$body" \
-        || fail "main() never calls uninstall_mod_payload -- the arm is dead code"
-}
-
-@test "the bundle help text documents the arm" {
-    grep -q -- '--mod-payload' "$UNINSTALL_BUNDLE"
+@test "the shipped uninstaller's main() runs the payload arm only under --mod-payload" {
+    make_custom_root
+    run main --help
+    contains "--mod-payload" "$output"
+    detect_platform() { echo ad5x; }
+    detect_mod_flavor() { echo forge_x; }
+    local f
+    for f in host_profile_probe ad5x_check_chroot_context set_install_paths guard_self_delete check_permissions \
+        detect_init_system stop_helixscreen remove_service remove_moonraker_plugin remove_installation \
+        reenable_previous_ui resolve_x86_flavour; do
+        eval "$f() { :; }"
+    done
+    AD5M_FIRMWARE=""
+    ( main --force --payload-root "$CUSTOM_ROOT" ) >/dev/null 2>&1
+    [ -d "$CUSTOM_ROOT" ] || fail "an unarmed run removed the payload root"
+    grep -q "^display = 'HEADLESS'$" "$MOD_DATA/variables.cfg" || fail "an unarmed run touched the display"
+    ( main --force --mod-payload --payload-root "$CUSTOM_ROOT" ) >/dev/null 2>&1
+    [ ! -d "$CUSTOM_ROOT" ] || fail "the armed run left the named root"
+    grep -q "^display = 'STOCK'$" "$MOD_DATA/variables.cfg" || fail "the armed run did not restore the display"
 }
 
 # --- R2b: a root that is not recognisably ours is refused, never removed ---
@@ -344,34 +248,18 @@ _bundle_main_body() {
 # resolution now passes the same last-component-helixscreen gate install
 # roots pass; a refusal names the offending source and touches nothing.
 
-@test "--payload-root naming a directory that is not ours refuses the uninstall" {
+@test "a --payload-root or record naming a directory that is not ours refuses, touching nothing" {
     mkdir -p "$SANDBOX/usr/data"
-    MOD_PAYLOAD_ROOT="$SANDBOX/usr/data"
-    HELIX_MOD_PAYLOAD=1
-
-    run uninstall_mod_payload
-    [ "$status" -ne 0 ] || fail "acted on a --payload-root that is not ours"
-    case "$output" in
-        *payload-root*) ;;
-        *) fail "the refusal does not name the flag as the source";;
-    esac
-    [ -d "$SANDBOX/usr/data" ] || fail "the named directory was removed"
-    [ -d "$PAYLOAD_ROOT" ] || fail "a refused run still removed the probed default"
-    grep -q "^display = 'HEADLESS'$" "$MOD_DATA/variables.cfg" \
-        || fail "a refused run still touched the display mode"
-}
-
-@test "a corrupted record naming a directory that is not ours refuses and names the record" {
-    mkdir -p "$SANDBOX/usr/data"
-    printf '%s\n' "$SANDBOX/usr/data" > "$MOD_DATA/helixscreen_payload_root"
-    HELIX_MOD_PAYLOAD=1
-
-    run uninstall_mod_payload
-    [ "$status" -ne 0 ] || fail "acted on a corrupted payload-root record"
-    case "$output" in
-        *helixscreen_payload_root*) ;;
-        *) fail "the refusal does not name the record file";;
-    esac
-    [ -d "$SANDBOX/usr/data" ] || fail "the named directory was removed"
-    [ -d "$PAYLOAD_ROOT" ] || fail "a refused run still removed the probed default"
+    local source flag
+    for source in payload-root helixscreen_payload_root; do
+        echo "row: $source"
+        flag="$SANDBOX/usr/data"
+        rm -f "$MOD_DATA/helixscreen_payload_root"
+        [ "$source" = payload-root ] || { flag=""; printf '%s\n' "$SANDBOX/usr/data" > "$MOD_DATA/helixscreen_payload_root"; }
+        HELIX_MOD_PAYLOAD=1 MOD_PAYLOAD_ROOT="$flag" run uninstall_mod_payload
+        [ "$status" -ne 0 ] || { echo "row: $source: acted"; return 1; }
+        contains "$source" "$output"
+        [ -d "$SANDBOX/usr/data" ] && [ -d "$PAYLOAD_ROOT" ] || { echo "row: $source: removed something"; return 1; }
+        grep -q "^display = 'HEADLESS'$" "$MOD_DATA/variables.cfg" || { echo "row: $source: display touched"; return 1; }
+    done
 }

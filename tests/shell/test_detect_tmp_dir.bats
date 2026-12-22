@@ -57,32 +57,25 @@ echo '/dev/sda1   1048576  0  512000  0% /'
 # candidate is probed FIRST and selected ahead of /tmp — but NEVER a dir
 # inside INSTALL_DIR (the installer rm -rf's / mv's INSTALL_DIR on --update).
 
-@test "detect_tmp_dir: selects a SIBLING of INSTALL_DIR, never a dir inside it" {
-    # Real writable parent with an install subdir under it. The parent stands
-    # in for the on-device layout where INSTALL_DIR's parent is the big user
-    # partition (e.g. /data/helixscreen → /data). df/writability checks use the
-    # host filesystem, which reports >100MB free.
-    local parent fake_install
-    parent="$(mktemp -d "$BATS_TEST_TMPDIR/parent.XXXXXX")"
-    fake_install="$parent/helixscreen"
-    mkdir -p "$fake_install"
-    export INSTALL_DIR="$fake_install"
-
-    export TMP_DIR=""
-    detect_tmp_dir
-
-    # The sibling candidate (INSTALL_DIR's parent) must win — prepended ahead
-    # of /var/tmp, /tmp, etc., mirroring the app's C++ probe.
-    [ "$TMP_DIR" = "$parent/.helixscreen-install" ]
-
-    # SAFETY INVARIANT: the selected dir must be OUTSIDE INSTALL_DIR — never
-    # equal to it and never a subdir of it.
-    [ "$TMP_DIR" != "$fake_install" ]
-    case "$TMP_DIR" in
-        "$fake_install"/*) fail "TMP_DIR $TMP_DIR is INSIDE INSTALL_DIR $fake_install" ;;
-    esac
-    # And never the /tmp last-resort fallback.
-    [[ "$TMP_DIR" != "/tmp/helixscreen-install" ]]
+# The sibling of INSTALL_DIR, never a dir inside it (--update moves INSTALL_DIR
+# away); a platform's preferred root wins when its parent exists, and a bare
+# mountpoint is never taken verbatim since the scratch dir is rm -rf'd.
+@test "detect_tmp_dir: preferred root, else a sibling of INSTALL_DIR" {
+    local t="$BATS_TEST_TMPDIR" preferred want
+    export INSTALL_DIR="$t/overlay/helixscreen"
+    mkdir -p "$INSTALL_DIR" "$t/udisk" "$t/bare"
+    while IFS='|' read -r preferred want; do
+        export TMP_DIR="" TMP_DIR_PREFERRED="${preferred:+$t/$preferred}"
+        detect_tmp_dir
+        [ "$TMP_DIR" != "$TMP_DIR_PREFERRED" ] || [ "$want" != - ] || fail "took the bare dir $preferred"
+        [ "$want" = - ] || [ "$TMP_DIR" = "$t/$want" ] || fail "preferred='$preferred': $TMP_DIR"
+        [[ "$TMP_DIR" != "$INSTALL_DIR"* ]] || fail "staging inside INSTALL_DIR: $TMP_DIR"
+    done <<'EOF'
+|overlay/.helixscreen-install
+udisk/helixscreen-install|udisk/helixscreen-install
+no/such/mount/helixscreen-install|overlay/.helixscreen-install
+bare|-
+EOF
 }
 
 # End-to-end against a GENUINELY read-only /tmp.
@@ -98,57 +91,6 @@ echo '/dev/sda1   1048576  0  512000  0% /'
 # 60MB archive on the overlay is what filled it. set_install_paths declares the
 # right root for the platform; detect_tmp_dir must honour it ahead of the
 # generic sibling candidate.
-
-@test "detect_tmp_dir: TMP_DIR_PREFERRED wins over the INSTALL_DIR sibling" {
-    local big parent fake_install
-    big="$(mktemp -d "$BATS_TEST_TMPDIR/udisk.XXXXXX")"
-    parent="$(mktemp -d "$BATS_TEST_TMPDIR/overlay.XXXXXX")"
-    fake_install="$parent/helixscreen"
-    mkdir -p "$fake_install"
-
-    export INSTALL_DIR="$fake_install"
-    export TMP_DIR_PREFERRED="$big/helixscreen-install"
-    export TMP_DIR=""
-
-    detect_tmp_dir
-
-    [ "$TMP_DIR" = "$big/helixscreen-install" ]
-}
-
-@test "detect_tmp_dir: TMP_DIR_PREFERRED on a missing parent falls through" {
-    # A platform may declare a root that this particular unit does not have.
-    # That must degrade to the normal probe, not abort the install.
-    local parent fake_install
-    parent="$(mktemp -d "$BATS_TEST_TMPDIR/parent3.XXXXXX")"
-    fake_install="$parent/helixscreen"
-    mkdir -p "$fake_install"
-
-    export INSTALL_DIR="$fake_install"
-    export TMP_DIR_PREFERRED="$BATS_TEST_TMPDIR/no/such/mount/helixscreen-install"
-    export TMP_DIR=""
-
-    detect_tmp_dir
-
-    [ "$TMP_DIR" = "$parent/.helixscreen-install" ]
-}
-
-@test "detect_tmp_dir: TMP_DIR_PREFERRED is still name-guarded" {
-    # The chosen dir gets rm -rf'd on exit. A platform declaring a bare
-    # mountpoint must never be accepted verbatim — that is the /mnt/UDISK
-    # incident shape.
-    local big
-    big="$(mktemp -d "$BATS_TEST_TMPDIR/udisk2.XXXXXX")"
-
-    export INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
-    mkdir -p "$INSTALL_DIR"
-    export TMP_DIR_PREFERRED="$big"
-    export TMP_DIR=""
-
-    detect_tmp_dir
-
-    # Must NOT have accepted the bare directory as the scratch dir.
-    [ "$TMP_DIR" != "$big" ]
-}
 
 @test "k2 declares /mnt/UDISK as its staging root" {
     # /opt and /usr/data are the 240MB overlay on this box; /mnt/UDISK is the

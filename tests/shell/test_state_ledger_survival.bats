@@ -46,37 +46,26 @@ simulate_web_update() {
     echo '{"config_version":0}' > "$INSTALL_DIR/config/settings.json"
 }
 
-@test "ledgers move to printer_data and are symlinked from the install dir" {
-    write_ledgers
-    setup_config_symlink
-    for f in $LEDGERS; do
-        [ -L "$INSTALL_DIR/config/$f" ]
-        [ "$(cat "$PD/$f")" = "content-of-$f" ]
+# The first restore meets real ledgers, as after an update from a release that
+# kept them in the install dir.
+@test "ledgers move to printer_data, survive a web update and are relinked" {
+    local way f
+    for way in setup_config_symlink restore_config_symlinks; do
+        rm -rf "$PD" "$INSTALL_DIR"
+        mkdir -p "$PD" "$INSTALL_DIR/config"
+        write_ledgers
+        "$way"
+        for f in $LEDGERS; do
+            [ -L "$INSTALL_DIR/config/$f" ] && [ "$(cat "$PD/$f")" = "content-of-$f" ] ||
+                { echo "row: $way: $f not moved"; return 1; }
+        done
+        simulate_web_update
+        restore_config_symlinks
+        for f in $LEDGERS; do
+            [ -L "$INSTALL_DIR/config/$f" ] && [ "$(cat "$INSTALL_DIR/config/$f")" = "content-of-$f" ] ||
+                { echo "row: $way: $f lost"; return 1; }
+        done
     done
-}
-
-@test "ledgers survive a Moonraker web update and are relinked" {
-    write_ledgers
-    setup_config_symlink
-    simulate_web_update
-    restore_config_symlinks
-    for f in $LEDGERS; do
-        [ -L "$INSTALL_DIR/config/$f" ]
-        [ "$(cat "$INSTALL_DIR/config/$f")" = "content-of-$f" ]
-    done
-}
-
-@test "service-start restore moves a pre-existing real ledger into printer_data" {
-    mkdir -p "$PD"
-    write_ledgers
-    restore_config_symlinks
-    for f in $LEDGERS; do
-        [ -L "$INSTALL_DIR/config/$f" ]
-        [ "$(cat "$PD/$f")" = "content-of-$f" ]
-    done
-    simulate_web_update
-    restore_config_symlinks
-    [ "$(cat "$INSTALL_DIR/config/.camera_migrated")" = "content-of-.camera_migrated" ]
 }
 
 @test "a ledger that was never written stays absent" {
@@ -85,6 +74,7 @@ simulate_web_update() {
     simulate_web_update
     restore_config_symlinks
     for f in $LEDGERS; do
+        echo "row: $f"
         [ ! -e "$INSTALL_DIR/config/$f" ]
         [ ! -L "$INSTALL_DIR/config/$f" ]
         [ ! -e "$PD/$f" ]
@@ -159,65 +149,42 @@ hooks_fixture() {
     [ ! -e "$INSTALL_DIR/platform/hooks.sh" ]
 }
 
-@test "restore without a recorded key deploys nothing" {
+@test "a restore deploys no hooks without a recorded key, and no recovery helper where none is needed" {
     hooks_fixture
     rm "$INSTALL_DIR/platform/hooks.sh"
     restore_platform_hooks
     [ ! -e "$INSTALL_DIR/platform/hooks.sh" ]
+    cp "$WORKTREE_ROOT/assets/config/platform/klipper-recovery.sh" "$INSTALL_DIR/assets/config/platform/"
+    echo pi > "$INSTALL_DIR/config/.platform_hook"
+    restore_recovery_script
+    [ ! -e "$INSTALL_DIR/bin/helix-recover.sh" ]
 }
 
 # --- SysV and procd: no systemd unit, restore runs from the init script ---
 
-@test "a SysV web update (no systemd unit) gets env, themes, ledgers and hooks back" {
+@test "a SysV web update (no systemd unit) gets env, themes, ledgers and hooks back as the init script runs it" {
     . "$WORKTREE_ROOT/scripts/lib/installer/service.sh"
-    mkdir -p "$INSTALL_DIR/assets/config/platform" "$PD"
+    mkdir -p "$INSTALL_DIR/assets/config/platform" "$INSTALL_DIR/config/themes" "$PD"
     echo '# k1 hooks' > "$INSTALL_DIR/assets/config/platform/hooks-k1.sh"
     echo 'HELIX_X=1' > "$INSTALL_DIR/config/helixscreen.env"
-    mkdir -p "$INSTALL_DIR/config/themes"; echo mine > "$INSTALL_DIR/config/themes/mine.json"
+    echo mine > "$INSTALL_DIR/config/themes/mine.json"
     write_ledgers
     deploy_platform_hooks "$INSTALL_DIR" k1
     setup_config_symlink
     [ -L "$INSTALL_DIR/config/themes" ]
-
-    # Moonraker: rmtree, then a zip holding defaults, the scripts and the template.
     simulate_web_update
     echo 'HELIX_X=default' > "$INSTALL_DIR/config/helixscreen.env"
     mkdir -p "$INSTALL_DIR/config/themes" "$INSTALL_DIR/assets/config/platform"
     echo shipped > "$INSTALL_DIR/config/themes/shipped.json"
     echo '# k1 hooks' > "$INSTALL_DIR/assets/config/platform/hooks-k1.sh"
     cp "$RESTORE" "$INSTALL_DIR/config/restore-user-config.sh"
-    # No /etc/systemd/system unit is consulted: the restore never reads one.
-    HELIX_RESTORE_LIB_ONLY=1 . "$INSTALL_DIR/config/restore-user-config.sh"
-    discover_pd_helix() { printf '%s' "$PD"; }
-    restore_config_symlinks
-    restore_platform_hooks
-
+    HELIX_PD_HELIX_DIR="$PD" run sh "$INSTALL_DIR/config/restore-user-config.sh"
+    [ "$status" -eq 0 ]
     [ -L "$INSTALL_DIR/config/helixscreen.env" ]
     [ "$(cat "$INSTALL_DIR/config/helixscreen.env")" = "HELIX_X=1" ]
     [ -L "$INSTALL_DIR/config/themes" ]
     [ -f "$INSTALL_DIR/config/themes/mine.json" ]
     [ -f "$INSTALL_DIR/config/themes/shipped.json" ]
-    [ -L "$INSTALL_DIR/config/.camera_migrated" ]
-    [ -x "$INSTALL_DIR/platform/hooks.sh" ]
-}
-
-@test "running restore-user-config.sh as the init script does relinks config and hooks" {
-    . "$WORKTREE_ROOT/scripts/lib/installer/service.sh"
-    mkdir -p "$INSTALL_DIR/assets/config/platform"
-    echo '# k1 hooks' > "$INSTALL_DIR/assets/config/platform/hooks-k1.sh"
-    echo 'HELIX_X=1' > "$INSTALL_DIR/config/helixscreen.env"
-    write_ledgers
-    deploy_platform_hooks "$INSTALL_DIR" k1
-    setup_config_symlink
-    simulate_web_update
-    echo 'HELIX_X=default' > "$INSTALL_DIR/config/helixscreen.env"
-    mkdir -p "$INSTALL_DIR/assets/config/platform"
-    echo '# k1 hooks' > "$INSTALL_DIR/assets/config/platform/hooks-k1.sh"
-    cp "$RESTORE" "$INSTALL_DIR/config/restore-user-config.sh"
-
-    HELIX_PD_HELIX_DIR="$PD" run sh "$INSTALL_DIR/config/restore-user-config.sh"
-    [ "$status" -eq 0 ]
-    [ "$(cat "$INSTALL_DIR/config/helixscreen.env")" = "HELIX_X=1" ]
     [ -L "$INSTALL_DIR/config/.camera_migrated" ]
     [ -x "$INSTALL_DIR/platform/hooks.sh" ]
 }
@@ -251,14 +218,6 @@ hooks_fixture() {
     [ "$(cat "$INSTALL_DIR/bin/helix-recover.sh")" = "$installed" ]
 }
 
-@test "the restore writes no recovery helper where the platform needs none" {
-    mkdir -p "$INSTALL_DIR/assets/config/platform"
-    cp "$WORKTREE_ROOT/assets/config/platform/klipper-recovery.sh" "$INSTALL_DIR/assets/config/platform/"
-    echo pi > "$INSTALL_DIR/config/.platform_hook"
-    restore_recovery_script
-    [ ! -e "$INSTALL_DIR/bin/helix-recover.sh" ]
-}
-
 @test "a standalone run touches only the printer_data it was pointed at" {
     mkdir -p "$PD"
     echo mine > "$INSTALL_DIR/config/.camera_migrated"
@@ -281,19 +240,16 @@ hooks_fixture() {
 
 # --- pending_remap.json on an install only Moonraker updates ---
 
-@test "a restore links an empty pending_remap.json when neither copy exists" {
-    mkdir -p "$PD"
-    restore_config_symlinks
-    [ -L "$INSTALL_DIR/config/pending_remap.json" ]
-    [ "$(cat "$PD/pending_remap.json")" = "{}" ]
-}
-
-@test "a restore moves a real pending_remap.json into printer_data and links it" {
-    mkdir -p "$PD"
-    echo '{"printers":{"p":{}}}' > "$INSTALL_DIR/config/pending_remap.json"
-    restore_config_symlinks
-    [ -L "$INSTALL_DIR/config/pending_remap.json" ]
-    grep -q '"p"' "$PD/pending_remap.json"
+@test "a restore links pending_remap.json, moving a real one and else creating it empty" {
+    local start empty='{}'
+    for start in "" '{"printers":{"p":{}}}'; do
+        rm -rf "$PD" "$INSTALL_DIR/config/pending_remap.json"
+        mkdir -p "$PD"
+        [ -z "$start" ] || echo "$start" > "$INSTALL_DIR/config/pending_remap.json"
+        restore_config_symlinks
+        [ -L "$INSTALL_DIR/config/pending_remap.json" ] && [ "$(cat "$PD/pending_remap.json")" = "${start:-$empty}" ] ||
+            { echo "row: '$start': $(cat "$PD/pending_remap.json" 2>&1)"; return 1; }
+    done
 }
 
 # --- where printer_data is ---
@@ -407,27 +363,26 @@ real_vs_pd() {
     [ "$(cat "$PD/helixscreen.env.pre-restore")" = 'HELIX_X=default' ]
 }
 
-@test "an existing pre-restore copy is rotated, not overwritten" {
-    mkdir -p "$PD"
-    echo first > "$PD/helixscreen.env.pre-restore"
-    real_vs_pd helixscreen.env 'HELIX_X=second' 'HELIX_X=mine' after
-    [ "$(cat "$PD/helixscreen.env.pre-restore")" = 'HELIX_X=second' ]
-    [ "$(cat "$PD/helixscreen.env.pre-restore.1")" = 'first' ]
-}
-
-@test "an identical real file leaves no pre-restore copy" {
-    real_vs_pd helixscreen.env 'HELIX_X=1' 'HELIX_X=1' after
-    [ -L "$INSTALL_DIR/config/helixscreen.env" ]
-    [ ! -e "$PD/helixscreen.env.pre-restore" ]
-}
-
-@test "a copy that cannot be saved still relinks to printer_data" {
-    cp() { return 1; }
-    real_vs_pd helixscreen.env 'HELIX_X=second' 'HELIX_X=mine' after
-    unset -f cp
-    [ -L "$INSTALL_DIR/config/helixscreen.env" ]
-    [ "$(cat "$INSTALL_DIR/config/helixscreen.env")" = 'HELIX_X=mine' ]
-    [ ! -e "$PD/helixscreen.env.pre-restore" ]
+# In each row the install dir's file is newer than the release, so it differs
+# from the printer_data copy either by a user's edit or not at all.
+@test "a restore keeps a pre-restore copy of a differing file, rotating old ones, and relinks regardless" {
+    local name old real cp_fails want
+    while IFS='|' read -r name old real cp_fails want; do
+        rm -rf "$PD" "$INSTALL_DIR/config/helixscreen.env"
+        mkdir -p "$PD"
+        [ -z "$old" ] || echo "$old" > "$PD/helixscreen.env.pre-restore"
+        [ -z "$cp_fails" ] || cp() { return 1; }
+        real_vs_pd helixscreen.env "$real" 'HELIX_X=mine' after
+        unset -f cp
+        [ -L "$INSTALL_DIR/config/helixscreen.env" ] && [ "$(cat "$INSTALL_DIR/config/helixscreen.env")" = "HELIX_X=mine" ] ||
+            { echo "row: $name: not relinked"; return 1; }
+        [ "$(grep -h . "$PD"/helixscreen.env.pre-restore* 2>/dev/null | tr '\n' ' ')" = "$want" ] ||
+            { echo "row: $name: copies are '$(cat "$PD"/helixscreen.env.pre-restore* 2>/dev/null)'"; return 1; }
+    done <<'ROWS'
+rotated|first|HELIX_X=second||HELIX_X=second first 
+identical||HELIX_X=mine||
+copy cannot be saved||HELIX_X=second|yes|
+ROWS
 }
 
 @test "a ledger present in both places is merged line by line into printer_data" {
@@ -443,18 +398,7 @@ real_vs_pd() {
 
 # --- uninstall finds the printer_data copy ---
 
-@test "undo_klipper_includes reads and removes the printer_data ledger when the install dir has none" {
-    . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-    mkdir -p "$PD"
-    echo snippet > "$BATS_TEST_TMPDIR/snippet.cfg"
-    echo "cfg:$BATS_TEST_TMPDIR/snippet.cfg" > "$PD/.klipper_includes"
-    [ ! -e "$INSTALL_DIR/config/.klipper_includes" ]
-    undo_klipper_includes
-    [ ! -e "$BATS_TEST_TMPDIR/snippet.cfg" ]
-    [ ! -e "$PD/.klipper_includes" ]
-}
-
-@test "_ledger_path prefers the install dir and falls back to printer_data" {
+@test "a ledger is read from the install dir, else printer_data, where the uninstall removes it" {
     . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
     mkdir -p "$PD"
     echo x > "$PD/.seeded_settings"
@@ -462,6 +406,11 @@ real_vs_pd() {
     echo y > "$INSTALL_DIR/config/.seeded_settings"
     [ "$(_ledger_path .seeded_settings)" = "$INSTALL_DIR/config/.seeded_settings" ]
     [ "$(_ledger_path .never_written)" = "$INSTALL_DIR/config/.never_written" ]
+    echo snippet > "$BATS_TEST_TMPDIR/snippet.cfg"
+    echo "cfg:$BATS_TEST_TMPDIR/snippet.cfg" > "$PD/.klipper_includes"
+    undo_klipper_includes
+    [ ! -e "$BATS_TEST_TMPDIR/snippet.cfg" ]
+    [ ! -e "$PD/.klipper_includes" ]
 }
 
 # --- no record: whose printer_data is it? (prestonbrown/helixscreen#2350) ---
@@ -497,18 +446,24 @@ use_scan() {
     [ ! -e "$INSTALL_DIR/config/settings.json.pre-restore" ]
 }
 
-@test "with no record, the dir config/ already links into wins over the first one found" {
-    use_scan
-    echo '{"from":"own"}' > "$OWN/settings.json"
-    ln -s "$OWN/settings.json" "$INSTALL_DIR/config/settings.json"
-    [ "$(discover_pd_helix 2>/dev/null)" = "$OWN" ]
-}
-
-@test "with no record, a config/ holding only the release's defaults is relinked after a web update" {
-    use_scan
-    echo '{"config_version":0}' > "$INSTALL_DIR/config/settings.json"
-    touch -d '@1000000000' "$INSTALL_DIR/config/settings.json"
-    [ "$(discover_pd_helix 2>/dev/null)" = "$OTHER" ]
+# The linked dir wins over the first one found. A config/ with only the release's
+# defaults links nowhere, so the first one found serves.
+@test "with no record, config/'s own link picks printer_data, else the first one found" {
+    local linked want
+    for linked in yes no; do
+        rm -rf "$INSTALL_DIR/config/settings.json" "$BATS_TEST_TMPDIR/own" "$BATS_TEST_TMPDIR/other"
+        use_scan
+        if [ "$linked" = yes ]; then
+            echo '{"from":"own"}' > "$OWN/settings.json"
+            ln -s "$OWN/settings.json" "$INSTALL_DIR/config/settings.json"
+            want="$OWN"
+        else
+            echo '{"config_version":0}' > "$INSTALL_DIR/config/settings.json"
+            touch -d '@1000000000' "$INSTALL_DIR/config/settings.json"
+            want="$OTHER"
+        fi
+        [ "$(discover_pd_helix 2>/dev/null)" = "$want" ] || { echo "row: linked=$linked"; return 1; }
+    done
 }
 
 @test "a recorded printer_data that is gone is not replaced by one the scan finds" {

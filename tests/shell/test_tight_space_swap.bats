@@ -139,53 +139,21 @@ esac
 
 # Case 1: tight + roomy alternate -> succeeds off-partition
 
-@test "tight + roomy alternate: relocates old install off-partition and succeeds" {
+@test "tight + roomy alternate: relocates the old install off-partition, and cleanup removes that copy" {
     setup_existing_install
     create_test_tarball "ad5m"
-
     local roomy="$BATS_TEST_TMPDIR/roomy"
     mkdir -p "$roomy"
     export HELIX_ROLLBACK_CANDIDATES="$roomy"
-
-    local install_parent
-    install_parent="$(dirname "$INSTALL_DIR")"
-
-    # install fs: 50MB free; new install: 200MB; roomy: 1GB free, diff device.
-    mock_df_du "$install_parent" "$roomy" 51200 1048576 200
-
-    run extract_release "ad5m"
-    echo "$output"
-    [ "$status" -eq 0 ]
-
-    # New binary landed.
+    # install fs: 50MB free; new install: 200MB; roomy: 1GB free, another disk.
+    mock_df_du "$(dirname "$INSTALL_DIR")" "$roomy" 51200 1048576 200
+    extract_release "ad5m" > "$BATS_TEST_TMPDIR/extract.log" 2>&1 || fail "$(cat "$BATS_TEST_TMPDIR/extract.log")"
     [ -f "$INSTALL_DIR/bin/helix-screen" ]
-    # Rollback backup is off-partition under the roomy dir, NOT at .old
     [ ! -d "${INSTALL_DIR}.old" ]
-    [ -d "$roomy/helixscreen-rollback/helixscreen" ]
     [ -f "$roomy/helixscreen-rollback/helixscreen/bin/helix-screen" ]
-    # Log mentions the off-partition relocation.
-    [[ "$output" == *"off-partition"* ]]
-}
-
-@test "tight + roomy alternate: cleanup_old_install removes the off-partition backup" {
-    setup_existing_install
-    create_test_tarball "ad5m"
-
-    local roomy="$BATS_TEST_TMPDIR/roomy"
-    mkdir -p "$roomy"
-    export HELIX_ROLLBACK_CANDIDATES="$roomy"
-
-    local install_parent
-    install_parent="$(dirname "$INSTALL_DIR")"
-    mock_df_du "$install_parent" "$roomy" 51200 1048576 200
-
-    extract_release "ad5m"
-    [ -d "$roomy/helixscreen-rollback" ]
-
-    # Config was restored, so cleanup proceeds (not the keep-for-recovery path).
+    grep -q "off-partition" "$BATS_TEST_TMPDIR/extract.log"
     cleanup_old_install
     [ ! -d "$roomy/helixscreen-rollback" ]
-    # The roomy mount root itself must survive.
     [ -d "$roomy" ]
 }
 
@@ -255,66 +223,20 @@ esac
 
 # Case 2: tight + no roomy alternate -> fails early, install untouched
 
+# The only candidates are on the install's own disk or absent.
 @test "tight + no roomy alternate: fails early and leaves install intact" {
     setup_existing_install
     create_test_tarball "ad5m"
-
-    # Candidates: a same-device dir and a nonexistent dir — neither qualifies.
     local samedev="$BATS_TEST_TMPDIR/opt/samedev"
     mkdir -p "$samedev"
     export HELIX_ROLLBACK_CANDIDATES="$samedev $BATS_TEST_TMPDIR/does-not-exist"
-
-    local install_parent
-    install_parent="$(dirname "$INSTALL_DIR")"
-
-    # Mock df so install parent is tight AND the candidate reports the SAME
-    # device (/dev/installfs) as the install parent -> disqualified.
-    mock_command_script "df" '
-_pmode=0
-_path=""
-for _a in "$@"; do
-    case "$_a" in
-        -P|-kP) _pmode=1 ;;
-        -*) ;;
-        *)  _path="$_a" ;;
-    esac
-done
-echo "Filesystem  1K-blocks  Used Available Use% Mounted on"
-case "$_path" in
-    '"$samedev"'*)
-        echo "/dev/installfs 1048576 0 51200 95% '"$samedev"'" ;;
-    '"$install_parent"'*)
-        echo "/dev/installfs 1048576 0 51200 95% '"$install_parent"'" ;;
-    *)
-        echo "/dev/installfs 1048576 0 1048576 0% /" ;;
-esac
-'
-    mock_command_script "du" '
-_path=""
-for _a in "$@"; do
-    case "$_a" in
-        -*) ;;
-        *)  _path="$_a" ;;
-    esac
-done
-case "$_path" in
-    *extract/helixscreen) echo "200	$_path" ;;
-    *) echo "2	$_path" ;;
-esac
-'
-
+    mock_df_du "$(dirname "$INSTALL_DIR")" "$BATS_TEST_TMPDIR/no-such-mount" 51200 0 200
     run extract_release "ad5m"
-    echo "$output"
     [ "$status" -ne 0 ]
-
-    # Original install must be untouched (old binary still present).
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
     grep -q "old binary" "$INSTALL_DIR/bin/helix-screen"
     [ -f "$INSTALL_DIR/config/settings.json" ]
-    # No off-partition backup created.
     [ ! -d "$samedev/helixscreen-rollback" ]
-    # Error mentions space.
-    [[ "$output" == *"space"* || "$output" == *"Not enough space"* ]]
+    [[ "$output" == *"space"* ]]
 }
 
 @test "cleanup_old_install: an off-partition copy an earlier run left is removed, the mount's other files stay" {
@@ -333,52 +255,42 @@ esac
     [ -d "$roomy/helixscreen-rollback.keep" ]
 }
 
-@test "cleanup_old_install: an earlier run's off-partition tree holding its own settings stays, one holding links goes" {
-    mkdir -p "$INSTALL_DIR/config"
+# An update killed after moving the old tree off-partition leaves settings that
+# never reached printer_data: the only copy. A tree of links holds nothing.
+@test "cleanup_old_install keeps an earlier run's tree only when it holds the only copy of the settings" {
+    mkdir -p "$INSTALL_DIR/config" "$BATS_TEST_TMPDIR/printer_data"
     echo '{"user": true}' > "$INSTALL_DIR/config/settings.json"
-    # An update killed after moving the old tree off-partition: the settings
-    # never moved to printer_data, so this is the only copy.
-    local stranded="$BATS_TEST_TMPDIR/stranded/helixscreen-rollback/helixscreen/config"
-    mkdir -p "$stranded"
-    echo '{"only": "copy"}' > "$stranded/settings.json"
-    echo 'HELIX_KEY=only' > "$stranded/helixscreen.env"
-    # One whose settings live in printer_data holds only links to them.
-    local linked="$BATS_TEST_TMPDIR/linked/helixscreen-rollback/helixscreen/config"
-    mkdir -p "$linked" "$BATS_TEST_TMPDIR/printer_data"
     echo '{}' > "$BATS_TEST_TMPDIR/printer_data/settings.json"
-    ln -s "$BATS_TEST_TMPDIR/printer_data/settings.json" "$linked/settings.json"
-    export HELIX_ROLLBACK_CANDIDATES="$BATS_TEST_TMPDIR/stranded $BATS_TEST_TMPDIR/linked"
+    local name settings env want tree cfg
     unset HELIX_OFFSITE_ROLLBACK_DIR
-
-    run cleanup_old_install
-
-    [ "$status" -eq 0 ]
-    [ -f "$stranded/settings.json" ] || fail "deleted the only copy of the user's settings"
-    [ -f "$stranded/helixscreen.env" ]
-    [[ "$output" == *"Keeping $BATS_TEST_TMPDIR/stranded/helixscreen-rollback"* ]] \
-        || fail "kept it without saying where: $output"
-    [[ "$output" == *"copy $stranded/settings.json and helixscreen.env into "* ]] \
-        || fail "kept it without saying how to restore the settings: $output"
-    [ ! -e "$BATS_TEST_TMPDIR/linked/helixscreen-rollback" ] || fail "kept a tree holding only links"
-    [ -f "$BATS_TEST_TMPDIR/printer_data/settings.json" ]
-}
-
-@test "cleanup_old_install: an earlier run's tree whose env file never moved to printer_data stays" {
-    mkdir -p "$INSTALL_DIR/config"
-    echo '{"user": true}' > "$INSTALL_DIR/config/settings.json"
-    # setup_config_symlink moved settings.json, then could not copy the env file.
-    local stranded="$BATS_TEST_TMPDIR/stranded/helixscreen-rollback/helixscreen/config"
-    mkdir -p "$stranded" "$BATS_TEST_TMPDIR/printer_data"
-    echo '{}' > "$BATS_TEST_TMPDIR/printer_data/settings.json"
-    ln -s "$BATS_TEST_TMPDIR/printer_data/settings.json" "$stranded/settings.json"
-    echo 'HELIX_KEY=only' > "$stranded/helixscreen.env"
-    export HELIX_ROLLBACK_CANDIDATES="$BATS_TEST_TMPDIR/stranded"
-    unset HELIX_OFFSITE_ROLLBACK_DIR
-
-    run cleanup_old_install
-
-    [ "$status" -eq 0 ]
-    [ -f "$stranded/helixscreen.env" ] || fail "deleted the only copy of the user's env file"
+    while IFS='|' read -r name settings env want; do
+        echo "row: $name"
+        tree="$BATS_TEST_TMPDIR/$name/helixscreen-rollback"
+        cfg="$tree/helixscreen/config"
+        mkdir -p "$cfg"
+        if [ "$settings" = file ]; then
+            echo '{"only": "copy"}' > "$cfg/settings.json"
+        else
+            ln -s "$BATS_TEST_TMPDIR/printer_data/settings.json" "$cfg/settings.json"
+        fi
+        [ -z "$env" ] || echo 'HELIX_KEY=only' > "$cfg/helixscreen.env"
+        export HELIX_ROLLBACK_CANDIDATES="$BATS_TEST_TMPDIR/$name"
+        run cleanup_old_install
+        [ "$status" -eq 0 ] || { echo "row: $name: $output"; return 1; }
+        if [ "$want" = stays ]; then
+            [ -f "$cfg/settings.json" ] && { [ -z "$env" ] || [ -f "$cfg/helixscreen.env" ]; } ||
+                { echo "row: $name: deleted the only copy"; return 1; }
+            contains "Keeping $tree" "$output"
+        else
+            [ ! -e "$tree" ] || { echo "row: $name: kept a tree holding only links"; return 1; }
+        fi
+        [ "$name" != own-settings ] || contains "copy $cfg/settings.json and helixscreen.env into " "$output"
+        [ -f "$BATS_TEST_TMPDIR/printer_data/settings.json" ]
+    done <<'ROWS'
+own-settings|file|env|stays
+only-links|link||goes
+unmoved-env|link|env|stays
+ROWS
 }
 
 @test "cleanup_old_install: an earlier run's .old tree holding its own settings stays, this run's backup and link-only trees go" {
@@ -442,44 +354,36 @@ esac
         || fail "kept a tree whose settings the live install already has"
 }
 
-@test "update backup: a stale .old holding its own settings that cannot be moved stays, the backup takes a timestamped name" {
-    mkdir -p "$INSTALL_DIR/config" "$INSTALL_DIR/bin" "${INSTALL_DIR}.old/config"
-    echo '{"live": true}' > "$INSTALL_DIR/config/settings.json"
-    echo new > "$INSTALL_DIR/bin/helix-screen"
-    echo '{"only": "copy"}' > "${INSTALL_DIR}.old/config/settings.json"
-    mv() {
-        case "$1" in "${INSTALL_DIR}.old") return 1 ;; esac
-        command mv "$@"
-    }
-
-    backup_install_dir_for_update
-
-    unset -f mv
-    grep -q '"only": "copy"' "${INSTALL_DIR}.old/config/settings.json" \
-        || fail "deleted the only copy of the user's settings"
-    case "$INSTALL_BACKUP" in
-        "${INSTALL_DIR}".old.[0-9]*) ;;
-        *) fail "INSTALL_BACKUP='$INSTALL_BACKUP'" ;;
-    esac
-    [ -f "$INSTALL_BACKUP/bin/helix-screen" ]
-}
-
-@test "update backup: a stale .old that cannot be removed leaves the backup on a timestamped name" {
-    mkdir -p "$INSTALL_DIR/bin" "${INSTALL_DIR}.old"
-    echo new > "$INSTALL_DIR/bin/helix-screen"
-    echo stale > "${INSTALL_DIR}.old/stale-marker"
-    # A root-owned .old under NoNewPrivileges: no rm can take it.
-    rm() { return 1; }
-
-    backup_install_dir_for_update
-
-    unset -f rm
-    case "$INSTALL_BACKUP" in
-        "${INSTALL_DIR}".old.[0-9]*) ;;
-        *) fail "INSTALL_BACKUP='$INSTALL_BACKUP'" ;;
-    esac
-    [ -f "$INSTALL_BACKUP/bin/helix-screen" ]
-    [ -f "${INSTALL_DIR}.old/stale-marker" ]
+# A root-owned .old under NoNewPrivileges can be neither moved nor removed.
+@test "update backup: a stale .old that cannot be cleared stays, the backup takes a timestamped name" {
+    local name cmd
+    for name in own-settings unremovable; do
+        echo "row: $name"
+        rm -rf "$INSTALL_DIR" "$INSTALL_DIR".old*
+        mkdir -p "$INSTALL_DIR/config" "$INSTALL_DIR/bin" "${INSTALL_DIR}.old/config"
+        echo '{"live": true}' > "$INSTALL_DIR/config/settings.json"
+        echo new > "$INSTALL_DIR/bin/helix-screen"
+        echo stale > "${INSTALL_DIR}.old/stale-marker"
+        if [ "$name" = own-settings ]; then
+            echo '{"only": "copy"}' > "${INSTALL_DIR}.old/config/settings.json"
+            mv() {
+                case "$1" in "${INSTALL_DIR}.old") return 1 ;; esac
+                command mv "$@"
+            }
+        else
+            rm() { return 1; }
+        fi
+        INSTALL_BACKUP=""
+        backup_install_dir_for_update
+        unset -f mv rm
+        [ -f "${INSTALL_DIR}.old/stale-marker" ] || { echo "row: $name: .old was taken"; return 1; }
+        [ "$name" != own-settings ] || grep -q '"only": "copy"' "${INSTALL_DIR}.old/config/settings.json"
+        case "$INSTALL_BACKUP" in
+            "${INSTALL_DIR}".old.[0-9]*) ;;
+            *) echo "row: $name: INSTALL_BACKUP='$INSTALL_BACKUP'"; return 1 ;;
+        esac
+        [ -f "$INSTALL_BACKUP/bin/helix-screen" ] || { echo "row: $name: no backup"; return 1; }
+    done
 }
 
 # Case 3: cleanup_old_install refuses a non-helixscreen-rollback path
@@ -581,38 +485,47 @@ esac
     run detect_rollback_dir 100 "$BATS_TEST_TMPDIR"
 }
 
-@test "detect_rollback_dir: a roomy mount of another disk qualifies" {
-    rollback_candidate_on /dev/otherfs /data
-    [ "$status" -eq 0 ] || fail "refused: $output"
-}
-
-@test "detect_rollback_dir: a tmpfs never holds the rollback copy" {
-    rollback_candidate_on tmpfs /data
-    [ "$status" -ne 0 ] || fail "accepted: $output"
-}
-
-@test "detect_rollback_dir: a second mount of the install's disk does not qualify" {
-    rollback_candidate_on /dev/installfs /data
-    [ "$status" -ne 0 ] || fail "accepted: $output"
+@test "detect_rollback_dir takes another disk, never a tmpfs or the install's own disk" {
+    local dev want
+    while IFS='|' read -r dev want; do
+        rollback_candidate_on "$dev" /data
+        [ "$([ "$status" -eq 0 ] && echo taken || echo refused)" = "$want" ] ||
+            { echo "row: $dev: $output"; return 1; }
+    done <<'ROWS'
+/dev/otherfs|taken
+tmpfs|refused
+/dev/installfs|refused
+ROWS
 }
 
 # The removal guard: only a helixscreen-rollback dir below a named parent.
 
-@test "_is_rollback_dir_path: a rollback dir directly under /, however / is spelled, is refused" {
-    local p
-    for p in /helixscreen-rollback //helixscreen-rollback ///helixscreen-rollback \
-        /./helixscreen-rollback /../helixscreen-rollback /.//helixscreen-rollback \
-        /mnt/../helixscreen-rollback ./helixscreen-rollback helixscreen-rollback \
-        "" / /mnt/UDISK /mnt/UDISK/ /mnt/UDISK/helixscreen-rollback/ \
-        /mnt/UDISK/helixscreen-rollback.kept.1 /mnt/UDISK/helixscreen-rollback/helixscreen; do
-        ! _is_rollback_dir_path "$p" || fail "allowed removing '$p'"
-    done
-}
-
-@test "_is_rollback_dir_path: a rollback dir on a named mount is allowed" {
-    local p
-    for p in /mnt/UDISK/helixscreen-rollback /usr/data/helixscreen-rollback \
-        "/media/my disk/helixscreen-rollback" mnt/helixscreen-rollback; do
-        _is_rollback_dir_path "$p" || fail "refused removing '$p'"
-    done
+# However / is spelled, a rollback dir directly under it is never removed.
+@test "_is_rollback_dir_path allows only a rollback dir on a named mount" {
+    local want p
+    while IFS='=' read -r want p; do
+        [ "$(_is_rollback_dir_path "$p" && echo allow || echo refuse)" = "$want" ] ||
+            { echo "row: '$p': not $want"; return 1; }
+    done <<'ROWS'
+refuse=/helixscreen-rollback
+refuse=//helixscreen-rollback
+refuse=///helixscreen-rollback
+refuse=/./helixscreen-rollback
+refuse=/../helixscreen-rollback
+refuse=/.//helixscreen-rollback
+refuse=/mnt/../helixscreen-rollback
+refuse=./helixscreen-rollback
+refuse=helixscreen-rollback
+refuse=
+refuse=/
+refuse=/mnt/UDISK
+refuse=/mnt/UDISK/
+refuse=/mnt/UDISK/helixscreen-rollback/
+refuse=/mnt/UDISK/helixscreen-rollback.kept.1
+refuse=/mnt/UDISK/helixscreen-rollback/helixscreen
+allow=/mnt/UDISK/helixscreen-rollback
+allow=/usr/data/helixscreen-rollback
+allow=/media/my disk/helixscreen-rollback
+allow=mnt/helixscreen-rollback
+ROWS
 }

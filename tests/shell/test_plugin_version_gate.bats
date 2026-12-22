@@ -20,30 +20,24 @@ setup() {
 g() { git -C "$ROOT" -c user.name=t -c user.email=t@t -c core.hooksPath=.git/hooks "$@"; }
 commit() { g add moonraker-plugin; g commit -qm c; }
 
-@test "changed plugin code under the released version fails, naming the file" {
-    g tag v1.0.0
-    printf 'x = 2\n' > "$ROOT/moonraker-plugin/klippy/mod.py"
-    commit
-    run python3 "$CHECK" --repo-root "$ROOT"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"moonraker-plugin/klippy/mod.py"* ]]
-}
-
-@test "changed plugin code under a new version passes" {
-    g tag v1.0.0
-    printf 'x = 2\n' > "$ROOT/moonraker-plugin/klippy/mod.py"
-    printf 'PLUGIN_VERSION = "1.5.5"\n' > "$ROOT/moonraker-plugin/helix_print.py"
-    commit
-    run python3 "$CHECK" --repo-root "$ROOT"
-    [ "$status" -eq 0 ]
-}
-
-@test "a change to the plugin's tests needs no new version" {
-    g tag v1.0.0
-    printf 'x = 2\n' > "$ROOT/moonraker-plugin/tests/test_a.py"
-    commit
-    run python3 "$CHECK" --repo-root "$ROOT"
-    [ "$status" -eq 0 ]
+@test "changed plugin code needs a new version; changed plugin tests do not" {
+    local file version want base
+    base=$(g rev-parse HEAD)
+    while IFS='|' read -r file version want; do
+        echo "row: $file"
+        g reset -q --hard "$base"
+        g tag -f v1.0.0 >/dev/null
+        printf 'x = 2\n' > "$ROOT/moonraker-plugin/$file"
+        printf 'PLUGIN_VERSION = "%s"\n' "$version" > "$ROOT/moonraker-plugin/helix_print.py"
+        commit
+        run python3 "$CHECK" --repo-root "$ROOT"
+        [ "$status" -eq "$want" ] || { echo "row: $file $version: $output"; return 1; }
+        [ "$want" -eq 0 ] || contains "moonraker-plugin/$file" "$output"
+    done <<'ROWS'
+klippy/mod.py|1.5.4|1
+klippy/mod.py|1.5.5|0
+tests/test_a.py|1.5.4|0
+ROWS
 }
 
 @test "a tree with no release tag fails instead of passing unchecked" {
@@ -67,4 +61,3 @@ commit() { g add moonraker-plugin; g commit -qm c; }
     [ "$status" -eq 1 ]
     [[ "$output" == *"since v1.1.0"* ]]
 }
-

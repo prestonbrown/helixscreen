@@ -371,13 +371,9 @@ create_fake_aarch64_elf() {
 # stat -c) are correct there. Only the test host may differ, so the shims live
 # here rather than in scripts/lib/installer/.
 
-# Put a GNU-compatible `sed` on PATH when the host sed is BSD (macOS).
-#
-# BSD sed reads the argument after -i as a backup suffix, so GNU-style
-# `sed -i EXPR FILE` either errors ("sed: -e: No such file or directory") or
-# consumes EXPR as the suffix and then blocks reading stdin. Call this from
-# setup() in any test that runs `sed -i` itself or sources installer code
-# that does.
+# Rewrite GNU `sed -i EXPR` for a BSD host sed, which reads the next argument as
+# a backup suffix. For tests whose own code or sourced installer code edits in
+# place; a script that needs GNU regex escapes wants require_gnu_sed.
 install_gnu_sed_shim() {
     [ -n "${_HELIX_GNU_SED_SHIM:-}" ] && return 0
 
@@ -555,32 +551,8 @@ lacks() {
     esac
 }
 
-# GNU sed on a BSD host (macOS)
-#
-# BSD sed differs from GNU/BusyBox sed in two ways this suite trips over: it
-# needs `-i ''` where the others take a bare `-i`, and it does not expand `\n`
-# in a replacement. Both failures are loud but misleading -- "invalid command
-# code f" names the file, not the flag -- and one class of them is silent:
-# `sed -i "/tag/d" "$conf" 2>/dev/null || true` inside an installer module
-# returns 0 having changed nothing, so the test fails on an assertion about the
-# file rather than on sed.
-#
-# Rewriting the call sites is not the fix, and for half of them it is not even
-# possible. Tests that drive a DEVICE script are testing that script's real
-# `sed -i`, which is correct for its only target (BusyBox/Linux on a printer).
-# device-env-set-remote.sh in particular is REQUIRED to edit in place: a
-# temp-file+mv would replace the inode and turn a symlinked helixscreen.env into
-# a regular file, which is the exact regression one of its tests pins. The
-# remaining call sites are tests editing their own fixtures, and a portable
-# wrapper would still not give them BSD `\n` support, so they take the same
-# route rather than a second, weaker one.
-#
-# So: give the test a real GNU sed instead. Linux CI already has one and this is
-# a no-op there. On macOS, gnu-sed installs it as `gsed`, which we shim onto
-# PATH under the name `sed` for the duration of the test -- that reaches the
-# device script's own invocation too, since it calls a bare `sed`. With neither
-# available the test skips with an actionable message rather than failing on a
-# platform it was never written for.
+# Put a real GNU sed on PATH (gsed on macOS), or skip. For device scripts that
+# use `\n` in expressions, which no rewrite of -i gives BSD sed.
 require_gnu_sed() {
     if sed --version 2>/dev/null | grep -q GNU; then
         return 0
@@ -626,29 +598,12 @@ install_systemctl_shim() {
 
 [ -z "${HELIX_TEST_REAL_SYSTEMCTL:-}" ] && install_systemctl_shim
 
-# The shared app lock: serialising the files that own a live helix-screen
+# The shared app lock: one bats file at a time owns a running helix-screen,
+# since files run in parallel and the app's instance lock is per config dir.
 #
-# bats runs FILES in parallel, and only one of them may own a running app at a
-# time - the instance lock in the config dir is per-config-dir, so it does not
-# stop a sibling file from stopping, starting or killing an app the other file
-# is driving. Tests that bring an instance up hold this lock for as long as
-# they drive it.
-#
-# The lock is a DIRECTORY. mkdir is atomic on every POSIX filesystem, needs no
-# binary outside the shell, and behaves identically on a developer Mac and in
-# CI, so the path CI exercises is the path a developer runs. The alternatives
-# each lose a host: `flock` is util-linux and absent from macOS, and the
-# `exec {fd}>file` form that opens a descriptor for it needs bash 4.1 while
-# macOS ships bash 3.2; `shlock` is the mirror image, present on macOS and
-# absent from most Linux distributions, and it polls rather than blocks, so it
-# needs this same wait loop around it anyway. A perl wrapper would get a
-# kernel-backed lock released automatically when the holder dies, but holding
-# one across setup() -> test -> teardown() needs a background co-process and a
-# readiness handshake, and bash 3.2 has no `coproc` to build it with.
-#
-# What a directory costs is that a holder killed outright leaves it behind, so
-# the owner's pid inside it is the recovery handle: a waiter that finds a dead
-# owner breaks the lock and retries.
+# The lock is a directory: mkdir is atomic everywhere, while flock is missing on
+# macOS and shlock on most Linux. A killed holder leaves it behind, so the pid
+# inside lets a waiter break a dead owner's lock.
 HELIX_APP_LOCK_DIR="${TMPDIR:-/tmp}/helix-bats-app.lock.d"
 HELIX_APP_LOCK_HELD=""
 

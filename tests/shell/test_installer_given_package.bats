@@ -137,61 +137,41 @@ run_unnamed_arm_host() { # class machine args...
     run main --dry-run --local "$archive" "$@"
 }
 
-@test "an unnamed ARM host is refused when nothing names its platform" {
-    unset HELIX_APP_PLATFORM HELIX_SELF_UPDATE
-    run_unnamed_arm_host 02 b7
-    [ "$status" -eq 1 ]
-    contains "Unsupported platform: aarch64" "$output"
-}
-
-@test "an in-app update on an unnamed ARM host installs as the running app's platform" {
-    # The app's key comes first, over what the package's binary says.
-    HELIX_SELF_UPDATE=1 HELIX_APP_PLATFORM=pi run_unnamed_arm_host 01 28
-    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    contains "Platform pi, from the running HelixScreen" "$output"
-    contains "Install package: pi " "$output"
-}
-
-@test "an update from an app that names no platform takes the package binary's build" {
-    unset HELIX_APP_PLATFORM
-    HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 b7
-    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    contains "Platform pi, from the update package" "$output"
-    contains "Install package: pi " "$output"
-}
-
-@test "a 32-bit package updating a 64-bit kernel host installs as pi32" {
-    unset HELIX_APP_PLATFORM
-    ASSET=helixscreen-pi32.zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 01 28
-    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    contains "Platform pi32, from the update package" "$output"
-}
-
-@test "a pi package whose binary is not a pi build names no platform" {
-    unset HELIX_APP_PLATFORM
-    HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 3e
-    [ "$status" -eq 1 ]
-    contains "Unsupported platform: aarch64" "$output"
-    ASSET=helixscreen-pi32.zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 b7
-    [ "$status" -eq 1 ]
-    contains "Unsupported platform: aarch64" "$output"
-}
-
-@test "a device build's package names no platform, whatever its binary" {
-    unset HELIX_APP_PLATFORM
-    ASSET=helixscreen-snapmaker-u1.zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 b7
-    [ "$status" -eq 1 ]
-    contains "Unsupported platform: aarch64" "$output"
-    ASSET=helixscreen-k2.zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 01 28
-    [ "$status" -eq 1 ]
-    contains "Unsupported platform: aarch64" "$output"
-}
-
-@test "the zip an in-app update stages names its build too" {
-    unset HELIX_APP_PLATFORM
-    FORMAT=zip HELIX_SELF_UPDATE=1 run_unnamed_arm_host 02 b7
-    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    contains "Platform pi, from the update package" "$output"
+# The app's key comes first, over what the package's binary says, and a
+# platform detection finds comes before both (an Artillery M1 runs the pi build
+# but needs its m1 hooks).
+@test "an unnamed ARM host takes its platform from the app, else the update package, else is refused" {
+    local self app asset class machine format detected want
+    while read -r self app asset class machine format detected want; do
+        ( unset HELIX_APP_PLATFORM HELIX_SELF_UPDATE
+          [ "$self" = - ] || export HELIX_SELF_UPDATE=1
+          [ "$app" = - ] || export HELIX_APP_PLATFORM="$app"
+          [ "$detected" = - ] || DETECTED="$detected"
+          ASSET="helixscreen-$asset.zip" FORMAT="$format" run_unnamed_arm_host "$class" "$machine"
+          case "$want" in
+              refused*) [ "$status" -eq 1 ] && [[ "$output" == *"Unsupported platform: aarch64"* ]] ;;
+              m1) [[ "$output" == *"Detected platform: m1"* && "$output" != *"from the running HelixScreen"* ]] ;;
+              *-app) [ "$status" -eq 0 ] && [[ "$output" == *"Platform ${want%-app}, from the running HelixScreen"* &&
+                     "$output" == *"Install package: ${want%-app} "* ]] ;;
+              *) [ "$status" -eq 0 ] && [[ "$output" == *"Platform $want, from the update package"* ]] ;;
+          esac || { echo "$self $app $asset $class/$machine $format $detected, want $want ($status): $output"; exit 1; }
+          [ "$want" != refused-hint ] ||
+              [[ "$output" == *"Ignoring the platform hint: the running HelixScreen names $app"* ]] ||
+              { echo "$app: hint not logged"; exit 1; }
+        ) || return 1
+    done <<'EOF'
+- - pi 02 b7 tar - refused
+self pi pi 01 28 tar - pi-app
+self - pi 02 b7 tar - pi
+self - pi 02 b7 zip - pi
+self - pi32 01 28 tar - pi32
+self - pi 02 3e tar - refused
+self - pi32 02 b7 tar - refused
+self - snapmaker-u1 02 b7 tar - refused
+self - k2 01 28 tar - refused
+self ad5m pi 02 b7 tar - refused-hint
+self pi32 pi 02 b7 tar m1 m1
+EOF
 }
 
 # package_build_platform in a fresh POSIX shell under set -eu, as install.sh
@@ -251,53 +231,21 @@ survived" ] || fail "$sh: $output"
     done
 }
 
-@test "a manual install of the same package still needs detection" {
-    unset HELIX_APP_PLATFORM HELIX_SELF_UPDATE
-    run_unnamed_arm_host 02 b7
-    [ "$status" -eq 1 ]
-    contains "Unsupported platform: aarch64" "$output"
-}
-
-@test "a refused app platform is logged and the host stays unsupported" {
-    HELIX_SELF_UPDATE=1 HELIX_APP_PLATFORM=ad5m run_unnamed_arm_host 02 b7
-    [ "$status" -eq 1 ]
-    contains "Ignoring the platform hint: the running HelixScreen names ad5m" "$output"
-    contains "Unsupported platform: aarch64" "$output"
-}
-
-@test "a platform detection finds is kept over the app's key" {
-    # An Artillery M1 runs the pi build but needs its m1 hooks.
-    DETECTED=m1 HELIX_SELF_UPDATE=1 HELIX_APP_PLATFORM=pi32 run_unnamed_arm_host 02 b7
-    if contains "from the running HelixScreen" "$output"; then fail "hint replaced m1: $output"; fi
-    contains "Detected platform: m1" "$output"
-}
-
-@test "a positional .tar.gz or .zip that exists is --local" {
+@test "a positional archive that exists is --local; anything else, or a second one, is refused" {
     : > "$DL/helixscreen-pi-v1.2.3.tar.gz"
     : > "$DL/helixscreen-pi.zip"
+    : > "$DL/notes.txt"
     parse_installer_args "$DL/helixscreen-pi-v1.2.3.tar.gz"
     [ "$local_tarball" = "$DL/helixscreen-pi-v1.2.3.tar.gz" ]
     parse_installer_args --desktop "$DL/helixscreen-pi.zip"
     [ "$local_tarball" = "$DL/helixscreen-pi.zip" ]
-}
-
-@test "a positional that is not an existing archive is still an unknown option" {
-    run parse_installer_args "$DL/missing-v1.2.3.tar.gz"
-    [ "$status" -eq 1 ]
-    contains "Unknown option: $DL/missing-v1.2.3.tar.gz" "$output"
-    : > "$DL/notes.txt"
-    run parse_installer_args "$DL/notes.txt"
-    [ "$status" -eq 1 ]
-    contains "Unknown option" "$output"
-    run parse_installer_args bogus
-    [ "$status" -eq 1 ]
-    contains "Unknown option: bogus" "$output"
-}
-
-@test "two different archives are refused" {
-    : > "$DL/a-v1.tar.gz"
-    : > "$DL/b-v2.tar.gz"
-    run parse_installer_args --local "$DL/a-v1.tar.gz" "$DL/b-v2.tar.gz"
+    local arg
+    for arg in "$DL/missing-v1.2.3.tar.gz" "$DL/notes.txt" bogus; do
+        run parse_installer_args "$arg"
+        [ "$status" -eq 1 ] || fail "$arg accepted"
+        contains "Unknown option: $arg" "$output"
+    done
+    run parse_installer_args --local "$DL/helixscreen-pi.zip" "$DL/helixscreen-pi-v1.2.3.tar.gz"
     [ "$status" -eq 1 ]
     contains "one archive" "$output"
 }
@@ -313,13 +261,16 @@ survived" ] || fail "$sh: $output"
 
 # The package the installer was unpacked with
 
-@test "the installer installs the package it sits in, without the network" {
+@test "the installer installs the package it sits in, keeping links and modes, without the network" {
     make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip
     echo pkg > "$DL/helixscreen/ui_xml/marker.txt"
+    ln -s helix-screen "$DL/helixscreen/bin/helix-screen-link"
     run_main_from "$DL/helixscreen" --desktop
     [ "$status" -eq 0 ] || fail "main failed ($status): $output"
     contains "Installing the package next to this installer: v1.2.3-beta.4 (x86-desktop)" "$output"
     [ "$(cat "$DESK/ui_xml/marker.txt")" = pkg ]
+    [ -L "$DESK/bin/helix-screen-link" ]
+    [ -x "$DESK/bin/helix-screen" ]
     desktop_root_is_ours "$DESK"
     # Copied, not moved: the user's extracted package is left as it was.
     [ "$(cat "$DL/helixscreen/ui_xml/marker.txt")" = pkg ]
@@ -337,32 +288,53 @@ survived" ] || fail "$sh: $output"
     if reached_out; then fail "the dry run reached out: $(calls)"; fi
 }
 
-@test "the copy of the installer inside an installed tree resolves online" {
-    make_payload "$DESK" helixscreen-x86-desktop.zip
-    run_main_from "$DESK" --dry-run
-    [ "$status" -eq 0 ] || fail "dry run failed ($status): $output"
-    lacks "next to this installer" "$output"
-    called "NETWORK get_latest_version" || fail "an installed tree's installer did not resolve online: $(calls)"
+@test "an installed tree's installer resolves online, not from the tree it sits in" {
+    local dir
+    for dir in "$DESK" "$BATS_TEST_TMPDIR/opt/helixscreen"; do
+        make_payload "$dir" helixscreen-x86-desktop.zip
+        : > "$BATS_TEST_TMPDIR/calls.log"
+        run_main_from "$dir" --desktop --dry-run
+        [ "$status" -eq 0 ] || fail "$dir: dry run failed ($status): $output"
+        lacks "next to this installer" "$output"
+        called "NETWORK get_latest_version" || fail "$dir: did not resolve online: $(calls)"
+    done
 }
 
-@test "a package at a known install root is an install, not a package" {
-    make_payload "$BATS_TEST_TMPDIR/opt/helixscreen" helixscreen-x86.zip
-    run_main_from "$BATS_TEST_TMPDIR/opt/helixscreen" --desktop --dry-run
-    [ "$status" -eq 0 ] || fail "dry run failed ($status): $output"
-    lacks "next to this installer" "$output"
-    called "NETWORK get_latest_version" || fail "did not resolve online: $(calls)"
+@test "only a release tree of its own is a package" {
+    local shape want pkg
+    while read -r shape want; do
+        pkg="$DL/helixscreen"
+        [ "$shape" != flat-zip ] || pkg="$DL"
+        rm -rf "$DL/helixscreen"
+        make_payload "$pkg" helixscreen-x86-desktop.zip
+        case "$shape" in
+            no-release-info) rm "$pkg/release_info.json" ;;
+            # The release zip has no top-level directory: unzipped in place,
+            # its payload lands among whatever else the directory holds.
+            flat-zip) echo mine > "$pkg/tax-return.pdf" ;;
+        esac
+        ( installer_self_dir() { printf '%s\n' "$pkg"; }
+          [ "$shape" != self-update ] || HELIX_SELF_UPDATE=1
+          detect_package_beside_installer
+          [ "$shape" != install-dir ] || { INSTALL_DIR="$pkg" platform=x86-desktop; settle_package_beside_installer; }
+          [ "${package_dir:+yes}" = "${want#no}" ] ) || fail "$shape: want package=$want"
+    done <<'EOF'
+tar-layout yes
+no-release-info no
+self-update no
+install-dir no
+flat-zip no
+EOF
 }
 
-@test "a package built for another platform is refused, naming both" {
+@test "a package for another platform or board is refused, naming both" {
     make_payload "$DL/helixscreen" helixscreen-x86.zip
     run_main_from "$DL/helixscreen" --desktop
     [ "$status" -eq 1 ]
     contains "This package is for x86, but this computer needs x86-desktop" "$output"
     [ ! -e "$DESK" ]
     if reached_out; then fail "the refused run reached out: $(calls)"; fi
-}
 
-@test "a package for another board is refused on any platform" {
     make_payload "$DL/helixscreen" helixscreen-k2.zip
     installer_self_dir() { printf '%s\n' "$DL/helixscreen"; }
     platform=pi
@@ -372,14 +344,6 @@ survived" ] || fail "$sh: $output"
     run settle_package_beside_installer
     [ "$status" -eq 1 ]
     contains "This package is for k2, but this computer needs pi" "$output"
-}
-
-@test "a directory without release_info.json is no package" {
-    make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip
-    rm "$DL/helixscreen/release_info.json"
-    installer_self_dir() { printf '%s\n' "$DL/helixscreen"; }
-    detect_package_beside_installer
-    [ -z "$package_dir" ]
 }
 
 @test "--version and --update beside a package still go online" {
@@ -396,14 +360,6 @@ survived" ] || fail "$sh: $output"
     called "NETWORK get_latest_version" || fail "--update did not resolve online: $(calls)"
 }
 
-@test "an in-app update never takes the tree it runs from as a package" {
-    make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip
-    installer_self_dir() { printf '%s\n' "$DL/helixscreen"; }
-    HELIX_SELF_UPDATE=1
-    detect_package_beside_installer
-    [ -z "$package_dir" ]
-}
-
 # A version with no build for this platform
 
 manifest() { # version assets...
@@ -416,109 +372,32 @@ manifest() { # version assets...
     printf '    "zz": {}\n  }\n}\n'
 }
 
-stub_channels() {
-    _fetch_channel_manifest() {
-        case "$1" in
-            stable) _R2_MANIFEST=$(manifest 1.0.5 pi x86) ;;
-            beta) _R2_MANIFEST=$(manifest 1.1.0-beta.9 pi x86 x86-desktop) ;;
-            *) return 1 ;;
-        esac
-    }
+
+@test "a missing build hints the release that has this platform, never the one that failed" {
     _url_probe() { echo missing; }
-}
-
-@test "a missing build names the release that has this platform" {
-    stub_channels
-    platform=x86-desktop
-    run probe_release v1.0.5 x86-desktop
-    [ "$status" -eq 1 ]
-    contains "No HelixScreen v1.0.5 release for x86-desktop." "$output"
-    contains "--version v1.1.0-beta.9" "$output"
-    contains "sh -s -- --desktop --version v1.1.0-beta.9" "$output"
-}
-
-@test "a missing build off the desktop flavour gives the command without --desktop" {
-    stub_channels
-    _fetch_channel_manifest() {
-        case "$1" in
-            stable) _R2_MANIFEST=$(manifest 1.0.5 pi) ;;
-            beta) _R2_MANIFEST=$(manifest 1.1.0-beta.9 pi k2) ;;
-            *) return 1 ;;
-        esac
-    }
-    platform=k2
-    run probe_release v1.0.5 k2
-    [ "$status" -eq 1 ]
-    contains "--version v1.1.0-beta.9" "$output"
-    contains "sh -s -- --version v1.1.0-beta.9" "$output"
-    lacks "--desktop" "$output"
-}
-
-@test "a missing build with no release found gives the generic --version hint" {
-    _url_probe() { echo missing; }
-    platform=x86-desktop
-    run probe_release v1.0.5 x86-desktop
-    [ "$status" -eq 1 ]
-    contains "No HelixScreen v1.0.5 release for x86-desktop." "$output"
-    contains "--version" "$output"
-    lacks "v1.1.0-beta.9" "$output"
-}
-
-@test "a missing build never offers the version that just failed" {
-    # The manifest lists the platform, yet every URL for it answered 404.
-    _fetch_channel_manifest() { _R2_MANIFEST=$(manifest 1.0.5 pi x86-desktop); }
-    _url_probe() { echo missing; }
-    platform=x86-desktop
-    run probe_release v1.0.5 x86-desktop
-    [ "$status" -eq 1 ]
-    lacks "--version v1.0.5" "$output"
-    contains "--version vX.Y.Z" "$output"
-}
-
-@test "a package that is this run's INSTALL_DIR is the install, not a package" {
-    make_payload "$HOME/helixscreen" helixscreen-pi.zip
-    installer_self_dir() { printf '%s\n' "$HOME/helixscreen"; }
-    platform=pi
-    detect_package_beside_installer
-    [ "$package_dir" = "$HOME/helixscreen" ]
-    INSTALL_DIR="$HOME/helixscreen"
-    settle_package_beside_installer
-    [ -z "$package_dir" ]
-}
-
-# The channel a handed-over package puts the install on
-
-# What is and is not a package
-
-@test "a flat zip unpacked among other files is not a package" {
-    # The release zip has no top-level directory: unzipped in place, its
-    # payload lands among whatever else the directory holds.
-    make_payload "$DL" helixscreen-x86-desktop.zip
-    echo mine > "$DL/tax-return.pdf"
-    installer_self_dir() { printf '%s\n' "$DL"; }
-    detect_package_beside_installer
-    [ -z "$package_dir" ]
-
-    run_main_from "$DL" --desktop --dry-run
-    [ "$status" -eq 0 ] || fail "dry run failed ($status): $output"
-    lacks "next to this installer" "$output"
-    called "NETWORK get_latest_version" || fail "did not resolve online: $(calls)"
-}
-
-@test "the tar layout's helixscreen directory is a package" {
-    make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip
-    installer_self_dir() { printf '%s\n' "$DL/helixscreen"; }
-    detect_package_beside_installer
-    [ "$package_dir" = "$DL/helixscreen" ]
-}
-
-@test "the copy keeps the package's symlinks and executable bits" {
-    make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip
-    ln -s helix-screen "$DL/helixscreen/bin/helix-screen-link"
-    run_main_from "$DL/helixscreen" --desktop
-    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    [ -L "$DESK/bin/helix-screen-link" ]
-    [ -x "$DESK/bin/helix-screen" ]
+    # platform | stable assets | beta assets | hint | must not appear
+    local plat stable beta hint absent
+    while IFS='|' read -r plat stable beta hint absent; do
+        STABLE="$stable" BETA="$beta"
+        _fetch_channel_manifest() {
+            case "$1" in
+                stable) [ -n "$STABLE" ] && _R2_MANIFEST=$(manifest 1.0.5 $STABLE) ;;
+                beta) [ -n "$BETA" ] && _R2_MANIFEST=$(manifest 1.1.0-beta.9 $BETA) ;;
+                *) return 1 ;;
+            esac
+        }
+        platform="$plat"
+        run probe_release v1.0.5 "$plat"
+        [ "$status" -eq 1 ] || fail "$plat '$beta': status $status"
+        contains "No HelixScreen v1.0.5 release for $plat." "$output"
+        contains "$hint" "$output"
+        lacks "$absent" "$output"
+    done <<'EOF'
+x86-desktop|pi x86|pi x86 x86-desktop|sh -s -- --desktop --version v1.1.0-beta.9|--version v1.0.5
+k2|pi|pi k2|sh -s -- --version v1.1.0-beta.9|--desktop
+x86-desktop|||--version|v1.1.0-beta.9
+x86-desktop|pi x86-desktop||--version vX.Y.Z|--version v1.0.5
+EOF
 }
 
 @test "a package whose size cannot be measured is refused, not sized as zero" {
@@ -537,66 +416,42 @@ stub_channels() {
 
 env_channel() { R2_CHANNEL=$1; _R2_CHANNEL_FROM_ENV=yes; }
 
-@test "R2_CHANNEL=beta on a fresh desktop install is recorded for the app" {
+@test "desktop e2e: a beta install records the beta channel, whichever way it came" {
     export HELIX_STATE_VAR_LIB="$BATS_TEST_TMPDIR/var-lib" HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/root-home"
-    make_archive helixscreen-x86-desktop.zip helixscreen-x86-desktop-v1.2.3.tar.gz
-    env_channel beta
-    run_main_from "$BATS_TEST_TMPDIR/elsewhere" --desktop "$DL/helixscreen-x86-desktop-v1.2.3.tar.gz"
-    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["update"]["channel"])' "$DESK/config/settings.json")" = 1 ] \
-        || fail "no beta channel recorded: $(cat "$DESK/config/settings.json" 2>&1)"
+    local beta="$DL/helixscreen-x86-desktop-v1.2.3-beta.4.tar.gz" plain="$DL/helixscreen-x86-desktop-v1.2.3.tar.gz"
+    make_archive helixscreen-x86-desktop.zip "${beta##*/}"
+    cp "$beta" "$plain"
+    make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip 1.2.3-beta.4
+    # The CDN: the release exists, and downloading it stages the archive.
+    _url_probe() { echo found; }
+    download_release() { use_local_tarball "$beta"; }
+    local way
+    for way in env-channel package archive version; do
+        rm -rf "$DESK"
+        ( case "$way" in
+              env-channel) env_channel beta; run_main_from "$BATS_TEST_TMPDIR/elsewhere" --desktop "$plain" ;;
+              package) run_main_from "$DL/helixscreen" ;;
+              archive) run_main_from "$BATS_TEST_TMPDIR/elsewhere" --desktop "$beta" ;;
+              version) run_main_from "$BATS_TEST_TMPDIR/elsewhere" --desktop --version v1.2.3-beta.4 ;;
+          esac
+          [ "$status" -eq 0 ] || { echo "$way: main failed ($status): $output"; exit 1; }
+          [ "$(desk_channel)" = 1 ] || { echo "$way: no beta channel"; exit 1; } ) || return 1
+    done
     [ ! -e "$HELIX_STATE_VAR_LIB" ]
     [ ! -e "$HELIX_STATE_ROOT_HOME" ]
 }
 
-@test "R2_CHANNEL=beta never replaces the channel an existing install chose" {
+@test "desktop e2e: an existing install's saved channel wins over a beta package and R2_CHANNEL" {
     export HELIX_STATE_VAR_LIB="$BATS_TEST_TMPDIR/var-lib" HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/root-home"
     make_payload "$DESK" helixscreen-x86-desktop.zip 1.2.2
     printf '{"config_version":3,"update":{"channel":0}}\n' > "$DESK/config/settings.json"
-    make_archive helixscreen-x86-desktop.zip helixscreen-x86-desktop-v1.2.3.tar.gz
+    make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip 1.2.3-beta.4
     env_channel beta
-    run_main_from "$BATS_TEST_TMPDIR/elsewhere" --desktop "$DL/helixscreen-x86-desktop-v1.2.3.tar.gz"
+    run_main_from "$DL/helixscreen"
     [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["update"]["channel"])' "$DESK/config/settings.json")" = 0 ]
+    [ "$(desk_channel)" = 0 ]
 }
 
 # A desktop install of a beta records the beta channel, whichever way it came
 
 desk_channel() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["update"]["channel"])' "$DESK/config/settings.json"; }
-
-@test "desktop e2e: the beta package beside the installer records the beta channel" {
-    export HELIX_STATE_VAR_LIB="$BATS_TEST_TMPDIR/var-lib" HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/root-home"
-    make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip 1.2.3-beta.4
-    run_main_from "$DL/helixscreen"
-    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    [ "$(desk_channel)" = 1 ] || fail "no beta channel: $(cat "$DESK/config/settings.json" 2>&1)"
-}
-
-@test "desktop e2e: a beta archive named on the command line records the beta channel" {
-    export HELIX_STATE_VAR_LIB="$BATS_TEST_TMPDIR/var-lib" HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/root-home"
-    make_archive helixscreen-x86-desktop.zip helixscreen-x86-desktop-v1.2.3-beta.4.tar.gz
-    run_main_from "$BATS_TEST_TMPDIR/elsewhere" --desktop "$DL/helixscreen-x86-desktop-v1.2.3-beta.4.tar.gz"
-    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    [ "$(desk_channel)" = 1 ] || fail "no beta channel: $(cat "$DESK/config/settings.json" 2>&1)"
-}
-
-@test "desktop e2e: --version of a beta records the beta channel" {
-    export HELIX_STATE_VAR_LIB="$BATS_TEST_TMPDIR/var-lib" HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/root-home"
-    make_archive helixscreen-x86-desktop.zip helixscreen-x86-desktop-v1.2.3-beta.4.tar.gz
-    # The CDN: the release exists, and downloading it stages the archive.
-    _url_probe() { echo found; }
-    download_release() { use_local_tarball "$DL/helixscreen-x86-desktop-v1.2.3-beta.4.tar.gz"; }
-    run_main_from "$BATS_TEST_TMPDIR/elsewhere" --desktop --version v1.2.3-beta.4
-    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    [ "$(desk_channel)" = 1 ] || fail "no beta channel: $(cat "$DESK/config/settings.json" 2>&1)"
-}
-
-@test "desktop e2e: a beta package keeps the channel an existing desktop install saved" {
-    export HELIX_STATE_VAR_LIB="$BATS_TEST_TMPDIR/var-lib" HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/root-home"
-    make_payload "$DESK" helixscreen-x86-desktop.zip 1.2.2
-    printf '{"config_version":3,"update":{"channel":0}}\n' > "$DESK/config/settings.json"
-    make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip 1.2.3-beta.4
-    run_main_from "$DL/helixscreen"
-    [ "$status" -eq 0 ] || fail "main failed ($status): $output"
-    [ "$(desk_channel)" = 0 ]
-}

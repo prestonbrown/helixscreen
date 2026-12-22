@@ -82,16 +82,17 @@ EOF
     . "$patched"
 }
 
-@test "self-heal: clobbered wrapper (stock live + backup present) is re-wrapped" {
+@test "self-heal: a clobbered wrapper (stock live + backup present) is re-wrapped and reaches helixscreen" {
     _make_stock_sibling grumpyscreen   # upgrade restored stock over our overlay
     _make_backup grumpyscreen          # but the installer's backup survives
     run helix_platform_reassert_wrappers
     [ "$status" -eq 0 ]
     grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/grumpyscreen"
-    grep -q "exec .*/etc/init.d/helixscreen" "$MOCK_ROOT/etc/init.d/grumpyscreen"
     [ -x "$MOCK_ROOT/etc/init.d/grumpyscreen" ]
-    # Self-heal must NOT touch or overwrite the backup.
     grep -q "stock grumpyscreen" "$MOCK_ROOT/etc/init.d/grumpyscreen.helix-bak"
+    run "$MOCK_ROOT/etc/init.d/grumpyscreen" start
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"helixscreen start"* ]]
 }
 
 @test "self-heal: non-CC1 (no update-cosmos) is a no-op on everything" {
@@ -103,16 +104,6 @@ EOF
     # Guard failed → stock file left in place, NOT re-wrapped.
     refute grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/grumpyscreen"
     grep -q "stock grumpyscreen" "$MOCK_ROOT/etc/init.d/grumpyscreen"
-}
-
-@test "self-heal: re-asserted wrapper execs into helixscreen init" {
-    _make_stock_sibling grumpyscreen
-    _make_backup grumpyscreen
-    helix_platform_reassert_wrappers
-    # gui-switcher's launch path: running the sibling reaches helixscreen.
-    run "$MOCK_ROOT/etc/init.d/grumpyscreen" start
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"helixscreen start"* ]]
 }
 
 @test "cc1 hook: platform_pre_start exports HELIX_GUI_PIDFILE for gui-switcher stop" {

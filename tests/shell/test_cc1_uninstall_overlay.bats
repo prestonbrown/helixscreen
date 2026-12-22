@@ -160,18 +160,6 @@ setup() {
     [ ! -e "$DROP_CACHES" ]
 }
 
-@test "cc1 overlay uninstall: an overlay whose lower layer is not the root's /etc counts as unknown" {
-    sed -i 's|lowerdir=/etc|lowerdir=/media/etc|' "$MOUNTS"
-    _image_ships grumpyscreen "image grumpyscreen, current"
-    _wrap grumpyscreen "old grumpyscreen from the first install"
-
-    run cosmos_restore
-    [ "$status" -eq 0 ]
-
-    contains "WARN: Cannot read the /etc overlay layers" "$output"
-    grep -q "old grumpyscreen from the first install" "$UPPER/init.d/grumpyscreen"
-}
-
 # Run the COSMOS block the way both removal doors run it: sourced by a shell
 # with errexit on, not inside bats `run`, which turns errexit off.
 # Args: $1.. = the shell command (bash, busybox sh, ...)
@@ -188,8 +176,10 @@ _cosmos_restore_errexit() {
     ' cosmos "$WORKTREE_ROOT" "$BATS_TEST_TMPDIR/cosmos_restore.sh" 2>&1
 }
 
+# A lower layer that is not the root's /etc cannot be read for what the image ships.
 @test "cc1 overlay uninstall: an unreadable lower layer falls back under errexit in every shell" {
     sed -i 's|lowerdir=/etc|lowerdir=/media/etc|' "$MOUNTS"
+    _image_ships grumpyscreen "image grumpyscreen, current"
     _wrap grumpyscreen "old grumpyscreen from the first install"
 
     for sh in bash "busybox sh"; do
@@ -294,3 +284,49 @@ _sudo_pinned_wrapper() {
     grep -q "old grumpyscreen from the first install" "$UPPER/init.d/grumpyscreen"
 }
 
+
+# A root with no overlay on /etc: the backups are the originals.
+_plain_etc() {
+    printf '/dev/root / squashfs ro,relatime 0 0\n' > "$MOUNTS"
+}
+
+@test "cc1 uninstall: every wrapped sibling gets its backup back, a stale backup is only dropped" {
+    _plain_etc
+    _wrap grumpyscreen "stock grumpyscreen"
+    _wrap atomscreen "stock atomscreen"
+    # An upgrade already put the stock script back over our wrapper.
+    printf '#!/bin/sh\n# restored by upgrade\n' > "$UPPER/init.d/guppyscreen"
+    printf '#!/bin/sh\n# older copy\n' > "$UPPER/init.d/guppyscreen.helix-bak"
+
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+
+    local s want
+    for s in grumpyscreen:"stock grumpyscreen" atomscreen:"stock atomscreen" guppyscreen:"restored by upgrade"; do
+        want="${s#*:}" s="${s%%:*}"
+        grep -q "$want" "$UPPER/init.d/$s" || fail "$s: not $want"
+        refute grep -q HELIXSCREEN_WRAPPER "$UPPER/init.d/$s"
+        [ ! -e "$UPPER/init.d/$s.helix-bak" ] || fail "$s: backup left"
+    done
+}
+
+@test "cc1 uninstall: a wrapper with no backup stays, on a plain /etc" {
+    _plain_etc
+    _wrap grumpyscreen
+    run cosmos_restore
+    [ "$status" -eq 0 ]
+    [ -f "$UPPER/init.d/grumpyscreen" ]
+}
+
+# Only the legacy invalid value is ours to revert.
+@test "cc1 uninstall: cosmos.conf screen_ui is reverted only from 'helixscreen'" {
+    local conf="$UPPER/klipper/config/cosmos.conf" had want
+    while read -r had want; do
+        printf '[ui]\nscreen_ui = %s\n' "$had" > "$conf"
+        cosmos_restore >/dev/null
+        grep -qx "screen_ui = $want" "$conf" || fail "screen_ui $had: $(cat "$conf")"
+    done <<'EOF'
+helixscreen grumpyscreen
+guppyscreen guppyscreen
+EOF
+}

@@ -72,15 +72,23 @@ bound() {
         dns="192.168.50.1 1.1.1.1" domain=wifi.lan sh "$SCRIPT" bound
 }
 
+# An untagged resolver file is another interface's: its lines stay first and no
+# search line is added.
 @test "with no other default route, Wi-Fi takes metric 0 and writes the resolver" {
-    run bound
-    [ "$status" -eq 0 ]
-
-    grep -q "wlan0 192.168.50.20 netmask 255.255.255.0" "$IFCONFIG_LOG"
-    [ "$(cat "$ROUTES")" = "192.168.50.1 wlan0 0" ]
-    [ "$(cat "$HELIX_RESOLV_CONF")" = "search wifi.lan # wlan0
+    local before head
+    for before in "" "nameserver 10.0.0.1"; do
+        : > "$ROUTES"
+        rm -f "$HELIX_RESOLV_CONF"
+        [ -z "$before" ] || echo "$before" > "$HELIX_RESOLV_CONF"
+        head="${before:-search wifi.lan # wlan0}"
+        run bound
+        [ "$status" -eq 0 ]
+        grep -q "wlan0 192.168.50.20 netmask 255.255.255.0" "$IFCONFIG_LOG"
+        [ "$(cat "$ROUTES")" = "192.168.50.1 wlan0 0" ] || fail "'$before': $(cat "$ROUTES")"
+        [ "$(cat "$HELIX_RESOLV_CONF")" = "$head
 nameserver 192.168.50.1 # wlan0
-nameserver 1.1.1.1 # wlan0" ]
+nameserver 1.1.1.1 # wlan0" ] || fail "'$before': $(cat "$HELIX_RESOLV_CONF")"
+    done
 }
 
 @test "with Ethernet's default route present, Wi-Fi's goes behind it and adds no search line" {
@@ -95,15 +103,6 @@ nameserver 1.1.1.1 # wlan0" ]
 192.168.50.1 wlan0 600" ]
     [ "$(cat "$HELIX_RESOLV_CONF")" = "search office.lan # eth0
 nameserver 10.0.0.1 # eth0
-nameserver 192.168.50.1 # wlan0
-nameserver 1.1.1.1 # wlan0" ]
-}
-
-@test "an untagged resolver file also keeps its search line and comes first" {
-    printf 'nameserver 10.0.0.1\n' > "$HELIX_RESOLV_CONF"
-    run bound
-    [ "$status" -eq 0 ]
-    [ "$(cat "$HELIX_RESOLV_CONF")" = "nameserver 10.0.0.1
 nameserver 192.168.50.1 # wlan0
 nameserver 1.1.1.1 # wlan0" ]
 }
@@ -153,36 +152,28 @@ nameserver 1.1.1.1 # wlan0" ]
     [ -z "$(ls -A "$BATS_TEST_TMPDIR/target-dir" | grep -v '^resolv.conf$')" ]
 }
 
-@test "an unplugged cable's leftover default route does not push Wi-Fi back" {
+@test "a cable with no carrier does not rank Wi-Fi back, at bound or at a renew" {
     echo "10.0.0.1 eth0 0" > "$ROUTES"
     carrier eth0 0
     run bound
     [ "$status" -eq 0 ]
     [ "$(cat "$ROUTES")" = "10.0.0.1 eth0 0
 192.168.50.1 wlan0 0" ]
-}
 
-@test "a renew after the cable is pulled re-ranks Wi-Fi, adding the new route first" {
-    echo "10.0.0.1 eth0 0" > "$ROUTES"
-    carrier eth0 1
-    bound
-    [ "$(grep wlan0 "$ROUTES")" = "192.168.50.1 wlan0 600" ]
-
-    carrier eth0 0
-    : > "$ROUTE_LOG"
-    interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 router=192.168.50.1 \
-        dns="192.168.50.1" sh "$SCRIPT" renew
-    [ "$(grep wlan0 "$ROUTES")" = "192.168.50.1 wlan0 0" ]
-    [ "$(cat "$ROUTE_LOG")" = "add 192.168.50.1 wlan0 0
-del 192.168.50.1 wlan0 600" ]
-
-    carrier eth0 1
-    : > "$ROUTE_LOG"
-    interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 router=192.168.50.1 \
-        dns="192.168.50.1" sh "$SCRIPT" renew
-    [ "$(grep wlan0 "$ROUTES")" = "192.168.50.1 wlan0 600" ]
-    [ "$(cat "$ROUTE_LOG")" = "add 192.168.50.1 wlan0 600
-del 192.168.50.1 wlan0 0" ]
+    # Each renew adds the new route before deleting the old one.
+    local link metric old
+    while read -r link metric old; do
+        carrier eth0 "$link"
+        : > "$ROUTE_LOG"
+        interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 router=192.168.50.1 \
+            dns="192.168.50.1" sh "$SCRIPT" renew
+        [ "$(grep wlan0 "$ROUTES")" = "192.168.50.1 wlan0 $metric" ] &&
+            [ "$(cat "$ROUTE_LOG")" = "add 192.168.50.1 wlan0 $metric
+del 192.168.50.1 wlan0 $old" ] || fail "carrier $link: $(cat "$ROUTE_LOG")"
+    done <<'EOF'
+1 600 0
+0 0 600
+EOF
 }
 
 @test "a route that cannot be added leaves the old one in place" {

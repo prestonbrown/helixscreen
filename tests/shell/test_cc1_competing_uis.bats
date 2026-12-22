@@ -100,49 +100,20 @@ EOF
     . "$patched"
 }
 
-@test "cc1: all three siblings are wrapped, executable, and carry the marker" {
-    found_any=false
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    for s in grumpyscreen guppyscreen atomscreen; do
-        grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/$s"
-        grep -q "exec .*/etc/init.d/helixscreen" "$MOCK_ROOT/etc/init.d/$s"
-        [ -x "$MOCK_ROOT/etc/init.d/$s" ]
+@test "cc1: all three siblings are wrapped, the backups stay stock over a re-run, and gui-switcher reaches helixscreen" {
+    local run s
+    for run in first second; do
+        found_any=false
+        run stop_cc1_competing_uis
+        [ "$status" -eq 0 ]
+        for s in grumpyscreen guppyscreen atomscreen; do
+            grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/$s" && [ -x "$MOCK_ROOT/etc/init.d/$s" ] ||
+                fail "$run run: $s is not wrapped"
+            grep -q "Stock COSMOS $s" "$MOCK_ROOT/etc/init.d/$s.helix-bak" &&
+                ! grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/$s.helix-bak" ||
+                fail "$run run: $s backup is not the stock script"
+        done
     done
-}
-
-@test "cc1: each sibling .helix-bak holds the STOCK original, not the wrapper" {
-    found_any=false
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    for s in grumpyscreen guppyscreen atomscreen; do
-        [ -f "$MOCK_ROOT/etc/init.d/$s.helix-bak" ]
-        grep -q "Stock COSMOS $s" "$MOCK_ROOT/etc/init.d/$s.helix-bak"
-        # The backup must be the real UI, never our own wrapper.
-        refute grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/$s.helix-bak"
-    done
-}
-
-@test "cc1: idempotent re-run does not overwrite any sibling .helix-bak" {
-    found_any=false
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    for s in grumpyscreen guppyscreen atomscreen; do
-        cp -p "$MOCK_ROOT/etc/init.d/$s.helix-bak" "$MOCK_ROOT/$s.bak1"
-    done
-    sleep 1
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    for s in grumpyscreen guppyscreen atomscreen; do
-        diff "$MOCK_ROOT/$s.bak1" "$MOCK_ROOT/etc/init.d/$s.helix-bak"
-        refute grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/$s.helix-bak"
-    done
-}
-
-@test "cc1: gui-switcher invoking grumpyscreen now reaches helixscreen" {
-    found_any=false
-    stop_cc1_competing_uis >/dev/null
-    # Simulate gui-switcher's call path: exec /etc/init.d/<config-manager value> start
     run "$MOCK_ROOT/etc/init.d/grumpyscreen" start
     [ "$status" -eq 0 ]
     [[ "$output" == *"helixscreen start"* ]]
@@ -186,4 +157,3 @@ EOF
     grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/grumpyscreen"
     grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/guppyscreen"
 }
-

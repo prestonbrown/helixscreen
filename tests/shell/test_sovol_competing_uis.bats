@@ -84,68 +84,18 @@ EOF
     echo "$bin"
 }
 
-@test "sovol handler: chmod-a-x's the mksclient binary and records it" {
-    local bin
+@test "a Sovol host: mksclient is killed, parked and recorded, and the camera-light GPIO released" {
+    local bin kill_log="$BATS_TEST_TMPDIR/kill.log" unexport="$MOCK_ROOT/sys/class/gpio/unexport"
     bin="$(write_mksclient)"
-    [ -x "$bin" ]
-
-    kill_process_by_name() { return 1; }
-    export -f kill_process_by_name
-
-    found_any=false
-    run stop_sovol_competing_uis
-    [ "$status" -eq 0 ]
-
-    # Execute bit removed (persistent, reversible disable of the binary)...
-    [ ! -x "$bin" ]
-    # ...and recorded as a sysv-chmod entry whose path is the binary itself.
-    grep -qF "sysv-chmod:$bin" "$DISABLED_SERVICES_FILE"
-}
-
-@test "sovol handler: kills the running mksclient process by name" {
-    write_mksclient >/dev/null
-
-    local kill_log="$BATS_TEST_TMPDIR/handler_kill.log"
-    kill_process_by_name() { echo "$1" >> "$kill_log"; return 1; }
-    export -f kill_process_by_name
-
-    found_any=false
-    run stop_sovol_competing_uis
-    [ "$status" -eq 0 ]
-    grep -qw "mksclient" "$kill_log"
-}
-
-@test "sovol handler: unexports GPIO 67 when the camera-light line is exported" {
-    write_mksclient >/dev/null
-
-    # Simulate mksclient having exported the camera-light GPIO.
     mkdir -p "$MOCK_ROOT/sys/class/gpio/gpio67"
-    local unexport="$MOCK_ROOT/sys/class/gpio/unexport"
     : > "$unexport"
-
-    kill_process_by_name() { return 1; }
-    export -f kill_process_by_name
-
-    found_any=false
-    run stop_sovol_competing_uis
-    [ "$status" -eq 0 ]
-
-    # The handler wrote "67" to the unexport node to release the line.
-    grep -qx "67" "$unexport"
-}
-
-@test "sovol handler: dispatch fires the handler when the binary exists" {
-    local bin
-    bin="$(write_mksclient)"
-
     mock_command_script "systemctl" "exit 1"
-    kill_process_by_name() { return 1; }
+    kill_process_by_name() { echo "$1" >> "$BATS_TEST_TMPDIR/kill.log"; return 1; }
     export -f kill_process_by_name
-
     run stop_competing_uis
     [ "$status" -eq 0 ]
-
-    # The full dispatch path disabled the binary via the dedicated handler.
     [ ! -x "$bin" ]
     grep -qF "sysv-chmod:$bin" "$DISABLED_SERVICES_FILE"
+    grep -qw "mksclient" "$kill_log"
+    grep -qx "67" "$unexport"
 }

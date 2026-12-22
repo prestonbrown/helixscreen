@@ -13,32 +13,14 @@ REQUIRED_FUNCTIONS="platform_stop_competing_uis platform_enable_backlight platfo
 
 # --- Hook contract tests: every hook file must define all 5 functions ---
 
-@test "forgex hooks define all required functions" {
-    ( . "$HOOKS_DIR/hooks-ad5m-forgex.sh"
-      for func in $REQUIRED_FUNCTIONS; do
-          type "$func" >/dev/null 2>&1
-      done )
-}
-
-@test "kmod hooks define all required functions" {
-    ( . "$HOOKS_DIR/hooks-ad5m-kmod.sh"
-      for func in $REQUIRED_FUNCTIONS; do
-          type "$func" >/dev/null 2>&1
-      done )
-}
-
-@test "pi hooks define all required functions" {
-    ( . "$HOOKS_DIR/hooks-pi.sh"
-      for func in $REQUIRED_FUNCTIONS; do
-          type "$func" >/dev/null 2>&1
-      done )
-}
-
-@test "zmod hooks define all required functions" {
-    ( . "$HOOKS_DIR/hooks-ad5m-zmod.sh"
-      for func in $REQUIRED_FUNCTIONS; do
-          type "$func" >/dev/null 2>&1
-      done )
+@test "every hooks file defines all required functions" {
+    local hooks func
+    for hooks in $HOOK_FILES hooks-ad5x-forgex.sh; do
+        for func in $REQUIRED_FUNCTIONS; do
+            ( . "$HOOKS_DIR/$hooks"; type "$func" >/dev/null 2>&1 ) ||
+                { echo "row: $hooks: no $func"; return 1; }
+        done
+    done
 }
 
 # The ad5m-zmod hook is shared by AD5M-ZMOD and AD5X (scripts/lib/installer/main.sh
@@ -81,48 +63,23 @@ REQUIRED_FUNCTIONS="platform_stop_competing_uis platform_enable_backlight platfo
     esac
 }
 
-@test "zmod hook creates its log directory before the app needs it" {
+@test "zmod hook creates its log directory and keeps rotation tight for the 107 MB AD5M" {
     grep -q 'mkdir -p "/opt/config/mod_data/log"' "$HOOKS_DIR/hooks-ad5m-zmod.sh"
-}
-
-@test "zmod hook keeps rotation tight for the 107 MB AD5M" {
     run sh -c '
-        HOOKS_DIR="'"$HOOKS_DIR"'"
-        . "$HOOKS_DIR/hooks-ad5m-zmod.sh"
+        . "$1/hooks-ad5m-zmod.sh"
         mkdir() { :; }
         touch() { :; }
         platform_pre_start >/dev/null 2>&1
         echo "bytes=$HELIX_LOG_ROTATE_BYTES files=$HELIX_LOG_ROTATE_FILES"
-    '
+    ' sh "$HOOKS_DIR"
     [ "$status" -eq 0 ]
     contains "bytes=1048576" "$output"
-    [[ "$output" == *"files=3"* ]]
-}
-
-@test "k1 hooks define all required functions" {
-    ( . "$HOOKS_DIR/hooks-k1.sh"
-      for func in $REQUIRED_FUNCTIONS; do
-          type "$func" >/dev/null 2>&1
-      done )
-}
-
-@test "snapmaker-u1 hooks define all required functions" {
-    ( . "$HOOKS_DIR/hooks-snapmaker-u1.sh"
-      for func in $REQUIRED_FUNCTIONS; do
-          type "$func" >/dev/null 2>&1
-      done )
+    contains "files=3" "$output"
 }
 
 # --- Shellcheck compliance ---
 
 # --- Syntax validity ---
-
-@test "k2 hooks define all required functions" {
-    ( . "$HOOKS_DIR/hooks-k2.sh"
-      for func in $REQUIRED_FUNCTIONS; do
-          type "$func" >/dev/null 2>&1
-      done )
-}
 
 # A mock server left running by a failed assertion would never exit.
 MOCK_SERVER_PID=""
@@ -223,13 +180,6 @@ s.serve_forever()
 
 INIT_SCRIPT="config/helixscreen.init"
 
-@test "cc1 hooks define all required functions" {
-    ( . "$HOOKS_DIR/hooks-cc1.sh"
-      for func in $REQUIRED_FUNCTIONS; do
-          type "$func" >/dev/null 2>&1 || exit 1
-      done )
-}
-
 # Runs the cc1 stop hook with `pidof` reporting $1 as the only running UI and
 # the signalling and sleeping commands recorded instead of executed.
 run_cc1_stop_hook() {
@@ -255,13 +205,6 @@ run_cc1_stop_hook() {
     [ "$status" -eq 0 ]
     ! echo "$output" | grep -q "sleep"
     ! echo "$output" | grep -q "killall"
-}
-
-@test "qidi hooks define all required functions" {
-    ( . "$HOOKS_DIR/hooks-qidi.sh"
-      for func in $REQUIRED_FUNCTIONS; do
-          type "$func" >/dev/null 2>&1
-      done )
 }
 
 # The hook ships to the device and runs at boot with none of the installer
@@ -318,19 +261,24 @@ run_cc1_stop_hook() {
     [[ "$output" != *"PIDFILE-CREATED"* ]]
 }
 
-@test "stop_remote_screen clears a stale pidfile safely" {
-    run sh -c '
-        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
-        pf="$(mktemp)"
-        echo 999999 > "$pf"          # a PID that is not running
-        HELIX_REMOTE_SCREEN_PID="$pf"
-        stop_remote_screen
-        rc=$?
-        [ ! -f "$pf" ] || echo "PIDFILE-LEFT"
-        exit $rc
-    '
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"PIDFILE-LEFT"* ]]
+# A dead fb-http's PID may belong to another process by now; only a process
+# whose cmdline names fb-http is signaled.
+@test "stop_remote_screen clears a stale pidfile and fifo without signaling a stranger" {
+    local d="$BATS_TEST_TMPDIR/rs" name pid
+    mkdir -p "$d"
+    sleep 30 &
+    local stranger=$!
+    for name in dead stranger; do
+        pid=999999
+        [ "$name" = dead ] || pid=$stranger
+        echo "$pid" > "$d/rs.pid"
+        mkfifo "$d/rs.pid.fifo"
+        run sh -c '. "$1/hooks-snapmaker-u1.sh"; HELIX_REMOTE_SCREEN_PID="$2"; stop_remote_screen' sh "$HOOKS_DIR" "$d/rs.pid"
+        [ "$status" -eq 0 ] && [ ! -e "$d/rs.pid" ] && [ ! -e "$d/rs.pid.fifo" ] ||
+            { echo "row: $name: status $status, left $(ls "$d")"; kill "$stranger"; return 1; }
+    done
+    kill -0 "$stranger" || fail "the unrelated process was signaled"
+    kill "$stranger"
 }
 
 @test "the fb-http log filter keeps startup lines and errors, once each, up to its cap" {
@@ -363,43 +311,20 @@ run_cc1_stop_hook() {
     [[ "${lines[0]}" =~ ^\[[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9:]{8}\] ]] || fail "$output"
 }
 
-@test "start_remote_screen sends fb-http output through the filter into the launcher log" {
-    run sh -c '
-        stubdir="$(mktemp -d)"
+@test "start_remote_screen filters fb-http into the launcher log, replacing a stale fifo" {
+    run timeout 20 sh -c '
+        stubdir="$2"
+        mkdir -p "$stubdir"
         # Runs the daemon command in the foreground, as -b would in the background.
         printf "%s\n" "#!/bin/sh" "while [ \$# -gt 0 ] && [ \"\$1\" != -- ]; do shift; done" \
             "shift; exec /bin/sh \"\$@\"" > "$stubdir/start-stop-daemon"
         chmod +x "$stubdir/start-stop-daemon"
         PATH="$stubdir:$PATH"
-        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
+        . "$1/hooks-snapmaker-u1.sh"
         _remote_screen_enabled() { return 0; }
         f="$stubdir/fb-http.py"
         printf "%s\n" "print(\"[20:00:00] Snapshot: 99 bytes\", flush=True)" \
             "print(\"[20:00:01] Touch error: [Errno 19] No such device\", flush=True)" > "$f"
-        HELIX_FB_HTTP="$f"
-        HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
-        LOGFILE="$stubdir/launcher.log"
-        start_remote_screen >/dev/null
-        wait
-        cat "$LOGFILE"
-        rm -rf "$stubdir"
-    '
-    [ "$status" -eq 0 ]
-    contains "[fb-http] Touch error: [Errno 19] No such device" "$output"
-    lacks "Snapshot" "$output"
-}
-
-@test "start_remote_screen replaces a stale fifo left by an earlier start" {
-    run timeout 20 sh -c '
-        stubdir="$(mktemp -d)"
-        printf "%s\n" "#!/bin/sh" "while [ \$# -gt 0 ] && [ \"\$1\" != -- ]; do shift; done" \
-            "shift; exec /bin/sh \"\$@\"" > "$stubdir/start-stop-daemon"
-        chmod +x "$stubdir/start-stop-daemon"
-        PATH="$stubdir:$PATH"
-        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
-        _remote_screen_enabled() { return 0; }
-        f="$stubdir/fb-http.py"
-        printf "%s\n" "print(\"[20:00:01] Touch error: [Errno 19] No such device\", flush=True)" > "$f"
         HELIX_FB_HTTP="$f"
         HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
         mkfifo "$stubdir/rs.pid.fifo"
@@ -407,10 +332,10 @@ run_cc1_stop_hook() {
         start_remote_screen >/dev/null
         wait
         cat "$LOGFILE"
-        rm -rf "$stubdir"
-    '
+    ' sh "$HOOKS_DIR" "$BATS_TEST_TMPDIR/stub"
     [ "$status" -eq 0 ]
     contains "[fb-http] Touch error: [Errno 19] No such device" "$output"
+    lacks "Snapshot" "$output"
 }
 
 @test "a failed fb-http start releases the log filter and removes its fifo" {
@@ -441,21 +366,6 @@ run_cc1_stop_hook() {
     lacks "FIFO-LEFT" "$output"
 }
 
-@test "stop_remote_screen removes the log fifo" {
-    run sh -c '
-        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
-        d="$(mktemp -d)"
-        echo 999999 > "$d/rs.pid"
-        mkfifo "$d/rs.pid.fifo"
-        HELIX_REMOTE_SCREEN_PID="$d/rs.pid"
-        stop_remote_screen
-        [ ! -e "$d/rs.pid.fifo" ] || echo "FIFO-LEFT"
-        rm -rf "$d"
-    '
-    [ "$status" -eq 0 ]
-    lacks "FIFO-LEFT" "$output"
-}
-
 @test "start_remote_screen discards fb-http output when there is no launcher log" {
     run sh -c '
         stubdir="$(mktemp -d)"
@@ -477,56 +387,16 @@ run_cc1_stop_hook() {
     lacks "FIFO-CREATED" "$output"
 }
 
-@test "backend probe selects DRM flags when fb-http advertises --backend" {
-    run sh -c '
-        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
-        f="$(mktemp)"
-        printf "%s\n" "    parser.add_argument(\"--backend\", default=\"auto\")" > "$f"
-        HELIX_FB_HTTP="$f"
-        _remote_screen_backend_args
-        rm -f "$f"
-    '
-    [ "$status" -eq 0 ]
-    contains "--backend drm" "$output"
-    contains "--drm-device /dev/dri/card0" "$output"
-    [[ "$output" == *"--drm-wait 60"* ]]
-}
-
-@test "backend probe emits no DRM flags on a fbdev-only fb-http" {
-    run sh -c '
-        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
-        f="$(mktemp)"
-        printf "%s\n" "    parser.add_argument(\"--fb\", default=\"/dev/fb0\")" > "$f"
-        HELIX_FB_HTTP="$f"
-        out="$(_remote_screen_backend_args)"
-        [ -z "$out" ] || echo "UNEXPECTED:$out"
-        rm -f "$f"
-    '
-    [ "$status" -eq 0 ]
-    lacks "--backend" "$output"
-    [[ "$output" != *"UNEXPECTED"* ]]
-}
-
-@test "stop_remote_screen does not signal a recycled unrelated PID" {
-    # If fb-http died and its PID was recycled to an unrelated process, the stale
-    # pidfile must NOT cause that process to be TERM'd. stop_remote_screen verifies
-    # the PID's cmdline references fb-http before signaling.
-    run sh -c '
-        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
-        sleep 30 &                   # stand-in for an unrelated, recycled-PID process
-        upid=$!
-        pf="$(mktemp)"
-        echo "$upid" > "$pf"         # pidfile points at the unrelated live PID
-        HELIX_REMOTE_SCREEN_PID="$pf"
-        stop_remote_screen
-        rc=$?
-        if kill -0 "$upid" 2>/dev/null; then echo "SURVIVED"; kill "$upid" 2>/dev/null; fi
-        [ ! -f "$pf" ] || echo "PIDFILE-LEFT"
-        exit $rc
-    '
-    [ "$status" -eq 0 ]
-    contains "SURVIVED" "$output"      # unrelated process must NOT be killed
-    [[ "$output" != *"PIDFILE-LEFT"* ]]  # stale pidfile is still cleaned up
+@test "backend probe passes DRM flags only to an fb-http that advertises --backend" {
+    local f="$BATS_TEST_TMPDIR/fb-http.py" flag want
+    while IFS='|' read -r flag want; do
+        printf '    parser.add_argument("%s")\n' "$flag" > "$f"
+        run sh -c '. "$1/hooks-snapmaker-u1.sh"; HELIX_FB_HTTP="$2"; _remote_screen_backend_args' sh "$HOOKS_DIR" "$f"
+        [ "$status" -eq 0 ] && [ "$output" = "$want" ] || { echo "row: $flag: '$output'"; return 1; }
+    done <<'ROWS'
+--backend|--backend drm --drm-device /dev/dri/card0 --drm-wait 60
+--fb|
+ROWS
 }
 
 # --- Forge-X AD5X rig hooks (vendored from the rig's live payload) ---
@@ -536,13 +406,6 @@ run_cc1_stop_hook() {
 # hooks-ad5x.sh). The installer selects it via HOST_PLATFORM_HOOK_KEY=ad5x-forgex
 # (see test_forgex_boot.bats); these tests pin the file itself to the hook
 # contract every other hooks file in this directory satisfies.
-
-@test "ad5x-forgex hooks define all required functions" {
-    ( . "$HOOKS_DIR/hooks-ad5x-forgex.sh"
-      for func in $REQUIRED_FUNCTIONS; do
-          type "$func" >/dev/null 2>&1
-      done )
-}
 
 @test "ad5x-forgex hooks keep durable state out of the synced payload tree" {
     # The payload root is replaceable on every update, so runtime caches must

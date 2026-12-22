@@ -14,11 +14,8 @@ WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 HOOK="$WORKTREE_ROOT/assets/config/platform/hooks-k2.sh"
 MODULE="$WORKTREE_ROOT/scripts/lib/installer/service.sh"
 MAIN_MODULE="$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-UNINSTALL_MODULE="$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-CROSSMK="$WORKTREE_ROOT/mk/cross.mk"
 INIT_SRC="$WORKTREE_ROOT/config/k2-webserver.init"
 SHIM_SRC="$WORKTREE_ROOT/config/helixscreen-k2-procd-shim.sh"
-BACKEND_INIT="/etc/init.d/helix-k2-webserver"
 
 setup() {
     load helpers
@@ -190,12 +187,6 @@ RC_EOF
     chmod +x "$MOCK_ROOT/etc/rc.common"
 }
 
-# The kill list of the `for proc in ...` loop in $1, with the hook's
-# backslash line continuations joined.
-extract_k2_kill_list() {
-    tr '\n' ' ' < "$1" | sed 's/.*for proc in //; s/; do.*//; s/\\//g; s/  */ /g; s/ $//'
-}
-
 # Repoint an rc.common script's shebang at the fake rc.common, so a file
 # written with the device spelling executes on the test host (which has no
 # /etc/rc.common).
@@ -325,72 +316,11 @@ write_shim_source() {
     repoint_rc_common_shebang "$INSTALL_DIR/config/helixscreen-k2-procd-shim.sh"
 }
 
-# --- the runtime hook: what stays killed and what is spared ---
-
-@test "k2: runtime hook kill list spares web-server" {
-    local list
-    list="$(extract_k2_kill_list "$HOOK")"
-    if echo "$list" | grep -qw web-server; then
-        echo "web-server must stay off the K2 kill list (got: $list)" >&2
-        return 1
-    fi
-}
-
-@test "k2: runtime hook kill list still takes the display stack and AI daemons down" {
-    local list
-    list="$(extract_k2_kill_list "$HOOK")"
-    [ "$list" = "display-server Monitor master-server audio-server wifi-server app-server upgrade-server" ]
-}
-
-@test "k2: runtime hook still disables the stock app service" {
-    # The disable must not be narrowed: the display stack and the AI
-    # daemons stay down at boot by design; the carve-out gets its own
-    # starter instead.
-    grep -q '/etc/init.d/app disable' "$HOOK"
-}
-
-@test "k2: hook names the carve-out's boot starter" {
-    grep -q 'helix-k2-webserver' "$HOOK"
-}
-
 # --- the init script asset: the procd contract ---
-
-@test "k2 init script has the rc.common shebang rc.common dispatches" {
-    head -1 "$INIT_SRC" | grep -q '^#!/bin/sh /etc/rc.common$'
-}
-
-@test "k2 init script declares START, STOP, DEPEND and USE_PROCD" {
-    grep -q '^START=99$' "$INIT_SRC"
-    grep -q '^STOP=01$' "$INIT_SRC"
-    grep -q '^DEPEND="done"$' "$INIT_SRC"
-    # rc.common supplies stop/restart/status for a USE_PROCD script.
-    grep -q '^USE_PROCD=1$' "$INIT_SRC"
-}
-
-@test "k2 init script passes sh syntax check" {
-    sh -n "$INIT_SRC"
-}
 
 @test "k2 init script passes shellcheck" {
     command -v shellcheck >/dev/null 2>&1 || skip "shellcheck not installed"
     shellcheck -s sh "$INIT_SRC"
-}
-
-@test "k2 init script starts exactly web-server" {
-    [ "$(sed -n 's|^WEBSERVER_BIN="/usr/bin/\(.*\)"$|\1|p' "$INIT_SRC")" = "web-server" ]
-    # One instance, running exactly that binary.
-    [ "$(grep -c '^ *procd_set_param command ' "$INIT_SRC")" -eq 1 ]
-    grep -q 'procd_set_param command "$WEBSERVER_BIN"' "$INIT_SRC"
-}
-
-@test "k2 init script registers its instance with an unbounded respawn" {
-    grep -q 'procd_set_param respawn' "$INIT_SRC"
-    # retry 0 = respawn forever: the carve-out must outlive arbitrary
-    # crashes, so a bounded retry that gives up during a long outage is
-    # the wrong default.
-    grep -q 'HELIX_WS_RESPAWN_RETRY:-0' "$INIT_SRC"
-    # The instance env mirrors the stock app's.
-    grep -q 'procd_set_param env HOME=/root' "$INIT_SRC"
 }
 
 @test "k2 init script issues no kill anywhere" {
@@ -425,6 +355,12 @@ write_shim_source() {
     # The instance record tracks exactly that pid's pidfile.
     [ "$(cat "$MOCK_ROOT/var/run/procd-instances/helix-k2-webserver")" = \
        "$MOCK_ROOT/var/run/procd-helix-k2-webserver.pid" ]
+    # Exactly web-server, the stock app's env, and respawn retry 0 (forever):
+    # a bounded retry would leave the LAN interface dark after a long outage.
+    [ "$(cat "$MOCK_ROOT/var/run/procd-params-helix-k2-webserver")" = \
+        "command $MOCK_ROOT/usr/bin/web-server
+env HOME=/root
+respawn 3600 5 0" ]
 
     # A second start that sees web-server running registers nothing new.
     run "$dest" start
@@ -448,22 +384,27 @@ write_shim_source() {
 
 # --- install_k2_webserver_backend ---
 
-@test "k2 install: installs, enables and records the carve-out without starting it" {
+@test "k2 install: enables and records the carve-out, only on a K2 with the stock app, unstarted" {
     write_fake_webserver
-    write_stock_app_service
     redirected_init_script > "$INSTALL_DIR/config/k2-webserver.init"
+    local dest="$MOCK_ROOT/etc/init.d/helix-k2-webserver"
+
+    # No /etc/init.d/app means no stock set to carve out of.
+    run install_k2_webserver_backend k2
+    [ "$status" -eq 0 ]
+    [ ! -e "$dest" ]
+    write_stock_app_service
+    run install_k2_webserver_backend pi
+    [ "$status" -eq 0 ]
+    [ ! -e "$dest" ]
+    [ ! -f "$DISABLED_SERVICES_FILE" ]
 
     run install_k2_webserver_backend k2
     [ "$status" -eq 0 ]
-
-    local dest="$MOCK_ROOT/etc/init.d/helix-k2-webserver"
     [ -x "$dest" ]
     grep -qF "sysv-created:$dest" "$DISABLED_SERVICES_FILE"
-    # Enabled: both boot links verified by target — the S link boots it,
-    # the K link is the shutdown half of the pair rc.common makes.
     [ "$(readlink "$MOCK_ROOT/etc/rc.d/S99helix-k2-webserver")" = "../init.d/helix-k2-webserver" ]
     [ "$(readlink "$MOCK_ROOT/etc/rc.d/K01helix-k2-webserver")" = "../init.d/helix-k2-webserver" ]
-    # Launching is the start half's job; the install half never starts.
     [ ! -f "$BATS_TEST_TMPDIR/servers.log" ]
 }
 
@@ -496,179 +437,109 @@ write_shim_source() {
     grep -q "WARN.*start failed" "$BATS_TEST_TMPDIR/log"
 }
 
-@test "k2 install: no-op off the k2 platform" {
-    write_fake_webserver
-    write_stock_app_service
-    redirected_init_script > "$INSTALL_DIR/config/k2-webserver.init"
-
-    run install_k2_webserver_backend pi
-    [ "$status" -eq 0 ]
-    [ ! -e "$MOCK_ROOT/etc/init.d/helix-k2-webserver" ]
-    [ ! -f "$DISABLED_SERVICES_FILE" ]
-}
-
-@test "k2 install: no-op when the stock app service is absent" {
-    # A firmware without /etc/init.d/app has no stock set to carve out of.
-    redirected_init_script > "$INSTALL_DIR/config/k2-webserver.init"
-
-    run install_k2_webserver_backend k2
-    [ "$status" -eq 0 ]
-    [ ! -e "$MOCK_ROOT/etc/init.d/helix-k2-webserver" ]
-}
-
-@test "k2 install: warns and continues when the asset is missing" {
+@test "k2 install: a missing asset or a failed copy warns, goes on and records nothing" {
     write_stock_app_service
     mock_command_script "pidof" "exit 1"
-
-    run install_k2_webserver_backend k2
-    [ "$status" -eq 0 ]
-    grep -q "WARN.*k2-webserver.init missing" "$BATS_TEST_TMPDIR/log"
-    [ ! -e "$MOCK_ROOT/etc/init.d/helix-k2-webserver" ]
+    local asset blocked says
+    while IFS='|' read -r asset blocked says; do
+        : > "$BATS_TEST_TMPDIR/log"
+        [ "$asset" = absent ] || redirected_init_script > "$INSTALL_DIR/config/k2-webserver.init"
+        [ "$blocked" = no ] || chmod 555 "$MOCK_ROOT/etc/init.d"
+        run install_k2_webserver_backend k2
+        chmod 755 "$MOCK_ROOT/etc/init.d"
+        [ "$status" -eq 0 ] || fail "$says: status $status"
+        grep -q "WARN.*$says" "$BATS_TEST_TMPDIR/log" || fail "$says: no warning"
+        [ ! -f "$DISABLED_SERVICES_FILE" ] && [ ! -e "$MOCK_ROOT/etc/init.d/helix-k2-webserver" ] &&
+            [ ! -e "$MOCK_ROOT/etc/rc.d/S99helix-k2-webserver" ] || fail "$says: left something behind"
+    done <<'EOF'
+absent|no|k2-webserver.init missing
+present|yes|Could not install
+EOF
 }
 
-@test "k2 install: install half before start_service, start half after" {
-    # Install first so the hook's first platform_stop_competing_uis finds
-    # the script and the procd instance registers from launch; start after
-    # because the service start's hook kills whatever web-server is live.
+# Install first so the hook's first platform_stop_competing_uis finds the
+# script; start after because the service start's hook kills the live
+# web-server. The installer runs set -eu, so both calls need their || guard.
+@test "k2 install: main.sh installs before the service, starts after, and neither aborts" {
     awk '
-        /install_k2_webserver_backend "\$platform"/ { if (!ins) ins = NR }
+        /install_k2_webserver_backend "\$platform"/ { if (!ins) ins = NR; want = "ok1" }
+        /start_k2_webserver_backend "\$platform"/ { if (!str) str = NR; want = "ok2" }
         /start_service "\$platform"/ { if (!svc) svc = NR }
-        /start_k2_webserver_backend "\$platform"/ { if (!str) str = NR }
-        END { exit !(ins && svc && str && ins < svc && svc < str) }
+        want != "" && (/\|\|/ || /log_warn/) { seen[want] = 1 }
+        want != "" && !/\\$/ { want = "" }
+        END { exit !(ins && svc && str && ins < svc && svc < str && seen["ok1"] && seen["ok2"]) }
     ' "$MAIN_MODULE"
 }
 
-@test "k2 install: a carve-out failure warns instead of aborting the installer" {
-    # The installer runs set -eu with the service already started by the
-    # time the start half runs; a bare call returning 1 would kill the
-    # whole install mid-tail and skip the cleanup_* tail. Both call sites
-    # carry the non-fatal || contract.
-    awk '
-        /install_k2_webserver_backend "\$platform"/ {
-            if ($0 ~ /\|\|/) ok1 = 1
-            else if ((getline nxt) > 0 && nxt ~ /log_warn/) ok1 = 1
-        }
-        /start_k2_webserver_backend "\$platform"/ {
-            if ($0 ~ /\|\|/) ok2 = 1
-            else if ((getline nxt) > 0 && nxt ~ /log_warn/) ok2 = 1
-        }
-        END { exit !(ok1 && ok2) }' "$MAIN_MODULE"
-}
-
-@test "k2 install: a partial enable without the K01 link fails the carve-out" {
+# rc.common's enable exits 0 when at least one link was made.
+@test "k2 install: a half-made pair of boot links fails loudly" {
     write_fake_webserver
     write_stock_app_service
+    write_shim_source
     redirected_init_script > "$INSTALL_DIR/config/k2-webserver.init"
     mock_command_script "pidof" "exit 1"
+    cp "$MOCK_ROOT/etc/rc.common" "$BATS_TEST_TMPDIR/rc.common"
 
-    # rc.common's enable exits 0 when at least ONE link was made; with the
-    # K-link line gone it makes only the S link and still reports success.
-    sed -i '\|ln -sfn.*rc\.d/K|d' "$MOCK_ROOT/etc/rc.common"
-
-    run install_k2_webserver_backend k2
-    [ "$status" -eq 1 ]
-    # Precondition reached: the S half of the pair exists, so the failure
-    # below is specifically the missing K half.
-    [ "$(readlink "$MOCK_ROOT/etc/rc.d/S99helix-k2-webserver")" = "../init.d/helix-k2-webserver" ]
-    grep -q "ERROR.*K01helix-k2-webserver" "$BATS_TEST_TMPDIR/log"
-    grep -q "Manual fix:.*helix-k2-webserver enable" "$BATS_TEST_TMPDIR/log"
-    # The ledger entry precedes the enable, and no start half runs after
-    # a failed verification.
+    local drop fn service missing
+    while read -r drop fn service missing; do
+        cp "$BATS_TEST_TMPDIR/rc.common" "$MOCK_ROOT/etc/rc.common"
+        sed -i "\\|ln -sfn.*rc\\.d/$drop|d" "$MOCK_ROOT/etc/rc.common"
+        : > "$BATS_TEST_TMPDIR/log"
+        run "$fn" k2
+        [ "$status" -ne 0 ] || fail "$fn without $missing: reported success"
+        grep -q "ERROR.*$missing" "$BATS_TEST_TMPDIR/log" &&
+            grep -q "Manual fix:.*init\.d/$service enable" "$BATS_TEST_TMPDIR/log" ||
+            fail "$fn without $missing: $(cat "$BATS_TEST_TMPDIR/log")"
+    done <<'EOF'
+K install_k2_webserver_backend helix-k2-webserver K01helix-k2-webserver
+S install_procd_shim_k2 helixscreen S99helixscreen
+EOF
+    # The ledger entry precedes the enable, and nothing is started.
     grep -qF "sysv-created:$MOCK_ROOT/etc/init.d/helix-k2-webserver" "$DISABLED_SERVICES_FILE"
     [ ! -f "$BATS_TEST_TMPDIR/servers.log" ]
 }
 
-@test "k2 install: a carve-out copy failure warns and skips without touching the ledger" {
-    write_stock_app_service
-    redirected_init_script > "$INSTALL_DIR/config/k2-webserver.init"
-    # No write permission into init.d: the copy cannot land.
-    chmod 555 "$MOCK_ROOT/etc/init.d"
-
-    run install_k2_webserver_backend k2
-    [ "$status" -eq 0 ]
-    grep -q "WARN.*Could not install" "$BATS_TEST_TMPDIR/log"
-    # No ledger entry for a file that was never written, and no boot links.
-    [ ! -f "$DISABLED_SERVICES_FILE" ]
-    [ ! -e "$MOCK_ROOT/etc/rc.d/S99helix-k2-webserver" ]
-    # Restore the mode so bats can reap this test's tmpdir.
-    chmod 755 "$MOCK_ROOT/etc/init.d"
-}
-
 # --- install_procd_shim_k2 ---
 
-@test "k2 shim install: enables and verifies both rc.d boot links" {
+@test "k2 shim install: a fresh install copies the shim, links both slots and drops a stale one" {
     write_shim_source
-    # A stale link in a different S-slot from an older install must be
-    # dropped, not left beside the fresh entry.
     ln -s ../init.d/helixscreen "$MOCK_ROOT/etc/rc.d/S50helixscreen"
 
     run install_procd_shim_k2
     [ "$status" -eq 0 ]
+    cmp -s "$INSTALL_DIR/config/helixscreen-k2-procd-shim.sh" "$MOCK_ROOT/etc/init.d/helixscreen"
     [ -x "$MOCK_ROOT/etc/init.d/helixscreen" ]
     [ "$(readlink "$MOCK_ROOT/etc/rc.d/S99helixscreen")" = "../init.d/helixscreen" ]
     [ "$(readlink "$MOCK_ROOT/etc/rc.d/K01helixscreen")" = "../init.d/helixscreen" ]
     [ ! -e "$MOCK_ROOT/etc/rc.d/S50helixscreen" ]
 }
 
-@test "k2 shim install: a partial enable without the S99 link fails loudly" {
+# The shim lives on the root overlay, which can be full during a self-update.
+# A copy that dies mid-write must never leave the boot entry truncated.
+@test "k2 shim install: an identical shim is not copied; a failed copy never truncates one" {
     write_shim_source
-
-    # enable exits 0 having made only the K link — the trap the link
-    # verification closes.
-    sed -i '\|ln -sfn.*rc\.d/S|d' "$MOCK_ROOT/etc/rc.common"
+    local dest="$MOCK_ROOT/etc/init.d/helixscreen"
+    # ENOSPC: the destination is opened (truncated) and the write fails.
+    cp() { echo "cp $*" >> "$BATS_TEST_TMPDIR/cp-calls"; : > "$2"; return 1; }
 
     run install_procd_shim_k2
     [ "$status" -ne 0 ]
-    grep -q "ERROR.*S99helixscreen" "$BATS_TEST_TMPDIR/log"
-    grep -q "Manual fix:.*init\.d/helixscreen enable" "$BATS_TEST_TMPDIR/log"
-}
+    [ ! -e "$dest" ]
 
-# The shim lives on the root overlay, which can be full during a self-update.
-# A copy that dies mid-write must never leave the boot entry truncated.
-@test "k2 shim install: an identical installed shim is not copied again" {
-    write_shim_source
-    cp "$INSTALL_DIR/config/helixscreen-k2-procd-shim.sh" "$MOCK_ROOT/etc/init.d/helixscreen"
-    chmod +x "$MOCK_ROOT/etc/init.d/helixscreen"
-    cp() { echo "cp $*" >> "$BATS_TEST_TMPDIR/cp-calls"; command cp "$@"; }
+    printf '#!/bin/sh %s\nSTART=99\nSTOP=01\n# older shim\n' "$MOCK_ROOT/etc/rc.common" > "$dest"
+    chmod +x "$dest"
+    command cp "$dest" "$BATS_TEST_TMPDIR/before"
+    run install_procd_shim_k2
+    cmp -s "$BATS_TEST_TMPDIR/before" "$dest"
+    grep -q "WARN.*kept" "$BATS_TEST_TMPDIR/log"
+    [ -z "$(ls "$MOCK_ROOT/etc/init.d" | grep '\.new\.')" ]
 
+    command cp "$INSTALL_DIR/config/helixscreen-k2-procd-shim.sh" "$dest"
+    rm -f "$BATS_TEST_TMPDIR/cp-calls"
     run install_procd_shim_k2
     [ "$status" -eq 0 ]
     [ ! -e "$BATS_TEST_TMPDIR/cp-calls" ]
     [ "$(readlink "$MOCK_ROOT/etc/rc.d/S99helixscreen")" = "../init.d/helixscreen" ]
-}
-
-@test "k2 shim install: a failed copy keeps the existing shim byte-identical" {
-    write_shim_source
-    printf '#!/bin/sh %s\nSTART=99\nSTOP=01\n# older shim\n' "$MOCK_ROOT/etc/rc.common" \
-        > "$MOCK_ROOT/etc/init.d/helixscreen"
-    chmod +x "$MOCK_ROOT/etc/init.d/helixscreen"
-    command cp "$MOCK_ROOT/etc/init.d/helixscreen" "$BATS_TEST_TMPDIR/before"
-    # ENOSPC: the destination is opened (truncated) and the write fails.
-    cp() { : > "$2"; return 1; }
-
-    run install_procd_shim_k2
-    cmp -s "$BATS_TEST_TMPDIR/before" "$MOCK_ROOT/etc/init.d/helixscreen"
-    grep -q "WARN.*kept" "$BATS_TEST_TMPDIR/log"
-    [ -z "$(ls "$MOCK_ROOT/etc/init.d" | grep '\.new\.')" ]
-}
-
-@test "k2 shim install: a failed copy with no shim installed fails" {
-    write_shim_source
-    cp() { : > "$2"; return 1; }
-
-    run install_procd_shim_k2
-    [ "$status" -ne 0 ]
-    [ ! -e "$MOCK_ROOT/etc/init.d/helixscreen" ]
-    [ -z "$(ls "$MOCK_ROOT/etc/init.d" | grep '\.new\.')" ]
-}
-
-@test "k2 shim install: a fresh install copies the shim" {
-    write_shim_source
-
-    run install_procd_shim_k2
-    [ "$status" -eq 0 ]
-    cmp -s "$INSTALL_DIR/config/helixscreen-k2-procd-shim.sh" "$MOCK_ROOT/etc/init.d/helixscreen"
-    [ -x "$MOCK_ROOT/etc/init.d/helixscreen" ]
 }
 
 @test "k2 shim install: a verification failure warns instead of aborting the install" {
@@ -698,78 +569,45 @@ link_mtime() { stat -c %Y "$MOCK_ROOT/etc/rc.d/$1"; }
 
 # On a full or read-only overlay the unlink can succeed while enable cannot
 # recreate the links, so links that already verify are left untouched.
-@test "k2 rc.d helper: links that already verify are neither removed nor re-enabled" {
+@test "k2 rc.d helper: right links are left alone; stale, missing or foreign ones are remade" {
     shim_with_current_links
-
+    local rcd="$MOCK_ROOT/etc/rc.d" break
     run enable_and_verify_rcd "$MOCK_ROOT/etc/init.d/helixscreen"
     [ "$status" -eq 0 ]
     [ ! -e "$BATS_TEST_TMPDIR/enable-calls" ]
     [ "$(link_mtime S99helixscreen)" = "978307200" ]
     [ "$(link_mtime K01helixscreen)" = "978307200" ]
     grep -q "INFO.*already current" "$BATS_TEST_TMPDIR/log"
+
+    for break in "ln -s ../init.d/helixscreen $rcd/S80helixscreen" \
+        "rm $rcd/K01helixscreen" \
+        "ln -sfn ../init.d/other $rcd/S99helixscreen"; do
+        rm -f "$BATS_TEST_TMPDIR/enable-calls"
+        $break
+        run enable_and_verify_rcd "$MOCK_ROOT/etc/init.d/helixscreen"
+        [ "$status" -eq 0 ] && [ -s "$BATS_TEST_TMPDIR/enable-calls" ] && [ ! -e "$rcd/S80helixscreen" ] &&
+            [ "$(readlink "$rcd/S99helixscreen")" = "../init.d/helixscreen" ] &&
+            [ "$(readlink "$rcd/K01helixscreen")" = "../init.d/helixscreen" ] || fail "not remade after: $break"
+    done
 }
 
-@test "k2 rc.d helper: a stale duplicate link still goes through remove and enable" {
-    shim_with_current_links
-    ln -s ../init.d/helixscreen "$MOCK_ROOT/etc/rc.d/S80helixscreen"
-
-    run enable_and_verify_rcd "$MOCK_ROOT/etc/init.d/helixscreen"
-    [ "$status" -eq 0 ]
-    [ -s "$BATS_TEST_TMPDIR/enable-calls" ]
-    [ ! -e "$MOCK_ROOT/etc/rc.d/S80helixscreen" ]
-    [ "$(readlink "$MOCK_ROOT/etc/rc.d/S99helixscreen")" = "../init.d/helixscreen" ]
+# Only a first-line shebang counts: a plain script taken for rc.common would be
+# sent down rc.common's disable path.
+@test "k2 rc.d helper: is_rc_common_script reads only an rc.common shebang" {
+    local probe="$MOCK_ROOT/etc/init.d/rcd-probe" content want got
+    while IFS='|' read -r content want; do
+        rm -f "$probe"
+        [ "$content" = absent ] || printf '%b' "$content" > "$probe"
+        [ ! -f "$probe" ] || repoint_rc_common_shebang "$probe"
+        is_rc_common_script "$probe" && got=yes || got=no
+        [ "$got" = "$want" ] || fail "[$content]: $got, want $want"
+    done <<'EOF'
+#!/bin/sh /etc/rc.common\nSTART=99\n|yes
+#!/bin/sh\n# dispatched via /etc/rc.common at boot\n|no
+absent|no
+|no
+EOF
 }
-
-@test "k2 rc.d helper: a missing link still runs enable" {
-    shim_with_current_links
-    rm "$MOCK_ROOT/etc/rc.d/K01helixscreen"
-
-    run enable_and_verify_rcd "$MOCK_ROOT/etc/init.d/helixscreen"
-    [ "$status" -eq 0 ]
-    [ -s "$BATS_TEST_TMPDIR/enable-calls" ]
-    [ "$(readlink "$MOCK_ROOT/etc/rc.d/K01helixscreen")" = "../init.d/helixscreen" ]
-}
-
-@test "k2 rc.d helper: a link pointing elsewhere still runs enable" {
-    shim_with_current_links
-    ln -sfn ../init.d/other "$MOCK_ROOT/etc/rc.d/S99helixscreen"
-
-    run enable_and_verify_rcd "$MOCK_ROOT/etc/init.d/helixscreen"
-    [ "$status" -eq 0 ]
-    [ -s "$BATS_TEST_TMPDIR/enable-calls" ]
-    [ "$(readlink "$MOCK_ROOT/etc/rc.d/S99helixscreen")" = "../init.d/helixscreen" ]
-}
-
-@test "k2 rc.d helper: is_rc_common_script accepts an rc.common shebang" {
-    # The setup patches the module's /etc/rc.common references onto the
-    # mock root, so the probe carries the repointed shebang like every
-    # other rc.common fixture here.
-    printf '#!/bin/sh /etc/rc.common\nSTART=99\n' > "$MOCK_ROOT/etc/init.d/rcd-probe"
-    repoint_rc_common_shebang "$MOCK_ROOT/etc/init.d/rcd-probe"
-    is_rc_common_script "$MOCK_ROOT/etc/init.d/rcd-probe"
-}
-
-@test "k2 rc.d helper: is_rc_common_script rejects a plain sh script" {
-    # The rc.common mention sits below the shebang: only a first-line check
-    # may reject this file.
-    printf '#!/bin/sh\n# dispatched via /etc/rc.common at boot\n' > "$MOCK_ROOT/etc/init.d/rcd-probe"
-    refute is_rc_common_script "$MOCK_ROOT/etc/init.d/rcd-probe"
-}
-
-@test "k2 rc.d helper: is_rc_common_script rejects a missing file" {
-    refute is_rc_common_script "$MOCK_ROOT/etc/init.d/absent-probe"
-}
-
-@test "k2 rc.d helper: is_rc_common_script rejects an empty file" {
-    # An empty first line is not a shebang; treating one as rc.common
-    # would route a plain script into rc.common's disable path.
-    : > "$MOCK_ROOT/etc/init.d/rcd-probe"
-    refute is_rc_common_script "$MOCK_ROOT/etc/init.d/rcd-probe"
-}
-
-# --- the dev deploy path ---
-
-# --- uninstall ---
 
 # --- liveness is the hook's job ---
 #
@@ -780,32 +618,38 @@ link_mtime() { stat -c %Y "$MOCK_ROOT/etc/rc.d/$1"; }
 # must be restored at the END of the hook path — the one path that runs at
 # every boot and every service restart.
 
-@test "k2 hook: a service start with web-server running leaves the carve-out serving" {
+@test "k2 hook: a service start takes the stock set down and leaves web-server serving" {
     write_fake_webserver
     write_stock_app_service
+    "$MOCK_ROOT/etc/init.d/app" enable
     redirected_init_script > "$MOCK_ROOT/etc/init.d/helix-k2-webserver"
     chmod +x "$MOCK_ROOT/etc/init.d/helix-k2-webserver"
     seed_app_tracks_webserver
     mock_pidof_webserver
-    mock_command_script "killall" 'exit 0'
+    mock_command_script "killall" "echo \"\$*\" >> '$BATS_TEST_TMPDIR/killed'"
 
-    # Carve-out serving before the service start, as after a previous boot.
+    # Serving before the service start, as after a previous boot.
     "$MOCK_ROOT/etc/init.d/helix-k2-webserver" start
     await_launch_count 1
     local pid
     pid="$(cat "$MOCK_ROOT/var/run/procd-helix-k2-webserver.pid")"
     kill -0 "$pid"
 
-    # platform_stop_competing_uis is what S99helixscreen start runs; its
-    # app stop just killed the instance procd tracked. A live successor
-    # must exist when it returns.
+    # The hook's app stop kills the instance procd tracked.
     run_hook_stop_competing_uis
 
+    # A new procd record, not a bare launch: the restore went through the
+    # init script.
     local newpid
     newpid="$(cat "$MOCK_ROOT/var/run/procd-helix-k2-webserver.pid" 2>/dev/null)"
-    [ -n "$newpid" ]
+    [ "$newpid" != "$pid" ]
     kill -0 "$newpid"
     await_launch_count 2
+    # The display stack and AI daemons go, web-server is spared, and the stock
+    # app stays disabled at boot.
+    [ "$(tr '\n' ' ' < "$BATS_TEST_TMPDIR/killed")" = \
+        "display-server Monitor master-server audio-server wifi-server app-server upgrade-server boot-play " ]
+    [ ! -e "$MOCK_ROOT/etc/rc.d/S99app" ]
 
     kill "$newpid" 2>/dev/null || true
 }
@@ -832,33 +676,6 @@ link_mtime() { stat -c %Y "$MOCK_ROOT/etc/rc.d/$1"; }
     await_launch_count 2
     local newpid
     newpid="$(cat "$BATS_TEST_TMPDIR/webserver.pid")"
-    kill -0 "$newpid"
-
-    kill "$newpid" 2>/dev/null || true
-}
-
-@test "k2 hook: restore reuses the init script, not a bare launch" {
-    # The init script registers a procd instance; a bare fallback launch
-    # does not. A rewritten instance record after the hook is the proof
-    # the restore went through the service-shaped path.
-    write_fake_webserver
-    write_stock_app_service
-    redirected_init_script > "$MOCK_ROOT/etc/init.d/helix-k2-webserver"
-    chmod +x "$MOCK_ROOT/etc/init.d/helix-k2-webserver"
-    seed_app_tracks_webserver
-    mock_pidof_webserver
-    mock_command_script "killall" 'exit 0'
-
-    "$MOCK_ROOT/etc/init.d/helix-k2-webserver" start
-    local pid
-    pid="$(cat "$MOCK_ROOT/var/run/procd-helix-k2-webserver.pid")"
-    kill -0 "$pid"
-
-    run_hook_stop_competing_uis
-
-    local newpid
-    newpid="$(cat "$MOCK_ROOT/var/run/procd-helix-k2-webserver.pid" 2>/dev/null)"
-    [ "$newpid" != "$pid" ]
     kill -0 "$newpid"
 
     kill "$newpid" 2>/dev/null || true

@@ -51,56 +51,29 @@ teardown() {
 
 # --- The bug this helper exists for ---
 
-@test "path_sudo escalates for a writable target inside a read-only parent" {
-    if [ "$(id -u)" = "0" ]; then
-        SKIP "running as root: -w ignores permission bits"
-    fi
-    [ "$(path_sudo "$TARGET")" = "sudo" ]
-}
-
-@test "file_sudo does NOT escalate for the same path — that is why it is wrong here" {
-    # Pinning the documented behavior, not endorsing it for renames. If this ever
-    # flips, path_sudo is redundant and the two should be merged deliberately
-    # rather than by accident.
-    if [ "$(id -u)" = "0" ]; then
-        SKIP "running as root: -w ignores permission bits"
-    fi
-    [ "$(file_sudo "$TARGET")" = "" ]
+# path_sudo asks about the parent, where a rename or removal happens; file_sudo
+# asks about the file, which is the wrong question for that.
+@test "path_sudo escalates exactly when the target's parent is not writable" {
+    [ "$(id -u)" != "0" ] || skip "running as root: -w ignores permission bits"
+    local fn parent_mode target_mode target sudo want
+    while IFS='|' read -r fn parent_mode target_mode target sudo want; do
+        chmod "$parent_mode" "$PARENT"
+        chmod "$target_mode" "$TARGET" 2>/dev/null || true
+        SUDO="$sudo"
+        [ "$($fn "$PARENT/$target")" = "$want" ] ||
+            { echo "row: $fn $parent_mode $target_mode $target '$sudo'"; return 1; }
+        chmod 0700 "$PARENT"; chmod 0700 "$TARGET"
+    done <<'ROWS'
+path_sudo|0500|0700|helixscreen|sudo|sudo
+file_sudo|0500|0700|helixscreen|sudo|
+path_sudo|0700|0700|helixscreen|sudo|
+path_sudo|0500|0700|not-there|sudo|sudo
+path_sudo|0700|0500|helixscreen|sudo|
+path_sudo|0500|0700|helixscreen||
+ROWS
 }
 
 # --- Agreement where both are right ---
-
-@test "path_sudo does not escalate when the parent is writable" {
-    chmod 0700 "$PARENT"
-    [ "$(path_sudo "$TARGET")" = "" ]
-}
-
-@test "path_sudo checks the parent for a path that does not exist" {
-    # Same answer either way: removing a missing file is a parent operation too.
-    if [ "$(id -u)" = "0" ]; then
-        SKIP "running as root: -w ignores permission bits"
-    fi
-    [ "$(path_sudo "$PARENT/not-there")" = "sudo" ]
-}
-
-@test "path_sudo escalates for a read-only target whose parent is writable" {
-    # The target's own mode is irrelevant to rename/unlink — only the parent
-    # decides. A 0500 target inside a 0700 parent is removable.
-    chmod 0700 "$PARENT"
-    chmod 0500 "$TARGET"
-    [ "$(path_sudo "$TARGET")" = "" ]
-    chmod 0700 "$TARGET"
-}
-
-@test "path_sudo honours an empty SUDO" {
-    # check_permissions() leaves SUDO empty when already root or when sudo is
-    # unavailable. path_sudo must echo that, not the literal string "sudo".
-    if [ "$(id -u)" = "0" ]; then
-        SKIP "running as root: -w ignores permission bits"
-    fi
-    SUDO=""
-    [ "$(path_sudo "$TARGET")" = "" ]
-}
 
 # --- Call-site coverage ---
 
@@ -111,4 +84,3 @@ teardown() {
     ! grep -E 'file_sudo "\$\{INSTALL_DIR\}"\) mv "\$\{INSTALL_DIR\}"' "$release"
     [ "$(grep -cE 'path_sudo "\$\{INSTALL_DIR\}"\) mv "\$\{INSTALL_DIR\}"' "$release")" = "2" ]
 }
-

@@ -57,13 +57,6 @@ capture_logs() {
     export -f log_warn log_info
 }
 
-# The K1 kill list in $1: the hook's `for proc in ...` literal, or the list the
-# installer names once as K1_STOCK_UI_PROCS.
-extract_kill_list() {
-    grep -m1 -e 'for proc in ' -e '^K1_STOCK_UI_PROCS=' "$1" \
-        | sed 's/.*for proc in //; s/; do.*//; s/ *\\$//; s/^K1_STOCK_UI_PROCS="//; s/"$//'
-}
-
 # Write an executable stock S99start_app into the mock root.
 write_stock_start_app() {
     local s="$MOCK_ROOT/etc/init.d/S99start_app"
@@ -104,56 +97,26 @@ write_fake_servers() {
     done
 }
 
-# --- the kill lists: framebuffer contenders only, in both copies ---
+# --- the kill lists: framebuffer contenders only ---
 
-@test "k1: installer kill list stops at Monitor and display-server" {
-    local list
-    list="$(extract_kill_list "$MODULE")"
-    [ "$list" = "Monitor display-server" ]
-}
+# Monitor respawns display-server, so it dies first.
+@test "k1 runtime hook: kills the framebuffer contenders only and disables S99start_app" {
+    write_stock_start_app
+    local hook="$BATS_TEST_TMPDIR/hooks-k1.sh" kills="$BATS_TEST_TMPDIR/kills.log"
+    sed -e "s|/etc/init.d/|$MOCK_ROOT/etc/init.d/|g" -e "s|/usr/data/|$MOCK_ROOT/usr/data/|g" "$HOOK" > "$hook"
+    mock_command_script "killall" "echo \"\$@\" >> '$kills'"
 
-@test "k1: runtime hook kill list stops at Monitor and display-server" {
-    local list
-    list="$(extract_kill_list "$HOOK")"
-    [ "$list" = "Monitor display-server" ]
-}
-
-@test "k1: hook and installer agree on the kill list" {
-    # Two hand-written copies of one rule drift; this is the gate.
-    [ "$(extract_kill_list "$MODULE")" = "$(extract_kill_list "$HOOK")" ]
-}
-
-@test "k1: kill lists leave the backend trio off entirely" {
-    local list spared
-    for list in "$(extract_kill_list "$MODULE")" "$(extract_kill_list "$HOOK")"; do
-        for spared in master-server app-server web-server audio-server wifi-server upgrade-server; do
-            if echo "$list" | grep -qw "$spared"; then
-                echo "$spared must stay off the K1 kill list (got: $list)" >&2
-                return 1
-            fi
-        done
-    done
-}
-
-@test "k1: Monitor is killed before display-server" {
-    # Monitor is a watchdog that respawns display-server; killing
-    # display-server first lets Monitor resurrect it between the two kills.
-    local list
-    list="$(extract_kill_list "$MODULE")"
-    [ "${list%% *}" = "Monitor" ]
-}
-
-@test "k1: runtime hook still kills boot_display" {
-    grep -q 'killall boot_display' "$HOOK"
-}
-
-@test "k1: runtime hook still disables S99start_app" {
-    grep -q 'chmod a-x /etc/init.d/S99start_app' "$HOOK"
+    run sh -c '. "$1"; _ensure_ssh_running() { :; }; platform_stop_competing_uis' sh "$hook"
+    [ "$status" -eq 0 ]
+    [ "$(cat "$kills")" = "boot_display
+Monitor
+display-server" ] || fail "killed: $(cat "$kills")"
+    [ ! -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
 }
 
 # --- stop_k1_stock_competing_uis ---
 
-@test "k1 stop: kills only Monitor and display-server, spares the trio" {
+@test "k1 stop: kills Monitor then display-server only, and disables and records S99start_app" {
     local kills="$BATS_TEST_TMPDIR/kills.log"
     write_stock_start_app
     kill_process_by_name() { echo "$1" >> "$kills"; return 0; }
@@ -163,18 +126,8 @@ write_fake_servers() {
     run stop_k1_stock_competing_uis
     [ "$status" -eq 0 ]
 
-    grep -qx "Monitor" "$kills"
-    grep -qx "display-server" "$kills"
-    [ "$(wc -l < "$kills")" -eq 2 ]
-}
-
-@test "k1 stop: disables and records S99start_app" {
-    write_stock_start_app
-
-    found_any=false
-    run stop_k1_stock_competing_uis
-    [ "$status" -eq 0 ]
-
+    [ "$(cat "$kills")" = "Monitor
+display-server" ] || fail "killed: $(cat "$kills")"
     [ ! -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
     grep -qF "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" "$DISABLED_SERVICES_FILE"
 }
@@ -226,23 +179,27 @@ write_fake_servers() {
 
 # --- the init script asset itself ---
 
-@test "k1 init script: start launches each server exactly once" {
-    write_fake_servers
-    local dest="$MOCK_ROOT/etc/init.d/S99creality-backend"
+# A firmware variant without one of the trio still gets the other two.
+@test "k1 init script: start launches each server present exactly once" {
+    local dest="$MOCK_ROOT/etc/init.d/S99creality-backend" log="$BATS_TEST_TMPDIR/servers.log" missing count
     redirected_init_script > "$dest"
     chmod +x "$dest"
-    mock_command_script "pidof" "exit 1"
+    for missing in app-server ""; do
+        write_fake_servers
+        [ -z "$missing" ] || rm "$MOCK_ROOT/usr/bin/$missing"
+        rm -f "$log"
+        count=$([ -z "$missing" ] && echo 3 || echo 2)
+        mock_command_script "pidof" "exit 1"
+        run "$dest" start
+        [ "$status" -eq 0 ] && wait_for_launches "$count" || fail "missing '$missing': $output"
 
-    run "$dest" start
-    [ "$status" -eq 0 ]
-    wait_for_launches 3
-    [ "$(grep -c "launched" "$BATS_TEST_TMPDIR/servers.log")" -eq 3 ]
-
-    # A second start with everything reported running launches nothing new.
-    mock_command_script "pidof" "echo 123; exit 0"
-    run "$dest" start
-    [ "$status" -eq 0 ]
-    [ "$(grep -c "launched" "$BATS_TEST_TMPDIR/servers.log")" -eq 3 ]
+        # A second start with everything reported running launches nothing new.
+        mock_command_script "pidof" "echo 123; exit 0"
+        run "$dest" start
+        [ "$status" -eq 0 ] && [ "$(sort -u "$log" | wc -l)" -eq "$count" ] && [ "$(wc -l < "$log")" -eq "$count" ] ||
+            fail "missing '$missing': $(cat "$log")"
+        [ -z "$missing" ] || refute_grep "launched $missing" "$log"
+    done
 }
 
 @test "k1 init script: start recreates the stock preamble dirs and symlinks" {
@@ -262,23 +219,6 @@ write_fake_servers() {
     [ -d "$MOCK_ROOT/etc/sysConfig/defData" ]
 }
 
-@test "k1 init script: start skips a missing binary without failing" {
-    # A firmware variant without one of the trio must still get the other two.
-    write_fake_servers
-    rm -f "$MOCK_ROOT/usr/bin/app-server"
-    local dest="$MOCK_ROOT/etc/init.d/S99creality-backend"
-    redirected_init_script > "$dest"
-    chmod +x "$dest"
-    mock_command_script "pidof" "exit 1"
-
-    run "$dest" start
-    [ "$status" -eq 0 ]
-    wait_for_launches 2
-    grep -q "launched master-server" "$BATS_TEST_TMPDIR/servers.log"
-    grep -q "launched web-server" "$BATS_TEST_TMPDIR/servers.log"
-    refute grep -q "launched app-server" "$BATS_TEST_TMPDIR/servers.log"
-}
-
 @test "k1 init script: stop kills only the trio" {
     local dest="$MOCK_ROOT/etc/init.d/S99creality-backend" kills="$BATS_TEST_TMPDIR/kills.log"
     redirected_init_script > "$dest"
@@ -294,23 +234,17 @@ write_fake_servers() {
     [ "$(wc -l < "$kills")" -eq 3 ]
 }
 
-@test "k1 init script: status reports a running backend" {
+@test "k1 init script: status follows pidof" {
     local dest="$MOCK_ROOT/etc/init.d/S99creality-backend"
     redirected_init_script > "$dest"
     chmod +x "$dest"
-    mock_command_script "pidof" "echo 4242; exit 0"
 
+    mock_command_script "pidof" "echo 4242; exit 0"
     run "$dest" status
     [ "$status" -eq 0 ]
     contains "master-server is running (PID 4242)" "$output"
-}
 
-@test "k1 init script: status fails when nothing is running" {
-    local dest="$MOCK_ROOT/etc/init.d/S99creality-backend"
-    redirected_init_script > "$dest"
-    chmod +x "$dest"
     mock_command_script "pidof" "exit 1"
-
     run "$dest" status
     [ "$status" -ne 0 ]
     contains "master-server is not running" "$output"

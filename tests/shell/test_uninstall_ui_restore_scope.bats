@@ -92,216 +92,96 @@ run_restore() {
 
 # --- the record is what comes back ---
 
-@test "restore: a recorded KlipperScreen unit is enabled and started" {
-    printf 'systemd:KlipperScreen\n' > "$STATE_FILE"
-    mock_host_units KlipperScreen
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    grep -q "^enable KlipperScreen$" "$SYSTEMCTL_LOG"
-    grep -q "^start KlipperScreen$" "$SYSTEMCTL_LOG"
+# Enabled but not started, a stock screen stays dark until the next boot. A
+# compositor is only re-enabled: the UI service that runs it is what starts.
+@test "restore: each recorded unit is enabled, and only one UI is started" {
+    local name record units enabled started u
+    while IFS='|' read -r name record units enabled started; do
+        printf "$record" > "$STATE_FILE"
+        mock_host_units $units
+        : > "$SYSTEMCTL_LOG"
+        run run_restore
+        [ "$status" -eq 0 ] || { echo "row: $name: $output"; return 1; }
+        for u in $enabled; do
+            grep -qx "enable $u" "$SYSTEMCTL_LOG" || { echo "row: $name: $u not enabled"; return 1; }
+        done
+        [ "$(sed -n 's/^start //p' "$SYSTEMCTL_LOG")" = "$started" ] ||
+            { echo "row: $name: started $(grep '^start' "$SYSTEMCTL_LOG")"; return 1; }
+    done <<'ROWS'
+KlipperScreen|systemd:KlipperScreen\n|KlipperScreen|KlipperScreen|KlipperScreen
+QIDI stock screen|systemd:qidi-client.service\n|qidi-client|qidi-client.service|qidi-client.service
+compositor|systemd:cage@tty1\nsystemd:KlipperScreen\n|KlipperScreen cage@tty1|cage@tty1 KlipperScreen|KlipperScreen
+two UIs|systemd:KlipperScreen\nsystemd:FeatherScreen\n|KlipperScreen FeatherScreen|KlipperScreen FeatherScreen|KlipperScreen
+ROWS
 }
 
-@test "restore: a UI the user disabled before installing stays off" {
-    # The bug. The record says this install displaced a compositor and nothing
-    # else, so the KlipperScreen sitting on the host was already off and is not
-    # ours to switch on.
+@test "restore: a UI the record does not name stays off" {
     printf 'systemd:cage@tty1\n' > "$STATE_FILE"
     mock_host_units KlipperScreen cage@tty1
-
     run run_restore
     [ "$status" -eq 0 ]
-
     refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
 }
 
-@test "restore: an unrecorded UI is left alone even beside a recorded one" {
-    printf 'systemd:KlipperScreen\n' > "$STATE_FILE"
-    mock_host_units KlipperScreen FeatherScreen
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    grep -q "^start KlipperScreen$" "$SYSTEMCTL_LOG"
-    refute_grep "FeatherScreen" "$SYSTEMCTL_LOG"
-}
-
-@test "restore: a recorded compositor is re-enabled but not started" {
-    # cage comes back for the next boot; the UI service that runs it is what
-    # starts now, and starting both would fight over the DRM master.
-    printf 'systemd:cage@tty1\nsystemd:KlipperScreen\n' > "$STATE_FILE"
-    mock_host_units KlipperScreen cage@tty1
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    grep -q "^enable cage@tty1$" "$SYSTEMCTL_LOG"
-    refute_grep "^start cage@tty1$" "$SYSTEMCTL_LOG"
-    grep -q "^start KlipperScreen$" "$SYSTEMCTL_LOG"
-}
-
-@test "restore: only the first recorded UI is started" {
-    printf 'systemd:KlipperScreen\nsystemd:FeatherScreen\n' > "$STATE_FILE"
-    mock_host_units KlipperScreen FeatherScreen
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    grep -q "^enable FeatherScreen$" "$SYSTEMCTL_LOG"
-    [ "$(grep -c '^start ' "$SYSTEMCTL_LOG")" -eq 1 ]
-}
-
-@test "restore: a recorded QIDI stock screen unit is enabled and started" {
-    # The shape stop_qidi_competing_uis records. Enabled but not started, the
-    # stock screen stays on its boot splash until the next reboot.
-    printf 'systemd:qidi-client.service\n' > "$STATE_FILE"
-    mock_host_units qidi-client
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    grep -q "^enable qidi-client.service$" "$SYSTEMCTL_LOG"
-    grep -q "^start qidi-client.service$" "$SYSTEMCTL_LOG"
-}
-
-@test "restore: a failed enable is reported with the command that fixes it" {
-    printf 'systemd:qidi-client.service\n' > "$STATE_FILE"
-    mock_host_units qidi-client
+@test "a failed enable is reported with the command that fixes it, with or without a record" {
     export FAIL_ENABLE=1
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    contains "[WARN] Could not re-enable qidi-client.service" "$output"
-    contains "sudo systemctl enable --now qidi-client.service" "$output"
+    local unit
+    for unit in qidi-client.service makerbase-client; do
+        echo "row: $unit"
+        rm -f "$STATE_FILE"
+        [ "$unit" = makerbase-client ] || printf 'systemd:%s\n' "$unit" > "$STATE_FILE"
+        mock_host_units "${unit%.service}"
+        run run_restore
+        [ "$status" -eq 0 ]
+        contains "[WARN] Could not re-enable $unit" "$output"
+        contains "sudo systemctl enable --now $unit" "$output"
+    done
 }
 
 # --- recorded init scripts, and what must never be run as one ---
 
-@test "restore: a recorded UI init script gets its execute bit and a start" {
-    local script
-    script="$(write_init_script S80featherscreen)"
-    printf 'sysv-chmod:%s\n' "$script" > "$STATE_FILE"
-    mock_host_units
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    [ -x "$script" ]
-    grep -q "^S80featherscreen start$" "$START_LOG"
-}
-
-@test "restore: a recorded bare binary is re-enabled but never invoked" {
-    # The record also carries the Sovol and QIDI stock client executables, which
-    # take no `start` argument. Running one is not a restore.
-    local bin="$MOCK_ROOT/home/sovol/printer_data/build/mksclient"
-    cat > "$bin" <<EOF
-#!/bin/sh
-echo "mksclient \$*" >> "$START_LOG"
-EOF
+# The record also carries stock client executables that take no `start`.
+@test "restore: a recorded UI init script is started, a bare binary or xorg only gets +x" {
+    local bin="$MOCK_ROOT/home/sovol/printer_data/build/mksclient" ui xorg
+    ui="$(write_init_script S80featherscreen)"
+    xorg="$(write_init_script S40xorg)"
+    printf '#!/bin/sh\necho "mksclient $*" >> "%s"\n' "$START_LOG" > "$bin"
     chmod a-x "$bin"
-    printf 'sysv-chmod:%s\n' "$bin" > "$STATE_FILE"
+    printf 'sysv-chmod:%s\n' "$ui" "$bin" "$xorg" > "$STATE_FILE"
     mock_host_units
-
     run run_restore
     [ "$status" -eq 0 ]
-
+    [ -x "$ui" ]
     [ -x "$bin" ]
-    [ ! -f "$START_LOG" ] || refute_grep "mksclient" "$START_LOG"
-}
-
-@test "restore: a recorded non-UI init script is not started either" {
-    local script
-    script="$(write_init_script S40xorg)"
-    printf 'sysv-chmod:%s\n' "$script" > "$STATE_FILE"
-    mock_host_units
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    [ -x "$script" ]
-    [ ! -f "$START_LOG" ] || refute_grep "S40xorg start" "$START_LOG"
+    [ -x "$xorg" ]
+    [ "$(cat "$START_LOG")" = "S80featherscreen start" ]
 }
 
 # --- no record: the host scan is still the fallback ---
 
-@test "fallback: with no state file the host scan still restores a UI" {
-    # An install predating the state file, or one whose directory was removed by
-    # hand. Nothing tells us what we displaced, so a UI-shaped unit is the best
-    # guess available and the old behaviour is what the user needs.
-    rm -f "$STATE_FILE"
-    mock_host_units KlipperScreen
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    grep -q "^enable KlipperScreen$" "$SYSTEMCTL_LOG"
-    grep -q "^start KlipperScreen$" "$SYSTEMCTL_LOG"
-}
-
-@test "fallback: with no state file a QIDI stock screen unit is restored" {
-    rm -f "$STATE_FILE"
-    mock_host_units qidi-client
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    grep -q "^enable qidi-client$" "$SYSTEMCTL_LOG"
-    grep -q "^start qidi-client$" "$SYSTEMCTL_LOG"
-}
-
-@test "fallback: a failed enable is reported with the command that fixes it" {
-    rm -f "$STATE_FILE"
-    mock_host_units makerbase-client
-    export FAIL_ENABLE=1
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    contains "[WARN] Could not re-enable makerbase-client" "$output"
-    contains "sudo systemctl enable --now makerbase-client" "$output"
-}
-
-@test "fallback: with no state file a UI init script is restored too" {
-    # S80klipperscreen is deliberately not the name here: restore_previous_ui_platform
-    # claims that one for Klipper Mod before the scan runs, which would prove the
-    # platform arm rather than the fallback.
-    rm -f "$STATE_FILE"
-    write_init_script S80featherscreen >/dev/null
-    mock_host_units
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    [ -x "$MOCK_ROOT/etc/init.d/S80featherscreen" ]
-    grep -q "^S80featherscreen start$" "$START_LOG"
-}
-
-@test "fallback: with no state file only one systemd UI comes back" {
-    # A guess puts back one screen: enabling a second unit hands the next boot
-    # two UIs fighting over the display.
-    rm -f "$STATE_FILE"
-    mock_host_units FeatherScreen KlipperScreen
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    grep -q "^start FeatherScreen$" "$SYSTEMCTL_LOG"
-    refute_grep "^enable KlipperScreen" "$SYSTEMCTL_LOG"
-    refute_grep "^start KlipperScreen" "$SYSTEMCTL_LOG"
-}
-
-@test "fallback: with no state file only one UI init script comes back" {
-    rm -f "$STATE_FILE"
-    write_init_script S50guppyscreen >/dev/null
-    write_init_script S80featherscreen >/dev/null
-    mock_host_units
-
-    run run_restore
-    [ "$status" -eq 0 ]
-
-    [ -x "$MOCK_ROOT/etc/init.d/S50guppyscreen" ]
+# With no record the scan guesses, and it puts back one screen: two would fight
+# over the display at the next boot.
+@test "fallback: with no state file the host scan restores exactly one UI" {
+    local name units scripts want
+    while IFS='|' read -r name units scripts want; do
+        rm -rf "$STATE_FILE" "$MOCK_ROOT"/etc/init.d/* "$START_LOG"
+        : > "$SYSTEMCTL_LOG"
+        local s
+        for s in $scripts; do write_init_script "$s" >/dev/null; done
+        mock_host_units $units
+        run run_restore
+        [ "$status" -eq 0 ] || { echo "row: $name: $output"; return 1; }
+        local got
+        got=$( { sed -n 's/^start //p' "$SYSTEMCTL_LOG"; sed -n 's/ start$//p' "$START_LOG" 2>/dev/null; } | tr '\n' ' ')
+        [ "$got" = "$want " ] || { echo "row: $name: started '$got', want '$want'"; return 1; }
+        [ "$(grep -c '^enable ' "$SYSTEMCTL_LOG")" -le 1 ] || { echo "row: $name: two units enabled"; return 1; }
+    done <<'ROWS'
+KlipperScreen|KlipperScreen||KlipperScreen
+QIDI stock screen|qidi-client||qidi-client
+init script||S80featherscreen|S80featherscreen
+two units|FeatherScreen KlipperScreen||FeatherScreen
+two init scripts||S50guppyscreen S80featherscreen|S50guppyscreen
+ROWS
     [ ! -x "$MOCK_ROOT/etc/init.d/S80featherscreen" ]
 }
 
@@ -376,68 +256,55 @@ run_module_uninstall() {
     ' 2>&1
 }
 
-@test "install.sh --uninstall: a recorded KlipperScreen unit is enabled and started" {
-    # The shape _take_down_unit records. Enabled alone, it leaves the screen
-    # dark until the next boot.
+@test "install.sh --uninstall: a recorded unit is enabled, started and named" {
     printf 'systemd-dropin:KlipperScreen.service\n' > "$STATE_FILE"
     mock_host_units KlipperScreen
-
     run run_module_uninstall
     [ "$status" -eq 0 ]
-
     grep -q "^enable KlipperScreen.service$" "$SYSTEMCTL_LOG"
     grep -q "^start KlipperScreen.service$" "$SYSTEMCTL_LOG"
-}
-
-@test "install.sh --uninstall: a restored UI is not reported as none found" {
-    printf 'systemd-dropin:KlipperScreen.service\n' > "$STATE_FILE"
-    mock_host_units KlipperScreen
-
-    run run_module_uninstall
-    [ "$status" -eq 0 ]
-
     contains "KlipperScreen.service" "$output"
     lacks "No previous UI found" "$output"
 }
 
-@test "install.sh --uninstall: with no state file the host scan restores a UI" {
-    rm -f "$STATE_FILE"
-    mock_host_units KlipperScreen
-
+@test "install.sh --uninstall: the host scan runs only without a record" {
+    printf 'systemd:cage@tty1\n' > "$STATE_FILE"
+    mock_host_units KlipperScreen cage@tty1
     run run_module_uninstall
     [ "$status" -eq 0 ]
-
+    refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
+    rm -f "$STATE_FILE"
+    run run_module_uninstall
+    [ "$status" -eq 0 ]
     grep -q "^enable KlipperScreen$" "$SYSTEMCTL_LOG"
     grep -q "^start KlipperScreen$" "$SYSTEMCTL_LOG"
 }
 
-@test "install.sh --uninstall: a recorded UI the user had off stays off" {
-    printf 'systemd:cage@tty1\n' > "$STATE_FILE"
-    mock_host_units KlipperScreen cage@tty1
-
-    run run_module_uninstall
+# The sentinel keeps helixscreen-update.service from firing mid-removal, and the
+# updater section must be gone before anything it could update.
+@test "install.sh --uninstall drops the sentinel and the updater section before removing the tree" {
+    export ORDER="$BATS_TEST_TMPDIR/order"
+    mock_host_units
+    run run_module_uninstall '
+        sentinel() { [ -f "$HELIX_STATE_VAR_LIB/.uninstalling" ] && echo "+sentinel"; }
+        remove_update_manager_section() { echo "section $(sentinel)" >> "$ORDER"; }
+        rm() {
+            case "$*" in "-rf $INSTALL_DIR") echo "tree $(sentinel)" >> "$ORDER" ;; esac
+            command rm "$@"
+        }'
     [ "$status" -eq 0 ]
-
-    refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
+    [ "$(cat "$ORDER")" = "section +sentinel
+tree +sentinel" ] || fail "order: $(cat "$ORDER")"
 }
 
 @test "no scan on a host whose mod owns its screen UIs" {
-    # The install took no UI down there, so a UI on the host is the mod's.
+    local host
     rm -f "$STATE_FILE"
     mock_host_units KlipperScreen
-
-    run run_module_uninstall 'HOST_OWNS_COMPETING_UIS=1'
-    [ "$status" -eq 0 ]
-
-    refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
-}
-
-@test "no scan on ZMOD, which manages its own screen UIs" {
-    rm -f "$STATE_FILE"
-    mock_host_units KlipperScreen
-
-    run run_module_uninstall 'AD5M_FIRMWARE=zmod'
-    [ "$status" -eq 0 ]
-
-    refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
+    for host in HOST_OWNS_COMPETING_UIS=1 AD5M_FIRMWARE=zmod; do
+        echo "row: $host"
+        run run_module_uninstall "$host"
+        [ "$status" -eq 0 ]
+        refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
+    done
 }

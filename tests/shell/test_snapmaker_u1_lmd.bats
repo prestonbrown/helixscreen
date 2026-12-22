@@ -64,17 +64,16 @@ STUB
     [ "$(cat "$INIT_LOG")" = "S42camera start imposter=none" ]
 }
 
-@test "no init script launches lmd: nothing runs and the hook succeeds" {
-    make_init S50dropbear
-    run sh -c '. "'"$HOOK"'"; ensure_lmd_running'
-    [ "$status" -eq 0 ]
-    [ ! -e "$INIT_LOG" ]
-}
-
-@test "a non-executable script that mentions lmd is skipped" {
-    make_init S90lmd lmd
-    chmod -x "$HELIX_INITD_DIR/S90lmd"
-    run sh -c '. "'"$HOOK"'"; ensure_lmd_running'
-    [ "$status" -eq 0 ]
-    [ ! -e "$INIT_LOG" ]
+@test "no executable init script that launches lmd: nothing runs and the hook succeeds" {
+    local script mode
+    while IFS='|' read -r script mode; do
+        rm -f "$HELIX_INITD_DIR"/*
+        make_init "$script" ${mode:+lmd}
+        [ -z "$mode" ] || chmod -x "$HELIX_INITD_DIR/$script"
+        run sh -c '. "'"$HOOK"'"; ensure_lmd_running'
+        [ "$status" -eq 0 ] && [ ! -e "$INIT_LOG" ] || { echo "row: $script: $output"; return 1; }
+    done <<'ROWS'
+S50dropbear|
+S90lmd|not-executable
+ROWS
 }

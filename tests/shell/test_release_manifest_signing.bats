@@ -129,74 +129,18 @@ PY
 }
 
 @test "the signing keys reach only the signing step, only in a release, behind their environment" {
-    run python3 - "$YML" <<PY
-$GHA_EVAL
-import re, sys, yaml
-jobs = yaml.safe_load(open(sys.argv[1]))["jobs"]
-bad, seen = [], set()
-for jname, job in jobs.items():
-    if "MINISIGN" in yaml.safe_dump(job.get("env") or {}):
-        bad.append(f"{jname}: job env carries a signing key")
-    for s in job.get("steps", []):
-        where = f"{jname} / {s.get('name', '?')}"
-        for k, v in (s.get("env") or {}).items():
-            m = re.search(r"secrets\.(HELIX_\w+_MINISIGN_\w+)", str(v))
-            if not m:
-                continue
-            if where != "upload-r2 / Generate and sign channel manifests":
-                bad.append(f"{where}: reads {m.group(1)}")
-            seen.add(m.group(1))
-        if re.search(r"secrets\.HELIX_\w*MINISIGN", str(s.get("run", ""))):
-            bad.append(f"{where}: run text reads a signing key")
-for want in ("HELIX_RELEASE_MINISIGN_KEY", "HELIX_DEV_MINISIGN_KEY"):
-    if want not in seen:
-        bad.append(f"no step is given {want}")
-print("\n".join(bad)); sys.exit(1 if bad else 0)
-PY
+    run keys_only_in_signing_step "$YML" upload-r2
     [ "$status" -eq 0 ] || fail "$output"
 }
-
-# recover-r2.yml
-
-# A recovery republishes a tag's manifest; an unsigned one beside the previous release's
-# signature is refused by every client, so it signs exactly as a release does.
-RECOVER=.github/workflows/recover-r2.yml
-
-@test "a recovery signs every channel manifest before anything uploads" {
-    check_signed_before_upload "$RECOVER" recover publish
-}
-
-@test "a recovery uploads each channel's signature first and checks it as served" {
-    check_signature_uploaded_first "$RECOVER" recover ""
-}
-
 @test "a recovery reads a signing key only in its signing step, behind its environment, from the tag" {
+    run keys_only_in_signing_step "$RECOVER" recover
+    [ "$status" -eq 0 ] || fail "$output"
     run python3 - "$RECOVER" <<PY
 $GHA_EVAL
-import re, sys, yaml
-wf = yaml.safe_load(open(sys.argv[1]))
-jobs = wf["jobs"]
-bad, seen = [], set()
-for jname, job in jobs.items():
-    if "MINISIGN" in yaml.safe_dump(job.get("env") or {}):
-        bad.append(f"{jname}: job env carries a signing key")
-    for s in job.get("steps", []):
-        where = f"{jname} / {s.get('name', '?')}"
-        for k, v in (s.get("env") or {}).items():
-            m = re.search(r"secrets\.(HELIX_\w+_MINISIGN_\w+)", str(v))
-            if not m:
-                continue
-            if where != "recover / Generate and sign channel manifests":
-                bad.append(f"{where}: reads {m.group(1)}")
-            seen.add(m.group(1))
-        if re.search(r"secrets\.HELIX_\w*MINISIGN", str(s.get("run", ""))):
-            bad.append(f"{where}: run text reads a signing key")
-for want in ("HELIX_RELEASE_MINISIGN_KEY", "HELIX_DEV_MINISIGN_KEY"):
-    if want not in seen:
-        bad.append(f"no step is given {want}")
+import sys, yaml
+jobs = yaml.safe_load(open(sys.argv[1]))["jobs"]
+bad = []
 rec = jobs["recover"]
-# Both environments admit only tags, so a dispatch from a branch is refused by name before
-# an environment would refuse it with nothing said about how to run it.
 needs = rec.get("needs") or []
 needs = [needs] if isinstance(needs, str) else needs
 guard = jobs.get("guard")
@@ -229,8 +173,48 @@ PY
     [ "$status" -eq 0 ] || fail "$output"
 }
 
+# recover-r2.yml
+
+# A recovery republishes a tag's manifest; an unsigned one beside the previous release's
+# signature is refused by every client, so it signs exactly as a release does.
+RECOVER=.github/workflows/recover-r2.yml
+
+@test "a recovery signs every channel manifest before anything uploads" {
+    check_signed_before_upload "$RECOVER" recover publish
+}
+
+@test "a recovery uploads each channel's signature first and checks it as served" {
+    check_signature_uploaded_first "$RECOVER" recover ""
+}
+
 # the script
 
+# Usage: keys_only_in_signing_step <workflow> <job that signs>
+keys_only_in_signing_step() {
+    python3 - "$@" <<'PY'
+import re, sys, yaml
+jobs = yaml.safe_load(open(sys.argv[1]))["jobs"]
+bad, seen = [], set()
+for jname, job in jobs.items():
+    if "MINISIGN" in yaml.safe_dump(job.get("env") or {}):
+        bad.append(f"{jname}: job env carries a signing key")
+    for s in job.get("steps", []):
+        where = f"{jname} / {s.get('name', '?')}"
+        for k, v in (s.get("env") or {}).items():
+            m = re.search(r"secrets\.(HELIX_\w+_MINISIGN_\w+)", str(v))
+            if not m:
+                continue
+            if where != f"{sys.argv[2]} / Generate and sign channel manifests":
+                bad.append(f"{where}: reads {m.group(1)}")
+            seen.add(m.group(1))
+        if re.search(r"secrets\.HELIX_\w*MINISIGN", str(s.get("run", ""))):
+            bad.append(f"{where}: run text reads a signing key")
+for want in ("HELIX_RELEASE_MINISIGN_KEY", "HELIX_DEV_MINISIGN_KEY"):
+    if want not in seen:
+        bad.append(f"no step is given {want}")
+print("\n".join(bad)); sys.exit(1 if bad else 0)
+PY
+}
 placeholder() {
     printf 'untrusted comment: PLACEHOLDER\nPLACEHOLDER_RELEASE_PUBLIC_KEY\n' > "$BATS_TEST_TMPDIR/placeholder.pub"
     echo "$BATS_TEST_TMPDIR/placeholder.pub"
@@ -246,10 +230,23 @@ keypair() {
     fi
 }
 
-@test "a release without the key secret fails and signs nothing" {
+@test "each kind of release reads only its own key secret, and fails without it" {
     run env -u HELIX_RELEASE_MINISIGN_KEY "$SIGN" --mode publish --pubkey "$(placeholder)" "$M"
     [ "$status" -eq 1 ] || fail "$output"
     [[ "$output" == *"HELIX_RELEASE_MINISIGN_KEY is not set"* ]] || fail "$output"
+    [ ! -e "$M.minisig" ]
+    command -v minisign >/dev/null || skip "minisign not installed"
+    keypair rel
+    keypair dev
+    D="$BATS_TEST_TMPDIR/manifest-dev.json"
+    echo '{"version":"1.3.0-alpha.1","assets":{}}' > "$D"
+    run env -u HELIX_DEV_MINISIGN_KEY HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/rel.key")" \
+        "$SIGN" --mode publish --key dev --pubkey "$BATS_TEST_TMPDIR/dev.pub" "$D"
+    [ "$status" -eq 1 ] && [[ "$output" == *"HELIX_DEV_MINISIGN_KEY is not set"* ]] || fail "$output"
+    [ ! -e "$D.minisig" ]
+    run env -u HELIX_RELEASE_MINISIGN_KEY HELIX_DEV_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/dev.key")" \
+        "$SIGN" --mode publish --pubkey "$BATS_TEST_TMPDIR/rel.pub" "$M"
+    [ "$status" -eq 1 ] && [[ "$output" == *"HELIX_RELEASE_MINISIGN_KEY is not set"* ]] || fail "$output"
     [ ! -e "$M.minisig" ]
 }
 
@@ -260,16 +257,25 @@ keypair() {
     [ ! -e "$M.minisig" ]
 }
 
-@test "a release signs with the secret key and its signature verifies, prehashed, against the public key" {
+@test "a release signs with its key, prehashed, and the signature verifies against the public key" {
     command -v minisign >/dev/null || skip "minisign not installed"
-    keypair rel pw
-    run env HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/rel.key")" \
-        HELIX_RELEASE_MINISIGN_PASSWORD=pw \
-        "$SIGN" --mode publish --pubkey "$BATS_TEST_TMPDIR/rel.pub" "$M"
-    [ "$status" -eq 0 ] || fail "$output"
-    run minisign -V -H -p "$BATS_TEST_TMPDIR/rel.pub" -m "$M" -x "$M.minisig"
-    [ "$status" -eq 0 ] || fail "$output"
-    [[ "$output" == *"Trusted comment: file:manifest.json channel:beta"* ]] || fail "$output"
+    local key var file version channel args
+    while read -r key var file version channel; do
+        keypair "$key" pw
+        echo "{\"version\":\"$version\",\"assets\":{}}" > "$BATS_TEST_TMPDIR/$file"
+        args="--mode publish"
+        [ "$key" != dev ] || args="$args --key dev"
+        run env -u HELIX_RELEASE_MINISIGN_KEY "HELIX_${var}_MINISIGN_KEY=$(cat "$BATS_TEST_TMPDIR/$key.key")" \
+            "HELIX_${var}_MINISIGN_PASSWORD=pw" \
+            "$SIGN" $args --pubkey "$BATS_TEST_TMPDIR/$key.pub" "$BATS_TEST_TMPDIR/$file"
+        [ "$status" -eq 0 ] || { echo "row: $key: $output"; return 1; }
+        run minisign -V -H -p "$BATS_TEST_TMPDIR/$key.pub" -m "$BATS_TEST_TMPDIR/$file" -x "$BATS_TEST_TMPDIR/$file.minisig"
+        [ "$status" -eq 0 ] && [[ "$output" == *"Trusted comment: file:manifest.json channel:$channel"* ]] ||
+            { echo "row: $key: $output"; return 1; }
+    done <<'ROWS'
+rel RELEASE manifest-beta.json 1.2.3 beta
+dev DEV manifest-dev.json 1.3.0-alpha.1 dev
+ROWS
 }
 
 @test "a release whose secret is not the public key's pair fails and leaves no signature" {
@@ -297,20 +303,6 @@ keypair() {
 
 # the dev key
 
-@test "the dev key signs the dev manifest, and its signature verifies against the dev public key" {
-    command -v minisign >/dev/null || skip "minisign not installed"
-    keypair dev pw
-    D="$BATS_TEST_TMPDIR/manifest-dev.json"
-    echo '{"version":"1.3.0-alpha.1","assets":{}}' > "$D"
-    run env -u HELIX_RELEASE_MINISIGN_KEY HELIX_DEV_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/dev.key")" \
-        HELIX_DEV_MINISIGN_PASSWORD=pw \
-        "$SIGN" --mode publish --key dev --pubkey "$BATS_TEST_TMPDIR/dev.pub" "$D"
-    [ "$status" -eq 0 ] || fail "$output"
-    run minisign -V -H -p "$BATS_TEST_TMPDIR/dev.pub" -m "$D" -x "$D.minisig"
-    [ "$status" -eq 0 ] || fail "$output"
-    [[ "$output" == *"Trusted comment: file:manifest.json channel:dev"* ]] || fail "$output"
-}
-
 @test "the dev key never signs another channel's manifest, in a release or a dry run" {
     command -v minisign >/dev/null || skip "minisign not installed"
     keypair dev
@@ -323,26 +315,6 @@ keypair() {
         [[ "$output" == *"signs the dev channel's manifest only"* ]] || fail "$mode: $output"
         [ ! -e "$M.minisig" ] && [ ! -e "$D.minisig" ] || fail "$mode: a signature was left"
     done
-}
-
-@test "a dev-key release reads only the dev secret, and a release-key release only the release secret" {
-    command -v minisign >/dev/null || skip "minisign not installed"
-    keypair rel
-    keypair dev
-    D="$BATS_TEST_TMPDIR/manifest-dev.json"
-    echo '{"version":"1.3.0-alpha.1","assets":{}}' > "$D"
-    # The release key's secret does not stand in for the dev key's.
-    run env -u HELIX_DEV_MINISIGN_KEY HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/rel.key")" \
-        "$SIGN" --mode publish --key dev --pubkey "$BATS_TEST_TMPDIR/dev.pub" "$D"
-    [ "$status" -eq 1 ] || fail "$output"
-    [[ "$output" == *"HELIX_DEV_MINISIGN_KEY is not set"* ]] || fail "$output"
-    [ ! -e "$D.minisig" ]
-    # Nor the dev key's for the release key's.
-    run env -u HELIX_RELEASE_MINISIGN_KEY HELIX_DEV_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/dev.key")" \
-        "$SIGN" --mode publish --pubkey "$BATS_TEST_TMPDIR/rel.pub" "$M"
-    [ "$status" -eq 1 ] || fail "$output"
-    [[ "$output" == *"HELIX_RELEASE_MINISIGN_KEY is not set"* ]] || fail "$output"
-    [ ! -e "$M.minisig" ]
 }
 
 # helix-verify, install.sh's signature checker
@@ -406,58 +378,43 @@ PY
 
 # the release's own manifest (#2237)
 
-@test "a release's own manifest is signed for its tag and its channels" {
+@test "a release's own manifest is signed for its tag and channels, and refused otherwise" {
     command -v minisign >/dev/null || skip "minisign not installed"
     keypair rel
-    R="$BATS_TEST_TMPDIR/release-manifest.json"
-    echo '{"version":"1.2.3","tag":"v1.2.3","assets":{}}' > "$R"
-    run env HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/rel.key")" \
-        "$SIGN" --mode publish --pubkey "$BATS_TEST_TMPDIR/rel.pub" \
-        --release-tag v1.2.3 --release-channels "stable beta" "$R"
-    [ "$status" -eq 0 ] || fail "$output"
-    run minisign -V -H -p "$BATS_TEST_TMPDIR/rel.pub" -m "$R" -x "$R.minisig"
-    [ "$status" -eq 0 ] || fail "$output"
-    [[ "$output" == *"Trusted comment: file:release-manifest.json tag:v1.2.3 channels:stable,beta"* ]] ||
-        fail "$output"
-}
-
-@test "a release's own manifest is refused without its tag and channels, and signs nothing" {
-    command -v minisign >/dev/null || skip "minisign not installed"
-    keypair rel
-    R="$BATS_TEST_TMPDIR/release-manifest.json"
-    echo '{"version":"1.2.3","tag":"v1.2.3","assets":{}}' > "$R"
-    for args in "--release-channels stable" "--release-tag v1.2.3" \
-                "--release-tag v1.2.3 --release-channels nightly" \
-                "--release-tag 1.2.3 --release-channels stable"; do
-        # shellcheck disable=SC2086  # $args is a word list on purpose
-        run env HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/rel.key")" \
-            "$SIGN" --mode publish --pubkey "$BATS_TEST_TMPDIR/rel.pub" $args "$M" "$R"
-        [ "$status" -eq 2 ] || fail "$args: $output"
-        [ ! -e "$R.minisig" ] && [ ! -e "$M.minisig" ] || fail "$args: a signature was left"
-    done
-}
-
-@test "the dev key signs a release's own manifest for the dev channel only" {
-    command -v minisign >/dev/null || skip "minisign not installed"
     keypair dev
     R="$BATS_TEST_TMPDIR/release-manifest.json"
-    echo '{"version":"1.3.0-alpha.1","tag":"v1.3.0-alpha.1","assets":{}}' > "$R"
-    run env HELIX_DEV_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/dev.key")" \
-        "$SIGN" --mode publish --key dev --pubkey "$BATS_TEST_TMPDIR/dev.pub" \
-        --release-tag v1.3.0-alpha.1 --release-channels dev "$R"
-    [ "$status" -eq 0 ] || fail "$output"
-    run minisign -V -H -p "$BATS_TEST_TMPDIR/dev.pub" -m "$R" -x "$R.minisig"
-    [ "$status" -eq 0 ] || fail "$output"
-    [[ "$output" == *"Trusted comment: file:release-manifest.json tag:v1.3.0-alpha.1 channels:dev"* ]] ||
-        fail "$output"
-    rm -f "$R.minisig"
-    for channels in "beta dev" "stable" "dev beta"; do
-        run env HELIX_DEV_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/dev.key")" \
-            "$SIGN" --mode publish --key dev --pubkey "$BATS_TEST_TMPDIR/dev.pub" \
-            --release-tag v1.3.0-alpha.1 --release-channels "$channels" "$R"
-        [ "$status" -eq 1 ] || fail "$channels: $output"
-        [ ! -e "$R.minisig" ] || fail "$channels: a signature was left"
-    done
+    echo '{"version":"1.2.3","tag":"v1.2.3","assets":{}}' > "$R"
+    local key tag channels want comment
+    local -a args extra
+    while IFS='|' read -r key tag channels want; do
+        rm -f "$R.minisig" "$M.minisig"
+        args=(--mode publish --pubkey "$BATS_TEST_TMPDIR/$key.pub")
+        [ "$key" != dev ] || args+=(--key dev)
+        [ -z "$tag" ] || args+=(--release-tag "$tag")
+        [ -z "$channels" ] || args+=(--release-channels "$channels")
+        extra=("$R")
+        [ "$want" != 2 ] || extra=("$M" "$R")
+        run env HELIX_RELEASE_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/rel.key")" \
+            HELIX_DEV_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/dev.key")" "$SIGN" "${args[@]}" "${extra[@]}"
+        [ "$status" -eq "$want" ] || { echo "row: $key $tag '$channels': status $status: $output"; return 1; }
+        if [ "$want" -ne 0 ]; then
+            [ ! -e "$R.minisig" ] && [ ! -e "$M.minisig" ] || { echo "row: $key $tag '$channels': signature left"; return 1; }
+            continue
+        fi
+        run minisign -V -H -p "$BATS_TEST_TMPDIR/$key.pub" -m "$R" -x "$R.minisig"
+        comment="Trusted comment: file:release-manifest.json tag:$tag channels:${channels// /,}"
+        [ "$status" -eq 0 ] && [[ "$output" == *"$comment"* ]] || { echo "row: $key: $output"; return 1; }
+    done <<'ROWS'
+rel|v1.2.3|stable beta|0
+rel||stable|2
+rel|v1.2.3||2
+rel|v1.2.3|nightly|2
+rel|1.2.3|stable|2
+dev|v1.3.0-alpha.1|dev|0
+dev|v1.3.0-alpha.1|beta dev|1
+dev|v1.3.0-alpha.1|stable|1
+dev|v1.3.0-alpha.1|dev beta|1
+ROWS
 }
 
 @test "every release signs its GitHub manifest with its own key and attaches it before the release is public" {

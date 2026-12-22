@@ -132,38 +132,6 @@ file_scope_exports() {
     [ "$n" -ge 20 ]
 }
 
-@test "the defaulting scan sees unguarded exports inside helper functions" {
-    # The gate above is only as good as this scan. A scan that stops at
-    # platform_pre_start's closing brace would pass the gate while missing an
-    # unguarded export in a start_/ensure_ helper - exactly where hooks put
-    # their conditional work. Feed a fixture holding one guarded default, one
-    # hardcoded helper export (tab-indented, the shape it takes inside a
-    # nested block) and one subshell-confined non-HELIX export, and assert
-    # only the helper export is reported.
-    local fixture="$BATS_TEST_TMPDIR/defaulting-fixture.sh"
-    cat > "$fixture" << 'EOF'
-platform_pre_start() {
-    export HELIX_LOG_DEST="${HELIX_LOG_DEST:-file}"
-    helper_fn
-}
-helper_fn() {
-    if [ -z "$HELIX_FOO" ]; then
-	export HELIX_FOO=hardcoded
-    fi
-    ( export V4L2_TOOL=imposter; start-stop-daemon -S -x /usr/bin/lmd )
-}
-EOF
-    run unguarded_hook_exports "$fixture"
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'export HELIX_FOO=hardcoded'
-    if echo "$output" | grep -q 'HELIX_LOG_DEST'; then
-        fail "scan flags a guarded default"
-    fi
-    if echo "$output" | grep -q 'V4L2_TOOL'; then
-        fail "scan flags a subshell-confined non-HELIX export"
-    fi
-}
-
 @test "no hook exports anything at file scope" {
     # A file-scope export runs when the INIT SCRIPT sources the hooks file, so
     # it reaches the launcher ahead of helixscreen.env and outranks the
@@ -188,79 +156,30 @@ EOF
     }
 }
 
-@test "the file-scope scan sees exports above and below functions (not vacuous)" {
-    # The gate above is only as good as this scan. A scan that goes blind
-    # below the first function body would pass the gate while missing real
-    # offenders, so feed a fixture with exports above, inside, and below a
-    # function and assert exactly the three file-scope ones come back. One
-    # is tab-indented (the shape an export inside a tab-indented file-scope
-    # `if` block takes) - whitespace must not decide whether the gate fires.
+# The heredoc's `name() {` has no closing brace of its own, so a scan that reads
+# heredoc content would take everything after it for a function body.
+@test "the file-scope scan sees exports around functions and heredocs, none inside" {
     local fixture="$BATS_TEST_TMPDIR/scan-fixture.sh"
-    cat > "$fixture" << 'EOF'
-export ABOVE=1
-helper_fn() {
-    export INSIDE=1
-}
-EOF
-    printf '\texport TABBED=1\nexport BELOW=1\n' >> "$fixture"
+    printf '%s\n' 'export ABOVE=1' 'helper_fn() {' '    export INSIDE=1' '}' \
+        "cat > /etc/init.d/capture <<'UNIT'" 'start_capture() {' '    exec /usr/bin/capture' 'UNIT' \
+        '	export TABBED=1' 'export BELOW=1' > "$fixture"
     run file_scope_exports "$fixture"
     [ "$status" -eq 0 ]
-    echo "$output" | grep -qx 'export ABOVE=1'
-    # The scan reports lines as written, indent included.
-    echo "$output" | grep -qx "$(printf '\t')export TABBED=1"
-    echo "$output" | grep -qx 'export BELOW=1'
-    if echo "$output" | grep -q 'INSIDE'; then
-        fail "scan reports an export from inside a function body"
-    fi
+    [ "$output" = "$(printf 'export ABOVE=1\n\texport TABBED=1\nexport BELOW=1')" ] || fail "$output"
 }
 
-@test "the defaulting scan sees every export spelling a hook can use" {
-    # `export NAME=value` is not the only spelling that reaches the
-    # launcher's environment: a bare `export NAME` after an assignment, and
-    # a multi-assignment `export OTHER=1 NAME=2`, export NAME just the same.
-    # A scan anchored on `export NAME=` is blind to both. The one-line
-    # guarded form remains the only spelling whose guarantee the scan can
-    # verify without dataflow, so an assign-then-export pair is reported
-    # even when a surrounding `if [ -z ]` guards it: write
-    # `export NAME="${NAME:-default}"`.
-    local fixture="$BATS_TEST_TMPDIR/spellings-fixture.sh"
-    cat > "$fixture" << 'EOF'
-platform_pre_start() {
-    export HELIX_BARE
-    export V4L2_TOOL=imposter HELIX_MULTI=2
-    HELIX_LATER=/hard/coded
-    export HELIX_LATER
-    export HELIX_GUARDED="${HELIX_GUARDED:-ok}"
-}
-EOF
+# Only the one-line guarded default is safe: a bare export, a multi-assignment
+# and an assign-then-export all reach the launcher.
+@test "the defaulting scan reports every unguarded HELIX export, helpers included" {
+    local fixture="$BATS_TEST_TMPDIR/defaulting-fixture.sh"
+    printf '%s\n' 'platform_pre_start() {' '    export HELIX_GUARDED="${HELIX_GUARDED:-ok}"' \
+        '    export HELIX_BARE' '    export V4L2_TOOL=imposter HELIX_MULTI=2' \
+        '    HELIX_LATER=/hard/coded' '    export HELIX_LATER' '}' 'helper_fn() {' \
+        '	export HELIX_FOO=hardcoded' '    ( export V4L2_TOOL=imposter; lmd )' '}' > "$fixture"
     run unguarded_hook_exports "$fixture"
     [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'export HELIX_BARE$'
-    echo "$output" | grep -q 'HELIX_MULTI=2'
-    echo "$output" | grep -q 'export HELIX_LATER$'
-    if echo "$output" | grep -q 'HELIX_GUARDED'; then
-        fail "scan flags a guarded default"
-    fi
-}
-
-@test "the file-scope scan does not go blind inside a heredoc" {
-    # A hook writing a config file through a heredoc can carry content lines
-    # that look like function headers (`name() {`) with no matching
-    # column-0 `}` to close them. The scan must skip heredoc content rather
-    # than flipping into function scope there and swallowing every
-    # file-scope export below the heredoc. Multi-line quoted strings keep
-    # the same hazard and stay out of scope: no hook spells one at column 0.
-    local fixture="$BATS_TEST_TMPDIR/heredoc-fixture.sh"
-    cat > "$fixture" << 'EOF'
-cat > /etc/init.d/capture <<'UNIT'
-start_capture() {
-    exec /usr/bin/capture
-UNIT
-export HELIX_AFTER_HEREDOC=1
-EOF
-    run file_scope_exports "$fixture"
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'HELIX_AFTER_HEREDOC'
+    [ "$(echo "$output" | sed 's/^[[:space:]]*//')" = "$(printf '%s\n' 'export HELIX_BARE' \
+        'export V4L2_TOOL=imposter HELIX_MULTI=2' 'export HELIX_LATER' 'export HELIX_FOO=hardcoded')" ] || fail "$output"
 }
 
 # The init script's own invocation of platform_pre_start.
@@ -308,99 +227,40 @@ init_early_splash_gate() {
         | sed -e 's/^ *if //' -e 's/; then$//'
 }
 
+# The shell beats helixscreen.env, which beats the hook's default. The init
+# script asks the launcher for the value, and without a launcher takes the default.
 @test "init's early-splash read resolves HELIX_NO_SPLASH in the launcher's order" {
-    # Forge-X shape: the hook assigns HELIX_NO_SPLASH at file scope when
-    # nothing else did. The gate must see the operator's env file ahead of
-    # that default, the shell environment ahead of the file, and the hook's
-    # default when the file is silent. The read asks the launcher itself
-    # (--print-env NAME), so every spelling below is resolved by the parser
-    # that ships, not by a second reader approximating it.
+    local d="$BATS_TEST_TMPDIR/helixscreen" read_block gate name file shell launcher want got
     read_block="$(init_no_splash_read)"
-    # An empty extraction would make every assertion below vacuously green.
-    [ -n "$read_block" ]
-    printf '%s\n' "$read_block" > "$BATS_TEST_TMPDIR/no-splash-read.sh"
     gate="$(init_early_splash_gate)"
+    [ -n "$read_block" ]
     [ -n "$gate" ]
-
-    MOCK_INSTALL="$BATS_TEST_TMPDIR/helixscreen"
-    mkdir -p "$MOCK_INSTALL/bin" "$MOCK_INSTALL/config" "$MOCK_INSTALL/platform"
-    printf '#!/bin/sh\nexit 0\n' > "$MOCK_INSTALL/bin/helix-splash"
-    chmod +x "$MOCK_INSTALL/bin/helix-splash"
-    # The launcher resolves BIN_DIR from a helix-screen beside itself; the
-    # stub records its argv so the test can also prove the query path never
-    # execs the daemon.
-    printf '#!/bin/sh\necho "$@" > "%s/helix_screen_args.txt"\nexit 0\n' \
-        "$MOCK_INSTALL" > "$MOCK_INSTALL/bin/helix-screen"
-    chmod +x "$MOCK_INSTALL/bin/helix-screen"
-    cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
-    rm -f "$MOCK_INSTALL/helix_screen_args.txt"
-    cat > "$MOCK_INSTALL/platform/hooks.sh" << 'EOF'
-if [ -z "${HELIX_NO_SPLASH}" ]; then
-    HELIX_NO_SPLASH=0
-fi
-EOF
-    printf 'HELIX_NO_SPLASH=1\n' > "$MOCK_INSTALL/config/helixscreen.env"
-
-    resolve_without_env() {
-        DAEMON_DIR="$MOCK_INSTALL" LAUNCHER="$MOCK_INSTALL/bin/helix-launcher.sh" sh -c '
-            unset HELIX_NO_SPLASH
-            . "'"$BATS_TEST_TMPDIR"'/no-splash-read.sh"
-            . "'"$MOCK_INSTALL"'/platform/hooks.sh"
-            echo "${HELIX_NO_SPLASH:-unset}"
-        '
-    }
-    resolve_with_env() {
-        HELIX_NO_SPLASH="$1" DAEMON_DIR="$MOCK_INSTALL" \
-            LAUNCHER="$MOCK_INSTALL/bin/helix-launcher.sh" sh -c '
-            . "'"$BATS_TEST_TMPDIR"'/no-splash-read.sh"
-            . "'"$MOCK_INSTALL"'/platform/hooks.sh"
-            echo "${HELIX_NO_SPLASH:-unset}"
-        '
-    }
-    gate_branch() {
-        # Exit status of the shipped gate condition after the same resolution.
-        DAEMON_DIR="$MOCK_INSTALL" SPLASH="$MOCK_INSTALL/bin/helix-splash" \
-            LAUNCHER="$MOCK_INSTALL/bin/helix-launcher.sh" sh -c '
-            unset HELIX_NO_SPLASH
-            . "'"$BATS_TEST_TMPDIR"'/no-splash-read.sh"
-            . "'"$MOCK_INSTALL"'/platform/hooks.sh"
-            '"$gate"'
-        '
-    }
-
-    # Operator file beats the hook default: splash disabled, in the value the
-    # gate compares and in the shipped gate's own branch.
-    [ "$(resolve_without_env)" = "1" ]
-    if gate_branch; then
-        fail "shipped gate starts the splash despite the operator's file value"
-    fi
-    # Every spelling the launcher's parse accepts reads as 1 here too:
-    # quoted, commented, and indented lines, which a cruder reader misses.
-    for shape in "HELIX_NO_SPLASH='1'" \
-                 'HELIX_NO_SPLASH="1" # operator note' \
-                 '  HELIX_NO_SPLASH=1'; do
-        printf '%s\n' "$shape" > "$MOCK_INSTALL/config/helixscreen.env"
-        [ "$(resolve_without_env)" = "1" ] || fail "read misses the shape: $shape"
-    done
-    # First definition in the file wins, both directions.
-    printf 'HELIX_NO_SPLASH=0\nHELIX_NO_SPLASH=1\n' > "$MOCK_INSTALL/config/helixscreen.env"
-    [ "$(resolve_without_env)" = "0" ]
-    printf 'HELIX_NO_SPLASH=1\nHELIX_NO_SPLASH=0\n' > "$MOCK_INSTALL/config/helixscreen.env"
-    [ "$(resolve_without_env)" = "1" ]
-    # Shell environment beats the file.
-    [ "$(resolve_with_env 0)" = "0" ]
-    # No file at all: the hook default is authoritative and the splash starts.
-    rm "$MOCK_INSTALL/config/helixscreen.env"
-    [ "$(resolve_without_env)" = "0" ]
-    gate_branch || fail "shipped gate skips the splash with no file and the hook default"
-    # No launcher to ask: the read degrades to the hook default, the same
-    # environment the fallback install path execs the daemon in.
-    mv "$MOCK_INSTALL/bin/helix-launcher.sh" "$MOCK_INSTALL/bin/helix-launcher.sh.aside"
-    [ "$(resolve_without_env)" = "0" ]
-    gate_branch || fail "shipped gate skips the splash with no launcher present"
-    mv "$MOCK_INSTALL/bin/helix-launcher.sh.aside" "$MOCK_INSTALL/bin/helix-launcher.sh"
-    # The query path never launched the daemon.
-    [ ! -e "$MOCK_INSTALL/helix_screen_args.txt" ]
+    mkdir -p "$d/bin" "$d/config"
+    printf '#!/bin/sh\nexit 0\n' > "$d/bin/helix-splash"
+    printf '#!/bin/sh\ntouch "%s/daemon-ran"\n' "$d" > "$d/bin/helix-screen"
+    chmod +x "$d/bin/helix-splash" "$d/bin/helix-screen"
+    printf '%s\n' "$read_block" 'if [ -z "${HELIX_NO_SPLASH}" ]; then HELIX_NO_SPLASH=0; fi' > "$d/read.sh"
+    printf '%s\n' 'echo "${HELIX_NO_SPLASH}"' "if $gate; then echo splash; fi" >> "$d/read.sh"
+    while IFS='|' read -r name file shell launcher want; do
+        rm -f "$d/config/helixscreen.env" "$d/bin/helix-launcher.sh"
+        [ -z "$file" ] || printf '%b\n' "$file" > "$d/config/helixscreen.env"
+        [ -z "$launcher" ] || cp "$LAUNCHER" "$d/bin/helix-launcher.sh"
+        got=$(env -u HELIX_NO_SPLASH ${shell:+HELIX_NO_SPLASH=$shell} DAEMON_DIR="$d" \
+            SPLASH="$d/bin/helix-splash" LAUNCHER="$d/bin/helix-launcher.sh" sh "$d/read.sh" | tr '\n' ' ')
+        [ "${got% }" = "$want" ] || { echo "row: $name: '$got'"; return 1; }
+    done <<'ROWS'
+file beats the hook|HELIX_NO_SPLASH=1||yes|1
+quoted|HELIX_NO_SPLASH='1'||yes|1
+commented|HELIX_NO_SPLASH="1" # operator note||yes|1
+indented|  HELIX_NO_SPLASH=1||yes|1
+first definition wins, 0|HELIX_NO_SPLASH=0\nHELIX_NO_SPLASH=1||yes|0 splash
+first definition wins, 1|HELIX_NO_SPLASH=1\nHELIX_NO_SPLASH=0||yes|1
+shell beats file|HELIX_NO_SPLASH=1|0|yes|0 splash
+no file|||yes|0 splash
+no launcher|HELIX_NO_SPLASH=1|||0 splash
+ROWS
+    # Asking for the value never starts the daemon.
+    [ ! -e "$d/daemon-ran" ]
 }
 
 @test "e2e: through the init ordering, helixscreen.env outranks a hook default" {

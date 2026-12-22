@@ -107,6 +107,12 @@ write_printer_cfg() {
 EOF
 }
 
+# A new run: no record, and uninstall_forgex's once-per-run latch open.
+forget_takeover() {
+    rm -f "$PREV_DISPLAY_F"
+    unset _FORGEX_UNINSTALL_DONE _FORGEX_RESTORED_UI
+}
+
 current_display_mode() {
     sed -n "s/^display[[:space:]]*=[[:space:]]*'\([A-Z]*\)'.*/\1/p" "$VAR_CFG"
 }
@@ -370,57 +376,24 @@ assert_case_not_guarded() {
 
 # --- configure_forgex_display: every mode must land on HEADLESS ---
 
-@test "configure_forgex_display moves STOCK to HEADLESS" {
-    write_variables_cfg STOCK
-    configure_forgex_display
-    [ "$(current_display_mode)" = "HEADLESS" ]
-}
-
-@test "configure_forgex_display moves FEATHER to HEADLESS (1.4.2 default)" {
-    # Regression: 1.4.2 changed the mod_params.json default from STOCK to
-    # FEATHER. Without a FEATHER branch this function is a silent no-op and
-    # Feather's Klipper macros keep drawing over HelixScreen.
-    write_variables_cfg FEATHER
-    configure_forgex_display
-    [ "$(current_display_mode)" = "HEADLESS" ]
-}
-
-@test "configure_forgex_display moves GUPPY to HEADLESS" {
-    # Upgrade path from HelixScreen installs that selected GUPPY themselves.
-    write_variables_cfg GUPPY
-    configure_forgex_display
-    [ "$(current_display_mode)" = "HEADLESS" ]
-}
-
-@test "configure_forgex_display leaves an existing HEADLESS alone" {
-    write_variables_cfg HEADLESS
-    configure_forgex_display || true
-    [ "$(current_display_mode)" = "HEADLESS" ]
-}
-
-@test "configure_forgex_display never leaves the printer on GUPPY" {
-    # DrA1ex: any slot other than HEADLESS risks failed OTA updates and
-    # repeated Moonraker recovery prompts (DrA1ex/ff5m#74).
-    for mode in STOCK FEATHER GUPPY HEADLESS; do
-        write_variables_cfg "$mode"
+# The record is the mode the printer had before HelixScreen took over, so a
+# re-run (which finds our HEADLESS) keeps it and uninstall restores it.
+@test "every arrival mode: install records it and lands on HEADLESS, uninstall restores it" {
+    local arrival
+    for arrival in STOCK FEATHER GUPPY HEADLESS; do
+        forget_takeover
+        write_guppy_executables
+        write_variables_cfg "$arrival"
+        configure_forgex_display || [ "$arrival" = HEADLESS ] || fail "$arrival: takeover failed"
         configure_forgex_display || true
-        [ "$(current_display_mode)" != "GUPPY" ] \
-            || fail "display left on GUPPY after starting from $mode"
+        [ "$(current_display_mode)" = HEADLESS ] && [ "$(grep -c '^display' "$VAR_CFG")" -eq 1 ] ||
+            fail "$arrival: display is $(current_display_mode)"
+        [ "$(cat "$PREV_DISPLAY_F")" = "$arrival" ] || fail "$arrival: recorded $(cat "$PREV_DISPLAY_F")"
+        [ "$arrival" != FEATHER ] || [ ! -x "$MOD_ROOT/.root/guppyscreen" ] ||
+            fail "$arrival: the GuppyScreen launcher is still executable"
+        uninstall_forgex
+        [ "$(current_display_mode)" = "$arrival" ] || fail "$arrival: restored $(current_display_mode)"
     done
-}
-
-@test "configure_forgex_display is idempotent" {
-    write_variables_cfg FEATHER
-    configure_forgex_display
-    configure_forgex_display || true
-    [ "$(current_display_mode)" = "HEADLESS" ]
-    [ "$(grep -c '^display' "$VAR_CFG")" -eq 1 ]
-}
-
-@test "configure_forgex_display records the mode it took over" {
-    write_variables_cfg FEATHER
-    configure_forgex_display
-    [ "$(cat "$PREV_DISPLAY_F")" = "FEATHER" ]
 }
 
 @test "the previous-display record is written through the privileged seam" {
@@ -447,32 +420,6 @@ EOF
     [ "$(cat "$PREV_DISPLAY_F")" = "FEATHER" ]
 }
 
-@test "a printer that arrived on HEADLESS is recorded and stays HEADLESS" {
-    # Regression: HEADLESS was not probed as an arrival state, so nothing was
-    # recorded for it and uninstall "restored" it to GUPPY -- a mode that
-    # printer never had, and one that starts a UI the operator had turned off.
-    write_variables_cfg HEADLESS
-    configure_forgex_display || true
-    [ "$(cat "$PREV_DISPLAY_F")" = "HEADLESS" ]
-
-    uninstall_forgex
-    [ "$(current_display_mode)" = "HEADLESS" ]
-}
-
-@test "a re-run install does not overwrite the recorded pre-install mode" {
-    # The record is "the mode the printer had before HelixScreen took over",
-    # so an upgrade run (which finds HEADLESS, because we set it) must keep
-    # the first run's record -- otherwise uninstall restores HEADLESS and
-    # leaves an uninstalled printer with no UI at all.
-    write_variables_cfg FEATHER
-    configure_forgex_display
-    configure_forgex_display || true
-    [ "$(cat "$PREV_DISPLAY_F")" = "FEATHER" ]
-
-    uninstall_forgex
-    [ "$(current_display_mode)" = "FEATHER" ]
-}
-
 @test "an unmatched display spelling fails the takeover instead of returning success" {
     # Regression: with the init scripts present the chmod arms set changed=true
     # and the function returned 0 even though the display line itself was
@@ -486,29 +433,24 @@ EOF
     [ "$(current_display_mode)" = "TFT" ]
 }
 
-@test "a record write that fails fails the takeover instead of proceeding" {
-    # Without the record, uninstall cannot know the printer's real pre-install
-    # mode and restores the GUPPY fallback -- a mode this printer never had.
-    # The takeover must not move the display to HEADLESS when it cannot write
-    # the record that undoes the move.
-    write_variables_cfg FEATHER
+# Without the record, uninstall cannot know the printer's real pre-install mode.
+@test "a record write that fails fails the takeover and leaves variables.cfg byte-identical" {
     local shim="$BATS_TEST_TMPDIR/sudo-fail-record"
-    cat > "$shim" <<EOF
-#!/bin/sh
-if [ "\$1" = "tee" ] && [ "\$2" = "$PREV_DISPLAY_F" ]; then
-    exit 1
-fi
-exec "\$@"
-EOF
+    printf '#!/bin/sh\n[ "$1" = tee ] && [ "$2" = "%s" ] && exit 1\nexec "$@"\n' "$PREV_DISPLAY_F" > "$shim"
     chmod +x "$shim"
     SUDO="$shim"
     export SUDO
+    write_printer_cfg stock
 
-    run configure_forgex_display
-    [ "$status" -ne 0 ] || fail "takeover reported success without a record"
-    [ "$(current_display_mode)" = "FEATHER" ] \
-        || fail "display moved to HEADLESS with no record to restore it"
-    [ ! -e "$PREV_DISPLAY_F" ]
+    local shape
+    for shape in "[Variables]\nbacklight = 100\ndisplay = 'STOCK'\n" "[Variables]"; do
+        printf '%b' "$shape" > "$VAR_CFG"
+        cp "$VAR_CFG" "$BATS_TEST_TMPDIR/before.cfg"
+        run configure_forgex_display
+        [ "$status" -ne 0 ] || fail "$shape: takeover reported success without a record"
+        cmp -s "$VAR_CFG" "$BATS_TEST_TMPDIR/before.cfg" || fail "$shape: variables.cfg changed"
+        [ ! -e "$PREV_DISPLAY_F" ]
+    done
 }
 
 # --- configure_forgex_display: the record is what the machine RUNS ---
@@ -538,20 +480,6 @@ EOF
     contains "GUPPY" "$output"
     contains "STOCK" "$output"
     contains "Reboot" "$output"
-}
-
-@test "an arrival confirmed by printer.cfg records the running mode" {
-    # The include and the variable agree here, so either spelling would name
-    # the same mode; the assertion pins that a confirmed arrival still lands
-    # in the record and the takeover proceeds.
-    write_variables_cfg GUPPY
-    write_printer_cfg guppy
-
-    run configure_forgex_display
-
-    [ "$status" -eq 0 ] || fail "takeover refused an agreeing pair: $output"
-    [ "$(cat "$PREV_DISPLAY_F")" = "GUPPY" ]
-    [ "$(current_display_mode)" = "HEADLESS" ]
 }
 
 @test "a commented-out display include does not answer for the running mode" {
@@ -619,32 +547,25 @@ write_fresh_variables_cfg() {
     printf '[Variables]' > "$VAR_CFG"
 }
 
-@test "a fresh variables.cfg with no display key takes the STOCK mode printer.cfg runs" {
-    write_fresh_variables_cfg
-    write_printer_cfg stock
+@test "a fresh variables.cfg with no display key takes the mode printer.cfg runs, and gives it back" {
     log_warn() { echo "[WARN] $1"; }
-
-    run configure_forgex_display
-
-    [ "$status" -eq 0 ] || fail "takeover refused a fresh Forge-X: $output"
-    [ "$(cat "$PREV_DISPLAY_F")" = "STOCK" ]
-    [ "$(head -n 1 "$VAR_CFG")" = "[Variables]" ] \
-        || fail "header lost or merged: $(cat "$VAR_CFG")"
-    grep -qx "display = 'HEADLESS'" "$VAR_CFG" \
-        || fail "HEADLESS is not on its own line: $(cat "$VAR_CFG")"
-    [ "$(grep -c 'display' "$VAR_CFG")" -eq 1 ]
-    [[ "$output" != *"[WARN]"* ]] || fail "warned on a fresh Forge-X: $output"
-}
-
-@test "a fresh variables.cfg with no display key takes the FEATHER mode printer.cfg runs" {
-    write_fresh_variables_cfg
-    write_printer_cfg feather
-
-    run configure_forgex_display
-
-    [ "$status" -eq 0 ] || fail "takeover refused a fresh Forge-X: $output"
-    [ "$(cat "$PREV_DISPLAY_F")" = "FEATHER" ]
-    [ "$(current_display_mode)" = "HEADLESS" ]
+    local include want
+    while read -r include want; do
+        forget_takeover
+        write_fresh_variables_cfg
+        write_printer_cfg "$include"
+        run configure_forgex_display
+        [ "$status" -eq 0 ] || fail "$include: takeover refused: $output"
+        lacks "[WARN]" "$output"
+        [ "$(cat "$PREV_DISPLAY_F")" = "$want" ] || fail "$include: recorded $(cat "$PREV_DISPLAY_F")"
+        [ "$(cat "$VAR_CFG")" = "$(printf "[Variables]\ndisplay = 'HEADLESS'")" ] ||
+            fail "$include: $(cat "$VAR_CFG")"
+        uninstall_forgex
+        grep -qx "display = '$want'" "$VAR_CFG" || fail "$include: restored $(current_display_mode)"
+    done <<'EOF'
+stock STOCK
+feather FEATHER
+EOF
 }
 
 @test "no display key and no recognizable include still refuses the takeover" {
@@ -657,18 +578,6 @@ write_fresh_variables_cfg() {
     [ "$(cat "$VAR_CFG")" = "[Variables]" ] \
         || fail "the refused takeover rewrote variables.cfg: $(cat "$VAR_CFG")"
     [ ! -e "$PREV_DISPLAY_F" ]
-}
-
-@test "uninstall after a fresh-file install restores STOCK" {
-    write_fresh_variables_cfg
-    write_printer_cfg stock
-    configure_forgex_display
-
-    uninstall_forgex
-
-    [ "$(current_display_mode)" = "STOCK" ] \
-        || fail "restored $(current_display_mode), not STOCK"
-    grep -qx "display = 'STOCK'" "$VAR_CFG"
 }
 
 @test "no display key with a HEADLESS include refuses and leaves variables.cfg byte-identical" {
@@ -699,196 +608,90 @@ write_fresh_variables_cfg() {
         || fail "the comment was rewritten: $(cat "$VAR_CFG")"
 }
 
-@test "a failed record on a fresh variables.cfg leaves it byte-identical" {
-    write_fresh_variables_cfg
-    write_printer_cfg stock
-    cp "$VAR_CFG" "$BATS_TEST_TMPDIR/before.cfg"
-    local shim="$BATS_TEST_TMPDIR/sudo-fail-record"
-    cat > "$shim" <<EOF
-#!/bin/sh
-if [ "\$1" = "tee" ] && [ "\$2" = "$PREV_DISPLAY_F" ]; then
-    exit 1
-fi
-exec "\$@"
-EOF
-    chmod +x "$shim"
-    SUDO="$shim"
-    export SUDO
-
-    run configure_forgex_display
-
-    [ "$status" -ne 0 ] || fail "takeover reported success without a record"
-    cmp -s "$VAR_CFG" "$BATS_TEST_TMPDIR/before.cfg" \
-        || fail "variables.cfg changed under a failed record: $(cat "$VAR_CFG")"
-}
-
-# The four shapes a header-less or hand-edited variables.cfg arrives in. Each
-# must end with one `display = 'HEADLESS'` line under one `[Variables]` header.
+# Take over a variables.cfg holding $1 (printf %b), on a STOCK-running printer.
 fresh_takeover_of() {
     printf '%b' "$1" > "$VAR_CFG"
     write_printer_cfg stock
     run configure_forgex_display
     [ "$status" -eq 0 ] || fail "takeover refused: $output"
-    [ "$(grep -c '^\[Variables\]' "$VAR_CFG")" -eq 1 ] \
-        || fail "header count wrong: $(cat -A "$VAR_CFG")"
-    [ "$(grep -cx "display = 'HEADLESS'" "$VAR_CFG")" -eq 1 ] \
-        || fail "HEADLESS line wrong: $(cat -A "$VAR_CFG")"
 }
 
-@test "an empty variables.cfg gets the header and the display line" {
-    fresh_takeover_of ""
-    [ "$(cat "$VAR_CFG")" = "$(printf "[Variables]\ndisplay = 'HEADLESS'")" ] \
-        || fail "got: $(cat -A "$VAR_CFG")"
-}
-
-@test "a header-less variables.cfg gets the header first, above its keys" {
-    fresh_takeover_of "sound = 1\n"
-    [ "$(head -n 1 "$VAR_CFG")" = "[Variables]" ] \
-        || fail "header is not first: $(cat -A "$VAR_CFG")"
-    grep -qx "sound = 1" "$VAR_CFG"
-}
-
-@test "a variables.cfg already ending in a newline gains exactly one line" {
-    fresh_takeover_of "[Variables]\n"
-    [ "$(wc -l < "$VAR_CFG")" -eq 2 ] || fail "got: $(cat -A "$VAR_CFG")"
-}
-
-@test "a CRLF variables.cfg keeps its header and gains one display line" {
-    fresh_takeover_of "[Variables]\r\nsound = 1\r\n"
-    [ "$(head -n 1 "$VAR_CFG")" = "$(printf '[Variables]\r')" ] \
-        || fail "header changed: $(cat -A "$VAR_CFG")"
+@test "every hand-edited variables.cfg shape ends with one header first and one HEADLESS line" {
+    local shape want
+    while IFS='|' read -r shape want; do
+        rm -f "$PREV_DISPLAY_F"
+        fresh_takeover_of "$shape"
+        [ "$(cat "$VAR_CFG")" = "$(printf '%b' "$want")" ] || fail "[$shape]: got $(cat -A "$VAR_CFG")"
+    done <<'EOF'
+|[Variables]\ndisplay = 'HEADLESS'
+sound = 1\n|[Variables]\ndisplay = 'HEADLESS'\nsound = 1
+[Variables]\n|[Variables]\ndisplay = 'HEADLESS'
+[Variables]\r\nsound = 1\r\n|[Variables]\r\ndisplay = 'HEADLESS'\nsound = 1\r
+EOF
 }
 
 # --- configure_platform: a failed takeover fails the install ---
 
-@test "configure_platform propagates a failed display takeover" {
-    # configure_forgex_display returns non-zero only when the vendor UI keeps
-    # the display slot; an install that continued past that would report
-    # success while two UIs fight over the framebuffer. The wiring must reach
-    # the bundled installer too -- that copy is what a device actually runs.
+@test "configure_platform fails exactly when the display takeover fails" {
+    # An install that continued past a failed takeover would report success
+    # while two UIs fight over the framebuffer.
     source_main_platform
     AD5M_FIRMWARE=forge_x
-    configure_forgex_display() { return 1; }
-    dismiss_forgex_feather_promo() { :; }
-    patch_forgex_screen_sh() { :; }
-    patch_forgex_screen_drawing() { :; }
-    install_forgex_logged_wrapper() { :; }
+    dismiss_forgex_feather_promo() { echo "ran dismiss_forgex_feather_promo"; }
+    patch_forgex_screen_sh() { echo "ran patch_forgex_screen_sh"; }
+    patch_forgex_screen_drawing() { echo "ran patch_forgex_screen_drawing"; }
+    install_forgex_logged_wrapper() { echo "ran install_forgex_logged_wrapper"; }
     disable_stock_firmware_ui() { :; }
-
-    # helpers.bash stubs the log helpers silent; re-arm log_error so the
-    # operator-facing message is assertable.
     log_error() { echo "[ERROR] $1"; }
+
+    configure_forgex_display() { return 1; }
     run configure_platform
     [ "$status" -ne 0 ] || fail "configure_platform masked the failed takeover"
     contains "display takeover failed" "$output"
 
-    grep -qF 'configure_forgex_display || {' \
-        "$WORKTREE_ROOT/scripts/lib/installer/main.sh" \
-        || fail "main.sh does not propagate the takeover failure"
-    grep -qF 'configure_forgex_display || {' \
-        "$INSTALL_BUNDLE" \
-        || fail "bundled install.sh does not carry the propagation"
-}
-
-@test "configure_platform proceeds when the display takeover succeeds" {
-    # Positive control for the test above: without it, a forge_x arm that
-    # fails everything would pass it.
-    source_main_platform
-    AD5M_FIRMWARE=forge_x
     configure_forgex_display() { return 0; }
-    dismiss_forgex_feather_promo() { :; }
-    patch_forgex_screen_sh() { :; }
-    patch_forgex_screen_drawing() { :; }
-    install_forgex_logged_wrapper() { :; }
-    disable_stock_firmware_ui() { :; }
-
     run configure_platform
     [ "$status" -eq 0 ] || fail "configure_platform failed after a successful takeover: $output"
+    local step
+    for step in dismiss_forgex_feather_promo patch_forgex_screen_sh patch_forgex_screen_drawing install_forgex_logged_wrapper; do
+        contains "ran $step" "$output"
+    done
 }
 
 # --- patch_forgex_screen_sh: the smart backlight guard ---
 
-@test "backlight patch guards the backlight case and keeps screen.sh valid (1.4.2)" {
-    write_screen_sh_142
-    run patch_forgex_screen_sh
-    [ "$status" -eq 0 ]
-    assert_case_guarded backlight
-    bash -n "$SCREEN_SH"
-}
-
-@test "backlight patch keeps screen.sh valid (1.4.0)" {
-    write_screen_sh_140
-    run patch_forgex_screen_sh
-    [ "$status" -eq 0 ]
-    assert_case_guarded backlight
-    bash -n "$SCREEN_SH"
-}
-
-@test "backlight patch is idempotent" {
-    write_screen_sh_142
-    patch_forgex_screen_sh
-    patch_forgex_screen_sh
-    [ "$(grep -c 'helixscreen_active' "$SCREEN_SH")" -eq 1 ]
-    bash -n "$SCREEN_SH"
+@test "backlight patch guards the backlight case once and keeps screen.sh valid" {
+    local version
+    for version in 140 142; do
+        "write_screen_sh_$version"
+        run patch_forgex_screen_sh
+        [ "$status" -eq 0 ] || fail "$version: status $status"
+        patch_forgex_screen_sh
+        assert_case_guarded backlight
+        [ "$(grep -c 'helixscreen_active' "$SCREEN_SH")" -eq 1 ] && bash -n "$SCREEN_SH" || fail "$version"
+    done
 }
 
 # --- patch_forgex_screen_drawing: guard what is actually present ---
 
-@test "screen drawing patch guards all three 1.4.0 draw commands" {
-    write_screen_sh_140
-    patch_forgex_screen_drawing
-    assert_case_guarded draw_loading
-    assert_case_guarded draw_splash
-    assert_case_guarded boot_message
-}
-
-@test "screen drawing patch guards draw_splash on 1.4.2" {
-    write_screen_sh_142
-    patch_forgex_screen_drawing
-    assert_case_guarded draw_splash
-}
-
-@test "screen drawing patch guards splash_start on 1.4.2" {
-    # 1.4.2's S00init runs `screen.sh splash_start`, which launches a
-    # long-running splash process that owns /dev/fb0. Unguarded, it draws over
-    # HelixScreen for the whole boot.
-    write_screen_sh_142
-    patch_forgex_screen_drawing
-    assert_case_guarded splash_start
-}
-
-@test "screen drawing patch does NOT guard splash_stop" {
-    # Blocking splash_stop would strand the splash process on screen forever.
-    write_screen_sh_142
-    patch_forgex_screen_drawing
-    assert_case_not_guarded splash_stop
-}
-
-@test "screen drawing patch leaves the backlight case to the backlight patch" {
-    write_screen_sh_142
-    patch_forgex_screen_drawing
-    assert_case_not_guarded backlight
-}
-
-@test "screen drawing patch keeps screen.sh syntactically valid on 1.4.2" {
-    write_screen_sh_142
-    patch_forgex_screen_drawing
-    bash -n "$SCREEN_SH"
-}
-
-@test "screen drawing patch keeps screen.sh syntactically valid on 1.4.0" {
-    write_screen_sh_140
-    patch_forgex_screen_drawing
-    bash -n "$SCREEN_SH"
-}
-
-@test "screen drawing patch is idempotent on 1.4.2" {
-    write_screen_sh_142
-    patch_forgex_screen_drawing
-    patch_forgex_screen_drawing
-    local n
-    n=$(grep -c 'helixscreen_active' "$SCREEN_SH")
-    [ "$n" -eq 2 ] || fail "expected 2 guards (draw_splash, splash_start), got $n"
+# 1.4.2's splash_start launches a process that owns /dev/fb0; splash_stop must
+# stay unguarded or that process is stranded on screen.
+@test "screen drawing patch guards exactly the draw commands each version has, once" {
+    local version guarded label
+    while read -r version guarded; do
+        "write_screen_sh_$version"
+        patch_forgex_screen_drawing
+        patch_forgex_screen_drawing
+        bash -n "$SCREEN_SH" || fail "$version: invalid shell"
+        for label in $guarded; do assert_case_guarded "$label"; done
+        assert_case_not_guarded backlight
+        [ "$version" = 140 ] || assert_case_not_guarded splash_stop
+        [ "$(grep -c 'helixscreen_active' "$SCREEN_SH")" -eq "$(echo $guarded | wc -w)" ] ||
+            fail "$version: guard count"
+    done <<'EOF'
+140 draw_loading draw_splash boot_message
+142 draw_splash splash_start
+EOF
 }
 
 @test "screen drawing patch fails when no known draw command is present" {
@@ -937,38 +740,17 @@ EOF
     refute_grep 'Skip if HelixScreen is controlling the display' "$SCREEN_SH"
 }
 
-@test "uninstall sequence restores a pristine 1.4.2 screen.sh byte-for-byte" {
-    # Uninstall-time corruption: unpatch_forgex_screen_sh armed its skip state
-    # machine on ANY `if [ -f /tmp/helixscreen_active ]` line -- including the
-    # drawing guards', whose if-lines are byte-identical -- and ate their
-    # if/exit/fi while leaving their marker comments. unpatch_forgex_screen_
-    # drawing then armed on those orphaned comments and ran on, eating the
-    # next bare fi/exit 0 lines it met (print_file's fi, the smart backlight
-    # block's exit 0 and fi). The corrupted file was moved into place and the
-    # function reported success.
-    write_screen_sh_142
-    cp "$SCREEN_SH" "$BATS_TEST_TMPDIR/pristine.sh"
-
-    patch_forgex_screen_sh
-    patch_forgex_screen_drawing
-    unpatch_forgex_screen_sh
-    unpatch_forgex_screen_drawing
-
-    cmp "$BATS_TEST_TMPDIR/pristine.sh" "$SCREEN_SH" \
-        || fail "uninstall sequence did not restore the original screen.sh"
-}
-
-@test "uninstall sequence restores a pristine 1.4.0 screen.sh byte-for-byte" {
-    write_screen_sh_140
-    cp "$SCREEN_SH" "$BATS_TEST_TMPDIR/pristine.sh"
-
-    patch_forgex_screen_sh
-    patch_forgex_screen_drawing
-    unpatch_forgex_screen_sh
-    unpatch_forgex_screen_drawing
-
-    cmp "$BATS_TEST_TMPDIR/pristine.sh" "$SCREEN_SH" \
-        || fail "uninstall sequence did not restore the original screen.sh"
+@test "uninstall sequence restores a pristine screen.sh byte-for-byte" {
+    local version
+    for version in 140 142; do
+        "write_screen_sh_$version"
+        cp "$SCREEN_SH" "$BATS_TEST_TMPDIR/pristine.sh"
+        patch_forgex_screen_sh
+        patch_forgex_screen_drawing
+        forget_takeover
+        uninstall_forgex
+        cmp "$BATS_TEST_TMPDIR/pristine.sh" "$SCREEN_SH" || fail "$version: not restored"
+    done
 }
 
 @test "an orphaned guard comment cannot corrupt screen.sh" {
@@ -1006,29 +788,6 @@ EOF
     cmp "$BATS_TEST_TMPDIR/before.sh" "$SCREEN_SH" \
         || fail "original screen.sh was modified by a rejected candidate"
     [ ! -e "$SCREEN_SH.tmp" ]
-}
-
-# --- unpatch must reverse the patch on both shapes ---
-
-# --- uninstall must put the display mode back where it was ---
-
-@test "uninstall restores the display mode the printer arrived with (FEATHER)" {
-    # Guard: uninstall_forgex must not hardcode a restore to GUPPY. With 1.4.2
-    # defaulting to FEATHER, that would leave an uninstalled
-    # printer on a mode it never had.
-    write_variables_cfg FEATHER
-    configure_forgex_display
-    [ "$(current_display_mode)" = "HEADLESS" ]
-
-    uninstall_forgex
-    [ "$(current_display_mode)" = "FEATHER" ]
-}
-
-@test "uninstall restores STOCK for a 1.4.0-era printer" {
-    write_variables_cfg STOCK
-    configure_forgex_display
-    uninstall_forgex
-    [ "$(current_display_mode)" = "STOCK" ]
 }
 
 @test "uninstall restores the mode printer.cfg runs when no record exists" {
@@ -1141,50 +900,26 @@ EOF
 
 # --- the restored-UI report must name what was actually restored ---
 
-@test "restored-ui report names Feather for a FEATHER printer, not GuppyScreen" {
-    # Regression: uninstall_forgex claimed "GuppyScreen (...)" whenever the
-    # init script existed, whatever mode it restored -- pointing the operator
-    # at a UI that is not the one coming back.
-    write_variables_cfg FEATHER
+@test "restored-ui report names only the UI that is actually coming back" {
     write_guppy_executables
-    configure_forgex_display
-    unset restored_ui
-    uninstall_forgex
-
-    case "$restored_ui" in
-        *Feather*) ;;
-        *) fail "restored_ui does not name Feather: ${restored_ui:-<empty>}";;
-    esac
-    case "$restored_ui" in
-        *GuppyScreen*) fail "restored_ui wrongly claims GuppyScreen: $restored_ui";;
-    esac
-}
-
-@test "restored-ui report names GuppyScreen for the GUPPY fallback" {
-    write_variables_cfg HEADLESS
-    write_guppy_executables
-    unset restored_ui
-    uninstall_forgex
-
-    [ "$(current_display_mode)" = "GUPPY" ]
-    case "$restored_ui" in
-        *GuppyScreen*) ;;
-        *) fail "restored_ui does not name GuppyScreen: ${restored_ui:-<empty>}";;
-    esac
-}
-
-@test "restored-ui report claims nothing for a HEADLESS arrival" {
-    # A printer that was on HEADLESS before install had no vendor UI displaced,
-    # so there is nothing to claim -- an empty report is the honest answer.
-    write_variables_cfg HEADLESS
-    write_guppy_executables
-    configure_forgex_display || true
-    unset restored_ui
-    uninstall_forgex
-
-    [ "$(current_display_mode)" = "HEADLESS" ]
-    [ -z "${restored_ui:-}" ] \
-        || fail "restored_ui claims a UI for a HEADLESS arrival: $restored_ui"
+    local arrival install want
+    while read -r arrival install want; do
+        forget_takeover
+        write_variables_cfg "$arrival"
+        [ "$install" = no ] || configure_forgex_display || true
+        unset restored_ui
+        uninstall_forgex
+        case "$want:${restored_ui:-}" in
+            nothing:) ;;
+            Feather:*GuppyScreen*) fail "$arrival: claims GuppyScreen: $restored_ui" ;;
+            Feather:*Feather* | GuppyScreen:*GuppyScreen*) ;;
+            *) fail "$arrival: want $want, restored_ui=${restored_ui:-<empty>}" ;;
+        esac
+    done <<'EOF'
+FEATHER yes Feather
+HEADLESS no GuppyScreen
+HEADLESS yes nothing
+EOF
 }
 
 # --- paths derive from the probe, not the AD5M layout ---

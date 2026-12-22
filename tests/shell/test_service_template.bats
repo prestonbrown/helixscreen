@@ -21,64 +21,31 @@ setup() {
 
 # --- Template placeholder tests ---
 
-@test "service template has @@HELIX_USER@@ placeholder" {
-    grep -q '@@HELIX_USER@@' "$SERVICE_TEMPLATE"
-}
-
-@test "service template has @@HELIX_GROUP@@ placeholder" {
-    grep -q '@@HELIX_GROUP@@' "$SERVICE_TEMPLATE"
-}
-
-@test "service template has @@INSTALL_DIR@@ in WorkingDirectory" {
-    grep -q 'WorkingDirectory=@@INSTALL_DIR@@' "$SERVICE_TEMPLATE"
-}
-
-@test "service template has @@INSTALL_DIR@@ in ExecStart" {
-    grep -q 'ExecStart=@@INSTALL_DIR@@' "$SERVICE_TEMPLATE"
-}
-
-@test "service template does NOT contain hardcoded User=root" {
-    ! grep -q '^User=root' "$SERVICE_TEMPLATE"
-}
-
-@test "service template does NOT contain ProtectHome=read-only" {
-    ! grep -q 'ProtectHome=read-only' "$SERVICE_TEMPLATE"
-}
-
-@test "service template HAS ReadWritePaths directive" {
-    grep -q 'ReadWritePaths=' "$SERVICE_TEMPLATE"
-}
-
-@test "service template has @@INSTALL_PARENT@@ in ReadWritePaths" {
-    grep -q 'ReadWritePaths=.*@@INSTALL_PARENT@@' "$SERVICE_TEMPLATE"
-}
-
-@test "service template HAS ProtectSystem=strict" {
-    grep -q 'ProtectSystem=strict' "$SERVICE_TEMPLATE"
-}
-
-@test "service template does NOT enable PrivateTmp" {
-    # PrivateTmp=true gives the service an isolated /tmp, hiding files Klipper
-    # writes to the shared /tmp — notably input-shaper resonance CSVs
-    # (/tmp/calibration_data_*.csv), which HelixScreen reads directly. Enabling
-    # it silently breaks the frequency-response chart on every systemd install.
-    ! grep -qiE '^PrivateTmp=(true|yes|1|on)$' "$SERVICE_TEMPLATE"
-}
-
-@test "service template HAS RuntimeDirectory=helixscreen for wpa_ctrl sockets" {
-    grep -q 'RuntimeDirectory=helixscreen' "$SERVICE_TEMPLATE"
-}
-
-@test "service template HAS SupplementaryGroups=video input render tty" {
-    grep -q 'SupplementaryGroups=video input render tty' "$SERVICE_TEMPLATE"
-}
-
-@test "service template HAS AmbientCapabilities with CAP_SYS_TTY_CONFIG" {
-    grep -q 'AmbientCapabilities=.*CAP_SYS_TTY_CONFIG' "$SERVICE_TEMPLATE"
-}
-
-@test "service template HAS AmbientCapabilities with CAP_SYS_BOOT" {
-    grep -q 'AmbientCapabilities=.*CAP_SYS_BOOT' "$SERVICE_TEMPLATE"
+# The "no" rows each broke a real install: ProtectHome and PrivateTmp hide paths
+# the app uses, and a root User= or After=multi-user.target stalls or escalates.
+@test "service template has the directives installs depend on and none that broke them" {
+    local want pattern
+    while IFS=' ' read -r want pattern; do
+        [ "$(grep -qiE "$pattern" "$SERVICE_TEMPLATE" && echo has || echo no)" = "$want" ] ||
+            { echo "row: $want $pattern"; return 1; }
+    done <<'ROWS'
+has @@HELIX_USER@@
+has @@HELIX_GROUP@@
+has WorkingDirectory=@@INSTALL_DIR@@
+has ExecStart=@@INSTALL_DIR@@
+has ProtectSystem=strict
+has ReadWritePaths=.*@@INSTALL_PARENT@@
+has RuntimeDirectory=helixscreen
+has SupplementaryGroups=video input render tty
+has AmbientCapabilities=.*CAP_SYS_TTY_CONFIG
+has AmbientCapabilities=.*CAP_SYS_BOOT
+has ^After=plymouth-quit-wait.service
+has ^WantedBy=multi-user.target
+no ^User=root
+no ProtectHome=read-only
+no ^PrivateTmp=(true|yes|1|on)$
+no ^After=multi-user.target
+ROWS
 }
 
 # --- Substitution tests (copy to tmpdir, run sed, verify) ---
@@ -124,16 +91,11 @@ EOF
 
 # --- Update watcher pause/resume (#470) ---
 
-@test "service template stops update watcher in ExecStartPre" {
-    grep -q 'ExecStartPre=.*systemctl stop helixscreen-update.path' "$SERVICE_TEMPLATE"
-}
-
-@test "service template re-arms update watcher in ExecStartPost" {
-    grep -q 'ExecStartPost=.*systemctl start helixscreen-update.path' "$SERVICE_TEMPLATE"
-}
-
-@test "service template re-arms update watcher in ExecStopPost" {
-    grep -q 'ExecStopPost=.*systemctl start helixscreen-update.path' "$SERVICE_TEMPLATE"
+@test "service template stops the update watcher before start and re-arms it after start and stop" {
+    local line
+    for line in 'ExecStartPre=.*systemctl stop' 'ExecStartPost=.*systemctl start' 'ExecStopPost=.*systemctl start'; do
+        grep -q "$line helixscreen-update.path" "$SERVICE_TEMPLATE" || { echo "row: $line"; return 1; }
+    done
 }
 
 @test "update watcher stop comes before chown ExecStartPre" {
@@ -177,17 +139,4 @@ EOF
 
 # --- Boot ordering tests (Plymouth, not multi-user.target) ---
 
-@test "service template waits for Plymouth quit in After=" {
-    grep -q '^After=plymouth-quit-wait.service' "$SERVICE_TEMPLATE"
-}
-
-@test "service template does NOT have After=multi-user.target" {
-    ! grep -q '^After=multi-user.target' "$SERVICE_TEMPLATE"
-}
-
-@test "service template still has WantedBy=multi-user.target in Install section" {
-    grep -q '^WantedBy=multi-user.target' "$SERVICE_TEMPLATE"
-}
-
 # --- Substitution edge cases ---
-

@@ -61,17 +61,6 @@ make_card() {
     [ "$output" = "vc4hdmi1" ]
 }
 
-# alsa_asound_conf_body: emitted config content
-
-@test "conf body routes default to the given card" {
-    run alsa_asound_conf_body vc4hdmi1
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'pcm.!default'
-    echo "$output" | grep -q 'ctl.!default'
-    echo "$output" | grep -q 'card "vc4hdmi1"'
-    echo "$output" | grep -q 'device 0'
-}
-
 # configure_alsa_default: orchestration + guards
 
 @test "writes asound.conf when no card 0 and a connected card exists" {
@@ -80,7 +69,10 @@ make_card() {
     run configure_alsa_default
     [ "$status" -eq 0 ]
     [ -f "$ASOUND_CONF" ]
+    grep -q 'pcm.!default' "$ASOUND_CONF"
+    grep -q 'ctl.!default' "$ASOUND_CONF"
     grep -q 'card "vc4hdmi1"' "$ASOUND_CONF"
+    grep -q 'device 0' "$ASOUND_CONF"
 }
 
 @test "does NOT write when card 0 exists" {
@@ -98,4 +90,3 @@ make_card() {
     grep -q 'SomethingElse' "$ASOUND_CONF"
     ! grep -q 'vc4hdmi0' "$ASOUND_CONF"
 }
-

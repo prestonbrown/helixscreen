@@ -144,6 +144,7 @@ server_block() {
 
     local port blk
     for port in 4408 4409; do
+        echo "row: $port"
         blk="$(server_block "$port" "$HELIX_NGINX_CONF")"
         [ "$(printf '%s\n' "$blk" | grep -c 'location /helixscreen/screen/ {')" -eq 1 ]
         [ "$(printf '%s\n' "$blk" | grep -c 'location = /helixscreen/screen-auth {')" -eq 1 ]
@@ -170,27 +171,16 @@ server_block() {
     grep -q "reload" "$BATS_TEST_TMPDIR/nginx.calls"
 }
 
-@test "second run changes nothing" {
+@test "a second run changes nothing, with or without the marker" {
     write_two_server_conf
     stub_nginx auth ok
-
     install_remote_screen_route
     cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/after-first"
-
     run install_remote_screen_route
     [ "$status" -eq 0 ]
-    cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/after-first"
     contains "already installed" "$output"
-}
-
-@test "second run changes nothing even without the marker" {
-    write_two_server_conf
-    stub_nginx auth ok
-
-    install_remote_screen_route
-    cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/after-first"
+    cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/after-first"
     rm -f "$ROUTE_MARKER" "$ROUTE_FILE"
-
     run install_remote_screen_route
     [ "$status" -eq 0 ]
     cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/after-first"
@@ -260,118 +250,75 @@ EOF
     [ ! -e "$ROUTE_MARKER" ]
 }
 
-@test "nginx without auth_request is left untouched" {
+@test "a host that cannot take the route is left untouched" {
+    local state
+    for state in "no auth_request" "no Moonraker proxy" "no /access/user" "firmware serves the screen" "no nginx"; do
+        echo "row: $state"
+        (
+            write_two_server_conf
+            stub_nginx auth ok
+            case $state in
+                "no auth_request") stub_nginx noauth ok ;;
+                "no Moonraker proxy")
+                    printf '%s\n' 'http {' '    upstream other { server 127.0.0.1:8080; }' '    server {' \
+                        '        listen 80;' '        location /app/ {' '            proxy_pass http://other/;' \
+                        '        }' '    }' '}' > "$HELIX_NGINX_CONF" ;;
+                "no /access/user") export MOONRAKER_STATUS=404 ;;
+                "firmware serves the screen")
+                    mkdir -p "$INSTALL_DIR/platform"
+                    cp "$WORKTREE_ROOT/assets/config/platform/hooks-snapmaker-u1.sh" "$INSTALL_DIR/platform/hooks.sh" ;;
+                "no nginx") _nginx_bin() { return 1; } ;;
+            esac
+            cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
+            run install_remote_screen_route
+            [ "$status" -eq 0 ] && cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig" &&
+                [ ! -e "$ROUTE_FILE" ] && [ ! -e "$ROUTE_MARKER" ] || exit 1
+            if [ "$state" = "no /access/user" ]; then
+                contains "404" "$output"
+                grep -q "http://127.0.0.1:1/access/user" "$CURL_LOG"
+            fi
+        ) || { echo "row: $state"; return 1; }
+        rm -rf "$INSTALL_DIR/platform"
+    done
+}
+
+@test "a proxy to port 7125, and a Moonraker that asks for a login, still get the route" {
+    local row
+    for row in port login; do
+        echo "row: $row"
+        rm -f "$ROUTE_FILE" "$ROUTE_MARKER"
+        stub_nginx auth ok
+        if [ "$row" = port ]; then
+            printf '%s\n' 'http {' '    server {' '        listen 80;' '        location /server/ {' \
+                '            proxy_pass http://localhost:7125/server/;' '        }' '    }' '}' > "$HELIX_NGINX_CONF"
+        else
+            write_two_server_conf
+            export MOONRAKER_STATUS=401
+        fi
+        run install_remote_screen_route
+        [ "$status" -eq 0 ] && grep -q "location /helixscreen/screen/ {" "$HELIX_NGINX_CONF" &&
+            [ -f "$ROUTE_MARKER" ] && [ "$(cat "$ROUTE_FILE")" = "/helixscreen/screen/" ] || { echo "row: $row: $output"; return 1; }
+        [ "$row" != port ] || grep -q "proxy_pass http://localhost:7125/access/user;" "$HELIX_NGINX_CONF"
+    done
+}
+
+@test "uninstall strips only tagged lines, and drops the webcam even with no marker" {
     write_two_server_conf
+    sed -i 's|root /usr/data/mainsail;|&\n        location /screen/ { proxy_pass http://127.0.0.1:8092/; }|' "$HELIX_NGINX_CONF"
     cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
-    stub_nginx noauth ok
-
-    run install_remote_screen_route
-    [ "$status" -eq 0 ]
-    cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
-    [ ! -e "$ROUTE_FILE" ]
-    [ ! -e "$ROUTE_MARKER" ]
-}
-
-@test "config with no Moonraker proxy is left untouched" {
-    cat > "$HELIX_NGINX_CONF" <<'EOF'
-http {
-    upstream other {
-        server 127.0.0.1:8080;
-    }
-    server {
-        listen 80;
-        location / { root /srv; }
-        location /app/ {
-            proxy_pass http://other/;
-        }
-    }
-}
-EOF
-    cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
+    grep -q 'location /screen/' "$BATS_TEST_TMPDIR/orig"
     stub_nginx auth ok
-
-    run install_remote_screen_route
-    [ "$status" -eq 0 ]
-    cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
-    [ ! -e "$ROUTE_FILE" ]
-    [ ! -e "$ROUTE_MARKER" ]
-}
-
-@test "a proxy_pass to port 7125 counts as a Moonraker block" {
-    cat > "$HELIX_NGINX_CONF" <<'EOF'
-http {
-    server {
-        listen 80;
-        location /server/ {
-            proxy_pass http://localhost:7125/server/;
-        }
-    }
-}
-EOF
-    stub_nginx auth ok
-
-    run install_remote_screen_route
-    [ "$status" -eq 0 ]
-    grep -q "proxy_pass http://localhost:7125/access/user;" "$HELIX_NGINX_CONF"
-    [ -f "$ROUTE_MARKER" ]
-}
-
-@test "moonraker without /access/user is left untouched" {
-    write_two_server_conf
-    cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
-    stub_nginx auth ok
-    export MOONRAKER_STATUS=404
-
-    run install_remote_screen_route
-    [ "$status" -eq 0 ]
-    cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
-    [ ! -e "$ROUTE_FILE" ]
-    [ ! -e "$ROUTE_MARKER" ]
-    contains "404" "$output"
-    grep -q "http://127.0.0.1:1/access/user" "$CURL_LOG"
-}
-
-@test "moonraker that requires a login still gets the route" {
-    write_two_server_conf
-    stub_nginx auth ok
-    export MOONRAKER_STATUS=401
-
-    run install_remote_screen_route
-    [ "$status" -eq 0 ]
-    grep -q "location /helixscreen/screen/ {" "$HELIX_NGINX_CONF"
-    [ "$(cat "$ROUTE_FILE")" = "/helixscreen/screen/" ]
-}
-
-@test "uninstall strips only tagged lines" {
-    write_two_server_conf
-    # A user line mentioning "screen" inside a Moonraker server block.
-    awk '{ print } /root \/usr\/data\/mainsail;/ { print "        location /screen/ { proxy_pass http://127.0.0.1:8092/; }" }' \
-        "$HELIX_NGINX_CONF" > "$BATS_TEST_TMPDIR/with-user-line"
-    mv "$BATS_TEST_TMPDIR/with-user-line" "$HELIX_NGINX_CONF"
-    grep -q 'location /screen/' "$HELIX_NGINX_CONF"
-    cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
-    stub_nginx auth ok
-
     install_remote_screen_route
-    [ -f "$ROUTE_MARKER" ]
-    ! cmp -s "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
-
+    ! cmp -s "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig" || fail "nothing was installed"
     run remove_remote_screen_route
     [ "$status" -eq 0 ]
     cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
-    grep -q 'location /screen/ { proxy_pass http://127.0.0.1:8092/; }' "$HELIX_NGINX_CONF"
     [ ! -e "$ROUTE_FILE" ]
     [ ! -e "$ROUTE_MARKER" ]
     grep -q -- "-X DELETE http://127.0.0.1:1/server/webcams/item?name=HelixScreen%20Screen" "$CURL_LOG"
-}
-
-@test "uninstall without the marker leaves nginx alone but still drops the webcam" {
-    write_two_server_conf
-    stub_nginx auth ok
     install_remote_screen_route
-    rm -f "$ROUTE_MARKER"
+    rm -f "$ROUTE_MARKER" "$CURL_LOG"
     cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/routed"
-
     run remove_remote_screen_route
     [ "$status" -eq 0 ]
     cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/routed"
@@ -415,29 +362,4 @@ EOF
     [ "$status" -eq 0 ]
     [ -L "$HELIX_NGINX_SITES_DIR/mainsail" ]
     cmp "$BATS_TEST_TMPDIR/etc/nginx/sites-available/mainsail" "$BATS_TEST_TMPDIR/orig-site"
-}
-
-@test "a platform whose firmware serves the screen is skipped" {
-    write_two_server_conf
-    cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
-    mkdir -p "$INSTALL_DIR/platform"
-    cp "$WORKTREE_ROOT/assets/config/platform/hooks-snapmaker-u1.sh" "$INSTALL_DIR/platform/hooks.sh"
-    stub_nginx auth ok
-
-    run install_remote_screen_route
-    [ "$status" -eq 0 ]
-    cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
-    [ ! -e "$ROUTE_FILE" ]
-    [ ! -e "$ROUTE_MARKER" ]
-}
-
-@test "no nginx installed is a clean skip" {
-    write_two_server_conf
-    cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
-    _nginx_bin() { return 1; }
-
-    run install_remote_screen_route
-    [ "$status" -eq 0 ]
-    cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"
-    [ ! -e "$ROUTE_FILE" ]
 }

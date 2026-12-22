@@ -68,36 +68,23 @@ systemctl restart helixscreen
 systemctl restart helixscreen-update.path" ]
 }
 
-@test "within the boot grace the unit skips with exit 0 and restarts nothing" {
-    UPTIME=120
-    _run_unit
-    [ "$status" -eq 0 ]
-    contains "Skipping: system booted 120s ago" "$output"
-    [ ! -s "$CALLS" ]
-}
-
-@test "a self-update sentinel skips with exit 0 after the extraction wait" {
-    touch "$PARENT/.helixscreen/self_restart_sentinel"
-    _run_unit
-    [ "$status" -eq 0 ]
-    contains "Skipping: self-update restart handled by watchdog" "$output"
-    [ "$(cat "$CALLS")" = "sleep 10" ]
-}
-
-@test "a legacy /tmp sentinel skips with exit 0 after the extraction wait" {
-    touch "$LEGACY_SENTINEL"
-    _run_unit
-    [ "$status" -eq 0 ]
-    contains "Skipping: self-update restart handled by watchdog ($LEGACY_SENTINEL)" "$output"
-    [ "$(cat "$CALLS")" = "sleep 10" ]
-}
-
-@test "an uninstall in progress skips with exit 0 and restarts nothing" {
-    touch "$PARENT/.helixscreen/.uninstalling"
-    _run_unit
-    [ "$status" -eq 0 ]
-    contains "Skipping: uninstall in progress" "$output"
-    [ "$(cat "$CALLS")" = "sleep 10" ]
+@test "a fresh boot, self-update or uninstall skips with exit 0 and restarts nothing" {
+    local uptime sentinel says calls
+    while IFS='|' read -r uptime sentinel says calls; do
+        rm -f "$PARENT/.helixscreen"/self_restart_sentinel "$PARENT/.helixscreen"/.uninstalling "$LEGACY_SENTINEL"
+        : > "$CALLS"
+        UPTIME=$uptime
+        eval "sentinel=$sentinel says=\"$says\""
+        [ -z "$sentinel" ] || touch "$sentinel"
+        _run_unit
+        [ "$status" -eq 0 ] && [[ "$output" == *"Skipping: $says"* ]] && [ "$(cat "$CALLS")" = "$calls" ] ||
+            { echo "row: $says: $status $output $(cat "$CALLS")"; return 1; }
+    done <<'ROWS'
+120||system booted 120s ago|
+1000|$PARENT/.helixscreen/self_restart_sentinel|self-update restart handled by watchdog|sleep 10
+1000|$LEGACY_SENTINEL|self-update restart handled by watchdog ($LEGACY_SENTINEL)|sleep 10
+1000|$PARENT/.helixscreen/.uninstalling|uninstall in progress|sleep 10
+ROWS
 }
 
 @test "a failed unit refresh fails the unit without restarting helixscreen" {

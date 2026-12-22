@@ -72,27 +72,14 @@ setup() {
     grep -qF "[include helixscreen/sovol_sv06_ace.cfg]" "$PRINTER_CFG"
 }
 
-@test "wiring: detect_printer_model fires when the mksclient binary exists" {
-    # CONFIRMED fingerprint (#986): the stock Sovol UI binary present at its
-    # build path. HELIX_SOVOL_MKSCLIENT redirects the lookup at a temp file so
-    # the test exercises the real file-based detection (not a PATH command).
-    local bin="$BATS_TEST_TMPDIR/home/sovol/printer_data/build/mksclient"
-    mkdir -p "$(dirname "$bin")"
-    printf '%s\n' '#!/bin/sh' 'echo stock ui' > "$bin"
-    chmod +x "$bin"
-
-    HELIX_SOVOL_MKSCLIENT="$bin" run detect_printer_model
-    [ "$status" -eq 0 ]
-    [ "$output" = "sovol_sv06_ace" ]
-}
-
-@test "wiring: detect_printer_model stays empty without the mksclient binary" {
-    # No binary at the (redirected) path → no detection. A sovol hostname alone
-    # is NOT a signal anymore: detection keys solely on the binary path.
-    local missing="$BATS_TEST_TMPDIR/home/sovol/printer_data/build/mksclient"
-    [ ! -e "$missing" ]
-
-    HELIX_SOVOL_MKSCLIENT="$missing" run detect_printer_model
+@test "wiring: detect_printer_model names the Sovol only when the mksclient binary exists" {
+    export HELIX_SOVOL_MKSCLIENT="$BATS_TEST_TMPDIR/home/sovol/printer_data/build/mksclient"
+    run detect_printer_model
     [ "$status" -eq 0 ]
     [ -z "$output" ]
+    mkdir -p "$(dirname "$HELIX_SOVOL_MKSCLIENT")"
+    printf '#!/bin/sh\necho stock ui\n' > "$HELIX_SOVOL_MKSCLIENT"
+    chmod +x "$HELIX_SOVOL_MKSCLIENT"
+    run detect_printer_model
+    [ "$status" -eq 0 ] && [ "$output" = "sovol_sv06_ace" ]
 }

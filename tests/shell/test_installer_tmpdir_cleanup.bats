@@ -40,64 +40,30 @@ echo AFTER"
     done
 }
 
-# Drive a real POSIX shell through an abnormal exit and assert the scratch dir
-# is gone. Uses dash when available, because that is the shell class where the
-# ERR trap silently does nothing.
-_run_abnormal_exit() {
-    local shell_bin="$1" exit_mode="$2" tmpdir="$3"
-    mkdir -p "$tmpdir"
-    echo payload > "$tmpdir/helixscreen.zip"
-
-    "$shell_bin" -c '
-        TMP_DIR="$1"
-        # Minimal stand-ins for the installer helpers the trap path touches.
-        log_info() { :; }
-        log_warn() { :; }
-        _safe_remove_tmp_dir() { rm -rf "$1"; }
-        cleanup_on_success() { [ -d "$TMP_DIR" ] && _safe_remove_tmp_dir "$TMP_DIR"; }
-
-        trap "cleanup_on_success" EXIT INT TERM
-        trap "error_handler" ERR 2>/dev/null || true
-
-        if [ "$2" = "fail" ]; then exit 1; fi
-        kill -TERM $$
-    ' _ "$tmpdir" "$exit_mode"
-}
-
-@test "cleanup_on_success still routes through the destructive-path guard" {
-    # The trap must not become a second, unguarded rm -rf: TMP_DIR=/mnt/UDISK
-    # once wiped a K2's entire user partition, and _safe_remove_tmp_dir is what
-    # refuses that shape.
-    grep -q '_safe_remove_tmp_dir' "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
-    # The trap fires cleanup_on_success, never a bare rm.
-    refute_grep 'trap .*rm -rf' "$MAIN_SH"
-}
-
-@test "the uninstall sentinel trap does not disarm scratch cleanup" {
-    # A trap REPLACES the handler for a signal, and install.sh bundles both the
-    # main and uninstall modules — so the uninstall path's EXIT trap must run
-    # cleanup_on_success too, or --uninstall silently leaks the scratch dir.
-    local uninstall_sh="$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-    run grep -E "^\s*trap .*_sweep_uninstalling_sentinel.* EXIT\$" "$uninstall_sh"
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'cleanup_on_success'
-}
-
-@test "chained uninstall trap runs both handlers under dash" {
+# The uninstall path's EXIT trap replaces main.sh's, so it has to sweep its
+# sentinel and still remove the scratch dir, through the destructive-path guard.
+@test "the uninstaller's EXIT trap removes only a recognizable scratch dir" {
     command -v dash >/dev/null 2>&1 || skip "dash not installed"
-    local tmpdir="$BATS_TEST_TMPDIR/chained-helixscreen-install"
-    local marker="$BATS_TEST_TMPDIR/sentinel-swept"
-    mkdir -p "$tmpdir"
-
-    dash -c '
-        TMP_DIR="$1"
-        MARKER="$2"
-        _sweep_uninstalling_sentinel() { touch "$MARKER"; }
-        cleanup_on_success() { rm -rf "$TMP_DIR"; }
-        trap "_sweep_uninstalling_sentinel; type cleanup_on_success >/dev/null 2>&1 && cleanup_on_success" EXIT INT TERM
-        exit 1
-    ' _ "$tmpdir" "$marker" || true
-
-    [ -f "$marker" ]
-    [ ! -d "$tmpdir" ]
+    local trap_line name want dir
+    trap_line=$(grep -E "^[[:space:]]*trap '.*_sweep_uninstalling_sentinel.*' EXIT\$" \
+        "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh")
+    while read -r name want; do
+        dir="$BATS_TEST_TMPDIR/$name"
+        mkdir -p "$dir"
+        echo payload > "$dir/helixscreen.zip"
+        rm -f "$BATS_TEST_TMPDIR/swept"
+        run dash -c ". \"\$1\"
+TMP_DIR=\"\$2\"
+SWEPT=\"\$3\"
+_sweep_uninstalling_sentinel() { : > \"\$SWEPT\"; }
+installer_exit_report() { :; }
+$trap_line
+exit 1" _ "$WORKTREE_ROOT/scripts/lib/installer/common.sh" "$dir" "$BATS_TEST_TMPDIR/swept"
+        [ "$status" -eq 1 ] || fail "$name: exit $status: $output"
+        [ -f "$BATS_TEST_TMPDIR/swept" ] || fail "$name: sentinel not swept"
+        if [ "$want" = gone ]; then [ ! -e "$dir" ]; else [ -d "$dir" ]; fi || fail "$name: not $want: $output"
+    done <<'EOF'
+helixscreen-install gone
+userdata kept
+EOF
 }

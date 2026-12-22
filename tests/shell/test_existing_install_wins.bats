@@ -86,7 +86,9 @@ use_sandbox_dirs() {
     export AD5M_GCODES_ROOT="$FAKE_ROOT/data"
     local existing platform
     existing="$(seed_install /srv/helixscreen)"
-    for platform in k2 ad5m k1 cc1 snapmaker-u1; do
+    # ad5x's own root is /srv, so its tree on disk sits elsewhere.
+    for platform in k2 ad5m k1 cc1 snapmaker-u1 ad5x; do
+        [ "$platform" != ad5x ] || { rm -rf "$existing"; existing="$(seed_install /opt/helixscreen)"; }
         _USER_INSTALL_DIR="$FAKE_ROOT/custom/helixscreen"
         INSTALL_DIR="$_USER_INSTALL_DIR"
 
@@ -94,18 +96,6 @@ use_sandbox_dirs() {
         [ "$INSTALL_DIR" = "$existing" ] || \
             fail "$platform chose '$INSTALL_DIR', orphaning the tree at '$existing'"
     done
-}
-
-@test "ad5x: an ignored INSTALL_DIR does not orphan the tree on disk" {
-    # ad5x's own root is /srv, so its tree on disk has to sit elsewhere.
-    use_sandbox_dirs
-    local existing
-    existing="$(seed_install /opt/helixscreen)"
-    _USER_INSTALL_DIR="$FAKE_ROOT/custom/helixscreen"
-    INSTALL_DIR="$_USER_INSTALL_DIR"
-
-    set_install_paths ad5x >/dev/null
-    [ "$INSTALL_DIR" = "$existing" ] || fail "ad5x chose '$INSTALL_DIR'"
 }
 
 @test "a mod host still honours an explicit INSTALL_DIR over a tree on disk" {
@@ -131,4 +121,3 @@ use_sandbox_dirs() {
     [ "$INSTALL_DIR" = "/mnt/UDISK/helixscreen" ] || \
         fail "an empty directory was treated as an install: '$INSTALL_DIR'"
 }
-

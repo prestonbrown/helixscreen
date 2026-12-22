@@ -70,70 +70,31 @@ setup_k2_layout() {
     [ "$result" = "$K2_CONF" ] || fail "got '$result'"
 }
 
-@test "running Moonraker: --configfile and --configfile=PATH name the conf too" {
-    local conf="$BATS_TEST_TMPDIR/etc/mr.conf"
-    mkdir -p "$(dirname "$conf")"
-    : > "$conf"
-    MOONRAKER_CONF_PATHS="/nonexistent/moonraker.conf"
-
-    fake_running_moonraker 10 --configfile "$conf"
-    [ "$(find_moonraker_conf)" = "$conf" ] || fail "--configfile PATH: '$(find_moonraker_conf)'"
-
-    fake_running_moonraker 10 "--configfile=$conf"
-    [ "$(find_moonraker_conf)" = "$conf" ] || fail "--configfile=PATH: '$(find_moonraker_conf)'"
-}
-
-@test "running Moonraker: -d with no -c loads <datapath>/config/moonraker.conf" {
-    local data="$BATS_TEST_TMPDIR/srv/printer_data"
-    mkdir -p "$data/config"
-    : > "$data/config/moonraker.conf"
-    MOONRAKER_CONF_PATHS="/nonexistent/moonraker.conf"
-    fake_running_moonraker 10 -d "$data"
-
-    [ "$(find_moonraker_conf)" = "$data/config/moonraker.conf" ]
-}
-
-@test "running Moonraker: a -c naming no file falls through to the static list" {
-    local static="$BATS_TEST_TMPDIR/static/moonraker.conf"
-    mkdir -p "$(dirname "$static")"
-    : > "$static"
+# CONF is a real file, DATA/config/moonraker.conf is its datapath; the static
+# list holds one more. A relative -c is Moonraker's cwd, never ours.
+@test "running Moonraker: its command line names the conf, else the static list" {
+    local conf="$BATS_TEST_TMPDIR/etc/mr.conf" data="$BATS_TEST_TMPDIR/srv/printer_data"
+    local static="$BATS_TEST_TMPDIR/static/moonraker.conf" missing="$BATS_TEST_TMPDIR/missing/moonraker.conf"
+    mkdir -p "$(dirname "$conf")" "$data/config" "$(dirname "$static")" "$BATS_TEST_TMPDIR/cwd/rel"
+    : > "$conf"; : > "$data/config/moonraker.conf"; : > "$static"; : > "$BATS_TEST_TMPDIR/cwd/rel/moonraker.conf"
     MOONRAKER_CONF_PATHS="$static"
-    fake_running_moonraker 10 -c "$BATS_TEST_TMPDIR/missing/moonraker.conf"
-
-    [ "$(find_moonraker_conf)" = "$static" ]
-}
-
-@test "running Moonraker: joined -cPATH and abbreviated --config PATH name the conf" {
-    local conf="$BATS_TEST_TMPDIR/etc/mr.conf"
-    mkdir -p "$(dirname "$conf")"
-    : > "$conf"
-    MOONRAKER_CONF_PATHS="/nonexistent/moonraker.conf"
-
-    fake_running_moonraker 10 "-c$conf"
-    [ "$(find_moonraker_conf)" = "$conf" ] || fail "-cPATH: '$(find_moonraker_conf)'"
-
-    fake_running_moonraker 10 --config "$conf"
-    [ "$(find_moonraker_conf)" = "$conf" ] || fail "--config PATH: '$(find_moonraker_conf)'"
-}
-
-@test "running Moonraker: a -c naming no file falls back to its -d" {
-    local data="$BATS_TEST_TMPDIR/srv/printer_data"
-    mkdir -p "$data/config"
-    : > "$data/config/moonraker.conf"
-    MOONRAKER_CONF_PATHS="/nonexistent/moonraker.conf"
-    fake_running_moonraker 10 -c "$BATS_TEST_TMPDIR/missing/moonraker.conf" -d "$data"
-
-    [ "$(find_moonraker_conf)" = "$data/config/moonraker.conf" ]
-}
-
-@test "running Moonraker: a relative -c is skipped, not read from our cwd" {
-    mkdir -p "$BATS_TEST_TMPDIR/cwd/rel"
-    : > "$BATS_TEST_TMPDIR/cwd/rel/moonraker.conf"
-    MOONRAKER_CONF_PATHS="/nonexistent/moonraker.conf"
-    fake_running_moonraker 10 -c rel/moonraker.conf
-
-    result=$(cd "$BATS_TEST_TMPDIR/cwd" && find_moonraker_conf)
-    [ -z "$result" ] || fail "got '$result'"
+    cd "$BATS_TEST_TMPDIR/cwd"
+    local dconf="$data/config/moonraker.conf" name args want got
+    while IFS='|' read -r name args want; do
+        args=${args//CONF/$conf}; args=${args//DATA/$data}; args=${args//GONE/$missing}
+        fake_running_moonraker 10 $args
+        got=$(find_moonraker_conf)
+        [ "$got" = "${!want}" ] || { echo "row: $name: '$got'"; return 1; }
+    done <<'ROWS'
+--configfile PATH|--configfile CONF|conf
+--configfile=PATH|--configfile=CONF|conf
+--config PATH|--config CONF|conf
+joined -cPATH|-cCONF|conf
+-d alone|-d DATA|dconf
+-c missing|-c GONE|static
+-c missing, -d good|-c GONE -d DATA|dconf
+relative -c|-c rel/moonraker.conf|static
+ROWS
 }
 
 @test "running Moonraker: a -c inside its chroot is read through the chroot" {
@@ -189,152 +150,64 @@ setup_k2_layout() {
     [ "$(find_moonraker_conf)" = "$home/printer_data/config/moonraker.conf" ]
 }
 
-@test "static paths include the Creality K2 /usr/share/moonraker conf, last" {
+@test "static paths cover every known layout, with the Creality K2 conf last" {
+    local path
+    for path in /home/biqu/ /home/pi/ /home/mks/ /home/qidi/ \
+        /opt/config/printer_data/config/moonraker.conf \
+        /usr/data/config/printer_data/config/moonraker.conf /etc/klipper/config/moonraker.conf; do
+        echo "$MOONRAKER_CONF_PATHS" | grep -q -- "$path" || { echo "row: $path: missing"; return 1; }
+    done
     [ "$(echo "$MOONRAKER_CONF_PATHS" | grep '^/' | tail -n 1)" = "/usr/share/moonraker/moonraker.conf" ]
 }
 
 # --- Dynamic detection (KLIPPER_HOME set) ---
 
-@test "finds moonraker.conf via KLIPPER_HOME when file exists" {
-    local test_home="$BATS_TEST_TMPDIR/home/biqu"
-    mkdir -p "$test_home/printer_data/config"
-    touch "$test_home/printer_data/config/moonraker.conf"
-    KLIPPER_HOME="$test_home"
-
-    result=$(find_moonraker_conf)
-    [ "$result" = "$test_home/printer_data/config/moonraker.conf" ]
-}
-
-@test "KLIPPER_HOME path checked before static paths" {
-    # Create both a KLIPPER_HOME path and a static path
-    local test_home="$BATS_TEST_TMPDIR/home/testuser"
-    mkdir -p "$test_home/printer_data/config"
-    touch "$test_home/printer_data/config/moonraker.conf"
-    KLIPPER_HOME="$test_home"
-
-    # Override static paths to also have a match
-    local static_home="$BATS_TEST_TMPDIR/home/pi"
-    mkdir -p "$static_home/printer_data/config"
-    touch "$static_home/printer_data/config/moonraker.conf"
-
-    result=$(find_moonraker_conf)
-    # Should match KLIPPER_HOME first, not static
-    [ "$result" = "$test_home/printer_data/config/moonraker.conf" ]
-}
-
-@test "KLIPPER_HOME set but no file there: falls through to static" {
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/nobody"
-    # No file created at KLIPPER_HOME path
-
-    # Static paths won't match either in test env
-    result=$(find_moonraker_conf)
-    [ -z "$result" ]
+@test "find_moonraker_conf: KLIPPER_HOME wins over the static list, which serves once it is gone" {
+    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/biqu"
+    local own="$KLIPPER_HOME/printer_data/config/moonraker.conf" static="$BATS_TEST_TMPDIR/static/moonraker.conf"
+    mkdir -p "$(dirname "$own")" "$(dirname "$static")"
+    touch "$own" "$static"
+    MOONRAKER_CONF_PATHS="$static"
+    [ "$(find_moonraker_conf)" = "$own" ]
+    rm "$own"
+    [ "$(find_moonraker_conf)" = "$static" ]
 }
 
 # --- Static fallback paths ---
 
-@test "static paths include /home/biqu/ entry" {
-    echo "$MOONRAKER_CONF_PATHS" | grep -q "/home/biqu/"
-}
-
-@test "static paths include /home/pi/ entry (regression)" {
-    echo "$MOONRAKER_CONF_PATHS" | grep -q "/home/pi/"
-}
-
-@test "static paths include /home/mks/ entry (regression)" {
-    echo "$MOONRAKER_CONF_PATHS" | grep -q "/home/mks/"
-}
-
-@test "static paths include /home/qidi/ entry (QIDI 01.01.02 user rename, #1047)" {
-    echo "$MOONRAKER_CONF_PATHS" | grep -q "/home/qidi/"
-}
-
-@test "static paths include AD5X ZMOD /opt/config/printer_data path (#938)" {
-    echo "$MOONRAKER_CONF_PATHS" | grep -q "^/opt/config/printer_data/config/moonraker.conf$"
-}
-
-@test "static paths include AD5X ZMOD /usr/data/config/printer_data path (#938)" {
-    echo "$MOONRAKER_CONF_PATHS" | grep -q "^/usr/data/config/printer_data/config/moonraker.conf$"
-}
-
-@test "static paths include COSMOS /etc/klipper/config path (Elegoo CC1)" {
-    echo "$MOONRAKER_CONF_PATHS" | grep -q "^/etc/klipper/config/moonraker\.conf$"
-}
-
 # --- COSMOS / CC1: no printer_data anywhere on the device ---
 
-@test "klipper_config_dir derives printer_data/config from KLIPPER_HOME by default" {
-    KLIPPER_HOME="/home/pi"
-    KLIPPER_CONFIG_DIR=""
-    [ "$(klipper_config_dir)" = "/home/pi/printer_data/config" ]
+@test "klipper_config_dir: KLIPPER_CONFIG_DIR, else under KLIPPER_HOME, else empty" {
+    local home dir want
+    while IFS='|' read -r home dir want; do
+        KLIPPER_HOME="$home" KLIPPER_CONFIG_DIR="$dir"
+        [ "$(klipper_config_dir)" = "$want" ] || { echo "row: $home/$dir: '$(klipper_config_dir)'"; return 1; }
+    done <<'ROWS'
+/home/pi||/home/pi/printer_data/config
+/root|/etc/klipper/config|/etc/klipper/config
+||
+ROWS
 }
 
-@test "klipper_config_dir honours an explicit KLIPPER_CONFIG_DIR" {
-    KLIPPER_HOME="/root"
-    KLIPPER_CONFIG_DIR="/etc/klipper/config"
-    [ "$(klipper_config_dir)" = "/etc/klipper/config" ]
-}
-
-@test "klipper_config_dir is empty when nothing is known" {
-    KLIPPER_HOME=""
-    KLIPPER_CONFIG_DIR=""
-    [ -z "$(klipper_config_dir)" ]
-}
-
-@test "find_moonraker_conf finds the COSMOS layout via KLIPPER_CONFIG_DIR" {
-    # Mirrors a real CC1: /etc/klipper/config/moonraker.conf, and KLIPPER_HOME
-    # is /root with NO printer_data anywhere.
-    local cosmos="$BATS_TEST_TMPDIR/etc/klipper/config"
-    mkdir -p "$cosmos" "$cosmos/moonraker-readonly"
-    touch "$cosmos/moonraker.conf" "$cosmos/printer.cfg"
-    touch "$cosmos/moonraker-readonly/moonraker.conf"
-
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/root"
-    KLIPPER_CONFIG_DIR="$cosmos"
-    MOONRAKER_CONF_PATHS="/nonexistent/moonraker.conf"
-
-    result=$(find_moonraker_conf)
-    [ "$result" = "$cosmos/moonraker.conf" ]
-}
-
-@test "KLIPPER_CONFIG_DIR beats the KLIPPER_HOME printer_data derivation" {
-    local cosmos="$BATS_TEST_TMPDIR/etc/klipper/config"
-    mkdir -p "$cosmos"
-    touch "$cosmos/moonraker.conf"
-
-    # A printer_data tree also exists — the explicit dir must still win.
-    local home="$BATS_TEST_TMPDIR/root"
-    mkdir -p "$home/printer_data/config"
-    touch "$home/printer_data/config/moonraker.conf"
-
+@test "find_moonraker_conf finds the COSMOS conf via KLIPPER_CONFIG_DIR, over KLIPPER_HOME's" {
+    local cosmos="$BATS_TEST_TMPDIR/etc/klipper/config" home="$BATS_TEST_TMPDIR/root"
+    mkdir -p "$cosmos/moonraker-readonly" "$home/printer_data/config"
+    touch "$cosmos/moonraker.conf" "$cosmos/printer.cfg" "$cosmos/moonraker-readonly/moonraker.conf" \
+        "$home/printer_data/config/moonraker.conf"
     KLIPPER_HOME="$home"
     KLIPPER_CONFIG_DIR="$cosmos"
-
-    result=$(find_moonraker_conf)
-    [ "$result" = "$cosmos/moonraker.conf" ]
+    MOONRAKER_CONF_PATHS="/nonexistent/moonraker.conf"
+    [ "$(find_moonraker_conf)" = "$cosmos/moonraker.conf" ]
 }
 
-@test "CC1 platform branch points KLIPPER_CONFIG_DIR at /etc/klipper/config" {
+@test "only CC1 points KLIPPER_CONFIG_DIR at /etc/klipper/config, and none is left stale" {
     unset _HELIX_PLATFORM_SOURCED
     . "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
     load helpers
-
     set_install_paths cc1 >/dev/null 2>&1
-
-    [ "$KLIPPER_CONFIG_DIR" = "/etc/klipper/config" ]
-    [ "$(klipper_config_dir)" = "/etc/klipper/config" ]
-}
-
-@test "non-CC1 platform leaves KLIPPER_CONFIG_DIR derived, not stale" {
-    unset _HELIX_PLATFORM_SOURCED
-    . "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
-    load helpers
-
-    set_install_paths cc1 >/dev/null 2>&1
+    [ "$KLIPPER_CONFIG_DIR|$(klipper_config_dir)" = "/etc/klipper/config|/etc/klipper/config" ]
     set_install_paths k1 stock_klipper >/dev/null 2>&1
-
-    [ -z "$KLIPPER_CONFIG_DIR" ]
-    [ "$(klipper_config_dir)" = "/usr/data/printer_data/config" ]
+    [ "$KLIPPER_CONFIG_DIR|$(klipper_config_dir)" = "|/usr/data/printer_data/config" ]
 }
 
 # --- ensure_moonraker_asvc path derivation ---
@@ -352,31 +225,16 @@ setup_k2_layout() {
     [ ! -e "$klipper/config/moonraker.asvc" ]
 }
 
-@test "first matching static path wins" {
-    # We can't easily create files at /home/pi etc in tests,
-    # but we can verify the function returns the first match
-    # by temporarily overriding MOONRAKER_CONF_PATHS
-    local dir1="$BATS_TEST_TMPDIR/first"
-    local dir2="$BATS_TEST_TMPDIR/second"
-    mkdir -p "$dir1" "$dir2"
-    touch "$dir1/moonraker.conf" "$dir2/moonraker.conf"
-
-    MOONRAKER_CONF_PATHS="$dir1/moonraker.conf $dir2/moonraker.conf"
-    KLIPPER_HOME=""
-
-    result=$(find_moonraker_conf)
-    [ "$result" = "$dir1/moonraker.conf" ]
+@test "find_moonraker_conf takes the first static match, or nothing" {
+    local a="$BATS_TEST_TMPDIR/first/moonraker.conf" b="$BATS_TEST_TMPDIR/second/moonraker.conf"
+    MOONRAKER_CONF_PATHS="$a $b"
+    [ -z "$(find_moonraker_conf)" ]
+    mkdir -p "$(dirname "$a")" "$(dirname "$b")"
+    touch "$a" "$b"
+    [ "$(find_moonraker_conf)" = "$a" ]
 }
 
 # --- No match ---
-
-@test "returns empty string when no moonraker.conf found" {
-    KLIPPER_HOME=""
-    MOONRAKER_CONF_PATHS="/nonexistent/path/moonraker.conf"
-
-    result=$(find_moonraker_conf)
-    [ -z "$result" ]
-}
 
 # --- Mod hosts: the mod's own moonraker.conf is never ours to edit ----------
 #
@@ -487,48 +345,15 @@ setup_zmod_layout() {
 
 # --- has_old_git_repo_section ---
 
-@test "has_old_git_repo_section detects old git_repo format" {
-    local conf="$BATS_TEST_TMPDIR/moonraker.conf"
-    cat > "$conf" << 'CONF'
-[server]
-host: 0.0.0.0
-
-[update_manager helixscreen]
-type: git_repo
-channel: stable
-path: ~/helixscreen-repo
-origin: https://github.com/prestonbrown/helixscreen.git
-primary_branch: main
-managed_services: helixscreen
-install_script: scripts/install.sh
-CONF
-    has_old_git_repo_section "$conf"
-}
-
-@test "has_old_git_repo_section returns false for type: zip" {
-    local conf="$BATS_TEST_TMPDIR/moonraker.conf"
-    cat > "$conf" << 'CONF'
-[server]
-host: 0.0.0.0
-
-[update_manager helixscreen]
-type: zip
-channel: stable
-repo: prestonbrown/helixscreen
-path: ~/helixscreen
-managed_services: helixscreen
-CONF
-    ! has_old_git_repo_section "$conf"
-}
-
-@test "has_old_git_repo_section returns false when no section" {
-    local conf="$BATS_TEST_TMPDIR/moonraker.conf"
-    cat > "$conf" << 'CONF'
-[server]
-host: 0.0.0.0
-
-[update_manager mainsail]
-type: web
-CONF
-    ! has_old_git_repo_section "$conf"
+@test "has_old_git_repo_section matches only our section of type git_repo" {
+    local conf="$BATS_TEST_TMPDIR/moonraker.conf" name type want
+    while IFS='|' read -r name type want; do
+        printf '[server]\nhost: 0.0.0.0\n[update_manager %s]\ntype: %s\nchannel: stable\n' "$name" "$type" > "$conf"
+        [ "$(has_old_git_repo_section "$conf" && echo old || echo not)" = "$want" ] ||
+            { echo "row: $name $type: not $want"; return 1; }
+    done <<'ROWS'
+helixscreen|git_repo|old
+helixscreen|zip|not
+mainsail|web|not
+ROWS
 }
