@@ -94,3 +94,32 @@ TEST_CASE_METHOD(LVGLTestFixture, "a failed nozzle offset run is not recorded",
     overlay.runner().reset();
     set_moonraker_api(saved_api);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "the run names heads by their own number, without a G-code name",
+                 "[snapmaker][nozzle_offset][label]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    PrinterState state;
+    state.init_subjects(false);
+    AcceptingAPI api(client, state);
+    auto* saved_api = get_moonraker_api();
+    set_moonraker_api(&api);
+
+    auto& overlay = ui::get_snapmaker_nozzle_offset_overlay();
+    overlay.init_subjects();
+    overlay.runner().reset();
+    overlay.runner().start();
+    for (int i = 0; i < 100 && overlay.runner().phase() != Phase::AwaitingUser; ++i) {
+        ui::UpdateQueue::instance().drain();
+    }
+    REQUIRE(overlay.runner().phase() == Phase::AwaitingUser);
+
+    const std::string title =
+        lv_subject_get_string(lv_xml_get_subject(nullptr, "nozzle_offset_cal_title"));
+    CHECK(title.rfind("Clean ", 0) == 0);
+    CHECK(title.find('(') == std::string::npos);
+
+    overlay.runner().cancel();
+    ui::UpdateQueue::instance().drain();
+    overlay.runner().reset();
+    set_moonraker_api(saved_api);
+}

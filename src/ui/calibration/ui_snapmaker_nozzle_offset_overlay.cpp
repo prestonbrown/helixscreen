@@ -54,8 +54,10 @@ static char s_results_buf[384];
 
 namespace {
 
+// The screens here are about the physical heads and the numbers printed on them, so
+// no G-code T name rides along.
 std::string head_label(int tool) {
-    return active_head_label_for_tool(tool, ToolLabelForm::Full);
+    return active_head_name_label_for_tool(tool);
 }
 
 /// What the Working screen says the printer is doing now.
