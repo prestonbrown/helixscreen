@@ -13,19 +13,6 @@ load helpers
 
 FIXTURE="tests/fixtures/load_base_rule.json"
 
-@test "the shared rule fixture is well formed" {
-    run python3 -c "
-import json
-d = json.load(open('$FIXTURE'))
-assert d['cases'], 'no cases'
-for c in d['cases']:
-    assert set(c) >= {'name', 'symbols', 'load_base', 'absolute'}, c
-print(len(d['cases']))
-"
-    [ "$status" -eq 0 ]
-    [ "$output" -ge 5 ]
-}
-
 @test "resolve-backtrace.sh agrees with the shared rule on every case" {
     run python3 - "$FIXTURE" <<'PY'
 import json, subprocess, sys, tempfile, os

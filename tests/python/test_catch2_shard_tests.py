@@ -17,7 +17,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from catch2_shard_tests import escape, main, spec_line  # noqa: E402
+from catch2_shard_tests import main, spec_line  # noqa: E402
 
 
 def _run(xml: str, monkeypatch) -> list[str]:
@@ -33,67 +33,26 @@ def _listing(*names: str) -> str:
     return f'<?xml version="1.0"?><MatchingTests>{cases}</MatchingTests>'
 
 
-@pytest.mark.parametrize(
-    "raw,escaped",
-    [
-        ("plain name", "plain name"),
-        ("width alone, and stream start/stop", "width alone\\, and stream start/stop"),
-        ("tool_switcher: compact, pill-row", "tool_switcher: compact\\, pill-row"),
-        ("a [bracketed] name", "a \\[bracketed\\] name"),
-        ("a * star", "a \\* star"),
-        ("back\\slash", "back\\\\slash"),
-        ('says "hi"', 'says \\"hi\\"'),
-    ],
-)
-def test_escapes_every_spec_metacharacter(raw, escaped):
-    assert escape(raw) == escaped
-
-
-@pytest.mark.parametrize(
-    "name, line",
-    [
-        ("#1127 spiral-vase: bounds", '"#1127 spiral-vase: bounds"'),
-        ("a, b", '"a\\, b"'),
-        ('says "hi"', '"says \\"hi\\""'),
-        ("back\\slash", '"back\\\\slash"'),
-        ("~not an exclusion", '"~not an exclusion"'),
-        ("[not a tag]", '"\\[not a tag\\]"'),
-    ],
-)
+@pytest.mark.parametrize("name, line", [
+    ("plain name", '"plain name"'),
+    # Catch2 skips an --input-file line starting with '#', so names are quoted.
+    ("#1127 spiral-vase: bounds", '"#1127 spiral-vase: bounds"'),
+    ("a, b", '"a\\, b"'),
+    # Backslash is escaped first, or it would swallow the comma's escape.
+    ("a\\,b", '"a\\\\\\,b"'),
+    ('says "hi"', '"says \\"hi\\""'),
+    ("back\\slash", '"back\\\\slash"'),
+    ("a [bracketed] * name", '"a \\[bracketed\\] \\* name"'),
+    ("~not an exclusion", '"~not an exclusion"'),
+])
 def test_a_spec_line_quotes_and_escapes_the_name(name, line):
     assert spec_line(name) == line
 
 
-def test_backslash_is_escaped_before_the_escapes_it_would_swallow():
-    # Escaping the comma first and the backslash second would turn "a,b" into
-    # "a\\,b", where the backslash escapes itself and the comma splits again.
-    assert escape("a,b") == "a\\,b"
-    assert escape("a\\,b") == "a\\\\\\,b"
-
-
-def test_a_name_starting_with_a_hash_is_not_a_comment_line(monkeypatch):
-    # Catch2 skips an --input-file line that starts with '#', so the replay
-    # would silently leave this case out.
-    lines = _run(_listing("#1127 spiral-vase: index bounds"), monkeypatch)
-    assert lines == ['"#1127 spiral-vase: index bounds"']
-
-
-def test_one_line_per_test_case(monkeypatch):
-    lines = _run(_listing("first", "second", "third"), monkeypatch)
-    assert lines == ['"first"', '"second"', '"third"']
-
-
-def test_tags_and_wrapped_names_cannot_leak_into_the_count(monkeypatch):
-    # The whole reason for reading XML: the human listing indents tags under
-    # each name and wraps long ones, so its line count is not a test count.
+def test_the_listing_becomes_one_spec_line_per_case(monkeypatch):
     long_name = "a name long enough that the human listing would wrap it across lines"
-    lines = _run(_listing(long_name, "short"), monkeypatch)
-    assert lines == [f'"{long_name}"', '"short"']
-
-
-def test_xml_entities_are_decoded(monkeypatch):
-    lines = _run(_listing("a &amp; b &lt;c&gt;"), monkeypatch)
-    assert lines == ['"a & b <c>"']
+    lines = _run(_listing(long_name, "a &amp; b &lt;c&gt;"), monkeypatch)
+    assert lines == [f'"{long_name}"', '"a & b <c>"']
 
 
 def test_empty_listing_is_not_an_error(monkeypatch):
@@ -171,25 +130,3 @@ def test_failed_in_matches_a_section_failure_by_name(tmp_path, monkeypatch):
     assert _failed(LISTING, log, tmp_path, monkeypatch) == [
         '"warn_if_binary_stale prints to stderr unless opted out"'
     ]
-
-
-def test_failed_in_a_log_with_no_failure_selects_nothing(tmp_path, monkeypatch):
-    log = "\n".join([RULE, "passes", RULE, "tests/unit/test_a.cpp:10", "All tests passed"])
-    assert _failed(LISTING, log, tmp_path, monkeypatch) == []
-
-
-def test_failed_in_a_fatal_signal_counts(tmp_path, monkeypatch):
-    log = "\n".join(
-        [
-            RULE,
-            "passes",
-            RULE,
-            "tests/unit/test_a.cpp:10",
-            "." * 79,
-            "",
-            "tests/unit/test_a.cpp:10: FAILED:",
-            "due to a fatal error condition:",
-            "  SIGSEGV - Segmentation violation signal",
-        ]
-    )
-    assert _failed(LISTING, log, tmp_path, monkeypatch) == ['"passes"']

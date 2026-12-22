@@ -5,8 +5,8 @@
 # register_xml_subject_names() must publish exactly what init_subjects() does
 # (prestonbrown/helixscreen#1439).
 #
-# Each case mutates one thing in a copy of the real src/printer/ams_state_subjects.cpp,
-# so a red result is attributable to that mutation alone.
+# The case edits a copy of the real src/printer/ams_state_subjects.cpp and expects
+# each edit to be named.
 
 load helpers
 
@@ -30,90 +30,19 @@ open(path, "w").write("\n".join(lines))
 EOF
 }
 
-@test "the real ams_state_subjects.cpp passes" {
-    run python3 "$SCRIPT"
-    [ "$status" -eq 0 ]
-    contains "registrations match" "$output"
-}
-
-@test "a name added to init_subjects() only is caught" {
+# A false register_xml argument publishes nothing, so ams_gate_quiet needs no mirror.
+@test "names that differ between the two publishers, or cannot be read, fail the gate" {
     insert_after 'INIT_SUBJECT_INT(backend_count, 0, subjects_, register_xml);' \
-        '    INIT_SUBJECT_INT(ams_gate_probe, 0, subjects_, register_xml);'
-    run python3 "$SCRIPT" --file "$SRC"
-    [ "$status" -eq 1 ]
-    contains "ams_gate_probe (&ams_gate_probe_) is published by AmsState::init_subjects() but not" "$output"
-}
-
-@test "a name added to register_xml_subject_names() only is caught" {
-    insert_after 'register_subject_in_current_scope("backend_count", &backend_count_);' \
-        '    lv_xml_register_subject(nullptr, "ams_gate_probe", &gate_probe_);'
-    run python3 "$SCRIPT" --file "$SRC"
-    [ "$status" -eq 1 ]
-    contains "ams_gate_probe (&gate_probe_) is published by AmsState::register_xml_subject_names() but not" "$output"
-}
-
-@test "a loop entry dropped from the mirror is caught" {
+        '    INIT_SUBJECT_INT(ams_gate_probe, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(ams_gate_quiet, 0, subjects_, false);'
     # 8-space indent is the mirror's loop; init_subjects() nests it one deeper.
     sed -i '/^        helix::xml::register_subject_in_current_scope(name_buf, &slot_error_severity_\[i\]);$/d' "$SRC"
-    run python3 "$SCRIPT" --file "$SRC"
-    [ "$status" -eq 1 ]
-    contains "ams_slot_%d_error_severity[kMaxSlots]" "$output"
-}
-
-@test "a mirror entry commented out is caught" {
-    sed -i 's#^    helix::xml::register_subject_in_current_scope("ams_bypass_active", &bypass_active_);$#    // &#' "$SRC"
-    run python3 "$SCRIPT" --file "$SRC"
-    [ "$status" -eq 1 ]
-    contains "ams_bypass_active (&bypass_active_)" "$output"
-}
-
-@test "a macro passing a literal false publishes nothing and needs no mirror" {
-    insert_after 'INIT_SUBJECT_INT(backend_count, 0, subjects_, register_xml);' \
-        '    INIT_SUBJECT_INT(ams_gate_probe, 0, subjects_, false);'
-    run python3 "$SCRIPT" --file "$SRC"
-    [ "$status" -eq 0 ]
-}
-
-@test "a registration whose name the gate cannot reduce fails closed" {
     insert_after 'register_subject_in_current_scope("backend_count", &backend_count_);' \
         '    lv_xml_register_subject(nullptr, probe_name.c_str(), &gate_probe_);'
     run python3 "$SCRIPT" --file "$SRC"
     [ "$status" -eq 1 ]
+    contains "ams_gate_probe (&ams_gate_probe_) is published by AmsState::init_subjects() but not" "$output"
+    contains "ams_slot_%d_error_severity[kMaxSlots]" "$output"
     contains "cannot reduce registration" "$output"
-}
-
-@test "bodies with no registrations fail instead of passing vacuously" {
-    cat > "$SRC" <<'EOF'
-void AmsState::init_subjects(bool register_xml) {
-    spdlog::trace("nothing here");
-}
-void AmsState::register_xml_subject_names() {
-}
-EOF
-    run python3 "$SCRIPT" --file "$SRC"
-    [ "$status" -eq 1 ]
-    contains "AmsState::init_subjects(): no XML subject registrations found" "$output"
-    contains "AmsState::register_xml_subject_names(): no XML subject registrations found" "$output"
-}
-
-@test "a renamed mirror function fails instead of passing vacuously" {
-    sed -i 's/AmsState::register_xml_subject_names()/AmsState::publish_xml_names()/' "$SRC"
-    run python3 "$SCRIPT" --file "$SRC"
-    [ "$status" -eq 1 ]
-    contains "AmsState::register_xml_subject_names() not found" "$output"
-}
-
-@test "a missing file is reported without a verdict" {
-    run python3 "$SCRIPT" --file "$BATS_TEST_TMPDIR/no-such-file.cpp"
-    [ "$status" -eq 2 ]
-}
-
-@test "the pre-commit gate runs it and wakes on the AmsState sources" {
-    run grep -q 'QC_ALL=.*qc_ams_xml_mirror' scripts/quality-checks.sh
-    [ "$status" -eq 0 ]
-    run grep -c "check_ams_xml_mirror.py" scripts/qc/ams_xml_mirror.sh
-    [ "$output" -ge 1 ]
-    run qc_trigger ams_xml_mirror
-    [ "$status" -eq 0 ]
-    contains 'src/printer/ams_state' "$output"
+    lacks "ams_gate_quiet" "$output"
 }

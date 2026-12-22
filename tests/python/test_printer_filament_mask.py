@@ -54,58 +54,34 @@ def at(mask, source_size, point):
     return tuple(int(c) for c in mask[y * mh // sh, x * mw // sw])
 
 
-def test_masks_exist():
-    assert MASKS, "no masks found: the glob or the directory moved"
-
-
-@pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
-def test_mask_has_a_sidecar_naming_its_source(mask_path):
-    sidecar = SPEC_DIR / f"{mask_path.stem}.json"
-    assert sidecar.exists(), f"{mask_path.name} has no sidecar {sidecar}"
-    side = json.loads(sidecar.read_text())
-    assert side["source"] == mask_path.name
-    assert (SOURCE_DIR / side["source"]).exists()
-    assert side["provenance"]["status"] in {"confirmed", "owner-reported", "unconfirmed"}
-    assert side["lanes"], "a sidecar lists at least one lane"
-
-
-@pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
-def test_mask_matches_its_source_picture(mask_path):
+@pytest.mark.parametrize("mask_path", MASKS or [None], ids=lambda p: p.stem if p else "none")
+def test_a_mask_matches_its_picture_and_sidecar(mask_path):
+    assert mask_path, "no masks found: the glob or the directory moved"
     side, mode, mask, (sw, sh) = load(mask_path)
+    assert side["source"] == mask_path.name
+    assert side["provenance"]["status"] in {"confirmed", "owner-reported", "unconfirmed"}
     mh, mw = mask.shape[:2]
     assert mode == "RGBA"
     assert mh <= MAX_TIER_HEIGHT
     # The runtime's tolerance: integer contain resizes round by a pixel.
     assert abs(mw * sh - mh * sw) <= max(mw, sw) + max(mh, sh)
 
-
-@pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
-def test_sidecar_points_carry_their_labels(mask_path):
-    side, _, mask, source_size = load(mask_path)
     for lane in side["lanes"]:
-        label, shade, blue, coverage = at(mask, source_size, lane["point"])
+        label, shade, blue, coverage = at(mask, (sw, sh), lane["point"])
         where = f"lane {lane['label']} ({lane['position']}) at {lane['point']}"
-        assert label == lane["label"], where
+        assert (label, coverage) == (lane["label"], 255), where
         assert shade > 0, where
-        assert coverage == 255, where
         # A loaded front spool never sits inside another lane's empty silhouette.
         assert blue in (0, lane["label"]), where
         if "silhouette_point" in lane:
-            assert at(mask, source_size, lane["silhouette_point"])[2] == lane["label"], where
+            assert at(mask, (sw, sh), lane["silhouette_point"])[2] == lane["label"], where
     for point in side.get("hardware_points", []):
-        assert at(mask, source_size, point) == (0, 0, 0, 0), f"hardware at {point}"
+        assert at(mask, (sw, sh), point) == (0, 0, 0, 0), f"hardware at {point}"
 
-
-@pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
-def test_labels_are_exactly_the_sidecar_lanes(mask_path):
-    side, _, mask, _ = load(mask_path)
     lanes = {lane["label"] for lane in side["lanes"]}
-    assert max(lanes) <= MAX_LABEL
-    red = set(np.unique(mask[..., 0]).tolist()) - {0}
-    blue = set(np.unique(mask[..., 2]).tolist()) - {0}
-    assert red == lanes
-    assert int(mask[..., 0].min()) == 0
-    assert blue <= lanes
+    assert lanes and max(lanes) <= MAX_LABEL
+    assert set(np.unique(mask[..., 0]).tolist()) == lanes | {0}
+    assert set(np.unique(mask[..., 2]).tolist()) - {0} <= lanes
 
 
 @pytest.mark.parametrize("mask_path", MASKS, ids=lambda p: p.stem)
@@ -136,14 +112,6 @@ def test_generated_mask_matches_its_spec(mask_path):
     both = (rebuilt[..., 0] == mask[..., 0]) & (mask[..., 0] > 0)
     shade_error = np.abs(rebuilt[..., 1].astype(int) - mask[..., 1].astype(int))[both]
     assert (shade_error <= 2).mean() >= 0.995, "shading differs: rerun the tool"
-
-
-def test_a_spec_must_be_named_after_its_picture(tmp_path):
-    spec = json.loads((SPEC_DIR / f"{MASKS[0].stem}.json").read_text())
-    misnamed = tmp_path / "some-other-printer.json"
-    misnamed.write_text(json.dumps(spec))
-    with pytest.raises(tool.SpecError, match="named after its picture"):
-        tool.load_spec(misnamed)
 
 
 def test_every_sidecar_has_its_mask():

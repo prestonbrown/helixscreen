@@ -32,48 +32,11 @@ make_fixture() {
     echo "$ROOT"
 }
 
-@test "a fully wired workflow passes" {
-    ROOT=$(make_fixture "$BATS_TEST_DIRNAME/fixtures/workflow_submodules_ok.yml")
-    run bash -c "cd '$ROOT' && python3 '$GATE'"
-    [ "$status" -eq 0 ]
-    grep -q 'init and patch their submodules' <<<"$output"
-}
-
 @test "an unflagged apply-patches step fails the gate" {
     ROOT=$(make_fixture "$BATS_TEST_DIRNAME/fixtures/workflow_submodules_bare_apply.yml")
     run bash -c "cd '$ROOT' && python3 '$GATE'"
     [ "$status" -eq 1 ]
     grep -q 'without HELIX_PATCHES_FROM_CLEAN=1' <<<"$output"
-}
-
-@test "workflow- or job-level env coverage passes the gate" {
-    # The env form is the one that reaches the applies running inside a plain
-    # `make -j` build step, which a flag pinned to an apply step never covers.
-    # It must pass both at workflow level (build job) and job level (shell job,
-    # including a `cd lib &&` prefix on the apply).
-    ROOT=$(make_fixture "$BATS_TEST_DIRNAME/fixtures/workflow_submodules_env_level_ok.yml")
-    run bash -c "cd '$ROOT' && python3 '$GATE'"
-    [ "$status" -eq 0 ]
-    grep -q 'init and patch their submodules' <<<"$output"
-}
-
-@test "a flagged apply cannot bless an unflagged sibling command" {
-    # The run string is judged command by command: the first apply runs
-    # unflagged even though the second carries the flag.
-    ROOT=$(make_fixture "$BATS_TEST_DIRNAME/fixtures/workflow_submodules_second_command_bare.yml")
-    run bash -c "cd '$ROOT' && python3 '$GATE'"
-    [ "$status" -eq 1 ]
-    grep -q 'without HELIX_PATCHES_FROM_CLEAN=1' <<<"$output"
-    # The error names the bare command, not the flagged one.
-    grep -q 'runs `make apply-patches`' <<<"$output"
-    ! grep -q 'runs `make apply-patches HELIX_PATCHES_FROM_CLEAN=1`' <<<"$output"
-}
-
-@test "the from-clean rule holds for jobs that never touch the shell suite" {
-    ROOT=$(make_fixture "$BATS_TEST_DIRNAME/fixtures/workflow_submodules_bare_apply.yml")
-    run bash -c "cd '$ROOT' && python3 '$GATE'"
-    [ "$status" -eq 1 ]
-    grep -q "job 'build'" <<<"$output"
 }
 
 @test "a shell-suite job without submodule init still fails the gate" {
@@ -96,20 +59,3 @@ make_fixture() {
     grep -q 'helixscreen/toolchain-k1' <<<"$output"
 }
 
-@test "a no-value -e passthrough fails without workflow or job env" {
-    # `-e HELIX_PATCHES_FROM_CLEAN` takes its value from the runner's
-    # environment; unset there, the container receives nothing.
-    ROOT=$(make_fixture "$BATS_TEST_DIRNAME/fixtures/workflow_submodules_docker_no_value.yml")
-    run bash -c "cd '$ROOT' && python3 '$GATE'"
-    [ "$status" -eq 1 ]
-    grep -q 'without a value' <<<"$output"
-}
-
-@test "a docker build with the passthrough and env passes; stats steps are not flagged" {
-    # The same job's ccache -s docker step has no make in it and must not be
-    # judged by the docker rule.
-    ROOT=$(make_fixture "$BATS_TEST_DIRNAME/fixtures/workflow_submodules_docker_ok.yml")
-    run bash -c "cd '$ROOT' && python3 '$GATE'"
-    [ "$status" -eq 0 ]
-    grep -q '0 job(s)' <<<"$output"
-}

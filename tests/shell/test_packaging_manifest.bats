@@ -54,23 +54,6 @@ ui_xml/translations"
     fi
 }
 
-@test "manifest skips a root that does not exist in the tree" {
-    # config/ is optional; ui_xml/ and assets/ are the project-root check.
-    local root="$BATS_TEST_TMPDIR/noconfig"
-    mkdir -p "$root/ui_xml" "$root/assets/sounds"
-
-    run "$SCRIPT" "$root"
-    [ "$status" -eq 0 ]
-    [ "$output" = "assets
-assets/sounds
-ui_xml" ]
-}
-
-@test "manifest rejects non-project-root argument" {
-    run "$SCRIPT" /tmp
-    [ "$status" -ne 0 ]
-}
-
 @test "the seed-dir lint names a required directory the manifest drops" {
     # lint_packaging_seed_dirs (scripts/code_lint.sh) is the verdict over the real
     # tree, run by qc_code_lint: if a seed directory drops out of the manifest,

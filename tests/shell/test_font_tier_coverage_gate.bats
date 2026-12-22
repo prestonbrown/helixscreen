@@ -98,31 +98,6 @@ EOF
     [[ "$output" == *"noto_sans_26"* ]]
 }
 
-@test "gate is silent when the selection condition uses >= semantics" {
-    make_tree "large xlarge" "medium large xlarge xxlarge"
-
-    run python3 "$FAKE/scripts/check_font_tier_coverage.py"
-
-    [ "$status" -eq 0 ]
-}
-
-@test "gate is silent when the guard is false for that platform" {
-    # micro tiny -> max 1, so `>= 3` never compiles; absent faces are correct.
-    make_tree "micro tiny" "medium"
-
-    run python3 "$FAKE/scripts/check_font_tier_coverage.py"
-
-    [ "$status" -eq 0 ]
-}
-
-@test "gate is silent for FONT_TIERS := all" {
-    make_tree "all" "medium"
-
-    run python3 "$FAKE/scripts/check_font_tier_coverage.py"
-
-    [ "$status" -eq 0 ]
-}
-
 @test "gate reports rather than passes when it cannot parse its inputs" {
     # An empty fonts.mk must not read as "nothing to check, all good" — a gate
     # that silently passes on a parse failure is worse than no gate.

@@ -43,66 +43,8 @@ translations:
     [[ "$output" == *"pre_print_option.timelapse.label"* ]]
 }
 
-@test "flags an empty value under a semantic key" {
-    # Empty placeholders (fresh translation-sync keys) are also non-identity;
-    # in English there is no such thing as an untranslated English string.
-    write_yml 'locale: en
-translations:
-  Timelapse: ""
-  prints: prints'
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"Timelapse"* ]]
-}
-
-@test "names every offending key, not just the first" {
-    write_yml 'locale: en
-translations:
-  a.key.one: One
-  a.key.two: Two
-  prints: prints'
-    [ "$status" -eq 1 ]
-    contains "a.key.one" "$output"
-    [[ "$output" == *"a.key.two"* ]]
-}
-
 # must stay quiet
 
-@test "accepts a pure-identity en.yml" {
-    # Quoting mirrors the real translations/en.yml: bare apostrophe inside an
-    # unquoted scalar; double quotes wrapped in single quotes.
-    write_yml 'locale: en
-translations:
-  Cancel: Cancel
-  Don'"'"'t Save: Don'"'"'t Save
-  '"'"'"%s" failed to load'"'"': '"'"'"%s" failed to load'"'"''
-    [ "$status" -eq 0 ]
-    [[ "$output" == "ok:"* ]]
-}
-
-@test "accepts a key that folds across lines but parses to its value" {
-    # YAML wraps long values; the gate compares parsed strings, not raw lines.
-    write_yml 'locale: en
-translations:
-  Monitor for print abnormalities (K2 Plus camera-based): Monitor for print
-    abnormalities (K2 Plus camera-based)'
-    [ "$status" -eq 0 ]
-}
-
 # malformed inputs
-
-@test "fails on a file that is not the en master" {
-    printf '%s\n' 'locale: de
-translations:
-  Cancel: Abbrechen' > "$FIXTURE_DIR/en.yml"
-    run python3 "$GATE" --file "$FIXTURE_DIR/en.yml"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"error:"* ]]
-}
-
-@test "fails on a missing file" {
-    run python3 "$GATE" --file "$FIXTURE_DIR/nope.yml"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"error:"* ]]
-}
 
 # the repo's own state

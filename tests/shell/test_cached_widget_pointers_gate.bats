@@ -18,84 +18,34 @@ setup() {
     FILE="${BATS_TEST_TMPDIR:-$(mktemp -d)}/demo.h"
 }
 
-# counted shapes
-
-@test "a raw member initialised to nullptr is counted" {
-    printf '    lv_obj_t* label_ = nullptr;\n' > "$FILE"
-    run python3 "$GATE" --max-allowed=0 "$FILE"
-    [ "$status" -eq 1 ]
-    contains "1 > baseline 0" "$output"
-}
-
-@test "a failure carries the marker that a gate log search looks for" {
-    printf '    lv_obj_t* label_ = nullptr;\n' > "$FILE"
-    run python3 "$GATE" --max-allowed=0 "$FILE"
-    contains "❌ Raw lv_obj_t* members" "$output"
-}
-
-@test "a failure names the hits in files this branch changed, and only those" {
-    printf '    lv_obj_t* label_ = nullptr;\n' > "$FILE"
-    OTHER="$BATS_TEST_TMPDIR/other.h"
-    printf '    lv_obj_t* other_ = nullptr;\n' > "$OTHER"
-    mock_command_script git "echo '$FILE'"
-    run python3 "$GATE" --max-allowed=0 "$FILE" "$OTHER"
-    [ "$status" -eq 1 ]
-    contains "  $FILE:1: lv_obj_t* label_" "$output"
-    lacks "$OTHER:1:" "$output"
-}
-
-@test "a failure still reports when git cannot name the changed files" {
-    printf '    lv_obj_t* label_ = nullptr;\n' > "$FILE"
-    mock_command_fail git
-    run python3 "$GATE" --max-allowed=0 "$FILE"
-    [ "$status" -eq 1 ]
-    contains "1 > baseline 0" "$output"
-    lacks "$FILE:1:" "$output"
-}
-
-@test "an uninitialised member, a static member and a C array are each counted" {
+# Four members count: nullptr-initialized, bare, static and array. Locals,
+# parameters, comments, WidgetRef, containers and WIDGET_PTR_OK do not.
+@test "counts raw widget pointer members against the baseline" {
     cat > "$FILE" <<'EOF'
+    lv_obj_t* label_ = nullptr;
     lv_obj_t* row_;
     static lv_obj_t* s_backdrop_;
     lv_obj_t* panels_[4] = {nullptr};
-EOF
-    run python3 "$GATE" --max-allowed=0 "$FILE"
-    [ "$status" -eq 1 ]
-    contains "3 > baseline 0" "$output"
-}
-
-@test "a count at the baseline passes; under it passes and asks to ratchet down" {
-    printf '    lv_obj_t* label_ = nullptr;\n' > "$FILE"
-    run python3 "$GATE" --max-allowed=1 "$FILE"
-    [ "$status" -eq 0 ]
-    contains "1 == baseline (1)" "$output"
-
-    run python3 "$GATE" --max-allowed=4 "$FILE"
-    [ "$status" -eq 0 ] || fail "under the baseline failed: $output"
-    contains "ratchet it down" "$output"
-}
-
-# quiet shapes
-
-@test "locals, parameters, comments and WidgetRef members are not counted" {
-    cat > "$FILE" <<'EOF'
     lv_obj_t* label = lv_obj_find_by_name(root, "x");
     void set_root(lv_obj_t* root_);
     // lv_obj_t* old_label_ = nullptr;
-    helix::ui::WidgetRef label_;
+    helix::ui::WidgetRef ref_;
     std::vector<lv_obj_t*> rows_;
-EOF
-    run python3 "$GATE" --max-allowed=0 "$FILE"
-    [ "$status" -eq 0 ]
-    contains "0 == baseline (0)" "$output"
-}
-
-@test "a member that says why it stays raw is not counted" {
-    cat > "$FILE" <<'EOF'
     lv_obj_t* scratch_ = nullptr; // WIDGET_PTR_OK: rebuilt synchronously every frame
     // WIDGET_PTR_OK: owned by this class and deleted in its destructor
-    lv_obj_t* root_ = nullptr;
+    lv_obj_t* owned_ = nullptr;
 EOF
     run python3 "$GATE" --max-allowed=0 "$FILE"
+    [ "$status" -eq 1 ]
+    contains "4 > baseline 0" "$output"
+    # The marker a gate log search looks for.
+    contains "❌ Raw lv_obj_t* members" "$output"
+
+    run python3 "$GATE" --max-allowed=4 "$FILE"
     [ "$status" -eq 0 ]
+    contains "4 == baseline (4)" "$output"
+
+    run python3 "$GATE" --max-allowed=6 "$FILE"
+    [ "$status" -eq 0 ]
+    contains "ratchet it down" "$output"
 }

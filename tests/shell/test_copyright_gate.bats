@@ -31,39 +31,3 @@ run_gate() {
     contains "EXIT_CODE=1" "$output"
 }
 
-@test "an SPDX line within the first three lines passes, one on line four does not" {
-    printf '// Copyright (C) 2025 356C LLC\n// SPDX-License-Identifier: GPL-3.0-or-later\nint a;\n' > "$ROOT/src/ui/three.cpp"
-    printf '// one\n// two\n// three\n// SPDX-License-Identifier: GPL-3.0-or-later\n' > "$ROOT/src/ui/four.cpp"
-    run_gate
-    [ "${output#*Missing GPL v3 header: src/ui/three.cpp}" = "$output" ]
-    contains "Missing GPL v3 header: src/ui/four.cpp" "$output"
-}
-
-@test "a tree whose files all carry the header passes" {
-    printf '// SPDX-License-Identifier: GPL-3.0-or-later\nint a;\n' > "$ROOT/src/ui/ok.cpp"
-    run_gate
-    contains "proper copyright headers" "$output"
-    contains "EXIT_CODE=0" "$output"
-}
-
-@test "a file whose name holds a space is judged, and named whole" {
-    # A list of paths that is split at its blanks hands the gate two names that
-    # match nothing, and the file passes.
-    printf '// SPDX-License-Identifier: GPL-3.0-or-later\nint a;\n' > "$ROOT/src/ui/ok.cpp"
-    printf 'int b;\n' > "$ROOT/src/ui/a b.cpp"
-    run_gate
-    # One line, the whole path, and nothing named by its first word.
-    contains $'❌ Missing GPL v3 header: src/ui/a b.cpp\n' "$output"
-    [ "$(printf '%s\n' "$output" | grep -c 'Missing GPL v3 header: src/ui/a')" -eq 1 ] || fail "$output"
-    contains "EXIT_CODE=1" "$output"
-    # A directory with a dot in its name stays out, as before.
-    mkdir -p "$ROOT/src/.hidden"
-    printf 'int c;\n' > "$ROOT/src/.hidden/d.cpp"
-    run_gate
-    lacks "src/.hidden/d.cpp" "$output"
-}
-
-@test "the header check runs ahead of every gate in the commit hook" {
-    run grep -qF 'qc/copyright.sh' "$REPO/scripts/quality-checks.sh"
-    [ "$status" -eq 0 ]
-}

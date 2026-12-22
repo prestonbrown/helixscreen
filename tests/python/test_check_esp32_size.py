@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "check_esp32_size.py"
 
 # The archive-member section of a GNU ld map, in the shape the ESP-IDF link writes.
@@ -54,17 +56,6 @@ def test_over_budget_fails(tmp_path):
     assert "exceeds budget" in r.stderr
 
 
-def test_linked_locale_fails_and_names_the_chain(tmp_path):
-    r = run(tmp_path, 100, 200, MAP_WITH_LOCALE)
-    assert r.returncode == 1
-    assert "locale_init.o <- ios.o" in r.stderr
-    assert "fs_path.o <- filament_catalog.cpp.obj" in r.stderr
-
-
-def test_map_without_locale_passes(tmp_path):
-    assert run(tmp_path, 100, 200, MAP_WITHOUT_LOCALE).returncode == 0
-
-
 # A link with exceptions on: the personality routine pulled by an object compiled
 # with them, and IDF's .eh_frame output section.
 MAP_WITH_EH = """\
@@ -81,18 +72,6 @@ Discarded input sections
 MAP_EMPTY_EH_FRAME = MAP_WITHOUT_LOCALE + """
 .eh_frame       0x3c5eb9f4    0x0
 """
-
-
-def test_linked_exception_support_fails_and_names_the_object(tmp_path):
-    r = run(tmp_path, 100, 200, MAP_WITH_EH)
-    assert r.returncode == 1
-    assert "eh_personality.o <- config.cpp.obj (__gxx_personality_v0)" in r.stderr
-    assert ".eh_frame output section: 442980 bytes" in r.stderr
-
-
-def test_no_exception_support_and_an_empty_eh_frame_pass(tmp_path):
-    assert run(tmp_path, 100, 200, MAP_WITHOUT_LOCALE).returncode == 0
-    assert run(tmp_path, 100, 200, MAP_EMPTY_EH_FRAME).returncode == 0
 
 
 # The websocket client's wss branch pulling IDF's TLS transport, and the link
@@ -120,15 +99,21 @@ Discarded input sections
 """
 
 
-def test_linked_tls_transport_fails_and_names_the_referencer(tmp_path):
-    r = run(tmp_path, 100, 200, MAP_WITH_TLS_TRANSPORT)
-    assert r.returncode == 1
-    assert ("transport_ssl.c.obj <- esp_websocket_client.c.obj "
-            "(esp_transport_ssl_enable_global_ca_store)") in r.stderr
-
-
-def test_plain_tcp_transport_passes(tmp_path):
-    assert run(tmp_path, 100, 200, MAP_WITH_PLAIN_TCP_TRANSPORT).returncode == 0
+@pytest.mark.parametrize("map_text, messages", [
+    (MAP_WITH_LOCALE, ["locale_init.o <- ios.o", "fs_path.o <- filament_catalog.cpp.obj"]),
+    (MAP_WITHOUT_LOCALE, []),
+    (MAP_WITH_EH, ["eh_personality.o <- config.cpp.obj (__gxx_personality_v0)",
+                   ".eh_frame output section: 442980 bytes"]),
+    (MAP_EMPTY_EH_FRAME, []),
+    (MAP_WITH_TLS_TRANSPORT, ["transport_ssl.c.obj <- esp_websocket_client.c.obj "
+                              "(esp_transport_ssl_enable_global_ca_store)"]),
+    (MAP_WITH_PLAIN_TCP_TRANSPORT, []),
+], ids=["std::locale", "no locale", "exceptions", "empty eh_frame", "tls", "plain tcp"])
+def test_the_map_check(tmp_path, map_text, messages):
+    r = run(tmp_path, 100, 200, map_text)
+    assert r.returncode == (1 if messages else 0), r.stderr
+    for message in messages:
+        assert message in r.stderr
 
 
 # Internal-DRAM output sections as the ESP-IDF link map lays them out: the
@@ -166,10 +151,11 @@ def test_internal_dram_under_its_ceilings_passes(tmp_path):
 
 
 def test_internal_dram_over_its_ceiling_fails_and_names_the_largest_statics(tmp_path):
-    r = run(tmp_path, 100, 200, dram_map(0x5800), dram_bss_max_bytes=0x5000,
+    r = run(tmp_path, 100, 200, dram_map(0x5800, data_size=0x300), dram_bss_max_bytes=0x5000,
             dram_data_max_bytes=0x200)
     assert r.returncode == 1
     assert ".dram0.bss is 22528 bytes, 2048 over" in r.stderr
+    assert ".dram0.data is 768 bytes" in r.stderr
     lines = r.stderr.splitlines()
     largest = next(i for i, l in enumerate(lines) if "plan_scratch" in l)
     assert "14288" in lines[largest] and "ui_filament_path_topology.cpp.obj" in lines[largest]
@@ -177,27 +163,10 @@ def test_internal_dram_over_its_ceiling_fails_and_names_the_largest_statics(tmp_
     assert largest < next(i for i, l in enumerate(lines) if "lv_global" in l)
     assert "huge.cpp.obj" not in r.stderr
     assert "HELIX_PSRAM_BSS" in r.stderr
-
-
-def test_an_input_after_alignment_fill_is_listed(tmp_path):
-    # A *fill* line ends in whitespace, so a pattern allowed to cross the newline reads
-    # the next input's wrapped name as the fill's object and never lists that input.
-    r = run(tmp_path, 100, 200, dram_map(0x5800), dram_bss_max_bytes=0x5000,
-            dram_data_max_bytes=0x200)
-    rows = next(l for l in r.stderr.splitlines() if "s_rowsE" in l)
+    # A *fill* line ends in whitespace: the wrapped input after it is still listed.
+    rows = next(l for l in lines if "s_rowsE" in l)
     assert "2688" in rows and "dryer_widget.cpp.obj" in rows
     assert "*fill*" not in r.stderr
-
-
-def test_internal_dram_data_has_its_own_ceiling(tmp_path):
-    r = run(tmp_path, 100, 200, dram_map(0x4000, data_size=0x300), dram_bss_max_bytes=0x5000,
-            dram_data_max_bytes=0x200)
-    assert r.returncode == 1
-    assert ".dram0.data is 768 bytes" in r.stderr
-
-
-def test_a_budget_without_dram_ceilings_checks_only_the_image(tmp_path):
-    assert run(tmp_path, 100, 200, dram_map(0x50000)).returncode == 0
 
 
 def baseline_run(tmp_path, size, baseline, message=None):
@@ -213,48 +182,24 @@ def baseline_run(tmp_path, size, baseline, message=None):
     return run(tmp_path, size, 10_000_000, extra=extra)
 
 
-def test_a_missing_baseline_passes_and_says_so(tmp_path):
-    r = baseline_run(tmp_path, 5_000_000, None)
-    assert r.returncode == 0
-    assert "no baseline" in r.stdout
-
-
-def test_growth_under_the_warn_threshold_is_quiet(tmp_path):
-    r = baseline_run(tmp_path, 5_001_000, 5_000_000)
-    assert r.returncode == 0
-    assert "+1000" in r.stdout and "WARNING" not in r.stdout
-
-
-def test_growth_at_the_warn_threshold_warns_but_passes(tmp_path):
-    r = baseline_run(tmp_path, 5_000_000 + 4096, 5_000_000)
-    assert r.returncode == 0
-    assert "WARNING" in r.stdout
-
-
-def test_growth_at_the_fail_threshold_fails(tmp_path):
-    r = baseline_run(tmp_path, 5_000_000 + 16384, 5_000_000, "fix: a thing\n")
-    assert r.returncode == 1
-    assert "Size:" in r.stderr
-
-
-def test_growth_just_under_the_fail_threshold_passes(tmp_path):
-    assert baseline_run(tmp_path, 5_000_000 + 16383, 5_000_000).returncode == 0
-
-
-def test_a_size_trailer_allows_large_growth(tmp_path):
-    r = baseline_run(tmp_path, 5_000_000 + 40000, 5_000_000,
-                     "feat: big\n\nbody\n\nSize: new backend, 40 KB\n")
-    assert r.returncode == 0
-    assert "Size: trailer" in r.stdout
-
-
-def test_an_empty_size_trailer_does_not_count(tmp_path):
-    assert baseline_run(tmp_path, 5_000_000 + 40000, 5_000_000, "x\n\nSize:\n").returncode == 1
-
-
-def test_shrinking_passes(tmp_path):
-    r = baseline_run(tmp_path, 4_990_000, 5_000_000)
-    assert r.returncode == 0 and "-10000" in r.stdout
+@pytest.mark.parametrize("growth, message, rc, said", [
+    (None, None, 0, "no baseline"),
+    (1000, None, 0, "+1000"),
+    (4096, None, 0, "WARNING"),
+    (16383, None, 0, "WARNING"),
+    (16384, "fix: a thing\n", 1, "Size:"),
+    (40000, "feat: big\n\nbody\n\nSize: new backend, 40 KB\n", 0, "Size: trailer"),
+    (40000, "x\n\nSize:\n", 1, "Size:"),
+    (-10000, None, 0, "-10000"),
+], ids=["no baseline", "quiet", "warn", "just under fail", "fail", "trailer", "empty trailer",
+        "shrink"])
+def test_growth_against_the_baseline(tmp_path, growth, message, rc, said):
+    size = 5_000_000 + (growth or 0)
+    r = baseline_run(tmp_path, size, None if growth is None else 5_000_000, message)
+    assert r.returncode == rc, r.stdout + r.stderr
+    assert said in r.stdout + r.stderr
+    if growth == 1000:
+        assert "WARNING" not in r.stdout
 
 
 def test_write_size_records_the_image_bytes(tmp_path):

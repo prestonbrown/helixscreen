@@ -31,7 +31,7 @@ from translations.extractor import (  # noqa: E402
     should_skip_text,
 )
 from shipped_locales import shipped_locale_codes  # noqa: E402
-from translations.locale_variants import effective_value, has_value, is_variant  # noqa: E402
+from translations.locale_variants import effective_value, has_value  # noqa: E402
 from translations.yaml_manager import load_yaml_file_readonly  # noqa: E402
 
 # Floor per attribute, only to guard the scan against silently matching
@@ -48,13 +48,6 @@ MIN_TAGS = {
     "close_text_tag": 1,
     "text_tag": 1,
 }
-
-
-# Tags that ARE synced into every locale but still carry an empty value, so the
-# device renders the English key. A ratchet, not an exemption: the assertion
-# below fails on a new untranslated tag AND on a listed one that has since been
-# translated, so this list can only shrink.
-KNOWN_UNTRANSLATED: set[str] = set()
 
 
 def _ui_xml_files():
@@ -129,36 +122,11 @@ def test_every_explicit_tag_translated_in_every_locale():
     catalogs = {p.stem: load_yaml_file_readonly(p)["translations"] for p in locales}
 
     missing = []
-    translated_after_all = set()
     for locale, entries in sorted(catalogs.items()):
         for attr, tags in sorted(found.items()):
             for tag in sorted(tags):
                 # A regional variant's empty value inherits its base language's.
                 value = effective_value(locale, tag, catalogs) if tag in entries else None
-                if tag in KNOWN_UNTRANSLATED:
-                    # en.yml holds the key as its own value, and a variant
-                    # only inherits or respells it, so neither is evidence
-                    # that a tag left the baseline.
-                    if has_value(value) and locale != "en" and not is_variant(locale):
-                        translated_after_all.add(tag)
-                    continue
                 if not has_value(value):
                     missing.append(f"{locale}.yml: {attr}={tag!r}")
     assert not missing, "explicit tag keys missing or empty:\n  " + "\n  ".join(missing)
-    assert not translated_after_all, (
-        "these are translated now -- drop them from KNOWN_UNTRANSLATED:\n  "
-        + "\n  ".join(sorted(translated_after_all))
-    )
-
-
-def test_known_untranslated_entries_are_still_reachable():
-    """A baselined tag that no longer appears in ui_xml is dead weight: it would
-    sit in the list forever, silently excusing the string if it ever came back."""
-    live = set()
-    for tags in _tags_by_attribute().values():
-        live |= tags
-    stale = KNOWN_UNTRANSLATED - live
-    assert not stale, (
-        "KNOWN_UNTRANSLATED names tags no explicit *_tag attribute uses any more:\n  "
-        + "\n  ".join(sorted(stale))
-    )

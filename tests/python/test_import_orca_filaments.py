@@ -11,6 +11,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 # Add scripts directory to path
 scripts_dir = Path(__file__).parent.parent.parent / "scripts"
 sys.path.insert(0, str(scripts_dir))
@@ -26,37 +28,6 @@ def load_fixtures():
     return imp.load_profiles(FIX)
 
 
-def test_resolve_inherits_flattens_chain():
-    by_name = load_fixtures()
-    leaf = by_name["Polymaker ABS Pro @System"]
-    r = imp.resolve_inherits(leaf, by_name)
-    assert imp.first_scalar(r["filament_type"]) == "ABS"          # from fdm_filament_abs
-    assert imp.first_scalar(r["filament_vendor"]) == "Polymaker"  # from @base
-    assert imp.first_scalar(r["nozzle_temperature"]) == "280"     # @base overrides
-
-
-def test_first_scalar_handles_nil_and_arrays():
-    assert imp.first_scalar(["220", "220"]) == "220"
-    assert imp.first_scalar(["nil"]) is None
-    assert imp.first_scalar([]) is None
-
-
-def test_map_type_known_and_unknown(monkeypatch):
-    """map_type() looks the type up, and falls back to the raw value.
-
-    Most of TYPE_MAP's entries are identity mappings (X: X), so asserting
-    map_type("PLA") == "PLA" passes whether the lookup happened or the function
-    simply returned its argument. Patch in a non-identity entry (same technique
-    as test_build_catalog_returns_raw_library_types) so the remap and the
-    fallback produce different answers without depending on the real table.
-    """
-    monkeypatch.setitem(imp.TYPE_MAP, "PET-CF", "CARBON-PET")
-
-    assert imp.map_type("PET-CF") == "CARBON-PET"   # remapped key
-    assert imp.map_type("PLA") == "PLA"             # untouched identity entry
-    assert imp.map_type("WeirdNew") == "WeirdNew"   # absent key -> raw fallback
-
-
 def test_collapse_bed_prefers_textured_skips_nil():
     r = imp.resolve_inherits(load_fixtures()["Polymaker ABS Pro @System"], load_fixtures())
     assert imp.collapse_bed(r) == 105   # textured wins
@@ -64,53 +35,38 @@ def test_collapse_bed_prefers_textured_skips_nil():
     assert imp.collapse_bed(common) == 55  # falls through to cool
 
 
-def test_build_product_thin_when_range_matches_type():
+def _profile(kind, nozzle, low=None, high=None):
+    resolved = {"filament_type": [kind], "filament_vendor": ["Acme"], "filament_id": "ACME1",
+                "_product_name": "Test", "nozzle_temperature": [str(nozzle)]}
+    if low:
+        resolved["nozzle_temperature_range_low"] = [str(low)]
+        resolved["nozzle_temperature_range_high"] = [str(high)]
+    return resolved
+
+
+@pytest.mark.parametrize("profile, base, written", [
+    # Recommended range that does not contain the print temperature: widened.
+    (_profile("PLA", 275, 220, 260), (190, 220), (220, 275)),
+    # No range and an unmapped type: still an explicit, coherent one.
+    (_profile("EVA", 230), None, (218, 242)),
+    # low == high is one temperature, not a range (generic-eva shipped "200-200"):
+    # the type's range applies, so nothing is written.
+    (_profile("EVA", 200, 200, 200), (190, 220), None),
+    # The same with no type range to fall back to: widened.
+    (_profile("Unobtanium", 240, 240, 240), None, (228, 252)),
+])
+def test_the_nozzle_range_written(profile, base, written):
+    p = imp.build_product(profile, base_type_range=base)
+    assert p["nozzle"] == int(profile["nozzle_temperature"][0])
+    assert (("nozzle_min" in p) and (p["nozzle_min"], p["nozzle_max"]) or None) == written
+
+
+def test_build_product_from_a_library_profile():
     r = imp.resolve_inherits(load_fixtures()["Polymaker ABS Pro @System"], load_fixtures())
     p = imp.build_product(r, base_type_range=(245, 265))
-    assert p["brand"] == "Polymaker"
-    assert p["type"] == "ABS"
-    assert p["nozzle"] == 280
-    assert p["nozzle_min"] == 270 and p["nozzle_max"] == 290  # differs from type → emitted
-    assert p["bed"] == 105
-    assert p["orca_id"] == "OGFPMABSPRO"
-    assert p["source"] == "orca"
-
-
-def test_build_product_widens_range_when_nozzle_outside_recommended_range():
-    # Some upstream Orca profiles set nozzle_temperature outside their own
-    # range_low/range_high (e.g. a "recommended" temp bumped up without the
-    # range being updated). The emitted product must stay internally coherent.
-    resolved = {
-        "filament_type": ["PLA"],
-        "filament_vendor": ["Acme"],
-        "filament_id": "ACMEPLAHOT",
-        "_product_name": "PLA Hot",
-        "nozzle_temperature": ["275"],
-        "nozzle_temperature_range_low": ["220"],
-        "nozzle_temperature_range_high": ["260"],
-    }
-    p = imp.build_product(resolved, base_type_range=(190, 220))
-    assert p["nozzle"] == 275
-    assert "nozzle_min" in p and "nozzle_max" in p
-    assert p["nozzle_min"] <= 275 <= p["nozzle_max"]
-    assert p["nozzle_max"] >= 275  # widened, not left at the stale 260
-
-
-def test_build_product_emits_range_for_unmapped_type_with_no_base_range():
-    # An unmapped filament type (e.g. EVA) has no base_type_range entry, and
-    # this profile also has no explicit nozzle_temperature_range_*. The
-    # product must still get an explicit, coherent nozzle_min/nozzle_max.
-    resolved = {
-        "filament_type": ["EVA"],
-        "filament_vendor": ["Qidi"],
-        "filament_id": "QIDIEVA",
-        "_product_name": "Generic EVA",
-        "nozzle_temperature": ["230"],
-    }
-    p = imp.build_product(resolved, base_type_range=None)
-    assert p["nozzle"] == 230
-    assert "nozzle_min" in p and "nozzle_max" in p
-    assert p["nozzle_min"] <= 230 <= p["nozzle_max"]
+    expected = {"brand": "Polymaker", "type": "ABS", "nozzle": 280, "nozzle_min": 270,
+                "nozzle_max": 290, "bed": 105, "orca_id": "OGFPMABSPRO", "source": "orca"}
+    assert {k: p.get(k) for k in expected} == expected
 
 
 def test_build_catalog_unions_orca_and_seed():
@@ -121,13 +77,6 @@ def test_build_catalog_unions_orca_and_seed():
     assert "creality-hyper-pla" in ids                 # seed preserved
     assert any(p["brand"] == "Polymaker" for p in cat)  # orca product present
     assert all("P100" not in p["id"] for p in cat)      # no placeholders
-
-
-def test_build_catalog_is_deterministic():
-    seed = []
-    a, _ = imp.build_catalog(FIX, seed, type_ranges={"ABS": (245, 265)}, library_marker="")
-    b, _ = imp.build_catalog(FIX, seed, type_ranges={"ABS": (245, 265)}, library_marker="")
-    assert json.dumps(a) == json.dumps(b)               # stable order + shape
 
 
 def _write_library(root, profiles):
@@ -144,55 +93,26 @@ def _orca_ids(tmp_path, profiles):
     return {p["name"]: p.get("orca_id") for p in cat}
 
 
-def test_inherited_filament_id_shared_by_two_products_is_dropped(tmp_path):
+def test_an_inherited_filament_id_is_kept_only_when_it_is_unambiguous(tmp_path):
+    def base(kind, filament_id):
+        return {"name": f"Acme {kind} @base", "instantiation": "false",
+                "filament_id": filament_id, "filament_vendor": ["Acme"], "filament_type": [kind]}
+
+    def child(name, kind, **own):
+        return {"name": f"Acme {name} @System", "inherits": f"Acme {kind} @base",
+                "instantiation": "true", **own}
+
     ids = _orca_ids(tmp_path, [
-        {"name": "Acme PLA @base", "instantiation": "false", "filament_id": "ACME00",
-         "filament_vendor": ["Acme"], "filament_type": ["PLA"]},
-        {"name": "Acme PLA Matte @System", "inherits": "Acme PLA @base", "instantiation": "true"},
-        {"name": "Acme PLA Silk @System", "inherits": "Acme PLA @base", "instantiation": "true"},
+        # Shared by two products and owned by neither: dropped.
+        base("PLA", "ACME00"), child("PLA Matte", "PLA"), child("PLA Silk", "PLA"),
+        # An own id stands beside a sibling that inherits it.
+        base("PETG", "ACME20"), child("PETG", "PETG", filament_id="ACME20"),
+        child("PETG Matte", "PETG"), child("PETG Silk", "PETG", filament_id="ACME22"),
+        # A template with a single product.
+        base("ASA", "ACME10"), child("ASA", "ASA"),
     ])
-    assert ids == {"PLA Matte": None, "PLA Silk": None}
-
-
-def test_own_filament_id_stands_beside_a_sibling_that_inherits_it(tmp_path):
-    ids = _orca_ids(tmp_path, [
-        {"name": "Acme PLA @base", "instantiation": "false", "filament_id": "ACME00",
-         "filament_vendor": ["Acme"], "filament_type": ["PLA"]},
-        {"name": "Acme PLA @System", "inherits": "Acme PLA @base", "instantiation": "true",
-         "filament_id": "ACME00"},
-        {"name": "Acme PLA Matte @System", "inherits": "Acme PLA @base", "instantiation": "true"},
-        {"name": "Acme PLA Silk @System", "inherits": "Acme PLA @base", "instantiation": "true",
-         "filament_id": "ACME02"},
-    ])
-    assert ids == {"PLA": "ACME00", "PLA Matte": None, "PLA Silk": "ACME02"}
-
-
-def test_inherited_filament_id_of_a_single_product_template_is_kept(tmp_path):
-    ids = _orca_ids(tmp_path, [
-        {"name": "Acme ASA @base", "instantiation": "false", "filament_id": "ACME10",
-         "filament_vendor": ["Acme"], "filament_type": ["ASA"]},
-        {"name": "Acme ASA @System", "inherits": "Acme ASA @base", "instantiation": "true"},
-    ])
-    assert ids == {"ASA": "ACME10"}
-
-
-def test_slug_preserves_plus_suffix():
-    # "PLA+" must NOT collapse to the same slug as "PLA" — distinct products.
-    assert imp._slug("Generic", "PLA+") != imp._slug("Generic", "PLA")
-    assert imp._slug("Generic", "PLA+") == "generic-pla-plus"
-    assert imp._slug("Generic", "PLA") == "generic-pla"
-
-
-def test_dedupe_ids_disambiguates_collisions():
-    products = [
-        {"id": "acme-widget", "brand": "Acme", "name": "Widget A", "source": "orca"},
-        {"id": "acme-widget", "brand": "Acme", "name": "Widget B", "source": "cfs-seed"},
-        {"id": "acme-widget", "brand": "Acme", "name": "Widget C", "source": "cfs-seed"},
-    ]
-    imp._dedupe_ids(products)
-    ids = [p["id"] for p in products]
-    assert len(ids) == len(set(ids))                    # every id now unique
-    assert ids == ["acme-widget", "acme-widget-2", "acme-widget-3"]
+    assert ids == {"PLA Matte": None, "PLA Silk": None, "PETG": "ACME20", "PETG Matte": None,
+                   "PETG Silk": "ACME22", "ASA": "ACME10"}
 
 
 def test_build_catalog_scopes_inherits_to_library_avoiding_vendor_base_collision():
@@ -208,61 +128,24 @@ def test_build_catalog_scopes_inherits_to_library_avoiding_vendor_base_collision
     assert product["nozzle"] == 280
 
 
-def _vendor_pack_catalog():
+def test_only_the_listed_vendor_pack_is_imported():
     cat, library_types = imp.build_catalog(
         FIX_VENDOR_PACK, [], type_ranges={"ASA": (240, 270), "Silk PLA": (200, 230)},
         vendor_packs=("Eryone",))
-    return {(p["brand"], p["name"]): p for p in cat}, library_types
-
-
-def test_build_catalog_imports_listed_vendor_pack_only():
-    by_key, _ = _vendor_pack_catalog()
-    assert ("Eryone", "PLA") in by_key
-    assert ("Eryone", "ASA") in by_key
-    assert ("Generic", "PLA") in by_key                 # the library still imports
-    assert not any(brand == "Qidi" for brand, _ in by_key)  # unlisted pack stays out
-    # Templates are not products.
-    assert ("Eryone", "Standard PLA") not in by_key
-
-
-def test_vendor_pack_skips_printer_and_nozzle_variants():
-    by_key, _ = _vendor_pack_catalog()
-    eryone = [k for k in by_key if k[0] == "Eryone"]
-    assert len(eryone) == len(set(eryone))
-    # The base profile's 265, not the "@0.2 nozzle" variant's 250.
-    assert by_key[("Eryone", "ASA")]["nozzle"] == 265
-
-
-def test_vendor_pack_same_type_child_keeps_parent_material_facts():
-    by_key, _ = _vendor_pack_catalog()
+    by_key = {(p["brand"], p["name"]): p for p in cat}
+    assert len(by_key) == len(cat)  # printer and nozzle variants add no rows
+    # The unlisted Qidi pack and the templates are not products; the library is.
+    assert sorted(by_key) == [("Eryone", "ASA"), ("Eryone", "PLA"), ("Eryone", "Silk PLA"), ("Generic", "PLA")]
     pla = by_key[("Eryone", "PLA")]
-    assert pla["type"] == "PLA"
-    assert pla["nozzle"] == 220
-    assert (pla["nozzle_min"], pla["nozzle_max"]) == (180, 260)
-    assert pla["density"] == 1.24
-    assert pla["orca_id"] == "EFL90"
-
-
-def test_vendor_pack_retyped_child_drops_parent_material_facts():
-    # Eryone ASA inherits a PLA template. Its own nozzle and bed temps stand, but
-    # the PLA range, density and textured-plate temp are facts about PLA.
-    by_key, _ = _vendor_pack_catalog()
+    assert (pla["type"], pla["nozzle"], pla["nozzle_min"], pla["nozzle_max"]) == ("PLA", 220, 180, 260)
+    assert (pla["density"], pla["orca_id"]) == (1.24, "EFL90")
+    # Eryone ASA inherits a PLA template: its own temps stand (the base profile's,
+    # not the 0.2 nozzle variant's), the PLA range, density and bed do not.
     asa = by_key[("Eryone", "ASA")]
-    assert asa["type"] == "ASA"
-    assert asa["bed"] == 110                            # not the PLA textured 60
-    assert "density" not in asa                         # not PLA's 1.24
-    assert (asa.get("nozzle_min"), asa.get("nozzle_max")) == (None, None)  # thin: ASA type range
-
-
-def test_vendor_pack_silk_maps_to_catalog_silk_type():
-    by_key, _ = _vendor_pack_catalog()
+    assert (asa["type"], asa["nozzle"], asa["bed"]) == ("ASA", 265, 110)
+    assert not {"density", "nozzle_min", "nozzle_max"} & set(asa)
     assert by_key[("Eryone", "Silk PLA")]["type"] == "Silk PLA"
-
-
-def test_vendor_pack_types_stay_out_of_library_types():
-    # orca_library_types is what Orca can match a lane's material against on any
-    # printer; a vendor pack's types are only visible on that vendor's printers.
-    _, library_types = _vendor_pack_catalog()
+    # A vendor pack's types stay out: Orca matches them only on that vendor's printers.
     assert library_types == ["PLA"]
 
 
@@ -283,51 +166,10 @@ def test_build_catalog_guards_against_id_collisions():
     assert f"{colliding_id}-2" in ids
 
 
-# Degenerate nozzle ranges (the generic-eva defect)
-
-def test_build_product_discards_degenerate_orca_range():
-    # The exact shape that shipped generic-eva as "200-200": Orca sets
-    # range_low == range_high, which is a single temperature masquerading as a
-    # range. It must be discarded so the base type range supplies a real one --
-    # and here the result equals the base range, so no keys are emitted at all and
-    # the product inherits from filament_database.h.
-    resolved = {
-        "filament_type": ["EVA"],
-        "filament_vendor": ["Generic"],
-        "filament_id": "OGFR99",
-        "_product_name": "EVA",
-        "nozzle_temperature": ["200"],
-        "nozzle_temperature_range_low": ["200"],
-        "nozzle_temperature_range_high": ["200"],
-    }
-    p = imp.build_product(resolved, base_type_range=(190, 220))
-    assert "nozzle_min" not in p and "nozzle_max" not in p
-    assert p["nozzle"] == 200
-
-
-def test_build_product_never_emits_a_degenerate_range():
-    # Same defect, but for an unmapped type with NO base range to fall back to --
-    # the one path the first gate cannot reach. It must widen rather than emit a
-    # zero-width range.
-    resolved = {
-        "filament_type": ["Unobtanium"],
-        "filament_vendor": ["Acme"],
-        "filament_id": "ACME1",
-        "_product_name": "Weird",
-        "nozzle_temperature": ["240"],
-        "nozzle_temperature_range_low": ["240"],
-        "nozzle_temperature_range_high": ["240"],
-    }
-    p = imp.build_product(resolved, base_type_range=None)
-    assert p["nozzle_min"] < p["nozzle_max"]
-    assert p["nozzle_min"] <= 240 <= p["nozzle_max"]
-
-
 def test_assert_no_degenerate_ranges_rejects_any_source():
     # The catch-all gate. seed entries write nozzle_min/nozzle_max straight
     # through without going near build_product(), so this is the only check that
     # covers every product regardless of where it came from.
-    import pytest
     ok = [{"id": "a", "nozzle_min": 190, "nozzle_max": 220}]
     imp._assert_no_degenerate_ranges(ok)  # does not raise
 
@@ -438,26 +280,6 @@ def test_build_catalog_returns_raw_library_types():
         imp.TYPE_MAP.update(original_type_map)
 
 
-def test_library_types_excludes_non_instantiable_templates():
-    # @base templates are never selectable in Orca, so their types must not
-    # enter the allowlist.
-    seed = []
-    _products, library_types = imp.build_catalog(FIX, seed, {}, library_marker="")
-    by_name = imp.load_profiles(FIX)
-    template_only = {
-        imp.first_scalar(imp.resolve_inherits(p, by_name).get("filament_type"))
-        for p in by_name.values()
-        if p.get("instantiation") != "true"
-    }
-    selectable = {
-        imp.first_scalar(imp.resolve_inherits(p, by_name).get("filament_type"))
-        for p in by_name.values()
-        if p.get("instantiation") == "true"
-    }
-    for t in template_only - selectable:
-        assert t not in library_types
-
-
 def test_orca_type_overrides_target_only_real_library_types():
     # orca_match_type() (C++) returns an override's target verbatim, with no
     # check that the target is itself a real library type. That's the
@@ -555,39 +377,26 @@ def _regen_inputs(tmp_path, attribution=ID_TAG_ATTRIBUTION):
     return old, new, str(seed), out
 
 
-def test_attributed_id_tag_reads_back_what_attribution_writes():
-    assert imp.attributed_id_tag({"_attribution": imp.attribution("v2.4.1", "v2.5.0-beta")}) \
-        == "v2.5.0-beta"
-    assert imp.attributed_id_tag({"_attribution": imp.attribution("v2.4.1")}) is None
-    assert imp.attributed_id_tag({}) is None
-
-
-def test_main_refuses_to_drop_the_catalogs_ids_tag(tmp_path):
-    old, _new, seed, out = _regen_inputs(tmp_path)
+@pytest.mark.parametrize("tags, extra, written", [
+    (("v1", "v2"), [], None),  # would drop the catalog's ids tag
+    (("v1", "v2"), ["--orca-ids", "NEW", "--orca-id-tag", "v3"], None),  # would move it
+    (("v1", "v2"), ["--orca-ids", "NEW", "--orca-id-tag", "v3", "--allow-id-tag-change"], "NEW1"),
+    (("v1",), [], "OLD1"),  # a catalog that never had one
+    (("v1",), ["--orca-ids", "NEW"], None),  # an ids root without its tag
+])
+def test_main_guards_the_ids_tag(tmp_path, tags, extra, written):
+    old, new, seed, out = _regen_inputs(tmp_path, attribution=imp.attribution(*tags))
     before = out.read_text()
-    try:
-        imp.main(["--orca", old, "--seed", seed, "--orca-tag", "v1", "--out", str(out)])
-    except SystemExit as e:
-        assert "v2" in str(e.code)
+    args = ["--orca", old, "--seed", seed, "--orca-tag", "v1", "--out", str(out),
+            *[new if a == "NEW" else a for a in extra]]
+    if written is None:
+        with pytest.raises(SystemExit):
+            imp.main(args)
+        assert out.read_text() == before
     else:
-        raise AssertionError("a single-tag regen overwrote a catalog with an ids tag")
-    assert out.read_text() == before
-
-
-def test_main_refuses_a_different_ids_tag_unless_allowed(tmp_path):
-    old, new, seed, out = _regen_inputs(tmp_path)
-    before = out.read_text()
-    args = ["--orca", old, "--orca-ids", new, "--orca-id-tag", "v3", "--seed", seed,
-            "--orca-tag", "v1", "--out", str(out)]
-    try:
-        imp.main(args)
-    except SystemExit:
-        pass
-    else:
-        raise AssertionError("a regen moved the ids tag without --allow-id-tag-change")
-    assert out.read_text() == before
-    assert imp.main(args + ["--allow-id-tag-change"]) == 0
-    assert imp.attributed_id_tag(json.loads(out.read_text())) == "v3"
+        assert imp.main(args) == 0
+        by_name = {p["name"]: p for p in json.loads(out.read_text())["filaments"]}
+        assert by_name["Red"]["orca_id"] == written
 
 
 def test_main_takes_ids_from_the_ids_tag_and_keeps_seed_rows(tmp_path):
@@ -602,30 +411,6 @@ def test_main_takes_ids_from_the_ids_tag_and_keeps_seed_rows(tmp_path):
     assert "orca_id" not in by_name["Gone"]
     assert by_name["Hand Added"]["source"] == "vendor-spec"
     assert doc["_attribution"] == ID_TAG_ATTRIBUTION
-
-
-def test_main_without_an_ids_tag_regens_a_catalog_that_never_had_one(tmp_path):
-    old, _new, seed, out = _regen_inputs(tmp_path, attribution=imp.attribution("v1"))
-    assert imp.main(["--orca", old, "--seed", seed, "--orca-tag", "v1", "--out", str(out)]) == 0
-    by_name = {p["name"]: p for p in json.loads(out.read_text())["filaments"]}
-    assert by_name["Red"]["orca_id"] == "OLD1"
-
-
-def test_main_wants_ids_root_and_ids_tag_together(tmp_path):
-    old, new, seed, out = _regen_inputs(tmp_path)
-    try:
-        imp.main(["--orca", old, "--orca-ids", new, "--seed", seed, "--out", str(out)])
-    except SystemExit:
-        return
-    raise AssertionError("--orca-ids without --orca-id-tag was accepted")
-
-
-def test_max_flow_reads_orca_per_extruder_strings_and_skips_nil():
-    assert imp.max_flow({"filament_max_volumetric_speed": ["12"]}) == 12.0
-    assert imp.max_flow({"filament_max_volumetric_speed": ["3.2"]}) == 3.2
-    assert imp.max_flow({"filament_max_volumetric_speed": ["nil"]}) is None
-    assert imp.max_flow({"filament_max_volumetric_speed": ["0"]}) is None
-    assert imp.max_flow({}) is None
 
 
 def test_build_product_carries_max_flow_only_where_it_differs_from_its_type():

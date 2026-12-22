@@ -16,30 +16,9 @@ WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 # Allows:  echo "" (no color), echo "plain text", printf '%b\n' "${CYAN}..."
 ANSI_ECHO_PATTERN='echo[[:space:]].*\$\{?(RED|GREEN|YELLOW|CYAN|BOLD|NC)[}\"]'
 
-@test "installer modules: no echo with ANSI color variables" {
-    local violations=""
-    for f in "$WORKTREE_ROOT"/scripts/lib/installer/*.sh; do
-        local hits
-        hits=$(grep -nE "$ANSI_ECHO_PATTERN" "$f" 2>/dev/null || true)
-        if [ -n "$hits" ]; then
-            violations="${violations}${f##*/}:
-${hits}
-"
-        fi
-    done
-    if [ -n "$violations" ]; then
-        echo "Use printf '%b\\n' instead of echo for ANSI escapes:" >&2
-        echo "$violations" >&2
-        false
-    fi
-}
-
-@test "install-dev.sh: no echo with ANSI color variables" {
+@test "installer scripts print color variables with printf, never echo" {
     local hits
-    hits=$(grep -nE "$ANSI_ECHO_PATTERN" "$WORKTREE_ROOT/scripts/install-dev.sh" 2>/dev/null || true)
-    if [ -n "$hits" ]; then
-        echo "Use printf '%b\\n' instead of echo for ANSI escapes:" >&2
-        echo "$hits" >&2
-        false
-    fi
+    hits=$(grep -nE "$ANSI_ECHO_PATTERN" "$WORKTREE_ROOT"/scripts/lib/installer/*.sh \
+        "$WORKTREE_ROOT/scripts/install-dev.sh" || true)
+    [ -z "$hits" ] || { printf "Use printf '%%b\\\\n' for ANSI escapes:\n%s\n" "$hits"; return 1; }
 }

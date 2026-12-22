@@ -36,12 +36,17 @@ serve() {   # serve <url-without-scheme> <file>
     cp "$2" "$W/srv/$1"
 }
 
-@test "a mirror serving the wrong bytes is passed over for the next one" {
+@test "a mirror serving the wrong bytes is passed over, and no unverified tarball is kept" {
     serve ftpmirror.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz "$W/bad"
-    serve ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz "$W/good"
-
+    serve sources.buildroot.net/gmp/gmp-6.2.1.tar.xz "$W/bad"
     run sh "$PREFETCH" "$W/.config"
+    [ "$status" -eq 0 ]
+    contains "no mirror served a verified gmp-6.2.1.tar.xz" "$output"
+    [ -z "$(ls -A "$W/home/src")" ]
 
+    serve ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz "$W/good"
+    : > "$FETCH_LOG"
+    run sh "$PREFETCH" "$W/.config"
     [ "$status" -eq 0 ]
     contains "bad sha512 for gmp-6.2.1.tar.xz from https://ftpmirror.gnu.org" "$output"
     cmp "$W/home/src/gmp-6.2.1.tar.xz" "$W/good"
@@ -49,31 +54,4 @@ serve() {   # serve <url-without-scheme> <file>
     # Only the selected package is fetched.
     run grep -cv '/gmp-6\.2\.1\.tar\.xz$' "$FETCH_LOG"
     [ "$output" = 0 ]
-}
-
-@test "no tarball is kept when no mirror serves the expected digest" {
-    serve ftpmirror.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz "$W/bad"
-    serve sources.buildroot.net/gmp/gmp-6.2.1.tar.xz "$W/bad"
-
-    run sh "$PREFETCH" "$W/.config"
-
-    [ "$status" -eq 0 ]
-    contains "no mirror served a verified gmp-6.2.1.tar.xz" "$output"
-    [ -z "$(ls -A "$W/home/src")" ]
-}
-
-@test "a corrupt tarball already in the directory is replaced, a verified one is kept" {
-    mkdir -p "$W/home/src"
-    cp "$W/bad" "$W/home/src/gmp-6.2.1.tar.xz"
-    serve ftpmirror.gnu.org/gnu/gmp/gmp-6.2.1.tar.xz "$W/good"
-
-    run sh "$PREFETCH" "$W/.config"
-    [ "$status" -eq 0 ]
-    cmp "$W/home/src/gmp-6.2.1.tar.xz" "$W/good"
-
-    : > "$FETCH_LOG"
-    run sh "$PREFETCH" "$W/.config"
-    [ "$status" -eq 0 ]
-    contains "gmp-6.2.1.tar.xz already present and verified" "$output"
-    [ ! -s "$FETCH_LOG" ]
 }

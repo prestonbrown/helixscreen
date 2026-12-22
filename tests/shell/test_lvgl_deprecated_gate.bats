@@ -20,50 +20,29 @@ setup() {
     FILE="$DIR/demo.cpp"
 }
 
-@test "a deprecated generic flag call fails the check" {
-    printf '%s\n' 'void f(lv_obj_t* w) {' '    lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN);' '}' > "$FILE"
-    run python3 $GATE --check "$FILE"
-    [ "$status" -eq 1 ]
-    contains "demo.cpp:2: lv_obj_add_flag" "$output"
-}
-
-@test "an API-map name fails the check" {
-    printf '%s\n' 'void f(lv_subject_t* s) { lv_subject_copy_string(s, "x"); }' > "$FILE"
-    run python3 $GATE --check "$FILE"
-    [ "$status" -eq 1 ]
-    contains "lv_subject_copy_string" "$output"
-}
-
-@test "the wrapper with a built-in flag that has its own setter fails the check" {
-    printf '%s\n' 'void f(lv_obj_t* w, bool v) {' \
+@test "a generic flag call, an API-map name and the wrapper on a flag with its own setter fail" {
+    printf '%s\n' 'void f(lv_obj_t* w, lv_subject_t* s, bool v) {' \
+        '    lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN);' \
+        '    lv_subject_copy_string(s, "x");' \
         '    helix::ui::obj_set_flags(w, LV_OBJ_FLAG_HIDDEN, v);' \
         '    if (obj_has_flags(w, LV_OBJ_FLAG_CLICKABLE)) return;' '}' > "$FILE"
     run python3 $GATE --check "$FILE"
     [ "$status" -eq 1 ]
-    contains "demo.cpp:2: obj_set_flags" "$output"
-    contains "demo.cpp:3: obj_has_flags" "$output"
+    local want
+    for want in '2: lv_obj_add_flag' '3: lv_subject_copy_string' '4: obj_set_flags' '5: obj_has_flags'; do
+        contains "demo.cpp:$want" "$output" || { echo "not caught: $want"; echo "$output"; return 1; }
+    done
 }
 
-@test "the wrapper with a marker flag, a USER_n flag or a run-time mask passes" {
+@test "marker flags, run-time masks, new names, comments, strings and the opt-out pass" {
     printf '%s\n' 'void f(lv_obj_t* w, lv_obj_flag_t m) {' \
         '    helix::ui::obj_set_flags(w, kPanelWidgetTileFlag, true);' \
         '    helix::ui::obj_set_flags(w, LV_OBJ_FLAG_USER_4, true);' \
-        '    if (helix::ui::obj_has_flags(w, m)) return;' '}' > "$FILE"
-    run python3 $GATE --check "$FILE"
-    [ "$status" -eq 0 ]
-}
-
-@test "new names, comments, strings and the opt-out pass" {
-    printf '%s\n' 'void f(lv_obj_t* w) {' \
+        '    if (helix::ui::obj_has_flags(w, m)) return;' \
         '    lv_obj_set_hidden(w, true);' \
-        '    // lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN) was the old spelling' \
+        '    // lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN) is deprecated' \
         '    log("lv_obj_add_flag");' \
         '    lv_obj_has_flag(w, f); // LV_DEPRECATED_OK: generic helper' '}' > "$FILE"
     run python3 $GATE --check "$FILE"
-    [ "$status" -eq 0 ]
-}
-
-@test "the design ratchets carry the LVGL 9.6 rule through --check" {
-    run grep -q '"lvgl96_rename.py", "--check"' scripts/design_ratchets.py
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || fail "$output"
 }

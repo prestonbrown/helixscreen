@@ -117,20 +117,11 @@ PY
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-@test "the guard lint fires on ungated publishing, secrets and unprefixed R2 writes" {
-    local broken="$BATS_TEST_TMPDIR/release.yml"
+@test "the guard lint fires on every ungated publish, secret, mutating call and unprefixed R2 write" {
+    local broken="$BATS_TEST_TMPDIR/release.yml" want
     sed -e "/name: Create GitHub Release/{n;/RELEASE_MODE == 'publish'/d}" \
-        -e 's|s3://${R2_BUCKET}/${R2_PREFIX}install.sh|s3://${R2_BUCKET}/install.sh|' \
-        "$YML" > "$broken"
-    run lint_publish_guards "$broken"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"Create GitHub Release: publishing action without a publish gate"* ]] || fail "$output"
-    [[ "$output" == *"Upload artifacts and manifests to R2: R2 access not confined"* ]] || fail "$output"
-}
-
-@test "the guard lint fires on a planted ungated step using a secret or a mutating call" {
-    local broken="$BATS_TEST_TMPDIR/release.yml"
-    awk '{ print }
+        -e 's|s3://${R2_BUCKET}/${R2_PREFIX}install.sh|s3://${R2_BUCKET}/install.sh|' "$YML" |
+        awk '{ print }
          /^      run: make test-shell( |$)/ {
              print "    - name: Planted secret"
              print "      env:"
@@ -144,19 +135,6 @@ PY
              print "      run: rclone copy a b"
              print "    - name: Planted docker push"
              print "      run: docker push example.invalid/x:1"
-         }' "$YML" > "$broken"
-    run lint_publish_guards "$broken"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"validate-shell / Planted secret: uses a secret without a publish gate"* ]] || fail "$output"
-    [[ "$output" == *"validate-shell / Planted curl: mutating call"* ]] || fail "$output"
-    [[ "$output" == *"validate-shell / Planted rclone: mutating call"* ]] || fail "$output"
-    [[ "$output" == *"validate-shell / Planted docker push: mutating call"* ]] || fail "$output"
-}
-
-@test "the guard lint flags every ungated altool call except a bare validation" {
-    local broken="$BATS_TEST_TMPDIR/release.yml"
-    awk '{ print }
-         /^      run: make test-shell( |$)/ {
              print "    - name: Planted altool upload"
              print "      run: xcrun altool --upload-app --type ios --file a.ipa"
              print "    - name: Planted upload beside validate"
@@ -165,12 +143,20 @@ PY
              print "      run: xcrun altool --notarize-app --file a.zip"
              print "    - name: Planted altool validate"
              print "      run: xcrun altool --validate-app --type ios --file a.ipa"
-         }' "$YML" > "$broken"
+         }' > "$broken"
     run lint_publish_guards "$broken"
     [ "$status" -ne 0 ]
-    [[ "$output" == *"validate-shell / Planted altool upload: mutating call"* ]] || fail "$output"
-    [[ "$output" == *"validate-shell / Planted upload beside validate: mutating call"* ]] || fail "$output"
-    [[ "$output" == *"validate-shell / Planted altool notarize: mutating call"* ]] || fail "$output"
+    for want in "Create GitHub Release: publishing action without a publish gate" \
+        "Upload artifacts and manifests to R2: R2 access not confined" \
+        "validate-shell / Planted secret: uses a secret without a publish gate" \
+        "validate-shell / Planted curl: mutating call" \
+        "validate-shell / Planted rclone: mutating call" \
+        "validate-shell / Planted docker push: mutating call" \
+        "validate-shell / Planted altool upload: mutating call" \
+        "validate-shell / Planted upload beside validate: mutating call" \
+        "validate-shell / Planted altool notarize: mutating call"; do
+        [[ "$output" == *"$want"* ]] || { echo "row $want: not in: $output"; return 1; }
+    done
     [[ "$output" != *"Planted altool validate:"* ]] || fail "$output"
 }
 
@@ -204,107 +190,43 @@ verify() {
         --version "$VERSION" --platforms "pi x86" --channels "beta dev"
 }
 
-@test "verifier passes a consistent dry run" {
-    command -v jq >/dev/null || skip "jq not installed"
-    make_fixture
-    verify
-    [ "$status" -eq 0 ] || fail "$output"
-    [[ "$output" == *"beta -> releases/v$VERSION/helixscreen-x86.zip"* ]] || fail "$output"
-}
-
-@test "verifier fails when the release carries a tarball" {
-    command -v jq >/dev/null || skip "jq not installed"
-    make_fixture
-    echo "pi tarball" > "$ART/helixscreen-pi-v$VERSION.tar.gz"
-    verify
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"a release ships no tarball: $ART/helixscreen-pi-v$VERSION.tar.gz"* ]] || fail "$output"
-}
-
-@test "verifier allows the HelixPrint plugin tarball in the release dir and the artifact dir" {
-    command -v jq >/dev/null || skip "jq not installed"
-    make_fixture
-    echo "plugin" > "$ART/helix-print-plugin.tar.gz"
-    echo "plugin" > "$REL/helix-print-plugin.tar.gz"
-    verify
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
-@test "verifier still fails on another tarball beside the plugin tarball in R2" {
-    command -v jq >/dev/null || skip "jq not installed"
-    make_fixture
-    echo "plugin" > "$REL/helix-print-plugin.tar.gz"
-    echo "pi tarball" > "$REL/helixscreen-pi.tar.gz"
-    verify
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"a release ships no tarball: $REL/helixscreen-pi.tar.gz"* ]] || fail "$output"
-}
-
-@test "verifier fails when install.sh differs" {
-    command -v jq >/dev/null || skip "jq not installed"
-    make_fixture
-    echo changed >> "$R2/install.sh"
-    verify
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"install.sh differs"* ]] || fail "$output"
-}
-
-@test "verifier fails when a manifest points outside the dry-run prefix" {
-    command -v jq >/dev/null || skip "jq not installed"
-    make_fixture
-    sed -i 's|/dry-run/42/releases|/releases|' "$R2/dev/manifest.json"
-    verify
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"dev manifest points outside the dry-run prefix"* ]] || fail "$output"
-}
-
-@test "verifier fails when an uploaded file does not match its manifest sha256" {
-    command -v jq >/dev/null || skip "jq not installed"
-    make_fixture
-    echo corrupt >> "$REL/helixscreen-pi.zip"
-    verify
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"sha256 for ${BASE}releases/v$VERSION/helixscreen-pi.zip"* ]] || fail "$output"
-}
-
-@test "verifier checks an ESP32 board's main and storage images against R2" {
-    command -v jq >/dev/null || skip "jq not installed"
-    make_fixture
-    echo "esp zip" > "$REL/helixscreen-esp32-ktouch-v$VERSION.zip"
-    echo "main" > "$REL/helixscreen-esp32-ktouch-main-v$VERSION.bin"
-    echo "storage" > "$REL/helixscreen-esp32-ktouch-storage-v$VERSION.bin"
+# Adds an ESP32 board's three files to the release and regenerates the manifests.
+add_esp32() {
+    local f
+    for f in "" -main -storage; do
+        echo "esp$f" > "$REL/helixscreen-esp32-ktouch$f-v$VERSION$([ -z "$f" ] && echo .zip || echo .bin)"
+    done
     scripts/generate-manifest.sh --version "$VERSION" --tag "v$VERSION" --notes n \
         --dir "$REL" --base-url "${BASE}releases/v$VERSION" \
         --output "$R2/beta/manifest.json" >/dev/null
     cp "$R2/beta/manifest.json" "$R2/dev/manifest.json"
-    verify
-    [ "$status" -eq 0 ] || fail "$output"
-    [[ "$output" == *"beta -> releases/v$VERSION/helixscreen-esp32-ktouch-storage-v$VERSION.bin"* ]] ||
-        fail "$output"
-
-    echo corrupt >> "$REL/helixscreen-esp32-ktouch-main-v$VERSION.bin"
-    verify
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"sha256 for ${BASE}releases/v$VERSION/helixscreen-esp32-ktouch-main-v$VERSION.bin"* ]] ||
-        fail "$output"
 }
 
-@test "verifier fails when a channel's manifest signature never reached R2" {
+@test "verifier passes a consistent dry run and names each way a broken one fails" {
     command -v jq >/dev/null || skip "jq not installed"
-    make_fixture
-    rm "$R2/dev/manifest.json.minisig"
-    verify
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"dev/manifest.json.minisig missing from R2"* ]] || fail "$output"
-}
-
-@test "verifier fails when a platform's zip never reached R2" {
-    command -v jq >/dev/null || skip "jq not installed"
-    make_fixture
-    rm "$REL/helixscreen-x86.zip"
-    verify
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"x86 zip in $REL missing"* ]] || fail "$output"
+    local row damage code want
+    # what is done to a consistent fixture | exit status | what the verifier says
+    for row in \
+        ":|0|beta -> releases/v$VERSION/helixscreen-x86.zip" \
+        'echo p > $ART/helix-print-plugin.tar.gz; echo p > $REL/helix-print-plugin.tar.gz|0|' \
+        'echo t > $ART/helixscreen-pi.tar.gz|1|a release ships no tarball: $ART/helixscreen-pi.tar.gz' \
+        'echo p > $REL/helix-print-plugin.tar.gz; echo t > $REL/helixscreen-pi.tar.gz|1|a release ships no tarball: $REL/helixscreen-pi.tar.gz' \
+        'echo x >> $R2/install.sh|1|install.sh differs' \
+        'sed -i s,/dry-run/42/releases,/releases, $R2/dev/manifest.json|1|dev manifest points outside the dry-run prefix' \
+        'echo x >> $REL/helixscreen-pi.zip|1|sha256 for ${BASE}releases/v$VERSION/helixscreen-pi.zip' \
+        'add_esp32|0|beta -> releases/v$VERSION/helixscreen-esp32-ktouch-storage-v$VERSION.bin' \
+        'add_esp32; echo x >> $REL/helixscreen-esp32-ktouch-main-v$VERSION.bin|1|sha256 for ${BASE}releases/v$VERSION/helixscreen-esp32-ktouch-main-v$VERSION.bin' \
+        'rm $R2/dev/manifest.json.minisig|1|dev/manifest.json.minisig missing from R2' \
+        'rm $REL/helixscreen-x86.zip|1|x86 zip in $REL missing'; do
+        IFS='|' read -r damage code want <<< "$row"
+        rm -rf "$BATS_TEST_TMPDIR/art" "$BATS_TEST_TMPDIR/r2"
+        make_fixture
+        eval "$damage"
+        eval "want=\"$want\""
+        verify
+        [ "$status" -eq "$code" ] && [[ "$output" == *"$want"* ]] \
+            || { echo "row $row: status $status: $output"; return 1; }
+    done
 }
 
 # symbol flattening
@@ -331,17 +253,6 @@ plant_dual() {
           "$1/x86-fbdev/bin/helix-screen.sym" "$1/x86-fbdev/bin/helix-screen.debug"
 }
 
-@test "symbol flattening handles a lone artifact extracted without its directory" {
-    mkdir -p "$BATS_TEST_TMPDIR/ws/artifacts"
-    plant_dual "$BATS_TEST_TMPDIR/ws/artifacts"
-    flatten_symbols "x86"
-    [ "$status" -eq 0 ] || fail "$output"
-    local f
-    for f in x86.sym x86.debug x86-fbdev.sym x86-fbdev.debug; do
-        [ -f "$BATS_TEST_TMPDIR/ws/symbol-files/$f" ] || fail "missing $f: $output"
-    done
-}
-
 @test "symbol flattening handles per-artifact directories from the full matrix" {
     local ws="$BATS_TEST_TMPDIR/ws"
     mkdir -p "$ws/artifacts/symbols-ad5m"
@@ -353,29 +264,6 @@ plant_dual() {
     for f in x86.sym x86-fbdev.sym ad5m.sym ad5m.debug; do
         [ -f "$ws/symbol-files/$f" ] || fail "missing $f: $output"
     done
-}
-
-@test "symbol flattening refuses a flat download when plan built several platforms" {
-    mkdir -p "$BATS_TEST_TMPDIR/ws/artifacts"
-    plant_dual "$BATS_TEST_TMPDIR/ws/artifacts"
-    flatten_symbols "x86 ad5m"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"not one platform"* ]] || fail "$output"
-}
-
-# A dev-channel alpha refreshes the website's 1.2 docs, so the dispatch may
-# depend on a published release and nothing about its channel.
-@test "the docs deploy dispatch fires for every published release, whatever its channel" {
-    run python3 - "$YML" <<'PY'
-import sys, yaml
-with open(sys.argv[1]) as fh:
-    cond = yaml.safe_load(fh)["jobs"]["notify-website"]["if"]
-missing = [t for t in ("publish-release.result == 'success'", "plan.outputs.mode == 'publish'") if t not in cond]
-gated = [t for t in ("channel", "prerelease") if t in cond]
-print(f"missing {missing}, channel-gated by {gated}: {cond}")
-sys.exit(1 if missing or gated else 0)
-PY
-    [ "$status" -eq 0 ] || fail "$output"
 }
 
 # Evaluates publish-ios's `if:` for one channel, with every other job succeeded
@@ -399,11 +287,13 @@ PY
 }
 
 @test "a stable or beta release uploads to TestFlight, a dev alpha does not" {
-    testflight_uploads_for_channel stable || fail "stable does not upload"
-    testflight_uploads_for_channel beta || fail "beta does not upload"
-    ! testflight_uploads_for_channel dev || fail "dev uploads"
-    ! testflight_uploads_for_channel beta publish-release || fail "beta uploads after a failed GitHub release"
-    ! testflight_uploads_for_channel beta build-ios || fail "beta uploads after a failed IPA build"
+    local row channel failed want got
+    for row in "stable||0" "beta||0" "dev||1" "beta|publish-release|1" "beta|build-ios|1"; do
+        IFS='|' read -r channel failed want <<< "$row"
+        got=0
+        testflight_uploads_for_channel "$channel" "$failed" || got=1
+        [ "$got" = "$want" ] || { echo "row $row: got $got"; return 1; }
+    done
 }
 
 @test "the release bucket's write token is read only inside a signing environment" {

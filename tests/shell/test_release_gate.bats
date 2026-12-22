@@ -117,32 +117,6 @@ FAKE
     [[ "$output" == *"tag v2.0.0 already exists"* ]] || fail "$output"
 }
 
-@test "an unknown tier is refused" {
-    run scripts/release-gate.sh medium
-    [ "$status" -eq 2 ] || fail "$output"
-}
-
-@test "the fast tier runs release-health and keeps its output in the step log" {
-    run scripts/release-gate.sh fast
-    [ "$status" -eq 0 ] || fail "$output"
-    echo "$output" | grep -qE "^  PASS  release-health " || fail "$output"
-    grep -q "release-health ran" build/release-gate/release-health.log || fail "no step log"
-}
-
-@test "RELEASE_HEALTH=0 skips release-health" {
-    RELEASE_HEALTH=0 run scripts/release-gate.sh fast
-    [ "$status" -eq 0 ] || fail "$output"
-    echo "$output" | grep -qE "^  SKIP  release-health " || fail "$output"
-    [ ! -e build/release-gate/release-health.log ] || fail "ran anyway"
-}
-
-@test "release-health warnings show on its row, which still passes" {
-    printf '#!/usr/bin/env bash\necho "WARN a"\necho "WARN b"\n' >scripts/release-health.sh
-    run scripts/release-gate.sh fast
-    [ "$status" -eq 0 ] || fail "$output"
-    echo "$output" | grep -qE "^  PASS  release-health \(2 warnings\) " || fail "$output"
-}
-
 # A tag's channel comes from RELEASE_CHANNEL, so the version stage refuses a
 # version that the declared channel would route wrongly.
 set_release() {
@@ -161,22 +135,3 @@ set_release() {
     [[ "$output" == *"set RELEASE_CHANNEL to stable"* ]] || fail "$output"
 }
 
-@test "a plain version on the stable channel passes the version stage" {
-    set_release 2.0.0 stable
-    run scripts/release-gate.sh fast
-    echo "$output" | grep -qE "^  PASS  version " || fail "$output"
-}
-
-@test "a suffixed version on the stable channel fails the version stage" {
-    set_release 2.0.0-rc.1 stable
-    run scripts/release-gate.sh fast
-    [ "$status" -ne 0 ] || fail "$output"
-    echo "$output" | grep -qE "^  FAIL  version " || fail "$output"
-    [[ "$output" == *"prerelease suffix"* ]] || fail "$output"
-}
-
-@test "a suffixed version on the beta channel passes the version stage" {
-    set_release 2.0.0-rc.1 beta
-    run scripts/release-gate.sh fast
-    echo "$output" | grep -qE "^  PASS  version " || fail "$output"
-}

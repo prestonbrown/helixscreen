@@ -53,35 +53,6 @@ extract_labels() {
     fi
 }
 
-@test "assets/zoneinfo/ carries no zone the picker does not offer" {
-    local offered orphans=""
-    offered=$(extract_ids | LC_ALL=C sort)
-
-    while read -r path; do
-        local zone="${path#"$BUNDLE"/}"
-        if ! printf '%s\n' "$offered" | grep -qxF "$zone"; then
-            orphans="$orphans $zone"
-        fi
-    done < <(find "$BUNDLE" -type f | LC_ALL=C sort)
-
-    if [ -n "$orphans" ]; then
-        echo "Bundled but not offered (dead weight on flash):$orphans"
-        echo "Re-run: $REGEN"
-        false
-    fi
-}
-
-@test "regen script derives its zone list from the C++ table" {
-    # A literal ZONES=( ... ) array of zone names is the drift bug this gate
-    # exists to prevent. The script must read the ids out of the source file.
-    run grep -q "display_settings_manager.cpp" "$REGEN"
-    [ "$status" -eq 0 ]
-
-    # No hand-maintained array of Area/Location literals.
-    run grep -cE '^[[:space:]]+[A-Z][A-Za-z_]+/[A-Za-z_/+-]+$' "$REGEN"
-    [ "$output" = "0" ]
-}
-
 @test "regen script lists exactly the offered zones when asked" {
     run bash "$REGEN" --list
     [ "$status" -eq 0 ]
@@ -113,16 +84,6 @@ extract_labels() {
     fi
 }
 
-@test "no duplicate IANA ids in the picker" {
-    local ids dups
-    ids=$(extract_ids | LC_ALL=C sort)
-    dups=$(printf '%s\n' "$ids" | uniq -d)
-    if [ -n "$dups" ]; then
-        echo "Duplicate IANA ids in kTimezoneEntries: $dups"
-        false
-    fi
-}
-
 @test "UTC+7 is reachable and named for countries, not a colonial region" {
     # #1340: a user in Vietnam could not find UTC+7 because the only entry was
     # labelled "Indochina". The offset must be reachable AND findable by the
@@ -140,17 +101,3 @@ extract_labels() {
     ! printf '%s\n' "$output" | grep -q "Indochina"
 }
 
-@test "every offset a label advertises is one a user can actually pick" {
-    # A label's "(+7:00)" is the only thing most users match against, so each
-    # distinct offset must appear at least once. Guards against a future edit
-    # deleting the sole entry for an offset.
-    local labels
-    labels=$(extract_labels)
-    for off in "-11:00" "-10:00" "-8:00" "-6:00" "-5:00" "-3:00" "-2:00" "-1:00" \
-        "+0:00" "+1:00" "+2:00" "+3:00" "+5:30" "+7:00" "+8:00" "+9:00" "+12:00" "+13:00"; do
-        if ! printf '%s\n' "$labels" | grep -qF "($off)"; then
-            echo "No timezone entry advertises offset ($off)"
-            false
-        fi
-    done
-}

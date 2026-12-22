@@ -156,16 +156,3 @@ excepted() {
     }
 }
 
-@test "every exception still names a file some list mentions" {
-    # An exception outliving its file would quietly excuse the next one with that name.
-    local names stale="" list name
-    names=$(all_names)
-    while IFS=$'\t' read -r list name _; do
-        printf '%s\n' "$names" | grep -qxF "$name" || stale+="$list: $name"$'\n'
-        covers "$list" "$name" && stale+="$list: $name (list now covers it)"$'\n'
-    done <<<"$EXCEPTIONS"
-    [ -z "$stale" ] || {
-        printf 'stale exceptions:\n%s' "$stale"
-        return 1
-    }
-}

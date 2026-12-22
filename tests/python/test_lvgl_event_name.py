@@ -9,30 +9,23 @@ lvgl_version the way the crash worker does, and mask LV_EVENT_PREPROCESS.
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from lvgl_event_name import event_name  # noqa: E402
 
 
-def test_a_record_without_lvgl_version_decodes_with_the_9_5_table():
-    assert event_name(42, "") == "LV_EVENT_DELETE"
-    assert event_name(48, "") != "LV_EVENT_DELETE"
-
-
-def test_a_9_6_record_decodes_with_the_9_6_table():
-    assert event_name(48, "9.6") == "LV_EVENT_DELETE"
-    assert event_name(42, "9.6") != "LV_EVENT_DELETE"
-
-
-def test_a_later_lvgl_uses_the_current_table():
-    assert event_name(48, "10.0") == "LV_EVENT_DELETE"
-
-
-def test_the_preprocess_flag_is_masked_off():
-    assert event_name(42 | 0x8000, "") == "LV_EVENT_DELETE"
-    assert event_name(48 | 0x8000, "9.6") == "LV_EVENT_DELETE"
-
-
-def test_an_unknown_code_decodes_to_nothing():
-    assert event_name(9999, "9.6") == ""
+@pytest.mark.parametrize("code, version, name", [
+    (42, "", "LV_EVENT_DELETE"),  # no lvgl_version: the 9.5 table
+    (48, "", "LV_EVENT_SCREEN_LOADED"),
+    (48, "9.6", "LV_EVENT_DELETE"),
+    (42, "9.6", "LV_EVENT_READY"),
+    (48, "10.0", "LV_EVENT_DELETE"),  # a later LVGL uses the current table
+    (42 | 0x8000, "", "LV_EVENT_DELETE"),  # the preprocess flag is masked off
+    (48 | 0x8000, "9.6", "LV_EVENT_DELETE"),
+    (9999, "9.6", ""),
+])
+def test_an_event_code_decodes_by_lvgl_version(code, version, name):
+    assert event_name(code, version) == name

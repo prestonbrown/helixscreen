@@ -95,49 +95,24 @@ EOF
     [ ! -e "$OUT/helixscreen-esp32-ktouch-storage-v1.2.3.bin" ] || fail "storage image published anyway"
 }
 
-@test "a flash set without the recovery app is refused" {
-    sed -i '/recovery/d' "$BUILD/flash_args"
-    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
-    [ "$status" -ne 0 ] || fail "packaged a release with no recovery app: $output"
-    [[ "$output" == *"no recovery app"* ]] || fail "$output"
-    [ ! -e "$OUT/helixscreen-esp32-ktouch-v1.2.3.zip" ] || fail "zip written anyway"
-}
-
-@test "a flash set with two images at one offset is refused" {
-    echo '0x20000 helixscreen_esp32.bin' >> "$BUILD/flash_args"
-    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
-    [ "$status" -ne 0 ] || fail "packaged two images at one offset: $output"
-    [[ "$output" == *"two images at 0x20000"* ]] || fail "$output"
-}
-
-@test "a flash set without the app at ota_0 is refused" {
-    sed -i 's/^0x1a0000 helixscreen_esp32.bin$/0x110000 helixscreen_esp32.bin/' "$BUILD/flash_args"
-    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
-    [ "$status" -ne 0 ] || fail "packaged an app outside ota_0: $output"
-    [[ "$output" == *"no HelixScreen app"*"ota_0 (0x1a0000)"* ]] || fail "$output"
-    [ ! -e "$OUT/helixscreen-esp32-ktouch-v1.2.3.zip" ] || fail "zip written anyway"
-}
-
-@test "a flash set that leaves otadata as it was is refused" {
-    sed -i '/ota_data_initial/d' "$BUILD/flash_args"
-    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
-    [ "$status" -ne 0 ] || fail "packaged a set with no blank otadata: $output"
-    [[ "$output" == *"no blank otadata"* ]] || fail "$output"
-    [ ! -e "$OUT/helixscreen-esp32-ktouch-v1.2.3.zip" ] || fail "zip written anyway"
-}
-
-@test "a build without its token database is refused" {
-    rm "$BUILD/helixscreen_esp32.logtok.json"
-    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
-    [ "$status" -ne 0 ] || fail "packaged a build with no token database: $output"
-    [[ "$output" == *"logtok.json"* ]] || fail "$output"
-}
-
-@test "a build whose token database is empty is refused" {
-    echo '{"format": 1, "tokens": {}}' > "$BUILD/helixscreen_esp32.logtok.json"
-    PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
-    [ "$status" -ne 0 ] || fail "packaged an empty token database: $output"
-    [[ "$output" == *"no tokens"* ]] || fail "$output"
+# Each row edits a good build directory into one that must not ship.
+@test "a build that would not flash or decode correctly is refused, and no zip is written" {
+    local row edit want
+    for row in \
+        'sed -i /recovery/d "$BUILD/flash_args"#no recovery app' \
+        'echo 0x20000 helixscreen_esp32.bin >> "$BUILD/flash_args"#two images at 0x20000' \
+        'sed -i s/^0x1a0000/0x110000/ "$BUILD/flash_args"#ota_0 (0x1a0000)' \
+        'sed -i /ota_data_initial/d "$BUILD/flash_args"#no blank otadata' \
+        'rm "$BUILD/helixscreen_esp32.logtok.json"#logtok.json' \
+        'echo {\"format\":1,\"tokens\":{}} > "$BUILD/helixscreen_esp32.logtok.json"#no tokens'; do
+        edit=${row%%#*} want=${row#*#}
+        rm -rf "$FW" "$OUT"
+        setup
+        eval "$edit"
+        PYTHON="$FAKE_PY" FAKE_FACTORY_BYTES=4096 run bash "$SCRIPT" v1.2.3 "$BUILD" "$OUT"
+        [ "$status" -ne 0 ] && [[ "$output" == *"$want"* ]] || { echo "row: $row: $output"; return 1; }
+        [ ! -e "$OUT/helixscreen-esp32-ktouch-v1.2.3.zip" ] || { echo "row: $row: zip written"; return 1; }
+    done
 }
 
 @test "a factory image reaching the cfg partition is refused" {

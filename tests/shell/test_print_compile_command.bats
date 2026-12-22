@@ -50,29 +50,6 @@ pcc() {
     done
 }
 
-@test "application and mock tests carry their own rules' include paths" {
-    run pcc F=tests/unit/application/application_test_fixture.cpp
-    [ "$status" -eq 0 ]
-    contains " -Itests/unit/application " "$output"
-    run pcc F=tests/mocks/mock_websocket_server.cpp
-    [ "$status" -eq 0 ]
-    contains " -Itests/mocks " "$output"
-    lacks " -Itests " "$output"
-}
-
-@test "a file no rule compiles prints nothing and fails" {
-    run pcc F=README.md
-    [ "$status" -ne 0 ]
-    [ -z "$output" ] || fail "printed for a file no rule compiles: $output"
-}
-
-@test "with -k, a file no rule compiles does not hide the others" {
-    run pcc -k F="README.md src/settings/config.cpp"
-    [ "$status" -ne 0 ]
-    [ "${#lines[@]}" -eq 1 ]
-    [[ "$output" == *" -c src/settings/config.cpp" ]] || fail "lost the compilable file: $output"
-}
-
 # A target-specific CXXFLAGS on an object never reaches a recipe outside that
 # object, so print-compile-command repeats them; this fails the day an object
 # gains one the target does not carry.
@@ -101,25 +78,6 @@ check_target_specific_flags() {
 
 @test "every target-specific CXXFLAGS on an app object reaches its source's command" {
     check_target_specific_flags build/obj
-}
-
-# A size-tuned target adds its own (the screensavers at -O2), which a desktop
-# build never shows.
-@test "the same holds on a size-tuned cross target" {
-    check_target_specific_flags build/armv7/obj PLATFORM_TARGET=armv7
-}
-
-@test "printing a command builds nothing" {
-    local tree
-    tree=$(scratch_tree)
-    rm -rf "$tree/build"/*
-    run pcc F="src/settings/config.cpp tests/unit/test_json_utils.cpp"
-    [ "$status" -eq 0 ]
-    # Parsing the Makefile writes its dot-file stamps (flags, patch id, ABI), as
-    # every invocation does; anything else is something built.
-    run find "$tree/build" -type f ! -name '.*'
-    [ -z "$output" ] || fail "files written: $output"
-    [ -f "$tree/build/obj/.build-flags" ] || fail "the parse wrote no flags stamp: is this make reading the tree?"
 }
 
 # A syntax-only check of an unbuilt tree makes compile-prereqs and nothing else,

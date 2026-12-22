@@ -18,7 +18,6 @@ tests/
 │   │                   # See docs/devel/UI_TESTING.md § "Out-of-Process Tests".
 │   ├── conftest.py
 │   ├── helix/app.py    # HelixApp — wraps each ctl call as a subprocess
-│   ├── goldens/         # Committed reference screenshots
 │   └── test_*.py
 └── README.md           # This file (in-process Catch2 tests only — see tests/ui/
                         # above and docs/devel/UI_TESTING.md for the pytest suite)
@@ -211,15 +210,15 @@ Each `SECTION` runs independently with a fresh fixture.
 manual script this section used to document — is gone. It's been replaced by
 `tests/ui/`: a real pytest suite that boots the actual `helix-screen` binary and drives
 it through `helix-screen ctl --json`, covering exactly what that manual checklist used
-to ask a human to verify (navigation, panel switching, screenshot capture) plus golden
-image regression, all scripted and re-runnable.
+to ask a human to verify (navigation, panel switching, screenshot capture), all
+scripted and re-runnable.
 
 ```bash
 make -j
 ./.venv/bin/python -m pytest tests/ui/ -v
 ```
 
-Full detail — fixtures, `HelixApp`, golden mechanics, environment variables — lives in
+Full detail — fixtures, `HelixApp`, environment variables — lives in
 `docs/devel/UI_TESTING.md` § "Out-of-Process Tests", not duplicated here.
 
 ## Testing Best Practices

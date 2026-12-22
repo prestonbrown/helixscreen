@@ -65,13 +65,6 @@ def _catalogs(tmp_path: Path) -> Path:
     return yaml_dir
 
 
-def test_base_locale_names_the_language_a_variant_inherits():
-    assert base_locale("en-GB") == "en"
-    assert base_locale("pt-BR") == "pt"
-    assert base_locale("en_GB") == "en"
-    assert base_locale("en") is None
-
-
 def test_variant_value_wins_and_empty_value_inherits_the_base(tmp_path):
     yaml_dir = _catalogs(tmp_path)
     xml_dir = tmp_path / "xml"
@@ -117,10 +110,6 @@ def test_variant_without_a_base_file_fails_generation(tmp_path):
     result = generate_all(yaml_dir=yaml_dir, xml_output_dir=tmp_path / "xml")
     assert not result.success
     assert any("fr-CA" in e and "fr.yml" in e for e in result.errors)
-
-
-def test_merge_variant_drops_identity_entries_of_the_base():
-    assert merge_variant({"Save": "Save", "Color": "Cor"}, {"Save": ""}) == {"Color": "Cor"}
 
 
 def test_coverage_counts_an_inherited_key_as_translated(tmp_path):

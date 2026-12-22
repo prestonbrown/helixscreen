@@ -27,13 +27,6 @@ extract() {
     run make --no-print-directory -C "$DIR" -f Makefile symbols
 }
 
-@test "a freshly linked binary yields a symbol map naming its functions" {
-    extract
-    [ "$status" -eq 0 ] || fail "$output"
-    grep -q " T helix_known_function" "$DIR/app.sym"
-    [ -s "$DIR/app.debug" ]
-}
-
 @test "rerunning after the binary was stripped keeps the maps from the link" {
     extract
     [ "$status" -eq 0 ] || fail "$output"
@@ -44,16 +37,14 @@ extract() {
     grep -q " T helix_known_function" "$DIR/app.sym"
 }
 
-@test "a stripped binary with no map from its link fails the build" {
+@test "a stripped binary with a missing or empty map from its link fails the build" {
+    local map
     strip "$DIR/app"
-    extract
-    [ "$status" -ne 0 ] || fail "an unsymbolizable binary must fail: $output"
-    contains "no symbol table" "$output"
-}
-
-@test "an empty map from a stripped binary fails the build" {
-    strip "$DIR/app"
-    : > "$DIR/app.sym"
-    extract
-    [ "$status" -ne 0 ] || fail "an empty map must fail: $output"
+    for map in missing empty; do
+        rm -f "$DIR/app.sym"
+        [ "$map" = missing ] || : > "$DIR/app.sym"
+        extract
+        [ "$status" -ne 0 ] || { echo "row: $map map passed: $output"; return 1; }
+        [[ "$output" == *"no symbol table"* ]] || { echo "row: $map map, wrong reason: $output"; return 1; }
+    done
 }

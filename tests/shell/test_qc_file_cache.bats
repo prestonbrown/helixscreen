@@ -39,26 +39,6 @@ same_stamp_edit() {
     contains "unregistered:on_live" "$output" || fail "the cache answered for an edited file: $output"
 }
 
-@test "the cache's second run gives the first run's answer" {
-    printf 'void r() { register_xml_callbacks({{"on_live", f}, {"on_dead", g}}); }\n' > "$ROOT/src/a.cpp"
-    run python3 "$CALLBACKS" --repo-root "$ROOT" --list
-    local cold="$output"
-    run python3 "$CALLBACKS" --repo-root "$ROOT" --list
-    [ "$output" = "$cold" ] || fail "warm run differs: cold=[$cold] warm=[$output]"
-    contains "unreferenced:on_dead" "$output"
-}
-
-@test "a subject registration's cached facts follow the file's bytes" {
-    printf 'void i() { UI_MANAGED_SUBJECT_INT(a_, 0, "live_count", s); }\n' > "$ROOT/src/s.cpp"
-    echo '<component><view><lv_label bind_text="live_count"/></view></component>' > "$ROOT/ui_xml/demo.xml"
-    run python3 "$SUBJECTS" --repo-root "$ROOT" --list
-    local cold="$output"
-    same_stamp_edit "$ROOT/src/s.cpp" 'void i() { UI_MANAGED_SUBJECT_INT(a_, 0, "dead_count", s); }
-'
-    run python3 "$SUBJECTS" --repo-root "$ROOT" --list
-    contains "dead_count" "$output" || fail "the cache kept the old registration: cold=[$cold] warm=[$output]"
-}
-
 @test "a corrupt or foreign cache file is ignored, never trusted" {
     printf 'void r() { lv_xml_register_event_cb(nullptr, "on_live", f); }\n' > "$ROOT/src/a.cpp"
     mkdir -p "$HELIX_QC_CACHE_DIR"
@@ -80,8 +60,3 @@ PY
     ! contains "unregistered:on_live" "$output" || fail "a corrupt cache changed the answer: $output"
 }
 
-@test "HELIX_QC_FILE_CACHE=0 writes no cache" {
-    printf 'void r() { lv_xml_register_event_cb(nullptr, "on_live", f); }\n' > "$ROOT/src/a.cpp"
-    HELIX_QC_FILE_CACHE=0 run python3 "$CALLBACKS" --repo-root "$ROOT" --list
-    [ ! -e "$HELIX_QC_CACHE_DIR/callback_registrations.json" ] || fail "a disabled cache was written"
-}

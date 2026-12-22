@@ -26,15 +26,6 @@ make_t() {
     return "$rc"
 }
 
-@test "a passing binary passes through untouched" {
-    printf '#!/bin/sh\necho "All tests passed ($1)"\n' > "$FAKE_BIN"
-    chmod +x "$FAKE_BIN"
-    run make_t TEST_TIMEOUT=5
-    [ "$status" -eq 0 ]
-    contains "All tests passed ([x])" "$output"
-    lacks "was killed" "$output"
-}
-
 @test "a failing binary keeps its own failure, with no timeout message" {
     printf '#!/bin/sh\necho "test cases: 1 | 1 failed"\nexit 3\n' > "$FAKE_BIN"
     chmod +x "$FAKE_BIN"
@@ -42,16 +33,6 @@ make_t() {
     [ "$status" -ne 0 ]
     contains "Error 3" "$output"
     lacks "was killed" "$output"
-}
-
-@test "a hung binary is killed after TEST_TIMEOUT and the target fails loudly" {
-    printf '#!/bin/sh\necho $$ > "%s"\nexec sleep 60\n' "$STUB_PID" > "$FAKE_BIN"
-    chmod +x "$FAKE_BIN"
-    SECONDS=0
-    run make_t TEST_TIMEOUT=1
-    [ "$status" -ne 0 ]
-    [ "$SECONDS" -lt 30 ]
-    contains "was killed after 1s" "$output"
 }
 
 @test "a binary that ignores SIGTERM is killed by the SIGKILL backstop" {

@@ -9,6 +9,8 @@ instead of shipping a font without it.
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
@@ -46,40 +48,18 @@ def test_union_of_table_and_macros_split_by_block(tmp_path, capsys):
         "0xF0026 alert\n0xF02DC home\n0xFE000 spoolman\n")
 
 
-def test_comment_disagreeing_with_the_bytes_fails(tmp_path, capsys):
-    root = _tree(tmp_path, [f'    {{"alert", {ALERT}}},  // F0028 alert-circle'], [])
-    code, out = _run(capsys, root, "--mdi")
+@pytest.mark.parametrize("table, macros, said", [
+    ([f'    {{"alert", {ALERT}}},  // F0028 alert-circle'], [], ["F0028"]),
+    ([r'''    {"two", "\xF3\xB0\x80\xA6\xF3\xB0\x8B\x9C"},'''], [], ["2 codepoints"]),
+    ([], [r'#define ICON_A "\x41"'], ["outside the icon blocks"]),
+    ([f'    {{"fan-auto", {ALERT}}},  // F0026'], [], ["ui_icon_codepoints.h:2", "fan-auto"]),
+    ([f'    {{"spoolman", {SPOOLMAN}}},'], [], ["no codepoints"]),
+], ids=["comment disagrees", "two glyphs", "outside the blocks", "unreadable entry", "empty list"])
+def test_a_broken_header_fails_the_regen(tmp_path, capsys, table, macros, said):
+    code, out = _run(capsys, _tree(tmp_path, table, macros), "--mdi")
     assert code == 1
-    assert "F0028" in out.err and out.out == ""
-
-
-def test_an_escape_that_is_not_one_glyph_fails(tmp_path, capsys):
-    two = r'"\xF3\xB0\x80\xA6\xF3\xB0\x8B\x9C"'
-    root = _tree(tmp_path, [f'    {{"two", {two}}},'], [])
-    code, out = _run(capsys, root, "--mdi")
-    assert code == 1
-    assert "2 codepoints" in out.err
-
-
-def test_a_glyph_outside_the_icon_blocks_fails(tmp_path, capsys):
-    root = _tree(tmp_path, [], [r'#define ICON_A "\x41"'])
-    code, out = _run(capsys, root, "--mdi")
-    assert code == 1
-    assert "outside the icon blocks" in out.err
-
-
-def test_an_entry_the_patterns_cannot_read_fails(tmp_path, capsys):
-    root = _tree(tmp_path, [f'    {{"fan-auto", {ALERT}}},  // F0026'], [])
-    code, out = _run(capsys, root, "--mdi")
-    assert code == 1
-    assert "ui_icon_codepoints.h:2" in out.err and "fan-auto" in out.err
-
-
-def test_an_empty_list_fails(tmp_path, capsys):
-    root = _tree(tmp_path, [f'    {{"spoolman", {SPOOLMAN}}},'], [])
-    code, out = _run(capsys, root, "--mdi")
-    assert code == 1
-    assert "no codepoints" in out.err
+    assert out.out == ""
+    assert all(text in out.err for text in said), out.err
 
 
 def test_the_real_tree_covers_both_sources(capsys):

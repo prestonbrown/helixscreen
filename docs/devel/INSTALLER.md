@@ -1101,8 +1101,6 @@ bats --verbose-run tests/shell/test_platform_detection.bats
 | `test_generate_manifest.bats` | Release manifest generation |
 | `test_no_echo_ansi.bats` | No raw ANSI in echo (BusyBox compat) |
 | `test_code_lint.bats` | Fixture tests of the tree-wide code lints (`scripts/code_lint.sh`) |
-| `test_symbol_ci.bats` / `test_symbol_makefile.bats` | Debug symbol extraction for crash reporting |
-| `test_telemetry_pull_args.bats` / `test_telemetry_pull_download.bats` | Telemetry data pull scripts |
 | `test_resolve_backtrace.bats` | Backtrace symbol resolution |
 
 _The table above is a representative subset; the suite has well over 100 bats files in `tests/shell/`._

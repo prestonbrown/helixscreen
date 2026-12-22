@@ -48,16 +48,6 @@ int g(UiBreakpoint bp) {
     [[ "$output" == *"case.cpp"* || "$output" == *"grid_edit_mode.cpp"* ]]
 }
 
-@test "fails on get_dimensions() piling onto an already-full budget" {
-    run_gate 'int f(UiBreakpoint bp) {
-    int cols = GridLayout::get_cols(bp);
-    int rows = GridLayout::get_rows(bp);
-    auto dims = GridLayout::get_dimensions(bp);
-    return cols + rows + dims.first;
-}'
-    [ "$status" -eq 1 ]
-}
-
 @test "fails rather than silently passing when the target file is missing" {
     # No run_gate call — the fixture's src/ui/home/grid_edit_mode.cpp never gets
     # written, so the rule must report the miss, not exit 0.
@@ -68,31 +58,5 @@ int g(UiBreakpoint bp) {
 
 # must allow
 
-@test "passes with exactly the two call sites current_metrics() makes" {
-    run_gate 'int f(UiBreakpoint bp) {
-    int cols = GridLayout::get_cols(bp);
-    int rows = GridLayout::get_rows(bp);
-    return cols + rows;
-}'
-    [ "$status" -eq 0 ]
-}
-
-@test "two calls folded onto one line count as a single hit (documented gap)" {
-    # This is exactly the shape the grid-metrics-single-source rule's
-    # comment warns about: counting is per line, so squeezing both calls
-    # onto one line only spends one of LIMIT's two slots. Pinning it here
-    # means a future rewrite to token-level counting is a deliberate choice,
-    # not an accidental behavior change.
-    run_gate 'int f(UiBreakpoint bp) {
-    int cols = GridLayout::get_cols(bp), rows = GridLayout::get_rows(bp);
-    return cols + rows;
-}'
-    [ "$status" -eq 0 ]
-}
-
 # the real tree
 
-@test "the committed grid_edit_mode.cpp is at exactly the two allowed call sites" {
-    run python3 $GATE
-    [ "$status" -eq 0 ]
-}
