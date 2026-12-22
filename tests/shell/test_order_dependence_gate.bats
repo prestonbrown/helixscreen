@@ -55,7 +55,7 @@ out=""
 while [ \$# -gt 0 ]; do
   case "\$1" in --out) out="\$2"; shift 2;; -f) spec="\$2"; shift 2;; *) shift;; esac
 done
-cp "\$spec" /tmp/last-spec.txt 2>/dev/null || true
+cp "\$spec" "$WORK/last-spec.txt" 2>/dev/null || true
 cat > "\$out" <<XML
 <?xml version="1.0" encoding="UTF-8"?>
 <Catch2TestRun name="t">
@@ -132,17 +132,17 @@ ev() { echo "$(cd "$WORK" && pwd -P)/order-dependence-evidence/tests_unit_test_x
 </Catch2TestRun>
 EOF
     stub_binary true true
-    rm -f /tmp/last-spec.txt
+    rm -f "$WORK/last-spec.txt"
     run gate --list
-    [ -f /tmp/last-spec.txt ]
+    [ -f "$WORK/last-spec.txt" ]
     # A line the reader treats as a comment never reaches the spec parser, and a
     # spec file with every line commented out is no filter at all.
-    if grep -q '^#' /tmp/last-spec.txt; then
+    if grep -q '^#' "$WORK/last-spec.txt"; then
         echo "spec line still begins with # - Catch2 drops it" >&2
         return 1
     fi
-    grep -qF '"#1127 seeding state' /tmp/last-spec.txt
-    grep -q 'permissions \\"r\\" is not writable' /tmp/last-spec.txt
+    grep -qF '"#1127 seeding state' "$WORK/last-spec.txt"
+    grep -q 'permissions \\"r\\" is not writable' "$WORK/last-spec.txt"
 }
 
 # the report and the budget

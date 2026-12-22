@@ -113,34 +113,35 @@ SH
     grep -q "^settings	PASS" "$OUT/summary.tsv"
 }
 
-@test "a printing printer stops the walk before any step, with exit 3" {
-    echo printing >"$CALLS.printstate"
-    moonraker_says printing
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 3 ]
-    contains "printer is not idle: app print_state=printing" "$output"
-    ! grep -Eq '^(navigate|click|reset) ' "$CALLS"
-}
-
-@test "an unreadable print state counts as not idle" {
-    echo "" >"$CALLS.printstate"
-    sed -i 's|get) printf .*|get) echo oops; exit 1 ;;|' "$FAKE"
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 3 ]
-    contains "print_state=unreadable" "$output"
-}
-
-@test "a print that starts mid-walk stops the walk at the next step" {
-    cat >"$BATS_TEST_TMPDIR/flip" <<'SH'
-#!/usr/bin/env bash
-# start "printing" once the fake has seen its 12th call
-[ "$(wc -l <"$FAKE_CALLS")" -ge 12 ] && echo printing >"$FAKE_CALLS.printstate"
-SH
-    sed -i "s|^echo \"\$\*\" >>\"\$FAKE_CALLS\"|&; bash $BATS_TEST_TMPDIR/flip|" "$FAKE"
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 3 ]
-    contains "walk aborted" "$output"
-    ! grep -q "^settings	" "$OUT/summary.tsv"
+@test "a printer that is not idle, or cannot be asked, stops the walk with exit 3" {
+    cp "$FAKE" "$FAKE.orig"
+    # start "printing" once the fake has seen its 12th call
+    printf '[ "$(wc -l <"$FAKE_CALLS")" -ge 12 ] && echo printing >"$FAKE_CALLS.printstate"\n' >"$BATS_TEST_TMPDIR/flip"
+    local row want
+    for row in 'printing|printer is not idle: app print_state=printing' \
+        'unreadable|print_state=unreadable' \
+        'mid-walk|walk aborted' \
+        'disagree|app and Moonraker disagree' \
+        'unreachable|Moonraker print_stats.state=unreadable'; do
+        want=${row#*|}
+        cp "$FAKE.orig" "$FAKE"
+        rm -rf "$OUT" "$CALLS".*
+        : >"$CALLS"
+        moonraker_says standby
+        case "${row%%|*}" in
+            printing) echo printing >"$CALLS.printstate"; moonraker_says printing ;;
+            unreadable) sed -i 's|get) printf .*|get) echo oops; exit 1 ;;|' "$FAKE" ;;
+            mid-walk) sed -i "s|^echo \"\$\*\" >>\"\$FAKE_CALLS\"|&; bash $BATS_TEST_TMPDIR/flip|" "$FAKE" ;;
+            disagree) echo printing >"$CALLS.printstate" ;;
+            unreachable) printf '#!/usr/bin/env bash\nexit 7\n' >"$BATS_TEST_TMPDIR/curl" ;;
+        esac
+        run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
+        [ "$status" -eq 3 ] && contains "$want" "$output" &&
+            case "${row%%|*}" in
+                mid-walk) refute_grep "^settings	" "$OUT/summary.tsv" ;;
+                *) refute_grep '^(navigate|click|reset) ' "$CALLS" -E ;;
+            esac || { echo "row: $row"; echo "$output"; return 1; }
+    done
 }
 
 @test "a modal the walk did not open is reported and never cleared" {
@@ -159,21 +160,6 @@ SH
     ! grep -Eq '^(navigate|click|reset) ' "$CALLS"
 }
 
-@test "app says printing, Moonraker says standby: refused as a disagreement" {
-    echo printing >"$CALLS.printstate"
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 3 ]
-    contains "app and Moonraker disagree" "$output"
-}
-
-@test "an unreachable Moonraker refuses the walk" {
-    printf '#!/usr/bin/env bash\nexit 7\n' >"$BATS_TEST_TMPDIR/curl"
-    run "$SMOKE" --bin "$FAKE" --out "$OUT" /s
-    [ "$status" -eq 3 ]
-    contains "Moonraker print_stats.state=unreadable" "$output"
-    ! grep -Eq '^(navigate|click|reset) ' "$CALLS"
-}
-
 @test "Moonraker starting a print mid-walk stops it before the next click" {
     cat >"$BATS_TEST_TMPDIR/curl" <<'SH'
 #!/usr/bin/env bash
@@ -187,4 +173,3 @@ SH
     [ "$status" -eq 3 ]
     contains "Moonraker print_stats.state=printing" "$output"
 }
-

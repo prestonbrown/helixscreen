@@ -64,45 +64,30 @@ diff --git a/one.txt b/one.txt
 EOF
 }
 
-@test "applies a patch that matches the submodule" {
-    run "$HELPER" "$SUB" "$ROOT/patches/good.patch" "fixture patch"
+@test "a matching patch applies from clean, and the next run finds it already applied" {
+    HELIX_PATCHES_FROM_CLEAN=1 run "$HELPER" "$SUB" "$ROOT/patches/good.patch" "fixture patch"
     [ "$status" -eq 0 ]
     grep -q 'fixture patch applied' <<<"$output"
-    grep -q '^ALPHA$' "$SUB/one.txt"
-}
-
-@test "recognizes an already-applied patch through the reverse check" {
-    git -C "$SUB" apply "$ROOT/patches/good.patch"
     run "$HELPER" "$SUB" "$ROOT/patches/good.patch" "fixture patch"
     [ "$status" -eq 0 ]
     grep -q 'fixture patch already applied' <<<"$output"
-    # The reverse-apply branch must leave the tree alone.
-    [ "$(git -C "$SUB" diff -- one.txt | grep -c '^+ALPHA$')" -eq 1 ]
+    # The reverse-apply branch leaves the tree alone.
+    [ "$(grep -c '^ALPHA$' "$SUB/one.txt")" -eq 1 ]
 }
 
-@test "a dead patch warns but does not fail an incremental run" {
+@test "a dead patch warns on an incremental run and fails a from-clean run" {
     run "$HELPER" "$SUB" "$ROOT/patches/dead.patch" "fixture patch"
     [ "$status" -eq 0 ]
     grep -q 'not verifiable in place' <<<"$output"
-    # The warning must not wear a success checkmark: a green glyph here is
-    # how a dead patch hides.
-    ! grep -q '✓.*fixture patch' <<<"$output"
-}
+    # A green glyph on the warning is how a dead patch hides.
+    lacks '✓' "$output"
 
-@test "a dead patch fails a from-clean run" {
     HELIX_PATCHES_FROM_CLEAN=1 run "$HELPER" "$SUB" "$ROOT/patches/dead.patch" "fixture patch"
     [ "$status" -eq 1 ]
     grep -q 'does not apply to a clean checkout' <<<"$output"
     grep -q 'Regenerate it' <<<"$output"
-    # The fatal must name the other outcome a from-clean failure hides: a
-    # patch every file of which a later patch owns is deleted, not regenerated.
+    # The other way out: a patch every file of which a later patch owns is deleted.
     grep -q 'superseded' <<<"$output"
-}
-
-@test "a matching patch passes a from-clean run" {
-    HELIX_PATCHES_FROM_CLEAN=1 run "$HELPER" "$SUB" "$ROOT/patches/good.patch" "fixture patch"
-    [ "$status" -eq 0 ]
-    grep -q 'fixture patch applied' <<<"$output"
 }
 
 @test "a hostile git environment cannot bend the verdict" {
@@ -141,68 +126,30 @@ EOF
     grep -q '^export HELIX_PATCHES_FROM_CLEAN' mk/patches.mk
 }
 
-# A source tarball unpacks the submodules as plain directories. The fixture
-# submodule loses its .git, and the superproject keeps or loses its own.
-untar_fixture() {
-    rm -rf "$SUB/.git"
-    if [ "${1:-}" = "in-superproject" ]; then
-        git -C "$ROOT" init -q
-    fi
-}
-
-@test "a submodule with no .git inside a git superproject is patched, not skipped" {
-    # git answers from the nearest enclosing repository, where every path in
-    # the patch is outside the submodule directory: `git apply` then skips
-    # them all and exits 0, which would print "applied" over an untouched file.
-    untar_fixture in-superproject
-    run "$HELPER" "$SUB" "$ROOT/patches/good.patch" "fixture patch"
-    [ "$status" -eq 0 ]
-    grep -q 'fixture patch applied' <<<"$output"
-    [ "$(grep -c '^ALPHA$' "$SUB/one.txt")" -eq 1 ]
-
-    run "$HELPER" "$SUB" "$ROOT/patches/good.patch" "fixture patch"
-    [ "$status" -eq 0 ]
-    grep -q 'fixture patch already applied' <<<"$output"
-    [ "$(grep -c '^ALPHA$' "$SUB/one.txt")" -eq 1 ]
-}
-
-# Buildroot's git download keeps each submodule's .git gitfile but not the
-# superproject's .git/modules it points at, and git refuses to run in such a
-# directory at all. mk/patches.mk names the submodule relative to the tree.
-@test "a submodule whose .git file points nowhere is patched once" {
-    untar_fixture
-    printf 'gitdir: ../../.git/modules/fake\n' > "$SUB/.git"
-    local helper="$PWD/$HELPER"
+# A source tarball unpacks the submodules as plain directories, and git then
+# answers from whatever encloses them.
+#   dangling:     Buildroot's git download keeps the .git gitfile but not the
+#                 .git/modules it points at, and git refuses to run there.
+#   superproject: every path in the patch is outside the submodule directory, so
+#                 `git apply` skips them all and exits 0 over an untouched file.
+@test "a submodule unpacked without its repository is patched once" {
+    local tree helper="$PWD/$HELPER"
     cd "$ROOT" || return 1
-    run "$helper" lib/fake patches/good.patch "fixture patch"
-    [ "$status" -eq 0 ]
-    grep -q 'fixture patch applied' <<<"$output"
-    run "$helper" lib/fake patches/good.patch "fixture patch"
-    [ "$status" -eq 0 ]
-    grep -q 'fixture patch already applied' <<<"$output"
-    [ "$(grep -c '^ALPHA$' "$SUB/one.txt")" -eq 1 ]
-}
-
-@test "a submodule with no repository anywhere is patched once" {
-    untar_fixture
-    GIT_CEILING_DIRECTORIES="$(dirname "$ROOT")" \
-        run "$HELPER" "$SUB" "$ROOT/patches/good.patch" "fixture patch"
-    [ "$status" -eq 0 ]
-    grep -q 'fixture patch applied' <<<"$output"
-    GIT_CEILING_DIRECTORIES="$(dirname "$ROOT")" \
-        run "$HELPER" "$SUB" "$ROOT/patches/good.patch" "fixture patch"
-    [ "$status" -eq 0 ]
-    grep -q 'fixture patch already applied' <<<"$output"
-    [ "$(grep -c '^ALPHA$' "$SUB/one.txt")" -eq 1 ]
-}
-
-# A PATH holding every tool the helper uses except git.
-path_without_git() {
-    local bin="$BATS_TEST_TMPDIR/nogit-bin" tool
-    mkdir -p "$bin"
-    for tool in bash env sed sort grep cat dirname basename python3 patch; do
-        ln -sf "$(command -v "$tool")" "$bin/$tool"
+    rm -rf "$SUB/.git"
+    for tree in dangling superproject; do
+        printf 'one\n' > "$SUB/one.txt"
+        rm -f "$SUB/.git"
+        if [ "$tree" = dangling ]; then
+            printf 'gitdir: ../../.git/modules/fake\n' > "$SUB/.git"
+        else
+            git init -q "$ROOT"
+        fi
+        run "$helper" lib/fake patches/good.patch "fixture patch"
+        [ "$status" -eq 0 ] && grep -q 'fixture patch applied' <<<"$output" \
+            || { echo "row: $tree first run: $output"; return 1; }
+        run "$helper" lib/fake patches/good.patch "fixture patch"
+        [ "$status" -eq 0 ] && grep -q 'fixture patch already applied' <<<"$output" \
+            || { echo "row: $tree second run: $output"; return 1; }
+        [ "$(grep -c '^ALPHA$' "$SUB/one.txt")" -eq 1 ] || { echo "row: $tree not patched once"; return 1; }
     done
-    printf '%s' "$bin"
 }
-

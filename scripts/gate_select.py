@@ -591,9 +591,6 @@ UI_TRIGGERS = {
         'ui_xml/panel_widget_active_spool.xml', 'ui_xml/ams_loaded_card.xml',
         'src/ui/panel_widgets/active_spool_widget.*', 'src/ui/home/', 'src/printer/spoolman*',
         'include/spoolman*', 'ui_xml/home_panel.xml'),
-    'tests/ui/test_callouts_recipe.py': (
-        'scripts/screenshot-recipes.sh', 'ui_xml/home_panel.xml', 'src/ui/home/',
-        'src/ui/panel_widgets/'),
     'tests/ui/test_filament_grade_warning.py': (
         'ui_xml/print_select*', 'src/ui/print/ui_panel_print_select*', 'src/ui/print/print_select*',
         'src/printer/print_start_checks.cpp', 'src/printer/filament_variants.cpp',

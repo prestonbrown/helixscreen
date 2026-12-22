@@ -200,7 +200,7 @@ Two environment variables most tests never need to touch:
 
 - `HELIX_UI_BINARY` — overrides the `helix-screen` binary path (default:
   `build/bin/helix-screen` relative to the repo root). Needed by a test that copies
-  `conftest.py` elsewhere (see `test_diagnostics.py`'s pytester sub-run), whose
+  `conftest.py` elsewhere, whose
   `__file__`-relative path resolution no longer finds the real binary once copied.
 - `HELIX_UI_ARTIFACTS` — overrides where failure diagnostics land (default:
   `ui-artifacts/`, relative to wherever pytest is invoked from).

@@ -29,7 +29,7 @@ pmake() {
     make -C "$P" --no-print-directory "$@"
 }
 
-@test "a source moved under an object that keeps its name rebuilds instead of wedging" {
+@test "a source moved under an object that keeps its name rebuilds, and still tracks headers" {
     run pmake
     [ "$status" -eq 0 ] || fail "$output"
     contains "old/widget.c" "$(cat "$P/obj/widget.d")"
@@ -45,16 +45,10 @@ pmake() {
     run pmake
     [ "$status" -eq 0 ] || fail "$output"
     lacks "cc " "$output"
-}
 
-@test "a rebuilt object's header tracking survives the move" {
-    pmake >/dev/null
-    mv "$P/old/widget.c" "$P/new/widget.c"
-    pmake >/dev/null
     sleep 1
     touch "$P/include/widget.h"
     run pmake
     [ "$status" -eq 0 ] || fail "$output"
     contains "-c new/widget.c" "$output"
 }
-

@@ -142,34 +142,25 @@ row() { # <status> <step>: the table row for step has that status
     done
 }
 
-@test "a red CI-layout run on the test host fails the gate" {
+@test "on the test host a red sweep, a red slow tier and a job that dies early fail their own rows" {
     TEST_HOST=1 RC_host_ci=1 run "$GATE"
     [ "$status" -eq 1 ]
     row FAIL ci-shards
     row PASS slow
-}
-
-@test "a red CI-layout run's log ends with the shard failure, not the slow tier's output" {
-    TEST_HOST=1 RC_host_ci=1 run "$GATE"
-    [ "$status" -eq 1 ]
-    row FAIL ci-shards
+    # The sweep's log ends with its own failure, not the slow tier's output.
     grep -qx "x Shard 3 had test failures" "$LAND_GATE_LOGDIR/ci-shards.log"
     refute_grep "host slow output" "$LAND_GATE_LOGDIR/ci-shards.log"
     refute_grep "$MARK" "$LAND_GATE_LOGDIR/ci-shards.log"
     [ "$(cat "$LAND_GATE_LOGDIR/slow.log")" = "host slow output" ]
     contains "x Shard 3 had test failures" "$output"
     lacks "host slow output" "$output"
-}
 
-@test "a red slow tier on the test host fails its own row and the gate, not ci-shards" {
     TEST_HOST=1 RC_host_slow=3 run "$GATE"
     [ "$status" -eq 1 ]
     row PASS ci-shards
     row FAIL slow
     contains "LAND GATE: FAIL" "$output"
-}
 
-@test "a test-host job that ends before the slow tier reports fails the slow row" {
     TEST_HOST=1 HOST_GATE_UNIT_DIES=1 run "$GATE"
     [ "$status" -eq 1 ]
     row FAIL ci-shards
@@ -228,23 +219,19 @@ esac'
     row PASS bats
 }
 
-@test "packaging-link builds the release configuration in its own build dir; a failed link fails the gate" {
+@test "packaging-link and splash-link fail the gate on a failed link or a missing binary" {
     run "$GATE"
     [ "$status" -eq 0 ]
     row PASS packaging-link
+    row PASS splash-link
     grep -qx "make app HELIX_PACKAGING=1 BUILD_DIR=build/packaging-link" "$CALLS"
+    grep -qx "make watchdog PLATFORM_TARGET=x86-fbdev SKIP_OPTIONAL_DEPS=1" "$CALLS"
 
     HOOK_app='case "$*" in *HELIX_PACKAGING=1*) exit 3 ;; esac' run "$GATE"
     [ "$status" -eq 1 ]
     row FAIL packaging-link
     row PASS app-build
-}
 
-@test "splash-link builds CI's splash and watchdog targets and needs both binaries" {
-    run "$GATE"
-    [ "$status" -eq 0 ]
-    row PASS splash-link
-    grep -qx "make watchdog PLATFORM_TARGET=x86-fbdev SKIP_OPTIONAL_DEPS=1" "$CALLS"
     rm "$SPLASH_LINK_BIN_DIR/helix-watchdog"
     run "$GATE"
     [ "$status" -eq 1 ]
@@ -447,33 +434,26 @@ stamp_tree() {
     [ -f "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
 }
 
-@test "a gate whose tree is edited during the run records nothing" {
-    stamp_tree
-    MAKE_QUALITY_HOOK="echo edited >f" run bash -c "cd '$T' && '$GATE'"
-    [ "$status" -eq 0 ]
-    lacks "+dirty" "$output"
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
-}
-
-@test "a tree dirty at the start records nothing, even if clean at the end" {
-    stamp_tree
-    echo b >"$T/f"
-    MAKE_QUALITY_HOOK="echo a >f" run bash -c "cd '$T' && '$GATE'"
-    [ "$status" -eq 0 ]
-    contains "+dirty" "$output"
-    [ -z "$(git -C "$T" status --porcelain --untracked-files=no)" ]
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
-}
-
-@test "a gate whose HEAD moves during the run records nothing" {
-    stamp_tree
-    # The quality step commits, as a peer committing in the tree mid-gate would.
-    RC_quality=0 MAKE_QUALITY_HOOK="git -c user.email=t@t -c user.name=t commit -q --allow-empty -m moved" \
-        run bash -c "cd '$T' && '$GATE'"
-    [ "$status" -eq 0 ]
-    [ "$(git -C "$T" rev-parse HEAD)" != "$SHA" ]
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$(git -C "$T" rev-parse HEAD)" ]
+@test "a tree edited or committed during the run, or dirty at its start, records nothing" {
+    local row hook
+    for row in edited dirty-at-start head-moved; do
+        rm -rf "$BATS_TEST_TMPDIR/tree"
+        stamp_tree
+        case $row in
+            edited) hook="echo edited >f" ;;
+            # Dirty at the start and clean again by the end.
+            dirty-at-start) echo b >"$T/f"; hook="echo a >f" ;;
+            # As a peer committing in the tree mid-gate would.
+            head-moved) hook="git -c user.email=t@t -c user.name=t commit -q --allow-empty -m moved" ;;
+        esac
+        MAKE_QUALITY_HOOK=$hook run bash -c "cd '$T' && '$GATE'"
+        [ "$status" -eq 0 ] && [ -z "$(ls -A "$HELIX_LAND_GATE_STAMP_DIR" 2>/dev/null)" ] &&
+            case $row in
+                edited) lacks "+dirty" "$output" ;;
+                dirty-at-start) contains "+dirty" "$output" ;;
+                head-moved) [ "$(git -C "$T" rev-parse HEAD)" != "$SHA" ] ;;
+            esac || { echo "row: $row"; echo "$output"; return 1; }
+    done
 }
 
 gate_in_tree() { run bash -c 'cd "$1" && shift && "$@"' _ "$T" "$GATE" "$@"; }
@@ -604,62 +584,15 @@ kill_lane_hook() {
     contains "skipping shell tests" "$output"
 }
 
-# A scratch selector stands in for scripts/bats_select.py in the fragment's dir:
-# it records its arguments and selects $FAKE_SELECTED.
-fake_selector_fragment() {
-    mkdir -p "$BATS_TEST_TMPDIR/mkfrag/scripts"
-    cat >"$BATS_TEST_TMPDIR/mkfrag/scripts/bats_select.py" <<'PY'
-import os, sys
-open(os.environ["CALLS"], "a").write(" ".join(["select"] + sys.argv[1:]) + "\n")
-print(os.environ.get("FAKE_SELECTED", ""))
-PY
-    mock_command_script fake-bats 'echo "bats $*" >> "$CALLS"'
-}
-
-# A gate launched detached (`( make land-gate ) &` from a shell that exits) is
-# reparented to init, so the session holding worktree:<tree> is no ancestor of
-# it; only the session id it inherited ties it to that claim. The holder here is
-# no ancestor of the gate either, so only the id can match it.
-detached_gate_fixture() {
-    T="$BATS_TEST_TMPDIR/tree"
-    git init -q "$T"
-    echo a >"$T/f"; git -C "$T" add f
-    git -C "$T" -c user.email=t@t -c user.name=t commit -q -m init
-    export HELIX_CLAIM="$REPO_ROOT/scripts/helix-claim" HELIX_CLAIM_DIR="$BATS_TEST_TMPDIR/claims"
-    # The session's own claim: taken with --session by a stand-in `claude`
-    # process that outlives the take.
-    mkdir -p "$BATS_TEST_TMPDIR/fakebin"
-    ln -sf "$(command -v bash)" "$BATS_TEST_TMPDIR/fakebin/claude"
-    (cd "$T" && exec env HELIX_SESSION_ID=sess-a "$BATS_TEST_TMPDIR/fakebin/claude" -c \
-        '"$1" take worktree:tree "session edit" --session >/dev/null || exit 1; exec sleep 120' \
-        _ "$HELIX_CLAIM") &
-    HOLDER=$!
-    local i
-    for i in $(seq 100); do
-        (cd "$T" && "$HELIX_CLAIM" check worktree:tree >/dev/null 2>&1) || return 0
-        sleep 0.05
+@test "a red half of bats fails the row, whether the other half passes, or times out" {
+    local row without needs
+    # exit of the half without the app | exit, or sleep, of the half needing it
+    for row in 'exit 4|:' 'exit 4|sleep 30' 'sleep 30|exit 4'; do
+        IFS='|' read -r without needs <<<"$row"
+        : >"$CALLS"
+        LAND_GATE_STEP_TIMEOUT=2 HOOK_test_shell="case \"\$vars\" in *without*) $without ;; *needs*) $needs ;; esac" run "$GATE"
+        [ "$status" -eq 1 ] && row FAIL bats &&
+            grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" "$CALLS" ||
+            { echo "row: $row"; echo "$output"; return 1; }
     done
-    return 1
 }
-
-teardown() {
-    [ -n "${HOLDER:-}" ] && kill "$HOLDER" 2>/dev/null
-    return 0
-}
-
-@test "a red bats half outranks a timed-out one, in either order" {
-    LAND_GATE_STEP_TIMEOUT=2 HOOK_test_shell='case "$vars" in *without*) exit 4 ;; *needs*) sleep 30 ;; esac' run "$GATE"
-    [ "$status" -eq 1 ]
-    row FAIL bats
-    LAND_GATE_STEP_TIMEOUT=2 HOOK_test_shell='case "$vars" in *without*) sleep 30 ;; *needs*) exit 4 ;; esac' run "$GATE"
-    [ "$status" -eq 1 ]
-    row FAIL bats
-}
-
-@test "a red half of bats fails its row, and the other half still runs" {
-    HOOK_test_shell='case "$vars" in *without*) exit 4 ;; esac' run "$GATE"
-    [ "$status" -eq 1 ]
-    row FAIL bats
-    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" "$CALLS"
-}
-

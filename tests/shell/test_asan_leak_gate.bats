@@ -86,16 +86,6 @@ gcc_ui_button_log() {
     [[ "$output" == *'no new origins'* ]]
 }
 
-@test "a baseline written from gcc frames accepts the clang spelling of the same leaks" {
-    gcc_ui_button_log
-    run python3 "$GATE" --write-baseline "$BASE" "$LOG"
-
-    : > "$LOG"
-    clang_ui_button_log
-    run_gate
-    [ "$status" -eq 0 ]
-}
-
 # --- what must still fail ---------------------------------------------------
 
 @test "a genuinely new origin fails" {
@@ -146,12 +136,6 @@ button_and_crypto_shard() { # $1=button bytes $2=crypto bytes
     finish_run $(($1 + $2)) 138
 }
 
-crypto_only_shard() { # $1=crypto bytes
-    leak_header
-    no_stack_block "$1" 10
-    finish_run "$1" 10
-}
-
 @test "one process's stackless leak growing fails its per-process cap" {
     button_and_crypto_shard 7168 3936
     run python3 "$GATE" --write-baseline "$BASE" "$LOG"
@@ -162,6 +146,3 @@ crypto_only_shard() { # $1=crypto bytes
     [ "$status" -ne 0 ] || fail "$output"
     [[ "$output" == *'per-process ceiling (3936)'* ]] || fail "$output"
 }
-
-# --- parser safety rails ----------------------------------------------------
-

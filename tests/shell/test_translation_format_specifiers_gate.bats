@@ -14,32 +14,6 @@ setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
 }
 
-make_fixture() {
-    # $1: directory receiving the sink file; $2: file name; $3: sink body
-    local d="${BATS_TEST_TMPDIR}/f"
-    mkdir -p "$d/src" "$d/include" "$d/trans"
-    printf '%s\n' "$3" > "$d/$1/$2"
-    cat > "$d/trans/ru.yml" <<'YML'
-translations:
-  '%d lanes': '%s каналов'
-YML
-    printf '%s' "$d"
-}
-
-@test "a placeholder-swapped translation fails for a cpp-carried format" {
-    local d
-    d="$(make_fixture src a.cpp 'void f(int n) { char b[64]; snprintf(b, sizeof(b), lv_tr("%d lanes"), n); }')"
-    run python3 "$GATE" --src "$d/src" --trans "$d/trans"
-    [ "$status" -eq 1 ]
-}
-
-@test "a placeholder-swapped translation fails for a header-carried format" {
-    local d
-    d="$(make_fixture include a.h 'inline void f(int n) { char b[64]; snprintf(b, sizeof(b), lv_tr("%d lanes"), n); }')"
-    run python3 "$GATE" --src "$d/include" --trans "$d/trans"
-    [ "$status" -eq 1 ]
-}
-
 # tr_plural("1 lane", "%d lanes", n) hands back either key, or any of the
 # plural key's per-category forms, for the same arguments.
 plural_fixture() {
@@ -51,12 +25,18 @@ plural_fixture() {
     printf '%s' "$d"
 }
 
-@test "a tr_plural format is checked through the call" {
-    local d
-    d="$(plural_fixture "  '%d lanes': '%s каналов'")"
+@test "a swapped placeholder fails for a cpp format, a header format and a tr_plural call" {
+    local d key
+    d="$(plural_fixture "  '%d lanes': '%s каналов'
+  '%d spools': '%s катушек'
+  '%d fans': '%s вентиляторов'")"
+    echo 'void g(int n) { char b[64]; snprintf(b, sizeof(b), lv_tr("%d spools"), n); }' > "$d/src/b.cpp"
+    echo 'inline void h(int n) { char b[64]; snprintf(b, sizeof(b), lv_tr("%d fans"), n); }' > "$d/src/c.h"
     run python3 "$GATE" --src "$d/src" --trans "$d/trans"
     [ "$status" -eq 1 ]
-    [[ "$output" == *"%d lanes"* ]]
+    for key in '%d lanes' '%d spools' '%d fans'; do
+        [[ "$output" == *"source : '$key'"* ]] || { echo "row: $key not reported: $output"; return 1; }
+    done
 }
 
 @test "a placeholder-swapped plural form fails" {

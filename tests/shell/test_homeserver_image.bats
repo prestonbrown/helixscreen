@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Decision logic of scripts/ci/homeserver_image.sh, with docker replaced by a
-# fake that records its calls. The dry run's web server is real, and the fake
-# docker downloads from it the way the Dockerfile does. The real build, the
-# container and the registry run in CI.
+# fake that records its calls. The real build, the container and the registry
+# run in CI.
 
 SCRIPT="scripts/ci/homeserver_image.sh"
 NAME=helixscreen-smoke
@@ -18,13 +17,6 @@ TCP_LAN='  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retr
    0: 0100007F:1538 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 35057 1 0000000000000000 100 0 0 10 0
    1: 00000000:1BDA 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 35060 1 0000000000000000 100 0 0 10 0
    2: 00000000:1BDA 0100007F:CB30 01 00000000:00000000 00:00000000 00000000   100        0 35100 1 0000000000000000 20 4 30 10 -1'
-# The server's port with a client connection and a closed socket on it, and
-# nothing listening.
-TCP_NO_SERVER='  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
-   0: 0100007F:1538 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 35057 1 0000000000000000 100 0 0 10 0
-   2: 00000000:1BDA 0100007F:CB30 01 00000000:00000000 00:00000000 00000000   100        0 35100 1 0000000000000000 20 4 30 10 -1
-   3: 00000000:1BDA 00000000:0000 08 00000000:00000000 00:00000000 00000000   100        0 35101 1 0000000000000000 100 0 0 10 0'
-
 # What docker/Dockerfile.homeserver seeds, and the same file with remote
 # control left off.
 SETTINGS_ON='{"active_printer_id":"p1","printers":{"p1":{"remote_screen":{"enabled":true,"control":true,"webcam":false}}}}'
@@ -38,9 +30,7 @@ setup() {
     mock_fake_clock
     CALLS="$BATS_TEST_TMPDIR/docker.calls"
     export DOCKER_CALLS="$CALLS"
-    export SERVER_PID_FILE="$BATS_TEST_TMPDIR/server.pid"
     : > "$CALLS"
-    : > "$SERVER_PID_FILE"
     export SMOKE_TCP="$BATS_TEST_TMPDIR/tcp"
     export SMOKE_SETTINGS="$BATS_TEST_TMPDIR/settings.json"
     printf '%s\n' "$TCP_LAN" > "$SMOKE_TCP"
@@ -79,69 +69,38 @@ EOF
 
 # tags
 
-@test "tags: a stable release is pushed as its version, stable and latest" {
-    run "$SCRIPT" tags 1.1.0 stable "stable"
-    [ "$status" -eq 0 ]
-    [ "$output" = "1.1.0
-stable
-latest" ]
-}
-
-@test "tags: a beta release is pushed as its version, beta and dev, never latest" {
-    run "$SCRIPT" tags 1.2.0-beta.2 beta "beta dev"
-    [ "$status" -eq 0 ]
-    [ "$output" = "1.2.0-beta.2
-beta
-dev" ]
-}
-
-@test "tags: a dev release is pushed as its version and dev" {
-    run "$SCRIPT" tags 1.2.0-alpha.5 dev "dev"
-    [ "$status" -eq 0 ]
-    [ "$output" = "1.2.0-alpha.5
-dev" ]
+@test "tags: each channel gets its own tags, and only stable gets latest" {
+    local row version channel channels want
+    for row in '1.1.0|stable|stable|1.1.0 stable latest' \
+        '1.2.0-beta.2|beta|beta dev|1.2.0-beta.2 beta dev' \
+        '1.2.0-alpha.5|dev|dev|1.2.0-alpha.5 dev'; do
+        IFS='|' read -r version channel channels want <<<"$row"
+        run "$SCRIPT" tags "$version" "$channel" "$channels"
+        [ "$status" -eq 0 ] && [ "${lines[*]}" = "$want" ] || { echo "row: $row"; echo "$output"; return 1; }
+    done
 }
 
 # has-desktop
 
 MANIFEST_ON='{"version":"1.2.0-beta.2","assets":{"x86-desktop":{"zip_url":"https://r.example.invalid/releases/v1.2.0-beta.2/helixscreen-x86-desktop.zip","zip_sha256":"86384a3bb2af7162bb250823454a34ae378a82592e4abd98b9e9d641a32a0681"}}}'
-MANIFEST_OFF='{"version":"1.0.10","assets":{"pi":{"zip_url":"https://r.example.invalid/releases/v1.0.10/helixscreen-pi.zip"}}}'
 
-@test "has-desktop: a manifest that already serves a later release is an error, never an image" {
-    echo "$MANIFEST_ON" > "$BATS_TEST_TMPDIR/manifest.json"
+@test "has-desktop and channel-current refuse a moved-on channel or a package with no sha256" {
     mock_command_script curl 'cat "$MANIFEST"'
     export MANIFEST="$BATS_TEST_TMPDIR/manifest.json"
-    run "$SCRIPT" has-desktop https://r.example.invalid/beta/manifest.json 1.2.0-beta.1
-    [ "$status" -eq 2 ]
-    contains "serves version '1.2.0-beta.2', not 1.2.0-beta.1" "$output"
-}
-
-@test "has-desktop: a desktop package with no sha256 is an error, never an unchecked build" {
-    echo '{"version":"1.2.0-beta.2","assets":{"x86-desktop":{"zip_url":"https://r.example.invalid/x.zip"}}}' \
-        > "$BATS_TEST_TMPDIR/manifest.json"
-    mock_command_script curl 'cat "$MANIFEST"'
-    export MANIFEST="$BATS_TEST_TMPDIR/manifest.json"
-    run "$SCRIPT" has-desktop https://r.example.invalid/beta/manifest.json 1.2.0-beta.2
-    [ "$status" -eq 2 ]
-    contains "with no sha256" "$output"
+    local moved="serves version '1.2.0-beta.2', not 1.2.0-beta.1"
+    local nosha='{"version":"1.2.0-beta.2","assets":{"x86-desktop":{"zip_url":"https://r.example.invalid/x.zip"}}}'
+    local row cmd manifest version want
+    for row in "has-desktop|$MANIFEST_ON|1.2.0-beta.1|$moved" \
+        "has-desktop|$nosha|1.2.0-beta.2|with no sha256" \
+        "channel-current|$MANIFEST_ON|1.2.0-beta.1|$moved"; do
+        IFS='|' read -r cmd manifest version want <<<"$row"
+        printf '%s\n' "$manifest" > "$MANIFEST"
+        run "$SCRIPT" "$cmd" https://r.example.invalid/beta/manifest.json "$version"
+        [ "$status" -eq 2 ] && contains "$want" "$output" || { echo "row: $row"; echo "$output"; return 1; }
+    done
 }
 
 # channel-current
-
-@test "channel-current: a channel that moved on to a later release refuses" {
-    echo "$MANIFEST_ON" > "$BATS_TEST_TMPDIR/manifest.json"
-    mock_command_script curl 'cat "$MANIFEST"'
-    export MANIFEST="$BATS_TEST_TMPDIR/manifest.json"
-    run "$SCRIPT" channel-current https://r.example.invalid/beta/manifest.json 1.2.0-beta.1
-    [ "$status" -eq 2 ]
-    contains "serves version '1.2.0-beta.2', not 1.2.0-beta.1" "$output"
-}
-
-# stage
-
-# listen
-
-write_tcp() { printf '%s\n' "$1" > "$BATS_TEST_TMPDIR/tcp"; }
 
 # started
 
@@ -184,11 +143,4 @@ EOF
         https://r.example.invalid 1.2.0-beta.2 abc123 https://github.com/prestonbrown/helixscreen
     [ "$status" -eq 0 ]
     [ "$(cat "$CALLS")" = "build --build-arg RELEASE=v1.2.0-beta.2 --build-arg RELEASE_SHA256=86384a3bb2af7162bb250823454a34ae378a82592e4abd98b9e9d641a32a0681 --build-arg R2_BASE_URL=https://r.example.invalid --label org.opencontainers.image.source=https://github.com/prestonbrown/helixscreen --label org.opencontainers.image.version=1.2.0-beta.2 --label org.opencontainers.image.revision=abc123 -t img:ci -f $PWD/docker/Dockerfile.homeserver $PWD/docker" ]
-}
-
-teardown() {
-    # A build that left its server behind must not outlive its test.
-    if [ -s "${SERVER_PID_FILE:-}" ]; then
-        kill "$(cat "$SERVER_PID_FILE")" 2>/dev/null || true
-    fi
 }

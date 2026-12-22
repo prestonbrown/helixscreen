@@ -51,13 +51,15 @@ green() { printf 'Build\tcompleted\tsuccess\nCode Quality\tcompleted\tsuccess\n'
     contains "Build cancelled" "$output"
 }
 
-@test "a required workflow that never ran is not green; a skipped one is" {
+@test "a required workflow that never ran or only skipped is not green; an optional one may skip" {
     printf 'Code Quality\tcompleted\tsuccess\n' >"$RUNS/$C3"
-    printf 'Build\tcompleted\tsuccess\nCode Quality\tcompleted\tsuccess\nXML Lint\tcompleted\tskipped\n' >"$RUNS/$C2"
+    printf 'Build\tcompleted\tskipped\t11\nCode Quality\tcompleted\tsuccess\t12\n' >"$RUNS/$C2"
+    printf 'Build\tcompleted\tsuccess\nCode Quality\tcompleted\tsuccess\nXML Lint\tcompleted\tskipped\n' >"$RUNS/$C1"
     run "$SCRIPT"
     [ "$status" -eq 0 ]
-    [ "${lines[-1]}" = "$C2" ]
+    [ "${lines[-1]}" = "$C1" ]
     contains "Build never ran" "$output"
+    contains "Build skipped" "$output"
 }
 
 @test "a pushed commit no longer on origin/main is skipped" {
@@ -69,15 +71,6 @@ green() { printf 'Build\tcompleted\tsuccess\nCode Quality\tcompleted\tsuccess\n'
     [ "$status" -eq 0 ]
     [ "${lines[-1]}" = "$C3" ]
     contains "not on origin/main" "$output"
-}
-
-@test "a required workflow that only skipped is not green" {
-    printf 'Build\tcompleted\tskipped\t11\nCode Quality\tcompleted\tsuccess\t12\n' >"$RUNS/$C3"
-    green "$C2"
-    run "$SCRIPT"
-    [ "$status" -eq 0 ]
-    [ "${lines[-1]}" = "$C2" ]
-    contains "Build skipped" "$output"
 }
 
 @test "a newest push with only cancelled runs asks for a rerun instead of walking back" {
@@ -129,4 +122,3 @@ docs_history() {
     [ "${lines[-1]}" = "$C1" ]
     contains "Build failure" "$output"
 }
-

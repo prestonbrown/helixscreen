@@ -140,12 +140,15 @@ mutate() { ( cd "$WORK" && python3 scripts/mutate_diff.py --base "$BASE" --shard
 # No --base: the script has to work out for itself what this branch was cut from.
 mutate_auto() { ( cd "$WORK" && python3 scripts/mutate_diff.py --shards 1 "$@" ); }
 
-@test "a hunk a test detects is reported killed" {
+@test "a hunk a test detects is reported killed and CLEAN, and the tree is left as it was" {
     stub_tests_that_detect
+    before=$(sha256sum "$WORK/src/feature.cpp" | cut -d' ' -f1)
     run mutate
     [ "$status" -eq 0 ]
     contains "killed" "$output"
-    [[ "$output" != *"SURVIVED"* ]]
+    lacks "SURVIVED" "$output"
+    contains "VERDICT: CLEAN" "$output"
+    [ "$before" = "$(sha256sum "$WORK/src/feature.cpp" | cut -d' ' -f1)" ]
 }
 
 @test "a hunk no test detects is reported SURVIVED and fails the gate" {
@@ -168,36 +171,18 @@ EOF
     [[ "$output" == *"baseline catch2 suite is RED"* ]]
 }
 
-@test "a build that fails for the mutant is uncompilable, never a kill" {
+@test "a build that fails for the mutant is uncompilable and INCOMPLETE, never a kill" {
+    # A compiler error says nothing about whether a test would notice the change.
     stub_tests_that_detect
     printf 'test-build:\n\t@grep -q NEW_BEHAVIOR src/feature.cpp\n' > "$WORK/Makefile"
+    before=$(sha256sum "$WORK/src/feature.cpp" | cut -d' ' -f1)
     run mutate
+    [ "$status" -eq 3 ]
     contains "uncompilable" "$output"
-    [[ "$output" != *"killed"* ]]
-}
-
-@test "the working tree is byte-identical after a run" {
-    stub_tests_that_detect
-    before=$(sha256sum "$WORK/src/feature.cpp" | cut -d' ' -f1)
-    run mutate
-    after=$(sha256sum "$WORK/src/feature.cpp" | cut -d' ' -f1)
-    [ "$before" = "$after" ]
-}
-
-@test "the tree is restored even when the mutant build fails" {
-    stub_tests_that_detect
-    printf 'test-build:\n\t@grep -q NEW_BEHAVIOR src/feature.cpp\n' > "$WORK/Makefile"
-    before=$(sha256sum "$WORK/src/feature.cpp" | cut -d' ' -f1)
-    run mutate
-    after=$(sha256sum "$WORK/src/feature.cpp" | cut -d' ' -f1)
-    [ "$before" = "$after" ]
-}
-
-@test "a killed run says CLEAN in as many words" {
-    stub_tests_that_detect
-    run mutate
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"VERDICT: CLEAN"* ]]
+    lacks "killed" "$output"
+    contains "VERDICT: INCOMPLETE" "$output"
+    lacks "VERDICT: CLEAN" "$output"
+    [ "$before" = "$(sha256sum "$WORK/src/feature.cpp" | cut -d' ' -f1)" ]
 }
 
 # --- the run log ------------------------------------------------------------
@@ -378,18 +363,6 @@ SUITE
     [ "$status" -eq 3 ]
     contains "NOT COVERED" "$output"
     contains "android/app/build.gradle" "$output"
-    contains "VERDICT: INCOMPLETE" "$output"
-    [[ "$output" != *"VERDICT: CLEAN"* ]]
-}
-
-@test "an uncompilable mutant leaves the run incomplete, never clean" {
-    # A compiler error proves the code is load-bearing for the build, not that
-    # any test would notice it changing, so the hunk is still unproven.
-    stub_tests_that_detect
-    printf 'test-build:\n\t@grep -q NEW_BEHAVIOR src/feature.cpp\n' > "$WORK/Makefile"
-    run mutate
-    [ "$status" -eq 3 ]
-    contains "uncompilable" "$output"
     contains "VERDICT: INCOMPLETE" "$output"
     [[ "$output" != *"VERDICT: CLEAN"* ]]
 }

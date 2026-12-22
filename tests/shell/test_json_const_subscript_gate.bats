@@ -16,6 +16,8 @@
 
 GATE="scripts/check_subscription_null_safety.py"
 
+load helpers
+
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
     FIXTURE_DIR="${BATS_TEST_TMPDIR:-$(mktemp -d)}/const_subscript"
@@ -43,185 +45,103 @@ void f() {
     [[ "$output" == *'response["result"]'* ]]
 }
 
-@test "rule2 flags an unguarded chain behind a const json& parameter" {
-    run_gate const_param '
-void f(const nlohmann::json& response) {
+@test "rule2 flags every unguarded read shape and names it" {
+    printf '%s\n' '
+void a(const nlohmann::json& response) {
     const auto& settings = response["result"]["status"];
-    use(settings);
-}'
-    [ "$status" -eq 1 ]
-    [[ "$output" == *'response["result"]'* ]]
 }
-
-@test "rule2 flags a partially-guarded chain at the first unproven level" {
-    run_gate partial '
-void f(const nlohmann::json& response) {
-    if (!response.contains("result"))
+void b(const nlohmann::json& reply) {
+    if (!reply.contains("result"))
         return;
-    const auto& s = response["result"]["status"]["configfile"];
-    use(s);
-}'
-    [ "$status" -eq 1 ]
-    # "result" is proven; the gate must point at the next level, not the first.
-    [[ "$output" == *'response.result["status"]'* ]]
+    const auto& s = reply["result"]["status"]["configfile"];
 }
-
-@test "rule2 flags an unbounded numeric index on a const json" {
-    run_gate array_oob '
-void f(const nlohmann::json& msg) {
+void c(const nlohmann::json& msg) {
     if (!msg.contains("params"))
         return;
     const auto& p = msg["params"][0];
-    use(p);
-}'
+}' > "$FIXTURE_DIR/param.cpp"
+    # The non-mutable lambda makes the capture const, with no `const` in the file.
+    printf '%s\n' '
+void f() {
+    tok.defer("t", [this, resp = std::move(resp)]() {
+        auto& s = resp["result"]["status"];
+    });
+}' > "$FIXTURE_DIR/capture.cpp"
+    run python3 "$GATE" --rule 2 "$FIXTURE_DIR/param.cpp" "$FIXTURE_DIR/capture.cpp"
     [ "$status" -eq 1 ]
-    [[ "$output" == *'msg["params"][0]'* ]]
+    # A proven level is not the one reported: reply.result["status"].
+    local want
+    for want in 'response["result"]' 'reply.result["status"]' 'msg["params"][0]' 'resp["result"]'; do
+        contains "$want" "$output" || { echo "not flagged: $want"; echo "$output"; return 1; }
+    done
 }
 
 # guard idioms already used in the tree, which must stay silent
 
-@test "rule2 accepts the short-circuit early-return guard chain" {
-    run_gate guarded_early '
-void f(const nlohmann::json& response) {
+@test "rule2 accepts every guard idiom, non-const access, the opt-out, literals and comments" {
+    run_gate quiet '
+void early(const nlohmann::json& response) {
     if (!response.contains("result") || !response["result"].contains("status") ||
         !response["result"]["status"].contains("configfile")) {
         return;
     }
     const auto& s = response["result"]["status"]["configfile"];
-    use(s);
-}'
-    [ "$status" -eq 0 ]
 }
-
-@test "rule2 accepts the conjunction guard idiom" {
-    run_gate guarded_and '
-void f(const nlohmann::json& response) {
+void conjunction(const nlohmann::json& response) {
     if (response.contains("result") && response["result"].contains("status")) {
         const auto& status = response["result"]["status"];
-        use(status);
     }
-}'
-    [ "$status" -eq 0 ]
 }
-
-@test "rule2 accepts the contains + is_array + empty guard before params[0]" {
-    run_gate guarded_params '
-void f(const nlohmann::json& msg) {
+void params(const nlohmann::json& msg) {
     if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty())
         return;
     const auto& p = msg["params"][0];
-    use(p);
-}'
-    [ "$status" -eq 0 ]
 }
-
-@test "rule2 accepts a dynamic key proven by contains(key)" {
-    run_gate guarded_dynamic '
-void f(const nlohmann::json& event, const char* key) {
+void dynamic(const nlohmann::json& event, const char* key) {
     if (event.contains("app") && event["app"].contains(key) &&
         event["app"][key].is_string()) {
         use(event["app"][key].get<std::string>());
     }
-}'
-    [ "$status" -eq 0 ]
 }
-
-@test "rule2 ignores a mutable lambda capture (operator[] is the inserting overload)" {
-    run_gate mutable_lambda '
-void f() {
+void mutable_capture() {
     token.defer("tag", [this, response = std::move(response)]() mutable {
         auto& settings = response["result"]["status"];
-        use(settings);
     });
-}'
-    [ "$status" -eq 0 ]
 }
-
-@test "rule2 flags a by-value capture in a file with no const keyword" {
-    # The canonical shape acquires its constness from the non-mutable lambda's
-    # operator(), not from a `const` in the source. Any pre-filter that keys on
-    # the token `const` silently skips exactly the defect this rule exists for.
-    run_gate no_const_token '
-void f() {
-    tok.defer("t", [this, resp = std::move(resp)]() {
-        auto& s = resp["result"]["status"];
-        use(s);
-    });
-}'
-    [ "$status" -eq 1 ]
-    [[ "$output" == *'resp["result"]'* ]]
-}
-
-@test "rule2 ignores a by-reference capture" {
-    run_gate ref_capture '
-void f(nlohmann::json& response) {
+void by_reference(nlohmann::json& response) {
     call([&response]() {
         auto& s = response["result"]["status"];
-        use(s);
     });
-}'
-    [ "$status" -eq 0 ]
 }
-
-@test "rule2 ignores writes through a non-const json" {
-    run_gate write_target '
-nlohmann::json build(const nlohmann::json& other) {
+nlohmann::json write(const nlohmann::json& other) {
     nlohmann::json j;
     j["lane"] = 1;
     j["color"] = "red";
     return j;
-}'
-    [ "$status" -eq 0 ]
 }
-
-@test "rule2 does not leak a const json& parameter scope into sibling functions" {
-    # Regression: matching a bare `const json& x` as a local binding gave it a
-    # scope that ran to the next closing brace, marking a later, unrelated
-    # local `json x;` const and flagging every write to it.
-    run_gate scope_leak '
 int parse(const nlohmann::json& json) {
     return json.value("v", 0);
 }
-
-nlohmann::json build() {
+nlohmann::json sibling() {
     nlohmann::json json;
     json["version"] = 1;
-    json["noise"] = 2;
     return json;
-}'
-    [ "$status" -eq 0 ]
 }
-
-@test "rule2 honours the per-line opt-out comment" {
-    run_gate opt_out '
-void f(const nlohmann::json& response) {
+void opted_out(const nlohmann::json& response) {
     const auto& s = response["result"]["status"]; // JSON_CONST_OK: built above
-    use(s);
-}'
-    [ "$status" -eq 0 ]
 }
-
-@test "rule2 ignores string literals containing brackets and braces" {
-    run_gate literal_noise '
-void f(const nlohmann::json& response) {
+void literals(const nlohmann::json& response) {
     if (!response.contains("result"))
         return;
     log("{ [not code] }", response["result"]);
-}'
-    [ "$status" -eq 0 ]
 }
-
-@test "rule2 ignores commented-out violations" {
-    run_gate commented '
-void f(const nlohmann::json& response) {
+void commented(const nlohmann::json& response) {
     // const auto& s = response["result"]["status"]["configfile"];
     /* const auto& t = response["a"]["b"]; */
     use(response);
 }'
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || fail "$output"
 }
-
-# gate wiring
 
 # --staged-only content
 #
@@ -256,4 +176,3 @@ setup_tmp_repo() {
     [ "$status" -eq 1 ]
     [[ "$output" == *'exceeds baseline'* ]]
 }
-

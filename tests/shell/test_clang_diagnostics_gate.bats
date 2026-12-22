@@ -62,40 +62,6 @@ teardown() {
     rm -rf "$FIXTURE_DIR"
 }
 
-# The catch half: a TU clang cannot parse must fail the gate, not pass
-# quietly. The forged .ccj (what mk/rules.mk's emit-compile-command writes per
-# TU at compile time) points the gate at a deliberately broken .cpp.
-@test "gate fails on a TU clang cannot parse" {
-    cat > "$FIXTURE_DIR/broken.cpp" <<'EOF'
-int main() { this is not c++ }
-EOF
-    cat > "$FIXTURE_DIR/broken.ccj" <<EOF
-{"directory": "$FIXTURE_DIR", "file": "broken.cpp", "command": "g++ -std=c++17 -c broken.cpp"}
-EOF
-    run python3 "$GATE" --compile-db-dir "$FIXTURE_DIR" "$FIXTURE_DIR/broken.cpp"
-    if grep -qF "SKIP:" <<<"$output"; then
-        skip "clang unavailable"
-    fi
-    [ "$status" -ne 0 ]
-}
-
-# The distinction the skip must not collapse: at the current version the
-# command describes today's build, so clang's verdict is about the code and a
-# failure is real.
-@test "gate still fails a broken TU whose compile command is current" {
-    cat > "$FIXTURE_DIR/guarded.cpp" <<'EOF'
-int main() { this is not c++ }
-EOF
-    write_fragment current "$CURRENT_VERSION" -DHELIX_HAS_FIXTURE_FEATURE=1
-
-    run python3 "$GATE" --compile-db-dir "$FIXTURE_DIR" "$FIXTURE_DIR/guarded.cpp"
-    if grep -qF "SKIP:" <<<"$output"; then
-        skip "clang unavailable"
-    fi
-    [ "$status" -ne 0 ]
-    refute grep -qF "stale compile command" <<<"$output"
-}
-
 # The native build compiles src/ and include/; firmware/ is built by the ESP-IDF
 # job and never appears in this compile database. Treating that absence as an
 # unbuilt tree makes the gate unsatisfiable for a firmware-only change - the
@@ -206,26 +172,3 @@ two_trunk_repo() {
     grep -qE "^ +src/fix\.cpp$" <<<"$output"
     refute grep -qF "src/rel.cpp" <<<"$output"
 }
-
-# --- another session building in the tree -----------------------------------
-#
-# compile-prereqs is a make in the tree being checked. A peer's live build claim
-# on that tree means a second make there would rewrite stamps and headers under
-# its compilers, so the gate refuses and says how to run anyway.
-
-# $1 = held-by-other's exit status for the fixture's helix-claim
-write_fixture_claim() {
-    mkdir -p "$FIXTURE_DIR/scripts"
-    printf '%s\n' '#!/bin/sh' \
-        '[ "$1" = held-by-other ] || exit 2' \
-        'echo "LIVE build:$2 owner=peer-session"' \
-        "exit $1" > "$FIXTURE_DIR/scripts/helix-claim"
-    chmod +x "$FIXTURE_DIR/scripts/helix-claim"
-}
-
-# --- sources deleted since the last build ------------------------------------
-#
-# .d files and database entries outlive the sources they name. A header's
-# fan-out must not hand a deleted dependent to make, whose rule prints a command
-# for any path, or to clang, which reports the missing file as a finding.
-

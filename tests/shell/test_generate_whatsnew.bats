@@ -44,28 +44,26 @@ gen() {
     run bash "$REPO/scripts/generate-whatsnew.sh" "$@"
 }
 
-# Script hygiene
-
-@test "the cap counts UTF-16 code units, not bash characters" {
-    if ! command -v iconv &>/dev/null; then
-        skip "iconv not installed; the script falls back to character counting"
-    fi
-    # Play counts UTF-16 code units. An astral emoji is 1 bash character and 2
-    # UTF-16 units, so 250 of them are 250 "chars" — comfortably under a naive
-    # check — and exactly 500 units, already at the cap. One more character
-    # must therefore be rejected. A `${#s}` check would emit 251 and pass, and
-    # the upload would be refused by Play instead.
-    local emoji_block="" i
-    for i in $(seq 1 250); do emoji_block+="🎉"; done
-
+@test "the cap is 500 UTF-16 code units: an astral emoji counts as two" {
+    # Play counts UTF-16 units. Without iconv the script counts characters.
     stable
-    printf '%sX\n' "$emoji_block" | whatsnew_file
-
-    rm -f "$OUT"
-    gen "$OUT"
-    [ "$status" -ne 0 ]
-    contains "501 chars" "$output"
-    refute test -e "$OUT"
+    local row emoji ascii want text i
+    for row in '0 500 accept' '0 501 reject' '250 1 reject'; do
+        read -r emoji ascii want <<<"$row"
+        [ "$emoji" -eq 0 ] || command -v iconv &>/dev/null || continue
+        text=""
+        for ((i = 0; i < emoji; i++)); do text+="🎉"; done
+        for ((i = 0; i < ascii; i++)); do text+="x"; done
+        printf '%s\n' "$text" | whatsnew_file
+        rm -f "$OUT"
+        gen "$OUT"
+        if [ "$want" = accept ]; then
+            # The 500 characters and one trailing newline.
+            [ "$status" -eq 0 ] && [ "$(wc -c < "$OUT")" -eq 501 ]
+        else
+            [ "$status" -ne 0 ] && contains "501 chars" "$output" && [ ! -e "$OUT" ]
+        fi || { echo "row: $row"; echo "$output"; return 1; }
+    done
 }
 
 # android/whatsnew/<version>.txt
@@ -111,27 +109,6 @@ Bed mesh calibration shows live probe progress."
     contains "limit of 500" "$output"
     contains "android/whatsnew/1.2.3.txt" "$output"
     # And it must not have written a truncated file behind the error.
-    refute test -e "$OUT"
-}
-
-@test "a file of exactly 500 chars is accepted" {
-    # The limit is >500, not >=500. An off-by-one here rejects text that fits
-    # and sends the release author chasing a phantom.
-    stable
-    head -c 500 < /dev/zero | tr '\0' 'x' | whatsnew_file
-    gen "$OUT"
-    [ "$status" -eq 0 ]
-    # 500 chars + the trailing newline printf adds = 501 bytes on disk.
-    [ "$(wc -c < "$OUT")" -eq 501 ]
-}
-
-@test "a file of 501 chars is rejected" {
-    stable
-    head -c 501 < /dev/zero | tr '\0' 'x' | whatsnew_file
-    rm -f "$OUT"
-    gen "$OUT"
-    [ "$status" -ne 0 ]
-    contains "501 chars" "$output"
     refute test -e "$OUT"
 }
 
@@ -216,10 +193,6 @@ rather than where a sentence ended, which is exactly the trap."
     refute_grep '…' "$OUT"              # the word-chop fallback (bug 1)
     [ "$(wc -c < "$OUT")" -le 501 ]     # content + the one trailing newline
 }
-
-# Section selection
-
-# Output path
 
 @test "with no argument it writes the versionCode-derived fastlane path" {
     # release.yml reads this exact path back to upload it; a rename here is

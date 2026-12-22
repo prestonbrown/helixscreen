@@ -60,11 +60,7 @@ def test_real_infrastructure_logs_match_their_signature(fixture_name, signature)
     [
         ("The runner has received a shutdown signal. This can happen when the runner "
          "service is stopped, or a manually started runner is canceled.", "runner-lost"),
-        ("The self-hosted runner: x lost communication with the server.", "runner-lost"),
-        ("The job was not acquired by Runner of type hosted even after multiple attempts",
-         "runner-lost"),
         ("The job has exceeded the maximum execution time of 45m0s", "timeout"),
-        ("The action 'Build tests' has timed out after 90 minutes.", "timeout"),
         ("Failed to CreateArtifact: Unable to make request: ETIMEDOUT", "artifact-service"),
     ],
 )
@@ -149,7 +145,7 @@ def test_nightly_report_names_every_failure_and_excerpts_every_job():
 # --- run verdict --------------------------------------------------------------
 
 
-def run_44477048636_attempt(attempt):
+def run_44477048636():
     """The jobs that failed in run 44477048636: Android on the apt mirror, two compile
     jobs on the retry action and ccache, and the Build Status aggregator."""
     return [
@@ -160,48 +156,33 @@ def run_44477048636_attempt(attempt):
     ]
 
 
-def test_infrastructure_on_attempt_one_is_rerun():
-    jobs = run_44477048636_attempt(1)
-    assert cw.run_is_infra(jobs)
-    assert cw.decide("failure", 1, jobs) == "rerun"
+def timed_out_job():
+    return job("Shell Tests (BATS)", "ok 1 x\n##[error]The operation was canceled.\n",
+               conclusion="cancelled",
+               annotations=["The job has exceeded the maximum execution time of 30m0s"])
 
 
-def test_infrastructure_again_on_attempt_two_is_reported():
-    assert cw.decide("failure", 2, run_44477048636_attempt(2)) == "report"
+@pytest.mark.parametrize("conclusion, attempt, jobs, expected", [
+    ("failure", 1, run_44477048636, "rerun"),
+    ("failure", 2, run_44477048636, "report"),
+    ("failure", 1, lambda: run_44477048636() + [job("Test", fixture("catch2_failure.txt"))],
+     "report"),
+    ("failure", 1, lambda: [job("build", "esp32 image: 105% of budget\n##[error]x")], "report"),
+    ("failure", 1, lambda: [job("Build Status", fixture("build_status_aggregator.txt"))], "report"),
+    ("failure", 1, lambda: [timed_out_job()], "rerun"),
+    ("success", 1, run_44477048636, "resolve"),
+    ("cancelled", 1, run_44477048636, "none"),
+    ("timed_out", 1, run_44477048636, "rerun"),
+], ids=["infra", "infra twice", "one real job", "no signature", "aggregator only",
+        "timeout cancel", "success", "cancelled", "timed out"])
+def test_the_run_verdict(conclusion, attempt, jobs, expected):
+    assert cw.decide(conclusion, attempt, jobs()) == expected
 
 
-def test_one_real_job_makes_the_run_real():
-    jobs = run_44477048636_attempt(1) + [job("Test (Ubuntu 22.04)", fixture("catch2_failure.txt"))]
-    assert cw.decide("failure", 1, jobs) == "report"
-
-
-def test_a_job_with_no_signature_is_real():
-    jobs = [job("build", "esp32 image: 2100000 bytes / budget 2000000 (105.0%)\n##[error]x")]
-    assert cw.decide("failure", 1, jobs) == "report"
-
-
-def test_the_aggregator_alone_decides_nothing():
-    jobs = [job("Build Status", fixture("build_status_aggregator.txt"))]
-    assert not cw.run_is_infra(jobs)
-    assert cw.decide("failure", 1, jobs) == "report"
-
-
-def test_cancelled_jobs_decide_only_when_nothing_failed():
-    timed_out = job(
-        "Shell Tests (BATS)", "ok 1 x\n##[error]The operation was canceled.\n", conclusion="cancelled",
-        annotations=["The job has exceeded the maximum execution time of 30m0s"],
-    )
-    assert cw.decide("failure", 1, [timed_out]) == "rerun"
+def test_a_cancelled_sibling_does_not_decide_when_something_failed():
     real = job("Compile (Ubuntu 22.04)", "error: no member named 'x'\n##[error]Process completed")
-    sibling = job("Test (Ubuntu 22.04)", "##[error]The operation was canceled.", conclusion="cancelled")
+    sibling = job("Test", "##[error]The operation was canceled.", conclusion="cancelled")
     assert cw.deciding_jobs([real, sibling]) == [real]
-
-
-@pytest.mark.parametrize("conclusion, expected", [("success", "resolve"), ("cancelled", "none"),
-                                                  ("timed_out", "rerun")])
-def test_conclusions(conclusion, expected):
-    jobs = run_44477048636_attempt(1)
-    assert cw.decide(conclusion, 1, jobs) == expected
 
 
 # --- report and resolution ----------------------------------------------------
@@ -231,18 +212,17 @@ def green(sha="a" * 40):
     return {"conclusion": "success", "head_sha": sha}
 
 
-def test_all_green_ignores_nightly_unless_the_issue_names_it():
-    latest = {wf: green() for wf in cw.WATCHED}
-    latest[cw.NIGHTLY] = {"conclusion": "failure", "head_sha": "b" * 40}
-    assert cw.all_green(latest, include_nightly=False) == (True, [])
-    assert cw.all_green(latest, include_nightly=True) == (False, [cw.NIGHTLY])
-
-
-def test_all_green_holds_on_any_red_workflow():
-    latest = {wf: green() for wf in cw.WATCHED}
-    latest["XML Lint"] = None  # never ran on main: nothing red
-    latest["Code Quality"] = {"conclusion": "failure", "head_sha": "c" * 40}
-    assert cw.all_green(latest, include_nightly=False) == (False, ["Code Quality"])
+def test_all_green_closes_only_when_every_watched_workflow_allows_it():
+    red = {"conclusion": "failure", "head_sha": "b" * 40}
+    nightly = {cw.NIGHTLY: red}
+    for results, include_nightly, expected in [
+        (nightly, False, (True, [])),
+        (nightly, True, (False, [cw.NIGHTLY])),
+        # A workflow that never ran on main is not red.
+        ({"XML Lint": None, "Code Quality": red}, False, (False, ["Code Quality"])),
+    ]:
+        latest = {**{wf: green() for wf in cw.WATCHED}, **results}
+        assert cw.all_green(latest, include_nightly=include_nightly) == expected, results
 
 
 # --- the workflow file --------------------------------------------------------

@@ -122,27 +122,23 @@ run_hook() { # push TIP to a remote that has BASE
     [ ! -e "$BATS_TEST_TMPDIR/ssh-calls" ]
 }
 
-@test "a gate host whose record is for another commit runs the sweep, in one line" {
-    remote_stamp gate.invalid "$BASE"
-    gate_hosts gate.invalid
-    run_hook
-    [ "$status" -eq 0 ]
-    contains "ran: quality-checks" "$output"
-    lacks "land-gate passed" "$output"
-    [ "$(grep -c "no make land-gate record" <<<"$output")" -eq 1 ]
-    contains "no make land-gate record for ${TIP:0:9} on any gate host (gate.invalid: no record)" "$output"
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$TIP" ]
-}
-
-@test "an unreachable gate host runs the sweep and says so in one line" {
-    remote_stamp down.invalid "$TIP"
-    gate_hosts down.invalid
-    run_hook
-    [ "$status" -eq 0 ]
-    contains "ran: quality-checks" "$output"
-    [ "$(grep -c "down.invalid" <<<"$output")" -eq 1 ]
-    contains "(down.invalid: refused); running the sweep" "$output"
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$TIP" ]
+@test "a gate host with no usable record runs the sweep and says why in one line" {
+    local row host sha why start
+    # host | commit its record names | what the hook says about it
+    for row in "gate.invalid|$BASE|no record" "down.invalid|$TIP|refused" \
+        "hang.invalid|$TIP|timeout after 1s" "quiet.invalid|$TIP|answered without the record token"; do
+        IFS='|' read -r host sha why <<< "$row"
+        remote_stamp "$host" "$sha"
+        gate_hosts "$host"
+        start=$(date +%s)
+        HELIX_HOST_PROBE_SECS=1 run_hook
+        [ "$status" -eq 0 ] && [[ "$output" == *"ran: quality-checks"* ]] \
+            && [[ "$output" == *"($host: $why); running the sweep"* ]] \
+            && [ "$(grep -c "$host" <<<"$output")" -eq 1 ] \
+            && [ $(($(date +%s) - start)) -le 10 ] \
+            && [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$TIP" ] \
+            || { echo "row $row: status $status: $output"; return 1; }
+    done
 }
 
 @test "a stamp is written to the clone and to the record every clone on the host shares" {
@@ -168,28 +164,6 @@ run_hook() { # push TIP to a remote that has BASE
     contains "-oProxyCommand=x: not a host name" "$output"
     contains "a;b: not a host name" "$output"
     [ ! -e "$BATS_TEST_TMPDIR/ssh-calls" ]
-}
-
-@test "a gate host that does not answer in time is given up on, and the sweep runs" {
-    remote_stamp hang.invalid "$TIP"
-    gate_hosts hang.invalid
-    start=$(date +%s)
-    HELIX_HOST_PROBE_SECS=1 run_hook
-    [ "$status" -eq 0 ]
-    [ $(( $(date +%s) - start )) -le 10 ]
-    contains "(hang.invalid: timeout after 1s); running the sweep" "$output"
-    contains "ran: quality-checks" "$output"
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$TIP" ]
-}
-
-@test "a gate host that exits 0 without the record token is a no" {
-    remote_stamp quiet.invalid "$TIP"
-    gate_hosts quiet.invalid
-    run_hook
-    [ "$status" -eq 0 ]
-    contains "(quiet.invalid: answered without the record token); running the sweep" "$output"
-    contains "ran: quality-checks" "$output"
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$TIP" ]
 }
 
 run_push() { # <stdin lines>: push whatever refs the lines name

@@ -57,49 +57,59 @@ run_gate() {
     [ "$status" -eq 1 ]
 }
 
-# prose must not fire
-
-@test "a violation quoted in a line comment is not a violation" {
-    run_gate 'void A::f() {
-    // The bare `if (token.expired()) return;` this replaced was dead code —
-    // defer() already re-checks atomically on the main thread.
-    api_->go(lifetime_.bg_cb("A::f", [this]() { apply(); }));
-}'
-    [ "$status" -eq 0 ]
-}
-
-@test "a violation quoted in a block comment is not a violation" {
-    run_gate 'void A::f() {
-    /* Historical note: this used to read
+@test "prose, L081_OK, other is_valid() calls and main-thread callbacks are quiet" {
+    run_gate 'void A::prose() {
+    // The bare `if (token.expired()) return;` this replaced was dead code.
+    /* It used to read
      *     if (token.expired())
      *         return;
      *     token.defer([this]() { apply(); });
-     * before the migration to bg_cb.
      */
-    api_->go(lifetime_.bg_cb("A::f", [this]() { apply(); }));
-}'
-    [ "$status" -eq 0 ]
-}
-
-@test "a violation inside a string literal is not a violation" {
-    run_gate 'void A::f() {
     spdlog::warn("if (token.expired()) return; token.defer([this]() { apply(); });");
-}'
-    [ "$status" -eq 0 ]
 }
-
-# the opt-out still works, and it lives in a comment
-
-@test "L081_OK on the line suppresses a real hit" {
-    run_gate 'void A::f() {
+void A::opted_out() {
     auto token = lifetime_.token();
     api_->go([this, token]() {
         if (token.expired()) // L081_OK: synchronous wait wrapper
             return;
         token.defer([this]() { apply(); });
     });
+    fetch(api_, path, ctx,
+        [self, ctx](const std::string& error) {
+            if (!ctx.is_valid()) // L081_OK: locals only below
+                return;
+            spdlog::warn("[{}] {}", self->get_name(), error);
+        });
+}
+void A::not_a_lifetime() {
+    auto theme = load();
+    if (!theme.is_valid())
+        return;
+    editing_theme_ = theme;
+}
+void W::attach() {
+    auto token = lifetime_.token();
+    obs_ = helix::ui::observe<int>(subj, this, [token](W* self, int v) {
+        if (token.expired())
+            return;
+        self->apply(v);
+    }, lifetime);
+}
+void W::queued() {
+    helix::ui::queue_update("W::f", [this, token]() {
+        if (token.expired())
+            return;
+        member_ = 1;
+    });
+}
+void W::modal() {
+    runout_modal_.set_on_purge([this, token]() {
+        if (token.expired())
+            return;
+        user_took_manual_action_ = true;
+    });
 }'
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || fail "$output"
 }
 
 # the ThumbnailLoadContext spelling of the same race
@@ -128,97 +138,24 @@ run_gate() {
     [[ "$output" == *'ctx.is_valid()'* ]]
 }
 
-@test "an is_valid() that is not a lifetime context is not a violation" {
-    # ~25 unrelated is_valid() predicates live in this tree (themes, calibration
-    # results, gcode index entries, stream sources). Matching on the method name
-    # alone would flag every one of them; the receiver name is the discriminator.
-    run_gate 'void A::f() {
-    auto theme = load();
-    if (!theme.is_valid())
-        return;
-    theme_manager_apply(theme);
-    editing_theme_ = theme;
-}'
-    [ "$status" -eq 0 ]
-}
-
-@test "L081_OK on the line suppresses a ctx.is_valid() hit" {
-    run_gate 'void A::f() {
-    fetch(api_, path, ctx,
-        [self, ctx](const std::string& error) {
-            if (!ctx.is_valid()) // L081_OK: locals only below, see fetch contract
-                return;
-            spdlog::warn("[{}] {}", self->get_name(), error);
-        });
-}'
-    [ "$status" -eq 0 ]
-}
-
-# thread context
-
-@test "an observer callback (Owner* self) is main-thread and not a violation" {
-    run_gate 'void W::attach() {
-    auto token = lifetime_.token();
-    obs_ = helix::ui::observe<int>(subj, this, [token](W* self, int v) {
-        if (token.expired())
-            return;
-        self->apply(v);
-    }, lifetime);
-}'
-    [ "$status" -eq 0 ]
-}
-
-@test "a queue_update body is main-thread and not a violation" {
-    run_gate 'void W::f() {
-    helix::ui::queue_update("W::f", [this, token]() {
-        if (token.expired())
-            return;
-        member_ = 1;
-    });
-}'
-    [ "$status" -eq 0 ]
-}
-
-@test "a modal button callback is main-thread and not a violation" {
-    run_gate 'void W::f() {
-    runout_modal_.set_on_purge([this, token]() {
-        if (token.expired())
-            return;
-        user_took_manual_action_ = true;
-    });
-}'
-    [ "$status" -eq 0 ]
-}
-
-@test "an API callback is background even when it calls a main-thread helper later" {
-    run_gate 'void W::f() {
+@test "flags a guard before a later helper call, a braced guard, and a loop before the defer" {
+    run_gate 'void W::helper() {
     api_->timelapse().get_settings(
         [this, tok](const Settings&) {
             if (tok.expired() || !wizard_active_)
                 return;
             tok.defer([this]() { done(); });
         });
-}'
-    [ "$status" -eq 1 ]
 }
-
-# block shapes
-
-@test "a braced { return; } guard followed by a member access is a violation" {
-    run_gate 'void W::f() {
+void W::braced() {
     api_->go([this, tok]() {
         if (tok.expired()) {
             return;
         }
         scan_in_flight_ = false;
     });
-}'
-    [ "$status" -eq 1 ]
-    [[ "$output" != *'redundant'* ]]
 }
-
-@test "a loop between the guard and the defer does not end the scan" {
-    run_gate 'void W::f() {
+void W::loop() {
     api->get_devices([this, token, wanted](const std::vector<Dev>& devices) {
         if (token.expired())
             return;
@@ -232,7 +169,11 @@ run_gate() {
     });
 }'
     [ "$status" -eq 1 ]
-    [[ "$output" == *'redundant'* ]]
+    local want
+    for want in 'case.cpp:4: L081 Mechanism C (redundant guard)' 'case.cpp:11: L081 Mechanism C:' \
+        'case.cpp:19: L081 Mechanism C (redundant guard)'; do
+        contains "$want" "$output" || { echo "not flagged: $want"; echo "$output"; return 1; }
+    done
 }
 
 # --staged-only content
@@ -265,4 +206,3 @@ setup_tmp_repo() {
     [ "$status" -eq 1 ]
     contains "Mechanism C" "$output"
 }
-

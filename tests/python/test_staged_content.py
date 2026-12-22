@@ -96,126 +96,33 @@ def test_read_index_blobs_completes_on_a_2000_file_staged_set(tmp_path):
         assert content == f"void f{i}() {{ return {i}; }}\n"
 
 
-def test_staged_paths_handles_non_ascii_quoted_and_spaced_names(tmp_path):
-    """`git diff --cached --name-only` (no `-z`) C-quotes a path holding a
-    non-ASCII byte or a literal `"` - the string `"caf\\303\\251.txt"` comes
-    back instead of the real name `café.txt`, and that mangled text then
-    fails to resolve against the index at all. `-z` disables the quoting.
-    """
+def test_every_staged_file_reads_back_its_own_index_content(tmp_path):
+    # git quotes a non-ASCII or quoted name without -z, and reads a newline in a
+    # name as a second batch request.
+    odd = ["café.txt", 'a "quoted" name.txt', "a spaced name.txt", "dir/line1\nline2.txt"]
     _init_repo(tmp_path)
-    _write(tmp_path, "café.txt", "unicode name\n")
-    _write(tmp_path, 'a "quoted" name.txt', "quoted name\n")
-    _write(tmp_path, "a spaced name.txt", "spaced name\n")
+    _write(tmp_path, "src/old.txt", "".join(f"line{i}\n" for i in range(10)))
+    _write(tmp_path, "src/sub/deep.txt", "deep\n")
+    _write(tmp_path, "zzz.txt", "committed\n")
+    _commit(tmp_path)
+    subprocess.run(["git", "mv", "src/old.txt", "src/new.txt"], cwd=tmp_path, check=True)
+    staged = {rel: f"staged {i}\n" for i, rel in enumerate([*odd, "zzz.txt"])}
+    staged["src/new.txt"] = "".join(f"line{i}\n" for i in range(9)) + "EXTRA\n"
+    for rel, text in staged.items():
+        _write(tmp_path, rel, text)
     _stage(tmp_path)
+    _write(tmp_path, "zzz.txt", "unstaged\n")
+    _write(tmp_path, "untracked.txt", "wip\n")
 
     paths = staged_content.staged_paths(root=tmp_path)
-    assert "café.txt" in paths
-    assert 'a "quoted" name.txt' in paths
-    assert "a spaced name.txt" in paths
+    assert sorted(paths) == sorted(staged)  # a rename is listed by its new name
+    assert dict(staged_content.read_index_blobs(paths, root=tmp_path)) == staged
 
-    blobs = dict(staged_content.read_index_blobs(paths, root=tmp_path))
-    assert blobs["café.txt"] == "unicode name\n"
-    assert blobs['a "quoted" name.txt'] == "quoted name\n"
-    assert blobs["a spaced name.txt"] == "spaced name\n"
+    # A missing name and a tree are skipped without losing the entry after them.
+    items = [("gone", ":no such file here"), ("sub", "HEAD:src"), ("z", "HEAD:zzz.txt")]
+    assert dict(staged_content.catfile_batch(items, root=tmp_path)) == {"z": "committed\n"}
 
-
-def test_staged_paths_includes_a_renamed_and_edited_file(tmp_path):
-    """The default `ACMRT` filter must see a rename that also carries an
-    edit (`R` below 100% similarity) - the old `ACM`-only default silently
-    dropped it, so `git diff --cached --name-only` reported nothing at all
-    for a `git mv` plus a content change. `--name-only` reports only the
-    DESTINATION path for a rename, and that path already resolves in the
-    index like any other entry.
-    """
-    _init_repo(tmp_path)
-    _write(tmp_path, "src/old.cpp", "\n".join(f"line{i}" for i in range(10)) + "\n")
-    _commit(tmp_path)
-    subprocess.run(["git", "mv", "src/old.cpp", "src/new.cpp"], cwd=tmp_path, check=True)
-    _write(tmp_path, "src/new.cpp",
-           "\n".join(f"line{i}" for i in range(9)) + "\nEXTRA\n")
-    _stage(tmp_path)
-
-    paths = staged_content.staged_paths(root=tmp_path, suffixes=(".cpp",))
-    assert paths == ["src/new.cpp"]
-    assert "src/old.cpp" not in paths
-
-    blobs = dict(staged_content.read_index_blobs(paths, root=tmp_path))
-    assert "EXTRA" in blobs["src/new.cpp"]
-
-
-def test_catfile_batch_skips_a_missing_revision_without_desyncing(tmp_path):
-    """A label with no blob at its revision (a path never staged) reports
-    `missing` and must be skipped cleanly - a caller mixing real and bogus
-    revisions in one batch must still get every real one back, in order.
-    """
-    _init_repo(tmp_path)
-    _write(tmp_path, "a.txt", "a\n")
-    _write(tmp_path, "b.txt", "b\n")
-    _stage(tmp_path)
-
-    items = [("a", ":a.txt"), ("missing", ":never-staged.txt"), ("b", ":b.txt")]
-    result = dict(staged_content.catfile_batch(items, root=tmp_path))
-    assert result == {"a": "a\n", "b": "b\n"}
-
-
-def test_a_staged_path_with_an_embedded_newline_does_not_desync_its_neighbors(tmp_path):
-    """`cat-file --batch`'s protocol is one revision per line. `-z` delivers
-    a path holding a literal `\\n` as the real byte (fixing the round-1
-    quoting bug), but writing that revision straight into the batch stream
-    reads as TWO requests to git - which consumes the `readline()` meant for
-    the next real entry, silently dropping it along with the odd path
-    itself. Three files ordered `aaa.txt`, a newline-named file, `zzz.txt`:
-    all three must read back correctly, not just the first.
-    """
-    _init_repo(tmp_path)
-    _write(tmp_path, "aaa.txt", "aaa content\n")
-    _write(tmp_path, "zzz.txt", "zzz content\n")
-    _commit(tmp_path)
-    _write(tmp_path, "aaa.txt", "aaa content 2\n")
-    newline_rel = "dir/line1\nline2.txt"
-    _write(tmp_path, newline_rel, "newline content\n")
-    _write(tmp_path, "zzz.txt", "zzz content 2\n")
-    _stage(tmp_path)
-
-    paths = staged_content.staged_paths(root=tmp_path)
-    assert "aaa.txt" in paths
-    assert newline_rel in paths
-    assert "zzz.txt" in paths
-
-    blobs = dict(staged_content.read_index_blobs(paths, root=tmp_path))
-    assert blobs["aaa.txt"] == "aaa content 2\n"
-    assert blobs[newline_rel] == "newline content\n"
-    assert blobs["zzz.txt"] == "zzz content 2\n"
-
-
-def test_catfile_batch_reads_past_a_tree_without_desyncing(tmp_path):
-    _init_repo(tmp_path)
-    _write(tmp_path, "d/sub/x.txt", "inner\n")
-    _write(tmp_path, "d/y.txt", "after\n")
-    _commit(tmp_path)
-    got = dict(staged_content.catfile_batch(
-        [("sub", "HEAD:d/sub"), ("y", "HEAD:d/y.txt")], tmp_path))
-    assert got == {"y": "after\n"}
-
-
-def test_tree_files_reads_the_index_not_the_working_tree(tmp_path):
-    _init_repo(tmp_path)
-    _write(tmp_path, "ui/a.xml", "committed\n")
-    _write(tmp_path, "ui/sub/b.xml", "nested\n")
-    _commit(tmp_path)
-    _write(tmp_path, "ui/a.xml", "staged\n")
-    _stage(tmp_path)
-    _write(tmp_path, "ui/a.xml", "unstaged\n")
-    _write(tmp_path, "ui/untracked.xml", "wip\n")
-    assert dict(staged_content.tree_files(None, ("ui",), tmp_path)) == {
-        "ui/a.xml": "staged\n", "ui/sub/b.xml": "nested\n"}
-    assert dict(staged_content.tree_files("HEAD", ("ui",), tmp_path, recursive=False)) == {
-        "ui/a.xml": "committed\n"}
-
-
-def test_catfile_batch_skips_a_missing_name_containing_spaces(tmp_path):
-    _init_repo(tmp_path)
-    _write(tmp_path, "b.txt", "b\n")
-    _stage(tmp_path)
-    items = [("x", ":no such file here"), ("b", ":b.txt")]
-    assert dict(staged_content.catfile_batch(items, root=tmp_path)) == {"b": "b\n"}
+    tree = dict(staged_content.tree_files(None, (".",), tmp_path))
+    assert tree["zzz.txt"] == "staged 4\n" and tree["src/new.txt"] == staged["src/new.txt"]
+    assert dict(staged_content.tree_files("HEAD", ("src",), tmp_path, recursive=False)) == {
+        "src/old.txt": "".join(f"line{i}\n" for i in range(10))}

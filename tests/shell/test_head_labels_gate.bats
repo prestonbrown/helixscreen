@@ -25,42 +25,39 @@ run_gate() {
 
 # --- shapes that must fail ---------------------------------------------------
 
-@test "flags a ToolInfo display_label read as head text" {
-    run_gate label 'std::string f(const ToolInfo& t) {
-    return t.display_label;
-}'
-    [ "$status" -eq 1 ]
-    contains "[display-label]" "$output"
-    contains ":2:" "$output"
-}
-
-@test "flags a raw ExtruderInfo display_name read, by variable and by map access" {
-    run_gate extname 'void f(const PrinterTemperatureState& s) {
+@test "flags head text read from the wrong source, and an annotation stays on its statement" {
+    run_gate loud 'void f(const ToolInfo& t, const PrinterTemperatureState& s, int tool) {
+    auto a = t.display_label;
     for (const auto& [name, info] : s.extruders()) {
         title = info.display_name;
     }
     const ExtruderInfo& e = s.extruders().at("extruder");
     other = e.display_name;
     third = s.extruders()["extruder1"].display_name;
+    auto b = tool_label(head.representative_tool(active));
+    auto c = active_tool_label(tool_label(i), tools.active_tool_index(), form);
+    auto d = active_tool_badge_label(name, head.tool);
+    auto g = active_tool_name_label(tool_label(heads[i].tool), heads[i].tool);
+    api->execute_gcode(
+        "T" + std::to_string(tool));
+    auto q = fmt::format("T{}", tool); // HEAD_LABEL_OK: lane macro
+    api->execute_gcode(fmt::format("T{}", tool));
 }'
     [ "$status" -eq 1 ]
-    contains ":3: [extruder-name]" "$output"
-    contains ":6: [extruder-name]" "$output"
-    contains ":7: [extruder-name]" "$output"
-}
+    local want
+    for want in '2: [display-label]' '4: [extruder-name]' '7: [extruder-name]' '8: [extruder-name]' \
+        '9: [tool-label]' '10: [tool-label]' '11: [tool-label]' '12: [tool-label]' \
+        '14: [head-command]' '16: [head-command]'; do
+        contains ":$want" "$output" || { echo "not flagged: $want"; echo "$output"; return 1; }
+    done
+    lacks ":15: [head-command]" "$output"
 
-@test "flags a label function fed representative_tool, active_tool_index or a head" {
-    run_gate fed 'void f() {
-    auto a = tool_label(head.representative_tool(active));
-    auto b = active_tool_label(tool_label(i), tools.active_tool_index(), form);
-    auto c = active_tool_badge_label(name, head.tool);
-    auto d = active_tool_name_label(tool_label(heads[i].tool), heads[i].tool);
+    # A token on any line of a split statement covers it.
+    run_gate split_ok 'void f(int t) {
+    api->execute_gcode(
+        "T" + std::to_string(t)); // HEAD_LABEL_OK: a lane macro
 }'
-    [ "$status" -eq 1 ]
-    contains ":2: [tool-label]" "$output"
-    contains ":3: [tool-label]" "$output"
-    contains ":4: [tool-label]" "$output"
-    contains ":5: [tool-label]" "$output"
+    [ "$status" -eq 0 ] || fail "$output"
 }
 
 @test "flags a T<n>, SELECT_TOOL or ACTIVATE_EXTRUDER command built from a head choice" {
@@ -79,49 +76,27 @@ run_gate() {
     contains ":6: [head-command]" "$output"
 }
 
-@test "a statement split over lines reports the flagged line and honors a token on any line" {
-    run_gate multi 'void f(int t) {
-    api->execute_gcode(
-        "T" + std::to_string(t));
-}'
-    [ "$status" -eq 1 ]
-    contains ":3: [head-command]" "$output"
-    run_gate multi_ok 'void f(int t) {
-    api->execute_gcode(
-        "T" + std::to_string(t)); // HEAD_LABEL_OK: a lane macro
-}'
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
 # --- idioms that must stay quiet ----------------------------------------------
 
-@test "an annotated line, on the line or on the comment line above, passes" {
-    run_gate annotated 'void f(const ToolInfo& t, int tool) {
+@test "annotations, lane labels, diagnostics, status keys and comments pass" {
+    run_gate quiet 'void f(const ToolInfo& t, const LaneInfo& lane, int slot, int tool) {
     auto a = t.display_label; // HEAD_LABEL_OK: a lane badge
     // HEAD_LABEL_OK: the toolchanger mounts head n
     api->execute_gcode("SELECT_TOOL T=" + std::to_string(tool));
-}'
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
-@test "an annotation does not leak onto the next statement" {
-    run_gate leak 'void f(int tool) {
-    auto a = fmt::format("T{}", tool); // HEAD_LABEL_OK: lane macro
-    api->execute_gcode(fmt::format("T{}", tool));
-}'
-    [ "$status" -eq 1 ]
-    contains ":3: [head-command]" "$output"
-    [[ "$output" != *":2: [head-command]"* ]]
-}
-
-@test "lane badges, slot labels and plain tool_label of a lane index pass" {
-    run_gate lanes 'void f(const LaneInfo& lane, int slot) {
-    auto a = helix::ui::tool_label(lane.tool);
-    auto b = active_tool_lane_label(noun, slot);
-    auto c = active_tool_label(tool_label(slot), slot, form);
-    auto d = active_head_name_label(tools.head_identity_for_tool(tools.active_tool_index()));
+    auto b = helix::ui::tool_label(lane.tool);
+    auto c = active_tool_lane_label(noun, slot);
+    auto d = active_tool_label(tool_label(slot), slot, form);
+    auto e = active_head_name_label(tools.head_identity_for_tool(tools.active_tool_index()));
     title = nozzle_display_name(name, info.display_name);
-}'
+    spdlog::info("[X] sending T{} via gcode, SELECT_TOOL T={}", tool,
+                 tool_label(head.tool));
+    auto key = "T" + std::to_string(tool);
+    auto msg = fmt::format(lv_tr("Sliced for T{}"), tool);
+    auto name = tool_label(tool);
+}
+// returns t.display_label, never "T" + std::to_string(n) for SELECT_TOOL
+/* api->execute_gcode("T{}", head.tool); tool_label(head) */
+const char* kHelp = "use display_label, not SELECT_TOOL";'
     [ "$status" -eq 0 ] || fail "$output"
 }
 
@@ -137,25 +112,3 @@ class X {
 };'
     [ "$status" -eq 0 ] || fail "$output"
 }
-
-@test "spdlog diagnostics, messages and firmware status keys pass" {
-    run_gate quiet 'void f(int tool) {
-    spdlog::info("[X] sending T{} via gcode, SELECT_TOOL T={}", tool,
-                 tool_label(head.tool));
-    auto key = "T" + std::to_string(tool);
-    auto msg = fmt::format(lv_tr("Sliced for T{}"), tool);
-    auto name = tool_label(tool);
-}'
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
-@test "comments and string text that only mention the shapes pass" {
-    run_gate comments '// returns t.display_label, never "T" + std::to_string(n) for SELECT_TOOL
-/* api->execute_gcode("T{}", head.tool); tool_label(head) */
-const char* kHelp = "use display_label, not SELECT_TOOL";
-void f() {}'
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
-# --- scope and wiring ---------------------------------------------------------
-

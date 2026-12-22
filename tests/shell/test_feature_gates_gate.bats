@@ -52,18 +52,22 @@ EOF
     contains "HELIX_HAS_WIDGET_X" "$output"
 }
 
-@test "a default the header sets without an #ifndef guard is refused" {
-    printf '#pragma once\n#define HELIX_HAS_LABEL_PRINTER 1\n' > "$ROOT/include/helix_features.h"
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "#ifndef" "$output"
-}
-
-@test "a second default for a declared gate outside the header is refused" {
-    printf '#ifndef HELIX_HAS_LABEL_PRINTER\n#define HELIX_HAS_LABEL_PRINTER 0\n#endif\n' > "$ROOT/src/ui/local.cpp"
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "src/ui/local.cpp" "$output"
+@test "each wrong shape of a gate default is refused and named" {
+    local row file text want header="$ROOT/include/helix_features.h"
+    cp "$header" "$ROOT/header.orig"
+    for row in \
+        'include/helix_features.h|#define HELIX_HAS_LABEL_PRINTER 1|#ifndef' \
+        'include/helix_features.h|#ifndef HELIX_HAS_LABEL_PRINTER\n#define HELIX_HAS_LABEL_PRINTER 1 // on\n#endif|Makefile' \
+        'src/ui/local.cpp|#ifndef HELIX_HAS_LABEL_PRINTER\n#define HELIX_HAS_LABEL_PRINTER 0\n#endif|src/ui/local.cpp' \
+        'src/ui/local.cpp|#define HELIX_HAS_LABEL_PRINTER 0|src/ui/local.cpp:1' \
+        'src/ui/local.cpp|#ifdef HELIX_HAS_LABEL_PRINTER\nint x;\n#endif|src/ui/local.cpp:1'; do
+        IFS='|' read -r file text want <<<"$row"
+        cp "$ROOT/header.orig" "$header"
+        rm -f "$ROOT/src/ui/local.cpp"
+        printf '%b\n' "$text" > "$ROOT/$file"
+        run python3 "$GATE" --root "$ROOT"
+        [ "$status" -eq 1 ] && contains "$want" "$output" || { echo "row: $row"; echo "$output"; return 1; }
+    done
 }
 
 @test "a build file passing a gate the header does not declare is named" {
@@ -87,28 +91,4 @@ EOF
     [ "$status" -eq 1 ] || fail "$output"
     contains "HELIX_HAS_SOUND" "$output"
     contains "#ifdef" "$output"
-}
-
-@test "a header default not in the exact form the Makefile reads is refused" {
-    printf '#pragma once\n#ifndef HELIX_HAS_LABEL_PRINTER\n#define HELIX_HAS_LABEL_PRINTER 1 // on\n#endif\n' \
-        > "$ROOT/include/helix_features.h"
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "#define HELIX_HAS_LABEL_PRINTER" "$output"
-    contains "Makefile" "$output"
-}
-
-@test "an unguarded redefinition of a declared gate outside the header is refused" {
-    printf '#define HELIX_HAS_LABEL_PRINTER 0\n' > "$ROOT/src/ui/local.cpp"
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "src/ui/local.cpp:1" "$output"
-}
-
-@test "#ifdef on a declared gate is refused, since every build defines it" {
-    printf '#ifdef HELIX_HAS_LABEL_PRINTER\nint x;\n#endif\n' > "$ROOT/src/ui/ifdef.cpp"
-    run python3 "$GATE" --root "$ROOT"
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "src/ui/ifdef.cpp:1" "$output"
-    contains "#if" "$output"
 }

@@ -209,29 +209,21 @@ token_of() { # <shard> <output>
     [ "$(grep -c '^give' "$POOL_LOG")" -eq 2 ]
 }
 
-@test "a shard's budget is the timeout itself on an idle host" {
-    HELIX_SHARD_HOST_LOAD=0 HELIX_SHARD_HOST_CORES=72 run scripts/shard_budget.sh 300
-    [ "$status" -eq 0 ]
-    [ "$output" = "300 100 0 72 0" ]
-}
-
-@test "a shard's budget stretches with the load other work puts on the host" {
-    HELIX_SHARD_HOST_LOAD=11700 HELIX_SHARD_HOST_CORES=72 run scripts/shard_budget.sh 300
-    [ "$output" = "492 164 11700 72 0" ]
-    HELIX_SHARD_HOST_LOAD=600 HELIX_SHARD_HOST_CORES=4 run scripts/shard_budget.sh 300
-    [ "$output" = "525 175 600 4 0" ]
-}
-
-@test "the stretch stops at twice, and a capped budget says so" {
-    HELIX_SHARD_HOST_LOAD=700 HELIX_SHARD_HOST_CORES=4 run scripts/shard_budget.sh 300
-    [ "$output" = "600 200 700 4 0" ]
-    HELIX_SHARD_HOST_LOAD=7100 HELIX_SHARD_HOST_CORES=4 run scripts/shard_budget.sh 300
-    [ "$output" = "600 200 7100 4 1" ]
-    HELIX_SHARD_HOST_LOAD=40000 HELIX_SHARD_HOST_CORES=72 run scripts/shard_budget.sh 300
-    [ "$output" = "600 200 40000 72 1" ]
-    SHARD_BUDGET_CAP_X100=150 HELIX_SHARD_HOST_LOAD=11700 HELIX_SHARD_HOST_CORES=72 \
-        run scripts/shard_budget.sh 300
-    [ "$output" = "450 150 11700 72 1" ]
+@test "a shard's budget is the timeout on an idle host and stretches with load, at most to the cap" {
+    local load cores cap want
+    while read -r load cores cap want; do
+        HELIX_SHARD_HOST_LOAD=$load HELIX_SHARD_HOST_CORES=$cores SHARD_BUDGET_CAP_X100=$cap \
+            run scripts/shard_budget.sh 300
+        [ "$status" -eq 0 ] && [ "$output" = "$want" ] ||
+            { echo "row: load=$load cores=$cores cap=$cap, want '$want', got '$output'"; return 1; }
+    done <<'EOF'
+0     72 200 300 100 0 72 0
+11700 72 200 492 164 11700 72 0
+600   4  200 525 175 600 4 0
+700   4  200 600 200 700 4 0
+7100  4  200 600 200 7100 4 1
+11700 72 150 450 150 11700 72 1
+EOF
 }
 
 @test "a shard that only a loaded host starves gets the stretched budget" {
@@ -263,23 +255,3 @@ token_of() { # <shard> <output>
     contains "Shard 2 crashed after its assertions passed (signal 11)" "$output"
     contains "One or more test shards failed" "$output"
 }
-
-# make shard-weights over a fake that writes one 0.3 s case per shard to the
-# XML report it is given, and fails FAIL_SHARD.
-weights_run() { # [make overrides...]
-    WEIGHT_BIN="$BATS_TEST_TMPDIR/fake-weights-tests"
-    cat > "$WEIGHT_BIN" <<'PY'
-#!/usr/bin/env python3
-import os, sys
-a = sys.argv[1:]
-i = a[a.index("--shard-index") + 1]
-out = next(x.split("::out=", 1)[1] for x in a if x.startswith("xml::out="))
-open(out, "w").write('<Catch2TestRun><TestCase name="case %s">'
-                     '<OverallResult success="true" durationInSeconds="0.3"/></TestCase></Catch2TestRun>' % i)
-sys.exit(1 if i == os.environ.get("FAIL_SHARD") else 0)
-PY
-    chmod +x "$WEIGHT_BIN"
-    scratch_make -o test-build shard-weights TEST_BIN="$WEIGHT_BIN" SHARD_WEIGHT_RUNS=2 \
-        SHARD_WEIGHT_SHARDS=3 SHARD_WEIGHTS="$BATS_TEST_TMPDIR/w.tsv" "$@"
-}
-

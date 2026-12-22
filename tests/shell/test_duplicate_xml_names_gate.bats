@@ -52,44 +52,25 @@ run_gate() {
 
 # idioms already in ui_xml/ that must stay silent
 
-@test "accepts the same name in the two branches of <if>/<else>" {
-    # Only one branch is ever materialized, so the pair cannot coexist.
-    run_gate if_else '<?xml version="1.0"?>
+# Only one <if> branch is built, a <repeat> index or a trailing # tells siblings
+# apart, $params resolve per instantiation, and <style> names a style.
+@test "accepts repeated names that never collide at run time" {
+    run_gate quiet '<?xml version="1.0"?>
 <component>
+  <styles>
+    <style name="card_style" bg_color="#card_bg"/>
+  </styles>
   <view name="panel" extends="lv_obj">
     <if cond="palette eq 1">
       <lv_obj name="swatches" flex_flow="row"/>
       <else/>
       <lv_obj name="swatches" flex_flow="column"/>
     </if>
-  </view>
-</component>'
-    [ "$status" -eq 0 ]
-}
-
-@test "accepts a <repeat> body whose name carries the loop index" {
-    run_gate repeat_indexed '<?xml version="1.0"?>
-<component>
-  <view name="panel" extends="lv_obj">
     <lv_obj name="rows">
       <repeat count="macro_row_count">
         <ui_card name="slot_${i}"/>
       </repeat>
     </lv_obj>
-  </view>
-</component>'
-    [ "$status" -eq 0 ]
-}
-
-@test "accepts style declarations and applications sharing a name" {
-    # <style> and <bind_style*> name a STYLE, not a widget — a different
-    # namespace, and one that is meant to be referenced repeatedly.
-    run_gate styles '<?xml version="1.0"?>
-<component>
-  <styles>
-    <style name="card_style" bg_color="#card_bg"/>
-  </styles>
-  <view name="panel" extends="lv_obj">
     <lv_obj name="a">
       <style name="card_style"/>
       <bind_style name="card_style" subject="is_active" ref_value="1"/>
@@ -98,54 +79,11 @@ run_gate() {
       <style name="card_style"/>
       <bind_style_if_eq name="card_style" subject="is_active" ref_value="1"/>
     </lv_obj>
-  </view>
-</component>'
-    [ "$status" -eq 0 ]
-}
-
-@test "accepts param-interpolated names, which resolve per instantiation" {
-    run_gate dollar_param '<?xml version="1.0"?>
-<component>
-  <view name="form_field" extends="lv_obj">
     <text_input name="$input_name"/>
-    <status_pill name="$badge_name"/>
+    <status_pill name="$input_name"/>
+    <lv_obj name="cell_#"/>
+    <lv_obj name="cell_#"/>
   </view>
 </component>'
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || fail "$output"
 }
-
-@test "accepts trailing-# names, which LVGL auto-indexes per sibling group" {
-    run_gate auto_index '<?xml version="1.0"?>
-<component>
-  <view name="panel" extends="lv_obj">
-    <lv_obj name="slot_#"/>
-    <lv_obj name="slot_#"/>
-  </view>
-</component>'
-    [ "$status" -eq 0 ]
-}
-
-# opt-out
-
-# the real tree
-
-# --staged-only content
-#
-# --staged-only picks its file SET from `git diff --cached`, but must read
-# each file's STAGED content (the index blob), not the working tree. Stage a
-# violation and then revert the working file to something clean, and a gate
-# that reads the working tree reports nothing while the bad blob commits.
-
-GATE_ABS="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/scripts/check_duplicate_xml_names.py"
-
-setup_tmp_repo() {
-    TMP_REPO="$(mktemp -d "${BATS_TEST_TMPDIR:-${BATS_TMPDIR:-/tmp}}/dup-names-XXXXXX")"
-    cd "$TMP_REPO" || return 1
-    git init -q
-    git config user.email "test@example.com"
-    git config user.name "Test"
-    mkdir -p ui_xml
-    printf '<component><view>\n  <lv_label name="a"/>\n</view></component>\n' > ui_xml/base.xml
-    git add -A && git commit -qm base
-}
-

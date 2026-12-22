@@ -26,38 +26,29 @@ setup() {
     REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     PATCHES_MK="$REPO_ROOT/mk/patches.mk"
 
-    # The reset loop for each submodule is emitted as one shell line, so the
-    # libhv loop can be isolated by the submodule path inside it.
+    # The reset loop for each submodule is emitted as one shell line, told apart by
+    # the submodule path inside it.
     DRYRUN="$(scratch_make -n reset-patches 2>/dev/null)"
-    LIBHV_LOOP="$(printf '%s\n' "$DRYRUN" | grep 'for file in' | grep 'lib/libhv' || true)"
 }
 
 # The list as mk/patches.mk declares it, so the tests follow the variable rather
 # than a copy of it that can drift.
-declared_libhv_files() {
-    sed -n '/^LIBHV_PATCHED_FILES[[:space:]]*:=/,/^$/p' "$PATCHES_MK" |
-        sed 's/^LIBHV_PATCHED_FILES[[:space:]]*:=//' |
-        tr -d '\\' | tr ' \t' '\n' | grep -v '^$'
+declared_files() { # <variable>
+    sed -n "/^$1[[:space:]]*:=/,/^\$/p" "$PATCHES_MK" | sed "s/^$1[[:space:]]*:=//" |
+        tr -d '\\' | tr ' \t' '\n' | grep -v '^#' | grep -v '^$'
 }
 
-@test "reset-patches covers every LUA_PATCHED_FILES entry" {
-    local lua_loop f
-    lua_loop="$(printf '%s\n' "$DRYRUN" | grep 'for file in' | grep 'lib/lua' || true)"
-    [ -n "$lua_loop" ]
-    while IFS= read -r f; do
-        printf '%s' "$lua_loop" | grep -q -- "$f" || { echo "not reset: $f"; return 1; }
-    done < <(sed -n '/^LUA_PATCHED_FILES[[:space:]]*:=/,/^$/p' "$PATCHES_MK" |
-        sed 's/^LUA_PATCHED_FILES[[:space:]]*:=//' | tr -d '\\' | tr ' \t' '\n' | grep -v '^$')
-}
-
-@test "every declared libhv patched file is in the reset loop" {
-    while read -r f; do
-        [ -n "$f" ] || continue
-        if ! printf '%s' "$LIBHV_LOOP" | grep -q -- "$f"; then
-            echo "LIBHV_PATCHED_FILES entry not reset: $f"
-            return 1
-        fi
-    done < <(declared_libhv_files)
+@test "every declared libhv and lua patched file is in its reset loop" {
+    local row var dir loop files f
+    for row in "LIBHV_PATCHED_FILES|lib/libhv" "LUA_PATCHED_FILES|lib/lua"; do
+        IFS='|' read -r var dir <<< "$row"
+        loop="$(printf '%s\n' "$DRYRUN" | grep 'for file in' | grep "$dir" || true)"
+        files="$(declared_files "$var")"
+        [ -n "$loop" ] && [ -n "$files" ] || { echo "row $row: no loop or no list"; return 1; }
+        for f in $files; do
+            grep -qF -- "$f" <<<"$loop" || { echo "row $row: not reset: $f"; return 1; }
+        done
+    done
 }
 
 @test "reapply-patches resets before re-applying" {
@@ -73,7 +64,7 @@ declared_libhv_files() {
     local dryrun reset_at apply_at
     dryrun="$(scratch_make -n reapply-patches 2>/dev/null)"
 
-    # Reset half: the libhv restore loop, the same anchor setup() keys on.
+    # Reset half: the libhv restore loop.
     reset_at="$(printf '%s\n' "$dryrun" | grep -n 'for file in' | grep 'lib/libhv' |
         head -1 | cut -d: -f1)"
     # Apply half: dropping the stamp is precisely what makes this a FORCED
@@ -100,8 +91,7 @@ patch_paths() { sed -n 's|^+++ b/||p' "$1" | sort -u; }
             lua*) var=LUA_PATCHED_FILES ;;
             *) continue ;;
         esac
-        declared=$(sed -n "/^$var[[:space:]]*:=/,/^\$/p" "$PATCHES_MK" | sed "s/^$var[[:space:]]*:=//" |
-            tr -d '\\' | tr ' \t' '\n' | grep -v '^#' | grep -v '^$')
+        declared=$(declared_files "$var")
         while IFS= read -r f; do
             printf '%s\n' "$declared" | grep -qxF -- "$f" || missing="$missing $(basename "$p"):$f"
         done < <(patch_paths "$p")

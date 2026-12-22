@@ -169,13 +169,6 @@ plan_of() { # <stage> <changed path>...: "<verdict> <why>" for the stage
     python3 "$SELECT" --root "$REPO_ROOT" plan --changed "$(IFS=,; echo "$*")" |
         awk -F'\t' -v s="$stage" '$1 == s { print $2 " " $3 }'
 }
-plan_in() { # <root> <changed path>...: "<verdict> <why>" for the ui step in that tree
-    local root=$1
-    shift
-    python3 "$SELECT" --root "$root" plan --changed "$(IFS=,; echo "$*")" |
-        awk -F'\t' '$1 == "ui" { print $2 " " $3 }'
-}
-
 # A scratch tree with the real splash, watchdog and display-lib makefiles and a
 # dependency file for every source they name: each lists only itself, and
 # config_migrations.cpp also lists the header chain the splash reaches.
@@ -201,41 +194,24 @@ splash_plan() { # <root> <changed path>...: "<verdict> <why>" for splash-link
         awk -F'\t' '$1 == "splash-link" { print $2 " " $3 }'
 }
 
-@test "plan: splash-link runs for a header the splash reaches, not for a pure ui_xml or an app-only header" {
-    local root
+@test "plan: splash-link runs for what the splash reaches, and whenever a dependency file is missing or stale" {
+    local root row
     root=$(splash_fixture)
-    [[ "$(splash_plan "$root" include/screensaver_registry.h)" == run*config_migrations.cpp* ]] || fail "header"
-    [[ "$(splash_plan "$root" src/helix_splash.cpp)" == run* ]] || fail "splash source"
-    [[ "$(splash_plan "$root" ui_xml/home_panel.xml)" == skip* ]] || fail "ui_xml"
-    [[ "$(splash_plan "$root" src/ui/panel.cpp include/panel_only.h)" == skip* ]] || fail "app only"
-    [[ "$(splash_plan "$root" tests/unit/test_version.cpp docs/devel/BUILD_SYSTEM.md)" == skip* ]] || fail "tests"
-}
-
-@test "plan: splash-link runs for a build system change, and without a dependency file for any C++ path" {
-    local root
-    root=$(splash_fixture)
-    [[ "$(splash_plan "$root" mk/splash.mk)" == run* ]] || fail "makefile"
-    [[ "$(splash_plan "$root" lv_conf.h)" == run* ]] || fail "lv_conf"
-    [[ "$(splash_plan "$root" lib/lvgl)" == run* ]] || fail "lvgl pin"
-    [[ "$(splash_plan "$root" lib/helix-xml)" == skip* ]] || fail "helix-xml pin"
-    rm "$root/build/obj/src_helix_splash.cpp.d"
-    [[ "$(splash_plan "$root" src/ui/panel.cpp)" == run*"no dependency file"* ]] || fail "fallback"
-    [[ "$(splash_plan "$root" ui_xml/home_panel.xml)" == skip* ]] || fail "ui_xml fallback"
-}
-
-@test "plan: splash-link distrusts a dependency file older than a prerequisite or the makefiles" {
-    local root
-    root=$(splash_fixture)
-    # Every .d is fresh: the app-only header is ruled out.
-    [[ "$(splash_plan "$root" include/panel_only.h)" == skip* ]] || fail "fresh"
-    # The .d files predate the makefiles that name the sources: none is trusted,
-    # so a header only a stale .d would have left out still selects the stage.
+    for row in 'run include/screensaver_registry.h' 'run src/helix_splash.cpp' 'run mk/splash.mk' \
+        'run lv_conf.h' 'run lib/lvgl' 'skip lib/helix-xml' 'skip ui_xml/home_panel.xml' 'skip include/panel_only.h' \
+        'skip tests/unit/test_version.cpp'; do
+        [[ "$(splash_plan "$root" "${row#* }")" == "${row%% *}"* ]] || fail "row: $row"
+    done
+    # A .d older than the makefiles that name its source is not trusted.
     touch -d '2001-01-01' "$root"/build/obj/*.d
     [[ "$(splash_plan "$root" include/proc_comm.h)" == run*"no dependency file"* ]] || fail "stale vs mk"
-    # Fresh .d files, but one prerequisite is newer than its .d.
+    # Nor one older than a prerequisite.
     touch -d '+1 day' "$root"/build/obj/*.d
     touch -d '+2 days' "$root/include/screensaver_registry.h"
     [[ "$(splash_plan "$root" include/proc_comm.h)" == run*"no dependency file"* ]] || fail "stale vs header"
+    rm "$root/build/obj/src_helix_splash.cpp.d"
+    [[ "$(splash_plan "$root" src/ui/panel.cpp)" == run*"no dependency file"* ]] || fail "missing"
+    [[ "$(splash_plan "$root" ui_xml/home_panel.xml)" == skip* ]] || fail "ui_xml with a missing .d"
 }
 
 ui_files_of() { # <changed path>...: the files the ui row selects, one line
@@ -258,8 +234,8 @@ ui_files_of() { # <changed path>...: the files the ui row selects, one line
     [[ " $(ui_files_of ui_xml/history_list_row.xml) " == *" tests/ui/test_history_navigation.py "* ]]
 }
 
-@test "ui valve: the harness, globals.xml, the UI framework, startup, ctl, the mock printer and a building block (component or widget source) run every file" {
-    local p
+@test "valve: a harness, build, submodule, UI framework, oversized or unsendable change, or none, runs everything" {
+    local p many=() i
     for p in tests/ui/conftest.py tests/ui/helix/app.py ui_xml/globals.xml src/ui/ui_nav_manager.cpp include/ui_nav_manager.h \
         src/ui/theme/theme_responsive.cpp src/application/application.cpp src/remote/remote_control_server.cpp \
         src/mock/moonraker_client_mock.cpp src/api/moonraker_client_mock_gcode.cpp \
@@ -267,43 +243,30 @@ ui_files_of() { # <changed path>...: the files the ui row selects, one line
         src/ui/components/ui_button.cpp src/ui/settings/setting_group.cpp; do
         [[ "$(plan_of ui "$p")" == full* ]] || fail "$p: $(plan_of ui "$p")"
     done
-}
-
-@test "valve: the test harness, a build step or a submodule runs the whole C++ suite" {
-    [[ "$(plan_of ci-shards tests/test_main.cpp)" == "full tests/test_main.cpp changed (test harness"* ]] || fail "verdict differs"
-    [[ "$(plan_of ci-shards tests/lvgl_ui_test_fixture.cpp)" == full* ]] || fail "verdict differs"
-    [[ "$(plan_of ci-shards scripts/gen-git-hash.sh)" == full* ]] || fail "verdict differs"
-    [[ "$(plan_of ci-shards lib/lvgl)" == full* ]] || fail "verdict differs"
-    [[ "$(plan_of ci-shards patches/lvgl_x.patch)" == full* ]] || fail "verdict differs"
-    [[ "$(plan_of ci-shards lv_conf.h)" == full* ]] || fail "verdict differs"
-    [[ "$(plan_of ci-shards Makefile)" == full* ]] || fail "verdict differs"
+    for p in tests/test_main.cpp tests/lvgl_ui_test_fixture.cpp scripts/gen-git-hash.sh lib/lvgl patches/lvgl_x.patch \
+        lv_conf.h Makefile 'src/a b.cpp' 'src/a$b.cpp'; do
+        [[ "$(plan_of ci-shards "$p")" == full* ]] || fail "$p: $(plan_of ci-shards "$p")"
+    done
     # A header beside the harness is followed through the dependency files.
-    [[ "$(plan_of ci-shards tests/lvgl_ui_test_fixture.h)" == select* ]] || fail "verdict differs"
-}
+    [[ "$(plan_of ci-shards tests/lvgl_ui_test_fixture.h)" == select* ]] || fail "harness header"
 
-@test "valve: more than 200 changed paths runs the whole C++ suite" {
-    local many=() i
     for i in $(seq 1 201); do many+=("src/f$i.cpp"); done
-    [[ "$(plan_of ci-shards "${many[@]}")" == "full 201 changed paths, over 200" ]] || fail "verdict differs"
-    [[ "$(plan_of ci-shards "${many[@]:1}")" == select* ]] || fail "verdict differs"
-}
+    [[ "$(plan_of ci-shards "${many[@]}")" == "full 201 changed paths, over 200" ]] || fail "201 paths"
+    [[ "$(plan_of ci-shards "${many[@]:1}")" == select* ]] || fail "200 paths"
 
-@test "valve: a path that cannot travel as one word of TEST_SELECT_CHANGED runs the whole C++ suite" {
-    [[ "$(plan_of ci-shards 'src/a b.cpp')" == "full 'src/a b.cpp' cannot travel in TEST_SELECT_CHANGED" ]] || fail "verdict differs"
-    [[ "$(plan_of ci-shards 'src/a$b.cpp')" == full* ]] || fail "verdict differs"
-}
-
-@test "valve: no change at all runs everything" {
     python3 "$SELECT" --root "$REPO_ROOT" plan --changed "" | grep -q "^# mode	full"
-    [[ "$(plan_of ui)" == "run no change to select from" ]] || fail "verdict differs"
+    [[ "$(plan_of ui)" == "run no change to select from" ]] || fail "no change"
 }
 
-@test "valve: HELIX_GATE_FULL=1 and a release branch run everything" {
-    [[ "$(HELIX_GATE_FULL=1 plan_of ci-shards docs/x.md)" == "full HELIX_GATE_FULL=1" ]] || fail "verdict differs"
-    [[ "$(HELIX_GATE_FULL=1 plan_of ui docs/x.md)" == run* ]] || fail "verdict differs"
-    local repo="$BATS_TEST_TMPDIR/rel"
-    git init -q -b release/9.9 "$repo"
-    [[ "$(python3 "$SELECT" --root "$repo" plan --changed docs/x.md | awk -F'\t' '$1 == "ci-shards" { print $2 " " $3 }')" == "full the branch is release/9.9" ]] || fail "verdict differs"
+@test "valve: HELIX_GATE_FULL=1, a release branch and a release-prep branch run everything" {
+    [[ "$(HELIX_GATE_FULL=1 plan_of ci-shards docs/x.md)" == "full HELIX_GATE_FULL=1" ]] || fail "full flag"
+    [[ "$(HELIX_GATE_FULL=1 plan_of ui docs/x.md)" == run* ]] || fail "full flag, ui"
+    local branch repo
+    for branch in release/9.9 release-prep/v9.9.0; do
+        repo="$BATS_TEST_TMPDIR/${branch//\//-}"
+        git init -q -b "$branch" "$repo"
+        [[ "$(python3 "$SELECT" --root "$repo" plan --changed docs/x.md | awk -F'\t' '$1 == "ci-shards" { print $2 " " $3 }')" == "full the branch is $branch" ]] || fail "row: $branch"
+    done
 }
 
 # The C++ selection, on a fixture build: dependency files and a test binary
@@ -361,32 +324,12 @@ cxx() { # <root> <filter> <changed,...>: run the selector; the input file is $ro
         --filter "$2" --changed "$3" --out "$1/out.txt"
 }
 
-@test "cxx: a changed header selects the units whose dependency files list it" {
-    local root
+@test "cxx: each reach rule selects its test units" {
+    local root row changed cases why
     root=$(cxx_fixture)
-    run cxx "$root" "~[.] ~[slow]" include/b.h
-    [ "$status" -eq 0 ]
-    [ "${lines[0]}" = "SELECT 1 case(s) in 1 file(s): 1 of 10 test units reached" ]
-    [ "$(cat "$root/out.txt")" = '"case b"' ]
-}
-
-@test "cxx: a changed .cpp selects the units including the header it implements" {
-    local root
-    root=$(cxx_fixture)
-    run cxx "$root" "~[.] ~[slow]" src/a.cpp
-    [ "${lines[0]}" = "SELECT 1 case(s) in 1 file(s): 1 of 10 test units reached" ]
-    contains "tests/unit/test_a.cpp: includes include/a.h, which src/a.cpp implements" "$output"
-    # a_extra.cpp implements a.h by its longest stem prefix.
-    run cxx "$root" "~[.] ~[slow]" src/a_extra.cpp
-    [ "$(cat "$root/out.txt")" = '"case a"' ]
-}
-
-@test "cxx: a changed class reaches the units including a header that owns it behind a forward declaration" {
-    local root
-    root=$(cxx_fixture)
-    # owner.h forward-declares Part and owner.cpp includes part.h: test_g reaches
-    # Part only through Owner. user.cpp includes part.h too, but user.h names no
-    # Part, so test_h (which includes user.h) is a caller's test, not an owner's.
+    # owner.h forward-declares Part and owner.cpp includes part.h: test_g reaches Part only
+    # through Owner. user.cpp includes part.h too, but user.h names no Part, so test_h is a
+    # caller's test, not an owner's.
     printf 'class Part;\nclass Owner { Part& part(); };\n' >"$root/include/owner.h"
     printf 'class User {};\n' >"$root/include/user.h"
     printf 'obj/part.o: src/part.cpp include/part.h\n' >"$root/obj/part.d"
@@ -394,20 +337,21 @@ cxx() { # <root> <filter> <changed,...>: run the selector; the input file is $ro
     printf 'obj/user.o: src/user.cpp include/user.h include/part.h\n' >"$root/obj/user.d"
     printf 'obj/tests/test_g.o: tests/unit/test_g.cpp include/owner.h include/core.h\n' >"$root/obj/tests/test_g.d"
     printf 'obj/tests/test_h.o: tests/unit/test_h.cpp include/user.h include/core.h\n' >"$root/obj/tests/test_h.d"
-    run cxx "$root" "~[.] ~[slow]" src/part.cpp
-    [ "${lines[0]}" = "SELECT 1 case(s) in 1 file(s): 1 of 10 test units reached" ]
-    contains "tests/unit/test_g.cpp: includes include/owner.h, whose src/owner.cpp owns include/part.h" "$output"
-    [ "$(cat "$root/out.txt")" = '"case g"' ]
-    # A change to the class's header reaches the owner's units the same way.
-    run cxx "$root" "~[.] ~[slow]" include/part.h
-    [ "$(cat "$root/out.txt")" = '"case g"' ]
-}
-
-@test "cxx: a changed test unit selects itself; data selects the units that name it" {
-    local root
-    root=$(cxx_fixture)
-    run cxx "$root" "~[.] ~[slow]" tests/unit/test_e.cpp,ui_xml/c_panel.xml,tests/fixtures/d.json
-    [ "$(sort "$root/out.txt" | tr '\n' ' ')" = '"case c" "case d" "case e" ' ]
+    # changed|selected cases|reason printed
+    for row in \
+        'include/b.h|b|SELECT 1 case(s) in 1 file(s): 1 of 10 test units reached' \
+        'src/a.cpp|a|tests/unit/test_a.cpp: includes include/a.h, which src/a.cpp implements' \
+        'src/a_extra.cpp|a|SELECT' \
+        'src/part.cpp|g|tests/unit/test_g.cpp: includes include/owner.h, whose src/owner.cpp owns include/part.h' \
+        'include/part.h|g|SELECT' \
+        'tests/unit/test_e.cpp,ui_xml/c_panel.xml,tests/fixtures/d.json|c d e|SELECT' \
+        'assets/config/db.json|e|tests/unit/test_e.cpp: includes include/loader.h, whose src/loader.cpp loads assets/config/db.json'; do
+        IFS='|' read -r changed cases why <<<"$row"
+        run cxx "$root" "~[.] ~[slow]" "$changed"
+        [ "$status" -eq 0 ] && contains "$why" "$output" &&
+            [ "$(sed 's/"case \(.\)"/\1/' "$root/out.txt" | sort | xargs)" = "$cases" ] ||
+            { echo "row: $row"; echo "$output"; cat "$root/out.txt"; return 1; }
+    done
 }
 
 @test "cxx valve: reaching more than half the units runs everything" {
@@ -537,12 +481,6 @@ SH
 
 # Release gates, reruns and stamps
 
-@test "valve: a release-prep branch runs everything" {
-    local repo="$BATS_TEST_TMPDIR/relprep"
-    git init -q -b release-prep/v9.9.0 "$repo"
-    [[ "$(python3 "$SELECT" --root "$repo" plan --changed docs/x.md | awk -F'\t' '$1 == "ci-shards" { print $2 " " $3 }')" == "full the branch is release-prep/v9.9.0" ]]
-}
-
 # A clean commit in a scratch clone, so results are recorded and a rerun can
 # complete them. The selector is the real one, copied in with the gate.
 gate_clone() {
@@ -559,19 +497,29 @@ gate_clone() {
     echo "$repo"
 }
 
-@test "a narrower rerun cannot replace a row a full run recorded, and no stamp comes of it" {
-    local repo
+@test "a rerun narrower than, or different from, the recorded row refuses and stamps nothing" {
+    local repo stamp
     repo=$(gate_clone)
     export LAND_GATE_LOGDIR="$repo/build/land-gate"
     change src/a.cpp
     cd "$repo"
+    stamp="$HELIX_LAND_GATE_STAMP_DIR/$(git rev-parse HEAD)"
+    RC_unit_sweep=1 run ./scripts/land-gate.sh
+    [ "$status" -ne 0 ]
+    change src/b.cpp
+    run ./scripts/land-gate.sh --rerun ci-shards
+    [ "$status" -ne 0 ] || fail "a different selection replaced the row: $output"
+    contains "narrower than the select run" "$output"
+    [ ! -e "$stamp" ]
+
+    change src/a.cpp
     HELIX_GATE_FULL=1 RC_unit_sweep=1 run ./scripts/land-gate.sh
     [ "$status" -ne 0 ]
     contains "HELIX_GATE_FULL=1 make land-gate STAGES=ci-shards" "$output"
     run ./scripts/land-gate.sh --rerun ci-shards
     [ "$status" -ne 0 ] || fail "a selected rerun replaced a full row: $output"
     contains "narrower than the full run" "$output"
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$(git rev-parse HEAD)" ]
+    [ ! -e "$stamp" ]
     HELIX_GATE_FULL=1 run ./scripts/land-gate.sh --rerun ci-shards
     [ "$status" -eq 0 ] || fail "$output"
 }
@@ -589,28 +537,4 @@ gate_clone() {
     [ "$status" -ne 0 ] || fail "a merge of a full row into a selected run stamped: $output"
     contains "recorded under different plans" "$output"
     [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$sha" ]
-}
-
-# Docs-only quality and python triggers
-
-@test "a rerun whose selection differs from the one its row ran refuses" {
-    local repo
-    repo=$(gate_clone)
-    export LAND_GATE_LOGDIR="$repo/build/land-gate"
-    change src/a.cpp
-    cd "$repo"
-    RC_unit_sweep=1 run ./scripts/land-gate.sh
-    [ "$status" -ne 0 ]
-    change src/b.cpp
-    run ./scripts/land-gate.sh --rerun ci-shards
-    [ "$status" -ne 0 ] || fail "a different selection replaced the row: $output"
-    contains "narrower than the select run" "$output"
-}
-
-@test "cxx: a data file reaches the tests that include its loader's header, not an asset list's" {
-    local root
-    root=$(cxx_fixture)
-    run cxx "$root" "~[.] ~[slow]" assets/config/db.json
-    [ "$(cat "$root/out.txt")" = '"case e"' ] || fail "$output"
-    contains "tests/unit/test_e.cpp: includes include/loader.h, whose src/loader.cpp loads assets/config/db.json" "$output"
 }

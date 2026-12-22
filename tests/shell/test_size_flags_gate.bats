@@ -29,42 +29,20 @@ mkvar() {
     scratch_make -n PLATFORM_TARGET="$target" CROSS_COMPILE= CC=gcc CXX=g++ "$@" "print-var-$var" 2>/dev/null
 }
 
-@test "size flags: class targets build mock-free" {
+@test "size flags: class targets are mock-free with -DNDEBUG, as is a packaged build on a roomy one" {
+    local t v
     for t in $LEAN_TARGETS; do
-        mkvar "$t" ENABLE_MOCKS | grep -qE '(^|")no("|$)' || {
-            echo "$t does not set ENABLE_MOCKS := no:"
-            mkvar "$t" ENABLE_MOCKS
-            return 1
-        }
-        # The variable is only half of it — what ships is the define.
-        mkvar "$t" CXXFLAGS | grep -q 'DHELIX_ENABLE_MOCKS' && {
-            echo "$t still compiles with -DHELIX_ENABLE_MOCKS despite ENABLE_MOCKS=no:"
-            mkvar "$t" CXXFLAGS
-            return 1
-        }
-    done
-    return 0
-}
-
-@test "size flags: class targets carry -DNDEBUG in every flag set" {
-    for t in $LEAN_TARGETS; do
+        mkvar "$t" ENABLE_MOCKS | grep -qE '(^|")no("|$)' ||
+            { echo "row: $t does not set ENABLE_MOCKS := no"; return 1; }
+        # The variable is only half of it: what ships is the define.
+        mkvar "$t" CXXFLAGS | grep -q 'DHELIX_ENABLE_MOCKS' &&
+            { echo "row: $t CXXFLAGS still has -DHELIX_ENABLE_MOCKS"; return 1; }
         for v in CFLAGS CXXFLAGS SUBMODULE_CFLAGS SUBMODULE_CXXFLAGS; do
-            mkvar "$t" "$v" | grep -q 'DNDEBUG' || {
-                echo "$t is missing -DNDEBUG in $v:"
-                mkvar "$t" "$v"
-                return 1
-            }
+            mkvar "$t" "$v" | grep -q 'DNDEBUG' || { echo "row: $t $v lacks -DNDEBUG"; return 1; }
         done
     done
-    return 0
-}
-
-@test "size flags: a packaged build leaves the mocks out on a roomy target" {
-    mkvar "$CONTROL_TARGET" CXXFLAGS HELIX_PACKAGING=1 | grep -q 'DHELIX_ENABLE_MOCKS' && {
-        echo "$CONTROL_TARGET still compiles the mocks under HELIX_PACKAGING=1:"
-        mkvar "$CONTROL_TARGET" CXXFLAGS HELIX_PACKAGING=1
-        return 1
-    }
+    mkvar "$CONTROL_TARGET" CXXFLAGS HELIX_PACKAGING=1 | grep -q 'DHELIX_ENABLE_MOCKS' &&
+        { echo "row: $CONTROL_TARGET compiles the mocks under HELIX_PACKAGING=1"; return 1; }
     return 0
 }
 

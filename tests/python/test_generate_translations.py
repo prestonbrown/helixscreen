@@ -1,17 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""
-Tests for scripts/generate-translations.py
-
-These tests define the expected behavior of the translation generator script.
-They follow TDD principles - written before the implementation exists.
-
-The generator script will:
-1. Read YAML files from translations/*.yml
-2. Generate LVGL XML files (ui_xml/translations/translations_*.xml)
-"""
+"""Tests for scripts/generate_translations.py: YAML locales to the app's XML packs."""
 
 import pytest
+import re
 import sys
 from pathlib import Path
 from textwrap import dedent, indent
@@ -21,137 +13,23 @@ scripts_dir = Path(__file__).parent.parent.parent / "scripts"
 sys.path.insert(0, str(scripts_dir))
 
 
-# Test Fixtures
+_HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n<translations languages="'
+_PACK_EN = (_HEAD + 'en">\n'
+            '  <translation tag="Save &amp; Exit" en="Save &amp; Exit"/>\n'
+            '  <translation tag="Size" en="Size"/>\n'
+            '</translations>\n')
+_PACK_DE = (_HEAD + 'de">\n'
+            '  <translation tag="Save &amp; Exit" de="Speichern &amp; Schließen"/>\n'
+            '  <translation tag="Size" de="Größe"/>\n'
+            '</translations>\n')
+_PACK_JA = _HEAD + 'ja">\n  <translation tag="Size" ja="サイズ"/>\n</translations>\n'
+_PLURAL_TAGS = [
+    ("%d gadgets", "%d штуковины"), ("%d gadgets_few", "%d штуковины"),
+    ("%d gadgets_many", "%d штуковин"), ("%d gadgets_one", "%d штуковина"),
+    ("%d lanes", "%d линии"), ("%d lanes_one", "%d линия"),
+    ("%d tools", "%d инструмента"), ("%d tools_many", "%d инструментов"),
+]
 
-@pytest.fixture
-def simple_yaml_en():
-    """Simple English YAML with basic key:value translations."""
-    return dedent("""\
-        locale: en
-        translations:
-          "Settings": Settings
-          "Home": Home
-          "Cancel": Cancel
-          "Save": Save
-    """)
-
-
-@pytest.fixture
-def simple_yaml_de():
-    """Simple German YAML with basic key:value translations."""
-    return dedent("""\
-        locale: de
-        translations:
-          "Settings": Einstellungen
-          "Home": Startseite
-          "Cancel": Abbrechen
-          "Save": Speichern
-    """)
-
-
-@pytest.fixture
-def yaml_with_plurals_en():
-    """English YAML with plural forms."""
-    return dedent("""\
-        locale: en
-        translations:
-          "file_count":
-            one: "%d file"
-            other: "%d files"
-          "minute_count":
-            one: "%d minute remaining"
-            other: "%d minutes remaining"
-    """)
-
-
-@pytest.fixture
-def yaml_with_plurals_ru():
-    """Russian YAML with complex plural forms (one/few/many/other)."""
-    return dedent("""\
-        locale: ru
-        translations:
-          "file_count":
-            one: "%d файл"
-            few: "%d файла"
-            many: "%d файлов"
-            other: "%d файлов"
-          "minute_count":
-            one: "%d минута осталась"
-            few: "%d минуты осталось"
-            many: "%d минут осталось"
-            other: "%d минут осталось"
-    """)
-
-
-@pytest.fixture
-def yaml_with_missing_keys():
-    """YAML file with some missing translations (compared to English)."""
-    return dedent("""\
-        locale: fr
-        translations:
-          "Settings": Paramètres
-          "Home": Accueil
-          # Missing: Cancel, Save
-    """)
-
-
-@pytest.fixture
-def yaml_with_special_chars():
-    """YAML with special characters that need escaping."""
-    return dedent('''\
-        locale: en
-        translations:
-          "quoted_string": "Temperature: 200°C"
-          "with_ampersand": "Save & Exit"
-          "with_quotes": 'He said "Hello"'
-          "with_newline": "Line1\\nLine2"
-    ''')
-
-
-@pytest.fixture
-def expected_xml_simple():
-    """Expected XML output for simple translations."""
-    return dedent("""\
-        <?xml version="1.0" encoding="UTF-8"?>
-        <translations languages="en de">
-          <translation tag="Cancel" en="Cancel" de="Abbrechen"/>
-          <translation tag="Home" en="Home" de="Startseite"/>
-          <translation tag="Save" en="Save" de="Speichern"/>
-          <translation tag="Settings" en="Settings" de="Einstellungen"/>
-        </translations>
-    """)
-
-
-@pytest.fixture
-def sample_translations_dict():
-    """Sample parsed translations as Python dict."""
-    return {
-        "en": {
-            "Settings": "Settings",
-            "Home": "Home",
-            "Cancel": "Cancel",
-        },
-        "de": {
-            "Settings": "Einstellungen",
-            "Home": "Startseite",
-            "Cancel": "Abbrechen",
-        },
-    }
-
-
-# Test: YAML Parsing
-
-class TestParseYamlSimpleStrings:
-    """Test parsing simple key:value translations from YAML."""
-
-class TestParseYamlPluralForms:
-    """Test parsing plural forms from YAML."""
-
-# Test: XML Generation
-# Test: Validation and Warnings
-
-class TestMissingTranslationWarning:
-    """Test warning generation for missing translations."""
 
 class TestAllLanguagesHaveSameKeys:
     """Test consistency validation across language files."""
@@ -171,10 +49,6 @@ class TestAllLanguagesHaveSameKeys:
         assert len(issues) > 0
         assert any("Extra" in str(issue) for issue in issues)
 
-# Test: File Operations
-
-class TestFileOperations:
-    """Test file reading and writing operations."""
 
 class TestAtomicWrites:
     """Generated files are replaced whole: a reader never sees a partial file."""
@@ -206,46 +80,47 @@ class TestAtomicWrites:
             assert target.read_text() == "OLD"
             assert {p.name for p in tmp_path.iterdir()} <= {"translations.xml", "en.xml"}
 
-# Test: Integration / End-to-End
 
 class TestIntegration:
     """Integration tests for the full translation generation pipeline."""
 
-    def test_full_pipeline(self, tmp_path):
-        """Test complete pipeline from YAML to XML and C code."""
+    def test_each_language_gets_its_own_pack(self, tmp_path):
+        """One pack per locale (the app loads only the current one) beside the
+        combined file; a language list drops the rest but keeps the base."""
         from generate_translations import generate_all
 
-        # Setup: Create input YAML files
         yaml_dir = tmp_path / "translations"
         yaml_dir.mkdir()
+        for locale, body in {
+            "en": '"Save & Exit": "Save & Exit"\n  "Size": Size',
+            "de": '"Save & Exit": "Speichern & Schließen"\n  "Size": Größe',
+            "ja": '"Size": サイズ',
+        }.items():
+            (yaml_dir / f"{locale}.yml").write_text(
+                f"locale: {locale}\ntranslations:\n  {body}\n", encoding="utf-8")
 
-        (yaml_dir / "en.yml").write_text(dedent("""\
-            locale: en
-            translations:
-              "Settings": Settings
-              "Home": Home
-        """))
+        def pack(out, locale):
+            return (out / f"{locale}.xml").read_text(encoding="utf-8")
 
-        (yaml_dir / "de.yml").write_text(dedent("""\
-            locale: de
-            translations:
-              "Settings": Einstellungen
-              "Home": Startseite
-        """))
-
-        xml_dir = tmp_path / "ui_xml" / "translations"
-
-        # Execute
-        result = generate_all(
-            yaml_dir=yaml_dir,
-            xml_output_dir=xml_dir,
-        )
-
-        # Verify
+        everything = tmp_path / "nested" / "all"
+        result = generate_all(yaml_dir=yaml_dir, xml_output_dir=everything)
         assert result.success
-        assert (xml_dir / "translations.xml").exists()
-        assert (xml_dir / "en.xml").exists()
-        assert (xml_dir / "de.xml").exists()
+        assert sorted(p.name for p in everything.iterdir()) == [
+            "de.xml", "en.xml", "ja.xml", "translations.xml"]
+        assert pack(everything, "en") == _PACK_EN
+        assert pack(everything, "de") == _PACK_DE
+        assert pack(everything, "ja") == _PACK_JA
+        assert result.warnings == ["Missing 'Save & Exit' in ja"]
+
+        for languages in (["de"], ["en", "de"]):
+            some = tmp_path / "-".join(languages)
+            result = generate_all(yaml_dir=yaml_dir, xml_output_dir=some, languages=languages)
+            assert result.success
+            assert sorted(p.name for p in some.iterdir()) == [
+                "de.xml", "en.xml", "translations.xml"], languages
+            assert 'languages="de en"' in pack(some, "translations")
+            assert any("Dropped" in w and "ja" in w for w in result.warnings)
+
 
     def test_pipeline_reports_warnings(self, tmp_path):
         """Pipeline reports warnings for missing translations."""
@@ -286,341 +161,57 @@ class TestPluralVariantTags:
     """A YAML plural mapping becomes runtime tags helix::ui::tr_plural() reads."""
 
     @staticmethod
-    def _write(tmp_path, ru_body):
-        yaml_dir = tmp_path / "translations"
-        yaml_dir.mkdir()
-        (yaml_dir / "en.yml").write_text(dedent("""\
-            locale: en
-            translations:
-              "%d gadgets": "%d gadgets"
-              "Home": Home
-        """))
-        (yaml_dir / "ru.yml").write_text(
-            "locale: ru\ntranslations:\n" + indent(dedent(ru_body), "  "), encoding="utf-8"
-        )
-        return yaml_dir
-
-    def test_categories_become_suffixed_tags_and_other_the_plain_tag(self, tmp_path):
+    def _generate(tmp_path, ru_body, plurals=None):
         from generate_translations import generate_all
 
-        yaml_dir = self._write(tmp_path, """\
-              "%d gadgets":
-                one: "%d штуковина"
-                few: "%d штуковины"
-                many: "%d штуковин"
-                other: "%d штуковины"
-              "Home": Главная
+        yaml_dir = tmp_path / "translations"
+        yaml_dir.mkdir()
+        (yaml_dir / "en.yml").write_text(
+            'locale: en\ntranslations:\n  "%d gadgets": a\n  "%d lanes": b\n'
+            '  "%d tools": c\n  "Home": Home\n')
+        (yaml_dir / "ru.yml").write_text(
+            "locale: ru\ntranslations:\n" + indent(dedent(ru_body), "  "), encoding="utf-8")
+        if plurals:
+            (yaml_dir / "plurals").mkdir()
+            (yaml_dir / "plurals" / "ru.yml").write_text(
+                "locale: ru\ntranslations:\n" + indent(dedent(plurals), "  "), encoding="utf-8")
+        return generate_all(yaml_dir=yaml_dir, xml_output_dir=tmp_path / "xml")
+
+    def test_categories_become_suffixed_tags_and_other_the_plain_tag(self, tmp_path):
+        result = self._generate(tmp_path, """\
+            "%d gadgets":
+              one: "%d штуковина"
+              few: "%d штуковины"
+              many: "%d штуковин"
+              other: "%d штуковины"
+            "%d lanes":
+              one: "%d линия"
+              other: "%d линии"
+            "%d tools": "%d инструмента"
+            "Home": Главная
+        """, plurals="""\
+            "%d tools":
+              many: "%d инструментов"
         """)
-        xml_dir = tmp_path / "xml"
-        result = generate_all(yaml_dir=yaml_dir, xml_output_dir=xml_dir)
         assert result.success, result.errors
         assert not any("gadgets" in w for w in result.warnings)
-
+        xml_dir = tmp_path / "xml"
         ru = (xml_dir / "ru.xml").read_text(encoding="utf-8")
-        assert '<translation tag="%d gadgets" ru="%d штуковины"/>' in ru
-        assert '<translation tag="%d gadgets_one" ru="%d штуковина"/>' in ru
-        assert '<translation tag="%d gadgets_few" ru="%d штуковины"/>' in ru
-        assert '<translation tag="%d gadgets_many" ru="%d штуковин"/>' in ru
-        assert "gadgets_other" not in ru
-
+        assert re.findall(r'tag="(%d [^"]*)" ru="([^"]*)"', ru) == _PLURAL_TAGS
         master = (xml_dir / "translations.xml").read_text(encoding="utf-8")
         assert 'tag="%d gadgets_many" ru="%d штуковин"' in master
         # English stays flat: no variant tags for a locale without a mapping.
-        en = (xml_dir / "en.xml").read_text(encoding="utf-8")
-        assert "gadgets_" not in en
+        assert "gadgets_" not in (xml_dir / "en.xml").read_text(encoding="utf-8")
 
-    def test_absent_category_emits_no_tag(self, tmp_path):
-        from generate_translations import generate_all
-
-        yaml_dir = self._write(tmp_path, """\
-              "%d gadgets":
-                one: "%d штуковина"
-                other: "%d штуковины"
-              "Home": Главная
-        """)
-        xml_dir = tmp_path / "xml"
-        assert generate_all(yaml_dir=yaml_dir, xml_output_dir=xml_dir).success
-        ru = (xml_dir / "ru.xml").read_text(encoding="utf-8")
-        assert "gadgets_one" in ru
-        assert "gadgets_few" not in ru
-        assert "gadgets_many" not in ru
-
-    def test_mapping_without_other_fails(self, tmp_path):
-        from generate_translations import generate_all
-
-        yaml_dir = self._write(tmp_path, """\
-              "%d gadgets":
-                one: "%d штуковина"
-                few: "%d штуковины"
-              "Home": Главная
-        """)
-        result = generate_all(yaml_dir=yaml_dir, xml_output_dir=tmp_path / "xml")
+    @pytest.mark.parametrize("ru_body, plurals, said", [
+        ('"%d gadgets":\n  one: "a"\n  few: "b"\n', None, "other"),
+        ('"%d gadgets":\n  one: "a"\n  lots: "b"\n  other: "c"\n', None, "lots"),
+        ('"%d gadgets": ""\n', '"%d gadgets":\n  one: "a"\n', "other"),
+    ], ids=["no other", "unknown category", "blank locale value"])
+    def test_a_broken_plural_mapping_fails_and_writes_nothing(self, tmp_path, ru_body, plurals, said):
+        result = self._generate(tmp_path, ru_body, plurals)
         assert not result.success
-        assert any("'%d gadgets'" in e and "other" in e for e in result.errors)
+        assert any("'%d gadgets'" in e and said in e for e in result.errors), result.errors
         assert not (tmp_path / "xml" / "translations.xml").exists()
 
-    def test_unknown_category_fails(self, tmp_path):
-        from generate_translations import generate_all
 
-        yaml_dir = self._write(tmp_path, """\
-              "%d gadgets":
-                one: "%d штуковина"
-                lots: "%d штуковин"
-                other: "%d штуковины"
-              "Home": Главная
-        """)
-        result = generate_all(yaml_dir=yaml_dir, xml_output_dir=tmp_path / "xml")
-        assert not result.success
-        assert any("lots" in e for e in result.errors)
-
-
-    def test_plural_file_forms_join_the_locale_files_other_form(self, tmp_path):
-        from generate_translations import generate_all
-
-        yaml_dir = self._write(tmp_path, """\
-              "%d gadgets": "%d штуковины"
-              "Home": Главная
-        """)
-        (yaml_dir / "plurals").mkdir()
-        (yaml_dir / "plurals" / "ru.yml").write_text(dedent("""\
-            locale: ru
-            translations:
-              "%d gadgets":
-                one: "%d штуковина"
-                many: "%d штуковин"
-        """), encoding="utf-8")
-        xml_dir = tmp_path / "xml"
-        result = generate_all(yaml_dir=yaml_dir, xml_output_dir=xml_dir)
-        assert result.success, result.errors
-        ru = (xml_dir / "ru.xml").read_text(encoding="utf-8")
-        assert '<translation tag="%d gadgets" ru="%d штуковины"/>' in ru
-        assert '<translation tag="%d gadgets_one" ru="%d штуковина"/>' in ru
-        assert '<translation tag="%d gadgets_many" ru="%d штуковин"/>' in ru
-
-    def test_plural_forms_under_a_blank_locale_value_fail(self, tmp_path):
-        from generate_translations import generate_all
-
-        yaml_dir = self._write(tmp_path, """\
-              "%d gadgets": ""
-              "Home": Главная
-        """)
-        (yaml_dir / "plurals").mkdir()
-        (yaml_dir / "plurals" / "ru.yml").write_text(
-            'locale: ru\ntranslations:\n  "%d gadgets":\n    one: "%d штуковина"\n',
-            encoding="utf-8")
-        result = generate_all(yaml_dir=yaml_dir, xml_output_dir=tmp_path / "xml")
-        assert not result.success
-        assert any("'%d gadgets'" in e and "other" in e for e in result.errors)
-
-
-# Per-Locale XML Output (for runtime lazy loading)
-
-
-class TestPerLocaleXmlOutput:
-    """Tests for write_per_locale_xml() — each locale gets its own XML file.
-
-    Runtime reason: loading the combined translations.xml (all 9 langs) into
-    lv_translation_pack_t costs ~500-700 KB of heap. Loading only the current
-    locale costs ~60-80 KB. The generator emits one XML per locale so the app
-    can load on demand.
-    """
-
-    def test_emits_one_file_per_locale(self, tmp_path):
-        from generate_translations import write_per_locale_xml
-
-        translations = {
-            "en": {"Settings": "Settings", "Home": "Home"},
-            "de": {"Settings": "Einstellungen", "Home": "Startseite"},
-            "fr": {"Settings": "Paramètres", "Home": "Accueil"},
-        }
-
-        written = write_per_locale_xml(translations, tmp_path)
-
-        assert len(written) == 3
-        assert (tmp_path / "en.xml").exists()
-        assert (tmp_path / "de.xml").exists()
-        assert (tmp_path / "fr.xml").exists()
-
-    def test_each_file_contains_only_its_locale(self, tmp_path):
-        from generate_translations import write_per_locale_xml
-
-        translations = {
-            "en": {"Settings": "Settings"},
-            "de": {"Settings": "Einstellungen"},
-        }
-
-        write_per_locale_xml(translations, tmp_path)
-
-        de_content = (tmp_path / "de.xml").read_text(encoding="utf-8")
-        en_content = (tmp_path / "en.xml").read_text(encoding="utf-8")
-
-        # de.xml declares only the German language and contains only German
-        assert 'languages="de"' in de_content
-        assert "Einstellungen" in de_content
-        # English strings must NOT leak into German file — leaking would
-        # negate the heap savings of per-locale loading
-        assert 'en="Settings"' not in de_content
-
-        # Symmetric check for English
-        assert 'languages="en"' in en_content
-        assert "Einstellungen" not in en_content
-
-    def test_creates_parent_directory(self, tmp_path):
-        from generate_translations import write_per_locale_xml
-
-        deep = tmp_path / "nested" / "dir"
-        write_per_locale_xml({"en": {"Home": "Home"}}, deep)
-
-        assert (deep / "en.xml").exists()
-
-    def test_full_pipeline_emits_per_locale_xml(self, tmp_path):
-        """The end-to-end generate_all() pipeline emits per-locale XMLs alongside
-        the combined translations.xml."""
-        from generate_translations import generate_all
-
-        yaml_dir = tmp_path / "translations"
-        yaml_dir.mkdir()
-        (yaml_dir / "en.yml").write_text(dedent("""\
-            locale: en
-            translations:
-              "Home": Home
-        """))
-        (yaml_dir / "de.yml").write_text(dedent("""\
-            locale: de
-            translations:
-              "Home": Startseite
-        """))
-
-        xml_dir = tmp_path / "ui_xml" / "translations"
-        result = generate_all(
-            yaml_dir=yaml_dir,
-            xml_output_dir=xml_dir,
-        )
-
-        assert result.success
-        # Combined file still exists (backward compat + dev tooling)
-        assert (xml_dir / "translations.xml").exists()
-        # Per-locale files exist for each YAML locale
-        assert (xml_dir / "en.xml").exists()
-        assert (xml_dir / "de.xml").exists()
-
-
-# Language Whitelist (HELIX_LANG filter)
-
-
-class TestLanguageWhitelist:
-    """Tests for the --languages CLI flag / `languages` parameter to generate_all().
-
-    Purpose: allow platform Makefiles (e.g. memory-constrained device builds)
-    to ship only a subset of the per-locale packs. Base locale is always kept
-    as a fallback.
-    """
-
-    def test_filters_to_requested_locales(self, tmp_path):
-        from generate_translations import generate_all
-
-        yaml_dir = tmp_path / "translations"
-        yaml_dir.mkdir()
-        for locale, greeting in [("en", "Hello"), ("de", "Hallo"),
-                                 ("fr", "Bonjour"), ("ja", "こんにちは")]:
-            (yaml_dir / f"{locale}.yml").write_text(dedent(f"""\
-                locale: {locale}
-                translations:
-                  "Hello": {greeting}
-            """))
-
-        xml_dir = tmp_path / "xml"
-        result = generate_all(
-            yaml_dir=yaml_dir,
-            xml_output_dir=xml_dir,
-            languages=["en", "de"],
-        )
-
-        assert result.success
-        # Requested locales present
-        assert (xml_dir / "en.xml").exists()
-        assert (xml_dir / "de.xml").exists()
-        # Excluded locales absent: this is the whole point of the filter
-        assert not (xml_dir / "fr.xml").exists()
-        assert not (xml_dir / "ja.xml").exists()
-        assert 'languages="de en"' in (xml_dir / "translations.xml").read_text(encoding="utf-8")
-
-    def test_base_locale_always_kept(self, tmp_path):
-        """Even if the whitelist omits the base locale, it's retained as
-        fallback. Without this, non-English builds that request only 'de'
-        would have no English strings to fall back to on missing keys."""
-        from generate_translations import generate_all
-
-        yaml_dir = tmp_path / "translations"
-        yaml_dir.mkdir()
-        (yaml_dir / "en.yml").write_text(dedent("""\
-            locale: en
-            translations:
-              "Hello": Hello
-        """))
-        (yaml_dir / "de.yml").write_text(dedent("""\
-            locale: de
-            translations:
-              "Hello": Hallo
-        """))
-
-        xml_dir = tmp_path / "xml"
-        result = generate_all(
-            yaml_dir=yaml_dir,
-            xml_output_dir=xml_dir,
-            languages=["de"],  # omits base_locale="en"
-        )
-
-        assert result.success
-        assert (xml_dir / "en.xml").exists()  # forced in as fallback
-        assert (xml_dir / "de.xml").exists()
-
-    def test_none_means_all_locales(self, tmp_path):
-        """`languages=None` (the default) keeps all YAMLs — existing behavior
-        for builds that don't set HELIX_LANG."""
-        from generate_translations import generate_all
-
-        yaml_dir = tmp_path / "translations"
-        yaml_dir.mkdir()
-        for locale in ["en", "de", "fr"]:
-            (yaml_dir / f"{locale}.yml").write_text(dedent(f"""\
-                locale: {locale}
-                translations:
-                  "Hello": Hello-{locale}
-            """))
-
-        xml_dir = tmp_path / "xml"
-        result = generate_all(
-            yaml_dir=yaml_dir,
-            xml_output_dir=xml_dir,
-        )
-
-        assert result.success
-        for locale in ["en", "de", "fr"]:
-            assert (xml_dir / f"{locale}.xml").exists()
-
-    def test_drop_reported_in_warnings(self, tmp_path):
-        """Dropped locales are reported so builds log what they stripped."""
-        from generate_translations import generate_all
-
-        yaml_dir = tmp_path / "translations"
-        yaml_dir.mkdir()
-        for locale in ["en", "de", "fr", "ja"]:
-            (yaml_dir / f"{locale}.yml").write_text(dedent(f"""\
-                locale: {locale}
-                translations:
-                  "Hello": hello-{locale}
-            """))
-
-        result = generate_all(
-            yaml_dir=yaml_dir,
-            xml_output_dir=tmp_path / "xml",
-            languages=["en"],
-        )
-
-        assert result.success
-        assert any("Dropped" in w for w in result.warnings)
-        dropped_msg = " ".join(result.warnings)
-        assert "de" in dropped_msg
-        assert "fr" in dropped_msg
-        assert "ja" in dropped_msg

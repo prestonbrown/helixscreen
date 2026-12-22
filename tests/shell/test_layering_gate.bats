@@ -52,14 +52,33 @@ layering() {
     contains "Layering: src/printer/clean.cpp <reason>" "$output"
 }
 
-@test "an upward include spelled with a parent directory is counted" {
-    echo '#include "../ui/ui_panel_thing.h"' >> "$REPO/src/printer/clean.cpp"
+@test "parent paths, lower-layer headers, core headers and header-only ui files resolve to their layers" {
+    echo '#pragma once' > "$REPO/include/ui_nav.h"
+    mkdir -p "$REPO/include/ui" "$REPO/include/core"
+    echo '#pragma once' > "$REPO/include/ui/widget_helpers.h"
+    git -C "$REPO" add -A
+    git -C "$REPO" commit -qm "two header-only ui headers"
+    BASE=$(git -C "$REPO" rev-parse HEAD)
     echo '#pragma once' > "$REPO/src/ui/ui_panel_thing.h"
     echo '#include "ui_panel_thing.h"' > "$REPO/src/ui/ui_panel_thing.cpp"
-    commit_all "a relative include"
+    echo '#include "../ui/ui_panel_thing.h"' >> "$REPO/src/printer/clean.cpp"
+    printf '#include "ui_nav.h"\n#include "ui/widget_helpers.h"\n' >> "$REPO/src/printer/printer_state.cpp"
+    echo '#include "ui_status_banner.h"' >> "$REPO/include/printer_state.h"
+    # A core header is not upward from state, but may not include ui itself.
+    printf '#pragma once\n#include "ui_status_banner.h"\n' > "$REPO/include/core/queue_bridge.h"
+    echo '#include "core/queue_bridge.h"' > "$REPO/src/printer/core_user.cpp"
+    commit_all "upward includes"
     layering
     [ "$status" -eq 1 ]
-    contains "src/printer/clean.cpp: upward includes grew 0 -> 1" "$output"
+    local want
+    for want in "src/printer/clean.cpp: upward includes grew 0 -> 1" \
+        "src/printer/printer_state.cpp: upward includes grew 1 -> 3" \
+        "include/ui_nav.h (src/ui, ui) from state" "include/ui/widget_helpers.h (src/ui, ui) from state" \
+        "include/printer_state.h: upward includes grew 0 -> 1" \
+        "include/core/queue_bridge.h: upward includes grew 0 -> 1"; do
+        contains "$want" "$output" || { echo "not reported: $want"; echo "$output"; return 1; }
+    done
+    lacks "core_user.cpp" "$output"
 }
 
 @test "an upward include the fork point already has is grandfathered, and may be removed" {
@@ -73,44 +92,6 @@ layering() {
     layering
     [ "$status" -eq 0 ]
     contains "upward includes 1 -> 0" "$output"
-}
-
-@test "a header a lower layer owns may not start including an upper layer's header" {
-    echo '#include "ui_status_banner.h"' >> "$REPO/include/printer_state.h"
-    commit_all "toast from the state header"
-    layering
-    [ "$status" -eq 1 ]
-    contains "include/printer_state.h: upward includes grew 0 -> 1" "$output"
-}
-
-@test "a header under include/core/ belongs to core, so a state file including it is not upward" {
-    mkdir -p "$REPO/include/core"
-    echo '#pragma once' > "$REPO/include/core/queue_bridge.h"
-    echo '#include "core/queue_bridge.h"' >> "$REPO/src/printer/clean.cpp"
-    echo '#include "ui_status_banner.h"' >> "$REPO/include/core/queue_bridge.h"
-    commit_all "core header"
-    layering
-    [ "$status" -eq 1 ]
-    contains "include/core/queue_bridge.h: upward includes grew 0 -> 1" "$output"
-    lacks "clean.cpp" "$output"
-}
-
-@test "a header with no .cpp but a ui_ name or an include/ui/ path belongs to ui" {
-    echo '#pragma once' > "$REPO/include/ui_nav.h"
-    mkdir -p "$REPO/include/ui"
-    echo '#pragma once' > "$REPO/include/ui/widget_helpers.h"
-    git -C "$REPO" add -A
-    git -C "$REPO" commit -qm "two header-only ui headers"
-    BASE=$(git -C "$REPO" rev-parse HEAD)
-    echo '#include "ui_nav.h"' >> "$REPO/src/printer/clean.cpp"
-    echo '#include "ui/widget_helpers.h"' >> "$REPO/src/printer/printer_state.cpp"
-    commit_all "nav and helpers from the printer"
-    layering
-    [ "$status" -eq 1 ]
-    contains "src/printer/clean.cpp: upward includes grew 0 -> 1" "$output"
-    contains "include/ui_nav.h (src/ui, ui) from state" "$output"
-    contains "src/printer/printer_state.cpp: upward includes grew 1 -> 2" "$output"
-    contains "include/ui/widget_helpers.h (src/ui, ui) from state" "$output"
 }
 
 @test "src/printer may not include the toast manager, by the shipped ban list" {
@@ -127,4 +108,3 @@ layering() {
 #
 # A commit and a landing meet the layer map through scripts/design_ratchets.py, which
 # names each new upward include and warns (tests/shell/test_design_ratchets_gate.bats).
-

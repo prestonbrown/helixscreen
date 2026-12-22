@@ -58,7 +58,7 @@ MOCK
 
 TAB=$'\t'
 
-@test "take worktree:main is refused while the latest Build run on main failed" {
+@test "take worktree:main is refused on a red latest Build, allowed with --ack-red-main or once green" {
     mock_gh_runs "Build${TAB}failure${TAB}abc123456" "Build${TAB}success${TAB}old000000"
     run "$CLAIM" take worktree:main edit --pid "$OWNER"
     [ "$status" -eq 1 ]
@@ -67,19 +67,14 @@ TAB=$'\t'
     contains "Build abc123456" "$output"
     contains "--ack-red-main" "$output"
     contains "--branch main" "$(cat "$GH_ARGS")"
-}
-
-@test "--ack-red-main takes the claim anyway" {
-    mock_gh_runs "Build${TAB}failure${TAB}abc123456"
     run "$CLAIM" take worktree:main edit --pid "$OWNER" --ack-red-main
     [ "$status" -eq 0 ]
     contains "CLAIMED" "$output"
-}
 
-@test "a green latest run lets the take through even after an older failure" {
+    export HELIX_CLAIM_DIR="$BATS_TEST_TMPDIR/claims-green"
     mock_gh_runs "Build${TAB}success${TAB}new000000" "Build${TAB}failure${TAB}old000000"
     run "$CLAIM" take worktree:main edit --pid "$OWNER"
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || fail "$output"
 }
 
 # Build's run fails when its macOS job does, while its Build Status job, the one
@@ -103,4 +98,3 @@ TAB=$'\t'
     contains "skipping the red-main check" "$output"
     contains "CLAIMED" "$output"
 }
-

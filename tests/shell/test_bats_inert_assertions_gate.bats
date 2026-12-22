@@ -35,257 +35,61 @@ fixture() {
 
 gate() { run python3 "$GATE" --list "$WORK"; }
 
-# catches
-
-@test "flags a bare mid-body [[ ]]" {
-    fixture a.bats <<'EOF'
-%TEST% "t" {
+# One file holds every shape. The flagged ones are a bare mid-body [[ ]], (( ))
+# and ! [[ ]] (all exempt from errexit), one with a trailing comment, sites after
+# a heredoc or a quoted string that holds braces, and a second site in one body.
+# Every other [[ ]] is honored and must stay unlisted: a gate that flags those
+# gets switched off.
+@test "lists every swallowed assertion and no honored one" {
+    fixture all.bats <<'EOF'
+%TEST% "bare, arithmetic, negated, commented, two in a body" {
     [[ "$output" == *"needle"* ]]
-    [ "$status" -eq 0 ]
-}
-EOF
-    gate
-    [ "$status" -eq 1 ]
-    contains "a.bats:2" "$output"
-}
-
-@test "flags a mid-body (( )) - arithmetic is exempt from errexit too" {
-    fixture b.bats <<'EOF'
-%TEST% "t" {
     (( count == 2 ))
-    [ "$status" -eq 0 ]
-}
-EOF
-    gate
-    [ "$status" -eq 1 ]
-    contains "b.bats:2" "$output"
-}
-
-@test "flags a mid-body ! [[ ]] - the bang is exempt as well" {
-    fixture c.bats <<'EOF'
-%TEST% "t" {
     ! [[ "$output" == *"gone"* ]]
-    [ "$status" -eq 0 ]
-}
-EOF
-    gate
-    [ "$status" -eq 1 ]
-    contains "c.bats:2" "$output"
-}
-
-@test "flags a mid-body [[ ]] that carries a trailing comment" {
-    fixture d.bats <<'EOF'
-%TEST% "t" {
     [[ "$output" == *"needle"* ]]   # why this matters
     [ "$status" -eq 0 ]
 }
-EOF
-    gate
-    [ "$status" -eq 1 ]
-    contains "d.bats:2" "$output"
-}
-
-@test "a brace inside a heredoc does not end the body early and hide a site" {
-    fixture e.bats <<'EOF'
-%TEST% "t" {
+%TEST% "after a heredoc and a quoted string with braces" {
     cat > "$f" <<'CPP'
 namespace helix {
 void f() {
     int local = 1;
 }
+[[ "$1" == "--flag" ]]
 }
 CPP
     [[ "$output" == *"needle"* ]]
-    [ "$status" -eq 0 ]
-}
-EOF
-    gate
-    [ "$status" -eq 1 ]
-    contains "e.bats:9" "$output"
-}
-
-@test "a brace inside a multi-line quoted string does not hide a site either" {
-    fixture f.bats <<'EOF'
-%TEST% "t" {
-    f=$(fixture probe.cpp 'namespace helix {
+    g=$(fixture probe.cpp 'namespace helix {
 void g() {
 }
 }')
     [[ "$output" == *"needle"* ]]
     [ "$status" -eq 0 ]
 }
-EOF
-    gate
-    [ "$status" -eq 1 ]
-    contains "f.bats:6" "$output"
-}
-
-@test "counts every site in a body, not just the first" {
-    fixture g.bats <<'EOF'
-%TEST% "t" {
-    [[ "$output" == *"one"* ]]
-    [[ "$output" == *"two"* ]]
-    [ "$status" -eq 0 ]
-}
-EOF
-    gate
-    [ "$status" -eq 1 ]
-    contains "g.bats:2" "$output"
-    contains "g.bats:3" "$output"
-}
-
-# quiet
-
-@test "silent on a [[ ]] that is the last statement of its body" {
-    fixture h.bats <<'EOF'
-%TEST% "t" {
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"needle"* ]]
-}
-EOF
-    gate
-    [ "$status" -eq 0 ]
-    lacks "h.bats" "$output"
-}
-
-@test "silent on [[ ]] || fail" {
-    fixture i.bats <<'EOF'
-%TEST% "t" {
+%TEST% "honored forms" {
     [[ "$output" == *"needle"* ]] || fail "no needle"
-    [ "$status" -eq 0 ]
-}
-EOF
-    gate
-    [ "$status" -eq 0 ]
-    lacks "i.bats" "$output"
-}
-
-@test "silent on a || fail carried onto a continuation line" {
-    fixture j.bats <<'EOF'
-%TEST% "t" {
     [[ "$output" == *"a"*"b"* ]] \
         || fail "not both"
-    [ "$status" -eq 0 ]
-}
-EOF
-    gate
-    [ "$status" -eq 0 ]
-    lacks "j.bats" "$output"
-}
-
-@test "silent on [[ ]] || { ...; return 1; }" {
-    fixture k.bats <<'EOF'
-%TEST% "t" {
     [[ "$output" == *"needle"* ]] || {
         echo "no needle"
         return 1
     }
-    [ "$status" -eq 0 ]
-}
-EOF
-    gate
-    [ "$status" -eq 0 ]
-    lacks "k.bats" "$output"
-}
-
-@test "silent on control flow - && continue and && skip" {
-    fixture l.bats <<'EOF'
-%TEST% "t" {
     while read -r line; do
         [[ -z "$line" ]] && continue
-        [[ "$line" == \#* ]] && continue
     done <<< "$output"
-    [ "$status" -eq 0 ]
-}
-EOF
-    gate
-    [ "$status" -eq 0 ]
-    lacks "l.bats" "$output"
-}
-
-@test "silent on a [[ ]] used as an if condition" {
-    fixture m.bats <<'EOF'
-%TEST% "t" {
     if [[ "$output" == *"needle"* ]]; then
         echo found
     fi
-    [ "$status" -eq 0 ]
-}
-EOF
-    gate
-    [ "$status" -eq 0 ]
-    lacks "m.bats" "$output"
-}
-
-@test "silent on the accumulate-into-a-variable form" {
-    fixture n.bats <<'EOF'
-%TEST% "t" {
-    local problems=""
     [[ "$output" == *LINKED* ]] || problems="${problems}link did not run; "
     [[ "$output" != *FAIL* ]] || problems="${problems}it failed; "
-    [ -z "$problems" ] || { echo "$problems"; false; }
-}
-EOF
-    gate
-    [ "$status" -eq 0 ]
-    lacks "n.bats" "$output"
-}
-
-@test "silent on a [[ ]] that only appears inside a heredoc body" {
-    fixture o.bats <<'EOF'
-%TEST% "t" {
-    cat > "$stub" <<'SH'
-#!/usr/bin/env bash
-[[ "$1" == "--flag" ]]
-echo done
-SH
-    [ "$status" -eq 0 ]
-}
-EOF
-    gate
-    [ "$status" -eq 0 ]
-    lacks "o.bats" "$output"
-}
-
-@test "silent on POSIX [ ] and on contains/lacks" {
-    fixture p.bats <<'EOF'
-%TEST% "t" {
     [ "$status" -eq 0 ]
     contains "needle" "$output"
-    lacks "gone" "$output"
-    [ -f "$file" ]
+    [[ "$output" == *"needle"* ]]
 }
 EOF
     gate
-    [ "$status" -eq 0 ]
-    lacks "p.bats" "$output"
+    [ "$status" -eq 1 ]
+    local got
+    got=$(grep -o 'all\.bats:[0-9]*' <<<"$output" | cut -d: -f2 | sort -n | tr '\n' ' ')
+    [ "$got" = "2 3 4 5 17 22 " ] || { echo "listed lines: $got"; echo "$output"; return 1; }
 }
-
-# coverage
-
-# wiring
-#
-# A gate nobody runs is a file. The pre-commit hook, the pre-push hook and the
-# Code Quality workflow all reach it through quality-checks.sh, so the wiring
-# is pinned the same way the other gates pin theirs.
-
-# --staged-only content
-#
-# --staged-only picks its file SET from `git diff --cached`, but must read
-# each file's STAGED content (the index blob), not the working tree. Stage a
-# violation and then revert the working file to something clean, and a gate
-# that reads the working tree reports nothing while the bad blob commits.
-
-GATE_ABS="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/scripts/check_bats_inert_assertions.py"
-
-setup_tmp_repo() {
-    TMP_REPO="$(mktemp -d "${BATS_TEST_TMPDIR:-${BATS_TMPDIR:-/tmp}}/bats-inert-XXXXXX")"
-    cd "$TMP_REPO" || return 1
-    git init -q
-    git config user.email "test@example.com"
-    git config user.name "Test"
-    mkdir -p tests/shell
-    printf '#!/usr/bin/env bats\n@test "clean" {\n    [ -f foo ]\n}\n' > tests/shell/foo.bats
-    git add -A && git commit -qm base
-}
-

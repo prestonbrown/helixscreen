@@ -124,69 +124,16 @@ pr_checkout() { # <dir>
     contains "src/ui/panel.cpp: get_printer_state() inside a class that receives PrinterState grew 0 -> 1" "$output"
 }
 
-# Rebases BASE onto a commit holding the current changes, so the next commit is
-# the branch under test.
-rebase_here() {
-    git -C "$REPO" add -A
-    git -C "$REPO" commit -qm "${1:-base}"
-    BASE=$(git -C "$REPO" rev-parse HEAD)
-}
-
-# --- one bare name, two classes -------------------------------------------------
-
-# A second class named Panel, in namespace other and in its own files. It does
-# not receive the dependency. `qualified` defines its method with the full
-# name at global scope instead of inside a namespace block.
-namesake() {
-    cat > "$REPO/include/other_panel.h" <<'EOF'
-namespace other {
-class Panel {
-  public:
-    void refresh();
-};
-}  // namespace other
-EOF
-    if [ "${1:-}" = qualified ]; then
-        cat > "$REPO/src/ui/other_panel.cpp" <<'EOF'
-void other::Panel::refresh() {
-}
-EOF
-    else
-        cat > "$REPO/src/ui/other_panel.cpp" <<'EOF'
-namespace other {
-void Panel::refresh() {
-}
-}  // namespace other
-EOF
-    fi
-    rebase_here "a namesake"
-}
-
-@test "global access in a static member (inline or out-of-line), a free function, a lambda outside the class, a class without the parameter, or a comment is not counted" {
+@test "the legitimate neighbors of every ratcheted shape pass" {
+    # Global access in a static member, or outside a class that receives the dependency.
     inject "void Panel::on_clicked(" "get_printer_state().touch();"
-    sed -i.bak 's/^    static void on_clicked(lv_event_t\* e);/    static void on_clicked(lv_event_t* e);\n    static void inline_cb() { get_printer_state().touch(); }/' "$REPO/include/panel.h"
+    sed -i.bak 's/^    static void on_clicked(lv_event_t\* e);/&\n    static void inline_cb() { get_printer_state().touch(); }/' "$REPO/include/panel.h"
     rm "$REPO/include/panel.h.bak"
     grep -q inline_cb "$REPO/include/panel.h"
     inject "static void helper()" "get_moonraker_api(); auto cb = [] { get_printer_state(); };"
     inject "void Plain::refresh()" "get_printer_state().touch(); // not get_moonraker_api()"
     inject "void Panel::refresh()" "// get_printer_state() is the global; spdlog::info(\"get_moonraker_api()\");"
-    commit_all "quiet shapes"
-    ratchets
-    [ "$status" -eq 0 ]
-}
-
-# --- static active-instance pointers ------------------------------------------
-
-@test "a static active-instance member in a class fails" {
-    sed -i.bak 's/^    IMoonrakerAPI\* api_;/    IMoonrakerAPI* api_;\n    static Panel* active_instance_;/' "$REPO/include/panel.h"
-    rm "$REPO/include/panel.h.bak"
-    commit_all "static pointer"
-    ratchets
-    [ "$status" -eq 1 ]
-    contains "static active-instance pointers grew by 1 (include/panel.h: active_instance_)" "$output"
-}
-
-@test "an out-of-line definition, an accessor, a local, a singleton slot, a C string and a test file are not counted" {
+    # Pointers that are not a static active-instance member.
     cat > "$REPO/src/ui/quiet.cpp" <<'EOF'
 Panel* Panel::active_instance_ = nullptr;
 static Panel* get_active_instance();
@@ -203,10 +150,65 @@ void f() {
 // static Panel* s_active_;
 EOF
     printf 'static Panel* s_active_ = nullptr;\n' > "$REPO/tests/unit/test_panel.cpp"
+    # Banned names in a comment, a string, a longer name, lib/ or (for the factory) a test.
+    cat > "$REPO/src/ui/quiet_valid.cpp" <<'EOF'
+// lv_obj_is_valid(old) cannot tell a reused address
+const char* s = "lv_obj_is_in_widget_tree(x)";
+bool my_lv_obj_is_valid(lv_obj_t* o);
+EOF
+    mkdir -p "$REPO/lib/lvgl"
+    printf 'bool c(lv_obj_t* o) { return lv_obj_is_valid(o); }\n' > "$REPO/lib/lvgl/l.cpp"
+    cat > "$REPO/src/ui/quiet_modal.cpp" <<'EOF'
+// Modal::show("x") has no owner
+const char* s = "Modal::show(\"y\")";
+bool MyModal::open(lv_obj_t* parent) { return Modal::show(parent, attrs.data()); }
+lv_obj_t* d = helix::ui::ComponentModal::show_owned("z_modal");
+EOF
+    printf 'void t() { Modal::show("t_modal"); }\n' > "$REPO/tests/unit/m.cpp"
+    # A WidgetRef used rightly around callbacks.
+    cat > "$REPO/include/q.h" <<'EOF'
+class Holder {
+    helix::ui::WidgetRef ref_;
+    lv_obj_t* raw_ = nullptr;
+    static void gone(lv_event_t* e);
+    static void raw_gone(lv_event_t* e);
+    static void clicked(lv_event_t* e);
+    void elsewhere(lv_obj_t* o);
+};
+EOF
+    cat > "$REPO/src/ui/q.cpp" <<'EOF'
+void Holder::gone(lv_event_t* e) {
+    // ref_ == lv_event_get_target_obj(e) is what this avoids
+    if (self->ref_.names_dying(lv_event_get_target_obj(e))) self->ref_ = nullptr;
+}
+void Holder::raw_gone(lv_event_t* e) {
+    if (self->raw_ != lv_event_get_target_obj(e)) return;
+}
+void Holder::clicked(lv_event_t* e) {
+    if (self->ref_ == lv_event_get_target_obj(e)) return;
+}
+void Holder::elsewhere(lv_obj_t* o) {
+    if (ref_ == o) return;
+    lv_obj_add_event_cb(o, Holder::gone, LV_EVENT_DELETE, nullptr);
+    lv_obj_add_event_cb(o, Holder::raw_gone, LV_EVENT_DELETE, nullptr);
+    lv_obj_add_event_cb(o, Holder::clicked, LV_EVENT_CLICKED, nullptr);
+}
+EOF
     commit_all "quiet shapes"
     ratchets
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || fail "$output"
     contains "active-instance pointers +0" "$output"
+}
+
+# --- static active-instance pointers ------------------------------------------
+
+@test "a static active-instance member in a class fails" {
+    sed -i.bak 's/^    IMoonrakerAPI\* api_;/    IMoonrakerAPI* api_;\n    static Panel* active_instance_;/' "$REPO/include/panel.h"
+    rm "$REPO/include/panel.h.bak"
+    commit_all "static pointer"
+    ratchets
+    [ "$status" -eq 1 ]
+    contains "static active-instance pointers grew by 1 (include/panel.h: active_instance_)" "$output"
 }
 
 # --- widget validity ban ----------------------------------------------------
@@ -223,19 +225,6 @@ EOF
     contains "src/ui/v.cpp:1: lv_obj_is_valid()" "$output"
     contains "include/v.h:1: lv_obj_is_in_widget_tree()" "$output"
     contains "tests/unit/v.cpp:1: lv_obj_is_valid()" "$output"
-}
-
-@test "a banned name in a comment, a string or a longer name, or outside the C++ roots, passes" {
-    cat > "$REPO/src/ui/quiet.cpp" <<'EOF'
-// lv_obj_is_valid(old) cannot tell a reused address
-const char* s = "lv_obj_is_in_widget_tree(x)";
-bool my_lv_obj_is_valid(lv_obj_t* o);
-EOF
-    mkdir -p "$REPO/lib/lvgl"
-    printf 'bool c(lv_obj_t* o) { return lv_obj_is_valid(o); }\n' > "$REPO/lib/lvgl/l.cpp"
-    commit_all "quiet shapes"
-    ratchets
-    [ "$status" -eq 0 ]
 }
 
 # --- bare modal factory ban ---------------------------------------------------
@@ -256,19 +245,6 @@ EOF2
     contains "src/ui/m.cpp:2:" "$output"
     contains "src/ui/m.cpp:3:" "$output"
     contains "include/m.h:1:" "$output"
-}
-
-@test "an instance show, an owned show, a comment, a string and a test file pass the factory ban" {
-    cat > "$REPO/src/ui/quiet_modal.cpp" <<'EOF2'
-// Modal::show("x") has no owner
-const char* s = "Modal::show(\"y\")";
-bool MyModal::open(lv_obj_t* parent) { return Modal::show(parent, attrs.data()); }
-lv_obj_t* d = helix::ui::ComponentModal::show_owned("z_modal");
-EOF2
-    printf 'void t() { Modal::show("t_modal"); }\n' > "$REPO/tests/unit/m.cpp"
-    commit_all "quiet shapes"
-    ratchets
-    [ "$status" -eq 0 ]
 }
 
 # --- WidgetRef against the delete target -------------------------------------
@@ -315,40 +291,6 @@ EOF
     contains "src/ui/o.cpp:17: a WidgetRef compared" "$output"
 }
 
-@test "names_dying, a raw member, other events, other functions and comments all pass" {
-    cat > "$REPO/include/q.h" <<'EOF'
-class Holder {
-    helix::ui::WidgetRef ref_;
-    lv_obj_t* raw_ = nullptr;
-    static void gone(lv_event_t* e);
-    static void raw_gone(lv_event_t* e);
-    static void clicked(lv_event_t* e);
-    void elsewhere(lv_obj_t* o);
-};
-EOF
-    cat > "$REPO/src/ui/q.cpp" <<'EOF'
-void Holder::gone(lv_event_t* e) {
-    // ref_ == lv_event_get_target_obj(e) is what this avoids
-    if (self->ref_.names_dying(lv_event_get_target_obj(e))) self->ref_ = nullptr;
-}
-void Holder::raw_gone(lv_event_t* e) {
-    if (self->raw_ != lv_event_get_target_obj(e)) return;
-}
-void Holder::clicked(lv_event_t* e) {
-    if (self->ref_ == lv_event_get_target_obj(e)) return;
-}
-void Holder::elsewhere(lv_obj_t* o) {
-    if (ref_ == o) return;
-    lv_obj_add_event_cb(o, Holder::gone, LV_EVENT_DELETE, nullptr);
-    lv_obj_add_event_cb(o, Holder::raw_gone, LV_EVENT_DELETE, nullptr);
-    lv_obj_add_event_cb(o, Holder::clicked, LV_EVENT_CLICKED, nullptr);
-}
-EOF
-    commit_all "quiet shapes"
-    ratchets
-    [ "$status" -eq 0 ]
-}
-
 # --- the qc wrapper -------------------------------------------------------------
 
 qc_ratchets() {
@@ -372,4 +314,3 @@ qc_ratchets() {
     qc_ratchets
     [ "$status" -eq 1 ]
 }
-

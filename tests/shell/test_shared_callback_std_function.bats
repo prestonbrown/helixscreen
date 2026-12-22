@@ -34,25 +34,19 @@ uses_libcxx() {
     printf '#include <functional>\n' | "${CXX_CMD[@]}" -std=c++17 -dM -E -x c++ - | grep -q _LIBCPP_VERSION
 }
 
-@test "passing one where a std::function parameter is expected is refused" {
-    compile_case <<'EOF'
-void f(Ok ok) { take(ok); }
-EOF
-    [ "$status" -ne 0 ]
-    uses_libcxx || contains "$REFUSAL" "$output"
-}
-
-@test "direct-initializing, assigning or emplacing a std::function, or make_unique, is refused" {
-    uses_libcxx && skip "libc++ allocates through std::allocator and accepts these"
-    for body in 'std::function<void()> g(ok);' \
-        'std::function<void()> g; g = ok;' \
-        'std::vector<std::function<void()>> v; v.emplace_back(ok);' \
-        'auto boxed = std::make_unique<Ok>(ok);'; do
+@test "passing one as a std::function, building a std::function from it, or make_unique is refused" {
+    local body bodies=('take(ok);')
+    # libc++ allocates through std::allocator, so it refuses only the first.
+    uses_libcxx || bodies+=('std::function<void()> g(ok);'
+        'std::function<void()> g; g = ok;'
+        'std::vector<std::function<void()>> v; v.emplace_back(ok);'
+        'auto boxed = std::make_unique<Ok>(ok);')
+    for body in "${bodies[@]}"; do
         compile_case <<EOF
 void f(Ok ok) { $body }
 EOF
-        [ "$status" -ne 0 ]
-        contains "$REFUSAL" "$output"
+        [ "$status" -ne 0 ] || { echo "row: '$body' compiled"; return 1; }
+        uses_libcxx || [[ "$output" == *"$REFUSAL"* ]] ||
+            { echo "row: '$body' failed for another reason: $output"; return 1; }
     done
 }
-

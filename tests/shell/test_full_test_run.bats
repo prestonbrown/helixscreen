@@ -37,29 +37,21 @@ esac'
     unset TEST_HOST HELIX_TEST_HOST_AUTO
 }
 
-@test "TEST_HOST=1: the sweep goes to the test host, bats runs here, and both green passes" {
-    TEST_HOST=1 run "$GATE"
-    [ "$status" -eq 0 ]
-    grep -qx "host-run sweep" "$CALLS"
-    grep -qx "make test-shell" "$CALLS"
-    refute_grep "make unit-sweep" "$CALLS"
-    contains "test-host unit sweep: passed" "$output"
-    contains "local shell suite: passed" "$output"
-}
-
-@test "TEST_HOST=1: a red test-host sweep with green bats fails the gate" {
-    TEST_HOST=1 HOST_SWEEP_RC=1 run "$GATE"
-    [ "$status" -ne 0 ]
-    contains "test-host unit sweep: FAILED" "$output"
-    contains "local shell suite: passed" "$output"
-    contains "test-host sweep output" "$output"
-}
-
-@test "TEST_HOST=1: green test-host sweep with red bats fails the gate" {
-    TEST_HOST=1 MAKE_test_shell_RC=2 run "$GATE"
-    [ "$status" -ne 0 ]
-    contains "test-host unit sweep: passed" "$output"
-    contains "local shell suite: FAILED" "$output"
+@test "TEST_HOST=1: the sweep goes to the test host, bats runs here, and a red half fails the gate" {
+    local row sweep_rc shell_rc sweep shell failed
+    for row in '0 0 passed passed' '1 0 FAILED passed' '0 2 passed FAILED'; do
+        read -r sweep_rc shell_rc sweep shell <<<"$row"
+        : >"$CALLS"
+        TEST_HOST=1 HOST_SWEEP_RC=$sweep_rc MAKE_test_shell_RC=$shell_rc run "$GATE"
+        failed=$((status != 0))
+        [ "$failed" -eq $((sweep_rc + shell_rc > 0)) ] &&
+            contains "test-host unit sweep: $sweep" "$output" &&
+            contains "local shell suite: $shell" "$output" &&
+            grep -qx "host-run sweep" "$CALLS" && grep -qx "make test-shell" "$CALLS" &&
+            refute_grep "make unit-sweep" "$CALLS" &&
+            { [ "$sweep_rc" -eq 0 ] || contains "test-host sweep output" "$output"; } ||
+            { echo "row: $row"; echo "$output"; return 1; }
+    done
 }
 
 @test "unset TEST_HOST follows the probe by default" {
@@ -74,29 +66,3 @@ esac'
     grep -qx "make unit-sweep" "$CALLS"
     refute_grep "host-run sweep" "$CALLS"
 }
-
-# The stand-in test-host-run.sh starts a child in place of its job ssh. A real
-# background job ignores the terminal's Ctrl-C and, once setsid has detached
-# it, the terminal's hangup too, so only the gate itself is signalled here:
-# what stops the test-host run must be the gate's own cleanup.
-gate_signal_takes_the_run_down() { # <signal>
-    mock_command_script fake-test-host-run '
-sleep 60 & echo $! > "$BATS_TEST_TMPDIR/child.pid"
-echo $$ > "$BATS_TEST_TMPDIR/host.pid"
-wait'
-    mock_command_script fake-make 'sleep 2'
-    TEST_HOST=1 "$GATE" > "$BATS_TEST_TMPDIR/out" 2>&1 &
-    local gate=$!
-    for _ in $(seq 1 200); do [ -s "$BATS_TEST_TMPDIR/child.pid" ] && break; sleep 0.05; done
-    [ -s "$BATS_TEST_TMPDIR/child.pid" ]
-    kill "-$1" "$gate"
-    for _ in $(seq 1 200); do kill -0 "$gate" 2>/dev/null || break; sleep 0.05; done
-    local z c alive=0
-    z=$(cat "$BATS_TEST_TMPDIR/host.pid"); c=$(cat "$BATS_TEST_TMPDIR/child.pid")
-    for _ in $(seq 1 100); do kill -0 "$c" 2>/dev/null || break; sleep 0.05; done
-    kill -0 "$z" 2>/dev/null && alive=1
-    kill -0 "$c" 2>/dev/null && alive=1
-    kill "$z" "$c" 2>/dev/null || true
-    [ "$alive" -eq 0 ]
-}
-

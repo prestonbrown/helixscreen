@@ -40,35 +40,14 @@ snippets() {
 setup() {
     load helpers
     load test_host_run_drop
-    # A land-gate running this file marks its own test-host runs as a gate's;
-    # each case here decides that for itself.
-    unset HELIX_TEST_GATE HELIX_TEST_GATE_PRIORITY
-    export HELIX_TEST_HOST=testhost.invalid
+    test_host_run_env
     export HELIX_TEST_LOCK_DIR="$BATS_TEST_TMPDIR"
-    export TMPDIR="$BATS_TEST_TMPDIR"
     export HELIX_TEST_WORKDIR="$BATS_TEST_TMPDIR/work/helixscreen"
-    export MOCK_DOCKER_LOG="$BATS_TEST_TMPDIR/docker.log"
-    export HELIX_TEST_WATCHDOG_POLL_SECS=0.2
-    # No jobpool on the test host unless a test installs the fake below.
-    export HELIX_TEST_JOBPOOL="$BATS_TEST_TMPDIR/no-jobpool"
-    # No ZFS on the test host unless a test installs the fake below.
-    export HELIX_TEST_ARC_PARAM="$BATS_TEST_TMPDIR/no-zfs/zfs_arc_max"
-    export HELIX_TEST_ARC_SYS_FREE="$BATS_TEST_TMPDIR/no-zfs/zfs_arc_sys_free"
-    export HELIX_TEST_ARC_MARK="$BATS_TEST_TMPDIR/arc-mark"
     # mutate runs in a checkout per tree beside the mirrors; this one already
     # exists, so no case here copies one (test_test_host_run_seed.bats does).
     export HELIX_TEST_TREES_HOST="$BATS_TEST_TMPDIR/host/trees"
     mkdir -p "$BATS_TEST_TMPDIR/host/mutate/tree-x/.git"
 
-    # ssh [-o opt]... <host> bash -se: drop the options and the host, and run
-    # the heredoc locally.
-    mock_command_script ssh '
-while [ $# -gt 0 ]; do
-    case "$1" in -o) shift 2 ;; -*) shift ;; *) break ;; esac
-done
-shift; exec "$@"'
-    # sudo -n <cmd>: plain passthrough.
-    mock_command_script sudo 'shift; exec "$@"'
     # The three local git calls: identity and the is-it-pushed check. A fake
     # sha keeps the test green on an unpushed HEAD.
     mock_command_script git '
@@ -95,12 +74,10 @@ case "$1" in
             *helix-job-kill*)
                 # Stopping a job: run the container half here, against the
                 # local /proc, so it stops what the job left running.
-                echo "$*" >> "${MOCK_KILL_LOG:-/dev/null}"
                 while [ "$1" != sh ]; do shift; done
                 s=$3; shift 3
                 exec sh -c "$s" "$@" ;;
             *pgrep*)
-                [ -n "${MOCK_PGREP_LOG:-}" ] && echo "$*" >> "$MOCK_PGREP_LOG"
                 if [ -n "${MOCK_PGREP_HITS:-}" ]; then
                     n=$(cat "$MOCK_PGREP_HITS" 2>/dev/null || echo 0)
                     n=$((n + 1))
@@ -111,7 +88,6 @@ case "$1" in
                 ;;
             *"base64 -d | sh"*)
                 echo "[docker-exec] $*" >> "$MOCK_DOCKER_LOG"
-                [ -z "${MOCK_CONTAINER_MEM_KB:-}" ] || echo "$MOCK_CONTAINER_MEM_KB"
                 ;;
             *mutate_diff*)
                 echo "[docker-exec] $*" >> "$MOCK_DOCKER_LOG"
@@ -127,7 +103,6 @@ case "$1" in
                 [ -e "$MOCK_SSH_RECONNECTED" ] || { echo job-never-reconnected; exit 9; }
                 echo job-done; exit 3
                 ;;
-            *MOCK-SIGTERM*) exit 143 ;;
             *) echo "[docker-exec] $*" >> "$MOCK_DOCKER_LOG" ;;
         esac ;;
     *) echo "unhandled docker call: $*" >&2; exit 1 ;;
@@ -151,18 +126,6 @@ lock_released() {
     flock -w 20 "$(lock_file)" true
 }
 
-wait_for_file() { # <path>
-    local _
-    for _ in $(seq 1 200); do [ -e "$1" ] && return 0; sleep 0.05; done
-    return 1
-}
-
-wait_for_line() { # <substring> <file>
-    local _
-    for _ in $(seq 1 200); do grep -qF "$1" "$2" 2>/dev/null && return 0; sleep 0.05; done
-    return 1
-}
-
 @test "a solo run takes the workdir lock, records itself, and releases it" {
     run "$SCRIPT" --commit test
     [ "$status" -eq 0 ]
@@ -180,23 +143,6 @@ wait_for_line() { # <substring> <file>
     run "$SCRIPT" --commit test
     [ "$status" -eq 0 ]
     [ "$(wc -l < "$(lock_file)")" -eq 1 ]
-}
-
-# The lock connection, ssh [-o opt]... <host> bash -s. It reads the lock script
-# through hold and answers LOCKED, unless what it is given first has it leave.
-lock_connection() { # <shell run before the script is read> <shell run after LOCKED>
-    mock_command_script ssh "
-while [ \$# -gt 0 ]; do
-    case \"\$1\" in -o) shift 2 ;; -*) shift ;; *) break ;; esac
-done
-shift
-if [ \"\$*\" = 'bash -s' ]; then
-    $1
-    while IFS= read -r line; do [ \"\$line\" = hold ] && break; done
-    echo LOCKED
-    $2
-fi
-exec \"\$@\""
 }
 
 @test "a run over the load ceiling waits, then starts when the load falls" {
@@ -257,23 +203,6 @@ exec \"\$@\""
     [ "$(grep -c job-start <<<"$output")" -eq 1 ]
     contains "job-done" "$output"
     ! ls -d "$HELIX_TEST_LOCK_DIR"/*.job-* 2>/dev/null
-}
-
-# A waiting run whose link drops, and whose holder then lets go. The run's pid
-# is left in RUNNER.
-drop_during_lock_wait() { # <out file>
-    local lock ready holder
-    lock="$(lock_file)"
-    ready="$BATS_TEST_TMPDIR/holder-ready"
-    holder=$(hold_flock "$lock" "$ready" 'held by pid %s: mutate 0123456 since 2026-09-24 12:00:00')
-    wait_for_file "$ready"
-    timeout 40 "$SCRIPT" --commit test >"$1" 2>&1 3>&- &
-    RUNNER=$!
-    wait_for_line "busy:" "$1"
-    touch "$MOCK_SSH_DROP"
-    wait_for_line "lost the connection" "$1"
-    kill "$holder"
-    wait "$holder" 2>/dev/null || true
 }
 
 @test "a run waits out an orphaned container build before touching the tree" {
@@ -492,20 +421,6 @@ exit 0'
     lacks "could not lower" "$output"
     [ ! -e "$MOCK_JOBPOOL_LOG" ]
 }
-
-# --- gates outrank every other run ------------------------------------------
-
-# --- ZFS: leftover cap marker, zfs_arc_sys_free check ----------------------
-
-fake_zfs() { # <zfs_arc_max> <zfs_arc_sys_free>
-    mkdir -p "$BATS_TEST_TMPDIR/zfs"
-    export HELIX_TEST_ARC_PARAM="$BATS_TEST_TMPDIR/zfs/zfs_arc_max"
-    export HELIX_TEST_ARC_SYS_FREE="$BATS_TEST_TMPDIR/zfs/zfs_arc_sys_free"
-    echo "$1" > "$HELIX_TEST_ARC_PARAM"
-    echo "$2" > "$HELIX_TEST_ARC_SYS_FREE"
-}
-
-SYS_FREE=$((64 * 1024 * 1024 * 1024))
 
 # --- the watchdog, alone ----------------------------------------------------
 

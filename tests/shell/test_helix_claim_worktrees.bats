@@ -30,7 +30,6 @@ setup() {
     OWNER=$!
 }
 
-
 @test "take from a linked worktree refuses a claim the main tree holds" {
     "$CLAIM" take worktree:mainrepo "held by main" --pid "$OWNER" >/dev/null
     cd "$LINKED"
@@ -70,20 +69,15 @@ setup() {
 # the fail-open this tool exists to prevent, with only git's own "local changes
 # would be overwritten" left to catch it.
 
-@test "worktree: is refused while another session builds the same tree" {
-    "$CLAIM" take build:mainrepo "peer build" --pid "$OWNER" >/dev/null
-    run "$CLAIM" take worktree:mainrepo "my merge" --pid 1
-    [ "$status" -ne 0 ]
-    contains "REFUSED" "$output"
-    contains "peer build" "$output"
-}
-
-@test "build: is refused while another session writes the same tree" {
-    "$CLAIM" take worktree:mainrepo "peer merge" --pid "$OWNER" >/dev/null
-    run "$CLAIM" take build:mainrepo "my build" --pid 1
-    [ "$status" -ne 0 ]
-    contains "REFUSED" "$output"
-    contains "peer merge" "$output"
+@test "build: and worktree: on one tree refuse each other" {
+    local row held asked tree
+    for row in 'build worktree mainrepo' 'worktree build feat'; do
+        read -r held asked tree <<<"$row"
+        "$CLAIM" take "$held:$tree" "peer $held" --pid "$OWNER" >/dev/null
+        run "$CLAIM" take "$asked:$tree" "mine" --pid 1
+        [ "$status" -ne 0 ] && contains "REFUSED" "$output" && contains "peer $held" "$output" ||
+            { echo "row: $row"; echo "$output"; return 1; }
+    done
 }
 
 # A subagent runs as a descendant of the session that holds worktree:<tree>.
@@ -158,4 +152,3 @@ teardown() {
     contains "held" "$output"
     [ ! -e "$OUTSIDE/.helix-claims" ]
 }
-

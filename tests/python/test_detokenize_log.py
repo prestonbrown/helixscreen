@@ -34,48 +34,35 @@ def test_every_corpus_record_decodes_to_fmts_text():
         assert det.line(e["line"]) == e["text"], e["fmt"]
 
 
-def test_record_inside_a_line_is_replaced_and_the_rest_kept():
+def test_only_records_are_replaced_in_a_mixed_log():
     det = dt.Detokenizer(corpus_db())
     e = CORPUS[0]
-    assert det.line(f"12:00:01 {e['line']}") == f"12:00:01 {e['text']}"
+    log = ["I (312) cpu_start: Starting scheduler on PRO CPU.",
+           f"12:00:01 {e['line']}",
+           "=====HELIX-SNAP 800 480",
+           "NOTE: warning t=12ms price is $5 today",
+           "cost $AB$CD",
+           # "$AAU" is valid base64 for level 0, token 5, which the database lacks.
+           "export PATH=$HOME/bin x $AAU y",
+           e["line"] + "x",
+           ""]
+    expected = list(log)
+    expected[1] = f"12:00:01 {e['text']}"
+    assert [det.line(line) for line in log] == expected
+    assert dt.Detokenizer({"tokens": {}}).line(e["line"]) == e["line"]
 
 
-def test_other_console_lines_pass_through_untouched():
-    det = dt.Detokenizer(corpus_db())
-    for line in ["I (312) cpu_start: Starting scheduler on PRO CPU.",
-                 "=====HELIX-SNAP 800 480",
-                 "NOTE: warning t=12ms price is $5 today",
-                 "cost $AB$CD",
-                 ""]:
-        assert det.line(line) == line
-
-
-def test_header_from_another_build_warns_once():
+def test_only_a_header_from_another_build_warns_and_only_once():
     # The firmware prints the first nine hex digits (CONFIG_APP_RETRIEVE_LEN_ELF_SHA).
-    warnings = []
-    det = dt.Detokenizer(corpus_db("ab" * 32), warn=warnings.append)
-    header = "$HLT1:cdcdcdcdc"
-    assert det.line(header) == header
-    det.line(header)
-    det.line("$HLT1:ababababa")
-    assert len(warnings) == 1
-    assert "cdcdcdcdc" in warnings[0]
-
-
-def test_header_naming_the_databases_build_is_quiet():
     warnings = []
     det = dt.Detokenizer(corpus_db("ab" * 32), warn=warnings.append)
     det.line("$HLT1:ababababa")
     det.line("$HLT1:" + "ab" * 32)
     assert warnings == []
-
-
-def test_dollar_words_that_are_not_records_are_left_alone():
-    det = dt.Detokenizer(corpus_db())
-    # "$AAU" is valid base64 for level 0, token 5, which this database lacks.
-    for line in ["export PATH=$HOME/bin", "cost $HOME", "x $AAU y", CORPUS[0]["line"] + "x"]:
-        assert det.line(line) == line
-    assert dt.Detokenizer({"tokens": {}}).line(CORPUS[0]["line"]) == CORPUS[0]["line"]
+    header = "$HLT1:cdcdcdcdc"
+    assert det.line(header) == header
+    det.line(header)
+    assert len(warnings) == 1 and "cdcdcdcdc" in warnings[0]
 
 
 def test_truncated_record_is_marked_and_missing_arguments_shown():

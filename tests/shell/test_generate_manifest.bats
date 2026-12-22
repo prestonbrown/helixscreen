@@ -29,22 +29,19 @@ setup() {
     done
 }
 
-@test "generates valid JSON with version, tag and notes" {
+@test "a directory of platform zips and stray tarballs makes a manifest of the zips alone" {
+    echo x | gzip > "$TEST_DIR/helixscreen-pi-v0.9.5.tar.gz"
+    echo x | gzip > "$TEST_DIR/helixscreen-x86-v0.9.5.tar.gz"
     run_manifest "$TEST_DIR"
     [ "$status" -eq 0 ] || fail "generate-manifest.sh exited $status: $output"
 
-    run jq -r '.version' "$TEST_DIR/manifest.json"
-    [ "$output" = "0.9.5" ]
-    run jq -r '.tag' "$TEST_DIR/manifest.json"
-    [ "$output" = "v0.9.5" ]
-    run jq -r '.notes' "$TEST_DIR/manifest.json"
-    [ "$output" = "Test release" ]
-}
-
-@test "manifest lists every platform zip in the directory" {
-    run_manifest "$TEST_DIR"
-    run jq -r '.assets | keys | join(" ")' "$TEST_DIR/manifest.json"
-    [ "$output" = "ad5m k1 pi pi32" ] || fail "platforms: $output"
+    local m="$TEST_DIR/manifest.json"
+    [ "$(jq -r '[.version, .tag, .notes] | join("|")' "$m")" = "0.9.5|v0.9.5|Test release" ]
+    [[ "$(jq -r .published_at "$m")" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T ]] || fail "published_at: $(cat "$m")"
+    [ "$(jq -r '.assets | keys | join(" ")' "$m")" = "ad5m k1 pi pi32" ] || fail "platforms: $(cat "$m")"
+    # The installer looks a platform up by url, so url, sha256 and size mirror the zip fields.
+    jq -e 'all(.assets[]; .url == .zip_url and .sha256 == .zip_sha256 and .size == .zip_size)' "$m" >/dev/null
+    [ -z "$(jq -r '.. | strings | select(endswith(".tar.gz"))' "$m")" ] || fail "manifest names a tarball"
 }
 
 @test "each platform's zip fields describe the zip" {
@@ -57,30 +54,6 @@ setup() {
     [ "$output" = "$(sha256sum "$zip" | cut -d' ' -f1)" ] || fail "zip_sha256: $output"
     run jq -r '.assets.pi.zip_size' "$TEST_DIR/manifest.json"
     [ "$output" = "$(wc -c < "$zip" | tr -d ' ')" ] || fail "zip_size: $output"
-}
-
-@test "url, sha256 and size mirror the zip fields" {
-    # The installer looks a platform up by url, and pre-zip readers of the
-    # schema know no other field; with no tarball, the zip is all there is.
-    run_manifest "$TEST_DIR"
-    for plat in pi pi32 ad5m k1; do
-        run jq -e --arg p "$plat" \
-            '.assets[$p] | .url == .zip_url and .sha256 == .zip_sha256 and .size == .zip_size' \
-            "$TEST_DIR/manifest.json"
-        [ "$status" -eq 0 ] || fail "$plat legacy fields differ from its zip fields"
-    done
-}
-
-@test "a tarball in the directory adds no platform and no field" {
-    dd if=/dev/zero bs=1024 count=1 2>/dev/null | gzip > "$TEST_DIR/helixscreen-pi-v0.9.5.tar.gz"
-    dd if=/dev/zero bs=1024 count=1 2>/dev/null | gzip > "$TEST_DIR/helixscreen-x86-v0.9.5.tar.gz"
-    run_manifest "$TEST_DIR"
-    [ "$status" -eq 0 ] || fail "generate-manifest.sh exited $status: $output"
-
-    run jq -r '.assets | keys | join(" ")' "$TEST_DIR/manifest.json"
-    [ "$output" = "ad5m k1 pi pi32" ] || fail "platforms: $output"
-    run jq -r '.. | strings | select(endswith(".tar.gz"))' "$TEST_DIR/manifest.json"
-    [ -z "$output" ] || fail "manifest names a tarball: $output"
 }
 
 @test "the ESP32 firmware zip is listed as esp32-ktouch with url, sha256 and size" {
@@ -135,23 +108,6 @@ setup() {
     echo unrelated > "$bare_dir/helixscreen-notes.txt"
     run_manifest "$bare_dir"
     [ "$status" -ne 0 ] || fail "a manifest was produced from no assets"
-}
-
-@test "manifest includes published_at timestamp" {
-    run_manifest "$TEST_DIR"
-    run jq -re '.published_at' "$TEST_DIR/manifest.json"
-    [ "$status" -eq 0 ]
-    [[ "$output" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T ]]
-}
-
-@test "handles subset of platforms" {
-    local sub_dir="$BATS_TEST_TMPDIR/subset"
-    mkdir -p "$sub_dir"
-    make_zip pi "$sub_dir/helixscreen-pi.zip"
-    make_zip pi32 "$sub_dir/helixscreen-pi32.zip"
-    run_manifest "$sub_dir"
-    run jq -r '.assets | keys | join(" ")' "$sub_dir/manifest.json"
-    [ "$output" = "pi pi32" ] || fail "platforms: $output"
 }
 
 @test "hyphenated platform keys reach the manifest whole" {

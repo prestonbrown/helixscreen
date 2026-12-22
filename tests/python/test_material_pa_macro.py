@@ -102,23 +102,21 @@ def test_a_nonlinear_entry_sets_the_model_and_every_parameter():
     assert "SET_GCODE_VARIABLE MACRO=_HELIX_MATERIAL_PA VARIABLE=applied VALUE='\"PLA\"'" in lines
 
 
-def test_a_material_with_no_entry_falls_back_to_the_config():
-    vars_ = dict(PLA_TANH, helix_material_pa_enabled=1)
-    lines = render("_HELIX_MATERIAL_PA",
-                   printer(vars_, KALICO_TANH_CFG, KALICO_TANH_LIVE), {"KEY": "petg"})
+_TANH_CONFIG = ("SET_PRESSURE_ADVANCE EXTRUDER=extruder MODEL=tanh ADVANCE=0.02 OFFSET=0.1 "
+                "VELOCITY=1.0 TIME_OFFSET=0.001 SMOOTH_TIME=0.02")
+_LINEAR_CONFIG = "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.04 SMOOTH_TIME=0.04"
+
+
+@pytest.mark.parametrize("cfg, live, key, sent", [
     # The config's values, not the live ones a slicer left behind.
-    assert pa_lines(lines) == [
-        "SET_PRESSURE_ADVANCE EXTRUDER=extruder MODEL=tanh ADVANCE=0.02 OFFSET=0.1 "
-        "VELOCITY=1.0 TIME_OFFSET=0.001 SMOOTH_TIME=0.02"
-    ]
-    assert "SET_GCODE_VARIABLE MACRO=_HELIX_MATERIAL_PA VARIABLE=applied VALUE='\"CONFIG\"'" in lines
-
-
-def test_no_material_falls_back_to_the_config():
+    (KALICO_TANH_CFG, KALICO_TANH_LIVE, "petg", _TANH_CONFIG),
+    (KLIPPER_CFG, KLIPPER_LIVE, "", _LINEAR_CONFIG),
+], ids=["no entry", "no material"])
+def test_without_an_entry_the_config_values_are_sent(cfg, live, key, sent):
     vars_ = dict(PLA_TANH, helix_material_pa_enabled=1)
-    lines = render("_HELIX_MATERIAL_PA",
-                   printer(vars_, KLIPPER_CFG, KLIPPER_LIVE), {"KEY": ""})
-    assert pa_lines(lines) == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.04 SMOOTH_TIME=0.04"]
+    lines = render("_HELIX_MATERIAL_PA", printer(vars_, cfg, live), {"KEY": key})
+    assert pa_lines(lines) == [sent]
+    assert "SET_GCODE_VARIABLE MACRO=_HELIX_MATERIAL_PA VARIABLE=applied VALUE='\"CONFIG\"'" in lines
 
 
 def test_a_linear_entry_under_a_model_firmware_takes_the_rest_from_the_config():
@@ -177,22 +175,15 @@ def offset_macro_lines(material, variables):
     return render("HELIX_MATERIAL_OFFSET", p, {"MATERIAL": material})
 
 
+@pytest.mark.parametrize("variables", [{"helix_material_pa_enabled": 1}, {}], ids=["on", "off"])
 @pytest.mark.parametrize("material,key", [("PLA", "pla"), ("PETG-CF", "petg_cf"),
                                           ("PLA Silk", "pla_silk"), ("", ""),
                                           # Klipper's parser ends the arguments at '*' and
                                           # splits a parameter at a tab.
                                           ("PA*CF", "pacf"), ("PLA\tCF", "pla_cf")])
-def test_the_offset_macro_hands_over_its_key(material, key):
-    # Called whether or not Z offset by material is on.
-    lines = offset_macro_lines(material, {"helix_material_pa_enabled": 1})
-    assert f'_HELIX_MATERIAL_PA KEY="{key}"' in lines
-
-
-def test_the_offset_macro_hands_over_its_key_with_the_switch_off():
-    # The lane's own K does not wait for the material switch, so the PA macro
-    # always runs and decides.
-    lines = offset_macro_lines("PLA", {})
-    assert '_HELIX_MATERIAL_PA KEY="pla"' in lines
+def test_the_offset_macro_hands_over_its_key(material, key, variables):
+    # Called with the switch off too: a lane's own K does not wait for it.
+    assert f'_HELIX_MATERIAL_PA KEY="{key}"' in offset_macro_lines(material, variables)
 
 
 # --- the lane table of the helix_lane_pa companion ---------------------------
@@ -219,29 +210,20 @@ def test_a_job_with_lane_rows_applies_the_loaded_lane_and_not_the_material():
     assert pa_lines(lines + lane) == []
 
 
-def test_a_job_with_no_rows_keeps_the_material_entry():
-    lines = render("_HELIX_MATERIAL_PA", with_lane_table({}), {"KEY": "pla"})
-    assert "_HELIX_MATERIAL_PA_LANE" not in lines
-    assert len(pa_lines(lines)) == 1
-    assert "SET_GCODE_VARIABLE MACRO=_HELIX_MATERIAL_PA VARIABLE=applied VALUE='\"PLA\"'" in lines
-
-
-def test_a_loaded_lane_with_no_row_keeps_the_material_entry():
-    # A table whose rows the loaded lane is not among, as on a backend whose
-    # status names no loaded lane: the material entry still applies.
-    lines = render("_HELIX_MATERIAL_PA", with_lane_table(LANE_ROWS, loaded="lane2"),
-                   {"KEY": "pla"})
-    assert "_HELIX_MATERIAL_PA_LANE" not in lines
-    assert len(pa_lines(lines)) == 1
-    assert "SET_GCODE_VARIABLE MACRO=_HELIX_MATERIAL_PA VARIABLE=applied VALUE='\"PLA\"'" in lines
-
-
-def test_without_the_companion_the_material_entry_applies():
-    p = with_lane_table(LANE_ROWS)
-    del p["helix_lane_pa"]
+@pytest.mark.parametrize("rows, loaded, companion", [
+    ({}, "lane1", True),
+    # As on a backend whose status names no loaded lane.
+    (LANE_ROWS, "lane2", True),
+    (LANE_ROWS, "lane1", False),
+], ids=["job with no rows", "loaded lane has no row", "no companion"])
+def test_without_a_lane_row_the_material_entry_applies(rows, loaded, companion):
+    p = with_lane_table(rows, loaded=loaded)
+    if not companion:
+        del p["helix_lane_pa"]
     lines = render("_HELIX_MATERIAL_PA", p, {"KEY": "pla"})
     assert "_HELIX_MATERIAL_PA_LANE" not in lines
     assert len(pa_lines(lines)) == 1
+    assert "SET_GCODE_VARIABLE MACRO=_HELIX_MATERIAL_PA VARIABLE=applied VALUE='\"PLA\"'" in lines
 
 
 def test_the_lane_row_applies_with_the_material_switch_off():

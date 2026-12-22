@@ -53,25 +53,16 @@ run_gate() {
     echo "$output" | grep -q "panel.xml" || fail "did not name the file: $output"
 }
 
-@test "flags an unregistered name in a <prop> default feeding an icon" {
+@test "flags an unregistered name in a <prop> default and at an instance site" {
     write_xml widget '<component>
   <api><prop name="src" type="string" default="not_an_icon"/></api>
-  <view><icon src="$src"/></view>
-</component>'
-    run_gate
-    [ "$status" -eq 1 ] || fail "expected exit 1, got $status: $output"
-    echo "$output" | grep -q "not_an_icon" || fail "missed the prop default: $output"
-}
-
-@test "flags an unregistered literal handed to an icon prop at an instance site" {
-    write_xml widget '<component>
-  <api><prop name="src" type="string" default="alert"/></api>
   <view><icon src="$src"/></view>
 </component>'
     write_xml page '<component><view><widget src="bogus_name"/></view></component>'
     run_gate
     [ "$status" -eq 1 ] || fail "expected exit 1, got $status: $output"
-    echo "$output" | grep -q "bogus_name" || fail "missed the instance site: $output"
+    contains "not_an_icon" "$output"
+    contains "bogus_name" "$output"
 }
 
 # must stay quiet

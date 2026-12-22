@@ -28,35 +28,24 @@ hosts() { printf '%s\n' "$@" > "$HELIX_BUILD_HOSTS_FILE"; }
 via_make() { run make -s -f mk/remote.mk -f "$SHOW" "$@"; }
 via_shell() { run bash -c '. "$1"; echo "host=[${REMOTE_HOST:-}] dir=[${REMOTE_DIR:-}] user=[${REMOTE_USER:-}]"' _ "$LIB"; }
 
-@test "make and the shell read the same values from the file" {
-    hosts REMOTE_HOST=fromfile.invalid REMOTE_DIR=/srv/fromfile
-    via_make show-remote
-    [ "$status" -eq 0 ]
-    contains "host=[fromfile.invalid] dir=[/srv/fromfile]" "$output"
+@test "make and the shell read the file alike: the environment wins, a bad line is named" {
+    hosts 'HELIX_TEST_HOST zeus' 'REMOTE_HOST=fromfile.invalid' 'export REMOTE_USER=x' \
+        '  REMOTE_DIR=/indented' 'REMOTE_DIR=/srv/fromfile'
     via_shell
-    contains "host=[fromfile.invalid] dir=[/srv/fromfile]" "$output"
-}
-
-@test "the environment beats the file, through make and in the shell" {
-    hosts REMOTE_HOST=fromfile.invalid REMOTE_DIR=/srv/fromfile
-    REMOTE_HOST=fromenv.invalid via_make show-remote
-    contains "host=[fromenv.invalid] dir=[/srv/fromfile]" "$output"
-    REMOTE_HOST=fromenv.invalid via_shell
-    contains "host=[fromenv.invalid] dir=[/srv/fromfile]" "$output"
-    # The make command line beats both.
-    REMOTE_HOST=fromenv.invalid via_make show-remote REMOTE_HOST=cmdline.invalid
-    contains "host=[cmdline.invalid]" "$output"
-}
-
-@test "a line the parser cannot take is named and skipped; the good lines still apply" {
-    hosts 'HELIX_TEST_HOST zeus' 'REMOTE_HOST=good.invalid' 'export REMOTE_USER=x' '  REMOTE_DIR=/indented'
-    via_shell
-    contains "host=[good.invalid] dir=[] user=[]" "$output"
+    contains "host=[fromfile.invalid] dir=[/srv/fromfile] user=[]" "$output"
     contains ":1: not KEY=VALUE" "$output"
     contains ":3: not KEY=VALUE" "$output"
     contains ":4: not KEY=VALUE" "$output"
     via_make show-remote
-    contains "host=[good.invalid] dir=[] user=[]" "$output"
+    contains "host=[fromfile.invalid] dir=[/srv/fromfile] user=[]" "$output"
+
+    REMOTE_HOST=fromenv.invalid via_shell
+    contains "host=[fromenv.invalid] dir=[/srv/fromfile]" "$output"
+    REMOTE_HOST=fromenv.invalid via_make show-remote
+    contains "host=[fromenv.invalid] dir=[/srv/fromfile]" "$output"
+    # The make command line beats both.
+    REMOTE_HOST=fromenv.invalid via_make show-remote REMOTE_HOST=cmdline.invalid
+    contains "host=[cmdline.invalid]" "$output"
 }
 
 # An ssh that saves what each call reads on stdin (the remote scripts
@@ -157,24 +146,17 @@ esac'
 }
 resolve() { run bash -c '. "$1"; resolve_build_host "$2"; rc=$?; echo "value=[${!2}]"; exit $rc' _ "$LIB" "$@"; }
 
-@test "a candidate list resolves to the first host that answers, and names the pick" {
+@test "a candidate list resolves to the first host that answers; a dead or hanging one is passed over" {
     mock_candidate_ssh
-    hosts HELIX_TEST_HOST=dead.invalid,up.invalid,up2.invalid
-    resolve HELIX_TEST_HOST
-    [ "$status" -eq 0 ]
-    contains "value=[up.invalid]" "$output"
-    contains "→ HELIX_TEST_HOST=up.invalid (not answering: dead.invalid: no such name)" "$output"
-    [ "$(cat "$BATS_TEST_TMPDIR/ssh-log")" = "$(printf 'dead.invalid\nup.invalid')" ]
-}
-
-@test "a candidate that hangs is killed at the limit and the next one is tried" {
-    mock_candidate_ssh
-    start=$(date +%s)
-    HELIX_HOST_PROBE_SECS=1 REMOTE_HOST=hang.invalid,up.invalid resolve REMOTE_HOST
+    hosts HELIX_TEST_HOST=dead.invalid,hang.invalid,up.invalid,up2.invalid
+    local start=$(date +%s)
+    HELIX_HOST_PROBE_SECS=1 resolve HELIX_TEST_HOST
     [ "$status" -eq 0 ]
     [ $(( $(date +%s) - start )) -le 4 ]
     contains "value=[up.invalid]" "$output"
+    contains "→ HELIX_TEST_HOST=up.invalid (not answering: dead.invalid: no such name" "$output"
     contains "hang.invalid: timeout after 1s" "$output"
+    [ "$(cat "$BATS_TEST_TMPDIR/ssh-log")" = "$(printf 'dead.invalid\nhang.invalid\nup.invalid')" ]
 }
 
 @test "no candidate answering fails naming every one tried, with what to try" {
@@ -183,9 +165,8 @@ resolve() { run bash -c '. "$1"; resolve_build_host "$2"; rc=$?; echo "value=[${
     [ "$status" -ne 0 ]
     contains "✗ HELIX_TEST_HOST: no candidate answered ssh (tried dead.invalid: no such name; hang.invalid: timeout after 1s)" "$output"
     # require_build_host refuses the same way scripts expect of a missing host.
-    HELIX_HOST_PROBE_SECS=1 HELIX_TEST_HOST=dead.invalid run bash -c '. "$1"; HELIX_TEST_HOST=dead.invalid,dead2.invalid; require_build_host HELIX_TEST_HOST' _ "$LIB"
+    HELIX_HOST_PROBE_SECS=1 run bash -c '. "$1"; HELIX_TEST_HOST=dead.invalid,dead2.invalid; require_build_host HELIX_TEST_HOST' _ "$LIB"
     [ "$status" -eq 2 ]
     contains "no candidate answered" "$output"
     contains "HELIX_HOST_PROBE_SECS=30" "$output"
 }
-

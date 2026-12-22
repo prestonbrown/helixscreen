@@ -41,15 +41,17 @@ CPP
     contains "subject:row_available" "$output"
 }
 
-@test "registrations in a listed file or a firmware stub stay silent" {
-    cat > "$ROOT/src/kept.cpp" <<'CPP'
-void reg() { lv_xml_register_event_cb(nullptr, "on_row", on_row); }
-CPP
-    cat > "$FW/stub.cpp" <<'CPP'
-void reg() { lv_xml_register_subject(nullptr, "row_available", &row_available_); }
-CPP
+@test "a listed file, a firmware stub, an enabled widget, an unshipped translation and an overridden file stay silent" {
+    disabled_widget_tree
+    echo 'void reg() { lv_xml_register_event_cb(nullptr, "on_row", on_row); }' > "$ROOT/src/kept.cpp"
+    echo 'void reg() { lv_xml_register_subject(nullptr, "row_available", &row_available_); }' > "$FW/stub.cpp"
+    mkdir -p "$ROOT/ui_xml/translations" "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides"
+    echo '<component><view><lv_roller/></view></component>' > "$ROOT/ui_xml/ok.xml"
+    echo '<component><view><lv_scale/></view></component>' > "$ROOT/ui_xml/translations/small.xml"
+    echo '<component><view><lv_scale/></view></component>' > "$ROOT/ui_xml/swapped.xml"
+    echo '<component><view/></component>' > "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides/swapped.xml"
     run_gate
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || fail "$output"
     lacks "on_row" "$output"
     lacks "row_available" "$output"
 }
@@ -135,22 +137,6 @@ run_exempt() {
     lacks "on_tune" "$output"
 }
 
-# Runs qc_esp32_bindings_touched against what is staged in $1.
-bindings_touched() {
-    local qc="$PWD/scripts/qc/esp32_xml_bindings.sh"
-    (cd "$1" && STAGED_ONLY=true QC_STAGED_ALL="$(git diff --cached --name-only)" \
-        bash -c '. "$0" && qc_esp32_bindings_touched' "$qc")
-}
-
-staging_repo() {
-    REPO="$BATS_TEST_TMPDIR/repo"
-    rm -rf "$REPO"
-    mkdir -p "$REPO/src" "$REPO/ui_xml"
-    git -C "$REPO" init -q
-    printf 'int a;\nvoid reg() { lv_xml_register_event_cb(nullptr, "on_x", cb); }\n' > "$REPO/src/a.cpp"
-    git -C "$REPO" add -A && git -C "$REPO" -c user.email=t@t -c user.name=t commit -qm init
-}
-
 # --- a widget the firmware compiles out ---
 
 disabled_widget_tree() {
@@ -182,17 +168,6 @@ C
     run python3 "$GATE" --repo-root "$ROOT"
     [ "$status" -eq 1 ]
     contains "gauge.xml: <lv_scale-section> needs LV_USE_SCALE" "$output"
-}
-
-@test "an enabled widget, a translation file the firmware does not ship, and an overridden file stay silent" {
-    disabled_widget_tree
-    mkdir -p "$ROOT/ui_xml/translations" "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides"
-    echo '<component><view><lv_roller/></view></component>' > "$ROOT/ui_xml/ok.xml"
-    echo '<component><view><lv_scale/></view></component>' > "$ROOT/ui_xml/translations/small.xml"
-    echo '<component><view><lv_scale/></view></component>' > "$ROOT/ui_xml/swapped.xml"
-    echo '<component><view/></component>' > "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides/swapped.xml"
-    run python3 "$GATE" --repo-root "$ROOT"
-    [ "$status" -eq 0 ]
 }
 
 @test "a registration table the gate cannot read fails rather than passing" {

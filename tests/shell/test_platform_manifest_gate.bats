@@ -46,56 +46,23 @@ make_tree() {
 
 # The deriver
 
-@test "deriver: rotated panel reports its post-rotation resolution" {
-    run python3 "$DERIVE" effective-resolution k2
-    [ "$status" -eq 0 ] || fail "command failed: $output"
-    [ "$output" = "800x480" ]
-}
-
-@test "deriver: native landscape panel is not rotated twice" {
-    run python3 "$DERIVE" effective-resolution ad5x
-    [ "$status" -eq 0 ] || fail "command failed: $output"
-    [ "$output" = "800x480" ]
-}
-
-@test "deriver: an 800x480 panel selects the medium tier" {
-    # The classes are UiBreakpoint tiers: 800x480 has a narrow axis of 480, which
-    # is Medium. Naming it "small" is the old prerender-only vocabulary.
-    run python3 "$DERIVE" splash-3d-sizes k2
-    [ "$status" -eq 0 ] || fail "command failed: $output"
-    [ "$output" = "medium" ]
-}
-
-@test "deriver: a 480x272 panel selects micro, not an overdrawing tiny" {
-    run python3 "$DERIVE" splash-3d-sizes cc1
-    [ "$status" -eq 0 ] || fail "command failed: $output"
-    [ "$output" = "micro" ]
-}
-
-@test "deriver: a platform with an unmeasured variant also gets its hedge class" {
-    run python3 "$DERIVE" splash-3d-sizes k1
-    [ "$status" -eq 0 ] || fail "command failed: $output"
-    contains "medium" "$output"
-    contains "small" "$output"
-}
-
-@test "deriver: a runtime-variable panel restricts nothing" {
-    run python3 "$DERIVE" splash-3d-sizes pi
-    [ "$status" -eq 0 ] || fail "command failed: $output"
-    [ -z "$output" ]
+@test "deriver: resolution, splash classes and image size follow the effective panel" {
+    local row query platform want
+    # k2 is a 480x800 panel rotated to landscape; k1 and mips carry a hedge class
+    # for an unmeasured board; pi's panel is only known at runtime.
+    for row in "effective-resolution|k2|800x480" "effective-resolution|ad5x|800x480" \
+        "splash-3d-sizes|k2|medium" "splash-3d-sizes|cc1|micro" "splash-3d-sizes|k1|medium small" \
+        "splash-3d-sizes|mips|medium small" "splash-3d-sizes|pi|" "printer-image-size|k2|300"; do
+        IFS='|' read -r query platform want <<< "$row"
+        run python3 "$DERIVE" "$query" "$platform"
+        [ "$status" -eq 0 ] && [ "$output" = "$want" ] || { echo "row $row: got $status '$output'"; return 1; }
+    done
 }
 
 @test "deriver: an unknown platform fails instead of silently selecting everything" {
     run python3 "$DERIVE" splash-3d-sizes not-a-platform
     [ "$status" -ne 0 ] || fail "expected a non-zero exit, got: $output"
     contains "unknown platform" "$output"
-}
-
-@test "deriver: printer image size follows the effective width, not the panel width" {
-    # The K2 panel is 480 wide and would select 150 if rotation were ignored.
-    run python3 "$DERIVE" printer-image-size k2
-    [ "$status" -eq 0 ] || fail "command failed: $output"
-    [ "$output" = "300" ]
 }
 
 # The gate
@@ -190,54 +157,32 @@ make_stage() {
     done
 }
 
-@test "prune: keeps only the splash class the panel selects" {
-    make_stage
-    run python3 "$DERIVE" prune-assets k2 "$STAGE"
-    [ "$status" -eq 0 ] || fail "prune failed: $output"
-    run ls "$STAGE/assets/images/prerendered"
-    contains "splash-3d-dark-medium.bin" "$output"
-    lacks "splash-3d-dark-micro.bin" "$output"
-    lacks "splash-3d-dark-xlarge.bin" "$output"
-    lacks "ultrawide" "$output"
-}
+@test "prune: keeps what the panel selects, everything for a runtime panel, and is idempotent" {
+    local row platform splash gone res other before p="assets/images"
+    for row in "k2|medium|micro|300|150" "cc1|micro|medium|150|300"; do
+        IFS='|' read -r platform splash gone res other <<< "$row"
+        make_stage
+        run python3 "$DERIVE" prune-assets "$platform" "$STAGE"
+        [ "$status" -eq 0 ] && [[ "$output" == *"dropped 3 source PNG"* ]] \
+            && [ -f "$STAGE/$p/prerendered/splash-3d-dark-$splash.bin" ] \
+            && [ ! -e "$STAGE/$p/prerendered/splash-3d-dark-$gone.bin" ] \
+            && [ ! -e "$STAGE/$p/prerendered/splash-3d-dark-xlarge.bin" ] \
+            && [ ! -e "$STAGE/$p/prerendered/splash-3d-dark-ultrawide.bin" ] \
+            && [ -f "$STAGE/$p/printers/prerendered/creality-k2-$res.bin" ] \
+            && [ ! -e "$STAGE/$p/printers/prerendered/creality-k2-$other.bin" ] \
+            && [ -f "$STAGE/$p/printers/prerendered/generic-corexy-$res.bin" ] \
+            && [ ! -e "$STAGE/$p/printers/voron-v2.png" ] \
+            || { echo "row $row: $output"; return 1; }
+        run python3 "$DERIVE" prune-assets "$platform" "$STAGE"
+        [ "$status" -eq 0 ] && [[ "$output" == *"removed 0 file(s)"* ]] || { echo "row $row, second run: $output"; return 1; }
+    done
 
-@test "prune: keeps only the printer render size the panel selects" {
     make_stage
-    run python3 "$DERIVE" prune-assets k2 "$STAGE"
+    before="$(find "$STAGE" -type f | wc -l)"
+    run python3 "$DERIVE" prune-assets pi "$STAGE"
     [ "$status" -eq 0 ] || fail "prune failed: $output"
-    run ls "$STAGE/assets/images/printers/prerendered"
-    contains "creality-k2-300.bin" "$output"
-    lacks "creality-k2-150.bin" "$output"
-}
-
-@test "prune: a 480x272 panel keeps micro and the 150px renders" {
-    make_stage
-    run python3 "$DERIVE" prune-assets cc1 "$STAGE"
-    [ "$status" -eq 0 ] || fail "prune failed: $output"
-    run ls "$STAGE/assets/images/prerendered"
-    contains "splash-3d-dark-micro.bin" "$output"
-    lacks "splash-3d-dark-medium.bin" "$output"
-    run ls "$STAGE/assets/images/printers/prerendered"
-    contains "voron-v2-150.bin" "$output"
-    lacks "voron-v2-300.bin" "$output"
-}
-
-@test "prune: the generic fallback render always survives" {
-    # get_prerendered_printer_path falls back to generic-corexy for a printer it
-    # has no art for. Pruning that would turn a missing image into no image.
-    make_stage
-    run python3 "$DERIVE" prune-assets k2 "$STAGE"
-    [ "$status" -eq 0 ] || fail "prune failed: $output"
-    [ -f "$STAGE/assets/images/printers/prerendered/generic-corexy-300.bin" ] || \
-        fail "generic fallback was pruned"
-}
-
-@test "prune: drops source PNGs once every printer has a render" {
-    make_stage
-    run python3 "$DERIVE" prune-assets k2 "$STAGE"
-    contains "dropped 3 source PNG" "$output"
-    run ls "$STAGE/assets/images/printers"
-    lacks ".png" "$output"
+    contains "not known until runtime" "$output"
+    [ "$(find "$STAGE" -type f | wc -l)" -eq "$before" ] || fail "pruned a variable-panel package"
 }
 
 @test "prune: KEEPS source PNGs when a printer has no render at that size" {
@@ -250,31 +195,6 @@ make_stage() {
     contains "kept source PNGs" "$output"
     [ -f "$STAGE/assets/images/printers/exotic-printer.png" ] || fail "uncovered PNG was pruned"
     [ -f "$STAGE/assets/images/printers/voron-v2.png" ] || fail "covered PNG pruned despite the hold"
-}
-
-@test "prune: a runtime-variable panel keeps every size class" {
-    make_stage
-    local before
-    before="$(find "$STAGE" -type f | wc -l)"
-    run python3 "$DERIVE" prune-assets pi "$STAGE"
-    [ "$status" -eq 0 ] || fail "prune failed: $output"
-    contains "not known until runtime" "$output"
-    [ "$(find "$STAGE" -type f | wc -l)" -eq "$before" ] || fail "pruned a variable-panel package"
-}
-
-@test "prune: a variable panel keeps the source PNGs the image cache reads" {
-    # generate_cached_printer_image() sources from the PNG whenever the home
-    # widget outgrows the 300px tier, which a large HDMI panel does.
-    make_stage
-    run python3 "$DERIVE" prune-assets pi "$STAGE"
-    [ "$status" -eq 0 ] || fail "prune failed: $output"
-    [ -f "$STAGE/assets/images/printers/voron-v2.png" ] || fail "pruned a PNG an unbounded panel can need"
-}
-
-@test "deriver: a package with candidate boards selects the union of their classes" {
-    run python3 "$DERIVE" splash-3d-sizes mips
-    [ "$status" -eq 0 ] || fail "command failed: $output"
-    [ "$output" = "medium small" ] || fail "mips selected '$output'"
 }
 
 @test "prune: candidate boards bound a variable panel's package" {
@@ -291,15 +211,6 @@ make_stage() {
     [ -f "$STAGE/assets/images/printers/prerendered/voron-v2-150.bin" ] || fail "pruned the K1 hedge tier"
     run ls "$STAGE/assets/images/printers"
     lacks ".png" "$output"
-}
-
-@test "prune: running twice removes nothing the second time" {
-    make_stage
-    run python3 "$DERIVE" prune-assets k2 "$STAGE"
-    [ "$status" -eq 0 ] || fail "first prune failed: $output"
-    run python3 "$DERIVE" prune-assets k2 "$STAGE"
-    [ "$status" -eq 0 ] || fail "second prune failed: $output"
-    contains "removed 0 file(s)" "$output"
 }
 
 @test "prune: a missing staged root is an error, not a silent success" {

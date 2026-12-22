@@ -18,33 +18,15 @@ TEST_HOST_RUN="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/scripts/test-host-run.sh"
 setup() {
     load helpers
     load test_host_run_drop
-    # A land-gate running this file marks its own test-host runs as a gate's;
-    # each case here decides that for itself.
-    unset HELIX_TEST_GATE HELIX_TEST_GATE_PRIORITY
-    export HELIX_TEST_HOST=testhost.invalid
+    test_host_run_env
     export HELIX_TEST_LOCK_DIR="$BATS_TEST_TMPDIR/locks"
     export HELIX_TEST_TREES_HOST="$BATS_TEST_TMPDIR/host-trees"
-    export TMPDIR="$BATS_TEST_TMPDIR"
-    export MOCK_DOCKER_LOG="$BATS_TEST_TMPDIR/docker.log"
-    export HELIX_TEST_JOBPOOL="$BATS_TEST_TMPDIR/no-jobpool"
-    export HELIX_TEST_ARC_PARAM="$BATS_TEST_TMPDIR/no-zfs/zfs_arc_max"
-    export HELIX_TEST_ARC_SYS_FREE="$BATS_TEST_TMPDIR/no-zfs/zfs_arc_sys_free"
-    export HELIX_TEST_ARC_MARK="$BATS_TEST_TMPDIR/arc-mark"
     export HELIX_TEST_TREES=/work/trees
-    export HELIX_TEST_ORPHAN_POLL_SECS=0 HELIX_TEST_WATCHDOG_POLL_SECS=0.2
+    export HELIX_TEST_ORPHAN_POLL_SECS=0
     mkdir -p "$HELIX_TEST_LOCK_DIR"
     REAL_RSYNC=$(command -v rsync)
     export REAL_RSYNC
 
-    # ssh [-o opt]... <host> <command...>: run the command here through a
-    # shell, the way sshd hands it to the remote login shell.
-    mock_command_script ssh '
-while [ $# -gt 0 ]; do
-    case "$1" in -o) shift 2 ;; -*) shift ;; *) break ;; esac
-done
-shift
-exec bash -c "$*"'
-    mock_command_script sudo 'shift; exec "$@"'
     mock_command_script docker '
 case "$1" in
     ps) echo helix-test ;;
@@ -55,15 +37,10 @@ case "$1" in
             *helix-job-kill*)
                 # Stopping a job: run the container half here, against the
                 # local /proc, so it stops what the job left running.
-                echo "$*" >> "${MOCK_KILL_LOG:-/dev/null}"
                 while [ "$1" != sh ]; do shift; done
                 s=$3; shift 3
                 exec sh -c "$s" "$@" ;;
             *pgrep*)
-                # MOCK_LIVE_MAKE_DIR: a make (an orphan) runs in that tree.
-                if [ -n "${MOCK_LIVE_MAKE_DIR:-}" ]; then
-                    case "$*" in *"$MOCK_LIVE_MAKE_DIR|"*) exit 0 ;; esac
-                fi
                 # MOCK_PGREP_HITS: the first poll sees a live make, and
                 # records what the mirror held at that moment.
                 if [ -n "${MOCK_PGREP_HITS:-}" ]; then
@@ -77,20 +54,9 @@ case "$1" in
                         exit 0
                     fi
                 fi
-                # MOCK_RUN_PROBE: run the probe script itself, here.
-                if [ -n "${MOCK_RUN_PROBE:-}" ]; then
-                    shift; while [ "$1" != bash ]; do shift; done
-                    exec bash -c "$3"
-                fi
                 exit 1 ;;
             *"base64 -d"*)
-                # MOCK_CCACHE_DIR: run the ccache settings command here, against
-                # that cache; its last argument is the bash -c script.
-                echo "[docker-exec] $*" >> "$MOCK_DOCKER_LOG"
-                if [ -n "${MOCK_CCACHE_DIR:-}" ]; then
-                    for a in "$@"; do last=$a; done
-                    CCACHE_DIR=$MOCK_CCACHE_DIR exec bash -c "$last"
-                fi ;;
+                echo "[docker-exec] $*" >> "$MOCK_DOCKER_LOG" ;;
             *) echo "[docker-exec] $*" >> "$MOCK_DOCKER_LOG"
                # MOCK_EXEC_DIR: run the job command there, with make logged to
                # MOCK_EXEC_LOG instead of run; its last argument is the bash -c script.
@@ -100,13 +66,6 @@ case "$1" in
                    for a in "$@"; do case "$a" in HELIX_TEST_JOB=*) export "$a" ;; esac; done
                    cd "$MOCK_EXEC_DIR" || exit 1
                    exec bash -c "make() { echo \"make \$*\" >> \"\$MOCK_EXEC_LOG\"; for a; do printf \"make-arg[%s]\\n\" \"\$a\" >> \"\$MOCK_EXEC_LOG\"; done; }; $last"
-               fi
-               # MOCK_SWEEP_FAILS=<mirror>: the sweep fails and leaves a
-               # failing shard log in that mirror, as the real one does.
-               if [ -n "${MOCK_SWEEP_FAILS:-}" ]; then
-                   mkdir -p "$MOCK_SWEEP_FAILS/build/shard-artifacts/helix-shards-T1"
-                   echo "hung in: a teardown case" > "$MOCK_SWEEP_FAILS/build/shard-artifacts/helix-shards-T1/92.log"
-                   exit 2
                fi
                case "$*" in *mutate_diff*) echo "VERDICT: CLEAN" ;; esac ;;
         esac ;;
@@ -218,18 +177,6 @@ add_symlinked_submodule() { # <tree> <name> [private]
     [ ! -e "$m/lib/wpa_supplicant/libwpa_client.a" ]
 }
 
-wait_for_file() { # <path>
-    local _
-    for _ in $(seq 1 200); do [ -e "$1" ] && return 0; sleep 0.05; done
-    return 1
-}
-
-wait_for_line() { # <substring> <file>
-    local _
-    for _ in $(seq 1 200); do grep -qF "$1" "$2" 2>/dev/null && return 0; sleep 0.05; done
-    return 1
-}
-
 hold_lock() { # <lock file> <ready marker>: prints the holder pid
     hold_flock "$1" "$2" 'held by pid %s: sweep 0123456 since 2026-10-08 12:00:00'
 }
@@ -274,13 +221,6 @@ hold_lock() { # <lock file> <ready marker>: prints the holder pid
     [ ! -e "$MOCK_DOCKER_LOG" ]
     [ ! -e "$(mirror_of tree-a)" ]
 }
-
-make_mirror() { # <name> <age in days>
-    mkdir -p "$HELIX_TEST_TREES_HOST/$1"
-    touch -d "$2 days ago" "$HELIX_TEST_TREES_HOST/$1/.helix-mirror-files"
-}
-
-# --- --probe: the automatic full-test-run default ---------------------------
 
 # --- the orphan wait, and what may happen before it --------------------------
 
@@ -446,14 +386,6 @@ warm_build() { # <tree name>
     lacks "seed" "$output"
 }
 
-# A pushed tree for mutate: the remote-tracking ref is what the push check reads.
-pushed_tree() { # <name>
-    local t
-    t=$(make_tree "$1")
-    git -C "$t" update-ref refs/remotes/origin/main HEAD
-    echo "$t"
-}
-
 # The shared --commit checkout, as the host sees it: beside the mirror root.
 shared_checkout() {
     local s="$BATS_TEST_TMPDIR/helixscreen"
@@ -520,13 +452,6 @@ orphan_job() { # <runner output file>
     [ -s "$ORPHANF" ] || { cat "$1" >&3; return 1; }
     ORPHAN=$(cat "$ORPHANF")
     kill -0 "$ORPHAN"
-}
-
-gone_within() { # <pid> <seconds>
-    local _
-    for _ in $(seq 1 $(( $2 * 20 ))); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.05; done
-    kill -9 "$1" 2>/dev/null
-    return 1
 }
 
 @test "a signal here stops the job's processes in the container, not just the wrapper's group" {

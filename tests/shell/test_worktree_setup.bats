@@ -49,16 +49,9 @@ setup() {
     [ "$output" -ge 1 ]
 }
 
-# --- main-tree resolution (prestonbrown/helixscreen#1350 fallout) -------------
-#
-# Every worktree carries its own scripts/, so running a worktree's copy made
-# SCRIPT_DIR/.. resolve to that worktree and MAIN_TREE point at it. The lib/
-# loop then rm -rf'd each real submodule and symlinked it to the path it had
-# just deleted. Two agent worktrees lost their lib/ that way.
-
 # --- the private checkout, end to end -----------------------------------------
 #
-# Everything above reads the script's text. These build a miniature repo with one
+# The cases above read the script's text. These build a miniature repo with one
 # submodule named lib/lvgl — a name LIB_PRIVATE_SUBMODULES covers — run the real
 # script over it, and assert on what lands on disk.
 
@@ -273,13 +266,6 @@ exec \"$real_sed\" \"\$@\""
     rm -rf "$tmp"
 }
 
-# The compile database is inherited from the main tree and describes ITS branch.
-# A source that exists there and not on the worktree's branch arrives as an entry
-# naming a file that is not here, and quality-checks.sh hands every entry to
-# clang++ — so the pre-push hook rejects a push over files the branch never had.
-# Both halves have to be pruned: the build reassembles the JSON from the .ccj
-# fragments, so cleaning only the JSON lets the next build restore the phantoms.
-
 # --- an existing worktree is somebody's -----------------------------------------
 #
 # The default path is .worktrees/<last segment of the branch>, so a new branch
@@ -295,7 +281,7 @@ mark_tree() {
     echo "int wip = 1;" > "$1/lib/lvgl/src/lv_thing.c"
 }
 
-@test "a new branch whose last segment names another branch's worktree is refused untouched" {
+@test "an existing worktree is refused untouched unless --setup-only names its own branch" {
     tmp="$(mktemp -d)"
     export CCACHE_CONFIGPATH="$tmp/ccache.conf"
     build_fixture_repo "$tmp"
@@ -304,40 +290,21 @@ mark_tree() {
     wt="$tmp/main/.worktrees/shared-name"
     mark_tree "$wt"
 
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build test/shared-name
-    [ "$status" -eq 1 ] || fail "a colliding branch was set up: $output"
-    [[ "$output" == *"already holds branch 'fix/shared-name'"* ]] || fail "no reason given: $output"
+    local args want
+    while IFS='|' read -r args want; do
+        # shellcheck disable=SC2086
+        run bash "$tmp/main/scripts/setup-worktree.sh" --no-build $args
+        [ "$status" -eq 1 ] || fail "row '$args' was set up: $output"
+        [[ "$output" == *"$want"* ]] || fail "row '$args', wrong reason: $output"
+    done <<'EOF'
+--base HEAD test/shared-name|already holds branch 'fix/shared-name'
+fix/shared-name|--setup-only
+--setup-only test/shared-name|already holds branch 'fix/shared-name'
+EOF
     grep -q "wip" "$wt/lib/lvgl/src/lv_thing.c" || fail "the existing tree's submodule was rewritten"
     run git -C "$tmp/main" rev-parse --verify --quiet test/shared-name
     [ "$status" -ne 0 ] || fail "the colliding branch was created anyway"
     [ "$(git -C "$wt" rev-parse --abbrev-ref HEAD)" = "fix/shared-name" ]
-    rm -rf "$tmp"
-}
-
-@test "re-running for the same branch without --setup-only is refused untouched" {
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build feat/again
-    [ "$status" -eq 0 ] || fail "first setup failed: $output"
-    wt="$tmp/main/.worktrees/again"
-    mark_tree "$wt"
-
-    run bash "$tmp/main/scripts/setup-worktree.sh" --no-build feat/again
-    [ "$status" -eq 1 ] || fail "an existing worktree was set up again: $output"
-    [[ "$output" == *"--setup-only"* ]] || fail "no way forward offered: $output"
-    grep -q "wip" "$wt/lib/lvgl/src/lv_thing.c" || fail "the existing tree's submodule was rewritten"
-    rm -rf "$tmp"
-}
-
-@test "--setup-only of a different branch's worktree is refused" {
-    tmp="$(mktemp -d)"
-    export CCACHE_CONFIGPATH="$tmp/ccache.conf"
-    build_fixture_repo "$tmp"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --base HEAD --no-build fix/shared-name
-    [ "$status" -eq 0 ] || fail "first setup failed: $output"
-    run bash "$tmp/main/scripts/setup-worktree.sh" --setup-only --no-build test/shared-name
-    [ "$status" -eq 1 ] || fail "set up a tree holding another branch: $output"
     rm -rf "$tmp"
 }
 
@@ -361,13 +328,6 @@ mark_tree() {
     grep -q "wip" "$wt/lib/lvgl/src/lv_thing.c" || fail "the held tree's submodule was rewritten"
     rm -rf "$tmp"
 }
-
-# --- build stamps that decide whether the cloned objects survive ---------------
-#
-# Each of these is either compared by content at parse time (and rewritten `now`
-# on a mismatch) or is a prerequisite of build/.patches-applied, which every
-# object reaches. A fresh one on any of them rebuilds the whole cloned tree, and
-# a stale .build-target makes the first make run `make clean`.
 
 # --- seeding build/obj ----------------------------------------------------------
 #

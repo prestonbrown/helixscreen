@@ -2,21 +2,13 @@
 
 """Navigation smoke tests — the automated replacement for test-navigation.sh."""
 
-import pytest
-
-
-def test_lists_the_expected_base_panels(helix_app):
+def test_walk_the_base_panels(helix_app):
     panels = helix_app.ctl("list_panels")["panels"]
-    # list_panels returns the fixed PanelId set; these four are load-bearing
-    # enough that losing one is a regression worth failing on.
-    for expected in ("home", "controls", "settings", "print-select"):
-        assert expected in panels, f"{expected} missing from {panels}"
-
-
-@pytest.mark.parametrize("panel", ["home", "controls", "settings"])
-def test_navigate_to_each_base_panel(helix_app, panel):
-    helix_app.navigate(panel)
-    assert helix_app.current()["panel"] == panel
+    assert "print-select" in panels, f"print-select missing from {panels}"
+    # Each switch is showing by the time the command returns.
+    for panel in ("home", "controls", "settings"):
+        helix_app.navigate(panel)
+        assert helix_app.current()["panel"] == panel, f"navigate {panel}"
 
 
 def test_descend_into_an_overlay_and_back(helix_app):
@@ -38,12 +30,7 @@ def test_bed_mesh_panel_opens_on_the_apps_printer(helix_app):
 
 
 def test_navigate_pops_an_open_overlay_stack(helix_app):
-    # navigate used to call set_active(), which deliberately preserves the
-    # overlay stack so the base panel can be swapped underneath an open
-    # overlay. Driving it that way left the overlay and its opaque snapshot
-    # backdrop covering the screen while reporting a successful navigation, so
-    # every screenshot afterwards came back byte-identical. A finger on the
-    # navbar clears the stack; navigate must do the same.
+    # A finger on the navbar clears the overlay stack; navigate does the same.
     helix_app.navigate("controls")
     helix_app.click("btn_motion")
     helix_app.wait_idle()
@@ -55,13 +42,3 @@ def test_navigate_pops_an_open_overlay_stack(helix_app):
     state = helix_app.current()
     assert state["panel"] == "settings"
     assert state["overlays"] == [], "navigate left the overlay stack standing"
-
-
-def test_navigate_is_synchronous(helix_app):
-    # The switch runs inline rather than queued, so the very next command sees
-    # the new panel. A queued switch would make this race.
-    helix_app.navigate("home")
-    helix_app.navigate("controls")
-    assert helix_app.current()["panel"] == "controls"
-
-

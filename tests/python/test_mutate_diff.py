@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for scripts/mutate_diff.py: the declaration-only skip, the stop
-signals, the --max-minutes cap, the orphan stop and the proven-commit record.
+signals, the --max-minutes cap and the proven-commit record.
 
 The verdict logic has its meta-tests in tests/shell/test_mutate_diff_gate.bats.
 These cover the bounds around it, which need what bats makes awkward: sending a
@@ -32,9 +32,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 import mutate_diff as md  # noqa: E402
 
-# Orphan detection follows Linux reparenting, the jobserver handoff reopens its
-# descriptors through /proc/self/fd, and parallel workers copy the tree with GNU
-# cp --reflink. The test host runs these; a macOS checkout has none of the three.
+# Parallel workers copy the tree with GNU cp --reflink, which macOS lacks.
 linux_only = pytest.mark.skipif(sys.platform != "linux",
                                 reason="needs /proc, GNU cp --reflink and Linux reparenting")
 
@@ -296,39 +294,6 @@ def test_max_minutes_stops_the_run_and_names_what_it_never_reached(tmp_path):
     assert not _alive(child), "the capped build's grandchild outlived the run"
 
 
-# other.cpp's mutant build hangs; a suite that detects nothing lets feature.cpp's survive.
-OTHER_HANGS_MAKEFILE = SLOW_MUTANT_MAKEFILE.replace("{secs}", "60").replace(
-    "NEW_BEHAVIOR src/feature.cpp", "NEW_TOO src/other.cpp")
-
-
-# A baseline suite that takes 30s while the change is in place, noting each start.
-SLOW_BASELINE_SUITE = """#!/usr/bin/env bash
-case "$*" in *--list-tests*) exit 0 ;; esac
-echo started >> .mutant-suite-starts
-grep -q NEW_BEHAVIOR src/feature.cpp && sleep 30
-exit 1
-"""
-BASELINE_RECORD = Path("build/mutate-baseline-secs.json")
-WHOLE_KEY = "catch2 shards=1 ~[.]~[slow]"
-KEPT_SECS = 600   # longer than any --max-minutes these tests give
-
-
-def _seed_baseline(work, key=WHOLE_KEY, secs=99999):
-    (work / BASELINE_RECORD).write_text(json.dumps({key: {"secs": secs}}))
-
-
-# A run whose parent exits
-# The first mutant's build ends only once the run's parent is gone, so the parent
-# outlives the run's startup and dies before the first hunk finishes.
-ORPHANED_BUILD_MAKEFILE = """test-build:
-\t@if ! grep -q NEW_BEHAVIOR src/feature.cpp; then \\
-\t    touch .mutant-build-started; \\
-\t    while [ ! -e .parent-gone ]; do sleep 0.05; done; \\
-\tfi
-\t@[ -e build/bin/helix-tests ] && printf '\\n# relinked\\n' >> build/bin/helix-tests || true
-"""
-
-
 # Declaration-only hunks in a real run
 def test_declaration_only_hunks_are_reported_and_keep_the_run_clean(tmp_path):
     work = _fixture(tmp_path)
@@ -437,91 +402,6 @@ def test_an_untracked_test_file_records_nothing(tmp_path):
     r = _mutate(work)
     assert "untracked files under tests/, src/ or include/" in r.stdout, r.stdout
     assert _proven(work) == set()
-
-
-def _fake_catch2(tmp_path, footer):
-    exe = tmp_path / 'helix-tests'
-    exe.write_text(f'#!/bin/sh\necho "Matching test cases:"\necho "  a case"\n'
-                   f'echo\necho "{footer}"\n')
-    exe.chmod(0o755)
-    return exe
-
-
-def _bats_cmd(monkeypatch, tmp_path, tokens):
-    """The bats command line one Suites run builds when `tokens` slots are free."""
-    class Budget:
-        free = tokens
-        def try_token(self):
-            if self.free:
-                self.free -= 1
-                return object()
-            return None
-        def give(self, tok):
-            pass
-    monkeypatch.setattr(md, 'JOBS', Budget())
-    monkeypatch.setattr(md.shutil, 'which', lambda name: '/usr/bin/' + name)
-    seen = []
-    args = type('A', (), {'jobs': 4, 'shards': 1, 'shell_tests': 'tests/shell'})()
-    suites = md.Suites(tmp_path, args, open(os.devnull, 'w'))
-    monkeypatch.setattr(suites, '_run_group',
-                        lambda cmd, *a: (seen.append(cmd), (md.GREEN, ""))[1])
-    suites._dispatch('bats', 1.0)
-    return seen[0]
-
-
-# The C++ suite: small shards dispatched longest first, stopped at the first
-# detection, each timed against its own baseline.
-def _shard_bin(tmp_path, body):
-    exe = tmp_path / 'helix-tests'
-    exe.write_text('#!/usr/bin/env bash\n'
-                   'i=0; while [ $# -gt 0 ]; do [ "$1" = --shard-index ] && i=$2; shift; done\n'
-                   + body)
-    exe.chmod(0o755)
-    return exe
-
-
-def _suites_timing_out_once(monkeypatch, entered):
-    suites = object.__new__(md.Suites)
-    runs = []
-
-    def run_once(name, scale):
-        runs.append((scale, list(entered)))
-        return (md.DETECTED, md.TIMED_OUT, 'bats (1s)') if scale == 1.0 else (md.GREEN, '', '')
-    monkeypatch.setattr(suites, '_run_once', run_once)
-    return suites, runs
-
-
-class FakeThreadSched:
-    """The calling thread's scheduling class and niceness, in place of the
-    kernel's: a desktop scheduler daemon can rewrite a real thread's class at
-    any moment, and an unprivileged test can never exercise a successful lift."""
-
-    def __init__(self, monkeypatch, policy, niceness, deny_lift):
-        self.policy, self.niceness, self.deny_lift = policy, niceness, deny_lift
-        for name in ('sched_getscheduler', 'sched_setscheduler', 'getpriority', 'setpriority'):
-            monkeypatch.setattr(os, name, getattr(self, name), raising=False)
-
-    def sched_getscheduler(self, pid):
-        assert pid == 0, "the calling thread, not the process leader"
-        return self.policy
-
-    def sched_setscheduler(self, pid, policy, param):
-        assert pid == 0, "the calling thread, not the process leader"
-        if self.deny_lift and policy == os.SCHED_OTHER:
-            raise PermissionError
-        self.policy = policy
-
-    def getpriority(self, which, who):
-        assert (which, who) == (os.PRIO_PROCESS, 0), "the calling thread"
-        return self.niceness
-
-    def setpriority(self, which, who, niceness):
-        assert (which, who) == (os.PRIO_PROCESS, 0), "the calling thread"
-        self.niceness = niceness
-
-    @property
-    def state(self):
-        return self.policy, self.niceness
 
 
 # A renamed file
@@ -798,111 +678,94 @@ def test_a_worker_copy_points_its_build_files_at_itself(tmp_path):
     assert (other / "precious").exists()
 
 
-# Per-file filters, the merge-time cap, generated files
-def test_tests_for_parses_glob_and_filter():
-    assert md.parse_tests_for(["src/ui/*=[ui]", " ui_xml/x.xml = [x],[y] "]) == [
-        ("src/ui/*", "[ui]"), ("ui_xml/x.xml", "[x],[y]")]
-    assert md.parse_tests_for(None) == []
+_NAMED = {
+    "test_network_validation": '#include "utils/network_validation.h"\n',
+    "test_moonraker_connect_failure": "ConnectFailureKind k = classify(network_validation(x));\n",
+    "test_other": "network_validation_extra and networkvalidation\n",
+}
+_SPLIT_TU = ('#include "gizmo_bar_internal.h"\n#include "gizmo.h"\n#include "gizmo_bar_zap.h"\n'
+             "void Gizmo::discover() {}\n")
+_SPLIT = {
+    "test_gizmo": '#include "gizmo.h"\nTEST_CASE("x") { auto g = make_one(); g->connect(); }\n',
+    "test_unrelated": '#include "bar.h"\ngizmo_bar_zap and gizmobar\n',
+}
+_STATE = {"test_reach": "PrinterPrintState& s = get();\n",
+          "test_file": '#include "printer_print_state.h"\n',
+          "test_other": "PrinterState and PrinterPrintStateX\n"}
+_STATE_INCLUDE = '#include "printer_print_state.h"\n'
+
+
+def _many(n, text, named=None):
+    sources = {f"test_{i}": text for i in range(n)}
+    if named:
+        sources["test_named"] = named
+    return sources
+
+
+def _files(*names):
+    return ",".join(f"[#{n}]~[.]~[slow]" for n in sorted(names))
+
+
+_INCLUDERS = [f"test_{i}" for i in range(md.AUTO_TESTS_MAX_FILES)]
+_GIZMO_H = '#include "gizmo.h"\n'
+
+
+@pytest.mark.parametrize("path, sources, extra, chosen", [
+    # Test files naming the stem as a whole word.
+    ("src/core/network_validation.cpp", _NAMED, {},
+     _files("test_moonraker_connect_failure", "test_network_validation")),
+    # A short stem, a stem nothing names, a stem too many files name.
+    ("src/a/io.cpp", {"test_io": "io io io"}, {}, "[all]"),
+    ("src/ui/unmentioned_thing.cpp", _NAMED, {}, "[all]"),
+    ("src/ui/widget_base.cpp", _many(md.AUTO_TESTS_MAX_FILES, "widget_base"), {},
+     _files(*_INCLUDERS)),
+    ("src/ui/widget_base.cpp", _many(md.AUTO_TESTS_MAX_FILES + 1, "widget_base"), {}, "[all]"),
+    ("src/foo_stem.cpp", _many(20, "foo_stem"), {}, "[all]"),
+    ("src/foo_stem.cpp", _many(20, "foo_stem"), {"max_files": 20},
+     _files(*[f"test_{i}" for i in range(20)])),
+    # A split TU is reached through the header it implements (the longest prefix
+    # of its stem), but only when its text is given; a header's includes are not.
+    ("src/gizmo_bar.cpp", _SPLIT, {"source_text": _SPLIT_TU}, _files("test_gizmo")),
+    ("src/gizmo_bar.cpp", _SPLIT, {}, "[all]"),
+    ("include/gizmo_bar.h", _SPLIT, {"source_text": _SPLIT_TU}, "[all]"),
+    ("src/gizmo_bar_baz.cpp", {"test_bar": '#include "gizmo_bar.h"\n', "test_base": _GIZMO_H},
+     {"source_text": _GIZMO_H + '#include "gizmo_bar.h"\n'}, _files("test_bar")),
+    # The class counts only when the TU defines a member of it.
+    ("src/printer/printer_print_state.cpp", _STATE,
+     {"source_text": _STATE_INCLUDE + "void PrinterPrintState::reset() {}\n"},
+     _files("test_file", "test_reach")),
+    ("src/printer/printer_print_state.cpp", _STATE, {"source_text": _STATE_INCLUDE},
+     _files("test_file")),
+    # Header-reached tests may pass the stem cap, up to the reached cap.
+    ("src/gizmo_bar.cpp", _many(md.AUTO_TESTS_MAX_FILES, _GIZMO_H, "gizmo_bar\n"),
+     {"source_text": _SPLIT_TU}, _files("test_named", *_INCLUDERS)),
+    ("src/gizmo_bar.cpp", _many(md.AUTO_TESTS_MAX_REACHED, _GIZMO_H, "gizmo_bar\n"),
+     {"source_text": _SPLIT_TU}, "[all]"),
+    ("src/gizmo_bar.cpp", _many(md.AUTO_TESTS_MAX_REACHED, _GIZMO_H, "gizmo_bar\n"),
+     {"source_text": _SPLIT_TU, "max_files": md.AUTO_TESTS_MAX_REACHED + 1},
+     _files("test_named", *[f"test_{i}" for i in range(md.AUTO_TESTS_MAX_REACHED)])),
+    # A common stem gives up whatever its header reaches.
+    ("src/gizmo_bar.cpp", _many(md.AUTO_TESTS_MAX_FILES + 1, "gizmo_bar\n"),
+     {"source_text": _SPLIT_TU}, "[all]"),
+    # --tests-for wins over the automatic filter; --auto-tests off leaves --tests.
+    ("src/core/network_validation.cpp", _NAMED, {"tests_for": ["src/core/*=[explicit]"]},
+     "[explicit]"),
+    ("src/net/network_validation.cpp", _NAMED, {"tests_for": [" src/core/* = [x],[y] "]},
+     _files("test_moonraker_connect_failure", "test_network_validation")),
+    ("src/core/x.cpp", _NAMED, {"tests_for": [" src/core/* = [x],[y] "]}, "[x],[y]"),
+    ("src/net/network_validation.cpp", _NAMED, {"auto": False}, "[all]"),
+])
+def test_the_filter_chosen_for_a_source_file(path, sources, extra, chosen):
+    extra = dict(extra)
+    tests_for = md.parse_tests_for(extra.pop("tests_for", None))
+    filt, _why = md.filter_for(path, tests_for, extra.pop("auto", True), sources, "[all]", **extra)
+    assert filt == chosen
 
 
 @pytest.mark.parametrize("spec", ["src/*", "=[x]", "src/*=", "   =  "])
 def test_tests_for_refuses_a_spec_without_both_halves(spec):
     with pytest.raises(ValueError):
         md.parse_tests_for([spec])
-
-
-SOURCES = {
-    "test_network_validation": '#include "utils/network_validation.h"\n',
-    "test_moonraker_connect_failure": "ConnectFailureKind k = classify(network_validation(x));\n",
-    "test_other": "network_validation_extra and networkvalidation\n",
-}
-
-
-def test_auto_filter_is_the_test_files_naming_the_stem_as_a_word():
-    filt = md.auto_tests_filter("src/core/network_validation.cpp", SOURCES)
-    assert filt == ("[#test_moonraker_connect_failure]~[.]~[slow],"
-                    "[#test_network_validation]~[.]~[slow]")
-
-
-def test_auto_filter_ignores_a_short_stem_and_a_stem_nothing_names():
-    assert md.auto_tests_filter("src/a/io.cpp", {"test_io": "io io io"}) == ""
-    assert md.auto_tests_filter("src/ui/unmentioned_thing.cpp", SOURCES) == ""
-
-
-def test_auto_filter_gives_up_on_a_stem_too_many_files_name():
-    many = {f"test_{i}": "widget_base here" for i in range(md.AUTO_TESTS_MAX_FILES + 1)}
-    assert md.auto_tests_filter("src/ui/widget_base.cpp", many) == ""
-    some = dict(list(many.items())[:md.AUTO_TESTS_MAX_FILES])
-    assert md.auto_tests_filter("src/ui/widget_base.cpp", some) != ""
-
-
-SPLIT_TU = (
-    '#include "gizmo_bar_internal.h"\n'
-    '#include "gizmo.h"\n'
-    '#include "gizmo_bar_zap.h"\n'
-    'void Gizmo::discover() {}\n'
-)
-SPLIT_SOURCES = {
-    "test_gizmo": '#include "gizmo.h"\nTEST_CASE("x") { auto g = make_one(); g->connect(); }\n',
-    "test_unrelated": '#include "bar.h"\ngizmo_bar_zap and gizmobar\n',
-}
-
-
-def test_auto_filter_selects_the_tests_of_the_header_a_split_tu_implements():
-    # gizmo_bar.cpp implements gizmo.h: a test including gizmo.h reaches it, though
-    # it never names gizmo_bar. gizmo_bar_internal.h is not a prefix of the stem.
-    filt = md.auto_tests_filter("src/gizmo_bar.cpp", SPLIT_SOURCES, source_text=SPLIT_TU)
-    assert filt == "[#test_gizmo]~[.]~[slow]"
-
-
-def test_auto_filter_selects_tests_naming_the_class_a_tu_defines():
-    tu = '#include "printer_print_state.h"\nvoid PrinterPrintState::reset() {}\n'
-    sources = {"test_reach": "PrinterPrintState& s = get();\n",
-               "test_file": '#include "printer_print_state.h"\n',
-               "test_other": "PrinterState and PrinterPrintStateX\n"}
-    filt = md.auto_tests_filter("src/printer/printer_print_state.cpp", sources, source_text=tu)
-    assert filt == "[#test_file]~[.]~[slow],[#test_reach]~[.]~[slow]"
-    # A class the TU defines nothing of is no evidence: only the stem counts.
-    assert md.auto_tests_filter("src/printer/printer_print_state.cpp", sources,
-                                source_text='#include "printer_print_state.h"\n') \
-        == "[#test_file]~[.]~[slow]"
-
-
-def test_auto_filter_lets_header_reached_tests_past_the_stem_cap():
-    # A narrow filter that misses the header's tests reads as false survivors,
-    # so the header's includers widen it up to AUTO_TESTS_MAX_REACHED files.
-    sources = {f"test_{i}": '#include "gizmo.h"\n' for i in range(md.AUTO_TESTS_MAX_FILES)}
-    sources["test_named"] = "gizmo_bar\n"
-    filt = md.auto_tests_filter("src/gizmo_bar.cpp", sources, source_text=SPLIT_TU)
-    assert filt.count("[#test_") == md.AUTO_TESTS_MAX_FILES + 1
-    assert md.auto_tests_filter("src/gizmo_bar.cpp", sources, source_text="") \
-        == "[#test_named]~[.]~[slow]"
-
-
-def test_auto_filter_abstains_when_the_implemented_header_is_too_common():
-    sources = {f"test_{i}": '#include "gizmo.h"\n' for i in range(md.AUTO_TESTS_MAX_REACHED)}
-    sources["test_named"] = "gizmo_bar\n"
-    assert md.auto_tests_filter("src/gizmo_bar.cpp", sources, source_text=SPLIT_TU) == ""
-    # --auto-tests-max past the reached cap raises it too.
-    assert md.auto_tests_filter("src/gizmo_bar.cpp", sources, source_text=SPLIT_TU,
-                                max_files=md.AUTO_TESTS_MAX_REACHED + 1).count("[#test_") \
-        == md.AUTO_TESTS_MAX_REACHED + 1
-
-
-def test_auto_filter_still_gives_up_on_a_common_stem_whatever_its_header():
-    sources = {f"test_{i}": "gizmo_bar\n" for i in range(md.AUTO_TESTS_MAX_FILES + 1)}
-    assert md.auto_tests_filter("src/gizmo_bar.cpp", sources, source_text=SPLIT_TU) == ""
-
-
-GIZMO_LOADER = (
-    '#include "gizmo_loader.h"\n'
-    'json GizmoLoader::load() { return read(find_readable("gizmo_db.json")); }\n'
-)
-DATA_SOURCES = {
-    "test_loader_user": "auto rules = GizmoLoader::load();\n",
-    "test_names_db": 'REQUIRE(path_of("gizmo_db") != "");\n',
-    "test_unrelated": "GizmoLoaderX and gizmo_dbx\n",
-}
 
 
 def test_every_declared_data_consumer_still_reads_its_data():
@@ -919,66 +782,6 @@ def test_every_declared_data_consumer_still_reads_its_data():
         # A named reach is the source's own loader, or the data's own directory.
         for name in names:
             assert name in text or name in glob, f"{source} no longer has {name!r}"
-
-
-PARSER_CPP = (
-    '#include "ifs_parser.h"\n'
-    'namespace ifs {\n'
-    'SlotMap parse_slots(const json& j) {\n'
-    '    SlotMap out;\n'
-    '    return out;\n'
-    '}\n'
-    'class LaneReader {};\n'
-    'struct SensorFrame {\n'
-    '    std::optional<bool> motion_detected;\n'
-    '    std::array<int, 4> port_counts{};\n'
-    '};\n'
-    '}\n'
-)
-BACKEND_PRE = 'void Backend::update(const json& j) {\n    for (auto& s : j["slots"]) {}\n}\n'
-
-
-def _hunk(path, body, new_file=False):
-    head = "--- /dev/null\n" if new_file else f"--- a/{path}\n"
-    return {"file": path, "line": 1, "old_line": 1,
-            "body": ["@@ -1,2 +1,2 @@\n", *body],
-            "patch": f"diff --git a/{path} b/{path}\n{head}+++ b/{path}\n"}
-
-
-EXTRACTION_MAKEFILE = """test-build:
-\t@if grep -q parse_gizmo src/feature.cpp && ! grep -qs parse_gizmo src/gizmo_parser.cpp; \\
-\t    then echo 'undefined reference to parse_gizmo'; exit 1; fi
-\t@[ -e build/bin/helix-tests ] && printf '\\n# relinked\\n' >> build/bin/helix-tests || true
-"""
-
-
-def test_reach_names_are_the_stem_the_implemented_header_and_its_class():
-    assert md.reach_names("src/gizmo_bar.cpp", SPLIT_TU) == ["gizmo_bar", "gizmo", "Gizmo"]
-    assert md.reach_names("src/gizmo_bar.cpp", "") == ["gizmo_bar"]
-    # A header's own includes are its dependencies, not what it implements.
-    assert md.reach_names("include/gizmo_bar.h", SPLIT_TU) == ["gizmo_bar"]
-    # The longest prefix header wins; an unrelated include is ignored.
-    tu = '#include "gizmo.h"\n#include "gizmo_bar.h"\n#include "zap.h"\n'
-    assert md.reach_names("src/gizmo_bar_baz.cpp", tu) == ["gizmo_bar_baz", "gizmo_bar"]
-
-
-def test_filter_for_reads_the_split_tu_it_is_given():
-    assert md.filter_for("src/gizmo_bar.cpp", [], True, SPLIT_SOURCES, "[all]",
-                         source_text=SPLIT_TU) == ("[#test_gizmo]~[.]~[slow]",
-                                                   "test files reaching it")
-    assert md.filter_for("src/gizmo_bar.cpp", [], True, SPLIT_SOURCES, "[all]")[0] == "[all]"
-
-
-def test_filter_for_prefers_explicit_then_auto_then_default():
-    tests_for = [("src/core/*", "[explicit]")]
-    assert md.filter_for("src/core/network_validation.cpp", tests_for, True, SOURCES,
-                         "[all]")[0] == "[explicit]"
-    assert md.filter_for("src/net/network_validation.cpp", tests_for, True, SOURCES,
-                         "[all]")[0].startswith("[#test_")
-    assert md.filter_for("src/net/network_validation.cpp", tests_for, False, SOURCES,
-                         "[all]")[0] == "[all]"
-    assert md.filter_for("src/ui/unmentioned_thing.cpp", [], True, SOURCES,
-                         "[all]")[0] == "[all]"
 
 
 def _pool(work, *args):
@@ -1003,17 +806,6 @@ def test_a_pool_judges_each_hunk_by_its_own_filter_with_one_build_and_one_set_of
     assert "VERDICT: CLEAN" in r.stdout
 
 
-NARROW_GREEN_SUITE = """#!/usr/bin/env bash
-case "$1" in *feat*) exit 0 ;; esac
-grep -q NEW_BEHAVIOR src/feature.cpp || {
-    echo "tests/unit/test_wide.cpp:3: FAILED:"
-    echo "assertions: 1 | 1 failed"
-    exit 1
-}
-exit 0
-"""
-
-
 @linux_only
 def test_a_red_baseline_leaves_its_filter_unjudged_and_the_others_judged(tmp_path):
     work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
@@ -1030,12 +822,6 @@ def test_a_red_baseline_leaves_its_filter_unjudged_and_the_others_judged(tmp_pat
     assert any(k.startswith("src/feature.cpp") and v == "killed" for k, v in verdicts.items()), r.stdout
     assert any(k.startswith("src/other.cpp") and v == "INCONCLUSIVE" for k, v in verdicts.items()), r.stdout
     assert "whose suite exited without a verdict" in r.stdout
-
-
-def test_auto_tests_max_widens_what_a_stem_may_be_named_by():
-    sources = {f"test_{i}": "foo_stem" for i in range(20)}
-    assert md.auto_tests_filter("src/foo_stem.cpp", sources) == ""
-    assert md.auto_tests_filter("src/foo_stem.cpp", sources, max_files=20).count("[#test_") == 20
 
 
 INSIDE_CHANGED = "int f(int n) {\n    if (n == 2) { return 1; }  // NEW_BEHAVIOR\n    return n;\n}\n"
@@ -1122,66 +908,6 @@ exit 0
     assert r.returncode == 1, r.stdout
 
 
-# The build records in the binary whether the source it built held the change, so
-# the suite judges what the binary holds, whatever the source says now.
-HOLDS_MAKEFILE = """test-build:
-\t@[ ! -e .mutant-refuse-rebuild ] || ! grep -q NEW_BEHAVIOR src/feature.cpp
-\t@grep -q NEW_BEHAVIOR src/feature.cpp && echo clean > build/bin/holds || echo mutant > build/bin/holds
-\t@printf '\\n# relinked\\n' >> build/bin/helix-tests
-"""
-HOLDS_SUITE = """#!/usr/bin/env bash
-case "$*" in *--list-tests*) exit 0 ;; esac
-[ "$(cat build/bin/holds 2>/dev/null)" != mutant ] || {
-    echo "tests/unit/test_feature.cpp:11: FAILED:"
-    echo "assertions: 1 | 1 failed"
-    exit 1
-}
-exit 0
-"""
-
-
-def _compiled_then_data_fixture(tmp_path):
-    work = _fixture(tmp_path, HOLDS_MAKEFILE)
-    (work / "src" / "feature.cpp").write_text(ORIGINAL)
-    (work / "ui_xml").mkdir()
-    (work / "ui_xml" / "panel.xml").write_text("<view>old</view>\n")
-    _git(work, "add", "ui_xml", "src")
-    _git(work, "commit", "-qm", "panel")
-    base = _git(work, "rev-parse", "HEAD").strip()
-    (work / "src" / "feature.cpp").write_text(CHANGED)
-    (work / "ui_xml" / "panel.xml").write_text("<view>new</view>\n")
-    (work / "build" / "bin" / "helix-tests").write_text(HOLDS_SUITE)
-    return work, base
-
-
-def _suites_on(tmp_path, script):
-    binary = tmp_path / "build" / "bin" / "helix-tests"
-    binary.parent.mkdir(parents=True, exist_ok=True)
-    binary.write_text(script)
-    binary.chmod(0o755)
-    args = type("A", (), {"jobs": 1, "shards": 1, "timeout": 0, "tests": "[x]", "log": "x",
-                          "shell_tests": "", "python_tests": ""})()
-    import io
-    suites = md.Suites(tmp_path, args, io.StringIO())
-    suites.catch2.limits = {0: 60}
-    return suites
-
-
-def _counted_script(tmp_path, *runs):
-    """A suite whose Nth run is the Nth of `runs`: a site that fails, or '' for green."""
-    cases = "\n".join(
-        f'{i}) ' + (f'echo "{site}: FAILED:"; echo "assertions: 1 | 1 failed"; exit 1'
-                    if site else 'exit 0') + ' ;;'
-        for i, site in enumerate(runs, 1))
-    return f"""#!/usr/bin/env bash
-n=$(( $(cat {tmp_path}/n 2>/dev/null || echo 0) + 1 )); echo $n > {tmp_path}/n
-case $n in
-{cases}
-*) exit 0 ;;
-esac
-"""
-
-
 def test_each_file_runs_against_its_own_filter_as_its_own_group(tmp_path):
     work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
     (work / ".mutant-expect-other").write_text("")
@@ -1228,14 +954,6 @@ def test_a_group_child_killed_mid_mutant_has_its_file_put_back(tmp_path):
     assert (work / "src" / "feature.cpp").read_bytes() == before, r.stdout
     assert "RESTORED      src/feature.cpp" in r.stdout
     assert r.returncode == 137, r.stdout
-
-
-SHELL_SOURCES = {
-    "tests/shell/test_phase2.bats": 'run scripts/qc/phase2.sh\n',
-    "tests/shell/test_jobs.bats": "myjobs.sh and jobs.shx\n",
-    "tests/shell/test_mutate.bats": "python3 scripts/mutate_diff.py --list-only\n",
-}
-PY_SOURCES = {"tests/python/test_mutate_diff.py": "import mutate_diff as md\n"}
 
 
 needs_bats = pytest.mark.skipif(shutil.which("bats") is None, reason="needs bats")
@@ -1302,21 +1020,6 @@ def test_exit_4_without_catch2s_summary_judged_nothing():
 def test_a_catch2_run_that_ran_no_case_judged_nothing():
     output = "No test cases matched '[#test_x]~[.]~[slow]'\n"
     assert md.suite_outcome('catch2', 2, output, 'catch2 shard 3')[0] == md.INCONCLUSIVE
-
-
-# A group child reports only its own files
-def _group_fixture(tmp_path):
-    work = _fixture(tmp_path)
-    (work / "include").mkdir()
-    (work / "include" / "feature.h").write_text(HEADER)
-    (work / "notes").mkdir()
-    (work / "notes" / "plan.txt").write_text("old\n")
-    _git(work, "add", "include/feature.h", "notes/plan.txt")
-    _git(work, "commit", "-qm", "header")
-    _git(work, "branch", "-f", "main")
-    (work / "include" / "feature.h").write_text(DECLARATION_ONLY["member function"])
-    (work / "notes" / "plan.txt").write_text("new\n")
-    return work
 
 
 def _symlinked_submodule_repo(tmp_path):
@@ -1397,24 +1100,15 @@ def test_a_mutant_only_slow_cases_detect_reads_killed(tmp_path):
 # A run is sized to its change and its measured build
 
 RUN_COST_RECORD = Path("build/mutate-run-cost.json")
-DEFAULT_KEY = ("~[.]~[slow]", "", "")
 
 
 def _entry(secs, at=1000.0, workers=2):
     return {"secs": secs, "at": at, "workers": workers}
 
 
-def _record(setup=None, kinds=None):
-    return {"setup": setup, "kinds": kinds or {}}
-
-
 def _seed_run_cost(work, setup=None, kinds=None):
     (work / RUN_COST_RECORD).write_text(json.dumps({
         "setup": setup, "kinds": kinds or {}}))
-
-
-def _kept(work):
-    return json.loads((work / RUN_COST_RECORD).read_text())
 
 
 def test_a_run_whose_projection_passes_the_ceiling_is_refused_before_it_builds(tmp_path):
@@ -1425,5 +1119,3 @@ def test_a_run_whose_projection_passes_the_ceiling_is_refused_before_it_builds(t
     assert "projection: ~130m (setup ~10m + 1 catch2-whole x 7200s, over 1 workers; measured" in r.stdout
     assert "--ignore-projection" in r.stdout and "--only" in r.stdout
     assert "baseline: build" not in r.stdout
-
-

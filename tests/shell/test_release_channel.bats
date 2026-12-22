@@ -23,111 +23,43 @@ write_channel() {
     printf '%s\n' "$1" > "$CHANNEL_FILE"
 }
 
-# Channel mapping
-
-@test "stable publishes to stable, then beta, and is not a prerelease" {
-    # Beta must never trail Stable (prestonbrown/helixscreen#2205): a stable
-    # release also reaches the beta manifest, as a channel following stable.
-    write_channel "stable"
-    run "$SCRIPT" --file "$CHANNEL_FILE"
-    [ "$status" -eq 0 ]
-    contains "channel=stable" "$output"
-    contains "channels=stable beta" "$output"
-    [[ "$output" == *"prerelease=false"* ]]
+@test "each channel publishes to its own set, and only stable is not a prerelease" {
+    local row channel channels pre
+    # Beta never trails stable (#2205), and dev follows the devel line, so stable skips it.
+    for row in "stable|stable beta|false" "beta|beta dev|true" "dev|dev|true"; do
+        IFS='|' read -r channel channels pre <<< "$row"
+        write_channel "$channel"
+        run "$SCRIPT" --file "$CHANNEL_FILE"
+        [ "$status" -eq 0 ] && grep -qx "channel=$channel" <<<"$output" \
+            && grep -qx "channels=$channels" <<<"$output" && grep -qx "prerelease=$pre" <<<"$output" \
+            || { echo "row $row: $output"; return 1; }
+    done
 }
 
-@test "stable does NOT publish to dev" {
-    # The dev channel follows the devel line, whose alphas of the next minor
-    # outrank every stable release of the current one.
-    write_channel "stable"
-    run "$SCRIPT" --file "$CHANNEL_FILE" --field channels
-    [ "$status" -eq 0 ]
-    [ "$output" = "stable beta" ]
+@test "a missing, empty or unknown channel is a hard error that publishes nothing" {
+    local row content want
+    for row in "-|RELEASE_CHANNEL not found" "# only comments|declares no channel" "nightly|unknown channel"; do
+        IFS='|' read -r content want <<< "$row"
+        rm -f "$TEST_DIR/RELEASE_CHANNEL"
+        [ "$content" = - ] || write_channel "$content"
+        run "$SCRIPT" --file "$TEST_DIR/RELEASE_CHANNEL"
+        [ "$status" -eq 1 ] && [[ "$output" == *"$want"* ]] && [[ "$output" != *"channels="* ]] \
+            || { echo "row $row: $output"; return 1; }
+    done
 }
 
-@test "beta maps to beta plus dev and marks a prerelease" {
-    write_channel "beta"
-    run "$SCRIPT" --file "$CHANNEL_FILE"
-    [ "$status" -eq 0 ]
-    contains "channel=beta" "$output"
-    contains "channels=beta dev" "$output"
-    [[ "$output" == *"prerelease=true"* ]]
+@test "the tag must agree with the channel" {
+    local row channel tag code want
+    for row in "stable|v1.0.1-rc.1|1|prerelease suffix" "stable|v1.0.1|0|stable beta" \
+        "beta|v1.1.0-rc.1|0|beta dev" "beta|v1.1.0|1|set RELEASE_CHANNEL to stable" \
+        "dev|v1.2.0|1|set RELEASE_CHANNEL to stable"; do
+        IFS='|' read -r channel tag code want <<< "$row"
+        write_channel "$channel"
+        run "$SCRIPT" --file "$CHANNEL_FILE" --tag "$tag" --field channels
+        [ "$status" -eq "$code" ] && [[ "$output" == *"$want"* ]] \
+            || { echo "row $row: status $status: $output"; return 1; }
+    done
 }
-
-@test "dev maps to the dev channel only and marks a prerelease" {
-    write_channel "dev"
-    run "$SCRIPT" --file "$CHANNEL_FILE"
-    [ "$status" -eq 0 ]
-    contains "channel=dev" "$output"
-    contains "channels=dev" "$output"
-    [[ "$output" == *"prerelease=true"* ]]
-}
-
-# --field selection
-
-# File parsing
-
-@test "missing RELEASE_CHANNEL file is a hard error" {
-    run "$SCRIPT" --file "$TEST_DIR/does-not-exist"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"RELEASE_CHANNEL not found"* ]]
-}
-
-@test "empty RELEASE_CHANNEL file is a hard error" {
-    CHANNEL_FILE="$TEST_DIR/RELEASE_CHANNEL"
-    printf '# only comments\n\n' > "$CHANNEL_FILE"
-    run "$SCRIPT" --file "$CHANNEL_FILE"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"declares no channel"* ]]
-}
-
-@test "unknown channel name is a hard error, not a silent default" {
-    write_channel "nightly"
-    run "$SCRIPT" --file "$CHANNEL_FILE"
-    [ "$status" -eq 1 ]
-    contains "unknown channel" "$output"
-    # Must not fall through to publishing anything
-    [[ "$output" != *"channels="* ]]
-}
-
-# Tag cross-check
-
-@test "prerelease-suffixed tag is rejected on the stable channel" {
-    write_channel "stable"
-    run "$SCRIPT" --file "$CHANNEL_FILE" --tag "v1.0.1-rc.1"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"prerelease suffix"* ]]
-}
-
-@test "plain tag is accepted on the stable channel" {
-    write_channel "stable"
-    run "$SCRIPT" --file "$CHANNEL_FILE" --tag "v1.0.1" --field channels
-    [ "$status" -eq 0 ]
-    [ "$output" = "stable beta" ]
-}
-
-@test "prerelease-suffixed tag is allowed on the beta channel" {
-    write_channel "beta"
-    run "$SCRIPT" --file "$CHANNEL_FILE" --tag "v1.1.0-rc.1" --field channels
-    [ "$status" -eq 0 ]
-    [ "$output" = "beta dev" ]
-}
-
-@test "plain tag is rejected on the beta channel" {
-    write_channel "beta"
-    run "$SCRIPT" --file "$CHANNEL_FILE" --tag "v1.1.0"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"set RELEASE_CHANNEL to stable"* ]]
-}
-
-@test "plain tag is rejected on the dev channel" {
-    write_channel "dev"
-    run "$SCRIPT" --file "$CHANNEL_FILE" --tag "v1.2.0"
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"set RELEASE_CHANNEL to stable"* ]]
-}
-
-# The repo's own declaration
 
 # The signing key (docs/devel/RELEASE_SIGNING.md)
 

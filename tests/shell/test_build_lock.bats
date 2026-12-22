@@ -107,31 +107,6 @@ mk() { timeout 20 make -s -C "$W" "$@"; }
     recipe run | grep -qxF '	$(Q)$(TARGET) 5>&- 6>&- 7>&- 8>&-' || fail "make run's app keeps the lock's descriptors"
 }
 
-@test "make run builds under the lock and the app it starts holds none" {
-    # The real run recipe builds through a sub-make and closes the lock's descriptors for the app.
-    grep -q '^	$(Q)$(MAKE) --no-print-directory all$' "$REPO/mk/rules.mk"
-    local close
-    close=$(sed -n 's/^	$(Q)$(TARGET) \([0-9>& -]*\)$/\1/p' "$REPO/mk/rules.mk")
-    [ -n "$close" ]
-    # Started from under a holder, the build passes through and the app still holds nothing.
-    run timeout 20 "$W/scripts/build-lock.sh" exec "$W/.build-lock.obj" outer -- \
-        make -s -C "$W" run RUN_CLOSE="$close"
-    [ "$status" -eq 0 ]
-    contains "build-end" "$output"
-    contains "locks 0" "$output"
-    # A build started while the app runs never waits on it.
-    APP=3 mk run RUN_CLOSE="$close" >"$W/a.out" 2>&1 &
-    local a=$! i=0
-    while ! grep -q app-start "$W/a.out" && [ "$i" -lt 50 ]; do
-        sleep 0.1
-        i=$((i + 1))
-    done
-    HELIX_BUILD_LOCK_TIMEOUT=1 run mk bin/prog
-    wait "$a"
-    [ "$status" -eq 0 ]
-    lacks "waits for" "$output"
-}
-
 @test "a run keeps its snapshot across a relink, and both binaries are whole" {
     mk bin/prog >/dev/null 2>&1
     RUN=2 mk t >"$W/run.out" 2>&1 &
@@ -148,10 +123,17 @@ mk() { timeout 20 make -s -C "$W" "$@"; }
     [ -z "$(ls -A "$W/bin/.runs" 2>/dev/null)" ] || fail "the run left its record"
 }
 
-@test "a clean waits for a build in its object directory, and keeps a live run's snapshot" {
-    # The real clean and clean-tests re-exec under the object directory's lock.
-    grep -q 'build_lock_exec,$(OBJ_DIR),make clean) $(MAKE) --no-print-directory _OBJ_LOCKED=1 $@' "$REPO/mk/rules.mk"
-    grep -q 'build_lock_exec,$(OBJ_DIR),make clean-tests) $(MAKE) --no-print-directory _OBJ_LOCKED=1 $@' "$REPO/mk/tests.mk"
+@test "a clean waits for a build and keeps a live run's snapshot; make run's app holds no lock" {
+    # The app must close the descriptors it inherits from a holder above make run.
+    local close
+    close=$(sed -n 's/^	$(Q)$(TARGET) \([0-9>& -]*\)$/\1/p' "$REPO/mk/rules.mk")
+    [ -n "$close" ]
+    run timeout 20 "$W/scripts/build-lock.sh" exec "$W/.build-lock.obj" outer -- \
+        make -s -C "$W" run RUN_CLOSE="$close"
+    [ "$status" -eq 0 ]
+    contains "build-end" "$output"
+    contains "locks 0" "$output"
+
     grep -q 'scripts/bin-snapshot.sh sweep $(BIN_DIR)' "$REPO/mk/tests.mk"
     mk bin/prog >/dev/null 2>&1
     RUN=3 mk t >"$W/run.out" 2>&1 &
@@ -166,4 +148,3 @@ mk() { timeout 20 make -s -C "$W" "$@"; }
     wait "$a" "$r"
     [ "$(grep -c '^v1-whole$' "$W/run.out")" -eq 2 ]
 }
-

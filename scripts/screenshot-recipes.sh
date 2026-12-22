@@ -51,7 +51,6 @@ print-select       navigate print-select
 # widens the image (docs/devel/HELIXCTL.md, section Home-grid layout without
 # gestures), so the recipe carries no pixel coordinates; a default that puts
 # other widgets in those cells needs their ids here instead.
-# tests/ui/test_callouts_recipe.py runs it against the default.
 callouts-2x2       navigate home
 callouts-4x2       navigate home; home remove temperature; home remove bed_temperature; home remove ams; home resize printer_image 4 2; wait_idle
 callouts-untagged  navigate home

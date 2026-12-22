@@ -23,18 +23,12 @@ age_stamp() {
     touch -d @946684800 "$STAMP"
 }
 
-@test "a parse with unchanged flags leaves the stamp's mtime alone" {
+@test "the stamp's mtime moves only when the flags change" {
     parse
     [ -s "$STAMP" ]
     age_stamp
     parse
     [ "$(stat -c %Y "$STAMP")" = "946684800" ]
-}
-
-@test "a parse with changed flags rewrites the stamp" {
-    parse
-    age_stamp
     parse ENABLE_REMOTE_CONTROL=no
     [ "$(stat -c %Y "$STAMP")" != "946684800" ]
 }
-

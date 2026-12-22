@@ -62,19 +62,13 @@ void Thing::go() {
     flagged
 }
 
-@test "flags a completely empty error callback" {
-    run_gate empty_cb '
+@test "flags an empty error callback and a log-only one that also resets state" {
+    run_gate unreported '
 void Thing::go() {
     api_->execute_gcode("BOX_RESTORE_FAN", []() {}, [](const MoonrakerError&) {}, 5000);
-}'
-    flagged
 }
-
-@test "flags a log-only callback that also resets internal state" {
-    # Bookkeeping is not a user-visible report: clearing a spinner flag tells
-    # nobody WHY the operation stopped.
-    run_gate logs_and_state '
-void Thing::go() {
+void Thing::unload() {
+    // Clearing internal state tells nobody why the operation stopped.
     api_->execute_gcode(
         "ACE_CHANGE_TOOL TOOL=-1", []() {},
         [this](const MoonrakerError& err) {
@@ -84,6 +78,7 @@ void Thing::go() {
         5000);
 }'
     flagged
+    [ "$(grep -c "unreported" "$FIXTURE_DIR/out.txt")" -eq 2 ] || fail "$output"
 }
 
 # shapes that must stay QUIET
@@ -105,39 +100,24 @@ void Thing::go() {
     quiet
 }
 
-@test "silent once caller_surfaces_errors is stated explicitly as false" {
-    run_gate explicit_false '
-void Thing::go() {
+@test "silent on explicit ownership, a null error callback and the ERROR_OWNERSHIP_OK escape hatch" {
+    run_gate quiet_shapes '
+void Thing::explicit_false() {
     api_->execute_gcode(
         "AFC_UNLOAD LANE=1", []() {},
         [](const MoonrakerError& err) {
             spdlog::error("[Thing] unload failed: {}", err.message);
         },
         5000, /*silent=*/false, /*on_queued=*/nullptr, /*caller_surfaces_errors=*/false);
-}'
-    quiet
 }
-
-@test "silent about a null error callback" {
-    # Nothing to claim: intent derives to false, so the router stays free.
-    run_gate null_cb '
-void Thing::go() {
+void Thing::null_callback() {
     api_->execute_gcode("M107", nullptr, nullptr, 5000);
-}'
-    quiet
 }
-
-@test "honours the ERROR_OWNERSHIP_OK escape hatch" {
-    run_gate annotated '
-void Thing::go() {
-    // ERROR_OWNERSHIP_OK: best-effort unwind; a failure here is expected by
-    // design and must not be surfaced to the user at all.
+void Thing::annotated() {
+    // ERROR_OWNERSHIP_OK: best-effort unwind; a failure here is expected.
     api_->execute_gcode(
         "RESTORE_GCODE_STATE NAME=x", []() {},
         [](const MoonrakerError&) {}, 5000);
 }'
     quiet
 }
-
-# ratchet
-

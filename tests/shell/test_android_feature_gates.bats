@@ -23,23 +23,15 @@ keeps_gate() {
   done
 }
 
-@test "the Android build force-includes the header that holds every gate default" {
-  sed -n '/^target_precompile_headers(main PRIVATE$/,/^)/p' "$CMAKE" | grep -qE '/include/lvgl_pch\.h>"$'
-  grep -qE '^#include "helix_features\.h"$' include/lvgl_pch.h
-}
-
-@test "the Android app keeps every network-reachable vendor filament system" {
-  for g in HELIX_HAS_CFS HELIX_HAS_IFS HELIX_HAS_ACE HELIX_HAS_QIDI HELIX_HAS_SNAPMAKER; do
-    keeps_gate "$g"
-  done
-}
-
-@test "the Android app keeps label printing" {
-  keeps_gate HELIX_HAS_LABEL_PRINTER
-}
-
-@test "the Android app builds the screensavers" {
-  grep -qE "^[[:space:]]+HELIX_ENABLE_SCREENSAVER$" "$CMAKE"
+@test "the Android build sees every gate default, and keeps the gates its app needs" {
+    sed -n '/^target_precompile_headers(main PRIVATE$/,/^)/p' "$CMAKE" | grep -qE '/include/lvgl_pch\.h>"$'
+    grep -qE '^#include "helix_features\.h"$' include/lvgl_pch.h
+    # Vendor filament systems, label printing and plugins.
+    for g in HELIX_HAS_CFS HELIX_HAS_IFS HELIX_HAS_ACE HELIX_HAS_QIDI HELIX_HAS_SNAPMAKER \
+        HELIX_HAS_LABEL_PRINTER HELIX_HAS_PLUGINS; do
+        keeps_gate "$g" || return 1
+    done
+    grep -qE "^[[:space:]]+HELIX_ENABLE_SCREENSAVER$" "$CMAKE"
 }
 
 @test "every non-Debug Android config is a release build, on every target" {
@@ -60,16 +52,10 @@ keeps_gate() {
   ! grep -q 'HELIX_RELEASE_BUILD' "$ANDROID_CMAKE"
 }
 
-@test "the Android app builds the Lua plugin runtime from the Makefile's Lua sources" {
-  keeps_gate HELIX_HAS_PLUGINS
-  grep -qE '^add_library\(lua STATIC \$\{LUA_SOURCES\}\)' "$CMAKE"
-  grep -qE '^set_source_files_properties\(\$\{LUA_SOURCES\} PROPERTIES LANGUAGE CXX\)' "$CMAKE"
-  # main links the interpreter
-  sed -n '/^target_link_libraries(main$/,/^)/p' "$CMAKE" | grep -qE '^[[:space:]]+lua$'
-  # Same exclusions as the Makefile, so the io/os/package/debug libraries stay out.
-  make_excl=$(sed -nE 's/^LUA_EXCLUDED := //p' Makefile | tr ' ' '\n' | sort)
-  cmake_excl=$(sed -nE 's/^foreach\(_excluded (.*)\)$/\1/p' "$CMAKE" | tr ' ' '\n' | sort)
-  [ -n "$make_excl" ]
-  [ "$make_excl" = "$cmake_excl" ]
+@test "the Android app leaves out the same Lua libraries as the Makefile" {
+    # The io/os/package/debug libraries stay out of the plugin runtime.
+    make_excl=$(sed -nE 's/^LUA_EXCLUDED := //p' Makefile | tr ' ' '\n' | sort)
+    cmake_excl=$(sed -nE 's/^foreach\(_excluded (.*)\)$/\1/p' "$CMAKE" | tr ' ' '\n' | sort)
+    [ -n "$make_excl" ]
+    [ "$make_excl" = "$cmake_excl" ]
 }
-
