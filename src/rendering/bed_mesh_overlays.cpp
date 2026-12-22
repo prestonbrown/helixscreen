@@ -399,18 +399,21 @@ int tick_glyph_advance(const lv_font_t* font) {
     return cached_advance;
 }
 
-bool make_tick_label(TickLabel& out, int glyph_advance, int screen_x, int screen_y, int offset_x,
-                     int offset_y, double value, bool use_decimals) {
+bool make_tick_label(TickLabel& out, int glyph_advance, int line_height, int screen_x, int screen_y,
+                     int offset_x, int offset_y, double value, bool use_decimals) {
     // Handle -0 by treating small negative values as 0
     const double display_value = (std::fabs(value) < 0.005) ? 0.0 : value;
     const int len =
         snprintf(out.text, sizeof(out.text), use_decimals ? "%.2f" : "%.0f", display_value);
-    const int box_w = use_decimals ? kTickLabelWidthDecimal : kTickLabelWidthInteger;
-    out.draw_area.x1 = screen_x + offset_x;
+    // A UI scale grows the font past the authored box; the box grows with it around the
+    // same center, or the number would break onto a second line.
+    const int authored_w = use_decimals ? kTickLabelWidthDecimal : kTickLabelWidthInteger;
+    const int text_w = len * glyph_advance;
+    const int box_w = std::max(authored_w, text_w);
+    out.draw_area.x1 = screen_x + offset_x - (box_w - authored_w) / 2;
     out.draw_area.y1 = screen_y + offset_y;
     out.draw_area.x2 = out.draw_area.x1 + box_w;
-    out.draw_area.y2 = out.draw_area.y1 + kTickLabelHeight;
-    const int text_w = std::min(len * glyph_advance, box_w);
+    out.draw_area.y2 = out.draw_area.y1 + std::max(kTickLabelHeight, line_height);
     const int pad_left = (box_w - text_w) / 2;
     out.text_box.x1 = out.draw_area.x1 + pad_left - kTickLabelGap;
     out.text_box.x2 = out.draw_area.x1 + pad_left + text_w + kTickLabelGap;
@@ -479,9 +482,10 @@ void render_numeric_axis_ticks(lv_layer_t* layer, const bed_mesh_renderer_t* ren
     TickLabel labels[kMaxTickLabels];
     size_t count = 0;
     const int advance = tick_glyph_advance(label_dsc.font);
+    const int line_height = static_cast<int>(lv_font_get_line_height(label_dsc.font));
     auto add = [&](int screen_x, int screen_y, int off_x, int off_y, double value, bool decimals) {
-        if (count < kMaxTickLabels && make_tick_label(labels[count], advance, screen_x, screen_y,
-                                                      off_x, off_y, value, decimals)) {
+        if (count < kMaxTickLabels && make_tick_label(labels[count], advance, line_height, screen_x,
+                                                      screen_y, off_x, off_y, value, decimals)) {
             count++;
         }
     };
