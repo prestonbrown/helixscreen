@@ -50,6 +50,27 @@ TEST_CASE("MainLoopHangDetector stays quiet while the loop advances", "[hang][he
     CHECK_FALSE(d.stalled());
 }
 
+TEST_CASE("MainLoopHangDetector times a stuck loop from the last hold", "[hang][heartbeat]") {
+    MainLoopHangDetector d(kThresholdMs);
+    REQUIRE(d.sample(1, 0) == 0);
+
+    // Hidden for ten minutes with the loop parked: no part of it is a stall.
+    for (uint64_t t = 5000; t <= 600000; t += 5000) {
+        d.hold(1, t);
+    }
+    CHECK(d.sample(1, 605000) == 0);
+
+    // Shown again and still stuck: reported, timed from when it came back.
+    CHECK(d.sample(1, 600000 + kThresholdMs - 1) == 0);
+    CHECK(d.sample(1, 600000 + kThresholdMs) == kThresholdMs);
+
+    // A hold after a report re-arms, and the parked time is not a recovered stall.
+    d.hold(1, 700000);
+    CHECK_FALSE(d.stalled());
+    CHECK(d.sample(2, 705000) == 0);
+    CHECK(d.recovered_stall_ms() == 0);
+}
+
 TEST_CASE("MainLoopHangDetector reports once the counter stops past the threshold",
           "[hang][heartbeat]") {
     MainLoopHangDetector d(kThresholdMs);

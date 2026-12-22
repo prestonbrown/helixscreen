@@ -139,9 +139,19 @@ class Application {
     /// background until it returns. Any thread: the monitor thread reads it.
     static bool app_backgrounded();
 
+    /// True while the platform has the app's window on screen. Android's own answer
+    /// where there is one: app_backgrounded() is written by the main loop, so a loop
+    /// stuck on the way back from the background leaves it set. Any thread.
+    static bool host_shows_app();
+
     /// What the memory monitor calls once the main loop has stopped ticking for
     /// the hang threshold. Runs on the monitor thread.
     static void report_main_loop_stall(uint32_t stalled_ms);
+
+#ifdef __ANDROID__
+    /// Save a freeze report when frames stop reaching the screen while the loop runs.
+    void watch_presented_frames(uint32_t now_ms);
+#endif
 
     // Owned managers (in initialization order)
     /// Expires the callbacks Application defers to the main thread — the

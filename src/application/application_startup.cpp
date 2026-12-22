@@ -36,7 +36,9 @@
 #include "core/http_executor.h"
 #include "core/update_queue.h"
 #include "display_manager.h"
+#include "freeze_report.h"
 #include "input_device_scanner.h"
+#include "logging_init.h"
 #include "lvgl_log_handler.h"
 #include "main_loop_heartbeat.h"
 #include "memory_monitor.h"
@@ -69,6 +71,13 @@
 
 #include "helix-xml/src/xml/lv_xml_translation.h"
 #include "lvgl.h"
+
+#ifdef __ANDROID__
+#include "system/android_jni.h"
+
+#include <SDL.h>
+#include <cstring>
+#endif
 
 #include <spdlog/spdlog.h>
 
@@ -415,10 +424,112 @@ void Application::init_volume_keys() {
 #endif
 }
 
+#ifdef __ANDROID__
+namespace {
+
+/// HelixActivity's own account of its window. False when the bridge is unavailable.
+bool android_activity_on_screen() {
+    auto* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
+    jclass cls = env ? helix::android::helix_activity_class(env) : nullptr;
+    jmethodID method = cls ? env->GetStaticMethodID(cls, "isOnScreen", "()Z") : nullptr;
+    const bool shown = method && env->CallStaticBooleanMethod(cls, method) == JNI_TRUE;
+    if (env && env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return false;
+    }
+    return shown;
+}
+
+std::string android_activity_state() {
+    auto* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
+    jclass cls = env ? helix::android::helix_activity_class(env) : nullptr;
+    jmethodID method =
+        cls ? env->GetStaticMethodID(cls, "describeWindowState", "()Ljava/lang/String;") : nullptr;
+    auto text = method ? static_cast<jstring>(env->CallStaticObjectMethod(cls, method)) : nullptr;
+    if (env && env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return {};
+    }
+    std::string state;
+    if (text) {
+        if (const char* chars = env->GetStringUTFChars(text, nullptr)) {
+            state = chars;
+            env->ReleaseStringUTFChars(text, chars);
+        }
+        env->DeleteLocalRef(text);
+    }
+    return state;
+}
+
+/// Lines of the log ring a freeze report keeps: the last minutes before the freeze.
+constexpr int kFreezeLogLines = 300;
+
+/// The report survives the force stop that ends a freeze; the log ring does not.
+void save_freeze(helix::freeze_report::Freeze freeze, bool loop_in_background) {
+    freeze.host_state = android_activity_state();
+    if (loop_in_background) {
+        freeze.host_state += " loop-thinks=background";
+    }
+    if (const auto stat = helix::read_proc_stat()) {
+        freeze.process_thread.state = stat->state;
+    }
+    freeze.process_thread.wchan = helix::read_main_thread_wchan().value_or("");
+    spdlog::error("[Freeze] {} for {}ms; {}", freeze.what, freeze.stalled_ms, freeze.host_state);
+    // Logged as well, so adb logcat shows the stack while the app is still stuck.
+    for (size_t i = 0; i < freeze.stack.size(); ++i) {
+        spdlog::error("[Freeze] #{} {}", i, freeze.stack[i]);
+    }
+    freeze.log_tail = helix::logging::tail_ring_buffer(kFreezeLogLines);
+    helix::freeze_report::save(freeze);
+}
+
+} // namespace
+
+// The SDL software backend's frame counter; it declares it in no header.
+extern "C" uint32_t lv_sdl_sw_update_times(lv_display_t* display, uint64_t* upload_ns,
+                                           uint64_t* copy_ns, uint64_t* present_ns);
+
+void Application::watch_presented_frames(uint32_t now_ms) {
+    static uint32_t last_serial = 0;
+    static helix::freeze_report::PresentFailureWatch watch;
+    uint64_t upload = 0, copy = 0, present = 0;
+    const uint32_t serial =
+        lv_sdl_sw_update_times(lv_display_get_default(), &upload, &copy, &present);
+    if (serial == last_serial) {
+        return;
+    }
+    last_serial = serial;
+    // SDL_RenderPresent() returns nothing: the thread's error string is where a failed
+    // eglSwapBuffers or eglMakeCurrent shows. It stays set until cleared.
+    const std::string error = SDL_GetError();
+    const bool failed = error.find("eglSwapBuffers") != std::string::npos ||
+                        error.find("eglMakeCurrent") != std::string::npos ||
+                        error.find("not been made current") != std::string::npos;
+    if (failed) {
+        SDL_ClearError();
+    }
+    const uint32_t failing_ms = watch.failing_ms(now_ms);
+    if (watch.frame(failed, now_ms)) {
+        helix::freeze_report::Freeze freeze;
+        freeze.what = "frames not reaching the screen: " + error;
+        freeze.stalled_ms = failing_ms;
+        save_freeze(std::move(freeze), app_backgrounded());
+    }
+}
+#endif
+
+bool Application::host_shows_app() {
+#ifdef __ANDROID__
+    return android_activity_on_screen();
+#else
+    return !app_backgrounded();
+#endif
+}
+
 void Application::report_main_loop_stall(uint32_t stalled_ms) {
     // Android parks the SDL event pump, and with it the main loop, for as long
-    // as the activity is paused: that stall is the platform, not a hang.
-    if (app_backgrounded()) {
+    // as the activity is stopped: that stall is the platform, not a hang.
+    if (!host_shows_app()) {
         // Info, not debug: this lands right under the monitor's "has not ticked"
         // error in a debug bundle and says that line is not a hang.
         spdlog::info("[Application] Main loop stalled {}ms in the background; not a hang",
@@ -443,11 +554,28 @@ void Application::report_main_loop_stall(uint32_t stalled_ms) {
         memory.major_faults = stat->major_faults;
         thread.state = stat->state;
     }
+#ifdef __ANDROID__
+    // The loop runs on SDL's thread there; /proc/self describes Android's UI thread.
+    const int tid = helix::MainLoopHeartbeat::thread_id();
+    const std::string task = fmt::format("/proc/self/task/{}/", tid);
+    const auto loop_stat = helix::read_proc_stat((task + "stat").c_str());
+    thread.state = loop_stat ? loop_stat->state : "";
+    thread.wchan = helix::read_main_thread_wchan((task + "wchan").c_str()).value_or("");
+#else
     thread.wchan = helix::read_main_thread_wchan().value_or("");
+#endif
     // Warn, not debug: a debug bundle carries it and shows what the event says about the wait.
     spdlog::warn("[Application] main loop stalled {}ms: state={} wchan={}", stalled_ms,
                  thread.state.empty() ? "unknown" : thread.state,
                  thread.wchan.empty() ? "none" : thread.wchan);
+#ifdef __ANDROID__
+    helix::freeze_report::Freeze freeze;
+    freeze.what = "main loop stopped";
+    freeze.stalled_ms = stalled_ms;
+    freeze.loop_thread = {thread.state, thread.wchan};
+    freeze.stack = helix::freeze_report::capture_stack(tid);
+    save_freeze(std::move(freeze), app_backgrounded());
+#endif
     TelemetryManager::instance().record_main_loop_hang(stalled_ms, memory, thread);
     crash_handler::breadcrumb::note("main_loop", "hang");
 }
@@ -472,6 +600,11 @@ void Application::init_monitoring_services() {
     // one guarded call site below.
     {
         uint32_t hang_ms = helix::MainLoopHangDetector::kDefaultThresholdMs;
+#ifdef __ANDROID__
+        // Someone looking at a frozen tablet force-stops it well inside a minute, and
+        // only time with the window on screen counts here.
+        hang_ms = 20000;
+#endif
         if (const char* env = std::getenv("HELIX_HANG_THRESHOLD_SEC")) {
             char* end = nullptr;
             const long secs = std::strtol(env, &end, 10);
@@ -489,6 +622,10 @@ void Application::init_monitoring_services() {
     }
     helix::MemoryMonitor::instance().set_hang_callback(
         [](uint32_t stalled_ms) { Application::report_main_loop_stall(stalled_ms); });
+
+#ifdef __ANDROID__
+    helix::MemoryMonitor::instance().set_app_shown_query(&Application::host_shows_app);
+#endif
 
     // LVGL's decoded-image cache follows the pressure level from DisplayManager's own
     // poll (DisplayManager::on_memory_pressure): emptied and held empty from a warning.

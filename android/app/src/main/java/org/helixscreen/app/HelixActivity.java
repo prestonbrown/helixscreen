@@ -767,6 +767,24 @@ public class HelixActivity extends SDLActivity {
         return sResumeSeq;
     }
 
+    /**
+     * True while the activity is started and its surface is ready, so a frozen main
+     * loop is a freeze the user sees. Window focus is left out: SDL waits for it
+     * before it resumes the loop, and a focus that never comes is such a freeze.
+     */
+    public static boolean isOnScreen() {
+        return mIsResumedCalled && mSurface != null && mSurface.mIsSurfaceReady;
+    }
+
+    /** One line for a freeze report: what Android and SDL each think of the window. */
+    public static String describeWindowState() {
+        return "started=" + mIsResumedCalled
+                + " focus=" + mHasFocus
+                + " surface=" + (mSurface != null && mSurface.mIsSurfaceReady)
+                + " sdl=" + mCurrentNativeState + "->" + mNextNativeState
+                + " resumes=" + sResumeSeq;
+    }
+
     /** Push {@link #sKeepScreenOn} onto the window. UI thread only. */
     private void applyKeepScreenOn() {
         Window window = getWindow();

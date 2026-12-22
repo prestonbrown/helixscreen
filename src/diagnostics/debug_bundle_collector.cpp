@@ -9,6 +9,7 @@
 #include "core/log_redact.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
+#include "freeze_report.h"
 #include "helix_install_roots.h"
 #include "helix_regex.h"
 #include "helix_version.h"
@@ -262,6 +263,13 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
             if (!previous.empty()) {
                 bundle["previous_run_log"] = sanitize_text_block(previous);
             }
+        }
+
+        // Where the UI was stuck the last time it froze on Android. Written by the
+        // frozen run, which could upload nothing itself.
+        const std::string freeze = helix::freeze_report::load();
+        if (!freeze.empty()) {
+            bundle["freeze_report"] = sanitize_text_block(freeze);
         }
 
         auto crash_history = CrashHistory::instance().to_json();

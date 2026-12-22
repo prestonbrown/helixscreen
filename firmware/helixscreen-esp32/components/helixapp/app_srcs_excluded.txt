@@ -241,6 +241,7 @@ src/diagnostics/kernel_log.cpp  # not in the v1 Core+AMS cut
 src/platform/http_android.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/ingest_client.cpp  # rides tls_trust; the firmware has no TLS
 src/klipper/klippy_frame_decoder.cpp  # decodes klippy's UDS accel stream for the belt tuner, which requires co-location with klippy
+src/diagnostics/freeze_report.cpp  # read by the debug bundle and written by application_startup.cpp, both off the firmware
 src/diagnostics/log_collector.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/log_path_probe.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/logging_init.cpp  # not in the v1 Core+AMS cut

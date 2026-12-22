@@ -195,6 +195,11 @@ void MemoryMonitor::set_hang_callback(HangCallback cb) {
     hang_callback_ = std::move(cb);
 }
 
+void MemoryMonitor::set_app_shown_query(std::function<bool()> query) {
+    std::lock_guard<std::mutex> lock(callback_mutex_);
+    app_shown_query_ = std::move(query);
+}
+
 void MemoryMonitor::set_hang_threshold_ms(uint32_t ms) {
     hang_threshold_ms_.store(ms, std::memory_order_relaxed);
     spdlog::debug("[MemoryMonitor] Main-loop hang threshold set to {}ms{}", ms,
@@ -220,6 +225,23 @@ void MemoryMonitor::check_main_loop_liveness() {
         static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
                                   std::chrono::steady_clock::now().time_since_epoch())
                                   .count());
+
+    std::function<bool()> app_shown;
+    {
+        std::lock_guard<std::mutex> lock(callback_mutex_);
+        app_shown = app_shown_query_;
+    }
+    if (app_shown) {
+        // A gap this long means the platform froze the whole process, monitor included.
+        constexpr uint64_t kFrozenProcessGapMs = 30000;
+        const bool was_frozen =
+            last_liveness_check_ms_ != 0 && now_ms - last_liveness_check_ms_ >= kFrozenProcessGapMs;
+        last_liveness_check_ms_ = now_ms;
+        if (was_frozen || !app_shown()) {
+            hang_detector_.hold(MainLoopHeartbeat::count(), now_ms);
+            return;
+        }
+    }
 
     const uint32_t stalled_ms = hang_detector_.sample(MainLoopHeartbeat::count(), now_ms);
     if (const uint32_t recovered_ms = hang_detector_.recovered_stall_ms(); recovered_ms > 0) {
