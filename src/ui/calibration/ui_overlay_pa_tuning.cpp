@@ -46,6 +46,8 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "setting_rules.h"
+#include "spool_tag_controller.h"
+#include "spool_tag_service.h"
 #include "spoolman_types.h"
 #include "tool_state.h"
 #include "tune_controller.h"
@@ -1460,6 +1462,11 @@ std::string PaTuningOverlay::extruder_label() const {
 
 std::string
 PaTuningOverlay::spoolman_status_text(std::optional<helix::pa::SpoolLookup> found) const {
+    // Save to Spool is not offered then, so there is no target to name. The line itself stays: it
+    // also reports how Save to Config went.
+    if (helix::spool_tags::controller().owns_pressure_advance()) {
+        return {};
+    }
     const std::string lane_text =
         lane_target_ ? fmt::format(fmt::runtime(lv_tr("Saves to {}.")), lane_target_->label)
                      : std::string();

@@ -1117,6 +1117,14 @@ TEST_CASE_METHOD(NonlinearFixture,
     set_int("pa_tune_can_save_config", 1);
     CHECK_FALSE(disabled(root, "pa_btn_save_config"));
 
+    // Discard is the header's, on the result as while picking a band.
+    for (int stage : {helix::ui::PaTuningOverlay::SETUP, helix::ui::PaTuningOverlay::PICK,
+                      helix::ui::PaTuningOverlay::RESULT}) {
+        CAPTURE(stage);
+        set_int("pa_tune_stage", stage);
+        CHECK(hidden(root, "pa_btn_discard") == (stage == helix::ui::PaTuningOverlay::SETUP));
+    }
+
     // The band row shows only when a band was picked; a held value has none.
     set_int("pa_tune_band_picked", 0);
     CHECK(hidden(root, "pa_result_band"));
@@ -1134,8 +1142,11 @@ TEST_CASE_METHOD(NonlinearFixture,
     CHECK(hidden(root, "pa_owner_note"));
     set_int("spool_tags_owns_pa", 1);
     CHECK(hidden(root, "pa_btn_save_spool"));
-    CHECK(hidden(root, "pa_spoolman_text"));
     CHECK_FALSE(hidden(root, "pa_owner_note"));
+    // The status line stays: Save to Config reports on it.
+    if (lv_subject_get_int(lv_xml_get_subject(nullptr, "ui_breakpoint")) != 0) {
+        CHECK_FALSE(hidden(root, "pa_spoolman_text"));
+    }
     set_int("spool_tags_owns_pa", 0);
     lv_obj_delete(root);
     linear.deinit_subjects();
