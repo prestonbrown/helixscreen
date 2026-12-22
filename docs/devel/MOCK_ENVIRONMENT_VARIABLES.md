@@ -151,6 +151,22 @@ HELIX_MOCK_REMOTE_THUMBS=1 HELIX_THUMB_CACHE_MAX_MB=1 \
   HELIX_CACHE_DIR=/tmp/ht ./build/bin/helix-screen --test -vv
 ```
 
+### `HELIX_MOCK_EXTRUDE_REALTIME`
+
+Answer a script that extrudes and waits for it (`G1 E10 F60` then `M400`) after the time the move takes, instead of at once.
+
+| Property | Value |
+|----------|-------|
+| **Values** | set to anything (presence only) |
+| **Default** | unset (every extrusion is answered at once) |
+| **File** | `src/mock/moonraker_client_mock_print.cpp` |
+
+For screens that show an extrusion running, such as Calibration > Rotation distance.
+
+```bash
+HELIX_MOCK_AMS=none HELIX_MOCK_EXTRUDE_REALTIME=1 ./build/bin/helix-screen --test -vv
+```
+
 ### `HELIX_MOCK_GCODE_SERVE`
 
 Serve a real file's bytes from `MockHttpFileServer` instead of the tiny synthesised gcode header, reproducing big-file flows end to end at any size.

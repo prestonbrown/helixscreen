@@ -1999,6 +1999,23 @@
       "attributes": {},
       "inherits": "lv_obj"
     },
+    "rotation_distance_sketch": {
+      "attributes": {
+        "bind_stage": {
+          "type": "string"
+        },
+        "bind_mark": {
+          "type": "string"
+        },
+        "bind_fed": {
+          "type": "string"
+        },
+        "bind_readout": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_obj"
+    },
     "tip_shape_sketch": {
       "attributes": {
         "shape": {
@@ -3196,6 +3213,7 @@
     "heater_response_sketch",
     "pa_tower",
     "pluck_animation",
+    "rotation_distance_sketch",
     "tip_shape_sketch",
     "hotend_side_view",
     "helix_sparkline",

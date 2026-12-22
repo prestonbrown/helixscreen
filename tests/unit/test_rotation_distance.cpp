@@ -114,7 +114,10 @@ TEST_CASE("rotation distance: the new value is the old times actual over request
 
 TEST_CASE("rotation distance: the length leaves the mark in sight", "[rotation_distance]") {
     CHECK(extrude_length_for(120.0, false) == Catch::Approx(100.0));
-    CHECK(extrude_length_for(109.0, false) == Catch::Approx(50.0));
+    CHECK(extrude_length_for(110.0, false) == Catch::Approx(100.0));
+    CHECK(extrude_length_for(109.0, false) == Catch::Approx(90.0));
+    CHECK(extrude_length_for(90.0, false) == Catch::Approx(80.0));
+    CHECK(extrude_length_for(60.0, false) == Catch::Approx(50.0));
     CHECK(extrude_length_for(59.0, false) == Catch::Approx(0.0));
     CHECK(extrude_length_for(120.0, true) == Catch::Approx(20.0));
 }
@@ -234,7 +237,48 @@ TEST_CASE("rotation distance flow: none of the suggested extruders goes back to 
     (void)run.flow.no_match();
     CHECK(run.flow.stage() == Stage::Result);
     CHECK(run.flow.matches().empty());
-    CHECK(run.flow.save().save_distance);
+}
+
+TEST_CASE("rotation distance flow: a far-off distance is saved only when a second pass agrees",
+          "[rotation_distance]") {
+    Run run;
+    run.measure(120.0, 60.0);
+    REQUIRE(run.flow.result().verdict == Verdict::GearSuspect);
+    REQUIRE(run.flow.matches().empty());
+    CHECK(run.flow.save().empty());
+    const double second_left = GENERATE(61.0, 80.0);
+    CAPTURE(second_left);
+    (void)run.flow.again(run.t);
+    (void)run.flow.temperature(210, 210, run.t);
+    (void)run.feed(120.0);
+    (void)run.flow.measured(second_left);
+    (void)run.flow.no_match();
+    CHECK(run.flow.far_off_repeated() == (second_left == 61.0));
+    CHECK(run.flow.save().save_distance.has_value() == (second_left == 61.0));
+}
+
+TEST_CASE("rotation distance flow: a wrong first distance is corrected on the result",
+          "[rotation_distance]") {
+    // 90 typed for a mark at 120: 80 mm goes out and 43 is left.
+    Run run;
+    run.measure(90.0, 43.0);
+    REQUIRE(run.flow.result().verdict == Verdict::GearSuspect);
+    run.flow.correct_mark(120.0);
+    CHECK(run.flow.result().verdict == Verdict::Trim);
+    CHECK(run.flow.result().actual_mm == Catch::Approx(77.0));
+    CHECK(run.flow.result().requested_mm == Catch::Approx(80.0));
+}
+
+TEST_CASE("rotation distance flow: the length shown while extruding stops at the command's end",
+          "[rotation_distance]") {
+    Run run;
+    run.to_mark();
+    run.flow.set_mark(120.0, run.t);
+    const Actions a = run.flow.extrude(run.t);
+    CHECK(run.flow.extruding_mm(run.t + 4s) == Catch::Approx(4.0));
+    CHECK(run.flow.extruding_mm(run.t + 30s) == Catch::Approx(10.0));
+    (void)run.flow.command_finished(a.command_id, true, run.t + 11s);
+    CHECK(run.flow.extruding_mm(run.t + 13s) == Catch::Approx(12.0));
 }
 
 TEST_CASE("rotation distance flow: nothing left to measure is a vanished mark",

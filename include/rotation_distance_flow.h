@@ -53,7 +53,9 @@ inline constexpr int kForeignToleranceC = 2;
 inline constexpr double kChunkMm = 10.0;
 /// Klipper's docs: 1 mm/s, so nozzle pressure does not hold filament back.
 inline constexpr int kMeasureSpeedMmMin = 60;
-inline constexpr int kPrimeMm = 10;
+inline constexpr int kPrimeMm = 25;
+/// Two readings of one gearing agree this closely.
+inline constexpr double kRepeatPercent = 5.0;
 inline constexpr int kPrimeSpeedMmMin = 180;
 inline constexpr std::chrono::minutes kHeatTimeout{10};
 /// Under Klipper's default 10 minute idle_timeout.
@@ -108,12 +110,25 @@ class Flow {
     [[nodiscard]] double mark_mm() const {
         return mark_mm_;
     }
+    /// The distance typed after extruding; 0 before that or with the mark gone.
+    [[nodiscard]] double remaining_mm() const {
+        return remaining_mm_;
+    }
+    /// What one prime() extrudes.
+    [[nodiscard]] double prime_mm() const;
+    /// Two passes in a row came out equally far off, so it is not a wrong reading.
+    [[nodiscard]] bool far_off_repeated() const {
+        return far_off_repeated_;
+    }
     [[nodiscard]] double requested_mm() const {
         return requested_mm_;
     }
     [[nodiscard]] double extruded_mm() const {
         return extruded_mm_;
     }
+    /// extruded_mm() plus how far the command in flight should be by @p now, never past its
+    /// end: Klipper reports nothing while it extrudes.
+    [[nodiscard]] double extruding_mm(TimePoint now) const;
     /// This pass extrudes the short length that keeps a runaway mark in sight.
     [[nodiscard]] bool coarse() const {
         return coarse_;
@@ -153,6 +168,9 @@ class Flow {
     [[nodiscard]] Actions extrude(TimePoint now);
     [[nodiscard]] Actions measured(double remaining_mm);
     [[nodiscard]] Actions mark_gone();
+    /// Result: the distance to the mark before extruding was typed wrong. What was extruded
+    /// stands; only the result is worked out again.
+    void correct_mark(double mark_mm);
     /// Back from Result to type the reading again; the filament has not moved since.
     void edit_measurement();
     [[nodiscard]] Actions save();
@@ -184,6 +202,8 @@ class Flow {
   private:
     [[nodiscard]] Actions heat(TimePoint now);
     [[nodiscard]] Actions next_chunk();
+    /// Result from the typed distances.
+    void work_out();
     [[nodiscard]] Actions end(EndReason reason);
     void release_heater(Actions& a);
     void send(Actions& a, std::string gcode);
@@ -197,6 +217,10 @@ class Flow {
     /// What the save in flight makes the drive.
     std::optional<Drive> saving_;
     double mark_mm_ = 0.0;
+    double remaining_mm_ = 0.0;
+    /// Filament per motor turn when the pass before this one was a GearSuspect, else 0.
+    double last_far_off_ = 0.0;
+    bool far_off_repeated_ = false;
     double requested_mm_ = 0.0;
     double extruded_mm_ = 0.0;
     double chunk_mm_ = 0.0;

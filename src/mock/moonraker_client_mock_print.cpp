@@ -13,11 +13,34 @@
 
 #include <spdlog/spdlog.h>
 
+#include <cmath>
+#include <cstdlib>
 #include <lvgl.h>
 
 using namespace helix;
 
 namespace mock_internal {
+
+/// How long a script's extrusions hold its answer: the time of each `G1 E<mm> F<mm/min>` when
+/// HELIX_MOCK_EXTRUDE_REALTIME is set and the script waits for them with M400, else 0.
+static uint32_t extrude_wait_ms(const std::string& script) {
+    static const bool realtime = std::getenv("HELIX_MOCK_EXTRUDE_REALTIME") != nullptr;
+    if (!realtime || script.find("M400") == std::string::npos) {
+        return 0;
+    }
+    double ms = 0.0;
+    for (size_t at = script.find("G1 E"); at != std::string::npos; at = script.find("G1 E", at)) {
+        at += 4;
+        const size_t feed = script.find(" F", at);
+        if (feed == std::string::npos) {
+            break;
+        }
+        const double length = std::strtod(script.c_str() + at, nullptr);
+        const double mm_min = std::strtod(script.c_str() + feed + 2, nullptr);
+        ms += mm_min > 0.0 ? std::fabs(length) * 60000.0 / mm_min : 0.0;
+    }
+    return static_cast<uint32_t>(ms);
+}
 
 void register_print_handlers(std::unordered_map<std::string, MethodHandler>& registry) {
     // printer.gcode.script - Execute G-code script
@@ -379,6 +402,10 @@ void MoonrakerClientMock::Impl::answer_gcode_script(
         // Moonraker does.
         reject(MoonrakerError::json_rpc_error("printer.gcode.script", run.error));
     } else if (success_cb) {
-        success_cb(json::object());
+        if (const uint32_t wait = mock_internal::extrude_wait_ms(script)) {
+            play_console_steps({}, wait, [success_cb] { success_cb(json::object()); });
+        } else {
+            success_cb(json::object());
+        }
     }
 }
