@@ -223,6 +223,10 @@ void app_globals_init_subjects();
  */
 namespace helix {
 void reset_app_globals_subject_values_for_test();
+
+/// Clear a pending quit or restart request. Tests only: a case that triggers one
+/// must not leave the process asking to exit.
+void reset_quit_request_for_test();
 } // namespace helix
 
 /**
