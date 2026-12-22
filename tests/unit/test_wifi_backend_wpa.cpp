@@ -1625,4 +1625,47 @@ TEST_CASE("wpa a reattach leaves the entry of a live join alone", "[network][wpa
     backend.stop();
 }
 
+TEST_CASE("wpa a reattach proves a join only by the joined network's id", "[network][wpa][2380]") {
+    SavedNetworkFixture fx;
+    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000,
+                                     WifiBackendWpaSupplicant::kAuthFailResolveMs,
+                                     kNoMonitorCheckMs);
+    EventLog events;
+    events.watch(backend, "CONNECTED");
+    REQUIRE(backend.start().success());
+    fx.fake->kill();
+
+    // The restarted daemon is on saved network 0 or on the join's network 2.
+    // The join of "Hotspot" goes through it while the reattach waits on its ATTACH.
+    std::string status;
+    bool proves = false;
+    SECTION("another network, named by id") {
+        status = "ssid=Home\nid=0\nwpa_state=COMPLETED\n";
+    }
+    SECTION("a network with no id") {
+        status = "ssid=Hotspot\nwpa_state=COMPLETED\n";
+    }
+    SECTION("the join's own network") {
+        status = "ssid=Hotspot\nid=2\nwpa_state=COMPLETED\n";
+        proves = true;
+    }
+    restart_fake(fx, [&](auto& fake) {
+        fake.set_reply("LIST_NETWORKS", kTwoSavedNetworks);
+        fake.set_reply("ADD_NETWORK", "2\n");
+        fake.set_reply("STATUS", status);
+        fake.hold_next_reply("ATTACH");
+    });
+    REQUIRE(backend.connect_network("Hotspot", "maybe-wrong-key", false).success());
+    REQUIRE(count_command(*fx.fake, "SELECT_NETWORK 2") == 1);
+    fx.fake->release_held();
+    REQUIRE(helix_test::wait_until([&] { return events.get("CONNECTED").has_value(); }, 2000));
+
+    // stop() runs after everything the reattach started. A proven join marks
+    // its entry proven; an unproven one is removed at stop.
+    backend.stop();
+    CHECK((count_command(*fx.fake, "SET_NETWORK 2 id_str \"\"") == 1) == proves);
+    // Saved network 1 holds Hotspot's working key until a join proves a new one.
+    CHECK((count_command(*fx.fake, "REMOVE_NETWORK 1") == 1) == proves);
+}
+
 #endif // !__APPLE__

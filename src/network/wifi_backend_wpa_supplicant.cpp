@@ -1496,11 +1496,19 @@ void WifiBackendWpaSupplicant::check_monitor() {
     const std::string status = send_command("STATUS");
     if (status.empty())
         return;
-    const std::string_view link = helix::wifi::detail::status_joined_ssid(status).empty()
-                                      ? "<3>CTRL-EVENT-DISCONNECTED"
-                                      : "<3>CTRL-EVENT-CONNECTED";
-    std::string event(link);
-    handle_wpa_events(event.data(), static_cast<int>(event.size()));
+    if (helix::wifi::detail::status_joined_ssid(status).empty()) {
+        std::string event = "<3>CTRL-EVENT-DISCONNECTED";
+        handle_wpa_events(event.data(), static_cast<int>(event.size()));
+        return;
+    }
+    report_connected();
+    // Being on some network proves nothing about the join in flight: the
+    // daemon may have rejoined a saved one. Only the joined network's own id
+    // finishes the join; without one, the join waits for its own event.
+    const std::string joined_id = helix::wifi::detail::status_joined_network_id(status);
+    if (!joined_id.empty()) {
+        on_connected_event("[id=" + joined_id + "]");
+    }
 }
 
 // Why we can or cannot see the wpa config, in one log-safe line: ownership and
@@ -1721,10 +1729,7 @@ void WifiBackendWpaSupplicant::handle_wpa_events(void* data, int len) {
         return;
     }
 
-    if (callback_name == "CONNECTED") {
-        link_joined_ = true;
-        check_dhcp_after_join();
-    } else if (callback_name == "DISCONNECTED") {
+    if (callback_name == "DISCONNECTED") {
         link_joined_ = false;
         dhcp_->on_link_lost();
     }
@@ -1738,10 +1743,7 @@ void WifiBackendWpaSupplicant::handle_wpa_events(void* data, int len) {
     }
 
     if (callback_name == "CONNECTED") {
-        // The manager matches a join to the network that answered it.
-        const std::string ssid = helix::wifi::detail::status_joined_ssid(send_command("STATUS"));
-        dispatch_event(callback_name,
-                       ssid.empty() ? std::string() : helix::wifi::wifi_connected_event_data(ssid));
+        report_connected();
         on_connected_event(event);
         return;
     }
@@ -1751,6 +1753,15 @@ void WifiBackendWpaSupplicant::handle_wpa_events(void* data, int len) {
     if (callback_name == "AUTH_FAILED") {
         on_auth_failed_event(event);
     }
+}
+
+void WifiBackendWpaSupplicant::report_connected() {
+    link_joined_ = true;
+    check_dhcp_after_join();
+    // The manager matches a join to the network that answered it.
+    const std::string ssid = helix::wifi::detail::status_joined_ssid(send_command("STATUS"));
+    dispatch_event("CONNECTED",
+                   ssid.empty() ? std::string() : helix::wifi::wifi_connected_event_data(ssid));
 }
 
 void WifiBackendWpaSupplicant::_handle_wpa_events(hio_t* io, void* data, int readbyte) {

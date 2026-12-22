@@ -450,6 +450,9 @@ class WifiBackendWpaSupplicant : public WifiBackend, private hv::EventLoopThread
      * @param len Length of event data in bytes
      */
     void handle_wpa_events(void* data, int len);
+    /// LOOP THREAD. The link is up: our DHCP client if needed, and CONNECTED
+    /// to the manager with the joined network's name.
+    void report_connected();
 
     /**
      * @brief Static trampoline for C callback compatibility
