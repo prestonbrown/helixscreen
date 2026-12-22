@@ -207,7 +207,9 @@ RotationDistanceRefusal RotationDistanceRunner::can_start() const {
     if (!state_.get_discovery().extruder_drive(extruder)) {
         return RotationDistanceRefusal::NoDrive;
     }
-    if (AmsState::instance().lane_seated()) {
+    // A tool changer reports its mounted tool as loaded, which says nothing about filament.
+    const AmsBackend* ams = AmsState::instance().get_backend();
+    if (AmsState::instance().lane_seated() && !ams->supports_per_tool_spool_assignment()) {
         return RotationDistanceRefusal::LaneLoaded;
     }
     return RotationDistanceRefusal::Ok;
@@ -233,8 +235,13 @@ void RotationDistanceRunner::prepare_setup() {
         flow_.reset();
     }
     lv_subject_set_int(&stage_, static_cast<int>(Stage::Setup));
-    publish_refusal(can_start());
+    const auto refusal = can_start();
+    publish_refusal(refusal);
     publish_setup();
+    // The config's value is as old as the last restart; a live save is newer.
+    if (refusal == RotationDistanceRefusal::Ok) {
+        ask_live_distance(state_.temperature_state().active_extruder_name());
+    }
 }
 
 void RotationDistanceRunner::select_preset(int slot) {
@@ -290,17 +297,16 @@ RotationDistanceRefusal RotationDistanceRunner::start() {
     flow_.emplace(std::move(p));
     watch(true);
     step(flow_->start(now()));
-    ask_live_distance();
+    ask_live_distance(flow_->params().heater);
     return refusal;
 }
 
-void RotationDistanceRunner::ask_live_distance() {
+void RotationDistanceRunner::ask_live_distance(const std::string& extruder) {
     IMoonrakerAPI* api = get_moonraker_api();
-    if (!api || !flow_) {
+    if (!api) {
         return;
     }
     stop_listening();
-    const std::string extruder = flow_->params().heater;
     api->register_method_callback(
         "notify_gcode_response", kResponseHandler,
         [tok = lifetime_.token(), extruder, this](const nlohmann::json& msg) {
@@ -308,11 +314,13 @@ void RotationDistanceRunner::ask_live_distance() {
             const auto value =
                 line ? rotation_distance::parse_live_reply(*line, extruder) : std::nullopt;
             if (value) {
-                tok.defer("RotationDistanceRunner::live_value", [this, v = *value]() {
+                tok.defer("RotationDistanceRunner::live_value", [this, extruder, v = *value]() {
                     stop_listening();
-                    if (flow_) {
-                        spdlog::info("{} Klipper runs {}", kLogTag, v);
+                    spdlog::info("{} Klipper runs {}", kLogTag, v);
+                    if (flow_ && flow_->live()) {
                         flow_->set_live_distance(v);
+                    } else if (extruder == state_.temperature_state().active_extruder_name()) {
+                        now_value_.set(mm_text(v, 3));
                     }
                 });
             }
@@ -382,6 +390,10 @@ void RotationDistanceRunner::on_tick() {
     if (!tool_is_ours()) {
         step(flow_->tool_changed());
     }
+    // A command can be lost without the connection subject ever changing.
+    if (printer_reachable(state_)) {
+        flow_->reachable(job_holds(), now());
+    }
     // The reading too: after a reconnect the target may be unchanged, so no observer fires.
     on_temperature();
     step(flow_->tick(now()));
@@ -417,11 +429,14 @@ void RotationDistanceRunner::step(const Actions& a) {
     }
     if (a.save_distance) {
         apply_setting(settings_apply::rules::rotation_distance(flow_->params().drive.section,
-                                                               *a.save_distance));
+                                                               *a.save_distance),
+                      *a.save_distance);
     }
     if (a.save_gear) {
-        apply_setting(settings_apply::rules::extruder_gearing(
-            flow_->params().drive.section, a.save_gear->rotation_distance, a.save_gear->gear_text));
+        apply_setting(settings_apply::rules::extruder_gearing(flow_->params().drive.section,
+                                                              a.save_gear->rotation_distance,
+                                                              a.save_gear->gear_text),
+                      a.save_gear->rotation_distance);
     }
     if (flow_->live()) {
         awake_.acquire();
@@ -478,43 +493,60 @@ void RotationDistanceRunner::send_gcode(const std::string& gcode, uint32_t comma
         gcode,
         lifetime_.bg_cb("RotationDistanceRunner::gcode_ok", [finished]() { finished(true); }),
         lifetime_.bg_cb("RotationDistanceRunner::gcode_err",
-                        [finished](const MoonrakerError& e) {
+                        [this, finished, command_id, gen = flow_gen_](const MoonrakerError& e) {
                             spdlog::warn("{} Command failed: {}", kLogTag, e.message);
+                            // A send the dead link refused counts too: the heater's off
+                            // would be refused with it.
+                            if (e.command_may_still_run(/*sent=*/true)) {
+                                if (flow_ && gen == flow_gen_) {
+                                    step(flow_->command_lost(command_id));
+                                }
+                                return;
+                            }
+                            // Klipper stopped inside the script, before its RESTORE.
+                            if (e.raised_by_klipper()) {
+                                restore_gcode_state();
+                            }
                             finished(false);
                         }),
         IMoonrakerAPI::kExtrusionTimeoutMs, /*silent=*/false, /*on_queued=*/nullptr,
         /*caller_surfaces_errors=*/false); // Klipper's own message says why
 }
 
-void RotationDistanceRunner::apply_setting(settings_apply::SettingChange change) {
-    auto done = [this](SaveOutcome outcome) {
-        if (!flow_) {
-            return;
-        }
-        step(flow_->saved(outcome));
+void RotationDistanceRunner::restore_gcode_state() {
+    if (IMoonrakerAPI* api = get_moonraker_api()) {
+        api->execute_gcode("RESTORE_GCODE_STATE NAME=helix_rotation_distance", nullptr, nullptr,
+                           /*timeout_ms=*/0, /*silent=*/true);
+    }
+}
+
+void RotationDistanceRunner::apply_setting(settings_apply::SettingChange change,
+                                           double rotation_distance) {
+    // The save lands whether or not the screen that asked for it is still open.
+    auto done = [this, rotation_distance, gen = flow_gen_](SaveOutcome outcome) {
         if (outcome != SaveOutcome::Failed) {
-            record_history();
+            record_history(rotation_distance);
+        }
+        if (flow_ && gen == flow_gen_) {
+            step(flow_->saved(outcome));
         }
     };
     save_error_.clear();
     IMoonrakerAPI* api = get_moonraker_api();
     const bool sent =
-        api && applier_.apply(*api, std::move(change),
-                              [this, done, gen = flow_gen_](const settings_apply::Result& r) {
-                                  if (gen != flow_gen_) {
-                                      return;
-                                  }
-                                  using settings_apply::Outcome;
-                                  if (r.outcome == Outcome::Applied) {
-                                      done(SaveOutcome::Applied);
-                                  } else if (r.outcome == Outcome::SavedForNextRestart) {
-                                      done(SaveOutcome::NextRestart);
-                                  } else {
-                                      spdlog::warn("{} Save failed: {}", kLogTag, r.error);
-                                      save_error_ = r.error;
-                                      done(SaveOutcome::Failed);
-                                  }
-                              });
+        api &&
+        applier_.apply(*api, std::move(change), [this, done](const settings_apply::Result& r) {
+            using settings_apply::Outcome;
+            if (r.outcome == Outcome::Applied) {
+                done(SaveOutcome::Applied);
+            } else if (r.outcome == Outcome::SavedForNextRestart) {
+                done(SaveOutcome::NextRestart);
+            } else {
+                spdlog::warn("{} Save failed: {}", kLogTag, r.error);
+                save_error_ = r.error;
+                done(SaveOutcome::Failed);
+            }
+        });
     if (!sent) {
         // The flow is still inside the step that asked for the save.
         lifetime_.token().defer("RotationDistanceRunner::save_not_sent",
@@ -522,9 +554,9 @@ void RotationDistanceRunner::apply_setting(settings_apply::SettingChange change)
     }
 }
 
-void RotationDistanceRunner::record_history() const {
+void RotationDistanceRunner::record_history(double rotation_distance) const {
     if (IMoonrakerAPI* api = get_moonraker_api()) {
-        const std::string value = rotation_distance::format_distance(flow_->saved_distance());
+        const std::string value = rotation_distance::format_distance(rotation_distance);
         calibration::CalibrationHistory::instance().record(*api, "rotation_distance", value + " mm",
                                                            {{"rotation_distance", value}});
     }
@@ -606,22 +638,27 @@ void RotationDistanceRunner::back_to_result() {
     }
 }
 
+void RotationDistanceRunner::no_match() {
+    if (flow_) {
+        step(flow_->no_match());
+    }
+}
+
 void RotationDistanceRunner::again() {
     if (!flow_) {
         return;
     }
     // Everything a first start checks can have changed while the caliper was out.
-    if (const auto refusal = can_start(); refusal != RotationDistanceRefusal::Ok) {
+    const auto refusal = can_start();
+    if (refusal != RotationDistanceRefusal::Ok || !tool_is_ours()) {
         spdlog::info("{} Another pass refused ({})", kLogTag, static_cast<int>(refusal));
-        prepare_setup();
-        return;
-    }
-    if (!tool_is_ours()) {
+        cancel();
         prepare_setup();
         return;
     }
     save_error_.clear();
     step(flow_->again(now()));
+    ask_live_distance(flow_->params().heater);
 }
 
 void RotationDistanceRunner::cancel() {

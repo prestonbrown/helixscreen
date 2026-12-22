@@ -225,6 +225,25 @@ TEST_CASE("rotation distance flow: a far-off result is not saved before the gear
     CHECK(run.flow.result().verdict == Verdict::Accurate);
 }
 
+TEST_CASE("rotation distance flow: none of the suggested extruders goes back to the result",
+          "[rotation_distance]") {
+    Run run(drive_of(22.68, 1.0, ""));
+    run.measure(120.0, 86.0);
+    (void)run.flow.show_gears();
+    CHECK(run.flow.save().empty());
+    (void)run.flow.no_match();
+    CHECK(run.flow.stage() == Stage::Result);
+    CHECK(run.flow.matches().empty());
+    CHECK(run.flow.save().save_distance);
+}
+
+TEST_CASE("rotation distance flow: nothing left to measure is a vanished mark",
+          "[rotation_distance]") {
+    Run run;
+    run.measure(120.0, 0.0);
+    CHECK(run.flow.result().verdict == Verdict::MarkGone);
+}
+
 TEST_CASE("rotation distance flow: a vanished mark makes the next pass short",
           "[rotation_distance]") {
     Run run;
@@ -272,7 +291,10 @@ TEST_CASE("rotation distance flow: a link lost mid-extrusion ends it and cools o
     Run run;
     run.to_mark();
     run.flow.set_mark(120.0, run.t);
-    (void)run.flow.extrude(run.t);
+    const Actions sent = run.flow.extrude(run.t);
+    if (GENERATE(true, false)) {
+        CHECK(run.flow.command_lost(sent.command_id).empty());
+    }
     CHECK(run.flow.unreachable().empty());
     CHECK(run.flow.end_reason() == EndReason::Interrupted);
     REQUIRE(run.flow.holds_heater());

@@ -909,7 +909,7 @@ answer first, and only a save that lands is recorded. The nozzle is turned off a
 ## Rotation Distance
 
 Calibration -> Rotation distance is Klipper's measure-and-trim procedure
-(`docs/Rotation_Distance.md` in Klipper), guided. The user marks hand-fed filament, types the
+(Klipper's own Rotation Distance page), guided. The user marks hand-fed filament, types the
 caliper's reading from a fixed point to the mark, the printer extrudes, and the user types what
 is left. The new value is `old * actual / requested`.
 
@@ -929,7 +929,7 @@ result still leaves a mark. It goes out at 1 mm/s in 10 mm commands (less when
 |--------|---------|--------|
 | up to 0.5% | Accurate | nothing to save: a caliper cannot tell |
 | up to 10% | Trim | Save, live, through `rules::rotation_distance()` |
-| more | GearSuspect | the known extruders that fit, or Measure again |
+| more | GearSuspect | the known extruders that fit, or Measure again. With no fit, or after "None of these", also Save anyway: the distance alone, live |
 | hardly moved | NoFeed | what to check |
 | mark went inside | MarkGone | a 20 mm pass, which only rules a gear error in or out |
 

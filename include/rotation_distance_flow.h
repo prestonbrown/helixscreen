@@ -105,10 +105,6 @@ class Flow {
     [[nodiscard]] const std::vector<GearMatch>& matches() const {
         return matches_;
     }
-    /// The rotation_distance the last save wrote; 0 before one.
-    [[nodiscard]] double saved_distance() const {
-        return saved_distance_;
-    }
     [[nodiscard]] double mark_mm() const {
         return mark_mm_;
     }
@@ -159,6 +155,8 @@ class Flow {
     [[nodiscard]] Actions show_gears();
     [[nodiscard]] Actions save_gear(size_t index);
     [[nodiscard]] Actions back_to_result();
+    /// None of the suggested extruders is the one: back to Result, without suggestions.
+    [[nodiscard]] Actions no_match();
     [[nodiscard]] Actions saved(SaveOutcome outcome);
     /// Another pass, from Result, Gear or Saved.
     [[nodiscard]] Actions again(TimePoint now);
@@ -167,6 +165,9 @@ class Flow {
     [[nodiscard]] Actions temperature(int current_c, int target_c, TimePoint now);
     /// A reply to anything but the command in flight is dropped.
     [[nodiscard]] Actions command_finished(uint32_t command_id, bool ok, TimePoint now);
+    /// The link dropped or timed out with the command unanswered, so whether it ran is
+    /// unknown. Can arrive before the connection state changes.
+    [[nodiscard]] Actions command_lost(uint32_t command_id);
     [[nodiscard]] Actions job_started();
     /// Another extruder is active: a G1 E would now move the wrong filament.
     [[nodiscard]] Actions tool_changed();
@@ -191,7 +192,6 @@ class Flow {
     std::vector<GearMatch> matches_;
     /// What the save in flight makes the drive.
     std::optional<Drive> saving_;
-    double saved_distance_ = 0.0;
     double mark_mm_ = 0.0;
     double requested_mm_ = 0.0;
     double extruded_mm_ = 0.0;

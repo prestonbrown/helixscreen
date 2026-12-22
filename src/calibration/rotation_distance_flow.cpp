@@ -13,7 +13,7 @@ namespace helix::rotation_distance {
 std::string measured_extrude_gcode(double mm) {
     // M400 holds the reply until the filament has moved, not just been queued.
     return fmt::format("SAVE_GCODE_STATE NAME=helix_rotation_distance\n"
-                       "M83\nM221 S100\nG1 E{:g} F{}\nM400\n"
+                       "M83\nM220 S100\nM221 S100\nG1 E{:g} F{}\nM400\n"
                        "RESTORE_GCODE_STATE NAME=helix_rotation_distance",
                        mm, kMeasureSpeedMmMin);
 }
@@ -137,9 +137,17 @@ Actions Flow::command_finished(uint32_t command_id, bool ok, TimePoint now) {
     return a;
 }
 
+Actions Flow::command_lost(uint32_t command_id) {
+    return command_id != 0 && command_id == in_flight_ ? unreachable() : Actions{};
+}
+
 Actions Flow::measured(double remaining_mm) {
     if (stage_ != Stage::Measure) {
         return {};
+    }
+    // Nothing left to measure: the mark is at or past the point, so how far is unknown.
+    if (!(remaining_mm > 0.0)) {
+        return mark_gone();
     }
     result_ = evaluate(params_.drive, requested_mm_, mark_mm_, remaining_mm, coarse_);
     matches_ = gear_matches(params_.drive, result_);
@@ -167,10 +175,9 @@ void Flow::edit_measurement() {
 Actions Flow::save() {
     // A gearing no known extruder explains can still be saved as a distance: the formula
     // makes the extrusion right whatever the ratio claims.
-    const bool allowed = (stage_ == Stage::Result &&
-                          (result_.verdict == Verdict::Trim ||
-                           (result_.verdict == Verdict::GearSuspect && matches_.empty()))) ||
-                         (stage_ == Stage::Gear && result_.verdict == Verdict::GearSuspect);
+    const bool allowed =
+        stage_ == Stage::Result && (result_.verdict == Verdict::Trim ||
+                                    (result_.verdict == Verdict::GearSuspect && matches_.empty()));
     if (!allowed) {
         return {};
     }
@@ -192,6 +199,14 @@ Actions Flow::show_gears() {
 
 Actions Flow::back_to_result() {
     if (stage_ == Stage::Gear) {
+        stage_ = Stage::Result;
+    }
+    return {};
+}
+
+Actions Flow::no_match() {
+    if (stage_ == Stage::Gear) {
+        matches_.clear();
         stage_ = Stage::Result;
     }
     return {};
@@ -223,7 +238,6 @@ Actions Flow::saved(SaveOutcome outcome) {
         gear_saved_ = false;
         stage_ = Stage::Result;
     } else {
-        saved_distance_ = saving_->rotation_distance;
         if (outcome == SaveOutcome::Applied) {
             params_.drive = *saving_;
         }

@@ -11,6 +11,7 @@
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "calibration_history_store.h"
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -25,9 +26,12 @@
 #include "test_helpers/mock_client_subclass.h"
 #include "test_helpers/scoped_shared_resource.h"
 
+#include <algorithm>
 #include <array>
+#include <chrono>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -41,6 +45,15 @@ using json = nlohmann::json;
 
 namespace {
 
+/// A tool changer, whose backend calls the mounted tool loaded.
+class ToolChangerMock : public AmsBackendMock {
+  public:
+    ToolChangerMock() : AmsBackendMock(4) {}
+    AmsType get_type() const override {
+        return AmsType::TOOL_CHANGER;
+    }
+};
+
 /// Holds each command's replies so a test decides when the printer answers.
 class HeldApi : public MoonrakerAPIMock {
   public:
@@ -48,7 +61,6 @@ class HeldApi : public MoonrakerAPIMock {
     void execute_gcode(const std::string& gcode, SuccessCallback on_success, ErrorCallback on_error,
                        uint32_t timeout_ms, bool silent, SuccessCallback on_queued,
                        bool caller_surfaces_errors, bool bypass_busy_gate) override {
-        (void)on_error;
         (void)timeout_ms;
         (void)silent;
         (void)on_queued;
@@ -57,10 +69,14 @@ class HeldApi : public MoonrakerAPIMock {
         sent.push_back(gcode);
         if (gcode.find("G1 E") != std::string::npos) {
             reply = on_success;
+            fail = on_error;
+        } else if (gcode.find(" DISTANCE=") != std::string::npos && on_success) {
+            on_success();
         }
     }
     std::vector<std::string> sent;
     SuccessCallback reply;
+    ErrorCallback fail;
 };
 
 template <class Base> class RunnerFixtureOn : public Base {
@@ -108,6 +124,17 @@ template <class Base> class RunnerFixtureOn : public Base {
     [[nodiscard]] Stage stage() const {
         return runner->flow()->stage();
     }
+    void to_result(double left) {
+        to_extruding();
+        while (stage() == Stage::Extruding) {
+            const auto reply = api->reply;
+            reply();
+            drain();
+        }
+        REQUIRE(stage() == Stage::Measure);
+        runner->measured(left);
+        REQUIRE(stage() == Stage::Result);
+    }
     void to_extruding() {
         REQUIRE(runner->start() == RotationDistanceRefusal::Ok);
         const int target = runner->flow()->params().target_c;
@@ -149,6 +176,11 @@ TEST_CASE_METHOD(RunnerFixture, "rotation distance run: refuses what it cannot m
         drain();
         CHECK(runner->start() == RotationDistanceRefusal::NoDrive);
     }
+    SECTION("but not a tool changer's mounted tool") {
+        AmsState::instance().set_backend(std::make_unique<ToolChangerMock>());
+        REQUIRE(AmsState::instance().lane_seated());
+        CHECK(runner->can_start() == RotationDistanceRefusal::Ok);
+    }
     SECTION("a print") {
         state.update_from_status({{"print_stats", {{"state", "printing"}}}});
         drain();
@@ -180,6 +212,66 @@ TEST_CASE_METHOD(RunnerFixture, "rotation distance run: SIGTERM waits only for a
     drain();
     CHECK_FALSE(CleanupHold::any_held_signal_safe());
     CHECK_FALSE(runner->running());
+}
+
+TEST_CASE_METHOD(
+    RunnerFixture,
+    "rotation distance run: a link lost under a command keeps the nozzle to turn off later",
+    "[rotation_distance]") {
+    to_extruding();
+    // The socket's close fails the pending command before the state says disconnected.
+    api->fail(MoonrakerError::connection_lost("printer.gcode.script"));
+    drain();
+    CHECK(runner->flow()->end_reason() == EndReason::Interrupted);
+    CHECK(runner->flow()->holds_heater());
+    state.set_printer_connection_state(3, "Reconnecting");
+    drain();
+    CHECK(runner->flow()->holds_heater());
+}
+
+TEST_CASE_METHOD(RunnerFixture,
+                 "rotation distance run: a script Klipper stopped has its state restored",
+                 "[rotation_distance]") {
+    to_extruding();
+    api->sent.clear();
+    api->fail(MoonrakerError::json_rpc_error("printer.gcode.script", "Extrude below minimum temp"));
+    drain();
+    CHECK(runner->flow()->end_reason() == EndReason::Refused);
+    CHECK(std::count(api->sent.begin(), api->sent.end(),
+                     "RESTORE_GCODE_STATE NAME=helix_rotation_distance") == 1);
+}
+
+TEST_CASE_METHOD(RunnerFixture,
+                 "rotation distance run: another pass that is refused shows the setup page",
+                 "[rotation_distance]") {
+    runner->init_subjects();
+    to_result(23.0);
+    state.update_from_status({{"toolhead", {{"extruder", "extruder1"}}}});
+    drain();
+    runner->again();
+    CHECK(runner->flow() == nullptr);
+}
+
+TEST_CASE_METHOD(RunnerFixture,
+                 "rotation distance run: a save finished after leaving is recorded as saved",
+                 "[rotation_distance]") {
+    auto& history = calibration::CalibrationHistory::instance();
+    history.clear();
+    // The save asks the app's own printer state whether Klipper is up.
+    get_printer_state().init_subjects(false);
+    get_printer_state().set_klippy_state_sync(KlippyState::READY);
+    api->set_config_files({{"printer.cfg", "[extruder]\nrotation_distance: 22.68\n"}});
+    to_result(23.0);
+    runner->save();
+    REQUIRE(stage() == Stage::Saving);
+    runner->cancel();
+    for (int i = 0; i < 40 && !history.entry("rotation_distance"); ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        drain();
+    }
+    REQUIRE(history.entry("rotation_distance"));
+    CHECK(history.entry("rotation_distance")->values["rotation_distance"] == "22.000");
+    history.clear();
 }
 
 TEST_CASE("rotation distance settings: live alone, a restart with the gears",

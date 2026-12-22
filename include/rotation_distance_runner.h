@@ -81,6 +81,7 @@ class RotationDistanceRunner {
     void select_gear(int index);
     void save_gear();
     void back_to_result();
+    void no_match();
     void again();
     void cancel();
 
@@ -103,10 +104,11 @@ class RotationDistanceRunner {
     void step(const rotation_distance::Actions& a);
     void send_heater(const std::string& heater, int target_c);
     void send_gcode(const std::string& gcode, uint32_t command_id);
-    void apply_setting(settings_apply::SettingChange change);
-    void record_history() const;
+    void apply_setting(settings_apply::SettingChange change, double rotation_distance);
+    void record_history(double rotation_distance) const;
     /// Asks Klipper for the rotation distance it runs, which status does not report.
-    void ask_live_distance();
+    void ask_live_distance(const std::string& extruder);
+    void restore_gcode_state();
     void stop_listening();
     void watch(bool on);
     void on_temperature();

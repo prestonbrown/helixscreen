@@ -122,7 +122,7 @@ void RotationDistanceOverlay::skip_clicked() {
         }
         break;
     case Stage::Gear:
-        runner->save();
+        runner->no_match();
         break;
     case Stage::Saved:
         runner->again();

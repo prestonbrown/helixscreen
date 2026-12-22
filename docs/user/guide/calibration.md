@@ -542,7 +542,7 @@ The nozzle turns off as soon as the filament has been fed.
 |---------|------------|
 | **Already accurate** | Nothing. The difference is smaller than a caliper can tell |
 | **New rotation distance** | Tap **Save**. It takes effect right away and stays after a restart |
-| **Far off: check the gears** | The gear ratio in your configuration probably belongs to another extruder. Tap **Fix the gears** and pick your extruder. This restarts Klipper. Then measure again to check it |
+| **Far off: check the gears** | The gear ratio in your configuration probably belongs to another extruder. Tap **Fix the gears** and pick your extruder. This restarts Klipper. Then measure again to check it. If your extruder is not listed, tap **None of these**. You can then measure again or tap **Save anyway**, which saves the new rotation distance and leaves the gear ratio alone |
 | **The filament hardly moved** | Check that the extruder grips the filament, the nozzle is not clogged, and the motor turns the right way |
 | **Far too much came out** | Tap **Measure again**. The next try feeds only 20 mm |
 
