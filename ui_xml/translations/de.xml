@@ -5921,6 +5921,7 @@
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." de="Der Eintrag der Spule wurde gespeichert, die Spur aber nicht: {}."/>
   <translation tag="The step didn&apos;t finish" de="Der Schritt wurde nicht abgeschlossen"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." de="Die Subnetzmaske ist ungültig. Verwende eine Form wie 255.255.255.0 oder 24."/>
+  <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." de="Der Tag-Leser legt Pressure Advance auf diesem Drucker fest, ein auf der Spule gespeicherter Wert würde daher nicht verwendet."/>
   <translation tag="The temperature was changed elsewhere." de="Die Temperatur wurde anderswo geändert."/>
   <translation tag="The tensioners pull each belt to its target" de="Die Spanner ziehen jeden Riemen auf seinen Zielwert"/>
   <translation tag="The test tower is not in the printer&apos;s config yet." de="Der Test-Turm ist noch nicht in der Druckerkonfiguration."/>

@@ -6125,6 +6125,7 @@ translations:
   "The spool's record was saved, but not the lane: {}.": '料盘记录已保存，但耗材通道未保存：{}。'
   The step didn't finish: "该步骤未完成"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: '子网掩码无效。请使用 255.255.255.0 或 24 这样的格式。'
+  The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: '此打印机的压力提前由标签读取器设置，因此保存到料盘的值不会被使用。'
   The temperature was changed elsewhere.: "温度已在其他位置更改。"
   The tensioners pull each belt to its target: '张紧器将每条皮带拉到目标张力'
   The test tower is not in the printer's config yet.: "测试塔尚未加入打印机配置。"

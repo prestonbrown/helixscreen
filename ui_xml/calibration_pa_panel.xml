@@ -343,7 +343,17 @@
                         style_text_align="center" long_mode="wrap"/>
             <text_small name="pa_result_spool"
                         width="90%" bind_text="pa_cal_spool_text" style_text_color="#text_muted"
-                        style_text_align="center" long_mode="wrap"/>
+                        style_text_align="center" long_mode="wrap">
+              <bind_flag_if_eq subject="spool_tags_owns_pa" flag="hidden" ref_value="1"/>
+            </text_small>
+            <!-- A tag reader's PA override applies its own stored K, so a K saved to the lane or the
+                 Spoolman filament would never be used. -->
+            <text_small name="pa_owner_note"
+                        width="90%"
+                        text="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used."
+                        long_mode="wrap" style_text_align="center" style_text_color="#text_muted" hidden="true">
+              <bind_flag_if_eq subject="spool_tags_owns_pa" flag="hidden" ref_value="0"/>
+            </text_small>
           </lv_obj>
           <lv_obj width="100%"
                   height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm" style_bg_opa="0"
@@ -355,7 +365,7 @@
             </ui_button>
             <ui_button name="pa_btn_save_spool"
                        width="1" height="#button_height" flex_grow="1" icon="spoolman" text="Save to Spool">
-              <bind_flag_if_eq subject="pa_cal_can_save_spool" flag="hidden" ref_value="0"/>
+              <bind_flag_if cond="pa_cal_can_save_spool eq 0 or spool_tags_owns_pa eq 1" flag="hidden"/>
               <event_cb trigger="clicked" callback="on_pa_cal_save_spool"/>
             </ui_button>
           </lv_obj>

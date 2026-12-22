@@ -1128,6 +1128,15 @@ TEST_CASE_METHOD(NonlinearFixture,
     CHECK(hidden(root, "pa_btn_save_spool"));
     set_int("pa_tune_can_save_spool", 1);
     CHECK_FALSE(hidden(root, "pa_btn_save_spool"));
+
+    // A tag reader that sets PA never reads the lane's or the filament's K, so the save gives
+    // way to a line that says so.
+    CHECK(hidden(root, "pa_owner_note"));
+    set_int("spool_tags_owns_pa", 1);
+    CHECK(hidden(root, "pa_btn_save_spool"));
+    CHECK(hidden(root, "pa_spoolman_text"));
+    CHECK_FALSE(hidden(root, "pa_owner_note"));
+    set_int("spool_tags_owns_pa", 0);
     lv_obj_delete(root);
     linear.deinit_subjects();
 }

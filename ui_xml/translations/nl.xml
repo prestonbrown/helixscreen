@@ -5921,6 +5921,7 @@
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." nl="De gegevens van de spoel zijn opgeslagen, maar de baan niet: {}."/>
   <translation tag="The step didn&apos;t finish" nl="De stap is niet voltooid"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." nl="Het subnetmasker is ongeldig. Gebruik een vorm als 255.255.255.0 of 24."/>
+  <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." nl="De taglezer stelt Pressure advance in op deze printer, dus een op de spoel opgeslagen waarde zou niet worden gebruikt."/>
   <translation tag="The temperature was changed elsewhere." nl="De temperatuur is elders gewijzigd."/>
   <translation tag="The tensioners pull each belt to its target" nl="De spanners trekken elke riem naar zijn doelwaarde"/>
   <translation tag="The test tower is not in the printer&apos;s config yet." nl="De testtoren staat nog niet in de printerconfiguratie."/>

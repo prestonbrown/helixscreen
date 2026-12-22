@@ -19,6 +19,7 @@ firmware-measured calibration is a separate screen (`include/ui_panel_calibratio
 | `src/api/moonraker_spoolman_api.cpp#set_spoolman_filament_extra_number` | Writes the Spoolman filament extra field, defining it first |
 | `src/printer/lane_pa_applier.cpp#on_lanes_changed` | Applies a lane's K (else its filament's) when the lane starts feeding an extruder, and for Spoolman's active spool (`on_spoolman_spool`) |
 | `src/printer/lane_pressure_advance.cpp#decide_activation` | The one decision: lane K, else filament K, and why nothing applies |
+| `src/application/spool_tag_service.cpp` | `spool_tags_owns_pa`: a tag reader's PA override applies its own stored K and reads neither the lane's nor the Spoolman filament's, so both result screens hide Save to Spool and say why |
 
 ## How a run works
 

@@ -6087,6 +6087,7 @@ translations:
   "The spool's record was saved, but not the lane: {}.": '스풀 기록은 저장되었지만 레인은 저장되지 않았습니다: {}.'
   The step didn't finish: '단계가 완료되지 않았습니다'
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: '서브넷 마스크가 올바르지 않습니다. 255.255.255.0 또는 24 형식으로 입력하세요.'
+  The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: '이 프린터에서는 태그 리더가 프레셔 어드밴스를 설정하므로 스풀에 저장한 값은 사용되지 않습니다.'
   The temperature was changed elsewhere.: '다른 곳에서 온도가 변경되었습니다.'
   The tensioners pull each belt to its target: '텐셔너가 각 벨트를 목표 장력까지 당깁니다'
   The test tower is not in the printer's config yet.: '테스트 타워가 아직 프린터 구성에 설정되어 있지 않습니다.'

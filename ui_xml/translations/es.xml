@@ -5921,6 +5921,7 @@
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." es="Se guardó el registro de la bobina, pero no el carril: {}."/>
   <translation tag="The step didn&apos;t finish" es="El paso no terminó"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." es="La máscara de subred no es válida. Usa un formato como 255.255.255.0 o 24."/>
+  <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." es="El lector de etiquetas fija Pressure Advance en esta impresora, por lo que un valor guardado en la bobina no se usaría."/>
   <translation tag="The temperature was changed elsewhere." es="La temperatura se cambió desde otro lugar."/>
   <translation tag="The tensioners pull each belt to its target" es="Los tensores llevan cada correa a su tensión objetivo"/>
   <translation tag="The test tower is not in the printer&apos;s config yet." es="La torre de prueba aún no está en la configuración de la impresora."/>
