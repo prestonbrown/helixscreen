@@ -232,20 +232,26 @@ specific here:
 
 ### A test earns its place
 
-A branch should not grow the suite:
+**A fix adds no test by default.** Add one only when it covers a lost or ruined print, heat or
+motion, a crash, saved data, updates, or a bug that came back. Otherwise change the existing test
+that should have caught it, or land the fix without one.
 
-- **C++ test lines.** Pay for a new test by cutting or folding a weaker one.
-- **`TestAccess` references.** Seed and observe through the public API instead.
-- **`friend` declarations** in `src/` or `include/`.
+**A batch adds no net test code.** `make land-gate` runs `scripts/check_test_growth.sh` first and
+refuses a batch bound for main that leaves more test lines than it found. Pay for a new test by
+folding or cutting weaker ones anywhere in the suite. Support for new hardware may grow it: one
+commit of the batch carries a `Test-growth: <reason>` line.
+
+**Test whole jobs through the public interface,** not the parts: one case that loads, fails and
+recovers replaces the piecemeal cases for each step.
+
+- **`TestAccess` references and `friend` declarations.** Seed and observe through the public API instead.
 - **File size.** A C++ file over 1500 lines is split rather than grown.
 - **Assertions inside loops.** Catch2 writes a `--success` report one `write()` per token, so a
   `REQUIRE` per pixel, frame or sample costs more than the test it is in.
   `SAMPLE_REQUIRE(samples, expr, i)` with `samples.done(N)` (`tests/test_helpers/sample_checks.h`)
   checks each sample and reports once; a pixel region is compared as one value.
 
-Nothing at commit, push or landing measures these, and no commit message line grants them
-(#2004): `scripts/ratchet_report.py` counts each weekly, so the totals are watched rather
-than gated. The judgment is the author's and the reviewer's.
+`scripts/ratchet_report.py` counts these weekly; only the batch total stops a landing.
 
 A case that buys nothing (`writing-tests` § "Before writing one") is the one to cut
 (prestonbrown/helixscreen#1965). These do not earn a place: a case that pins copy (label
