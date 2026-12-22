@@ -4261,6 +4261,7 @@ translations:
   This looks like a {}, but it is set up as a {}: このプリンターは{}のようですが、{}として設定されています
   This may take up to 30 seconds: 最大30秒かかる場合があります
   Needs file analysis, which isn't running.: "ファイル解析が必要ですが、実行されていません。"
+  This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.: このネットワークはWPA3のみを許可していますが、この画面はWPA3に対応していない可能性があります。WPA2を許可するネットワークをお試しください。
   This plugin asks for no special permissions.: 'このプラグインは特別な権限を要求しません。'
   This plugin lets HelixScreen control print start options like bed mesh and QGL.: 'このプラグインにより、HelixScreen がベッドメッシュや QGL などの印刷開始オプションを制御できます。'
   This print can't be resumed. Restart it, or turn off the bed check if it keeps happening.: 'この印刷は再開できません。印刷をやり直すか、繰り返し起きる場合はベッドチェックをオフにしてください。'
@@ -4299,6 +4300,7 @@ translations:
   : 'プリンターのヘルパーマクロを現在のバージョンに置き換えます。印刷中のため、Klipper は印刷完了後に再起動されます。'
   This replaces this screen's home layout for this printer with the one on the printer's own screen.: "この画面のこのプリンター用ホームレイアウトを、プリンター本体の画面のレイアウトに置き換えます。"
   This resume needs a newer version of HelixScreen.: この再開には新しいバージョンのHelixScreenが必要です。
+  This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: この画面は2.4 GHzのみを使用します。ルーターが機器を5 GHzに誘導している場合は、その機能をオフにするか、2.4 GHzのネットワークを使用してください。
   This slot feeds no tool: 'このスロットはどのツールにも供給しません'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'このスプールは使い切られたため、CFS は残ったフィラメントを引き戻せません。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'このスプールの詳細はまだSpoolmanから読み込まれていません。もう一度保存してください。'

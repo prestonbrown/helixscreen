@@ -967,6 +967,10 @@ std::string WiFiManager::netdev_name() {
     return iface ? iface->netdev : std::string();
 }
 
+bool WiFiManager::radio_known_24ghz_only() {
+    return backend_ && backend_->radio_known_24ghz_only();
+}
+
 bool WiFiManager::supports_5ghz() {
     if (!backend_)
         return false;

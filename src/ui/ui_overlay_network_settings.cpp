@@ -921,6 +921,17 @@ void NetworkSettingsOverlay::clear_network_list() {
     spdlog::debug("[NetworkSettingsOverlay] Network list cleared");
 }
 
+std::string NetworkSettingsOverlay::join_failure_text(WiFiResult result, const std::string& error,
+                                                      const std::string& auth_message) const {
+    const std::string message = helix::connect_failure_message(result, error, auth_message);
+    if (!wifi_manager_) {
+        return message;
+    }
+    return helix::ui::wifi::wifi_with_join_hint(
+        message, helix::ui::wifi::wifi_join_failure_hint(result, cached_networks_, current_ssid_,
+                                                         wifi_manager_->radio_known_24ghz_only()));
+}
+
 void NetworkSettingsOverlay::show_placeholder(bool show) {
     if (!networks_list_) {
         return;
@@ -1410,9 +1421,9 @@ void NetworkSettingsOverlay::join_without_password(const std::string& ssid, bool
             }
             spdlog::error("[NetworkSettingsOverlay] Failed to connect: {}",
                           helix::redact::names_in_text(error, current_ssid_));
-            const std::string reason = helix::connect_failure_message(
-                result, helix::redact::names_in_text(error, current_ssid_),
-                lv_tr("Connection failed. Check credentials."));
+            const std::string reason =
+                join_failure_text(result, helix::redact::names_in_text(error, current_ssid_),
+                                  lv_tr("Connection failed. Check credentials."));
             if (saved && helix::ui::wifi::wifi_saved_join_needs_password(result)) {
                 // The stored key no longer works (or is gone): ask for a new one.
                 // The modal is the one surface for this failure.
@@ -1688,8 +1699,8 @@ void NetworkSettingsOverlay::handle_password_connect_clicked() {
                         if (modal_status) {
                             lv_label_set_text(
                                 modal_status,
-                                helix::connect_failure_message(
-                                    result, error, lv_tr("Connection failed. Check password."))
+                                join_failure_text(result, error,
+                                                  lv_tr("Connection failed. Check password."))
                                     .c_str());
                             lv_obj_remove_flag(modal_status, LV_OBJ_FLAG_HIDDEN);
                         }

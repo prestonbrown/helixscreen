@@ -4153,6 +4153,7 @@
   <translation tag="This is what data would be sent if enabled" pl="Te dane byłyby wysyłane po włączeniu"/>
   <translation tag="This looks like a {}, but it is set up as a {}" pl="Wygląda to na {}, ale jest skonfigurowane jako {}"/>
   <translation tag="This may take up to 30 seconds" pl="To może potrwać do 30 sekund"/>
+  <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." pl="Ta sieć dopuszcza tylko WPA3, którego ten ekran może nie obsługiwać. Spróbuj sieci, która dopuszcza WPA2."/>
   <translation tag="This plugin asks for no special permissions." pl="Ta wtyczka nie wymaga specjalnych uprawnień."/>
   <translation tag="This plugin lets HelixScreen control print start options like bed mesh and QGL." pl="Ta wtyczka pozwala HelixScreen sterować opcjami startu druku, jak siatka stołu i QGL."/>
   <translation tag="This print can&apos;t be resumed. Restart it, or turn off the bed check if it keeps happening." pl="Tego wydruku nie można wznowić. Uruchom go od nowa albo wyłącz sprawdzanie stołu, jeśli to się powtarza."/>
@@ -4187,6 +4188,7 @@
   <translation tag="This replaces the printer&apos;s helper macros with the current version. A print is running, so Klipper restarts after it finishes." pl="To zastąpi makra pomocnicze drukarki bieżącą wersją. Trwa wydruk, więc Klipper zrestartuje się po jego zakończeniu."/>
   <translation tag="This replaces this screen&apos;s home layout for this printer with the one on the printer&apos;s own screen." pl="To zastąpi układ ekranu głównego tego ekranu dla tej drukarki układem z własnego ekranu drukarki."/>
   <translation tag="This resume needs a newer version of HelixScreen." pl="To wznowienie wymaga nowszej wersji HelixScreen."/>
+  <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." pl="Ten ekran używa tylko 2,4 GHz. Jeśli router kieruje urządzenia na 5 GHz, wyłącz to lub użyj sieci 2,4 GHz."/>
   <translation tag="This slot feeds no tool" pl="Ten slot nie zasila żadnego narzędzia"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." pl="Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." pl="Dane tej szpuli nie wczytały się jeszcze ze Spoolman. Spróbuj Zapisz ponownie."/>

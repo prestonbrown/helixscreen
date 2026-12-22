@@ -827,10 +827,10 @@ void WizardWifiStep::handle_modal_connect_clicked() {
         auto token = lifetime_.token();
         wifi_manager_->connect(
             current_ssid_, password,
-            [this, token](bool success, const std::string& error, WiFiResult) {
+            [this, token](bool success, const std::string& error, WiFiResult result) {
                 // No bg-thread token.expired() — token.defer() gates atomically on the main
                 // thread (L081).
-                token.defer([this, success, error]() {
+                token.defer([this, success, error, result]() {
                     lv_subject_set_int(&wifi_connecting_, 0);
 
                     // The user can dismiss the modal while the join is still in
@@ -855,7 +855,13 @@ void WizardWifiStep::handle_modal_connect_clicked() {
                             char error_msg[256];
                             snprintf(error_msg, sizeof(error_msg), lv_tr("Connection failed: %s"),
                                      error.c_str());
-                            lv_label_set_text(modal_status, error_msg);
+                            lv_label_set_text(
+                                modal_status,
+                                helix::ui::wifi::wifi_with_join_hint(
+                                    error_msg, helix::ui::wifi::wifi_join_failure_hint(
+                                                   result, cached_networks_, current_ssid_,
+                                                   wifi_manager_->radio_known_24ghz_only()))
+                                    .c_str());
                             lv_obj_remove_flag(modal_status, LV_OBJ_FLAG_HIDDEN);
                         }
 

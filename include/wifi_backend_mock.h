@@ -29,7 +29,10 @@ struct MockWiFiNetwork {
 
     MockWiFiNetwork(const std::string& ssid, int strength, bool secured,
                     const std::string& security, const std::string& pass = "", int freq_mhz = 0)
-        : network(ssid, strength, secured, security, freq_mhz), password(pass) {}
+        : network(ssid, strength, secured, security, freq_mhz), password(pass) {
+        // The simulated WPA3 networks offer no WPA2 transition.
+        network.wpa3_only = security == "WPA3";
+    }
 };
 
 /**

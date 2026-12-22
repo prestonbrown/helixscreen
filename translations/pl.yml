@@ -4360,6 +4360,7 @@ translations:
   This looks like a {}, but it is set up as a {}: Wygląda to na {}, ale jest skonfigurowane jako {}
   This may take up to 30 seconds: To może potrwać do 30 sekund
   Needs file analysis, which isn't running.: Wymaga analizy plików, która nie działa.
+  This network allows only WPA3, which this screen may not support. Try a network that allows WPA2.: Ta sieć dopuszcza tylko WPA3, którego ten ekran może nie obsługiwać. Spróbuj sieci, która dopuszcza WPA2.
   This plugin asks for no special permissions.: Ta wtyczka nie wymaga specjalnych uprawnień.
   This plugin lets HelixScreen control print start options like bed mesh and QGL.: Ta wtyczka pozwala HelixScreen sterować opcjami startu druku, jak siatka stołu i QGL.
   This print can't be resumed. Restart it, or turn off the bed check if it keeps happening.: Tego wydruku nie można wznowić. Uruchom go od nowa albo wyłącz sprawdzanie stołu, jeśli to się powtarza.
@@ -4397,6 +4398,7 @@ translations:
   : To zastąpi makra pomocnicze drukarki bieżącą wersją. Trwa wydruk, więc Klipper zrestartuje się po jego zakończeniu.
   This replaces this screen's home layout for this printer with the one on the printer's own screen.: To zastąpi układ ekranu głównego tego ekranu dla tej drukarki układem z własnego ekranu drukarki.
   This resume needs a newer version of HelixScreen.: To wznowienie wymaga nowszej wersji HelixScreen.
+  This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: Ten ekran używa tylko 2,4 GHz. Jeśli router kieruje urządzenia na 5 GHz, wyłącz to lub użyj sieci 2,4 GHz.
   This slot feeds no tool: Ten slot nie zasila żadnego narzędzia
   This spool ran out, so the CFS cannot pull the leftover filament back.: Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: Dane tej szpuli nie wczytały się jeszcze ze Spoolman. Spróbuj Zapisz ponownie.
