@@ -122,7 +122,6 @@ assert_rolled_back() {
     arm
     launch
     assert_rolled_back
-    # A request that did not end the wait leaves "timeout" here.
     [ "$(reason)" = "crash_loop" ]
 }
 
