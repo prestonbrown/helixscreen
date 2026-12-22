@@ -99,7 +99,18 @@ bool fitting_ui_scale_has_choice();
 void populate_ui_scale_row(lv_obj_t* root);
 
 /// Stores the scale at dropdown @p index of a row filled by populate_ui_scale_row().
+/// No toast: the caller says when the size takes effect.
+void store_ui_scale_pick(int index);
+
+/// store_ui_scale_pick(), then a toast that the size applies after a restart.
 void apply_ui_scale_pick(int index);
+
+/// The scale the app is drawing at now: what the stored setting resolved to at start.
+double running_ui_scale();
+
+/// The scale the stored setting resolves to on this display: what the app draws at
+/// after its next start.
+double stored_ui_scale();
 
 /// Brings up the subjects row_screensaver binds (empty until published), before any XML
 /// binds them: SubjectInitializer at startup. Idempotent.

@@ -2649,6 +2649,7 @@ translations:
   HelixScreen is detecting your display orientation: HelixScreen sta rilevando l'orientamento del display
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : HelixScreen rimuove le sue righe [include helix-plr/*.cfg] da printer.cfg. Accanto a printer.cfg viene conservato un backup, e Klipper va riavviato perché la modifica abbia effetto. Una ripresa userà quindi il profilo mesh predefinito della stampante.
+  HelixScreen restarts when you press Next, to apply the new size.: "HelixScreen si riavvia quando premi Avanti, per applicare la nuova dimensione."
   HelixScreen will integrate with your filament changer for multi-spool/color print operations.: HelixScreen si integrerà con il tuo cambia-filamento per operazioni di stampa multi-bobina/colore.
   HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect.: HelixScreen scriverà questo in printer.cfg e riavvierà Klipper. La stampante si disconnetterà brevemente.
   HelixScreen {} is available — tap Update: HelixScreen {} è disponibile — tocca Aggiorna
@@ -4156,6 +4157,7 @@ translations:
   Pick the Lane Here: 'Scegli la corsia qui'
   Pick the best band: Scegli la fascia migliore
   Pick the material below: Scegli il materiale qui sotto
+  Pick the size and look of the screen. You can change these later in Settings.: "Scegli dimensione e aspetto dello schermo. Puoi cambiarli in seguito nelle Impostazioni."
   Pick up: 'Monta'
   Pick up and park each tool in turn: Prendi e riponi ogni strumento a turno
   Pick up the tool, heat it, and pull the filament out: "Preleva lo strumento, riscaldalo ed estrai il filamento"
@@ -4649,6 +4651,8 @@ translations:
   Reinstall it afterwards.: 'Reinstallalo in seguito.'
   Relative vibration: Vibrazione relativa
   Refresh Spoolman: 'Aggiorna Spoolman'
+  Region & Units: "Regione e unità"
+  RegionUnits: RegionUnits
   Reheating...: Riscaldamento...
   Release Buffer Spring: 'Rilascia molla del buffer'
   Release all stepper motors. Position will be lost.: Rilascia tutti i motori stepper. La posizione verrà persa.
@@ -5214,6 +5218,7 @@ translations:
   Set max_accel to your highest.: Imposta max_accel al tuo valore più alto.
   Set temperature between {} and {}: Imposta una temperatura tra {} e {}
   Set the X and Y belts with the motorized tensioners: "Regola le cinghie X e Y con i tenditori motorizzati"
+  Set the clock, date and units. You can change any of these later in Settings.: "Imposta orologio, data e unità. Puoi cambiarli in seguito nelle Impostazioni."
   Set the clock, theme and units. You can change any of these later in Settings.: "Imposta orologio, tema e unità. Puoi cambiarli in seguito nelle Impostazioni."
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : Impostare a mano tipo e colore del filamento per questo slot. Se il tag dovrebbe essere leggibile, reinserire la bobina con l'etichetta rivolta verso il lettore quando la box è inattiva

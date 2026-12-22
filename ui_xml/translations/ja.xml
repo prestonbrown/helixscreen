@@ -2525,6 +2525,7 @@
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." ja="HelixScreenはこのプリンターのMoonrakerを再起動できません。プリンターの電源を一度切ってから入れ直してください。"/>
   <translation tag="HelixScreen is detecting your display orientation" ja="HelixScreenがディスプレイの向きを検出しています"/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." ja="HelixScreen は printer.cfg から [include helix-plr/*.cfg] の行を削除します。printer.cfg の横にバックアップが保存され、反映には Klipper の再起動が必要です。再開時にはプリンターのデフォルトのメッシュプロファイルが使われます。"/>
+  <translation tag="HelixScreen restarts when you press Next, to apply the new size." ja="「次へ」を押すと、新しいサイズを適用するため HelixScreen が再起動します。"/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." ja="HelixScreen はマルチスプール/カラー印刷操作のためにフィラメントチェンジャーと連携します。"/>
   <translation tag="HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect." ja="HelixScreenがこれをprinter.cfgに書き込み、Klipperを再起動します。プリンターは一時的に切断されます。"/>
   <translation tag="HelixScreen {} is available — tap Update" ja="HelixScreen {} が利用可能です — 「更新」をタップ"/>
@@ -4008,6 +4009,7 @@
   <translation tag="Pick the Lane Here" ja="ここでレーンを選択"/>
   <translation tag="Pick the best band" ja="最適な区間を選択"/>
   <translation tag="Pick the material below" ja="下で材料を選択"/>
+  <translation tag="Pick the size and look of the screen. You can change these later in Settings." ja="画面のサイズと見た目を選びます。あとから設定で変更できます。"/>
   <translation tag="Pick up" ja="装着"/>
   <translation tag="Pick up and park each tool in turn" ja="各ツールを順に取り付けて戻す"/>
   <translation tag="Pick up the tool, heat it, and pull the filament out" ja="ツールを取り付けて加熱し、フィラメントを引き抜いてください"/>
@@ -4495,6 +4497,8 @@
   <translation tag="Refresh Interval" ja="更新間隔"/>
   <translation tag="Refresh RFID" ja="RFIDを再読み込み"/>
   <translation tag="Refresh Spoolman" ja="Spoolmanを再読み込み"/>
+  <translation tag="Region &amp; Units" ja="地域と単位"/>
+  <translation tag="RegionUnits" ja="RegionUnits"/>
   <translation tag="Reheating..." ja="再加熱中..."/>
   <translation tag="Reinstall it afterwards by following {}." ja="更新後に {} の手順で再インストールしてください。"/>
   <translation tag="Reinstall it afterwards." ja="更新後に再インストールしてください。"/>
@@ -5053,6 +5057,7 @@
   <translation tag="Set max_accel to your highest." ja="max_accel を最も高い値に設定してください。"/>
   <translation tag="Set temperature between {} and {}" ja="温度は {}〜{} にしてください"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" ja="電動テンショナーでXとYのベルトを調整します"/>
+  <translation tag="Set the clock, date and units. You can change any of these later in Settings." ja="時計、日付、単位を設定します。あとから設定でいつでも変更できます。"/>
   <translation tag="Set the clock, theme and units. You can change any of these later in Settings." ja="時計、テーマ、単位を設定します。あとから設定でいつでも変更できます。"/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" ja="このスロットのフィラメントの種類と色を手動で設定してください。タグが読み取れるはずの場合は、ボックスが停止しているときにラベルをリーダー側に向けてスプールを入れ直してください"/>
   <translation tag="Set the filament type for this head in the filament panel, then resume." ja="フィラメント画面でこのヘッドのフィラメントの種類を設定してから、再開してください。"/>

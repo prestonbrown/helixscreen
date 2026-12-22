@@ -137,12 +137,14 @@ TEST_CASE("Display step calculation with wifi skipped", "[android][wizard]") {
     REQUIRE(wizard_display_number(StepId::Language, v) == 2);
     // appearance: touch_cal,language not skipped -> display 3
     REQUIRE(wizard_display_number(StepId::Appearance, v) == 3);
-    // screen_power: touch_cal,language,appearance not skipped -> display 4
-    REQUIRE(wizard_display_number(StepId::ScreenPower, v) == 4);
-    // connection: the four before it shown, wifi skipped -> display 5
-    REQUIRE(wizard_display_number(StepId::Connection, v) == 5);
-    // printer_identify: the five before it shown, wifi skipped -> display 6
-    REQUIRE(wizard_display_number(StepId::PrinterIdentify, v) == 6);
+    // region_units: touch_cal,language,appearance not skipped -> display 4
+    REQUIRE(wizard_display_number(StepId::RegionUnits, v) == 4);
+    // screen_power: the four before it shown -> display 5
+    REQUIRE(wizard_display_number(StepId::ScreenPower, v) == 5);
+    // connection: the five before it shown, wifi skipped -> display 6
+    REQUIRE(wizard_display_number(StepId::Connection, v) == 6);
+    // printer_identify: the six before it shown, wifi skipped -> display 7
+    REQUIRE(wizard_display_number(StepId::PrinterIdentify, v) == 7);
 }
 
 TEST_CASE("Display step at calibration (last) with wifi skipped is the last number",
@@ -197,6 +199,7 @@ TEST_CASE("wizard_prev(Connection, wifi through language skipped) returns TouchC
     auto v = all_steps();
     skip(v, StepId::Wifi);
     skip(v, StepId::ScreenPower);
+    skip(v, StepId::RegionUnits);
     skip(v, StepId::Appearance);
     skip(v, StepId::Language);
     REQUIRE(wizard_prev(StepId::Connection, v) == StepId::TouchCalibration);
@@ -206,6 +209,7 @@ TEST_CASE("wizard_prev(Connection, every earlier step skipped) returns none", "[
     auto v = all_steps();
     skip(v, StepId::Wifi);
     skip(v, StepId::ScreenPower);
+    skip(v, StepId::RegionUnits);
     skip(v, StepId::Appearance);
     skip(v, StepId::Language);
     skip(v, StepId::TouchCalibration);
@@ -236,10 +240,10 @@ TEST_CASE("Multiple skips: wifi + ams + led, display number at FilamentSensor",
     skip(v, StepId::AmsIdentify);
     skip(v, StepId::LedSelect);
 
-    // Steps before FilamentSensor (idx 11): 0..10
-    // Skipped: wifi(4), ams(9), led(10) = 3 skipped
-    // Non-skipped before FilamentSensor: 8 -> display = 1 + 8 = 9
-    REQUIRE(wizard_display_number(StepId::FilamentSensor, v) == 9);
+    // Steps before FilamentSensor (idx 12): 0..11
+    // Skipped: wifi(5), ams(10), led(11) = 3 skipped
+    // Non-skipped before FilamentSensor: 9 -> display = 1 + 9 = 10
+    REQUIRE(wizard_display_number(StepId::FilamentSensor, v) == 10);
 
     REQUIRE(wizard_visible_count(v) == helix::wizard::STEP_COUNT - 3);
 }

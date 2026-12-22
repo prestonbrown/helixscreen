@@ -2585,6 +2585,7 @@
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." pl="HelixScreen nie może zrestartować Moonrakera na tej drukarce. Wyłącz i włącz drukarkę."/>
   <translation tag="HelixScreen is detecting your display orientation" pl="HelixScreen wykrywa orientację ekranu"/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." pl="HelixScreen usuwa swoje linie [include helix-plr/*.cfg] z printer.cfg. Kopia zapasowa jest obok printer.cfg, a zmiana działa po restarcie Klippera. Wznowienie użyje wtedy domyślnego profilu siatki drukarki."/>
+  <translation tag="HelixScreen restarts when you press Next, to apply the new size." pl="HelixScreen uruchomi się ponownie po naciśnięciu Dalej, aby zastosować nowy rozmiar."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." pl="HelixScreen zintegruje się z twoim zmieniaczem filamentu przy drukach wieloszpulowych/wielokolorowych."/>
   <translation tag="HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect." pl="HelixScreen zapisze to w printer.cfg i zrestartuje Klippera. Drukarka na chwilę się rozłączy."/>
   <translation tag="HelixScreen {} is available — tap Update" pl="HelixScreen {} jest dostępny — dotknij Aktualizuj"/>
@@ -4068,6 +4069,7 @@
   <translation tag="Pick the Lane Here" pl="Wybierz tor tutaj"/>
   <translation tag="Pick the best band" pl="Wybierz najlepsze pasmo"/>
   <translation tag="Pick the material below" pl="Wybierz materiał poniżej"/>
+  <translation tag="Pick the size and look of the screen. You can change these later in Settings." pl="Wybierz rozmiar i wygląd ekranu. Możesz to zmienić później w Ustawieniach."/>
   <translation tag="Pick up" pl="Pobierz"/>
   <translation tag="Pick up and park each tool in turn" pl="Kolejno pobierz i zaparkuj każde narzędzie"/>
   <translation tag="Pick up the tool, heat it, and pull the filament out" pl="Pobierz narzędzie, nagrzej je i wyciągnij filament"/>
@@ -4567,6 +4569,8 @@
   <translation tag="Refresh Interval" pl="Interwał odświeżania"/>
   <translation tag="Refresh RFID" pl="Odśwież RFID"/>
   <translation tag="Refresh Spoolman" pl="Odśwież Spoolman"/>
+  <translation tag="Region &amp; Units" pl="Region i jednostki"/>
+  <translation tag="RegionUnits" pl="RegionUnits"/>
   <translation tag="Reheating..." pl="Ponowne grzanie..."/>
   <translation tag="Reinstall it afterwards by following {}." pl="Potem zainstaluj ją ponownie zgodnie z {}."/>
   <translation tag="Reinstall it afterwards." pl="Potem zainstaluj ją ponownie."/>
@@ -5125,6 +5129,7 @@
   <translation tag="Set max_accel to your highest." pl="Ustaw max_accel na swoją najwyższą wartość."/>
   <translation tag="Set temperature between {} and {}" pl="Ustaw temperaturę od {} do {}"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" pl="Ustaw pasy X i Y napinaczami z silnikiem"/>
+  <translation tag="Set the clock, date and units. You can change any of these later in Settings." pl="Ustaw zegar, datę i jednostki. Każde z tych ustawień zmienisz później w Ustawieniach."/>
   <translation tag="Set the clock, theme and units. You can change any of these later in Settings." pl="Ustaw zegar, motyw i jednostki. Każde z tych ustawień zmienisz później w Ustawieniach."/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" pl="Ustaw ręcznie typ i kolor filamentu dla tego slotu. Jeśli tag powinien być czytelny, gdy Box jest bezczynny, włóż szpulę ponownie etykietą w stronę czytnika"/>
   <translation tag="Set the filament type for this head in the filament panel, then resume." pl="Ustaw typ filamentu dla tej głowicy w panelu filamentu, potem wznów."/>
