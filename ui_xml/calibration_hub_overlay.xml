@@ -118,6 +118,9 @@
         <calibration_hub_tile name="cal_tile_rotation_distance"
                               step="rotation_distance" icon="ruler" icon_hidden="false" label="Rotation distance"
                               callback="on_rotation_distance_clicked"/>
+        <calibration_hub_tile name="cal_tile_skew_ring"
+                              step="skew_ring" icon="ruler" icon_hidden="false" label="Skew and shrinkage"
+                              callback="on_skew_ring_clicked"/>
       </lv_obj>
     </overlay_panel-overlay_content>
   </view>

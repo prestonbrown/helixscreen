@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "ui_skew_ring_overlay.h"
+
+#include "ui_callback_helpers.h"
+#include "ui_component_keypad.h"
+#include "ui_nav.h"
+#include "ui_panel_print_status.h"
+
+#include "core/static_panel_registry.h"
+
+#include <spdlog/spdlog.h>
+
+namespace helix::ui {
+
+namespace {
+
+/// A caliper reads no further; a longer number is a typing slip the runner refuses.
+constexpr float kMaxReadingMm = 999.0f;
+
+template <typename F> void with_runner(F&& fn) {
+    if (auto* r = get_skew_ring_runner()) {
+        fn(*r);
+    }
+}
+
+} // namespace
+
+SkewRingOverlay& get_skew_ring_overlay() {
+    return lazy_global<SkewRingOverlay>("SkewRingOverlay");
+}
+
+void SkewRingOverlay::register_callbacks() {
+    register_xml_callbacks({
+        {"on_skew_ring_preset",
+         [](lv_event_t* e) {
+             const int slot = event_user_int(e).value_or(0);
+             with_runner([slot](SkewRingRunner& r) { r.select_preset(slot); });
+         }},
+        {"on_skew_ring_print",
+         [](lv_event_t*) { with_runner([](SkewRingRunner& r) { r.print_ring(); }); }},
+        {"on_skew_ring_have",
+         [](lv_event_t*) { with_runner([](SkewRingRunner& r) { r.have_ring(); }); }},
+        {"on_skew_ring_continue",
+         [](lv_event_t*) { with_runner([](SkewRingRunner& r) { r.continue_measuring(); }); }},
+        {"on_skew_ring_show_last",
+         [](lv_event_t*) { with_runner([](SkewRingRunner& r) { r.show_last(); }); }},
+        {"on_skew_ring_choose",
+         [](lv_event_t* e) {
+             const int ring = event_user_int(e).value_or(0);
+             with_runner([ring](SkewRingRunner& r) { r.choose_ring(ring); });
+         }},
+        {"on_skew_ring_back",
+         [](lv_event_t*) { get_skew_ring_overlay().clicked(&SkewRingButtons::back); }},
+        {"on_skew_ring_skip",
+         [](lv_event_t*) { get_skew_ring_overlay().clicked(&SkewRingButtons::skip); }},
+        {"on_skew_ring_primary",
+         [](lv_event_t*) { get_skew_ring_overlay().clicked(&SkewRingButtons::primary); }},
+    });
+}
+
+void SkewRingOverlay::clicked(SkewRingButton SkewRingButtons::*button) {
+    auto* runner = get_skew_ring_runner();
+    const auto act = runner ? (runner->buttons().*button).act : SkewRingAct::Leave;
+    switch (act) {
+    case SkewRingAct::None:
+        break;
+    case SkewRingAct::Leave:
+        helix::nav::go_back();
+        break;
+    case SkewRingAct::SkipCooling:
+        runner->skip_cooling();
+        break;
+    case SkewRingAct::EnterReading:
+        enter_reading();
+        break;
+    case SkewRingAct::Next:
+        runner->next();
+        break;
+    case SkewRingAct::Back:
+        runner->back();
+        break;
+    case SkewRingAct::Clear:
+        runner->clear();
+        break;
+    case SkewRingAct::MeasureAgain:
+        runner->measure_again();
+        break;
+    case SkewRingAct::ToSetup:
+        runner->prepare_setup();
+        break;
+    }
+}
+
+void SkewRingOverlay::enter_reading() {
+    ui_keypad_config_t config{};
+    config.min_value = 0.0f;
+    config.max_value = kMaxReadingMm;
+    config.allow_decimal = true;
+    config.max_fraction_digits = 3;
+    config.title_label = lv_tr("Caliper reading");
+    config.unit_label = "mm";
+    // The keypad covers this screen, which ends lifetime_; object_lifetime_ goes on.
+    config.on_confirm = [token = object_lifetime_.token()](float v) {
+        if (!token.expired()) {
+            with_runner([v](SkewRingRunner& r) { r.enter(static_cast<double>(v)); });
+        }
+    };
+    ui_keypad_show(&config);
+}
+
+void SkewRingOverlay::return_from_print() {
+    // Off the print's own call stack: the job's observer is what asked.
+    object_lifetime_.defer("SkewRingOverlay::return_from_print", [this]() {
+        if (auto* print_status = helix::lazy_global_if_exists<PrintStatusPanel>()) {
+            lv_obj_t* page = print_status->get_panel();
+            if (page && helix::nav::is_in_stack(page)) {
+                helix::nav::close_overlay(page);
+            }
+        }
+        object_lifetime_.defer("SkewRingOverlay::raise", [this]() {
+            if (get_root() && helix::nav::is_in_stack(get_root())) {
+                raise_to_top();
+            } else {
+                show(lv_screen_active());
+            }
+        });
+    });
+}
+
+void open_skew_ring_overlay() {
+    auto* runner = get_skew_ring_runner();
+    if (!runner) {
+        spdlog::warn("[SkewRing] open: no runner");
+        return;
+    }
+    runner->prepare_setup();
+    get_skew_ring_overlay().show(lv_screen_active());
+}
+
+void return_to_skew_ring_overlay() {
+    get_skew_ring_overlay().return_from_print();
+}
+
+} // namespace helix::ui

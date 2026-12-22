@@ -115,6 +115,7 @@ TEST_CASE("each step appears only with the capability that runs it", "[calibrati
         {[](CatalogInputs& in) { in.supports_ripple_check = true; }, "vibration_check"},
         {[](CatalogInputs& in) { in.has_tip_forming_tuning = true; }, "tip_forming"},
         {[](CatalogInputs& in) { in.has_extruder_drive = true; }, "rotation_distance"},
+        {[](CatalogInputs& in) { in.skew_ring_fits = true; }, "skew_ring"},
     };
     for (const auto& c : cases) {
         CAPTURE(c.id);
@@ -236,13 +237,28 @@ TEST_CASE("every step runs in the fixed order", "[calibration_catalog]") {
     in.supports_ripple_check = true;
     in.has_tip_forming_tuning = true;
     in.has_extruder_drive = true;
+    in.skew_ring_fits = true;
     const auto steps = applicable_steps(in);
-    CHECK(ids(steps) == std::vector<std::string>{
-                            "motor_calibration", "extruder_calibration", "belt_tension", "cutter",
-                            "probe_scan_calibration", "z_offset", "heaters", "bed_mesh",
-                            "input_shaper", "pressure_advance", "belt_compare", "bed_screws",
-                            "tool_offsets", "vertical_artifact", "pa_tuning", "first_layer_coach",
-                            "vibration_check", "tip_forming", "rotation_distance"});
+    CHECK(ids(steps) == std::vector<std::string>{"motor_calibration",
+                                                 "extruder_calibration",
+                                                 "belt_tension",
+                                                 "cutter",
+                                                 "probe_scan_calibration",
+                                                 "z_offset",
+                                                 "heaters",
+                                                 "bed_mesh",
+                                                 "input_shaper",
+                                                 "pressure_advance",
+                                                 "belt_compare",
+                                                 "bed_screws",
+                                                 "tool_offsets",
+                                                 "vertical_artifact",
+                                                 "pa_tuning",
+                                                 "first_layer_coach",
+                                                 "vibration_check",
+                                                 "tip_forming",
+                                                 "rotation_distance",
+                                                 "skew_ring"});
     for (size_t i = 1; i < steps.size(); ++i) {
         CHECK(steps[i - 1].order < steps[i].order);
     }

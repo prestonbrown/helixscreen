@@ -21,6 +21,7 @@
 #include "ui_cold_pull_tip_sketch.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_rotation_distance_sketch.h"
+#include "ui_skew_ring_sketch.h"
 #include "ui_tip_forming_sketch.h"
 #endif
 #include "ui_component_header_bar.h"
@@ -492,6 +493,7 @@ void register_xml_components() {
     helix::ui::register_pa_tower_widget();                 // before the pressure advance tuner XML
     helix::ui::register_tip_forming_sketch_widgets();      // before the tip forming tuner XML
     helix::ui::register_rotation_distance_sketch_widget(); // before the rotation distance XML
+    helix::ui::register_skew_ring_sketch_widget();         // before the skew ring XML
 #endif
 
     register_settings_panel_callbacks(); // Register callbacks before XML parse [L013]

@@ -1,0 +1,974 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "skew_ring_runner.h"
+
+#include "ui_modal.h"
+#include "ui_panel_print_select.h"
+#include "ui_print_start_controller.h"
+#include "ui_temperature_utils.h"
+
+#include "ams_backend.h"
+#include "ams_state.h"
+#include "app_globals.h"
+#include "bed_plate_context.h"
+#include "calibration_history_store.h"
+#include "core/data_root_resolver.h"
+#include "core/http_executor.h"
+#include "core/observer_factory.h"
+#include "filament_op_heater.h"
+#include "i_moonraker_api.h"
+#include "json_utils.h"
+#include "klipper_extruder_naming.h"
+#include "locale_formats.h"
+#include "material_settings_manager.h"
+#include "max_flow.h"
+#include "nozzle_size.h"
+#include "pa_tower_start.h"
+#include "panel_widget_manager.h"
+#include "preset_materials.h"
+#include "print_job_state.h"
+#include "print_lifecycle_state.h"
+#include "printer_discovery.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
+#include "printer_temperature_state.h"
+#include "skew_ring_print.h"
+#include "tool_state.h"
+#include "translation_loader.h"
+
+#include <spdlog/fmt/fmt.h>
+#include <spdlog/spdlog.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <map>
+#include <set>
+
+#include "hv/json.hpp"
+
+namespace helix::ui {
+
+using nlohmann::json;
+using skew_ring::Another;
+using skew_ring::ReadingCheck;
+using skew_ring::Side;
+
+namespace {
+
+constexpr const char* kLogTag = "[SkewRing]";
+constexpr int kStoreVersion = 1;
+/// A wall offset under this is not worth a line.
+constexpr double kWallsMatterMm = 0.05;
+/// How far a configured filament may be from 1.75 mm and still print the ring.
+constexpr float kDiameterToleranceMm = 0.1f;
+
+json record_to_json(const std::optional<SkewRingRecord>& r) {
+    if (!r) {
+        return nullptr;
+    }
+    return {{"material", r->material},
+            {"time", static_cast<int64_t>(r->time)},
+            {"session", r->session.to_json()}};
+}
+
+std::optional<SkewRingRecord> record_from_json(const json& doc, const char* key) {
+    const json* object = json_util::find_object(doc, key);
+    if (!object) {
+        return std::nullopt;
+    }
+    const json* stored = json_util::find_member(*object, "session");
+    auto session = stored ? skew_ring::Session::from_json(*stored) : std::nullopt;
+    if (!session) {
+        return std::nullopt;
+    }
+    return SkewRingRecord{json_util::safe_string(*object, "material"),
+                          static_cast<std::time_t>(json_util::safe_int64(*object, "time")),
+                          std::move(*session)};
+}
+
+bool has_readings(const skew_ring::Session& session) {
+    return !session.readings().empty() || session.reached() > 0;
+}
+
+std::string date_text(std::time_t t) {
+    const std::tm* local = std::localtime(&t);
+    return local ? locale::format_localized_month_day(local) : std::string();
+}
+
+std::string readings_text(const std::vector<double>& readings) {
+    std::string text;
+    for (const double mm : readings) {
+        text += fmt::format("{}{:.2f}", text.empty() ? "" : "   ", mm);
+    }
+    return text;
+}
+
+const char* spot_name(skew_ring::Direction direction, Side side) {
+    static constexpr const char* kNames[skew_ring::kSides][skew_ring::kDirections] = {
+        {TR_NOOP("One dot, outside"), TR_NOOP("Two dots, outside"), TR_NOOP("Three dots, outside"),
+         TR_NOOP("Four dots, outside")},
+        {TR_NOOP("One dot, inside"), TR_NOOP("Two dots, inside"), TR_NOOP("Three dots, inside"),
+         TR_NOOP("Four dots, inside")}};
+    return lv_tr(kNames[static_cast<size_t>(side)][static_cast<size_t>(direction)]);
+}
+
+const char* refusal_message(SkewRingRefusal refusal) {
+    switch (refusal) {
+    case SkewRingRefusal::Ok:
+        break;
+    case SkewRingRefusal::NoRing:
+        return lv_tr("No ring fits this bed.");
+    case SkewRingRefusal::NoToolpath:
+        return lv_tr("The ring prints with 0.4 and 0.6 mm nozzles only.");
+    case SkewRingRefusal::Filament:
+        return lv_tr("The ring is made for 1.75 mm filament.");
+    case SkewRingRefusal::JobHoldsMachine:
+        return lv_tr("A print holds the printer.");
+    case SkewRingRefusal::NotReady:
+        return lv_tr("The printer is not ready.");
+    }
+    return "";
+}
+
+} // namespace
+
+std::string skew_ring_reading_refusal(ReadingCheck check, int ring_mm, Side side,
+                                      double reading_mm) {
+    switch (check) {
+    case ReadingCheck::Ok:
+        return {};
+    case ReadingCheck::Inches:
+        return lv_tr("That looks like inches. Set the caliper to mm.");
+    case ReadingCheck::OtherJaws:
+        return side == Side::Outside ? lv_tr("That is an inside size. Use the outside jaws.")
+                                     : lv_tr("That is an outside size. Use the inside jaws.");
+    case ReadingCheck::OtherRing:
+        for (const int ring : skew_ring::kRingSizesMm) {
+            if (ring != ring_mm && skew_ring::plausible(ring, side, reading_mm)) {
+                return fmt::format(
+                    fmt::runtime(lv_tr("That fits the {} mm ring. Check which ring you have.")),
+                    ring);
+            }
+        }
+        break;
+    case ReadingCheck::Implausible:
+        break;
+    }
+    return fmt::format(
+        fmt::runtime(lv_tr("Not close to {:.0f} mm. Check it and zero the caliper.")),
+        skew_ring::nominal_mm(ring_mm, side));
+}
+
+SkewRingWords skew_ring_words(const skew_ring::Result& result, bool uneven) {
+    SkewRingWords w;
+    const double per_100 = result.skew * 100.0;
+    w.skew = fmt::format(fmt::runtime(lv_tr("{:.2f} mm per 100 mm")), std::fabs(per_100));
+    if (std::fabs(per_100) < 0.005) {
+        w.skew_detail = lv_tr("The printer is square.");
+    } else {
+        w.skew_detail = result.skew > 0 ? lv_tr("The back leans to the right.")
+                                        : lv_tr("The back leans to the left.");
+    }
+    if (!uneven && !skew_ring::skew_established(result)) {
+        w.skew_detail = fmt::format(
+            fmt::runtime(lv_tr("±{:.2f} mm. Too small to tell from the measuring error.")),
+            result.skew_error * 100.0);
+    }
+    const std::string percent = fmt::format("{:.2f}%", result.scale() * 100.0);
+    w.size = percent;
+    w.size_detail = fmt::format(fmt::runtime(lv_tr("OrcaSlicer filament shrinkage: {}")), percent);
+    if (std::fabs(result.wall_offset_mm) > kWallsMatterMm) {
+        w.walls = fmt::format("{:.2f} mm", std::fabs(result.wall_offset_mm));
+        w.walls_detail = result.wall_offset_mm > 0 ? lv_tr("Outsides print large, insides small.")
+                                                   : lv_tr("Outsides print small, insides large.");
+    }
+    if (uneven) {
+        w.note = lv_tr("The print is uneven, so treat these numbers as rough.");
+    }
+    return w;
+}
+
+SkewRingRunner* get_skew_ring_runner() {
+    return PanelWidgetManager::instance().shared_resource<SkewRingRunner>();
+}
+
+SkewRingRunner::SkewRingRunner(PrinterState& state)
+    : state_(state), on_printed_([]() { return_to_skew_ring_overlay(); }) {}
+
+SkewRingRunner::~SkewRingRunner() {
+    lifetime_.invalidate();
+    print_state_observer_.reset();
+    bed_observer_.reset();
+    if (subjects_initialized_) {
+        subjects_initialized_ = false;
+        subjects_.deinit_all();
+    }
+}
+
+void SkewRingRunner::init_subjects() {
+    if (subjects_initialized_) {
+        return;
+    }
+    UI_MANAGED_SUBJECT_INT(stage_subject_, 0, "skew_ring_stage", subjects_);
+    UI_MANAGED_SUBJECT_INT(refusal_, 0, "skew_ring_refusal", subjects_);
+    UI_MANAGED_SUBJECT_INT(preset_subject_, 0, "skew_ring_preset", subjects_);
+    UI_MANAGED_SUBJECT_INT(has_session_, 0, "skew_ring_has_session", subjects_);
+    UI_MANAGED_SUBJECT_INT(has_last_, 0, "skew_ring_has_last", subjects_);
+    UI_MANAGED_SUBJECT_INT(has_error_, 0, "skew_ring_has_error", subjects_);
+    UI_MANAGED_SUBJECT_INT(choosing_subject_, 0, "skew_ring_choosing", subjects_);
+    UI_MANAGED_SUBJECT_INT(cool_, 0, "skew_ring_cool", subjects_);
+    UI_MANAGED_SUBJECT_INT(direction_, -1, "skew_ring_direction", subjects_);
+    UI_MANAGED_SUBJECT_INT(side_, 0, "skew_ring_side", subjects_);
+    UI_MANAGED_SUBJECT_INT(ring_subject_, skew_ring::kRingSizesMm[0], "skew_ring_mm", subjects_);
+    UI_MANAGED_SUBJECT_INT(has_walls_, 0, "skew_ring_has_walls", subjects_);
+    UI_MANAGED_SUBJECT_INT(has_note_, 0, "skew_ring_has_note", subjects_);
+    UI_MANAGED_SUBJECT_INT(can_save_, 0, "skew_ring_can_save", subjects_);
+    UI_MANAGED_SUBJECT_INT(back_hidden_, 0, "skew_ring_back_hidden", subjects_);
+    UI_MANAGED_SUBJECT_INT(skip_hidden_, 1, "skew_ring_skip_hidden", subjects_);
+    UI_MANAGED_SUBJECT_INT(primary_hidden_, 1, "skew_ring_primary_hidden", subjects_);
+#define SKEW_RING_TEXT(member, name)                                                               \
+    UI_MANAGED_SUBJECT_STRING(member.subject, member.buf, "", name, subjects_)
+    SKEW_RING_TEXT(refusal_text_, "skew_ring_refusal_text");
+    SKEW_RING_TEXT(ring_text_, "skew_ring_ring_text");
+    SKEW_RING_TEXT(heat_badge_, "skew_ring_heat");
+    SKEW_RING_TEXT(last_text_, "skew_ring_last_text");
+    SKEW_RING_TEXT(continue_text_, "skew_ring_continue_text");
+    SKEW_RING_TEXT(error_, "skew_ring_error");
+    SKEW_RING_TEXT(title_, "skew_ring_title");
+    SKEW_RING_TEXT(detail_, "skew_ring_detail");
+    SKEW_RING_TEXT(spot_, "skew_ring_spot");
+    SKEW_RING_TEXT(nominal_, "skew_ring_nominal");
+    SKEW_RING_TEXT(readings_, "skew_ring_readings");
+    SKEW_RING_TEXT(why_, "skew_ring_why");
+    SKEW_RING_TEXT(message_, "skew_ring_message");
+    SKEW_RING_TEXT(skew_, "skew_ring_skew");
+    SKEW_RING_TEXT(skew_detail_, "skew_ring_skew_detail");
+    SKEW_RING_TEXT(size_, "skew_ring_size");
+    SKEW_RING_TEXT(size_detail_, "skew_ring_size_detail");
+    SKEW_RING_TEXT(walls_, "skew_ring_walls");
+    SKEW_RING_TEXT(walls_detail_, "skew_ring_walls_detail");
+    SKEW_RING_TEXT(note_, "skew_ring_note");
+    SKEW_RING_TEXT(back_, "skew_ring_back");
+    SKEW_RING_TEXT(skip_, "skew_ring_skip");
+    SKEW_RING_TEXT(primary_, "skew_ring_primary");
+#undef SKEW_RING_TEXT
+    subjects_initialized_ = true;
+}
+
+// Storage
+
+void SkewRingRunner::load(IMoonrakerAPI& api) {
+    if (unsaved_) {
+        store();
+        return;
+    }
+    changed_ = false;
+    api.database_get_item(
+        kSkewRingDbNamespace, kSkewRingDbKey,
+        lifetime_.bg_cb("SkewRingRunner::load",
+                        [this, gen = ++load_gen_](const json& doc) {
+                            if (gen != load_gen_ || changed_ ||
+                                json_util::read_integer_field(doc, "version") != kStoreVersion) {
+                                return;
+                            }
+                            current_ = record_from_json(doc, "current");
+                            last_ = record_from_json(doc, "last");
+                            spdlog::debug("{} Loaded: current {}, last {}", kLogTag,
+                                          current_.has_value(), last_.has_value());
+                            publish();
+                        }),
+        [](const MoonrakerError& err) {
+            spdlog::debug("[SkewRing] Nothing stored: {}", err.message);
+        });
+}
+
+void SkewRingRunner::store() {
+    changed_ = true;
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (!api) {
+        unsaved_ = true;
+        return;
+    }
+    const json doc = {{"version", kStoreVersion},
+                      {"current", record_to_json(current_)},
+                      {"last", record_to_json(last_)}};
+    api->database_post_item(
+        kSkewRingDbNamespace, kSkewRingDbKey, doc,
+        lifetime_.bg_cb("SkewRingRunner::stored", [this]() { unsaved_ = false; }),
+        lifetime_.bg_cb("SkewRingRunner::store_failed", [this](const MoonrakerError& err) {
+            spdlog::warn("{} Could not store the readings: {}", kLogTag, err.message);
+            unsaved_ = true;
+        }));
+}
+
+// The printer
+
+bool SkewRingRunner::job_holds() const {
+    return job_holds_machine(state_.print_state().get_print_lifecycle());
+}
+
+float SkewRingRunner::nozzle_mm() const {
+    const std::string& extruder = state_.temperature_state().active_extruder_name();
+    return static_cast<float>(
+        nozzle_size::head_nozzle(nozzle_size::inputs_from_state(state_),
+                                 tool_number_for_extruder(extruder).value_or(0))
+            .value_or(nozzle_size::kDefaultNozzleMm));
+}
+
+std::vector<int> SkewRingRunner::rings_that_fit() const {
+    std::vector<int> rings;
+    if (const auto area = test_print_area(state_)) {
+        const double room = std::min(area->x_max - area->x_min, area->y_max - area->y_min);
+        for (const int ring : skew_ring::kRingSizesMm) {
+            if (ring + skew_ring::kTabsMm <= room) {
+                rings.push_back(ring);
+            }
+        }
+    }
+    return rings;
+}
+
+SkewRingRefusal SkewRingRunner::can_print() const {
+    if (job_holds()) {
+        return SkewRingRefusal::JobHoldsMachine;
+    }
+    const FilamentOpHeater* heater = get_filament_op_heater();
+    if (!printer_reachable(state_) || (heater && heater->pending())) {
+        return SkewRingRefusal::NotReady;
+    }
+    const auto rings = rings_that_fit();
+    if (rings.empty()) {
+        return SkewRingRefusal::NoRing;
+    }
+    if (!skew_ring::toolpath_asset(nozzle_mm(), rings.front())) {
+        return SkewRingRefusal::NoToolpath;
+    }
+    if (std::fabs(state_.get_discovery().filament_diameter_mm() - 1.75f) > kDiameterToleranceMm) {
+        return SkewRingRefusal::Filament;
+    }
+    return SkewRingRefusal::Ok;
+}
+
+tuning::MachineSetup SkewRingRunner::machine_setup() const {
+    tuning::MachineSetup m;
+    if (const auto temps = presets::slot_temps(preset_)) {
+        m.nozzle_temp = temps->nozzle;
+        m.bed_temp = temps->bed;
+    }
+    m.material = presets::name(preset_);
+    m.heater = state_.temperature_state().active_extruder_name();
+    if (m.heater.empty()) {
+        m.heater = "extruder";
+    }
+    m.macros = test_print_macros();
+    if (ToolState::instance().has_multiple_extruders()) {
+        m.tool = tool_number_for_extruder(m.heater).value_or(0);
+        const AmsBackend* backend = AmsState::instance().get_backend();
+        // HEAD_LABEL_OK: with no AMS backend a tool is a head
+        m.select_head_gcode = backend ? backend->head_select_gcode(m.tool)
+                                      : "T" + std::to_string(m.tool); // DISPLAY_NUMBERING_OK: gcode
+    }
+    return m;
+}
+
+// Setup
+
+void SkewRingRunner::prepare_setup() {
+    if (stage_ == SkewRingStage::Preparing || stage_ == SkewRingStage::Printing ||
+        stage_ == SkewRingStage::Cooling) {
+        publish();
+        return;
+    }
+    choosing_ = false;
+    message_text_.clear();
+    set_stage(SkewRingStage::Setup);
+}
+
+void SkewRingRunner::select_preset(int slot) {
+    if (slot >= 0 && slot < presets::kPresetCount) {
+        preset_ = slot;
+        publish();
+    }
+}
+
+void SkewRingRunner::print_ring() {
+    if (stage_ != SkewRingStage::Setup) {
+        return;
+    }
+    if (can_print() != SkewRingRefusal::Ok) {
+        publish();
+        return;
+    }
+    if (tower_head_empty(machine_setup().tool)) {
+        error_text_ = lv_tr("The ring needs filament in the toolhead. Load it first.");
+        publish();
+        return;
+    }
+    confirm_calibration_start(
+        lv_tr("Print the ring?"),
+        current_ && has_readings(current_->session)
+            ? lv_tr("Clear the bed. The print takes about half an hour. Its readings replace the "
+                    "ones typed so far.")
+            : lv_tr("Clear the bed. The print takes about half an hour."),
+        lv_tr("Start"), lifetime_.token(), [this]() { begin_print(); });
+}
+
+void SkewRingRunner::begin_print() {
+    if (stage_ != SkewRingStage::Setup) {
+        return;
+    }
+    error_text_.clear();
+    if (const auto refusal = can_print(); refusal != SkewRingRefusal::Ok) {
+        spdlog::info("{} Print refused ({})", kLogTag, static_cast<int>(refusal));
+        publish();
+        return;
+    }
+    if (const std::string blocked = AmsState::instance().nozzle_heat_blocked_reason();
+        !blocked.empty()) {
+        fail_print(blocked);
+        return;
+    }
+    skew_ring::PrintJob job;
+    job.machine = machine_setup();
+    if (job.machine.tool >= 0 && job.machine.select_head_gcode.empty()) {
+        fail_print(lv_tr("The printer did not say how to pick up this toolhead yet. Try again once "
+                         "its filament system has finished connecting."));
+        return;
+    }
+    job.bed = *test_print_area(state_);
+    const int tool = tool_number_for_extruder(job.machine.heater).value_or(0);
+    const auto branded = MaterialSettingsManager::instance().get_preset_filament(preset_);
+    job.max_flow_mm3_s = max_flow::limit_for(job.machine.material,
+                                             branded ? branded->filament_id : std::string(), tool)
+                             .mm3_s;
+    job.clear_skew = state_.get_discovery().has_skew_correction();
+
+    const int ring = rings_that_fit().front();
+    const std::string dir = get_helix_cache_dir("skew_ring");
+    if (dir.empty()) {
+        fail_print(lv_tr("No room to write the print file."));
+        return;
+    }
+    print_tool_ = job.machine.tool;
+    printing_ring_ = ring;
+    printing_material_ = job.machine.material;
+    set_stage(SkewRingStage::Preparing);
+
+    const std::string source = asset_path(*skew_ring::toolpath_asset(nozzle_mm(), ring));
+    const std::string out = dir + "/" + skew_ring::upload_filename();
+    spdlog::info("{} Writing {} mm ring from {}", kLogTag, ring, source);
+    // A megabyte of moves to unpack and place: off the UI thread.
+    helix::http::HttpExecutor::slow().submit(
+        [this, tok = lifetime_.token(), gen = ++print_gen_, job, source, out]() {
+            std::ofstream file(out, std::ios::binary | std::ios::trunc);
+            bool ok = file.good() &&
+                      skew_ring::assemble(skew_ring::lines_of_file(source), job,
+                                          [&file](std::string_view line) { file << line << '\n'; });
+            file.close();
+            ok = ok && file.good();
+            tok.defer("SkewRingRunner::written", [this, ok, gen, out]() {
+                if (gen != print_gen_ || stage_ != SkewRingStage::Preparing) {
+                    return;
+                }
+                if (ok) {
+                    upload(out);
+                } else {
+                    std::remove(out.c_str());
+                    fail_print(lv_tr("Could not write the print file."));
+                }
+            });
+        });
+}
+
+void SkewRingRunner::upload(const std::string& local_path) {
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (!api) {
+        std::remove(local_path.c_str());
+        fail_print(lv_tr("No connection to the printer."));
+        return;
+    }
+    api->transfers().upload_file_from_path(
+        "gcodes", skew_ring::upload_filename(), local_path,
+        lifetime_.bg_cb("SkewRingRunner::uploaded",
+                        [this, local_path, gen = print_gen_]() {
+                            std::remove(local_path.c_str());
+                            if (gen == print_gen_ && stage_ == SkewRingStage::Preparing) {
+                                start_uploaded_print();
+                            }
+                        }),
+        lifetime_.bg_cb("SkewRingRunner::upload_failed",
+                        [this, local_path, gen = print_gen_](const MoonrakerError& err) {
+                            std::remove(local_path.c_str());
+                            if (gen == print_gen_ && stage_ == SkewRingStage::Preparing) {
+                                fail_print(err.message);
+                            }
+                        }));
+}
+
+void SkewRingRunner::start_uploaded_print() {
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (!api) {
+        fail_print(lv_tr("No connection to the printer."));
+        return;
+    }
+    if (job_holds()) {
+        delete_uploaded_file();
+        fail_print(lv_tr("A print is already running."));
+        return;
+    }
+    // Watched before the start, so the first "printing" report cannot slip past.
+    watch_job();
+    auto on_failed = [this, gen = print_gen_](const std::string& message) {
+        if (gen != print_gen_ || stage_ != SkewRingStage::Preparing) {
+            return;
+        }
+        print_state_observer_.reset();
+        delete_uploaded_file();
+        fail_print(message.empty() ? std::string(lv_tr("The printer did not start the print."))
+                                   : message);
+    };
+    const std::string file = skew_ring::upload_filename();
+    // The ordinary start path, so a toolchanger's extruder map and the pre-start sends
+    // apply as to any print.
+    auto* select_panel = find_print_select_panel();
+    if (auto* controller = select_panel ? select_panel->get_print_start_controller() : nullptr) {
+        const int tool = std::max(0, print_tool_);
+        controller->initiate_reprint_with_routing(
+            file, std::set<int>{tool}, std::map<int, int>{{tool, tool}}, []() {},
+            [tok = lifetime_.token(), on_failed]() {
+                tok.defer("SkewRingRunner::start_failed", [on_failed]() { on_failed({}); });
+            });
+        return;
+    }
+    api->job().start_print(
+        file, []() {},
+        lifetime_.bg_cb("SkewRingRunner::start_failed",
+                        [on_failed](const MoonrakerError& err) { on_failed(err.message); }));
+}
+
+void SkewRingRunner::fail_print(const std::string& reason) {
+    spdlog::warn("{} {}", kLogTag, reason);
+    error_text_ = reason;
+    set_stage(SkewRingStage::Failed);
+}
+
+void SkewRingRunner::delete_uploaded_file() {
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (!api) {
+        return;
+    }
+    api->files().delete_file(
+        "gcodes/" + skew_ring::upload_filename(), []() {},
+        [](const MoonrakerError& err) {
+            spdlog::warn("[SkewRing] Could not delete the print file: {}", err.message);
+        });
+}
+
+// The job
+
+void SkewRingRunner::watch_job() {
+    saw_printing_ = false;
+    // RAW_PRINT_STATE_OK: the run follows the printer's own job for the uploaded file,
+    // from the edge Klipper accepts it to the edge it ends, error included.
+    print_state_observer_ = observe_print_state(
+        state_.print_state().get_print_state_enum_subject(), this,
+        [](SkewRingRunner* self, PrintJobState s) { self->on_print_state(s); },
+        state_.get_subjects_lifetime());
+}
+
+void SkewRingRunner::on_print_state(PrintJobState job) {
+    const std::string& file = state_.print_state().get_effective_print_filename();
+    if (printer_has_job(job)) {
+        if (!saw_printing_ && file.find(skew_ring::upload_filename()) != std::string::npos) {
+            saw_printing_ = true;
+            set_stage(SkewRingStage::Printing);
+        }
+        return;
+    }
+    // A finished state from an earlier print is still showing until ours starts.
+    if (!saw_printing_) {
+        return;
+    }
+    saw_printing_ = false;
+    print_state_observer_.reset();
+    delete_uploaded_file();
+    if (job != PrintJobState::COMPLETE) {
+        error_text_ = job == PrintJobState::CANCELLED ? lv_tr("The ring print was canceled.")
+                                                      : lv_tr("The ring print failed.");
+        set_stage(SkewRingStage::Setup);
+        return;
+    }
+    current_ =
+        SkewRingRecord{printing_material_, std::time(nullptr), skew_ring::Session(printing_ring_)};
+    store();
+    begin_cooling();
+    if (on_printed_) {
+        on_printed_();
+    }
+}
+
+// Cooling
+
+int SkewRingRunner::bed_c() const {
+    lv_subject_t* bed = state_.temperature_state().get_bed_temp_subject();
+    return bed ? temperature_rules::deci_to_degrees(lv_subject_get_int(bed)) : 0;
+}
+
+void SkewRingRunner::watch_bed(bool on) {
+    bed_observer_.reset();
+    if (!on) {
+        return;
+    }
+    if (lv_subject_t* bed = state_.temperature_state().get_bed_temp_subject()) {
+        bed_observer_ = observe<int>(
+            bed, this, [](SkewRingRunner* self, int) { self->publish(); },
+            state_.get_subjects_lifetime());
+    }
+}
+
+void SkewRingRunner::begin_cooling() {
+    choosing_ = false;
+    message_text_.clear();
+    set_stage(SkewRingStage::Cooling);
+    watch_bed(true);
+}
+
+void SkewRingRunner::skip_cooling() {
+    if (stage_ != SkewRingStage::Cooling) {
+        return;
+    }
+    watch_bed(false);
+    set_stage(SkewRingStage::Measuring);
+}
+
+// Measuring
+
+void SkewRingRunner::have_ring() {
+    if (current_ && has_readings(current_->session)) {
+        ConfirmOptions options;
+        options.owner_token = lifetime_.token();
+        modal_confirm(
+            lv_tr("Start over?"), lv_tr("The readings typed so far are dropped."),
+            ModalSeverity::Warning, lv_tr("Start over"), [this]() { new_ring(); }, options);
+        return;
+    }
+    new_ring();
+}
+
+void SkewRingRunner::new_ring() {
+    const auto rings = rings_that_fit();
+    if (rings.size() == 1) {
+        start_session(rings.front(), presets::name(preset_));
+        return;
+    }
+    error_text_.clear();
+    message_text_.clear();
+    choosing_ = true;
+    set_stage(SkewRingStage::Measuring);
+}
+
+void SkewRingRunner::choose_ring(int ring_mm) {
+    const auto& sizes = skew_ring::kRingSizesMm;
+    if (choosing_ && std::find(sizes.begin(), sizes.end(), ring_mm) != sizes.end()) {
+        start_session(ring_mm, presets::name(preset_));
+    }
+}
+
+void SkewRingRunner::start_session(int ring_mm, const std::string& material) {
+    current_ = SkewRingRecord{material, std::time(nullptr), skew_ring::Session(ring_mm)};
+    choosing_ = false;
+    error_text_.clear();
+    message_text_.clear();
+    store();
+    set_stage(SkewRingStage::Measuring);
+}
+
+void SkewRingRunner::continue_measuring() {
+    if (current_) {
+        choosing_ = false;
+        message_text_.clear();
+        set_stage(SkewRingStage::Measuring);
+    }
+}
+
+void SkewRingRunner::show_last() {
+    if (last_) {
+        set_stage(SkewRingStage::Result);
+    }
+}
+
+void SkewRingRunner::enter(double mm) {
+    if (stage_ != SkewRingStage::Measuring || choosing_ || !current_) {
+        return;
+    }
+    // The keypad hands over a float; a caliper reads to hundredths.
+    mm = std::round(mm * 1000.0) / 1000.0;
+    skew_ring::Session& session = current_->session;
+    const bool redoing = session.another() == Another::Contradiction;
+    const Side side = session.side();
+    const ReadingCheck check = session.enter(mm);
+    message_text_ = skew_ring_reading_refusal(check, session.ring_mm(), side, mm);
+    if (check != ReadingCheck::Ok) {
+        spdlog::info("{} Reading {} refused ({})", kLogTag, mm, static_cast<int>(check));
+        publish();
+        return;
+    }
+    current_->time = std::time(nullptr);
+    if (session.done()) {
+        finish();
+        return;
+    }
+    if (!redoing && session.another() == Another::Contradiction) {
+        message_text_ = session.side() == Side::Outside
+                            ? lv_tr("The readings contradict each other. Measure the four outside "
+                                    "spots again.")
+                            : lv_tr("The readings contradict each other. Measure the four inside "
+                                    "spots again.");
+    }
+    store();
+    publish();
+}
+
+void SkewRingRunner::finish() {
+    last_ = std::move(current_);
+    current_.reset();
+    store();
+    const auto result = last_->session.result();
+    if (IMoonrakerAPI* api = get_moonraker_api(); api && result) {
+        const SkewRingWords words = skew_ring_words(*result, last_->session.uneven());
+        calibration::CalibrationHistory::instance().record(
+            *api, "skew_ring", words.skew,
+            {{"skew", result->skew},
+             {"scale", result->scale()},
+             {"wall_offset_mm", result->wall_offset_mm}});
+    }
+    set_stage(SkewRingStage::Result);
+}
+
+void SkewRingRunner::back() {
+    if (stage_ != SkewRingStage::Measuring) {
+        return;
+    }
+    message_text_.clear();
+    if (choosing_ || !current_ || !current_->session.back()) {
+        choosing_ = false;
+        set_stage(SkewRingStage::Setup);
+        return;
+    }
+    publish();
+}
+
+void SkewRingRunner::next() {
+    if (stage_ == SkewRingStage::Measuring && current_ && current_->session.forward()) {
+        message_text_.clear();
+        publish();
+    }
+}
+
+void SkewRingRunner::clear() {
+    if (stage_ == SkewRingStage::Measuring && current_) {
+        current_->session.clear();
+        message_text_.clear();
+        store();
+        publish();
+    }
+}
+
+void SkewRingRunner::measure_again() {
+    if (stage_ == SkewRingStage::Result && last_) {
+        start_session(last_->session.ring_mm(), last_->material);
+    }
+}
+
+// Publishing
+
+SkewRingButtons SkewRingRunner::buttons() const {
+    using Act = SkewRingAct;
+    SkewRingButtons b;
+    b.back = {Act::Leave, lv_tr("Close")};
+    switch (stage_) {
+    case SkewRingStage::Setup:
+    case SkewRingStage::Preparing:
+    case SkewRingStage::Printing:
+        break;
+    case SkewRingStage::Cooling:
+        b.primary = {Act::SkipCooling,
+                     bed_c() > 0 && bed_c() < kCoolBedC ? lv_tr("Measure") : lv_tr("Skip")};
+        break;
+    case SkewRingStage::Measuring:
+        b.back = {Act::Back, lv_tr("Back")};
+        if (!choosing_ && current_) {
+            const skew_ring::Session& s = current_->session;
+            if (!s.readings().empty()) {
+                b.skip = {Act::Clear, lv_tr("Measure again")};
+            }
+            if (s.wanted() > 0) {
+                b.primary = {Act::EnterReading, lv_tr("Enter reading")};
+            } else {
+                b.primary = {Act::Next, lv_tr("Next")};
+            }
+        }
+        break;
+    case SkewRingStage::Result:
+        b.skip = {Act::MeasureAgain, lv_tr("Measure again")};
+        b.primary = {Act::Leave, lv_tr("Done")};
+        break;
+    case SkewRingStage::Failed:
+        b.primary = {Act::ToSetup, lv_tr("OK")};
+        break;
+    }
+    return b;
+}
+
+void SkewRingRunner::set_stage(SkewRingStage stage) {
+    stage_ = stage;
+    publish();
+}
+
+void SkewRingRunner::publish() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    publish_setup();
+    publish_measure();
+    publish_result();
+    publish_cooling();
+    publish_buttons();
+    error_.set(error_text_);
+    lv_subject_set_int(&has_error_, error_text_.empty() ? 0 : 1);
+    // Last: the page the stage shows is complete when it appears.
+    lv_subject_set_int(&stage_subject_, static_cast<int>(stage_));
+}
+
+void SkewRingRunner::publish_setup() {
+    const auto refusal = can_print();
+    refusal_text_.set(refusal_message(refusal));
+    lv_subject_set_int(&refusal_, static_cast<int>(refusal));
+    lv_subject_set_int(&preset_subject_, preset_);
+    const auto rings = rings_that_fit();
+    ring_text_.set(rings.empty() ? std::string()
+                                 : fmt::format(fmt::runtime(lv_tr("{} mm ring")), rings.front()));
+    const auto temps = presets::slot_temps(preset_);
+    heat_badge_.set(temps ? fmt::format(fmt::runtime(lv_tr("heats to {}")),
+                                        units::format_display_temp(temps->nozzle))
+                          : std::string());
+    lv_subject_set_int(&has_session_, current_ ? 1 : 0);
+    continue_text_.set(lv_tr("Continue measuring"));
+    std::string last;
+    if (last_) {
+        if (const auto result = last_->session.result()) {
+            last = fmt::format(fmt::runtime(lv_tr("Last result, {}: {}")), date_text(last_->time),
+                               skew_ring_words(*result, last_->session.uneven()).skew);
+        }
+    }
+    last_text_.set(last);
+    lv_subject_set_int(&has_last_, last.empty() ? 0 : 1);
+}
+
+void SkewRingRunner::publish_measure() {
+    lv_subject_set_int(&choosing_subject_, choosing_ ? 1 : 0);
+    std::string title;
+    std::string detail;
+    std::string spot;
+    std::string nominal;
+    std::string readings;
+    std::string why;
+    int direction = -1;
+    if (stage_ == SkewRingStage::Preparing) {
+        title = lv_tr("Preparing the print");
+    } else if (stage_ == SkewRingStage::Printing) {
+        title = lv_tr("Printing the ring");
+        detail = lv_tr("Watch it on the print status screen. This screen comes back when it ends.");
+    } else if (stage_ == SkewRingStage::Failed) {
+        title = lv_tr("The ring was not printed");
+    } else if (stage_ == SkewRingStage::Cooling) {
+        title = lv_tr("Let the ring cool");
+        detail = lv_tr("Take it off when it is cool. The side with the letter F is the front.");
+    } else if (stage_ == SkewRingStage::Measuring && choosing_) {
+        title = lv_tr("Which ring do you have?");
+        detail = lv_tr("Its two sizes are printed beside the letter F.");
+    } else if (stage_ == SkewRingStage::Measuring && current_) {
+        const skew_ring::Session& s = current_->session;
+        title = fmt::format(fmt::runtime(lv_tr("Measure {} of {}")), s.index() + 1, s.count());
+        spot = spot_name(s.direction(), s.side());
+        nominal = fmt::format(fmt::runtime(lv_tr("About {:.0f} mm")), s.nominal());
+        readings = readings_text(s.readings());
+        switch (s.another()) {
+        case Another::Spread:
+            why = lv_tr("These differ by more than 0.10 mm. Take one more.");
+            break;
+        case Another::Contradiction:
+            why = fmt::format(fmt::runtime(lv_tr("Measuring again. Before: {}")),
+                              readings_text(s.earlier_readings()));
+            break;
+        case Another::None:
+            if (s.wanted() == 0) {
+                why = lv_tr("This spot is done.");
+            } else {
+                why = s.readings().empty() ? lv_tr("Take two readings.")
+                                           : lv_tr("Take a second reading.");
+            }
+            break;
+        }
+        direction = static_cast<int>(s.direction());
+        lv_subject_set_int(&side_, static_cast<int>(s.side()));
+        lv_subject_set_int(&ring_subject_, s.ring_mm());
+    }
+    title_.set(title);
+    detail_.set(detail);
+    spot_.set(spot);
+    nominal_.set(nominal);
+    readings_.set(readings);
+    why_.set(why);
+    message_.set(stage_ == SkewRingStage::Measuring ? message_text_ : std::string());
+    lv_subject_set_int(&direction_, direction);
+}
+
+void SkewRingRunner::publish_cooling() {
+    if (stage_ != SkewRingStage::Cooling) {
+        lv_subject_set_int(&cool_, 0);
+        return;
+    }
+    const int bed = bed_c();
+    lv_subject_set_int(&cool_, bed > 0 && bed < kCoolBedC ? 1 : 0);
+    spot_.set(bed > 0 ? fmt::format(fmt::runtime(lv_tr("Bed {}")), units::format_display_temp(bed))
+                      : std::string());
+    lv_subject_set_int(&ring_subject_, current_ ? current_->session.ring_mm() : printing_ring_);
+}
+
+void SkewRingRunner::publish_result() {
+    SkewRingWords words;
+    if (last_) {
+        if (const auto result = last_->session.result()) {
+            words = skew_ring_words(*result, last_->session.uneven());
+        }
+    }
+    skew_.set(words.skew);
+    skew_detail_.set(words.skew_detail);
+    size_.set(words.size);
+    size_detail_.set(words.size_detail);
+    walls_.set(words.walls);
+    walls_detail_.set(words.walls_detail);
+    note_.set(words.note);
+    lv_subject_set_int(&has_walls_, words.walls.empty() ? 0 : 1);
+    lv_subject_set_int(&has_note_, words.note.empty() ? 0 : 1);
+}
+
+void SkewRingRunner::publish_buttons() {
+    const SkewRingButtons b = buttons();
+    // A hidden button keeps its words, so nothing flickers on the way out.
+    const auto show = [](const SkewRingButton& button, auto& text, lv_subject_t* hidden) {
+        const bool shown = button.act != SkewRingAct::None;
+        if (shown) {
+            text.set(button.label);
+        }
+        lv_subject_set_int(hidden, shown ? 0 : 1);
+    };
+    show(b.back, back_, &back_hidden_);
+    show(b.skip, skip_, &skip_hidden_);
+    show(b.primary, primary_, &primary_hidden_);
+}
+
+} // namespace helix::ui

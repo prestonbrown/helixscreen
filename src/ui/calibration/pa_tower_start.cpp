@@ -77,7 +77,10 @@ helix::tuning::MachineMacros test_print_macros() {
 }
 
 std::optional<helix::tuning::PrintArea> test_print_area() {
-    auto& state = get_printer_state();
+    return test_print_area(get_printer_state());
+}
+
+std::optional<helix::tuning::PrintArea> test_print_area(const helix::PrinterState& state) {
     const AxisBounds machine = state.motion_state().get_axis_bounds();
     const AxisBounds gcode = state.motion_state().get_gcode_axis_bounds();
     helix::tuning::AreaSources src;
