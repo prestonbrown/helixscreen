@@ -13,6 +13,7 @@
 #include "bed_mesh_gradient.h"
 #include "bed_plate_context.h"
 #include "calibration_catalog.h"
+#include "calibration_history_store.h"
 #include "calibration_intro_text.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
@@ -406,6 +407,10 @@ void ScrewsTiltPanel::on_screws_tilt_results(const std::vector<ScrewTiltResult>&
     }
 
     set_state(State::RESULTS);
+    if (api_) {
+        helix::calibration::CalibrationHistory::instance().record(*api_, "bed_screws", "",
+                                                                  nlohmann::json::object());
+    }
     // Only once the results view is shown does the diagram have a size to render at.
     if (!suspended()) {
         create_tilt_surface();

@@ -14,6 +14,7 @@
  * full SHAPER_CALIBRATE transcript.
  */
 
+#include "../../include/calibration_history_store.h"
 #include "../../include/calibration_types.h"
 #include "../../include/core/update_queue.h"
 #include "../../include/input_shaper_calibrator.h"
@@ -433,6 +434,9 @@ TEST_CASE_METHOD(InputShaperDeltaFixture,
         std::shared_ptr<spdlog::sinks::ringbuffer_sink_mt> sink_;
     } capture;
 
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+
     // 1. Calibrate All stores an X result.
     panel_->handle_calibrate_all_clicked();
     REQUIRE(pump_until([&] { return panel_state() == 2; }, false));
@@ -461,6 +465,14 @@ TEST_CASE_METHOD(InputShaperDeltaFixture,
 
     CHECK(capture.count("SHAPER_TYPE_X") == 0);
     CHECK(capture.count("SHAPER_TYPE_Y") == 1);
+
+    // The applied shaper is what the Calibration screen records: Y only, and
+    // not the discarded Calibrate All's X.
+    const auto* recorded = history.entry("input_shaper");
+    REQUIRE(recorded != nullptr);
+    CHECK(recorded->values.contains("y"));
+    CHECK_FALSE(recorded->values.contains("x"));
+    history.clear();
 }
 
 // Test print pattern

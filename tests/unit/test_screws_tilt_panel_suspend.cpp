@@ -10,9 +10,13 @@
 #include "ui_panel_screws_tilt.h"
 
 #include "../lvgl_test_fixture.h"
+#include "calibration_history_store.h"
 #include "calibration_types.h"
 #include "core/update_queue.h"
 #include "display_awake_hold.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "printer_state.h"
 
 #include <vector>
 
@@ -83,4 +87,29 @@ TEST_CASE_METHOD(LVGLTestFixture, "leaving the screws results lets the screen sl
     panel.on_deactivate(DeactivateReason::NavigateAway);
     helix::ui::UpdateQueue::instance().drain();
     CHECK_FALSE(helix::display_awake_hold().is_held());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "screws tilt results shown are recorded as a bed screws run",
+                 "[screws_tilt][history]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPI api(client, state);
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+
+    ScrewsTiltPanel panel;
+    panel.set_client(&client, &api);
+    panel.init_subjects();
+    panel.on_activate();
+    REQUIRE(history.entry("bed_screws") == nullptr);
+
+    panel.on_screws_tilt_results(two_screws());
+
+    REQUIRE(panel.get_state() == ScrewsTiltPanel::State::RESULTS);
+    CHECK(history.entry("bed_screws") != nullptr);
+
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    helix::ui::UpdateQueue::instance().drain();
+    history.clear();
 }

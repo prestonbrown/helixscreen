@@ -27,6 +27,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "app_globals.h"
+#include "calibration_history_store.h"
 #include "calibration_run.h"
 #include "calibration_run_steps.h"
 #include "core/update_queue.h"
@@ -214,6 +215,22 @@ TEST_CASE_METHOD(CalibrationSendFixture,
 }
 
 TEST_CASE_METHOD(CalibrationSendFixture,
+                 "Calibration accept: a firmware-managed accept is recorded as run",
+                 "[ui_integration][zoffset][history]") {
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+    set_printing(false);
+    REQUIRE(history.entry("z_offset") == nullptr);
+
+    accept_sends();
+
+    const auto* entry = history.entry("z_offset");
+    REQUIRE(entry != nullptr);
+    CHECK(entry->values.at("z_offset").get<double>() == Catch::Approx(-0.15));
+    history.clear();
+}
+
+TEST_CASE_METHOD(CalibrationSendFixture,
                  "Calibration accept: no clear line without the firmware mechanism",
                  "[ui_integration][zoffset][regression]") {
     // Same FIRMWARE_MANAGED accept, but the printer is not ZMOD (Forge-X, or a
@@ -317,10 +334,13 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     CHECK(sent_any(client.gcode_script_history(), "ACCEPT"));
     CHECK_FALSE(sent_any(client.gcode_script_history(), "SAVE_CONFIG"));
     const int restarts = client.call_count("printer.restart");
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
 
     SECTION("Keep for Now leaves it staged") {
         ZOffsetCalibrationTestAccess::result_keep(panel);
         settle();
+        CHECK(history.entry("z_offset") != nullptr);
         CHECK_FALSE(sent_any(client.gcode_script_history(), "SAVE_CONFIG"));
         CHECK(client.call_count("printer.restart") == restarts);
     }
@@ -336,7 +356,9 @@ TEST_CASE_METHOD(CalibrationSendFixture,
         settle();
         CHECK_FALSE(sent_any(client.gcode_script_history(), "SAVE_CONFIG"));
         CHECK(client.call_count("printer.restart") == restarts + 1);
+        CHECK(history.entry("z_offset") == nullptr);
     }
+    history.clear();
     settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Auto));
 }
 

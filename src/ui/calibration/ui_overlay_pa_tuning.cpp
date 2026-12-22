@@ -21,6 +21,7 @@
 #include "app_globals.h"
 #include "bed_plate_context.h"
 #include "calibration_catalog.h"
+#include "calibration_history_store.h"
 #include "core/observer_factory.h"
 #include "core/temperature_units.h"
 #include "core/text_io.h"
@@ -1443,6 +1444,8 @@ void PaTuningOverlay::show_result() {
     if (!api_) {
         return;
     }
+    helix::calibration::CalibrationHistory::instance().record(
+        *api_, "pa_tuning", fmt::format("K {}", text), {{"k", *k}});
     // The tuned tool's own spool when the printer assigns spools per tool;
     // Spoolman's single active spool otherwise.
     helix::pa::find_result_spool(

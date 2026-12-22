@@ -639,6 +639,8 @@ class PIDCalibrationPanel : public OverlayBase {
 
     // Format a PID value with optional delta percentage against old value
     void format_pid_value(char* buf, size_t buf_size, float new_val, float old_val);
+    /// Records the tuned heater for the Calibration screen once its result is kept.
+    void record_kept_result();
 
     // Update the wattage display subject from heater_wattage_
     void update_wattage_display();

@@ -15,6 +15,7 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "calibration_catalog_inputs.h"
+#include "calibration_config_results.h"
 #include "calibration_history_store.h"
 #include "calibration_run_steps.h"
 #include "config.h"
@@ -896,6 +897,7 @@ void PIDCalibrationPanel::send_save_config() {
         api_, "Saving config... Klipper will restart.",
         [this]() {
             if (state_ == State::SAVING) {
+                record_kept_result();
                 set_state(State::COMPLETE);
             }
         },
@@ -907,6 +909,25 @@ void PIDCalibrationPanel::send_save_config() {
                 set_state(State::COMPLETE);
             }
         });
+}
+
+void PIDCalibrationPanel::record_kept_result() {
+    if (!api_) {
+        return;
+    }
+    const std::string label = selected_heater_ == Heater::BED ? lv_tr("Bed") : lv_tr("Nozzle");
+    const bool mpc = selected_method_ == CalibMethod::MPC;
+    nlohmann::json values = {{"control", mpc ? "mpc" : "pid"}};
+    std::string summary = fmt::format("{} MPC", label);
+    if (!mpc) {
+        values["kp"] = result_kp_;
+        values["ki"] = result_ki_;
+        values["kd"] = result_kd_;
+        summary = fmt::format("{} {}", label,
+                              helix::calibration::format_pid(result_kp_, result_ki_, result_kd_));
+    }
+    helix::calibration::CalibrationHistory::instance().record(
+        *api_, "heaters", summary, nlohmann::json{{heater_name(), std::move(values)}});
 }
 
 void PIDCalibrationPanel::fetch_old_pid_values() {
@@ -1335,6 +1356,7 @@ void PIDCalibrationPanel::handle_result_keep() {
     }
     // Klipper keeps the staged result until a save or a restart; nothing to send.
     spdlog::info("[PIDCal] Result: Keep for Now");
+    record_kept_result();
     set_state(State::IDLE);
     helix::nav::go_back();
 }

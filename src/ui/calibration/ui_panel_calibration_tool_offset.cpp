@@ -15,6 +15,7 @@
 #include "app_globals.h"
 #include "bed_plate_context.h"
 #include "calibration_abort.h"
+#include "calibration_history_store.h"
 #include "core/observer_factory.h"
 #include "core/run_after.h"
 #include "core/static_panel_registry.h"
@@ -593,8 +594,10 @@ void ToolOffsetCalibrationPanel::send_save() {
         api, save_watch_, ps.profile_state().z_offset_save_strategy(), ps.get_discovery(),
         helix::zoffset::folds_global(facts),
         object_lifetime_.bg_cb("ToolOffsetCal::saved",
-                               [this]() {
+                               [this, api]() {
                                    last_error_.clear();
+                                   helix::calibration::CalibrationHistory::instance().record(
+                                       *api, "tool_offsets", "", nlohmann::json::object());
                                    lv_subject_set_string(&status_, lv_tr("Offsets saved"));
                                    NOTIFY_SUCCESS("{}", lv_tr("Tool offsets saved"));
                                }),

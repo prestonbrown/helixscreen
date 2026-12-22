@@ -133,7 +133,7 @@ void open_bed_mesh() {
 }
 
 void open_input_shaper() {
-    get_global_input_shaper_panel().show(screen());
+    open_input_shaper_panel(screen(), get_moonraker_client(), get_moonraker_api());
 }
 
 void open_screws_tilt() {

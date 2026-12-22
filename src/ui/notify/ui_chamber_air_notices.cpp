@@ -87,7 +87,9 @@ void offer_shaper_recalibration(const chamber_air::AccessoryCopy& copy) {
     opts.cancel_text = lv_tr("Later");
     modal_confirm(
         lv_tr("Recalibrate input shaping?"), message.c_str(), ModalSeverity::Info,
-        lv_tr("Calibrate now"), []() { get_global_input_shaper_panel().show(screen()); }, opts);
+        lv_tr("Calibrate now"),
+        []() { open_input_shaper_panel(screen(), get_moonraker_client(), get_moonraker_api()); },
+        opts);
 }
 
 void show_first_fit(const chamber_air::AccessoryCopy& copy) {

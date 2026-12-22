@@ -17,6 +17,7 @@
 #include "app_globals.h"
 #include "bed_plate_context.h"
 #include "calibration_catalog.h"
+#include "calibration_history_store.h"
 #include "core/observer_factory.h"
 #include "core/temperature_units.h"
 #include "core/timer_guard.h"
@@ -876,6 +877,10 @@ void FirstLayerCoachOverlay::show_result() {
         return;
     }
     const auto result = session_.result_microns();
+    if (result && api_) {
+        helix::calibration::CalibrationHistory::instance().record(
+            *api_, "first_layer_coach", offset_text(*result), {{"z_offset_microns", *result}});
+    }
     lv_subject_set_string(&result_offset_, result ? offset_text(*result).c_str() : "--");
     lv_subject_set_string(&before_offset_, offset_text(session_.start_microns()).c_str());
     lv_subject_set_string(&result_note_,

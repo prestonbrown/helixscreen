@@ -8,6 +8,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "app_globals.h"
+#include "calibration_history_store.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
@@ -176,9 +177,13 @@ TEST_CASE_METHOD(CoachFixture, "a coach run judged to a result counts as a shown
     REQUIRE(overlay.stage() == FirstLayerCoachOverlay::JUDGE);
     CHECK(helix::usage::pending(Action::CoachResultShown) == before);
 
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
     overlay.pick_for_test();
     REQUIRE(overlay.stage() == FirstLayerCoachOverlay::RESULT);
     CHECK(helix::usage::pending(Action::CoachResultShown) == before + 1);
+    CHECK(history.entry("first_layer_coach") != nullptr);
+    history.clear();
 }
 
 TEST_CASE_METHOD(CoachFixture, "leaving the coach mid-print holds the start height",

@@ -36,6 +36,7 @@
 #include "bed_plate_context.h"
 #include "calibration_catalog_inputs.h"
 #include "calibration_config_results.h"
+#include "calibration_history_store.h"
 #include "calibration_intro_text.h"
 #include "calibration_run.h"
 #include "core/observer_factory.h"
@@ -1834,6 +1835,18 @@ void BedMeshPanel::finish_calibration(const std::string& profile) {
         return;
     }
     NOTIFY_SUCCESS(lv_tr("Mesh saved as '{}'"), profile);
+    if (api_) {
+        const auto range = helix::calibration::mesh_points_range(calibrated_points_);
+        nlohmann::json values = {{"profile", profile}};
+        if (range) {
+            values["range"] = *range;
+        }
+        helix::calibration::CalibrationHistory::instance().record(
+            *api_, "bed_mesh",
+            range ? helix::calibration::format_mesh_range(*range)
+                  : fmt::format(fmt::runtime(lv_tr("Profile '{}'")), profile),
+            values);
+    }
     hide_all_modals();
     // The profile lives in Klipper's memory until SAVE_CONFIG writes it out.
     pending_operation_ = PendingOperation::Calibrate;
