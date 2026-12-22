@@ -528,10 +528,11 @@ TEST_CASE("the keyboard finders honor the device blacklist", "[input]") {
     const std::vector<std::string> listed{"002c:261a"};
     const std::vector<std::string> none;
 
+    // Each in turn, since the directory order decides which one is found first.
     auto first = helix::input::find_keyboard_device(tree.dev_dir, tree.sysfs_dir, "", listed);
     REQUIRE(first.has_value());
     CHECK(first->name == "Real Keyboard");
-    first = helix::input::find_keyboard_device(tree.dev_dir, tree.sysfs_dir, "", none);
+    first = helix::input::find_keyboard_device(tree.dev_dir, tree.sysfs_dir, "", {"04d9:a070"});
     REQUIRE(first.has_value());
     CHECK(first->name == "Generic HID Keyboard");
 
