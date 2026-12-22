@@ -16,6 +16,7 @@
 
 #include "app_globals.h"
 #include "bed_plate_context.h"
+#include "calibration_history_store.h"
 #include "core/subject.h"
 #include "display_numbering.h"
 #include "i_moonraker_api.h"
@@ -319,6 +320,11 @@ void SnapmakerNozzleOffsetOverlay::refresh() {
     const int previous = lv_subject_get_int(&s_state);
     lv_subject_set_int(&s_state, static_cast<int>(screen));
     if (screen == Screen::Done && previous != static_cast<int>(Screen::Done)) {
+        // The Calibration screen's Tool offsets tile reads this record.
+        if (IMoonrakerAPI* api = get_moonraker_api()) {
+            calibration::CalibrationHistory::instance().record(*api, "tool_offsets", "",
+                                                               nlohmann::json::object());
+        }
         read_offsets();
     }
 }
