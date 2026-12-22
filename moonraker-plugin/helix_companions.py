@@ -209,6 +209,16 @@ def ensure_include(config_dir: str, job_active: bool = False, now: Optional[floa
     return added
 
 
+def include_present(config_dir: str) -> bool:
+    """Whether printer.cfg already includes the companion sections."""
+    try:
+        text = read_text(Path(config_dir) / "printer.cfg")
+    except (OSError, UnicodeDecodeError):
+        return False
+    added = helix_printer_cfg.plan_include(text, INCLUDE_MARKER, INCLUDE_LINE)
+    return not added.repair.error and added.text is None
+
+
 PENDING_MARKER = ".helix_restart_pending"
 
 
@@ -455,6 +465,7 @@ class CompanionManager:
             if loaded:
                 clear_pending_marker(config_dir)
         block_edit = None
+        done: Dict[str, str] = {}
         for action in actions:
             kind = action[0]
             c = by_name.get(action[1]) if len(action) > 1 else None
@@ -466,14 +477,19 @@ class CompanionManager:
                     block_edit = self._ensure_include(config_dir, job_active) or block_edit
                     self.state[c.name] = {"installed": True, "restart_pending": False,
                                           "reason": None}
+                    done[c.name] = kind
                 elif kind == "remove":
                     remove(c, self.fs, klipper_path=klipper_path, config_dir=config_dir)
                     record_links(config_dir, klipper_path, c, present=False)
                     self.state[c.name] = {"installed": False, "restart_pending": False,
                                           "reason": None}
+                    done[c.name] = kind
                 elif kind == "restart_pending":
-                    self.state.setdefault(c.name, {"installed": False, "reason": None})
-                    self.state[c.name]["restart_pending"] = True
+                    # Only a change that landed has anything for a restart to load, and
+                    # a linked module loads only through the include in printer.cfg.
+                    if done.get(c.name) == "remove" or (
+                            done.get(c.name) == "install" and include_present(config_dir)):
+                        self.state[c.name]["restart_pending"] = True
                 elif kind == "unavailable":
                     entry = self.state.setdefault(c.name, {"installed": False,
                                                            "restart_pending": False})

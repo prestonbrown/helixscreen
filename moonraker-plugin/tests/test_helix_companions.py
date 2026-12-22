@@ -13,6 +13,8 @@ import os
 import sys
 from pathlib import Path
 
+import shutil
+
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -239,6 +241,32 @@ async def test_sync_installs_on_a_printer_with_a_force_sensor(tmp_path):
     status = manager.status()["helix_pa_gauge"]
     assert status["restart_pending"] and status["reason"] is None
     assert apis.gcode == []
+
+
+@pytest.mark.asyncio
+async def test_a_failed_install_asks_for_no_restart(tmp_path):
+    plugin, klipper, config = _tree(tmp_path)
+    shutil.rmtree(klipper / "klippy" / "extras")
+    (klipper / "klippy" / "extras").write_text("not a directory")
+    apis = FakeApis({"klipper_path": str(klipper), "state": "ready"}, objects=FORCE)
+    manager = hc.CompanionManager(FakeHelix(apis, {"pa_gauge"}, str(config)),
+                                  plugin_dir=str(plugin))
+    await manager.sync()
+    status = manager.status()["helix_pa_gauge"]
+    assert status["reason"] and status["reason"].startswith("install_failed")
+    assert status["restart_pending"] is False
+
+
+@pytest.mark.asyncio
+async def test_an_install_printer_cfg_cannot_include_asks_for_no_restart(tmp_path):
+    plugin, klipper, config = _tree(tmp_path)
+    apis = FakeApis({"klipper_path": str(klipper), "state": "ready"}, objects=FORCE)
+    helix = FakeHelix(apis, {"pa_gauge"}, str(config))
+    helix.firmware_managed = True
+    manager = hc.CompanionManager(helix, plugin_dir=str(plugin))
+    await manager.sync()
+    assert (config / "helix_companions" / "helix_pa_gauge.cfg").exists()
+    assert manager.status()["helix_pa_gauge"]["restart_pending"] is False
 
 
 @pytest.mark.asyncio
