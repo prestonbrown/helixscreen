@@ -3285,6 +3285,10 @@ TEST_CASE_METHOD(HelixTestFixture,
     // The macro has no "off" form, so disabled must emit nothing rather than a
     // zero — hence emit_when_disabled=false. GCODE_FILE keeps the sweep trimmed
     // to the object.
+    MacroParamCache::instance().clear();
+    nlohmann::json config = nlohmann::json::object();
+    config["gcode_macro BED_MESH_CALIBRATE_START_PRINT"] = {{"gcode", "G28"}};
+    MacroParamCache::instance().populate_from_configfile(config, {});
     lv_init_safe();
     PrinterState& printer_state = get_printer_state();
     PrinterStateTestAccess::reset(printer_state);
@@ -3315,6 +3319,16 @@ TEST_CASE_METHOD(HelixTestFixture,
         auto lines =
             PrintPreparationManagerTestAccess::get_pre_start_gcode_lines(manager, "part.gcode");
         for (const auto& l : lines) {
+            REQUIRE(l.find("BED_MESH_CALIBRATE_START_PRINT") == std::string::npos);
+        }
+    }
+
+    SECTION("a printer without the macro is sent nothing, however the toggle is set") {
+        MacroParamCache::instance().clear();
+        manager.set_option_state_provider(
+            [](const std::string& id) { return id == "bed_mesh" ? 1 : -1; });
+        for (const auto& l :
+             PrintPreparationManagerTestAccess::get_pre_start_gcode_lines(manager, "part.gcode")) {
             REQUIRE(l.find("BED_MESH_CALIBRATE_START_PRINT") == std::string::npos);
         }
     }

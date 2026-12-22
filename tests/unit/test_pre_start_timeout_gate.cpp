@@ -21,6 +21,7 @@
 #include "../test_helpers/print_preparation_manager_test_access.h"
 #include "app_globals.h"
 #include "lvgl_test_fixture.h"
+#include "macro_param_cache.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
@@ -118,6 +119,9 @@ class PreStartGateFixture : public LVGLTestFixture {
         : mock_client(MoonrakerClientMock::PrinterType::VORON_24), jobs(mock_client) {
         state.init_subjects(false);
         state.set_printer_type_sync("Creality K2 Plus");
+        nlohmann::json config = nlohmann::json::object();
+        config["gcode_macro BED_MESH_CALIBRATE_START_PRINT"] = {{"gcode", "G28"}};
+        helix::MacroParamCache::instance().populate_from_configfile(config, {});
         mock_client.connect("ws://mock/websocket", []() {}, []() {});
         api = std::make_unique<PreStartGateAPI>(mock_client, state, jobs);
 
@@ -127,6 +131,7 @@ class PreStartGateFixture : public LVGLTestFixture {
     }
 
     ~PreStartGateFixture() override {
+        helix::MacroParamCache::instance().clear();
         helix::ui::UpdateQueue::instance().drain();
     }
 
