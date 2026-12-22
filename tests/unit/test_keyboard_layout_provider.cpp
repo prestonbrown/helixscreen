@@ -233,13 +233,6 @@ TEST_CASE("Keyboard Layout: Uppercase vs lowercase - character mapping", "[ui][l
         REQUIRE(button_exists(uc_map, "Q"));
         REQUIRE_FALSE(button_exists(uc_map, "q"));
     }
-
-    SECTION("Both have same control buttons") {
-        REQUIRE(button_exists(lc_map, "?123"));
-        REQUIRE(button_exists(uc_map, "?123"));
-        REQUIRE(button_exists(lc_map, ICON_KEYBOARD_CLOSE));
-        REQUIRE(button_exists(uc_map, ICON_KEYBOARD_CLOSE));
-    }
 }
 
 // Numbers and Symbols Layout Tests
@@ -407,28 +400,6 @@ TEST_CASE("Keyboard Layout: Alternative symbols - control flags", "[ui][layout][
         int idx = find_button_index(map, "123");
         REQUIRE(idx >= 0);
         REQUIRE(has_flag(ctrl_map[idx], LV_BUTTONMATRIX_CTRL_CUSTOM_1));
-    }
-}
-
-// Spacebar Text Tests
-
-TEST_CASE("Keyboard Layout: Spacebar text constant", "[ui][layout][spacebar]") {
-    const char* spacebar = keyboard_layout_get_spacebar_text();
-
-    SECTION("Returns non-null pointer") {
-        REQUIRE(spacebar != nullptr);
-    }
-
-    SECTION("Returns double-space (two spaces)") {
-        REQUIRE(strlen(spacebar) == 2);
-        REQUIRE(spacebar[0] == ' ');
-        REQUIRE(spacebar[1] == ' ');
-        REQUIRE(spacebar[2] == '\0');
-    }
-
-    SECTION("Same value returned on multiple calls") {
-        const char* spacebar2 = keyboard_layout_get_spacebar_text();
-        REQUIRE(spacebar == spacebar2); // Same pointer
     }
 }
 

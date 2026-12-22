@@ -62,18 +62,23 @@ bool takes_edit_mode(const lv_obj_t* obj) {
            is_spinbox(obj);
 }
 
+/// A button matrix or a widget built on one: the on-screen keyboard is an lv_keyboard.
+bool is_button_matrix(const lv_obj_t* obj) {
+    return obj != nullptr && lv_obj_has_class(obj, &lv_buttonmatrix_class);
+}
+
 /// Widgets whose arrows and OK LVGL already handles: an open dropdown's list and a button
 /// matrix (the on-screen keyboard among them) move their own selection.
 bool owns_keys(const lv_obj_t* obj) {
     if (is_type(obj, &lv_dropdown_class)) {
         return lv_dropdown_is_open(const_cast<lv_obj_t*>(obj));
     }
-    return is_type(obj, &lv_buttonmatrix_class);
+    return is_button_matrix(obj);
 }
 
 /// A scope that is itself the control: the on-screen keyboard is one button matrix.
 bool root_is_control(const lv_obj_t* root) {
-    return is_type(root, &lv_buttonmatrix_class);
+    return is_button_matrix(root);
 }
 
 bool visible_inside(lv_obj_t* obj, const lv_obj_t* root) {
@@ -220,7 +225,8 @@ bool within(const lv_obj_t* obj, const lv_obj_t* root) {
 lv_obj_t* live_keyboard() {
     KeyboardManager& kb = KeyboardManager::instance();
     lv_obj_t* keyboard = kb.is_visible() ? kb.get_instance() : nullptr;
-    if (keyboard == nullptr) {
+    // One sliding out has no field any more, and takes no keys.
+    if (keyboard == nullptr || lv_keyboard_get_textarea(keyboard) == nullptr) {
         return nullptr;
     }
     lv_obj_t* cover = top_layer_cover();
@@ -588,6 +594,12 @@ void KeyNavigator::focus(lv_group_t* g, lv_obj_t* root, lv_obj_t* target) {
     lv_group_focus_obj(target);
     moving_to_.reset();
     if (lv_obj_t* still = alive.get()) {
+        // LVGL selects a first button only for a focus it credits to a keypad, and with a
+        // touchscreen attached it credits the touchscreen. OK acts on the selected one.
+        if (is_button_matrix(still) &&
+            lv_buttonmatrix_get_selected_button(still) == LV_BUTTONMATRIX_BUTTON_NONE) {
+            lv_buttonmatrix_set_selected_button(still, 0);
+        }
         lv_obj_add_state(still, LV_STATE_FOCUS_KEY);
         lv_obj_scroll_to_view_recursive(still, LV_ANIM_ON);
         last_scope_ = WeakWidget(root);
@@ -779,9 +791,14 @@ bool KeyNavigator::on_key(lv_indev_t* indev, uint32_t key) {
     key_input_last_ = true;
     lv_obj_t* root = scope_root();
     lv_obj_t* focused = lv_group_get_focused(g);
-    const bool in_scope = focused != nullptr && root != nullptr &&
-                          (focused != root || root_is_control(root)) &&
-                          visible_inside(focused, root);
+    // A touch raised the keyboard and focus is still on its field: a physical keyboard types
+    // there, so Enter submits it rather than moving into the on-screen keys.
+    lv_obj_t* keyboard = live_keyboard();
+    const bool typing =
+        focused != nullptr && keyboard != nullptr && lv_keyboard_get_textarea(keyboard) == focused;
+    const bool in_scope =
+        typing || (focused != nullptr && root != nullptr &&
+                   (focused != root || root_is_control(root)) && visible_inside(focused, root));
 
     if (key == LV_KEY_ESC || (key == LV_KEY_BACKSPACE && !(in_scope && is_text_field(focused)))) {
         if (in_scope && is_type(focused, &lv_dropdown_class) && lv_dropdown_is_open(focused)) {
@@ -814,6 +831,9 @@ bool KeyNavigator::on_key(lv_indev_t* indev, uint32_t key) {
         if (takes_edit_mode(focused)) {
             lv_group_set_editing(g, true);
             return true;
+        }
+        if (typing) {
+            return false;
         }
         if (is_text_field(focused)) {
             KeyboardManager& kb = KeyboardManager::instance();
