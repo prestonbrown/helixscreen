@@ -33,7 +33,9 @@ Source classify(const Inputs& in) {
     if (is_live(in.config_k, in.live_k)) {
         return {Kind::Config, {}};
     }
-    return {Kind::ByHand, {}};
+    const bool others_known =
+        in.config_k.has_value() && (!in.printing || in.job_sets_pa.has_value());
+    return {others_known ? Kind::ByHand : Kind::Unknown, {}};
 }
 
 std::string source_label(const Source& source) {
@@ -51,9 +53,11 @@ std::string source_label(const Source& source) {
     case Kind::Config:
         return lv_tr("Printer default");
     case Kind::ByHand:
+        return lv_tr("Set by hand");
+    case Kind::Unknown:
         break;
     }
-    return lv_tr("Set by hand");
+    return {};
 }
 
 } // namespace helix::pa_source

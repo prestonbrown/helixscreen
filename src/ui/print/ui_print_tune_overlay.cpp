@@ -117,6 +117,7 @@ void PrintTuneOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(tune_pa_subject_, tune_pa_buf_, "--", "tune_pa_display", subjects_);
     UI_MANAGED_SUBJECT_STRING(tune_pa_source_subject_, tune_pa_source_buf_, "", "tune_pa_source",
                               subjects_);
+    UI_MANAGED_SUBJECT_INT(tune_pa_source_known_subject_, 0, "tune_pa_source_known", subjects_);
     UI_MANAGED_SUBJECT_INT(tune_pa_session_subject_, 0, "tune_pa_session_active", subjects_);
 
     // Which z-step amount is selected. Seeded from the last-persisted choice
@@ -466,6 +467,7 @@ void PrintTuneOverlay::update_pa_display() {
 
     lv_strlcpy(tune_pa_source_buf_, pa_source_text().c_str(), sizeof(tune_pa_source_buf_));
     lv_subject_set_string(&tune_pa_source_subject_, tune_pa_source_buf_);
+    lv_subject_set_int(&tune_pa_source_known_subject_, tune_pa_source_buf_[0] != '\0' ? 1 : 0);
 }
 
 std::string PrintTuneOverlay::pa_source_text() const {
