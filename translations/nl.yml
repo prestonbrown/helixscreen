@@ -1928,12 +1928,12 @@ translations:
   Enter a value from 0 to {}: 'Voer een waarde van 0 tot {} in'
   Enter an IP address.: Vul een IP-adres in.
   Enter distance: 'Afstand invoeren'
-  Enter distance to mark: 'Afstand tot markering invoeren'
+  Enter distance to mark: 'Afstand invoeren'
   Enter it again: 'Opnieuw invoeren'
   Enter network name: Netwerknaam invoeren
   Enter password: Wachtwoord invoeren
   Enter printer IP address first: Vul eerst het IP-adres van de printer in
-  Enter remaining distance: 'Resterende afstand invoeren'
+  Enter remaining distance: 'Afstand invoeren'
   Enter the IP address and port of your Spoolman server.: Vul het IP-adres en de poort van je Spoolman-server in.
   Entry: Ingang
   Entry Sensor: Ingangssensor
@@ -2373,7 +2373,7 @@ translations:
   'Firmware restart failed: {}': 'Firmware herstarten mislukt: {}'
   Firmware restarting...: Firmware herstart...
   Firmware saved X = Y's value; the measured X result was discarded: Firmware heeft X = de waarde van Y opgeslagen; het gemeten X-resultaat is verworpen
-  First distance: 'Eerste afstand'
+  First distance: 'Eerste'
   First it heats and homes, about {}: Eerst opwarmen en homen, ongeveer {}
   First pull: Eerste trek
   First-Layer Coach: Eerste-laagcoach
@@ -6087,7 +6087,7 @@ translations:
   ? 'The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.'
   : 'De macro faalde tijdens het uitvoeren: {3}. Een macro faalt meestal zo als hij een parameter gebruikt die de slicer niet meegaf, of een object dat de printer niet heeft.'
   The mark is too close: 'De markering zit te dichtbij'
-  The mark went in: 'Markering verdwenen'
+  The mark went in: 'Markering weg'
   The measured offset between toolheads is outside the allowed range.: De gemeten offset tussen printkoppen ligt buiten het toegestane bereik.
   The message your printer's macros show (M117): Het bericht dat de macro's van je printer tonen (M117)
   The most this hotend melts, any material: Het maximum dat dit hotend smelt, elk materiaal
@@ -7468,7 +7468,7 @@ translations:
   runs on its own: loopt vanzelf
   screwdriver or hex key: schroevendraaier of inbussleutel
   set manually: handmatig ingesteld
-  should be {:.2f}: 'hoort {:.2f} te zijn'
+  should be {:.2f}: 'doel: {:.2f}'
   similar color: vergelijkbare kleur
   sleep {} min: slaapstand na {} min
   slots): slots)

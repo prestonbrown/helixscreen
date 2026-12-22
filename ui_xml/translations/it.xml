@@ -1823,12 +1823,12 @@
   <translation tag="Enter a value from 0 to {}" it="Inserisci un valore da 0 a {}"/>
   <translation tag="Enter an IP address." it="Inserisci un indirizzo IP."/>
   <translation tag="Enter distance" it="Inserisci distanza"/>
-  <translation tag="Enter distance to mark" it="Inserisci distanza dal segno"/>
+  <translation tag="Enter distance to mark" it="Inserisci distanza"/>
   <translation tag="Enter it again" it="Inserisci di nuovo"/>
   <translation tag="Enter network name" it="Inserisci il nome della rete"/>
   <translation tag="Enter password" it="Inserisci password"/>
   <translation tag="Enter printer IP address first" it="Inserire prima l&apos;indirizzo IP della stampante"/>
-  <translation tag="Enter remaining distance" it="Inserisci distanza rimasta"/>
+  <translation tag="Enter remaining distance" it="Inserisci distanza"/>
   <translation tag="Enter the IP address and port of your Spoolman server." it="Inserisci indirizzo IP e porta del tuo server Spoolman."/>
   <translation tag="Entry" it="Ingresso"/>
   <translation tag="Entry Sensor" it="Sensore ingresso"/>
@@ -2248,7 +2248,7 @@
   <translation tag="Firmware restart failed: {}" it="Riavvio firmware fallito: {}"/>
   <translation tag="Firmware restarting..." it="Riavvio firmware..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" it="Il firmware ha salvato il valore di Y per X; il risultato misurato di X è stato scartato"/>
-  <translation tag="First distance" it="Prima distanza"/>
+  <translation tag="First distance" it="Prima"/>
   <translation tag="First it heats and homes, about {}" it="Prima riscalda ed esegue l&apos;homing, circa {}"/>
   <translation tag="First pull" it="Primo ritiro"/>
   <translation tag="First-Layer Coach" it="Coach del primo strato"/>

@@ -1880,12 +1880,12 @@
   <translation tag="Enter a value from 0 to {}" ru="Введите значение от 0 до {}"/>
   <translation tag="Enter an IP address." ru="Введите IP-адрес."/>
   <translation tag="Enter distance" ru="Ввести расстояние"/>
-  <translation tag="Enter distance to mark" ru="Ввести расстояние до метки"/>
+  <translation tag="Enter distance to mark" ru="Ввести расстояние"/>
   <translation tag="Enter it again" ru="Ввести заново"/>
   <translation tag="Enter network name" ru="Введите имя сети"/>
   <translation tag="Enter password" ru="Введите пароль"/>
   <translation tag="Enter printer IP address first" ru="Сначала введите IP-адрес принтера"/>
-  <translation tag="Enter remaining distance" ru="Ввести оставшееся расстояние"/>
+  <translation tag="Enter remaining distance" ru="Ввести расстояние"/>
   <translation tag="Enter the IP address and port of your Spoolman server." ru="Введите IP-адрес и порт вашего сервера Spoolman."/>
   <translation tag="Entry" ru="Вход"/>
   <translation tag="Entry Sensor" ru="Датчик входа"/>
@@ -2305,7 +2305,7 @@
   <translation tag="Firmware restart failed: {}" ru="Ошибка перезапуска прошивки: {}"/>
   <translation tag="Firmware restarting..." ru="Перезапуск прошивки..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" ru="Прошивка сохранила для X значение Y; результат измерения X был отброшен"/>
-  <translation tag="First distance" ru="Первое расстояние"/>
+  <translation tag="First distance" ru="Первое"/>
   <translation tag="First it heats and homes, about {}" ru="Сначала нагрев и парковка, около {}"/>
   <translation tag="First pull" ru="Первый отвод"/>
   <translation tag="First-Layer Coach" ru="Помощник первого слоя"/>
@@ -7170,7 +7170,7 @@
   <translation tag="runs on its own" ru="работает сам"/>
   <translation tag="screwdriver or hex key" ru="отвёртка или шестигранник"/>
   <translation tag="set manually" ru="вручную"/>
-  <translation tag="should be {:.2f}" ru="должно быть {:.2f}"/>
+  <translation tag="should be {:.2f}" ru="нужно {:.2f}"/>
   <translation tag="similar color" ru="похожий цвет"/>
   <translation tag="sleep {} min" ru="сон через {} мин"/>
   <translation tag="slots)" ru="слотов)"/>

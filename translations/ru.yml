@@ -1935,12 +1935,12 @@ translations:
   Enter a value from 0 to {}: 'Введите значение от 0 до {}'
   Enter an IP address.: 'Введите IP-адрес.'
   Enter distance: 'Ввести расстояние'
-  Enter distance to mark: 'Ввести расстояние до метки'
+  Enter distance to mark: 'Ввести расстояние'
   Enter it again: 'Ввести заново'
   Enter network name: Введите имя сети
   Enter password: Введите пароль
   Enter printer IP address first: Сначала введите IP-адрес принтера
-  Enter remaining distance: 'Ввести оставшееся расстояние'
+  Enter remaining distance: 'Ввести расстояние'
   Enter the IP address and port of your Spoolman server.: Введите IP-адрес и порт вашего сервера Spoolman.
   Entry: 'Вход'
   Entry Sensor: Датчик входа
@@ -2365,7 +2365,7 @@ translations:
   'Firmware restart failed: {}': 'Ошибка перезапуска прошивки: {}'
   Firmware restarting...: Перезапуск прошивки...
   Firmware saved X = Y's value; the measured X result was discarded: Прошивка сохранила для X значение Y; результат измерения X был отброшен
-  First distance: 'Первое расстояние'
+  First distance: 'Первое'
   First it heats and homes, about {}: Сначала нагрев и парковка, около {}
   First pull: 'Первый отвод'
   First-Layer Coach: Помощник первого слоя
@@ -7350,7 +7350,7 @@ translations:
   right where the paper dragged last time: "ровно там, где бумага цеплялась в прошлый раз"
   screwdriver or hex key: 'отвёртка или шестигранник'
   set manually: 'вручную'
-  should be {:.2f}: 'должно быть {:.2f}'
+  should be {:.2f}: 'нужно {:.2f}'
   similar color: похожий цвет
   sleep {} min: сон через {} мин
   slots): слотов)

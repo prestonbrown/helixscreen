@@ -1831,12 +1831,12 @@
   <translation tag="Enter a value from 0 to {}" fr="Saisissez une valeur de 0 à {}"/>
   <translation tag="Enter an IP address." fr="Saisissez une adresse IP."/>
   <translation tag="Enter distance" fr="Saisir la distance"/>
-  <translation tag="Enter distance to mark" fr="Saisir la distance au repère"/>
+  <translation tag="Enter distance to mark" fr="Saisir la distance"/>
   <translation tag="Enter it again" fr="Saisir à nouveau"/>
   <translation tag="Enter network name" fr="Saisir le nom du réseau"/>
   <translation tag="Enter password" fr="Entrez le mot de passe"/>
   <translation tag="Enter printer IP address first" fr="Entrez d&apos;abord l&apos;adresse IP de l&apos;imprimante"/>
-  <translation tag="Enter remaining distance" fr="Saisir la distance restante"/>
+  <translation tag="Enter remaining distance" fr="Saisir la distance"/>
   <translation tag="Enter the IP address and port of your Spoolman server." fr="Entrez l&apos;adresse IP et le port de votre serveur Spoolman."/>
   <translation tag="Entry" fr="Entrée"/>
   <translation tag="Entry Sensor" fr="Capteur d&apos;entrée"/>
@@ -1942,8 +1942,8 @@
   <translation tag="Extruder motor calibration failed" fr="Échec de l&apos;étalonnage du moteur d&apos;extrudeur"/>
   <translation tag="Extruder to Nozzle" fr="Extrudeur à la buse"/>
   <translation tag="Extruder too cold" fr="Extrudeur trop froid"/>
-  <translation tag="Extrudes {:.1f}% too little" fr="Extrude {:.1f}% de moins que demandé"/>
-  <translation tag="Extrudes {:.1f}% too much" fr="Extrude {:.1f}% de plus que demandé"/>
+  <translation tag="Extrudes {:.1f}% too little" fr="Extrude {:.1f}% de moins"/>
+  <translation tag="Extrudes {:.1f}% too much" fr="Extrude {:.1f}% de plus"/>
   <translation tag="Extruding" fr="Extrusion"/>
   <translation tag="Extruding prime line..." fr="Extrusion de la ligne d&apos;amorçage..."/>
   <translation tag="Extruding..." fr="Extrusion..."/>
@@ -2256,7 +2256,7 @@
   <translation tag="Firmware restart failed: {}" fr="Échec du redémarrage firmware : {}"/>
   <translation tag="Firmware restarting..." fr="Redémarrage du firmware..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" fr="Le firmware a enregistré la valeur de Y pour X ; le résultat mesuré de X a été écarté"/>
-  <translation tag="First distance" fr="Première distance"/>
+  <translation tag="First distance" fr="Première"/>
   <translation tag="First it heats and homes, about {}" fr="D&apos;abord chauffe et prise d&apos;origine, environ {}"/>
   <translation tag="First pull" fr="Premier retrait"/>
   <translation tag="First-Layer Coach" fr="Coach de première couche"/>

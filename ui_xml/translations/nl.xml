@@ -1823,12 +1823,12 @@
   <translation tag="Enter a value from 0 to {}" nl="Voer een waarde van 0 tot {} in"/>
   <translation tag="Enter an IP address." nl="Vul een IP-adres in."/>
   <translation tag="Enter distance" nl="Afstand invoeren"/>
-  <translation tag="Enter distance to mark" nl="Afstand tot markering invoeren"/>
+  <translation tag="Enter distance to mark" nl="Afstand invoeren"/>
   <translation tag="Enter it again" nl="Opnieuw invoeren"/>
   <translation tag="Enter network name" nl="Netwerknaam invoeren"/>
   <translation tag="Enter password" nl="Wachtwoord invoeren"/>
   <translation tag="Enter printer IP address first" nl="Vul eerst het IP-adres van de printer in"/>
-  <translation tag="Enter remaining distance" nl="Resterende afstand invoeren"/>
+  <translation tag="Enter remaining distance" nl="Afstand invoeren"/>
   <translation tag="Enter the IP address and port of your Spoolman server." nl="Vul het IP-adres en de poort van je Spoolman-server in."/>
   <translation tag="Entry" nl="Ingang"/>
   <translation tag="Entry Sensor" nl="Ingangssensor"/>
@@ -2248,7 +2248,7 @@
   <translation tag="Firmware restart failed: {}" nl="Firmware herstarten mislukt: {}"/>
   <translation tag="Firmware restarting..." nl="Firmware herstart..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" nl="Firmware heeft X = de waarde van Y opgeslagen; het gemeten X-resultaat is verworpen"/>
-  <translation tag="First distance" nl="Eerste afstand"/>
+  <translation tag="First distance" nl="Eerste"/>
   <translation tag="First it heats and homes, about {}" nl="Eerst opwarmen en homen, ongeveer {}"/>
   <translation tag="First pull" nl="Eerste trek"/>
   <translation tag="First-Layer Coach" nl="Eerste-laagcoach"/>
@@ -5788,7 +5788,7 @@
   <translation tag="The macro failed while running. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." nl="De macro faalde tijdens het uitvoeren. Een macro faalt meestal zo als hij een parameter gebruikt die de slicer niet meegaf, of een object dat de printer niet heeft."/>
   <translation tag="The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." nl="De macro faalde tijdens het uitvoeren: {3}. Een macro faalt meestal zo als hij een parameter gebruikt die de slicer niet meegaf, of een object dat de printer niet heeft."/>
   <translation tag="The mark is too close" nl="De markering zit te dichtbij"/>
-  <translation tag="The mark went in" nl="Markering verdwenen"/>
+  <translation tag="The mark went in" nl="Markering weg"/>
   <translation tag="The measured offset between toolheads is outside the allowed range." nl="De gemeten offset tussen printkoppen ligt buiten het toegestane bereik."/>
   <translation tag="The message your printer&apos;s macros show (M117)" nl="Het bericht dat de macro&apos;s van je printer tonen (M117)"/>
   <translation tag="The most this hotend melts, any material" nl="Het maximum dat dit hotend smelt, elk materiaal"/>
@@ -7095,7 +7095,7 @@
   <translation tag="runs on its own" nl="loopt vanzelf"/>
   <translation tag="screwdriver or hex key" nl="schroevendraaier of inbussleutel"/>
   <translation tag="set manually" nl="handmatig ingesteld"/>
-  <translation tag="should be {:.2f}" nl="hoort {:.2f} te zijn"/>
+  <translation tag="should be {:.2f}" nl="doel: {:.2f}"/>
   <translation tag="similar color" nl="vergelijkbare kleur"/>
   <translation tag="sleep {} min" nl="slaapstand na {} min"/>
   <translation tag="slots)" nl="slots)"/>

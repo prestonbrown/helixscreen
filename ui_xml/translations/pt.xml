@@ -1823,12 +1823,12 @@
   <translation tag="Enter a value from 0 to {}" pt="Digite um valor de 0 a {}"/>
   <translation tag="Enter an IP address." pt="Digite um endereço IP."/>
   <translation tag="Enter distance" pt="Inserir distância"/>
-  <translation tag="Enter distance to mark" pt="Inserir distância até a marca"/>
+  <translation tag="Enter distance to mark" pt="Inserir distância"/>
   <translation tag="Enter it again" pt="Inserir novamente"/>
   <translation tag="Enter network name" pt="Digite o nome da rede"/>
   <translation tag="Enter password" pt="Digite a senha"/>
   <translation tag="Enter printer IP address first" pt="Insira o endereço IP da impressora primeiro"/>
-  <translation tag="Enter remaining distance" pt="Inserir distância restante"/>
+  <translation tag="Enter remaining distance" pt="Inserir distância"/>
   <translation tag="Enter the IP address and port of your Spoolman server." pt="Insira o endereço IP e a porta do seu servidor Spoolman."/>
   <translation tag="Entry" pt="Entrada"/>
   <translation tag="Entry Sensor" pt="Sensor de Entrada"/>
@@ -2248,7 +2248,7 @@
   <translation tag="Firmware restart failed: {}" pt="Falha ao reiniciar o firmware: {}"/>
   <translation tag="Firmware restarting..." pt="Reiniciando firmware..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" pt="O firmware salvou o valor de Y para X; o resultado medido de X foi descartado"/>
-  <translation tag="First distance" pt="Primeira distância"/>
+  <translation tag="First distance" pt="Primeira"/>
   <translation tag="First it heats and homes, about {}" pt="Primeiro aquece e faz home, cerca de {}"/>
   <translation tag="First pull" pt="Primeira retração"/>
   <translation tag="First-Layer Coach" pt="Treinador da primeira camada"/>
@@ -7095,7 +7095,7 @@
   <translation tag="runs on its own" pt="funciona sozinho"/>
   <translation tag="screwdriver or hex key" pt="chave de fenda ou chave Allen"/>
   <translation tag="set manually" pt="manual"/>
-  <translation tag="should be {:.2f}" pt="deveria ser {:.2f}"/>
+  <translation tag="should be {:.2f}" pt="esperado: {:.2f}"/>
   <translation tag="similar color" pt="cor parecida"/>
   <translation tag="sleep {} min" pt="suspender em {} min"/>
   <translation tag="slots)" pt="slots)"/>

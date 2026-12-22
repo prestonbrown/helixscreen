@@ -1823,12 +1823,12 @@
   <translation tag="Enter a value from 0 to {}" de="Wert von 0 bis {} eingeben"/>
   <translation tag="Enter an IP address." de="Gib eine IP-Adresse ein."/>
   <translation tag="Enter distance" de="Abstand eingeben"/>
-  <translation tag="Enter distance to mark" de="Abstand zur Markierung eingeben"/>
+  <translation tag="Enter distance to mark" de="Abstand eingeben"/>
   <translation tag="Enter it again" de="Neu eingeben"/>
   <translation tag="Enter network name" de="Netzwerknamen eingeben"/>
   <translation tag="Enter password" de="Passwort eingeben"/>
   <translation tag="Enter printer IP address first" de="Zuerst Drucker-IP-Adresse eingeben"/>
-  <translation tag="Enter remaining distance" de="Restabstand eingeben"/>
+  <translation tag="Enter remaining distance" de="Abstand eingeben"/>
   <translation tag="Enter the IP address and port of your Spoolman server." de="Geben Sie die IP-Adresse und den Port Ihres Spoolman-Servers ein."/>
   <translation tag="Entry" de="Eingang"/>
   <translation tag="Entry Sensor" de="Eingangssensor"/>
@@ -2248,7 +2248,7 @@
   <translation tag="Firmware restart failed: {}" de="Firmware-Neustart fehlgeschlagen: {}"/>
   <translation tag="Firmware restarting..." de="Firmware wird neu gestartet..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" de="Die Firmware hat X mit dem Wert von Y gespeichert; das gemessene X-Ergebnis wurde verworfen"/>
-  <translation tag="First distance" de="Erster Abstand"/>
+  <translation tag="First distance" de="Anfang"/>
   <translation tag="First it heats and homes, about {}" de="Zuerst heizt und referenziert er, etwa {}"/>
   <translation tag="First pull" de="Erster Zug"/>
   <translation tag="First-Layer Coach" de="Erste-Schicht-Coach"/>
@@ -5788,7 +5788,7 @@
   <translation tag="The macro failed while running. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." de="Das Makro ist bei der Ausführung fehlgeschlagen. Ein Makro schlägt meist so fehl, wenn es einen Parameter verwendet, den der Slicer nicht übergeben hat, oder ein Objekt, das der Drucker nicht hat."/>
   <translation tag="The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have." de="Das Makro ist bei der Ausführung fehlgeschlagen: {3}. Ein Makro schlägt meist so fehl, wenn es einen Parameter verwendet, den der Slicer nicht übergeben hat, oder ein Objekt, das der Drucker nicht hat."/>
   <translation tag="The mark is too close" de="Die Markierung ist zu nah"/>
-  <translation tag="The mark went in" de="Markierung verschwunden"/>
+  <translation tag="The mark went in" de="Markierung weg"/>
   <translation tag="The measured offset between toolheads is outside the allowed range." de="Der gemessene Offset zwischen den Werkzeugköpfen liegt außerhalb des erlaubten Bereichs."/>
   <translation tag="The message your printer&apos;s macros show (M117)" de="Die Meldung, die die Makros deines Druckers anzeigen (M117)"/>
   <translation tag="The most this hotend melts, any material" de="Was dieses Hotend höchstens schmilzt, jedes Material"/>

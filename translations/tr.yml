@@ -1913,12 +1913,12 @@ translations:
   Enter a value from 0 to {}: '0 ile {} arasında bir değer girin'
   "Enter an IP address.": "IP adresini girin."
   Enter distance: 'Mesafe gir'
-  Enter distance to mark: 'İşarete olan mesafeyi gir'
+  Enter distance to mark: 'Mesafe gir'
   Enter it again: 'Yeniden gir'
   "Enter network name": "Ağ adını girin"
   "Enter password": "Parolayı girin"
   "Enter printer IP address first": "Önce yazıcının IP adresini girin"
-  Enter remaining distance: 'Kalan mesafeyi gir'
+  Enter remaining distance: 'Mesafe gir'
   "Enter the IP address and port of your Spoolman server.": "Spoolman sunucunuzun IP adresini ve portunu girin."
   "Entry": "Giriş"
   "Entry Sensor": "Giriş Sensörü"
@@ -7217,7 +7217,7 @@ translations:
   "runs on its own": "kendiliğinden çalışır"
   "screwdriver or hex key": "tornavida veya alyan anahtarı"
   "set manually": "elle ayarla"
-  should be {:.2f}: 'olması gereken {:.2f}'
+  should be {:.2f}: 'hedef: {:.2f}'
   "similar color": "benzer renk"
   "sleep {} min": "{} dakika uyku"
   "slots)": "yuvalar)"

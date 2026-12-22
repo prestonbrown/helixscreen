@@ -1962,12 +1962,12 @@ translations:
   Enter a value from 0 to {}: 'Saisissez une valeur de 0 à {}'
   Enter an IP address.: 'Saisissez une adresse IP.'
   Enter distance: 'Saisir la distance'
-  Enter distance to mark: 'Saisir la distance au repère'
+  Enter distance to mark: 'Saisir la distance'
   Enter it again: 'Saisir à nouveau'
   Enter network name: Saisir le nom du réseau
   Enter password: Entrez le mot de passe
   Enter printer IP address first: Entrez d'abord l'adresse IP de l'imprimante
-  Enter remaining distance: 'Saisir la distance restante'
+  Enter remaining distance: 'Saisir la distance'
   Enter the IP address and port of your Spoolman server.: Entrez l'adresse IP et le port de votre serveur Spoolman.
   Entry: 'Entrée'
   Entry Sensor: Capteur d'entrée
@@ -2073,8 +2073,8 @@ translations:
   Extruder motor calibration failed: Échec de l'étalonnage du moteur d'extrudeur
   Extruder to Nozzle: 'Extrudeur à la buse'
   Extruder too cold: Extrudeur trop froid
-  Extrudes {:.1f}% too little: 'Extrude {:.1f}% de moins que demandé'
-  Extrudes {:.1f}% too much: 'Extrude {:.1f}% de plus que demandé'
+  Extrudes {:.1f}% too little: 'Extrude {:.1f}% de moins'
+  Extrudes {:.1f}% too much: 'Extrude {:.1f}% de plus'
   Extruding: 'Extrusion'
   Extruding prime line...: Extrusion de la ligne d'amorçage...
   Extruding...: "Extrusion..."
@@ -2389,7 +2389,7 @@ translations:
   'Firmware restart failed: {}': 'Échec du redémarrage firmware : {}'
   Firmware restarting...: Redémarrage du firmware...
   Firmware saved X = Y's value; the measured X result was discarded: Le firmware a enregistré la valeur de Y pour X ; le résultat mesuré de X a été écarté
-  First distance: 'Première distance'
+  First distance: 'Première'
   First it heats and homes, about {}: D'abord chauffe et prise d'origine, environ {}
   First pull: 'Premier retrait'
   First-Layer Coach: Coach de première couche

@@ -1823,12 +1823,12 @@
   <translation tag="Enter a value from 0 to {}" es="Introduzca un valor de 0 a {}"/>
   <translation tag="Enter an IP address." es="Introduce una dirección IP."/>
   <translation tag="Enter distance" es="Introducir distancia"/>
-  <translation tag="Enter distance to mark" es="Introducir distancia a la marca"/>
+  <translation tag="Enter distance to mark" es="Introducir distancia"/>
   <translation tag="Enter it again" es="Introducir de nuevo"/>
   <translation tag="Enter network name" es="Ingrese el nombre de la red"/>
   <translation tag="Enter password" es="Ingrese contraseña"/>
   <translation tag="Enter printer IP address first" es="Ingrese la dirección IP de la impresora primero"/>
-  <translation tag="Enter remaining distance" es="Introducir distancia restante"/>
+  <translation tag="Enter remaining distance" es="Introducir distancia"/>
   <translation tag="Enter the IP address and port of your Spoolman server." es="Ingrese la dirección IP y el puerto de su servidor Spoolman."/>
   <translation tag="Entry" es="Entrada"/>
   <translation tag="Entry Sensor" es="Sensor de Entrada"/>
@@ -2248,7 +2248,7 @@
   <translation tag="Firmware restart failed: {}" es="Reinicio de firmware fallido: {}"/>
   <translation tag="Firmware restarting..." es="Reiniciando firmware..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" es="El firmware guardó el valor de Y para X; el resultado medido de X se descartó"/>
-  <translation tag="First distance" es="Primera distancia"/>
+  <translation tag="First distance" es="Primera"/>
   <translation tag="First it heats and homes, about {}" es="Primero calienta y hace home, unos {}"/>
   <translation tag="First pull" es="Primer tirón"/>
   <translation tag="First-Layer Coach" es="Asistente de primera capa"/>
@@ -7095,7 +7095,7 @@
   <translation tag="runs on its own" es="funciona solo"/>
   <translation tag="screwdriver or hex key" es="destornillador o llave Allen"/>
   <translation tag="set manually" es="manual"/>
-  <translation tag="should be {:.2f}" es="debería ser {:.2f}"/>
+  <translation tag="should be {:.2f}" es="esperado: {:.2f}"/>
   <translation tag="similar color" es="color similar"/>
   <translation tag="sleep {} min" es="reposo en {} min"/>
   <translation tag="slots)" es="ranuras)"/>

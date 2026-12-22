@@ -1823,12 +1823,12 @@
   <translation tag="Enter a value from 0 to {}" tr="0 ile {} arasında bir değer girin"/>
   <translation tag="Enter an IP address." tr="IP adresini girin."/>
   <translation tag="Enter distance" tr="Mesafe gir"/>
-  <translation tag="Enter distance to mark" tr="İşarete olan mesafeyi gir"/>
+  <translation tag="Enter distance to mark" tr="Mesafe gir"/>
   <translation tag="Enter it again" tr="Yeniden gir"/>
   <translation tag="Enter network name" tr="Ağ adını girin"/>
   <translation tag="Enter password" tr="Parolayı girin"/>
   <translation tag="Enter printer IP address first" tr="Önce yazıcının IP adresini girin"/>
-  <translation tag="Enter remaining distance" tr="Kalan mesafeyi gir"/>
+  <translation tag="Enter remaining distance" tr="Mesafe gir"/>
   <translation tag="Enter the IP address and port of your Spoolman server." tr="Spoolman sunucunuzun IP adresini ve portunu girin."/>
   <translation tag="Entry" tr="Giriş"/>
   <translation tag="Entry Sensor" tr="Giriş Sensörü"/>
@@ -7095,7 +7095,7 @@
   <translation tag="runs on its own" tr="kendiliğinden çalışır"/>
   <translation tag="screwdriver or hex key" tr="tornavida veya alyan anahtarı"/>
   <translation tag="set manually" tr="elle ayarla"/>
-  <translation tag="should be {:.2f}" tr="olması gereken {:.2f}"/>
+  <translation tag="should be {:.2f}" tr="hedef: {:.2f}"/>
   <translation tag="similar color" tr="benzer renk"/>
   <translation tag="sleep {} min" tr="{} dakika uyku"/>
   <translation tag="slots)" tr="yuvalar)"/>

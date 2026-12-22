@@ -1932,12 +1932,12 @@ translations:
   Enter a value from 0 to {}: 'Wpisz wartość od 0 do {}'
   Enter an IP address.: Wpisz adres IP.
   Enter distance: 'Wpisz odległość'
-  Enter distance to mark: 'Wpisz odległość do znaku'
+  Enter distance to mark: 'Wpisz odległość'
   Enter it again: 'Wpisz ponownie'
   Enter network name: Wpisz nazwę sieci
   Enter password: Wpisz hasło
   Enter printer IP address first: Najpierw wpisz adres IP drukarki
-  Enter remaining distance: 'Wpisz pozostałą odległość'
+  Enter remaining distance: 'Wpisz odległość'
   Enter the IP address and port of your Spoolman server.: Wpisz adres IP i port serwera Spoolman.
   Entry: Wejście
   Entry Sensor: Czujnik wejścia
@@ -2377,7 +2377,7 @@ translations:
   'Firmware restart failed: {}': 'Restart firmware nieudany: {}'
   Firmware restarting...: Restart firmware...
   Firmware saved X = Y's value; the measured X result was discarded: Firmware zapisał dla X wartość Y; zmierzony wynik X odrzucono
-  First distance: 'Pierwsza odległość'
+  First distance: 'Pierwsza'
   First it heats and homes, about {}: Najpierw grzanie i bazowanie, około {}
   First pull: 'Pierwsze wycofanie'
   First-Layer Coach: Trener pierwszej warstwy
@@ -7456,7 +7456,7 @@ translations:
   runs on its own: działa samo
   screwdriver or hex key: 'śrubokręt lub klucz imbusowy'
   set manually: ustawione ręcznie
-  should be {:.2f}: 'powinno być {:.2f}'
+  should be {:.2f}: 'cel: {:.2f}'
   similar color: podobny kolor
   sleep {} min: uśpienie {} min
   slots): slotów)

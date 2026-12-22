@@ -1880,12 +1880,12 @@
   <translation tag="Enter a value from 0 to {}" pl="Wpisz wartość od 0 do {}"/>
   <translation tag="Enter an IP address." pl="Wpisz adres IP."/>
   <translation tag="Enter distance" pl="Wpisz odległość"/>
-  <translation tag="Enter distance to mark" pl="Wpisz odległość do znaku"/>
+  <translation tag="Enter distance to mark" pl="Wpisz odległość"/>
   <translation tag="Enter it again" pl="Wpisz ponownie"/>
   <translation tag="Enter network name" pl="Wpisz nazwę sieci"/>
   <translation tag="Enter password" pl="Wpisz hasło"/>
   <translation tag="Enter printer IP address first" pl="Najpierw wpisz adres IP drukarki"/>
-  <translation tag="Enter remaining distance" pl="Wpisz pozostałą odległość"/>
+  <translation tag="Enter remaining distance" pl="Wpisz odległość"/>
   <translation tag="Enter the IP address and port of your Spoolman server." pl="Wpisz adres IP i port serwera Spoolman."/>
   <translation tag="Entry" pl="Wejście"/>
   <translation tag="Entry Sensor" pl="Czujnik wejścia"/>
@@ -2305,7 +2305,7 @@
   <translation tag="Firmware restart failed: {}" pl="Restart firmware nieudany: {}"/>
   <translation tag="Firmware restarting..." pl="Restart firmware..."/>
   <translation tag="Firmware saved X = Y&apos;s value; the measured X result was discarded" pl="Firmware zapisał dla X wartość Y; zmierzony wynik X odrzucono"/>
-  <translation tag="First distance" pl="Pierwsza odległość"/>
+  <translation tag="First distance" pl="Pierwsza"/>
   <translation tag="First it heats and homes, about {}" pl="Najpierw grzanie i bazowanie, około {}"/>
   <translation tag="First pull" pl="Pierwsze wycofanie"/>
   <translation tag="First-Layer Coach" pl="Trener pierwszej warstwy"/>
@@ -7170,7 +7170,7 @@
   <translation tag="runs on its own" pl="działa samo"/>
   <translation tag="screwdriver or hex key" pl="śrubokręt lub klucz imbusowy"/>
   <translation tag="set manually" pl="ustawione ręcznie"/>
-  <translation tag="should be {:.2f}" pl="powinno być {:.2f}"/>
+  <translation tag="should be {:.2f}" pl="cel: {:.2f}"/>
   <translation tag="similar color" pl="podobny kolor"/>
   <translation tag="sleep {} min" pl="uśpienie {} min"/>
   <translation tag="slots)" pl="slotów)"/>

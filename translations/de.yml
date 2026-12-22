@@ -1935,12 +1935,12 @@ translations:
   Enter a value from 0 to {}: 'Wert von 0 bis {} eingeben'
   Enter an IP address.: 'Gib eine IP-Adresse ein.'
   Enter distance: 'Abstand eingeben'
-  Enter distance to mark: 'Abstand zur Markierung eingeben'
+  Enter distance to mark: 'Abstand eingeben'
   Enter it again: 'Neu eingeben'
   Enter network name: Netzwerknamen eingeben
   Enter password: Passwort eingeben
   Enter printer IP address first: Zuerst Drucker-IP-Adresse eingeben
-  Enter remaining distance: 'Restabstand eingeben'
+  Enter remaining distance: 'Abstand eingeben'
   Enter the IP address and port of your Spoolman server.: Geben Sie die IP-Adresse und den Port Ihres Spoolman-Servers ein.
   Entry: 'Eingang'
   Entry Sensor: Eingangssensor
@@ -2365,7 +2365,7 @@ translations:
   'Firmware restart failed: {}': 'Firmware-Neustart fehlgeschlagen: {}'
   Firmware restarting...: Firmware wird neu gestartet...
   Firmware saved X = Y's value; the measured X result was discarded: Die Firmware hat X mit dem Wert von Y gespeichert; das gemessene X-Ergebnis wurde verworfen
-  First distance: 'Erster Abstand'
+  First distance: 'Anfang'
   First it heats and homes, about {}: Zuerst heizt und referenziert er, etwa {}
   First pull: 'Erster Zug'
   First-Layer Coach: Erste-Schicht-Coach
@@ -5992,7 +5992,7 @@ translations:
   ? 'The macro failed while running: {3}. A macro usually fails like this when it uses a parameter the slicer did not pass or an object the printer does not have.'
   : 'Das Makro ist bei der Ausführung fehlgeschlagen: {3}. Ein Makro schlägt meist so fehl, wenn es einen Parameter verwendet, den der Slicer nicht übergeben hat, oder ein Objekt, das der Drucker nicht hat.'
   The mark is too close: 'Die Markierung ist zu nah'
-  The mark went in: 'Markierung verschwunden'
+  The mark went in: 'Markierung weg'
   The measured offset between toolheads is outside the allowed range.: 'Der gemessene Offset zwischen den Werkzeugköpfen liegt außerhalb des erlaubten Bereichs.'
   The message your printer's macros show (M117): 'Die Meldung, die die Makros deines Druckers anzeigen (M117)'
   The most this hotend melts, any material: "Was dieses Hotend höchstens schmilzt, jedes Material"
