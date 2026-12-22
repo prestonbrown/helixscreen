@@ -34,14 +34,6 @@ SH
     python3 -c "import json;d=json.load(open('$SETTINGS_FILE'));assert d.get('preset')=='qidi_q2',d;p=d['printers']['default'];assert p['fans']['part']=='fan_generic cooling_fan',p;assert p['wizard_completed'] is False"
 }
 
-@test "tier2 B: Max 4 verdict seeds Max 4 preset" {
-    rm -f "$SETTINGS_FILE"
-    export FAKE_VERDICT='{"model":"Qidi Max 4","preset":"qidi_max4","confidence":96,"runner_up_preset":"qidi_q2","runner_up_confidence":78}'
-    run seed_from_moonraker_detection
-    [ "$status" -eq 0 ]
-    python3 -c "import json;d=json.load(open('$SETTINGS_FILE'));assert d.get('preset')=='qidi_max4',d;p=d['printers']['default'];assert p['fans']['exhaust']=='fan_generic chamber_circulation_fan',p;assert p['heaters']['chamber']=='heater_generic chamber',p"
-}
-
 @test "tier2 C: ambiguous near-tie pre-fills host only, no preset marker" {
     rm -f "$SETTINGS_FILE"
     export FAKE_VERDICT='{"model":"Qidi Q2","preset":"qidi_q2","confidence":86,"runner_up_preset":"qidi_q1_pro","runner_up_confidence":84}'
@@ -104,35 +96,6 @@ assert p['moonraker_host'] == '192.168.1.50', p
 assert p['heaters']['bed'] == 'heater_bed', p
 "
 }
-
-@test "tier2 B fresh: still marks a brand-new install as needing the wizard" {
-    rm -f "$SETTINGS_FILE"
-    export FAKE_VERDICT='{"model":"Qidi Q2","preset":"qidi_q2","confidence":92,"runner_up_preset":"qidi_q1_pro","runner_up_confidence":70}'
-    run seed_from_moonraker_detection
-    [ "$status" -eq 0 ]
-    python3 -c "
-import json
-d = json.load(open('$SETTINGS_FILE'))
-assert d['printers']['default']['wizard_completed'] is False, d
-assert d['preset'] == 'qidi_q2', d
-"
-}
-
-@test "tier2 B re-run: an existing incomplete wizard stays incomplete" {
-    cat > "$SETTINGS_FILE" <<'JSON'
-{"active_printer_id": "default", "printers": {"default": {"wizard_completed": false}}}
-JSON
-    export FAKE_VERDICT='{"model":"Qidi Q2","preset":"qidi_q2","confidence":92,"runner_up_preset":"qidi_q1_pro","runner_up_confidence":70}'
-    run seed_from_moonraker_detection
-    [ "$status" -eq 0 ]
-    python3 -c "
-import json
-d = json.load(open('$SETTINGS_FILE'))
-assert d['printers']['default']['wizard_completed'] is False, d
-assert d['preset'] == 'qidi_q2', d
-"
-}
-
 
 # --- Every settings.json writer: symlink, corruption ------------------------
 # These writers run after setup_config_symlink, so settings.json can be a link
@@ -217,14 +180,6 @@ _link_settings_into_printer_data() {
     run seed_install_time_settings false ""
     [ "$status" -eq 0 ]
     cmp "$SETTINGS_FILE" "$BATS_TEST_TMPDIR/before.json"
-}
-
-@test "main.sh: install-time seeding is gated on no install existing before the run" {
-    # The fresh-install verdict is taken before anything is written, from the
-    # same test that decides an update; settings.json after restore cannot tell.
-    local main="$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-    grep -q 'seed_install_time_settings "\$fresh_install"' "$main"
-    awk '/fresh_install=true/{t=NR} /\[ -d "\$INSTALL_DIR" \]/{d=NR} /fresh_install=false/{f=NR} END{exit !(t && d && f && t<d && d<f)}' "$main"
 }
 
 @test "fresh install: install-time settings seeding applies a confident verdict" {

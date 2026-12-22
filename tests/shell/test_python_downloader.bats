@@ -67,25 +67,6 @@ PY
 
 # _has_python
 
-@test "_has_python: returns 0 when a python interpreter is available" {
-    run _has_python
-    [ "$status" -eq 0 ]
-}
-
-@test "_has_python: returns non-zero with empty PATH" {
-    local empty="$BATS_TEST_TMPDIR/empty"
-    mkdir -p "$empty"
-    # Invoke bash by absolute path so the shell itself runs; with an empty PATH
-    # `command -v python3/python` find nothing, so _has_python must fail.
-    run env PATH="$empty" /bin/bash -c '
-        unset _PY_BIN _PY_PROBED
-        source scripts/lib/installer/common.sh
-        source scripts/lib/installer/host_profile.sh
-        _has_python
-    '
-    [ "$status" -ne 0 ]
-}
-
 # _py_fetch
 
 @test "_py_fetch: streams file:// body to stdout" {

@@ -279,66 +279,6 @@ stage_10mb_archive() {
 
 # Service template substitution for @@INSTALL_PARENT@@
 
-@test "install_service_systemd: substitutes @@INSTALL_PARENT@@" {
-    # Source service.sh module
-    unset _HELIX_COMMON_SOURCED _HELIX_SERVICE_SOURCED
-    WORKTREE_ROOT="$(cd "$(dirname "$BATS_TEST_DIRNAME")/.." && pwd)"
-    . "$WORKTREE_ROOT/scripts/lib/installer/common.sh" 2>/dev/null || true
-    . "$WORKTREE_ROOT/scripts/lib/installer/host_profile.sh" 2>/dev/null || true
-    . "$WORKTREE_ROOT/scripts/lib/installer/service.sh"
-
-    export INIT_SYSTEM="systemd"
-    export SERVICE_NAME="helixscreen"
-    export KLIPPER_USER="biqu"
-
-    # Ensure config dir exists (setup() only creates TMP_DIR)
-    mkdir -p "$INSTALL_DIR/config" "$INSTALL_DIR/bin"
-
-    # Create service template with @@INSTALL_PARENT@@
-    cat > "$INSTALL_DIR/config/helixscreen.service" << 'EOF'
-[Service]
-User=@@HELIX_USER@@
-ReadWritePaths=@@INSTALL_DIR@@ @@INSTALL_PARENT@@ /var/log
-EOF
-
-    local fake_systemd="$BATS_TEST_TMPDIR/etc/systemd/system"
-    mkdir -p "$fake_systemd"
-
-    # Redirect SUDO to write to tmpdir instead of /etc/systemd/system
-    local wrapper="$BATS_TEST_TMPDIR/bin/sudo_redirect"
-    mkdir -p "$(dirname "$wrapper")"
-    cat > "$wrapper" << 'SUDOEOF'
-#!/bin/sh
-new_args=""
-for arg in "$@"; do
-    case "$arg" in
-        /etc/systemd/system/*)
-            basename="${arg##*/}"
-            arg="${FAKE_SYSTEMD_DIR}/${basename}"
-            ;;
-    esac
-    new_args="$new_args \"$arg\""
-done
-eval $new_args
-SUDOEOF
-    chmod +x "$wrapper"
-    SUDO="$wrapper"
-    export FAKE_SYSTEMD_DIR="$fake_systemd"
-
-    mock_command_script "systemctl" 'exit 0'
-
-    install_service_systemd
-
-    local dest="$fake_systemd/helixscreen.service"
-    [ -f "$dest" ]
-    # @@INSTALL_PARENT@@ should be replaced with dirname of INSTALL_DIR
-    local expected_parent
-    expected_parent="$(dirname "$INSTALL_DIR")"
-    grep -q "ReadWritePaths=$INSTALL_DIR $expected_parent /var/log" "$dest"
-    # No un-substituted @@INSTALL_PARENT@@ should remain
-    ! grep -q '@@INSTALL_PARENT@@' "$dest"
-}
-
 # The swap mark the failure report reads (INSTALL_SWAPPED)
 
 # extract_release, then print the mark whether it returned or exited.

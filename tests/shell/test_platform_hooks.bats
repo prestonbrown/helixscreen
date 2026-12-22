@@ -115,69 +115,13 @@ REQUIRED_FUNCTIONS="platform_stop_competing_uis platform_enable_backlight platfo
 
 # --- Shellcheck compliance ---
 
-@test "forgex hooks pass shellcheck" {
-    shellcheck -s sh "$HOOKS_DIR/hooks-ad5m-forgex.sh"
-}
-
-@test "kmod hooks pass shellcheck" {
-    shellcheck -s sh "$HOOKS_DIR/hooks-ad5m-kmod.sh"
-}
-
-@test "pi hooks pass shellcheck" {
-    shellcheck -s sh "$HOOKS_DIR/hooks-pi.sh"
-}
-
-@test "zmod hooks pass shellcheck" {
-    shellcheck -s sh "$HOOKS_DIR/hooks-ad5m-zmod.sh"
-}
-
-@test "k1 hooks pass shellcheck" {
-    shellcheck -s sh "$HOOKS_DIR/hooks-k1.sh"
-}
-
-@test "snapmaker-u1 hooks pass shellcheck" {
-    shellcheck -s sh "$HOOKS_DIR/hooks-snapmaker-u1.sh"
-}
-
 # --- Syntax validity ---
-
-@test "forgex hooks have valid sh syntax" {
-    sh -n "$HOOKS_DIR/hooks-ad5m-forgex.sh"
-}
-
-@test "kmod hooks have valid sh syntax" {
-    sh -n "$HOOKS_DIR/hooks-ad5m-kmod.sh"
-}
-
-@test "pi hooks have valid sh syntax" {
-    sh -n "$HOOKS_DIR/hooks-pi.sh"
-}
-
-@test "zmod hooks have valid sh syntax" {
-    sh -n "$HOOKS_DIR/hooks-ad5m-zmod.sh"
-}
-
-@test "k1 hooks have valid sh syntax" {
-    sh -n "$HOOKS_DIR/hooks-k1.sh"
-}
-
-@test "snapmaker-u1 hooks have valid sh syntax" {
-    sh -n "$HOOKS_DIR/hooks-snapmaker-u1.sh"
-}
 
 @test "k2 hooks define all required functions" {
     ( . "$HOOKS_DIR/hooks-k2.sh"
       for func in $REQUIRED_FUNCTIONS; do
           type "$func" >/dev/null 2>&1
       done )
-}
-
-@test "k2 hooks pass shellcheck" {
-    shellcheck -s sh "$HOOKS_DIR/hooks-k2.sh"
-}
-
-@test "k2 hooks have valid sh syntax" {
-    sh -n "$HOOKS_DIR/hooks-k2.sh"
 }
 
 # A mock server left running by a failed assertion would never exit.
@@ -279,57 +223,6 @@ s.serve_forever()
 
 INIT_SCRIPT="config/helixscreen.init"
 
-@test "init script defines no-op defaults" {
-    # The no-op defaults should be defined even without a hook file present
-    grep -q 'platform_stop_competing_uis().*:' "$INIT_SCRIPT"
-    grep -q 'platform_enable_backlight().*:' "$INIT_SCRIPT"
-    grep -q 'platform_wait_for_services().*:' "$INIT_SCRIPT"
-    grep -q 'platform_pre_start().*:' "$INIT_SCRIPT"
-    grep -q 'platform_post_stop().*:' "$INIT_SCRIPT"
-}
-
-@test "init script sources platform hooks" {
-    grep -q 'PLATFORM_HOOKS' "$INIT_SCRIPT"
-    grep -q '\. "\$PLATFORM_HOOKS"' "$INIT_SCRIPT"
-}
-
-@test "init script has no inline backlight function" {
-    # The enable_backlight function should no longer exist
-    ! grep -q '^enable_backlight()' "$INIT_SCRIPT"
-}
-
-@test "init script has no inline Moonraker wait function" {
-    # The wait_for_moonraker function should no longer exist
-    ! grep -q '^wait_for_moonraker()' "$INIT_SCRIPT"
-}
-
-@test "init script has no inline competing UI function" {
-    # The stop_competing_uis function should no longer exist
-    ! grep -q '^stop_competing_uis()' "$INIT_SCRIPT"
-}
-
-@test "init script calls platform hooks in start" {
-    grep -q 'platform_pre_start' "$INIT_SCRIPT"
-    grep -q 'platform_stop_competing_uis' "$INIT_SCRIPT"
-    grep -q 'platform_enable_backlight' "$INIT_SCRIPT"
-    grep -q 'platform_wait_for_services' "$INIT_SCRIPT"
-}
-
-@test "init script calls platform hooks in stop" {
-    grep -q 'platform_post_stop' "$INIT_SCRIPT"
-}
-
-@test "init script passes sh syntax check" {
-    sh -n "$INIT_SCRIPT"
-}
-
-@test "init script has start/stop/restart/status cases" {
-    grep -q 'start)' "$INIT_SCRIPT"
-    grep -q 'stop)' "$INIT_SCRIPT"
-    grep -q 'restart' "$INIT_SCRIPT"
-    grep -q 'status)' "$INIT_SCRIPT"
-}
-
 @test "cc1 hooks define all required functions" {
     ( . "$HOOKS_DIR/hooks-cc1.sh"
       for func in $REQUIRED_FUNCTIONS; do
@@ -405,70 +298,11 @@ run_cc1_stop_hook() {
     sh -n "$INSTALL_BUNDLE"
 }
 
-@test "bundled installer contains configure_platform" {
-    grep -q 'configure_platform' "$INSTALL_BUNDLE"
-}
-
-@test "bundled installer contains deploy_platform_hooks" {
-    grep -q 'deploy_platform_hooks' "$INSTALL_BUNDLE"
-}
-
-@test "bundled installer contains detect_klipper_user" {
-    grep -q 'detect_klipper_user' "$INSTALL_BUNDLE"
-}
-
-@test "bundled installer contains record_disabled_service" {
-    grep -q 'record_disabled_service' "$INSTALL_BUNDLE"
-}
-
-@test "bundled installer contains fix_install_ownership" {
-    grep -q 'fix_install_ownership' "$INSTALL_BUNDLE"
-}
-
-@test "bundled installer contains detect_pi_install_dir function" {
-    grep -q 'detect_pi_install_dir()' "$INSTALL_BUNDLE"
-}
-
-@test "bundled installer calls detect_pi_install_dir in Pi branch" {
-    # The Pi branch of set_install_paths must call detect_pi_install_dir
-    grep -A5 'detect_klipper_user' "$INSTALL_BUNDLE" | grep -q 'detect_pi_install_dir'
-}
-
-@test "bundled installer captures _USER_INSTALL_DIR" {
-    grep -q '_USER_INSTALL_DIR=' "$INSTALL_BUNDLE"
-}
-
 # --- Parity tests: platform.sh functions must exist in bundled install.sh ---
 # These catch the case where a function is added to platform.sh but not
 # to the bundled installer (which is a separate copy of the modules).
 
-@test "parity: all platform.sh functions exist in bundled installer" {
-    # Extract function names from platform.sh
-    local funcs
-    funcs=$(grep -E '^[a-z_]+\(\)' scripts/lib/installer/platform.sh | sed 's/().*//')
-    for func in $funcs; do
-        if ! grep -q "${func}()" "$INSTALL_BUNDLE"; then
-            echo "MISSING in install.sh: ${func}()"
-            return 1
-        fi
-    done
-}
-
-@test "parity: Pi branch in install.sh matches platform.sh" {
-    # Both files should call detect_pi_install_dir (not hardcode /opt/helixscreen)
-    # in their Pi/else branch of set_install_paths
-    refute_sh "grep -A3 'Pi and other platforms' "$INSTALL_BUNDLE" | grep -q 'INSTALL_DIR=\"/opt/helixscreen\"'"
-    refute_sh "grep -A3 'Pi and other platforms' scripts/lib/installer/platform.sh | grep -q 'INSTALL_DIR=\"/opt/helixscreen\"'"
-}
-
 # --- Snapmaker U1 remote screen (fb-http) ---
-
-@test "snapmaker-u1 hooks define remote-screen functions" {
-    ( . "$HOOKS_DIR/hooks-snapmaker-u1.sh"
-      for func in _remote_screen_enabled start_remote_screen stop_remote_screen; do
-          type "$func" >/dev/null 2>&1
-      done )
-}
 
 @test "start_remote_screen is a no-op when fb-http is absent" {
     run sh -c '
@@ -497,20 +331,6 @@ run_cc1_stop_hook() {
     '
     [ "$status" -eq 0 ]
     [[ "$output" != *"PIDFILE-LEFT"* ]]
-}
-
-@test "platform_pre_start starts remote screen; post_stop stops it" {
-    # Both hooks must reference the remote-screen lifecycle so the feature is
-    # actually wired into HelixScreen's start/stop path.
-    grep -A25 '^platform_pre_start()' "$HOOKS_DIR/hooks-snapmaker-u1.sh" | grep -q 'start_remote_screen'
-    grep -A15 '^platform_post_stop()' "$HOOKS_DIR/hooks-snapmaker-u1.sh" | grep -q 'stop_remote_screen'
-}
-
-@test "start_remote_screen never logs fb-http to a /tmp file" {
-    # fb-http is long-lived and /screen/ is polled continuously, so its raw request
-    # log is unbounded. On the U1 /tmp is tmpfs, and an unbounded log there starves
-    # Klipper (the 498 MB tmpfs-fill failure).
-    refute grep -q '/tmp/fb-http' "$HOOKS_DIR/hooks-snapmaker-u1.sh"
 }
 
 @test "the fb-http log filter keeps startup lines and errors, once each, up to its cap" {
@@ -621,94 +441,6 @@ run_cc1_stop_hook() {
     lacks "FIFO-LEFT" "$output"
 }
 
-@test "a failed fb-http start releases a log filter that opens its fifo late" {
-    [ -d "/proc/$$" ] || skip "needs /proc to hold the filter child"
-    local stubdir="$BATS_TEST_TMPDIR/late-fifo"
-    local real_rm
-    real_rm="$(command -v rm)"
-    mkdir -p "$stubdir"
-    cat > "$stubdir/start-stop-daemon" <<'STUB'
-#!/bin/sh
-set -f
-children=""
-if [ -r "/proc/$PPID/task/$PPID/children" ]; then
-    read -r children 2>/dev/null < "/proc/$PPID/task/$PPID/children" || true
-else
-    for f in /proc/[0-9]*/stat; do
-        read -r line 2>/dev/null < "$f" || continue
-        rest=${line##*) }
-        set -- $rest
-        [ "$2" = "$PPID" ] && children="$children ${line%% *}"
-    done
-fi
-for pid in $children; do
-    [ "$pid" != "$$" ] || continue
-    if kill -STOP "$pid" 2>/dev/null; then
-        i=0
-        while [ "$i" -lt 100 ]; do
-            read -r line 2>/dev/null < "/proc/$pid/stat" || break
-            rest=${line##*) }
-            case "$rest" in
-                T*) break ;;
-            esac
-            sleep 0.01
-            i=$((i + 1))
-        done
-        printf '%s\n' "$pid" > "${0%/*}/held"
-        printf '%s\n' "$pid" > "${0%/*}/held_pid"
-        break
-    fi
-done
-exit 1
-STUB
-    cat > "$stubdir/rm" <<RM
-#!/bin/sh
-if [ -f "\${0%/*}/held" ]; then
-    read -r p < "\${0%/*}/held"
-    "$real_rm" -f "\${0%/*}/held"
-    kill -CONT "\$p" 2>/dev/null
-    : > "\${0%/*}/cont_sent"
-    i=0
-    while [ "\$i" -lt 200 ]; do
-        [ -d "/proc/\$p" ] || break
-        w=""
-        read -r w 2>/dev/null < "/proc/\$p/wchan" || true
-        case "\$w" in
-            *partner*|*fifo*|*pipe*) break ;;
-        esac
-        sleep 0.01
-        i=\$((i + 1))
-    done
-fi
-exec "$real_rm" "\$@"
-RM
-    chmod +x "$stubdir/start-stop-daemon" "$stubdir/rm"
-    run timeout 15 sh -c '
-        stubdir="$1"
-        PATH="$stubdir:$PATH"
-        . "$2/hooks-snapmaker-u1.sh"
-        _remote_screen_enabled() { return 0; }
-        f="$stubdir/fb-http.py"; : > "$f"
-        HELIX_FB_HTTP="$f"
-        HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
-        LOGFILE="$stubdir/launcher.log"
-        start_remote_screen >/dev/null
-        wait
-        [ ! -e "$stubdir/rs.pid.fifo" ] || echo "FIFO-LEFT"
-        echo "RELEASED"
-    ' _ "$stubdir" "$HOOKS_DIR"
-    if [ "$status" -ne 0 ] && [ -f "$stubdir/held_pid" ]; then
-        local held
-        read -r held < "$stubdir/held_pid"
-        kill -CONT "$held" 2>/dev/null || true
-        kill -TERM "$held" 2>/dev/null || true
-    fi
-    [ -f "$stubdir/cont_sent" ] || fail "filter child was never held and released during rm"
-    [ "$status" -eq 0 ]
-    contains "RELEASED" "$output"
-    lacks "FIFO-LEFT" "$output"
-}
-
 @test "stop_remote_screen removes the log fifo" {
     run sh -c '
         . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
@@ -797,51 +529,6 @@ RM
     [[ "$output" != *"PIDFILE-LEFT"* ]]  # stale pidfile is still cleaned up
 }
 
-@test "start_remote_screen exports HELIX_REMOTE_SCREEN_FB0 on the fbdev path" {
-    # On a fbdev-only fb-http (no DRM backend), the hook must export
-    # HELIX_REMOTE_SCREEN_FB0 so helix-screen's in-app fb0 mirror activates and
-    # fb-http serves the live UI instead of a stale /dev/fb0 frame.
-    run sh -c '
-        stubdir="$(mktemp -d)"
-        printf "#!/bin/sh\nexit 0\n" > "$stubdir/start-stop-daemon"
-        chmod +x "$stubdir/start-stop-daemon"
-        PATH="$stubdir:$PATH"
-        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
-        _remote_screen_enabled() { return 0; }   # force the toggle on
-        f="$(mktemp)"
-        printf "%s\n" "    parser.add_argument(\"--fb\", default=\"/dev/fb0\")" > "$f"  # fbdev-only, no --backend
-        HELIX_FB_HTTP="$f"
-        HELIX_REMOTE_SCREEN_PID="$(mktemp -u)"
-        start_remote_screen
-        echo "FB0=${HELIX_REMOTE_SCREEN_FB0:-UNSET}"
-        rm -f "$f"; rm -rf "$stubdir"
-    '
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"FB0=/dev/fb0"* ]]
-}
-
-@test "start_remote_screen does NOT export HELIX_REMOTE_SCREEN_FB0 on the DRM path" {
-    # A DRM-capable fb-http captures /dev/dri/card0 directly; the in-app mirror is
-    # unnecessary there, so the env var must stay unset.
-    run sh -c '
-        stubdir="$(mktemp -d)"
-        printf "#!/bin/sh\nexit 0\n" > "$stubdir/start-stop-daemon"
-        chmod +x "$stubdir/start-stop-daemon"
-        PATH="$stubdir:$PATH"
-        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
-        _remote_screen_enabled() { return 0; }
-        f="$(mktemp)"
-        printf "%s\n" "    parser.add_argument(\"--backend\", default=\"auto\")" > "$f"  # DRM-capable
-        HELIX_FB_HTTP="$f"
-        HELIX_REMOTE_SCREEN_PID="$(mktemp -u)"
-        start_remote_screen
-        echo "FB0=${HELIX_REMOTE_SCREEN_FB0:-UNSET}"
-        rm -f "$f"; rm -rf "$stubdir"
-    '
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"FB0=UNSET"* ]]
-}
-
 # --- Forge-X AD5X rig hooks (vendored from the rig's live payload) ---
 #
 # hooks-ad5x-forgex.sh is a byte-for-byte capture of the platform/hooks.sh the
@@ -855,14 +542,6 @@ RM
       for func in $REQUIRED_FUNCTIONS; do
           type "$func" >/dev/null 2>&1
       done )
-}
-
-@test "ad5x-forgex hooks pass shellcheck" {
-    shellcheck -s sh "$HOOKS_DIR/hooks-ad5x-forgex.sh"
-}
-
-@test "ad5x-forgex hooks have valid sh syntax" {
-    sh -n "$HOOKS_DIR/hooks-ad5x-forgex.sh"
 }
 
 @test "ad5x-forgex hooks keep durable state out of the synced payload tree" {

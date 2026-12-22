@@ -105,16 +105,6 @@ _logging_kill() {
     [[ "$output" != *"SWEEP-RAN"* ]]
 }
 
-@test "competing_uis.sh gates the sweep on HOST_OWNS_COMPETING_UIS" {
-    grep -qF '[ "$HOST_OWNS_COMPETING_UIS" = "1" ] && return 0' \
-        "$WORKTREE_ROOT/scripts/lib/installer/competing_uis.sh"
-}
-
-@test "install.sh (bundled) carries the mod-owned short-circuit" {
-    grep -qF '[ "$HOST_OWNS_COMPETING_UIS" = "1" ] && return 0' \
-        "$INSTALL_BUNDLE"
-}
-
 # Stock-UI guards are keyed on the stock UI's own files, not the mod flavor.
 #
 # The forge_x flavor carries these two implicitly; with

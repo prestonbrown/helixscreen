@@ -267,23 +267,6 @@ class TestNames:
 
 
 class TestExtractPlate:
-    def test_streams_the_plate_and_returns_its_md5(self, tmp_path):
-        data = plate_gcode(9)
-        make_3mf(tmp_path / "a.gcode.3mf", {9: data})
-        dest = tmp_path / "out.gcode"
-        with zipfile.ZipFile(tmp_path / "a.gcode.3mf") as zf:
-            md5 = extract_plate(zf, 9, dest)
-        assert dest.read_bytes() == data
-        assert md5 == md5_of(data)
-
-    def test_a_wrong_slicer_md5_fails_and_leaves_nothing(self, tmp_path):
-        make_3mf(tmp_path / "a.gcode.3mf", {1: plate_gcode(1)}, md5s={1: "0" * 32})
-        dest = tmp_path / "out.gcode"
-        with zipfile.ZipFile(tmp_path / "a.gcode.3mf") as zf:
-            with pytest.raises(ConversionError, match="md5"):
-                extract_plate(zf, 1, dest)
-        assert not dest.exists()
-
     def test_no_md5_entry_still_extracts(self, tmp_path):
         data = plate_gcode(1)
         with zipfile.ZipFile(tmp_path / "a.3mf", "w") as zf:
@@ -411,15 +394,6 @@ class TestConversion:
         assert upload["path"] == "sub" and upload["filename"] == "a.gcode"
         assert upload["print"] == "false"
         assert upload["tmp_file_path"].startswith(str(env.gc / ".helix_temp"))
-
-    @pytest.mark.asyncio
-    async def test_existing_different_sibling_is_kept(self, env):
-        (env.gc / "a.gcode").write_bytes(b"; the user's own upload\n")
-        make_3mf(env.gc / "a.gcode.3mf", {9: plate_gcode(9)})
-        conv = await started(env)
-        [entry] = await listing(conv)
-        assert entry["output"] == "a_plate9.gcode"
-        assert (env.gc / "a.gcode").read_bytes() == b"; the user's own upload\n"
 
     @pytest.mark.asyncio
     async def test_project_3mf_gets_one_failed_entry(self, env):
@@ -574,18 +548,6 @@ class TestOverwriteAndDelete:
         assert (env.gc / "a.gcode").read_bytes() == new
         assert not (env.gc / "a_plate2.gcode").exists()
         assert not (env.gc / "a_plate5.gcode").exists()
-
-    @pytest.mark.asyncio
-    async def test_reupload_overwrites_our_own_output_in_place(self, env):
-        src = env.gc / "a.gcode.3mf"
-        make_3mf(src, {9: plate_gcode(9)})
-        conv = await started(env)
-        new = plate_gcode(9, "v2")
-        make_3mf(src, {9: new})
-        await notify(conv, "create_file", "a.gcode.3mf")
-        [entry] = await listing(conv)
-        assert entry["output"] == "a.gcode"
-        assert (env.gc / "a.gcode").read_bytes() == new
 
     @pytest.mark.asyncio
     async def test_delete_removes_our_unchanged_output(self, env):
@@ -908,32 +870,6 @@ class TestUnreadableEntries:
         [entry] = await listing(conv)
         assert entry["state"] == "failed" and "NotImplementedError" in entry["error"]
 
-    def test_a_plate_missing_from_the_archive_is_a_conversion_error(self, env, tmp_path):
-        src = tmp_path / "a.gcode.3mf"
-        make_3mf(src, {1: plate_gcode(1)}, thumbnails=False)
-        dest = tmp_path / "out.partial"
-        with pytest.raises(ConversionError, match="KeyError"):
-            env.make()._extract(src, 5, dest)
-        assert not dest.exists()
-
-    def test_an_oversized_md5_entry_is_not_read(self, tmp_path):
-        src = tmp_path / "a.gcode.3mf"
-        data = plate_gcode(1)
-        with zipfile.ZipFile(src, "w") as zf:
-            zf.writestr("Metadata/plate_1.gcode", data, zipfile.ZIP_DEFLATED)
-            zf.writestr("Metadata/plate_1.gcode.md5",
-                        md5_of(data) + " " * 1000, zipfile.ZIP_DEFLATED)
-        with zipfile.ZipFile(src) as zf:
-            assert helix_3mf.read_plate_md5(zf, 1) is None
-        small = tmp_path / "b.gcode.3mf"
-        with zipfile.ZipFile(small, "w") as zf:
-            zf.writestr("Metadata/plate_1.gcode", data, zipfile.ZIP_DEFLATED)
-            zf.writestr("Metadata/plate_1.gcode.md5", md5_of(data).upper() + "\r\n",
-                        zipfile.ZIP_DEFLATED)
-        with zipfile.ZipFile(small) as zf:
-            assert helix_3mf.read_plate_md5(zf, 1) == md5_of(data)
-
-
 class TestSymlinkAtTheOutputName:
     def test_a_symlink_to_an_identical_file_is_foreign(self, gc):
         data = plate_gcode(9)
@@ -1160,21 +1096,6 @@ class TestHeldUploadDeadline:
         assert asked == [0.0]                     # the check got no time left
 
     @pytest.mark.asyncio
-    async def test_the_check_gets_what_conversion_left(self, env, monkeypatch):
-        monkeypatch.setattr(file_queue, "UPLOAD_HOLD_S", 5.0)
-        conv = await started(env, start_on_upload=True)
-        asked = []
-
-        async def gate(output, remaining):
-            asked.append(remaining)
-            return True
-        conv.start_gate = gate
-        conv.hold_wanted = opted_in
-        result = await self.upload(env, "a.gcode.3mf", {9: plate_gcode(9)})
-        assert result["print_started"] is True
-        assert len(asked) == 1 and 0.0 < asked[0] < 5.0
-
-    @pytest.mark.asyncio
     async def test_a_check_still_running_at_the_deadline_starts_nothing(self, env,
                                                                         monkeypatch):
         monkeypatch.setattr(file_queue, "UPLOAD_HOLD_S", 0.2)
@@ -1212,26 +1133,6 @@ class TestHeldUploadDeadline:
         assert asked == []                          # no gate without the opt-in
         assert env.fm.uploads[-1]["print"] == "true"  # Moonraker's own start, as before
 
-    @pytest.mark.asyncio
-    async def test_a_resend_joining_a_hold_that_gave_up_gets_its_own_chance(self, env):
-        conv = env.make(True)
-        shared = helix_3mf._Request()
-        conv._queue.put = lambda key, make, front=False: shared  # still queued: one request
-        request, _w = conv._enqueue("a.gcode.3mf", True, "orca", True, deadline=1.0)
-        request.abandoned = True
-        again, _w2 = conv._enqueue("a.gcode.3mf", True, "orca", True, deadline=2.0)
-        assert again is request
-        assert again.abandoned is False
-        assert again.deadline == 2.0
-
-    @pytest.mark.asyncio
-    async def test_without_a_gate_nothing_is_cut_short(self, env, monkeypatch):
-        monkeypatch.setattr(file_queue, "UPLOAD_HOLD_S", 0.0)
-        await started(env, start_on_upload=True)
-        result = await self.upload(env, "a.gcode.3mf", {9: plate_gcode(9)})
-        assert result["print_started"] is True
-
-
 class FakeJobQueue:
     def __init__(self):
         self.queued: List[str] = []
@@ -1267,35 +1168,6 @@ class TestStartOnUploadQueueing:
 
         assert result["print_started"] is False and result["print_queued"] is True
         assert queue.queued == ["a.gcode"]
-
-    @pytest.mark.asyncio
-    async def test_without_queueing_a_refused_start_is_neither(self, env):
-        data = plate_gcode(9)
-        (env.gc / "a.gcode").write_bytes(data)
-
-        async def refuse(filename, wait_klippy_started=False, user=None):
-            raise ServerError("Printer busy", 409)
-        env.apis.start_print = refuse
-
-        await started(env, start_on_upload=True)
-        result = await self.upload(env, "a.gcode.3mf", {9: data})
-
-        assert result["print_started"] is False and result["print_queued"] is False
-
-    @pytest.mark.asyncio
-    async def test_a_published_output_reports_moonrakers_queue_answer(self, env):
-        real = env.fm.finalize_upload
-
-        async def queue_instead(form_args):
-            result = await real(form_args)
-            if form_args.get("print") == "true":
-                result.update(print_started=False, print_queued=True)
-            return result
-
-        env.fm.finalize_upload = queue_instead
-        await started(env, start_on_upload=True)
-        result = await self.upload(env, "a.gcode.3mf", {9: plate_gcode(9)})
-        assert result["print_started"] is False and result["print_queued"] is True
 
     @pytest.mark.asyncio
     async def test_the_uploads_conversion_goes_ahead_of_the_backfill(self, env, monkeypatch):

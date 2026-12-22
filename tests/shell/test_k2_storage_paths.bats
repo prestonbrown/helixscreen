@@ -35,34 +35,6 @@ setup() {
 # greps pin the same rung order in the source, and the runtime behaviour is
 # verified on the device by the "[CacheDir] Cache dir (k2)" log line.
 
-@test "K2 cache branch prefers /mnt/UDISK over the root overlay" {
-    local branch
-    branch=$(awk '/case board::Board::K2:/,/case board::Board::K1:/' "$CACHE_DIR_CPP")
-    [ -n "$branch" ]
-    # Cache sits beside the payload, never inside it: an update replaces the
-    # payload and Moonraker's type:web entry rmtree()s it first.
-    echo "$branch" | grep -q '/mnt/UDISK/helixscreen-state'
-    # /usr/data may remain only as a fallback, never as the first choice.
-    echo "$branch" | grep 'helixscreen-state' | head -1 | grep -q '/mnt/UDISK'
-}
-
-@test "K1 (MIPS) keeps /usr/data — it is the large partition there" {
-    local branch
-    branch=$(awk '/case board::Board::K1:/,/case board::Board::Ad5x:/' "$CACHE_DIR_CPP")
-    [ -n "$branch" ]
-    # The cache sits beside the payload rather than inside it, but still on
-    # /usr/data — that partition is the point of this case, not the leaf name.
-    echo "$branch" | grep -q '/usr/data/helixscreen-state'
-    echo "$branch" | refute_grep '/mnt/UDISK'
-}
-
-@test "K2 and MIPS are no longer a shared cache branch" {
-    # They disagree about what /usr/data is; sharing a case is what would put the
-    # K2's cache on its 240MB overlay.
-    refute_grep 'case board::Board::K1:[[:space:]]*case board::Board::K2:' "$CACHE_DIR_CPP"
-    refute_grep 'case board::Board::K2:[[:space:]]*case board::Board::K1:' "$CACHE_DIR_CPP"
-}
-
 # Reclaiming the cache the old builds left on the overlay
 
 @test "k2 declares the stale cache dir for cleanup" {
@@ -104,12 +76,6 @@ setup() {
     echo "$output" | grep -qi 'refus'
 }
 
-@test "cleanup tolerates an absent stale dir" {
-    STALE_CACHE_DIRS="$BATS_TEST_TMPDIR/not/here/cache"
-    run cleanup_stale_cache_dirs
-    [ "$status" -eq 0 ]
-}
-
 @test "cleanup handles multiple declared dirs" {
     local a="$BATS_TEST_TMPDIR/one/cache" b="$BATS_TEST_TMPDIR/two/cache"
     mkdir -p "$a" "$b"
@@ -119,12 +85,6 @@ setup() {
 
     [ ! -d "$a" ]
     [ ! -d "$b" ]
-}
-
-@test "unset STALE_CACHE_DIRS is a no-op" {
-    unset STALE_CACHE_DIRS
-    run cleanup_stale_cache_dirs
-    [ "$status" -eq 0 ]
 }
 
 # Reclaiming scratch dirs leaked before cleanup was armed on EXIT

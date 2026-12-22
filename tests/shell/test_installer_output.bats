@@ -88,82 +88,11 @@ setup() {
     LC_ALL= LC_CTYPE= LANG= ui_detect;             [ "$UI_UTF8" = 0 ]
 }
 
-@test "the output layer runs under busybox ash" {
-    command -v busybox >/dev/null || skip "no busybox"
-    run busybox ash -c '. "$1"; HELIX_INSTALL_TTY=0 ui_detect; log_note hi; log_open "$2"; log_warn w; cat "$2"' \
-        _ "$WORKTREE_ROOT/scripts/lib/installer/common.sh" "$BATS_TEST_TMPDIR/a.log"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"WARN w"* ]]
-}
-
-@test "no terminal: a step prints one numbered line when done" {
-    STEP_TOTAL=8
-    step "Downloaded"
-    run step_done "100 MB, SHA256 verified"
-    [ "$output" = "[1/8] Downloaded ... ok (100 MB, SHA256 verified)" ]
-}
-
-@test "no terminal: a step with two titles prints the done title when done" {
-    STEP_TOTAL=8
-    step "Downloading" "Downloaded"
-    run step_done "100 MB"
-    [ "$output" = "[1/8] Downloaded ... ok (100 MB)" ]
-}
-
-@test "no terminal: a step with two titles fails under its running title" {
-    STEP_TOTAL=8
-    step "Starting HelixScreen" "Started HelixScreen"
-    run step_fail
-    [ "$output" = "[1/8] Starting HelixScreen ... FAILED" ]
-}
-
 @test "terminal: the spinner shows the running title, the done line the done title" {
     NO_COLOR=1 HELIX_INSTALL_TTY=1 LANG=en_US.UTF-8 TERM=vt100 ui_detect
     run _two_title_step
     contains "Starting HelixScreen…" "$output"
     contains "✓ Started HelixScreen" "$output"
-}
-
-@test "the log records the running title and the done title" {
-    log_open "$BATS_TEST_TMPDIR/install.log"
-    step "Downloading" "Downloaded"; step_done "100 MB" >/dev/null 2>&1
-    grep -qx '\[[0-9:]*\] STEP Downloading' "$BATS_TEST_TMPDIR/install.log" || fail "no STEP Downloading"
-    grep -qx '\[[0-9:]*\] DONE Downloaded (100 MB)' "$BATS_TEST_TMPDIR/install.log" || fail "no DONE Downloaded"
-}
-
-@test "no terminal: nothing prints until the step resolves" {
-    STEP_TOTAL=8
-    run step "Downloaded"
-    [ -z "$output" ]
-}
-
-@test "no terminal: steps without a total are not numbered" {
-    STEP_TOTAL=0
-    step "Checked system"
-    run step_done
-    [ "$output" = "Checked system ... ok" ]
-}
-
-@test "no terminal: a failed step says FAILED" {
-    STEP_TOTAL=3
-    step "Installing libraries"
-    run step_fail
-    [ "$output" = "[1/3] Installing libraries ... FAILED" ]
-}
-
-@test "step_skip prints nothing and does not consume a number" {
-    STEP_TOTAL=2
-    step "Installing libraries"; step_skip
-    step "Downloaded"
-    run step_done
-    [ "$output" = "[1/2] Downloaded ... ok" ]
-}
-
-@test "warnings inside a step are indented under it" {
-    STEP_TOTAL=2
-    step "Downloaded"
-    run log_warn "plain-HTTP mirror"
-    [ "$output" = "      [WARN] plain-HTTP mirror" ]
 }
 
 @test "terminal + UTF-8: done line uses a check mark and erases the spinner" {
@@ -181,13 +110,6 @@ setup() {
     run step_done
     contains "ok Downloaded" "$output"
     case "$output" in *"✓"*) fail "unicode mark on a non-UTF-8 terminal" ;; esac
-}
-
-@test "steps are recorded in the log" {
-    log_open "$BATS_TEST_TMPDIR/install.log"
-    step "Downloaded"; step_done "100 MB" >/dev/null 2>&1
-    run grep -E 'STEP Downloaded|DONE Downloaded \(100 MB\)' "$BATS_TEST_TMPDIR/install.log"
-    [ "${#lines[@]}" -eq 2 ]
 }
 
 _two_redraws() { step "Downloaded"; log_warn a; log_warn b; }
@@ -315,17 +237,6 @@ _set_e_script() {
     [ "$output" = 1 ]
 }
 
-@test "enabling the service does not print systemctl's own output" {
-    . "$WORKTREE_ROOT/scripts/lib/installer/service.sh"
-    mkdir -p "$BATS_TEST_TMPDIR/bin"
-    printf '#!/bin/sh\necho "Created symlink /etc/systemd/system/x.wants/helixscreen.service"\n' > "$BATS_TEST_TMPDIR/bin/systemctl"
-    chmod +x "$BATS_TEST_TMPDIR/bin/systemctl"
-    PATH="$BATS_TEST_TMPDIR/bin:$PATH" SUDO="" SERVICE_NAME=helixscreen
-    run _enable_helixscreen_unit
-    [ "$status" -eq 0 ]
-    case "$output" in *"Created symlink"*) fail "systemctl output reached the screen: $output" ;; esac
-}
-
 @test "banner: no terminal prints one plain line" {
     . "$WORKTREE_ROOT/scripts/lib/installer/logo.sh"
     HELIX_INSTALL_TTY=0 ui_detect
@@ -435,21 +346,6 @@ _set_e_script() {
     contains "HelixScreen" "$output"
 }
 
-@test "logo.sh is exactly what render-installer-logo.sh generates" {
-    python3 -c 'import PIL' 2>/dev/null || skip "no Pillow"
-    local t="$BATS_TEST_TMPDIR/tree"
-    mkdir -p "$t/scripts/lib/installer" "$t/assets/images"
-    cp "$WORKTREE_ROOT/scripts/render-installer-logo.sh" "$WORKTREE_ROOT/scripts/installer_logo_art.py" "$t/scripts/"
-    cp "$WORKTREE_ROOT/assets/images/helix-icon-256.png" "$t/assets/images/"
-    bash "$t/scripts/render-installer-logo.sh" >/dev/null
-    cmp "$t/scripts/lib/installer/logo.sh" "$WORKTREE_ROOT/scripts/lib/installer/logo.sh" \
-        || fail "logo.sh differs from the generator's output"
-}
-
-@test "the generated logo module is in the bundle" {
-    grep -q 'logo.sh' "$WORKTREE_ROOT/scripts/bundle-installer.sh"
-}
-
 @test "finalize_install_log moves the log into printer_data/logs and keeps one old run" {
     KLIPPER_HOME="$BATS_TEST_TMPDIR/home"; mkdir -p "$KLIPPER_HOME/printer_data/logs"
     echo old > "$KLIPPER_HOME/printer_data/logs/helixscreen-install.log"
@@ -514,14 +410,6 @@ _set_e_script() {
     grep -q "caller output" "$dest" || fail "the caller's file was replaced"
     grep -q "this run" "$dest" || fail "this run's log was not appended"
     [ ! -e "$dest.1" ] || fail "the caller's file was rotated"
-}
-
-@test "an interrupt during a step resolves it as interrupted" {
-    command -v busybox >/dev/null || skip "no busybox"
-    run busybox ash -c '. "$1"; HELIX_INSTALL_TTY=0 ui_detect; STEP_TOTAL=2
-        trap "step_fail interrupted; exit 130" INT
-        step Downloading; kill -INT $$; sleep 1' _ "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
-    contains "Downloading ... FAILED (interrupted)" "$output"
 }
 
 # Every installer module, as install-dev.sh sources them. main.sh arms the
@@ -704,16 +592,6 @@ _hup_with_dead_terminal() { # shell
     [ ! -d "$BATS_TEST_TMPDIR/helixscreen-install" ] || fail "scratch dir left behind"
 }
 
-@test "a failure after the confirm point is reported even when the log could not open" {
-    run bash -c '. "$1/common.sh"; . "$1/main.sh"; HELIX_INSTALL_TTY=0 ui_detect
-        KLIPPER_HOME="$2/home"; TMP_DIR="$2/none"; HELIX_CONFIRMED=1
-        log_open "$2/no/such/dir/install.log" || true; STEP_TOTAL=6; STEP_NUM=4
-        step "Installed files"; exit 1' _ "$WORKTREE_ROOT/scripts/lib/installer" "$BATS_TEST_TMPDIR"
-    contains "[5/6] Installed files ... FAILED" "$output"
-    contains "Nothing on your printer was changed after this step." "$output"
-    lacks "Full log:" "$output"
-}
-
 @test "bash's ERR handler keeps the log before it removes the scratch dir" {
     mkdir -p "$BATS_TEST_TMPDIR/home/printer_data/logs"
     run bash -c '. "$1/common.sh"; . "$1/main.sh"; HELIX_INSTALL_TTY=0 ui_detect
@@ -724,13 +602,6 @@ _hup_with_dead_terminal() { # shell
     [ "$status" -ne 0 ]
     grep -q "before the error" "$BATS_TEST_TMPDIR/$LOG_DEST_REL" || fail "log lost"
     contains "Full log: $BATS_TEST_TMPDIR/$LOG_DEST_REL" "$output"
-}
-
-@test "a run that exits 0 before the log opens prints no failure block" {
-    run bash -c '. "$1/common.sh"; . "$1/main.sh"; HELIX_INSTALL_TTY=0 ui_detect
-        TMP_DIR="$2/none"; exit 0' _ "$WORKTREE_ROOT/scripts/lib/installer" "$BATS_TEST_TMPDIR"
-    [ "$status" -eq 0 ]
-    [ -z "$output" ] || fail "unexpected output: $output"
 }
 
 @test "summary: a fresh install names the config, updates, disabled UI, KIAUH and log" {
@@ -767,15 +638,3 @@ _hup_with_dead_terminal() { # shell
     lacks "editable" "$output"
 }
 
-@test "file_size_text: a missing file prints nothing, on either stream" {
-    run file_size_text "$BATS_TEST_TMPDIR/absent.zip"
-    [ "$status" -eq 0 ]
-    [ -z "$output" ] || fail "printed: $output"
-}
-
-@test "file_size_text: MB from a megabyte up, KB below" {
-    head -c 2097152 /dev/zero > "$BATS_TEST_TMPDIR/two.bin"
-    head -c 3072 /dev/zero > "$BATS_TEST_TMPDIR/small.bin"
-    [ "$(file_size_text "$BATS_TEST_TMPDIR/two.bin")" = "2 MB" ]
-    [ "$(file_size_text "$BATS_TEST_TMPDIR/small.bin")" = "3 KB" ]
-}

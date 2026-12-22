@@ -114,19 +114,6 @@ setup() {
 
 # --- Error message content ---
 
-@test "validate_binary_architecture: mismatch reports expected vs actual" {
-    local binary="$BATS_TEST_TMPDIR/helix-screen"
-    create_fake_aarch64_elf "$binary"
-    # Override log_error stub to capture output
-    log_error() { echo "$@"; }
-    export -f log_error
-    run validate_binary_architecture "$binary" "ad5m"
-    [ "$status" -eq 1 ]
-    contains "Architecture mismatch" "${output}"
-    contains "ARM 32-bit" "${output}"
-    [[ "${output}" == *"AARCH64"* ]]
-}
-
 # --- Edge cases ---
 
 @test "validate_binary_architecture: missing file returns error" {

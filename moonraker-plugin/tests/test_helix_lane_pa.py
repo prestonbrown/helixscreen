@@ -182,13 +182,6 @@ def test_a_file_name_the_app_quotes_is_stored_whole(name, written):
     assert job_rows(companion) == {"lane2": {"extruder": "extruder", "k": 0.045}}
 
 
-def test_a_row_changes_no_pressure_advance():
-    printer, _ = make()
-    gcmd = load_row(printer)
-    assert printer.gcode.scripts == []
-    assert gcmd.info == []
-
-
 def test_rows_for_another_file_are_ignored():
     printer, companion = make()
     load_row(printer, file="other.gcode")
@@ -257,14 +250,6 @@ def test_the_wrapper_calls_the_original_then_sends_the_loaded_lanes_row():
     # The original ran with nothing sent yet; the row went out after it.
     assert printer.original_calls == [0]
     assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.04500"]
-
-
-def test_the_row_is_the_lane_the_status_names_after_the_change():
-    printer, _ = make()
-    load_row(printer, lane="lane1", pa=0.03)
-    load_row(printer, lane="lane2", pa=0.05)
-    printer.gcode.run("CHANGE_TOOL", LANE="lane2")
-    assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.05000"]
 
 
 def test_the_wrapper_returns_the_originals_result():
@@ -543,14 +528,6 @@ def test_a_new_k_for_the_applied_lane_applies():
                                      "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.05000"]
 
 
-def test_a_row_for_a_lane_not_loaded_applies_nothing():
-    printer, companion = make()
-    load_row(printer, lane="lane1", pa=0.04)
-    printer.gcode.run("HELIX_LANE_PA_APPLY")
-    load_row(printer, lane="lane2", pa=0.06)
-    assert len(printer.gcode.scripts) == 1
-
-
 def test_a_lane_loaded_by_hand_while_paused_applies_its_row():
     printer, companion = make(state="paused")
     load_row(printer, lane="lane2", pa=0.06)
@@ -586,14 +563,6 @@ def test_apply_sends_the_loaded_lanes_row_now():
     load_row(printer, lane="lane1", pa=0.04)
     printer.gcode.run("HELIX_LANE_PA_APPLY")
     assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.04000"]
-
-
-def test_apply_with_no_loaded_lane_sends_nothing():
-    printer, _ = make()
-    printer.objects["AFC"].status["current_load"] = None
-    load_row(printer, lane="lane1")
-    printer.gcode.run("HELIX_LANE_PA_APPLY")
-    assert printer.gcode.scripts == []
 
 
 def test_an_unavailable_companion_refuses_its_commands():

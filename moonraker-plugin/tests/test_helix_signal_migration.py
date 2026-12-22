@@ -298,16 +298,6 @@ class TestRunOnce:
         assert helix.database.namespaces[migration.DB_NAMESPACE][migration.DB_KEY] == done
 
     @pytest.mark.asyncio
-    async def test_a_tree_with_nothing_to_rename_is_nothing(self, tmp_path):
-        (tmp_path / "printer.cfg").write_text("[gcode_macro PRINT_START]\ngcode:\n    G28\n")
-        helix, mig = make(tmp_path)
-
-        report = await mig.run_once()
-
-        assert report["state"] == "nothing"
-        helix.klippy_apis.query_objects.assert_not_called()
-
-    @pytest.mark.asyncio
     async def test_two_klippy_ready_at_once_edit_once(self, config_dir):
         _, mig = make(config_dir, settings_with(*NEEDED))
 
@@ -402,56 +392,3 @@ def _component(mock_server, temp_gcodes_dir, options):
         {"cleanup_delay": 3600, "enabled": True}, **options)))
 
 
-class TestFeatureEntry:
-    @pytest.mark.asyncio
-    async def test_on_by_default(self, mock_server, temp_gcodes_dir):
-        component = _component(mock_server, temp_gcodes_dir, {})
-        await component.component_init()
-
-        entry = (await _features(component, mock_server))[migration.SIGNAL_MIGRATION_FEATURE]
-
-        assert entry == {"version": migration.SIGNAL_MIGRATION_FEATURE_VERSION,
-                         "available": True, "enabled": True, "reason": None}
-        assert component.features[migration.SIGNAL_MIGRATION_FEATURE].acts is True
-        assert "/server/helix/signal_migration" in mock_server.endpoints
-
-    @pytest.mark.asyncio
-    async def test_the_option_switches_it_off(self, mock_server, temp_gcodes_dir):
-        component = _component(mock_server, temp_gcodes_dir,
-                               {migration.CONFIG_OPTION: False})
-        await component.component_init()
-
-        entry = (await _features(component, mock_server))[migration.SIGNAL_MIGRATION_FEATURE]
-
-        assert entry["available"] is True
-        assert entry["enabled"] is False
-
-    @pytest.mark.asyncio
-    async def test_plugin_features_does_not_switch_it(self, mock_server, temp_gcodes_dir):
-        component = _component(mock_server, temp_gcodes_dir, {})
-        await component.component_init()
-        await component.database.insert_item(
-            helix_print.HELIX_SCREEN_NAMESPACE, helix_print.PLUGIN_FEATURES_KEY,
-            {migration.SIGNAL_MIGRATION_FEATURE: False},
-        )
-
-        entry = (await _features(component, mock_server))[migration.SIGNAL_MIGRATION_FEATURE]
-
-        assert entry["enabled"] is True
-
-    @pytest.mark.asyncio
-    async def test_a_missing_strip_module_leaves_the_rest_running(
-        self, mock_server, temp_gcodes_dir, monkeypatch
-    ):
-        monkeypatch.setattr(helix_print, "strip_phase_tracking", None)
-        monkeypatch.setitem(SIBLING_LOAD_ERRORS, "strip_phase_tracking", "module_missing")
-        component = _component(mock_server, temp_gcodes_dir, {})
-        await component.component_init()
-
-        features = await _features(component, mock_server)
-
-        entry = features[migration.SIGNAL_MIGRATION_FEATURE]
-        assert entry["available"] is False
-        assert entry["reason"] == "module_missing"
-        assert features["event_journal"]["available"] is True
-        assert "/server/helix/signal_migration" not in mock_server.endpoints

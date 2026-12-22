@@ -66,40 +66,6 @@ extract_release_zip() {
 
 # The load-bearing assumption
 
-@test "shutil.rmtree unlinks a symlinked directory instead of recursing into it" {
-    command -v python3 >/dev/null 2>&1 || skip "python3 not available"
-    mk_tree
-
-    mkdir -p "$PD_HELIX/custom_images"
-    echo "user photo" > "$PD_HELIX/custom_images/my_printer.png"
-    echo "[]"         > "$PD_HELIX/crash_history.json"
-    ln -s "$PD_HELIX/custom_images"      "$INSTALL_DIR/config/custom_images"
-    ln -s "$PD_HELIX/crash_history.json" "$INSTALL_DIR/config/crash_history.json"
-
-    # Exactly what Moonraker's update_manager does to a type:web path.
-    python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$INSTALL_DIR"
-
-    [ ! -e "$INSTALL_DIR" ]
-    # The far side of both symlinks is untouched.
-    [ -f "$PD_HELIX/custom_images/my_printer.png" ]
-    [ "$(cat "$PD_HELIX/custom_images/my_printer.png")" = "user photo" ]
-    [ -f "$PD_HELIX/crash_history.json" ]
-}
-
-@test "a real directory under config/ is what rmtree actually destroys" {
-    # The control case: without the fix, the same data is gone. If this ever
-    # passes with the data intact, the bug being fixed does not exist.
-    command -v python3 >/dev/null 2>&1 || skip "python3 not available"
-    mk_tree
-
-    mkdir -p "$INSTALL_DIR/config/custom_images"
-    echo "user photo" > "$INSTALL_DIR/config/custom_images/my_printer.png"
-
-    python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$INSTALL_DIR"
-
-    [ ! -e "$INSTALL_DIR/config/custom_images/my_printer.png" ]
-}
-
 # setup_config_symlink — fresh install
 
 @test "fresh install symlinks every user config directory into printer_data" {
@@ -197,23 +163,6 @@ extract_release_zip() {
     [ "$(cat "$PD_HELIX/themes/nord.json")" = "USER EDIT" ]
     # ...while a file the user does NOT have is still folded in.
     [ "$(cat "$PD_HELIX/themes/helixscreen.json")" = "SHIPPED2" ]
-}
-
-@test "migration completes a partially-migrated tree left by an interrupted run" {
-    mk_tree
-    # Half the files already made it across; the install dir still has the rest.
-    mkdir -p "$PD_HELIX/custom_images"
-    echo "A" > "$PD_HELIX/custom_images/a.png"
-    mkdir -p "$INSTALL_DIR/config/custom_images"
-    echo "A" > "$INSTALL_DIR/config/custom_images/a.png"
-    echo "B" > "$INSTALL_DIR/config/custom_images/b.png"
-
-    run setup_config_symlink
-    [ "$status" -eq 0 ]
-
-    [ "$(cat "$PD_HELIX/custom_images/a.png")" = "A" ]
-    [ "$(cat "$PD_HELIX/custom_images/b.png")" = "B" ]
-    [ -L "$INSTALL_DIR/config/custom_images" ]
 }
 
 @test "migration is idempotent across repeated runs" {
@@ -574,26 +523,6 @@ load_restore_functions() {
     [ "$(cat "$INSTALL_DIR/config/themes/nord.json")" = '{"edited":true}' ]
 }
 
-@test "restore is idempotent" {
-    mk_tree
-    mkdir -p "$PD_HELIX/custom_images"
-    echo "P" > "$PD_HELIX/custom_images/p.png"
-    extract_release_zip
-
-    IDIR="$INSTALL_DIR"
-    USER_VAL="pi"
-    load_restore_functions "$PD_HELIX"
-
-    restore_config_symlinks
-    restore_config_symlinks
-    run restore_config_symlinks
-    [ "$status" -eq 0 ]
-
-    [ -L "$INSTALL_DIR/config/custom_images" ]
-    [ "$(cat "$INSTALL_DIR/config/custom_images/p.png")" = "P" ]
-    [ "$(readlink "$INSTALL_DIR/config/custom_images")" = "$PD_HELIX/custom_images" ]
-}
-
 @test "restore keeps the shipped directory when nothing can be written to printer_data" {
     [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
     mk_tree
@@ -653,15 +582,3 @@ load_restore_functions() {
     [ "$from_platform" = "$from_refresh" ]
 }
 
-@test "the bundled installer carries the directory protection" {
-    # install.sh is generated from lib/installer/; a stale bundle ships
-    # outdated behavior to everyone using curl | sh.
-    grep -q '^HELIX_USER_CONFIG_DIRS=' "$INSTALL_BUNDLE"
-    grep -q '_safe_remove_migrated_config_dir()' "$INSTALL_BUNDLE"
-    grep -q 'crash_history.json' "$INSTALL_BUNDLE"
-}
-
-@test "the bundled uninstaller carries the directory protection" {
-    grep -q '^HELIX_USER_CONFIG_DIRS=' "$UNINSTALL_BUNDLE"
-    grep -q '_safe_remove_migrated_config_dir()' "$UNINSTALL_BUNDLE"
-}

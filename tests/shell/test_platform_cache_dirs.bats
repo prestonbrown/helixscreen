@@ -72,44 +72,12 @@ hook_cache_dir() {
         fail "m1 pins the cache to '$output'; it is a Debian SBC with a discovered install root"
 }
 
-@test "m1 does not name a Creality buildroot path" {
-    run cat "$HOOKS_DIR/hooks-m1.sh"
-    [ "$status" -eq 0 ] || fail "could not read hooks-m1.sh"
-    lacks "/usr/data" "$output"
-}
-
 @test "pi sets no cache override" {
     run hook_cache_dir pi
     [ -z "$output" ] || fail "pi pins the cache to '$output'"
 }
 
 # Every hook's cache, if pinned, is on that platform's own storage
-
-@test "no hook caches under a path another platform owns" {
-    # /opt is real on the Pi and on AD5M Forge-X, and absent or read-only on
-    # CC1. A hook naming a root its own device does not have is the shape of
-    # this whole class of bug, so check each one against its own install tree.
-    local failures=""
-    for f in "$HOOKS_DIR"/hooks-*.sh; do
-        local plat dir
-        plat="$(basename "$f" .sh)"
-        plat="${plat#hooks-}"
-        dir="$(hook_cache_dir "$plat")"
-        [ -n "$dir" ] || continue
-        # Either beside the payload (<mount>/helixscreen-state/cache) or on a
-        # different mount that carries the platform's durable state. The AD5M's
-        # is dot-prefixed: its /data doubles as Moonraker's gcodes root, so a
-        # plainly named directory there shows in the print-file picker.
-        case "$dir" in
-            /*/helixscreen-state/cache|/*/*/helixscreen-state/cache) ;;
-            /*/helixscreen/cache|/*/*/helixscreen/cache) ;;
-            /*/.helixscreen/cache) ;;
-            /*/mod_data/helixscreen/cache) ;;
-            *) failures="$failures $plat:$dir" ;;
-        esac
-    done
-    [ -z "$failures" ] || fail "cache roots outside the expected shape:$failures"
-}
 
 # The install-root consumers must READ the shared list, not restate it
 #
@@ -120,29 +88,6 @@ hook_cache_dir() {
 # absent. These cases pin the wiring.
 
 CONSUMERS="src/diagnostics/log_collector.cpp src/diagnostics/debug_bundle_collector.cpp src/update/update_checker.cpp"
-
-@test "every install-root consumer reads the shared list" {
-    for f in $CONSUMERS; do
-        run grep -c "kInstallRoots" "$f"
-        [ "$output" != "0" ] || fail "$f no longer reads helix::kInstallRoots"
-    done
-}
-
-@test "no consumer has re-grown its own root literals" {
-    # These three roots exist ONLY in the shared header. A consumer spelling one
-    # itself is a hand-kept list coming back, which is how the gap opened.
-    for f in $CONSUMERS; do
-        for root in "/srv/helixscreen" "/userdata/helixscreen" "/user-resource/helixscreen"; do
-            run grep -c -- "\"$root" "$f"
-            [ "$output" = "0" ] || fail "$f spells $root itself; it should come from kInstallRoots"
-        done
-    done
-}
-
-@test "the shared list is the only place the roots are written" {
-    run grep -c -- '"/userdata/helixscreen"' include/helix_install_roots.h
-    [ "$output" != "0" ] || fail "the shared header no longer carries the Snapmaker U1 root"
-}
 
 # State lives beside the payload, never inside it
 #

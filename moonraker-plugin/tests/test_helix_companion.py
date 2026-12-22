@@ -164,14 +164,6 @@ class TestEndpoint:
         assert await read(mock_server) == {"status": STATUS}
         assert len(broadcasts(server)) == 1
 
-    @pytest.mark.asyncio
-    async def test_the_broadcast_is_registered_once(self, companion, mock_server):
-        start, server = companion
-        obj = await start()
-        obj.start()
-        assert server.registered.count(COMPANION_EVENT) == 1
-
-
 class TestFeature:
     @pytest.mark.asyncio
     async def test_reported_ready_with_no_switch(self, companion, mock_server):

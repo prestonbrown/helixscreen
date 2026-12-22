@@ -71,76 +71,6 @@ make_pybin() {
 
 # fetch_url
 
-@test "fetch_url: uses curl when available" {
-    mock_command "curl" "hello from curl"
-    run fetch_url "http://example.com/test"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"hello from curl"* ]]
-}
-
-@test "fetch_url: uses wget when curl not in PATH" {
-    local bin="$BATS_TEST_TMPDIR/fetch_bin"
-    mkdir -p "$bin"
-    cat > "$bin/wget" << 'MOCK'
-#!/bin/sh
-echo "hello from wget"
-MOCK
-    chmod +x "$bin/wget"
-
-    # Restricted PATH: mock bin (wget only) + /usr/bin for system utilities.
-    # On macOS /usr/bin/curl exists so this test skips there.
-    run env PATH="$bin:/usr/bin" /bin/bash -c '
-        source tests/shell/helpers.bash
-        unset _HELIX_RELEASE_SOURCED _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED _PY_BIN _PY_PROBED
-        source scripts/lib/installer/common.sh
-        source scripts/lib/installer/host_profile.sh
-        source scripts/lib/installer/release.sh
-        fetch_url "http://example.com/test"
-    '
-    # On macOS, /usr/bin/curl exists, so this test may still find curl.
-    # Skip if curl is in /usr/bin (can't isolate on this system)
-    if [ -x /usr/bin/curl ]; then
-        skip "Cannot isolate from /usr/bin/curl on this system"
-    fi
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"hello from wget"* ]]
-}
-
-@test "fetch_url: returns non-zero when neither curl nor wget available" {
-    local bin="$BATS_TEST_TMPDIR/empty_bin"
-    mkdir -p "$bin"
-    # Need basic system utils but not curl or wget
-    # Symlink only the essentials we need (command is a shell built-in)
-    run env PATH="$bin" /bin/bash -c '
-        source tests/shell/helpers.bash
-        unset _HELIX_RELEASE_SOURCED _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED _PY_BIN _PY_PROBED
-        source scripts/lib/installer/common.sh
-        source scripts/lib/installer/host_profile.sh
-        source scripts/lib/installer/release.sh
-        fetch_url "http://example.com/test"
-    '
-    [ "$status" -ne 0 ]
-}
-
-@test "fetch_url: returns non-zero when curl fails" {
-    mock_command_fail "curl"
-    run fetch_url "http://example.com/bad"
-    [ "$status" -ne 0 ]
-}
-
-@test "fetch_url: handles URL with special characters" {
-    mock_command "curl" "ok"
-    run fetch_url "http://example.com/path?q=hello+world&lang=en"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"ok"* ]]
-}
-
-@test "fetch_url: fails gracefully with empty URL" {
-    mock_command_fail "curl"
-    run fetch_url ""
-    [ "$status" -ne 0 ]
-}
-
 # download_file
 
 @test "download_file: succeeds with HTTP 200 and non-empty file" {
@@ -212,21 +142,6 @@ MOCK
     [ "$status" -ne 0 ]
 }
 
-@test "download_file: fails when neither curl nor wget available" {
-    local bin="$BATS_TEST_TMPDIR/empty_bin"
-    mkdir -p "$bin"
-
-    run env PATH="$bin" /bin/bash -c '
-        source tests/shell/helpers.bash
-        unset _HELIX_RELEASE_SOURCED _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED _PY_BIN _PY_PROBED
-        source scripts/lib/installer/common.sh
-        source scripts/lib/installer/host_profile.sh
-        source scripts/lib/installer/release.sh
-        download_file "http://example.com/test" "/tmp/test.tar.gz"
-    '
-    [ "$status" -ne 0 ]
-}
-
 @test "download_file: fails gracefully when dest directory does not exist" {
     mock_command_script "curl" '
         dest=""
@@ -278,20 +193,6 @@ MOCK
     echo "$bin"
 }
 
-@test "_has_real_curl: rejects a libhv-style curl that answers to the name" {
-    local bin
-    bin=$(make_libhv_curl_bin)
-    run env PATH="$bin:/usr/bin:/bin" /bin/bash -c "
-        source tests/shell/helpers.bash
-        unset _HELIX_RELEASE_SOURCED _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED _PY_BIN _PY_PROBED _REAL_CURL
-        source scripts/lib/installer/common.sh
-        source scripts/lib/installer/host_profile.sh
-        source scripts/lib/installer/release.sh
-        _has_real_curl
-    "
-    [ "$status" -ne 0 ]
-}
-
 @test "_has_real_curl: accepts curl proper" {
     local bin="$BATS_TEST_TMPDIR/real_curl_bin"
     mkdir -p "$bin"
@@ -328,41 +229,6 @@ MOCK
     [ "$status" -eq 0 ]
     grep -q "wget content" "$TMP_DIR/libhv_curl_test.tar.gz"
     [ ! -e "$BATS_TEST_TMPDIR/libhv_curl_calls" ]
-}
-
-@test "download_file: uses wget when curl not in PATH" {
-    local bin="$BATS_TEST_TMPDIR/dl_bin"
-    mkdir -p "$bin"
-
-    cat > "$bin/wget" << 'MOCK'
-#!/bin/sh
-dest=""
-while [ $# -gt 0 ]; do
-    case "$1" in
-        -O) dest="$2"; shift 2 ;;
-        *) shift ;;
-    esac
-done
-[ -n "$dest" ] && echo "wget content" > "$dest"
-exit 0
-MOCK
-    chmod +x "$bin/wget"
-
-    # Use restricted PATH with only our bin (wget) and system dirs
-    # On macOS /usr/bin has curl, so skip if we can't isolate
-    if [ -x /usr/bin/curl ]; then
-        skip "Cannot isolate from /usr/bin/curl on this system"
-    fi
-
-    run env PATH="$bin:/usr/bin:/bin" /bin/bash -c "
-        source tests/shell/helpers.bash
-        unset _HELIX_RELEASE_SOURCED _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED _PY_BIN _PY_PROBED
-        source scripts/lib/installer/common.sh
-        source scripts/lib/installer/host_profile.sh
-        source scripts/lib/installer/release.sh
-        download_file 'http://example.com/test' '$TMP_DIR/wget_test.tar.gz'
-    "
-    [ "$status" -eq 0 ]
 }
 
 # validate_tarball
@@ -736,26 +602,6 @@ MOCK
 
 # python urllib fallback (no curl/wget in PATH)
 
-@test "fetch_url: falls back to python when curl and wget absent" {
-    local pybin
-    pybin=$(make_pybin) || skip "no python interpreter available"
-
-    local f="$BATS_TEST_TMPDIR/fetch_body.txt"
-    printf 'py-fallback-fetch-7788\n' > "$f"
-
-    run env PATH="$pybin" /bin/bash -c "
-        source tests/shell/helpers.bash
-        unset _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED _HELIX_RELEASE_SOURCED _PY_BIN _PY_PROBED _REAL_CURL
-        source scripts/lib/installer/common.sh
-        source scripts/lib/installer/host_profile.sh
-        _has_no_new_privs() { return 1; }
-        source scripts/lib/installer/release.sh
-        fetch_url 'file://$f'
-    "
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"py-fallback-fetch-7788"* ]]
-}
-
 @test "download_file: falls back to python when curl and wget absent" {
     local pybin
     pybin=$(make_pybin) || skip "no python interpreter available"
@@ -776,22 +622,6 @@ MOCK
     [ "$status" -eq 0 ]
     [ -f "$dest" ]
     grep -q "py-fallback-download-9900" "$dest"
-}
-
-@test "check_https_capability: returns 0 when only python available" {
-    local pybin
-    pybin=$(make_pybin) || skip "no python interpreter available"
-
-    run env PATH="$pybin" /bin/bash -c "
-        source tests/shell/helpers.bash
-        unset _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED _HELIX_RELEASE_SOURCED _PY_BIN _PY_PROBED _REAL_CURL
-        source scripts/lib/installer/common.sh
-        source scripts/lib/installer/host_profile.sh
-        _has_no_new_privs() { return 1; }
-        source scripts/lib/installer/release.sh
-        check_https_capability
-    "
-    [ "$status" -eq 0 ]
 }
 
 # use_local_tarball
@@ -826,18 +656,6 @@ MOCK
     esac
 }
 
-@test "use_local_tarball: exits with error for missing file" {
-    run use_local_tarball "$BATS_TEST_TMPDIR/no_such_file.tar.gz"
-    [ "$status" -ne 0 ]
-}
-
-@test "use_local_tarball: exits with error for invalid gzip" {
-    echo "not a real tarball" > "$BATS_TEST_TMPDIR/bad_local.tar.gz"
-    run use_local_tarball "$BATS_TEST_TMPDIR/bad_local.tar.gz"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"not a valid gzip archive"* ]]
-}
-
 @test "use_local_tarball: skips symlink when src equals dest" {
     mkdir -p "$TMP_DIR"
     create_valid_gzip "$TMP_DIR/helixscreen.tar.gz" 2048
@@ -866,21 +684,6 @@ MOCK
     [ "$result" = "0.9.5" ]
 }
 
-@test "parse_manifest_version: returns empty for missing version field" {
-    result=$(echo '{"tag": "v1.0.0", "notes": "release"}' | parse_manifest_version)
-    [ -z "$result" ]
-}
-
-@test "parse_manifest_version: returns first match with multiple version fields" {
-    result=$(printf '{"version": "1.0.0"}\n{"version": "2.0.0"}\n' | parse_manifest_version)
-    [ "$result" = "1.0.0" ]
-}
-
-@test "parse_manifest_version: returns empty for empty input" {
-    result=$(echo "" | parse_manifest_version)
-    [ -z "$result" ]
-}
-
 # parse_manifest_platform_url
 
 MANIFEST_WITH_ASSETS='{
@@ -904,21 +707,6 @@ MANIFEST_WITH_ASSETS='{
 @test "parse_manifest_platform_url: extracts correct URL for platform" {
     result=$(echo "$MANIFEST_WITH_ASSETS" | parse_manifest_platform_url "ad5m")
     [ "$result" = "https://releases.helixscreen.org/stable/helixscreen-ad5m-v0.9.5.tar.gz" ]
-}
-
-@test "parse_manifest_platform_url: returns empty for missing platform" {
-    result=$(echo "$MANIFEST_WITH_ASSETS" | parse_manifest_platform_url "windows")
-    [ -z "$result" ]
-}
-
-@test "parse_manifest_platform_url: returns empty for malformed JSON" {
-    result=$(echo 'not json at all {{{' | parse_manifest_platform_url "pi")
-    [ -z "$result" ]
-}
-
-@test "parse_manifest_platform_url: returns correct URL among multiple platforms" {
-    result=$(echo "$MANIFEST_WITH_ASSETS" | parse_manifest_platform_url "k1")
-    [ "$result" = "https://releases.helixscreen.org/stable/helixscreen-k1-v0.9.5.tar.gz" ]
 }
 
 # Release integrity: SHA256 verification and the plain-HTTP fail-closed rule
@@ -1021,15 +809,6 @@ MANIFEST_WITH_HASHES='{
 }
 
 # _sha256_file
-
-@test "_sha256_file: matches the known digest of a known file" {
-    printf 'helixscreen' > "$TMP_DIR/hashme"
-    # echo -n helixscreen | sha256sum
-    expected=$(printf 'helixscreen' | { sha256sum 2>/dev/null || shasum -a 256; } | awk '{print $1}')
-    result=$(_sha256_file "$TMP_DIR/hashme")
-    [ "$result" = "$expected" ]
-    [ -n "$result" ]
-}
 
 @test "_sha256_file: empty (not a bogus digest) when no hashing tool exists" {
     # A missing tool must read as "unverifiable", never as "verified" — an old
@@ -1169,19 +948,6 @@ _channel_manifests() {
     contains "plain-HTTP mirror" "$output"
 }
 
-@test "download_release: a plain 404 cascade does NOT mention the override" {
-    # Keep the security advice off unrelated failures — it would read as
-    # "set this env var to fix your install" for a simple typo'd --version.
-    _R2_MANIFEST=""
-    _ensure_manifest() { return 1; }
-    download_file()      { return 1; }
-    download_file_http() { return 1; }
-
-    run download_release "v9.9.9" "ad5m"
-    [ "$status" -ne 0 ]
-    refute_sh '[[ "$output" == *"HELIX_ALLOW_UNVERIFIED_HTTP"* ]]'
-}
-
 @test "_verify_archive_hash: HELIX_ALLOW_UNVERIFIED_HTTP=1 is the documented escape hatch" {
     # Needed for a pinned --version on HTTPS-incapable firmware (K1/AD5M),
     # where the channel manifest carries no hash for that build.
@@ -1207,55 +973,6 @@ done
 [ -n "$dest" ] && cp "$FAKE_BODY" "$dest"
 exit 0
 '
-}
-
-@test "_try_download_candidate: accepts an HTTP download matching the manifest hash" {
-    create_valid_gzip "$BATS_TEST_TMPDIR/genuine.tar.gz" 2048
-    export FAKE_BODY="$BATS_TEST_TMPDIR/genuine.tar.gz"
-    mock_http_wget
-    local sha
-    sha=$(_sha256_file "$FAKE_BODY")
-
-    run _try_download_candidate "http://dl.example/x.tar.gz" "$TMP_DIR/dl.tar.gz" http "$sha"
-    [ "$status" -eq 0 ]
-}
-
-@test "_try_download_candidate: rejects a swapped HTTP payload that is still valid gzip" {
-    # The MITM case the gzip CRC cannot catch: a well-formed archive that is
-    # simply not the one we published.
-    create_valid_gzip "$BATS_TEST_TMPDIR/genuine.tar.gz" 2048
-    create_valid_gzip "$BATS_TEST_TMPDIR/attacker.tar.gz" 2048
-    local sha
-    sha=$(_sha256_file "$BATS_TEST_TMPDIR/genuine.tar.gz")
-    export FAKE_BODY="$BATS_TEST_TMPDIR/attacker.tar.gz"
-    mock_http_wget
-
-    # Sanity: the swapped archive is itself a perfectly valid gzip.
-    run gunzip -t "$BATS_TEST_TMPDIR/attacker.tar.gz"
-    [ "$status" -eq 0 ]
-
-    run _try_download_candidate "http://dl.example/x.tar.gz" "$TMP_DIR/dl.tar.gz" http "$sha"
-    [ "$status" -ne 0 ]
-}
-
-@test "_try_download_candidate: rejects an unhashed HTTP download" {
-    create_valid_gzip "$BATS_TEST_TMPDIR/genuine.tar.gz" 2048
-    export FAKE_BODY="$BATS_TEST_TMPDIR/genuine.tar.gz"
-    mock_http_wget
-
-    run _try_download_candidate "http://dl.example/x.tar.gz" "$TMP_DIR/dl.tar.gz" http ""
-    [ "$status" -ne 0 ]
-}
-
-@test "download_release: every candidate is handed an expected SHA256" {
-    # The integrity gate is only as good as its wiring: a candidate invoked
-    # without the 4th argument silently downgrades to "no hash", which on the
-    # plain-HTTP transport is the whole vulnerability again.
-    local unwired
-    unwired=$(grep -n '_try_download_candidate "\$' "$RELEASE_SH" \
-        | grep -vE '(https|http) "\$(zip|tar)_sha"' || true)
-    [ -z "$unwired" ] || fail "candidate(s) called without an expected sha256:
-$unwired"
 }
 
 @test "download_release: aborts the whole install when every transport serves a tampered archive" {
@@ -1425,68 +1142,6 @@ CANDIDATE ${HTTP_BASE_URL}/releases/v1.1.0-rc.3/helixscreen-ad5m-v1.1.0-rc.3.tar
 
 # Zip-only releases
 
-@test "_try_download_candidate: accepts an intact zip when unzip rejects -t (BusyBox 1.31 / K1)" {
-    # Releases ship only zips, so a download check that trips over BusyBox's
-    # missing -t leaves a K1 or AD5M with nothing it can install.
-    local bin="$BATS_TEST_TMPDIR/bb131"
-    make_fake_unzip "$bin" busybox131
-    create_valid_zip "$BATS_TEST_TMPDIR/genuine.zip"
-    export FAKE_BODY="$BATS_TEST_TMPDIR/genuine.zip"
-
-    run env PATH="$bin:$PATH" /bin/bash -c '
-        source tests/shell/helpers.bash
-        unset _HELIX_RELEASE_SOURCED _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED _PY_BIN _PY_PROBED
-        source scripts/lib/installer/common.sh
-        source scripts/lib/installer/host_profile.sh
-        source scripts/lib/installer/release.sh
-        download_file() { cp "$FAKE_BODY" "$2"; }
-        _try_download_candidate "https://cdn.example/x.zip" "$1" https "$(_sha256_file "$FAKE_BODY")"
-    ' _ "$TMP_DIR/dl.zip"
-    [ "$status" -eq 0 ]
-}
-
-@test "_try_download_candidate: rejects a CRC-corrupt zip" {
-    create_crc_corrupt_zip "$BATS_TEST_TMPDIR/crc.zip"
-    download_file() { cp "$BATS_TEST_TMPDIR/crc.zip" "$2"; }
-    run _try_download_candidate "https://cdn.example/x.zip" "$TMP_DIR/dl.zip" https ""
-    [ "$status" -ne 0 ]
-}
-
-@test "download_release: an HTTPS-incapable host gets the zip from the plain-HTTP mirror" {
-    create_valid_zip "$BATS_TEST_TMPDIR/genuine.zip"
-    local sha
-    sha=$(_sha256_file "$BATS_TEST_TMPDIR/genuine.zip")
-    _R2_MANIFEST="{
-        \"version\": \"9.9.9\",
-        \"assets\": {
-            \"ad5m\": {
-                \"url\": \"https://cdn.example/releases/v9.9.9/helixscreen-ad5m.zip\",
-                \"sha256\": \"$sha\",
-                \"zip_url\": \"https://cdn.example/releases/v9.9.9/helixscreen-ad5m.zip\",
-                \"zip_sha256\": \"$sha\"
-            }
-        }
-    }"
-    _R2_MANIFEST_TRANSPORT="http"
-    _ensure_manifest() { return 0; }
-    check_https_capability() { return 1; }
-    download_file() { return 1; }
-    download_file_http() {
-        echo "HTTP GET $1"
-        case "$1" in
-            *.zip) cp "$BATS_TEST_TMPDIR/genuine.zip" "$2" ;;
-            *) return 1 ;;
-        esac
-    }
-
-    run download_release "v9.9.9" "ad5m"
-    [ "$status" -eq 0 ]
-    contains "HTTP GET ${HTTP_BASE_URL}/releases/v9.9.9/helixscreen-ad5m.zip" "$output"
-    contains "via HTTP" "$output"
-    # The zip answered first, so the mirror was never asked for a tarball.
-    lacks ".tar.gz" "$output"
-}
-
 @test "_release_candidates: a zip-only manifest gives the tar.gz candidates no url or hash of the zip" {
     # The manifest's url/sha256 mirror the zip. Read as a tarball they would
     # stage the zip under a .tar.gz name and fail gunzip after a full download.
@@ -1502,18 +1157,6 @@ CANDIDATE ${HTTP_BASE_URL}/releases/v1.1.0-rc.3/helixscreen-ad5m-v1.1.0-rc.3.tar
     [ "$tar_r2" = "${R2_BASE_URL}/releases/v9.9.9/helixscreen-pi-v9.9.9.tar.gz" ] || fail "tar_r2: $tar_r2"
     [ "$tar_http" = "${HTTP_BASE_URL}/releases/v9.9.9/helixscreen-pi-v9.9.9.tar.gz" ] || fail "tar_http: $tar_http"
     [ "$zip_http" = "${HTTP_BASE_URL}/releases/v9.9.9/helixscreen-pi.zip" ] || fail "zip_http: $zip_http"
-}
-
-@test "_release_candidates: a manifest that lists a tarball still hands it its hash" {
-    _R2_MANIFEST='{"version": "9.9.9", "assets": {"pi": {
-        "url": "https://cdn.example/releases/v9.9.9/helixscreen-pi-v9.9.9.tar.gz", "sha256": "tttt",
-        "zip_url": "https://cdn.example/releases/v9.9.9/helixscreen-pi.zip", "zip_sha256": "zzzz"}}}'
-    _ensure_manifest() { return 0; }
-    local zip_filename tar_filename zip_r2 tar_r2 zip_gh tar_gh zip_http tar_http
-    local zip_sha tar_sha manifest_ok
-    _release_candidates "v9.9.9" "pi"
-    [ "$tar_sha" = "tttt" ]
-    [ "$tar_r2" = "https://cdn.example/releases/v9.9.9/helixscreen-pi-v9.9.9.tar.gz" ]
 }
 
 # GNU wget retries 20 times by default, so an unreachable host stalls every

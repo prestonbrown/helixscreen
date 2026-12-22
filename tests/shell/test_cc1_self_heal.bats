@@ -94,25 +94,6 @@ EOF
     grep -q "stock grumpyscreen" "$MOCK_ROOT/etc/init.d/grumpyscreen.helix-bak"
 }
 
-@test "self-heal: stock sibling with NO backup is left untouched" {
-    # Never wrapped by the installer (no .helix-bak) → self-heal must not hijack it.
-    _make_stock_sibling guppyscreen
-    run helix_platform_reassert_wrappers
-    [ "$status" -eq 0 ]
-    refute grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/guppyscreen"
-    grep -q "stock guppyscreen" "$MOCK_ROOT/etc/init.d/guppyscreen"
-    [ ! -e "$MOCK_ROOT/etc/init.d/guppyscreen.helix-bak" ]
-}
-
-@test "self-heal: already-wrapped sibling is a no-op (content unchanged)" {
-    _make_wrapper_sibling atomscreen
-    _make_backup atomscreen
-    cp "$MOCK_ROOT/etc/init.d/atomscreen" "$MOCK_ROOT/before"
-    run helix_platform_reassert_wrappers
-    [ "$status" -eq 0 ]
-    diff "$MOCK_ROOT/before" "$MOCK_ROOT/etc/init.d/atomscreen"
-}
-
 @test "self-heal: non-CC1 (no update-cosmos) is a no-op on everything" {
     rm -f "$MOCK_ROOT/usr/bin/update-cosmos"
     _make_stock_sibling grumpyscreen

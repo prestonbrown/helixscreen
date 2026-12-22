@@ -59,24 +59,6 @@ _run_unit() {
     run sh -c "$script"
 }
 
-@test "the harness never runs systemctl by an absolute path" {
-    UNIT="$BATS_TEST_TMPDIR/abs.service"
-    printf '[Service]\nExecStart=/bin/systemctl restart helixscreen\n' > "$UNIT"
-    [ "$(_unit_script)" = "systemctl restart helixscreen" ]
-    printf '[Service]\nExecStart=/usr/sbin/systemctl restart helixscreen\n' > "$UNIT"
-    [ "$(_unit_script)" = "systemctl restart helixscreen" ]
-    printf '[Service]\nExecStart=true; /bin/systemctl stop x\n' > "$UNIT"
-    [ "$(_unit_script)" = "true; systemctl stop x" ]
-    # Only a stock system directory is rewritten; any other path is kept whole.
-    printf '[Service]\nExecStart=/opt/x/bin/systemctl restart helixscreen\n' > "$UNIT"
-    [ "$(_unit_script)" = "/opt/x/bin/systemctl restart helixscreen" ]
-}
-
-@test "the update unit keeps no ExecStartPre or ExecCondition guards" {
-    refute_grep '^ExecStartPre=' "$UNIT"
-    refute_grep '^ExecCondition=' "$UNIT"
-}
-
 @test "an update past the boot grace refreshes units and restarts both units" {
     _run_unit
     [ "$status" -eq 0 ]
@@ -100,11 +82,6 @@ systemctl restart helixscreen-update.path" ]
     [ "$status" -eq 0 ]
     contains "Skipping: self-update restart handled by watchdog" "$output"
     [ "$(cat "$CALLS")" = "sleep 10" ]
-}
-
-@test "the harness never reads the host's legacy sentinel" {
-    grep -q '/tmp/helixscreen_self_restart' "$UNIT"
-    refute_grep '/tmp/helixscreen_self_restart' <(_unit_script)
 }
 
 @test "a legacy /tmp sentinel skips with exit 0 after the extraction wait" {

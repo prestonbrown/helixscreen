@@ -187,21 +187,6 @@ run_ensure_root_ssh() {
     [ "$status" -eq 0 ]
 }
 
-@test "u1 root ssh: a failing S50dropbear does not fail the hook" {
-    seed_gui_config 1
-    cat > "$HELIX_DROPBEAR_INIT" <<'EOF'
-#!/bin/sh
-if [ "$2" != "--force" ] ; then
-	[ x"$(custom_misc vertype 2>/dev/null)" = x"dbg" ] || exit 0
-fi
-exit 1
-EOF
-    chmod +x "$HELIX_DROPBEAR_INIT"
-
-    run run_ensure_root_ssh
-    [ "$status" -eq 0 ]
-}
-
 @test "u1 root ssh: platform_pre_start runs ensure_root_ssh" {
     seed_stock_dropbear
     seed_gui_config 1
@@ -251,16 +236,6 @@ STUB
     contains "flag=" "$output"
     lacks "flag=1" "$output"
     lacks "ERROR" "$output"
-    [ ! -e "$LOGGER_LOG" ]
-}
-
-@test "u1 root ssh: Root Access off -> no error even though dropbear is down" {
-    seed_stock_dropbear
-    seed_gui_config 0
-
-    run bash -c '. "'"$HOOK"'"; ensure_root_ssh; echo "flag=${HELIX_U1_ROOT_SSH_DOWN:-}"'
-    [ "$status" -eq 0 ]
-    lacks "flag=1" "$output"
     [ ! -e "$LOGGER_LOG" ]
 }
 

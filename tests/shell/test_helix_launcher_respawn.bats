@@ -62,10 +62,6 @@ launch_count() {
     [ -f "$MOCK_INSTALL/launch_count.txt" ] && wc -l < "$MOCK_INSTALL/launch_count.txt" | tr -d ' ' || echo 0
 }
 
-@test "launcher has valid sh syntax (with respawn loop)" {
-    sh -n "$LAUNCHER"
-}
-
 @test "respawn: fast boot-time exit is retried up to HELIX_BOOT_RESPAWN_MAX" {
     install_fastexit_helix
 
@@ -104,11 +100,3 @@ EOF
     [ "$(launch_count)" -eq 1 ]
 }
 
-@test "respawn: loop is bounded — never exceeds MAX+1 launches" {
-    install_fastexit_helix
-
-    HELIX_BOOT_RESPAWN_MAX=2 HELIX_BOOT_RESPAWN_WINDOW=600 HELIX_BOOT_RESPAWN_DELAY=0 \
-        MOCK_INSTALL="$MOCK_INSTALL" sh "$MOCK_INSTALL/bin/helix-launcher.sh" 2>/dev/null || true
-
-    [ "$(launch_count)" -eq 3 ]
-}

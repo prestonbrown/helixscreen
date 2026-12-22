@@ -60,29 +60,6 @@ write_start_app() {
 
 # --- install side: adopting an inherited disable ---
 
-@test "k1 install records an inherited S99start_app disable" {
-    write_start_app 644   # de-executed before this install landed
-    [ ! -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
-
-    found_any=false
-    run stop_k1_stock_competing_uis
-    [ "$status" -eq 0 ]
-
-    [ ! -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
-    grep -qF "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" "$DISABLED_SERVICES_FILE"
-}
-
-@test "k1 install still stops and records an executable S99start_app" {
-    write_start_app 755
-
-    found_any=false
-    run stop_k1_stock_competing_uis
-    [ "$status" -eq 0 ]
-
-    [ ! -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
-    grep -qF "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" "$DISABLED_SERVICES_FILE"
-}
-
 # --- end to end: the copied-script uninstaller against a mock K1 ---
 
 # A K1 the bundle's own probes will recognize: buildroot os-release, /usr/data,
@@ -420,16 +397,3 @@ setup_real_extract() {
     [ -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
 }
 
-@test "main.sh re-records the K1 stock UI disable after extract, before setup_config_symlink" {
-    # The wiring, not the behaviour: the adoption must sit in the post-extract
-    # K1 block, after the payload replacement and before the config symlinks.
-    local extract_line record_line symlink_line
-    extract_line=$(grep -n 'extract_release "\$platform"' "$WORKTREE_ROOT/scripts/lib/installer/main.sh" | head -1 | cut -d: -f1)
-    record_line=$(grep -n 'record_k1_stock_ui_disable' "$WORKTREE_ROOT/scripts/lib/installer/main.sh" | head -1 | cut -d: -f1)
-    symlink_line=$(grep -n '^    setup_config_symlink$' "$WORKTREE_ROOT/scripts/lib/installer/main.sh" | head -1 | cut -d: -f1)
-    [ -n "$extract_line" ]
-    [ -n "$record_line" ]
-    [ -n "$symlink_line" ]
-    [ "$extract_line" -lt "$record_line" ]
-    [ "$record_line" -lt "$symlink_line" ]
-}

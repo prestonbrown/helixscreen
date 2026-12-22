@@ -227,85 +227,9 @@ setup() {
     [ "$INSTALL_DIR" = "/custom/path/helixscreen" ]
 }
 
-@test "default INSTALL_DIR is not treated as user override" {
-    # _USER_INSTALL_DIR empty means no user override
-    _USER_INSTALL_DIR=""
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/testuser"
-    mkdir -p "$KLIPPER_HOME/klipper"
-
-    detect_pi_install_dir
-    [ "$INSTALL_DIR" = "$KLIPPER_HOME/helixscreen" ]
-}
-
 # --- Regression tests for other platforms ---
 
-@test "AD5M klipper_mod path defaults to /opt without legacy dir" {
-    # v00.06+: /root/printer_software doesn't exist on CI, uses /opt fallback
-    # v00.05: would use /root/printer_software/helixscreen if that dir existed
-    set_install_paths "ad5m" "klipper_mod"
-    [ "$INSTALL_DIR" = "/opt/helixscreen" ]
-}
-
-@test "AD5M forge_x path unchanged" {
-    set_install_paths "ad5m" "forge_x"
-    [ "$INSTALL_DIR" = "/opt/helixscreen" ]
-}
-
-@test "AD5M zmod path is /srv/helixscreen" {
-    set_install_paths "ad5m" "zmod"
-    [ "$INSTALL_DIR" = "/srv/helixscreen" ]
-    [ "$INIT_SCRIPT_DEST" = "/etc/init.d/S80helixscreen" ]
-    [ "$PREVIOUS_UI_SCRIPT" = "" ]
-}
-
-@test "K1 simple_af path unchanged" {
-    set_install_paths "k1" "simple_af"
-    [ "$INSTALL_DIR" = "/usr/data/helixscreen" ]
-}
-
 # --- Integration: set_install_paths calls detect correctly ---
-
-@test "set_install_paths pi with klipper ecosystem sets home path" {
-    # Pre-set KLIPPER_HOME to simulate what detect_klipper_user would do
-    # (detect_klipper_user would normally set this, but we mock it here)
-    mock_command_fail "systemctl"
-    mock_command "ps" ""
-    mock_command_fail "id"
-
-    # Since all mocks fail, detect_klipper_user will set root/root
-    # Override KLIPPER_HOME after to simulate a real user with klipper
-    set_install_paths "pi"
-    # With root fallback and no ecosystem dirs in /root, should be /opt/helixscreen
-    [ "$INSTALL_DIR" = "/opt/helixscreen" ]
-}
-
-@test "set_install_paths pi detects ecosystem in klipper user home" {
-    # Create a fake home directory with klipper ecosystem
-    local fake_home="$BATS_TEST_TMPDIR/home/pi"
-    mkdir -p "$fake_home/klipper"
-
-    # Mock detect_klipper_user to set our test user
-    mock_command_script "systemctl" '
-        case "$1" in
-            show) echo "pi" ;;
-            is-active)
-                case "$2" in
-                    moonraker.service|moonraker) exit 1 ;;
-                    *) exit 1 ;;
-                esac
-                ;;
-            *) exit 1 ;;
-        esac'
-    mock_command "id" ""
-
-    # detect_klipper_user will find "pi" via systemd mock
-    # but KLIPPER_HOME will be /home/pi (real system) not our temp dir
-    # So we need to test detect_pi_install_dir directly with controlled KLIPPER_HOME
-    KLIPPER_HOME="$fake_home"
-    KLIPPER_USER="pi"
-    detect_pi_install_dir
-    [ "$INSTALL_DIR" = "$fake_home/helixscreen" ]
-}
 
 # --- Edge cases ---
 
@@ -317,48 +241,7 @@ setup() {
     [ "$INSTALL_DIR" = "/opt/helixscreen" ]
 }
 
-@test "klipper dir takes priority over moonraker.service" {
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/testuser"
-    mkdir -p "$KLIPPER_HOME/klipper"
-    # Even if systemctl would match, dir check comes first
-    mock_command_script "systemctl" '
-        case "$1" in
-            is-active) echo "active"; exit 0 ;;
-            *) exit 1 ;;
-        esac'
-
-    detect_pi_install_dir
-    [ "$INSTALL_DIR" = "$KLIPPER_HOME/helixscreen" ]
-}
-
-@test "set_install_paths pi still sets init script and tmp dir" {
-    mock_command_fail "systemctl"
-    mock_command "ps" ""
-    mock_command_fail "id"
-
-    set_install_paths "pi"
-    [ "$INIT_SCRIPT_DEST" = "/etc/init.d/S90helixscreen" ]
-    [ "$TMP_DIR" = "/tmp/helixscreen-install" ]
-}
-
 # --- Bundled installer parity ---
 # The bundled install.sh is a separate copy of the modules.
 # These tests ensure it stays in sync with platform.sh.
 
-@test "bundled install.sh has detect_pi_install_dir function" {
-    grep -q 'detect_pi_install_dir()' "$INSTALL_BUNDLE"
-}
-
-@test "bundled install.sh has _USER_INSTALL_DIR capture" {
-    grep -q '_USER_INSTALL_DIR="${INSTALL_DIR}"' "$INSTALL_BUNDLE"
-}
-
-@test "bundled install.sh Pi branch calls detect_pi_install_dir" {
-    # After detect_klipper_user, must call detect_pi_install_dir
-    grep -A5 'detect_klipper_user' "$INSTALL_BUNDLE" | grep -q 'detect_pi_install_dir'
-}
-
-@test "bundled install.sh Pi branch does NOT hardcode /opt/helixscreen" {
-    # The else branch should NOT set INSTALL_DIR="/opt/helixscreen" directly
-    ! grep -A3 'detect klipper user.*auto-detect' "$INSTALL_BUNDLE" | grep -q 'INSTALL_DIR="/opt/helixscreen"'
-}

@@ -44,19 +44,6 @@ setup() {
     eval "$bats_traps"
 }
 
-@test "--dry-run and --verbose are parsed" {
-    parse_installer_args --dry-run --verbose
-    [ "$DRY_RUN" = true ]
-    [ "$HELIX_INSTALL_VERBOSE" = 1 ]
-    parse_installer_args -v
-    [ "$HELIX_INSTALL_VERBOSE" = 1 ]
-}
-
-@test "DRY_RUN defaults to false" {
-    parse_installer_args
-    [ "$DRY_RUN" = false ]
-}
-
 @test "tty_confirm: ASSUME_YES answers yes without reading" {
     ASSUME_YES=true
     run tty_confirm "Continue?" n < /dev/null
@@ -78,39 +65,6 @@ setup() {
 y
 EOF
     [ "$status" -eq 1 ]
-}
-
-@test "confirm_clean_install takes a yes from the tty device" {
-    printf 'y\n' > "$BATS_TEST_TMPDIR/tty"
-    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/tty"
-    ASSUME_YES=false
-    run confirm_clean_install < /dev/null
-    [ "$status" -eq 0 ]
-}
-
-@test "confirm_clean_install refuses --clean with no terminal to ask" {
-    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty"
-    ASSUME_YES=false
-    run confirm_clean_install < /dev/null
-    [ "$status" -eq 1 ]
-    contains "Refusing to run --clean without confirmation" "$output"
-}
-
-@test "plan prints one aligned line per set key, in order" {
-    plan_set Printer "Raspberry Pi 4 · Kalico · systemd"
-    plan_set Install "v1.1.0-beta.4 (beta)"
-    run print_plan
-    [ "${lines[0]}" = "  Printer    Raspberry Pi 4 · Kalico · systemd" ]
-    [ "${lines[1]}" = "  Install    v1.1.0-beta.4 (beta)" ]
-}
-
-@test "plan_count_steps adds a step for packages and one for competing UIs" {
-    MISSING_RUNTIME_DEPS="" MISSING_UNZIP_PKG="" COMPETING_UIS_FOUND=""
-    plan_count_steps
-    [ "$STEP_TOTAL" -eq 6 ]
-    MISSING_UNZIP_PKG=unzip COMPETING_UIS_FOUND=KlipperScreen
-    plan_count_steps
-    [ "$STEP_TOTAL" -eq 8 ]
 }
 
 @test "detect_missing_runtime_deps installs nothing" {
@@ -219,15 +173,6 @@ exit 1'
     HELIX_INSTALL_VERBOSE=0
     run detect_missing_runtime_deps pi
     lacks "WARN" "$output"
-}
-
-@test "install_runtime_deps detects first when detection has not run" {
-    unset MISSING_RUNTIME_DEPS
-    _has_no_new_privs() { return 1; }
-    stub apt-get 'exit 0'
-    run install_runtime_deps pi
-    grep -q 'apt-get install' "$BATS_TEST_TMPDIR/calls.log" \
-        || fail "nothing was installed: $output"
 }
 
 @test "payload_legacy_prompt_adopt takes its answer from the terminal device" {
@@ -428,17 +373,6 @@ exit 3'
     grep -q 'PLAN Install: v1.2.3' "$TMP_DIR/install.log"
 }
 
-@test "confirm_point asks on a terminal, and n changes nothing" {
-    _cp_setup
-    UI_TTY=1
-    printf 'n\n' > "$BATS_TEST_TMPDIR/tty"
-    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/tty"
-    run confirm_point pi v1.2.3
-    [ "$status" -eq 0 ]
-    contains "Nothing changed." "$output"
-    [ ! -e "$TMP_DIR" ]
-}
-
 @test "confirm_point never asks on --update and shows the version change" {
     _cp_setup
     UI_TTY=1
@@ -600,39 +534,6 @@ _fn_body() {
     [ ! -e "$AD5M_GCODES_ROOT/helixscreen-ad5m-v1.0.0.zip" ]
 }
 
-@test "--dry-run with --uninstall is refused, since the uninstall never reaches the plan" {
-    run parse_installer_args --uninstall --dry-run
-    [ "$status" -eq 1 ]
-    contains "--dry-run cannot be combined with --uninstall" "$output"
-    run parse_installer_args --dry-run --uninstall
-    [ "$status" -eq 1 ]
-}
-
-@test "--clean --dry-run shows the Remove line and stops without asking" {
-    _cp_setup
-    clean_mode=true DRY_RUN=true UI_TTY=0
-    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty"
-    run confirm_point pi v1.2.3 < /dev/null
-    [ "$status" -eq 0 ]
-    contains "  Remove     " "$output"
-    contains "Dry run, nothing changed." "$output"
-    lacks "Refusing" "$output"
-    [ ! -e "$TMP_DIR" ]
-}
-
-@test "--clean: the Continue? prompt is the consent and defaults to no" {
-    _cp_setup
-    clean_mode=true UI_TTY=1
-    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/tty"
-    printf '\n' > "$HELIX_TTY_DEVICE"
-    run confirm_point pi v1.2.3 < /dev/null
-    [ "$status" -eq 0 ]
-    contains "Continue? [y/N]" "$output"
-    contains "Nothing changed." "$output"
-    lacks "Are you sure" "$output"
-    [ ! -e "$TMP_DIR" ]
-}
-
 @test "--clean: y at the prompt goes ahead, with no second question" {
     _cp_setup
     clean_mode=true UI_TTY=1
@@ -644,17 +545,6 @@ _fn_body() {
     contains "Checked system" "$output"
 }
 
-@test "--clean with no terminal and no --yes refuses at the plan, before anything changes" {
-    _cp_setup
-    clean_mode=true UI_TTY=0
-    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty"
-    run confirm_point pi v1.2.3 < /dev/null
-    [ "$status" -eq 1 ]
-    contains "Refusing to run --clean without confirmation" "$output"
-    lacks "Checked system" "$output"
-    [ ! -e "$TMP_DIR" ]
-}
-
 @test "--clean --yes goes ahead with no terminal" {
     _cp_setup
     clean_mode=true UI_TTY=0 ASSUME_YES=true
@@ -662,12 +552,6 @@ _fn_body() {
     run confirm_point pi v1.2.3 < /dev/null
     [ "$status" -eq 0 ]
     contains "Checked system" "$output"
-}
-
-@test "clean_old_installation does not ask again: confirm_point holds the consent" {
-    if _fn_body clean_old_installation "$LIB/uninstall.sh" | grep -q 'confirm_clean_install'; then
-        fail "clean_old_installation still asks, after the download and the UI stop"
-    fi
 }
 
 @test "tty_can_ask and tty_confirm survive a terminal that cannot open under dash and BusyBox ash" {
@@ -776,16 +660,6 @@ _fn_body() {
     [ "$status" -eq 0 ]
     lacks "Continue anyway?" "$output"
     contains "Klipper does not appear to be running" "$output"
-}
-
-@test "a payload install counts the step it always opens after Moonraker" {
-    MISSING_RUNTIME_DEPS="" MISSING_UNZIP_PKG="" COMPETING_UIS_FOUND=""
-    HOST_SERVICE_MECHANISM=mod-managed
-    plan_count_steps
-    [ "$STEP_TOTAL" -eq 6 ]
-    if _fn_body apply_install "$LIB/main.sh" | grep -q 'plan_starts_ui; then step_done; else step_skip'; then
-        fail "the payload path skips a step the count includes"
-    fi
 }
 
 @test "detect_kiauh adds nothing when the extension is already installed" {

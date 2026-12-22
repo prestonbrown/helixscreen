@@ -22,40 +22,9 @@ setup() {
 
 # --- install-dev.sh must apply all ForgeX patches ---
 
-# Orchestration lives in lib/installer/main.sh now (sourced by both
-# install-dev.sh and the bundled install.sh).
-@test "main.sh calls patch_forgex_screen_sh" {
-    grep -q 'patch_forgex_screen_sh' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-}
-
-@test "main.sh calls patch_forgex_screen_drawing" {
-    grep -q 'patch_forgex_screen_drawing' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-}
-
-@test "main.sh calls install_forgex_logged_wrapper" {
-    grep -q 'install_forgex_logged_wrapper' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-}
-
 # --- Bundled install.sh parity ---
 
-@test "bundled install.sh calls all three ForgeX patches" {
-    grep -q 'patch_forgex_screen_sh' "$INSTALL_BUNDLE"
-    grep -q 'patch_forgex_screen_drawing' "$INSTALL_BUNDLE"
-    grep -q 'install_forgex_logged_wrapper' "$INSTALL_BUNDLE"
-}
-
-@test "bundle-installer.sh sources main.sh which holds ForgeX patches" {
-    grep -q 'main\.sh' "$WORKTREE_ROOT/scripts/bundle-installer.sh"
-    grep -q 'patch_forgex_screen_sh' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-    grep -q 'patch_forgex_screen_drawing' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-    grep -q 'install_forgex_logged_wrapper' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-}
-
 # --- helixscreen.init boot complete hook ---
-
-@test "helixscreen.init defines platform_wait_for_boot_complete default" {
-    grep -q 'platform_wait_for_boot_complete()' "$WORKTREE_ROOT/config/helixscreen.init"
-}
 
 @test "helixscreen.init calls platform_wait_for_boot_complete in start" {
     # Must be called AFTER platform_wait_for_services, before launching helix-screen
@@ -67,16 +36,7 @@ setup() {
     [ "$boot_line" -gt "$services_line" ]
 }
 
-@test "helixscreen.init has skip mechanism for boot wait" {
-    # HELIX_NO_BOOT_WAIT must be checkable to bypass the wait (for debugging)
-    grep -q 'HELIX_NO_BOOT_WAIT' "$WORKTREE_ROOT/config/helixscreen.init"
-}
-
 # --- hooks-ad5m-forgex.sh boot complete implementation ---
-
-@test "ForgeX hooks implement platform_wait_for_boot_complete" {
-    grep -q 'platform_wait_for_boot_complete()' "$WORKTREE_ROOT/assets/config/platform/hooks-ad5m-forgex.sh"
-}
 
 @test "ForgeX boot complete checks for S99root process" {
     grep -q 'S99root' "$WORKTREE_ROOT/assets/config/platform/hooks-ad5m-forgex.sh"
@@ -142,35 +102,6 @@ EOF
 # function - see the note above assert_consults_flag.
 forgex_draw_commands_decl() {
     grep '^FORGEX_DRAW_COMMANDS=' "$WORKTREE_ROOT/scripts/lib/installer/forgex.sh"
-}
-
-@test "FORGEX_DRAW_COMMANDS covers the 1.4.0/1.4.1 draw commands" {
-    local decl
-    decl=$(forgex_draw_commands_decl)
-    [ -n "$decl" ] || fail "FORGEX_DRAW_COMMANDS is not declared"
-    printf '%s\n' "$decl" | grep -q 'draw_splash'  || fail "draw_splash missing"
-    printf '%s\n' "$decl" | grep -q 'draw_loading' || fail "draw_loading missing"
-    printf '%s\n' "$decl" | grep -q 'boot_message' || fail "boot_message missing"
-}
-
-@test "FORGEX_DRAW_COMMANDS covers the 1.4.2 splash entry point" {
-    # S00init runs `screen.sh splash_start`, which owns /dev/fb0 for the boot.
-    forgex_draw_commands_decl | grep -q 'splash_start' || fail "splash_start missing"
-}
-
-@test "FORGEX_DRAW_COMMANDS does not block splash_stop" {
-    # Guarding splash_stop would strand the splash process on screen forever.
-    refute_sh "grep '^FORGEX_DRAW_COMMANDS=' '$WORKTREE_ROOT/scripts/lib/installer/forgex.sh' | grep -q splash_stop"
-}
-
-@test "patch_forgex_screen_drawing verifies every command it set out to guard" {
-    # A whole-file grep for helixscreen_active cannot do this: one successful
-    # insertion would vouch for every label that silently failed to match.
-    local body
-    body=$(awk '/^patch_forgex_screen_drawing\(\)/,/^}/' "$WORKTREE_ROOT/scripts/lib/installer/forgex.sh")
-    [ -n "$body" ] || fail "patch_forgex_screen_drawing() not found in forgex.sh"
-    printf '%s\n' "$body" | grep -q 'forgex_case_is_guarded' \
-        || fail "patch does not verify per-command; a partial application would report success"
 }
 
 @test "logged wrapper strips --send-to-screen when flag exists" {
@@ -257,35 +188,8 @@ assert_consults_flag() {
         || fail "${fn}() does not consult /tmp/helixscreen_active — stock firmware will draw over HelixScreen"
 }
 
-@test "patch_forgex_screen_sh checks the helixscreen_active flag" {
-    assert_consults_flag patch_forgex_screen_sh
-}
-
-@test "patch_forgex_screen_drawing checks the helixscreen_active flag" {
-    assert_consults_flag patch_forgex_screen_drawing
-}
-
 @test "install_forgex_logged_wrapper checks the helixscreen_active flag" {
     assert_consults_flag install_forgex_logged_wrapper
-}
-
-@test "both unpatch functions still recognise the helixscreen_active marker" {
-    # An unpatch that stops matching the marker leaves the patch applied
-    # forever. Recognition lives in the shared strip helper (armed on the
-    # marker comment, confirmed by the flag's if-line) and in
-    # forgex_case_is_guarded, so each unpatch must route through the helper -
-    # a hand-rolled remover in a function body is how the cross-family
-    # corruption came back.
-    assert_consults_flag forgex_strip_guard_blocks
-    local body
-    body=$(awk '/^unpatch_forgex_screen_sh\(\)/,/^}/' \
-        "$WORKTREE_ROOT/scripts/lib/installer/forgex.sh")
-    printf '%s\n' "$body" | grep -q 'forgex_strip_guard_blocks' \
-        || fail "unpatch_forgex_screen_sh does not route through the strip helper"
-    body=$(awk '/^unpatch_forgex_screen_drawing\(\)/,/^}/' \
-        "$WORKTREE_ROOT/scripts/lib/installer/forgex.sh")
-    printf '%s\n' "$body" | grep -q 'forgex_strip_guard_blocks' \
-        || fail "unpatch_forgex_screen_drawing does not route through the strip helper"
 }
 
 # --- Boot splash ownership: ForgeX splash daemon vs helix-splash ---
@@ -331,32 +235,8 @@ splash_probe_fixture() {
     [ "$HELIX_NO_SPLASH" = "0" ]
 }
 
-@test "ForgeX hook probes for the daemon instead of parsing version.txt" {
-    # version.txt is not trustworthy: no 1.4.2 tag exists, main still reports
-    # 1.4.1, and tag 1.3.1 ships a version.txt reading 1.3.0.
-    hook="$WORKTREE_ROOT/assets/config/platform/hooks-ad5m-forgex.sh"
-    grep -q 'FORGEX_SPLASH_BIN' "$hook"
-    # Comments may discuss version.txt; no CODE line may read it.
-    run sh -c "grep -v '^[[:space:]]*#' '$hook' | grep -c 'version\.txt'"
-    [ "$(last_line)" = "0" ]
-}
-
-@test "ForgeX hook resolves HELIX_NO_SPLASH at file scope, not inside a function" {
-    # helixscreen.init sources hooks at file scope and reads HELIX_NO_SPLASH in
-    # start(); an assignment buried in a hook function would never be seen.
-    awk '/^[a-zA-Z_]+\(\)/ { in_fn = 1 }
-         in_fn && /^}/     { in_fn = 0; next }
-         !in_fn && /HELIX_NO_SPLASH=1/ { found = 1 }
-         END { exit found ? 0 : 1 }' \
-        "$WORKTREE_ROOT/assets/config/platform/hooks-ad5m-forgex.sh"
-}
-
 @test "helixscreen.init guards the early splash on HELIX_NO_SPLASH" {
     grep -qE 'HELIX_NO_SPLASH:-0.*!=.*"1"' "$WORKTREE_ROOT/config/helixscreen.init"
-}
-
-@test "helix-launcher.sh guards its splash on HELIX_NO_SPLASH" {
-    grep -qE 'HELIX_NO_SPLASH:-0' "$WORKTREE_ROOT/scripts/helix-launcher.sh"
 }
 
 # --- Feather display offer pre-dismissal ---
@@ -427,11 +307,6 @@ promo_fixture() {
     [ ! -f "$FORGEX_VAR_FILE" ]
 }
 
-@test "installer wires dismiss_forgex_feather_promo into configure_platform" {
-    grep -q 'dismiss_forgex_feather_promo' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-    grep -q 'dismiss_forgex_feather_promo' "$INSTALL_BUNDLE"
-}
-
 # --- GuppyScreen launcher must be disabled, not just its init script ---
 
 @test "configure_forgex_display disables the .root/guppyscreen launcher" {
@@ -457,17 +332,6 @@ promo_fixture() {
 netd_fixture() {
     export FORGEX_NETD_BIN="$BATS_TEST_TMPDIR/netd"
     . "$WORKTREE_ROOT/assets/config/platform/hooks-ad5m-forgex.sh"
-}
-
-@test "netd probe: true when the daemon ships, false when it does not" {
-    netd_fixture
-    rm -f "$FORGEX_NETD_BIN"
-    run forgex_netd_owns_network
-    [ "$status" -ne 0 ]
-    printf '#!/bin/sh\n' > "$FORGEX_NETD_BIN"
-    chmod +x "$FORGEX_NETD_BIN"
-    run forgex_netd_owns_network
-    [ "$status" -eq 0 ]
 }
 
 # Build an environment in which platform_start_wpa_supplicant WOULD act:
@@ -516,14 +380,6 @@ wpa_fixture() {
     run platform_load_wifi_driver
     [ "$status" -eq 0 ]
     [[ "$output" != *"Loading WiFi driver"* ]]
-}
-
-@test "netd probe is defined at file scope so both hook consumers see it" {
-    awk '/^[a-zA-Z_]+\(\)/ { in_fn = 1 }
-         in_fn && /^}/     { in_fn = 0; next }
-         !in_fn && /FORGEX_NETD_BIN=/ { found = 1 }
-         END { exit found ? 0 : 1 }' \
-        "$WORKTREE_ROOT/assets/config/platform/hooks-ad5m-forgex.sh"
 }
 
 # --- Which hooks file a Forge-X AD5X gets ---

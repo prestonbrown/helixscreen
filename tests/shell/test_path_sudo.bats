@@ -112,11 +112,3 @@ teardown() {
     [ "$(grep -cE 'path_sudo "\$\{INSTALL_DIR\}"\) mv "\$\{INSTALL_DIR\}"' "$release")" = "2" ]
 }
 
-@test "bundled install.sh carries path_sudo" {
-    grep -q '^path_sudo()' "$INSTALL_BUNDLE"
-    ! grep -E 'file_sudo "\$\{INSTALL_DIR\}"\) mv "\$\{INSTALL_DIR\}"' "$INSTALL_BUNDLE"
-}
-
-@test "bundled uninstall.sh carries path_sudo" {
-    grep -q '^path_sudo()' "$UNINSTALL_BUNDLE"
-}

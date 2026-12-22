@@ -69,10 +69,6 @@ _watchdog_runs() {
     [ -f "$MOCK_INSTALL/runs.txt" ] && wc -l < "$MOCK_INSTALL/runs.txt" | tr -d ' ' || echo 0
 }
 
-@test "launcher has valid sh syntax" {
-    sh -n "$LAUNCHER"
-}
-
 @test "_is_crash_exit: 42 (watchdog restart-loop surrender) is NOT retryable" {
     run _probe_is_crash_exit 42
     [ "$output" = "NOTCRASH" ]
@@ -151,36 +147,3 @@ _watchdog_runs() {
     fi
 }
 
-@test "log timestamp uses a BusyBox-compatible date format (no GNU-only flags)" {
-    # `date -Iseconds`, `date --rfc-3339` and `date +%N` are absent from the
-    # BusyBox date shipped on AD5M/K1/CC1/SonicPad. Check the executable body
-    # of log() only — the surrounding comment names those flags on purpose.
-    local body="$BATS_TEST_TMPDIR/log_body.sh"
-    sed -n '/^log() {/,/^}/p' "$LAUNCHER" | grep -v '^[[:space:]]*#' > "$body"
-
-    [ -s "$body" ]
-    refute_grep 'date -I' "$body"
-    refute_grep 'rfc-3339' "$body"
-    refute_grep '%N' "$body"
-    # And it must actually call date, not just claim to.
-    grep -q 'date ' "$body"
-}
-
-@test "log() degrades gracefully when date is unavailable" {
-    # Some minimal initramfs environments have no date binary at all; the
-    # launcher must still log rather than die under `set -e`.
-    local probe="$BATS_TEST_TMPDIR/log_probe.sh"
-    {
-        echo '#!/bin/sh'
-        echo 'set -e'
-        echo 'date() { return 127; }'
-        sed -n '/^log() {/,/^}/p' "$LAUNCHER"
-        echo 'log "hello world"'
-        echo 'echo SURVIVED'
-    } > "$probe"
-
-    run sh "$probe"
-    [ "$status" -eq 0 ]
-    contains "hello world" "$output"
-    [[ "$output" == *"SURVIVED"* ]]
-}

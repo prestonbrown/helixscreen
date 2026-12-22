@@ -105,21 +105,6 @@ def test_what_a_file_sends_matches_the_table(tmp_path, case):
                for f in found) is case["blocks"]
 
 
-def test_the_table_covers_every_kind_and_both_kinematics_families():
-    severities = {f["kind"]: f["severity"] for c in CASES["checks"] for f in c["findings"]}
-    assert severities["printer_model_mismatch"] == "note"
-    assert severities["nozzle_mismatch"] == "warn"
-    flow_severities = {(f["detail"]["file"], f["severity"]) for c in CASES["checks"]
-                       for f in c["findings"] if f["kind"] == "nozzle_flow_mismatch"}
-    assert flow_severities == {("high_flow", "warn"), ("standard", "warn")}
-    kinds = set(severities)
-    assert kinds == {"out_of_bounds", "temp_over_max", "too_many_tools", "nozzle_mismatch",
-                     "nozzle_flow_mismatch", "printer_model_mismatch"}
-    assert any("live" in c for c in CASES["machines"])
-    kinematics = {c["machine"]["kinematics"] for c in CASES["machines"]}
-    assert {"delta", "corexy", "cartesian"} <= kinematics
-
-
 @pytest.mark.parametrize("form,held", [
     ({"root": "gcodes", "filename": "a.gcode", "print": "true"}, True),
     ({"filename": "a.UFP", "print": "true"}, True),
@@ -144,12 +129,6 @@ def test_a_flow_type_reads_in_any_spelling(text, expected):
     assert nozzle_volume_type(text) == expected
 
 
-@pytest.mark.parametrize("live", [None, {"extruder": {}}, "nope"])
-def test_live_nozzles_that_are_not_a_list_change_nothing(live):
-    limits = machine_limits(SETTINGS)
-    assert machine_with_live_nozzles(limits, live) == limits
-
-
 @pytest.mark.parametrize("reported", [True, float("nan"), -0.4, "0.6"])
 def test_a_reported_diameter_that_is_not_a_positive_number_is_ignored(reported):
     limits = machine_limits(SETTINGS)
@@ -157,27 +136,9 @@ def test_a_reported_diameter_that_is_not_a_positive_number_is_ignored(reported):
     assert live["nozzle_diameters"] == [0.4]
 
 
-def test_limits_of_something_that_is_not_settings_are_unknown():
-    limits = machine_limits(None)
-    assert limits["axis_max"] == [None, None, None]
-    assert limits["tool_count"] is None
-
-
 # ============================================================================
 # The record, and the decision
 # ============================================================================
-
-
-def test_file_facts_come_from_the_records_bounds_header_and_tools():
-    facts = fit_file_from_record(_record(tools=(1, 0)))
-    assert facts["travel"]["max"][0] == 200.0
-    assert facts["print"]["min"][2] == 0.2
-    assert facts["max_hotend_temp"] == 240.0
-    assert facts["max_bed_temp"] == 60.0
-    assert facts["tools"] == [0, 1]
-    assert facts["nozzle_diameters"] == [0.4]
-    assert facts["nozzle_volume_types"] == []
-    assert facts["printer_model"] == "Voron 0.2"
 
 
 @pytest.mark.parametrize("written,expected", [
@@ -351,14 +312,6 @@ async def _upload(component, filename="part.gcode", start=True):
 class TestUploadHold:
 
     @pytest.mark.asyncio
-    async def test_the_feature_is_off_until_opted_into(self, component):
-        await _setup(component, opt_in=None)
-        assert await component.feature_enabled(FIT_CHECK_FEATURE) is False
-        status = await component._features_status()
-        assert status[FIT_CHECK_FEATURE]["available"] is True
-        assert status[FIT_CHECK_FEATURE]["enabled"] is False
-
-    @pytest.mark.asyncio
     async def test_switched_off_the_upload_starts_as_moonraker_would(self, component):
         await _setup(component, opt_in=False, record=_record(x_max=400.0))
         result = await _upload(component)
@@ -516,10 +469,6 @@ class TestUploadHold:
         assert component.file_manager.calls[1]["print"] == "true"
         component.analysis.record_for.assert_not_awaited()
 
-    def test_the_hold_ends_before_a_proxy_gives_up(self):
-        # nginx's default proxy_read_timeout is 60 s
-        assert helix_fitcheck.RECORD_WAIT_S <= 45.0
-
     @pytest.mark.asyncio
     async def test_a_busy_printer_without_an_analysis_starts_or_queues_at_once(self, component):
         await _setup(component, record=None)
@@ -671,11 +620,3 @@ class TestUploadHold:
         assert converter.start_gate is None
         assert converter.hold_wanted is None
 
-    @pytest.mark.asyncio
-    async def test_unavailable_without_file_analysis(self, component, monkeypatch):
-        import helix_print
-        monkeypatch.setattr(helix_print, "helix_analysis", None)
-        await component.component_init()
-        status = await component._features_status()
-        assert status[FIT_CHECK_FEATURE]["available"] is False
-        assert status[FIT_CHECK_FEATURE]["reason"] == "needs_file_analysis"

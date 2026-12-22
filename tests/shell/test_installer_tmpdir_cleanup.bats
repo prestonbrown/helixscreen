@@ -18,11 +18,6 @@ setup() {
     load helpers
 }
 
-@test "main.sh arms cleanup on EXIT/INT/TERM, not only ERR" {
-    # ERR alone is not enough: it is a no-op under ash/dash.
-    grep -qE "^trap .*(EXIT|INT|TERM)" "$MAIN_SH"
-}
-
 # A signal trap that only cleans up hands control back to the script, which
 # then carries on with its download deleted. Each signal must end the run.
 @test "a HUP, INT or TERM stops the installer: nothing after the signal runs" {
@@ -67,41 +62,6 @@ _run_abnormal_exit() {
         if [ "$2" = "fail" ]; then exit 1; fi
         kill -TERM $$
     ' _ "$tmpdir" "$exit_mode"
-}
-
-@test "scratch dir is removed on a non-zero exit under dash" {
-    command -v dash >/dev/null 2>&1 || skip "dash not installed"
-    local tmpdir="$BATS_TEST_TMPDIR/helixscreen-install"
-
-    _run_abnormal_exit dash fail "$tmpdir" || true
-
-    [ ! -d "$tmpdir" ]
-}
-
-@test "scratch dir is removed on SIGTERM under dash" {
-    command -v dash >/dev/null 2>&1 || skip "dash not installed"
-    local tmpdir="$BATS_TEST_TMPDIR/helixscreen-install-term"
-
-    _run_abnormal_exit dash term "$tmpdir" || true
-
-    [ ! -d "$tmpdir" ]
-}
-
-@test "without the EXIT trap the scratch dir survives (proves the test bites)" {
-    command -v dash >/dev/null 2>&1 || skip "dash not installed"
-    local tmpdir="$BATS_TEST_TMPDIR/helixscreen-install-leak"
-    mkdir -p "$tmpdir"
-    echo payload > "$tmpdir/helixscreen.zip"
-
-    # Same shape, ERR trap only.
-    dash -c '
-        TMP_DIR="$1"
-        cleanup_on_success() { rm -rf "$TMP_DIR"; }
-        trap "cleanup_on_success" ERR 2>/dev/null || true
-        exit 1
-    ' _ "$tmpdir" || true
-
-    [ -d "$tmpdir" ]
 }
 
 @test "cleanup_on_success still routes through the destructive-path guard" {

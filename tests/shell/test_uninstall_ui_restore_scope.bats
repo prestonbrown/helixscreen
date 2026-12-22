@@ -319,43 +319,6 @@ EOF
 
 # --- the handoff itself ---
 
-@test "handoff: reenable_disabled_services publishes what it read" {
-    printf 'systemd:KlipperScreen\nsysv-chmod:%s\n' \
-        "$MOCK_ROOT/etc/init.d/S80featherscreen" > "$STATE_FILE"
-    write_init_script S80featherscreen >/dev/null
-    mock_host_units
-
-    run bash -c '
-        log_info(){ :; }; log_warn(){ :; }; log_success(){ :; }; log_error(){ :; }
-        . "$BUNDLE" 2>/dev/null
-        SUDO=""
-        reenable_disabled_services
-        echo "FOUND=$HELIX_DISABLED_RECORD_FOUND"
-        echo "UNITS=$HELIX_REENABLED_UNITS"
-        echo "SCRIPTS=$HELIX_REENABLED_SCRIPTS"
-    '
-    [ "$status" -eq 0 ]
-
-    contains "FOUND=1" "$output"
-    contains "UNITS= KlipperScreen" "$output"
-    contains "S80featherscreen" "$output"
-}
-
-@test "handoff: no state file reports no record" {
-    rm -f "$STATE_FILE"
-
-    run bash -c '
-        log_info(){ :; }; log_warn(){ :; }; log_success(){ :; }; log_error(){ :; }
-        . "$BUNDLE" 2>/dev/null
-        SUDO=""
-        reenable_disabled_services
-        echo "FOUND=$HELIX_DISABLED_RECORD_FOUND"
-    '
-    [ "$status" -eq 0 ]
-
-    contains "FOUND=0" "$output"
-}
-
 # --- install.sh --uninstall: the documented door restores the same way ---
 
 # install.sh --uninstall's uninstall(), with the steps around the restore

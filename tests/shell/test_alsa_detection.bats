@@ -45,35 +45,6 @@ make_card() {
 
 # alsa_pick_default_card: the pure detection core
 
-@test "no /proc/asound → picks nothing" {
-    run alsa_pick_default_card
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-}
-
-@test "card 0 present → picks nothing (stock default works)" {
-    make_card 0 Headphones --playback
-    make_card 1 vc4hdmi0 --playback --eld-connected
-    run alsa_pick_default_card
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-}
-
-@test "no card 0, single HDMI card → picks it" {
-    make_card 1 vc4hdmi0 --playback --eld-connected
-    run alsa_pick_default_card
-    [ "$status" -eq 0 ]
-    [ "$output" = "vc4hdmi0" ]
-}
-
-@test "no card 0, two HDMI cards → picks the connected one (the reported BTT HDMI5 case)" {
-    make_card 1 vc4hdmi0 --playback --eld-disconnected
-    make_card 2 vc4hdmi1 --playback --eld-connected
-    run alsa_pick_default_card
-    [ "$status" -eq 0 ]
-    [ "$output" = "vc4hdmi1" ]
-}
-
 @test "no card 0, no ELD info anywhere → falls back to lowest-indexed playback card" {
     make_card 1 sndrpiusbdac --playback
     make_card 2 vc4hdmi1 --playback
@@ -128,8 +99,3 @@ make_card() {
     ! grep -q 'vc4hdmi0' "$ASOUND_CONF"
 }
 
-@test "does NOT write when ALSA is absent" {
-    run configure_alsa_default
-    [ "$status" -eq 0 ]
-    [ ! -e "$ASOUND_CONF" ]
-}

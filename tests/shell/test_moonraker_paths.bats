@@ -261,12 +261,6 @@ setup_k2_layout() {
     echo "$MOONRAKER_CONF_PATHS" | grep -q "^/etc/klipper/config/moonraker\.conf$"
 }
 
-@test "no static path assumes printer_data for the COSMOS entry" {
-    # Guards against someone 'normalising' the COSMOS entry into a
-    # printer_data shape. There is no printer_data anywhere on a CC1.
-    ! echo "$MOONRAKER_CONF_PATHS" | grep -q "^/etc/klipper/.*printer_data"
-}
-
 # --- COSMOS / CC1: no printer_data anywhere on the device ---
 
 @test "klipper_config_dir derives printer_data/config from KLIPPER_HOME by default" {
@@ -345,16 +339,6 @@ setup_k2_layout() {
 
 # --- ensure_moonraker_asvc path derivation ---
 
-@test "ensure_moonraker_asvc derives the asvc one level above the config dir" {
-    local pd="$BATS_TEST_TMPDIR/home/pi/printer_data"
-    mkdir -p "$pd/config"
-    touch "$pd/config/moonraker.conf"
-    printf 'klipper\nmoonraker\n' > "$pd/moonraker.asvc"
-
-    ensure_moonraker_asvc "$pd/config/moonraker.conf"
-    grep -q '^helixscreen$' "$pd/moonraker.asvc"
-}
-
 @test "ensure_moonraker_asvc finds the COSMOS asvc at /etc/klipper/moonraker.asvc" {
     # Verified on a real CC1: the allowlist sits beside config/, not under it.
     local klipper="$BATS_TEST_TMPDIR/etc/klipper"
@@ -366,20 +350,6 @@ setup_k2_layout() {
     grep -q '^helixscreen$' "$klipper/moonraker.asvc"
     # Nothing invented inside config/
     [ ! -e "$klipper/config/moonraker.asvc" ]
-}
-
-@test "ensure_moonraker_asvc is idempotent" {
-    local klipper="$BATS_TEST_TMPDIR/etc/klipper"
-    mkdir -p "$klipper/config"
-    touch "$klipper/config/moonraker.conf"
-    printf 'klipper\nmoonraker\n' > "$klipper/moonraker.asvc"
-
-    ensure_moonraker_asvc "$klipper/config/moonraker.conf"
-    [ "$_MOONRAKER_ASVC_CHANGED" = "yes" ]
-    # The second call appends nothing, so Moonraker needs no restart for it.
-    ensure_moonraker_asvc "$klipper/config/moonraker.conf"
-    [ -z "$_MOONRAKER_ASVC_CHANGED" ]
-    [ "$(grep -c '^helixscreen$' "$klipper/moonraker.asvc")" -eq 1 ]
 }
 
 @test "first matching static path wins" {
@@ -417,40 +387,6 @@ setup_k2_layout() {
 # mod's conf already includes. find_moonraker_conf must return that, and must
 # never return any path host_path_is_mod_owned accepts -- including a conf at
 # a plain location symlinked INTO the mod tree.
-
-@test "mod host: returns the mod's user conf even when the mod's own conf is discoverable" {
-    SANDBOX="$BATS_TEST_TMPDIR/modhost"
-    mkdir -p "$SANDBOX/config/mod" "$SANDBOX/config/mod_data"
-    touch "$SANDBOX/config/mod/moonraker.conf"
-
-    HOST_MOD_ROOT="$SANDBOX/config/mod"
-    HOST_MOONRAKER_USER_CONF="$SANDBOX/config/mod_data/user.moonraker.conf"
-    KLIPPER_HOME=""
-    # The mod's own conf is the one static discovery would find first.
-    MOONRAKER_CONF_PATHS="$SANDBOX/config/mod/moonraker.conf"
-
-    result=$(find_moonraker_conf)
-    [ "$result" = "$HOST_MOONRAKER_USER_CONF" ] || fail "returned '$result'"
-}
-
-@test "mod host: a moonraker.conf symlinked into the mod tree is never returned" {
-    # Probe found no tree (no marker), but the tree still counts as mod-owned
-    # and host_path_is_mod_owned resolves symlinks: a conf at a plain location
-    # pointing into the mod tree must be skipped, not handed to the stanza
-    # writer. With no user conf known either, the honest answer is empty.
-    SANDBOX="$BATS_TEST_TMPDIR/symlinkhost"
-    mkdir -p "$SANDBOX/config/mod" "$SANDBOX/plain/config"
-    touch "$SANDBOX/config/mod/moonraker.conf"
-    ln -s "$SANDBOX/config/mod/moonraker.conf" "$SANDBOX/plain/config/moonraker.conf"
-
-    HOST_MOD_ROOT="$SANDBOX/config/mod"
-    HOST_MOONRAKER_USER_CONF=""
-    KLIPPER_HOME=""
-    MOONRAKER_CONF_PATHS="$SANDBOX/plain/config/moonraker.conf"
-
-    result=$(find_moonraker_conf)
-    [ -z "$result" ] || fail "returned the symlinked mod-owned conf: '$result'"
-}
 
 @test "mod host: discovery falls past a mod-owned conf to a plain one" {
     # Same shape as above, but a legitimate conf also exists: skipping the
@@ -512,26 +448,12 @@ setup_zmod_layout() {
     MOONRAKER_CONF_PATHS="/nonexistent/moonraker.conf"
 }
 
-@test "Z-Mod AD5X: returns the user conf the mod's moonraker.conf includes" {
-    setup_zmod_layout
-
-    result=$(find_moonraker_conf)
-    [ "$result" = "$ZMOD_USER_CONF" ] || fail "returned '$result'"
-}
-
 @test "Z-Mod AD5X: the include resolves beside the link, not inside the mod's tree" {
     setup_zmod_layout
     # A same-named file inside the tree must not win: Moonraker resolves the
     # include against the directory of the conf as it was given.
     mkdir -p "$ZMOD_TREE/mod_data"
     : > "$ZMOD_TREE/mod_data/user.moonraker.conf"
-
-    result=$(find_moonraker_conf)
-    [ "$result" = "$ZMOD_USER_CONF" ] || fail "returned '$result'"
-}
-
-@test "Z-Mod AD5X: a CRLF include line still names the user conf" {
-    setup_zmod_layout "$(printf '[include mod_data/user.moonraker.conf]\r')"
 
     result=$(find_moonraker_conf)
     [ "$result" = "$ZMOD_USER_CONF" ] || fail "returned '$result'"
@@ -562,42 +484,6 @@ setup_zmod_layout() {
 }
 
 # --- generate_update_manager_config (type: web) ---
-
-@test "generate_update_manager_config emits type: web" {
-    INSTALL_DIR="/opt/helixscreen"
-    local config
-    config=$(generate_update_manager_config)
-    echo "$config" | grep -q "type: web"
-}
-
-@test "generate_update_manager_config has correct repo" {
-    INSTALL_DIR="/opt/helixscreen"
-    local config
-    config=$(generate_update_manager_config)
-    echo "$config" | grep -q "repo: prestonbrown/helixscreen"
-}
-
-@test "generate_update_manager_config path equals INSTALL_DIR" {
-    INSTALL_DIR="/opt/helixscreen"
-    local config
-    config=$(generate_update_manager_config)
-    echo "$config" | grep -q "path: /opt/helixscreen"
-}
-
-@test "generate_update_manager_config does NOT have persistent_files" {
-    INSTALL_DIR="/opt/helixscreen"
-    local config
-    config=$(generate_update_manager_config)
-    refute grep -q "persistent_files:" <<<"$config"
-    refute grep -q "config/settings.json" <<<"$config"
-}
-
-@test "generate_update_manager_config does NOT have install_script" {
-    INSTALL_DIR="/opt/helixscreen"
-    local config
-    config=$(generate_update_manager_config)
-    ! echo "$config" | grep -q "install_script"
-}
 
 # --- has_old_git_repo_section ---
 

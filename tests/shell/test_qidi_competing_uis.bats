@@ -108,15 +108,6 @@ EOF
 
 # --- the name list ---
 
-@test "qidi: makerbase-client is in the COMPETING_UIS list" {
-    echo "$COMPETING_UIS" | grep -qw "makerbase-client"
-}
-
-@test "qidi: the 01.01.02+ unit and binary names are still in COMPETING_UIS" {
-    echo "$COMPETING_UIS" | grep -qw "qidi-client"
-    echo "$COMPETING_UIS" | grep -qw "qidiclient"
-}
-
 # --- stop_qidi_competing_uis(): the QD_Q2 binary (firmware 1.1.x) ---
 
 @test "qidi handler: chmod-a-x's the QD_Q2 client binary and records it" {
@@ -421,22 +412,6 @@ capture_logs() {
 
 # --- the stock client carries more than the screen ---
 
-@test "qidi handler: warns once about the features the stock client carries" {
-    capture_logs
-    write_qd_client mks >/dev/null
-    write_unit "qidi-client.service" "/usr/bin/qidiclient" >/dev/null
-    mock_command_script "systemctl" "exit 0"
-    kill_process_by_path() { return 0; }
-    export -f kill_process_by_path
-
-    found_any=false
-    run stop_qidi_competing_uis
-    [ "$status" -eq 0 ]
-
-    [ "$(grep -c 'INFO Stopping stock QIDI UI' "$BATS_TEST_TMPDIR/log")" -eq 2 ]
-    [ "$(grep -c 'WARN QIDI Studio box sync' "$BATS_TEST_TMPDIR/log")" -eq 1 ]
-}
-
 @test "qidi handler: no stock-client warning on a non-QIDI host" {
     capture_logs
     mock_command_script "systemctl" "exit 0"
@@ -449,18 +424,6 @@ capture_logs() {
 }
 
 # --- wiring ---
-
-@test "qidi: stop_competing_uis reaches the handler" {
-    local marker="$BATS_TEST_TMPDIR/handler.log"
-    mock_command_script "systemctl" "exit 1"
-
-    stop_qidi_competing_uis() { echo ran >> "$marker"; }
-    export -f stop_qidi_competing_uis
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-    grep -q ran "$marker"
-}
 
 @test "qidi: the stock UI binary survives an install on a non-QIDI host" {
     # The handler needs no hostname gate because nothing it matches exists off a

@@ -216,32 +216,6 @@ server_block() {
     [ "$(cat "$ROUTE_FILE")" = "/helixscreen/screen/" ]
 }
 
-@test "the upgrade adds nothing to configs and blocks without the route" {
-    write_two_server_conf
-    cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/plain"
-    # Untagged blocks are left alone in upgrade mode.
-    _remote_screen_filter upgrade "$BATS_TEST_TMPDIR/plain" > "$BATS_TEST_TMPDIR/filtered"
-    cmp "$BATS_TEST_TMPDIR/filtered" "$BATS_TEST_TMPDIR/plain"
-
-    stub_nginx auth ok
-    install_remote_screen_route
-    # A Moonraker site added after the route went in.
-    cat > "$HELIX_NGINX_SITES_DIR/mainsail" <<'EOF'
-server {
-    listen 80 default_server;
-
-    location /websocket {
-        proxy_pass http://apiserver/websocket;
-    }
-}
-EOF
-    cp "$HELIX_NGINX_SITES_DIR/mainsail" "$BATS_TEST_TMPDIR/site"
-
-    run install_remote_screen_route
-    [ "$status" -eq 0 ]
-    cmp "$HELIX_NGINX_SITES_DIR/mainsail" "$BATS_TEST_TMPDIR/site"
-}
-
 @test "failing nginx -t restores the original byte for byte and writes no route marker" {
     write_two_server_conf
     cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/orig"

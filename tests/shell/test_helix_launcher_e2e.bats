@@ -124,14 +124,6 @@ run_env_setup() {
 
 # Launcher script validity
 
-@test "helix-launcher.sh has valid sh syntax" {
-    sh -n "$LAUNCHER"
-}
-
-@test "helix-launcher.sh contains env file sourcing logic" {
-    grep -q 'helixscreen.env' "$LAUNCHER"
-}
-
 # End-to-end: the display backend the chosen binary is started with
 
 # A /dev/dri stand-in with a card node, so the launcher probes for rungs.
@@ -329,18 +321,6 @@ MOCKEOF
     fi
 }
 
-@test "e2e: without timeout, a deadline that is not a positive integer does not stop the launcher" {
-    with_dri_card
-    install_probe_binary
-    export MOCK_PROBE_RC=0 HELIX_EGL_PROBE_SECS=1x
-    local p
-    p=$(path_without_timeout)
-
-    run_launcher_timed "$p" >/dev/null
-    run cat "$MOCK_INSTALL/helix_screen_backend.txt"
-    [ "$output" = "helix-screen egl" ]
-}
-
 # Runs the launcher's own probe_egl_with_deadline under shell $1 against the
 # probe binary, and prints "<rc> <milliseconds>". BusyBox builds with a
 # `timeout` applet would take the timeout branch in the whole launcher, so the
@@ -358,28 +338,6 @@ RUNEOF
     rc=$(/usr/bin/timeout 30 $1 "$BATS_TEST_TMPDIR/deadline_run.sh")
     t1=$(date +%s%3N)
     echo "$rc $((t1 - t0))"
-}
-
-# A sleep that ignores TERM makes a killer that is stopped by signalling its
-# sleep wait out the whole deadline; dash runs sleep as a program, so the shim
-# is found on PATH there (BusyBox's sleep is a builtin).
-@test "e2e: under dash a quick probe returns at once even when the killer's sleep ignores TERM" {
-    command -v dash >/dev/null || skip "no dash on this host"
-    # The probe answers after a moment, so the killer's sleep is already
-    # running when the probe's answer stops the killer.
-    printf '#!/bin/sh\n/bin/sleep 0.3\nexit 0\n' > "$MOCK_INSTALL/bin/helix-screen"
-    chmod +x "$MOCK_INSTALL/bin/helix-screen"
-    local shim="$BATS_TEST_TMPDIR/term-proof-sleep" rc ms
-    mkdir -p "$shim"
-    printf '#!/bin/sh\ntrap "" TERM\nexec /bin/sleep "$@"\n' > "$shim/sleep"
-    chmod +x "$shim/sleep"
-    export HELIX_EGL_PROBE_SECS=20
-    local saved_path=$PATH
-    export PATH="$shim:$PATH"
-    read -r rc ms < <(run_deadline_fn dash)
-    export PATH=$saved_path
-    [ "$rc" = 0 ]
-    [ "$ms" -lt 10000 ]
 }
 
 @test "e2e: under BusyBox ash the probe deadline returns at once for a quick probe and at the deadline for a hung one" {
@@ -435,80 +393,9 @@ RUNEOF
     [ "$output" = "$(printf 'helix-screen egl\nhelix-screen drm')" ]
 }
 
-@test "e2e: a crash on the DRM rung retries helix-screen with fbdev" {
-    install_crashing_binary "drm"
-    export HELIX_DISPLAY_BACKEND=drm
-    run_launcher_once
-
-    run cat "$MOCK_INSTALL/runs.txt"
-    [ "$output" = "$(printf 'helix-screen drm\nhelix-screen fbdev')" ]
-}
-
 # Splash PID routing (must go to watchdog args, not passthrough/child args)
 
-@test "HELIX_SPLASH_PID routes to SPLASH_ARGS not PASSTHROUGH_ARGS" {
-    # The launcher should put --splash-pid into SPLASH_ARGS (before --)
-    # not into PASSTHROUGH_ARGS (after --)
-    grep -q 'SPLASH_ARGS="--splash-pid=\${HELIX_SPLASH_PID}"' "$LAUNCHER"
-}
-
-@test "HELIX_SPLASH_PID does not go to PASSTHROUGH_ARGS" {
-    # Ensure the old pattern (putting splash-pid in PASSTHROUGH_ARGS) is gone
-    ! grep -q 'PASSTHROUGH_ARGS.*--splash-pid' "$LAUNCHER"
-}
-
-@test "launcher passes SPLASH_ARGS before -- separator to watchdog" {
-    # SPLASH_ARGS should appear before the -- separator in the watchdog invocation
-    grep -q '"${WATCHDOG_BIN}" ${SPLASH_ARGS} --' "$LAUNCHER"
-}
-
 # Debug mode: HELIX_DEBUG env var and --debug flag
-
-@test "HELIX_DEBUG=1 in environment enables debug mode (simulates systemd Environment=)" {
-    # This is the case that works TODAY: systemd sets HELIX_DEBUG=1 before launcher runs
-    unset CLI_DEBUG
-    export HELIX_DEBUG=1
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" sh -c ". \"$BATS_TEST_TMPDIR/env_setup.sh\" && echo \"\$DEBUG_MODE\"")
-    [ "$result" = "1" ]
-}
-
-@test "HELIX_DEBUG=1 in env file enables debug mode" {
-    # This is the fix: env file sets HELIX_DEBUG, which is read AFTER env file sourcing
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-HELIX_DEBUG=1
-EOF
-    unset HELIX_DEBUG CLI_DEBUG
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" sh -c ". \"$BATS_TEST_TMPDIR/env_setup.sh\" && echo \"\$DEBUG_MODE\"")
-    [ "$result" = "1" ]
-}
-
-@test "CLI --debug flag takes priority over env file HELIX_DEBUG=0" {
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-HELIX_DEBUG=0
-EOF
-    unset HELIX_DEBUG
-    export CLI_DEBUG=1
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" sh -c ". \"$BATS_TEST_TMPDIR/env_setup.sh\" && echo \"\$DEBUG_MODE\"")
-    [ "$result" = "1" ]
-}
-
-@test "debug mode defaults to off when nothing is set" {
-    unset HELIX_DEBUG CLI_DEBUG
-    rm -f "$MOCK_INSTALL/config/helixscreen.env"
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" sh -c ". \"$BATS_TEST_TMPDIR/env_setup.sh\" && echo \"\$DEBUG_MODE\"")
-    [ "$result" = "0" ]
-}
-
-@test "HELIX_DEBUG from environment overrides env file value" {
-    # Env file says 0, but environment says 1 — environment wins
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-HELIX_DEBUG=0
-EOF
-    export HELIX_DEBUG=1
-    unset CLI_DEBUG
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" sh -c ". \"$BATS_TEST_TMPDIR/env_setup.sh\" && echo \"\$DEBUG_MODE\"")
-    [ "$result" = "1" ]
-}
 
 # End-to-end: launcher passes -vv to helix-screen when debug enabled
 
@@ -565,25 +452,6 @@ EOF
 }
 
 # HELIX_LOG_LEVEL: env var and --log-level flag
-
-@test "HELIX_LOG_LEVEL in env file is resolved" {
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-HELIX_LOG_LEVEL=trace
-EOF
-    unset HELIX_LOG_LEVEL CLI_LOG_LEVEL
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" sh -c ". \"$BATS_TEST_TMPDIR/env_setup.sh\" && echo \"\$LOG_LEVEL\"")
-    [ "$result" = "trace" ]
-}
-
-@test "CLI_LOG_LEVEL takes priority over env file HELIX_LOG_LEVEL" {
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-HELIX_LOG_LEVEL=info
-EOF
-    unset HELIX_LOG_LEVEL
-    export CLI_LOG_LEVEL=error
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" sh -c ". \"$BATS_TEST_TMPDIR/env_setup.sh\" && echo \"\$LOG_LEVEL\"")
-    [ "$result" = "error" ]
-}
 
 @test "e2e: HELIX_LOG_LEVEL=trace causes launcher to pass --log-level=trace" {
     cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"

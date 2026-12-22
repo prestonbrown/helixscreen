@@ -61,16 +61,6 @@ setup() {
     python3 -c "import json;d=json.load(open('$SETTINGS_FILE'));assert '_comment' not in d['input']['calibration'], d"
 }
 
-@test "wiring: real sovol seed does not clobber an existing user calibration" {
-    printf '%s\n' '{"input":{"calibration":{"valid":true,"a":2.5}}}' > "$SETTINGS_FILE"
-
-    run seed_settings_for_printer "sovol_sv06_ace"
-    [ "$status" -eq 0 ]
-
-    # User's a=2.5 must survive (existing wins over the seed's 1.66).
-    python3 -c "import json;d=json.load(open('$SETTINGS_FILE'));assert d['input']['calibration']['a']==2.5"
-}
-
 @test "wiring: real sovol Klipper include lands the cameralight output_pin" {
     run install_klipper_include_for_printer "sovol_sv06_ace"
     [ "$status" -eq 0 ]

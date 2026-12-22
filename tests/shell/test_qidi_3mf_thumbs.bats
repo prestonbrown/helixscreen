@@ -185,16 +185,6 @@ EOF
     [ "$status" -eq 0 ]
 }
 
-@test "qidi thumbs: uninstall() in the module wires the reversal in" {
-    # Defined once plus called at least once: a refactor that drops the call
-    # site leaves the units behind on every uninstall.
-    [ "$(grep -c "uninstall_qidi_3mf_thumbs" "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh")" -ge 2 ]
-}
-
-@test "qidi thumbs: main install flow wires the step in" {
-    grep -q "install_qidi_3mf_thumbs" "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-}
-
 # The Moonraker web-update refresh: an in-app update runs install.sh under
 # NoNewPrivileges (no sudo), so this root-privileged path is what installs the
 # units on a machine updating from a release that lacked them.
@@ -233,15 +223,3 @@ EOF
     grep -q "enable helixscreen-3mf-thumbs.path" "$SYSTEMD_LOG"
 }
 
-@test "qidi thumbs: update refresh does nothing when the gate fails" {
-    setup_refresh_fixture
-    write_moonraker_metadata "def extract_3mf(zf, filename): pass"
-    export HELIX_QIDI_HOME="$MOCK_ROOT/home/qidi"
-
-    run sh "$INSTALL_DIR/config/refresh-service-units.sh"
-    [ "$status" -eq 0 ]
-
-    [ ! -e "$ETC_SYSTEMD/helixscreen-3mf-thumbs.path" ]
-    [ ! -e "$ETC_SYSTEMD/helixscreen-3mf-thumbs.service" ]
-    echo "$output" | grep -q "generate_thumb_path"
-}

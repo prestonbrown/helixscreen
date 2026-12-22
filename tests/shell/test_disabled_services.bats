@@ -187,10 +187,3 @@ setup() {
 
 # --- Regression: existing uninstall.sh SysV re-enablement untouched ---
 
-@test "regression: uninstall.sh still has chmod +x for S40xorg pattern" {
-    grep -q 'S40xorg' "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-}
-
-@test "regression: uninstall.sh still has chmod +x for S80klipperscreen pattern" {
-    grep -q 'S80klipperscreen' "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-}

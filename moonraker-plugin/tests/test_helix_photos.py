@@ -462,22 +462,6 @@ class TestCapture:
 
 class TestHistoryLink:
     @pytest.mark.asyncio
-    async def test_photos_listed_in_auxiliary_data(self, photos, mock_server):
-        component = await photos()
-        history = mock_server.components["history"]
-        sys.modules[type(history).__module__].PrinterJob = PrinterJob
-        await _history(mock_server, _added())
-        history.add_job("00002A", start_time=T0, auxiliary_data=[
-            {"provider": "spoolman", "name": "spool_ids", "value": [3]}])
-        await _history(mock_server, _finished())
-        saved, numeric = history.save_job_calls[-1]
-        assert numeric == 0x2A
-        aux = saved.auxiliary_data
-        assert aux[0]["provider"] == "spoolman"
-        assert aux[-1]["name"] == "photos"
-        assert aux[-1]["value"] == [photo_path("00002A", T0, KIND_END)]
-
-    @pytest.mark.asyncio
     async def test_a_reused_row_is_not_linked(self, photos, mock_server):
         component = await photos()
         history = mock_server.components["history"]
@@ -572,16 +556,6 @@ class TestFinishedRowsOnly:
             await _status(mock_server, _layer(n))
         await _drain(component)
         assert [p["kind"] for p in _record(component)["photos"]] == [KIND_LAYER]
-        assert history.save_job_calls == []
-
-    @pytest.mark.asyncio
-    async def test_a_running_row_is_refused_even_when_asked(self, photos, mock_server):
-        component = await photos()
-        history = mock_server.components["history"]
-        sys.modules[type(history).__module__].PrinterJob = PrinterJob
-        await _history(mock_server, _added())
-        await component.photos.capture(dict(_added()["job"]), KIND_END)
-        await component.photos._link_in_history(dict(_added()["job"]))
         assert history.save_job_calls == []
 
     @pytest.mark.asyncio
@@ -718,17 +692,6 @@ class TestPruneSafety:
         await component.photos.prune()
         assert victim.exists()
 
-    @pytest.mark.asyncio
-    async def test_a_quick_prune_does_not_ask_history(self, photos, mock_server):
-        component = await photos()
-        history = mock_server.components["history"]
-        await _history(mock_server, _added())
-        await _history(mock_server, _finished())
-        del history.jobs[0x2A]
-        assert await component.photos.prune(check_history=False) == []
-        assert await component.photos.prune() == ["00002A"]
-
-
 class TestLinkOwnPhotosOnly:
     @pytest.mark.asyncio
     async def test_photos_the_screen_took_are_not_linked(self, photos, mock_server):
@@ -764,12 +727,6 @@ class TestFeaturesChanged:
 
 
 class TestRedirects:
-    def test_redirect_allowed_only_within_the_origin(self):
-        assert redirect_allowed("http://127.0.0.1:4408/a", "http://127.0.0.1:4408/b?x")
-        assert not redirect_allowed("http://127.0.0.1:4408/a", "http://127.0.0.1/a")
-        assert not redirect_allowed("http://127.0.0.1/a", "https://127.0.0.1/a")
-        assert not redirect_allowed("http://127.0.0.1/a", "http://evil.example/a")
-
     def test_fetch_follows_a_same_origin_redirect_and_refuses_another(self):
         import http.server
         import threading

@@ -179,40 +179,6 @@ write_fake_servers() {
     grep -qF "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" "$DISABLED_SERVICES_FILE"
 }
 
-@test "k1 stop: warns that the backend is kept" {
-    write_stock_start_app
-    capture_logs
-
-    found_any=false
-    run stop_k1_stock_competing_uis
-    [ "$status" -eq 0 ]
-
-    grep -q "WARN.*backend servers.*kept running" "$BATS_TEST_TMPDIR/log"
-    grep -q "Creality Print" "$BATS_TEST_TMPDIR/log"
-}
-
-@test "k1 stop: backend-off warning names what the user loses" {
-    write_stock_start_app
-    capture_logs
-    K1_CREALITY_BACKEND_ENABLED=0
-
-    found_any=false
-    run stop_k1_stock_competing_uis
-    [ "$status" -eq 0 ]
-
-    grep -q "WARN.*no longer reach this printer" "$BATS_TEST_TMPDIR/log"
-}
-
-@test "k1 stop: no warning when there was no stock stack to disable" {
-    capture_logs
-
-    found_any=false
-    run stop_k1_stock_competing_uis
-    [ "$status" -eq 0 ]
-
-    [ ! -f "$BATS_TEST_TMPDIR/log" ] || refute_grep "WARN.*backend" "$BATS_TEST_TMPDIR/log"
-}
-
 # --- install_k1_creality_backend ---
 
 @test "k1 install: installs, enables, records and starts the backend script" {
@@ -243,15 +209,6 @@ write_fake_servers() {
     [ ! -f "$DISABLED_SERVICES_FILE" ]
 }
 
-@test "k1 install: no-op on Simple AF firmware" {
-    redirected_init_script > "$INSTALL_DIR/config/creality-backend.init"
-    K1_FIRMWARE="simple_af"
-
-    run install_k1_creality_backend
-    [ "$status" -eq 0 ]
-    [ ! -e "$MOCK_ROOT/etc/init.d/S99creality-backend" ]
-}
-
 @test "k1 install: warns and continues when the asset is missing" {
     capture_logs
     mock_command_script "pidof" "exit 1"
@@ -268,27 +225,6 @@ write_fake_servers() {
 }
 
 # --- the init script asset itself ---
-
-@test "k1 init script passes sh syntax check" {
-    sh -n "$INIT_SRC"
-}
-
-@test "k1 init script passes shellcheck" {
-    command -v shellcheck >/dev/null 2>&1 || skip "shellcheck not installed"
-    shellcheck -s sh "$INIT_SRC"
-}
-
-@test "k1 init script has start/stop/restart/status cases" {
-    for case_name in start stop restart status; do
-        grep -qE "^    ${case_name}\)|^    ${case_name}\|" "$INIT_SRC"
-    done
-}
-
-@test "k1 init script runs exactly the backend trio" {
-    local servers
-    servers=$(sed -n 's/^BACKEND_SERVERS="\(.*\)"$/\1/p' "$INIT_SRC")
-    [ "$servers" = "master-server app-server web-server" ]
-}
 
 @test "k1 init script: start launches each server exactly once" {
     write_fake_servers

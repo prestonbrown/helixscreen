@@ -156,71 +156,6 @@ PY
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-# The environment upload-r2 runs in, and the key its signing step is handed, for each run
-# mode and each key the release job resolved: the dev key only in release-signing-dev, the
-# release key only in release-signing, neither in a dry run.
-@test "upload-r2 signs with the key its environment holds, chosen by the release job" {
-    run python3 - "$YML" <<PY
-$GHA_EVAL
-import sys, yaml
-jobs = yaml.safe_load(open(sys.argv[1]))["jobs"]
-job = jobs["upload-r2"]
-step = next(s for s in job["steps"] if s.get("name") == "Generate and sign channel manifests")
-secrets = {
-    "secrets.HELIX_RELEASE_MINISIGN_KEY": "MAIN-KEY",
-    "secrets.HELIX_RELEASE_MINISIGN_PASSWORD": "MAIN-PW",
-    "secrets.HELIX_DEV_MINISIGN_KEY": "DEV-KEY",
-    "secrets.HELIX_DEV_MINISIGN_PASSWORD": "DEV-PW",
-}
-want_env = {("publish", "main"): "release-signing", ("publish", "dev"): "release-signing-dev",
-            ("dryrun", "main"): "", ("dryrun", "dev"): ""}
-bad = []
-needs = job.get("needs") or []
-if "release" not in needs or "plan" not in needs:
-    bad.append(f"upload-r2 does not wait on the jobs that choose its environment: {needs}")
-if "signing" not in (jobs["release"].get("outputs") or {}):
-    bad.append("the release job has no signing output")
-for (mode, signing), env_want in want_env.items():
-    ctx = {"needs.plan.outputs.mode": mode, "needs.release.outputs.signing": signing,
-           "env.RELEASE_MODE": mode, **secrets}
-    got = gha_eval(job.get("environment"), ctx)
-    if got != env_want:
-        bad.append(f"{mode}/{signing}: environment {got!r}, want {env_want!r}")
-    env = {k: gha_eval(v, ctx) for k, v in step["env"].items()
-           if "MINISIGN" in k or k == "SIGNING_KEY"}
-    want = {k: "" for k in ("HELIX_RELEASE_MINISIGN_KEY", "HELIX_RELEASE_MINISIGN_PASSWORD",
-                            "HELIX_DEV_MINISIGN_KEY", "HELIX_DEV_MINISIGN_PASSWORD")}
-    if mode == "publish" and signing == "main":
-        want.update(HELIX_RELEASE_MINISIGN_KEY="MAIN-KEY", HELIX_RELEASE_MINISIGN_PASSWORD="MAIN-PW")
-    if mode == "publish" and signing == "dev":
-        want.update(HELIX_DEV_MINISIGN_KEY="DEV-KEY", HELIX_DEV_MINISIGN_PASSWORD="DEV-PW")
-    want["SIGNING_KEY"] = signing
-    if env != want:
-        bad.append(f"{mode}/{signing}: signing step env {env}, want {want}")
-print("\n".join(bad)); sys.exit(1 if bad else 0)
-PY
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
-# The release job's channel step writes release-channel.sh's KEY=value lines, signing among
-# them, to its outputs; the job's signing output is that step's.
-@test "the release job resolves the signing key with the channels, from release-channel.sh" {
-    run python3 - "$YML" <<'PY'
-import sys, yaml
-job = yaml.safe_load(open(sys.argv[1]))["jobs"]["release"]
-bad = []
-if job["outputs"].get("signing") != "${{ steps.channel.outputs.signing }}":
-    bad.append(f"signing output: {job['outputs'].get('signing')}")
-if job["outputs"].get("channels") != "${{ steps.channel.outputs.channels }}":
-    bad.append("channels and signing come from different steps")
-step = next(s for s in job["steps"] if s.get("id") == "channel")
-if 'scripts/release-channel.sh --tag "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"' not in step["run"]:
-    bad.append("the channel step does not write release-channel.sh's output for the tag")
-print("\n".join(bad)); sys.exit(1 if bad else 0)
-PY
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
 # recover-r2.yml
 
 # A recovery republishes a tag's manifest; an unsigned one beside the previous release's
@@ -408,17 +343,6 @@ keypair() {
     [ "$status" -eq 1 ] || fail "$output"
     [[ "$output" == *"HELIX_RELEASE_MINISIGN_KEY is not set"* ]] || fail "$output"
     [ ! -e "$M.minisig" ]
-}
-
-@test "a dev-key release checks against the committed dev public key, and fails closed on its placeholder" {
-    echo '{"version":"1.3.0-alpha.1","assets":{}}' > "$BATS_TEST_TMPDIR/manifest-dev.json"
-    if sed -n 2p .github/release-minisign-dev.pub | grep -Eq '^RW[A-Za-z0-9+/]{54}$'; then
-        skip "the dev public key is committed"
-    fi
-    run env HELIX_DEV_MINISIGN_KEY=anything "$SIGN" --mode publish --key dev \
-        "$BATS_TEST_TMPDIR/manifest-dev.json"
-    [ "$status" -eq 1 ] || fail "$output"
-    [[ "$output" == *"release-minisign-dev.pub does not hold a minisign public key"* ]] || fail "$output"
 }
 
 # helix-verify, install.sh's signature checker

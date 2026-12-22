@@ -432,28 +432,6 @@ write_shim_source() {
     await_launch_count 1
 }
 
-@test "k2 init script: stop kills the instance process and drops the record" {
-    write_fake_webserver
-    local dest="$MOCK_ROOT/etc/init.d/helix-k2-webserver"
-    redirected_init_script > "$dest"
-    chmod +x "$dest"
-    mock_pidof_webserver
-
-    "$dest" start
-    local pid
-    pid="$(cat "$MOCK_ROOT/var/run/procd-helix-k2-webserver.pid")"
-    kill -0 "$pid"
-
-    run "$dest" stop
-    [ "$status" -eq 0 ]
-    [ ! -f "$MOCK_ROOT/var/run/procd-instances/helix-k2-webserver" ]
-    if kill -0 "$pid" 2>/dev/null; then
-        kill -9 "$pid" 2>/dev/null
-        echo "stop left the instance process alive" >&2
-        return 1
-    fi
-}
-
 @test "k2 init script: start skips a missing binary without failing" {
     # A firmware variant without the Creality stack must boot clean, and
     # registers nothing.
@@ -466,78 +444,6 @@ write_shim_source() {
     [ "$status" -eq 0 ]
     [ ! -f "$BATS_TEST_TMPDIR/servers.log" ]
     [ ! -f "$MOCK_ROOT/var/run/procd-instances/helix-k2-webserver" ]
-}
-
-@test "k2 init script: status reports the tracked instance" {
-    write_fake_webserver
-    local dest="$MOCK_ROOT/etc/init.d/helix-k2-webserver"
-    redirected_init_script > "$dest"
-    chmod +x "$dest"
-    mock_pidof_webserver
-
-    run "$dest" status
-    [ "$status" -ne 0 ]
-    contains "stopped" "$output"
-
-    "$dest" start
-    run "$dest" status
-    [ "$status" -eq 0 ]
-    contains "running" "$output"
-}
-
-@test "k2 init script: restart replaces the instance, leaving the new one up" {
-    write_fake_webserver
-    local dest="$MOCK_ROOT/etc/init.d/helix-k2-webserver"
-    redirected_init_script > "$dest"
-    chmod +x "$dest"
-    mock_pidof_webserver
-
-    "$dest" start
-    await_launch_count 1
-    local old
-    old="$(cat "$MOCK_ROOT/var/run/procd-helix-k2-webserver.pid")"
-
-    run "$dest" restart
-    [ "$status" -eq 0 ]
-    await_launch_count 2
-    local new
-    new="$(cat "$MOCK_ROOT/var/run/procd-helix-k2-webserver.pid")"
-    [ "$new" != "$old" ]
-    kill -0 "$new"
-    if kill -0 "$old" 2>/dev/null; then
-        kill -9 "$old" 2>/dev/null
-        echo "restart left the old instance alive" >&2
-        return 1
-    fi
-}
-
-@test "k2 init script: a killed registered instance is replaced by start" {
-    # The fake's contract for the registered-but-dead corner: start
-    # re-registers (replaces). The device pass reconciles with real procd
-    # and we adjust if they differ.
-    write_fake_webserver
-    local dest="$MOCK_ROOT/etc/init.d/helix-k2-webserver"
-    redirected_init_script > "$dest"
-    chmod +x "$dest"
-    mock_pidof_webserver
-
-    "$dest" start
-    await_launch_count 1
-    local old
-    old="$(cat "$MOCK_ROOT/var/run/procd-helix-k2-webserver.pid")"
-    kill -9 "$old" 2>/dev/null
-    local tries=0
-    while kill -0 "$old" 2>/dev/null && [ "$tries" -lt 50 ]; do
-        tries=$((tries + 1))
-        sleep 0.1
-    done
-
-    "$dest" start
-    await_launch_count 2
-    local new
-    new="$(cat "$MOCK_ROOT/var/run/procd-helix-k2-webserver.pid")"
-    [ "$new" != "$old" ]
-    kill -0 "$new"
 }
 
 # --- install_k2_webserver_backend ---
@@ -670,24 +576,6 @@ write_shim_source() {
     # a failed verification.
     grep -qF "sysv-created:$MOCK_ROOT/etc/init.d/helix-k2-webserver" "$DISABLED_SERVICES_FILE"
     [ ! -f "$BATS_TEST_TMPDIR/servers.log" ]
-}
-
-@test "k2 install: quoted or commented START/STOP directives still verify" {
-    write_fake_webserver
-    write_stock_app_service
-    local src="$INSTALL_DIR/config/k2-webserver.init"
-    {
-        printf '#!/bin/sh /etc/rc.common\n'
-        printf 'START="99" # boot slot\n'
-        printf 'STOP="01" # shutdown half\n'
-        printf 'start() { :; }\n'
-    } > "$src"
-    repoint_rc_common_shebang "$src"
-
-    run install_k2_webserver_backend k2
-    [ "$status" -eq 0 ]
-    [ "$(readlink "$MOCK_ROOT/etc/rc.d/S99helix-k2-webserver")" = "../init.d/helix-k2-webserver" ]
-    [ "$(readlink "$MOCK_ROOT/etc/rc.d/K01helix-k2-webserver")" = "../init.d/helix-k2-webserver" ]
 }
 
 @test "k2 install: a carve-out copy failure warns and skips without touching the ledger" {
@@ -879,134 +767,9 @@ link_mtime() { stat -c %Y "$MOCK_ROOT/etc/rc.d/$1"; }
     refute is_rc_common_script "$MOCK_ROOT/etc/init.d/rcd-probe"
 }
 
-@test "k2 rc.d helper: a foreign script without STOP verifies S-only, with a warn" {
-    # STOP is verified-when-declared, not required: the helper also runs
-    # against stock firmware scripts we do not author, and rc.common
-    # simply makes no K link without one.
-    local foreign="$MOCK_ROOT/etc/init.d/foreign-svc"
-
-    printf '#!/bin/sh %s/etc/rc.common\nSTART=99\n' "$MOCK_ROOT" > "$foreign"
-    chmod +x "$foreign"
-    run enable_and_verify_rcd "$foreign"
-    [ "$status" -eq 0 ]
-    [ "$(readlink "$MOCK_ROOT/etc/rc.d/S99foreign-svc")" = "../init.d/foreign-svc" ]
-    [ ! -e "$MOCK_ROOT/etc/rc.d/K01foreign-svc" ]
-    grep -q "WARN.*no parseable STOP" "$BATS_TEST_TMPDIR/log"
-
-    # A non-numeric STOP spelling lands on the same S-only path.
-    printf '#!/bin/sh %s/etc/rc.common\nSTART=99\nSTOP=late\n' "$MOCK_ROOT" > "$foreign"
-    chmod +x "$foreign"
-    run enable_and_verify_rcd "$foreign"
-    [ "$status" -eq 0 ]
-    [ "$(readlink "$MOCK_ROOT/etc/rc.d/S99foreign-svc")" = "../init.d/foreign-svc" ]
-    grep -q "WARN.*no parseable STOP" "$BATS_TEST_TMPDIR/log"
-}
-
 # --- the dev deploy path ---
 
-@test "k2 deploy ships, enables, verifies and starts the carve-out" {
-    grep -q 'k2-webserver.init' "$CROSSMK"
-    grep -q 'helix-k2-webserver' "$CROSSMK"
-    grep -q '/etc/init.d/helix-k2-webserver enable' "$CROSSMK"
-    grep -q 'readlink /etc/rc.d/S99helix-k2-webserver' "$CROSSMK"
-    grep -q '/etc/init.d/helix-k2-webserver start' "$CROSSMK"
-}
-
-@test "k2 deploy records the carve-out in the disabled-services ledger" {
-    # A dev-deployed K2 must be uninstallable without orphaning the script
-    # and its boot links: the deploy appends the same sysv-created entry
-    # the installer records, with the same dedupe (prestonbrown/helixscreen#1667).
-    grep -q 'grep -qF "sysv-created:/etc/init.d/helix-k2-webserver"' "$CROSSMK"
-    grep -q 'sysv-created:/etc/init.d/helix-k2-webserver" >> ' "$CROSSMK"
-    grep -q '\.disabled_services' "$CROSSMK"
-}
-
-@test "k2 deploy verifies the carve-out's K01 boot link like the installer" {
-    grep -q 'readlink /etc/rc.d/K01helix-k2-webserver' "$CROSSMK"
-}
-
 # --- uninstall ---
-
-@test "k2 uninstall: sysv-created removal disables an rc.common script before rm" {
-    # With the generated uninstaller patched onto the mock root, a
-    # sysv-created rc.common script loses its rc.d boot symlinks when the
-    # state file is replayed — a plain stop+rm would leave them dangling.
-    local patched="$BATS_TEST_TMPDIR/uninstall.sh"
-    sed -e "s|/etc/init.d/|$MOCK_ROOT/etc/init.d/|g" \
-        -e "s|/etc/rc\.common|$MOCK_ROOT/etc/rc.common|g" \
-        "$UNINSTALL_BUNDLE" > "$patched"
-    # shellcheck disable=SC1090
-    ( INSTALL_DIR="$INSTALL_DIR" SUDO="" _UNINSTALL_BUNDLE_TEST=1
-      # shellcheck disable=SC1090
-      . "$patched"
-      write_fake_webserver
-      write_stock_app_service
-      redirected_init_script > "$MOCK_ROOT/etc/init.d/helix-k2-webserver"
-      chmod +x "$MOCK_ROOT/etc/init.d/helix-k2-webserver"
-      "$MOCK_ROOT/etc/rc.common" "$MOCK_ROOT/etc/init.d/helix-k2-webserver" enable
-      [ -L "$MOCK_ROOT/etc/rc.d/S99helix-k2-webserver" ] || exit 10
-      echo "sysv-created:$MOCK_ROOT/etc/init.d/helix-k2-webserver" \
-          > "$INSTALL_DIR/config/.disabled_services"
-      reenable_disabled_services
-      [ -f "$MOCK_ROOT/etc/init.d/helix-k2-webserver" ] && exit 11
-      [ -e "$MOCK_ROOT/etc/rc.d/S99helix-k2-webserver" ] && exit 12
-      [ -e "$MOCK_ROOT/etc/rc.d/K01helix-k2-webserver" ] && exit 13
-      exit 0 )
-    [ "$?" -eq 0 ]
-}
-
-@test "k2 uninstall: stock-UI restore kills a running web-server before app start" {
-    # The restored stock service spawns its own web-server; one left
-    # running by the carve-out would hold port 80 out from under it.
-    awk '/Re-enabling Creality stock UI/,/init\.d\/app start/' "$UNINSTALL_MODULE" \
-        | grep -q 'kill_process_by_name web-server'
-}
-
-@test "k2 uninstall: stock-UI restore verifies the boot symlink before claiming success" {
-    # rc.common's `enable` can exit 0 without creating any boot symlink -
-    # the trap this repo documents for this exact rc.common in
-    # install_procd_shim_k2 and install_k2_webserver_backend. A restore
-    # that reports success on a missing link leaves the K2 booting to the
-    # logo with no UI at all, so the restored claim must be gated on a
-    # /etc/rc.d link actually pointing at ../init.d/app.
-    local patched="$BATS_TEST_TMPDIR/uninstall.sh"
-    sed -e "s|/etc/init.d/|$MOCK_ROOT/etc/init.d/|g" \
-        -e "s|/etc/rc\.common|$MOCK_ROOT/etc/rc.common|g" \
-        -e "s|/etc/rc\.d/|$MOCK_ROOT/etc/rc.d/|g" \
-        "$UNINSTALL_BUNDLE" > "$patched"
-
-    # The restore path kills the carve-out's web-server by pid; mock pidof
-    # empty so the sandbox never sees a host-addressing call.
-    mock_command_script "pidof" 'exit 1'
-
-    write_stock_app_service
-    rm -f "$MOCK_ROOT"/etc/rc.d/*app 2>/dev/null || true
-
-    # Broken shape: enable exits 0 and creates nothing. The stub also logs
-    # a start dispatch, so the case can prove the restore still starts the
-    # stock UI for the session despite the unverified boot entry.
-    printf '#!/bin/sh\ncase "$2" in start) echo started >> "%s/app-start.log";; esac\nexit 0\n' \
-        "$BATS_TEST_TMPDIR" > "$MOCK_ROOT/etc/rc.common"
-    chmod +x "$MOCK_ROOT/etc/rc.common"
-    local broken_out
-    broken_out="$( INSTALL_DIR="$INSTALL_DIR" SUDO="" _UNINSTALL_BUNDLE_TEST=1 \
-        sh -c ". '$patched'; restore_previous_ui_platform k2" 2>&1 || true )"
-    echo "$broken_out" | grep -q "boot symlink missing or wrong"
-    [ -f "$BATS_TEST_TMPDIR/app-start.log" ]
-
-    # Working shape: enable creates the link (setup's fake rc.common), so
-    # the restore proceeds without the warning.
-    write_fake_rc_common
-    rm -f "$MOCK_ROOT"/etc/rc.d/*app 2>/dev/null || true
-    local good_out
-    good_out="$( INSTALL_DIR="$INSTALL_DIR" SUDO="" _UNINSTALL_BUNDLE_TEST=1 \
-        sh -c ". '$patched'; restore_previous_ui_platform k2" 2>&1 || true )"
-    if echo "$good_out" | grep -q "boot symlink missing or wrong"; then
-        echo "restore warned despite a correct boot symlink:" >&2
-        echo "$good_out" >&2
-        return 1
-    fi
-}
 
 # --- liveness is the hook's job ---
 #

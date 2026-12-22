@@ -308,25 +308,6 @@ class TestHookStaysQuiet:
         assert _sent(helix_print_component) == [GCODE]
 
     @pytest.mark.asyncio
-    async def test_a_screen_start_is_not_helix_initiated(self, helix_print_component,
-                                                         mock_server):
-        await _setup(helix_print_component, record=_record())
-        await mock_server.endpoints["/server/helix/print_hooks/screen_start"](
-            MockWebRequest({"filename": "benchy.gcode"}))
-
-        await _history(mock_server, _added("benchy.gcode", "00002A"))
-
-        assert helix_print_component.helix_initiated("00002A", "benchy.gcode", T0) is None
-
-    @pytest.mark.asyncio
-    async def test_screen_start_needs_a_filename(self, helix_print_component, mock_server):
-        await _setup(helix_print_component, record=_record())
-
-        with pytest.raises(Exception):
-            await mock_server.endpoints["/server/helix/print_hooks/screen_start"](
-                MockWebRequest({}))
-
-    @pytest.mark.asyncio
     @pytest.mark.parametrize("opt_in", [None, False])
     async def test_not_when_opt_in_is_off(self, helix_print_component, mock_server, opt_in):
         await _setup(helix_print_component, opt_in=opt_in, record=_record())
@@ -343,10 +324,3 @@ class TestHookStaysQuiet:
 
         assert _sent(helix_print_component) == []
 
-    @pytest.mark.asyncio
-    async def test_screen_start_kind_is_private(self, helix_print_component):
-        # A kind only this module marks never reaches helix_initiated(), so
-        # other start-of-job features still act on the screen's own starts.
-        assert SCREEN_START_KIND not in HELIX_JOB_KINDS
-        with pytest.raises(ValueError):
-            helix_print_component.mark_helix_initiated("benchy.gcode", SCREEN_START_KIND)

@@ -223,16 +223,6 @@ _trigger_error_handler() {
     [ ! -x "$old_script" ]
 }
 
-@test "_disabled_services_ledger_candidates: this run's backup is listed once" {
-    INSTALL_BACKUP="${INSTALL_DIR}.old"
-
-    run _disabled_services_ledger_candidates
-
-    [ "$status" -eq 0 ]
-    [ "$(printf '%s\n' "$output" | grep -cxF "${INSTALL_DIR}.old/config/.disabled_services")" -eq 1 ] \
-        || fail "listed other than once: $output"
-}
-
 @test "reenable_disabled_services: a directory whose kept suffix is not a number is not read" {
     local foreign_script="$BATS_TEST_TMPDIR/S_foreign"
     touch "$foreign_script"

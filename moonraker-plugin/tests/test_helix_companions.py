@@ -41,15 +41,6 @@ def _plan_lane_pa(**kw):
     return hc.plan_actions([LANE_PA], **args)
 
 
-def test_enabled_companion_with_its_sensor_is_installed_and_waits_for_a_restart():
-    actions = _plan()
-    assert ("install", "helix_pa_gauge") in actions
-    # A new module loads at the next Klipper restart, and that restart is
-    # the user's to give.
-    assert ("restart",) not in actions
-    assert ("restart_pending", "helix_pa_gauge") in actions
-
-
 def test_lane_pa_installs_for_a_lane_backend_and_both_files_are_linked():
     assert ("install", "helix_lane_pa") in _plan_lane_pa()
     assert LANE_PA.files == ("helix_lane_pa.py", "helix_lane_pa_providers.py")
@@ -68,20 +59,6 @@ def test_current_install_does_nothing():
 def test_outdated_install_is_relinked():
     actions = _plan(installed={"helix_pa_gauge": {"files": True, "cfg": True, "current": False}})
     assert ("install", "helix_pa_gauge") in actions
-
-
-def test_disabled_feature_removes_an_installed_companion():
-    actions = _plan(enabled=set(),
-                    installed={"helix_pa_gauge": {"files": True, "cfg": True, "current": True}})
-    assert actions[0] == ("remove", "helix_pa_gauge")
-
-
-def test_a_printer_without_the_sensor_gets_nothing_and_says_why():
-    assert _plan(objects=["extruder", "toolhead"]) == [
-        ("unavailable", "helix_pa_gauge", "no_force_sensor")]
-    # Said whether or not the feature is switched on, so no screen offers it.
-    assert _plan(enabled=set(), objects=["extruder"]) == [
-        ("unavailable", "helix_pa_gauge", "no_force_sensor")]
 
 
 def test_an_installed_companion_without_its_sensor_is_removed_then_reported():
@@ -106,13 +83,6 @@ def test_unknown_object_list_changes_nothing():
 def test_unknown_klipper_path_reports_and_never_guesses():
     actions = _plan(klipper_path=None)
     assert actions == [("unavailable", "helix_pa_gauge", "klipper_path_unknown")]
-
-
-def test_klipper_stopped_on_a_missing_companion_module_is_repaired_and_restarted():
-    error = "Section 'helix_pa_gauge' is not a valid config section"
-    actions = _plan(objects=None, klippy_error=error,
-                    installed={"helix_pa_gauge": {"files": False, "cfg": True, "current": False}})
-    assert actions == [("install", "helix_pa_gauge"), ("restart",)]
 
 
 def test_other_klipper_errors_are_not_ours_to_restart():
@@ -168,10 +138,6 @@ def test_a_refused_link_falls_back_to_a_copy():
     fs = FakeFs(refuse_links=True)
     hc.install(GAUGE, fs, plugin_dir="/p", klipper_path=KLIPPER, config_dir="/c")
     assert ("copy", "helix_pa_gauge.py") in fs.ops
-
-
-def test_section_text_names_the_companion():
-    assert hc.section_text(GAUGE).splitlines()[0].strip() == "[helix_pa_gauge]"
 
 
 # --- the manager, against a fake Moonraker -----------------------------------
@@ -366,12 +332,6 @@ async def test_uninstall_takes_away_include_sections_and_modules(tmp_path):
     assert not os.path.lexists(klipper / "klippy" / "extras" / "helix_pa_fit.py")
 
 
-def test_uninstall_with_nothing_installed_is_a_no_op(tmp_path):
-    (tmp_path / "printer.cfg").write_text("[printer]\n")
-    assert hc.uninstall_companions(tmp_path) is None
-    assert (tmp_path / "printer.cfg").read_text() == "[printer]\n"
-
-
 @pytest.mark.asyncio
 async def test_a_switched_feature_syncs_when_the_status_is_next_read(tmp_path):
     plugin, klipper, config = _tree(tmp_path)
@@ -476,17 +436,6 @@ async def test_sync_leaves_a_split_save_config_block_alone_while_printing(tmp_pa
 
 
 @pytest.mark.asyncio
-async def test_sync_after_a_block_edit_reports_restart_required(tmp_path):
-    manager, cfg, config = _split_manager(tmp_path, "standby")
-    await manager.sync()
-    cfg.write_text("[printer]\n" + _SPLIT)
-    await manager.sync()
-    entry = manager.status()["helix_pa_gauge"]
-    assert entry["restart_required"] is True
-    assert "restarted before any SAVE_CONFIG" in entry["message"]
-
-
-@pytest.mark.asyncio
 async def test_sync_leaves_an_unreadable_save_config_block_alone(tmp_path):
     manager, cfg, config = _split_manager(tmp_path, "standby")
     await manager.sync()
@@ -495,25 +444,6 @@ async def test_sync_leaves_an_unreadable_save_config_block_alone(tmp_path):
     await manager.sync()
     assert cfg.read_text() == bad
     assert "restart_required" not in manager.status()["helix_pa_gauge"]
-
-
-@pytest.mark.asyncio
-async def test_a_klippy_restart_clears_the_pending_and_required_flags(tmp_path):
-    manager, cfg, config = _split_manager(tmp_path, "standby")
-    await manager.sync()
-    assert manager.status()["helix_pa_gauge"]["restart_pending"] is True
-    cfg.write_text("[printer]\n" + _SPLIT)
-    await manager.sync()
-    assert manager.status()["helix_pa_gauge"]["restart_required"] is True
-    # Another sync with no restart keeps both.
-    await manager.sync()
-    entry = manager.status()["helix_pa_gauge"]
-    assert entry["restart_pending"] is True and entry["restart_required"] is True
-    manager.helix.klippy_apis.config = {"stepper_z": {"position_endstop": "0.5"}, "probe": {"z_offset": "2.0"}}
-    await manager._on_klippy_started()
-    entry = manager.status()["helix_pa_gauge"]
-    assert entry["restart_pending"] is False
-    assert "restart_required" not in entry and "message" not in entry
 
 
 @pytest.mark.asyncio

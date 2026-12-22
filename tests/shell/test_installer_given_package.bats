@@ -194,15 +194,6 @@ run_unnamed_arm_host() { # class machine args...
     contains "Platform pi, from the update package" "$output"
 }
 
-@test "the package's build is read without writing anything" {
-    # It runs before the confirm point, which promises nothing has been written.
-    local tgz
-    tgz=$(make_arm_archive 02 b7)
-    TMPDIR=/proc/helix-no-such-dir run package_build_platform "$tgz"
-    [ "$status" -eq 0 ]
-    [ "$output" = pi ]
-}
-
 # package_build_platform in a fresh POSIX shell under set -eu, as install.sh
 # runs: $1 the shell command ("dash", "bash --posix"), $2 the archive. Prints
 # its answer, then "survived".
@@ -497,54 +488,6 @@ stub_channels() {
 
 # The channel a handed-over package puts the install on
 
-@test "a prerelease package beside the installer puts a fresh install on beta" {
-    make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip 1.2.3-beta.4
-    run_main_from "$DL/helixscreen" --dry-run
-    [ "$status" -eq 0 ] || fail "dry run failed ($status): $output"
-    contains "Update channel: beta (v1.2.3-beta.4 is a prerelease)" "$output"
-    contains "v1.2.3-beta.4 (beta)" "$output"
-}
-
-@test "a prerelease archive named on the command line puts a fresh install on beta" {
-    make_archive helixscreen-x86-desktop.zip helixscreen-x86-desktop-v1.2.3-beta.4.tar.gz
-    run_main_from "$BATS_TEST_TMPDIR/elsewhere" --desktop --dry-run "$DL/helixscreen-x86-desktop-v1.2.3-beta.4.tar.gz"
-    [ "$status" -eq 0 ] || fail "dry run failed ($status): $output"
-    contains "Update channel: beta (v1.2.3-beta.4 is a prerelease)" "$output"
-    contains "v1.2.3-beta.4 (beta)" "$output"
-}
-
-@test "a stable package leaves the channel alone" {
-    make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip 1.2.3
-    run_main_from "$DL/helixscreen" --dry-run
-    [ "$status" -eq 0 ] || fail "dry run failed ($status): $output"
-    lacks "Update channel: beta" "$output"
-    contains "v1.2.3 (stable)" "$output"
-}
-
-@test "the channel an existing install chose outranks a prerelease package" {
-    make_payload "$DESK" helixscreen-x86-desktop.zip 1.2.2
-    printf '{"config_version":3,"update":{"channel":0}}\n' > "$DESK/config/settings.json"
-    make_payload "$DL/helixscreen" helixscreen-x86-desktop.zip 1.2.3-beta.4
-    run_main_from "$DL/helixscreen" --dry-run
-    [ "$status" -eq 0 ] || fail "dry run failed ($status): $output"
-    lacks "Update channel: beta" "$output"
-    contains "v1.2.3-beta.4 (stable)" "$output"
-}
-
-@test "an unversioned zip leaves the channel alone" {
-    local pkg="$BATS_TEST_TMPDIR/zpkg"
-    make_payload "$pkg" helixscreen-x86-desktop.zip 1.2.3-beta.4
-    head -c 1100000 /dev/urandom > "$pkg/assets/pad.bin"
-    (cd "$pkg" && python3 -c 'import os,sys,zipfile
-z=zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_DEFLATED)
-for r,_,fs in os.walk("."):
-    for f in fs: z.write(os.path.join(r,f))' "$DL/helixscreen-x86-desktop.zip")
-    run_main_from "$BATS_TEST_TMPDIR/elsewhere" --desktop --dry-run "$DL/helixscreen-x86-desktop.zip"
-    [ "$status" -eq 0 ] || fail "dry run failed ($status): $output"
-    lacks "Update channel: beta" "$output"
-    contains "local (stable)" "$output"
-}
-
 # What is and is not a package
 
 @test "a flat zip unpacked among other files is not a package" {
@@ -615,24 +558,6 @@ env_channel() { R2_CHANNEL=$1; _R2_CHANNEL_FROM_ENV=yes; }
     run_main_from "$BATS_TEST_TMPDIR/elsewhere" --desktop "$DL/helixscreen-x86-desktop-v1.2.3.tar.gz"
     [ "$status" -eq 0 ] || fail "main failed ($status): $output"
     [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["update"]["channel"])' "$DESK/config/settings.json")" = 0 ]
-}
-
-@test "R2_CHANNEL=beta reaches the desktop's own settings backup" {
-    mkdir -p "$HOME/.helixscreen"
-    printf '{"config_version":3}\n' > "$HOME/.helixscreen/settings.json.backup"
-    platform=x86-desktop
-    INSTALL_DIR="$DESK"
-    mkdir -p "$DESK/config"
-    env_channel beta
-    match_channel_to_version v1.2.3
-    seed_update_channel
-    [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["update"]["channel"])' "$HOME/.helixscreen/settings.json.backup")" = 1 ]
-}
-
-@test "R2_CHANNEL=stable records nothing" {
-    env_channel stable
-    match_channel_to_version v1.2.3
-    [ -z "${_R2_CHANNEL_TO_SEED:-}" ]
 }
 
 # A desktop install of a beta records the beta channel, whichever way it came

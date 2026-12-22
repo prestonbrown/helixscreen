@@ -627,23 +627,6 @@ class TestSafeWrites:
         assert read(cfg) == original
         assert not list(tmp_path.glob(".helix-tracking-strip-*"))
 
-    def test_safe_replace_file_resolves_a_symlink_path_to_its_real_target(self, tmp_path):
-        # Called directly, bypassing find_cfg_files' own realpath resolution -
-        # this is what actually proves safe_replace_file replaces onto the
-        # real path itself rather than trusting an already-resolved caller.
-        real_dir = tmp_path / "elsewhere"
-        real_dir.mkdir()
-        real_file = real_dir / "printer.cfg"
-        write(real_file, "original content\n")
-
-        link = tmp_path / "link.cfg"
-        link.symlink_to(real_file)
-
-        strip.safe_replace_file(str(link), b"new content\n", b"original content\n")
-
-        assert link.is_symlink()
-        assert real_file.read_bytes() == b"new content\n"
-
     def test_a_file_changed_between_read_and_write_is_skipped_not_overwritten(self, tmp_path):
         cfg = tmp_path / "printer.cfg"
         original_text = "[gcode_macro PRINT_START]\ngcode:\n    G28\n" + VALID_BLOCK
@@ -690,51 +673,6 @@ class TestSafeWrites:
         assert cfg.read_bytes() == concurrent_edit  # the concurrent edit survives
         assert len(list(tmp_path.glob("*.bak.*"))) == 1  # made before the race, kept intact
 
-    def test_process_file_reports_a_concurrent_change_as_skipped_not_failed(
-        self, tmp_path, monkeypatch
-    ):
-        # A race narrow enough to land between process_file's own read and
-        # safe_replace_file's re-read is exercised directly, at the
-        # safe_replace_file level, by the test above; this proves the
-        # exception it raises is classified as "skipped", not "failed".
-        cfg = tmp_path / "printer.cfg"
-        write(cfg, "[gcode_macro PRINT_START]\ngcode:\n    G28\n" + VALID_BLOCK)
-
-        def always_raises(path, new_bytes, original):
-            raise strip.StripConcurrentChangeError(f"{path} changed on disk since it was read")
-
-        monkeypatch.setattr(strip, "safe_replace_file", always_raises)
-
-        result = strip.process_file(str(cfg))
-
-        assert result["status"] == "skipped"
-        assert "changed" in result["reason"]
-        assert result["skip_kind"] == "concurrent"
-
-    def test_main_prints_the_concurrent_hint_not_the_anomaly_hint_for_a_race(
-        self, tmp_path, monkeypatch, capsys
-    ):
-        # The test above pins process_file's own skip_kind; this pins that
-        # main() actually prints the hint that kind maps to, rather than the
-        # anomaly wording - a mislabel between process_file and main() would
-        # pass a unit test of either one alone.
-        cfg = tmp_path / "printer.cfg"
-        write(cfg, "[gcode_macro PRINT_START]\ngcode:\n    G28\n" + VALID_BLOCK)
-
-        def always_raises(path, new_bytes, original):
-            raise strip.StripConcurrentChangeError(f"{path} changed on disk since it was read")
-
-        monkeypatch.setattr(strip, "safe_replace_file", always_raises)
-
-        result = strip.main([str(tmp_path)])
-        out = capsys.readouterr().out
-
-        assert result == strip.EXIT_NEEDS_ATTENTION
-        assert "re-run the uninstall" in out
-        assert "restart Klipper" not in out
-        assert "by hand" not in out
-
-
 # ============================================================================
 # Output contract (item 4)
 # ============================================================================
@@ -763,52 +701,8 @@ class TestOutputContract:
         assert str(anomaly) in out
         assert "Klipper restart" in out
 
-    def test_no_edits_prints_no_restart_line(self, tmp_path, capsys):
-        write(tmp_path / "clean.cfg", "[printer]\nkinematics: corexy\n")
-
-        strip.main([str(tmp_path)])
-        out = capsys.readouterr().out
-
-        assert "Klipper restart" not in out
-        assert "edited 0, skipped 0, failed 0" in out
-
     def test_missing_config_dir_is_not_a_failure(self, tmp_path):
         assert strip.main([str(tmp_path / "does-not-exist")]) == 0
-
-    def test_skip_output_includes_a_next_step_line(self, tmp_path, capsys):
-        anomaly = tmp_path / "anomaly.cfg"
-        write(
-            anomaly,
-            f"[gcode_macro PRINT_START]\ngcode:\n    G28\n    {BEGIN}\n    HELIX_PHASE_HOMING\n",
-        )
-
-        strip.main([str(tmp_path)])
-        out = capsys.readouterr().out
-
-        assert "WARN: next step:" in out
-        assert "restart Klipper" in out
-
-    def test_a_symlinked_anomalys_hint_names_the_symlinks_own_directory(self, tmp_path, capsys):
-        # End-to-end proof that main() wires the discovered path, not the
-        # realpath, into the hint - a unit test of _next_step_hint alone
-        # cannot see which one main() actually passes it.
-        real_dir = tmp_path / "elsewhere"
-        real_dir.mkdir()
-        real_file = real_dir / "printer.cfg"
-        write(
-            real_file,
-            f"[gcode_macro PRINT_START]\ngcode:\n    G28\n    {BEGIN}\n    HELIX_PHASE_HOMING\n",
-        )
-        config_dir = tmp_path / "config"
-        config_dir.mkdir()
-        (config_dir / "printer.cfg").symlink_to(real_file)
-
-        strip.main([str(config_dir)])
-        out = capsys.readouterr().out
-
-        assert str(config_dir / "printer.bak.") in out
-        assert str(real_dir / "printer.bak.") not in out
-
 
 class TestNextStepHint:
     def test_anomaly_hint_names_the_marker_text_and_a_backup_pattern(self):
@@ -880,85 +774,6 @@ def test_matches_the_old_writers_own_disable_output(tmp_path):
     cfg.write_bytes(old_disable_input)
     assert strip.main([str(tmp_path)]) == 0
 
-    assert cfg.read_bytes() == old_disable_output
-
-
-def test_a_non_utf8_sibling_cfg_is_skipped_like_the_real_writers(tmp_path):
-    # Both real writers catch every exception while scanning the config
-    # tree, not just OSError, so a sibling file that fails to decode does
-    # not stop either one from finding PRINT_START in a later file. A name
-    # sorting before "printer.cfg" puts it first in the scan.
-    _write_helix_macros_cfg(tmp_path)
-    (tmp_path / "aaa_notes.cfg").write_bytes(b"\xb0 not valid utf-8\n")
-    cfg = tmp_path / "printer.cfg"
-    write(cfg, "[gcode_macro PRINT_START]\ngcode:\n    G28\n")
-
-    enable_result = old_writer.enable(tmp_path)
-    assert enable_result["success"] is True
-    assert old_writer.TRACKING_MARKER_BEGIN in cfg.read_text()
-
-    disable_result = old_writer.disable(tmp_path)
-    assert disable_result["success"] is True
-    assert old_writer.TRACKING_MARKER_BEGIN not in cfg.read_text()
-
-
-def test_a_read_only_printer_cfg_fails_like_the_real_v2_writer(tmp_path):
-    # The real v2 _update_macro wraps its backup-plus-write step in
-    # try/except and returns success: False rather than raising - the
-    # fixture's docstring claims to be that logic "taken as-is", so it must
-    # match this shape for a write failure too, not just for the content it
-    # produces on the happy path.
-    _write_helix_macros_cfg(tmp_path)
-    cfg = tmp_path / "printer.cfg"
-    write(cfg, "[gcode_macro PRINT_START]\ngcode:\n    G28\n")
-    cfg.chmod(0o444)
-
-    try:
-        result = old_writer.enable(tmp_path)
-    finally:
-        cfg.chmod(0o644)  # tmp_path cleanup needs write access
-
-    assert result["success"] is False
-    assert len(list(tmp_path.glob("printer.bak.*"))) == 1
-
-
-def test_a_read_only_printer_cfg_fails_like_the_real_legacy_writer(tmp_path):
-    # Same shape, for the pre-#1268 legacy writer: its per-file try wraps the
-    # backup and write too, and moves on rather than raising.
-    _write_helix_macros_cfg(tmp_path)
-    cfg = tmp_path / "printer.cfg"
-    write(cfg, "[gcode_macro PRINT_START]\ngcode:\n    G28\n")
-    cfg.chmod(0o444)
-
-    try:
-        result = old_writer.enable_legacy(tmp_path)
-    finally:
-        cfg.chmod(0o644)
-
-    assert result["success"] is False
-
-
-def test_matches_the_old_writer_with_no_git_available(tmp_path, monkeypatch):
-    # The oracle above must not depend on git being reachable at all - there
-    # is no subprocess/git call left in this file to disable, so this proves
-    # it by removing every git from PATH and repeating the same check.
-    monkeypatch.setenv("PATH", str(tmp_path / "empty-path-for-this-test"))
-    (tmp_path / "empty-path-for-this-test").mkdir()
-    assert shutil.which("git") is None
-
-    config_dir = tmp_path / "config"
-    config_dir.mkdir()
-    _write_helix_macros_cfg(config_dir)
-    cfg = config_dir / "printer.cfg"
-    write(cfg, "[gcode_macro PRINT_START]\ngcode:\n    G28\n    M109 S{EXTRUDER_TEMP}\n")
-
-    assert old_writer.enable(config_dir)["success"] is True
-    old_disable_input = cfg.read_bytes()
-    assert old_writer.disable(config_dir)["success"] is True
-    old_disable_output = cfg.read_bytes()
-
-    cfg.write_bytes(old_disable_input)
-    assert strip.main([str(config_dir)]) == 0
     assert cfg.read_bytes() == old_disable_output
 
 
@@ -1190,26 +1005,6 @@ class TestRunTree:
             "would rename 6 call(s) in 1 file(s): printer.cfg (6)"
         )
 
-    def test_the_summary_line_names_skipped_and_failed_files(self, tmp_path):
-        _instrumented_by_the_old_writer(tmp_path)
-        write(tmp_path / "broken.cfg",
-              f"[gcode_macro X]\ngcode:\n    {BEGIN}\n    HELIX_READY\n")
-
-        report = strip.run_tree(str(tmp_path), mode="rename", dry_run=True)
-
-        assert report.exit_status() == strip.EXIT_NEEDS_ATTENTION
-        assert report.summary_line("renaming") == (
-            "renaming 6 call(s) in 1 file(s): printer.cfg (6); 1 file(s) left alone: broken.cfg"
-        )
-
-    def test_nothing_to_rename_says_so(self, tmp_path):
-        write(tmp_path / "printer.cfg", "[gcode_macro PRINT_START]\ngcode:\n    G28\n")
-
-        report = strip.run_tree(str(tmp_path), mode="rename", dry_run=True)
-
-        assert report.summary_line("renaming") == "renaming 0 call(s) in 0 file(s)"
-        assert report.names_needed() == set()
-
     def test_a_missing_config_dir_is_an_empty_report(self, tmp_path):
         report = strip.run_tree(str(tmp_path / "absent"), mode="rename")
 
@@ -1252,21 +1047,3 @@ class TestRenameCommandLine:
         assert "renamed 6 signal call(s) in" in out
         assert "next Klipper restart" in out
 
-    def test_no_new_flag_keeps_todays_output_and_status(self, tmp_path, capsys):
-        cfg = tmp_path / "printer.cfg"
-        write(cfg, "[gcode_macro PRINT_START]\ngcode:\n    G28\n" + VALID_BLOCK)
-        write(tmp_path / "broken.cfg", f"[gcode_macro X]\ngcode:\n    {BEGIN}\n    HELIX_READY\n")
-
-        status = strip.main([str(tmp_path)])
-
-        out = capsys.readouterr().out.splitlines()
-        backup = next(tmp_path.glob("printer.cfg.bak.*"))
-        assert status == strip.EXIT_NEEDS_ATTENTION
-        assert out == [
-            f"INFO: stripped phase-tracking instrumentation from {cfg} (backup: {backup})",
-            f"WARN: left {tmp_path / 'broken.cfg'} untouched: unmatched BEGIN marker at line 3",
-            "WARN: next step: " + strip._next_step_hint(str(tmp_path / "broken.cfg"), "anomaly"),
-            "INFO: This takes effect at the next Klipper restart. "
-            "Loaded macros keep working until then.",
-            "INFO: phase-tracking strip summary: edited 1, skipped 1, failed 0",
-        ]

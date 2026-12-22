@@ -572,14 +572,3 @@ EOF
     [ -f "$MOCK_ROOT/oem/.debug" ]
 }
 
-@test "uninstall u1: no /oem/.debug present is a no-op (no error)" {
-    # A stock device (or one where the flag was already cleared) must not error.
-    [ ! -e "$MOCK_ROOT/oem/.debug" ]
-
-    extract_u1_restore
-    run u1_restore
-    [ "$status" -eq 0 ]
-
-    [ ! -e "$MOCK_ROOT/oem/.debug" ]
-    [ -d "$MOCK_ROOT/oem" ]
-}

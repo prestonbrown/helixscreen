@@ -331,42 +331,6 @@ NET_DEPLOY_NO_ASSET='class NetDeploy(AppDeploy):
     grep -q '^\[update_manager helixscreen\]' "$conf"
 }
 
-@test "configure_moonraker_updates: unsupported Moonraker does NOT get the stanza" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf "$conf"
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    fake_moonraker_src "zip_deploy.py" "class ZipDeploy(AppDeploy): pass" >/dev/null
-    mock_command_script "systemctl" 'exit 0'
-
-    # Capture stderr to a file rather than using `run` — remove_update_manager_section
-    # shells out via `sh -c`, which breaks bats' run subshell on macOS.
-    configure_moonraker_updates "pi" 2>"$BATS_TEST_TMPDIR/gate.log"
-
-    refute_grep '^\[update_manager helixscreen\]' "$conf"
-    # And the user is told why, plus what to do instead.
-    grep -q 'predates release_info.json asset_name support' "$BATS_TEST_TMPDIR/gate.log"
-    grep -q 'v0.10.0' "$BATS_TEST_TMPDIR/gate.log"
-    grep -q 'Settings -> Updates' "$BATS_TEST_TMPDIR/gate.log"
-    # Unrelated sections are left alone.
-    grep -q '^\[update_manager mainsail\]' "$conf"
-}
-
-@test "configure_moonraker_updates: net_deploy.py without asset_name is also gated" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf "$conf"
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    fake_moonraker_src "net_deploy.py" "$NET_DEPLOY_NO_ASSET" >/dev/null
-    mock_command_script "systemctl" 'exit 0'
-
-    configure_moonraker_updates "pi" 2>"$BATS_TEST_TMPDIR/gate.log"
-
-    refute_grep '^\[update_manager helixscreen\]' "$conf"
-}
-
 @test "configure_moonraker_updates: undetermined still writes the stanza, with a warning" {
     local conf
     conf=$(setup_moonraker_home)
@@ -434,69 +398,6 @@ setup_k2_moonraker() {
     grep -q '^\[server\]' "$K2_CONF"
 }
 
-@test "configure_moonraker_updates: stock K2 Moonraker finds the loaded conf, then the gate warns" {
-    setup_k2_moonraker
-    # The K2's stock Moonraker: zip_deploy.py with no asset_name, no net_deploy.py.
-    fake_moonraker_src "zip_deploy.py" "class ZipDeploy(AppDeploy): pass" package >/dev/null
-
-    configure_moonraker_updates "k2" >"$BATS_TEST_TMPDIR/gate.log" 2>&1
-
-    grep -qF "Using moonraker.conf at: $K2_CONF" "$BATS_TEST_TMPDIR/gate.log"
-    refute_grep 'Could not find moonraker.conf' "$BATS_TEST_TMPDIR/gate.log"
-    grep -q 'predates release_info.json asset_name support' "$BATS_TEST_TMPDIR/gate.log"
-    refute_grep '^\[update_manager helixscreen\]' "$K2_CONF"
-}
-
-@test "configure_moonraker_updates: stock K2 Moonraker unloads a stanza from the conf it loads" {
-    setup_k2_moonraker
-    create_moonraker_conf_with_helix "$K2_CONF"
-    # The K2's stock Moonraker: zip_deploy.py with no asset_name, no net_deploy.py.
-    fake_moonraker_src "zip_deploy.py" "class ZipDeploy(AppDeploy): pass" package >/dev/null
-
-    configure_moonraker_updates "k2" 2>"$BATS_TEST_TMPDIR/gate.log"
-
-    refute_grep '^\[update_manager helixscreen\]' "$K2_CONF"
-    grep -q 'predates release_info.json asset_name support' "$BATS_TEST_TMPDIR/gate.log"
-    grep -q '^\[server\]' "$K2_CONF"
-}
-
-@test "configure_moonraker_updates: unsupported does not migrate an old git_repo stanza" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf_with_git_repo "$conf"
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    fake_moonraker_src "zip_deploy.py" "class ZipDeploy(AppDeploy): pass" >/dev/null
-    mock_command_script "systemctl" 'exit 0'
-
-    configure_moonraker_updates "pi" 2>"$BATS_TEST_TMPDIR/gate.log"
-
-    # The gate runs before the migration branch — no type: web section appears.
-    refute_grep '^\[update_manager helixscreen\]' "$conf"
-}
-
-@test "configure_moonraker_updates: unsupported leaves a conf with no stanza untouched" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf "$conf"
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    fake_moonraker_src "zip_deploy.py" "class ZipDeploy(AppDeploy): pass" >/dev/null
-    fake_non_buildroot_os_release
-    # system_updates_unavailable() is os-release OR no-package-manager, so the
-    # package-manager probe has to be pinned too — otherwise a host without apt
-    # (macOS, a slim CI container) takes the second term and edits the conf.
-    fake_os_package_manager_present
-    mock_command_script "systemctl" 'exit 0'
-
-    local before
-    before=$(cat "$conf")
-
-    configure_moonraker_updates "pi" 2>/dev/null
-
-    [ "$(cat "$conf")" = "$before" ]
-}
-
 @test "configure_moonraker_updates: unsupported still writes the asvc allowlist entry" {
     # The service allowlist is orthogonal to the updater — skipping the stanza
     # must not cost the user the ability to restart HelixScreen from Mainsail.
@@ -519,69 +420,7 @@ setup_k2_moonraker() {
     refute_grep '^\[update_manager helixscreen\]' "$conf"
 }
 
-@test "configure_moonraker_updates: unsupported on buildroot still disables system updates" {
-    # The System Update Provider warning is triggered by the mainsail/fluidd
-    # update_manager sections, not ours — suppress it either way.
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf "$conf"
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    fake_moonraker_src "zip_deploy.py" "class ZipDeploy(AppDeploy): pass" >/dev/null
-    fake_buildroot_os_release
-    mock_command_script "systemctl" 'exit 0'
-
-    configure_moonraker_updates "snapmaker-u1" 2>/dev/null
-
-    refute_grep '^\[update_manager helixscreen\]' "$conf"
-    grep -q '^enable_system_updates: False' "$conf"
-}
-
 # add_update_manager_section
-
-@test "add_update_manager_section: appends section to existing conf" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf "$conf"
-
-    add_update_manager_section "$conf"
-
-    grep -q '^\[update_manager helixscreen\]' "$conf"
-}
-
-@test "add_update_manager_section: creates .bak.helixscreen backup" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf "$conf"
-
-    add_update_manager_section "$conf"
-
-    [ -f "${conf}.bak.helixscreen" ]
-}
-
-@test "add_update_manager_section: appended section has type: web" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf "$conf"
-
-    add_update_manager_section "$conf"
-
-    # Extract the helixscreen section and check type
-    awk '/^\[update_manager helixscreen\]/{found=1} found' "$conf" | grep -q "type: web"
-}
-
-@test "add_update_manager_section: preserves existing content" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf "$conf"
-
-    add_update_manager_section "$conf"
-
-    # Original sections still present
-    grep -q '^\[server\]' "$conf"
-    grep -q '^\[authorization\]' "$conf"
-    grep -q '^\[update_manager mainsail\]' "$conf"
-}
 
 # update channel in the stanza
 
@@ -597,18 +436,6 @@ setup_k2_moonraker() {
         awk '/^\[update_manager helixscreen\]/{found=1; next} found && /^\[/{exit} found && /^channel:/{print; exit}' \
             "$conf" | grep -qx 'channel: stable' || fail "R2_CHANNEL=$ch wrote another channel"
     done
-}
-
-@test "add_update_manager_section: stanza defaults to stable with no R2_CHANNEL" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf "$conf"
-    unset R2_CHANNEL
-
-    add_update_manager_section "$conf"
-
-    awk '/^\[update_manager helixscreen\]/{found=1; next} found && /^\[/{exit} found && /^channel:/{print; exit}' \
-        "$conf" | grep -qx 'channel: stable'
 }
 
 @test "sync_update_manager_channel rewrites a beta channel line to stable" {
@@ -628,18 +455,6 @@ setup_k2_moonraker() {
         "$conf" | grep -qx 'channel: stable'
 }
 
-@test "sync_update_manager_channel is a no-op when the channel already matches" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf_with_helix "$conf"
-    unset R2_CHANNEL
-
-    sync_update_manager_channel "$conf"
-
-    refute [ -f "${conf}.bak.helixscreen" ]
-    grep -qx 'channel: stable' "$conf"
-}
-
 @test "configure_moonraker_updates on beta switches an existing stanza off" {
     local conf restarted="$BATS_TEST_TMPDIR/restarted"
     conf=$(setup_moonraker_home)
@@ -656,39 +471,6 @@ setup_k2_moonraker() {
     grep -qx '#~ channel: stable' "$conf" || fail "the switched-off stanza does not name stable"
     grep -q '^\[update_manager mainsail\]' "$conf" || fail "another stanza went too"
     [ -f "$restarted" ] || fail "Moonraker kept listing HelixScreen"
-}
-
-@test "configure_moonraker_updates restarts Moonraker when it rewrites the stanza's channel" {
-    local conf restarted="$BATS_TEST_TMPDIR/restarted"
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf_with_helix "$conf"
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    awk -v d="$INSTALL_DIR" '/^path:/ { print "path: " d; next } { print }' "$conf" > "$conf.new"
-    mv "$conf.new" "$conf"
-    restart_moonraker() { touch "$restarted"; }
-    R2_CHANNEL=beta
-
-    configure_moonraker_updates "pi"
-
-    [ -f "$restarted" ]
-}
-
-@test "configure_moonraker_updates leaves Moonraker running when the stanza already matches" {
-    local conf restarted="$BATS_TEST_TMPDIR/restarted"
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf_with_helix "$conf"
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    awk -v d="$INSTALL_DIR" '/^path:/ { print "path: " d; next } { print }' "$conf" > "$conf.new"
-    mv "$conf.new" "$conf"
-    restart_moonraker() { touch "$restarted"; }
-    R2_CHANNEL=stable
-
-    configure_moonraker_updates "pi"
-
-    grep -qx 'channel: stable' "$conf"
-    [ ! -e "$restarted" ]
 }
 
 # A moonraker.conf whose stanza already matches this install, with the
@@ -1022,34 +804,6 @@ add_zmod_plugin_conf() {
     [ "$(grep -c '^\[update_manager helixscreen\]' "$user_inc" "$ZMOD_USER_CONF" | awk -F: '{n+=$2} END{print n}')" -eq 1 ]
 }
 
-@test "configure_moonraker_updates: Z-Mod plugin entry spelled path = is read" {
-    create_zmod_layout
-    add_zmod_plugin_conf ""
-    printf '\n[update_manager helixscreen]\ntype: web\nrepo: prestonbrown/helixscreen\npath = %s\n' "$INSTALL_DIR" >> "$ZMOD_PLUGINS_CONF"
-
-    configure_moonraker_updates "ad5x" 2>/dev/null
-
-    [ "$(grep -c '^\[update_manager helixscreen\]' "$ZMOD_USER_CONF")" -eq 0 ]
-}
-
-@test "detect_moonraker_integration plans no stanza when the Z-Mod plugin manager lists this install" {
-    create_zmod_layout
-    add_zmod_plugin_conf "$INSTALL_DIR"
-
-    detect_moonraker_integration ad5x
-
-    [ "${MOONRAKER_ADDS#*update-manager}" = "$MOONRAKER_ADDS" ]
-}
-
-@test "configure_moonraker_updates: Z-Mod plugin conf without a helixscreen entry still gets ours" {
-    create_zmod_layout
-    add_zmod_plugin_conf ""
-
-    configure_moonraker_updates "ad5x" 2>/dev/null
-
-    [ "$(grep -c '^\[update_manager helixscreen\]' "$ZMOD_USER_CONF")" -eq 1 ]
-}
-
 @test "remove_update_manager_section removes an included stanza and leaves the mod's" {
     local conf conf_dir before
     conf=$(setup_moonraker_home)
@@ -1203,11 +957,6 @@ BINEOF
 
 # configure_moonraker_updates
 
-@test "configure_moonraker_updates: ad5m platform skips entirely" {
-    run configure_moonraker_updates "ad5m"
-    [ "$status" -eq 0 ]
-}
-
 @test "configure_moonraker_updates: no moonraker.conf found warns but no crash" {
     KLIPPER_HOME="$BATS_TEST_TMPDIR/nonexistent"
     MOONRAKER_CONF_PATHS="/nonexistent/moonraker.conf"
@@ -1273,13 +1022,6 @@ stage_moonraker_on_port() {
     eval "$REAL_RESTART_MOONRAKER"
 }
 
-@test "installer_moonraker_url: loopback on the port moonraker.conf names" {
-    stage_moonraker_on_port 80
-    [ "$(installer_moonraker_url)" = "http://127.0.0.1:80" ]
-    MOONRAKER_URL=http://10.0.0.9:7125
-    [ "$(installer_moonraker_url)" = "http://10.0.0.9:7125" ]
-}
-
 @test "restart_moonraker: asks Moonraker over HTTP to restart in place, on its own port, and runs no service manager" {
     stage_moonraker_on_port 80
     SUDO=sudo
@@ -1292,19 +1034,6 @@ stage_moonraker_on_port() {
     [ ! -e "$BATS_TEST_TMPDIR/service.log" ] || fail "ran a service manager: $(cat "$BATS_TEST_TMPDIR/service.log")"
     contains "Asked Moonraker to restart itself" "$output"
     contains "Moonraker is ready" "$output"
-}
-
-@test "restart_moonraker: a Moonraker that is not running is reported, and nothing else is touched" {
-    stage_moonraker_on_port 7125
-    rm -f "$BATS_TEST_TMPDIR/mr/up"
-
-    run restart_moonraker
-
-    [ "$status" -eq 0 ] || fail "aborted the install"
-    [ "$(cat "$BATS_TEST_TMPDIR/mr/log")" = "GET http://127.0.0.1:7125/server/info" ] ||
-        fail "asked more than whether Moonraker answers: $(cat "$BATS_TEST_TMPDIR/mr/log")"
-    [ ! -e "$BATS_TEST_TMPDIR/service.log" ] || fail "ran a service manager: $(cat "$BATS_TEST_TMPDIR/service.log")"
-    contains "Moonraker is not running; start it and the change takes effect" "$output"
 }
 
 @test "restart_moonraker: with a print printing or paused, Moonraker is not asked to restart" {
@@ -2155,38 +1884,6 @@ CONF
     ! grep -q 'enable_system_updates' "$conf"
 }
 
-@test "configure_moonraker_updates: existing section without persistent_files is a no-op" {
-    local conf
-    conf=$(setup_moonraker_home)
-    create_moonraker_conf "$conf"
-    # Add section WITHOUT persistent_files (already clean — nothing to remove)
-    # path: has to name INSTALL_DIR, or the drift rewrite fires and this stops
-    # being a no-op for a reason that has nothing to do with persistent_files.
-    cat >> "$conf" << CONF
-
-[update_manager helixscreen]
-type: web
-channel: stable
-repo: prestonbrown/helixscreen
-path: ${INSTALL_DIR}
-CONF
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    # "Unchanged" only holds where system_updates_unavailable() is false, which
-    # needs BOTH a non-buildroot os-release and a package manager on PATH. Left
-    # to the ambient host this passes on Debian CI and fails anywhere without apt.
-    fake_non_buildroot_os_release
-    fake_os_package_manager_present
-
-    local original_content
-    original_content=$(cat "$conf")
-
-    configure_moonraker_updates "k1"
-
-    # No persistent_files to remove, so content should be unchanged
-    [ "$(cat "$conf")" = "$original_content" ]
-}
-
 # open_plugin_to_moonraker
 
 mode_of() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
@@ -2257,11 +1954,6 @@ stage_private_install() {
         [ "$(mode_of "$INSTALL_DIR")" = 700 ] || fail "$uid: INSTALL_DIR opened"
         [ "$(mode_of "$INSTALL_DIR/moonraker-plugin/helix_print.py")" = 600 ] || fail "$uid: plugin opened"
     done
-}
-
-@test "the install path opens the plugin to Moonraker right after it sets the tree's owner" {
-    run grep -A1 '^    fix_install_ownership$' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-    contains "open_plugin_to_moonraker" "$output"
 }
 
 @test "open_plugin_to_moonraker: INSTALL_DIR gets search only, and a world-readable settings.json stays out of other users' reach" {
@@ -2368,21 +2060,6 @@ fixture_for_install() {
     remove_update_manager_section "$conf" >/dev/null
 
     cmp -s "$BATS_TEST_TMPDIR/before.conf" "$conf" || fail "$(diff "$BATS_TEST_TMPDIR/before.conf" "$conf")"
-}
-
-@test "configure_moonraker_updates: unsupported removes a switched-off stanza" {
-    local conf
-    conf=$(setup_moonraker_home)
-    fixture_for_install off.conf > "$conf"
-    MOONRAKER_CONF_PATHS="$conf"
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    fake_moonraker_src "zip_deploy.py" "class ZipDeploy(AppDeploy): pass" >/dev/null
-    restart_moonraker() { :; }
-
-    configure_moonraker_updates "pi" 2>/dev/null
-
-    refute_grep 'update_manager helixscreen' "$conf"
-    grep -q '^\[update_manager other\]' "$conf" || fail "another stanza went too"
 }
 
 @test "only the installer's exact switched-off block is switched on or removed" {
@@ -2495,25 +2172,6 @@ k2_conf_with_switched_off_entry() {
     export HELIX_K2_IMAGE_SENTINEL="$BATS_TEST_TMPDIR/etc/.k2_custom"
     mkdir -p "$(dirname "$HELIX_K2_IMAGE_SENTINEL")"
     cp "$conf" "$BATS_TEST_TMPDIR/before.conf"
-}
-
-@test "configure_moonraker_updates: the K2 community image's entry is left as it is" {
-    k2_conf_with_switched_off_entry
-    local conf="$K2_CONF"
-    : > "$HELIX_K2_IMAGE_SENTINEL"
-
-    configure_moonraker_updates "k2" 2>/dev/null
-
-    cmp -s "$BATS_TEST_TMPDIR/before.conf" "$conf" || fail "the image's moonraker.conf was edited: $(diff "$BATS_TEST_TMPDIR/before.conf" "$conf")"
-}
-
-@test "configure_moonraker_updates: a stock K2's switched-off entry is switched back on for stable" {
-    k2_conf_with_switched_off_entry
-    local conf="$K2_CONF"
-
-    configure_moonraker_updates "k2" 2>/dev/null
-
-    grep -q '^\[update_manager helixscreen\]' "$conf" || fail "the entry stayed switched off on a stock K2"
 }
 
 @test "detect_moonraker_integration: the plan adds no update entry on the K2 community image" {

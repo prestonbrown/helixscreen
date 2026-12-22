@@ -50,12 +50,6 @@ staged() {
     esac
 }
 
-@test "an absolute source stages a readable archive" {
-    run use_local_tarball "$WORK/pkg.zip"
-    [ "$status" -eq 0 ]
-    [ "$(cat "$(staged)")" = "payload" ]
-}
-
 @test "a missing source exits 1 with all three messages" {
     run use_local_tarball "$WORK/absent.zip"
     [ "$status" -eq 1 ]

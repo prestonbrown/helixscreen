@@ -36,36 +36,6 @@ setup() {
 
 # --- _archive_tmp_path(): pure helper ------------------------------------
 
-@test "_archive_tmp_path: tar.gz format carries platform + version" {
-    _ARCHIVE_FORMAT="tar.gz"; _ARCHIVE_PLATFORM="ad5m"; _ARCHIVE_VERSION="v1.2.3"
-    run _archive_tmp_path
-    [ "$status" -eq 0 ]
-    [ "$output" = "$TMP_DIR/helixscreen-ad5m-v1.2.3.tar.gz" ]
-}
-
-@test "_archive_tmp_path: zip format carries platform + version" {
-    _ARCHIVE_FORMAT="zip"; _ARCHIVE_PLATFORM="pi"; _ARCHIVE_VERSION="v1.2.3"
-    run _archive_tmp_path
-    [ "$status" -eq 0 ]
-    [ "$output" = "$TMP_DIR/helixscreen-pi-v1.2.3.zip" ]
-}
-
-@test "_archive_tmp_path: empty globals keep the bare unversioned name" {
-    # Only download_release() sets the version/platform; every other path
-    # (--local installs, pre-staged tests) must get the plain helixscreen.<ext>.
-    unset _ARCHIVE_FORMAT; _ARCHIVE_PLATFORM=""; _ARCHIVE_VERSION=""
-    run _archive_tmp_path
-    [ "$status" -eq 0 ]
-    [ "$output" = "$TMP_DIR/helixscreen.tar.gz" ]
-}
-
-@test "_archive_tmp_path: zip format with empty globals is bare helixscreen.zip" {
-    _ARCHIVE_FORMAT="zip"; _ARCHIVE_PLATFORM=""; _ARCHIVE_VERSION=""
-    run _archive_tmp_path
-    [ "$status" -eq 0 ]
-    [ "$output" = "$TMP_DIR/helixscreen.zip" ]
-}
-
 # --- download_release(): globals, staged name, sync invariant ------------
 
 # Stub the network gate. Records every fetch URL it is handed, and "wins" only

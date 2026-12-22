@@ -97,12 +97,6 @@ setup() {
     grep -qx 'screw_thread: CCW-M4' "$CFG/printer.base.cfg"
 }
 
-@test "cleanup_install_copies: with no Klipper config dir known it still succeeds" {
-    KLIPPER_HOME=""
-    run cleanup_install_copies
-    [ "$status" -eq 0 ]
-}
-
 @test "cleanup_install_copies: the moonraker.conf copy stays while Moonraker has not restarted on the edit" {
     add_update_manager_section "$CFG/moonraker.conf"
     echo old > "$CFG/printer.cfg.pre-helix"

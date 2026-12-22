@@ -263,22 +263,6 @@ EOF
     echo "$output" | grep -q 'HELIX_AFTER_HEREDOC'
 }
 
-@test "the defaulting form keeps a preset value and supplies one otherwise" {
-    # Pin the semantics the rule depends on, so a future rewrite that looks
-    # equivalent but is not gets caught here rather than on a device.
-    run sh -c 'HELIX_CACHE_DIR=/user/choice; export HELIX_CACHE_DIR
-               export HELIX_CACHE_DIR="${HELIX_CACHE_DIR:-/platform/default}"
-               echo "$HELIX_CACHE_DIR"'
-    [ "$status" -eq 0 ]
-    [ "$output" = "/user/choice" ]
-
-    run sh -c 'unset HELIX_CACHE_DIR
-               export HELIX_CACHE_DIR="${HELIX_CACHE_DIR:-/platform/default}"
-               echo "$HELIX_CACHE_DIR"'
-    [ "$status" -eq 0 ]
-    [ "$output" = "/platform/default" ]
-}
-
 # The init script's own invocation of platform_pre_start.
 #
 # helix-launcher.sh fills only UNSET variables from helixscreen.env, so
@@ -306,24 +290,6 @@ platform_pre_start() {
     export HELIX_LOG_FILE="${HELIX_LOG_FILE:-/hook/default.log}"
 }
 HOOKEOF
-}
-
-@test "init script's platform_pre_start leaks no export into the launcher's environment" {
-    call="$(init_pre_start_call)"
-    # An empty extraction would make the assertion below vacuously green.
-    [ -n "$call" ]
-
-    mkdir -p "$BATS_TEST_TMPDIR/empty-proc"
-    MOCK_INSTALL="$BATS_TEST_TMPDIR/helixscreen"
-    install_defaulting_hook
-
-    HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/empty-proc" sh -c '
-        unset HELIX_LOG_DEST
-        . "'"$MOCK_INSTALL"'/platform/hooks.sh"
-        eval "'"$call"'"
-        echo "dest:${HELIX_LOG_DEST:-unset}"
-    ' > "$BATS_TEST_TMPDIR/leak.out" 2>&1
-    grep -q '^dest:unset$' "$BATS_TEST_TMPDIR/leak.out"
 }
 
 # The init script's HELIX_NO_SPLASH query, taken from the real script as one

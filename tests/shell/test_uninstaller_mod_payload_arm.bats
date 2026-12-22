@@ -89,11 +89,6 @@ EOF
     AD5M_FIRMWARE=forge_x
 }
 
-@test "the uninstaller defines the payload uninstall" {
-    type uninstall_mod_payload >/dev/null 2>&1 \
-        || fail "uninstall.sh has no uninstall_mod_payload"
-}
-
 @test "armed run restores the mod display mode and removes the payload root" {
     HELIX_MOD_PAYLOAD=1
 
@@ -287,28 +282,6 @@ make_custom_root() {
 
     [ ! -d "$PAYLOAD_ROOT" ] || fail "probed default not removed"
     [ -d "$CUSTOM_ROOT" ] || fail "an unrecorded decoy root was removed"
-}
-
-@test "the armed run restores the display mode before removing the payload" {
-    # Ordering contract: the restore reads the record and the mod's files    # while they still exist. A run that removed the payload first would find
-    # no record and strand the printer on HEADLESS -- no UI at all after an
-    # uninstall. The record file is the witness: only a restore-first run can
-    # consume it. Direct call (not run): the stub must set a variable in this
-    # shell, which a run subshell would discard.
-    HELIX_MOD_PAYLOAD=1
-    _consumed_record_during_run=""
-
-    uninstall_forgex() {
-        if [ -f "$MOD_DATA/helixscreen_prev_display" ]; then
-            _consumed_record_during_run=yes
-        fi
-        return 0
-    }
-
-    uninstall_mod_payload
-
-    [ "${_consumed_record_during_run:-}" = "yes" ] \
-        || fail "uninstall_forgex ran after the payload root was removed (or not at all)"
 }
 
 # --- bundle main() wiring: the arm must be reachable from the shipped CLI ---

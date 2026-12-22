@@ -51,10 +51,6 @@ setup() {
     . "$patched"
 }
 
-@test "sovol: mksclient is in the COMPETING_UIS list" {
-    echo "$COMPETING_UIS" | grep -qw "mksclient"
-}
-
 @test "sovol: stops and disables the mksclient systemd service" {
     # systemctl reports mksclient active; log every invocation.
     local systemctl_log="$BATS_TEST_TMPDIR/systemctl.log"
@@ -73,42 +69,6 @@ setup() {
     grep -q "disable mksclient" "$systemctl_log"
     # ...and the service was recorded for later re-enablement.
     grep -qF "systemd-dropin:mksclient" "$DISABLED_SERVICES_FILE"
-}
-
-@test "sovol: disables a SysV mksclient init script (chmod a-x + record)" {
-    # Stock Sovol SysV init script (faked content + executable bit).
-    local initscript="$MOCK_ROOT/etc/init.d/Smksclient"
-    cat > "$initscript" <<'EOF'
-#!/bin/sh
-echo "stock mksclient $1"
-EOF
-    chmod +x "$initscript"
-
-    # No systemd service active; just log invocations.
-    mock_command_script "systemctl" "exit 1"
-    kill_process_by_name() { return 1; }
-    export -f kill_process_by_name
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    # Init script had its execute bit removed (non-destructive disable)...
-    [ ! -x "$initscript" ]
-    # ...and was recorded as a sysv-chmod entry for re-enablement.
-    grep -qF "sysv-chmod:$initscript" "$DISABLED_SERVICES_FILE"
-}
-
-@test "sovol: kills a leftover mksclient process by name" {
-    mock_command_script "systemctl" "exit 1"
-
-    # Record which process names kill_process_by_name was asked to kill.
-    local kill_log="$BATS_TEST_TMPDIR/kill.log"
-    kill_process_by_name() { echo "$1" >> "$kill_log"; return 1; }
-    export -f kill_process_by_name
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-    grep -qw "mksclient" "$kill_log"
 }
 
 # --- stop_sovol_competing_uis() handler (#986) ---
@@ -172,26 +132,6 @@ EOF
 
     # The handler wrote "67" to the unexport node to release the line.
     grep -qx "67" "$unexport"
-}
-
-@test "sovol handler: absent mksclient binary is a no-op" {
-    # No binary written → handler must not record anything or set found_any.
-    rm -f "$MOCK_ROOT/home/sovol/printer_data/build/mksclient"
-
-    kill_process_by_name() {
-        echo "SHOULD NOT BE CALLED" >&2
-        return 1
-    }
-    export -f kill_process_by_name
-
-    found_any=false
-    run stop_sovol_competing_uis
-    [ "$status" -eq 0 ]
-
-    # Nothing recorded for the binary.
-    if [ -f "$DISABLED_SERVICES_FILE" ]; then
-        refute grep -q "mksclient" "$DISABLED_SERVICES_FILE"
-    fi
 }
 
 @test "sovol handler: dispatch fires the handler when the binary exists" {

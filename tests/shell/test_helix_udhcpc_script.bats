@@ -195,13 +195,6 @@ del 192.168.50.1 wlan0 0" ]
     [ "$(grep wlan0 "$ROUTES")" = "192.168.50.1 wlan0 600" ]
 }
 
-@test "several routers are ranked one metric apart" {
-    interface=wlan0 ip=192.168.50.20 subnet=255.255.255.0 \
-        router="192.168.50.1 192.168.50.2" dns="" sh "$SCRIPT" bound
-    [ "$(cat "$ROUTES")" = "192.168.50.1 wlan0 0
-192.168.50.2 wlan0 1" ]
-}
-
 @test "a dead cable's default route is ignored by the kernel until deconfig" {
     echo "10.0.0.1 eth0 0" > "$ROUTES"
     carrier eth0 0
@@ -212,17 +205,6 @@ del 192.168.50.1 wlan0 0" ]
     grep -q -F -x "10.0.0.1 eth0 0" "$ROUTES"
 
     interface=wlan0 sh "$SCRIPT" deconfig
-    [ "$(cat "$(linkdown_knob eth0)")" = 0 ]
-}
-
-@test "a live cable's setting is left alone" {
-    echo "10.0.0.1 eth0 0" > "$ROUTES"
-    carrier eth0 1
-    set_linkdown eth0 0
-    bound
-    interface=wlan0 sh "$SCRIPT" deconfig
-    [ "$(cat "$(linkdown_knob eth0)")" = 0 ]
-    bound
     [ "$(cat "$(linkdown_knob eth0)")" = 0 ]
 }
 

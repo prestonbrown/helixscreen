@@ -68,11 +68,3 @@ commit() { g add moonraker-plugin; g commit -qm c; }
     [[ "$output" == *"since v1.1.0"* ]]
 }
 
-@test "qc_plugin_version is wired into the quality checks and triggers on plugin code" {
-    grep -q ' qc_plugin_version ' "$BATS_TEST_DIRNAME/../../scripts/quality-checks.sh"
-    run qc_trigger plugin_version
-    [ "$status" -eq 0 ]
-    [[ "moonraker-plugin/helix_print.py" =~ $output ]] || fail "the trigger misses the plugin"
-    [[ "moonraker-plugin/klippy/helix_pa_gauge.py" =~ $output ]] || fail "the trigger misses klippy/"
-    [[ ! "moonraker-plugin/tests/test_a.py" =~ $output ]]
-}

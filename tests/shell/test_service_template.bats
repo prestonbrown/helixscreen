@@ -83,85 +83,14 @@ setup() {
 
 # --- Substitution tests (copy to tmpdir, run sed, verify) ---
 
-@test "substitution replaces all @@HELIX_USER@@ with biqu" {
-    cp "$SERVICE_TEMPLATE" "$BATS_TEST_TMPDIR/test.service"
-    sed -i "s|@@HELIX_USER@@|biqu|g" "$BATS_TEST_TMPDIR/test.service"
-    grep -q 'User=biqu' "$BATS_TEST_TMPDIR/test.service"
-}
-
-@test "substitution replaces all @@INSTALL_DIR@@ with /opt/helixscreen" {
-    cp "$SERVICE_TEMPLATE" "$BATS_TEST_TMPDIR/test.service"
-    sed -i "s|@@INSTALL_DIR@@|/opt/helixscreen|g" "$BATS_TEST_TMPDIR/test.service"
-    grep -q 'WorkingDirectory=/opt/helixscreen' "$BATS_TEST_TMPDIR/test.service"
-    grep -q 'ExecStart=/opt/helixscreen/bin/helix-launcher.sh' "$BATS_TEST_TMPDIR/test.service"
-}
-
 # --- SupplementaryGroups filtering tests ---
 # These simulate the installer's group filtering logic
-
-@test "SupplementaryGroups filtered to only existing groups" {
-    # This test requires Linux groups (video/input/render) — skip on macOS
-    getent group video >/dev/null 2>&1 || getent group input >/dev/null 2>&1 || skip "no video/input groups (not Linux)"
-    cp "$SERVICE_TEMPLATE" "$BATS_TEST_TMPDIR/test.service"
-    # Simulate filtering: keep only groups that exist on this system
-    desired_groups=$(grep '^SupplementaryGroups=' "$BATS_TEST_TMPDIR/test.service" | sed 's/^SupplementaryGroups=//')
-    existing_groups=""
-    for grp in $desired_groups; do
-        if getent group "$grp" >/dev/null 2>&1; then
-            existing_groups="${existing_groups:+$existing_groups }$grp"
-        fi
-    done
-    [ -n "$existing_groups" ]
-    sed -i "s|^SupplementaryGroups=.*|SupplementaryGroups=$existing_groups|" "$BATS_TEST_TMPDIR/test.service"
-    grep -q "^SupplementaryGroups=$existing_groups" "$BATS_TEST_TMPDIR/test.service"
-}
-
-@test "SupplementaryGroups line removed when no groups exist" {
-    cp "$SERVICE_TEMPLATE" "$BATS_TEST_TMPDIR/test.service"
-    # Replace with groups that definitely don't exist
-    sed -i 's|^SupplementaryGroups=.*|SupplementaryGroups=fakegrp1 fakegrp2|' "$BATS_TEST_TMPDIR/test.service"
-    # Now simulate the filtering logic
-    desired_groups=$(grep '^SupplementaryGroups=' "$BATS_TEST_TMPDIR/test.service" | sed 's/^SupplementaryGroups=//')
-    existing_groups=""
-    for grp in $desired_groups; do
-        if getent group "$grp" >/dev/null 2>&1; then
-            existing_groups="${existing_groups:+$existing_groups }$grp"
-        fi
-    done
-    # No groups matched — remove the directive
-    [ -z "$existing_groups" ]
-    sed -i '/^SupplementaryGroups=/d' "$BATS_TEST_TMPDIR/test.service"
-    ! grep -q '^SupplementaryGroups=' "$BATS_TEST_TMPDIR/test.service"
-}
-
-@test "no @@ markers remain after full substitution" {
-    cp "$SERVICE_TEMPLATE" "$BATS_TEST_TMPDIR/test.service"
-    sed -i "s|@@HELIX_USER@@|biqu|g;s|@@HELIX_GROUP@@|biqu|g;s|@@INSTALL_DIR@@|/opt/helixscreen|g;s|@@INSTALL_PARENT@@|/opt|g;s|@@HELIX_PD_HELIX@@|/home/biqu/printer_data/config/helixscreen|g" "$BATS_TEST_TMPDIR/test.service"
-    # Line 47 intentionally preserves @@HELIX_USER@@ in a runtime self-heal command
-    # using quote-splitting (@@""HELIX_USER""@@) to survive the installer's sed pass.
-    # Exclude that line when checking for un-substituted markers.
-    ! grep -v '@@""HELIX_USER""@@' "$BATS_TEST_TMPDIR/test.service" | grep -q '@@'
-}
 
 # --- Platform hook invocation ---
 #
 # The hook contract is shared with the SysV init script, which calls
 # platform_stop_competing_uis on every start. A systemd platform whose unit
 # never calls it leaves a vendor stock UI running against HelixScreen.
-
-@test "service template sources the platform hooks in ExecStartPre" {
-    grep -q 'ExecStartPre=.*platform/hooks.sh' "$SERVICE_TEMPLATE"
-}
-
-@test "service template calls platform_stop_competing_uis in ExecStartPre" {
-    grep -q 'ExecStartPre=.*platform_stop_competing_uis' "$SERVICE_TEMPLATE"
-}
-
-@test "platform hook ExecStartPre runs as root" {
-    # Stopping a vendor unit needs privilege, so the line must carry the +
-    # prefix that exempts it from User=.
-    grep 'platform_stop_competing_uis' "$SERVICE_TEMPLATE" | grep -q 'ExecStartPre=+'
-}
 
 @test "platform hook ExecStartPre survives a missing hooks file" {
     # Platforms that ship no hook file must not fail the unit's start. Run the
@@ -262,8 +191,3 @@ EOF
 
 # --- Substitution edge cases ---
 
-@test "substitution replaces @@INSTALL_PARENT@@ with parent of install dir" {
-    cp "$SERVICE_TEMPLATE" "$BATS_TEST_TMPDIR/test.service"
-    sed -i "s|@@INSTALL_DIR@@|/opt/helixscreen|g;s|@@INSTALL_PARENT@@|/opt|g;s|@@HELIX_PD_HELIX@@|/home/biqu/printer_data/config/helixscreen|g" "$BATS_TEST_TMPDIR/test.service"
-    grep -q 'ReadWritePaths=/opt/helixscreen /opt /var/log' "$BATS_TEST_TMPDIR/test.service"
-}

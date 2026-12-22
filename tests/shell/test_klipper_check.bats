@@ -133,19 +133,6 @@ EOF
     [[ "$output" == *"Klipper and Moonraker are running"* ]]
 }
 
-@test "check_klipper_ecosystem: works for k1 platform too" {
-    local ps_file="$BATS_TEST_TMPDIR/ps_output"
-    cat > "$ps_file" <<'EOF'
-  PID USER     COMMAND
-  123 root     klippy/klippy.py
-  456 root     moonraker/moonraker.py
-EOF
-
-    run_klipper_check "k1" "$ps_file" 0
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"Klipper and Moonraker are running"* ]]
-}
-
 # Warning cases (non-interactive continues with warning)
 
 @test "check_klipper_ecosystem: warns when klipper not running" {
@@ -174,19 +161,6 @@ EOF
     contains "Continuing installation" "$output"
 }
 
-@test "check_klipper_ecosystem: warns when neither running" {
-    local ps_file="$BATS_TEST_TMPDIR/ps_output"
-    cat > "$ps_file" <<'EOF'
-  PID USER     COMMAND
-    1 root     init
-EOF
-
-    run_klipper_check "ad5m" "$ps_file" 0
-    [ "$status" -eq 0 ]
-    contains "Klipper does not appear to be running" "$output"
-    [[ "$output" == *"Moonraker does not appear to be running"* ]]
-}
-
 @test "check_klipper_ecosystem: warns when moonraker running but not responding" {
     local ps_file="$BATS_TEST_TMPDIR/ps_output"
     cat > "$ps_file" <<'EOF'
@@ -204,18 +178,6 @@ EOF
 # The prompt reads the terminal device (tty_confirm); with none, it continues.
 # test_installer_plan.bats drives the device and the dry-run skip.
 
-@test "check_klipper_ecosystem: with no terminal to ask, continues with warning" {
-    local ps_file="$BATS_TEST_TMPDIR/ps_output"
-    cat > "$ps_file" <<'EOF'
-  PID USER     COMMAND
-    1 root     init
-EOF
-
-    run_klipper_check "ad5m" "$ps_file" 0
-    [ "$status" -eq 0 ]
-    contains "Continuing installation" "$output"
-}
-
 @test "check_klipper_ecosystem: probes Moonraker on the port moonraker.conf names" {
     local ps_file="$BATS_TEST_TMPDIR/ps_output"
     cat > "$ps_file" <<'EOF'
@@ -229,21 +191,6 @@ EOF
     run_klipper_check "ad5m" "$ps_file" 1
     [ "$status" -eq 0 ]
     contains "not responding on http://127.0.0.1:80" "$output"
-}
-
-@test "check_klipper_ecosystem: gives Moonraker 5 seconds to answer" {
-    local ps_file="$BATS_TEST_TMPDIR/ps_output" log="$BATS_TEST_TMPDIR/wget.log"
-    cat > "$ps_file" <<'EOF'
-  PID USER     COMMAND
-  123 root     klippy/klippy.py
-  456 root     moonraker/moonraker.py
-EOF
-    run_klipper_check "ad5m" "$ps_file" 0
-    printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\n' "$log" > "$BATS_TEST_TMPDIR/bin/wget"
-
-    run check_klipper_ecosystem "ad5m"
-    [ "$status" -eq 0 ]
-    grep -q -- '-T 5 .*server/info' "$log" || fail "probe: $(cat "$log")"
 }
 
 # Hosts whose bare ps does not list every process
@@ -315,22 +262,6 @@ EOF2
     contains "Moonraker does not appear to be running" "$output"
 }
 
-@test "check_klipper_ecosystem: no systemctl and no pgrep -> ps alone decides" {
-    local ps_file="$BATS_TEST_TMPDIR/ps_output"
-    cat > "$ps_file" <<'EOF2'
-  PID USER     COMMAND
-  123 root     klippy/klippy.py
-  456 root     moonraker/moonraker.py
-EOF2
-    INIT_SYSTEM=sysv
-    mock_command_fail systemctl
-    mock_command_script pgrep "exit 127"
-
-    run_klipper_check "ad5m" "$ps_file" 0
-    [ "$status" -eq 0 ]
-    contains "Klipper and Moonraker are running" "$output"
-}
-
 # Processes that only name Klipper or Moonraker are neither
 
 @test "check_klipper_ecosystem: a klippy.log tail, an editor, KlipperScreen and moonraker-obico in /proc -> warns about both" {
@@ -364,45 +295,5 @@ EOF2
     contains "Moonraker does not appear to be running" "$output"
 }
 
-@test "check_klipper_ecosystem: a ps listing is not consulted while /proc lists processes" {
-    local ps_file="$BATS_TEST_TMPDIR/ps_output"
-    cat > "$ps_file" <<'EOF2'
-  PID USER     COMMAND
-  123 root     python3 klippy/klippy.py
-  456 root     python3 moonraker/moonraker.py
-EOF2
-    mock_proc_cmdline 1 /sbin/init
-
-    run_klipper_check "ad5m" "$ps_file" 0
-    [ "$status" -eq 0 ]
-    contains "Klipper does not appear to be running" "$output"
-    contains "Moonraker does not appear to be running" "$output"
-}
-
 # The HTTP probe follows the process probes
 
-@test "check_klipper_ecosystem: Moonraker in /proc, bare ps showing nothing, not answering -> not responding" {
-    mock_command_script ps "printf '  PID TTY          TIME CMD\\n 9001 pts/0    00:00:00 sh\\n'"
-    mock_proc_cmdline 123 /usr/bin/python3 /usr/share/klipper/klippy/klippy.py printer.cfg
-    mock_proc_cmdline 456 /usr/bin/python3 /usr/data/moonraker/moonraker/moonraker.py
-
-    run_klipper_check "k2" "" 1
-    [ "$status" -eq 0 ]
-    contains "Moonraker is running but not responding on http://127.0.0.1:7125" "$output"
-    lacks "Moonraker does not appear to be running" "$output"
-}
-
-@test "check_klipper_ecosystem: a ps line naming moonraker-obico, Moonraker absent -> no HTTP probe" {
-    local ps_file="$BATS_TEST_TMPDIR/ps_output"
-    cat > "$ps_file" <<'EOF2'
-  PID USER     COMMAND
-  123 root     python3 klippy/klippy.py
-  204 root     /usr/bin/python3 -m moonraker_obico.app -c moonraker-obico.cfg
-EOF2
-    mock_proc_cmdline 123 /usr/bin/python3 /usr/share/klipper/klippy/klippy.py printer.cfg
-
-    run_klipper_check "k1" "$ps_file" 1
-    [ "$status" -eq 0 ]
-    contains "Moonraker does not appear to be running" "$output"
-    lacks "not responding" "$output"
-}

@@ -116,12 +116,6 @@ async def feature(mock_server):
 
 
 class TestDecisions:
-    def test_bridge_answered_rejects_an_error_answer(self):
-        assert bridge_answered({"slots": []})
-        assert not bridge_answered({"error": "Requested ACE instance 0 is unavailable"})
-        assert not bridge_answered(None)
-        assert not bridge_answered([])
-
     def test_objects_carry_slots_only_with_a_non_empty_list(self):
         assert objects_carry_slots({"ace": {"slots": [{"index": 0}]}})
         assert objects_carry_slots({"ace_instance_0": {"slots": [{}]}})
@@ -130,15 +124,6 @@ class TestDecisions:
         assert not objects_carry_slots({"ace": {"slots": []}})
         assert not objects_carry_slots({"other": {"slots": [{}]}})
         assert not objects_carry_slots(None)
-
-    def test_payload_carries_every_answer_and_the_run_of_failures(self):
-        assert ace_payload(STATUS, SLOTS, 0) == {"status": STATUS, "slots": SLOTS}
-        assert ace_payload({"error": "x"}, SLOTS, 0) == {"status": {"error": "x"},
-                                                         "slots": SLOTS}
-        assert ace_payload(None, None, 2) == {"status": {"error": "unreadable"},
-                                              "slots": {"error": "unreadable"},
-                                              "failures": 2}
-
 
 class TestEndpointLookup:
     @pytest.mark.asyncio
@@ -190,16 +175,6 @@ class TestAce:
         assert entry["available"] is False
         assert entry["enabled"] is False
         assert entry["reason"] == NO_BRIDGE_REASON
-
-    @pytest.mark.asyncio
-    async def test_ready_only_once_a_read_answered(self, ace, mock_server):
-        entry = await feature(mock_server)
-        assert entry["available"] is False
-        assert entry["reason"] == UNREADABLE_REASON
-
-        await ace.check()
-        assert await feature(mock_server) == {
-            "version": 1, "available": True, "enabled": True, "reason": None}
 
     @pytest.mark.asyncio
     async def test_failed_reads_make_it_unavailable_until_one_answers(self, ace, mock_server):

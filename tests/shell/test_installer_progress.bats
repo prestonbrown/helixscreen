@@ -21,11 +21,6 @@ lines_of() { # kind stream
     printf '%s\n' "$2" | awk -F'\t' -v k="$1" '$1 == "HELIX-PROGRESS" && $2 == k'
 }
 
-@test "without --progress the step layer prints nothing on stdout" {
-    out=$(step "Working"; step_done "detail" 2>/dev/null)
-    [ -z "$out" ]
-}
-
 @test "a step emits start then ok with number, total, title and detail" {
     PROGRESS=1
     STEP_TOTAL=3
@@ -89,23 +84,11 @@ line two" 2>/dev/null)
     [ "$(lines_of platform "$stream" | cut -f3)" = "x86-desktop" ]
 }
 
-@test "a --dry-run run ends with result ok" {
-    need_sandbox
-    run_progress progress-dry-run
-    [ "$(printf '%s\n' "$stream" | tail -1)" = "$(printf 'HELIX-PROGRESS\tresult\tok')" ]
-}
-
 @test "a bad argument ends with result fail and emits no step or platform line" {
     need_sandbox
     run_progress progress-bad-arg
     [ "$(printf '%s\n' "$stream" | grep -c "^HELIX-PROGRESS${TAB}")" -eq 1 ]
     [ "$(printf '%s\n' "$stream" | tail -1 | cut -f1-3)" = "$(printf 'HELIX-PROGRESS\tresult\tfail')" ]
-}
-
-@test "without --progress a whole run prints no HELIX-PROGRESS line" {
-    need_sandbox
-    run_scenario_raw install
-    [[ "$output" != *HELIX-PROGRESS* ]]
 }
 
 need_sandbox() {

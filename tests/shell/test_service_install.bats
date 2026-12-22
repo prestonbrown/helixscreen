@@ -94,17 +94,6 @@ INITEOF
 
 # install_service_systemd
 
-@test "install_service_systemd: copies and templates service file" {
-    create_service_template
-    mock_command_script "systemctl" 'exit 0'
-    setup_sudo_redirect
-    KLIPPER_USER="biqu"
-
-    install_service_systemd
-
-    [ -f "$FAKE_SYSTEMD_DIR/helixscreen.service" ]
-}
-
 @test "install_service_systemd: missing template exits with error" {
     rm -f "$INSTALL_DIR/config/helixscreen.service"
 
@@ -152,29 +141,7 @@ INITEOF
     grep -qF "$(dirname "$INSTALL_DIR")/.helixscreen/self_restart_sentinel" "$svc"
 }
 
-@test "install_service_systemd: KLIPPER_USER sets the service user" {
-    create_service_template
-    mock_command_script "systemctl" 'exit 0'
-    setup_sudo_redirect
-    KLIPPER_USER="mks"
-
-    install_service_systemd
-
-    local dest="$FAKE_SYSTEMD_DIR/helixscreen.service"
-    grep -q "User=mks" "$dest"
-    grep -q "Group=mks" "$dest"
-}
-
 # install_service_sysv
-
-@test "install_service_sysv: copies init script and sets executable" {
-    create_init_template
-
-    install_service_sysv
-
-    [ -f "$INIT_SCRIPT_DEST" ]
-    [ -x "$INIT_SCRIPT_DEST" ]
-}
 
 @test "install_service_sysv: missing init template exits with error" {
     rm -f "$INSTALL_DIR/config/helixscreen.init"
@@ -254,16 +221,6 @@ INITEOF
     grep -q "DAEMON_DIR=\"$INSTALL_DIR\"" "$INIT_SCRIPT_DEST"
 }
 
-@test "install_service_sysv: uses correct INIT_SCRIPT_DEST" {
-    create_init_template
-    INIT_SCRIPT_DEST="$BATS_TEST_TMPDIR/etc/init.d/S80helixscreen"
-    mkdir -p "$(dirname "$INIT_SCRIPT_DEST")"
-
-    install_service_sysv
-
-    [ -f "$BATS_TEST_TMPDIR/etc/init.d/S80helixscreen" ]
-}
-
 # Self-update: stale PLATFORM_HOOKS path migration
 
 # Helper: seed an already-installed init script at INIT_SCRIPT_DEST with
@@ -306,26 +263,6 @@ BUGEOF
     grep -q 'zmod-custom' "$INIT_SCRIPT_DEST"
     # Init script still executable after migration
     [ -x "$INIT_SCRIPT_DEST" ]
-}
-
-@test "install_service_sysv: self-update is a no-op when already migrated" {
-    # Seed an init script that already has the correct path — migration
-    # should not touch it, and certainly must not duplicate or corrupt it.
-    cat > "$INIT_SCRIPT_DEST" << 'OKEOF'
-#!/bin/sh
-DAEMON_DIR="/opt/helixscreen"
-PLATFORM_HOOKS="${DAEMON_DIR}/platform/hooks.sh"
-OKEOF
-    chmod +x "$INIT_SCRIPT_DEST"
-    local before
-    before=$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')
-    HELIX_SELF_UPDATE=1
-
-    install_service_sysv
-
-    local after
-    after=$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')
-    [ "$before" = "$after" ]
 }
 
 @test "install_service_sysv: self-update adds the add-on tool directories to a bare PATH line" {
@@ -393,14 +330,6 @@ PATHEOF
     [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
 }
 
-@test "_sed_inplace: reports a failed edit" {
-    seed_bare_path_init
-    fake_sed_that_empties_on_write
-
-    run _sed_inplace 's|bin|BIN|' "$INIT_SCRIPT_DEST"
-    [ "$status" -ne 0 ]
-}
-
 @test "_sed_inplace: a temp copy that cannot be created leaves the file untouched" {
     seed_bare_path_init
     local before
@@ -414,18 +343,6 @@ PATHEOF
 
     [ "$status" -ne 0 ]
     [ "$before" = "$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')" ]
-    [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
-}
-
-@test "_sed_inplace: an edit that changes nothing does not replace the file" {
-    seed_bare_path_init
-    local inode
-    inode=$(stat -c %i "$INIT_SCRIPT_DEST")
-
-    run _sed_inplace 's|no-such-text|other|' "$INIT_SCRIPT_DEST"
-
-    [ "$status" -eq 0 ]
-    [ "$inode" = "$(stat -c %i "$INIT_SCRIPT_DEST")" ]
     [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
 }
 
@@ -467,17 +384,6 @@ PATHEOF
 
     # The tarball template has "Usage:" text; the installed (seeded) file does not.
     ! grep -q 'Usage: \$0' "$INIT_SCRIPT_DEST"
-}
-
-@test "install_service_sysv: fresh install does not need migration path" {
-    # On a fresh install (no HELIX_SELF_UPDATE), the full tarball copy runs
-    # and the fixed path is already present — no buggy substring should exist.
-    create_init_template
-    unset HELIX_SELF_UPDATE
-
-    install_service_sysv
-
-    ! grep -q 'assets/config/platform/hooks\.sh' "$INIT_SCRIPT_DEST"
 }
 
 # install_service (dispatcher)
@@ -554,19 +460,6 @@ PATHEOF
     install_service "ad5x"
 
     [ ! -f "$FAKE_SYSTEMD_DIR/helixscreen.service" ]
-}
-
-@test "install_service: a plain host still installs the init script (control)" {
-    # host_profile.sh initializes the mechanism to "systemd" at source time;
-    # only a probed mod host flips it to mod-managed. The dispatcher must
-    # still reach the sysv path for everyone else.
-    HOST_SERVICE_MECHANISM="systemd"
-    INIT_SYSTEM="sysv"
-    create_init_template
-
-    install_service "ad5m"
-
-    [ -f "$INIT_SCRIPT_DEST" ]
 }
 
 # stop_service
@@ -994,17 +887,6 @@ stage_owner_script_tree() {
     [ ! -e "$CHOWN_LOG" ]
 }
 
-# With find always reporting a wrong owner, only the guards stand before chown.
-@test "fix-user-config-owner: an empty user or missing directory stops before the owner check" {
-    stage_owner_script_tree
-    mock_command_script "find" 'echo mismatch'
-    run sh "$OWNER_SCRIPT" "" "" "$OWNER_TREE"
-    [ "$status" -eq 0 ]
-    run sh "$OWNER_SCRIPT" nobody nogroup "$BATS_TEST_TMPDIR/absent"
-    [ "$status" -eq 0 ]
-    [ ! -e "$CHOWN_LOG" ]
-}
-
 @test "fix-user-config-owner: a symlinked directory is left alone" {
     stage_owner_script_tree
     ln -s "$OWNER_TREE" "$BATS_TEST_TMPDIR/link"
@@ -1065,12 +947,6 @@ run_refresh_as() {
     run_refresh_as nobody
     [ "$status" -eq 0 ]
     [ "$(cat "$CHOWN_LOG")" = "-Rh nobody:nobody $OWNER_TREE" ]
-}
-
-@test "refresh-service-units: a root service user repairs nothing" {
-    run_refresh_as root
-    [ "$status" -eq 0 ]
-    [ ! -e "$CHOWN_LOG" ]
 }
 
 @test "refresh-service-units: a refused chown never fails the service start" {

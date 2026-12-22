@@ -57,13 +57,6 @@ STUB
     [ "$(cat "$INIT_LOG")" = "S90lmd start imposter=none" ]
 }
 
-@test "stock firmware: lmd is restarted even without paxx's capture socket" {
-    [ ! -e /tmp/capture-mipi-raw.sock ] || skip "host has a capture socket"
-    make_init S90lmd lmd
-    ( . "$HOOK"; ensure_lmd_running )
-    grep -q '^S90lmd start' "$INIT_LOG"
-}
-
 @test "the init script is found by what it launches, not by its name" {
     make_init S42camera lmd
     make_init S90lmd

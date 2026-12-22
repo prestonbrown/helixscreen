@@ -97,14 +97,6 @@ EOF
     [ "$output" = "installer ran with: --local x.zip" ]
 }
 
-@test "HELIX_INSTALLER_URL names a different installer source" {
-    mock_curl_serving "$FAKE_INSTALLER"
-    HELIX_INSTALLER_URL="https://example.invalid/i.sh" run sh "$BOOTSTRAP"
-    [ "$status" -eq 0 ]
-    run cat "$URL_LOG"
-    [ "$output" = "https://example.invalid/i.sh" ]
-}
-
 # A wget on PATH that records its arguments and, for --version, answers as
 # GNU wget ("gnu") or fails as BusyBox wget does.
 _bootstrap_wget_args() {

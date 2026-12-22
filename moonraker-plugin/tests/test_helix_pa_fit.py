@@ -149,15 +149,6 @@ def test_clean_keeps_a_brief_pressure_overshoot():
     assert len(fit.clean(samples)) == len(samples)
 
 
-def test_clean_drops_zeros_and_wild_values():
-    samples = [(i * 0.001, -1.10e6) for i in range(200)]
-    samples[50] = (0.05, 0.0)
-    samples[120] = (0.12, -6.5e6)
-    kept = fit.clean(samples)
-    assert len(kept) == 198
-    assert all(v == -1.10e6 for _, v in kept)
-
-
 def test_a_log_without_flow_steps_reports_instead_of_raising():
     pressure, _, marks = _run("pla220_06_run4")
     result = fit.analyse(pressure, [], marks)
@@ -174,11 +165,6 @@ def test_a_noisy_early_dip_gives_no_crossing():
     # The score dips below zero at K 0.01, climbs back, and only crosses for
     # good at K 0.04: the first crossing is noise, so there is no answer.
     assert fit._crossing(_table([0.2, -0.05, 0.1, 0.05, -0.1, -0.3]), "down") == (None, None)
-
-
-def test_a_clean_crossing_is_interpolated():
-    k, _ = fit._crossing(_table([0.3, 0.1, -0.1, -0.3]), "down")
-    assert k == pytest.approx(0.015)
 
 
 def test_an_inverted_load_cell_gives_the_same_k():

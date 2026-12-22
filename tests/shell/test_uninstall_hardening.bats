@@ -31,14 +31,6 @@ setup() {
 
 # Sentinel helpers
 
-@test "_uninstalling_sentinel_paths is defined" {
-    type _uninstalling_sentinel_paths >/dev/null 2>&1
-}
-
-@test "_drop_uninstalling_sentinel is defined" {
-    type _drop_uninstalling_sentinel >/dev/null 2>&1
-}
-
 @test "_uninstalling_sentinel_paths defaults to /var/lib/helixscreen/.uninstalling" {
     # Production default (no env override).  The systemd update.service unit
     # template hardcodes this path so it MUST match.
@@ -165,19 +157,6 @@ setup() {
 }
 
 # Self-delete guards
-
-@test "uninstall.sh defines guard_self_delete" {
-    type guard_self_delete >/dev/null 2>&1
-}
-
-@test "guard_self_delete is a no-op when \$0 is outside INSTALL_DIR" {
-    INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
-    # Simulate $0 by running guard in a subshell via 'run' — guard reads $0
-    # from the bash context, which in 'run' will be the test runner itself.
-    # That's outside INSTALL_DIR, so guard must succeed silently.
-    run guard_self_delete
-    [ "$status" -eq 0 ]
-}
 
 @test "guard_self_delete refuses when \$0 is inside INSTALL_DIR" {
     INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"

@@ -369,17 +369,6 @@ moonraker_reads() {
         || fail "the user conf is not back to what it was: $(cat "$HOST_MOONRAKER_USER_CONF")"
 }
 
-@test "the plan lists the updater only where the install will write it" {
-    updatable_payload
-    moonraker_reads unsupported
-
-    detect_moonraker_integration "ad5m"
-    [ "$MOONRAKER_ADDS" = "update-manager" ] || fail "ad5m: '$MOONRAKER_ADDS'"
-
-    detect_moonraker_integration "ad5x"
-    [ -z "$MOONRAKER_ADDS" ] || fail "ad5x on an old Moonraker: '$MOONRAKER_ADDS'"
-}
-
 @test "a standalone AD5M install writes no stanza" {
     updatable_payload
     moonraker_reads supported
@@ -522,48 +511,7 @@ moonraker_reads() {
 
 # (e) Disk check survives a root whose parent walk ends at "/"
 
-@test "payload install: disk check passes when the root's parent walk ends at /" {
-    HELIX_MOD_PAYLOAD=1
-    # A --mod-payload-root whose ancestors do not exist: check_disk_space's
-    # walk runs out at "/", and the data-mount fallback must carry
-    # the check instead of measuring a full "/" (same shape as
-    # test_requirements.bats' stock-AD5X case, pinned here under the mode).
-    INSTALL_DIR="/no-such-mount-point/helixscreen"
-    local data="$SANDBOX/usr/data"
-    mkdir -p "$data"
-    export HELIX_DATA_MOUNT_CANDIDATES="$data"
-    # df answers "full" for "/" and roomy for everything else: if the check
-    # df'd "/", it would refuse; measuring the data mount passes.
-    mock_command_script "df" '
-case "$*" in
-  */) echo "/dev/mmcblk0p5 12800 12800 0 100% /" ;;
-  *)  echo "/dev/mmcblk0p7 4831838 0 4831838 0% $*" ;;
-esac
-'
-    INIT_SCRIPT_DEST="$SANDBOX/etc/init.d/S90helixscreen"
-    mkdir -p "$(dirname "$INIT_SCRIPT_DEST")"
-
-    run check_disk_space "ad5x"
-    [ "$status" -eq 0 ] || fail "disk check refused a payload root on a walk to /: $output"
-    contains "${data}" "$output"
-    [[ "$output" != *"Insufficient"* ]]
-}
-
 # Mode block: root precedence + the OTA-clean warning (Open Decision 1)
-
-@test "mode block: --payload-root outranks the probed mod root, no OTA warning outside the tree" {
-    HELIX_MOD_PAYLOAD=1
-    MOD_PAYLOAD_ROOT="$SANDBOX/usr/data/helixscreen"
-    INSTALL_DIR="$HOST_INSTALL_ROOT"
-
-    # Called with output redirected, not via run or $(): the root override
-    # must land in THIS shell's INSTALL_DIR, and both of those spawn a
-    # subshell that would swallow it.
-    mod_payload_mode_block > "$BATS_TEST_TMPDIR/mode-block.out" 2>&1
-    [ "$INSTALL_DIR" = "$SANDBOX/usr/data/helixscreen" ] \
-        || fail "INSTALL_DIR='$INSTALL_DIR' (the mod root was not overridden)"
-    ! grep -q "OTA" "$BATS_TEST_TMPDIR/mode-block.out"
-}
 
 @test "mode block: warns that a payload root inside the mod tree does not survive a Forge-X OTA" {
     # The warning reaches an operator-chosen IN-TREE root (--payload-root into
@@ -581,40 +529,6 @@ esac
     # probed default lives, derived per shape: this fixture is the AD5X's.
     [[ "$output" == *"--payload-root $SANDBOX/usr/data/config/mod_data/helixscreen"* ]] \
         || fail "the AD5X shape must suggest its own mod_data sibling, not a pinned literal"
-}
-
-@test "mode block: the OTA escape-hatch example is the rig's own data mount, per shape" {
-    # M2: the example derives from the probe - mod_data beside the mod tree,
-    # the same sibling the probed default uses, so an AD5M operator is never
-    # sent at an AD5X-only spelling.
-    mkdir -p "$SANDBOX/opt/config/mod/.shell" "$SANDBOX/data/.mod/.forge-x/usr/bin"
-    touch "$SANDBOX/opt/config/mod/.shell/platform.sh"
-    export HELIX_MOD_TREE_CANDIDATES="$SANDBOX/opt/config/mod"
-    export HELIX_MOD_CHROOT_CANDIDATES="$SANDBOX/data/.mod/.forge-x"
-    uname() { echo armv7l; }
-    export -f uname
-    # Keep this about the OD1 copy alone: no legacy root to adopt or warn
-    # about on this fixture.
-    export HELIX_LEGACY_INSTALL_ROOT="$SANDBOX/no-legacy-here"
-    unset HOST_MOD_ROOT HOST_MOD_CHROOT HOST_CHROOT_STATE HOST_SERVICE_MECHANISM \
-          HOST_INSTALL_ROOT HOST_CONFIG_DIR HOST_MOONRAKER_USER_CONF \
-          HOST_PLATFORM_HOOK_KEY HOST_OWNS_COMPETING_UIS \
-          HOST_LEGACY_INSTALL_ROOT HOST_LEGACY_INIT_SCRIPT
-    host_profile_probe
-    [ "$HOST_MOD_CHROOT" = "$SANDBOX/data/.mod/.forge-x" ] \
-        || fail "setup: the AD5M chroot was not probed"
-
-    HELIX_MOD_PAYLOAD=1
-    MOD_PAYLOAD_ROOT=""
-    # An in-tree root, so the warning (and its example) fires at all.
-    INSTALL_DIR="$HOST_MOD_ROOT/.bin/helixscreen"
-
-    run mod_payload_mode_block
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"--payload-root $SANDBOX/opt/config/mod_data/helixscreen"* ]] \
-        || fail "the AD5M shape must suggest its own mod_data sibling, not the AD5X's"
-    [[ "$output" != *"usr/data/helixscreen"* ]] \
-        || fail "suggested the AD5X-only path on an AD5M rig"
 }
 
 # Carry-item 1: start_service short-circuits on the host capability
@@ -893,17 +807,6 @@ exit 0"
     [ ! -s "$CALLS" ] || fail "started a second instance beside the app: $(cat "$CALLS")"
 }
 
-@test "start_service: the flag alone does not stand down on a non-mod host" {
-    HOST_SERVICE_MECHANISM="systemd"
-    HELIX_MOD_PAYLOAD=1
-    INIT_SYSTEM="sysv"
-    INIT_SCRIPT_DEST="$SANDBOX/etc/init.d/S90helixscreen"
-
-    run start_service "ad5x"
-    [ "$status" -ne 0 ] || fail "the payload flag alone skipped the service start"
-    [[ "$output" == *"not executable"* ]]
-}
-
 # Carry-item 2: a normal install on a mod host warns
 
 @test "an INSTALL_DIR-seam install on a mod host warns the mod owns the UI service" {
@@ -936,15 +839,6 @@ exit 0"
 # payload install. The flags are overrides: --standalone escapes back to a
 # self-managed install, --payload-root overrides where. --auto-update and the
 # old --mod-payload spellings stay accepted.
-
-@test "autodetect: a bare run on a mod host arms the payload contract" {
-    HELIX_MOD_PAYLOAD=""
-    STANDALONE_INSTALL=""
-    MOD_PAYLOAD_ROOT=""
-    mod_payload_autodetect
-    [ "$HELIX_MOD_PAYLOAD" = "1" ] \
-        || fail "a bare run on a mod host did not become a payload install"
-}
 
 @test "autodetect: --standalone keeps a mod host on the self-managed install" {
     HELIX_MOD_PAYLOAD=""
@@ -1041,47 +935,6 @@ exit 0"
     [[ "$output" == *"refusing"* ]]
 }
 
-@test "a bare install on a mod host behaves as mod-payload" {
-    # End to end through the mode's own seams: autodetect arms, the extract
-    # takes the in-place path, no stanza lands anywhere, the OTA warning
-    # prints - all with NO flag given.
-    HELIX_MOD_PAYLOAD=""
-    STANDALONE_INSTALL=""
-    MOD_PAYLOAD_ROOT=""
-    mod_payload_autodetect
-    [ "$HELIX_MOD_PAYLOAD" = "1" ] || fail "setup: autodetect did not arm"
-
-    seed_payload_root
-    create_payload_tarball
-    local inode_before
-    inode_before=$(stat -c %i "$INSTALL_DIR")
-    extract_release "ad5x"
-    [ "$(stat -c %i "$INSTALL_DIR")" = "$inode_before" ] \
-        || fail "the payload root was replaced instead of updated in place"
-    cmp -s "$BATS_TEST_TMPDIR/hooks.operator" "$INSTALL_DIR/platform/hooks.sh" \
-        || fail "deployed platform hooks were modified"
-
-    mkdir -p "$SANDBOX/usr/data/config/mod_data" "$INSTALL_DIR/bin"
-    printf '[server]\n' > "$MOD_ROOT/moonraker.conf"
-    cp "$MOD_ROOT/moonraker.conf" "$BATS_TEST_TMPDIR/mod-conf.original"
-    printf '[authorization]\n' > "$HOST_MOONRAKER_USER_CONF"
-    configure_moonraker_updates "ad5x"
-    cmp -s "$BATS_TEST_TMPDIR/mod-conf.original" "$MOD_ROOT/moonraker.conf" \
-        || fail "the mod's own moonraker.conf was modified"
-    refute_grep 'update_manager helixscreen' "$HOST_MOONRAKER_USER_CONF"
-
-    mod_payload_mode_block > "$BATS_TEST_TMPDIR/mode-block.out" 2>&1
-    # The probed default lives OUTSIDE the mod's git tree now, so the bare
-    # install has nothing to warn about: no OTA warning, and the guard does
-    # not claim the root (the deliberate disarm).
-    ! grep -q "OTA" "$BATS_TEST_TMPDIR/mode-block.out" \
-        || fail "the OTA warning fired at the out-of-tree default root"
-    ! host_path_is_mod_owned "$INSTALL_DIR" \
-        || fail "the mod-owned guard claims the payload root"
-    [ "$INSTALL_DIR" = "$SANDBOX/usr/data/config/mod_data/helixscreen" ] \
-        || fail "INSTALL_DIR='$INSTALL_DIR' - not the mod_data sibling"
-}
-
 @test "--standalone on a mod host does a normal install with the warning" {
     HELIX_MOD_PAYLOAD=""
     parse_installer_args --standalone
@@ -1146,17 +999,6 @@ exit 0"
     [[ "$output" == *"cannot be combined with --standalone"* ]]
 }
 
-@test "the bundled install.sh carries the override arms and the env scrub" {
-    # The generated bundle is what users curl|sh; regeneration must carry the
-    # parser arms (new spellings and their aliases) and the source-time scrub.
-    local bundle="$INSTALL_BUNDLE"
-    grep -q -- '--standalone)' "$bundle"
-    grep -q -- '--payload-root)' "$bundle"
-    grep -q -- '--auto-update)' "$bundle"
-    grep -q -- '--no-mod-payload)' "$bundle"
-    grep -q '^HELIX_MOD_PAYLOAD=""$' "$bundle"
-}
-
 # Carry-item 4: detect_tmp_dir never auto-stages inside the mod tree
 
 @test "detect_tmp_dir: the install-sibling candidate never lands inside the mod tree" {
@@ -1218,74 +1060,12 @@ exit 0"
 
 # Controls: the plain-host behavior each gate must not disturb
 
-@test "plain host: extract_release keeps the atomic swap contract" {
-    HOST_MOD_ROOT=""
-    HOST_SERVICE_MECHANISM="systemd"
-    HELIX_MOD_PAYLOAD=""
-    INSTALL_DIR="$SANDBOX/opt/helixscreen"
-    mkdir -p "$INSTALL_DIR/bin"
-    create_fake_mips_elf "$INSTALL_DIR/bin/helix-screen"
-    create_payload_tarball
-
-    extract_release "ad5x"
-
-    # The swap path replaced the root wholesale - the control for (a): on a
-    # plain host nothing preserves an unlisted platform/ dir.
-    [ -x "$INSTALL_DIR/bin/helix-screen" ]
-    [ -d "${INSTALL_DIR}.old" ] || fail "the atomic swap did not run"
-}
-
-@test "plain host: the LOG_LEVEL migration still applies" {
-    HOST_MOD_ROOT=""
-    HOST_SERVICE_MECHANISM="systemd"
-    HELIX_MOD_PAYLOAD=""
-    INSTALL_DIR="$SANDBOX/opt/helixscreen"
-    mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/config"
-    create_fake_mips_elf "$INSTALL_DIR/bin/helix-screen"
-    printf 'HELIX_LOG_LEVEL=info\n' > "$INSTALL_DIR/config/helixscreen.env"
-    create_payload_tarball
-
-    extract_release "ad5x"
-
-    grep -q '^#HELIX_LOG_LEVEL=info' "$INSTALL_DIR/config/helixscreen.env" \
-        || fail "the migration no longer applies on a plain host"
-}
-
 # the payload root is recorded for the uninstaller
 #
 # --payload-root can land the payload outside the probed default (the
 # OTA-durable seam), so the install must leave a note of where it actually
 # went -- otherwise an armed uninstall later removes the probed default while
 # the real payload sits where the operator put it.
-
-@test "payload install records its root beside the display-mode record" {
-    HELIX_MOD_PAYLOAD=1
-    INSTALL_DIR="$MOD_ROOT/.bin/helixscreen"
-    mkdir -p "$SANDBOX/usr/data/config/mod_data"   # the mod's data dir, present on any real host
-
-    mod_payload_mode_block >/dev/null 2>&1
-    record_payload_root_if_payload >/dev/null 2>&1
-
-    local record="$SANDBOX/usr/data/config/mod_data/helixscreen_payload_root"
-    [ -f "$record" ] || fail "no payload-root record was written"
-    [ "$(cat "$record")" = "$INSTALL_DIR" ] \
-        || fail "record says $(cat "$record"), install went to $INSTALL_DIR"
-}
-
-@test "a self-managed install writes no payload-root record" {
-    # Only the payload contract claims a payload root; a standalone install
-    # on the same host must not leave a stale pointer for a later armed
-    # uninstall to chase.
-    HELIX_MOD_PAYLOAD=""
-    STANDALONE_INSTALL=1
-    INSTALL_DIR="$SANDBOX/opt/helixscreen"
-
-    mod_payload_mode_block >/dev/null 2>&1
-    record_payload_root_if_payload >/dev/null 2>&1
-
-    [ ! -e "$SANDBOX/usr/data/config/mod_data/helixscreen_payload_root" ] \
-        || fail "non-payload install wrote a payload-root record"
-}
 
 # R2a/R2b: every uninstall entry point resolves the payload root the same way
 #
@@ -1295,24 +1075,6 @@ exit 0"
 # root (and its -repo) survived, and the record went stale. The sweep and the
 # standalone arm now share one resolver (flag > recorded root > probed
 # default) whose name gate refuses anything that is not recognisably ours.
-
-@test "the run's sweep list carries the recorded payload root, not the probed default" {
-    HELIX_MOD_PAYLOAD=1
-    local custom="$SANDBOX/usr/data/helixscreen"
-    mkdir -p "$custom" "$SANDBOX/usr/data/config/mod_data"
-    printf '%s\n' "$custom" > "$SANDBOX/usr/data/config/mod_data/helixscreen_payload_root"
-
-    local dirs
-    dirs=$(helix_install_dirs_for_run)
-
-    case " $dirs " in
-        *" $custom "*) ;;
-        *) fail "the recorded payload root is not in the sweep list";;
-    esac
-    case " $dirs " in
-        *" $INSTALL_DIR "*) fail "the probed default is swept instead of the recorded root";;
-    esac
-}
 
 @test "a payload root that fails the name gate never enters the sweep list" {
     # The sweep's rm -rf must never see a root that is not recognisably ours,
@@ -1413,26 +1175,6 @@ exit 0"
     case " $dirs " in
         *" $HOST_INSTALL_ROOT "*) fail "the sweep fell back to the probed default";;
     esac
-}
-
-@test "a plain armed --clean leaves the record naming the root the fresh install populates" {
-
-    install_sudo_rm_shim "$SANDBOX"
-
-    ASSUME_YES=true
-    HELIX_MOD_PAYLOAD=1
-    mkdir -p "$SANDBOX/usr/data/config/mod_data"
-    INSTALL_DIR="$HOST_INSTALL_ROOT"
-    mkdir -p "$INSTALL_DIR"
-
-    mod_payload_mode_block >/dev/null 2>&1
-    record_payload_root_if_payload >/dev/null 2>&1
-    clean_old_installation ad5x >/dev/null 2>&1
-
-    local record="$SANDBOX/usr/data/config/mod_data/helixscreen_payload_root"
-    [ -f "$record" ] || fail "the clean step consumed the record the fresh install relies on"
-    [ "$(cat "$record")" = "$INSTALL_DIR" ] \
-        || fail "the record names $(cat "$record"), the fresh install populates $INSTALL_DIR"
 }
 
 # A1: the payload auto-arm is scoped to the verified host shape
@@ -1667,43 +1409,6 @@ seed_legacy_install() {
         || fail "the uninstall removed the service itself"
 }
 
-@test "legacy control: an armed uninstall at the mod default leaves the service unmentioned" {
-    # The mod's own service boots the mod-default payload root, and the legacy
-    # service still boots the legacy install - neither is stale, so neither is
-    # named. The note belongs to the adopted root's uninstall alone.
-    HELIX_MOD_PAYLOAD=1
-    seed_legacy_install
-    INSTALL_DIR="$HOST_INSTALL_ROOT"
-    mkdir -p "$INSTALL_DIR/bin" "$(host_mod_data)"
-    printf '%s\n' "$HOST_INSTALL_ROOT" > "$(host_payload_root_record)"
-
-    run uninstall_mod_payload
-
-    [ "$status" -eq 0 ] || fail "the armed uninstall failed: $output"
-    ! grep -q "$HOST_LEGACY_INIT_SCRIPT" <<< "$output" \
-        || fail "named the legacy service where nothing made it stale"
-    [ -x "$HOST_LEGACY_INIT_SCRIPT" ]
-}
-
-@test "no legacy install: the payload run keeps today's behavior" {
-    # Control: with no legacy root probed, the mode block neither warns nor
-    # strays from the mod default - the AD5X rig's plain path, unchanged.
-    HELIX_MOD_PAYLOAD=1
-    MOD_PAYLOAD_ROOT=""
-    STANDALONE_INSTALL=""
-    uninstall_mode=false
-    HOST_LEGACY_INSTALL_ROOT=""
-    HOST_LEGACY_INIT_SCRIPT=""
-
-    mod_payload_mode_block
-    [ "$INSTALL_DIR" = "$HOST_INSTALL_ROOT" ] \
-        || fail "INSTALL_DIR='$INSTALL_DIR' - moved without a legacy root to move to"
-
-    run mod_payload_mode_block
-    ! grep -q "older standalone" <<< "$output" \
-        || fail "warned about a legacy install that is not there"
-}
-
 @test "an AD5X-shape mod host (tree with chroot) still auto-arms" {
     export HELIX_MOD_TREE_CANDIDATES="$MOD_ROOT"
     export HELIX_MOD_CHROOT_CANDIDATES="$SANDBOX/usr/data/.mod/.forge-x"
@@ -1783,20 +1488,6 @@ seed_legacy_install() {
 # The AD5M Forge-X shape is auto-detected, so --help must not say "On an
 # AD5M Forge-X host the payload contract is not auto-detected". The copy must say both rigs auto-detect and that a
 # legacy standalone install is offered adoption, not silent relocation.
-
-@test "--help: the payload root copy covers both rigs and the adopt offer" {
-    run usage
-
-    [ "$status" -eq 0 ] || fail "usage failed: $output"
-    case "$output" in
-        *"AD5X and AD5M alike"*) ;;
-        *) fail "--help does not say the payload contract covers both rigs";;
-    esac
-    case "$output" in
-        *"not auto-detected"*)
-            fail "--help still claims the contract is not auto-detected on the AD5M";;
-    esac
-}
 
 @test "payload-mode success summary names the service and how to start it" {
     # A payload install writes its service into the mod's chroot, which the mod

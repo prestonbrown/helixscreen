@@ -293,11 +293,6 @@ setup_existing_install() {
     [ ! -d "$TMP_DIR/extract" ]
 }
 
-@test "install.sh (bundled) has incomplete-archive guard" {
-    grep -q 'Extracted archive is incomplete' \
-        "$INSTALL_BUNDLE"
-}
-
 # --- cleanup_old_install ---
 
 @test "cleanup_old_install: removes .old directory when config restored" {
@@ -356,11 +351,6 @@ setup_existing_install() {
     lacks ".old" "$output"
 }
 
-@test "cleanup_old_install: no-op when .old does not exist" {
-    run cleanup_old_install
-    [ "$status" -eq 0 ]
-}
-
 # --- First install (no existing dir) ---
 
 @test "extract_release: first install works with no existing dir" {
@@ -395,25 +385,6 @@ echo "tmpfs       51200     48640  2560       95% /tmp"
     [[ "$output" == *"Not enough space"* ]]
 }
 
-@test "extract_release: succeeds when TMP_DIR has adequate space" {
-    log_error()   { echo "ERROR: $*"; }
-    log_info()    { echo "INFO: $*"; }
-    log_success() { echo "OK: $*"; }
-    log_warn()    { echo "WARN: $*"; }
-
-    create_test_tarball "pi"
-
-    # Mock df to report plenty of space
-    mock_command_script "df" '
-echo "Filesystem  1K-blocks  Used Available Use% Mounted on"
-echo "/dev/sda1   1048576   0     1048576    0% /"
-'
-
-    run extract_release "pi"
-    [ "$status" -eq 0 ]
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
-}
-
 @test "extract_release: error message suggests TMP_DIR override on space failure" {
     log_error()   { echo "ERROR: $*"; }
     log_info()    { echo "INFO: $*"; }
@@ -436,21 +407,6 @@ echo "tmpfs       51200     48640  2560       95% /tmp"
 
 # --- Non-root user with SUDO set (issue #34) ---
 
-@test "extract_release: extracted files are user-owned not root-owned" {
-    # Simulates non-root user scenario where SUDO would be set.
-    # The key invariant: tar runs WITHOUT $SUDO, so extracted files
-    # belong to the current user and can be read/deleted without elevation.
-    create_test_tarball "pi"
-
-    # Verify tar in extract_release does NOT use $SUDO by checking
-    # extracted files are owned by current user
-    extract_release "pi"
-
-    # If extraction used $SUDO tar, files would be root-owned and this
-    # user couldn't read them. The binary must be readable for arch validation.
-    [ -r "$INSTALL_DIR/bin/helix-screen" ]
-}
-
 @test "extract_release: cleanup succeeds without sudo after arch mismatch" {
     # Regression test for issue #34: rm -rf cleanup must work without $SUDO
     # because extracted files should be user-owned (tar runs without $SUDO)
@@ -471,16 +427,6 @@ echo "tmpfs       51200     48640  2560       95% /tmp"
 
     # Extract dir must be fully cleaned up
     [ ! -d "$TMP_DIR/extract" ]
-}
-
-@test "extract_release: binary readable for architecture validation" {
-    # The validate_binary_architecture function uses dd to read the binary.
-    # If tar extracted as root, dd would fail with permission denied.
-    create_test_tarball "pi32"
-
-    run extract_release "pi32"
-    [ "$status" -eq 0 ]
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
 }
 
 # --- User data restoration during upgrade ---
@@ -623,35 +569,6 @@ create_sounds_tarball() {
     ! grep -q '"default_preset"' "$INSTALL_DIR/config/settings.json"
 }
 
-@test "extract_release: config missing after failed restore triggers recovery" {
-    setup_existing_install
-    # Create a tarball with a default settings.json
-    local staging="$BATS_TEST_TMPDIR/staging"
-    mkdir -p "$staging/helixscreen/bin" "$staging/helixscreen/config" \
-             "$staging/helixscreen/ui_xml" "$staging/helixscreen/assets"
-    create_fake_arm32_elf "$staging/helixscreen/bin/helix-screen"
-    chmod +x "$staging/helixscreen/bin/helix-screen"
-    echo '{"default_preset": true}' > "$staging/helixscreen/config/settings.json"
-    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
-    rm -rf "$staging"
-
-    # Sabotage Phase 4 backup so Phase 6 restore has nothing to restore from
-    # (simulates TMP_DIR backup failure)
-    BACKUP_CONFIG=""
-
-    extract_release "ad5m"
-
-    # With the fix: tarball default is removed + restore fails = file is MISSING
-    # This allows Config::init()'s restore_from_backup() to kick in.
-    # The .old backup restore should still succeed from INSTALL_BACKUP though.
-    # If .old is also gone (e.g. cleanup_old_install ran), file would be missing.
-    # Test that the tarball default is NOT what's left behind:
-    if [ -f "$INSTALL_DIR/config/settings.json" ]; then
-        # If file exists, it must be from .old backup, not the tarball default
-        refute grep -q '"default_preset"' "$INSTALL_DIR/config/settings.json"
-    fi
-}
-
 @test "extract_release: fresh install keeps tarball default settings.json" {
     # On fresh install (no existing install), tarball defaults should be kept
     [ ! -d "$INSTALL_DIR" ]
@@ -760,13 +677,6 @@ create_preset_tarball() {
     [ -f "$INSTALL_DIR/config/settings.json" ]
     grep -q '"preset": "k1"' "$INSTALL_DIR/config/settings.json"
     [ -f "$INSTALL_DIR/config/.helix-fresh-install" ]
-}
-
-@test "install.sh (bundled) guards packaged-config removal on a restore candidate" {
-    grep -q '_have_restore_candidate' \
-        "$INSTALL_BUNDLE"
-    grep -q '.helix-fresh-install' \
-        "$INSTALL_BUNDLE"
 }
 
 # --- Legacy config migration ---

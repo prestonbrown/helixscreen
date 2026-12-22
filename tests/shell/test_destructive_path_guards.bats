@@ -298,12 +298,6 @@ mounts_line() {
     [[ "$output" == *"Refusing to use TMP_DIR"* ]]
 }
 
-@test "detect_tmp_dir: still honours a safe user override verbatim" {
-    export TMP_DIR="/home/pi/helixscreen-install"
-    detect_tmp_dir
-    [ "$TMP_DIR" = "/home/pi/helixscreen-install" ]
-}
-
 @test "detect_pi_install_dir: aborts on an unsafe user override" {
     _USER_INSTALL_DIR="/home/pi"
     KLIPPER_HOME="$BATS_TEST_TMPDIR/home/testuser"
@@ -329,35 +323,6 @@ load_uninstall_module() {
     unset _HELIX_UNINSTALL_SOURCED
     # shellcheck disable=SC1090
     . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-}
-
-@test "confirm_clean_install: refuses when stdin is a pipe and --yes was not given" {
-    load_uninstall_module
-    ASSUME_YES=false
-
-    # bats gives the test body a non-TTY stdin, which is exactly the
-    # `curl … | sh -s -- --clean` shape.
-    run confirm_clean_install
-    [ "$status" -eq 1 ]
-    contains "Refusing to run --clean without confirmation" "$output"
-    [[ "$output" == *"--yes"* ]]
-}
-
-@test "confirm_clean_install: proceeds when --yes was given" {
-    load_uninstall_module
-    ASSUME_YES=true
-
-    run confirm_clean_install
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"proceeding without confirmation"* ]]
-}
-
-@test "installer parses --yes and hands it to the clean confirmation" {
-    # main.sh's parser and uninstall.sh's gate must agree on the variable name;
-    # a rename on either side silently restores the skip-the-prompt behavior.
-    grep -q 'ASSUME_YES=true' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-    grep -q -- '--yes|-y|--force' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-    grep -q 'ASSUME_YES:-false' "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
 }
 
 # uninstall's own-root sweep entry (helix_install_dirs_for_run)

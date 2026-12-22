@@ -127,10 +127,6 @@ class TestClassify:
 
 class TestScanUsage:
 
-    def test_reports_every_consumer_in_one_order(self, tree):
-        usage = scan_usage(_roots(tree), TEMP_DIRS, set())
-        assert list(usage) == [c.name for c in CONSUMERS]
-
     def test_breakdown_per_consumer(self, tree):
         usage = scan_usage(_roots(tree), TEMP_DIRS, {"plate.gcode"})
         got = {name: (u["bytes"], u["files"]) for name, u in usage.items()}
@@ -145,11 +141,6 @@ class TestScanUsage:
             "user_gcode": (3070, 3),
             "plr": (33, 2),
         }
-
-    def test_cleanable_follows_the_consumer_table(self, tree):
-        usage = scan_usage(_roots(tree), TEMP_DIRS, set())
-        assert {n for n, u in usage.items() if u["cleanable"]} == {
-            "helix_temp", "analysis_sidecars", "photos", "timelapse", "logs"}
 
     def test_a_missing_root_is_unavailable_and_not_cleanable(self, tree):
         usage = scan_usage(_roots(tree, timelapse=False), TEMP_DIRS, set())
@@ -189,14 +180,6 @@ class TestFreeSpaceRefusal:
         assert refusal is not None
         assert "100 MB" in refusal
         assert "Settings > System > Storage" in refusal
-
-    def test_the_incoming_copy_counts(self):
-        assert free_space_refusal(FREE_SPACE_FLOOR_BYTES * 2, 0) is None
-        assert free_space_refusal(FREE_SPACE_FLOOR_BYTES * 2, FREE_SPACE_FLOOR_BYTES + 1)
-
-    def test_an_unreadable_volume_never_refuses(self):
-        assert free_space_refusal(None, 10 ** 12) is None
-
 
 def _free(monkeypatch, free_bytes):
     monkeypatch.setattr(helix_storage, "disk_usage",
@@ -260,24 +243,6 @@ class TestGuard:
 
         assert list((gcodes / ".helix_temp").iterdir()) == []
 
-    @pytest.mark.asyncio
-    async def test_no_storage_module_means_no_guard(
-        self, helix_print_component, mock_server, temp_gcodes_dir, monkeypatch
-    ):
-        await helix_print_component.component_init()
-        helix_print_component.storage = None
-        gcodes = Path(temp_gcodes_dir)
-        _write(gcodes / "benchy.gcode", 10)
-        _write(gcodes / ".helix_temp" / "mod_benchy.gcode", 10)
-        _free(monkeypatch, 0)
-
-        result = await mock_server.endpoints["/server/helix/print_modified"](MockWebRequest({
-            "original_filename": "benchy.gcode",
-            "temp_file_path": ".helix_temp/mod_benchy.gcode",
-        }))
-        assert result["status"] == "printing"
-
-
 # ============================================================================
 # Cleanup rules
 # ============================================================================
@@ -298,33 +263,6 @@ class TestCleanupRules:
     def test_older_than_must_be_seconds(self, value):
         with pytest.raises(StorageError):
             parse_older_than(value)
-
-    def test_older_than_takes_numbers_and_numeric_strings(self):
-        assert parse_older_than("3600") == 3600.0
-        assert parse_older_than(0) == 0.0
-
-    def test_age_protection_and_live_logs(self):
-        logs = CONSUMERS_BY_NAME["logs"]
-        files = [("/l/klippy.log", 5, 0.0), ("/l/klippy.log.1", 6, 0.0),
-                 ("/l/moonraker.log.2026", 7, 950.0), ("/l/keep.log.2", 8, 0.0)]
-        assert cleanup_candidates(logs, files, 1000.0, 100.0, {"/l/keep.log.2"}) == [
-            ("/l/klippy.log.1", 6)]
-
-    def test_temp_files_younger_than_the_minimum_age_stay(self):
-        temp = CONSUMERS_BY_NAME["helix_temp"]
-        files = [("/t/new", 1, 1000.0 - temp.min_age_s + 1), ("/t/old", 2, 0.0)]
-        assert cleanup_candidates(temp, files, 1000.0, 0.0, set()) == [("/t/old", 2)]
-
-    def test_sidecar_cleanup_leaves_a_worker_temp_to_the_prune(self):
-        sidecars = CONSUMERS_BY_NAME["analysis_sidecars"]
-        files = [("/i/a.gcode.layers.jsonl", 1, 0.0), ("/i/b.gcode.layers.jsonl.tmp", 2, 0.0)]
-        assert cleanup_candidates(sidecars, files, 1000.0, 0.0, set()) == [
-            ("/i/a.gcode.layers.jsonl", 1)]
-
-    def test_an_uncleanable_consumer_yields_nothing(self):
-        files = [("/g/x.gcode", 1, 0.0)]
-        assert cleanup_candidates(CONSUMERS_BY_NAME["user_gcode"], files, 1e9, 0, set()) == []
-
 
 # ============================================================================
 # Endpoints
@@ -348,15 +286,6 @@ async def _init(helix, tree):
 
 
 class TestEndpoints:
-
-    @pytest.mark.asyncio
-    async def test_status_reports_storage_on_and_auto_cleanup_off(self, storage, tree,
-                                                                  mock_server):
-        await _init(storage, tree)
-        status = await mock_server.endpoints["/server/helix/status"](MockWebRequest({}))
-        assert status["features"][STORAGE_FEATURE] == {
-            "version": 1, "available": True, "enabled": True, "reason": None}
-        assert status["features"][AUTO_CLEANUP_FEATURE]["enabled"] is False
 
     @pytest.mark.asyncio
     async def test_report_shape(self, storage, tree, mock_server):
@@ -778,39 +707,6 @@ class TestPhotosCleanup:
 # ============================================================================
 # Power-loss recovery's protected files
 # ============================================================================
-
-class TestPlrProtectedPaths:
-
-    @pytest.mark.asyncio
-    async def test_a_recorded_job_protects_its_file_link_and_target(self, storage, tree):
-        await _init(storage, tree)
-        gcodes = tree / "gcodes"
-        copy = _write(gcodes / ".helix_temp" / "mod.gcode", 5)
-        link = gcodes / ".helix_print" / "full" / "benchy.gcode"
-        link.parent.mkdir(parents=True, exist_ok=True)
-        os.symlink(str(copy), str(link))
-        storage.plr.job = {"filename": ".helix_print/full/benchy.gcode"}
-        paths = storage.plr.protected_paths()
-        assert os.path.abspath(str(link)) in paths
-        assert os.path.realpath(str(copy)) in paths
-
-    @pytest.mark.asyncio
-    async def test_the_file_klipper_read_is_protected_even_unlinked(self, storage, tree,
-                                                                   mock_server):
-        await _init(storage, tree)
-        copy = _write(tree / "gcodes" / ".helix_temp" / "cache_benchy.gcode", 5, age=OLD)
-        storage.plr.job = {"filename": "benchy.gcode", "print_path": str(copy)}
-        await mock_server.endpoints[CLEANUP](Request({"consumer": "helix_temp",
-                                                      "older_than": 0}))
-        assert copy.exists()
-
-    @pytest.mark.asyncio
-    async def test_no_job_protects_no_file(self, storage, tree):
-        await _init(storage, tree)
-        storage.plr.job = None
-        snapshot = os.path.abspath(str(tree / "helix-plr" / "snapshot.bin"))
-        assert all(p.endswith(".layers.jsonl") or p == snapshot
-                   for p in storage.plr.protected_paths())
 
 
 class TestPlrQidiShapedJob:

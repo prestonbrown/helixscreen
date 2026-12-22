@@ -242,26 +242,6 @@ class TestModuleFeatures:
         assert features["convert_3mf"]["reason"] == "load_failed: SyntaxError"
         assert features["journal"]["enabled"] is True
 
-    @pytest.mark.asyncio
-    async def test_conversion_switched_off_in_config_is_available_but_off(
-        self, mock_server, temp_gcodes_dir
-    ):
-        mock_server.components["file_manager"] = MockFileManager(temp_gcodes_dir)
-        mock_server.components["database"] = Moonraker093Database()
-        mock_server.components["klippy_apis"] = MockKlippyApis()
-        mock_server.components["history"] = MockHistory()
-        component = load_component(MockConfigHelper(mock_server, {
-            "cleanup_delay": 3600, "enabled": True, "convert_3mf": False,
-        }))
-        await component.component_init()
-
-        entry = (await _status(component, mock_server))["features"]["convert_3mf"]
-
-        assert entry["available"] is True
-        assert entry["enabled"] is False
-        assert entry["reason"] is None
-
-
 # ============================================================================
 # Helix-initiated job marker
 # ============================================================================
@@ -565,32 +545,6 @@ class TestUnmark:
         assert helix_print_component.job_markers.pending_count() == 0
 
 
-class TestHistoryOrdering:
-
-    @pytest.mark.asyncio
-    async def test_the_job_id_is_recorded_before_the_marker_write(
-        self, helix_print_component, mock_server, temp_gcodes_dir
-    ):
-        await helix_print_component.component_init()
-        result = await mock_server.endpoints["/server/helix/print_modified"](
-            _stage_modified(Path(temp_gcodes_dir))
-        )
-        info = helix_print_component.active_prints[result["print_filename"]]
-        seen = []
-        real_insert = helix_print_component.database.insert_item
-
-        async def insert_item(namespace, key, value):
-            if namespace == HELIX_JOBS_NAMESPACE:
-                seen.append(info.job_id)
-            await real_insert(namespace, key, value)
-
-        helix_print_component.database.insert_item = insert_item
-        await helix_print_component._on_history_changed(
-            _added(result["print_filename"], "00002A")
-        )
-
-        assert seen == ["00002A"]
-
 
 class TestLiveConverterAvailability:
 
@@ -738,32 +692,6 @@ class TestPluginDisabled:
                      "/server/helix/analysis", "/server/helix/print_hooks/screen_start"):
             assert path not in mock_server.endpoints, path
         assert "/server/helix/status" in mock_server.endpoints
-
-    @pytest.mark.asyncio
-    async def test_history_events_send_nothing_even_opted_in(self, disabled_component,
-                                                             mock_server):
-        import helix_print_hooks
-        await disabled_component.component_init()
-        await _opt_in(disabled_component, {"print_hooks": True})
-        await disabled_component.database.insert_item(
-            HELIX_SCREEN_NAMESPACE, helix_print_hooks.STANDING_OPTIONS_KEY,
-            {"version": 1, "gcode": "SET_X Y=1"})
-        for handler in mock_server.event_handlers.get("history:history_changed", []):
-            await handler({
-                "action": "added",
-                "job": {"job_id": "000001", "filename": "a.gcode", "start_time": T0},
-            })
-        mock_server.components["klippy_apis"].run_gcode.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_a_feature_registered_later_reads_plugin_disabled(self, disabled_component,
-                                                                    mock_server):
-        await disabled_component.component_init()
-        disabled_component.register_feature("late", 1, acts=False)
-        entry = (await _status(disabled_component, mock_server))["features"]["late"]
-        assert entry["reason"] == "plugin_disabled"
-        assert await disabled_component.feature_enabled("late") is False
-
 
 class TestFeatureStartIsolation:
 

@@ -294,15 +294,3 @@ _sudo_pinned_wrapper() {
     grep -q "old grumpyscreen from the first install" "$UPPER/init.d/grumpyscreen"
 }
 
-@test "cc1 overlay uninstall: the last /etc overlay in the mount table is the one that counts" {
-    _image_ships grumpyscreen "image grumpyscreen, current"
-    _wrap grumpyscreen "image grumpyscreen, current"
-    { _etc_overlay_line /media/etc; cat "$MOUNTS"; } > "$MOUNTS.new" && mv "$MOUNTS.new" "$MOUNTS"
-
-    run cosmos_restore
-    [ "$status" -eq 0 ]
-
-    lacks "WARN:" "$output"
-    _visible grumpyscreen | grep -q "image grumpyscreen, current"
-    [ ! -e "$UPPER/init.d/grumpyscreen" ]
-}

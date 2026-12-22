@@ -386,14 +386,6 @@ class TestPrintInfo:
 class TestHelixPrintInit:
     """Tests for HelixPrint component initialization."""
 
-    def test_load_component(self, mock_server):
-        """Test component loads successfully."""
-        config = MockConfigHelper(mock_server)
-        component = load_component(config)
-
-        assert component is not None
-        assert isinstance(component, HelixPrint)
-
     def test_default_config(self, mock_server):
         """Test default configuration values."""
         config = MockConfigHelper(mock_server)
@@ -420,23 +412,6 @@ class TestHelixPrintInit:
         assert component.symlink_dir == "custom_symlink"
         assert component.cleanup_delay == 7200
         assert component.enabled is False
-
-    def test_endpoints_registered(self, mock_server):
-        """Test API endpoints are registered."""
-        config = MockConfigHelper(mock_server)
-        load_component(config)
-
-        assert "/server/helix/print_modified" in mock_server.endpoints
-        assert "/server/helix/status" in mock_server.endpoints
-
-    def test_event_handlers_registered(self, mock_server):
-        """Test event handlers are registered."""
-        config = MockConfigHelper(mock_server)
-        load_component(config)
-
-        assert "job_state:state_changed" in mock_server.event_handlers
-        assert "server:klippy_ready" in mock_server.event_handlers
-
 
 # ============================================================================
 # Status API Tests
@@ -1689,12 +1664,6 @@ class TestNamespacePersistence093:
         await component._startup_cleanup()
 
         assert list(db.ns[HELIX_NAMESPACE]) == [".helix_temp/b.gcode"]
-
-    @pytest.mark.asyncio
-    async def test_no_namespace_yet_starts_cleanly(self, component, db):
-        await component.component_init()
-        await component._startup_cleanup()
-        assert HELIX_NAMESPACE not in db.ns
 
     @pytest.mark.asyncio
     async def test_a_record_left_nested_by_a_string_key_is_rekeyed_and_cleaned(

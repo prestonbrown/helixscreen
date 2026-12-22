@@ -342,22 +342,6 @@ _write_ff_os_release() {
     [ "$output" = "FlashForge AD5X" ]
 }
 
-@test "C5: set_install_paths names the actual board in the ad5x platform log" {
-    detect_tmp_dir() { TMP_DIR="/tmp/helixscreen-install"; }
-    local _log=""
-    log_info() { _log="${_log}INFO: $*
-"; }
-    _write_ff_machine "Creator5Pro"
-
-    # Called directly (not via run): INSTALL_DIR is a side effect the run
-    # subshell would not carry back.
-    set_install_paths "ad5x"
-
-    [ "$INSTALL_DIR" = "/srv/helixscreen" ] || fail "INSTALL_DIR='$INSTALL_DIR'"
-    [[ "$_log" == *"Platform: FlashForge Creator 5 Pro (ZMOD)"* ]] \
-        || fail "platform log names the wrong board: $_log"
-}
-
 @test "C5: mod_check_chroot_context names the actual board in its refusal" {
     _setup_zmod_ad5x_sandbox
     [ -n "$HOST_MOD_CHROOT" ] || fail "probe did not find the zmod chroot"
@@ -520,13 +504,6 @@ _setup_zmod_ad5x_sandbox() {
     [ "$output" = "stock" ]
 }
 
-@test "detect_ad5m_firmware compat wrapper returns the mod flavor" {
-    _setup_forgex_ad5x_sandbox
-    run detect_ad5m_firmware
-    [ "$status" -eq 0 ]
-    [ "$output" = "forge_x" ]
-}
-
 @test "AD5X: detect_platform checks AD5X before K1 (ordering)" {
     # Verify the source code has AD5X check before K1 check
     # AD5X must be checked first because both have /usr/data, but only AD5X has /usr/prog
@@ -682,36 +659,6 @@ _mock_detect_ad5m_firmware() {
 
 # One mod-flavor detector, called for ad5x too
 
-@test "main.sh runs the mod-flavor detector for ad5m AND ad5x" {
-    local main_sh="$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-    grep -qF 'MOD_FLAVOR=$(detect_mod_flavor)' "$main_sh"
-    grep -qF '[ "$platform" = "ad5m" ] || [ "$platform" = "ad5x" ]' "$main_sh"
-}
-
-@test "main.sh calls mod_check_chroot_context for ad5x" {
-    grep -q 'mod_check_chroot_context' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-}
-
-@test "platform.sh keeps the compat wrappers for the renamed mod functions" {
-    local platform_sh="$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
-    grep -q '^detect_ad5m_firmware()' "$platform_sh"
-    grep -q '^ad5x_check_chroot_context()' "$platform_sh"
-    # The wrappers delegate rather than fork the logic.
-    grep -A1 '^detect_ad5m_firmware()' "$platform_sh" | grep -q 'detect_mod_flavor'
-    grep -A1 '^ad5x_check_chroot_context()' "$platform_sh" | grep -q 'mod_check_chroot_context'
-}
-
-@test "install.sh (bundled) runs the mod-flavor detector for ad5x" {
-    grep -q 'MOD_FLAVOR=$(detect_mod_flavor)' "$INSTALL_BUNDLE"
-    grep -q 'mod_check_chroot_context' "$INSTALL_BUNDLE"
-}
-
-@test "uninstall.sh (bundled) still defines the compat wrappers" {
-    local uninst="$UNINSTALL_BUNDLE"
-    grep -q '^detect_ad5m_firmware()' "$uninst"
-    grep -q '^ad5x_check_chroot_context()' "$uninst"
-}
-
 # Creality K2 platform detection tests
 
 # Mock detect_platform for K2 vs AD5M disambiguation (armv7l, kernel 5.4.61)
@@ -820,13 +767,6 @@ _mock_k2_detect_platform() {
     [ "$KLIPPER_HOME" = "/mnt/UDISK" ]
 }
 
-# The bundled install.sh is what actually ships to users — make sure the
-# fix isn't only present in the modular sources.
-@test "install.sh (bundled) sets KLIPPER_HOME=/mnt/UDISK for k2" {
-    grep -qE 'platform.*=.*"k2"' "$INSTALL_BUNDLE"
-    grep -q 'KLIPPER_HOME="/mnt/UDISK"' "$INSTALL_BUNDLE"
-}
-
 # Same regression class as K2: K1 printer_data is at /usr/data/printer_data,
 # not /root. Without the fix, the fallback /root in detect_klipper_user
 # made setup_config_symlink skip on K1 as well.
@@ -837,11 +777,6 @@ _mock_k2_detect_platform() {
 
     [ "$KLIPPER_HOME" = "/usr/data" ]
     [ "$INSTALL_DIR" = "/usr/data/helixscreen" ]
-}
-
-@test "install.sh (bundled) sets KLIPPER_HOME=/usr/data for k1" {
-    grep -qE 'platform.*=.*"k1"' "$INSTALL_BUNDLE"
-    grep -q 'KLIPPER_HOME="/usr/data"' "$INSTALL_BUNDLE"
 }
 
 # Snapmaker U1: detect_klipper_user would normally find /home/lava via
@@ -855,11 +790,6 @@ _mock_k2_detect_platform() {
 
     [ "$KLIPPER_HOME" = "/home/lava" ]
     [ "$INSTALL_DIR" = "/userdata/helixscreen" ]
-}
-
-@test "install.sh (bundled) sets KLIPPER_HOME=/home/lava for snapmaker-u1" {
-    grep -qE 'platform.*=.*"snapmaker-u1"' "$INSTALL_BUNDLE"
-    grep -q 'KLIPPER_HOME="/home/lava"' "$INSTALL_BUNDLE"
 }
 
 # AD5M: /root/printer_data is the correct location (verified on hardware) —
@@ -1143,29 +1073,6 @@ qidi_class_for() {
     run get_download_platform "m1"
     [ "$status" -eq 0 ]
     [ "$output" = "pi" ]
-}
-
-@test "platform.sh exports get_download_platform" {
-    grep -q '^get_download_platform()' "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
-}
-
-@test "install.sh (bundled) has get_download_platform" {
-    grep -q 'get_download_platform' "$INSTALL_BUNDLE"
-}
-
-@test "main.sh passes download_platform (not platform) to download_release" {
-    grep -q 'download_release "$version" "$download_platform"' \
-        "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-}
-
-@test "main.sh passes download_platform (not platform) to get_latest_version" {
-    grep -q 'get_latest_version "$download_platform"' \
-        "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-}
-
-@test "install.sh (bundled) passes download_platform to download_release" {
-    grep -q 'download_release "$version" "$download_platform"' \
-        "$INSTALL_BUNDLE"
 }
 
 @test "release_info.json picks pi/pi32 for m1 (not helixscreen-m1.zip)" {

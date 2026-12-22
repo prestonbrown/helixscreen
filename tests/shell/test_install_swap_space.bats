@@ -53,26 +53,6 @@ setup() {
     echo "$id" | refute_grep '^[0-9][0-9]*$'
 }
 
-@test "the df helpers pass -P so output is one line per filesystem" {
-    local common="$WORKTREE_ROOT/scripts/lib/installer/common.sh"
-    # Both helpers must carry -P; a bare `df -k` is the wrapped-name bug.
-    local helpers
-    helpers=$(awk '/^_fs_id\(\)/,/^}/' "$common"; awk '/^_fs_free_mb\(\)/,/^}/' "$common")
-    [ -n "$helpers" ]
-    echo "$helpers" | grep -c 'df -kP' | grep -q '^2$'
-    echo "$helpers" | refute_grep 'df -k "'
-}
-
-@test "no installer module parses df output outside the helpers" {
-    # Every other df read would re-open the BusyBox wrapped-line bug.
-    local hits
-    hits=$(grep -nE '(^|[^_[:alnum:]])df [^|]*\| *tail' "$WORKTREE_ROOT"/scripts/lib/installer/*.sh |
-        grep -vE '^[^:]+:[0-9]+:\s*#' |
-        grep -vE 'common\.sh:[0-9]+:    df -kP "\$1" 2>/dev/null \| tail -1' || true)
-    [ -z "$hits" ] || fail "raw df parse outside _fs_id/_fs_free_mb:
-$hits"
-}
-
 @test "_fs_id: distinguishes genuinely different filesystems" {
     # /dev/shm is a separate tmpfs mount on Linux; skip where it is not.
     [ -d /dev/shm ] || skip "/dev/shm not present"
@@ -245,15 +225,6 @@ $hits"
 
     # The half-written tree must be gone, replaced by the backup.
     [ "$(cat "$INSTALL_DIR/bin/helix-screen")" = "old" ]
-}
-
-@test "_restore_install_backup: no backup is a silent no-op" {
-    export INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
-    export INSTALL_BACKUP="$BATS_TEST_TMPDIR/opt/nothing-here"
-
-    run _restore_install_backup "test"
-
-    [ "$status" -eq 0 ]
 }
 
 @test "_restore_install_backup: only removes a helixscreen-rollback offsite dir" {

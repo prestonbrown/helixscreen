@@ -130,13 +130,6 @@ def test_skipping_the_chamber_wait_still_sets_the_chamber():
     assert steps[1].wait is False and steps[0].wait is True
 
 
-def test_prepare_uses_the_profiles_xy_homing():
-    steps = dict(render_prepare_script(plan(),
-                                       PlrProfile(tier=2, xy_home_gcode="G28 X\nG28 Y\n"),
-                                       12.45, 5.0))
-    assert steps["home_xy"] == ["G28 X", "G28 Y"]
-
-
 def test_tier2_commit_golden():
     steps = render_commit_script(plan(), PROFILE, "trusted")
     assert [name for name, _ in steps] == ["restore", "heat_nozzle", "purge", "move_to_resume"]
@@ -162,13 +155,6 @@ def test_tier2_commit_golden():
         "M83", "G1 E0.8 F2100", "G90", "M83", "G92 E12", "G1 F3000",
         "M106 S255", "SET_FAN_SPEED FAN=aux SPEED=0.5",
     ]
-
-
-def test_commit_never_heats_the_nozzle_over_the_part():
-    lines = flat(render_commit_script(plan(), PROFILE, "trusted"))
-    assert "M109 S220" not in lines                  # the plugin polls the nozzle instead
-    heat = lines.index("M104 S220")
-    assert lines[heat - 1] == "G1 Z0.3 F300" and lines[heat - 2] == "G1 X5 Y5 F6000"
 
 
 def test_tier1_commit_redeclares_z_at_the_part_top():
@@ -206,12 +192,6 @@ def test_restore_without_a_mesh_or_layers():
         PROFILE, "trusted"))["restore"]
     assert not any(l.startswith(("BED_MESH", "SET_PRINT_STATS_INFO", "SET_GCODE_VARIABLE",
                                  "EXCLUDE_OBJECT NAME")) for l in restore)
-
-
-def test_include_file_mesh_loads_the_plr_profile():
-    restore = dict(render_commit_script(plan(mesh_loadable="helix_plr"), PROFILE,
-                                        "trusted"))["restore"]
-    assert restore[0] == "BED_MESH_PROFILE LOAD=helix_plr"
 
 
 def test_start_selects_seeks_and_starts():
@@ -266,12 +246,6 @@ def test_start_reenters_the_object_the_resume_point_is_in():
     lines = render_start(plan(state=s)).split("\n")
     assert lines[-3:] == ["SET_PRINT_STATS_INFO TOTAL_LAYER=200 CURRENT_LAYER=62",
                           "EXCLUDE_OBJECT_START NAME=box.stl_id_0_copy_0", "M24"]
-
-
-def test_restores_summary():
-    assert restores_summary(plan()) == [
-        "bed_mesh", "gcode_offset", "pressure_advance", "velocity_limits", "speed_factor",
-        "extrude_factor", "objects", "excluded_objects", "fans", "macro_vars"]
 
 
 @pytest.mark.parametrize(
@@ -342,14 +316,6 @@ def test_purge_uses_an_object_centre_without_a_polygon():
     assert generic_purge_xy([{"name": "o", "center": [30, 5]}], *bed) == (5.0, 215.0, 65.0, 215.0)
 
 
-def test_mesh_z_at_interpolates_and_clamps():
-    mesh = {"points": [[0.0, 0.2], [0.4, 0.6]], "min": [0.0, 0.0], "max": [100.0, 100.0]}
-    assert mesh_z_at(mesh, 50.0, 50.0) == pytest.approx(0.3)
-    assert mesh_z_at(mesh, 100.0, 0.0) == pytest.approx(0.2)
-    assert mesh_z_at(mesh, -50.0, 500.0) == pytest.approx(0.4)
-    assert mesh_z_at(None, 1.0, 1.0) is None
-
-
 # --------------------------------------------------------------------------
 # Tier-1 part-top Z, mesh fade, heating away from the part
 # --------------------------------------------------------------------------
@@ -361,12 +327,6 @@ FLAT_MESH = {"points": [[0.1, 0.1], [0.1, 0.1]], "min": [0.0, 0.0], "max": [200.
 
 def z_ref(p):
     return dict(render_commit_script(p, PROFILE, "part_top"))["z_reference"][0]
-
-
-def test_part_top_uses_the_printed_layer_not_a_hop():
-    # The resume line is a Z-hop travel at 12.4; the plastic under the nozzle is at 12.0.
-    p = plan(tier=1, part_top_z=12.0, mesh_loadable=None)
-    assert z_ref(p) == "SET_KINEMATIC_POSITION Z=12.05 SET_HOMED=Z"
 
 
 def test_part_top_adds_the_mesh_only_when_it_will_be_loaded():

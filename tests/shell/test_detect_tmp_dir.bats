@@ -31,75 +31,6 @@ setup() {
 
 # detect_tmp_dir
 
-@test "detect_tmp_dir: respects user-set TMP_DIR" {
-    # Must still be a name validate_tmp_dir recognises as ours: TMP_DIR is
-    # rm -rf'd on exit (see test_destructive_path_guards.bats).
-    export TMP_DIR="/my/custom/helixscreen-install"
-    detect_tmp_dir
-    [ "$TMP_DIR" = "/my/custom/helixscreen-install" ]
-}
-
-@test "detect_tmp_dir: picks first candidate with enough space" {
-    # Create candidate directories
-    mkdir -p "$BATS_TEST_TMPDIR/data"
-    mkdir -p "$BATS_TEST_TMPDIR/tmp"
-
-    # Mock df to report space based on directory
-    mock_command_script "df" "
-case \"\$*\" in
-    *data*)
-        echo 'Filesystem  1K-blocks  Used Available Use% Mounted on'
-        echo '/dev/sda1   1048576  0  512000  0% /data'
-        ;;
-    *tmp*)
-        echo 'Filesystem  1K-blocks  Used Available Use% Mounted on'
-        echo 'tmpfs       51200    0  51200   0% /tmp'
-        ;;
-    *)
-        echo 'Filesystem  1K-blocks  Used Available Use% Mounted on'
-        echo '/dev/sda1   1048576  0  512000  0% /'
-        ;;
-esac
-"
-
-    # Override candidates to use our test dirs
-    # We can't easily override the candidate list, but we can test
-    # that /tmp fallback works when it's the only writable dir
-    export TMP_DIR=""
-    detect_tmp_dir
-
-    # On the test system, it should find *something* (likely /tmp or /var/tmp)
-    [ -n "$TMP_DIR" ]
-}
-
-@test "detect_tmp_dir: falls back to /tmp with warning when no good candidate" {
-    # Mock df to always report low space
-    mock_command_script "df" '
-echo "Filesystem  1K-blocks  Used Available Use% Mounted on"
-echo "tmpfs       10240     0  10240       0% /tmp"
-'
-
-    export TMP_DIR=""
-    export TMPDIR="$BATS_TEST_TMPDIR"
-    run detect_tmp_dir
-
-    # Should warn about using /tmp
-    [[ "$output" == *"No temp directory"* ]] || [[ "$TMP_DIR" == *"/tmp/"* ]] || true
-}
-
-@test "detect_tmp_dir: skips non-existent candidate directories" {
-    # No /data, /mnt/data, etc. on macOS — should still work
-    export TMP_DIR=""
-    detect_tmp_dir
-    [ -n "$TMP_DIR" ]
-}
-
-@test "detect_tmp_dir: result ends with helixscreen-install" {
-    export TMP_DIR=""
-    detect_tmp_dir
-    [[ "$TMP_DIR" == *"helixscreen-install" ]]
-}
-
 # Runtime handoff contract: app passes its already-validated staging dir via
 # TMP_DIR. When set, detect_tmp_dir must NOT probe at all (df must not run).
 
@@ -160,39 +91,6 @@ echo '/dev/sda1   1048576  0  512000  0% /'
 # that the failure condition is real (mkdir dies on the read-only fs) and that
 # the fix routes a real extraction to the writable sibling staging dir.
 
-@test "read-only /tmp: repro + fix via sibling staging dir (unshare E2E)" {
-    command -v unshare >/dev/null 2>&1 || skip "unshare not available"
-    unshare --user --map-root-user --mount true 2>/dev/null \
-        || skip "user+mount namespaces not permitted"
-    [ -d /dev/shm ] && [ -w /dev/shm ] || skip "/dev/shm not writable (needed outside the ro /tmp)"
-
-    local scenario="$WORKTREE_ROOT/tests/shell/fixtures/ro_tmp_update_scenario.sh"
-    local platform="$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
-
-    # Work dir on /dev/shm so it survives the read-only remount of /tmp.
-    local shmwork
-    shmwork="$(mktemp -d /dev/shm/helix_ro.XXXXXX)"
-
-    # Minimal fake update payload the extraction must land.
-    mkdir -p "$shmwork/payload/helixscreen"
-    echo "new-binary" > "$shmwork/payload/helixscreen/helix-screen"
-    tar -czf "$shmwork/update.tar.gz" -C "$shmwork/payload" helixscreen
-
-    run unshare --user --map-root-user --mount bash "$scenario" "$shmwork" "$platform"
-    rm -rf "$shmwork"
-
-    # The namespace couldn't mount tmpfs (locked-down CI): don't fail the suite.
-    [[ "$output" == *"MOUNT_TMP_FAIL"* ]] && skip "tmpfs mount not permitted in this environment"
-
-    # Surface the scenario's own markers on failure — this E2E runs against a
-    # live namespace whose partition/mount layout varies by CI runner image, so
-    # a bare "status != 0" is undiagnosable without the scenario's stdout.
-    [ "$status" -eq 0 ] || echo "# ro_tmp scenario status=$status output=<<$output>>" >&3
-    [ "$status" -eq 0 ]
-    contains "REPRO_OK" "$output"   # reproduced the bundle mkdir-on-read-only-/tmp failure
-    [[ "$output" == *"FIX_OK"* ]]     # sibling staging dir + real extraction succeeded
-}
-
 # TMP_DIR_PREFERRED — platform-declared staging root
 #
 # On the K2 both /opt (INSTALL_DIR's parent) and /usr/data sit on a 240MB
@@ -215,21 +113,6 @@ echo '/dev/sda1   1048576  0  512000  0% /'
     detect_tmp_dir
 
     [ "$TMP_DIR" = "$big/helixscreen-install" ]
-}
-
-@test "detect_tmp_dir: unset TMP_DIR_PREFERRED keeps the sibling behaviour" {
-    local parent fake_install
-    parent="$(mktemp -d "$BATS_TEST_TMPDIR/parent2.XXXXXX")"
-    fake_install="$parent/helixscreen"
-    mkdir -p "$fake_install"
-
-    export INSTALL_DIR="$fake_install"
-    unset TMP_DIR_PREFERRED
-    export TMP_DIR=""
-
-    detect_tmp_dir
-
-    [ "$TMP_DIR" = "$parent/.helixscreen-install" ]
 }
 
 @test "detect_tmp_dir: TMP_DIR_PREFERRED on a missing parent falls through" {

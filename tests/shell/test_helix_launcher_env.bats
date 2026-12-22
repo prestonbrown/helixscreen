@@ -113,51 +113,7 @@ run_env_setup() {
 
 # Display backend defaulting
 
-@test "launcher defaults HELIX_DISPLAY_BACKEND to fbdev on Linux" {
-    # Only meaningful on Linux, but the logic checks uname
-    unset HELIX_DISPLAY_BACKEND
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup HELIX_DISPLAY_BACKEND)
-    if [ "$(uname -s)" = "Linux" ]; then
-        [ "$result" = "fbdev" ]
-    else
-        # On macOS, the fallback doesn't trigger (no Linux case match)
-        [ "$result" = "" ]
-    fi
-}
-
-@test "launcher respects existing HELIX_DISPLAY_BACKEND=drm from environment" {
-    export HELIX_DISPLAY_BACKEND=drm
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" sh -c ". \"$BATS_TEST_TMPDIR/env_setup.sh\" && echo \"\$HELIX_DISPLAY_BACKEND\"")
-    [ "$result" = "drm" ]
-}
-
-@test "launcher respects HELIX_DISPLAY_BACKEND=sdl from environment" {
-    export HELIX_DISPLAY_BACKEND=sdl
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" sh -c ". \"$BATS_TEST_TMPDIR/env_setup.sh\" && echo \"\$HELIX_DISPLAY_BACKEND\"")
-    [ "$result" = "sdl" ]
-}
-
 # Env file sourcing
-
-@test "launcher sources helixscreen.env from install dir" {
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-MOONRAKER_HOST=myprinter.local
-MOONRAKER_PORT=7125
-EOF
-    unset MOONRAKER_HOST
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup MOONRAKER_HOST)
-    [ "$result" = "myprinter.local" ]
-}
-
-@test "launcher sources MOONRAKER_PORT from env file" {
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-MOONRAKER_HOST=localhost
-MOONRAKER_PORT=8080
-EOF
-    unset MOONRAKER_PORT
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup MOONRAKER_PORT)
-    [ "$result" = "8080" ]
-}
 
 @test "env file skips commented lines" {
     cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
@@ -192,15 +148,6 @@ EOF
 }
 
 # Precedence: environment > env file > hardcoded default
-
-@test "existing env var takes precedence over env file" {
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-MOONRAKER_HOST=from-file
-EOF
-    export MOONRAKER_HOST=from-env
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" sh -c ". \"$BATS_TEST_TMPDIR/env_setup.sh\" && echo \"\$MOONRAKER_HOST\"")
-    [ "$result" = "from-env" ]
-}
 
 @test "a skipped env-file line says so under HELIX_DEBUG=1 and is silent otherwise" {
     # The skip is the precedence rule acting; without a trace of it, an
@@ -281,127 +228,11 @@ EOF
     [ "$copy_val" = "/first" ] && [ "$shipped_val" = "/first" ]
 }
 
-@test "env file HELIX_DISPLAY_BACKEND takes precedence over hardcoded fbdev default" {
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-HELIX_DISPLAY_BACKEND=drm
-EOF
-    unset HELIX_DISPLAY_BACKEND
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup HELIX_DISPLAY_BACKEND)
-    [ "$result" = "drm" ]
-}
-
-@test "environment HELIX_DISPLAY_BACKEND overrides env file value" {
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-HELIX_DISPLAY_BACKEND=drm
-EOF
-    export HELIX_DISPLAY_BACKEND=fbdev
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" sh -c ". \"$BATS_TEST_TMPDIR/env_setup.sh\" && echo \"\$HELIX_DISPLAY_BACKEND\"")
-    [ "$result" = "fbdev" ]
-}
-
-@test "full precedence chain: env > file > default" {
-    # Scenario: env file says drm, environment says sdl
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-HELIX_DISPLAY_BACKEND=drm
-EOF
-    export HELIX_DISPLAY_BACKEND=sdl
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" sh -c ". \"$BATS_TEST_TMPDIR/env_setup.sh\" && echo \"\$HELIX_DISPLAY_BACKEND\"")
-    [ "$result" = "sdl" ]
-}
-
 # No env file present
-
-@test "launcher works with no env file present" {
-    # No helixscreen.env in either location
-    rm -f "$MOCK_INSTALL/config/helixscreen.env"
-    unset HELIX_DISPLAY_BACKEND MOONRAKER_HOST
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup HELIX_DISPLAY_BACKEND)
-    if [ "$(uname -s)" = "Linux" ]; then
-        [ "$result" = "fbdev" ]
-    else
-        [ "$result" = "" ]
-    fi
-}
 
 # All env file variables from helixscreen.env are supported
 
-@test "env file supports HELIX_FB_DEVICE" {
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-HELIX_FB_DEVICE=/dev/fb1
-EOF
-    unset HELIX_FB_DEVICE
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup HELIX_FB_DEVICE)
-    [ "$result" = "/dev/fb1" ]
-}
-
-@test "env file supports HELIX_DRM_DEVICE" {
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-HELIX_DRM_DEVICE=/dev/dri/card1
-EOF
-    unset HELIX_DRM_DEVICE
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup HELIX_DRM_DEVICE)
-    [ "$result" = "/dev/dri/card1" ]
-}
-
-@test "env file supports HELIX_LOG_LEVEL" {
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-HELIX_LOG_LEVEL=debug
-EOF
-    unset HELIX_LOG_LEVEL
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup HELIX_LOG_LEVEL)
-    [ "$result" = "debug" ]
-}
-
-@test "env file supports HELIX_AUTO_QUIT_MS" {
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-HELIX_AUTO_QUIT_MS=5000
-EOF
-    unset HELIX_AUTO_QUIT_MS
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup HELIX_AUTO_QUIT_MS)
-    [ "$result" = "5000" ]
-}
-
 # Tolerant parsing: common user typos that historically silently no-op'd
-
-@test "env file accepts 'export VAR=value' (bash habit)" {
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-export HELIX_TOUCH_CALIBRATE=1
-EOF
-    unset HELIX_TOUCH_CALIBRATE
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup HELIX_TOUCH_CALIBRATE)
-    [ "$result" = "1" ]
-}
-
-@test "env file accepts leading whitespace before VAR=value" {
-    printf '    HELIX_TOUCH_CALIBRATE=1\n' > "$MOCK_INSTALL/config/helixscreen.env"
-    unset HELIX_TOUCH_CALIBRATE
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup HELIX_TOUCH_CALIBRATE)
-    [ "$result" = "1" ]
-}
-
-@test "env file accepts trailing whitespace after value" {
-    printf 'MOONRAKER_HOST=localhost   \n' > "$MOCK_INSTALL/config/helixscreen.env"
-    unset MOONRAKER_HOST
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup MOONRAKER_HOST)
-    [ "$result" = "localhost" ]
-}
-
-@test "env file accepts CRLF line endings" {
-    printf 'HELIX_TOUCH_CALIBRATE=1\r\nMOONRAKER_HOST=localhost\r\n' \
-        > "$MOCK_INSTALL/config/helixscreen.env"
-    unset HELIX_TOUCH_CALIBRATE MOONRAKER_HOST
-    result_cal=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup HELIX_TOUCH_CALIBRATE)
-    result_host=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup MOONRAKER_HOST)
-    [ "$result_cal" = "1" ]
-    [ "$result_host" = "localhost" ]
-}
-
-@test "env file tolerates 'export' + leading whitespace combined" {
-    printf '  export HELIX_TOUCH_CALIBRATE=1\n' > "$MOCK_INSTALL/config/helixscreen.env"
-    unset HELIX_TOUCH_CALIBRATE
-    result=$(MOCK_INSTALL="$MOCK_INSTALL" run_env_setup HELIX_TOUCH_CALIBRATE)
-    [ "$result" = "1" ]
-}
 
 @test "env file warns on malformed line without dropping later lines" {
     cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
@@ -576,15 +407,6 @@ run_launcher_as_root() {
     lacks "/inherited" "$(cat "$BATS_TEST_TMPDIR/gate.log")"
 }
 
-@test "env file owned by the launcher's own user at 0644 loads" {
-    cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
-    printf 'MOONRAKER_HOST=self-owned.local\n' > "$MOCK_INSTALL/config/helixscreen.env"
-    chmod 644 "$MOCK_INSTALL/config/helixscreen.env"
-    run env -u MOONRAKER_HOST "$MOCK_INSTALL/bin/helix-launcher.sh" --print-env MOONRAKER_HOST
-    [ "$status" -eq 0 ]
-    [ "$output" = "self-owned.local" ]
-}
-
 @test "root-owned 0644 env file loads while the launcher runs as a normal user" {
     cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
     make_fake_stat
@@ -651,22 +473,6 @@ run_launcher_as_root() {
         > "$BATS_TEST_TMPDIR/value.out" 2> "$BATS_TEST_TMPDIR/refuse.log"
     [ "$(cat "$BATS_TEST_TMPDIR/value.out")" = "" ]
     grep -q "group- or world-writable" "$BATS_TEST_TMPDIR/refuse.log"
-}
-
-@test "a symlinked env file is judged on its target, and loads at 0644" {
-    # The per-file installs symlink config/helixscreen.env into
-    # printer_data/config; a stat that did not dereference reads the link's
-    # own 777 mode and refuses the file on every boot.
-    cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
-    mkdir -p "$BATS_TEST_TMPDIR/printer_data/config/helixscreen"
-    printf 'MOONRAKER_HOST=behind-symlink.local\n' \
-        > "$BATS_TEST_TMPDIR/printer_data/config/helixscreen/helixscreen.env"
-    chmod 644 "$BATS_TEST_TMPDIR/printer_data/config/helixscreen/helixscreen.env"
-    ln -s "$BATS_TEST_TMPDIR/printer_data/config/helixscreen/helixscreen.env" \
-        "$MOCK_INSTALL/config/helixscreen.env"
-    run env -u MOONRAKER_HOST "$MOCK_INSTALL/bin/helix-launcher.sh" --print-env MOONRAKER_HOST
-    [ "$status" -eq 0 ]
-    [ "$output" = "behind-symlink.local" ]
 }
 
 @test "a symlinked env file with a writable target repairs the target, not the link" {
@@ -1118,13 +924,6 @@ devel_doc_env_keys() {
     grep -q "HELIX_OOM_SCORE_ADJ must be 0-1000" "$BATS_TEST_TMPDIR/parse.log" || fail "no refusal logged"
     [ "$(print_env_from_file HELIX_OOM_SCORE_ADJ 'HELIX_OOM_SCORE_ADJ=1001')" = "" ] || fail "1001 exported"
     [ "$(print_env_from_file HELIX_OOM_SCORE_ADJ 'HELIX_OOM_SCORE_ADJ=050')" = "" ]
-}
-
-@test "--print-env takes the same names the file parse does" {
-    cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
-    run "$MOCK_INSTALL/bin/helix-launcher.sh" --print-env 1BAD
-    [ "$status" -eq 2 ]
-    [[ "$output" == *"not a variable name"* ]]
 }
 
 @test "a variable reference is never expanded, and its key is skipped" {

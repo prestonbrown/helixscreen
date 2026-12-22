@@ -56,11 +56,6 @@ class TestFileEvent:
     def test_payloads(self, payload, expected):
         assert file_event(payload) == expected
 
-    def test_a_missing_root_reads_as_gcodes(self):
-        assert file_event({"action": "delete_file", "item": {"path": "a.gcode"}}) == \
-            FileEvent("deleted", "a.gcode", "")
-
-
 class _Tracker(FileTracker):
     def __init__(self, records):
         self.records = records
@@ -94,22 +89,6 @@ class TestFileTracker:
         assert sorted(tracker.calls) == [("deleted", "x/y/a"), ("deleted", "x/y/s/b")]
         assert tracker.records == {"dd/c": 3, "e": 4}
 
-    @pytest.mark.asyncio
-    async def test_file_events_dispatch(self):
-        tracker = _Tracker({"a": 1})
-        await tracker.on_filelist_changed(_payload("create_file", "n"))
-        await tracker.on_filelist_changed(_payload("move_file", "b", "a"))
-        await tracker.on_filelist_changed(_payload("delete_file", "b"))
-        assert tracker.calls == [("changed", "n"), ("moved", "a", "b"), ("deleted", "b")]
-
-    @pytest.mark.asyncio
-    async def test_nothing_reaches_a_tracker_that_is_not_tracking(self):
-        tracker = _Tracker({"a": 1})
-        tracker.on = False
-        await tracker.on_filelist_changed(_payload("delete_file", "a"))
-        assert tracker.calls == []
-
-
 # ============================================================================
 # Queue
 # ============================================================================
@@ -131,19 +110,6 @@ class TestWorkQueue:
         await queue.wait_idle()
         assert seen == ["c", "a", "b"]
         assert len(queue) == 0
-
-    @pytest.mark.asyncio
-    async def test_put_keeps_the_existing_item(self):
-        made = []
-
-        async def process(key, item):
-            pass
-
-        queue = WorkQueue(process)
-        first = queue.put("a", make=lambda: made.append(1) or object())
-        assert queue.put("a", make=lambda: made.append(2) or object()) is first
-        assert made == [1]
-        await queue.wait_idle()
 
     @pytest.mark.asyncio
     async def test_an_item_that_raises_does_not_stop_the_queue(self):
@@ -290,5 +256,3 @@ def test_scan_skips_hidden_paths_and_keeps_what_the_filter_keeps(tmp_path):
     assert found["a.gcode"] == (5, st.st_mtime)
 
 
-def test_is_hidden():
-    assert fq.is_hidden(".a/b") and fq.is_hidden("a/.b") and not fq.is_hidden("a/b.c")

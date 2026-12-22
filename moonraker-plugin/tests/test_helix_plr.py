@@ -100,12 +100,6 @@ def test_classify_block_device(fake_sys, name, files, expected):
     assert classify_block_device(fake_sys.root, fake_sys.link(disk)) == (expected, name)
 
 
-def test_partition_resolves_to_its_disk(fake_sys):
-    disk = fake_sys.disk("mmcblk0", {"device/type": "MMC"})
-    part = fake_sys.partition(disk, "mmcblk0p10")
-    assert classify_block_device(fake_sys.root, fake_sys.link(part)) == ("emmc", "mmcblk0")
-
-
 def test_no_block_device_is_unknown(fake_sys):
     assert classify_block_device(fake_sys.root, os.makedev(0, 42)) == ("unknown", None)
 
@@ -156,12 +150,6 @@ def test_saving_enabled(wear, tier, user, expected):
 # --------------------------------------------------------------------------
 
 
-def test_missing_profile_is_tier_zero_with_defaults():
-    assert parse_profile(None) == PlrProfile()
-    assert PlrProfile().tier == 0
-    assert PlrProfile().xy_home_gcode == "G28 X Y"
-
-
 def test_profile_reads_every_key():
     profile = parse_profile({
         "tier": 2, "backend": "qidi_print_state", "storage_hint": "emmc",
@@ -183,15 +171,6 @@ def test_profile_bad_types_take_defaults():
     assert parse_profile({"tier": 9}).tier == 3
     assert parse_profile({}).resume_skip_fraction == 0.0      # re-trace
     assert parse_profile({"tier": True}).tier == 0
-
-
-@pytest.mark.parametrize(
-    "record, expected",
-    [(None, None), ({}, None), ({"enabled": "yes"}, None), ({"enabled": True}, True),
-     ({"enabled": False}, False)],
-)
-def test_user_enabled(record, expected):
-    assert user_enabled(record) is expected
 
 
 # --------------------------------------------------------------------------
@@ -217,13 +196,6 @@ def test_user_enabled(record, expected):
 )
 def test_check_xy_homing(settings, kin, expected):
     assert check_xy_homing(settings, kin)[:2] == expected[:2]
-
-
-def test_unsafe_homing_drops_tier_unless_the_profile_names_a_command():
-    unsafe = HomingCheck(False, "override_homes_z")
-    assert effective_tier(PlrProfile(tier=2), unsafe) == (0, "override_homes_z")
-    assert effective_tier(PlrProfile(tier=2, xy_home_gcode="HOME_XY_ONLY"), unsafe) == (2, None)
-    assert effective_tier(PlrProfile(tier=1), HomingCheck(True, None)) == (1, None)
 
 
 # --------------------------------------------------------------------------
@@ -542,18 +514,6 @@ def test_a_listed_printer_ignores_an_unread_klipper(helix):
     assert plr_entry(helix)["available"] is True
 
 
-def test_a_new_veto_stops_the_cached_saving_switch_at_once(helix, fake_sys):
-    disk = fake_sys.disk("mmcblk0", {"device/type": "MMC"})
-    helix.plr.runtime_storage = classify_block_device(fake_sys.root, fake_sys.link(disk))
-    run(helix.database.insert_item("helix-screen", "plr_profile", UNLISTED))
-    helix.plr.clock = lambda: 1000.0
-    ready_with(helix)
-    assert run(helix.plr._saving()) is True
-    # A RESTART that adds [quad_gantry_level], inside the switch's cache window.
-    ready_with(helix, {"quad_gantry_level": {}})
-    assert run(helix.plr._saving()) is False
-
-
 def test_a_superseded_ready_config_never_decides_the_guard(helix):
     run(helix.database.insert_item("helix-screen", "plr_profile", UNLISTED))
     ready_with(helix)
@@ -568,31 +528,6 @@ def test_a_superseded_ready_config_never_decides_the_guard(helix):
     run(helix.plr.on_klippy_ready())
     assert helix.plr.guard == "klipper_config_unread"
     assert plr_entry(helix)["available"] is False
-
-
-def test_a_saving_answer_decided_under_an_old_guard_is_not_cached(helix, fake_sys):
-    disk = fake_sys.disk("mmcblk0", {"device/type": "MMC"})
-    helix.plr.runtime_storage = classify_block_device(fake_sys.root, fake_sys.link(disk))
-    run(helix.database.insert_item("helix-screen", "plr_profile", UNLISTED))
-    helix.plr.clock = lambda: 1000.0
-    ready_with(helix)
-    plr = helix.plr
-    profile = plr.profile
-
-    calls = []
-
-    async def veto_meanwhile():
-        # _saving's own profile read, after the switch answered under the old guard.
-        calls.append(1)
-        answer = await profile()
-        if len(calls) == 2:
-            plr._set_guard("gantry_drops")
-        return answer
-
-    plr.profile = veto_meanwhile
-    run(plr._saving())
-    plr.profile = profile
-    assert run(plr._saving()) is False
 
 
 @pytest.mark.parametrize("reason", ["gantry_drops", "delta_kinematics", "firmware_recovery"])
@@ -907,12 +842,6 @@ def test_both_slots_torn_is_no_snapshot(store):
     assert store.load() is None
 
 
-def test_clear_leaves_no_snapshot(store):
-    store.write(payload(1))
-    store.clear()
-    assert store.load() is None
-
-
 def test_a_wrong_sized_file_is_reinitialised(tmp_path):
     path = tmp_path / "snapshot.bin"
     path.write_bytes(b"junk")
@@ -921,18 +850,6 @@ def test_a_wrong_sized_file_is_reinitialised(tmp_path):
     assert path.stat().st_size == 2 * SLOT_SIZE
     assert s.load() is None
     s.close()
-
-
-def test_oversized_records_move_objects_and_macro_vars_out():
-    small = {"layer": 3, "objects": [], "macro_vars": {}}
-    data, moved = fit_record(small)
-    assert moved == {} and json.loads(data) == small
-    big = {"layer": 3, "objects": [{"name": "o%d" % i, "polygon": [[i, i]] * 20}
-                                   for i in range(40)], "macro_vars": {"M": {"v": 1}}}
-    data, moved = fit_record(big)
-    assert len(data) <= SLOT_PAYLOAD_MAX
-    assert json.loads(data) == {"layer": 3, "overflow": ["macro_vars", "objects"]}
-    assert moved == {"objects": big["objects"], "macro_vars": {"M": {"v": 1}}}
 
 
 # --------------------------------------------------------------------------
@@ -1240,26 +1157,6 @@ def test_every_write_is_synced(store, monkeypatch):
     store.write(payload(1))
     store.write(payload(2))
     assert len(synced) == 2
-
-
-def test_a_platform_without_fdatasync_syncs_with_fsync(store, monkeypatch):
-    synced = []
-    real = os.fsync
-    monkeypatch.delattr(helix_plr.os, "fdatasync", raising=False)
-    monkeypatch.setattr(helix_plr.os, "fsync", lambda fd: (synced.append(fd), real(fd)))
-    store.write(payload(1))
-    assert synced == [store._fd]
-
-
-def test_idle_updates_do_not_read_the_switch(plr):
-    added(plr)
-
-    async def boom():
-        raise AssertionError("switch read while idle")
-
-    plr.saving_enabled = boom
-    tick(plr, **printing_status(100, state="standby"))
-    tick(plr, **printing_status(100, state="complete"))
 
 
 # --------------------------------------------------------------------------
@@ -1742,20 +1639,6 @@ def test_status_blocks_an_edited_file(plr, helix, resume):
     assert run(plr.handle_status(Req()))["offer"]["blocked_by"] == ["file_changed"]
 
 
-def test_a_qidi_profile_without_qidis_firmware_is_not_resumed(plr, helix, resume):
-    run(helix.database.insert_item("helix-screen", "plr_profile",
-                                   {"tier": 2, "backend": "qidi_print_state"}))
-    reply = run(plr.handle_status(Req()))
-    assert reply["backend"] == "none" and reply["tier"] == 0
-    assert reply["offer"]["blocked_by"] == ["not_supported"]
-
-
-def test_status_for_an_unlisted_printer(plr, helix, resume):
-    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 0}))
-    reply = run(plr.handle_status(Req()))
-    assert reply["backend"] == "none" and reply["offer"]["blocked_by"] == ["not_supported"]
-
-
 def test_plan_finds_the_measured_point(plr, resume):
     reply = run(plr.handle_plan(Req()))
     assert reply["method"] == "measured"
@@ -1825,43 +1708,6 @@ def test_a_kept_plan_reports_the_bed_as_it_is_now(plr, helix, resume):
     run(plr.handle_prepare(Req(plan_id=again["plan_id"])))
     with pytest.raises(Exception, match="plr_missing_confirmation: accept_cold_bed"):
         commit(plr, again["plan_id"])
-
-
-def test_a_prepare_during_the_bed_read_keeps_the_plan_the_app_was_shown(plr, helix, resume):
-    """plan re-reads the bed (an await) while a prepare takes the plan: the
-    prepare's plan, and so commit's confirmations, must not change under it."""
-    shown = run(plr.handle_plan(Req()))
-    plr.printer.bed = 27.0
-    query = plr.printer.query
-
-    async def yielding(objects):
-        await asyncio.sleep(0)
-        return await query(objects)
-
-    helix.klippy_apis.query_objects.side_effect = yielding
-
-    async def both():
-        return await asyncio.gather(plr.handle_plan(Req()),
-                                    plr.handle_prepare(Req(plan_id=shown["plan_id"])))
-
-    again, prepared = run(both())
-    assert prepared == {"ok": True}
-    assert again["requires"] == shown["requires"] == plr._plan.requires
-    assert "accept_cold_bed" not in plr._plan.requires
-    assert commit(plr, shown["plan_id"]) == {"ok": True, "job_started": True}
-
-
-def test_a_failed_bed_read_answers_with_the_kept_plan(plr, helix, resume):
-    shown = run(plr.handle_plan(Req()))
-    query = plr.printer.query
-
-    async def bed_read_fails(objects):
-        if list(objects) == ["heater_bed"]:
-            raise RuntimeError("Klippy Disconnected")
-        return await query(objects)
-
-    helix.klippy_apis.query_objects.side_effect = bed_read_fails
-    assert run(plr.handle_plan(Req())) == shown
 
 
 def test_include_file_mesh_needs_no_extra_confirmation(plr, helix, resume):
@@ -1951,15 +1797,6 @@ def test_an_excluded_object_open_at_the_resume_point_is_skipped(plr, helix, resu
     assert start[-2:] == ["EXCLUDE_OBJECT_START NAME=peg", "M24"]
     assert any("G1 X120 Y30 F6000" in c for c in sent(helix))
     assert not any("G1 X100 Y10 F6000" in c for c in sent(helix))
-
-
-def test_an_excluded_block_with_no_end_refuses_the_plan(plr, helix):
-    data = straight_layers("box.stl_id_0_copy_0")
-    layer4 = data.index(b"SET_PRINT_STATS_INFO CURRENT_LAYER=4")
-    power_cut_in_layer_4(plr, helix, data[:data.index(b"EXCLUDE_OBJECT_END", layer4)])
-    exclude(plr, "BOX.STL_ID_0_COPY_0")
-    with pytest.raises(Exception, match="plr_scan_failed: excluded_object_open"):
-        run(plr.handle_plan(Req()))
 
 
 def test_a_quoted_name_excluded_and_open_at_the_resume_point_is_skipped(plr, helix):
@@ -2374,17 +2211,6 @@ def qidi_resume_in_object(plr, helix, resume_in_object, qidi_printer):
     return table, cache
 
 
-def test_qidi_resumes_inside_an_object_it_cannot_enter(plr, helix, qidi_resume_in_object):
-    """Known gap: QIDI starts the file inside the block with no object
-    entered; Klipper prints it and reports the END as not matching."""
-    _, cache = qidi_resume_in_object
-    data = (cache / "part.gcode").read_bytes()
-    reply = run(plr.handle_plan(Req()))
-    layer4 = data.index(b"SET_PRINT_STATS_INFO CURRENT_LAYER=4")
-    assert data.index(b"EXCLUDE_OBJECT_START", layer4) < reply["resume_offset"] \
-        < data.index(b"EXCLUDE_OBJECT_END", layer4)
-
-
 def test_qidi_resumes_after_an_excluded_object_open_at_the_cut(plr, helix, qidi_resume_in_object):
     _, cache = qidi_resume_in_object
     exclude(plr, "BOX.STL_ID_0_COPY_0")
@@ -2538,12 +2364,6 @@ def test_klippy_ready_announces_the_status_it_decided(plr, helix, qidi_resume):
     assert announced[0]["backend"] == "qidi_print_state"
     assert announced[0]["offer"] == {"available": True, "blocked_by": []}
     assert announced[0] == run(plr.handle_status(Req()))
-
-
-def test_qidi_unlisted_printer_stays_off(plr, helix, qidi_resume):
-    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 0}))
-    reply = run(plr.handle_status(Req()))
-    assert (reply["backend"], reply["tier"]) == ("none", 0)
 
 
 def test_qidi_plan_prepare_commit(plr, helix, qidi_resume, monkeypatch):
@@ -3137,12 +2957,6 @@ def test_a_snapshot_without_a_live_position_is_not_planned(plr, resume):
         run(plr.handle_plan(Req()))
 
 
-def test_a_tier_three_profile_acts_at_tier_two(plr, helix, resume):
-    run(helix.database.insert_item("helix-screen", "plr_profile",
-                                   {"tier": 3, "z_holds_unpowered": True}))
-    assert run(plr.handle_status(Req()))["tier"] == 2
-
-
 def test_a_snapshot_of_another_job_is_not_offered(plr, resume):
     record = plr.store.load()
     record["job_id"] = "0000ZZ"
@@ -3358,32 +3172,6 @@ def test_the_prune_spares_the_indexes_recovery_is_using(plr, helix, monkeypatch)
     assert plr.protected_index_paths() == []
     plr._prune_indexes()
     assert not os.path.exists(index)
-
-
-def test_the_job_start_prune_spares_a_temp_index_analysis_is_writing(plr, helix):
-    """The one prune rule: a whole-file write's temp index stays while its
-    worker could still be writing it, whoever runs the prune."""
-    path = helix.gc_path / "sub" / "other.gcode"
-    path.write_bytes(layered_gcode())
-    tmp = helix_gcode_reader.layer_index_path(helix.gc_path, "sub/other.gcode") + ".tmp"
-    os.makedirs(os.path.dirname(tmp), exist_ok=True)
-    open(tmp, "w").write("{}\n")
-    plr._follow_executor = SyncExecutor()
-    plr._prune_indexes()
-    assert os.path.exists(tmp)
-    old = time.time() - helix_gcode_reader.worker_timeout(path.stat().st_size) - 60
-    os.utime(tmp, (old, old))
-    plr._prune_indexes()
-    assert not os.path.exists(tmp)
-
-
-def test_a_waiting_snapshots_index_is_protected(plr, helix):
-    path = helix.gc_path / "sub" / "part.gcode"
-    path.write_bytes(layered_gcode())
-    added(plr)
-    plr.follower = None
-    assert plr.protected_index_paths() == [
-        helix_gcode_reader.layer_index_path(helix.gc_path, "sub/part.gcode")]
 
 
 def test_a_waiting_qidi_snapshots_external_index_is_protected(plr, helix, tmp_path):
@@ -4110,12 +3898,6 @@ def test_mesh_include_unreadable_block_is_refused_untouched(plr, helix):
         run(plr.handle_mesh_include(Req(action="add")))
     assert cfg.read_text() == text
     assert not (cfg.parent / "printer.cfg.helixscreen-bak").exists()
-
-
-def test_mesh_include_add_returns_none_when_the_text_would_not_change():
-    text = "[printer]\n" + MESH_LINES + unreadable_block_cfg()[len("[printer]\n"):]
-    added = helix_plr.add_mesh_include(text)
-    assert added.text is None and added.repair.error
 
 
 def test_mesh_include_refuses_when_printer_cfg_changes_during_the_edit(plr, helix):

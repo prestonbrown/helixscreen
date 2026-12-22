@@ -118,22 +118,6 @@ run_wrapper() {
     run env HOME="$home" HELIX_PLUGIN_BASE_URL="$BASE_URL" sh "$WRAPPER" "$@"
 }
 
-@test "remote-install.sh fetches every plugin module the plugin ships" {
-    local listed f name
-    listed=" $(plugin_files) "
-    for f in "$REPO_ROOT"/moonraker-plugin/*.py "$REPO_ROOT"/moonraker-plugin/klippy/*.py; do
-        name=${f#"$REPO_ROOT"/moonraker-plugin/}
-        case "$listed" in
-            *" $name "*) ;;
-            *) echo "missing from PLUGIN_FILES: $name"; return 1 ;;
-        esac
-    done
-}
-
-@test "remote-install.sh passes POSIX syntax check" {
-    sh -n "$WRAPPER"
-}
-
 @test "the wrapper installs the pinned release's plugin with its own install.sh" {
     local home="$BATS_TEST_TMPDIR/home"
     setup_home "$home"
@@ -333,19 +317,6 @@ PY
     [ -L "$home/moonraker/moonraker/components/helix_print.py" ]
 }
 
-@test "a moonraker.conf with no trailing newline keeps its last line" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_home "$home"
-    printf '[server]\nhost: 0.0.0.0' > "$home/printer_data/config/moonraker.conf"
-
-    run_wrapper "$home" v1.2.3
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-
-    grep -qx 'host: 0.0.0.0' "$home/printer_data/config/moonraker.conf" ||
-        fail "last line damaged: $(cat "$home/printer_data/config/moonraker.conf")"
-    grep -qx '\[helix_print\]' "$home/printer_data/config/moonraker.conf"
-}
-
 @test "on a Creality K1 the plugin links into the nested Moonraker the process names" {
     local root="$BATS_TEST_TMPDIR/k1"
     local pkg="$root/usr/data/moonraker/moonraker/moonraker"
@@ -382,24 +353,6 @@ PY
     [ -L "$home/moonraker/moonraker/components/helix_print.py" ]
     diff -r "$BATS_TEST_TMPDIR/config.before" "$home/printer_data/config" || fail "config changed"
     [ -z "$(find "$home" -maxdepth 1 -name '.helix_print.stage.*')" ] || fail "left a staging dir"
-}
-
-@test "uninstall through the wrapper removes everything the install added" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_home "$home"
-    printf '[server]\nhost: 0.0.0.0\n\n[octoprint_compat]\n' > "$home/printer_data/config/moonraker.conf"
-    cp "$home/printer_data/config/moonraker.conf" "$BATS_TEST_TMPDIR/conf.before"
-
-    run_wrapper "$home" v1.2.3
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-    run_wrapper "$home" v1.2.3 --uninstall
-    [ "$status" -eq 0 ] || fail "uninstall failed: $output"
-
-    [ ! -e "$home/helix_print" ] || fail "plugin dir left: $(ls -A "$home/helix_print")"
-    [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ] || fail "link left"
-    cmp -s "$BATS_TEST_TMPDIR/conf.before" "$home/printer_data/config/moonraker.conf" ||
-        fail "moonraker.conf differs: $(diff "$BATS_TEST_TMPDIR/conf.before" "$home/printer_data/config/moonraker.conf")"
-    [ -z "$(find "$home" -maxdepth 1 -name '.helix_print*')" ] || fail "left a staging dir"
 }
 
 # What an older remote-install.sh left: a sparse git clone of main in

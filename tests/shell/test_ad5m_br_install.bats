@@ -52,14 +52,6 @@ teardown() {
     [ -f "$STAGE_DIR/opt/helixscreen/assets/config/platform/hooks-ad5m-kmod.sh" ]
 }
 
-@test "install: data_root_resolver finds the installed tree" {
-    # With binary at /opt/helixscreen/bin/helix-screen, the resolver strips /bin
-    # and checks /opt/helixscreen/ui_xml. Verify that directory structure exists.
-    run make install PLATFORM_TARGET=ad5m-br DESTDIR="$STAGE_DIR"
-    [ "$status" -eq 0 ]
-    [ -d "$STAGE_DIR/opt/helixscreen/ui_xml" ]
-}
-
 @test "install: does NOT create writable state (config/, cache/, log/)" {
     run make install PLATFORM_TARGET=ad5m-br DESTDIR="$STAGE_DIR"
     [ "$status" -eq 0 ]

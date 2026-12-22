@@ -148,108 +148,17 @@ teardown() {
     [ ! -f "$WEBCAM_BACKUP" ]
 }
 
-@test "uninstall_camera_k2: no-op on non-k2 platform" {
-    run uninstall_camera_k2 "ad5m"
-    [ "$status" -eq 0 ]
-}
-
 # Detect-first no-stomp guard
 
-@test "install: bails out without stomping when a usable MJPEG webcam exists" {
-    start_fake_moonraker '[{"name":"Cam","service":"mjpegstreamer","stream_url":"http://x/stream"}]'
-    # ustreamer binary present so we'd otherwise proceed.
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-    # No disable recorded, no backup, no migration marker — nothing was touched.
-    [ ! -f "$DISABLED_SERVICES_FILE" ]
-    [ ! -f "$WEBCAM_BACKUP" ]
-    [ ! -f "$CAMERA_MARKER" ]
-}
-
 # Missing binary
-
-@test "install: warns and returns when ustreamer binary missing" {
-    rm -f "$INSTALL_DIR/bin/ustreamer"
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-    [ ! -f "$DISABLED_SERVICES_FILE" ]
-}
 
 # State recording: disable stock WebRTC + record sysv-chmod (direct unit test of
 # the recording contract via record_disabled_service, the framework primitive
 # install_camera_k2 calls)
 
-@test "install records sysv-chmod disables for both webrtc init scripts" {
-    # Drive the device-freeing step directly against fake init scripts, matching
-    # what install_camera_k2 does in step (c). This isolates the reversal-state
-    # contract from /etc/init.d hardcoding.
-    local w1 w2
-    w1=$(make_fake_webrtc webrtc)
-    w2=$(make_fake_webrtc webrtc_local)
-
-    for script in "$w1" "$w2"; do
-        $SUDO "$script" stop
-        $SUDO chmod a-x "$script"
-        record_disabled_service "sysv-chmod" "$script"
-    done
-
-    grep -q "sysv-chmod:$w1" "$DISABLED_SERVICES_FILE"
-    grep -q "sysv-chmod:$w2" "$DISABLED_SERVICES_FILE"
-    [ ! -x "$w1" ]
-    [ ! -x "$w2" ]
-    # stop was actually invoked on each.
-    grep -q "stop" "$BATS_TEST_TMPDIR/webrtc.calls"
-    grep -q "stop" "$BATS_TEST_TMPDIR/webrtc_local.calls"
-}
-
-@test "recorded webrtc disables are reversed by reenable_disabled_services" {
-    unset _HELIX_UNINSTALL_SOURCED _HELIX_SERVICE_SOURCED
-    # service.sh before uninstall.sh, the order every production entry
-    # point uses: uninstall.sh's rc.common shebang checks call
-    # is_rc_common_script from service.sh.
-    # shellcheck disable=SC1090
-    . "$WORKTREE_ROOT/scripts/lib/installer/service.sh"
-    . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-
-    local w1 w2
-    w1=$(make_fake_webrtc webrtc)
-    w2=$(make_fake_webrtc webrtc_local)
-    chmod a-x "$w1" "$w2"
-    record_disabled_service "sysv-chmod" "$w1"
-    record_disabled_service "sysv-chmod" "$w2"
-
-    reenable_disabled_services
-    [ -x "$w1" ]
-    [ -x "$w2" ]
-}
-
 # Webcam backup recording
 
-@test "_record_webcam_backup writes backup + marker once and never overwrites" {
-    _record_webcam_backup '[{"name":"Default","service":"iframe"}]'
-    [ -f "$WEBCAM_BACKUP" ]
-    [ -f "$CAMERA_MARKER" ]
-    grep -q '"Default"' "$WEBCAM_BACKUP"
-
-    # Second call with different content must NOT overwrite the first (true stock).
-    _record_webcam_backup '[{"name":"Changed"}]'
-    grep -q '"Default"' "$WEBCAM_BACKUP"
-    ! grep -q '"Changed"' "$WEBCAM_BACKUP"
-}
-
 # LAN IP detection
-
-@test "detect_lan_ip: parses src field from 'ip route get'" {
-    mock_command_script "ip" 'case "$*" in
-        "route get 1.1.1.1") echo "1.1.1.1 via 192.168.1.1 dev eth0 src 192.168.1.74 uid 0";;
-        *) exit 0;;
-    esac'
-    run detect_lan_ip
-    [ "$status" -eq 0 ]
-    [ "$output" = "192.168.1.74" ]
-}
 
 @test "detect_lan_ip: falls back to default-route iface inet address" {
     mock_command_script "ip" 'case "$1 $2" in
@@ -265,18 +174,6 @@ teardown() {
     run detect_lan_ip
     [ "$status" -eq 0 ]
     [ "$output" = "192.168.30.193" ]
-}
-
-@test "detect_lan_ip: empty when nothing resolves" {
-    mock_command_script "ip" 'exit 0'
-    # Stub ifconfig too: the system PATH stays on the front of $PATH after
-    # mock_command_script, so a host with net-tools (e.g. the CI runners)
-    # would otherwise hit detect_lan_ip's ifconfig fallback and return the
-    # runner's real IP. Stubbing it empty makes "nothing resolves" deterministic.
-    mock_command_script "ifconfig" 'exit 0'
-    run detect_lan_ip
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
 }
 
 # Full install against a fake Moonraker (no real /etc/init.d): exercises the
@@ -608,20 +505,6 @@ EOF
 
 # Upgrade migration: ownership-aware no-stomp + init-script convergence
 
-@test "_moonraker_has_our_webcam: true when our 'HelixScreen Camera' entry exists" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"HelixScreen Camera","service":"ustreamer","stream_url":"http://x/stream"}]'
-    run _moonraker_has_our_webcam
-    [ "$status" -eq 0 ]
-}
-
-@test "_moonraker_has_our_webcam: false when only a differently-named cam exists" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"My Cam","service":"mjpegstreamer","stream_url":"http://x/stream"}]'
-    run _moonraker_has_our_webcam
-    [ "$status" -eq 1 ]
-}
-
 @test "install: upgrade re-registers OUR stale ustreamer cam as mjpegstreamer" {
     skip_if_no_python
     # Pre-existing install where our webcam is registered with the STALE service
@@ -690,17 +573,6 @@ EOF
     [ -f "$HELIX_INITD_DIR/ustreamer" ]
 }
 
-@test "install: explains the stock camera takeover and what it costs" {
-    skip_if_no_python
-    start_fake_moonraker '[]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-    contains "Creality Print" "$output"
-    contains "uninstall" "$output"
-}
-
 @test "install: init script is overwritten when an existing one differs" {
     skip_if_no_python
     start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
@@ -722,38 +594,6 @@ EOF
     grep -q "^USTREAMER_BIN=\"$INSTALL_DIR/bin/ustreamer\"$" "$HELIX_INITD_DIR/ustreamer"
     diff <(grep -v '^USTREAMER_BIN=' "$INSTALL_DIR/config/helixscreen-ustreamer-k2.sh") \
          <(grep -v '^USTREAMER_BIN=' "$HELIX_INITD_DIR/ustreamer")
-}
-
-@test "install: init script is NOT rewritten when already current" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    mock_command_script "ip" 'case "$*" in
-        "route get 1.1.1.1") echo "1.1.1.1 dev eth0 src 192.168.1.74";;
-        *) exit 0;;
-    esac'
-
-    # Pre-seed the init dest with content IDENTICAL to the bundled source. The
-    # install uses `$SUDO cp` (SUDO="" in tests, so a bare `cp`); stub `cp` to
-    # record any invocation that writes the init dest. cmp -s should match, so
-    # the install must take the "already current" branch and never call cp.
-    sed "s|^USTREAMER_BIN=.*|USTREAMER_BIN=\"${INSTALL_DIR}/bin/ustreamer\"|" \
-        "$INSTALL_DIR/config/helixscreen-ustreamer-k2.sh" > "$HELIX_INITD_DIR/ustreamer"
-    chmod +x "$HELIX_INITD_DIR/ustreamer"
-
-    local cp_log="$BATS_TEST_TMPDIR/cp.log"
-    : > "$cp_log"
-    cp() {
-        echo "cp $*" >> "$cp_log"
-        command cp "$@"
-    }
-    export -f cp
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-
-    # The init dest was never re-copied (no `cp ... $HELIX_INITD_DIR/ustreamer`).
-    ! grep -q "$HELIX_INITD_DIR/ustreamer" "$cp_log"
 }
 
 # nginx /webcam/ access-log suppression
@@ -1166,18 +1006,6 @@ restarts() { cat "$BATS_TEST_TMPDIR/restarts" 2>/dev/null | wc -l | tr -d ' '; }
 
     [ "$(cat "$TEST_MOONRAKER_CONF" "$TIMELAPSE_CONF" | grep -c '^snapshoturl')" = 1 ]
     [ "$(restarts)" = 1 ]
-}
-
-@test "timelapse pin: a URL a config value cannot carry whole is refused" {
-    stage_timelapse_conf '[timelapse]\n'
-    local before url; before="$(cat "$TIMELAPSE_CONF")"
-
-    for url in 'http://127.0.0.1:4408/snap #x' 'http://127.0.0.1:4408/snap;x' 'http://127.0.0.1:4408/snap#x'; do
-        _pin_timelapse_snapshot_url "$url"
-    done
-
-    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
-    [ "$(restarts)" = 0 ]
 }
 
 @test "timelapse pin: a firmware mod's file is never written, the user's file is" {

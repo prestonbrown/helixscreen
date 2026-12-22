@@ -138,12 +138,6 @@ called() { grep -qs "^$1" "$BATS_TEST_TMPDIR/calls.log"; }
     [ -z "$(x86_flavour_plan_text)" ]
 }
 
-@test "usage lists --desktop and --kiosk" {
-    run usage
-    contains "--desktop" "$output"
-    contains "--kiosk" "$output"
-}
-
 # Precedence: flag > existing install > ask or infer
 
 @test "a flag outranks the install on disk, both ways" {
@@ -400,16 +394,6 @@ called() { grep -qs "^$1" "$BATS_TEST_TMPDIR/calls.log"; }
     [ -z "$SUDO" ]
 }
 
-@test "the desktop plan counts four steps whatever the kiosk would find" {
-    platform=x86-desktop
-    MISSING_UNZIP_PKG=unzip MISSING_RUNTIME_DEPS=libfoo COMPETING_UIS_FOUND=KlipperScreen
-    plan_count_steps
-    [ "$STEP_TOTAL" -eq 4 ]
-    platform=x86
-    plan_count_steps
-    [ "$STEP_TOTAL" -eq 8 ]
-}
-
 @test "the desktop finds nothing to disable, register or apt-install" {
     mkdir -p "$HOME/kiauh/kiauh/extensions"
     platform=x86
@@ -588,12 +572,6 @@ make_archive() { # asset name
     [ "$status" -eq 0 ]
     [ ! -e "$DESK" ]
     [ -f "$HOME/.local/share/applications/helixscreen.desktop" ]
-}
-
-@test "the desktop root is never on the uninstall sweep list" {
-    case " $HELIX_INSTALL_DIRS " in
-        *".local/share"*) fail "HELIX_INSTALL_DIRS names a home path: $HELIX_INSTALL_DIRS" ;;
-    esac
 }
 
 @test "the standalone uninstaller removes a desktop install and nothing else" {

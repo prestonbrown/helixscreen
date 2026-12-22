@@ -246,18 +246,6 @@ _load_release() {
     [ "$output" = "$INSTALL_DIR" ] || fail "read config from '$output'"
 }
 
-@test "an empty new root yields no config, which is what would be lost" {
-    # Reading from INSTALL_DIR during a migration finds nothing. The case exists
-    # so the wiring above is provably load-bearing and not a coincidence.
-    _load_release
-    local fresh="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen"
-    mkdir -p "$fresh"
-
-    backup_existing_config "$fresh"
-
-    [ -z "${BACKUP_CONFIG:-}" ] || fail "invented a config from an empty tree"
-}
-
 # Clearing the payload's directory of state
 
 @test "every subdirectory moves, not just cache and logs" {

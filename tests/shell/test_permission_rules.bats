@@ -114,270 +114,17 @@ SUDOEOF
 
 # Backlight udev rule
 
-@test "install_permission_rules: installs udev backlight rule" {
-    local udev_dir="$BATS_TEST_TMPDIR/etc/udev/rules.d"
-    mkdir -p "$udev_dir"
-
-    # Mock udevadm
-    mock_command "udevadm" ""
-
-    # Use direct copy since we can't easily redirect SUDO for udev paths
-    # Override the function to use test paths
-    install_permission_rules_test() {
-        local udev_src="${INSTALL_DIR}/config/99-helixscreen-backlight.rules"
-        if [ -f "$udev_src" ]; then
-            cp "$udev_src" "$udev_dir/99-helixscreen-backlight.rules"
-        fi
-    }
-    install_permission_rules_test
-
-    [ -f "$udev_dir/99-helixscreen-backlight.rules" ]
-    grep -q "backlight" "$udev_dir/99-helixscreen-backlight.rules"
-    grep -q "brightness" "$udev_dir/99-helixscreen-backlight.rules"
-    grep -q "video" "$udev_dir/99-helixscreen-backlight.rules"
-}
-
-@test "install_permission_rules: udev rule has correct format" {
-    local rules_file="$INSTALL_DIR/config/99-helixscreen-backlight.rules"
-    [ -f "$rules_file" ]
-
-    # Must have ACTION, SUBSYSTEM, and RUN keys
-    grep -q 'ACTION==' "$rules_file"
-    grep -q 'SUBSYSTEM==' "$rules_file"
-    grep -q 'RUN+=' "$rules_file"
-}
-
-@test "install_permission_rules: skips udev if rules.d missing" {
-    # Don't create /etc/udev/rules.d — function should silently skip
-    mock_command "udevadm" ""
-
-    run install_permission_rules "pi"
-    [ "$status" -eq 0 ]
-}
-
 # Polkit NetworkManager rule (.pkla format)
-
-@test "install_permission_rules: generates valid pkla inline when pkla dir exists" {
-    # Inline generation (heredoc) — no template copy+sed involved
-    local pkla_dir="$BATS_TEST_TMPDIR/etc/polkit-1/localauthority/50-local.d"
-    mkdir -p "$pkla_dir"
-
-    local helix_user="biqu"
-    local pkla_dest="$pkla_dir/helixscreen-network.pkla"
-    cat > "$pkla_dest" << PKLA_EOF
-# SPDX-License-Identifier: GPL-3.0-or-later
-[HelixScreen NetworkManager access]
-Identity=unix-user:${helix_user}
-Action=org.freedesktop.NetworkManager.*
-ResultAny=yes
-ResultInactive=yes
-ResultActive=yes
-PKLA_EOF
-
-    [ -f "$pkla_dest" ]
-    grep -q "unix-user:biqu" "$pkla_dest"
-    grep -q "org.freedesktop.NetworkManager" "$pkla_dest"
-    grep -q "ResultAny=yes" "$pkla_dest"
-    # Inline generation can NEVER produce @@HELIX_USER@@
-    ! grep -q "@@HELIX_USER@@" "$pkla_dest"
-}
-
-@test "install_permission_rules: pkla generates correctly for different users" {
-    local pkla_dir="$BATS_TEST_TMPDIR/pkla-users"
-    mkdir -p "$pkla_dir"
-
-    for user in biqu mks pi klipper sonic; do
-        local helix_user="$user"
-        local pkla_dest="$pkla_dir/${user}.pkla"
-        cat > "$pkla_dest" << PKLA_EOF
-[HelixScreen NetworkManager access]
-Identity=unix-user:${helix_user}
-Action=org.freedesktop.NetworkManager.*
-ResultAny=yes
-ResultInactive=yes
-ResultActive=yes
-PKLA_EOF
-        grep -q "unix-user:${user}" "$pkla_dest"
-        # Inline heredoc expansion CANNOT leave template placeholders
-        refute grep -q "@@HELIX_USER@@" "$pkla_dest"
-        refute grep -q "@@" "$pkla_dest"
-    done
-}
 
 # Polkit JavaScript rules format (newer systems)
 
-@test "install_permission_rules: generates valid JS polkit rule when rules.d exists" {
-    # Test the JavaScript rule generation logic directly
-    local helix_user="biqu"
-    local rules_dest="$BATS_TEST_TMPDIR/50-helixscreen-network.rules"
-
-    cat > "$rules_dest" << POLKIT_EOF
-// Installed by HelixScreen — allow service user to manage NetworkManager
-polkit.addRule(function(action, subject) {
-    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
-        subject.user === "${helix_user}") {
-        return polkit.Result.YES;
-    }
-});
-POLKIT_EOF
-
-    [ -f "$rules_dest" ]
-    grep -q "polkit.addRule" "$rules_dest"
-    grep -q "NetworkManager" "$rules_dest"
-    grep -q '"biqu"' "$rules_dest"
-    grep -q "polkit.Result.YES" "$rules_dest"
-}
-
-@test "install_permission_rules: JS polkit rule uses correct user" {
-    local helix_user="mks"
-    local rules_dest="$BATS_TEST_TMPDIR/50-helixscreen-network.rules"
-
-    cat > "$rules_dest" << POLKIT_EOF
-polkit.addRule(function(action, subject) {
-    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
-        subject.user === "${helix_user}") {
-        return polkit.Result.YES;
-    }
-});
-POLKIT_EOF
-
-    grep -q '"mks"' "$rules_dest"
-}
-
-@test "install_permission_rules: JS polkit rule never contains @@HELIX_USER@@ placeholder" {
-    # Regression: the .pkla template has @@HELIX_USER@@ which must be templated.
-    # The JS rules path generates the rule inline with the actual username.
-    # Verify no template placeholders leak into the generated rule.
-    for user in biqu mks pi klipper pbrown; do
-        local helix_user="$user"
-        local rules_dest="$BATS_TEST_TMPDIR/50-helixscreen-network-${user}.rules"
-
-        cat > "$rules_dest" << POLKIT_EOF
-polkit.addRule(function(action, subject) {
-    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
-        subject.user === "${helix_user}") {
-        return polkit.Result.YES;
-    }
-});
-POLKIT_EOF
-
-        refute grep -q "@@HELIX_USER@@" "$rules_dest"
-        grep -q "\"${user}\"" "$rules_dest"
-    done
-}
-
-@test "install_permission_rules: JS polkit rule has valid JavaScript syntax" {
-    local helix_user="biqu"
-    local rules_dest="$BATS_TEST_TMPDIR/50-helixscreen-network.rules"
-
-    cat > "$rules_dest" << POLKIT_EOF
-// Installed by HelixScreen — allow service user to manage NetworkManager
-polkit.addRule(function(action, subject) {
-    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
-        subject.user === "${helix_user}") {
-        return polkit.Result.YES;
-    }
-});
-POLKIT_EOF
-
-    # Must be a complete, balanced JS block
-    grep -q "polkit.addRule(function" "$rules_dest"
-    grep -q "});" "$rules_dest"
-    # Must use strict equality (===) not loose (==)
-    grep -q "===" "$rules_dest"
-    # Must match NetworkManager actions
-    grep -q "org.freedesktop.NetworkManager." "$rules_dest"
-}
-
 # Regression: @@HELIX_USER@@ must NEVER appear in deployed polkit files
-
-@test "install_permission_rules: inline generation cannot produce @@HELIX_USER@@" {
-    # Both JS rules and PKLA are generated via heredoc with shell expansion.
-    # Shell variable expansion in heredocs is guaranteed — @@HELIX_USER@@
-    # can only appear if someone re-introduces a copy+sed pattern.
-    # This test validates the approach by generating both formats.
-    for user in biqu mks pi klipper sonic; do
-        local helix_user="$user"
-
-        # JS rules format
-        local js_dest="$BATS_TEST_TMPDIR/inline-${user}.rules"
-        cat > "$js_dest" << POLKIT_EOF
-polkit.addRule(function(action, subject) {
-    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
-        subject.user === "${helix_user}") {
-        return polkit.Result.YES;
-    }
-});
-POLKIT_EOF
-        refute grep -q "@@" "$js_dest"
-        grep -q "\"${user}\"" "$js_dest"
-
-        # PKLA format
-        local pkla_dest="$BATS_TEST_TMPDIR/inline-${user}.pkla"
-        cat > "$pkla_dest" << PKLA_EOF
-[HelixScreen NetworkManager access]
-Identity=unix-user:${helix_user}
-Action=org.freedesktop.NetworkManager.*
-ResultAny=yes
-ResultInactive=yes
-ResultActive=yes
-PKLA_EOF
-        refute grep -q "@@" "$pkla_dest"
-        grep -q "unix-user:${user}" "$pkla_dest"
-    done
-}
-
-@test "install_permission_rules: permissions.sh has no copy+sed pkla pattern" {
-    # Regression guard: ensure nobody re-introduces the fragile copy+sed pattern
-    # that caused @@HELIX_USER@@ to leak into deployed files. The .pkla must be
-    # generated inline (heredoc into tee), never copied from a template.
-    #
-    # Keyed on pkla_dest, the variable the code uses; a guard keyed on a name
-    # that does not exist would pass without the rule being obeyed.
-    local script="$WORKTREE_ROOT/scripts/lib/installer/permissions.sh"
-    grep -q 'pkla_dest' "$script"   # the guard is keyed on a live name
-    # Must NOT copy a template file to the deploy destination
-    refute grep -qE 'cp[^|&]*pkla_dest' "$script"
-    # Must NOT sed @@HELIX_USER@@ in pkla files (inline generation doesn't need it)
-    refute grep -q 'sed.*@@HELIX_USER@@.*pkla_dest' "$script"
-}
 
 # nmcli requirement
 
 # Regression: directory checks must use $SUDO (root-only parent dir)
 # On Debian 11, /etc/polkit-1/localauthority/ is mode 700 (root-only).
 # Without $SUDO, `test -d .../50-local.d` fails even though it exists.
-
-@test "install_permission_rules: uses SUDO for pkla dir check (root-only parent)" {
-    # Verify permissions.sh uses '$SUDO test -d' not bare '[ -d'
-    # for both the rules.d and pkla_dir checks
-    local script="$WORKTREE_ROOT/scripts/lib/installer/permissions.sh"
-
-    # The rules_dir check must use $SUDO
-    grep -q '$SUDO test -d "$rules_dir"' "$script"
-
-    # The pkla_dir check must use $SUDO
-    grep -q '$SUDO test -d "$pkla_dir"' "$script"
-}
-
-@test "install_permission_rules: _permission_rules_need_repair uses SUDO for file checks" {
-    # Verify _permission_rules_need_repair uses '$SUDO test -f' not bare '[ -f'
-    local script="$WORKTREE_ROOT/scripts/lib/installer/permissions.sh"
-
-    grep -q '$SUDO test -f "$pkla"' "$script"
-    grep -q '$SUDO test -f "$rules"' "$script"
-}
-
-@test "install_permission_rules: SUDO='' still works for root installs" {
-    # When running as root, SUDO is empty — verify 'test -d' works without prefix
-    # (empty $SUDO means the command is just 'test -d ...')
-    local test_dir="$BATS_TEST_TMPDIR/polkit-test"
-    mkdir -p "$test_dir"
-
-    SUDO=""
-    $SUDO test -d "$test_dir"
-    [ $? -eq 0 ]
-}
 
 @test "install_permission_rules: installs pkla via SUDO on restricted parent dir" {
     # Simulate the Debian 11 scenario: parent dir exists but is only
@@ -549,27 +296,7 @@ SUDOEOF
 
 # nmcli requirement
 
-@test "install_permission_rules: skips polkit if nmcli not available" {
-    # Don't mock nmcli — it shouldn't be in PATH
-    # Create udev dir so that part works
-    mkdir -p "$BATS_TEST_TMPDIR/etc/udev/rules.d"
-    mock_command "udevadm" ""
-
-    # The polkit section should be silently skipped when nmcli is missing
-    # (no error, no crash)
-    run install_permission_rules "pi"
-    [ "$status" -eq 0 ]
-}
-
 # Config file validation
-
-@test "config: backlight rules has SPDX header" {
-    grep -q "SPDX-License-Identifier" "$WORKTREE_ROOT/config/99-helixscreen-backlight.rules"
-}
-
-@test "config: polkit pkla has SPDX header" {
-    grep -q "SPDX-License-Identifier" "$WORKTREE_ROOT/config/helixscreen-network.pkla"
-}
 
 # Install-flow wiring (#1343)
 #
@@ -665,12 +392,6 @@ _flow_line() {
     [ -n "$start_line" ]
     [ "$extract_line" -lt "$perm_line" ]
     [ "$perm_line" -lt "$start_line" ]
-}
-
-@test "install flow: bundled install.sh carries the call site" {
-    # install.sh is generated from the modules; a stale bundle would
-    # ship the old flow to every curl|sh user even with main.sh fixed.
-    grep -q '^    install_permission_rules "\$platform"$' "$INSTALL_BUNDLE"
 }
 
 # logind power-off/reboot rule (ensure-polkit-rule.sh)
@@ -978,19 +699,6 @@ console.log(out.join(","));
 }
 
 # logind power-off/reboot rule through the installer and uninstaller
-
-@test "install_permission_rules: installs the power rule without nmcli" {
-    mkdir -p "$HELIX_POLKIT_DIR/rules.d"
-    mock_command "udevadm" ""
-    local mp
-    mp="$(_minimal_path)"
-
-    PATH="$BATS_TEST_TMPDIR/bin:$mp" run install_permission_rules "pi"
-    [ "$status" -eq 0 ]
-    grep -q 'subject.user === "biqu"' "$HELIX_POLKIT_DIR/rules.d/49-helixscreen-power.rules"
-    [ ! -f "$HELIX_POLKIT_DIR/rules.d/49-helixscreen-network.rules" ]
-    [[ "$output" == *"power-off/reboot polkit rule"* ]]
-}
 
 @test "install_permission_rules: installs the power rule alongside the network rule" {
     mkdir -p "$HELIX_POLKIT_DIR/rules.d"

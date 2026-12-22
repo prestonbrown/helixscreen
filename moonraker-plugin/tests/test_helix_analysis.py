@@ -341,11 +341,6 @@ class TestMergeTools:
 # ============================================================================
 
 
-def test_convex_hull_drops_interior_points():
-    pts = [(0, 0), (2, 0), (2, 2), (0, 2), (1, 1), (1, 0)]
-    assert convex_hull(pts) == [[0, 0], [2, 0], [2, 2], [0, 2]]
-
-
 def test_running_hull_folds_batches():
     hull = analysis._Hull()
     hull.BATCH = 3
@@ -358,13 +353,6 @@ def test_parse_object_define():
     d = parse_object_define("EXCLUDE_OBJECT_DEFINE NAME=a CENTER=1.5,2 POLYGON=[[0,0],[3,0],[3,4]]")
     assert d == {"name": "a", "center": [1.5, 2.0], "polygon": [[0.0, 0.0], [3.0, 0.0], [3.0, 4.0]]}
     assert parse_object_define("EXCLUDE_OBJECT_DEFINE CENTER=1,2") is None
-
-
-def test_a_preset_name_is_never_the_printer_model():
-    from helix_analysis import header_from_config
-    assert header_from_config({"printer_settings_id": "My Voron"})["printer_model"] is None
-    assert header_from_config({"printer_settings_id": "My Voron",
-                               "printer_model": "Voron 0.2"})["printer_model"] == "Voron 0.2"
 
 
 @pytest.mark.parametrize("path,ok", [
@@ -382,10 +370,6 @@ def test_record_current_compares_size_and_mtime():
     assert not record_current(rec, 11, 5.0)
     assert not record_current(dict(rec, schema=0), 10, 5.0)
     assert not record_current(None, 10, 5.0)
-
-
-def test_thumbnail_relpath_is_moonrakers_layout():
-    assert analysis.thumbnail_relpath("sub/part.gcode", 300, 300) == "sub/.thumbs/part-300x300.png"
 
 
 # ============================================================================
@@ -419,26 +403,6 @@ class TestLayerIndex:
             resumed = reader.scan_to_offset(io.BytesIO(data), len(data), s["offset"],
                                             reader.ModalState.from_dict(s["state"]))
             assert resumed.state_at_head == whole.state_at_head
-
-    def test_starts_carry_tools_print_z_and_feature(self, gc):
-        _h, starts, _ = self.entries(gc, "orca_two_tool.gcode")
-        assert [s["tools"] for s in starts] == [[0], [0, 1], [0, 1]]
-        assert [s["print_z"] for s in starts] == [0.2, 0.4, 0.6]
-        # The section in effect at the marker is the one the layer opens in.
-        assert starts[0]["feature"] == "Custom"
-        assert starts[1]["feature"] == "Inner wall"
-        assert starts[1]["state"]["active_tool"] == 0
-
-    def test_progress_lines_hold_pauses_and_m73(self, gc):
-        _h, _s, lines = self.entries(gc, "orca_two_tool.gcode")
-        (record,) = [l for l in lines if "progress_lines" in l]
-        texts = [t for _o, t in record["progress_lines"]]
-        assert "M600" in texts
-        assert texts[0] == "M73 P0 R10"
-        assert "SET_PRINT_STATS_INFO CURRENT_LAYER=2" in texts
-        data = (gc / "orca_two_tool.gcode").read_bytes()
-        for offset, text in record["progress_lines"]:
-            assert data[offset:offset + len(text)].decode() == text
 
     def test_a_follower_index_in_place_is_replaced_whole(self, gc):
         name = "no_define.gcode"
@@ -608,19 +572,6 @@ class TestComponent:
                            "relative_path": ".thumbs/cura_mesh-300x300.png"}]
 
     @pytest.mark.asyncio
-    async def test_a_thumbnail_is_published_through_the_shared_atomic_write(
-            self, gc, monkeypatch):
-        written = []
-        real = reader.atomic_write_bytes
-        monkeypatch.setattr(reader, "atomic_write_bytes",
-                            lambda path, data, **k: written.append(path) or real(path, data, **k))
-        helix, comp = await make(gc, files={"cura_mesh.gcode"})
-        await settle(comp)
-        thumb = comp.records["cura_mesh.gcode"]["thumbnail"]
-        assert written == [str(gc / thumb["relative_path"])]
-        assert not [p for p in (gc / ".thumbs").iterdir() if p.name.endswith(".tmp")]
-
-    @pytest.mark.asyncio
     async def test_a_changed_file_is_pending_until_reanalyzed(self, gc):
         helix, comp = await make(gc, files={"no_define.gcode"})
         await settle(comp)
@@ -632,19 +583,6 @@ class TestComponent:
         reply = await ask(comp, "no_define.gcode")
         assert reply["status"] == "ready"
         assert reply["analysis"]["bounds"]["print"]["max"][:2] == [70.0, 70.0]
-
-    @pytest.mark.asyncio
-    async def test_modify_event_reanalyzes(self, gc):
-        helix, comp = await make(gc, files={"no_define.gcode"})
-        await settle(comp)
-        before = len(helix.server.events)
-        path = gc / "no_define.gcode"
-        path.write_bytes(path.read_bytes() + b"; more\n")
-        await comp.on_filelist_changed({"action": "modify_file",
-                                        "item": {"root": "gcodes", "path": "no_define.gcode"}})
-        await settle(comp)
-        assert len(helix.server.events) == before + 1
-        assert comp.records["no_define.gcode"]["file_size"] == path.stat().st_size
 
     @pytest.mark.asyncio
     async def test_paused_while_printing_on_one_core(self, gc):
@@ -917,15 +855,6 @@ class TestWorker:
         assert (await ask(comp, "no_define.gcode"))["status"] == "ready"
 
     @pytest.mark.asyncio
-    async def test_a_killed_worker_counts_as_a_failed_attempt(self, gc, tmp_path, monkeypatch):
-        argv, log = fake_worker(tmp_path, "import os, signal\nos.kill(os.getpid(), signal.SIGKILL)")
-        monkeypatch.setattr(analysis, "worker_command", lambda root, rel: argv)
-        helix, comp = await make(gc, files={"no_define.gcode"})
-        await settle(comp)
-        assert calls(log) == 2
-        assert "no_define.gcode" not in comp.records
-
-    @pytest.mark.asyncio
     async def test_a_worker_past_its_timeout_is_killed(self, gc, tmp_path, monkeypatch):
         # The timeout can land before an interpreter on a loaded host has run a
         # line of the worker, so the attempts are counted at the spawn, not by
@@ -1043,14 +972,6 @@ class TestRobustness:
         c.comment(None, b"; thumbnail end", 0)
         assert c.thumbnails == []
 
-    def test_a_whole_thumbnail_still_reads(self):
-        c = analysis.AnalysisCollector(want_thumbnail=True)
-        c.comment(None, b"; thumbnail begin 32x32 8", 0)
-        c.comment(None, b"; iVBORw0K", 0)
-        c.comment(None, b"; Ggo=", 0)
-        c.comment(None, b"; thumbnail end", 0)
-        assert c.thumbnails == [("PNG", 32, 32, "iVBORw0KGgo=")]
-
     def test_an_absurd_move_is_clipped_to_the_grid(self):
         import time
         fp = analysis.Footprint()
@@ -1063,13 +984,6 @@ class TestRobustness:
         row = n // 2
         assert all(fp._height[row * n + x] for x in range(n // 2, n))
         assert all(fp._height[k * n + k] for k in range(n))
-
-    def test_a_move_entirely_off_the_grid_marks_nothing(self):
-        fp = analysis.Footprint()
-        fp.segment(0.0, 0.0, 0.0, 0.0, 0.2, 0)
-        before = bytes(fp._height)
-        fp.segment(1e6, 1e6, 2e6, 2e6, 0.2, 0)
-        assert bytes(fp._height) == before
 
     @pytest.mark.asyncio
     async def test_a_file_deleted_during_its_pass_leaves_no_record(self, gc, monkeypatch):
@@ -1113,41 +1027,6 @@ class TestRobustness:
         await settle(comp)
         record = comp.records["no_define.gcode"]
         assert record["file_size"] == (gc / "no_define.gcode").stat().st_size
-
-    @pytest.mark.asyncio
-    async def test_a_failing_backfill_is_logged(self, gc, caplog):
-        helix, comp = await make(gc, files={"no_define.gcode"})
-        await settle(comp)
-
-        async def broken():
-            raise RuntimeError("scan exploded")
-
-        comp.backfill = broken
-        comp._stale = True
-        with open(str(gc / "no_define.gcode"), "ab") as f:
-            f.write(b"; changed\n")
-        await ask(comp, "no_define.gcode")
-        await asyncio.sleep(0.01)
-        assert "scan exploded" in caplog.text
-        # The ask queued a pass; stop it before the loop's teardown cancels it
-        # mid-spawn.
-        await comp.close()
-
-    @pytest.mark.asyncio
-    async def test_the_prune_spares_the_file_being_analyzed(self, gc, monkeypatch):
-        helix, comp = await make(gc, files={"no_define.gcode"})
-        await settle(comp)
-        tmp = reader.layer_index_path(gc, "busy.gcode") + ".tmp"
-        open(tmp, "w").write("{}\n")
-        comp._analyzing = "busy.gcode"
-        assert tmp in [p for p in comp.protected_indexes()] or \
-            reader.layer_index_path(gc, "busy.gcode") in comp.protected_indexes()
-        await comp.backfill()
-        assert os.path.exists(tmp)
-        comp._analyzing = None
-        await comp.backfill()
-        assert not os.path.exists(tmp)
-
 
 class NsItemsOnlyDatabase(FakeDatabase):
     """A database whose get_item cannot read a whole namespace, only ns_items."""

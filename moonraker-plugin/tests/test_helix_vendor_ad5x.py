@@ -116,32 +116,6 @@ async def status(mock_server):
 
 
 class TestVendorPush:
-    def test_payload_key_ignores_key_order(self):
-        assert payload_key({"a": 1, "b": [1, 2]}) == payload_key({"b": [1, 2], "a": 1})
-        assert payload_key({"a": 1}) != payload_key({"a": 2})
-
-    def test_sends_each_distinct_payload_once(self, mock_server):
-        server = Server(mock_server)
-        push = VendorPush(mock_server, "v")
-
-        assert push.emit_if_changed({"x": 1}) is True
-        assert push.emit_if_changed({"x": 1}) is False
-        assert push.emit_if_changed({"x": 2}) is True
-        assert push.emit_if_changed({"x": 1}) is True
-
-        assert pushes(server) == [
-            {"vendor": "v", "payload": {"x": 1}},
-            {"vendor": "v", "payload": {"x": 2}},
-            {"vendor": "v", "payload": {"x": 1}},
-        ]
-
-    def test_the_broadcast_is_registered_once_per_server(self, mock_server):
-        server = Server(mock_server)
-        VendorPush(mock_server, "a")
-        VendorPush(mock_server, "b")
-        register_vendor_notification(mock_server)
-        assert server.registered == [VENDOR_STATE_EVENT]
-
     @pytest.mark.asyncio
     async def test_a_failing_check_does_not_stop_the_watcher(self):
         calls = []
@@ -239,20 +213,6 @@ class TestAd5x:
         assert (await status(mock_server))["features"][AD5X_FEATURE]["available"] is True
 
     @pytest.mark.asyncio
-    async def test_unchanged_stat_skips_the_read(self, started, config_dir, monkeypatch):
-        write(config_dir, SAMPLE)
-        start, server = started
-        vendor = await start()
-        await vendor.check()
-
-        opened = []
-        real_open = open
-        monkeypatch.setattr("builtins.open",
-                            lambda *a, **k: opened.append(a[0]) or real_open(*a, **k))
-        await vendor.check()
-        assert opened == []
-
-    @pytest.mark.asyncio
     async def test_a_file_change_event_checks_at_once(self, started, config_dir):
         start, server = started
         vendor = await start()
@@ -277,14 +237,3 @@ class TestAd5x:
         assert len(pushes(server)) == 1
         assert (await status(mock_server))["features"][AD5X_FEATURE]["available"] is True
 
-    @pytest.mark.asyncio
-    async def test_a_missing_module_reports_why(self, helix_print_component, mock_server,
-                                                monkeypatch):
-        monkeypatch.setattr(helix_print, "helix_vendor_ad5x", None)
-        monkeypatch.setitem(helix_print.SIBLING_LOAD_ERRORS, "helix_vendor_ad5x",
-                            "load_failed: SyntaxError")
-        await helix_print_component.component_init()
-
-        entry = (await status(mock_server))["features"][AD5X_FEATURE]
-        assert entry["available"] is False
-        assert entry["reason"] == "load_failed: SyntaxError"

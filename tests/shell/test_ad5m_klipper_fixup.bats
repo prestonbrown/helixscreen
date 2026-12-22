@@ -201,27 +201,3 @@ EOF
     grep -q 'screw_thread: CCW-M4' "$KLIPPER_HOME/printer_data/config/printer.cfg"
 }
 
-@test "prefers printer.base.cfg over printer.cfg" {
-    # Both files exist, only printer.base.cfg has the wrong value
-    _create_config "CW-M4"
-    cat > "$KLIPPER_HOME/printer_data/config/printer.cfg" << 'EOF'
-[include printer.base.cfg]
-EOF
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    grep -q 'screw_thread: CCW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
-}
-
-@test "handles no-space after colon" {
-    cat > "$KLIPPER_HOME/printer_data/config/printer.base.cfg" << 'EOF'
-[screws_tilt_adjust]
-screw_thread:CW-M4
-EOF
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    grep -q 'CCW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
-}

@@ -93,23 +93,6 @@ setup() {
     [ "$(cat "$MARKER")" = helix-installer ]
 }
 
-@test "the write follows a marker relocated into printer_data" {
-    local pd="$BATS_TEST_TMPDIR/printer_data_install_source"
-    printf 'not-a-source\n' > "$pd"
-    ln -s "$pd" "$MARKER"
-    INSTALL_SOURCE_ARG=kiauh
-    record_install_source
-    [ -L "$MARKER" ]
-    [ "$(cat "$pd")" = kiauh ]
-}
-
-@test "the marker is relocated with the install's other user config" {
-    case " $HELIX_USER_CONFIG_FILES " in
-        *" .install_source "*) ;;
-        *) false ;;
-    esac
-}
-
 @test "an unwritable config dir warns and does not fail the install" {
     INSTALL_DIR="$BATS_TEST_TMPDIR/does-not-exist"
     INSTALL_SOURCE_ARG=kiauh

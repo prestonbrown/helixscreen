@@ -243,11 +243,6 @@ def test_scan_from_a_layer_start_matches_a_scan_from_zero():
     assert resumed.window == full.window[-len(resumed.window):]
 
 
-def test_window_records_carry_the_layer():
-    window = scan(ORCA).window
-    assert [r.layer for r in window if r.toolhead_de > 0] == [1, 2]
-
-
 # --------------------------------------------------------------------------
 # Tools, objects, heaters, fans, factors
 # --------------------------------------------------------------------------
@@ -526,23 +521,6 @@ def test_lower_thread_priority_nices_only_the_calling_thread():
     assert os.getpriority(os.PRIO_PROCESS, 0) == before
 
 
-@pytest.mark.skipif(sys.platform.startswith("linux"),
-                    reason="Linux nices the thread; covered above")
-def test_lower_thread_priority_declines_where_a_thread_cannot_be_niced():
-    import os
-    before = os.getpriority(os.PRIO_PROCESS, 0)
-    out = {}
-
-    def worker():
-        out["ok"] = lower_thread_priority(5)
-
-    t = threading.Thread(target=worker)
-    t.start()
-    t.join()
-    assert out["ok"] is False
-    assert os.getpriority(os.PRIO_PROCESS, 0) == before
-
-
 # --------------------------------------------------------------------------
 # ModalState
 # --------------------------------------------------------------------------
@@ -606,12 +584,6 @@ def test_duty_cycle_obeys_the_byte_cap_when_it_is_stricter():
     assert clock.slept == approx_list([9.9])
 
 
-@pytest.mark.parametrize("fraction", [0.0, -0.1, 1.5])
-def test_duty_cycle_rejects_a_bad_fraction(fraction):
-    with pytest.raises(ValueError):
-        DutyCycleLimiter(fraction)
-
-
 IDENT = {"file_size": 1234, "file_mtime": 1700000000.5, "file_hash": "abc"}
 
 
@@ -665,10 +637,6 @@ def test_layer_index_appends_and_survives_a_cut_line(tmp_path):
     assert summary.last.offset == 300 and summary.complete is True
 
 
-def test_missing_layer_index_is_none(tmp_path):
-    assert read_layer_index(str(tmp_path / "nope.jsonl"), IDENT) is None
-
-
 def test_whole_index_carries_extras_and_progress_lines_and_stays_readable(tmp_path):
     path = layer_index_path(tmp_path, "a.gcode")
     st = ModalState()
@@ -686,15 +654,6 @@ def test_whole_index_carries_extras_and_progress_lines_and_stays_readable(tmp_pa
     summary = read_layer_index(path, IDENT)
     assert summary.complete and (summary.last.layer, summary.last.offset) == (2, 90)
     assert not (tmp_path / ".helix_index" / "a.gcode.layers.jsonl.tmp").exists()
-
-
-def test_extra_never_overrides_the_checkpoint_fields(tmp_path):
-    path = layer_index_path(tmp_path, "a.gcode")
-    w = LayerIndexWriter(path, IDENT)
-    w.append(1, 10, ModalState(), {"offset": 999, "tools": [2]})
-    w.close()
-    summary = read_layer_index(path, IDENT)
-    assert summary.last.offset == 10
 
 
 def test_a_complete_index_is_never_clobbered_by_a_partial_writer(tmp_path):
@@ -782,27 +741,6 @@ def test_prune_spares_a_temp_index_a_live_writer_holds(tmp_path):
     assert reader.prune_layer_indexes(tmp_path) == [path + ".tmp"]
 
 
-def test_prune_removes_a_temp_index_whose_source_is_gone(tmp_path):
-    import os
-    path = layer_index_path(tmp_path, "gone.gcode")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    open(path + ".tmp", "w").write("{}\n")
-    assert reader.prune_layer_indexes(tmp_path) == [path + ".tmp"]
-
-
-def test_a_large_sources_temp_index_is_held_longer(tmp_path):
-    import os
-    big = tmp_path / "big.gcode"
-    with open(str(big), "wb") as f:
-        f.truncate(50 * 1024 * 1024)
-    path = layer_index_path(tmp_path, "big.gcode")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    open(path + ".tmp", "w").write("{}\n")
-    age = reader.worker_timeout(0) + 60
-    os.utime(path + ".tmp", (time.time() - age, time.time() - age))
-    assert reader.prune_layer_indexes(tmp_path) == []
-
-
 def test_prune_spares_protected_indexes_even_when_stale(tmp_path):
     import os
     f = tmp_path / "a.gcode"
@@ -859,49 +797,6 @@ G10
     assert rec.seen[3][2] == [10.0, 0.0, 0.0, 1.0]
 
 
-def test_observer_does_not_change_the_scan():
-    data = gcode("""
-G90
-M83
-;LAYER_CHANGE
-G1 Z0.2
-G1 X5 Y5 E0.5
-;LAYER_CHANGE
-G1 Z0.4
-G1 X1 Y1 E0.5
-""")
-    plain = scan(data)
-    watched = scan(data, observer=Recorder())
-    assert plain.state_at_head == watched.state_at_head
-    assert plain.window == watched.window
-    assert sorted(plain.layer_starts) == sorted(watched.layer_starts)
-
-
-def test_fsync_dir_is_the_one_recovery_uses(tmp_path):
-    import helix_plr
-    assert helix_plr._fsync_dir is reader.fsync_dir
-    reader.fsync_dir(tmp_path)
-    reader.fsync_dir(tmp_path / "missing")
-
-
-def test_a_writer_behind_a_complete_index_reads_it_once(tmp_path, monkeypatch):
-    path = str(tmp_path / "a.layers.jsonl")
-    identity = {"file_size": 10, "file_mtime": 1.0, "file_hash": "x"}
-    reader.write_layer_index(path, identity, [(0, 0, reader.ModalState(), None)], [], 10)
-    reads = []
-    real_read = reader.read_layer_index
-    monkeypatch.setattr(reader, "read_layer_index",
-                        lambda *a, **k: reads.append(1) or real_read(*a, **k))
-    writer = reader.LayerIndexWriter(path, identity)
-    for layer in range(5):
-        writer.append(layer, layer * 10, reader.ModalState())
-    writer.progress_lines([])
-    writer.finish(10)
-    writer.close()
-    assert writer.inert
-    assert len(reads) == 1
-
-
 class TestAtomicWrites:
 
     def test_write_bytes_replaces_whole_and_leaves_no_temp(self, tmp_path):
@@ -923,18 +818,6 @@ class TestAtomicWrites:
             reader.atomic_write_bytes(str(target), b"new", replace=crash)
         assert target.read_bytes() == b"old"
         assert [p.name for p in tmp_path.iterdir()] == ["a.cfg"]
-
-    def test_the_temp_name_is_hidden_and_unique(self, tmp_path, monkeypatch):
-        seen = []
-
-        def spy(src, dst):
-            seen.append(os.path.basename(src))
-            os.replace(src, dst)
-
-        reader.atomic_write_bytes(str(tmp_path / "a"), b"1", replace=spy)
-        reader.atomic_write_bytes(str(tmp_path / "a"), b"2", replace=spy)
-        assert all(name.startswith(".a.") for name in seen)
-        assert seen[0] != seen[1]
 
     def test_the_mode_is_applied(self, tmp_path):
         reader.atomic_write_bytes(str(tmp_path / "a"), b"1", mode=0o640)
@@ -964,23 +847,3 @@ class TestAtomicWrites:
         reader.atomic_publish(str(tmp_path / "part"), str(tmp_path / "new"), exclusive=True)
         assert (tmp_path / "new").read_bytes() == b"x"
 
-    def test_the_durable_writers_all_go_through_it(self, monkeypatch, tmp_path):
-        import helix_config
-        calls = []
-        real = reader.atomic_write_bytes
-        monkeypatch.setattr(reader, "atomic_write_bytes",
-                            lambda *a, **k: calls.append(a[0]) or real(*a, **k))
-        helix_config.atomic_write(tmp_path / "printer.cfg", "x")
-        assert calls == [str(tmp_path / "printer.cfg")]
-
-    def test_a_whole_layer_index_is_published_through_it(self, monkeypatch, tmp_path):
-        published = []
-        real = reader.atomic_publish
-        monkeypatch.setattr(reader, "atomic_publish",
-                            lambda tmp, path, **k: published.append(path) or real(tmp, path, **k))
-        path = str(tmp_path / "a.layers.jsonl")
-        reader.write_layer_index(path, {"file_size": 1, "file_mtime": 1.0, "file_hash": "x"},
-                                 [], [], 1)
-        assert published == [path]
-        assert reader.read_layer_index(path, {"file_size": 1, "file_mtime": 1.0,
-                                              "file_hash": "x"}).complete

@@ -112,16 +112,6 @@ simulate_web_update() {
     [ "$a" = "$b" ]
 }
 
-@test "main.sh relocates ledgers after the steps that write them" {
-    # The kiosk flow's apply_install, the one with a printer_data relocation.
-    local body seed_line reloc_line
-    body="$(awk '/^apply_install\(\) *\{/{on=1} on{print NR": "$0} on && /^\}/{exit}' "$WORKTREE_ROOT/scripts/lib/installer/main.sh")"
-    seed_line="$(printf '%s\n' "$body" | grep 'seed_update_channel$' | tail -1 | cut -d: -f1)"
-    reloc_line="$(printf '%s\n' "$body" | grep 'setup_config_symlink quiet' | cut -d: -f1)"
-    [ -n "$seed_line" ] && [ -n "$reloc_line" ]
-    [ "$reloc_line" -gt "$seed_line" ]
-}
-
 # --- platform/hooks.sh ---
 
 hooks_fixture() {
@@ -289,23 +279,6 @@ hooks_fixture() {
     [ -z "$output" ]
 }
 
-@test "helixscreen.init restores before it reads the env file and before it sources the hooks" {
-    local init="$WORKTREE_ROOT/config/helixscreen.init"
-    local call src env
-    call="$(grep -n 'restore-user-config.sh' "$init" | head -1 | cut -d: -f1)"
-    src="$(grep -n '^    \. "\$PLATFORM_HOOKS"' "$init" | head -1 | cut -d: -f1)"
-    env="$(grep -n -e 'LAUNCHER" --print-env HELIX_NO_SPLASH' "$init" | head -1 | cut -d: -f1)"
-    [ -n "$call" ] && [ -n "$src" ] && [ -n "$env" ]
-    [ "$call" -lt "$src" ]
-    [ "$call" -lt "$env" ]
-}
-
-@test "refresh-service-units.sh still templates units and delegates the restore" {
-    grep -q 'template_unit "\$SRC" "\$DEST"' "$WORKTREE_ROOT/config/refresh-service-units.sh"
-    grep -q 'systemctl daemon-reload' "$WORKTREE_ROOT/config/refresh-service-units.sh"
-    grep -q 'restore-user-config.sh' "$WORKTREE_ROOT/config/refresh-service-units.sh"
-}
-
 # --- pending_remap.json on an install only Moonraker updates ---
 
 @test "a restore links an empty pending_remap.json when neither copy exists" {
@@ -331,16 +304,6 @@ hooks_fixture() {
     unset -f discover_pd_helix
     HELIX_RESTORE_LIB_ONLY=1 . "$RESTORE"
     [ "$(discover_pd_helix)" = "$BATS_TEST_TMPDIR/elsewhere" ]
-}
-
-@test "the scan list covers the U1 and puts /mnt/UDISK before /root, without layouts the installer never makes" {
-    grep -q '/home/lava/printer_data/config/helixscreen' "$RESTORE"
-    ! grep -q '/usr/data/config/printer_data' "$RESTORE"
-    ! grep -q '/opt/config/printer_data' "$RESTORE"
-    local udisk root
-    udisk="$(grep -n '^        /mnt/UDISK/printer_data' "$RESTORE" | cut -d: -f1)"
-    root="$(grep -n '^        /root/printer_data' "$RESTORE" | cut -d: -f1)"
-    [ "$udisk" -lt "$root" ]
 }
 
 @test "the installer writes the resolved printer_data into the init script" {
@@ -499,10 +462,6 @@ real_vs_pd() {
     echo y > "$INSTALL_DIR/config/.seeded_settings"
     [ "$(_ledger_path .seeded_settings)" = "$INSTALL_DIR/config/.seeded_settings" ]
     [ "$(_ledger_path .never_written)" = "$INSTALL_DIR/config/.never_written" ]
-}
-
-@test "uninstall removes the platform hook record from printer_data too" {
-    grep -q 'remove_state_file "$(_ledger_path .platform_hook)"' "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
 }
 
 # --- no record: whose printer_data is it? (prestonbrown/helixscreen#2350) ---

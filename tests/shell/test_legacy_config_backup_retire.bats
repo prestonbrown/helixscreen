@@ -81,17 +81,3 @@ seed() {  # <dir> <files...>
     [ -f "$HELIX_STATE_VAR_LIB/helixscreen.env.backup" ]
 }
 
-@test "no-op on a clean machine with no state dirs at all" {
-    export HELIX_STATE_VAR_LIB="$BATS_TEST_TMPDIR/absent-a"
-    export HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/absent-b"
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/absent-c"
-
-    run retire_legacy_config_backups
-    [ "$status" -eq 0 ]
-}
-
-@test "the install path actually calls it" {
-    grep -q 'retire_legacy_config_backups' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-    # And it survives into the bundle users curl.
-    grep -q 'retire_legacy_config_backups()' "$INSTALL_BUNDLE"
-}

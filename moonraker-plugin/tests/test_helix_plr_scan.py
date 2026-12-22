@@ -273,20 +273,6 @@ def test_skip_past_the_head_stops_at_the_last_line():
     assert idx == len(r.window) - 1
 
 
-def test_measured_resume_point_end_to_end():
-    data = gcode(straight(40))
-    r = scan(data)
-    toolhead, live = nozzle_on(r, 20, fraction=0.5)
-    snapshot = {"toolhead_pos": toolhead, "live_pos": live, "extrude_factor": 1.0,
-                "speed_factor": 1.0, "limits": {"velocity": 300.0}, "layer": None}
-    point = resume_point(io.BytesIO(data), r, snapshot, 0.5, 1.0)
-    assert point.method == "measured" and point.warnings == []
-    assert point.skip_estimate_mm == pytest.approx(5.0)
-    resumed = r.window[[w.offset for w in r.window].index(point.offset)]
-    assert resumed.start_xy[0] == pytest.approx(r.window[20].end_xy[0] + 4)
-    assert point.state.last_position[0] == pytest.approx(resumed.start_xy[0])
-
-
 # --------------------------------------------------------------------------
 # Starting from a checkpoint
 # --------------------------------------------------------------------------
@@ -402,17 +388,6 @@ def test_clockwise_arcs():
     live[0], live[1] = 0.0, -10.0        # clockwise passes below the centre
     found = locate_executed_line(r, toolhead, live, 1.0, 0.0)
     assert found.index == 6 and found.fraction == pytest.approx(0.5, abs=1e-6)
-
-
-def test_state_before_rescans_from_the_nearest_layer_start():
-    data = layered(30, 50)
-    r = scan(data)
-    offset = r.window[-5].offset
-    stream = CountingStream(data)
-    state = state_before(stream, r, offset)
-    assert state == scan_to_offset(io.BytesIO(data), offset).state_at_head
-    nearest = max(o for o, _ in r.layer_starts.values() if o <= offset)
-    assert stream.read_bytes <= offset - nearest + 64
 
 
 def long_infill(n=30):

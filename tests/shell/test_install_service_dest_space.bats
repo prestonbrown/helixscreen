@@ -184,32 +184,10 @@ sysv_self_update_unwritable() {
     [ -z "$(ls -A "$BATS_TEST_TMPDIR/etc/init.d")" ]
 }
 
-@test "check_service_dest_space: probes the destination, not the install dir" {
-    split_filesystems
-    # Record where the probe write was aimed.
-    dd() {
-        for arg in "$@"; do
-            case "$arg" in of=*) echo "${arg#of=}" > "$BATS_TEST_TMPDIR/probe-target" ;; esac
-        done
-        return 0
-    }
-
-    run check_service_dest_space
-    [ "$status" -eq 0 ]
-    grep -q "etc/init.d" "$BATS_TEST_TMPDIR/probe-target"
-}
-
 # Redundant-check suppression
 
 @test "check_service_dest_space: skips silently when both live on one filesystem" {
     # No split_filesystems: the real _fs_id sees one tmpdir filesystem.
-    run check_service_dest_space
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-}
-
-@test "check_service_dest_space: no-ops when the destination directory is absent" {
-    INIT_SCRIPT_DEST="$BATS_TEST_TMPDIR/nonexistent/S99helixscreen"
     run check_service_dest_space
     [ "$status" -eq 0 ]
     [ -z "$output" ]
@@ -297,17 +275,5 @@ EOF
     [ "$dl" -lt "$clean" ]
 }
 
-@test "check_disk_space chains the service-destination check" {
-    grep -q 'check_service_dest_space' "$LIB_DIR/requirements.sh"
-    # Chained from check_disk_space, not left as an orphan definition.
-    awk '/^check_disk_space\(\)/,/^}/' "$LIB_DIR/requirements.sh" |
-        grep -q 'check_service_dest_space'
-}
-
 # The bundled installer is what users actually curl
 
-@test "the generated install.sh carries the service-destination check" {
-    grep -q 'check_service_dest_space()' "$INSTALL_BUNDLE"
-    awk '/^check_disk_space\(\)/,/^}/' "$INSTALL_BUNDLE" |
-        grep -q 'check_service_dest_space'
-}

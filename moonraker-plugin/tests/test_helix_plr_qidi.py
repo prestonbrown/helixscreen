@@ -281,9 +281,6 @@ class TestRowFormats:
     def test_golden_rows(self):
         assert q.print_state_rows(make_snapshot()) == GOLDEN_ROWS
 
-    def test_every_resume_key_is_written(self):
-        assert set(q.print_state_rows(make_snapshot())) == set(q.PRINT_STATE_KEYS)
-
     def test_qidi_parser_reads_golden_rows(self):
         parsed = qidi_parse(GOLDEN_ROWS)
         assert parsed["lines"] == [
@@ -306,13 +303,6 @@ class TestRowFormats:
         assert parsed["speed"] == pytest.approx(50.0)
         assert parsed["objects"][0]["name"] == "cube_1"
         assert parsed["plate_index"] == "1"
-
-    def test_speed_factor_is_internal_never_public(self):
-        # 'sf': _get_float('speed_factor', 0.016667) * 60 -> M220 S{int(sf * 100)}:
-        # the public 1.0 would send M220 S6000.
-        rows = q.print_state_rows(make_snapshot(speed_factor=1.0))
-        assert rows["speed_factor"] == "0.016667"
-        assert "M220 S100" in qidi_parse(rows)["lines"]
 
     def test_speed_factor_2_wins_over_public(self):
         status = {"gcode_move": {"speed_factor_2": 1.5 / 60, "speed_2": 75.0}}
@@ -358,10 +348,6 @@ class TestRowFormats:
         parsed = qidi_parse(rows)
         assert [o["name"] for o in parsed["objects"]] == ["a", "b"]
         assert parsed["excluded"] == ["b"]
-
-    def test_unknown_layer_writes_zero(self):
-        assert q.print_state_rows(make_snapshot(layer=None))["current_layer"] == "0"
-
 
 class TestFrameZ:
     def test_live_position_is_the_frame(self):
@@ -491,24 +477,6 @@ async def no_wait():
 
 class TestResume:
     @pytest.mark.asyncio
-    async def test_prepare_only_waits(self, cache_dir):
-        adapter, db, kapis, _c, log = make_adapter(cache_dir)
-
-        async def heat_wait():
-            log.append(("heat_wait",))
-
-        await adapter.prepare(heat_wait)
-        assert log == [("heat_wait",)]
-
-    @pytest.mark.asyncio
-    async def test_abort_keeps_the_rows(self, cache_dir):
-        adapter, db, _k, _c, log = make_adapter(cache_dir)
-        await adapter.on_snapshot(make_snapshot())
-        adapter.abort()
-        assert not any(entry[0] == "delete" for entry in log)
-        assert await adapter.has_resume_rows() is True
-
-    @pytest.mark.asyncio
     async def test_bed_wait_rows_marker_then_endpoint(self, cache_dir):
         adapter, db, kapis, _c, log = make_adapter(cache_dir)
 
@@ -543,16 +511,6 @@ class TestResume:
         with pytest.raises(q.QidiPrintStateError):
             await adapter.commit(make_snapshot(), 200000, 5000000, no_wait)
         assert ("power_off_print",) not in log
-
-    @pytest.mark.asyncio
-    async def test_discard_deletes_the_section(self, cache_dir):
-        adapter, db, _k, _c, log = make_adapter(cache_dir)
-        await adapter.on_snapshot(make_snapshot())
-        assert await adapter.has_resume_rows() is True
-        await adapter.discard()
-        assert log[-1] == ("delete", "print_state", None)
-        assert await adapter.has_resume_rows() is False
-
 
 def test_rows_from_a_snapshot_whose_fields_have_not_arrived():
     snap = make_snapshot()

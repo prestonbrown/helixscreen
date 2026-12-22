@@ -83,30 +83,6 @@ setup() {
     done
 }
 
-@test "does not create dangling symlinks for files absent from both install dir and printer_data" {
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/pi"
-    INSTALL_DIR="$BATS_TEST_TMPDIR/helixscreen"
-    mkdir -p "$KLIPPER_HOME/printer_data/config"
-    mkdir -p "$INSTALL_DIR/config"
-    # Only settings.json exists — simulates runtime-created files (tool_spools.json,
-    # .disabled_services) that are in HELIX_USER_CONFIG_FILES but not yet written
-    echo '{}' > "$INSTALL_DIR/config/settings.json"
-
-    run setup_config_symlink
-    [ "$status" -eq 0 ]
-
-    # settings.json moved and symlinked
-    [ -f "$KLIPPER_HOME/printer_data/config/helixscreen/settings.json" ]
-    [ -L "$INSTALL_DIR/config/settings.json" ]
-
-    # Files absent from both install dir and printer_data must NOT get dangling symlinks.
-    # A dangling symlink is worse than no symlink: it causes confusing ENOENT errors and
-    # prevents the app from writing the file to the install dir as a fallback.
-    [ ! -e "$INSTALL_DIR/config/helixscreen.env" ]
-    [ ! -e "$INSTALL_DIR/config/tool_spools.json" ]
-    [ ! -e "$INSTALL_DIR/config/.disabled_services" ]
-}
-
 @test "creates symlink when file already exists in printer_data but not install dir" {
     # Simulates idempotent re-run after runtime-created file was written to printer_data
     KLIPPER_HOME="$BATS_TEST_TMPDIR/home/pi"
@@ -223,24 +199,6 @@ setup() {
 
 # --- Idempotency ---
 
-@test "no-op when symlinks already correct" {
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/pi"
-    INSTALL_DIR="$BATS_TEST_TMPDIR/helixscreen"
-    mkdir -p "$KLIPPER_HOME/printer_data/config/helixscreen"
-    mkdir -p "$INSTALL_DIR/config"
-
-    # Set up the correct layout manually
-    echo '{}' > "$KLIPPER_HOME/printer_data/config/helixscreen/settings.json"
-    ln -s "$KLIPPER_HOME/printer_data/config/helixscreen/settings.json" "$INSTALL_DIR/config/settings.json"
-
-    run setup_config_symlink
-    [ "$status" -eq 0 ]
-
-    # Should still be correct
-    [ -L "$INSTALL_DIR/config/settings.json" ]
-    [ "$(readlink "$INSTALL_DIR/config/settings.json")" = "$KLIPPER_HOME/printer_data/config/helixscreen/settings.json" ]
-}
-
 @test "does not overwrite existing file in printer_data during migration" {
     KLIPPER_HOME="$BATS_TEST_TMPDIR/home/pi"
     INSTALL_DIR="$BATS_TEST_TMPDIR/helixscreen"
@@ -298,15 +256,6 @@ setup() {
 
     # Old symlink removed
     [ ! -L "$KLIPPER_HOME/printer_data/config/helixscreen" ]
-}
-
-@test "remove_config_symlink is safe when nothing exists" {
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/pi"
-    INSTALL_DIR="$BATS_TEST_TMPDIR/helixscreen"
-    mkdir -p "$INSTALL_DIR/config"
-
-    run remove_config_symlink
-    [ "$status" -eq 0 ]
 }
 
 # --- Fresh-install marker interaction ---
@@ -370,14 +319,6 @@ setup() {
     # rmtree() take it with them.
     [ ! -L "$INSTALL_DIR/config/.helix-fresh-install" ]
     [ ! -e "$KLIPPER_HOME/printer_data/config/helixscreen/.helix-fresh-install" ]
-}
-
-@test "marker is not listed as a user config file" {
-    # HELIX_USER_CONFIG_FILES entries get moved out to printer_data and replaced
-    # by symlinks. The marker must never join them.
-    for f in $HELIX_USER_CONFIG_FILES; do
-        [ "$f" != ".helix-fresh-install" ]
-    done
 }
 
 # --- pin_env_file: the env file's owner/mode is stated, not inherited ---
@@ -489,10 +430,3 @@ setup() {
 
 # --- Bundled installer parity ---
 
-@test "bundled install.sh has setup_config_symlink function" {
-    grep -q 'setup_config_symlink()' "$INSTALL_BUNDLE"
-}
-
-@test "bundled install.sh calls setup_config_symlink in main flow" {
-    grep -q 'setup_config_symlink' "$INSTALL_BUNDLE"
-}

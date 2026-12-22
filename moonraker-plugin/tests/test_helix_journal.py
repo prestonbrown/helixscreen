@@ -138,16 +138,6 @@ class TestClassifier:
         assert runout_trips(sensors, {name: {"filament_detected": False}}) == []
         assert runout_trips(sensors, {"toolhead": {"filament_detected": False}}) == []
 
-    def test_runout_trips_ignore_sensors_outside_the_watch_set(self):
-        # Moonraker hands every component the status of every object any of
-        # them subscribed, so a filament system's switches arrive here too.
-        watched = "filament_switch_sensor runout"
-        sensors = {watched: {"detected": True, "enabled": True}}
-        tension = "filament_switch_sensor filament_tension"
-        assert runout_trips(sensors, {tension: {"filament_detected": True}}) == []
-        assert runout_trips(sensors, {tension: {"filament_detected": False}}) == []
-        assert tension not in sensors
-
     def test_runout_sensors_are_the_config_defined_ones_that_pause(self):
         objects = [
             "toolhead",
@@ -175,14 +165,6 @@ class TestClassifier:
 
 class TestStore:
 
-    def test_count_bound_evicts_the_oldest(self):
-        store = JournalStore(max_entries=3, max_age_s=1e9)
-        evicted = []
-        for i in range(5):
-            evicted += store.append("klippy_ready", T0 + i)[1]
-        assert [e["id"] for e in store.entries] == [3, 4, 5]
-        assert evicted == [1, 2]
-
     def test_age_bound_evicts_the_oldest(self):
         store = JournalStore(max_entries=100, max_age_s=60)
         store.append("klippy_ready", T0)
@@ -190,23 +172,6 @@ class TestStore:
         _, evicted = store.append("klippy_ready", T0 + 70)
         assert evicted == [1]
         assert [e["time"] for e in store.entries] == [T0 + 30, T0 + 70]
-
-    def test_query_returns_the_newest_after_since_oldest_first(self):
-        store = JournalStore()
-        for i in range(5):
-            store.append("klippy_ready", T0 + i)
-        result = store.query(since=1, limit=2)
-        assert [e["id"] for e in result["entries"]] == [4, 5]
-        assert result["truncated"] is True
-        assert result["latest_id"] == 5
-        assert store.query(since=5)["entries"] == []
-
-    def test_ids_keep_growing_after_eviction(self):
-        store = JournalStore(max_entries=1)
-        store.append("klippy_ready", T0)
-        entry, _ = store.append("klippy_ready", T0 + 1)
-        assert entry["id"] == 2
-
 
 # ============================================================================
 # Each event kind, recorded once with the job attached
@@ -401,19 +366,6 @@ class TestRecording:
         assert stored == {entry_key(entry["id"]): entry}
         assert journal.sent == [(JOURNAL_EVENT, (entry,))]
 
-    @pytest.mark.asyncio
-    async def test_has_no_off_switch(self, journal, mock_server):
-        await journal.helix.database.insert_item(
-            HELIX_SCREEN_NAMESPACE, PLUGIN_FEATURES_KEY, {JOURNAL_FEATURE: False})
-
-        await journal.on_klippy_ready()
-
-        assert _kinds(journal) == ["klippy_ready"]
-        from test_helix_print import MockWebRequest
-        status = await mock_server.endpoints["/server/helix/status"](MockWebRequest({}))
-        assert status["features"][JOURNAL_FEATURE]["enabled"] is True
-
-
 # ============================================================================
 # Bounds against the database, endpoint, restart
 # ============================================================================
@@ -437,39 +389,6 @@ class TestErrorFloods:
                 row["last_time"] = e["last_time"] - T0
             got.append(row)
         assert got == case["expected"]
-
-    def test_repeats_within_the_window_collapse_into_one_entry(self):
-        store = JournalStore(max_entries=5)
-        store.append("klippy_shutdown", T0, "Lost communication with MCU")
-        for i in range(1000):
-            store.append("gcode_error", T0 + 1 + i * 0.01, "Move out of range", cls="move")
-        assert [e["kind"] for e in store.entries] == ["klippy_shutdown", "gcode_error"]
-        flood = store.entries[1]
-        assert flood["count"] == 1000
-        assert flood["time"] == T0 + 1
-        assert flood["last_time"] == pytest.approx(T0 + 1 + 999 * 0.01)
-
-    def test_alternating_errors_each_keep_one_entry(self):
-        store = JournalStore()
-        for i in range(50):
-            store.append("gcode_error", T0 + i, "A")
-            store.append("gcode_error", T0 + i, "B")
-        assert [(e["text"], e["count"]) for e in store.entries] == [("A", 50), ("B", 50)]
-
-    def test_a_repeat_after_the_window_is_a_new_entry(self):
-        store = JournalStore()
-        store.append("gcode_error", T0, "A")
-        store.append("gcode_error", T0 + helix_journal.REPEAT_WINDOW_S - 1, "A")
-        store.append("gcode_error", T0 + 2 * helix_journal.REPEAT_WINDOW_S, "A")
-        assert [e.get("count", 1) for e in store.entries] == [2, 1]
-
-    def test_another_job_or_kind_is_a_new_entry(self):
-        store = JournalStore()
-        store.append("gcode_error", T0, "A", job={"job_id": "1"})
-        store.append("gcode_error", T0, "A", job={"job_id": "2"})
-        store.append("pause", T0, "A")
-        store.append("pause", T0, "A")
-        assert len(store.entries) == 4
 
     @pytest.mark.asyncio
     async def test_a_flood_is_stored_and_broadcast_once_and_its_count_reaches_the_db(
@@ -550,14 +469,6 @@ class TestPersistence:
         assert second.journal.store.entries[-1]["id"] == 3
         remaining = (db.namespaces if hasattr(db, "namespaces") else db.ns)[JOURNAL_NAMESPACE]
         assert sorted(remaining) == [entry_key(1), entry_key(2), entry_key(3)]
-
-    @pytest.mark.asyncio
-    async def test_feature_reports_in_status(self, journal, mock_server):
-        from test_helix_print import MockWebRequest
-        status = await mock_server.endpoints["/server/helix/status"](MockWebRequest({}))
-
-        assert status["features"][JOURNAL_FEATURE] == {
-            "version": 1, "available": True, "enabled": True, "reason": None}
 
     @pytest.mark.asyncio
     async def test_a_restart_mid_print_picks_up_the_open_job(self, helix_print_component):

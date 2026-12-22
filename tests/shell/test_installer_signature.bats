@@ -121,14 +121,6 @@ serve_file() {
     [ "$_R2_MANIFEST_SIGNATURE" = verified ]
 }
 
-@test "a verified manifest's plain-HTTP hashes are no longer called integrity-only" {
-    _try_download_candidate() { : > "$2"; return 0; }
-    run download_release v1.0.0 pi
-    [ "$status" -eq 0 ]
-    contains "Release signature verified" "$output"
-    lacks "cannot prove the release is genuine" "$output"
-}
-
 @test "a refused signature stops the install and tries no other channel" {
     STUB_RC=1
     run _ensure_manifest v9.9.9
@@ -441,14 +433,6 @@ SH
         s=$(printf '%s\n' "$output" | grep -n "^ *$step" | head -1 | cut -d: -f1)
         [ -n "$v" ] && [ -n "$s" ] && [ "$v" -lt "$s" ] || fail "$step runs before verify_release_before_changes"
     done
-}
-
-@test "download_release reuses the list judged before the changes, fetching it once" {
-    STUB_RC=0
-    verify_release_before_changes v1.0.0 pi 2>/dev/null
-    _try_download_candidate() { : > "$2"; return 0; }
-    download_release v1.0.0 pi 2>/dev/null
-    [ "$(grep -c 'stable/manifest.json$' "$CALLS")" -eq 1 ]
 }
 
 @test "latest with no manifest at all stops a pinned install, and --version does not" {

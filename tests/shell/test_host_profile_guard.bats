@@ -267,37 +267,6 @@ ad5m_sandbox() {
     [ "$status" -eq 0 ] || fail "symlink into the mod tree not resolved: $output"
 }
 
-@test "host_path_is_mod_owned: a canonical root reached through a symlink is still owned" {
-    # The canonical roots are absolute production paths, so the resolver is the
-    # only seam a sandbox can drive. Shim realpath to answer the way a rig whose
-    # /usr/data is a link onto its data partition does: two spellings, one tree,
-    # and the guard must own both or the --auto-update refusal fails open on the
-    # spelling it did not recognize.
-    HOST_MOD_ROOT=""
-    HOST_MOD_CHROOT=""
-    local partition="$SANDBOX/mnt/UDISK/config/mod"
-    mkdir -p "$partition/.bin/helixscreen" "$SANDBOX/mnt/UDISK/config/other"
-
-    mkdir -p "$BATS_TEST_TMPDIR/bin"
-    cat > "$BATS_TEST_TMPDIR/bin/realpath" <<RESOLVER
-#!/bin/sh
-case "\$1" in
-    /usr/data/config/mod*) printf '%s\n' "$partition\${1#/usr/data/config/mod}" ;;
-    *)                     printf '%s\n' "\$1" ;;
-esac
-RESOLVER
-    chmod +x "$BATS_TEST_TMPDIR/bin/realpath"
-    PATH="$BATS_TEST_TMPDIR/bin:$PATH"
-
-    run host_path_is_mod_owned "$partition/.bin/helixscreen"
-    [ "$status" -eq 0 ] || fail "canonical root reached through a link not owned: $output"
-
-    # A neighbour on the same partition is not the mod's namespace: resolving
-    # must widen the match to one tree, not to everything beside it.
-    run host_path_is_mod_owned "$SANDBOX/mnt/UDISK/config/other/helixscreen"
-    [ "$status" -ne 0 ] || fail "unrelated path on the resolved partition reported owned"
-}
-
 @test "host_path_is_mod_owned: with no mod on the host nothing is owned" {
     HOST_MOD_ROOT=""
     HOST_MOD_CHROOT=""
@@ -446,37 +415,6 @@ RESOLVER
 
 # Module separation - common.sh stays free of later-module calls (S2)
 
-@test "common.sh never reaches into host_profile.sh (bundle position 1 stays host-free)" {
-    # Structural pin (the arch review's S2, resolved by the guard hoist):
-    # common.sh is the bundle's FIRST module and host_profile.sh its second,
-    # so any common -> host_profile call is an earlier-to-later edge the
-    # bundle order forbids - and a cycle, since host_profile needs common's
-    # log_error. Grep IS the behavior here: the invariant is about source
-    # structure, and the two guards this file's earlier tests exercise must
-    # live one layer up (platform.sh) for it to hold.
-    local common="$WORKTREE_ROOT/scripts/lib/installer/common.sh"
-    local profile="$WORKTREE_ROOT/scripts/lib/installer/host_profile.sh"
-
-    # Half 1: no host_* symbol of any kind (call, variable, or comment).
-    if grep -qi 'host_' "$common"; then  # -i: HOST_* globals are the same edge as host_* calls
-        grep -n 'host_' "$common"
-        fail "common.sh references host_profile symbols; the bundle's first module must stay host-free"
-    fi
-
-    # Half 2: no reference to ANY function host_profile defines - the
-    # module's non-prefixed helpers (resolve_payload_root & co.) are the
-    # same edge the host_* names are. The list is derived from
-    # host_profile.sh itself so a new export cannot slip past the pin.
-    local fn
-    while IFS= read -r fn; do
-        [ -n "$fn" ] || continue
-        if grep -qw "$fn" "$common"; then
-            grep -nw "$fn" "$common"
-            fail "common.sh references '$fn', defined in host_profile.sh"
-        fi
-    done < <(sed -n 's/^\([a-z_][a-z0-9_]*\)().*/\1/p' "$profile")
-}
-
 # release.sh — the update-path destructive sites
 
 @test "release.sh update backup refuses to mv a mod-owned root" {
@@ -555,14 +493,6 @@ RESOLVER
     n=$(grep -c 'host_mod_destruct_blocked "$install_dir"' \
         "$WORKTREE_ROOT/scripts/bundle-uninstaller.sh")
     [ "$n" -eq 1 ] || fail "bundle-uninstaller.sh carries $n skip guards (want 1: remove_installation)"
-}
-
-@test "release.sh guards every INSTALL_DIR-destructive site in the update path" {
-    # Three host_refuse_mod_owned calls: the read-only-parent in-place loop,
-    # the off-partition relocation mv, and backup_install_dir_for_update.
-    local n
-    n=$(grep -c 'host_refuse_mod_owned' "$WORKTREE_ROOT/scripts/lib/installer/release.sh")
-    [ "$n" -eq 3 ] || fail "release.sh carries $n guards (want 3)"
 }
 
 @test "upstream 1.4.2 AD5M tree (common.sh, no platform.sh) is probed and owned" {

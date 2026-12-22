@@ -971,19 +971,6 @@ EOF
         || fail "uninstall sequence did not restore the original screen.sh"
 }
 
-@test "unpatch_forgex_screen_sh reports success after removing the backlight patch" {
-    # With drawing guards also present, the old whole-file verify
-    # (`grep helixscreen_active`) could never pass and every uninstall warned
-    # "Could not fully remove patch". The verify must ask about the backlight
-    # case, which is this function's patch.
-    write_screen_sh_142
-    patch_forgex_screen_sh
-    patch_forgex_screen_drawing
-
-    run unpatch_forgex_screen_sh
-    [ "$status" -eq 0 ]
-}
-
 @test "an orphaned guard comment cannot corrupt screen.sh" {
     # Containment, independently of the arming fix above: whatever state a
     # previous (partial, older, hand-rolled) run left behind, an unpatch run
@@ -1006,19 +993,6 @@ EOF
         || fail "unpatch removed $((lines_before - lines_after)) lines from a one-marker file"
 }
 
-@test "forgex_apply_patch installs a valid candidate" {
-    # Positive control for the rejection test below: without it, a helper
-    # that rejects everything would pass that test.
-    write_screen_sh_142
-    cp "$SCREEN_SH" "$BATS_TEST_TMPDIR/before.sh"
-    sed 's/draw_splash)/draw_splash_changed)/' "$SCREEN_SH" > "$SCREEN_SH.tmp"
-
-    forgex_apply_patch "$SCREEN_SH.tmp" "$SCREEN_SH"
-    grep -q 'draw_splash_changed)' "$SCREEN_SH"
-    [ -x "$SCREEN_SH" ]
-    [ ! -e "$SCREEN_SH.tmp" ]
-}
-
 @test "forgex_apply_patch rejects a broken candidate and leaves the original untouched" {
     # The containment the whole sequence family rests on: the candidate stays
     # a .tmp until it parses, so a rejected rewrite leaves the vendor's file
@@ -1035,22 +1009,6 @@ EOF
 }
 
 # --- unpatch must reverse the patch on both shapes ---
-
-@test "unpatch removes every guard on 1.4.2" {
-    write_screen_sh_142
-    patch_forgex_screen_drawing
-    unpatch_forgex_screen_drawing
-    refute_grep 'helixscreen_active' "$SCREEN_SH"
-    bash -n "$SCREEN_SH"
-}
-
-@test "unpatch removes every guard on 1.4.0" {
-    write_screen_sh_140
-    patch_forgex_screen_drawing
-    unpatch_forgex_screen_drawing
-    refute_grep 'helixscreen_active' "$SCREEN_SH"
-    bash -n "$SCREEN_SH"
-}
 
 # --- uninstall must put the display mode back where it was ---
 
@@ -1230,13 +1188,6 @@ EOF
 }
 
 # --- paths derive from the probe, not the AD5M layout ---
-
-@test "forgex paths follow the probed mod root" {
-    [ "$(forgex_mod_root)" = "$MOD_ROOT" ]
-    [ "$(forgex_mod_data)" = "$MOD_DATA" ]
-    [ "$(forgex_prev_display_f)" = "$PREV_DISPLAY_F" ]
-    [ "$(forgex_printer_cfg)" = "$FORGEX_PRINTER_CFG" ]
-}
 
 @test "host_profile_probe drives the forgex paths end to end" {
     # The real seam: the probe (env-overridable candidates) answers

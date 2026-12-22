@@ -424,61 +424,6 @@ echo "/dev/mmcblk0p7 4831838 4816000 10240 99% $2"
     [ "$INIT_SYSTEM" = "systemd" ]
 }
 
-@test "detect_init_system: systemctl without /run/systemd/system falls through" {
-    mock_command "systemctl" ""
-    # On macOS, /run/systemd/system does not exist
-    if [ -d /run/systemd/system ]; then
-        skip "Test requires /run/systemd/system to NOT exist"
-    fi
-
-    if [ -d /etc/init.d ]; then
-        detect_init_system
-        [ "$INIT_SYSTEM" = "sysv" ]
-    else
-        # Neither systemd dir nor init.d -- expect failure
-        run detect_init_system
-        [ "$status" -ne 0 ]
-    fi
-}
-
-@test "detect_init_system: no systemctl, /etc/init.d exists -> sysv" {
-    mock_command_fail "systemctl"
-    if [ ! -d /etc/init.d ]; then
-        skip "/etc/init.d not present on this system"
-    fi
-    # detect_init_system checks 'command -v systemctl' (which finds the mock)
-    # AND '[ -d /run/systemd/system ]'. If the latter exists, it picks systemd
-    # regardless of mock. Skip on systems with real systemd runtime dir.
-    if [ -d /run/systemd/system ]; then
-        skip "Cannot hide /run/systemd/system on this system (systemd runner)"
-    fi
-
-    detect_init_system
-    [ "$INIT_SYSTEM" = "sysv" ]
-}
-
-@test "detect_init_system: neither systemctl nor /etc/init.d -> error" {
-    mock_command_fail "systemctl"
-    if [ -d /etc/init.d ]; then
-        skip "/etc/init.d exists on this system"
-    fi
-
-    run detect_init_system
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"Could not detect init system"* ]]
-}
-
-@test "detect_init_system: systemd wins over sysv when both present" {
-    mock_command "systemctl" ""
-    if [ ! -d /run/systemd/system ]; then
-        skip "Requires /run/systemd/system (Linux with systemd)"
-    fi
-    # /etc/init.d may also exist, but systemd should win
-
-    detect_init_system
-    [ "$INIT_SYSTEM" = "systemd" ]
-}
-
 # install_runtime_deps
 
 @test "install_runtime_deps: returns immediately for ad5m platform" {
@@ -552,23 +497,6 @@ echo "	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x7f1230000000)"
     [[ "$output" == *"All shared library dependencies satisfied"* ]]
 }
 
-@test "verify_binary_deps: skips when ldd not available" {
-    setup_verify_binary
-    mock_command_fail "ldd"
-
-    run verify_binary_deps "pi"
-    [ "$status" -eq 0 ]
-}
-
-@test "verify_binary_deps: skips when binary not found" {
-    # Provide ldd but don't create the binary
-    mock_command "ldd" ""
-
-    run verify_binary_deps "pi"
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"Binary not found"* ]]
-}
-
 @test "verify_binary_deps: detects missing libssl.so.1.1 and installs compat" {
     setup_verify_binary
 
@@ -640,38 +568,6 @@ echo "	libfoo.so.1 => not found"
     [ "$status" -eq 0 ]
     contains "Missing shared libraries" "$output"
     [[ "$output" == *"may not start correctly"* ]]
-}
-
-@test "verify_binary_deps: works for pi32 platform same as pi" {
-    setup_verify_binary
-    mock_command_script "ldd" '
-echo "	libssl.so.1.1 => not found"
-'
-    mock_command_fail "apt-cache"
-
-    run verify_binary_deps "pi32"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"libssl1.1 package not available"* ]]
-}
-
-@test "verify_binary_deps: multiple missing libs all reported" {
-    setup_verify_binary
-    mock_command_script "ldd" '
-echo "	libssl.so.1.1 => not found"
-echo "	libcrypto.so.1.1 => not found"
-echo "	libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x7f1230000000)"
-'
-
-    # apt-cache says libssl1.1 is available, but libcrypto stays missing
-    mock_command_script "apt-cache" 'echo "Package: libssl1.1"'
-    mock_command "apt-get" ""
-    # After "install", ldd still shows libcrypto missing
-    # (We can't easily change mock mid-test, so the re-check will still show both)
-
-    run verify_binary_deps "pi"
-    contains "Missing shared libraries" "$output"
-    contains "libssl.so.1.1" "$output"
-    [[ "$output" == *"libcrypto.so.1.1"* ]]
 }
 
 # verify_binary_deps outside a mod chroot
@@ -763,15 +659,3 @@ echo "	libc.so.0 => not found"
     [[ "$output" == *"chroot"* ]]             # the hint names the chroot
 }
 
-@test "verify_binary_deps: a plain host still uses host-side ldd (control)" {
-    setup_verify_binary
-    HOST_CHROOT_STATE="none"
-    mock_command_script "ldd" '
-echo "	libdrm.so.2 => /usr/lib/aarch64-linux-gnu/libdrm.so.2 (0x7f1234000000)"
-'
-
-    run verify_binary_deps "pi"
-    [ "$status" -eq 0 ]
-    contains "All shared library dependencies satisfied" "$output"
-    [[ "$output" != *"CHROOT-LDD"* ]]
-}

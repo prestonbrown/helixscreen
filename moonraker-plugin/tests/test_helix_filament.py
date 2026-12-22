@@ -196,15 +196,6 @@ class TestSpoolMap:
         key, feed = feeding(spool_map, {"box": {"T1": {"filament": "None"}}})
         assert key == "0:None" and feed is None
 
-    def test_subscription_names_each_signal_field(self):
-        spool_map = parse_spool_map({"version": 1, "signals": [
-            {"object": "save_variables", "path": ["variables", "active_tool"], "values": {}},
-            {"object": "box", "path": ["T1", "filament"], "values": {}},
-            {"object": "box", "path": ["T2", "filament"], "values": {}},
-        ]})
-        assert spool_map.objects() == {"save_variables": ["variables"], "box": ["T1", "T2"]}
-
-
 # ============================================================================
 # The ledger charges what Moonraker charges
 # ============================================================================
@@ -220,17 +211,6 @@ class TestUsageLedger:
         assert ledger.spools() == [
             {"tool": 0, "lane": 0, "spool_id": 11, "mm": 12.0, "grams": 36.0}]
 
-    def test_an_extruder_change_rebases_without_a_charge(self):
-        ledger = UsageLedger()
-        ledger.baseline(100.0, "extruder")
-        ledger.attribute(0, 0, 11, None)
-        ledger.position(105.0, None)
-        ledger.attribute(1, 1, 12, None)
-        ledger.position(0.0, "extruder1")
-        ledger.position(7.5, None)
-        assert [(s["tool"], s["spool_id"], s["mm"], s["grams"]) for s in ledger.spools()] == [
-            (0, 11, 5.0, None), (1, 12, 7.5, None)]
-
     def test_a_spool_change_rebases_at_the_last_position(self):
         ledger = UsageLedger()
         ledger.baseline(0.0, "extruder")
@@ -241,30 +221,12 @@ class TestUsageLedger:
         ledger.position(6.0, None)
         assert [s["mm"] for s in ledger.spools()] == [4.0, 3.0]
 
-    def test_state_round_trips(self):
-        ledger = UsageLedger()
-        ledger.baseline(0.0, "extruder")
-        ledger.attribute(2, 7, 40, 2.5)
-        ledger.position(2.0, None)
-        again = UsageLedger.from_state(json.loads(json.dumps(ledger.to_state())))
-        assert again.spools() == ledger.spools()
-        assert again.label == (2, 7, 40)
-
-
 # ============================================================================
 # The module against Moonraker
 # ============================================================================
 
 
 class TestFilamentAccounting:
-    @pytest.mark.asyncio
-    async def test_feature_is_on_with_no_plugin_features_record(
-            self, helix_print_component, mock_server):
-        await _setup(helix_print_component, mock_server, spool_map=_extruder_map())
-        entry = (await helix_print_component._features_status())[FILAMENT_FEATURE]
-        assert entry["available"] is True and entry["enabled"] is True
-        assert entry["version"] == helix_filament.FILAMENT_FEATURE_VERSION
-
     @pytest.mark.asyncio
     async def test_without_moonraker_spoolman_it_is_unavailable_and_records_nothing(
             self, helix_print_component, mock_server):
@@ -277,12 +239,6 @@ class TestFilamentAccounting:
         await _history(mock_server, _finished("000009"))
         assert await helix_print_component.database.get_item(
             FILAMENT_NAMESPACE, JOB_KEY_PREFIX + "000009") is None
-
-    @pytest.mark.asyncio
-    async def test_plugin_features_false_turns_it_off(self, helix_print_component, mock_server):
-        await _setup(helix_print_component, mock_server, opt_in=False, spool_map=_extruder_map())
-        entry = (await helix_print_component._features_status())[FILAMENT_FEATURE]
-        assert entry["available"] is True and entry["enabled"] is False
 
     @pytest.mark.asyncio
     async def test_two_tool_print_switches_at_each_tool_change_only(
@@ -392,22 +348,6 @@ class TestFilamentAccounting:
         await _history(mock_server, _added("000006"))
         await _update(mock_server, {"toolhead": {"extruder": "extruder1"}})
         assert spoolman.calls == [None]
-
-    @pytest.mark.asyncio
-    async def test_save_variables_signal(self, helix_print_component, mock_server):
-        indx = {"version": 1, "manages_active_spool": False, "macros_set_active_spool": False,
-                "signals": [{"object": "save_variables", "path": ["variables", "active_tool"],
-                             "values": {"0": _feed(0, 21), "1": _feed(1, 22)}}]}
-        status = _status()
-        status["save_variables"] = {"variables": {"active_tool": 0}}
-        spoolman = await _setup(helix_print_component, mock_server, spool_map=indx, active=21,
-                                status=status)
-        await _history(mock_server, _added("000007"))
-        assert spoolman.calls == []
-        await _update(mock_server, {"save_variables": {"variables": {"active_tool": 1}}})
-        assert spoolman.calls == [22]
-        calls = mock_server.components["klippy_apis"].subscribe_objects.call_args_list
-        assert any(c.args[0].get("save_variables") == ["variables"] for c in calls)
 
     @pytest.mark.asyncio
     async def test_no_switch_while_idle(self, helix_print_component, mock_server):

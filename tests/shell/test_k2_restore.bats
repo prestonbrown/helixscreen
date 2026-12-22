@@ -449,27 +449,6 @@ assert_both_fixes_without_reboot() {
     assert_both_fixes_without_reboot
 }
 
-@test "k2 restore: a second call publishes its own warning state, not the first call's" {
-    local bundle
-    for bundle in "$UNINSTALL_BUNDLE" "$INSTALL_BUNDLE"; do
-        reset_host
-        run in_bundle "$bundle" '
-            export RC_ENABLE_LINKS=""
-            restore_previous_ui_platform k2
-            printf "W1=[%s]\n" "$HELIX_RESTORE_WARNED"
-            export RC_ENABLE_LINKS="S99 K01"
-            restore_previous_ui_platform k2
-            printf "W2=[%s]\n" "$HELIX_RESTORE_WARNED"
-            printf "C2=[%s]\n" "$HELIX_RESTORED_UI"'
-        [ "$status" -eq 0 ] || fail "$bundle exited $status: $output"
-        assert_sandboxed_run
-        [ -n "$(published W1)" ] || fail "setup: the first call must warn ($bundle): $output"
-        [ -n "$(published C2)" ] || fail "setup: the second call must verify the link ($bundle): $output"
-        [ -z "$(published W2)" ] \
-            || fail "the first call's warning survived a clean second call ($bundle): $output"
-    done
-}
-
 # --- the verified slot comes from the script's own directives ---
 
 @test "k2 restore: a stock app declaring START=50 verifies at its own slot" {

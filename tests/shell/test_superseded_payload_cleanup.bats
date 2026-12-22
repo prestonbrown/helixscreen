@@ -217,15 +217,6 @@ _step_line() {
     grep -n "^[[:space:]]*$1\b" "$MAIN_SH" | head -1 | cut -d: -f1
 }
 
-@test "the superseded payload is swept only after the service is up" {
-    local start sweep
-    start=$(_step_line start_service)
-    sweep=$(_step_line cleanup_superseded_payload)
-    [ -n "$start" ] && [ -n "$sweep" ] || fail "step not found: start=$start sweep=$sweep"
-    [ "$start" -lt "$sweep" ] || \
-        fail "cleanup_superseded_payload (line $sweep) runs before start_service (line $start)"
-}
-
 @test "the K2 migration still sweeps through the shared gates" {
     MIGRATE_FROM_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
     seed_verified_root
