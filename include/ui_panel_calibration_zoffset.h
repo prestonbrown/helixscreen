@@ -198,8 +198,13 @@ class ZOffsetCalibrationPanel : public OverlayBase {
      * @param message Status message
      */
     void on_calibration_result(bool success, const std::string& message);
-    /// Records an accepted offset the user kept, outside a guided run.
-    void record_kept_result();
+    /// Records an accepted offset the user kept, outside a guided run. @p staged is the
+    /// value ACCEPT staged for SAVE_CONFIG, when known.
+    void record_kept_result(std::optional<double> staged);
+    /// record_kept_result() with the staged value read from Klipper first.
+    void record_kept_result_from_pending();
+    /// What ACCEPT staged, as the result page read it; survives the save that clears it.
+    std::optional<double> staged_z_;
 
     /// What a state holds: warming and probing move or heat the machine; the paper
     /// test also needs the user's hands, so the screen stays awake through it.

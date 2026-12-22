@@ -624,16 +624,39 @@ bool ZOffsetCalibrationPanel::wants_warm_bed() const {
     return lv_subject_get_int(&warm_bed_subject_) == 1;
 }
 
-void ZOffsetCalibrationPanel::record_kept_result() {
+void ZOffsetCalibrationPanel::record_kept_result(std::optional<double> staged) {
     // A guided run records its steps itself, with its own summary.
     if (run_done_ || !api_) {
         return;
     }
-    const double z = run_strategy() == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED
-                         ? static_cast<double>(cumulative_z_delta_)
-                         : static_cast<double>(final_offset_);
-    helix::calibration::CalibrationHistory::instance().record(
-        *api_, "z_offset", helix::calibration::format_z_offset(z), {{"z_offset", z}});
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    // The same values a guided run records: the delta a firmware-managed accept applied, the
+    // value ACCEPT staged for SAVE_CONFIG, or the Z position accepted at when none is staged.
+    if (run_strategy() == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED) {
+        const double z = cumulative_z_delta_;
+        history.record(*api_, "z_offset", helix::calibration::format_z_offset(z),
+                       {{"z_offset", z}});
+    } else if (staged) {
+        history.record(*api_, "z_offset", helix::calibration::format_z_offset(*staged),
+                       {{"z_offset", *staged}});
+    } else {
+        history.record(*api_, "z_offset",
+                       fmt::format(fmt::runtime(lv_tr("Accepted at Z {:.3f} mm")), final_offset_),
+                       {{"accepted_z", final_offset_}});
+    }
+}
+
+void ZOffsetCalibrationPanel::record_kept_result_from_pending() {
+    if (run_done_ || !api_) {
+        return;
+    }
+    api_->advanced().get_save_config_pending_items(
+        lifetime_.bg_cb("ZOffsetCal.record_pending",
+                        [this](const nlohmann::json& pending) {
+                            record_kept_result(helix::calibration::staged_z_offset(pending));
+                        }),
+        lifetime_.bg_cb("ZOffsetCal.record_pending_error",
+                        [this](const MoonrakerError&) { record_kept_result(std::nullopt); }));
 }
 
 void ZOffsetCalibrationPanel::finish_run(RunEnd end) {
@@ -1120,7 +1143,7 @@ void ZOffsetCalibrationPanel::send_accept() {
                 spdlog::info("[ZOffsetCal] SET_GCODE_OFFSET applied — firmware/macros handle save");
                 tok.defer("ZOffsetCalibrationPanel::on_calibration_result(gcode_offset_ok)",
                           [this]() {
-                              record_kept_result();
+                              record_kept_result(std::nullopt);
                               on_calibration_result(true, "");
                           });
             },
@@ -1147,7 +1170,7 @@ void ZOffsetCalibrationPanel::send_accept() {
             [this, tok]() {
                 tok.defer("ZOffsetCalibrationPanel::on_calibration_result(accept_nosave_ok)",
                           [this]() {
-                              record_kept_result();
+                              record_kept_result_from_pending();
                               on_calibration_result(true, "");
                           });
             },
@@ -1361,6 +1384,7 @@ void ZOffsetCalibrationPanel::show_review() {
     const auto publish = [this, before, position](const nlohmann::json& pending) {
         lv_subject_set_int(&accepting_subject_, 0);
         const auto staged = helix::calibration::staged_z_offset(pending);
+        staged_z_ = staged;
         const std::string after =
             staged ? helix::calibration::format_z_offset(*staged) : std::string();
         const auto facts = helix::calibration::staged_result_facts(
@@ -1415,7 +1439,7 @@ void ZOffsetCalibrationPanel::save_staged_result() {
     helix::zoffset::save_accepted_calibration(
         api_, save_config_watch_, run_strategy(), helix::SharedCallback<void()>([this, token]() {
             token.defer("ZOffsetCalibrationPanel::on_calibration_result(save_ok)", [this]() {
-                record_kept_result();
+                record_kept_result(staged_z_);
                 on_calibration_result(true, "");
             });
         }),
@@ -1432,7 +1456,7 @@ void ZOffsetCalibrationPanel::handle_result_keep() {
     }
     // ACCEPT staged it: Klipper keeps it until a save or a restart; nothing to send.
     spdlog::info("[ZOffsetCal] Result: Keep for Now");
-    record_kept_result();
+    record_kept_result(staged_z_);
     set_state(State::IDLE);
     helix::nav::go_back();
 }
