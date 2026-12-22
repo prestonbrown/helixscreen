@@ -103,6 +103,8 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
 #endif
                             public helix::IUnitLink {
   public:
+    [[nodiscard]] helix::ams::SkewSupport skew_support() const override;
+
     // PRIVATE namespace: lane_data belongs to the Happy Hare plugin, same as
     // AFC. See AmsBackendAfc for the full rationale. Listed in
     // private_lane_record_namespaces().
@@ -803,6 +805,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
      */
     void apply_selector_type_config(const nlohmann::json& settings,
                                     const nlohmann::json& live_mmu_machine);
+
+    /// Blobifier parks at the far edge of the bed, so under skew correction it needs the
+    /// margin its _BLOBIFIER_VARS keeps for that.
+    void apply_blobifier_config(const nlohmann::json& settings);
+    bool blobifier_skew_margin_ = false; ///< guarded by mutex_
 
     /**
      * @brief Load speed/distance defaults, then re-apply persisted overrides

@@ -46,6 +46,8 @@ namespace tio = ::helix::text_io;
 
 namespace {
 
+constexpr const char* kBlobifierMargin = "variable_skew_correction";
+
 /// The range a drying request is judged against. Happy Hare states only
 /// heater_max_temp; the floor is DryerInfo's default. A ceiling configured below that
 /// floor drops the floor, so every target up to the heater's own ceiling stays open.
@@ -3022,6 +3024,22 @@ void AmsBackendHappyHare::apply_config_defaults(const nlohmann::json& settings,
     load_persisted_overrides();
 }
 
+void AmsBackendHappyHare::apply_blobifier_config(const nlohmann::json& settings) {
+    const nlohmann::json* vars = json_util::find_object(settings, "gcode_macro _blobifier_vars");
+    const bool margin = vars && vars->contains(kBlobifierMargin) &&
+                        json_util::find_object(settings, "gcode_macro blobifier");
+    std::lock_guard<std::mutex> lock(mutex_);
+    blobifier_skew_margin_ = margin;
+}
+
+helix::ams::SkewSupport AmsBackendHappyHare::skew_support() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!blobifier_skew_margin_)
+        return {};
+    return {helix::ams::SkewSupport::Kind::NeedsMargin, "gcode_macro _blobifier_vars",
+            kBlobifierMargin};
+}
+
 void AmsBackendHappyHare::query_config_from_printer() {
     if (!client_) {
         return;
@@ -3091,6 +3109,7 @@ void AmsBackendHappyHare::query_config_from_printer() {
                 apply_selector_type_config(settings, *live_mm);
                 apply_bowden_lengths(*status);
                 apply_heater_config(settings, *live_mm, layout);
+                apply_blobifier_config(settings);
                 emit_event(EVENT_STATE_CHANGED);
                 apply_config_defaults(settings, layout);
             });

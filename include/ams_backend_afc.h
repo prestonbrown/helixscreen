@@ -212,6 +212,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 #endif
                       public helix::ITipForming {
   public:
+    [[nodiscard]] helix::ams::SkewSupport skew_support() const override;
+
     // The namespace is PRIVATE, deliberately NOT the shared "lane_data": AFC's
     // own plugin owns that one, deletes the whole namespace on every Klipper
     // boot and full-POSTs each lane record, so our data would not survive and
@@ -397,6 +399,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         /// [AFC] tool_cut and form_tip as Klipper read them; unset when not reported.
         std::optional<bool> tool_cut;
         std::optional<bool> form_tip;
+        /// _AFC_GLOBAL_VARS has variable_disable_skew_correction: its macros can switch
+        /// skew correction off around their moves.
+        bool disables_skew = false;
 #if HELIX_HAS_AMS_STATISTICS
         /// [AFC] tool_cut_threshold; unset when not reported.
         std::optional<int64_t> tool_cut_threshold;
@@ -2123,6 +2128,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     bool job_was_active_ = false;
 #endif
     std::optional<bool> afc_form_tip_setting_;
+    /// ConfigfileTopology::disables_skew.
+    bool afc_disables_skew_ = false;
     /// form_tip as the screen last switched it at runtime.
     std::optional<bool> form_tip_runtime_;
     /// One tip forming command with its answer (SET_TIP_FORMING, AFC_TOGGLE_MACRO).
