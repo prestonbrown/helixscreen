@@ -11,6 +11,8 @@
 #include "thumbnail_cache.h"
 
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -221,14 +223,29 @@ class ActivePrintMediaManager {
 
     /// Tell the per-material Z offset which material the print's start macro is
     /// given, reading it from the file's start call where that is the only
-    /// source. Main thread only.
-    void note_start_material(const std::string& gcode_path, const FileMetadata& metadata,
-                             const ThumbnailLoadContext& ctx);
-    /// The read behind note_start_material(). @p first stands in when the file
-    /// has no start call; a read that keeps failing leaves the material unknown.
-    void read_start_material(const std::string& gcode_path, size_t max_bytes,
-                             const std::string& first, const ThumbnailLoadContext& ctx,
-                             int retries_left);
+    /// source. @p metadata is null when Moonraker could not give it. Main
+    /// thread only.
+    void note_start_material(const std::string& gcode_path, const FileMetadata* metadata);
+
+    /// One read of the part of a file that holds its print start call.
+    struct StartMaterialRead {
+        std::string gcode_path;
+        /// Stands in when the file has no start call; unset when unknown.
+        std::optional<std::string> first_filament;
+        uint64_t offset = 0;
+        size_t length = 0;
+        /// The window is placed on the file's first commands, so a start call
+        /// missing from it is missing from the file.
+        bool covers_start = false;
+        int retries_left = 1;
+        uint32_t generation = 0;
+    };
+    /// A read that keeps failing, or that may have stopped short of the start
+    /// call, leaves the material unknown rather than guessed.
+    void read_start_material(const StartMaterialRead& read);
+    /// The load the current read belongs to. Its own counter: the thumbnail
+    /// ladder moves thumbnail_load_generation_ within one file's load.
+    uint32_t start_material_generation_ = 0;
 
     PrinterState& printer_state_;
     IMoonrakerAPI* api_ = nullptr;

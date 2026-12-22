@@ -498,7 +498,17 @@ TEST_CASE("GCodeOpsDetector: a parameter of the print start call",
           Material(""));
     CHECK(print_start_param("G28\nM109 S220\n", "MATERIAL") == std::nullopt);
 
-    // Thumbnails ahead of the call, longer than the detector's default window.
+    // Only the command itself is the call, in any case, never the macro's name elsewhere.
+    CHECK(
+        print_start_param("SET_GCODE_VARIABLE MACRO=_START_PRINT_VARS VARIABLE=heat_soak VALUE=5\n"
+                          "  ; START_PRINT MATERIAL=PLA\n"
+                          "M117 PRINT_START\n"
+                          "  start_print BED_TEMP=80 MATERIAL=PETG ; MATERIAL=PLA\n",
+                          "MATERIAL") == Material("PETG"));
+    CHECK(print_start_param("START_PRINT BED_TEMP=80 ; MATERIAL=PLA\n", "MATERIAL") ==
+          Material(""));
+
+    // Thumbnails ahead of the call, longer than a scan's default window.
     std::string head;
     for (int i = 0; i < 1500; ++i) {
         head += "; " + std::string(76, 'A') + "\n";

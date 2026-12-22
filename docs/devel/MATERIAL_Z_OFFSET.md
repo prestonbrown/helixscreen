@@ -149,8 +149,10 @@ refuses anything ending in `SAVE_CONFIG` while a job holds the machine.
   from the head of the file (`ActivePrintMediaManager::note_start_material()`,
   `gcode::print_start_param()`). The metadata's filament list names every filament of the project,
   printed or not, so its first entry is only the fallback: for a file with no `START_PRINT` or
-  `PRINT_START` call, and a `.3mf` archive. Until the read answers, no save is offered. A read
-  that fails twice leaves the material unknown (`material_unreadable()`): Save stays offered for
+  `PRINT_START` call, and a `.3mf` archive. Until the read answers, no save is offered. The
+  read is a window around Moonraker's `gcode_start_byte`, past any thumbnails; when the metadata
+  fails or has no start byte it is the first 200 KB. A read that fails twice, or a first 200 KB
+  that ends before a start call, leaves the material unknown (`material_unreadable()`): Save stays offered for
   the user's own Z steps, writes nothing, never folds into the probe, and says which value to
   enter by hand in the Settings overlay.
 - **An empty material** (the slicer passed none) is DEFAULT, for applying and for saving.

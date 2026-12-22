@@ -12,7 +12,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <limits>
 
 namespace helix {
 namespace gcode {
@@ -490,16 +489,17 @@ GCodeOpsDetector::find_first_command(std::string_view content,
 }
 
 std::optional<std::string> print_start_param(std::string_view head, std::string_view key) {
-    // The caller bounds the read; embedded thumbnails alone can pass the
-    // default window.
-    DetectionConfig config;
-    config.max_scan_bytes = std::numeric_limits<size_t>::max();
-    config.max_scan_lines = std::numeric_limits<int>::max();
-    const PrintStartCallInfo call = GCodeOpsDetector(config).scan_content(head).print_start;
-    if (!call.found) {
-        return std::nullopt;
+    for (std::string_view line : helix::text_io::lines(head)) {
+        // The command word itself, never a mention of the macro's name in a
+        // comment or another command's parameters.
+        const std::string command = helix::text_io::to_upper(GCodeOpsDetector::command_word(line));
+        if (command != "START_PRINT" && command != "PRINT_START") {
+            continue;
+        }
+        const std::string_view call = line.substr(0, line.find(';'));
+        return std::string(helix::text_io::trim(gcode_param_value(call, key).value_or("")));
     }
-    return std::string(helix::text_io::trim(gcode_param_value(call.raw_line, key).value_or("")));
+    return std::nullopt;
 }
 
 } // namespace gcode
