@@ -8,7 +8,7 @@
 #include "ui_dryer_presentation.h"
 #include "ui_temp_display.h"
 #include "ui_temperature_utils.h"
-#include "ui_wizard_appearance.h"
+#include "ui_wizard_region_units.h"
 
 #include "../../src/ui/panel_widgets/callout_chip.h"
 #include "../../src/ui/panel_widgets/host_health_layout.h"
@@ -333,7 +333,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     erase_display_key("date_format");
     display.set_timezone("America/Chicago");
 
-    auto* step = helix::wizard::get_wizard_appearance_step();
+    auto* step = helix::wizard::get_wizard_region_units_step();
     step->register_callbacks();
     REQUIRE(step->create(test_screen()) != nullptr);
     CHECK(display.get_temp_unit() == kF);

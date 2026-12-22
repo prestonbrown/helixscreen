@@ -2525,6 +2525,7 @@
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." en="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again."/>
   <translation tag="HelixScreen is detecting your display orientation" en="HelixScreen is detecting your display orientation"/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." en="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile."/>
+  <translation tag="HelixScreen restarts when you press Next, to apply the new size." en="HelixScreen restarts when you press Next, to apply the new size."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." en="HelixScreen will integrate with your filament changer for multi-spool/color print operations."/>
   <translation tag="HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect." en="HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect."/>
   <translation tag="HelixScreen {} is available — tap Update" en="HelixScreen {} is available — tap Update"/>
@@ -4008,6 +4009,7 @@
   <translation tag="Pick the Lane Here" en="Pick the Lane Here"/>
   <translation tag="Pick the best band" en="Pick the best band"/>
   <translation tag="Pick the material below" en="Pick the material below"/>
+  <translation tag="Pick the size and look of the screen. You can change these later in Settings." en="Pick the size and look of the screen. You can change these later in Settings."/>
   <translation tag="Pick up" en="Pick up"/>
   <translation tag="Pick up and park each tool in turn" en="Pick up and park each tool in turn"/>
   <translation tag="Pick up the tool, heat it, and pull the filament out" en="Pick up the tool, heat it, and pull the filament out"/>
@@ -4495,6 +4497,8 @@
   <translation tag="Refresh Interval" en="Refresh Interval"/>
   <translation tag="Refresh RFID" en="Refresh RFID"/>
   <translation tag="Refresh Spoolman" en="Refresh Spoolman"/>
+  <translation tag="Region &amp; Units" en="Region &amp; Units"/>
+  <translation tag="RegionUnits" en="RegionUnits"/>
   <translation tag="Reheating..." en="Reheating..."/>
   <translation tag="Reinstall it afterwards by following {}." en="Reinstall it afterwards by following {}."/>
   <translation tag="Reinstall it afterwards." en="Reinstall it afterwards."/>
@@ -5053,6 +5057,7 @@
   <translation tag="Set max_accel to your highest." en="Set max_accel to your highest."/>
   <translation tag="Set temperature between {} and {}" en="Set temperature between {} and {}"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" en="Set the X and Y belts with the motorized tensioners"/>
+  <translation tag="Set the clock, date and units. You can change any of these later in Settings." en="Set the clock, date and units. You can change any of these later in Settings."/>
   <translation tag="Set the clock, theme and units. You can change any of these later in Settings." en="Set the clock, theme and units. You can change any of these later in Settings."/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" en="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle"/>
   <translation tag="Set the filament type for this head in the filament panel, then resume." en="Set the filament type for this head in the filament panel, then resume."/>

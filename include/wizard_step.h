@@ -18,6 +18,7 @@ enum class StepId {
     TouchCalibration = 0,
     Language,
     Appearance,
+    RegionUnits,
     ScreenPower,
     Wifi,
     Connection,
@@ -32,7 +33,7 @@ enum class StepId {
     Telemetry,
     Calibration,
 };
-inline constexpr int STEP_COUNT = 16;
+inline constexpr int STEP_COUNT = 17;
 
 // Plain data needed to decide skips — no LVGL, constructible in tests.
 struct StepContext {
@@ -60,6 +61,12 @@ class Step {
     virtual void cleanup() = 0;
     virtual bool is_validated() const {
         return true;
+    }
+    /// Called when Next is pressed on this step, before the wizard moves to
+    /// @p next. A step that restarts the app instead of leaving, and has stored
+    /// @p next as the step to reopen on, returns true and the wizard stays put.
+    virtual bool restarts_instead_of_leaving(StepId /*next*/) {
+        return false;
     }
 };
 

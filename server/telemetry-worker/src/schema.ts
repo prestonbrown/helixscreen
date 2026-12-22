@@ -120,6 +120,7 @@ export const WIZARD_STEPS = [
   "touch_calibration",
   "language",
   "appearance",
+  "region_units",
   "screen_power",
   "wifi",
   "connection",

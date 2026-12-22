@@ -2525,6 +2525,7 @@
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." tr="HelixScreen bu yazıcıda Moonraker&apos;ı yeniden başlatamıyor. Yazıcıyı kapatıp açın."/>
   <translation tag="HelixScreen is detecting your display orientation" tr="HelixScreen ekran yönünü algılıyor"/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." tr="HelixScreen, printer.cfg içindeki [include helix-plr/*.cfg] satırlarını kaldırır. Aynı klasörde yedek tutulur; etkinleşmesi için Klipper yeniden başlatılmalıdır. Baskıya devam edilirken artık yazıcının varsayılan tabla haritası kullanılır."/>
+  <translation tag="HelixScreen restarts when you press Next, to apply the new size." tr="Yeni boyutu uygulamak için İleri&apos;ye bastığınızda HelixScreen yeniden başlatılır."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." tr="HelixScreen, çok makaralı veya çok renkli baskılar için filament değiştirme sisteminizle bütünleşecek."/>
   <translation tag="HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect." tr="HelixScreen bu ayarı printer.cfg dosyasına yazar ve Klipper’ı yeniden başlatır. Yazıcının bağlantısı kısa süreli kesilir."/>
   <translation tag="HelixScreen {} is available — tap Update" tr="HelixScreen {} sürümü mevcut — Güncelle’ye dokunun"/>
@@ -4008,6 +4009,7 @@
   <translation tag="Pick the Lane Here" tr="Kanalı burada seç"/>
   <translation tag="Pick the best band" tr="En iyi şeridi seçin"/>
   <translation tag="Pick the material below" tr="Aşağıdaki malzemeyi seçin"/>
+  <translation tag="Pick the size and look of the screen. You can change these later in Settings." tr="Ekranın boyutunu ve görünümünü seçin. Bunları daha sonra Ayarlar&apos;dan değiştirebilirsiniz."/>
   <translation tag="Pick up" tr="Al"/>
   <translation tag="Pick up and park each tool in turn" tr="Her baskı kafasını sırayla alıp yuvasına park et"/>
   <translation tag="Pick up the tool, heat it, and pull the filament out" tr="Baskı kafasını alın, ısıtın ve filamenti çıkarın"/>
@@ -4495,6 +4497,8 @@
   <translation tag="Refresh Interval" tr="Yenileme Aralığı"/>
   <translation tag="Refresh RFID" tr="RFID&apos;yi Yenile"/>
   <translation tag="Refresh Spoolman" tr="Spoolman&apos;ı Yenile"/>
+  <translation tag="Region &amp; Units" tr="Bölge ve Birimler"/>
+  <translation tag="RegionUnits" tr="RegionUnits"/>
   <translation tag="Reheating..." tr="Yeniden ısıtılıyor..."/>
   <translation tag="Reinstall it afterwards by following {}." tr="Daha sonra {} yönergelerini izleyerek yeniden yükleyin."/>
   <translation tag="Reinstall it afterwards." tr="Daha sonra yeniden yükleyin."/>
@@ -5053,6 +5057,7 @@
   <translation tag="Set max_accel to your highest." tr="max_accel değerini en yüksek değere ayarlayın."/>
   <translation tag="Set temperature between {} and {}" tr="Sıcaklığı {} ile {} arasında ayarlayın"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" tr="X ve Y kayışlarını motorlu gergilerle ayarlayın"/>
+  <translation tag="Set the clock, date and units. You can change any of these later in Settings." tr="Saati, tarihi ve birimleri ayarlayın. Bunları daha sonra Ayarlar&apos;dan değiştirebilirsiniz."/>
   <translation tag="Set the clock, theme and units. You can change any of these later in Settings." tr="Saati, temayı ve birimleri ayarlayın. Bunları daha sonra Ayarlar&apos;dan değiştirebilirsiniz."/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" tr="Bu yuvanın filament türünü ve rengini elle ayarlayın. Etiketin okunabilmesi gerekiyorsa besleyici boşta olduğunda makarayı, etiketi okuyucuya bakacak şekilde yeniden yerleştirin."/>
   <translation tag="Set the filament type for this head in the filament panel, then resume." tr="Filament panelinden bu kafanın filament türünü belirleyip baskıyı sürdürün."/>

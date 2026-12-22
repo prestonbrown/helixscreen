@@ -127,6 +127,28 @@ struct StepSkip {
 /// result means there is nothing to offer and the prompt must not be shown.
 std::vector<wizard::StepId> wizard_deferred_hardware_steps(const std::vector<StepSkip>& skips);
 
+/// Whether leaving the Appearance page must restart the app: the UI scale the
+/// stored pick resolves to differs from the one the app is drawing at, and this
+/// platform can restart itself. A pick changed and changed back resolves to the
+/// running scale and needs nothing.
+bool wizard_ui_scale_needs_restart(double running_scale, double pending_scale,
+                                   bool can_self_restart);
+
+/// Root config key holding the step the wizard reopens on after the restart the
+/// Appearance page asked for. -1 means none.
+inline constexpr const char* kWizardResumeStep = "/wizard_resume_step";
+
+/// The step a stored resume value names, or nullopt when there is none: the value
+/// is outside the step list (unset is -1), or the wizard is no longer required.
+std::optional<wizard::StepId> wizard_resume_step(int stored, bool wizard_required);
+
+/// Read the stored resume step and clear it in the same call, so a crash on the
+/// resumed step cannot loop. Saves the config when it clears something.
+std::optional<wizard::StepId> wizard_take_resume_step(Config* config, bool wizard_required);
+
+/// Store @p step as the one to reopen on after a restart. Saves the config.
+void wizard_store_resume_step(Config* config, wizard::StepId step);
+
 /// Count of non-skipped entries.
 int wizard_visible_count(const std::vector<StepSkip>&);
 

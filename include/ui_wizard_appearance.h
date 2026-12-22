@@ -6,17 +6,13 @@
 #include "subject_managed_panel.h"
 #include "wizard_step.h"
 
-#include <string>
-
 namespace helix::wizard {
 
-/// Whether the timezone row should draw attention: the zone still follows the
-/// system and the system has none, so every clock reads UTC by accident.
-bool timezone_needs_attention(bool follows_system, bool system_zone_known);
-
-/// Wizard page for how HelixScreen looks and reads: timezone, clock format,
-/// theme and units. Each row is bound to the same subject and callback as its
-/// settings-overlay twin, so there is no second copy of the state.
+/// Wizard page for how HelixScreen looks: UI size, theme and dark mode. Theme and
+/// dark mode share their subject and callback with the settings overlay that owns
+/// them; the UI size row is the Settings > Display row, except that a pick which
+/// changes the size the app is running at makes Next restart the app and reopen the
+/// wizard on the page after this one (take_pending_restart()).
 class WizardAppearanceStep : public Step {
   public:
     StepId id() const override {
@@ -46,21 +42,24 @@ class WizardAppearanceStep : public Step {
     /// Save the theme at @p index and redraw every screen in it.
     static void apply_theme_by_index(int index);
 
-    /// Save the region defaults for the current language and timezone into each
-    /// unit row that still follows the region: one nobody had saved when the page
-    /// opened and nobody has picked on it since.
-    void apply_region_defaults();
+    /// Whether the stored UI size differs from the one the app is drawing at, on a
+    /// platform that can restart itself.
+    static bool ui_scale_needs_restart();
 
-    /// A pick on a row: it stops following the region.
-    void on_temp_unit_picked(int index);
-    void on_date_format_picked(int index);
+    /// A UI size pick: store it, then show or hide the restart note.
+    void on_ui_scale_picked(int index);
+
+    /// When the UI size needs a restart, stores @p next as the step to reopen on and
+    /// asks the app to restart.
+    bool restarts_instead_of_leaving(StepId next) override;
 
   private:
+    void refresh_restart_note();
+
     lv_obj_t* root_ = nullptr;
     SubjectManager subjects_;
-    helix::Subject tz_attention_{};
-    bool temp_unit_follows_region_ = false;
-    bool date_format_follows_region_ = false;
+    helix::Subject show_ui_scale_{};
+    helix::Subject scale_restart_{};
 };
 
 WizardAppearanceStep* get_wizard_appearance_step();

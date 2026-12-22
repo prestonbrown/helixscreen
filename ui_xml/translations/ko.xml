@@ -2525,6 +2525,7 @@
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." ko="HelixScreen에서 이 프린터의 Moonraker를 재시작할 수 없습니다. 프린터 전원을 껐다가 다시 켜세요."/>
   <translation tag="HelixScreen is detecting your display orientation" ko="HelixScreen이 디스플레이 방향을 감지하고 있습니다"/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." ko="HelixScreen이 printer.cfg에서 [include helix-plr/*.cfg] 줄을 제거합니다. printer.cfg 옆에 백업이 보관되며 적용하려면 Klipper를 재시작해야 합니다. 이후 재개 시 프린터의 기본 메시 프로필을 사용합니다."/>
+  <translation tag="HelixScreen restarts when you press Next, to apply the new size." ko="&apos;다음&apos;을 누르면 새 크기를 적용하기 위해 HelixScreen이 재시작됩니다."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." ko="멀티 스풀/다색 출력 작업을 위해 HelixScreen을 필라멘트 체인저와 연동합니다."/>
   <translation tag="HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect." ko="HelixScreen이 이 내용을 printer.cfg에 기록하고 Klipper를 재시작합니다. 프린터 연결이 잠시 끊어집니다."/>
   <translation tag="HelixScreen {} is available — tap Update" ko="HelixScreen {} 버전을 사용할 수 있습니다 — 업데이트를 누르세요"/>
@@ -4008,6 +4009,7 @@
   <translation tag="Pick the Lane Here" ko="여기서 레인 선택"/>
   <translation tag="Pick the best band" ko="최적 구간 선택"/>
   <translation tag="Pick the material below" ko="아래에서 재질을 선택하세요"/>
+  <translation tag="Pick the size and look of the screen. You can change these later in Settings." ko="화면 크기와 스타일을 선택합니다. 나중에 설정에서 변경할 수 있습니다."/>
   <translation tag="Pick up" ko="픽업"/>
   <translation tag="Pick up and park each tool in turn" ko="각 툴을 차례로 픽업 후 파킹"/>
   <translation tag="Pick up the tool, heat it, and pull the filament out" ko="툴을 픽업하고 가열한 뒤 필라멘트를 당겨 빼냅니다"/>
@@ -4495,6 +4497,8 @@
   <translation tag="Refresh Interval" ko="새로고침 간격"/>
   <translation tag="Refresh RFID" ko="RFID 새로고침"/>
   <translation tag="Refresh Spoolman" ko="Spoolman 새로고침"/>
+  <translation tag="Region &amp; Units" ko="지역 및 단위"/>
+  <translation tag="RegionUnits" ko="RegionUnits"/>
   <translation tag="Reheating..." ko="재가열 중..."/>
   <translation tag="Reinstall it afterwards by following {}." ko="이후 {} 안내에 따라 다시 설치하세요."/>
   <translation tag="Reinstall it afterwards." ko="이후 다시 설치하세요."/>
@@ -5053,6 +5057,7 @@
   <translation tag="Set max_accel to your highest." ko="max_accel 값을 최댓값으로 설정하세요."/>
   <translation tag="Set temperature between {} and {}" ko="{}에서 {} 사이의 온도를 설정하세요"/>
   <translation tag="Set the X and Y belts with the motorized tensioners" ko="전동 텐셔너로 X 및 Y 벨트 장력 조절"/>
+  <translation tag="Set the clock, date and units. You can change any of these later in Settings." ko="시계, 날짜 및 단위를 설정합니다. 나중에 설정에서 언제든지 변경할 수 있습니다."/>
   <translation tag="Set the clock, theme and units. You can change any of these later in Settings." ko="시계, 테마 및 단위를 설정합니다. 나중에 설정에서 언제든지 변경할 수 있습니다."/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" ko="이 슬롯의 필라멘트 종류와 색상을 직접 설정하세요. 태그를 읽을 수 있는 경우 박스가 유휴 상태가 되면 라벨이 리더기를 향하도록 스풀을 다시 장착하세요"/>
   <translation tag="Set the filament type for this head in the filament panel, then resume." ko="필라멘트 패널에서 이 헤드의 필라멘트 종류를 설정한 후 재개하세요."/>
