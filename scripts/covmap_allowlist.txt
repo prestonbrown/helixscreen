@@ -1,0 +1,4 @@
+# clang sanitizer-coverage allowlist: both kinds of line must match.
+src:src/*
+src:*/src/*
+fun:*
