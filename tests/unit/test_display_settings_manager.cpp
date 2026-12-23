@@ -2,8 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/scoped_board.h"
+#include "app_globals.h"
 #include "config.h"
 #include "display_settings_manager.h"
+#include "gcode_preview_gate.h"
 #include "gcode_preview_setup.h"
 #include "gcode_render_mode_policy.h"
 #include "runtime_config.h"
@@ -239,6 +243,19 @@ TEST_CASE_METHOD(LVGLTestFixture, "preview_viewer_enabled follows the persisted 
     CHECK(helix::ui::preview_viewer_enabled());
 
     DisplaySettingsManager::instance().set_gcode_render_mode(0);
+    CHECK(helix::ui::preview_viewer_enabled());
+
+    // A K1 previews nothing while a print holds the machine, unless the user picked a mode.
+    const helix::test::ScopedBoard k1(helix::board::Board::K1);
+    CHECK(helix::ui::preview_viewer_enabled());
+    get_printer_state().init_subjects(false);
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    CHECK_FALSE(helix::ui::preview_viewer_enabled());
+    CHECK(helix::ui::preview_gate(1, "test") == helix::ui::PreviewGate::TooExpensive);
+    DisplaySettingsManager::instance().set_gcode_render_mode(2);
+    CHECK(helix::ui::preview_viewer_enabled());
+    DisplaySettingsManager::instance().set_gcode_render_mode(0);
+    helix::board::set_current_override(helix::board::Board::Ad5x);
     CHECK(helix::ui::preview_viewer_enabled());
 
     DisplaySettingsManager::instance().deinit_subjects();

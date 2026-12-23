@@ -502,7 +502,19 @@ void PrintPreviewController::apply_psram_thumbnail() {
 }
 #endif
 
+void PrintPreviewController::release_if_viewer_disabled() {
+    if (helix::ui::preview_viewer_enabled()) {
+        return;
+    }
+    // A preview parsed before the print would go on drawing layers through it.
+    if (gcode_viewer_ && helix::ui::gcode_viewer_has_content(gcode_viewer_)) {
+        helix::ui::gcode_viewer_clear(gcode_viewer_);
+    }
+}
+
 void PrintPreviewController::ensure_current() {
+    release_if_viewer_disabled();
+
     // Desired state = the effective filename of the current print.
     const std::string& desired = printer_state_.print_state().get_effective_print_filename();
 
