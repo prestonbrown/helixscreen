@@ -54,17 +54,6 @@ struct FilamentConsumptionTrackerTestAccess {
         FilamentConsumptionTracker::instance().on_print_state_changed(s);
     }
 
-    /// Invoke the per-extruder handler directly — lets routing tests verify
-    /// the dispatch logic without needing the full observer plumbing to fire.
-    static void on_extruder_filament_used(int extruder_idx, int mm) {
-        FilamentConsumptionTracker::instance().on_extruder_filament_used_changed(extruder_idx, mm);
-    }
-
-    /// Count of registered sinks (any kind).
-    static std::size_t sink_count() {
-        return FilamentConsumptionTracker::instance().sinks_.size();
-    }
-
     /// Count of AmsSlotSink instances (ignores ExternalSpoolSink).
     static std::size_t ams_sink_count() {
         std::size_t count = 0;

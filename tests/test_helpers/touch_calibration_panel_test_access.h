@@ -27,10 +27,6 @@ class TouchCalibrationPanelTestAccess {
         p.debounce_enabled_ = enabled;
     }
 
-    static bool debounce_enabled(const TouchCalibrationPanel& p) {
-        return p.debounce_enabled_;
-    }
-
     static bool press_pending(const TouchCalibrationPanel& p) {
         return p.press_pending_;
     }
@@ -65,13 +61,6 @@ class TouchCalibrationPanelTestAccess {
         }
     }
 
-    /// Fire the fast-revert callback directly (the 3s one-shot timer's payload).
-    static void fire_fast_revert(TouchCalibrationPanel& p) {
-        if (p.fast_revert_callback_) {
-            p.fast_revert_callback_();
-        }
-    }
-
     /// Run the real fast-revert decision (the timer callback's body) against the
     /// counters accumulated so far, so a test can assert whether the broken-matrix
     /// heuristic would have fired.
@@ -96,12 +85,6 @@ class TouchCalibrationPanelTestAccess {
     }
     static void start_countdown_timer(TouchCalibrationPanel& p) {
         p.start_countdown_timer();
-    }
-    static lv_timer_t* fast_revert_timer(const TouchCalibrationPanel& p) {
-        return p.fast_revert_timer_;
-    }
-    static lv_timer_t* countdown_timer(const TouchCalibrationPanel& p) {
-        return p.countdown_timer_;
     }
 };
 

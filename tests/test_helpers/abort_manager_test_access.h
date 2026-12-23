@@ -128,10 +128,6 @@ class AbortManagerTestAccess {
         m.abort_state_ = state;
     }
 
-    static void call_update_visibility(AbortManager& m) {
-        m.update_visibility();
-    }
-
     static void on_print_state_during_cancel(AbortManager& m, PrintJobState state) {
         m.on_print_state_during_cancel(state);
     }

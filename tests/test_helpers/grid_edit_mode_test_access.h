@@ -111,12 +111,6 @@ struct GridEditModeTestAccess {
         return em.container_;
     }
 
-    /// The dragged widget's top-left in screen coordinates, as the drag's snap
-    /// target and the drop's border test read it.
-    static lv_point_t drag_widget_pos(const GridEditMode& em) {
-        return em.drag_widget_pos_;
-    }
-
     /// Which drag lifecycle handle_drag_start() committed the gesture to.
     ///
     /// resizing_ + resize_edge_ together are the direct witness that the resize
@@ -156,11 +150,6 @@ struct GridEditModeTestAccess {
     /// The live drag's grid-snapped drop preview, or nullptr when none is drawn.
     static lv_obj_t* snap_preview(const GridEditMode& em) {
         return em.snap_preview_[0];
-    }
-
-    /// All four bars of the snap preview.
-    static std::array<lv_obj_t*, 4> snap_preview_bars(const GridEditMode& em) {
-        return raw_bars(em.snap_preview_);
     }
 
     /// Lift the selected widget for a drag, and settle it back, as a drag's

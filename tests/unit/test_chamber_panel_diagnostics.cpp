@@ -532,6 +532,9 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
                     }
                 }
             }
+            // A dead overlay would keep observing the subjects and slow every later write.
+            lv_obj_delete(overlay_);
+            overlay_ = nullptr;
         }
     }
     samples.done(visited);

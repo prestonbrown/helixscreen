@@ -217,7 +217,9 @@ TEST_CASE_METHOD(WizardWifiStatusFixture,
     lv_obj_t* security = lv_obj_find_by_name(modal, "security_dropdown");
     lv_obj_t* connect = lv_obj_find_by_name(modal, "connect_btn");
     REQUIRE((ssid_input && security && connect));
-    // An open network the mock stocks, so the join succeeds after its connect delay.
+    // An open network the mock stocks, so the join succeeds after its connect delay,
+    // which the sim speed shortens (the fixture restores the config).
+    get_runtime_config()->sim_speedup = 100.0;
     const std::string joining = "Guest-Access";
     REQUIRE_FALSE(names(Access::status(step()), joining));
     lv_textarea_set_text(ssid_input, joining.c_str());

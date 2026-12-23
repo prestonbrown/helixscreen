@@ -221,11 +221,10 @@ std::string iterator_disagreement(const std::string& where,
 
 /// How helix::Regex and std::regex disagree on `input`, the pattern and the
 /// input first; empty when they agree on everything this file compares.
-std::string disagreement(const Pattern& p, const std::string& input) {
+std::string disagreement(const Pattern& p, const std::regex& sr, const Regex& hr,
+                         const std::string& input) {
     const std::string where =
         "pattern: " + p.text + (p.icase ? " (icase)" : "") + "\ninput: " + input + "\n";
-    std::regex sr(p.text, p.icase ? std::regex::icase : std::regex::ECMAScript);
-    Regex hr(p.text, p.icase ? Regex::ICase : Regex::None);
     if (!hr.ok()) {
         return where + "helix::Regex rejects the pattern";
     }
@@ -468,7 +467,8 @@ TEST_CASE("helix::Regex start and required-byte filters keep every real match", 
     }
 }
 
-TEST_CASE("helix::Regex matches std::regex on the print-start profile patterns", "[regex]") {
+// [slow]: every shipped profile pattern against a corpus, twice over.
+TEST_CASE("helix::Regex matches std::regex on the print-start profile patterns", "[regex][slow]") {
     auto patterns = profile_patterns();
     REQUIRE(patterns.size() > 50);
     std::vector<std::string> lines = kCorpus;
@@ -505,14 +505,17 @@ TEST_CASE("helix::Regex matches std::regex on the print-start profile patterns",
                               "Smart Park location"})
         lines.emplace_back(extra);
     size_t probes = 0;
-    for (const auto& p : patterns)
+    for (const auto& p : patterns) {
+        const std::regex sr(p.text, p.icase ? std::regex::icase : std::regex::ECMAScript);
+        const Regex hr(p.text, p.icase ? Regex::ICase : Regex::None);
         for (const auto& input : lines) {
-            const std::string why = disagreement(p, input);
+            const std::string why = disagreement(p, sr, hr, input);
             if (!why.empty()) {
                 FAIL(why);
             }
             probes++;
         }
+    }
     CHECK(probes == patterns.size() * lines.size());
 }
 

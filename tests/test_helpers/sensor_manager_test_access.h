@@ -4,17 +4,12 @@
 
 #include "sensor_manager.h"
 
-#include <algorithm>
 #include <mutex>
 #include <vector>
 
 #include "hv/json.hpp"
 
 namespace helix::sensors {
-
-namespace detail {
-std::vector<SensorManager*>& mutable_sensor_managers();
-} // namespace detail
 
 /// Test-only reach into SensorManager (friend of the base).
 class SensorManagerTestAccess {
@@ -42,16 +37,6 @@ class SensorManagerTestAccess {
     /// The manager's RoleSpec table, in declaration order.
     static const std::vector<RoleSpec>& roles(SensorManager& m) {
         return m.options().roles;
-    }
-
-    /// Add a manager to sensor_managers() for one test; pair with remove().
-    static void add_to_registry(SensorManager* m) {
-        detail::mutable_sensor_managers().push_back(m);
-    }
-
-    static void remove_from_registry(SensorManager* m) {
-        auto& list = detail::mutable_sensor_managers();
-        list.erase(std::remove(list.begin(), list.end(), m), list.end());
     }
 };
 

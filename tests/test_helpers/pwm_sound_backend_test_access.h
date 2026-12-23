@@ -48,12 +48,6 @@ class PWMSoundBackendTestAccess {
         return b.parked_.load();
     }
 
-    /// Consecutive exactly-silent buffers counted so far (reset to 0 by any
-    /// non-silent buffer).
-    static int silent_buffer_run(const PWMSoundBackend& b) {
-        return b.silent_buffer_run_.load();
-    }
-
     /// Total duty-cycle writes performed by the render loop.
     static uint64_t duty_writes(const PWMSoundBackend& b) {
         return b.duty_write_count_.load();

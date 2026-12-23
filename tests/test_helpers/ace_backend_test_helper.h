@@ -242,20 +242,4 @@ inline json make_acepro_second_unit_object() {
     unit["slots"] = slots;
     return unit;
 }
-
-// Bootstrap a backend onto two units (`ace_instances` 2, `ace_instance_1` the
-// ACE 2 above) the way Moonraker answers the initial query.
-inline void start_two_unit_backend(AmsBackendAceTestHelper& helper,
-                                   helix::test::FakeMoonrakerClient& client, int current_index) {
-    helper.test_on_started();
-    REQUIRE_FALSE(client.rpc_calls.empty());
-    REQUIRE(client.rpc_calls.back().success_cb);
-    json response = make_acepro_objects_query_response(current_index);
-    json& status = response["result"]["status"];
-    status["ace"]["ace_instances"] = 2;
-    status["ace_instance_1"] = make_acepro_second_unit_object();
-    client.rpc_calls.back().success_cb(response);
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 } // namespace ace_fixtures

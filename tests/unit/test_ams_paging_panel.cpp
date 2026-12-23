@@ -119,8 +119,9 @@ TEST_CASE_METHOD(PagingFixture, "Unit view: tapping a card opens that unit's pag
     }
 }
 
+// [slow]: builds the unit panel and animates each page step.
 TEST_CASE_METHOD(PagingFixture, "Unit view: the arrows step one page and stop at the ends",
-                 "[ams][pages][panel]") {
+                 "[ams][pages][panel][slow]") {
     open_at(2);
     REQUIRE(page_current() == 2);
 

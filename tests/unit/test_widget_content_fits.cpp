@@ -576,9 +576,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "overflow detector: reports each kind of ove
 
 // The sweep
 
+// [slow]: builds tiles from XML across the shipping geometries.
 TEST_CASE_METHOD(ContentFitsFixture,
                  "every home widget renders its content at its authored minimum",
-                 "[content_fits][sweep]") {
+                 "[content_fits][sweep][slow]") {
     lv_display_t* disp = lv_display_get_default();
     REQUIRE(disp != nullptr);
 
@@ -773,9 +774,10 @@ TEST_CASE_METHOD(ContentFitsFixture,
     CHECK(regressions.empty());
 }
 
+// [slow]: builds tiles from XML across the shipping geometries.
 TEST_CASE_METHOD(ContentFitsFixture,
                  "queue and stats tiles render every rung on every shipping geometry",
-                 "[content_fits][queue_stats]") {
+                 "[content_fits][queue_stats][slow]") {
     lv_display_t* disp = lv_display_get_default();
     REQUIRE(disp != nullptr);
     TestModeGuard test_mode_guard(get_runtime_config());
@@ -885,8 +887,9 @@ TEST_CASE_METHOD(ContentFitsFixture,
     CHECK(rendered_count > 0);
 }
 
+// [slow]: builds tiles from XML across the shipping geometries.
 TEST_CASE_METHOD(ContentFitsFixture, "every icon tile renders its content grown to two cells",
-                 "[content_fits][growth]") {
+                 "[content_fits][growth][slow]") {
     // The sweep above measures the smallest span; a tile that scales its glyph
     // and text up with its box can just as well spill when given room, so each
     // one is rendered again at two cells square, capped by its own maximum and
@@ -945,9 +948,10 @@ TEST_CASE_METHOD(ContentFitsFixture, "every icon tile renders its content grown 
     CHECK(spilled.empty());
 }
 
+// [slow]: builds tiles from XML across the shipping geometries.
 TEST_CASE_METHOD(ContentFitsFixture,
                  "the tips tile refuses a width whose title column breaks inside a word",
-                 "[content_fits][tips]") {
+                 "[content_fits][tips][slow]") {
     // The title ends in an ellipsis rather than overflowing, which the sweep
     // accepts as declared truncation, so the minimum span is what keeps a
     // title readable. At 1920x1080 the authored minimum leaves the column a

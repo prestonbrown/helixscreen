@@ -109,7 +109,7 @@ class ProbeFixture : public ApplicationTestFixture {
                 script.children_at_backlight.push_back(lv_obj_get_child_count(lv_screen_active()));
             },
             /*scan_timeout_ms=*/40,
-            /*confirm_timeout_ms=*/400,
+            /*confirm_timeout_ms=*/200,
             backlight_reassert_ms};
         return helix::RotationProbe(std::move(host)).run();
     }
@@ -162,7 +162,7 @@ TEST_CASE_METHOD(ProbeFixture,
     CAPTURE(tapped);
     script.confirm = false;
     CHECK(run(/*is_sdl=*/false, /*tap_at_degrees=*/tapped ? 0 : -1,
-              /*backlight_reassert_ms=*/tapped ? 100 : 0) == 0);
+              /*backlight_reassert_ms=*/tapped ? 50 : 0) == 0);
     if (tapped) {
         // A relight lands inside each confirm wait on top of the one per prompt.
         CHECK(script.children_at_backlight.size() >= 18);

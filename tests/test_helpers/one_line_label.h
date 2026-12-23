@@ -15,20 +15,4 @@ inline bool held_to_one_line(lv_obj_t* label) {
            lv_obj_get_style_height(label, LV_PART_MAIN) == LV_SIZE_CONTENT &&
            lv_obj_get_style_max_height(label, LV_PART_MAIN) == LV_COORD_MAX;
 }
-
-/// First child of @p parent that is a label in DOTS mode, or nullptr.
-inline lv_obj_t* find_dotted_label(lv_obj_t* parent) {
-    if (!parent)
-        return nullptr;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(parent); ++i) {
-        lv_obj_t* child = lv_obj_get_child(parent, static_cast<int32_t>(i));
-        if (lv_obj_check_type(child, &lv_label_class) &&
-            lv_label_get_long_mode(child) == LV_LABEL_LONG_MODE_DOTS)
-            return child;
-        if (lv_obj_t* nested = find_dotted_label(child))
-            return nested;
-    }
-    return nullptr;
-}
-
 } // namespace helix::test

@@ -7,7 +7,6 @@
 
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace helix::test {
 
@@ -24,21 +23,4 @@ struct PersonaEnv {
     helix::ScopedEnv sensors{"HELIX_MOCK_FILAMENT_SENSORS", nullptr};
     helix::ScopedEnv kinematics{"HELIX_MOCK_KINEMATICS", nullptr};
 };
-
-/// The first persona of each distinct PrinterType, in persona-table order, so a
-/// loop over "all printer types" covers a new persona without an edit.
-inline std::vector<const helix::mock::PersonaEntry*> personas_one_per_type() {
-    std::vector<const helix::mock::PersonaEntry*> out;
-    for (const auto& p : helix::mock::kPersonas) {
-        bool seen = false;
-        for (const auto* q : out) {
-            seen = seen || q->type == p.type;
-        }
-        if (!seen) {
-            out.push_back(&p);
-        }
-    }
-    return out;
-}
-
 } // namespace helix::test

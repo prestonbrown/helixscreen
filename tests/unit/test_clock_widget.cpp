@@ -102,8 +102,9 @@ TEST_CASE_METHOD(ClockWidgetFixture, "ClockWidget: subjects populated on attach"
 
 // Locale-aware date formatting tests
 
+// [slow]: loads a translation pack per language.
 TEST_CASE_METHOD(HelixTestFixture, "Locale date, long date, month-day and modified date",
-                 "[clock_widget][i18n]") {
+                 "[clock_widget][i18n][slow]") {
     struct Row {
         const char* lang;
         const char* date;      // part of the short date

@@ -57,9 +57,6 @@ class AmsPanelTestAccess {
     static bool is_open(const AmsOverviewPanel& p) {
         return p.open_;
     }
-    static int units_refreshes(const AmsOverviewPanel& p) {
-        return p.units_refreshes_;
-    }
     static int pages_refreshes(const AmsOverviewPanel& p) {
         return p.pages_refreshes_;
     }
@@ -71,21 +68,6 @@ class AmsPanelTestAccess {
     }
     static lv_obj_t* path_canvas(const AmsOverviewPanel& p) {
         return p.detail_path_canvas_;
-    }
-    static lv_obj_t* prev_button(const AmsOverviewPanel& p) {
-        return p.prev_button_;
-    }
-    static lv_obj_t* next_button(const AmsOverviewPanel& p) {
-        return p.next_button_;
-    }
-    static lv_obj_t* unit_view(const AmsOverviewPanel& p) {
-        return p.detail_container_;
-    }
-    static lv_obj_t* cards_row(const AmsOverviewPanel& p) {
-        return p.cards_row_;
-    }
-    static lv_obj_t* system_path(const AmsOverviewPanel& p) {
-        return p.system_path_;
     }
     static std::vector<lv_obj_t*> unit_cards(const AmsOverviewPanel& p) {
         std::vector<lv_obj_t*> out;
@@ -99,29 +81,11 @@ class AmsPanelTestAccess {
             out.push_back(uc.unit_index);
         return out;
     }
-    static lv_obj_t* page_dots(const AmsOverviewPanel& p) {
-        return p.page_dots_;
-    }
-    /// The unit page's spool widget at @p i, nullptr when it has none.
-    static lv_obj_t* detail_slot(const AmsOverviewPanel& p, int i) {
-        return p.detail_slot_widgets_[i].get();
-    }
     static void resync(AmsOverviewPanel& p) {
         p.sync_pages(/*reopen=*/false);
     }
     static bool in_unit_view(const AmsOverviewPanel& p) {
         return p.unit_view_active_;
-    }
-    /// The height fit_path_room() took from the tiles, and the shortfall it settled on.
-    static int32_t path_extra(const AmsOverviewPanel& p) {
-        return p.path_extra_;
-    }
-    static int32_t settled_need(const AmsOverviewPanel& p) {
-        return p.settled_need_;
-    }
-    static void set_path_room(AmsOverviewPanel& p, int32_t extra, int32_t settled) {
-        p.path_extra_ = extra;
-        p.settled_need_ = settled;
     }
 };
 

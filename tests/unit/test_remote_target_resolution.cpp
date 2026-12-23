@@ -453,8 +453,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "ctl ls: an unnamed active screen scopes witho
 
 // A click delivers what a quick tap does, in order. A checkable button acts on CLICKED
 // (extruder selector), so flipping CHECKED alone would leave it dead.
+// [slow]: real waits in the ctl round trip.
 TEST_CASE_METHOD(LVGLTestFixture, "ctl click: delivers a quick tap and says when nothing hears it",
-                 "[remote][ctl][tap_hold]") {
+                 "[remote][ctl][tap_hold][slow]") {
     auto button = [](lv_obj_t* parent, const char* name) {
         lv_obj_t* btn = lv_button_create(parent);
         lv_obj_set_name(btn, name);
@@ -778,8 +779,9 @@ void load_screen_cb(lv_event_t* e) {
 
 // The reply names which kind of ancestor keeps the widget out of view, so the
 // caller knows whether to unhide something, change screens or scroll it.
+// [slow]: real waits in the ctl round trip.
 TEST_CASE_METHOD(LVGLTestFixture, "ctl scroll: the reply says why a widget stays out of view",
-                 "[remote][ctl][scroll]") {
+                 "[remote][ctl][scroll][slow]") {
     using Catch::Matchers::ContainsSubstring;
     ScrollTree t = build_scroll_tree(lv_screen_active());
     CtlClickRig rig;
@@ -805,9 +807,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "ctl scroll: the reply says why a widget stays
     CHECK_THAT(error, ContainsSubstring("on inactive screen"));
 }
 
+// [slow]: real waits in the ctl round trip.
 TEST_CASE_METHOD(LVGLTestFixture,
                  "ctl wait_for takes its observer off the subject when it times out",
-                 "[remote][ctl]") {
+                 "[remote][ctl][slow]") {
     static helix::Subject probe;
     probe.init_int(0);
     lv_xml_register_subject(nullptr, "ctl_wait_for_probe", &probe);

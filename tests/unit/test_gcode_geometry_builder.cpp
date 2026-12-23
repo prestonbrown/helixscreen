@@ -644,7 +644,9 @@ TEST_CASE("Geometry Builder: every feature type of a selected object joins a run
 
 // AABB helpers + the tube-expansion constants
 
-TEST_CASE("Geometry Builder: a cancelled build emits no geometry", "[gcode][geometry][cancel]") {
+// [slow]: builds a large enough model to cancel part way.
+TEST_CASE("Geometry Builder: a cancelled build emits no geometry",
+          "[gcode][geometry][cancel][slow]") {
     // The viewer's build thread runs this pass after parsing; leaving the
     // preview joins that thread on the UI thread, so the pass must be
     // stoppable rather than costing a full build's wall clock (#1706).

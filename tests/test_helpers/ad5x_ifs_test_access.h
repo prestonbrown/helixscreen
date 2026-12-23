@@ -502,9 +502,6 @@ class Ad5xIfsTestAccess {
     static void set_local_adventurer_json_path(AmsBackendAd5xIfs& b, const std::string& p) {
         b.local_adventurer_json_path_ = p;
     }
-    static const std::string& local_adventurer_json_path(const AmsBackendAd5xIfs& b) {
-        return b.local_adventurer_json_path_;
-    }
     // Drive the local read-modify-write path directly so tests can assert
     // file content without going through the full apply_user_edit pipeline.
     // The values are the caller's own, as production passes them: the writer
@@ -608,10 +605,6 @@ class Ad5xIfsTestAccess {
     static void age_op_dispatch(AmsBackendAd5xIfs& b, std::chrono::seconds age) {
         std::lock_guard<std::mutex> lock(b.mutex_);
         b.last_filament_op_dispatch_ = std::chrono::steady_clock::now() - age;
-    }
-    static std::chrono::steady_clock::time_point op_dispatch_stamp(const AmsBackendAd5xIfs& b) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        return b.last_filament_op_dispatch_;
     }
     // Run the predicate against the current clock, exactly as handle_status
     // does after check_action_timeout(). Returns whether it changed state.

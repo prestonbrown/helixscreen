@@ -63,9 +63,10 @@ TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: font drive reads throug
     CHECK(drv->cache_size >= 1024);
 }
 
+// [slow]: loads and unloads real CJK font files.
 TEST_CASE_METHOD(CjkFontManagerFixture,
                  "CjkFontManager: full lifecycle — load, switch, unload, shutdown",
-                 "[cjk_font][integration]") {
+                 "[cjk_font][integration][slow]") {
     auto& mgr = CjkFontManager::instance();
 
     mgr.on_language_changed("en");

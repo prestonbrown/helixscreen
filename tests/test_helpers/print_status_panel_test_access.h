@@ -104,9 +104,6 @@ class PrintStatusPanelTestAccess {
     static void open_more_menu(PrintStatusPanel& panel, lv_obj_t* anchor) {
         panel.handle_more_clicked(anchor);
     }
-    static helix::ui::PrintStatusMoreMenu& more_menu(PrintStatusPanel& panel) {
-        return panel.more_menu_;
-    }
 
     static void set_thumbnail_widget(PrintStatusPanel& panel, lv_obj_t* image) {
         panel.print_thumbnail_ = image;

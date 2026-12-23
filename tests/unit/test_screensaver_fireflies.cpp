@@ -156,8 +156,9 @@ bool every_fly_chases_a_live_bait(const FirefliesSim& sim) {
 
 } // namespace
 
+// [slow]: many simulated frames.
 TEST_CASE("ten minutes of fireflies runs every mode and never orphans a fly",
-          "[screensaver][fireflies_sim]") {
+          "[screensaver][fireflies_sim][slow]") {
     Swarm s(31, kMotionLevel, PixelFormat::XRGB8888, 20, 12);
     helix::test::SampleChecks samples;
     for (uint32_t t = 0; t < 600000; t += 100) {
@@ -217,7 +218,9 @@ uint64_t light_sum(const TestFrame& frame) {
 
 } // namespace
 
-TEST_CASE("every changed fireflies pixel lies in a dirty box", "[screensaver][fireflies_sim]") {
+// [slow]: many simulated frames.
+TEST_CASE("every changed fireflies pixel lies in a dirty box",
+          "[screensaver][fireflies_sim][slow]") {
     for (const PixelFormat format : {PixelFormat::XRGB8888, PixelFormat::RGB565}) {
         for (const size_t level : {size_t{0}, helix::ui::kFirefliesLevelCount - 1}) {
             CAPTURE(static_cast<int>(format), level);
@@ -335,8 +338,9 @@ double fireflies_cost(size_t level) {
 
 // The model prices only the redraw LVGL does for the dirty areas, not the sim's own drawing into
 // the canvas, so it understates fireflies; the device gate is the real measure.
+// [slow]: many simulated frames.
 TEST_CASE("the fireflies bottom rung's redraw fits a 1-core board's budget",
-          "[screensaver][fireflies_sim]") {
+          "[screensaver][fireflies_sim][slow]") {
     const double bottom = fireflies_cost(kFirefliesLevelCount - 1);
     const double top = fireflies_cost(0);
     CAPTURE(bottom, top);
@@ -403,8 +407,9 @@ Swarm printing_swarm(uint32_t seed, const ClockReading& print) {
 
 } // namespace
 
+// [slow]: many simulated frames.
 TEST_CASE("the swarm gathers into the percent every minute of a print",
-          "[screensaver][fireflies_sim]") {
+          "[screensaver][fireflies_sim][slow]") {
     const helix::ui::FirefliesTextLayout lay = helix::ui::fireflies_text_layout(kTextW, kTextH, 3);
     const float span = static_cast<float>(kTextW) - 2.0f * lay.x0;
     CHECK(span >= 0.65f * static_cast<float>(kTextW));
@@ -435,8 +440,9 @@ TEST_CASE("the swarm gathers into the percent every minute of a print",
     CHECK(share_on_text(s.sim, "64%", kFewestDrawn) >= 0.7);
 }
 
+// [slow]: many simulated frames.
 TEST_CASE("a finished print holds DONE, or a check mark outside English",
-          "[screensaver][fireflies_sim]") {
+          "[screensaver][fireflies_sim][slow]") {
     Swarm s = printing_swarm(62, print_reading_for(ClockMode::COUNTDOWN, 97));
     s.run_for(20000);
     REQUIRE_FALSE(s.sim.gathering());

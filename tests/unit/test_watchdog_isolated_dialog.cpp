@@ -6,6 +6,9 @@
 #include <chrono>
 #include <csignal>
 #include <cstdlib>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <thread>
 
 #include "../catch_amalgamated.hpp"
@@ -38,6 +41,10 @@ TEST_CASE("isolated dialog survives a child that crashes", "[watchdog][isolated-
     g_test_quit = 0;
     const auto result = run_isolated_dialog(
         []() -> int {
+#ifdef __linux__
+            // A core dump of the whole test binary takes seconds to write.
+            prctl(PR_SET_DUMPABLE, 0);
+#endif
             signal(SIGSEGV, SIG_DFL);
             raise(SIGSEGV);
             return 0;

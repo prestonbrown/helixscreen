@@ -828,8 +828,9 @@ TEST_CASE("small cards flip only where their character changes",
     CHECK(dirty[0] == layout.cards[layout.card_count + 5]);
 }
 
+// [slow]: 2,000 frames in each format, each diffed pixel by pixel.
 TEST_CASE("every pixel a flip clock frame changes lies in one of its dirty boxes",
-          "[screensaver][screensaver_flip_clock]") {
+          "[screensaver][screensaver_flip_clock][slow]") {
     const PixelFormat format = GENERATE(PixelFormat::XRGB8888, PixelFormat::RGB565);
     CAPTURE(static_cast<int>(format));
     TestFrame frame(480, 272, format);

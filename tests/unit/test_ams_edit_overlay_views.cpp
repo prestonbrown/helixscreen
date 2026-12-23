@@ -2042,8 +2042,9 @@ TEST_CASE_METHOD(ViewFixture, "a price the field rounds does not make the editor
     close_editor_overlay();
 }
 
+// [slow]: builds the whole editor overlay and its catalog.
 TEST_CASE_METHOD(ViewFixture, "a material with few makers lists Generic once",
-                 "[ams_edit_overlay][dropdown][callback]") {
+                 "[ams_edit_overlay][dropdown][callback][slow]") {
     const std::string browse = lv_tr("Browse catalog...");
 
     // PLA has many makers, HIPS one besides Generic, EVA only Generic. The slot's brand

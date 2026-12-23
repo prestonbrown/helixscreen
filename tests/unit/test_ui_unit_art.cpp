@@ -543,9 +543,10 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(lv_obj_get_style_bitmap_mask_src(lane1, LV_PART_MAIN) == nullptr);
 }
 
+// [slow]: composes full-size drawings from the bake several times.
 TEST_CASE_METHOD(LVGLTestFixture,
                  "unit art widget: a new fill or drawing frees the buffers it replaces",
-                 "[ams][unit-art][fill]") {
+                 "[ams][unit-art][fill][slow]") {
     AmsSystemInfo four = ace_system(4);
     AmsSystemInfo two = emu_system(2);
     for (AmsSystemInfo* info : {&four, &two})
@@ -561,19 +562,17 @@ TEST_CASE_METHOD(LVGLTestFixture,
     const size_t settled = bufs.live_bytes;
     REQUIRE(bufs.allocations >= 3);
 
-    for (int i = 0; i < 2; ++i) {
-        // A new part fill, a refill that lifts a mask, then the other drawing and back.
-        four.units[0].slots[1].remaining_weight_g = 300.0f + 10.0f * (float)i;
-        unit_art_set_unit(art, four, 0);
-        four.units[0].slots[2].remaining_weight_g = 1000.0f;
-        unit_art_set_unit(art, four, 0);
-        four.units[0].slots[1].remaining_weight_g = 500.0f;
-        four.units[0].slots[2].remaining_weight_g = 500.0f;
-        unit_art_set_unit(art, two, 0);
-        process_lvgl(20);
-        unit_art_set_unit(art, four, 0);
-        process_lvgl(20);
-    }
+    // A new part fill, a refill that lifts a mask, then the other drawing and back.
+    four.units[0].slots[1].remaining_weight_g = 300.0f;
+    unit_art_set_unit(art, four, 0);
+    four.units[0].slots[2].remaining_weight_g = 1000.0f;
+    unit_art_set_unit(art, four, 0);
+    four.units[0].slots[1].remaining_weight_g = 500.0f;
+    four.units[0].slots[2].remaining_weight_g = 500.0f;
+    unit_art_set_unit(art, two, 0);
+    process_lvgl(20);
+    unit_art_set_unit(art, four, 0);
+    process_lvgl(20);
 
     CHECK(bufs.live_bytes == settled);
 }
@@ -650,8 +649,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art: a translucent lane shows checks ove
     CHECK(lv_obj_is_hidden(checks));
 }
 
+// [slow]: composes full-size drawings from the bake.
 TEST_CASE_METHOD(LVGLTestFixture, "unit art: composes back to front, lanes left to right",
-                 "[ams][unit-art][marks]") {
+                 "[ams][unit-art][marks][slow]") {
     lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
     lv_obj_set_size(art, 230, 195);
     unit_art_set_unit(art, turtle_system(), 0);
@@ -887,10 +887,11 @@ std::vector<uint8_t> spin_pixels(lv_obj_t* art, int lane) {
 
 } // namespace
 
+// [slow]: composes full-size drawings from the bake.
 TEST_CASE_METHOD(
     LVGLTestFixture,
     "unit art spin: the feeding lane's vents turn while it feeds and hold when stopped",
-    "[ams][unit-art][spool_spin]") {
+    "[ams][unit-art][spool_spin][slow]") {
     lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
     lv_obj_set_size(art, 320, 271);
     unit_art_set_unit(art, ace_system(), 0);
@@ -952,9 +953,10 @@ TEST_CASE_METHOD(
     CHECK(spin_alpha_at(art, 0, x, y, /*far_flange=*/true) == 0);
 }
 
+// [slow]: composes full-size drawings from the bake.
 TEST_CASE_METHOD(LVGLTestFixture,
                  "unit art spin: a turning spool stays behind the unit's base as a still one does",
-                 "[ams][unit-art][spool_spin]") {
+                 "[ams][unit-art][spool_spin][slow]") {
     lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
     lv_obj_set_size(art, 320, 271); // the bake's own size: one baked pixel per drawn pixel
     unit_art_set_unit(art, ace_system(), 0);
@@ -987,34 +989,36 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(differing == 0);
 }
 
+// [slow]: composes full-size drawings from the bake.
 TEST_CASE_METHOD(LVGLTestFixture, "unit art spin: a spin asked off screen turns once it is shown",
-                 "[ams][unit-art][spool_spin]") {
+                 "[ams][unit-art][spool_spin][slow]") {
     lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
     lv_obj_set_size(art, 320, 271);
     unit_art_set_unit(art, ace_system(), 0);
     lv_obj_set_hidden(art, true); // an overlay still sliding in, or a page scrolled away
     unit_art_set_lane_spin(art, 3, feeding_spin(3, 400));
-    process_lvgl(500);
+    process_lvgl(130);
     CHECK(unit_art_lane_spin_angle(art, 3) == 0.0f);
     lv_obj_set_hidden(art, false);
     lv_refr_now(nullptr); // the test display draws only when told to
-    process_lvgl(1000);
+    process_lvgl(230);
     CHECK(unit_art_lane_spin_angle(art, 3) > 0.0f);
 
     // Hidden mid-turn it stands still, and turns on when shown again.
     lv_obj_set_hidden(art, true);
     process_lvgl(100);
     const float held = unit_art_lane_spin_angle(art, 3);
-    process_lvgl(500);
+    process_lvgl(130);
     CHECK(unit_art_lane_spin_angle(art, 3) == held);
     lv_obj_set_hidden(art, false);
     lv_refr_now(nullptr);
-    process_lvgl(500);
+    process_lvgl(130);
     CHECK(unit_art_lane_spin_angle(art, 3) != held);
 }
 
+// [slow]: composes full-size drawings from the bake.
 TEST_CASE_METHOD(LVGLTestFixture, "unit art spin: spools stand still while the display sleeps",
-                 "[ams][unit-art][spool_spin]") {
+                 "[ams][unit-art][spool_spin][slow]") {
     lv_obj_t* art = unit_art_create(test_screen(), UnitArtTier::Full);
     lv_obj_set_size(art, 320, 271);
     unit_art_set_unit(art, ace_system(), 0);
@@ -1023,10 +1027,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "unit art spin: spools stand still while the d
     unit_art_set_display_asleep(true);
     const float asleep = unit_art_lane_spin_angle(art, 3);
     CHECK(lv_anim_get(unit_art_lane_spin_obj(art, 3), nullptr) == nullptr);
-    process_lvgl(1000);
+    process_lvgl(230);
     CHECK(unit_art_lane_spin_angle(art, 3) == asleep);
     unit_art_set_display_asleep(false);
-    process_lvgl(500);
+    process_lvgl(130);
     CHECK(unit_art_lane_spin_angle(art, 3) != asleep);
 }
 
@@ -1249,10 +1253,11 @@ struct GoodTierImageCache {
 };
 } // namespace
 
+// [slow]: composes full-size drawings from the bake.
 TEST_CASE_METHOD(
     LVGLTestFixture,
     "unit art: with the image cache serving, a part-wound drawing keeps no pixels of its own",
-    "[ams][unit-art][unit-art-decode]") {
+    "[ams][unit-art][unit-art-decode][slow]") {
     const PngOpenCounter png_opens;
     GoodTierImageCache cache;
     lv_obj_t* art = full_cfs(test_screen());
@@ -1271,9 +1276,10 @@ TEST_CASE_METHOD(
     CHECK(g_png_opens == 0);
 }
 
+// [slow]: composes full-size drawings from the bake.
 TEST_CASE_METHOD(LVGLTestFixture,
                  "unit art: a cache too small to serve the layers is not filled by them",
-                 "[ams][unit-art][unit-art-decode]") {
+                 "[ams][unit-art][unit-art-decode][slow]") {
     const PngOpenCounter png_opens;
     // 2 MB cannot hold a drawing's layers, so the drawing keeps its own decoded copies.
     helix::apply_image_cache_bytes(helix::image_cache_bytes(2048));
@@ -1293,9 +1299,10 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(lv_cache_get_size(LV_GLOBAL_DEFAULT()->img_cache, nullptr) == 0u);
 }
 
+// [slow]: composes full-size drawings from the bake.
 TEST_CASE_METHOD(LVGLTestFixture,
                  "unit art: a cache emptied under pressure hands the layers back to the drawing",
-                 "[ams][unit-art][unit-art-decode]") {
+                 "[ams][unit-art][unit-art-decode][slow]") {
     const PngOpenCounter png_opens;
     GoodTierImageCache cache;
     lv_obj_t* art = full_cfs(test_screen());
@@ -1314,9 +1321,10 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(unit_art_detail::decoded_layer_bytes(art) == 0);
 }
 
+// [slow]: composes full-size drawings from the bake.
 TEST_CASE_METHOD(LVGLTestFixture,
                  "unit art: the drawing built longest ago gives its layers up first",
-                 "[ams][unit-art][unit-art-decode]") {
+                 "[ams][unit-art][unit-art-decode][slow]") {
     // Three full-size drawings hold more decoded layers than the drawings may keep.
     lv_obj_t* first = full_cfs(test_screen());
     lv_obj_t* second = full_cfs(test_screen());

@@ -50,12 +50,4 @@ inline void spool_states(const AmsBackend& backend, int slot_index, const SpoolI
     }
     SpoolmanManager::file_spool_on_lane(lane, spool);
 }
-
-/// What SpoolmanManager runs when the server denies a spool a slot is bound
-/// to: the spool's details stop filling the lane. The caller owns the repaint.
-inline void spool_denied_on_lane(const AmsBackend& backend, int slot_index) {
-    helix::ams::drop_lane_source(backend.lane_id(slot_index),
-                                 helix::ams::ObservationSource::Spoolman);
-}
-
 } // namespace helix::test

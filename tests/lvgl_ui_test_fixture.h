@@ -109,14 +109,6 @@ class LVGLUITestFixture : public LVGLTestFixture {
     MoonrakerAPI* api();
 
     /**
-     * @brief Check if full initialization completed successfully
-     * @return true if all components are initialized
-     */
-    bool is_fully_initialized() const {
-        return m_fully_initialized;
-    }
-
-    /**
      * @brief XML references to unregistered subjects or callbacks since the last call
      *
      * helix-xml strict bindings (lv_xml_set_strict()) count every subject or
@@ -205,5 +197,4 @@ class LVGLUITestFixture : public LVGLTestFixture {
     bool m_xml_registered = false;
     bool m_subjects_initialized = false;
     bool m_callbacks_registered = false;
-    bool m_fully_initialized = false;
 };

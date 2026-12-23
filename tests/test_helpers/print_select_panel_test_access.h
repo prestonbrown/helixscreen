@@ -257,12 +257,6 @@ struct PrintSelectPanelTestAccess {
         return panel.composed_selected_filename();
     }
 
-    /// Drop any pending queued start; cleanup for the process-global panel,
-    /// whose pending state would otherwise leak into later tests.
-    static void clear_pending_queued_start(PrintSelectPanel& panel) {
-        panel.pending_queued_start_.reset();
-    }
-
     /// The detail view's print preparation manager, or null before one exists.
     static helix::ui::PrintPreparationManager* prep_manager(const PrintSelectPanel& panel) {
         return panel.detail_view_ ? panel.detail_view_->get_prep_manager() : nullptr;

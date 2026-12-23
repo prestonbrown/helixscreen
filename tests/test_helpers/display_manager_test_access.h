@@ -111,9 +111,6 @@ class DisplayManagerTestAccess {
     static void set_pointer(DisplayManager& dm, lv_indev_t* pointer) {
         dm.m_pointer = pointer;
     }
-    static void set_keyboard(DisplayManager& dm, lv_indev_t* keyboard) {
-        dm.m_keyboard = keyboard;
-    }
 
     // Registers the manager's current m_pointer/m_keyboard with its
     // IndevDeleteWatch, the same call init() makes right after creating the
@@ -192,12 +189,6 @@ class DisplayManagerTestAccess {
     // the selector instead of re-deriving the branch itself.
     static helix::SleepMechanism last_sleep_mechanism(DisplayManager& dm) {
         return dm.m_sleep.m_last_sleep_mechanism;
-    }
-
-    // Mirror of the Android window's FLAG_KEEP_SCREEN_ON request (#1245). Must
-    // stay true for the entire lifetime of a non-Android build.
-    static bool keep_screen_on(DisplayManager& dm) {
-        return dm.m_sleep.m_keep_screen_on;
     }
 
     // The software sleep overlay, so a test can assert a black rect was (or was

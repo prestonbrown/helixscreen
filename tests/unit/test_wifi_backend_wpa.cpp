@@ -623,8 +623,9 @@ TEST_CASE("wpa status reads the kernel's address when STATUS carries none",
     }
 }
 
+// [slow]: real carrier polls a second apart.
 TEST_CASE("wpa a join with no address starts a DHCP client; a disconnect stops it",
-          "[network][wpa][wifi_dhcp]") {
+          "[network][wpa][wifi_dhcp][slow]") {
     WpaFakeFixture fx;
     helix::ConfigDirGuard config_dir("wpa_dhcp_forget");
     fx.fake->set_reply("STATUS", "wpa_state=COMPLETED\nssid=Home\nfreq=2412\n");

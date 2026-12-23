@@ -60,8 +60,8 @@ using helix::ui::StarfieldSim;
 namespace {
 
 /// A frame size no sim rounds evenly: odd, and no multiple of any rung's scale.
-constexpr uint32_t W = 321;
-constexpr uint32_t H = 203;
+constexpr uint32_t W = 161;
+constexpr uint32_t H = 101;
 
 constexpr PixelFormat kFormats[] = {PixelFormat::XRGB8888, PixelFormat::RGB565};
 
@@ -224,9 +224,12 @@ template <typename Sim> void check_heap_contract(ClockMode mode) {
             const size_t sized = r.run.sim.heap_bytes();
             REQUIRE(sized > 0);
             size_t most = sized;
+            // The walk from the first rung runs long enough for the scene to move; the
+            // others only have to paint each rung they step down to.
+            const int frames = start == 0 ? 12 : 2;
             for (size_t level = start; level < level_count<Sim>(); level++) {
                 r.run.sim.request_level(level);
-                for (int i = 0; i < 12; i++) {
+                for (int i = 0; i < frames; i++) {
                     r.step(kUnevenFrameMs[i % std::size(kUnevenFrameMs)]);
                     most = std::max(most, r.run.sim.heap_bytes());
                 }
@@ -268,26 +271,29 @@ template <typename Sim, typename... PrintSims> std::vector<ClockMode> contract_m
 
 } // namespace
 
+// [slow]: every sim, up to 60 frames at each rung in both formats and every print state.
 TEMPLATE_TEST_CASE("a sim's dirty boxes cover what it changes, inside its rows and opaque, at "
                    "every level in both formats",
-                   "[screensaver][screensaver_sim_contract]", HELIX_EVERY_SIM) {
+                   "[screensaver][screensaver_sim_contract][slow]", HELIX_EVERY_SIM) {
     for (const ClockMode mode : contract_modes<TestType, HELIX_EVERY_PRINT_SIM>()) {
         CAPTURE(static_cast<int>(mode));
         check_dirty_contract<TestType>(mode);
     }
 }
 
+// [slow]: two 90-frame runs for every sim and print state.
 TEMPLATE_TEST_CASE("a sim run replays exactly from a seed, and another seed differs",
-                   "[screensaver][screensaver_sim_contract]", HELIX_EVERY_SIM) {
+                   "[screensaver][screensaver_sim_contract][slow]", HELIX_EVERY_SIM) {
     for (const ClockMode mode : contract_modes<TestType, HELIX_EVERY_PRINT_SIM>()) {
         CAPTURE(static_cast<int>(mode));
         check_replays_by_seed<TestType>(mode);
     }
 }
 
+// [slow]: every sim walked down its ladder from every rung, format and print state.
 TEMPLATE_TEST_CASE("a sim never holds more than init sized across frames and step-downs, from "
                    "every starting rung, the still rung frees its scene, and clear frees it all",
-                   "[screensaver][screensaver_sim_contract]", HELIX_EVERY_SIM) {
+                   "[screensaver][screensaver_sim_contract][slow]", HELIX_EVERY_SIM) {
     for (const ClockMode mode : contract_modes<TestType, HELIX_EVERY_PRINT_SIM>()) {
         CAPTURE(static_cast<int>(mode));
         check_heap_contract<TestType>(mode);

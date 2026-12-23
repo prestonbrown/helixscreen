@@ -133,12 +133,6 @@ class GCodeLayerRendererTestAccess {
         return px;
     }
 
-    /// Run the silhouette outline pass the way render() does once the solid
-    /// cache is complete, so a captured cache looks like what the app shows.
-    static void apply_outline(GCodeLayerRenderer& renderer) {
-        renderer.apply_ssao();
-    }
-
     /// Pin the adaptive layer count. render_layers_to_cache reads it per call;
     /// adaptation only runs from render(), which the direct-call tests skip.
     static void pin_layers_per_frame(GCodeLayerRenderer& renderer, int layers) {
@@ -166,10 +160,6 @@ class GCodeLayerRendererTestAccess {
         return GCodeLayerRenderer::kSegmentsPerClockCheck;
     }
 
-    static constexpr int solid_batch_budget_ms() {
-        return GCodeLayerRenderer::kSolidBatchBudgetMs;
-    }
-
     /// Advance the batch box's clock @p StepMs on every read, so where a batch
     /// stops depends on the reads alone.
     template <int StepMs> static void step_batch_clock(GCodeLayerRenderer& renderer) {
@@ -180,35 +170,11 @@ class GCodeLayerRendererTestAccess {
         };
     }
 
-    /// Layers the ghost worker has drawn and the layers its pass will visit.
-    static std::pair<int, int> ghost_layer_progress(const GCodeLayerRenderer& renderer) {
-        return {renderer.ghost_layers_done_.load(), renderer.ghost_layers_total_.load()};
-    }
-
-    /// Put the worker's shared state where a running pass would have it, so the
-    /// progress getter can be read mid-build without racing a real worker.
-    static void stage_running_ghost(GCodeLayerRenderer& renderer, int done, int total) {
-        renderer.ghost_thread_ready_.store(false);
-        renderer.ghost_thread_running_.store(true);
-        renderer.ghost_layers_done_.store(done);
-        renderer.ghost_layers_total_.store(total);
-    }
-
-    static void clear_staged_ghost(GCodeLayerRenderer& renderer) {
-        renderer.ghost_thread_running_.store(false);
-    }
-
     /// Switch the projection. Production always draws FRONT; the pick tests use
     /// TOP_DOWN so a click can be named in plain XY millimetres.
     static void set_view_mode(GCodeLayerRenderer& renderer, ViewMode mode) {
         renderer.view_mode_.store(static_cast<int>(mode), std::memory_order_relaxed);
         renderer.bounds_valid_ = false;
-    }
-
-    /// The per-segment draw gate, private because every draw path consults it
-    /// internally. A test pins its feature-type filtering here.
-    static bool renders_segment(const GCodeLayerRenderer& renderer, const ToolpathSegment& seg) {
-        return renderer.should_render_segment(seg);
     }
 };
 

@@ -49,8 +49,9 @@ int redraws_over(lv_obj_t* obj) {
 
 } // namespace
 
+// [slow]: renders the glow over many animation frames.
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a climbing bed's glow pulses while its panel shows",
-                 "[printer_image][callouts]") {
+                 "[printer_image][callouts][slow]") {
     ImageRegions r;
     r.src_w = 1601;
     r.src_h = 1204;

@@ -133,7 +133,9 @@ static pid_t fork_cooperative_child() {
     return pid;
 }
 
-TEST_CASE("SplashScreenManager: signal escalation kills stubborn splash", "[splash][application]") {
+// [slow]: waits out the real escalation timeout on a forked child.
+TEST_CASE("SplashScreenManager: signal escalation kills stubborn splash",
+          "[splash][application][slow]") {
     // Fork a child that ignores SIGUSR1 — simulates a stuck splash process
     pid_t child = fork_sigusr1_ignoring_child();
     REQUIRE(child > 0);

@@ -259,8 +259,9 @@ struct tm october_21_2019() {
 
 } // namespace
 
+// [slow]: loads a translation pack per language.
 TEST_CASE_METHOD(LVGLTestFixture, "the long date and weekday read in the active language",
-                 "[screensaver][clock_reading][locale]") {
+                 "[screensaver][clock_reading][locale][slow]") {
     const struct tm day = october_21_2019();
     {
         LanguageScope lang("en");

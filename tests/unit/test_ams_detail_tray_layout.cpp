@@ -809,9 +809,10 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     CHECK(checked > 0);
 }
 
+// [slow]: builds the whole unit panel at several sizes.
 TEST_CASE_METHOD(AmsTrayPanelFixture,
                  "AMS unit: the path fills the height below the unit, the head near its bottom",
-                 "[ams][tray][ui_integration][full-height]") {
+                 "[ams][tray][ui_integration][full-height][slow]") {
     const bool art = GENERATE(false, true);
     const int geometry = GENERATE(0, 1, 2);
     const int32_t sizes[3][2] = {{800, 480}, {480, 272}, {1024, 600}};

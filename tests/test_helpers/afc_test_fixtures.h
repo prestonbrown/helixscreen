@@ -195,14 +195,6 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
         }
     }
 
-    // AFC_stepper.extruder — which extruder this lane feeds. Present whether or
-    // not the lane is seated, unlike the lane_loaded back-reference.
-    void set_lane_extruder(int lane_index, const std::string& extruder_name) {
-        auto* entry = AfcTestAccess::slots(*this).get_mut(lane_index);
-        if (entry)
-            entry->info.extruder_name = extruder_name;
-    }
-
     // Put a whole Spoolman link on the live slot — the shape a linked slot
     // carries. The persisted override record has no filament-id field, so
     // the live slot is the only half of a link a test can seed whole.
@@ -525,9 +517,6 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
     std::string get_operation_detail() const {
         return system_info_.operation_detail;
     }
-    std::vector<int> get_tool_to_slot_map() const {
-        return get_system_info().tool_to_slot_map;
-    }
 
     /// Per-slot backup edges, via the one shared group-to-edge projection.
     std::vector<int> get_endless_spool_edges() const {
@@ -586,9 +575,6 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
         return it != AfcTestAccess::hub_sensors(*this).end() && it->second;
     }
 
-    const std::unordered_map<std::string, bool>& get_hub_sensors() const {
-        return AfcTestAccess::hub_sensors(*this);
-    }
     bool get_tool_start_sensor() const {
         const auto& sensors = AfcTestAccess::extruder_sensors(*this);
         const auto it = sensors.find("extruder");
@@ -1060,20 +1046,6 @@ inline nlohmann::json two_unit_objects() {
     nlohmann::json params;
     params["AFC_BoxTurtle Turtle_1"] = bt1;
     params["AFC_BoxTurtle Turtle_2"] = bt2;
-    return params;
-}
-
-/// The two AFC_buffer objects, distinguishable by state and sensitivity.
-inline nlohmann::json two_buffer_objects() {
-    nlohmann::json params;
-    params["AFC_buffer TN1"] = nlohmann::json{{"state", "Advancing"},
-                                              {"lanes", {"lane1", "lane2", "lane3", "lane4"}},
-                                              {"error_sensitivity", 3},
-                                              {"distance_to_fault", 11.0}};
-    params["AFC_buffer TN2"] = nlohmann::json{{"state", "Trailing"},
-                                              {"lanes", {"lane5", "lane6", "lane7", "lane8"}},
-                                              {"error_sensitivity", 7},
-                                              {"distance_to_fault", 22.0}};
     return params;
 }
 

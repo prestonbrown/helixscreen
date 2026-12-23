@@ -373,8 +373,9 @@ TEST_CASE("a stored screensaver setting reads leniently and falls back to the de
 #include "screensaver.h"
 #include "screensaver_canvas.h"
 
+// [slow]: starts every saver on a real canvas.
 TEST_CASE_METHOD(LVGLTestFixture, "every registered saver this build draws starts from the manager",
-                 "[screensaver][screensaver_registry]") {
+                 "[screensaver][screensaver_registry][slow]") {
     helix::ScopedGateEnv gate_env;
 
     auto& mgr = ScreensaverManager::instance();

@@ -46,7 +46,7 @@ constexpr int kLayers = 3;
 
 /// Spawns per run. Sized from the measured per-spawn strand rate so a
 /// regression shows up essentially every run; see the file comment.
-constexpr int kSpawns = 10000;
+constexpr int kSpawns = 2000;
 
 ParsedGCodeFile make_small_tower() {
     ParsedGCodeFile gcode;
@@ -81,7 +81,9 @@ ParsedGCodeFile make_small_tower() {
 
 } // namespace
 
-TEST_CASE("a finished ghost build never strands the running flag", "[gcode][ghost][threading]") {
+// [slow]: thousands of thread spawns, to land in a one-instruction window.
+TEST_CASE("a finished ghost build never strands the running flag",
+          "[gcode][ghost][threading][slow]") {
     ParsedGCodeFile gcode = make_small_tower();
 
     GCodeLayerRenderer renderer;

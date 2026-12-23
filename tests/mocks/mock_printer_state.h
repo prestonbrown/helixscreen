@@ -145,16 +145,6 @@ class MockPrinterState {
     }
 
     /**
-     * @brief Get current filename (thread-safe copy)
-     *
-     * @return Current filename being printed
-     */
-    std::string get_current_filename() const {
-        std::lock_guard<std::mutex> lock(filename_mutex_);
-        return current_filename;
-    }
-
-    /**
      * @brief Reset all mock state to defaults
      *
      * Useful for test setup/teardown to ensure clean state.

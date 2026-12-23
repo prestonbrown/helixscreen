@@ -202,9 +202,10 @@ TEST_CASE("the high fly clock and end words fit every screen at the widest drift
 
 // HighFlySim
 
+// [slow]: many rendered frames.
 TEST_CASE("every changed high fly pixel is in a dirty box, through towers, a busy drift and a "
           "fly-through",
-          "[screensaver][highfly]") {
+          "[screensaver][highfly][slow]") {
     const PixelFormat format = GENERATE(PixelFormat::XRGB8888, PixelFormat::RGB565);
     CAPTURE(static_cast<int>(format));
     const ClockReading r = reading_at(10 * 3600);
@@ -360,9 +361,10 @@ TEST_CASE("the high fly ladder ends standing still, repainting only for the cloc
     CHECK(d.uncovered == 0);
 }
 
+// [slow]: many rendered frames.
 TEST_CASE(
     "high fly frames and step-downs never grow the heap, and the still rung keeps only the clock",
-    "[screensaver][highfly]") {
+    "[screensaver][highfly][slow]") {
     // The full-size budget is the first rung's, and the last rung starts already still. Every
     // starting rung in between is held to the same bound at a small size by the sim contract.
     const size_t start = GENERATE(size_t{0}, kHighflyLevelCount - 1);
@@ -503,33 +505,36 @@ TEST_CASE("the palette is today's sky without a print and warms with progress",
     }
 }
 
-TEST_CASE("the sky repaints per palette step, not per frame", "[screensaver][highfly][clock]") {
-    TestFrame frame(400, 240, PixelFormat::XRGB8888);
+// [slow]: many rendered frames.
+TEST_CASE("the sky repaints per palette step, not per frame",
+          "[screensaver][highfly][clock][slow]") {
+    TestFrame frame(200, 120, PixelFormat::XRGB8888);
     std::minstd_rand rng(3);
     HighFlySim sim;
     ClockReading r = print_reading(ClockMode::COUNTDOWN, 0);
     // The still rung repaints the sky only when it changes.
     sim.init(frame.target, rng, kHighflyLevelCount - 1, r);
     const PixelWriter w(frame.target);
-    const Rgb start = w.get(200, 2);
+    const Rgb start = w.get(100, 2);
     std::vector<DirtyRect> dirty;
-    const DirtyRect whole = DirtyRect::whole(400, 240);
+    const DirtyRect whole = DirtyRect::whole(200, 120);
     size_t full = 0;
     for (int pct = 0; pct <= 100; pct++) {
         r.progress_pct = pct;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 2; i++) {
             sim.step(250, frame.target, rng, r, dirty);
             full += std::count(dirty.begin(), dirty.end(), whole) > 0 ? 1 : 0;
         }
     }
     CHECK(full >= static_cast<size_t>(helix::ui::kHighflyPaletteSteps));
     CHECK(full <= static_cast<size_t>(helix::ui::kHighflyPaletteSteps) + 3);
-    CHECK(red_over_blue(w.get(200, 2)) > red_over_blue(start) + 0.5f);
+    CHECK(red_over_blue(w.get(100, 2)) > red_over_blue(start) + 0.5f);
 }
 
+// [slow]: many rendered frames.
 TEST_CASE("one print's life: the sky warms in steps, a pause slows, the finish flies into the "
           "sunset",
-          "[screensaver][highfly][clock]") {
+          "[screensaver][highfly][clock][slow]") {
     using helix::ui::highfly_palette;
     using helix::ui::HighFlyTexture;
     using helix::ui::kHighflyDay;

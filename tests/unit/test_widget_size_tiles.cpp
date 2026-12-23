@@ -778,8 +778,9 @@ std::vector<std::string> unsettled_tiles(lv_obj_t* screen, const std::vector<std
 
 } // namespace
 
+// [slow]: a pixel-by-pixel box sweep of every centred-icon tile.
 TEST_CASE("every centred-icon tile draws a box the same whatever it drew before",
-          "[widget_size][tile][1805]") {
+          "[widget_size][tile][1805][slow]") {
     LVGLUITestFixture fixture;
     helix::init_widget_registrations();
     helix::test::ScopedWidgetLabelsShown labels;

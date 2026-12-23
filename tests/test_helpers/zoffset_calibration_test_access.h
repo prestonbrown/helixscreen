@@ -18,11 +18,6 @@ class ZOffsetCalibrationTestAccess {
         panel.adjust_z(delta);
     }
 
-    /// Arms the "we warmed the bed" latch so turn_off_bed() actually sends.
-    static void mark_bed_warmed(ZOffsetCalibrationPanel& panel) {
-        panel.heat_.own("heater_bed", 0);
-    }
-
     static helix::CalibrationOwnedHeat& heat(ZOffsetCalibrationPanel& panel) {
         return panel.heat_;
     }
@@ -30,11 +25,6 @@ class ZOffsetCalibrationTestAccess {
     /// The warm-up path a run takes with the warm-bed toggle on.
     static void begin_calibration(ZOffsetCalibrationPanel& panel) {
         panel.begin_calibration();
-    }
-
-    /// Sends M140 S0 when the latch above is armed.
-    static void turn_off_bed(ZOffsetCalibrationPanel& panel) {
-        panel.turn_off_bed_if_needed();
     }
 
     /// Seeds the accumulated jog distance so send_accept() has a value to

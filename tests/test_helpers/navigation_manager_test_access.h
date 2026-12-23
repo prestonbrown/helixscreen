@@ -36,13 +36,6 @@ class NavigationManagerTestAccess {
         nav.nav_scrim_active_ = active;
     }
 
-    /// Force the keyboard-visible-at-press latch that take_backdrop_keyboard_dismiss()
-    /// consults. The latch is normally set at LV_EVENT_PRESSED from live keyboard
-    /// state; setting it directly keeps dismiss tests deterministic.
-    static void set_backdrop_press_keyboard_visible(NavigationManager& nav, bool visible) {
-        nav.backdrop_.note_press(visible);
-    }
-
     /// Track a nested-overlay backdrop on a standalone OverlayBackdrop.
     static void track_nested_backdrop(helix::ui::OverlayBackdrop& backdrop, lv_obj_t* overlay,
                                       lv_obj_t* nested) {

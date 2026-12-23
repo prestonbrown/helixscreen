@@ -28,14 +28,6 @@ class BounceTestAccess {
         return saver.speed_;
     }
 
-    /// Dimensions of the decoded sprite source, or 0x0 before a start.
-    static int32_t source_w(const BouncingPrinterScreensaver& saver) {
-        return saver.src_w_;
-    }
-    static int32_t source_h(const BouncingPrinterScreensaver& saver) {
-        return saver.src_h_;
-    }
-
     /// Points the path at the top-left corner along the diagonal, so the sprite hits it
     /// `lead_s` seconds from now and then the opposite corner.
     static void aim_at_corner(BouncingPrinterScreensaver& saver, float lead_s) {
