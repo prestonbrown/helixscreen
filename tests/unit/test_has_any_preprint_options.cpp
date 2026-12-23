@@ -135,11 +135,6 @@ const PrePrintOption* find_timelapse_option(PrinterState& state) {
     return state.profile_state().pre_print_option_set().find("timelapse");
 }
 
-// A firmware that owns timelapse declares an option for that capability in the
-// database. Synthesising the plugin row on top of it gives the user two
-// timelapse toggles, and where the plugin API is served by a compatibility stub
-// the synthesised one silently does nothing.
-
 // A firmware that owns timelapse declares an option for that capability in the database, so no
 // plugin row is synthesized on top of it: that one would be a second toggle, and silently dead
 // where a compatibility stub serves the plugin API.
@@ -188,30 +183,6 @@ TEST_CASE("one timelapse row and one recorder per printer",
     CHECK(lv_subject_get_int(state.timelapse_state().recorder_subject()) ==
           static_cast<int>(Kind::None));
     CHECK(lv_subject_get_int(state.timelapse_state().enabled_subject()) == 0);
-}
-
-// A printer switch deinits PrinterState and rebuilds the UI on the same
-// object, which reads the printer type before the next printer's is set.
-TEST_CASE("after a printer switch the type and pre-print options are the next printer's",
-          "[printer_state][preprint][printer_switch]") {
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-
-    state.set_printer_type_sync("Snapmaker U1");
-    UpdateQueue::instance().drain();
-    REQUIRE(state.profile_state().printer_type() == "Snapmaker U1");
-    REQUIRE(state.profile_state().pre_print_option_set().find("u1_timelapse") != nullptr);
-
-    state.deinit_subjects();
-    state.init_subjects(false);
-
-    CHECK(state.profile_state().printer_type().empty());
-    CHECK(state.profile_state().pre_print_option_set().options.empty());
-
-    state.set_printer_type_sync("Voron 2.4");
-    UpdateQueue::instance().drain();
-    CHECK(state.profile_state().printer_type() == "Voron 2.4");
-    CHECK(state.profile_state().pre_print_option_set().find("u1_timelapse") == nullptr);
 }
 
 // The plugin's global setting has one home: discovery seeds it and every
@@ -299,27 +270,6 @@ TEST_CASE("the timelapse button and pre-print default follow the global setting"
     CHECK_FALSE(find_timelapse_option(state)->default_enabled);
 
     controls.deinit_subjects();
-}
-
-TEST_CASE("helix_plugin_installed keeps unknown (-1) apart from not installed (0)",
-          "[printer_state][plugin][tristate]") {
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-    lv_subject_t* installed = state.plugin_status_state().get_helix_plugin_installed_subject();
-
-    // Not yet probed: the UI can tell "still checking" from "missing".
-    CHECK(lv_subject_get_int(installed) == -1);
-    CHECK_FALSE(state.plugin_status_state().service_has_helix_plugin());
-
-    state.set_helix_plugin_installed(false);
-    UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(installed) == 0);
-    CHECK_FALSE(state.plugin_status_state().service_has_helix_plugin());
-
-    state.set_helix_plugin_installed(true);
-    UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(installed) == 1);
-    CHECK(state.plugin_status_state().service_has_helix_plugin());
 }
 
 // A printer whose firmware records timelapses stores the setting itself and

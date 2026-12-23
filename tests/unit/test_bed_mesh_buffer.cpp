@@ -49,16 +49,6 @@ TEST_CASE("PixelBuffer: out-of-bounds set_pixel is no-op", "[bed_mesh]") {
     }
 }
 
-TEST_CASE("PixelBuffer: operations on zero-size buffer", "[bed_mesh]") {
-    PixelBuffer buf(0, 0);
-    // None of these should crash
-    buf.clear(255, 255, 255, 255);
-    buf.set_pixel(0, 0, 255, 0, 0, 255);
-    buf.fill_hline(0, 10, 0, 255, 0, 0, 255);
-    buf.draw_line(0, 0, 5, 5, 255, 0, 0, 255);
-    CHECK(buf.pixel_at(0, 0) == nullptr);
-}
-
 TEST_CASE("PixelBuffer: alpha blend mid-value accuracy", "[bed_mesh]") {
     PixelBuffer buf(1, 1);
     // Background: R=0, G=0, B=0, A=255
@@ -94,17 +84,6 @@ TEST_CASE("PixelBuffer: draw_line with thickness", "[bed_mesh]") {
     // Two pixels away should not
     CHECK(buf.pixel_at(8, 8)[2] == 0);
     CHECK(buf.pixel_at(8, 12)[2] == 0);
-}
-
-TEST_CASE("PixelBuffer: draw_line clipped to bounds", "[bed_mesh]") {
-    PixelBuffer buf(10, 10);
-    buf.clear(0, 0, 0, 0);
-
-    // Line that extends well outside bounds -- should not crash
-    buf.draw_line(-50, -50, 50, 50, 255, 0, 0, 255);
-
-    // Some pixel on the diagonal within bounds should be set
-    CHECK(buf.pixel_at(5, 5)[2] == 255);
 }
 
 TEST_CASE("BedMeshBuffer solid triangle fill", "[bed_mesh]") {

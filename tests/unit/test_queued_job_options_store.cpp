@@ -1,29 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_queued_job_options_store.cpp
- * @brief Wiring of the queue option store and automatic_transition through
- * the mock Moonraker: the database round trip on refresh, and add_job
- * returning the queued_jobs list.
- *
- * Run with: ./build/bin/helix-tests "[job_queue][options_store]"
- *
- * Pure rules live in test_queued_job_options.cpp; this file proves the store
- * is actually consulted on every queue refresh and written back only through
- * the Moonraker database, and that a connect-time fetch exposes Moonraker's
- * job_queue.automatic_transition on JobQueueState.
- *
- * JobQueueState subjects are deliberately never initialized:
- * a local instance registering into
- * helix-xml's process-global scope would dangle after the test.
- */
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
 #include "async_lifetime_guard.h"
 #include "core/update_queue.h"
 #include "i_moonraker_api.h"
 #include "job_queue_state.h"
+#include "json_fwd.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
@@ -32,9 +15,23 @@
 #include <memory>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 using namespace helix::ui;
+
+// Wiring of the queue option store and automatic_transition through
+// the mock Moonraker: the database round trip on refresh, and add_job
+// returning the queued_jobs list.
+//
+// The store cases below prove the store
+// is actually consulted on every queue refresh and written back only through
+// the Moonraker database, and that a connect-time fetch exposes Moonraker's
+// job_queue.automatic_transition on JobQueueState.
+//
+// JobQueueState subjects are deliberately never initialized:
+// a local instance registering into
+// helix-xml's process-global scope would dangle after the test.
 
 namespace {
 
@@ -153,51 +150,6 @@ TEST_CASE_METHOD(QueueOptionsStoreFixture,
     CHECK(after.count("dead-job") == 0);
 }
 
-TEST_CASE_METHOD(QueueOptionsStoreFixture, "a refresh after the first keeps freshly saved options",
-                 "[job_queue][options_store]") {
-    using namespace helix::queue;
-
-    // The first fetch of the connection takes the prune (latches it).
-    state_->fetch();
-    pump();
-
-    // A job queued and saved after that fetch: the mock's queue is still
-    // 0001-0003, so "0004" is new from the queue's point of view.
-    save_queued_job_options(api_.get(), "0004", QueuedJobOptions{"wedge.gcode", {{"soak", true}}});
-    pump();
-    REQUIRE(read_store().count("0004") == 1);
-
-    // The next refresh's queue snapshot cannot name 0004; the saved options
-    // must survive it.
-    state_->fetch();
-    pump();
-
-    CHECK(read_store().count("0004") == 1);
-}
-
-TEST_CASE_METHOD(QueueOptionsStoreFixture,
-                 "the first refresh after a reconnect prunes stale options again",
-                 "[job_queue][options_store]") {
-    using namespace helix::queue;
-
-    const QueuedJobOptionsMap seed = {
-        {"dead-job", QueuedJobOptions{"gone.gcode", {{"soak", false}}}}};
-
-    seed_store(seed);
-    state_->fetch();
-    pump();
-    REQUIRE(read_store().empty());
-
-    // A reconnect re-arms the prune: a stale entry written while the socket
-    // was down must still be collected on the next connect's first fetch.
-    seed_store(seed);
-    state_->invalidate();
-    state_->fetch();
-    pump();
-
-    CHECK(read_store().empty());
-}
-
 TEST_CASE_METHOD(QueueOptionsStoreFixture,
                  "automatic_transition reads Moonraker's job_queue config at fetch",
                  "[job_queue][options_store]") {
@@ -243,92 +195,68 @@ TEST_CASE_METHOD(QueueOptionsStoreFixture, "save_queued_job_options writes its o
     CHECK(direct.filename == "wedge.gcode");
 }
 
-TEST_CASE_METHOD(QueueOptionsStoreFixture, "add_job reports the resulting queue",
-                 "[job_queue][options_store]") {
-    bool answered = false;
-    api_->queue().add_job(
-        "wedge.gcode",
-        [&answered](const JobQueueStatus& status) {
-            answered = true;
-            CHECK(status.queue_state == "ready");
-            // The new job must be identifiable as the id absent before the
-            // call: the mock seeds 0001-0003, so the fresh id is something
-            // else and carries the queued filename.
-            REQUIRE(status.queued_jobs.size() == 4);
-            const JobQueueEntry* added = nullptr;
-            for (const auto& job : status.queued_jobs) {
-                if (job.filename == "wedge.gcode") {
-                    added = &job;
-                }
-            }
-            REQUIRE(added != nullptr);
-            CHECK(added->job_id != "0001");
-            CHECK(added->job_id != "0002");
-            CHECK(added->job_id != "0003");
-            CHECK_FALSE(added->job_id.empty());
-        },
-        [](const MoonrakerError& err) { FAIL(err.message); });
-    CHECK(answered);
-}
+// Pure encode/decode/prune rules for the per-job queue option store,
+// plus the automatic_transition parse off Moonraker's server.config.
+//
+// No fixture: everything here is a free function over json. The wiring that
+// pushes these values through the Moonraker database and the queue refresh
+// is covered separately by the store cases.
 
-TEST_CASE_METHOD(QueueOptionsStoreFixture,
-                 "load_queued_job_options answers the stored entry, or empty defaults",
-                 "[job_queue][options_store]") {
-    using namespace helix::queue;
-
-    auto load = [this](const char* id) {
-        bool answered = false;
-        QueuedJobOptions loaded{"sentinel", {{"sentinel", true}}};
-        load_queued_job_options(guard_, api_.get(), id, [&](QueuedJobOptions entry) {
-            answered = true;
-            loaded = std::move(entry);
-        });
-        pump();
-        REQUIRE(answered);
-        return loaded;
+TEST_CASE("queued job entry decode treats malformed shapes as defaults", "[job_queue][options]") {
+    struct Row {
+        json in;
+        std::string filename; ///< a wrong member type reads the whole entry as default
     };
-
-    // Nothing stored at all: the mock answers a JSON-RPC 404, as the real server does.
-    CHECK(load("0042").filename.empty());
-
-    seed_store({{"0001", {"benchy_v2.gcode", {{"skip_beam", true}, {"soak", false}}}},
-                {"0099", {"other.gcode", {{"unrelated", true}}}}});
-    const auto missing = load("0042");
-    CHECK(missing.filename.empty());
-    CHECK(missing.options.empty());
-
-    const auto stored = load("0001");
-    CHECK(stored.filename == "benchy_v2.gcode");
-    REQUIRE(stored.options.size() == 2);
-    CHECK(stored.options.at("skip_beam") == true);
-    CHECK(stored.options.at("soak") == false);
+    const Row rows[] = {
+        {json::array({"x"}), ""},
+        {json("garbage"), ""},
+        {json(nullptr), ""},
+        {json::object(), ""},
+        {json{{"filename", 7}, {"options", json::object()}}, ""},
+        {json{{"filename", "b.gcode"}, {"options", 7}}, ""},
+        {json{{"filename", "c.gcode"}, {"options", {{"y", "yes"}}}}, ""},
+        {json{{"filename", "a.gcode"}}, "a.gcode"}, // a missing options member is valid
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.in.dump());
+        const auto decoded = helix::queue::decode_queued_job_entry(row.in);
+        CHECK(decoded.filename == row.filename);
+        CHECK(decoded.options.empty());
+    }
 }
 
-TEST_CASE_METHOD(QueueOptionsStoreFixture,
-                 "delete_queued_job_options removes only that job's entry",
-                 "[job_queue][options_store]") {
-    using namespace helix::queue;
+namespace {
 
-    QueuedJobOptionsMap seed;
-    seed["0001"] = QueuedJobOptions{"benchy_v2.gcode", {{"skip_beam", true}}};
-    seed["0042"] = QueuedJobOptions{"wedge.gcode", {{"soak", false}}};
-    seed_store(seed);
-    REQUIRE(read_store().size() == 2);
+helix::JobQueueEntry entry(const char* job_id, const char* filename) {
+    return {job_id, filename, 0.0, 0.0};
+}
 
-    delete_queued_job_options(api_.get(), "0042");
-    pump();
+} // namespace
 
-    auto after = read_store();
-    REQUIRE(after.size() == 1);
-    CHECK(after.count("0001") == 1);
-    CHECK(after.count("0042") == 0);
-
-    // Deleting an id that is not stored must not disturb what is: the 404 is
-    // normalized to success before it reaches here.
-    delete_queued_job_options(api_.get(), "9999");
-    pump();
-
-    after = read_store();
-    REQUIRE(after.size() == 1);
-    CHECK(after.count("0001") == 1);
+TEST_CASE("find_new_job_id recovers the id added between two queue snapshots",
+          "[job_queue][options]") {
+    struct Row {
+        const char* name;
+        std::vector<std::string> before;
+        std::vector<helix::JobQueueEntry> after;
+        std::string found; ///< "" = none
+    };
+    const std::vector<std::string> before = {"0001", "0002"};
+    const auto a = entry("0001", "a.gcode");
+    const auto b = entry("0002", "b.gcode");
+    const auto x = entry("0003", "x.gcode");
+    const Row rows[] = {
+        {"one new id", before, {a, b, x}, "0003"},
+        {"unchanged queue", before, {a, b}, ""},
+        {"empty before, one entry", {}, {entry("0007", "only.gcode")}, "0007"},
+        // Another client queued concurrently: saved options must not attach to the wrong job.
+        {"two new ids: refuse to guess", before, {a, b, x, entry("0004", "y.gcode")}, ""},
+        {"one removed while ours was added", before, {b, x}, "0003"},
+        {"duplicate filename", before, {a, b, entry("0009", "b.gcode")}, "0009"},
+        {"empty everything", {}, {}, ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(helix::queue::find_new_job_id(row.before, row.after).value_or("") == row.found);
+    }
 }

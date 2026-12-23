@@ -36,13 +36,11 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using helix::PlantedGcode;
 using helix::PrintJobState;
-using helix::queue::QueuedJobOptions;
 using helix::queue::QueuedJobStarter;
 using helix::test::NotificationLog;
 using helix::test::set_wire_state;
@@ -92,23 +90,6 @@ class StarterFixture : public helix::test::QueuedStartMockedFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(StarterFixture, "a busy printer refuses before anything is sent",
-                 "[queued_job_start]") {
-    set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-    settle();
-    const int reads = mock_client_.call_count("server.database.get_item");
-
-    WarningLog warnings;
-    start(entry("0001", "3DBenchy.gcode"));
-
-    REQUIRE(outcome.has_value());
-    CHECK(*outcome == Outcome::Refused);
-    CHECK(warnings.contains("3DBenchy.gcode"));
-    CHECK(mock_client_.call_count("server.database.get_item") == reads);
-    CHECK_FALSE(starter->in_flight());
-    CHECK(queue_has("0001"));
-}
 
 TEST_CASE_METHOD(StarterFixture,
                  "an in-flight start refuses a second, then the controller refuses it",

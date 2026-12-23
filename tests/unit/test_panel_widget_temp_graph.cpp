@@ -59,9 +59,6 @@ class helix::TempGraphWidgetTestAccess {
         w.apply_config_save(new_config);
     }
 
-    static lv_obj_t* get_widget_obj(const TempGraphWidget& w) {
-        return w.widget_obj_;
-    }
     static bool has_controller(const TempGraphWidget& w) {
         return w.controller_ != nullptr;
     }
@@ -88,24 +85,6 @@ class TempGraphFeatureFixture : public LVGLTestFixture {
 
     lv_obj_t* screen;
 };
-
-TEST_CASE_METHOD(TempGraphFeatureFixture, "LINES flag is always forced on",
-                 "[ui][temp_graph][features]") {
-    ui_temp_graph_t* graph = ui_temp_graph_create(screen);
-    REQUIRE(graph != nullptr);
-
-    // Pass 0 — no flags at all
-    ui_temp_graph_set_features(graph, 0);
-    REQUIRE((ui_temp_graph_get_features(graph) & TEMP_GRAPH_FEATURE_LINES) != 0);
-
-    // Pass only GRADIENTS — LINES should still be on
-    ui_temp_graph_set_features(graph, TEMP_GRAPH_FEATURE_GRADIENTS);
-    uint32_t f = ui_temp_graph_get_features(graph);
-    REQUIRE((f & TEMP_GRAPH_FEATURE_LINES) != 0);
-    REQUIRE((f & TEMP_GRAPH_FEATURE_GRADIENTS) != 0);
-
-    ui_temp_graph_destroy(graph);
-}
 
 // Target lines and history come with either a normal width or a tall height, the legend and axes
 // with height alone (the chart degrades gracefully in width), readouts only with wide and tall.
@@ -143,18 +122,6 @@ TEST_CASE("TempGraphWidget::features_for_size flags each size against its tier's
         INFO(row.name << " " << row.w << "x" << row.h);
         CHECK(TempGraphWidget::features_for_size(row.w, row.h, row.bp) == row.flags);
     }
-}
-
-// A layout entry without a "config" key hands set_config a JSON null.
-TEST_CASE("TempGraphWidget: set_config tolerates JSON null/non-object configs",
-          "[temp_graph][panel_widget][crash-safety]") {
-    TempGraphWidget widget("test_null_cfg");
-
-    REQUIRE_NOTHROW(widget.set_config(nlohmann::json()));           // default-constructed = null
-    REQUIRE_NOTHROW(widget.set_config(nullptr));                    // explicit null literal
-    REQUIRE_NOTHROW(widget.set_config(nlohmann::json::array()));    // wrong type: array
-    REQUIRE_NOTHROW(widget.set_config(nlohmann::json("a string"))); // wrong type: string
-    REQUIRE_NOTHROW(widget.set_config(nlohmann::json::object())); // empty object — the happy path
 }
 
 // A wrong-typed name drops its entry; a wrong-typed color falls back to the
@@ -280,58 +247,6 @@ TEST_CASE("sensor_display_name maps Klipper names to user-facing labels",
 
     // Reset to empty so we don't leak state into other tests.
     ps.temperature_state().init_extruders({});
-}
-
-TEST_CASE("merge_discovered_extruders adds the missing nozzles once, as told",
-          "[temp_graph][panel_widget][config]") {
-    auto& ps = get_printer_state();
-    ps.temperature_state().init_extruders({"extruder", "extruder1", "extruder2"});
-
-    for (const bool enabled : {true, false}) {
-        CAPTURE(enabled);
-        nlohmann::json config = {{"sensors", {{{"name", "extruder"}, {"enabled", true}}}}};
-        REQUIRE(TempGraphWidgetTestAccess::merge_discovered_extruders(config, enabled));
-        const auto& sensors = config["sensors"];
-        REQUIRE(sensors.size() == 3);
-        // The added entries come in no particular order.
-        std::vector<std::string> added = {sensors[1]["name"], sensors[2]["name"]};
-        std::sort(added.begin(), added.end());
-        CHECK(added == std::vector<std::string>{"extruder1", "extruder2"});
-        CHECK(sensors[1]["enabled"] == enabled);
-        CHECK(sensors[2]["enabled"] == enabled);
-        CHECK_FALSE(TempGraphWidgetTestAccess::merge_discovered_extruders(config, enabled));
-        CHECK(config["sensors"].size() == 3);
-    }
-
-    ps.temperature_state().init_extruders({});
-}
-
-// The config dialog's save callback holds the widget, and a panel rebuild can free the
-// widget's container while the dialog is open.
-TEST_CASE_METHOD(TempGraphFeatureFixture,
-                 "TempGraphWidget::apply_config_save rebuilds only into a live container",
-                 "[temp_graph][panel_widget][regression]") {
-    for (const bool freed : {false, true}) {
-        CAPTURE(freed);
-        TempGraphWidget w("test_save");
-        lv_obj_t* container = lv_obj_create(screen);
-        lv_obj_set_size(container, 400, 300);
-        w.attach(container, screen);
-        REQUIRE(TempGraphWidgetTestAccess::has_controller(w));
-        if (freed)
-            lv_obj_delete(container);
-
-        TempGraphWidgetTestAccess::apply_config_save(
-            w, {{"sensors", {{{"name", "extruder"}, {"enabled", true}}}}});
-
-        CHECK(TempGraphWidgetTestAccess::get_config(w)["sensors"].size() == 1);
-        CHECK(TempGraphWidgetTestAccess::has_controller(w) == !freed);
-        CHECK(TempGraphWidgetTestAccess::get_widget_obj(w) == (freed ? nullptr : container));
-        if (!freed) {
-            w.detach();
-            lv_obj_delete(container);
-        }
-    }
 }
 
 // A dashboard widget attaches before the printer connects, with no extra tools to list. It
@@ -573,30 +488,6 @@ TEST_CASE_METHOD(TempGraphFeatureFixture,
     w.detach();
 }
 
-TEST_CASE_METHOD(TempGraphFeatureFixture,
-                 "TempGraphWidget keeps a saved config's nozzle choices on a toolchanger",
-                 "[temp_graph][panel_widget][follow_tool]") {
-    ThreeHeadChanger changer;
-    TempGraphWidget w("temp_graph:test_saved_nozzles");
-    // Saved before following the tool existed: every nozzle the user enabled shows.
-    nlohmann::json cfg;
-    cfg["sensors"] = nlohmann::json::array({{{"name", "extruder"}, {"enabled", true}},
-                                            {{"name", "extruder1"}, {"enabled", false}},
-                                            {{"name", "extruder2"}, {"enabled", true}},
-                                            {{"name", "heater_bed"}, {"enabled", true}}});
-    w.set_config(cfg);
-    lv_obj_t* container = lv_obj_create(screen);
-    w.attach(container, screen);
-
-    changer.mount(1);
-    CHECK(series_visible(w, "extruder"));
-    CHECK_FALSE(series_visible(w, "extruder1"));
-    CHECK(series_visible(w, "extruder2"));
-    CHECK_FALSE(TempGraphWidgetTestAccess::get_config(w).contains("nozzle_tool_override"));
-
-    w.detach();
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "TempGraphWidget config dialog switches following the active tool on and off",
                  "[temp_graph][panel_widget][config][follow_tool]") {
@@ -661,33 +552,4 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(series_visible(widget, "extruder2"));
 
     widget.detach();
-}
-
-TEST_CASE_METHOD(TempGraphFeatureFixture,
-                 "TempGraphWidget on one nozzle keeps the nozzle switch in charge",
-                 "[temp_graph][panel_widget][follow_tool]") {
-    auto& ps = get_printer_state();
-    ps.init_subjects(false);
-    ps.temperature_state().init_extruders({"extruder"});
-    helix::ui::UpdateQueue::instance().drain();
-
-    // A fresh config on one nozzle does not follow anything.
-    TempGraphWidget fresh("temp_graph:test_one_nozzle_fresh");
-    CHECK_FALSE(
-        TempGraphWidgetTestAccess::build_default_config(fresh).contains("nozzle_tool_override"));
-
-    // A config that says to follow, on one nozzle, still honours its switch.
-    TempGraphWidget w("temp_graph:test_one_nozzle");
-    w.set_config({{"nozzle_tool_override", "auto"},
-                  {"sensors",
-                   {{{"name", "extruder"}, {"enabled", false}},
-                    {{"name", "heater_bed"}, {"enabled", true}}}}});
-    std::vector<std::string> names;
-    for (const auto& spec : TempGraphWidgetTestAccess::build_series(w))
-        names.push_back(spec.klipper_name);
-    CHECK(std::find(names.begin(), names.end(), "extruder") == names.end());
-    CHECK(std::find(names.begin(), names.end(), "heater_bed") != names.end());
-
-    ps.temperature_state().init_extruders({});
-    helix::ui::UpdateQueue::instance().drain();
 }

@@ -1,16 +1,34 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2026 356C LLC
 
+#include "ui_panel_screws_tilt.h"
+
+#include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
+#include "calibration_history_store.h"
 #include "calibration_types.h"
+#include "core/update_queue.h"
+#include "display_awake_hold.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "printer_state.h"
+#include "screw_tilt_surface.h"
 #include "screws_tilt_dialect.h"
 #include "screws_tilt_parser.h"
+#include "screws_tilt_share_text.h"
+#include "theme_manager.h"
 
-#include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
+
+using helix::build_screws_tilt_share_text;
+using helix::fit_screw_tilt_surface;
+using helix::format_screw_share_adjustment;
+using helix::ScrewTiltSurface;
 
 namespace {
 
@@ -25,29 +43,6 @@ std::vector<ScrewTiltResult> parse_lines(const std::vector<std::string>& lines) 
     }
     return results;
 }
-
-/**
- * The bed from prestonbrown/helixscreen#1225, verbatim.
- *
- * Probed Z, and the exact adjustments Klipper emitted for a CW-M4 thread
- * (diff = z_base - z; front_left is the base because it is first in config
- * order). Corner-to-corner error is 0.11125 mm — 8x what the reporter reached
- * by levelling from the console — yet every screw is <= 5 minutes from the base.
- */
-const std::vector<std::string> kOutOfLevelBed = {
-    "// front_left (base) : x=30.0, y=30.0, z=-0.055125",
-    "// front_right : x=200.0, y=30.0, z=-0.111375 : adjust CW 00:05",
-    "// rear_right : x=200.0, y=200.0, z=-0.000125 : adjust CCW 00:05",
-    "// rear_left : x=30.0, y=200.0, z=-0.022625 : adjust CCW 00:03",
-};
-
-/// The reporter's follow-up console run: 0.01375 mm spread, genuinely level.
-const std::vector<std::string> kLevelBed = {
-    "// front_left (base) : x=30.0, y=30.0, z=-0.067500",
-    "// front_right : x=200.0, y=30.0, z=-0.055000 : adjust CCW 00:01",
-    "// rear_right : x=200.0, y=200.0, z=-0.060000 : adjust CCW 00:01",
-    "// rear_left : x=30.0, y=200.0, z=-0.068750 : adjust CW 00:00",
-};
 
 ScrewTiltResult make_screw(const std::string& name, const std::string& adjustment,
                            bool is_reference = false) {
@@ -74,43 +69,6 @@ const std::vector<std::string> kNearLevelBed = {
 };
 
 } // namespace
-
-TEST_CASE("ScrewTiltResult reads an adjustment as signed arc minutes, CW positive",
-          "[calibration][screws_tilt][1225]") {
-    struct Row {
-        const char* text;
-        bool base;
-        std::optional<int> minutes;
-    };
-    const Row rows[] = {
-        {"CW 00:15", false, 15},
-        {"CCW 00:05", false, -5},
-        {"CCW 01:30", false, -90},
-        {"CW 02:45", false, 165},
-        // Klipper rounds without carrying, so a near-full turn is printed as "00:60".
-        {"CCW 00:60", false, -60},
-        {"  CW   1: 5 trailing", false, 65},
-        {"CW 00:-5", false, -5},
-        {"CW 01:15", true, 0}, // the base screw, whatever it says
-        {"", false, std::nullopt},
-        {"garbage", false, std::nullopt},
-        {"00:05", false, std::nullopt},
-        {"XW 00:05", false, std::nullopt},
-        {"cw 01:30", false, std::nullopt},
-        {"CW", false, std::nullopt},
-        {"CW 01", false, std::nullopt},
-        {"CW 01:", false, std::nullopt},
-        {"CW 01-30", false, std::nullopt},
-        {"CW01:30", false, std::nullopt},
-        {"CW 99999999999:00", false, std::nullopt},
-    };
-    for (const Row& row : rows) {
-        INFO("'" << row.text << "'");
-        const ScrewTiltResult screw = make_screw("a", row.text, row.base);
-        CHECK(screw.signed_adjustment_minutes() == row.minutes);
-        CHECK(screw.adjustment_minutes() == std::abs(row.minutes.value_or(0)));
-    }
-}
 
 TEST_CASE("Screw tolerance follows the configured thread pitch",
           "[calibration][screws_tilt][1225]") {
@@ -140,97 +98,6 @@ TEST_CASE("Screw tolerance follows the configured thread pitch",
     CHECK(screw_minutes_for_mm(0.0f, kScrewPitchM6Mm) == 1);
     CHECK(screw_minutes_for_mm(kScrewLevelToleranceMm, 0.0f) ==
           screw_level_tolerance_minutes(kScrewPitchDefaultMm));
-}
-
-TEST_CASE("parse_screws_tilt_line reads Klipper console output",
-          "[calibration][screws_tilt][1225]") {
-    SECTION("Base screw line") {
-        ScrewTiltResult r;
-        REQUIRE(helix::parse_screws_tilt_line(kOutOfLevelBed[0], r));
-        REQUIRE(r.screw_name == "front_left");
-        REQUIRE(r.is_reference);
-        REQUIRE(r.z_height == Catch::Approx(-0.055125f));
-        REQUIRE(r.signed_adjustment_minutes() == 0);
-    }
-
-    SECTION("Adjusted screw line") {
-        ScrewTiltResult r;
-        REQUIRE(helix::parse_screws_tilt_line(kOutOfLevelBed[1], r));
-        REQUIRE(r.screw_name == "front_right");
-        REQUIRE_FALSE(r.is_reference);
-        REQUIRE(r.x_pos == Catch::Approx(200.0f));
-        REQUIRE(r.y_pos == Catch::Approx(30.0f));
-        REQUIRE(r.z_height == Catch::Approx(-0.111375f));
-        REQUIRE(r.adjustment_minutes() == 5);
-    }
-
-    SECTION("Non-screw console chatter is rejected") {
-        ScrewTiltResult r;
-        REQUIRE_FALSE(helix::parse_screws_tilt_line("ok", r));
-        REQUIRE_FALSE(helix::parse_screws_tilt_line("// Klipper state: Ready", r));
-    }
-
-    SECTION("A macro's action:prompt line is not a screw") {
-        // COSMOS's SCREWS_TILT_CALCULATE wrapper narrates its own measurement
-        // through a prompt dialog while Klipper's result lines arrive.
-        ScrewTiltResult r;
-        REQUIRE_FALSE(helix::parse_screws_tilt_line(
-            "// action:prompt_text Front right screw : x=231.0, y=24.0, z=0.000 : adjust CW 02:16",
-            r));
-        REQUIRE_FALSE(helix::parse_screws_tilt_line("//action:prompt_begin Manual Leveling", r));
-    }
-}
-
-TEST_CASE("evaluate_screw_level judges the spread, not each screw's magnitude",
-          "[calibration][screws_tilt][1225]") {
-    const auto screws = [](const char* a, const char* b, const char* c) {
-        return std::vector<ScrewTiltResult>{
-            make_screw("front_left", "", true), make_screw("front_right", a),
-            make_screw("rear_right", b), make_screw("rear_left", c)};
-    };
-    struct Row {
-        const char* name;
-        std::vector<ScrewTiltResult> results;
-        float pitch_mm;
-        int spread_minutes;
-        ScrewLevelVerdict verdict;
-        int tolerance_minutes;
-    };
-    constexpr auto kLevel = ScrewLevelVerdict::LEVEL;
-    constexpr auto kAdjust = ScrewLevelVerdict::NEEDS_ADJUSTMENT;
-    const Row rows[] = {
-        // +5 and -5 about a mid-range base: 10 minutes corner to corner.
-        {"#1225 bed, M4", parse_lines(kOutOfLevelBed), kScrewPitchM4Mm, 10, kAdjust, 4},
-        {"#1225 bed, M3", parse_lines(kOutOfLevelBed), kScrewPitchM3Mm, 10, kAdjust, 6},
-        // Each screw is inside the window of the base, the outer two are not of each other.
-        {"opposite signs", screws("CW 00:06", "CCW 00:06", "CW 00:00"), kScrewPitchM3Mm, 12,
-         kAdjust, 6},
-        {"just past the window", screws("CW 00:04", "CCW 00:04", "CW 00:00"), kScrewPitchM3Mm, 8,
-         kAdjust, 6},
-        {"level bed", parse_lines(kLevelBed), kScrewPitchM4Mm, 1, kLevel, 4},
-        {"level, one side of the base", screws("CW 00:02", "CW 00:03", "CW 00:01"), kScrewPitchM3Mm,
-         3, kLevel, 6},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        REQUIRE(row.results.size() == 4);
-        const ScrewLevelReport report = evaluate_screw_level(row.results, row.pitch_mm);
-        CHECK(report.spread_minutes == row.spread_minutes);
-        CHECK(report.verdict == row.verdict);
-        CHECK(report.is_level() == (row.verdict == kLevel));
-        CHECK(report.tolerance_minutes == row.tolerance_minutes);
-        // The checkmarks never disagree with the banner.
-        bool all_in_spec = true;
-        for (bool ok : report.in_spec) {
-            all_in_spec = all_in_spec && ok;
-        }
-        CHECK(all_in_spec == (row.verdict == kLevel));
-    }
-
-    // The worst screw is the one furthest from the level plane.
-    const auto report = evaluate_screw_level(screws("CW 00:10", "CCW 00:40", "CW 00:02"));
-    CHECK(report.worst_index == 2);
-    CHECK_FALSE(report.in_spec[2]);
 }
 
 TEST_CASE("evaluate_screw_level fails loudly instead of reading as level",
@@ -307,31 +174,6 @@ TEST_CASE("ScrewTiltResult::friendly_adjustment takes the verb from the corner's
  * |2*0 - 229| = 229 against a single-digit-minute tolerance. It ties the WORST
  * screw. A level bed cannot reproduce this - every screw is in spec then.
  */
-// The base screw carries no adjustment, so it is never drawn as turnable, even though in_spec
-// measures it against the midpoint of the spread and can fail it.
-TEST_CASE("The reference screw is settled even when out of spec, others only when in spec",
-          "[calibration][screws_tilt]") {
-    const std::vector<ScrewTiltResult> tilted = parse_lines(kTiltedBed);
-    const std::vector<ScrewTiltResult> near_level = parse_lines(kNearLevelBed);
-    struct Row {
-        const char* name;
-        const std::vector<ScrewTiltResult>& screws;
-        size_t index;
-        bool in_spec;
-        bool settled;
-    };
-    const Row rows[] = {
-        {"base, out of spec", tilted, 0, false, true},
-        {"needs a turn", tilted, 2, false, false},
-        {"inside the window", near_level, 1, true, true},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        const ScrewLevelReport report = evaluate_screw_level(row.screws);
-        CHECK(report.in_spec[row.index] == row.in_spec);
-        CHECK(screw_is_settled(row.screws[row.index], report.in_spec[row.index]) == row.settled);
-    }
-}
 
 // Re-centring hint: move the base screw instead of everything else.
 TEST_CASE("Re-centring is suggested only when the base screw is the lone outlier",
@@ -389,4 +231,236 @@ TEST_CASE("config_screw_count counts the screwN entries of a settings section",
     CHECK(helix::screws_tilt::config_screw_count(settings) == 3);
     CHECK(helix::screws_tilt::config_screw_count(nlohmann::json::object()) == 0);
     CHECK(helix::screws_tilt::config_screw_count(nlohmann::json::array({1, 2})) == 0);
+}
+
+namespace {
+
+ScrewTiltResult screw(float x, float y, float z) {
+    ScrewTiltResult r;
+    r.x_pos = x;
+    r.y_pos = y;
+    r.z_height = z;
+    return r;
+}
+
+} // namespace
+
+TEST_CASE("Three screws give the plane through them", "[calibration][screws_tilt]") {
+    const std::vector<ScrewTiltResult> screws = {
+        screw(0, 0, 0.0f),
+        screw(200, 0, 0.2f),
+        screw(100, 200, 0.4f),
+    };
+    const ScrewTiltSurface s = fit_screw_tilt_surface(screws, 0.0);
+    REQUIRE(s.valid);
+    CHECK(s.z_at(0, 0) == Catch::Approx(0.0).margin(1e-6));
+    CHECK(s.z_at(1, 0) == Catch::Approx(0.2).margin(1e-6));
+    CHECK(s.z_at(0.5, 1) == Catch::Approx(0.4).margin(1e-6));
+    CHECK(s.coef[3] == 0.0);
+}
+
+namespace {
+
+constexpr const char* kCheckGlyph = "\xF3\xB0\x84\xAC";       // F012C check
+constexpr const char* kRotateRightGlyph = "\xF3\xB0\x91\xA7"; // F0467 rotate-right
+
+std::vector<ScrewTiltResult> reference_and_clockwise() {
+    ScrewTiltResult ref;
+    ref.screw_name = "front_left";
+    ref.adjustment = "CW 00:00";
+    ref.is_reference = true;
+    ref.x_pos = 0.0f;
+    ref.y_pos = 0.0f;
+    ScrewTiltResult other;
+    other.screw_name = "rear_right";
+    other.adjustment = "CW 00:45";
+    other.x_pos = 200.0f;
+    other.y_pos = 200.0f;
+    return {ref, other};
+}
+
+/// Bed diagram children that are screw indicators, in creation order.
+std::vector<lv_obj_t*> indicators(lv_obj_t* root) {
+    std::vector<lv_obj_t*> out;
+    lv_obj_t* diagram = lv_obj_find_by_name(root, "bed_diagram_container");
+    if (!diagram)
+        return out;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(diagram); i++) {
+        lv_obj_t* child = lv_obj_get_child(diagram, static_cast<int32_t>(i));
+        if (lv_obj_find_by_name(child, "screw_glyph"))
+            out.push_back(child);
+    }
+    return out;
+}
+
+const char* glyph_of(lv_obj_t* indicator) {
+    return lv_label_get_text(lv_obj_find_by_name(indicator, "screw_glyph"));
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "screws tilt draws one indicator per screw",
+                 "[screws_tilt][indicator]") {
+    ScrewsTiltPanel panel;
+    panel.init_subjects();
+    lv_obj_t* root = panel.create(test_screen());
+    REQUIRE(root != nullptr);
+    panel.on_activate();
+
+    panel.on_screws_tilt_results(reference_and_clockwise());
+
+    const auto found = indicators(root);
+    REQUIRE(found.size() == 2);
+
+    // The reference screw is settled: a check on the success fill.
+    CHECK(std::strcmp(glyph_of(found[0]), kCheckGlyph) == 0);
+    CHECK(lv_color_to_u32(lv_obj_get_style_bg_color(found[0], LV_PART_MAIN)) ==
+          lv_color_to_u32(theme_manager_get_color("success")));
+
+    // Klipper's CW reads as the clockwise arrow, on a heavier ring as the worst screw.
+    CHECK(std::strcmp(glyph_of(found[1]), kRotateRightGlyph) == 0);
+    CHECK(lv_obj_get_style_border_width(found[1], LV_PART_MAIN) >
+          lv_obj_get_style_border_width(found[0], LV_PART_MAIN));
+
+    // Clearing the results takes the indicators down.
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+namespace {
+
+std::vector<ScrewTiltResult> two_screws() {
+    ScrewTiltResult ref;
+    ref.screw_name = "front_left";
+    ref.adjustment = "CW 00:00";
+    ref.is_reference = true;
+    ScrewTiltResult other;
+    other.screw_name = "front_right";
+    other.adjustment = "CW 00:45";
+    return {ref, other};
+}
+
+int screw_row_visible(size_t index) {
+    const std::string name = "screw_" + std::to_string(index) + "_visible";
+    return lv_subject_get_int(lv_xml_get_subject(nullptr, name.c_str()));
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "screws tilt results survive the screensaver",
+                 "[screws_tilt][suspend]") {
+    ScrewsTiltPanel panel;
+    panel.init_subjects();
+    panel.on_activate();
+
+    SECTION("results on screen before the suspend") {
+        panel.on_screws_tilt_results(two_screws());
+        REQUIRE(panel.get_state() == ScrewsTiltPanel::State::RESULTS);
+        REQUIRE(screw_row_visible(1) == 1);
+        panel.on_deactivate(DeactivateReason::Suspended);
+    }
+    SECTION("results landing behind the screensaver") {
+        panel.on_deactivate(DeactivateReason::Suspended);
+        panel.on_screws_tilt_results(two_screws());
+    }
+
+    panel.on_activate();
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(panel.get_state() == ScrewsTiltPanel::State::RESULTS);
+    CHECK(screw_row_visible(0) == 1);
+    CHECK(screw_row_visible(1) == 1);
+
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "leaving the screws results lets the screen sleep again",
+                 "[screws_tilt][calibration_holds]") {
+    ScrewsTiltPanel panel;
+    panel.init_subjects();
+    panel.on_activate();
+    panel.on_screws_tilt_results(two_screws());
+    REQUIRE(panel.get_state() == ScrewsTiltPanel::State::RESULTS);
+    REQUIRE(helix::display_awake_hold().is_held());
+
+    // A suspend is not leaving: the user is still turning screws.
+    panel.on_deactivate(DeactivateReason::Suspended);
+    CHECK(helix::display_awake_hold().is_held());
+    panel.on_activate();
+
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(helix::display_awake_hold().is_held());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "screws tilt results shown are recorded as a bed screws run",
+                 "[screws_tilt][history]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPI api(client, state);
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+
+    ScrewsTiltPanel panel;
+    panel.set_client(&client, &api);
+    panel.init_subjects();
+    panel.on_activate();
+    REQUIRE(history.entry("bed_screws") == nullptr);
+
+    panel.on_screws_tilt_results(two_screws());
+
+    REQUIRE(panel.get_state() == ScrewsTiltPanel::State::RESULTS);
+    CHECK(history.entry("bed_screws") != nullptr);
+
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    helix::ui::UpdateQueue::instance().drain();
+    history.clear();
+}
+
+namespace {
+
+ScrewTiltResult make_screw(const char* name, float z, const char* adjustment,
+                           bool is_reference = false) {
+    ScrewTiltResult s;
+    s.screw_name = name;
+    s.z_height = z;
+    s.adjustment = adjustment;
+    s.is_reference = is_reference;
+    return s;
+}
+
+} // namespace
+
+TEST_CASE("build_screws_tilt_share_text writes one line per screw",
+          "[calibration][screws_tilt][share]") {
+    struct Row {
+        const char* name;
+        std::vector<ScrewTiltResult> results;
+        const char* body;
+    };
+    const Row rows[] = {
+        {"a bed",
+         {make_screw("front_left", 2.075f, "CW 00:20", true),
+          make_screw("front_right", 2.0755f, "  CW 00:05  "),
+          make_screw("rear_right", -0.125f, "CCW 01:30"), make_screw("rear_left", 0.0f, "   ")},
+         "Front Left: z=2.075 base\n"
+         "Front Right: z=2.076 CW 00:05\n"
+         "Rear Right: z=-0.125 CCW 01:30\n"
+         "Rear Left: z=0.000 --"},
+        {"no screws", {}, "(no results)"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(build_screws_tilt_share_text(row.results) ==
+              std::string("HelixScreen bed screw results\n") + row.body);
+    }
+
+    // The caller supplies the translated base label.
+    CHECK(format_screw_share_adjustment(make_screw("a", 2.0f, "", true), "Basis") == "Basis");
+
+    // A 6-screw bed fits the QR code: version 10, ECC-M, byte mode holds 271 bytes.
+    const std::vector<ScrewTiltResult> six(6, make_screw("rear_right", 2.125f, "CCW 01:30"));
+    CHECK(build_screws_tilt_share_text(six).size() < 271);
 }

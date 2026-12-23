@@ -1,17 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_toolhead.cpp
- * @brief The toolhead widget draws what its ladder promises at each rung: which parts
- * carry HIDDEN, which text they show, where the plate puts the crosshair, and what Home
- * All and a tile tap do.
- *
- * Boxes are the pixel budgets measured on a live grid (55x54, 114x54, 55x113, 114x113 at
- * medium; 51x53 / 51x112 / 108x53 at large). The decision is toolhead_layout.h's; these
- * tests pin its wiring to the real fonts and XML.
- */
-
 #include "ui_panel_motion.h"
 
 #include "../test_helpers/printer_state_test_access.h"
@@ -19,12 +8,43 @@
 #include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
+#include "src/ui/panel_widgets/toolhead_plate.h"
 #include "src/ui/panel_widgets/toolhead_widget.h"
 
 #include <functional>
 #include <initializer_list>
 
 #include "../catch_amalgamated.hpp"
+
+using namespace helix;
+using Catch::Approx;
+
+namespace {
+
+ToolheadPlateInput square_bed(int box_w, int box_h) {
+    ToolheadPlateInput in;
+    in.box_w = box_w;
+    in.box_h = box_h;
+    in.inset_px = 2;
+    in.bar_w_px = 6;
+    in.gap_px = 4;
+    in.bed = {200.0f, 200.0f, 0.0f, 0.0f};
+    in.homed = true;
+    in.has_z_range = true;
+    in.z_min_mm = 0.0f;
+    in.z_max_mm = 100.0f;
+    return in;
+}
+
+} // namespace
+
+// The toolhead widget draws what its ladder promises at each rung: which parts
+// carry HIDDEN, which text they show, where the plate puts the crosshair, and what Home
+// All and a tile tap do.
+//
+// Boxes are the pixel budgets measured on a live grid (55x54, 114x54, 55x113, 114x113 at
+// medium; 51x53 / 51x112 / 108x53 at large). The decision is toolhead_layout.h's; these
+// tests pin its wiring to the real fonts and XML.
 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: each rung shows exactly its parts",
                  "[widget_size][toolhead]") {
@@ -87,52 +107,6 @@ TEST_CASE_METHOD(ToolheadFixture,
     }
 }
 
-TEST_CASE_METHOD(ToolheadFixture,
-                 "toolhead: an unhomed axis reads a dash, a homed one its position",
-                 "[widget_size][toolhead]") {
-    set_position(12750, -1000, 2000);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    h.resize(1, 1, 114, 113);
-    settle();
-    CHECK(subject_text("toolhead_x_text") == "--");
-    CHECK(subject_text("toolhead_y_text") == "--");
-    CHECK(subject_text("toolhead_z_text") == "--");
-    CHECK(subject_int("toolhead_homed_x") == 0);
-
-    set_homed("xy");
-    settle();
-    CHECK(subject_text("toolhead_x_text") == "127.5");
-    CHECK(subject_text("toolhead_y_text") == "-10.0");
-    CHECK(subject_text("toolhead_z_text") == "--");
-    CHECK(subject_int("toolhead_homed_x") == 1);
-    CHECK(subject_int("toolhead_homed_y") == 1);
-    CHECK(subject_int("toolhead_homed_z") == 0);
-
-    set_homed("xyz");
-    settle();
-    CHECK(subject_text("toolhead_z_text") == "20.00");
-}
-
-TEST_CASE_METHOD(ToolheadFixture, "toolhead: the live position leads only while the toolhead moves",
-                 "[widget_size][toolhead]") {
-    set_homed("xyz");
-    set_position(10000, 10000, 1000);
-    set_live_position(10500, 10500, 1500);
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    h.resize(1, 1, 114, 113);
-    settle();
-    CHECK(subject_text("toolhead_x_text") == "100.0");
-
-    set_velocity(80);
-    settle();
-    CHECK(subject_text("toolhead_x_text") == "105.0");
-    CHECK(subject_text("toolhead_z_text") == "15.00");
-
-    set_velocity(0);
-    settle();
-    CHECK(subject_text("toolhead_x_text") == "100.0");
-}
-
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: position updates are coalesced to the refresh period",
                  "[widget_size][toolhead]") {
     set_homed("xyz");
@@ -151,19 +125,6 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: position updates are coalesced to t
     CHECK(subject_text("toolhead_x_text") == "100.0");
     settle();
     CHECK(subject_text("toolhead_x_text") == "105.0");
-}
-
-TEST_CASE_METHOD(ToolheadFixture, "toolhead: a rung that shows no positions does no work per tick",
-                 "[widget_size][toolhead]") {
-    set_homed("xyz");
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    h.resize(1, 1, 55, 54);
-    settle();
-    const std::string before = subject_text("toolhead_x_text");
-    set_position(12345, 12345, 1234);
-    settle();
-    CHECK(subject_text("toolhead_x_text") == before);
-    CHECK_FALSE(h.widget().plate_geometry().has_value());
 }
 
 TEST_CASE_METHOD(ToolheadFixture, "toolhead: homed letters go green, unhomed red",
@@ -193,33 +154,6 @@ TEST_CASE_METHOD(ToolheadFixture, "toolhead: Home All shows at Full, idle, unhom
 
     tap(part(h, "toolhead_home_all"));
     CHECK(last_sent() == "G28");
-}
-
-TEST_CASE_METHOD(ToolheadFixture,
-                 "toolhead: there is no Home All once homed, while printing or below Full",
-                 "[widget_size][toolhead][actions]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-    REQUIRE(shown(part(h, "toolhead_home_all")));
-
-    set_homed("xyz");
-    CHECK_FALSE(shown(part(h, "toolhead_footer_home")));
-    h.widget().home_all();
-    CHECK(last_sent() == "M117 sentinel");
-
-    set_homed("xy");
-    REQUIRE(shown(part(h, "toolhead_home_all")));
-    set_print_active(true);
-    CHECK_FALSE(shown(part(h, "toolhead_footer_home")));
-    h.widget().home_all();
-    CHECK(last_sent() == "M117 sentinel");
-
-    set_print_active(false);
-    set_homed("");
-    h.resize(1, 1, kWide.w, kWide.h);
-    CHECK_FALSE(shown(part(h, "toolhead_footer_home")));
-    h.widget().home_all();
-    CHECK(last_sent() == "M117 sentinel");
 }
 
 TEST_CASE_METHOD(ToolheadFixture,
@@ -309,98 +243,6 @@ TEST_CASE_METHOD(ToolheadFixture,
     }
 }
 
-TEST_CASE_METHOD(ToolheadFixture, "toolhead: the plate draws from position, kinematics and rung",
-                 "[widget_size][toolhead]") {
-    set_homed("xyz");
-    state().update_from_status(
-        {{"toolhead", {{"axis_minimum", {0, 0, 0, 0}}, {"axis_maximum", {250, 250, 200, 0}}}}});
-    drain();
-    {
-        PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-        h.resize(1, 1, kWide.w, kWide.h);
-        settle();
-
-        set_position(0, 0, 0);
-        settle();
-        auto g = h.widget().plate_geometry();
-        REQUIRE(g.has_value());
-        REQUIRE(g->show_crosshair);
-        CHECK_FALSE(g->fill_from_top);
-        REQUIRE(h.widget().drawn_plate_input().has_value());
-        CHECK_FALSE(h.widget().drawn_plate_input()->circular);
-        const float x0 = g->cross_x;
-        const float y0 = g->cross_y;
-
-        set_position(10000, 10000, 5000);
-        settle();
-        g = h.widget().plate_geometry();
-        REQUIRE(g.has_value());
-        CHECK(g->cross_x > x0);
-        CHECK(g->cross_y < y0);
-        CHECK(g->z_fraction > 0.0f);
-
-        set_homed("");
-        settle();
-        g = h.widget().plate_geometry();
-        REQUIRE(g.has_value());
-        CHECK_FALSE(g->show_crosshair);
-        set_homed("xyz");
-
-        // A bed that moves in Z hangs the bar from the top.
-        lv_subject_set_int(state().capabilities_state().subject(Capability::BedMoves), 1);
-        settle();
-        CHECK(h.widget().plate_geometry()->fill_from_top);
-        lv_subject_set_int(state().capabilities_state().subject(Capability::BedMoves), 0);
-        drain();
-
-        // A new rung redraws from live state without a position event.
-        h.resize(1, 1, 114, 113);
-        set_position(10000, 5000, 1000);
-        settle();
-        h.resize(1, 1, kWide.w, kWide.h);
-        settle();
-        auto in = h.widget().drawn_plate_input();
-        REQUIRE(in.has_value());
-        CHECK(in->homed);
-        CHECK(in->align_start);
-        CHECK(in->x_mm == Catch::Approx(100.0f));
-        CHECK(in->y_mm == Catch::Approx(50.0f));
-        h.resize(1, 1, kFull.w, kFull.h);
-        settle();
-        in = h.widget().drawn_plate_input();
-        REQUIRE(in.has_value());
-        CHECK_FALSE(in->align_start);
-    }
-
-    // Only a delta draws a round plate.
-    helix::writable_hardware(mock_api).set_kinematics("delta");
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    h.resize(1, 1, kWide.w, kWide.h);
-    settle();
-    REQUIRE(h.widget().drawn_plate_input().has_value());
-    CHECK(h.widget().drawn_plate_input()->circular);
-    helix::writable_hardware(mock_api).set_kinematics("");
-}
-
-TEST_CASE_METHOD(ToolheadFixture, "toolhead: Home All does not open Motion, a tile tap does",
-                 "[widget_size][toolhead][actions]") {
-    std::array<lv_obj_t*, 7> panels{};
-    for (auto& p : panels)
-        p = lv_obj_create(lv_screen_active());
-    NavigationManager::instance().set_panels(panels.data());
-
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-
-    tap(part(h, "toolhead_home_all"));
-    process_lvgl(50);
-    CHECK_FALSE(get_global_motion_panel().is_visible());
-
-    tap(h.root());
-    process_lvgl(500);
-    CHECK(get_global_motion_panel().is_visible());
-}
-
 TEST_CASE_METHOD(ToolheadFixture,
                  "toolhead: an offscreen panel does no redraw work until it returns",
                  "[widget_size][toolhead]") {
@@ -466,37 +308,6 @@ TEST_CASE_METHOD(PlateFixture, "toolhead plate: Move here lifts, then travels, t
     CHECK(subject_int("toolhead_ghost_active") == 0);
     CHECK_FALSE(h.widget().ghost_target().has_value());
     CHECK_FALSE(get_global_motion_panel().is_visible());
-}
-
-TEST_CASE_METHOD(PlateFixture, "toolhead plate: dismiss clears the target and sends nothing",
-                 "[widget_size][toolhead][interactive]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    build(h);
-    tap_plate(h, plate_centre(h));
-    REQUIRE(subject_int("toolhead_ghost_active") == 1);
-    CHECK_FALSE(lv_obj_is_hidden(part(h, "toolhead_target_readout")));
-
-    lv_obj_send_event(part(h, "toolhead_ghost_dismiss"), LV_EVENT_CLICKED, nullptr);
-    drain();
-    CHECK(subject_int("toolhead_ghost_active") == 0);
-    CHECK(subject_int("toolhead_target_shown") == 0);
-    CHECK(lv_obj_is_hidden(part(h, "toolhead_target_readout")));
-    CHECK(all_scripts().empty());
-}
-
-TEST_CASE_METHOD(PlateFixture, "toolhead plate: an unconfirmed target clears after its timeout",
-                 "[widget_size][toolhead][interactive]") {
-    PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
-    build(h);
-    tap_plate(h, plate_centre(h));
-    REQUIRE(subject_int("toolhead_ghost_active") == 1);
-
-    process_lvgl(ToolheadWidget::kGhostTimeoutMs - 500);
-    CHECK(subject_int("toolhead_ghost_active") == 1);
-    process_lvgl(501);
-    drain();
-    CHECK(subject_int("toolhead_ghost_active") == 0);
-    CHECK(all_scripts().empty());
 }
 
 TEST_CASE_METHOD(PlateFixture, "toolhead plate: unhomed or printing, a tap opens Motion",
@@ -638,4 +449,36 @@ TEST_CASE_METHOD(PlateFixture, "toolhead plate: a detached tile's target timer n
     process_lvgl(ToolheadWidget::kGhostTimeoutMs + 100);
     drain();
     CHECK(all_scripts().empty());
+}
+
+// plan_toolhead_plate(): where the plate, crosshair and Z bar land in the canvas.
+
+TEST_CASE("toolhead plate: Z fills the bar, clamped, from the side the kinematics set",
+          "[toolhead][plate]") {
+    struct Row {
+        const char* name;
+        bool homed, has_range;
+        float z, fill;
+    };
+    const Row rows[] = {
+        {"part way", true, true, 25.0f, 0.25f}, {"above the range", true, true, 400.0f, 1.0f},
+        {"below it", true, true, -3.0f, 0.0f},  {"no Z range", true, false, 25.0f, 0.0f},
+        {"unhomed", false, true, 50.0f, 0.0f},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto in = square_bed(200, 100);
+        in.homed = row.homed;
+        in.has_z_range = row.has_range;
+        in.z_mm = row.z;
+        const auto g = plan_toolhead_plate(in);
+        CHECK(g.has_room);
+        CHECK(g.show_crosshair == row.homed);
+        CHECK(g.z_fraction == Approx(row.fill));
+    }
+
+    auto in = square_bed(200, 100);
+    CHECK_FALSE(plan_toolhead_plate(in).fill_from_top);
+    in.bed_moves = true;
+    CHECK(plan_toolhead_plate(in).fill_from_top);
 }

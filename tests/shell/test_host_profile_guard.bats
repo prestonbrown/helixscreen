@@ -1,19 +1,10 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The mod-owned-path guard (lib/installer/host_profile.sh).
-#
-# On a host whose firmware is a mod that owns a tree of its own (Forge-X /
-# Z-Mod: git checkout at /usr/data/config/mod, chroots under /usr/data/.mod),
-# the installer must never mv, rm -rf, or arm Moonraker's NetDeploy against
-# anything under that tree. Those paths are managed by the mod; tearing into
-# them from the standalone installer leaves a printer that cannot boot its UI.
-# The one exception is --mod-payload (HELIX_MOD_PAYLOAD=1), whose contract is
-# an in-place payload update inside the mod's own layout.
-#
-# The probe's candidate roots are env-overridable for the same reason
-# clean_helix_state_dirs' are (HELIX_STATE_VAR_LIB): tests redirect them at a
-# sandbox instead of touching the real /usr/data.
+# The mod-owned-path guard (lib/installer/host_profile.sh). Where a mod owns a
+# tree (Forge-X, Z-Mod), the installer never mv/rm -rf's or arms NetDeploy
+# under it, except --mod-payload's in-place update. The probe's candidate roots
+# are env-overridable so tests use a sandbox.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -30,26 +21,20 @@ setup() {
     export SUDO=""
     export HELIX_MOD_PAYLOAD=""
 
-    # Production module order (bundle-installer.sh): common.sh first (logging),
-    # then host_profile.sh, then the consumers under test. platform.sh carries
-    # set_install_paths/detect_tmp_dir, whose gates own the mod-owned refusal
-    # since it was hoisted out of common.sh's validators.
+    # Production module order (bundle-installer.sh).
     # shellcheck disable=SC1090
     . "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
     . "$WORKTREE_ROOT/scripts/lib/installer/host_profile.sh"
     . "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
     # shellcheck disable=SC1090
     . "$WORKTREE_ROOT/scripts/lib/installer/release.sh"
-    # helix_print_conf.sh before moonraker.sh, as bundled: the [include] parse
-    # and running_moonraker_root that mod_user_moonraker_conf calls.
     unset _HELIX_PRINT_CONF_SOURCED
     # shellcheck disable=SC1090
     . "$WORKTREE_ROOT/scripts/lib/installer/helix_print_conf.sh"
     # shellcheck disable=SC1090
     . "$WORKTREE_ROOT/scripts/lib/installer/moonraker.sh"
 
-    # Capture log output so refusal messages are assertable. Must come AFTER
-    # common.sh, which defines the real (stderr + ANSI) implementations.
+    # After common.sh, so refusal messages land in $output.
     log_info()    { echo "INFO: $*"; }
     log_warn()    { echo "WARN: $*"; }
     log_error()   { echo "ERROR: $*"; }
@@ -111,13 +96,8 @@ nomod mips no/mod/here no/chroot/here -
 EOF
 }
 
-# The genuinely-AD5M Forge-X sandbox: the AD5M block of the mod's own
-# descriptor (ff5m .shell/platform.sh) puts MOD_ROOT at /opt/config/mod and
-# DATA_MNT at /data, so the mod's Buildroot chroot - one derivation off
-# DATA_MNT, the same rule the AD5X's /usr/data/.mod/.forge-x follows - is
-# /data/.mod/.forge-x. The descriptor selects its block by uname (mips ->
-# AD5X, everything else -> AD5M), which is why these tests shadow uname: the
-# probe answers must key on the rig's architecture, not on the test host's.
+# The AD5M Forge-X layout. The mod's descriptor picks its block by uname, so
+# these tests shadow uname.
 ad5m_sandbox() {
     mkdir -p "$SANDBOX/opt/config/mod/.shell" "$SANDBOX/data/.mod/.forge-x/usr/bin"
     touch "$SANDBOX/opt/config/mod/.shell/platform.sh"
@@ -126,9 +106,8 @@ ad5m_sandbox() {
 }
 
 @test "host_profile_probe: a legacy standalone root is answered on AD5M only, and only if it exists" {
-    # Before the payload contract the installer put ad5m+forge_x hosts at
-    # /opt/helixscreen. On the AD5X /opt is the bind of /usr/data, so a
-    # directory there is not a standalone install to adopt.
+    # ad5m+forge_x hosts may hold a standalone install at /opt/helixscreen. On
+    # the AD5X /opt is the bind of /usr/data, so nothing there is one to adopt.
     ad5m_sandbox
     uname() { echo armv7l; }
     export -f uname
@@ -191,13 +170,6 @@ EOF
     grep -q 'HELIX_ZMOD_TREE_CANDIDATES:-/usr/data/zmod/zmod}' "$profile" \
         || fail "Z-Mod's tree is missing from the probe's default candidates"
 }
-
-# The install-dir gate - set_install_paths' final validate (platform.sh)
-#
-# The mod-owned refusal lives at set_install_paths' final gate, one layer
-# above common.sh's name validator: common.sh is the bundle's first module
-# and must stay free of later-module calls (the arch review's S2 hoist).
-# These tests drive the real flow, not the validator in isolation.
 
 # TMP_DIR is rm -rf'd, so ownership and not just its name gates it.
 @test "a mod-owned INSTALL_DIR or TMP_DIR is refused outside the payload contract" {
@@ -302,12 +274,8 @@ EOF
     [ "$n" -eq 1 ] || fail "bundle-uninstaller.sh carries $n skip guards (want 1: remove_installation)"
 }
 
-# Z-Mod's AD5X layout: the git tree at /usr/data/zmod/zmod
-#
-# Z-Mod moved its tree out of /usr/data/config/mod (its own fix_config.sh
-# migrates old installs) to /usr/data/zmod/zmod, the path of Moonraker's
-# [update_manager Z-Mod], and links its moonraker.conf into the config dir
-# from there. That tree carries .shell/zmod.sh and neither Forge-X descriptor.
+# Z-Mod's AD5X tree at /usr/data/zmod/zmod carries .shell/zmod.sh and neither
+# Forge-X descriptor; its moonraker.conf is linked into the config dir.
 
 zmod_sandbox() {
     mkdir -p "$SANDBOX/usr/data/zmod/zmod/.shell"

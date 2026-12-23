@@ -849,7 +849,7 @@ Mock: `MoonrakerClientMock::set_nozzle_properties` keeps the firmware's checks a
 | [Firmware API: `print_task_config`](#firmware-api-print_task_config) | The firmware-native remap/feed-gate API this backend's pre-print path emits, in this file |
 | `tests/unit/test_ams_backend_snapmaker.cpp` and its numbered parts, from `tests/unit/test_ams_backend_snapmaker_2.cpp` to `tests/unit/test_ams_backend_snapmaker_4.cpp` (one file split in its own order; their fixtures in `tests/test_helpers/snapmaker_test_fixtures.h`) | Parsers, status handling, latch, overrides |
 | `tests/unit/test_snapmaker_preprint_gcode.cpp` | The pure `build_preprint_gcode` builder |
-| `tests/unit/test_snapmaker_resume.cpp` | Pause classification / resume prep |
+| `tests/unit/test_snapmaker_status.cpp` | Pause classification / resume prep |
 
 ### Follow-up Work
 

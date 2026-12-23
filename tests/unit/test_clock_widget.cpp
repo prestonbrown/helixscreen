@@ -170,35 +170,3 @@ TEST_CASE_METHOD(HelixTestFixture, "Locale date, long date, month-day and modifi
     CHECK(format_localized_modified_date(nullptr) == helix::format::UNAVAILABLE);
     set("en");
 }
-
-TEST_CASE("Locale default 24h", "[clock_widget][i18n]") {
-    REQUIRE_FALSE(helix::locale::locale_default_24h("en"));
-    REQUIRE(helix::locale::locale_default_24h("de"));
-    REQUIRE(helix::locale::locale_default_24h("fr"));
-    REQUIRE(helix::locale::locale_default_24h("es"));
-    REQUIRE(helix::locale::locale_default_24h("ru"));
-    REQUIRE(helix::locale::locale_default_24h("pt"));
-    REQUIRE(helix::locale::locale_default_24h("it"));
-    REQUIRE(helix::locale::locale_default_24h("ja"));
-    REQUIRE(helix::locale::locale_default_24h("zh"));
-    REQUIRE_FALSE(helix::locale::locale_default_24h("ko")); // Korean reads 오전/오후
-    REQUIRE(helix::locale::locale_default_24h("en-GB"));    // its own row
-    REQUIRE(helix::locale::locale_default_24h("pt-BR"));    // no row: pt's
-    REQUIRE_FALSE(helix::locale::locale_default_24h("xx")); // unknown = en default
-    REQUIRE_FALSE(helix::locale::locale_default_24h(""));   // empty = en default
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "Korean 12-hour times carry 오전/오후", "[clock_widget][i18n]") {
-    helix::SystemSettingsManager::instance().set_language("ko");
-    helix::locale::locale_set_language("ko");
-    CHECK(helix::locale::format_localized_meridiem(false) == "오전");
-    CHECK(helix::locale::format_localized_meridiem(true) == "오후");
-
-    CHECK(helix::locale::format_localized_12h_time("5:00", true) == "오후 5:00");
-    CHECK(helix::locale::format_localized_12h_time("12:00", false) == "오전 12:00");
-
-    helix::locale::locale_set_language("en");
-    CHECK(helix::locale::format_localized_12h_time("5:00", true) == "5:00 PM");
-    CHECK(helix::locale::format_localized_meridiem(false) == "AM");
-    CHECK(helix::locale::format_localized_meridiem(true) == "PM");
-}

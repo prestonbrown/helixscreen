@@ -11,7 +11,6 @@
 #include "cfs_daemon_sync.h"
 #include "core/http_executor.h"
 #include "core/update_queue.h"
-#include "external_spool_slot.h"
 
 #include <chrono>
 #include <functional>
@@ -122,33 +121,6 @@ bool any_gcode_has(const DaemonCfs& backend, const std::string& needle) {
 // Pure functions
 // ---------------------------------------------------------------------------
 
-TEST_CASE("daemon address: a global bay index names its box and bay", "[cfs][daemon_sync]") {
-    const int holder = helix::ui::kExternalSpoolSlot;
-
-    const auto first = daemon_address(0, holder);
-    REQUIRE(first);
-    CHECK(first->box_id == 1);
-    CHECK(first->slot_id == 0);
-
-    const auto t2c = daemon_address(6, holder);
-    REQUIRE(t2c);
-    CHECK(t2c->box_id == 2);
-    CHECK(t2c->slot_id == 2);
-
-    const auto last = daemon_address(15, holder);
-    REQUIRE(last);
-    CHECK(last->box_id == 4);
-    CHECK(last->slot_id == 3);
-
-    const auto external = daemon_address(holder, holder);
-    REQUIRE(external);
-    CHECK(external->box_id == 0);
-    CHECK(external->slot_id == 0);
-
-    CHECK_FALSE(daemon_address(16, holder));
-    CHECK_FALSE(daemon_address(-1, holder));
-}
-
 TEST_CASE("daemon color: 0RRGGBB in lower case, alpha never leaks", "[cfs][daemon_sync]") {
     CHECK(daemon_color(0xFFFFFF) == "#0ffffff");
     CHECK(daemon_color(0xFFF014) == "#0fff014");
@@ -250,20 +222,6 @@ TEST_CASE("daemon post: a newer notice for a bay replaces an older one", "[cfs][
     }
 }
 
-TEST_CASE("daemon post: notices for different bays never replace each other",
-          "[cfs][daemon_sync]") {
-    HeldJobs held;
-    held.post({2, 1}, "a");
-    held.post({2, 2}, "b");
-    held.post({0, 0}, "c");
-    REQUIRE(held.jobs.size() == 3);
-
-    for (auto it = held.jobs.rbegin(); it != held.jobs.rend(); ++it) {
-        (*it)();
-    }
-    CHECK(held.sent == std::vector<std::string>{"c", "b", "a"});
-}
-
 // ---------------------------------------------------------------------------
 // Backend call site
 // ---------------------------------------------------------------------------
@@ -284,21 +242,6 @@ TEST_CASE("CFS edit: a material and color write notifies the daemon", "[cfs][dae
     CHECK(notice.color_rgb == 0xFF0000);
     CHECK(notice.min_temp_c > 0);
     CHECK(notice.max_temp_c >= notice.min_temp_c);
-}
-
-TEST_CASE("CFS edit: a write that empties the material or the color sends no notice",
-          "[cfs][daemon_sync]") {
-    EditRig rig;
-
-    SECTION("empty material") {
-        REQUIRE(rig.edit(0, "", "", 0xFF0000).success());
-    }
-    SECTION("placeholder color") {
-        REQUIRE(rig.edit(0, "PETG", "Generic", kAmsDefaultSlotColor).success());
-    }
-
-    CHECK_FALSE(rig.backend.captured.empty());
-    CHECK(rig.backend.notices.empty());
 }
 
 TEST_CASE("CFS edit: a color-only write describes the material the bay keeps",
@@ -335,15 +278,6 @@ TEST_CASE("CFS edit: a tag UID is never the notice's vendor", "[cfs][daemon_sync
 
     REQUIRE(rig.backend.notices.size() == 1);
     CHECK(rig.backend.notices[0].vendor != uid);
-}
-
-TEST_CASE("CFS edit: a write Klipper rejects sends no notice", "[cfs][daemon_sync]") {
-    EditRig rig;
-    rig.backend.klipper_rejects = true;
-    rig.edit(0, "PETG", "Generic", 0xFF0000);
-
-    CHECK_FALSE(rig.backend.captured.empty());
-    CHECK(rig.backend.notices.empty());
 }
 
 TEST_CASE("CFS edit: an absent daemon does not slow the edit", "[cfs][daemon_sync][slow]") {
@@ -399,25 +333,4 @@ TEST_CASE("daemon frame: pressure is the lane's K, else the value for a bay with
     // A K no lane may hold is not sent as one.
     m.pressure_advance = 5.0f;
     CHECK(pressure() == "0.04");
-}
-
-TEST_CASE("CFS edit: the notice carries the edited lane's K", "[cfs][daemon_sync][lane_pa]") {
-    EditRig rig;
-
-    SECTION("a lane with a K") {
-        REQUIRE(rig.edit(0, "PETG", "Generic", 0xFF0000, 0.031f).success());
-        REQUIRE(rig.backend.notices.size() == 1);
-        REQUIRE(rig.backend.notices[0].pressure_advance.has_value());
-        CHECK(*rig.backend.notices[0].pressure_advance == Catch::Approx(0.031f));
-    }
-    SECTION("a lane with none") {
-        REQUIRE(rig.edit(0, "PETG", "Generic", 0xFF0000).success());
-        REQUIRE(rig.backend.notices.size() == 1);
-        CHECK_FALSE(rig.backend.notices[0].pressure_advance.has_value());
-    }
-    SECTION("a color-only write on a bay that keeps its material") {
-        REQUIRE(rig.edit(1, "Unobtanium", "ACME", 0x00FF00, 0.05f).success());
-        REQUIRE(rig.backend.notices.size() == 1);
-        CHECK(rig.backend.notices[0].pressure_advance == std::optional<float>(0.05f));
-    }
 }

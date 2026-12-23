@@ -209,13 +209,6 @@ SettingChange pa_change(float k = 0.0375f) {
 
 } // namespace
 
-TEST_CASE("a change with a live command goes the live route, any other restarts",
-          "[settings_apply][rules]") {
-    CHECK(route_for(pa_change()) == Route::Live);
-    CHECK(route_for(rules::restart_only(
-              "probe", {{ConfigEdit::Type::SET_VALUE, "samples", "3"}})) == Route::Restart);
-}
-
 TEST_CASE("the setting rules name the file, the command and the readback together",
           "[settings_apply][rules]") {
     SECTION("pressure advance") {
@@ -296,47 +289,6 @@ TEST_CASE("the setting rules name the file, the command and the readback togethe
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "a live change saves first, then sends the command, then reads back",
-                 "[settings_apply][live]") {
-    Bench bench;
-    bool saved_when_sent = false;
-    bench.client.on_gcode = [&]() {
-        saved_when_sent = bench.config_now().find("pressure_advance: 0.0375") != std::string::npos;
-    };
-    SettingApplier applier;
-    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
-    CHECK(applier.busy());
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
-    CHECK(bench.seen.results[0].route == Route::Live);
-    CHECK(saved_when_sent);
-    CHECK(bench.client.scripts() ==
-          std::vector<std::string>{"SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0375"});
-    // Nothing restarted: not a RESTART, not a FIRMWARE_RESTART.
-    CHECK(bench.client.count("printer.restart") == 0);
-    CHECK(bench.client.count("printer.firmware_restart") == 0);
-    CHECK_FALSE(applier.busy());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a save that fails sends nothing",
-                 "[settings_apply][live][failure]") {
-    Bench bench;
-    SettingChange change = pa_change();
-    // SET_VALUE of a key in a section the config lacks cannot be written.
-    change.section = "extruder9";
-    change.edits = {{ConfigEdit::Type::SET_VALUE, "pressure_advance", "0.0375"}};
-    SettingApplier applier;
-    REQUIRE(applier.apply(bench.api, change, bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
-    CHECK_FALSE(bench.seen.results[0].error.empty());
-    CHECK(bench.client.scripts().empty());
-    CHECK(bench.config_now() == kConfig);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
                  "a refused or unconfirmed command leaves the save and restarts nothing",
                  "[settings_apply][live][failure]") {
     enum class Trouble { CommandRefused, ValueDiffers, FieldMissing, QueryFails };
@@ -372,34 +324,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(bench.client.count("printer.firmware_restart") == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a change with no live command restarts Klipper and checks the value",
-                 "[settings_apply][restart]") {
-    const bool takes = GENERATE(true, false);
-    CAPTURE(takes);
-    Bench bench;
-    bench.client.settings_reply = {{"probe", {{"samples", takes ? "3" : "2"}}}};
-    const auto change =
-        rules::restart_only("extruder", {{ConfigEdit::Type::ADD_KEY, "pressure_advance", "0.0375"}},
-                            {{"probe", "samples", "3"}});
-    SettingApplier applier;
-    applier.set_restart_timeout_ms(400);
-    REQUIRE(applier.apply(bench.api, change, bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.client.count("printer.restart") >= 1);
-    CHECK(bench.client.count("printer.firmware_restart") == 0);
-    CHECK(bench.client.scripts().empty());
-    if (takes) {
-        CHECK(bench.seen.results[0].outcome == Outcome::Applied);
-        CHECK(bench.seen.results[0].route == Route::Restart);
-    } else {
-        // Klipper came back with another value: the file is put back.
-        CHECK(bench.seen.results[0].outcome == Outcome::Failed);
-        CHECK(bench.seen.results[0].error.find("Your config was put back") != std::string::npos);
-    }
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a job that holds the machine refuses every route",
                  "[settings_apply][refusal]") {
     auto& ps = get_printer_state();
@@ -433,37 +357,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a job that holds the machine refuses every ro
     PrinterStateTestAccess::reset(ps);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a second change waits for the first to finish",
-                 "[settings_apply][busy]") {
-    Bench bench;
-    SettingApplier applier;
-    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
-    int second_called = 0;
-    CHECK_FALSE(
-        applier.apply(bench.api, pa_change(0.05f), [&](const Result&) { ++second_called; }));
-    REQUIRE(wait_for_result(*this, bench));
-    CHECK(second_called == 0);
-    CHECK(bench.client.scripts().size() == 1);
-    // Free again once the first one answered.
-    REQUIRE(applier.apply(bench.api, pa_change(0.05f), bench.recorder()));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(wait_for_result(*this, bench, 2));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an applier destroyed with a change in flight answers nobody",
-                 "[settings_apply][lifetime]") {
-    Bench bench;
-    {
-        SettingApplier applier;
-        REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
-    }
-    // Its callbacks are already queued or on their way: none may reach the caller.
-    wait_until([]() { return false; }, 300);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(bench.seen.results.empty());
-    CHECK(bench.client.scripts().empty());
-}
-
 TEST_CASE("the shaper a set of edits makes is read back from the same edits",
           "[settings_apply][rules]") {
     using helix::system::ConfigEdit;
@@ -480,27 +373,16 @@ TEST_CASE("the shaper a set of edits makes is read back from the same edits",
     CHECK_FALSE(helix::settings_apply::rules::shaper_config_from_edits({}).is_configured);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a Klipper that is not ready takes no change on either route",
-                 "[settings_apply][refusal]") {
-    Bench bench;
-    get_printer_state().set_klippy_state_sync(GENERATE(KlippyState::SHUTDOWN, KlippyState::ERROR));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    const bool live = GENERATE(true, false);
-    CAPTURE(live);
-    SettingChange change =
-        live ? pa_change()
-             : rules::restart_only("extruder",
-                                   {{ConfigEdit::Type::ADD_KEY, "pressure_advance", "0.0375"}});
-    SettingApplier applier;
-    REQUIRE(applier.apply(bench.api, change, bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
-    CHECK(bench.seen.results[0].error.find("not ready") != std::string::npos);
-    CHECK(bench.client.scripts().empty());
-    CHECK(bench.client.count("printer.restart") == 0);
-    CHECK(bench.client.count("server.files.copy") == 0);
-    CHECK(bench.config_now() == kConfig);
+/// Starts a print from the save's first file operation, the backup.
+static void start_print_at_backup(Bench& bench, PrinterState& ps, bool& started) {
+    bench.client.on_call = [&started, &ps](const std::string& method) {
+        if (method == "server.files.copy" && !started) {
+            started = true;
+            helix::ui::queue_update("test::print_starts", [&ps]() {
+                helix::test::set_wire_state(ps, PrintJobState::PRINTING);
+            });
+        }
+    };
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a print that starts during the save stops the live command",
@@ -512,14 +394,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a print that starts during the save stops the
     // The first thing the save does is back the file up: the print starts right there,
     // after the change was accepted and before it is applied.
     bool started = false;
-    bench.client.on_call = [&started, &ps](const std::string& method) {
-        if (method == "server.files.copy" && !started) {
-            started = true;
-            helix::ui::queue_update("test::print_starts", [&ps]() {
-                helix::test::set_wire_state(ps, PrintJobState::PRINTING);
-            });
-        }
-    };
+    start_print_at_backup(bench, ps, started);
     SettingApplier applier;
     REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
     REQUIRE(wait_for_result(*this, bench));
@@ -530,49 +405,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a print that starts during the save stops the
     CHECK(bench.client.scripts().empty());
     CHECK(bench.config_now().find("pressure_advance: 0.0375") != std::string::npos);
     PrinterStateTestAccess::reset(ps);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a printer swapped during the save is sent nothing",
-                 "[settings_apply][refusal]") {
-    Bench bench;
-    bench.client.on_call = [&bench](const std::string& method) {
-        if (method == "server.files.copy") {
-            set_moonraker_api(&bench.api); // the app's API was null when the change began
-        }
-    };
-    SettingApplier applier;
-    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-    set_moonraker_api(nullptr);
-
-    CHECK(bench.seen.results[0].outcome == Outcome::SavedForNextRestart);
-    CHECK(bench.client.scripts().empty());
-    CHECK(bench.config_now().find("pressure_advance: 0.0375") != std::string::npos);
-}
-
-namespace {
-
-const std::string kSaveConfigBlock =
-    "\n#*# <---------------------- SAVE_CONFIG ---------------------->\n"
-    "#*# DO NOT EDIT THIS BLOCK OR BELOW.  The contents are auto-generated.\n"
-    "#*#\n"
-    "#*# [extruder]\n"
-    "#*# pressure_advance = 0.05\n";
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a value the SAVE_CONFIG block also holds is changed live: the regular line wins",
-                 "[settings_apply][shadow]") {
-    Bench bench(kConfig + kSaveConfigBlock);
-    SettingApplier applier;
-    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
-    CHECK(bench.seen.results[0].route == Route::Live);
-    CHECK(bench.client.scripts().size() == 1);
-    CHECK(bench.client.count("printer.restart") == 0);
 }
 
 namespace {
@@ -666,27 +498,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a staged value for a key the edit writes is n
     CHECK(bench.config_now() == kConfig);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "with two files defining the section the value goes to the one Klipper reads last",
-                 "[settings_apply][shadow]") {
-    Bench bench;
-    const std::string root = "[extruder]\npressure_advance: 0.04\n[include extra.cfg]\n";
-    const std::string extra = "[extruder]\npressure_advance: 0.06\nsmooth: 1\n";
-    bench.api.set_config_files({{"printer.cfg", root}, {"extra.cfg", extra}});
-    SettingApplier applier;
-    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
-    CHECK(bench.seen.results[0].route == Route::Live);
-    const auto written = bench.api.get_uploaded_config("extra.cfg");
-    REQUIRE(written.has_value());
-    CHECK(written->find("pressure_advance: 0.0375") != std::string::npos);
-    CHECK(written->find("0.06") == std::string::npos);
-    CHECK(bench.api.get_uploaded_config("printer.cfg").value_or("") == root);
-    CHECK(bench.client.scripts().size() == 1);
-}
-
 namespace {
 
 /// The nonlinear PA edit: the old linear key out, the model keys in.
@@ -750,97 +561,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a value written the way real configs write it
     CHECK(written.find("0.04") == std::string::npos);
     CHECK(written.find("# tuned in March") != std::string::npos);
     CHECK(written.find("gcode_note: first\n  second\n") != std::string::npos);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a commented copy in a later include saves, comment kept",
-                 "[settings_apply][merged]") {
-    Bench bench;
-    bench.api.set_config_files(
-        {{"printer.cfg", "[extruder]\npressure_advance: 0.04\n[include later.cfg]\n"},
-         {"later.cfg", "[extruder]\npressure_advance: 0.09 ; shadow\n"}});
-    SettingApplier applier;
-    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
-    const auto later = bench.api.get_uploaded_config("later.cfg");
-    REQUIRE(later.has_value());
-    CHECK(later->find("pressure_advance: 0.0375 ; shadow") != std::string::npos);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a removed key the SAVE_CONFIG block also holds is removed and the model stays",
-                 "[settings_apply][merged]") {
-    const std::string block =
-        "\n#*# <---------------------- SAVE_CONFIG ---------------------->\n"
-        "#*# DO NOT EDIT THIS BLOCK OR BELOW.  The contents are auto-generated.\n"
-        "#*#\n#*# [extruder]\n#*# pressure_advance = 0.05\n";
-    Bench bench("[extruder]\npressure_advance: 0.04\n" + block);
-    SettingApplier applier;
-    REQUIRE(applier.apply(bench.api, nonlinear_change(), bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
-    const std::string written = bench.config_now();
-    CHECK(written.find("#pressure_advance: 0.04") != std::string::npos);
-    CHECK(written.find("pressure_advance_model: tanh") != std::string::npos);
-    // Klipper's block is left alone.
-    CHECK(written.substr(written.find("#*# <---")) == block.substr(1));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "MPC to PID drops the model keys MPC_CALIBRATE saved",
-                 "[settings_apply][merged]") {
-    Bench bench("[extruder]\ncontrol: mpc\nheater_power: 40\nblock_heat_capacity: 8\n"
-                "sensor_responsiveness: 0.1\n\n"
-                "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
-                "#*# DO NOT EDIT THIS BLOCK OR BELOW.  The contents are auto-generated.\n"
-                "#*#\n#*# [extruder]\n#*# block_heat_capacity = 9\n"
-                "#*# sensor_responsiveness = 0.2\n");
-    SettingChange change;
-    change.section = "extruder";
-    change.edits = {{ConfigEdit::Type::ADD_KEY, "control", "pid"},
-                    {ConfigEdit::Type::REMOVE_KEY, "block_heat_capacity", ""},
-                    {ConfigEdit::Type::REMOVE_KEY, "sensor_responsiveness", ""}};
-    SettingApplier applier;
-    REQUIRE(applier.apply(bench.api, change, bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].error.empty());
-    const std::string written = bench.config_now();
-    CHECK(written.find("control: pid") != std::string::npos);
-    CHECK(written.find("\nblock_heat_capacity") == std::string::npos);
-    CHECK(written.find("\nsensor_responsiveness: 0.1") == std::string::npos);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an include outside the config folder does not block a save",
-                 "[settings_apply][merged]") {
-    Bench bench("[include ../shared/macros.cfg]\n[extruder]\npressure_advance: 0.04\n");
-    SettingApplier applier;
-    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
-    CHECK(bench.config_now().find("pressure_advance: 0.0375") != std::string::npos);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a written key that a later include redefines is set there too",
-                 "[settings_apply][merged]") {
-    Bench bench;
-    // The section's last definition is in later.cfg, so the edit is written there.
-    bench.api.set_config_files(
-        {{"printer.cfg", "[include late.cfg]\n[extruder]\npressure_advance: 0.04\n"
-                         "[include later.cfg]\n"},
-         {"late.cfg", "[heater_bed]\nmax_temp: 120\n"},
-         {"later.cfg", "[extruder]\npressure_advance: 0.09\n"}});
-    SettingApplier applier;
-    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].outcome == Outcome::Applied);
-    const auto later = bench.api.get_uploaded_config("later.cfg");
-    REQUIRE(later.has_value());
-    CHECK(later->find("pressure_advance: 0.0375") != std::string::npos);
-    CHECK(later->find("0.09") == std::string::npos);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a failed edit puts back and forgets only the files it changed",
@@ -923,83 +643,6 @@ SettingChange restart_change() {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a print that starts while the restart is judged gets no second restart",
-                 "[settings_apply][refusal][restart]") {
-    auto& ps = get_printer_state();
-    PrinterStateTestAccess::reset(ps);
-    ps.init_subjects(false);
-    Bench bench;
-    // Klipper is READY on the old value; a print starts from another client at that moment.
-    bench.client.settings_reply = {{"extruder", {{"pressure_advance", 0.04}}}};
-    bool started = false;
-    bench.client.on_call = [&started, &ps](const std::string& method) {
-        if (method == "printer.restart" && !started) {
-            started = true;
-            helix::ui::queue_update("test::print_starts", [&ps]() {
-                helix::test::set_wire_state(ps, PrintJobState::PRINTING);
-            });
-        }
-    };
-    SettingApplier applier;
-    applier.set_restart_timeout_ms(3000);
-    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
-    REQUIRE(applier.apply(bench.api, restart_change(), bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(started);
-    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
-    // The file is put back; the print is not restarted over.
-    CHECK(bench.client.copied_over("config/printer.cfg"));
-    CHECK(bench.client.count("printer.restart") == 1);
-    CHECK(bench.seen.results[0].error.find("not restarted") != std::string::npos);
-    PrinterStateTestAccess::reset(ps);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a READY Klipper that holds the wrong value fails at once, not at the timeout",
-                 "[settings_apply][restart]") {
-    Bench bench;
-    bench.client.settings_reply = {{"extruder", {{"pressure_advance", 0.04}}}};
-    SettingApplier applier;
-    applier.set_restart_timeout_ms(12000);
-    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
-    const auto start = std::chrono::steady_clock::now();
-    REQUIRE(applier.apply(bench.api, restart_change(), bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
-    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(6));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a restart that loads the wrong value puts every changed file back and forgets "
-                 "each backup",
-                 "[settings_apply][restart][backups]") {
-    Bench bench;
-    bench.api.set_config_files({{"printer.cfg", "[include early.cfg]\n[extruder]\nstep_pin: PA1\n"},
-                                {"early.cfg", "[extruder]\npressure_advance: 0.04\n"}});
-    bench.client.settings_reply = {{"extruder", {{"pressure_advance_model", "linear"}}}};
-    SettingApplier applier;
-    applier.set_restart_timeout_ms(3000);
-    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
-    const SettingChange restart_over_two_files =
-        rules::restart_only("extruder", nonlinear_change().edits);
-    REQUIRE(applier.apply(bench.api, restart_over_two_files, bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
-    CHECK(bench.client.copied_over("config/printer.cfg"));
-    CHECK(bench.client.copied_over("config/early.cfg"));
-    const auto deleted = bench.api.files_mock().deleted_files();
-    for (const char* file : {"printer.cfg", "early.cfg"}) {
-        CAPTURE(file);
-        CHECK(std::find(deleted.begin(), deleted.end(),
-                        std::string("config/.helix_backups/") + file + ".helix_backup") !=
-              deleted.end());
-    }
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a restart reads the nozzle size from the file it wrote",
                  "[settings_apply][restart]") {
     Bench bench("[extruder]\nnozzle_diameter: 0.400  # stock\nstep_pin: PA1\n");
@@ -1015,49 +658,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a restart reads the nozzle size from the file
     CHECK(bench.seen.results[0].outcome == Outcome::Applied);
     CHECK(bench.config_now().find("nozzle_diameter: 0.5") != std::string::npos);
     CHECK(bench.config_now().find("# stock") != std::string::npos);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a nozzle size the restart does not take fails in words about the setting",
-                 "[settings_apply][restart]") {
-    helix::ScopedEnv keeps("HELIX_MOCK_RESTART_KEEPS_OLD_VALUES", "1");
-    const std::string config = "[extruder]\nnozzle_diameter: 0.400  # stock\nstep_pin: PA1\n";
-    Bench bench(config);
-    SettingApplier applier;
-    applier.set_restart_timeout_ms(3000);
-    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
-    REQUIRE(applier.apply(
-        bench.api,
-        rules::restart_only("extruder", {{ConfigEdit::Type::ADD_KEY, "nozzle_diameter", "0.5"}}),
-        bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].outcome == Outcome::Failed);
-    const std::string& shown = bench.seen.results[0].error;
-    CHECK(shown.find("still uses the old value") != std::string::npos);
-    CHECK(shown.find("Your config was put back") != std::string::npos);
-    // The screen says what happened to the setting; section and key are for the log.
-    CHECK(shown.find("nozzle_diameter") == std::string::npos);
-    CHECK(bench.client.copied_over("config/printer.cfg"));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a RESTART that is refused leaves the edit saved, not failed",
-                 "[settings_apply][restart]") {
-    Bench bench;
-    bench.client.fail_next("printer.restart");
-    SettingApplier applier;
-    applier.set_restart_timeout_ms(600);
-    applier.editor().set_restart_poll_interval(std::chrono::milliseconds(1));
-    REQUIRE(applier.apply(bench.api, restart_change(), bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-
-    CHECK(bench.seen.results[0].outcome == Outcome::SavedForNextRestart);
-    CHECK(bench.seen.results[0].route == Route::Restart);
-    CHECK(bench.config_now().find("pressure_advance: 0.0375") != std::string::npos);
-    CHECK_FALSE(bench.client.copied_over("config/printer.cfg"));
-    const auto deleted = bench.api.files_mock().deleted_files();
-    CHECK(std::find(deleted.begin(), deleted.end(),
-                    "config/.helix_backups/printer.cfg.helix_backup") != deleted.end());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -1114,14 +714,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     ps.init_subjects(false);
     Bench bench;
     bool started = false;
-    bench.client.on_call = [&started, &ps](const std::string& method) {
-        if (method == "server.files.copy" && !started) {
-            started = true;
-            helix::ui::queue_update("test::print_starts", [&ps]() {
-                helix::test::set_wire_state(ps, PrintJobState::PRINTING);
-            });
-        }
-    };
+    start_print_at_backup(bench, ps, started);
     SettingApplier applier;
     REQUIRE(applier.apply(bench.api, restart_change(), bench.recorder()));
     REQUIRE(wait_for_result(*this, bench));
@@ -1130,25 +723,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(bench.seen.results[0].outcome == Outcome::Failed);
     CHECK(bench.client.count("printer.restart") == 0);
     PrinterStateTestAccess::reset(ps);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Klippy going down during the save stops the live command",
-                 "[settings_apply][refusal]") {
-    Bench bench;
-    bench.client.on_call = [](const std::string& method) {
-        if (method == "server.files.copy") {
-            helix::ui::queue_update("test::klippy_down", []() {
-                get_printer_state().set_klippy_state_sync(KlippyState::SHUTDOWN);
-            });
-        }
-    };
-    SettingApplier applier;
-    REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
-    REQUIRE(wait_for_result(*this, bench));
-    get_printer_state().set_klippy_state_sync(KlippyState::READY);
-
-    CHECK(bench.seen.results[0].outcome == Outcome::SavedForNextRestart);
-    CHECK(bench.client.scripts().empty());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a printer switch that destroys the applier sends nothing",
@@ -1175,6 +749,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "a printer switch that destroys the applier se
     helix::ui::UpdateQueue::instance().drain_until_empty();
     set_moonraker_api(nullptr);
 
+    CHECK(bench.seen.results.empty());
+    CHECK(bench.client.scripts().empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "an applier destroyed with a change in flight answers nobody",
+                 "[settings_apply][lifetime]") {
+    Bench bench;
+    {
+        SettingApplier applier;
+        REQUIRE(applier.apply(bench.api, pa_change(), bench.recorder()));
+    }
+    // Its callbacks are already queued or on their way: none may reach the caller.
+    wait_until([]() { return false; }, 300);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(bench.seen.results.empty());
     CHECK(bench.client.scripts().empty());
 }

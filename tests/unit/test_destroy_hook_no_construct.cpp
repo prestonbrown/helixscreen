@@ -148,19 +148,6 @@ TEMPLATE_TEST_CASE_METHOD(PanelHookFixture,
 // BeltTensionPanel ("BeltTensionPanel", StaticSubjectRegistry)
 
 TEST_CASE_METHOD(DestroyHookFixture,
-                 "BeltTensionPanel deinit hook builds no panel when none was built",
-                 "[destroy_hook][belt_tension]") {
-    REQUIRE(lazy_global_if_exists<BeltTensionPanel>() == nullptr);
-    {
-        BeltTensionPanel local;
-        local.init_subjects();
-        REQUIRE(StaticSubjectRegistry::instance().deinit_one("BeltTensionPanel"));
-        CHECK(lazy_global_if_exists<BeltTensionPanel>() == nullptr);
-    }
-    CHECK(lazy_global_if_exists<BeltTensionPanel>() == nullptr);
-}
-
-TEST_CASE_METHOD(DestroyHookFixture,
                  "BeltTensionPanel deinit hook builds no panel after destroy_all freed it",
                  "[destroy_hook][belt_tension]") {
     // Application::shutdown() order: panels first, then subject deinit.

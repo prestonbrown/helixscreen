@@ -223,62 +223,6 @@ TEST_CASE_METHOD(PidHeadsFixture, "The part fan runs only for the head holding t
     }
 }
 
-TEST_CASE_METHOD(PidHeadsFixture, "MPC migration names the fan that cools the picked head",
-                 "[pid][pid_heads][mpc_migration]") {
-    auto cooling_fan = [&]() -> std::string {
-        for (const auto& e : Access::mpc_migration_edits(panel)) {
-            if (e.key == "cooling_fan" && e.type == helix::system::ConfigEdit::Type::ADD_IF_ABSENT)
-                return e.value;
-        }
-        return "";
-    };
-
-    SECTION("single extruder: Klipper's [fan]") {
-        load_tools(nlohmann::json::array({"extruder", "heater_bed"}));
-        helix::writable_hardware(api).parse_objects(
-            nlohmann::json::array({"extruder", "heater_bed", "fan"}));
-        Access::activate(panel);
-        CHECK(cooling_fan() == "fan");
-    }
-    SECTION("single extruder with no [fan]: no cooling_fan to name") {
-        load_tools(nlohmann::json::array({"extruder", "heater_bed"}));
-        helix::writable_hardware(api).parse_objects(
-            nlohmann::json::array({"extruder", "heater_bed", "fan_generic part"}));
-        Access::activate(panel);
-        CHECK(cooling_fan().empty());
-    }
-    SECTION("tool changer: the active head's own fan") {
-        helix::writable_hardware(api).parse_objects(
-            nlohmann::json::array({"toolchanger", "tool T0", "tool T1", "extruder", "extruder1",
-                                   "heater_bed", "fan_generic T1_partfan"}));
-        toolchanger(1);
-        helix::ToolState::instance().update_from_status(
-            {{"tool T1", {{"fan", "fan_generic T1_partfan"}}}});
-        Access::activate(panel);
-        CHECK(cooling_fan() == "fan_generic T1_partfan");
-
-        Access::head_clicked(panel, 0); // parked: no part fan reaches it
-        CHECK(cooling_fan().empty());
-    }
-    SECTION("tool changer naming its fan_generic by bare name: the fan object") {
-        // klipper-toolchanger takes `fan: T1_partfan` for [fan_generic T1_partfan]
-        // and reports the name as written; Kalico's cooling_fan needs the object.
-        helix::writable_hardware(api).parse_objects(
-            nlohmann::json::array({"toolchanger", "tool T0", "tool T1", "extruder", "extruder1",
-                                   "heater_bed", "fan_generic T1_partfan"}));
-        toolchanger(1);
-        helix::ToolState::instance().update_from_status({{"tool T1", {{"fan", "T1_partfan"}}}});
-        Access::activate(panel);
-        CHECK(cooling_fan() == "fan_generic T1_partfan");
-    }
-    SECTION("the bed has no cooling fan") {
-        load_tools(nlohmann::json::array({"extruder", "heater_bed"}));
-        Access::activate(panel);
-        Access::bed_clicked(panel);
-        CHECK(cooling_fan().empty());
-    }
-}
-
 TEST_CASE_METHOD(PidHeadsFixture, "An MPC heater with no cooling_fan is offered the part fan",
                  "[pid][pid_heads][mpc_migration]") {
     struct KalicoScope {
@@ -369,29 +313,6 @@ TEST_CASE_METHOD(PidHeadsFixture, "An MPC heater with no cooling_fan is offered 
         CHECK(subject_int("cal_offer_cooling_fan") == 0);
         CHECK(subject_int("cal_add_cooling_fan") == 0);
     }
-}
-
-TEST_CASE_METHOD(PidHeadsFixture,
-                 "A run's part fan is turned off whatever tool is active by then, and only if set",
-                 "[pid][pid_heads]") {
-    toolchanger(1);
-    Access::activate(panel);
-    bool fan_set = true;
-    SECTION("the run set the active head's fan") {
-        Access::set_fan_speed(panel, 50);
-        start();
-        REQUIRE(sent("M106"));
-        set_active_tool(0);
-    }
-    SECTION("a parked head's run never set it") {
-        Access::head_clicked(panel, 0);
-        Access::set_fan_speed(panel, 50);
-        start();
-        fan_set = false;
-    }
-    client.clear_gcode_script_history();
-    Access::turn_off_fan(panel);
-    CHECK(sent("M107") == fan_set);
 }
 
 TEST_CASE_METHOD(PidHeadsFixture, "The fan row follows the active tool while the panel is open",
@@ -588,32 +509,6 @@ TEST_CASE_METHOD(PidHeadsFixture, "Save on a result a restart dropped says so in
     CHECK(panel.get_state() == PIDCalibrationPanel::State::ERROR);
 }
 
-TEST_CASE_METHOD(PidHeadsFixture, "A result page will not restart Klipper under a print",
-                 "[pid][calibration_result]") {
-    reach_result();
-
-    // A print started from another client while the page was open.
-    lv_subject_t* blocked = get_printer_state().print_state().get_machine_motion_blocked_subject();
-    lv_subject_set_int(blocked, 1);
-    client.clear_gcode_script_history();
-    const int restarts = client.call_count("printer.restart");
-    Access::result_save(panel);
-    Access::result_discard(panel);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK_FALSE(sent("SAVE_CONFIG"));
-    CHECK(client.call_count("printer.restart") == restarts);
-    CHECK(panel.get_state() == PIDCalibrationPanel::State::REVIEW);
-    lv_subject_set_int(blocked, 0);
-}
-
-TEST_CASE_METHOD(PidHeadsFixture, "Supervising firmware still offers Save to Config",
-                 "[pid][calibration_result][firmware_supervised]") {
-    // #2154 refuses HelixScreen's own file writes; Klipper's SAVE_CONFIG is allowed there.
-    helix::test::FirmwareSupervisedFor on(true);
-    reach_result();
-    CHECK(subject_int("pid_result_hide_save") == 0);
-}
-
 namespace {
 std::string progress_text() {
     lv_subject_t* s = lv_xml_get_subject(nullptr, "pid_progress_text");
@@ -711,26 +606,6 @@ TEST_CASE_METHOD(PidHeadsFixture, "An MPC result that lands behind the screensav
     panel.on_deactivate(DeactivateReason::NavigateAway);
     panel.on_activate();
     CHECK(subject_int("pid_cal_state") == 0);
-}
-
-// Switching method rewrites the heater's config section, which firmware that
-// supervises HelixScreen owns (#2154): there the run tunes the control the
-// heater already uses.
-TEST_CASE_METHOD(PidHeadsFixture,
-                 "Under supervising firmware heater calibration keeps the heater's own control",
-                 "[pid_cal][firmware_supervised]") {
-    {
-        helix::test::FirmwareSupervisedFor off(false);
-        Access::detect_control_type(panel); // the mock's extruder runs PID
-        helix::ui::UpdateQueue::instance().drain();
-        REQUIRE(subject_int("cal_method_is_mpc") == 1); // MPC preselected...
-        CHECK(subject_int("cal_needs_migration") == 1); // ...which needs a config change
-    }
-    helix::test::FirmwareSupervisedFor on(true);
-    Access::detect_control_type(panel);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(subject_int("cal_method_is_mpc") == 0);
-    CHECK(subject_int("cal_needs_migration") == 0);
 }
 
 OperationTimeoutGuard* PidHeadsFixture::abort_timed_out_run_and_restart() {

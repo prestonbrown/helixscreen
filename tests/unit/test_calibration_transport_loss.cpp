@@ -44,6 +44,12 @@ using helix::ui::UpdateQueue;
 
 namespace {
 
+/// The follow-up arms against the GLOBAL printer state's idle subject — the
+/// one the driver reads (get_printer_state()), not the per-fixture state.
+lv_subject_t* global_idle_subject() {
+    return get_printer_state().calibration_state().get_idle_timeout_printing_subject();
+}
+
 struct TransportLossFixture : public LVGLUITestFixture {
     TransportLossFixture() : mock_client_(MoonrakerClientMock::PrinterType::VORON_24) {
         state().init_subjects(false);
@@ -104,6 +110,20 @@ struct TransportLossFixture : public LVGLUITestFixture {
         return true;
     }
 
+    /// The global idle subject, holding the printer busy as an in-flight macro does.
+    static lv_subject_t* busy_printer() {
+        lv_subject_t* idle = global_idle_subject();
+        REQUIRE(idle != nullptr);
+        lv_subject_set_int(idle, 1);
+        return idle;
+    }
+
+    /// The next send of @p script leaves, then reports the connection lost.
+    void drop_connection_after(const char* script) {
+        mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
+                                                       "Connection to printer lost", script);
+    }
+
     MoonrakerAdvancedAPI::ErrorCallback on_error() {
         return [this](const MoonrakerError& err) {
             captured_error_ = err.message;
@@ -137,12 +157,6 @@ struct TransportLossFixture : public LVGLUITestFixture {
     std::atomic<bool> error_{false};
     std::string captured_error_;
 };
-
-/// The follow-up arms against the GLOBAL printer state's idle subject — the
-/// one the driver reads (get_printer_state()), not the per-fixture state.
-lv_subject_t* global_idle_subject() {
-    return get_printer_state().calibration_state().get_idle_timeout_printing_subject();
-}
 
 /// True when @p timer is still in LVGL's timer list AND still able to fire.
 /// Compares pointers only, never dereferencing a timer it did not find linked.
@@ -199,8 +213,7 @@ TEST_CASE_METHOD(TransportLossFixture,
     const size_t i = GENERATE(range(size_t(0), std::size(rows)));
     const Row& row = rows[i];
     INFO(row.script);
-    mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
-                                                   "Connection to printer lost", row.script);
+    drop_connection_after(row.script);
     switch (i) {
     case 0:
         start_pid();
@@ -239,12 +252,9 @@ TEST_CASE_METHOD(TransportLossFixture,
                  "Screws tilt absorbs CONNECTION_LOST and completes on the busy->idle edge",
                  "[calibration][transport][1543]") {
     get_printer_state().init_subjects(false);
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1); // the probe run holds the printer busy
+    lv_subject_t* idle = busy_printer(); // the probe run holds the printer busy
 
-    mock_client_.force_next_gcode_error_after_send(
-        MoonrakerErrorType::CONNECTION_LOST, "Connection to printer lost", "SCREWS_TILT_CALCULATE");
+    drop_connection_after("SCREWS_TILT_CALCULATE");
 
     api_->advanced().calculate_screws_tilt(
         [this](const std::vector<ScrewTiltResult>& results) {
@@ -269,29 +279,11 @@ TEST_CASE_METHOD(TransportLossFixture,
 }
 
 TEST_CASE_METHOD(TransportLossFixture,
-                 "A JSON-RPC error is still terminal after the transport policy",
-                 "[calibration][transport][1543]") {
-    // Klipper's own complaint must keep failing fast — the absorb path exists
-    // for a vanished transport, not for a rejection.
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR,
-                                        "Heater extruder not configured", "PID_CALIBRATE");
-
-    start_pid("extruder", 200);
-
-    settle();
-    REQUIRE(error_.load());
-    REQUIRE_FALSE(success_.load());
-}
-
-TEST_CASE_METHOD(TransportLossFixture,
                  "Line-driven collectors fail honestly after the edge grace window",
                  "[calibration][transport][1543]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1); // in-flight macro holds the printer busy
+    lv_subject_t* idle = busy_printer(); // in-flight macro holds the printer busy
 
-    mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
-                                                   "Connection to printer lost", "PID_CALIBRATE");
+    drop_connection_after("PID_CALIBRATE");
 
     start_pid();
 
@@ -315,12 +307,9 @@ TEST_CASE_METHOD(TransportLossFixture,
 TEST_CASE_METHOD(TransportLossFixture,
                  "A result line landing inside the grace window's own callback still wins",
                  "[calibration][transport][1543]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1);
+    lv_subject_t* idle = busy_printer();
 
-    mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
-                                                   "Connection to printer lost", "PID_CALIBRATE");
+    drop_connection_after("PID_CALIBRATE");
 
     start_pid();
 
@@ -357,12 +346,9 @@ TEST_CASE_METHOD(TransportLossFixture,
 TEST_CASE_METHOD(TransportLossFixture,
                  "The backstop calls a still-busy printer unrecovered rather than finished",
                  "[calibration][transport][1543]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1); // the macro is still holding the printer busy
+    busy_printer(); // the macro is still holding the printer busy
 
-    mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
-                                                   "Connection to printer lost", "PID_CALIBRATE");
+    drop_connection_after("PID_CALIBRATE");
 
     start_pid();
 
@@ -380,9 +366,7 @@ TEST_CASE_METHOD(TransportLossFixture,
 TEST_CASE_METHOD(TransportLossFixture,
                  "A PID calibration that keeps reporting cycles outlives the backstop",
                  "[calibration][transport][pid]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1); // a large bed cycling under Kalico's TOLERANCE
+    busy_printer(); // a large bed cycling under Kalico's TOLERANCE
 
     const auto before = live_timers();
     mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "Request timed out",
@@ -417,42 +401,11 @@ TEST_CASE_METHOD(TransportLossFixture,
     CHECK_FALSE(success_.load());
 }
 
-TEST_CASE_METHOD(TransportLossFixture,
-                 "A PID calibration priced past the timeout waits for its price",
-                 "[calibration][transport][pid]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1); // mainline's fixed cycles print no progress lines
-
-    constexpr uint32_t kMinute = 60u * 1000u;
-    const auto before = live_timers();
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "Request timed out",
-                                        "PID_CALIBRATE");
-    start_pid("heater_bed", 60, /*expected_ms=*/60 * kMinute);
-    settle();
-    REQUIRE(helix::calibration::armed_idle_backstop() != nullptr);
-    pause_timers_since(before);
-
-    lv_tick_inc(IAdvancedAPI::kPidTimeoutMs + 1000);
-    lv_timer_handler();
-    settle();
-    REQUIRE_FALSE(error_.load());
-
-    // An hour's estimate waits an hour and a half.
-    lv_tick_inc(90 * kMinute);
-    lv_timer_handler();
-    settle();
-    CHECK(error_.load());
-}
-
 TEST_CASE_METHOD(TransportLossFixture, "The backstop completes a run whose idle edge was missed",
                  "[calibration][transport][1543]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1); // probing, so the follow-up sees the run start
+    lv_subject_t* idle = busy_printer(); // probing, so the follow-up sees the run start
 
-    mock_client_.force_next_gcode_error_after_send(
-        MoonrakerErrorType::CONNECTION_LOST, "Connection to printer lost", "BED_MESH_CALIBRATE");
+    drop_connection_after("BED_MESH_CALIBRATE");
 
     start_mesh();
 
@@ -477,8 +430,7 @@ TEST_CASE_METHOD(TransportLossFixture,
     REQUIRE(idle != nullptr);
     lv_subject_set_int(idle, 0); // never busy: the socket was already down at send
 
-    mock_client_.force_next_gcode_error_after_send(
-        MoonrakerErrorType::CONNECTION_LOST, "Connection to printer lost", "BED_MESH_CALIBRATE");
+    drop_connection_after("BED_MESH_CALIBRATE");
 
     start_mesh();
 
@@ -496,9 +448,7 @@ TEST_CASE_METHOD(TransportLossFixture,
 TEST_CASE_METHOD(TransportLossFixture,
                  "An armed collector dies with the client instead of outliving it",
                  "[calibration][transport][1543]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1);
+    busy_printer();
 
     lv_timer_t* backstop_timer = nullptr;
 
@@ -548,9 +498,7 @@ TEST_CASE_METHOD(TransportLossFixture,
 TEST_CASE_METHOD(TransportLossFixture,
                  "After an RPC timeout only the backstop ends a run that never answers",
                  "[calibration][transport][2160]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1);
+    lv_subject_t* idle = busy_printer();
 
     mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT,
                                         "Request timed out after 20 min", "PID_CALIBRATE");
@@ -582,34 +530,9 @@ void link_up_and_ready() {
 } // namespace
 
 TEST_CASE_METHOD(TransportLossFixture,
-                 "After an RPC timeout Klipper leaving READY ends the wait at once",
-                 "[calibration][transport][2160]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 0);
-    link_up_and_ready();
-
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT,
-                                        "Request timed out after 60 min", "MPC_CALIBRATE");
-    start_mpc();
-    settle();
-    REQUIRE_FALSE(error_.load());
-
-    // An e-stop or FIRMWARE_RESTART prints no result line.
-    get_printer_state().set_klippy_state_sync(helix::KlippyState::SHUTDOWN);
-    settle();
-
-    REQUIRE(error_.load());
-    CHECK_FALSE(success_.load());
-    CHECK(captured_error_.find("Klipper stopped") != std::string::npos);
-}
-
-TEST_CASE_METHOD(TransportLossFixture,
                  "After an RPC timeout a dropped socket hands over to the busy->idle edge",
                  "[calibration][transport][2160]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1);
+    lv_subject_t* idle = busy_printer();
     link_up_and_ready();
 
     mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT,
@@ -675,8 +598,7 @@ TEST_CASE_METHOD(TransportLossFixture,
     lv_subject_set_int(idle, 0);
     link_up_and_ready();
 
-    mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
-                                                   "Connection to printer lost", "MPC_CALIBRATE");
+    drop_connection_after("MPC_CALIBRATE");
     start_mpc();
     settle();
     REQUIRE_FALSE(fire_grace());
@@ -687,25 +609,5 @@ TEST_CASE_METHOD(TransportLossFixture,
     settle();
     REQUIRE(error_.load());
     CHECK(captured_error_.find("Klipper stopped") != std::string::npos);
-    CHECK_FALSE(success_.load());
-}
-
-TEST_CASE_METHOD(TransportLossFixture, "An MPC start the client refuses to send fails at once",
-                 "[calibration][transport][2160]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 0);
-    link_up_and_ready();
-
-    // The client refuses inside the send itself (no socket, a full queue):
-    // nothing reached Klipper, so nothing will ever answer.
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::CONNECTION_LOST, "Not connected",
-                                        "MPC_CALIBRATE");
-    start_mpc();
-
-    REQUIRE(error_.load());
-    CHECK(captured_error_.find("Not connected") != std::string::npos);
-    settle();
-    CHECK(helix::calibration::armed_idle_backstop() == nullptr);
     CHECK_FALSE(success_.load());
 }

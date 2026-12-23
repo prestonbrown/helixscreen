@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/ratchet_report.py, the weekly trend of the bookkeeping ratchets: each
 # count at HEAD against the last commit before the cutoff and against its
 # baseline, taken from commits and never from the working tree.
@@ -57,8 +56,11 @@ row() { # <ratchet name>: that row of the last run's output
     GIT_AUTHOR_DATE=$(date -d '-2 days' '+%Y-%m-%dT%H:%M:%S') GIT_COMMITTER_DATE=$(date -d '-2 days' '+%Y-%m-%dT%H:%M:%S') \
         git -C "$REPO" commit -q -m "add a global" -m "Ratchet: namespace: the C ABI needs a global symbol"
     printf 'namespace helix {\nbool cfs(AmsType t) { return t == AmsType::CFS; }\n}\n' >"$REPO/src/v.cpp"
-    commit_at 1 "add a vendor branch"
+    commit_at 1 "add a vendor branch
+
+Test-growth: a new unit"
     run python3 "$REPORT" --root "$REPO" --days 7
+    contains "Test-growth: a new unit" "$output"
     [ "$status" -eq 0 ] || fail "$output"
     [[ "$(row 'design: namespace')" =~ \ 2\ +1\ +\+1\ \(worse\) ]] || fail "$(row 'design: namespace')"
     contains "New design-ratchet sites in the window: 2" "$output"
@@ -69,4 +71,3 @@ row() { # <ratchet name>: that row of the last run's output
     contains "add a vendor branch" "$output"
     contains "reason: (no reason stated)" "$output"
 }
-

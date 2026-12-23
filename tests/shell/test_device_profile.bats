@@ -1,14 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for resolve_platform_hook_key() (platform.sh) and the device-profile
-# probe (scripts/device-profile.sh).
-#
-# These two are what keep the firmware-detection rules to a single
-# implementation: the installer resolves the hook key, and mk/cross.mk's deploy
-# targets ask for the same answer over ssh instead of deriving their own. A
-# second copy drifts silently, so the cases below pin every flavor the resolver
-# must answer for, not just the common one.
+# resolve_platform_hook_key() (platform.sh) and scripts/device-profile.sh: the one
+# implementation of firmware detection, for the installer and mk/cross.mk's deploys.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 

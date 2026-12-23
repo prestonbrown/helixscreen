@@ -343,39 +343,6 @@ TEST_CASE("CFS set_tool_mapping updates local tool_to_slot_map", "[ams][cfs][rem
     CHECK(info.get_slot_global(1)->mapped_tool == -1);
 }
 
-TEST_CASE("CFS slot bounds agree across entry points (#1623)", "[ams][cfs][slot-bounds][1623]") {
-    // change_tool is bounded by the TNN alphabet; everything else by the attached boxes.
-    struct Row {
-        bool change_tool;
-        int slot;
-        bool ok;
-    };
-    const Row row =
-        GENERATE(Row{false, 7, false}, Row{true, 7, true}, Row{false, 3, true}, Row{true, 3, true});
-    CAPTURE(row.change_tool, row.slot);
-
-    helix::test::StartedBackend<CfsRemapHelper> helper;
-    helper.fire_status(make_cfs_notification(make_multi_unit_box(1)));
-    REQUIRE(helper.get_system_info().total_slots == 4);
-
-    const auto err =
-        row.change_tool ? helper.change_tool(row.slot) : helper.load_filament(row.slot);
-    CHECK(err.result == (row.ok ? AmsResult::SUCCESS : AmsResult::INVALID_SLOT));
-    CHECK(helper.dispatched.empty() == !row.ok);
-
-    helper.captured.clear();
-    helper.push(7, "PLA", "Generic", "", 0xFF0000);
-    CHECK(helper.captured.empty());
-    SlotInfo edit;
-    edit.material = "PLA";
-    edit.color_rgb = 0xFF5500;
-    const auto edit_err = helix::test::apply_edit(helper, 7, edit);
-    const auto mapping_err = helper.set_tool_mapping(0, 7);
-    CHECK(edit_err.result == AmsResult::INVALID_SLOT);
-    CHECK(mapping_err.technical_msg == edit_err.technical_msg);
-    CHECK(mapping_err.technical_msg.find("(0-3)") != std::string::npos);
-}
-
 // A backend that has parsed no box frame: total_slots is 0, which means the
 // box size is UNKNOWN, not that the box has no bays. The print-start mapping
 // restore fires on klippy READY, unordered against the first box frame, and
@@ -409,61 +376,7 @@ TEST_CASE("CFS slot bounds before the first box frame (#1623)", "[ams][cfs][slot
     }
 }
 
-TEST_CASE("CFS declares a persistent remap route and owns its table", "[ams][cfs][remap]") {
-    CfsRemapHelper helper;
-    REQUIRE(helper.owns_tool_mapping_table());
-    REQUIRE(helix::printer::can_remap(helper));
-    REQUIRE(helix::printer::remap_is_persistent(helper.get_remap_strategy()));
-}
-
 // Filament slot override integration
-
-TEST_CASE("CFS apply_user_edit writes to store", "[ams][cfs][filament_slot_override]") {
-    CfsTmpCacheDir tmp("task14_persist_true");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    helix::test::RegisteredWired<AmsBackendCfs> backend_reg(&api);
-    auto& backend = *backend_reg;
-    auto store = std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "cfs");
-    CfsTestAccess::inject_override_store(backend, std::move(store));
-
-    // Prime the backend with 4 slots so apply_user_edit's index check passes.
-    json box = make_single_unit_box({"101001", "101001", "101001", "101001"},
-                                    {"0000000", "0FFFFFF", "00A2989", "0C12E1F"});
-    backend.fire_status(make_cfs_notification(box));
-
-    SlotInfo edit;
-    edit.brand = "Polymaker";
-    edit.spool_name = "PolyLite PLA Orange";
-    edit.spoolman_id = 42;
-    edit.remaining_weight_g = 850.0f;
-    edit.material = "PLA";
-    edit.color_rgb = 0xFF5500;
-
-    auto err = helix::test::apply_edit(backend, 0, edit);
-    REQUIRE(err.success());
-    // Klipper's answer to the box write lands through the update queue.
-    helix::ui::UpdateQueue::instance().drain();
-
-    // In-memory map carries the override.
-    auto staged = CfsTestAccess::get_override(backend, 0);
-    REQUIRE(staged.has_value());
-    CHECK(staged->brand == "Polymaker");
-    CHECK(staged->spoolman_id == 42);
-    CHECK(staged->color_rgb == 0xFF5500u);
-
-    // Moonraker DB received the AFC-shaped record via save_async.
-    auto stored = mock_printer.client.mock_db_get("lane_data", "lane1");
-    REQUIRE(!stored.is_null());
-    CHECK(stored["vendor_name"] == "Polymaker");
-    CHECK(stored["spool_id"] == 42);
-    CHECK(stored["material"] == "PLA");
-    CHECK(stored["color"] == "#FF5500");
-
-    // Legacy namespace NOT touched — CFS does not write there.
-    CHECK(mock_printer.client.mock_db_get("helix-screen", "cfs_slot_overrides").is_null());
-}
 
 TEST_CASE("CFS clear_slot_override drops the Spoolman link and pressure advance",
           "[ams][cfs][filament_slot_override][lane_pa][1625]") {

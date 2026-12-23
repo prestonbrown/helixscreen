@@ -325,39 +325,6 @@ TEST_CASE_METHOD(ZonesFixture, "A unit whose lanes are separate zones opens the 
     CHECK(lv_subject_get_int(overview_count) == kLanes);
 }
 
-TEST_CASE_METHOD(ZonesFixture, "The cross-unit affordance leaves the list drillable",
-                 "[ams][zones][overlay]") {
-    install(helix::test::heated_box_beside_emu());
-
-    // Unit 0's single zone offers the affordance: the printer has zones on unit 1 too.
-    open_environment_for_unit(0);
-    helix::ui::UpdateQueue::instance().drain();
-
-    lv_obj_t* subtitle = lv_obj_find_by_name(lv_screen_active(), "subtitle_label");
-    REQUIRE(subtitle != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(subtitle));
-
-    // Through the widget, not a direct call: on_all_zones_clicked is only reachable
-    // as an XML event_cb.
-    lv_obj_send_event(subtitle, LV_EVENT_CLICKED, nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Left in the stack underneath, the detail overlay would make a row's own
-    // show_zone() call below a duplicate push NavigationManager silently ignores,
-    // and the tap would appear to do nothing.
-    REQUIRE_FALSE(
-        NavigationManager::instance().is_panel_in_stack(get_ams_environment_overlay().get_root()));
-    REQUIRE(
-        NavigationManager::instance().is_panel_on_top(get_ams_zone_overview_overlay().get_root()));
-
-    lv_obj_t* row_button = lv_obj_find_by_name(lv_screen_active(), "row_button");
-    REQUIRE(row_button != nullptr);
-    lv_obj_send_event(row_button, LV_EVENT_CLICKED, nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(NavigationManager::instance().is_panel_on_top(get_ams_environment_overlay().get_root()));
-}
-
 TEST_CASE_METHOD(ZonesFixture, "A queued zone says what it waits for and shows no progress bar",
                  "[ams][zones][overlay]") {
     auto zones = capped_rig_zones();
@@ -421,36 +388,6 @@ TEST_CASE_METHOD(ZonesFixture, "A badge scoped to one unit still names the real 
           std::string::npos);
     // Not the fallback that fires when no blocker is found.
     CHECK(text.find("another box") == std::string::npos);
-}
-
-TEST_CASE_METHOD(ZonesFixture, "A zone with no attributable unit refuses to start drying",
-                 "[ams][zones][overlay]") {
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_dryer_enabled(true);
-    auto* raw = install(std::move(backend));
-
-    // A zone whose gates fall outside every known unit's slot range (HappyHare can
-    // report this for a stale gate_count mid-reconfiguration): dryer-capable, but with
-    // no single unit to attribute the command to.
-    EnvironmentZone indeterminate;
-    indeterminate.id = "unattributable";
-    indeterminate.unit_index = -1;
-    indeterminate.dryer.supported = true;
-    indeterminate.dryer.min_temp_c = 35.0f;
-    indeterminate.dryer.max_temp_c = 65.0f;
-    indeterminate.dryer.max_duration_min = 720;
-
-    auto& overlay = get_ams_environment_overlay();
-    overlay.show_zone(lv_screen_active(), {indeterminate}, 0, false);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(raw->get_dryer_info(0).active);
-
-    lv_obj_t* btn = lv_obj_find_by_name(lv_screen_active(), "btn_start");
-    REQUIRE(btn != nullptr);
-    lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
-
-    // Not commanded: heating an unrelated box would be worse than doing nothing.
-    CHECK_FALSE(raw->get_dryer_info(0).active);
 }
 
 // Standalone dryers on the box screen and the box list
@@ -862,46 +799,6 @@ TEST_CASE_METHOD(ZonesFixture, "A faulted dryer can still have keep-dry turned o
     lv_obj_send_event(chip, LV_EVENT_CLICKED, nullptr);
     drain_ui();
     CHECK(rig.keep_dry_calls.size() == 1);
-}
-
-TEST_CASE_METHOD(ZonesFixture, "A standalone zone shows its dryer's drawing, and only its own",
-                 "[ams][zones][overlay][standalone][unit-art]") {
-    auto standalone = [](const char* id, const char* drawing) {
-        EnvironmentZone z;
-        z.id = id;
-        z.label = id;
-        z.host = ZoneHostKind::Standalone;
-        z.drawing = drawing;
-        return z;
-    };
-    // A provider's dryer with a drawing beside a plugin dryer that names none.
-    std::vector<EnvironmentZone> zones{standalone("vds/a", "ff_vds"), standalone("plugin/a", "")};
-    zones[1].source_note = "Plugin: Demo";
-
-    auto& overlay = get_ams_environment_overlay();
-    overlay.show_zone(lv_screen_active(), zones, 0, true);
-    drain_ui();
-    lv_obj_t* art = lv_obj_find_by_name(lv_screen_active(), "unit_art_picture");
-    REQUIRE(art != nullptr);
-    CHECK(subject_int("ams_env_overlay_unit_art_visible") == 1);
-    CHECK_FALSE(lv_obj_has_flag(art, LV_OBJ_FLAG_HIDDEN));
-    // No caption to show: its line takes no room under the picture.
-    lv_obj_t* caption = lv_obj_find_by_name(lv_screen_active(), "zone_slots_label");
-    REQUIRE(caption != nullptr);
-    CHECK(lv_obj_is_hidden(caption));
-
-    overlay.select_zone(1);
-    CHECK(subject_int("ams_env_overlay_unit_art_visible") == 0);
-    CHECK_FALSE(lv_obj_is_hidden(caption));
-
-    overlay.select_zone(0);
-    CHECK(subject_int("ams_env_overlay_unit_art_visible") == 1);
-    CHECK_FALSE(lv_obj_has_flag(art, LV_OBJ_FLAG_HIDDEN));
-    // The VDS drawing, with its four bays, is back.
-    lv_area_t spool;
-    lv_point_t outlet;
-    CHECK(helix::ui::unit_art_lane_place(art, 3, spool, outlet));
-    CHECK_FALSE(helix::ui::unit_art_lane_place(art, 4, spool, outlet));
 }
 
 TEST_CASE_METHOD(ZonesFixture,

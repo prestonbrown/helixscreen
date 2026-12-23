@@ -3,20 +3,6 @@
 #
 # Meta-tests for scripts/gen_lvgl_event_codes.py - the generator that mirrors
 # LVGL's lv_event_code_t into the crash worker's code -> name table.
-#
-# The failure mode it exists for: the worker stamps "code=N (NAME)" on every
-# auto-filed crash issue, and that name is frequently the entire diagnosis. The
-# table was typed by hand, LVGL 9.5 inserted SINGLE/DOUBLE/TRIPLE_CLICKED and
-# STATE_CHANGED mid-enum, and 58 of 63 entries silently shifted. #1356 - a
-# use-after-free in a widget's LV_EVENT_DELETE handler - was filed as
-# SCREEN_UNLOAD_START, which is the one label that would have named the bug.
-# Nothing was red: the worker's own unit tests spot-checked codes against the
-# same stale table they were meant to police.
-#
-# Both halves are pinned here. The catch half proves drift fails. The quiet half
-# matters just as much - a generator that rewrote the table on every run, or
-# that guessed at a conditional enumerator, would either churn the diff or
-# renumber every code below it without saying so.
 
 GEN="scripts/gen_lvgl_event_codes.py"
 WORKER="server/crash-worker/src/index.ts"
@@ -38,10 +24,6 @@ setup() {
     WORKER_COPY="$TREE/$WORKER"
 }
 
-# --- the committed artifact matches its source ---
-
-# --- the catch half ---
-
 @test "a code added to the enum fails --check" {
     require_gnu_sed
     # What LVGL 9.5 did: an enumerator inserted mid-list shifts everything after
@@ -56,8 +38,6 @@ setup() {
     [ "$status" -eq 0 ]
 }
 
-# --- the quiet half ---
-
 @test "an unevaluable conditional aborts instead of renumbering silently" {
     require_gnu_sed
     sed -i 's/^#if LV_USE_TRANSLATION$/#if defined(SOMETHING) \&\& OTHER/' \
@@ -66,6 +46,4 @@ setup() {
     [ "$status" -ne 0 ]
     [[ "$output" == *"cannot evaluate"* ]]
 }
-
-# --- wiring ---
 

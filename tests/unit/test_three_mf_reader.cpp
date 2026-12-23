@@ -4,18 +4,24 @@
 #include "../test_helpers/archive_transfers.h"
 #include "../test_helpers/stored_zip.h"
 #include "moonraker_client_mock.h"
+#include "three_mf_conversions.h"
 #include "three_mf_reader.h"
 
 #include <atomic>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <string>
 #include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using helix::three_mf::ArchiveSummary;
+using helix::three_mf::converted_archives;
+using helix::three_mf::ListedFile;
+using helix::three_mf::parse_conversions;
 using helix::three_mf::ThreeMfReader;
 using helix::zip::ZipError;
 
@@ -94,6 +100,45 @@ struct ReaderFixture {
         return sizes.count(path) ? sizes[path] : 0;
     }
 };
+
+const char* const kPointerSettings = R"(<config>
+  <plate>
+    <metadata key="plater_id" value="1"/>
+    <metadata key="plater_name" value="Brackets"/>
+    <metadata key="gcode_file" value="Metadata/brackets.gcode"/>
+  </plate>
+  <plate>
+    <metadata key="plater_id" value="2"/>
+    <metadata key="gcode_file" value="Metadata/missing.gcode"/>
+  </plate>
+</config>)";
+
+/// Two plates: plate 1's G-code under a name model_settings points at, plate 2
+/// under its plate_<N> name with a pointer to an entry that is not there.
+std::string pointer_archive() {
+    return helix::test::stored_zip({
+        {"Metadata/brackets.gcode", "; plate one\nG28\n"},
+        {"Metadata/plate_1.gcode", "; a stale plate one\n"},
+        {"Metadata/plate_2.gcode", "; plate two\nG28\n"},
+        {"Metadata/model_settings.config", kPointerSettings},
+    });
+}
+
+nlohmann::json one(const char* state) {
+    return {{"source", "dir/X.gcode.3mf"},
+            {"source_mtime", 1760000000.5},
+            {"source_size", 2139171},
+            {"plate", 9},
+            {"plate_md5", "09c7"},
+            {"output", "dir/X.gcode"},
+            {"output_md5", "09c7"},
+            {"state", state},
+            {"error", ""}};
+}
+
+std::vector<ListedFile> listing() {
+    return {{"dir/X.gcode.3mf", 2139171, 1760000000.5}, {"dir/X.gcode", 8117702, 1760000100.0}};
+}
 
 } // namespace
 
@@ -202,38 +247,6 @@ TEST_CASE_METHOD(ReaderFixture, "a summary without the size reads a suffix and k
     CHECK(transfers.tails == tails + 1);
 }
 
-TEST_CASE("archive_size_from_tail recovers the size from the end record", "[three_mf][zip]") {
-    for (const char* name : {"single_plate.gcode.3mf", "commented.gcode.3mf"}) {
-        const std::string bytes = fixture(name);
-        const auto* p = reinterpret_cast<const uint8_t*>(bytes.data());
-        const size_t n = std::min<size_t>(bytes.size(), 4096);
-        CHECK(helix::zip::archive_size_from_tail(p + bytes.size() - n, n) == bytes.size());
-    }
-    const std::string text(1000, 'x');
-    CHECK_FALSE(helix::zip::archive_size_from_tail(reinterpret_cast<const uint8_t*>(text.data()),
-                                                   text.size()));
-}
-
-TEST_CASE_METHOD(ReaderFixture, "read_entry returns a stored thumbnail's bytes in one read",
-                 "[three_mf][reader]") {
-    const std::string zip = fixture("single_plate.gcode.3mf");
-    put("a.gcode.3mf", zip);
-    const auto r = summarise("a.gcode.3mf");
-    REQUIRE(r.ok);
-    const auto* thumb = helix::three_mf::plate_thumbnail(r.summary.plates[0]);
-    REQUIRE(thumb);
-    const int before = transfers.ranges;
-
-    std::string got;
-    std::string error;
-    ThreeMfReader::read_entry(
-        transfers, "a.gcode.3mf", *thumb, [&got](const std::string& b) { got = b; },
-        [&error](const std::string& e) { error = e; });
-    CHECK(error.empty());
-    CHECK(transfers.ranges == before + 1);
-    CHECK(got == disk_text(fixture_dir() + "src/plate_small.png"));
-}
-
 TEST_CASE("extract_plate writes the plate's G-code from a local archive",
           "[three_mf][reader][extract]") {
     TempFile zip("in.gcode.3mf");
@@ -283,26 +296,6 @@ TEST_CASE("extract_plate writes the plate's G-code from a local archive",
     SECTION("a missing archive") {
         CHECK(ThreeMfReader::extract_plate(zip.path + ".absent", 9, out.path) == ZipError::Io);
     }
-}
-
-TEST_CASE("archive_file_metadata adds up every plate and keeps the shown plate's filaments",
-          "[three_mf][reader]") {
-    helix::three_mf::ArchiveSummary summary;
-    helix::three_mf::PlateSummary a, b;
-    a.index = 2;
-    a.info.prediction_s = 600;
-    a.info.weight_g = 10;
-    a.info.filaments = {{1, "PLA", "#FFFFFF", 1, 10}};
-    b.index = 5;
-    b.info.prediction_s = 300;
-    b.info.weight_g = 4;
-    b.info.filaments = {{2, "PETG", "#FF0000", 1, 4}};
-    summary.plates = {a, b};
-    const auto meta = helix::three_mf::archive_file_metadata(summary, summary.plates[1]);
-    CHECK(meta.estimated_time == Catch::Approx(900));
-    CHECK(meta.filament_weight_total == Catch::Approx(14));
-    CHECK(meta.filament_type == ";PETG");
-    CHECK(meta.filament_colors == std::vector<std::string>{"", "#FF0000"});
 }
 
 TEST_CASE("entry_payload copies a stored entry and inflates a deflated one", "[three_mf][reader]") {
@@ -403,33 +396,6 @@ TEST_CASE_METHOD(ReaderFixture, "a slice_info read that fails answers the plates
 
 // model_settings.config through the reader
 
-namespace {
-
-const char* const kPointerSettings = R"(<config>
-  <plate>
-    <metadata key="plater_id" value="1"/>
-    <metadata key="plater_name" value="Brackets"/>
-    <metadata key="gcode_file" value="Metadata/brackets.gcode"/>
-  </plate>
-  <plate>
-    <metadata key="plater_id" value="2"/>
-    <metadata key="gcode_file" value="Metadata/missing.gcode"/>
-  </plate>
-</config>)";
-
-/// Two plates: plate 1's G-code under a name model_settings points at, plate 2
-/// under its plate_<N> name with a pointer to an entry that is not there.
-std::string pointer_archive() {
-    return helix::test::stored_zip({
-        {"Metadata/brackets.gcode", "; plate one\nG28\n"},
-        {"Metadata/plate_1.gcode", "; a stale plate one\n"},
-        {"Metadata/plate_2.gcode", "; plate two\nG28\n"},
-        {"Metadata/model_settings.config", kPointerSettings},
-    });
-}
-
-} // namespace
-
 TEST_CASE_METHOD(ReaderFixture,
                  "a model_settings read that fails answers named plates, keeps nothing",
                  "[three_mf][reader][model_settings]") {
@@ -463,4 +429,74 @@ TEST_CASE("extract_plate writes the G-code model_settings points at",
     CHECK(disk_text(out.path) == "; plate one\nG28\n");
     CHECK(ThreeMfReader::extract_plate(zip.path, 2, out.path) == ZipError::None);
     CHECK(disk_text(out.path) == "; plate two\nG28\n");
+}
+
+TEST_CASE("an archive hides only behind a finished conversion of exactly itself",
+          "[three_mf][conversions]") {
+    const auto done = parse_conversions({{"conversions", {one("done")}}});
+    REQUIRE(done.size() == 1);
+    CHECK(converted_archives(done, listing()) == std::set<std::string>{"dir/X.gcode.3mf"});
+
+    SECTION("pending or failed") {
+        CHECK(converted_archives(parse_conversions({{"conversions", {one("pending")}}}), listing())
+                  .empty());
+        CHECK(converted_archives(parse_conversions({{"conversions", {one("failed")}}}), listing())
+                  .empty());
+    }
+    SECTION("the archive was replaced since: another size") {
+        auto files = listing();
+        files[0].size += 1;
+        CHECK(converted_archives(done, files).empty());
+    }
+    SECTION("the archive was replaced since: another time") {
+        auto files = listing();
+        files[0].modified += 2.0;
+        CHECK(converted_archives(done, files).empty());
+    }
+    SECTION("a converter rounding the time to the hundredth still matches") {
+        auto files = listing();
+        files[0].modified += 0.004;
+        CHECK(converted_archives(done, files).size() == 1);
+    }
+    SECTION("the output is gone") {
+        auto files = listing();
+        files.pop_back();
+        CHECK(converted_archives(done, files).empty());
+    }
+    SECTION("the archive is not in this listing") {
+        CHECK(converted_archives(done, {{"dir/X.gcode", 1, 1}}).empty());
+    }
+    SECTION("no converter answered") {
+        CHECK(converted_archives({}, listing()).empty());
+    }
+}
+
+TEST_CASE("an archive with several plates hides only when every plate is converted",
+          "[three_mf][conversions]") {
+    auto plate = [](int n, const char* state, const char* output) {
+        nlohmann::json e = one(state);
+        e["plate"] = n;
+        e["output"] = output;
+        return e;
+    };
+    auto files = listing();
+    files.push_back({"dir/X_plate5.gcode", 10, 1760000200.0});
+    const auto both_done = parse_conversions(
+        {{"conversions",
+          {plate(2, "done", "dir/X.gcode"), plate(5, "done", "dir/X_plate5.gcode")}}});
+    CHECK(converted_archives(both_done, files).size() == 1);
+
+    const auto one_pending = parse_conversions(
+        {{"conversions",
+          {plate(2, "done", "dir/X.gcode"), plate(5, "pending", "dir/X_plate5.gcode")}}});
+    CHECK(converted_archives(one_pending, files).empty());
+    // The finished plate still prints from its output; the pending one does not.
+    const auto outputs = helix::three_mf::current_outputs(one_pending, files, "dir/X.gcode.3mf");
+    CHECK(outputs == std::map<int, std::string>{{2, "dir/X.gcode"}});
+    CHECK(helix::three_mf::current_outputs(one_pending, files, "dir/Other.gcode.3mf").empty());
+
+    // A project with nothing sliced: one failed entry, plate 0, no output.
+    const auto project = parse_conversions({{"conversions", {plate(0, "failed", "")}}});
+    CHECK(converted_archives(project, files).empty());
+    CHECK(helix::three_mf::current_outputs(project, files, "dir/X.gcode.3mf").empty());
 }

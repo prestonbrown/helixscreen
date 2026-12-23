@@ -17,6 +17,7 @@
 
 #include "../catch_amalgamated.hpp"
 
+using helix::ChamberMode;
 using helix::ui::temperature::get_heating_state_color;
 using helix::ui::temperature::HeatState;
 
@@ -117,53 +118,6 @@ TEST_CASE_METHOD(AnimatorPrefFixture, "animations off: the thermal states stay d
             CHECK(seen[i] != seen[j]);
         }
     }
-
-    animator.detach();
-}
-
-TEST_CASE_METHOD(AnimatorPrefFixture, "toggling the preference reaches a live heater icon",
-                 "[animator][animations_pref]") {
-    lv_obj_t* icon = make_icon();
-    helix::ui::HeatingIconAnimator animator;
-    animator.attach(icon);
-
-    animator.update(1500, 2000);
-    REQUIRE(animator.get_state() == HeatState::Heating);
-    REQUIRE(is_pulsing(animator));
-    process_lvgl(200); // let the opacity walk away from full
-
-    // Off must stop an icon that is ALREADY pulsing, not only affect icons
-    // attached afterwards — and it must leave it fully opaque rather than at
-    // whatever mid-pulse value the last step wrote.
-    set_animations(false);
-    CHECK_FALSE(is_pulsing(animator));
-    CHECK(icon_opa(icon) == LV_OPA_COVER);
-    CHECK(rgb(icon_color(icon)) == rgb(get_heating_state_color(HeatState::Heating)));
-
-    process_lvgl(500);
-    CHECK(icon_opa(icon) == LV_OPA_COVER);
-
-    // Back on, and a heater that is still heating pulses again.
-    set_animations(true);
-    CHECK(is_pulsing(animator));
-    CHECK(rgb(icon_color(icon)) == rgb(get_heating_state_color(HeatState::Heating)));
-
-    // Reaching the target mid-pulse repaints and stops, and the preference cannot start a
-    // pulse for a state that never has one.
-    process_lvgl(150);
-    animator.update(2000, 2000);
-    CHECK(animator.get_state() == HeatState::AtTemp);
-    CHECK_FALSE(is_pulsing(animator));
-    CHECK(rgb(icon_color(icon)) == rgb(get_heating_state_color(HeatState::AtTemp)));
-    CHECK(icon_opa(icon) == LV_OPA_COVER);
-    set_animations(false);
-    set_animations(true);
-    CHECK_FALSE(is_pulsing(animator));
-
-    // Straight back into heating: the colour returns too.
-    animator.update(1500, 2000);
-    CHECK(is_pulsing(animator));
-    CHECK(rgb(icon_color(icon)) == rgb(get_heating_state_color(HeatState::Heating)));
 
     animator.detach();
 }
@@ -272,6 +226,26 @@ TEST_CASE_METHOD(AnimatorPrefFixture, "a covered heater icon stops pulsing until
     CHECK_FALSE(is_pulsing(animator));
     animator.set_on_screen(true);
     CHECK(is_pulsing(animator));
+
+    animator.detach();
+}
+
+// A Maintaining target is a cooling ceiling, not a setpoint to climb to.
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "HeatingIconAnimator: Maintaining mode never heats or pulses, and cools above "
+                 "its ceiling",
+                 "[animator][heat_state][chamber_mode]") {
+    // The pulse is gated on the animations preference, which the fixture forces off.
+    helix::ui::ScopedAnimationsEnabled animations_on;
+    lv_obj_t* icon = lv_obj_create(test_screen());
+    helix::ui::HeatingIconAnimator animator;
+    animator.attach(icon);
+
+    animator.update(0, 2000, ChamberMode::Maintaining); // coldest possible input
+    CHECK(animator.get_state() == HeatState::Neutral);
+    CHECK(lv_anim_get(&animator, nullptr) == nullptr);
+    animator.update(2500, 2000, ChamberMode::Maintaining);
+    CHECK(animator.get_state() == HeatState::Cooling);
 
     animator.detach();
 }

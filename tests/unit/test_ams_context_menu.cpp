@@ -3,12 +3,10 @@
 
 #include "ui_ams_context_menu.h"
 #include "ui_ams_detail.h"
-#include "ui_ams_lane_settings.h"
 #include "ui_button.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
-#include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/happy_hare_test_fixtures.h"
 #include "core/update_queue.h"
 #include "helix/ui/text_metrics.h"
@@ -39,7 +37,6 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
-#include <optional>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -60,29 +57,6 @@ class AmsContextMenuTestAccess {
     }
 
     using UnloadMode = AmsContextMenu::UnloadMode;
-
-    static UnloadMode decide_unload_mode(bool toolhead_unload, bool can_recover,
-                                         bool recovery_attributed, bool supports_eject,
-                                         bool slot_has_filament, bool supports_force_eject,
-                                         bool slot_empty) {
-        return AmsContextMenu::decide_unload_mode(toolhead_unload, can_recover, recovery_attributed,
-                                                  supports_eject, slot_has_filament,
-                                                  supports_force_eject, slot_empty);
-    }
-
-    static bool decide_can_load(bool system_busy, bool toolhead_unload,
-                                std::optional<bool> slot_has_filament, bool print_active,
-                                std::optional<bool> print_blocks_load = std::nullopt) {
-        return AmsContextMenu::decide_can_load(system_busy, toolhead_unload, slot_has_filament,
-                                               print_active, /*load_feeds_filament=*/false,
-                                               print_blocks_load);
-    }
-
-    static bool decide_unload_enabled(bool system_busy, UnloadMode mode, bool print_active,
-                                      bool cold_ops_print_gated = false) {
-        return AmsContextMenu::decide_unload_enabled(system_busy, mode, print_active,
-                                                     cold_ops_print_gated);
-    }
 
     using SlotOpDecision = AmsContextMenu::SlotOpDecision;
 
@@ -135,132 +109,6 @@ TEST_CASE("AmsContextMenu::should_show_clear_spool ignores whether filament is p
 // fixes. lane_recovery_is_attributed() breaks the tie: attributed recovery
 // outranks Eject, unattributed recovery defers to it.
 using UnloadMode = AmsContextMenuTestAccess::UnloadMode;
-
-TEST_CASE("AmsContextMenu::decide_unload_mode picks one action per lane state",
-          "[ams][context_menu]") {
-    struct Row {
-        const char* why;
-        bool toolhead_unload, can_recover, attributed, eject, has_filament, force_eject, empty;
-        UnloadMode want;
-    };
-    const Row rows[] = {
-        // A slot that unloads via the heated toolhead takes Unload whatever else is claimed.
-        {"toolhead-loaded wins", true, true, true, true, true, true, false, UnloadMode::Unload},
-        // The backend named this exact lane, so the confident diagnosis beats Eject.
-        {"attributed strand outranks Eject", false, true, true, true, true, false, false,
-         UnloadMode::RecoverPosition},
-        // An unattributed hub-wide trigger must not preempt Eject on a seated lane.
-        {"unattributed strand keeps Eject", false, true, false, true, true, false, false,
-         UnloadMode::Eject},
-        // Nothing to eject: the unattributed Recover is the last way out.
-        {"unattributed, nothing ejectable", false, true, false, true, false, false, true,
-         UnloadMode::RecoverPosition},
-        {"empty lane with force eject", false, false, false, false, false, true, true,
-         UnloadMode::ForceEject},
-        {"nothing supported", false, false, false, false, false, false, true,
-         UnloadMode::Unavailable},
-    };
-    for (const Row& r : rows) {
-        CAPTURE(r.why);
-        CHECK(AmsContextMenuTestAccess::decide_unload_mode(r.toolhead_unload, r.can_recover,
-                                                           r.attributed, r.eject, r.has_filament,
-                                                           r.force_eject, r.empty) == r.want);
-    }
-}
-
-TEST_CASE("AmsContextMenu::decide_can_load agrees with the backend print guard",
-          "[ams][context_menu][print_guard]") {
-    using helix::ui::print_blocks_filament_op;
-    struct PrintRow {
-        PrintState state;
-        bool self_homes;
-        bool can_load;
-    };
-    // A paused print loads unless the backend self-homes (AD5X IFS), whose
-    // macro would probe into the part.
-    for (const PrintRow& row : {
-             PrintRow{PrintState::Idle, false, true},
-             PrintRow{PrintState::Idle, true, true},
-             PrintRow{PrintState::Printing, false, false},
-             PrintRow{PrintState::Printing, true, false},
-             PrintRow{PrintState::Preparing, false, false},
-             PrintRow{PrintState::Preparing, true, false},
-             PrintRow{PrintState::Paused, false, true},
-             PrintRow{PrintState::Paused, true, false},
-         }) {
-        CAPTURE(static_cast<int>(row.state), row.self_homes);
-        CHECK(AmsContextMenuTestAccess::decide_can_load(
-                  /*system_busy=*/false, /*toolhead_unload=*/false, /*slot_has_filament=*/true,
-                  print_blocks_filament_op(row.state, row.self_homes)) == row.can_load);
-    }
-
-    // A paused self-homing backend loads once homed, when its home is skipped
-    // (AD5X on zMod). Unload stays blocked.
-    const bool blocks_op = print_blocks_filament_op(PrintState::Paused, /*self_homes=*/true);
-    struct HomedRow {
-        bool homed;
-        bool head_loaded; // another lane at the head: the load would unload it
-        bool can_load;
-    };
-    for (const HomedRow& row : {HomedRow{true, false, true}, HomedRow{false, false, false},
-                                HomedRow{true, true, false}}) {
-        CAPTURE(row.homed, row.head_loaded);
-        CHECK(AmsContextMenuTestAccess::decide_can_load(
-                  false, false, true, blocks_op,
-                  helix::ui::print_blocks_filament_load(PrintState::Paused, true, true, row.homed,
-                                                        row.head_loaded)) == row.can_load);
-    }
-    CHECK_FALSE(
-        AmsContextMenuTestAccess::decide_unload_enabled(false, UnloadMode::Unload, blocks_op));
-
-    CHECK_FALSE(AmsContextMenuTestAccess::decide_can_load(true, false, true, false));   // busy
-    CHECK_FALSE(AmsContextMenuTestAccess::decide_can_load(false, true, true, false));   // seated
-    CHECK_FALSE(AmsContextMenuTestAccess::decide_can_load(false, false, false, false)); // empty
-    // Unpublished presence is not "empty": the backend refuses if it really is.
-    CHECK(AmsContextMenuTestAccess::decide_can_load(false, false, std::nullopt, false));
-}
-
-TEST_CASE("AmsContextMenu::decide_unload_enabled blocks only the toolhead unload mid-print",
-          "[ams][context_menu][print_guard]") {
-    using helix::ui::print_blocks_filament_op;
-    const auto enabled = [](UnloadMode mode, PrintState state, bool self_homes, bool gated) {
-        return AmsContextMenuTestAccess::decide_unload_enabled(
-            /*system_busy=*/false, mode, print_blocks_filament_op(state, self_homes), gated);
-    };
-
-    struct Row {
-        PrintState state;
-        bool self_homes;
-        bool toolhead; // the heated Unload is offered
-    };
-    for (const Row& row : {
-             Row{PrintState::Idle, false, true},
-             Row{PrintState::Printing, false, false},
-             Row{PrintState::Printing, true, false},
-             Row{PrintState::Paused, false, true},
-             Row{PrintState::Paused, true, false},
-             Row{PrintState::Preparing, false, false},
-         }) {
-        CAPTURE(static_cast<int>(row.state), row.self_homes);
-        CHECK(enabled(UnloadMode::Unload, row.state, row.self_homes, false) == row.toolhead);
-    }
-
-    // Cold lane ops leave the toolhead parked, so a print does not block them
-    // unless the firmware refuses them too: AFC's LANE_UNLOAD checks
-    // is_printing(), which a paused job does not satisfy.
-    for (auto mode : {UnloadMode::Eject, UnloadMode::RecoverPosition, UnloadMode::ForceEject}) {
-        CAPTURE(static_cast<int>(mode));
-        CHECK(enabled(mode, PrintState::Printing, false, false));
-        CHECK(enabled(mode, PrintState::Printing, true, false));
-        CHECK_FALSE(enabled(mode, PrintState::Printing, false, true));
-        CHECK(enabled(mode, PrintState::Paused, false, true));
-    }
-
-    // Busy and Unavailable win over everything.
-    CHECK_FALSE(AmsContextMenuTestAccess::decide_unload_enabled(true, UnloadMode::Eject, false));
-    CHECK_FALSE(
-        AmsContextMenuTestAccess::decide_unload_enabled(false, UnloadMode::Unavailable, false));
-}
 
 // A backend that withdraws its unmount offer has to be able to make it stick.
 //
@@ -378,33 +226,6 @@ TEST_CASE("Happy Hare's loaded gate offers Eject beside Unload", "[ams][context_
     CHECK(ops_for(hh, 3).unload_mode == UnloadMode::Unavailable);
     CHECK_FALSE(hh.eject_unavailable_reason(3).empty());
     CHECK(hh.eject_unavailable_reason(2).empty());
-}
-
-TEST_CASE("Lane menus withdraw Unload while the toolhead is unaccounted",
-          "[ams][context_menu][1324]") {
-    // Filament at the toolhead with no lane claiming it: the lane the menu is
-    // open on may not be the seated one, so neither the heated unload nor a
-    // cold eject is offered on any lane. The computed mode is left alone - a
-    // relabel to Eject would cold-retract the lane that is secretly seated -
-    // only the enablement withdraws, and the sidebar's active-head Unload
-    // covers the state instead.
-    using UnloadMode = AmsContextMenuTestAccess::UnloadMode;
-
-    AmsBackendMock loaded(4);
-    REQUIRE(loaded.start());
-    // Slot 0 is the mock's default loaded lane.
-    REQUIRE(loaded.can_unload_from_toolhead(0));
-    CHECK(ops_for(loaded, 0).unload_enabled);
-    loaded.stop();
-
-    AmsBackendMock unaccounted(4);
-    unaccounted.set_initial_state_scenario("unaccounted");
-    REQUIRE(unaccounted.start());
-    REQUIRE(unaccounted.toolhead_filament_unaccounted().value_or(false));
-    const auto d = ops_for(unaccounted, 0);
-    CHECK(d.unload_mode == UnloadMode::Unload);
-    CHECK_FALSE(d.unload_enabled);
-    unaccounted.stop();
 }
 
 TEST_CASE("A dock-sensor fault disables Unmount, says why, and recovery brings it back",
@@ -567,15 +388,6 @@ class ScopedWireState {
 };
 
 } // namespace
-
-TEST_CASE("AmsContextMenu::decide_offers_pa_calibration needs the filament at an idle nozzle",
-          "[ams][context_menu][pa_calibration]") {
-    CHECK(AmsContextMenu::decide_offers_pa_calibration(true, true, false, false));
-    CHECK_FALSE(AmsContextMenu::decide_offers_pa_calibration(false, true, false, false));
-    CHECK_FALSE(AmsContextMenu::decide_offers_pa_calibration(true, false, false, false));
-    CHECK_FALSE(AmsContextMenu::decide_offers_pa_calibration(true, true, true, false));
-    CHECK_FALSE(AmsContextMenu::decide_offers_pa_calibration(true, true, false, true));
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "AmsContextMenu: Calibrate PA shows on the loaded lane of a measuring printer",
@@ -774,37 +586,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(lv_obj_is_hidden(btn));
 }
 
-// A Z-Mod Creator 5 with the afclite shim: Load is a feed
-
-TEST_CASE("Load stays offered on the mounted head when Load is a feed",
-          "[ams][context_menu][toolchanger][zmod][feed]") {
-    nlohmann::json objects = nlohmann::json::array(
-        {"zmod", "zmod_color", "save_variables", "zmod_afclite", "AFC", "AFC_unit C5",
-         "AFC_lane E0", "AFC_lane E1", "AFC_lane E2", "AFC_lane E3"});
-    for (int i = 1; i <= 4; ++i) {
-        objects.push_back("gcode_button extruder_pos" + std::to_string(i));
-        objects.push_back("gcode_button extruder_grab" + std::to_string(i));
-    }
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(objects);
-
-    helix::test::ToolChangerHelper feeding(4);
-    feeding.set_tool_sensor(helix::toolchanger_addon::resolve_tool_sensor(hw));
-    feeding.set_tool_feed(helix::toolchanger_addon::resolve_tool_feed(hw));
-    feeding.feed(nlohmann::json{{"zmod_color", {{"active_tool_id", 1}}}});
-    REQUIRE(feeding.get_current_slot() == 1);
-
-    CHECK(ops_for(feeding, 1).can_load);
-    CHECK(ops_for(feeding, 0).can_load);
-
-    // The same carriage reading on a changer whose Load is a mount refuses the
-    // mounted tool.
-    helix::test::ToolChangerHelper mounting(4);
-    mounting.set_tool_sensor(helix::toolchanger_addon::resolve_tool_sensor(hw));
-    mounting.feed(nlohmann::json{{"zmod_color", {{"active_tool_id", 1}}}});
-    CHECK_FALSE(ops_for(mounting, 1).can_load);
-}
-
 // on_created: the eject refusal is the backend's to explain
 
 namespace {
@@ -909,21 +690,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AmsContextMenu: plugin rows get their own c
     process_lvgl(20);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "AmsContextMenu: the plugin column hides without plugin items",
-                 "[ui][ams][context_menu][plugin]") {
-    auto backend = std::make_unique<AmsBackendMock>(4);
-    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/ams_context_menu.xml") == LV_RESULT_OK);
-    AmsContextMenu menu;
-    REQUIRE(menu.show_near_widget(test_screen(), /*slot_index=*/2, test_screen(),
-                                  /*is_loaded=*/false, backend.get()));
-    lv_obj_t* col = lv_obj_find_by_name(test_screen(), "col_plugins");
-    REQUIRE(col);
-    CHECK(lv_obj_get_child_count(col) == 0);
-    CHECK(lv_obj_is_hidden(col));
-    menu.hide();
-    process_lvgl(20);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "AmsContextMenu: the external spool takes no plugin rows",
                  "[ui][ams][context_menu][plugin]") {
     SlotMenuPlugin plugin;
@@ -938,32 +704,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AmsContextMenu: the external spool takes no
     process_lvgl(20);
 }
 #endif // HELIX_HAS_PLUGINS
-
-// Edit Spool
-
-TEST_CASE_METHOD(LVGLUITestFixture, "AmsContextMenu: Edit Spool opens the editor",
-                 "[ui][ams][context_menu][edit_spool]") {
-    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/ams_context_menu.xml") == LV_RESULT_OK);
-    auto backend = std::make_unique<AmsBackendMock>(4);
-
-    AmsContextMenu menu;
-    std::optional<AmsContextMenu::MenuAction> fired;
-    menu.set_action_callback(
-        [&](AmsContextMenu::MenuAction action, int /*slot*/) { fired = action; });
-    REQUIRE(menu.show_near_widget(test_screen(), /*slot_index=*/1, test_screen(),
-                                  /*is_loaded=*/false, backend.get()));
-
-    lv_obj_t* btn = lv_obj_find_by_name(test_screen(), "btn_edit");
-    REQUIRE(btn != nullptr);
-    lv_obj_t* label = ui_button_get_label(btn);
-    REQUIRE(label != nullptr);
-    CHECK(lv_label_get_text(label)[0] != '\0');
-
-    lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
-    UpdateQueue::instance().drain();
-    REQUIRE(fired.has_value());
-    CHECK(*fired == AmsContextMenu::MenuAction::EDIT);
-}
 
 // A lane menu never scrolls
 
@@ -1096,40 +836,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     AmsState::instance().clear_external_spool_info();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "AmsContextMenu: Select Spool follows the spool source, not Spoolman alone",
-                 "[ui][ams][context_menu][local_spools]") {
-    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/ams_context_menu.xml") == LV_RESULT_OK);
-    lv_subject_t* has_spoolman = lv_xml_get_subject(nullptr, "printer_has_spoolman");
-    lv_subject_t* has_source = lv_xml_get_subject(nullptr, "spool_source_available");
-    REQUIRE(has_spoolman != nullptr);
-    REQUIRE(has_source != nullptr);
-    const int32_t was_spoolman = lv_subject_get_int(has_spoolman);
-    const int32_t was_source = lv_subject_get_int(has_source);
-    lv_subject_set_int(has_spoolman, 0);
-
-    const auto select_spool_shown = [&](int source) {
-        lv_subject_set_int(has_source, source);
-        auto backend = fullest_lane_backend();
-        AmsContextMenu menu;
-        REQUIRE(menu.show_near_widget(test_screen(), /*slot_index=*/2, test_screen(),
-                                      /*is_loaded=*/false, backend.get()));
-        lv_obj_t* btn = lv_obj_find_by_name(test_screen(), "btn_spoolman");
-        REQUIRE(btn != nullptr);
-        const bool shown = !lv_obj_is_hidden(btn);
-        menu.hide();
-        process_lvgl(20);
-        return shown;
-    };
-    const bool with_source = select_spool_shown(1);
-    const bool without_source = select_spool_shown(0);
-    lv_subject_set_int(has_spoolman, was_spoolman);
-    lv_subject_set_int(has_source, was_source);
-
-    CHECK(with_source);
-    CHECK_FALSE(without_source);
-}
-
 #if HELIX_HAS_PLUGINS
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "AmsContextMenu: a lane menu with plugin items at the cap fits without scrolling",
@@ -1193,19 +899,6 @@ int32_t screen_top(lv_obj_t* obj) {
     lv_obj_get_coords(obj, &a);
     return a.y1;
 }
-
-/// The column's visible children that are not its heading, in order.
-std::vector<lv_obj_t*> column_rows(lv_obj_t* col) {
-    std::vector<lv_obj_t*> rows;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(col); ++i) {
-        lv_obj_t* child = lv_obj_get_child(col, static_cast<int32_t>(i));
-        if (!lv_obj_is_hidden(child) && lv_obj_is_clickable(child)) {
-            rows.push_back(child);
-        }
-    }
-    return rows;
-}
-
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture,

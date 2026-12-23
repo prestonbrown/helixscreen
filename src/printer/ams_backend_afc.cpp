@@ -1601,7 +1601,7 @@ AmsBackendAfc::match_bare_narration_phase(const std::string& line) const {
     // haircut.gcode` must not read as a Cut-tip step.
     //
     // Shapes are verbatim from AFC's own logger calls, captured in
-    // tests/unit/test_afc_console_corpus.cpp, captured from a live BoxTurtle:
+    // tests/unit/test_afc_fixture_contract.cpp, captured from a live BoxTurtle:
     //
     //   Loading lane3                          -> feed
     //   Unloading lane1                        -> cut, form_tip or unload (unload_first_phase())

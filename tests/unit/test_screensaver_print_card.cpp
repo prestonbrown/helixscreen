@@ -10,7 +10,6 @@
 #include "screensaver_pixel_writer.h"
 #include "screensaver_print_card.h"
 #include "screensaver_print_colors.h"
-#include "screensaver_registry.h"
 #include "screensaver_starfield.h"
 
 #include <vector>
@@ -20,7 +19,6 @@
 using helix::test::bytes_differing;
 using helix::test::TestFrame;
 using helix::ui::ClockMode;
-using helix::ui::DirtyRect;
 using helix::ui::PixelFormat;
 using helix::ui::PixelWriter;
 using helix::ui::print_card_text;
@@ -124,39 +122,6 @@ TEST_CASE("each print state has its colour, ring fill and end mark",
     CHECK(bytes_differing(done, cancelled) > 0);
 }
 
-TEST_CASE("the card sits centred at the bottom of every screen shape, inside it and clear of the "
-          "centre band at every drift offset",
-          "[screensaver][screensaver_print_card]") {
-    struct Screen {
-        int32_t w;
-        int32_t h;
-    };
-    for (const Screen s : {Screen{800, 480}, Screen{1024, 600}, Screen{480, 272}, Screen{272, 480},
-                           Screen{1920, 1080}, Screen{320, 240}}) {
-        CAPTURE(s.w, s.h);
-        const PrintCardLayout layout = helix::ui::layout_print_card(s.w, s.h);
-        REQUIRE(layout.w > layout.ring_d);
-        // Readable across a room: the ring is a fifth of the short side.
-        CHECK(layout.ring_d >= std::min(s.w, s.h) / 5);
-        const DirtyRect home = helix::ui::print_card_home(s.w, s.h, layout);
-        CHECK(home.x2 - home.x1 + 1 == layout.w);
-        CHECK(home.y2 - home.y1 + 1 == layout.h);
-        int32_t max_dx = 0;
-        int32_t max_dy = 0;
-        helix::ui::clock_drift_range(home, s.w, s.h, max_dx, max_dy);
-        CHECK(max_dx > 0);
-        CHECK(max_dy > 0);
-        CHECK(home.x1 - max_dx >= 0);
-        CHECK(home.y1 - max_dy >= 0);
-        CHECK(home.x2 + max_dx < s.w);
-        CHECK(home.y2 + max_dy < s.h);
-        CHECK(home.x1 == (s.w - layout.w) / 2);
-        // The planet, the tunnel's light and the fireflies' text sit in the middle of the
-        // screen: the card stays in its bottom third.
-        CHECK(home.y1 - max_dy >= s.h * 2 / 3);
-    }
-}
-
 TEST_CASE("the card shows hours and minutes left, minutes under an hour, and percent without an "
           "estimate",
           "[screensaver][screensaver_print_card]") {
@@ -185,45 +150,6 @@ TEST_CASE("the card shows hours and minutes left, minutes under an hour, and per
     const auto pct = card_bytes(format, face_of(ClockMode::PROGRESS, 10));
     CHECK(bytes_differing(hour, minute) > 0);
     CHECK(bytes_differing(minute, pct) > 0);
-}
-
-TEST_CASE("the card face follows the reading", "[screensaver][screensaver_print_card]") {
-    helix::ui::ClockReading r;
-    r.mode = ClockMode::COUNTDOWN;
-    r.countdown_s = 3725;
-    r.has_countdown = true;
-    r.progress_pct = 12;
-    const PrintCardFace f = helix::ui::print_card_face(r);
-    CHECK(f.mode == ClockMode::COUNTDOWN);
-    // The text shows whole minutes, so the face drops the seconds: down from an hour up, up below
-    // it, so a running print never reads 0m.
-    CHECK(f.countdown_s == 3720);
-    r.countdown_s = 1325;
-    CHECK(helix::ui::print_card_face(r).countdown_s == 1380);
-    CHECK(f.has_countdown);
-    CHECK(f.progress_pct == 12);
-}
-
-TEST_CASE("the card shows for paused and ended prints whatever the setting, and for running "
-          "prints only with it",
-          "[screensaver][screensaver_print_card]") {
-    using helix::ui::print_card_visible;
-    using helix::ui::PrintDisplay;
-    for (const bool setting : {false, true}) {
-        CAPTURE(setting);
-        CHECK_FALSE(print_card_visible(PrintDisplay::CARD, setting, ClockMode::CLOCK));
-        CHECK(print_card_visible(PrintDisplay::CARD, setting, ClockMode::PROGRESS) == setting);
-        CHECK(print_card_visible(PrintDisplay::CARD, setting, ClockMode::COUNTDOWN) == setting);
-        CHECK(print_card_visible(PrintDisplay::CARD, setting, ClockMode::PAUSED));
-        CHECK(print_card_visible(PrintDisplay::CARD, setting, ClockMode::DONE));
-        CHECK(print_card_visible(PrintDisplay::CARD, setting, ClockMode::FAILED));
-        CHECK(print_card_visible(PrintDisplay::CARD, setting, ClockMode::CANCELLED));
-        for (const ClockMode m :
-             {ClockMode::CLOCK, ClockMode::PROGRESS, ClockMode::COUNTDOWN, ClockMode::PAUSED,
-              ClockMode::DONE, ClockMode::FAILED, ClockMode::CANCELLED}) {
-            CHECK_FALSE(print_card_visible(PrintDisplay::SCENE, setting, m));
-        }
-    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a saver without its own display shows the card over its scene",

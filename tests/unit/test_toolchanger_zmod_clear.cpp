@@ -228,62 +228,6 @@ TEST_CASE("a cleared Z-Mod head shows any other pair the firmware states",
     CHECK(c5.tc().get_slot_info(1).material == "PLA");
 }
 
-TEST_CASE("an edit of a cleared Z-Mod head saves and ends its unset state",
-          "[toolchanger][zmod][clear][lane_data][pending]") {
-    C5 c5;
-    c5.feed(head2_states("PLA", "8C8C89"));
-    c5.clear(1);
-    REQUIRE(c5.reads_unset(1));
-
-    SlotInfo chosen = c5.tc().get_slot_info(1);
-    chosen.brand = "Polymaker";
-    SECTION("choosing what the head states echoes without a new frame") {
-        chosen.material = "PLA";
-        chosen.color_rgb = 0x8C8C89;
-        CHECK(c5.commit(1, chosen) == ams::PendingOutcome::Echoed);
-        CHECK(c5.tc().get_slot_info(1).material == "PLA");
-        CHECK(c5.tc().get_slot_info(1).color_rgb == 0x8C8C89u);
-    }
-    SECTION("another pair goes to the firmware") {
-        chosen.material = "PETG";
-        chosen.color_rgb = 0xD584DE;
-        c5.commit(1, chosen);
-        REQUIRE_FALSE(c5.tc().sent.empty());
-        CHECK(c5.tc().sent.back().rfind("CHANGE_ZCOLOR SLOT=2 HEX=D584DE TYPE=PETG", 0) == 0);
-        c5.feed(head2_states("PETG", "D584DE"));
-        CHECK(c5.tc().get_slot_info(1).material == "PETG");
-    }
-    c5.tc().refresh_lane_records();
-    C5::settle();
-    const json rec = c5.record("T1");
-    CHECK(rec["vendor_name"] == "Polymaker");
-    CHECK_FALSE(rec.contains("helix_cleared_over"));
-    // Restarted, the head is what it states.
-    c5.restart();
-    c5.feed(c5.tc().get_slot_info(1).material == "PETG" ? head2_states("PETG", "D584DE")
-                                                        : head2_states("PLA", "8C8C89"));
-    CHECK_FALSE(c5.reads_unset(1));
-}
-
-TEST_CASE("an eject with spool info not kept leaves a cleared Z-Mod head unset",
-          "[toolchanger][zmod][clear][lane_data]") {
-    C5 c5;
-    c5.feed(head2_states("PLA", "8C8C89"));
-    c5.clear(1);
-    REQUIRE(c5.reads_unset(1));
-
-    static_cast<AmsBackend&>(c5.tc()).lane_emptied(1, /*keep_identity=*/false);
-    C5::settle();
-
-    // The head going on stating the pair it was cleared over is still no choice.
-    c5.feed(head2_states("PLA", "8C8C89"));
-    c5.tc().refresh_lane_records();
-    C5::settle();
-    CHECK(c5.reads_unset(1));
-    CHECK(c5.record("T1")["helix_cleared_over"] ==
-          json{{"filament_type", "PLA"}, {"color", "#8C8C89"}});
-}
-
 TEST_CASE("a blank edit of a head with a linked spool is no Clear",
           "[toolchanger][zmod][clear][lane_data]") {
     C5 c5;

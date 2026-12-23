@@ -298,15 +298,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "helix.dryer.native returns the sink's answer"
     CHECK_FALSE(r.b.t.run(R"(helix.dryer.native(string.rep("x", 65)))"));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "helix.dryer raises when the backend has no dryer sink",
-                 "[plugin][lua_bindings_dryer]") {
-    BoundRuntime b({&install_dryer_bindings});
-    for (const char* lua : {R"(helix.dryer.native("ff_vds"))", "helix.dryer.register({})"}) {
-        INFO(lua);
-        REQUIRE(b.t.run(std::string("ok, err = pcall(function() ") + lua + " end)"));
-        CHECK(b.t.global("ok") == "false");
-        CHECK(b.t.global("err").find("helix.dryer is not available") != std::string::npos);
-    }
-}
-
 #endif // HELIX_HAS_PLUGINS

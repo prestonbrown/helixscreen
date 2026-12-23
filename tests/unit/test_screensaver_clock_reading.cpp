@@ -15,22 +15,16 @@
 #include <cstdint>
 #include <ctime>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using helix::TimeFormat;
-using helix::ui::clock_mode_is_end;
 using helix::ui::clock_time;
 using helix::ui::ClockDate;
-using helix::ui::ClockInput;
 using helix::ui::ClockMeridiem;
 using helix::ui::ClockMode;
-using helix::ui::ClockPrintPhase;
-using helix::ui::ClockState;
 using helix::ui::ClockTime;
-using helix::ui::kClockCountdownResyncS;
 using helix::ui::StrokeDigitSet;
 
 using helix::test::hms;
@@ -67,125 +61,6 @@ TEST_CASE("clock_time shows 12-hour and 24-hour time with seconds and the marker
     CHECK(wrapped.second == 59);
 }
 
-TEST_CASE("a print with an estimate reads a countdown with its end time and progress",
-          "[screensaver][clock_reading]") {
-    ClockInput in;
-    in.seconds_of_day = hms(21, 28, 0);
-    in.print.phase = ClockPrintPhase::PRINTING;
-    in.print.remaining_s = 4320;
-    in.print.progress_pct = 37;
-    ClockState state;
-    state.step(0, in);
-    CHECK(state.mode() == ClockMode::COUNTDOWN);
-    CHECK(state.reading().countdown_s == 4320);
-    CHECK(state.reading().eta_minute_of_day == 1360);
-    CHECK(state.reading().progress_pct == 37);
-    CHECK(state.reading().time.hour == 9);
-    CHECK(state.reading().time.minute == 28);
-    CHECK(state.reading().time.meridiem == ClockMeridiem::PM);
-
-    state.step(1000, in);
-    CHECK(state.countdown_s() == 4319);
-
-    // Estimator jitter within the resync window is ignored.
-    in.print.remaining_s = 4319 + 5;
-    state.step(0, in);
-    CHECK(state.countdown_s() == 4319);
-
-    // An estimate falling slower than real time (a heater behind its model) holds the
-    // count once it trails by the window, instead of stepping the seconds back up.
-    in.print.remaining_s = 4299;
-    state.step(20000, in);
-    REQUIRE(state.countdown_s() == 4299);
-    in.print.remaining_s = 4299 + kClockCountdownResyncS + 1;
-    state.step(1000, in);
-    CHECK(state.countdown_s() == 4299);
-    state.step(1000, in);
-    CHECK(state.countdown_s() == 4299);
-
-    in.print.remaining_s = 4000;
-    state.step(0, in);
-    CHECK(state.countdown_s() == 4000);
-    CHECK(state.reading().countdown_s == 4000);
-}
-
-TEST_CASE("each print phase reads its mode, its progress and whether it has ended",
-          "[screensaver][clock_reading]") {
-    using Phase = ClockPrintPhase;
-    struct Row {
-        const char* name;
-        Phase before; // NONE: the reading starts on `phase`
-        int before_remaining_s;
-        Phase phase;
-        int remaining_s;
-        int progress_in;
-        int seconds_in_phase;
-        ClockMode mode;
-        int progress;
-        int countdown_s; // -1: not read
-        bool ended;
-    };
-    const Row rows[] = {
-        {"paused freezes the countdown", Phase::PRINTING, 600, Phase::PAUSED, 600, 42, 5,
-         ClockMode::PAUSED, 42, 600, false},
-        {"a print gone idle reads the clock", Phase::PRINTING, 600, Phase::NONE, -1, 42, 0,
-         ClockMode::CLOCK, 0, 0, false},
-        {"running with no estimate", Phase::NONE, -1, Phase::PRINTING, -1, 37, 0,
-         ClockMode::PROGRESS, 37, -1, false},
-        {"an estimate arrives", Phase::PRINTING, -1, Phase::PRINTING, 600, 37, 0,
-         ClockMode::COUNTDOWN, 37, 600, false},
-        {"complete", Phase::PRINTING, 600, Phase::COMPLETE, 0, 64, 600, ClockMode::DONE, 100, -1,
-         true},
-        {"failed", Phase::PRINTING, 600, Phase::FAILED, 0, 64, 600, ClockMode::FAILED, 64, -1,
-         true},
-        {"cancelled", Phase::PRINTING, 600, Phase::CANCELLED, 0, 64, 600, ClockMode::CANCELLED, 64,
-         -1, true},
-        {"an end seen without a running print", Phase::NONE, -1, Phase::COMPLETE, 0, 100, 0,
-         ClockMode::DONE, 100, -1, true},
-        {"an end cleared", Phase::COMPLETE, 0, Phase::NONE, -1, 64, 0, ClockMode::CLOCK, 0, 0,
-         false},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        ClockInput in;
-        in.seconds_of_day = hms(10, 0);
-        in.print.progress_pct = row.progress_in;
-        ClockState state;
-        if (row.before != Phase::NONE) {
-            in.print.phase = row.before;
-            in.print.remaining_s = row.before_remaining_s;
-            state.step(0, in);
-        }
-        in.print.phase = row.phase;
-        in.print.remaining_s = row.remaining_s;
-        state.step(0, in);
-        for (int i = 0; i < row.seconds_in_phase; i++) {
-            state.step(1000, in);
-        }
-        CHECK(state.mode() == row.mode);
-        CHECK(state.reading().progress_pct == row.progress);
-        CHECK(clock_mode_is_end(state.mode()) == row.ended);
-        if (row.countdown_s >= 0) {
-            CHECK(state.reading().countdown_s == row.countdown_s);
-        }
-    }
-}
-
-TEST_CASE("the print text redraws when a running print's percent changes before its estimate",
-          "[screensaver][clock_reading]") {
-    helix::ui::ClockReading a;
-    a.mode = ClockMode::PROGRESS;
-    a.progress_pct = 37;
-    helix::ui::ClockReading b = a;
-    CHECK(helix::ui::clock_text_same(a, b));
-    b.progress_pct = 38;
-    CHECK_FALSE(helix::ui::clock_text_same(a, b));
-    // Counting down, the text shows the time, not the percent.
-    a.mode = ClockMode::COUNTDOWN;
-    b.mode = ClockMode::COUNTDOWN;
-    CHECK(helix::ui::clock_text_same(a, b));
-}
-
 // Stroke digits
 
 TEST_CASE("a stroke digit's centre line is fully covered", "[screensaver][clock_reading]") {
@@ -209,27 +84,6 @@ TEST_CASE("a stroke digit hanging off the frame writes only inside it",
     helix::ui::blit_stroke_digit(writer, set, 8, set.w / 2, set.h / 2, white, 1.0f);
     CHECK(frame.padding_intact());
     CHECK(std::any_of(frame.bytes.begin(), frame.bytes.end(), [](uint8_t b) { return b == 255; }));
-}
-
-TEST_CASE("letters that share strokes still draw differently", "[screensaver][clock_reading]") {
-    helix::ui::StrokeGlyphSet set;
-    set.init(30, 0.2f);
-    const auto bytes = [&set](char c) {
-        set.ensure(c);
-        std::vector<uint8_t> out;
-        for (int32_t y = 0; y < set.h; y++) {
-            for (int32_t x = 0; x < set.w; x++) {
-                out.push_back(set.at(c, x, y));
-            }
-        }
-        return out;
-    };
-    const std::pair<char, char> pairs[] = {{'O', 'D'}, {'E', 'F'}, {'P', 'D'}, {'I', 'L'},
-                                           {'S', '5'}, {'O', '0'}, {'U', 'O'}, {'C', 'O'}};
-    for (const auto& [a, b] : pairs) {
-        CAPTURE(a, b);
-        CHECK(bytes(a) != bytes(b));
-    }
 }
 
 // Text

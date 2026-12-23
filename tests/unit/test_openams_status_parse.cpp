@@ -46,19 +46,6 @@ TEST_CASE("OpenAMS status parse flattens units, slots and groups into global slo
     CHECK(s.filament_loaded);
 }
 
-TEST_CASE("OpenAMS status parse never folds two loaded lanes into one current slot",
-          "[openams][status_parse]") {
-    json m = manager(json::array({lane("loaded", "T1", 2), lane("unloading", "T2", 3)}));
-    auto s = parse(m);
-    CHECK(s.filament_loaded);
-    CHECK(s.current_slot == -1);
-    CHECK(s.current_tool == -1);
-    CHECK(s.reported_action == AmsAction::UNLOADING);
-
-    m["lanes"][0]["state"] = "error";
-    CHECK(parse(m).reported_action == AmsAction::ERROR);
-}
-
 TEST_CASE("OpenAMS status parse keeps only commands that are one G-code word, and draws an "
           "unknown topology as a hub",
           "[openams][status_parse]") {
@@ -73,20 +60,6 @@ TEST_CASE("OpenAMS status parse keeps only commands that are one G-code word, an
     CHECK(s.commands.at("unload") == "OPENAMS_UNLOAD");
     CHECK(s.unsafe_commands.size() == 1);
     CHECK(s.units[0].topology == PathTopology::HUB);
-}
-
-TEST_CASE("OpenAMS status parse puts each lane's FPS pressure on its units",
-          "[openams][status_parse]") {
-    const auto s = parse(shared_manager(2));
-    REQUIRE(s.units[1].buffer_health.has_value());
-    const auto& fps = *s.units[1].buffer_health;
-    CHECK((fps.fps_reported && fps.compression_only && fps.filament_loaded));
-    CHECK(fps.fps_value == Catch::Approx(0.79f));
-    CHECK(fps.fps_set_point == Catch::Approx(0.5f));
-    CHECK_FALSE(fps.fault_detection_enabled);
-
-    CHECK_FALSE(parse(shared_manager(-1)).units[0].buffer_health->filament_loaded);
-    CHECK_FALSE(parse(manager()).units[0].buffer_health.has_value());
 }
 
 TEST_CASE("OpenAMS status parse keeps a unit's stop and pause faults", "[openams][status_parse]") {

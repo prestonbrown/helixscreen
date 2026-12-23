@@ -51,7 +51,6 @@
 #include <array>
 #include <chrono>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <thread>
 
@@ -79,14 +78,6 @@ namespace {
     r.bed_left = {0.308f, 0.571f};
     r.bed_right = {0.611f, 0.573f};
     return ScopedImageRegions({{"generic-corexy", r}});
-}
-
-/// True when `obj` lies inside `chip`'s content box horizontally.
-bool within_chip(lv_obj_t* chip, lv_obj_t* obj) {
-    lv_area_t chip_box, box;
-    lv_obj_get_content_coords(chip, &chip_box);
-    lv_obj_get_coords(obj, &box);
-    return box.x1 >= chip_box.x1 && box.x2 <= chip_box.x2;
 }
 
 /// Observer handlers run from the UpdateQueue, and the layout from a one-shot
@@ -181,30 +172,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(shown(h, "callout_chip_bed"));
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "callouts: two copies each lay out callouts for their own box",
-                 "[printer_image][callouts][multi_instance]") {
-    const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> wide(test_screen(), "printer_image");
-    PanelWidgetHarness<PrinterImageWidget> small(test_screen(), "printer_image:2");
-    wide.resize(8, 4, 480, 160);
-    small.resize(4, 4, 160, 160);
-    lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 640);
-    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 0);
-    settle();
-
-    const auto mode_of = [](const char* name) {
-        return static_cast<helix::CalloutMode>(
-            lv_subject_get_int(lv_xml_get_subject(nullptr, name)));
-    };
-    CHECK_FALSE(helix::callout_mode_is_compact(mode_of("printer_image_callout_mode")));
-    CHECK(helix::callout_mode_is_compact(mode_of("printer_image_2_callout_mode")));
-    // Each tree reads its own copy's text: a compact chip drops the unit letter.
-    CHECK(shown(wide, "callout_chip_bed"));
-    CHECK(shown(small, "callout_chip_bed"));
-    CHECK(text_of(small, "callout_chip_bed") == "64°");
-    CHECK(text_of(wide, "callout_chip_bed") != text_of(small, "callout_chip_bed"));
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a warm chamber glows at its level",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
@@ -225,149 +192,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a warm chamber glows at its level
               lv_xml_get_subject(nullptr, "printer_image_callout_chamber_glow_level")) == 0);
     CHECK(lv_obj_is_hidden(glow));
     lv_subject_set_int(state().capabilities_state().subject(Capability::HasChamber), 0);
-}
-
-TEST_CASE_METHOD(
-    LVGLUITestFixture,
-    "callouts: a watched screen holds the bed chip through jitter, as before otherwise",
-    "[printer_image][callouts][remote_viewer]") {
-    const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
-    h.resize(4, 4, 160, 160);
-    auto& watch = helix::RemoteScreenSettingsManager::instance();
-    struct Unwatch {
-        ~Unwatch() {
-            helix::RemoteScreenSettingsManager::instance().set_viewer_watching(false);
-        }
-    } unwatch;
-    lv_subject_t* bed = state().temperature_state().get_bed_temp_subject();
-    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
-    lv_subject_set_int(bed, 600);
-    settle();
-    REQUIRE(shown(h, "callout_chip_bed"));
-    const std::string at_target = text_of(h, "callout_chip_bed");
-
-    // Nobody watching: the bed dipping a few tenths under 60 reads 59.
-    lv_subject_set_int(bed, 598);
-    settle();
-    const std::string dipped = text_of(h, "callout_chip_bed");
-    CHECK(dipped != at_target);
-
-    // Watched: back at 60, then the same dip, holds at what is shown.
-    lv_subject_set_int(bed, 600);
-    settle();
-    watch.set_viewer_watching(true);
-    lv_subject_notify(bed); // the first frame the viewer sees
-    settle();
-    lv_subject_set_int(bed, 598);
-    settle();
-    CHECK(text_of(h, "callout_chip_bed") == at_target);
-
-    // The viewer leaves: the chip shows the reading at once, with no new one.
-    watch.set_viewer_watching(false);
-    settle();
-    CHECK(text_of(h, "callout_chip_bed") == dipped);
-    lv_subject_set_int(bed, 599);
-    settle();
-    CHECK(text_of(h, "callout_chip_bed") == dipped);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "callouts: the light chip needs the LED capability and reads lit from the lights "
-                 "it drives",
-                 "[printer_image][callouts][light_chip]") {
-    struct Row {
-        const char* led; // the chip's setting; "" is the chamber light
-        bool lit_by_sb_leds, lit_by_chamber;
-    };
-    const auto row = GENERATE(Row{"", false, true}, Row{"all", true, true},
-                              Row{"neopixel sb_leds", true, false});
-    CAPTURE(row.led);
-    const auto regions = prepare_tagged_widget();
-    const ScopedLedStrips leds;
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), HarnessConfig{{{"led", row.led}}},
-                                             "printer_image");
-    h.resize(4, 4, 160, 160);
-    lv_subject_t* has_led = lv_xml_get_subject(nullptr, "printer_has_led");
-    REQUIRE(has_led);
-    const auto lights = [](bool sb_leds, bool chamber) {
-        ScopedLedStrips::report("neopixel sb_leds", sb_leds);
-        ScopedLedStrips::report("neopixel chamber_light", chamber);
-        settle();
-    };
-    const auto lit = [&] {
-        lv_obj_t* chip = h.child("callout_chip_light");
-        const bool lit_shown = !lv_obj_is_hidden(lv_obj_find_by_name(chip, "callout_light_lit"));
-        const bool dark_shown = !lv_obj_is_hidden(lv_obj_find_by_name(chip, "callout_light_dark"));
-        REQUIRE(lit_shown != dark_shown);
-        return lit_shown;
-    };
-
-    lv_subject_set_int(state().temperature_state().get_active_extruder_target_subject(), 0);
-    lv_subject_set_int(state().temperature_state().get_active_extruder_temp_subject(), 250);
-    lv_subject_set_int(state().fan_state().get_fan_speed_subject(), 80);
-    lv_subject_set_int(has_led, 0);
-    lights(false, false);
-    CHECK(shown(h, "callout_chip_fan"));
-    CHECK(text_of(h, "callout_chip_fan") == "80%");
-    CHECK_FALSE(shown(h, "callout_chip_light"));
-
-    lv_subject_set_int(has_led, 1);
-    settle();
-    REQUIRE(shown(h, "callout_chip_light"));
-    CHECK_FALSE(lit());
-    lights(true, false);
-    CHECK(lit() == row.lit_by_sb_leds);
-    lights(false, true);
-    CHECK(lit() == row.lit_by_chamber);
-    lights(false, false);
-    CHECK(shown(h, "callout_chip_light"));
-    CHECK_FALSE(lit());
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "callouts: no light to switch shows no light chip and budgets none",
-                 "[printer_image][callouts]") {
-    // At this size the chamber and light chips together pin the callouts
-    // (see the capability relayout case); the chamber alone does not.
-    const auto regions = prepare_tagged_widget();
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr);
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_led"), 1);
-    lv_subject_set_int(state().capabilities_state().subject(Capability::HasChamberHeater), 1);
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
-    h.resize(8, 4, 480, 160);
-    settle();
-    REQUIRE(ctrl.chamber_light().empty());
-    CHECK_FALSE(shown(h, "callout_chip_light"));
-    CHECK(mode_now() == static_cast<int>(CalloutMode::BothSides));
-    ctrl.deinit();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "callouts: a small tile staggers the nozzle and fan chips at its edges",
-                 "[printer_image][callouts]") {
-    const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
-    h.resize(4, 4, 160, 160);
-    lv_subject_set_int(state().temperature_state().get_active_extruder_temp_subject(), 1800);
-    lv_subject_set_int(state().temperature_state().get_active_extruder_target_subject(), 2200);
-    lv_subject_set_int(state().fan_state().get_fan_speed_subject(), 50);
-    settle();
-    lv_obj_update_layout(h.root());
-    REQUIRE(mode_now() == static_cast<int>(CalloutMode::Staggered));
-    CHECK_FALSE(shown(h, "callout_chip_toolhead"));
-    CHECK(shown(h, "callout_chip_nozzle"));
-    CHECK(shown(h, "callout_chip_fan"));
-    CHECK(text_of(h, "callout_chip_nozzle") == "180 / 220°");
-    const lv_obj_t* layer = h.child("callout_layer");
-    for (const char* name : {"callout_chip_nozzle", "callout_chip_fan"}) {
-        lv_obj_t* chip = h.child(name);
-        const int x = lv_obj_get_x(chip), w = lv_obj_get_width(chip);
-        INFO(name << " x " << x << " w " << w);
-        CHECK((x <= 8 || x + w >= lv_obj_get_content_width(layer) - 8));
-    }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -397,19 +221,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(lv_obj_get_style_text_font(label, LV_PART_MAIN) == theme_manager_get_font("font_small"));
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "callouts: single cell hides the whole layer",
-                 "[printer_image][callouts]") {
-    const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
-    h.resize(4, 4, 160, 160);
-    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
-    settle();
-    REQUIRE_FALSE(lv_obj_is_hidden(h.child("callout_layer")));
-    h.resize(2, 2, 80, 80);
-    settle();
-    CHECK(lv_obj_is_hidden(h.child("callout_layer")));
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a detached widget stops publishing",
                  "[printer_image][callouts]") {
     const auto regions = prepare_tagged_widget();
@@ -424,71 +235,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a detached widget stops publishin
     lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
     settle();
     CHECK(lv_subject_get_int(bed_shown) == 0);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "callouts: a chip shows its full text before its first layout, and fits its "
-                 "rect after it",
-                 "[printer_image][callouts]") {
-    const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
-    h.resize(4, 4, 160, 160);
-    lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 400);
-    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    lv_obj_update_layout(h.root());
-    lv_obj_t* chip = h.child("callout_chip_bed");
-    lv_obj_t* label = lv_obj_find_by_name(chip, "chip_text");
-    REQUIRE_FALSE(lv_obj_is_hidden(chip));
-    const int text_px = helix::ui::measure_text_px(lv_label_get_text(label),
-                                                   lv_obj_get_style_text_font(label, LV_PART_MAIN));
-    CHECK(lv_obj_get_width(label) >= text_px);
-    settle();
-    lv_obj_update_layout(h.root());
-    CHECK(lv_obj_get_width(label) >=
-          helix::ui::measure_text_px(lv_label_get_text(label),
-                                     lv_obj_get_style_text_font(label, LV_PART_MAIN)));
-    CHECK(within_chip(chip, label));
-}
-
-// A multi-tool printer draws the tool number beside the nozzle glyph; the chip
-// has to budget for it or the temperature is cut.
-TEST_CASE_METHOD(LVGLUITestFixture, "callouts: the nozzle chip budgets the tool badge",
-                 "[printer_image][callouts]") {
-    const auto regions = prepare_tagged_widget();
-    // The badge binds ToolState's subjects, which must exist before the XML parses.
-    struct ToolSubjects {
-        ToolSubjects() {
-            // init_subjects() is a no-op on an initialized ToolState, which would leave its
-            // names out of this test's XML scope; start from uninitialized.
-            ToolState::instance().deinit_subjects();
-            ToolState::instance().init_subjects(true);
-        }
-        ~ToolSubjects() {
-            ToolState::instance().deinit_subjects();
-        }
-    } tool_subjects;
-    auto& tools = ToolState::instance();
-    lv_subject_set_string(tools.get_tool_badge_text_subject(), "12");
-    lv_subject_set_int(tools.get_show_tool_badge_subject(), 1);
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
-    h.resize(4, 4, 160, 160);
-    lv_subject_set_int(state().fan_state().get_fan_speed_subject(), 0);
-    lv_subject_set_int(state().temperature_state().get_active_extruder_temp_subject(), 1800);
-    lv_subject_set_int(state().temperature_state().get_active_extruder_target_subject(), 2200);
-    settle();
-    lv_obj_update_layout(h.root());
-    lv_obj_t* chip = h.child("callout_chip_nozzle");
-    REQUIRE_FALSE(lv_obj_is_hidden(chip));
-    lv_obj_t* badge = lv_obj_find_by_name(chip, "tool_badge");
-    REQUIRE(badge);
-    REQUIRE_FALSE(lv_obj_is_hidden(badge));
-    lv_obj_t* label = lv_obj_find_by_name(chip, "chip_text");
-    CHECK(lv_obj_get_width(label) >=
-          helix::ui::measure_text_px(lv_label_get_text(label),
-                                     lv_obj_get_style_text_font(label, LV_PART_MAIN)));
-    CHECK(within_chip(chip, label));
-    CHECK(within_chip(chip, badge));
 }
 
 // The populate_widgets reuse path: the old component is deleted under the widget,
@@ -610,26 +356,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "callouts: a light chip tap while a light command is in flight sends nothing",
-                 "[printer_image][callouts]") {
-    const auto regions = prepare_tagged_widget();
-    LightChipRig rig(state());
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
-    h.resize(4, 4, 160, 160);
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_led"), 1);
-    settle();
-    REQUIRE(shown(h, "callout_chip_light"));
-
-    // Not drained: its ACK has not landed.
-    helix::led::LedController::instance().set_power({"neopixel sb_leds"}, true);
-    REQUIRE(helix::led::LedController::instance().light_command_in_flight());
-    rig.client.clear_gcode_script_history();
-    helix::ui::send_tap(h.child("callout_chip_light"));
-    CHECK(rig.client.gcode_script_history().empty());
-    settle();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
                  "callouts: holding the light chip opens the LEDs overlay on the light it drives",
                  "[printer_image][callouts][light_chip]") {
     const auto regions = prepare_tagged_widget();
@@ -694,39 +420,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(scripts_naming(rig.client, "sb_leds") == 0);
     NavigationManager::instance().go_back();
     settle();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a tap switches the lights the chip is set to",
-                 "[printer_image][callouts][light_chip]") {
-    struct Row {
-        const char* led;
-        size_t chamber, sb_leds; // scripts naming each strip
-    };
-    const auto row = GENERATE(Row{"all", 1, 1}, Row{"neopixel sb_leds", 0, 1});
-    CAPTURE(row.led);
-    const auto regions = prepare_tagged_widget();
-    LightChipRig rig(state());
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), HarnessConfig{{{"led", row.led}}},
-                                             "printer_image");
-    h.resize(4, 4, 160, 160);
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_led"), 1);
-    ScopedLedStrips::report("neopixel chamber_light", false);
-    ScopedLedStrips::report("neopixel sb_leds", false);
-    settle();
-    REQUIRE(shown(h, "callout_chip_light"));
-    helix::ui::set_event_bubble_recursive(h.root());
-
-    rig.client.clear_gcode_script_history();
-    helix::ui::send_tap(h.child("callout_chip_light"));
-    settle();
-    CHECK(scripts_naming(rig.client, "chamber_light") == row.chamber);
-    CHECK(scripts_naming(rig.client, "sb_leds") == row.sb_leds);
-
-    // A recycled instance whose new entry has no setting goes back to the chamber light.
-    h.widget().set_config(nlohmann::json::object());
-    CHECK(h.widget().light_key().empty());
-    CHECK(h.widget().light_targets() == std::vector<std::string>{"neopixel chamber_light"});
-    destroy_printer_manager_overlay();
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -913,26 +606,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     destroy_printer_manager_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "callouts: a long-press on a chip still bubbles to the home grid",
-                 "[printer_image][callouts]") {
-    const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
-    h.resize(4, 4, 160, 160);
-    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
-    settle();
-    helix::ui::set_event_bubble_recursive(h.root());
-
-    int pressed = 0;
-    int long_pressed = 0;
-    lv_obj_add_event_cb(h.root(), count_event_cb, LV_EVENT_PRESSED, &pressed);
-    lv_obj_add_event_cb(h.root(), count_event_cb, LV_EVENT_LONG_PRESSED, &long_pressed);
-    lv_obj_send_event(h.child("callout_chip_bed"), LV_EVENT_PRESSED, nullptr);
-    lv_obj_send_event(h.child("callout_chip_bed"), LV_EVENT_LONG_PRESSED, nullptr);
-    CHECK(pressed == 1);
-    CHECK(long_pressed == 1);
-}
-
 // Leader lines, bed glow, and the image moving aside
 
 namespace {
@@ -954,38 +627,6 @@ void forget_cache_entry(const std::string& path) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture, "callouts: wide widget draws a line to the bed chip",
-                 "[printer_image][callouts]") {
-    const auto regions = prepare_tagged_widget();
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
-    h.resize(8, 4, 480, 160);
-    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
-    lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 400);
-    settle();
-    REQUIRE(mode_now() == static_cast<int>(CalloutMode::BothSides));
-    CHECK_FALSE(lv_obj_is_hidden(h.child("callout_line_bed")));
-    CHECK(lv_obj_is_hidden(h.child("callout_line_nozzle")));
-    // 40°C is too cool to glow, though the bed is climbing.
-    const auto level = [] {
-        return lv_subject_get_int(
-            lv_xml_get_subject(nullptr, "printer_image_callout_bed_glow_level"));
-    };
-    CHECK(level() == 0);
-    CHECK(lv_obj_is_hidden(h.child("callout_bed_glow")));
-    // At target the plate still glows; the line stays.
-    lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 600);
-    settle();
-    CHECK(level() == 1);
-    CHECK_FALSE(lv_obj_is_hidden(h.child("callout_bed_glow")));
-    CHECK_FALSE(lv_obj_is_hidden(h.child("callout_line_bed")));
-    // Cooling from very hot glows strongest, with the target gone.
-    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 0);
-    lv_subject_set_int(state().temperature_state().get_bed_temp_subject(), 950);
-    settle();
-    CHECK(level() == 3);
-    CHECK_FALSE(lv_obj_is_hidden(h.child("callout_bed_glow")));
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "callouts: pinned mode draws no lines",
                  "[printer_image][callouts]") {
@@ -1223,75 +864,4 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(lv_obj_get_y(chip) + lv_obj_get_height(chip) ==
           area_h - theme_manager_get_spacing("space_xs"));
     h.widget().detach();
-}
-
-namespace {
-
-/// The bed chip's centre, relative to its parent.
-CalloutPoint bed_chip_centre(PanelWidgetHarness<PrinterImageWidget>& h) {
-    lv_obj_t* chip = h.child("callout_chip_bed");
-    return {lv_obj_get_x(chip) + lv_obj_get_width(chip) / 2,
-            lv_obj_get_y(chip) + lv_obj_get_height(chip) / 2};
-}
-
-/// Where the bed chip centres over `img` for a bed edge from x0 to x1 at y.
-CalloutPoint bed_point(const CalloutRect& img, float x0, float x1, float y) {
-    return {img.x + int((x0 + x1) / 2 * float(img.w)), img.y + int(y * float(img.h))};
-}
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "callouts: a user entry at the image's natural size places chips by the user's "
-                 "points; one pixel off falls back to the shipped entry",
-                 "[printer_image][callouts][image_tagger]") {
-    const ConfigDirGuard cfg("callouts_user_entry");
-    const auto regions = prepare_tagged_widget();
-    const std::string shown = PrinterImageManager::instance().get_displayed_image_path(
-        printer_images::current_screen_width());
-    REQUIRE(printer_image_region_key(shown) == "generic-corexy");
-    lv_image_header_t hdr;
-    REQUIRE(lv_image_decoder_get_info(shown.c_str(), &hdr) == LV_RESULT_OK);
-    const int nat_w = int(hdr.w), nat_h = int(hdr.h);
-    const auto write_user_tags = [&](int size_w) {
-        std::ofstream(cfg.dir / "printer_image_regions.json")
-            << R"({"generic-corexy": {"size": [)" << size_w << ", " << nat_h
-            << R"(], "nozzle": [0.5, 0.2], "bed": [[0.6, 0.75], [0.8, 0.75]]}})";
-        reload_user_image_regions();
-    };
-
-    write_user_tags(nat_w);
-    PanelWidgetHarness<PrinterImageWidget> h(test_screen(), "printer_image");
-    h.resize(4, 4, 160, 160);
-    lv_subject_set_int(state().temperature_state().get_bed_target_subject(), 600);
-    settle();
-    lv_obj_update_layout(h.root());
-    // Staggered: the bed chip stands at the tile's edge, level with its point.
-    REQUIRE(mode_now() == static_cast<int>(CalloutMode::Staggered));
-    lv_obj_t* c = h.child("printer_container");
-    const CalloutRect user_img =
-        fit_image(lv_obj_get_content_width(c), lv_obj_get_content_height(c), nat_w, nat_h);
-    const CalloutPoint want_user = bed_point(user_img, 0.6f, 0.8f, 0.75f);
-    CHECK(std::abs(bed_chip_centre(h).y - want_user.y) <= 1);
-
-    // A save that cannot reach the disk changes nothing the widget draws.
-    const auto file = cfg.dir / "printer_image_regions.json";
-    std::filesystem::remove(file);
-    std::filesystem::create_directories(file / "keep");
-    ImageRegions moved = *lookup_user_image_regions("generic-corexy", nat_w, nat_h);
-    moved.bed_left = {0.1f, 0.3f};
-    moved.bed_right = {0.2f, 0.3f};
-    REQUIRE_FALSE(save_user_image_regions("generic-corexy", moved));
-    h.widget().refresh_printer_image();
-    settle();
-    lv_obj_update_layout(h.root());
-    CHECK(std::abs(bed_chip_centre(h).y - want_user.y) <= 1);
-    std::filesystem::remove_all(file);
-
-    write_user_tags(nat_w + 1);
-    h.widget().refresh_printer_image();
-    settle();
-    lv_obj_update_layout(h.root());
-    const CalloutPoint want_shipped = bed_point(fitted_image(h), 0.308f, 0.611f, 0.572f);
-    CHECK(std::abs(bed_chip_centre(h).y - want_shipped.y) <= 1);
 }

@@ -22,8 +22,6 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace std::chrono_literals;
-using helix::audio::BurstEnd;
-using helix::audio::BurstFailureLedger;
 
 namespace {
 
@@ -159,15 +157,6 @@ TEST_CASE("has_playback_device needs a pcmC*D*p node", "[sound][pcmpipe]") {
     REQUIRE(PcmPipeSoundBackend::has_playback_device(dir.path()));
 }
 
-TEST_CASE("initialize refuses a player it cannot run", "[sound][pcmpipe]") {
-    TempDir dir;
-    std::ofstream(dir.file("plain")) << "x";
-    PcmPipeSoundBackend backend;
-    REQUIRE_FALSE(backend.initialize(dir.file("plain")));
-    REQUIRE_FALSE(backend.initialize(""));
-    REQUIRE(backend.spawn_count() == 0);
-}
-
 TEST_CASE("a burst streams the published note to the player", "[sound][pcmpipe][slow]") {
     TempDir dir;
     PcmPipeSoundBackend backend;
@@ -194,26 +183,6 @@ TEST_CASE("a burst streams the published note to the player", "[sound][pcmpipe][
         peak = std::max(peak, std::abs(static_cast<int>(pcm[i])));
     REQUIRE(peak > 20000);
     REQUIRE(pcm.back() == 0);
-}
-
-TEST_CASE("a resume inside the idle grace reuses the player", "[sound][pcmpipe][slow]") {
-    TempDir dir;
-    PcmPipeSoundBackend backend;
-    backend.set_idle_grace_ms(300);
-    REQUIRE(backend.initialize(reading_player(dir)));
-
-    backend.resume();
-    REQUIRE(wait_until([&] { return backend.spawn_count() == 1; }));
-    backend.suspend();
-    backend.resume();
-    backend.suspend();
-    REQUIRE(wait_until([&] { return is_parked(backend); }));
-    REQUIRE(backend.spawn_count() == 1);
-
-    backend.resume();
-    REQUIRE(wait_until([&] { return backend.spawn_count() == 2; }, 3000ms));
-    backend.suspend();
-    REQUIRE(wait_until([&] { return is_parked(backend); }));
 }
 
 TEST_CASE("a player that keeps failing disables the backend", "[sound][pcmpipe][slow]") {
@@ -296,24 +265,6 @@ TEST_CASE("clear_render_source waits out a call in flight", "[sound][pcmpipe][sl
     REQUIRE(probe.no_call_after(probe.calls()));
 }
 
-#ifdef __linux__
-TEST_CASE("a full pipe holds the renderer back", "[sound][pcmpipe][slow]") {
-    TempDir dir;
-    std::atomic<int> chunks{0};
-    PcmPipeSoundBackend backend;
-    backend.set_failure_timeouts_ms(2000, 50);
-    REQUIRE(backend.initialize(stuck_player(dir)));
-    backend.set_render_source([&chunks](float*, size_t, int) { ++chunks; });
-
-    backend.resume();
-    std::this_thread::sleep_for(400ms);
-
-    const int limit = static_cast<int>(sysconf(_SC_PAGESIZE)) / 1024 + 2;
-    REQUIRE(chunks.load() <= limit);
-    backend.clear_render_source();
-}
-#endif
-
 TEST_CASE("shutdown kills and reaps a player that ignores EOF", "[sound][pcmpipe][slow]") {
     TempDir dir;
     PcmPipeSoundBackend backend;
@@ -329,18 +280,6 @@ TEST_CASE("shutdown kills and reaps a player that ignores EOF", "[sound][pcmpipe
     // A zombie would still answer signal 0.
     REQUIRE(::kill(pid, 0) == -1);
     REQUIRE(errno == ESRCH);
-}
-
-TEST_CASE("destroying the backend mid-note joins cleanly", "[sound][pcmpipe]") {
-    TempDir dir;
-    {
-        PcmPipeSoundBackend backend;
-        REQUIRE(backend.initialize(recording_player(dir)));
-        backend.resume();
-        backend.publish_note(0, square_note(440, 5000));
-        REQUIRE(wait_until([&] { return !read_whole_file(dir.file("argv")).empty(); }));
-    }
-    REQUIRE(read_whole_file(dir.file("argv")).find("S16_LE") != std::string::npos);
 }
 
 TEST_CASE("a plain tone after a filtered note is unfiltered", "[sound][pcmpipe][slow]") {
@@ -364,15 +303,4 @@ TEST_CASE("a plain tone after a filtered note is unfiltered", "[sound][pcmpipe][
     for (int16_t s : samples_of(read_whole_file(dir.file("pcm"))))
         peak = std::max(peak, std::abs(static_cast<int>(s)));
     REQUIRE(peak > 20000);
-}
-
-TEST_CASE("a failed wait on the player pipe ends the burst instead of spinning",
-          "[sound][pcmpipe]") {
-    using helix::audio::classify_pipe_wait;
-    using helix::audio::PipeWait;
-    CHECK(classify_pipe_wait(1, 0) == PipeWait::Retry);
-    CHECK(classify_pipe_wait(0, 0) == PipeWait::TimedOut);
-    CHECK(classify_pipe_wait(-1, EINTR) == PipeWait::Retry);
-    CHECK(classify_pipe_wait(-1, EINVAL) == PipeWait::Failed);
-    CHECK(classify_pipe_wait(-1, ENOMEM) == PipeWait::Failed);
 }

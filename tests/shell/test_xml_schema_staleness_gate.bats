@@ -1,30 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for the two gates that keep tools/xml-linter/schema/schema.json
 # in step with the inputs `make regen-xml-schema` extracts from:
 # scripts/qc/xml_schema.sh, the refresh a commit runs, and scripts/qc/xml_linter.sh,
-# the lint that reads the snapshot in a full sweep.
-#
-# CI's XML Lint job runs `make lint-xml` against the COMMITTED snapshot, so the
-# two ways to lose are (a) committing XML whose #const refs the snapshot does
-# not know, and (b) never noticing that a non-XML schema input changed. Both
-# halves are pinned here.
-#
-# The loud half: a snapshot that regeneration actually rewrites is stale, blocks
-# the commit, and gets staged for the committer when that is safe.
-#
-# The quiet half, which matters just as much: a snapshot that regeneration
-# leaves byte-identical is CORRECT. It may still differ from the index — someone
-# regenerated and has not staged it, which is the normal state of a shared tree
-# — and reporting that as "stale" is a false failure on a file the hook
-# deliberately refuses to stage, so the committer has no way to clear it. That
-# is how a gate ends up bypassed with --no-verify, which is why the distinction
-# is tested rather than trusted.
-#
-# The trigger has the same two halves: a staged src/ui/ widget registration must
-# reach the check, and an ordinary src/ commit must not, because paying make's
-# startup on every commit is exactly what the content-based trigger avoids.
 
 QC="scripts/qc/xml_linter.sh"
 QS="scripts/qc/xml_schema.sh"
@@ -38,14 +16,6 @@ setup() {
     build_fixture
 }
 
-# Harness
-
-# A throwaway git repo shaped like the parts of the tree the block touches:
-#   ui_xml/t.xml                   references #probe_token
-#   tools/xml-linter/{src,schema}   real linter, controlled snapshot
-#   Makefile                       regen-xml-schema copies .regen_source
-# base.json is the snapshot WITHOUT probe_token (stale); with_probe.json is the
-# regenerated one. Nothing here writes to the real repo.
 build_fixture() {
     rm -rf "$FIX"
     mkdir -p "$FIX/ui_xml" "$FIX/tools/xml-linter/schema" "$FIX/src/ui" "$FIX/src/ui/components" \
@@ -72,9 +42,6 @@ PY
     printf 'regen-xml-schema:\n\t@cp "$$(cat .regen_source)" tools/xml-linter/schema/schema.json\n' \
         > "$FIX/Makefile"
 
-    # Sources the real gate so these tests exercise the shipped code rather
-    # than a restatement of it, and calls it the way the driver does: errexit
-    # off, its return value as the verdict.
     cat > "$FIX/run_block.sh" <<'EOF'
 #!/bin/bash
 # shellcheck disable=SC1090
@@ -144,22 +111,6 @@ write_cpp() {
 
 WIDGET_REG='static void reg(void) { lv_xml_register_widget("my_widget", my_create, lv_xml_obj_apply); }'
 
-# Stage an XML edit that adds another #probe_token reference — the ordinary
-# ui_xml path trigger, and the reason the snapshot would be regenerated.
-stage_xml_edit() {
-    cat > "$FIX/ui_xml/t.xml" <<'EOF'
-<component>
-  <view extends="lv_obj" style_pad_all="#probe_token">
-    <lv_obj style_pad_top="#probe_token"/>
-  </view>
-</component>
-EOF
-    git -C "$FIX" add ui_xml/t.xml
-}
-
-# Stage an XML edit that adds a const definition nothing references yet. The
-# snapshot lists every name, so it is stale from here on, and no lint can tell:
-# nothing asks for the name.
 stage_const_add() {
     cat > "$FIX/ui_xml/t.xml" <<'EOF'
 <component>
@@ -172,9 +123,6 @@ EOF
     git -C "$FIX" add ui_xml/t.xml
 }
 
-# Stage one schema input from outside the XML, on a fixture whose snapshot is
-# current: widget | widget_removed | const | tools_mk | theme_default |
-# engine_pointer. Each is a way the snapshot can move with no XML edit.
 stage_schema_input() {
     case "$1" in
         widget) write_cpp src/ui/widget.cpp "$WIDGET_REG" ;;
@@ -213,24 +161,13 @@ stage_schema_input() {
     esac
 }
 
-# Staleness predicate — the loud half
-
 @test "a snapshot regeneration rewrites is reported stale and blocks" {
-    # Committed snapshot lacks probe_token, so the first lint fails, regen
-    # rewrites the bytes and the second lint passes. Nothing may be staged in
-    # CI mode, so it must block.
     seed_committed_schema base.json with_probe.json
     run_block false false
 
     [ "$(block_exit_code)" = "1" ]
     output_has "was stale"
 }
-
-# Staleness predicate — the quiet half
-
-# Trigger — the schema inputs outside ui_xml/
-
-# The commit's refresh (qc_xml_schema): what runs where no lint does
 
 @test "an added const definition refreshes the snapshot and stages it, referenced or not" {
     # Nothing references "fresh", so a lint against the stale snapshot passes
@@ -270,20 +207,5 @@ stage_schema_input() {
         output_has "Schema snapshot is current" || fail "$input: $output"
         refute schema_is_staged
     done
-}
-
-# Trigger — the quiet half, which is what keeps the check affordable
-
-# Wiring against the real tree
-
-# The regex the trigger greps staged diff content with, read out of the hook so
-# the tests below cannot drift from it. Empty extraction aborts: an empty -E
-# pattern matches everything and would turn the negatives into false passes.
-trigger_re() {
-    local call="$1" re
-    re=$(grep -F "lv_xml_register_$call" "$QS" | grep -F 'grep -qE' \
-        | sed "s/.*grep -qE '//; s/'.*//" | head -1)
-    [ -n "$re" ] || { echo "no $call trigger regex in $QS" >&2; return 1; }
-    printf '%s\n' "$re"
 }
 

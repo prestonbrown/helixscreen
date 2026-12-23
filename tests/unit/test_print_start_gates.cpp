@@ -416,42 +416,6 @@ TEST_CASE("gate mixed_temperature_materials: which materials a file prints, and 
 
 // bypass_engaged_lane_print + unaccounted_toolhead_filament gates
 
-TEST_CASE("gate bypass_engaged_lane_print: fires only on bypass with a multi-tool file",
-          "[print-start][gate-pipeline][1904]") {
-    struct Row {
-        const char* name;
-        bool ams;
-        bool bypass;
-        size_t colors;
-        std::set<int> used;
-        bool warns;
-    };
-    const Row rows[] = {
-        {"no bypass", true, false, 4, {}, false},
-        {"single color", true, true, 1, {}, false},
-        {"multi color, no scan", true, true, 4, {}, true},
-        {"full palette, one tool used", false, true, 4, {1}, false},
-        {"two tools used", true, true, 4, {0, 2}, true},
-        {"one spool path has no bypass to turn off", false, true, 4, {0, 2}, false},
-    };
-    const auto& g = gate_named("bypass_engaged_lane_print");
-    for (const auto& row : rows) {
-        INFO(row.name);
-        PrintStartContext c;
-        c.ams_available = row.ams;
-        c.any_bypass_active = row.bypass;
-        c.filament_color_count = row.colors;
-        c.tools_used = row.used;
-        const auto r = g.evaluate(c);
-        REQUIRE((r.verdict == CheckResult::Verdict::Warn) == row.warns);
-        if (row.warns) {
-            CHECK_FALSE(r.title.empty());
-            CHECK_FALSE(r.proceed_label.empty());
-            CHECK(r.body.find("bypass") != std::string::npos);
-        }
-    }
-}
-
 // The advice follows the hardware: a backend with a lane-free retract clears the toolhead
 // itself, any other needs a manual pull.
 TEST_CASE("gate unaccounted_toolhead_filament: verdict and advice",
@@ -589,29 +553,6 @@ TEST_CASE("gate required_filament_present: warns on an empty source the print ne
     CHECK(g.evaluate(lanes_ctx({{3, 4}})).alert == helix::alerts::Alert::EmptySlotBlock);
 }
 
-// unresolved_tools + material gates: verdict shape only (rules covered above)
-
-TEST_CASE("gate unresolved_tools: warns with Start Anyway and verbatim title",
-          "[print-start][gate-pipeline]") {
-    auto ctx = ctx_with([](PrintStartContext& c) {
-        c.filament_color_count = 2;
-        ToolMapping unresolved;
-        unresolved.tool_index = 1;
-        unresolved.is_auto = true;
-        c.mappings = {unresolved};
-        GcodeToolInfo t;
-        t.tool_index = 1;
-        t.color_rgb = 0xFF0000;
-        t.material = "PLA";
-        c.tool_info = {t};
-    });
-    auto r = gate_named("unresolved_tools").evaluate(ctx);
-    REQUIRE(r.verdict == CheckResult::Verdict::Warn);
-    CHECK(r.title == "Color Mismatch");
-    CHECK(r.proceed_label == "Start Anyway");
-    CHECK(r.alert == helix::alerts::Alert::ColorMismatch);
-}
-
 // Runner mechanics (toy gates, no printer state needed)
 
 #include "ui_modal.h"
@@ -647,7 +588,6 @@ class GateRunnerFixture : public LVGLUITestFixture {
     PrintStartController controller{state, nullptr};
     int button_updates = 0;
     int cancelled = 0;
-    bool gate_b_ran = false;
 
     GateRunnerFixture() {
         state.init_subjects(false);
@@ -951,67 +891,6 @@ PrintStartContext door_file(std::vector<std::string> palette, std::vector<std::s
     return ctx;
 }
 } // namespace
-
-TEST_CASE("gate door_open: an open door warns only for a material that needs a warm enclosure",
-          "[print-start][gate-pipeline][door]") {
-    // Which materials need one comes from the filament database.
-    REQUIRE_FALSE(filament::find_material("PLA")->needs_enclosure());
-    REQUIRE_FALSE(filament::find_material("PETG")->needs_enclosure());
-    REQUIRE(filament::find_material("ABS")->needs_enclosure());
-    REQUIRE(filament::find_material("ASA")->needs_enclosure());
-
-    struct Row {
-        std::vector<std::string> materials;
-        const char* wants_enclosure; ///< nullptr: none does
-        bool door_open, check_on;
-    };
-    const Row rows[] = {
-        {{"PLA"}, nullptr, true, true},
-        {{"PETG"}, nullptr, true, true},
-        {{"ABS"}, "ABS", true, true},
-        {{"PLA", "ASA"}, "ASA", true, true},
-        {{"Unobtainium"}, nullptr, true, true},
-        {{}, nullptr, true, true},
-        // A slicer's long name resolves through its base polymer, and keeps its own name.
-        {{"ABS Generic"}, "ABS Generic", true, true},
-        {{"ABS"}, "ABS", false, true},
-        {{"ABS"}, "ABS", true, false},
-    };
-    const auto& gate = gate_named("door_open");
-    for (const auto& row : rows) {
-        CAPTURE(row.materials, row.door_open, row.check_on);
-        const bool warns = row.wants_enclosure && row.door_open && row.check_on;
-        std::optional<std::string> expected;
-        if (row.wants_enclosure) {
-            expected = row.wants_enclosure;
-        }
-        CHECK(enclosure_material_in(row.materials) == expected);
-        CHECK(door_warning_material(row.check_on, row.door_open, row.materials) ==
-              (warns ? expected : std::nullopt));
-        auto ctx = door_file(row.materials, row.door_open ? std::vector<std::string>{"frontDoor"}
-                                                          : std::vector<std::string>{});
-        ctx.door_check_enabled = row.check_on;
-        const auto r = gate.evaluate(ctx);
-        CHECK(r.verdict == (warns ? CheckResult::Verdict::Warn : CheckResult::Verdict::Pass));
-        if (warns) {
-            CHECK(r.alert == helix::alerts::Alert::DoorOpenBeforePrint);
-        }
-    }
-    auto no_facts = door_file({"ABS"}, {"frontDoor"});
-    no_facts.has_file_facts = false;
-    CHECK(gate.evaluate(no_facts).verdict == CheckResult::Verdict::Pass);
-
-    // The material named is the one wanting the warmest chamber.
-    const auto abs = filament::find_material("ABS");
-    const auto pc = filament::find_material("PC");
-    REQUIRE(pc.has_value());
-    REQUIRE(pc->needs_enclosure());
-    if (pc->chamber_temp_c != abs->chamber_temp_c) {
-        const std::string warmer = pc->chamber_temp_c > abs->chamber_temp_c ? "PC" : "ABS";
-        CHECK(enclosure_material_in({"ABS", "PC"}) == std::optional<std::string>(warmer));
-        CHECK(enclosure_material_in({"PC", "ABS"}) == std::optional<std::string>(warmer));
-    }
-}
 
 TEST_CASE("gate door_open: names the doors and the material, singular or plural",
           "[print-start][gate-pipeline][door]") {

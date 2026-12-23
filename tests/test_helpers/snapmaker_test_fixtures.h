@@ -255,18 +255,6 @@ inline json seated_tag_frame(uint32_t argb, const std::string& main_type) {
     return status;
 }
 
-/// Slot 0's stored record as a link to spool 42 leaves it: the spool's colour
-/// and material rode in with the binding, so neither is declared.
-inline helix::ams::FilamentSlotOverride linked_to_spool_42() {
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.spoolman_id = 42;
-    ovr.brand = "Polymaker";
-    ovr.color_rgb = 0xFF5500;
-    ovr.color_set = true;
-    ovr.material = "PLA";
-    return ovr;
-}
-
 inline SpoolInfo spool_42() {
     SpoolInfo spool;
     spool.id = 42;
@@ -366,28 +354,6 @@ inline json fed_head0(const std::string& state, const std::string& error = "ok")
                     {"channel_error", error},
                     {"module_exist", true},
                     {"disable_auto", false}}}}}};
-}
-
-inline json make_task_config(const std::vector<int>& extruder_map, const std::vector<bool>& used) {
-    json map_arr = json::array();
-    for (int head : extruder_map) {
-        map_arr.push_back(head);
-    }
-    json used_arr = json::array();
-    for (bool b : used) {
-        used_arr.push_back(b);
-    }
-    return json{
-        {"print_task_config", json{{"extruder_map_table", map_arr}, {"extruders_used", used_arr}}}};
-}
-
-/// Firmware default: logical tools 0-3 on their own head, 4-31 on head 0.
-inline std::vector<int> identity_map() {
-    std::vector<int> m(32, 0);
-    for (int i = 0; i < 4; ++i) {
-        m[static_cast<size_t>(i)] = i;
-    }
-    return m;
 }
 
 struct SnapmakerInsertFixture : public LVGLUITestFixture {
@@ -519,196 +485,6 @@ struct SnapmakerGoldenFixture : public LVGLUITestFixture {
     int toasts = 0;
 };
 
-inline json golden_extruder(const char* state, bool park, bool active) {
-    return json{{"state", state},
-                {"park_pin", park},
-                {"active_pin", active},
-                {"activating_move", false},
-                {"extruder_offset", json::array({0.0, 0.0, 0.0})},
-                {"switch_count", 3},
-                {"retry_count", 0},
-                {"error_count", 0}};
-}
-
-inline json golden_full_frame() {
-    json info = json::array();
-    info.push_back(json{{"MAIN_TYPE", "PLA"},
-                        {"SUB_TYPE", "SnapSpeed"},
-                        {"MANUFACTURER", "Snapmaker"},
-                        {"VENDOR", "Snapmaker"},
-                        {"ARGB_COLOR", 0xFF112233u},
-                        {"HOTEND_MIN_TEMP", 190},
-                        {"HOTEND_MAX_TEMP", 230},
-                        {"BED_TEMP", 60},
-                        {"WEIGHT", 1000},
-                        {"CARD_UID", json::array({1, 2, 3, 4})}});
-    for (int i = 1; i < 4; ++i) {
-        info.push_back(json{{"MAIN_TYPE", "NONE"}});
-    }
-    return json{
-        {"toolhead", json{{"extruder", "extruder"}}},
-        {"extruder", golden_extruder("ACTIVE", false, true)},
-        {"extruder1", golden_extruder("PARKED", true, false)},
-        {"extruder2", golden_extruder("PARKED", true, false)},
-        {"extruder3", golden_extruder("PARKED", true, false)},
-        {"filament_detect", json{{"info", info}, {"state", json::array({1, 1, 1, 0})}}},
-        {"filament_feed left", json{{"extruder0", json{{"filament_detected", true},
-                                                       {"channel_state", "load_finish"},
-                                                       {"channel_error", "ok"},
-                                                       {"module_exist", true}}},
-                                    {"extruder1", json{{"filament_detected", true},
-                                                       {"channel_state", "preload_finish"}}}}},
-        {"filament_feed right",
-         json{{"extruder2", json{{"filament_detected", true}, {"channel_state", "preload_finish"}}},
-              {"extruder3", json{{"filament_detected", false}, {"channel_state", "wait_insert"}}}}},
-        {"print_task_config",
-         json{
-             {"filament_exist", json::array({true, true, true, false})},
-             {"filament_type", json::array({"PLA", "PETG", "ABS", ""})},
-             {"filament_vendor", json::array({"Snapmaker", "Generic", "Generic", ""})},
-             {"filament_color_rgba", json::array({"112233FF", "AA0000FF", "00BB00FF", "FFFFFFFF"})},
-             {"extruder_map_table", json::array({0, 1, 2, 3})},
-             {"extruders_used", json::array({true, false, false, false})},
-             {"auto_replenish_filament", true},
-             {"filament_entangle_sen", "medium"},
-             {"end_unload_filament", json::array({false, true})}}},
-        {"filament_motion_sensor e0_filament",
-         json{{"enabled", true}, {"filament_detected", true}}},
-        {"filament_motion_sensor e1_filament",
-         json{{"enabled", true}, {"filament_detected", true}}},
-        {"filament_motion_sensor e2_filament",
-         json{{"enabled", true}, {"filament_detected", true}}},
-        {"filament_motion_sensor e3_filament",
-         json{{"enabled", true}, {"filament_detected", false}}},
-        {"gcode_macro AUTO_FEEDING_BATCH", json{{"doing", false}}}};
-}
-
-// Pulling a spool from its feeder takes its filament out of the toolhead too.
-const json t0_switch_off{
-    {"filament_motion_sensor e0_filament", json{{"filament_detected", false}}}};
-inline json golden_feed(int ext, const char* state, std::optional<bool> detected = std::nullopt) {
-    json ch{{"channel_state", state}};
-    if (detected) {
-        ch["filament_detected"] = *detected;
-    }
-    return json{{ext <= 1 ? "filament_feed left" : "filament_feed right",
-                 json{{"extruder" + std::to_string(ext), ch}}}};
-}
-
-const std::string kGolden = R"GOLD(full frame
-action=Idle phase=-1 detail='' working=-1 tool=0 slot=0 loaded=true
-  s0 Loaded PLA/Snapmaker/PolyLite Orange #112233 n190-230 b60 w1000 latch=true pend=0 state=load_finish detected=true
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Empty // #FFFFFF n0-0 b0 w-1 latch=false pend=0 state=wait_insert detected=false
-  batch_active=false port_present=1 events=1 gcodes= toasts=0 unloaded=
-load: pick
-action=Idle phase=-1 detail='' working=-1 tool=1 slot=1 loaded=true
-  s0 Available PLA/Snapmaker/PolyLite Orange #112233 n190-230 b60 w1000 latch=true pend=0 state=load_finish detected=true
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Empty // #FFFFFF n0-0 b0 w-1 latch=false pend=0 state=wait_insert detected=false
-  batch_active=false port_present=1 events=1 gcodes= toasts=0 unloaded=
-load: feeding
-action=Loading phase=2 detail='' working=1 tool=1 slot=1 loaded=true
-  s0 Available PLA/Snapmaker/PolyLite Orange #112233 n190-230 b60 w1000 latch=true pend=0 state=load_finish detected=true
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=load_feeding detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Empty // #FFFFFF n0-0 b0 w-1 latch=false pend=0 state=wait_insert detected=false
-  batch_active=false port_present=1 events=1 gcodes= toasts=0 unloaded=
-load: heating
-action=Heating phase=3 detail='' working=1 tool=1 slot=1 loaded=true
-  s0 Available PLA/Snapmaker/PolyLite Orange #112233 n190-230 b60 w1000 latch=true pend=0 state=load_finish detected=true
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=load_heating detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Empty // #FFFFFF n0-0 b0 w-1 latch=false pend=0 state=wait_insert detected=false
-  batch_active=false port_present=1 events=1 gcodes= toasts=0 unloaded=
-load: finish
-action=Idle phase=-1 detail='' working=-1 tool=1 slot=1 loaded=true
-  s0 Available PLA/Snapmaker/PolyLite Orange #112233 n190-230 b60 w1000 latch=true pend=0 state=load_finish detected=true
-  s1 Loaded PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=true pend=0 state=load_finish detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Empty // #FFFFFF n0-0 b0 w-1 latch=false pend=0 state=wait_insert detected=false
-  batch_active=false port_present=1 events=1 gcodes= toasts=0 unloaded=
-unload: prepare
-action=Unloading phase=0 detail='' working=1 tool=1 slot=1 loaded=true
-  s0 Available PLA/Snapmaker/PolyLite Orange #112233 n190-230 b60 w1000 latch=true pend=0 state=load_finish detected=true
-  s1 Loaded PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=true pend=0 state=unload_prepare detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Empty // #FFFFFF n0-0 b0 w-1 latch=false pend=0 state=wait_insert detected=false
-  batch_active=false port_present=1 events=1 gcodes= toasts=0 unloaded=
-unload: finish
-action=Idle phase=-1 detail='' working=-1 tool=1 slot=1 loaded=true
-  s0 Available PLA/Snapmaker/PolyLite Orange #112233 n190-230 b60 w1000 latch=true pend=0 state=load_finish detected=true
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=unload_finish detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Empty // #FFFFFF n0-0 b0 w-1 latch=false pend=0 state=wait_insert detected=false
-  batch_active=false port_present=1 events=1 gcodes= toasts=0 unloaded=1
-insert: port drops
-action=Idle phase=-1 detail='' working=-1 tool=1 slot=1 loaded=true
-  s0 Empty PLA/Snapmaker/PolyLite Orange #112233 n190-230 b60 w1000 latch=false pend=0 state=wait_insert detected=false
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=unload_finish detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Empty // #FFFFFF n0-0 b0 w-1 latch=false pend=0 state=wait_insert detected=false
-  batch_active=false port_present=1 events=1 gcodes= toasts=0 unloaded=1
-insert: port rises
-action=Idle phase=-1 detail='' working=-1 tool=1 slot=1 loaded=true
-  s0 Available PLA/Snapmaker/PolyLite Orange #112233 n190-230 b60 w1000 latch=false pend=2 state=wait_insert detected=true
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=unload_finish detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Empty // #FFFFFF n0-0 b0 w-1 latch=false pend=0 state=wait_insert detected=false
-  batch_active=false port_present=1 events=1 gcodes= toasts=0 unloaded=1
-insert: reader answers NONE
-action=Idle phase=-1 detail='' working=-1 tool=1 slot=1 loaded=true
-  s0 Available PLA/Polymaker/PolyLite Orange #112233 n0-0 b0 w-1 latch=false pend=0 state=wait_insert detected=true
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=unload_finish detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Empty // #FFFFFF n0-0 b0 w-1 latch=false pend=0 state=wait_insert detected=false
-  batch_active=false port_present=1 events=1 gcodes= toasts=1 unloaded=1
-insert: head 3 rises
-action=Idle phase=-1 detail='' working=-1 tool=1 slot=1 loaded=true
-  s0 Available PLA/Polymaker/PolyLite Orange #112233 n0-0 b0 w-1 latch=false pend=0 state=wait_insert detected=true
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=unload_finish detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Available // #FFFFFF n0-0 b0 w-1 latch=false pend=2 state=wait_insert detected=true
-  batch_active=false port_present=1 events=1 gcodes= toasts=0 unloaded=1
-insert: head 3 tag read
-action=Idle phase=-1 detail='' working=-1 tool=1 slot=1 loaded=true
-  s0 Available PLA/Polymaker/PolyLite Orange #112233 n0-0 b0 w-1 latch=false pend=0 state=wait_insert detected=true
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=unload_finish detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Available PETG/Snapmaker/Basic #445566 n0-0 b0 w500 latch=false pend=0 state=wait_insert detected=true
-  batch_active=false port_present=1 events=1 gcodes= toasts=0 unloaded=1
-batch: head 0 mid-load
-action=Loading phase=2 detail='' working=0 tool=1 slot=1 loaded=true
-  s0 Available PLA/Polymaker/PolyLite Orange #112233 n0-0 b0 w-1 latch=false pend=0 state=load_feeding detected=true
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=unload_finish detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Available PETG/Snapmaker/Basic #445566 n0-0 b0 w500 latch=false pend=0 state=wait_insert detected=true
-  batch_active=true port_present=1 events=1 gcodes= toasts=0 unloaded=1
-batch: head 0 fails
-action=Error phase=-1 detail='Feeder 1: Load failed' working=-1 tool=1 slot=1 loaded=true
-  s0 Available PLA/Polymaker/PolyLite Orange #112233 n0-0 b0 w-1 latch=false pend=0 state=load_fail detected=true
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=unload_finish detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Available PETG/Snapmaker/Basic #445566 n0-0 b0 w500 latch=false pend=0 state=wait_insert detected=true
-  batch_active=false port_present=1 events=1 gcodes=AUTO_FEEDING_BATCH ACTION=END toasts=0 unloaded=1
-extruder: temperature only
-action=Error phase=-1 detail='Feeder 1: Load failed' working=-1 tool=1 slot=1 loaded=true
-  s0 Available PLA/Polymaker/PolyLite Orange #112233 n0-0 b0 w-1 latch=false pend=0 state=load_fail detected=true
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=unload_finish detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Available PETG/Snapmaker/Basic #445566 n0-0 b0 w500 latch=false pend=0 state=wait_insert detected=true
-  batch_active=false port_present=1 events=0 gcodes= toasts=0 unloaded=1
-extruder: idle frame
-action=Error phase=-1 detail='Feeder 1: Load failed' working=-1 tool=1 slot=1 loaded=true
-  s0 Available PLA/Polymaker/PolyLite Orange #112233 n0-0 b0 w-1 latch=false pend=0 state=load_fail detected=true
-  s1 Available PETG/Generic/ #AA0000 n0-0 b0 w-1 latch=false pend=0 state=unload_finish detected=true
-  s2 Available ABS/Generic/ #00BB00 n0-0 b0 w-1 latch=false pend=0 state=preload_finish detected=true
-  s3 Available PETG/Snapmaker/Basic #445566 n0-0 b0 w500 latch=false pend=0 state=wait_insert detected=true
-  batch_active=false port_present=1 events=0 gcodes= toasts=0 unloaded=1
-)GOLD";
-
 inline json u1_all_parked_frame() {
     return json{{"extruder", json{{"state", "PARKED"}}},
                 {"extruder1", json{{"state", "PARKED"}}},
@@ -830,21 +606,6 @@ inline json make_detect_card(int head, const json& card_uid) {
                                  : json{{"MAIN_TYPE", "NONE"}});
     }
     return json{{"filament_detect", json{{"info", info}}}};
-}
-
-inline void translucent_head_echoed(FilamentRecordHarness& h) {
-    h.frame(make_feed_status(1, "load_finish"));
-    REQUIRE(h.backend.get_slot_info(1).is_present());
-    SlotInfo clear;
-    clear.brand = "Inland";
-    clear.material = "PETG";
-    clear.color_rgb = 0xE8E8FF;
-    clear.translucent = true;
-    helix::test::edit_slot_as_user(h.backend, 1, clear);
-    json echo = make_task_filament({"NONE", "PETG", "NONE", "NONE"});
-    echo["print_task_config"]["filament_color_rgba"] =
-        json::array({"FFFFFFFF", "E8E8FF80", "FFFFFFFF", "FFFFFFFF"});
-    h.frame(echo);
 }
 
 inline json make_official_task(int head, const std::string& type, const std::string& rgba) {

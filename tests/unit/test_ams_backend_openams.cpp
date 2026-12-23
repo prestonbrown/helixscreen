@@ -1,16 +1,14 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Cases 1 to 27 of test_ams_backend_openams.cpp before it was split, in its order. Mostly
-// [general], [shared_hub], [discovery], [filament_slot_override][1710], [filament_slot_override],
-// and more
-
 #include "ui_ams_detail.h"
 #include "ui_test_utils.h"
 
 #include "../helix_test_fixture.h"
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/ams_backend_openams_fixtures.h"
 #include "../test_helpers/mock_printer.h"
+#include "ams_backend_afc.h"
 #include "ams_backend_openams.h"
 #include "ams_error.h"
 #include "ams_state.h"
@@ -22,27 +20,23 @@
 #include "filament_op_execute.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
+#include "humidity_sensor_types.h"
 #include "lane_source_store.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
 #include "print_start_inputs.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
-#include "test_helpers/backend_user_edit.h"
+#include "test_helpers/afc_test_access.h"
 #include "test_helpers/openams_status_json.h"
 #include "test_helpers/openams_test_access.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_env.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 #include "ui/ams_drawing_utils.h"
 
 #include <cstdint>
-#include <filesystem>
-#include <functional>
+#include <map>
 #include <memory>
-#include <optional>
-#include <set>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -51,21 +45,13 @@
 #include "hv/json.hpp"
 
 using helix::AmsAction;
-using helix::AmsBackendOpenAms;
 using helix::AmsResult;
 using helix::AmsType;
 using helix::PathTopology;
-using helix::SlotStatus;
 using json = nlohmann::json;
 using namespace openams_json;
-
-using helix::test::backup_pair_manager;
-using helix::test::component_status;
-using helix::test::ComponentRig;
-using helix::test::kClearHt;
 using helix::test::OpenAmsHarness;
 using helix::test::TmpCacheDir;
-using helix::test::tool_group;
 
 // Discovery: who claims the printer
 
@@ -108,94 +94,7 @@ TEST_CASE("OpenAMS claims the printer only once its status shows the UI API",
     }
 }
 
-TEST_CASE("AFC keeps the printer when oams_manager is also present", "[ams][openams][discovery]") {
-    const auto afc_first = json::array({"AFC", "AFC_OpenAMS AMS_1", "oams_manager"});
-    const auto oams_first = json::array({"oams_manager", "AFC_OpenAMS AMS_1", "AFC"});
-    for (const auto& objects : {afc_first, oams_first}) {
-        helix::PrinterDiscovery discovery;
-        discovery.parse_objects(objects);
-
-        CHECK(discovery.mmu_type() == AmsType::AFC);
-        CHECK(discovery.claim_status_query().empty());
-        discovery.settle_status_claims(
-            json{{"oams_manager", {{"api_version", 1}, {"schema", "openams.manager"}}}});
-        CHECK(discovery.mmu_type() == AmsType::AFC);
-        REQUIRE(discovery.detected_ams_systems().size() == 1);
-        CHECK(discovery.detected_ams_systems()[0].type == AmsType::AFC);
-    }
-}
-
 // Status model
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS publishes its FPS as a one-sided pressure",
-                 "[ams][openams]") {
-    OpenAmsHarness backend;
-    using Status = helix::ui::ClogMeterStatus;
-    struct Row {
-        const char* name;
-        float pressure;
-        json set_point;
-        bool loaded;
-        int value_pct;
-        int target_pct;               // -1: no tick
-        std::optional<Status> status; // unset when not checked
-    };
-    const std::vector<Row> rows{
-        {"above set_point", 0.62f, 0.5, true, 62, 50, std::nullopt},
-        {"below set_point", 0.3f, 0.5, true, 30, 50, Status::Ok},
-        {"no set_point", 0.62f, nullptr, true, 62, -1, std::nullopt},
-        {"empty gauge on a loaded lane", 0.03f, 0.5, true, 3, 50, Status::Warning},
-        {"empty gauge on an idle lane", 0.03f, 0.5, false, 3, 50, Status::Ok},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        json m = row.loaded ? manager(json::array({lane("loaded", "T1", 2)}))
-                            : manager(json::array({lane("unloaded")}));
-        m["lanes"][0]["pressure"] = row.pressure;
-        m["lanes"][0]["set_point"] = row.set_point;
-        backend.feed(m);
-        const auto info = backend.get_system_info();
-        // The sensor is compression only and never reaches the two-ended scale.
-        CHECK(info.pressure_sensor_bias() <= -1.5f);
-        CHECK(info.units[0].buffer_health->fps_reported);
-        CHECK(info.units[0].buffer_health->filament_loaded == row.loaded);
-        const auto r = helix::buffer_reading(info, 0);
-        CHECK(r.is_fill());
-        CHECK(r.bias == 0.0f);
-        CHECK(r.value_pct == row.value_pct);
-        CHECK(r.target_pct == row.target_pct);
-        CHECK(r.text_only() == (row.target_pct < 0));
-        if (row.status) {
-            CHECK(r.status == *row.status);
-        }
-    }
-
-    // Several lanes: the one feeding the current slot wins the system view, and
-    // each unit's own view draws its own lane.
-    json m = manager(json::array({lane("unloaded"), lane("loaded", "T3", 9)}));
-    m["lanes"][0]["pressure"] = 0.9;
-    m["lanes"][0]["set_point"] = 0.5;
-    m["lanes"][1]["id"] = "fps2";
-    m["lanes"][1]["pressure"] = 0.3;
-    m["lanes"][1]["set_point"] = 0.5;
-    m["units"].push_back(json{{"id", "2"},
-                              {"name", "unit2"},
-                              {"kind", "oams"},
-                              {"topology", "hub"},
-                              {"lane", "fps2"},
-                              {"connected", true},
-                              {"slots", json::array({slot(9, 0, true, true)})}});
-    m["groups"].push_back(json{{"name", "T3"}, {"lane", "fps2"}, {"slots", {9}}});
-    backend.feed(m);
-
-    const auto info = backend.get_system_info();
-    REQUIRE(info.units.size() == 2);
-    REQUIRE(info.current_slot == 4);
-    CHECK(helix::buffer_reading(info, -1).value_pct == 30);
-    CHECK(helix::buffer_reading(info, 0).value_pct == 90);
-    CHECK(helix::buffer_reading(info, 0).status == Status::Warning);
-    CHECK(helix::buffer_reading(info, 1).value_pct == 30);
-}
 
 TEST_CASE_METHOD(HelixTestFixture, "OpenAMS keeps the snapshot across partial status updates",
                  "[ams][openams]") {
@@ -214,28 +113,6 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS keeps the snapshot across partial st
     status["units"][1]["topology"] = "linear";
     mixed.feed(status);
     CHECK(mixed.get_topology() == PathTopology::MIXED);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS without a supported API presents nothing, not an error",
-                 "[ams][openams]") {
-    OpenAmsHarness backend;
-
-    SECTION("a manager that predates the API") {
-        backend.feed(json{{"current_group", "T0"}});
-    }
-    SECTION("an unknown API version") {
-        json m = manager();
-        m["api_version"] = 2;
-        backend.feed(m);
-    }
-
-    const auto info = backend.get_system_info();
-    CHECK(info.total_slots == 0);
-    CHECK(info.units.empty());
-    CHECK(info.action == AmsAction::IDLE);
-    CHECK(info.operation_detail.empty());
-    CHECK(backend.load_filament(0).result != AmsResult::SUCCESS);
-    CHECK(backend.operations.empty());
 }
 
 // Load and tool change, through the public entry points
@@ -257,30 +134,6 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS load dispatches the advertised comma
     CHECK(backend.get_system_info().pending_target_slot == -1);
     CHECK(std::find(backend.events.begin(), backend.events.end(),
                     helix::AmsBackend::kEventLoadComplete) != backend.events.end());
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS drops its dispatched load on a Klipper restart",
-                 "[ams][openams][klipper_restart_expiry]") {
-    OpenAmsHarness backend;
-    backend.feed(manager());
-    REQUIRE(backend.load_filament(1).success());
-    REQUIRE(backend.get_current_action() == AmsAction::LOADING);
-
-    backend.on_klipper_restarted();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
-
-    // The next frame must not re-raise the dispatched action over what the
-    // manager reports.
-    backend.feed(manager());
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
-    CHECK(backend.get_system_info().pending_target_slot == -1);
-
-    // Nor does the dispatched command's late answer report an outcome.
-    backend.events.clear();
-    backend.complete_operation();
-    CHECK(std::find(backend.events.begin(), backend.events.end(),
-                    helix::AmsBackend::kEventLoadComplete) == backend.events.end());
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "OpenAMS load failure unwinds and keeps the reason",
@@ -695,4 +548,86 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS units share a hub and its FPS only o
     OpenAmsHarness legacy; // a manager without lanes_by_fps names none
     legacy.feed(shared_manager(0));
     CHECK(legacy.get_system_info().units[0].slots[0].extruder_name.empty());
+}
+
+using namespace helix;
+
+namespace helix {
+
+class AfcOamsHelper : public AmsBackendAfc {
+  public:
+    explicit AfcOamsHelper(const std::vector<std::string>& names)
+        : AmsBackendAfc(nullptr, nullptr) {
+        AfcTestAccess::initialize_slots(*this, names);
+    }
+
+    void feed(const nlohmann::json& params) {
+        nlohmann::json notification;
+        notification["params"] = nlohmann::json::array({params, 0.0});
+        handle_status_update(notification);
+    }
+
+    void feed_configfile(const std::map<std::string, std::string>& oams_by_unit) {
+        nlohmann::json settings = nlohmann::json::object();
+        for (const auto& [unit, oams] : oams_by_unit) {
+            settings["afc_openams " + unit] = {{"oams", oams}};
+        }
+        const nlohmann::json response = {
+            {"result", {{"status", {{"configfile", {{"settings", settings}}}}}}}};
+        auto topo = parse_configfile_topology(response);
+        std::lock_guard<std::mutex> lock(mutex_);
+        AfcTestAccess::unit_oams_names(*this) = std::move(topo.oams_names);
+        AfcTestAccess::apply_unit_environment(*this);
+    }
+
+    [[nodiscard]] std::optional<EnvironmentData> env(int unit) const {
+        return get_system_info().units.at(static_cast<size_t>(unit)).environment;
+    }
+};
+
+} // namespace helix
+
+namespace {
+nlohmann::json two_openams_units() {
+    return {{"AFC", {{"units", {"OpenAMS AMS_1", "OpenAMS AMS_2"}}}},
+            {"AFC_OpenAMS AMS_1", {{"lanes", {"lane1", "lane2"}}, {"hubs", {"Hub_1"}}}},
+            {"AFC_OpenAMS AMS_2", {{"lanes", {"lane3", "lane4"}}, {"hubs", {"Hub_2"}}}}};
+}
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "OpenAMS sensors attach to the unit named by configfile (#1150)",
+                 "[1150][ams][afc]") {
+    helix::test::RegisteredBackend<AfcOamsHelper> reg{
+        std::vector<std::string>{"lane1", "lane2", "lane3", "lane4"}};
+    AfcOamsHelper& afc = *reg;
+    afc.feed(two_openams_units());
+    // Sensor names deliberately cross the unit order: AMS_1 owns oams2.
+    afc.feed_configfile({{"ams_1", "oams2"}, {"ams_2", "oams1"}});
+
+    afc.feed({{"aht3x oams1", {{"temperature", 31.5}, {"humidity", 18.0}}},
+              {"temperature_oams oams2", {{"temperature", 24.0}, {"humidity", 44.0}}}});
+
+    REQUIRE(afc.env(0).has_value());
+    CHECK(afc.env(0)->humidity_pct == Catch::Approx(44.0f));
+    CHECK(afc.env(0)->has_humidity);
+    CHECK(afc.env(1)->humidity_pct == Catch::Approx(18.0f));
+    CHECK(afc.env(1)->temperature_c == Catch::Approx(31.5f));
+    CHECK(afc.traits().has_environment_sensors);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "OpenAMS delta frames keep the other reading (#1150)",
+                 "[1150][ams][afc]") {
+    helix::test::RegisteredBackend<AfcOamsHelper> reg{
+        std::vector<std::string>{"lane1", "lane2", "lane3", "lane4"}};
+    AfcOamsHelper& afc = *reg;
+    afc.feed(two_openams_units());
+    afc.feed_configfile({{"ams_1", "oams1"}});
+
+    afc.feed({{"temperature_oams oams1", {{"temperature", 24.0}, {"humidity", 44.0}}}});
+    afc.feed({{"temperature_oams oams1", {{"temperature", 25.0}}}});
+
+    CHECK(afc.env(0)->temperature_c == Catch::Approx(25.0f));
+    CHECK(afc.env(0)->humidity_pct == Catch::Approx(44.0f));
+    // The unit that no sensor names has none.
+    CHECK_FALSE(afc.env(1).has_value());
 }

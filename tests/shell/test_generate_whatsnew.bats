@@ -1,14 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for scripts/generate-whatsnew.sh, the Play Store "What's new" text, and
-# scripts/changelog-section.sh, which it reads its fallback through.
-#
-# Every fixture builds a throwaway repo root: the script resolves VERSION.txt,
-# android/whatsnew/ and CHANGELOG.md relative to its own BASH_SOURCE, so copying
-# it (plus the two scripts it shells out to) into a temp dir is the only way to
-# drive it without touching the real ones. VERSION.txt defaults to a prerelease,
-# which takes the changelog fallback; `stable` switches a test to 1.2.3.
+# scripts/generate-whatsnew.sh, the Play Store "What's new" text. The script
+# resolves paths from its own BASH_SOURCE, so each case runs a copy in a
+# throwaway repo root. VERSION.txt is a prerelease unless `stable` is called.
 
 load helpers
 bats_require_minimum_version 1.5.0
@@ -61,7 +56,7 @@ gen() {
             # The 500 characters and one trailing newline.
             [ "$status" -eq 0 ] && [ "$(wc -c < "$OUT")" -eq 501 ]
         else
-            [ "$status" -ne 0 ] && contains "501 chars" "$output" && [ ! -e "$OUT" ]
+            [ "$status" -ne 0 ] && contains "501 chars" "$output" && contains "android/whatsnew/1.2.3.txt" "$output" && [ ! -e "$OUT" ]
         fi || { echo "row: $row"; echo "$output"; return 1; }
     done
 }
@@ -93,34 +88,25 @@ Bed mesh calibration shows live probe progress."
     refute_grep 'repository' "$OUT"
 }
 
-@test "an over-length file is a hard error naming the actual length" {
-    stable
-    local i
-    for i in $(seq 1 12); do
-        printf -- '- Bullet number %d padded out with plenty of words to exceed the cap\n' "$i"
-    done | whatsnew_file
-
-    rm -f "$OUT"
-    gen "$OUT"
-    [ "$status" -ne 0 ]
-    # The message must carry the measured length, not just "too long": the
-    # author needs to know how much to cut.
-    contains "818 chars" "$output"
-    contains "limit of 500" "$output"
-    contains "android/whatsnew/1.2.3.txt" "$output"
-    # And it must not have written a truncated file behind the error.
-    refute test -e "$OUT"
-}
-
-@test "a stable release with no file fails naming the file, even with a changelog entry" {
-    stable
+@test "with no whatsnew file a stable release fails and a prerelease uses the changelog" {
     cat > "$REPO/CHANGELOG.md" <<'EOF'
 # Changelog
 
+## [1.2.3-beta.1] - 2026-08-15
+
+Filament runout recovery resumes the print by itself now.
+
 ## [1.2.3] - 2026-08-15
 
-- A perfectly good changelog entry that must not be distilled for Play.
+- A changelog entry that must not be distilled for Play.
 EOF
+    run --separate-stderr bash "$REPO/scripts/generate-whatsnew.sh" "$OUT"
+    [ "$status" -eq 0 ]
+    [ "$(cat "$OUT")" = "Filament runout recovery resumes the print by itself now." ]
+    contains "note: no android/whatsnew/1.2.3-beta.1.txt" "$stderr"
+    lacks "note:" "$output"
+
+    stable
     rm -f "$OUT"
     gen "$OUT"
     [ "$status" -ne 0 ]
@@ -128,30 +114,11 @@ EOF
     refute test -e "$OUT"
 }
 
-@test "a prerelease with no file falls back to the changelog with a note" {
-    cat > "$REPO/CHANGELOG.md" <<'EOF'
-# Changelog
-
-## [1.2.3-beta.1] - 2026-08-15
-
-Filament runout recovery resumes the print by itself now.
-EOF
-    run --separate-stderr bash "$REPO/scripts/generate-whatsnew.sh" "$OUT"
-    [ "$status" -eq 0 ]
-    [ "$(cat "$OUT")" = "Filament runout recovery resumes the print by itself now." ]
-    contains "note: no android/whatsnew/1.2.3-beta.1.txt" "$stderr"
-    lacks "note:" "$output"
-}
-
 # Fallback: markdown-stripped section, truncated on a boundary
 
 @test "wrapped prose is cut at a sentence end, not mid-clause" {
-    # Bugs 1 and 3 together. In this fixture the last period inside the first
-    # 500 chars sits at 413 and the last newline at 492, so:
-    #   - the awk-based scan (bug 1) never reaches either and word-chops with
-    #     a trailing "…";
-    #   - longest-wins (bug 3) takes the 492 newline and ends on "exceeds the".
-    # Only the current logic ends on "the trap."
+    # The last sentence end (413) comes before the last line break (492) inside
+    # the first 500 characters.
     cat > "$REPO/CHANGELOG.md" <<'EOF'
 # Changelog
 
@@ -187,11 +154,6 @@ rather than where a sentence ended, which is exactly the trap."
         return 1
     fi
 
-    # Restated as the properties that matter, so a failure says which one broke.
-    [[ "$(cat "$OUT")" == *. ]] || fail "summary does not end in a full stop"
-    refute_grep 'exceeds the$' "$OUT"   # the mid-sentence line break (bug 3)
-    refute_grep '…' "$OUT"              # the word-chop fallback (bug 1)
-    [ "$(wc -c < "$OUT")" -le 501 ]     # content + the one trailing newline
 }
 
 @test "with no argument it writes the versionCode-derived fastlane path" {

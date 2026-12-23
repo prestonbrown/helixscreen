@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The ultrawide content width cap as NavigationManager writes it onto overlays and
-// main panels. The pure rule is in test_content_width_cap.cpp.
+// main panels.
 
-#include "ui_dialog.h"
 #include "ui_emergency_stop.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
@@ -243,102 +242,6 @@ TEST_CASE_METHOD(UltrawideFixture, "A cached overlay reopened after the stack is
 
     CHECK(lv_obj_get_style_pad_right(w, LV_PART_MAIN) == pad_right);
     CHECK(lv_obj_get_width(header) == header_width);
-}
-
-TEST_CASE_METHOD(UltrawideFixture, "A main panel that opts out keeps the full width",
-                 "[content-cap][panel]") {
-    // The container caps or not with the shown panel's declaration.
-    auto& nav = NavigationManager::instance();
-    const PanelId shown = PanelId::Controls;
-    lv_obj_t* panel = root_panels_[static_cast<int>(shown)];
-    const int32_t full = lv_obj_get_width(panel_container_);
-    FakePanel capped(/*full_width=*/false);
-    nav.register_panel_instance(shown, &capped);
-    nav.set_active(shown);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(lv_obj_is_hidden(panel));
-    lv_obj_update_layout(lv_screen_active());
-    CHECK(lv_obj_get_width(panel) == cap_for(full));
-
-    FakePanel opted_out(/*full_width=*/true);
-    nav.register_panel_instance(shown, &opted_out);
-    lv_obj_update_layout(lv_screen_active());
-    CHECK(lv_obj_get_width(panel) == full);
-
-    nav.register_panel_instance(shown, nullptr);
-}
-
-namespace {
-
-/// A full-screen panel container built with @p base_pad_right, laid out.
-lv_obj_t* make_panel_container(int32_t base_pad_right) {
-    lv_obj_t* c = lv_obj_create(lv_screen_active());
-    lv_obj_set_size(c, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_pad_all(c, 0, LV_PART_MAIN);
-    lv_obj_set_style_border_width(c, 0, LV_PART_MAIN);
-    lv_obj_set_style_pad_right(c, base_pad_right, LV_PART_MAIN);
-    lv_obj_update_layout(c);
-    return c;
-}
-
-/// A shown panel widget filling @p container.
-lv_obj_t* make_panel_widget(lv_obj_t* container) {
-    lv_obj_t* w = lv_obj_create(container);
-    lv_obj_set_width(w, lv_pct(100));
-    return w;
-}
-
-} // namespace
-
-TEST_CASE_METHOD(UltrawideFixture, "A panel widget swapped into a shown slot carries the cap",
-                 "[content-cap][panel]") {
-    helix::ui::PanelRegistry registry;
-    const int slot = static_cast<int>(PanelId::Controls);
-    FakePanel panel(/*full_width=*/false);
-    registry.set_instance(slot, &panel);
-
-    lv_obj_t* first_container = make_panel_container(kBasePadRight);
-    registry.replace_widget(slot, make_panel_widget(first_container));
-
-    // The panel rebuilds its widget into a fresh layout.
-    constexpr int32_t kFreshPad = 10;
-    lv_obj_t* fresh_container = make_panel_container(kFreshPad);
-    const int32_t overflow =
-        lv_obj_get_width(fresh_container) - cap_for(lv_obj_get_width(fresh_container));
-    REQUIRE(overflow > 0);
-    registry.replace_widget(slot, make_panel_widget(fresh_container));
-
-    CHECK(lv_obj_get_style_pad_right(fresh_container, LV_PART_MAIN) == kFreshPad + overflow);
-}
-
-TEST_CASE_METHOD(UltrawideFixture,
-                 "A dialog is capped on an ultrawide screen unless it caps itself",
-                 "[content-cap][dialog-cap]") {
-    ui_dialog_register();
-    auto make = [](const char* max_width) {
-        const char* attrs[] = {"width", "70%", "style_max_width", max_width, nullptr, nullptr};
-        if (!max_width)
-            attrs[2] = nullptr;
-        auto* d = static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "ui_dialog", attrs));
-        REQUIRE(d != nullptr);
-        lv_obj_update_layout(lv_screen_active());
-        return d;
-    };
-
-    // 70% of 1480 is 1036; the cap is 1.8 x 320.
-    lv_obj_t* plain = make(nullptr);
-    CHECK(lv_obj_get_width(plain) == dialog_max_width(320));
-    // A dialog with its own, narrower cap keeps it.
-    lv_obj_t* own = make("420");
-    CHECK(lv_obj_get_width(own) == 420);
-    lv_obj_delete(plain);
-    lv_obj_delete(own);
-
-    // On 800x480 the cap is above any dialog: 70% stays 560.
-    resize(800, 480);
-    lv_obj_t* standard = make(nullptr);
-    CHECK(lv_obj_get_width(standard) == 560);
-    lv_obj_delete(standard);
 }
 
 TEST_CASE_METHOD(UltrawideFixture, "A dialog's content shows in full when the screen has room",

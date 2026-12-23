@@ -1,12 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Tests for scripts/merge_compile_commands.py — the post-build step every make
-# target runs (mk/rules.mk). Its exit code becomes the target's, so a
-# successful link-only build must not read as failure: .ccj fragments are a
-# byproduct of COMPILING, and none are written when every object came from the
-# cache. A target that returns failure on success teaches callers to stop
-# reading its exit code.
 
 load helpers
 
@@ -36,15 +29,6 @@ write_fragment() { # $1 fragment path, $2 source file
     # The note says what happened, on stdout, even without --quiet.
     [[ "$output" == *"nothing recompiled"* ]]
 }
-
-# unreadable fragments
-#
-# `emit-compile-command` writes a fragment with a shell redirect, so one can be
-# read half-written: a build killed mid-compile leaves its in-flight fragments
-# truncated, and so does catching a peer's build in the act. A skipped fragment
-# is a source file with no entry in the database, which surfaces only as clangd
-# and syntax_check.py answering about that file with no flags - nothing points
-# back here. So the count is carried, never swallowed.
 
 # A fragment the writer had not finished.
 write_truncated() { # $1 fragment path
@@ -78,10 +62,4 @@ write_truncated() { # $1 fragment path
         "$TMP_DIR/db.json"
     [ "$status" -eq 0 ]
 }
-
-# the make callers
-#
-# Both recipes in mk/rules.mk capture the merge's stdout into a summary line, so
-# stderr is the only place a refusal can be read. A green build with no
-# compile database and no message is the shape this whole step is here to avoid.
 

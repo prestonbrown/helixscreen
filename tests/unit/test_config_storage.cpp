@@ -1,58 +1,35 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/mock_config_storage.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/unique_temp_dir.h"
+#include "app_constants.h"
 #include "config.h"
 #include "config_storage.h"
 #include "core/file_io.h"
+#include "helix_test_fixture.h"
+#include "json_utils.h"
+#include "moonraker_config_manager.h"
 #include "panel_widget_config.h"
+#include "test_helpers/config_dir_guard.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
+#include <string>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 namespace fs = std::filesystem;
 
 using helix::ConfigDirGuard;
-
-TEST_CASE("file storage load() tells absent, stored and unreadable apart", "[config][storage]") {
-    const fs::path dir = helix::test::unique_temp_dir("helix-storage");
-    fs::remove_all(dir);
-    fs::create_directories(dir);
-    const std::string path = (dir / "settings.json").string();
-    auto storage = helix::make_file_config_storage(path);
-
-    std::string read_error;
-    REQUIRE_FALSE(storage->load(read_error).has_value()); // missing = nullopt
-    REQUIRE(read_error.empty());
-    REQUIRE(storage->store("{\"config_version\": 19}\n"));
-    auto doc = storage->load(read_error);
-    REQUIRE(doc.has_value());
-    REQUIRE(doc->find("config_version") != std::string::npos);
-    REQUIRE(helix::test::staging_files_beside(path) == 0); // no temp litter after store
-
-    // Unreadable is a read error, or Config::init() would take a locked-down
-    // config for an absent one and reset it to defaults. Root opens it anyway.
-    if (::geteuid() != 0) {
-        REQUIRE(::chmod(path.c_str(), 0) == 0);
-        REQUIRE_FALSE(storage->load(read_error).has_value());
-        REQUIRE_FALSE(read_error.empty());
-        REQUIRE(::chmod(path.c_str(), 0644) == 0);
-    }
-
-    storage->preserve_corrupt();
-    REQUIRE_FALSE(storage->load(read_error).has_value());
-    REQUIRE(fs::exists(path + ".corrupt"));
-
-    fs::remove_all(dir);
-}
 
 // Every symlinked layout links settings.json into a store outside the install
 // root; replacing the link with a file puts the settings back where the next
@@ -80,33 +57,6 @@ TEST_CASE("file storage behind a symlink keeps the link through store and preser
     CHECK(helix::text_io::read_file(target.string()) == "{\"config_version\": 2}\n");
 
     fs::remove_all(dir);
-}
-
-TEST_CASE("Config::init() end-to-end: chmod-000 config routes into corrupt-preserve",
-          "[config][storage]") {
-    if (::geteuid() == 0) {
-        SKIP("Test requires non-root euid — root bypasses permission bits, chmod 000 still opens");
-    }
-
-    ConfigDirGuard guard("chmod000");
-    std::string config_path = (guard.dir / "settings-test.json").string();
-    {
-        std::ofstream f(config_path);
-        f << R"({"config_version": 19, "wizard_completed": true})";
-    }
-    REQUIRE(::chmod(config_path.c_str(), 0) == 0);
-
-    helix::Config cfg;
-    // Filename only — ConfigDirGuard's HELIX_CONFIG_DIR supplies the directory.
-    cfg.init("settings-test.json");
-
-    // Recovery path taken: the unreadable document was preserved for
-    // diagnosis exactly as a corrupt/unparseable one would be. If this were
-    // (incorrectly) treated as "absent", no .corrupt file would ever appear.
-    REQUIRE(fs::exists(config_path + ".corrupt"));
-
-    cfg.clear_path();
-    ::chmod(config_path.c_str(), 0644);
 }
 
 // The K-Touch keeps settings.json on a 128 KB LittleFS partition of 4 KB
@@ -196,62 +146,234 @@ TEST_CASE("small-footprint storage keeps no .pre-migration copy", "[config][stor
                                                  helix::kCurrentConfigVersion, true));
 }
 
-// A below-floor document is replaced by defaults and its copy is the only one
-// left, so small storage still writes it, compact. Serialized from memory here
-// because the document did not come from the snapshot's sibling file.
-TEST_CASE("small-footprint storage writes a below-floor copy compact", "[config][storage]") {
-    ScopedRuntimeConfig scoped_config;
-    get_runtime_config()->test_mode = true;
-    ConfigDirGuard guard("belowfloor");
-    const std::string path = (guard.dir / "settings.json").string();
-    auto mock = std::make_unique<helix::test::MockConfigStorage>(
-        std::string(R"({"config_version": 3, "wizard_completed": true, "marker": "kept"})"));
-    mock->small = true;
+// Resolving a filename Moonraker reported to a path the file API takes
+//
+// server.config names each loaded file relative to the root config's directory,
+// or by absolute path outside it; the file API addresses files under its
+// "config" root. K1 and U1 report names under that root, K2 a vendor file the
+// API does not serve, AD5M another tree whose tail is served. So the result is
+// a list of candidates, and a speculative one needs an exact content match
+// before anything is written.
 
-    helix::Config cfg;
-    cfg.set_storage(std::move(mock));
-    cfg.init(path);
+using helix::MoonrakerConfigManager;
 
-    const auto copy = helix::text_io::read_file(path + ".pre-migration");
-    REQUIRE(copy.has_value());
-    CHECK(copy->find('\n') == std::string::npos);
-    const auto doc = nlohmann::json::parse(*copy, nullptr, false);
-    REQUIRE(doc.is_object());
-    CHECK(doc.value("marker", "") == "kept");
-    cfg.clear_path();
+TEST_CASE("candidate_config_paths ranks the paths a reported filename may be served under",
+          "[config_candidates][speculative]") {
+    const char* const k2_root = "/mnt/UDISK/printer_data/config";
+    struct Row {
+        const char* reported;
+        const char* root; // "": none reported
+        std::vector<std::string> expected;
+        bool speculative;
+    };
+    const Row rows[] = {
+        {"moonraker.conf", "/usr/data/printer_data/config", {"moonraker.conf"}, false},
+        {"extended/moonraker/04_remote_screen.cfg",
+         "/oem/printer_data/config",
+         {"extended/moonraker/04_remote_screen.cfg"},
+         false},
+        {"sub/helixscreen.conf", "", {"sub/helixscreen.conf"}, false},
+        // Under the root: the prefix is stripped, a trailing slash or not.
+        {"/usr/data/printer_data/config/sub/dir/x.conf",
+         "/usr/data/printer_data/config",
+         {"sub/dir/x.conf"},
+         false},
+        {"/opt/config/helixscreen.conf", "/opt/config/", {"helixscreen.conf"}, false},
+        // Outside the root: the tail after the last "config", then the basename, once each.
+        {"/root/printer_data/config/moonraker.conf", "/opt/config", {"moonraker.conf"}, true},
+        {"/root/printer_data/config/mod_data/user.moonraker.conf",
+         "/opt/config",
+         {"mod_data/user.moonraker.conf", "user.moonraker.conf"},
+         true},
+        {"/config/printer_data/config/mod_data/x.conf",
+         "/opt/config",
+         {"mod_data/x.conf", "x.conf"},
+         true},
+        {"/usr/share/moonraker/moonraker.conf", k2_root, {"moonraker.conf"}, true},
+        {"/root/printer_data/config/moonraker.conf", "", {"moonraker.conf"}, true},
+        // A lookalike sibling of the root is outside it.
+        {"/mnt/UDISK/printer_data/config_backup/helixscreen.conf",
+         k2_root,
+         {"helixscreen.conf"},
+         true},
+        // A traversal never becomes a write target.
+        {"../outside.conf", k2_root, {}, false},
+        {"/mnt/UDISK/printer_data/config/../evil.conf", k2_root, {}, false},
+        {"/root/printer_data/config/../evil.conf", "/opt/config", {}, false},
+        {"/root/printer_data/config/mod_data/../../evil.conf", "/opt/config", {}, false},
+        // Nothing that names a file.
+        {"", "/opt/config", {}, false},
+        {"   ", "/opt/config", {}, false},
+        {"/", "/opt/config", {}, true},
+        {"/opt/config", "/opt/config", {}, false},
+        {"/opt/config/", "/opt/config", {}, false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.reported, row.root);
+        CHECK(MoonrakerConfigManager::candidate_config_paths(row.reported, row.root) ==
+              row.expected);
+        CHECK(MoonrakerConfigManager::candidates_are_speculative(row.reported, row.root) ==
+              row.speculative);
+    }
 }
 
-TEST_CASE("init tops up a stored file's missing keys and leaves its own values alone",
-          "[config][storage]") {
-    ScopedRuntimeConfig scoped_config;
-    get_runtime_config()->test_mode = true;
-    ConfigDirGuard guard("topup");
-    const std::string path = (guard.dir / "settings.json").string();
-    const auto read_stored = [&path] {
-        std::ifstream file(path);
-        return nlohmann::json::parse(file);
+// A binary that only reads the config (the watchdog's crash dialog) loads
+// with LoadPolicy::kReadOnly. It runs no versioned migration and saves
+// nothing, so the file stays as it is until the app migrates it, whatever
+// such a binary does afterwards.
+
+namespace {
+
+using helix::Config;
+namespace fs = std::filesystem;
+
+std::string text_of(const std::string& path) {
+    std::ifstream ifs(path);
+    std::ostringstream ss;
+    ss << ifs.rdbuf();
+    return ss.str();
+}
+
+/// settings.json from an older build: the calibration still where the
+/// structural moves find it, and Flying Toasters as the screensaver.
+nlohmann::json document_at(int config_version) {
+    return {
+        {"config_version", config_version},
+        {"wizard_completed", true},
+        {"printers", {{"default", {{"moonraker_host", "127.0.0.1"}}}}},
+        {"display",
+         {{"screensaver_type", 1}, {"calibration", {{"valid", true}, {"recheck_pending", false}}}}},
     };
-    // A first boot migrates the fixture, so only the top-up below can dirty the file.
-    fs::copy_file("tests/fixtures/config/ktouch_3_printers.json", path);
-    helix::Config{}.init(path);
-    const bool junk_calibration = GENERATE(false, true);
-    nlohmann::json doc = read_stored();
-    doc["display"] = {{"sleep_sec", 7}};
-    doc["input"] = {{"scroll_limit", 3}, {"calibration", {{"a", 2.0}}}};
-    if (junk_calibration) {
-        doc["input"]["calibration"] = "junk";
+}
+
+/// The settings.json a release tarball ships: no version, wizard not run.
+nlohmann::json packaged_document() {
+    return {
+        {"wizard_completed", false},
+        {"printers", {{"default", {{"moonraker_host", "127.0.0.1"}}}}},
+    };
+}
+
+/// What the display backend does when it invalidates a stale calibration.
+/// Returns what its save() returned.
+bool invalidate_calibration(Config& config) {
+    config.set<bool>("/input/calibration/valid", false);
+    config.set<bool>("/input/calibration/recheck_pending", false);
+    return config.save();
+}
+
+/// A Config of its own on a sandboxed settings.json. The base fixture empties
+/// the rolling-backup tiers the process shares, so what a case finds there is
+/// what that case's own load wrote.
+class ReadOnlyLoadFixture : public HelixTestFixture {
+  public:
+    ReadOnlyLoadFixture() : config_path(guard_.dir.string() + "/settings.json") {}
+    ~ReadOnlyLoadFixture() override {
+        config.clear_path();
     }
-    std::ofstream(path) << doc.dump();
 
-    helix::Config{}.init(path);
+    helix::ConfigDirGuard guard_{"read_only_load"};
+    std::string config_path;
+    Config config;
+};
 
-    // Read from disk: a top-up the file never receives repeats on every boot.
-    nlohmann::json stored = read_stored();
-    CHECK(stored["display"]["sleep_sec"] == 7);
-    CHECK(stored["display"]["dim_sec"] == 600);
-    CHECK(stored["input"]["scroll_limit"] == 3);
-    CHECK(stored["input"].contains("scroll_throw"));
-    CHECK_FALSE(stored["input"].contains("long_press_time"));
-    CHECK(stored["input"]["calibration"]["a"] == (junk_calibration ? 1.0 : 2.0));
-    CHECK(stored["input"]["calibration"]["valid"] == false);
+constexpr Config::LoadPolicy kReadOnly = Config::LoadPolicy::kReadOnly;
+
+} // namespace
+
+TEST_CASE_METHOD(ReadOnlyLoadFixture,
+                 "Config: a read-only load leaves a file the app must still handle as it is",
+                 "[config][read_only_load]") {
+    struct Row {
+        const char* name;
+        std::string original; // empty: no file
+    };
+    const Row row =
+        GENERATE(Row{"outdated", document_at(15).dump(2)},
+                 Row{"newer build's", document_at(helix::kCurrentConfigVersion + 1).dump(2)},
+                 Row{"corrupt", "{ this is not a JSON document"}, Row{"missing", ""});
+    INFO(row.name);
+    const bool present = !row.original.empty();
+    if (present) {
+        std::ofstream(config_path) << row.original;
+    }
+
+    config.init(config_path, kReadOnly);
+
+    if (row.name == std::string("outdated")) {
+        // In memory the reader still finds the calibration where the code reads it.
+        REQUIRE(config.get<bool>("/input/calibration/valid", false));
+        CHECK(config.get<int>("/config_version", 0) == 15);
+    }
+    CHECK(fs::exists(config_path) == present);
+    CHECK(text_of(config_path) == row.original);
+    CHECK_FALSE(fs::exists(config_path + ".corrupt"));
+
+    // The crash dialog's backend tries to persist an invalidated calibration.
+    CHECK_FALSE(invalidate_calibration(config));
+    CHECK(fs::exists(config_path) == present);
+    CHECK(text_of(config_path) == row.original);
+}
+
+TEST_CASE_METHOD(ReadOnlyLoadFixture,
+                 "Config: a read-only load leaves the fresh-install marker to the app",
+                 "[config][read_only_load]") {
+    const std::string original = packaged_document().dump(2);
+    std::ofstream(config_path) << original;
+    const std::string marker =
+        (guard_.dir / helix::app_constants::update::kFreshInstallMarker).string();
+    std::ofstream(marker) << "fresh";
+
+    config.init(config_path, kReadOnly);
+
+    CHECK(fs::exists(marker));
+    CHECK(text_of(config_path) == original);
+
+    // The app's load is the one that consumes the marker.
+    config.init(config_path);
+    CHECK_FALSE(fs::exists(marker));
+}
+
+TEST_CASE_METHOD(ReadOnlyLoadFixture, "Config: a read-only load writes no rolling backup",
+                 "[config][read_only_load]") {
+    const std::string primary = helix::app_constants::update::config_backup_primary();
+    const std::string fallback = helix::app_constants::update::config_backup_fallback();
+    REQUIRE_FALSE(fs::exists(primary));
+    std::ofstream(config_path) << document_at(helix::kCurrentConfigVersion).dump(2);
+
+    config.init(config_path, kReadOnly);
+
+    CHECK_FALSE(fs::exists(primary));
+    CHECK_FALSE(fs::exists(fallback));
+
+    // The app's load does write one, so these are the paths a backup lands at.
+    config.init(config_path);
+    CHECK(fs::exists(primary));
+}
+
+TEST_CASE("Config::init() end-to-end: chmod-000 config routes into corrupt-preserve",
+          "[config][storage]") {
+    if (::geteuid() == 0) {
+        SKIP("Test requires non-root euid — root bypasses permission bits, chmod 000 still opens");
+    }
+
+    ConfigDirGuard guard("chmod000");
+    std::string config_path = (guard.dir / "settings-test.json").string();
+    {
+        std::ofstream f(config_path);
+        f << R"({"config_version": 19, "wizard_completed": true})";
+    }
+    REQUIRE(::chmod(config_path.c_str(), 0) == 0);
+
+    helix::Config cfg;
+    // Filename only — ConfigDirGuard's HELIX_CONFIG_DIR supplies the directory.
+    cfg.init("settings-test.json");
+
+    // Recovery path taken: the unreadable document was preserved for
+    // diagnosis exactly as a corrupt/unparseable one would be. If this were
+    // (incorrectly) treated as "absent", no .corrupt file would ever appear.
+    REQUIRE(fs::exists(config_path + ".corrupt"));
+
+    cfg.clear_path();
+    ::chmod(config_path.c_str(), 0644);
 }

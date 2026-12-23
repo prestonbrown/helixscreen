@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for scripts/resolve-backtrace.sh
 # Verifies backtrace address resolution against symbol map files.
 
@@ -24,20 +23,6 @@ EOF
 teardown() {
     rm -rf "$TEST_DIR"
 }
-
-@test "resolves address to nearest symbol" {
-    export HELIX_SYM_FILE="$TEST_DIR/test.sym"
-    run bash "$SCRIPT" 0.9.9 pi 0x400150
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"main+0x50"* ]]
-}
-
-# --issue mode
-#
-# The worker emits the backtrace in two shapes: a table when symbols resolved
-# server-side, and a bare code block when they didn't (#1240). Register values
-# live in their own tables and are NOT code addresses — resolving SP or r0-r12
-# as if they were frames invents symbols that were never on the stack.
 
 # Stub `gh issue view` so --issue mode reads a fixture instead of the network.
 stub_gh_issue() {
@@ -125,19 +110,6 @@ UNRESOLVED_ISSUE='## Crash Summary
     [[ "$output" != *"0x4d1"* ]]
 }
 
-# Local-binary targeting and addr2line batching
-#
-# build/bin/helix-screen is a native desktop build, so it may only be offered
-# as an addr2line target for a native-platform (x86) request — every other
-# platform is restricted to its own build/<platform>/bin/helix-screen. And
-# addr2line runs at most twice per invocation, never once per address: a
-# batched -p (pretty) call first, then the same batched call without -p (for
-# a binutils too old for -p) only if the first produced nothing usable.
-#
-# Each test stubs addr2line as the cross-prefixed name find_addr2line() picks
-# for the platform under test, logging its argv so invocation count and
-# target can be asserted on.
-
 @test "a pi request never resolves against the native build/bin/helix-screen" {
     export HELIX_SYM_FILE="$TEST_DIR/test.sym"
     local script_path a2l_log
@@ -155,11 +127,13 @@ UNRESOLVED_ISSUE='## Crash Summary
     refute_grep "build/bin/helix-screen" "$a2l_log"
 }
 
-@test "does not shift an absolute-linked (non-PIE) symbol map by its load base" {
+@test "resolves to the nearest symbol, and does not shift a non-PIE map by its load base" {
     export HELIX_SYM_FILE="$TEST_DIR/test.sym"
-    run bash "$SCRIPT" --base 0x400000 0.9.9 k1 0x400150
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"main+0x50"* ]]
+    local base
+    for base in "" "--base 0x400000"; do
+        run bash "$SCRIPT" $base 0.9.9 k1 0x400150
+        [ "$status" -eq 0 ] && [[ "$output" == *"main+0x50"* ]] || { echo "row '$base': $output"; return 1; }
+    done
 }
 
 @test "still subtracts the load base from a PIE symbol map" {
@@ -192,4 +166,3 @@ EOF2
     contains "using platform pi-fbdev" "$output"
     contains "against v0.9.9/pi-fbdev" "$output"
 }
-

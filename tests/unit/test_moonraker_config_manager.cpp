@@ -26,34 +26,6 @@ bool defines_all(const std::string& content, const std::vector<std::string>& req
 
 } // namespace
 
-// has_section
-
-TEST_CASE("has_section matches a whole, uncommented section header", "[config_manager]") {
-    struct Row {
-        const char* content;
-        const char* section;
-        bool expected;
-    };
-    const Row rows[] = {
-        {"[spoolman]\nserver: http://localhost:7912\n", "spoolman", true},
-        {"[server]\nhost: localhost\n", "spoolman", false},
-        {"", "spoolman", false},
-        {"# [spoolman]\n# server: http://localhost:7912\n", "spoolman", false},
-        {"[update_manager timelapse]\ntype: git_repo\n", "update_manager timelapse", true},
-        {"[spoolman_extra]\nkey: value\n", "spoolman", false},
-        {"[spoolman]   \nserver: http://localhost:7912\n", "spoolman", true},
-        {"[spoolman]\r\nserver: http://localhost:7912\r\n", "spoolman", true},
-        {"  [spoolman]\nserver: http://localhost:7912\n", "spoolman", true},
-        // A bare name and a spaced variant of it never satisfy each other
-        {"[update_manager mainsail]\n", "update_manager", false},
-        {"[update_manager]\n", "update_manager mainsail", false},
-    };
-    for (const Row& r : rows) {
-        INFO("content: " << r.content << " section: " << r.section);
-        CHECK(MoonrakerConfigManager::has_section(r.content, r.section) == r.expected);
-    }
-}
-
 // add_section
 
 TEST_CASE("add_section appends a section with its entries in order", "[config_manager]") {
@@ -161,33 +133,6 @@ TEST_CASE("remove_section deletes the section, its entries and its comment block
 
 // has_include_line, add_include_line, get_section_value
 
-// The K2 needs `[include /mnt/UDISK/printer_data/config/helixscreen.conf]` in a vendor
-// moonraker.conf under /usr/share/moonraker: a bare "helixscreen.conf" there resolves
-// against the vendor directory, and Moonraker refuses to start on an include it cannot match.
-TEST_CASE("has_include_line finds only an uncommented include of exactly that target",
-          "[config_manager][include_line]") {
-    const std::string relative = "helixscreen.conf";
-    const std::string absolute = "/mnt/UDISK/printer_data/config/helixscreen.conf";
-    struct Row {
-        std::string content;
-        std::string target;
-        bool expected;
-    };
-    const Row rows[] = {
-        {"[include helixscreen.conf]\n[server]\nhost: localhost\n", relative, true},
-        {"[server]\nhost: localhost\n", relative, false},
-        {"# [include helixscreen.conf]\n[server]\nhost: localhost\n", relative, false},
-        {"[server]\nhost: 0.0.0.0\n[include " + absolute + "]\n", absolute, true},
-        // The K2 trap: a relative include exists and points somewhere else entirely
-        {"[include helixscreen.conf]\n[server]\n", absolute, false},
-        {"[include " + absolute + "]\n", relative, false},
-    };
-    for (const Row& r : rows) {
-        INFO("content: " << r.content << " target: " << r.target);
-        CHECK(MoonrakerConfigManager::has_include_line(r.content, r.target) == r.expected);
-    }
-}
-
 TEST_CASE("add_include_line inserts once, after leading comments, before the first section",
           "[config_manager][include_line]") {
     for (const std::string target :
@@ -206,30 +151,6 @@ TEST_CASE("add_include_line inserts once, after leading comments, before the fir
     }
     // With no target named, both default to helixscreen.conf
     CHECK(MoonrakerConfigManager::has_include_line(MoonrakerConfigManager::add_include_line("")));
-}
-
-TEST_CASE("get_section_value reads a key inside its own section only", "[config_manager]") {
-    struct Row {
-        const char* content;
-        const char* section;
-        const char* key;
-        const char* expected; // "" = not found
-    };
-    const Row rows[] = {
-        {"[spoolman]\nserver: http://localhost:7912\nsync_rate: 5\n", "spoolman", "server",
-         "http://localhost:7912"},
-        {"[spoolman]\nserver  :  http://localhost:7912\n", "spoolman", "server",
-         "http://localhost:7912"},
-        {"[spoolman]\nserver: http://localhost:7912\n", "spoolman", "missing_key", ""},
-        {"[server]\nhost: localhost\n", "spoolman", "server", ""},
-        // 'host' lives in [server], not [spoolman]
-        {"[server]\nhost: localhost\n\n[spoolman]\nserver: http://localhost:7912\n", "spoolman",
-         "host", ""},
-    };
-    for (const Row& r : rows) {
-        INFO("content: " << r.content << " key: " << r.key);
-        CHECK(MoonrakerConfigManager::get_section_value(r.content, r.section, r.key) == r.expected);
-    }
 }
 
 // upsert_section: updating an existing section in place. add_section() returns
@@ -570,41 +491,6 @@ TEST_CASE("CB1: upsert targets a spaced section name precisely", "[config_manage
 // Mirrors SpoolmanOverlay's decision: >1 defining file -> ambiguous (refuse),
 // exactly 1 -> update that file in place, 0 -> helixscreen.conf + [include].
 
-namespace {
-enum class SpoolmanTarget { Ambiguous, InPlace, IncludeFile };
-
-struct SpoolmanPlan {
-    SpoolmanTarget mode;
-    std::string target;
-};
-
-SpoolmanPlan decide_spoolman_target(const std::vector<helix::LoadedConfigFile>& files) {
-    auto defining = MoonrakerConfigManager::find_files_defining_section(files, "spoolman");
-    if (defining.size() > 1)
-        return {SpoolmanTarget::Ambiguous, ""};
-    if (defining.size() == 1)
-        return {SpoolmanTarget::InPlace, files[defining[0]].filename};
-    int primary = MoonrakerConfigManager::select_primary_config_index(files);
-    return {SpoolmanTarget::IncludeFile,
-            primary >= 0 ? files[static_cast<size_t>(primary)].filename : ""};
-}
-} // namespace
-
-TEST_CASE("find_files_defining_section locates the defining file", "[config_manager][target]") {
-    auto files = cb1_server_config_files();
-    auto hits = MoonrakerConfigManager::find_files_defining_section(files, "spoolman");
-    REQUIRE(hits.size() == 1);
-    CHECK(files[hits[0]].filename == "moonraker.conf");
-
-    CHECK(MoonrakerConfigManager::find_files_defining_section(files, "not_a_section").empty());
-}
-
-TEST_CASE("CB1 shape: native [spoolman] is updated in place", "[config_manager][target]") {
-    auto plan = decide_spoolman_target(cb1_server_config_files());
-    CHECK(plan.mode == SpoolmanTarget::InPlace);
-    CHECK(plan.target == "moonraker.conf");
-}
-
 TEST_CASE("CB1 shape: in-place write changes the URL and adds no include",
           "[config_manager][target]") {
     auto files = cb1_server_config_files();
@@ -621,80 +507,6 @@ TEST_CASE("CB1 shape: in-place write changes the URL and adds no include",
     size_t first = result.find("[spoolman]");
     CHECK(result.find("[spoolman]", first + 1) == std::string::npos);
     CHECK(defines_all(result, files[0].sections));
-}
-
-TEST_CASE("fresh shape: no [spoolman] anywhere uses the include flow", "[config_manager][target]") {
-    std::vector<helix::LoadedConfigFile> fresh = {
-        {"moonraker.conf", {"server", "file_manager", "history"}}};
-    auto plan = decide_spoolman_target(fresh);
-    CHECK(plan.mode == SpoolmanTarget::IncludeFile);
-    CHECK(plan.target == "moonraker.conf");
-}
-
-TEST_CASE("ambiguous shape: two loaded files defining [spoolman] is refused",
-          "[config_manager][target]") {
-    std::vector<helix::LoadedConfigFile> ambiguous = {{"moonraker.conf", {"server", "spoolman"}},
-                                                      {"helixscreen.conf", {"spoolman"}}};
-    auto plan = decide_spoolman_target(ambiguous);
-    CHECK(plan.mode == SpoolmanTarget::Ambiguous);
-
-    auto hits = MoonrakerConfigManager::find_files_defining_section(ambiguous, "spoolman");
-    REQUIRE(hits.size() == 2);
-    CHECK(ambiguous[hits[0]].filename == "moonraker.conf");
-    CHECK(ambiguous[hits[1]].filename == "helixscreen.conf");
-}
-
-TEST_CASE("migration shape: native [spoolman] plus our own loaded one is ambiguous",
-          "[config_manager][target]") {
-    // Anyone who already ran the broken flow against a config with a native
-    // [spoolman] ends up here. Because helixscreen.conf is loaded via the include
-    // it appears in files[] and is counted, so we refuse rather than silently
-    // reintroducing the duplicate.
-    std::vector<helix::LoadedConfigFile> migration = {
-        {"moonraker.conf",
-         {"server", "authorization", "file_manager", "history", "spoolman", "update_manager"}},
-        {"helixscreen.conf", {"spoolman"}}};
-    auto plan = decide_spoolman_target(migration);
-    CHECK(plan.mode == SpoolmanTarget::Ambiguous);
-}
-
-TEST_CASE("idempotence: fresh setup converges after a second run", "[config_manager][target]") {
-    std::vector<helix::LoadedConfigFile> fresh = {
-        {"moonraker.conf", {"server", "file_manager", "history"}}};
-
-    // run 1: include flow
-    REQUIRE(decide_spoolman_target(fresh).mode == SpoolmanTarget::IncludeFile);
-    std::string moonraker = "[server]\nhost: 0.0.0.0\n[file_manager]\n[history]\n";
-    std::string helix = MoonrakerConfigManager::upsert_section(
-        "", "spoolman", {{"server", "http://a:7912"}}, "Spoolman - added by HelixScreen");
-    moonraker = MoonrakerConfigManager::add_include_line(moonraker);
-    REQUIRE(MoonrakerConfigManager::has_include_line(moonraker));
-
-    // After the restart Moonraker loads helixscreen.conf, so it appears in files[].
-    std::vector<helix::LoadedConfigFile> after_run1 = {
-        {"moonraker.conf", {"server", "file_manager", "history"}},
-        {"helixscreen.conf", {"spoolman"}}};
-
-    // run 2: in place on helixscreen.conf, moonraker.conf untouched
-    auto plan2 = decide_spoolman_target(after_run1);
-    CHECK(plan2.mode == SpoolmanTarget::InPlace);
-    CHECK(plan2.target == "helixscreen.conf");
-
-    const std::string moonraker_before = moonraker;
-    helix = MoonrakerConfigManager::upsert_section(helix, "spoolman", {{"server", "http://a:7912"}},
-                                                   "Spoolman - added by HelixScreen");
-    CHECK(moonraker == moonraker_before);
-
-    // No accumulation of includes or sections.
-    size_t inc = moonraker.find("[include helixscreen.conf]");
-    CHECK(moonraker.find("[include helixscreen.conf]", inc + 1) == std::string::npos);
-    size_t sec = helix.find("[spoolman]");
-    CHECK(helix.find("[spoolman]", sec + 1) == std::string::npos);
-
-    // run 3 is byte-identical
-    auto run3 = MoonrakerConfigManager::upsert_section(
-        helix, "spoolman", {{"server", "http://a:7912"}}, "Spoolman - added by HelixScreen");
-    CHECK(run3 == helix);
 }
 
 // Display and Remove act on the file that actually defines [spoolman].
@@ -745,23 +557,6 @@ RemoveResult simulate_remove(const std::vector<helix::LoadedConfigFile>& files,
 }
 } // namespace
 
-TEST_CASE("CB1 display: URL comes from the native moonraker.conf, not blank",
-          "[config_manager][target]") {
-    auto files = cb1_server_config_files();
-    auto defining = MoonrakerConfigManager::find_files_defining_section(files, "spoolman");
-    REQUIRE(defining.size() == 1);
-    CHECK(files[defining[0]].filename == "moonraker.conf");
-
-    // The overlay reads the value out of the resolved file's content.
-    auto url =
-        MoonrakerConfigManager::get_section_value(cb1_moonraker_conf_text(), "spoolman", "server");
-    CHECK(url == "http://192.168.1.58:7912");
-    CHECK_FALSE(url.empty()); // reading from helixscreen.conf instead would yield an empty URL
-
-    // ...and an absent file really does come up empty.
-    CHECK(MoonrakerConfigManager::get_section_value("", "spoolman", "server").empty());
-}
-
 TEST_CASE("CB1 remove: deletes the native section, config no longer defines [spoolman]",
           "[config_manager][target]") {
     auto files = cb1_server_config_files();
@@ -789,50 +584,6 @@ TEST_CASE("include-flow remove: still deletes from helixscreen.conf", "[config_m
     REQUIRE(r.outcome == RemoveOutcome::Removed);
     CHECK(r.target == "helixscreen.conf");
     CHECK_FALSE(MoonrakerConfigManager::has_section(r.new_content, "spoolman"));
-}
-
-TEST_CASE("ambiguous remove: refuses and modifies neither file", "[config_manager][target]") {
-    std::vector<helix::LoadedConfigFile> files = {{"moonraker.conf", {"server", "spoolman"}},
-                                                  {"helixscreen.conf", {"spoolman"}}};
-    const std::string moonraker = "[server]\n[spoolman]\nserver: http://native:7912\n";
-    const std::string helix = "[spoolman]\nserver: http://ours:7912\n";
-    std::map<std::string, std::string> disk = {{"moonraker.conf", moonraker},
-                                               {"helixscreen.conf", helix}};
-
-    auto r = simulate_remove(files, disk, /*reachable=*/true);
-    CHECK(r.outcome == RemoveOutcome::RefusedAmbiguous);
-    CHECK(r.target.empty());
-    // Neither file was touched — both still define [spoolman].
-    CHECK(disk["moonraker.conf"] == moonraker);
-    CHECK(disk["helixscreen.conf"] == helix);
-    CHECK(MoonrakerConfigManager::has_section(disk["moonraker.conf"], "spoolman"));
-    CHECK(MoonrakerConfigManager::has_section(disk["helixscreen.conf"], "spoolman"));
-}
-
-TEST_CASE("unreachable remove: reports failure, never a false success",
-          "[config_manager][target]") {
-    // K2 shape: Moonraker loads a config we cannot address through the file API.
-    auto files = k2_server_config_files();
-    std::map<std::string, std::string> disk; // nothing under the writable config root
-
-    auto r = simulate_remove(files, disk, /*reachable=*/false);
-    CHECK(r.outcome == RemoveOutcome::RefusedUnreachable);
-    CHECK(r.outcome != RemoveOutcome::Removed);
-    CHECK(r.outcome != RemoveOutcome::NothingToRemove);
-    CHECK(r.target.empty());
-}
-
-TEST_CASE("remove with no [spoolman] anywhere: nothing to remove, not success",
-          "[config_manager][target]") {
-    std::vector<helix::LoadedConfigFile> files = {
-        {"moonraker.conf", {"server", "file_manager", "history"}}};
-    std::map<std::string, std::string> disk = {
-        {"moonraker.conf", "[server]\n[file_manager]\n[history]\n"}};
-
-    auto r = simulate_remove(files, disk, /*reachable=*/true);
-    CHECK(r.outcome == RemoveOutcome::NothingToRemove);
-    CHECK(r.outcome != RemoveOutcome::Removed);
-    CHECK(r.target.empty());
 }
 
 // Absolute filenames that still land inside the writable config root.
@@ -1138,73 +889,5 @@ TEST_CASE("set_existing_value rewrites only the stanza's existing channel line",
         INFO(r.name);
         CHECK(MoonrakerConfigManager::set_existing_value(r.content, "update_manager helixscreen",
                                                          "channel", r.want) == r.expected);
-    }
-}
-
-// find_section_file: where Moonraker reads a section from
-
-TEST_CASE("find_section_file names the file Moonraker reads the stanza from",
-          "[config_manager][update_channel_sync]") {
-    const std::string stanza = "[update_manager helixscreen]\ntype: web\nchannel: stable\n";
-    const std::string server = "[server]\nhost: 0.0.0.0\n";
-    struct Row {
-        const char* name;
-        std::map<std::string, std::string> files;
-        const char* expected; ///< "" = no file
-    };
-    const Row rows[] = {
-        {"moonraker.conf itself", {{"moonraker.conf", server + stanza}}, "moonraker.conf"},
-        {"a direct include",
-         {{"moonraker.conf", server + "[include mainsail.conf]\n"}, {"mainsail.conf", stanza}},
-         "mainsail.conf"},
-        {"a nested include",
-         {{"moonraker.conf", "[include mainsail.conf]\n"},
-          {"mainsail.conf", "[include helix/updates.conf]\n"},
-          {"helix/updates.conf", stanza}},
-         "helix/updates.conf"},
-        // conf.d/a.conf names b.conf, which is conf.d/b.conf, never the root's b.conf
-        {"an include resolves against the including file's directory",
-         {{"moonraker.conf", "[include conf.d/a.conf]\n"},
-          {"conf.d/a.conf", "[include b.conf]\n"},
-          {"conf.d/b.conf", stanza},
-          {"b.conf", "[server]\n"}},
-         "conf.d/b.conf"},
-        {"a glob include",
-         {{"moonraker.conf", server + "[include conf.d/*.conf]\n"},
-          {"conf.d/fluidd.conf", "[update_manager fluidd]\ntype: web\n"},
-          {"conf.d/helix.conf", stanza}},
-         "conf.d/helix.conf"},
-        {"a single star never descends",
-         {{"moonraker.conf", server + "[include conf.d/*.conf]\n"},
-          {"conf.d/nested/other.conf", stanza}},
-         ""},
-        {"an include cycle",
-         {{"moonraker.conf", "[include a.conf]\n"},
-          {"a.conf", "[include b.conf]\n"},
-          {"b.conf", "[include a.conf]\n" + stanza}},
-         "b.conf"},
-        {"a file including itself",
-         {{"moonraker.conf", "[include moonraker.conf]\n" + server}},
-         ""},
-        {"no file defines it",
-         {{"moonraker.conf", server + "[include mainsail.conf]\n"},
-          {"mainsail.conf", "[update_manager mainsail]\n"}},
-         ""},
-        {"only an unincluded file", {{"moonraker.conf", server}, {"mainsail.conf", stanza}}, ""},
-        {"a commented-out include",
-         {{"moonraker.conf", server + "#[include mainsail.conf]\n"}, {"mainsail.conf", stanza}},
-         ""},
-        {"no root file", {{"mainsail.conf", stanza}}, ""},
-        {"a later include overrides",
-         {{"moonraker.conf", stanza + "[include mainsail.conf]\n"}, {"mainsail.conf", stanza}},
-         "mainsail.conf"},
-        {"a later stanza overrides the included one",
-         {{"moonraker.conf", "[include mainsail.conf]\n" + stanza}, {"mainsail.conf", stanza}},
-         "moonraker.conf"},
-    };
-    for (const Row& r : rows) {
-        INFO(r.name);
-        CHECK(MoonrakerConfigManager::find_section_file(
-                  r.files, "moonraker.conf", "update_manager helixscreen") == r.expected);
     }
 }

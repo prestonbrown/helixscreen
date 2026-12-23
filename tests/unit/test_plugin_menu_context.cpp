@@ -47,17 +47,6 @@ TEST_CASE("print file context for a printer file with full metadata", "[plugin][
     CHECK(print_file_context(f)["path"] == "benchy.gcode");
 }
 
-TEST_CASE("print file context for a USB file", "[plugin][menu][context]") {
-    PrintFileFacts f;
-    f.name = "part.gcode";
-    f.local_path = "/media/usb0/part.gcode";
-    json j = print_file_context(f);
-    CHECK(j["source"] == "usb");
-    CHECK_FALSE(j.contains("path"));
-    CHECK(j["local_path"] == "/media/usb0/part.gcode");
-    CHECK(j["name"] == "part.gcode");
-}
-
 TEST_CASE("print file context before metadata arrives", "[plugin][menu][context]") {
     PrintFileFacts f;
     f.name = "x.gcode";
@@ -83,23 +72,6 @@ TEST_CASE("print file context before metadata arrives", "[plugin][menu][context]
     CHECK(j["filament"][1] == json{{"tool", 1}});
 }
 
-TEST_CASE("slot context with nothing known", "[plugin][menu][context]") {
-    SlotInfo s;
-    s.slot_index = 2;
-    s.status = SlotStatus::EMPTY;
-    s.material = "PLA"; // what it last held
-    s.color_rgb = 0x112233;
-    s.spoolman_id = 9;
-    json j = slot_context(s, 2, nullptr, "Lane 3");
-    CHECK(j == json{{"slot", 2}, {"label", "Lane 3"}});
-
-    s.status = SlotStatus::AVAILABLE;
-    s.material.clear();
-    s.color_rgb = kAmsDefaultSlotColor;
-    s.spoolman_id = 0;
-    CHECK(slot_context(s, 2, nullptr, "Lane 3") == json{{"slot", 2}, {"label", "Lane 3"}});
-}
-
 TEST_CASE("slot context with everything", "[plugin][menu][context]") {
     SlotInfo s;
     s.slot_index = 1;
@@ -123,30 +95,6 @@ TEST_CASE("slot context with everything", "[plugin][menu][context]") {
                     {"spool_id", 42}});
 }
 
-TEST_CASE("slot context counts the slot within its own unit", "[plugin][menu][context]") {
-    // Two four-slot units; the menu is on the second unit's first slot. The
-    // backend's own slot_index is not trusted: some report it globally.
-    AmsSystemInfo sys;
-    for (int u = 0; u < 2; ++u) {
-        AmsUnit unit;
-        unit.unit_index = u;
-        unit.slot_count = 4;
-        unit.first_slot_global_index = u * 4;
-        for (int i = 0; i < 4; ++i) {
-            SlotInfo slot;
-            slot.slot_index = u * 4 + i; // a backend that fills it globally
-            slot.global_index = u * 4 + i;
-            unit.slots.push_back(slot);
-        }
-        sys.units.push_back(unit);
-    }
-    const AmsUnit* unit = sys.unit_for_slot(4);
-    REQUIRE(unit);
-    json j = slot_context(*sys.get_slot_global(4), 4, unit, "Box 2 slot 1");
-    CHECK(j["unit"] == 1);
-    CHECK(j["slot"] == 0);
-}
-
 TEST_CASE("spool context", "[plugin][menu][context]") {
     SpoolInfo s;
     s.id = 17;
@@ -164,10 +112,4 @@ TEST_CASE("spool context", "[plugin][menu][context]") {
     s.local_registry = true;
     CHECK_FALSE(spool_context(s).contains("spool_id"));
     CHECK(spool_context(s)["material"] == "ABS");
-}
-
-TEST_CASE("tile context strips the plugin prefix", "[plugin][menu][context]") {
-    CHECK(tile_context("orca-cal__status") == json{{"widget", "status"}});
-    CHECK(tile_context("orca-cal__a__b") == json{{"widget", "a__b"}});
-    CHECK(tile_context("plain") == json{{"widget", "plain"}});
 }

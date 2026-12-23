@@ -266,31 +266,6 @@ TEST_CASE("Scrub: permille, seconds and the elapsed label, clamped", "[timelapse
     CHECK(helix::format::clock(-3.0) == "0:00");
 }
 
-// --- Pacing ---
-
-TEST_CASE("Pacing: wait, send at once, or restart the clock", "[timelapse][player][pace]") {
-    struct Row {
-        const char* name;
-        double elapsed_s, lead_s, wait_s;
-        bool reanchor;
-    };
-    // Frame 10 at 20 fps is due at 0.5 s.
-    const Row table[] = {
-        {"early waits", 0.4, 0.0, 0.1, false},
-        {"lead shortens the wait", 0.4, 0.05, 0.05, false},
-        {"inside the lead", 0.47, 0.05, 0.0, false},
-        {"slightly late", 0.6, 0.0, 0.0, false},
-        {"far behind", 1.0, 0.0, 0.0, true},
-        {"far behind with a lead", 1.0, 0.05, 0.0, true},
-    };
-    for (const auto& row : table) {
-        INFO(row.name);
-        const auto d = pace_frame(10, 20.0, row.elapsed_s, row.lead_s);
-        CHECK(d.wait_s == Catch::Approx(row.wait_s).margin(1e-9));
-        CHECK(d.reanchor == row.reanchor);
-    }
-}
-
 // --- The decoder-to-UI handoff ---
 
 namespace {
@@ -335,22 +310,6 @@ TEST_CASE("Exchange: a frame published early waits for its time, then shows",
     CHECK(s.pixels == std::vector<uint8_t>{7});
     CHECK(x.pending() == 0);
     CHECK(show(x, 10.1).index == -1);
-}
-
-TEST_CASE("Exchange: frames on time are all shown, in order", "[timelapse][player][exchange]") {
-    FrameExchange x;
-    for (int i = 0; i < 30; ++i) {
-        put(x, static_cast<uint8_t>(i), i, 1.0 + i / 30.0);
-        if (i > 0) {
-            CHECK(show(x, 1.0 + (i - 1) / 30.0 + 0.004).index == i - 1);
-        }
-    }
-    CHECK(show(x, 2.0).index == 29);
-    const auto st = x.stats();
-    CHECK(st.published == 30);
-    CHECK(st.shown == 30);
-    CHECK(st.dropped() == 0);
-    check_accounted(x);
 }
 
 TEST_CASE("Exchange: a late UI skips frames and a full queue drops its oldest",
@@ -456,21 +415,6 @@ TEST_CASE("Assembler: the zero-copy reader path completes exactly at the frame s
     CHECK(a.frame() == std::vector<uint8_t>{9, 8, 7, 6});
     CHECK(a.partial() == 0);
     CHECK(a.want() == 4);
-}
-
-TEST_CASE("timelapse: reading without progress stalls, a pause between reads does not",
-          "[timelapse][player]") {
-    StallWatch watch(5.0);
-    watch.reset(100.0);
-    watch.enter(100.0);
-    watch.leave(101.0); // paused here for 60 s
-    watch.enter(161.0);
-    CHECK_FALSE(watch.stalled(161.0));
-    // Reading time on both sides of the pause adds up: 1 s + 4.5 s.
-    CHECK_FALSE(watch.stalled(164.5));
-    CHECK(watch.stalled(165.5));
-    watch.progress(165.5);
-    CHECK_FALSE(watch.stalled(170.0));
 }
 
 TEST_CASE("timelapse: a decoder check keeps a yes and asks a no again later",

@@ -233,7 +233,6 @@ struct TransferOutcome {
     bool ok = false;
     std::string body;
     std::string error;
-    std::thread::id callback_thread{};
 };
 
 /// Run one transfer and wait for its executor-thread callback. The transfer
@@ -244,12 +243,9 @@ TransferOutcome await(const std::function<void(MoonrakerFileTransferAPI::StringC
     std::promise<TransferOutcome> promise;
     auto future = promise.get_future();
     call(
-        [&promise](const std::string& body) {
-            promise.set_value(TransferOutcome{true, body, "", std::this_thread::get_id()});
-        },
+        [&promise](const std::string& body) { promise.set_value(TransferOutcome{true, body, ""}); },
         [&promise](const MoonrakerError& error) {
-            promise.set_value(
-                TransferOutcome{false, "", error.message, std::this_thread::get_id()});
+            promise.set_value(TransferOutcome{false, "", error.message});
         });
     REQUIRE(future.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
     return future.get();
@@ -393,19 +389,6 @@ TEST_CASE("a ranged download of nothing is refused before it is sent", "[api][tr
         harness.api->download_file_range("gcodes", "a.gcode.3mf", 10, 0, ok, err);
     });
     CHECK_FALSE(out.ok);
-}
-
-TEST_CASE("transfer callbacks run on the executor, not the caller", "[api][transfer][range]") {
-    const std::string payload = make_payload(1024);
-    RangeResponder server(/*honour_range=*/true, payload);
-    TransferHarness harness(server.base_url());
-
-    const auto out = await([&](auto ok, auto err) {
-        harness.api->download_file_partial("gcodes", "some_file.gcode", 512, ok, err);
-    });
-
-    REQUIRE(out.ok);
-    REQUIRE(out.callback_thread != std::this_thread::get_id());
 }
 
 // A thumbnail lands by rename, so a reader that opened the cache file before
@@ -561,17 +544,6 @@ TEST_CASE("a download cut off before its body ends fails",
         });
         CHECK_FALSE(out.ok);
     }
-}
-
-TEST_CASE("a whole-file download with no length ends where the server hangs up",
-          "[api][transfer][download]") {
-    const std::string body = "G28\nG1 X10\n";
-    ScriptedResponder server("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + body, false);
-    TransferHarness harness(server.base_url());
-    const auto out =
-        await([&](auto ok, auto err) { harness.api->download_file("gcodes", "a.gcode", ok, err); });
-    REQUIRE(out.ok);
-    CHECK(out.body == body);
 }
 
 TEST_CASE("a ranged read whose first response drops returns only the retried one's bytes",

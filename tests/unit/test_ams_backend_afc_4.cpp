@@ -11,33 +11,6 @@
 // eject_lane() queues consecutive requests and dispatches them one at a time,
 // firing the next only when the previous completes.
 
-TEST_CASE_METHOD(AfcFourRunningLanes, "AFC eject_lane drains queue in order on each completion",
-                 "[ams][afc][eject][serialization]") {
-    helper.defer_lane_unload_complete = true;
-
-    REQUIRE(helper.eject_lane(0).success());
-    REQUIRE(helper.eject_lane(1).success());
-    REQUIRE(helper.eject_lane(2).success());
-    REQUIRE(helper.eject_lane(3).success());
-
-    // After each completion, the next queued eject should fire.
-    helper.complete_pending_unload();
-    REQUIRE(helper.captured_gcodes.size() == 2);
-    REQUIRE(helper.captured_gcodes[1] == "LANE_UNLOAD LANE=lane2");
-
-    helper.complete_pending_unload();
-    REQUIRE(helper.captured_gcodes.size() == 3);
-    REQUIRE(helper.captured_gcodes[2] == "LANE_UNLOAD LANE=lane3");
-
-    helper.complete_pending_unload();
-    REQUIRE(helper.captured_gcodes.size() == 4);
-    REQUIRE(helper.captured_gcodes[3] == "LANE_UNLOAD LANE=lane4");
-
-    // Queue empty — further completions do nothing.
-    helper.complete_pending_unload();
-    REQUIRE(helper.captured_gcodes.size() == 4);
-}
-
 TEST_CASE_METHOD(AfcFourRunningLanes,
                  "AFC eject_lane deduplicates consecutive duplicate slot requests",
                  "[ams][afc][eject][serialization]") {
@@ -85,44 +58,6 @@ TEST_CASE_METHOD(AfcFourRunningLanes, "AFC cancel drops queued ejects but lets i
 
 // Slot status mapping: AFC "Loaded" vs tool_loaded
 
-TEST_CASE("AFC lane status: only filament at the toolhead is LOADED", "[ams][afc][status]") {
-    struct Row {
-        const char* what;
-        bool tool_loaded;
-        const char* status;
-        SlotStatus expected;
-    };
-    // Hub-loaded filament is ready to load to the toolhead, so AVAILABLE; OpenAMS
-    // uses the "Tooled" status string as its own toolhead-loaded indicator.
-    const Row row =
-        GENERATE(Row{"hub-loaded", false, "Loaded", SlotStatus::AVAILABLE},
-                 Row{"tool_loaded", true, "Loaded", SlotStatus::LOADED},
-                 Row{"Tooled without tool_loaded", false, "Tooled", SlotStatus::LOADED});
-    CAPTURE(row.what);
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes(4);
-    helper.initialize_slots_from_discovery();
-    helper.feed_afc_stepper("lane1", {{"prep", true},
-                                      {"load", true},
-                                      {"loaded_to_hub", true},
-                                      {"tool_loaded", row.tool_loaded},
-                                      {"material", "ASA"},
-                                      {"color", "#000000"},
-                                      {"map", "T0"},
-                                      {"status", row.status},
-                                      {"weight", 570}});
-
-    auto info = helper.get_system_info();
-    auto* slot = info.get_slot_global(0);
-    REQUIRE(slot != nullptr);
-    REQUIRE(slot->status == row.expected);
-    if (row.expected == SlotStatus::AVAILABLE) {
-        // Not the "current" loaded slot either.
-        REQUIRE(info.current_slot == -1);
-        REQUIRE_FALSE(info.filament_loaded);
-    }
-}
-
 TEST_CASE_METHOD(AfcFourLanes, "AFC filament_loaded follows the stepper's tool_loaded",
                  "[ams][afc][status]") {
     // No top-level "filament_loaded": lane stepper data alone drives the loaded state.
@@ -145,33 +80,6 @@ TEST_CASE_METHOD(AfcFourLanes, "AFC filament_loaded follows the stepper's tool_l
     info = lane4(false);
     REQUIRE_FALSE(info.filament_loaded);
     REQUIRE(info.get_slot_global(3)->status == SlotStatus::AVAILABLE);
-}
-
-// filament_loaded derived from stepper tool_loaded (no top-level AFC field)
-
-TEST_CASE("AFC current_tool cleared on unload (current_load null)",
-          "[ams][afc][status][current_tool]") {
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    // First: load lane2
-    helper.feed_afc_state({{"current_load", "lane2"},
-                           {"current_state", "Idle"},
-                           {"lanes", {"lane1", "lane2", "lane3", "lane4"}}});
-
-    auto info = helper.get_system_info();
-    REQUIRE(info.current_tool == 1); // lane2 → slot 1 → T1
-    REQUIRE(info.filament_loaded);
-
-    // Then: unload — current_load becomes null
-    helper.feed_afc_state({{"current_load", nullptr},
-                           {"current_state", "Idle"},
-                           {"lanes", {"lane1", "lane2", "lane3", "lane4"}}});
-
-    info = helper.get_system_info();
-    REQUIRE(info.current_tool == -1); // cleared
-    REQUIRE(info.current_slot == -1);
-    REQUIRE_FALSE(info.filament_loaded);
 }
 
 // manages_active_spool() Tests
@@ -236,42 +144,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Unload at end is a device action over the
     CHECK_FALSE(helper.auto_unloads_after_print());
 }
 
-TEST_CASE("AFC toolchanger load and tool change follow AFC's map, not extruder order",
-          "[ams][afc][toolchanger][1824]") {
-    AmsBackendAfcTestHelper helper;
-    setup_interleaved_toolchanger(helper);
-    REQUIRE(helper.get_slot_count() == 7);
-    REQUIRE(helper.get_slot_name(0) == "lane1");
-    REQUIRE(helper.get_slot_name(5) == "e1");
-
-    SECTION("load lane1 (T0, on e3) names the lane") {
-        REQUIRE(helper.load_filament(0));
-        REQUIRE(helper.captured_gcodes == std::vector<std::string>{"CHANGE_TOOL LANE=lane1"});
-    }
-
-    SECTION("load e1 (T3, on e1) names the lane") {
-        REQUIRE(helper.load_filament(5));
-        REQUIRE(helper.captured_gcodes == std::vector<std::string>{"CHANGE_TOOL LANE=e1"});
-    }
-
-    // A tool change on a toolchanger mounts the head the T number's lane feeds
-    // and moves no filament; T{n} would run CHANGE_TOOL and swap lanes.
-    SECTION("change_tool(0) mounts e3, the head lane1 (T0) feeds") {
-        REQUIRE(helper.change_tool(0));
-        REQUIRE(helper.captured_gcodes == std::vector<std::string>{"AFC_SELECT_TOOL TOOL=e3"});
-    }
-
-    SECTION("change_tool(3) mounts e1") {
-        REQUIRE(helper.change_tool(3));
-        REQUIRE(helper.captured_gcodes == std::vector<std::string>{"AFC_SELECT_TOOL TOOL=e1"});
-    }
-
-    SECTION("change_tool(5) mounts e2, past the end of the extruder list") {
-        REQUIRE(helper.change_tool(5));
-        REQUIRE(helper.captured_gcodes == std::vector<std::string>{"AFC_SELECT_TOOL TOOL=e2"});
-    }
-}
-
 TEST_CASE("AFC toolchanger: a T number with no lane refuses instead of guessing a head",
           "[ams][afc][toolchanger][1824]") {
     AmsBackendAfcTestHelper helper;
@@ -327,91 +199,6 @@ TEST_CASE("AFC toolchanger: a head with no toolchanger_unit warns and still send
     CHECK(log.has_line_with({"sets no toolchanger_unit"}) == row.warns);
 }
 
-TEST_CASE("AFC change_tool takes a T number above the lane count when a lane carries it",
-          "[ams][afc][toolchanger][tool_mapping]") {
-    // T numbers belong to lanes, not to lane positions: lane4 mapped to T7 on
-    // a four-lane unit is a legal map, and T7 is the tool that runs it.
-    SECTION("single extruder sends T7") {
-        AmsBackendAfcTestHelper helper;
-        helper.initialize_test_lanes_with_slots(4);
-        helper.set_running(true);
-        helper.feed_afc_stepper("lane4", {{"map", "T7"}});
-        helper.captured_gcodes.clear();
-        REQUIRE(helper.change_tool(7));
-        CHECK(helper.captured_gcodes == std::vector<std::string>{"T7"});
-    }
-
-    SECTION("a toolchanger mounts the head T9's lane feeds") {
-        AmsBackendAfcTestHelper helper;
-        setup_interleaved_toolchanger(helper);
-        helper.feed_afc_stepper("lane4", {{"map", "T9"}, {"extruder", "e3"}});
-        helper.captured_gcodes.clear();
-        REQUIRE(helper.change_tool(9));
-        CHECK(helper.captured_gcodes == std::vector<std::string>{"AFC_SELECT_TOOL TOOL=e3"});
-    }
-
-    SECTION("a T number AFC has not registered is still refused") {
-        AmsBackendAfcTestHelper helper;
-        helper.initialize_test_lanes_with_slots(4);
-        helper.set_running(true);
-        helper.feed_afc_state({{"maps", {"T0", "T1", "T2", "T3"}}});
-        helper.captured_gcodes.clear();
-        CHECK_FALSE(helper.change_tool(5));
-        CHECK(helper.captured_gcodes.empty());
-    }
-
-    SECTION("before AFC publishes its maps, a T number past the lanes that no lane carries is "
-            "refused") {
-        AmsBackendAfcTestHelper helper;
-        helper.initialize_test_lanes_with_slots(4);
-        helper.set_running(true);
-        helper.captured_gcodes.clear();
-        CHECK(helper.change_tool(999).result == AmsResult::INVALID_TOOL);
-        CHECK(helper.change_tool(4).result == AmsResult::INVALID_TOOL);
-        CHECK(helper.captured_gcodes.empty());
-        REQUIRE(helper.change_tool(3));
-        CHECK(helper.captured_gcodes == std::vector<std::string>{"T3"});
-    }
-}
-
-TEST_CASE("AFC SET_MAP takes a T number above the lane count when a lane carries it",
-          "[ams][afc][tool_mapping][remap]") {
-    // AFC's SET_MAP accepts MAP=T<n> when some lane's map registers T<n>, and
-    // refuses any other. lane4 runs T7 on a four-lane unit, so moving T7 onto
-    // lane2 (a user remap, or the restore of one) is a legal command.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.feed_afc_stepper("lane4", {{"map", "T7"}});
-    helper.captured_gcodes.clear();
-
-    CHECK(helper.can_set_tool_mapping(7, 1).success());
-    REQUIRE(helper.set_tool_mapping(7, 1).success());
-    CHECK(helper.captured_gcodes == std::vector<std::string>{"SET_MAP LANE=lane2 MAP=T7"});
-
-    SECTION("a T number AFC has not registered is refused, as AFC refuses it") {
-        helper.feed_afc_state({{"maps", {"T0", "T1", "T2", "T3", "T7"}}});
-        helper.captured_gcodes.clear();
-        CHECK_FALSE(helper.can_set_tool_mapping(5, 1).success());
-        CHECK_FALSE(helper.set_tool_mapping(5, 1).success());
-        CHECK(helper.captured_gcodes.empty());
-    }
-}
-
-TEST_CASE("AFC lane settings show the tool a multi-tool lane is running",
-          "[ams][afc][tool_mapping][lane_settings]") {
-    // lane1 carries T1 and T5 and is running T5. Both route to it, so the first
-    // match in the tool table is T1, which is not what the lane is doing.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.feed_afc_stepper("lane1", {{"map", {"T1", "T5"}}, {"current_map", "T5"}});
-    helper.feed_afc_stepper("lane2", {{"map", {"T0"}}});
-    REQUIRE(helper.get_tool_mapping()[1] == 0);
-    REQUIRE(helper.get_tool_mapping()[5] == 0);
-
-    CHECK(helix::ui::lane_settings::assigned_tool(helper, 0) == 5);
-    CHECK(helix::ui::lane_settings::assigned_tool(helper, 1) == 0);
-}
-
 TEST_CASE("AFC: a two-step swap applies both halves", "[ams][afc][tool_mapping][remap]") {
     // A remap or restore loop exchanging two lanes sends SET_MAP for one tool
     // and then the other. AFC's SET_MAP swaps the two lanes' maps, so after the
@@ -453,30 +240,6 @@ TEST_CASE("AFC: an extra tool on a multi-tool lane routes to that lane",
     CHECK(helper.can_set_tool_mapping(4, 2).success());
     REQUIRE(helper.change_tool(4));
     CHECK(helper.captured_gcodes == std::vector<std::string>{"T4"});
-}
-
-TEST_CASE("AFC toolchanger: Load on a seated machine plans load_filament, not change_tool",
-          "[ams][afc][toolchanger][dispatch][1824]") {
-    // change_tool() on a toolchanger only mounts a head. A swap Load must reach
-    // load_filament() (`CHANGE_TOOL LANE=`), which unloads the seated lane itself.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-    helper.setup_toolchanger(2);
-    helper.set_filament_loaded(true);
-    helper.set_current_slot(0);
-
-    // Read the caps the way the Load button does, so the trait has to cross
-    // read_backend_caps() to reach the planner.
-    AmsSystemInfo info;
-    const helix::ui::BackendCaps caps = helix::ui::read_backend_caps(&helper, info, 1);
-    REQUIRE(caps.needs_unload_before_load); // the swap arm would otherwise fire
-    REQUIRE(caps.load_swaps_seated_lane);
-
-    auto plan = helix::ui::plan_load(info, caps, /*target_slot=*/1, /*macro_available=*/false,
-                                     /*macro_user_configured=*/false);
-    CHECK(plan.ams_call == helix::ui::AmsCall::Load);
-    CHECK(plan.ams_arg == 1);
 }
 
 // AFC's CHANGE_TOOL logs "Filament loaded in bypass, not doing tool load" and
@@ -551,55 +314,6 @@ TEST_CASE_METHOD(AfcBypassOn, "AFC refuses a lane load while bypass mode is on",
         CHECK(helper.disable_bypass().result == AmsResult::WRONG_STATE);
         CHECK(helper.captured_gcodes.empty());
     }
-}
-
-TEST_CASE_METHOD(AfcFourRunningLanes, "AFC loads a lane once bypass mode is off",
-                 "[ams][afc][bypass][bypass-load-refusal]") {
-    helper.set_supports_bypass(true);
-    helper.feed_afc_state({{"bypass_state", true}});
-    helper.feed_afc_state({{"bypass_state", false}});
-    helper.captured_gcodes.clear();
-
-    REQUIRE(helper.load_filament(1));
-    CHECK(helper.captured_gcodes == std::vector<std::string>{"CHANGE_TOOL LANE=lane2"});
-}
-
-// TOOL_UNLOAD LANE=<lane> picks up the lane's tool first, so a requested lane is
-// unloaded even in toolchanger mode (#999). Under bypass no lane feeds the head:
-// naming one would unload an empty bay while the external spool stayed threaded.
-TEST_CASE("AFC unload_filament names a lane only when one is asked for",
-          "[ams][afc][toolchanger][bypass]") {
-    struct Row {
-        const char* name;
-        int tools; // 0 = single extruder
-        bool bypass;
-        std::optional<int> slot; // nullopt = unload whatever is loaded
-        const char* gcode;
-    };
-    const Row row = GENERATE(Row{"toolchanger, no slot", 2, false, std::nullopt, "TOOL_UNLOAD"},
-                             Row{"toolchanger, slot 0", 4, false, 0, "TOOL_UNLOAD LANE=lane1"},
-                             Row{"toolchanger, slot 3", 4, false, 3, "TOOL_UNLOAD LANE=lane4"},
-                             Row{"bypass sentinel", 0, true, -2, "TOOL_UNLOAD"},
-                             Row{"single extruder, no slot", 0, false, std::nullopt, "TOOL_UNLOAD"},
-                             Row{"single extruder, slot 3", 0, false, 3, "TOOL_UNLOAD LANE=lane4"});
-    INFO(row.name);
-
-    AfcFourRunningLanes rig;
-    auto& helper = rig.helper;
-    helper.set_filament_loaded(true);
-    if (row.tools > 0) {
-        helper.setup_toolchanger(row.tools);
-    }
-    if (row.bypass) {
-        helper.set_supports_bypass(true);
-        helper.set_current_slot(-2);
-    }
-
-    const auto result =
-        row.slot ? helper.unload_filament(*row.slot) : helper.unload_active_filament();
-
-    REQUIRE(result);
-    CHECK(helper.captured_gcodes == std::vector<std::string>{row.gcode});
 }
 
 // The filament panel's Unload reads current_slot and filament_loaded for the

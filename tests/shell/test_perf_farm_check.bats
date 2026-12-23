@@ -80,13 +80,3 @@ printf "{\"status\": {\"print_stats\": {\"state\": \"%s\"}}}" "$1"'
     lacks "SERVICE DID NOT RESTART" "$output"
 }
 
-# The device answers the measuring call with these lines; the reachability probe succeeds.
-device_answers() {
-    export ANSWER="$1"
-    mock_command_script ssh '
-for last; do :; done
-case "$last" in true) exit 0 ;; esac
-cat >/dev/null
-printf "%b\n" "$ANSWER"'
-}
-

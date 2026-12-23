@@ -333,38 +333,6 @@ TEST_CASE("trusted_request verifies every hop of a redirect", "[tls]") {
     SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
 }
 
-TEST_CASE("a shared context is freed between requests and still verifies when rebuilt", "[tls]") {
-    TempDir dir;
-    TestCert trusted("IP:127.0.0.1");
-    TestCert untrusted("IP:127.0.0.1");
-    TlsServer ours(trusted,
-                   [](const std::string&, const std::string&) { return ok_response("ok"); });
-    TlsServer evil(untrusted,
-                   [](const std::string&, const std::string&) { return ok_response("evil"); });
-    const std::string pem = trusted.write_pem(dir.path);
-    detail::SharedCtx shared(
-        [&] { return detail::SharedCtx::Built{make_client_ctx({pem, {}}), true}; });
-
-    {
-        auto first = shared.acquire().ctx;
-        auto overlapping = shared.acquire().ctx;
-        CHECK(first.get() == overlapping.get());
-        auto resp = detail::trusted_request(get(ours.url("/ok")), first.get());
-        REQUIRE(resp);
-        CHECK(resp->body == "ok");
-    }
-    REQUIRE(shared.builds() == 1);
-
-    // Every lease dropped: the next request builds a fresh context.
-    auto second = shared.acquire().ctx;
-    REQUIRE(second);
-    CHECK(shared.builds() == 2);
-    auto again = detail::trusted_request(get(ours.url("/ok")), second.get());
-    REQUIRE(again);
-    CHECK(again->body == "ok");
-    CHECK_FALSE(detail::trusted_request(get(evil.url("/payload")), second.get()));
-}
-
 TEST_CASE("a context that cannot be built sends nothing, the first time or later", "[tls]") {
     TempDir dir;
     TestCert trusted("IP:127.0.0.1");
@@ -388,38 +356,6 @@ TEST_CASE("a context that cannot be built sends nothing, the first time or later
     CHECK(failure.kind == helix::tls::FailureKind::TlsHandshake);
     CHECK(failure.host == "127.0.0.1");
     CHECK(ours.hits() == sent);
-}
-
-TEST_CASE("with no CA store at all, a request still goes out", "[tls]") {
-    TestCert self_signed("IP:127.0.0.1");
-    TlsServer server(self_signed,
-                     [](const std::string&, const std::string&) { return ok_response("ok"); });
-    detail::SharedCtx shared([] { return detail::SharedCtx::Built{}; });
-
-    auto resp = detail::trusted_request(get(server.url("/ok")), shared);
-    REQUIRE(resp);
-    CHECK(resp->body == "ok");
-}
-
-TEST_CASE("a trust session loads the CA store once for every request it spans", "[tls]") {
-    REQUIRE_FALSE(find_ca_store().empty());
-    TestCert self_signed("IP:127.0.0.1");
-    TlsServer server(self_signed,
-                     [](const std::string&, const std::string&) { return ok_response("x"); });
-
-    int before = detail::trusted_ctx_builds();
-    {
-        helix::tls::TrustSession session;
-        for (int i = 0; i < 3; ++i)
-            CHECK_FALSE(helix::tls::trusted_request(get(server.url("/manifest"))));
-    }
-    CHECK(detail::trusted_ctx_builds() == before + 1);
-
-    // Without one, each request loads its own.
-    before = detail::trusted_ctx_builds();
-    CHECK_FALSE(helix::tls::trusted_request(get(server.url("/manifest"))));
-    CHECK_FALSE(helix::tls::trusted_request(get(server.url("/manifest"))));
-    CHECK(detail::trusted_ctx_builds() == before + 2);
 }
 
 TEST_CASE("trusted_download refuses a server the CA store does not trust", "[tls]") {
@@ -575,6 +511,12 @@ class RawServer {
     std::thread thread_;
 };
 
+TransferFailure download_failure(const std::string& url, const std::string& dest, void* ctx) {
+    TransferFailure failure;
+    CHECK(detail::trusted_download(url, dest, nullptr, ctx, &failure, kRetryDelayMs) == 0);
+    return failure;
+}
+
 /// A loopback port nothing listens on.
 int closed_port() {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -586,12 +528,6 @@ int closed_port() {
     getsockname(fd, reinterpret_cast<sockaddr*>(&addr), &len);
     close(fd);
     return ntohs(addr.sin_port);
-}
-
-TransferFailure download_failure(const std::string& url, const std::string& dest, void* ctx) {
-    TransferFailure failure;
-    CHECK(detail::trusted_download(url, dest, nullptr, ctx, &failure, kRetryDelayMs) == 0);
-    return failure;
 }
 
 } // namespace
@@ -695,22 +631,6 @@ TEST_CASE("trusted_download names why it failed", "[tls][transfer_failure]") {
     CHECK_FALSE(std::filesystem::exists(dest));
     CHECK_FALSE(std::filesystem::exists(dest + ".download"));
     SSL_CTX_free(static_cast<SSL_CTX*>(ctx));
-}
-
-TEST_CASE("trusted_request gives up on a server that never answers the TLS handshake",
-          "[tls][transfer_failure][slow]") {
-    // The connect timeout also bounds each read of the handshake, so a CDN a middlebox
-    // silences after the ClientHello fails the request and the update check moves on.
-    RawServer server("", AfterReply::Stall);
-    auto req = std::make_shared<HttpRequest>();
-    req->method = HTTP_GET;
-    req->url = server.url("https", "/beta/manifest.json");
-    req->timeout = 30;
-    req->connect_timeout = 1;
-    TransferFailure failure;
-    const auto start = std::chrono::steady_clock::now();
-    CHECK(detail::trusted_request(req, nullptr, &failure) == nullptr);
-    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(5));
 }
 
 TEST_CASE("trusted_download fails a response that stalls after its headers",
@@ -1006,34 +926,6 @@ TEST_CASE("libhv reserves no body for a response that streams through http_cb", 
     CHECK(streamed == 4);
     // The body goes to http_cb, so room for the declared 16 MiB is never taken.
     CHECK(resp.body.capacity() < 4096);
-}
-
-TEST_CASE("classify_send_failure separates the connection stages", "[tls][transfer_failure]") {
-    using detail::classify_send_failure;
-    using detail::SendTrace;
-    const auto kind = [](int rc, SendTrace t, bool resolves) {
-        return classify_send_failure(rc, t, resolves);
-    };
-    SendTrace none;
-    SendTrace in_handshake;
-    in_handshake.handshake_started = true;
-    SendTrace after_handshake = in_handshake;
-    after_handshake.handshake_done = true;
-    SendTrace rejected = in_handshake;
-    rejected.cert_error = X509_V_ERR_CERT_UNTRUSTED;
-
-    CHECK(kind(-1, rejected, true).kind == FailureKind::TlsCert);
-    CHECK(kind(-1, rejected, true).code == X509_V_ERR_CERT_UNTRUSTED);
-    CHECK(kind(-1, in_handshake, true).kind == FailureKind::TlsHandshake);
-    CHECK(kind(1100, after_handshake, true).kind == FailureKind::Timeout);
-    CHECK(kind(1100, none, true).kind == FailureKind::Timeout);
-    CHECK(kind(-1, none, false).kind == FailureKind::Dns);
-    CHECK(kind(-ECONNREFUSED, none, true).kind == FailureKind::Connect);
-    CHECK(kind(-ECONNREFUSED, none, true).code == ECONNREFUSED);
-    CHECK(kind(-ETIMEDOUT, none, true).kind == FailureKind::Timeout);
-    CHECK(kind(ECONNRESET, after_handshake, true).kind == FailureKind::Transfer);
-    CHECK(kind(ECONNRESET, after_handshake, true).code == ECONNRESET);
-    CHECK(kind(EAGAIN, after_handshake, true).kind == FailureKind::Timeout);
 }
 
 #endif // WITH_OPENSSL

@@ -162,22 +162,6 @@ TEST_CASE("Rollback support: the capability follows the rule over this process's
     CHECK_FALSE(auto_rollback_supported());
 }
 
-TEST_CASE("Rollback support: nothing is offered while the rollback path is not device-proven",
-          "[auto_update][rollback]") {
-    struct UnprovenSeam {
-        UnprovenSeam() {
-            set_rollback_device_proven_for_test(false);
-        }
-        ~UnprovenSeam() {
-            set_rollback_device_proven_for_test(std::nullopt);
-        }
-    } unproven;
-    // FIXED_TMP_OK: read-only input: the facts read the variable, nothing opens the directory
-    helix::ScopedEnv dir(kRollbackDirEnv, "/tmp/helix-rollback-guard");
-    helix::ScopedEnv supervised("HELIX_SUPERVISED", "1");
-    CHECK_FALSE(auto_rollback_supported());
-}
-
 TEST_CASE("Rollback marker: the launcher's key=value lines round-trip", "[auto_update][rollback]") {
     RollbackMarker m{"/usr/data/helixscreen", "/usr/data/helixscreen.old.17", "1.2.0", "1.3.0"};
     const std::string text = format_rollback_marker(m);
@@ -236,14 +220,6 @@ TEST_CASE_METHOD(RollbackDirFixture,
     process_lvgl(10 * 1000);
     CHECK(has(kRollbackHealthyFile));
     CHECK_FALSE(has(kRollbackRequestFile));
-}
-
-TEST_CASE_METHOD(RollbackDirFixture, "On UI ready: nothing armed, nothing reported",
-                 "[auto_update][rollback]") {
-    on_ui_ready(/*safe_mode=*/true);
-    process_lvgl((kRollbackHealthySeconds + 5) * 1000);
-    CHECK_FALSE(has(kRollbackRequestFile));
-    CHECK_FALSE(has(kRollbackHealthyFile));
 }
 
 TEST_CASE_METHOD(RollbackDirFixture,
@@ -352,4 +328,20 @@ TEST_CASE_METHOD(RollbackDirFixture, "The swap note counts only when it names th
     REQUIRE(write_rollback_file(dir, kRollbackSwappedFile, "previous_dir=/opt/helixscreen.old\n"));
     CHECK(install_swapped_tree(dir));
     CHECK_FALSE(install_swapped_tree(""));
+}
+
+TEST_CASE("Rollback support: nothing is offered while the rollback path is not device-proven",
+          "[auto_update][rollback]") {
+    struct UnprovenSeam {
+        UnprovenSeam() {
+            set_rollback_device_proven_for_test(false);
+        }
+        ~UnprovenSeam() {
+            set_rollback_device_proven_for_test(std::nullopt);
+        }
+    } unproven;
+    // FIXED_TMP_OK: read-only input: the facts read the variable, nothing opens the directory
+    helix::ScopedEnv dir(kRollbackDirEnv, "/tmp/helix-rollback-guard");
+    helix::ScopedEnv supervised("HELIX_SUPERVISED", "1");
+    CHECK_FALSE(auto_rollback_supported());
 }

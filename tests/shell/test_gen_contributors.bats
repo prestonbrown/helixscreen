@@ -1,9 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for scripts/gen-contributors.sh
-# Guards against the shallow-clone regression where CI produced a
-# contributors.h containing only the last committer.
+# scripts/gen-contributors.sh. A shallow clone must not yield a one-name list.
 
 load helpers
 
@@ -39,4 +37,3 @@ EOF
     BUILD_DIR=build ./scripts/gen-contributors.sh
     grep -q 'Alice \\"Ace\\" Example' build/generated/contributors.h
 }
-

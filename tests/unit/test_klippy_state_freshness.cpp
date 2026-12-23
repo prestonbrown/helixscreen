@@ -33,10 +33,12 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "i_moonraker_client.h"
+#include "klippy_frame_decoder.h"
 #include "moonraker_client.h"
 #include "printer_network_state.h"
 #include "printer_state.h"
 
+#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -322,4 +324,32 @@ TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: null webhooks.state 
     CHECK(klippy() == KlippyState::SHUTDOWN);
     REQUIRE_NOTHROW(state.update_from_status(null_frame, 110.0, false)); // skipped, not guessed
     CHECK(klippy() == KlippyState::SHUTDOWN);
+}
+
+namespace {
+
+// TEST_MIRROR_OK: collect() gathers decoder output; it shares only its name with Diagnostics
+// collect()
+std::vector<std::string> collect(helix::KlippyFrameDecoder& d, const std::string& chunk) {
+    std::vector<std::string> out;
+    d.feed(chunk.data(), chunk.size(), [&out](std::string_view f) { out.emplace_back(f); });
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("decoder bounds what it buffers, and reset recovers", "[belt][decoder]") {
+    // A peer that never sends a terminator must not exhaust a 512 MB printer board.
+    helix::KlippyFrameDecoder d;
+    const std::string junk(1024 * 1024, 'x');
+    for (int i = 0; i < 8; ++i) {
+        collect(d, junk);
+    }
+    REQUIRE(d.overflowed());
+    CHECK(d.pending_bytes() <= helix::KlippyFrameDecoder::kMaxPendingBytes);
+
+    d.reset();
+    CHECK(d.pending_bytes() == 0);
+    CHECK_FALSE(d.overflowed());
+    CHECK(collect(d, std::string("fresh") + '\x03') == std::vector<std::string>{"fresh"});
 }

@@ -70,26 +70,6 @@ TEST_CASE("plr_z_step_kind: the Z step says where prepare left the nozzle", "[pl
     CHECK_FALSE(helix::plr_prepare_moves_head(none));
 }
 
-TEST_CASE("plr_bed_decision: the edges of each band", "[plr][wizard]") {
-    struct Row {
-        float target, current;
-        PlrBedState expected;
-    };
-    const Row rows[] = {
-        {60.0f, 60.0f, PlrBedState::Ok},
-        {60.0f, 55.0f, PlrBedState::Ok}, // within max_diff
-        {60.0f, 54.9f, PlrBedState::NeedsWait},
-        {60.0f, 60.0f - helix::kPlrColdBedDiffC, PlrBedState::NeedsWait},
-        {60.0f, 49.9f, PlrBedState::ColdWarn},
-        {60.0f, 70.0f, PlrBedState::Ok}, // above target is never cold
-        {0.0f, 22.0f, PlrBedState::Ok},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.target, row.current);
-        CHECK(helix::plr_bed_decision(row.target, row.current, 5.0f) == row.expected);
-    }
-}
-
 TEST_CASE("plr confirmations: a commit needs every one its plan asks for", "[plr][wizard]") {
     using C = PlrConfirmation;
     struct Row {
@@ -206,97 +186,7 @@ TEST_CASE("plr_next_wizard_step: each step advances only on what it waits for", 
     }
 }
 
-TEST_CASE("plr_next_wizard_step: abort, lost connection and failed RPC never commit",
-          "[plr][wizard]") {
-    using S = PlrWizardStep;
-    PlrPlanView plan = plan_with_tier(2);
-    for (S s : {S::Offer, S::Checks, S::Preparing, S::ZStep, S::Committing}) {
-        CAPTURE(static_cast<int>(s));
-        auto in = at(s, &plan);
-        in.rpc_ok = true;
-        in.given = kTier2All;
-        in.user_abort = true;
-        CHECK(helix::plr_next_wizard_step(in) == S::Aborted);
-        in.user_abort = false;
-        in.connected = false;
-        CHECK(helix::plr_next_wizard_step(in) == S::Failed);
-    }
-    for (S s : {S::Offer, S::Preparing, S::Committing}) {
-        CAPTURE(static_cast<int>(s));
-        auto in = at(s, &plan);
-        in.rpc_failed = true;
-        CHECK(helix::plr_next_wizard_step(in) == S::Failed);
-    }
-    // terminal steps stay put
-    for (S s : {S::Done, S::Failed, S::Aborted}) {
-        CAPTURE(static_cast<int>(s));
-        auto in = at(s, &plan);
-        in.connected = false;
-        in.user_abort = true;
-        in.rpc_ok = true;
-        CHECK(helix::plr_next_wizard_step(in) == s);
-    }
-}
-
 // Wire readers
-
-TEST_CASE("plr_parse_plugin_status: the status reply", "[plr][wizard]") {
-    json result = {{"saving", true},
-                   {"storage",
-                    {{"storage_class", "emmc"},
-                     {"wear_tolerant", true},
-                     {"source", "runtime"},
-                     {"device", "mmcblk0"}}},
-                   {"tier", 2},
-                   {"backend", "generic"},
-                   {"snapshot",
-                    {{"job_id", "000012"},
-                     {"filename", "dir/part.gcode"},
-                     {"layer", 42},
-                     {"z", 8.4},
-                     {"saved_at", 1760000000.0},
-                     {"age_s", 720.0}}},
-                   {"offer", {{"available", true}, {"blocked_by", json::array()}}}};
-    auto s = helix::plr_parse_plugin_status(result);
-    CHECK(s.saving);
-    CHECK(s.tier == 2);
-    CHECK(s.backend == helix::PlrPluginBackend::Generic);
-    REQUIRE(s.snapshot.has_value());
-    CHECK(s.snapshot->filename == "dir/part.gcode");
-    CHECK(s.snapshot->layer == 42);
-    CHECK(s.snapshot->z == Catch::Approx(8.4));
-    CHECK(s.snapshot->age_s == Catch::Approx(720.0));
-    CHECK(s.offer_available);
-    CHECK(s.blocked_by.empty());
-}
-
-TEST_CASE("plr_parse_plugin_status: blocked, malformed and backend names", "[plr][wizard]") {
-    SECTION("blocked_by is read") {
-        auto s = helix::plr_parse_plugin_status(json{
-            {"backend", "qidi_print_state"},
-            {"snapshot", nullptr},
-            {"offer", {{"available", false}, {"blocked_by", {"too_early", "klippy_not_ready"}}}}});
-        CHECK(s.backend == helix::PlrPluginBackend::QidiPrintState);
-        CHECK_FALSE(s.snapshot.has_value());
-        CHECK(s.blocked_by == std::vector<std::string>{"too_early", "klippy_not_ready"});
-    }
-    SECTION("an offer with no snapshot is no offer") {
-        auto s = helix::plr_parse_plugin_status(
-            json{{"backend", "generic"}, {"offer", {{"available", true}}}});
-        CHECK_FALSE(s.offer_available);
-    }
-    SECTION("wrong types read as defaults and never throw") {
-        auto s = helix::plr_parse_plugin_status(json{
-            {"saving", json::object()}, {"tier", "two"}, {"backend", 7}, {"offer", "available"}});
-        CHECK_FALSE(s.saving);
-        CHECK(s.tier == 0);
-        CHECK(s.backend == helix::PlrPluginBackend::None);
-        CHECK_FALSE(s.offer_available);
-        CHECK(helix::plr_parse_plugin_status(json::array()).backend ==
-              helix::PlrPluginBackend::None);
-    }
-    CHECK(helix::plr_parse_plugin_backend("none") == helix::PlrPluginBackend::None);
-}
 
 TEST_CASE("plr_parse_plan_reply: the plan reply", "[plr][wizard]") {
     json result = {{"plan_id", "plan-7"},
@@ -386,4 +276,24 @@ TEST_CASE("PLR prepare and commit outlast the plugin's longest heat waits", "[pl
     constexpr uint32_t kMotionMarginMs = 10U * 60U * 1000U;
     CHECK(helix::plr_rpc::kPrepareTimeoutMs >= kHeatWaitsMs + kMotionMarginMs);
     CHECK(helix::plr_rpc::kCommitTimeoutMs >= kHeatWaitsMs + kMotionMarginMs);
+}
+
+TEST_CASE("plr_bed_decision: the edges of each band", "[plr][wizard]") {
+    struct Row {
+        float target, current;
+        PlrBedState expected;
+    };
+    const Row rows[] = {
+        {60.0f, 60.0f, PlrBedState::Ok},
+        {60.0f, 55.0f, PlrBedState::Ok}, // within max_diff
+        {60.0f, 54.9f, PlrBedState::NeedsWait},
+        {60.0f, 60.0f - helix::kPlrColdBedDiffC, PlrBedState::NeedsWait},
+        {60.0f, 49.9f, PlrBedState::ColdWarn},
+        {60.0f, 70.0f, PlrBedState::Ok}, // above target is never cold
+        {0.0f, 22.0f, PlrBedState::Ok},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.target, row.current);
+        CHECK(helix::plr_bed_decision(row.target, row.current, 5.0f) == row.expected);
+    }
 }

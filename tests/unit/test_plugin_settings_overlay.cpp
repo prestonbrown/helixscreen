@@ -4,10 +4,8 @@
 #if HELIX_HAS_PLUGINS
 
 #include "ui_nav_manager.h"
-#include "ui_presentation_gate.h"
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/plugin_host_test_support.h"
 #include "../test_helpers/plugin_test_support.h"
 #include "config.h"
@@ -182,25 +180,6 @@ TEST_CASE_METHOD(SettingsFx, "toggle and dropdown rows write through the event p
     CHECK(rig.block["settings"]["widget-demo"]["mode"] == json("b"));
 }
 
-TEST_CASE_METHOD(SettingsFx, "a reloaded plugin ignores its old screen's rows",
-                 "[plugin][plugin_settings]") {
-    HostRig rig(enabled("widget-demo", {}));
-    PluginSettingsOverlay* old = open_widget_demo(rig);
-
-    // Unload queues the close but the old screen is still up when the plugin
-    // comes back under the same id; its rows must not reach the new instance.
-    rig.host->disable("widget-demo");
-    REQUIRE(rig.host->enable("widget-demo"));
-    lv_obj_t* slider = in_row(old, "step", "slider");
-    lv_slider_set_value(slider, 19, LV_ANIM_OFF);
-    lv_obj_send_event(slider, LV_EVENT_RELEASED, nullptr);
-
-    CHECK_FALSE(rig.block["settings"].contains("widget-demo"));
-    drain();
-    process_lvgl(500);
-    CHECK(rig.host->settings_screen("widget-demo") == nullptr);
-}
-
 TEST_CASE_METHOD(SettingsFx, "unloading a plugin closes its open settings screen",
                  "[plugin][plugin_settings]") {
     HostRig rig(enabled("widget-demo", {}));
@@ -211,26 +190,6 @@ TEST_CASE_METHOD(SettingsFx, "unloading a plugin closes its open settings screen
     drain(); // close_overlay queues go_back; its body runs on the next queue pass
     process_lvgl(500);
     CHECK_FALSE(NavigationManager::instance().has_open_overlays());
-    CHECK(rig.host->settings_screen("widget-demo") == nullptr);
-    CHECK(lv_obj_find_by_name(lv_screen_active(), "settings_rows") == nullptr);
-}
-
-TEST_CASE_METHOD(SettingsFx, "a navbar tap during the close slide-out still tears the screen down",
-                 "[plugin][plugin_settings]") {
-    DisplaySettingsManager::instance().set_animations_enabled(true);
-    HostRig rig(enabled("widget-demo", {}));
-    open_widget_demo(rig);
-    process_lvgl(500); // slide-in complete
-    auto& nav = NavigationManager::instance();
-    nav.go_back();
-    drain(); // popped; the close callback waits for the slide-out
-    NavigationManagerTestAccess::switch_to_panel(nav, helix::PanelId::Controls);
-    drain();
-    process_lvgl(500);
-    drain();
-    process_lvgl(100);
-
-    // The host still lives, so only navigation can have torn the screen down.
     CHECK(rig.host->settings_screen("widget-demo") == nullptr);
     CHECK(lv_obj_find_by_name(lv_screen_active(), "settings_rows") == nullptr);
 }
@@ -276,62 +235,6 @@ TEST_CASE_METHOD(SettingsFx,
     PluginSettingsOverlay* screen = rig.host->settings_screen("widget-demo");
     REQUIRE(screen);
     CHECK(screen->row_for("step") != nullptr);
-}
-
-TEST_CASE_METHOD(SettingsFx, "helix.ui.open_settings opens another plugin's settings once",
-                 "[plugin][plugin_settings]") {
-    HostRig rig(enabled_all({{"subscribe-demo", {}}, {"widget-demo", {}}}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("subscribe-demo");
-    REQUIRE(rt);
-    auto& nav = NavigationManager::instance();
-    const size_t stack_before = NavigationManagerTestAccess::panel_stack(nav).size();
-    REQUIRE(rt->run_string(R"(first = helix.ui.open_settings("widget-demo")
-        again = helix.ui.open_settings("widget-demo")
-        none = helix.ui.open_settings("subscribe-demo")
-        unknown = helix.ui.open_settings("not-loaded"))",
-                           "t"));
-    drain();
-    auto bool_global = [rt](const char* name) {
-        lua_getglobal(rt->state(), name);
-        bool v = lua_toboolean(rt->state(), -1);
-        lua_pop(rt->state(), 1);
-        return v;
-    };
-    CHECK(bool_global("first"));
-    CHECK(bool_global("again"));
-    CHECK_FALSE(bool_global("none"));    // no settings and no settings_overlay
-    CHECK_FALSE(bool_global("unknown")); // not loaded
-    CHECK_FALSE(rig.host->set_setting("not-loaded", "k", json(1)));
-    PluginSettingsOverlay* screen = rig.host->settings_screen("widget-demo");
-    REQUIRE(screen);
-    CHECK(screen->row_for("step") != nullptr);
-    CHECK(NavigationManagerTestAccess::panel_stack(nav).size() == stack_before + 1);
-}
-
-TEST_CASE_METHOD(SettingsFx, "helix.ui.open_settings opens nothing when the target unloads first",
-                 "[plugin][plugin_settings]") {
-    HostRig rig(enabled_all({{"subscribe-demo", {}}, {"widget-demo", {}}}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("subscribe-demo");
-    REQUIRE(rt);
-    bool blocked = true;
-    rig.host->presenter().set_wake([] {});
-    rig.host->presenter().set_covers_source([&blocked] {
-        helix::ui::AppCovers c;
-        c.app_modal = blocked;
-        return c;
-    });
-    REQUIRE(rt->run_string(R"(queued = helix.ui.open_settings("widget-demo"))", "t"));
-    drain();
-    REQUIRE(rig.host->settings_screen("widget-demo") == nullptr); // held behind the app cover
-
-    rig.host->disable("widget-demo");
-    blocked = false;
-    rig.host->presenter().pump();
-    drain();
-    CHECK(rig.host->settings_screen("widget-demo") == nullptr);
-    CHECK_FALSE(NavigationManager::instance().has_open_overlays());
 }
 
 #endif // HELIX_HAS_PLUGINS

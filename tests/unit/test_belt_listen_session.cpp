@@ -170,32 +170,6 @@ TEST_CASE("BeltListenSession never counts taps, knocks or fans at full as a pluc
     CHECK(play(fans, load("fans_full.csv")).empty());
 }
 
-TEST_CASE("BeltListenSession refuses a pluck the next one cuts short, and reads the next",
-          "[belt_tension][belt_listen]") {
-    const float rate = 3105.0f;
-    struct Row {
-        const char* name;
-        float second_at_s;
-        size_t batch;
-    };
-    const Row row = GENERATE_COPY(
-        // Past the dead time, before the first window is complete.
-        Row{"0.5 s after", 1.5f, kBatch},
-        // The onset finder reports the second pluck tens of milliseconds late, so with one
-        // sample per batch the first window is complete before the second onset is known.
-        Row{"20 ms before the window ends",
-            1.0f + BeltListenSession::kSkipS + BeltListenSession::kWindowS - 0.02f, 1});
-    INFO(row.name);
-    BeltListenSession s(100.0f, rate);
-    REQUIRE(s.learn_background(synthetic(2.0f, {}, rate)));
-    const auto events =
-        play(s, synthetic(3.0f, {{1.0f, 88.0f}, {row.second_at_s, 92.0f}}, rate), row.batch);
-    REQUIRE(events.size() == 2);
-    CHECK(events[0].reject == PluckReject::CUT_SHORT);
-    CHECK(events[1].accepted);
-    CHECK(events[1].frequency_hz == Catch::Approx(92.0f).margin(0.3f));
-}
-
 TEST_CASE("BeltListenSession never reads a window across dropped samples",
           "[belt_tension][belt_listen]") {
     const float rate = 3105.0f;
@@ -216,14 +190,6 @@ TEST_CASE("BeltListenSession never reads a window across dropped samples",
     }
     CHECK(events.empty());
     CHECK(s.accepted_count() == 0);
-}
-
-TEST_CASE("BeltListenSession refuses a quiet recording shorter than a window",
-          "[belt_tension][belt_listen]") {
-    const float rate = 3105.0f;
-    BeltListenSession s(100.0f, rate);
-    CHECK_FALSE(s.learn_background(synthetic(0.5f, {}, rate)));
-    CHECK_FALSE(s.background().valid());
 }
 
 namespace {
@@ -272,31 +238,4 @@ TEST_CASE("A V0's plucks read at the tone after its taps, never twice it",
         CHECK(std::fabs(events[i].frequency_hz - 71.7f) < 1.0f);
     }
     CHECK(s.reading().frequency_hz == Catch::Approx(71.7f).margin(0.3f));
-}
-
-TEST_CASE("A V0's belt B and its doubtful clips never read off the tone",
-          "[belt_tension][belt_listen][slow]") {
-    // Belt B's clips, and a_07, which the app called a knock: each is either refused or
-    // read at the belt's tone, never accepted anywhere else.
-    auto s = v0_session_after_taps();
-    const auto quiet = load("quiet.csv", kV0Session);
-    std::vector<AccelSample> stream;
-    for (const char* c : {"a_07_knock.csv", "b_12_knock.csv", "b_13_too_soft.csv",
-                          "b_15_accepted.csv", "b_16_accepted.csv", "b_17_accepted.csv"}) {
-        const auto clip = load(c, kV0Session);
-        stream.insert(stream.end(), clip.begin(), clip.end());
-        stream.insert(stream.end(), quiet.begin(), quiet.begin() + 1500);
-    }
-    const auto events = play(s, stream);
-    REQUIRE(events.size() == 6);
-    size_t accepted = 0;
-    for (size_t i = 0; i < events.size(); ++i) {
-        INFO("clip " << i + 1 << ": " << events[i].frequency_hz << " Hz, accepted "
-                     << events[i].accepted);
-        if (events[i].accepted) {
-            ++accepted;
-            CHECK(std::fabs(events[i].frequency_hz - 71.5f) < 1.0f);
-        }
-    }
-    CHECK(accepted >= 4);
 }

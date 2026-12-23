@@ -1,14 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # platform_place_service in hooks-snapmaker-u1.sh (prestonbrown/helixscreen#2326).
-#
-# The U1 caps its services with cgroup v2 memory limits, and a process inherits
-# its parent's cgroup. A HelixScreen start run by a capped service (PAXX's
-# firmware-config, 64M) would put the app under that service's limit, so the
-# init script's shell moves itself to the root cgroup, where boot starts it.
-# The cgroup tree and /proc are fixtures: the hook writes the shell's pid into
-# the root cgroup.procs, and the test reads back what it wrote.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 HOOK="$WORKTREE_ROOT/assets/config/platform/hooks-snapmaker-u1.sh"

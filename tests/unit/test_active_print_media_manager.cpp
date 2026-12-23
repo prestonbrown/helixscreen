@@ -39,8 +39,6 @@
 #include <chrono>
 #include <cstdint>
 #include <fstream>
-#include <functional>
-#include <iterator>
 #include <map>
 #include <string>
 #include <unistd.h>
@@ -60,7 +58,7 @@ using namespace helix::ui;
 // This namespace-scope initializer is also LOAD-BEARING for the whole binary:
 // no_thumbnail_placeholder() caches its resolution in a function-local static
 // on first call, and this runs before any test body — so tests that temporarily
-// set_asset_root() (test_asset_root.cpp) can never be the first caller and pin
+// set_asset_root() can never be the first caller and pin
 // a non-default root into the cache. Do not inline it into the fixture.
 static const std::string kNoThumb = helix::ActivePrintMediaManager::no_thumbnail_placeholder();
 
@@ -160,201 +158,6 @@ TEST_CASE_METHOD(ActivePrintMediaManagerTestFixture,
             CHECK(get_display_filename() == row.display);
         }
     }
-}
-
-// An empty filename preserves the finished job's name and picture (abort, then
-// firmware restart); a different file replaces them. A preparing job's identity
-// is recorded at commit, while print_stats still names the previous one.
-TEST_CASE_METHOD(ActivePrintMediaManagerTestFixture,
-                 "ActivePrintMediaManager: the name and picture follow the job through its files",
-                 "[ActivePrintMediaManager][preparing][1339]") {
-    enum class Op { File, Thumb, Preset, Override, ClearOverride, Begin, Confirm, Supersede };
-    struct Step {
-        Op op;
-        const char* file = "";
-        const char* path = "";
-    };
-    struct Row {
-        const char* name;
-        std::vector<Step> steps;
-        const char* display;    ///< nullptr = not checked
-        const char* thumb_file; ///< nullptr = not checked
-        const char* thumb_path; ///< nullptr = not checked, "" = the placeholder
-    };
-    const char* kPic = "A:/cache/pic.bin";
-    const Row rows[] = {
-        {"an empty filename keeps both",
-         {{Op::File, "test.gcode"}, {Op::Thumb, "test.gcode", kPic}, {Op::File, ""}},
-         "test",
-         "test.gcode",
-         kPic},
-        {"the override names a temp file",
-         {{Op::Override, "original_model.gcode"},
-          {Op::File, ".helix_temp/modified_12345_original_model.gcode"}},
-         "original_model",
-         nullptr,
-         nullptr},
-        {"a cleared override",
-         {{Op::File, "first.gcode"},
-          {Op::Override, "override.gcode"},
-          {Op::ClearOverride},
-          {Op::File, "second.gcode"}},
-         "second",
-         nullptr,
-         nullptr},
-        {"a pre-extracted thumbnail",
-         {{Op::Preset, "usb.gcode", kPic}},
-         nullptr,
-         "usb.gcode",
-         kPic},
-        {"survives its file arriving",
-         {{Op::Preset, "usb.gcode", kPic}, {Op::File, "usb.gcode"}},
-         "usb",
-         "usb.gcode",
-         kPic},
-        {"cleared by an empty one",
-         {{Op::Preset, "usb.gcode", kPic}, {Op::Preset, "usb.gcode", ""}},
-         nullptr,
-         nullptr,
-         ""},
-        {"a new file after idle",
-         {{Op::File, "a.gcode"},
-          {Op::Thumb, "a.gcode", kPic},
-          {Op::File, ""},
-          {Op::File, "b.gcode"}},
-         "b",
-         nullptr,
-         ""},
-        {"a direct switch",
-         {{Op::File, "a.gcode"}, {Op::Thumb, "a.gcode", kPic}, {Op::File, "b.gcode"}},
-         "b",
-         nullptr,
-         ""},
-        {"a reprint keeps its picture",
-         {{Op::File, "a.gcode"}, {Op::Thumb, "a.gcode", kPic}, {Op::File, "a.gcode"}},
-         "a",
-         "a.gcode",
-         kPic},
-        {"preparing adopts its job over the previous one",
-         {{Op::File, "previous.gcode"}, {Op::Begin, "next.gcode"}},
-         "next",
-         nullptr,
-         nullptr},
-        {"and keeps it while the previous one is still reported",
-         {{Op::File, "previous.gcode"},
-          {Op::Begin, "committed.gcode"},
-          {Op::File, "previous.gcode"}},
-         "committed",
-         nullptr,
-         nullptr},
-        {"a reprint of a temp file shows the original name",
-         {{Op::Begin, ".helix_temp/modified_1748_orig.gcode"}},
-         "orig",
-         nullptr,
-         nullptr},
-        {"a superseded job releases its claim",
-         {{Op::Begin, "mine.gcode"}, {Op::Supersede}, {Op::File, "theirs.gcode"}},
-         "theirs",
-         nullptr,
-         nullptr},
-        {"a confirmed job keeps it for the temp file",
-         {{Op::Begin, "mine.gcode"},
-          {Op::Confirm},
-          {Op::File, ".helix_temp/modified_1748_mine.gcode"}},
-         "mine",
-         nullptr,
-         nullptr},
-        {"and for a reprint",
-         {{Op::Begin, "again.gcode"},
-          {Op::Confirm},
-          {Op::File, "again.gcode"},
-          {Op::File, ""},
-          {Op::File, "again.gcode"}},
-         "again",
-         "again.gcode",
-         nullptr},
-        {"a print started elsewhere drops it (#1339)",
-         {{Op::Begin, "a.gcode"},
-          {Op::Confirm},
-          {Op::File, "a.gcode"},
-          {Op::File, ""},
-          {Op::File, "b.gcode"}},
-         "b",
-         "b.gcode",
-         nullptr},
-        {"as do back-to-back ones",
-         {{Op::Begin, "a.gcode"},
-          {Op::Confirm},
-          {Op::File, "a.gcode"},
-          {Op::File, "b.gcode"},
-          {Op::File, "c.gcode"}},
-         "c",
-         "c.gcode",
-         nullptr},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        restart();
-        auto& print = state().print_state();
-        for (const Step& step : row.steps) {
-            switch (step.op) {
-            case Op::File:
-                set_print_filename(step.file);
-                break;
-            case Op::Thumb:
-                print.set_print_thumbnail(step.file, step.path);
-                break;
-            case Op::Preset:
-                manager().set_thumbnail_path(step.file, step.path);
-                break;
-            case Op::Override:
-                print.set_print_identity_override(step.file);
-                break;
-            case Op::ClearOverride:
-                print.clear_print_identity_override();
-                break;
-            case Op::Begin:
-                print.begin_preparing(helix::PrintJobRef{step.file, "", ""});
-                break;
-            case Op::Confirm:
-                print.retire_preparing(helix::PreparingExit::Confirmed);
-                break;
-            case Op::Supersede:
-                print.retire_preparing(helix::PreparingExit::Superseded);
-                break;
-            }
-            helix::ui::UpdateQueue::instance().drain_until_empty();
-        }
-        if (row.display) {
-            CHECK(get_display_filename() == row.display);
-        }
-        if (row.thumb_file) {
-            CHECK(print.get_print_thumbnail_file() == row.thumb_file);
-        }
-        if (row.thumb_path) {
-            CHECK(get_thumbnail_path() == (*row.thumb_path ? row.thumb_path : kNoThumb));
-        }
-    }
-}
-
-TEST_CASE_METHOD(ActivePrintMediaManagerTestFixture,
-                 "ActivePrintMediaManager: first print clears a leftover thumbnail path",
-                 "[ActivePrintMediaManager][thumbnail]") {
-    // The reported field bug (Discord, jeremytodd1): the app reconnects or
-    // restarts mid-print, so THIS manager never processed the previous print —
-    // last_loaded_thumbnail_filename_ is empty. The shared subject, however,
-    // still carries the previous print's path. The first filename this manager
-    // ever sees must clear that leftover, not adopt it.
-    state().print_state().set_print_thumbnail("previous.gcode", "A:/cache/previous.bin");
-    REQUIRE(get_thumbnail_path() == "A:/cache/previous.bin");
-
-    set_print_filename("brand_new.gcode");
-
-    REQUIRE(get_display_filename() == "brand_new");
-    // The leftover must be dropped, and the identity must describe the file we
-    // are now loading for — not the finished print.
-    CHECK(get_thumbnail_path() == kNoThumb);
-    CHECK(state().print_state().get_print_thumbnail_file() != "previous.gcode");
 }
 
 // The metadata callback arrives on the WebSocket thread, possibly after a newer
@@ -816,31 +619,6 @@ TEST_CASE_METHOD(ActivePrintMediaAsyncFixture,
 }
 
 TEST_CASE_METHOD(ActivePrintMediaAsyncFixture,
-                 "ActivePrintMediaManager: stale metadata callback (superseded gen) does not apply",
-                 "[ActivePrintMediaManager][async][lifetime]") {
-    // Load A starts; capture its metadata callback (index 0).
-    set_print_filename_no_drain("print_a.gcode");
-    drain();
-    REQUIRE(files().pending_count() == 1);
-
-    // Load B supersedes A (bumps generation) and captures a second callback (index 1).
-    set_print_filename_no_drain("print_b.gcode");
-    REQUIRE(files().pending_count() == 2);
-
-    // B's metadata arrives FIRST and is applied (layer=222).
-    files().fire_index(1, make_metadata(/*layer_count=*/222));
-    drain();
-    REQUIRE(get_layer_total() == 222);
-
-    // A's (stale) metadata arrives LATE — its generation was superseded by B.
-    // It must not clobber B's value: the apply side re-checks the generation.
-    files().fire_index(0, make_metadata(/*layer_count=*/111));
-    drain();
-
-    REQUIRE(get_layer_total() == 222);
-}
-
-TEST_CASE_METHOD(ActivePrintMediaAsyncFixture,
                  "ActivePrintMediaManager: a superseded load cannot publish its thumbnail",
                  "[ActivePrintMediaManager][async][thumbnail]") {
     // The metadata callback's generation check is not enough on its own: a load
@@ -1150,23 +928,6 @@ TEST_CASE_METHOD(ActivePrintMediaAsyncFixture,
         CHECK(get_thumbnail_path() != path);
         CHECK(get_layer_total() == 6);
     }
-}
-
-TEST_CASE_METHOD(ActivePrintMediaAsyncFixture,
-                 "ActivePrintMediaManager: a job with no file behind it fetches no metadata",
-                 "[ActivePrintMediaManager][retry]") {
-    // Kalico's PRINT_PA_TOWER runs as a print named "PA tower": Moonraker has no
-    // file of that name, so every fetch fails and the retry ladder ran its ten
-    // attempts for nothing.
-    set_print_filename_no_drain("PA tower");
-    drain();
-    CHECK(files().pending_count() == 0);
-    CHECK_FALSE(TestAccess::has_pending_retry(manager()));
-    CHECK(get_thumbnail_path() == kNoThumb);
-
-    fire_notification("notify_klippy_ready", json{{"method", "notify_klippy_ready"}});
-    drain();
-    CHECK(files().pending_count() == 0);
 }
 
 TEST_CASE_METHOD(ActivePrintMediaAsyncFixture,

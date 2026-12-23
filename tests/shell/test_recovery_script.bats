@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for scripts/lib/installer/recovery.sh and the table it installs from,
 # assets/config/platform/klipper-recovery.sh: per-platform helix-recover.sh
 # generation, installation, and the legacy [shell_command helix_recover]
-# migration sweep.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -23,8 +21,6 @@ setup() {
     . "$HELIX_RECOVERY_LIB"
     mkdir -p "$INSTALL_DIR/bin"
 }
-
-# helix_recover_script_for_platform: per-platform body content
 
 @test "helix_recover_script_for_platform restarts the services that platform runs, or emits nothing" {
     local key want w
@@ -60,8 +56,6 @@ ROWS
     [ "$(helix_recover_script_for_platform ad5m)" = "$(helix_recover_script_for_platform ad5x)" ]
 }
 
-# install_recovery_script: file write semantics
-
 @test "install_recovery_script writes, rewrites and switches the script, and remove_recovery_script deletes it" {
     local script="$INSTALL_DIR/bin/helix-recover.sh" first
     install_recovery_script "$INSTALL_DIR" pi
@@ -85,10 +79,6 @@ ROWS
     run install_recovery_script "" snapmaker-u1
     [ "$status" -ne 0 ]
 }
-
-# remove_recovery_script
-
-# remove_legacy_moonraker_block: migration sweep
 
 @test "remove_legacy_moonraker_block strips dead [shell_command helix_recover] block" {
     local conf="$BATS_TEST_TMPDIR/moonraker.conf"

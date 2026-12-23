@@ -33,4 +33,3 @@ nested_bats() {
     # Nothing of the file ran: the run stopped at the suite's setup.
     ! printf '%s\n' "$output" | grep -qE '^ok [0-9]'
 }
-

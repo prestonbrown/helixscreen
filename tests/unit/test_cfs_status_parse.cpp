@@ -12,32 +12,7 @@
 using json = nlohmann::json;
 using namespace helix;
 using helix::printer::CfsMaterialDb;
-using helix::test::make_cfs_status_json;
 using helix::test::make_unit_box_explicit;
-
-TEST_CASE("CFS status parse classifies a box frame by the keys it carries", "[cfs][status_parse]") {
-    const auto bare = cfs::classify_box_frame(json{{"measuring_wheel", 3}});
-    CHECK_FALSE(bare.has_top_level);
-    CHECK_FALSE(bare.has_unit_data);
-
-    const auto top = cfs::classify_box_frame(json{{"map", json::object()}});
-    CHECK(top.has_top_level);
-    CHECK_FALSE(top.has_unit_data);
-
-    // The box resends the auto-refill bit alone when it changes.
-    const auto refill = cfs::classify_box_frame(json{{"auto_refill", 0}});
-    CHECK(refill.has_top_level);
-    CHECK_FALSE(refill.has_unit_data);
-
-    // The box's own bus state changes alone when a scan settles.
-    const auto bus = cfs::classify_box_frame(json{{"state", "disconnect"}});
-    CHECK(bus.has_top_level);
-    CHECK_FALSE(bus.has_unit_data);
-
-    const auto unit = cfs::classify_box_frame(json{{"T3", json::object()}});
-    CHECK_FALSE(unit.has_top_level);
-    CHECK(unit.has_unit_data);
-}
 
 TEST_CASE("CFS status parse reads the sibling objects only when present", "[cfs][status_parse]") {
     const json none = json::object();
@@ -67,66 +42,6 @@ TEST_CASE("CFS status parse reads the sibling objects only when present", "[cfs]
     CHECK(motor->motor_ready == false);
     CHECK_FALSE(cfs::parse_motor_control(json{{"motor_control", json{{"motor_ready", "yes"}}}})
                     ->motor_ready);
-}
-
-TEST_CASE("CFS status parse reads the registered units from printer.cfg's address table",
-          "[cfs][status_parse][1933]") {
-    // configfile.settings from a K2 Plus with one CFS at address 1.
-    const json k2_plus = json::parse(R"({"auto_addr": {"mb_addr_table_uniids":
-        [[19, 103, 59, 72, 36, 34, 176, 3, 54, 53, 52, 52], [0], [0], [0]]}})");
-    CHECK(cfs::has_registered_unit(k2_plus));
-
-    SECTION("the table as its config string") {
-        const json as_string =
-            json{{"auto_addr", {{"mb_addr_table_uniids", "\n[[19, 103, 59, 72], [0], [0], [0]]"}}}};
-        CHECK(cfs::has_registered_unit(as_string));
-    }
-    SECTION("every address empty") {
-        CHECK_FALSE(cfs::has_registered_unit(
-            json::parse(R"({"auto_addr": {"mb_addr_table_uniids": [[0], [0], [0], [0]]}})")));
-    }
-    SECTION("no table, no section, or one that does not parse") {
-        CHECK_FALSE(cfs::has_registered_unit(json::parse(R"({"auto_addr": {}})")));
-        CHECK_FALSE(cfs::has_registered_unit(json::parse(R"({"printer": {}})")));
-        CHECK_FALSE(
-            cfs::has_registered_unit(json{{"auto_addr", {{"mb_addr_table_uniids", "[[19, 103"}}}}));
-        CHECK_FALSE(cfs::has_registered_unit(json::array()));
-    }
-}
-
-TEST_CASE("CFS stock box parse reads units, bays and environment", "[cfs][status_parse]") {
-    auto info = cfs::parse_stock_box(make_cfs_status_json()["box"]);
-
-    REQUIRE(info.type == AmsType::CFS);
-    // box.auto_refill=1 -> the ENABLE bit, which caps.enabled derives from.
-    CHECK(info.endless_spool_enabled == true);
-    // The connected unit is created; the disconnected ones are skipped.
-    REQUIRE(info.units.size() == 1);
-    const auto& unit = info.units[0];
-    CHECK(unit.name == "T1");
-    CHECK(unit.slot_count == 4);
-    CHECK(info.total_slots == 4);
-    CHECK(unit.topology == PathTopology::HUB);
-    CHECK(unit.firmware_version == "1.1.3");
-    CHECK(unit.serial_number == "10000882925L125DBZC");
-    REQUIRE(unit.environment.has_value());
-    CHECK(unit.environment->temperature_c == 27.0f);
-    CHECK(unit.environment->humidity_pct == 48.0f);
-
-    const uint32_t colors[] = {0x000000, 0xFFFFFF, 0x0A2989, 0xC12E1F};
-    REQUIRE(unit.slots.size() == 4);
-    for (size_t i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        CHECK(unit.slots[i].color_rgb == colors[i]);
-    }
-    // material_type "101001" -> code "01001", Creality "Hyper PLA" in assets/filaments.json.
-    CHECK(unit.slots[0].material == "PLA");
-    CHECK(unit.slots[0].brand == "Creality");
-    CHECK(unit.slots[0].nozzle_temp_min == 190);
-    CHECK(unit.slots[0].nozzle_temp_max == 240);
-    CHECK(unit.slots[0].remaining_length_m == 35.0f);
-    CHECK(unit.slots[1].remaining_length_m == 57.0f);
-    CHECK(unit.slots[0].status == SlotStatus::AVAILABLE);
 }
 
 // color_value and material_type latch after a spool is removed, so they never make a bay
@@ -217,69 +132,6 @@ TEST_CASE("CFS brand fallback reads the tag record's supplier, never the record"
         CHECK(cfs::brand_from_vender("04A1B2C3D4E5F6").empty());
         CHECK(cfs::brand_from_vender("ACE") == "ACE");
         CHECK(cfs::brand_from_vender("Elegoo2") == "Elegoo2"); // a digit alone is no UID
-    }
-}
-
-TEST_CASE("CFS tag record names a Spoolman spool through its serial",
-          "[cfs][status_parse][tag_link]") {
-    // The two known stock reads, a white and an orange Hyper PLA from two
-    // printers (CREALITY_CFS_K2_INTERNALS.md § "RFID tags").
-    SECTION("stock Creality records carry the factory serial and name no spool") {
-        CHECK_FALSE(cfs::tag_record_spoolman_id("BB5250276A21010010FFFFFF0165000001000000"));
-        CHECK_FALSE(cfs::tag_record_spoolman_id("3C5250276A21010010C12E1F0165000001000000"));
-    }
-    SECTION("a CFTag serial is a zero-padded decimal spool id") {
-        CHECK(cfs::tag_record_spoolman_id("AB1240276A21010010FFFFFF0165000042000000") == 42);
-        CHECK(cfs::tag_record_spoolman_id("AB1240276A21010010FFFFFF0165999999000000") == 999999);
-        CHECK(cfs::tag_record_spoolman_id("AB1240276A21010010FFFFFF0165000002000000") == 2);
-    }
-    SECTION("another supplier's record names no spool, whatever its serial says") {
-        // Supplier 1234 in chars 6-9: the serial field of a record that is not
-        // Creality's layout is not a spool id, and reading it as one would link
-        // the lane to whichever Spoolman spool happens to carry that number.
-        CHECK_FALSE(cfs::tag_record_spoolman_id("BB5251234A21010010FFFFFF0165000042000000"));
-        CHECK_FALSE(cfs::tag_record_spoolman_id("04A1B2C3D4E5F6A7B8C9D0E1F2A3123456789ABC"));
-    }
-    SECTION("an all-zero serial names no spool") {
-        CHECK_FALSE(cfs::tag_record_spoolman_id("AB1240276A21010010FFFFFF0165000000000000"));
-    }
-    SECTION("a serial that is not all digits names no spool") {
-        CHECK_FALSE(cfs::tag_record_spoolman_id("AB1240276A21010010FFFFFF016500004A000000"));
-        CHECK_FALSE(cfs::tag_record_spoolman_id("AB1240276A21010010FFFFFF0165 00042000000"));
-    }
-    SECTION("anything but a 40-character record names no spool") {
-        CHECK_FALSE(cfs::tag_record_spoolman_id("AB1240276A21010010FFFFFF016500004200000"));
-        CHECK_FALSE(cfs::tag_record_spoolman_id("AB1240276A21010010FFFFFF01650000420000000"));
-        CHECK_FALSE(cfs::tag_record_spoolman_id("unknown"));
-        CHECK_FALSE(cfs::tag_record_spoolman_id("none"));
-        CHECK_FALSE(cfs::tag_record_spoolman_id("-1"));
-        CHECK_FALSE(cfs::tag_record_spoolman_id(""));
-    }
-}
-
-TEST_CASE("CFS stock box parse takes the seated lane from the unit, not box.filament",
-          "[cfs][status_parse]") {
-    struct Row {
-        const char* unit_filament;
-        int box_filament; // a stale active-lane selection index, never "loaded"
-        int current_slot; // -1: not checked
-    };
-    const Row rows[] = {{"None", 1, -1}, {"None", 0, -1}, {"B", 1, 1}, {"D", 1, 3}};
-    for (const auto& row : rows) {
-        CAPTURE(row.unit_filament, row.box_filament);
-        auto status = make_cfs_status_json();
-        status["box"]["filament"] = row.box_filament;
-        status["box"]["T1"]["filament"] = row.unit_filament;
-        const auto info = cfs::parse_stock_box(status["box"]);
-        CHECK(info.filament_loaded == false);
-        // CFS slots map 1:1 to tools; the print-status color dot labels from current_tool.
-        if (row.current_slot >= 0) {
-            CHECK(info.current_slot == row.current_slot);
-            CHECK(info.current_tool == row.current_slot);
-        }
-        REQUIRE(info.tool_to_slot_map.size() == 4);
-        for (int i = 0; i < 4; ++i)
-            CHECK(info.tool_to_slot_map[i] == i);
     }
 }
 

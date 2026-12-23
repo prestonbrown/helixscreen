@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# scripts/ninja-jobserver.sh hands pool-docker.sh a ninja new enough to join a
-# jobserver, fetched once against a pinned sha256 and cached, or exits 1 so the
-# caller keeps its fixed share. Every fetch here reads a local zip through
-# file://; no test reaches the network.
 
 bats_require_minimum_version 1.5.0
 load helpers

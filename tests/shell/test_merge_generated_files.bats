@@ -1,13 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Generated files under merge=helix-generated (.gitattributes): a merge of two
-# branches that both regenerated them keeps one side's copy instead of
-# conflicting, and scripts/check_translation_packs_fresh.py fails packs that no
-# longer match the YAML in the index, after a merge, a rebase or a cherry-pick,
-# until they are regenerated. No hook makes a commit. The fixture's generator
-# is a stand-in that writes the sorted YAML lines into one pack, and the real
-# hooks and checker run against it.
 
 load helpers
 

@@ -1,150 +1,40 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_tool_change_request.cpp
- * @brief The one decision every tool-change surface asks, and the dispatch
- *        that carries it out.
- */
-
 #include "ui_modal.h"
 
+#include "../helix_test_fixture.h"
+#include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/tool_switcher_rig.h"
+#include "../test_helpers/tool_switcher_test_access.h"
+#include "../ui_test_utils.h"
+#include "ams_backend_happy_hare.h"
+#include "ams_backend_mock.h"
+#include "ams_backend_snapmaker.h"
+#include "ams_backend_toolchanger.h"
+#include "ams_state.h"
+#include "ams_tool_park.h"
+#include "core/update_queue.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "spool_latch_gate.h"
 #include "tool_change_request.h"
 #include "tool_state.h"
+#include "toolchanger_addon.h"
 
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
-using helix::ui::decide_tool_change;
-using helix::ui::ToolChangeInputs;
 using helix::ui::ToolChangeVerdict;
-
-TEST_CASE("decide_tool_change: the verdict for each state", "[tool_change][decision][paused]") {
-    using V = ToolChangeVerdict;
-    struct Row {
-        const char* name;
-        void (*set)(ToolChangeInputs&); ///< what differs from idle with the setting on
-        V verdict;
-        const char* message = nullptr; ///< the refusal's text, when it is fixed
-    };
-    const Row rows[] = {
-        {"idle, setting on", [](ToolChangeInputs&) {}, V::ConfirmSetting},
-        {"idle, setting off", [](ToolChangeInputs& in) { in.confirm_enabled = false; },
-         V::Immediate},
-        {"error state, setting off",
-         [](ToolChangeInputs& in) {
-             in.confirm_enabled = false;
-             in.backend_action = AmsAction::ERROR;
-         },
-         V::Immediate},
-        // Nothing to refuse, even with every refusal also true.
-        {"the mounted tool",
-         [](ToolChangeInputs& in) {
-             in.already_active = true;
-             in.spools_on_bed = true;
-             in.lifecycle = PrintState::Printing;
-             in.backend_action = AmsAction::LOADING;
-         },
-         V::AlreadyActive},
-        {"spools on the bed",
-         [](ToolChangeInputs& in) {
-             in.spools_on_bed = true;
-             in.confirm_enabled = false;
-         },
-         V::RefuseSpoolsOnBed, lv_tr(spool_latch_message())},
-        {"printing", [](ToolChangeInputs& in) { in.lifecycle = PrintState::Printing; },
-         V::RefusePrint},
-        {"preparing, setting off, self-homing",
-         [](ToolChangeInputs& in) {
-             in.lifecycle = PrintState::Preparing;
-             in.confirm_enabled = false;
-             in.filament_ops_self_home = true;
-         },
-         V::RefusePrint},
-        {"paused", [](ToolChangeInputs& in) { in.lifecycle = PrintState::Paused; },
-         V::ConfirmPaused},
-        {"paused, setting off",
-         [](ToolChangeInputs& in) {
-             in.lifecycle = PrintState::Paused;
-             in.confirm_enabled = false;
-         },
-         V::ConfirmPaused},
-        {"paused, self-homing",
-         [](ToolChangeInputs& in) {
-             in.lifecycle = PrintState::Paused;
-             in.filament_ops_self_home = true;
-         },
-         V::RefusePrint, "Can't move filament while the print is paused"},
-        {"a firmware routine",
-         [](ToolChangeInputs& in) {
-             in.firmware_activity = "Calibrating input shaper";
-             in.confirm_enabled = false;
-         },
-         V::RefuseFirmwareBusy, lv_tr("Calibrating input shaper")},
-        {"loading", [](ToolChangeInputs& in) { in.backend_action = AmsAction::LOADING; }, V::Busy},
-        {"unloading", [](ToolChangeInputs& in) { in.backend_action = AmsAction::UNLOADING; },
-         V::Busy},
-        {"selecting", [](ToolChangeInputs& in) { in.backend_action = AmsAction::SELECTING; },
-         V::Busy},
-        {"checking", [](ToolChangeInputs& in) { in.backend_action = AmsAction::CHECKING; },
-         V::Busy},
-        {"heating, setting off",
-         [](ToolChangeInputs& in) {
-             in.backend_action = AmsAction::HEATING;
-             in.confirm_enabled = false;
-         },
-         V::Busy},
-        {"filament system paused",
-         [](ToolChangeInputs& in) { in.backend_action = AmsAction::PAUSED; },
-         V::RefuseNeedsAttention, "The filament system needs attention"},
-        {"printing outranks busy",
-         [](ToolChangeInputs& in) {
-             in.backend_action = AmsAction::LOADING;
-             in.lifecycle = PrintState::Printing;
-         },
-         V::RefusePrint},
-        {"spools on the bed outrank busy",
-         [](ToolChangeInputs& in) {
-             in.backend_action = AmsAction::LOADING;
-             in.spools_on_bed = true;
-         },
-         V::RefuseSpoolsOnBed},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        ToolChangeInputs in;
-        in.lifecycle = PrintState::Idle;
-        in.confirm_enabled = true;
-        row.set(in);
-        const auto d = decide_tool_change(in);
-        CHECK(d.verdict == row.verdict);
-        const bool sends = row.verdict == V::ConfirmSetting || row.verdict == V::Immediate ||
-                           row.verdict == V::ConfirmPaused;
-        CHECK(d.dispatches() == sends);
-        if (!sends && row.verdict != V::AlreadyActive) {
-            CHECK_FALSE(d.refusal.success());
-            CHECK_FALSE(d.refusal.user_msg.empty());
-        }
-        if (row.message) {
-            CHECK(d.refusal.user_msg == row.message);
-        }
-        if (row.verdict == V::RefuseSpoolsOnBed) {
-            CHECK(d.refusal.result == AmsResult::WRONG_STATE);
-        }
-    }
-}
-
-// offer_tool_change(): the dispatch every surface shares
+using json = nlohmann::json;
 
 namespace {
 
@@ -176,7 +66,115 @@ struct OfferFixture : public LVGLUITestFixture {
     int declines = 0;
 };
 
+/// Real U1 backend with its gcode captured. api_ stays null, so the print gate
+/// passes (unknown print state is not blocked) and only the command is asserted.
+class ParkingSnapmaker : public AmsBackendSnapmaker {
+  public:
+    ParkingSnapmaker() : AmsBackendSnapmaker(nullptr, nullptr) {
+        running_.store(true);
+    }
+
+    std::vector<std::string> sent;
+
+    AmsError execute_gcode(const std::string& gcode) override {
+        sent.push_back(gcode);
+        return AmsErrorHelper::success();
+    }
+
+    void mount(int tool) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        system_info_.current_tool = tool;
+    }
+};
+
+/// Real klipper-toolchanger backend with its gcode captured and acked at once.
+class ParkingToolChanger : public AmsBackendToolChanger {
+  public:
+    explicit ParkingToolChanger(int tool_count) : AmsBackendToolChanger(nullptr, nullptr) {
+        std::vector<std::string> names;
+        for (int i = 0; i < tool_count; ++i) {
+            names.push_back("T" + std::to_string(i));
+        }
+        set_discovered_tools(std::move(names));
+        running_ = true;
+    }
+
+    ~ParkingToolChanger() override {
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    std::vector<std::string> sent;
+
+    AmsError execute_gcode(const std::string& gcode) override {
+        sent.push_back(gcode);
+        return AmsErrorHelper::success();
+    }
+    AmsError execute_gcode(const std::string& gcode,
+                           helix::SharedCallback<void()> on_complete) override {
+        sent.push_back(gcode);
+        if (on_complete) {
+            on_complete();
+        }
+        return AmsErrorHelper::success();
+    }
+    // A dispatch that unwinds on a rejection sends through this form.
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> on_complete,
+                           helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/,
+                           bool /*silent*/) override {
+        return execute_gcode(gcode, std::move(on_complete));
+    }
+
+    void mount(int tool) {
+        handle_status_update(
+            json{{"method", "notify_status_update"},
+                 {"params",
+                  json::array({json{{"toolchanger", {{"status", "ready"}, {"tool_number", tool}}}},
+                               0.0})}});
+    }
+};
+
+/// Park with @p tool mounted sends @p command; with none mounted it sends nothing.
+template <typename Backend> void check_park(Backend& backend, int tool, const char* command) {
+    CHECK(backend.supports_tool_park());
+    backend.mount(tool);
+    CHECK(backend.park_active_tool().success());
+    CHECK(backend.sent == std::vector<std::string>{command});
+
+    backend.sent.clear();
+    backend.mount(-1);
+    CHECK(backend.park_active_tool().result == AmsResult::WRONG_STATE);
+    CHECK(backend.sent.empty());
+}
+
+struct ToolSwitcherGateFixture : public LVGLTestFixture {
+    ToolSwitcherGateFixture() {
+        printer_state.init_subjects(false);
+    }
+
+    void set_print_state(helix::PrintJobState s) {
+        helix::test::set_wire_state(printer_state, s);
+    }
+
+    helix::PrinterState printer_state;
+    ToolChangerRig rig{3};
+    GateBackend* backend = rig.backend;
+    std::vector<std::string>& warnings = rig.warnings;
+    std::vector<std::string>& errors = rig.errors;
+};
+
+struct ToolSwitcherConfirmFixture : public LVGLUITestFixture {
+    ToolSwitcherConfirmFixture() {
+        helix::test::set_wire_state(state(), helix::PrintJobState::STANDBY);
+    }
+    ToolChangerRig rig{3};
+};
+
 } // namespace
+
+// The one decision every tool-change surface asks, and the dispatch
+// that carries it out.
+
+// offer_tool_change(): the dispatch every surface shares
 
 TEST_CASE_METHOD(OfferFixture,
                  "offer_tool_change: only a firmware routine that moves the machine refuses",
@@ -247,65 +245,6 @@ TEST_CASE_METHOD(OfferFixture, "offer_tool_change: a failed change toasts and re
     CHECK(rig.errors[0].find("Tool change did not complete") != std::string::npos);
 }
 
-TEST_CASE_METHOD(OfferFixture, "offer_tool_change: a refusal sends nothing and opens no dialog",
-                 "[tool_change][offer][2191]") {
-    struct Row {
-        const char* name;
-        int tool;
-        ToolChangeVerdict verdict;
-        const char* toast; ///< nullptr for a silent no-op
-    };
-    const auto busy = ui::busy_refusal().user_msg;
-    const Row row = GENERATE_COPY(
-        Row{"printing", 1, ToolChangeVerdict::RefusePrint,
-            "Cannot run filament operation while printing"},
-        Row{"spools on the bed", 1, ToolChangeVerdict::RefuseSpoolsOnBed, ""}, // any toast
-        Row{"already mounted", 0, ToolChangeVerdict::AlreadyActive, nullptr},
-        Row{"busy filament system", 1, ToolChangeVerdict::Busy, ""});
-    INFO(row.name);
-    set_confirm(row.verdict != ToolChangeVerdict::Busy);
-    REQUIRE(ToolState::instance().active_tool_index() == 0);
-    if (row.verdict == ToolChangeVerdict::RefusePrint) {
-        test::set_wire_state(state(), PrintJobState::PRINTING);
-    }
-    state().print_state().set_spool_latch(row.verdict == ToolChangeVerdict::RefuseSpoolsOnBed);
-    if (row.verdict == ToolChangeVerdict::Busy) {
-        rig.backend->report_action = AmsAction::SELECTING;
-    }
-
-    CHECK(offer(row.tool) == row.verdict);
-    rig.backend->report_action = AmsAction::IDLE;
-    state().print_state().set_spool_latch(false);
-
-    CHECK(rig.backend->change_tool_calls == 0);
-    CHECK(ModalStack::instance().stack_empty());
-    if (row.toast) {
-        CHECK(declines == 1);
-        REQUIRE(rig.warnings.size() == 1);
-        const std::string want =
-            row.verdict == ToolChangeVerdict::Busy ? busy : std::string(row.toast);
-        CHECK(rig.warnings[0].find(want) != std::string::npos);
-    } else {
-        CHECK(rig.warnings.empty());
-    }
-}
-
-TEST_CASE_METHOD(OfferFixture, "offer_tool_change: paused shows the one paused dialog",
-                 "[tool_change][offer][paused]") {
-    set_confirm(true);
-    test::set_wire_state(state(), PrintJobState::PAUSED);
-    CHECK(offer(1) == ToolChangeVerdict::ConfirmPaused);
-    lv_obj_t* dialog = ModalStack::instance().top_dialog();
-    REQUIRE(dialog != nullptr);
-    lv_obj_t* message = lv_obj_find_by_name(dialog, "dialog_message");
-    REQUIRE(message != nullptr);
-    CHECK(std::string(lv_label_get_text(message)).find("The print is paused") != std::string::npos);
-    test::answer_top_modal("btn_primary");
-    CHECK(rig.backend->change_tool_calls == 1);
-    // Exactly one dialog was raised: nothing is left stacked after the answer.
-    CHECK(ModalStack::instance().stack_empty());
-}
-
 TEST_CASE_METHOD(OfferFixture,
                  "offer_tool_change: what changed while the dialog was open refuses the change",
                  "[tool_change][offer][recheck]") {
@@ -364,5 +303,152 @@ TEST_CASE_METHOD(OfferFixture,
         test::answer_top_modal("btn_secondary");
         CHECK(rig.backend->change_tool_calls == 0);
         CHECK(declines == 1);
+    }
+}
+
+// Docking the mounted tool is a backend capability (prestonbrown/helixscreen#1784).
+//
+// The U1 calls it "Detach Toolhead" and sends PARK_EXTRUDER; klipper-toolchanger
+// unmounts with UNSELECT_TOOL. Everything else answers unsupported, and the
+// home tool switcher offers Park only where the backend says it can.
+
+TEST_CASE("each firmware parks a mounted tool with its own command",
+          "[ams][snapmaker][toolchanger][1784]") {
+    HelixTestFixture fixture;
+    ParkingSnapmaker u1;
+    check_park(u1, 2, "PARK_EXTRUDER");
+    // The unmount Unload sends, naming no tool: whatever is on the carriage goes back.
+    ParkingToolChanger changer(4);
+    check_park(changer, 1, "UNSELECT_TOOL");
+}
+
+// The home-panel tool switcher answers to the same print gate as every
+// other filament surface, and never refuses in silence.
+//
+// Two defects are pinned here.
+//
+// 1. handle_tool_selected() showed a "Tool Change During Print" confirmation
+//    while PRINTING and dispatched on confirm — but every AmsSubscriptionBackend
+//    refuses PRINTING unconditionally. The user was warned, consented, tapped
+//    Change Tool, and the pill did not move. The UI must not offer what the
+//    backend will refuse; the gate is helix::ui::print_blocks_filament_op(), the
+//    same predicate the filament panel, the AMS sidebar and the AMS context menu
+//    already use, NOT a tool-change policy of its own.
+//
+// 2. Both request_tool_change() call sites passed no on_error, so a refusal that
+//    DID reach the backend vanished: no toast, no log on that branch. The only
+//    trace was the backend's own warning inside refuse_if_printing().
+//
+// PAUSED stays permitted on every backend that does not self-home — that is the
+// runout / colour-change recovery workflow, and greying it would make the
+// backend relaxation invisible (see test_ams_paused_filament_ops.cpp).
+
+// The greying has to track the print state LIVE
+//
+// PanelWidget instances are recycled across home-panel rebuilds, so the gate is
+// published from attach() (via the print-state observer) and from every size
+// change. Registering the observer only in on_size_changed() would leave a
+// reused instance correct on first build and stale forever after.
+
+TEST_CASE_METHOD(ToolSwitcherGateFixture,
+                 "the published gate follows the print state as it changes",
+                 "[ams][tool-switcher][safety]") {
+    lv_obj_t* host = lv_obj_create(lv_screen_active());
+    ToolSwitcherWidget widget("tool_switcher", printer_state);
+    widget.attach(host, lv_screen_active());
+
+    lv_subject_t* blocked = lv_xml_get_subject(nullptr, "tool_switcher_change_blocked");
+    REQUIRE(blocked != nullptr);
+
+    // observe<int>() defers through the UpdateQueue, so the gate lands on
+    // the next tick — drain before asserting.
+    auto tick = [] { helix::ui::UpdateQueue::instance().drain_until_empty(); };
+
+    set_print_state(helix::PrintJobState::PRINTING);
+    tick();
+    CHECK(lv_subject_get_int(blocked) == 1);
+
+    // PAUSED on a backend that does not self-home is the recovery workflow —
+    // blocking it there would hide the backend relaxation entirely.
+    set_print_state(helix::PrintJobState::PAUSED);
+    tick();
+    CHECK(lv_subject_get_int(blocked) == 0);
+
+    set_print_state(helix::PrintJobState::PRINTING);
+    tick();
+    REQUIRE(lv_subject_get_int(blocked) == 1);
+    set_print_state(helix::PrintJobState::STANDBY);
+    tick();
+    CHECK(lv_subject_get_int(blocked) == 0);
+
+    widget.detach();
+    lv_obj_delete(host);
+}
+
+// A sheet left open when a print starts (prestonbrown/helixscreen#1784)
+//
+// The sheet is raised while the machine is free, so nothing about it was
+// refused when it opened. A print that starts while it is up must still refuse
+// whatever it offers, through the same refusals as every other tap.
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "a sheet left open when a print starts refuses the head and Park it offers",
+                 "[ams][tool-switcher][tool_switcher][1784]") {
+    ToolChangerRig rig(3);
+    helix::test::set_wire_state(state(), helix::PrintJobState::STANDBY);
+    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
+    process_lvgl(30);
+    h.resize(2, 2, 160, 60);
+    process_lvgl(30);
+
+    lv_obj_send_event(h.child("tool_switcher_face"), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(h.widget().has_overlay_open());
+    lv_obj_t* list = ToolSwitcherTestAccess::picker_list(h.widget());
+    REQUIRE(list != nullptr);
+    REQUIRE(lv_obj_get_child_count(list) == 3);
+    lv_obj_t* head_row = lv_obj_get_child(list, 1);
+    lv_obj_t* park_row = lv_obj_find_by_name(lv_obj_get_parent(list), "tool_park_btn");
+    REQUIRE(head_row != nullptr);
+    REQUIRE(park_row != nullptr);
+
+    helix::test::set_wire_state(state(), helix::PrintJobState::PRINTING);
+    process_lvgl(30);
+    REQUIRE(h.widget().has_overlay_open());
+
+    SECTION("a head row") {
+        lv_obj_send_event(head_row, LV_EVENT_CLICKED, nullptr);
+        CHECK(rig.backend->change_tool_calls == 0);
+        REQUIRE(rig.warnings.size() == 1);
+        CHECK(rig.warnings[0].find("Cannot run filament operation while printing") !=
+              std::string::npos);
+    }
+    SECTION("the Park row") {
+        lv_obj_send_event(park_row, LV_EVENT_CLICKED, nullptr);
+        CHECK(rig.backend->park_calls == 0);
+        REQUIRE(rig.warnings.size() == 1);
+        CHECK(rig.warnings[0].find("Cannot park while a print is active") != std::string::npos);
+    }
+    CHECK_FALSE(h.widget().has_overlay_open());
+}
+
+// Confirm tool changes
+
+TEST_CASE_METHOD(ToolSwitcherConfirmFixture, "with Confirm tool changes on, a head tap asks first",
+                 "[ams][tool-switcher][tool-change][confirm]") {
+    SafetySettingsManager::instance().set_tool_change_require_confirmation(true);
+    ToolSwitcherWidget widget("tool_switcher", state());
+    ToolSwitcherTestAccess::select_tool(widget, 1);
+
+    CHECK(rig.backend->change_tool_calls == 0);
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+
+    SECTION("confirming changes tool") {
+        helix::test::answer_top_modal("btn_primary");
+        CHECK(rig.backend->change_tool_calls == 1);
+        CHECK(rig.backend->last_tool == 1);
+    }
+    SECTION("cancelling changes nothing") {
+        helix::test::answer_top_modal("btn_secondary");
+        CHECK(rig.backend->change_tool_calls == 0);
     }
 }

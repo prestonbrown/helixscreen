@@ -178,7 +178,7 @@ void MoonrakerAPI::execute_gcode(const std::string& gcode, SuccessCallback on_su
                                  SuccessCallback on_queued, bool caller_surfaces_errors,
                                  bool bypass_busy_gate) {
     // G-code leaves here VERBATIM. Nothing is appended, rewritten, or stripped —
-    // see moonraker_gcode_guards.h and tests/unit/test_gcode_verbatim.cpp.
+    // see moonraker_gcode_guards.h and tests/unit/test_gcode_file_modifier.cpp.
     //
     // Refuse to ship gcode while Klipper is halted. The user-visible bug this
     // closes: dragging the fan slider on a K2 with `key298` produced a stream

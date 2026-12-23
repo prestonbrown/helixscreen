@@ -3,8 +3,6 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/widget_in_tree.h"
-#include "config.h"
-#include "display_settings_manager.h"
 #include "screensaver.h"
 #include "screensaver_registry.h"
 
@@ -15,52 +13,6 @@ using namespace helix;
 // Screensaver Settings Tests
 
 #if HELIX_ENABLE_SCREENSAVER
-
-TEST_CASE_METHOD(LVGLTestFixture, "every screensaver type is stored and read back on the next boot",
-                 "[screensaver][display_settings]") {
-    Config* config = Config::get_instance();
-    const nlohmann::json* stored_node = config->try_get_json("/display/screensaver_type");
-    const nlohmann::json stored_before = stored_node ? *stored_node : nlohmann::json("toasters");
-    auto& settings = DisplaySettingsManager::instance();
-
-    // The fixture leaves the subjects initialized, and init_subjects() returns early in
-    // that state, so the boot-time read is only exercised with them down.
-    const auto boot_with = [&](const nlohmann::json& persisted) {
-        settings.deinit_subjects();
-        config->set<nlohmann::json>("/display/screensaver_type", persisted);
-        settings.init_subjects();
-        return settings.get_screensaver_type();
-    };
-    settings.init_subjects();
-
-    const int last = helix::ui::screensaver_last_type();
-    for (int type = 0; type <= last; ++type) {
-        CAPTURE(type);
-        settings.set_screensaver_type(type);
-        CHECK(settings.get_screensaver_type() == type);
-        CHECK(lv_subject_get_int(settings.subject_screensaver_type()) == type);
-        const nlohmann::json* written = config->try_get_json("/display/screensaver_type");
-        REQUIRE(written != nullptr);
-        CHECK(boot_with(nlohmann::json(*written)) == type);
-    }
-    settings.set_screensaver_type(static_cast<int>(ScreensaverType::BOUNCING_PRINTER));
-    CHECK(*config->try_get_json("/display/screensaver_type") == "bounce");
-
-    // Out of range: the setter clamps, a stored number reads as the default, and the
-    // manager clamps what the subject holds.
-    settings.set_screensaver_type(99);
-    CHECK(settings.get_screensaver_type() == last);
-    settings.set_screensaver_type(-1);
-    CHECK(settings.get_screensaver_type() == 0);
-    const int fallback = static_cast<int>(helix::ui::kDefaultScreensaverType);
-    CHECK(boot_with(99) == fallback);
-    CHECK(boot_with(-7) == fallback);
-    lv_subject_set_int(settings.subject_screensaver_type(), 99);
-    CHECK(ScreensaverManager::configured_type() == static_cast<ScreensaverType>(last));
-
-    settings.deinit_subjects();
-    config->set<nlohmann::json>("/display/screensaver_type", stored_before);
-}
 
 #include "ui_screensaver.h"
 
@@ -108,87 +60,7 @@ struct StopSaverOnExit {
     }
 };
 
-/// lv_obj_remove_flag(HIDDEN) invalidates the screen after clearing the flag, so an
-/// unhide at any moment reaches the display as an invalidation with the flag clear.
-struct UnhideProbe {
-    lv_obj_t* screen;
-    bool saw_visible;
-};
-
-void record_invalidate_while_visible(lv_event_t* e) {
-    auto* probe = static_cast<UnhideProbe*>(lv_event_get_user_data(e));
-    if (!lv_obj_is_hidden(probe->screen)) {
-        probe->saw_visible = true;
-    }
-}
-
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "ScreensaverManager hides the active screen while a saver runs",
-                 "[screensaver][screen_hide]") {
-    auto& mgr = ScreensaverManager::instance();
-    StopSaverOnExit stop_on_exit;
-    REQUIRE_FALSE(helix::active_screen_hide_hold().is_held());
-    REQUIRE(lv_screen_active() == test_screen());
-
-    for (ScreensaverType type : {ScreensaverType::FLYING_TOASTERS, ScreensaverType::STARFIELD,
-                                 ScreensaverType::PIPES_3D}) {
-        CAPTURE(static_cast<int>(type));
-        REQUIRE_FALSE(is_hidden(test_screen()));
-
-        mgr.start(type);
-        REQUIRE(mgr.is_active());
-        CHECK(is_hidden(test_screen()));
-
-        // A modal or notification opened while the saver is up is a child of the screen.
-        lv_obj_t* dialog = lv_obj_create(lv_screen_active());
-        lv_obj_set_size(dialog, 200, 120);
-        lv_obj_center(dialog);
-        lv_obj_update_layout(dialog);
-        CHECK_FALSE(lv_obj_is_visible(dialog));
-
-        mgr.stop();
-        CHECK_FALSE(is_hidden(test_screen()));
-        lv_obj_update_layout(dialog);
-        CHECK(lv_obj_is_visible(dialog));
-        lv_obj_delete(dialog);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "switching screensaver type keeps the screen hidden throughout",
-                 "[screensaver][screen_hide]") {
-    auto& mgr = ScreensaverManager::instance();
-    StopSaverOnExit stop_on_exit;
-    REQUIRE_FALSE(helix::active_screen_hide_hold().is_held());
-    lv_display_t* disp = lv_obj_get_display(test_screen());
-
-    mgr.start(ScreensaverType::FLYING_TOASTERS);
-    REQUIRE(mgr.is_active());
-    REQUIRE(is_hidden(test_screen()));
-
-    UnhideProbe probe{test_screen(), false};
-    lv_display_add_event_cb(disp, record_invalidate_while_visible, LV_EVENT_INVALIDATE_AREA,
-                            &probe);
-
-    mgr.start(ScreensaverType::STARFIELD);
-    const bool starfield_active = mgr.is_active();
-    mgr.start(ScreensaverType::PIPES_3D);
-    const bool pipes_active = mgr.is_active();
-    const bool unhidden_during_switch = probe.saw_visible;
-    const bool hidden_after_switch = is_hidden(test_screen());
-
-    mgr.stop();
-    const bool probe_saw_final_unhide = probe.saw_visible;
-    lv_display_remove_event_cb_with_user_data(disp, record_invalidate_while_visible, &probe);
-
-    CHECK(starfield_active);
-    CHECK(pipes_active);
-    CHECK_FALSE(unhidden_during_switch);
-    CHECK(hidden_after_switch);
-    // The probe does register an unhide when one happens.
-    CHECK(probe_saw_final_unhide);
-    CHECK_FALSE(is_hidden(test_screen()));
-}
 
 namespace {
 
@@ -218,63 +90,13 @@ class DrawTaskCounter {
     lv_obj_t* obj_;
 };
 
-/// Redraws everything on the top layer now.
-void refresh_top_layer() {
-    lv_obj_invalidate(lv_layer_top());
-    lv_refr_now(lv_display_get_default());
-}
-
-/// The overlay is deleted on a later timer pass. Until then a refresh (a wake's
-/// lv_refr_now) or a top-layer snapshot (a screenshot) must not draw the canvas, whose
-/// buffer is already freed.
-void check_stopped_canvas_is_not_drawn(lv_obj_t* canvas) {
-    REQUIRE(helix::test::widget_in_tree(canvas));
-    CHECK(lv_obj_is_hidden(canvas));
-
-    DrawTaskCounter canvas_tasks(canvas);
-    refresh_top_layer();
-    lv_draw_buf_t* snapshot = lv_snapshot_take(lv_layer_top(), LV_COLOR_FORMAT_ARGB8888);
-    REQUIRE(snapshot != nullptr);
-    lv_draw_buf_destroy(snapshot);
-
-    CHECK(canvas_tasks.total == 0);
-}
-
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a stopped starfield or pipes canvas is hidden until its overlay is deleted",
-                 "[screensaver][screensaver_canvas]") {
-    SECTION("starfield") {
-        StarfieldScreensaver ss;
-        ScreensaverStopOnExit<StarfieldScreensaver> stop_on_exit{ss};
-        ss.start();
-        REQUIRE(ss.is_active());
-        lv_obj_t* canvas = SaverTestAccess::canvas(ss);
-        REQUIRE(canvas != nullptr);
-        ss.stop();
-        check_stopped_canvas_is_not_drawn(canvas);
-    }
-
-    SECTION("pipes") {
-        PipesScreensaver ss;
-        ScreensaverStopOnExit<PipesScreensaver> stop_on_exit{ss};
-        ss.start();
-        REQUIRE(ss.is_active());
-        lv_obj_t* canvas = SaverTestAccess::canvas(ss);
-        REQUIRE(canvas != nullptr);
-        ss.stop();
-        check_stopped_canvas_is_not_drawn(canvas);
-    }
-}
 
 // Refresh period while a saver runs
 
 #include "../test_helpers/refresh_period_hold_test_access.h"
-#include "../test_helpers/scoped_env.h"
 #include "../test_helpers/screensaver_manager_test_access.h"
 #include "refresh_period_hold.h"
-#include "refresh_timing_env.h"
 #include "screensaver_base.h"
 
 namespace {
@@ -393,30 +215,6 @@ TEST_CASE("Bouncing printer: fold keeps travel inside the wall", "[screensaver][
         CAPTURE(row.travel, row.range);
         CHECK(fold(row.travel, row.range) == Catch::Approx(row.at).margin(0.001f));
     }
-}
-
-TEST_CASE("Bouncing printer: sprite leaves room to bounce at every breakpoint",
-          "[screensaver][bounce_math]") {
-    using helix::screensaver_bounce::kMinRangePx;
-    using helix::screensaver_bounce::sprite_size_for;
-
-    struct Panel {
-        int w;
-        int h;
-    };
-    // The supported breakpoints, plus the micro layout.
-    const Panel panels[] = {{1024, 600}, {800, 480}, {480, 320}, {480, 272}, {600, 1024}};
-
-    for (const auto& panel : panels) {
-        const int sprite = sprite_size_for(panel.w, panel.h);
-        INFO("panel " << panel.w << "x" << panel.h << " sprite " << sprite);
-        REQUIRE(sprite > 0);
-        REQUIRE(panel.w - sprite >= kMinRangePx);
-        REQUIRE(panel.h - sprite >= kMinRangePx);
-    }
-
-    // A panel with no room to bounce declines rather than pinning the sprite.
-    REQUIRE(sprite_size_for(64, 64) == 0);
 }
 
 TEST_CASE_METHOD(

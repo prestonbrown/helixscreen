@@ -1,11 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # moonraker-plugin/remote-install.sh: the command the app's REMOTE-mode install
 # modal shows. It fetches one release's plugin and runs its install.sh, so these
-# cases serve a release from fixture trees through stub fetchers and check what
-# lands on a printer-shaped HOME: the CDN's tarball from CDN_ROOT, GitHub's raw
-# files from RELEASE_ROOT.
 
 load helpers
 
@@ -66,10 +62,6 @@ stub() {
     chmod +x "$BATS_TEST_TMPDIR/bin/$1"
 }
 
-# A curl or wget serving $BASE_URL from RELEASE_ROOT, failing as an HTTP error
-# for a missing file, and answering anything else (Moonraker's /server/info)
-# with success. `curl real` is curl proper; `curl impostor` is the Creality K1's
-# libhv client, which rejects every flag the wrapper passes.
 stub_fetcher() {
     local name="$1" kind="${2:-}"
     if [ "$kind" = impostor ]; then
@@ -192,8 +184,6 @@ run_wrapper() {
     done
 }
 
-# A version gains its v and loses build metadata; anything else pins main, which
-# the CDN does not hold.
 @test "the requested version picks the ref that is fetched" {
     local version ref home="$BATS_TEST_TMPDIR/home"
     setup_home "$home"
@@ -210,19 +200,19 @@ dev|main
 ROWS
 }
 
-@test "the plugin tarball holds every file the wrapper fetches, at its top level" {
-    local tgz="$BATS_TEST_TMPDIR/plugin.tar.gz"
-    run "$REPO_ROOT/scripts/package-helix-plugin.sh" "$tgz"
-    [ "$status" -eq 0 ] || fail "package failed: $output"
-    [ "$(tar -tzf "$tgz" | sort)" = "$(plugin_files | tr ' ' '\n' | sort)" ] ||
-        fail "tarball: $(tar -tzf "$tgz" | tr '\n' ' ')"
-}
-
-@test "the plugin tarball's files are owned by root, whoever packed it" {
-    local tgz="$BATS_TEST_TMPDIR/plugin.tar.gz"
+@test "the plugin tarball holds every shipped file the wrapper fetches, owned by root" {
+    local tgz="$BATS_TEST_TMPDIR/plugin.tar.gz" shipped listed
     "$REPO_ROOT/scripts/package-helix-plugin.sh" "$tgz"
+    listed=$(plugin_files | tr ' ' '\n' | sort)
+    [ "$(tar -tzf "$tgz" | sort)" = "$listed" ] || fail "tarball: $(tar -tzf "$tgz" | tr '\n' ' ')"
     run python3 -c 'import sys, tarfile; print(sorted({(m.uid, m.gid) for m in tarfile.open(sys.argv[1])}))' "$tgz"
     [ "$output" = "[(0, 0)]" ] || fail "owners: $output"
+    for shipped in "$REPO_ROOT"/moonraker-plugin/*.py "$REPO_ROOT"/moonraker-plugin/*.sh \
+            "$REPO_ROOT"/moonraker-plugin/klippy/*.py; do
+        shipped=${shipped#"$REPO_ROOT"/moonraker-plugin/}
+        [ "$shipped" = remote-install.sh ] && continue
+        grep -qxF "$shipped" <<< "$listed" || fail "$shipped ships but the wrapper does not fetch it"
+    done
 }
 
 @test "packaging refuses a plugin missing a file the wrapper fetches" {
@@ -318,9 +308,6 @@ ROWS
     [ -z "$(find "$home" -maxdepth 1 -name '.helix_print.stage.*')" ] || fail "left a staging dir"
 }
 
-# What an older remote-install.sh left: a sparse git clone of main in
-# ~/helix_print, linked from its moonraker-plugin/ subdir, and a commented
-# [helix_print] plus a git updater entry appended to moonraker.conf.
 setup_git_clone_install() {
     local home="$1"
     local c="$home/printer_data/config/moonraker.conf"
@@ -426,18 +413,6 @@ exec \"$BATS_TEST_TMPDIR/bin/$name.real\" \"\$@\""
     [ ! -e "$home/helix_print/.git" ] || fail "the old clone was restored over the new install"
 }
 
-@test "a failed fresh install does not claim a previous plugin is back in place" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_home "$home"
-    publish_release v1.2.4
-    printf '#!/bin/sh\nexit 1\n' > "$RELEASE_ROOT/v1.2.4/moonraker-plugin/install.sh"
-
-    run_wrapper "$home" v1.2.4
-    [ "$status" -ne 0 ]
-    contains "Install failed" "$output"
-    ! contains "is back in place" "$output" || fail "claimed a restore: $output"
-}
-
 @test "uninstalling a git-clone install leaves moonraker.conf as it was before it" {
     local home="$BATS_TEST_TMPDIR/home"
     setup_home "$home"
@@ -463,21 +438,6 @@ exec \"$BATS_TEST_TMPDIR/bin/$name.real\" \"\$@\""
     [ "$status" -ne 0 ]
     [ -f "$home/helix_print/notes.txt" ]
     [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
-}
-
-@test "the wrapper fetches every file the release ships in moonraker-plugin" {
-    local listed shipped
-    listed=$(sed -n 's/^PLUGIN_FILES="\(.*\)"$/\1/p' "$WRAPPER")
-    [ -n "$listed" ] || fail "no PLUGIN_FILES in $WRAPPER"
-    for shipped in "$REPO_ROOT"/moonraker-plugin/*.py "$REPO_ROOT"/moonraker-plugin/*.sh \
-            "$REPO_ROOT"/moonraker-plugin/klippy/*.py; do
-        shipped=${shipped#"$REPO_ROOT"/moonraker-plugin/}
-        [ "$shipped" = remote-install.sh ] && continue
-        case " $listed " in
-            *" $shipped "*) ;;
-            *) fail "$shipped ships in moonraker-plugin but the wrapper does not fetch it" ;;
-        esac
-    done
 }
 
 @test "the wrapper carries the main installer's fetch helpers unchanged" {

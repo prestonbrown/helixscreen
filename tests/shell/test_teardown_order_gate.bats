@@ -1,18 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Pins the order of the key calls in PrinterSession::teardown_printer_scope(), the one
 # ordered teardown behind both a printer switch and process exit, and of the exit tail
 # Application::shutdown() runs after it.
-#
-# The order is the contract: observers detach before subjects deinit, the client outlives
-# everything that unregisters from it, panels die before the subjects they observe, the
-# display dies before the theme subjects its XML scopes observe. No unit test can run it
-# (it ends in a full rebuild of global state), so this gate compares the call sequences to
-# golden lists. A deliberate reorder edits the list in the same commit.
-#
-# Fixture tests of lint_teardown_call_order (scripts/code_lint.sh), on mutated
-# copies of the two sources; the verdict over the real tree is qc_code_lint's.
 
 load helpers
 
@@ -21,7 +11,6 @@ TEARDOWN_FN="PrinterSession::teardown_printer_scope"
 TEARDOWN_GOLDEN="tests/shell/fixtures/teardown_printer_scope_order.txt"
 
 TAIL_SRC="src/application/application_shutdown.cpp"
-TAIL_FN="Application::shutdown"
 TAIL_GOLDEN="tests/shell/fixtures/shutdown_exit_tail_order.txt"
 
 setup() {

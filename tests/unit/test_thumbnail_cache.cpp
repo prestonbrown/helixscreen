@@ -1,43 +1,60 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_thumbnail_cache.cpp
- * @brief ThumbnailCache paths, disk pressure, stale and invalidated files, and save_raw_png
- */
-
+#include "../../include/core/update_queue.h"
 #include "../../include/thumbnail_cache.h"
-#include "app_globals.h"
+#include "../lvgl_test_fixture.h"
 #include "test_helpers/unique_temp_dir.h"
+#include "thumbnail_slot_pool.h"
 
+#include <atomic>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <set>
+#include <string>
+#include <thread>
 
 #include "../catch_amalgamated.hpp"
 
-TEST_CASE("ThumbnailCache LVGL path helpers", "[assets][cache]") {
-    struct Row {
-        const char* path;
-        bool lvgl;
-        const char* as_lvgl;
-    };
-    const Row rows[] = {
-        {"A:/path/to/file.png", true, "A:/path/to/file.png"},
-        {"A:relative/path.bin", true, "A:relative/path.bin"},
-        {"/path/to/file.png", false, "A:/path/to/file.png"},
-        {"relative/path.png", false, "A:relative/path.png"},
-        {"B:/wrong/prefix.png", false, "A:B:/wrong/prefix.png"},
-        {"A", false, "A:A"},
-        {"", false, nullptr},
-    };
-    for (const auto& row : rows) {
-        INFO(row.path);
-        CHECK(ThumbnailCache::is_lvgl_path(row.path) == row.lvgl);
-        if (row.as_lvgl) {
-            CHECK(ThumbnailCache::to_lvgl_path(row.path) == row.as_lvgl);
-        }
+using helix::ThumbnailSlotPool;
+
+namespace {
+
+int g_live = 0;
+
+int g_allocs = 0;
+
+int g_fail_after = -1;
+
+void* counting_alloc(size_t n) {
+    if (g_fail_after == 0) {
+        return nullptr;
     }
+    if (g_fail_after > 0) {
+        --g_fail_after;
+    }
+    ++g_live;
+    ++g_allocs;
+    return std::malloc(n);
 }
+
+void counting_free(void* p) {
+    if (p) {
+        --g_live;
+    }
+    std::free(p);
+}
+
+void reset_counts() {
+    g_live = 0;
+    g_allocs = 0;
+    g_fail_after = -1;
+}
+
+} // namespace
+
+// ThumbnailCache paths, disk pressure, stale and invalidated files, and save_raw_png
 
 TEST_CASE("ThumbnailCache: unknown free space is not disk pressure", "[assets][cache]") {
     using P = ThumbnailCache::DiskPressure;
@@ -116,25 +133,121 @@ TEST_CASE("ThumbnailCache save_raw_png stores, finds and invalidates a PNG",
     cache.invalidate(id2);
 }
 
-TEST_CASE("ThumbnailCache save_raw_png rejects what is not a picture",
-          "[assets][cache][save_raw_png]") {
-    ThumbnailCache& cache = get_thumbnail_cache();
-    struct Row {
-        const char* name;
-        const char* source;
-        std::vector<uint8_t> bytes;
+// ThumbnailCache callbacks always land on the LVGL main thread (#960, #1202).
+//
+// Callers hand ThumbnailCache callbacks that set LVGL image sources, so every
+// result must arrive on the main thread whichever internal path produced it
+// (#1202). Two of the four paths are non-obvious:
+//
+//   - `fetch_optimized()`'s download ERROR fires on an HttpExecutor worker,
+//     while its download SUCCESS is already safe (it routes through
+//     ThumbnailProcessor::deliver_result, which queue_update()s).
+//   - ThumbnailProcessor's shutdown branches report `on_error` unmarshalled on
+//     the calling thread, and `process_and_callback` converts that into a
+//     *success* via the PNG fallback — so even a success could be delivered on
+//     a worker.
+//
+// Both entry points therefore wrap the caller's callbacks once, at the
+// boundary. These tests pin both halves of that contract: a background caller
+// is marshalled, and a main-thread caller still gets the synchronous delivery
+// it has today (a pre-scaled cache hit must not slip a frame).
+//
+// The null-api error path is used deliberately as the probe: it reaches the
+// callback with no HTTP, no filesystem state and no worker pool, so the test is
+// deterministic and fast while still exercising the real wrapper.
+
+TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailCache delivers every callback on the main thread",
+                 "[assets][cache][threading][960][1202]") {
+    ThumbnailCache cache;
+    const std::thread::id main_id = std::this_thread::get_id();
+    REQUIRE(helix::ui::is_main_thread());
+
+    std::atomic<bool> fired{false};
+    std::thread::id cb_thread{};
+    // A null api reaches the error without HTTP, the filesystem or the processor pool.
+    const auto probe = [&] {
+        cache.fetch(nullptr, "does/not/exist/thumb.png", nullptr, [&](const std::string&) {
+            cb_thread = std::this_thread::get_id();
+            fired.store(true);
+        });
     };
-    const Row rows[] = {
-        {"empty", "test_empty", {}},
-        {"shorter than the signature", "test_small", {0x89, 'P', 'N', 'G'}},
-        {"wrong magic", "test_invalid_magic", {0, 0, 0, 0, 0, 0, 0, 0}},
-        {"JPEG that does not decode",
-         "test_jpeg",
-         {0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46}},
-        {"no source identifier", "", {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        CHECK(cache.save_raw_png(helix::ThumbnailSource::Moonraker, row.source, row.bytes).empty());
+
+    std::thread worker(probe);
+    worker.join();
+    CHECK_FALSE(fired.load()); // not on the worker
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(fired.load());
+    CHECK(cb_thread == main_id);
+
+    // A main-thread caller is answered inline: a cache hit must not slip a frame.
+    fired.store(false);
+    probe();
+    CHECK(fired.load());
+}
+
+TEST_CASE("slots are allocated as needed, capped, and reused once handed back",
+          "[thumbnail][slots]") {
+    reset_counts();
+    {
+        ThumbnailSlotPool pool(1000, 3, counting_alloc, counting_free);
+        CHECK(pool.allocated() == 0); // nothing up front
+
+        uint8_t* a = pool.acquire();
+        uint8_t* b = pool.acquire();
+        uint8_t* c = pool.acquire();
+        REQUIRE(a);
+        REQUIRE(b);
+        REQUIRE(c);
+        CHECK(std::set<uint8_t*>{a, b, c}.size() == 3);
+        CHECK(pool.acquire() == nullptr); // the cap
+        CHECK(g_allocs == 3);
+        CHECK(pool.in_use() == 3);
+
+        // Scrolling: one card leaves, another arrives, and gets the same buffer.
+        pool.release(b);
+        CHECK(pool.in_use() == 2);
+        CHECK(pool.acquire() == b);
+        CHECK(g_allocs == 3);
+        pool.release(nullptr); // harmless
     }
+    CHECK(g_live == 0); // the pool frees every slot it made
+}
+
+TEST_CASE("a slot allocation that fails yields no slot and is tried again later",
+          "[thumbnail][slots]") {
+    reset_counts();
+    {
+        ThumbnailSlotPool pool(1000, 2, counting_alloc, counting_free);
+        g_fail_after = 0;
+        CHECK(pool.acquire() == nullptr);
+        CHECK(pool.allocated() == 0);
+        g_fail_after = -1;
+        CHECK(pool.acquire() != nullptr);
+        CHECK(pool.allocated() == 1);
+    }
+    CHECK(g_live == 0);
+}
+
+TEST_CASE("trim frees the slots handed back and keeps those in use", "[thumbnail][slots]") {
+    reset_counts();
+    {
+        ThumbnailSlotPool pool(1000, 4, counting_alloc, counting_free);
+        uint8_t* a = pool.acquire();
+        uint8_t* b = pool.acquire();
+        uint8_t* c = pool.acquire();
+        REQUIRE(c);
+        pool.release(b);
+        pool.release(c);
+        pool.trim();
+        CHECK(pool.allocated() == 1);
+        CHECK(g_live == 1); // only a is still allocated
+
+        // The pool grows again to its cap afterwards.
+        CHECK(pool.acquire() != nullptr);
+        CHECK(pool.acquire() != nullptr);
+        CHECK(pool.acquire() != nullptr);
+        CHECK(pool.acquire() == nullptr);
+        pool.release(a);
+    }
+    CHECK(g_live == 0);
 }

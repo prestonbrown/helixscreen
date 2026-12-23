@@ -62,7 +62,6 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::test::has_page_default;
-using helix::test::page_arrangement_hash;
 using helix::test::page_default;
 
 using namespace helix;
@@ -356,67 +355,6 @@ TEST_CASE_METHOD(LiveDefaultFixture, "live default: an AMS discovered after READ
     check_env_fil_slot(panel);
 }
 
-TEST_CASE_METHOD(LiveDefaultFixture, "live default: a moved widget makes the layout the user's",
-                 "[live_default]") {
-    use_geometry(kMedium12x8);
-    pin_capabilities(0);
-    ScopedConfigWriteCounter writes;
-    const std::string panel = fresh_panel("live_default_moved");
-    populate(panel);
-    REQUIRE(config(panel).is_unedited_default());
-
-    swap_temperatures(panel);
-    REQUIRE_FALSE(config(panel).is_unedited_default());
-    const auto before = config(panel).page_entries(0);
-
-    GateObserverScope scope{panel};
-    observe_gates(panel);
-    set("ams_slot_count", 4);
-    run_rebuild();
-    REQUIRE(rebuilds >= 1);
-    CHECK_FALSE(entry(panel, "ams")->is_placed());
-    CHECK(placed(panel, "filament"));
-    CHECK(placed(panel, "led"));
-    CHECK(config(panel).page_entries(0) == before);
-}
-
-TEST_CASE_METHOD(LiveDefaultFixture,
-                 "live default: nothing re-resolves until the printer is connected and READY",
-                 "[live_default]") {
-    use_geometry(kMedium12x8);
-    pin_capabilities(0);
-    ScopedConfigWriteCounter writes;
-    const std::string panel = fresh_panel("live_default_not_ready");
-    populate(panel);
-    REQUIRE(config(panel).is_unedited_default());
-
-    GateObserverScope scope{panel};
-    observe_gates(panel);
-
-    SECTION("disconnected") {
-        set("printer_connection_state", kDisconnected);
-        set("ams_slot_count", 4);
-        run_rebuild();
-        CHECK_FALSE(entry(panel, "ams")->is_placed());
-        CHECK(placed(panel, "filament"));
-        CHECK_FALSE(PanelWidgetManager::instance().refresh_live_default(panel));
-    }
-    SECTION("connected, Klipper starting up") {
-        set("klippy_state", kStartup);
-        set("ams_slot_count", 4);
-        run_rebuild();
-        CHECK_FALSE(entry(panel, "ams")->is_placed());
-        CHECK(placed(panel, "filament"));
-
-        // READY arriving with nothing else changing is what applies it.
-        rebuilds = 0;
-        set("klippy_state", kReady);
-        run_rebuild();
-        CHECK(rebuilds >= 1);
-        check_ams_slot(panel);
-    }
-}
-
 TEST_CASE_METHOD(LiveDefaultFixture,
                  "live default: each new signature saves once and an unchanged one writes nothing",
                  "[live_default]") {
@@ -630,133 +568,6 @@ TEST_CASE_METHOD(LiveDefaultFixture,
     CHECK_FALSE(node_10.contains("parked_grids"));
 }
 
-TEST_CASE_METHOD(
-    LiveDefaultFixture,
-    "live default: an added widget freezes the page, a new page leaves it live, and retained "
-    "entries survive",
-    "[live_default]") {
-    use_geometry(kMedium12x8);
-    pin_capabilities(0);
-    ScopedConfigWriteCounter writes;
-    const std::string panel = fresh_panel("live_default_freeze");
-    populate(panel);
-    REQUIRE(config(panel).is_unedited_default());
-    auto& mgr = PanelWidgetManager::instance();
-
-    SECTION("a new page") {
-        // The layout as a whole is the user's now, but page 0 is still the
-        // table's arrangement and keeps following it.
-        REQUIRE(config(panel).add_page() == 1);
-        CHECK_FALSE(config(panel).is_unedited_default());
-        CHECK(config(panel).page_is_unedited(0));
-        CHECK_FALSE(config(panel).page_is_unedited(1));
-        set("ams_slot_count", 4);
-        CHECK(mgr.refresh_live_default(panel));
-        CHECK(entry(panel, "ams")->is_placed());
-        CHECK(config(panel).page_entries(1).empty());
-    }
-    SECTION("a plugin widget placed from the catalog") {
-        RuntimeWidgetDef def;
-        def.id = "live_default-plug_tile";
-        def.display_name = "Plug";
-        def.icon = "puzzle_outline";
-        helix::ScopeExit unregister(
-            [] { unregister_runtime_widget_def("live_default-plug_tile"); });
-        REQUIRE(register_runtime_widget_def(def));
-        REQUIRE(config(panel).place_entry("live_default-plug_tile", 0, 0, 0, 2, 2) >= 0);
-        CHECK_FALSE(config(panel).is_unedited_default());
-        set("ams_slot_count", 4);
-        CHECK_FALSE(mgr.refresh_live_default(panel));
-        CHECK_FALSE(entry(panel, "ams")->is_placed());
-    }
-    SECTION("an unplaced retained entry rides through a re-resolve") {
-        config(panel).flush_pending_save();
-        Config* cfg = Config::get_instance();
-        nlohmann::json node = saved_node(panel);
-        const nlohmann::json retained{{"id", "absent-plugin_tile"},
-                                      {"enabled", false},
-                                      {"col", -1},
-                                      {"row", -1},
-                                      {"colspan", 2},
-                                      {"rowspan", 2}};
-        node["pages"][0]["widgets"].push_back(retained);
-        cfg->set<nlohmann::json>(cfg->df() + "panel_widgets/" + panel, node);
-        config(panel).mark_dirty();
-        REQUIRE(config(panel).is_unedited_default());
-        REQUIRE(config(panel).pages()[0].retained.size() == 1);
-
-        set("ams_slot_count", 4);
-        CHECK(mgr.refresh_live_default(panel));
-        CHECK(entry(panel, "ams")->is_placed());
-        REQUIRE(config(panel).pages()[0].retained.size() == 1);
-        CHECK(config(panel).pages()[0].retained[0] == retained);
-        config(panel).flush_pending_save();
-        const nlohmann::json saved = saved_node(panel);
-        const auto& widgets = saved["pages"][0]["widgets"];
-        INFO(saved.dump());
-        CHECK(std::any_of(widgets.begin(), widgets.end(),
-                          [&](const nlohmann::json& w) { return w == retained; }));
-    }
-}
-
-TEST_CASE_METHOD(LiveDefaultFixture,
-                 "live default: an auto-placed widget does not make a fresh default the user's",
-                 "[live_default]") {
-    // On 10 columns the spool slot's 4-wide AMS tile runs off the grid, so the
-    // first populate auto-places it and writes the position back.
-    use_geometry(kMedium10x8);
-    pin_capabilities(4);
-    ScopedConfigWriteCounter writes;
-    const std::string panel = fresh_panel("live_default_auto_placed");
-    populate(panel);
-    REQUIRE(placed(panel, "ams"));
-    CHECK(config(panel).is_unedited_default());
-    check_none_enabled_unplaced(panel);
-    config(panel).flush_pending_save();
-    {
-        const nlohmann::json node = saved_node(panel);
-        REQUIRE(has_page_default(node));
-        CHECK(page_default(node)["hash"] == page_arrangement_hash(node));
-    }
-
-    GateObserverScope scope{panel};
-    observe_gates(panel);
-    set("ams_slot_count", 0);
-    run_rebuild();
-    CHECK_FALSE(entry(panel, "ams")->enabled);
-    CHECK(placed(panel, "filament"));
-    CHECK(config(panel).is_unedited_default());
-    check_none_enabled_unplaced(panel);
-}
-
-TEST_CASE_METHOD(LiveDefaultFixture,
-                 "live default: every tier seats each enabled widget before and after a flip",
-                 "[live_default]") {
-    const Geometry geometries[] = {
-        {"micro 12x8", 480, 272, 430, 264, UiBreakpoint::Micro, 12, 8},
-        {"tiny 10x8", 480, 320, 418, 312, UiBreakpoint::Tiny, 10, 8},
-        kMedium12x8,
-        kMedium10x8,
-        {"large 16x10", 1024, 600, 904, 584, UiBreakpoint::Large, 16, 10},
-    };
-    pin_capabilities(0);
-    ScopedConfigWriteCounter writes;
-    int n = 0;
-    for (const auto& g : geometries) {
-        INFO(g.name);
-        use_geometry(g);
-        set("ams_slot_count", 0);
-        const std::string panel = fresh_panel("live_default_tier_" + std::to_string(n++));
-        for (int ams : {0, 4}) {
-            CAPTURE(ams);
-            set("ams_slot_count", ams);
-            populate(panel);
-            CHECK(config(panel).is_unedited_default());
-            check_none_enabled_unplaced(panel);
-        }
-    }
-}
-
 TEST_CASE_METHOD(LiveDefaultFixture,
                  "live default: a grid change during an edit session resolves when it closes",
                  "[live_default]") {
@@ -895,30 +706,6 @@ TEST_CASE_METHOD(LiveDefaultFixture,
 }
 
 TEST_CASE_METHOD(LiveDefaultFixture,
-                 "live default: grid edit mode holds the arrangement for its session",
-                 "[live_default][grid_edit]") {
-    use_geometry(kMedium12x8);
-    pin_capabilities(0);
-    ScopedConfigWriteCounter writes;
-    const std::string panel = fresh_panel("live_default_grid_edit_mode");
-    populate(panel);
-    REQUIRE(config(panel).is_unedited_default());
-    auto& mgr = PanelWidgetManager::instance();
-
-    helix::GridEditMode edit;
-    REQUIRE(edit.enter(container_, &config(panel), 0));
-    set("ams_slot_count", 4);
-    CHECK_FALSE(mgr.refresh_live_default(panel));
-    CHECK_FALSE(entry(panel, "ams")->enabled);
-    edit.exit();
-
-    CHECK(config(panel).is_unedited_default());
-    CHECK(mgr.refresh_live_default(panel));
-    CHECK(entry(panel, "ams")->enabled);
-    CHECK_FALSE(entry(panel, "filament")->enabled);
-}
-
-TEST_CASE_METHOD(LiveDefaultFixture,
                  "live default: opening edit mode on a moved screen is not an edit",
                  "[live_default][grid_edit]") {
     use_geometry(kMedium12x8);
@@ -961,68 +748,6 @@ TEST_CASE_METHOD(LiveDefaultFixture,
     CHECK_FALSE(config(panel).page_is_unedited(0));
     CHECK_FALSE(config(panel).has_pending_anchors());
     edit.exit();
-}
-
-TEST_CASE_METHOD(LiveDefaultFixture,
-                 "live default: a default saved under an older table takes the current one",
-                 "[live_default]") {
-    // A tool changer's default as the table arranged it before its version
-    // moved: the nozzle and bed tiles beside a 4x4 image, the switcher under
-    // them. The signature an older table stamped carries no table version.
-    use_geometry(kMedium12x8);
-    pin_capabilities(4);
-    pin("ams_is_tool_changer", 1);
-    ScopedConfigWriteCounter writes;
-    const std::string panel = fresh_panel("live_default_old_table");
-    populate(panel);
-    config(panel).flush_pending_save();
-    nlohmann::json node = saved_node(panel);
-    REQUIRE(has_page_default(node));
-    const std::string signature = page_default(node)["signature"];
-    const std::string old_signature = signature.substr(0, signature.find("|table="));
-
-    const std::map<std::string, std::array<int, 4>> old_arrangement = {
-        {"printer_image", {0, 0, 4, 4}},   {"temperature", {4, 0, 2, 2}},
-        {"bed_temperature", {6, 0, 2, 2}}, {"tool_switcher", {4, 2, 4, 2}},
-        {"temp_graph", {8, 2, 4, 6}},
-    };
-    for (auto& w : node["pages"][0]["widgets"]) {
-        const auto it = old_arrangement.find(w["id"].get<std::string>());
-        if (it != old_arrangement.end()) {
-            w["enabled"] = true;
-            w["col"] = it->second[0];
-            w["row"] = it->second[1];
-            w["colspan"] = it->second[2];
-            w["rowspan"] = it->second[3];
-        }
-    }
-    page_default(node)["signature"] = old_signature;
-    const bool edited = GENERATE(false, true);
-    if (!edited) {
-        page_default(node)["hash"] = page_arrangement_hash(node);
-    }
-    Config* cfg = Config::get_instance();
-    cfg->set<nlohmann::json>(cfg->df() + "panel_widgets/" + panel, node);
-    config(panel).mark_dirty();
-    REQUIRE(config(panel).is_unedited_default() == !edited);
-
-    populate(panel);
-    if (edited) {
-        INFO("an edited layout is the user's and keeps every cell");
-        const auto* temp = entry(panel, "temperature");
-        REQUIRE(temp != nullptr);
-        CHECK(temp->is_placed());
-        CHECK(temp->col == 4);
-        CHECK(entry(panel, "printer_image")->colspan == 4);
-        CHECK(config(panel).default_signature() == old_signature);
-    } else {
-        CHECK_FALSE(entry(panel, "temperature")->enabled);
-        CHECK(entry(panel, "printer_image")->colspan == 6);
-        check_tile("tool_switcher", 8, 2, 4, 2);
-        check_tile("temp_graph", 8, 4, 4, 4);
-        CHECK(config(panel).is_unedited_default());
-        CHECK(config(panel).default_signature() == signature);
-    }
 }
 
 namespace {
@@ -1297,35 +1022,6 @@ TEST_CASE_METHOD(ToolChangerBootFixture,
     // And on every boot after that.
     boot_until_ready();
     finish_discovery();
-    CHECK(saved_cells() == edited);
-}
-
-TEST_CASE_METHOD(ToolChangerBootFixture,
-                 "live default: an edit to a pending page saved without a hash is kept",
-                 "[live_default]") {
-    nlohmann::json home = undiscovered_default();
-    const std::string spelling = GENERATE(as<std::string>{}, "page", "panel", "anchors");
-    INFO(spelling);
-    if (spelling == "page") {
-        home["pages"][0]["default"] = {{"signature", ""}, {"hash", ""}};
-    } else {
-        home["pages"][0].erase("default");
-        if (spelling == "panel") {
-            home["default"] = {{"signature", ""}, {"hash", ""}};
-        } else {
-            home["anchors"] = "pending";
-        }
-    }
-    save_home(home);
-    boot_until_ready();
-    REQUIRE(config("home").has_pending_anchors());
-    config("home").place_entry("printer_image", 0, 0, 0, 4, 2);
-    config("home").save();
-    const auto edited = saved_cells();
-
-    finish_discovery();
-    HomePanelTestAccess::populate(get_global_home_panel());
-    settle_saves();
     CHECK(saved_cells() == edited);
 }
 

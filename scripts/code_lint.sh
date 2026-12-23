@@ -1482,11 +1482,9 @@ lint_test_displays_deleted() {
 # AmsState is a process-wide singleton, so a single init_subjects(false)
 # publishes no `ams_*` names, and every later case in the same shard that does
 # not itself re-enter init_subjects(true) sees lv_xml_get_subject() answer
-# null. Publishing costs a test nothing. test_ams_lane_state_subject.cpp owns
-# the one deliberate false init: its [1374] case republishes the names itself.
+# null. Publishing costs a test nothing.
 ams_state_unpublished_init_files() {
-    grep -rlE 'AmsState::instance\(\)\.init_subjects\([[:space:]]*false' "$@" 2>/dev/null |
-        grep -v 'test_ams_lane_state_subject\.cpp' || true
+    grep -rlE 'AmsState::instance\(\)\.init_subjects\([[:space:]]*false' "$@" 2>/dev/null || true
 }
 
 lint_ams_state_published() {

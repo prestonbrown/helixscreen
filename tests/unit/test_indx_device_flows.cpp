@@ -1,30 +1,34 @@
+// Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-// The INDX guided device flows: each asks before it moves the printer, tracks
-// the run on the section's status line, and offers the save a calibration
-// needs only when the calibration answered success.
 
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_guided_device_flow.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
+#include "ui_panel_calibration_pid.h"
+#include "ui_panel_controls.h"
 #include "ui_utils.h"
+#include "ui_wizard_ams_identify.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/gcode_recording_api.h"
 #include "../test_helpers/modal_answer.h"
-#include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/pid_calibration_panel_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/scoped_env.h"
+#include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_indx.h"
+#include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "core/update_queue.h"
 #include "indx_contract.h"
 #include "macro_param_cache.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "temperature_service.h"
 
 #include <algorithm>
 #include <memory>
@@ -33,6 +37,10 @@
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
+
+// The INDX guided device flows: each asks before it moves the printer, tracks
+// the run on the section's status line, and offers the save a calibration
+// needs only when the calibration answered success.
 
 using json = nlohmann::json;
 using namespace helix;
@@ -203,22 +211,6 @@ TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: a timed-out calibration offers no
     CHECK_FALSE(sent("SAVE_CONFIG"));
 }
 
-TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: cancelling the confirm sends nothing",
-                 "[indx][flows]") {
-    start("indx_cycle_all");
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    test::answer_top_modal("btn_secondary");
-    settle();
-    CHECK(api.sent.empty());
-
-    start("indx_cycle_all");
-    test::answer_top_modal("btn_primary");
-    settle();
-    CHECK(sent("TC_CYCLE_ALL"));
-    CHECK(phase() == 2);
-    CHECK_THAT(status(), Catch::Matchers::ContainsSubstring("finished"));
-}
-
 TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: registered ids match the backend's actions",
                  "[indx][flows]") {
     int flows = 0;
@@ -307,22 +299,6 @@ TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: a backend replaced mid-run does n
     CHECK_THAT(status(), Catch::Matchers::ContainsSubstring("finished"));
 }
 
-TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: Save & Restart refuses under a print",
-                 "[indx][flows]") {
-    start("indx_heater_calibration");
-    test::answer_top_modal("btn_primary");
-    settle();
-    REQUIRE(phase() == 2);
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-
-    helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::PRINTING);
-    test::answer_top_modal("btn_primary");
-    settle();
-    CHECK_FALSE(sent("SAVE_CONFIG"));
-    CHECK_THAT(status(), Catch::Matchers::ContainsSubstring("not saved"));
-    helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::STANDBY);
-}
-
 TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: the running line shows while the section is open",
                  "[indx][flows]") {
     // The real section overlay, rebuilt on every flow state change. AmsState's
@@ -356,4 +332,69 @@ TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: the running line shows while the 
     settle();
     ui::destroy_static_panels();
     settle();
+}
+
+// UI starts that heat the nozzle by name, and how they read a refusal from a
+// shared-heater backend (INDX) with no tool on the head.
+
+using IndxHelper = helix::test::GcodeCaptureBackend<helix::AmsBackendIndx>;
+
+namespace {
+
+/// An INDX backend registered with AmsState, its head empty.
+struct EmptyHeadIndx {
+    helix::test::RegisteredBackend<IndxHelper> harness;
+    EmptyHeadIndx() {
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(json::array({"indx", "save_variables", "extruder",
+                                      "gcode_macro TOOL_POSITIONS", "gcode_macro _TOOLCHANGE_VARS",
+                                      "gcode_macro CHANGE_TOOL", "gcode_macro PARK_TOOL"}));
+        harness->set_discovery(hw);
+        harness->feed(json{{"save_variables", {{"variables", {{"active_tool", -1}}}}},
+                           {"gcode_macro TOOL_POSITIONS", {{"tool_count", 4}}}});
+        REQUIRE_FALSE(helix::AmsState::instance().nozzle_heat_blocked_reason().empty());
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "AMS wizard names INDX by its display name",
+                 "[ams][indx][wizard]") {
+    EmptyHeadIndx indx;
+    WizardAmsIdentifyStep step;
+    step.init_subjects();
+    // The wizard's XML reads the type name from this subject, which the
+    // step fills when it builds its screen.
+    lv_subject_t* type = lv_xml_get_subject(nullptr, "wizard_ams_type");
+    REQUIRE(type != nullptr);
+    lv_obj_t* root = step.create(test_screen());
+    REQUIRE(root != nullptr);
+
+    CHECK(std::string(lv_subject_get_string(type)) == "INDX");
+
+    step.cleanup();
+    lv_obj_delete(root);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "AMS wizard shows a logo only for a system with logo art",
+                 "[ams][wizard]") {
+    helix::AmsState::instance().init_subjects(true);
+    WizardAmsIdentifyStep step;
+    step.init_subjects();
+    auto logo_shown = [&]() {
+        lv_obj_t* root = step.create(test_screen());
+        REQUIRE(root != nullptr);
+        lv_obj_t* logo = lv_obj_find_by_name(root, "ams_logo");
+        REQUIRE(logo != nullptr);
+        const bool shown = !lv_obj_is_hidden(logo);
+        step.cleanup();
+        lv_obj_delete(root);
+        return shown;
+    };
+    {
+        helix::test::RegisteredBackend<helix::AmsBackendMock> mock(4);
+        REQUIRE(helix::AmsState::get_logo(mock->get_system_info().type_name).path != nullptr);
+        CHECK(logo_shown());
+    }
+    CHECK_FALSE(logo_shown());
 }

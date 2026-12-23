@@ -55,7 +55,6 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using nlohmann::json;
 using namespace helix;
 using namespace helix::ui;
 
@@ -68,10 +67,6 @@ constexpr const char* kRootCfg = "[include conf.d/*.cfg]\n[printer]\nkinematics:
 
 constexpr const char* kOptionsCfg = "[input_shaper]\nshaper_freq_x: 47.4\nshaper_type_x: mzv\n"
                                     "shaper_freq_y: 35.0\nshaper_type_y: mzv\n";
-
-/// conf.d/options.cfg for a printer that has never been shaper-calibrated.
-constexpr const char* kOptionsCfgNoShaper = "[stepper_x]\nstep_pin: PA1\n"
-                                            "[stepper_y]\nstep_pin: PA2\n";
 
 /// The Voron-shaped X result: firmware recommends 2hump_ei, but mzv is one of
 /// the fitted options and is what the user's chip pick refers to.
@@ -230,41 +225,6 @@ class SaveConfigFixture : public LVGLUITestFixture {
 
 } // namespace
 
-// The chip the user picked is what gets written
-
-TEST_CASE_METHOD(SaveConfigFixture,
-                 "save_configuration writes the selected shaper, not the "
-                 "firmware recommendation",
-                 "[input_shaper][save_config]") {
-    ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
-    ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
-
-    client_.clear_gcode_script_history();
-    ::InputShaperPanelTestAccess::save(panel_);
-    REQUIRE(settle());
-
-    // SAVE_CONFIG would persist the recommendation SHAPER_CALIBRATE staged, over the
-    // chip the user picked.
-    for (const auto& script : client_.gcode_script_history()) {
-        INFO("gcode issued: " << script);
-        CHECK_FALSE(has_substr(script, "SAVE_CONFIG"));
-    }
-
-    const std::string written = uploaded(kOptionsPath);
-
-    CHECK(has_substr(written, "shaper_type_x: mzv"));
-    CHECK(has_substr(written, "shaper_freq_x: 41.6"));
-    CHECK(has_substr(written, "shaper_type_y: mzv"));
-    CHECK(has_substr(written, "shaper_freq_y: 32.6"));
-
-    // The firmware's own pick must not survive anywhere in the file - not as a
-    // type and not as its frequency.
-    CHECK_FALSE(has_substr(written, "2hump_ei"));
-    CHECK_FALSE(has_substr(written, "3hump_ei"));
-    CHECK_FALSE(has_substr(written, "52.8"));
-    CHECK_FALSE(has_substr(written, "44.9"));
-}
-
 // No chip selected falls back to the recommendation
 
 TEST_CASE_METHOD(SaveConfigFixture,
@@ -288,156 +248,7 @@ TEST_CASE_METHOD(SaveConfigFixture,
     CHECK_FALSE(has_substr(written, "shaper_freq_y: 35.0"));
 }
 
-// Nothing valid writes nothing at all
-
-TEST_CASE_METHOD(SaveConfigFixture, "save_configuration with no valid result uploads nothing",
-                 "[input_shaper][save_config]") {
-    SECTION("both axes empty") {
-        // clear_results() in the fixture already left both axes default-constructed.
-    }
-
-    SECTION("a result with a type but no frequency") {
-        InputShaperResult bad;
-        bad.shaper_type = "mzv";
-        bad.shaper_freq = 0.0f;
-        ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', bad, {}, -1);
-        ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', bad, {}, -1);
-    }
-
-    SECTION("a result with a frequency but no type") {
-        InputShaperResult bad;
-        bad.shaper_freq = 41.6f;
-        ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', bad, {}, -1);
-        ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', bad, {}, -1);
-    }
-
-    REQUIRE_NOTHROW(::InputShaperPanelTestAccess::save(panel_));
-    REQUIRE(settle());
-
-    // Byte-identical to what was seeded: no upload, no backup rewrite, no
-    // half-written axis.
-    CHECK(uploaded(kOptionsPath) == std::string(kOptionsCfg));
-    CHECK(uploaded(kRootPath) == std::string(kRootCfg));
-}
-
-// A printer that has never been calibrated has no [input_shaper] to edit
-
-TEST_CASE_METHOD(SaveConfigFixture, "save_configuration creates [input_shaper] when it is absent",
-                 "[input_shaper][save_config]") {
-    seed_config({{kRootPath, kRootCfg}, {kOptionsPath, kOptionsCfgNoShaper}});
-
-    ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
-    ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
-
-    ::InputShaperPanelTestAccess::save(panel_);
-    REQUIRE(settle());
-
-    // Whichever file the editor decided owns the new section, exactly one of
-    // them must now carry a complete [input_shaper].
-    const std::string root = uploaded(kRootPath);
-    const std::string options = uploaded(kOptionsPath);
-    const std::string written = has_substr(options, "[input_shaper]") ? options : root;
-
-    INFO("printer.cfg:\n" << root << "\nconf.d/options.cfg:\n" << options);
-
-    CHECK(has_substr(written, "[input_shaper]"));
-    CHECK(has_substr(written, "shaper_type_x: mzv"));
-    CHECK(has_substr(written, "shaper_freq_x: 41.6"));
-    CHECK(has_substr(written, "shaper_type_y: mzv"));
-    CHECK(has_substr(written, "shaper_freq_y: 32.6"));
-
-    // Creating the section must not eat what was already in the file.
-    CHECK(has_substr(options, "[stepper_x]"));
-    CHECK(has_substr(options, "step_pin: PA2"));
-}
-
-// The panel is already gone when the verdict lands
-//
-// handle_save_clicked() calls save_configuration() and then immediately
-// clear_results() / set_state(IDLE) / go_back(), so every safe_multi_edit()
-// callback fires against an expired panel token. Routing the toast through that
-// token dropped the whole callback - including the one message that tells the
-// user Klipper failed to restart and their config was rolled back.
-
-TEST_CASE_METHOD(SaveConfigFixture, "the auto-revert warning survives the panel closing",
-                 "[input_shaper][save_config]") {
-    // Klippy refusing the restarted config is what drives safe_multi_edit()
-    // into its revert branch, which is the only path that produces this warning.
-    client_.set_restart_outcome(MoonrakerClientMock::KlippyState::ERROR);
-
-    ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
-    ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
-
-    ToastRecorder toasts;
-
-    ::InputShaperPanelTestAccess::save(panel_);
-
-    // Exactly what handle_save_clicked() does the instant save_configuration()
-    // returns: OverlayBase::on_deactivate() invalidates lifetime_, expiring
-    // every token the async chain is holding.
-    panel_.on_deactivate(DeactivateReason::NavigateAway);
-
-    REQUIRE(settle());
-
-    INFO("toasts seen: " << toasts.messages().size());
-    CHECK(toasts.saw("Failed to save configuration"));
-}
-
-TEST_CASE_METHOD(SaveConfigFixture, "the success toast survives the panel closing",
-                 "[input_shaper][save_config][pa_mutation]") {
-    ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
-    ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
-    // The restart loads what was written, and the save is judged on it.
-    client_.set_config_settings_section("input_shaper", {{"shaper_type_x", "mzv"},
-                                                         {"shaper_freq_x", 41.6},
-                                                         {"shaper_type_y", "mzv"},
-                                                         {"shaper_freq_y", 32.6}});
-
-    ToastRecorder toasts;
-
-    ::InputShaperPanelTestAccess::save(panel_);
-    panel_.on_deactivate(DeactivateReason::NavigateAway);
-
-    REQUIRE(settle());
-
-    CHECK(toasts.saw("Input shaper settings applied!"));
-    // A section the config did not have yet loads by restarting Klipper, and says so.
-    CHECK(toasts.messages().size() >= 2);
-    CHECK(toasts.saw("Klipper restarting"));
-    CHECK_FALSE(toasts.saw("Firmware restarting"));
-
-    // The write itself still happened - the toast is not standing in for it.
-    CHECK(has_substr(uploaded(kOptionsPath), "shaper_type_x: mzv"));
-}
-
 // A config that already has [input_shaper] takes the values live
-
-TEST_CASE_METHOD(SaveConfigFixture,
-                 "a one-axis live save keeps the other axis and the damping ratios in the note",
-                 "[input_shaper][save_config][live]") {
-    InputShaperConfig before;
-    before.is_configured = true;
-    before.shaper_type_x = "mzv";
-    before.shaper_freq_x = 47.4f;
-    before.shaper_type_y = "ei";
-    before.shaper_freq_y = 35.0f;
-    before.damping_ratio_x = 0.12f;
-    before.damping_ratio_y = 0.08f;
-    ::InputShaperPanelTestAccess::seed_config_before(panel_, before);
-    ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
-
-    ::InputShaperPanelTestAccess::save(panel_);
-    REQUIRE(settle());
-
-    const auto applied = get_printer_state().calibration_state().applied_input_shaper();
-    REQUIRE(applied.has_value());
-    CHECK(applied->shaper_freq_x == Catch::Approx(41.6f));
-    CHECK(applied->shaper_type_y == "ei");
-    CHECK(applied->shaper_freq_y == Catch::Approx(35.0f));
-    CHECK(applied->damping_ratio_x == Catch::Approx(0.12f));
-    CHECK(applied->damping_ratio_y == Catch::Approx(0.08f));
-    get_printer_state().calibration_state().reset_klippy_volatile();
-}
 
 namespace {
 
@@ -478,30 +289,6 @@ TEST_CASE_METHOD(SaveConfigFixture, "the staged-values question: Save and Restar
 
     CHECK(has_substr(uploaded(kOptionsPath), "shaper_freq_x: 41.6"));
     CHECK(has_substr(uploaded(kOptionsPath), "shaper_type_x: mzv"));
-}
-
-TEST_CASE_METHOD(SaveConfigFixture,
-                 "the staged-values question: Cancel leaves everything as it was",
-                 "[input_shaper][save_config][staged][modal]") {
-    seed_staged_save(*this, client_, panel_);
-    ::InputShaperPanelTestAccess::save(panel_);
-    UpdateQueue::instance().drain_until_empty();
-    process_lvgl(50);
-
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    lv_obj_t* no = lv_obj_find_by_name(dialog, "btn_secondary");
-    REQUIRE(no != nullptr);
-    lv_obj_send_event(no, LV_EVENT_CLICKED, nullptr);
-    UpdateQueue::instance().drain();
-    REQUIRE(settle());
-
-    CHECK(Modal::get_top() == nullptr);
-    CHECK(uploaded(kOptionsPath) == kOptionsCfg);
-    for (const auto& script : client_.gcode_script_history()) {
-        CHECK_FALSE(has_substr(script, "SET_INPUT_SHAPER"));
-        CHECK_FALSE(has_substr(script, "RESTART"));
-    }
 }
 
 TEST_CASE_METHOD(SaveConfigFixture,

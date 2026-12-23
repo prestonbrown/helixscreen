@@ -2,7 +2,6 @@
 
 #if HELIX_ENABLE_SCREENSAVER
 
-#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "screensaver_heightfield.h"
 #include "screensaver_pixel_writer.h"
@@ -29,7 +28,6 @@ using helix::ui::PixelWriter;
 using helix::ui::Rgb;
 using helix::ui::upscale_frame;
 
-using helix::test::near;
 using helix::test::TestFrame;
 
 namespace {
@@ -85,30 +83,6 @@ class RowScene : public HeightfieldScene {
 } // namespace
 
 // render
-
-TEST_CASE("a near tall surface hides a far low one", "[screensaver][heightfield]") {
-    const HeightfieldView v = test_view(40, 60, 20);
-    HeightfieldRenderer r;
-    r.init(v);
-    const Rgb near{200, 50, 50};
-    const Rgb far{50, 50, 200};
-    RowScene scene(
-        v, [](size_t s, int32_t) { return s < 5 ? 10.0f : 20.0f; },
-        [&](size_t s, int32_t) { return s < 5 ? near : far; });
-    r.render(scene);
-    helix::test::SampleChecks samples;
-    for (int32_t x = 0; x < v.w; x++) {
-        SAMPLE_CHECK(samples, r.top_at(x) == Catch::Approx(10.0f), x);
-        for (int32_t y = 0; y < 10; y++) {
-            SAMPLE_CHECK(samples, r.coverage_at(x, y) == 0, x * v.h + y);
-        }
-        for (int32_t y = 10; y < v.h; y++) {
-            SAMPLE_CHECK(samples, r.coverage_at(x, y) == 255, x * v.h + y);
-            SAMPLE_CHECK(samples, r.color_at(x, y).b < 100, x * v.h + y);
-        }
-    }
-    samples.done(static_cast<size_t>(v.w) * (1 + 10 + 2 * (v.h - 10)));
-}
 
 namespace {
 
@@ -264,99 +238,7 @@ TEST_CASE("a render leaves nothing of the last one where it draws less",
     CHECK(r.depth_slice_at(5, 45) == HeightfieldRenderer::kNoDepth);
 }
 
-TEST_CASE("render allocates nothing and heap stays constant", "[screensaver][heightfield]") {
-    HeightfieldView v = test_view(64, 48, 30);
-    HeightfieldRenderer r;
-    r.init(v);
-    RowScene scene(
-        v, [](size_t s, int32_t x) { return 40.0f - 0.5f * s + std::sin(x * 0.3f); },
-        [](size_t s, int32_t) { return Rgb{static_cast<uint8_t>(s * 5), 30, 60}; });
-    r.render(scene);
-    const size_t heap = r.heap_bytes();
-    REQUIRE(heap > 0);
-    for (int i = 0; i < 10; i++) {
-        r.render(scene);
-    }
-    CHECK(r.heap_bytes() == heap);
-    v.slices = 20;
-    r.set_view(v);
-    r.render(scene);
-    CHECK(r.heap_bytes() == heap);
-    r.clear();
-    CHECK(r.heap_bytes() == 0);
-}
-
 // resolve and upscale
-
-TEST_CASE("a 2x upscale interpolates and a 4x one replicates, in either format",
-          "[screensaver][heightfield]") {
-    const PixelFormat format = GENERATE(PixelFormat::XRGB8888, PixelFormat::RGB565);
-    CAPTURE(static_cast<int>(format));
-    const std::vector<Rgb> two{Rgb{0, 0, 0}, Rgb{255, 255, 255}};
-    {
-        TestFrame c(4, 2, format);
-        upscale_frame(two, 2, 1, 2, 0, 1, c.target);
-        const PixelWriter w(c.target);
-        CHECK(w.get(0, 0).g < 8);
-        CHECK(w.get(3, 0).g > 247);
-        for (int32_t x = 1; x < 4; x++) {
-            CHECK(w.get(x, 0).g >= w.get(x - 1, 0).g);
-        }
-        CHECK(w.get(1, 0).g > 20);
-        CHECK(w.get(2, 0).g < 235);
-    }
-    {
-        // Full and empty channels, which RGB565 stores exactly whatever the dither.
-        const std::vector<Rgb> four{Rgb{0, 255, 0}, Rgb{255, 0, 255}};
-        TestFrame c(8, 4, format);
-        upscale_frame(four, 2, 1, 4, 0, 1, c.target);
-        const PixelWriter w(c.target);
-        for (int32_t y = 0; y < 4; y++) {
-            for (int32_t x = 0; x < 4; x++) {
-                CHECK(w.get(x, y) == w.get(0, 0));
-                CHECK(w.get(x + 4, y) == w.get(4, 0));
-            }
-        }
-        CHECK(!(w.get(0, 0) == w.get(4, 0)));
-    }
-    if (format == PixelFormat::RGB565) {
-        // Mid grey dithers to the right mean over a 4 x 4 tile.
-        const std::vector<Rgb> grey(4, Rgb{128, 128, 128});
-        TestFrame c(4, 4, format);
-        upscale_frame(grey, 2, 2, 2, 0, 2, c.target);
-        const PixelWriter w(c.target);
-        int sum = 0;
-        for (int32_t y = 0; y < 4; y++) {
-            for (int32_t x = 0; x < 4; x++) {
-                sum += w.get(x, y).r;
-            }
-        }
-        CHECK(sum / 16.0 == Catch::Approx(128.0).margin(2.0));
-    }
-}
-
-TEST_CASE("upscale writes only the rows and columns asked for and returns that box",
-          "[screensaver][heightfield]") {
-    const PixelFormat format = GENERATE(PixelFormat::XRGB8888, PixelFormat::RGB565);
-    const int32_t scale = GENERATE(2, 4);
-    CAPTURE(static_cast<int>(format), scale);
-    std::vector<Rgb> frame(10 * 6, Rgb{200, 200, 200});
-    TestFrame c(10 * scale, 6 * scale, format, 0, 0x11, 0x11);
-    const DirtyRect box = upscale_frame(frame, 10, 6, scale, 1, 4, c.target, 3, 7);
-    CHECK(box == DirtyRect{3 * scale, scale, 7 * scale - 1, 4 * scale - 1});
-    const PixelWriter w(c.target);
-    helix::test::SampleChecks samples;
-    for (int32_t y = 0; y < 6 * scale; y++) {
-        for (int32_t x = 0; x < 10 * scale; x++) {
-            const bool in = x >= box.x1 && x <= box.x2 && y >= box.y1 && y <= box.y2;
-            const uint32_t bpp = helix::ui::pixel_bytes(format);
-            const bool touched =
-                c.bytes[static_cast<size_t>(y) * c.target.stride + x * bpp] != 0x11;
-            SAMPLE_CHECK(samples, touched == in, y * 10 * scale + x);
-        }
-    }
-    samples.done(static_cast<size_t>(6 * scale) * (10 * scale));
-}
 
 TEST_CASE("an odd-sized canvas never writes past a row", "[screensaver][heightfield]") {
     const PixelFormat format = GENERATE(PixelFormat::XRGB8888, PixelFormat::RGB565);

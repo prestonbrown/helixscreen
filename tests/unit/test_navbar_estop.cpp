@@ -1,35 +1,27 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_navbar_estop.cpp
- * @brief The navbar carries the one E-stop while a job holds the machine.
- *
- * The navbar keeps a slot; the button itself lives on the screen over that slot,
- * so it stays bright and tappable above overlay and keypad backdrops, which dim
- * the rest of the navbar. An open modal covers it, like the rest of the navbar. Every panel and
- * overlay sits beside the navbar. Screens that cover the navbar (lock screen, fullscreen camera)
- * carry their own.
- *
- * Run with: ./build/bin/helix-tests "[estop_navbar]"
- */
 
 #include "ui_component_keypad.h"
 #include "ui_effects.h"
 #include "ui_keyboard_manager.h"
 #include "ui_lock_screen.h"
 #include "ui_modal.h"
+#include "ui_motors_off.h"
 #include "ui_nav_manager.h"
-#include "ui_test_utils.h"
 #include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/navigation_manager_test_access.h"
-#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/xml_stand_in_subject.h"
+#include "../ui_test_utils.h"
+#include "app_globals.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
+#include "safety_settings_manager.h"
 #include "theme_manager.h"
 
 #include <algorithm>
@@ -39,6 +31,14 @@
 #include <string>
 
 #include "../catch_amalgamated.hpp"
+
+// The navbar carries the one E-stop while a job holds the machine.
+//
+// The navbar keeps a slot; the button itself lives on the screen over that slot,
+// so it stays bright and tappable above overlay and keypad backdrops, which dim
+// the rest of the navbar. An open modal covers it, like the rest of the navbar. Every panel and
+// overlay sits beside the navbar. Screens that cover the navbar (lock screen, fullscreen camera)
+// carry their own.
 
 namespace {
 
@@ -103,32 +103,6 @@ struct NavbarFixture : public LVGLUITestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(NavbarFixture, "navbar E-stop shows over its slot while estop_visible is set",
-                 "[estop_navbar][navigation]") {
-    set_visible(0);
-    CHECK(lv_obj_is_hidden(estop_));
-    CHECK(lv_obj_is_hidden(slot_));
-
-    set_visible(1);
-    CHECK_FALSE(lv_obj_is_hidden(estop_));
-    CHECK_FALSE(lv_obj_is_hidden(slot_));
-    lv_area_t slot, button;
-    lv_obj_get_coords(slot_, &slot);
-    lv_obj_get_coords(estop_, &button);
-    CHECK(button.x1 == slot.x1);
-    CHECK(button.y1 == slot.y1);
-    CHECK(lv_area_get_width(&button) == lv_area_get_width(&slot));
-    CHECK(lv_area_get_height(&button) == lv_area_get_height(&slot));
-
-    // A landscape navbar narrower than the old circle caps the target at the navbar.
-    const int32_t fab = std::max<int32_t>(44, theme_manager_get_spacing("button_height"));
-    CHECK(lv_obj_get_width(estop_) >= std::min(fab, lv_obj_get_width(navbar_)));
-    CHECK(lv_obj_get_height(estop_) == lv_obj_get_width(estop_));
-
-    set_visible(0);
-    CHECK(lv_obj_is_hidden(estop_));
-}
 
 TEST_CASE_METHOD(NavbarFixture, "navbar E-stop fires the emergency stop callback",
                  "[estop_navbar][navigation]") {
@@ -329,38 +303,6 @@ TEST_CASE_METHOD(NavbarFixture, "a navbar E-stop built while a modal is open sit
     CHECK(lv_indev_search_obj(test_screen(), &tap) == fresh);
 }
 
-TEST_CASE_METHOD(NavbarFixture, "a keypad over an overlay keeps the navbar E-stop on top",
-                 "[estop_navbar][navigation][keypad]") {
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& panel : panels) {
-        panel = lv_obj_create(test_screen());
-    }
-    NavigationManager::instance().set_panels(panels.data());
-    set_visible(1);
-
-    ui_keypad_init(test_screen());
-    ui_keypad_config_t config = {};
-    config.initial_value = 100;
-    config.min_value = 0;
-    config.max_value = 300;
-    config.title_label = "Nozzle";
-    config.unit_label = "C";
-    ui_keypad_show(&config);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(ui_keypad_is_visible());
-
-    // The keypad brings its own backdrop, above the first overlay's; only other
-    // navbar chrome may sit above the E-stop.
-    const uint32_t count = lv_obj_get_child_count(test_screen());
-    for (uint32_t i = static_cast<uint32_t>(index_of(estop_)) + 1; i < count; ++i) {
-        CHECK(
-            helix::ui::is_screen_chrome(lv_obj_get_child(test_screen(), static_cast<int32_t>(i))));
-    }
-
-    helix::ui::destroy_static_panels();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 TEST_CASE_METHOD(NavbarFixture, "a printer switch leaves exactly one navbar E-stop",
                  "[estop_navbar][navigation]") {
     auto& nav = NavigationManager::instance();
@@ -390,27 +332,6 @@ TEST_CASE_METHOD(NavbarFixture, "a printer switch leaves exactly one navbar E-st
     CHECK_FALSE(lv_obj_is_hidden(current));
     set_visible(0);
     CHECK(lv_obj_is_hidden(current));
-}
-
-TEST_CASE_METHOD(NavbarFixture, "the lock screen covers the navbar E-stop",
-                 "[estop_navbar][navigation]") {
-    set_visible(1);
-    // The navbar E-stop lives on the screen; the lock screen is drawn on the top
-    // layer, which is always above it and absorbs every touch.
-    CHECK(lv_obj_get_screen(estop_) == test_screen());
-    helix::ui::LockScreenOverlay::instance().show();
-    CHECK(helix::ui::LockScreenOverlay::instance().is_visible());
-    bool lock_on_top_layer = false;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(lv_layer_top()); ++i) {
-        if (lv_obj_find_by_name(lv_obj_get_child(lv_layer_top(), static_cast<int32_t>(i)),
-                                "estop_fab")) {
-            lock_on_top_layer = true;
-        }
-    }
-    CHECK(lock_on_top_layer);
-    CHECK(lv_obj_get_parent(estop_) != lv_layer_top());
-    helix::ui::LockScreenOverlay::instance().hide();
-    helix::ui::UpdateQueue::instance().drain();
 }
 
 // The spools-on-the-bed button keeps a bed-drying latch visible beside overlays.
@@ -496,4 +417,89 @@ TEST_CASE_METHOD(DryingNavbarFixture, "navbar drying button shows beside the E-s
 
     set_latched(0);
     CHECK(lv_obj_is_hidden(drying_));
+}
+
+// the shared motors-off confirm sends M84 only on confirm.
+//
+// The helper owns the dialog, the M84 send and the guard's lifecycle; the
+// test drives the real ConfirmationModal buttons over a mock client, so a
+// wording or wiring regression that reaches the wrong button - or no button -
+// shows up as a missing or spurious script in the client's history.
+//
+// With the Safety setting "Confirm disabling motors" off, the helper sends
+// M84 itself and no dialog opens.
+
+namespace {
+
+class MotorsOffFixture : public LVGLUITestFixture {
+  public:
+    MotorsOffFixture() {
+        helix::ui::modal_init_subjects();
+        set_moonraker_api(&api);
+        client.clear_gcode_script_history();
+    }
+
+    ~MotorsOffFixture() override {
+        set_moonraker_api(previous_api_);
+        if (lv_obj_t* top = Modal::get_top()) {
+            Modal::hide(top);
+        }
+        settle();
+    }
+
+    static void settle() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    static void press(lv_obj_t* dialog, const char* name) {
+        lv_obj_t* button = lv_obj_find_by_name(dialog, name);
+        REQUIRE(button != nullptr);
+        lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
+    }
+
+    bool sent_m84() const {
+        for (const auto& script : client.gcode_script_history()) {
+            if (script.find("M84") != std::string::npos) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    MoonrakerAPI api{client, get_printer_state()};
+    IMoonrakerAPI* previous_api_ = get_moonraker_api();
+};
+
+} // namespace
+
+TEST_CASE_METHOD(MotorsOffFixture, "motors off confirm sends M84", "[controls][motors]") {
+    helix::ui::WidgetRef guard;
+    helix::ui::show_motors_off_confirm(&api, guard);
+    REQUIRE(guard.get() != nullptr);
+
+    press(guard.get(), "btn_primary");
+    settle();
+
+    CHECK(sent_m84());
+    // The confirm path drops the stored handle, so the caller's next entry is
+    // not blocked by a dialog that already closed.
+    CHECK(guard.get() == nullptr);
+}
+
+TEST_CASE_METHOD(MotorsOffFixture, "motors off skips the dialog when the confirm setting is off",
+                 "[controls][motors][safety]") {
+    auto& safety = helix::SafetySettingsManager::instance();
+    const bool saved = safety.get_motors_off_require_confirmation();
+    safety.set_motors_off_require_confirmation(false);
+
+    helix::ui::WidgetRef guard;
+    helix::ui::show_motors_off_confirm(&api, guard);
+    settle();
+
+    CHECK(guard.get() == nullptr);
+    CHECK(Modal::get_top() == nullptr);
+    CHECK(sent_m84());
+
+    safety.set_motors_off_require_confirmation(saved);
 }

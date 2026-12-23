@@ -13,7 +13,6 @@
 #include "../test_helpers/pid_calibration_panel_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "../test_helpers/scoped_env.h"
 #include "app_globals.h"
 #include "core/http_executor.h"
 #include "core/update_queue.h"
@@ -78,12 +77,6 @@ std::map<std::string, std::string> fixture_files() {
 
 json fixture_expected() {
     return json::parse(read_file(fixture_dir() + "/expected.json"), nullptr, false);
-}
-
-PluginFeatureMap config_edit_map(int version, bool available, bool enabled) {
-    PluginFeatureMap features;
-    features[kConfigEditFeature] = PluginFeatureEntry{version, available, enabled, {}, ""};
-    return features;
 }
 
 /// A server.helix.config result holding one section.
@@ -263,35 +256,6 @@ TEST_CASE("Config fixture tree: the app's include resolution matches the plugin'
             }
         }
         CHECK(checked >= 15);
-    }
-}
-
-// The route, over every plugin_feature state
-
-TEST_CASE("config_edit_route over every plugin_feature state", "[plugin_config_edit][config]") {
-    struct Row {
-        const char* what;
-        bool plugin_available;
-        PluginFeatureMap features;
-        ConfigEditRoute expected;
-    };
-    const Row rows[] = {
-        {"no plugin", false, config_edit_map(2, true, true), ConfigEditRoute::FileApi},
-        {"old plugin without a features map", true, {}, ConfigEditRoute::FileApi},
-        {"switched off", true, config_edit_map(2, true, false), ConfigEditRoute::FileApi},
-        // Contract 1 is a plugin that reads `edits` with Moonraker's get_list,
-        // which refuses the edit objects this app sends (#2144).
-        {"contract 1 reads edits as strings", true, config_edit_map(1, true, true),
-         ConfigEditRoute::FileApi},
-        {"ready", true, config_edit_map(2, true, true), ConfigEditRoute::Plugin},
-        {"ready at a newer contract", true, config_edit_map(3, true, true),
-         ConfigEditRoute::Plugin},
-    };
-    for (const auto& row : rows) {
-        INFO(row.what);
-        CHECK(config_edit_route(
-                  plugin_feature_state(row.plugin_available, row.features, kConfigEditFeature,
-                                       kConfigEditFeatureMinVersion)) == row.expected);
     }
 }
 
@@ -957,39 +921,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
 }
 
 TEST_CASE_METHOD(EditorFixture,
-                 "an idle Save with the real default source writes, announces and restarts",
-                 "[plugin_config_edit][config][editor][job_guard]") {
-    const PluginFeatureState route =
-        GENERATE(PluginFeatureState::Absent, PluginFeatureState::Ready);
-    CAPTURE(route);
-    auto& ps = get_printer_state();
-    PrinterStateTestAccess::reset(ps);
-    ps.init_subjects(false);
-    ps.set_klippy_state_sync(KlippyState::READY);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    g_expected_restarts = 0;
-    auto* previous_handler =
-        set_ui_request_handler(UiRequestKind::ExpectKlippyRestart, &count_expected_restart);
-
-    client.callbacks_on_thread = true;
-
-    use_route(route);
-    EditorRun run;
-    // The save's callbacks run on a worker thread here, so a loaded host can take
-    // longer than the threadless cases' 300 ms to see the restart through.
-    run_multi_edit(*this, editor, api, "input_shaper",
-                   {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}}, run, 5000);
-
-    INFO("error: " << run.error);
-    CHECK(run.error.empty());
-    CHECK(run.succeeded);
-    CHECK(restart_sent(client));
-    CHECK(g_expected_restarts == 1);
-    set_ui_request_handler(UiRequestKind::ExpectKlippyRestart, previous_handler);
-    PrinterStateTestAccess::reset(ps);
-}
-
-TEST_CASE_METHOD(EditorFixture,
                  "plugin path falls back to the file API for a SAVE_CONFIG option or a failed read",
                  "[plugin_config_edit][config][editor]") {
     const bool fail_read = GENERATE(false, true);
@@ -1054,54 +985,6 @@ json extruder_settings(const std::string& control) {
 }
 
 } // namespace
-
-TEST_CASE("judge_restart_poll counts a READY or ERROR only once the restart shows",
-          "[plugin_config_edit][config][restart_watch]") {
-    struct Poll {
-        std::optional<KlippyState> state;
-        int ms;
-        RestartVerdict verdict;
-    };
-    struct Row {
-        const char* name;
-        int timeout_ms;
-        std::vector<Poll> polls;
-    };
-    constexpr auto kWait = RestartVerdict::Waiting;
-    constexpr auto kReady = RestartVerdict::Ready;
-    constexpr auto kFail = RestartVerdict::Failed;
-    const Row rows[] = {
-        {"a READY lingering from before the restart is not the new Klippy",
-         30000,
-         {{KlippyState::READY, 500, kWait},
-          {std::nullopt, 1000, kWait},
-          {KlippyState::STARTUP, 1500, kWait},
-          {KlippyState::READY, 4000, kReady}}},
-        {"an ERROR after the restart fails at once",
-         30000,
-         {{KlippyState::STARTUP, 500, kWait}, {KlippyState::ERROR, 1000, kFail}}},
-        {"an ERROR from before the restart is waited past",
-         30000,
-         {{KlippyState::ERROR, 500, kWait}, {KlippyState::ERROR, 2000, kFail}}},
-        {"a restart too fast to see still counts once it settles",
-         kSafeEditRestartTimeoutMs,
-         {{KlippyState::READY, 1999, kWait}, {KlippyState::READY, 2000, kReady}}},
-        {"a Klippy still starting gets the allowance, then fails",
-         10000,
-         {{KlippyState::STARTUP, 15000, kWait}, {KlippyState::STARTUP, 20000, kFail}}},
-        {"a SHUTDOWN waits out the timeout, then fails",
-         10000,
-         {{KlippyState::SHUTDOWN, 9999, kWait}, {KlippyState::SHUTDOWN, 10000, kFail}}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        RestartWatch watch = restart_watch_for(row.timeout_ms);
-        for (const Poll& poll : row.polls) {
-            CAPTURE(poll.ms);
-            CHECK(judge_restart_poll(watch, poll.state, poll.ms) == poll.verdict);
-        }
-    }
-}
 
 TEST_CASE("settings_hold compares what configfile.settings reports",
           "[plugin_config_edit][config][restart_watch]") {
@@ -1413,25 +1296,6 @@ TEST_CASE_METHOD(EditorFixture, "the plugin route checks the merged config befor
             }
         }
     }
-}
-
-TEST_CASE_METHOD(EditorFixture, "the plugin route removes a key the SAVE_CONFIG block also holds",
-                 "[plugin_config_edit][config][editor][merged]") {
-    const std::string root = "[extruder]\npressure_advance: 0.04\n\n"
-                             "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
-                             "#*# DO NOT EDIT THIS BLOCK OR BELOW.  The contents are "
-                             "auto-generated.\n#*#\n#*# [extruder]\n#*# pressure_advance = 0.05\n";
-    api.set_config_files({{"printer.cfg", root}});
-    client.config_reply =
-        read_result("extruder", {{"pressure_advance", option_in("0.04", "printer.cfg")}});
-    EditorRun run;
-    run_multi_edit(*this, editor, api, "extruder", kNonlinearEdits, run);
-
-    CHECK(run.error.empty());
-    CHECK(run.succeeded);
-    const auto edits = client.params_of("server.helix.config_edit");
-    REQUIRE(edits.size() == 1);
-    CHECK(edits[0].dump().find("pressure_advance_model") != std::string::npos);
 }
 
 TEST_CASE_METHOD(EditorFixture, "a plugin edit whose reply is lost is not reported as refused",

@@ -11,8 +11,6 @@ HOOKS_DIR="assets/config/platform"
 HOOK_FILES="hooks-qidi.sh hooks-cc1.sh hooks-ad5m-forgex.sh hooks-ad5m-kmod.sh hooks-ad5m-zmod.sh hooks-pi.sh hooks-k1.sh hooks-k2.sh hooks-snapmaker-u1.sh"
 REQUIRED_FUNCTIONS="platform_stop_competing_uis platform_enable_backlight platform_wait_for_services platform_pre_start platform_post_stop"
 
-# --- Hook contract tests: every hook file must define all 5 functions ---
-
 @test "every hooks file defines all required functions" {
     local hooks func
     for hooks in $HOOK_FILES hooks-ad5x-forgex.sh; do
@@ -23,63 +21,24 @@ REQUIRED_FUNCTIONS="platform_stop_competing_uis platform_enable_backlight platfo
     done
 }
 
-# The ad5m-zmod hook is shared by AD5M-ZMOD and AD5X (scripts/lib/installer/main.sh
-# maps platform ad5x -> hook ad5m-zmod). Its app-log path must stay under
-# /opt/config: ghzserg's TAR_CONFIG archiver collects /opt/config/ (plus
-# /usr/prog/config/, /usr/data/logs/ on AD5X and /data/logFiles/ on AD5M) and
-# nothing under /data/.helixscreen/, so moving the log back to /data makes it
-# invisible to every support archive a user can send us. That is the exact
-# regression that reopens #1249.
-@test "zmod hook logs under /opt/config so ZMOD's TAR_CONFIG archives it" {
-    run sh -c '
-        HOOKS_DIR="'"$HOOKS_DIR"'"
-        . "$HOOKS_DIR/hooks-ad5m-zmod.sh"
-        # Neutralize the hook side effects; we only want the exported vars.
-        mkdir() { :; }
-        touch() { :; }
-        platform_pre_start >/dev/null 2>&1
-        echo "dest=$HELIX_LOG_DEST"
-        echo "file=$HELIX_LOG_FILE"
-    '
-    [ "$status" -eq 0 ]
-
-    # The file sink must be explicitly selected — "auto" never resolves to File.
-    contains "dest=file" "$output"
-
-    log_file=$(echo "$output" | sed -n 's/^file=//p')
-    [ -n "$log_file" ]
-    case "$log_file" in
-        /opt/config/*) ;;
-        *) echo "HELIX_LOG_FILE must live under /opt/config/ (got '$log_file')" >&2
-           return 1 ;;
-    esac
-
-    # NOT helixscreen.log: ghzserg's S80helixscreen init script owns that name
-    # in the same directory for the launcher/stderr redirect stream.
-    case "$log_file" in
-        */helixscreen.log)
-           echo "HELIX_LOG_FILE collides with ghzserg's launcher redirect target" >&2
-           return 1 ;;
-    esac
-}
-
-@test "zmod hook creates its log directory and keeps rotation tight for the 107 MB AD5M" {
-    grep -q 'mkdir -p "/opt/config/mod_data/log"' "$HOOKS_DIR/hooks-ad5m-zmod.sh"
+# ZMOD's TAR_CONFIG archiver collects /opt/config and nothing under /data, so a
+# log elsewhere reaches no support bundle (#1249). helixscreen.log is the
+# launcher redirect target of ghzserg's init script.
+@test "zmod hook logs to a rotated file of its own under /opt/config" {
     run sh -c '
         . "$1/hooks-ad5m-zmod.sh"
-        mkdir() { :; }
+        mkdir() { echo "mkdir $*"; }
         touch() { :; }
-        platform_pre_start >/dev/null 2>&1
+        platform_pre_start
+        echo "dest=$HELIX_LOG_DEST file=$HELIX_LOG_FILE"
         echo "bytes=$HELIX_LOG_ROTATE_BYTES files=$HELIX_LOG_ROTATE_FILES"
     ' sh "$HOOKS_DIR"
     [ "$status" -eq 0 ]
-    contains "bytes=1048576" "$output"
-    contains "files=3" "$output"
+    contains "mkdir -p /opt/config/mod_data/log" "$output"
+    contains "dest=file file=/opt/config/" "$output"
+    lacks "/helixscreen.log" "$output"
+    contains "bytes=1048576 files=3" "$output"
 }
-
-# --- Shellcheck compliance ---
-
-# --- Syntax validity ---
 
 # A mock server left running by a failed assertion would never exit.
 MOCK_SERVER_PID=""
@@ -90,10 +49,6 @@ teardown() {
 }
 
 @test "k2 gate writes splash heartbeat and detects a ready Moonraker fast" {
-    # Behavioral check of the Moonraker gate: against an already-ready endpoint
-    # it must return 0 quickly and leave the splash status file in the
-    # "ready/handing off" state. Uses a local mock HTTP server so the test
-    # never touches a real printer.
     command -v python3 >/dev/null 2>&1 || skip "python3 not available"
 
     local port status_file port_file
@@ -154,11 +109,6 @@ s.serve_forever()
     rm -rf "$tmp"
 }
 
-# The restore that follows /etc/init.d/app's stop races nothing: the stop's
-# killall -9 takes any live web-server down and a killed pid leaves the
-# table within ~0.03s (measured on the K2 Plus), before the restore samples
-# it — and a killed instance is procd's job to respawn. Nothing may wait
-# between the disable and the restore (prestonbrown/helixscreen#1617).
 @test "k2 stop-and-restore restores immediately — no sleep before the restore" {
     local sleeps="$BATS_TEST_TMPDIR/sleep_calls" calls="$BATS_TEST_TMPDIR/pidof_calls"
     mock_command_script "sleep" 'echo x >> "'"$sleeps"'"'
@@ -176,8 +126,6 @@ s.serve_forever()
     [ ! -f "$sleeps" ]
 }
 
-# --- Init script integration tests ---
-
 INIT_SCRIPT="config/helixscreen.init"
 
 # Runs the cc1 stop hook with `pidof` reporting $1 as the only running UI and
@@ -193,18 +141,15 @@ run_cc1_stop_hook() {
     ' sh "$HOOKS_DIR/hooks-cc1.sh"
 }
 
-@test "cc1 stop hook signals a running competing UI, then waits a second" {
+@test "cc1 stop hook signals a running competing UI and waits, and does neither with none" {
     RUNNING_UI=guppyscreen run_cc1_stop_hook
     [ "$status" -eq 0 ]
     echo "$output" | grep -qx "killall guppyscreen"
     echo "$output" | grep -qx "sleep 1"
-}
-
-@test "cc1 stop hook does not wait when nothing was running" {
     RUNNING_UI=none run_cc1_stop_hook
     [ "$status" -eq 0 ]
-    ! echo "$output" | grep -q "sleep"
-    ! echo "$output" | grep -q "killall"
+    lacks "sleep" "$output"
+    lacks "killall" "$output"
 }
 
 # The hook ships to the device and runs at boot with none of the installer
@@ -235,30 +180,8 @@ run_cc1_stop_hook() {
     [ "$unit_line" -lt "$bin_line" ]
 }
 
-# --- Bundle integrity tests ---
-
 @test "bundled installer passes syntax check" {
     sh -n "$INSTALL_BUNDLE"
-}
-
-# --- Parity tests: platform.sh functions must exist in bundled install.sh ---
-# These catch the case where a function is added to platform.sh but not
-# to the bundled installer (which is a separate copy of the modules).
-
-# --- Snapmaker U1 remote screen (fb-http) ---
-
-@test "start_remote_screen is a no-op when fb-http is absent" {
-    run sh -c '
-        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
-        HELIX_FB_HTTP="/nonexistent/fb-http.py"
-        HELIX_REMOTE_SCREEN_PID="$(mktemp -u)"
-        start_remote_screen
-        rc=$?
-        [ ! -f "$HELIX_REMOTE_SCREEN_PID" ] || echo "PIDFILE-CREATED"
-        exit $rc
-    '
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"PIDFILE-CREATED"* ]]
 }
 
 # A dead fb-http's PID may belong to another process by now; only a process
@@ -399,14 +322,6 @@ run_cc1_stop_hook() {
 ROWS
 }
 
-# --- Forge-X AD5X rig hooks (vendored from the rig's live payload) ---
-#
-# hooks-ad5x-forgex.sh is a byte-for-byte capture of the platform/hooks.sh the
-# rig's payload actually runs (its header records the derivation from
-# hooks-ad5x.sh). The installer selects it via HOST_PLATFORM_HOOK_KEY=ad5x-forgex
-# (see test_forgex_boot.bats); these tests pin the file itself to the hook
-# contract every other hooks file in this directory satisfies.
-
 @test "ad5x-forgex hooks keep durable state out of the synced payload tree" {
     # The payload root is replaceable on every update, so runtime caches must
     # live outside it, in mod_data beside the mod's own state.
@@ -460,14 +375,13 @@ _forgex_wait_in_chroot() {
     ' _ "$HOOKS_DIR" "$T"
 }
 
-@test "ad5m-forgex waits for Moonraker from inside the chroot" {
+@test "ad5m-forgex inside the chroot waits for Moonraker unless Forge-X disabled it" {
     _forgex_wait_in_chroot 0
     [ "$status" -eq 0 ] || fail "wait failed: $output"
     contains "Moonraker ready" "$output"
     grep -q 'localhost:7125/server/info' "$BATS_TEST_TMPDIR/wait/wget.calls" || fail "Moonraker never polled"
-}
 
-@test "ad5m-forgex inside the chroot honors Forge-X's disable_moonraker" {
+    rm "$BATS_TEST_TMPDIR/wait/wget.calls"
     _forgex_wait_in_chroot 1
     [ "$status" -eq 0 ] || fail "wait failed: $output"
     contains "Moonraker disabled" "$output"
@@ -487,10 +401,6 @@ _forgex_wait_in_chroot() {
     [ -z "$output" ] || fail "unexpected output: $output"
 }
 
-# Z-Mod's S80guppyscreen delegates start and stop to S80helixscreen when
-# HelixScreen is the display, so calling its stop from our start would stop the
-# running HelixScreen. The fixtures are one delegating init, one that only
-# names S80helixscreen in a comment, and one plain competing UI.
 _guppy_inits() { # dir
     mkdir -p "$1/initd"
     printf '#!/bin/sh\n[ $HELIX -eq 1 ] && /etc/init.d/S80helixscreen "$1"\necho "$1" >> "%s/delegating.log"\n' "$1" > "$1/initd/S80guppyscreen"

@@ -145,24 +145,6 @@ struct FilamentPanelMacroHarness {
         REQUIRE(ToolState::instance().tool_count() == 2);
     }
 
-    /// `extruder` extrudes from 170 up to 300; `extruder1` from 200 up to 250. The
-    /// primary extruder's floor is also the global one, as the config parse leaves it.
-    static SafetyLimits two_extruder_limits() {
-        SafetyLimits limits;
-        limits.min_extrude_temp_celsius = 170.0;
-        limits.set_min_extrude_temp_for("extruder", 170.0);
-        limits.set_max_temp_for("extruder", 300.0);
-        limits.set_min_extrude_temp_for("extruder1", 200.0);
-        limits.set_max_temp_for("extruder1", 250.0);
-        return limits;
-    }
-
-    /// Both extruder targets, in degrees.
-    void set_extruder_targets(double extruder_c, double extruder1_c) {
-        state.update_from_status(
-            {{"extruder", {{"target", extruder_c}}}, {"extruder1", {{"target", extruder1_c}}}});
-    }
-
     /// An external spool whose material heats to exactly @p nozzle_c: a name the
     /// filament database does not know, so the spool's own temperatures stand.
     static void set_external_spool(int nozzle_c) {

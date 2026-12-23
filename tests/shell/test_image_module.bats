@@ -126,4 +126,3 @@ installer_args() { sed -n 's/^install.sh //p' "$CALLS"; }
     if grep -q "^curl" "$CALLS"; then fail "a provided archive was downloaded anyway: $(cat "$CALLS")"; fi
     [[ "$(installer_args)" == *"--local $SERVE/v1.2.0/helixscreen-pi.zip" ]]
 }
-

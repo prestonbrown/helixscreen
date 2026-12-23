@@ -2,7 +2,9 @@
 
 #include "core/file_io.h"
 #include "core/text_io.h"
+#include "moonraker_validation.h"
 #include "test_helpers/unique_temp_dir.h"
+#include "utf8_validation.h"
 
 #include <atomic>
 #include <clocale>
@@ -12,12 +14,16 @@
 #include <string>
 #include <sys/stat.h>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 namespace tio = helix::text_io;
 namespace fs = std::filesystem;
+using helix::text_io::decode_utf8;
+using helix::text_io::is_valid_utf8;
+using moonraker_internal::is_safe_object_name;
 
 namespace {
 
@@ -35,93 +41,7 @@ struct ScratchDir {
     }
 };
 
-std::vector<std::string> split(std::string_view text, char delim = '\n') {
-    std::vector<std::string> out;
-    for (std::string_view line : tio::lines(text, delim)) {
-        out.emplace_back(line);
-    }
-    return out;
-}
-
-std::vector<std::string> read_records(const std::string& path, char delim = '\n') {
-    std::vector<std::string> out;
-    tio::LineReader reader(path, delim);
-    std::string line;
-    while (reader.next(line)) {
-        out.push_back(line);
-    }
-    return out;
-}
-
-using V = std::vector<std::string>;
-
 } // namespace
-
-TEST_CASE("read_file, read_first_line and file_size agree on the same files", "[text_io]") {
-    ScratchDir dir;
-    CHECK_FALSE(tio::read_file(dir.file("missing")).has_value());
-    CHECK_FALSE(tio::read_first_line(dir.file("missing")).has_value());
-    CHECK_FALSE(tio::file_size(dir.file("missing")).has_value());
-
-    std::string big(100000, 'x');
-    big[0] = 'a';
-    big[4999] = 'b';
-    big[54321] = '\0';
-    struct Row {
-        const char* name;
-        std::string bytes;
-        std::string first_line;
-    };
-    const Row rows[] = {
-        {"empty", "", ""},
-        {"bin", std::string("a\0b\r\nc", 6), std::string("a\0b\r", 4)},
-        {"crlf", "wlan0\r\nsecond\n", "wlan0\r"},
-        {"noeol", "up", "up"},
-        {"big", big, big},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        REQUIRE(tio::write_file(dir.file(row.name), row.bytes));
-        CHECK(tio::read_file(dir.file(row.name)) == row.bytes);
-        CHECK(tio::read_first_line(dir.file(row.name)) == row.first_line);
-        CHECK(tio::file_size(dir.file(row.name)) == row.bytes.size());
-    }
-    // A cap returns at most that many leading bytes.
-    CHECK(tio::read_file(dir.file("big"), 5000) == big.substr(0, 5000));
-    CHECK(tio::read_file(dir.file("big"), 0) == std::string());
-    CHECK(tio::read_file(dir.file("big"), 200000) == big);
-}
-
-TEST_CASE("read_file reads /proc files whose stat size is 0", "[text_io]") {
-    if (!fs::exists("/proc/self/status")) {
-        SKIP("no /proc on this host");
-    }
-    auto text = tio::read_file("/proc/self/status");
-    REQUIRE(text.has_value());
-    CHECK(text->find("Name:") != std::string::npos);
-}
-
-TEST_CASE("write_file truncates and fails into a missing directory", "[text_io]") {
-    ScratchDir dir;
-    REQUIRE(tio::write_file(dir.file("f"), "long content"));
-    REQUIRE(tio::write_file(dir.file("f"), "short"));
-    CHECK(tio::read_file(dir.file("f")) == "short");
-
-    errno = 0;
-    CHECK_FALSE(tio::write_file(dir.file("no/such/dir/f"), "x"));
-    CHECK(errno == ENOENT);
-}
-
-TEST_CASE("write_file_atomic replaces the target and leaves no tmp", "[text_io]") {
-    ScratchDir dir;
-    const std::string target = dir.file("settings.json");
-    for (auto d : {tio::Durability::None, tio::Durability::Fsync}) {
-        REQUIRE(tio::write_file(target, "old"));
-        REQUIRE(tio::write_file_atomic(target, "new", d));
-        CHECK(tio::read_file(target) == "new");
-        CHECK(helix::test::staging_files_beside(target) == 0);
-    }
-}
 
 // Every symlinked layout links config/<file> into a store outside the install
 // root. A rename onto the link would replace it with a real file inside the
@@ -177,26 +97,6 @@ TEST_CASE("write_file_atomic through a dangling symlink re-creates the file it n
     REQUIRE(tio::write_file_atomic(orphan, "here"));
     CHECK_FALSE(fs::is_symlink(orphan));
     CHECK(tio::read_file(orphan) == "here");
-}
-
-TEST_CASE("write_file_atomic through a dangling link given with no directory part",
-          "[text_io][2085]") {
-    ScratchDir dir;
-    const fs::path cwd = fs::current_path();
-    struct Restore {
-        fs::path to;
-        ~Restore() {
-            std::error_code ec;
-            fs::current_path(to, ec);
-        }
-    } restore{cwd};
-    fs::current_path(dir.path);
-    fs::create_symlink("store.json", "settings.json");
-    REQUIRE_FALSE(fs::exists("store.json"));
-
-    REQUIRE(tio::write_file_atomic("settings.json", "fresh"));
-    CHECK(fs::is_symlink("settings.json"));
-    CHECK(tio::read_file("store.json") == "fresh");
 }
 
 TEST_CASE("write_file_atomic failure keeps the target and removes the tmp", "[text_io]") {
@@ -275,89 +175,6 @@ TEST_CASE("write_file_atomic concurrent writers of one path never tear it", "[te
     CHECK(helix::test::staging_files_beside(target) == 0);
 }
 
-TEST_CASE("lines() splits exactly like a std::getline loop", "[text_io]") {
-    CHECK(split("") == V{});
-    CHECK(split("a") == V{"a"});
-    CHECK(split("a\n") == V{"a"});
-    CHECK(split("\n") == V{""});
-    CHECK(split("a\n\nb") == V{"a", "", "b"});
-    CHECK(split("a\n\n") == V{"a", ""});
-    CHECK(split("a\r\nb\r\n") == V{"a\r", "b\r"});
-    CHECK(split("PLA;PETG;", ';') == V{"PLA", "PETG"});
-    CHECK(split(";x", ';') == V{"", "x"});
-    CHECK(split(std::string_view("prog\0-a\0b\0", 10), '\0') == V{"prog", "-a", "b"});
-
-    // break and continue work inside the loop body
-    int seen = 0;
-    for (std::string_view line : tio::lines("1\n2\n3\n4")) {
-        if (line == "2") {
-            continue;
-        }
-        if (line == "4") {
-            break;
-        }
-        ++seen;
-    }
-    CHECK(seen == 2);
-}
-
-TEST_CASE("LineReader reads files like std::getline, across its read chunks", "[text_io]") {
-    ScratchDir dir;
-    tio::LineReader missing(dir.file("missing"));
-    CHECK_FALSE(missing);
-    std::string line = "untouched";
-    CHECK_FALSE(missing.next(line));
-
-    tio::write_file(dir.file("empty"), "");
-    CHECK(read_records(dir.file("empty")) == V{});
-
-    tio::write_file(dir.file("cmdline"), std::string("wpa_supplicant\0-iwlan0\0", 23));
-    CHECK(read_records(dir.file("cmdline"), '\0') == V{"wpa_supplicant", "-iwlan0"});
-
-    tio::write_file(dir.file("terminated"), "a\n");
-    tio::LineReader g(dir.file("terminated"));
-    REQUIRE(g.next(line));
-    CHECK(g.last_had_delimiter());
-    CHECK_FALSE(g.next(line));
-
-    // CRLF, an empty line, a NUL and a 20000 byte record, then lengths from 0 to
-    // past 9000: delimiters at every offset of a 4 KiB chunk, records longer
-    // than a chunk, an empty record at a chunk edge, and an unterminated tail.
-    std::string text("G28\r\n\na\0b\n", 10);
-    text += std::string(20000, 'g') + "\n";
-    for (size_t i = 0; text.size() < 600000; ++i) {
-        const size_t len = (i * 7919) % 9001;
-        for (size_t k = 0; k < len; ++k) {
-            text.push_back(static_cast<char>('a' + (i + k) % 26));
-        }
-        text.push_back('\n');
-    }
-    text += "unterminated tail";
-    tio::write_file(dir.file("big"), text);
-
-    tio::LineReader r(dir.file("big"));
-    size_t n = 0;
-    for (std::string_view want : tio::lines(text)) {
-        REQUIRE(r.next(line));
-        REQUIRE(line == want);
-        CHECK(r.last_had_delimiter() == (want != "unterminated tail"));
-        ++n;
-    }
-    CHECK_FALSE(r.next(line));
-    CHECK_FALSE(r.next(line));
-    CHECK(n > 100);
-}
-
-TEST_CASE("split_ws tokenizes like stream >> token", "[text_io]") {
-    using SV = std::vector<std::string_view>;
-    CHECK(tio::split_ws("") == SV{});
-    CHECK(tio::split_ws(" \t\r\n") == SV{});
-    CHECK(tio::split_ws("0.52 0.58 0.59 1/234 5678\n") ==
-          SV{"0.52", "0.58", "0.59", "1/234", "5678"});
-    CHECK(tio::split_ws("  wlan0\t00000000  0101A8C0 ") == SV{"wlan0", "00000000", "0101A8C0"});
-    CHECK(tio::split_ws("x") == SV{"x"});
-}
-
 TEST_CASE("parse_int is strict", "[text_io]") {
     CHECK(tio::parse_int("42") == 42);
     CHECK(tio::parse_int("-7") == -7);
@@ -409,196 +226,6 @@ TEST_CASE("parse_double is strict", "[text_io]") {
     CHECK(parse("0e-400") == 0.0);
 }
 
-namespace {
-// What the std:: form returns, or nullopt where it throws.
-template <typename T, typename F> std::optional<T> std_or_nullopt(F f) {
-    try {
-        return static_cast<T>(f());
-    } catch (const std::exception&) {
-        return std::nullopt;
-    }
-}
-} // namespace
-
-TEST_CASE("parse_leading matches std::sto* value for value", "[text_io]") {
-    const std::vector<std::string> inputs = {
-        "",       "-",     "abc",   "  42abc",    "+7",
-        "\t\n-7", "0x1A",  "0x1p3", "-nan",       "1e-400",
-        "1e39",   "1e400", "-1",    "2147483648", "18446744073709551616"};
-    for (const auto& s : inputs) {
-        CAPTURE(s);
-        CHECK(tio::parse_leading<int>(s) == std_or_nullopt<int>([&] { return std::stoi(s); }));
-        CHECK(tio::parse_leading<long>(s) == std_or_nullopt<long>([&] { return std::stol(s); }));
-        CHECK(tio::parse_leading<long long>(s) ==
-              std_or_nullopt<long long>([&] { return std::stoll(s); }));
-        CHECK(tio::parse_leading<unsigned long>(s) ==
-              std_or_nullopt<unsigned long>([&] { return std::stoul(s); }));
-        CHECK(tio::parse_leading<unsigned long long>(s) ==
-              std_or_nullopt<unsigned long long>([&] { return std::stoull(s); }));
-        CHECK(tio::parse_leading<unsigned long>(s, 16) ==
-              std_or_nullopt<unsigned long>([&] { return std::stoul(s, nullptr, 16); }));
-
-        const auto d = tio::parse_leading<double>(s);
-        const auto sd = std_or_nullopt<double>([&] { return std::stod(s); });
-        REQUIRE(d.has_value() == sd.has_value());
-        if (d && !std::isnan(*d)) {
-            CHECK(*d == *sd);
-        }
-        const auto f = tio::parse_leading<float>(s);
-        const auto sf = std_or_nullopt<float>([&] { return std::stof(s); });
-        REQUIRE(f.has_value() == sf.has_value());
-        if (f && !std::isnan(*f)) {
-            CHECK(*f == *sf);
-        }
-    }
-}
-
-TEST_CASE("to_lower and to_upper map ASCII only", "[text_io]") {
-    using namespace helix::text_io;
-    CHECK(to_lower("AbC-123_xYz") == "abc-123_xyz");
-    CHECK(to_upper("AbC-123_xYz") == "ABC-123_XYZ");
-    CHECK(to_lower("").empty());
-    // High-bit bytes (UTF-8 continuation, Latin-1) pass through whatever the locale.
-    CHECK(to_lower("\xC3\x89\xE9") == "\xC3\x89\xE9");
-    CHECK(to_upper("\xC3\xA9\xE9") == "\xC3\xA9\xE9");
-}
-
-// Both fold ONLY A-Z/a-z, on raw bytes. A locale-aware or Unicode-aware fold
-// would change which macro and filament names match in the UTF-8 the AMS
-// backends feed them.
-TEST_CASE("contains_ignore_case and equals_ignore_case fold ASCII only", "[text_io][utf8]") {
-    using SV = std::string_view;
-    struct Row {
-        SV haystack, needle;
-        bool contains, equals;
-    };
-    const Row rows[] = {
-        {"SKIP_BED_MESH", "SKIP_BED_MESH", true, true},
-        {"skip_bed_mesh", "SKIP_BED_MESH", true, true},
-        {"BeD_MeSh_CaLiBrAtE", "bed_MESH", true, false},
-        {"bed_mesh_calibrate", "CALIBRATE", true, false}, // at the end
-        {"SKIP_BED_MESH", "SKIP_QGL", false, false},
-        {"BED", "BED_MESH", false, false}, // needle longer than haystack
-        {"anything", "", false, false},    // an empty needle is in nothing
-        {"", "test", false, false},
-        {"", "", false, true},
-        // By length, not to the first NUL.
-        {SV("BED\0MESH", 8), SV("\0mesh", 5), true, false},
-        {SV("BED\0MESH", 8), SV("\0qgl", 4), false, false},
-        // High bytes match byte for byte and are never folded.
-        {"AMS Löschen", "ms löschen", true, false},
-        {"フィラメント交換", "交換", true, false},
-        {"Düse", "DüSE", true, true},
-        {"DÜSE", "düse", false, false},
-        {"ФИЛАМЕНТ", "филамент", false, false},
-        {"\xC0", "\xE0", false, false}, // Latin-1 pair 0x20 apart, like 'A' and 'a'
-        {"PLA\xFF_DRY", "\xFF_dry", true, false},
-        // The A-Z window is exact at both edges.
-        {"@", "`", false, false},
-        {"[", "{", false, false},
-        {"@AZ[", "@az[", true, true},
-        {"SET_FILAMENT_TYPE MATERIAL=Rot-Grün", "grun", false, false},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.haystack, row.needle);
-        CHECK(tio::contains_ignore_case(row.haystack, row.needle) == row.contains);
-        CHECK(tio::equals_ignore_case(row.haystack, row.needle) == row.equals);
-        CHECK(tio::equals_ignore_case(row.needle, row.haystack) == row.equals);
-    }
-}
-
-TEST_CASE("utf8_first_codepoint takes the whole lead character", "[text_io]") {
-    using helix::text_io::utf8_first_codepoint;
-    CHECK(utf8_first_codepoint("").empty());
-    CHECK(utf8_first_codepoint("Mon") == "M");
-    CHECK(utf8_first_codepoint("\xC3\xA9t\xC3\xA9") == "\xC3\xA9");         // 2 bytes
-    CHECK(utf8_first_codepoint("\xE6\x9C\x88") == "\xE6\x9C\x88");          // 3 bytes
-    CHECK(utf8_first_codepoint("\xF0\x9F\x98\x80x") == "\xF0\x9F\x98\x80"); // 4 bytes
-}
-
-TEST_CASE("scan_number reads one field and advances past it", "[text_io][scan]") {
-    using helix::text_io::scan_number;
-    struct Row {
-        std::string_view input;
-        size_t max_width;
-        std::optional<int> value;
-        std::string_view rest; // the whole input when the scan fails
-    };
-    const Row rows[] = {
-        {"  12:-30 rest", SIZE_MAX, 12, ":-30 rest"},
-        {"-30", SIZE_MAX, -30, ""},
-        {"+7,", SIZE_MAX, 7, ","},
-        {"  abc", SIZE_MAX, std::nullopt, "  abc"},
-        {"", SIZE_MAX, std::nullopt, ""},
-        {"   ", SIZE_MAX, std::nullopt, "   "},
-        {"99999999999", SIZE_MAX, std::nullopt, "99999999999"},
-        // max_width bounds the field, sign included, after the blanks.
-        {"1234", 2, 12, "34"},
-        {"-12", 2, -1, "2"},
-        {"  567", 2, 56, "7"},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.input, row.max_width);
-        std::string_view s = row.input;
-        CHECK(scan_number<int>(s, 10, row.max_width) == row.value);
-        CHECK(s == row.rest);
-    }
-
-    std::string_view real = "1.5e1x";
-    CHECK(scan_number<double>(real) == Catch::Approx(15.0));
-    CHECK(real == "x");
-    std::string_view huge = "1e999";
-    CHECK_FALSE(scan_number<double>(huge).has_value());
-
-    // parse_leading is the same read without the advance.
-    CHECK(helix::text_io::parse_leading<int>(" 12abc") == 12);
-    CHECK_FALSE(helix::text_io::parse_leading<int>("abc").has_value());
-}
-
-TEST_CASE("consume_literal matches like a scanf format", "[text_io][scan]") {
-    using helix::text_io::consume_literal;
-    std::string_view s = "x=  5";
-    CHECK(consume_literal(s, "x="));
-    CHECK(s == "  5");
-    CHECK(consume_literal(s, " "));
-    CHECK(s == "5");
-
-    std::string_view mismatch = "y=5";
-    CHECK_FALSE(consume_literal(mismatch, "x="));
-    CHECK(mismatch == "y=5");
-    std::string_view partial = "x:";
-    CHECK_FALSE(consume_literal(partial, "x="));
-    CHECK(partial == "x:");
-    std::string_view short_text = "x";
-    CHECK_FALSE(consume_literal(short_text, "x="));
-
-    std::string_view zero_ws = "a,b";
-    CHECK(consume_literal(zero_ws, "a, b")); // a space matches zero blanks too
-    CHECK(zero_ws.empty());
-    std::string_view any_ws = "a,\t b";
-    CHECK(consume_literal(any_ws, "a, b"));
-    CHECK(any_ws.empty());
-}
-
-TEST_CASE("scan_word takes up to max_width non-blank characters", "[text_io][scan]") {
-    using helix::text_io::scan_word;
-    std::string_view s = "  CW01:30";
-    CHECK(scan_word(s, 7) == "CW01:30");
-    CHECK(s.empty());
-
-    std::string_view clipped = "CWCWCWCWX 1";
-    CHECK(scan_word(clipped, 7) == "CWCWCWC");
-    CHECK(clipped == "WX 1");
-
-    std::string_view stops = "CW 01";
-    CHECK(scan_word(stops, 7) == "CW");
-    CHECK(stops == " 01");
-
-    std::string_view none = "   ";
-    CHECK_FALSE(scan_word(none, 3).has_value());
-    CHECK(none == "   ");
-}
-
 TEST_CASE("the double readers take '.' as the decimal point under a comma locale",
           "[text_io][scan]") {
     const char* prev = std::setlocale(LC_NUMERIC, nullptr);
@@ -629,4 +256,30 @@ TEST_CASE("the double readers take '.' as the decimal point under a comma locale
     CHECK(helix::text_io::scan_number<float>(f) == Catch::Approx(-0.5f));
     CHECK(f == "x");
     std::setlocale(LC_NUMERIC, saved.c_str());
+}
+
+TEST_CASE("decode_utf8 refuses every malformed shape", "[utf8]") {
+    CHECK_FALSE(decode_utf8("\x80", 0));             // stray continuation
+    CHECK_FALSE(decode_utf8("\xC3", 0));             // truncated
+    CHECK_FALSE(decode_utf8("\xC3\x41", 0));         // bad continuation
+    CHECK_FALSE(decode_utf8("\xC0\xAF", 0));         // overlong
+    CHECK_FALSE(decode_utf8("\xED\xA0\x80", 0));     // surrogate
+    CHECK_FALSE(decode_utf8("\xF4\x90\x80\x80", 0)); // past U+10FFFF
+    CHECK_FALSE(decode_utf8("\xF8\x88\x80\x80", 0)); // no such lead
+}
+
+TEST_CASE("both validators reject what the decoder rejects", "[utf8]") {
+    // A label, not the bytes: Catch2 passes a surrogate into its XML report verbatim.
+    const std::pair<const char*, std::string> kBad[] = {
+        {"overlong", "x\xC0\xAF"}, {"surrogate", "x\xED\xA0\x80"}, {"truncated", "x\xC3"}};
+    for (const auto& [label, bad] : kBad) {
+        INFO(label);
+        CHECK_FALSE(is_valid_utf8(bad));
+        CHECK_FALSE(is_safe_object_name(bad));
+    }
+    CHECK(is_valid_utf8("plain \xE6\xB5\x8B"));
+    CHECK(is_safe_object_name("\xE6\xB5\x8B\xE8\xAF\x95.stl_id_0"));
+    INFO("the object-name validator keeps its own printable filter on top");
+    CHECK(is_valid_utf8("\xC2\x85"));
+    CHECK_FALSE(is_safe_object_name("a\xC2\x85"));
 }

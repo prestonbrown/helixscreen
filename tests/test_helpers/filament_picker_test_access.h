@@ -22,10 +22,6 @@ struct FilamentPickerTestAccess {
             lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
     }
 
-    static void change_vendor(FilamentCatalogPickerModal& m, uint32_t index) {
-        m.selector_.change_vendor_for_test(index);
-    }
-
     static std::string highlighted_id(const FilamentCatalogPickerModal& m) {
         const auto* ef = m.selector_.highlighted();
         return ef ? ef->id : std::string();
@@ -33,22 +29,6 @@ struct FilamentPickerTestAccess {
 
     static std::string type_options(const FilamentCatalogPickerModal& m) {
         return m.selector_.type_options();
-    }
-
-    // Returns true if the "Reset to defaults" affordance is currently hidden. The reset
-    // action is the leading (tertiary) button in modal_button_row, so its widget is
-    // "btn_tertiary" — on_show() toggles its HIDDEN flag on whether a reset callback was set.
-    static bool reset_button_hidden(const FilamentCatalogPickerModal& m) {
-        lv_obj_t* btn = lv_obj_find_by_name(m.dialog(), "btn_tertiary");
-        if (!btn)
-            return true;
-        return lv_obj_is_hidden(btn);
-    }
-
-    static void press_reset(FilamentCatalogPickerModal& m) {
-        if (m.reset_callback_)
-            m.reset_callback_();
-        m.hide();
     }
 
     // The row that opens the preset material's macro setting. It is hidden

@@ -173,34 +173,6 @@ TEST_CASE_METHOD(DiscoveryRetryFixture, "Discovery retry: a new connection or a 
     CHECK(completions_ == 0);
 }
 
-TEST_CASE_METHOD(DiscoveryRetryFixture,
-                 "Discovery retry: a pass started meanwhile takes the retry's place",
-                 "[discovery][discovery_retry]") {
-    client_.time_out("server.info");
-    discover();
-    client_.failing.clear();
-
-    // notify_klippy_ready.
-    discover();
-    REQUIRE(completions_ == 1);
-    tick_after(seconds(300));
-    CHECK(completions_ == 1);
-    CHECK(client_.requests["printer.objects.list"] == 1);
-}
-
-TEST_CASE_METHOD(DiscoveryRetryFixture,
-                 "Discovery retry: a caller that handles the error itself is not retried",
-                 "[discovery][discovery_retry]") {
-    client_.time_out("server.info");
-    int errors = 0;
-    client_.discover([this]() { ++completions_; }, [&](const std::string&) { ++errors; });
-    CHECK(errors == 1);
-    client_.failing.clear();
-    tick_after(seconds(300));
-    CHECK(errors == 1);
-    CHECK(completions_ == 0);
-}
-
 // A pass whose next reply never arrives ends with no subscription. The health tick
 // starts it again once it has gone a request timeout and more without moving
 // (prestonbrown/helixscreen#2273).

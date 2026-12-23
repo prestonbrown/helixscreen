@@ -1,6 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_plugin_overview_overlay.h"
+
 #include "../../include/core/update_queue.h"
 #include "../../include/moonraker_api.h"
 #include "../../include/moonraker_client.h"
@@ -9,11 +11,15 @@
 #include "../../include/printer_state.h"
 #include "../../include/standing_print_options.h"
 #include "../../include/storage_report.h"
+#include "helix_plugin_features.h"
 #include "printer_plugin_status_state.h"
 
+#include <algorithm>
 #include <optional>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 
@@ -64,9 +70,6 @@ class FallbackScriptedClient : public helix::MoonrakerClient {
     std::string print_start_filename;
     json print_start_params;
 };
-} // namespace
-
-namespace {
 /// Answers server.helix.status with @p result, as a plugin of some vintage does.
 class PluginStatusScriptedClient : public helix::MoonrakerClient {
   public:
@@ -104,65 +107,6 @@ TEST_CASE("a config file query with nothing to read tells its caller", "[print][
         CHECK_FALSE(read);
         CHECK(error == MoonrakerErrorType::PARSE_ERROR);
     }
-}
-
-TEST_CASE("a plugin status that names no version reports none", "[print][api][plugin_installer]") {
-    PrinterState state;
-    state.init_subjects(false);
-    auto check = [&state](json result) {
-        PluginStatusScriptedClient client(std::move(result));
-        MoonrakerAPI api(client, state);
-        std::optional<helix::HelixPluginInfo> info;
-        api.job().check_helix_plugin([&info](const helix::HelixPluginInfo& i) { info = i; },
-                                     [](const MoonrakerError&) {});
-        helix::ui::UpdateQueue::instance().drain();
-        REQUIRE(info.has_value());
-        return *info;
-    };
-
-    const auto unversioned = check(json{{"enabled", true}});
-    CHECK(unversioned.present);
-    CHECK(unversioned.available);
-    CHECK(unversioned.version.empty());
-
-    const auto versioned = check(json{{"enabled", false}, {"version", "1.2.0"}});
-    CHECK(versioned.version == "1.2.0");
-    CHECK_FALSE(versioned.available);
-}
-
-TEST_CASE("a plugin status features map reaches the plugin_feature gate",
-          "[print][api][plugin_feature]") {
-    PrinterState state;
-    state.init_subjects(false);
-    PluginStatusScriptedClient client(
-        json{{"enabled", true},
-             {"version", "1.3.0"},
-             {"api", 2},
-             {"features",
-              {{"plr", {{"version", 1}, {"available", true}, {"enabled", true}}},
-               {"print_hooks", {{"version", 1}, {"available", true}, {"enabled", false}}}}}});
-    MoonrakerAPI api(client, state);
-    std::optional<helix::HelixPluginInfo> info;
-    api.job().check_helix_plugin([&info](const helix::HelixPluginInfo& i) { info = i; },
-                                 [](const MoonrakerError&) {});
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(info.has_value());
-    REQUIRE(info->features.size() == 2);
-
-    auto& plugin = state.plugin_status_state();
-    plugin.set_features(info->features);
-    plugin.set_installed(true);
-    CHECK(plugin.plugin_feature("plr", 1) == helix::PluginFeatureState::Ready);
-    CHECK(plugin.plugin_feature("plr", 2) == helix::PluginFeatureState::Absent);
-    CHECK(plugin.plugin_feature("print_hooks", 1) == helix::PluginFeatureState::Disabled);
-    CHECK(plugin.plugin_feature("event_journal", 1) == helix::PluginFeatureState::Absent);
-
-    plugin.set_installed(false);
-    CHECK(plugin.plugin_feature("plr", 1) == helix::PluginFeatureState::Absent);
-
-    plugin.set_installed(true);
-    plugin.set_features({});
-    CHECK(plugin.plugin_feature("plr", 1) == helix::PluginFeatureState::Absent);
 }
 
 // The plugin answers print_modified only after the same Klipper ack printer.print.start waits
@@ -266,4 +210,52 @@ TEST_CASE("HelixPrint API - start_modified_print sends nothing for a bad path",
         CHECK(error.empty() == row.sent);
         CHECK(error.find(row.error) != std::string::npos);
     }
+}
+
+using helix::ui::plugin_overview_row;
+
+TEST_CASE("an overview row groups by status and gives only an unavailable feature a reason",
+          "[plugin_feature]") {
+    PluginFeatureMap features;
+    auto entry = [](bool available, bool enabled, std::string reason) {
+        PluginFeatureEntry e;
+        e.version = 1;
+        e.available = available;
+        e.enabled = enabled;
+        e.reason = std::move(reason);
+        return e;
+    };
+    features["photos"] = entry(false, false, "snapshot_unreachable: /webcam/?action=snapshot");
+    features["plr"] = entry(false, false, "not_listed");
+    features["print_hooks"] = entry(true, false, "");
+    features["file_analysis"] = entry(true, true, "");
+    features["mystery"] = entry(false, false, "");
+
+    const std::vector<PluginFeatureLine> lines = plugin_feature_lines(features);
+    auto row = [&](const std::string& name) {
+        const auto it = std::find_if(lines.begin(), lines.end(),
+                                     [&](const PluginFeatureLine& l) { return l.name == name; });
+        REQUIRE(it != lines.end());
+        return plugin_overview_row(*it);
+    };
+
+    CHECK(row("photos").status == PluginFeatureStatus::Unavailable);
+    CHECK(row("photos").reason ==
+          "The plugin can't reach the camera, so this screen takes the photos.");
+    CHECK(row("plr").status == PluginFeatureStatus::Unavailable);
+    CHECK(row("plr").reason == "Not set up for this printer model yet.");
+    CHECK(row("print_hooks").status == PluginFeatureStatus::Off);
+    CHECK(row("print_hooks").reason.empty());
+    CHECK(row("file_analysis").status == PluginFeatureStatus::Active);
+    CHECK(row("file_analysis").reason.empty());
+    // Unavailable with no reason given still says something in plain words.
+    CHECK(row("mystery").status == PluginFeatureStatus::Unavailable);
+    CHECK(row("mystery").reason == "The plugin didn't say why.");
+
+    // A reason on a feature that can run is never shown.
+    PluginFeatureLine off;
+    off.name = "print_hooks";
+    off.status = PluginFeatureStatus::Off;
+    off.reason = "load_failed";
+    CHECK(plugin_overview_row(off).reason.empty());
 }

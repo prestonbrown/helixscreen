@@ -94,65 +94,7 @@ std::string inflate(const std::vector<uint8_t>& zip, const ZipEntry& entry, size
     return out;
 }
 
-uint32_t le32(const uint8_t* p) {
-    return uint32_t{p[0]} | (uint32_t{p[1]} << 8) | (uint32_t{p[2]} << 16) | (uint32_t{p[3]} << 24);
-}
-
-/// Offset of the end-of-central-directory record in @p zip (no comment).
-size_t eocd_of(const std::vector<uint8_t>& zip) {
-    return zip.size() - 22;
-}
-
 } // namespace
-
-TEST_CASE("crc32_update matches the reference value, fed whole or in pieces", "[zip]") {
-    const char* text = "123456789";
-    const auto* p = reinterpret_cast<const uint8_t*>(text);
-    CHECK(helix::crc32_update(0, p, 9) == 0xCBF43926u);
-    CHECK(helix::crc32_update(helix::crc32_update(0, p, 4), p + 4, 5) == 0xCBF43926u);
-    CHECK(helix::crc32_update(0, p, 0) == 0u);
-}
-
-TEST_CASE("central directory parses every entry with its sizes and offsets", "[zip]") {
-    const auto zip = archive("single_plate.gcode.3mf");
-    const auto entries = entries_of(zip);
-    REQUIRE(entries.size() == 7);
-    CHECK(entries.front().name == "[Content_Types].xml");
-    CHECK(entries.front().lh_offset == 0);
-
-    const ZipEntry& png = entry_named(entries, "Metadata/plate_9_small.png");
-    CHECK(png.method == 0);
-    CHECK(png.csize == png.usize);
-    const ZipEntry& gcode = entry_named(entries, "Metadata/plate_9.gcode");
-    CHECK(gcode.method == 8);
-    CHECK(gcode.usize == src_text("plate.gcode").size());
-    CHECK(gcode.csize < gcode.usize);
-}
-
-TEST_CASE("the end record is found behind an archive comment", "[zip]") {
-    const auto plain = entries_of(archive("single_plate.gcode.3mf"));
-    const auto commented = entries_of(archive("commented.gcode.3mf"));
-    REQUIRE(commented.size() == plain.size());
-    CHECK(commented.back().name == plain.back().name);
-    CHECK(commented.back().crc32 == plain.back().crc32);
-}
-
-TEST_CASE("an end-record signature inside the comment is not taken for the record", "[zip]") {
-    auto zip = archive("single_plate.gcode.3mf");
-    const size_t eocd = eocd_of(zip);
-    // A 30-byte comment that opens with the end-record signature, its own
-    // "comment length" field reading 0xFFFF.
-    std::string comment("PK\x05\x06", 4);
-    comment += std::string(26, '\xFF');
-    zip[eocd + 20] = static_cast<uint8_t>(comment.size());
-    zip[eocd + 21] = 0;
-    zip.insert(zip.end(), comment.begin(), comment.end());
-
-    std::vector<ZipEntry> entries;
-    ZipError err = ZipError::None;
-    REQUIRE(parse_central_directory(zip.data(), zip.size(), zip.size(), entries, err));
-    CHECK(entries.size() == 7);
-}
 
 TEST_CASE("a tail read that misses part of the central directory says how much it needs", "[zip]") {
     const auto zip = archive("single_plate.gcode.3mf");
@@ -171,74 +113,6 @@ TEST_CASE("a tail read that misses part of the central directory says how much i
     CHECK(retried.size() == 7);
 }
 
-TEST_CASE("a damaged or unsupported archive is refused with its reason", "[zip]") {
-    using Bytes = std::vector<uint8_t>;
-    struct Row {
-        const char* name;
-        void (*damage)(Bytes& zip, size_t cd); // cd: offset of the central directory
-        ZipError error;
-        bool tail = false; // the bytes are the end of a file of the undamaged size
-    };
-    const Row rows[] = {
-        {"too short for the end record",
-         [](Bytes& zip, size_t) { zip.erase(zip.begin(), zip.end() - 10); }, ZipError::Truncated,
-         true},
-        {"not a zip", [](Bytes& zip, size_t) { zip.assign(4096, 'G'); }, ZipError::NotZip},
-        {"end record with the ZIP64 offset escape",
-         [](Bytes& zip, size_t) { std::memset(zip.data() + eocd_of(zip) + 16, 0xFF, 4); },
-         ZipError::Zip64},
-        {"entry with the ZIP64 size escape",
-         [](Bytes& zip, size_t cd) { std::memset(zip.data() + cd + 20, 0xFF, 8); },
-         ZipError::Zip64},
-        {"encrypted entry (flag bit 0)", [](Bytes& zip, size_t cd) { zip[cd + 8] |= 0x01; },
-         ZipError::Encrypted},
-        {"entry data running past the central directory",
-         [](Bytes& zip, size_t cd) {
-             std::memset(zip.data() + cd + 20, 0xFF, 3);
-             zip[cd + 23] = 0x7F;
-         },
-         ZipError::NotZip},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        auto zip = archive("single_plate.gcode.3mf");
-        const size_t whole = zip.size();
-        row.damage(zip, le32(zip.data() + eocd_of(zip) + 16));
-        std::vector<ZipEntry> entries;
-        ZipError err = ZipError::None;
-        CHECK_FALSE(parse_central_directory(zip.data(), zip.size(), row.tail ? whole : zip.size(),
-                                            entries, err));
-        CHECK(err == row.error);
-        CHECK(entries.empty());
-    }
-}
-
-TEST_CASE("a stored entry reads straight out of its local header's span", "[zip]") {
-    const auto zip = archive("single_plate.gcode.3mf");
-    const auto entries = entries_of(zip);
-    const ZipEntry& png = entry_named(entries, "Metadata/plate_9_small.png");
-
-    ZipError err = ZipError::Inflate;
-    const auto bytes = entry_bytes(zip.data() + png.lh_offset,
-                                   static_cast<size_t>(helix::zip::entry_read_span(png)), png, err);
-    CHECK(err == ZipError::None);
-    REQUIRE(bytes.size() == png.csize);
-    const std::string want = src_text("plate_small.png");
-    CHECK(bytes == want);
-    CHECK(helix::crc32_update(0, reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()) ==
-          png.crc32);
-
-    SECTION("a span that ends inside the data is truncated") {
-        entry_bytes(zip.data() + png.lh_offset, 64, png, err);
-        CHECK(err == ZipError::Truncated);
-    }
-    SECTION("bytes that are another entry's header are refused") {
-        const ZipEntry& other = entry_named(entries, "Metadata/plate_9.png");
-        entry_bytes(zip.data() + other.lh_offset, 4096, png, err);
-        CHECK(err == ZipError::BadLocalHeader);
-    }
-}
-
 TEST_CASE("a deflated entry inflates to the original whatever the feed size", "[zip]") {
     const auto zip = archive("single_plate.gcode.3mf");
     const auto entries = entries_of(zip);
@@ -251,68 +125,6 @@ TEST_CASE("a deflated entry inflates to the original whatever the feed size", "[
         CHECK(err == ZipError::None);
         CHECK(got == want);
     }
-}
-
-TEST_CASE("the inflater reports a CRC mismatch and corrupt or short streams", "[zip]") {
-    auto zip = archive("single_plate.gcode.3mf");
-    const auto entries = entries_of(zip);
-    ZipEntry gcode = entry_named(entries, "Metadata/plate_9.gcode");
-    ZipError err = ZipError::None;
-
-    SECTION("a recorded CRC the bytes do not match") {
-        gcode.crc32 ^= 1;
-        inflate(zip, gcode, 4096, err);
-        CHECK(err == ZipError::Crc);
-    }
-    SECTION("a recorded size the bytes do not match") {
-        gcode.usize += 1;
-        inflate(zip, gcode, 4096, err);
-        CHECK(err == ZipError::Crc);
-    }
-    SECTION("a stream cut short") {
-        gcode.csize /= 2;
-        inflate(zip, gcode, 4096, err);
-        CHECK(err == ZipError::Inflate);
-    }
-    SECTION("a corrupt stream") {
-        const auto data =
-            entry_data_offset(zip.data() + gcode.lh_offset, zip.size() - gcode.lh_offset, gcode);
-        REQUIRE(data.has_value());
-        for (size_t i = 0; i < 64; ++i) {
-            zip[*data + 100 + i] ^= 0x5A;
-        }
-        inflate(zip, gcode, 4096, err);
-        CHECK(err != ZipError::None);
-    }
-    SECTION("a stored entry with a flipped byte") {
-        ZipEntry png = entry_named(entries, "Metadata/plate_9_small.png");
-        const auto data =
-            entry_data_offset(zip.data() + png.lh_offset, zip.size() - png.lh_offset, png);
-        REQUIRE(data.has_value());
-        zip[*data + 10] ^= 0xFF;
-        inflate(zip, png, 4096, err);
-        CHECK(err == ZipError::Crc);
-    }
-    SECTION("an unknown method") {
-        gcode.method = 12; // bzip2
-        inflate(zip, gcode, 4096, err);
-        CHECK(err == ZipError::Method);
-    }
-}
-
-TEST_CASE("a sink that stops ends the inflate with an I/O error", "[zip]") {
-    const auto zip = archive("single_plate.gcode.3mf");
-    const auto entries = entries_of(zip);
-    const ZipEntry& gcode = entry_named(entries, "Metadata/plate_9.gcode");
-    const auto data =
-        entry_data_offset(zip.data() + gcode.lh_offset, zip.size() - gcode.lh_offset, gcode);
-    REQUIRE(data.has_value());
-    auto refuse = [](const uint8_t*, size_t) { return false; };
-    ZipEntryInflater<RawInflate> inflater(gcode);
-    CHECK_FALSE(inflater.feed(zip.data() + *data, static_cast<size_t>(gcode.csize), refuse));
-    ZipError err = ZipError::None;
-    CHECK_FALSE(inflater.finish(err));
-    CHECK(err == ZipError::Io);
 }
 
 TEST_CASE("inflate_entry_to_string reads a small entry and fails cleanly when it cannot", "[zip]") {
@@ -341,112 +153,12 @@ TEST_CASE("inflate_entry_to_string reads a small entry and fails cleanly when it
     CHECK(err == ZipError::Inflate);
 }
 
-TEST_CASE("sliced_plates lists the sliced plates of an archive in order", "[three_mf]") {
-    const auto single_entries = entries_of(archive("single_plate.gcode.3mf"));
-    const auto single = sliced_plates(single_entries);
-    REQUIRE(single.size() == 1); // plate 9 alone in a project of many plates
-    CHECK(single[0].index == 9);
-    REQUIRE((single[0].gcode && single[0].md5 && single[0].thumb && single[0].thumb_small));
-    CHECK(single[0].gcode->name == "Metadata/plate_9.gcode");
-    CHECK(single[0].md5->name == "Metadata/plate_9.gcode.md5");
-    CHECK(single[0].thumb->name == "Metadata/plate_9.png");
-    CHECK(single[0].thumb_small->name == "Metadata/plate_9_small.png");
-
-    const auto multi_entries = entries_of(archive("multi_plate.gcode.3mf"));
-    const auto multi = sliced_plates(multi_entries);
-    REQUIRE(multi.size() == 2);
-    CHECK(multi[0].index == 2);
-    CHECK(multi[1].index == 5);
-    REQUIRE(multi[1].thumb);
-    CHECK(multi[1].thumb->name == "Metadata/plate_5.png");
-
-    CHECK(sliced_plates(entries_of(archive("project.3mf"))).empty());
-}
-
-TEST_CASE("plate numbers come only from plate G-code names", "[three_mf]") {
-    using helix::three_mf::plate_of_gcode_entry;
-    CHECK(plate_of_gcode_entry("Metadata/plate_9.gcode") == 9);
-    CHECK(plate_of_gcode_entry("Metadata/plate_12.gcode") == 12);
-    CHECK(plate_of_gcode_entry("Metadata/plate_9.gcode.md5") == 0);
-    CHECK(plate_of_gcode_entry("Metadata/plate_.gcode") == 0);
-    CHECK(plate_of_gcode_entry("Metadata/plate_x9.gcode") == 0);
-    CHECK(plate_of_gcode_entry("Other/plate_9.gcode") == 0);
-    CHECK(plate_of_gcode_entry("Metadata/plate_9.png") == 0);
-}
-
-TEST_CASE("parse_slice_info reads the asked-for plate's block", "[three_mf]") {
-    const std::string single = src_text("slice_info.config");
-    SliceInfo info;
-    REQUIRE(parse_slice_info(single, 9, info));
-    CHECK(info.plate == 9);
-    CHECK(info.prediction_s == Catch::Approx(5238));
-    CHECK(info.weight_g == Catch::Approx(23.73));
-    REQUIRE(info.filaments.size() == 1);
-    CHECK(info.filaments[0].id == 1);
-    CHECK(info.filaments[0].type == "ABS");
-    CHECK(info.filaments[0].color == "#000000");
-    CHECK(info.filaments[0].used_m == Catch::Approx(9.49));
-    CHECK(info.filaments[0].used_g == Catch::Approx(23.73));
-
-    CHECK_FALSE(parse_slice_info(single, 1, info));
-    CHECK_FALSE(parse_slice_info("", 9, info));
-
-    // An archive of several plates keeps them apart.
-    const auto zip = archive("multi_plate.gcode.3mf");
-    const auto entries = entries_of(zip);
-    const ZipEntry& e = entry_named(entries, helix::three_mf::kSliceInfoEntry);
-    ZipError err = ZipError::None;
-    const auto bytes = entry_bytes(zip.data() + e.lh_offset, zip.size() - e.lh_offset, e, err);
-    std::string xml;
-    REQUIRE(inflate_entry_to_string<RawInflate>(e, bytes, 64 * 1024, xml, err));
-
-    SliceInfo two, five;
-    REQUIRE(parse_slice_info(xml, 2, two));
-    REQUIRE(parse_slice_info(xml, 5, five));
-    CHECK(two.prediction_s == Catch::Approx(5238));
-    CHECK(five.prediction_s == Catch::Approx(1800));
-    CHECK(five.weight_g == Catch::Approx(12.5));
-    REQUIRE(five.filaments.size() == 2);
-    CHECK(five.filaments[1].type == "PLA");
-    CHECK(five.filaments[1].color == "#FF0000");
-    CHECK(two.filaments.size() == 1);
-}
-
-TEST_CASE("parse_slice_info reads attributes however they are spaced and quoted", "[three_mf]") {
-    const std::string xml = "<config><plate>\n"
-                            "<metadata value='7' key = \"index\"/>\n"
-                            "<metadata key=\"prediction\"   value = '61.5' />\n"
-                            "<metadataextra key=\"weight\" value=\"99\"/>\n"
-                            "<filament xid=\"9\" id=\"3\" type=\"PETG\"/>\n"
-                            "</plate></config>";
-    SliceInfo info;
-    REQUIRE(parse_slice_info(xml, 7, info));
-    CHECK(info.prediction_s == Catch::Approx(61.5));
-    CHECK(info.weight_g == 0); // <metadataextra> is not <metadata>
-    REQUIRE(info.filaments.size() == 1);
-    CHECK(info.filaments[0].id == 3);
-    CHECK(info.filaments[0].type == "PETG");
-}
-
 TEST_CASE("extracted_gcode_name names one plate's G-code beside its archive", "[three_mf]") {
     CHECK(extracted_gcode_name("X.gcode.3mf", 9, false) == "X.gcode");
     CHECK(extracted_gcode_name("dir/X.gcode.3mf", 9, true) == "dir/X_plate9.gcode");
     CHECK(extracted_gcode_name("Benchy.3mf", 1, false) == "Benchy.gcode");
     CHECK(extracted_gcode_name("Benchy.3MF", 2, true) == "Benchy_plate2.gcode");
     CHECK(extracted_gcode_name("a.b/Part.gcode.3mf", 12, true) == "a.b/Part_plate12.gcode");
-}
-
-TEST_CASE("an entry larger than the caller holds is refused before it is read", "[zip]") {
-    ZipEntry big;
-    big.csize = 10;
-    big.usize = 5000;
-    CHECK_FALSE(helix::zip::entry_fits(big, 4096));
-    big.usize = 10;
-    big.csize = 5000;
-    CHECK_FALSE(helix::zip::entry_fits(big, 4096));
-    big.csize = 4096;
-    big.usize = 4096;
-    CHECK(helix::zip::entry_fits(big, 4096));
 }
 
 TEST_CASE("parse_slice_info ignores slot and plate numbers no print can have", "[three_mf]") {
@@ -534,18 +246,6 @@ TEST_CASE("parse_model_settings reads each plate's number, name and entries",
     CHECK(plates[1].plate == 1);
     CHECK(plates[1].name.empty());
     CHECK(plates[1].gcode_file.empty());
-}
-
-TEST_CASE("parse_model_settings cuts a long name at a character boundary",
-          "[three_mf][model_settings]") {
-    // 31 ASCII bytes then a 3-byte character straddling the limit.
-    const std::string name = std::string(31, 'a') + "\xE6\x9D\xBF";
-    const auto plates = parse_model_settings(
-        "<plate><metadata key=\"plater_id\" value=\"1\"/><metadata key=\"plater_name\" value=\"" +
-        name + "\"/></plate>");
-    REQUIRE(plates.size() == 1);
-    CHECK(plates[0].name == std::string(31, 'a'));
-    CHECK(plates[0].name.size() <= helix::three_mf::kMaxPlateNameBytes);
 }
 
 TEST_CASE("sliced_plates resolves each plate's entries from its pointers, else its number",

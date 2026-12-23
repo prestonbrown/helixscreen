@@ -1,13 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for the pure-Python download/extraction fallback in
 # scripts/lib/installer/common.sh (_has_python) and
 # scripts/lib/installer/release.sh (_py_fetch, _py_download,
-# _py_unzip_test, _py_unzip_extract).
-#
-# These exercise the fallback used on platforms that lack curl/wget/unzip
-# but ship python3 (e.g. recent Creality K2 Tina/OpenWrt firmware).
 
 COMMON_SH="scripts/lib/installer/common.sh"
 HOST_PROFILE_SH="scripts/lib/installer/host_profile.sh"
@@ -17,9 +12,6 @@ setup() {
     source tests/shell/helpers.bash
     export GITHUB_REPO="prestonbrown/helixscreen"
 
-    # Source common.sh (provides _has_python) then release.sh (provides _py_*).
-    # host_profile.sh sits between them in the bundle's module order: common.sh's
-    # guards call into it, and a missing module is a 127 behind a later `|| true`.
     unset _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED
     source "$COMMON_SH"
     source "$HOST_PROFILE_SH"
@@ -47,9 +39,6 @@ setup() {
 # Pick whichever python is present (CI standard is python3).
 PY() { if command -v python3 >/dev/null 2>&1; then echo python3; else echo python; fi; }
 
-# Build a flat zip with controlled permission bits via python's zipfile, so
-# external_attr carries the unix mode. bin/helix-screen is stored 0644
-# (deliberately NON-executable) to exercise the bin/ exec-forcing logic.
 make_zip() {
     local zip=$1
     "$(PY)" - "$zip" <<'PY'
@@ -64,10 +53,6 @@ add("config/settings.json", "{}", 0o644)
 z.close()
 PY
 }
-
-# _has_python
-
-# _py_fetch
 
 @test "_py_fetch and _py_download return a good source's body and fail on a missing one" {
     local src="$TMP_DIR/src.bin" missing="file://$TMP_DIR/does_not_exist"
@@ -85,7 +70,6 @@ PY
     [ ! -s "$TMP_DIR/dest_missing.bin" ]
 }
 
-# A K2 with no curl installs through these.
 @test "a zip extracts with only its bin/ files executable, and a non-zip is rejected" {
     local zip="$TMP_DIR/good.zip" dest="$TMP_DIR/out"
     make_zip "$zip"

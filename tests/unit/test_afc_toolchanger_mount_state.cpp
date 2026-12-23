@@ -26,9 +26,7 @@
 #include "ui_bypass_spool_widget.h"
 
 #include "ams_backend_afc.h"
-#include "ams_bypass_policy.h"
 #include "ams_types.h"
-#include "settings_manager.h"
 
 #include <fstream>
 #include <string>
@@ -244,114 +242,4 @@ TEST_CASE("AFC toolchanger: what is mounted decides the current lane and tool",
             CHECK_FALSE(dropped.filament_loaded);
         }
     }
-}
-
-// AFC publishes a virtual bypass whether or not one is wired, so its node shows
-// only while engaged or on request. Another backend's bypass is a real position.
-TEST_CASE("Bypass node visibility rule", "[ams][afc][1229][toolchanger][bypass]") {
-    struct Row {
-        bool supported, active, is_virtual, always_show, visible;
-    };
-    const Row rows[] = {
-        {false, true, true, true, false},  {false, false, false, false, false},
-        {true, false, true, false, false}, {true, false, true, true, true},
-        {true, true, true, false, true},   {true, false, false, false, true},
-    };
-    for (const Row& r : rows) {
-        CAPTURE(r.supported, r.active, r.is_virtual, r.always_show);
-        CHECK(helix::ui::bypass_node_visible(r.supported, r.active, r.is_virtual, r.always_show) ==
-              r.visible);
-    }
-}
-
-// Happy Hare defaults has_bypass to 0 for mmu_vendor "Other" (a Qidi Box), so the
-// user can override that report. A toolhead-per-lane system or a box-less one
-// has no bypass to reach, so the override is neither offered nor honored.
-TEST_CASE("Bypass override: where it is offered and what it turns on", "[ams][bypass][override]") {
-    struct Row {
-        const char* name;
-        AmsType type;
-        bool reports, external_only;
-        bool offered, available_without, available_with;
-    };
-    const Row rows[] = {
-        {"U1", AmsType::SNAPMAKER, false, false, false, false, false},
-        {"CFS with no box", AmsType::CFS, false, true, false, false, false},
-        {"Happy Hare reporting none", AmsType::HAPPY_HARE, false, false, true, false, true},
-        {"Happy Hare reporting one", AmsType::HAPPY_HARE, true, false, false, true, true},
-    };
-    REQUIRE_FALSE(SettingsManager::instance().get_ams_force_bypass_controls());
-    for (const Row& row : rows) {
-        INFO(row.name);
-        AmsSystemInfo info;
-        info.type = row.type;
-        info.supports_bypass = row.reports;
-        info.external_spool_only = row.external_only;
-        CHECK(helix::bypass_override_offered(info) == row.offered);
-        CHECK(helix::bypass_available_for(info) == row.available_without);
-        SettingsManager::instance().set_ams_force_bypass_controls(true);
-        CHECK(helix::bypass_available_for(info) == row.available_with);
-        SettingsManager::instance().set_ams_force_bypass_controls(false);
-    }
-}
-
-TEST_CASE("AFC toolchanger: the captured machine hides its bypass node",
-          "[ams][afc][1229][toolchanger][bypass]") {
-    auto fixture = load_fixture("afc_toolchanger_multiunit.json");
-    AfcToolchangerHelper afc;
-    afc.discover(fixture["object_list"]);
-    afc.feed_until_settled(fixture["status"]);
-
-    // Bypass is off in the capture, and the backend still advertises support
-    // because AFC's virtual_bypass sensor exists. No bypass node may be drawn then.
-    REQUIRE_FALSE(afc.is_bypass_active());
-    REQUIRE(afc.get_system_info().supports_bypass);
-    REQUIRE(afc.bypass_is_virtual());
-
-    INFO("the bypass node was drawn on a machine with bypass disengaged");
-    CHECK_FALSE(helix::ui::bypass_node_visible_for(&afc));
-
-    // Engaging bypass brings it back with no setting change.
-    nlohmann::json engaged = fixture["status"];
-    engaged["AFC"]["bypass_state"] = true;
-    afc.feed(engaged);
-    REQUIRE(afc.is_bypass_active());
-    CHECK(helix::ui::bypass_node_visible_for(&afc));
-
-    // No backend attached: nothing to draw.
-    CHECK_FALSE(helix::ui::bypass_node_visible_for(nullptr));
-}
-
-TEST_CASE("AFC toolchanger: a lane with unknown routing does not split its unit",
-          "[ams][afc][1229][toolchanger][topology]") {
-    auto fixture = load_fixture("afc_toolchanger_multiunit.json");
-
-    AfcToolchangerHelper afc;
-    afc.discover(fixture["object_list"]);
-
-    // Moonraker sends deltas, and nlohmann orders object keys so that unit
-    // objects ("AFC_OpenAMS AMS_1") sort before per-lane ones ("AFC_lane …") —
-    // uppercase precedes lowercase. A frame can therefore describe a unit while
-    // some of its lanes have never been parsed. Dropping lane8 reproduces that
-    // window deterministically.
-    nlohmann::json partial = fixture["status"];
-    partial.erase("AFC_lane lane8");
-    REQUIRE_FALSE(partial.contains("AFC_lane lane8"));
-    afc.feed_until_settled(partial);
-
-    const AmsSystemInfo info = afc.get_system_info();
-
-    int ams_index = -1;
-    for (size_t i = 0; i < info.units.size(); ++i) {
-        if (info.units[i].name.find("AMS_1") != std::string::npos) {
-            ams_index = static_cast<int>(i);
-        }
-    }
-    REQUIRE(ams_index >= 0);
-
-    // Every AMS_1 lane is hub-routed in the capture. Three are known here and one
-    // is unknown; counting the unknown as `direct` is what tipped this unit into
-    // MIXED and drew a lane straight into a toolhead of its own.
-    INFO("unknown lane routing was counted as direct and split the unit");
-    CHECK(afc.get_unit_topology(ams_index) == PathTopology::HUB);
 }

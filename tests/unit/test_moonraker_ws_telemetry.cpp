@@ -65,14 +65,6 @@ TEST_CASE_METHOD(CloseTelemetryFixture, "Close telemetry: a dropped session is r
 }
 
 TEST_CASE_METHOD(CloseTelemetryFixture,
-                 "Close telemetry: a close inside the suppression window is not reported",
-                 "[telemetry][error][moonraker_ws_telemetry]") {
-    client_.suppress_disconnect_modal(2000);
-    close_open_session();
-    REQUIRE(websocket_disconnect_events() == 0);
-}
-
-TEST_CASE_METHOD(CloseTelemetryFixture,
                  "Close telemetry: a connect attempt that never opened is not reported",
                  "[telemetry][error][moonraker_ws_telemetry]") {
     client_.on_ws_close();

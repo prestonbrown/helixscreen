@@ -406,42 +406,6 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     }
 }
 
-TEST_CASE_METHOD(DetailDownloadFixture,
-                 "an open with palette or grams outstanding issues one footer read",
-                 "[print_select][detail_view][gcode_cache][footer]") {
-    CacheDirGuard guard;
-    // A loading preview viewer would spawn a parse thread that outlives the test.
-    helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
-
-    const std::string asset = find_test_asset("3DBenchy.gcode");
-    REQUIRE_FALSE(asset.empty());
-    const auto size = static_cast<size_t>(std::filesystem::file_size(asset));
-    struct Row {
-        const char* name;
-        time_t mtime; // its own cache version per row
-        bool tools_cached;
-        std::vector<std::string> colors;
-    };
-    const Row rows[] = {
-        // The tool set answers neither the palette nor the grams.
-        {"cached tool set, no palette", 42, true, {}},
-        {"cold open with a palette", 43, false, {"#FF0000"}},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        if (row.tools_cached) {
-            helix::tools_used_cache().store("3DBenchy.gcode", {size, row.mtime}, {0});
-        }
-        transfers_.tail_read_count = 0;
-
-        view_.show("3DBenchy.gcode", "", "PLA", row.colors, {"PLA"}, size, row.mtime);
-        drain_queue_chain();
-
-        CHECK(transfers_.tail_read_count == 1);
-        pop_and_drain();
-    }
-}
-
 // A Print tap waits for the printer-stopping command check
 
 namespace {
@@ -623,56 +587,6 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-TEST_CASE_METHOD(DetailDownloadFixture,
-                 "A second file opened after one with a bed mesh gets its own operations answer",
-                 "[print_select][detail_view][qidi_3mf][usb]") {
-    CacheDirGuard guard;
-    helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
-    const std::string pid = std::to_string(::getpid());
-    const std::string first = "embedded_mesh_" + pid + ".gcode";
-    const std::string gcode = "G28\nBED_MESH_CALIBRATE\nG1 X10 Y10 E1\n";
-    PlantedGcode gcode_file(first, "", gcode);
-    const std::string zip = std::string("PK\x03\x04", 4) + "not gcode";
-    const std::string zip_name = "qidi_" + pid + ".gcode.3mf";
-    PlantedGcode zip_file(zip_name, "", zip);
-    // Same name as the printer file, on a USB stick.
-    const std::string stick_gcode = "G28\nG1 X10 Y10 E1\n";
-    StickFile stick(first, stick_gcode);
-
-    struct Row {
-        const char* name;
-        std::string file;
-        std::string usb_path;
-        size_t size;
-    };
-    const Row rows[] = {
-        {".3mf", zip_name, "", zip.size()},
-        {"USB file", first, stick.path.string(), stick_gcode.size()},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        view_.show(first, "", "PLA", {"#FF0000"}, {}, gcode.size(), 42);
-        auto* prep = view_.get_prep_manager();
-        REQUIRE(prep != nullptr);
-        REQUIRE(wait_until([&]() { return prep->has_scan_result_for(first); }, 15000));
-        REQUIRE(prep->get_scan_result()->has_operation(helix::gcode::OperationType::BED_MESH));
-        pop_and_drain();
-
-        view_.show(row.file, "", "PLA", {"#FF0000"}, {}, row.size, 42, 0, row.usb_path);
-        prep = view_.get_prep_manager();
-        REQUIRE(prep != nullptr);
-        const std::string& key = row.usb_path.empty() ? row.file : row.usb_path;
-        REQUIRE(wait_until([&]() { return prep->has_scan_result_for(key); }, 15000));
-        drain_queue_chain();
-
-        // Every reader of the scan cache (ops to disable, plugin requirement,
-        // capability matrix, modify-and-print) sees the second file's answer.
-        REQUIRE(prep->get_scan_result().has_value());
-        CHECK_FALSE(prep->get_scan_result()->has_operation(helix::gcode::OperationType::BED_MESH));
-        pop_and_drain();
-    }
-}
-
 TEST_CASE_METHOD(DetailDownloadFixture, "A G-code file with no layers keeps the thumbnail",
                  "[print_select][detail_view][qidi_3mf]") {
     CacheDirGuard guard;
@@ -740,31 +654,6 @@ TEST_CASE_METHOD(DetailDownloadFixture, "An unreadable USB file asks Moonraker f
     CHECK(transfers_.partial_read_count == 0);
     CHECK(prep->printer_stop_check_for(missing).state == helix::PrinterStopCheck::State::NotRun);
 
-    pop_and_drain();
-}
-
-TEST_CASE_METHOD(DetailDownloadFixture,
-                 "A USB file's operations scan does not wait on the slow lane",
-                 "[print_select][detail_view][usb]") {
-    CacheDirGuard guard;
-    helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
-    const std::string name = "busy_lane_" + std::to_string(::getpid()) + ".gcode";
-    const std::string content = "G28\nBED_MESH_CALIBRATE\nG1 X10 Y10 E1\n";
-    StickFile stick(name, content);
-
-    // A long upload holding the slow lane's single worker.
-    std::promise<void> release;
-    std::shared_future<void> upload_done = release.get_future().share();
-    helix::http::HttpExecutor::slow().submit([upload_done] { upload_done.wait(); });
-
-    view_.show(name, "", "PLA", {"#FF0000"}, {}, content.size(), 42, 0, stick.path.string());
-    auto* prep = view_.get_prep_manager();
-    REQUIRE(prep != nullptr);
-    CHECK(
-        wait_until([&]() { return prep->has_printer_stop_answer_for(stick.path.string()); }, 5000));
-
-    release.set_value();
-    REQUIRE(wait_until([this]() { return ready(); }, 15000));
     pop_and_drain();
 }
 

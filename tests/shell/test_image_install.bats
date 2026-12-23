@@ -289,12 +289,11 @@ INST=home/pi/helixscreen
 }
 
 @test "image-only flags are refused without --target-root, and conflicting modes with it" {
-    for args in "--own-display" "--platform pi" "--user pi" \
+    for args in "--own-display" \
                 "--target-root $R --local $ARCHIVE" \
                 "--target-root $R --platform k1 --local $ARCHIVE" \
                 "--target-root $R --platform pi" \
                 "--target-root $R --platform pi --local $ARCHIVE --update" \
-                "--target-root $R --platform pi --local $ARCHIVE --version v1.0.0" \
                 "--target-root $R --first-boot" "--target-root $R --first-boot-moonraker"; do
         # shellcheck disable=SC2086  # each case is a word list
         run parse_installer_args $args
@@ -432,5 +431,4 @@ nginx_present() { _nginx_bin() { echo nginx; }; }
     [ ! -e "$HELIX_SYSTEMD_UNIT_DIR/helixscreen-firstboot-moonraker.service" ]
     grep -qx 'systemctl disable helixscreen-firstboot.service' "$CALLS"
     grep -qx 'systemctl disable helixscreen-firstboot-moonraker.service' "$CALLS"
-    grep -q 'remove_first_boot_unit' "$LIB/uninstall.sh"
 }

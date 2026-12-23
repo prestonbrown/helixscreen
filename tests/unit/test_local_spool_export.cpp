@@ -180,21 +180,6 @@ TEST_CASE("Local spool export: what shows for each registry, count and copy", "[
     }
 }
 
-TEST_CASE("Local spool export: the count is the spools not copied yet, archived ones too",
-          "[local_spools]") {
-    Rig rig;
-    CHECK(rig.copy->view().phase == Phase::Offer);
-    // The demo registry holds six spools, an archived one among them.
-    CHECK(rig.copy->view().pending == 6);
-    // One read in the Spoolman state, where the registry is readable only.
-    CHECK(rig.count("spools") == 1);
-
-    // A spool the owner copied is not counted again.
-    rig.producer.call("export_spoolman", json::object());
-    rig.owner_runs(1.0);
-    CHECK(rig.copy->view().pending == 4);
-}
-
 TEST_CASE("Local spool export: starting asks the owner once, progress and lanes follow",
           "[local_spools]") {
     Rig rig;
@@ -240,44 +225,6 @@ TEST_CASE("Local spool export: a refusal reaches the caller and shows no progres
     CHECK_FALSE(refusal.empty());
     CHECK(rig.copy->view().phase != Phase::Running);
     CHECK(rig.repointed.empty());
-}
-
-TEST_CASE("Local spool export: a copy that failed says why, cleaned, and can be started again",
-          "[local_spools]") {
-    Rig rig;
-    rig.copy->start({});
-    rig.state.registry_export =
-        copy_state(st::RegistryExport::Phase::Failed, 2, 5, st::clean_text("Spoolman said\nno"));
-    rig.copy->state_changed(rig.state);
-    CHECK(rig.copy->view().phase == Phase::Failed);
-    CHECK(rig.copy->view().message == "Spoolman saidno");
-    CHECK(rig.repointed.empty());
-
-    rig.copy->start({});
-    CHECK(rig.count("export_spoolman") == 2);
-}
-
-TEST_CASE("Local spool export: lanes follow a copy that finished while the screen was closed",
-          "[local_spools]") {
-    Rig rig;
-    rig.copy.reset();
-    rig.producer.call("export_spoolman", json::object());
-    rig.producer.advance(10.0);
-    rig.refresh();
-
-    SECTION("lanes known first") {
-        rig.build();
-    }
-    SECTION("spools read before the lanes") {
-        rig.lanes.clear();
-        rig.build();
-        rig.lanes = {{"T0", 1}};
-        const int reads = rig.count("spools");
-        rig.copy->tick();
-        CHECK(rig.count("spools") == reads);
-    }
-    CHECK(rig.lanes["T0"] == 0);
-    CHECK(rig.repointed["T0"] > 0);
 }
 
 TEST_CASE("Local spool export: a copy that stopped partway moves the lanes of the spools it copied",
@@ -332,24 +279,6 @@ TEST_CASE("Local spool export: a copy that ends while a read is out is read agai
     rig.deliver();
     CHECK(rig.repointed["T0"] > 0);
     CHECK(rig.held.empty());
-}
-
-TEST_CASE("Local spool export: a lane that refused its new spool is asked again on the tick",
-          "[local_spools]") {
-    Rig rig;
-    rig.lanes_refuse = true;
-    rig.producer.call("export_spoolman", json::object());
-    rig.owner_runs(10.0);
-    REQUIRE(rig.lanes["T0"] == 1);
-    const int reads = rig.count("spools");
-    rig.lanes_refuse = false;
-    rig.copy->tick();
-    CHECK(rig.lanes["T0"] == 0);
-    CHECK(rig.count("spools") == reads);
-    // A person's later link is another matter: nothing is written to the lane again.
-    rig.repointed.clear();
-    rig.copy->tick();
-    CHECK(rig.repointed.empty());
 }
 
 TEST_CASE("Local spool export: lanes follow only what the latest read says was copied",

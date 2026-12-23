@@ -136,28 +136,6 @@ std::vector<uint8_t> slice(const std::vector<uint8_t>& v, size_t at, size_t len)
 
 // --- The block cache ---
 
-TEST_CASE("Stream: a moov at the end is read once and stays cached across a seek",
-          "[timelapse][stream]") {
-    // 6 blocks; the index sits in the file's last 64 KiB, as a recorder writes it.
-    const size_t size = 6 * kBlock - 1000;
-    auto remote = remote_of(size);
-    auto video = video_on(remote);
-    const size_t moov_at = size - 64 * 1024;
-
-    // A demuxer's open: the head, then the index at the end, then frames from the start.
-    CHECK(read_bytes(*video, 0, 32) == slice(remote->file, 0, 32));
-    CHECK(read_bytes(*video, moov_at, 64 * 1024) == slice(remote->file, moov_at, 64 * 1024));
-    CHECK(read_bytes(*video, 40, kBlock) == slice(remote->file, 40, kBlock));
-    CHECK(remote->seen() == std::vector<uint64_t>{0, 5 * kBlock, kBlock});
-
-    // A seek: the next run reads the head and index again, then frames from the middle.
-    CHECK(read_bytes(*video, 0, 32) == slice(remote->file, 0, 32));
-    CHECK(read_bytes(*video, moov_at, 64 * 1024) == slice(remote->file, moov_at, 64 * 1024));
-    CHECK(read_bytes(*video, 3 * kBlock + 7, 100) == slice(remote->file, 3 * kBlock + 7, 100));
-    CHECK(remote->seen() == std::vector<uint64_t>{0, 5 * kBlock, kBlock, 3 * kBlock});
-    CHECK(video->size() == size);
-}
-
 TEST_CASE("Stream: reads past the end return 0 and the last block is short",
           "[timelapse][stream]") {
     const size_t size = kBlock + 10;
@@ -515,23 +493,6 @@ TEST_CASE("Loopback: a range request is answered from the stream",
     CHECK(past.rfind("HTTP/1.1 416 ", 0) == 0);
 }
 
-TEST_CASE("Loopback: a wrong token or Host gets nothing of the video",
-          "[timelapse][stream][loopback]") {
-    auto remote = remote_of(kBlock);
-    auto video = video_on(remote);
-    const UrlParts u = split_url(video->loopback_url());
-    REQUIRE(u.port > 0);
-
-    std::string wrong = u.path;
-    wrong[1] = wrong[1] == 'a' ? 'b' : 'a';
-    CHECK(get(u, wrong, "").rfind("HTTP/1.1 404 ", 0) == 0);
-    const std::string rebound = loopback_exchange(
-        u.port, "GET " + u.path + " HTTP/1.1\r\nHost: attacker.example:" + std::to_string(u.port) +
-                    "\r\n\r\n");
-    CHECK(rebound.rfind("HTTP/1.1 403 ", 0) == 0);
-    CHECK(remote->seen().empty());
-}
-
 TEST_CASE("Loopback: a failed stream ends the body short", "[timelapse][stream][loopback]") {
     const size_t size = 3 * kBlock;
     auto remote = remote_of(size);
@@ -643,40 +604,6 @@ TEST_CASE("Loopback: an unfinished request head is dropped by the size cap and b
     CHECK(read_until_closed(fd, 1000).empty());
     CHECK(std::chrono::steady_clock::now() - t0 < 500ms);
     ::close(fd);
-}
-
-TEST_CASE("Loopback: stop ends a client that has stopped reading",
-          "[timelapse][stream][loopback]") {
-    // A client that stops reading holds its connection until stop(); nothing
-    // else ends it.
-    auto remote = remote_of(4 * kBlock);
-    auto video = video_on(remote);
-    StreamLoopbackServer server(*video);
-    REQUIRE(server.start());
-    const UrlParts u = split_url(server.url());
-    const int fd = loopback_connect(u.port, 4096);
-    REQUIRE(fd >= 0);
-    REQUIRE(send_text(fd, request_for(u)));
-    REQUIRE(read_until_closed(fd, 2000, 16 * 1024).size() == 16 * 1024);
-
-    // Should stop() miss the stalled send, the client leaving after 300 ms
-    // ends it instead (closing with unread bytes resets the connection), and
-    // the timing below fails rather than the test hanging.
-    std::atomic<bool> stopped{false};
-    std::thread client([&] {
-        const auto until = std::chrono::steady_clock::now() + 300ms;
-        while (!stopped.load() && std::chrono::steady_clock::now() < until) {
-            std::this_thread::sleep_for(1ms);
-        }
-        ::close(fd);
-    });
-    std::this_thread::sleep_for(10ms);
-    const auto t0 = std::chrono::steady_clock::now();
-    server.stop();
-    const auto took = std::chrono::steady_clock::now() - t0;
-    stopped.store(true);
-    client.join();
-    CHECK(took < 100ms);
 }
 
 // --- Sharing a video with phones on the LAN ---

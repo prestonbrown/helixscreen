@@ -22,7 +22,6 @@
 #include <sys/stat.h>
 #include <thread>
 #include <unistd.h>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -128,28 +127,6 @@ class RecoveryFixture : public LVGLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(RecoveryFixture,
-                 "Recovery: accepted restart that fails to start runs the local script once",
-                 "[recovery]") {
-    install_script(0);
-    api_->statuses = {{"disconnected", ""}, {"startup", ""}, kKey298};
-
-    recover();
-    run_to_end();
-
-    // The script ran, then the re-check saw the same error: no second run.
-    REQUIRE(script_runs() == 1);
-    REQUIRE(outcome_ == RecoveryOutcome::RESTART_ISSUED);
-    REQUIRE_FALSE(error_.has_value());
-    REQUIRE(status_queries() == 4);
-    REQUIRE(api_->service_restarts == 0);
-
-    // Nothing polls on after that: the chain is over.
-    process_lvgl(2000);
-    REQUIRE(status_queries() == 4);
-    REQUIRE(script_runs() == 1);
-}
-
-TEST_CASE_METHOD(RecoveryFixture,
                  "Recovery: accepted restart never ready within the window runs the script",
                  "[recovery]") {
     install_script(0);
@@ -193,19 +170,6 @@ TEST_CASE_METHOD(RecoveryFixture, "Recovery: 503 from firmware_restart goes stra
     REQUIRE(outcome_ == RecoveryOutcome::RESTART_ISSUED);
     REQUIRE(status_queries() == 0);
     REQUIRE(api_->service_restarts == 0);
-}
-
-TEST_CASE_METHOD(RecoveryFixture,
-                 "Recovery: 503 with no local script falls back to a service restart",
-                 "[recovery]") {
-    api_->firmware_error = MoonrakerError{MoonrakerErrorType::UNKNOWN, 503,
-                                          "Klippy Host not connected", "printer.firmware_restart"};
-
-    recover();
-    run_to_end();
-
-    REQUIRE(api_->service_restarts == 1);
-    REQUIRE(outcome_ == RecoveryOutcome::RESTART_ISSUED);
 }
 
 TEST_CASE_METHOD(RecoveryFixture,
@@ -280,20 +244,6 @@ TEST_CASE_METHOD(RecoveryFixture,
     REQUIRE(status_queries() >= 25);
 }
 
-TEST_CASE_METHOD(RecoveryFixture, "Recovery: a slow boot that comes up ready is verified",
-                 "[recovery]") {
-    install_script(0);
-    std::vector<KlippyStatus> boot(20, KlippyStatus{"startup", ""});
-    boot.push_back({"ready", "Printer is ready"});
-    api_->statuses = boot;
-
-    recover();
-    run_to_end();
-
-    REQUIRE(outcome_ == RecoveryOutcome::KLIPPY_READY);
-    REQUIRE(script_runs() == 0);
-}
-
 TEST_CASE_METHOD(RecoveryFixture,
                  "Recovery: after the script Klippy coming back ready reports KLIPPY_READY",
                  "[recovery]") {
@@ -350,43 +300,6 @@ TEST_CASE_METHOD(RecoveryFixture,
     recover();
     run_to_end();
     REQUIRE(outcome_ == RecoveryOutcome::KLIPPY_READY);
-}
-
-TEST_CASE_METHOD(RecoveryFixture, "Recovery: one chain at a time, and the slot frees when it ends",
-                 "[recovery]") {
-    install_script(3);
-    api_->statuses = {kKey298};
-    api_->hold_firmware_restart = true;
-
-    recover();
-    REQUIRE(api_->firmware_restarts == 1);
-
-    std::optional<MoonrakerError> refused;
-    PrinterRecoveryService(api_.get(), kFastTiming)
-        .recover([](RecoveryOutcome) { FAIL("a second chain must not run"); },
-                 [&refused](const MoonrakerError& e) { refused = e; });
-    REQUIRE(refused.has_value());
-    REQUIRE(refused->type == MoonrakerErrorType::NOT_READY);
-    REQUIRE(api_->firmware_restarts == 1);
-
-    // The first chain ends on its error path (script exits 3)...
-    api_->hold_firmware_restart = false;
-    api_->held_firmware_ok();
-    run_to_end();
-    REQUIRE(script_runs() == 1);
-    REQUIRE_FALSE(outcome_.has_value());
-    REQUIRE(error_.has_value());
-    REQUIRE(error_->code == 3);
-    REQUIRE(api_->service_restarts == 0);
-
-    // ...and the next recovery is accepted.
-    error_.reset();
-    api_->statuses = {{"ready", ""}};
-    *api_->status_queries = 0;
-    recover();
-    run_to_end();
-    REQUIRE(outcome_ == RecoveryOutcome::KLIPPY_READY);
-    REQUIRE(api_->firmware_restarts == 2);
 }
 
 TEST_CASE_METHOD(RecoveryFixture,

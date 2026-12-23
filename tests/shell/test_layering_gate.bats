@@ -1,12 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Meta-tests for scripts/check_layering.py (prestonbrown/helixscreen#1946): from its
-# fork point a branch may not add an include that points up the layer stack. The
-# ratchet is proven to fail on the shape it guards (a new upward include, in a .cpp
-# or in a header a lower layer owns, with no grant) and to stay quiet on the idioms
-# beside it (a grandfathered edge, a rename, a grant, a header-only header, an
-# unlayered directory).
 
 load helpers
 
@@ -103,8 +96,3 @@ layering() {
     [ "$status" -eq 1 ]
     contains "src/printer/clean.cpp includes include/ui_toast_manager.h: src/printer no longer includes it anywhere" "$output"
 }
-
-# --- wiring ---------------------------------------------------------------------
-#
-# A commit and a landing meet the layer map through scripts/design_ratchets.py, which
-# names each new upward include and warns (tests/shell/test_design_ratchets_gate.bats).

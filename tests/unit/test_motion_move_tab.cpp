@@ -22,7 +22,6 @@
 #include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/bed_occupancy_state_test_access.h"
 #include "../test_helpers/holding_motion_api.h"
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/part_on_bed.h"
@@ -83,9 +82,7 @@ class MoveTabFixture : public LVGLUITestFixture {
 
         helix::SettingsManager::instance().init_subjects();
 
-        lv_obj_t* cached = nullptr;
         REQUIRE(get_global_motion_panel().show(lv_screen_active()));
-        cached = get_global_motion_panel().get_root();
         drain();
 
         set_moonraker_api(&api_);
@@ -144,8 +141,6 @@ class MoveTabFixture : public LVGLUITestFixture {
 
     // 350x350 with a 10% inset: the rear-right preset lands at 140.0/140.0
     // and the front row at Y -140.0.
-    static constexpr float kRearRightXY = 140.0f;
-    static constexpr float kFrontY = -140.0f;
 
     MoonrakerClientMock client_{MoonrakerClientMock::PrinterType::VORON_24};
     MoonrakerAPI api_{client_, get_printer_state()};
@@ -183,28 +178,6 @@ class ScopedPartOnBed {
 
 } // namespace
 
-TEST_CASE_METHOD(MoveTabFixture, "motion tab switching toggles the tab containers",
-                 "[motion][move-tab][xml]") {
-    auto& ps = get_printer_state();
-    // Jog is the panel's landing tab: the jog row is up, the Move tab is not.
-    CHECK_FALSE(lv_obj_is_hidden(panel_widget("jog_row")));
-    CHECK_FALSE(lv_obj_is_hidden(panel_widget("jog_modes_row")));
-    CHECK(lv_obj_is_hidden(panel_widget("move_tab")));
-
-    get_global_motion_panel().set_motion_tab(1);
-    drain();
-    CHECK(lv_obj_is_hidden(panel_widget("jog_row")));
-    CHECK(lv_obj_is_hidden(panel_widget("jog_modes_row")));
-    CHECK_FALSE(lv_obj_is_hidden(panel_widget("move_tab")));
-    // The Z column stays on every tab.
-    CHECK_FALSE(lv_obj_is_hidden(panel_widget("z_controls")));
-
-    get_global_motion_panel().set_motion_tab(0);
-    drain();
-    CHECK_FALSE(lv_obj_is_hidden(panel_widget("jog_row")));
-    CHECK(lv_obj_is_hidden(panel_widget("move_tab")));
-}
-
 TEST_CASE_METHOD(MoveTabFixture, "homed preset tap sends one absolute move", "[motion][move-tab]") {
     get_global_motion_panel().set_motion_tab(1);
     drain();
@@ -222,30 +195,6 @@ TEST_CASE_METHOD(MoveTabFixture, "homed preset tap sends one absolute move", "[m
         }
     }
     CHECK(move_entries == 1);
-}
-
-TEST_CASE_METHOD(MoveTabFixture, "unhomed presets are disabled and send nothing",
-                 "[motion][move-tab][xml]") {
-    get_global_motion_panel().set_motion_tab(1);
-    drain();
-    lv_obj_t* preset = panel_widget("preset_front");
-    CHECK_FALSE(lv_obj_has_state(preset, LV_STATE_DISABLED));
-
-    // Any one axis unhomed is enough: X and Y homed, Z not.
-    get_printer_state().update_from_status(ready_status("xy"));
-    drain();
-    for (const char* name :
-         {"preset_rear_left", "preset_rear", "preset_rear_right", "preset_left", "preset_center",
-          "preset_right", "preset_front_left", "preset_front", "preset_front_right"}) {
-        INFO(name);
-        CHECK(lv_obj_has_state(panel_widget(name), LV_STATE_DISABLED));
-    }
-
-    // The backstop: a click delivered anyway neither homes nor moves.
-    lv_obj_remove_state(preset, LV_STATE_DISABLED);
-    click(preset);
-    INFO(all_scripts());
-    CHECK(client_.gcode_script_history().empty());
 }
 
 TEST_CASE_METHOD(MoveTabFixture, "a preset lifts to clearance over the bed and what is on it",
@@ -422,57 +371,6 @@ TEST_CASE_METHOD(MoveTabFixture, "motors off opens the shared confirm", "[motion
     REQUIRE(secondary != nullptr);
     click(secondary);
     CHECK(all_scripts().find("M84") == std::string::npos);
-}
-
-TEST_CASE_METHOD(MoveTabFixture, "a print or disabled nav gates the move grid",
-                 "[motion][move-tab]") {
-    auto& ps = get_printer_state();
-    get_global_motion_panel().set_motion_tab(1);
-    drain();
-
-    lv_obj_t* preset = panel_widget("preset_rear_right");
-    lv_obj_t* park = panel_widget("move_park");
-    CHECK_FALSE(lv_obj_has_state(preset, LV_STATE_DISABLED));
-
-    // The print gate rides the lifecycle pipeline (job_holds_machine ->
-    // machine_motion_blocked), never the raw print_active subject: that reads 0
-    // while a host-side pre-print block is already homing the toolhead.
-    ps.update_from_status({{"print_stats", {{"state", "printing"}}}});
-    drain();
-    CHECK(lv_subject_get_int(ps.print_state().get_machine_motion_blocked_subject()) == 1);
-    CHECK(lv_obj_has_state(preset, LV_STATE_DISABLED));
-    CHECK(lv_obj_has_state(park, LV_STATE_DISABLED));
-
-    ps.update_from_status({{"print_stats", {{"state", "standby"}}}});
-    lv_subject_set_int(ps.network_state().get_nav_buttons_enabled_subject(), 0);
-    drain();
-    CHECK(lv_obj_has_state(preset, LV_STATE_DISABLED));
-
-    lv_subject_set_int(ps.network_state().get_nav_buttons_enabled_subject(), 1);
-    drain();
-    CHECK_FALSE(lv_obj_has_state(preset, LV_STATE_DISABLED));
-
-    // The backstop: with the gate shut, a synthesized click on an enabled
-    // widget still moves nothing.
-    ps.update_from_status({{"print_stats", {{"state", "printing"}}}});
-    drain();
-    lv_obj_remove_state(preset, LV_STATE_DISABLED);
-    click(preset);
-    CHECK(all_scripts().empty());
-}
-
-TEST_CASE_METHOD(MoveTabFixture,
-                 "MotionPanel: a boot-time init_subjects() marks the panel initialized",
-                 "[motion][move-tab][init]") {
-    // SubjectInitializer initializes the panel before anything opens it; show()
-    // skips init_subjects() only when the panel reports itself initialized.
-    helix::ui::destroy_static_panels(); // the fixture's own panel is already initialized
-    auto& panel = get_global_motion_panel();
-    REQUIRE_FALSE(panel.are_subjects_initialized());
-
-    panel.init_subjects();
-
-    CHECK(panel.are_subjects_initialized());
 }
 
 namespace {
@@ -665,27 +563,6 @@ TEST_CASE_METHOD(MoveTabFixture, "bed tab: unhomed hides the marker, offers Home
     CHECK(all_scripts().find("G28") != std::string::npos);
 }
 
-TEST_CASE_METHOD(MoveTabFixture, "bed tab: a print disables the tab and the plate",
-                 "[motion][bed-tab]") {
-    auto& ps = get_printer_state();
-    auto& panel = get_global_motion_panel();
-    panel.set_motion_tab(2);
-    drain();
-    lv_obj_t* pill = panel_widget("motion_tab_bed");
-    lv_obj_t* area = panel_widget("bed_map_area");
-    CHECK_FALSE(lv_obj_has_state(pill, LV_STATE_DISABLED));
-
-    ps.update_from_status({{"print_stats", {{"state", "printing"}}}});
-    drain();
-    CHECK(lv_obj_has_state(pill, LV_STATE_DISABLED));
-    CHECK(lv_obj_has_state(panel_widget("header_tab_bed"), LV_STATE_DISABLED));
-    CHECK(lv_obj_has_state(area, LV_STATE_DISABLED));
-
-    // The backstop: a touch delivered anyway moves nothing.
-    bed_tap(area, far_point(area, false, false));
-    CHECK(all_scripts().empty());
-}
-
 TEST_CASE_METHOD(MoveTabFixture, "bed tab: Cleared shows while a part may be on the bed",
                  "[motion][bed-tab][xml]") {
     ScopedPartOnBed part(38.0);
@@ -740,80 +617,6 @@ TEST_CASE_METHOD(MoveTabFixture, "bed tab: the XML wires a real pointer drag to 
     INFO(all_scripts());
     CHECK(xy_moves(client_) >= 2);
     CHECK(all_scripts().find(" Y-174.979996 ") != std::string::npos);
-}
-
-TEST_CASE_METHOD(MoveTabFixture, "bed tab: the surface stays live while the toolhead reports busy",
-                 "[motion][bed-tab]") {
-    get_global_motion_panel().set_motion_tab(2);
-    drain();
-    lv_obj_t* area = panel_widget("bed_map_area");
-
-    // idle_timeout reads Printing during any move, the drag's own included; a
-    // surface disabled by it stops receiving the drag that caused it.
-    get_printer_state().update_from_status({{"idle_timeout", {{"state", "Printing"}}}});
-    drain();
-    CHECK_FALSE(lv_obj_has_state(area, LV_STATE_DISABLED));
-    get_printer_state().update_from_status({{"idle_timeout", {{"state", "Ready"}}}});
-    drain();
-}
-
-TEST_CASE_METHOD(MoveTabFixture,
-                 "bed tab: no gesture starts while another operation holds the head",
-                 "[motion][bed-tab]") {
-    get_global_motion_panel().set_motion_tab(2);
-    drain();
-    lv_obj_t* area = panel_widget("bed_map_area");
-
-    // A manual probe session holds the head absolutely: no recent app motion
-    // can excuse it the way it excuses idle_timeout.
-    lv_subject_t* probe = get_printer_state().calibration_state().get_manual_probe_active_subject();
-    lv_subject_set_int(probe, 1);
-    REQUIRE(get_printer_state().is_external_blocking_operation_active());
-    auto& panel = get_global_motion_panel();
-    panel.handle_bed_touch(helix::BedTouch::Pressed, area, far_point(area, false, false));
-    panel.handle_bed_touch(helix::BedTouch::Pressing, area, far_point(area, true, true));
-    drain();
-    // The finger is not tracked at all: no target under it, nothing sent.
-    CHECK(bed_readout().empty());
-    panel.handle_bed_touch(helix::BedTouch::Released, area, far_point(area, true, true));
-    lv_subject_set_int(probe, 0);
-    drain();
-
-    CHECK(xy_moves(client_) == 0);
-}
-
-TEST_CASE_METHOD(MoveTabFixture, "bed tab: a drag sample replacing a pending one keeps the lift",
-                 "[motion][bed-tab]") {
-    HoldingAPI held_api{client_, get_printer_state()};
-    set_moonraker_api(&held_api);
-    auto& moves = held_api.holding_.held;
-    auto& panel = get_global_motion_panel();
-    panel.set_motion_tab(2);
-    get_printer_state().update_from_status(
-        {{"gcode_move", {{"gcode_position", {10.0, 10.0, 0.2, 0.0}}}}});
-    drain();
-    lv_obj_t* area = panel_widget("bed_map_area");
-
-    panel.handle_bed_touch(helix::BedTouch::Pressed, area, far_point(area, false, false));
-    panel.handle_bed_touch(helix::BedTouch::Pressing, area, far_point(area, true, false));
-    REQUIRE(moves.size() == 1); // in flight, carrying the lift
-    REQUIRE(moves[0].target.z.has_value());
-    // Two more samples while it is in flight: the second replaces the first
-    // pending one wholesale.
-    panel.handle_bed_touch(helix::BedTouch::Pressing, area, far_point(area, true, true));
-    panel.handle_bed_touch(helix::BedTouch::Pressing, area, far_point(area, false, true));
-    REQUIRE(moves.size() == 1);
-
-    moves[0].on_success();
-    drain();
-    REQUIRE(moves.size() == 2);
-    // The flushed target is the latest sample, still at the gesture's lift Z.
-    CHECK(moves[1].target.x == Catch::Approx(-174.98));
-    REQUIRE(moves[1].target.z.has_value());
-    CHECK(*moves[1].target.z == Catch::Approx(*moves[0].target.z));
-
-    panel.handle_bed_touch(helix::BedTouch::Released, area, far_point(area, false, true));
-    set_moonraker_api(&api_);
 }
 
 TEST_CASE_METHOD(MoveTabFixture, "bed tab: a queued sample dies when the gate closes",
@@ -947,26 +750,6 @@ TEST_CASE_METHOD(MoveTabFixture, "bed tab: leaving the panel ends the gesture in
     panel.handle_bed_touch(helix::BedTouch::Released, area, far_point(area, true, true));
     drain();
     CHECK(xy_moves(client_) == 1);
-}
-
-TEST_CASE_METHOD(MoveTabFixture, "bed tab: at rest the readout repeats no position",
-                 "[motion][bed-tab]") {
-    auto& ps = get_printer_state();
-    get_global_motion_panel().set_motion_tab(2);
-    drain();
-    // The header shows where the head is; above clearance there is nothing to say.
-    CHECK(bed_readout().empty());
-    // The empty label still holds its line, so the plate does not jump.
-    lv_obj_update_layout(lv_screen_active());
-    CHECK(lv_obj_get_height(panel_widget("bed_map_readout")) > 0);
-
-    ps.update_from_status({{"gcode_move", {{"gcode_position", {158.6, 104.0, 0.2, 0.0}}}}});
-    drain();
-    CHECK(bed_readout() == "Z 0.20, will lift to 5mm");
-
-    ps.update_from_status(ready_status("xy"));
-    drain();
-    CHECK(bed_readout() == "Home all axes to use the map");
 }
 
 // The Z jog floor: a Z jog never ends below Z 0, whatever position_min allows

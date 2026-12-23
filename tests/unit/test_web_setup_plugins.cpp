@@ -31,13 +31,6 @@ TEST_CASE("web_setup plugins: a plugin's output is its tagged lines, newest kept
     CHECK(plugin_log_lines(log, "nobody", 10, upper).empty());
 }
 
-TEST_CASE("web_setup files: a query parameter is read by its whole name", "[web_setup][files]") {
-    CHECK(query_param("id=hello&lines=5", "id") == "hello");
-    CHECK(query_param("xid=no&id=yes", "id") == "yes");
-    CHECK(query_param("id", "id").empty());
-    CHECK(query_param("", "id").empty());
-}
-
 #if HELIX_HAS_PLUGINS
 
 #include "../lvgl_ui_test_fixture.h"

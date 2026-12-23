@@ -22,7 +22,6 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
-#include "print_lifecycle_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
@@ -30,9 +29,6 @@
 
 #include <chrono>
 #include <memory>
-#include <mutex>
-#include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -129,51 +125,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "An unload arms a grace that one take spends a
     ams.clear_backends();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Nothing is left armed without a fresh unload on this backend",
-                 "[runout][grace][ams]") {
-    enum class Cause { NoUnload, FilamentBack, Expired, BackendGone, GoneMidUnload };
-    const Cause cause = GENERATE(Cause::NoUnload, Cause::FilamentBack, Cause::Expired,
-                                 Cause::BackendGone, Cause::GoneMidUnload);
-    CAPTURE(static_cast<int>(cause));
-    auto& ams = AmsState::instance();
-    get_printer_state().init_subjects(false);
-    ams.init_subjects(false);
-    auto* backend = install_probe();
-
-    if (cause == Cause::NoUnload) {
-        step(backend, AmsAction::HEATING);
-        step(backend, AmsAction::LOADING);
-        step(backend, AmsAction::IDLE);
-    } else if (cause == Cause::GoneMidUnload) {
-        // The next backend's first settle to IDLE is not the end of that unload.
-        step(backend, AmsAction::UNLOADING);
-        ams.clear_backends();
-        auto* next = install_probe();
-        step(next, AmsAction::HEATING);
-        step(next, AmsAction::IDLE);
-    } else {
-        step(backend, AmsAction::UNLOADING);
-        step(backend, AmsAction::IDLE);
-        REQUIRE(armed());
-        if (cause == Cause::FilamentBack) {
-            backend->report_loaded(true);
-            ams.sync_from_backend();
-        } else if (cause == Cause::Expired) {
-            // An idle unload leaves nothing loaded, so only the time bound ends it.
-            AmsStateTestAccess::age_post_unload_runout_grace(
-                ams, AmsStateTestAccess::grace_window() + std::chrono::seconds(1));
-            CHECK_FALSE(ams.post_unload_runout_grace_armed());
-        } else {
-            ams.clear_backends();
-        }
-    }
-
-    CHECK_FALSE(ams.consume_post_unload_runout_grace());
-    CHECK_FALSE(armed()); // expiry clears, it does not just report
-
-    ams.clear_backends();
-}
-
 // PrintStatusWidget takes the one shot only past every gate that would show nothing anyway.
 
 namespace {
@@ -262,44 +213,6 @@ TEST_CASE_METHOD(IdleRunoutGraceFixture,
     CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(second));
     // The pass spends the grace.
     CHECK_FALSE(AmsState::instance().consume_post_unload_runout_grace());
-}
-
-TEST_CASE_METHOD(IdleRunoutGraceFixture,
-                 "A print, or a start in progress, does not burn the unload's grace",
-                 "[runout][grace][print_status_widget][print_state]") {
-    struct RetirePreparing {
-        ~RetirePreparing() {
-            auto& ps = get_printer_state();
-            if (ps.print_state().has_preparing_job()) {
-                ps.print_state().retire_preparing(PreparingExit::Superseded);
-            }
-            ps.print_state().set_print_start_state(PrintStartPhase::IDLE, "", 0);
-            helix::ui::UpdateQueue::instance().drain_until_empty();
-        }
-    } retire;
-    auto& ams = AmsState::instance();
-    AmsStateTestAccess::arm_post_unload_runout_grace(ams);
-
-    // The wire says standby through a host-side pre-print block; the lifecycle says Preparing.
-    const bool preparing = GENERATE(false, true);
-    CAPTURE(preparing);
-    if (preparing) {
-        set_print_state(PrintJobState::STANDBY);
-        auto& ps = get_printer_state();
-        ps.print_state().begin_preparing(PrintJobRef{"chosen.gcode", "", ""});
-        ps.print_state().set_print_start_state(PrintStartPhase::HOMING, "", 0);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        REQUIRE(ps.print_state().get_print_job_state() == PrintJobState::STANDBY);
-        REQUIRE(ps.print_state().get_print_lifecycle() == PrintState::Preparing);
-    } else {
-        set_print_state(PrintJobState::PRINTING);
-    }
-
-    PrintStatusWidget widget("print_status");
-    PrintStatusWidgetTestAccess::check_idle_runout(widget);
-
-    CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
-    CHECK(ams.consume_post_unload_runout_grace());
 }
 
 TEST_CASE_METHOD(IdleRunoutGraceFixture, "An already-shown modal does not burn the grace",

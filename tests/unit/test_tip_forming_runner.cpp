@@ -191,13 +191,6 @@ TEST_CASE_METHOD(TipRunnerFixture, "a pass tries the values, then loads, forms a
           std::vector<std::string>{"apply trial", "form_tip on", "load 0", "unload 0", "eject 0"});
 }
 
-TEST_CASE_METHOD(TipRunnerFixture, "nothing starts while a print holds the printer",
-                 "[tip_forming_runner]") {
-    printing();
-    CHECK(runner->start() == TipFormRefusal::JobHoldsMachine);
-    CHECK(backend.log.empty());
-}
-
 TEST_CASE_METHOD(TipRunnerFixture, "a print starting at the confirm sends nothing",
                  "[tip_forming_runner]") {
     REQUIRE(runner->start() == TipFormRefusal::Ok);
@@ -205,15 +198,6 @@ TEST_CASE_METHOD(TipRunnerFixture, "a print starting at the confirm sends nothin
     runner->confirm();
     CHECK(backend.log.empty());
     CHECK(runner->flow()->stage() == TipFormStage::Failed);
-}
-
-TEST_CASE_METHOD(TipRunnerFixture, "a confirm while the filament system is busy sends nothing",
-                 "[tip_forming_runner]") {
-    REQUIRE(runner->start() == TipFormRefusal::Ok);
-    backend.action = helix::AmsAction::LOADING;
-    runner->confirm();
-    CHECK(backend.log.empty());
-    CHECK(runner->flow()->stage() == TipFormStage::Setup);
 }
 
 TEST_CASE_METHOD(TipRunnerFixture, "refused trial values stop the pass and are put back",

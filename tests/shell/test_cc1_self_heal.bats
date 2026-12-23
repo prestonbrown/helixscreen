@@ -1,14 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for helix_platform_reassert_wrappers() in hooks-cc1.sh — the boot-time
-# self-heal that re-asserts a clobbered COSMOS sibling gui-switcher wrapper after
-# an upgrade restores the stock init script over our overlay copy.
-#
-# Conservative by design: it ONLY repairs a sibling when a .helix-bak backup
-# already exists (the installer wrapped it once) AND the live file lacks the
-# HELIXSCREEN_WRAPPER marker. It never creates a fresh backup, never touches a
-# sibling that was never wrapped, and is CC1-guarded by /usr/bin/update-cosmos.
+# helix_platform_reassert_wrappers() in hooks-cc1.sh re-wraps a COSMOS sibling
+# an upgrade restored to stock. It touches only a sibling with a .helix-bak,
+# and only on a CC1 (/usr/bin/update-cosmos).
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -82,19 +77,6 @@ EOF
     . "$patched"
 }
 
-@test "self-heal: a clobbered wrapper (stock live + backup present) is re-wrapped and reaches helixscreen" {
-    _make_stock_sibling grumpyscreen   # upgrade restored stock over our overlay
-    _make_backup grumpyscreen          # but the installer's backup survives
-    run helix_platform_reassert_wrappers
-    [ "$status" -eq 0 ]
-    grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/grumpyscreen"
-    [ -x "$MOCK_ROOT/etc/init.d/grumpyscreen" ]
-    grep -q "stock grumpyscreen" "$MOCK_ROOT/etc/init.d/grumpyscreen.helix-bak"
-    run "$MOCK_ROOT/etc/init.d/grumpyscreen" start
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"helixscreen start"* ]]
-}
-
 @test "self-heal: non-CC1 (no update-cosmos) is a no-op on everything" {
     rm -f "$MOCK_ROOT/usr/bin/update-cosmos"
     _make_stock_sibling grumpyscreen
@@ -107,12 +89,8 @@ EOF
 }
 
 @test "cc1 hook: platform_pre_start exports HELIX_GUI_PIDFILE for gui-switcher stop" {
-    # The stock COSMOS resonance macro stops the GUI with
-    #   GUI_STOP -> gui-switcher stop -> start-stop-daemon -K -p /var/run/gui.pid
-    # before SHAPER_CALIBRATE, to free RAM/CPU on this 128 MB box. helix-watchdog
-    # only writes its PID to that file when HELIX_GUI_PIDFILE is set, so the CC1
-    # hook must export it — otherwise GUI_STOP is a silent no-op and klippy throws
-    # "Timer Too Close" during the accelerometer FFT.
+    # The stock resonance macro stops the GUI through this pid file to free RAM;
+    # without it klippy throws "Timer Too Close" during the FFT.
     unset HELIX_GUI_PIDFILE
     platform_pre_start
     [ "$HELIX_GUI_PIDFILE" = "/var/run/gui.pid" ]
@@ -132,5 +110,9 @@ EOF
     [ "$status" -eq 0 ]
     grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/grumpyscreen"
     grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/guppyscreen"
+    [ -x "$MOCK_ROOT/etc/init.d/grumpyscreen" ]
+    grep -q "stock grumpyscreen" "$MOCK_ROOT/etc/init.d/grumpyscreen.helix-bak"
+    run "$MOCK_ROOT/etc/init.d/grumpyscreen" start
+    contains "helixscreen start" "$output"
     ! grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/atomscreen"
 }

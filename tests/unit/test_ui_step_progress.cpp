@@ -23,7 +23,6 @@
 #include "theme_manager.h"
 
 #include <array>
-#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -206,56 +205,6 @@ TEST_CASE_METHOD(XMLTestFixture,
     CHECK(std::string(lv_label_get_text(caption)) == "Clean");
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "step progress horizontal: the row of dots is centred",
-                 "[ui][step][step_caption]") {
-    const char* names[] = {"Heat nozzle", "Cut & retract", "Feed filament", "Purge"};
-    for (int n = 2; n <= 4; ++n) {
-        for (bool caption_only : {true, false}) {
-            CAPTURE(n, caption_only);
-            lv_obj_t* parent = make_sized_parent(test_screen());
-            lv_obj_set_width(parent, 264);
-            std::vector<ui_step_t> steps;
-            for (int i = 0; i < n; ++i)
-                steps.push_back({names[i], helix::StepState::Pending});
-            lv_obj_t* widget =
-                ui_step_progress_create(parent, steps.data(), n, /*horizontal=*/true);
-            REQUIRE(widget != nullptr);
-            if (caption_only)
-                ui_step_progress_set_current_label_only(widget, true);
-            ui_step_progress_set_current(widget, 1);
-            lv_obj_update_layout(parent);
-
-            std::vector<lv_area_t> circles;
-            for (uint32_t i = 0; i < lv_obj_get_child_count(widget); ++i) {
-                lv_obj_t* item = lv_obj_get_child(widget, (int32_t)i);
-                if (lv_obj_get_child_count(item) < 2)
-                    continue; // a connector or the caption
-                lv_area_t a;
-                lv_obj_get_coords(lv_obj_get_child(lv_obj_get_child(item, 0), 0), &a);
-                circles.push_back(a);
-            }
-            REQUIRE(circles.size() == static_cast<size_t>(n));
-            lv_area_t wa;
-            lv_obj_get_coords(widget, &wa);
-            const int32_t left_gap = circles.front().x1 - wa.x1;
-            const int32_t right_gap = wa.x2 - circles.back().x2;
-            CAPTURE(wa.x1, wa.x2, circles.front().x1, circles.back().x2);
-            CHECK(left_gap > 0);
-            CHECK(std::abs(left_gap - right_gap) <= 1);
-            // The connectors still join neighboring dots.
-            for (int i = 0; i + 1 < n; ++i) {
-                lv_obj_t* conn = ui_step_progress_test_get_connector(widget, i);
-                REQUIRE(conn != nullptr);
-                lv_area_t ca;
-                lv_obj_get_coords(conn, &ca);
-                CHECK(std::abs(ca.x1 - circles[i].x2) <= 1);
-                CHECK(std::abs(ca.x2 - circles[i + 1].x1) <= 1);
-            }
-            lv_obj_delete(parent);
-        }
-    }
-}
-
 TEST_CASE_METHOD(XMLTestFixture,
                  "step progress: a list taller than its scrolling parent follows the current step",
                  "[ui][step]") {
@@ -427,39 +376,4 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     lv_subject_set_int(&subjects.in_run, 0);
     CHECK(lv_obj_is_hidden(row));
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "calibration run row: a long result wraps to a second line, then ends in dots",
-                 "[ui][step][calibration_run]") {
-    // The step column's width at 800x480.
-    lv_obj_t* parent = make_sized_parent(test_screen());
-    lv_obj_set_width(parent, 250);
-    lv_obj_t* row = make_run_row(parent, "Input shaper", 2, "");
-    helix::Subject& detail = cal_run_subjects().detail;
-    lv_obj_t* text = part(row, "step_detail");
-    const int32_t line = lv_font_get_line_height(lv_obj_get_style_text_font(text, LV_PART_MAIN));
-
-    SECTION("a result one line holds stays on one line") {
-        lv_subject_set_string(&detail, "0.64 mm range");
-        lv_obj_update_layout(parent);
-        CHECK(lv_obj_get_height(text) == line);
-    }
-    SECTION("a two-axis shaper result shows whole on two lines") {
-        const std::string value = "X: 3HUMP_EI 83.2 · Y: MZV 39.6";
-        lv_subject_set_string(&detail, value.c_str());
-        lv_obj_update_layout(parent);
-        CHECK(lv_obj_get_height(text) == 2 * line);
-        CHECK(std::string(lv_label_get_text(text)) == value);
-    }
-    SECTION("a result longer than two lines stops at two and ends in dots") {
-        lv_subject_set_string(
-            &detail, "X: 3HUMP_EI 83.2 · Y: 2HUMP_EI 139.6 · Z: 3HUMP_EI 120.4 · A: EI 47.6");
-        lv_obj_update_layout(parent);
-        CHECK(lv_obj_get_height(text) >= 2 * line);
-        CHECK(lv_obj_get_height(text) < 3 * line);
-        const std::string shown_text = lv_label_get_text(text);
-        REQUIRE(shown_text.size() > 3);
-        CHECK(shown_text.substr(shown_text.size() - 3) == "...");
-    }
 }

@@ -5,25 +5,20 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ad5x_ifs_test_fixtures.h"
-#include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
-#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_afc.h"
 #include "ams_state.h"
-#include "ams_step_operation.h"
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/http_executor.h"
 #include "filament_database.h"
-#include "filament_op_router.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "filament_variants.h"
-#include "lane_resolver.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
@@ -32,17 +27,13 @@
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 
-#include <algorithm>
-#include <array>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <optional>
-#include <sstream>
 #include <string>
 #include <thread>
 #include <unistd.h>
@@ -52,34 +43,20 @@
 
 using helix::Ad5xIfsTestAccess;
 using helix::AmsAction;
-using helix::AmsBackend;
 using helix::AmsBackendAd5xIfs;
 using helix::AmsResult;
 using helix::kAmsDefaultSlotColor;
 using helix::SlotInfo;
-using helix::SlotStatus;
 
 using helix::test::Ad5xIfsTmpCacheDir;
 using helix::test::Ad5xRunoutFixture;
-using helix::test::boot_from_lane_data;
-using helix::test::firmware_states_slot0;
-using helix::test::GcodeCapturingBackend;
 using helix::test::IfsLaneTruth;
 using helix::test::json;
-using helix::test::less_waste_vars;
-using helix::test::lesswaste_frame;
-using helix::test::lesswaste_ready;
 using helix::test::macro_changes_state;
-using helix::test::make_head_sensor;
 using helix::test::make_port_sensor;
 using helix::test::make_save_variables;
-using helix::test::outside_lane_record;
-using helix::test::outside_tool_change_zcolor;
 using helix::test::RegisteredAd5xIfs;
-using helix::test::seat_slot0;
 using helix::test::seed_standard_colors;
-using helix::test::standard_variables;
-using helix::test::WiredAd5xIfs;
 using helix::test::zmod_change_frame;
 using json = nlohmann::json;
 
@@ -299,25 +276,6 @@ TEST_CASE_METHOD(RegisteredAd5xIfs,
 // sentinel, so the conversion to 0-based heads is the obvious place to get an
 // off-by-one, which is why it is pinned with a deliberately non-identity map.
 
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X publishes its tool->port map as the firmware default routing",
-                 "[ams][ad5x][routing]") {
-    Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
-    auto vars = standard_variables();
-    // T0->port3, T1->port1, T2->port4, T3->port2, everything else unmapped (5).
-    vars["less_waste_tools"] = json::array({3, 1, 4, 2, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5});
-    backend.fire_status(make_save_variables(vars));
-
-    auto routing = backend.firmware_default_routing();
-
-    CHECK(routing.head(0) == 2);   // port 3 -> head 2
-    CHECK(routing.head(1) == 0);   // port 1 -> head 0
-    CHECK(routing.head(2) == 3);   // port 4 -> head 3
-    CHECK(routing.head(3) == 1);   // port 2 -> head 1
-    CHECK(routing.head(4) == -1);  // sentinel 5 = unmapped, NOT port 4
-    CHECK(routing.head(15) == -1); // last table entry, still unmapped
-    CHECK(routing.head(16) == -1); // past the table
-}
-
 TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X without IFS vars falls back to lane-per-tool",
                  "[ams][ad5x][routing]") {
     // Native zMod never populates tool_map_ (has_ifs_vars_ stays false). Answering
@@ -389,45 +347,6 @@ TEST_CASE("clearing an AD5X port takes the linked spool's brand off it",
     const SlotInfo after = backend.get_slot_info(0);
     CHECK(after.brand.empty());
     CHECK(after.spoolman_id == 0);
-}
-
-TEST_CASE("an AD5X slot edit paints the edit's values, not the pre-edit ones",
-          "[ams][ad5x_ifs][lane][1647]") {
-    // The lane already carries a person's earlier edit when the next one lands,
-    // so any paint that resolves before the new declaration is filed lays the
-    // earlier values back over the new ones.
-    Ad5xIfsTmpCacheDir tmp("edit_paints_edit");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(&api, nullptr);
-    AmsBackendAd5xIfs& backend = *backend_reg;
-    auto store = std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "ifs");
-    Ad5xIfsTestAccess::inject_override_store(backend, std::move(store));
-
-    SlotInfo first = backend.get_slot_info(0);
-    first.material = "PLA";
-    first.color_rgb = 0xFF0000;
-    first.color_name = "Old Red";
-    first.brand = "OldBrand";
-    helix::test::edit_slot_as_user(backend, 0, first);
-    REQUIRE(backend.get_slot_info(0).brand == "OldBrand");
-    REQUIRE(backend.get_slot_info(0).color_name == "Old Red");
-
-    SlotInfo second = backend.get_slot_info(0);
-    second.material = "PETG";
-    second.color_rgb = 0x0000FF;
-    second.color_name = "New Blue";
-    second.brand = "NewBrand";
-    helix::test::edit_slot_as_user(backend, 0, second);
-
-    const SlotInfo painted = backend.get_slot_info(0);
-    CHECK(painted.brand == "NewBrand");
-    CHECK(painted.color_name == "New Blue");
-    CHECK((painted.color_rgb & 0xFFFFFF) == 0x0000FF);
-    CHECK(painted.material == "PETG");
-
-    helix::ui::UpdateQueue::instance().drain();
 }
 
 // Own-write echo suppression (prestonbrown/helixscreen#1633) and the insert
@@ -595,133 +514,6 @@ TEST_CASE_METHOD(Ad5xRunoutFixture, "AD5X IFS gives up a Z-Mod change when the j
     CHECK(backend.get_current_action() == AmsAction::IDLE);
 }
 
-TEST_CASE("AD5X IFS a spool linked over an outside tool's lane keeps its name through a firmware "
-          "change",
-          "[ams][ad5x][ad5x_ifs][lane_data][1632]") {
-    // Linking replaces the outside statement, so the firmware change that
-    // follows has no statement to release and the spool's name stands.
-    Ad5xIfsTmpCacheDir tmp("outside_then_linked");
-    MockPrinter mock_printer;
-    mock_printer.client.mock_db_set("lane_data", "lane1",
-                                    outside_lane_record(0, "#FF0000", "PLA", "Red PLA", 0));
-
-    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(&mock_printer.api, nullptr);
-    AmsBackendAd5xIfs& backend = *backend_reg;
-    Ad5xIfsTestAccess::set_running(backend, true);
-    Ad5xIfsTestAccess::set_zcolor_supported(backend, false);
-    boot_from_lane_data(backend, mock_printer, tmp.path);
-    firmware_states_slot0(backend, "FF0000", "PLA");
-
-    SpoolInfo spool;
-    spool.id = 42;
-    spool.vendor = "Polymaker";
-    spool.filament_name = "PolyLite PLA";
-    spool.material = "PLA";
-    spool.color_hex = "FF0000";
-    SlotInfo link = backend.get_slot_info(0);
-    link.spoolman_id = 42;
-    helix::test::edit_slot_as_user(backend, 0, link);
-    helix::test::spool_states(backend, 0, spool);
-    backend.repaint_slot_from_lane(0);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(backend.get_slot_info(0).spoolman_id == 42);
-    {
-        const auto linked = helix::ams::lane_sources(backend_reg.lane(0));
-        REQUIRE(linked.spoolman.has_value());
-        REQUIRE((!linked.pending.has_value() || (!linked.pending->color_rgb.has_value() &&
-                                                 !linked.pending->material.has_value())));
-    }
-
-    outside_tool_change_zcolor(backend);
-
-    const auto lane = helix::ams::lane_sources(backend_reg.lane(0));
-    REQUIRE(lane.spoolman.has_value());
-    CHECK(lane.spoolman->spool_name == std::string("PolyLite PLA"));
-    CHECK(backend.get_slot_info(0).spoolman_id == 42);
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE("AD5X IFS boot reads the binding an outside tool left in lane_data",
-          "[ams][ad5x][ad5x_ifs][lane_data][1632]") {
-    const int spool = GENERATE(77, 0); // 0 = the tool unbound it
-    CAPTURE(spool);
-    Ad5xIfsTmpCacheDir tmp("outside_binding_at_boot");
-    MockPrinter mock_printer;
-    mock_printer.client.mock_db_set("lane_data", "lane1",
-                                    outside_lane_record(0, "#0055FF", "PETG", "Blue PETG", spool));
-    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(&mock_printer.api, nullptr);
-    AmsBackendAd5xIfs& backend = *backend_reg;
-    boot_from_lane_data(backend, mock_printer, tmp.path);
-    firmware_states_slot0(backend, "0055FF", "PETG");
-    const SlotInfo info = backend.get_slot_info(0);
-    CHECK(info.spoolman_id == spool);
-    CHECK(info.color_rgb == 0x0055FFu);
-    CHECK(info.material == "PETG");
-    if (spool == 0) {
-        CHECK(info.spool_name == "Blue PETG");
-    }
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-// The parse contract the authority flag depends on
-
-// The head sensor alone decides which lane is LOADED: a port sensor that empties
-// on runout must not blank the highlight mid-recovery, and ZMOD-only hardware
-// publishes no port sensors at all.
-TEST_CASE("AD5X IFS stamps LOADED on the seated lane and only there",
-          "[ams][ad5x_ifs][1199][995]") {
-    helix::test::StartedBackend<AmsBackendAd5xIfs> ifs;
-    lesswaste_ready(ifs);
-    seat_slot0(ifs);
-    auto loaded_lane = [&](int lane) {
-        for (int i = 0; i < 4; ++i) {
-            CAPTURE(i);
-            CHECK(ifs.slot_is_actively_loaded(i) == (i == lane));
-            CHECK((ifs.get_slot_info(i).status == SlotStatus::LOADED) == (i == lane));
-        }
-        CHECK_FALSE(ifs.slot_is_actively_loaded(-1));
-        CHECK_FALSE(ifs.slot_is_actively_loaded(99));
-    };
-
-    REQUIRE(ifs.get_system_info().current_slot == 0);
-    loaded_lane(0);
-    CHECK(ifs.get_slot_info(2).status == SlotStatus::AVAILABLE);
-    CHECK(ifs.get_slot_info(1).status == SlotStatus::EMPTY);
-
-    ifs.fire_status(make_head_sensor(false));
-    CHECK_FALSE(ifs.is_filament_loaded());
-    CHECK(ifs.get_slot_info(0).status == SlotStatus::AVAILABLE);
-    loaded_lane(-1);
-    ifs.fire_status(make_head_sensor(true));
-
-    ifs.fire_status(lesswaste_frame(less_waste_vars(2))); // T2 -> slot 2
-    REQUIRE(ifs.get_system_info().current_slot == 2);
-    CHECK(ifs.get_slot_info(0).status == SlotStatus::AVAILABLE);
-    loaded_lane(2);
-
-    ifs.fire_status(make_port_sensor(3, false));
-    CHECK(ifs.get_system_info().current_slot == 2);
-    CHECK(ifs.is_filament_loaded());
-    CHECK(ifs.can_unload_from_toolhead(2));
-    loaded_lane(2);
-
-    helix::test::StartedBackend<AmsBackendAd5xIfs> bare;
-    lesswaste_ready(bare);
-    json frame = lesswaste_frame(less_waste_vars(1)); // T1 -> slot 1
-    frame.update(make_head_sensor(true));
-    bare.fire_status(frame);
-    REQUIRE(bare.get_system_info().current_slot == 1);
-    CHECK(bare.get_slot_info(1).status == SlotStatus::LOADED);
-    CHECK(bare.slot_is_actively_loaded(1));
-    CHECK(bare.get_slot_info(0).status == SlotStatus::EMPTY);
-}
-
-// The runout the per-slot rule must survive (#995)
-
-// Hardware without per-port sensors is unaffected
-
-// A toolchange moves the stamp with the firmware's active-lane pointer
-
 // Purge over the bin: zMod's stock _G28 + _GOTO_TRASH ahead of a purge
 
 TEST_CASE("AD5X IFS purge-bin gcode by macro set and job state",
@@ -760,29 +552,6 @@ TEST_CASE("AD5X IFS purge-bin gcode by macro set and job state",
         CHECK(AmsBackendAd5xIfs::runout_purge_gcode(AmsBackendAd5xIfs::bin_purge_macros(hw)) ==
               row.runout);
     }
-}
-
-TEST_CASE("AD5X IFS writes the plugin's table before Z-Mod's AFC lane map",
-          "[ams][ad5x_ifs][tool_mapping][2033]") {
-    MockPrinter mock_printer;
-    GcodeCapturingBackend backend(&mock_printer.api, nullptr);
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(nlohmann::json::array(
-        {"zmod", "zmod_color", "zmod_ifs", "AFC", "AFC_IFS IFS", "AFC_lane lane3"}));
-    backend.set_discovery(hw);
-    // The lessWaste plugin's macro confirmed, then its table.
-    Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
-    backend.feed(make_save_variables(standard_variables()));
-    backend.captured_gcodes.clear();
-
-    // The table that routes the print goes first, so a refused SET_MAP (it
-    // only mirrors the pick for the AFC panels) can never cost it its write.
-    REQUIRE(backend.set_tool_mapping(0, 2).success());
-    CAPTURE(backend.captured_gcodes);
-    REQUIRE(backend.captured_gcodes.size() == 2);
-    CHECK(backend.captured_gcodes[0].rfind("_IFS_VARS tools=", 0) == 0);
-    CHECK(backend.captured_gcodes[1] == "SET_MAP LANE=lane3 MAP=T0");
-    helix::ui::UpdateQueue::instance().drain();
 }
 
 TEST_CASE("AD5X IFS update_slot_weight preserves identity and does not write Adventurer5M.json",
@@ -831,52 +600,6 @@ TEST_CASE("AD5X IFS update_slot_weight preserves identity and does not write Adv
     // apply_overrides here, so it still shows firmware-level state — not what
     // this test is about.)
     CHECK(backend.get_slot_info(0).remaining_weight_g == 42.0f);
-}
-
-TEST_CASE("an AD5X linked lane's record keeps the firmware's material; firmware gets a valid one",
-          "[ams][ad5x_ifs][filament_slot_override][1653]") {
-    Ad5xIfsTmpCacheDir tmp("linked_material_spelling");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(&api, nullptr);
-    AmsBackendAd5xIfs& backend = *backend_reg;
-    Ad5xIfsTestAccess::inject_override_store(
-        backend, std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "ifs"));
-
-    const std::string json_path = (tmp.path / "Adventurer5M.json").string();
-    { std::ofstream(json_path) << R"({"FFMInfo":{"ffmColor1":"#FF0000","ffmType1":"PLA"}})"; }
-    Ad5xIfsTestAccess::set_local_adventurer_json_path(backend, json_path);
-
-    helix::ams::FilamentSlotOverride linked;
-    linked.spoolman_id = 42;
-    linked.brand = "Polymaker";
-    linked.material = "SILK";
-    Ad5xIfsTestAccess::seed_override(backend, 0, linked);
-
-    // Spoolman spells the linked spool's material in a way the AD5X
-    // whitelist does not.
-    SpoolInfo spool;
-    spool.id = 42;
-    spool.vendor = "Polymaker";
-    spool.filament_name = "PolyLite Silk";
-    spool.material = "Silk PLA";
-    spool.color_hex = "FF0000";
-    helix::test::spool_states(backend, 0, spool);
-    backend.repaint_slot_from_lane(0);
-
-    // A colour-only edit that keeps the spool.
-    SlotInfo edit = backend.get_slot_info(0);
-    INFO("shown material " << edit.material);
-    edit.color_rgb = 0x1E5AA8;
-    helix::test::edit_slot_as_user(backend, 0, edit);
-
-    const auto staged = Ad5xIfsTestAccess::get_override(backend, 0);
-    REQUIRE(staged.has_value());
-    CHECK(staged->material == "SILK");
-    std::ifstream written_file(json_path);
-    const nlohmann::json written = nlohmann::json::parse(written_file, nullptr, false);
-    REQUIRE(written.is_object());
-    CHECK(written["FFMInfo"]["ffmType1"] == "SILK");
 }
 
 TEST_CASE("AD5X IFS debounce workers end with the backend", "[ams][ad5x][ad5x_ifs][threading]") {
@@ -1073,26 +796,6 @@ TEST_CASE("AD5X IFS lane truth: a firmware change before the first record read k
     IfsLaneTruth::drain();
 }
 
-TEST_CASE("AD5X IFS with AFC off takes the print's map but sends no SET_MAP",
-          "[ams][ad5x_ifs][tool_mapping][2033]") {
-    MockPrinter mock_printer;
-    GcodeCapturingBackend backend(&mock_printer.api, nullptr);
-    helix::PrinterDiscovery hw;
-    // Z-Mod's Moonraker says its print start reads `tools`; AFC=0 publishes no
-    // AFC objects and defines no SET_MAP.
-    hw.set_server_takes_print_start_tools(true);
-    hw.parse_objects(nlohmann::json::array({"zmod", "zmod_color", "zmod_ifs"}));
-    REQUIRE_FALSE(hw.has_zmod_afc());
-    backend.set_discovery(hw);
-
-    CHECK(backend.remap_ready());
-    CHECK(backend.print_start_params({{0, 2}, {1, 0}}) ==
-          helix::PrintStartParams{{"tools", "3,1"}});
-
-    REQUIRE(backend.set_tool_mapping(0, 2).success());
-    CHECK(backend.captured_gcodes.empty());
-}
-
 TEST_CASE("AD5X IFS lane truth: an edit to a new color keeps its color list through the echo",
           "[ams][ad5x_ifs][filament_slot_override][multi_color]") {
     // Whether the lane's record already holds a color when the edit is made.
@@ -1140,33 +843,4 @@ TEST_CASE("AD5X IFS lane truth: a reading with no color leaves an edit waiting f
     const auto record = Ad5xIfsTestAccess::get_override(h.backend, 0);
     REQUIRE(record.has_value());
     CHECK(record->translucent == std::optional<bool>(true));
-}
-
-TEST_CASE(
-    "AD5X IFS lane truth: an edit the printer never echoed leaves nothing on the next filament",
-    "[ams][ad5x_ifs][filament_slot_override][multi_color]") {
-    enum class Then { OtherColor, Cleared, TimedOut };
-    const Then then = GENERATE(Then::OtherColor, Then::Cleared, Then::TimedOut);
-    CAPTURE(static_cast<int>(then));
-    IfsLaneTruth h("unechoed_edit");
-    SlotInfo edit = h.backend.get_slot_info(0);
-    edit.color_rgb = 0xF2C200;
-    edit.multi_color_hexes = "#F2C200,#1E88E5";
-    edit.color_mode = "coaxial";
-    helix::test::edit_slot_as_user(h.backend, 0, edit);
-    IfsLaneTruth::drain();
-
-    // Even a filament of the edit's own color is another one after a clear, or
-    // once the save has timed out.
-    if (then == Then::Cleared) {
-        h.backend.clear_slot_override(0);
-        IfsLaneTruth::drain();
-    } else if (then == Then::TimedOut) {
-        Ad5xIfsTestAccess::time_out_edit(h.backend, 0);
-    }
-    h.firmware(then == Then::OtherColor ? "#0055FF" : "#F2C200", "PLA");
-    IfsLaneTruth::drain();
-    const auto record = Ad5xIfsTestAccess::get_override(h.backend, 0);
-    REQUIRE(record.has_value());
-    CHECK(record->multi_color_hexes.empty());
 }

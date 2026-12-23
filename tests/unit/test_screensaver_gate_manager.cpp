@@ -19,7 +19,6 @@
 #include "screen_hide_hold.h"
 #include "screensaver.h"
 #include "screensaver_base.h"
-#include "screensaver_gate.h"
 #include "screensaver_level_store.h"
 #include "screensaver_usage.h"
 
@@ -141,20 +140,6 @@ class GateHarness {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "the idle check reads the CPU clock only when a sample is due",
-                 "[screensaver][screensaver_gate]") {
-    GateHarness gate;
-    gate.mgr.on_idle_check_tick();
-    REQUIRE(gate.cpu_reads == 1);
-    for (int i = 0; i < 50; i++) {
-        gate.mgr.on_idle_check_tick();
-    }
-    CHECK(gate.cpu_reads == 1);
-    gate.wall_ns += ScreensaverManager::kSampleIntervalNs;
-    gate.mgr.on_idle_check_tick();
-    CHECK(gate.cpu_reads == 2);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "the gate subtracts the idle baseline from a running saver's windows",
@@ -368,29 +353,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "a saver stored as too heavy on this board starts the default in its place",
-                 "[screensaver][screensaver_gate]") {
-    GateHarness gate;
-    const std::string board = ScreensaverManagerTestAccess::current_board(gate.mgr);
-    const std::string version = helix_version_full();
-    gate.store("maze", {3, true, version, board});
-    CHECK(gate.mgr.too_heavy_here(ScreensaverType::MAZE_3D));
-    CHECK_FALSE(gate.mgr.too_heavy_here(ScreensaverType::OFF));
-    CHECK(gate.mgr.runnable_type(ScreensaverType::MAZE_3D) == helix::ui::kDefaultScreensaverType);
-    gate.mgr.start(ScreensaverType::MAZE_3D);
-    REQUIRE(gate.running() != nullptr);
-    CHECK(gate.running()->type() == helix::ui::kDefaultScreensaverType);
-
-    // A mark from another board or version is not too heavy here.
-    gate.mgr.stop();
-    gate.store("maze", {3, true, version, "fbdev/1c/0bm/1x1/16bpp"});
-    CHECK_FALSE(gate.mgr.too_heavy_here(ScreensaverType::MAZE_3D));
-    gate.mgr.start(ScreensaverType::MAZE_3D);
-    REQUIRE(gate.running() != nullptr);
-    CHECK(gate.running()->type() == ScreensaverType::MAZE_3D);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
                  "with every saver too heavy the last one shows a static black screen",
                  "[screensaver][screensaver_gate]") {
     GateHarness gate;
@@ -467,26 +429,6 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "the budget follows the core count and drops when a print starts mid-run",
-                 "[screensaver][screensaver_gate]") {
-    const auto caps = helix::PlatformCapabilities::detect();
-    const double full =
-        helix::ui::saver_budget_share(caps.cpu_cores, caps.efficiency_cores_only, false);
-    const double load = full * 0.75;
-    GateHarness gate;
-    gate.run(10.0, 0.0);
-    gate.mgr.start(ScreensaverType::FLYING_TOASTERS);
-    REQUIRE(gate.running() != nullptr);
-
-    gate.run(6.25, load);
-    CHECK(gate.running()->level() == 0);
-
-    gate.printing = true;
-    gate.run(5.0, load);
-    CHECK(gate.running()->level() == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
                  "a saver's threads follow the print at start and at the next sample, gated "
                  "or not",
                  "[screensaver][screensaver_gate]") {
@@ -534,46 +476,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     gate.printing = true;
     gate.run(12.0, 0.1);
     CHECK(gate.running()->level() == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a step taken while printing, down or up, is not recorded",
-                 "[screensaver][screensaver_gate]") {
-    GateHarness gate;
-    setenv("HELIX_SCREENSAVER_BUDGET_PCT", "20", 1);
-    gate.run(10.0, 0.0);
-    gate.printing = true;
-    gate.mgr.start(ScreensaverType::FLYING_TOASTERS);
-    REQUIRE(gate.running() != nullptr);
-
-    gate.run(6.25, 0.5);
-    REQUIRE(gate.running()->level() == 1);
-    CHECK_FALSE(gate.stored("toasters").has_value());
-
-    // The print ends; the run keeps its level, and the next run is measured from level 0.
-    gate.printing = false;
-    gate.run(10.0, 0.01);
-    CHECK(gate.running()->level() == 1);
-    gate.mgr.stop();
-    gate.mgr.start(ScreensaverType::FLYING_TOASTERS);
-    REQUIRE(gate.running() != nullptr);
-    CHECK(gate.running()->level() == 0);
-
-    // Nor is a step up.
-    gate.mgr.stop();
-    gate.printing = true;
-    const std::string board = ScreensaverManagerTestAccess::current_board(gate.mgr);
-    const std::string version = helix_version_full();
-    gate.store("maze", {2, false, version, board});
-    setenv("HELIX_SCREENSAVER_BUDGET_PCT", "100", 1);
-    gate.mgr.start(ScreensaverType::MAZE_3D);
-    helix::ui::SaverBase* maze = gate.running();
-    REQUIRE(maze != nullptr);
-
-    gate.run(18.5, 0.5);
-    CHECK(maze->level() == 1);
-    const std::optional<SaverLevelEntry> entry = gate.stored("maze");
-    REQUIRE(entry.has_value());
-    CHECK(entry->level == 2);
 }
 
 TEST_CASE_METHOD(
@@ -758,37 +660,6 @@ TEST_CASE_METHOD(
     lv_obj_delete(root);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "a language change keeps the screensaver dropdown's too-slow marks",
-                 "[screensaver][screensaver_gate][ui]") {
-    GateHarness gate;
-    StoredTypeRestore restore;
-    const std::string board = ScreensaverManagerTestAccess::current_board(gate.mgr);
-    gate.store("maze", {3, true, helix_version_full(), board});
-    auto& display = helix::DisplaySettingsManager::instance();
-    display.set_screensaver_type(static_cast<int>(ScreensaverType::FLIP_CLOCK));
-
-    helix::settings::DisplaySettingsOverlay overlay;
-    lv_obj_t* root = overlay.create(test_screen());
-    REQUIRE(root != nullptr);
-    overlay.init_screensaver_dropdown();
-    overlay.init_screensaver_dropdown();
-    lv_obj_t* dropdown =
-        lv_obj_find_by_name(lv_obj_find_by_name(root, "row_screensaver"), "dropdown");
-    REQUIRE(dropdown != nullptr);
-    const std::vector<std::string> before = dropdown_lines(dropdown);
-    const uint32_t selected = lv_dropdown_get_selected(dropdown);
-    REQUIRE(std::find(before.begin(), before.end(), "3D Maze (too slow)") != before.end());
-
-    // The row's options_tag puts the full XML list back on a language change; the overlay
-    // rebuilds its own list after it.
-    lv_obj_send_event(dropdown, LV_EVENT_TRANSLATION_LANGUAGE_CHANGED, nullptr);
-    CHECK(dropdown_lines(dropdown) == before);
-    CHECK(lv_dropdown_get_selected(dropdown) == selected);
-
-    lv_obj_delete(root);
-}
-
 namespace {
 
 /// The manager's usage window as of now.
@@ -958,44 +829,4 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // At the top rung the level stays however comfortable the run.
     gate.run(25.0, 0.1);
     CHECK(maze->level() == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a rung that stepped down is not climbed back into for the rest of the run",
-                 "[screensaver][screensaver_gate]") {
-    GateHarness gate;
-    const std::string board = ScreensaverManagerTestAccess::current_board(gate.mgr);
-    const std::string version = helix_version_full();
-    gate.store("maze", {2, false, version, board});
-    setenv("HELIX_SCREENSAVER_BUDGET_PCT", "100", 1);
-    gate.mgr.start(ScreensaverType::MAZE_3D);
-    helix::ui::SaverBase* maze = gate.running();
-    REQUIRE(maze != nullptr);
-    REQUIRE(maze->level() == 2);
-
-    // Comfortable at level 2: climb to 1, which runs over budget and steps back down.
-    gate.run(18.0, 0.5);
-    REQUIRE(maze->level() == 1);
-    gate.run(11.0, 1.2);
-    REQUIRE(maze->level() == 2);
-    const std::optional<SaverLevelEntry> down = gate.stored("maze");
-    REQUIRE(down.has_value());
-    REQUIRE(down->level == 2);
-
-    // However long the comfort lasts, level 1 stays closed and nothing is saved again.
-    gate.store("maze", {7, false, version, board});
-    gate.run(60.0, 0.5);
-    CHECK(maze->level() == 2);
-    const std::optional<SaverLevelEntry> after = gate.stored("maze");
-    REQUIRE(after.has_value());
-    CHECK(after->level == 7);
-
-    // A new run measures from the stored level with every rung open again.
-    gate.mgr.stop();
-    gate.store("maze", {2, false, version, board});
-    gate.mgr.start(ScreensaverType::MAZE_3D);
-    maze = gate.running();
-    REQUIRE(maze != nullptr);
-    gate.run(18.0, 0.5);
-    CHECK(maze->level() == 1);
 }

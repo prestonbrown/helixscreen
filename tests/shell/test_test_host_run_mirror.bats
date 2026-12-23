@@ -1,17 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # test-host-run.sh mirrors the working tree to the test host (scripts/test-host-run.sh).
-#
-# A plain run copies the tree as it is on disk - uncommitted edits and
-# untracked files included, ignored files and build output excluded - into a
-# per-tree mirror on the test host, and runs the job there. Each mirror has its own
-# lock, so two trees run at once while two runs of one tree queue.
-#
-# ssh is stubbed so its command runs here: rsync's remote half, the lock
-# holder and the job heredoc all execute against a sandbox directory that
-# stands in for the test host's mirror root. docker is stubbed to record, so no build
-# runs. git is real: each test builds a small repository to sync.
 
 TEST_HOST_RUN="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/scripts/test-host-run.sh"
 
@@ -222,8 +211,6 @@ hold_lock() { # <lock file> <ready marker>: prints the holder pid
     [ ! -e "$(mirror_of tree-a)" ]
 }
 
-# --- the orphan wait, and what may happen before it --------------------------
-
 @test "mirror mode waits out an orphaned build before syncing or deleting anything" {
     # A run interrupted by Ctrl-C releases its lock while its make keeps
     # building in the mirror; the next run must not change files under it.
@@ -279,8 +266,6 @@ case " $* " in *" --files-from="*) exit "${MOCK_RSYNC_RC:-0}" ;; esac'
     [ "$status" -eq 2 ]
     [ ! -e "$MOCK_DOCKER_LOG" ]
 }
-
-# --- content-compared sync, seeding a new mirror, per-tree mutate checkouts ---
 
 mtime_of() { stat -c %Y "$1"; }
 
@@ -406,8 +391,6 @@ shared_checkout() {
     [ ! -e "$BATS_TEST_TMPDIR/mutate/tree-a" ]
 }
 
-# --- test and exec: arguments arrive word for word -----------------------------
-
 # A mirror run whose job command runs here, in a directory holding a stand-in
 # helix-tests that logs each argument it receives on its own line.
 job_runner() {
@@ -440,9 +423,6 @@ no_job_left() {
     no_job_left
 }
 
-# A process the job started in a session of its own: no kill of the wrapper's
-# process group reaches it, as none reaches a process in the container. Its pid
-# is left in ORPHAN once it is running; the job itself then waits in sleep 60.
 orphan_job() { # <runner output file>
     export ORPHANF="$BATS_TEST_TMPDIR/orphan.pid"
     "$TEST_HOST_RUN" exec -- bash -c 'setsid sleep 300 < /dev/null > /dev/null 2>&1 & echo $! > "$ORPHANF"; exec sleep 60' \
@@ -474,4 +454,3 @@ orphan_job() { # <runner output file>
     contains "died without an exit status" "$output"
     no_job_left
 }
-

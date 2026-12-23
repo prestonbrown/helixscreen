@@ -7,22 +7,16 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
-#include "../test_helpers/print_state_test_drivers.h"
-#include "../test_helpers/recovery_modal_presenter_test_access.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/seeded_override.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_indx.h"
-#include "ams_error_bridge.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
-#include "fault_surface_correlation.h"
 #include "filament_op_dispatch.h"
 #include "macro_param_cache.h"
 #include "printer_discovery.h"
 #include "printer_print_state.h"
-#include "printer_state.h"
-#include "recovery_modal_presenter.h"
 
 #include <any>
 #include <string>
@@ -323,28 +317,6 @@ TEST_CASE_METHOD(IndxFixture, "INDX: Load and Measure is offered where the load 
     CHECK(suite.sent().size() == fed);
 }
 
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: INDX's hints refuse, per tool and for the action",
-                 "[ams][indx][suite]") {
-    SuiteIndx b;
-    b.set_discovery(discover(suite_objects()));
-    json actions = suite_actions();
-    actions["change"]["per_tool"] = true;
-    actions["change"]["tools"] = {{"3", {{"allowed", false}, {"why", "Dock 4 is not measured"}}}};
-    actions["park"]["allowed"] = false;
-    actions["park"]["why"] = "A tool change is running";
-    b.feed(suite_frame(actions));
-
-    const AmsError refused = b.change_tool(3);
-    CHECK_FALSE(refused.success());
-    CHECK(refused.user_msg == "Dock 4 is not measured");
-    const AmsError park = b.park_active_tool();
-    CHECK_FALSE(park.success());
-    CHECK(park.user_msg == "A tool change is running");
-    CHECK(b.sent().empty());
-    CHECK(b.change_tool(1).success());
-    CHECK(b.sent() == std::vector<std::string>{"_INDX_CHANGE_TOOL TOOL=1"});
-}
-
 TEST_CASE_METHOD(IndxFixture, "INDX Suite: unload is INDX_UNLOAD's confirmed line, tracked",
                  "[ams][indx][suite]") {
     SuiteIndx b;
@@ -487,30 +459,6 @@ TEST_CASE_METHOD(IndxFixture,
     b.feed(json{{"indx_api", {{"tools", tools}}}});
     CHECK_FALSE(b.current_error().has_value());
     CHECK(b.get_current_action() != AmsAction::ERROR);
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: the heat gate is INDX's hint, then the tool rule",
-                 "[ams][indx][suite][heat]") {
-    SuiteIndx b;
-    b.set_discovery(discover(suite_objects()));
-    json actions = suite_actions();
-    actions["heat"]["tools"] = {{"2", {{"allowed", false}, {"why", "T2 has no heating"}}}};
-    b.feed(suite_frame(actions, 2, /*active_tool=*/1));
-    CHECK(b.nozzle_heat_blocked_reason().empty());
-    b.feed(json{{"save_variables", {{"variables", {{"active_tool", 2}}}}}});
-    CHECK(b.nozzle_heat_blocked_reason() == "T2 has no heating");
-    b.feed(json{{"save_variables", {{"variables", {{"active_tool", 1}}}}}});
-
-    actions["heat"]["allowed"] = false;
-    actions["heat"]["why"] = "A tool change is running";
-    b.feed(screen_frame({{"actions", actions}}));
-    CHECK(b.nozzle_heat_blocked_reason() == "A tool change is running");
-
-    actions["heat"]["allowed"] = true;
-    actions["heat"]["why"] = nullptr;
-    b.feed(screen_frame({{"actions", actions}}));
-    b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"no_heat_tools", json::array({1})}}}});
-    CHECK_THAT(b.nozzle_heat_blocked_reason(), Catch::Matchers::ContainsSubstring("no hotend"));
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX Suite: without INDX's screen API or macro, the macro contract",
@@ -819,50 +767,4 @@ TEST_CASE_METHOD(IndxFixture,
     if (err) {
         CHECK(err->detail == "T1 did not seat");
     }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "INDX Suite: a stop that lands after the pause raises its dialog",
-                 "[ams][indx][suite][fault][ams-bridge]") {
-    IndxFixture cache_reset;
-    fault_surface_correlation::clear_for_test();
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    ams.set_action(AmsAction::IDLE);
-    test::set_wire_state(state(), PrintJobState::PRINTING);
-    state().print_state().set_print_stop_reason("");
-    auto owned = std::make_unique<SuiteIndx>();
-    SuiteIndx* b = owned.get();
-    ams.set_backend(std::move(owned));
-    b->set_discovery(discover(suite_objects()));
-    b->feed(suite_frame());
-    b->feed(json{{"indx_api", {{"stop", nullptr}}}});
-    const auto pump = [this] {
-        helix::ui::UpdateQueue::instance().drain();
-        process_lvgl(20);
-    };
-    pump();
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    AmsErrorBridge bridge(presenter);
-    bridge.start();
-
-    // The pause and its reason reach the screen before INDX's stop record.
-    b->paused = true;
-    test::set_wire_state(state(), PrintJobState::PAUSED);
-    pump();
-    state().print_state().set_print_stop_reason("T1 did not seat");
-    pump();
-    REQUIRE_FALSE(presenter.is_visible());
-
-    b->feed(json{{"indx_api", {{"stop", stop_record("T1 did not seat", 100.0)}}}});
-    pump();
-    CHECK(presenter.is_visible());
-    CHECK(RecoveryModalPresenterTestAccess::shown_detail(presenter) == "T1 did not seat");
-
-    presenter.dismiss();
-    ams.set_backend(nullptr);
-    test::set_wire_state(state(), PrintJobState::STANDBY);
-    state().print_state().set_print_stop_reason("");
-    pump();
 }

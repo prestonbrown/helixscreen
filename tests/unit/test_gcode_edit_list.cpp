@@ -157,34 +157,6 @@ TEST_CASE("gcode edit list: the app's producers write the fixtures' lists",
     }
 }
 
-TEST_CASE("gcode edit list: a list that cannot travel stays on the screen",
-          "[plugin_server_edits][gcode]") {
-    const auto replace = Modification::replace(2, "NEW").expecting("OLD");
-
-    CHECK_FALSE(to_server_edits({}).has_value());
-    CHECK_FALSE(to_server_edits({{replace}, {{0, 1}}}).has_value());
-    CHECK_FALSE(to_server_edits({{Modification::replace(0, "NEW")}, {}}).has_value());
-    CHECK_FALSE(to_server_edits({{Modification::replace(2, "NE\xffW")}, {}}).has_value());
-    CHECK_FALSE(
-        to_server_edits({{Modification::comment_out(2).expecting("G29 \xc3")}, {}}).has_value());
-    CHECK_FALSE(to_server_edits({{Modification::comment_out(2, "\xed\xa0\x80")}, {}}).has_value());
-    CHECK_FALSE(to_server_edits({{Modification::comment_out_range(4, 3)}, {}}).has_value());
-    Modification ranged_replace = Modification::replace(2, "NEW");
-    ranged_replace.end_line_number = 3;
-    CHECK_FALSE(to_server_edits({{ranged_replace}, {}}).has_value());
-    CHECK_FALSE(to_server_edits({{}, {{-1, 0}}}).has_value());
-
-    // UTF-8 text travels as it is.
-    const auto ok = to_server_edits({{Modification::replace(2, "M117 Düse")}, {}});
-    REQUIRE(ok.has_value());
-    CHECK((*ok)[0]["args"]["gcode"] == "M117 Düse");
-
-    // Text an edit kind never writes is left out rather than refused.
-    const auto inject = to_server_edits({{Modification::inject_after(2, "M84", "why")}, {}});
-    REQUIRE(inject.has_value());
-    CHECK((*inject)[0]["args"] == json{{"gcode", "M84"}});
-}
-
 TEST_CASE("gcode edit list: a malformed list is refused as the plugin refuses it",
           "[plugin_server_edits][gcode]") {
     auto edit = [](json line, const char* action, json args) {
@@ -220,47 +192,6 @@ TEST_CASE("gcode edit list: a malformed list is refused as the plugin refuses it
     CHECK(parsed->modifications.empty());
 }
 
-TEST_CASE("gcode edit list: the plugin rewrites only when its feature is ready",
-          "[plugin_server_edits][gcode]") {
-    auto entry = [](int version, bool available, bool enabled) {
-        PluginFeatureEntry e;
-        e.version = version;
-        e.available = available;
-        e.enabled = enabled;
-        return e;
-    };
-    auto state = [](bool plugin, const PluginFeatureMap& features) {
-        return plugin_feature_state(plugin, features, kServerEditsFeature, kServerEditsMinVersion);
-    };
-    const PluginFeatureMap ready = {{kServerEditsFeature, entry(2, true, true)}};
-
-    struct Case {
-        const char* what;
-        PluginFeatureState feature;
-    };
-    const Case cases[] = {
-        {"no plugin", state(false, ready)},
-        {"a plugin without the features map", state(true, {})},
-        {"switched off", state(true, {{kServerEditsFeature, entry(2, true, false)}})},
-        {"unavailable", state(true, {{kServerEditsFeature, entry(2, false, false)}})},
-        // Contract 1 reads `edits` with Moonraker's get_list, which refuses the
-        // edit objects this app sends (#2144).
-        {"contract 1 reads edits as strings",
-         state(true, {{kServerEditsFeature, entry(1, true, true)}})},
-        {"ready", state(true, ready)},
-        {"ready at a newer contract", state(true, {{kServerEditsFeature, entry(3, true, true)}})},
-    };
-    for (const auto& c : cases) {
-        CAPTURE(c.what);
-        const bool is_ready = c.feature == PluginFeatureState::Ready;
-        CHECK(is_ready == (std::string(c.what).rfind("ready", 0) == 0));
-        CHECK(choose_edit_transport(c.feature, false, true) ==
-              (is_ready ? EditTransport::Plugin : EditTransport::DownloadRewrite));
-        CHECK(choose_edit_transport(c.feature, true, true) == EditTransport::DownloadRewrite);
-        CHECK(choose_edit_transport(c.feature, false, false) == EditTransport::DownloadRewrite);
-    }
-}
-
 TEST_CASE("gcode edit list: the wait for print_edited grows with the file",
           "[plugin_server_edits][gcode]") {
     constexpr uint64_t kMiB = 1024 * 1024;
@@ -277,35 +208,4 @@ TEST_CASE("gcode edit list: the wait for print_edited grows with the file",
     }
     CHECK(print_edited_timeout_ms(0) == print_edited_timeout_ms(kPrintEditedAssumedBytes));
     CHECK(print_edited_timeout_ms(UINT64_MAX / 2) == UINT32_MAX);
-}
-
-TEST_CASE("gcode edit list: only a refusal before anything ran falls back",
-          "[plugin_server_edits][gcode]") {
-    auto rpc = [](int code, const char* message) {
-        return MoonrakerError::from_json_rpc({{"code", code}, {"message", message}},
-                                             "server.helix.print_edited");
-    };
-    MoonrakerError lost;
-    lost.type = MoonrakerErrorType::CONNECTION_LOST;
-
-    CHECK(classify_print_edited_failure(MoonrakerError::timeout(
-              "server.helix.print_edited", 1000)) == EditedPrintFailure::Unanswered);
-    CHECK(classify_print_edited_failure(lost) == EditedPrintFailure::Unanswered);
-
-    CHECK(classify_print_edited_failure(rpc(-32601, "Method not found")) ==
-          EditedPrintFailure::Unsupported);
-    CHECK(classify_print_edited_failure(rpc(400, "Invalid edit list: edit 0: unknown action")) ==
-          EditedPrintFailure::Unsupported);
-    CHECK(classify_print_edited_failure(rpc(503, "Server-side edits are unavailable")) ==
-          EditedPrintFailure::Unsupported);
-
-    CHECK(classify_print_edited_failure(
-              rpc(409, "Refusing to edit a.gcode: line 3 is not the line the scan found")) ==
-          EditedPrintFailure::Refused);
-    CHECK(classify_print_edited_failure(rpc(400, "Original file not found: a.gcode")) ==
-          EditedPrintFailure::Refused);
-    CHECK(classify_print_edited_failure(rpc(500, "Failed to write the edited copy")) ==
-          EditedPrintFailure::Refused);
-    CHECK(classify_print_edited_failure(rpc(-32601, "Namespace x not found")) ==
-          EditedPrintFailure::Refused);
 }

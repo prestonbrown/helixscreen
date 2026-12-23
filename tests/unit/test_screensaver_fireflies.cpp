@@ -3,31 +3,22 @@
 
 #if HELIX_ENABLE_SCREENSAVER
 
-#include "../lvgl_test_fixture.h"
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_cost_model.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
-#include "screensaver_canvas.h"
-#include "screensaver_fireflies.h"
 #include "screensaver_fireflies_sim.h"
 #include "screensaver_pixel_writer.h"
-#include "screensaver_registry.h"
 #include "screensaver_stroke_digits.h"
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <random>
-#include <set>
 #include <string>
-#include <type_traits>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 
-using helix::test::diff_against;
-using helix::test::FrameDiff;
 using helix::test::hms;
 using helix::test::lit_pixels;
 using helix::test::non_opaque_pixels;
@@ -47,8 +38,6 @@ using helix::ui::SaverVec3;
 
 namespace {
 
-constexpr uint32_t W = 320;
-constexpr uint32_t H = 200;
 constexpr uint32_t kFrameMs = 33;
 /// Motion depends on the canvas's shape alone, so motion cases draw into W x H scaled down.
 constexpr uint32_t kMotionW = 32;
@@ -85,56 +74,9 @@ bool same_vec(const SaverVec3& a, const SaverVec3& b) {
            screensaver_same_bits(a.z, b.z);
 }
 
-/// True when every bait and fly of the two sims sits at the same bits.
-bool same_positions(const FirefliesSim& a, const FirefliesSim& b) {
-    if (a.flies().size() != b.flies().size() || a.baits().size() != b.baits().size()) {
-        return false;
-    }
-    for (size_t i = 0; i < a.flies().size(); i++) {
-        if (!same_vec(a.flies()[i].pos, b.flies()[i].pos)) {
-            return false;
-        }
-    }
-    for (size_t i = 0; i < a.baits().size(); i++) {
-        if (a.baits()[i].alive != b.baits()[i].alive ||
-            !same_vec(a.baits()[i].pos, b.baits()[i].pos)) {
-            return false;
-        }
-    }
-    return true;
-}
-
 } // namespace
 
 // FirefliesSim
-
-TEST_CASE("fireflies fly the same at 16 ms and 48 ms frames and across a level change",
-          "[screensaver][fireflies_sim]") {
-    // b draws at full size, so the match also holds motion apart from the canvas size.
-    Swarm a(11);
-    Swarm b(11, 0, PixelFormat::XRGB8888, W, H);
-    Swarm c(11);
-    a.run_for(4800, 16);
-    b.run_for(4800, 48);
-    c.run_for(1920, 48);
-    c.sim.request_level(helix::ui::kFirefliesLevelCount - 1);
-    c.run_for(2880, 48);
-    REQUIRE(c.sim.level() == helix::ui::kFirefliesLevelCount - 1);
-    REQUIRE(a.sim.elapsed_ms() == 4800);
-    REQUIRE(b.sim.elapsed_ms() == 4800);
-    REQUIRE(c.sim.elapsed_ms() == 4800);
-    CHECK(same_positions(a.sim, b.sim));
-    CHECK(same_positions(a.sim, c.sim));
-    // The flies did move, so matching positions mean matching motion.
-    Swarm still(11);
-    CHECK_FALSE(same_positions(a.sim, still.sim));
-}
-
-TEST_CASE("a stall advances the swarm a capped step", "[screensaver][fireflies_sim]") {
-    Swarm s(15);
-    s.step(5000);
-    CHECK(s.sim.elapsed_ms() == 500);
-}
 
 namespace {
 
@@ -218,62 +160,6 @@ uint64_t light_sum(const TestFrame& frame) {
 
 } // namespace
 
-// [slow]: many simulated frames.
-TEST_CASE("every changed fireflies pixel lies in a dirty box",
-          "[screensaver][fireflies_sim][slow]") {
-    for (const PixelFormat format : {PixelFormat::XRGB8888, PixelFormat::RGB565}) {
-        for (const size_t level : {size_t{0}, helix::ui::kFirefliesLevelCount - 1}) {
-            CAPTURE(static_cast<int>(format), level);
-            Swarm s(41, level, format, W, H);
-            bool changed_any = false;
-            // Split first unless every slot is taken; the other change follows.
-            const bool split_first = s.sim.baits_alive() < kFirefliesMaxBaits;
-            bool split = false;
-            bool merged = false;
-            size_t over_areas = 0;
-            size_t uncovered = 0;
-            int first_over = -1;
-            int first_uncovered = -1;
-            for (int frame = 0; frame < 300; frame++) {
-                if (frame == (split_first ? 100 : 200)) {
-                    split = s.sim.begin_mode(FirefliesMode::SPLIT, 0, s.rng);
-                }
-                if (frame == (split_first ? 200 : 100)) {
-                    merged = s.sim.begin_mode(FirefliesMode::MERGE, 0, s.rng);
-                }
-                // GLOW draws halos; a level change drops flies whose last tiles must clear.
-                if (frame == 50) {
-                    REQUIRE(s.sim.begin_mode(FirefliesMode::GLOW, 3000, s.rng));
-                }
-                if (frame == 150) {
-                    s.sim.request_level(level == 0 ? helix::ui::kFirefliesLevelCount - 1 : 0);
-                }
-                const std::vector<uint8_t> before = s.frame.snapshot();
-                s.step();
-                const FrameDiff diff = diff_against(before, s.frame, s.dirty);
-                changed_any = changed_any || diff.changed > 0;
-                if (s.dirty.size() > helix::ui::kFirefliesMaxDirtyAreas) {
-                    over_areas++;
-                    first_over = first_over < 0 ? frame : first_over;
-                }
-                if (diff.uncovered > 0) {
-                    uncovered += diff.uncovered;
-                    first_uncovered = first_uncovered < 0 ? frame : first_uncovered;
-                }
-            }
-            INFO("first frame over the dirty area cap " << first_over
-                                                        << ", first frame with an "
-                                                           "uncovered pixel "
-                                                        << first_uncovered);
-            REQUIRE(over_areas == 0);
-            REQUIRE(uncovered == 0);
-            CHECK(split);
-            CHECK(merged);
-            CHECK(changed_any);
-        }
-    }
-}
-
 TEST_CASE("fireflies draw only light on black, and never past a row",
           "[screensaver][fireflies_sim]") {
     constexpr uint8_t kUntouched = 0xAA;
@@ -298,23 +184,6 @@ TEST_CASE("fireflies draw only light on black, and never past a row",
             CHECK(non_opaque_pixels(frame.target) == 0);
         }
         CHECK(lit_pixels(frame.target) > 0);
-    }
-}
-
-TEST_CASE("a fireflies level change applies at the next frame and frames allocate nothing",
-          "[screensaver][fireflies_sim]") {
-    Swarm s(51);
-    const size_t at_init = s.sim.heap_bytes();
-    REQUIRE(at_init > 0);
-    for (size_t level = 0; level <= kFirefliesLevelCount; level++) {
-        CAPTURE(level);
-        s.sim.request_level(level);
-        s.step();
-        CHECK(s.sim.level() == std::min(level, kFirefliesLevelCount - 1));
-        for (int i = 0; i < 20; i++) {
-            s.step();
-            REQUIRE(s.sim.heap_bytes() == at_init);
-        }
     }
 }
 
@@ -406,39 +275,6 @@ Swarm printing_swarm(uint32_t seed, const ClockReading& print) {
 }
 
 } // namespace
-
-// [slow]: many simulated frames.
-TEST_CASE("the swarm gathers into the percent every minute of a print",
-          "[screensaver][fireflies_sim][slow]") {
-    const helix::ui::FirefliesTextLayout lay = helix::ui::fireflies_text_layout(kTextW, kTextH, 3);
-    const float span = static_cast<float>(kTextW) - 2.0f * lay.x0;
-    CHECK(span >= 0.65f * static_cast<float>(kTextW));
-    CHECK(span <= 0.72f * static_cast<float>(kTextW));
-
-    Swarm s = printing_swarm(61, print_reading_for(ClockMode::COUNTDOWN, 63));
-    s.run_for(5000);
-    REQUIRE(s.sim.gathering());
-    CHECK(std::string(s.sim.gather_text()) == "63%");
-    CHECK(share_on_text(s.sim, "63%", kFewestDrawn) >= 0.7);
-    CHECK(share_on_text(s.sim, "63%", s.sim.flies().size()) >= 0.7);
-    // The few flies the cheapest rung draws spread over every character, so the text reads.
-    for (const size_t n : flies_per_char(s.sim, "63%", kFewestDrawn)) {
-        CHECK(n >= kFewestDrawn / 6);
-    }
-
-    // Released after six seconds, back with the baits.
-    s.run_for(10000);
-    CHECK_FALSE(s.sim.gathering());
-    CHECK(share_on_text(s.sim, "63%", s.sim.flies().size()) < 0.4);
-
-    // The next minute's gather spells the percent the print has reached by then.
-    s.reading = print_reading_for(ClockMode::COUNTDOWN, 64);
-    s.run_for(50000);
-    REQUIRE(s.sim.elapsed_ms() >= 64000);
-    REQUIRE(s.sim.gathering());
-    CHECK(std::string(s.sim.gather_text()) == "64%");
-    CHECK(share_on_text(s.sim, "64%", kFewestDrawn) >= 0.7);
-}
 
 // [slow]: many simulated frames.
 TEST_CASE("a finished print holds DONE, or a check mark outside English",

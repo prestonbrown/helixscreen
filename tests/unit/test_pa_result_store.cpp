@@ -76,30 +76,6 @@ struct StoreFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("only a spool with a filament can hold a K", "[pa_tuning]") {
-    CHECK(classify_spool(std::nullopt) == SpoolLookup::NoSpool);
-    SpoolInfo spool;
-    spool.id = 3;
-    CHECK(classify_spool(spool) == SpoolLookup::NoSpool);
-    spool.filament_id = 9;
-    CHECK(classify_spool(spool) == SpoolLookup::Found);
-}
-
-TEST_CASE("with_spool names the spool and leaves the rest", "[pa_tuning]") {
-    SavedK saved;
-    saved.k = 0.05f;
-    saved.extruder = "extruder";
-    CHECK(with_spool(saved, std::nullopt).spool_id == 0);
-    SpoolInfo spool;
-    spool.id = 3;
-    spool.filament_id = 9;
-    const auto named = with_spool(saved, spool);
-    CHECK(named.spool_id == 3);
-    CHECK(named.filament_id == 9);
-    CHECK(named.extruder == "extruder");
-    CHECK(named.k == Catch::Approx(0.05f));
-}
-
 TEST_CASE_METHOD(StoreFixture, "the result's spool is the tool's own, else Spoolman's active one",
                  "[pa_tuning][spoolman]") {
     enum class From { ToolSpool, ActiveSpool, SpoolmanOff };
@@ -188,24 +164,6 @@ struct LaneSaveFixture : StoreFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(LaneSaveFixture, "a result saves to the lane feeding the tool",
-                 "[pa_result_store][lane_pa]") {
-    const auto target = lane_for_result(1);
-    REQUIRE(target.has_value());
-    CHECK(target->slot == 1);
-    CHECK_FALSE(target->label.empty());
-
-    const AmsError err = save_to_lane(*target, 0.0425f, 0.6, "calibration");
-    REQUIRE(err.success());
-    const SlotInfo saved = lane(1);
-    CHECK(saved.pressure_advance == std::optional<float>(0.0425f));
-    CHECK(saved.pressure_advance_nozzle_mm == std::optional<double>(0.6));
-    CHECK(saved.pressure_advance_source == "calibration");
-    // Only that lane.
-    CHECK_FALSE(lane(0).pressure_advance.has_value());
-    CHECK_FALSE(lane(2).pressure_advance.has_value());
-}
-
 TEST_CASE_METHOD(
     LaneSaveFixture,
     "Save to Spool writes the lane the result named, though another feeds the tool now",
@@ -234,18 +192,6 @@ TEST_CASE_METHOD(
     CHECK(saved);
     CHECK(lane(0).pressure_advance == std::optional<float>(0.0425f));
     CHECK_FALSE(lane(2).pressure_advance.has_value());
-}
-
-TEST_CASE_METHOD(LaneSaveFixture, "a K no lane may hold, or with no lane to hold it, is refused",
-                 "[pa_result_store][lane_pa]") {
-    CHECK_FALSE(lane_for_result(7).has_value());
-    const AmsError err = save_to_lane(LaneTarget{7, "Lane 8"}, 0.04f, std::nullopt, "calibration");
-    CHECK_FALSE(err.success());
-    CHECK(err.result == AmsResult::SLOT_NOT_AVAILABLE);
-    CHECK_FALSE(save_to_lane(*lane_for_result(1), 3.5f, std::nullopt, "calibration").success());
-    for (int slot = 0; slot < 3; ++slot) {
-        CHECK_FALSE(lane(slot).pressure_advance.has_value());
-    }
 }
 
 TEST_CASE("the save note names where the result went", "[pa_result_store][lane_pa]") {

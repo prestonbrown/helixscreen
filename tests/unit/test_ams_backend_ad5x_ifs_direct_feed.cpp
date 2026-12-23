@@ -272,49 +272,6 @@ TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: a print started in bypass se
     CHECK(backend.print_start_params({{0, 2}}).empty());
 }
 
-TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: refused while a print runs or is paused",
-                 "[ams][ad5x_ifs][direct_feed]") {
-    firmware_settings(1, 0, 1);
-    const auto state = GENERATE(helix::PrintJobState::PRINTING, helix::PrintJobState::PAUSED);
-    set_print_state(state);
-
-    CHECK_FALSE(backend.enable_bypass().success());
-    CHECK_FALSE(backend.disable_bypass().success());
-    CHECK(scripts().empty());
-    CHECK(store->saves == 0);
-}
-
-TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: stored settings become the saved record",
-                 "[ams][ad5x_ifs][direct_feed]") {
-    struct Row {
-        const char* name;
-        json vars;
-        Settings record;
-    };
-    const Row rows[] = {
-        {"an untouched Z-Mod has no rows", json::object(), {1, 0, 1, 0}},
-        {"values GET_ZMOD_DATA would not accept",
-         {{"autoinsert", 7}, {"silent", 3}, {"use_trash_on_print", -1}, {"remove_filament", "on"}},
-         {1, 0, 1, 0}},
-        {"any REMOVE_FILAMENT END_PRINT acts on",
-         {{"autoinsert", 1}, {"silent", 0}, {"use_trash_on_print", 1}, {"remove_filament", 2}},
-         {1, 0, 1, 1}},
-    };
-    const auto i = GENERATE(range(size_t{0}, size_t{3}));
-    INFO(rows[i].name);
-    variables(rows[i].vars);
-    CHECK_FALSE(backend.is_bypass_active());
-    REQUIRE(backend.enable_bypass().success());
-    CHECK(store->record == rows[i].record);
-}
-
-TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: enable waits for the printer's settings",
-                 "[ams][ad5x_ifs][direct_feed]") {
-    CHECK_FALSE(backend.enable_bypass().success());
-    CHECK(scripts().empty());
-    CHECK(store->saves == 0);
-}
-
 TEST_CASE_METHOD(DirectFeedRig, "Z-Mod direct feed: a plugin or module machine gets no Z-Mod write",
                  "[ams][ad5x_ifs][direct_feed]") {
     bool plugin_rows = false;

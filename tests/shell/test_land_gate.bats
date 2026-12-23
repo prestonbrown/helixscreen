@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# make land-gate's wiring (scripts/land-gate.sh). make and test-host-run.sh are
-# stubbed: each target exits with a verdict the test chooses and records that it
-# ran, so these prove which steps run where and that any red step reds the gate
-# and shows in the table, without running a real suite.
 
 load helpers
 
@@ -16,10 +11,6 @@ MARK="=== land-gate slow tier ==="
 
 ALL_STEPS="app-build ci-shards slow bats ui plugin python theme-tokens xml-schema lint-xml lvgl-event-codes no-mocks splash-link packaging-link quality"
 
-# Every make here is a stub, and a stub must never reach the real make or the
-# jobpool shim: JOBPOOL=0 keeps the shim out of any make that does run, and the
-# stubs refuse to nest (FAKE_MAKE_DEPTH), so a stub that re-enters make fails
-# loudly instead of forking without bound.
 setup() {
     export JOBPOOL=0 LAND_GATE_POLL=0.02
     # A `make land-gate STAGES=...` rerun exports STAGES to every step it runs,
@@ -107,19 +98,13 @@ row() { # <status> <step>: the table row for step has that status
 @test "all green: every step runs, every row passes, and the gate passes" {
     run "$GATE"
     [ "$status" -eq 0 ]
-    for s in $ALL_STEPS; do row PASS "$s"; done
+    for s in $ALL_STEPS; do row PASS "$s" || fail "no PASS row for $s"; done
     contains "LAND GATE: PASS" "$output"
-    grep -qx "make app" "$CALLS"
-    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" "$CALLS"
-    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" "$CALLS"
-    grep -qx "make test-ui-ci" "$CALLS"
-    grep -qx "make test-plugin" "$CALLS"
-    grep -qx "make test-python" "$CALLS"
-    grep -qx "make check-theme-tokens" "$CALLS"
-    grep -qx "make check-xml-schema" "$CALLS"
-    grep -qx "make lint-xml" "$CALLS"
-    grep -qx "make check-lvgl-event-codes" "$CALLS"
-    grep -qx "make quality" "$CALLS"
+    for s in app "test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" \
+        "test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" test-ui-ci test-plugin test-python \
+        check-theme-tokens check-xml-schema lint-xml check-lvgl-event-codes quality; do
+        grep -qx "make $s" "$CALLS" || fail "never ran make $s"
+    done
     grep -qx "no-mocks --base $(git rev-parse HEAD)" "$CALLS"
     # CI's esp32-build job is the ESP32 check; the gate compiles no firmware.
     refute_grep "^esp32 " "$CALLS"
@@ -245,8 +230,9 @@ esac'
 order_of() { grep -nx "$1" "$CALLS.order" | head -n 1 | cut -d: -f1; }
 
 @test "a test-host C++ run starts only after patches/ is applied here; a failed apply runs no lane" {
-    TEST_HOST=1 run "$GATE"
+    TEST_HOST=1 MAKE_QUALITY_HOOK='echo "link required: ${HELIX_LINK_BOUNDARY_REQUIRED:-no}" >> "$CALLS"' run "$GATE"
     [ "$status" -eq 0 ]
+    grep -qx "link required: 1" "$CALLS" || fail "quality ran without requiring the link verdict"
     local applied swept
     applied=$(grep -nx "make apply-patches" "$CALLS" | head -n 1 | cut -d: -f1)
     swept=$(grep -n "^host-run gate-unit" "$CALLS" | head -n 1 | cut -d: -f1)
@@ -273,11 +259,6 @@ order_of() { grep -nx "$1" "$CALLS.order" | head -n 1 | cut -d: -f1; }
     contains "HELIX_HEADLESS=1 SDL_VIDEODRIVER=dummy" "$output"
 }
 
-# A fake helix-tests for the CI-parity case, in python: it lists 32 cases,
-# three of them named in the real weights file, each in a file of its own (so
-# the plan names every case on its own line), and logs the spec it was asked to
-# list to $FAKE_LOG. Listed with an --input-file it lists the names the file
-# quotes; run with one, it copies the file to $FAKE_RUNS/<file name>.
 parity_fake() { # <path>
     local names="$BATS_TEST_TMPDIR/fake-names"
     awk -F'\t' 'NR > 3 && $2 !~ /[&<>"\\]/ { print $2; if (++n == 3) exit }' \
@@ -391,68 +372,36 @@ stamp_tree() {
     SHA=$(git -C "$T" rev-parse HEAD)
 }
 
-@test "a clean PASS records the full HEAD SHA for pre-push" {
-    stamp_tree
-    run bash -c "cd '$T' && '$GATE'"
-    [ "$status" -eq 0 ]
-    [ -f "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
-    [ "$(ls "$HELIX_LAND_GATE_STAMP_DIR")" = "$SHA" ]
-    contains "recorded: pushing ${SHA:0:7}" "$output"
-}
-
-@test "a failed step or a dirty tree records nothing" {
-    stamp_tree
-    RC_quality=1 run bash -c "cd '$T' && '$GATE'"
-    [ "$status" -eq 1 ]
-    row FAIL quality
-    RC_lint_xml=1 run bash -c "cd '$T' && '$GATE'"
-    [ "$status" -eq 1 ]
-    echo b >"$T/f"
-    run bash -c "cd '$T' && '$GATE'"
-    [ "$status" -eq 0 ]
-    contains "+dirty" "$output"
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
-    lacks "recorded:" "$output"
-}
-
-@test "an untracked file git does not ignore records nothing; an ignored one does not count" {
-    stamp_tree
-    echo build/ >"$T/.gitignore"
-    git -C "$T" add .gitignore
-    git -C "$T" -c user.email=t@t -c user.name=t commit -q -m ignore
-    SHA=$(git -C "$T" rev-parse HEAD)
-    mkdir "$T/build"; echo o >"$T/build/x.o"
-    echo new >"$T/new.cpp"
-    run bash -c "cd '$T' && '$GATE'"
-    [ "$status" -eq 0 ]
-    contains "+dirty" "$output"
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
-    rm "$T/new.cpp"
-    run bash -c "cd '$T' && '$GATE'"
-    [ "$status" -eq 0 ]
-    lacks "+dirty" "$output"
-    [ -f "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
-}
-
-@test "a tree edited or committed during the run, or dirty at its start, records nothing" {
-    local row hook
-    for row in edited dirty-at-start head-moved; do
-        rm -rf "$BATS_TEST_TMPDIR/tree"
+@test "only a clean PASS records the HEAD SHA: not a failed step, a dirty or changing tree" {
+    local row hook status_want
+    for row in clean failed dirty untracked ignored edited dirty-at-start head-moved; do
+        rm -rf "$BATS_TEST_TMPDIR/tree" "$HELIX_LAND_GATE_STAMP_DIR"
         stamp_tree
+        hook=""
         case $row in
+            dirty) echo b >"$T/f" ;;
+            untracked) echo new >"$T/new.cpp" ;;
+            ignored)
+                echo build/ >"$T/.gitignore"
+                git -C "$T" add .gitignore
+                git -C "$T" -c user.email=t@t -c user.name=t commit -q -m ignore
+                SHA=$(git -C "$T" rev-parse HEAD)
+                mkdir "$T/build"; echo o >"$T/build/x.o" ;;
             edited) hook="echo edited >f" ;;
             # Dirty at the start and clean again by the end.
             dirty-at-start) echo b >"$T/f"; hook="echo a >f" ;;
             # As a peer committing in the tree mid-gate would.
             head-moved) hook="git -c user.email=t@t -c user.name=t commit -q --allow-empty -m moved" ;;
         esac
-        MAKE_QUALITY_HOOK=$hook run bash -c "cd '$T' && '$GATE'"
-        [ "$status" -eq 0 ] && [ -z "$(ls -A "$HELIX_LAND_GATE_STAMP_DIR" 2>/dev/null)" ] &&
-            case $row in
-                edited) lacks "+dirty" "$output" ;;
-                dirty-at-start) contains "+dirty" "$output" ;;
-                head-moved) [ "$(git -C "$T" rev-parse HEAD)" != "$SHA" ] ;;
-            esac || { echo "row: $row"; echo "$output"; return 1; }
+        status_want=0
+        [ "$row" != failed ] || status_want=1
+        RC_quality=$status_want MAKE_QUALITY_HOOK=$hook run bash -c "cd '$T' && '$GATE'"
+        [ "$status" -eq "$status_want" ] || fail "row: $row: $output"
+        case $row in
+            clean | ignored)
+                [ "$(ls "$HELIX_LAND_GATE_STAMP_DIR")" = "$SHA" ] || fail "row: $row: no stamp: $output" ;;
+            *) [ -z "$(ls -A "$HELIX_LAND_GATE_STAMP_DIR" 2>/dev/null)" ] || fail "row: $row: stamped" ;;
+        esac
     done
 }
 
@@ -595,9 +544,4 @@ kill_lane_hook() {
             grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" "$CALLS" ||
             { echo "row: $row"; echo "$output"; return 1; }
     done
-}
-
-@test "the quality step requires a link boundary verdict" {
-    TEST_HOST=1 MAKE_QUALITY_HOOK='echo "link required: ${HELIX_LINK_BOUNDARY_REQUIRED:-no}" >> "$CALLS"' run "$GATE"
-    grep -qx "link required: 1" "$CALLS"
 }

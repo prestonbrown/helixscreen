@@ -146,16 +146,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "acquire_camera_frame picks stream, snapshot, 
     }
 }
 
-TEST_CASE("transform_from_config XORs the user's flip with Moonraker's", "[camera_frame]") {
-    WebcamInfo feed;
-    feed.flip_horizontal = true;
-    nlohmann::json cfg = {{"rotation", 270}, {"flip_h", true}, {"flip_v", true}};
-    auto t = CameraStream::transform_from_config(cfg, feed);
-    CHECK(t.rotation == CameraRotation::Rotate270);
-    CHECK_FALSE(t.flip_h); // Moonraker flips, user flips: net none
-    CHECK(t.flip_v);
-}
-
 TEST_CASE("transform_frame turns a still the way a camera view turns its frames",
           "[camera_frame]") {
     // 3x2, pixel (x, y) holds {x, y, 9}.

@@ -1,9 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/ratchet.py, the under-baseline verdict every count ratchet
 # shares. A count under its baseline passes at every stage and asks for the baseline to
-# come down; nothing in the quality sweep makes it fail.
 
 setup() {
     load helpers
@@ -26,4 +24,3 @@ setup() {
     run bash -c '. scripts/qc/_lib.sh; qc_ratchet_verdict 2 "$1"' _ "$out"
     [ "$status" -eq 1 ]
 }
-

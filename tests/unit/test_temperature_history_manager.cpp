@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../../include/core/update_queue.h"
+#include "../../include/moonraker_client_mock.h"
 #include "../../include/printer_state.h"
 #include "../../include/temperature_history_manager.h"
 #include "../../include/temperature_sensor_manager.h"
@@ -11,12 +12,10 @@
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/temperature_history_manager_test_access.h"
 #include "../ui_test_utils.h"
-#include "core/update_queue.h"
 #include "printer_temperature_state.h"
 
 #include <atomic>
 #include <chrono>
-#include <functional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -26,6 +25,14 @@
 
 using namespace helix;
 using namespace helix::ui;
+
+namespace {
+
+// A fixed wall-clock base (Unix ms) so timestamp math is deterministic.
+constexpr int64_t kNow = 1700000000000LL;
+
+} // namespace
+
 class TemperatureHistoryManagerTestFixture : public LVGLTestFixture {
   public:
     TemperatureHistoryManagerTestFixture() {
@@ -102,37 +109,6 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
 }
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager throttles rapid updates to 1Hz",
-                 "[temperature_history]") {
-    // Given: manager is tracking samples
-    int64_t ts = now_ms();
-
-    // When: we inject samples rapidly (simulating 4Hz updates)
-    bool stored1 =
-        TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2000, 2100, ts);
-    bool stored2 = TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2010,
-                                                                   2100, ts + 250); // +250ms
-    bool stored3 = TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2020,
-                                                                   2100, ts + 500); // +500ms
-    bool stored4 = TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2030,
-                                                                   2100, ts + 750); // +750ms
-    bool stored5 = TemperatureHistoryManagerTestAccess::add_sample(
-        *manager_, "extruder", 2040, 2100, ts + 1000); // +1000ms (new second)
-
-    // Then: only samples at 1Hz intervals should be stored
-    // First sample always stored
-    REQUIRE(stored1);
-    // Samples 2-4 should be throttled (within same second)
-    REQUIRE_FALSE(stored2);
-    REQUIRE_FALSE(stored3);
-    REQUIRE_FALSE(stored4);
-    // Sample 5 should be stored (1 second later)
-    REQUIRE(stored5);
-
-    REQUIRE(manager_->get_sample_count("extruder") == 2);
-}
-
-TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager evicts oldest samples at HISTORY_SIZE",
                  "[temperature_history]") {
     int64_t base_ts = now_ms();
@@ -188,40 +164,6 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2050, 2100, ts + 1000);
     CHECK(first.size() == 2);
     CHECK(second.size() == 3);
-}
-
-TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
-                 "TemperatureHistoryManager filters samples by timestamp",
-                 "[temperature_history]") {
-    // Given: samples at different timestamps
-    int64_t base_ts = now_ms();
-    int64_t ts1 = base_ts;
-    int64_t ts2 = base_ts + 1000; // +1s
-    int64_t ts3 = base_ts + 2000; // +2s
-    int64_t ts4 = base_ts + 3000; // +3s
-
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2000, 2100, ts1);
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2010, 2100, ts2);
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2020, 2100, ts3);
-    TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2030, 2100, ts4);
-
-    // When: querying samples since ts2
-    auto filtered = manager_->get_samples_since("extruder", ts2);
-
-    // Then: only samples after ts2 are returned (ts3 and ts4)
-    REQUIRE(filtered.size() == 2);
-    REQUIRE(filtered[0].temp_deci == 2020);
-    REQUIRE(filtered[0].timestamp_ms == ts3);
-    REQUIRE(filtered[1].temp_deci == 2030);
-    REQUIRE(filtered[1].timestamp_ms == ts4);
-
-    // And: query with future timestamp returns empty
-    auto none = manager_->get_samples_since("extruder", ts4 + 1000);
-    REQUIRE(none.empty());
-
-    // And: query with very old timestamp returns all
-    auto all = manager_->get_samples_since("extruder", 0);
-    REQUIRE(all.size() == 4);
 }
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
@@ -390,4 +332,116 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
 
     tsm.discover({});
     tsm.set_sync_mode(false);
+}
+
+// Seeding temperature history from Moonraker's temperature_store (#944, #1245).
+// The seed re-runs on every discovery and reconnect, so it must not duplicate
+// timestamps where the store and live samples overlap, nor drop local history
+// older than the store window (a restarted Klipper holds only seconds).
+
+class TempStoreSeedTestFixture : public LVGLTestFixture {
+  public:
+    TempStoreSeedTestFixture() {
+        printer_state_.init_subjects(false);
+        manager_ = std::make_unique<TemperatureHistoryManager>(printer_state_);
+    }
+
+    ~TempStoreSeedTestFixture() {
+        manager_.reset();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+  protected:
+    PrinterState printer_state_;
+    std::unique_ptr<TemperatureHistoryManager> manager_;
+};
+
+TEST_CASE_METHOD(TempStoreSeedTestFixture,
+                 "seed_from_store replaces its window and keeps older local history",
+                 "[temp][seed][1245]") {
+    // Ten minutes back, spaced past the write throttle.
+    constexpr int kLocalCount = 20;
+    const int64_t local_start = kNow - 600000;
+    for (int i = 0; i < kLocalCount; ++i) {
+        REQUIRE(TemperatureHistoryManagerTestAccess::add_sample(
+            *manager_, "extruder", 1900 + i, 2100, local_start + static_cast<int64_t>(i) * 1000));
+    }
+    // Live samples that landed while the RPC was in flight: one inside the store
+    // window, off its 1 Hz grid, and one newer than it.
+    REQUIRE(TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 500, 0,
+                                                            kNow - 1500));
+    REQUIRE(TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 2100, 2100,
+                                                            kNow + 5000));
+
+    TemperatureStore store;
+    store["extruder"].temperatures = {200.0f, 201.0f, 202.0f, 203.0f};
+    manager_->seed_from_store(store, kNow);
+
+    auto s = manager_->get_samples_since("extruder", 0);
+    REQUIRE(s.size() == kLocalCount + 4); // both live samples superseded
+    CHECK(s.front().timestamp_ms == local_start);
+    CHECK(s.front().temp_deci == 1900);
+    CHECK(s[kLocalCount - 1].timestamp_ms == local_start + (kLocalCount - 1) * 1000);
+    CHECK(s[kLocalCount].timestamp_ms == kNow - 3000);
+    CHECK(s[kLocalCount].temp_deci == 2000);
+    CHECK(s.back().timestamp_ms == kNow);
+    CHECK(s.back().temp_deci == 2030);
+    for (size_t i = 1; i < s.size(); ++i) {
+        INFO("pair " << i << ": " << s[i - 1].timestamp_ms << " -> " << s[i].timestamp_ms);
+        CHECK(s[i].timestamp_ms - s[i - 1].timestamp_ms >=
+              TemperatureHistoryManager::kSampleIntervalMs);
+    }
+}
+
+TEST_CASE_METHOD(TempStoreSeedTestFixture, "seed_from_store drops the store's bad values",
+                 "[temp][seed][1245]") {
+    const int64_t local_ts = kNow - 300000;
+    REQUIRE(
+        TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder", 1900, 0, local_ts));
+
+    // All bad: local history is left alone.
+    TemperatureStore store;
+    store["extruder"].temperatures = {0.0f, 0.0f, 0.0f};
+    manager_->seed_from_store(store, kNow);
+    auto s = manager_->get_samples_since("extruder", 0);
+    REQUIRE(s.size() == 1);
+    CHECK(s.front().timestamp_ms == local_ts);
+    CHECK(s.front().temp_deci == 1900);
+
+    // 0.0 is Klipper's "no data" placeholder and 401 is past the live ceiling of
+    // 4000 deci. Survivors keep the timestamp their original index earned.
+    store["extruder"].temperatures = {0.0f, 200.0f, 401.0f, 205.0f};
+    manager_->seed_from_store(store, kNow);
+    s = manager_->get_samples_since("extruder", 0);
+    REQUIRE(s.size() == 3);
+    CHECK(s[1].temp_deci == 2000);
+    CHECK(s[1].timestamp_ms == kNow - 2000);
+    CHECK(s[2].temp_deci == 2050);
+    CHECK(s[2].timestamp_ms == kNow);
+}
+
+TEST_CASE("parse_temperature_store parses a populated payload", "[temp][seed]") {
+    json result = {
+        {"extruder",
+         {{"temperatures", {200.0, 201.0}}, {"targets", {210.0, 210.0}}, {"powers", {0.5, 0.6}}}},
+        {"temperature_sensor foo", {{"temperatures", {30.0, 31.0, 32.0}}}}};
+
+    TemperatureStore store = MoonrakerClient::parse_temperature_store(result);
+    REQUIRE(store.size() == 2);
+
+    const auto& ex = store.at("extruder");
+    REQUIRE(ex.temperatures.size() == 2);
+    REQUIRE(ex.targets.size() == 2);
+    REQUIRE(ex.powers.size() == 2);
+    REQUIRE(ex.temperatures[0] == Catch::Approx(200.0));
+    REQUIRE(ex.targets[1] == Catch::Approx(210.0));
+
+    const auto& foo = store.at("temperature_sensor foo");
+    REQUIRE(foo.temperatures.size() == 3);
+    REQUIRE(foo.targets.empty());
+    REQUIRE(foo.powers.empty());
+    REQUIRE(foo.temperatures[2] == Catch::Approx(32.0));
+
+    // A non-object result parses to an empty store.
+    REQUIRE(MoonrakerClient::parse_temperature_store(json::array()).empty());
 }

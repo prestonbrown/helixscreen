@@ -9,17 +9,13 @@
  * Run with: ./build/bin/helix-tests "[timelapse][local_install]"
  */
 
-#include "../test_helpers/firmware_supervised_override.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/unique_temp_dir.h"
-#include "helix_plugin_installer.h"
 #include "platform_info.h"
 #include "timelapse_host_mock.h"
 #include "timelapse_local_installer.h"
 
 #include <algorithm>
-#include <atomic>
-#include <chrono>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
@@ -131,39 +127,6 @@ void make_existing_checkout(const TempHome& home) {
 }
 
 } // namespace
-
-// Route
-
-TEST_CASE("timelapse setup takes the local route only for a local Moonraker it can install on",
-          "[timelapse][local_install]") {
-    TimelapseSetupFacts f;
-    f.moonraker_local = true;
-    f.can_install_locally = true;
-    CHECK(decide_timelapse_setup_path(f) == TimelapseSetupPath::LocalInstall);
-
-    SECTION("a plugin that answers needs nothing") {
-        f.plugin_present = true;
-        f.job_holds = true;
-        CHECK(decide_timelapse_setup_path(f) == TimelapseSetupPath::AlreadyInstalled);
-    }
-    SECTION("a remote or not-yet-known Moonraker gets the SSH commands") {
-        f.moonraker_local = false;
-        CHECK(decide_timelapse_setup_path(f) == TimelapseSetupPath::RemoteInstructions);
-    }
-    SECTION("no install.sh beside the app gets the SSH commands") {
-        f.can_install_locally = false;
-        CHECK(decide_timelapse_setup_path(f) == TimelapseSetupPath::RemoteInstructions);
-    }
-    SECTION("a job holding the machine holds a local install") {
-        f.job_holds = true;
-        CHECK(decide_timelapse_setup_path(f) == TimelapseSetupPath::WaitForJob);
-    }
-    SECTION("a job does not hold the SSH commands back") {
-        f.job_holds = true;
-        f.moonraker_local = false;
-        CHECK(decide_timelapse_setup_path(f) == TimelapseSetupPath::RemoteInstructions);
-    }
-}
 
 // Command sequence
 
@@ -318,21 +281,6 @@ TEST_CASE("a failed clone stops the install and names git's last line",
     CHECK(fake.calls == std::vector<std::string>{clone_cmd(plan)});
 }
 
-TEST_CASE("a clone stopped by its cancel flag is reported as cancelled rather than timed out",
-          "[timelapse][local_install]") {
-    TempHome home;
-    FakeRunner fake;
-    const auto plan = home.plan();
-    CommandResult stopped;
-    stopped.started = true;
-    stopped.cancelled = true;
-    fake.answers[clone_cmd(plan)] = stopped;
-    const auto result = install_plugin_locally(timelapse_plugin_recipe(), plan, fake.runner());
-
-    CHECK(result.outcome == LocalPluginOutcome::Failed);
-    CHECK(result.detail == "cancelled");
-}
-
 TEST_CASE("a clone stopped part way leaves nothing that blocks the retry",
           "[timelapse][local_install]") {
     TempHome home;
@@ -409,33 +357,6 @@ TEST_CASE("missing ffmpeg is left to the user: nothing is installed for it",
     }
 }
 
-// HelixPrint through the same engine
-
-TEST_CASE("HelixPrint's recipe runs only install.sh --auto: nothing to fetch, no dependencies",
-          "[timelapse][local_install][plugin_installer]") {
-    FakeRunner fake;
-    LocalPluginPlan plan;
-    plan.install_script = "/opt/helix/moonraker-plugin/install.sh";
-    const auto recipe = helix_print_plugin_recipe(42);
-    CHECK(recipe.install_timeout_seconds == 42);
-
-    const auto ok = install_plugin_locally(recipe, plan, fake.runner());
-    CHECK(ok.outcome == LocalPluginOutcome::Installed);
-    CHECK(fake.calls == std::vector<std::string>{
-                            "sh /opt/helix/moonraker-plugin/install.sh --no-restart --auto"});
-
-    fake.calls.clear();
-    fake.answers["sh /opt/helix/moonraker-plugin/install.sh --no-restart --auto"] =
-        exited(1, "[ERROR] Cannot write to components directory: /x\n");
-    const auto bad = install_plugin_locally(recipe, plan, fake.runner());
-    CHECK(bad.outcome == LocalPluginOutcome::Failed);
-    CHECK(bad.failed_stage == LocalPluginStage::Install);
-    CHECK(bad.failure.exit_code == 1);
-    CHECK(fake.calls.size() == 1);
-}
-
-// Mock knob
-
 // The real runner
 
 #if defined(__linux__)
@@ -457,31 +378,3 @@ TEST_CASE("run_process children read /dev/null and hold none of the app's descri
     CHECK(last_output_line(leaked.output) == "closed");
 }
 #endif
-
-TEST_CASE("a cancelled runner ends its command at once",
-          "[timelapse][local_install][process_runner]") {
-    std::atomic<bool> cancel{true};
-    const ProcessRunner run = cancellable_process_runner(cancel);
-    const auto start = std::chrono::steady_clock::now();
-    const auto r = run({"sleep", "30"}, 60);
-    const auto elapsed = std::chrono::steady_clock::now() - start;
-    CHECK_FALSE(r.succeeded());
-    CHECK(r.cancelled);
-    CHECK_FALSE(r.timed_out);
-    CHECK(elapsed < std::chrono::seconds(5));
-
-    cancel.store(false);
-    CHECK(run({"true"}, 10).succeeded());
-}
-
-TEST_CASE("firmware that supervises HelixScreen gets no clone, link or checkout repair",
-          "[timelapse][local_install][firmware_supervised]") {
-    helix::test::FirmwareSupervisedFor on(true);
-    TempHome home;
-    FakeRunner fake;
-    const auto plan = home.plan();
-    const auto result = install_plugin_locally(timelapse_plugin_recipe(), plan, fake.runner(), {});
-    CHECK(result.outcome == LocalPluginOutcome::Failed);
-    CHECK_FALSE(attach_checkout_to_branch(timelapse_plugin_recipe(), plan.repo_dir, fake.runner()));
-    CHECK(fake.calls.empty());
-}

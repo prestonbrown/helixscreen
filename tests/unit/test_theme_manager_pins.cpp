@@ -107,10 +107,6 @@ std::string snapshot(int32_t w, int32_t h, bool dark) {
     return out.str();
 }
 
-int generation() {
-    return lv_subject_get_int(theme_manager_get_changed_subject());
-}
-
 /// Puts the fixture's theme and mode back so later cases see what they expect.
 struct RestoreTheme {
     helix::ThemeData theme = theme_manager_get_active_theme();
@@ -119,11 +115,6 @@ struct RestoreTheme {
         theme_manager_apply_theme(theme, dark);
     }
 };
-
-int g_changed_fires = 0;
-void count_cb(lv_observer_t*, lv_subject_t*) {
-    ++g_changed_fires;
-}
 
 } // namespace
 
@@ -166,43 +157,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "theme constants match the golden snapshot",
         SAMPLE_REQUIRE(samples, al == el, line);
     }
     samples.done(static_cast<size_t>(line));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "theme_changed moves on every change and never on a repeat init",
-                 "[theme_pins][theme]") {
-    RestoreTheme restore;
-    const auto theme = helix::get_builtin_fallback_theme();
-
-    const int g0 = generation();
-    theme_manager_apply_theme(theme, true);
-    CHECK(generation() == g0 + 1);
-    theme_manager_apply_theme(theme, false);
-    CHECK(generation() == g0 + 2);
-    theme_manager_toggle_dark_mode();
-    CHECK(generation() == g0 + 3);
-    CHECK(theme_manager_is_dark_mode());
-    theme_manager_notify_change();
-    CHECK(generation() == g0 + 4);
-
-    // Observers rerun only when the value moves, so a change notified after
-    // another writer moved the subject must still move it.
-    lv_subject_set_int(theme_manager_get_changed_subject(), generation() + 1);
-    const int moved = generation();
-    theme_manager_notify_change();
-    CHECK(generation() != moved);
-
-    const int g = generation();
-    lv_observer_t* obs =
-        lv_subject_add_observer(theme_manager_get_changed_subject(), count_cb, nullptr);
-    g_changed_fires = 0; // add_observer notifies once with the current value
-    // A different mode forces a full rebuild without a deinit in between.
-    const int rebuilds = theme_manager_full_init_count();
-    theme_manager_init(lv_display_get_default(), !theme_manager_is_dark_mode());
-    REQUIRE(theme_manager_full_init_count() == rebuilds + 1);
-    CHECK(generation() == g);
-    CHECK(g_changed_fires == 0);
-    lv_observer_delete(obs);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "inline card_bg and border recolor on a theme switch",

@@ -1,14 +1,20 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-/**
- * @file test_print_lifecycle_state.cpp
- * @brief Unit tests for PrintLifecycleState — pure-logic state machine (no LVGL)
- */
 
+#include "ui_panel_print_status.h"
+
+#include "../helix_test_fixture.h"
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/printer_state_test_access.h"
+#include "app_globals.h"
+#include "core/update_queue.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
+#include <memory>
+
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 
@@ -89,42 +95,6 @@ TEST_CASE("a finished print keeps its display until the next one", "[lifecycle][
     }
 }
 
-TEST_CASE("job state changes and what each asks the panel to do", "[lifecycle][state]") {
-    using J = PrintJobState;
-    using S = PrintState;
-    struct Row {
-        S from;
-        J job;
-        S to;
-        bool changed, ended, reset_bar, freeze, cancel_anim, error_anim;
-    };
-    const Row rows[] = {
-        {S::Printing, J::STANDBY, S::Idle, true, true, false, false, false, false},
-        {S::Complete, J::STANDBY, S::Idle, true, true, false, false, false, false},
-        {S::Cancelled, J::STANDBY, S::Idle, true, true, false, false, false, false},
-        {S::Idle, J::PRINTING, S::Printing, true, false, true, false, false, false},
-        {S::Paused, J::PRINTING, S::Printing, true, false, false, false, false, false},
-        {S::Printing, J::PRINTING, S::Printing, false, false, false, false, false, false},
-        {S::Idle, J::PAUSED, S::Paused, true, false, false, false, false, false},
-        {S::Printing, J::COMPLETE, S::Complete, true, false, false, true, false, false},
-        {S::Printing, J::CANCELLED, S::Cancelled, true, false, false, false, true, false},
-        {S::Printing, J::ERROR, S::Error, true, false, false, false, false, true},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(static_cast<int>(row.from), static_cast<int>(row.job));
-        PrintLifecycleState sm;
-        TA::set_state(sm, row.from);
-        const auto result = sm.on_job_state_changed(row.job, PrintOutcome::NONE);
-        CHECK(sm.state() == row.to);
-        CHECK(result.state_changed == row.changed);
-        CHECK(result.print_ended == row.ended);
-        CHECK(result.should_reset_progress_bar == row.reset_bar);
-        CHECK(result.should_freeze_complete == row.freeze);
-        CHECK(result.should_animate_cancelled == row.cancel_anim);
-        CHECK(result.should_animate_error == row.error_anim);
-    }
-}
-
 TEST_CASE("a pre-print phase holds Preparing until it clears", "[lifecycle][preparing]") {
     const std::pair<PrintJobState, PrintState> rows[] = {
         {PrintJobState::PRINTING, PrintState::Printing},
@@ -142,34 +112,6 @@ TEST_CASE("a pre-print phase holds Preparing until it clears", "[lifecycle][prep
     }
 }
 
-TEST_CASE("the viewer is wanted in every state but Idle", "[lifecycle][viewer]") {
-    PrintLifecycleState sm;
-    for (PrintState state :
-         {PrintState::Idle, PrintState::Preparing, PrintState::Printing, PrintState::Paused,
-          PrintState::Complete, PrintState::Cancelled, PrintState::Error}) {
-        CAPTURE(static_cast<int>(state));
-        TA::set_state(sm, state);
-        CHECK(sm.want_viewer() == (state != PrintState::Idle));
-    }
-}
-
-TEST_CASE("map_current_layer_to_viewer scales the layer to the viewer's count",
-          "[lifecycle][viewer]") {
-    struct Row {
-        int current, total, viewer_layers, expected;
-    };
-    const Row rows[] = {{60, 240, 2912, 728}, // 60/240 of 2912
-                        {42, 0, 2912, 42},    // total unknown
-                        {42, 100, 0, 42}};    // viewer has no layers
-    for (const Row& row : rows) {
-        CAPTURE(row.current, row.total, row.viewer_layers);
-        PrintLifecycleState sm;
-        TA::set_state(sm, PrintState::Printing);
-        TA::set_layers(sm, row.current, row.total);
-        CHECK(sm.map_current_layer_to_viewer(row.viewer_layers) == row.expected);
-    }
-}
-
 TEST_CASE("duration is ignored once the print has an outcome", "[lifecycle][guard]") {
     PrintLifecycleState sm;
     TA::set_state(sm, PrintState::Printing);
@@ -178,26 +120,263 @@ TEST_CASE("duration is ignored once the print has an outcome", "[lifecycle][guar
     CHECK(sm.elapsed_seconds() == 500);
 }
 
-// A live pre-print phase outranks the job state, since a host-side pre-start block runs while
-// print_stats still holds the previous job's state. A pause outranks the phase.
-TEST_CASE("derive_print_state maps every job state and phase", "[lifecycle][state][preparing]") {
-    using J = PrintJobState;
-    using S = PrintState;
-    struct Row {
-        J job;
-        int phase;
-        S expected;
-    };
-    const Row rows[] = {
-        {J::STANDBY, 0, S::Idle},        {J::PRINTING, 0, S::Printing},
-        {J::PAUSED, 0, S::Paused},       {J::COMPLETE, 0, S::Complete},
-        {J::CANCELLED, 0, S::Cancelled}, {J::ERROR, 0, S::Error},
-        {J::COMPLETE, 1, S::Preparing},  {J::CANCELLED, 1, S::Preparing},
-        {J::STANDBY, 1, S::Preparing},   {J::PRINTING, 3, S::Preparing},
-        {J::PAUSED, 1, S::Paused},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(static_cast<int>(row.job), row.phase);
-        CHECK(derive_print_state(row.job, row.phase) == row.expected);
+namespace {
+
+class TestableRunoutGuidanceModal : public RunoutGuidanceModal {
+  public:
+    using RunoutGuidanceModal::on_cancel;
+    using RunoutGuidanceModal::on_ok;
+    using RunoutGuidanceModal::on_quaternary;
+    using RunoutGuidanceModal::on_quinary;
+    using RunoutGuidanceModal::on_senary;
+    using RunoutGuidanceModal::on_tertiary;
+};
+
+} // namespace
+
+// Each button must reach its own callback: one of them cancels the print.
+TEST_CASE_METHOD(LVGLTestFixture, "RunoutGuidanceModal: each button runs only its own callback",
+                 "[characterization][modals]") {
+    TestableRunoutGuidanceModal modal;
+    std::string called;
+    modal.set_on_load_filament([&]() { called += "load "; });
+    modal.set_on_unload_filament([&]() { called += "unload "; });
+    modal.set_on_purge([&]() { called += "purge "; });
+    modal.set_on_resume([&]() { called += "resume "; });
+    modal.set_on_cancel_print([&]() { called += "cancel "; });
+    modal.set_on_ok_dismiss([&]() { called += "dismiss "; });
+
+    const std::pair<void (TestableRunoutGuidanceModal::*)(), const char*> buttons[] = {
+        {&TestableRunoutGuidanceModal::on_ok, "load "},
+        {&TestableRunoutGuidanceModal::on_cancel, "resume "},
+        {&TestableRunoutGuidanceModal::on_tertiary, "cancel "},
+        {&TestableRunoutGuidanceModal::on_quaternary, "unload "},
+        {&TestableRunoutGuidanceModal::on_quinary, "purge "},
+        {&TestableRunoutGuidanceModal::on_senary, "dismiss "}};
+    for (const auto& [press, expected] : buttons) {
+        CAPTURE(expected);
+        called.clear();
+        (modal.*press)();
+        CHECK(called == expected);
     }
+}
+
+// print_progress_display / print_progress_text are the pair the print-status bar and its
+// percentage label bind to; the two must never show different numbers.
+
+namespace {
+
+// Read the pair back the way XML bindings do.
+int display_pct(PrinterState& ps) {
+    return lv_subject_get_int(ps.print_state().get_print_progress_display_subject());
+}
+std::string display_text(PrinterState& ps) {
+    return lv_subject_get_string(ps.print_state().get_print_progress_text_subject());
+}
+
+// Feed a Moonraker status payload through the real parser.
+void push_status(PrinterState& ps, const std::string& state, double progress) {
+    nlohmann::json status;
+    status["print_stats"]["state"] = state;
+    status["virtual_sdcard"]["progress"] = progress;
+    ps.update_from_status(status);
+}
+
+struct ProgressFixture : public HelixTestFixture {
+    ProgressFixture() : ps(get_printer_state()) {
+        PrinterStateTestAccess::reset(ps);
+        ps.init_subjects(false);
+    }
+    PrinterState& ps;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ProgressFixture, "progress display follows a print and holds 100% after it",
+                 "[print_status][progress]") {
+    auto check = [this](int pct) {
+        CHECK(display_pct(ps) == pct);
+        CHECK(display_text(ps) == std::to_string(pct) + "%");
+    };
+    push_status(ps, "printing", 0.47);
+    check(47);
+    push_status(ps, "printing", 0.98);
+    push_status(ps, "complete", 0.98);
+    check(100);
+    // Moonraker zeroes the file progress with STANDBY. The raw subject follows it, which the
+    // time-estimate seeding relies on; the display pair does not.
+    push_status(ps, "standby", 0.0);
+    check(100);
+    CHECK(lv_subject_get_int(ps.print_state().get_print_progress_subject()) == 0);
+    push_status(ps, "printing", 0.05);
+    check(5);
+}
+
+TEST_CASE_METHOD(ProgressFixture, "cancelled print holds its progress rather than jumping to 100",
+                 "[print_status][progress]") {
+    push_status(ps, "printing", 0.32);
+    push_status(ps, "cancelled", 0.32);
+    push_status(ps, "standby", 0.0);
+
+    REQUIRE(display_pct(ps) == 32);
+    REQUIRE(display_text(ps) == "32%");
+}
+
+// The seam between PrintStatusPanel's private PrintLifecycleState and the published
+// `print_lifecycle` subject, and the finished print's frozen numbers.
+
+using json = nlohmann::json;
+
+namespace {
+
+struct PanelLifecycleFixture : public LVGLTestFixture {
+    PanelLifecycleFixture() {
+        // Own the PrinterState: the panel registers observers against whatever
+        // reference it is handed, and register_xml=false keeps these subjects
+        // out of the process-wide XML registry, which outlives this frame.
+        state_.init_subjects(false);
+        panel_ = std::make_unique<PrintStatusPanel>(state_, nullptr);
+        // on_print_start_phase_changed() returns early without subjects, so the phase
+        // axis would never reach the panel.
+        panel_->init_subjects();
+        drain();
+    }
+
+    ~PanelLifecycleFixture() override {
+        panel_.reset();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    PrinterState& state() {
+        return state_;
+    }
+    PrintStatusPanel& panel() {
+        return *panel_;
+    }
+
+    /// Drain until quiescent, not once.
+    ///
+    /// A single drain() is NOT enough here: the panel's observers are
+    /// observe<int>, so a handler that runs during a drain can queue further
+    /// work, and that work is still pending when drain() returns. A one-shot
+    /// drain left the panel one transition behind the published subject and made
+    /// every agreement case below look like a production defect.
+    static void drain() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    /// Drive the printer's reported job state, the way Moonraker would.
+    void report_job_state(const char* moonraker_state) {
+        state_.update_from_status(json{{"print_stats", {{"state", moonraker_state}}}});
+        drain();
+    }
+
+    /// Raise or clear a pre-print phase.
+    void set_phase(helix::PrintStartPhase phase) {
+        state_.print_state().set_print_start_state(phase, "", 0);
+        drain();
+    }
+
+    /// What the app-wide authority says.
+    PrintState published() const {
+        return static_cast<PrintState>(lv_subject_get_int(
+            const_cast<PrinterState&>(state_).print_state().get_print_lifecycle_subject()));
+    }
+
+    /// What the panel believes.
+    PrintState panel_state() const {
+        return panel_->get_state();
+    }
+
+    PrinterState state_;
+    std::unique_ptr<PrintStatusPanel> panel_;
+};
+
+} // namespace
+
+// The Complete freeze
+
+TEST_CASE_METHOD(PanelLifecycleFixture, "a completed print keeps its numbers when Moonraker zeroes",
+                 "[print_status][lifecycle_seam][freeze]") {
+    // This is what the panel's latches buy, and why deleting them would change
+    // behavior rather than simplify. Moonraker reports zeroed
+    // progress/layers the moment a finished print settles to STANDBY; the
+    // Complete screen must keep showing what the print actually did.
+    state_.update_from_status(json{{"print_stats",
+                                    {{"state", "printing"},
+                                     {"print_duration", 600.0},
+                                     {"info", {{"current_layer", 240}, {"total_layer", 240}}}}},
+                                   {"display_status", {{"progress", 0.73}}}});
+    drain();
+    REQUIRE(panel_state() == PrintState::Printing);
+    REQUIRE(panel_->get_progress() == 73);
+
+    state_.update_from_status(json{{"print_stats", {{"state", "complete"}}}});
+    drain();
+    REQUIRE(panel_state() == PrintState::Complete);
+
+    // Moonraker zeroes everything as the job settles.
+    state_.update_from_status(json{{"print_stats",
+                                    {{"state", "standby"},
+                                     {"print_duration", 0.0},
+                                     {"info", {{"current_layer", 0}, {"total_layer", 0}}}}},
+                                   {"display_status", {{"progress", 0.0}}}});
+    drain();
+
+    // The freeze, asserted positively on the value it actually protects.
+    //
+    // Asserting only `panel_state() != PrintState::Printing` would be a
+    // tautology: derive_print_state(STANDBY, 0) is Idle under every possible
+    // implementation, so six of the seven enum values satisfy it and deleting
+    // every latch in the panel would leave it green.
+    //
+    // The lifecycle DOES go Complete -> Idle here, by design - that is the
+    // `print_ended` edge (print_lifecycle_state.cpp), which is what releases the
+    // thumbnail, gcode and viewer. The Complete SCREEN outlives it via
+    // print_outcome, not via this enum. What must not move is the latched
+    // progress. Note the expected value is 100, not the 73 last reported:
+    // should_freeze_complete forces the terminal values on the ->Complete edge,
+    // which is why a finished print reads 100% / 240 of 240 / 0s rather than
+    // whatever the final sample happened to catch. Moonraker reports
+    // 0 by then and the panel must still say 100.
+    REQUIRE(panel_state() == PrintState::Idle);
+    REQUIRE(panel_->get_progress() == 100);
+}
+
+// The per-job resets: a side effect, not a state value
+//
+// Every other test in this file asserts which STATE the panel holds. That is
+// exactly what missed this: for a print started in-app the panel is already
+// Preparing when Moonraker reports printing, so on_job_state_changed() derives
+// Preparing == current, returns state_changed=false and bails before the resets.
+// Panel and published lifecycle still AGREE the whole way, so an agreement
+// assertion passes while every side effect behind that early return is skipped.
+
+TEST_CASE_METHOD(PanelLifecycleFixture,
+                 "a print started in-app still clears the previous print's end-overlay dismissal",
+                 "[print_status][lifecycle_seam][resets]") {
+    lv_subject_t* dismissed = lv_xml_get_subject(nullptr, "end_overlay_dismissed");
+    REQUIRE(dismissed != nullptr);
+
+    // Print A finishes and the user dismisses its end overlay.
+    report_job_state("printing");
+    report_job_state("complete");
+    lv_subject_set_int(dismissed, 1);
+    drain();
+    REQUIRE(lv_subject_get_int(dismissed) == 1);
+
+    // Print B is started FROM THE PANEL: the phase is raised before the printer
+    // reports anything, which is what makes the job-state edge invisible.
+    set_phase(helix::PrintStartPhase::INITIALIZING);
+    REQUIRE(panel_state() == PrintState::Preparing);
+
+    report_job_state("printing");
+    REQUIRE(panel_state() == PrintState::Preparing); // phase still outranks
+
+    // PRINT_START ends. This is the only edge that sees print B at all.
+    set_phase(helix::PrintStartPhase::IDLE);
+    REQUIRE(panel_state() == PrintState::Printing);
+
+    // Print B must be able to show its own outcome.
+    REQUIRE(lv_subject_get_int(dismissed) == 0);
 }

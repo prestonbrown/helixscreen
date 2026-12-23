@@ -1,9 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# scripts/check_no_mocks.py in a scratch repo whose Makefile mirrors what the real
-# one does under ENABLE_MOCKS=no: it drops the *_mock source and the define. The
-# compiler and nm are real, so a finding comes from an object, as it does in a gate.
 
 load helpers
 

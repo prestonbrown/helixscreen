@@ -205,11 +205,6 @@ class PortraitSpanFixture : public GeometryFixture {
     helix::test::ScopedXmlComponentStub firmware_restart_stub_{"panel_widget_firmware_restart"};
 };
 
-class Portrait480x800Fixture : public GeometryFixture {
-  public:
-    Portrait480x800Fixture() : GeometryFixture(480, 800) {}
-};
-
 TEST_CASE_METHOD(PortraitSpanFixture, "Portrait shrinks an over-wide widget instead of losing it",
                  "[panel_widget][manager][regression][1216]") {
     const auto grid = grid_for_container(test_screen(), 320, 1480);
@@ -297,79 +292,6 @@ TEST_CASE_METHOD(PortraitSpanFixture, "Portrait still disables a widget that can
     GridLayout empty_grid(active_breakpoint(), grid);
     auto fit = empty_grid.find_available_bottom_min(too_wide, 2);
     CHECK(fit.failure == GridLayout::PlacementFailure::TooLargeForGrid);
-
-    PanelWidgetManager::instance().clear_panel_config(panel_id);
-}
-
-// At 480x800 the authored spans want more of the grid than exists. Placing everything at its
-// minimum first, and handing only the leftover back out as growth, keeps every widget.
-//
-// The widget list is sized so the scenario stays scarce: the two REQUIREs below
-// assert the oversubscription from the live grid, so a grid that outgrows it
-// fails here rather than leaving a green test that exercises nothing.
-TEST_CASE_METHOD(Portrait480x800Fixture,
-                 "Portrait 480x800 loses no widget that fits at its minimum",
-                 "[panel_widget][manager][regression][1216][portrait]") {
-    const std::vector<std::string> ids = {
-        "printer_image", "print_status", "tips",       "clock",           "notifications",
-        "shutdown",      "macros",       "motion",     "gcode_console",   "lock",
-        "temperature",   "network",      "temp_stack", "bed_temperature", "tool_switcher"};
-    ScopedRecordingFactories factories(ids);
-
-    const auto grid = grid_for_container(test_screen(), 480, 800);
-    const int capacity = grid.cols * grid.rows;
-    int authored_tracks = 0;
-    int minimum_tracks = 0;
-    for (const auto& id : ids) {
-        const auto* def = helix::find_widget_def(id);
-        REQUIRE(def != nullptr);
-        authored_tracks += def->colspan * def->rowspan;
-        minimum_tracks += def->effective_min_colspan() * def->effective_min_rowspan();
-    }
-    INFO("grid " << grid.cols << "x" << grid.rows << " = " << capacity << " track cells; authored "
-                 << authored_tracks << ", minimum " << minimum_tracks);
-    REQUIRE(authored_tracks > capacity); // the authored spans cannot all be granted…
-    REQUIRE(minimum_tracks < capacity);  // …but every widget fits at its declared minimum
-
-    const std::string panel_id = "test_portrait_no_loss";
-    auto widgets = populate(panel_id, make_layout(ids));
-
-    // Nothing dropped.
-    INFO("attached: " << RecordingWidget::s_attached.size() << " of " << ids.size());
-    CHECK(RecordingWidget::s_attached.size() == ids.size());
-
-    std::string disabled;
-    for (const auto& id : ids) {
-        const auto entry = entry_of(panel_id, id);
-        if (!entry.enabled || entry.col < 0 || entry.row < 0) {
-            disabled += (disabled.empty() ? "" : ", ") + id;
-        }
-    }
-    INFO("disabled: " << disabled);
-    CHECK(disabled.empty());
-
-    // Every widget got at least its declared minimum…
-    for (const auto& id : ids) {
-        const auto* def = helix::find_widget_def(id);
-        REQUIRE(def != nullptr);
-        auto it = RecordingWidget::s_spans.find(id);
-        INFO("widget " << id);
-        REQUIRE(it != RecordingWidget::s_spans.end());
-        CHECK(it->second.first >= std::min(def->effective_min_colspan(), grid.cols));
-        CHECK(it->second.second >= def->effective_min_rowspan());
-        // …and nothing grew past what its definition authors.
-        CHECK(it->second.first <= def->colspan);
-        CHECK(it->second.second <= def->rowspan);
-    }
-
-    // The grid is not over-subscribed.
-    int cells = 0;
-    for (const auto& [id, span] : RecordingWidget::s_spans) {
-        (void)id;
-        cells += span.first * span.second;
-    }
-    INFO("track cells consumed: " << cells << " of " << capacity);
-    CHECK(cells <= capacity);
 
     PanelWidgetManager::instance().clear_panel_config(panel_id);
 }

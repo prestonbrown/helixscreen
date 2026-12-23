@@ -1,16 +1,9 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-/**
- * @file test_observer_factory.cpp
- * @brief Unit tests for observer factory helpers
- *
- * Tests the observe_* factory functions for correctness,
- * edge cases, and behavior preservation.
- */
 
+#include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/update_queue_test_access.h"
 #include "core/observer_factory.h"
+#include "core/observer_guard.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "print_lifecycle_state.h"
@@ -33,63 +26,9 @@ static void drain() {
     helix::ui::UpdateQueue::instance().drain();
 }
 
-// Test Panel Class - Mimics a real panel for testing
-
-struct TestPanel {
-    int int_value = 0;
-};
-
-// Deferred safety test — observer reassignment during notification
-
-TEST_CASE_METHOD(LVGLTestFixture, "Factory: observe<int> safe under observer reassignment",
-                 "[factory][observer][safety]") {
-    helix::Subject subject_a;
-    helix::Subject subject_b;
-    subject_a.init_int(0);
-    subject_b.init_int(100);
-
-    TestPanel panel;
-    ObserverGuard inner_guard;
-
-    // Outer observer reassigns inner_guard when notified — this is the
-    // exact pattern that caused the crash in issue #82.
-    inner_guard = observe<int>(
-        &subject_b, &panel, [](TestPanel* p, int value) { p->int_value = value; },
-        subject_never_freed());
-    drain();
-
-    auto outer_guard = observe<int>(
-        &subject_a, &panel,
-        [&inner_guard, &subject_b](TestPanel* p, int /*value*/) {
-            // Reassign inner observer — old one is destroyed here.
-            // With deferred execution, this is safe.
-            inner_guard = observe<int>(
-                &subject_b, p, [](TestPanel* pp, int v) { pp->int_value = v * 2; },
-                subject_never_freed());
-        },
-        subject_never_freed());
-    drain();
-
-    // Trigger the outer observer — should safely reassign inner
-    lv_subject_set_int(&subject_a, 1);
-    drain(); // outer fires, reassigns inner_guard
-    drain(); // inner's initial callback fires
-
-    // Now inner should use the new handler (value * 2)
-    lv_subject_set_int(&subject_b, 50);
-    drain();
-    REQUIRE(panel.int_value == 100); // 50 * 2
-
-    outer_guard.reset();
-    inner_guard.reset();
-}
-
 // Dispatch and teardown contract, pinned for every family
 
 namespace {
-bool queue_empty() {
-    return UpdateQueueTestAccess::queue_empty(helix::ui::UpdateQueue::instance());
-}
 
 struct Recorder {
     std::vector<int> ints;
@@ -141,111 +80,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Factory: a guard reset before drain drops the
 
     CHECK(rec.ints.empty());
     CHECK(rec.strings.empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Factory: deferred families deliver the value at notify time",
-                 "[factory][observer]") {
-    static char buf[16] = "";
-    helix::Subject int_subject;
-    helix::Subject str_subject;
-    int_subject.init_int(0);
-    str_subject.init_string(buf, nullptr, sizeof(buf), "");
-    Recorder rec;
-
-    auto g1 = observe<int>(
-        &int_subject, &rec, [](Recorder* r, int v) { r->ints.push_back(v); },
-        subject_never_freed());
-    auto g2 = observe<const char*>(
-        &str_subject, &rec, [](Recorder* r, const char* s) { r->strings.push_back(s); },
-        subject_never_freed());
-
-    // Subscription queues one call carrying the current value; nothing runs before drain.
-    CHECK(rec.ints.empty());
-    CHECK(rec.strings.empty());
-    CHECK_FALSE(queue_empty());
-    drain();
-    CHECK(rec.ints == std::vector<int>{0});
-    CHECK(rec.strings == std::vector<std::string>{""});
-
-    // Two notifications before one drain: each call sees its own value, in order, and the
-    // string is copied at notify time, not read back from the subject's buffer at drain.
-    lv_subject_set_int(&int_subject, 1);
-    lv_subject_set_int(&int_subject, 2);
-    lv_subject_set_string(&str_subject, "a");
-    lv_subject_set_string(&str_subject, "b");
-    CHECK(rec.ints.size() == 1);
-    drain();
-    CHECK(rec.ints == std::vector<int>{0, 1, 2});
-    CHECK(rec.strings == std::vector<std::string>{"", "a", "b"});
-
-    g1.reset();
-    g2.reset();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Factory: immediate families run inside the notification",
-                 "[factory][observer]") {
-    static char buf[16] = "";
-    helix::Subject int_subject;
-    helix::Subject str_subject;
-    int_subject.init_int(0);
-    str_subject.init_string(buf, nullptr, sizeof(buf), "");
-    drain();
-    Recorder rec;
-
-    auto g1 = observe<int>(
-        &int_subject, &rec, [](Recorder* r, int v) { r->ints.push_back(v); }, subject_never_freed(),
-        Dispatch::Immediate);
-    auto g2 = observe<const char*>(
-        &str_subject, &rec, [](Recorder* r, const char* s) { r->strings.push_back(s); },
-        subject_never_freed(), Dispatch::Immediate);
-    auto g3 = observe_print_state(
-        &int_subject, &rec,
-        [](Recorder* r, PrintJobState s) { r->ints.push_back(100 + static_cast<int>(s)); },
-        subject_never_freed(), Dispatch::Immediate);
-
-    // Subscription fires once, synchronously, and queues nothing.
-    CHECK(rec.ints == std::vector<int>{0, 100});
-    CHECK(rec.strings == std::vector<std::string>{""});
-    CHECK(queue_empty());
-
-    lv_subject_set_int(&int_subject, static_cast<int>(PrintJobState::PAUSED));
-    lv_subject_set_string(&str_subject, "now");
-    CHECK(rec.ints == std::vector<int>{0, 100, 2, 102});
-    CHECK(rec.strings == std::vector<std::string>{"", "now"});
-    CHECK(queue_empty());
-
-    g1.reset();
-    g2.reset();
-    g3.reset();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Factory: handler captures are freed after reset and drain",
-                 "[factory][observer][raii]") {
-    helix::Subject subject;
-    subject.init_int(0);
-    Recorder rec;
-    auto state = std::make_shared<int>(0);
-    std::weak_ptr<int> weak_state = state;
-    ObserverGuard guard;
-
-    SECTION("deferred") {
-        guard = observe<int>(
-            &subject, &rec, [state](Recorder*, int v) { *state = v; }, subject_never_freed());
-    }
-    SECTION("immediate") {
-        guard = observe<int>(
-            &subject, &rec, [state](Recorder*, int v) { *state = v; }, subject_never_freed(),
-            Dispatch::Immediate);
-    }
-    state.reset();
-    REQUIRE_FALSE(weak_state.expired());
-
-    // A notification may leave a queued call holding the handler; resetting the guard
-    // while it is pending must still free everything once the queue drains.
-    lv_subject_set_int(&subject, 3);
-    guard.reset();
-    drain();
-    CHECK(weak_state.expired());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -330,42 +164,93 @@ TEST_CASE_METHOD(LVGLTestFixture,
     self_guard = nullptr;
 }
 
-// A moved-from ObserverGuard must not run the cleanup its destination now owns.
+// ObserverGuard must not skip lv_observer_delete() for subjects
+//        StaticSubjectRegistry never frees.
 //
-// std::function's moved-from state is valid but UNSPECIFIED. libc++ keeps the
-// target when the callable fits its small-object buffer, and the observer
-// factories' `[ctx]() { delete ctx; }` does - one captured pointer. A source
-// that kept the cleanup frees the observer's context from its own destructor
-// while the destination keeps the observer attached to a live subject, so the
-// next lv_subject_notify() reads freed memory inside the synchronous observer
-// body. libstdc++ empties the source and hides it (prestonbrown/helixscreen#1446).
-TEST_CASE_METHOD(LVGLTestFixture, "ObserverGuard: a moved-from guard runs no cleanup",
-                 "[observer_cleanup][crash_hardening][1446]") {
-    helix::Subject subject;
-    subject.init_int(0);
-    auto noop = [](lv_observer_t*, lv_subject_t*) {};
-    int cleanups = 0;
+// invalidate_all() marks "the registry's subjects were just freed by
+// deinit_all()". Subjects the registry does NOT free, the file-static theme
+// globals (ui_breakpoint, ui_breakpoint_v, ui_is_portrait) are the live
+// examples, are reseeded in place, never freed, and their owners declare
+// that with ObserverGuard::mark_subject_teardown_exempt(). An epoch bump
+// elsewhere in the process must not suppress removal of an observer on such
+// a subject. A suppressed removal frees the observer context while the
+// observer stays on the live subject; the next lv_subject_notify() then
+// reads the freed context.
 
-    SECTION("move construction") {
-        std::optional<ObserverGuard> dst;
-        {
-            ObserverGuard src(&subject, noop, &cleanups, [&cleanups]() { cleanups++; });
-            dst.emplace(std::move(src));
+namespace {
+
+struct CountingPanel {
+    int notifications = 0;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "ObserverGuard removes its observer from a live subject after invalidate_all",
+                 "[observer][raii][crash_hardening]") {
+    struct Row {
+        const char* name;
+        bool exempt;        // standalone subject its owner declared never freed
+        bool owner_token;   // else subject_never_freed()
+        bool created_after; // observer attached after invalidate_all()
+    };
+    const Row rows[] = {
+        {"teardown-exempt subject", true, false, false},
+        {"owner's token", false, true, false},
+        {"created after invalidate_all", false, false, true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        helix::Subject subject;
+        subject.init_int(0);
+        if (row.exempt) {
+            ObserverGuard::mark_subject_teardown_exempt(&subject);
         }
-        // src is gone; the context it was constructed with belongs to dst now.
-        CHECK(cleanups == 0);
-        dst.reset();
-        CHECK(cleanups == 1);
+        SubjectLifetime token = std::make_shared<bool>(true);
+        CountingPanel panel;
+        if (row.created_after) {
+            ObserverGuard::invalidate_all();
+        }
+        ObserverGuard guard = helix::ui::observe<int>(
+            &subject, &panel, [](CountingPanel* p, int /*v*/) { p->notifications++; },
+            row.owner_token ? token : subject_never_freed());
+        REQUIRE(lv_ll_get_len(&subject.get()->subs_ll) == 1);
+        if (!row.created_after) {
+            ObserverGuard::invalidate_all();
+        }
+
+        guard.reset();
+        // Skipping removal orphans the node on a live subject with a freed context.
+        REQUIRE(lv_ll_get_len(&subject.get()->subs_ll) == 0);
+
+        drain();
+        panel.notifications = 0;
+        lv_subject_set_int(&subject, 99);
+        drain();
+        CHECK(panel.notifications == 0);
+        subject.reset();
     }
+}
 
-    SECTION("move assignment") {
-        ObserverGuard dst;
-        {
-            ObserverGuard src(&subject, noop, &cleanups, [&cleanups]() { cleanups++; });
-            dst = std::move(src);
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "ObserverGuard skips removal once the owner flips its token, or gave none",
+                 "[observer][raii][crash_hardening]") {
+    for (const bool has_token : {true, false}) {
+        CAPTURE(has_token);
+        helix::Subject subject;
+        subject.init_int(0);
+        SubjectLifetime token = has_token ? std::make_shared<bool>(true) : SubjectLifetime{};
+        CountingPanel panel;
+        ObserverGuard guard = helix::ui::observe<int>(
+            &subject, &panel, [](CountingPanel* p, int /*v*/) { p->notifications++; }, token);
+        ObserverGuard::invalidate_all();
+        if (token) {
+            *token = false;
         }
-        CHECK(cleanups == 0);
-        dst.reset();
-        CHECK(cleanups == 1);
+        subject.reset();
+        guard.reset();
+        // The subject was freed, so its list is empty and reset() left it alone.
+        CHECK(lv_ll_get_len(&subject.get()->subs_ll) == 0);
+        CHECK_FALSE(static_cast<bool>(guard));
     }
 }

@@ -3,21 +3,30 @@
 
 #include "ui_history_list_view.h"
 #include "ui_nav_manager.h"
+#include "ui_overlay_timelapse_videos.h"
 #include "ui_panel_history_list.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_fixtures.h"
 #include "../test_helpers/history_list_panel_test_access.h"
+#include "../ui_test_utils.h"
 #include "core/data_root_resolver.h"
+#include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "display_format.h"
 #include "display_settings_manager.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "locale_formats.h"
 #include "lvgl.h"
+#include "moonraker_types.h"
+#include "print_history_data.h"
 #include "region_defaults.h"
 #include "thumbnail_cache.h"
+#include "timelapse_state.h"
 #include "translation_loader.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -80,34 +89,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "HistoryListView - container deletion drops 
     process_lvgl(50);
     REQUIRE(view.is_initialized() == true);
     REQUIRE(lv_obj_get_child_count(container_b) > 0);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "HistoryListView - late deletion of a replaced container keeps the new pool",
-                 "[history_list_view][ui_integration][hot-reload]") {
-    // The rebuild path frees the old subtree DEFERRED (safe_delete_subtree →
-    // safe_delete_deferred), so the old container's LV_EVENT_DELETE can land
-    // after setup() already re-pointed the view at the replacement.
-    HistoryListView view;
-    lv_obj_t* container_a = make_scroll_container(test_screen());
-    view.setup(container_a, nullptr, [](size_t) {});
-    view.populate(make_test_jobs(10));
-    process_lvgl(50);
-
-    lv_obj_t* container_b = make_scroll_container(test_screen());
-    view.setup(container_b, nullptr, [](size_t) {});
-    view.populate(make_test_jobs(10));
-    process_lvgl(50);
-    REQUIRE(view.is_initialized() == true);
-    const uint32_t children_b = lv_obj_get_child_count(container_b);
-    REQUIRE(children_b > 0);
-
-    lv_obj_delete(container_a);
-    process_lvgl(50);
-
-    REQUIRE(view.is_initialized() == true);
-    REQUIRE(view.container() == container_b);
-    REQUIRE(lv_obj_get_child_count(container_b) == children_b);
 }
 
 namespace {
@@ -292,4 +273,244 @@ TEST_CASE_METHOD(
         }
     }
     std::filesystem::remove(planted);
+}
+
+using helix::count_trend_buckets;
+
+// Moonraker leaves end_time null, parsed as 0, on interrupted and in_progress
+// rows; the trend chart places those by start_time (prestonbrown/helixscreen#1713).
+
+namespace {
+
+constexpr double kNow = 1'800'000'000.0;
+constexpr double kDay = 86400.0;
+
+PrintHistoryJob job_at(double start_time, double end_time) {
+    PrintHistoryJob job;
+    job.start_time = start_time;
+    job.end_time = end_time;
+    return job;
+}
+
+} // namespace
+
+TEST_CASE("count_trend_buckets places one job by its end_time, else its start_time",
+          "[history][dashboard][trend]") {
+    const struct {
+        const char* what;
+        PrintHistoryJob job;
+        bool all_time;
+        std::vector<int> counts;
+    } cases[] = {
+        {"end_time 0: by start", job_at(kNow - 3600.0, 0.0), false, {0, 0, 0, 0, 0, 0, 1}},
+        {"finished: by end",
+         job_at(kNow - 2.5 * kDay, kNow - 1.5 * kDay),
+         false,
+         {0, 0, 0, 0, 0, 1, 0}},
+        {"no timestamps: uncounted", job_at(0.0, 0.0), true, std::vector<int>(7, 0)},
+        {"older than a fixed window: dropped", job_at(kNow - 8 * kDay, kNow - 7.5 * kDay), false,
+         std::vector<int>(7, 0)},
+    };
+    for (const auto& c : cases) {
+        INFO(c.what);
+        CHECK(count_trend_buckets({c.job}, kNow, 7, kDay, c.all_time) == c.counts);
+    }
+}
+
+TEST_CASE("count_trend_buckets: all time spans from the oldest job and keeps it",
+          "[history][dashboard][trend]") {
+    // The oldest job is an interrupted one, so only its start_time says how far
+    // back the span reaches.
+    const std::vector<PrintHistoryJob> jobs = {
+        job_at(kNow - 120 * kDay, 0.0),
+        job_at(kNow - 66 * kDay, kNow - 65 * kDay),
+        job_at(kNow - 2 * kDay, kNow - kDay),
+    };
+    const auto counts = count_trend_buckets(jobs, kNow, 12, kDay, true);
+    REQUIRE(counts == std::vector<int>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1});
+}
+
+// std::sort needs a strict weak ordering; a comparator that answers true for
+// equal keys lets it run past the vector (prestonbrown/helixscreen#1713).
+
+namespace {
+
+PrintHistoryJob row(const std::string& filename, double start_time, double total_duration) {
+    PrintHistoryJob job;
+    job.job_id = filename + std::to_string(start_time);
+    job.filename = filename;
+    job.start_time = start_time;
+    job.total_duration = total_duration;
+    return job;
+}
+
+} // namespace
+
+TEST_CASE("history_sort_before is a strict weak ordering", "[history][sort]") {
+    const auto column =
+        GENERATE(HistorySortColumn::DATE, HistorySortColumn::DURATION, HistorySortColumn::FILENAME);
+    const auto direction = GENERATE(HistorySortDirection::ASC, HistorySortDirection::DESC);
+
+    const PrintHistoryJob low = row("a.gcode", 100.0, 10.0);
+    const PrintHistoryJob high = row("b.gcode", 200.0, 20.0);
+    const PrintHistoryJob low_again = row("a.gcode", 100.0, 10.0);
+
+    for (const auto* x : {&low, &high}) {
+        REQUIRE_FALSE(helix::history_sort_before(*x, *x, column, direction));
+    }
+    REQUIRE_FALSE(helix::history_sort_before(low, low_again, column, direction));
+    REQUIRE_FALSE(helix::history_sort_before(low_again, low, column, direction));
+
+    const bool low_first = helix::history_sort_before(low, high, column, direction);
+    const bool high_first = helix::history_sort_before(high, low, column, direction);
+    REQUIRE(low_first != high_first);
+    REQUIRE(low_first == (direction == HistorySortDirection::ASC));
+}
+
+using helix::ui::HistoryListPanelTestAccess;
+
+namespace {
+
+PrintHistoryJob job(const std::string& filename) {
+    PrintHistoryJob j;
+    j.job_id = filename;
+    j.filename = filename;
+    return j;
+}
+
+FileInfo video(const std::string& filename) {
+    FileInfo f;
+    f.filename = filename;
+    f.is_dir = false;
+    return f;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(XMLTestFixture, "History timelapse association matches a job to its video",
+                 "[history][timelapse][filename]") {
+    const struct {
+        const char* job;
+        const char* file;
+        const char* expected; // empty: left unmatched
+    } rows[] = {
+        {"classic.gcode", "classic_20260101-120000.mp4", "timelapse/classic_20260101-120000.mp4"},
+        {"benchy.3mf", "benchy_20260102-120000.mp4", "timelapse/benchy_20260102-120000.mp4"},
+        {"PART.GCODE", "part_20260103-120000.mp4", "timelapse/part_20260103-120000.mp4"},
+        {"sub/dir/tower.gco", "tower_20260104-120000.mp4", "timelapse/tower_20260104-120000.mp4"},
+        {"bracket.g", "bracket_20260105-120000.mp4", "timelapse/bracket_20260105-120000.mp4"},
+        {"lonely.3mf", "something_else_20260101.mp4", ""},
+        {"benchy.3mf", "benchy_20260102-120000.jpg", ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.job << " beside " << row.file);
+        HistoryListPanel panel;
+        HistoryListPanelTestAccess::set_jobs(panel, {job(row.job)});
+        panel.associate_timelapse_files({video(row.file)});
+
+        const PrintHistoryJob matched = HistoryListPanelTestAccess::jobs(panel).front();
+        CHECK(matched.has_timelapse == (row.expected[0] != '\0'));
+        CHECK(matched.timelapse_filename == row.expected);
+    }
+}
+
+// "View Timelapse" on a history record opens the timelapse browser.
+//
+// A toast naming the file is a control that does nothing
+// (prestonbrown/helixscreen#1373), so the button hands the file to
+// the timelapse browser, which owns player detection and playback; on a host
+// without a player the browser is still what opens.
+
+namespace {
+
+PrintHistoryJob timelapse_job() {
+    PrintHistoryJob j;
+    j.job_id = "id-benchy";
+    j.filename = "benchy.gcode";
+    j.status = PrintJobStatus::COMPLETED;
+    j.has_timelapse = true;
+    j.timelapse_filename = "benchy_20260907.mp4";
+    return j;
+}
+
+class HistoryTimelapseFixture : public LVGLUITestFixture {
+  public:
+    HistoryTimelapseFixture() {
+        animations_were_enabled_ = DisplaySettingsManager::instance().get_animations_enabled();
+        DisplaySettingsManager::instance().set_animations_enabled(false);
+
+        // Slot 0 of the navigation stack is the active main panel; an overlay
+        // pushed over nothing would sit there and read as the base.
+        home_widget_ = lv_obj_create(test_screen());
+        lv_obj_t* panels[kUiPanelCount] = {nullptr};
+        panels[static_cast<int>(helix::PanelId::Home)] = home_widget_;
+        NavigationManager::instance().set_panels(panels);
+
+        // The browser is a real overlay: its XML, the subjects it binds, and
+        // the global instance open_timelapse_video() reaches for.
+        lv_xml_register_component_from_file("A:ui_xml/overlay_panel.xml");
+        lv_xml_register_component_from_file("A:ui_xml/components/progress_bar.xml");
+        lv_xml_register_component_from_file("A:ui_xml/timelapse_videos_overlay.xml");
+        helix::TimelapseState::instance().init_subjects();
+        init_global_timelapse_videos(api());
+    }
+
+    ~HistoryTimelapseFixture() override {
+        while (NavigationManager::instance().has_open_overlays()) {
+            NavigationManager::instance().go_back();
+            settle();
+        }
+        // The global overlay captured this fixture's API at init; the next case
+        // builds its own.
+        StaticPanelRegistry::instance().destroy_all();
+        helix::TimelapseState::instance().deinit_subjects();
+        DisplaySettingsManager::instance().set_animations_enabled(animations_were_enabled_);
+    }
+
+    static void settle() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    static bool browser_open() {
+        auto names = NavigationManager::instance().overlay_stack_names();
+        return std::find(names.begin(), names.end(), "timelapse_videos_overlay") != names.end();
+    }
+
+    HistoryListPanel panel;
+
+  private:
+    lv_obj_t* home_widget_ = nullptr;
+    bool animations_were_enabled_ = true;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(HistoryTimelapseFixture, "View Timelapse opens the timelapse browser",
+                 "[history][timelapse][overlay][1373]") {
+    REQUIRE(helix::ui::timelapse_viewer_available());
+    HistoryListPanelTestAccess::select_job(panel, {timelapse_job()}, 0);
+    REQUIRE_FALSE(browser_open());
+
+    HistoryListPanelTestAccess::handle_view_timelapse(panel);
+    settle();
+
+    CHECK(browser_open());
+}
+
+TEST_CASE_METHOD(HistoryTimelapseFixture, "View Timelapse without a video says so",
+                 "[history][timelapse]") {
+    std::vector<std::string> warnings;
+    helix::ui::set_test_notification_warning_hook(
+        [&warnings](const std::string& message) { warnings.push_back(message); });
+    PrintHistoryJob job = timelapse_job();
+    job.has_timelapse = false;
+    job.timelapse_filename.clear();
+    HistoryListPanelTestAccess::select_job(panel, {job}, 0);
+
+    HistoryListPanelTestAccess::handle_view_timelapse(panel);
+    settle();
+    helix::ui::set_test_notification_warning_hook(nullptr);
+
+    CHECK_FALSE(browser_open());
+    CHECK(warnings.size() == 1);
 }

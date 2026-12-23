@@ -17,14 +17,6 @@ namespace helix {
 // _for_testing() accessor.
 class MoonrakerClientTestAccess {
   public:
-    // True once install_ws_callbacks() has run for this client. The guard
-    // ws_callbacks_installed_ is what ensures the inherited onopen/onmessage/onclose
-    // std::functions are assigned exactly once and never reassigned per connect()
-    // (the reassignment was the UAF in bundle UK9QCFY3).
-    static bool callbacks_installed(const MoonrakerClient& c) {
-        return c.ws_callbacks_installed_;
-    }
-
     // Force connection_state_ without a socket, so tests can exercise gates that
     // read get_connection_state() (e.g. MoonrakerAPI::execute_gcode's klippy-halt
     // gate, which may only speak for a printer we are actually connected to).

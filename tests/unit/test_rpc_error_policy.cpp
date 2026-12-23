@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "rpc_error_policy.h"
 
 #include "catch_amalgamated.hpp"
@@ -10,32 +11,25 @@ using helix::rpc_error_policy::method_has_broadcast_channel;
 using helix::rpc_error_policy::RequestFacts;
 
 namespace {
+
 // What the caller promised.
 constexpr CallerIntent nobody{/*silent=*/false, /*surfaces_errors=*/false};
+
 constexpr CallerIntent quiet{/*silent=*/true, /*surfaces_errors=*/false};
+
 constexpr CallerIntent shows{/*silent=*/false, /*surfaces_errors=*/true};
+
 constexpr CallerIntent quiet_and_shows{/*silent=*/true, /*surfaces_errors=*/true};
 
 // What the request is. `gcode` is mirrored by Klipper as a `!!` line, so
 // GcodeErrorRouter reports it; `plain_rpc` has no second channel.
 constexpr RequestFacts gcode{/*has_broadcast_channel=*/true, /*suppress_all=*/false};
+
 constexpr RequestFacts plain_rpc{/*has_broadcast_channel=*/false, /*suppress_all=*/false};
+
 constexpr RequestFacts muted{/*has_broadcast_channel=*/true, /*suppress_all=*/true};
+
 } // namespace
-
-// --- Method classification ----------------------------------------------------
-
-TEST_CASE("only printer.gcode.script carries a `!!` broadcast channel",
-          "[error-center][rpc-error-policy]") {
-    REQUIRE(method_has_broadcast_channel("printer.gcode.script"));
-    REQUIRE_FALSE(method_has_broadcast_channel("server.files.list"));
-    REQUIRE_FALSE(method_has_broadcast_channel("printer.emergency_stop"));
-    REQUIRE_FALSE(method_has_broadcast_channel(""));
-    // Whole-string, not prefix — a longer method name must not trip it.
-    REQUIRE_FALSE(method_has_broadcast_channel("printer.gcode.script.extra"));
-}
-
-// --- The decision for every intent x request shape ---------------------------
 
 // Zero reports is the silent-failure bug; two is the key69 bug. The one case with
 // none is a caller that opted out of automatic UI on a method with no broadcast

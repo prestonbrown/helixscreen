@@ -1,9 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# `make t` runs the test binary under a timeout, so a hung binary fails the
-# target instead of holding it forever. The binary is a fake; test-build is
-# marked up to date (-o) so make runs only the t recipe.
 
 bats_require_minimum_version 1.5.0
 load helpers

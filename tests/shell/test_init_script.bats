@@ -34,26 +34,21 @@ _kill_started() {
     return 0
 }
 
-@test "init start creates a missing pid directory and reports the start" {
-    local rd="$BATS_TEST_TMPDIR/chroot/var/run"
-    _run_init_start "$rd"
-    _kill_started "$rd/helixscreen.pid"
-
-    [ "$status" -eq 0 ] || fail "start failed: $output"
-    lacks "Failed to start" "$output"
-    [ -s "$rd/helixscreen.pid" ] || fail "no pid file in the created directory"
-}
-
-@test "init start keeps its pid file in TMPDIR when the run dir is a dangling link" {
-    local rd="$BATS_TEST_TMPDIR/chroot/var/run"
-    mkdir -p "$BATS_TEST_TMPDIR/chroot/var" "$BATS_TEST_TMPDIR/tmp"
-    ln -s ../run "$rd"
-    _run_init_start "$rd"
-    _kill_started "$BATS_TEST_TMPDIR/tmp/helixscreen.pid"
-
-    [ "$status" -eq 0 ] || fail "start failed: $output"
-    lacks "Failed to start" "$output"
-    [ -s "$BATS_TEST_TMPDIR/tmp/helixscreen.pid" ] || fail "no pid file in TMPDIR"
+@test "init start creates a missing pid directory, or uses TMPDIR when the run dir is a dangling link" {
+    local rd pid
+    for rd in "$BATS_TEST_TMPDIR/chroot/var/run" "$BATS_TEST_TMPDIR/dangling/var/run"; do
+        pid="$rd/helixscreen.pid"
+        if [[ $rd == */dangling/* ]]; then
+            mkdir -p "${rd%/run}" "$BATS_TEST_TMPDIR/tmp"
+            ln -s ../run "$rd"
+            pid="$BATS_TEST_TMPDIR/tmp/helixscreen.pid"
+        fi
+        _run_init_start "$rd"
+        _kill_started "$pid"
+        [ "$status" -eq 0 ] || fail "$rd: start failed: $output"
+        lacks "Failed to start" "$output"
+        [ -s "$pid" ] || fail "$rd: no pid file at $pid"
+    done
 }
 
 # HOME is where the config backup lives; BusyBox init may not set it.
@@ -120,12 +115,9 @@ _run_init_start_k1() { # sandbox-root
 
 # Without pidof (Z-Mod's chroot ships none)
 
-# The script with no pidof to call: the mock answers as the shell does for a
-# missing command. Processes are found through a fake /proc whose entries name
-# sleeps this test started, so nothing outside the test can match.
-# $2 "absent": the copy names a pidof that cannot exist, since the suite's
-# sandbox keeps a pidof on PATH; otherwise the mock answers 127, as the shell
-# does for a command it cannot find.
+# A copy of the script with no pidof to call, and a fake /proc whose entries name
+# sleeps this test started. $2 "absent": name a pidof that cannot exist, since
+# the suite's sandbox keeps one on PATH; else the mock answers 127.
 _init_without_pidof() { # sandbox-root [absent]
     local S="$1" T="$1/inst"
     mkdir -p "$T/bin" "$T/config" "$S/run" "$S/proc"
@@ -169,6 +161,13 @@ _stop_without_pidof() { # mode
     _running "$wd" && wd_alive=1
     _running "$app" && app_alive=1
     _running "$decoy" && decoy_alive=1
+    sleep 300 & local live=$!
+    _fake_proc "$S" "$live" helix-screen
+    local stop_status=$status stop_output=$output
+    HOME="$S/home" HELIX_PROC_ROOT="$S/proc" run sh "$S/inst/config/helixscreen.init" status
+    kill "$live" 2>/dev/null || true
+    [ "$status" -eq 0 ] || fail "status said not running: $output"
+    status=$stop_status output=$stop_output
     kill "$wd" "$app" "$decoy" 2>/dev/null || true
 
     [ "$status" -eq 0 ] || fail "stop failed: $output"
@@ -178,20 +177,8 @@ _stop_without_pidof() { # mode
     lacks "pidof-called" "$output"
 }
 
-@test "init stop with no pidof on PATH at all ends the watchdog and app it finds in /proc" {
+@test "init stop and status with no pidof find the watchdog and app in /proc" {
     _stop_without_pidof absent
-}
-
-@test "init status without pidof reports an app it finds in /proc" {
-    local S="$BATS_TEST_TMPDIR/s" app
-    _init_without_pidof "$S"
-    sleep 300 & app=$!
-    _fake_proc "$S" "$app" helix-screen
-
-    HOME="$S/home" HELIX_PROC_ROOT="$S/proc" run sh "$S/inst/config/helixscreen.init" status
-    kill "$app" 2>/dev/null || true
-
-    [ "$status" -eq 0 ] || fail "status said not running: $output"
 }
 
 # PATH

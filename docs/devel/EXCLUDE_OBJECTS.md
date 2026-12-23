@@ -588,13 +588,13 @@ Tests are run with:
 | File | Tag | What it Tests |
 |------|-----|---------------|
 | `tests/unit/test_print_exclude_object_manager.cpp` | `[exclude_object]` | Exclusion state machine driven through the real `PrintExcludeObjectManager`: confirm, cancel, undo, timer, API, sync |
-| `tests/unit/test_exclude_object_long_press_gate.cpp` | `[exclude_object]` | Long-press gate: pending object, timer arming, clear; every dismissal of the confirm clears the guard (`[dismiss]`) |
-| `tests/unit/test_printer_switch_clears_objects.cpp` | `[exclude_object]` | `PrinterExcludedObjectsState`: a printer switch clears every field and bumps both versions; the excluded set bumps its version only when it changes |
-| `tests/unit/test_moonraker_api_exclude_object.cpp` | `[security]`, `[mock]` | Input validation, injection prevention, mock client integration |
+| `tests/unit/test_exclude_object_interaction.cpp` | `[exclude_object]` | Long-press gate: pending object, timer arming, clear; every dismissal of the confirm clears the guard (`[dismiss]`) |
+| `tests/unit/test_printer_state_parts.cpp` | `[exclude_object]` | `PrinterExcludedObjectsState`: a printer switch clears every field and bumps both versions; the excluded set bumps its version only when it changes |
+| `tests/unit/test_moonraker_api_guards.cpp` | `[security]`, `[mock]` | Input validation, injection prevention, mock client integration |
 | `tests/unit/test_exclude_object_badges.cpp` | `[exclude_badges]` | Badge numbering by defined order, flags, anchor fallback chain, map badge numbering with a bbox-less object; the viewer's draw pass (drawn-top Z, off-screen skip, no stale pick targets), pick precedence (badge over geometry, top badge wins, excluded not pickable), equal badges not invalidating, exclusion dropping selection, the 3D shown-image transform |
 | `tests/unit/test_print_status_exclude_badges.cpp` | `[exclude_badges]` | Panel lifecycle: badges appear with the side list, match its chips, follow version bumps, clear on close |
 | `tests/unit/test_exclude_object_side_list.cpp` | `[exclude_side_list]` | Rows restyle in place, keep scroll and height as the printing object moves |
-| `tests/unit/test_exclude_mode_controller.cpp` | `[exclude_mode]` | The shared exclude mode: list and map over the host's card, taps reaching the host |
+| `tests/unit/test_exclude_object_interaction.cpp` | `[exclude_mode]` | The shared exclude mode: list and map over the host's card, taps reaching the host |
 | `tests/unit/test_pre_start_exclude.cpp` | `[pre_start_exclude]` | Pick rules (availability, name matching, every-object check, merge) and the after-start send |
 | `tests/unit/test_print_select_pre_start_exclude.cpp` | `[pre_start_exclude][start]` | Picks captured at the Print tap, sent only after the start is confirmed on the direct and remap paths, held across a failed start, refused when every object is picked, dropped by a queued start |
 

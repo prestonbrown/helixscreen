@@ -1,14 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_reprint_gates.cpp
- * @brief Print Status's Reprint asks the pre-print gates before it starts.
- *
- * Run with: ./build/bin/helix-tests "[reprint_gates]"
- *
- * The reprint goes through Print Files' own controller, as Print Status sends
- * it, so the file Print Files has open never answers for the reprinted one.
- */
+// Copyright (C) 2025-2026 356C LLC
 
 #include "ui_modal.h"
 #include "ui_panel_print_select.h"
@@ -31,8 +22,10 @@
 #include "moonraker_client_mock.h"
 #include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
+#include "published_hold.h"
 
 #include <array>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -40,6 +33,12 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::PlantedGcode;
+using HeadLoad = std::pair<uint32_t, float>;
+
+// Print Status's Reprint asks the pre-print gates before it starts.
+//
+// The reprint goes through Print Files' own controller, as Print Status sends
+// it, so the file Print Files has open never answers for the reprinted one.
 
 namespace {
 
@@ -278,7 +277,6 @@ TEST_CASE_METHOD(ReprintGatesFixture, "a reprint whose file checks stall gives u
 namespace {
 
 /// A U1's heads, from head 0 up, as {color, grams on the spool}.
-using HeadLoad = std::pair<uint32_t, float>;
 
 /// Seeds @p u1's heads: each color through the firmware's own frame, each
 /// spool's weight as the user enters it, the only place a U1 has one.
@@ -439,4 +437,32 @@ TEST_CASE_METHOD(ReprintGatesFixture, "a large reprint's file read gets time for
     settle();
     CHECK(errors == 1);
     CHECK(start_params.empty());
+}
+
+TEST_CASE("republish_held publishes the next image before it lets go of the old",
+          "[print_select][detail_view][published_hold]") {
+    std::weak_ptr<int> old_alive;
+    std::vector<bool> old_alive_at_publish;
+    std::vector<int> published;
+    auto publish = [&](const std::shared_ptr<int>& next) {
+        old_alive_at_publish.push_back(!old_alive.expired());
+        published.push_back(next ? *next : 0);
+    };
+
+    std::shared_ptr<int> held = std::make_shared<int>(1);
+    old_alive = held;
+    helix::republish_held(held, std::make_shared<int>(2), publish);
+    REQUIRE(published == std::vector<int>{2});
+    CHECK(old_alive_at_publish.front()); // still readable while the widget switched
+    CHECK(old_alive.expired());          // and released once it had
+    REQUIRE(held);
+    CHECK(*held == 2);
+
+    // Releasing publishes nothing, then frees.
+    old_alive = held;
+    helix::republish_held(held, std::shared_ptr<int>(), publish);
+    CHECK(published.back() == 0);
+    CHECK(old_alive_at_publish.back());
+    CHECK(old_alive.expired());
+    CHECK_FALSE(held);
 }

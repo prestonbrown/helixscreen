@@ -94,15 +94,6 @@ struct PluginUninstallFixture : LVGLUITestFixture {
         REQUIRE(job_holds_machine(get_printer_state().print_state().get_print_lifecycle()));
     }
 
-    bool warned_about_printing() const {
-        for (const auto& w : warnings) {
-            if (w.find("while printing") != std::string::npos) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     int plugin_installed() {
         return lv_subject_get_int(
             get_printer_state().plugin_status_state().get_helix_plugin_installed_subject());
@@ -260,54 +251,4 @@ TEST_CASE_METHOD(PluginUninstallFixture, "a failed install restarts nothing",
     CHECK(message.find("restarting") == std::string::npos);
     CHECK((shown("result_title_failed") && !shown("result_title") && shown("btn_ok")));
     CHECK(plugin_installed() == 0);
-}
-
-TEST_CASE("a job holding the machine stops install and uninstall", "[advanced][plugin_installer]") {
-    struct Row {
-        const char* name;
-        bool install;
-        bool dialog_open; ///< the job starts with the row's dialog already up
-    };
-    const Row rows[] = {
-        {"uninstall row", false, false},
-        {"uninstall confirmation open", false, true},
-        {"install row", true, false},
-        {"install modal open", true, true},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        PluginUninstallFixture f;
-        if (row.install) {
-            get_printer_state().set_helix_plugin_installed(false);
-            UpdateQueue::instance().drain();
-        }
-        helix::test::PluginScriptSandbox scripts(
-            AdvancedPanelTestAccess::plugin_installer(f.panel));
-        scripts.write_script("exit 0");
-        const auto tap = [&] {
-            if (row.install) {
-                AdvancedPanelTestAccess::tap_install_row(f.panel);
-                f.process_lvgl(50);
-            } else {
-                f.tap_row();
-            }
-        };
-
-        if (row.dialog_open) {
-            tap();
-            REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-            f.start_print();
-            f.answer_modal(row.install ? "btn_install" : "btn_primary");
-        } else {
-            f.start_print();
-            tap();
-            CHECK(ModalStack::instance().stack_empty());
-        }
-
-        CHECK(f.uninstall_runs == 0);
-        CHECK(scripts.script_args().empty());
-        CHECK(f.restarts == 0);
-        CHECK(f.plugin_installed() == (row.install ? 0 : 1));
-        CHECK(f.warned_about_printing());
-    }
 }

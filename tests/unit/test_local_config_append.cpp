@@ -88,22 +88,6 @@ const char* VENDOR = "[server]\n"
 
 } // namespace
 
-TEST_CASE("append leaves a config that already has the include alone", "[local_append]") {
-    // Its own output, and a hand-written line with odd spacing.
-    for (const std::string& body : {std::string(VENDOR) + kInclude + "\n",
-                                    std::string("   ") + kInclude + "   \n[server]\n"}) {
-        CAPTURE(body);
-        TempDir tmp;
-        const std::string path = tmp.file("moonraker.conf");
-        write_file(path, body);
-
-        std::string err;
-        REQUIRE(append_include_to_local_config(path, TARGET, err));
-        CHECK(helix::text_io::read_file(path).value_or("") == body);
-        CHECK(err.empty());
-    }
-}
-
 TEST_CASE("a different include target is not mistaken for ours", "[local_append]") {
     TempDir tmp;
     const std::string path = tmp.file("moonraker.conf");
@@ -129,28 +113,6 @@ TEST_CASE("a config with no trailing newline still gets a well-formed include", 
     // The include must start its own line, or it becomes part of "host: 0.0.0.0".
     CHECK(after.find(std::string("\n") + kInclude) != std::string::npos);
     CHECK(after.rfind("[server]\nhost: 0.0.0.0", 0) == 0);
-}
-
-TEST_CASE("a missing config is an error, not a file we create", "[local_append]") {
-    TempDir tmp;
-    const std::string path = tmp.file("nope.conf");
-
-    std::string err;
-    CHECK_FALSE(append_include_to_local_config(path, TARGET, err));
-    CHECK_FALSE(err.empty());
-    // Creating Moonraker's config from nothing would replace a file we failed to
-    // read with one that defines no [server] at all.
-    CHECK_FALSE(fs::exists(path));
-}
-
-TEST_CASE("an empty include target is refused", "[local_append]") {
-    TempDir tmp;
-    const std::string path = tmp.file("moonraker.conf");
-    write_file(path, VENDOR);
-
-    std::string err;
-    CHECK_FALSE(append_include_to_local_config(path, "", err));
-    CHECK(helix::text_io::read_file(path).value_or("") == VENDOR);
 }
 
 TEST_CASE("an unwritable directory fails without damaging the original", "[local_append]") {

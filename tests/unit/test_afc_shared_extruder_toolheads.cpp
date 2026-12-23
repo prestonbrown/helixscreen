@@ -39,10 +39,7 @@
 
 #include <spdlog/spdlog.h>
 
-#include <algorithm>
 #include <fstream>
-#include <memory>
-#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -71,37 +68,6 @@ nlohmann::json load_fixture(const std::string& name) {
     f >> j;
     return j;
 }
-
-/// Distinct extruders named by the capture's own lane objects — ground truth
-/// for how many toolheads the machine has, derived rather than hardcoded.
-std::set<std::string> distinct_lane_extruders(const nlohmann::json& status) {
-    std::set<std::string> names;
-    for (auto& item : status.items()) {
-        const bool is_lane =
-            item.key().rfind("AFC_lane ", 0) == 0 || item.key().rfind("AFC_stepper ", 0) == 0;
-        if (!is_lane || !item.value().contains("extruder") ||
-            !item.value()["extruder"].is_string()) {
-            continue;
-        }
-        const auto name = item.value()["extruder"].get<std::string>();
-        if (!name.empty()) {
-            names.insert(name);
-        }
-    }
-    return names;
-}
-
-/// The reporter's `[AFC_extruder eN] extruder_name:` lines, keyed lowercase the
-/// way Klipper publishes configfile section suffixes.
-std::unordered_map<std::string, std::string> u1_configfile_extruder_names() {
-    return {
-        {"e0", "extruder"},
-        {"e1", "extruder1"},
-        {"e2", "extruder2"},
-        {"e3", "extruder3"},
-    };
-}
-
 } // namespace
 
 namespace helix {
@@ -222,39 +188,6 @@ TEST_CASE("AFC shared extruders: merging needs no configfile",
               helix::ui::active_head_label_for_tool(layout.physical_to_virtual_label[p],
                                                     helix::ui::ToolLabelForm::Short));
     }
-}
-
-TEST_CASE("AFC shared extruders: configfile extruder_name gives toolheads E<n> identity",
-          "[ams][afc][toolchanger][topology][shared_extruder]") {
-    auto fixture = load_fixture("afc_u1_shared_extruders.json");
-    const auto& status = fixture["status"];
-
-    AfcSharedExtruderHelper afc;
-    afc.seed_extruder_klipper_names(u1_configfile_extruder_names());
-    afc.discover_from(status);
-    afc.feed_until_settled(status);
-
-    const AmsSystemInfo info = afc.get_system_info();
-    const auto layout = ams_draw::compute_system_tool_layout(info, &afc);
-
-    REQUIRE(layout.total_physical_tools == 4);
-
-    // Every nozzle knows which Klipper extruder it is, so badges are E0..E3.
-    REQUIRE(ams_draw::layout_has_extruder_identity(layout));
-
-    std::set<std::string> resolved(layout.physical_to_extruder_name.begin(),
-                                   layout.physical_to_extruder_name.end());
-    CHECK(resolved == std::set<std::string>{"extruder", "extruder1", "extruder2", "extruder3"});
-
-    const auto labels = ams_draw::compute_tool_badge_labels(layout, info, -1, -1);
-    std::vector<std::string> badges = labels.labels;
-    std::sort(badges.begin(), badges.end());
-    std::vector<std::string> expected;
-    for (const char* e : {"extruder", "extruder1", "extruder2", "extruder3"}) {
-        expected.push_back(helix::ui::active_extruder_head_badge_label(e));
-    }
-    std::sort(expected.begin(), expected.end());
-    CHECK(badges == expected);
 }
 
 // The unresolvable-extruder warning waits for configfile

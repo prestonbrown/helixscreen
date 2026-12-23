@@ -55,68 +55,6 @@ json vars_frame(const json& vars) {
 
 // Detection
 
-TEST_CASE("material zoffset: which printers get a row", "[material_zoffset]") {
-    struct Row {
-        const char* name;
-        std::vector<const char*> macros;
-        bool save_variables;
-        bool supported, write_ready, reports_application;
-        std::vector<std::string> status; // objects it has to subscribe to
-    };
-    const std::vector<std::string> helix{"save_variables", "bed_mesh",
-                                         "gcode_macro _HELIX_MATERIAL"};
-    const std::vector<const char*> helix_macros{"_HELIX_STATE", "HELIX_MATERIAL_OFFSET",
-                                                "_HELIX_MATERIAL"};
-    const Row rows[] = {
-        {"plain", {"START_PRINT"}, true, false, false, false, {}},
-        {"_START_PRINT_VARS",
-         {"START_PRINT", "_START_PRINT_VARS"},
-         false,
-         true,
-         true,
-         false,
-         {"gcode_macro _START_PRINT_VARS"}},
-        {"HelixScreen's macro", helix_macros, true, true, true, true, helix},
-        {"no [save_variables]", helix_macros, false, true, false, true, helix},
-        // Firmware that owns the Z offset: ZMOD's macro, a renaming SET_GCODE_OFFSET wrapper.
-        {"ZMOD",
-         {"SAVE_ZMOD_DATA", "_START_PRINT_VARS", "HELIX_MATERIAL_OFFSET"},
-         true,
-         false,
-         false,
-         false,
-         {}},
-        {"wrapper",
-         {"SET_GCODE_OFFSET", "_START_PRINT_VARS", "HELIX_MATERIAL_OFFSET"},
-         true,
-         false,
-         false,
-         false,
-         {}},
-    };
-    for (const auto& r : rows) {
-        INFO(r.name);
-        const auto hw = printer_with(r.macros, r.save_variables);
-        CHECK(mz::supported(hw) == r.supported);
-        CHECK(mz::write_ready(hw) == r.write_ready);
-        CHECK(mz::reports_application(hw) == r.reports_application);
-        const auto objs = mz::required_status_objects(hw);
-        CHECK(objs.empty() == r.status.empty());
-        for (const auto& wanted : r.status) {
-            CHECK(std::find(objs.begin(), objs.end(), wanted) != objs.end());
-        }
-        if (!r.supported) {
-            CHECK_FALSE(mz::write_plan(hw, {}, "PLA", 50).has_value());
-            CHECK(mz::start_hint_gcode(hw, "PLA", "a.gcode").empty());
-        }
-    }
-    // With both stores the start macro's own wins.
-    const auto both = mz::write_plan(
-        printer_with({"_START_PRINT_VARS", "HELIX_MATERIAL_OFFSET"}, true), {}, "PLA", 50);
-    REQUIRE(both.has_value());
-    CHECK(both->edits_config_file);
-}
-
 TEST_CASE("material zoffset: each setup step stays until it is done or not needed",
           "[material_zoffset][pa_tuner][material_setup]") {
     // The helper call is what HelixScreen's row and a printer with no row need.
@@ -153,30 +91,6 @@ TEST_CASE("material zoffset: each setup step stays until it is done or not neede
 
 // Reading
 
-TEST_CASE("material zoffset: reading _START_PRINT_VARS", "[material_zoffset]") {
-    auto hw = vars_printer();
-    mz::Table t;
-    REQUIRE(mz::merge_status(hw,
-                             vars_frame({{"offset_pla", 0.05},
-                                         {"offset_default", -0.02},
-                                         {"offset_probe", 0.3},
-                                         {"heat_soak", 5},
-                                         {"offset_abs", "oops"}}),
-                             t));
-    CHECK(t.offsets == std::map<std::string, int>{{"pla", 50}, {"default", -20}});
-
-    SECTION("a delta frame adds without clearing") {
-        CHECK(mz::merge_status(hw, vars_frame({{"offset_petg", -0.1499999}}), t));
-        CHECK(t.offsets ==
-              std::map<std::string, int>{{"pla", 50}, {"default", -20}, {"petg", -150}});
-    }
-    SECTION("a frame without the macro is no news") {
-        CHECK_FALSE(mz::merge_status(hw, json{{"toolhead", json::object()}}, t));
-        CHECK_FALSE(mz::merge_status(hw, vars_frame({{"offset_pla", 0.05}}), t));
-        CHECK(t.offsets.size() == 2);
-    }
-}
-
 TEST_CASE("material zoffset: reading HelixScreen's macro", "[material_zoffset]") {
     auto hw = helix_printer();
     mz::Table t;
@@ -198,69 +112,6 @@ TEST_CASE("material zoffset: reading HelixScreen's macro", "[material_zoffset]")
     }
     SECTION("the _START_PRINT_VARS schema is not read on this printer") {
         CHECK_FALSE(mz::merge_status(hw, vars_frame({{"offset_abs", 0.2}}), t));
-    }
-}
-
-TEST_CASE("material zoffset: whether the start macro applies offsets on its own",
-          "[material_zoffset]") {
-    // The fold into the probe is refused whenever this is true, setting or not.
-    SECTION("the vendor macro applies its table on every print") {
-        CHECK(mz::start_macro_applies(vars_printer(), {}));
-        CHECK(mz::enable_gcode(vars_printer(), false).empty());
-    }
-    SECTION("HelixScreen's macro applies only while its printer-side flag is on") {
-        auto hw = helix_printer();
-        mz::Table t;
-        CHECK_FALSE(mz::start_macro_applies(hw, t)); // flag not read yet
-        REQUIRE(mz::merge_status(
-            hw, json{{"save_variables", {{"variables", {{"helix_material_offset_enabled", 1}}}}}},
-            t));
-        CHECK(t.enabled == true);
-        CHECK(t.offsets.empty()); // the flag is not a material
-        CHECK(mz::start_macro_applies(hw, t));
-        REQUIRE(mz::merge_status(
-            hw, json{{"save_variables", {{"variables", {{"helix_material_offset_enabled", 0}}}}}},
-            t));
-        CHECK_FALSE(mz::start_macro_applies(hw, t));
-        CHECK(mz::enable_gcode(hw, true) ==
-              "SAVE_VARIABLE VARIABLE=helix_material_offset_enabled VALUE=1");
-        CHECK(mz::enable_gcode(hw, false) ==
-              "SAVE_VARIABLE VARIABLE=helix_material_offset_enabled VALUE=0");
-    }
-    SECTION("no row, nothing applies") {
-        CHECK_FALSE(mz::start_macro_applies(printer_with({"START_PRINT"}, true), {}));
-    }
-}
-
-TEST_CASE("material zoffset: which entry a material uses", "[material_zoffset]") {
-    auto vars = vars_printer();
-    auto helix = helix_printer();
-    SECTION("keys") {
-        CHECK(mz::material_key(vars, "PETG") == "petg");
-        CHECK(mz::material_key(vars, " petg ") == "petg");
-        CHECK(mz::material_key(vars, "") == "default");
-        CHECK(mz::material_key(vars, "PETG-CF") == "petg-cf");
-        CHECK_FALSE(mz::material_key(vars, "PLA PRO").has_value());
-        CHECK_FALSE(mz::material_key(vars, "PLA:1").has_value());
-        // The macro's probe offset is not a material.
-        CHECK_FALSE(mz::material_key(vars, "PROBE").has_value());
-        CHECK_FALSE(mz::material_key(vars, " probe ").has_value());
-        CHECK(mz::material_key(vars, "PROBE2") == "probe2");
-        // The macro's Jinja maps '-', ' ', '+' and '.' to '_'.
-        CHECK(mz::material_key(helix, "PETG-CF") == "petg_cf");
-        CHECK(mz::material_key(helix, "PLA+") == "pla_");
-        CHECK_FALSE(mz::material_key(helix, "PA/CF").has_value());
-        CHECK(mz::display_name("petg") == "PETG");
-        CHECK(mz::display_name("default") == "DEFAULT");
-    }
-    SECTION("own entry, then DEFAULT, then nothing") {
-        mz::Table t;
-        t.offsets = {{"petg", 80}};
-        CHECK(mz::applied_offset(vars, t, "petg") == 80);
-        CHECK_FALSE(mz::applied_offset(vars, t, "ABS").has_value());
-        t.offsets["default"] = -10;
-        CHECK(mz::applied_offset(vars, t, "ABS") == -10);
-        CHECK(mz::applied_offset(vars, t, "") == -10);
     }
 }
 
@@ -372,14 +223,4 @@ TEST_CASE("material zoffset: the primary material", "[material_zoffset]") {
     CHECK(mz::first_filament("PLA;PETG") == "PLA");
     CHECK(mz::first_filament(" PETG ") == "PETG");
     CHECK(mz::first_filament("").empty());
-}
-
-TEST_CASE("material zoffset: the material a fresh mesh belongs to", "[material_zoffset]") {
-    REQUIRE(mz::usual_bed_temp("PLA") > 0);
-    REQUIRE(mz::usual_bed_temp("PLA") < mz::usual_bed_temp("ABS"));
-    CHECK(mz::usual_bed_temp("NOT-A-MATERIAL") == -1);
-    const std::vector<std::string> list = {"PLA", "PETG", "ABS"};
-    CHECK(mz::closest_material(list, mz::usual_bed_temp("PLA") - 3) == "PLA");
-    CHECK(mz::closest_material(list, mz::usual_bed_temp("ABS") + 10) == "ABS");
-    CHECK(mz::closest_material({"NOT-A-MATERIAL"}, 60).empty());
 }

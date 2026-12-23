@@ -9,11 +9,6 @@
 
 class NavigationManagerTestAccess {
   public:
-    /// Whether a user back press is waiting for the next pop.
-    static bool user_back_marked(const NavigationManager& nav) {
-        return nav.user_back_target_.get() != nullptr;
-    }
-
     /// What retiring a closed overlay asks for: the settled release of what it left.
     static void request_heap_trim(NavigationManager& nav) {
         nav.request_heap_trim();
@@ -92,12 +87,6 @@ class NavigationManagerTestAccess {
     /// teardown unregistered it (nullptr after).
     static IPanelLifecycle* lifecycle_of(NavigationManager& nav, lv_obj_t* widget) {
         return nav.resolve_overlay_lifecycle(widget);
-    }
-
-    /// Whether a close callback is registered for the widget, to assert a
-    /// teardown unregistered it.
-    static bool has_close_callback(NavigationManager& nav, lv_obj_t* widget) {
-        return nav.overlay_close_callbacks_.count(widget) > 0;
     }
 
     /// Take the close callback registered for `widget` off it, as a close path

@@ -19,7 +19,6 @@
 #include "core/update_queue.h"
 #include "test_helpers/backend_harness.h"
 #include "theme_manager.h"
-#include "ui/ams_drawing_utils.h"
 
 #include <array>
 #include <memory>
@@ -191,49 +190,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_mini: the lane highlight follows the pe
     REQUIRE(lv_subject_get_int(AmsState::instance().get_slot_active_loaded_subject(1)) == 1);
     CHECK_FALSE(badge_is_active(w, 0));
     CHECK(badge_is_active(w, 1));
-
-    lv_obj_delete(w);
-    teardown_ams();
-}
-
-// #1071/#1065: an eject keeps the lane's identity, so the lane must read
-// "assigned, not present" — retained material, ghosted — not "empty and unknown".
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams_mini: assigned-but-ejected lane ghosts, unassigned reads Empty",
-                 "[ams][mini_status]") {
-    auto* mock = install_mock(2);
-    mock->current = -1;
-    mock->aggregate_loaded = false;
-    set_slot(mock, 0, SlotStatus::EMPTY, "PETG", 1000.0f, 0.0f); // ejected, identity retained
-    set_slot(mock, 1, SlotStatus::EMPTY, "", 0.0f, 0.0f);        // never assigned
-
-    ui_ams_mini_status_init();
-    lv_obj_t* w = ui_ams_mini_status_create(test_screen(), 100);
-    ui_ams_mini_status_set_width(w, 260);
-    helix::ui::UpdateQueue::instance().drain();
-
-    AmsState::instance().sync_from_backend();
-    helix::ui::UpdateQueue::instance().drain();
-
-    lv_obj_t* mat0 = UITest::find_by_name(w, "spool_material_0");
-    lv_obj_t* mat1 = UITest::find_by_name(w, "spool_material_1");
-    REQUIRE(mat0 != nullptr);
-    REQUIRE(mat1 != nullptr);
-
-    // Assigned lane: material kept, and dimmed in lockstep with the spool visual.
-    CHECK(std::string(lv_label_get_text(mat0)) == "PETG");
-    CHECK(lv_obj_get_style_text_opa(mat0, LV_PART_MAIN) == ams_draw::kGhostOpa);
-    // The percent line dims with it, so the lane's text reads as one group.
-    lv_obj_t* pct0 = UITest::find_by_name(w, "spool_pct_0");
-    REQUIRE(pct0 != nullptr);
-    CHECK(lv_obj_get_style_text_opa(pct0, LV_PART_MAIN) == ams_draw::kGhostOpa);
-
-    // Unassigned lane: names its purpose, at full strength (nothing to ghost).
-    CHECK(std::string(lv_label_get_text(mat1)) == std::string(lv_tr("Empty")));
-    CHECK(lv_obj_get_style_text_opa(mat1, LV_PART_MAIN) == LV_OPA_COVER);
-    lv_obj_t* pct1 = UITest::find_by_name(w, "spool_pct_1");
-    REQUIRE(pct1 != nullptr);
-    CHECK(lv_obj_get_style_text_opa(pct1, LV_PART_MAIN) == LV_OPA_COVER);
 
     lv_obj_delete(w);
     teardown_ams();

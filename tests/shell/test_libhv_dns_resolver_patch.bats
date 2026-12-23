@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# The libhv DNS resolver fallback patch. A fully static glibc binary cannot reliably load the
-# NSS modules getaddrinfo() needs (#700), so the patch adds a UDP resolver (base/dns_resolv.c)
-# and calls it from ResolveAddr() in base/hsocket.c. The new files alone change nothing: the
-# wiring is what matters, in the patch and in a patched tree.
 
 load helpers
 

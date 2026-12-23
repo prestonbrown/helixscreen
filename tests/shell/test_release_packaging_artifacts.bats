@@ -1,31 +1,12 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for release packaging — gitignore, install.sh, LZ4 compression
 # Split from test_release_packaging.bats for parallel execution.
 
 load helpers
 
-# Overridable so these gates can be proven to FIRE against a hand-broken copy:
-#   sed '/^release-x86:/,/^$/{/release-clean-assets/d}' mk/cross.mk > /tmp/c.mk
-#   HELIX_TEST_CROSS_MK=/tmp/c.mk bats tests/shell/test_release_packaging_artifacts.bats
 CROSS_MK="${HELIX_TEST_CROSS_MK:-mk/cross.mk}"
 
-# Release targets call release-clean-assets
-
-# The release targets, enumerated from mk/cross.mk itself. Aggregates and
-# housekeeping targets are excluded: release-all only depends on the others and
-# release-clean/-clean-assets ship nothing.
-#
-# Deriving the list is the whole point. A hand-written floor on the occurrence
-# count would let a target drop its cleanup call, or a new platform arrive
-# without one, and still clear the bar. The stale
-# 7-element array in the second test had already missed release-ad5x,
-# release-cc1 and release-x86.
-# Recipe body of target $1: the lines after it, up to the first line that is
-# neither indented nor blank. A recipe that delegates to the shared
-# release-package macro is followed by that macro's body, so the checks below
-# see what the target actually runs, and fail for a target that stops calling it.
 release_recipe() {
     local body
     body=$(awk -v t="$1" '
@@ -45,48 +26,19 @@ release_package_body() {
     ' "$CROSS_MK"
 }
 
-@test "every release target calls release-clean-assets" {
-    local targets
+@test "every release target cleans assets and copies install.sh into the package root" {
+    local targets t missing=""
     targets=$(release_targets "$CROSS_MK")
     # A regex that stops matching would empty the list and pass vacuously.
     [ "$(printf '%s\n' "$targets" | wc -l)" -ge 8 ] || fail "release_targets() found only: $targets"
-
-    local t missing=""
     for t in $targets; do
-        release_recipe "$t" | grep -q 'release-clean-assets' || missing="$missing $t"
+        release_recipe "$t" | grep -q 'release-clean-assets' || missing="$missing $t:clean-assets"
+        release_recipe "$t" | grep -qE 'cp \$\(INSTALLER_BUNDLE\).*\$\(RELEASE_DIR\)' || missing="$missing $t:installer"
     done
-    [ -z "$missing" ] || fail "release targets missing the release-clean-assets call:$missing"
+    [ -z "$missing" ] || fail "release targets missing:$missing"
 }
-
-# Source tree doesn't contain files that shouldn't be deployed
-
-# install.sh included in release packages
-
-@test "every release target copies install.sh into the package root" {
-    # update_checker.cpp extracts helixscreen/INSTALLER_FILENAME from the tarball
-    # to run the version-matched installer. A target that skips the cp ships a
-    # package whose self-update fails with "Installer not found".
-    local targets
-    targets=$(release_targets "$CROSS_MK")
-    [ "$(printf '%s\n' "$targets" | wc -l)" -ge 8 ] || fail "release_targets() found only: $targets"
-
-    local t missing=""
-    for t in $targets; do
-        release_recipe "$t" \
-            | grep -qE 'cp \$\(INSTALLER_BUNDLE\).*\$\(RELEASE_DIR\)' \
-            || missing="$missing $t"
-    done
-    [ -z "$missing" ] || fail "release targets not packaging the installer:$missing"
-}
-
-# moonraker-plugin included in release packages
 
 @test "release-copy-xml-config stages moonraker-plugin without tests or pyc" {
-    # HelixPluginInstaller resolves <install>/moonraker-plugin/install.sh next
-    # to bin/helix-screen, so a release tree without the plugin dir breaks the
-    # in-UI install/uninstall on every device. Run the real macro against a
-    # temp stage dir rather than grepping its text: this proves the copy lands
-    # AND that nothing later in the macro (dev-panel rm, minify) eats it.
     cd "$BATS_TEST_DIRNAME/../.." || fail "cannot reach repo root"
 
     local stage="$BATS_TEST_TMPDIR/helixscreen" mkfile="$BATS_TEST_TMPDIR/stage.mk"
@@ -99,9 +51,6 @@ release_package_body() {
         printf '\n.PHONY: stage\nstage:\n\t$(call release-copy-xml-config,%s)\n' "$stage"
     } > "$mkfile"
 
-    # The macro copies with `cp -r` and then deletes inside the copy, so the
-    # tree it copies from is a real copy too: a symlinked source dir would land
-    # in the stage as a link, and the deletes would reach through it.
     local src="$BATS_TEST_TMPDIR/src"
     mkdir -p "$src"
     cp -a ui_xml config moonraker-plugin "$src/"
@@ -123,10 +72,6 @@ release_package_body() {
     [ -z "$(find "$stage/ui_xml/translations" -name '*.xml' -print -quit)" ] \
         || fail "translation XML shipped in release tree"
 }
-
-# LZ4 compression enabled
-
-# CA bundle ships in every release package
 
 @test "release-package installs certs/ca-certificates.crt and fails without a bundle" {
     release_package_body | grep -q 'certs/ca-certificates.crt' || fail "release-package no longer installs the CA bundle"

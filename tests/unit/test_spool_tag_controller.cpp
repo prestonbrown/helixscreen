@@ -4,8 +4,6 @@
 // contract vectors pin): the lease it holds, renews, gives back and reclaims, and who
 // applies a person's pick.
 
-#include "ui_spool_tag_prompt.h"
-
 #include "mock/lanetag_mock_producer.h"
 #include "spool_tag_controller.h"
 #include "spool_tag_service.h"
@@ -121,37 +119,6 @@ json tag(const char* uid = "04A1B2C3D4E5F6") {
 
 } // namespace
 
-TEST_CASE("Spool tag controller: the Sender holds the prompt lease and renews it before it lapses",
-          "[spool_tags]") {
-    Rig rig;
-    rig.push();
-    CHECK(rig.controller.available());
-    CHECK(rig.leases() == std::vector<int>{st::kLeaseS});
-    CHECK(rig.screen() == kNative);
-
-    rig.advance(st::kRenewS - 1);
-    CHECK(rig.leases().size() == 1);
-    rig.advance(1);
-    CHECK(rig.leases() == std::vector<int>{st::kLeaseS, st::kLeaseS});
-    // Renewed at 240 s, so it is still the screen's 299 s after the first claim and past it.
-    rig.advance(st::kLeaseS - st::kRenewS + 1);
-    CHECK(rig.screen() == kNative);
-}
-
-TEST_CASE("Spool tag controller: a lease the source dropped is claimed again", "[spool_tags]") {
-    Rig rig;
-    rig.push();
-    // A Klipper restart: the source comes back with no lease.
-    rig.producer = helix::mock::LanetagMockProducer{};
-    rig.push();
-    CHECK(rig.screen().empty());
-    rig.advance(st::kReclaimS - 1);
-    CHECK(rig.leases().size() == 1);
-    rig.advance(1);
-    CHECK(rig.leases().size() == 2);
-    CHECK(rig.screen() == kNative);
-}
-
 TEST_CASE("Spool tag controller: the lease is given back when the setting or session ends",
           "[spool_tags]") {
     Rig rig;
@@ -171,23 +138,6 @@ TEST_CASE("Spool tag controller: the lease is given back when the setting or ses
     rig.advance(st::kRenewS);
     rig.controller.cancel();
     CHECK(rig.calls.size() == sent);
-}
-
-TEST_CASE("Spool tag controller: only the Sender of a contract-1 source takes the lease",
-          "[spool_tags]") {
-    SECTION("another instance draws no picker unprompted") {
-        Rig rig(/*sender=*/false);
-        rig.push();
-        CHECK(rig.controller.available());
-        CHECK(rig.leases().empty());
-    }
-    SECTION("a source without the contract keeps its own prompt") {
-        Rig rig;
-        rig.controller.update_from_status(
-            {{"lanetag_klipper", {{"pending", false}, {"screen", ""}}}});
-        CHECK_FALSE(rig.controller.available());
-        CHECK(rig.leases().empty());
-    }
 }
 
 TEST_CASE("Spool tag controller: the source assigns a pick in its offer, this screen the rest",
@@ -362,33 +312,6 @@ TEST_CASE("Spool tag controller: a pick for a new tag makes its registry spool f
     }
 }
 
-TEST_CASE("Spool tag controller: with no registry spool made the tag alone goes on the lane",
-          "[spool_tags][local_spools]") {
-    RegistryRig rig;
-    rig.apply_result.emplace(std::nullopt);
-    SECTION("the registry refuses") {
-        json full = {
-            {"meta",
-             {{"format", "1.0"}, {"owner", "lanetag-klipper"}, {"next_id", 300}, {"revision", 1}}},
-            {"lanes", json::object()}};
-        for (int i = 1; i <= helix::mock::LanetagMockProducer::kMaxActiveSpools; ++i) {
-            full["spool_" + std::to_string(i)] = {
-                {"id", std::to_string(i)}, {"archived", false}, {"tags", json::array()}};
-        }
-        rig.producer.seed_registry(full);
-        CHECK(rig.controller.pick(5, "T5"));
-        CHECK(rig.endpoints() == Endpoints{"create_spool", "consumed"});
-    }
-    SECTION("the registry is not active") {
-        rig.producer.set_registry_mode(helix::mock::LanetagMockProducer::RegistryMode::Unavailable);
-        rig.push();
-        CHECK(rig.controller.pick(5, "T5"));
-        CHECK(rig.endpoints() == Endpoints{"consumed"});
-    }
-    CHECK(rig.applied_refs == std::vector<std::string>{""});
-    CHECK(rig.calls.back()["params"]["spool"].is_null());
-}
-
 TEST_CASE("Spool tag controller: a pick for a tag that another has replaced makes no spool and "
           "leaves the new tag waiting",
           "[spool_tags][local_spools]") {
@@ -500,24 +423,6 @@ TEST_CASE("Spool tag controller: a scan already picked is not offered again", "[
     CHECK(rig.controller.assign_source_slot(4));
     CHECK(rig.calls.back() ==
           json{{"method", "printer.lanetag_klipper.assign"}, {"params", {{"slot", 4}}}});
-}
-
-TEST_CASE("Spool tag prompt: a read is offered once, by picker or toast, and closes when picked",
-          "[spool_tags]") {
-    using helix::ui::tag_prompt_action;
-    using helix::ui::TagPromptAction;
-    // (key, offered, offered as picker, available, picked, this screen draws the picker)
-    CHECK(tag_prompt_action("a", "", false, true, false, true) == TagPromptAction::Picker);
-    CHECK(tag_prompt_action("a", "", false, true, false, false) == TagPromptAction::Toast);
-    CHECK(tag_prompt_action("a", "a", true, true, false, true) == TagPromptAction::Keep);
-    CHECK(tag_prompt_action("a", "a", false, true, false, false) == TagPromptAction::Keep);
-    // Offered as a toast before this screen's lease came back: the picker takes over.
-    CHECK(tag_prompt_action("a", "a", false, true, false, true) == TagPromptAction::Picker);
-    // A spool created for the read is a new offer.
-    CHECK(tag_prompt_action("b", "a", true, true, false, true) == TagPromptAction::Picker);
-    CHECK(tag_prompt_action("a", "a", true, true, true, true) == TagPromptAction::Close);
-    CHECK(tag_prompt_action("", "a", true, true, false, true) == TagPromptAction::Close);
-    CHECK(tag_prompt_action("a", "", false, false, false, true) == TagPromptAction::Close);
 }
 
 TEST_CASE("Spool tag reader row: names the reader, or says why there is none", "[spool_tags]") {

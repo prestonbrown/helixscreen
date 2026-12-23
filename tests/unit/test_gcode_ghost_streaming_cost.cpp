@@ -35,38 +35,10 @@ using namespace helix;
 using namespace helix::gcode;
 
 namespace {
-
-/// Layers in the synthetic file. Far short of the ~5000 the 133MB K2 file
-/// carries, but well past any plausible sampling budget, which is what makes
-/// the difference between "bounded" and "one per layer" unambiguous.
-constexpr int kSynthLayers = 2000;
-
-/// Moves per layer — enough that a layer is a real parse rather than one line.
-constexpr int kMovesPerLayer = 40;
-
 /// Canvas the ghost renders into. 320 rows is representative of the preview on
 /// a 480x800 panel, and is what sets the sampling budget.
 constexpr int kCanvasW = 400;
 constexpr int kCanvasH = 320;
-
-/// A G-code file with a known layer count, shaped like a sliced print: a Z
-/// move opening each layer, then extrusions that trace a square.
-std::string make_layered_gcode(int layers, int moves_per_layer) {
-    std::ostringstream out;
-    out << "; synthetic ghost-cost fixture\nG28\nG90\nM82\n";
-    double e = 0.0;
-    for (int layer = 0; layer < layers; ++layer) {
-        out << "G1 Z" << (0.2 * (layer + 1)) << " F1200\n";
-        for (int move = 0; move < moves_per_layer; ++move) {
-            const double x = 20.0 + (move % 10) * 6.0;
-            const double y = 20.0 + ((move / 10) % 4) * 6.0;
-            e += 0.05;
-            out << "G1 X" << x << " Y" << y << " E" << e << " F1800\n";
-        }
-    }
-    out << "; end\n";
-    return out.str();
-}
 
 class TempFile {
   public:
@@ -125,51 +97,12 @@ class CountingDataSource : public GCodeDataSource {
     size_t reads() const {
         return reads_.load();
     }
-    uint64_t bytes() const {
-        return bytes_.load();
-    }
 
   private:
     FileDataSource inner_;
     std::atomic<size_t> reads_{0};
     std::atomic<uint64_t> bytes_{0};
 };
-
-/// Opens the fixture for streaming and reports the live counter alongside.
-struct StreamingFixture {
-    TempFile file;
-    CountingDataSource* counter = nullptr;
-    GCodeStreamingController controller;
-
-    StreamingFixture() : file(make_layered_gcode(kSynthLayers, kMovesPerLayer)) {
-        auto source = std::make_unique<CountingDataSource>(file.path());
-        counter = source.get();
-        REQUIRE(controller.open_source(std::move(source)));
-        REQUIRE(controller.is_open());
-    }
-};
-
-/// A tall, narrow model: a few mm of footprint over hundreds of layers. Auto-fit
-/// makes such a model height-constrained, so its projection fills the canvas
-/// vertically and every canvas row is a row the ghost must put ink in. A squat
-/// model hides a stride that undershoots, because it occupies fewer rows than
-/// the sample count regardless.
-std::string make_tall_narrow_gcode(int layers) {
-    std::ostringstream out;
-    out << "; synthetic tall-narrow ghost fixture\nG28\nG90\nM82\n";
-    double e = 0.0;
-    for (int layer = 0; layer < layers; ++layer) {
-        out << "G1 Z" << (0.2 * (layer + 1)) << " F1200\n";
-        for (int move = 0; move < 12; ++move) {
-            const double x = 100.0 + (move % 4) * 3.0;
-            const double y = 100.0 + ((move / 4) % 3) * 3.0;
-            e += 0.05;
-            out << "G1 X" << x << " Y" << y << " E" << e << " F1800\n";
-        }
-    }
-    out << "; end\n";
-    return out.str();
-}
 
 /// Which ghost-buffer rows carry ink. In the FRONT view a layer's Z is its row,
 /// so a stride too coarse for the model shows as a gap between first and last.
@@ -236,89 +169,6 @@ std::string make_flat_wide_gcode(int layers, double layer_height) {
 }
 
 } // namespace
-
-TEST_CASE("ghost pass over a streamed file does not read one layer per layer",
-          "[gcode][ghost][streaming][cost]") {
-    StreamingFixture fx;
-
-    const int layer_count = static_cast<int>(fx.controller.get_layer_count());
-    // The fixture is only meaningful if the index found roughly the layers it
-    // was built with, and enough of them to exceed any sampling budget.
-    REQUIRE(layer_count > ghost_sample_budget(kCanvasH) * 2);
-
-    GCodeLayerRenderer renderer;
-    renderer.set_canvas_size(kCanvasW, kCanvasH);
-    renderer.set_streaming_controller(&fx.controller);
-
-    // Everything before this point — the index build in particular — is not what
-    // is being measured.
-    fx.controller.wait_for_prefetch_idle();
-    fx.counter->reset();
-
-    GCodeLayerRendererTestAccess::run_ghost_pass(renderer);
-    fx.controller.wait_for_prefetch_idle();
-
-    CHECK(GCodeLayerRendererTestAccess::ghost_completed(renderer));
-
-    const size_t reads = fx.counter->reads();
-    const auto plan = plan_ghost_sampling(layer_count, /*streaming=*/true, kCanvasH);
-    INFO("layers=" << layer_count << " reads=" << reads << " planned=" << plan.count
-                   << " budget=" << ghost_sample_budget(kCanvasH));
-
-    // Anything near the layer count is one seek-and-parse per layer.
-    CHECK(reads < static_cast<size_t>(layer_count));
-
-    // A layer may take more than one read_range() to cover, so this is not a
-    // strict equality with the plan — but it must stay within a small multiple
-    // of it, and nowhere near one-per-layer.
-    CHECK(reads <= static_cast<size_t>(plan.count) * 4);
-}
-
-TEST_CASE("a streamed ghost leaves no empty row inside the model",
-          "[gcode][ghost][streaming][cost]") {
-    // The pixels, not the layer count. Bounding the pass changes how many
-    // layers are drawn, and in the default FRONT view a layer's Z is its screen
-    // row - so too coarse a stride shows as stripes. Banding is exactly "a row
-    // inside the model with no ink", which is measurable without a reference
-    // image.
-    //
-    // 1000 layers of 0.2mm is 200mm of Z, which auto-fit renders across most of
-    // the canvas rather than half of it - the model has to occupy more rows than
-    // a bad stride yields samples, or the test passes for the wrong reason. A
-    // stride that rounds up gives 250 samples here against ~290 occupied rows.
-    const int layers = 1000;
-    TempFile file(make_tall_narrow_gcode(layers));
-
-    GCodeStreamingController controller;
-    REQUIRE(controller.open_file(file.path()));
-    REQUIRE(controller.is_open());
-    REQUIRE(controller.get_layer_count() > static_cast<size_t>(ghost_sample_budget(kCanvasH)));
-
-    GCodeLayerRenderer renderer;
-    renderer.set_canvas_size(kCanvasW, kCanvasH);
-    renderer.set_streaming_controller(&controller);
-
-    GCodeLayerRendererTestAccess::run_ghost_pass(renderer);
-    REQUIRE(GCodeLayerRendererTestAccess::ghost_completed(renderer));
-
-    const InkRows ink = scan_ghost_rows(renderer);
-    const int first = ink.first, last = ink.last, inked = ink.inked;
-    REQUIRE(first >= 0);
-    // The model must occupy enough of the canvas for a gap to be meaningful.
-    // It does not fill it: auto-fit sizes against the bed, so even 200mm of Z
-    // lands on about half the rows. That bounds what this test can prove -
-    // the arithmetic guarantee that samples never fall below the row budget is
-    // pinned by plan_ghost_sampling's own tests, which check the boundary
-    // (budget+1 layers must yield budget+1 samples) directly. What this adds is
-    // end-to-end: the real pass, over the real streaming path, renders a
-    // contiguous silhouette rather than a comb.
-    REQUIRE(last - first > 50);
-
-    const int largest_gap = ink.largest_gap;
-    INFO("layers=" << controller.get_layer_count() << " rows " << first << ".." << last
-                   << " inked=" << inked << " largest_gap=" << largest_gap);
-    CHECK(largest_gap == 0);
-}
 
 namespace {
 

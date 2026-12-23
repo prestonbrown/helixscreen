@@ -1,9 +1,10 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/mock_bypass.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_types.h"
@@ -11,11 +12,14 @@
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
+#include "filament_sensor_manager.h"
+#include "filament_sensor_types.h"
 #include "lane_resolver.h"
 #include "lane_source_store.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_spoolman.h"
+#include "printer_state.h"
 #include "spoolman_manager.h"
 #include "spoolman_types.h"
 #include "test_helpers/unique_temp_dir.h"
@@ -23,6 +27,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -74,11 +80,7 @@ struct ExternalSpoolCommitFixture : LVGLTestFixture {
     }
 };
 
-} // namespace
-
 // The bypass record round trip (no filament backend: AmsState's own store)
-
-namespace {
 
 SpoolInfo server_spool_1() {
     SpoolInfo spool;
@@ -135,21 +137,6 @@ TEST_CASE("set_external_spool_info round-trips every field through the bypass re
     CHECK(result->product_name == "PLA+ 2.0");
 }
 
-TEST_CASE("a black bypass spool is a colour, not an empty record", "[external_spool][bypass]") {
-    ExternalSpoolCommitFixture fixture;
-
-    SlotInfo info;
-    info.color_rgb = 0x000000;
-    info.material = "PLA";
-    AmsState::instance().set_external_spool_info(info);
-    settle();
-
-    auto result = AmsState::instance().get_external_spool_info();
-    REQUIRE(result.has_value());
-    CHECK(result->color_rgb == 0x000000);
-    CHECK(fixture.client.mock_db_get("lane_data", "lane1")["color"] == "#000000");
-}
-
 TEST_CASE("With no AMS the current paint follows the external spool",
           "[external_spool][ams_state]") {
     ExternalSpoolCommitFixture fixture;
@@ -183,26 +170,6 @@ TEST_CASE("With no AMS the current paint follows the external spool",
 
 // Step 3: commit_external_spool_edit (single authority for external spool writes)
 
-TEST_CASE("commit_external_spool_edit set arm syncs active spool and persists",
-          "[external-spool][commit]") {
-    ExternalSpoolCommitFixture fixture;
-
-    SlotInfo info;
-    info.spoolman_id = 169;
-    info.material = "PLA";
-    info.color_rgb = 0xFF8800;
-
-    AmsState::instance().commit_external_spool_edit(info);
-
-    // written as the bypass record
-    const auto persisted = fixture.client.mock_db_get("lane_data", "lane1");
-    REQUIRE(persisted.is_object());
-    CHECK(persisted["spool_id"] == 169);
-    CHECK(persisted["filament_type"] == "PLA");
-    // server told which spool is active
-    REQUIRE(fixture.client.spoolman_mock().get_mock_active_spool_id() == 169);
-}
-
 TEST_CASE("clearing the external spool removes the record, server link and lane sources",
           "[external-spool][commit][1632]") {
     ExternalSpoolCommitFixture fixture;
@@ -225,30 +192,6 @@ TEST_CASE("clearing the external spool removes the record, server link and lane 
     const auto sources = helix::ams::lane_sources(helix::ams::kBypassLaneId);
     CHECK_FALSE(sources.spoolman.has_value());
     CHECK_FALSE(sources.pending.has_value());
-}
-
-TEST_CASE("commit_external_spool_edit keeps manual entry without spoolman id",
-          "[external-spool][commit]") {
-    ExternalSpoolCommitFixture fixture;
-
-    // Sentinel: any set_active_spool call from the commit lands here and fails
-    // the final check (7 stays 7 only if NO call fired).
-    fixture.client.spoolman_mock().set_active_spool_id(7);
-
-    SlotInfo info;
-    info.spoolman_id = 0;
-    info.material = "PLA";
-    info.color_rgb = 0x00FF00;
-
-    AmsState::instance().commit_external_spool_edit(info);
-
-    // manual entry (material set, no spoolman link) still persists
-    const auto persisted = fixture.client.mock_db_get("lane_data", "lane1");
-    REQUIRE(persisted.is_object());
-    CHECK(persisted["spool_id"].is_null());
-    CHECK(persisted["filament_type"] == "PLA");
-    // No API call — a manual entry is not a server-side spool assignment
-    CHECK(fixture.client.spoolman_mock().get_mock_active_spool_id() == 7);
 }
 
 // The bypass lane (#1632): the external spool's Spoolman record and meter file
@@ -393,55 +336,6 @@ TEST_CASE("re-binding the external spool drops the previous spool's lane data",
     CHECK(shown->remaining_weight_g == 600.0f);
 }
 
-TEST_CASE("a Spoolman record naming a different spool than the binding is not resolved",
-          "[external_spool][1632]") {
-    ExternalSpoolCommitFixture fixture;
-
-    // The binding names spool 2; spool 1's record arrives on the lane after
-    // that, the shape a late poll answer or a restored config leaves behind.
-    SlotInfo rebound;
-    rebound.spoolman_id = 2;
-    rebound.material = "PETG";
-    rebound.remaining_weight_g = 600.0f;
-    rebound.total_weight_g = 750.0f;
-    AmsState::instance().set_external_spool_info(rebound);
-    REQUIRE(SpoolmanManager::file_spool_on_lane(helix::ams::kBypassLaneId, server_spool_1()));
-
-    // Spool 1's weight and brand must not paint spool 2's record.
-    auto shown = AmsState::instance().get_external_spool_info();
-    REQUIRE(shown.has_value());
-    CHECK(shown->spoolman_id == 2);
-    CHECK(shown->remaining_weight_g == 600.0f);
-    CHECK(shown->brand.empty());
-}
-
-// The guard Application's notify_active_spool_set handler consults before writing the record. An
-// AMS slot edit sets Moonraker's global active spool too, so a lane's notification must not reach
-// it.
-TEST_CASE("the active spool describes the bypass unless an AMS feeds from a lane",
-          "[external-spool][bypass-guard]") {
-    enum class Feed { NoAms, Lane, Bypass };
-    const Feed feed = GENERATE(Feed::NoAms, Feed::Lane, Feed::Bypass);
-    CAPTURE(static_cast<int>(feed));
-    ExternalSpoolCommitFixture fixture;
-
-    if (feed != Feed::NoAms) {
-        auto mock = std::make_unique<AmsBackendMock>(4);
-        mock->set_operation_delay(0);
-        AmsBackendMock* raw = mock.get();
-        AmsState::instance().set_backend(std::move(mock));
-        if (feed == Feed::Bypass) {
-            REQUIRE(raw->start());
-            REQUIRE(helix::test::unload_for_bypass(*raw));
-            REQUIRE(raw->enable_bypass().success());
-        }
-        REQUIRE(AmsState::instance().any_bypass_active() == (feed == Feed::Bypass));
-    }
-
-    CHECK(AmsState::instance().active_spool_describes_bypass() == (feed != Feed::Lane));
-    AmsState::instance().clear_backends();
-}
-
 TEST_CASE("moving the bypass to another registry spool retires the meter's count",
           "[external_spool][local_spools]") {
     ExternalSpoolCommitFixture fixture;
@@ -488,4 +382,144 @@ TEST_CASE("a bypass edit reaches the lane edit listener with the origin it was m
 
     REQUIRE(origins.size() == 1);
     CHECK(origins.front() == helix::SlotEditOrigin::Registry);
+}
+
+// Bypass⇄runout-sensor arming policy (FilamentSensorManager).
+//
+// When bypass engages, RUNOUT-role sensors the firmware holds disabled are
+// armed via SET_FILAMENT_SENSOR and restored on disengage. Policy lives
+// entirely in FilamentSensorManager (sensor abstraction layer); AmsState only
+// notifies the transition. The bypass spool's lane record is
+// test_bypass_lane_record.cpp.
+
+using json = nlohmann::json;
+
+namespace helix {
+
+// Friend shim reaching the manager's private state, same idiom as
+// RunoutScopeTestAccess in test_runout_empty_lane_scope.cpp (per-TU class to
+// avoid an ODR clash).
+class BypassArmingTestAccess {
+  public:
+    static void reset(FilamentSensorManager& mgr) {
+        mgr.set_sync_mode(true);
+        std::lock_guard<std::recursive_mutex> lock(mgr.mutex());
+        mgr.entries_locked().clear();
+        mgr.readings_.clear();
+        mgr.lanes_.clear();
+        mgr.known_.clear();
+        mgr.bypass_armed_.clear();
+        mgr.master_enabled_ = true;
+        mgr.initial_status_received_ = false;
+        mgr.startup_time_ = std::chrono::steady_clock::now() - std::chrono::seconds(10);
+    }
+};
+} // namespace helix
+
+namespace {
+/// Fixture with the mock pair + API; the gcode wire is the client mock's
+/// gcode_script_history().
+class BypassArmingFixture : public HelixTestFixture {
+  public:
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    PrinterState state;
+    std::unique_ptr<MoonrakerAPIMock> api;
+    FilamentSensorManager& mgr = FilamentSensorManager::instance();
+
+    BypassArmingFixture() {
+        state.init_subjects(false);
+        api = std::make_unique<MoonrakerAPIMock>(client, state);
+        BypassArmingTestAccess::reset(mgr);
+        mgr.set_moonraker_api(api.get());
+    }
+
+    ~BypassArmingFixture() override {
+        helix::ui::UpdateQueue::instance().drain();
+        BypassArmingTestAccess::reset(mgr);
+        mgr.set_moonraker_api(nullptr);
+    }
+
+    /// Discover one switch sensor and give it a first status frame.
+    void seed_toolhead_sensor(bool firmware_enabled) {
+        discover_filament_sensors(mgr, {"filament_switch_sensor filament_sensor"});
+        mgr.set_role("filament_switch_sensor filament_sensor",
+                     static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
+        mgr.update_from_status(
+            json{{"filament_switch_sensor filament_sensor",
+                  {{"filament_detected", true}, {"enabled", firmware_enabled}}}});
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    std::vector<std::string> gcode_sent() {
+        return client.gcode_script_history();
+    }
+};
+} // namespace
+
+TEST_CASE("bypass arming: one enable on engage, one disable on disengage", "[ams][bypass-arming]") {
+    BypassArmingFixture fx;
+    fx.seed_toolhead_sensor(/*firmware_enabled=*/false);
+    const auto change = [&](bool active) {
+        fx.client.clear_gcode_script_history();
+        fx.mgr.on_bypass_active_changed(active);
+        helix::ui::UpdateQueue::instance().drain();
+        return fx.gcode_sent();
+    };
+    // SET_FILAMENT_SENSOR takes the bare name, without the config section prefix.
+    CHECK(change(true) ==
+          std::vector<std::string>{"SET_FILAMENT_SENSOR SENSOR=filament_sensor ENABLE=1"});
+    CHECK(FilamentSensorManagerTestAccess::has_bypass_armed_sensors(fx.mgr));
+    CHECK(change(true).empty()); // a second backend reporting the same edge
+    CHECK(change(false) ==
+          std::vector<std::string>{"SET_FILAMENT_SENSOR SENSOR=filament_sensor ENABLE=0"});
+    CHECK_FALSE(FilamentSensorManagerTestAccess::has_bypass_armed_sensors(fx.mgr));
+    CHECK(change(false).empty());
+}
+
+TEST_CASE("bypass arming: re-arm after a real firmware disable echo", "[ams][bypass-arming]") {
+    BypassArmingFixture fx;
+    fx.seed_toolhead_sensor(/*firmware_enabled=*/false);
+
+    fx.mgr.on_bypass_active_changed(true);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(fx.gcode_sent().size() == 1);
+
+    // Someone else (a vendor macro) disabled the sensor again mid-bypass; the
+    // next status frame reports it, and a subsequent engage edge re-arms.
+    fx.mgr.update_from_status(json{{"filament_switch_sensor filament_sensor",
+                                    {{"filament_detected", true}, {"enabled", false}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    fx.client.clear_gcode_script_history();
+    fx.mgr.on_bypass_active_changed(false); // restore path: nothing held armed
+    helix::ui::UpdateQueue::instance().drain();
+
+    fx.mgr.on_bypass_active_changed(true);
+    helix::ui::UpdateQueue::instance().drain();
+    auto sent = fx.gcode_sent();
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] == "SET_FILAMENT_SENSOR SENSOR=filament_sensor ENABLE=1");
+}
+
+TEST_CASE("bypass arming: a wrapped SET_FILAMENT_SENSOR is bypassed for the renamed builtin",
+          "[ams][bypass-arming]") {
+    BypassArmingFixture fx;
+    // A [gcode_macro SET_FILAMENT_SENSOR] with rename_existing saves the state
+    // as a user setting; the temporary arm and restore go to the builtin.
+    REQUIRE(helix::writable_hardware(*fx.api).parse_sensor_toggle_command(
+        json{{"gcode_macro set_filament_sensor",
+              {{"rename_existing", "_SET_FILAMENT_SENSOR"}, {"gcode", "..."}}}}));
+    fx.seed_toolhead_sensor(/*firmware_enabled=*/false);
+
+    fx.mgr.on_bypass_active_changed(true);
+    helix::ui::UpdateQueue::instance().drain();
+    auto sent = fx.gcode_sent();
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] == "_SET_FILAMENT_SENSOR SENSOR=filament_sensor ENABLE=1");
+
+    fx.client.clear_gcode_script_history();
+    fx.mgr.on_bypass_active_changed(false);
+    helix::ui::UpdateQueue::instance().drain();
+    sent = fx.gcode_sent();
+    REQUIRE(sent.size() == 1);
+    CHECK(sent[0] == "_SET_FILAMENT_SENSOR SENSOR=filament_sensor ENABLE=0");
 }

@@ -1,7 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_ams_lane_settings.h"
 #include "ui_callback_helpers.h"
 #include "ui_language_refresh.h"
 #include "ui_panel_filament.h"
@@ -13,17 +12,12 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/afc_test_fixtures.h"
 #include "../test_helpers/filament_accounting_cases.h"
-#include "afc_defaults.h"
 #include "ams_backend_afc.h"
-#include "ams_remap.h"
 #include "ams_state.h"
-#include "ams_step_model.h"
-#include "ams_tool_topology.h"
 #include "ams_types.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
-#include "error_event.h"
 #include "filament_mapper.h"
 #include "filament_op_execute.h"
 #include "filament_op_router.h"
@@ -48,14 +42,11 @@
 #include "test_helpers/print_select_detail_view_test_access.h"
 #include "test_helpers/print_start_controller_test_access.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_cache_dir.h"
 #include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 #include "test_helpers/update_queue_test_access.h"
 #include "tools_used_cache.h"
 
-#include <algorithm>
-#include <chrono>
 #include <functional>
 #include <optional>
 #include <string>
@@ -68,7 +59,6 @@ using namespace helix;
 using helix::test::AfcEditedLaneFixture;
 using helix::test::AfcOpenDetailFixture;
 using helix::test::AfcPrintStartHarness;
-using helix::test::feed_lane4_stands_in_for_lane2;
 using helix::test::set_map_commands;
 using helix::test::tool_of_unknown_color;
 
@@ -183,29 +173,6 @@ TEST_CASE("AFC segment follows the furthest triggered sensor", "[ams][afc][segme
     }
 }
 
-TEST_CASE("AFC get_slot_filament_segment ignores the latched loaded_to_hub field "
-          "for a non-active slot",
-          "[ams][afc][segment]") {
-    // Same defect as compute_filament_segment_unlocked(), in the per-slot accessor
-    // that drives per-lane path rendering on the AMS panel: loaded_to_hub is
-    // latched at prep and never updated, so a non-active lane that was ever
-    // prepped reads "at hub" forever, regardless of where its filament actually
-    // is. There is no per-slot hub sensor for a non-active slot, so load/prep
-    // remain the furthest this can honestly report.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_hub_sensor("Turtle_1", false);
-    helper.set_lane_loaded_to_hub(0, true);
-    helper.set_lane_load_sensor(0, true);
-
-    // Slot 0 is not the active slot (current_slot defaults to -1), so this
-    // exercises the non-active-slot branch of get_slot_filament_segment().
-    REQUIRE(helper.get_slot_filament_segment(0) == PathSegment::LANE);
-    // A lane an extruder holds is at that toolhead, the current lane or not.
-    helper.set_extruder_lane_loaded("extruder1", "lane1");
-    CHECK(helper.get_slot_filament_segment(0) == PathSegment::NOZZLE);
-}
-
 // set_discovered_lanes() - Lane Discovery from PrinterCapabilities Tests
 
 TEST_CASE("AFC set_discovered_lanes feeds the lanes and hubs", "[ams][afc][discovery][segment]") {
@@ -225,51 +192,6 @@ TEST_CASE("AFC set_discovered_lanes feeds the lanes and hubs", "[ams][afc][disco
     helper.set_lane_prep_sensor(1, true);
     helper.set_lane_load_sensor(1, true);
     CHECK(helper.test_compute_filament_segment() == PathSegment::LANE);
-}
-
-TEST_CASE("AFC's lane subscription names every lane field the parser reads",
-          "[afc][ams_status_objects]") {
-    // After the first snapshot Moonraker sends only the listed fields, so a
-    // key the parser reads but the list omits never updates live.
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(nlohmann::json::array({"AFC", "AFC_stepper lane1"}));
-    const nlohmann::json objects = AmsBackendAfc::required_status_objects(hw);
-    REQUIRE(objects.contains("AFC_stepper lane1"));
-    const nlohmann::json& lane = objects["AFC_stepper lane1"];
-    REQUIRE(lane.is_array());
-    std::vector<std::string> listed;
-    for (const auto& field : lane) {
-        listed.push_back(field.get<std::string>());
-    }
-    for (const char* field : {"bed_temp",
-                              "buffer_status",
-                              "color",
-                              "dist_hub",
-                              "endstops",
-                              "extruder_temp",
-                              "filament_name",
-                              "filament_status",
-                              "filament_status_led",
-                              "initial_weight",
-                              "load",
-                              "loaded_to_hub",
-                              "material",
-                              "multi_color_hexes",
-                              "prep",
-                              "remember_spool",
-                              "selector",
-                              "spool_id",
-                              "spool_vendor",
-                              "status",
-                              "td1_color",
-                              "td1_scan_time",
-                              "td1_td",
-                              "tool_loaded",
-                              "vendor_name",
-                              "weight"}) {
-        INFO(field);
-        CHECK(std::count(listed.begin(), listed.end(), std::string(field)) == 1);
-    }
 }
 
 // apply_user_edit() persistence
@@ -408,36 +330,6 @@ TEST_CASE("AFC persistence: spool-link clear is emitted before the data writes",
     REQUIRE(clear_idx < weight_idx);
 }
 
-// The link branch is destructive in the opposite direction: AFC_spool.py's
-// set_spoolID() with a valid id fetches the spool from Spoolman and overwrites
-// material, color, weight, both temps, density, diameter and empty_spool_weight
-// from that record, on some AFC versions after anything sent beside it. An edit
-// that keeps its spool but repoints it to another filament refetches it, and
-// sends none of the fields the fetch owns.
-TEST_CASE("AFC persistence: a spool refetch is the only write of the fields it owns",
-          "[ams][afc][persistence]") {
-    AmsBackendAfcTestHelper helper;
-
-    helper.set_afc_version("1.0.20");
-    helper.initialize_test_lanes_with_slots(4);
-    helper.get_mutable_slot(0)->spoolman_id = 86;
-    helper.get_mutable_slot(0)->spoolman_filament_id = 7;
-
-    SlotInfo info;
-    info.spoolman_id = 86;
-    info.spoolman_filament_id = 9;
-    info.material = "PLA";
-    info.color_rgb = 0xE53935;
-    info.remaining_weight_g = 500.0f;
-
-    helix::test::apply_edit(helper, 0, info);
-
-    CHECK(helper.has_gcode("SET_SPOOL_ID LANE=lane1 SPOOL_ID=86"));
-    CHECK_FALSE(helper.has_gcode_starting_with("SET_COLOR"));
-    CHECK_FALSE(helper.has_gcode_starting_with("SET_MATERIAL"));
-    CHECK_FALSE(helper.has_gcode_starting_with("SET_WEIGHT"));
-}
-
 // An edit that keeps the lane's spool and names the same record of it leaves
 // AFC's link alone: a SET_SPOOL_ID would have AFC fetch the spool again, and
 // that fetch can land after the edit's own write and replace it.
@@ -474,45 +366,6 @@ TEST_CASE("AFC edit that keeps its spool sends no SET_SPOOL_ID and settles on it
     helix::ui::UpdateQueue::instance().drain_until_empty();
 
     CHECK_FALSE(helix::ams::lane_sources(helper_reg.lane(0)).pending.has_value());
-}
-
-// A kept spool whose Spoolman record now names another vendor or filament name
-// (an edit made in Spoolman) is refetched: AFC learns those only from Spoolman,
-// and the edit carries the record's values in place of the lane's.
-TEST_CASE("AFC edit refetches a kept spool whose Spoolman vendor or name moved",
-          "[ams][afc][persistence][afc-edit-echo]") {
-    helix::test::RegisteredBackend<AmsBackendAfcTestHelper> helper_reg;
-    AmsBackendAfcTestHelper& helper = *helper_reg;
-    helper.initialize_test_lanes(2);
-    helper.initialize_slots_from_discovery();
-    helper.feed_afc_stepper("lane1", {{"status", "Loaded"},
-                                      {"spool_id", 42},
-                                      {"material", "PLA"},
-                                      {"color", "#0097D2"},
-                                      {"spool_vendor", "Polymaker"},
-                                      {"filament_name", "PolyLite PLA"}});
-    helix::ams::Observation spoolman(helix::ams::ObservationSource::Spoolman);
-    spoolman.spoolman_id = 42;
-    spoolman.brand = "Polymaker";
-    spoolman.spool_name = "PolyLite PLA";
-    SECTION("vendor") {
-        spoolman.brand = "Polymaker Inc";
-    }
-    SECTION("filament name") {
-        spoolman.spool_name = "PolyLite PLA Pro";
-    }
-    helix::ams::ingest(helper_reg.lane(0), spoolman);
-
-    const SlotInfo original = helper.get_slot_info(0);
-    REQUIRE(original.brand == "Polymaker");
-    REQUIRE(original.spool_name == "PolyLite PLA");
-    SlotInfo edit = original;
-    edit.color_rgb = 0xE53935;
-    helper.clear_captured_gcodes();
-    REQUIRE(helper.commit_user_edit(0, original, edit).success());
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    CHECK(helper.has_gcode("SET_SPOOL_ID LANE=lane1 SPOOL_ID=42"));
 }
 
 TEST_CASE("AFC persistence: an unsendable material is reported, not swallowed",
@@ -554,39 +407,6 @@ TEST_CASE_METHOD(AfcEditedLaneFixture, "AFC weight update without persist writes
     CHECK(record().remaining_weight_g == Catch::Approx(recorded_before));
 }
 
-TEST_CASE("an AFC with no Spoolman refuses a spool link before writing it",
-          "[ams][afc][persistence][review]") {
-    AmsBackendAfcTestHelper helper;
-    helper.set_afc_version("1.0.20");
-    helper.initialize_test_lanes_with_slots(4);
-
-    SlotInfo linked;
-    linked.material = "PLA";
-    linked.spoolman_id = 7;
-
-    SECTION("Spoolman off: refused, nothing sent") {
-        // AFC publishes false for its Spoolman URL when none is configured.
-        helper.feed_afc_state({{"spoolman", false}});
-        helper.clear_captured_gcodes();
-        // What a spool's move between lanes asks before it empties the old one.
-        const auto* one_lane = helper.as<helix::IOneLanePerSpool>();
-        REQUIRE(one_lane != nullptr);
-        CHECK(one_lane->link_spool_refusal() ==
-              "AFC has no Spoolman. Set it up in Moonraker, then restart Klipper");
-        const AmsError err = helix::test::apply_edit(helper, 0, linked);
-        CHECK_FALSE(err.success());
-        CHECK(err.user_msg == "AFC has no Spoolman. Set it up in Moonraker, then restart Klipper");
-        CHECK(helper.captured_gcodes.empty());
-        CHECK(helper.get_slot_info(0).spoolman_id == 0);
-    }
-    SECTION("Spoolman on: the link is sent") {
-        helper.feed_afc_state({{"spoolman", "http://192.0.2.1:7912"}});
-        CHECK(helper.link_spool_refusal().empty());
-        REQUIRE(helix::test::apply_edit(helper, 0, linked).success());
-        CHECK(helper.has_gcode("SET_SPOOL_ID LANE=lane1 SPOOL_ID=7"));
-    }
-}
-
 // reset_tool_mappings() Tests
 
 // One command resets every lane's mapping, whatever the lane count. AFC dev/1.3
@@ -623,53 +443,6 @@ TEST_CASE("AFC reset_tool_mappings sends one reset under the firmware's name",
             CHECK(helper.captured_gcodes.size() == 1);
             CHECK(helper.has_gcode(r.gcode));
         }
-    }
-}
-
-// With AFC's multiple tool mapping on, SET_MAP adds the tool to the target lane
-// and leaves that lane's own tools and current_map in place, so the lane keeps
-// showing its old tool. A remap is refused with a reason rather than sent.
-TEST_CASE("AFC refuses a tool remap while multiple tool mapping is on",
-          "[ams][afc][tool_mapping][multiple_mapping]") {
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-
-    SECTION("flag off: the remap is allowed and sent") {
-        helper.feed_afc_state({{"multiple_tool_mapping", false}});
-        CHECK(helper.can_set_tool_mapping(2, 0).success());
-        REQUIRE(helper.set_tool_mapping(2, 0).success());
-        CHECK(helper.has_gcode("SET_MAP LANE=lane1 MAP=T2"));
-
-        SlotInfo info;
-        info.mapped_tool = 3;
-        helix::test::apply_edit(helper, 1, info);
-        CHECK(helper.has_gcode("SET_MAP LANE=lane2 MAP=T3"));
-        CHECK(helix::ui::lane_settings::tool_row_refusal(helper, 0, 0).empty());
-    }
-
-    SECTION("flag on: the remap is refused with a reason and nothing is sent") {
-        helper.feed_afc_state({{"multiple_tool_mapping", true}});
-        const AmsError err = helper.can_set_tool_mapping(2, 0);
-        CHECK(err.result == AmsResult::NOT_SUPPORTED);
-        CHECK_FALSE(err.user_msg.empty());
-        CHECK_FALSE(helper.set_tool_mapping(2, 0).success());
-        // The lane editor grays out the Assigned Tool row and says why.
-        CHECK(helix::ui::lane_settings::tool_row_refusal(helper, 0, 0) == err.user_msg);
-        CHECK(helix::ui::lane_settings::tool_row_refusal(helper, 0, -1) == err.user_msg);
-
-        SlotInfo info;
-        info.mapped_tool = 3;
-        helix::test::apply_edit(helper, 1, info);
-        for (const auto& gcode : helper.captured_gcodes) {
-            INFO(gcode);
-            CHECK(gcode.rfind("SET_MAP ", 0) != 0);
-        }
-    }
-
-    SECTION("the flag turning off again allows the remap") {
-        helper.feed_afc_state({{"multiple_tool_mapping", true}});
-        helper.feed_afc_state({{"multiple_tool_mapping", false}});
-        CHECK(helper.can_set_tool_mapping(2, 0).success());
     }
 }
 
@@ -721,86 +494,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC status label follows a language switch wi
     helix::ui::refresh_display_texts();
     CHECK(shown() == lv_tr("Moving lane"));
     CHECK(shown() != german);
-}
-
-// The AFC object publishes current_state and no "status" key (AFC.py
-// v1.2.0:2531-2564); "status" belongs to AFC_lane and AFC_extruder.
-TEST_CASE("AFC action comes from current_state; a stray AFC.status is ignored",
-          "[ams][afc][state][deadfields]") {
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.feed_afc_state({{"current_state", "Loading"}});
-    REQUIRE(helper.get_action() == AmsAction::LOADING);
-    helper.feed_afc_state({{"current_state", "Idle"}, {"status", "Loading"}});
-    REQUIRE(helper.get_action() == AmsAction::IDLE);
-    helper.feed_afc_state({{"status", "Loading"}});
-    REQUIRE(helper.get_action() == AmsAction::IDLE);
-}
-
-TEST_CASE("AFC tool mapping follows the stepper map field through a swap",
-          "[ams][afc][tool_mapping][phase1]") {
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.feed_afc_stepper("lane1", {{"map", "T0"}, {"prep", true}});
-    helper.feed_afc_stepper("lane2", {{"map", "T1"}, {"prep", true}});
-    helper.feed_afc_stepper("lane3", {{"map", "T2"}, {"prep", false}});
-    helper.feed_afc_stepper("lane4", {{"map", "T3"}, {"prep", false}});
-    REQUIRE(helper.get_tool_mapping() == std::vector<int>{0, 1, 2, 3});
-
-    helper.feed_afc_stepper("lane1", {{"map", "T2"}});
-    helper.feed_afc_stepper("lane3", {{"map", "T0"}});
-    CHECK(helper.get_tool_mapping() == std::vector<int>{2, 1, 0, 3});
-    CHECK(helper.get_slot_mapped_tool(0) == 2);
-    CHECK(helper.get_slot_mapped_tool(2) == 0);
-}
-
-TEST_CASE("AFC lane remap is the routing an unremapped print runs with",
-          "[ams][afc][tool_mapping][routing]") {
-    // A print using T1 must find lane4, and must not move T1 back onto lane2 at
-    // print start.
-    AmsBackendAfcTestHelper helper;
-    feed_lane4_stands_in_for_lane2(helper);
-
-    const auto live = helper.get_tool_mapping();
-    REQUIRE(live.size() == 4);
-    REQUIRE(live[1] == 3);
-
-    const helix::FirmwareRouting routing = helper.firmware_default_routing();
-    CHECK(routing.head(0) == 0);
-    CHECK(routing.head(1) == 3);
-    CHECK(routing.head(2) == 2);
-    CHECK(routing.head(3) == 1);
-
-    std::vector<helix::AvailableSlot> slots;
-    for (int i = 0; i < 4; ++i) {
-        const SlotInfo info = helper.get_slot_info(i);
-        helix::AvailableSlot as{};
-        as.slot_index = i;
-        as.backend_index = 0;
-        as.color_rgb = info.color_rgb;
-        as.is_empty = info.status == SlotStatus::EMPTY || info.status == SlotStatus::UNKNOWN;
-        as.current_tool_mapping = info.mapped_tool;
-        slots.push_back(as);
-    }
-    REQUIRE(slots[1].is_empty);
-    REQUIRE_FALSE(slots[3].is_empty);
-
-    const std::vector<helix::GcodeToolInfo> tools{tool_of_unknown_color(1)};
-
-    // The positional seed (auto color map off) is what a print runs with when
-    // the user picks nothing.
-    const auto mappings = helix::FilamentMapper::effective_mappings(tools, slots, false, routing);
-    REQUIRE(mappings.size() == 1);
-    CHECK(mappings[0].mapped_slot == 3);
-
-    const auto preflight =
-        helix::PreflightValidator::validate(tools, slots, mappings, routing, false, false);
-    CHECK_FALSE(preflight.has_block());
-
-    // PrintStartController sends set_tool_mapping() (SET_MAP) for every mapping
-    // that differs from the live map; the seed must match it so nothing is sent.
-    CHECK(mappings[0].mapped_slot == live[1]);
-    CHECK(helix::FilamentMapper::identity_filtered_remap(mappings, routing).empty());
 }
 
 // Only the user's pick or a color match remaps. A seed left from before the

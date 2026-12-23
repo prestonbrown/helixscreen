@@ -114,49 +114,6 @@ TEST_CASE("CFS runout: each give-up wording raises one runout fault naming its c
 // and reports success at every RPC layer. These pin the rule that reads the
 // one independent physical witness we have: the toolhead filament switch.
 
-// A load must end with filament at the switch and a bay unload without it. A
-// bypass unload has no lane: QUIT_MATERIAL and our fallback pull ~10 mm to clear
-// the melt zone and leave the user to pull the rest, so filament still at the
-// switch is its success; the exemption never covers a load. Until the switch has
-// taken a reading (filament_detected is null at first, and absent on a printer
-// without one) the stored value is a default, not an observation, so nothing is
-// claimed either way. Synthesized sub-phases and non-material actions have no
-// filament end-state contract and are never judged.
-TEST_CASE("CFS phase verify judges load and unload by the toolhead switch",
-          "[ams][cfs][968][bypass]") {
-    using V = AmsBackendCfs::PhaseVerdict;
-    struct Row {
-        AmsAction op;
-        bool sensor_ever_read;
-        bool filament_at_end;
-        bool bypass_unload;
-        V verdict;
-    };
-    const Row rows[] = {
-        // The #968 failure: script drained clean, nozzle still empty.
-        {AmsAction::LOADING, true, false, false, V::LoadDidNotReachNozzle},
-        {AmsAction::LOADING, true, true, false, V::Ok},
-        {AmsAction::UNLOADING, true, true, false, V::UnloadLeftFilament},
-        {AmsAction::UNLOADING, true, false, false, V::Ok},
-        {AmsAction::UNLOADING, true, true, true, V::Ok},
-        {AmsAction::LOADING, true, false, true, V::LoadDidNotReachNozzle},
-        {AmsAction::LOADING, false, false, false, V::Unverifiable},
-        {AmsAction::LOADING, false, true, false, V::Unverifiable},
-        {AmsAction::UNLOADING, false, true, false, V::Unverifiable},
-    };
-    for (const Row& r : rows) {
-        CAPTURE(static_cast<int>(r.op), r.sensor_ever_read, r.filament_at_end, r.bypass_unload);
-        CHECK(AmsBackendCfs::verify_phase_outcome(r.op, r.sensor_ever_read, r.filament_at_end,
-                                                  r.bypass_unload) == r.verdict);
-    }
-    for (AmsAction op : {AmsAction::IDLE, AmsAction::CUTTING, AmsAction::PURGING,
-                         AmsAction::SELECTING, AmsAction::RESETTING, AmsAction::HEATING}) {
-        CAPTURE(static_cast<int>(op));
-        CHECK(AmsBackendCfs::verify_phase_outcome(op, true, false) == V::Ok);
-        CHECK(AmsBackendCfs::verify_phase_outcome(op, true, true) == V::Ok);
-    }
-}
-
 TEST_CASE("CFS bypass scripts use the printer's macros, else the extruder", "[ams][cfs][bypass]") {
     using V = helix::printer::CfsMacroVariant;
     const std::string head = "SAVE_GCODE_STATE NAME=helix_cfs_bypass\nBOX_GO_TO_EXTRUDE_POS\n";
@@ -232,21 +189,6 @@ TEST_CASE("CFS load and unload route the external spool away from the bay script
         CHECK(backend.get_system_info().action == AmsAction::IDLE);
         CHECK(backend.get_system_info().operation_detail.empty());
     }
-}
-
-TEST_CASE("CFS clears an unclaimed toolhead with the bypass unload, not a bay script",
-          "[ams][cfs][bypass][unclaimed_toolhead]") {
-    helix::MacroParamCache::instance().clear();
-    helix::test::StartedBackend<CfsRemapHelper> backend;
-    REQUIRE(backend.can_clear_unaccounted_toolhead());
-    REQUIRE(backend.unload_filament(backend.unaccounted_toolhead_clear_slot()).result ==
-            AmsResult::SUCCESS);
-    CHECK(backend.dispatched ==
-          std::vector<std::string>{AmsBackendCfs::bypass_unload_gcode(CfsMacroVariant::K2, false)});
-
-    // Fork routes its own unload, so the prompt offers none.
-    backend.fire_status(make_cfs_notification(make_flat_fork_box()));
-    CHECK_FALSE(backend.can_clear_unaccounted_toolhead());
 }
 
 TEST_CASE("CFS unload of a used-up spool still runs and its failure says to pull by hand",
@@ -453,23 +395,6 @@ TEST_CASE("CFS phase verify: only the matching sensor edge retires a fault", "[a
     CHECK_FALSE(AmsBackendCfs::phase_fault_resolved(V::LoadDidNotReachNozzle, false));
     CHECK_FALSE(AmsBackendCfs::phase_fault_resolved(V::Ok, false));
     CHECK_FALSE(AmsBackendCfs::phase_fault_resolved(V::Unverifiable, true));
-}
-
-TEST_CASE("CFS box runout notice: a fresh mid-job runout with a fed toolhead",
-          "[ams][cfs][runout]") {
-    using B = AmsBackendCfs;
-    CHECK(B::box_runout_needs_notice(0, 1, /*job_running=*/true, /*toolhead=*/true));
-
-    // The latch reads 1 on an idle machine and on the first frame after
-    // connect; neither is a runout that just happened.
-    CHECK_FALSE(B::box_runout_needs_notice(-1, 1, true, true));
-    CHECK_FALSE(B::box_runout_needs_notice(1, 1, true, true));
-    // Reload, not runout.
-    CHECK_FALSE(B::box_runout_needs_notice(1, 0, true, true));
-    // No job: nothing is consuming the tube.
-    CHECK_FALSE(B::box_runout_needs_notice(0, 1, false, true));
-    // Toolhead already empty: the firmware's own runout fault covers it.
-    CHECK_FALSE(B::box_runout_needs_notice(0, 1, true, false));
 }
 
 TEST_CASE("CFS box runout mid-job warns that the print continues on the tube",
@@ -782,56 +707,6 @@ TEST_CASE("CFS runout: box.py carrying on from the tube warns, naming the slot",
                                      "spool",
                                      printing);
         CHECK(toasts.shown.empty());
-    }
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-}
-
-// The bundle's job: box.py repeated the runout line five times in eight minutes
-// for one slot, the user reloaded the slot (box.py echoes "Loading Box 1, slot 2"),
-// and the slot ran out again. One warning per runout.
-TEST_CASE("CFS runout: box.py's repeated carry-on lines warn once a runout",
-          "[ams][cfs][runout_continue]") {
-    helix::test::StartedBackend<CfsLifecycleHelper> backend;
-    helix::test::set_wire_state(backend.state, helix::PrintJobState::PRINTING);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    helix::test::ScopedNoticeCapture notices;
-    helix::ClassifyContext printing;
-    printing.is_printing = true;
-    const std::string ran_out = "// [BOX]: Box 1, slot 2 ran out. The print carries on with the "
-                                "filament left in the tube.";
-    const std::string warning = "The CFS ran out of filament in Slot 2. Printing continues on "
-                                "what is left in the tube.";
-    for (int i = 0; i < 5; ++i) {
-        (void)backend.classify_error(ran_out, printing);
-    }
-    CHECK(notices.count(warning) == 1);
-
-    SECTION("another slot running out still warns") {
-        (void)backend.classify_error("// [BOX]: Box 1, slot 1 ran out. The print carries on with "
-                                     "the filament left in the tube.",
-                                     printing);
-        CHECK(notices.all().size() == 2);
-    }
-
-    SECTION("box.py loading the slot again re-arms it") {
-        (void)backend.classify_error("// [BOX]: Loading Box 1, slot 2", printing);
-        (void)backend.classify_error(ran_out, printing);
-        CHECK(notices.count(warning) == 2);
-    }
-
-    SECTION("loading a different slot leaves this one warned") {
-        (void)backend.classify_error("// [BOX]: Loading Box 1, slot 1", printing);
-        (void)backend.classify_error(ran_out, printing);
-        CHECK(notices.count(warning) == 1);
-    }
-
-    SECTION("the next job warns afresh") {
-        helix::test::set_wire_state(backend.state, helix::PrintJobState::COMPLETE);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        helix::test::set_wire_state(backend.state, helix::PrintJobState::PRINTING);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        (void)backend.classify_error(ran_out, printing);
-        CHECK(notices.count(warning) == 2);
     }
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }

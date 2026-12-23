@@ -31,17 +31,9 @@ class AmsPanelTestAccess {
     static helix::ui::BypassSpoolWidgets& bypass(AmsPanel& p) {
         return p.bypass_widgets_;
     }
-    /// Place the bypass spool on the path again, as a refresh does.
-    static void place_bypass(AmsPanel& p) {
-        p.update_bypass_spool_position();
-    }
     /// The bypass node's state pushed to its widgets, as a backend change does.
     static void sync_bypass(AmsPanel& p) {
         p.update_bypass_spool_from_state();
-    }
-    /// What the panel runs when bypass support, its state or its always-show setting changes.
-    static void bypass_changed(AmsPanel& p) {
-        p.sync_bypass_path();
     }
     /// A tap on the path canvas's head for @p slot, as the canvas hit-test reports it.
     static void tap_toolhead(AmsPanel& p, int slot) {
@@ -56,9 +48,6 @@ class AmsPanelTestAccess {
     }
     static bool is_open(const AmsOverviewPanel& p) {
         return p.open_;
-    }
-    static int pages_refreshes(const AmsOverviewPanel& p) {
-        return p.pages_refreshes_;
     }
     static const std::vector<helix::ui::UnitPage>& pages(const AmsOverviewPanel& p) {
         return p.pages_;
@@ -80,9 +69,6 @@ class AmsPanelTestAccess {
         for (const auto& uc : p.unit_cards_)
             out.push_back(uc.unit_index);
         return out;
-    }
-    static void resync(AmsOverviewPanel& p) {
-        p.sync_pages(/*reopen=*/false);
     }
     static bool in_unit_view(const AmsOverviewPanel& p) {
         return p.unit_view_active_;

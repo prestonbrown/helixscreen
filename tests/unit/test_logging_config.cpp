@@ -4,11 +4,14 @@
 #include "../helix_test_fixture.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/scoped_env.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "hv/hlog.h"
 #include "logging_init.h"
+#include "system/log_path_probe.h"
 
 #include <optional>
 #include <string>
+#include <sys/stat.h>
 #include <utility>
 #include <vector>
 
@@ -54,25 +57,6 @@ TEST_CASE("verbosity_to_level: CLI verbosity flags", "[logging][config]") {
     for (const auto& [flags, level] : rows) {
         CAPTURE(flags);
         CHECK(verbosity_to_level(flags) == level);
-    }
-}
-
-TEST_CASE("Levels map to libhv's, which never logs below WARN", "[logging][config]") {
-    // libhv levels: DEBUG(1) INFO(2) WARN(3) ERROR(4) FATAL(5) SILENT(6). It writes its own
-    // fsync-per-line file, so the app level must not drag it down.
-    struct Row {
-        spdlog::level::level_enum level;
-        int mapped, used;
-    };
-    const Row rows[] = {
-        {spdlog::level::trace, 1, 3}, {spdlog::level::debug, 1, 3}, {spdlog::level::info, 2, 3},
-        {spdlog::level::warn, 3, 3},  {spdlog::level::err, 4, 4},   {spdlog::level::critical, 5, 5},
-        {spdlog::level::off, 6, 6},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(static_cast<int>(row.level));
-        CHECK(to_hv_level(row.level) == row.mapped);
-        CHECK(libhv_level_for(row.level) == row.used);
     }
 }
 
@@ -290,4 +274,27 @@ TEST_CASE("resolve_log_setting: CLI > env > config", "[logging][config][1249]") 
         CAPTURE(row[0], row[1], row[2]);
         CHECK(resolve_log_setting(row[0], row[1], row[2]) == row[3]);
     }
+}
+
+using helix::system::probe_log_path_writable;
+using ScratchDir = helix::test::ScopedTempDir;
+
+// system/log_path_probe.h. An open alone succeeds on a full tmpfs (it takes only an inode), so
+// the probe checks free space and writes real bytes. ENOSPC on that write needs a root mount to
+// reproduce, so its unlink is not covered here.
+
+TEST_CASE("probe_log_path_writable: happy path", "[log_path_probe]") {
+    ScratchDir dir("log_path_probe");
+    const std::string log = dir.file("install.log");
+
+    // Modest threshold — /tmp on any reasonable test host has megabytes free.
+    auto result = probe_log_path_writable(log, 4096);
+
+    REQUIRE(result.ok);
+    REQUIRE(result.error.empty());
+
+    // Probe wrote the sentinel; file exists and is non-empty.
+    struct stat st {};
+    REQUIRE(::stat(log.c_str(), &st) == 0);
+    REQUIRE(st.st_size > 0);
 }

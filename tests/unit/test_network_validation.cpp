@@ -1,10 +1,38 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "../../include/netd_protocol.h"
+#include "hv/base64.h"
 #include "lan_sweep.h"
+#include "netd_protocol.h"
+#include "netd_test_server.h"
 #include "platform_info.h"
 #include "utils/network_validation.h"
 
+#include <cerrno>
+#include <cstring>
+#include <fcntl.h>
+#include <filesystem>
+#include <fstream>
+#include <optional>
+#include <poll.h>
+#include <string>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <thread>
+#include <unistd.h>
+#include <vector>
+
 #include "../catch_amalgamated.hpp"
+
+using helix::connect_failure_hint;
+using helix::ConnectFailureKind;
+using helix::netd::Ack;
+using helix::netd::LineAssembler;
+using helix::netd::NetdSnapshot;
+using helix::netd::ScanRow;
+using helix_test::b64;
+using helix_test::EnvVarGuard;
 
 TEST_CASE("Network validation: addresses and hostnames", "[validation][network][ip]") {
     for (const char* good :
@@ -23,63 +51,7 @@ TEST_CASE("Network validation: addresses and hostnames", "[validation][network][
     }
 }
 
-TEST_CASE("Network validation: ports", "[validation][network][port]") {
-    for (const char* good : {"1", "80", "7125", "65535", " 80", "80 ", "  7125  ", "\t443\t"}) {
-        CAPTURE(good);
-        CHECK(is_valid_port(good));
-    }
-    for (const char* bad :
-         {"", "0", "65536", "99999", "-1", "abc", "12.34", "80a", "   ", " 0", " 65536 "}) {
-        CAPTURE(bad);
-        CHECK_FALSE(is_valid_port(bad));
-    }
-}
-
 // Connection test failure classification
-
-#include <cerrno>
-#include <string>
-#include <vector>
-
-using helix::classify_connect_failure;
-using helix::connect_failure_hint;
-using helix::ConnectFailureKind;
-using helix::moonraker_ports_to_try;
-using helix::PortOrigin;
-
-TEST_CASE("Connect failure: errors classify by what the user should check",
-          "[validation][network][connect_failure]") {
-    using K = ConnectFailureKind;
-    struct Row {
-        int io_error, pending;
-        K kind;
-    };
-    const Row rows[] = {
-        {ETIMEDOUT, 0, K::Timeout},
-        {EHOSTUNREACH, 0, K::Timeout},
-        {ENETUNREACH, 0, K::Timeout},
-        {ECONNREFUSED, 0, K::Refused},
-        {0, 0, K::Unknown},
-        {ECONNRESET, 0, K::Unknown},
-        // ENOTCONN, and the BSDs' EINVAL (getpeername() after a failed connect on
-        // macOS), defer to the socket's pending error; a decisive error stands.
-        {ENOTCONN, ECONNREFUSED, K::Refused},
-        {ENOTCONN, EHOSTUNREACH, K::Timeout},
-        {ENOTCONN, 0, K::Unknown},
-        {EINVAL, ECONNREFUSED, K::Refused},
-        {EINVAL, ETIMEDOUT, K::Timeout},
-        {EINVAL, 0, K::Unknown},
-        {ETIMEDOUT, ECONNREFUSED, K::Timeout},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.io_error, row.pending);
-        CHECK(classify_connect_failure(row.io_error, row.pending) == row.kind);
-    }
-    CHECK(helix::connect_failure_reads_socket_error(ENOTCONN));
-    CHECK(helix::connect_failure_reads_socket_error(EINVAL));
-    CHECK_FALSE(helix::connect_failure_reads_socket_error(ETIMEDOUT));
-    CHECK_FALSE(helix::connect_failure_reads_socket_error(0));
-}
 
 TEST_CASE("Connect failure: each kind gets its own hint, unless access was denied",
           "[validation][network][connect_failure]") {
@@ -114,37 +86,6 @@ TEST_CASE("Connect failure: each kind gets its own hint, unless access was denie
 
 // Which ports a connection test tries
 
-TEST_CASE("Moonraker ports: which ports a connection test tries",
-          "[validation][network][port_fallback]") {
-    using V = std::vector<int>;
-    using O = PortOrigin;
-    struct Row {
-        const char* text;
-        O origin;
-        V ports;
-    };
-    const Row rows[] = {
-        {"7125", O::FilledIn, V{7125, 80}}, // the untouched default falls back
-        {" 7125 ", O::FilledIn, V{7125, 80}},
-        {"", O::FilledIn, V{7125, 80}}, // an empty field is auto-filled
-        {"", O::Typed, V{7125, 80}},
-        {"", O::Discovered, V{7125, 80}},
-        {"7125", O::Typed, V{7125}}, // a typed, saved or discovered port is tried alone
-        {"80", O::Typed, V{80}},
-        {"80", O::FilledIn, V{80}},
-        {"7126", O::FilledIn, V{7126}},
-        {"7125", O::Discovered, V{7125}},
-        {"80", O::Discovered, V{80}},
-        {"0", O::FilledIn, V{}},
-        {"70000", O::Typed, V{}},
-        {"abc", O::FilledIn, V{}},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.text, static_cast<int>(row.origin));
-        CHECK(moonraker_ports_to_try(row.text, row.origin) == row.ports);
-    }
-}
-
 TEST_CASE("Connect failure: the status names the ports a test tried",
           "[validation][network][connect_failure][port_fallback]") {
     const std::string hint = connect_failure_hint(ConnectFailureKind::Refused, false, false);
@@ -170,4 +111,129 @@ TEST_CASE("Connect failure: the status names a denied local network the platform
     const std::string denied = helix::connect_failure_status(ConnectFailureKind::Timeout, {7125});
     CHECK(denied != reachable);
     CHECK(denied == connect_failure_hint(ConnectFailureKind::Timeout, false, true));
+}
+
+TEST_CASE("netd snapshot lines merge field by field", "[netd][protocol]") {
+    NetdSnapshot snap;
+    // Odd key case, padded values, and a reason holding '=' (split on the first).
+    for (const char* line : {"MODE=WIFI", "State=CONNECTED", "signal=-47", "IP=192.168.2.51",
+                             "REASON=AUTH_FAILED key=1", "PROGRESS=42", "ATTEMPT= 3 \t"}) {
+        CAPTURE(line);
+        REQUIRE(helix::netd::parse_snapshot_line(line, snap));
+    }
+    REQUIRE(snap.mode == "WIFI");
+    REQUIRE(snap.state == "CONNECTED");
+    REQUIRE(snap.signal == "-47");
+    REQUIRE(snap.reason == "AUTH_FAILED key=1");
+    REQUIRE(snap.progress == "42");
+    REQUIRE(snap.attempt == "3");
+
+    // A partial update replaces only its own field.
+    REQUIRE(helix::netd::parse_snapshot_line("IP=172.16.9.8", snap));
+    REQUIRE(snap.ip == "172.16.9.8");
+    REQUIRE(snap.state == "CONNECTED");
+    REQUIRE(snap.signal == "-47");
+
+    // Acks, scan rows and fields from a newer daemon are not snapshot fields.
+    for (const std::string& line :
+         {std::string("WAT=1"), std::string("EVENT FOO"), std::string("OK"),
+          std::string("ERR BUSY"), std::string("DISCONNECTED"),
+          "FREQUENCY=2437 SIGNAL=-52 SECURITY=WPA-PSK NETWORK=" + b64("x")}) {
+        CAPTURE(line);
+        REQUIRE_FALSE(helix::netd::parse_snapshot_line(line, snap));
+    }
+    REQUIRE(snap.mode == "WIFI");
+}
+
+// LineAssembler
+
+TEST_CASE("netd LineAssembler frames lines across feeds", "[netd][protocol]") {
+    using Lines = std::vector<std::string>;
+    LineAssembler assembler;
+    REQUIRE(assembler.feed("STATE=CONN").empty());
+    REQUIRE(assembler.feed("ECTED\nSIGNAL=-4") == Lines{"STATE=CONNECTED"});
+    REQUIRE(assembler.feed("").empty());
+    REQUIRE(assembler.feed("7\n") == Lines{"SIGNAL=-47"});
+    // Several lines in one chunk, CRs stripped, empty lines skipped.
+    REQUIRE(assembler.feed("MODE=OFFLINE\r\n\r\nOK\r\n\nERR BUSY\nPART") ==
+            Lines{"MODE=OFFLINE", "OK", "ERR BUSY"});
+    REQUIRE(assembler.feed("IAL\n") == Lines{"PARTIAL"});
+    // reset() drops the carried partial.
+    REQUIRE(assembler.feed("STATE=CONN").empty());
+    assembler.reset();
+    REQUIRE(assembler.feed("ECTED\n") == Lines{"ECTED"});
+}
+
+namespace {
+
+struct TmpDir {
+    char templ[32] = "/tmp/helix_netd_XXXXXX";
+    std::string path = ::mkdtemp(templ) ? templ : "";
+    ~TmpDir() {
+        std::error_code ec;
+        std::filesystem::remove_all(path, ec);
+    }
+};
+
+int bind_unix_socket(const std::string& path) {
+    const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    std::strncpy(addr.sun_path, path.c_str(), sizeof(addr.sun_path) - 1);
+    REQUIRE(::bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
+    return fd;
+}
+
+} // namespace
+
+// query_snapshot, blocking one-shot GET against a fake daemon
+
+TEST_CASE("netd query_snapshot gives up on a socket nobody answers", "[netd][protocol]") {
+    EnvVarGuard sock("HELIX_NETD_SOCKET");
+    EnvVarGuard bin("HELIX_NETD_BIN");
+    bin.unset();
+    TmpDir dir;
+    std::string path = dir.path + "/netd.sock";
+    std::vector<int> fds;
+
+    SECTION("no socket file") {
+        path = dir.path + "/no-such-dir/netd.sock";
+    }
+    SECTION("a stale socket file left by a dead netd") {
+        ::close(bind_unix_socket(path));
+    }
+    SECTION("a wedged listener with a full backlog") {
+        // A blocking connect would park a shared HttpExecutor worker forever.
+        fds.push_back(bind_unix_socket(path));
+        REQUIRE(::listen(fds[0], 0) == 0);
+        sockaddr_un addr{};
+        addr.sun_family = AF_UNIX;
+        std::strncpy(addr.sun_path, path.c_str(), sizeof(addr.sun_path) - 1);
+        for (int i = 0; i < 4; ++i) {
+            const int c = ::socket(AF_UNIX, SOCK_STREAM, 0);
+            REQUIRE(helix::netd::set_nonblocking(c, true));
+            (void)::connect(c, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+            fds.push_back(c);
+        }
+    }
+
+    sock.set(path);
+    const auto began = std::chrono::steady_clock::now();
+    const helix::netd::QueryResult result = helix::netd::query_snapshot(200);
+    const auto elapsed = std::chrono::steady_clock::now() - began;
+    CHECK_FALSE(result.reached);
+    CHECK(result.snapshot.mode.empty());
+    CHECK(elapsed < std::chrono::milliseconds(1500)); // about twice the deadline
+    for (const int c : fds) {
+        ::close(c);
+    }
+}
+
+TEST_CASE("netd auth failure reasons classify exactly", "[netd][protocol]") {
+    REQUIRE(helix::netd::is_auth_failure_reason("WRONG_KEY"));
+    REQUIRE(helix::netd::is_auth_failure_reason("AUTH_FAILED"));
+    REQUIRE(helix::netd::is_auth_failure_reason("INVALID_PSK"));
+    REQUIRE_FALSE(helix::netd::is_auth_failure_reason("SCAN_FAILED"));
+    REQUIRE_FALSE(helix::netd::is_auth_failure_reason("BUSY"));
+    REQUIRE_FALSE(helix::netd::is_auth_failure_reason(""));
 }

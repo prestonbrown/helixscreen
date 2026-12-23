@@ -1,23 +1,10 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/apply_submodule_patch.sh - the single apply verdict
-# shared by every stanza in mk/patches.mk.
-#
-# The verdict must be three-way and honest: a patch either applies, is
-# recognized as already applied by a reverse check, or is refused. An
-# else-branch that prints "already applied" whenever `git apply --check`
-# fails turns a dead patch into a green line, because the same non-zero exit
-# covers "already applied" and "will never apply again". Only a from-clean
-# run (HELIX_PATCHES_FROM_CLEAN=1, set by `make reapply-patches`) can judge
-# the third case: there nothing is applied yet, so every patch must take its
-# apply branch. Incremental runs warn instead of failing, because a sibling
-# patch earlier in the same recipe may legitimately have moved the context a
-# shared-file patch needs.
-#
-# The flag is a claim about the tree, and the claim is verified, not assumed:
-# on a non-pristine checkout a healthy shared-file patch reads "neither" too,
-# so there the fatal downgrades to the warn branch.
+# Meta-tests for scripts/apply_submodule_patch.sh: a patch applies, is already
+# applied (reverse check), or is refused. Only a verified from-clean run fails
+# on a dead patch; on an incremental one an earlier patch may have moved a
+# shared file's context, so it warns.
 
 load helpers
 
@@ -73,6 +60,9 @@ EOF
     grep -q 'fixture patch already applied' <<<"$output"
     # The reverse-apply branch leaves the tree alone.
     [ "$(grep -c '^ALPHA$' "$SUB/one.txt")" -eq 1 ]
+    # `make reapply-patches` is what sets the from-clean flag.
+    grep -q 'force-apply-patches HELIX_PATCHES_FROM_CLEAN=1' mk/patches.mk
+    grep -q '^export HELIX_PATCHES_FROM_CLEAN' mk/patches.mk
 }
 
 @test "a dead patch warns on an incremental run and fails a from-clean run" {
@@ -116,14 +106,6 @@ EOF
     # The patch landed in the submodule; the decoy's dirty file is untouched.
     grep -q '^ALPHA$' "$SUB/one.txt"
     [ "$(cat "$ROOT/decoy/one.txt")" = "dirty" ]
-}
-
-@test "reapply-patches judges from clean" {
-    # The from-clean verdict only binds when the flag actually reaches the
-    # recipe shells: the sub-make must pass it and the variable must be
-    # exported.
-    grep -q 'force-apply-patches HELIX_PATCHES_FROM_CLEAN=1' mk/patches.mk
-    grep -q '^export HELIX_PATCHES_FROM_CLEAN' mk/patches.mk
 }
 
 # A source tarball unpacks the submodules as plain directories, and git then

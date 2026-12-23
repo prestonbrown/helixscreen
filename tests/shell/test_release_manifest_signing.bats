@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Signed channel manifests (prestonbrown/helixscreen#1834): release.yml signs every
 # channel's manifest.json with scripts/sign-release-manifest.sh and publishes
 # manifest.json.minisig beside it. The workflow checks read release.yml; the script checks
-# run it, and the ones that sign need minisign.
 
 load helpers
 
@@ -83,10 +81,6 @@ PY
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-# gha_eval: a Python module (on stdin of `python3 - ...` via $GHA_EVAL) that evaluates the
-# GitHub expressions these workflows use: `${{ a == 'x' && 'y' || '' }}` over named contexts.
-# An identifier the context does not name is an error, so an expression that reads anything
-# but what a test supplies fails the test.
 GHA_EVAL=$(cat <<'PY'
 import re
 
@@ -120,12 +114,14 @@ def gha_eval(text, ctx):
 PY
 )
 
-@test "every channel manifest is signed after it is generated and before anything uploads" {
+@test "a release and a recovery sign every channel manifest before anything uploads" {
     check_signed_before_upload "$YML" upload-r2 '"$RELEASE_MODE"'
+    check_signed_before_upload "$RECOVER" recover publish
 }
 
-@test "each channel's signature is uploaded beside its manifest, first, and checked as served" {
+@test "a release and a recovery upload each signature first and check it as served" {
     check_signature_uploaded_first "$YML" upload-r2 '${R2_PREFIX}'
+    check_signature_uploaded_first "$RECOVER" recover ""
 }
 
 @test "the signing keys reach only the signing step, only in a release, behind their environment" {
@@ -173,21 +169,9 @@ PY
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-# recover-r2.yml
-
 # A recovery republishes a tag's manifest; an unsigned one beside the previous release's
 # signature is refused by every client, so it signs exactly as a release does.
 RECOVER=.github/workflows/recover-r2.yml
-
-@test "a recovery signs every channel manifest before anything uploads" {
-    check_signed_before_upload "$RECOVER" recover publish
-}
-
-@test "a recovery uploads each channel's signature first and checks it as served" {
-    check_signature_uploaded_first "$RECOVER" recover ""
-}
-
-# the script
 
 # Usage: keys_only_in_signing_step <workflow> <job that signs>
 keys_only_in_signing_step() {
@@ -235,6 +219,9 @@ keypair() {
     [ "$status" -eq 1 ] || fail "$output"
     [[ "$output" == *"HELIX_RELEASE_MINISIGN_KEY is not set"* ]] || fail "$output"
     [ ! -e "$M.minisig" ]
+    run env HELIX_RELEASE_MINISIGN_KEY=anything "$SIGN" --mode publish --pubkey "$(placeholder)" "$M"
+    [ "$status" -eq 1 ] && [[ "$output" == *"does not hold a minisign public key"* ]] || fail "$output"
+    [ ! -e "$M.minisig" ]
     command -v minisign >/dev/null || skip "minisign not installed"
     keypair rel
     keypair dev
@@ -247,13 +234,6 @@ keypair() {
     run env -u HELIX_RELEASE_MINISIGN_KEY HELIX_DEV_MINISIGN_KEY="$(cat "$BATS_TEST_TMPDIR/dev.key")" \
         "$SIGN" --mode publish --pubkey "$BATS_TEST_TMPDIR/rel.pub" "$M"
     [ "$status" -eq 1 ] && [[ "$output" == *"HELIX_RELEASE_MINISIGN_KEY is not set"* ]] || fail "$output"
-    [ ! -e "$M.minisig" ]
-}
-
-@test "a release against the placeholder public key fails and signs nothing" {
-    run env HELIX_RELEASE_MINISIGN_KEY=anything "$SIGN" --mode publish --pubkey "$(placeholder)" "$M"
-    [ "$status" -eq 1 ] || fail "$output"
-    [[ "$output" == *"does not hold a minisign public key"* ]] || fail "$output"
     [ ! -e "$M.minisig" ]
 }
 
@@ -301,8 +281,6 @@ ROWS
     [ "$status" -ne 0 ] || fail "a dry-run signature verifies against the release key"
 }
 
-# the dev key
-
 @test "the dev key never signs another channel's manifest, in a release or a dry run" {
     command -v minisign >/dev/null || skip "minisign not installed"
     keypair dev
@@ -316,8 +294,6 @@ ROWS
         [ ! -e "$M.minisig" ] && [ ! -e "$D.minisig" ] || fail "$mode: a signature was left"
     done
 }
-
-# helix-verify, install.sh's signature checker
 
 @test "helix-verify is built before both jobs that bundle install.sh, and both bundle its pins" {
     run python3 - "$YML" <<'PY'
@@ -375,8 +351,6 @@ if "--installer installer/install.sh" not in gen:
 PY
     [ "$status" -eq 0 ] || fail "$output"
 }
-
-# the release's own manifest (#2237)
 
 @test "a release's own manifest is signed for its tag and channels, and refused otherwise" {
     command -v minisign >/dev/null || skip "minisign not installed"

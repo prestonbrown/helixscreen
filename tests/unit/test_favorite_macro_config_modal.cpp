@@ -28,14 +28,22 @@
 
 #include "../test_helpers/icon_test_images.h"
 #include "../test_helpers/unique_temp_dir.h"
+#include "favorite_macro_config.h"
 
+#include <cstdint>
 #include <filesystem>
+
+#include "hv/json.hpp"
 #endif
 
 #include <map>
 #include <memory>
 
 #include "../catch_amalgamated.hpp"
+
+using helix::favorite_macro_config_from_json;
+using helix::favorite_macro_config_to_json;
+using helix::FavoriteMacroConfig;
 
 // Saved parameter defaults on the widget's run path
 
@@ -454,3 +462,36 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture, "a color icon turns the Appearance 
     CHECK_FALSE(lv_obj_has_state(plain_swatch, LV_STATE_DISABLED));
 }
 #endif
+
+TEST_CASE("favorite macro config round-trips all fields", "[macro][favorite_config]") {
+    FavoriteMacroConfig c;
+    c.macro = "BED_MESH_CALIBRATE";
+    c.icon = "wrench";
+    c.color = 0x7B1FA2;
+    c.require_confirmation = false;
+
+    auto j = favorite_macro_config_to_json(c);
+    auto back = favorite_macro_config_from_json(j);
+
+    REQUIRE(back.macro == "BED_MESH_CALIBRATE");
+    REQUIRE(back.icon == "wrench");
+    REQUIRE(back.color == 0x7B1FA2u);
+    REQUIRE(back.require_confirmation == false);
+}
+
+TEST_CASE("favorite macro config writes only what differs, in the new spelling",
+          "[macro][favorite_config]") {
+    FavoriteMacroConfig plain;
+    plain.macro = "G28";
+    const auto j = favorite_macro_config_to_json(plain);
+    CHECK(j.contains("macro"));
+    CHECK_FALSE(j.contains("icon"));
+    CHECK_FALSE(j.contains("color"));
+    CHECK_FALSE(j.contains("require_confirmation"));
+
+    const auto converted = favorite_macro_config_to_json(favorite_macro_config_from_json(
+        nlohmann::json{{"macro", "PURGE"}, {"skip_param_prompt", true}}));
+    CHECK_FALSE(converted.contains("skip_param_prompt"));
+    REQUIRE(converted.contains("require_confirmation"));
+    CHECK(converted["require_confirmation"] == false);
+}

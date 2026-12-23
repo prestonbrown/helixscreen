@@ -336,20 +336,6 @@ json slot_reading(const std::string& material, const std::string& color) {
 }
 } // namespace
 
-namespace {
-/// The ACEPRO unit and an idle manager, through the frame path so the unit's
-/// later frames reach its status.
-void boot_acepro(AmsBackendAceTestHelper& helper) {
-    json idle = make_acepro_manager_object(-1);
-    idle["rdm_sensor"] = false;
-    idle["toolhead_sensor"] = false;
-    json frame = json::object();
-    frame["ace_instance_0"] = make_acepro_instance_object();
-    frame["ace"] = idle;
-    helper.test_handle_status_update({{"params", json::array({frame, 4241.0})}});
-}
-} // namespace
-
 TEST_CASE("ACE clear_fault leaves a fault the unit still reports and sends nothing",
           "[ams][ace][clear_fault]") {
     AmsBackendAceTestHelper helper;
@@ -680,51 +666,6 @@ TEST_CASE("ACE filament path follows the driver's sensors", "[ams][ace][segment]
     }
 }
 
-TEST_CASE("ACE driver-started toolchange shows its target lane before it seats",
-          "[ams][ace][segment][klipper_restart_expiry][1678]") {
-    AmsBackendAceTestHelper helper;
-    helper.set_running(true);
-    boot_acepro(helper);
-    REQUIRE(helper.get_test_system_info().action == AmsAction::IDLE);
-    REQUIRE(helper.get_test_system_info().pending_target_slot == -1);
-    const auto loading = [&helper](PathSegment segment) {
-        const auto info = helper.get_test_system_info();
-        CHECK(info.pending_target_slot == 0);
-        CHECK(info.action == AmsAction::LOADING);
-        CHECK(info.path_active_slot() == 0);
-        CHECK(helper.get_filament_segment() == segment);
-    };
-
-    notify_ace(helper, {{"current_index", -1}, {"target_index", 0}});
-    loading(PathSegment::NONE);
-    notify_ace(helper, {{"rdm_sensor", true}}); // target_index not restated
-    loading(PathSegment::OUTPUT);
-    // The unit's status restated as "ready" mid-change does not end it.
-    helper.test_handle_status_update(
-        status_notification("ace_instance_0", json{{"status", "ready"}}));
-    loading(PathSegment::OUTPUT);
-    notify_ace(helper, {{"toolhead_sensor", true}});
-    loading(PathSegment::TOOLHEAD);
-
-    notify_ace(helper, {{"current_index", 0}, {"target_index", -1}});
-    auto info = helper.get_test_system_info();
-    CHECK(info.pending_target_slot == -1);
-    CHECK(info.action == AmsAction::IDLE);
-    CHECK(info.current_slot == 0);
-    CHECK(info.path_active_slot() == 0);
-    CHECK(helper.get_filament_segment() == PathSegment::NOZZLE);
-
-    // A Klipper restart forgets a change in progress, and a delta that does not
-    // restate target_index must not raise it again.
-    notify_ace(helper, {{"current_index", -1}, {"target_index", 0}});
-    helper.on_klipper_restarted();
-    info = helper.get_test_system_info();
-    CHECK(info.action == AmsAction::IDLE);
-    CHECK(info.pending_target_slot == -1);
-    notify_ace(helper, {{"rdm_sensor", true}});
-    CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
-}
-
 // A swap from a seated tool retracts the old strand past the hub before the
 // new one feeds. The hub sensor is made, clears, then is made again; only the
 // clear tells the two phases apart.
@@ -780,55 +721,6 @@ TEST_CASE("ACE mid-print toolchange draws the old lane retracting, then the new 
         CHECK(helper.get_test_system_info().action == AmsAction::UNLOADING);
         CHECK(helper.get_test_system_info().path_active_slot() == 3);
     }
-}
-
-// A feed that never reaches the hub: the driver pauses the print and names
-// the tool it was feeding as current, with both path sensors clear. The frames
-// are the reporter's capture, as the notify deltas Klipper sends.
-TEST_CASE("ACE paused failed feed does not draw the named tool at the nozzle",
-          "[ams][ace][segment][1678]") {
-    AmsBackendAceTestHelper helper;
-    helper.set_running(true);
-    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
-    json seated = make_acepro_manager_object(0);
-    seated["target_index"] = 3;
-    AceTestAccess::parse_ace(helper, seated); // 13:26:55 cur0 tgt3 rdm1 th1
-    REQUIRE(helper.get_filament_segment() == PathSegment::TOOLHEAD);
-
-    notify_ace(helper, {{"toolhead_sensor", false}}); // 13:27:08
-    CHECK(helper.get_filament_segment() == PathSegment::OUTPUT);
-
-    notify_ace(helper, {{"rdm_sensor", false}}); // 13:27:26
-    CHECK(helper.get_filament_segment() == PathSegment::NONE);
-
-    // 13:27:42: paused, T3 named current, nothing on the path
-    notify_ace(helper, {{"current_index", 3}});
-    auto info = helper.get_test_system_info();
-    CHECK(info.current_tool == 3);
-    CHECK(info.current_slot == 3);
-    CHECK_FALSE(info.filament_loaded);
-    REQUIRE_FALSE(info.units.empty());
-    CHECK(info.units[0].slots[3].status != SlotStatus::LOADED);
-    CHECK_FALSE(helper.slot_is_actively_loaded(3));
-    CHECK(helper.get_filament_segment() == PathSegment::NONE);
-    CHECK(helper.get_slot_filament_segment(3) != PathSegment::NOZZLE);
-
-    // 13:31:14: the retry reaches the hub
-    notify_ace(helper, {{"rdm_sensor", true}});
-    CHECK(helper.get_filament_segment() == PathSegment::OUTPUT);
-    CHECK(helper.get_slot_filament_segment(3) != PathSegment::NOZZLE);
-
-    notify_ace(helper, {{"toolhead_sensor", true}}); // 13:31:34
-    CHECK(helper.get_filament_segment() == PathSegment::NOZZLE);
-
-    notify_ace(helper, {{"target_index", -1}}); // 13:31:45
-    info = helper.get_test_system_info();
-    CHECK(info.filament_loaded);
-    CHECK(info.current_slot == 3);
-    CHECK(info.units[0].slots[3].status == SlotStatus::LOADED);
-    CHECK(helper.slot_is_actively_loaded(3));
-    CHECK(helper.get_filament_segment() == PathSegment::NOZZLE);
-    CHECK(helper.get_slot_filament_segment(3) == PathSegment::NOZZLE);
 }
 
 // The driver persists target_index and leaves it set when a toolchange raises,
@@ -891,54 +783,6 @@ TEST_CASE("ACE REST bridge reads target_index and the path sensors from ace_mana
     CHECK(helper.get_filament_segment() == PathSegment::NONE);
 }
 
-TEST_CASE("ACE driver signals leave an op sent from the screen and an error alone",
-          "[ams][ace][1678]") {
-    AmsBackendAceTestHelper helper;
-    helper.set_running(true);
-    boot_acepro(helper);
-    const auto action = [&helper] { return helper.get_test_system_info().action; };
-
-    SECTION("an error is not overwritten by LOADING") {
-        helper.set_test_action(AmsAction::ERROR);
-        notify_ace(helper, {{"target_index", 1}});
-        CHECK(action() == AmsAction::ERROR);
-        notify_ace(helper, {{"target_index", -1}});
-        CHECK(action() == AmsAction::ERROR);
-    }
-    SECTION("a load waits for its ack, not for target_index to clear") {
-        REQUIRE(helper.load_filament(2).success());
-        REQUIRE(helper.pending_ack != nullptr);
-        notify_ace(helper, {{"target_index", 2}});
-        CHECK(helper.get_test_system_info().pending_target_slot == 2);
-        notify_ace(helper, {{"current_index", 2}, {"target_index", -1}});
-        CHECK(action() == AmsAction::LOADING);
-        helper.pending_ack();
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(action() == AmsAction::IDLE);
-    }
-    SECTION("an unload stays UNLOADING through a unit's ready frame") {
-        REQUIRE(helper.unload_filament(0).success());
-        REQUIRE(helper.pending_ack != nullptr);
-        REQUIRE(action() == AmsAction::UNLOADING);
-        // The unit reads "ready" while ACE_CHANGE_TOOL TOOL=-1 still runs.
-        helper.test_handle_status_update(
-            status_notification("ace_instance_0", json{{"status", "ready"}}));
-        CHECK(action() == AmsAction::UNLOADING);
-        helper.pending_ack();
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(action() == AmsAction::IDLE);
-    }
-    SECTION("a cancelled load leaves a later driver toolchange to end IDLE") {
-        REQUIRE(helper.load_filament(2).success());
-        REQUIRE(helper.cancel().success());
-        REQUIRE(action() == AmsAction::IDLE);
-        notify_ace(helper, {{"target_index", 1}});
-        REQUIRE(action() == AmsAction::LOADING);
-        notify_ace(helper, {{"current_index", 1}, {"target_index", -1}});
-        CHECK(action() == AmsAction::IDLE);
-    }
-}
-
 // A dispatch that never goes out still has to unwind the optimistic action the
 // op set before it, or is_busy() refuses every later op (#1720).
 TEST_CASE("ACE refuses ops without an API and unwinds a refused send", "[ams][ace][1720]") {
@@ -989,32 +833,6 @@ TEST_CASE("ACE load and unload resolve in the queue pass after the ack",
         helix::ui::UpdateQueue::instance().drain_until_empty();
         CHECK(helper.get_test_system_info().current_slot != 2);
     }
-}
-
-TEST_CASE("ACE load does not seat a slot the driver never moved to", "[ams][ace][1676]") {
-    AmsBackendAceTestHelper helper;
-    helper.set_running(true);
-
-    // ACEPRO rig with nothing loaded: four ready slots, manager seat -1.
-    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
-    AceTestAccess::parse_ace(helper, make_acepro_manager_object(-1));
-    REQUIRE_FALSE(helper.get_test_system_info().filament_loaded);
-
-    REQUIRE(helper.load_filament(2).success());
-
-    // The absence checked below is only meaningful if the load actually
-    // dispatched and an ack is really waiting.
-    REQUIRE(helper.captured_gcodes.size() == 1);
-    REQUIRE(helper.captured_gcodes[0] == "ACE_CHANGE_TOOL TOOL=2");
-    REQUIRE(helper.pending_ack != nullptr);
-
-    helper.pending_ack();
-    helix::ui::UpdateQueue::instance().drain();
-
-    const auto info = helper.get_test_system_info();
-    CHECK_FALSE(info.filament_loaded);
-    CHECK(info.current_slot == -1);
-    CHECK(helper.get_slot_info(2).status != SlotStatus::LOADED);
 }
 
 // Whether a new spool in a bay clears the record, keeps it or asks. The tag
@@ -1148,33 +966,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ACE judges an insert by the tag reading",
     }
 }
 
-TEST_CASE("ACE partial override only replaces specified fields",
-          "[ams][ace][filament_slot_override]") {
-    helix::test::RegisteredBackend<AmsBackendAce> backend_reg(nullptr, nullptr);
-    AmsBackendAce& backend = *backend_reg;
-
-    // Override with only `brand` set — every other field must fall through
-    // to firmware data (or SlotInfo default). Seed override AFTER an initial
-    // baseline parse (first observation is the baseline and would otherwise
-    // trigger the EMPTY-not-yet-seen path cleanly, but a saved override
-    // should already be in place before the parse that establishes the
-    // baseline. In production the load_blocking() call precedes any parse
-    // entirely; here the seed-then-parse ordering matches that contract).
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Polymaker";
-    AceTestAccess::seed_override(backend, 0, ovr);
-
-    AceTestAccess::parse_ace(backend, make_ace_slot_payload("available", 0xFF5500, "PLA"));
-
-    auto info = backend.get_slot_info(0);
-    CHECK(info.brand == "Polymaker");        // override wins
-    CHECK(info.color_rgb == 0xFF5500u);      // firmware untouched
-    CHECK(info.material == "PLA");           // firmware untouched
-    CHECK(info.spool_name.empty());          // default
-    CHECK(info.spoolman_id == 0);            // default
-    CHECK(info.remaining_weight_g == -1.0f); // default
-}
-
 // Explicit clear_slot_override
 
 TEST_CASE("ACE hands the temperatures back to the hub with the override",
@@ -1302,164 +1093,12 @@ TEST_CASE("ACE maps native runout slot status to EMPTY", "[ams][ace][native][par
     }
 }
 
-// ACEPRO driver REST path (#1069, #1107).
-//
-// The ACEPRO driver's ace_status.py Moonraker component serves ACE state over
-// /server/ace/status + /server/ace/slots (not /info), and its `ace` object or
-// `ace_instance_N` objects are managers with no slots. select_ace_object picks
-// only a slot-bearing object for the subscription path, preferring
-// filament_hub, then ace, then the lowest ace_instance_N; a manager or an empty
-// slots array falls through to the REST bridge.
-
-TEST_CASE("ACE subscribes to a slot-bearing object and otherwise falls back to REST",
-          "[ams][ace][rest_fallback][acepro]") {
-    const json slots_pla = json::array({json{{"status", "available"}, {"type", "PLA"}}});
-    const json slots_abs = json::array({json{{"status", "available"}, {"type", "ABS"}}});
-    const json manager = json{{"ace_instances", 1}, {"current_index", 0}};
-    struct Row {
-        const char* name;
-        json status;
-        const char* key; // nullptr = REST fallback
-    };
-    const Row rows[] = {
-        {"a manager-only ace", {{"ace", manager}}, nullptr},
-        {"ValgACE's slot-bearing ace",
-         {{"ace", {{"model", "ACE Pro"}, {"slots", slots_pla}}}},
-         "ace"},
-        {"filament_hub beside a manager ace",
-         {{"filament_hub", make_native_filament_hub_payload()}, {"ace", manager}},
-         "filament_hub"},
-        {"an empty slots array",
-         {{"ace", {{"model", "ACE Pro"}, {"slots", json::array()}}}},
-         nullptr},
-        {"a slot-bearing ace_instance_0",
-         {{"ace_instance_0", {{"model", "ACE Pro"}, {"slots", slots_pla}}}},
-         "ace_instance_0"},
-        {"a manager-shaped ace_instance_0",
-         {{"ace_instance_0", {{"current_index", 0}, {"ace_count", 1}}}},
-         nullptr},
-        {"filament_hub beside a slot-bearing ace_instance_0",
-         {{"filament_hub", make_native_filament_hub_payload()},
-          {"ace_instance_0", {{"slots", slots_pla}}}},
-         "filament_hub"},
-        {"the lowest of two slot-bearing instances",
-         {{"ace_instance_1", {{"slots", slots_abs}}}, {"ace_instance_0", {{"slots", slots_pla}}}},
-         "ace_instance_0"},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        std::string key;
-        const json* picked = AceTestAccess::select_ace_object(row.status, &key);
-        if (row.key) {
-            REQUIRE(picked != nullptr);
-            CHECK(key == row.key);
-        } else {
-            CHECK(picked == nullptr);
-            CHECK(key.empty());
-        }
-    }
-}
-
 // #1069 live capture: loaded-slot and live-shape support.
 //
 // On this driver no slot is ever "loaded" — the manager's current_index is the
 // only seat signal, slots carry `material` (not `type`), the dryer nests
 // under `dryer_status`, and REST /status carries the seat as
 // ace_manager.current_index.
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "ACE initial query seats the loaded slot from manager current_index",
-                 "[ams][ace][1069]") {
-    helix::test::FakeMoonrakerClient client;
-    AmsBackendAceTestHelper helper(&client);
-
-    helper.test_on_started();
-    // The bootstrap must ask printer.objects.query for the known ACE object
-    // names; the reply defers through the UpdateQueue like the real socket.
-    REQUIRE_FALSE(client.rpc_calls.empty());
-    const auto& call = client.rpc_calls.back();
-    REQUIRE(call.method == "printer.objects.query");
-    REQUIRE(call.success_cb);
-    call.success_cb(make_acepro_objects_query_response(2));
-    helix::ui::UpdateQueue::instance().drain();
-
-    auto info = helper.get_test_system_info();
-    // Sibling proof the instance parse ran, so the seat asserts below cannot
-    // read green off an empty parse.
-    REQUIRE(info.units.size() == 1);
-    REQUIRE(info.units[0].slots.size() == 4);
-    CHECK(info.units[0].name == "Anycubic Color Engine Pro");
-    CHECK(info.version == "V1.3.856");
-    CHECK(helper.get_slot_info(0).material == "PLA");
-    CHECK(helper.get_slot_info(0).color_rgb == 0x00E676u);
-
-    // T2 is loaded, per the manager's current_index.
-    CHECK(info.filament_loaded == true);
-    CHECK(info.current_tool == 2);
-    CHECK(helper.get_slot_info(2).status == SlotStatus::LOADED);
-    CHECK(helper.get_slot_info(1).status != SlotStatus::LOADED);
-
-    // Capture dryer state: stopped, ambient 34.
-    auto dryer = helper.get_test_dryer_info();
-    CHECK(dryer.active == false);
-    CHECK(dryer.current_temp_c == 34.0f);
-}
-
-TEST_CASE("ACE applies manager and instance frames to the same seat", "[ams][ace][1069]") {
-    AmsBackendAceTestHelper helper;
-    AceTestAccess::parse_ace(helper, make_acepro_instance_object());
-
-    // A toolchange starting moves only target_index beside the instance's
-    // "loading": the manager half must not swallow it.
-    json moving = make_acepro_manager_object(2);
-    moving.erase("current_index");
-    moving["target_index"] = 3;
-    json frame = json::object();
-    frame["ace"] = moving;
-    frame["ace_instance_0"] = json{{"status", "loading"}};
-    helper.test_handle_status_update({{"params", json::array({frame, 4244.0})}});
-    CHECK(helper.get_test_system_info().action == AmsAction::LOADING);
-    CHECK(helper.get_slot_info(0).material == "PLA");
-
-    AceTestAccess::parse_ace(helper, make_acepro_manager_object(2));
-    REQUIRE(helper.get_test_system_info().filament_loaded);
-    REQUIRE(helper.get_slot_info(2).status == SlotStatus::LOADED);
-
-    notify_ace(helper, make_acepro_manager_object(-1));
-    auto info = helper.get_test_system_info();
-    CHECK_FALSE(info.filament_loaded);
-    CHECK(info.current_tool == -1);
-    CHECK(info.current_slot == -1);
-    CHECK(helper.get_slot_info(2).status != SlotStatus::LOADED);
-    CHECK(helper.get_slot_info(0).color_rgb == 0x00E676u);
-
-    // One frame carrying a swapped spool and the manager's seat lands both.
-    json changed = make_acepro_instance_object();
-    changed["slots"][3]["material"] = "ABS";
-    changed["slots"][3]["color"] = json::array({63, 81, 181});
-    frame = json::object();
-    frame["ace"] = make_acepro_manager_object(2);
-    frame["ace_instance_0"] = changed;
-    helper.test_handle_status_update({{"params", json::array({frame, 4243.0})}});
-    CHECK(helper.get_slot_info(3).material == "ABS");
-    CHECK(helper.get_slot_info(3).color_rgb == 0x3F51B5u);
-    CHECK(helper.get_test_system_info().filament_loaded);
-    CHECK(helper.get_slot_info(2).status == SlotStatus::LOADED);
-
-    // Unit 1's whole slot array does not overwrite unit 0, which takes its temp.
-    json unit1 = make_acepro_instance_object();
-    unit1["instance"] = 1;
-    unit1["slots"][0]["material"] = "ABS";
-    unit1["slots"][0]["color"] = json::array({63, 81, 181});
-    frame = json::object();
-    frame["ace_instance_0"] = json{{"temp", 35.2}};
-    frame["ace_instance_1"] = unit1;
-    helper.test_handle_status_update({{"params", json::array({frame, 4245.0})}});
-    CHECK(helper.get_slot_info(0).material == "PLA");
-    CHECK(helper.get_slot_info(0).color_rgb == 0x00E676u);
-    CHECK(helper.get_slot_info(4).material == "ABS");
-    CHECK(helper.get_test_dryer_info().current_temp_c == 35.2f);
-}
 
 namespace {
 template <typename Api> void serve(Api& api, const char* path, json result) {
@@ -1632,94 +1271,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE REST polls fail only when the data endpoi
     }
 }
 
-// Two units behind the ACEPRO bridge with T1 loaded. Asked for no instance the
-// bridge serves the instance whose number equals current_index, so the second
-// unit; the backend pins instance 0 and takes each slot's tool from the slot.
-TEST_CASE_METHOD(LVGLTestFixture, "ACE REST bridge serves instance 0 with its own tool numbers",
-                 "[ams][ace][rest_fallback][acepro]") {
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    auto slots_with_tools = [](int first_tool, const char* material) {
-        json slots = json::array();
-        for (int i = 0; i < 4; ++i) {
-            slots.push_back(json{{"index", i},
-                                 {"tool", first_tool + i},
-                                 {"status", "ready"},
-                                 {"material", material},
-                                 {"color", json::array({255, 0, 0})}});
-        }
-        return slots;
-    };
-    const json manager = {{"current_index", 1}, {"target_index", -1}, {"ace_instances", 2}};
-    const auto status = [&manager](int index) {
-        return json{{"model", "ACE Pro"},
-                    {"status", "ready"},
-                    {"instance_index", index},
-                    {"ace_manager", manager}};
-    };
-    serve(api, "/server/ace/status?instance=0", status(0));
-    serve(api, "/server/ace/slots?instance=0", {{"slots", slots_with_tools(0, "PLA")}});
-    serve(api, "/server/ace/status", status(1));
-    serve(api, "/server/ace/slots", {{"slots", slots_with_tools(4, "ABS")}});
-
-    AmsBackendAceTestHelper backend(&api, nullptr);
-    for (int i = 0; i < 2; ++i) {
-        AceTestAccess::poll_status(backend);
-        AceTestAccess::poll_slots(backend);
-        helix::ui::UpdateQueue::instance().drain();
-    }
-
-    const auto info = backend.get_system_info();
-    CHECK(backend.get_slot_info(0).material == "PLA");
-    CHECK(info.current_tool == 1);
-    CHECK(info.current_slot == 1);
-    backend.set_running(true);
-    backend.captured_gcodes.clear();
-    REQUIRE(backend.load_filament(2).success());
-    REQUIRE_FALSE(backend.captured_gcodes.empty());
-    CHECK(backend.captured_gcodes.back() == "ACE_CHANGE_TOOL TOOL=2");
-}
-
-namespace {
-
-/// Captures what ACE would send, so a restart's DURATION can be inspected.
-class AceCaptureBackend : public AmsBackendAce {
-  public:
-    AceCaptureBackend() : AmsBackendAce(nullptr, nullptr) {}
-    std::vector<std::string> gcodes;
-    helix::AmsError execute_gcode(const std::string& g) override {
-        gcodes.push_back(g);
-        return helix::AmsErrorHelper::success();
-    }
-    [[nodiscard]] bool sent(const std::string& g) const {
-        return std::find(gcodes.begin(), gcodes.end(), g) != gcodes.end();
-    }
-
-    /// Commands refuse until the subscription is up; tests drive the backend directly.
-    void mark_running() {
-        running_ = true;
-    }
-};
-
-} // namespace
-
-TEST_CASE("Retargeting an ACE dryer keeps the time already served", "[ams][ace][dryer][update]") {
-    AceCaptureBackend backend;
-    backend.mark_running();
-    // Three hours into a four-hour session.
-    AceTestAccess::set_dryer_run(backend, 55.0f, 240, 60);
-    backend.gcodes.clear();
-
-    REQUIRE(backend.update_drying(50.0f).success());
-
-    // ACE has no live retarget, so a temperature change restarts the cycle. It has to
-    // restart on what is LEFT: restarting on the original session length silently hands
-    // the user three more hours of drying they did not ask for.
-    CHECK(backend.sent("ACE_START_DRYING TEMP=50 DURATION=60"));
-    CHECK_FALSE(backend.sent("ACE_START_DRYING TEMP=50 DURATION=240"));
-}
-
 // ACE persists into the SHARED lane_data namespace, which Mainsail, OrcaSlicer
 // and AFC's plugin also read. Publishing the lock flags false beside a user's
 // edit tells every one of them the value is not the user's (#965, #1649).
@@ -1832,24 +1383,6 @@ TEST_CASE("ACE endless spool groups and state follow the driver", "[ams][ace][en
         CHECK(helper.get_system_info().endless_spool_enabled == row.on);
         CHECK(endless_groups(helper) == row.groups);
     }
-}
-
-// A ValgACE `ace` delta with no slots array is read as the manager half of the
-// frame; it is still the primary object and must land once, leaving the slots.
-TEST_CASE("ACE slotless ValgACE delta keeps the slots and applies its fields", "[ams][ace][1679]") {
-    AmsBackendAceTestHelper helper;
-    helper.set_running(true);
-    notify_ace(helper, make_ace_slot_payload("ready", 0xFF5500, "PLA"));
-    REQUIRE(helper.get_slot_info(0).status == SlotStatus::AVAILABLE);
-
-    notify_ace(helper, {{"status", "ready"}, {"temp", 41}});
-    const auto slot = helper.get_slot_info(0);
-    CHECK(slot.status == SlotStatus::AVAILABLE);
-    CHECK(slot.color_rgb == 0xFF5500u);
-    CHECK(slot.material == "PLA");
-    CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
-    REQUIRE(helper.get_test_system_info().total_slots == 1);
-    CHECK(helper.get_test_dryer_info().current_temp_c == Catch::Approx(41.0f));
 }
 
 // Klipper batches every object that changed into one notify frame, so a
@@ -2160,28 +1693,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE Feed Assist forgets the driver's report o
     CHECK_FALSE(feed_assist_shown(b).has_value());
 }
 
-// A slotless ace_instance_N delta (a notify frame that beat the bootstrap
-// answer onto a REST rig) says nothing about slots, so it must not move the
-// backend onto the object path, where a slot with no published tool refuses a
-// load, nor write the unit the REST bridge owns.
-TEST_CASE("ACE slotless instance delta leaves a REST rig on the REST path", "[ams][ace][acepro]") {
-    AmsBackendAceTestHelper b;
-    b.set_running(true);
-    present_driver_surface(b, "rest+ace_manager");
-    b.test_handle_status_update(
-        status_notification("ace_instance_0", json{{"status", "loading"}, {"temp", 44}}));
-
-    CHECK(b.get_test_system_info().action == AmsAction::IDLE);
-    b.captured_gcodes.clear();
-    REQUIRE(b.start_drying(50.0f, 60, -1, 0).success());
-    REQUIRE_FALSE(b.captured_gcodes.empty());
-    CHECK(b.captured_gcodes.back() == "ACE_START_DRYING INSTANCE=0 TEMP=50 DURATION=60");
-    b.captured_gcodes.clear();
-    REQUIRE(b.load_filament(1).success());
-    REQUIRE_FALSE(b.captured_gcodes.empty());
-    CHECK(b.captured_gcodes.back() == "ACE_CHANGE_TOOL TOOL=1");
-}
-
 // The REST bridge serves one unit: the instance its /status names in
 // instance_index, which it picks from current_index when asked for none. Slot
 // and dryer commands address that instance; a dryer command without INSTANCE=
@@ -2214,31 +1725,6 @@ TEST_CASE("ACE REST bridge commands name the instance its /status serves",
         AceTestAccess::set_seat(b, 2, true);
         CHECK(run_slot_actions(b).front() == "ACE_FEED INSTANCE=1 INDEX=2 LENGTH=50 SPEED=50");
     }
-}
-
-// A community driver publishes no tool numbers: T<n> loads slot n.
-TEST_CASE("ACE without driver tool numbers judges tool n on slot n",
-          "[ams][ace][filament_mapping][preflight]") {
-    helix::test::RegisteredBackend<AmsBackendAce> backend(nullptr, nullptr);
-    json payload = make_ace_slot_payload("empty", 0x000000, "");
-    payload["slots"].push_back(
-        json{{"status", "ready"}, {"color", json::array({255, 0, 0})}, {"type", "PLA"}});
-    payload["slots"].push_back(
-        json{{"status", "ready"}, {"color", json::array({0, 0, 255})}, {"type", "PLA"}});
-    AceTestAccess::parse_ace(*backend, payload);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(backend->get_slot_info(0).is_present());
-    REQUIRE(backend->get_slot_info(1).is_present());
-    CHECK(backend->firmware_default_routing().head(0) == 0);
-    CHECK(backend->firmware_default_routing().head(2) == 2);
-
-    helix::GcodeToolInfo t0{};
-    t0.tool_index = 0;
-    t0.color_known = false;
-    auto& ams = helix::AmsState::instance();
-    const auto seed = ams.seed_tool_mappings({t0}, ams.collect_available_slots());
-    REQUIRE(seed.size() == 1);
-    CHECK(seed[0].mapped_slot == 0);
 }
 
 // Native GoKlipper: current_filament is the seated signal
@@ -2303,10 +1789,6 @@ TEST_CASE("ACE stamps LOADED on the one seated slot and keeps it", "[ams][ace][1
         CHECK_FALSE(ace.slot_is_actively_loaded(1));
     }
 }
-
-// ValgACE: the per-slot "loaded" string, arbitrated
-
-// REST fallback: /status and /slots are separate polls
 
 // Where an edit is written: the ACEPRO inventory, else the lane record
 
@@ -2496,12 +1978,6 @@ TEST_CASE("ACE on a driver that stores no edit shows the record over the hub's m
 // ACEPRO: each instance is its own unit
 
 namespace {
-json acepro_unit_object(int unit, const std::string& slot0_material) {
-    json object = unit == 0 ? make_acepro_instance_object() : make_acepro_second_unit_object();
-    object["slots"][0]["material"] = slot0_material;
-    return object;
-}
-
 json frame_of(const std::string& key, const json& object) {
     json frame = json::object();
     frame[key] = object;

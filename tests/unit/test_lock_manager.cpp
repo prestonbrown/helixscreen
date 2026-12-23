@@ -146,27 +146,6 @@ TEST_CASE("LockManager: an unsalted SHA-256 PIN verifies once, then is stored sa
     }
 }
 
-TEST_CASE("LockManager: the fifth miss starts a wait in which no PIN is taken", "[lock]") {
-    LockManagerFakeClock clock;
-    auto& mgr = helix::LockManager::instance();
-    REQUIRE(mgr.set_pin("1234"));
-    mgr.lock();
-    miss(clock, 4);
-
-    CHECK(answer_to("0000") == std::pair{Result::Wrong, 30});
-    CHECK(mgr.try_unlock("1234", helix::PinSource::Local).result ==
-          Result::Refused); // the right PIN too
-    CHECK(mgr.is_locked());
-    clock.at += seconds(29);
-    CHECK(answer_to("1234") == std::pair{Result::Refused, 1});
-    CHECK(mgr.retry_wait_seconds(helix::PinSource::Local) == 1);
-
-    clock.at += seconds(1);
-    CHECK(mgr.retry_wait_seconds(helix::PinSource::Local) == 0);
-    CHECK(mgr.try_unlock("1234", helix::PinSource::Local).result == Result::Accepted);
-    CHECK_FALSE(mgr.is_locked());
-}
-
 TEST_CASE("LockManager: each further miss doubles the wait, up to 15 minutes", "[lock]") {
     LockManagerFakeClock clock;
     REQUIRE(helix::LockManager::instance().set_pin("1234"));
@@ -180,36 +159,6 @@ TEST_CASE("LockManager: each further miss doubles the wait, up to 15 minutes", "
         clock.at += seconds(wait);
     }
     CHECK(waits == std::vector<int>{30, 60, 120, 240, 480, 900, 900});
-}
-
-TEST_CASE("LockManager: a right PIN starts both miss counts over", "[lock]") {
-    for (const auto source : {helix::PinSource::Local, helix::PinSource::Remote}) {
-        CAPTURE(source == helix::PinSource::Remote);
-        LockManagerFakeClock clock;
-        REQUIRE(helix::LockManager::instance().set_pin("1234"));
-        miss(clock, 6);
-        REQUIRE(answer_to("1234", source).first == Result::Accepted);
-
-        miss(clock, 4); // each with no wait, or miss() would have moved the clock
-        CHECK(answer_to("0000") == std::pair{Result::Wrong, 30});
-    }
-}
-
-TEST_CASE("LockManager: a remote wait never refuses a local PIN", "[lock]") {
-    LockManagerFakeClock clock;
-    auto& mgr = helix::LockManager::instance();
-    REQUIRE(mgr.set_pin("1234"));
-    miss(clock, 4, helix::PinSource::Remote);
-    REQUIRE(answer_to("0000", helix::PinSource::Remote) == std::pair{Result::Wrong, 30});
-    REQUIRE(answer_to("1234", helix::PinSource::Remote).first == Result::Refused);
-
-    CHECK(mgr.retry_wait_seconds(helix::PinSource::Local) == 0);
-    CHECK(answer_to("0000") == std::pair{Result::Wrong, 0}); // a local miss, still free
-    CHECK(answer_to("1234") == std::pair{Result::Accepted, 0});
-    // The right local PIN cleared the remote count too.
-    CHECK(mgr.retry_wait_seconds(helix::PinSource::Remote) == 0);
-    miss(clock, 4, helix::PinSource::Remote);
-    CHECK(answer_to("0000", helix::PinSource::Remote) == std::pair{Result::Wrong, 30});
 }
 
 TEST_CASE("LockManager: a restart keeps the miss count and starts its wait again", "[lock]") {
@@ -240,51 +189,6 @@ TEST_CASE("LockManager: a restart keeps the miss count and starts its wait again
     }
 }
 
-TEST_CASE("LockManager: only a set PIN locks, and removing it unlocks", "[lock]") {
-    auto& mgr = helix::LockManager::instance();
-    LockManagerTestAccess::reset(mgr);
-    mgr.lock();
-    CHECK_FALSE(mgr.is_locked());
-
-    mgr.set_pin("1234");
-    mgr.lock();
-    CHECK(mgr.is_locked());
-    mgr.remove_pin();
-    CHECK_FALSE(mgr.has_pin());
-    CHECK_FALSE(mgr.is_locked());
-}
-
-TEST_CASE("LockManager: PIN validation rejects invalid lengths", "[lock]") {
-    auto& mgr = helix::LockManager::instance();
-    LockManagerTestAccess::reset(mgr);
-
-    CHECK_FALSE(mgr.set_pin("123"));     // too short
-    CHECK_FALSE(mgr.set_pin("1234567")); // too long
-    CHECK_FALSE(mgr.has_pin());
-
-    CHECK_FALSE(mgr.set_pin("abcd")); // non-digit characters
-    CHECK_FALSE(mgr.set_pin("12a4")); // mixed
-    CHECK_FALSE(mgr.has_pin());
-
-    CHECK(mgr.set_pin("1234")); // 4 digits OK
-    mgr.remove_pin();
-    CHECK(mgr.set_pin("12345")); // 5 digits OK
-    mgr.remove_pin();
-    CHECK(mgr.set_pin("123456")); // 6 digits OK
-}
-
-TEST_CASE("LockManager: set_pin while locked updates PIN", "[lock]") {
-    auto& mgr = helix::LockManager::instance();
-    LockManagerTestAccess::reset(mgr);
-    mgr.set_pin("1234");
-    mgr.lock();
-
-    CHECK(mgr.set_pin("5678")); // change PIN while locked
-    CHECK(mgr.is_locked());     // stays locked
-    CHECK(mgr.try_unlock("1234", helix::PinSource::Local).result == Result::Wrong);
-    CHECK(mgr.try_unlock("5678", helix::PinSource::Local).result == Result::Accepted);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "LockManager: lock_pin_set follows setting and removing the PIN",
                  "[lock]") {
     auto& mgr = helix::LockManager::instance();
@@ -297,24 +201,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "LockManager: lock_pin_set follows setting and
     CHECK(lv_subject_get_int(pin_set) == 1);
     mgr.remove_pin();
     CHECK(lv_subject_get_int(pin_set) == 0);
-}
-
-TEST_CASE("LockManager: setting or removing the PIN moves its epoch", "[lock]") {
-    auto& mgr = helix::LockManager::instance();
-    LockManagerTestAccess::reset(mgr);
-
-    const uint32_t start = mgr.pin_epoch();
-    mgr.set_pin("1234");
-    const uint32_t set = mgr.pin_epoch();
-    CHECK(set != start);
-    CHECK(mgr.attempt_pin("1234", helix::PinSource::Local).result ==
-          Result::Accepted); // a right PIN changes nothing
-    CHECK(mgr.pin_epoch() == set);
-    mgr.set_pin("5678"); // a change, though a PIN was set already
-    CHECK(mgr.pin_epoch() != set);
-    const uint32_t changed = mgr.pin_epoch();
-    mgr.remove_pin();
-    CHECK(mgr.pin_epoch() != changed);
 }
 
 TEST_CASE("secret_equal compares whole secrets", "[lock]") {

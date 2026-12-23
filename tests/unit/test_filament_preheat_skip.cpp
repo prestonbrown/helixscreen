@@ -11,22 +11,31 @@
 #include "ams_backend_happy_hare.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
+#include "filament_database.h"
 #include "filament_macro_profiles.h"
 #include "filament_op_dispatch.h"
 #include "filament_op_execute.h"
+#include "filament_op_slot_resolver.h"
 #include "printer_discovery.h"
 #include "safety_settings_manager.h"
 #include "standard_macros.h"
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <utility>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
 using json = nlohmann::json;
+using helix::SlotInfo;
+using helix::SlotStatus;
 using helix::ui::FilamentOpPlan;
 using helix::ui::FilamentTier;
+using helix::ui::load_preheat_temp;
 using helix::ui::PreheatSkip;
+using helix::ui::resolve_load_preheat_material;
 
 namespace {
 
@@ -75,20 +84,6 @@ struct PreheatSkipFixture : public LVGLTestFixture {
 };
 
 } // namespace
-
-// A firmware-specific spelling says the body heats. A name any user could write says nothing,
-// and guessing wrong means a cold extrude Klipper refuses.
-TEST_CASE("macro_heats_hotend: only QIDI's stock load and unload heat in their own body",
-          "[filament][preheat]") {
-    for (const char* name : {"M604", "M603", "m604"}) {
-        INFO(name);
-        CHECK(helix::filament_macros::macro_heats_hotend(name));
-    }
-    for (const char* name : {"LOAD_FILAMENT", "UNLOAD_FILAMENT", "M701", "M702", ""}) {
-        INFO(name);
-        CHECK_FALSE(helix::filament_macros::macro_heats_hotend(name));
-    }
-}
 
 TEST_CASE_METHOD(PreheatSkipFixture, "preheat_skip_reason: who heats, by tier and operation",
                  "[filament][preheat][skip]") {
@@ -189,6 +184,96 @@ TEST_CASE_METHOD(PreheatSkipFixture, "preheat_skip_reason: who heats, by tier an
 
 // needs_prerequisite_home
 
+TEST_CASE_METHOD(PreheatSkipFixture, "needs_prerequisite_home: what runs decides whether we home",
+                 "[filament][preheat][homing]") {
+    // A user's own macro runs as it is (#1819); M604 opens with its own _CG28. A backend
+    // composing either can add unguarded moves, so the backend tier inherits neither answer.
+    const struct {
+        const char* macro;
+        StandardMacroSlot slot;
+        FilamentTier tier;
+        bool homed;
+        bool home;
+    } rows[] = {
+        {"LOAD_FILAMENT", StandardMacroSlot::LoadFilament, FilamentTier::Macro, false, false},
+        {"UNLOAD_FILAMENT", StandardMacroSlot::UnloadFilament, FilamentTier::Macro, false, false},
+        {"M604", StandardMacroSlot::LoadFilament, FilamentTier::Macro, false, false},
+        {"M604", StandardMacroSlot::LoadFilament, FilamentTier::AmsBackend, false, true},
+        {"LOAD_FILAMENT", StandardMacroSlot::LoadFilament, FilamentTier::AmsBackend, false, true},
+        {"LOAD_FILAMENT", StandardMacroSlot::LoadFilament, FilamentTier::AmsBackend, true, false},
+    };
+    // Happy Hare does not delegate homing to the printer.
+    ColdBackend backend;
+    for (const auto& row : rows) {
+        CAPTURE(row.macro, row.homed, row.tier == FilamentTier::Macro);
+        detect_with({row.macro});
+        CHECK(helix::ui::needs_prerequisite_home(plan_at(row.tier), row.slot, &backend,
+                                                 row.homed) == row.home);
+    }
+}
+
+namespace {
+
+SlotInfo lane(const std::string& material) {
+    SlotInfo s;
+    s.material = material;
+    s.status = material.empty() ? SlotStatus::EMPTY : SlotStatus::AVAILABLE;
+    return s;
+}
+
+/// The catalog's own recommended temp for a material.
+int db_recommended(const std::string& material) {
+    auto m = filament::find_material(material);
+    REQUIRE(m.has_value());
+    return m->nozzle_recommended();
+}
+
+} // namespace
+
+// A load pushes cold filament through the melt zone, the highest-viscosity demand the hotend
+// sees: at nozzle_min that grinds and jams.
+TEST_CASE("Load preheat uses the recommended temp, not the bottom of the window",
+          "[filament][preheat]") {
+    auto petg = filament::find_material("PETG");
+    REQUIRE(petg.has_value());
+    CHECK(load_preheat_temp(*petg) == petg->nozzle_recommended());
+    CHECK(load_preheat_temp(*petg) > petg->nozzle_min);
+    CHECK(load_preheat_temp(*petg) <= petg->nozzle_max);
+
+    // A picked catalog product heats to its own temp over the lane's: SUNLU PLA+ 2.0 in the
+    // bundled catalog prints at 220. An unknown material heats to the lane's own minimum.
+    SlotInfo picked = lane("PLA");
+    picked.catalog_id = "sunlu-pla-plus-2-0";
+    picked.nozzle_temp_min = 215;
+    picked.nozzle_temp_max = 215;
+    SlotInfo unknown = lane("Unobtainium-9000");
+    unknown.nozzle_temp_min = 235;
+    const SlotInfo named = lane("PETG");
+
+    const std::pair<const SlotInfo*, int> rows[] = {
+        {&named, db_recommended("PETG")}, {&picked, 220}, {&unknown, 235}};
+    for (const auto& [slot, temp] : rows) {
+        INFO(slot->material);
+        const auto resolved = resolve_load_preheat_material(0, slot, nullptr);
+        REQUIRE(resolved.has_value());
+        CHECK(resolved->temp_c == temp);
+    }
+}
+
+// A firmware-specific spelling says the body heats. A name any user could write says nothing,
+// and guessing wrong means a cold extrude Klipper refuses.
+TEST_CASE("macro_heats_hotend: only QIDI's stock load and unload heat in their own body",
+          "[filament][preheat]") {
+    for (const char* name : {"M604", "M603", "m604"}) {
+        INFO(name);
+        CHECK(helix::filament_macros::macro_heats_hotend(name));
+    }
+    for (const char* name : {"LOAD_FILAMENT", "UNLOAD_FILAMENT", "M701", "M702", ""}) {
+        INFO(name);
+        CHECK_FALSE(helix::filament_macros::macro_heats_hotend(name));
+    }
+}
+
 TEST_CASE("prerequisite_home_needed: homes only for a backend or profile that needs it",
           "[filament][homing]") {
     struct Row {
@@ -220,32 +305,4 @@ TEST_CASE("prerequisite_home_needed: homes only for a backend or profile that ne
     CHECK(helix::ui::prerequisite_home_needed(row.tier, row.toolhead_homed,
                                               row.backend_delegates_homing,
                                               row.macro_needs_home_first) == row.expect_home);
-}
-
-TEST_CASE_METHOD(PreheatSkipFixture, "needs_prerequisite_home: what runs decides whether we home",
-                 "[filament][preheat][homing]") {
-    // A user's own macro runs as it is (#1819); M604 opens with its own _CG28. A backend
-    // composing either can add unguarded moves, so the backend tier inherits neither answer.
-    const struct {
-        const char* macro;
-        StandardMacroSlot slot;
-        FilamentTier tier;
-        bool homed;
-        bool home;
-    } rows[] = {
-        {"LOAD_FILAMENT", StandardMacroSlot::LoadFilament, FilamentTier::Macro, false, false},
-        {"UNLOAD_FILAMENT", StandardMacroSlot::UnloadFilament, FilamentTier::Macro, false, false},
-        {"M604", StandardMacroSlot::LoadFilament, FilamentTier::Macro, false, false},
-        {"M604", StandardMacroSlot::LoadFilament, FilamentTier::AmsBackend, false, true},
-        {"LOAD_FILAMENT", StandardMacroSlot::LoadFilament, FilamentTier::AmsBackend, false, true},
-        {"LOAD_FILAMENT", StandardMacroSlot::LoadFilament, FilamentTier::AmsBackend, true, false},
-    };
-    // Happy Hare does not delegate homing to the printer.
-    ColdBackend backend;
-    for (const auto& row : rows) {
-        CAPTURE(row.macro, row.homed, row.tier == FilamentTier::Macro);
-        detect_with({row.macro});
-        CHECK(helix::ui::needs_prerequisite_home(plan_at(row.tier), row.slot, &backend,
-                                                 row.homed) == row.home);
-    }
 }

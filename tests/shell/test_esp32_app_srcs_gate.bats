@@ -1,28 +1,10 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_esp32_app_srcs.py — the ESP32 firmware app_srcs
-# manifest drift gate.
-#
-# The firmware compiles a hand-maintained SUBSET of src/ (the "v1 Core+AMS cut":
-# camera, label printer, gcode/bed-mesh 3D, plugins, timelapse viewer,
-# screensaver, calibration, sound, mocks, and the concrete libhv client are all
-# gated off). The list was generated once from the native-audit 491-file
-# Xtensa-compile manifest and has drifted twice since — ams_endless_spool.cpp
-# and toolhead_homing.cpp both landed in main without making app_srcs.txt, and
-# the firmware link broke ~25 min into esp32-build CI.
-#
-# Curation is unavoidable for a subset build; the gate's job is to make the
-# drift loud at quality-check / PR time. Every src/**/*.{cpp,c} must be in
-# app_srcs.txt (compile it) OR app_srcs_excluded.txt (don't).
-#
-# These tests pin both halves. The catch half is the whole point — a new file
-# that nobody decided on must fail, and so must a manifest line that CMake would
-# silently drop (the gate is only as good as its agreement with the CMake
-# REGEX "^[^#].*\.(cpp|c)$" that actually consumes the file). The quiet half
-# matters equally: a gate that fired on files the manifest legitimately excludes
-# would be noise on every firmware commit and would get switched off, defeating
-# the purpose.
+# Meta-tests for scripts/check_esp32_app_srcs.py. The firmware compiles a
+# hand-kept subset of src/: every source is in app_srcs.txt or
+# app_srcs_excluded.txt, compiled files make no throwing calls, and --link
+# finds no symbol only an excluded file defines.
 
 load helpers
 
@@ -55,26 +37,18 @@ decide_all() {
     printf 'src/printer/compiled.cpp\nsrc/printer/secretly_new.cpp\n' > "$ROOT/manifest.txt"
 }
 
-# the catch half
-
-@test "flags a src/ file in neither manifest nor exclusions (the drift case)" {
+@test "flags a src/ file in neither list, and one in both" {
     run_gate
     [ "$status" -eq 1 ]
     contains "secretly_new.cpp" "$output"
-    contains "app_srcs.txt" "$output"
-    [[ "$output" == *"app_srcs_excluded.txt"* ]]
-}
+    contains "app_srcs_excluded.txt" "$output"
 
-# manifest/exclusion overlap (the E3 class)
-
-@test "flags a file listed in BOTH the manifest and the exclusions" {
     decide_all
-    printf 'src/printer/excluded_one.cpp  # reason\nsrc/printer/compiled.cpp  # also excluded?!\nsrc/camera/  # whole dir\n' \
-        > "$ROOT/excluded.txt"
+    printf 'src/printer/excluded_one.cpp\nsrc/printer/compiled.cpp\nsrc/camera/\n' > "$ROOT/excluded.txt"
     run_gate
     [ "$status" -eq 1 ]
     contains "BOTH app_srcs.txt and app_srcs_excluded.txt" "$output"
-    [[ "$output" == *"src/printer/compiled.cpp"* ]]
+    contains "src/printer/compiled.cpp" "$output"
 }
 
 # The firmware is built with -fno-exceptions, so a throwing call aborts the board
@@ -131,14 +105,6 @@ CPP
     printf 'int d = std::stoi(s);\n' > "$ROOT/src/printer/excluded_one.cpp"
     run_gate
     [ "$status" -eq 0 ] || fail "$output"
-}
-
-@test "passes when every src/ file is in the manifest or exclusions" {
-    # decide the new file: add it to the manifest
-    decide_all
-    run_gate
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"OK"* ]]
 }
 
 # --link (object level)

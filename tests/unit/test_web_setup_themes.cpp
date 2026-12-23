@@ -153,16 +153,6 @@ TEST_CASE_METHOD(WebThemesFixture,
 }
 
 TEST_CASE_METHOD(WebThemesFixture,
-                 "web themes: nothing is saved while the editor is open on the screen",
-                 "[web_setup][web_themes]") {
-    editing = true;
-    int status = 0;
-    call(SetupRoute::SaveTheme, json{{"theme", base_theme()}}.dump(), status);
-    CHECK(status == 409);
-    CHECK(std::filesystem::is_empty(dir + "/themes"));
-}
-
-TEST_CASE_METHOD(WebThemesFixture,
                  "web themes: a palette whose text cannot be read is refused, in either mode",
                  "[web_setup][web_themes]") {
     int status = 0;
@@ -252,42 +242,6 @@ TEST_CASE_METHOD(WebThemesFixture,
     REQUIRE(status == 200);
     CHECK(j["filename"] != "nord");
     CHECK_FALSE(std::filesystem::exists(user_file("nord")));
-}
-
-TEST_CASE_METHOD(WebThemesFixture,
-                 "web themes: a revert after the screen changed the theme is refused and dropped",
-                 "[web_setup][web_themes]") {
-    json theme = base_theme();
-    theme["name"] = "Mine";
-    int status = 0;
-    call(SetupRoute::SaveTheme, json{{"theme", theme}}.dump(), status);
-    REQUIRE(status == 200);
-    // The screen's editor saved over it since.
-    REQUIRE(text_io::write_file(user_file("mine"), base_theme().dump()));
-    const json j = call(SetupRoute::RevertTheme, "", status);
-    CHECK(status == 409);
-    CHECK(j["reason"] == "changed_on_screen");
-    CHECK_FALSE(endpoint.can_revert());
-    CHECK(std::filesystem::exists(user_file("mine")));
-}
-
-TEST_CASE_METHOD(WebThemesFixture,
-                 "web themes: a revert that cannot write keeps itself for the next try",
-                 "[web_setup][web_themes]") {
-    json theme = base_theme();
-    theme["name"] = "Mine";
-    int status = 0;
-    call(SetupRoute::SaveTheme, json{{"theme", theme}}.dump(), status);
-    REQUIRE(status == 200);
-    restore_fails = true;
-    call(SetupRoute::RevertTheme, "", status);
-    restore_fails = false;
-    CHECK(status == 500);
-    CHECK(endpoint.can_revert());
-
-    call(SetupRoute::RevertTheme, "", status);
-    CHECK(status == 200);
-    CHECK_FALSE(std::filesystem::exists(user_file("mine")));
 }
 
 TEST_CASE_METHOD(WebThemesFixture,

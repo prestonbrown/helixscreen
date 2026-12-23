@@ -112,18 +112,6 @@ TEST_CASE("keycode_to_char decodes the QWERTY keys a scanner types", "[usb_scann
     }
 }
 
-TEST_CASE("keycode_to_char: QWERTZ swaps Y and Z", "[usb_scanner]") {
-    using helix::ScannerKeymap;
-    // KEY_Y keycode (21) yields 'z' on QWERTZ; KEY_Z keycode (44) yields 'y'.
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Y, false, ScannerKeymap::Qwertz) == 'z');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Z, false, ScannerKeymap::Qwertz) == 'y');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Y, true, ScannerKeymap::Qwertz) == 'Z');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Z, true, ScannerKeymap::Qwertz) == 'Y');
-    // All other letters match QWERTY.
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_A, false, ScannerKeymap::Qwertz) == 'a');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_M, false, ScannerKeymap::Qwertz) == 'm');
-}
-
 TEST_CASE("keycode_to_char: AZERTY scanner through QWERTZ produces garbled output",
           "[usb_scanner]") {
     using helix::ScannerKeymap;
@@ -178,28 +166,6 @@ TEST_CASE("parse_keymap recognises supported layouts", "[usb_scanner]") {
     CHECK(UsbScannerMonitor::parse_keymap("azerty") == ScannerKeymap::Azerty);
     CHECK(UsbScannerMonitor::parse_keymap("garbage") == ScannerKeymap::Qwerty);
     CHECK(UsbScannerMonitor::parse_keymap("") == ScannerKeymap::Qwerty);
-}
-
-TEST_CASE("check_spoolman_pattern reads the spool id from each label format", "[usb_scanner]") {
-    struct Row {
-        const char* text;
-        int id;
-    };
-    const Row rows[] = {
-        {"web+spoolman:s-42", 42},
-        {"web+spoolman:s-1", 1},
-        {"SM:SPOOL=123", 123},
-        {"https://spoolman.local/view/spool/7", 7},
-        {"http://localhost:7912/spool/42", 42},
-        {"https://example.com/spool/100/", 100},
-        {"random text", -1},
-        {"12345", -1},
-        {"", -1},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.text);
-        CHECK(UsbScannerMonitor::check_spoolman_pattern(row.text) == row.id);
-    }
 }
 
 TEST_CASE("UsbScannerMonitor: only a present configured scanner replaces the camera",

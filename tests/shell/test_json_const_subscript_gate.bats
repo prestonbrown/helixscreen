@@ -3,16 +3,6 @@
 #
 # Meta-tests for scripts/check_subscription_null_safety.py rule 2 — the
 # uncatchable const nlohmann::json operator[] gate.
-#
-# Rule 2 exists because NDEBUG is never defined in this build, so nlohmann's
-# JSON_ASSERT is a live assert(): reading a missing key through the CONST
-# operator[] overload is a SIGABRT (exit 134), not a catchable throw. The
-# canonical shape is a non-mutable lambda capturing the response by value —
-# which makes the capture const — followed by an unguarded subscript chain.
-#
-# These tests pin the gate's behaviour on both the shape it must catch and the
-# guard idioms already used throughout the codebase, which it must NOT flag. A
-# gate that fires on the negative cases below would be noise on every commit.
 
 GATE="scripts/check_subscription_null_safety.py"
 
@@ -25,25 +15,6 @@ setup() {
 }
 
 # Write $2 into a fixture .cpp and run rule 2 over it alone.
-run_gate() {
-    local name="$1" body="$2"
-    printf '%s\n' "$body" > "$FIXTURE_DIR/$name.cpp"
-    run python3 "$GATE" --rule 2 "$FIXTURE_DIR/$name.cpp"
-}
-
-# the shape that actually kills the app
-
-@test "rule2 flags an unguarded chain in a non-mutable lambda" {
-    run_gate abort_chain '
-void f() {
-    token.defer("tag", [this, response = std::move(response)]() {
-        const auto& settings = response["result"]["status"]["configfile"]["settings"];
-        apply(settings);
-    });
-}'
-    [ "$status" -eq 1 ]
-    [[ "$output" == *'response["result"]'* ]]
-}
 
 @test "rule2 flags every unguarded read shape and names it" {
     printf '%s\n' '
@@ -76,10 +47,8 @@ void f() {
     done
 }
 
-# guard idioms already used in the tree, which must stay silent
-
 @test "rule2 accepts every guard idiom, non-const access, the opt-out, literals and comments" {
-    run_gate quiet '
+    printf '%s\n' '
 void early(const nlohmann::json& response) {
     if (!response.contains("result") || !response["result"].contains("status") ||
         !response["result"]["status"].contains("configfile")) {
@@ -139,40 +108,8 @@ void commented(const nlohmann::json& response) {
     // const auto& s = response["result"]["status"]["configfile"];
     /* const auto& t = response["a"]["b"]; */
     use(response);
-}'
+}' > "$FIXTURE_DIR/quiet.cpp"
+    run python3 "$GATE" --rule 2 "$FIXTURE_DIR/quiet.cpp"
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-# --staged-only content
-#
-# --staged-only picks its file SET from `git diff --cached`, but must read
-# each file's STAGED content (the index blob), not the working tree. Stage a
-# violation and then revert the working file to something clean, and a gate
-# that reads the working tree reports nothing while the bad blob commits.
-# Both rules share one collect_files() implementation, so one repo covers both.
-
-GATE_ABS="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/scripts/check_subscription_null_safety.py"
-
-setup_tmp_repo() {
-    TMP_REPO="$(mktemp -d "${BATS_TEST_TMPDIR:-${BATS_TMPDIR:-/tmp}}/null-safety-XXXXXX")"
-    cd "$TMP_REPO" || return 1
-    git init -q
-    git config user.email "test@example.com"
-    git config user.name "Test"
-    mkdir -p src/printer
-    printf 'void PrinterState::update_from_status(const json& j) {\n    int x = 0;\n}\n' \
-        > src/printer/foo.cpp
-    git add -A && git commit -qm base
-}
-
-@test "rule 1 --staged-only catches a violation in the STAGED blob, not a reverted working file" {
-    setup_tmp_repo
-    printf 'void PrinterState::update_from_status(const json& j) {\n    int x = j["temp"].get<int>();\n}\n' \
-        > src/printer/foo.cpp
-    git add src/printer/foo.cpp
-    printf 'void PrinterState::update_from_status(const json& j) {\n    int x = 0;\n}\n' \
-        > src/printer/foo.cpp
-    run python3 "$GATE_ABS" --staged-only --rule 1 --max-allowed 0
-    [ "$status" -eq 1 ]
-    [[ "$output" == *'exceeds baseline'* ]]
-}

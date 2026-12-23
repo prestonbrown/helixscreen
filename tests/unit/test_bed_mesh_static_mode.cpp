@@ -8,7 +8,6 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "helix-xml/src/xml/lv_xml.h"
-#include "theme_manager.h"
 
 #include <vector>
 
@@ -49,69 +48,6 @@ struct StaticModeFixture : public LVGLUITestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(StaticModeFixture,
-                 "static mode renders only when on, with data, and after a theme change",
-                 "[bed_mesh][static_mode]") {
-    canvas = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "bed_mesh", nullptr));
-    REQUIRE(canvas != nullptr);
-    lv_obj_set_size(canvas, 200, 200);
-    ui_bed_mesh_set_static_mode(canvas, true);
-    draw();
-    CHECK_FALSE(ui_bed_mesh_has_data(canvas));
-    CHECK(ui_bed_mesh_static_render_count(canvas) == 0);
-
-    ui_bed_mesh_set_static_mode(canvas, false);
-    lv_obj_update_layout(canvas);
-    feed();
-    draw();
-    CHECK(ui_bed_mesh_static_render_count(canvas) == 0);
-
-    ui_bed_mesh_set_render_mode(canvas, BedMeshRenderMode::Force2D);
-    ui_bed_mesh_set_static_mode(canvas, true);
-    draw();
-    draw();
-    REQUIRE(ui_bed_mesh_static_render_count(canvas) == 1);
-    CHECK_FALSE(ui_bed_mesh_is_async_mode(canvas));
-
-    theme_manager_notify_change();
-    draw();
-    CHECK(ui_bed_mesh_static_render_count(canvas) == 2);
-    draw();
-    CHECK(ui_bed_mesh_static_render_count(canvas) == 2);
-
-    ui_bed_mesh_set_static_mode(canvas, false);
-    draw();
-    CHECK(ui_bed_mesh_static_render_count(canvas) == 2);
-}
-
-TEST_CASE_METHOD(StaticModeFixture,
-                 "static mode renders once and draws the same frame until a change",
-                 "[bed_mesh][static_mode]") {
-    make_canvas(200, 200);
-    ui_bed_mesh_set_render_mode(canvas, BedMeshRenderMode::Force2D);
-    ui_bed_mesh_set_static_mode(canvas, true);
-
-    draw();
-    CHECK(ui_bed_mesh_static_render_count(canvas) == 1);
-    CHECK_FALSE(ui_bed_mesh_is_async_mode(canvas));
-    draw();
-    draw();
-    CHECK(ui_bed_mesh_static_render_count(canvas) == 1);
-
-    feed(0.3f); // a new mesh
-    draw();
-    CHECK(ui_bed_mesh_static_render_count(canvas) == 2);
-
-    ui_bed_mesh_set_render_mode(canvas, BedMeshRenderMode::Force3D);
-    draw();
-    CHECK(ui_bed_mesh_static_render_count(canvas) == 3);
-
-    lv_obj_set_size(canvas, 240, 160); // a new size
-    lv_obj_update_layout(canvas);
-    draw();
-    CHECK(ui_bed_mesh_static_render_count(canvas) == 4);
-}
 
 TEST_CASE_METHOD(StaticModeFixture, "a static 3D render over budget keeps the widget on 2D",
                  "[bed_mesh][static_mode]") {

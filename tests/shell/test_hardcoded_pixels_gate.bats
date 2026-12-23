@@ -1,18 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_hardcoded_pixels.py — the design-token gate.
-#
-# The gate exists because HelixScreen ships on screens from 480x272 to 1440p and
-# a raw style_pad_all="12" is 12px on every one of them. The token ladders in
-# ui_xml/globals.xml resolve per breakpoint; a literal freezes whatever the
-# author's dev window happened to be.
-#
-# These tests pin both halves of the contract. The silent cases matter as much as
-# the loud ones: width="1" is a REQUIRED LVGL flex idiom, style_pad_all="0" is a
-# reset, and the crash screens (helix_watchdog.cpp, ui_fatal_error.cpp) render
-# before theme init where a token read returns 0 and would collapse the layout to
-# nothing. A gate that fired on those would be noise and get switched off.
+# Meta-tests for scripts/check_hardcoded_pixels.py, the design-token gate. The
+# quiet cases are required idioms (width="1" for flex, pad 0 as a reset).
 
 load helpers
 
@@ -30,8 +20,6 @@ run_gate() {
     printf '%s\n' "$body" > "$FIXTURE_DIR/$name"
     run python3 "$GATE" --list "$FIXTURE_DIR/$name"
 }
-
-# must catch
 
 @test "flags every shape of hardcoded pixel" {
     local row want attrs
@@ -82,23 +70,11 @@ run_gate() {
 XML
     printf '%s\n' 'void f() {' \
         '    lv_obj_set_style_pad_all(row, theme_manager_get_spacing("space_md"), 0);' \
-        '    lv_obj_set_style_pad_top(divider, 1, 0);' '}' > "$FIXTURE_DIR/ok.cpp"
+        '    lv_obj_set_style_pad_top(divider, 1, 0);' \
+        '    lv_obj_set_style_pad_all(row, 12, 0); // SIZE_OK: encoder pitch' '}' > "$FIXTURE_DIR/ok.cpp"
     run python3 "$GATE" --list "$FIXTURE_DIR"/{pct,max,idioms}.xml "$FIXTURE_DIR/ok.cpp"
     [ "$status" -eq 0 ] || fail "$output"
 }
-
-# must ignore
-
-# opt-out
-
-@test "SIZE_OK on the same line suppresses" {
-    run_gate same.cpp 'void f() {
-    lv_obj_set_style_pad_all(row, 12, 0); // SIZE_OK: encoder pitch, not a token
-}'
-    [ "$status" -eq 0 ]
-}
-
-# ratchet
 
 @test "--max-allowed passes at the count, asks to lower above it and warns below it" {
     printf '%s\n' '<component><view>
@@ -112,13 +88,8 @@ XML
     done
 }
 
-# post-commit tree (--staged-only)
-#
-# --staged-only is NOT "only staged files" — it scans the tree the commit WILL
-# create (index applied over HEAD via `git write-tree`). The pre-commit hook
-# uses it so another session's unstaged WIP cannot trip the ratchet on a clean
-# commit (the failure that forced a stash workaround, violating the never-touch-
-# WIP rule). These pin the three load-bearing properties.
+# --staged-only scans the tree the commit will create, so another session's
+# unstaged work cannot fail a clean commit.
 
 GATE_ABS="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/scripts/check_hardcoded_pixels.py"
 

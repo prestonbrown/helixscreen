@@ -1,15 +1,10 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_filament_op_dispatch.cpp
- * @brief Which tier runs a Load or Unload (filament system, macro, raw G-code), and with what,
- *        for every surface that dispatches one.
- */
 
 #include "ams_types.h"
 #include "filament_op_dispatch.h"
+#include "filament_op_slot_resolver.h"
 
+#include <optional>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -20,14 +15,9 @@ using helix::SlotInfo;
 
 using helix::ui::AmsCall;
 using helix::ui::BackendCaps;
-using helix::ui::FilamentRefusal;
-using helix::ui::FilamentTier;
-using helix::ui::kActiveHeadSlot;
 using helix::ui::kExternalSpoolSlot;
 using helix::ui::plan_load;
-using helix::ui::plan_unload;
 using helix::ui::unload_needs_manual_pull;
-using helix::ui::unload_target_is_loaded;
 
 namespace {
 
@@ -54,292 +44,7 @@ BackendCaps fresh_ams() {
             /*needs_unload_before_load=*/false, /*is_tool_changer=*/false};
 }
 
-enum Caps : unsigned {
-    kNone = 0,
-    kPresent = 1,
-    kWantsSlot = 2,
-    kSeated = 4,       ///< needs_unload_before_load
-    kSelfSwap = 8,     ///< load_swaps_seated_lane
-    kBypass = 16,      ///< bypass_active
-    kRefuses = 32,     ///< lane_load_refusal
-    kUnaccounted = 64, ///< toolhead_unaccounted
-    kAms = kPresent | kWantsSlot,
-};
-
-BackendCaps caps_of(unsigned flags) {
-    BackendCaps c{};
-    c.present = flags & kPresent;
-    c.requires_slot_selection_for_load = flags & kWantsSlot;
-    c.needs_unload_before_load = flags & kSeated;
-    c.load_swaps_seated_lane = flags & kSelfSwap;
-    c.bypass_active = flags & kBypass;
-    c.toolhead_unaccounted = flags & kUnaccounted;
-    if (flags & kRefuses)
-        c.lane_load_refusal =
-            helix::AmsError(helix::AmsResult::WRONG_STATE, "tech", "user text", "what to do");
-    return c;
-}
-
-/// Whether a macro is configured, and who chose it.
-enum class Macro { None, Detected, User };
-
 } // namespace
-
-// Only a macro the USER assigned (Settings > Macro Buttons) outranks a filament system. A
-// detected one must not: CFS's QUIT_MATERIAL is incomplete for an external spool.
-//
-// Under bypass a named lane still goes to the backend, never to the external holder's macro,
-// unless the bypass spool is still across the toolhead. A seated machine loads another lane by
-// tool change, whose argument is the lane's mapped TOOL number.
-TEST_CASE("plan_load picks who loads, and with what", "[filament][dispatch][bypass][swap]") {
-    constexpr auto kAny = FilamentRefusal::None;
-    constexpr auto kBackend = FilamentTier::AmsBackend;
-    constexpr auto kMacro = FilamentTier::Macro;
-    constexpr auto kRefused = FilamentTier::Refused;
-    struct Row {
-        const char* name;
-        unsigned caps;
-        Macro macro;
-        int current_slot;
-        bool threaded;
-        std::vector<int> mapped_tools;
-        int target;
-        FilamentTier tier;
-        FilamentRefusal refusal;
-        AmsCall call;
-        int arg; ///< read when call is not None
-    };
-    const Row rows[] = {
-        {"user macro over the backend",
-         kAms,
-         Macro::User,
-         -1,
-         false,
-         {},
-         2,
-         kMacro,
-         kAny,
-         AmsCall::None,
-         0},
-        {"detected macro, nothing seated",
-         kAms,
-         Macro::Detected,
-         -1,
-         false,
-         {},
-         2,
-         kBackend,
-         kAny,
-         AmsCall::Load,
-         2},
-        {"no backend, macro",
-         kNone,
-         Macro::Detected,
-         -1,
-         false,
-         {},
-         -1,
-         kMacro,
-         kAny,
-         AmsCall::None,
-         0},
-        {"no backend, no macro",
-         kNone,
-         Macro::None,
-         -1,
-         false,
-         {},
-         -1,
-         FilamentTier::RawGcode,
-         kAny,
-         AmsCall::None,
-         0},
-        {"bypass spool reaches the macro",
-         kPresent,
-         Macro::Detected,
-         1,
-         false,
-         {},
-         kExternalSpoolSlot,
-         kMacro,
-         kAny,
-         AmsCall::None,
-         0},
-        {"backend that never wants a slot",
-         kPresent,
-         Macro::Detected,
-         -1,
-         true,
-         {},
-         1,
-         kMacro,
-         kAny,
-         AmsCall::None,
-         0},
-        {"named lane under bypass",
-         kPresent | kBypass,
-         Macro::Detected,
-         -1,
-         false,
-         {},
-         1,
-         kBackend,
-         kAny,
-         AmsCall::Load,
-         1},
-        {"named lane, bypass spool threaded",
-         kPresent | kBypass,
-         Macro::Detected,
-         kExternalSpoolSlot,
-         true,
-         {},
-         1,
-         kRefused,
-         FilamentRefusal::BypassLoaded,
-         AmsCall::None,
-         0},
-        {"user macro over lane-under-bypass",
-         kPresent | kBypass,
-         Macro::User,
-         -1,
-         true,
-         {},
-         1,
-         kMacro,
-         kAny,
-         AmsCall::None,
-         0},
-        // The backend's own refusal comes before any tier, and outranks BypassLoaded.
-        {"backend refuses",
-         kPresent | kBypass | kRefuses,
-         Macro::Detected,
-         kExternalSpoolSlot,
-         false,
-         {},
-         1,
-         kRefused,
-         FilamentRefusal::BackendRefused,
-         AmsCall::None,
-         0},
-        {"backend refuses, threaded",
-         kPresent | kBypass | kRefuses,
-         Macro::Detected,
-         kExternalSpoolSlot,
-         true,
-         {},
-         1,
-         kRefused,
-         FilamentRefusal::BackendRefused,
-         AmsCall::None,
-         0},
-        {"user macro over a refusal",
-         kPresent | kBypass | kRefuses,
-         Macro::User,
-         kExternalSpoolSlot,
-         false,
-         {},
-         1,
-         kMacro,
-         kAny,
-         AmsCall::None,
-         0},
-        {"a bypass load is not a lane load",
-         kPresent | kBypass | kRefuses,
-         Macro::Detected,
-         kExternalSpoolSlot,
-         false,
-         {},
-         kExternalSpoolSlot,
-         kMacro,
-         kAny,
-         AmsCall::None,
-         0},
-        {"seated swaps on the mapped tool",
-         kAms | kSeated,
-         Macro::Detected,
-         0,
-         false,
-         {0, 3, 2, 1},
-         1,
-         kBackend,
-         kAny,
-         AmsCall::ChangeTool,
-         3},
-        // AFC's load is CHANGE_TOOL LANE={n}; its change_tool() only mounts a head (#1824).
-        {"load that swaps lanes itself",
-         kAms | kSeated | kSelfSwap,
-         Macro::Detected,
-         0,
-         false,
-         {0, 3, 2, 1},
-         1,
-         kBackend,
-         kAny,
-         AmsCall::Load,
-         1},
-        // No tool to change to: unloading and stopping there would never load.
-        {"seated, lane unmapped",
-         kAms | kSeated,
-         Macro::Detected,
-         0,
-         false,
-         {0, -1, -1, -1},
-         1,
-         kBackend,
-         kAny,
-         AmsCall::Load,
-         1},
-        {"seated, unknown target",
-         kAms | kSeated,
-         Macro::Detected,
-         0,
-         false,
-         {},
-         9,
-         kBackend,
-         kAny,
-         AmsCall::Load,
-         9},
-        {"reloading the seated lane",
-         kAms | kSeated,
-         Macro::Detected,
-         2,
-         false,
-         {},
-         2,
-         kBackend,
-         kAny,
-         AmsCall::Load,
-         2},
-        {"no lane resolved",
-         kAms,
-         Macro::Detected,
-         -1,
-         false,
-         {},
-         -1,
-         kRefused,
-         FilamentRefusal::SelectSlot,
-         AmsCall::None,
-         0},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        AmsSystemInfo sys = make_sys(4, row.current_slot, row.mapped_tools);
-        sys.filament_loaded = row.threaded;
-        const auto plan = plan_load(sys, caps_of(row.caps), row.target, row.macro != Macro::None,
-                                    row.macro == Macro::User);
-        CHECK(plan.tier == row.tier);
-        CHECK(plan.refusal == row.refusal);
-        CHECK(plan.ams_call == row.call);
-        if (row.call != AmsCall::None)
-            CHECK(plan.ams_arg == row.arg);
-        if (row.refusal == FilamentRefusal::BackendRefused) {
-            CHECK(plan.backend_refusal.result == helix::AmsResult::WRONG_STATE);
-            CHECK(plan.backend_refusal.user_msg == "user text");
-        }
-    }
-}
 
 TEST_CASE("load_is_swap: a backend's own swap shows a swap's steps", "[filament][dispatch][swap]") {
     using helix::ui::load_is_swap;
@@ -362,86 +67,6 @@ TEST_CASE("load_is_swap: a backend's own swap shows a swap's steps", "[filament]
     CHECK(load_is_swap(plan_load(seated, by_tool, 1, true, false), seated, by_tool, 1));
 }
 
-// Unload stays on a present backend even under bypass: AFC runs the user's unload macro itself,
-// so the macro tier would run it twice.
-TEST_CASE("plan_unload picks who unloads, and from where",
-          "[filament][dispatch][bypass][refusal][1324]") {
-    constexpr auto kBackend = FilamentTier::AmsBackend;
-    constexpr auto kMacro = FilamentTier::Macro;
-    constexpr auto kRefused = FilamentTier::Refused;
-    struct Row {
-        const char* name;
-        unsigned caps;
-        Macro macro;
-        int target;
-        bool loaded;
-        FilamentTier tier;
-    };
-    const Row rows[] = {
-        {"user macro over the backend", kAms, Macro::User, 2, true, kMacro},
-        {"detected macro does not", kAms, Macro::Detected, 2, true, kBackend},
-        {"user macro, no backend", kNone, Macro::User, -1, true, kMacro},
-        {"nothing loaded", kAms, Macro::Detected, 2, false, kRefused},
-        {"user macro may recover 'empty'", kAms, Macro::User, 2, false, kMacro},
-        {"backend keeps it under bypass", kPresent, Macro::Detected, 0, true, kBackend},
-        {"no backend, macro", kNone, Macro::Detected, -1, false, kMacro},
-        {"no backend, no macro", kNone, Macro::None, -1, false, FilamentTier::RawGcode},
-        {"bypass spool", kAms, Macro::Detected, kExternalSpoolSlot, true, kBackend},
-        {"bypass, empty toolhead", kAms, Macro::Detected, kExternalSpoolSlot, false, kRefused},
-        {"no lane resolved", kAms, Macro::Detected, -1, true, kRefused},
-        // Filament no lane claims: -1 lets the backend resolve the channel from firmware.
-        {"unaccounted, active head", kAms | kUnaccounted, Macro::Detected, kActiveHeadSlot, true,
-         kBackend},
-        {"unaccounted, 'Not sure' clear", kAms | kUnaccounted, Macro::Detected,
-         helix::kClearToolheadSlot, true, kBackend},
-        {"accounted, active head", kAms, Macro::Detected, kActiveHeadSlot, false, kRefused},
-        {"accounted, 'Not sure' clear", kAms, Macro::Detected, helix::kClearToolheadSlot, true,
-         kRefused},
-        {"unaccounted, other negative", kAms | kUnaccounted, Macro::Detected, -4, true, kRefused},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        const auto plan = plan_unload(caps_of(row.caps), row.target, row.loaded,
-                                      row.macro != Macro::None, row.macro == Macro::User);
-        CHECK(plan.tier == row.tier);
-        CHECK(plan.refusal ==
-              (row.tier == kRefused ? FilamentRefusal::NothingLoaded : FilamentRefusal::None));
-        CHECK(plan.ams_call == (row.tier == kBackend ? AmsCall::Unload : AmsCall::None));
-        if (row.tier == kBackend)
-            CHECK(plan.ams_arg == row.target);
-    }
-}
-
-// Bypass reads the toolhead-wide flag: AFC answers the per-slot questions for -2 with "no"
-// while filament is at the nozzle. A lane needs any one of its own three (#995, #1199).
-TEST_CASE("unload_target_is_loaded answers per target", "[filament][dispatch][bypass][1324]") {
-    struct Row {
-        int target;
-        bool actively, at_head, current, any_loaded, unaccounted;
-        bool loaded;
-    };
-    const Row rows[] = {
-        {kExternalSpoolSlot, false, false, true, true, false, true},
-        {kExternalSpoolSlot, false, false, true, false, false, false},
-        {2, true, false, false, false, false, true},
-        {2, false, true, false, false, false, true},
-        {2, false, false, true, false, false, true},
-        {2, false, false, false, true, false, false},
-        {-1, true, true, true, true, false, false},
-        {-3, true, true, true, true, false, false},
-        {kActiveHeadSlot, false, false, true, false, true, true},
-        {kActiveHeadSlot, false, false, true, true, false, false},
-        {helix::kClearToolheadSlot, false, false, false, false, true, true},
-        {helix::kClearToolheadSlot, true, true, true, true, false, false},
-        {-4, true, true, true, true, true, false},
-    };
-    for (const auto& r : rows) {
-        CAPTURE(r.target, r.actively, r.at_head, r.current, r.any_loaded, r.unaccounted);
-        CHECK(unload_target_is_loaded(r.target, r.actively, r.at_head, r.current, r.any_loaded,
-                                      r.unaccounted) == r.loaded);
-    }
-}
-
 // An AMS lane unload reels back into its lane; the bypass spool and a printer with no backend
 // leave filament for the user to pull.
 TEST_CASE("unload_needs_manual_pull: only unloads with no lane to retract into",
@@ -454,4 +79,52 @@ TEST_CASE("unload_needs_manual_pull: only unloads with no lane to retract into",
     CHECK(unload_needs_manual_pull(/*backend_present=*/false, kExternalSpoolSlot));
     CHECK_FALSE(unload_needs_manual_pull(/*backend_present=*/true, /*target_slot=*/0));
     CHECK_FALSE(unload_needs_manual_pull(/*backend_present=*/true, /*target_slot=*/3));
+}
+
+// Which slot a filament op acts on, and which op buttons a print or a busy unit greys.
+
+using helix::ui::kActiveHeadSlot;
+using helix::ui::resolve_op_button_slot;
+
+// A single extruder behind several lanes takes the loaded lane from current_slot, never from the
+// tool number (#1065). The selected tool wins wherever a map or a toolchanger gives it a lane.
+TEST_CASE("resolve_op_button_slot picks the lane the buttons act on",
+          "[filament][op_slot][bypass][1324]") {
+    struct Row {
+        const char* name;
+        std::vector<int> tool_map;
+        int current_slot, selected_tool, tool_count;
+        bool unaccounted;
+        int slot;
+    };
+    const std::vector<int> ident = {0, 1, 2, 3};
+    const Row rows[] = {
+        {"one tool, no map", {}, 1, 0, 1, false, 1},
+        {"one tool, map all unmapped", {-1, -1, -1, -1}, 2, 0, 1, false, 2},
+        {"one tool, mapped -1 falls through", {-1}, 3, 0, 1, false, 3},
+        {"nothing loaded", {}, -1, 0, 1, false, -1},
+        // Filament at the toolhead that no lane claims (#1324).
+        {"unaccounted, T0", ident, -1, 0, 4, true, kActiveHeadSlot},
+        {"unaccounted, T3", ident, -1, 3, 4, true, kActiveHeadSlot},
+        {"accounted, T3", ident, -1, 3, 4, false, 3},
+        {"bypass outranks unaccounted", ident, kExternalSpoolSlot, 0, 4, true, kExternalSpoolSlot},
+        // Bypass is not a lane, so no map entry can describe it.
+        {"bypass, one tool", ident, kExternalSpoolSlot, 0, 1, false, kExternalSpoolSlot},
+        {"bypass over a remap", {3, 2, 1, 0}, kExternalSpoolSlot, 0, 4, false, kExternalSpoolSlot},
+        {"toolchanger, no map", {}, 0, 2, 4, false, 2},
+        {"map, one tool", {3, 1, 0}, 1, 0, 1, false, 3},
+        {"map, four tools", {3, 1, 0}, 1, 2, 4, false, 0},
+        {"selected over the loaded lane", ident, 3, 0, 4, false, 0},
+        {"remapped selection", {3, 2, 1, 0}, 1, 0, 4, false, 3},
+        // Snapmaker U1: the selected head, even mid-change.
+        {"U1, selection differs", ident, 3, 1, 4, false, 1},
+        {"U1, stuck current_slot", ident, -1, 3, 4, false, 3},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        AmsSystemInfo sys;
+        sys.tool_to_slot_map = r.tool_map;
+        sys.current_slot = r.current_slot;
+        CHECK(resolve_op_button_slot(sys, r.selected_tool, r.tool_count, r.unaccounted) == r.slot);
+    }
 }

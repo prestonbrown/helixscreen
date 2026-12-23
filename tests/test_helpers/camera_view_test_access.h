@@ -32,15 +32,6 @@ class CameraViewTestAccess {
         return v.shared_ ? v.shared_->stream.get() : nullptr;
     }
 
-    /// Streams some view still holds.
-    static int live_streams() {
-        int n = 0;
-        for (const auto& w : CameraView::all_shared()) {
-            n += w.expired() ? 0 : 1;
-        }
-        return n;
-    }
-
     /// The fan-out handing @p v its frames.
     static CameraFanOut* fan_out(const CameraView& v) {
         return v.shared_ ? v.shared_->fan_out.get() : nullptr;

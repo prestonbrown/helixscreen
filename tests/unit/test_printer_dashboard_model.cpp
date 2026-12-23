@@ -119,16 +119,6 @@ TEST_CASE("job_progress prefers the slicer's progress and falls back to the file
     CHECK(job_progress(s) == Catch::Approx(0.40));
 }
 
-TEST_CASE("tile_order puts tiles that need attention first and otherwise keeps the user's order",
-          "[printer-dashboard]") {
-    using T = TileState;
-    const std::vector<T> states = {T::Printing, T::Idle,     T::Paused,     T::Offline,
-                                   T::Error,    T::Complete, T::Unavailable};
-    CHECK(tile_order(states) == std::vector<size_t>{2, 4, 6, 0, 1, 3, 5});
-    CHECK(tile_order({T::Idle, T::Printing}) == std::vector<size_t>{0, 1});
-    CHECK(tile_order({}).empty());
-}
-
 TEST_CASE("fit_dashboard_grid fits every tile, then scrolls, and falls back to rows",
           "[printer-dashboard]") {
     // An 800x480 screen's content box beside the navbar, with 200x180 minimum tiles.

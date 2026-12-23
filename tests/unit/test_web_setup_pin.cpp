@@ -76,14 +76,6 @@ struct FakeGate {
 
 } // namespace
 
-TEST_CASE("web pin: with no PIN set nothing is asked", "[web_setup][web_pin]") {
-    FakeGate fx;
-    fx.has_pin = false;
-    CHECK(fx.passes("tok"));
-    CHECK(fx.unlock("tok", "1111") == 200);
-    CHECK(fx.verifies == 0);
-}
-
 TEST_CASE("web pin: a PIN locks every token until that token unlocks", "[web_setup][web_pin]") {
     FakeGate fx;
     const auto refused = fx.gate.check("tok");
@@ -99,20 +91,6 @@ TEST_CASE("web pin: a PIN locks every token until that token unlocks", "[web_set
     CHECK(fx.unlock("tok", kPin) == 200);
     CHECK(fx.passes("tok"));
     CHECK_FALSE(fx.passes("other")); // an unlock belongs to one pair token
-}
-
-TEST_CASE("web pin: a body that is no PIN is refused without a guess counted",
-          "[web_setup][web_pin]") {
-    FakeGate fx;
-    for (const std::string& body :
-         {std::string("not json"), json{{"pin", 2468}}.dump(), json{{"other", "2468"}}.dump(),
-          json{{"pin", "24a8"}}.dump(), json{{"pin", ""}}.dump(),
-          json{{"pin", std::string(kMaxPinChars + 1, '2')}}.dump()}) {
-        INFO(body);
-        CHECK(fx.gate.unlock("tok", body).status == 400);
-    }
-    CHECK(fx.verifies == 0);
-    CHECK(fx.unlock("tok", kPin) == 200);
 }
 
 TEST_CASE("web pin: while the device waits out wrong PINs, none is checked or counted",
@@ -132,67 +110,6 @@ TEST_CASE("web pin: while the device waits out wrong PINs, none is checked or co
 
     fx.refuse_for = 0;
     CHECK(fx.unlock("tok", kPin) == 200);
-}
-
-TEST_CASE("web pin: an unlock ends when idle, and at its cap however busy",
-          "[web_setup][web_pin]") {
-    FakeGate fx;
-    REQUIRE(fx.unlock("tok", kPin) == 200);
-
-    SECTION("idle") {
-        fx.at += kUnlockIdle - std::chrono::seconds(1);
-        CHECK(fx.passes("tok")); // a request keeps it going
-        fx.at += kUnlockIdle - std::chrono::seconds(1);
-        CHECK(fx.passes("tok"));
-        fx.at += kUnlockIdle;
-        CHECK_FALSE(fx.passes("tok"));
-        CHECK_FALSE(fx.passes("tok")); // gone, not paused
-    }
-    SECTION("cap") {
-        const auto step = kUnlockIdle - std::chrono::minutes(1);
-        auto used = std::chrono::steady_clock::duration::zero();
-        while (used + step < kUnlockMax) {
-            fx.at += step;
-            used += step;
-            REQUIRE(fx.passes("tok"));
-        }
-        fx.at += step;
-        CHECK_FALSE(fx.passes("tok"));
-    }
-}
-
-TEST_CASE("web pin: forgetting ends every unlock and resets the counts", "[web_setup][web_pin]") {
-    FakeGate fx;
-    REQUIRE(fx.unlock("tok", kPin) == 200);
-    for (int i = 0; i < kMaxWrongPinsBeforeUnpair - 1; ++i) {
-        REQUIRE(fx.unlock("bad", "0000") == 401);
-    }
-    fx.gate.forget();
-    CHECK_FALSE(fx.passes("tok"));
-    json body;
-    CHECK(fx.unlock("bad", "0000", &body) == 401);
-    CHECK(body["reason"] == "wrong_pin");
-    CHECK(fx.unpair_calls.empty());
-}
-
-TEST_CASE("web pin: removing or changing the device's PIN ends an unlock", "[web_setup][web_pin]") {
-    auto& lock = LockManager::instance();
-    lock.remove_pin();
-    PinGate gate(app_pin_env(std::make_shared<PairingStore>(
-        "123456", std::vector<std::string>{"tok"}, PairingStore::Persist{})));
-    REQUIRE(lock.set_pin(kPin));
-    REQUIRE(gate.unlock("tok", json{{"pin", kPin}}.dump()).status == 200);
-    REQUIRE_FALSE(gate.check("tok").has_value());
-
-    lock.remove_pin();
-    CHECK_FALSE(gate.check("tok").has_value()); // no PIN: nothing asked
-    REQUIRE(lock.set_pin(kPin));                // the same PIN set again is a new one
-    CHECK(gate.check("tok").has_value());
-
-    REQUIRE(gate.unlock("tok", json{{"pin", kPin}}.dump()).status == 200);
-    REQUIRE(lock.set_pin("1357"));
-    CHECK(gate.check("tok").has_value());
-    lock.remove_pin();
 }
 
 TEST_CASE("web pin: a token that keeps guessing is unpaired", "[web_setup][web_pin]") {

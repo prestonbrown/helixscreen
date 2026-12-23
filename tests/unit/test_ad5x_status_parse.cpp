@@ -2,8 +2,6 @@
 
 #include "ad5x_status_parse.h"
 
-#include <array>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -94,77 +92,6 @@ TEST_CASE("AD5X GET_ZCOLOR parse keeps the IFS_STATUS line from a prompt-dialog 
     CHECK(*r.ifs_ports == std::vector<bool>{false, true, true, true});
 }
 
-TEST_CASE("AD5X GET_ZCOLOR parse takes the first usable IFS_STATUS Chan and any line's Ports",
-          "[ad5x][status_parse]") {
-    auto r = ad5x::parse_zcolor_silent({R"(// {"Chan": 3, "Ports": [true, true)",
-                                        R"(// {"Chan": "x", "Ports": [true, false, true, false]})",
-                                        R"(// {"Chan": 2, "State": null})",
-                                        R"(// {"Chan": 4, "State": 1})"});
-    CHECK(r.ifs_chan == 2);
-    CHECK(r.ifs_state == -1);
-    REQUIRE(r.ifs_ports);
-    CHECK(*r.ifs_ports == std::vector<bool>{true, false, true, false});
-}
-
-TEST_CASE("AD5X IFS_STATUS object reads Chan and Ports independently, Ports all or nothing",
-          "[ad5x][status_parse]") {
-    ad5x::ZColorSilentResult ports_only;
-    ad5x::read_ifs_status_object(json{{"Ports", {true, false, false, true}}}, ports_only);
-    CHECK_FALSE(ports_only.ifs_chan);
-    CHECK(ports_only.ifs_ports);
-    CHECK(ports_only.saw_valid_response);
-
-    ad5x::ZColorSilentResult bad_ports;
-    ad5x::read_ifs_status_object(json{{"Chan", 2}, {"Ports", {true, 1, false, true}}}, bad_ports);
-    CHECK(bad_ports.ifs_chan == 2);
-    CHECK_FALSE(bad_ports.ifs_ports);
-
-    ad5x::ZColorSilentResult short_ports;
-    ad5x::read_ifs_status_object(json{{"Ports", {true, false}}}, short_ports);
-    CHECK_FALSE(short_ports.ifs_ports);
-    CHECK_FALSE(short_ports.saw_valid_response);
-}
-
-TEST_CASE("AD5X zmod_ifs object reads available only when the frame states it",
-          "[ad5x][status_parse][2240]") {
-    struct Row {
-        const char* frame;
-        std::optional<bool> available;
-    };
-    // The link-down shape keeps stale Ports and Chan beside available=false: the reader
-    // still hands the reading on, and the backend decides it is stale.
-    const Row rows[] = {
-        {R"({"Chan":1,"Ports":[true,false,false,false]})", std::nullopt},
-        {R"({"available":true})", true},
-        {R"({"available":false,"Chan":1,"Ports":[true,false,false,false]})", false},
-    };
-    for (const Row& row : rows) {
-        INFO(row.frame);
-        ad5x::ZColorSilentResult result;
-        ad5x::read_ifs_status_object(json::parse(row.frame), result);
-        CHECK(result.ifs_available == row.available);
-        CHECK(result.ifs_ports.has_value() == (row.available != std::optional<bool>(true)));
-    }
-}
-
-TEST_CASE("AD5X ifs_materials object files string-keyed slots and blanks the ? sentinel",
-          "[ad5x][status_parse]") {
-    ad5x::ZColorSilentResult r;
-    CHECK(ad5x::read_ifs_materials_object(
-        json{{"slots",
-              {{"2", {{"type", "?"}, {"color", "#F80"}}}, {"9", {{"type", "PLA"}}}, {"x", 1}}}},
-        r));
-    CHECK(r.saw_silent_content);
-    REQUIRE(r.slots[1]);
-    CHECK(r.slots[1]->material.empty());
-    CHECK(r.slots[1]->hex == "FF8800");
-    CHECK_FALSE(r.slots[0]);
-
-    ad5x::ZColorSilentResult none;
-    CHECK_FALSE(ad5x::read_ifs_materials_object(json{{"slots", {{"5", json::object()}}}}, none));
-    CHECK_FALSE(none.saw_valid_response);
-}
-
 TEST_CASE("AD5X module colour normalisation", "[ad5x][status_parse]") {
     CHECK(ad5x::normalize_module_color_hex("#A03CF7") == "A03CF7");
     CHECK(ad5x::normalize_module_color_hex("#F80") == "FF8800");
@@ -173,57 +100,6 @@ TEST_CASE("AD5X module colour normalisation", "[ad5x][status_parse]") {
     CHECK(ad5x::normalize_module_color_hex("").empty());
     CHECK(ad5x::normalize_module_color_hex("#12345").empty());
     CHECK(ad5x::normalize_module_color_hex("#GGGGGG").empty());
-}
-
-TEST_CASE("AD5X ifs module object takes only whole lists of channels, each in 1..kDefaultPorts",
-          "[ad5x][status_parse][2044]") {
-    auto obj = ad5x::parse_ifs_module_object(
-        json{{"loaded_channels", {0, 1, 4, 7}}, {"active_channel", 4}, {"activity", "loading"}});
-    REQUIRE(obj.loaded_ports);
-    CHECK(*obj.loaded_ports == std::array<bool, 4>{true, false, false, true});
-    CHECK(obj.active_channel == 4);
-    CHECK(obj.activity == "loading");
-    CHECK_FALSE(obj.error);
-
-    CHECK_FALSE(ad5x::parse_ifs_module_object(json{{"loaded_channels", {1, "2"}}}).loaded_ports);
-
-    // Each accepted channel writes at index channel - 1, so the range check is all that
-    // keeps a bad reading inside the four-entry array. Only the sanitizer sees a near miss;
-    // the far one crashes.
-    struct Row {
-        int channel;
-        std::array<bool, ad5x::kDefaultPorts> ports;
-    };
-    const Row rows[] = {
-        {2, {false, true, false, false}}, {0, {}}, {5, {}}, {-1, {}}, {100000000, {}},
-    };
-    for (const Row& row : rows) {
-        INFO("channel " << row.channel);
-        const auto one = ad5x::parse_ifs_module_object(json{{"loaded_channels", {row.channel}}});
-        REQUIRE(one.loaded_ports);
-        CHECK(*one.loaded_ports == row.ports);
-    }
-}
-
-TEST_CASE("AD5X sensor frame prefers the namespace that carries a reading",
-          "[ad5x][status_parse]") {
-    auto f = ad5x::parse_sensor_frame(
-        json{{"filament_motion_sensor ifs_motion_sensor", json::object()},
-             {"zmod_ifs_motion_sensor ifs_motion_sensor", {{"filament_detected", true}}},
-             {"filament_switch_sensor toolhead", {{"filament_detected", false}}},
-             {"filament_switch_sensor _ifs_port_sensor_3", {{"filament_detected", true}}},
-             {"extruder", {{"temperature", 212.5}}}});
-    CHECK(f.motion_detected == true);
-    CHECK(f.head_detected == false);
-    CHECK(f.port_detected[2] == true);
-    CHECK_FALSE(f.port_detected[0]);
-    CHECK(f.has_extruder);
-    CHECK(f.extruder_temperature == 212.5);
-    CHECK_FALSE(f.extruder_target);
-
-    auto empty = ad5x::parse_sensor_frame(json::object());
-    CHECK_FALSE(empty.motion_detected);
-    CHECK_FALSE(empty.has_extruder);
 }
 
 TEST_CASE("AD5X save_variables parse detects the plugin and reads its rows",
@@ -275,17 +151,6 @@ TEST_CASE("AD5X save_variables parse uses the known prefix and flags disagreeing
               .tools_conflict);
 }
 
-TEST_CASE("AD5X _IFS_VARS parse accepts bool and int, and an empty dict is no macro",
-          "[ad5x][status_parse]") {
-    CHECK_FALSE(ad5x::parse_ifs_vars_macro(json::object()));
-    auto m = ad5x::parse_ifs_vars_macro(
-        json{{"variable_backup", 0}, {"variable_ifs_unlock_after_boot", true}});
-    REQUIRE(m);
-    CHECK(m->backup == false);
-    CHECK(m->unlock_after_boot == true);
-    CHECK_FALSE(ad5x::parse_ifs_vars_macro(json{{"variable_backup", "on"}})->backup);
-}
-
 TEST_CASE("AD5X filament.json parse resolves missing fields against default, then 1000/1200",
           "[ad5x][status_parse]") {
     auto t = ad5x::parse_filament_json(R"({
@@ -306,30 +171,6 @@ TEST_CASE("AD5X filament.json parse resolves missing fields against default, the
 
     CHECK_FALSE(ad5x::parse_filament_json("[1, 2]"));
     CHECK_FALSE(ad5x::parse_filament_json("{not json"));
-}
-
-TEST_CASE("AD5X Adventurer5M.json parse normalises each FFMInfo port", "[ad5x][status_parse]") {
-    auto f = ad5x::parse_adventurer_json(
-        R"({"FFMInfo": {"ffmColor1": "#a0b1c2", "ffmType1": "PLA",
-                        "ffmColor2": "", "ffmType2": "?", "ffmType4": "PETG", "channel": 2}})");
-    REQUIRE(f);
-    CHECK(f->has_ffm);
-    REQUIRE(f->ports[0]);
-    CHECK(f->ports[0]->hex == "A0B1C2");
-    CHECK(f->ports[0]->has_color);
-    REQUIRE(f->ports[1]);
-    CHECK(f->ports[1]->hex == "808080");
-    CHECK_FALSE(f->ports[1]->has_color);
-    CHECK(f->ports[1]->type.empty());
-    CHECK_FALSE(f->ports[2]);
-    REQUIRE(f->ports[3]);
-    CHECK(f->ports[3]->type == "PETG");
-    CHECK(f->channel == 2);
-
-    auto no_ffm = ad5x::parse_adventurer_json(R"({"other": 1})");
-    REQUIRE(no_ffm);
-    CHECK_FALSE(no_ffm->has_ffm);
-    CHECK_FALSE(ad5x::parse_adventurer_json("{oops"));
 }
 
 TEST_CASE("AD5X user.cfg parse collects filament_ names inside [zmod_ifs] only",

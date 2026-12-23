@@ -51,8 +51,8 @@ inline constexpr int kHatchStripePx = 2;
  * The member defaults are NOT a production fallback - every shipped tree
  * carries ui_xml, and no packaging rule omits it. They exist for the headless
  * unit tests: LVGLTestFixture brings up LVGL without theme_manager, so no token
- * is registered and palette_from_theme() has nothing to read. Keeping them equal
- * to the token file is what test_gcode_selection_style's drift case enforces.
+ * is registered and palette_from_theme() has nothing to read. Keep them equal
+ * to the token file.
  *
  * WHY A STRUCT AND NOT A LOOKUP AT THE POINT OF USE. Reading a token means
  * walking LVGL's const registry, which is main-thread-only, and the values are

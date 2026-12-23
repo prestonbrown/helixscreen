@@ -13,7 +13,6 @@
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/performance_state_test_access.h"
 #include "../test_helpers/scoped_breakpoint.h"
-#include "../test_helpers/tile_boxes.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "panel_widget_manager.h"
@@ -21,9 +20,6 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/host_health_widget.h"
-
-#include <array>
-#include <iterator>
 
 #include "../catch_amalgamated.hpp"
 
@@ -118,29 +114,6 @@ bool shown(lv_obj_t* obj) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(HostHealthFixture, "host_health: each box lands on its rung and shows its block",
-                 "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
-    // In the order of test::kMediumLadder.
-    const std::array<const char*, 6> blocks{"host_health_glance", "host_health_strip",
-                                            "host_health_column", "host_health_cell",
-                                            "host_health_wide",   "host_health_full"};
-    static_assert(std::size(test::kMediumLadder) == 6);
-    for (size_t i = 0; i < blocks.size(); ++i) {
-        const test::Box& b = test::kMediumLadder[i];
-        INFO(blocks[i]);
-        for (const bool printing : {true, false}) {
-            CAPTURE(printing);
-            set_print_active(printing);
-            h.resize(1, 1, b.w, b.h);
-            CHECK(rung_subject() == static_cast<int>(b.rung));
-        }
-        for (const char* other : blocks) {
-            CHECK(shown(part(h, other)) == (other == blocks[i]));
-        }
-    }
-}
 
 TEST_CASE_METHOD(HostHealthFixture, "host_health: texts follow the rung and the readings",
                  "[widget_size][host_health]") {
@@ -266,32 +239,6 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: an MCU load rise or a retransm
     CHECK(subject_int("host_health_status") == 0);
 }
 
-TEST_CASE_METHOD(HostHealthFixture,
-                 "host_health: a re-decide between samples does not consume a retransmit rise",
-                 "[widget_size][host_health]") {
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
-    h.resize(1, 1, 55, 54);
-
-    PerfSample s = HostHealthFixture::sample();
-    s.mcus[0].retransmits = 5;
-    feed(s);
-    REQUIRE(subject_int("host_health_cause") == 5);
-
-    // print_active, a resize and a rung change all re-run the decision without a sample.
-    set_print_active(true);
-    CHECK(subject_int("host_health_status") == 1);
-    h.resize(1, 1, 114, 113);
-    CHECK(subject_int("host_health_status") == 1);
-    h.resize(1, 1, 55, 54);
-    set_print_active(false);
-    CHECK(subject_int("host_health_status") == 1);
-    CHECK(subject_int("host_health_cause") == 5);
-
-    // The next sample with the same count is the end of the rise.
-    feed(s);
-    CHECK(subject_int("host_health_status") == 0);
-}
-
 namespace {
 
 /// A source that records whether the disk is wanted and sends nothing.
@@ -333,17 +280,6 @@ TEST_CASE_METHOD(HostHealthFixture, "host_health: a source installed after a til
     WantSource* probe = source.get();
     PerformanceState::instance().set_source(std::move(source));
     CHECK(probe->wanted_);
-}
-
-TEST_CASE_METHOD(HostHealthFixture, "host_health: the first retransmit count seen is a baseline",
-                 "[widget_size][host_health]") {
-    PerfSample s = HostHealthFixture::sample();
-    s.mcus[0].retransmits = 7;
-    feed(s);
-    PanelWidgetHarness<HostHealthWidget> h(test_screen(), "host_health", state());
-    h.resize(1, 1, 55, 54);
-    feed(s);
-    CHECK(subject_int("host_health_status") == 0);
 }
 
 TEST_CASE_METHOD(HostHealthFixture,

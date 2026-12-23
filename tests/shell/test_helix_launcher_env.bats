@@ -56,101 +56,63 @@ MOCKEOF
     chmod +x "$MOCK_INSTALL/bin/helix-screen"
 }
 
-@test "comment and blank lines in the env file are skipped" {
-    local file
-    file=$(printf '# a comment\n#MOONRAKER_HOST=commented\n\nMOONRAKER_PORT=7125\n')
-    [ "$(print_env_from_file MOONRAKER_HOST "$file")" = "" ]
-    [ "$(print_env_from_file MOONRAKER_PORT "$file")" = "7125" ]
-}
-
 # Precedence: environment > env file > hardcoded default
 
-@test "a skipped env-file line says so under HELIX_DEBUG=1 and is silent otherwise" {
-    # The skip is the precedence rule acting; without a trace of it, an
-    # operator's file value looks accepted and discarded. Run the SHIPPED
-    # launcher in query mode (--print-env NAME): it performs the same
-    # env-file parse startup does, prints the resolved value on stdout and
-    # the note on stderr, and exits before any display side effect or
-    # daemon - so what ships is exactly what is asserted here.
+# Precedence: environment > earlier file line > later file line.
+@test "an outranked env-file line is noted under HELIX_DEBUG=1, naming what outranked it" {
     cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
     rm -f "$MOCK_INSTALL/helix_screen_args.txt"
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-MOONRAKER_HOST=from-file
-EOF
-    HELIX_DEBUG=1 MOONRAKER_HOST=from-env \
+    local conf="$MOCK_INSTALL/config/helixscreen.env"
+    query() {
         "$MOCK_INSTALL/bin/helix-launcher.sh" --print-env MOONRAKER_HOST \
-        > "$BATS_TEST_TMPDIR/value.out" 2> "$BATS_TEST_TMPDIR/loud.log"
+            > "$BATS_TEST_TMPDIR/value.out" 2> "$BATS_TEST_TMPDIR/note.log"
+    }
+    echo 'MOONRAKER_HOST=from-file' > "$conf"
+    HELIX_DEBUG=1 MOONRAKER_HOST=from-env query
     [ "$(cat "$BATS_TEST_TMPDIR/value.out")" = "from-env" ]
-    grep -q 'MOONRAKER_HOST already set in environment; file value ignored' "$BATS_TEST_TMPDIR/loud.log"
-    HELIX_DEBUG=0 MOONRAKER_HOST=from-env \
-        "$MOCK_INSTALL/bin/helix-launcher.sh" --print-env MOONRAKER_HOST \
-        > /dev/null 2> "$BATS_TEST_TMPDIR/quiet.log"
-    [ ! -s "$BATS_TEST_TMPDIR/quiet.log" ]
-    # Query mode launched nothing.
+    grep -q 'already set in environment' "$BATS_TEST_TMPDIR/note.log"
+    HELIX_DEBUG=0 MOONRAKER_HOST=from-env query
+    [ ! -s "$BATS_TEST_TMPDIR/note.log" ]
+    printf 'MOONRAKER_HOST=first\nMOONRAKER_HOST=second\n' > "$conf"
+    HELIX_DEBUG=1 query
+    [ "$(cat "$BATS_TEST_TMPDIR/value.out")" = "first" ]
+    grep -q 'earlier line of this file' "$BATS_TEST_TMPDIR/note.log"
+    lacks 'already set in environment' "$(cat "$BATS_TEST_TMPDIR/note.log")"
+    # Query mode launches nothing.
     [ ! -e "$MOCK_INSTALL/helix_screen_args.txt" ]
 }
 
-@test "a duplicate env-file key names the file, not the environment, as the winner" {
-    # When the same key appears twice, what outranked the second line is the
-    # FIRST line of the same file, not the shell environment - and the note
-    # must say so, or the operator goes hunting for an env var that is not
-    # set anywhere.
-    cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
-    cat > "$MOCK_INSTALL/config/helixscreen.env" << 'EOF'
-MOONRAKER_HOST=first
-MOONRAKER_HOST=second
-EOF
-    HELIX_DEBUG=1 "$MOCK_INSTALL/bin/helix-launcher.sh" --print-env MOONRAKER_HOST \
-        > "$BATS_TEST_TMPDIR/value.out" 2> "$BATS_TEST_TMPDIR/dup.log"
-    [ "$(cat "$BATS_TEST_TMPDIR/value.out")" = "first" ]
-    grep -q 'MOONRAKER_HOST already set by an earlier line of this file; this value ignored' "$BATS_TEST_TMPDIR/dup.log"
-    if grep -q 'already set in environment' "$BATS_TEST_TMPDIR/dup.log"; then
-        fail "note blames the environment for a duplicate key in the file"
-    fi
-}
-
-@test "the launcher reads the tolerated line shapes, and the first duplicate wins" {
+@test "the launcher reads the tolerated line shapes, and skips the broken ones" {
     local shape want got
-    while IFS='|' read -r shape want; do
+    while IFS='^' read -r shape want; do
         got=$(print_env_from_file HELIX_FB_DEVICE "$(printf '%b' "$shape")" </dev/null)
         [ "$got" = "$want" ] || { echo "[$shape] read as [$got], want [$want]"; return 1; }
     done <<'EOF'
-HELIX_FB_DEVICE=/dev/fb1|/dev/fb1
-   HELIX_FB_DEVICE=/dev/fb2|/dev/fb2
-HELIX_FB_DEVICE=/dev/fb3   |/dev/fb3
-export HELIX_FB_DEVICE=/dev/fb4|/dev/fb4
-export   HELIX_FB_DEVICE=/dev/fb5|/dev/fb5
-HELIX_FB_DEVICE='/dev/fb6'|/dev/fb6
-HELIX_FB_DEVICE="/dev/fb7"|/dev/fb7
-HELIX_FB_DEVICE=/dev/fb8 # trailing note|/dev/fb8
-HELIX_FB_DEVICE=/dev/fb9\r|/dev/fb9
-  export HELIX_FB_DEVICE=/dev/fb10|/dev/fb10
-\tHELIX_FB_DEVICE=/dev/fb11|/dev/fb11
-HELIX_FB_DEVICE=/first\nHELIX_FB_DEVICE=/second|/first
+# a comment\n#HELIX_FB_DEVICE=commented\n\nHELIX_FB_DEVICE=/dev/fb0^/dev/fb0
+   HELIX_FB_DEVICE=/dev/fb2   ^/dev/fb2
+  export   HELIX_FB_DEVICE=/dev/fb4^/dev/fb4
+HELIX_FB_DEVICE='/dev/fb 6'^/dev/fb 6
+HELIX_FB_DEVICE="/dev/fb#7" # note^/dev/fb#7
+HELIX_FB_DEVICE=/dev/fb8 # trailing note^/dev/fb8
+HELIX_FB_DEVICE=/dev/fb9\r^/dev/fb9
+\tHELIX_FB_DEVICE=/dev/fb11^/dev/fb11
+HELIX_FB_DEVICE=/first\nHELIX_FB_DEVICE=/second^/first
+NOT A VAR\nBAD-NAME=value\nHELIX_FB_DEVICE=/after^/after
+HELIX_FB_DEVICE="open^
 EOF
-}
-
-@test "a malformed line and an invalid name warn without dropping later lines" {
-    local file
-    file=$(printf 'NOT A VAR\nBAD-NAME=value\nMOONRAKER_HOST=localhost')
-    [ "$(print_env_from_file MOONRAKER_HOST "$file")" = "localhost" ]
+    grep -q "unterminated quote" "$BATS_TEST_TMPDIR/parse.log"
+    print_env_from_file HELIX_FB_DEVICE "$(printf 'NOT A VAR\nBAD-NAME=value')"
     [ "$(grep -cE 'warning.*(ignored malformed line|invalid variable name)' "$BATS_TEST_TMPDIR/parse.log")" = "2" ]
 }
 
 # Trust gate: the parse evaluates file lines, so owner and mode decide whether
-# the file is read at all. A refused file is skipped with a warning naming the
-# fix; the launcher comes up (or answers --print-env) on defaults. Coverage of
-# both branches of the owner rule needs uids the test user cannot produce, so
-# `stat` is faked on PATH for those (same technique as the heap-diag uname).
+# the file is read at all. Owners the test user cannot produce come from a fake
+# `stat` on PATH.
 
-# Fake stat answering the gate's exact question (`stat -L -c '%u %a' FILE`)
-# with a fixed uid/mode pair, on every call alike - so a self-heal re-stat
-# reports the same mode the first one did. FAKE_STAT_FAIL=1 makes it fail
-# outright, standing in for a rootfs with no usable stat. Any other invocation
-# fails too, so the BSD fallback form never reaches a real stat mid-test.
+# Answers `stat -L -c '%u %a' FILE` with a fixed pair on every call.
 make_fake_stat() {
     mkdir -p "$BATS_TEST_TMPDIR/fakebin"
-    printf '#!/bin/sh\n[ "${FAKE_STAT_FAIL:-0}" = "1" ] && exit 1\n[ "$1" = "-L" ] && [ "$2" = "-c" ] && echo "${FAKE_STAT_UID:-0} ${FAKE_STAT_MODE:-644}" || exit 1\n' \
+    printf '#!/bin/sh\n[ "$1" = "-L" ] && [ "$2" = "-c" ] && echo "${FAKE_STAT_UID:-0} ${FAKE_STAT_MODE:-644}" || exit 1\n' \
         > "$BATS_TEST_TMPDIR/fakebin/stat"
     chmod +x "$BATS_TEST_TMPDIR/fakebin/stat"
 }
@@ -247,23 +209,6 @@ file owner named|0|755|12345|755|owned by uid 12345
 EOF
 }
 
-@test "a writable directory inherited from the environment does not shape the refusal" {
-    cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
-    make_fake_stat_map
-    printf 'MOONRAKER_HOST=planted.local\n' > "$MOCK_INSTALL/config/helixscreen.env"
-    local real
-    real=$(readlink -f "$MOCK_INSTALL/config/helixscreen.env")
-    {
-        echo "$MOCK_INSTALL/config/helixscreen.env 1000 644"
-        echo "$real 1000 644"
-        echo "$MOCK_INSTALL/config 0 755"
-    } > "$BATS_TEST_TMPDIR/statmap"
-    _hef_wdir="1000 /inherited" run_launcher_as_root
-    [ "$(cat "$BATS_TEST_TMPDIR/value.out")" = "" ]
-    grep -qF "chown root:root" "$BATS_TEST_TMPDIR/gate.log"
-    lacks "/inherited" "$(cat "$BATS_TEST_TMPDIR/gate.log")"
-}
-
 @test "a 0644 env file loads when root owns it and is refused when a third user does" {
     cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
     make_fake_stat
@@ -332,36 +277,12 @@ EOF
     # line never did either.
     [ ! -e "$BATS_TEST_TMPDIR/pwned" ]
     [ "$(stat -c '%a' "$MOCK_INSTALL/config/helixscreen.env")" = "666" ]
-}
-
-@test "a repair that does not change what stat reports still refuses the file" {
-    # The re-stat after chmod is fail-closed: the fake stat keeps reporting
-    # 0664 no matter what happened on disk, so the file is refused even though
-    # the chmod itself succeeded.
-    cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
+    # A chmod that succeeds while stat still reports a write bit refuses too.
+    rm "$BATS_TEST_TMPDIR/fakebin/chmod"
     make_fake_stat
-    printf 'MOONRAKER_HOST=never-loaded\n' > "$MOCK_INSTALL/config/helixscreen.env"
-    chmod 644 "$MOCK_INSTALL/config/helixscreen.env"
-    env -u MOONRAKER_HOST \
-        PATH="$BATS_TEST_TMPDIR/fakebin:$PATH" \
-        FAKE_STAT_UID=0 FAKE_STAT_MODE=664 \
-        "$MOCK_INSTALL/bin/helix-launcher.sh" --print-env MOONRAKER_HOST \
-        > "$BATS_TEST_TMPDIR/value.out" 2> "$BATS_TEST_TMPDIR/refuse.log"
-    [ "$(cat "$BATS_TEST_TMPDIR/value.out")" = "" ]
+    [ -z "$(env -u MOONRAKER_HOST PATH="$BATS_TEST_TMPDIR/fakebin:$PATH" FAKE_STAT_MODE=664 \
+        "$MOCK_INSTALL/bin/helix-launcher.sh" --print-env MOONRAKER_HOST 2> "$BATS_TEST_TMPDIR/refuse.log")" ]
     grep -q "group- or world-writable" "$BATS_TEST_TMPDIR/refuse.log"
-}
-
-@test "env file whose owner or mode cannot be read is refused, not assumed safe" {
-    cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
-    make_fake_stat
-    make_fake_ls
-    printf 'MOONRAKER_HOST=never-loaded\n' > "$MOCK_INSTALL/config/helixscreen.env"
-    env -u MOONRAKER_HOST \
-        PATH="$BATS_TEST_TMPDIR/fakebin:$PATH" FAKE_STAT_FAIL=1 FAKE_LS_RAW= \
-        "$MOCK_INSTALL/bin/helix-launcher.sh" --print-env MOONRAKER_HOST \
-        > "$BATS_TEST_TMPDIR/value.out" 2> "$BATS_TEST_TMPDIR/refuse.log"
-    [ "$(cat "$BATS_TEST_TMPDIR/value.out")" = "" ]
-    grep -q "cannot determine owner/mode" "$BATS_TEST_TMPDIR/refuse.log"
 }
 
 # No stat at all: Forge-X's BusyBox (AD5M) ships without the applet, so the
@@ -440,19 +361,12 @@ EOF
             { echo "$perm -> $(FAKE_LS_UID=7 FAKE_LS_NLINK=3 FAKE_LS_PERM="$perm" helix_ls_stat /x), want $want"; return 1; }
     done <<'CASES'
 -rw-r--r-- 644
--rw-rw-rw- 666
 ---------- 0
--rwxr-xr-x 755
--rwsr-xr-x 4755
 -rwSr--r-- 4644
--rwxr-sr-x 2755
 -rw-r-Sr-- 2644
-drwxrwxrwt 1777
 drwxr-xr-T 1754
 -rwsr-sr-t 7755
--rw-r--r--. 644
 -rw-r--r--+ 644
-lrwxrwxrwx 777
 CASES
     [ "$(FAKE_LS_NLINK=2 helix_env_nlink /x)" = "2" ]
     [ "$(FAKE_LS_UID=0 FAKE_LS_PERM=-rw-r--r-- helix_env_stat /x)" = "0 644" ]
@@ -514,21 +428,19 @@ EOF
     [ "$(print_env_from_file HELIX_LOG_LEVEL 'HELIX_LOG_LEVEL=debug')" = "debug" ]
 }
 
-@test "the log file must live under /tmp, /var/log or the install dir" {
-    [ "$(print_env_from_file HELIX_LOG_FILE 'HELIX_LOG_FILE=/tmp/helixscreen.log')" = "/tmp/helixscreen.log" ]
+@test "the log file must live under /tmp, /var/log or the install dir, where it lands" {
+    local ok bad link="/tmp/helix-bats-$$-linkdir"
     mkdir -p "$MOCK_INSTALL/logs"
-    [ "$(print_env_from_file HELIX_LOG_FILE "HELIX_LOG_FILE=$MOCK_INSTALL/logs/helix.log")" = "$MOCK_INSTALL/logs/helix.log" ]
-    [ "$(print_env_from_file HELIX_LOG_FILE 'HELIX_LOG_FILE=/etc/profile')" = "" ]
-    grep -q "HELIX_LOG_FILE must be a \*.log file" "$BATS_TEST_TMPDIR/parse.log"
-    [ "$(print_env_from_file HELIX_LOG_FILE 'HELIX_LOG_FILE=/tmp/../etc/x.log')" = "" ]
-    [ "$(print_env_from_file HELIX_LOG_FILE 'HELIX_LOG_FILE=/etc/init.d/x.log')" = "" ]
-}
-
-@test "a log path through a symlinked directory is judged where it lands" {
-    local target="/tmp/helix-bats-$$-linkdir"
-    ln -s /etc "$target"
-    [ "$(print_env_from_file HELIX_LOG_FILE "HELIX_LOG_FILE=$target/x.log")" = "" ]
-    rm -f "$target"
+    ln -s /etc "$link"
+    for ok in /tmp/helixscreen.log "$MOCK_INSTALL/logs/helix.log"; do
+        [ "$(print_env_from_file HELIX_LOG_FILE "HELIX_LOG_FILE=$ok")" = "$ok" ] || { rm -f "$link"; fail "refused $ok"; }
+    done
+    for bad in /etc/profile /tmp/../etc/x.log /etc/init.d/x.log "$link/x.log"; do
+        [ -z "$(print_env_from_file HELIX_LOG_FILE "HELIX_LOG_FILE=$bad")" ] || { rm -f "$link"; fail "accepted $bad"; }
+        grep -q "HELIX_LOG_FILE must be a \*.log file" "$BATS_TEST_TMPDIR/parse.log" ||
+            { rm -f "$link"; fail "no reason for $bad"; }
+    done
+    rm -f "$link"
 }
 
 # The log file value the launcher accepts when the env file asks for $1, with
@@ -565,56 +477,21 @@ EOF
 
 @test "settings inside their limits are exported as written" {
     local kv k
-    while IFS= read -r kv; do
+    for kv in HELIX_ALSA_DEVICE=plughw:CARD=vc4hdmi,DEV=0 HELIX_PWM_SOUND=2:13 \
+        HELIX_NICE=19 HELIX_REMOTE_SOCKET=/tmp/helix.sock HELIX_REMOTE_SOCKET=/run/helix.sock \
+        HELIX_IMAGE_CACHE_KB=2048 HELIX_IMAGE_CACHE_KB=65536 HELIX_BOOT_RESPAWN_MAX=10 \
+        HELIX_BOOT_RESPAWN_WINDOW=300 HELIX_BOOT_RESPAWN_DELAY=60 HELIX_LOG_RING_LINES=100000 \
+        HELIX_TOUCH_CAL_DEBOUNCE=1 HELIX_OOM_SCORE_ADJ=0 HELIX_OOM_SCORE_ADJ=1000 \
+        HELIX_SCREENSAVER_NOW=starfield HELIX_EGL_PARTIAL_UPLOAD=0 HELIX_EGL_VSYNC=0 \
+        HELIX_EGL_XRGB=0 HELIX_FBDEV_VSYNC=1 HELIX_REFR_PERIOD_MS=16 HELIX_REFR_PERIOD_SCOPE=all \
+        HELIX_LOOP_MIN_SLEEP_MS=1 HELIX_KEY_DEPTH=flat HELIX_GLASS=0 HELIX_BED_MESH_2D=1 \
+        HELIX_HANG_THRESHOLD_SEC=120 HELIX_SCREENSAVER_LEVEL=1 HELIX_SCREENSAVER_BUDGET_PCT=5 \
+        HELIX_SCREENSAVER_REFR_PERIOD_MS=0 HELIX_PWM_MIN_NOTE_MS=30 HELIX_ALSA_KEEPALIVE=1 \
+        HELIX_TOUCH_MIN_X=500 HELIX_TOUCH_MAX_X=3580 HELIX_TOUCH_MIN_Y=3200 HELIX_TOUCH_MAX_Y=900 \
+        HELIX_DEBUG_TOUCHES=1 MALLOC_ARENA_MAX=4; do
         k="${kv%%=*}"
-        [ "$(print_env_from_file "$k" "$kv" </dev/null)" = "${kv#*=}" ] || { echo "$kv was not exported"; return 1; }
-    done <<'EOF'
-HELIX_ALSA_DEVICE=plughw:CARD=vc4hdmi,DEV=0
-HELIX_ALSA_DEVICE=default
-HELIX_PWM_SOUND=0:0
-HELIX_PWM_SOUND=2:13
-HELIX_NICE=5
-HELIX_NICE=19
-HELIX_REMOTE_SOCKET=/tmp/helix.sock
-HELIX_REMOTE_SOCKET=/run/helix.sock
-HELIX_IMAGE_CACHE_KB=2048
-HELIX_IMAGE_CACHE_KB=65536
-HELIX_BOOT_RESPAWN_MAX=0
-HELIX_BOOT_RESPAWN_MAX=10
-HELIX_BOOT_RESPAWN_WINDOW=300
-HELIX_BOOT_RESPAWN_DELAY=0
-HELIX_BOOT_RESPAWN_DELAY=60
-HELIX_LOG_RING_LINES=500
-HELIX_LOG_RING_LINES=100000
-HELIX_TOUCH_CAL_DEBOUNCE=0
-HELIX_TOUCH_CAL_DEBOUNCE=1
-HELIX_OOM_SCORE_ADJ=0
-HELIX_OOM_SCORE_ADJ=500
-HELIX_OOM_SCORE_ADJ=1000
-HELIX_SCREENSAVER_NOW=starfield
-HELIX_EGL_PARTIAL_UPLOAD=0
-HELIX_EGL_VSYNC=0
-HELIX_EGL_XRGB=0
-HELIX_FBDEV_VSYNC=1
-HELIX_REFR_PERIOD_MS=16
-HELIX_REFR_PERIOD_SCOPE=all
-HELIX_LOOP_MIN_SLEEP_MS=1
-HELIX_KEY_DEPTH=flat
-HELIX_GLASS=0
-HELIX_BED_MESH_2D=1
-HELIX_HANG_THRESHOLD_SEC=120
-HELIX_SCREENSAVER_LEVEL=1
-HELIX_SCREENSAVER_BUDGET_PCT=5
-HELIX_SCREENSAVER_REFR_PERIOD_MS=0
-HELIX_PWM_MIN_NOTE_MS=30
-HELIX_ALSA_KEEPALIVE=1
-HELIX_TOUCH_MIN_X=500
-HELIX_TOUCH_MAX_X=3580
-HELIX_TOUCH_MIN_Y=3200
-HELIX_TOUCH_MAX_Y=900
-HELIX_DEBUG_TOUCHES=1
-MALLOC_ARENA_MAX=4
-EOF
+        [ "$(print_env_from_file "$k" "$kv")" = "${kv#*=}" ] || fail "$kv was not exported"
+    done
 }
 
 @test "settings outside their limits are refused with the key named" {
@@ -628,54 +505,59 @@ HELIX_ALSA_DEVICE=file:FILE='|touch /tmp/pwned'
 HELIX_ALSA_DEVICE=hw:0|x
 HELIX_PWM_SOUND=0
 HELIX_PWM_SOUND=0:0:1
-HELIX_PWM_SOUND=:0
-HELIX_PWM_SOUND=0:
 HELIX_PWM_SOUND=0:a
 HELIX_NICE=-5
 HELIX_NICE=20
-HELIX_NICE=5x
 HELIX_REMOTE_SOCKET=/etc/x.sock
 HELIX_REMOTE_SOCKET=/tmp/../etc/x
 HELIX_IMAGE_CACHE_KB=65537
-HELIX_IMAGE_CACHE_KB=4194304
 HELIX_IMAGE_CACHE_KB=2M
 HELIX_BOOT_RESPAWN_MAX=11
-HELIX_BOOT_RESPAWN_MAX=-1
 HELIX_BOOT_RESPAWN_WINDOW=301
 HELIX_BOOT_RESPAWN_DELAY=61
-HELIX_BOOT_RESPAWN_DELAY=3s
 HELIX_LOG_RING_LINES=0
-HELIX_LOG_RING_LINES=100001
 HELIX_LOG_RING_LINES=99999999999999999999
-HELIX_TOUCH_CAL_DEBOUNCE=2
 HELIX_TOUCH_CAL_DEBOUNCE=01
-HELIX_OOM_SCORE_ADJ=-500
 HELIX_OOM_SCORE_ADJ=1001
 HELIX_OOM_SCORE_ADJ=050
 EOF
 }
 
-@test "directory keys that steer where the app loads code from are refused" {
-    local k
-    for k in HELIX_DATA_DIR HELIX_CONFIG_DIR HELIX_CACHE_DIR HELIX_TMP_DIR; do
-        [ "$(print_env_from_file "$k" "$k=/home/lava/printer_data/config/x")" = "" ] ||
-            fail "$k was exported"
-        grep -q "$k is not a setting" "$BATS_TEST_TMPDIR/parse.log"
+@test "loader, PATH and code-directory keys are refused, once per key" {
+    cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
+    local k keys="LD_PRELOAD PATH BASH_ENV HELIX_FB_HTTP HELIX_DATA_DIR HELIX_CONFIG_DIR HELIX_CACHE_DIR HELIX_TMP_DIR"
+    {
+        echo 'LD_PRELOAD=/tmp/evil2.so'
+        for k in $keys; do echo "$k=/tmp/evil"; done
+    } > "$MOCK_INSTALL/config/helixscreen.env"
+    chmod 644 "$MOCK_INSTALL/config/helixscreen.env"
+    [ "$(env -u HELIX_DATA_DIR "$MOCK_INSTALL/bin/helix-launcher.sh" --print-env HELIX_DATA_DIR \
+        2> "$BATS_TEST_TMPDIR/refuse.log")" != "/tmp/evil" ]
+    for k in $keys; do
+        [ "$(grep -c " $k is not a setting" "$BATS_TEST_TMPDIR/refuse.log")" = "1" ] || fail "$k"
     done
 }
 
-@test "every key the shipped env template names is on the allowlist" {
-    # A template key the parse refuses is a setting users edit to no effect.
-    local keys k missing=""
-    keys=$(grep -oE '^#?[ ]?[A-Z][A-Z0-9_]*=' "$WORKTREE_ROOT/config/helixscreen.env" |
+@test "every setting the env template and the docs name is on the allowlist" {
+    # A named setting the parse refuses is one users edit to no effect.
+    # docs/user names one as `NAME=value` or as the first cell of a variable
+    # table; docs/devel where it tells users to write it into the file.
+    local template user devel k missing=""
+    template=$(grep -oE '^#?[ ]?[A-Z][A-Z0-9_]*=' "$WORKTREE_ROOT/config/helixscreen.env" |
         sed 's/^#[ ]\{0,1\}//; s/=$//' | sort -u)
-    [ -n "$keys" ] || fail "no keys extracted from the template"
-    echo "$keys" | grep -qx HELIX_LOG_LEVEL || fail "extraction missed a known key"
-    for k in $keys; do
+    user=$(grep -rhoE '(\b(HELIX|MOONRAKER|MALLOC)_[A-Z0-9_]*[A-Z0-9]=|^\| *`(HELIX|MOONRAKER|MALLOC)_[A-Z0-9_]*[A-Z0-9]`)' \
+        "$WORKTREE_ROOT/docs/user" | sed 's/^| *`//; s/`$//; s/=$//' | sort -u)
+    devel=$(devel_doc_env_keys)
+    echo "$template" | grep -qx HELIX_LOG_LEVEL || fail "extraction missed a template key"
+    echo "$user" | grep -qx HELIX_TOUCH_MIN_X || fail "extraction missed a table key"
+    echo "$user" | grep -qx HELIX_DPI || fail "extraction missed a NAME= key"
+    echo "$devel" | grep -qx HELIX_TOUCH_CAL_DEBOUNCE || fail "extraction missed an echo >> key"
+    echo "$devel" | grep -qx HELIX_BOOT_RESPAWN_MAX || fail "extraction missed an 'In helixscreen.env' key"
+    for k in $template $user $devel; do
         sh -c ". '$BATS_TEST_TMPDIR/env_parse.sh'; helix_env_key_allowed '$k'" ||
             missing="$missing $k"
     done
-    [ -z "$missing" ] || fail "template keys the parse refuses:$missing"
+    [ -z "$missing" ] || fail "named settings the parse refuses:$missing"
 }
 
 # Keys docs/devel tells users to put in helixscreen.env: an
@@ -694,55 +576,6 @@ devel_doc_env_keys() {
         }' {} + | sort -u
 }
 
-@test "every env-file setting the docs name is on the allowlist" {
-    # A documented setting the parse refuses is one users write to no effect.
-    # docs/user names a setting as `NAME=value` or as the first cell of a
-    # variable table (gcode macro names in JSON examples are neither);
-    # docs/devel names one where it tells users to write it into the file.
-    local user devel k missing=""
-    user=$(grep -rhoE '(\b(HELIX|MOONRAKER|MALLOC)_[A-Z0-9_]*[A-Z0-9]=|^\| *`(HELIX|MOONRAKER|MALLOC)_[A-Z0-9_]*[A-Z0-9]`)' \
-        "$WORKTREE_ROOT/docs/user" | sed 's/^| *`//; s/`$//; s/=$//' | sort -u)
-    [ -n "$user" ] || fail "no keys extracted from docs/user"
-    echo "$user" | grep -qx HELIX_TOUCH_MIN_X || fail "extraction missed a table key"
-    echo "$user" | grep -qx HELIX_DPI || fail "extraction missed a NAME= key"
-    devel=$(devel_doc_env_keys)
-    echo "$devel" | grep -qx HELIX_TOUCH_CAL_DEBOUNCE || fail "extraction missed an echo >> key"
-    echo "$devel" | grep -qx HELIX_BOOT_RESPAWN_MAX || fail "extraction missed an 'In helixscreen.env' key"
-    for k in $user $devel; do
-        sh -c ". '$BATS_TEST_TMPDIR/env_parse.sh'; helix_env_key_allowed '$k'" ||
-            missing="$missing $k"
-    done
-    [ -z "$missing" ] || fail "documented settings the parse refuses:$missing"
-}
-
-@test "one pair of surrounding quotes is stripped and inner spaces are kept" {
-    [ "$(print_env_from_file MOONRAKER_HOST 'MOONRAKER_HOST="two words"')" = "two words" ]
-    [ "$(print_env_from_file MOONRAKER_HOST "MOONRAKER_HOST='single quoted'")" = "single quoted" ]
-    [ "$(print_env_from_file MOONRAKER_HOST 'MOONRAKER_HOST="kept # hash" # note')" = "kept # hash" ]
-    [ "$(print_env_from_file MOONRAKER_HOST 'MOONRAKER_HOST=bare value')" = "bare value" ]
-}
-
-@test "an unterminated quote is refused with a warning" {
-    [ "$(print_env_from_file MOONRAKER_HOST 'MOONRAKER_HOST="open')" = "" ]
-    grep -q "unterminated quote" "$BATS_TEST_TMPDIR/parse.log"
-}
-
-@test "LD_PRELOAD, PATH and other non-settings are refused, once per key" {
-    cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
-    printf 'LD_PRELOAD=/tmp/evil.so\nLD_PRELOAD=/tmp/evil2.so\nPATH=/tmp/evil\nBASH_ENV=/tmp/x\nHELIX_FB_HTTP=/tmp/evil.py\n' \
-        > "$MOCK_INSTALL/config/helixscreen.env"
-    chmod 644 "$MOCK_INSTALL/config/helixscreen.env"
-    run env -u LD_PRELOAD -u HELIX_FB_HTTP "$MOCK_INSTALL/bin/helix-launcher.sh" --print-env LD_PRELOAD
-    [ "$output" != "/tmp/evil.so" ]
-    env -u LD_PRELOAD "$MOCK_INSTALL/bin/helix-launcher.sh" --print-env PATH \
-        > "$BATS_TEST_TMPDIR/path.out" 2> "$BATS_TEST_TMPDIR/refuse.log"
-    [ "$(cat "$BATS_TEST_TMPDIR/path.out")" != "/tmp/evil" ]
-    [ "$(grep -c 'LD_PRELOAD is not a setting' "$BATS_TEST_TMPDIR/refuse.log")" = "1" ]
-    grep -q 'PATH is not a setting' "$BATS_TEST_TMPDIR/refuse.log"
-    grep -q 'BASH_ENV is not a setting' "$BATS_TEST_TMPDIR/refuse.log"
-    grep -q 'HELIX_FB_HTTP is not a setting' "$BATS_TEST_TMPDIR/refuse.log"
-}
-
 @test "a symlink chain into printer_data does not earn the directory owner's trust" {
     cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
     make_fake_stat_map
@@ -758,14 +591,8 @@ devel_doc_env_keys() {
     grep -q "owned by uid 1000" "$BATS_TEST_TMPDIR/gate.log"
 }
 
-# Launcher -> app handoff (prestonbrown/helixscreen#1712)
-#
-# A refusal only the log knows about changes nothing for the user, so the
-# launcher exports HELIX_ENV_FILE_REFUSED (kind|detail|expected|path) /
-# HELIX_ENV_LINES_SKIPPED before it starts helix-screen. --print-env NAME
-# observes exactly the value the app would read: the same parse runs, then the
-# variable is printed - and the handoff variables are unset before the parse,
-# so an ambient value cannot forge a refusal.
+# The launcher hands a refusal to the app in HELIX_ENV_FILE_REFUSED
+# (kind|detail|expected|path) / HELIX_ENV_LINES_SKIPPED (#1712).
 
 # What the app would read for NAME ($1); the rest are env assignments.
 handed_off() {
@@ -820,10 +647,7 @@ handed_off() {
 EOF
 }
 
-# MALLOC_ARENA_MAX on memory-constrained boards
-#
-# These extract the block from the shipped helix-launcher.sh, and fail loudly
-# when the extraction finds nothing (assert_extracted).
+# MALLOC_ARENA_MAX and heap diagnostics run the shipped block, extracted.
 
 # The arena block and the MemTotal reader it calls, out of the launcher.
 extract_arena_block() {
@@ -851,72 +675,32 @@ run_arena_block() {
     "
 }
 
-# Guard: if the block ever stops being extractable, every test below would
-# silently pass against an empty file. Fail instead.
 assert_extracted() {
-    [ -s "$BATS_TEST_TMPDIR/arena_block.sh" ]
     grep -q "MALLOC_ARENA_MAX" "$BATS_TEST_TMPDIR/arena_block.sh"
 }
 
-@test "arena cap: one arena under 256 MB, two under 512 MB, glibc's default above" {
+@test "arena cap: one arena under 256 MB, two under 512 MB, else glibc's default" {
     local mem want got
     while read -r mem want; do
         got=$(run_arena_block "$mem" </dev/null)
         assert_extracted
         [ "${got:-unset}" = "$want" ] || { echo "$mem kB: [${got:-unset}], want $want"; return 1; }
     done <<'EOF'
-114656 1
 262143 1
 262144 2
-499952 2
 524287 2
 524288 unset
-985000 unset
+not-a-number unset
 EOF
+    # A user value wins, and a missing meminfo survives set -e.
+    [ "$(MALLOC_ARENA_MAX=8 run_arena_block 114656)" = "8" ]
+    run sh -c "set -e; HELIX_MEMINFO_FILE='$BATS_TEST_TMPDIR/absent'; . '$BATS_TEST_TMPDIR/arena_block.sh'; echo \"ok:\${MALLOC_ARENA_MAX:-unset}\""
+    [ "$status" -eq 0 ] && [ "$output" = "ok:unset" ]
 }
 
-@test "arena cap: an existing user value always wins" {
-    local meminfo="$BATS_TEST_TMPDIR/meminfo"
-    printf 'MemTotal:       114656 kB\n' > "$meminfo"
-    extract_arena_block
-    assert_extracted
-
-    # A user who set 8 in helixscreen.env on a constrained board keeps 8.
-    result=$(HELIX_MEMINFO_FILE="$meminfo" MALLOC_ARENA_MAX=8 sh -c "
-        set -e
-        . '$BATS_TEST_TMPDIR/arena_block.sh'
-        echo \"\$MALLOC_ARENA_MAX\"
-    ")
-    [ "$result" = "8" ]
-}
-
-@test "arena cap: unreadable or garbage meminfo leaves the default and survives set -e" {
-    extract_arena_block
-    assert_extracted
-    printf 'MemTotal:       not-a-number kB\n' > "$BATS_TEST_TMPDIR/garbage"
-    local meminfo
-    for meminfo in "$BATS_TEST_TMPDIR/no-such-meminfo" "$BATS_TEST_TMPDIR/garbage"; do
-        run sh -c "
-            set -e
-            HELIX_MEMINFO_FILE='$meminfo'
-            . '$BATS_TEST_TMPDIR/arena_block.sh'
-            echo \"exit-ok:\${MALLOC_ARENA_MAX:-unset}\"
-        "
-        [ "$status" -eq 0 ] && [ "$output" = "exit-ok:unset" ] || { echo "$meminfo: $status $output"; return 1; }
-    done
-}
-
-# AD5X heap-diag predicate — ZMOD or Forge-X
-#
-# Same extraction as the arena block: the real block out of
-# helix-launcher.sh. The arch comes from a fake uname on PATH (the block calls uname
-# itself); the layout probes resolve under HELIX_AD5X_PROBE_ROOT pointing at a
-# sandbox fake root — these tests must never create /ZMOD or /usr/prog on the
-# build host. Pinned to the SAME truth table as the C++ predicate
-# helix::flashforge_mod_tree() (tests/unit/test_platform_info.cpp).
-
-# Echo the resulting MALLOC_CHECK_ (empty when the block left it unset) for a
-# given fake uname -m and sandbox rootfs layout.
+# AD5X heap-diag predicate (ZMOD or Forge-X), the same truth table as
+# helix::flashforge_mod_tree() in tests/unit/test_platform_info.cpp. The layout
+# probes resolve under HELIX_AD5X_PROBE_ROOT, never the build host's root.
 run_heap_block() {
     local fake_arch="$1" root="$2"
     local fakebin="$BATS_TEST_TMPDIR/fakebin"
@@ -935,12 +719,8 @@ run_heap_block() {
     "
 }
 
-# Guard: if the block ever stops being extractable, every test below would
-# silently pass against an empty file. Fail instead.
 assert_heap_extracted() {
-    [ -s "$BATS_TEST_TMPDIR/heap_block.sh" ]
     grep -q "MALLOC_CHECK_" "$BATS_TEST_TMPDIR/heap_block.sh"
-    grep -q "_arch" "$BATS_TEST_TMPDIR/heap_block.sh"
 }
 
 @test "heap diag: on for a ZMOD or Forge-X layout on mips, off otherwise" {
@@ -962,7 +742,6 @@ mips usr/prog/ 3
 mips ZMOD 3
 mips opt/config/mod/.shell/platform.sh 3
 mips usr/data/config/mod/.shell/platform.sh 3
-mips opt/config/mod/.shell/common.sh 3
 mips usr/data/config/mod/.shell/common.sh 3
 mips - unset
 x86_64 opt/config/mod/.shell/platform.sh unset

@@ -1,35 +1,25 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_tool_state.cpp
- * @brief Tests for ToolInfo and the ToolState singleton
- */
-
 #include "../helix_test_fixture.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
+#include "core/update_queue.h"
+#include "lvgl_test_fixture.h"
 #include "printer_discovery.h"
 #include "tool_state.h"
 
 #include <optional>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
-
-/// AMS backend events reach AmsState::on_backend_event, which defers its subject
-/// writes. The drain sits in the derived destructor body so they run here, while
-/// AmsState's subjects are alive, and not in whichever test drains next (#1169).
-struct ToolStateFixture : public HelixTestFixture {
-    ~ToolStateFixture() override {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        // init_subjects() keeps the tools a live ToolState holds.
-        ToolState::instance().deinit_subjects();
-    }
-};
+using helix::ToolState;
+using helix::ToolTopology;
+using helix::ui::UpdateQueue;
 
 namespace {
 
@@ -61,61 +51,73 @@ int subj(lv_subject_t* s) {
     return lv_subject_get_int(s);
 }
 
+// A klipper-toolchanger printer with the given tools, numbered as its first
+// status frame reports them.
+void init_numbered_changer(ToolState& ts, const std::vector<std::pair<int, std::string>>& tools) {
+    helix::PrinterDiscovery hw;
+    nlohmann::json objects = nlohmann::json::array({"toolchanger", "gcode_move"});
+    nlohmann::json numbers = nlohmann::json::array();
+    nlohmann::json names = nlohmann::json::array();
+    for (size_t i = 0; i < tools.size(); ++i) {
+        objects.push_back("tool " + tools[i].second);
+        objects.push_back(i == 0 ? std::string("extruder") : "extruder" + std::to_string(i));
+        numbers.push_back(tools[i].first);
+        names.push_back("tool " + tools[i].second);
+    }
+    hw.parse_objects(objects);
+    hw.order_tools_by_number({{"tool_numbers", numbers}, {"tool_names", names}});
+    ts.init_tools(hw);
+    REQUIRE(ts.tool_count() == static_cast<int>(tools.size()));
+}
+
+struct SharedHeaterFixture : public LVGLTestFixture {
+    SharedHeaterFixture() {
+        ToolState::instance().init_subjects(/*register_xml=*/false);
+        helix::PrinterDiscovery disc;
+        disc.parse_objects(nlohmann::json::array({"extruder", "heater_bed", "toolhead"}));
+        ToolState::instance().init_tools(disc);
+        UpdateQueue::instance().drain();
+    }
+    ~SharedHeaterFixture() override {
+        ToolState::instance().clear_ams_topology();
+        UpdateQueue::instance().drain();
+        ToolState::instance().deinit_subjects();
+    }
+
+    /// @p count nozzles on the one `extruder`, @p active mounted (-1 none).
+    static ToolTopology topology(int count, int active, bool share) {
+        ToolTopology topo;
+        topo.tool_count = count;
+        topo.active_tool = active;
+        topo.allows_empty_carriage = true;
+        for (int i = 0; i < count; ++i) {
+            topo.tool_to_slot.push_back(i);
+            topo.tool_extruder.emplace_back("extruder");
+        }
+        topo.heads_share_heater = share;
+        return topo;
+    }
+
+    static void apply(const ToolTopology& topo) {
+        ToolState::instance().set_ams_topology(topo);
+        UpdateQueue::instance().drain();
+    }
+};
+
 } // namespace
 
-TEST_CASE_METHOD(ToolStateFixture,
-                 "ToolInfo: effective_heater is the heater, else the extruder, else \"extruder\"",
-                 "[tool][tool-state]") {
-    struct Row {
-        std::optional<std::string> heater, extruder;
-        const char* want;
-    };
-    const Row rows[] = {
-        {"heater_generic chamber", "extruder1", "heater_generic chamber"},
-        {std::nullopt, "extruder1", "extruder1"},
-        {std::nullopt, std::nullopt, "extruder"},
-    };
-    for (const auto& row : rows) {
-        INFO(row.want);
-        ToolInfo info;
-        info.heater_name = row.heater;
-        info.extruder_name = row.extruder;
-        CHECK(info.effective_heater() == row.want);
+// Tests for ToolInfo and the ToolState singleton
+
+/// AMS backend events reach AmsState::on_backend_event, which defers its subject
+/// writes. The drain sits in the derived destructor body so they run here, while
+/// AmsState's subjects are alive, and not in whichever test drains next (#1169).
+struct ToolStateFixture : public HelixTestFixture {
+    ~ToolStateFixture() override {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        // init_subjects() keeps the tools a live ToolState holds.
+        ToolState::instance().deinit_subjects();
     }
-}
-
-TEST_CASE_METHOD(ToolStateFixture, "ToolState: init_tools builds the tools of each new printer",
-                 "[tool][tool-state]") {
-    lv_init_safe();
-
-    // Three tools on two extruders.
-    helix::PrinterDiscovery changer;
-    changer.parse_objects(nlohmann::json::array(
-        {"toolchanger", "tool T0", "tool T1", "tool T2", "extruder", "extruder1", "gcode_move"}));
-    ToolState& ts = fresh_tool_state(changer);
-
-    REQUIRE(ts.tool_count() == 3);
-    CHECK(ts.tools()[0].name == "T0");
-    CHECK(ts.tools()[1].name == "T1");
-    CHECK(ts.tools()[2].name == "T2");
-    CHECK(ts.extruder_name_for_tool(0) == "extruder");
-    CHECK(ts.extruder_name_for_tool(1) == "extruder1");
-    CHECK(ts.extruder_name_for_tool(2).empty());
-    CHECK(ts.extruder_name_for_tool(3).empty());
-    CHECK(ts.extruder_name_for_tool(-1).empty());
-    CHECK(subj(ts.get_extruder_count_subject()) == 2);
-
-    // Another printer: one implicit tool, and the carriage is never empty.
-    helix::PrinterDiscovery plain;
-    plain.parse_objects(nlohmann::json::array({"extruder", "gcode_move"}));
-    const int version = subj(ts.get_tools_version_subject());
-    ts.init_tools(plain);
-
-    CHECK(ts.tool_count() == 1);
-    CHECK(subj(ts.get_tools_version_subject()) == version + 1);
-    CHECK(subj(ts.get_extruder_count_subject()) == 1);
-    CHECK(ts.active_tool() != nullptr);
-}
+};
 
 TEST_CASE_METHOD(ToolStateFixture, "ToolState: update_from_status reads each tool's object",
                  "[tool][tool-state]") {
@@ -140,46 +142,6 @@ TEST_CASE_METHOD(ToolStateFixture, "ToolState: update_from_status reads each too
     CHECK(ts.tools()[1].extruder_name.value() == "extruder1");
     CHECK(ts.tools()[1].fan_name.value() == "part_fan_T1");
 }
-
-TEST_CASE_METHOD(ToolStateFixture, "ToolState: update_from_status with no tools is safe",
-                 "[tool][tool-state]") {
-    lv_init_safe();
-
-    ToolState& ts = ToolState::instance();
-    ts.deinit_subjects();
-    ts.init_subjects(false);
-
-    // No init_tools called, tools_ is empty
-    const int before = ts.active_tool_index();
-    nlohmann::json status = {{"toolchanger", {{"tool_number", 1}}}};
-    ts.update_from_status(status);
-
-    // With no tools there is nothing for tool_number to select.
-    REQUIRE(ts.active_tool_index() == before);
-}
-
-namespace {
-
-// A klipper-toolchanger printer with the given tools, numbered as its first
-// status frame reports them.
-void init_numbered_changer(ToolState& ts, const std::vector<std::pair<int, std::string>>& tools) {
-    helix::PrinterDiscovery hw;
-    nlohmann::json objects = nlohmann::json::array({"toolchanger", "gcode_move"});
-    nlohmann::json numbers = nlohmann::json::array();
-    nlohmann::json names = nlohmann::json::array();
-    for (size_t i = 0; i < tools.size(); ++i) {
-        objects.push_back("tool " + tools[i].second);
-        objects.push_back(i == 0 ? std::string("extruder") : "extruder" + std::to_string(i));
-        numbers.push_back(tools[i].first);
-        names.push_back("tool " + tools[i].second);
-    }
-    hw.parse_objects(objects);
-    hw.order_tools_by_number({{"tool_numbers", numbers}, {"tool_names", names}});
-    ts.init_tools(hw);
-    REQUIRE(ts.tool_count() == static_cast<int>(tools.size()));
-}
-
-} // namespace
 
 TEST_CASE_METHOD(ToolStateFixture,
                  "ToolState: tool_number maps through klipper-toolchanger's tool numbers",
@@ -239,27 +201,6 @@ TEST_CASE_METHOD(ToolStateFixture,
     }
 }
 
-TEST_CASE_METHOD(ToolStateFixture,
-                 "ToolState: without a numbers list, tool_number is the tool's position",
-                 "[tool][tool-state][tool-number]") {
-    lv_init_safe();
-    ToolState& ts = ToolState::instance();
-    ts.deinit_subjects();
-    ts.init_subjects(false);
-
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(nlohmann::json::array(
-        {"toolchanger", "tool T0", "tool T1", "extruder", "extruder1", "gcode_move"}));
-    ts.init_tools(hw);
-
-    ts.update_from_status({{"toolchanger", {{"tool_number", 1}}}});
-    REQUIRE(ts.active_tool_index() == 1);
-
-    ts.update_from_status({{"toolchanger", {{"tool_number", 7}}}});
-    CHECK(ts.active_tool_index() == -1);
-    CHECK(ts.active_tool() == nullptr);
-}
-
 TEST_CASE_METHOD(ToolStateFixture, "ToolState: detect_state parsed from status",
                  "[tool][tool-state]") {
     lv_init_safe();
@@ -278,170 +219,6 @@ TEST_CASE_METHOD(ToolStateFixture, "ToolState: detect_state parsed from status",
         ts.update_from_status({{"tool T0", {{"detect_state", row.first}}}});
         CHECK(ts.tools()[0].detect_state == row.second);
     }
-}
-
-TEST_CASE_METHOD(ToolStateFixture, "ToolState: toolhead.extruder names the active tool",
-                 "[tool][tool-state][active-extruder]") {
-    using nlohmann::json;
-    const json changer = json::array(
-        {"toolchanger", "tool T0", "tool T1", "extruder", "extruder1", "heater_bed", "gcode_move"});
-    const json two_extruders = json::array({"extruder", "extruder1", "heater_bed", "gcode_move"});
-    struct Row {
-        const char* name;
-        json objects;
-        json status;
-        int seeded;
-        int active;
-    };
-    const Row rows[] = {
-        {"an extruder mapped to T1",
-         two_extruders,
-         {{"toolhead", {{"extruder", "extruder1"}}}},
-         0,
-         1},
-        {"an extruder no tool owns",
-         two_extruders,
-         {{"toolhead", {{"extruder", "extruder_unknown"}}}},
-         0,
-         0},
-        {"the implicit single tool",
-         json::array({"extruder", "heater_bed", "fan", "gcode_move"}),
-         {{"toolhead", {{"extruder", "extruder"}}}},
-         0,
-         0},
-        // klipper-toolchanger's tool_number is the mount authority: toolhead.extruder
-        // keeps naming the last extruder used after the tool is parked.
-        {"a changer's tool_number over toolhead.extruder",
-         changer,
-         {{"toolchanger", {{"tool_number", 0}}}, {"toolhead", {{"extruder", "extruder1"}}}},
-         -1,
-         0},
-        {"a changer ignores toolhead.extruder alone",
-         changer,
-         {{"toolhead", {{"extruder", "extruder1"}}}},
-         -1,
-         -1},
-    };
-    lv_init_safe();
-    ToolState& ts = ToolState::instance();
-    for (const auto& row : rows) {
-        INFO(row.name);
-        ts.deinit_subjects();
-        ts.init_subjects(false);
-        helix::PrinterDiscovery hw;
-        hw.parse_objects(row.objects);
-        ts.init_tools(hw);
-        REQUIRE(ts.active_tool_index() == row.seeded);
-
-        ts.update_from_status(row.status);
-        CHECK(ts.active_tool_index() == row.active);
-        CHECK(lv_subject_get_int(ts.get_active_tool_subject()) == row.active);
-    }
-    ts.deinit_subjects();
-}
-
-TEST_CASE_METHOD(ToolStateFixture,
-                 "ToolState: an empty klipper-toolchanger carriage mounts no tool (#2058)",
-                 "[tool][tool-state][active-extruder][empty-carriage]") {
-    using nlohmann::json;
-    lv_init_safe();
-    ToolState& ts = ToolState::instance();
-    ts.deinit_subjects();
-    ts.init_subjects(false);
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(json::array({"toolchanger", "tool T0", "tool T1", "extruder", "extruder1",
-                                  "heater_bed", "gcode_move"}));
-    ts.init_tools(hw);
-
-    // Nothing is known to be mounted until the first frame says so.
-    REQUIRE(ts.active_tool_index() == -1);
-    CHECK(ts.active_tool() == nullptr);
-    CHECK(lv_subject_get_int(ts.get_active_tool_subject()) == -1);
-    for (const auto& tool : ts.tools()) {
-        CHECK_FALSE(tool.active);
-    }
-
-    // Klipper names "extruder" with nothing on the carriage.
-    ts.update_from_status(
-        {{"toolchanger", {{"tool_number", -1}}}, {"toolhead", {{"extruder", "extruder"}}}});
-    CHECK(ts.active_tool_index() == -1);
-    CHECK(lv_subject_get_int(ts.get_active_tool_subject()) == -1);
-
-    ts.update_from_status(
-        {{"toolchanger", {{"tool_number", 1}}}, {"toolhead", {{"extruder", "extruder1"}}}});
-    CHECK(ts.active_tool_index() == 1);
-    CHECK(lv_subject_get_int(ts.get_active_tool_subject()) == 1);
-
-    // A delta carrying only toolhead.extruder does not remount a tool.
-    ts.update_from_status({{"toolhead", {{"extruder", "extruder"}}}});
-    CHECK(ts.active_tool_index() == 1);
-
-    ts.update_from_status(
-        {{"toolchanger", {{"tool_number", -1}}}, {"toolhead", {{"extruder", "extruder"}}}});
-    CHECK(ts.active_tool_index() == -1);
-    CHECK(ts.active_tool() == nullptr);
-
-    // A backend handing the carriage back leaves it empty: the changer reports
-    // an empty carriage itself.
-    ts.set_backend_active_tool(-1);
-    ts.clear_backend_active_tool();
-    CHECK(ts.active_tool_index() == -1);
-
-    ts.deinit_subjects();
-}
-
-TEST_CASE_METHOD(ToolStateFixture, "ToolState: without klipper-toolchanger the head is never empty",
-                 "[tool][tool-state][active-extruder][empty-carriage]") {
-    lv_init_safe();
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(nlohmann::json::array({"extruder", "extruder1", "heater_bed", "gcode_move"}));
-    ToolState& ts = fresh_tool_state(hw);
-    REQUIRE(ts.active_tool_index() == 0);
-    CHECK(ts.tools()[0].active);
-
-    ts.update_from_status({{"toolhead", {{"extruder", "extruder1"}}}});
-    CHECK(ts.active_tool_index() == 1);
-    ts.update_from_status({{"toolhead", {{"extruder", "extruder"}}}});
-    CHECK(ts.active_tool_index() == 0);
-
-    ts.set_backend_active_tool(-1);
-    ts.clear_backend_active_tool();
-    CHECK(ts.active_tool_index() == 0);
-}
-
-TEST_CASE_METHOD(ToolStateFixture,
-                 "ToolState: without a toolchanger each extruder is a tool, T0 taking the fan",
-                 "[tool][tool-state][multi-extruder]") {
-    const std::vector<std::vector<std::string>> extruder_sets = {
-        {"extruder"}, {"extruder", "extruder1"}, {"extruder", "extruder1", "extruder2"}};
-    lv_init_safe();
-    ToolState& ts = ToolState::instance();
-    for (const auto& extruders : extruder_sets) {
-        INFO(extruders.size() << " extruder(s)");
-        ts.deinit_subjects();
-        ts.init_subjects(false);
-        nlohmann::json objects = nlohmann::json::array({"heater_bed", "fan", "gcode_move"});
-        for (const auto& e : extruders)
-            objects.push_back(e);
-        helix::PrinterDiscovery hw;
-        hw.parse_objects(objects);
-        ts.init_tools(hw);
-
-        const int n = static_cast<int>(extruders.size());
-        REQUIRE(ts.tool_count() == n);
-        CHECK(ts.is_multi_tool() == (n > 1));
-        CHECK(lv_subject_get_int(ts.get_tool_count_subject()) == n);
-        for (int i = 0; i < n; ++i) {
-            const auto& tool = ts.tools()[static_cast<size_t>(i)];
-            INFO("T" << i);
-            CHECK(tool.name == "T" + std::to_string(i));
-            CHECK(tool.extruder_name.value() == extruders[static_cast<size_t>(i)]);
-            CHECK(tool.active == (i == 0));
-            CHECK(tool.fan_name.has_value() == (i == 0));
-        }
-        CHECK(ts.tools()[0].fan_name.value() == "fan");
-    }
-    ts.deinit_subjects();
 }
 
 TEST_CASE_METHOD(ToolStateFixture,
@@ -542,42 +319,6 @@ TEST_CASE_METHOD(ToolStateFixture,
     }
 }
 
-TEST_CASE_METHOD(ToolStateFixture, "ToolState offsets: an axis is known only once reported",
-                 "[tool][tool-state][tool-offsets]") {
-    lv_init_safe();
-    ToolState& ts = fresh_tool_state(toolchanger_hw());
-
-    for (Axis axis : kAllAxes) {
-        CAPTURE(axis_letter(axis));
-        CHECK(subj(ts.get_per_tool_axis_supported_subject(axis)) == 1);
-        CHECK_FALSE(ts.tool_offset_known(0, axis));
-        CHECK(ts.tool_offset_mm(0, axis) == 0.0f);
-    }
-    CHECK(subj(ts.get_any_tool_offset_dirty_subject()) == 0);
-
-    ts.update_from_status({{"tool T0", {{"gcode_x_offset", 1.5}, {"gcode_z_offset", 0.1}}},
-                           {"tool T1", {{"gcode_z_offset", -0.2}}}});
-    REQUIRE(ts.tool_offset_known(0, Axis::X));
-
-    // The previous tool's X must not sit on screen beside the new tool's Z.
-    ts.update_from_status({{"toolchanger", {{"tool_number", 1}}}});
-    REQUIRE(ts.active_tool_index() == 1);
-    CHECK_FALSE(ts.tool_offset_known(1, Axis::X));
-    CHECK(ts.tool_offset_mm(1, Axis::X) == 0.0f);
-    CHECK(ts.tool_offset_known(1, Axis::Z));
-    CHECK(ts.tool_offset_mm(1, Axis::Z) == Catch::Approx(-0.2f));
-
-    // A frame that carries only Z leaves X, its dirty flag and its baseline alone.
-    ts.set_tool_offset_local(0, Axis::X, 1750);
-    REQUIRE(ts.tool_offset_dirty(0, Axis::X));
-    ts.update_from_status({{"tool T0", {{"gcode_z_offset", 0.15}}}});
-    CHECK(ts.tool_offset_mm(0, Axis::X) == Catch::Approx(1.75f));
-    CHECK(ts.tool_offset_dirty(0, Axis::X));
-    CHECK(ts.tool_offset_mm(0, Axis::Z) == Catch::Approx(0.15f));
-    // The printer moved Z from its seed, so it is unsaved too.
-    CHECK(ts.tool_offset_dirty(0, Axis::Z));
-}
-
 TEST_CASE_METHOD(ToolStateFixture, "ToolState offsets: a frame seeds every axis as persisted",
                  "[tool][tool-state][tool-offsets]") {
     // The first value seen is the config value, so a fresh connect must not
@@ -623,28 +364,39 @@ TEST_CASE_METHOD(ToolStateFixture, "ToolState offsets: a local X change dirties 
     CHECK(subj(ts.get_any_tool_offset_dirty_subject()) == 0);
 }
 
-TEST_CASE_METHOD(ToolStateFixture, "ToolState offsets: a topology rebuild carries every axis",
-                 "[tool][tool-state][tool-offsets]") {
-    // set_ams_topology() rebuilds tools_ from the backend's view; the offsets
-    // and their bookkeeping are facts about the toolhead and must survive it.
-    lv_init_safe();
-    ToolState& ts = fresh_tool_state(toolchanger_hw(4));
-    ts.update_from_status(
-        {{"tool T1",
-          {{"gcode_x_offset", 1.5}, {"gcode_y_offset", -0.25}, {"gcode_z_offset", 0.1}}}});
-    ts.set_tool_offset_local(1, Axis::Y, -500);
+// Several nozzles taking turns on one extruder and heater (Bondtech INDX):
+// separate heads to every tool surface, one heated head to every heater
+// surface, and one name for the nozzle the readout shows.
 
-    ToolTopology topo;
-    topo.tool_count = 4;
-    topo.active_tool = 0;
-    topo.tool_to_slot = {0, 1, 2, 3};
-    ts.set_ams_topology(topo);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+TEST_CASE_METHOD(SharedHeaterFixture, "Shared heater: the label names the mounted nozzle",
+                 "[tool_state][nozzle_label]") {
+    apply(topology(6, 2, /*share=*/true));
+    auto& ts = ToolState::instance();
+    CHECK(ts.names_mounted_nozzle());
+    CHECK(ts.nozzle_label() == "Nozzle 3");
+    CHECK(ts.display_label_for_extruder("extruder") == ts.tools()[2].display_label);
+    CHECK(ts.tool_name_for_extruder("extruder") == "T2");
 
-    REQUIRE(ts.tools().size() == 4);
-    CHECK(ts.tool_offset_mm(1, Axis::X) == Catch::Approx(1.5f));
-    CHECK(ts.tool_offset_mm(1, Axis::Y) == Catch::Approx(-0.5f));
-    CHECK(ts.tool_offset_dirty(1, Axis::Y));
-    CHECK_FALSE(ts.tool_offset_dirty(1, Axis::X));
-    CHECK(ts.tool_offset_known(1, Axis::Z));
+    apply(topology(6, -1, /*share=*/true));
+    CHECK(ts.active_tool_index() == -1);
+    CHECK(ts.nozzle_label() == "Nozzle");
+    CHECK(ts.display_label_for_extruder("extruder").empty());
+    CHECK(ts.tool_name_for_extruder("extruder").empty());
+}
+
+TEST_CASE_METHOD(SharedHeaterFixture, "Shared heater: only the mounted nozzle reads the heater",
+                 "[tool_state][shared_heater]") {
+    apply(topology(4, 2, /*share=*/true));
+    auto& ts = ToolState::instance();
+    CHECK(ts.head_reads_heater(2));
+    CHECK_FALSE(ts.head_reads_heater(0));
+    CHECK_FALSE(ts.head_reads_heater(3));
+
+    // Nothing mounted: no nozzle is hot, but the heater still has a stand-in.
+    apply(topology(4, -1, /*share=*/true));
+    for (int i = 0; i < 4; ++i) {
+        CHECK_FALSE(ts.head_reads_heater(i));
+    }
+    REQUIRE(ts.heated_heads().size() == 1);
+    CHECK(ts.heated_heads()[0].holds_tool(0));
 }

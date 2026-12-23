@@ -1,10 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The screensaver measurement scripts (scripts/screensaver-perf/): what perf_env.sh sends to a
 # device and the names and helpers it shares with them. A device script reaches the board as
-# one stream, the KEY=VALUE prologue, then device_lib.sh, then its body, so the helpers it calls
-# exist before it runs. A fake ssh runs that stream here instead of on a board.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 PERF="$ROOT/scripts/screensaver-perf"
@@ -94,4 +91,3 @@ registry_names() {
     [ "$status" -ne 0 ]
     contains "unknown workload 'toaster'" "$output"
 }
-

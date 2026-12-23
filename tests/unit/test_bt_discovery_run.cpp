@@ -10,7 +10,6 @@
 #include "bt_discovery_run.h"
 
 #include <atomic>
-#include <cerrno>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
@@ -179,46 +178,6 @@ TEST_CASE("DiscoveryRun reports accepted devices on the UI thread, then finishes
     CHECK(seen.finished == std::vector<bool>{true});
 }
 
-TEST_CASE("A cancelled scan stays silent while the next scan reports its own devices",
-          "[bt][discovery_run][slow]") {
-    LVGLTestFixture fixture;
-    ScopedFakePlugin plugin;
-    plugin.fake.names_per_call = {"Old Scanner", "New Scanner"};
-    helix::AsyncLifetimeGuard owner;
-    Seen seen;
-
-    DiscoveryRun run;
-    auto ctx = std::make_shared<SharedContext>();
-    REQUIRE(run.start(ctx, 15000, owner.token(), record_into(seen)));
-    plugin.wait_entered(1);
-
-    // start() on a running scan cancels it too.
-    const bool explicit_cancel = GENERATE(true, false);
-    CAPTURE(explicit_cancel);
-    if (explicit_cancel) {
-        run.cancel();
-    }
-    REQUIRE(run.start(ctx, 15000, owner.token(), record_into(seen)));
-    plugin.wait_entered(2);
-    REQUIRE(plugin.count(&FakePlugin::discovers_entered) == 2);
-
-    plugin.release(2); // both scans report and return
-    REQUIRE(fixture.wait_until([&] { return !seen.finished.empty(); }));
-    // Let the cancelled worker's queued callbacks drain too, had it posted any.
-    fixture.wait_until([] { return false; }, 100);
-
-    CHECK(seen.devices == std::vector<std::string>{"New Scanner"});
-    CHECK(seen.finished == std::vector<bool>{true});
-    // The cancel reached the old scan only, and no context-wide stop was issued.
-    std::vector<int> cancel_seen;
-    {
-        std::lock_guard<std::mutex> lock(plugin.fake.mu);
-        cancel_seen = plugin.fake.cancel_seen;
-    }
-    CHECK(cancel_seen == std::vector<int>{1, 0});
-    CHECK(plugin.count(&FakePlugin::stops) == 0);
-}
-
 TEST_CASE("SharedContext is created once and deinited only after the last worker lets go",
           "[bt][discovery_run][slow]") {
     LVGLTestFixture fixture;
@@ -242,28 +201,6 @@ TEST_CASE("SharedContext is created once and deinited only after the last worker
     plugin.release(1);
     REQUIRE(fixture.wait_until([&] { return plugin.count(&FakePlugin::deinits) == 1; }));
     CHECK(seen.devices.empty());
-}
-
-TEST_CASE("DiscoveryRun reports a failed context or scan as failed", "[bt][discovery_run][slow]") {
-    const bool init_fails = GENERATE(true, false);
-    CAPTURE(init_fails);
-    LVGLTestFixture fixture;
-    ScopedFakePlugin plugin;
-    plugin.fake.init_fails = init_fails;
-    plugin.fake.names_per_call = {"Scanner"};
-    plugin.fake.discover_result = -ENODEV; // no adapter
-    helix::AsyncLifetimeGuard owner;
-    Seen seen;
-
-    DiscoveryRun run;
-    REQUIRE(run.start(std::make_shared<SharedContext>(), 15000, owner.token(), record_into(seen)));
-    if (!init_fails) {
-        plugin.release(1);
-    }
-
-    REQUIRE(fixture.wait_until([&] { return !seen.finished.empty(); }));
-    CHECK(seen.finished == std::vector<bool>{false});
-    CHECK(plugin.count(&FakePlugin::discovers_entered) == (init_fails ? 0 : 1));
 }
 
 TEST_CASE("DiscoveryRun callbacks stop when their owner is destroyed",

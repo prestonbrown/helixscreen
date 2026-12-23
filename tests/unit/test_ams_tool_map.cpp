@@ -2,14 +2,41 @@
 //
 // The Tool Map editor's draft and the batch each backend sends for it.
 
+#include "ui_ams_tool_map_overlay.h"
+#include "ui_modal.h"
+#include "ui_nav_manager.h"
+#include "ui_swatch.h"
+#include "ui_utils.h"
+
+#include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/ad5x_ifs_test_access.h"
+#include "../test_helpers/ams_backend_probes.h"
 #include "../test_helpers/happy_hare_test_fixtures.h"
+#include "ams_backend_ace.h"
+#include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_afc.h"
+#include "ams_backend_cfs.h"
+#include "ams_backend_happy_hare.h"
+#include "ams_backend_mock.h"
+#include "ams_backend_qidi.h"
+#include "ams_backend_snapmaker.h"
+#include "ams_backend_toolchanger.h"
+#include "ams_remap.h"
+#include "ams_state.h"
+#include "ams_tool_topology.h"
 #include "ams_types.h"
+#include "core/static_panel_registry.h"
+#include "core/update_queue.h"
 #include "happy_hare_status_parse.h"
 #include "test_helpers/afc_test_access.h"
+#include "test_helpers/backend_harness.h"
 #include "test_helpers/happy_hare_test_access.h"
 #include "tool_map_draft.h"
+#include "ui/ams_drawing_utils.h"
 
+#include <lvgl/lvgl.h>
+
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -293,4 +320,175 @@ TEST_CASE("AFC tool map batch", "[ams][tool_map][afc]") {
     SECTION("AFC states no defaults, so Reset is not offered") {
         CHECK_FALSE(afc.tool_map_defaults().has_value());
     }
+}
+
+using namespace helix;
+using helix::ui::get_ams_tool_map_overlay;
+
+namespace {
+
+class ToolMapOverlayFixture : public LVGLUITestFixture {
+  public:
+    ToolMapOverlayFixture() {
+        helix::ui::destroy_static_panels();
+        helix::ui::UpdateQueue::instance().drain();
+        AmsState::instance().deinit_subjects();
+        auto owned = std::make_unique<AmsBackendMock>(4);
+        owned->set_operation_delay(0);
+        REQUIRE(owned->start().success());
+        backend = owned.get();
+        auto& ams = AmsState::instance();
+        ams.set_backend(std::move(owned));
+        ams.init_subjects(true);
+        ams.sync_from_backend();
+
+        auto& overlay = get_ams_tool_map_overlay();
+        overlay.init_subjects();
+        overlay.show(test_screen());
+        settle();
+    }
+
+    ~ToolMapOverlayFixture() override {
+        while (lv_obj_t* dialog = ModalStack::instance().top_dialog()) {
+            Modal::hide(dialog);
+            settle();
+        }
+        NavigationManager::instance().go_back();
+        settle();
+        helix::ui::destroy_static_panels();
+        settle();
+        AmsState::instance().set_backend(nullptr);
+        settle();
+    }
+
+    void settle() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        process_lvgl(10);
+    }
+
+    static lv_obj_t* find(const std::string& name) {
+        return lv_obj_find_by_name(lv_screen_active(), name.c_str());
+    }
+
+    void tap(lv_obj_t* obj) {
+        REQUIRE(obj != nullptr);
+        lv_obj_send_event(obj, LV_EVENT_CLICKED, nullptr);
+        settle();
+    }
+
+    lv_obj_t* cell(int index) {
+        lv_obj_t* grid = find("tool_map_grid");
+        REQUIRE(grid != nullptr);
+        REQUIRE(index < static_cast<int>(lv_obj_get_child_count(grid)));
+        return lv_obj_get_child(grid, index);
+    }
+
+    /// Tap cell @p index, then the picker's row for gate @p gate.
+    void pick(int index, int gate) {
+        tap(cell(index));
+        tap(find("filament_picker_row_" + std::to_string(gate)));
+    }
+
+    static bool disabled(const char* name) {
+        lv_obj_t* obj = find(name);
+        REQUIRE(obj != nullptr);
+        return lv_obj_has_state(obj, LV_STATE_DISABLED);
+    }
+
+    AmsBackendMock* backend = nullptr;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ToolMapOverlayFixture, "Tool Map: a picked gate waits in the draft until Apply",
+                 "[ams][tool_map][tool_map_ui]") {
+    REQUIRE(backend->get_tool_mapping().at(1) == 1);
+    CHECK(disabled("btn_tool_map_apply"));
+    CHECK(disabled("btn_tool_map_undo"));
+
+    pick(1, 3);
+    CHECK(backend->get_tool_mapping().at(1) == 1);
+    CHECK_FALSE(disabled("btn_tool_map_apply"));
+    CHECK_FALSE(disabled("btn_tool_map_undo"));
+    lv_obj_t* ring = lv_obj_find_by_name(cell(1), "cell_changed_ring");
+    REQUIRE(ring != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(ring));
+
+    tap(find("btn_tool_map_apply"));
+    CHECK(backend->get_tool_mapping().at(1) == 3);
+}
+
+TEST_CASE_METHOD(ToolMapOverlayFixture,
+                 "Tool Map: Apply asks first when the printer's map moved under the draft",
+                 "[ams][tool_map][tool_map_ui]") {
+    pick(1, 3);
+    REQUIRE(backend->set_tool_mapping(2, 0).success());
+
+    tap(find("btn_tool_map_apply"));
+    CHECK(backend->get_tool_mapping().at(1) == 1);
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+
+    tap(lv_obj_find_by_name(dialog, "btn_primary"));
+    CHECK(backend->get_tool_mapping().at(1) == 3);
+}
+
+TEST_CASE_METHOD(ToolMapOverlayFixture,
+                 "Tool Map: a spool change closes the gate picker before the grid repaints",
+                 "[ams][tool_map][tool_map_ui]") {
+    tap(cell(0));
+    REQUIRE(find("filament_picker_card") != nullptr);
+
+    SlotInfo info = backend->get_slot_info(2);
+    info.color_rgb ^= 0x00FFFFu;
+    REQUIRE(backend->apply_user_edit(2, info).success());
+    AmsState::instance().sync_from_backend();
+    AmsState::instance().bump_data_revision();
+    settle();
+
+    CHECK(find("filament_picker_card") == nullptr);
+}
+
+// Which backends hand ToolState an AMS tool->slot topology. This is table ownership,
+// not remap capability: the Snapmaker U1 remaps, but its tools are its extruders.
+
+TEST_CASE("Only a table-owning backend hands ToolState a topology",
+          "[ams][topology][head-identity][snapmaker][ad5x]") {
+    AfcProbe afc;
+    HappyHareProbe hh;
+    CfsProbe cfs;
+    QidiProbe qidi;
+    ToolChangerProbe changer;
+    SnapmakerProbe snapmaker;
+    AceProbe ace;
+    helix::test::StartedBackend<Ad5xIfsProbe> ad5x;
+    struct Row {
+        const char* name;
+        helix::AmsBackend* backend;
+        bool has_topology;
+        std::optional<bool> tools_are_lanes;
+    };
+    const Row rows[] = {
+        {"AFC", &afc, true, true},
+        {"Happy Hare", &hh, true, {}},
+        {"CFS", &cfs, true, {}},
+        {"QIDI Box", &qidi, true, {}},
+        {"tool changer: numbers name heads", &changer, true, false},
+        {"Snapmaker", &snapmaker, false, {}},
+        {"ACE: one tool, many slots", &ace, false, {}},
+        {"AD5X before its tool_map arrives", &ad5x, false, {}},
+        {"no backend", nullptr, false, {}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto topo = helix::build_ams_topology(row.backend);
+        REQUIRE(topo.has_value() == row.has_topology);
+        if (row.tools_are_lanes) {
+            CHECK(topo->tools_are_lanes == *row.tools_are_lanes);
+        }
+    }
+    CHECK(helix::printer::can_remap(snapmaker));
+
+    ad5x.fire_status(helix::test::ad5x_identity_tool_map_frame());
+    CHECK(helix::build_ams_topology(&ad5x).has_value());
 }

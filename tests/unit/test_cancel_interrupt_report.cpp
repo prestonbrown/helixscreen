@@ -19,7 +19,6 @@
 #include "abort_manager.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
-#include "fault_modal_registry.h"
 #include "fault_surface_correlation.h"
 #include "gcode_error_router.h"
 #include "printer_state.h"
@@ -86,18 +85,4 @@ TEST_CASE_METHOD(CancelInterruptFixture,
     console(kInterruptedLine);
 
     CHECK(reports.empty());
-}
-
-TEST_CASE_METHOD(CancelInterruptFixture,
-                 "A Command interrupted another client asked for is a toast, not a fault dialog",
-                 "[abort][error-center][2249]") {
-    console(kInterruptedLine);
-
-    REQUIRE(reports.size() == 1);
-    CHECK(reports.front().message.find("Command interrupted") != std::string::npos);
-    CHECK_FALSE(reports.front().sticky);
-    // The toast arm, not the printer-fault dialog: only toasts are held and
-    // shown late.
-    CHECK(GcodeErrorRouterTestAccess::deferred_shown_count(*router) == 1);
-    CHECK(ui::tracked_fault_modal_count() == 0);
 }

@@ -1,11 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # extract-symbols (Makefile) writes the .sym and .debug that crash reports are
 # symbolized with. Every cross build runs it, including a build that relinked
-# nothing, when the binary on disk is already the stripped one. These tests pin
-# that a rerun keeps the maps from the link, and that a binary the build cannot
-# symbolize fails it instead of shipping an empty map.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 

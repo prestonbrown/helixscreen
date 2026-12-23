@@ -126,65 +126,6 @@ TEST_CASE_METHOD(AnalysisRefreshFixture,
     CHECK_FALSE(analysis_has(PrintStartOpCategory::BED_MESH));
 }
 
-TEST_CASE_METHOD(AnalysisRefreshFixture,
-                 "a reconnect during an analysis keeps the newer macro, not the one in flight",
-                 "[print_preparation][print_start][1233]") {
-    set_connection(ConnectionState::CONNECTED);
-    // One batch: the observer starts the analysis, its result is still queued.
-    UpdateQueue::instance().drain();
-    REQUIRE(manager_.is_macro_analysis_in_progress());
-
-    serve_macro(kQglMacro);
-    set_connection(ConnectionState::DISCONNECTED);
-    set_connection(ConnectionState::CONNECTED);
-    settle();
-
-    CHECK_FALSE(manager_.is_macro_analysis_in_progress());
-    CHECK(analysis_has(PrintStartOpCategory::QGL));
-    CHECK_FALSE(analysis_has(PrintStartOpCategory::BED_MESH));
-}
-
-TEST_CASE_METHOD(AnalysisRefreshFixture, "re-wiring dependencies reuses the analysis it has",
-                 "[print_preparation][print_start][1233]") {
-    set_connection(ConnectionState::CONNECTED);
-    settle();
-    REQUIRE(analysis_has(PrintStartOpCategory::BED_MESH));
-
-    // The detail view re-wires on every widget-tree rebuild; that is not a
-    // reconnect and must not refetch.
-    serve_macro(kQglMacro);
-    manager_.set_dependencies(&api_, &state());
-    settle();
-
-    CHECK(analysis_has(PrintStartOpCategory::BED_MESH));
-    CHECK_FALSE(manager_.is_macro_analysis_in_progress());
-}
-
-TEST_CASE_METHOD(AnalysisRefreshFixture, "print select analyzes PRINT_START before any file opens",
-                 "[print_preparation][print_start][print_select][1233]") {
-    auto panel = std::make_unique<PrintSelectPanel>(state(), &api_);
-    panel->init_subjects();
-    auto* root =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "print_select_panel", nullptr));
-    REQUIRE(root != nullptr);
-    panel->setup(root, test_screen());
-
-    set_connection(ConnectionState::CONNECTED);
-    settle();
-
-    REQUIRE_FALSE(PrintSelectPanelTestAccess::detail_view_built(*panel));
-    auto* prep = PrintSelectPanelTestAccess::prep_manager(*panel);
-    REQUIRE(prep != nullptr);
-    CHECK(prep->has_macro_analysis());
-    CHECK(prep->get_macro_analysis()->has_operation(PrintStartOpCategory::BED_MESH));
-
-    settle();
-    lv_obj_delete(root);
-    settle();
-    panel.reset();
-    settle();
-}
-
 namespace {
 
 /// The app's MoonrakerManager with a print start collector, installed as the

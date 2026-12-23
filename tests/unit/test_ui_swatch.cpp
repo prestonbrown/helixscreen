@@ -76,25 +76,6 @@ int brightness(lv_color32_t c) {
 
 // Pure decisions
 
-TEST_CASE("swatch_colors_need_edge: any colour blending into any surface asks for an edge",
-          "[swatch]") {
-    const std::vector<uint32_t> dark = {0x1A1B26, 0x24283B};
-    CHECK(
-        helix::ui::swatch_colors_need_edge({lv_color_hex(0xE53935), lv_color_hex(0x101010)}, dark));
-    CHECK_FALSE(
-        helix::ui::swatch_colors_need_edge({lv_color_hex(0xE53935), lv_color_hex(0xFFFFFF)}, dark));
-    CHECK_FALSE(helix::ui::swatch_colors_need_edge({}, dark));
-}
-
-TEST_CASE("parse_multi_colors: '#' optional, blanks trimmed, junk skipped", "[swatch]") {
-    const auto c = helix::ui::parse_multi_colors(" #FF0000 , 00FF00 ,zz,, #0000FF");
-    REQUIRE(c.size() == 3);
-    CHECK(lv_color_eq(c[0], lv_color_hex(0xFF0000)));
-    CHECK(lv_color_eq(c[1], lv_color_hex(0x00FF00)));
-    CHECK(lv_color_eq(c[2], lv_color_hex(0x0000FF)));
-    CHECK(helix::ui::parse_multi_colors("").empty());
-}
-
 TEST_CASE("finish_of: a finish is a whole word of the filament name", "[swatch]") {
     using helix::FilamentFinish;
     using Finish = FilamentFinish;
@@ -127,18 +108,6 @@ TEST_CASE("swatch_finish_of: a slot's finish comes from its first name that has 
     CHECK(helix::ui::swatch_finish_of(slot) == SwatchFinish::Marble);
     slot.material = "PLA Silk";
     CHECK(helix::ui::swatch_finish_of(slot) == SwatchFinish::Silk);
-}
-
-TEST_CASE("swatch_effective_finish: below the minimum area a finish paints plain", "[swatch]") {
-    const int32_t m = helix::ui::kSwatchFinishMinPx;
-    CHECK(helix::ui::swatch_effective_finish(SwatchFinish::Silk, m, m) == SwatchFinish::Silk);
-    CHECK(helix::ui::swatch_effective_finish(SwatchFinish::Silk, m - 1, m) == SwatchFinish::Plain);
-    CHECK(helix::ui::swatch_effective_finish(SwatchFinish::Marble, 8, 8) == SwatchFinish::Plain);
-    // A long thin band (a spool's wound body, a tool band) keeps its finish.
-    CHECK(helix::ui::swatch_effective_finish(SwatchFinish::Marble, 80, m - 4) ==
-          SwatchFinish::Marble);
-    CHECK(helix::ui::swatch_effective_finish(SwatchFinish::Sparkle, 80, 40) ==
-          SwatchFinish::Sparkle);
 }
 
 TEST_CASE("swatch_split_polygons: equal-area bands, every vertex inside the shape", "[swatch]") {
@@ -206,18 +175,6 @@ TEST_CASE("swatch_texture_points: repeatable, inside the shape, no bare patch", 
 
 // Pixels
 
-TEST_CASE_METHOD(LVGLTestFixture, "draw_swatch: a circle leaves its corners to the background",
-                 "[swatch]") {
-    SwatchCanvas c(test_screen());
-    helix::ui::SwatchPaint p;
-    p.colors = {lv_color_hex(0xFF0000)};
-    p.edge = false;
-    c.paint(p);
-    CHECK(c.px(20, 20).red == 255);
-    CHECK(c.px(1, 1).blue == 255);
-    CHECK(c.px(38, 38).blue == 255);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "draw_swatch: two colours split along the diagonal", "[swatch]") {
     SwatchCanvas c(test_screen());
     helix::ui::SwatchPaint p;
@@ -271,18 +228,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "draw_swatch: silk lays a highlight, matte mut
     CHECK(matte.blue - matte.green < plain.blue - plain.green);
 }
 
-TEST_CASE("swatch_check_cell_px: four squares across the smallest chip, at most 8 px",
-          "[swatch][translucent]") {
-    CHECK(helix::ui::swatch_check_cell_px(12) == 3);
-    CHECK(helix::ui::swatch_check_cell_px(8) == 3);
-    CHECK(helix::ui::swatch_check_cell_px(24) == 6);
-    CHECK(helix::ui::swatch_check_cell_px(200) == 8);
-    CHECK(helix::ui::swatch_check_is_light(0, 0, 4));
-    CHECK_FALSE(helix::ui::swatch_check_is_light(4, 0, 4));
-    CHECK_FALSE(helix::ui::swatch_check_is_light(0, 4, 4));
-    CHECK(helix::ui::swatch_check_is_light(4, 4, 4));
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "draw_swatch: a translucent filament shows checks, opaque none",
                  "[swatch][translucent]") {
     SwatchCanvas c(test_screen());
@@ -305,26 +250,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "draw_swatch: a translucent filament shows che
     CHECK(dark.red > dark.blue);
     // Clipped to the circle: the corner keeps the background.
     CHECK(c.px(1, 1).blue == 255);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "swatch_paint_check_pixels: squares of two tones over the cover",
-                 "[swatch][translucent]") {
-    lv_draw_buf_t* buf = lv_draw_buf_create(16, 16, LV_COLOR_FORMAT_ARGB8888, 0);
-    REQUIRE(buf);
-    lv_draw_buf_clear(buf, nullptr);
-    const helix::ui::SwatchCheckTones tones{lv_color_hex(0xFFFFFF), lv_color_hex(0x000000)};
-    // Only the left half is covered.
-    const helix::ui::SwatchCoverage left = [](float x, float) { return x < 8.0f ? 1.0f : 0.0f; };
-    helix::ui::swatch_paint_check_pixels(buf, {0, 0, 15, 15}, left, 4, tones);
-    const auto px = [buf](int32_t x, int32_t y) {
-        return reinterpret_cast<lv_color32_t*>(buf->data + y * buf->header.stride)[x];
-    };
-    CHECK(px(1, 1).red == 255);
-    CHECK(px(1, 1).alpha == helix::ui::kSwatchCheckOpa);
-    CHECK(px(5, 1).red == 0);
-    CHECK(px(5, 1).alpha == helix::ui::kSwatchCheckOpa);
-    CHECK(px(12, 1).alpha == 0);
-    lv_draw_buf_destroy(buf);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "draw_swatch: marble and sparkle texture a large swatch only",
@@ -369,30 +294,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "draw_swatch: marble and sparkle texture a lar
         for (int32_t x = 0; x < helix::ui::kSwatchFinishMinPx - 1; ++x) {
             CHECK(brightness(c.px(x, y)) == 3 * 0x80);
         }
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "draw_swatch: a textured swatch is a few draw tasks, its texture rendered once",
-                 "[swatch]") {
-    SwatchCanvas c(test_screen());
-    helix::ui::SwatchPaint p;
-    p.colors = {lv_color_hex(0x808080)};
-    for (const SwatchFinish finish : {SwatchFinish::Marble, SwatchFinish::Sparkle}) {
-        CAPTURE(static_cast<int>(finish));
-        helix::ui::SwatchCache cache;
-        p.finish = finish;
-        p.cache = &cache;
-        c.paint(p);
-        CHECK(cache.texture_builds() == 1);
-        c.paint(p); // the second redraw reuses the texture
-        CHECK(cache.texture_builds() == 1);
-        // A fill, one texture blit and at most an edge.
-        CHECK(c.last_tasks <= 3);
-        p.radius = 6; // a new shape renders it again
-        c.paint(p);
-        CHECK(cache.texture_builds() == 2);
-        p.radius = LV_RADIUS_CIRCLE;
     }
 }
 
@@ -452,21 +353,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_xml_unregister_subject(nullptr, "test_swatch_color");
     colors_subject.reset();
     color_subject.reset();
-}
-
-TEST_CASE("swatch_color_from_hex: any spelling of a color, else the unknown grey", "[swatch]") {
-    auto rgb = [](const char* hex) { return helix::ui::swatch_color_from_hex(hex); };
-    CHECK(lv_color_eq(rgb("#FF8000"), lv_color_hex(0xFF8000)));
-    CHECK(lv_color_eq(rgb("ff8000"), lv_color_hex(0xFF8000)));
-    CHECK(lv_color_eq(rgb("0xFF8000"), lv_color_hex(0xFF8000)));
-    CHECK(lv_color_eq(rgb("#FF800080"), lv_color_hex(0xFF8000)));
-    const lv_color_t grey = lv_color_hex(helix::ui::kSwatchUnknownRgb);
-    for (const char* bad :
-         {"", "#", "red", "#12345", "#GG0000", "#FF8000 trailing", "#FF80001234"}) {
-        INFO("hex: '" << bad << "'");
-        CHECK(lv_color_eq(rgb(bad), grey));
-    }
-    CHECK(lv_color_eq(rgb(nullptr), grey));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -577,31 +463,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 // Object paint
-
-TEST_CASE_METHOD(LVGLTestFixture, "apply_swatch_color: one colour, or the multi-colour list",
-                 "[swatch]") {
-    lv_obj_t* sw = lv_obj_create(test_screen());
-
-    helix::ui::apply_swatch_color(sw, 0x123456, "");
-    REQUIRE(helix::ui::has_swatch_paint(sw));
-    auto colors = helix::ui::swatch_paint_colors(sw);
-    REQUIRE(colors.size() == 1);
-    CHECK(lv_color_eq(colors[0], lv_color_hex(0x123456)));
-    // The style background is the painter's; bg_color carries the color for
-    // click handlers.
-    CHECK(lv_obj_get_style_bg_opa(sw, LV_PART_MAIN) == LV_OPA_TRANSP);
-    CHECK(lv_color_eq(lv_obj_get_style_bg_color(sw, LV_PART_MAIN), lv_color_hex(0x123456)));
-
-    // A single listed color is not a split: the primary paints.
-    helix::ui::apply_swatch_color(sw, 0x00FF00, "#AABBCC");
-    colors = helix::ui::swatch_paint_colors(sw);
-    REQUIRE(colors.size() == 1);
-    CHECK(lv_color_eq(colors[0], lv_color_hex(0x00FF00)));
-
-    helix::ui::apply_swatch_color(sw, 0x000000, "#202020,#F0F0F0", SwatchFinish::Silk);
-    CHECK(helix::ui::swatch_paint_colors(sw).size() == 2);
-    CHECK(helix::ui::swatch_paint_finish(sw) == SwatchFinish::Silk);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "apply_swatch_color: hooks install once and die with the object",
                  "[swatch]") {

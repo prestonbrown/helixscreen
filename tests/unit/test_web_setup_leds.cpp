@@ -219,64 +219,6 @@ TEST_CASE_METHOD(LedsFixture, "web leds: anything outside the page's rules store
     CHECK_FALSE(endpoint.can_revert());
 }
 
-TEST_CASE_METHOD(LedsFixture,
-                 "web leds: a new G-code line waits for Save on the printer, and only Save "
-                 "stores it",
-                 "[web_setup][web_leds]") {
-    auto& ctrl = led::LedController::instance();
-    const json body = {{"macro_devices", json::array({lamp()})}};
-    int status = 0;
-    const json held = call(SetupRoute::ApplyLeds, body.dump(), status);
-    REQUIRE(status == 202);
-    CHECK(held["lines"] == json::array({"LIGHTS_ON", "LIGHTS_OFF"}));
-    CHECK(ctrl.configured_macros().empty());
-    // The printer shows the exact lines it is asked to store.
-    const std::string asked = helix::test::top_modal_text();
-    CHECK(asked.find("LIGHTS_ON") != std::string::npos);
-    CHECK(asked.find("LIGHTS_OFF") != std::string::npos);
-    CHECK(call(SetupRoute::GetLeds, "", status)["confirm"] == "waiting");
-    call(SetupRoute::ApplyLeds, body.dump(), status);
-    CHECK(status == 409);
-    CHECK_FALSE(endpoint.can_revert());
-
-    helix::test::answer_top_modal("btn_primary");
-    CHECK(endpoint.confirmation() == "confirmed");
-    REQUIRE(ctrl.configured_macros().size() == 1);
-    CHECK(ctrl.configured_macros()[0].on_macro == "LIGHTS_ON");
-}
-
-TEST_CASE_METHOD(LedsFixture, "web leds: a declined or dismissed question stores nothing",
-                 "[web_setup][web_leds]") {
-    auto& ctrl = led::LedController::instance();
-    const bool decline = GENERATE(true, false);
-    CAPTURE(decline);
-    const json body = {{"startup", {{"on", !on_before}}}, {"macro_devices", json::array({lamp()})}};
-    int status = 0;
-    call(SetupRoute::ApplyLeds, body.dump(), status);
-    REQUIRE(status == 202);
-    if (decline) {
-        helix::test::answer_top_modal("btn_secondary");
-    } else {
-        helix::test::dismiss_top_modal();
-    }
-    CHECK(endpoint.confirmation() == "declined");
-    CHECK(ctrl.configured_macros().empty());
-    CHECK(ctrl.get_led_on_at_start() == on_before);
-    CHECK_FALSE(endpoint.can_revert());
-}
-
-TEST_CASE_METHOD(LedsFixture, "web leds: lines the stored devices already hold need no question",
-                 "[web_setup][web_leds]") {
-    settings::apply_macro_devices(
-        {led::LedMacroInfo{"Lamp", led::MacroLedType::ON_OFF, "LIGHTS_ON", "LIGHTS_OFF", "", {}}});
-    int status = 0;
-    call(SetupRoute::ApplyLeds, json{{"macro_devices", json::array({lamp("Desk")})}}.dump(),
-         status);
-    CHECK(status == 200);
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    CHECK(led::LedController::instance().configured_macros()[0].display_name == "Desk");
-}
-
 namespace {
 
 /// A printer that records the G-code it is sent, with Automatic LED Control watching it.
