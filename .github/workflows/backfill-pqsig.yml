@@ -8,13 +8,16 @@ name: Backfill post-quantum signatures
 # Each channel's live manifest is downloaded and signed again by sign-release-manifest.sh with
 # the release keys. minisign signatures are deterministic, so the new .minisig equals the live one
 # byte for byte exactly when the live manifest is the one the release key signed for that
-# channel; only then does the new .pqsig go up, and nothing else does. A manifest that changed
-# between download and upload (a release publishing at the same time) fails the run; run it again.
+# channel; only then does the new .pqsig go up, and nothing else does. That proof rests on Ed25519
+# alone, so each manifest must also match a sha256 the person running this checked themselves.
+# The run shares a concurrency group with every other job that writes channel manifests, and
+# checks right before each upload that the channel still serves the manifest it signed.
 #
 # Release-key manifests only (stable, beta, and dev until dev signs with its own key). It runs in
 # release-signing, whose reviewer approves the deployment, and that environment admits main:
 #
-#   gh workflow run backfill-pqsig.yml --ref main -f channels="stable beta dev"
+#   gh workflow run backfill-pqsig.yml --ref main -f channels="stable beta dev" \
+#     -f expected="stable=<sha256> beta=<sha256> dev=<sha256>"
 
 on:
   workflow_dispatch:
@@ -23,6 +26,10 @@ on:
         description: 'Channels to backfill, space-separated (stable beta dev)'
         required: true
         default: 'stable beta dev'
+        type: string
+      expected:
+        description: 'The sha256 of each channel manifest, checked by hand: stable=<hex> beta=<hex> dev=<hex>'
+        required: true
         type: string
 
 permissions:
@@ -33,6 +40,12 @@ jobs:
     name: Sign the live manifests
     runs-on: ubuntu-latest
     environment: release-signing
+    # Every job that writes a channel's manifest or its signatures takes this group (release.yml
+    # upload-r2 on a publish, recover-r2.yml, backfill-pqsig.yml), so no two of them interleave.
+    # GitHub keeps one job waiting per group: a third that queues cancels the one waiting.
+    concurrency:
+      group: r2-channel-manifests
+      cancel-in-progress: false
     steps:
     - name: Require main and known channels
       env:
@@ -68,13 +81,26 @@ jobs:
       env:
         R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
         CHANNELS: ${{ inputs.channels }}
+        EXPECTED: ${{ inputs.expected }}
       run: |
         mkdir -p live
         for ch in $CHANNELS; do
+          want=""
+          for pair in $EXPECTED; do
+            if [ "${pair%%=*}" = "$ch" ]; then want="${pair#*=}"; fi
+          done
+          if ! [[ "$want" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::${ch}: no sha256 for it in expected (${ch}=<64 hex digits>); nothing is signed"
+            exit 1
+          fi
           curl -fsS "${R2_PUBLIC_URL}/${ch}/manifest.json" -o "live/manifest-${ch}.json"
           curl -fsS "${R2_PUBLIC_URL}/${ch}/manifest.json.minisig" -o "live/manifest-${ch}.json.minisig.live"
-          echo "${ch}: manifest $(sha256sum < "live/manifest-${ch}.json" | cut -c1-64)," \
-            "minisig $(sha256sum < "live/manifest-${ch}.json.minisig.live" | cut -c1-64)"
+          got=$(sha256sum < "live/manifest-${ch}.json" | cut -c1-64)
+          echo "${ch}: manifest ${got}, minisig $(sha256sum < "live/manifest-${ch}.json.minisig.live" | cut -c1-64)"
+          if [ "$got" != "$want" ]; then
+            echo "::error::${ch}: R2 serves a manifest with sha256 ${got}, not the expected ${want}; nothing is signed"
+            exit 1
+          fi
         done
 
     # The signing keys reach only this step.
@@ -117,6 +143,12 @@ jobs:
           return 1
         }
         for ch in $CHANNELS; do
+          # The channel must still serve what was signed, checked as close to the upload as it can be.
+          if ! { curl -fsS "${R2_PUBLIC_URL}/${ch}/manifest.json" | cmp -s - "live/manifest-${ch}.json" &&
+                 curl -fsS "${R2_PUBLIC_URL}/${ch}/manifest.json.minisig" | cmp -s - "live/manifest-${ch}.json.minisig.live"; }; then
+            echo "::error::${ch}: the manifest changed since it was signed; nothing more is uploaded"
+            exit 1
+          fi
           aws s3 cp "live/manifest-${ch}.json.pqsig" "s3://${R2_BUCKET}/${ch}/manifest.json.pqsig" \
             --content-type "text/plain" --endpoint-url "$R2_ENDPOINT"
           served_as "${ch}/manifest.json.pqsig" "live/manifest-${ch}.json.pqsig" ||

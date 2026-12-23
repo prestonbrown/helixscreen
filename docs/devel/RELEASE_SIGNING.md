@@ -546,11 +546,20 @@ named channel's live manifest, signs it again with the release keys and compares
 with the live one. minisign signatures are deterministic, so they match exactly when the live
 manifest is the one the release key signed for that channel; only then does the `.pqsig` go up, and
 the manifest, its `.minisig` and the release files stay untouched. It checks afterwards that R2
-serves the new `.pqsig` and the unchanged manifest and `.minisig`, and fails when a release
-published meanwhile (run it again then). Release-key manifests only.
+serves the new `.pqsig` and the unchanged manifest and `.minisig`. Release-key manifests only.
+
+The `.minisig` match is an Ed25519 proof alone, so the run also takes each manifest's sha256 and
+refuses a channel that serves anything else. Take the hashes from manifests you read yourself: the
+version and tag are that channel's release, and the asset hashes match the files on its GitHub
+release. The run waits for any release upload or recover-r2 run in progress (they share the
+`r2-channel-manifests` concurrency group) and checks again right before each upload that the channel
+still serves what it signed.
 
 ```bash
-gh workflow run backfill-pqsig.yml --ref main -f channels="stable beta dev"
+for ch in stable beta dev; do curl -fsS https://releases.helixscreen.org/$ch/manifest.json -o $ch.json; done
+jq '{version, tag}' stable.json beta.json dev.json   # and compare the asset hashes with each GitHub release
+gh workflow run backfill-pqsig.yml --ref main -f channels="stable beta dev" \
+  -f expected="stable=$(sha256sum < stable.json | cut -c1-64) beta=$(sha256sum < beta.json | cut -c1-64) dev=$(sha256sum < dev.json | cut -c1-64)"
 # afterwards, for each channel: the manifest and .minisig hashes the run printed are unchanged,
 # and the files verify with the release keys
 curl -fsSO https://releases.helixscreen.org/stable/manifest.json{,.minisig,.pqsig}

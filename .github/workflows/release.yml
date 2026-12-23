@@ -1935,6 +1935,12 @@ jobs:
     runs-on: ubuntu-latest
     needs: [release, plan]
     if: ${{ !cancelled() && needs.release.result == 'success' }}
+    # Every job that writes a channel's manifest or its signatures takes this group (release.yml
+    # upload-r2 on a publish, recover-r2.yml, backfill-pqsig.yml), so no two of them interleave.
+    # GitHub keeps one job waiting per group: a third that queues cancels the one waiting.
+    concurrency:
+      group: ${{ needs.plan.outputs.mode == 'publish' && 'r2-channel-manifests' || format('r2-dry-run-{0}', github.run_id) }}
+      cancel-in-progress: false
     # NOT continue-on-error: a failed R2 publish means the new version is invisible
     # to every in-app updater (the manifest is the source of truth and is trusted on
     # any HTTP-200, never re-checked for staleness) and CDN installs 404. That is a
