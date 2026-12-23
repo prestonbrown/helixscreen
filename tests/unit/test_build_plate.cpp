@@ -99,6 +99,7 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
          }},
         {"a bed value behind a #",
          [](Inputs& in) { in.scan->lines[1].text = "START_PRINT # BED_TEMP=55"; }},
+        {"an M140 with a #", [](Inputs& in) { in.scan->lines[2].text = "M140 S50 # bed"; }},
         {"M190S55 with no space", [](Inputs& in) { in.scan->lines.push_back({5, "M190S55", 0}); }},
         {"M190 R", [](Inputs& in) { in.scan->lines.push_back({91, "M190 R50", 2}); }},
         {"an unknown bed parameter",
