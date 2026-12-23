@@ -344,9 +344,9 @@
                  still shows them. Bound to AmsState's global subject; no
                  per-view C++. -->
             <ui_card name="bypass_source_card"
-                     width="100%" style_pad_hor="0" style_pad_ver="#space_xs" style_pad_gap="#space_xs"
-                     style_border_width="0" style_bg_color="#elevated_bg" flex_flow="row"
-                     style_flex_cross_place="center" scrollable="false" clickable="false">
+                     width="100%" style_pad_ver="#space_sm" style_pad_gap="#space_xs" style_border_width="0"
+                     style_bg_color="#elevated_bg" flex_flow="row" style_flex_cross_place="center" scrollable="false"
+                     clickable="false">
               <bind_flag_if_eq subject="ams_bypass_active" flag="hidden" ref_value="0"/>
               <icon src="source_branch" size="sm" variant="info" clickable="false"/>
               <text_small name="bypass_source_label"
