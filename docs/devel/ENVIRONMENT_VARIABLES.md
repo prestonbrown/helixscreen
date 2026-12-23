@@ -625,7 +625,7 @@ HELIX_REFR_PERIOD_MS=16 ./build/bin/helix-screen --test -vv
 
 ### `HELIX_TOUCH_REFR_PERIOD_MS`
 
-Refresh and animation period while someone touches the screen and until what they moved settles, in milliseconds. Boards with room for it pick their panel's rate themselves (`src/application/frame_pacing.cpp#decide_frame_pacing`); this overrides the choice on any board. `0` turns it off, which also puts touch reads back on LVGL's 33 ms timer. The startup log says what was decided: `[FramePacing] While touched: 16 ms (panel rate; ...)`. A board where drawing a scrolled frame takes more than half the period (median CPU time) stops until restart, whatever set the period.
+Refresh and animation period while someone touches the screen and until what they moved settles, in milliseconds. Boards with room for it pick their panel's rate themselves (`src/application/frame_pacing.cpp#decide_frame_pacing`); this overrides the choice on any board. `0` turns it off, which also puts touch reads back on LVGL's 33 ms timer. The startup log says what was decided: `[FramePacing] While touched: 16 ms (panel rate; ...)`. A board where drawing a scrolled frame takes more than half the period (median CPU time) goes back to 33 ms for five minutes and tries again, resting twice as long each time, whatever set the period.
 
 | Property | Value |
 |----------|-------|
