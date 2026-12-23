@@ -20,7 +20,9 @@ signature, so it cannot be moved onto another channel's signature.
 | File | Role |
 |------|------|
 | `.github/release-minisign.pub` | The public key. The release workflow verifies every signature against it before upload |
-| `scripts/sign-release-manifest.sh` | Signs and checks each channel manifest in CI |
+| `.github/release-pq.pub` | The post-quantum public keys (ML-DSA-87 and SLH-DSA-SHAKE-128f) the release workflow verifies every `.pqsig` against |
+| `scripts/sign-release-manifest.sh` | Signs and checks each channel manifest in CI (`.minisig` and `.pqsig`) |
+| `scripts/lib/pq_sign.sh` | The `.pqsig` signer (OpenSSL 3.5 or later) |
 | `.github/workflows/release.yml` (`upload-r2`) | Generates, signs, verifies and uploads each manifest, behind the `release-signing` environment |
 | `.github/workflows/recover-r2.yml` | Republishes a tag's R2 upload, signing its regenerated manifests the same way; dispatched from the tag (`--ref vX.Y.Z`), since the environment admits only tags |
 | helix-installer `crates/core/src/keys.rs` (`RELEASE_PUBKEY`) | The same key compiled into the easy installer |
@@ -60,6 +62,16 @@ gh api -X POST repos/$R/environments/release-signing/deployment-branch-policies 
 
 `gh api repos/$R/environments/release-signing` shows it. A dry run (`workflow_dispatch`) runs
 `upload-r2` with no environment and never waits for approval.
+
+### Post-quantum signatures
+
+Beside each `manifest.json.minisig` CI publishes `manifest.json.pqsig`: ML-DSA-87 and
+SLH-DSA-SHAKE-128f signatures over the same manifest and the same trusted comment, made with
+OpenSSL 3.5 by `scripts/lib/pq_sign.sh`. 1.2 clients refuse a manifest without it; 1.1 clients
+never read it. The keys come from the key generator on main (gen-pq-release-keys.sh; this branch does not carry it), and
+reach CI as the environment secrets `HELIX_RELEASE_MLDSA_KEY` and `HELIX_RELEASE_SLHDSA_KEY`
+(PEM text, set like the minisign key below); `.github/release-pq.pub` holds their public halves.
+A release fails before upload if either secret is missing or is not the pair of a key in that file.
 
 ### 2. The secrets
 

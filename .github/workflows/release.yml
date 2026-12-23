@@ -1504,7 +1504,7 @@ jobs:
     #
     # A release waits here for a reviewer to approve the release-signing environment,
     # which alone holds the release key's secrets (HELIX_RELEASE_MINISIGN_KEY and its
-    # password) and admits only v* tags. A dry run uses no environment, never reads the
+    # password, HELIX_RELEASE_MLDSA_KEY, HELIX_RELEASE_SLHDSA_KEY) and admits only v* tags. A dry run uses no environment, never reads the
     # key and signs with one made for the run. docs/devel/RELEASE_SIGNING.md.
     environment: ${{ needs.plan.outputs.mode == 'publish' && 'release-signing' || '' }}
     env:
@@ -1619,11 +1619,14 @@ jobs:
     - name: Prepare apt
       uses: ./.github/actions/apt-prepare
 
+    # The post-quantum signatures need OpenSSL 3.5 or later (scripts/lib/pq_sign.sh), which
+    # the runner image carries; sign-release-manifest.sh refuses an older one by name.
     - name: Install minisign
       run: |
         sudo apt-get update -qq
         sudo apt-get install -y -qq minisign
         minisign -v
+        openssl version
 
     # Each channel's manifest is generated, checked and signed here, before
     # anything is uploaded, so a bad entry or a signing failure stops the
@@ -1634,6 +1637,8 @@ jobs:
       env:
         HELIX_RELEASE_MINISIGN_KEY: ${{ env.RELEASE_MODE == 'publish' && secrets.HELIX_RELEASE_MINISIGN_KEY || '' }}
         HELIX_RELEASE_MINISIGN_PASSWORD: ${{ env.RELEASE_MODE == 'publish' && secrets.HELIX_RELEASE_MINISIGN_PASSWORD || '' }}
+        HELIX_RELEASE_MLDSA_KEY: ${{ env.RELEASE_MODE == 'publish' && secrets.HELIX_RELEASE_MLDSA_KEY || '' }}
+        HELIX_RELEASE_SLHDSA_KEY: ${{ env.RELEASE_MODE == 'publish' && secrets.HELIX_RELEASE_SLHDSA_KEY || '' }}
         RELEASE_NOTES: ${{ steps.notes.outputs.notes }}
         RELEASE_VERSION: ${{ steps.version.outputs.version }}
         RELEASE_TAG: ${{ steps.version.outputs.tag }}
@@ -1751,13 +1756,15 @@ jobs:
         #    the install.sh / symbol uploads, whose transient failures must never be
         #    able to suppress release visibility (the v0.99.76 failure mode, .github#952).
         for CHANNEL in $UPLOAD_CHANNELS; do
-          # The signature goes up first: a client reading between the two puts
-          # sees the old manifest with the new signature and refuses it, rather
-          # than trusting a manifest whose signature is not there yet.
-          echo "Uploading ${R2_PREFIX}${CHANNEL}/manifest.json.minisig..."
-          s3cp "release-files/manifest-${CHANNEL}.json.minisig" \
-            "s3://${R2_BUCKET}/${R2_PREFIX}${CHANNEL}/manifest.json.minisig" \
-            --content-type "text/plain"
+          # The signatures go up first: a client reading between the puts sees the
+          # old manifest with a new signature and refuses it, rather than trusting
+          # a manifest whose signature is not there yet.
+          for ext in minisig pqsig; do
+            echo "Uploading ${R2_PREFIX}${CHANNEL}/manifest.json.${ext}..."
+            s3cp "release-files/manifest-${CHANNEL}.json.${ext}" \
+              "s3://${R2_BUCKET}/${R2_PREFIX}${CHANNEL}/manifest.json.${ext}" \
+              --content-type "text/plain"
+          done
 
           echo "Uploading ${R2_PREFIX}${CHANNEL}/manifest.json..."
           s3cp "release-files/manifest-${CHANNEL}.json" \
@@ -1784,19 +1791,21 @@ jobs:
             echo "::error::${CHANNEL} manifest serves '${served:-<none>}', expected '${RELEASE_VERSION}' -- release would be invisible to in-app updaters"
             exit 1
           fi
-          sig_served=false
-          for attempt in 1 2 3 4; do
-            if fetch_served "${CHANNEL}/manifest.json.minisig" \
-                | cmp -s - "release-files/manifest-${CHANNEL}.json.minisig"; then
-              sig_served=true; break
+          for ext in minisig pqsig; do
+            sig_served=false
+            for attempt in 1 2 3 4; do
+              if fetch_served "${CHANNEL}/manifest.json.${ext}" \
+                  | cmp -s - "release-files/manifest-${CHANNEL}.json.${ext}"; then
+                sig_served=true; break
+              fi
+              echo "  attempt ${attempt}: ${CHANNEL}/manifest.json.${ext} not served as signed; retrying in 5s..."
+              sleep 5
+            done
+            if [ "$sig_served" != true ]; then
+              echo "::error::${CHANNEL}/manifest.json.${ext} is not served as signed -- the easy installer would refuse this release"
+              exit 1
             fi
-            echo "  attempt ${attempt}: ${CHANNEL}/manifest.json.minisig not served as signed; retrying in 5s..."
-            sleep 5
           done
-          if [ "$sig_served" != true ]; then
-            echo "::error::${CHANNEL}/manifest.json.minisig is not served as signed -- the easy installer would refuse this release"
-            exit 1
-          fi
 
           # Every ESP32 zip the manifest lists must be downloadable. A failure
           # is recorded and reported after every channel is published: it must
