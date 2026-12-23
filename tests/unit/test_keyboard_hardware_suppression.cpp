@@ -104,7 +104,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         lv_group_send_data(policy.group, 'k');
         CHECK(std::string(lv_textarea_get_text(ta)) == "ok");
 
-        lv_group_focus_obj(nullptr);
         lv_obj_delete(ta);
         KeyboardManager::instance().hide();
         process_lvgl(400);
@@ -139,7 +138,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(KeyboardManager::instance().is_visible());
     CHECK(lv_keyboard_get_textarea(kb) == nullptr);
 
-    lv_group_focus_obj(nullptr);
     lv_obj_delete(second);
     lv_obj_delete(first);
 }

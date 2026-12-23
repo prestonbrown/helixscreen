@@ -101,6 +101,11 @@ TEST_CASE_METHOD(HelixTestFixture, "Unbranded ABS preset displays ABS/ASA",
     SECTION("default slot 2 is ABS and reads ABS/ASA") {
         REQUIRE(presets::name(2) == "ABS");
         REQUIRE(presets::display_label(2) == "ABS/ASA");
+        CHECK(presets::slot_for_material("ASA") == 2);
+        CHECK(presets::name(presets::slot_for_material("CR-PETG")) == "PETG");
+        CHECK(presets::name(presets::slot_for_material("PETG-CF")) == "PETG");
+        CHECK(presets::slot_for_material("PET-CF") == -1);
+        CHECK(presets::slot_for_material("Mystery") == -1);
     }
 
     SECTION("a branded ABS slot keeps its brand and plain material") {

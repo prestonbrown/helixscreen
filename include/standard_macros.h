@@ -534,6 +534,18 @@ class StandardMacros {
      */
     void validate_configured(const helix::PrinterDiscovery& hardware);
 
+    /// What only the config and the command list say about cleaning the nozzle.
+    /// Every connect resolves the slots once before both are read, and the last
+    /// answer stands until then, so the button does not flip on a reconnect.
+    struct CleanNozzleFacts {
+        std::string printer; ///< Config entry and host the answers belong to
+        std::string command; ///< The firmware's own command, or empty
+        bool fallback_cleans = false;
+    };
+    /// Take what @p hardware has read into clean_nozzle_; another printer starts empty.
+    void learn_clean_nozzle(const helix::PrinterDiscovery& hardware);
+    CleanNozzleFacts clean_nozzle_;
+
     /// @brief Bump macros_version_ so observers re-read slot availability.
     void bump_version();
 

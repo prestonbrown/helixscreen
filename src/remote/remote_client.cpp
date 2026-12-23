@@ -136,7 +136,7 @@ static const HelpEntry HELP[] = {
      "--force sets it anyway."},
     {nullptr, "scroll <target> [dx dy]", "Scroll into view, or by a delta", nullptr},
     {nullptr, "focus <target>", "Focus a widget through its input group",
-     "Raises the on-screen keyboard for a textarea (click does not)."},
+     "Raises the on-screen keyboard for a textarea that did not have focus."},
     {nullptr, "overflow [target]", "List widgets whose content spills past their box",
      "Per widget: px past each edge, and whether it scrolls (else it\n"
      "clips). Catches a stray scrollbar or a clipped row in one call."},

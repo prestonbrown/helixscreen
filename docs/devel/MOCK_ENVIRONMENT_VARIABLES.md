@@ -1320,7 +1320,8 @@ one `slots[]` entry per bay of each box `HELIX_MOCK_CFS_BOXES` lists (box 1's fo
 PLA, PLA, PETG and ABS; the others are empty), and the `external: true` holder numbered
 past the last bay, so Filament Mapping offers the external spool. The holder reads
 `present: false` with no material, as an empty one does. `boxes[]` lists each box online,
-which offers the Communication Test; `HELIX_MOCK_CFS_OFFLINE=<addresses>` (`2`, `24`) marks
+and `printer.gcode.help` lists the fork's `NOZZLE_CLEAN`. The link state
+offers the Communication Test; `HELIX_MOCK_CFS_OFFLINE=<addresses>` (`2`, `24`) marks
 those boxes not answering, so the test fails naming them. The box gcode is not simulated in
 this mode, and `HELIX_MOCK_CFS_BOXES=none` is not: box 1 is always on the bus here.
 
@@ -1340,6 +1341,7 @@ HELIX_MOCK_PRINTER=k2 HELIX_MOCK_CFS_FORK=1 ./build/bin/helix-screen --test -s 8
 `HELIX_MOCK_CFS_FORK=k2plus` is the same frame for a K2 Plus with named third-party spools in
 box 1 (Elegoo Rapid PLA+ white, Creality PLA red, Polymaker PolyLite ASA black, Elegoo ASA black),
 lane 2 loaded and the fork's swap plan empty for it (the loaded lane has no twin).
+It also publishes `helix_pa_gauge`, so Pressure Advance measures on this rig.
 `HELIX_MOCK_CFS_RUNOUT=<bays>` fills that plan: the bays a runout of lane 2 may switch to,
 0-based and comma-separated, the first being where it goes. `HELIX_MOCK_CFS_RUNOUT=0` makes
 lane 1 lane 2's backup, and the AMS panel's Endless Spool chip reads `2»1`.

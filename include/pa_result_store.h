@@ -57,6 +57,9 @@ struct LaneTarget {
 };
 std::optional<LaneTarget> lane_for_result(int tool);
 
+/// @p lane, found at its global_index, as a save target while it holds a spool. Main thread.
+std::optional<LaneTarget> lane_target(const SlotInfo& lane);
+
 /// The nozzle diameter on @p extruder as the printer reports it or its config states, or
 /// nothing while unknown: the size a K found there belongs to.
 std::optional<double> nozzle_on(const std::string& extruder);

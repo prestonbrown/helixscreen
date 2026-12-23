@@ -954,6 +954,11 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
     // with HELIX_MOCK_PRINTER=k1 to latch the K1 stock dialect.
     if (is_mock_cfs()) {
         mock_objects.push_back("box");
+        // A K2 Plus running the community box.py also carries the plugin's force gauge.
+        if (const char* fork = std::getenv("HELIX_MOCK_CFS_FORK");
+            fork != nullptr && std::string_view(fork) == "k2plus") {
+            mock_objects.push_back("helix_pa_gauge");
+        }
         spdlog::info("[MoonrakerClientMock] CFS mock: box status object");
     }
 

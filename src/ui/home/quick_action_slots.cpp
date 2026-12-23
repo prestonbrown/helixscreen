@@ -16,6 +16,15 @@ StoredQuickSlots read_stored_quick_slots() {
         out.user_set[i] = config->exists(kQuickButtonKeys[i]);
         out.value[i] = config->get<std::string>(kQuickButtonKeys[i], kQuickButtonDefaults[i]);
     }
+    // A default gives way to the same action on a button the user set.
+    for (size_t i = 0; i < out.value.size(); ++i) {
+        for (size_t j = 0; j < out.value.size() && !out.user_set[i]; ++j) {
+            if (out.user_set[j] && out.value[j] == out.value[i]) {
+                out.value[i].clear();
+                break;
+            }
+        }
+    }
     return out;
 }
 

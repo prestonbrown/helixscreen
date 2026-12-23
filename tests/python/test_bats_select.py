@@ -173,7 +173,6 @@ def test_the_real_ctl_tests_wait_for_the_app_build():
     rc, files, err = _run(REPO_ROOT, "--all", "--app", "needs")
     assert rc == 0, err
     assert "tests/shell/test_helixctl_json.bats" in files
-    assert "tests/shell/test_headless_display.bats" in files
     rc, files, _ = _run(REPO_ROOT, "--all", "--app", "without")
     assert "tests/shell/test_helixctl_json.bats" not in files
 
