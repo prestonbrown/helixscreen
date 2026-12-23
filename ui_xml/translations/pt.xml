@@ -3053,6 +3053,7 @@
   <translation tag="Lines from other apps replace tips" pt="Linhas de outros apps substituem as dicas"/>
   <translation tag="Link Spools from Tags" pt="Vincular carretéis pela etiqueta"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" pt="Vincula um slot ao carretel do Spoolman indicado pela etiqueta"/>
+  <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." pt="Vincular a etiqueta em {} ao carretel #{} do Spoolman? Assim a impressora reconhece o carretel ao ler a etiqueta."/>
   <translation tag="Link to a {}" pt="Vincular a {}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" pt="Listar a tela compartilhada entre as webcams desta impressora"/>
   <translation tag="Listen to all theme sounds" pt="Ouvir todos os sons do tema"/>
@@ -4523,7 +4524,9 @@
   <translation tag="Remaining distance" pt="Distância restante"/>
   <translation tag="Remaining weight" pt="Peso restante"/>
   <translation tag="Remap tools and Endless Spool backups" pt="Remapear ferramentas e reservas do carretel infinito"/>
+  <translation tag="Remember" pt="Lembrar"/>
   <translation tag="Remember slot spool details across an eject" pt="Lembrar os detalhes do carretel do slot ao ejetar"/>
+  <translation tag="Remember this tag?" pt="Lembrar esta etiqueta?"/>
   <translation tag="Reminder Intervals" pt="Intervalos de lembrete"/>
   <translation tag="Reminder intervals" pt="Intervalos de lembrete"/>
   <translation tag="Remove" pt="Remover"/>
@@ -6014,7 +6017,9 @@
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." pt="O registro do carretel foi salvo, mas a lane não: {}."/>
   <translation tag="The step didn&apos;t finish" pt="A etapa não terminou"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." pt="A máscara de sub-rede não é válida. Use um formato como 255.255.255.0 ou 24."/>
+  <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." pt="A etiqueta em {} pertence ao carretel #{} do Spoolman. Movê-la para o carretel #{}? Caso contrário, a impressora volta ao carretel antigo na próxima vez que ler a etiqueta."/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." pt="O leitor de etiquetas define o Pressure Advance nesta impressora, portanto um valor salvo no carretel não seria usado."/>
+  <translation tag="The tag was not remembered: the spool changed" pt="A etiqueta não foi lembrada: o carretel mudou"/>
   <translation tag="The temperature was changed elsewhere." pt="A temperatura foi alterada em outro lugar."/>
   <translation tag="The tensioners pull each belt to its target" pt="Os tensores puxam cada correia até a tensão alvo"/>
   <translation tag="The test tower is not in the printer&apos;s config yet." pt="A torre de teste ainda não está na configuração da impressora."/>

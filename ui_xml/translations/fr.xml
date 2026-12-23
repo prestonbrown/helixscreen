@@ -3061,6 +3061,7 @@
   <translation tag="Lines from other apps replace tips" fr="Les lignes d&apos;autres applis remplacent les astuces"/>
   <translation tag="Link Spools from Tags" fr="Lier les bobines par étiquette"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" fr="Lier un slot à la bobine Spoolman indiquée par son étiquette"/>
+  <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." fr="Lier l&apos;étiquette sur {} à la bobine Spoolman #{} ? L&apos;imprimante reconnaîtra alors la bobine en lisant l&apos;étiquette."/>
   <translation tag="Link to a {}" fr="Lier à {}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" fr="Lister l&apos;écran partagé parmi les webcams de cette imprimante"/>
   <translation tag="Listen to all theme sounds" fr="Écouter tous les sons du thème"/>
@@ -4531,7 +4532,9 @@
   <translation tag="Remaining distance" fr="Distance restante"/>
   <translation tag="Remaining weight" fr="Poids restant"/>
   <translation tag="Remap tools and Endless Spool backups" fr="Réattribuer les outils et les secours de bobine infinie"/>
+  <translation tag="Remember" fr="Mémoriser"/>
   <translation tag="Remember slot spool details across an eject" fr="Mémoriser les détails de la bobine du slot après une éjection"/>
+  <translation tag="Remember this tag?" fr="Mémoriser cette étiquette ?"/>
   <translation tag="Reminder Intervals" fr="Intervalles de rappel"/>
   <translation tag="Reminder intervals" fr="Intervalles de rappel"/>
   <translation tag="Remove" fr="Supprimer"/>
@@ -6022,7 +6025,9 @@
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." fr="La fiche de la bobine a été enregistrée, mais pas la voie : {}."/>
   <translation tag="The step didn&apos;t finish" fr="L&apos;étape n&apos;a pas abouti"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." fr="Le masque de sous-réseau n&apos;est pas valide. Utilisez une forme comme 255.255.255.0 ou 24."/>
+  <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." fr="L&apos;étiquette sur {} appartient à la bobine Spoolman #{}. La déplacer vers la bobine #{} ? Sinon, l&apos;imprimante reviendra à l&apos;ancienne bobine à la prochaine lecture de l&apos;étiquette."/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." fr="Le lecteur d&apos;étiquettes règle Pressure Advance sur cette imprimante : une valeur enregistrée sur la bobine ne serait pas utilisée."/>
+  <translation tag="The tag was not remembered: the spool changed" fr="L&apos;étiquette n&apos;a pas été mémorisée : la bobine a changé"/>
   <translation tag="The temperature was changed elsewhere." fr="La température a été modifiée ailleurs."/>
   <translation tag="The tensioners pull each belt to its target" fr="Les tendeurs amènent chaque courroie à sa tension cible"/>
   <translation tag="The test tower is not in the printer&apos;s config yet." fr="La tour de test n&apos;est pas encore dans la configuration de l&apos;imprimante."/>

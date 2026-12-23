@@ -3053,6 +3053,7 @@
   <translation tag="Lines from other apps replace tips" zh="其他应用的文字替换提示"/>
   <translation tag="Link Spools from Tags" zh="通过标签关联料盘"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" zh="将槽位关联到其标签指定的 Spoolman 料盘"/>
+  <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." zh="将 {} 上的标签关联到 Spoolman 料盘 #{}？之后打印机读取标签时即可识别该料盘。"/>
   <translation tag="Link to a {}" zh="关联到{}"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" zh="在此打印机的摄像头列表中显示共享屏幕"/>
   <translation tag="Listen to all theme sounds" zh="试听所有主题声音"/>
@@ -4523,7 +4524,9 @@
   <translation tag="Remaining distance" zh="剩余距离"/>
   <translation tag="Remaining weight" zh="剩余重量"/>
   <translation tag="Remap tools and Endless Spool backups" zh="重新分配工具和无限料盘备用"/>
+  <translation tag="Remember" zh="记住"/>
   <translation tag="Remember slot spool details across an eject" zh="弹出后记住槽位的料盘详情"/>
+  <translation tag="Remember this tag?" zh="记住此标签？"/>
   <translation tag="Reminder Intervals" zh="提醒间隔"/>
   <translation tag="Reminder intervals" zh="提醒间隔"/>
   <translation tag="Remove" zh="移除"/>
@@ -6014,7 +6017,9 @@
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." zh="料盘记录已保存，但耗材通道未保存：{}。"/>
   <translation tag="The step didn&apos;t finish" zh="该步骤未完成"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." zh="子网掩码无效。请使用 255.255.255.0 或 24 这样的格式。"/>
+  <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." zh="{} 上的标签属于 Spoolman 料盘 #{}。要将其移到料盘 #{} 吗？否则打印机下次读取标签时会恢复为原料盘。"/>
   <translation tag="The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used." zh="此打印机的压力提前由标签读取器设置，因此保存到料盘的值不会被使用。"/>
+  <translation tag="The tag was not remembered: the spool changed" zh="未记住标签：料盘已更改"/>
   <translation tag="The temperature was changed elsewhere." zh="温度已在其他位置更改。"/>
   <translation tag="The tensioners pull each belt to its target" zh="张紧器将每条皮带拉到目标张力"/>
   <translation tag="The test tower is not in the printer&apos;s config yet." zh="测试塔尚未加入打印机配置。"/>
