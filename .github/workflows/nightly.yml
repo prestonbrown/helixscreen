@@ -571,6 +571,9 @@ jobs:
       run: |
         sudo npm install -g bats
 
+    - name: Install jq 1.7
+      run: scripts/ci/install_jq.sh
+
     # The gates that skip without .venv/bin/python (translation catalogs, XML
     # formatting) and test_release_health.bats's node_modules: the same setup
     # build.yml's test-shell job has, so every file runs here as it does there.

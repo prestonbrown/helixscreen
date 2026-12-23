@@ -68,6 +68,9 @@ jobs:
     - name: Install bats
       run: sudo npm install -g bats
 
+    - name: Install jq 1.7
+      run: scripts/ci/install_jq.sh
+
     - name: Download helix-verify binaries
       uses: actions/download-artifact@v8
       with:

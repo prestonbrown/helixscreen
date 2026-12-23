@@ -278,6 +278,9 @@ jobs:
     - name: Install bats
       run: sudo npm install -g bats
 
+    - name: Install jq 1.7
+      run: scripts/ci/install_jq.sh
+
     - name: Run shell tests that need the built app
       run: |
         files=$(grep -lE '^[[:space:]]*require_app[[:space:]]' tests/shell/*.bats)
@@ -898,6 +901,9 @@ jobs:
 
     - name: Install bats
       run: sudo npm install -g bats
+
+    - name: Install jq 1.7
+      run: scripts/ci/install_jq.sh
 
     # Three shell gates skip themselves unless .venv/bin/python exists:
     # test_code_lint.bats's translation-catalog check, test_format_xml_gate.bats
