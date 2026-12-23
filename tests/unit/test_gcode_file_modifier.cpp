@@ -715,6 +715,13 @@ TEST_CASE("PrintStartCallInfo - with_skip_params", "[gcode][detector][print_star
 
         std::string result = info.with_skip_params(skip_params);
         REQUIRE(result == "PRINT_START EXTRUDER=210 SKIP_MESH=1");
+
+        // Klipper drops a comment with whatever follows it, but not a quoted `;`.
+        info.raw_line = "PRINT_START BED=60  ; go\r\n";
+        CHECK(info.with_skip_params(skip_params) == "PRINT_START BED=60 SKIP_MESH=1  ; go");
+        info.raw_line = "PRINT_START NAME=\"a;#b\" BED=60;go";
+        CHECK(info.with_skip_params(skip_params) ==
+              "PRINT_START NAME=\"a;#b\" BED=60 SKIP_MESH=1 ;go");
     }
 
     SECTION("Returns original line if not found") {
