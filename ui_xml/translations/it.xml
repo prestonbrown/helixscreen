@@ -1202,6 +1202,7 @@
   <translation tag="Emergency stop failed: {}" it="Arresto di emergenza fallito: {}"/>
   <translation tag="Empty" it="Vuoto"/>
   <translation tag="Empty slots disable the associated functionality" it="Gli slot vuoti disabilitano le funzionalità associate"/>
+  <translation tag="Empty: insert filament to load" it="Vuoto: inserisci il filamento per caricare"/>
   <translation tag="Enable" it="Abilita"/>
   <translation tag="Enable Brush Wipe" it="Abilita la pulizia con spazzola"/>
   <translation tag="Enable Bypass" it="Abilita bypass"/>
@@ -2092,6 +2093,7 @@
   <translation tag="Live Z-offset, with baby steps and Save" it="Z-Offset in tempo reale, con micro-passi e Salva"/>
   <translation tag="Live view from your webcam" it="Vista live dalla webcam"/>
   <translation tag="Load" it="Carica"/>
+  <translation tag="Load &amp; Resume" it="Carica e riprendi"/>
   <translation tag="Load Cell" it="Cella di carico"/>
   <translation tag="Load Cells" it="Celle di carico"/>
   <translation tag="Load Extruder" it="Carica estrusore"/>
@@ -3044,6 +3046,7 @@
   <translation tag="Purging nozzle" it="Spurgo ugello"/>
   <translation tag="Purging..." it="Spurgo..."/>
   <translation tag="Push filament into the toolhead by hand, then tap Resume." it="Spingi il filamento a mano nella testina, poi tocca Riprendi."/>
+  <translation tag="Push new filament into {}, then tap Resume." it="Inserisci il nuovo filamento in {}, poi tocca Riprendi."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." it="Spingi il filamento nell&apos;estrusore fino in fondo. Viene afferrato automaticamente, oppure tocca Estrusione."/>
   <translation tag="QGL" it="QGL"/>
   <translation tag="QGL failed: {}" it="QGL fallito: {}"/>
@@ -4763,6 +4766,7 @@
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." it="{0} sono aperte. {1} si stampa meglio in un&apos;enclosure calda e chiusa; una porta aperta raffredda la camera e può causare deformazioni o strati che si separano. Chiudile o avvia comunque."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" it="{0} è montato. Con una sonda condivisa, calibra con {1}. Continuare con {0}?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." it="{0} è aperta. {1} si stampa meglio in un&apos;enclosure calda e chiusa; una porta aperta raffredda la camera e può causare deformazioni o strati che si separano. Chiudila o avvia comunque."/>
+  <translation tag="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume." it="{0} ha finito il filamento. Inserisci il nuovo filamento in {1}, poi tocca Carica e riprendi."/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." it="{0} risuona molto più di {1} a {2:.0f} Hz. Indica una differenza meccanica (grani della puleggia, cuscinetti dei rinvii, scorrimento della cinghia), non la tensione."/>
   <translation tag="{:.0f} g left" it="restano {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" it="{:.0f} g di {} · {}%"/>
@@ -4806,6 +4810,7 @@
   <translation tag="{} free of {}" it="{} liberi su {}"/>
   <translation tag="{} h" it="{} h"/>
   <translation tag="{} h of {} h" it="{} h su {} h"/>
+  <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." it="{} ha di nuovo filamento. Tocca Carica e riprendi per caricarlo e continuare la stampa."/>
   <translation tag="{} has no hotend" it="{} non ha un hotend"/>
   <translation tag="{} heater turned off" it="Riscaldatore {} spento"/>
   <translation tag="{} is asking to connect to this printer." it="{} chiede di connettersi a questa stampante."/>

@@ -1202,6 +1202,7 @@
   <translation tag="Emergency stop failed: {}" en="Emergency stop failed: {}"/>
   <translation tag="Empty" en="Empty"/>
   <translation tag="Empty slots disable the associated functionality" en="Empty slots disable the associated functionality"/>
+  <translation tag="Empty: insert filament to load" en="Empty: insert filament to load"/>
   <translation tag="Enable" en="Enable"/>
   <translation tag="Enable Brush Wipe" en="Enable Brush Wipe"/>
   <translation tag="Enable Bypass" en="Enable Bypass"/>
@@ -2092,6 +2093,7 @@
   <translation tag="Live Z-offset, with baby steps and Save" en="Live Z-offset, with baby steps and Save"/>
   <translation tag="Live view from your webcam" en="Live view from your webcam"/>
   <translation tag="Load" en="Load"/>
+  <translation tag="Load &amp; Resume" en="Load &amp; Resume"/>
   <translation tag="Load Cell" en="Load Cell"/>
   <translation tag="Load Cells" en="Load Cells"/>
   <translation tag="Load Extruder" en="Load Extruder"/>
@@ -3044,6 +3046,7 @@
   <translation tag="Purging nozzle" en="Purging nozzle"/>
   <translation tag="Purging..." en="Purging..."/>
   <translation tag="Push filament into the toolhead by hand, then tap Resume." en="Push filament into the toolhead by hand, then tap Resume."/>
+  <translation tag="Push new filament into {}, then tap Resume." en="Push new filament into {}, then tap Resume."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." en="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude."/>
   <translation tag="QGL" en="QGL"/>
   <translation tag="QGL failed: {}" en="QGL failed: {}"/>
@@ -4763,6 +4766,7 @@
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." en="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" en="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." en="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway."/>
+  <translation tag="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume." en="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume."/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." en="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension."/>
   <translation tag="{:.0f} g left" en="{:.0f} g left"/>
   <translation tag="{:.0f} g of {} · {}%" en="{:.0f} g of {} · {}%"/>
@@ -4806,6 +4810,7 @@
   <translation tag="{} free of {}" en="{} free of {}"/>
   <translation tag="{} h" en="{} h"/>
   <translation tag="{} h of {} h" en="{} h of {} h"/>
+  <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." en="{} has filament again. Tap Load &amp; Resume to load it and continue the print."/>
   <translation tag="{} has no hotend" en="{} has no hotend"/>
   <translation tag="{} heater turned off" en="{} heater turned off"/>
   <translation tag="{} is asking to connect to this printer." en="{} is asking to connect to this printer."/>

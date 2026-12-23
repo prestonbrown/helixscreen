@@ -47,6 +47,13 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Runout dialog: motion sensor stuck versus a
     CHECK(hidden(dialog, "dialog_message_autofeed"));
     CHECK_FALSE(hidden(dialog, "dialog_message_motion_stuck"));
 
+    SECTION("a refilled feeder is something to load, not a stuck sensor") {
+        modal.set_refill_guidance("refilled", /*refilled=*/true);
+        CHECK_FALSE(hidden(dialog, "dialog_message_autofeed"));
+        CHECK(hidden(dialog, "dialog_message_motion_stuck"));
+        modal.set_refill_guidance({}, /*refilled=*/false);
+    }
+
     SECTION("a basic sensor shows neither autofeed message") {
         modal.set_autofeed_capable(false);
         CHECK(hidden(dialog, "dialog_message_autofeed"));

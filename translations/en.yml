@@ -1305,6 +1305,7 @@ translations:
   Empty: Empty
   Empty slots disable the associated functionality: Empty slots disable the associated
     functionality
+  'Empty: insert filament to load': 'Empty: insert filament to load'
   Enable: Enable
   Enable Brush Wipe: Enable Brush Wipe
   Enable Bypass: Enable Bypass
@@ -2253,6 +2254,7 @@ translations:
   Live Z-offset, with baby steps and Save: Live Z-offset, with baby steps and Save
   Live view from your webcam: Live view from your webcam
   Load: Load
+  Load & Resume: Load & Resume
   Load Cell: Load Cell
   Load Cells: Load Cells
   Load Extruder: Load Extruder
@@ -3243,6 +3245,7 @@ translations:
   Purging: Purging
   Purging nozzle: Purging nozzle
   Purging...: Purging...
+  Push new filament into {}, then tap Resume.: Push new filament into {}, then tap Resume.
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.
   QGL: QGL
   'QGL failed: {}': 'QGL failed: {}'
@@ -5104,6 +5107,7 @@ translations:
   : '{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
   : '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
   '{:.0f} g left': '{:.0f} g left'
@@ -5148,6 +5152,7 @@ translations:
   '{} free of {}': '{} free of {}'
   '{} h': '{} h'
   '{} h of {} h': '{} h of {} h'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} has filament again. Tap Load & Resume to load it and continue the print.'
   '{} has no hotend': '{} has no hotend'
   '{} heater turned off': '{} heater turned off'
   '{} is asking to connect to this printer.': '{} is asking to connect to this printer.'

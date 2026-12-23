@@ -392,7 +392,11 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
     // comes first; otherwise the backend's, only when it has something
     // actionable to say - "nothing is loaded" is not worth a line, because
     // there is visibly nothing to unload.
-    const std::string load_hint = acts.load.reason;
+    std::string load_hint = acts.load.reason;
+    if (load_hint.empty() && !ops.can_load && !ops.is_loaded && !system_busy &&
+        !print_blocks_load && !ops.presence.value_or(true)) {
+        load_hint = lv_tr("Empty: insert filament to load");
+    }
     std::string unload_hint;
     if (unload_withdrawn) {
         unload_hint = acts.unload.reason;

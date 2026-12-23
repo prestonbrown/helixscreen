@@ -3,7 +3,22 @@
 
 #include "ui_runout_guidance_modal.h"
 
+#include "lvgl/src/others/translation/lv_translation.h"
+
+#include <cstring>
+
+void RunoutGuidanceModal::publish_resume_text() {
+    const char* text = lv_subject_get_int(&autofeed_capable_subject_) == 1 ? lv_tr("Load & Resume")
+                                                                           : lv_tr("Resume Print");
+    if (std::strcmp(text, lv_subject_get_string(&resume_text_subject_)) != 0) {
+        lv_subject_copy_string(&resume_text_subject_, text);
+    }
+}
+
 void RunoutGuidanceModal::on_show() {
+    // The language may have changed since the label was last published.
+    publish_resume_text();
+
     // RunoutGuidanceModal has 6 buttons for runout handling:
     // - btn_load_filament → on_ok() (primary action)
     // - btn_unload_filament → on_quaternary() (unload before loading new)

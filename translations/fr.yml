@@ -1359,6 +1359,7 @@ translations:
   Empty: Vide
   Empty slots disable the associated functionality: Les slots vides désactivent la
     fonctionnalité associée
+  'Empty: insert filament to load': 'Vide : insérez du filament pour charger'
   Enable: Activer
   Enable Brush Wipe: 'Activer l''essuyage par brosse'
   Enable Bypass: Activer le bypass
@@ -2334,6 +2335,7 @@ translations:
   Live Z-offset, with baby steps and Save: Z-Offset en direct, avec micro-pas et Enregistrer
   Live view from your webcam: Vue en direct de votre webcam
   Load: Charger
+  Load & Resume: 'Charger et reprendre'
   Load Cell: 'Cellule de charge'
   Load Cells: 'Cellules de charge'
   Load Extruder: 'Charger l''extrudeur'
@@ -3340,6 +3342,7 @@ translations:
   Purging: Purge en cours
   Purging nozzle: Purge de la buse
   Purging...: Purge...
+  Push new filament into {}, then tap Resume.: 'Insérez un nouveau filament dans {}, puis touchez Reprendre.'
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Poussez le filament dans l'extrudeur jusqu'en butée. Il est saisi automatiquement, ou appuyez sur Extruder."
   QGL: QGL
   'QGL failed: {}': 'Échec du QGL : {}'
@@ -5252,6 +5255,7 @@ translations:
   : '{0} sont ouvertes. {1} s''imprime mieux dans une enceinte chaude et fermée ; une porte ouverte refroidit la chambre et peut provoquer du gauchissement ou des couches qui se séparent. Fermez-les ou démarrez quand même.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} est ouverte. {1} s''imprime mieux dans une enceinte chaude et fermée ; une porte ouverte refroidit la chambre et peut provoquer du gauchissement ou des couches qui se séparent. Fermez-la ou démarrez quand même.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} n''a plus de filament. Insérez un nouveau filament dans {1}, puis touchez Charger et reprendre.'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
   : "{0} résonne bien plus que {1} à {2:.0f} Hz. Cela indique une différence mécanique (vis sans tête de poulie, roulements des galets, alignement de la courroie), pas la tension."
   '{:.0f} g left': 'reste {:.0f} g'
@@ -5296,6 +5300,7 @@ translations:
   '{} free of {}': '{} libres sur {}'
   '{} h': '{} h'
   '{} h of {} h': '{} h sur {} h'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} a de nouveau du filament. Touchez Charger et reprendre pour le charger et continuer l''impression.'
   '{} has no hotend': "{} n'a pas de hotend"
   '{} heater turned off': Chauffage {} désactivé
   '{} is asking to connect to this printer.': '{} demande à se connecter à cette imprimante.'

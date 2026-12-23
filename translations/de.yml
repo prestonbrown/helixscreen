@@ -1344,6 +1344,7 @@ translations:
   Empty: Leer
   Empty slots disable the associated functionality: Leere Slots deaktivieren die zugehörige
     Funktionalität
+  'Empty: insert filament to load': 'Leer: Filament zum Laden einführen'
   Enable: Aktivieren
   Enable Brush Wipe: 'Bürstenreinigung aktivieren'
   Enable Bypass: Bypass aktivieren
@@ -2317,6 +2318,7 @@ translations:
   Live Z-offset, with baby steps and Save: Live-Z-Offset mit Feinjustierung und Speichern
   Live view from your webcam: Livebild Ihrer Webcam
   Load: Laden
+  Load & Resume: 'Laden & fortsetzen'
   Load Cell: 'Wägezelle'
   Load Cells: 'Wägezellen'
   Load Extruder: 'Extruder laden'
@@ -3319,6 +3321,7 @@ translations:
   Purging: Spülen
   Purging nozzle: Düse wird gespült
   Purging...: Entlüften...
+  Push new filament into {}, then tap Resume.: 'Neues Filament in {} schieben, dann auf Fortsetzen tippen.'
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Schiebe das Filament bis zum Anschlag in den Extruder. Es wird automatisch gegriffen, oder tippe auf Extrudieren."
   QGL: QGL
   'QGL failed: {}': 'QGL fehlgeschlagen: {}'
@@ -5214,6 +5217,7 @@ translations:
   : '{0} sind offen. {1} druckt am besten in einem warmen, geschlossenen Gehäuse; eine offene Tür kühlt den Bauraum und kann Verzug oder Schichtrisse verursachen. Schließen oder trotzdem starten.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} ist offen. {1} druckt am besten in einem warmen, geschlossenen Gehäuse; eine offene Tür kühlt den Bauraum und kann Verzug oder Schichtrisse verursachen. Schließen oder trotzdem starten.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} hat kein Filament mehr. Neues Filament in {1} schieben, dann auf „Laden & fortsetzen“ tippen.'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
   : "{0} schwingt bei {2:.0f} Hz viel stärker als {1}. Das deutet auf einen mechanischen Unterschied hin (Madenschrauben am Pulley, Umlenkrollenlager, Riemenlauf), nicht auf die Spannung."
   '{:.0f} g left': 'noch {:.0f} g'
@@ -5258,6 +5262,7 @@ translations:
   '{} free of {}': '{} frei von {}'
   '{} h': '{} Std'
   '{} h of {} h': '{} Std von {} Std'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} hat wieder Filament. Auf „Laden & fortsetzen“ tippen, um es zu laden und den Druck fortzusetzen.'
   '{} has no hotend': "{} hat kein Hotend"
   '{} heater turned off': '{}-Heizung ausgeschaltet'
   '{} is asking to connect to this printer.': '{} möchte sich mit diesem Drucker verbinden.'
