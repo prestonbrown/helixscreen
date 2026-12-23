@@ -236,4 +236,7 @@ void apply_bed_check_switch(bool enabled);
 /// (0 High, 1 Low). DetectionManager::set_level().
 void apply_detection_level(DetectionSource::LevelFeature feature, int selected);
 
+/// The screen opened: DetectionManager::refresh_levels().
+void refresh_detection_levels();
+
 } // namespace helix::detection

@@ -291,4 +291,6 @@ void apply_detection_switch(bool enabled) {
 // No detector reports a bed check here, so the row stays hidden and its switch
 // has nothing to drive.
 void apply_bed_check_switch(bool) {}
+void apply_detection_level(DetectionSource::LevelFeature, int) {}
+void refresh_detection_levels() {}
 } // namespace helix::detection

@@ -544,4 +544,8 @@ void apply_detection_level(DetectionSource::LevelFeature feature, int selected) 
                                                                   : DetectionSource::Level::High);
 }
 
+void refresh_detection_levels() {
+    DetectionManager::instance().refresh_levels();
+}
+
 } // namespace helix::detection

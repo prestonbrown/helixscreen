@@ -96,7 +96,7 @@ void SafetySettingsOverlay::on_activate() {
     OverlayBase::on_activate();
     // The printer's status object is not subscribed, so a level changed from
     // its own screen or a console is picked up each time this page opens.
-    helix::detection::DetectionManager::instance().refresh_levels();
+    helix::detection::refresh_detection_levels();
 }
 
 } // namespace helix::settings
