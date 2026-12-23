@@ -4465,6 +4465,9 @@ A caller spells out what a backend without the interface means: the sidebar's bu
 - `IRunoutOtherHead` (`include/ams_runout_other_head.h`) -- The `RunoutFacts` snapshot that decides whether a
   runout-paused print can continue on another loaded head (§ Continuing a runout on another head). The Snapmaker U1 and
   MultiACE implement it. Without it the runout flow offers no other head.
+- `IRunoutReload` (`include/ams_runout_reload.h`) -- How one head is reloaded after a runout: by Resume, by a Load, or
+  by hand, and whether its feeder was refilled since. The Snapmaker U1 and MultiACE implement it. Without it the
+  runout dialog follows `recovers_filament_on_resume()` for every head.
 - `IPrintAreaIntrusion` (`include/ams_print_area_intrusion.h`) -- Bed Y the mounted hardware makes unprintable,
   which the print-start fit check subtracts. CFS implements it for the K1 upgrade's rear cassette. Without it the
   system takes no bed area.

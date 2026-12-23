@@ -82,6 +82,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
         const ISharedSpoolLanes* shared_spools = nullptr;
         const ILaneFaults* lane_faults = nullptr;
         const IRunoutOtherHead* runout_other_head = nullptr;
+        const IRunoutReload* runout_reload = nullptr;
         const IPrintAreaIntrusion* print_area = nullptr;
         const ISpoolmanTagLinks* tag_links = nullptr;
         const IEditFollowUp* edit_follow_up = nullptr;
@@ -97,6 +98,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .routing = &multi_ace,
          .shared_spools = &multi_ace,
          .runout_other_head = &multi_ace,
+         .runout_reload = &multi_ace,
          .edit_follow_up = &multi_ace,
          .park = &multi_ace},
         {.backend = &openams, .dryer = &openams},
@@ -106,6 +108,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .insert = &snapmaker,
          .routing = &snapmaker,
          .runout_other_head = &snapmaker,
+         .runout_reload = &snapmaker,
          .edit_follow_up = &snapmaker,
          .park = &snapmaker},
         {.backend = &indx, .feeder = &indx, .steps = &indx, .edit_follow_up = &indx, .park = &indx},
@@ -151,6 +154,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
         CHECK(row.backend->as<ISharedSpoolLanes>() == row.shared_spools);
         CHECK(row.backend->as<ILaneFaults>() == row.lane_faults);
         CHECK(row.backend->as<IRunoutOtherHead>() == row.runout_other_head);
+        CHECK(row.backend->as<IRunoutReload>() == row.runout_reload);
         CHECK(row.backend->as<IPrintAreaIntrusion>() == row.print_area);
         CHECK(row.backend->as<ISpoolmanTagLinks>() == row.tag_links);
         CHECK(row.backend->as<IEditFollowUp>() == row.edit_follow_up);

@@ -11,6 +11,7 @@
 #include "ams_error.h"
 #include "ams_lane_nouns.h"
 #include "ams_runout_other_head.h"
+#include "ams_runout_reload.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/observer_factory.h"
@@ -261,11 +262,14 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
         const int slot = runout_lane_ >= 0 ? runout_lane_
                          : backend         ? backend->get_current_slot()
                                            : -1;
-        const auto reload =
-            backend ? backend->runout_reload(backend->head_for_slot(slot).value_or(slot))
-                    : AmsBackend::RunoutReload::Load;
-        const bool autofeed = reload == AmsBackend::RunoutReload::OnResume;
-        const bool by_hand = reload == AmsBackend::RunoutReload::ByHand;
+        const int head = backend ? backend->head_for_slot(slot).value_or(slot) : -1;
+        const auto* reloads = backend ? backend->as<IRunoutReload>() : nullptr;
+        const RunoutReload reload = reloads ? reloads->runout_reload(head)
+                                    : backend && backend->recovers_filament_on_resume()
+                                        ? RunoutReload::OnResume
+                                        : RunoutReload::Load;
+        const bool autofeed = reload == RunoutReload::OnResume;
+        const bool by_hand = reload == RunoutReload::ByHand;
         // The other heads of such a backend load on Resume, so this one says how it differs.
         if (by_hand || (!autofeed && backend && backend->recovers_filament_on_resume())) {
             runout_modal_.set_manual_reload_guidance(fmt::format(
@@ -290,8 +294,7 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
             // immediately on show, then keep it in sync via the observer.
             int present =
                 lv_subject_get_int(AmsState::instance().get_active_tool_port_present_subject());
-            port_was_empty_ = present == 0 ||
-                              backend->feeder_refilled(backend->head_for_slot(slot).value_or(slot));
+            port_was_empty_ = present == 0 || (reloads && reloads->feeder_refilled(head));
             publish_refill_guidance(present == 0);
             runout_modal_.set_resume_blocked(present == 0);
             // AmsState frees the subject in deinit_subjects(); hold its lifetime.
