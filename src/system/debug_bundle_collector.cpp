@@ -878,7 +878,7 @@ bool DebugBundleCollector::is_sensitive_key(const std::string& key) {
 
 // Credential key names and Authorization schemes, as pattern fragments. The crash
 // worker applies the same rules to older versions' bundles and must keep pace:
-// server/crash-worker/src/bundle-scrub.ts.
+// server/crash-worker/src/bundle-scrub.ts on main.
 #define HELIX_CREDENTIAL_NAMES                                                                     \
     "password|passwd|pwd|passphrase|psk|secret|api[_-]?key|pin_hash|userpass|lancode|"             \
     "printerserialnumber|(?:flash|polar)cloud(?:account|regcode|pincode|serialno)"
