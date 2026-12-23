@@ -1673,7 +1673,6 @@ translations:
   Delete the history record for {}?: 'Удалить запись истории для {}?'
   Delete the layer indexes? Previews read each file again until it is analyzed again.: 'Удалить индексы слоёв? Предпросмотр будет заново читать каждый файл, пока он не будет проанализирован снова.'
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: 'Удалить старые журналы? Используемые журналы сохранятся, пакеты диагностики продолжат работать.'
-  "Delete them and restart Klipper": "Удалить их и перезапустить Klipper"
   Delete {}?: Удалить {}?
   'Delta:': 'Дельта:'
   Density: Плотность
@@ -2668,7 +2667,6 @@ translations:
   Help Improve HelixScreen: Помогите улучшить HelixScreen
   Help improve HelixScreen?: Помочь улучшить HelixScreen?
   Helper Macros: 'Вспомогательные макросы'
-  "Helper Macros Not Removed": "Вспомогательные макросы не удалены"
   Helper macros already installed: 'Вспомогательные макросы уже установлены'
   "Helper macros are not installed": "Вспомогательные макросы не установлены"
   Helper macros are up to date: 'Вспомогательные макросы актуальны'
@@ -3380,7 +3378,6 @@ translations:
   Macros: Макросы
   Macros installed - restart pending: 'Макросы установлены - ожидается перезапуск'
   Macros installed. Restart Klipper after the print to activate them.: 'Макросы установлены. Перезапустите Klipper после печати, чтобы активировать их.'
-  "Macros removed, but Klipper did not restart. Restart it to finish.": "Макросы удалены, но Klipper не перезапустился. Перезапустите его, чтобы завершить."
   "Macros removed. Restart Klipper after the print to finish.": "Макросы удалены. Перезапустите Klipper после печати, чтобы завершить."
   Macros updated. Restart Klipper after the print to activate them.: 'Макросы обновлены. Перезапустите Klipper после печати, чтобы активировать их.'
   'Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.': 'Макросы, консоль G-code, инструменты калибровки (PID, Input Shaper, Z-смещение), обновления прошивки и утилиты для разработчиков.'
@@ -4717,10 +4714,12 @@ translations:
 
   Remove the spools now?: Снять катушки сейчас?
 
+  "Remove them and restart Klipper": "Удалить их и перезапустить Klipper"
   Remove tool: Снять инструмент
   Remove whatever blocks the axis and home again before resuming.: Уберите то, что мешает оси, и снова выполните парковку перед продолжением.
   Remove your tags for this image?: Удалить ваши отметки для этого изображения?
   Remove your tags for this image? Its chips go back to the shipped positions.: Удалить ваши отметки для этого изображения? Метки вернутся на исходные места.
+  "Removed, restart Klipper": "Удалены, перезапустите Klipper"
   Rename: Переименовать
   Rename Fan: Переименовать вентилятор
   Rename Mesh Profile: Переименовать профиль сетки
@@ -5987,6 +5986,7 @@ translations:
   The heater will cycle on and off several times.: Нагреватель будет несколько раз включаться и выключаться.
   The height where the left side is cleanest, then where the front is.: "Высота, на которой левая сторона чище всего, затем высота для передней."
   The helper macros are installed and activate after Klipper restarts.: 'Вспомогательные макросы установлены и активируются после перезапуска Klipper.'
+  "The helper macros are removed and stop after Klipper restarts.": "Вспомогательные макросы удалены и перестанут работать после перезапуска Klipper."
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'Хост-компьютер не отправил перемещения плате управления вовремя, обычно из-за перегрузки: высокая загрузка CPU или swap, медленная SD-карта, нестабильное питание или поток с веб-камеры.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -6369,8 +6369,6 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: Это очистит все резервы бесконечной катушки. Печать будет останавливаться при окончании филамента, пока вы снова не настроите бесконечную катушку.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "Для этой холодной протяжки используется филамент, загруженный в эту головку. Экструдер и верх пути филамента должны быть доступны рукой."
-  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
-  : "Файлы вспомогательных макросов и их строки include будут удалены из printer.cfg, затем Klipper перезапустится. Помощники печати, послойный таймлапс и любой [save_variables], добавленный HelixScreen, перестанут работать, как и ваши макросы, вызывающие команды HELIX_."
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: У этого устройства нет проводного подключения к сети. Если выключить WiFi, включить его обратно можно будет только с этого экрана.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : На этом устройстве всего {} МБ ОЗУ. Калибровка резонансов требует много памяти и может привести к тому, что прошивка принтера сообщит об ошибке "Timer Too Close" или перезапустится во время теста. Всё равно продолжить?
@@ -6493,6 +6491,8 @@ translations:
   This spool's details haven't loaded from Spoolman yet. Try again.: 'Данные этой катушки ещё не загружены из Spoolman. Повторите попытку.'
   This strip did not print.: Эта полоска не напечаталась.
   This system does not support bypass mode: 'Эта система не поддерживает режим обхода'
+  ? This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
+  : "Строки include вспомогательных макросов будут убраны из printer.cfg, файлы макросов очищены, затем Klipper перезапустится. Помощники печати, послойный таймлапс и любой [save_variables], добавленный HelixScreen, перестанут работать, как и ваши макросы, вызывающие команды HELIX_."
   This theme: Эта тема
   'This tool has no number with a T command: assign it one first': 'У этого инструмента нет номера с командой T: сначала назначьте его'
   This tool probes each bed screw and tells you how much to adjust.: Этот инструмент проверяет каждый винт стола и показывает, насколько его нужно отрегулировать.

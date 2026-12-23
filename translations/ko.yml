@@ -1668,7 +1668,6 @@ translations:
   Delete the history record for {}?: '{}의 기록을 삭제할까요?'
   Delete the layer indexes? Previews read each file again until it is analyzed again.: '레이어 인덱스를 삭제할까요? 다시 분석되기 전까지 미리보기 시 각 파일을 다시 읽습니다.'
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: '순환된 로그를 삭제할까요? 현재 사용 중인 로그는 유지되며 디버그 번들도 정상 작동합니다.'
-  "Delete them and restart Klipper": "삭제하고 Klipper 재시작"
   Delete {}?: '{}을(를) 삭제할까요?'
   'Delta:': '편차:'
   Density: '밀도'
@@ -2653,7 +2652,6 @@ translations:
   Help Improve HelixScreen: 'HelixScreen 개선 참여'
   Help improve HelixScreen?: 'HelixScreen 개선에 참여할까요?'
   Helper Macros: '보조 매크로'
-  "Helper Macros Not Removed": "보조 매크로가 제거되지 않았습니다"
   Helper macros already installed: '보조 매크로가 이미 설치되어 있습니다'
   "Helper macros are not installed": "보조 매크로가 설치되어 있지 않습니다"
   Helper macros are up to date: '보조 매크로가 최신 상태입니다'
@@ -3354,7 +3352,6 @@ translations:
   Macros: '매크로'
   Macros installed - restart pending: '매크로 설치됨 - 재시작 대기 중'
   Macros installed. Restart Klipper after the print to activate them.: '매크로가 설치되었습니다. 활성화하려면 출력 완료 후 Klipper를 재시작하세요.'
-  "Macros removed, but Klipper did not restart. Restart it to finish.": "매크로를 제거했지만 Klipper가 재시작되지 않았습니다. 완료하려면 재시작하세요."
   "Macros removed. Restart Klipper after the print to finish.": "매크로를 제거했습니다. 완료하려면 출력 후 Klipper를 재시작하세요."
   Macros updated. Restart Klipper after the print to activate them.: '매크로가 업데이트되었습니다. 활성화하려면 출력 완료 후 Klipper를 재시작하세요.'
   'Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.': '매크로, G-code 콘솔, 보정 도구(PID, 입력 셰이퍼, Z 오프셋), 펌웨어 업데이트 및 개발자 유틸리티입니다.'
@@ -4689,10 +4686,12 @@ translations:
   Remove the spools: '스풀 제거'
   Remove the spools from the bed: '베드에서 스풀을 내리세요'
   Remove the spools now?: '지금 스풀을 제거할까요?'
+  "Remove them and restart Klipper": "제거하고 Klipper 재시작"
   Remove tool: '툴 제거'
   Remove whatever blocks the axis and home again before resuming.: '축 이동을 방해하는 장애물을 제거하고 원점 복귀를 다시 실행한 후 재개하세요.'
   Remove your tags for this image?: '이 이미지의 태그를 제거할까요?'
   Remove your tags for this image? Its chips go back to the shipped positions.: '이 이미지의 태그를 제거할까요? 칩 위치가 기본값으로 초기화됩니다.'
+  "Removed, restart Klipper": "제거됨, Klipper 재시작 필요"
   Rename: '이름 변경'
   Rename Fan: '팬 이름 변경'
   Rename Mesh Profile: '메시 프로필 이름 변경'
@@ -5955,6 +5954,7 @@ translations:
   The heater will cycle on and off several times.: '히터가 여러 차례 켜졌다 꺼지기를 반복합니다.'
   The height where the left side is cleanest, then where the front is.: '왼쪽 면이 가장 깔끔한 높이를 먼저 확인한 후 전면이 가장 깔끔한 높이를 확인하세요.'
   The helper macros are installed and activate after Klipper restarts.: '보조 매크로가 설치되었으며 Klipper 재시작 후 활성화됩니다.'
+  "The helper macros are removed and stop after Klipper restarts.": "보조 매크로가 제거되었으며 Klipper를 재시작하면 멈춥니다."
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : '호스트 컴퓨터가 제시간에 컨트롤러 보드로 이동 명령을 전송하지 못했습니다. 주로 높은 CPU 또는 스왑 사용량, 느린 SD 카드, 불안정한 전원 공급 또는 웹캠 스트리밍으로 인한 과부하가 원인입니다.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -6332,8 +6332,6 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: '모든 무한 스풀 백업 설정이 초기화됩니다. 무한 스풀을 다시 설정하기 전까지는 필라멘트 소진 시 출력이 정지됩니다.'
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : '이 콜드 풀은 현재 툴헤드에 로드된 필라멘트를 사용합니다. 익스트루더와 필라멘트 경로 상단에 손이 닿을 수 있어야 합니다.'
-  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
-  : "보조 매크로 파일과 printer.cfg의 include 줄을 삭제한 뒤 Klipper를 재시작합니다. 출력 도우미, 레이어 방식 타임랩스, HelixScreen이 추가한 [save_variables]는 동작하지 않게 되며, HELIX_ 명령을 쓰는 매크로도 동작하지 않습니다."
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: '이 기기에는 유선 네트워크 연결이 없습니다. WiFi를 끄면 이 화면에서만 다시 켤 수 있습니다.'
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : '이 기기의 RAM 용량이 {} MB뿐입니다. 공진 보정은 메모리를 많이 사용하므로 테스트 도중 프린터 펌웨어에서 "Timer Too Close" 오류가 발생하거나 재시작될 수 있습니다. 그래도 계속할까요?'
@@ -6453,6 +6451,8 @@ translations:
   This spool's details haven't loaded from Spoolman yet. Try again.: '이 스풀의 세부 정보를 아직 Spoolman에서 불러오지 못했습니다. 다시 시도하세요.'
   This strip did not print.: '이 스트립은 출력되지 않았습니다.'
   This system does not support bypass mode: '이 시스템은 바이패스 모드를 지원하지 않습니다'
+  ? This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
+  : "printer.cfg에서 보조 매크로의 include 줄을 빼고 매크로 파일을 비운 뒤 Klipper를 재시작합니다. 출력 도우미, 레이어 방식 타임랩스, HelixScreen이 추가한 [save_variables]는 동작하지 않게 되며, HELIX_ 명령을 쓰는 매크로도 동작하지 않습니다."
   This theme: '이 테마'
   'This tool has no number with a T command: assign it one first': '이 툴에 T 명령 번호가 할당되지 않았습니다: 먼저 번호를 지정하세요'
   This tool probes each bed screw and tells you how much to adjust.: '각 베드 나사 위치를 프로빙하여 조절해야 할 양을 안내합니다.'

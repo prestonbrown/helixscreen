@@ -1673,7 +1673,6 @@ translations:
   Delete the history record for {}?: 'Eliminare il record della cronologia di {}?'
   Delete the layer indexes? Previews read each file again until it is analyzed again.: 'Eliminare gli indici dei layer? Le anteprime rileggono ogni file finché non viene analizzato di nuovo.'
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: 'Eliminare i log archiviati? I log in uso vengono mantenuti e i bundle di debug continuano a funzionare.'
-  "Delete them and restart Klipper": "Eliminale e riavvia Klipper"
   Delete {}?: Eliminare {}?
   'Delta:': 'Delta:'
   Density: Densità
@@ -2668,7 +2667,6 @@ translations:
   Help Improve HelixScreen: Aiuta a migliorare HelixScreen
   Help improve HelixScreen?: Aiutare a migliorare HelixScreen?
   Helper Macros: 'Macro di ausilio'
-  "Helper Macros Not Removed": "Macro di ausilio non rimosse"
   Helper macros already installed: 'Macro di ausilio già installate'
   "Helper macros are not installed": "Le macro di ausilio non sono installate"
   Helper macros are up to date: 'Le macro di ausilio sono aggiornate'
@@ -3380,7 +3378,6 @@ translations:
   Macros: Macro
   Macros installed - restart pending: 'Macro installate - riavvio in attesa'
   Macros installed. Restart Klipper after the print to activate them.: 'Macro installate. Riavvia Klipper dopo la stampa per attivarle.'
-  "Macros removed, but Klipper did not restart. Restart it to finish.": "Macro rimosse, ma Klipper non si è riavviato. Riavvialo per terminare."
   "Macros removed. Restart Klipper after the print to finish.": "Macro rimosse. Riavvia Klipper dopo la stampa per terminare."
   Macros updated. Restart Klipper after the print to activate them.: 'Macro aggiornate. Riavvia Klipper dopo la stampa per attivarle.'
   'Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.': 'Macro, console G-code, strumenti di calibrazione (PID, input shaper, z-offset), aggiornamenti firmware e utilità per sviluppatori.'
@@ -4717,10 +4714,12 @@ translations:
 
   Remove the spools now?: Togliere le bobine adesso?
 
+  "Remove them and restart Klipper": "Rimuovile e riavvia Klipper"
   Remove tool: Rimuovi strumento
   Remove whatever blocks the axis and home again before resuming.: Rimuovi ciò che blocca l'asse ed esegui di nuovo l'homing prima di riprendere.
   Remove your tags for this image?: Rimuovere i tuoi contrassegni per questa immagine?
   Remove your tags for this image? Its chips go back to the shipped positions.: Rimuovere i tuoi contrassegni per questa immagine? Le etichette tornano alle posizioni predefinite.
+  "Removed, restart Klipper": "Rimosse, riavvia Klipper"
   Rename: Rinomina
   Rename Fan: Rinomina ventola
   Rename Mesh Profile: Rinomina profilo mesh
@@ -5987,6 +5986,7 @@ translations:
   The heater will cycle on and off several times.: Il riscaldatore si accenderà e spegnerà diverse volte.
   The height where the left side is cleanest, then where the front is.: "L'altezza in cui il lato sinistro è più pulito, poi quella del davanti."
   The helper macros are installed and activate after Klipper restarts.: 'Le macro di ausilio sono installate e si attivano dopo il riavvio di Klipper.'
+  "The helper macros are removed and stop after Klipper restarts.": "Le macro di ausilio sono rimosse e si fermano dopo il riavvio di Klipper."
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'Il computer host non ha inviato in tempo i movimenti alla scheda di controllo, di solito perché è sovraccarico: uso elevato di CPU o di swap, una scheda SD lenta, un alimentatore instabile o uno stream della webcam.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -6369,8 +6369,6 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: Questo cancella tutte le riserve della bobina infinita. La stampa si fermerà all'esaurimento finché non riconfiguri la bobina infinita.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "Questo cold pull usa il filamento caricato in questa testina. L'estrusore e la parte superiore del percorso del filamento devono essere raggiungibili a mano."
-  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
-  : "Questo elimina i file delle macro di ausilio e le relative righe include da printer.cfg, poi riavvia Klipper. Gli aiuti di stampa, il timelapse per livello e qualsiasi [save_variables] aggiunto da HelixScreen smettono di funzionare, così come le tue macro che chiamano comandi HELIX_."
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: Questo dispositivo non dispone di una connessione di rete cablata. Se disattivi il WiFi, potrà essere riattivato solo da questa schermata.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : Questo dispositivo ha solo {} MB di RAM. La calibrazione della risonanza usa molta memoria e può causare un errore "Timer Too Close" nel firmware della stampante o un riavvio a metà test. Continuare comunque?
@@ -6493,6 +6491,8 @@ translations:
   This spool's details haven't loaded from Spoolman yet. Try again.: 'I dettagli di questa bobina non sono ancora stati caricati da Spoolman. Riprova.'
   This strip did not print.: Questa striscia non è stata stampata.
   This system does not support bypass mode: 'Questo sistema non supporta la modalità bypass'
+  ? This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
+  : "Questo toglie da printer.cfg le righe include delle macro di ausilio, svuota i loro file e riavvia Klipper. Gli aiuti di stampa, il timelapse per livello e qualsiasi [save_variables] aggiunto da HelixScreen smettono di funzionare, così come le tue macro che chiamano comandi HELIX_."
   This theme: Questo tema
   'This tool has no number with a T command: assign it one first': 'Questo strumento non ha un numero con comando T: assegnagliene uno prima'
   This tool probes each bed screw and tells you how much to adjust.: Questo strumento sonda ogni vite del piano e indica quanto regolare.

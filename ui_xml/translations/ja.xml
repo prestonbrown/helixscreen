@@ -1569,7 +1569,6 @@
   <translation tag="Delete the history record for {}?" ja="{} の履歴記録を削除しますか？"/>
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." ja="レイヤーインデックスを削除しますか？再解析されるまで、プレビューは各ファイルを読み直します。"/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." ja="古いログを削除しますか？使用中のログは残り、デバッグバンドルは引き続き使えます。"/>
-  <translation tag="Delete them and restart Klipper" ja="削除して Klipper を再起動します"/>
   <translation tag="Delete {}?" ja="{} を削除しますか?"/>
   <translation tag="Delta:" ja="差分:"/>
   <translation tag="Density" ja="密度"/>
@@ -2550,7 +2549,6 @@
   <translation tag="Help Improve HelixScreen" ja="HelixScreen の改善にご協力ください"/>
   <translation tag="Help improve HelixScreen?" ja="HelixScreenの改善に協力しますか？"/>
   <translation tag="Helper Macros" ja="ヘルパーマクロ"/>
-  <translation tag="Helper Macros Not Removed" ja="ヘルパーマクロは削除されていません"/>
   <translation tag="Helper macros already installed" ja="ヘルパーマクロはすでにインストールされています"/>
   <translation tag="Helper macros are not installed" ja="ヘルパーマクロはインストールされていません"/>
   <translation tag="Helper macros are up to date" ja="ヘルパーマクロは最新です"/>
@@ -3254,7 +3252,6 @@
   <translation tag="Macros" ja="マクロ"/>
   <translation tag="Macros installed - restart pending" ja="マクロをインストールしました - 再起動は保留中"/>
   <translation tag="Macros installed. Restart Klipper after the print to activate them." ja="マクロをインストールしました。印刷後に Klipper を再起動すると有効になります。"/>
-  <translation tag="Macros removed, but Klipper did not restart. Restart it to finish." ja="マクロを削除しましたが、Klipper が再起動しませんでした。再起動して完了してください。"/>
   <translation tag="Macros removed. Restart Klipper after the print to finish." ja="マクロを削除しました。完了するには印刷後に Klipper を再起動してください。"/>
   <translation tag="Macros updated. Restart Klipper after the print to activate them." ja="マクロを更新しました。印刷後に Klipper を再起動すると有効になります。"/>
   <translation tag="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities." ja="マクロ、G-code コンソール、キャリブレーションツール（PID、入力シェイパー、Z オフセット）、ファームウェア更新、開発者向けユーティリティ。"/>
@@ -4575,10 +4572,12 @@
   <translation tag="Remove the spools" ja="スプールを取り出す"/>
   <translation tag="Remove the spools from the bed" ja="ベッドからスプールを取り出す"/>
   <translation tag="Remove the spools now?" ja="今スプールを取り出しますか?"/>
+  <translation tag="Remove them and restart Klipper" ja="削除して Klipper を再起動します"/>
   <translation tag="Remove tool" ja="ツールを取り外す"/>
   <translation tag="Remove whatever blocks the axis and home again before resuming." ja="軸の動きを妨げているものを取り除き、再開する前に再度ホーミングしてください。"/>
   <translation tag="Remove your tags for this image?" ja="この画像のタグを削除しますか？"/>
   <translation tag="Remove your tags for this image? Its chips go back to the shipped positions." ja="この画像のタグを削除しますか？チップは出荷時の位置に戻ります。"/>
+  <translation tag="Removed, restart Klipper" ja="削除済み、Klipper を再起動してください"/>
   <translation tag="Rename" ja="名前を変更"/>
   <translation tag="Rename Fan" ja="ファン名を変更"/>
   <translation tag="Rename Mesh Profile" ja="メッシュプロファイルの名前を変更"/>
@@ -5814,6 +5813,7 @@
   <translation tag="The heater will cycle on and off several times." ja="ヒーターは数回オン/オフを繰り返します。"/>
   <translation tag="The height where the left side is cleanest, then where the front is." ja="左側が最もきれいな高さ、次に手前が最もきれいな高さ。"/>
   <translation tag="The helper macros are installed and activate after Klipper restarts." ja="ヘルパーマクロはインストール済みで、Klipper の再起動後に有効になります。"/>
+  <translation tag="The helper macros are removed and stop after Klipper restarts." ja="ヘルパーマクロは削除済みで、Klipper の再起動後に停止します。"/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." ja="ホストコンピューターが制御ボードへ時間内に移動を送れませんでした。通常は過負荷が原因です: CPU やスワップの使用率が高い、SD カードが遅い、電源が不安定、またはウェブカメラの配信です。"/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." ja="ホストがこのボードから数秒間応答を受け取りませんでした: USB または CAN ケーブルの緩みや故障、ボードの電源喪失、または終端のない CAN バスです。"/>
   <translation tag="The hub is clear. {} can load now." ja="ハブが空きました。{}を装填できます。"/>
@@ -6156,7 +6156,6 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." ja="このチェックはKlipperの共振テストを各ベルトパスに沿って実行し、2つの応答を比較します。バランスの取れたベルトは同じ形の曲線になり、ピークが同じ周波数に現れます。&#10;&#10;各スイープには数分かかり、ツールヘッドが動きます。実行中はプリンターから離れてください。"/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." ja="エンドレススプールの予備をすべて消去します。エンドレススプールを再設定するまで、フィラメント切れで印刷が停止します。"/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." ja="このコールドプルでは、このツールヘッドにロードされているフィラメントを使います。エクストルーダーとフィラメント経路の上部を手で操作できる必要があります。"/>
-  <translation tag="This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." ja="ヘルパーマクロのファイルと printer.cfg の include 行を削除し、Klipper を再起動します。印刷ヘルパー、レイヤー方式のタイムラプス、HelixScreen が追加した [save_variables] は使えなくなり、HELIX_ コマンドを使うご自身のマクロも動作しなくなります。"/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." ja="このデバイスには有線ネットワーク接続がありません。WiFiをオフにすると、この画面からのみオンに戻せます。"/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" ja="このデバイスの RAM は {} MB しかありません。共振キャリブレーションはメモリを大量に消費し、プリンターのファームウェアが &quot;Timer Too Close&quot; エラーを報告したり、テスト中に再起動したりする可能性があります。それでも続行しますか？"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" ja="このデバイスの RAM は非常に少ないです。共振キャリブレーションはメモリを大量に消費し、&quot;Timer Too Close&quot; エラーを引き起こす可能性があります。それでも続行しますか？"/>
@@ -6259,6 +6258,7 @@
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." ja="このスプールの詳細はまだ Spoolman から読み込まれていません。もう一度お試しください。"/>
   <translation tag="This strip did not print." ja="このストリップは印刷されませんでした。"/>
   <translation tag="This system does not support bypass mode" ja="このシステムはバイパスモードに対応していません"/>
+  <translation tag="This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." ja="printer.cfg からヘルパーマクロの include 行を取り除き、マクロのファイルを空にして、Klipper を再起動します。印刷ヘルパー、レイヤー方式のタイムラプス、HelixScreen が追加した [save_variables] は使えなくなり、HELIX_ コマンドを使うご自身のマクロも動作しなくなります。"/>
   <translation tag="This theme" ja="このテーマ"/>
   <translation tag="This tool has no number with a T command: assign it one first" ja="このツールには T コマンドの番号がありません: 先に番号を割り当ててください"/>
   <translation tag="This tool probes each bed screw and tells you how much to adjust." ja="このツールは各ベッドネジをプローブし、どのくらい調整が必要かを教えます。"/>

@@ -1569,7 +1569,6 @@
   <translation tag="Delete the history record for {}?" zh="删除 {} 的历史记录？"/>
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." zh="删除图层索引？在文件重新分析之前，预览会重新读取每个文件。"/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." zh="删除已轮转的旧日志？正在使用的日志会保留，调试捆绑包仍可使用。"/>
-  <translation tag="Delete them and restart Klipper" zh="删除并重启 Klipper"/>
   <translation tag="Delete {}?" zh="删除 {}?"/>
   <translation tag="Delta:" zh="差值："/>
   <translation tag="Density" zh="密度"/>
@@ -2550,7 +2549,6 @@
   <translation tag="Help Improve HelixScreen" zh="帮助改进 HelixScreen"/>
   <translation tag="Help improve HelixScreen?" zh="帮助改进 HelixScreen？"/>
   <translation tag="Helper Macros" zh="帮助宏"/>
-  <translation tag="Helper Macros Not Removed" zh="帮助宏未移除"/>
   <translation tag="Helper macros already installed" zh="帮助宏已安装"/>
   <translation tag="Helper macros are not installed" zh="帮助宏未安装"/>
   <translation tag="Helper macros are up to date" zh="帮助宏已是最新版本"/>
@@ -3254,7 +3252,6 @@
   <translation tag="Macros" zh="宏"/>
   <translation tag="Macros installed - restart pending" zh="宏已安装 - 重启待执行"/>
   <translation tag="Macros installed. Restart Klipper after the print to activate them." zh="宏已安装。打印结束后重启 Klipper 即可启用。"/>
-  <translation tag="Macros removed, but Klipper did not restart. Restart it to finish." zh="宏已移除，但 Klipper 未重启。请重启以完成。"/>
   <translation tag="Macros removed. Restart Klipper after the print to finish." zh="宏已移除。打印结束后请重启 Klipper 以完成。"/>
   <translation tag="Macros updated. Restart Klipper after the print to activate them." zh="宏已更新。打印结束后重启 Klipper 即可启用。"/>
   <translation tag="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities." zh="宏、G-code 控制台、校准工具（PID、输入整形、Z 偏移）、固件更新以及开发者实用工具。"/>
@@ -4575,10 +4572,12 @@
   <translation tag="Remove the spools" zh="取下料盘"/>
   <translation tag="Remove the spools from the bed" zh="从热床上取下料盘"/>
   <translation tag="Remove the spools now?" zh="现在取下料盘吗?"/>
+  <translation tag="Remove them and restart Klipper" zh="移除并重启 Klipper"/>
   <translation tag="Remove tool" zh="取下工具"/>
   <translation tag="Remove whatever blocks the axis and home again before resuming." zh="请移除阻挡该轴的物体，并在恢复前重新归位。"/>
   <translation tag="Remove your tags for this image?" zh="删除此图片的标记？"/>
   <translation tag="Remove your tags for this image? Its chips go back to the shipped positions." zh="删除此图片的标记？标签将回到出厂位置。"/>
+  <translation tag="Removed, restart Klipper" zh="已移除，请重启 Klipper"/>
   <translation tag="Rename" zh="重命名"/>
   <translation tag="Rename Fan" zh="重命名风扇"/>
   <translation tag="Rename Mesh Profile" zh="重命名网格配置"/>
@@ -5814,6 +5813,7 @@
   <translation tag="The heater will cycle on and off several times." zh="加热器将多次开关循环。"/>
   <translation tag="The height where the left side is cleanest, then where the front is." zh="左侧最干净的高度，然后是前面最干净的高度。"/>
   <translation tag="The helper macros are installed and activate after Klipper restarts." zh="帮助宏已安装，将在 Klipper 重启后启用。"/>
+  <translation tag="The helper macros are removed and stop after Klipper restarts." zh="帮助宏已移除，Klipper 重启后停止生效。"/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." zh="主机未能及时向控制板发送移动指令，通常是因为负载过高：CPU 或交换空间占用高、SD 卡太慢、电源不稳，或正在推送摄像头视频流。"/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." zh="主机已有数秒未收到此主板的任何消息：USB 或 CAN 线缆松动或损坏、主板断电，或 CAN 总线缺少终端电阻。"/>
   <translation tag="The hub is clear. {} can load now." zh="集线器已空闲。{}现在可以加载。"/>
@@ -6156,7 +6156,6 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." zh="此检查会沿每条皮带路径运行 Klipper 的共振测试，并比较两个响应。平衡的皮带会给出形状相同、峰值位于相同频率的曲线。&#10;&#10;每次扫频需要几分钟并会移动工具头；运行期间请远离打印机。"/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." zh="这会清除所有无限料盘备用设置。在重新设置无限料盘之前，耗材用尽时打印将停止。"/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." zh="本次冷拉清理使用此工具头中已装载的耗材。挤出机及耗材路径顶部必须能用手够到。"/>
-  <translation tag="This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." zh="这会删除帮助宏文件及 printer.cfg 中对应的 include 行，然后重启 Klipper。打印辅助功能、按层模式延时摄影，以及 HelixScreen 添加的 [save_variables] 将停止工作，调用 HELIX_ 命令的自定义宏也一样。"/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." zh="此设备没有有线网络连接。关闭 WiFi 后，只能在此界面重新开启。"/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" zh="此设备仅有 {} MB 内存。共振校准会占用大量内存，可能导致打印机固件报告 &quot;Timer Too Close&quot; 错误或在测试中途重启。仍要继续吗？"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" zh="此设备内存极少。共振校准会占用大量内存，可能导致 &quot;Timer Too Close&quot; 错误。仍要继续吗？"/>
@@ -6259,6 +6258,7 @@
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." zh="此料盘的详细信息尚未从 Spoolman 加载。请重试。"/>
   <translation tag="This strip did not print." zh="这条测试条没有打印。"/>
   <translation tag="This system does not support bypass mode" zh="此系统不支持旁通模式"/>
+  <translation tag="This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." zh="这会从 printer.cfg 中去掉帮助宏的 include 行，清空宏文件，然后重启 Klipper。打印辅助功能、按层模式延时摄影，以及 HelixScreen 添加的 [save_variables] 将停止工作，调用 HELIX_ 命令的自定义宏也一样。"/>
   <translation tag="This theme" zh="此主题"/>
   <translation tag="This tool has no number with a T command: assign it one first" zh="此工具没有带 T 命令的编号：请先分配一个"/>
   <translation tag="This tool probes each bed screw and tells you how much to adjust." zh="此工具探测每个热床螺丝并告诉您需要调整多少。"/>

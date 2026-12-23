@@ -1626,7 +1626,6 @@
   <translation tag="Delete the history record for {}?" ru="Удалить запись истории для {}?"/>
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." ru="Удалить индексы слоёв? Предпросмотр будет заново читать каждый файл, пока он не будет проанализирован снова."/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." ru="Удалить старые журналы? Используемые журналы сохранятся, пакеты диагностики продолжат работать."/>
-  <translation tag="Delete them and restart Klipper" ru="Удалить их и перезапустить Klipper"/>
   <translation tag="Delete {}?" ru="Удалить {}?"/>
   <translation tag="Delta:" ru="Дельта:"/>
   <translation tag="Density" ru="Плотность"/>
@@ -2610,7 +2609,6 @@
   <translation tag="Help Improve HelixScreen" ru="Помогите улучшить HelixScreen"/>
   <translation tag="Help improve HelixScreen?" ru="Помочь улучшить HelixScreen?"/>
   <translation tag="Helper Macros" ru="Вспомогательные макросы"/>
-  <translation tag="Helper Macros Not Removed" ru="Вспомогательные макросы не удалены"/>
   <translation tag="Helper macros already installed" ru="Вспомогательные макросы уже установлены"/>
   <translation tag="Helper macros are not installed" ru="Вспомогательные макросы не установлены"/>
   <translation tag="Helper macros are up to date" ru="Вспомогательные макросы актуальны"/>
@@ -3314,7 +3312,6 @@
   <translation tag="Macros" ru="Макросы"/>
   <translation tag="Macros installed - restart pending" ru="Макросы установлены - ожидается перезапуск"/>
   <translation tag="Macros installed. Restart Klipper after the print to activate them." ru="Макросы установлены. Перезапустите Klipper после печати, чтобы активировать их."/>
-  <translation tag="Macros removed, but Klipper did not restart. Restart it to finish." ru="Макросы удалены, но Klipper не перезапустился. Перезапустите его, чтобы завершить."/>
   <translation tag="Macros removed. Restart Klipper after the print to finish." ru="Макросы удалены. Перезапустите Klipper после печати, чтобы завершить."/>
   <translation tag="Macros updated. Restart Klipper after the print to activate them." ru="Макросы обновлены. Перезапустите Klipper после печати, чтобы активировать их."/>
   <translation tag="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities." ru="Макросы, консоль G-code, инструменты калибровки (PID, Input Shaper, Z-смещение), обновления прошивки и утилиты для разработчиков."/>
@@ -4647,10 +4644,12 @@
   <translation tag="Remove the spools" ru="Снимите катушки"/>
   <translation tag="Remove the spools from the bed" ru="Снимите катушки со стола"/>
   <translation tag="Remove the spools now?" ru="Снять катушки сейчас?"/>
+  <translation tag="Remove them and restart Klipper" ru="Удалить их и перезапустить Klipper"/>
   <translation tag="Remove tool" ru="Снять инструмент"/>
   <translation tag="Remove whatever blocks the axis and home again before resuming." ru="Уберите то, что мешает оси, и снова выполните парковку перед продолжением."/>
   <translation tag="Remove your tags for this image?" ru="Удалить ваши отметки для этого изображения?"/>
   <translation tag="Remove your tags for this image? Its chips go back to the shipped positions." ru="Удалить ваши отметки для этого изображения? Метки вернутся на исходные места."/>
+  <translation tag="Removed, restart Klipper" ru="Удалены, перезапустите Klipper"/>
   <translation tag="Rename" ru="Переименовать"/>
   <translation tag="Rename Fan" ru="Переименовать вентилятор"/>
   <translation tag="Rename Mesh Profile" ru="Переименовать профиль сетки"/>
@@ -5886,6 +5885,7 @@
   <translation tag="The heater will cycle on and off several times." ru="Нагреватель будет несколько раз включаться и выключаться."/>
   <translation tag="The height where the left side is cleanest, then where the front is." ru="Высота, на которой левая сторона чище всего, затем высота для передней."/>
   <translation tag="The helper macros are installed and activate after Klipper restarts." ru="Вспомогательные макросы установлены и активируются после перезапуска Klipper."/>
+  <translation tag="The helper macros are removed and stop after Klipper restarts." ru="Вспомогательные макросы удалены и перестанут работать после перезапуска Klipper."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." ru="Хост-компьютер не отправил перемещения плате управления вовремя, обычно из-за перегрузки: высокая загрузка CPU или swap, медленная SD-карта, нестабильное питание или поток с веб-камеры."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." ru="Хост несколько секунд не получал ответа от этой платы: ослаблен или неисправен кабель USB или CAN, плата потеряла питание или у шины CAN нет терминатора."/>
   <translation tag="The hub is clear. {} can load now." ru="Хаб свободен. {} теперь можно загрузить."/>
@@ -6228,7 +6228,6 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." ru="Эта проверка запускает резонансный тест Klipper по каждому пути ремня и сравнивает два отклика. Сбалансированные ремни дают кривые одинаковой формы с пиками на одних и тех же частотах.&#10;&#10;Каждый свип занимает несколько минут и перемещает печатающую головку; держитесь подальше от принтера во время работы."/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." ru="Это очистит все резервы бесконечной катушки. Печать будет останавливаться при окончании филамента, пока вы снова не настроите бесконечную катушку."/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." ru="Для этой холодной протяжки используется филамент, загруженный в эту головку. Экструдер и верх пути филамента должны быть доступны рукой."/>
-  <translation tag="This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." ru="Файлы вспомогательных макросов и их строки include будут удалены из printer.cfg, затем Klipper перезапустится. Помощники печати, послойный таймлапс и любой [save_variables], добавленный HelixScreen, перестанут работать, как и ваши макросы, вызывающие команды HELIX_."/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." ru="У этого устройства нет проводного подключения к сети. Если выключить WiFi, включить его обратно можно будет только с этого экрана."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" ru="На этом устройстве всего {} МБ ОЗУ. Калибровка резонансов требует много памяти и может привести к тому, что прошивка принтера сообщит об ошибке &quot;Timer Too Close&quot; или перезапустится во время теста. Всё равно продолжить?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" ru="На этом устройстве очень мало ОЗУ. Калибровка резонансов требует много памяти и может вызвать ошибку &quot;Timer Too Close&quot;. Всё равно продолжить?"/>
@@ -6331,6 +6330,7 @@
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." ru="Данные этой катушки ещё не загружены из Spoolman. Повторите попытку."/>
   <translation tag="This strip did not print." ru="Эта полоска не напечаталась."/>
   <translation tag="This system does not support bypass mode" ru="Эта система не поддерживает режим обхода"/>
+  <translation tag="This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." ru="Строки include вспомогательных макросов будут убраны из printer.cfg, файлы макросов очищены, затем Klipper перезапустится. Помощники печати, послойный таймлапс и любой [save_variables], добавленный HelixScreen, перестанут работать, как и ваши макросы, вызывающие команды HELIX_."/>
   <translation tag="This theme" ru="Эта тема"/>
   <translation tag="This tool has no number with a T command: assign it one first" ru="У этого инструмента нет номера с командой T: сначала назначьте его"/>
   <translation tag="This tool probes each bed screw and tells you how much to adjust." ru="Этот инструмент проверяет каждый винт стола и показывает, насколько его нужно отрегулировать."/>

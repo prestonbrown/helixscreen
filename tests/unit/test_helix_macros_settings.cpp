@@ -230,34 +230,55 @@ TEST_CASE_METHOD(MacrosSettingsFixture,
          {"helix_macros.cfg", "m"}});
     state().set_hardware(discovery_with(helix::MacroManager::pack_section_names()));
     REQUIRE(macros_status() == 1);
-    const auto removed = [&] {
-        const auto& d = api_.files_mock().deleted_files();
-        return std::find(d.begin(), d.end(), "config/helix_macros.cfg") != d.end();
+    const auto emptied = [&] {
+        return api_.get_uploaded_config("helix_macros.cfg").value_or("") == helix::kRemovedFileText;
     };
-
-    SECTION("idle: files go, then Klipper restarts") {
+    const auto tap_and_open_dialog = [&] {
         AdvancedPanelTestAccess::tap_macros_uninstall_row(panel);
         process_lvgl(50);
         REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+    };
+
+    SECTION("idle: files emptied, Klipper restarts, the row waits for the restart") {
+        tap_and_open_dialog();
         confirm_install();
-        CHECK(removed());
+        CHECK(emptied());
         CHECK(restart_sent());
+        CHECK(macros_status() == 4);
+        // Discovery after the restart: the macros are gone.
+        state().set_hardware(discovery_with({"gcode_macro START_PRINT", "bed_mesh"}));
+        CHECK(macros_status() == 0);
     }
     SECTION("a print: the row is refused before it asks") {
         set_job_holds(1);
         AdvancedPanelTestAccess::tap_macros_uninstall_row(panel);
         process_lvgl(50);
         CHECK(ModalStack::instance().top_dialog() == nullptr);
-        CHECK_FALSE(removed());
+        CHECK_FALSE(emptied());
         CHECK_FALSE(restart_sent());
     }
     SECTION("a print starting while the dialog is open: nothing is removed") {
-        AdvancedPanelTestAccess::tap_macros_uninstall_row(panel);
-        process_lvgl(50);
+        tap_and_open_dialog();
         set_job_holds(1);
         confirm_install();
-        CHECK_FALSE(removed());
+        CHECK_FALSE(emptied());
         CHECK_FALSE(restart_sent());
+    }
+    SECTION("a print starting during the removal: no restart until it ends, then the offer") {
+        tap_and_open_dialog();
+        lv_obj_send_event(lv_obj_find_by_name(ModalStack::instance().top_dialog(), "btn_primary"),
+                          LV_EVENT_CLICKED, nullptr);
+        set_job_holds(1); // the removal's steps are still queued
+        settle();
+        CHECK(emptied());
+        CHECK_FALSE(restart_sent());
+        CHECK(macros_status() == 4);
+
+        set_job_holds(0);
+        settle();
+        REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+        confirm_install(); // the offer's Restart Now button
+        CHECK(restart_sent());
     }
 }
 

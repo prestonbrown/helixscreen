@@ -209,25 +209,23 @@ std::string with_include_after_last(const std::string& content, const std::strin
     return include_line(filename) + "\n" + content;
 }
 
-/// The path a live `[include ...]` line names, read as Klipper reads it: a
-/// trailing " #" or " ;" comment cut, whitespace trimmed, a leading "./"
-/// dropped. Empty for a comment, a blank line or any other line.
+/// The path a live `[include ...]` line names, read as Klipper reads it: cut at
+/// any '#', the text up to the closing ']', trimmed, a leading "./" dropped.
+/// Empty for a comment, a blank line or any other line.
 std::string include_target(std::string_view raw) {
-    std::string line(raw);
-    for (size_t i = 1; i < line.size(); ++i) {
-        if ((line[i] == '#' || line[i] == ';') && (line[i - 1] == ' ' || line[i - 1] == '\t')) {
-            line.resize(i);
-            break;
-        }
-    }
+    const std::string_view line = raw.substr(0, raw.find('#'));
     const std::string_view t = helix::text_io::trim(line);
     constexpr std::string_view kOpen = "[include";
-    if (t.size() < kOpen.size() + 2 || t.back() != ']' ||
+    if (t.size() < kOpen.size() + 2 ||
         helix::text_io::to_lower(std::string(t.substr(0, kOpen.size()))) != kOpen ||
         (t[kOpen.size()] != ' ' && t[kOpen.size()] != '\t')) {
         return {};
     }
-    std::string path(helix::text_io::trim(t.substr(kOpen.size(), t.size() - kOpen.size() - 1)));
+    const size_t close = t.find(']', kOpen.size());
+    if (close == std::string_view::npos) {
+        return {};
+    }
+    std::string path(helix::text_io::trim(t.substr(kOpen.size(), close - kOpen.size())));
     while (path.rfind("./", 0) == 0) {
         path.erase(0, 2);
     }
@@ -245,26 +243,6 @@ bool has_include(const std::string& content, const std::string& filename) {
         }
     }
     return false;
-}
-
-/// The first live include in @p content that names one of @p files, as its
-/// own path or the last part of a longer one (another file's include is
-/// relative to that file's folder). Empty when there is none.
-std::string include_of_any(const std::string& content, const std::vector<std::string>& files) {
-    std::istringstream input(content);
-    std::string line;
-    while (std::getline(input, line)) {
-        const std::string target = include_target(line);
-        for (const auto& f : files) {
-            if (!target.empty() &&
-                (target == f || (target.size() > f.size() &&
-                                 target.compare(target.size() - f.size(), f.size(), f) == 0 &&
-                                 target[target.size() - f.size() - 1] == '/'))) {
-                return std::string(helix::text_io::trim(line));
-            }
-        }
-    }
-    return {};
 }
 
 /// printer.cfg with both includes the install needs. The skip wrappers go on
@@ -444,6 +422,20 @@ void MacroManager::update_files(SuccessCallback on_success, ErrorCallback on_err
     api_.transfers().download_file(
         "config", kHelixMacrosFilename,
         [this, token, on_success, on_error](const std::string& installed) {
+            if (is_removed_file(installed)) {
+                // Removed, not installed: an update would bring the macros back.
+                spdlog::warn("[HelixMacroManager] {} was removed; not updating it",
+                             kHelixMacrosFilename);
+                token.defer("MacroManager::update_removed", [on_error]() {
+                    MoonrakerError err;
+                    err.type = MoonrakerErrorType::FILE_NOT_FOUND;
+                    err.message = "Helper macros were removed";
+                    if (on_error) {
+                        on_error(err);
+                    }
+                });
+                return;
+            }
             token.defer("MacroManager::update_stage",
                         [this, keep = find_timelapse_include(installed),
                          save_vars = find_save_variables(installed), on_success,
@@ -504,6 +496,17 @@ void MacroManager::include_timelapse_macros(const std::string& repo_dir, Success
     api_.transfers().download_file(
         "config", kHelixMacrosFilename,
         [this, token, line, on_success, on_error](const std::string& content) {
+            if (is_removed_file(content)) {
+                token.defer("MacroManager::timelapse_include_removed", [on_error]() {
+                    MoonrakerError err;
+                    err.type = MoonrakerErrorType::FILE_NOT_FOUND;
+                    err.message = "Helper macros were removed";
+                    if (on_error) {
+                        on_error(err);
+                    }
+                });
+                return;
+            }
             if (has_timelapse_include(content)) {
                 spdlog::info("[HelixMacroManager] {} already includes the timelapse macros",
                              kHelixMacrosFilename);
@@ -688,18 +691,19 @@ void MacroManager::uninstall(SuccessCallback on_success, ErrorCallback on_error)
 
     auto token = lifetime_.token();
 
-    // Includes first, files after: a printer.cfg that still names a deleted
-    // file stops Klipper from starting, while leftover files are harmless, so
-    // a retry after a partial run finishes the job. Restarting Klipper is the
-    // caller's call: it knows whether a print is running.
+    // printer.cfg first (backed up), the files after. The files are emptied, not
+    // deleted: an include of them that this does not find, in another file or
+    // spelled another way, must still load. A failure after the first step leaves
+    // Klipper starting on the old files, and a retry finishes the job. Restarting
+    // Klipper is the caller's call: it knows whether a print is running.
     remove_include_from_config(
-        {kHelixMacrosFilename, skip_wrappers::FILENAME}, true,
+        {kHelixMacrosFilename, skip_wrappers::FILENAME},
         [this, token, on_success, on_error]() {
-            token.defer("MacroManager::uninstall_delete", [this, on_success, on_error]() {
-                delete_macro_file(
+            token.defer("MacroManager::uninstall_empty", [this, on_success, on_error]() {
+                empty_macro_file(
                     kHelixMacrosFilename,
                     [this, on_success, on_error]() {
-                        delete_macro_file(skip_wrappers::FILENAME, on_success, on_error);
+                        empty_macro_file(skip_wrappers::FILENAME, on_success, on_error);
                     },
                     on_error);
             });
@@ -712,7 +716,7 @@ void MacroManager::remove_skips(SuccessCallback on_success, ErrorCallback on_err
 
     auto token = lifetime_.token();
     remove_include_from_config(
-        {skip_wrappers::FILENAME}, false,
+        {skip_wrappers::FILENAME},
         [this, token, on_success, on_error]() {
             token.defer("MacroManager::remove_skips_delete", [this, on_success, on_error]() {
                 delete_macro_file(skip_wrappers::FILENAME, on_success, on_error);
@@ -905,8 +909,7 @@ void MacroManager::write_printer_cfg_with_backup(const std::string& original,
 }
 
 void MacroManager::remove_include_from_config(std::vector<std::string> filenames,
-                                              bool check_other_files, SuccessCallback on_success,
-                                              ErrorCallback on_error) {
+                                              SuccessCallback on_success, ErrorCallback on_error) {
     spdlog::info("[HelixMacroManager] Removing include lines from printer.cfg");
 
     auto token = lifetime_.token();
@@ -915,21 +918,15 @@ void MacroManager::remove_include_from_config(std::vector<std::string> filenames
         "config", "printer.cfg",
         // Download success - runs on the HTTP bg thread: parse here, then hop
         // to main for everything that touches api_.
-        [this, token, filenames, check_other_files, on_success,
-         on_error](const std::string& content) {
+        [this, token, filenames, on_success, on_error](const std::string& content) {
             std::string modified_content = without_includes(content, filenames);
             if (modified_content == content) {
                 spdlog::info("[HelixMacroManager] Include lines not found in printer.cfg");
-                // Loaded macros with no include here come from another file; deleting
-                // theirs would stop Klipper from starting.
-                token.defer("MacroManager::include_not_found",
-                            [this, filenames, check_other_files, on_success, on_error]() {
-                                if (check_other_files && hardware_.has_helix_macros()) {
-                                    find_includes_elsewhere(filenames, on_success, on_error);
-                                } else if (on_success) {
-                                    on_success();
-                                }
-                            });
+                token.defer("MacroManager::include_not_found", [on_success]() {
+                    if (on_success) {
+                        on_success();
+                    }
+                });
                 return;
             }
             token.defer("MacroManager::remove_include_upload",
@@ -947,101 +944,6 @@ void MacroManager::remove_include_from_config(std::vector<std::string> filenames
                                 on_error(err);
                             }
                         }));
-}
-
-namespace {
-
-/// The error that stops an uninstall, saying what to do about it.
-MoonrakerError uninstall_blocked(const std::string& message) {
-    MoonrakerError err;
-    err.type = MoonrakerErrorType::VALIDATION_ERROR;
-    err.method = kUninstallBlockedMethod;
-    err.message = message;
-    return err;
-}
-
-bool is_config_text_file(const std::string& path) {
-    const auto ends = [&](const char* ext) {
-        const std::string e(ext);
-        return path.size() > e.size() && path.compare(path.size() - e.size(), e.size(), e) == 0;
-    };
-    return ends(".cfg") || ends(".conf");
-}
-
-} // namespace
-
-void MacroManager::find_includes_elsewhere(std::vector<std::string> filenames,
-                                           SuccessCallback on_clear, ErrorCallback on_error) {
-    spdlog::info("[HelixMacroManager] Looking for other config files that include the macros");
-    auto token = lifetime_.token();
-    api_.files().list_files(
-        "config", "", true,
-        [this, token, filenames, on_clear, on_error](const std::vector<FileInfo>& listing) {
-            std::vector<std::string> candidates;
-            for (const auto& f : listing) {
-                const std::string& path = f.path.empty() ? f.filename : f.path;
-                if (!f.is_dir && path != "printer.cfg" && is_config_text_file(path) &&
-                    std::find(filenames.begin(), filenames.end(), path) == filenames.end()) {
-                    candidates.push_back(path);
-                }
-            }
-            token.defer(
-                "MacroManager::scan_includes",
-                [this, filenames, candidates = std::move(candidates), on_clear, on_error]() {
-                    scan_for_include(filenames, candidates, 0, on_clear, on_error);
-                });
-        },
-        lifetime_.bg_cb("MacroManager::scan_list_failed", [on_error](const MoonrakerError& err) {
-            spdlog::warn("[HelixMacroManager] Could not list config files: {}", err.message);
-            if (on_error) {
-                on_error(
-                    uninstall_blocked("Could not check whether another config file includes the "
-                                      "helper macros, so nothing was removed. Remove their "
-                                      "[include] lines from your config files first."));
-            }
-        }));
-}
-
-void MacroManager::scan_for_include(std::vector<std::string> filenames,
-                                    std::vector<std::string> candidates, size_t index,
-                                    SuccessCallback on_clear, ErrorCallback on_error) {
-    if (index >= candidates.size()) {
-        if (on_clear) {
-            on_clear();
-        }
-        return;
-    }
-    auto token = lifetime_.token();
-    const std::string path = candidates[index];
-    api_.transfers().download_file(
-        "config", path,
-        [this, token, filenames, candidates, index, path, on_clear,
-         on_error](const std::string& content) {
-            const std::string line = include_of_any(content, filenames);
-            token.defer("MacroManager::scan_next", [this, filenames, candidates, index, path, line,
-                                                    on_clear, on_error]() {
-                if (!line.empty()) {
-                    spdlog::warn("[HelixMacroManager] {} still includes the helper macros", path);
-                    if (on_error) {
-                        on_error(uninstall_blocked("Nothing was removed: " + path +
-                                                   " still has \"" + line +
-                                                   "\". Take that line out, then try "
-                                                   "again."));
-                    }
-                    return;
-                }
-                scan_for_include(filenames, candidates, index + 1, on_clear, on_error);
-            });
-        },
-        lifetime_.bg_cb(
-            "MacroManager::scan_read_failed", [path, on_error](const MoonrakerError& err) {
-                spdlog::warn("[HelixMacroManager] Could not read {}: {}", path, err.message);
-                if (on_error) {
-                    on_error(uninstall_blocked("Could not read " + path +
-                                               " to check for an [include] of "
-                                               "the helper macros, so nothing was removed."));
-                }
-            }));
 }
 
 void MacroManager::delete_macro_file(const std::string& filename, SuccessCallback on_success,
@@ -1070,6 +972,34 @@ void MacroManager::delete_macro_file(const std::string& filename, SuccessCallbac
                 on_error(err);
             }
         }));
+}
+
+void MacroManager::empty_macro_file(const std::string& filename, SuccessCallback on_success,
+                                    ErrorCallback on_error) {
+    auto token = lifetime_.token();
+    api_.transfers().download_file(
+        "config", filename,
+        [this, token, filename, on_success, on_error](const std::string&) {
+            token.defer("MacroManager::empty_write", [this, filename, on_success, on_error]() {
+                upload_macro_file(filename, kRemovedFileText, on_success, on_error);
+            });
+        },
+        lifetime_.bg_cb("MacroManager::empty_read_failed",
+                        [filename, on_success, on_error](const MoonrakerError& err) {
+                            // A file that is not there needs no emptying, and is not created.
+                            if (err.type == MoonrakerErrorType::FILE_NOT_FOUND) {
+                                spdlog::debug("[HelixMacroManager] {} is not there", filename);
+                                if (on_success) {
+                                    on_success();
+                                }
+                            } else if (on_error) {
+                                on_error(err);
+                            }
+                        }));
+}
+
+bool MacroManager::is_removed_file(const std::string& content) {
+    return content.rfind(kRemovedFileText, 0) == 0;
 }
 
 } // namespace helix

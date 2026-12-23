@@ -422,7 +422,7 @@ TEST_CASE_METHOD(MacroStageFixture, "update_files adds the skips to an install t
     CHECK(backup_count() == 1);
 }
 
-TEST_CASE_METHOD(MacroStageFixture, "uninstall removes only our includes, then the files",
+TEST_CASE_METHOD(MacroStageFixture, "uninstall takes our includes out and empties the files",
                  "[config][install][skip_wrappers]") {
     std::string before =
         std::string("[include helix_skips.cfg]\n[include helix_macros.cfg]\n") + kPrinterCfg;
@@ -432,22 +432,24 @@ TEST_CASE_METHOD(MacroStageFixture, "uninstall removes only our includes, then t
 
     SECTION("both includes go") {}
     SECTION("only our lines go, every other byte stays") {
-        // Klipper's reading of an include: a trailing comment and "./" do not hide ours; a
-        // commented-out line, an include of the user's own and a missing final newline stay.
+        // A comment glued to the bracket, a space before it, "./", a commented-out line, the
+        // user's own include and a missing final newline.
         const std::string theirs =
             "# [include helix_macros.cfg]\n[include my_macros.cfg]\r\n[stepper_x]\nstep_pin: PB1";
-        before = "[include helix_macros.cfg] # note\n" + theirs + "\n[include ./helix_skips.cfg]\n";
+        before = "[include helix_macros.cfg]# note\n[include helix_macros.cfg] # note\n" + theirs +
+                 "\n[include ./helix_skips.cfg]\n";
         after = theirs + "\n";
     }
-    SECTION("a printer without helix_skips.cfg still finishes") {
-        // Moonraker answers a missing file with 400 "Invalid file path", not 404.
+    SECTION("a missing helix_skips.cfg is not created") {
         before = std::string("[include helix_macros.cfg]\n") + kPrinterCfg;
         files.erase("helix_skips.cfg");
+    }
+    SECTION("an include left in another file still has a file to load") {
+        files["extras/other.cfg"] = "[include helix_macros.cfg]\n";
     }
 
     files["printer.cfg"] = before;
     api_.set_config_files(files);
-    hardware_.parse_objects(json::array({"gcode_macro HELIX_READY"}));
 
     bool done = false;
     std::optional<MoonrakerError> error;
@@ -458,61 +460,16 @@ TEST_CASE_METHOD(MacroStageFixture, "uninstall removes only our includes, then t
     REQUIRE(done);
     CHECK(api_.get_uploaded_config("printer.cfg").value_or("") == after);
     CHECK(backup_count() == 1);
-    const auto& deleted = api_.files_mock().deleted_files();
-    CHECK(std::find(deleted.begin(), deleted.end(), "config/helix_macros.cfg") != deleted.end());
-}
-
-TEST_CASE_METHOD(MacroStageFixture, "uninstall never deletes a file something still includes",
-                 "[config][install][skip_wrappers]") {
-    // The macros are loaded, printer.cfg has no include of them, and another file may.
-    std::map<std::string, std::string> files = {
-        {"printer.cfg", kPrinterCfg},
-        {"helix_macros.cfg", "m"},
-        {"extras/other.cfg", "[include helix_macros.cfg]\n"}};
-    bool refused = true;
-    std::string line_named = "[include helix_macros.cfg]";
-
-    SECTION("another file includes the macros by name") {}
-    SECTION("a relative path into a folder counts") {
-        files["extras/other.cfg"] = "[include ../helix_macros.cfg] # mine\n";
-        line_named = "[include ../helix_macros.cfg]";
+    CHECK(api_.get_uploaded_config("helix_macros.cfg").value_or("") == helix::kRemovedFileText);
+    CHECK(api_.get_uploaded_config("helix_skips.cfg").has_value() ==
+          files.count("helix_skips.cfg"));
+    if (files.count("helix_skips.cfg")) {
+        CHECK(api_.get_uploaded_config("helix_skips.cfg").value() == helix::kRemovedFileText);
     }
-    SECTION("a glob include survives the deletion") {
-        files["extras/other.cfg"] = "[include *.cfg]\n";
-        refused = false;
-    }
-    SECTION("a retry after a half-finished run completes") {
-        files.erase("extras/other.cfg");
-        refused = false;
-    }
-    SECTION("a config file that cannot be read means nothing is deleted") {
-        api_.transfers_mock().set_config_file_error("extras/other.cfg",
-                                                    MoonrakerError{MoonrakerErrorType::UNKNOWN});
-        files["extras/other.cfg"] = "# empty\n";
-    }
-
-    api_.set_config_files(files);
-    hardware_.parse_objects(json::array({"gcode_macro HELIX_READY"}));
-
-    bool done = false;
-    std::optional<MoonrakerError> error;
-    manager_.uninstall([&] { done = true; }, [&](const MoonrakerError& err) { error = err; });
-    settle();
-
-    const auto& deleted = api_.files_mock().deleted_files();
-    if (refused || error.has_value()) {
-        REQUIRE(error.has_value());
-        CHECK_FALSE(done);
-        CHECK(error->method == helix::kUninstallBlockedMethod);
-        if (files["extras/other.cfg"] != "# empty\n") {
-            CHECK(error->message.find(line_named) != std::string::npos);
-        }
-        CHECK(deleted.empty());
-        CHECK(api_.get_uploaded_config("printer.cfg").value_or("") == kPrinterCfg);
-        CHECK(backup_count() == 0);
-    } else {
-        CHECK(done);
-        CHECK_FALSE(deleted.empty());
+    CHECK(api_.files_mock().deleted_files().empty());
+    if (files.count("extras/other.cfg")) {
+        CHECK(api_.get_uploaded_config("extras/other.cfg").value() ==
+              "[include helix_macros.cfg]\n");
     }
 }
 
@@ -531,7 +488,41 @@ TEST_CASE_METHOD(MacroStageFixture, "uninstall changes nothing when the printer.
     CHECK(error.has_value());
     CHECK_FALSE(done);
     CHECK(api_.get_uploaded_config("printer.cfg").value_or("") == with_include);
-    CHECK(api_.files_mock().deleted_files().empty());
+    CHECK(api_.get_uploaded_config("helix_macros.cfg").value_or("") == "m");
+    CHECK(api_.get_uploaded_config("helix_skips.cfg").value_or("") == "s");
+}
+
+TEST_CASE_METHOD(MacroStageFixture, "install after an uninstall writes the full files again",
+                 "[config][install][skip_wrappers]") {
+    api_.set_config_files(
+        {{"printer.cfg", std::string("[include helix_macros.cfg]\n") + kPrinterCfg},
+         {"helix_macros.cfg", "m"}});
+    hardware_.parse_objects(json::array({"gcode_macro HELIX_READY", "bed_mesh"}));
+
+    manager_.uninstall([] {}, [](const MoonrakerError&) {});
+    settle();
+    REQUIRE(api_.get_uploaded_config("helix_macros.cfg").value_or("") == helix::kRemovedFileText);
+    REQUIRE(api_.get_uploaded_config("printer.cfg").value_or("").find("helix_macros.cfg") ==
+            std::string::npos);
+
+    // After the restart the printer reports no macros; an update has nothing to refresh.
+    hardware_.parse_objects(json::array({"bed_mesh"}));
+    CHECK(manager_.get_status() == MacroInstallStatus::NOT_INSTALLED);
+    std::optional<MoonrakerError> update_error;
+    manager_.update_files([] {}, [&](const MoonrakerError& err) { update_error = err; });
+    settle();
+    CHECK(update_error.has_value());
+    CHECK(api_.get_uploaded_config("helix_macros.cfg").value_or("") == helix::kRemovedFileText);
+
+    bool installed = false;
+    manager_.install_files([&] { installed = true; }, [](const MoonrakerError&) {});
+    settle();
+    REQUIRE(installed);
+    const std::string macros = api_.get_uploaded_config("helix_macros.cfg").value_or("");
+    CHECK(macros.find("[gcode_macro HELIX_CLEAN_NOZZLE]") != std::string::npos);
+    CHECK(macros.find(helix::kRemovedFileText) == std::string::npos);
+    CHECK(api_.get_uploaded_config("printer.cfg").value_or("").find("[include helix_macros.cfg]") !=
+          std::string::npos);
 }
 
 TEST_CASE_METHOD(MacroManagerTestFixture,
@@ -596,12 +587,12 @@ TEST_CASE_METHOD(MacroStageFixture,
         CHECK(regenerated.find("[gcode_macro HELIX_CLEAN_NOZZLE]") != std::string::npos);
         CHECK(MacroManager::find_timelapse_include(regenerated) == kTimelapseLine);
     }
-    SECTION("uninstall removes it with the file") {
+    SECTION("uninstall empties the file, include and all") {
         manager_.uninstall([] {}, [](const MoonrakerError&) {});
         settle();
-        const auto& deleted = api_.files_mock().deleted_files();
-        CHECK(std::find(deleted.begin(), deleted.end(), "config/helix_macros.cfg") !=
-              deleted.end());
+        const std::string left = api_.get_uploaded_config("helix_macros.cfg").value_or("");
+        CHECK(left == helix::kRemovedFileText);
+        CHECK(MacroManager::find_timelapse_include(left).empty());
     }
 }
 

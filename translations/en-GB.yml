@@ -1676,7 +1676,6 @@ translations:
   Delete the history record for {}?: ''
   Delete the layer indexes? Previews read each file again until it is analyzed again.: Delete the layer indexes? Previews read each file again until it is analysed again.
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: ''
-  Delete them and restart Klipper: ''
   Delete {}?: ''
   'Delta:': ''
   Density: ''
@@ -2661,7 +2660,6 @@ translations:
   Help Improve HelixScreen: ''
   Help improve HelixScreen?: ''
   Helper Macros: ''
-  Helper Macros Not Removed: ''
   Helper macros already installed: ''
   Helper macros are not installed: ''
   Helper macros are up to date: ''
@@ -3360,7 +3358,6 @@ translations:
   Macros: ''
   Macros installed - restart pending: ''
   Macros installed. Restart Klipper after the print to activate them.: ''
-  Macros removed, but Klipper did not restart. Restart it to finish.: ''
   Macros removed. Restart Klipper after the print to finish.: ''
   Macros updated. Restart Klipper after the print to activate them.: ''
   'Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities.': ''
@@ -4695,10 +4692,12 @@ translations:
   Remove the spools: ''
   Remove the spools from the bed: ''
   Remove the spools now?: ''
+  Remove them and restart Klipper: ''
   Remove tool: ''
   Remove whatever blocks the axis and home again before resuming.: ''
   Remove your tags for this image?: ''
   Remove your tags for this image? Its chips go back to the shipped positions.: ''
+  Removed, restart Klipper: ''
   Rename: ''
   Rename Fan: ''
   Rename Mesh Profile: ''
@@ -5959,6 +5958,7 @@ translations:
   The heater will cycle on and off several times.: ''
   The height where the left side is cleanest, then where the front is.: ''
   The helper macros are installed and activate after Klipper restarts.: ''
+  The helper macros are removed and stop after Klipper restarts.: ''
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : ''
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -6334,8 +6334,6 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: ''
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : ''
-  ? This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
-  : ''
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: ''
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : ''
@@ -6455,6 +6453,8 @@ translations:
   This spool's details haven't loaded from Spoolman yet. Try again.: 'This spool''s details haven''t loaded from Spoolman yet. Try again.'
   This strip did not print.: ''
   This system does not support bypass mode: ''
+  ? This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands.
+  : ''
   This theme: ''
   'This tool has no number with a T command: assign it one first': ''
   This tool probes each bed screw and tells you how much to adjust.: ''

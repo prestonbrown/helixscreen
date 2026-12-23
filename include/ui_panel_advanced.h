@@ -157,18 +157,19 @@ class AdvancedPanel : public PanelBase {
     /// pending for the print-complete offer.
     void run_helix_macros_stage(bool update);
 
-    /// The confirmed half of the uninstall row: removes both files and their
-    /// include lines, then restarts Klipper. Refused while a job holds the machine.
+    /// The confirmed half of the uninstall row: takes the includes out of printer.cfg and
+    /// empties the macro files, then restarts Klipper when idle (else offers it after the
+    /// print). Refused while a job holds the machine.
     void run_helix_macros_uninstall();
 
     /// Fires a Klipper restart unless a print is active; returns whether it
     /// fired. The re-check is load-bearing: staging takes seconds of HTTP and
     /// a print may have started after the confirm dialog.
-    bool restart_helix_macros_when_idle();
+    bool restart_helix_macros_when_idle(bool removal = false);
 
     /// The one-shot "restart now?" offer for files staged during a print,
     /// popped on the job_holds_machine 1->0 transition.
-    void offer_helix_macros_restart();
+    void offer_helix_macros_restart(bool removal = false);
 
     /// Attaches the job_holds_machine observer (idempotent). Separate from
     /// init_subjects() because observe targets need PrinterState subjects

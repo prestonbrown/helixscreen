@@ -431,8 +431,8 @@ void AdvancedPanel::handle_helix_macros_uninstall_clicked() {
     opts.owner_token = object_lifetime_.token();
     helix::ui::modal_confirm(
         lv_tr("Remove Helper Macros?"),
-        lv_tr("This deletes the helper macro files and their include lines from printer.cfg, "
-              "then restarts Klipper. Print helpers, Layer-mode timelapse and any "
+        lv_tr("This takes the helper macro includes out of printer.cfg, empties the macro files, "
+              "and restarts Klipper. Print helpers, Layer-mode timelapse and any "
               "[save_variables] HelixScreen added stop working, as do your macros that call "
               "HELIX_ commands."),
         ModalSeverity::Warning, lv_tr("Remove"), [this]() { run_helix_macros_uninstall(); }, opts);
@@ -456,39 +456,19 @@ void AdvancedPanel::run_helix_macros_uninstall() {
     macro_manager_->uninstall(
         [this]() {
             spdlog::info("[{}] Helper macros removed", get_name());
-            // The same idle re-check install uses: removing takes seconds of HTTP and a
-            // print may have started. The files are gone either way; Klipper keeps the
-            // macros it loaded until its next restart.
-            if (job_holds_machine_now() || !macro_manager_) {
-                ToastManager::instance().show(
-                    ToastSeverity::SUCCESS,
-                    lv_tr("Macros removed. Restart Klipper after the print to finish."), 5000);
-                return;
+            // Klipper keeps the macros it loaded until its next restart: the row says
+            // so, and the same idle restart install uses finishes the job.
+            printer_state_.plugin_status_state().set_helix_macros_removal_pending(true);
+            macro_restart_offer_made_ = false;
+            if (restart_helix_macros_when_idle(true)) {
+                return; // restart fired; its callbacks report the outcome
             }
-            macro_manager_->request_restart(
-                [this]() {
-                    ToastManager::instance().show(
-                        ToastSeverity::SUCCESS, lv_tr("Helper macros removed - Klipper restarting"),
-                        3000);
-                },
-                [this](const MoonrakerError& err) {
-                    spdlog::error("[{}] Klipper restart request failed: {}", get_name(),
-                                  err.message);
-                    ToastManager::instance().show(
-                        ToastSeverity::ERROR,
-                        lv_tr("Macros removed, but Klipper did not restart. Restart it to "
-                              "finish."),
-                        5000);
-                });
+            ToastManager::instance().show(
+                ToastSeverity::SUCCESS,
+                lv_tr("Macros removed. Restart Klipper after the print to finish."), 5000);
         },
         [this](const MoonrakerError& err) {
             spdlog::error("[{}] Helper macro removal failed: {}", get_name(), err.message);
-            if (err.method == helix::kUninstallBlockedMethod) {
-                // Names a line the user has to remove: a toast is too short to read it.
-                helix::ui::modal_alert(lv_tr("Helper Macros Not Removed"), err.message.c_str(),
-                                       ModalSeverity::Warning);
-                return;
-            }
             ToastManager::instance().show(ToastSeverity::ERROR,
                                           lv_tr("Failed to remove helper macros"), 4000);
         });
@@ -533,7 +513,7 @@ void AdvancedPanel::run_helix_macros_stage(bool update) {
     }
 }
 
-bool AdvancedPanel::restart_helix_macros_when_idle() {
+bool AdvancedPanel::restart_helix_macros_when_idle(bool removal) {
     // Never restart during an active print; hard-refuse, the caller queues.
     if (job_holds_machine_now() || !macro_manager_) {
         return false;
@@ -542,35 +522,45 @@ bool AdvancedPanel::restart_helix_macros_when_idle() {
     // Armed before the request: the restart can leave READY before its
     // acknowledgement arrives, and the watch must see that.
     skips_load_watch_ = helix::skip_wrappers::LoadWatch{};
-    skips_load_watching_ = macro_manager_->stages_skips();
+    // A removal loads no skip wrappers, so there is nothing to watch for.
+    skips_load_watching_ = !removal && macro_manager_->stages_skips();
     macro_manager_->request_restart(
-        [this]() {
-            spdlog::info("[{}] Klipper restart accepted; helper macros activating", get_name());
+        [this, removal]() {
+            spdlog::info("[{}] Klipper restart accepted; helper macros {}", get_name(),
+                         removal ? "unloading" : "activating");
             ToastManager::instance().show(ToastSeverity::SUCCESS,
-                                          lv_tr("Klipper restarting - macros activating"), 3000);
+                                          removal
+                                              ? lv_tr("Helper macros removed - Klipper restarting")
+                                              : lv_tr("Klipper restarting - macros activating"),
+                                          3000);
         },
-        [this](const MoonrakerError& err) {
+        [this, removal](const MoonrakerError& err) {
             spdlog::error("[{}] Klipper restart request failed: {}", get_name(), err.message);
             skips_load_watching_ = false;
-            // The files are staged but unactivated: keep offering the restart.
-            printer_state_.plugin_status_state().set_helix_macros_restart_pending(true);
+            // The change is made but not loaded: keep offering the restart.
+            if (removal) {
+                printer_state_.plugin_status_state().set_helix_macros_removal_pending(true);
+            } else {
+                printer_state_.plugin_status_state().set_helix_macros_restart_pending(true);
+            }
             ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Failed to restart Klipper"),
                                           4000);
         });
     return true;
 }
 
-void AdvancedPanel::offer_helix_macros_restart() {
+void AdvancedPanel::offer_helix_macros_restart(bool removal) {
     spdlog::info("[{}] Offering the deferred Klipper restart for staged helper macros", get_name());
 
     helix::ui::ConfirmOptions opts;
     opts.owner_token = object_lifetime_.token();
     helix::ui::modal_confirm(
         lv_tr("Restart Klipper?"),
-        lv_tr("The helper macros are installed and activate after Klipper restarts."),
+        removal ? lv_tr("The helper macros are removed and stop after Klipper restarts.")
+                : lv_tr("The helper macros are installed and activate after Klipper restarts."),
         ModalSeverity::Warning, lv_tr("Restart Now"),
-        [this]() {
-            if (!restart_helix_macros_when_idle()) {
+        [this, removal]() {
+            if (!restart_helix_macros_when_idle(removal)) {
                 // A print started between the offer and this tap. The pending
                 // state keeps telling the truth in the row; declining here is
                 // a refusal to act, not a loss of the staged files.
@@ -598,7 +588,8 @@ void AdvancedPanel::wire_macro_restart_observer() {
             }
             const int status = lv_subject_get_int(
                 self->printer_state_.plugin_status_state().get_helix_macros_status_subject());
-            if (status != static_cast<int>(HelixMacrosStatus::RestartPending)) {
+            const bool removal = status == static_cast<int>(HelixMacrosStatus::RemovalPending);
+            if (status != static_cast<int>(HelixMacrosStatus::RestartPending) && !removal) {
                 // A restart landed and activated the macros: re-arm so the
                 // next staging gets its own offer.
                 self->macro_restart_offer_made_ = false;
@@ -608,7 +599,7 @@ void AdvancedPanel::wire_macro_restart_observer() {
                 return; // one offer per staging
             }
             self->macro_restart_offer_made_ = true;
-            self->offer_helix_macros_restart();
+            self->offer_helix_macros_restart(removal);
         },
         printer_state_.get_subjects_lifetime());
     skips_klippy_observer_ = helix::ui::observe<int>(

@@ -78,6 +78,7 @@ enum class HelixMacrosStatus {
     Installed = 1,      ///< Current pack version active
     Outdated = 2,       ///< Older pack active; the update offer applies
     RestartPending = 3, ///< Files staged; activate at the next Klipper restart
+    RemovalPending = 4, ///< Macros removed; still loaded until the next Klipper restart
 };
 
 /**
@@ -245,6 +246,14 @@ class PrinterPluginStatusState {
      */
     void set_helix_macros_restart_pending(bool pending);
 
+    /**
+     * @brief The macros were removed from the printer but Klipper still has them loaded
+     *
+     * Composes over an Installed or Outdated base until discovery reports the macros
+     * gone (NotInstalled), which clears it. Main thread only.
+     */
+    void set_helix_macros_removal_pending(bool pending);
+
     // Subject accessors
 
     /// -1 unknown, else a kHelixPlugin* value (0 absent, 1 installed and enabled)
@@ -387,6 +396,7 @@ class PrinterPluginStatusState {
     void publish_signal_names_line();
     int macros_base_status_ = static_cast<int>(HelixMacrosStatus::Unknown);
     bool macros_restart_pending_ = false;
+    bool macros_removal_pending_ = false;
 
     /// RestartPending only masks NotInstalled: once discovery reports the
     /// macros active, the pending flag is stale by definition.

@@ -1569,7 +1569,6 @@
   <translation tag="Delete the history record for {}?" nl="Geschiedenisitem voor {} verwijderen?"/>
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." nl="Laagindexen verwijderen? Voorbeelden lezen elk bestand opnieuw tot het weer geanalyseerd is."/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." nl="Geroteerde logs verwijderen? De logs in gebruik blijven bewaard en debugbundels werken nog."/>
-  <translation tag="Delete them and restart Klipper" nl="Verwijderen en Klipper herstarten"/>
   <translation tag="Delete {}?" nl="{} verwijderen?"/>
   <translation tag="Delta:" nl="Delta:"/>
   <translation tag="Density" nl="Dichtheid"/>
@@ -2550,7 +2549,6 @@
   <translation tag="Help Improve HelixScreen" nl="Help HelixScreen verbeteren"/>
   <translation tag="Help improve HelixScreen?" nl="HelixScreen helpen verbeteren?"/>
   <translation tag="Helper Macros" nl="Hulpmacro&apos;s"/>
-  <translation tag="Helper Macros Not Removed" nl="Hulpmacro&apos;s niet verwijderd"/>
   <translation tag="Helper macros already installed" nl="Hulpmacro&apos;s al geïnstalleerd"/>
   <translation tag="Helper macros are not installed" nl="Hulpmacro&apos;s zijn niet geïnstalleerd"/>
   <translation tag="Helper macros are up to date" nl="Hulpmacro&apos;s zijn up-to-date"/>
@@ -3254,7 +3252,6 @@
   <translation tag="Macros" nl="Macro&apos;s"/>
   <translation tag="Macros installed - restart pending" nl="Macro&apos;s geïnstalleerd - herstart nodig"/>
   <translation tag="Macros installed. Restart Klipper after the print to activate them." nl="Macro&apos;s geïnstalleerd. Herstart Klipper na de print om ze te activeren."/>
-  <translation tag="Macros removed, but Klipper did not restart. Restart it to finish." nl="Macro&apos;s verwijderd, maar Klipper is niet herstart. Herstart het om af te ronden."/>
   <translation tag="Macros removed. Restart Klipper after the print to finish." nl="Macro&apos;s verwijderd. Herstart Klipper na de print om af te ronden."/>
   <translation tag="Macros updated. Restart Klipper after the print to activate them." nl="Macro&apos;s bijgewerkt. Herstart Klipper na de print om ze te activeren."/>
   <translation tag="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities." nl="Macro&apos;s, G-codeconsole, kalibratietools (PID, input shaper, Z-offset), firmware-updates en ontwikkelaarstools."/>
@@ -4575,10 +4572,12 @@
   <translation tag="Remove the spools" nl="Verwijder de spoelen"/>
   <translation tag="Remove the spools from the bed" nl="Verwijder de spoelen van het bed"/>
   <translation tag="Remove the spools now?" nl="Spoelen nu verwijderen?"/>
+  <translation tag="Remove them and restart Klipper" nl="Verwijderen en Klipper herstarten"/>
   <translation tag="Remove tool" nl="Tool verwijderen"/>
   <translation tag="Remove whatever blocks the axis and home again before resuming." nl="Verwijder wat de as blokkeert en home opnieuw voordat je hervat."/>
   <translation tag="Remove your tags for this image?" nl="Je tags voor deze afbeelding verwijderen?"/>
   <translation tag="Remove your tags for this image? Its chips go back to the shipped positions." nl="Je tags voor deze afbeelding verwijderen? De labels gaan terug naar de standaardposities."/>
+  <translation tag="Removed, restart Klipper" nl="Verwijderd, herstart Klipper"/>
   <translation tag="Rename" nl="Hernoemen"/>
   <translation tag="Rename Fan" nl="Ventilator hernoemen"/>
   <translation tag="Rename Mesh Profile" nl="Mesh-profiel hernoemen"/>
@@ -5814,6 +5813,7 @@
   <translation tag="The heater will cycle on and off several times." nl="De verwarming schakelt meerdere keren aan en uit."/>
   <translation tag="The height where the left side is cleanest, then where the front is." nl="De hoogte waarop de linkerkant het schoonst is, daarna die van de voorkant."/>
   <translation tag="The helper macros are installed and activate after Klipper restarts." nl="De hulpmacro&apos;s zijn geïnstalleerd en worden actief na een herstart van Klipper."/>
+  <translation tag="The helper macros are removed and stop after Klipper restarts." nl="De hulpmacro&apos;s zijn verwijderd en stoppen na de herstart van Klipper."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." nl="De hostcomputer stuurde bewegingen niet op tijd naar het controllerbord, meestal door overbelasting: hoog CPU- of swapgebruik, een trage SD-kaart, een instabiele voeding of een webcamstream."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." nl="De host hoorde enkele seconden niets van dit bord: een losse of defecte USB- of CAN-kabel, een bord zonder stroom of een CAN-bus zonder afsluiting."/>
   <translation tag="The hub is clear. {} can load now." nl="De hub is vrij. {} kan nu laden."/>
@@ -6156,7 +6156,6 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." nl="Deze controle voert de resonantietest van Klipper uit langs elk riempad en vergelijkt de twee responsen. Gebalanceerde riemen geven curves met dezelfde vorm, met pieken op dezelfde frequenties.&#10;&#10;Elke sweep duurt een paar minuten en beweegt de printkop; blijf uit de buurt van de printer zolang hij loopt."/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." nl="Dit wist alle reserves voor Eindeloze spoel. De print stopt bij runout tot je Eindeloze spoel opnieuw instelt."/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." nl="Deze cold pull gebruikt het filament dat in deze printkop geladen is. De extruder en de bovenkant van het filamentpad moeten met de hand bereikbaar zijn."/>
-  <translation tag="This deletes the helper macro files and their include lines from printer.cfg, then restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." nl="Dit verwijdert de bestanden van de hulpmacro&apos;s en hun include-regels uit printer.cfg en herstart daarna Klipper. Printhulpen, laag-timelapse en een [save_variables] dat HelixScreen heeft toegevoegd werken dan niet meer, net als je macro&apos;s die HELIX_-commando&apos;s aanroepen."/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." nl="Dit apparaat heeft geen bekabelde netwerkverbinding. Als je WiFi uitzet, kan het alleen vanaf dit scherm weer worden aangezet."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" nl="Dit apparaat heeft maar {} MB RAM. Resonantiekalibratie vraagt veel geheugen en kan de printerfirmware een &quot;Timer Too Close&quot;-fout laten melden of midden in de test laten herstarten. Toch doorgaan?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" nl="Dit apparaat heeft heel weinig RAM. Resonantiekalibratie vraagt veel geheugen en kan een &quot;Timer Too Close&quot;-fout veroorzaken. Toch doorgaan?"/>
@@ -6259,6 +6258,7 @@
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." nl="De details van deze spoel zijn nog niet geladen uit Spoolman. Probeer het opnieuw."/>
   <translation tag="This strip did not print." nl="Deze strook is niet geprint."/>
   <translation tag="This system does not support bypass mode" nl="Dit systeem ondersteunt geen bypassmodus"/>
+  <translation tag="This takes the helper macro includes out of printer.cfg, empties the macro files, and restarts Klipper. Print helpers, Layer-mode timelapse and any [save_variables] HelixScreen added stop working, as do your macros that call HELIX_ commands." nl="Dit haalt de include-regels van de hulpmacro&apos;s uit printer.cfg, maakt de macrobestanden leeg en herstart daarna Klipper. Printhulpen, laag-timelapse en een [save_variables] dat HelixScreen heeft toegevoegd werken dan niet meer, net als je macro&apos;s die HELIX_-commando&apos;s aanroepen."/>
   <translation tag="This theme" nl="Dit thema"/>
   <translation tag="This tool has no number with a T command: assign it one first" nl="Deze tool heeft geen nummer met een T-commando: wijs er eerst een toe"/>
   <translation tag="This tool probes each bed screw and tells you how much to adjust." nl="Deze functie meet elke bedschroef en vertelt hoeveel je moet bijstellen."/>

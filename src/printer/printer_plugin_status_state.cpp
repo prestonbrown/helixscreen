@@ -205,6 +205,10 @@ void PrinterPluginStatusState::set_helix_macros_base_status(HelixMacrosStatus ba
         // old rung, which is exactly the state the flag describes.
         macros_restart_pending_ = false;
     }
+    if (base == HelixMacrosStatus::NotInstalled) {
+        // Discovery sees the macros gone: the restart a removal was waiting for landed.
+        macros_removal_pending_ = false;
+    }
     publish_helix_macros_status();
     spdlog::info("[PrinterPluginStatusState] Helper macros base status: {}", macros_base_status_);
 }
@@ -232,8 +236,21 @@ void PrinterPluginStatusState::set_helix_macros_restart_pending(bool pending) {
     spdlog::info("[PrinterPluginStatusState] Helper macro restart pending: {}", pending);
 }
 
+void PrinterPluginStatusState::set_helix_macros_removal_pending(bool pending) {
+    macros_removal_pending_ = pending;
+    publish_helix_macros_status();
+    spdlog::info("[PrinterPluginStatusState] Helper macro removal pending: {}", pending);
+}
+
 void PrinterPluginStatusState::publish_helix_macros_status() {
     int composed = macros_base_status_;
+    if (macros_removal_pending_ &&
+        (macros_base_status_ == static_cast<int>(HelixMacrosStatus::Installed) ||
+         macros_base_status_ == static_cast<int>(HelixMacrosStatus::Outdated))) {
+        lv_subject_set_int(&helix_macros_status_,
+                           static_cast<int>(HelixMacrosStatus::RemovalPending));
+        return;
+    }
     // RestartPending masks both staging bases: NotInstalled (fresh install)
     // and Outdated (update whose new pack is not loaded yet). Installed is
     // never masked — macros active at the current version is the one state

@@ -68,8 +68,11 @@ class PrinterDiscovery;
  * @brief Filename for the HelixScreen macros config file
  */
 constexpr const char* kHelixMacrosFilename = "helix_macros.cfg";
-/// MoonrakerError::method of an uninstall() refusal whose message is fit to show the user.
-constexpr const char* kUninstallBlockedMethod = "helix_macros.uninstall";
+/// What uninstall() leaves in each macro file: a file that something might still
+/// include must keep loading.
+constexpr const char* kRemovedFileText =
+    "# HelixScreen helper macros were removed. This file can be deleted once nothing includes "
+    "it.\n";
 /// The save_variables file HelixScreen points a [save_variables] section at
 /// when the printer had none (HELIX_MATERIAL_OFFSET keeps its offsets there).
 constexpr const char* kHelixVariablesFilename = "helix_variables.cfg";
@@ -304,17 +307,15 @@ class MacroManager {
     /**
      * @brief Uninstall Helix macros from printer
      *
-     * Removes both include lines from printer.cfg (backed up first), then deletes
-     * helix_macros.cfg and helix_skips.cfg. A missing file counts as deleted. When
-     * the macros are loaded but printer.cfg has no include of them, any other config
-     * file that includes them stops the uninstall before anything changes; on_error
-     * then carries method == kUninstallBlockedMethod and the line to remove.
+     * Removes both include lines from printer.cfg (backed up first), then overwrites
+     * helix_macros.cfg and helix_skips.cfg with kRemovedFileText, so an include of
+     * them left anywhere still loads. A file that is not there is not created.
      * Does NOT restart Klipper: the caller restarts it when no job holds the machine.
-     *
-     * @param on_success Called when uninstall completes
-     * @param on_error Called if uninstall fails
      */
     void uninstall(SuccessCallback on_success, ErrorCallback on_error);
+
+    /// Whether @p content is what uninstall() leaves in a macro file.
+    [[nodiscard]] static bool is_removed_file(const std::string& content);
 
     // Macro Content
 
@@ -414,19 +415,14 @@ class MacroManager {
     void write_printer_cfg_with_backup(const std::string& original, const std::string& modified,
                                        SuccessCallback on_success, ErrorCallback on_error);
 
-    /// Remove these include lines from printer.cfg in one edit, backed up first. With
-    /// @p check_other_files, printer.cfg having none while the macros are loaded sends
-    /// the search on to the other config files (find_includes_elsewhere).
-    void remove_include_from_config(std::vector<std::string> filenames, bool check_other_files,
-                                    SuccessCallback on_success, ErrorCallback on_error);
+    /// Remove these include lines from printer.cfg in one edit, backed up first.
+    void remove_include_from_config(std::vector<std::string> filenames, SuccessCallback on_success,
+                                    ErrorCallback on_error);
 
-    /// Succeeds when no config file other than printer.cfg has a live include of
-    /// @p filenames; otherwise (or when that cannot be told) fails with an
-    /// uninstall_blocked() error naming the line to remove.
-    void find_includes_elsewhere(std::vector<std::string> filenames, SuccessCallback on_clear,
-                                 ErrorCallback on_error);
-    void scan_for_include(std::vector<std::string> filenames, std::vector<std::string> candidates,
-                          size_t index, SuccessCallback on_clear, ErrorCallback on_error);
+    /// Overwrite @p filename with kRemovedFileText. A file that is not there is left
+    /// alone, never created.
+    void empty_macro_file(const std::string& filename, SuccessCallback on_success,
+                          ErrorCallback on_error);
 
     /// Delete a file from the config root; a missing file counts as deleted.
     void delete_macro_file(const std::string& filename, SuccessCallback on_success,
