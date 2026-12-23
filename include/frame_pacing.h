@@ -92,11 +92,9 @@ class TouchPacer {
   public:
     /// Long enough for the page change or snap a lift starts.
     static constexpr uint32_t kSettleMs = 500;
-    /// The budget is not fed for this long after the content starts moving: a scaling CPU
-    /// draws the first frames at its idle clock, at two to three times the cost.
+    /// Frames this soon after a press do not feed the budget. They cost two to three times
+    /// what the rest of the scroll does, and a board with room shows them on time anyway.
     static constexpr uint32_t kWarmUpMs = 300;
-    /// Content that stood still for this long starts a new movement.
-    static constexpr uint32_t kPauseMs = 100;
     static constexpr uint32_t kFirstRestMs = 5 * 60 * 1000;
     static constexpr uint32_t kLongestRestMs = 80 * 60 * 1000;
 
@@ -134,8 +132,8 @@ class TouchPacer {
     RenderBudget budget_;
     uint32_t base_period_ms_ = LV_DEF_REFR_PERIOD;
     uint32_t last_active_ms_ = 0;
-    uint32_t moving_since_ms_ = 0;
-    uint32_t last_scrolled_ms_ = 0;
+    uint32_t pressed_at_ms_ = 0;
+    bool touched_ = false;
     int64_t frame_cpu_start_ns_ = 0; ///< 0 when the frame under way is not measured
     std::chrono::steady_clock::time_point frame_start_;
     bool fast_ = false;

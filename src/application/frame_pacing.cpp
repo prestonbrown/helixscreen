@@ -110,6 +110,10 @@ void TouchPacer::update(bool display_sleeping) {
         scrolling_ = scrolling_ || lv_indev_get_scroll_obj(i) != nullptr;
     }
     const uint32_t now = lv_tick_get();
+    if (touched && !touched_) {
+        pressed_at_ms_ = now;
+    }
+    touched_ = touched;
     if (touched || scrolling_) {
         last_active_ms_ = now;
     }
@@ -131,26 +135,12 @@ bool TouchPacer::frame_due() const {
 }
 
 void TouchPacer::on_frame_start() {
-    frame_cpu_start_ns_ = 0;
-    if (!fast_ || !scrolling_) {
-        return;
-    }
-    const uint32_t now = lv_tick_get();
-    if (lv_tick_diff(now, last_scrolled_ms_) > kPauseMs) {
-        moving_since_ms_ = now;
-    }
-    if (lv_tick_diff(now, moving_since_ms_) < kWarmUpMs) {
-        return;
-    }
-    frame_cpu_start_ns_ = thread_cpu_ns();
+    const bool measured = fast_ && scrolling_ && lv_tick_elaps(pressed_at_ms_) >= kWarmUpMs;
+    frame_cpu_start_ns_ = measured ? thread_cpu_ns() : 0;
     frame_start_ = std::chrono::steady_clock::now();
 }
 
 void TouchPacer::on_frame_done() {
-    if (fast_ && scrolling_) {
-        // From its end, or a frame longer than kPauseMs would read as a pause.
-        last_scrolled_ms_ = lv_tick_get();
-    }
     if (frame_cpu_start_ns_ == 0) {
         return;
     }
