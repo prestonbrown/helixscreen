@@ -2241,6 +2241,7 @@ translations:
   Filament Grade Mismatch: Filamentsoort wijkt af
   Filament Humidity: Filamentvochtigheid
   Filament In The Toolhead: Filament in de printkop
+  Filament is still in {}. Pull it out by hand.: 'Er zit nog filament in {}. Trek het er met de hand uit.'
   Filament Jam: Filamentblokkade
   Filament Management: 'Filamentbeheer'
   Filament Mapping: Filamenttoewijzing

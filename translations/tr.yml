@@ -2212,6 +2212,7 @@ translations:
   "Filament Humidity": "Filament Nemi"
   "Filament In The Toolhead": "Baskı Kafasında Filament Var"
   "Filament Jam": "Filament Sıkışması"
+  Filament is still in {}. Pull it out by hand.: '{} içinde hâlâ filament var. Elle çekip çıkarın.'
   Filament Management: "Filament yönetimi"
   "Filament Mapping": "Filament Eşleştirmesi"
   "Filament Mapping is not available on this device.": "Bu cihazda filament eşleştirmesi kullanılamıyor."

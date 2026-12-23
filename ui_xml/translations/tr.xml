@@ -2168,6 +2168,7 @@
   <translation tag="Filament is loaded at the toolhead. Unload it first, so it does not soften in the extruder while the bed heats." tr="Baskı kafasında filament yüklü. Tabla ısınırken ekstrüderde yumuşamaması için önce boşaltın."/>
   <translation tag="Filament is still at the empty head&apos;s feeder" tr="Filament, boş olması gereken kafanın besleyicisinde hâlâ bulunuyor"/>
   <translation tag="Filament is still at the nozzle after unloading. The cut or retract may not have completed. Clear the toolhead before loading another spool." tr="Boşaltma sonrasında nozulda hâlâ filament var. Kesme veya geri çekme tamamlanmamış olabilir. Yeni makara yüklemeden önce baskı kafasındaki filamenti çıkarın."/>
+  <translation tag="Filament is still in {}. Pull it out by hand." tr="{} içinde hâlâ filament var. Elle çekip çıkarın."/>
   <translation tag="Filament is still loaded. Unload it before enabling bypass." tr="Filament hâlâ yüklü. Harici beslemeyi açmadan önce boşaltın."/>
   <translation tag="Filament is still present after the cut — the blade may be dull or misaligned" tr="Kesimden sonra filament hâlâ algılanıyor — bıçak körelmiş veya hizası bozuk olabilir"/>
   <translation tag="Filament is tangled" tr="Filament dolaşmış"/>

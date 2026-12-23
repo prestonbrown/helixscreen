@@ -387,6 +387,8 @@ IFS_F39 PRUTOK={port}                          # unclamp — filament is free to
 
   Resolution order: per-material entry → file's `default` entry → hardcoded **1000 / 1200** (`filament_eject_default_`). `filament_tube_length` is the PTFE-tube length from the IFS module to the extruder (zmod default 1000 mm) — users with non-stock tubes get the right distance automatically. (Field-confirmed on raza616: `LEN=1000` ran the full retract and ended free after `F39`; his PETG tube is 650.)
 
+- **An ejected lane reads empty at once, and its port is judged after the last command answers** (`EjectHold`). Occupied readings during the retract are ignored. A port still occupied afterward puts the lane back as present and says "Filament is still in Slot 1. Pull it out by hand.", never the same-spool prompt; its next empty reading clears the lane.
+
 - **Eject refuses the toolhead-loaded active lane.** If `system_info_.current_slot == slot_index` and the toolhead is not empty, `eject_lane()` returns `WRONG_STATE` ("Lane is loaded in toolhead / Unload from toolhead first") — a cold backward retract would fight the loaded filament. Unload it from the toolhead first. "Not empty" is `!head_empty_for_unload_routing_locked()`, the same predicate the unload router uses (below), *not* a bare `head_filament_` — the two must agree or the router's empty-head eject gets bounced by this refusal.
 
 #### Unload routing: heated toolhead cut vs. cold lane eject

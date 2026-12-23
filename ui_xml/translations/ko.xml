@@ -2168,6 +2168,7 @@
   <translation tag="Filament is loaded at the toolhead. Unload it first, so it does not soften in the extruder while the bed heats." ko="툴헤드에 필라멘트가 로드되어 있습니다. 베드가 가열되는 동안 익스트루더 내부에서 녹아 늘어붙지 않도록 먼저 언로드하세요."/>
   <translation tag="Filament is still at the empty head&apos;s feeder" ko="비어 있는 헤드의 피더에 필라멘트가 남아 있습니다"/>
   <translation tag="Filament is still at the nozzle after unloading. The cut or retract may not have completed. Clear the toolhead before loading another spool." ko="언로드 후에도 노즐에 필라멘트가 남아 있습니다. 절단이나 리트랙트가 완료되지 않았을 수 있습니다. 다른 스풀을 로드하기 전에 툴헤드를 비우세요."/>
+  <translation tag="Filament is still in {}. Pull it out by hand." ko="{}에 필라멘트가 아직 남아 있습니다. 손으로 당겨 빼내세요."/>
   <translation tag="Filament is still loaded. Unload it before enabling bypass." ko="필라멘트가 여전히 로드되어 있습니다. 바이패스를 활성화하기 전에 언로드하세요."/>
   <translation tag="Filament is still present after the cut — the blade may be dull or misaligned" ko="절단 후에도 필라멘트가 남아 있습니다 — 커터 날이 무뎌졌거나 정렬이 어긋났을 수 있습니다"/>
   <translation tag="Filament is tangled" ko="필라멘트가 엉켰습니다"/>
