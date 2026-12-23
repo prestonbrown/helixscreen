@@ -923,6 +923,7 @@
   <translation tag="Can&apos;t restart Klipper while a print is running." tr="Baskı devam ederken Klipper yeniden başlatılamaz."/>
   <translation tag="Can&apos;t save: the value is set in another file" tr="Kaydedilemiyor: değer başka dosyada tanımlı"/>
   <translation tag="Can&apos;t talk to stepper driver {1}" tr="{1} adım motoru sürücüsüyle iletişim kurulamıyor"/>
+  <translation tag="Can&apos;t tell which tool {} is for, so it was not run" tr="{} makrosunun hangi baskı kafası için olduğu belirlenemedi, bu yüzden çalıştırılmadı"/>
   <translation tag="Cancel" tr="İptal"/>
   <translation tag="Cancel Escalation" tr="İptal Yanıt Vermezse Acil Durdur"/>
   <translation tag="Cancel Print" tr="Baskıyı İptal Et"/>

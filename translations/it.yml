@@ -7692,3 +7692,4 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Ambra: la lettura non corrisponde a dove dovrebbe trovarsi il filamento.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Disattivato: ignorato finché non viene riattivato, e il firmware lo ricorda.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: un movimento di homing sta cercando questo sensore.'
+  'Can''t tell which tool {} is for, so it was not run': 'Impossibile capire a quale utensile è destinato {}, quindi non è stato eseguito'

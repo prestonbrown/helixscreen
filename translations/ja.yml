@@ -7692,3 +7692,4 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• オレンジ色: 読み取り値がフィラメントの想定位置と一致しません。'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 無効: 再び有効にするまで無視され、ファームウェアがその設定を記憶します。'
   '• Homing: a homing move is seeking this sensor.': '• ホーミング: ホーミング動作がこのセンサーを探しています。'
+  'Can''t tell which tool {} is for, so it was not run': '{} の対象ツールを特定できないため、実行しませんでした'

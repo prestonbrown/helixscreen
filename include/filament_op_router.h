@@ -83,13 +83,22 @@ void set_filament_param_prompter(ParamPrompter prompter);
  *          must capture an AsyncLifetimeGuard token in @p run, not a bare
  *          `this`.
  *
+ * @param on_refused Runs, after a toast, instead of @p run when the macro picks a tool,
+ *        @p tool_index names none and no prompt may be raised: left out, the macro would
+ *        act on the first tool. Under ParamPolicy::Prompt the dialog asks for the number.
+ *
  * @return true if a prompt was raised (@p run fires later, or never). false if
  *         @p run already ran synchronously, before this call returned: with no
  *         parameters, or with @p known_values filling every parameter.
  */
 bool dispatch_filament_macro(const std::string& macro_name, ParamPolicy policy, int tool_index,
                              helix::MacroExecuteCallback run,
-                             const std::map<std::string, std::string>& known_values = {});
+                             const std::map<std::string, std::string>& known_values = {},
+                             const std::function<void()>& on_refused = {});
+
+/// Whether dispatch_filament_macro() would refuse @p macro_name for want of a tool, with
+/// its toast raised if so. Asked before heating for an op that would then not run.
+bool refuse_macro_without_tool(const std::string& macro_name, ParamPolicy policy, int tool_index);
 
 /// The filament macro a nozzle-temperature prefill is for. Each reads the
 /// temperature under its own parameter names.

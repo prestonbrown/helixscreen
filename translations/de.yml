@@ -7692,3 +7692,4 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Bernsteinfarben: Die Messung passt nicht dazu, wo das Filament sein sollte.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Deaktiviert: ignoriert, bis er wieder eingeschaltet wird, und die Firmware merkt sich das.'
   '• Homing: a homing move is seeking this sensor.': '• Referenzfahrt: Eine Referenzfahrt sucht gerade diesen Sensor.'
+  'Can''t tell which tool {} is for, so it was not run': 'Es ist nicht erkennbar, für welches Werkzeug {} gedacht ist, daher wurde es nicht ausgeführt'

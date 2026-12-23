@@ -7692,3 +7692,4 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• 警告色：读数与耗材应在的位置不符。'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 已禁用：在重新启用前将被忽略，固件会记住此设置。'
   '• Homing: a homing move is seeking this sensor.': '• 归位：归位动作正在定位此传感器。'
+  'Can''t tell which tool {} is for, so it was not run': '无法确定 {} 针对哪个工具，因此未运行'

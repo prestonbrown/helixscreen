@@ -255,6 +255,17 @@ void run_macro_button(StandardMacroSlot slot, IMoonrakerAPI* api, const Lifetime
     if (slot_works_on_head(slot)) {
         const auto& tools = ToolState::instance();
         run_req.tool_number = tools.own_tool_number(tools.active_tool_index());
+        run_req.needs_tool = tools.has_multiple_toolheads();
+    }
+    // Asked past the held-job question, so nobody confirms a run that cannot be sent.
+    MacroRunRequest past_confirm = run_req;
+    past_confirm.held_job_confirmed = true;
+    if (decide_macro_run(cached, past_confirm).action == MacroRunAction::NeedsTool) {
+        spdlog::warn("[MacroButton] '{}' picks a tool and none is known: not sent",
+                     info.get_macro());
+        NOTIFY_WARNING(lv_tr("Can't tell which tool {} is for, so it was not run"),
+                       info.get_macro());
+        return;
     }
     run_req.job_holds_machine =
         job_holds_machine(get_printer_state().print_state().get_print_lifecycle());

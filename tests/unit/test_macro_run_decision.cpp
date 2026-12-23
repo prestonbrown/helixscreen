@@ -152,6 +152,10 @@ TEST_CASE("decide_macro_run picks how a click proceeds and what it sends",
     CachedMacroInfo takes_tool = params({"T"});
     takes_tool.params[0].default_value = "0";
     takes_tool.params[0].default_kind = helix::MacroDefaultKind::Literal;
+    const auto tool_unknown = [](MacroRunRequest req) {
+        req.needs_tool = true;
+        return req;
+    };
     const auto for_tool = [](MacroRunRequest req, int number) {
         req.tool_number = number;
         return req;
@@ -194,6 +198,16 @@ TEST_CASE("decide_macro_run picks how a click proceeds and what it sends",
          for_tool(with_saved(quick_button(false), true, {{"T", "1"}}), 3),
          A::Run,
          {{"T", "3"}}},
+        {"no tool known, not sent", takes_tool, tool_unknown(router_click(true)), A::NeedsTool,
+         none},
+        {"no tool known, before Run X?", takes_tool, tool_unknown(quick_button(true)), A::NeedsTool,
+         none},
+        {"no tool known, a saved one",
+         takes_tool,
+         tool_unknown(with_saved(quick_button(false), true, {{"T", "1"}})),
+         A::Run,
+         {{"T", "1"}}},
+        {"no tool known, asks", takes_tool, tool_unknown(router_click(false)), A::Prompt, none},
         {"quick button, nothing offered", params({"TEMP", "SPEED"}), quick_button(false), A::Run,
          none},
         {"quick button, unknown", unknown_params(), quick_button(false), A::Run, none},

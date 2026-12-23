@@ -24,6 +24,8 @@ struct MacroParam {
     std::string default_value;
     bool is_variable = false; ///< True for Klipper variable_* fields (SET_GCODE_VARIABLE)
     MacroDefaultKind default_kind = MacroDefaultKind::Absent;
+    /// The parameter dialog does not run the macro until this holds a whole number.
+    bool number_required = false;
 };
 
 /// Whether @p param picks the tool a macro acts on, by its 0-based number: a tool

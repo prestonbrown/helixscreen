@@ -7790,3 +7790,4 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Amber: de meting klopt niet met waar het filament zou moeten zijn.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Uitgeschakeld: genegeerd tot hij weer aan staat, en de firmware onthoudt dat.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: een homing-beweging zoekt deze sensor.'
+  'Can''t tell which tool {} is for, so it was not run': 'Niet te bepalen voor welke tool {} bedoeld is, dus het is niet uitgevoerd'

@@ -7692,3 +7692,4 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Янтарный: показание не совпадает с ожидаемым положением филамента.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Отключён: игнорируется до повторного включения, и прошивка это запоминает.'
   '• Homing: a homing move is seeking this sensor.': '• Хоминг: движение хоминга ищет этот датчик.'
+  'Can''t tell which tool {} is for, so it was not run': 'Не удалось определить, для какого инструмента предназначен {}, поэтому он не выполнен'

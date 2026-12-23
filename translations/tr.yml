@@ -7628,3 +7628,4 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Kehribar: okuma, filamentin olması gereken yerle uyuşmuyor.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Devre dışı: yeniden açılana kadar yok sayılır ve bellenim bunu hatırlar.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: bir homing hareketi bu sensörü arıyor.'
+  'Can''t tell which tool {} is for, so it was not run': '{} makrosunun hangi baskı kafası için olduğu belirlenemedi, bu yüzden çalıştırılmadı'

@@ -34,6 +34,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "standard_macros.h"
+#include "tool_state.h"
 
 #include <initializer_list>
 #include <map>
@@ -491,6 +492,7 @@ TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout load, unload and purge dispatch
         {"unload macro", Op::Unload, true, "UNLOAD_FILAMENT"},
         {"unload fallback", Op::Unload, false, "G1 E-80"},
         {"purge macro", Op::Purge, true, "PURGE"},
+        {"purge macro, no tool known", Op::Purge, true, "PURGE"},
         {"purge fallback", Op::Purge, false, "G1 E50"},
     }));
     CAPTURE(row.name);
@@ -503,6 +505,17 @@ TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout load, unload and purge dispatch
     REQUIRE(helix::AmsState::instance().get_backend() == nullptr);
     const helix::PanelId before = NavigationManager::instance().get_active();
 
+    // A purge that picks a tool, on an empty carriage: left alone it would mount the first.
+    const bool no_tool = std::string(row.name) == "purge macro, no tool known";
+    if (no_tool) {
+        cache_macros({{"PURGE", "T{params.T|default(0)|int}\nG1 E25"}});
+        helix::PrinterDiscovery two_heads;
+        two_heads.parse_objects(nlohmann::json{"extruder", "extruder1"});
+        helix::ToolState::instance().init_subjects(false);
+        helix::ToolState::instance().init_tools(two_heads);
+        helix::ToolState::instance().set_backend_active_tool(-1);
+    }
+
     FilamentRunoutHandler handler(api.get());
     if (row.op == Op::Load)
         FilamentRunoutHandlerTestAccess::dispatch_load(handler);
@@ -513,7 +526,12 @@ TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout load, unload and purge dispatch
     helix::ui::UpdateQueue::instance().drain();
 
     CHECK(prompt_count == 0);
-    CHECK(gcode_sent_containing(row.sent));
+    CHECK(gcode_sent_containing(row.sent) == !no_tool);
+    if (no_tool) {
+        helix::ToolState::instance().clear_backend_active_tool();
+        helix::ToolState::instance().init_tools(helix::PrinterDiscovery{});
+        helix::ToolState::instance().deinit_subjects();
+    }
     CHECK(NavigationManager::instance().get_active() == before);
 }
 

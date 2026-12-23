@@ -7628,3 +7628,4 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Amber: the reading disagrees with where the filament should be.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Disabled: ignored until switched back on, and the firmware remembers it.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: a homing move is seeking this sensor.'
+  'Can''t tell which tool {} is for, so it was not run': 'Can''t tell which tool {} is for, so it was not run'
