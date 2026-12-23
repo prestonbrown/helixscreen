@@ -82,8 +82,6 @@ struct TrayState {
     float tick_end_y[kAmsDetailMaxSlots] = {};
     int32_t label_bottom = 0;
     bool label_shown[kAmsDetailMaxSlots] = {};
-    /// The tools each lane's badge named when the labels were last laid out.
-    std::string label_tools[kAmsDetailMaxSlots];
     int32_t label_whole_w[kAmsDetailMaxSlots] = {};
     // Leaders from the labels above the unit to their spools: label, knee, spool top.
     tray::PointF leader[kAmsDetailMaxSlots][3] = {};

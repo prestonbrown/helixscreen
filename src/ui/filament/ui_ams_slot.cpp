@@ -598,14 +598,6 @@ bool helix::ui::slot_tool_badges_informative() {
     return true;
 }
 
-/// What the slot's tool badge names, whole: "" when hidden, else the tool in use and the lane's
-/// others, whichever form the badge is painted in.
-static std::string badge_identity(const AmsSlotData* data) {
-    if (!data || !data->tool_badge_bg || lv_obj_is_hidden(data->tool_badge_bg))
-        return {};
-    return helix::ui::lane_tool_badge_text(data->badge_tool, data->badge_lane_tools, false);
-}
-
 /**
  * @brief Update tool badge based on slot's mapped_tool value
  *
@@ -615,8 +607,8 @@ static std::string badge_identity(const AmsSlotData* data) {
  * slot's own backend's: a mixed rig can pair a tool changer with a lane-based
  * system, and only the changer's slots get the redundant badge.
  */
-static void paint_slot_tool_badge(AmsSlotData* data, int mapped_tool, bool is_override,
-                                  const std::vector<int>& lane_tools) {
+static void apply_tool_badge(AmsSlotData* data, int mapped_tool, bool is_override,
+                             const std::vector<int>& lane_tools) {
     if (!data || !data->tool_badge_bg) {
         return;
     }
@@ -647,16 +639,6 @@ static void paint_slot_tool_badge(AmsSlotData* data, int mapped_tool, bool is_ov
         spdlog::trace("[AmsSlot] Slot {} tool badge: hidden", data->slot_index);
     }
 }
-/// paint_slot_tool_badge(), and the unit view's labels laid out again when what the badge
-/// names changed: its width takes room from its lane's label and its neighbors'.
-static void apply_tool_badge(AmsSlotData* data, int mapped_tool, bool is_override,
-                             const std::vector<int>& lane_tools) {
-    const std::string before = badge_identity(data);
-    paint_slot_tool_badge(data, mapped_tool, is_override, lane_tools);
-    if (data && before != badge_identity(data))
-        helix::ui::ams_detail_layout::unit_view_tools_changed();
-}
-
 // Widget Event Handler (for cleanup)
 
 /**
@@ -1291,11 +1273,6 @@ std::string ui_ams_slot_get_material_text(lv_obj_t* obj, bool short_form) {
     if (data->slot_index < 0)
         return lv_label_get_text(data->material_label);
     return card_lines(data, short_form).lower;
-}
-
-// NAMESPACE_OK: the widget's C API, beside its siblings
-std::string ui_ams_slot_tool_badge_text(lv_obj_t* obj) {
-    return badge_identity(get_slot_data(obj));
 }
 
 // NAMESPACE_OK: the widget's C API, beside its siblings

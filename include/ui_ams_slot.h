@@ -232,11 +232,6 @@ std::string ui_ams_slot_get_material_text(lv_obj_t* obj);
 // NAMESPACE_OK: the widget's C API, beside its siblings
 std::string ui_ams_slot_get_material_text(lv_obj_t* obj, bool short_form);
 
-/// The tools the slot's badge names, as "T2 +2" would count them, whatever form it is painted
-/// in: "" with no badge shown.
-// NAMESPACE_OK: the widget's C API, beside its siblings
-std::string ui_ams_slot_tool_badge_text(lv_obj_t* obj);
-
 /// Whether the slot shows a badge for a lane that carries several tools.
 // NAMESPACE_OK: the widget's C API, beside its siblings
 bool ui_ams_slot_shows_multi_tool_badge(lv_obj_t* obj);
