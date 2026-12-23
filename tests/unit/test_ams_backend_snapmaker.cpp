@@ -975,7 +975,7 @@ TEST_CASE_METHOD(SnapmakerFixture,
                  "Snapmaker publishes whether the active head's port has filament",
                  "[ams][snapmaker][empty_port]") {
     lv_init_safe();
-    AmsState::instance().init_subjects(false);
+    AmsState::instance().init_subjects(true);
     helix::test::RegisteredWired<AmsBackendSnapmaker> backend;
     lv_subject_t* port = AmsState::instance().get_active_tool_port_present_subject();
     for (bool present : {true, false}) {
