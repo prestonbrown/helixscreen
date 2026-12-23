@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "build_plate.h"
 #include "gcode_ops_detector.h"
 
 #include <functional>
@@ -265,6 +266,17 @@ class GCodeFileModifier {
     bool add_print_start_skip_params(
         const ScanResult& scan_result,
         const std::vector<std::pair<std::string, std::string>>& skip_params);
+
+    /**
+     * @brief Change every bed target in @p change, after the other edits were added
+     *
+     * Only the last edit of a line applies, so a line another edit already
+     * replaces gets its new target inside that replacement.
+     *
+     * @return false when any target could not be placed; the modifications are
+     *         then not to be applied
+     */
+    [[nodiscard]] bool change_bed_targets(const build_plate::BedChange& change);
 
     // Static utilities
 

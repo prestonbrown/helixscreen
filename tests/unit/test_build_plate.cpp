@@ -13,6 +13,7 @@
 
 using namespace helix::build_plate;
 using helix::MacroBedUse;
+using helix::gcode::GCodeFileModifier;
 using helix::gcode::Modification;
 
 namespace {
@@ -144,9 +145,11 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
 TEST_CASE("a start line another edit rewrites keeps both changes", "[build_plate]") {
     const Check c = check(changeable());
     REQUIRE(c.change);
-    std::vector<Modification> mods{
-        Modification::replace(7, std::string(kStart) + " SKIP_LEVELING=1").expecting(kStart)};
-    REQUIRE(add_bed_edits(*c.change, mods));
+    GCodeFileModifier edits;
+    edits.add_modification(
+        Modification::replace(7, std::string(kStart) + " SKIP_LEVELING=1").expecting(kStart));
+    REQUIRE(edits.change_bed_targets(*c.change));
+    const auto& mods = edits.modifications();
     REQUIRE(mods.size() == 2);
     CHECK(mods[0].gcode ==
           "START_PRINT EXTRUDER_TEMP=220 BED_TEMP=65 FORCE_LEVELING=true SKIP_LEVELING=1");
@@ -154,9 +157,10 @@ TEST_CASE("a start line another edit rewrites keeps both changes", "[build_plate
     CHECK(mods[1].expected_line == "M140 S50 ; set bed temperature");
 
     // An edit made from other G-code than the record's is refused.
-    mods = {
-        Modification::replace(7, "START_PRINT BED_TEMP=55").expecting("START_PRINT BED_TEMP=55")};
-    CHECK_FALSE(add_bed_edits(*c.change, mods));
+    GCodeFileModifier other;
+    other.add_modification(
+        Modification::replace(7, "START_PRINT BED_TEMP=55").expecting("START_PRINT BED_TEMP=55"));
+    CHECK_FALSE(other.change_bed_targets(*c.change));
 }
 
 TEST_CASE("a macro's own bed temperature is told from the one it is given", "[build_plate]") {

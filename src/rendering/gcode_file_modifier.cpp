@@ -575,6 +575,39 @@ bool GCodeFileModifier::add_print_start_skip_params(
     return true;
 }
 
+bool GCodeFileModifier::change_bed_targets(const build_plate::BedChange& change) {
+    for (const build_plate::BedEdit& edit : change.edits) {
+        const auto covering =
+            std::find_if(modifications_.rbegin(), modifications_.rend(), [&](const auto& m) {
+                return m.line_number <= edit.line_number &&
+                       edit.line_number <= std::max(m.end_line_number, m.line_number);
+            });
+        if (covering == modifications_.rend()) {
+            const auto text = build_plate::with_bed_target(edit.text, edit.from, edit.to);
+            if (!text) {
+                return false;
+            }
+            add_modification(Modification::replace(edit.line_number, *text, "Bed plate temperature")
+                                 .expecting(edit.text));
+            continue;
+        }
+        if (covering->type == ModificationType::COMMENT_OUT ||
+            covering->type == ModificationType::DELETE) {
+            continue; // the line no longer runs
+        }
+        // The other edit came from the screen's own scan: it has to be of this line.
+        const auto text = covering->type == ModificationType::REPLACE &&
+                                  same_line(covering->expected_line, edit.text)
+                              ? build_plate::with_bed_target(covering->gcode, edit.from, edit.to)
+                              : std::nullopt;
+        if (!text) {
+            return false;
+        }
+        covering->gcode = *text;
+    }
+    return true;
+}
+
 std::string GCodeFileModifier::generate_temp_path(const std::string& original_path) {
     // Generate unique temp file path in persistent cache directory
     // Format: <cache_dir>/mod_XXXXXX_filename.gcode

@@ -5,6 +5,7 @@
 
 #include "ams_types.h"
 #include "bed_drying.h"
+#include "build_plate.h"
 #include "core/tool_number_style.h"
 #include "lvgl/lvgl.h"
 #include "maintenance_meters.h"
@@ -135,6 +136,18 @@ class SettingsManager {
     void set_enclosure_style(helix::bed_drying::EnclosureStyle style);
     lv_subject_t* subject_enclosure_style() {
         return settings_.subject(Key::EnclosureStyle);
+    }
+
+    // BUILD PLATE
+
+    /// The plate on the printer, as the user set it; NotSet by default.
+    build_plate::Plate get_build_plate() const {
+        return static_cast<build_plate::Plate>(std::clamp(
+            settings_.get(Key::BuildPlate), 0, static_cast<int>(build_plate::kPlateCount) - 1));
+    }
+    void set_build_plate(build_plate::Plate plate);
+    lv_subject_t* subject_build_plate() {
+        return settings_.subject(Key::BuildPlate);
     }
 
     /// The persisted bed-drying run; `latched` false when there is none.
@@ -1244,6 +1257,7 @@ class SettingsManager {
     enum class Key : uint8_t {
         ZMovementStyle,
         EnclosureStyle,
+        BuildPlate,
         ExtrudeSpeed,
         ExtrudeLength0,
         ExtrudeLength1,

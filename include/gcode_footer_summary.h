@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "build_plate.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -52,6 +54,10 @@ struct GcodeFooterSummary {
     /// of `perimeter_speed` resolved). nullopt when absent, zero (the slicer's
     /// "auto") or unresolvable.
     std::optional<float> outer_wall_speed_mm_s;
+
+    /// The build plate the file was sliced for, and its bed temperatures for
+    /// every plate.
+    build_plate::FilePlate plate;
 
     /// True when the summary's used-tool set can be trusted as the final
     /// answer for this file. Requires a usage line that named at least one
@@ -170,10 +176,11 @@ struct FooterReadNeed {
     bool palette = false;    ///< no per-tool colors from metadata or an earlier read
     bool grams = false;      ///< no per-tool grams (the per-lane weight check has no opinion)
     bool wall_speed = false; ///< a saved motor ripple sweep wants the outer wall speed
+    bool plate = false;      ///< a build plate is set, and the file's own is unknown
 
     /// True when a footer read is worth issuing at all.
     [[nodiscard]] bool any() const {
-        return tools || palette || grams || wall_speed;
+        return tools || palette || grams || wall_speed || plate;
     }
 
     /// True when falling back to a whole-file scan is justified if the footer
@@ -197,9 +204,9 @@ struct FooterReadNeed {
  * @param have_grams    Per-tool grams are already in hand.
  */
 [[nodiscard]] inline FooterReadNeed footer_read_need(bool tools_known, bool have_palette,
-                                                     bool have_grams,
-                                                     bool want_wall_speed = false) {
-    return FooterReadNeed{!tools_known, !have_palette, !have_grams, want_wall_speed};
+                                                     bool have_grams, bool want_wall_speed = false,
+                                                     bool want_plate = false) {
+    return FooterReadNeed{!tools_known, !have_palette, !have_grams, want_wall_speed, want_plate};
 }
 
 /**

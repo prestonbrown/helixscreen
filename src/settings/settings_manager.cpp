@@ -78,6 +78,9 @@ static constexpr settings::PersistedSetting kSettings[] = {
     // bed_drying::EnclosureStyle: 0=Auto, 1=Enclosed, 2=Open
     {"settings_enclosure_style", "enclosure_style", Scope::PerPrinter, false, 0, 0, 2,
      "enclosure_style"},
+    // build_plate::Plate: 0=Not set, then its plates in order
+    {"settings_build_plate", "build_plate", Scope::PerPrinter, false, 0, 0,
+     static_cast<int>(helix::build_plate::kPlateCount) - 1, "build_plate"},
     // mm/s
     {"settings_extrude_speed", "filament/extrude_speed", Scope::PerPrinter, false, 5, 1, 50,
      "extrude_speed"},
@@ -400,6 +403,10 @@ void SettingsManager::set_z_movement_style(ZMovementStyle style) {
 void SettingsManager::set_enclosure_style(helix::bed_drying::EnclosureStyle style) {
     settings_.set(Key::EnclosureStyle, static_cast<int>(style));
     get_printer_state().refresh_bed_drying_capability();
+}
+
+void SettingsManager::set_build_plate(helix::build_plate::Plate plate) {
+    settings_.set(Key::BuildPlate, static_cast<int>(plate));
 }
 
 helix::bed_drying::RunRecord SettingsManager::get_bed_drying_record() const {

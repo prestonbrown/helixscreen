@@ -124,7 +124,8 @@ TEST_CASE("gcode_tail_window_bytes - sizing", "[gcode][footer_summary]") {
     CHECK(kGcodeTailWindowDefault > 24565);   // the measured footer
 }
 
-TEST_CASE("parse_gcode_footer_summary - outer wall speed by slicer", "[gcode][footer_summary]") {
+TEST_CASE("parse_gcode_footer_summary - outer wall speed and build plate",
+          "[gcode][footer_summary]") {
     auto speed = [](const char* tail) {
         return parse_gcode_footer_summary(tail).outer_wall_speed_mm_s;
     };
@@ -140,5 +141,14 @@ TEST_CASE("parse_gcode_footer_summary - outer wall speed by slicer", "[gcode][fo
     const std::string path = "assets/test_gcodes/vaso_voronoi_V2_abajo.gcode";
     const auto tail = helix::gcode::read_file_tail(path, kGcodeTailWindowDefault);
     REQUIRE_FALSE(tail.empty());
-    CHECK(parse_gcode_footer_summary(tail).outer_wall_speed_mm_s == 200.0f);
+    const auto summary = parse_gcode_footer_summary(tail);
+    CHECK(summary.outer_wall_speed_mm_s == 200.0f);
+    CHECK(summary.plate.known());
+    CHECK(summary.plate.slicer_name == "High Temp Plate");
+    using helix::build_plate::Plate;
+    const auto& hot = summary.plate.temps[static_cast<size_t>(Plate::SmoothPei)];
+    CHECK(hot.first == std::vector<double>{55, 55, 55, 55});
+    CHECK(hot.rest == std::vector<double>{50, 50, 50, 50});
+    CHECK(summary.plate.temps[static_cast<size_t>(Plate::TexturedCool)].first ==
+          std::vector<double>{40, 40, 40, 40});
 }

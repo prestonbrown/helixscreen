@@ -2,7 +2,6 @@
 #include "build_plate.h"
 
 #include "core/text_io.h"
-#include "gcode_file_modifier.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -94,6 +93,15 @@ bool klipper_bed_command(std::string_view command) {
 bool never_heats(std::string_view command) {
     return command == "SET_PIN" || command == "SET_LED" || command == "SET_FAN_SPEED";
 }
+
+/// Where a line sets the bed: its value's place in the text.
+struct BedSetting {
+    std::string command; ///< upper-case
+    std::string param;   ///< upper-case: "BED_TEMP", "TARGET", or "S"
+    double value = 0.0;
+    size_t pos = 0;
+    size_t len = 0;
+};
 
 struct ReadLine {
     enum class Kind {
@@ -314,7 +322,10 @@ plan_change(const Inputs& in, const std::optional<BedTemps>& sliced,
             continue;
         }
         const MacroBedUse use = in.macro_use ? in.macro_use(command) : MacroBedUse{};
-        const bool unread = use.kind == MacroBedUse::Kind::Unreadable ||
+        // `N12 START_PRINT ...`: the word after a line number is what runs.
+        const bool numbered =
+            command.size() > 1 && command[0] == 'N' && command[1] >= '0' && command[1] <= '9';
+        const bool unread = numbered || use.kind == MacroBedUse::Kind::Unreadable ||
                             (use.kind == MacroBedUse::Kind::NotAMacro &&
                              (start_macro_name(command) ||
                               (contains(command, "BED") && command.rfind("BED_MESH_", 0) != 0)));
@@ -329,17 +340,6 @@ plan_change(const Inputs& in, const std::optional<BedTemps>& sliced,
         return no("no line to change");
     }
     return {std::move(change), {}};
-}
-
-/// @p line with the bed target it sets, which must be @p from, changed to @p to.
-std::optional<std::string> with_bed_target(const std::string& line, double from, double to) {
-    const auto setting = find_bed_setting(line);
-    if (!setting || setting->value != from) {
-        return std::nullopt;
-    }
-    std::string out = line;
-    out.replace(setting->pos, setting->len, fmt::format("{:g}", to));
-    return out;
 }
 
 } // namespace
@@ -387,12 +387,14 @@ bool read_plate_setting(FilePlate& file, std::string_view key, std::string_view 
     return false;
 }
 
-std::optional<BedSetting> find_bed_setting(std::string_view line) {
-    ReadLine read = read_line(line);
-    if (read.kind != ReadLine::Kind::Sets) {
+std::optional<std::string> with_bed_target(const std::string& line, double from, double to) {
+    const ReadLine read = read_line(line);
+    if (read.kind != ReadLine::Kind::Sets || read.setting.value != from) {
         return std::nullopt;
     }
-    return std::move(read.setting);
+    std::string out = line;
+    out.replace(read.setting.pos, read.setting.len, fmt::format("{:g}", to));
+    return out;
 }
 
 Check check(const Inputs& in) {
@@ -428,41 +430,6 @@ Check check(const Inputs& in) {
     out.change = std::move(change);
     out.no_change_reason = std::move(why);
     return out;
-}
-
-bool add_bed_edits(const BedChange& change, std::vector<gcode::Modification>& mods) {
-    using gcode::Modification;
-    using gcode::ModificationType;
-    for (const BedEdit& edit : change.edits) {
-        // The last edit covering a line is the one that applies.
-        const auto covering = std::find_if(mods.rbegin(), mods.rend(), [&](const Modification& m) {
-            return m.line_number <= edit.line_number &&
-                   edit.line_number <= std::max(m.end_line_number, m.line_number);
-        });
-        if (covering == mods.rend()) {
-            const auto text = with_bed_target(edit.text, edit.from, edit.to);
-            if (!text) {
-                return false;
-            }
-            mods.push_back(Modification::replace(edit.line_number, *text, "Bed plate temperature")
-                               .expecting(edit.text));
-            continue;
-        }
-        if (covering->type == ModificationType::COMMENT_OUT ||
-            covering->type == ModificationType::DELETE) {
-            continue; // the line no longer runs
-        }
-        // The other edit was made from the screen's own scan: it has to be of this line.
-        const bool same_line = tio::trim(covering->expected_line) == tio::trim(edit.text);
-        const auto text = covering->type == ModificationType::REPLACE && same_line
-                              ? with_bed_target(covering->gcode, edit.from, edit.to)
-                              : std::nullopt;
-        if (!text) {
-            return false;
-        }
-        covering->gcode = *text;
-    }
-    return true;
 }
 
 } // namespace helix::build_plate

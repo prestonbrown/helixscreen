@@ -11,6 +11,7 @@
  */
 
 #include "ams_types.h"
+#include "build_plate.h"
 #include "filament_database.h"
 #include "filament_mapper.h"
 #include "fit_check.h"
@@ -196,6 +197,8 @@ struct PrintStartContext {
     /// The last sweep's bands of speed to avoid, every motor; empty without one.
     std::vector<calibration::ripple::RippleBand> ripple_bands;
     std::optional<float> outer_wall_speed_mm_s; ///< from the footer; unset when unknown
+    /// The file's build plate against the one set for this printer.
+    build_plate::Check plate;
     // timelapse (pre-print option, moonraker-timelapse mode, the file scan)
     /// The plugin records this print: its pre-print option is on.
     bool timelapse_on = false;

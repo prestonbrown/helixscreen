@@ -18,10 +18,6 @@
 #include <string_view>
 #include <vector>
 
-namespace helix::gcode {
-struct Modification;
-}
-
 namespace helix::build_plate {
 
 /// The setting's stored values, and the order of its dropdown.
@@ -88,18 +84,11 @@ struct BedScan {
     std::set<std::string> commands; ///< upper-case command words
 };
 
-/// Where a line sets the bed: its value's place in the text.
-struct BedSetting {
-    std::string command; ///< upper-case
-    std::string param;   ///< upper-case: "BED_TEMP", "TARGET", or "S"
-    double value = 0.0;
-    size_t pos = 0;
-    size_t len = 0;
-};
-
-/// The one bed target @p line sets, or nullopt when it sets none, more than
-/// one, or names the bed in a way not understood here.
-[[nodiscard]] std::optional<BedSetting> find_bed_setting(std::string_view line);
+/// @p line with the one bed target it sets, which must be @p from, changed to
+/// @p to and nothing else touched; nullopt when it sets none, more than one,
+/// another value, or names the bed in a way not understood here.
+[[nodiscard]] std::optional<std::string> with_bed_target(const std::string& line, double from,
+                                                         double to);
 
 /// One line whose bed target changes.
 struct BedEdit {
@@ -142,11 +131,5 @@ struct Check {
 /// Compare the file's plate with the printer's. Every field stays at its default
 /// while no plate is set or the file names none.
 [[nodiscard]] Check check(const Inputs& in);
-
-/// Merge @p change into @p mods, the other edits of the same start. An edit
-/// already replacing a line gets the new value inside its replacement, since the
-/// last edit of a line is the only one that applies. False when any value could
-/// not be placed; @p mods is then not to be used.
-[[nodiscard]] bool add_bed_edits(const BedChange& change, std::vector<gcode::Modification>& mods);
 
 } // namespace helix::build_plate
