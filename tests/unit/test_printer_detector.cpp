@@ -561,6 +561,18 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
     CHECK(PrinterDetector::classify_type_mismatch("Qidi Max 4", identified, {}) ==
           PrinterDetector::MismatchDecision::Warn);
 
+    // A printer saved with no model is offered the detected one, once: an answer for the
+    // pair is remembered, and an empty type stays the wizard's.
+    for (const char* unspecific : {"Custom/Other", "Unknown"}) {
+        CHECK(PrinterDetector::classify_type_mismatch(unspecific, identified, {}) ==
+              PrinterDetector::MismatchDecision::Warn);
+        CHECK(PrinterDetector::classify_type_mismatch(unspecific, identified,
+                                                      {unspecific, identified.type_name}) ==
+              PrinterDetector::MismatchDecision::AlreadyDismissed);
+    }
+    CHECK(PrinterDetector::classify_type_mismatch("", identified, {}) ==
+          PrinterDetector::MismatchDecision::SavedTypeNotSpecific);
+
     // A pass that identified nothing is not a contradiction of anything.
     PrinterDetectionResult undetected;
     CHECK(PrinterDetector::classify_type_mismatch("Qidi Max 4", undetected, {}) ==

@@ -763,7 +763,7 @@ class PrinterDetector {
         ConfidenceTooLow,     ///< Below kMismatchMinConfidence.
         Ambiguous,            ///< Scored well, but a rival outcome scored within kDetectMinMargin.
         MatchesSavedType,     ///< Detected type equals the saved one.
-        SavedTypeNotSpecific, ///< Saved type is empty, Custom/Other, or Unknown.
+        SavedTypeNotSpecific, ///< Saved type is empty: the wizard picks it, not this prompt.
         AlreadyDismissed      ///< The user already answered for this saved and detected pair.
     };
 
@@ -775,9 +775,10 @@ class PrinterDetector {
      *
      * Warn iff detection is high-confidence (>= kMismatchMinConfidence), leads
      * its nearest rival outcome by kDetectMinMargin, contradicts a meaningful
-     * saved type (not Custom/Other, Unknown, or empty), and @p answered is not
-     * this same saved and detected pair (changing either re-arms the warning
-     * once).
+     * saved type, and @p answered is not this same saved and detected pair
+     * (changing either re-arms the warning once). A saved Custom/Other or
+     * Unknown contradicts nothing but is offered the detected model the same
+     * way; only an empty saved type is left to the wizard.
      *
      * @param detected_margin PrinterDetectionResult::margin() for the detection
      *        being classified. Every caller states it: a margin left implicit

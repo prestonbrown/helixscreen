@@ -2525,7 +2525,10 @@ PrinterDetector::classify_type_mismatch(const std::string& saved_type,
         return MismatchDecision::Ambiguous;
     if (detected_type == saved_type)
         return MismatchDecision::MatchesSavedType;
-    if (saved_type.empty() || saved_type == "Custom/Other" || saved_type == "Unknown")
+    // A printer saved as Custom/Other or Unknown has no model to contradict, so
+    // the detected one is offered through the same prompt, and declining it is
+    // remembered like any other answer. An empty type is the wizard's to fill.
+    if (saved_type.empty())
         return MismatchDecision::SavedTypeNotSpecific;
     if (answered.saved == saved_type && answered.detected == detected_type)
         return MismatchDecision::AlreadyDismissed;
