@@ -5151,7 +5151,6 @@ translations:
   "Set how bright the screen is and when it rests. You can change any of these later in Settings.": "Ekran parlaklığını ve ne zaman uykuya geçeceğini ayarlayın. Bunları daha sonra Ayarlar'dan değiştirebilirsiniz."
   "Set local timezone for time display": "Saat gösterimi için yerel saat dilimini ayarla"
   "Set logging verbosity for troubleshooting": "Sorun giderme için günlük ayrıntı düzeyini ayarla"
-  "Set material": "Malzemeyi ayarla"
   "Set max_accel to your highest.": "max_accel değerini en yüksek değere ayarlayın."
   "Set temperature between {} and {}": "Sıcaklığı {} ile {} arasında ayarlayın"
   "Set the X and Y belts with the motorized tensioners": "X ve Y kayışlarını motorlu gergilerle ayarlayın"
