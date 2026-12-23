@@ -289,7 +289,7 @@ The **ADD-ONS** section offers HelixScreen's helper macros, a file called `helix
 1. Wait until no print is running.
 2. In `printer.cfg`, delete the `[include helix_macros.cfg]` line, and `[include helix_skips.cfg]` if it is there. Keep a copy of `printer.cfg` first; HelixScreen's install saved one next to it as `printer.cfg.helixbak-<date>-<time>`, but it is from install time.
 3. Search all your config files, `printer.cfg` included, for what depended on the macros. Klipper refuses to start if any of these is left behind:
-   - **A section that only changes ours.** Most printers keep settings for a macro in `printer.cfg`, for example `[gcode_macro HELIX_CLEAN_NOZZLE]` with only `variable_brush_x: ...` lines. Without ours that section has no `gcode:`, so delete it, or give it a `gcode:` of your own. Check every `[gcode_macro HELIX_...]` and `[gcode_macro _HELIX_...]` section.
+   - **A section that only changes ours.** Some setups keep settings for one of our macros in `printer.cfg`, for example `[gcode_macro HELIX_CLEAN_NOZZLE]` with only `variable_brush_x: ...` lines. Without ours that section has no `gcode:`, so delete it, or give it a `gcode:` of your own. Check every `[gcode_macro HELIX_...]` and `[gcode_macro _HELIX_...]` section.
    - **`[save_variables]`.** If `helix_macros.cfg` holds it (HelixScreen adds it only to a printer that had none), a tool that stores values through it, such as Happy Hare, fails without it. Move the section into `printer.cfg` first.
    - **Another include of the files**, for example from `moonraker-timelapse`'s setup. Remove the line, or leave the files in place.
 4. Delete `helix_macros.cfg` and `helix_skips.cfg` from the config folder, then restart Klipper.
