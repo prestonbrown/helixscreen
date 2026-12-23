@@ -975,6 +975,8 @@ class PrintSelectDetailView : public OverlayBase {
     // the record's bed lines.
     helix::build_plate::FilePlate file_plate_;
     std::optional<helix::build_plate::BedScan> bed_scan_;
+    // The plugin was asked for that record and has not finished making it.
+    bool record_pending_ = false;
     // The footer read that can name the plate is in flight.
     bool plate_read_pending_ = false;
     // Asks again for a record the plugin is still making.

@@ -190,14 +190,6 @@ class GCodeFileModifier {
     [[nodiscard]] ModificationResult apply(const std::string& filepath);
 
     /**
-     * @brief Apply modifications to G-code content string (for testing)
-     *
-     * @param content The G-code content as a string
-     * @return Modified content as string, or empty on error
-     */
-    [[nodiscard]] std::string apply_to_content(const std::string& content);
-
-    /**
      * @brief Apply modifications using streaming (for large files)
      *
      * This method processes the file line-by-line without loading it entirely

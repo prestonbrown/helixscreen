@@ -174,31 +174,6 @@ void GCodeFileModifier::apply_single_modification(std::vector<std::string>& line
     }
 }
 
-std::string GCodeFileModifier::apply_to_content(const std::string& content) {
-    if (modifications_.empty()) {
-        return content;
-    }
-
-    std::vector<std::string> lines = split_lines(content);
-
-    sort_modifications();
-
-    ModificationResult result;
-    for (const auto& mod : modifications_) {
-        apply_single_modification(lines, mod, result);
-    }
-
-    std::string out;
-    for (size_t i = 0; i < lines.size(); ++i) {
-        out += lines[i];
-        if (i + 1 < lines.size()) {
-            out += '\n';
-        }
-    }
-
-    return out;
-}
-
 ModificationResult GCodeFileModifier::apply(const std::string& filepath) {
     // Check file size to decide between buffered and streaming modes
     const auto size = helix::text_io::file_size(filepath);
@@ -583,7 +558,8 @@ bool GCodeFileModifier::change_bed_targets(const build_plate::BedChange& change)
                        edit.line_number <= std::max(m.end_line_number, m.line_number);
             });
         if (covering == modifications_.rend()) {
-            const auto text = build_plate::with_bed_target(edit.text, edit.from, edit.to);
+            const auto text =
+                build_plate::with_bed_target(edit.text, edit.text, edit.from, edit.to);
             if (!text) {
                 return false;
             }
@@ -596,10 +572,11 @@ bool GCodeFileModifier::change_bed_targets(const build_plate::BedChange& change)
             continue; // the line no longer runs
         }
         // The other edit came from the screen's own scan: it has to be of this line.
-        const auto text = covering->type == ModificationType::REPLACE &&
-                                  same_line(covering->expected_line, edit.text)
-                              ? build_plate::with_bed_target(covering->gcode, edit.from, edit.to)
-                              : std::nullopt;
+        const auto text =
+            covering->type == ModificationType::REPLACE &&
+                    same_line(covering->expected_line, edit.text)
+                ? build_plate::with_bed_target(edit.text, covering->gcode, edit.from, edit.to)
+                : std::nullopt;
         if (!text) {
             return false;
         }

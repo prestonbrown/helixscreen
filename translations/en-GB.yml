@@ -7646,3 +7646,4 @@ translations:
   '{0} needs {1} for the first layer, then {2}.': ''
   'HelixScreen can''t change this file.': ''
   'Install the HelixPrint plugin to change it here.': ''
+  'Still reading this file. Try again in a moment.': ''

@@ -5442,6 +5442,7 @@
   <translation tag="Stepper driver {} overheated and shut down" ru="Драйвер шагового двигателя {} перегрелся и отключился"/>
   <translation tag="Still reading the printer&apos;s lane record. Try again in a moment." ru="Запись каналов принтера ещё читается. Повторите попытку через мгновение."/>
   <translation tag="Still reading the printer&apos;s lane records" ru="Данные каналов принтера ещё считываются"/>
+  <translation tag="Still reading this file. Try again in a moment." ru="Файл ещё читается. Повторите чуть позже."/>
   <translation tag="Still running; no reply after {} min" ru="Ещё выполняется; нет ответа уже {} мин"/>
   <translation tag="Still saving this spool…" ru="Эта катушка ещё сохраняется…"/>
   <translation tag="Still working... taking longer than usual" ru="Всё ещё работаю... дольше обычного"/>

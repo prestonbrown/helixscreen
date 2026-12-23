@@ -626,8 +626,12 @@ CheckResult gate_build_plate(const PrintStartContext& ctx) {
     }
     if (!plate.change && plate.file_plate) {
         body += "\n";
-        body += plate.needs_plugin ? lv_tr("Install the HelixPrint plugin to change it here.")
-                                   : lv_tr("HelixScreen can't change this file.");
+        using build_plate::EditRoute;
+        body += plate.blocked == EditRoute::PluginMissing
+                    ? lv_tr("Install the HelixPrint plugin to change it here.")
+                : plate.blocked == EditRoute::StillReading
+                    ? lv_tr("Still reading this file. Try again in a moment.")
+                    : lv_tr("HelixScreen can't change this file.");
     }
 
     CheckResult r =

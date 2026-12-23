@@ -21,8 +21,6 @@ namespace {
 /// believed: slicers write a built-in default for a plate a profile never set.
 constexpr double kMaxStepC = 30.0;
 
-constexpr const char* kPluginMissing = "the HelixPrint plugin is not installed";
-
 struct PlateRow {
     Plate plate;
     const char* name;        ///< in running text; translated where shown
@@ -138,6 +136,9 @@ ReadLine read_line(std::string_view line) {
         // M190 R waits for a cooling bed on some firmwares, so S alone is understood.
         return words.size() == 2 && words[1].upper[0] == 'S' ? sets("S", words[1], 1) : ReadLine{};
     }
+    if (command.rfind("M140", 0) == 0 || command.rfind("M190", 0) == 0) {
+        return {}; // `M190S55` runs as M190 S55: Klipper splits it at the letters
+    }
     if (command == "SET_HEATER_TEMPERATURE") {
         const Token* target = nullptr;
         bool bed = false;
@@ -243,14 +244,29 @@ bool start_macro_name(const std::string& command) {
     return contains(command, "PRINT_START") || contains(command, "START_PRINT");
 }
 
-/// The change to @p wanted, or why there is none.
-std::pair<std::optional<BedChange>, std::string>
-plan_change(const Inputs& in, const std::optional<BedTemps>& sliced,
-            const std::optional<BedTemps>& wanted) {
+const char* route_reason(EditRoute route) {
+    switch (route) {
+    case EditRoute::PluginMissing:
+        return "the HelixPrint plugin is not installed";
+    case EditRoute::StillReading:
+        return "the plugin has not finished reading the file";
+    case EditRoute::Plugin:
+    case EditRoute::None:
+        break;
+    }
+    return "this start cannot carry edits";
+}
+
+/// The change to @p wanted, or why there is none. @p blocked is set to the
+/// route when it is the only thing known to stand in the way.
+std::pair<std::optional<BedChange>, std::string> plan_change(const Inputs& in,
+                                                             const std::optional<BedTemps>& sliced,
+                                                             const std::optional<BedTemps>& wanted,
+                                                             EditRoute& blocked) {
     const auto no = [](std::string why) {
         return std::make_pair(std::optional<BedChange>{}, std::move(why));
     };
-    // First what installing the plugin would not change.
+    // First what neither installing the plugin nor waiting for it would change.
     if (in.remap_rewrites_file) {
         return no("a filament mapping rewrites the same file");
     }
@@ -261,8 +277,8 @@ plan_change(const Inputs& in, const std::optional<BedTemps>& sliced,
         return no("past the bed's limit, or the limit is unknown");
     }
     if (in.edit_route != EditRoute::Plugin) {
-        return no(in.edit_route == EditRoute::PluginMissing ? kPluginMissing
-                                                            : "this start cannot carry edits");
+        blocked = in.edit_route;
+        return no(route_reason(in.edit_route));
     }
     if (!in.scan || !in.scan->complete) {
         return no("no complete record of the file's bed lines");
@@ -401,13 +417,35 @@ bool read_plate_setting(FilePlate& file, std::string_view key, std::string_view 
     return false;
 }
 
-std::optional<std::string> with_bed_target(const std::string& line, double from, double to) {
-    const ReadLine read = read_line(line);
+std::optional<std::string> with_bed_target(const std::string& recorded, const std::string& edited,
+                                           double from, double to) {
+    const ReadLine read = read_line(recorded);
     if (read.kind != ReadLine::Kind::Sets || read.setting.value != from) {
         return std::nullopt;
     }
-    std::string out = line;
-    out.replace(read.setting.pos, read.setting.len, fmt::format("{:g}", to));
+    const BedSetting& s = read.setting;
+    const std::string key = s.param == "S" ? s.param : s.param + "=";
+    const std::string value = tio::to_upper(std::string_view(recorded).substr(s.pos, s.len));
+
+    const std::vector<Token> words = tokens_of(edited);
+    if (words.empty() || words.front().upper != s.command) {
+        return std::nullopt;
+    }
+    const Token* target = nullptr;
+    for (size_t i = 1; i < words.size(); ++i) {
+        if (words[i].upper.rfind(key, 0) != 0) {
+            continue;
+        }
+        if (target != nullptr || words[i].upper != key + value) {
+            return std::nullopt; // set twice, or no longer to the recorded value
+        }
+        target = &words[i];
+    }
+    if (target == nullptr) {
+        return std::nullopt;
+    }
+    std::string out = edited;
+    out.replace(target->pos + key.size(), value.size(), fmt::format("{:g}", to));
     return out;
 }
 
@@ -440,10 +478,9 @@ Check check(const Inputs& in) {
          std::fabs(out.wanted->rest - out.sliced->rest) > kMaxStepC)) {
         out.wanted.reset();
     }
-    auto [change, why] = plan_change(in, out.sliced, out.wanted);
+    auto [change, why] = plan_change(in, out.sliced, out.wanted, out.blocked);
     out.change = std::move(change);
     out.no_change_reason = std::move(why);
-    out.needs_plugin = !out.change && out.no_change_reason == kPluginMissing;
     return out;
 }
 

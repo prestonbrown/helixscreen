@@ -7805,3 +7805,4 @@ translations:
   '{0} needs {1} for the first layer, then {2}.': '{0}: eerste laag {1}, daarna {2}.'
   'HelixScreen can''t change this file.': 'HelixScreen kan dit bestand niet wijzigen.'
   'Install the HelixPrint plugin to change it here.': 'Installeer de HelixPrint-plugin om dit hier te wijzigen.'
+  'Still reading this file. Try again in a moment.': 'Bestand wordt nog gelezen. Probeer het zo opnieuw.'

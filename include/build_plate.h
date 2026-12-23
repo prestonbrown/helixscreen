@@ -86,11 +86,12 @@ struct BedScan {
     std::set<std::string> commands; ///< upper-case command words
 };
 
-/// @p line with the one bed target it sets, which must be @p from, changed to
-/// @p to and nothing else touched; nullopt when it sets none, more than one,
-/// another value, or names the bed in a way not understood here.
-[[nodiscard]] std::optional<std::string> with_bed_target(const std::string& line, double from,
-                                                         double to);
+/// @p edited with its bed target changed to @p to. @p recorded is the same line
+/// as the file has it and says which parameter that is: it must set one bed
+/// target, @p from, and @p edited must still carry that parameter once with that
+/// value. nullopt otherwise. Pass one line twice where nothing else edits it.
+[[nodiscard]] std::optional<std::string>
+with_bed_target(const std::string& recorded, const std::string& edited, double from, double to);
 
 /// One line whose bed target changes.
 struct BedEdit {
@@ -110,6 +111,7 @@ struct BedChange {
 enum class EditRoute {
     Plugin,        ///< the plugin edits the file and starts the copy
     PluginMissing, ///< it could, were the HelixPrint plugin installed
+    StillReading,  ///< it can once it has read the file
     None,          ///< no edit reaches this file or this start
 };
 
@@ -135,8 +137,9 @@ struct Check {
     std::optional<BedTemps> wanted;  ///< the file's for the plate on the printer, when believable
     std::optional<BedChange> change; ///< set only when every check passed
     std::string no_change_reason;    ///< for the log, when change is unset
-    /// The missing plugin is the only thing known to stand in the way of a change.
-    bool needs_plugin = false;
+    /// The route when it is the only thing known to stand in the way of a change
+    /// (PluginMissing or StillReading); None for every other reason.
+    EditRoute blocked = EditRoute::None;
 };
 
 /// Compare the file's plate with the printer's. Every field stays at its default

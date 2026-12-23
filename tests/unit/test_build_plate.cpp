@@ -97,6 +97,7 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
              in.scan->lines.erase(in.scan->lines.begin() + 1);
              in.scan->commands.erase("START_PRINT");
          }},
+        {"M190S55 with no space", [](Inputs& in) { in.scan->lines.push_back({5, "M190S55", 0}); }},
         {"M190 R", [](Inputs& in) { in.scan->lines.push_back({91, "M190 R50", 2}); }},
         {"an unknown bed parameter",
          [](Inputs& in) { in.scan->lines.push_back({4, "PREHEAT SOAK_BED=55", 0}); }},
@@ -146,12 +147,12 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
         CHECK_FALSE(c.change);
     }
 
-    // The dialog names the plugin only where installing it could help.
+    // The dialog names the plugin only where installing or waiting for it could help.
     Inputs missing = changeable();
     missing.edit_route = EditRoute::PluginMissing;
-    CHECK(check(missing).needs_plugin);
+    CHECK(check(missing).blocked == EditRoute::PluginMissing);
     missing.max_bed_temp = 62.0;
-    CHECK_FALSE(check(missing).needs_plugin);
+    CHECK(check(missing).blocked == EditRoute::None);
 
     // Nothing set, a plate the profile only defaults to, and a match say nothing.
     Inputs quiet = changeable();
@@ -170,12 +171,12 @@ TEST_CASE("a start line another edit rewrites keeps both changes", "[build_plate
     REQUIRE(c.change);
     GCodeFileModifier edits;
     edits.add_modification(
-        Modification::replace(7, std::string(kStart) + " SKIP_LEVELING=1").expecting(kStart));
+        Modification::replace(7, std::string(kStart) + " SKIP_BED_MESH=1").expecting(kStart));
     REQUIRE(edits.change_bed_targets(*c.change));
     const auto& mods = edits.modifications();
     REQUIRE(mods.size() == 2);
     CHECK(mods[0].gcode ==
-          "START_PRINT EXTRUDER_TEMP=220 BED_TEMP=65 FORCE_LEVELING=true SKIP_LEVELING=1");
+          "START_PRINT EXTRUDER_TEMP=220 BED_TEMP=65 FORCE_LEVELING=true SKIP_BED_MESH=1");
     CHECK(mods[1].gcode == "M140 S60 ; set bed temperature");
     CHECK(mods[1].expected_line == "M140 S50 ; set bed temperature");
 

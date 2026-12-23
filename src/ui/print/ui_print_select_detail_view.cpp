@@ -635,6 +635,7 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
     fit_record_settled_ = false;
     file_plate_ = {};
     bed_scan_.reset();
+    record_pending_ = false;
     plate_read_pending_ = false;
     record_retry_.reset();
     tools_sent_.reset();
@@ -2099,7 +2100,7 @@ helix::build_plate::Check PrintSelectDetailView::get_plate_check() const {
     EditRoute route = EditRoute::None;
     if (prep_manager_ && current_local_path_.empty() && !helix::gcode::is_3mf(current_filename_)) {
         if (prep_manager_->plugin_can_edit()) {
-            route = EditRoute::Plugin;
+            route = record_pending_ ? EditRoute::StillReading : EditRoute::Plugin;
         } else if (prep_manager_->gcode_rewrite_block() == helix::GcodeRewriteBlock::NeedsPlugin) {
             route = EditRoute::PluginMissing;
         }
@@ -2235,6 +2236,7 @@ void PrintSelectDetailView::request_fit_record() {
         fire_on_preflight_ready();
         return;
     }
+    record_pending_ = true;
     const std::string key = current_file_key();
     auto token = lifetime_.token();
     helix::request_file_analysis(
@@ -2244,14 +2246,14 @@ void PrintSelectDetailView::request_fit_record() {
                 if (key != current_file_key()) {
                     return;
                 }
+                record_pending_ = reply.status == helix::FileAnalysisReply::Status::Pending;
                 if (reply.status == helix::FileAnalysisReply::Status::Ready && reply.record) {
                     fit_record_ = reply.record->fit;
                     bed_scan_ = reply.record->bed_scan;
                     if (reply.record->plate.known()) {
                         file_plate_ = reply.record->plate;
                     }
-                } else if (reply.status == helix::FileAnalysisReply::Status::Pending &&
-                           helix::build_plate_is_set()) {
+                } else if (record_pending_ && helix::build_plate_is_set()) {
                     retry_fit_record();
                 }
                 fit_record_settled_ = true;

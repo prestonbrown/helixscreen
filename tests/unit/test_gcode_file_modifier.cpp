@@ -39,31 +39,7 @@ TEST_CASE("GCodeFileModifier - disable_operation switches a macro parameter off"
         REQUIRE(op.has_value());
         REQUIRE(op->embedding == OperationEmbedding::MACRO_PARAMETER);
         REQUIRE(modifier.disable_operation(*op));
-        CHECK(modifier.apply_to_content(r.content).find(r.disabled) != std::string::npos);
-    }
-}
-
-TEST_CASE("GCodeFileModifier - Edge cases", "[gcode][modifier][edge]") {
-    struct Row {
-        const char* content;
-        int comment_line; ///< -1: no modification
-        const char* result;
-    };
-    const Row rows[] = {
-        {"", -1, ""},
-        {"G28\nBED_MESH_CALIBRATE\n", -1, "G28\nBED_MESH_CALIBRATE\n"},
-        {"G28\nG1 X0\n", 100, "G28\nG1 X0"}, // past the end
-        {"G28\n", 0, "G28"},                 // lines are 1-indexed
-        {"G28\nBED_MESH\nG1\n", 2, "G28\n; BED_MESH\nG1"},
-    };
-    for (const auto& r : rows) {
-        INFO(r.content << " line " << r.comment_line);
-        GCodeFileModifier modifier;
-        if (r.comment_line >= 0) {
-            modifier.add_modification(Modification::comment_out(r.comment_line));
-        }
-        const std::string result = modifier.apply_to_content(r.content);
-        CHECK(result == r.result);
+        CHECK(modifier.modifications().back().gcode.find(r.disabled) != std::string::npos);
     }
 }
 

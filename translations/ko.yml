@@ -7646,3 +7646,4 @@ translations:
   '{0} needs {1} for the first layer, then {2}.': '{0}: 첫 레이어 {1}, 이후 {2} 필요.'
   'HelixScreen can''t change this file.': 'HelixScreen에서 이 파일을 변경할 수 없습니다.'
   'Install the HelixPrint plugin to change it here.': '여기서 변경하려면 HelixPrint 플러그인을 설치하세요.'
+  'Still reading this file. Try again in a moment.': '파일을 읽는 중입니다. 잠시 후 다시 시도하세요.'

@@ -5370,6 +5370,7 @@
   <translation tag="Stepper driver {} overheated and shut down" tr="{} step motor sürücüsü aşırı ısınıp kapandı"/>
   <translation tag="Still reading the printer&apos;s lane record. Try again in a moment." tr="Yazıcının kanal kaydı hâlâ okunuyor. Biraz sonra tekrar deneyin."/>
   <translation tag="Still reading the printer&apos;s lane records" tr="Yazıcının kanal kayıtları okunmaya devam ediyor"/>
+  <translation tag="Still reading this file. Try again in a moment." tr="Dosya hâlâ okunuyor. Birazdan yeniden deneyin."/>
   <translation tag="Still running; no reply after {} min" tr="İşlem sürüyor; {} dakika geçmesine rağmen yanıt yok"/>
   <translation tag="Still saving this spool…" tr="Makara hâlâ kaydediliyor…"/>
   <translation tag="Still working... taking longer than usual" tr="İşlem sürüyor... Normalden uzun sürüyor"/>

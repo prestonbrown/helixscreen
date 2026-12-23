@@ -7707,3 +7707,4 @@ translations:
   '{0} needs {1} for the first layer, then {2}.': '{0}: нужно {1} на первом слое, затем {2}.'
   'HelixScreen can''t change this file.': 'HelixScreen не может изменить этот файл.'
   'Install the HelixPrint plugin to change it here.': 'Чтобы изменить здесь, установите плагин HelixPrint.'
+  'Still reading this file. Try again in a moment.': 'Файл ещё читается. Повторите чуть позже.'

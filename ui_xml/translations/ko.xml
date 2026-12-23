@@ -5370,6 +5370,7 @@
   <translation tag="Stepper driver {} overheated and shut down" ko="스테퍼 드라이버 {}이(가) 과열되어 셧다운되었습니다"/>
   <translation tag="Still reading the printer&apos;s lane record. Try again in a moment." ko="프린터의 레인 기록을 아직 읽고 있습니다. 잠시 후 다시 시도하세요."/>
   <translation tag="Still reading the printer&apos;s lane records" ko="프린터의 레인 기록을 읽는 중입니다"/>
+  <translation tag="Still reading this file. Try again in a moment." ko="파일을 읽는 중입니다. 잠시 후 다시 시도하세요."/>
   <translation tag="Still running; no reply after {} min" ko="여전히 실행 중입니다. {}분 경과 후에도 응답이 없습니다"/>
   <translation tag="Still saving this spool…" ko="이 스풀을 저장하는 중…"/>
   <translation tag="Still working... taking longer than usual" ko="작업 진행 중... 평소보다 시간이 더 걸리고 있습니다"/>
