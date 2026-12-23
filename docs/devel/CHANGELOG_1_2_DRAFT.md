@@ -64,17 +64,21 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **Happy Hare FlowGuard** - a switch, the reason a clog trip fired, and the buffer's state in plain words.
 - **ACE PRO units** - each unit shows its own slots, dryer and readings.
 - **CFS slot edits reach Creality Print** (#2048), and the CFS step bar follows what the box is doing.
+- **Spool tags ask before they move** - a pick that would replace a tag's pairing asks "Move this tag?" first, on AFC, CFS and Lane Status.
 
 **Tool changers**
 
 - **Print Status shows every toolhead's temperature** (#1818) - and which parked head is preheating.
+- **Heads across the top of the Filament panel** - each with its target temperature or "Empty", and the same on Home's Tool Switcher.
 - **Snapmaker U1: set each toolhead's nozzle** - size and flow type per head, without the printer's own screen.
 - **Snapmaker U1 motor vibration compensation** - firmware 2.2.0's calibration, with a before and after check.
+- **Snapmaker U1 detection settings and SpoolLink** - bed and print detection levels (#2432), and SpoolLink tags read and written both ways with "Remember this tag?" (#2246).
 
 **Printing**
 
 - **Nozzle size checks** - a print sliced for another nozzle asks first, including one started from a slicer or web page, and an opted-in upload hold also covers nozzle size.
 - **Motor sync step at print start** (#1880) - AWD printers running `SYNC_MOTORS` see a Syncing Motors step.
+- **Bed plate setting** (#2383) - warns when a file was sliced for another plate, and can print at your plate's bed temperature with the HelixPrint plugin.
 
 **Printers**
 
@@ -89,6 +93,7 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **Config edits restart Klipper with RESTART** instead of FIRMWARE_RESTART, so the printer's boards are not reset, and a running print refuses a restart.
 - **Install guide** - a short chooser with its own page per platform, plus pages on beta releases and going back to stable.
 - **Lower memory use**, and the K1 and other MIPS printers page in less of the program from flash.
+- **Smoother scrolling and faster touch** on Raspberry Pi class boards and the Snapmaker U1.
 
 ### Fixed
 
@@ -98,7 +103,9 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **Tool numbers follow the printer** (#2297) - remapped or out-of-order tools no longer show "Tool is not assigned".
 - **AFC** - lanes keep their own spool when tools move, and a carriage machine no longer picks a wrong current lane (#2359).
 - **Happy Hare** - weights, dryer time, path position, endless spool groups and the tool map read correctly.
-- **QIDI** - the chamber light turns off when the screen sleeps (#2344), the Q2 and Plus 4 are told apart (#2351), and a power-loss resume shows its thumbnail (#2342).
+- **QIDI** - the chamber light turns off when the screen sleeps (#2344), the Q2 and Plus 4 are told apart (#2351), Home shows the right picture (#2437), and a power-loss resume shows its thumbnail (#2342).
+- **Load and Unload on a cold nozzle** - usable when the printer's macros heat the nozzle themselves.
+- **AD5X** - a slot no longer shows filament after it was ejected.
 - **Settings after an update** (#2350) - an install no longer adopts another install's settings folder.
 - **Klipper starts after a reboot on the WonderMaker ZR Ultra S** (#2336).
 - **Remote screen on 24-bit displays** (#2334), and the wake tap no longer clicks what is under it.
