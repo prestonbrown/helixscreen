@@ -135,6 +135,10 @@ TEST_CASE_METHOD(LVGLTestFixture,
     arrive(360, 'r', 16);
     arrive(410, 'p', 20); // the same finger bouncing, 50 px on along a 2,500 px/s flick
     CHECK(lifts == 2);
+    arrive(410, 'r', 16);
+    touch.point.x = 300;
+    arrive(410, 'p', 20); // off the path: another finger
+    CHECK(lifts == 3);
     touch.touch('r');
     lv_indev_read(touch.indev); // as the timer does
     CHECK(lv_indev_get_state(touch.indev) == LV_INDEV_STATE_RELEASED);
