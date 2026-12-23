@@ -140,6 +140,7 @@ ToolSwitcherWidget::ToolSwitcherWidget(const std::string& instance_id, PrinterSt
     subj_.face_finish = subj.add_string("face_finish", 160, "");
     subj_.face_material = subj.add_string("face_material", 24, "");
     subj_.face_band_text = subj.add_color("face_band_text", lv_color_hex(0));
+    subj_.face_empty = subj.add_int("face_empty", 0);
     // The face's size: its cell along the long axis, the whole view across it.
     subj_.face_w = subj.add_int("face_w", LV_PCT(100));
     subj_.face_h = subj.add_int("face_h", LV_PCT(100));
@@ -150,6 +151,9 @@ ToolSwitcherWidget::ToolSwitcherWidget(const std::string& instance_id, PrinterSt
     // 1 where every cell shown holds its second line (a segment's sub, the
     // face's temperature) below its label, on both axes.
     subj_.two_line = subj.add_int("two_line", 0);
+    // 1 where every segment's second line is its temperature, which then takes
+    // its heater's color; a segment under its full name shows its code instead.
+    subj_.sub_temp = subj.add_int("sub_temp", 0);
 
     // Per detail row in display order (tool_switcher_detail_order()), and per
     // segment the label and second line this copy composes for its cells:
@@ -424,7 +428,7 @@ void ToolSwitcherWidget::publish_layout() {
     const int band_room = layout_.cell_w - 2 * band_pad;
     auto name_fits = [&](int head) {
         const ui::HeadFilament& f = model.filament(head);
-        return !f.has_color || ui::text_width(f.material.c_str(), small) <= band_room;
+        return !(f.has_color || f.empty) || ui::text_width(f.label().c_str(), small) <= band_room;
     };
     bool names_fit = true;
     if (rail) {
@@ -460,6 +464,16 @@ std::string ToolSwitcherWidget::head_temp_text(int i) const {
     return ui::ToolHeadsModel::instance().head_temp_text(i);
 }
 
+std::string ToolSwitcherWidget::cell_temp_text(int i) const {
+    const auto& model = ui::ToolHeadsModel::instance();
+    int room = layout_.cell_w - 2 * resolve_px_token("space_xs", 4);
+    const HeadIdentity head = model.head_identity(i);
+    if (!head.lane_code.empty())
+        room -= ui::text_width(fmt::format(lv_tr("{} · {}"), head.lane_code, "").c_str(),
+                               theme_manager_get_font("font_small"));
+    return model.head_temp_fit(i, room);
+}
+
 std::string ToolSwitcherWidget::detail_row_text(int i, bool main) const {
     // The leading line is in the body font, the rest small. A head's line reads
     // "Tool 2 (T1) · PLA · 215°C" (the leading line only) where the row is wide
@@ -477,8 +491,8 @@ std::string ToolSwitcherWidget::detail_row_text(int i, bool main) const {
         if (model.filament(i).has_color)
             room -= resolve_px_token("space_sm", 8) + resolve_px_token("space_xs", 4);
         const HeadIdentity head = model.head_identity(i);
-        const std::string& material = model.filament(i).material;
-        const std::string temp = head_temp_text(i);
+        const std::string material = model.filament(i).label();
+        const std::string temp = model.head_temp_fit(i, room);
         const std::string short_label = join_lane(short_text(head), head);
         if (main)
             forms.push_back(detail_line(join_lane(tool_text(head, ui::ToolLabelForm::Full), head),
@@ -486,7 +500,7 @@ std::string ToolSwitcherWidget::detail_row_text(int i, bool main) const {
         forms.push_back(detail_line(join_lane(name_text(head), head), material, temp));
         forms.push_back(detail_line(short_label, material, temp));
         if (!material.empty() && !temp.empty())
-            forms.push_back(detail_line(short_label, {}, temp));
+            forms.push_back(detail_line(short_label, {}, head_temp_text(i)));
     }
     return tool_switcher_first_fit(forms, room, [font](const std::string& text) {
         return ui::text_width(text.c_str(), font);
@@ -506,24 +520,30 @@ void ToolSwitcherWidget::publish_heads() {
     seg_label_->ensure_size(static_cast<size_t>(heads));
     seg_sub_->ensure_size(static_cast<size_t>(heads));
 
+    bool subs_are_temps = true;
     for (int i = 0; i < heads; ++i) {
         const HeadIdentity head = model.head_identity(i);
         // Full: the configured name or "Tool 1", over "T0", or over the lane
         // a head of several holds. Short: "1" (or "T0" in Gcode style) over
         // the temperature, shown where the segment is tall enough.
         std::string label = short_text(head);
-        std::string sub = segment_sub_text(head, head_temp_text(i));
+        const std::string temp = cell_temp_text(i);
+        std::string sub = segment_sub_text(head, temp);
+        bool shows_temp = label_form_ != ui::ToolLabelForm::Full;
         // A generated name in G-code style is its code already: one line says it.
         if (label_form_ == ui::ToolLabelForm::Full) {
             if (std::string name = name_text(head); name != label) {
                 label = std::move(name);
             } else if (head.lane_code.empty()) {
-                sub = head_temp_text(i);
+                sub = temp;
+                shows_temp = true;
             }
         }
         ui::copy_string_if_changed(seg_label_->at(i), label.c_str());
         ui::copy_string_if_changed(seg_sub_->at(i), sub.c_str());
+        subs_are_temps = subs_are_temps && shows_temp;
     }
+    set_int_if_changed(subj_.sub_temp, subs_are_temps ? 1 : 0);
     // The rail's share of the heads: all of them where the rail can draw
     // them, none where the tile shows the face instead; the detail rows ride
     // in the rail view.
@@ -580,7 +600,7 @@ void ToolSwitcherWidget::publish_heads() {
         face = tool_text(mounted, ui::ToolLabelForm::Full);
         if (ui::text_width(face.c_str(), body) > room)
             face = short_text(mounted);
-        face_sub = with_lane(mounted, head_temp_text(active));
+        face_sub = with_lane(mounted, cell_temp_text(active));
         face_filament = model.filament(active);
     } else if (active == -1) {
         face = lv_tr("Choose head");
@@ -601,6 +621,7 @@ void ToolSwitcherWidget::publish_heads() {
     ui::copy_string_if_changed(subj_.face_colors, face_filament.colors.c_str());
     ui::copy_string_if_changed(subj_.face_finish, face_filament.finish.c_str());
     ui::copy_string_if_changed(subj_.face_material, face_filament.material.c_str());
+    set_int_if_changed(subj_.face_empty, face_filament.empty ? 1 : 0);
 
     publish_two_line();
 }
@@ -612,7 +633,7 @@ void ToolSwitcherWidget::publish_head_temp(int i) {
         return;
     const int active = model.mounted_head();
 
-    const std::string temp = head_temp_text(i);
+    const std::string temp = cell_temp_text(i);
     const HeadIdentity head = model.head_identity(i);
     if (label_form_ == ui::ToolLabelForm::Short) {
         ui::copy_string_if_changed(seg_sub_->at(i), segment_sub_text(head, temp).c_str());

@@ -886,11 +886,11 @@ void FilamentPanel::observe_breakpoint_rebuilds() {
 
 void FilamentPanel::observe_speed_dropdown_moves() {
     // The extrude speed dropdown sits in the Operations heading or, where
-    // landscape hides the heading for several heads, in the heads row: an
-    // <if> pair on target_tool_multi_head builds exactly one. A head-count
-    // change rebuilds that pair synchronously, and LVGL notifies observers in
-    // registration order, so this one must register after the pair's: every
-    // orientation flip builds a fresh pair, hence the re-registration from
+    // landscape hides the heading for several heads, beside the lengths (in
+    // the head strip on the narrowest screens): <if>s on target_tool_multi_head build
+    // exactly one. A head-count change rebuilds them synchronously, and LVGL
+    // notifies observers in registration order, so this one must register
+    // after theirs: every orientation flip builds fresh ones, hence the re-registration from
     // bind_widgets() each time. The registration fire re-finds the dropdown,
     // which is harmless.
     lv_subject_t* multi_head_subject = lv_xml_get_subject(nullptr, "target_tool_multi_head");
@@ -1165,6 +1165,12 @@ void FilamentPanel::sync_target_tool_ui() {
     }
     update_target_tool_action();
     update_filament_op_buttons();
+    // More heads than the strip holds drag sideways; the aimed one stays in view.
+    const std::string tab =
+        fmt::format("tool_target_cell_{}", helix::ui::TargetTool::instance().head());
+    if (lv_obj_t* cell = panel_ ? lv_obj_find_by_name(panel_, tab.c_str()) : nullptr) {
+        lv_obj_scroll_to_view(cell, LV_ANIM_OFF);
+    }
 }
 
 bool FilamentPanel::target_is_mounted() const {
