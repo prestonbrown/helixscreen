@@ -159,6 +159,8 @@ for b in bundles:
     if len(printer) > 16:
         printer = printer[:15] + '…'
     line = fmt.format(code, size_str, uploaded, version, printer, platform)
+    if b.get('scrub'):
+        line += '  [scrub ' + b['scrub'] + ']'
     note = meta.get('user_note', '') or ''
     if note:
         note_preview = note[:60] + ('…' if len(note) > 60 else '')
