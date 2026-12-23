@@ -42,10 +42,11 @@ jobs:
     environment: release-signing
     # Every job that writes a channel's manifest or its signatures takes this group (release.yml
     # upload-r2 on a publish, recover-r2.yml, backfill-pqsig.yml), so no two of them interleave.
-    # GitHub keeps one job waiting per group: a third that queues cancels the one waiting.
+    # Up to 100 wait in turn (queue: max), so none cancels another that is waiting.
     concurrency:
       group: r2-channel-manifests
       cancel-in-progress: false
+      queue: max
     steps:
     - name: Require main and known channels
       env:

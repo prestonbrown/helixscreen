@@ -553,7 +553,8 @@ refuses a channel that serves anything else. Take the hashes from manifests you 
 version and tag are that channel's release, and the asset hashes match the files on its GitHub
 release. The run waits for any release upload or recover-r2 run in progress (they share the
 `r2-channel-manifests` concurrency group) and checks again right before each upload that the channel
-still serves what it signed.
+still serves what it signed. A backfill waiting for its reviewer may already hold that group, so a
+release upload queues behind it: approve or cancel a waiting backfill promptly.
 
 ```bash
 for ch in stable beta dev; do curl -fsS https://releases.helixscreen.org/$ch/manifest.json -o $ch.json; done
