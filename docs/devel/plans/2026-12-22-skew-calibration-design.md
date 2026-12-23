@@ -58,7 +58,7 @@ distance is (`RotationDistanceRunner`, `rotation_distance_overlay.xml`).
    |  | two tabs lit, the    |   [ 111.62 ] [ 111.60 ] [ ] |
    |  | caliper in place     |                             |
    |  +----------------------+   Flat back against both    |
-   |                             tabs, beam on the pads.   |
+   |                             tabs, beam on the posts.  |
    |  [Back]                                    [Next]     |
    +------------------------------------------------------+
    ```

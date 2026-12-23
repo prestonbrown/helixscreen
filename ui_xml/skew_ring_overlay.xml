@@ -104,7 +104,7 @@
             <bind_flag_if_eq subject="skew_ring_refusal" flag="hidden" ref_value="0"/>
           </text_small>
           <cal_intro_badge name="skew_ring_badge_caliper" text="needs a caliper"/>
-          <cal_intro_badge name="skew_ring_badge_time" text="about 45 min"/>
+          <cal_intro_badge name="skew_ring_badge_time" text="about 1 hour"/>
           <cal_intro_badge name="skew_ring_badge_heat" bind="skew_ring_heat" variant="warm"/>
         </calibration_intro-badges>
       </calibration_intro>
@@ -174,12 +174,18 @@
           </text_small>
           <text_small name="skew_ring_message_text"
                       width="100%" bind_text="skew_ring_message" long_mode="wrap" style_text_color="#warning">
-            <bind_flag_if cond="skew_ring_stage ne 4" flag="hidden"/>
+            <bind_flag_if cond="skew_ring_stage ne 4 or skew_ring_has_message eq 0" flag="hidden"/>
           </text_small>
-          <text_small name="skew_ring_instruction"
+          <text_small name="skew_ring_instruction_outside"
                       width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
-                      text="Drop each jaw into the slot between the tabs, and rest the beam on the raised pads.">
-            <bind_flag_if cond="skew_ring_stage ne 4 or skew_ring_choosing eq 1 or skew_ring_has_message eq 1"
+                      text="Drop each jaw into the slot between the tabs, and rest the beam flat on the two tall posts.">
+            <bind_flag_if cond="skew_ring_stage ne 4 or skew_ring_choosing eq 1 or skew_ring_has_message eq 1 or skew_ring_side eq 1"
+                          flag="hidden"/>
+          </text_small>
+          <text_small name="skew_ring_instruction_inside"
+                      width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
+                      text="Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.">
+            <bind_flag_if cond="skew_ring_stage ne 4 or skew_ring_choosing eq 1 or skew_ring_has_message eq 1 or skew_ring_side eq 0"
                           flag="hidden"/>
           </text_small>
           <text_body name="skew_ring_detail_text"

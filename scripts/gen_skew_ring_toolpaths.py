@@ -30,7 +30,7 @@ NOZZLES = ("0.4", "0.6")
 # Across the flats the ring is SIZE; its stop tabs add 6 mm on each side.
 TABS_MM = 12.0
 FILAMENT_DIAMETER_MM = 1.75
-# The ring's body ends here (skew_ring.scad); the letters, dots and pads are above.
+# The ring's body ends here (skew_ring.scad); the letters, dots, posts and bars rise above it.
 BODY_MM = 6.0
 # The app changes filament at this line when the markings get their own color.
 MARKS_LINE = "; marks"

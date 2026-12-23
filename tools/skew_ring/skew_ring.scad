@@ -1,21 +1,30 @@
 // Test piece: an octagonal ring measured across its flats in four directions,
 // outside (SIZE) and inside (SIZE - 24). Change SIZE, never the slicer's scale: the tabs,
-// gaps and pads fit a caliper and stay the same. Overall width is SIZE + 12.
-// Each face has a slot for the caliper's jaw, outside and inside, between two tabs. The
-// slots of a direction line up across the ring, so a caliper in both is square to the
-// faces, and the ring hangs on it while the reading is taken. The beam rests on the
-// raised pads, which clear the markings.
+// slots and posts fit a caliper and stay the same. Overall width is SIZE + 12.
+// Each direction has two parallel measuring lines, one per kind of reading, and each line
+// has a jaw slot between two tabs at both ends:
+// - outside (y = +OUT_Y): the beam rests on two tall posts, so the long jaws touch the ring
+//   below the relief at their root, and the display housing hangs clear of the tabs.
+// - inside (y = -IN_Y): the short upper jaws point down and the beam's bare edge between
+//   them rests on two bars standing in the bore, joined to the ring by the slot's tabs.
+//   The ring is cut down where the display housing hangs, so the bars can stay low enough
+//   for short jaws and still clear a deep housing.
 SIZE = 112;          // the generator overrides this per ring
 OUT = SIZE; INN = SIZE - 24; H = 6; CH = 1.0;
 SLOT = 4.25;         // jaws run to about 3.5 mm, with room to move
 TAB_W = 4; TAB_L = 6;
 FUNNEL = 0.8;        // the slot's top edges open this much, to lead the jaw in
 GAP = 1.2;           // the tabs are cut back here, so a rounded print corner never lifts the jaw
-PITCH = 3.4; DOT = 2.2; RAISE = 0.48; PAD = 0.96; PAD_W = 5;
-// Markings sit beside the measuring line, on the tab side: raised ones
-// under the caliper's beam would tip it.
+PITCH = 3.4; DOT = 2.2; RAISE = 0.48; POST = 16; POST_W = 5; POST_FOOT = 1.5;
+REST = 8.5; REST_IN = 9.5; REST_W = 4;   // the jaw's root stays clear of the bar
+CUT_X = 7; CUT_Z = 3; CUT_HALF = 11.5;   // the cut under the housing: from the inner face, floor, half width
 MID = (OUT + INN) / 4;
-FIT = min(1, (MID * tan(22.5) - 3.4) / 17.3);   // shrinks the markings on a small ring's faces
+BIG = SIZE >= 100;
+OUT_Y = 12;
+IN_Y = BIG ? 6.3 : 2.2;   // neighboring bars must not meet at a corner
+LO = BIG ? -17 : -13; HI = OUT_Y - POST_W/2 - POST_FOOT - 0.4;   // raised markings fit between these
+STRIP = INN/2 + (CH + CUT_X) / 2;   // middle of the full-height strip along the inner edge
+FIT = min(1, (HI - LO) / 23);
 module oct(af, h) { rotate(22.5) cylinder(d = af / cos(22.5), h = h, $fn = 8); }
 module flare(a, b, h) { rotate(22.5) cylinder(d1 = a / cos(22.5), d2 = b / cos(22.5), h = h, $fn = 8); }
 module ring() difference() {
@@ -33,41 +42,74 @@ module block(x0, x1, y0, y1) hull() {
     translate([x0, y0, CH]) cube([x1 - x0, y1 - y0, H - CH]);
     translate([x0 + 0.6, y0 + 0.6, 0]) cube([x1 - x0 - 1.2, y1 - y0 - 1.2, CH]);
 }
-module tabs() for (m = [0, 1]) mirror([0, m, 0]) difference() {
+module tabs(outside) for (m = [0, 1]) mirror([0, m, 0]) difference() {
     lo = SLOT / 2; hi = SLOT / 2 + TAB_W;
     union() {
-        block(OUT/2 - 2, OUT/2 + TAB_L, lo + GAP, hi);
-        block(OUT/2 + GAP, OUT/2 + TAB_L, lo, hi);
-        block(INN/2 - TAB_L, INN/2 + 2, lo + GAP, hi);
-        block(INN/2 - TAB_L, INN/2 - GAP, lo, hi);
+        if (outside) {
+            block(OUT/2 - 2, OUT/2 + TAB_L, lo + GAP, hi);
+            block(OUT/2 + GAP, OUT/2 + TAB_L, lo, hi);
+        } else {
+            block(INN/2 - REST_IN - REST_W, INN/2 + 2, lo + GAP, hi);
+            block(INN/2 - REST_IN - REST_W, INN/2 - GAP, lo, hi);
+        }
     }
-    for (x = [OUT/2, INN/2 - TAB_L - 1]) translate([x, lo, H]) rotate([45, 0, 0])
-        cube([TAB_L + 1, FUNNEL * sqrt(2), FUNNEL * sqrt(2)], center = false);
+    translate([outside ? OUT/2 : INN/2 - REST_IN, lo, H]) rotate([45, 0, 0])
+        cube([outside ? TAB_L + 1 : REST_IN, FUNNEL * sqrt(2), FUNNEL * sqrt(2)], center = false);
 }
-// A side's initial and its dots, on the free half of its face, outward from the pad.
-module mark(t, n, a) {
-    side = a < 180 ? -1 : 1;
-    first = len(t) > 0 ? 11.7 : 5.6;
-    rotate(a) translate([MID, 0, H]) linear_extrude(RAISE) {
-        if (len(t) > 0) translate([0, side * 6.9]) rotate(-a)
-            text(t, size = 5.8, font = "DejaVu Sans:style=Bold", halign = "center", valign = "center");
-        for (i = [0:n - 1]) translate([0, side * (first + i * PITCH * FIT)]) circle(d = DOT * FIT, $fn = 32);
+F = "DejaVu Sans:style=Bold";
+// Both ends of every direction. Mirroring keeps a measuring line straight across the ring.
+module ends() for (k = [0:3]) rotate(k * 45) for (m = [0, 1]) mirror([m, 0, 0]) children();
+module post() translate([MID, OUT_Y, H]) {
+    l = (OUT - INN)/2 - 2*CH - 0.8;
+    hull() {
+        translate([-l/2, -POST_W/2 - POST_FOOT, 0]) cube([l, POST_W + 2*POST_FOOT, 0.01]);
+        translate([-l/2, -POST_W/2, 2*POST_FOOT]) cube([l, POST_W, 0.01]);
+    }
+    translate([-l/2, -POST_W/2, 0]) cube([l, POST_W, POST]);
+}
+// Stands on the bed across the inboard end of the inside slot.
+module rest() translate([INN/2 - REST_IN - REST_W, 0, 0]) {
+    w = SLOT/2 + TAB_W;
+    translate([0, -w, CH]) cube([REST_W, 2*w, H + REST - CH]);
+    hull() {
+        translate([0.6, -w + 0.6, 0]) cube([REST_W - 1.2, 2*w - 1.2, 0.01]);
+        translate([0, -w, CH]) cube([REST_W, 2*w, 0.01]);
     }
 }
-module pads() for (k = [0:7]) rotate(k * 45)
-    translate([INN/2 + CH + 0.4, -PAD_W/2, H]) cube([(OUT - INN)/2 - 2*CH - 0.8, PAD_W, PAD]);
+module dots(n) {
+    q = 3.0 * FIT;
+    p = n == 4 ? [[-q/2,-q/2],[q/2,-q/2],[-q/2,q/2],[q/2,q/2]] * 0.95
+      : [for (i = [0:n-1]) [0, (i - (n-1)/2) * q]];
+    for (c = p) translate(c) circle(d = DOT * FIT, $fn = 32);
+}
+// Along the inner edge, from the far end to the post: a side's initial, its dots, the inside size.
+module mark(t, n, a) rotate(a) {
+    s = a < 180 ? 1 : -1;     // which way this end's outside line lies
+    translate([STRIP, 0, H]) linear_extrude(RAISE) {
+        if (len(t) > 0) translate([0, s * (LO + 2.7 * FIT)]) rotate(-a)
+            text(t, size = 4.8 * FIT, font = F, halign = "center", valign = "center");
+        translate([0, s * (LO + 10.2 * FIT)]) dots(n);
+        translate([0, s * (HI - 3.6 * FIT)]) rotate(-90)
+            text(str(INN), size = 4 * FIT, font = F, halign = "center", valign = "center");
+    }
+}
+// The outside size, cut into the lowered floor beside the outer edge.
+module out_text(a) rotate(a) translate([OUT/2 - 2.6, (a < 180 ? -1 : 1) * IN_Y, CUT_Z - 0.6]) rotate(-90)
+    linear_extrude(1) text(str(OUT), size = 3.4, font = F, halign = "center", valign = "center");
 module body() {
-    ring();
-    for (k = [0:7]) rotate(k * 45) tabs();
+    difference() {
+        ring();
+        ends() translate([INN/2 + CUT_X, -IN_Y - CUT_HALF, CUT_Z])
+            cube([20, CUT_HALF + min(CUT_HALF, IN_Y + HI), H]);
+        for (k = [0:7]) out_text(k * 45);
+    }
+    ends() { translate([0, OUT_Y, 0]) tabs(true); translate([0, -IN_Y, 0]) tabs(false); }
 }
 module marks() {
     mark("R", 1, 0);     mark("L", 1, 180);
     mark("B", 3, 90);    mark("F", 3, 270);
     mark("", 2, 45);     mark("", 2, 225);
-    // The two nominal sizes, each beside the edge it belongs to.
-    for (n = [[INN, 2.6], [OUT, -2.6]]) translate([-3.6 - 8.6 * FIT, -MID + n[1], H]) linear_extrude(RAISE)
-        text(str(n[0]), size = 4.1, font = "DejaVu Sans:style=Bold", halign = "center", valign = "center");
     mark("", 4, 135);    mark("", 4, 315);
 }
-module part() { body(); translate([0, 0, -0.02]) { marks(); pads(); } }
+module part() { body(); translate([0, 0, -0.02]) { marks(); ends() { post(); translate([0, -IN_Y, 0]) rest(); } } }
 part();

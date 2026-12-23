@@ -22,14 +22,28 @@ namespace {
 namespace art = illustration;
 
 // The printed ring's own measures, mm (scripts/gen_skew_ring_toolpaths.py slices the
-// same shape): the wall, the stop tabs beside each slot, and the raised pads.
+// same shape): the wall, the stop tabs beside each slot, and what the beam rests on: tall
+// posts for an outside reading, low bars in the bore for an inside one.
 constexpr float kWallMm = static_cast<float>(skew_ring::kWallsMm) / 2.0f;
 constexpr float kSlotHalf = 2.0f;
 constexpr float kTabOuter = 6.0f; ///< from the measuring line to a tab's far edge
 constexpr float kTabReach = static_cast<float>(skew_ring::kTabsMm) / 2.0f;
 constexpr float kTabGap = 1.2f;
-constexpr float kPadWidth = 5.0f;
-constexpr float kPadInset = 1.4f;
+constexpr float kPostWidth = 5.0f;
+constexpr float kPostInset = 1.4f;
+constexpr float kBarGap = 9.5f; ///< from the inner face to the bar; the tabs reach it
+constexpr float kBarDepth = 4.0f;
+/// The outside measuring line is this far to one side of the ring's center, the inside one
+/// to the other side.
+constexpr float kOutsideLine = 12.0f;
+constexpr float kInsideLine = 6.3f;
+constexpr float kInsideLineSmall = 2.2f; ///< the bars of the 92 mm ring would meet otherwise
+constexpr int kSmallRingMm = 100;        ///< rings under this are laid out as small
+/// The letters and dots stand on the full-height strip along the inner edge, between these.
+constexpr float kStripMid = 4.0f;
+constexpr float kMarksFar = 17.0f;
+constexpr float kMarksFarSmall = 13.0f;
+constexpr float kMarksNear = 7.6f;
 /// How far the jaws stick out past the face they rest on.
 constexpr float kJawMm = 9.0f;
 constexpr float kDegreesPerFace = 45.0f;
@@ -97,7 +111,8 @@ void on_draw(lv_event_t* e) {
 
     const lv_color_t plastic = theme_manager_get_color("elevated_bg");
     const lv_color_t edge = theme_manager_get_color("text_muted");
-    const lv_color_t pad = theme_manager_get_color("border");
+    // Between the ring and its tabs, so the posts and bars read as raised.
+    const lv_color_t rest = lv_color_mix(edge, plastic, LV_OPA_40);
     const lv_color_t ink = theme_manager_get_color("text");
     const lv_color_t lit = theme_manager_get_color("primary");
     const lv_color_t tool = theme_manager_get_color("warning");
@@ -105,6 +120,8 @@ void on_draw(lv_event_t* e) {
     const bool measuring = s->direction >= 0;
     const bool outside = s->side == static_cast<int>(skew_ring::Side::Outside);
     const float lit_degrees = static_cast<float>(s->direction) * kDegreesPerFace;
+    const bool small = s->ring_mm < kSmallRingMm;
+    const float inside_line = small ? kInsideLineSmall : kInsideLine;
 
     // Half a face's width at a distance from the center: the octagon's corner.
     const float corner = std::tan(kPi / 8.0f);
@@ -126,24 +143,32 @@ void on_draw(lv_event_t* e) {
         const bool this_direction = measuring && (k % 4) == s->direction;
         const lv_color_t out_tabs = this_direction && outside ? lit : edge;
         const lv_color_t in_tabs = this_direction && !outside ? lit : edge;
+        // A measuring line runs straight across, so it is on the other hand at its far end.
+        const float hand = k < 4 ? 1.0f : -1.0f;
+        const float out_line = hand * kOutsideLine;
+        const float in_line = -hand * inside_line;
+        const float bar = inner - kBarGap;
         for (const float m : {-1.0f, 1.0f}) {
-            face_rect(layer, f, a, outer, outer + kTabReach, m * (kSlotHalf + kTabGap),
-                      m * kTabOuter, out_tabs);
-            face_rect(layer, f, a, outer + kTabGap, outer + kTabReach, m * kSlotHalf,
-                      m * (kSlotHalf + kTabGap), out_tabs);
-            face_rect(layer, f, a, inner - kTabReach, inner, m * (kSlotHalf + kTabGap),
-                      m * kTabOuter, in_tabs);
-            face_rect(layer, f, a, inner - kTabReach, inner - kTabGap, m * kSlotHalf,
-                      m * (kSlotHalf + kTabGap), in_tabs);
+            face_rect(layer, f, a, outer, outer + kTabReach, out_line + m * (kSlotHalf + kTabGap),
+                      out_line + m * kTabOuter, out_tabs);
+            face_rect(layer, f, a, outer + kTabGap, outer + kTabReach, out_line + m * kSlotHalf,
+                      out_line + m * (kSlotHalf + kTabGap), out_tabs);
+            face_rect(layer, f, a, bar, inner, in_line + m * (kSlotHalf + kTabGap),
+                      in_line + m * kTabOuter, in_tabs);
+            face_rect(layer, f, a, bar, inner - kTabGap, in_line + m * kSlotHalf,
+                      in_line + m * (kSlotHalf + kTabGap), in_tabs);
         }
-        face_rect(layer, f, a, inner + kPadInset, outer - kPadInset, -kPadWidth / 2.0f,
-                  kPadWidth / 2.0f, pad);
+        face_rect(layer, f, a, inner + kPostInset, outer - kPostInset, out_line - kPostWidth / 2.0f,
+                  out_line + kPostWidth / 2.0f, this_direction && outside ? lit : rest);
+        face_rect(layer, f, a, bar - kBarDepth, bar, in_line - kTabOuter, in_line + kTabOuter,
+                  this_direction && !outside ? lit : rest);
     }
 
-    // The letters and dots, on the free half of each face.
+    // The letters and dots, beside each face's post.
     const lv_font_t* font = theme_manager_get_font("font_small");
-    const float mid = (outer + inner) / 2.0f;
-    const float fit = std::min(1.0f, (mid * corner - 3.4f) / 17.3f);
+    const float strip = inner + kStripMid;
+    const float marks_far = small ? kMarksFarSmall : kMarksFar;
+    const float fit = std::min(1.0f, (kMarksNear + marks_far) / 23.0f);
     struct Mark {
         const char* letter;
         int dots;
@@ -153,14 +178,21 @@ void on_draw(lv_event_t* e) {
                                       {"L", 1, 4}, {"", 2, 5}, {"F", 3, 6}, {"", 4, 7}};
     for (const Mark& mark : kMarks) {
         const float a = static_cast<float>(mark.face) * kDegreesPerFace;
-        const float along = mark.face < 4 ? -1.0f : 1.0f;
-        const bool lettered = mark.letter[0] != '\0';
-        if (lettered) {
-            art::text_centered(layer, mark.letter, f.at(a, mid, along * 6.9f), font, ink);
+        const float hand = mark.face < 4 ? 1.0f : -1.0f;
+        if (mark.letter[0] != '\0') {
+            art::text_centered(layer, mark.letter, f.at(a, strip, hand * (2.7f * fit - marks_far)),
+                               font, ink);
         }
-        const float first = lettered ? 11.7f : 5.6f;
+        const float middle = hand * (10.2f * fit - marks_far);
+        const float pitch = 3.0f * fit;
         for (int i = 0; i < mark.dots; ++i) {
-            art::fill_circle(layer, f.at(a, mid, along * (first + i * 3.4f * fit)),
+            // Four stand in a square, fewer in a row.
+            const bool square = mark.dots == 4;
+            const float out = square ? (static_cast<float>(i / 2) - 0.5f) * pitch : 0.0f;
+            const float along =
+                square ? (static_cast<float>(i % 2) - 0.5f) * pitch
+                       : (static_cast<float>(i) - static_cast<float>(mark.dots - 1) / 2.0f) * pitch;
+            art::fill_circle(layer, f.at(a, strip + out, middle + along),
                              std::max(1.5f, 1.1f * fit * f.scale), ink);
         }
     }
@@ -168,15 +200,16 @@ void on_draw(lv_event_t* e) {
     if (!measuring) {
         return;
     }
-    // The caliper: its beam lies across the ring on the pads, a jaw in each slot, on the
+    // The caliper: its beam lies on the posts or the bars, a jaw in each slot, on the
     // outside faces or against the inside ones.
     const float face = outside ? outer : inner;
     const float reach = outside ? kJawMm : -kJawMm;
-    face_rect(layer, f, lit_degrees, -face, face, -kSlotHalf * 0.85f, kSlotHalf * 0.85f, tool,
-              LV_OPA_40);
-    for (const float a : {lit_degrees, lit_degrees + 180.0f}) {
-        face_rect(layer, f, a, face, face + reach, -kSlotHalf, kSlotHalf, tool);
-    }
+    const float line = outside ? kOutsideLine : -inside_line;
+    face_rect(layer, f, lit_degrees, -face, face, line - kSlotHalf * 0.85f,
+              line + kSlotHalf * 0.85f, tool, LV_OPA_40);
+    face_rect(layer, f, lit_degrees, face, face + reach, line - kSlotHalf, line + kSlotHalf, tool);
+    face_rect(layer, f, lit_degrees + 180.0f, face, face + reach, -line - kSlotHalf,
+              -line + kSlotHalf, tool);
 }
 
 void on_delete(lv_event_t* e) {
