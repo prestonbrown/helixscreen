@@ -34,6 +34,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `package-helix-plugin.sh` | Builds the HelixPrint plugin tarball the remote installer unpacks |
 | `ci/gpu_libs_hidden_smoke.sh` | CI smoke: a packaged binary with its GPU libraries missing must still reach the framebuffer |
 | `ci/homeserver_image.sh` | CI: build the home-server image (the released desktop package), start the container once with no network, and list its tags; `release.yml`'s `homeserver-image` job |
+| `ci/install_jq.sh` | CI: puts a checksum-pinned jq 1.7 first on PATH before the shell suite; ubuntu-22.04's jq 1.6 costs about 40 ms a call |
 | `ci/ci_watch.py` | `ci-watch.yml`: rerun main's infrastructure failures once, track real ones in the one `ci-red` issue |
 | `esp32_check_asset_hash.sh` | Fails when the K-Touch app image was not built with the asset image beside it |
 | `esp32_package_release.sh` | Bundles a built K-Touch firmware (the app and its recovery app) into the release zip, and its over-the-air main and storage images |
