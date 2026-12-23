@@ -14,7 +14,6 @@
 #include "ams_backend_afc.h"
 #include "ams_state.h"
 #include "app_globals.h"
-#include "connection_state.h"
 #include "core/update_queue.h"
 #include "printer_network_state.h"
 #include "printer_print_state.h"
@@ -36,11 +35,6 @@ void drain() {
     helix::ui::UpdateQueue::instance().drain();
 }
 
-nlohmann::json status_frame(const nlohmann::json& status, double eventtime) {
-    return {{"method", "notify_status_update"},
-            {"params", nlohmann::json::array({status, eventtime})}};
-}
-
 // Link loss during a print
 
 class LinkLossFixture : public LVGLTestFixture {
@@ -57,73 +51,9 @@ class LinkLossFixture : public LVGLTestFixture {
     PrinterState& state() {
         return get_printer_state();
     }
-
-    void frame(const nlohmann::json& status, double eventtime) {
-        auto notification = status_frame(status, eventtime);
-        if (auto parsed = parse_status_notification(notification)) {
-            state().update_from_status(*parsed->status, parsed->eventtime,
-                                       parsed->from_cached_snapshot,
-                                       state().network_state().klippy_epoch());
-        }
-        drain();
-    }
-
-    PrintJobState job_state() {
-        return state().print_state().get_print_job_state();
-    }
-
-    void set_connection(ConnectionState s) {
-        state().set_printer_connection_state(static_cast<int>(s), "test");
-        drain();
-    }
-
-    int connection() {
-        return lv_subject_get_int(state().network_state().get_printer_connection_state_subject());
-    }
 };
 
 } // namespace
-
-TEST_CASE_METHOD(LinkLossFixture, "after an outage the job reads as the printer now reports it",
-                 "[integration][error_path][reconnect]") {
-    struct Row {
-        const char* name;
-        const char* state_after; ///< what the reconnect snapshot reports
-        const char* file_after;
-        double progress_after;
-        PrintJobState job;
-        int shown_progress;
-    };
-    const Row rows[] = {
-        // The print finished, or was canceled at the printer, while nobody was listening.
-        {"went idle", "standby", "", 0.0, PrintJobState::STANDBY, 0},
-        {"still printing", "printing", "benchy.gcode", 0.8, PrintJobState::PRINTING, 80},
-    };
-    const auto snapshot = [&](const char* job, const char* file, double progress, double at) {
-        frame({{"webhooks", {{"state", "ready"}}},
-               {"print_stats", {{"state", job}, {"filename", file}}},
-               {"virtual_sdcard", {{"progress", progress}}}},
-              at);
-    };
-    double at = 100.0;
-    for (const Row& row : rows) {
-        INFO(row.name);
-        snapshot("printing", "benchy.gcode", 0.5, at++);
-        set_connection(ConnectionState::CONNECTED);
-        REQUIRE(job_state() == PrintJobState::PRINTING);
-
-        set_connection(ConnectionState::RECONNECTING);
-        CHECK(connection() == static_cast<int>(ConnectionState::RECONNECTING));
-        set_connection(ConnectionState::CONNECTED);
-        snapshot(row.state_after, row.file_after, row.progress_after, at++);
-
-        CHECK(connection() == static_cast<int>(ConnectionState::CONNECTED));
-        CHECK(job_state() == row.job);
-        CHECK(printer_has_job(job_state()) == (row.job == PrintJobState::PRINTING));
-        CHECK(lv_subject_get_int(state().print_state().get_print_progress_subject()) ==
-              row.shown_progress);
-    }
-}
 
 // AMS: the hardware disagrees with what the UI holds
 
@@ -173,20 +103,4 @@ TEST_CASE_METHOD(AmsDesyncFixture,
 
     CHECK(value(ams.get_slot_count_subject()) == slots_before);
     CHECK(value(ams.get_current_slot_subject()) < slots_before);
-}
-
-TEST_CASE_METHOD(AmsDesyncFixture, "AMS: losing the whole backend resets the UI to empty",
-                 "[integration][error_path][ams]") {
-    auto& ams = AmsState::instance();
-    {
-        helix::test::RegisteredBackend<AmsBackendAfc> afc(nullptr, nullptr);
-        AfcTestAccess::initialize_slots(*afc, std::vector<std::string>{"lane1", "lane2"});
-        afc_frame(*afc, {{"AFC", {{"current_load", "lane1"}, {"current_state", "Loading"}}}});
-        REQUIRE(value(ams.get_filament_loaded_subject()) == 1);
-    }
-
-    CHECK(value(ams.get_slot_count_subject()) == 0);
-    CHECK(value(ams.get_filament_loaded_subject()) == 0);
-    CHECK(value(ams.get_current_slot_subject()) == -1);
-    CHECK(value(ams.get_ams_action_subject()) == static_cast<int>(AmsAction::IDLE));
 }

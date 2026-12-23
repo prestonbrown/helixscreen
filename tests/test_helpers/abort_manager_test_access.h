@@ -152,11 +152,6 @@ class AbortManagerTestAccess {
             break;
         }
     }
-
-    static void set_shutdown_recovery(AbortManager& m) {
-        m.abort_state_.store(AbortManager::State::SENT_ESTOP);
-        m.shutdown_recovery_in_progress_.store(true);
-    }
 };
 
 } // namespace helix

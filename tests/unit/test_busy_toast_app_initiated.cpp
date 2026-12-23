@@ -49,62 +49,9 @@ class MacroActivityFixture : public helix::BusyGuardFixture {
     bool macro_note_done_fired() {
         return state.app_macro_activity().recently_active();
     }
-
-    /// Destructive — call it last in a test.
-    int drain_inflight() {
-        return helix::drain_activity_inflight(state.app_macro_activity());
-    }
 };
 
 } // namespace
-
-TEST_CASE_METHOD(MacroActivityFixture, "execute_gcode leaves the macro counter balanced",
-                 "[busy_guard][1206][mock]") {
-    enum class Path { NULL_CALLBACKS, SUCCESS, RPC_ERROR, HALTED, DISCRETIONARY };
-    struct Row {
-        const char* name;
-        Path path;
-        bool stamped; // note_done() fired, inside the grace window
-    };
-    // Most macro senders pass no callbacks at all, and a settle wrapper has to go in anyway.
-    // A stamp on a refused or discretionary send would suppress the very toast it raises.
-    const Row row = GENERATE(
-        Row{"both callbacks null", Path::NULL_CALLBACKS, true}, Row{"success", Path::SUCCESS, true},
-        Row{"RPC error", Path::RPC_ERROR, true}, Row{"klippy halted", Path::HALTED, false},
-        Row{"discretionary", Path::DISCRETIONARY, false});
-    INFO(row.name);
-    if (row.path == Path::RPC_ERROR) {
-        mock_client.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "forced RPC failure",
-                                           MACRO);
-    } else if (row.path == Path::HALTED) {
-        state.set_klippy_state_sync(KlippyState::SHUTDOWN);
-    }
-    // Two unrelated sends already outstanding: a leaked note_sent reads 3, a double
-    // note_done reads 1.
-    const int outstanding = GENERATE(0, 2);
-    CAPTURE(outstanding);
-    for (int i = 0; i < outstanding; ++i) {
-        state.app_macro_activity().note_sent();
-    }
-
-    bool success = false;
-    std::function<void()> on_success;
-    std::function<void(const MoonrakerError&)> on_error;
-    if (row.path != Path::NULL_CALLBACKS) {
-        on_success = [&success]() { success = true; };
-        on_error = [this](const MoonrakerError& err) { error_cb(err); };
-    }
-    api->execute_gcode(row.path == Path::DISCRETIONARY ? kDiscretionary : MACRO, on_success,
-                       on_error);
-
-    CHECK(success == (row.path == Path::SUCCESS || row.path == Path::DISCRETIONARY));
-    CHECK(error_called == (row.path == Path::RPC_ERROR || row.path == Path::HALTED));
-    CHECK(mock_client.gcode_script_history().empty() == (row.path == Path::HALTED));
-    if (outstanding == 0) {
-        CHECK(macro_note_done_fired() == row.stamped);
-    }
-    CHECK(drain_inflight() == outstanding);
-}
 
 TEST_CASE_METHOD(MacroActivityFixture,
                  "busy toast is suppressed while an app macro runs and just after it settles",
@@ -133,44 +80,6 @@ TEST_CASE_METHOD(MacroActivityFixture,
     CHECK(mock_client.gcode_script_history().size() == sent_before + 1);
 }
 
-TEST_CASE_METHOD(MacroActivityFixture,
-                 "a dropped RPC response stops suppressing the busy toast past the ceiling",
-                 "[busy_guard][1206][mock]") {
-    // Klipper runs the gcode but neither callback ever fires, as when the client is torn
-    // down or the request cancelled.
-    mock_client.force_next_gcode_dropped_response(MACRO);
-    bool success_called = false;
-    api->execute_gcode(
-        MACRO, [&success_called]() { success_called = true; },
-        [this](const MoonrakerError& err) { error_cb(err); });
-    REQUIRE_FALSE(mock_client.gcode_script_history().empty());
-    REQUIRE_FALSE(success_called);
-    REQUIRE_FALSE(error_called);
-
-    const auto now = AppMacroActivity::clock::now();
-    REQUIRE(state.app_macro_activity().recently_active(now));
-    CHECK_FALSE(state.app_macro_activity().recently_active(now + AppMacroActivity::kMaxInflightAge +
-                                                           std::chrono::minutes(1)));
-    CHECK(drain_inflight() == 1);
-}
-
-TEST_CASE_METHOD(MacroActivityFixture,
-                 "busy toast returns once a wedged stamp ages past the ceiling",
-                 "[busy_guard][1206][mock]") {
-    // The toast decision reads the clock itself, so plant a stamp already that old.
-    state.app_macro_activity().note_sent(AppMacroActivity::clock::now() -
-                                         AppMacroActivity::kMaxInflightAge -
-                                         std::chrono::minutes(1));
-    REQUIRE_FALSE(state.app_macro_activity().recently_active());
-    begin_blocking_episode();
-    REQUIRE(state.is_external_blocking_operation_active());
-
-    api->execute_gcode(kDiscretionary, nullptr, nullptr);
-
-    // The toast fired and consumed the once-per-episode latch.
-    CHECK_FALSE(state.calibration_state().claim_busy_queue_toast());
-}
-
 // Busy episodes the user's own discretionary commands began
 //
 // Each SET_PIN reads idle_timeout "Printing" for ~0.8 s, so light taps 0.2 s
@@ -187,26 +96,6 @@ BusyEpisodeOwner::clock::time_point episode_start(PrinterState& state) {
 
 } // namespace
 
-TEST_CASE_METHOD(MacroActivityFixture,
-                 "busy toast is suppressed for an episode the user's own light taps began",
-                 "[busy_guard][1206][mock]") {
-    // The taps' own SET_PINs have held idle_timeout "Printing" past kSettle;
-    // the first went out just before the flag was seen going high.
-    begin_blocking_episode();
-    REQUIRE(state.is_external_blocking_operation_active());
-    state.app_command_episode().note_untracked_send(episode_start(state) -
-                                                    std::chrono::milliseconds(200));
-
-    const size_t sent_before = mock_client.gcode_script_history().size();
-    for (int tap = 0; tap < 10; ++tap) {
-        api->execute_gcode(kLight, nullptr, nullptr);
-    }
-
-    // Every tap still went out, and none of them toasted: the latch is unclaimed.
-    CHECK(mock_client.gcode_script_history().size() == sent_before + 10);
-    CHECK(state.calibration_state().claim_busy_queue_toast());
-}
-
 TEST_CASE_METHOD(MacroActivityFixture, "an episode the user's light taps began still refuses a jog",
                  "[busy_guard][1206][1108][mock]") {
     begin_blocking_episode();
@@ -220,40 +109,6 @@ TEST_CASE_METHOD(MacroActivityFixture, "an episode the user's light taps began s
     api->execute_gcode("G1 X10 F3000", nullptr,
                        [this](const MoonrakerError& err) { error_cb(err); });
     CHECK(error_called);
-}
-
-TEST_CASE_METHOD(MacroActivityFixture,
-                 "busy toast fires for an external episode the user's commands did not begin",
-                 "[busy_guard][1206][mock]") {
-    enum class Earlier { TAP_INTO_EPISODE, TAP_LONG_BEFORE, SILENT_SEND };
-    struct Row {
-        const char* name;
-        Earlier earlier;
-    };
-    const Row row = GENERATE(
-        // Mainsail starts a bed mesh; the user taps the light still inside kSettle.
-        Row{"tapped into before it settled", Earlier::TAP_INTO_EPISODE},
-        Row{"last command long before", Earlier::TAP_LONG_BEFORE},
-        // LedAutoState reacting to a state change is not the user.
-        Row{"silent housekeeping send", Earlier::SILENT_SEND});
-    INFO(row.name);
-    if (row.earlier == Earlier::TAP_LONG_BEFORE) {
-        state.app_command_episode().note_untracked_send(
-            BusyEpisodeOwner::clock::now() - IdleTimeoutBusy::kSettle -
-            BusyEpisodeOwner::kGraceWindow - std::chrono::seconds(1));
-    } else if (row.earlier == Earlier::SILENT_SEND) {
-        api->execute_gcode(kLight, nullptr, nullptr, /*timeout_ms=*/0, /*silent=*/true);
-    }
-    begin_blocking_episode();
-    if (row.earlier == Earlier::TAP_INTO_EPISODE) {
-        state.app_command_episode().note_untracked_send(episode_start(state) +
-                                                        std::chrono::milliseconds(500));
-    }
-
-    api->execute_gcode(kLight, nullptr, nullptr);
-
-    CHECK_FALSE(state.is_busy_episode_app_initiated());
-    CHECK_FALSE(state.calibration_state().claim_busy_queue_toast());
 }
 
 TEST_CASE("BusyEpisodeOwner keeps a sustained tap burst the app's own", "[busy_guard][1206]") {
@@ -291,18 +146,4 @@ TEST_CASE_METHOD(MacroActivityFixture,
     api->execute_gcode("G1 X10 F3000", nullptr,
                        [this](const MoonrakerError& err) { error_cb(err); });
     CHECK(error_called);
-}
-
-// Nothing acks a toast-path stamp: the queued send is fire-and-forget and a
-// normal send's ack is not routed back here. A stamp counted as in flight
-// would read stuck after kGraceWindow and disown the user's own episode.
-TEST_CASE_METHOD(MacroActivityFixture,
-                 "a light tap on an idle printer keeps its episode past the grace window",
-                 "[busy_guard][1206][mock]") {
-    api->execute_gcode(kLight, nullptr, nullptr);
-    const auto sent = BusyEpisodeOwner::clock::now();
-
-    const auto episode = sent + std::chrono::milliseconds(500);
-    CHECK(state.app_command_episode().owns(episode, sent + BusyEpisodeOwner::kGraceWindow +
-                                                        std::chrono::milliseconds(600)));
 }

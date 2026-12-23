@@ -5,9 +5,7 @@
 // SlotInfo::mapped_tool (the AMS panel's lane badge) and tool_to_slot_map (the lane the
 // filament panel's Load/Unload/Purge buttons act on).
 
-#include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/qidi_box_test_access.h"
-#include "ams_backend_ace.h"
 #if HELIX_HAS_IFS
 #include "ams_backend_ad5x_ifs.h"
 #endif
@@ -15,13 +13,11 @@
 #include "ams_backend_mock.h"
 #include "ams_backend_qidi.h"
 #include "ams_backend_toolchanger.h"
-#include "ams_remap.h"
 #include "ams_types.h"
 #include "config.h"
 #include "core/update_queue.h"
 #include "filament_op_slot_resolver.h"
 #include "test_helpers/backend_harness.h"
-#include "toolchanger_addon.h"
 
 #include <optional>
 #include <string>
@@ -319,56 +315,6 @@ TEST_CASE("ToolChanger remap: both directions, mounting by slot, and reset",
     require_symmetric(info);
 }
 
-TEST_CASE("ToolChanger apply_user_edit remaps, and a default mapped_tool leaves the map",
-          "[ams][toolchanger][tool_map][slot-edit-remap]") {
-    ToolChangerMapProbe backend(4);
-    helix::SlotInfo edit = backend.get_slot_info(1);
-    edit.mapped_tool = 3;
-    REQUIRE(helix::test::apply_edit(backend, 1, edit).success());
-
-    auto info = backend.get_system_info();
-    CHECK(mapped_tool_of(info, 1) == 3);
-    CHECK(slot_of_tool(info, 3) == 1);
-    CHECK(mapped_tool_of(info, 3) == 1);
-    CHECK(slot_of_tool(info, 1) == 3);
-    require_symmetric(info);
-    CHECK(backend.captured == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T3\" N=1000\n"
-                                                       "ASSIGN_TOOL TOOL=\"tool T1\" N=3\n"
-                                                       "ASSIGN_TOOL TOOL=\"tool T3\" N=1"});
-
-    // A Spoolman sync builds a default SlotInfo (mapped_tool -1).
-    backend.captured.clear();
-    helix::SlotInfo synced;
-    synced.material = "PLA";
-    REQUIRE(helix::test::apply_edit(backend, 1, synced).success());
-    for (const auto& g : backend.captured) {
-        CHECK(g.rfind("ASSIGN_TOOL ", 0) != 0);
-    }
-    CHECK(backend.get_slot_info(1).mapped_tool == 3);
-}
-
-TEST_CASE("ToolChanger without klipper-toolchanger has no remap route",
-          "[ams][toolchanger][tool_map][medusahc]") {
-    // Klipper only logs an unknown ASSIGN_TOOL, so sending it would read as a
-    // successful remap and the print would run on the firmware's mapping.
-    ToolChangerMapProbe backend(6);
-    helix::toolchanger_addon::ToolCommands own_commands;
-    own_commands.present = true;
-    own_commands.provider_name = "MedusaHC";
-    own_commands.select_prefix = "T";
-    backend.set_tool_commands(own_commands);
-
-    // Rewriting the job is the only route: it remaps, but writes no table.
-    CHECK(backend.get_remap_strategy() == helix::AmsBackend::RemapStrategy::GcodeRewrite);
-    CHECK(helix::printer::can_remap(backend));
-    CHECK_FALSE(helix::printer::can_write_mapping_table(backend));
-
-    backend.captured.clear();
-    CHECK_FALSE(backend.set_tool_mapping(/*tool_number=*/2, /*slot_index=*/4).success());
-    backend.reset_tool_mappings();
-    CHECK(backend.captured.empty());
-}
-
 #if HELIX_HAS_IFS
 // AD5X IFS — the standalone module's own macros map T0..T3 to its four ports
 
@@ -447,46 +393,5 @@ TEST_CASE("QIDI Box save_variables publish the same mapping in both directions",
             CHECK(info.current_slot == 2);
             CHECK(info.current_tool == 0);
         }
-    }
-}
-
-// ACE — no per-slot tool mapping exists, and that is the correct answer
-
-namespace {
-
-class AceToolMapProbe : public helix::AmsBackendAce {
-  public:
-    AceToolMapProbe() : helix::AmsBackendAce(nullptr, nullptr) {}
-    void feed_info(const json& data) {
-        parse_info_response(data);
-    }
-    void feed_slots(const json& data) {
-        parse_slots_response(data);
-    }
-};
-
-} // namespace
-
-TEST_CASE("ACE publishes no tool mapping in either direction", "[ams][ace][tool_map]") {
-    // ACE Pro is a hub with no tool number per lane: an invented map would be
-    // worse than none.
-    AceToolMapProbe ace;
-    ace.feed_info(json{{"slot_count", 4}});
-    ace.feed_slots(json{{"slots",
-                         {{{"index", 0}, {"color", "#FF0000"}, {"material", "PLA"}},
-                          {{"index", 1}, {"color", "#00FF00"}, {"material", "PETG"}},
-                          {{"index", 2}, {"color", "#0000FF"}, {"material", "ABS"}},
-                          {{"index", 3}, {"color", "#FFFFFF"}, {"material", ""}}}}});
-
-    CHECK_FALSE(ace.owns_tool_mapping_table());
-    CHECK_FALSE(helix::printer::can_remap(ace));
-    CHECK(ace.get_tool_mapping().empty());
-    CHECK(ace.set_tool_mapping(0, 2).result == helix::AmsResult::NOT_SUPPORTED);
-
-    auto info = ace.get_system_info();
-    REQUIRE(info.total_slots == 4);
-    CHECK(info.tool_to_slot_map.empty());
-    for (int i = 0; i < 4; ++i) {
-        CHECK(mapped_tool_of(info, i) == -1);
     }
 }

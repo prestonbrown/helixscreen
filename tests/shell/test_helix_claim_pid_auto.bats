@@ -36,4 +36,3 @@ setup() {
     contains "'no-such-comm'" "$output"
     [ ! -e "$HELIX_CLAIM_DIR/heavy_auto.json" ]
 }
-

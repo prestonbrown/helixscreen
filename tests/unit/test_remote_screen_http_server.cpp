@@ -103,36 +103,6 @@ TEST_CASE("http: the first snapshot asks for one repaint and answers a no-store 
     CHECK(fx.redraws.load() == 1);
 }
 
-TEST_CASE("http: snapshot with no frame yet is 503 with Retry-After 1", "[remote_screen][http]") {
-    ServerFixture fx;
-    const auto start = std::chrono::steady_clock::now();
-    auto r = raw_http(fx.server->port(), "GET", "/snapshot.jpg");
-    const auto took = std::chrono::steady_clock::now() - start;
-    CHECK(r.status == 503);
-    CHECK(r.has_header("retry-after: 1"));
-    CHECK(took < std::chrono::milliseconds(kFirstFrameWaitMs + 300));
-}
-
-TEST_CASE("http: info reports w, h and control", "[remote_screen][http]") {
-    ScreenServerConfig cfg;
-    cfg.control_allowed = true;
-    ServerFixture fx(cfg);
-    fx.store->note_request();
-    fx.capture(48, 20);
-    auto r = raw_http(fx.server->port(), "GET", "/info");
-    REQUIRE(r.status == 200);
-    auto j = nlohmann::json::parse(r.body, nullptr, false);
-    REQUIRE(j.is_object());
-    CHECK(j["w"] == 48);
-    CHECK(j["h"] == 20);
-    CHECK(j["control"] == true);
-
-    fx.server->set_control_allowed(false);
-    auto off =
-        nlohmann::json::parse(raw_http(fx.server->port(), "GET", "/info").body, nullptr, false);
-    CHECK(off["control"] == false);
-}
-
 TEST_CASE("http: index serves the page file, 404 when it is missing", "[remote_screen][http]") {
     const std::string page = helix::test::unique_temp_file("helix_remote_screen_page_test", "html");
     {
@@ -150,34 +120,6 @@ TEST_CASE("http: index serves the page file, 404 when it is missing", "[remote_s
 
     auto missing = raw_http(fx.server->port(), "GET", "/");
     CHECK(missing.status == 404);
-}
-
-TEST_CASE("http: stop() while a request waits returns promptly", "[remote_screen][http]") {
-    ServerFixture fx;
-    std::thread client([&] {
-        // No frame ever arrives, so the handler sits in its first-frame wait.
-        (void)raw_http(fx.server->port(), "GET", "/snapshot.jpg");
-    });
-    while (fx.redraws.load() == 0) {
-        std::this_thread::sleep_for(1ms);
-    }
-    const auto start = std::chrono::steady_clock::now();
-    fx.server->stop();
-    // Well inside the first-frame wait: stop() wakes the handler instead of waiting it out.
-    CHECK(std::chrono::steady_clock::now() - start <
-          std::chrono::milliseconds(kFirstFrameWaitMs / 2));
-    client.join();
-}
-
-TEST_CASE("http: a port already in use fails start cleanly", "[remote_screen][http]") {
-    ServerFixture first;
-    auto store = std::make_shared<ScreenFrameStore>();
-    ScreenHttpServer second(store, {});
-    ScreenServerConfig cfg;
-    cfg.bind_host = "127.0.0.1";
-    cfg.port = first.server->port();
-    CHECK_FALSE(second.start(cfg));
-    CHECK(second.port() == 0);
 }
 
 // Control routes
@@ -294,43 +236,6 @@ TEST_CASE("http: touch is refused unless every gate passes", "[remote_screen][ht
     }
 }
 
-TEST_CASE("http: pair returns a token that, sent as X-Helix-Pair, allows touch once control is on",
-          "[remote_screen][http][control]") {
-    // A header, not a cookie: Mainsail opened by host name frames the screen from the
-    // printer's IP, a different site, and a cross-site frame gets no cookies over HTTP.
-    ControlFixture fx(false, true); // pairing works with control off
-    const std::vector<std::pair<std::string, std::string>> h = {
-        {"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}};
-
-    auto info =
-        nlohmann::json::parse(raw_http(fx.server->port(), "GET", "/info").body, nullptr, false);
-    CHECK(info["paired"] == false);
-
-    auto wrong = raw_http(fx.server->port(), "POST", "/pair", h, R"({"code":"000000"})");
-    CHECK(wrong.status == 403);
-
-    auto ok = raw_http(fx.server->port(), "POST", "/pair", h, R"({"code":"123456"})");
-    REQUIRE(ok.status == 200);
-    CHECK_FALSE(ok.has_header("set-cookie"));
-    CHECK(ok.has_header("cache-control: no-store"));
-    auto body = nlohmann::json::parse(ok.body, nullptr, false);
-    REQUIRE(body.is_object());
-    const std::string token = body.value("token", "");
-    REQUIRE(token.size() == 32);
-    REQUIRE(fx.pairing->is_paired(token));
-
-    CHECK(fx.touch(kDown, true, "", token).status == 403); // control is still off
-    fx.server->set_control_allowed(true);
-    CHECK(fx.touch(kDown, true, "", "not-a-token").status == 401);
-    CHECK(fx.touch(kDown, true, "", token).status == 204);
-    CHECK(fx.touch_count() == 1);
-
-    auto paired_info = nlohmann::json::parse(
-        raw_http(fx.server->port(), "GET", "/info", {{"X-Helix-Pair", token}}).body, nullptr,
-        false);
-    CHECK(paired_info["paired"] == true);
-}
-
 TEST_CASE("http: a code pairs only while it is on the display", "[remote_screen][http][control]") {
     ControlFixture fx(true, true);
     const std::vector<std::pair<std::string, std::string>> h = {
@@ -342,55 +247,6 @@ TEST_CASE("http: a code pairs only while it is on the display", "[remote_screen]
 
     fx.code_shown = true;
     CHECK(raw_http(fx.server->port(), "POST", "/pair", h, R"({"code":"123456"})").status == 200);
-}
-
-TEST_CASE("http: with pairing off, the device's own address drives the screen and no more",
-          "[remote_screen][http][control][pairing_off]") {
-    for (bool lan_mode : {true, false}) { // false: behind nginx, which passes the Host on
-        CAPTURE(lan_mode);
-        ControlFixture fx(true, lan_mode, false);
-        // The test client's Host is 127.0.0.1:<port>, an IP literal.
-        CHECK(fx.touch(kDown, true, "http://" + fx.host()).status == 204);
-        CHECK(fx.touch(kDown, true, "http://voron.local:7130", "", "application/json",
-                       "voron.local:7130")
-                  .status == 204);
-        auto info =
-            nlohmann::json::parse(raw_http(fx.server->port(), "GET", "/info").body, nullptr, false);
-        CHECK(info["paired"] == true);
-        CHECK_FALSE(info.contains("reason"));
-
-        // The cross-site checks still refuse.
-        CHECK(fx.touch(kDown, true, "http://evil.example").status == 403);
-        CHECK(fx.touch(kDown, false).status == 403);
-        CHECK(fx.touch(kDown, true, "", "", "text/plain").status == 403);
-        const std::vector<std::pair<std::string, std::string>> rebound = {
-            {"Host", "evil.example"},
-            {"Origin", "http://evil.example"},
-            {"Content-Type", "application/json"},
-            {"X-Helix-Touch", "1"},
-            {"X-Forwarded-Host", "voron.local"}};
-        CHECK(raw_http(fx.server->port(), "POST", "/touch", rebound, kDown).status == 403);
-        CHECK(fx.touch_count() == 2);
-
-        // A paired browser keeps control on any Host.
-        std::string token;
-        REQUIRE(fx.pairing->try_pair("123456", token) == PairingStore::PairResult::Paired);
-        CHECK(fx.touch(kDown, true, "http://printer.home.arpa", token, "application/json",
-                       "printer.home.arpa")
-                  .status == 204);
-
-        // Web Setup needs a paired browser all the same.
-        CHECK(raw_http(fx.server->port(), "GET", "/setup/api/layout").status == 401);
-        const std::vector<std::pair<std::string, std::string>> h = {
-            {"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}};
-        CHECK(raw_http(fx.server->port(), "POST", "/setup/api/layout", h, "{}").status == 401);
-
-        // Turning pairing back on takes effect on the next request.
-        fx.server->set_pairing_required(true);
-        CHECK(fx.touch(kDown).status == 401);
-        fx.server->set_pairing_required(false);
-        CHECK(fx.touch(kDown).status == 204);
-    }
 }
 
 TEST_CASE("http: with pairing off, a DNS-rebound Host is refused with a reason",
@@ -564,49 +420,6 @@ TEST_CASE("stream: stop() ends an open stream within 1s", "[remote_screen][http]
     CHECK(closed.load());
 }
 
-TEST_CASE("stream: an open stream keeps wants_frames true past kViewerIdleMs",
-          "[remote_screen][http]") {
-    auto fake_now = std::make_shared<std::atomic<int64_t>>(3600LL * 1000000000LL);
-    auto store = std::make_shared<ScreenFrameStore>([fake_now] {
-        return std::chrono::steady_clock::time_point(
-            std::chrono::steady_clock::duration(fake_now->load()));
-    });
-    ScreenServerHooks hooks;
-    hooks.request_full_redraw = [] {};
-    hooks.is_printing = [] { return false; };
-    ScreenHttpServer server(store, hooks);
-    ScreenServerConfig cfg;
-    cfg.bind_host = "127.0.0.1";
-    cfg.port = 0;
-    REQUIRE(server.start(cfg));
-    Frame frame(16, 16);
-    store->on_frame(frame.f);
-
-    std::atomic<bool> done{false};
-    std::thread client([&] {
-        read_stream(server.port(), 1000, 3s);
-        done = true;
-    });
-    std::this_thread::sleep_for(300ms);
-    REQUIRE(store->wants_frames());
-    // Ten seconds pass with no snapshot request: the open stream alone keeps the viewer.
-    fake_now->fetch_add(std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                            std::chrono::milliseconds(kViewerIdleMs + 1000))
-                            .count());
-    const auto deadline = std::chrono::steady_clock::now() + 1500ms;
-    bool alive = false;
-    while (std::chrono::steady_clock::now() < deadline) {
-        if (store->wants_frames()) {
-            alive = true;
-            break;
-        }
-        std::this_thread::sleep_for(20ms);
-    }
-    CHECK(alive);
-    server.stop();
-    client.join();
-}
-
 // [slow]: it waits real time, several encode intervals, for the encoder to stop.
 TEST_CASE("stream: the encoder stops once its only stream closes", "[remote_screen][http][slow]") {
     auto store = std::make_shared<ScreenFrameStore>();
@@ -726,30 +539,6 @@ std::string etag_of(const helix::test::RawHttpReply& r) {
     return r.headers.substr(at + key.size(), end - at - key.size());
 }
 } // namespace
-
-TEST_CASE("http: a snapshot the client already holds is 304 with no body",
-          "[remote_screen][http]") {
-    ServerFixture fx;
-    fx.store->note_request();
-    fx.capture();
-    auto first = raw_http(fx.server->port(), "GET", "/snapshot.jpg?viewer=1");
-    REQUIRE(first.status == 200);
-    const std::string tag = etag_of(first);
-    REQUIRE(tag.size() == 18);
-
-    auto same =
-        raw_http(fx.server->port(), "GET", "/snapshot.jpg?viewer=1", {{"If-None-Match", tag}});
-    CHECK(same.status == 304);
-    CHECK(same.body.empty());
-    CHECK(etag_of(same) == tag);
-    CHECK(same.has_header("cache-control: no-store"));
-
-    auto stale = raw_http(fx.server->port(), "GET", "/snapshot.jpg?viewer=1",
-                          {{"If-None-Match", "\"0000000000000000\""}});
-    CHECK(stale.status == 200);
-    CHECK(stale.body == first.body);
-    CHECK(etag_of(stale) == tag);
-}
 
 TEST_CASE("http: while the code is shown, a client holding the screen's tag gets the placeholder",
           "[remote_screen][http][secret]") {

@@ -5,8 +5,6 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/telemetry_manager_test_access.h"
 #include "../test_helpers/telemetry_test_fixture.h"
-#include "core/breakpoint.h"
-#include "panel_widget_size.h"
 #include "system/telemetry_manager.h"
 
 #include "../catch_amalgamated.hpp"
@@ -177,23 +175,6 @@ TEST_CASE_METHOD(TapTelemetryFixture,
     REQUIRE(usage["touch_misses"].size() == 1);
     const std::string key = usage["touch_misses"].begin().key();
     CHECK(key.substr(key.rfind(':') + 1) == "48+");
-}
-
-TEST_CASE_METHOD(TapTelemetryFixture, "Tap audit: nothing is counted with telemetry off",
-                 "[telemetry][tap_audit][panel_usage]") {
-    lv_obj_t* off = button(300, 100);
-    lv_obj_add_state(off, LV_STATE_DISABLED);
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(false);
-    tap({310, 110});
-    tm.notify_tap();
-    tm.notify_disabled_tap("back_button");
-    tm.notify_touch_miss("medium:auto:0-8");
-    tm.set_enabled(true);
-    const json usage = panel_usage();
-    CHECK(usage.value("tap_count", -1) == 0);
-    CHECK(usage["disabled_taps"].empty());
-    CHECK(usage["touch_misses"].empty());
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,

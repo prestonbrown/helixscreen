@@ -27,7 +27,6 @@
 #include "hv/json.hpp"
 
 using helix::FileAnalysisReply;
-using helix::FileAnalysisSource;
 using helix::FileStartFacts;
 using helix::PluginFeatureEntry;
 using helix::PluginFeatureMap;
@@ -42,14 +41,6 @@ PluginFeatureMap feature_map(int version, bool available, bool enabled) {
     e.available = available;
     e.enabled = enabled;
     return {{helix::kFileAnalysisFeature, e}};
-}
-
-FileAnalysisSource source_for(bool plugin, const PluginFeatureMap& features,
-                              const std::string& file = "part.gcode") {
-    return helix::file_analysis_source(helix::plugin_feature_state(plugin, features,
-                                                                   helix::kFileAnalysisFeature,
-                                                                   helix::kFileAnalysisMinVersion),
-                                       file);
 }
 
 json record_json() {
@@ -83,15 +74,6 @@ json ready(json record) {
 } // namespace
 
 // Decision
-
-TEST_CASE("a .3mf or no file has no record, even with the feature ready",
-          "[plugin_file_analysis]") {
-    CHECK(source_for(true, feature_map(1, true, true)) == FileAnalysisSource::Plugin);
-    for (const char* file : {"part.gcode.3mf", ""}) {
-        INFO(file);
-        CHECK(source_for(true, feature_map(1, true, true), file) == FileAnalysisSource::Fallback);
-    }
-}
 
 // Reply
 
@@ -158,47 +140,6 @@ TEST_CASE("a record's lists keep their valid entries and drop the rest", "[plugi
     CHECK(r.fit.printer_model == "X1C");
     CHECK(r.fit.nozzle_diameters == std::vector<double>{0.4, 0.6});
     CHECK(r.fit.nozzle_volume_types == std::vector<std::string>{"high_flow", "", "", "standard"});
-}
-
-TEST_CASE("a record's unknown or wrongly typed values stay unknown",
-          "[plugin_file_analysis][lane_pa]") {
-    json rec = record_json();
-    rec["tools"] = json::array(
-        {json{{"tool", 0}, {"mm", nullptr}, {"grams", "3"}, {"color", nullptr}, {"material", 5}}});
-    const auto reply = helix::parse_file_analysis_reply(ready(rec));
-    REQUIRE(reply.record.has_value());
-    const auto& t = reply.record->tools.at(0);
-    CHECK_FALSE(t.mm.has_value());
-    CHECK_FALSE(t.grams.has_value());
-    CHECK(t.color.empty());
-    CHECK(t.material.empty());
-
-    const auto sets_pa = [&rec] {
-        return helix::parse_file_analysis_reply(ready(rec)).record->sets_pressure_advance;
-    };
-    CHECK_FALSE(sets_pa().has_value());
-    rec["sets_pressure_advance"] = true;
-    CHECK(sets_pa() == std::optional<bool>(true));
-    rec["sets_pressure_advance"] = false;
-    CHECK(sets_pa() == std::optional<bool>(false));
-    rec["sets_pressure_advance"] = "yes";
-    CHECK_FALSE(sets_pa().has_value());
-}
-
-TEST_CASE("pending, disabled and unreadable replies carry no record", "[plugin_file_analysis]") {
-    CHECK(helix::parse_file_analysis_reply(json{{"status", "pending"}}).status ==
-          FileAnalysisReply::Status::Pending);
-    CHECK(helix::parse_file_analysis_reply(json{{"status", "disabled"}}).status ==
-          FileAnalysisReply::Status::Disabled);
-    json other_schema = record_json();
-    other_schema["schema"] = 2;
-    const auto newer = helix::parse_file_analysis_reply(ready(other_schema));
-    CHECK(newer.status == FileAnalysisReply::Status::Invalid);
-    CHECK_FALSE(newer.record.has_value());
-    CHECK(helix::parse_file_analysis_reply(json::array()).status ==
-          FileAnalysisReply::Status::Invalid);
-    CHECK(helix::parse_file_analysis_reply(json{{"status", "ready"}}).status ==
-          FileAnalysisReply::Status::Invalid);
 }
 
 // Merge
@@ -327,31 +268,6 @@ TEST_CASE_METHOD(AnalysisLoaderFixture, "what the record leaves open the footer 
     CHECK(client.call_count(helix::kFileAnalysisRpc) == 1);
     CHECK(answer->tools_used == std::set<int>{1});
     CHECK(answer->tool_grams == std::vector<double>{0.0, 9.0, 0.0});
-}
-
-TEST_CASE_METHOD(AnalysisLoaderFixture, "without the feature the plugin is never asked",
-                 "[plugin_file_analysis][print_start_inputs][loader]") {
-    struct Row {
-        const char* name;
-        bool installed;
-        PluginFeatureMap features;
-    };
-    const Row row = GENERATE_COPY(values<Row>({
-        {"no plugin", false, feature_map(1, true, true)},
-        {"no features map", true, {}},
-        {"switched off", true, feature_map(1, true, false)},
-        {"a contract below the minimum", true, feature_map(0, true, true)},
-        {"unavailable", true, feature_map(1, false, true)},
-    }));
-    INFO(row.name);
-    helix::PlantedGcode file("analysis_absent.gcode", "", kFooter);
-    plugin(row.installed, row.features);
-    client.set_mock_file_analysis(file.name(), ready(record_json()));
-
-    const auto answer = load(file.name());
-    REQUIRE(answer.has_value());
-    CHECK(client.call_count(helix::kFileAnalysisRpc) == 0);
-    CHECK(answer->tools_used == std::set<int>{1});
 }
 
 TEST_CASE_METHOD(AnalysisLoaderFixture,

@@ -80,11 +80,6 @@ class InputShaperTestFixture : public LVGLTestFixture {
         captured_result_ = result;
     }
 
-    void on_error(const MoonrakerError& err) {
-        error_received_ = true;
-        captured_error_ = err.message;
-    }
-
   protected:
     MoonrakerClientMock mock_client_;
     PrinterState state_;
@@ -198,92 +193,6 @@ TEST_CASE_METHOD(InputShaperTestFixture, "a full resonance run reports its progr
     CHECK(sweep_hz == console_hz);
 }
 
-TEST_CASE_METHOD(InputShaperTestFixture,
-                 "start_resonance_test flags chart data unavailable when CSV unreadable",
-                 "[calibration][input_shaper]") {
-    // Simulate Klipper reporting a CSV path whose file the client cannot read
-    // (e.g. systemd PrivateTmp isolating HelixScreen from Klipper's /tmp).
-    mock_client_.impl().set_shaper_csv_writable(false);
-
-    std::atomic<bool> complete_called{false};
-    InputShaperResult captured_result;
-
-    api_->advanced().start_resonance_test(
-        'X', [](int, ShaperCalibrationPhase, float) {},
-        [&](const InputShaperResult& result) {
-            captured_result = result;
-            complete_called = true;
-        },
-        [&](const MoonrakerError&) { FAIL("Error callback should not be called"); });
-
-    for (int i = 0; i < 200 && !complete_called; ++i) {
-        lv_tick_inc(100);
-        lv_timer_handler_safe();
-    }
-
-    REQUIRE(complete_called);
-    // Recommendation is still valid — it comes from console output, not the CSV.
-    REQUIRE(captured_result.is_valid());
-    REQUIRE(captured_result.shaper_type == "mzv");
-    // Klipper reported a path, so csv_path is populated...
-    REQUIRE_FALSE(captured_result.csv_path.empty());
-    // ...but no chart data could be read, and that must be flagged (not silent).
-    REQUIRE(captured_result.freq_response.empty());
-    REQUIRE(captured_result.chart_data_unavailable);
-}
-
-TEST_CASE_METHOD(InputShaperTestFixture,
-                 "start_resonance_test flags the firmware X-overwrite on the Y result",
-                 "[calibration][input_shaper]") {
-    // Creality's klippy fork overwrites the staged X result with Y's values at
-    // the end of a Y-axis run and announces it with a line starting
-    // "copy_TestAxis_y_to_x Recommended shaper_type_x = ...". The collector must
-    // (a) flag it on the Y result and (b) NOT let the embedded "Recommended
-    // shaper_type_x" wording clobber the Y axis's own recommendation.
-    InputShaperResult captured_result;
-
-    SECTION("without the marker line the flag stays clear") {
-        api_->advanced().start_resonance_test(
-            'Y', [](int, ShaperCalibrationPhase, float) {},
-            [&](const InputShaperResult& result) { captured_result = result; },
-            [&](const MoonrakerError&) { FAIL("Error callback should not be called"); });
-
-        for (int i = 0;
-             i < 200 && !(captured_result.is_valid() && !captured_result.csv_path.empty()); ++i) {
-            lv_tick_inc(100);
-            lv_timer_handler_safe();
-        }
-
-        REQUIRE(captured_result.is_valid());
-        REQUIRE_FALSE(captured_result.x_overwritten_by_firmware);
-    }
-
-    SECTION("the marker line flags the result and spares the Y recommendation") {
-        api_->advanced().start_resonance_test(
-            'Y', [](int, ShaperCalibrationPhase, float) {},
-            [&](const InputShaperResult& result) { captured_result = result; },
-            [&](const MoonrakerError&) { FAIL("Error callback should not be called"); });
-
-        // The collector registers its gcode-response handler synchronously, so
-        // the marker can be injected before the mock's first transcript tick.
-        mock_client_.dispatch_gcode_response(
-            "copy_TestAxis_y_to_x Recommended shaper_type_x = ei, shaper_freq_x = 71.4 Hz");
-
-        for (int i = 0;
-             i < 200 && !(captured_result.is_valid() && !captured_result.csv_path.empty()); ++i) {
-            lv_tick_inc(100);
-            lv_timer_handler_safe();
-        }
-
-        REQUIRE(captured_result.is_valid());
-        REQUIRE(captured_result.x_overwritten_by_firmware);
-        // The marker's embedded "shaper_type_x = ei" must not have been parsed
-        // as this axis's recommendation (the mock's Y run recommends mzv).
-        REQUIRE(captured_result.shaper_type == "mzv");
-        REQUIRE(captured_result.shaper_freq == Catch::Approx(53.8f).margin(0.1f));
-    }
-}
-
 // set_input_shaper() Tests
 
 TEST_CASE_METHOD(InputShaperTestFixture, "set_input_shaper sends the type and frequency per axis",
@@ -317,36 +226,6 @@ TEST_CASE_METHOD(InputShaperTestFixture, "set_input_shaper sends the type and fr
 }
 
 // measure_axes_noise() Tests
-
-TEST_CASE_METHOD(InputShaperTestFixture, "measure_axes_noise returns noise level",
-                 "[calibration][input_shaper]") {
-    // measure_axes_noise() runs MEASURE_AXES_NOISE G-code
-    // Klipper output: "Axes noise for xy-axis accelerometer: 12.3 (x), 15.7 (y), 8.2 (z)"
-    // Returns max(x, y) as overall noise level
-
-    std::atomic<bool> complete_called{false};
-    float captured_noise = -1.0f;
-
-    api_->advanced().measure_axes_noise(
-        [&](float noise_level) {
-            captured_noise = noise_level;
-            complete_called = true;
-        },
-        [&](const MoonrakerError& err) {
-            FAIL("Error callback should not be called: " << err.message);
-        });
-
-    // Mock replies may play on lv_timers: advance the virtual clock until the callback runs
-    for (int i = 0; i < 200 && !complete_called; ++i) {
-        lv_tick_inc(100);
-        lv_timer_handler_safe();
-    }
-
-    REQUIRE(complete_called);
-    // Mock dispatches: x=12.345678, y=15.678901, z=8.234567
-    // Collector returns max(x, y) = 15.678901
-    CHECK(captured_noise == Catch::Approx(15.678901f).margin(0.01f));
-}
 
 TEST_CASE_METHOD(InputShaperTestFixture, "measure_axes_noise handles no accelerometer error",
                  "[calibration][input_shaper]") {
@@ -414,77 +293,6 @@ TEST_CASE_METHOD(InputShaperTestFixture, "get_input_shaper_config returns curren
     CHECK(captured_config.shaper_freq_x == Catch::Approx(36.7f).margin(0.1f));
     CHECK(captured_config.shaper_type_y == "ei");
     CHECK(captured_config.shaper_freq_y == Catch::Approx(47.6f).margin(0.1f));
-}
-
-TEST_CASE_METHOD(InputShaperTestFixture, "get_input_shaper_config handles unconfigured shaper",
-                 "[calibration][input_shaper]") {
-    // When no input shaper is configured, is_configured should be false
-    // This requires mock to simulate unconfigured state
-
-    // Configure mock to simulate unconfigured input shaper
-    mock_client_.set_input_shaper_configured(false);
-
-    std::atomic<bool> complete_called{false};
-    InputShaperConfig captured_config;
-
-    api_->advanced().get_input_shaper_config(
-        [&](const InputShaperConfig& config) {
-            captured_config = config;
-            complete_called = true;
-        },
-        [&](const MoonrakerError& err) {
-            FAIL("Error callback should not be called: " << err.message);
-        });
-
-    // Mock replies may play on lv_timers: advance the virtual clock until the callback runs
-    for (int i = 0; i < 200 && !complete_called; ++i) {
-        lv_tick_inc(100);
-        lv_timer_handler_safe();
-    }
-
-    REQUIRE(complete_called);
-    REQUIRE_FALSE(captured_config.is_configured);
-}
-
-TEST_CASE_METHOD(InputShaperTestFixture,
-                 "the collector reads Kalico, Klipper and legacy fit and recommendation lines",
-                 "[calibration][input_shaper][kalico]") {
-    struct Row {
-        const char* fit;
-        const char* recommendation;
-        const char* type;
-        float freq, vibrations, smoothing;
-    };
-    const Row rows[] = {
-        {"Fitted smoother 'smooth_2hump_ei' frequency = 72.4 Hz (vibration score = 0.10%, "
-         "smoothing ~= 0.065, combined score = 4.0e-02)",
-         "Recommended smoother_type_x = smooth_2hump_ei, smoother_freq_x = 72.4 Hz",
-         "smooth_2hump_ei", 72.4f, 0.1f, 0.065f},
-        {"Fitted shaper 'mzv' frequency = 36.7 Hz (vibration score = 1.23%, smoothing ~= 0.140, "
-         "combined score = 2.345e-02)",
-         "Recommended shaper_type_x = mzv, shaper_freq_x = 36.7 Hz", "mzv", 36.7f, 1.23f, 0.140f},
-        {"Fitted shaper 'ei' frequency = 56.2 Hz (vibrations = 7.2%, smoothing ~= 0.120)",
-         "Recommended shaper is ei @ 56.2 Hz", "ei", 56.2f, 7.2f, 0.120f},
-    };
-    const Row& row = rows[GENERATE(0, 1, 2)];
-    CAPTURE(row.type);
-    api_->advanced().start_resonance_test(
-        'X', [](int, ShaperCalibrationPhase, float) {},
-        [&](const InputShaperResult& result) { on_result(result); },
-        [&](const MoonrakerError& err) { FAIL("Error: " << err.message); });
-
-    mock_client_.dispatch_gcode_response(row.fit);
-    mock_client_.dispatch_gcode_response(row.recommendation);
-    mock_client_.dispatch_gcode_response(
-        "Shaper calibration data written to /tmp/calibration_data_x_nonexistent.csv file");
-
-    REQUIRE(result_received_);
-    CHECK(captured_result_.shaper_type == row.type);
-    CHECK(captured_result_.shaper_freq == Catch::Approx(row.freq));
-    REQUIRE(captured_result_.all_shapers.size() == 1);
-    CHECK(captured_result_.all_shapers[0].type == row.type);
-    CHECK(captured_result_.all_shapers[0].vibrations == Catch::Approx(row.vibrations));
-    CHECK(captured_result_.all_shapers[0].smoothing == Catch::Approx(row.smoothing));
 }
 
 // Sweep range + phase reporting

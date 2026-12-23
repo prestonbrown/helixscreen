@@ -1,13 +1,12 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for scripts/distribution_partners.py: the release check fails a release missing an
-# asset a partner fetches by name, and the INSTALLER.md table matches the data (#1911).
+# scripts/distribution_partners.py: the release check fails a release missing an
+# asset a partner fetches by name (#1911).
 
 load helpers
 
 SCRIPT="scripts/distribution_partners.py"
-DOC="docs/devel/INSTALLER.md"
 
 # Every name a partner fetches for tag v1.2.3, written out rather than read from the data,
 # so dropping or renaming an entry in scripts/distribution_partners.json fails here too.
@@ -36,13 +35,6 @@ listing() {
     : > "$REL/helixscreen-pi.zip"
 }
 
-@test "a release missing the Z-Mod zip fails and names Z-Mod" {
-    listing "$(grep -v '^helixscreen-ad5x.zip$' <<< "$FULL_LISTING")"
-    run python3 "$SCRIPT" check "$REL" --tag v1.2.3
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"::error::release is missing helixscreen-ad5x.zip, which Z-Mod, Forge-X fetches"* ]]
-}
-
 @test "a dry run of a subset requires only what it built, plus install.sh" {
     listing "install.sh"
     run python3 "$SCRIPT" check "$REL" --tag v1.2.0-beta.1 --platforms "pi x86"
@@ -56,7 +48,7 @@ listing() {
     listing "install.sh"
     run python3 "$SCRIPT" check "$REL" --tag v1.2.0-beta.1 --platforms "mips"
     [ "$status" -eq 1 ]
-    [[ "$output" == *"missing helixscreen-ad5x.zip"* ]]
+    [[ "$output" == *"::error::release is missing helixscreen-ad5x.zip, which Z-Mod, Forge-X fetches"* ]]
 }
 
 @test "every partner asset is one the release workflow uploads" {

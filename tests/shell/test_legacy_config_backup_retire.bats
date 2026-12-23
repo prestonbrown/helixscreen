@@ -1,11 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# helixconfig.json.backup is the pre-settings.json rolling backup, superseded but
-# still read as the lowest-priority entry in Config::init's restore chain. Uninstall
-# took it along with the whole state dir; install never swept it, so it sat on the
-# smallest partition on the box forever. Retiring it is only safe once the current
-# backup exists beside it -- otherwise it is the last copy of the user's settings.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 

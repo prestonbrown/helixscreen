@@ -1,12 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_hand_rolled_swatch.py: the ratchet keeping colour
+# Meta-tests for scripts/check_hand_rolled_swatch.py, the ratchet keeping color
 # swatches on the one swatch painter (docs/devel/COLOR_SWATCHES.md).
-#
-# The quiet half matters as much as the loud one: circles are everywhere in this
-# UI (badges, status dots, the swatch components themselves), and a gate that
-# fired on them would be switched off.
 
 load helpers
 
@@ -22,8 +18,6 @@ setup() {
 run_gate() {
     run python3 "$GATE" --root "$ROOT" --baseline "$ROOT/base.txt"
 }
-
-# the loud half
 
 @test "catches every hand-rolled swatch shape and names it" {
     cat > "$ROOT/ui_xml/bound.xml" <<'XML'
@@ -64,8 +58,6 @@ CPP
     lacks "word.cpp" "$output"
 }
 
-# the quiet half
-
 @test "swatch components, theme colors, comments, SWATCH_OK and the painter are quiet" {
     cat > "$ROOT/ui_xml/x.xml" <<'XML'
 <component><view extends="lv_obj">
@@ -93,8 +85,6 @@ XML
     run_gate
     [ "$status" -eq 0 ] || fail "quiet cases reported: $output"
 }
-
-# the ratchet
 
 @test "fails above a nonzero baseline, passes at it, and fails below it only at a push" {
     printf '<component><view extends="lv_obj"><lv_obj name="a_swatch" style_radius="9999"/><lv_obj name="b_swatch" style_radius="9999"/></view></component>\n' \

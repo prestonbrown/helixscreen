@@ -1,19 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Release archives must not carry the build machine's uid/gid, and the
-# installer must not restore ownership out of an archive it extracts as root.
-#
-# A tarball created by a bare `tar -czvf` stamps every entry with the builder's
-# numeric uid/gid (1001 on the GitHub Actions runner, 1000 on a local build
-# host).  Root extracts with --same-owner by default on both GNU and BusyBox
-# tar, so such an install lands owned by a uid that does not exist in the
-# printer's /etc/passwd.
-#
-# Ownership cannot be asserted end-to-end from the test suite: --same-owner is
-# a no-op for a non-root extractor, so a functional extract test would pass
-# whether or not the fix is present.  These are therefore static gates over the
-# call sites, each paired with a mutation check proving the gate can fail.
+# Release archives must not carry the build machine's uid/gid, and the installer
+# must not restore ownership from an archive it extracts as root. Static checks:
+# --same-owner is a no-op for a non-root extractor, so no extract test can tell.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 CROSS_MK="$WORKTREE_ROOT/mk/cross.mk"
@@ -23,13 +13,7 @@ setup() {
     load helpers
 }
 
-# Archive creation: releases ship zips only
-
-# Only recipe lines count — a make recipe line starts with a literal tab, so
-# this skips prose in comments that happens to quote a tar command.
-#
-# The tab is written with printf rather than \t because BSD grep (macOS) has no
-# -P, and only PCRE understands \t; an ERE over a literal tab works everywhere.
+# Recipe lines only (they start with a tab; BSD grep has no \t).
 _gzip_tar_recipe_lines() {
     grep -nE "^$(printf '\t').*tar .*-c[a-z]*z[a-z]*f" "$1"
 }
@@ -51,31 +35,11 @@ _gzip_tar_recipe_lines() {
     grep -qE "^$(printf '\t').*zip -qr \.\./helixscreen-" "$CROSS_MK"
 }
 
-# Archive extraction: never restore uid/gid out of the archive
-#
-# `-o` is the ONLY portable spelling.  BusyBox 1.33.2 (Creality K2) documents
-# `-o  Don't restore user:group` but has no --no-same-owner long option, so
-# passing --no-same-owner there fails the extraction outright.  GNU tar accepts
-# `-o` as an alias for --no-same-owner when extracting.
-
-@test "installer tar extractions pass -o (do not restore user:group)" {
+# Root extracting restores the archive's owner unless told not to. `-o` is the one
+# spelling BusyBox takes; it has no --no-same-owner.
+@test "installer and deploy tar extractions pass -o" {
     local offending
-    # Every extract in the release module: `tar -xzf`, `tar xf -`, etc.
-    offending=$(grep -nE 'tar +-?x[a-z]*f' "$RELEASE_SH" | grep -vE 'tar +-?x[a-z]*o[a-z]*f|tar +-?xo|-o ' || true)
-    if [ -n "$offending" ]; then
-        printf 'extraction without -o:\n%s\n' "$offending" >&2
-        return 1
-    fi
+    offending=$({ grep -nE 'tar +-?x[a-z]*f' "$RELEASE_SH" | grep -vE 'tar +-?x[a-z]*o[a-z]*f|tar +-?xo|-o '
+                  grep -n 'tar -xf -' "$CROSS_MK"; } || true)
+    [ -z "$offending" ] || { printf 'extraction without -o:\n%s\n' "$offending"; return 1; }
 }
-
-@test "deploy targets extract on the device with -o" {
-    local offending
-    offending=$(grep -n 'tar -xf -' "$CROSS_MK" || true)
-    if [ -n "$offending" ]; then
-        printf 'remote extract without -o:\n%s\n' "$offending" >&2
-        return 1
-    fi
-}
-
-# Portability of the flags themselves
-

@@ -53,45 +53,6 @@ TEST_CASE("CFS: an absent box's bays refuse every operation", "[ams][cfs][1464]"
     CHECK(backend.dispatched[0].find(fork ? "T9" : "TNN=T3B") != std::string::npos);
 }
 
-TEST_CASE("CFS stock: a delta frame naming one unit leaves the others as they were",
-          "[ams][cfs][1464]") {
-    helix::test::StartedBackend<CfsRemapHelper> backend;
-    json full = make_multi_unit_box(3);
-    full["T1"]["vender"] = json::array({"Creality", "none", "none", "none"});
-    full["T1"]["remain_len"] = json::array({"300", "-1", "-1", "-1"});
-    full["T1"]["color_value"] = json::array({"0FF5500", "-1", "-1", "-1"});
-    backend.fire_status(make_cfs_notification(full));
-    REQUIRE(backend.get_system_info().units.size() == 3);
-
-    // Klipper's status deltas carry only the objects that changed.
-    json delta = json::object();
-    delta["T3"] = full["T3"];
-    delta["T3"]["filament"] = "B";
-    backend.fire_status(make_cfs_notification(delta));
-
-    const auto info = backend.get_system_info();
-    REQUIRE(info.units.size() == 3);
-    for (const auto& unit : info.units) {
-        INFO("unit " << unit.unit_index);
-        CHECK_FALSE(unit.absent);
-    }
-    CHECK(info.present_slot_count() == 12);
-    CHECK(backend.get_slot_info(0).color_rgb == 0xFF5500u);
-    CHECK(info.current_slot == 9);
-
-    json gone = json::object();
-    gone["T2"] = json{{"state", "None"}};
-    backend.fire_status(make_cfs_notification(gone));
-    CHECK(backend.get_system_info().slot_absent(5));
-    CHECK(backend.get_slot_info(0).color_rgb == 0xFF5500u);
-
-    // A restart forgets every unit seen before it.
-    CfsTestAccess::call_on_started(backend);
-    backend.fire_status(make_cfs_notification(make_multi_unit_box(1)));
-    CHECK(backend.get_system_info().units.size() == 1);
-    CHECK(backend.get_system_info().total_slots == 4);
-}
-
 // The all-units slot row keeps an absent box's bays in place but disabled, the
 // card's treatment: dimmed, and a tap reaches nothing (#1464).
 TEST_CASE_METHOD(LVGLUITestFixture, "CFS: the all-units slot row disables an absent unit's bays",
@@ -143,53 +104,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "CFS: the all-units slot row disables an abs
     ams.clear_backends();
     helix::ui::UpdateQueue::instance().drain();
     ams.deinit_subjects();
-}
-
-// Tapping a bay of a box that is not on the bus opens no menu (#1464).
-TEST_CASE_METHOD(LVGLUITestFixture, "CFS: an absent bay's tap opens no context menu",
-                 "[ams][cfs][context_menu][1464]") {
-    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/ams_context_menu.xml") == LV_RESULT_OK);
-    helix::test::RegisteredWired<CfsRemapHelper> backend;
-    json box = make_multi_unit_box(3);
-    box["T2"] = json{{"state", "None"}};
-    backend->fire_status(make_cfs_notification(box));
-
-    helix::ui::SlotMenuHost host;
-    host.parent_screen = test_screen();
-    helix::ui::AmsContextMenu menu;
-    helix::ui::open_slot_context_menu(menu, host, 5, test_screen());
-    CHECK_FALSE(menu.is_visible());
-    helix::ui::open_slot_context_menu(menu, host, 8, test_screen());
-    CHECK(menu.is_visible());
-    menu.hide();
-}
-
-// The last box dropping leaves no placeholder: its bays fall outside the span,
-// and what was kept for them waits there unchanged until it returns.
-TEST_CASE("CFS fork: a trailing box dropping leaves its state untouched",
-          "[ams][cfs][fork][lane][1464]") {
-    helix::test::RegisteredWired<CfsRemapHelper> backend;
-    backend->fire_status(make_cfs_notification(make_fork_box_with_boxes({1, 2, 3})));
-    helix::ams::FilamentSlotOverride box3a;
-    box3a.spool_name = "Box 3 A spool";
-    box3a.spoolman_id = 108;
-    CfsTestAccess::seed_override(*backend, 8, box3a);
-    const auto baseline = CfsTestAccess::last_rfid_uid(*backend, 8);
-
-    backend->fire_status(make_cfs_notification(make_fork_box_with_boxes({1, 2})));
-    CHECK(backend->get_system_info().total_slots == 8);
-    CHECK(backend->get_system_info().present_slot_count() == 8);
-    CHECK(backend->load_filament(8).result == AmsResult::INVALID_SLOT);
-    REQUIRE(CfsTestAccess::get_override(*backend, 8).has_value());
-    CHECK(CfsTestAccess::get_override(*backend, 8)->spool_name == "Box 3 A spool");
-    CHECK(CfsTestAccess::last_rfid_uid(*backend, 8) == baseline);
-    const auto lane = helix::ams::lane_sources(backend.lane(8));
-    REQUIRE(lane.firmware.has_value());
-    CHECK(lane.firmware->product_name == std::optional<std::string>("Box 3 A"));
-
-    backend->fire_status(make_cfs_notification(make_fork_box_with_boxes({1, 2, 3})));
-    REQUIRE(CfsTestAccess::get_override(*backend, 8).has_value());
-    CHECK(CfsTestAccess::get_override(*backend, 8)->spool_name == "Box 3 A spool");
 }
 
 // The shared state layer publishes per-slot subjects over 0..total_slots, so
@@ -257,23 +171,6 @@ TEST_CASE("CFS: a failed pre-op G28 does not send the envelope unwind", "[ams][c
     // homing failure the user actually needs to read.
     CHECK_FALSE(api.contains("RESTORE_GCODE_STATE"));
     CHECK_FALSE(api.contains("BOX_RESTORE_FAN"));
-}
-
-TEST_CASE("CFS: a failed payload still sends the envelope unwind", "[ams][cfs][homing]") {
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::CREALITY_K1};
-    helix::PrinterState state;
-    GcodeRecordingApi api{client, state};
-    api.fail.insert("CR_BOX_LOAD TNN=0"); // G28 succeeds; the body is what fails
-
-    UnhomedCfsBackend backend{&api, &client};
-
-    CfsTestAccess::dispatch_action_script(backend, "CR_BOX_LOAD TNN=0");
-    // token.defer() can queue from inside a drain, so drain until quiet or the
-    // callback is left behind and the isolation-leak gate names this test.
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    CHECK(api.sent == std::vector<std::string>{"G28", "CR_BOX_LOAD TNN=0", "BOX_RESTORE_FAN",
-                                               "RESTORE_GCODE_STATE NAME=helix_cfs_load"});
 }
 
 // Own-write echo suppression (prestonbrown/helixscreen#1633) and the insert
@@ -464,21 +361,6 @@ TEST_CASE("CFS flat fingerprint upgrade folds stored composites (#1710)", "[ams]
     CHECK_FALSE(CfsTestAccess::get_override(backend, 0).has_value());
     // The last session's poll reads (records and the bypass key) answer
     // through the queue after its backend is gone; settle them here.
-}
-
-TEST_CASE("CFS clear_slot_override writes nothing to the box", "[ams][cfs][fork]") {
-    // The lane half of Clear Spool: the box's own clear goes out with the
-    // cleared edit before it ("Clear Spool writes the box's clear once").
-    helix::test::StartedBackend<CfsRemapHelper> backend;
-    backend.fire_status(make_cfs_notification(make_single_unit_box(
-        {"101001", "101001", "101001", "101001"}, {"0FF5500", "0FFFFFF", "00A2989", "0C12E1F"})));
-    helix::AmsBackend& base = backend;
-    base.clear_slot_override(2);
-    CHECK(backend.captured.empty());
-
-    backend.fire_status(make_cfs_notification(make_flat_fork_box()));
-    base.clear_slot_override(2);
-    CHECK(backend.captured.empty());
 }
 
 TEST_CASE("CFS routing is the box's own tool table, not our unconfirmed write",

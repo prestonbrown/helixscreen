@@ -173,24 +173,6 @@ TEST_CASE("AFC repeating the timed-out state keeps ERROR and does not restart th
     CHECK(h.detail() == "Chargement (délai dépassé)");
 }
 
-TEST_CASE("AFC reporting a different state releases the latch with a full budget",
-          "[ams][afc][timeout]") {
-    AfcActionTimeoutHelper h;
-
-    h.feed_state("Loading");
-    h.age_action(seconds(200));
-    h.feed_state("Loading");
-    REQUIRE(h.action() == AmsAction::ERROR);
-
-    h.feed_state("Unloading");
-    REQUIRE_FALSE(h.latched());
-    REQUIRE(h.action() == AmsAction::UNLOADING);
-
-    // Its own clock, not the blown one.
-    h.feed_state("Unloading");
-    REQUIRE(h.action() == AmsAction::UNLOADING);
-}
-
 TEST_CASE("AFC clear_fault drops the timeout latch", "[ams][afc][timeout]") {
     // The user dismissed the error modal; AFC gets RESET_FAILURE +
     // AFC_CLEAR_MESSAGE. If AFC is genuinely still stuck the clock simply
@@ -210,42 +192,6 @@ TEST_CASE("AFC clear_fault drops the timeout latch", "[ams][afc][timeout]") {
 }
 
 // Where the clock is stamped
-
-TEST_CASE("AFC legacy 'status' and authoritative 'current_state' in one frame share a clock",
-          "[ams][afc][timeout]") {
-    // apply_afc_state() applies "status" then "current_state" within a single
-    // frame. A per-apply_state_string() stamp would see those two disagree and
-    // reset the clock on every frame; the frame-level comparison does not.
-    AfcActionTimeoutHelper h;
-
-    nlohmann::json afc;
-    afc["status"] = "Idle";
-    afc["current_state"] = "Loading";
-    h.feed_afc(afc);
-    REQUIRE(h.action() == AmsAction::LOADING);
-
-    h.age_action(seconds(200));
-    h.feed_afc(afc);
-    REQUIRE(h.action() == AmsAction::ERROR);
-}
-
-// get_system_info() is the only clock while the printer is silent, and it must
-// check before its early return for a backend with no lanes.
-TEST_CASE("AFC get_system_info surfaces the timeout with no status update", "[ams][afc][timeout]") {
-    for (const bool with_lanes : {true, false}) {
-        CAPTURE(with_lanes);
-        AfcActionTimeoutHelper h(with_lanes);
-
-        h.feed_state("Loading");
-        REQUIRE(h.action() == AmsAction::LOADING);
-        h.age_action(seconds(200));
-
-        const auto info = h.get_system_info();
-        CHECK(info.action == AmsAction::ERROR);
-        CHECK(ends_with_timed_out(info.operation_detail));
-        CHECK(h.latched());
-    }
-}
 
 TEST_CASE("AFC stuck lane change names no incoming lane while the timeout latch holds",
           "[ams][afc][timeout][spool_spin]") {

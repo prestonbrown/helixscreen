@@ -1,13 +1,17 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "timelapse_frame_source_ffmpeg.h"
 #include "timelapse_player_decoder.h"
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <sys/wait.h>
 #include <thread>
 #include <vector>
 
@@ -16,8 +20,6 @@
 using namespace helix::timelapse;
 using namespace std::chrono_literals;
 
-// The worker reads an in-process FrameSource that hands out zeroed frames as
-// fast as they are asked for: a 4x4 frame in the 32-bit layout is 64 bytes.
 namespace {
 
 template <typename Pred> bool wait_until(Pred pred, std::chrono::milliseconds limit = 3000ms) {
@@ -138,7 +140,38 @@ struct Harness {
     }
 };
 
+constexpr size_t kFrameBytes = 4 * 4 * 4;
+
+constexpr FrameSize kOut{4, 4};
+
+constexpr int kWaitMs = 2000;
+
+/// waitpid's view of @p pid: true once it is no longer our child to reap.
+bool reaped(pid_t pid) {
+    int status = 0;
+    return waitpid(pid, &status, WNOHANG) < 0 && errno == ECHILD;
+}
+
+struct Shell {
+    std::string script;
+    std::vector<double> starts;
+
+    FfmpegFrameSource::ArgvFn argv() {
+        return [this](double start_s, FrameSize, RawPixelFormat) {
+            starts.push_back(start_s);
+            return std::vector<std::string>{"sh", "-c", script};
+        };
+    }
+};
+
+std::string head_bytes(size_t n) {
+    return "exec head -c " + std::to_string(n) + " /dev/zero";
+}
+
 } // namespace
+
+// The worker reads an in-process FrameSource that hands out zeroed frames as
+// fast as they are asked for: a 4x4 frame in the 32-bit layout is 64 bytes.
 
 TEST_CASE("Decoder: stop and destruction mid-playback each close the run once",
           "[timelapse][player][decoder]") {
@@ -278,4 +311,73 @@ TEST_CASE("Decoder: pause stops frames, and a long one resumes on the same clock
     const auto fresh = std::min<size_t>(h.published() - before, due.size());
     REQUIRE(fresh > 0);
     CHECK(due[due.size() - fresh] >= resumed_at + 0.5 * kPeriod);
+}
+
+// The source runs a real child process, but a shell producing bytes instead of
+// ffmpeg: a 4x4 frame in the 32-bit layout is 64 bytes.
+
+TEST_CASE("Ffmpeg source: the stream comes out as whole frames, then ends",
+          "[timelapse][player][ffmpeg]") {
+    // Three whole frames and a cut-off fourth, which is never returned.
+    Shell sh{head_bytes(kFrameBytes * 3 + 10)};
+    FfmpegFrameSource source("/fake.mp4", sh.argv());
+    REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
+    const pid_t child = source.child_pid();
+    REQUIRE(child > 0);
+
+    std::vector<uint8_t> frame;
+    int frames = 0;
+    FrameRead read;
+    while ((read = source.next_frame(frame, kWaitMs)) == FrameRead::Frame) {
+        CHECK(frame.size() == kFrameBytes);
+        ++frames;
+    }
+    CHECK(read == FrameRead::End);
+    CHECK(frames == 3);
+
+    source.close(false);
+    CHECK(source.child_pid() == -1);
+    CHECK(reaped(child));
+}
+
+TEST_CASE("Ffmpeg source: a silent child is a timeout, not an end", "[timelapse][player][ffmpeg]") {
+    Shell sh{"exec sleep 5"};
+    FfmpegFrameSource source("/fake.mp4", sh.argv());
+    REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
+    const pid_t child = source.child_pid();
+    std::vector<uint8_t> frame;
+    CHECK(source.next_frame(frame, 10) == FrameRead::Timeout);
+
+    source.close(true);
+    CHECK(reaped(child));
+}
+
+TEST_CASE("Ffmpeg source: the child is reaped on reopen, close and destruction",
+          "[timelapse][player][ffmpeg]") {
+    Shell sh{"exec cat /dev/zero"};
+    std::vector<uint8_t> frame;
+    pid_t last = -1;
+    {
+        FfmpegFrameSource source("/fake.mp4", sh.argv());
+        REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
+        const pid_t first = source.child_pid();
+
+        REQUIRE(source.open(2.5, kOut, RawPixelFormat::Xrgb8888));
+        CHECK(reaped(first));
+        CHECK(source.child_pid() != first);
+        REQUIRE(sh.starts.size() == 2);
+        CHECK(sh.starts[1] == 2.5);
+        REQUIRE(source.next_frame(frame, kWaitMs) == FrameRead::Frame);
+
+        const pid_t second = source.child_pid();
+        source.close(true);
+        CHECK(source.child_pid() == -1);
+        CHECK(reaped(second));
+        CHECK(source.next_frame(frame, 10) == FrameRead::End);
+
+        REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
+        last = source.child_pid();
+        REQUIRE(last > 0);
+    }
+    CHECK(reaped(last));
 }

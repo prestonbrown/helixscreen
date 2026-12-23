@@ -57,24 +57,12 @@ struct PrintControlButtonsTestAccess {
         PrintControlButtons::instance().teardown_subjects();
     }
 
-    /// True if the singleton currently holds a live observer on the global
-    /// print_state_enum subject. Used by the nightly-crash regression test to
-    /// assert reset_all() detaches the controller before subjects are torn down.
-    static bool has_observer() {
-        return static_cast<bool>(PrintControlButtons::instance().print_state_observer_);
-    }
-
     static void set_pending(PendingAction a) {
         PrintControlButtons::instance().start_pending_action(a);
     }
 
     static PendingAction pending() {
         return PrintControlButtons::instance().pending_action_;
-    }
-
-    /// A Klipper error arrived while the pending RESUME still runs.
-    static bool resume_error_seen() {
-        return PrintControlButtons::instance().resume_error_seen_;
     }
 };
 

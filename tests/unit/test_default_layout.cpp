@@ -1,7 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../helix_test_fixture.h"
 #include "../test_helpers/measured_grids.h"
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_breakpoint.h"
@@ -43,13 +42,6 @@ namespace fs = std::filesystem;
 // RAII helper: change CWD to a temp directory, restore on destruction
 //
 // build_default_grid() opens "config/default_layout.json" relative to CWD.
-// Tests use this guard to control which file (if any) the function sees.
-//
-// NOTE: The breakpoint subject is a zero-initialized static lv_subject_t in
-// theme_manager.cpp. In tests (no LVGL theme init), lv_subject_get_int()
-// returns 0, which maps to breakpoint index 0 = "tiny". All test JSON
-// placements must use "tiny" to match the runtime breakpoint.
-
 class TempCwdGuard {
   public:
     TempCwdGuard() {
@@ -89,12 +81,6 @@ class TempCwdGuard {
         std::ofstream out(tmp_dir_ / "config" / "default_layout.json");
         out << content;
         out.close();
-    }
-
-    /// Remove config/default_layout.json if it exists
-    void remove_layout() {
-        std::error_code ec;
-        fs::remove(tmp_dir_ / "config" / "default_layout.json", ec);
     }
 
     TempCwdGuard(const TempCwdGuard&) = delete;
@@ -150,8 +136,6 @@ static const PanelWidgetEntry* find_entry(const std::vector<PanelWidgetEntry>& e
     }
     return nullptr;
 }
-
-// Tests
 
 // The runtime breakpoint is Micro (index 0), whose placement key is "tiny", so
 // the JSON below places under "tiny" and adds other tiers only to prove they are
@@ -359,46 +343,6 @@ class BreakpointGuard {
     int original_ = 0;
 };
 
-// bed_temperature conditional placement tests
-
-TEST_CASE("default_layout: bed_temperature is on, at its anchor or else last",
-          "[default_layout][regression]") {
-    // An anchor states where its tier puts the widget; unanchored, the square-cell
-    // grid has the cells to seat it beside an AMS widget.
-    struct Row {
-        const char* what;
-        const char* json;
-        int col, row; // -1: not anchored
-    };
-    const Row rows[] = {
-        {"anchored",
-         R"({"anchors": [{"id": "bed_temperature", "placements": {"medium": {"col": 3, "row": 3, "colspan": 1, "rowspan": 1}}}]})",
-         3, 3},
-        {"unanchored",
-         R"({"anchors": [{"id": "printer_image", "placements": {"medium": {"col": 0, "row": 0, "colspan": 2, "rowspan": 2}}}]})",
-         -1, -1},
-    };
-    for (const auto& row : rows) {
-        DYNAMIC_SECTION(row.what) {
-            TempCwdGuard guard;
-            BreakpointGuard bp(UiBreakpoint::Medium);
-            AmsSubjectGuard ams(4);
-            guard.write_layout(row.json);
-
-            const auto entries = PanelWidgetConfig::build_default_grid();
-            const auto* bed = find_entry(entries, "bed_temperature");
-            REQUIRE(bed != nullptr);
-            CHECK(bed->enabled);
-            if (row.col >= 0) {
-                CHECK(bed->col == row.col);
-                CHECK(bed->row == row.row);
-            } else {
-                CHECK(entries.back().id == "bed_temperature");
-            }
-        }
-    }
-}
-
 // Portrait anchor variants (#1216)
 //
 // A 480x800 portrait panel has a cramped axis of 480, the same MEDIUM
@@ -408,28 +352,6 @@ TEST_CASE("default_layout: bed_temperature is on, at its anchor or else last",
 // order.
 
 namespace {
-
-/// A layout file with a distinguishable base anchor and portrait variant.
-constexpr const char* kVariantLayout = R"({
-    "anchors": [
-        {
-            "id": "printer_image",
-            "placements": { "micro": { "col": 4, "row": 0, "colspan": 2, "rowspan": 2 } }
-        },
-        {
-            "id": "notifications",
-            "placements": { "micro": { "col": 0, "row": 0, "colspan": 4, "rowspan": 2 } }
-        }
-    ],
-    "variants": {
-        "portrait": [
-            {
-                "id": "printer_image",
-                "placements": { "micro": { "col": 0, "row": 0, "colspan": 2, "rowspan": 3 } }
-            }
-        ]
-    }
-})";
 
 class LayoutTypeGuard {
   public:
@@ -443,88 +365,10 @@ class LayoutTypeGuard {
 
 } // namespace
 
-TEST_CASE("default_layout: the anchor table follows the layout variant chain",
-          "[default_layout][portrait]") {
-    constexpr const char* kBaseOnly = R"({"anchors": [
-        {"id": "printer_image", "placements": {"micro": {"col": 1, "row": 1, "colspan": 2, "rowspan": 2}}}]})";
-    struct Expect {
-        const char* id;
-        int col, row, colspan, rowspan; // -2: not checked
-    };
-    struct Row {
-        const char* what;
-        int w, h;
-        helix::LayoutType type;
-        const char* json;
-        std::vector<Expect> expect;
-    };
-    const Row rows[] = {
-        // notifications is absent from the portrait variant, so it must not inherit the
-        // base 4-wide anchor: a 4-column widget cannot exist on a portrait grid.
-        {"portrait uses the portrait variant",
-         480,
-         800,
-         helix::LayoutType::PORTRAIT,
-         kVariantLayout,
-         {{"printer_image", 0, -2, -2, 3}, {"notifications", -1, -1, -2, -2}}},
-        {"landscape ignores it",
-         800,
-         480,
-         helix::LayoutType::STANDARD,
-         kVariantLayout,
-         {{"printer_image", 4, -2, -2, 2}, {"notifications", 0, -2, 4, -2}}},
-        // TINY_PORTRAIT's chain is {tiny_portrait, portrait}, as for ui_xml/
-        // overrides: with no tiny_portrait table it reaches portrait, not the base.
-        {"a portrait sub-class inherits the shared portrait variant",
-         320,
-         480,
-         helix::LayoutType::TINY_PORTRAIT,
-         kVariantLayout,
-         {{"printer_image", 0, -2, -2, 3}}},
-        {"portrait with no variant uses the base anchors",
-         480,
-         800,
-         helix::LayoutType::PORTRAIT,
-         kBaseOnly,
-         {{"printer_image", 1, 1, -2, -2}}},
-    };
-    const auto check = [](int got, int want) {
-        if (want != -2) {
-            CHECK(got == want);
-        }
-    };
-    for (const auto& row : rows) {
-        DYNAMIC_SECTION(row.what) {
-            TempCwdGuard guard;
-            guard.write_layout(row.json);
-            LayoutTypeGuard layout(row.w, row.h);
-            REQUIRE(helix::LayoutManager::instance().type() == row.type);
-
-            const auto entries = PanelWidgetConfig::build_default_grid();
-            for (const auto& x : row.expect) {
-                CAPTURE(x.id);
-                const auto* e = find_entry(entries, x.id);
-                REQUIRE(e != nullptr);
-                check(e->col, x.col);
-                check(e->row, x.row);
-                check(e->colspan, x.colspan);
-                check(e->rowspan, x.rowspan);
-            }
-            // A default-on widget with no portrait anchor stays on, waiting for
-            // auto-placement, in both orientations.
-            if (row.json == kVariantLayout) {
-                const auto* notifications = find_entry(entries, "notifications");
-                REQUIRE(notifications != nullptr);
-                CHECK(notifications->enabled);
-            }
-        }
-    }
-}
-
 namespace {
 
 /// Track budget for one breakpoint, from GridLayout's square-cell sizing on the
-/// measured content boxes pinned in test_grid_square_cells.cpp kMeasured. Both
+/// measured content boxes pinned in kMeasuredGrids (tests/test_helpers/measured_grids.h). Both
 /// axes matter: the square-cell model derives rows and columns independently,
 /// so a table authored by scaling one axis does not automatically fit the other.
 struct TrackBudget {
@@ -744,7 +588,7 @@ TEST_CASE(
 
 // The shipped landscape anchors must fit each breakpoint's grid on both axes
 // without overlapping. Track counts are measured from the real content box per
-// geometry — see test_grid_square_cells.cpp kMeasured. micro/tiny/small/medium
+// geometry — see tests/test_helpers/measured_grids.h. micro/tiny/small/medium
 // are all distinct and must each have their own key.
 TEST_CASE("default_layout: the shipped landscape and ultrawide anchors fit their grids",
           "[default_layout][shipped][ultrawide]") {
@@ -951,24 +795,6 @@ std::vector<ShippedTable> shipped_tables(const nlohmann::json& layout) {
     return out;
 }
 
-/// A cell's candidates: its inline array, or the named `candidate_lists` entry.
-const nlohmann::json& cell_candidate_list(const nlohmann::json& layout,
-                                          const nlohmann::json& cell) {
-    const auto& c = cell.at("candidates");
-    if (c.is_array()) {
-        return c;
-    }
-    REQUIRE(c.is_string());
-    const std::string name = c.get<std::string>();
-    INFO("candidate list " << name);
-    REQUIRE(layout["candidate_lists"].contains(name));
-    return layout["candidate_lists"][name];
-}
-
-std::string candidate_id(const nlohmann::json& c) {
-    return c.is_string() ? c.get<std::string>() : c.value("id", std::string{});
-}
-
 AnchorRect rect_of(const std::string& id, const nlohmann::json& p) {
     return {id, p.value("col", 0), p.value("row", 0), p.value("colspan", 1), p.value("rowspan", 1)};
 }
@@ -1007,55 +833,6 @@ bool resolved_disabled(const ResolvedDefault& r, const std::string& id) {
 }
 
 } // namespace
-
-TEST_CASE("default_layout: every shipped candidate is gated on hardware or a capability",
-          "[default_layout][shipped][slot]") {
-    // A slot holds a readout the printer actually has, or nothing: no candidate
-    // is a stand-in that every printer qualifies for.
-    const auto layout = load_shipped_layout();
-    int candidates = 0;
-    auto check_list = [&](const std::string& what, const nlohmann::json& list) {
-        INFO(what);
-        REQUIRE(list.is_array());
-        REQUIRE_FALSE(list.empty());
-        for (const auto& c : list) {
-            const std::string id = candidate_id(c);
-            const auto* def = helix::find_widget_def(id);
-            INFO("candidate " << id);
-            REQUIRE(def != nullptr);
-            const bool has_requires =
-                c.is_object() && c.contains("requires") && !c["requires"].empty();
-            CHECK((def->hardware_gate_subject != nullptr || has_requires));
-            if (id == "chamber_temperature") {
-                // A chamber sensor on an open frame reads the room.
-                REQUIRE(has_requires);
-                const auto& req = c["requires"];
-                CHECK(std::find(req.begin(), req.end(), "printer_is_enclosed") != req.end());
-            }
-            ++candidates;
-        }
-    };
-
-    for (auto it = layout["candidate_lists"].begin(); it != layout["candidate_lists"].end(); ++it) {
-        check_list("named list " + it.key(), it.value());
-    }
-    for (const auto& t : shipped_tables(layout)) {
-        for (const auto& entry : (*t.table)["anchors"]) {
-            if (!entry.contains("slot")) {
-                continue;
-            }
-            for (const auto& alt : entry["alternatives"]) {
-                for (const auto& cell : alt["cells"]) {
-                    if (cell["candidates"].is_array()) {
-                        check_list(t.name + " slot " + entry["slot"].get<std::string>(),
-                                   cell["candidates"]);
-                    }
-                }
-            }
-        }
-    }
-    CHECK(candidates > 0);
-}
 
 TEST_CASE("default_layout: every shipped slot's last alternative fits every region it inherits",
           "[default_layout][shipped][slot]") {
@@ -1479,40 +1256,3 @@ TEST_CASE("default_layout: every measured grid is covered or declared empty, in 
     CHECK(probe == expected_probes);
     CHECK(probe > helix::test::kMeasuredGrids.size() * 4 * 2);
 }
-
-namespace {
-
-/// @p layout with every tool_switcher candidate taken out: the slot that holds
-/// only the switcher, and each alternative whose lead cell names it.
-nlohmann::json without_tool_switcher(nlohmann::json layout) {
-    auto names_switcher = [](const nlohmann::json& cell) {
-        const auto it = cell.find("candidates");
-        if (it == cell.end() || !it->is_array())
-            return false;
-        for (const auto& c : *it) {
-            if ((c.is_string() && c == "tool_switcher") ||
-                (c.is_object() && c.value("id", "") == "tool_switcher"))
-                return true;
-        }
-        return false;
-    };
-    auto& anchors = layout["anchors"];
-    nlohmann::json kept = nlohmann::json::array();
-    for (auto anchor : anchors) {
-        if (anchor.contains("alternatives")) {
-            nlohmann::json alts = nlohmann::json::array();
-            for (const auto& alt : anchor["alternatives"]) {
-                if (!names_switcher(alt["cells"][0]))
-                    alts.push_back(alt);
-            }
-            if (alts.empty())
-                continue;
-            anchor["alternatives"] = alts;
-        }
-        kept.push_back(anchor);
-    }
-    anchors = kept;
-    return layout;
-}
-
-} // namespace

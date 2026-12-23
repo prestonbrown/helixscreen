@@ -72,7 +72,7 @@ heater is shared or per-lane.
 | `ui_xml/ams_environment_overlay.xml`, `ui_xml/components/zone_tab.xml` | Detail layout and the segmented selector |
 | `ui_xml/ams_zone_overview_overlay.xml`, `ui_xml/components/zone_row.xml` | List layout and one row |
 | `tests/unit/test_ams_environment_zones.cpp` | The pure functions - `[ams][dryer][zones]` |
-| `tests/unit/test_ams_environment_zone_source.cpp` | The default walk and backend overrides - `[ams][zones][source]` |
+| `tests/unit/test_ams_environment_zones.cpp` | The default walk and backend overrides - `[ams][zones][source]` |
 | `tests/unit/test_zone_presentation.cpp` | Verdicts, labels, presentation choice - `[ams][zones][presentation]` |
 | `tests/unit/test_ams_environment_overlay_zones.cpp` | Overlay behavior over a zone set - `[ams][zones][overlay]` |
 | `include/dryer_summary.h`, `src/ui/panel_widgets/dryer_model.{h,cpp}` | `summarize_dryers()`, `ChamberCycle`, the live `dryer_model` behind the Dryer home widget - [The dryer summary](#the-dryer-summary) |

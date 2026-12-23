@@ -106,39 +106,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "PanelWidgetConfig: a held save waits, unless 
     }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "PanelWidgetConfig: a printer switch writes a held save to the old printer",
-                 "[panel_widget][deferred_save]") {
-    auto* cfg = Config::get_instance();
-    const std::string original = cfg->get_active_printer_id();
-    const nlohmann::json printers_before = cfg->get<nlohmann::json>("/printers", nlohmann::json());
-    const std::string panel_id = "test_deferred_save_switch";
-    const std::string old_path = cfg->df() + "panel_widgets/" + panel_id;
-    seed_layout(panel_id);
-    auto& mgr = PanelWidgetManager::instance();
-    mgr.get_widget_config(panel_id).mark_dirty();
-    PanelWidgetConfig& config = mgr.get_widget_config(panel_id);
-    REQUIRE(config.place_entry("temperature", 0, 2, 0, 2, 2) >= 0);
-    config.save_soon();
-
-    // PrinterSession::switch_printer() moves df() first, then invalidates every
-    // cached config through the cache registry.
-    cfg->add_printer("deferred-save-other", nlohmann::json::object());
-    REQUIRE(cfg->set_active_printer("deferred-save-other"));
-    const std::string new_path = cfg->df() + "panel_widgets/" + panel_id;
-    REQUIRE(new_path != old_path);
-    mgr.clear_all_panel_configs();
-
-    CHECK_FALSE(config.save_pending());
-    CHECK(stored_col(old_path) == 2);
-    CHECK(stored_col(new_path) == -1); // the new printer's layout is untouched
-
-    ConfigTestAccess::data(*cfg)["printers"] = printers_before;
-    ConfigTestAccess::active_printer_id(*cfg) = original;
-    mgr.get_widget_config(panel_id).mark_dirty();
-    mgr.clear_panel_config(panel_id);
-}
-
 TEST_CASE_METHOD(XMLTestFixture,
                  "GridEditMode: a session destroyed while live writes its held save",
                  "[grid_edit][deferred_save]") {

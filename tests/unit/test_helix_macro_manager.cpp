@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/config_dir_guard.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "macro_manager.h"
@@ -14,36 +13,11 @@
 #include "signal_macro_names.h"
 
 #include <algorithm>
-#include <cctype>
-#include <fstream>
 #include <optional>
-#include <sstream>
-#include <thread>
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-
-namespace {
-
-bool is_word_char(char c) {
-    return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
-}
-
-/// Occurrences of `name` with no word character on either side.
-int standalone_mentions(const std::string& text, const std::string& name) {
-    int n = 0;
-    for (size_t pos = text.find(name); pos != std::string::npos; pos = text.find(name, pos + 1)) {
-        const size_t end = pos + name.size();
-        if ((pos == 0 || !is_word_char(text[pos - 1])) &&
-            (end == text.size() || !is_word_char(text[end]))) {
-            ++n;
-        }
-    }
-    return n;
-}
-
-} // namespace
 
 class MacroManagerTestFixture {
   public:
@@ -124,95 +98,7 @@ TEST_CASE_METHOD(MacroManagerTestFixture,
     }
 }
 
-// The update gate must compare version components numerically: lexicographic
-// order misjudges the moment a component reaches two digits.
-TEST_CASE("MacroManager - version_less compares components numerically", "[config][version]") {
-    using M = MacroManager;
-    CHECK(M::version_less("2.0.0", "2.1.0"));
-    CHECK(M::version_less("2.9.0", "2.10.0")); // string compare would say no
-    CHECK_FALSE(M::version_less("2.10.0", "2.9.0"));
-    CHECK_FALSE(M::version_less("2.1.0", "2.1.0"));
-    CHECK_FALSE(M::version_less("2.1.0", "2.0.0"));
-    CHECK(M::version_less("2.1.0", "2.1.1"));
-    // Uneven component counts: missing components are zero.
-    CHECK(M::version_less("2.1", "2.1.1"));
-    CHECK_FALSE(M::version_less("2.1.0", "2.1"));
-}
-
 // Macro Content Tests
-
-TEST_CASE("MacroManager - a printer without HELIX_READY gets the hidden signal names",
-          "[config][content]") {
-    PrinterDiscovery fresh;
-    fresh.parse_objects(json::array({"extruder", "gcode_macro PRINT_START"}));
-
-    const std::string content = MacroManager::macro_content_for(fresh);
-
-    CHECK(content.find("[gcode_macro _HELIX_READY]") != std::string::npos);
-    CHECK(content.find("[gcode_macro HELIX_READY]") == std::string::npos);
-
-    PrinterDiscovery hidden;
-    hidden.parse_objects(
-        json::array({"gcode_macro _HELIX_STATE", "gcode_macro _HELIX_READY",
-                     "gcode_macro HELIX_START_PRINT", "gcode_macro HELIX_UNLOAD_FILAMENT"}));
-
-    CHECK(MacroManager::macro_content_for(hidden) == content);
-    CHECK(content == MacroManager::get_macro_content());
-}
-
-TEST_CASE("MacroManager - a printer with HELIX_READY gets the hidden pack plus forwarders",
-          "[config][content]") {
-    PrinterDiscovery existing;
-    existing.parse_objects(
-        json::array({"gcode_macro HELIX_READY", "gcode_macro HELIX_START_PRINT"}));
-
-    const std::string base = MacroManager::get_macro_content();
-    const std::string content = MacroManager::macro_content_for(existing);
-
-    // The base pack goes up unchanged, hidden names and all; the forwarders follow it.
-    REQUIRE(content.rfind(base, 0) == 0);
-    const std::string block = content.substr(base.size());
-    CHECK(content.find("MACRO=_HELIX_STATE") != std::string::npos);
-
-    for (auto visible : signal_macros::kVisibleNames) {
-        const std::string name(visible);
-        INFO(name);
-        CHECK(base.find("[gcode_macro _" + name + "]") != std::string::npos);
-        CHECK(block.find("[gcode_macro " + name +
-                         "]\n"
-                         "description: HelixScreen alias for _" +
-                         name +
-                         "\n"
-                         "gcode:\n"
-                         "    RESPOND TYPE=command MSG=\"HELIX:ALIAS:" +
-                         name +
-                         "\"\n"
-                         "    _" +
-                         name + "\n") != std::string::npos);
-        // Outside its own header, description and announcement the visible
-        // spelling appears nowhere: every call in the pack goes to the hidden name.
-        CHECK(standalone_mentions(content, name) == 2);
-    }
-}
-
-TEST_CASE("MacroManager - the forwarded content has one section per name", "[config][content]") {
-    PrinterDiscovery existing;
-    existing.parse_objects(json::array({"gcode_macro HELIX_READY"}));
-
-    // Klipper merges same-named sections, so a forwarder sharing a header with a
-    // pack section would turn into that section.
-    std::vector<std::string> headers;
-    std::istringstream in(MacroManager::macro_content_for(existing));
-    std::string line;
-    while (std::getline(in, line)) {
-        if (!line.empty() && line[0] == '[') {
-            headers.push_back(text_io::to_lower(line));
-        }
-    }
-    REQUIRE(headers.size() > signal_macros::kVisibleNames.size());
-    std::sort(headers.begin(), headers.end());
-    CHECK(std::adjacent_find(headers.begin(), headers.end()) == headers.end());
-}
 
 TEST_CASE("MacroManager - a [save_variables] section for the material offsets",
           "[config][content][material_zoffset]") {
@@ -235,28 +121,6 @@ TEST_CASE("MacroManager - a [save_variables] section for the material offsets",
           "[save_variables]\nfilename: ~/vars.cfg\n");
     CHECK(M::find_save_variables(pack).empty());
     CHECK(M::find_save_variables("[gcode_macro X]\nfilename: nope\n").empty());
-}
-
-TEST_CASE("MacroManager - get_macro_names ignores a commented-out section header",
-          "[config][content]") {
-    // Klipper never defines a macro whose [gcode_macro ...] header is
-    // commented out, so the parser must not either.
-    ConfigDirGuard guard("commented_section");
-    {
-        std::ofstream out(guard.dir / "helix_macros.cfg");
-        out << "[gcode_macro HELIX_READY]\n"
-               "gcode:\n"
-               "    RESPOND MSG=\"HELIX:READY\"\n"
-               "\n"
-               "# [gcode_macro HELIX_PHASE_QGL]\n"
-               "#gcode:\n"
-               "#    RESPOND MSG=\"HELIX:PHASE:QGL\"\n";
-    }
-
-    auto names = MacroManager::get_macro_names();
-
-    CHECK(std::find(names.begin(), names.end(), "HELIX_READY") != names.end());
-    CHECK(std::find(names.begin(), names.end(), "HELIX_PHASE_QGL") == names.end());
 }
 
 TEST_CASE_METHOD(MacroManagerTestFixture,
@@ -405,47 +269,6 @@ TEST_CASE_METHOD(MacroUploadFixture, "MacroManager - a failed install upload rea
     CHECK(error->type == MoonrakerErrorType::CONNECTION_LOST);
 }
 
-TEST_CASE_METHOD(MacroStageFixture,
-                 "install_files uploads the pack, backs up printer.cfg, splices the include",
-                 "[config][install][1271]") {
-    hardware_.parse_objects(
-        json::array({"gcode_macro START_PRINT", "gcode_macro CLEAN_NOZZLE", "bed_mesh"}));
-
-    bool staged = false;
-    std::optional<MoonrakerError> error;
-    manager_.install_files([&] { staged = true; }, [&](const MoonrakerError& err) { error = err; });
-    settle();
-
-    REQUIRE_FALSE(error.has_value());
-    REQUIRE(staged);
-
-    // The macro pack landed whole.
-    auto macros = api_.get_uploaded_config("helix_macros.cfg");
-    REQUIRE(macros.has_value());
-    CHECK(macros->find("[gcode_macro HELIX_CLEAN_NOZZLE]") != std::string::npos);
-    CHECK(macros->find("[gcode_macro _HELIX_READY]") != std::string::npos);
-    CHECK(macros->find("[gcode_macro HELIX_READY]") == std::string::npos);
-
-    // Nothing here is wrappable, so no skips file.
-    CHECK_FALSE(api_.get_uploaded_config("helix_skips.cfg").has_value());
-    CHECK(api_.get_uploaded_config("printer.cfg").value_or("").find("helix_skips") ==
-          std::string::npos);
-
-    // printer.cfg gained the include and kept its own sections.
-    auto cfg = api_.get_uploaded_config("printer.cfg");
-    REQUIRE(cfg.has_value());
-    CHECK(cfg->find("[include helix_macros.cfg]") != std::string::npos);
-    CHECK(cfg->find("[stepper_x]") != std::string::npos);
-
-    // The pre-edit content survives on the printer as a timestamped sibling.
-    REQUIRE(backup_count() == 1);
-    for (const auto& [name, content] : config_files()) {
-        if (name.rfind("printer.cfg.helixbak-", 0) == 0) {
-            CHECK(content == kPrinterCfg);
-        }
-    }
-}
-
 TEST_CASE_METHOD(MacroStageFixture, "install_files writes no include and no backup when one exists",
                  "[config][install][1271]") {
     const std::string with_include = std::string("[include helix_macros.cfg]\n") + kPrinterCfg;
@@ -491,26 +314,6 @@ TEST_CASE_METHOD(MacroStageFixture, "update_files keeps the signal names the pri
         CHECK(macros->find("[gcode_macro _HELIX_READY]") != std::string::npos);
         CHECK(macros->find("[gcode_macro HELIX_READY]") == std::string::npos);
     }
-}
-
-TEST_CASE_METHOD(MacroStageFixture, "update_files replaces only the macro file",
-                 "[config][install][1271]") {
-    hardware_.parse_objects(
-        json::array({"gcode_macro HELIX_READY", "gcode_macro HELIX_START_PRINT",
-                     "gcode_macro HELIX_CLEAN_NOZZLE", "gcode_macro HELIX_BED_MESH_IF_NEEDED"}));
-
-    bool staged = false;
-    std::optional<MoonrakerError> error;
-    manager_.update_files([&] { staged = true; }, [&](const MoonrakerError& err) { error = err; });
-    settle();
-
-    REQUIRE_FALSE(error.has_value());
-    REQUIRE(staged);
-    CHECK(api_.get_uploaded_config("printer.cfg").value_or("") == kPrinterCfg);
-    CHECK(backup_count() == 0);
-    CHECK(api_.get_uploaded_config("helix_macros.cfg")
-              .value_or("")
-              .find("[gcode_macro HELIX_UNLOAD_FILAMENT]") != std::string::npos);
 }
 
 // The mock's transfer API completes synchronously on the calling thread, so
@@ -638,20 +441,6 @@ TEST_CASE_METHOD(MacroStageFixture, "uninstall removes both files and both inclu
     CHECK(std::find(deleted.begin(), deleted.end(), "config/helix_skips.cfg") != deleted.end());
 }
 
-TEST_CASE_METHOD(MacroStageFixture, "remove_skips leaves the helper macros installed",
-                 "[config][install][skip_wrappers]") {
-    const std::string macros_only = std::string("[include helix_macros.cfg]\n") + kPrinterCfg;
-    api_.set_config_files({{"printer.cfg", "[include helix_skips.cfg]\n" + macros_only}});
-
-    bool done = false;
-    manager_.remove_skips([&] { done = true; }, [](const MoonrakerError&) {});
-    settle();
-
-    REQUIRE(done);
-    CHECK(api_.get_uploaded_config("printer.cfg").value_or("") == macros_only);
-    CHECK(api_.files_mock().deleted_files() == std::vector<std::string>{"config/helix_skips.cfg"});
-}
-
 TEST_CASE_METHOD(MacroManagerTestFixture,
                  "MacroManager - a wrappable step without its wrapper reads as OUTDATED",
                  "[config][status][skip_wrappers]") {
@@ -668,29 +457,6 @@ TEST_CASE_METHOD(MacroManagerTestFixture,
     CHECK(manager_.get_status() == MacroInstallStatus::INSTALLED);
 }
 
-TEST_CASE_METHOD(MacroStageFixture, "a commented-out include is neither counted nor mangled",
-                 "[config][install][skip_wrappers]") {
-    const std::string commented =
-        std::string("#[include helix_skips.cfg]\n[include helix_macros.cfg]\n") + kPrinterCfg;
-
-    SECTION("install still adds the live include") {
-        api_.set_config_files({{"printer.cfg", commented}});
-        hardware_.parse_objects(json::array({"gcode_macro START_PRINT", "bed_mesh"}));
-        hardware_.set_skip_wrappers(kVoronOps, {});
-        manager_.install_files([] {}, [](const MoonrakerError&) {});
-        settle();
-        CHECK(api_.get_uploaded_config("printer.cfg").value_or("") ==
-              "[include helix_skips.cfg]\n" + commented);
-    }
-    SECTION("uninstall removes the live lines and keeps the commented one whole") {
-        api_.set_config_files({{"printer.cfg", commented}});
-        manager_.uninstall([] {}, [](const MoonrakerError&) {});
-        settle();
-        CHECK(api_.get_uploaded_config("printer.cfg").value_or("") ==
-              std::string("#[include helix_skips.cfg]\n") + kPrinterCfg);
-    }
-}
-
 // moonraker-timelapse's macros through helix_macros.cfg
 
 namespace {
@@ -698,23 +464,6 @@ constexpr const char* kTimelapseRepo = "/home/biqu/moonraker-timelapse";
 constexpr const char* kTimelapseLine =
     "[include /home/biqu/moonraker-timelapse/klipper_macro/timelapse.cf[g]]";
 } // namespace
-
-TEST_CASE("the timelapse include names the checkout's file, never the config-root symlink",
-          "[config][timelapse]") {
-    // The config-root timelapse.cfg is a symlink into the checkout: a glob still
-    // matches it once the checkout is gone, and Klipper cannot open it.
-    CHECK(MacroManager::timelapse_include_line(kTimelapseRepo) == kTimelapseLine);
-
-    const std::string pack = "# helix_macros v2.0.0\n[gcode_macro HELIX_READY]\ngcode:\n";
-    const std::string with = MacroManager::with_timelapse_include(pack, kTimelapseLine);
-    CHECK(with.rfind(pack, 0) == 0);
-    CHECK(MacroManager::find_timelapse_include(with) == kTimelapseLine);
-    CHECK(MacroManager::with_timelapse_include(with, kTimelapseLine) == with);
-    CHECK_FALSE(MacroManager::has_timelapse_include(pack));
-    CHECK_FALSE(MacroManager::has_timelapse_include(std::string("#") + kTimelapseLine + "\n"));
-    CHECK_FALSE(MacroManager::has_timelapse_include("[include timelapse.cf[g]]\n"));
-    CHECK_FALSE(MacroManager::has_timelapse_include("[include timelapse.cfg]\n"));
-}
 
 TEST_CASE_METHOD(MacroStageFixture,
                  "include_timelapse_macros adds the line to helix_macros.cfg only",

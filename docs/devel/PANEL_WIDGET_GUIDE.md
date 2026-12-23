@@ -163,7 +163,7 @@ Data every copy shows the same way has one writer: a printer or manager subject,
 (`src/ui/panel_widgets/clock_model.cpp`). Repeated work (a fetch, a poll, a command guard)
 has one owner the copies hold and release, never one per copy
 (`src/ui/panel_widgets/print_stats_model.cpp`). Callbacks find their copy with
-`panel_widget_from_event<W>(e)`. `tests/unit/test_panel_widget_copies.cpp` builds two copies
+`panel_widget_from_event<W>(e)`. `tests/unit/test_panel_widget_basics.cpp` builds two copies
 of every widget and fails when the widget's own code publishes a subject both bind.
 
 **`include/value_status.h`** is the one classification for a reading a widget colours.
@@ -694,13 +694,9 @@ other than the main page. Motion, Filament Operations, Files and the three heate
   resolved width/flow/layout, distinct cell positions - not cached decisions
   (`[widget_size][nozzle_temps]`). Drive value-shape transitions through the
   real subjects to pin the re-decide.
-- The shared helpers have their own boundary tests (`[size_rung]`,
-  `[value_status]`); the speed/flow instance pins its decision in
-  `[speed_flow][layout]` and its bound outcome in `[widget_size][speed_flow]`. The
-  other family members follow the same two-tag shape: `[z_offset][layout]`,
-  `[dryer][layout]`, `[host_health][layout]`, `[toolhead][layout]`,
-  `[bed_mesh_tile][layout]` for the decision, and `[widget_size][<id>]` for the bound
-  outcome. `[dryer][summary]` pins the aggregation in `include/dryer_summary.h`.
+- The speed/flow instance pins its bound outcome in `[widget_size][speed_flow]`, and the
+  other family members in `[widget_size][<id>]`. `[host_health][layout]` pins that
+  widget's decision; `[dryer][summary]` pins the aggregation in `include/dryer_summary.h`.
 - `test_widget_content_fits.cpp` sweeps every widget at every shipping
   geometry at its authored minimum; its baseline entries are the honest
   record of which tiles sit below a widget's floor.

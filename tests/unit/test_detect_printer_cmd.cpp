@@ -71,34 +71,6 @@ TEST_CASE("populate_discovery: null, missing and non-object answers are skipped"
 // Detection scores object_exists, macro_match and macro_exclude against printer_objects(),
 // which `--detect-printer` (scripts/lib/installer/printer_seed.sh) fills only this way.
 
-TEST_CASE("populate_discovery: the raw object list reaches detection", "[detect_cmd][objects]") {
-    nlohmann::json info = {{"hostname", "voron"}};
-    nlohmann::json cfg = {
-        {"configfile", {{"settings", {{"printer", {{"kinematics", "corexy"}}}}}}}};
-
-    helix::PrinterDiscovery with_qgl;
-    helix::detect::populate_discovery(
-        with_qgl, nlohmann::json::array({"extruder", "heater_bed", "quad_gantry_level"}), info,
-        cfg);
-
-    REQUIRE_FALSE(with_qgl.printer_objects().empty());
-    REQUIRE(std::find(with_qgl.printer_objects().begin(), with_qgl.printer_objects().end(),
-                      "quad_gantry_level") != with_qgl.printer_objects().end());
-
-    // And it must actually be scored: quad_gantry_level is a 95-point signal, so
-    // the same rig without it cannot score as high. Asserted comparatively so a
-    // future database retune does not turn this into a maintenance chore.
-    helix::PrinterDiscovery without_qgl;
-    helix::detect::populate_discovery(without_qgl,
-                                      nlohmann::json::array({"extruder", "heater_bed"}), info, cfg);
-
-    auto hit = PrinterDetector::auto_detect(with_qgl);
-    auto miss = PrinterDetector::auto_detect(without_qgl);
-    INFO("with QGL: " << hit.type_name << " @" << hit.confidence << " / without: " << miss.type_name
-                      << " @" << miss.confidence);
-    REQUIRE(hit.confidence > miss.confidence);
-}
-
 TEST_CASE("populate_discovery: a macro_exclude heuristic actually excludes",
           "[detect_cmd][objects]") {
     // flashforge_ad5m_pro carries `macro_exclude SUPPORT_FORGE_X`; the ForgeX

@@ -841,14 +841,12 @@ use the LVGL test fixture.
 | Test file | Tags | Covers |
 |-----------|------|--------|
 | `tests/unit/test_filament_path_geometry.cpp` | `[filament-path][geometry]` | `seg_length`, `path_length`, `path_point_at`, `route_orthogonal`, `route_polyline_filleted`, `build_merge_bus` and `build_merge_junction` (`[bus]`); pure math, no LVGL |
-| `tests/unit/test_filament_path_mixed_render.cpp` | `[filament-path][canvas][mixed]` | MIXED/PARALLEL produce opaque overlay pixels once laid out; `SIZE_CHANGED` reschedules the async refresh post-layout |
+| `tests/unit/test_filament_path_canvas.cpp` | `[filament-path][canvas][mixed]` | MIXED/PARALLEL produce opaque overlay pixels once laid out; `SIZE_CHANGED` reschedules the async refresh post-layout |
 | `tests/unit/test_filament_path_plan.cpp` | `[filament-path][plan]`, `[filament-path][plan][hits]`, `[filament-path][plan][offpage]` | LINEAR/HUB frame, route plan (contiguity, ownership, span styles, bands, coalesce), the hub/buffer/bypass hit rects of a rendered canvas, and the off-page chips' place and tap |
-| `tests/unit/test_toolhead_badge.cpp` | `[toolhead_badge]` | Glyph bounds against drawn pixels per style; the badge corner clears the tube |
 | `tests/unit/test_system_path_plan.cpp` | `[system_path]` | The overview's plan: continuous unit routes, hub bands in all four states, dumb hubs, idle trunk, bypass merge, toolchanger routes, hub boxes only at junctions (`nozzle_feed()`), and on the mock rigs at 800x480 and 480x272 no two routes crossing or closer than a haloed tube (`[route_spacing]`) |
-| `tests/unit/test_filament_path_canvas.cpp` | `[canvas][hit_test]`, `[filament-path][canvas]` | Hit-rect tests (hub box dead-center / argument order), SIZE_CHANGED handler |
-| `tests/unit/test_filament_path_parallel_tap.cpp` | `[filament-path][hit_test][toolhead_tap]` | A rendered PARALLEL canvas: a head tap reaches the toolhead callback (the slot callback when none is set), a tube tap the slot callback |
+| `tests/unit/test_filament_path_canvas.cpp` | `[filament-path][hit_test][toolhead_tap]` | A rendered PARALLEL canvas: a head tap reaches the toolhead callback (the slot callback when none is set), a tube tap the slot callback |
 | `tests/unit/test_ams_detail_tray_layout.cpp` | `[stagger_spools]` | A tool changer's loose row: one row up to four at 800x480, two staggered rows past that, nothing scrolling up to nine; each lane under its spool a pitch from the next, each tube from its own flange to its own head, back tubes a haloed tube and a box gap clear of the front spools, badges and labels, every spool tappable where drawn and every back tube's tap reaching its own lane, the linked-lanes bracket's ticks down to each lane's own slot (`test_ams_tray_projection.cpp`: the layout decision and the tube strip alone) |
-| `tests/unit/test_ams_panel_toolhead_tap.cpp` | `[ams][path][hit_test]`, `[ams][path][toolhead_tap]` | `parallel_tap_at()` (glyph edges, tube above the glyph and sensor row, between columns, nearest column on overlap); the AMS panel's head tap asks or mounts, the mounted head opens the slot menu, busy is ignored, printing and spools on the bed refuse |
+| `tests/unit/test_ams_panel_behavior.cpp` | `[ams][path][hit_test]`, `[ams][path][toolhead_tap]` | `parallel_tap_at()` (glyph edges, tube above the glyph and sensor row, between columns, nearest column on overlap); the AMS panel's head tap asks or mounts, the mounted head opens the slot menu, busy is ignored, printing and spools on the bed refuse |
 
 ```bash
 ./build/bin/helix-tests "[filament-path]"

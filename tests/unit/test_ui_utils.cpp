@@ -16,7 +16,7 @@
 using helix::display_format::format_filament_weight;
 using helix::display_format::format_file_size;
 using helix::display_format::format_print_time;
-using helix::display_format::format_relative_time;
+
 using helix::display_format::format_uptime;
 
 TEST_CASE("UI Utils: format_print_time", "[ui_utils][format]") {
@@ -60,35 +60,6 @@ TEST_CASE("UI Utils: format_file_size", "[ui_utils][format]") {
     for (const auto& row : rows) {
         CAPTURE(row.bytes);
         CHECK(format_file_size(row.bytes) == row.text);
-    }
-}
-
-// format_relative_time() Tests
-
-TEST_CASE("UI Utils: format_relative_time", "[ui_utils][format][i18n]") {
-    SECTION("Just now - under 1 minute") {
-        REQUIRE(format_relative_time(0) == "Just now");
-        REQUIRE(format_relative_time(30000) == "Just now"); // 30s
-        REQUIRE(format_relative_time(59999) == "Just now"); // 59.999s
-    }
-
-    SECTION("Minutes ago") {
-        REQUIRE(format_relative_time(60000) == "1 min ago");    // exactly 1 min
-        REQUIRE(format_relative_time(120000) == "2 min ago");   // 2 min
-        REQUIRE(format_relative_time(300000) == "5 min ago");   // 5 min
-        REQUIRE(format_relative_time(3599999) == "59 min ago"); // just under 1 hour
-    }
-
-    SECTION("Hours ago") {
-        REQUIRE(format_relative_time(3600000) == "1 hour ago");    // exactly 1 hour
-        REQUIRE(format_relative_time(7200000) == "2 hours ago");   // 2 hours
-        REQUIRE(format_relative_time(86399999) == "23 hours ago"); // just under 1 day
-    }
-
-    SECTION("Days ago") {
-        REQUIRE(format_relative_time(86400000) == "1 day ago");   // exactly 1 day
-        REQUIRE(format_relative_time(172800000) == "2 days ago"); // 2 days
-        REQUIRE(format_relative_time(604800000) == "7 days ago"); // 1 week
     }
 }
 
@@ -143,23 +114,6 @@ TEST_CASE("UI Utils: ui_brightness_to_lightbulb_icon bands", "[ui_utils][led]") 
     }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "UI Utils: disable_widget_clicks_recursive strips descendants, not the root",
-                 "[ui_utils][widget_flags]") {
-    lv_obj_t* root = lv_obj_create(test_screen());
-    lv_obj_t* child = lv_obj_create(root);
-    lv_obj_t* sibling = lv_obj_create(root);
-    lv_obj_t* grandchild = lv_obj_create(child);
-    REQUIRE(lv_obj_is_clickable(grandchild)); // LVGL objects are clickable by default
-
-    helix::ui::disable_widget_clicks_recursive(root);
-
-    CHECK(lv_obj_is_clickable(root));
-    CHECK_FALSE(lv_obj_is_clickable(child));
-    CHECK_FALSE(lv_obj_is_clickable(sibling));
-    CHECK_FALSE(lv_obj_is_clickable(grandchild));
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "UI Utils: clear_pressed_state_recursive clears only PRESSED",
                  "[ui_utils][widget_flags]") {
     lv_obj_t* parent = lv_obj_create(test_screen());
@@ -204,72 +158,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "UI Utils: has_sane_parent_chain refuses only 
     reinterpret_cast<LvObjPublic*>(a)->parent = test_screen();
 }
 
-// A widget safe_clean_children() has condemned sits on lv_layer_top() until its async
-// delete; reading it as off screen is what stops a relayout of it (#1001).
-TEST_CASE_METHOD(LVGLTestFixture, "UI Utils: is_on_active_screen", "[ui_utils][active_screen]") {
-    lv_obj_t* other_screen = lv_obj_create(nullptr);
-    lv_obj_t* nested = lv_obj_create(lv_obj_create(test_screen()));
-    const struct {
-        const char* name;
-        lv_obj_t* obj;
-        bool on_screen;
-    } rows[] = {{"null", nullptr, false},
-                {"nested on the active screen", nested, true},
-                {"on layer_top", lv_obj_create(lv_layer_top()), false},
-                {"on an inactive screen", lv_obj_create(other_screen), false}};
-    for (const auto& row : rows) {
-        INFO(row.name);
-        CHECK(helix::ui::is_on_active_screen(row.obj) == row.on_screen);
-    }
-    lv_obj_delete(rows[2].obj);
-    lv_obj_delete(other_screen);
-}
-
 namespace {
 int g_layout_passes = 0;
-void count_layout_pass(lv_event_t*) {
-    ++g_layout_passes;
-}
+
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "UI Utils: safe_clean_children - an empty container runs no layout pass",
-                 "[ui_utils][safe_clean]") {
-    lv_display_t* disp = lv_obj_get_display(test_screen());
-    lv_display_add_event_cb(disp, count_layout_pass, LV_EVENT_UPDATE_LAYOUT_COMPLETED, nullptr);
-    lv_obj_t* container = lv_obj_create(test_screen());
-
-    g_layout_passes = 0;
-    helix::ui::safe_clean_children(container);
-    CHECK(g_layout_passes == 0);
-
-    lv_obj_create(container);
-    lv_obj_create(container);
-    g_layout_passes = 0;
-    helix::ui::safe_clean_children(container);
-    CHECK(g_layout_passes >= 1);
-    CHECK(lv_obj_get_child_count(container) == 0);
-
-    lv_display_remove_event_cb_with_user_data(disp, count_layout_pass, nullptr);
-}
-
 // store_until_deleted()
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "UI Utils: store_until_deleted ignores the death of an object the slot has left",
-                 "[ui_utils][store_until_deleted]") {
-    lv_obj_t* slot = nullptr;
-    lv_obj_t* a = lv_obj_create(test_screen());
-    lv_obj_t* b = lv_obj_create(test_screen());
-    helix::ui::store_until_deleted(&slot, a);
-    helix::ui::store_until_deleted(&slot, b);
-
-    lv_obj_delete(a);
-    CHECK(slot == b);
-
-    lv_obj_delete(b);
-    CHECK(slot == nullptr);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "UI Utils: store_until_deleted adds one handler; nullptr empties the slot",

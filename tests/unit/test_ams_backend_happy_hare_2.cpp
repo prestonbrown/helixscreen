@@ -126,17 +126,6 @@ TEST_CASE("execute_device_action sends each setting's command and keeps the valu
     }
 }
 
-TEST_CASE_METHOD(HhFourGates,
-                 "Happy Hare without drying_state has no dryer and refuses start and stop",
-                 "[ams][happy_hare][v4][edge]") {
-    CHECK_FALSE(helper.get_dryer_info().supported);
-    const AmsError start = helper.start_drying(55.0f, 240);
-    CHECK(start.result == AmsResult::NOT_SUPPORTED);
-    const AmsError stop = helper.stop_drying();
-    CHECK(stop.result == AmsResult::NOT_SUPPORTED);
-    CHECK(helper.captured_gcodes.empty());
-}
-
 TEST_CASE("Happy Hare reads an object drying_state, defaulting fields it omits",
           "[ams][happy_hare][v4][edge]") {
     struct Row {
@@ -182,68 +171,6 @@ TEST_CASE("Happy Hare reads an object drying_state, defaulting fields it omits",
             CHECK(dryer.duration_min == row.duration);
         if (row.fan >= 0)
             CHECK(dryer.fan_pct == row.fan);
-    }
-}
-
-TEST_CASE("Happy Hare drying sends MMU_HEATER with TIMER minutes, per unit on multi-unit",
-          "[ams][happy_hare][v4][edge]") {
-    // TIMER= is minutes; MMU_HEATER takes no fan setting, so none is ever sent.
-    struct Row {
-        const char* name;
-        std::vector<int> units; // empty = one 4-gate unit
-        int unit;
-        float temp;
-        int minutes;
-        int fan;
-        const char* start;
-        const char* stop;
-    };
-    const Row rows[] = {
-        {"one unit",
-         {},
-         0,
-         55.0f,
-         240,
-         50,
-         "MMU_HEATER DRY=1 TEMP=55 TIMER=240",
-         "MMU_HEATER STOP=1"},
-        {"no fan given",
-         {},
-         0,
-         45.0f,
-         120,
-         -1,
-         "MMU_HEATER DRY=1 TEMP=45 TIMER=120",
-         "MMU_HEATER STOP=1"},
-        {"unit 1 owns gates 4-7",
-         {4, 4},
-         1,
-         50.0f,
-         120,
-         -1,
-         "MMU_HEATER DRY=1 TEMP=50 TIMER=120 GATES=4,5,6,7",
-         "MMU_HEATER STOP=1 GATES=4,5,6,7"},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-        AmsBackendHappyHareTestHelper& helper = *helper_reg;
-        helper.test_set_clock([] { return std::time_t{1000}; });
-        helper.test_parse_mmu_state({{"drying_state", {{"active", false}}}});
-        if (row.units.empty())
-            helper.initialize_test_gates(4);
-        else
-            helper.initialize_test_gates_multi(row.units);
-
-        REQUIRE(helper.start_drying(row.temp, row.minutes, row.fan, row.unit).success());
-        CHECK(helper.has_gcode(row.start));
-        CHECK_FALSE(helper.has_gcode_containing("FAN="));
-        if (row.units.empty())
-            CHECK(helper.get_dryer_info().remaining_min == row.minutes);
-
-        helper.clear_captured_gcodes();
-        REQUIRE(helper.stop_drying(row.unit).success());
-        CHECK(helper.has_gcode(row.stop));
     }
 }
 
@@ -438,34 +365,6 @@ TEST_CASE("Happy Hare reports the manages_active_spool the shared case table cla
 
 // Live heater temp/target from Moonraker status
 
-TEST_CASE("Happy Hare with a heater reads drying_state as an array or an object",
-          "[ams][happy_hare][emu]") {
-    // A drying_state array ships on every Happy Hare install, so a heater has to be
-    // configured for the dryer to be supported at all; "complete" is not drying.
-    struct Row {
-        const char* name;
-        nlohmann::json state;
-        bool active;
-    };
-    const Row rows[] = {
-        {"all empty", {"", "", "", ""}, false},
-        {"one gate complete", {"complete", "", "", ""}, false},
-        {"one gate active", {"", "active", "", ""}, true},
-        {"object format", {{"active", true}, {"current_temp", 55.0}}, true},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-        AmsBackendHappyHareTestHelper& helper = *helper_reg;
-        helper.initialize_test_gates(4);
-        helper.test_apply_heater_config(
-            {{"mmu_machine", {{"filament_heater", "heater_generic MMU_heater"}}}});
-        helper.test_parse_mmu_state({{"drying_state", row.state}});
-        CHECK(helper.get_dryer_info().supported);
-        CHECK(helper.get_dryer_info().active == row.active);
-    }
-}
-
 TEST_CASE("Happy Hare reads EMU's hex colours and filament names", "[ams][happy_hare][emu]") {
     AmsBackendHappyHareTestHelper helper;
     helper.initialize_test_gates(3);
@@ -525,119 +424,6 @@ TEST_CASE("Happy Hare reads gate and toolhead sensors from the sensors map",
         if (row.triggered >= 0) {
             CHECK(sensor->pre_gate_triggered == (row.triggered == 1));
         }
-    }
-}
-
-// Full EMU integration test — validates all EMU parsing fixes together
-// using real data from an EMU user's Moonraker dump
-
-TEST_CASE_METHOD(AmsBackendHappyHareTestHelper, "Full EMU status integration",
-                 "[ams][happy_hare][emu]") {
-    // Real data from EMU user's Moonraker dump (simplified)
-    nlohmann::json mmu_data = {
-        {"gate", 0},
-        {"tool", 0},
-        {"filament", "Loaded"},
-        {"action", "Idle"},
-        {"num_gates", 8},
-        {"filament_pos", 10},
-        {"has_bypass", true},
-        {"gate_status", {2, 2, 2, 2, 2, 2, 1, 1}},
-        {"gate_color_rgb",
-         {{1.0, 1.0, 1.0},
-          {0.0, 0.0, 0.0},
-          {0.976, 0.976, 0.4},
-          {0.016, 0.184, 0.337},
-          {0.553, 0.784, 0.588},
-          {0.0, 0.0, 0.0},
-          {1.0, 1.0, 1.0},
-          {0.0, 0.0, 0.0}}},
-        {"gate_material", {"PLA", "PLA", "PLA", "PLA", "PLA", "ABS", "ABS", "ASA CF"}},
-        {"gate_filament_name",
-         {"Matte White", "Matte Black", "Matte Yellow", "Matte Navy", "Matte Green", "Black",
-          "White", "Black"}},
-        {"gate_temperature", {230, 230, 230, 230, 230, 260, 260, 265}},
-        {"gate_name", nullptr},
-        {"ttg_map", {0, 1, 2, 3, 4, 5, 6, 7}},
-        {"endless_spool_groups", {0, 1, 2, 3, 4, 5, 6, 7}},
-        {"bowden_progress", -1},
-        {"encoder", nullptr},
-        {"unit_gate_counts", nullptr},
-        {"sync_drive", true},
-        {"sync_feedback_state", "neutral"},
-        {"clog_detection_enabled", 0},
-        {"espooler_active", ""},
-        {"spoolman_support", "push"},
-        {"drying_state", {"", "", "", "", "", "", "", ""}},
-        {"sensors",
-         {{"mmu_pre_gate", true},
-          {"mmu_gear", true},
-          {"filament_proportional", false},
-          {"extruder", true},
-          {"toolhead", true}}}};
-    test_parse_mmu_state(mmu_data);
-
-    auto info = get_system_info();
-
-    // Structure
-    REQUIRE(info.total_slots == 8);
-    REQUIRE(info.units.size() == 1);
-    REQUIRE(info.units[0].slot_count == 8);
-
-    // Current state
-    REQUIRE(info.current_slot == 0);
-    REQUIRE(info.current_tool == 0);
-    REQUIRE(info.filament_loaded == true);
-    REQUIRE(info.action == AmsAction::IDLE);
-    REQUIRE(info.supports_bypass == true);
-
-    // Colors (float arrays converted to 0xRRGGBB, each channel rounded)
-    REQUIRE(info.units[0].slots[0].color_rgb == 0xFFFFFF); // White
-    REQUIRE(info.units[0].slots[1].color_rgb == 0x000000); // Black
-    REQUIRE(info.units[0].slots[2].color_rgb == 0xF9F966); // 0.976 -> 249, 0.4 -> 102
-    REQUIRE(info.units[0].slots[3].color_rgb == 0x042F56); // Navy
-
-    // Materials
-    REQUIRE(info.units[0].slots[0].color_name == "Matte White");
-    REQUIRE(info.units[0].slots[3].color_name == "Matte Navy");
-
-    // Temperatures
-    REQUIRE(info.units[0].has_slot_sensors == true);
-}
-
-TEST_CASE("EncoderClogInfo: clog percentage is the detection length used, clamped", "[ams][clog]") {
-    struct PctRow {
-        float detection_length;
-        float headroom;
-        int pct;
-    };
-    const PctRow pct_rows[] = {
-        {0.0f, 5.0f, 0},     // no detection length: nothing to measure
-        {12.4f, 12.4f, 0},   // full headroom
-        {12.4f, 0.0f, 100},  // no headroom
-        {10.0f, 3.0f, 70},   // 7mm of 10 used
-        {10.0f, -1.0f, 100}, // negative headroom clamps
-    };
-    for (const auto& r : pct_rows) {
-        INFO("length " << r.detection_length << " headroom " << r.headroom);
-        EncoderClogInfo info;
-        info.detection_length = r.detection_length;
-        info.headroom = r.headroom;
-        CHECK(info.get_clog_pct() == r.pct);
-    }
-
-    struct WarnRow {
-        float desired;
-        float min;
-        bool warning;
-    };
-    const WarnRow warn_rows[] = {{5.0f, 3.0f, true}, {5.0f, 6.0f, false}, {0.0f, 0.0f, false}};
-    for (const auto& r : warn_rows) {
-        INFO("desired " << r.desired << " min " << r.min);
-        EncoderClogInfo info;
-        info.desired_headroom = r.desired;
-        info.min_headroom = r.min;
-        CHECK(info.is_warning() == r.warning);
     }
 }
 

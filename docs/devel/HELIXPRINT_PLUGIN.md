@@ -93,7 +93,7 @@ most, because it is the one that is not always connected and cannot afford to re
 | `src/ui/plugin/ui_plugin_overview_overlay.cpp` | Advanced > HelixPrint Plugin, the read-only overview |
 | `src/plugin/plugin_permissions.cpp#is_readonly_moonraker_method` | The read-only method list, including the HelixPrint reads a Lua plugin may call |
 | `src/api/moonraker_gcode_guards.cpp#reject_plugin_rpc` | Refuses every other `server.helix.*` method from a Lua plugin |
-| `tests/unit/test_helix_plugin_features.cpp`, `tests/unit/test_plugin_feature_row.cpp` | `[plugin_feature]`: the decision functions and the row |
+| `tests/unit/test_helix_print_api.cpp`, `tests/unit/test_plugin_feature_row.cpp` | `[plugin_feature]`: the decision functions and the row |
 
 ---
 

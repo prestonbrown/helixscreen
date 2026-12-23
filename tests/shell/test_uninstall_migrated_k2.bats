@@ -1,18 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Uninstall has to find a K2 wherever the migration left it.
-#
-# The K2 payload moved to /mnt/UDISK/helixscreen and its state to the -state
-# sibling, and devices exist at both the old and the new layout. A root missing
-# from the shipped sweep lists is a tree left on the device forever, and an
-# uninstall reports success either way.
-#
-# These build the sandbox from HELIX_INSTALL_DIRS and HELIX_STATE_DIRS as the
-# bundled script actually defines them, rather than from a copy, so a root
-# dropped from either list fails here instead of quietly narrowing the sweep.
-
-WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
 setup() {
     load helpers
@@ -59,8 +47,6 @@ sweep_state() {
     return 0
 }
 
-# The lists themselves
-
 @test "the shipped sweeps name the K2 payload and state roots, before and after migration" {
     local list root
     while read -r list root; do
@@ -72,8 +58,6 @@ SHIPPED_STATE_DIRS /mnt/UDISK/helixscreen-state
 SHIPPED_STATE_DIRS /mnt/UDISK/helixscreen
 ROWS
 }
-
-# What is actually left on disk
 
 @test "uninstalling a migrated K2 removes its payload and state root, and nothing else on the mount" {
     sandbox_lists
@@ -121,8 +105,6 @@ ROWS
     [ ! -d "$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen" ] || \
         fail "the migrated tree survived the uninstall"
 }
-
-# The directory that held the state
 
 @test "a state root the operator put something in survives" {
     # rmdir is what makes this safe: anything still in the directory means it is

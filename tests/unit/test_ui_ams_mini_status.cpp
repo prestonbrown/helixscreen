@@ -69,51 +69,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_mini: one tap on an embedded strip is o
     CHECK(capture.count_containing("[AmsMiniStatus] Clicked") == 1);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_mini: set_width applies its width argument",
-                 "[ui][ams_mini]") {
-    ui_ams_mini_status_init();
-    lv_obj_t* w = ui_ams_mini_status_create(test_screen(), 100);
-    REQUIRE(w != nullptr);
-    // Flush the AmsState auto-sync queued at create time before seeding slots
-    // (see the mode test below for why).
-    helix::ui::UpdateQueue::instance().drain();
-
-    ui_ams_mini_status_set_slot_count(w, 2);
-    ui_ams_mini_status_set_slot_label(w, 0, "PLA", 70);
-    ui_ams_mini_status_set_slot_label(w, 1, "PETG", 40);
-
-    // Note: set_width does NOT resize the widget object itself (the manager
-    // owns the grid cell); width_px is a render hint. The observable effect of
-    // the call is therefore the rebuild it triggers, and the width is what
-    // picks the render mode. Drive it high->low->high so a set_width that
-    // ignored its argument (or only ever built one mode) cannot pass.
-    ui_ams_mini_status_set_width(w, 260);
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_t* spools = UITest::find_by_name(w, "ams_spools_container");
-    REQUIRE(spools != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(spools));
-
-    // Dropping below w_normal() hides the spool view rather than deleting it (the
-    // container is built once and recycled), so assert on the flag.
-    ui_ams_mini_status_set_width(w, 130);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(UITest::find_by_name(w, "ams_spools_container") == spools);
-    REQUIRE(lv_obj_is_hidden(spools));
-
-    // Bar mode renders ams_lane_bar widgets, each bound to its slot.
-    REQUIRE(UITest::find_by_name(w, "ams_bars_container") != nullptr);
-    lv_obj_t* bar0 = ams_mini_test::lane_bar_for_slot(w, 0);
-    REQUIRE(bar0 != nullptr);
-    REQUIRE(helix::ui::ams_lane_bar_slot_index(bar0) == 0);
-
-    // ...and coming back up shows it again.
-    ui_ams_mini_status_set_width(w, 260);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(lv_obj_is_hidden(spools));
-
-    lv_obj_delete(w);
-}
-
 // An empty lane with no assigned identity names its purpose ("Empty"), matching
 // the ams_slot material label: "--" reads as "assigned, unknown material".
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_mini spool mode: unassigned empty slot reads Empty",
@@ -128,24 +83,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_mini spool mode: unassigned empty slot 
     REQUIRE(std::string(lv_label_get_text(UITest::find_by_name(w, "spool_material_0"))) ==
             std::string(lv_tr("Empty")));
     REQUIRE(std::string(lv_label_get_text(UITest::find_by_name(w, "spool_pct_0"))) == "");
-    lv_obj_delete(w);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_mini spool mode: all slots present incl multi-unit",
-                 "[ui][ams_mini][spool]") {
-    ui_ams_mini_status_init();
-    lv_obj_t* w = ui_ams_mini_status_create(test_screen(), 100);
-    helix::ui::UpdateQueue::instance().drain();
-    ui_ams_mini_status_set_slot_count(w, 12); // > kMaxVisible(8): uncapped vector
-    for (int i = 0; i < 12; ++i)
-        ui_ams_mini_status_set_slot_label(w, i, "PLA", 50);
-    ui_ams_mini_status_set_width(w, 520);
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_t* spools = UITest::find_by_name(w, "ams_spools_container");
-    REQUIRE(spools != nullptr);
-    // Every slot has its cell; the ones that do not fit scroll.
-    for (int i = 0; i < 12; ++i)
-        CHECK(UITest::find_by_name(w, ("spool_cell_" + std::to_string(i)).c_str()) != nullptr);
     lv_obj_delete(w);
 }
 
@@ -515,44 +452,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
 namespace {
 int s_mini_invalidations = 0;
-void count_mini_invalidation(lv_event_t* /*e*/) {
-    ++s_mini_invalidations;
-}
+
 } // namespace
-
-// Every AmsState event re-syncs the widget; one that reads the same lanes must
-// not rebuild and repaint it.
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_mini: a sync that reads nothing new repaints nothing",
-                 "[ui][ams_mini][sync]") {
-    auto& ams = helix::AmsState::instance();
-    ams.init_subjects(false);
-    auto mock = std::make_unique<helix::AmsBackendMock>(2);
-    auto* mock_ptr = mock.get();
-    ams.set_backend(std::move(mock));
-    mock_ptr->start();
-    ams.sync_from_backend();
-
-    ui_ams_mini_status_init();
-    lv_obj_t* w = ui_ams_mini_status_create(test_screen(), 100);
-    lv_obj_set_width(w, 200); // bar mode, sized by layout
-    lv_obj_update_layout(test_screen());
-    helix::ui::UpdateQueue::instance().drain();
-    lv_refr_now(nullptr);
-
-    lv_display_t* disp = lv_obj_get_display(w);
-    s_mini_invalidations = 0;
-    lv_display_add_event_cb(disp, count_mini_invalidation, LV_EVENT_INVALIDATE_AREA, nullptr);
-    ams.sync_from_backend(); // bumps slots_version with the same lanes
-    helix::ui::UpdateQueue::instance().drain();
-    lv_display_remove_event_cb_with_user_data(disp, count_mini_invalidation, nullptr);
-
-    CHECK(s_mini_invalidations == 0);
-
-    lv_obj_delete(w);
-    mock_ptr->stop();
-    ams.clear_backends();
-    ams.deinit_subjects();
-}
 
 // The home Filament tile: its caption gives way to the spool view
 

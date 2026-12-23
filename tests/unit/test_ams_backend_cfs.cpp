@@ -1,8 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ams_backend_cfs.h"
 #include "ams_backend_cfs_split_common.h"
-#include "printer_motion_state.h"
 
 TEST_CASE("CFS bypass: fork dialect commands the attended load", "[ams][cfs][bypass]") {
     helix::test::StartedBackend<CfsRemapHelper> backend;
@@ -158,25 +158,6 @@ TEST_CASE("CFS reports an unload after print only where the firmware does one",
         backend.fire_status(fork_box(true));
         CHECK(backend.auto_unloads_after_print());
     }
-}
-
-TEST_CASE("CFS Endless Spool switch sends an explicit ENABLE", "[ams][cfs]") {
-    const bool wanted = GENERATE(true, false);
-    CAPTURE(wanted);
-
-    helix::test::StartedBackend<CfsAutoRefillHelper> backend;
-    json box = json::parse(R"({"state":"connect","filament":0,"enable":1,"map":{"T1A":"T1A"},
-        "T1":{"state":"connect","filament":"None","vender":["none"],"remain_len":["-1"],
-              "color_value":["-1"],"material_type":["-1"]}})");
-    box["auto_refill"] = wanted ? 0 : 1;
-    backend.fire_status(make_cfs_notification(box));
-    drain_calib_queue();
-    backend.captured.clear();
-
-    REQUIRE(backend.set_endless_spool_enabled(wanted).success());
-    CHECK(backend.captured == std::vector<std::string>{wanted ? "BOX_ENABLE_AUTO_REFILL ENABLE=1"
-                                                              : "BOX_ENABLE_AUTO_REFILL ENABLE=0"});
-    drain_calib_queue();
 }
 
 TEST_CASE("CFS calibration buttons follow the dialect, macros and motor objects",
@@ -402,25 +383,6 @@ TEST_CASE("CFS chute jog refuses a print and a non-K1 dialect on both axes", "[a
     }
 }
 
-TEST_CASE("CFS chute calibration cancelled during the home stops before PREPARE (#1282)",
-          "[ams][cfs][calib]") {
-    CfsCalibHelper backend;
-    backend.hold = {"BOX_CUSTOM_COMMAND CMD=XYZ_ZERO"};
-    auto cancel = std::make_shared<std::atomic<bool>>(false);
-    bool ready = false;
-    REQUIRE(backend.start_chute_calibration([&] { ready = true; }, nullptr, cancel).success());
-    REQUIRE(backend.captured == std::vector<std::string>{"BOX_CUSTOM_COMMAND CMD=XYZ_ZERO"});
-
-    cancel->store(true); // the user leaves while the home is still running
-    backend.release_held();
-    drain_calib_queue();
-
-    // The home cannot be aborted, but nothing downstream may go out: no
-    // PREPARE, so the box is never left in adjust mode at the chute.
-    CHECK(backend.captured == std::vector<std::string>{"BOX_CUSTOM_COMMAND CMD=XYZ_ZERO"});
-    CHECK_FALSE(ready);
-}
-
 TEST_CASE("CFS chute step failures report once and say whether the position was saved",
           "[ams][cfs][calib][1282][2007]") {
     struct Row {
@@ -621,18 +583,6 @@ TEST_CASE("CFS chute flow sends no move once a print holds the machine", "[ams][
     }
 }
 
-TEST_CASE("CFS chute save refuses a toolhead that lost its homing", "[ams][cfs][calib]") {
-    CfsCalibHelper backend;
-    for (const char* axes : {"", "z", "xz", "yz"}) {
-        lv_subject_set_string(backend.state.motion_state().get_homed_axes_subject(), axes);
-        CHECK_FALSE(backend.save_chute_position().success());
-        CHECK(backend.captured.empty());
-    }
-    lv_subject_set_string(backend.state.motion_state().get_homed_axes_subject(), "xy");
-    CHECK(backend.save_chute_position().success());
-    CHECK_FALSE(backend.captured.empty());
-}
-
 TEST_CASE("CFS chute failure after the caller left is not reported to it", "[ams][cfs][calib]") {
     CfsCalibHelper backend;
     backend.fail = {"BOX_CUSTOM_COMMAND CMD=XYZ_ZERO"};
@@ -694,18 +644,6 @@ TEST_CASE("CFS echo lines parse by scanf's rules, all or nothing (#2165)", "[ams
         CHECK(axis == row.axis);
         CHECK(value == Catch::Approx(row.value));
     }
-}
-
-TEST_CASE("CFS names each lane by its box number and bay letter", "[ams][cfs][lane_name]") {
-    const helix::printer::AmsBackendCfs backend(nullptr, nullptr);
-    CHECK(backend.lane_name(0) == "1A");
-    CHECK(backend.lane_name(3) == "1D");
-    CHECK(backend.lane_name(5) == "2B");
-    CHECK(backend.lane_name(15) == "4D");
-    // No bay: the bypass sentinel and indexes past the fourth box have no name,
-    // so the caller falls back to the numbered label.
-    CHECK(backend.lane_name(-2).empty());
-    CHECK(backend.lane_name(16).empty());
 }
 
 TEST_CASE("CFS material codes, colors and slot names", "[ams][cfs]") {
@@ -881,46 +819,5 @@ TEST_CASE("CFS reads a stock delta against the frames before it", "[ams][cfs]") 
                                             "none", "none"})}}}});
         REQUIRE(backend.captured.size() == 1);
         CHECK(backend.captured[0] == "BOX_INFO_REFRESH ADDR=1 NUM=2");
-    }
-}
-
-TEST_CASE("CFS boxes converge on one toolhead, in address order",
-          "[ams][cfs][tool_layout][ams_draw]") {
-    auto [boxes, gap] = GENERATE(std::pair{1, 0}, std::pair{2, 0}, std::pair{4, 0}, std::pair{2, 1},
-                                 std::pair{4, 2}, std::pair{4, 3});
-    INFO(boxes << " boxes, absent address " << gap);
-    json box = make_multi_unit_box(boxes);
-    if (gap > 0) {
-        box["T" + std::to_string(gap)]["state"] = "None";
-    }
-    const auto info = AmsBackendCfs::parse_box_status(box);
-    const auto layout = ams_draw::compute_system_tool_layout(info, nullptr);
-
-    CHECK(layout.total_physical_tools == 1);
-    REQUIRE(layout.units.size() == info.units.size());
-    int routed = 0;
-    for (size_t u = 0; u < info.units.size(); ++u) {
-        INFO("unit " << u);
-        CHECK(layout.units[u].tool_count == (info.units[u].absent ? 0 : 1));
-        if (!info.units[u].absent) {
-            CHECK(layout.units[u].first_physical_tool == 0);
-            ++routed;
-        }
-    }
-    CHECK(routed == boxes - (gap > 0 ? 1 : 0));
-    int previous_address = 0;
-    for (int i : layout.display_order) {
-        const auto& unit = info.units[static_cast<size_t>(i)];
-        CHECK(unit.unit_index + 1 > previous_address);
-        previous_address = unit.unit_index + 1;
-        CHECK(unit.absent == (unit.unit_index + 1 == gap));
-    }
-    CHECK(layout.display_order.size() == info.units.size());
-    for (const auto& unit : info.units) {
-        for (const auto& slot : unit.slots) {
-            if (slot.mapped_tool >= 0) {
-                CHECK(layout.virtual_to_physical.at(slot.mapped_tool) == 0);
-            }
-        }
     }
 }

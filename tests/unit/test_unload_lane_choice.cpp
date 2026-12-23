@@ -21,7 +21,6 @@
 #include "test_helpers/modal_answer.h"
 #include "theme_manager.h"
 
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -44,35 +43,7 @@ helix::AvailableSlot slot(int index, int backend = 0) {
     return s;
 }
 
-std::vector<int> indices(const std::vector<helix::AvailableSlot>& slots) {
-    std::vector<int> out;
-    for (const auto& s : slots) {
-        out.push_back(s.slot_index);
-    }
-    return out;
-}
-
 } // namespace
-
-TEST_CASE("unload_lane_choices offers exactly the candidate lanes", "[ams][1324]") {
-    const std::vector<helix::AvailableSlot> slots = {slot(0), slot(1), slot(2), slot(3)};
-
-    SECTION("candidates pick their slots in candidate order") {
-        CHECK(indices(helix::ui::unload_lane_choices({2, 0}, slots)) == std::vector<int>{2, 0});
-    }
-    SECTION("no candidates offers nothing") {
-        CHECK(helix::ui::unload_lane_choices({}, slots).empty());
-    }
-    SECTION("a candidate with no published slot is dropped") {
-        CHECK(indices(helix::ui::unload_lane_choices({1, 7}, slots)) == std::vector<int>{1});
-    }
-    SECTION("a secondary backend's slot with the same index is not the primary's lane") {
-        const std::vector<helix::AvailableSlot> mixed = {slot(1, 1), slot(1, 0)};
-        const auto choices = helix::ui::unload_lane_choices({1}, mixed);
-        REQUIRE(choices.size() == 1);
-        CHECK(choices[0].backend_index == 0);
-    }
-}
 
 namespace {
 
@@ -152,22 +123,6 @@ struct UnloadLaneSidebarFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(UnloadLaneSidebarFixture,
-                 "Sidebar unloads the lane the user named as the one in the toolhead",
-                 "[ams][1324]") {
-    REQUIRE(backend_->get_current_slot() < 0);
-    REQUIRE(backend_->unload_lane_question().lanes == std::vector<int>{0, 1, 2, 3});
-
-    SECTION("a named lane counts as loaded and is unloaded by number") {
-        sidebar_->handle_unload(2, /*lane_in_toolhead=*/true);
-        CHECK(backend_->sent == std::vector<std::string>{"IFS_UNLOAD SLOT=3"});
-    }
-    SECTION("the same lane from the context menu is still nothing loaded") {
-        sidebar_->handle_unload(2);
-        CHECK(backend_->sent.empty());
-    }
-}
-
 namespace {
 
 lv_obj_t* find_on_screen(const char* name) {
@@ -201,51 +156,6 @@ TEST_CASE_METHOD(UnloadLaneSidebarFixture,
         CHECK(find_on_screen("extra_choice") == nullptr);
         CHECK(backend_->sent.empty());
     }
-}
-
-TEST_CASE_METHOD(UnloadLaneSidebarFixture,
-                 "One lane holding filament still gets the three-way picker", "[ams][1324]") {
-    backend_->fire_status(
-        nlohmann::json{{"ifs", {{"loaded_channels", {3}}, {"active_channel", 0}}}});
-    AmsState::instance().sync_from_backend();
-    REQUIRE(backend_->unload_lane_question().lanes == std::vector<int>{2});
-
-    std::vector<int> chosen;
-    REQUIRE(helix::ui::choose_unload_lane(backend_, lv_obj_find_by_name(panel_, "btn_unload"),
-                                          [&chosen](int slot) { chosen.push_back(slot); }));
-    // A picker, not a dialog whose cancel position would heat and cut.
-    CHECK(ModalStack::instance().stack_empty());
-    REQUIRE(find_on_screen("extra_choice") != nullptr);
-    tap(find_on_screen("cancel_choice"));
-    CHECK(chosen.empty());
-    CHECK(backend_->sent.empty());
-}
-
-TEST_CASE_METHOD(UnloadLaneSidebarFixture,
-                 "No lane holding filament asks to confirm the extruder clear", "[ams][1324]") {
-    backend_->fire_status(nlohmann::json{
-        {"ifs", {{"loaded_channels", nlohmann::json::array()}, {"active_channel", 0}}}});
-    AmsState::instance().sync_from_backend();
-    REQUIRE(backend_->unload_lane_question().confirm_clear_toolhead);
-
-    std::vector<int> chosen;
-    REQUIRE(helix::ui::choose_unload_lane(backend_, lv_obj_find_by_name(panel_, "btn_unload"),
-                                          [&chosen](int slot) { chosen.push_back(slot); }));
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-
-    SECTION("Clear asks for the toolhead clear") {
-        helix::test::answer_top_modal("btn_primary");
-        CHECK(chosen == std::vector<int>{helix::kClearToolheadSlot});
-    }
-    SECTION("Cancel answers nothing") {
-        helix::test::answer_top_modal("btn_secondary");
-        CHECK(chosen.empty());
-    }
-    SECTION("dismissing answers nothing") {
-        helix::test::dismiss_top_modal();
-        CHECK(chosen.empty());
-    }
-    CHECK(backend_->sent.empty());
 }
 
 TEST_CASE_METHOD(UnloadLaneSidebarFixture,

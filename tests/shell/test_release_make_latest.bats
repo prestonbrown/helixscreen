@@ -1,10 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for scripts/release-make-latest.sh, which decides whether a release
 # becomes GitHub's "latest". Moonraker's stable channel installs whatever
-# releases/latest names, downgrades included (helixscreen#2147), so "latest"
-# must never move backwards.
 
 load helpers
 

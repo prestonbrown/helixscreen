@@ -18,8 +18,7 @@
          micro cannot step down: sm is a 16px face whose outline glyph is too thin
          to read in the 42px strip. Nor does lg help there, since md and lg share
          the 24px face. So micro keeps inactive at md (24px) and takes active up to
-         xl (32px), which fits the 42px strip with a 5px margin each side.
-         test_nav_icon_size_ladder.cpp enforces the relationship. -->
+         xl (32px), which fits the 42px strip with a 5px margin each side. -->
     <string name="icon_size_nav_active_micro" value="xl"/>
     <string name="icon_size_nav_active_tiny" value="md"/>
     <string name="icon_size_nav_active_small" value="md"/>
@@ -30,7 +29,7 @@
     <!-- Settings update dot offset from the button center (x right, y up as a
          negative). The 8px dot's nearest corner, (d-4, d-4), lies at least 1px
          outside the active glyph's face radius, and its far edge stays inside the
-         nav strip. test_nav_icon_size_ladder.cpp enforces both. -->
+         nav strip. -->
     <string name="nav_update_dot_x_micro" value="17"/>
     <string name="nav_update_dot_y_micro" value="-17"/>
     <string name="nav_update_dot_x_tiny" value="17"/>

@@ -262,39 +262,6 @@ TEST_CASE("Happy Hare in Spoolman pull mode refuses an edit whole, but saves a t
     }
 }
 
-TEST_CASE("Happy Hare clear mid-print: the active gate's firmware write is skipped",
-          "[ams][happy_hare][clear]") {
-    PrintLifecycleFixture fx;
-    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg(fx.api.get(),
-                                                                             &fx.mock_client);
-    AmsBackendHappyHareTestHelper& helper = *helper_reg;
-    helper.initialize_test_gates(2);
-    helper.set_current_slot(0);
-    helix::test::set_wire_state(fx.state, helix::PrintJobState::PRINTING);
-    helix::ui::UpdateQueue::instance().drain();
-
-    for (int i : {0, 1}) {
-        SlotInfo* slot = helper.get_mutable_slot(i);
-        REQUIRE(slot != nullptr);
-        slot->material = "PLA";
-        slot->spoolman_id = 100 + i;
-    }
-
-    // The gate feeding the print: local layer cleared, firmware untouched.
-    const AmsError active =
-        helix::test::apply_edit(helper, 0, funnel_cleared_copy(*helper.get_mutable_slot(0)));
-    REQUIRE_FALSE(active.success());
-    REQUIRE(active.partially_applied);
-    REQUIRE_FALSE(helper.has_gcode_containing("MMU_GATE_MAP"));
-    REQUIRE(helper.get_mutable_slot(0)->material.empty());
-
-    // Any other gate still clears normally.
-    REQUIRE(helix::test::apply_edit(helper, 1, funnel_cleared_copy(*helper.get_mutable_slot(1)))
-                .success());
-    REQUIRE(
-        helper.has_gcode("MMU_GATE_MAP GATE=1 MATERIAL= COLOR= NAME= VENDOR= SPOOLID=-1 QUIET=1"));
-}
-
 TEST_CASE("Happy Hare reset_tool_mappings sends one identity MMU_TTG_MAP per tool",
           "[ams][happy_hare][tool_mapping][reset]") {
     for (int gates : {0, 4, 8}) {
@@ -379,28 +346,6 @@ TEST_CASE("Happy Hare endless spool edits send MMU_ENDLESS_SPOOL",
         CHECK(row.op(helper).success());
         CHECK(helper.has_gcode(row.gcode));
     }
-}
-
-TEST_CASE("Happy Hare unload under bypass needs filament at the toolhead",
-          "[ams][happy_hare][bypass]") {
-    const bool loaded = GENERATE(true, false);
-    CAPTURE(loaded);
-
-    MoonrakerClientMock client;
-    helix::PrinterState state;
-    helix::test::GcodeRecordingApi api{client, state};
-    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg(&api);
-    AmsBackendHappyHareTestHelper& helper = *helper_reg;
-    helper.initialize_test_gates(4);
-    helper.set_running(true);
-    helper.set_filament_loaded(loaded);
-    helper.set_current_slot(-2); // bypass sentinel
-
-    const auto result = helper.unload_filament(-2);
-
-    helix::ui::UpdateQueue::instance().drain(); // a pre-op G28 hands off on the queue
-    CHECK(result.result == (loaded ? AmsResult::SUCCESS : AmsResult::WRONG_STATE));
-    CHECK(api.contains("MMU_UNLOAD") == loaded);
 }
 
 TEST_CASE_METHOD(HhFourGates, "Happy Hare loads the gate it is asked for, wherever the selector is",
@@ -530,39 +475,6 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare recover command names only what the us
     if (row.slot == 4) {
         CHECK(err.result == AmsResult::INVALID_SLOT);
     }
-}
-
-TEST_CASE("Happy Hare error-popup Recover lets HH detect the filament position",
-          "[ams][happy_hare][recovery]") {
-    // Our loaded flag reads false for every position HH calls Unknown, so
-    // echoing it as LOADED=0 would tell HH "unloaded" about filament stuck
-    // mid-bowden. Bare MMU_RECOVER has HH read its own sensors.
-    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> hh_reg;
-    AmsBackendHappyHareTestHelper& hh = *hh_reg;
-    hh.initialize_test_gates(4);
-    struct Pos {
-        int filament_pos;
-        const char* filament;
-    };
-    const Pos pos = GENERATE(Pos{8, "Loaded"}, Pos{0, "Unloaded"}, Pos{3, "Unknown"});
-    nlohmann::json mmu;
-    mmu["action"] = "Idle";
-    mmu["print_state"] = "pause_locked";
-    mmu["filament_pos"] = pos.filament_pos;
-    mmu["filament"] = pos.filament;
-    mmu["reason_for_pause"] = "Clog detected";
-    hh.test_parse_mmu_state(mmu);
-
-    helix::ClassifyContext ctx;
-    ctx.is_paused = true;
-    auto ev = hh.classify_error("!! Clog detected", ctx);
-    REQUIRE(ev.has_value());
-    std::string recover_gcode;
-    for (const auto& a : ev->recovery_actions)
-        if (a.log_tag == "hh::recover")
-            recover_gcode = a.gcode;
-    INFO(pos.filament);
-    CHECK(recover_gcode == "MMU_RECOVER");
 }
 
 // preload_lane() Tests
@@ -714,24 +626,6 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
     } else {
         CHECK_FALSE(helper.has_gcode_containing("MMU_GATE_MAP"));
     }
-}
-
-// form_tip_macro: empty means no tip forming from Happy Hare 4.2
-
-TEST_CASE_METHOD(HhHelperWithClient, "Happy Hare empty form_tip_macro shows no tip step from 4.2",
-                 "[ams][happy_hare][tip_method]") {
-    helper.initialize_test_gates(4);
-    const auto tip_method_for = [&](const std::string& version, const std::string& macro) {
-        nlohmann::json fx = happy_hare_fixture_at(version);
-        fx["configfile_settings"]["mmu_parameters"]["form_tip_macro"] = macro;
-        connect_with_fixture(helper, client, fx);
-        return helper.get_system_info().tip_method;
-    };
-    CHECK(tip_method_for("4.2.0", "") == TipMethod::NONE);
-    CHECK(tip_method_for("4.2.0", "_MMU_FORM_TIP") == TipMethod::TIP_FORM);
-    CHECK(tip_method_for("4.2.0", "_MMU_CUT_TIP") == TipMethod::CUT);
-    // Before 4.2 an empty macro made Happy Hare fail the unload looking for it.
-    CHECK(tip_method_for("4.1.0", "") == TipMethod::TIP_FORM);
 }
 
 // printer.mmu.drying: the cycle Happy Hare is running, whoever started it
@@ -992,30 +886,6 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare asks for a drying report only when not
     }
 }
 
-TEST_CASE_METHOD(HhFourGates, "HelixScreen's own restart survives the old cycle's end",
-                 "[ams][happy_hare][dryer][drying_report]") {
-    HappyHareTestAccess::dryer_info(helper).supported = true;
-    std::time_t& wall = helper.test_wall_clock(1'000'000);
-    REQUIRE(helper.start_drying(50.0f, 90, -1, 0).success());
-    helper.test_parse_mmu_state(kAllGatesDrying);
-
-    // A restart: stop, then start at once. The old cycle's end reaches the screen after.
-    REQUIRE(helper.stop_drying(0).success());
-    REQUIRE(helper.start_drying(55.0f, 60, -1, 0).success());
-    helper.feed_console("// Cancelled drying cycle");
-    helper.test_parse_mmu_state(kNoGateDrying);
-    helper.test_parse_mmu_state(kAllGatesDrying);
-    CHECK(helper.get_dryer_info(0).remaining_min == 60);
-    CHECK(helper.get_dryer_info(0).duration_min == 60);
-
-    // A cycle that ends once the restart has settled still ends.
-    wall += 60;
-    helper.test_parse_mmu_state(kNoGateDrying);
-    helper.test_parse_mmu_state(kAllGatesDrying);
-    CHECK(helper.get_dryer_info(0).remaining_min == 0);
-    CHECK(helper.get_dryer_info(0).duration_min == 0);
-}
-
 namespace {
 /// Two four-gate units, each with its own heater, both drying a cycle started elsewhere.
 struct HhTwoUnitsDrying : HhHelper {
@@ -1126,41 +996,6 @@ TEST_CASE("Happy Hare per-gate arrays land on their own gates and skip unreadabl
         CHECK(slot.color_name == names[g]);
         CHECK(slot.spoolman_id == spools[g]);
     }
-}
-
-TEST_CASE_METHOD(HhFourGates,
-                 "Happy Hare bowden_progress is clamped to -1..100 and ignores non-integers",
-                 "[ams][happy_hare][v4][bowden][edge]") {
-    CHECK(helper.get_bowden_progress() == -1); // not available until reported
-
-    // Applied in order: a string leaves the previous value standing.
-    const std::pair<nlohmann::json, int> steps[] = {
-        {75, 75}, {-1, -1}, {0, 0}, {100, 100}, {50, 50}, {"invalid", 50}, {150, 100}, {-5, -1},
-    };
-    for (const auto& [value, expected] : steps) {
-        INFO("bowden_progress " << value.dump());
-        helper.test_parse_mmu_state({{"bowden_progress", value}});
-        CHECK(helper.get_bowden_progress() == expected);
-    }
-}
-
-TEST_CASE("SpoolmanMode reads Happy Hare's spellings and defaults to OFF",
-          "[ams][happy_hare][v4][edge]") {
-    const std::pair<const char*, SpoolmanMode> rows[] = {
-        {"off", SpoolmanMode::OFF},           {"Off", SpoolmanMode::OFF},
-        {"readonly", SpoolmanMode::READONLY}, {"Read Only", SpoolmanMode::READONLY},
-        {"push", SpoolmanMode::PUSH},         {"Push", SpoolmanMode::PUSH},
-        {"pull", SpoolmanMode::PULL},         {"Pull", SpoolmanMode::PULL},
-        {"PUSH", SpoolmanMode::OFF},          {"", SpoolmanMode::OFF},
-        {"sync", SpoolmanMode::OFF},          {"unknown", SpoolmanMode::OFF},
-    };
-    for (const auto& [text, mode] : rows) {
-        INFO("spoolman_support \"" << text << "\"");
-        CHECK(spoolman_mode_from_string(text) == mode);
-    }
-    CHECK(std::string(spoolman_mode_to_string(SpoolmanMode::OFF)) == "Off");
-    CHECK(std::string(spoolman_mode_to_string(SpoolmanMode::PUSH)) == "Push");
-    CHECK(std::string(spoolman_mode_to_string(SpoolmanMode::PULL)) == "Pull");
 }
 
 TEST_CASE("Happy Hare v4 status fields: values, defaults, wrong types and deltas",

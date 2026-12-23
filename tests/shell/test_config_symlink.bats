@@ -57,23 +57,6 @@ setup() {
     done
 }
 
-@test "creates symlink when file already exists in printer_data but not install dir" {
-    # Simulates idempotent re-run after runtime-created file was written to printer_data
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/pi"
-    INSTALL_DIR="$BATS_TEST_TMPDIR/helixscreen"
-    mkdir -p "$KLIPPER_HOME/printer_data/config/helixscreen"
-    mkdir -p "$INSTALL_DIR/config"
-    # Simulate tool_spools.json that was written by the app on first run
-    echo '[]' > "$KLIPPER_HOME/printer_data/config/helixscreen/tool_spools.json"
-
-    run setup_config_symlink
-    [ "$status" -eq 0 ]
-
-    # Symlink should now be wired up (pd_file exists)
-    [ -L "$INSTALL_DIR/config/tool_spools.json" ]
-    [ "$(readlink "$INSTALL_DIR/config/tool_spools.json")" = "$KLIPPER_HOME/printer_data/config/helixscreen/tool_spools.json" ]
-}
-
 @test "does not delete config from install dir when cp to printer_data fails" {
     # Bug: silent cp failure followed by unconditional rm destroyed user config.
     # Fix: check cp return code; skip rm and symlink on failure.
@@ -127,22 +110,21 @@ EOF
     echo '{"upgraded":true}' > "$INSTALL_DIR/config/settings.json"
     echo 'LOG_LEVEL=debug' > "$INSTALL_DIR/config/helixscreen.env"
 
-    # Create old-style directory symlink
+    # Uninstall removes the old-style directory symlink.
     ln -s "$INSTALL_DIR/config" "$KLIPPER_HOME/printer_data/config/helixscreen"
-    [ -L "$KLIPPER_HOME/printer_data/config/helixscreen" ]
+    remove_config_symlink
+    [ ! -L "$KLIPPER_HOME/printer_data/config/helixscreen" ]
+    ln -s "$INSTALL_DIR/config" "$KLIPPER_HOME/printer_data/config/helixscreen"
 
     run setup_config_symlink
     [ "$status" -eq 0 ]
 
-    # Old symlink should be gone, replaced by real directory
     [ ! -L "$KLIPPER_HOME/printer_data/config/helixscreen" ]
     [ -d "$KLIPPER_HOME/printer_data/config/helixscreen" ]
 
-    # Files should be migrated to printer_data
     [ -f "$KLIPPER_HOME/printer_data/config/helixscreen/settings.json" ]
     [ "$(cat "$KLIPPER_HOME/printer_data/config/helixscreen/settings.json")" = '{"upgraded":true}' ]
 
-    # Install dir should have symlinks pointing back
     [ -L "$INSTALL_DIR/config/settings.json" ]
 }
 
@@ -158,6 +140,8 @@ EOF
     echo '{"from_fluidd":true}' > "$KLIPPER_HOME/printer_data/config/helixscreen/settings.json"
     # Old file still in install dir
     echo '{"from_install":true}' > "$INSTALL_DIR/config/settings.json"
+    # A file the app wrote to printer_data only is linked too.
+    echo '[]' > "$KLIPPER_HOME/printer_data/config/helixscreen/tool_spools.json"
 
     run setup_config_symlink
     [ "$status" -eq 0 ]
@@ -165,24 +149,8 @@ EOF
     # printer_data file should NOT be overwritten
     [ "$(cat "$KLIPPER_HOME/printer_data/config/helixscreen/settings.json")" = '{"from_fluidd":true}' ]
 
-    # Install dir file should be replaced with symlink
     [ -L "$INSTALL_DIR/config/settings.json" ]
-}
-
-@test "remove_config_symlink handles old directory symlink" {
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/pi"
-    INSTALL_DIR="$BATS_TEST_TMPDIR/helixscreen"
-    mkdir -p "$KLIPPER_HOME/printer_data/config"
-    mkdir -p "$INSTALL_DIR/config"
-
-    # Old-style directory symlink
-    ln -s "$INSTALL_DIR/config" "$KLIPPER_HOME/printer_data/config/helixscreen"
-
-    run remove_config_symlink
-    [ "$status" -eq 0 ]
-
-    # Old symlink removed
-    [ ! -L "$KLIPPER_HOME/printer_data/config/helixscreen" ]
+    [ "$(readlink "$INSTALL_DIR/config/tool_spools.json")" = "$KLIPPER_HOME/printer_data/config/helixscreen/tool_spools.json" ]
 }
 
 # --- Fresh-install marker interaction ---
@@ -211,24 +179,17 @@ EOF
     [ -L "$INSTALL_DIR/config/settings.json" ]
     grep -q '"user"' "$INSTALL_DIR/config/settings.json"
     [ ! -e "$INSTALL_DIR/config/.helix-fresh-install" ]
-}
 
-# The marker lives only inside INSTALL_DIR, so Moonraker's rmtree() takes it.
-@test "a migrated packaged config keeps the fresh-install marker, a real file in the install dir" {
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/home/pi"
-    INSTALL_DIR="$BATS_TEST_TMPDIR/helixscreen"
-    local pd="$KLIPPER_HOME/printer_data/config/helixscreen"
+    # A migrated packaged config keeps the marker, as a real file in the
+    # install dir, so Moonraker's rmtree() takes it.
+    rm -rf "$KLIPPER_HOME" "$INSTALL_DIR"
     mkdir -p "$KLIPPER_HOME/printer_data/config" "$INSTALL_DIR/config"
     echo '{"preset":"k1"}' > "$INSTALL_DIR/config/settings.json"
     touch "$INSTALL_DIR/config/.helix-fresh-install"
-
     run setup_config_symlink
-    [ "$status" -eq 0 ]
-
-    grep -q '"preset"' "$pd/settings.json"
-    [ -f "$INSTALL_DIR/config/.helix-fresh-install" ]
-    [ ! -L "$INSTALL_DIR/config/.helix-fresh-install" ]
-    [ ! -e "$pd/.helix-fresh-install" ]
+    grep -q '"preset"' "$KLIPPER_HOME/printer_data/config/helixscreen/settings.json"
+    [ -f "$INSTALL_DIR/config/.helix-fresh-install" ] && [ ! -L "$INSTALL_DIR/config/.helix-fresh-install" ]
+    [ ! -e "$KLIPPER_HOME/printer_data/config/helixscreen/.helix-fresh-install" ]
 }
 
 # --- pin_env_file: the env file's owner/mode is stated, not inherited ---
@@ -251,6 +212,12 @@ EOF
     [ "$(stat -c '%a' "$data/helixscreen.env")" = "644" ]
     [ "$(stat -c '%u' "$data/helixscreen.env")" = "$(id -u)" ]
     [ -L "$install/config/helixscreen.env" ]
+
+    # Without KLIPPER_USER the mode is still pinned.
+    chmod 0666 "$data/helixscreen.env"
+    KLIPPER_USER=""
+    run pin_env_file
+    [ "$(stat -c '%a' "$data/helixscreen.env")" = "644" ]
 }
 
 # An install whose env file links into printer_data, KLIPPER_USER=$1, and a
@@ -311,17 +278,4 @@ stage_env_pin() {
     [ "$status" -eq 0 ]
     [ "$(ls -ld "$DATA" | cut -c1-10)" = "drwxrwxr-x" ]
     refute_grep "$DATA\$" "$BATS_TEST_TMPDIR/chown.log"
-}
-
-@test "pin_env_file without KLIPPER_USER pins the mode and leaves ownership alone" {
-    local install="$BATS_TEST_TMPDIR/helixscreen"
-    mkdir -p "$install/config"
-    printf 'HELIX_LOG_LEVEL=info\n' > "$install/config/helixscreen.env"
-    chmod 0666 "$install/config/helixscreen.env"
-    INSTALL_DIR="$install"
-    KLIPPER_USER=""
-
-    run pin_env_file
-    [ "$status" -eq 0 ]
-    [ "$(stat -c '%a' "$install/config/helixscreen.env")" = "644" ]
 }

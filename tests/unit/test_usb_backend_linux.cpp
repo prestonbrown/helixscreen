@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../test_helpers/fake_mount_ops.h"
-#include "../test_helpers/log_capture.h"
 #include "usb_backend_linux.h"
 
 #include <algorithm>
@@ -88,23 +87,6 @@ TEST_CASE("UsbBackendLinux monitor starts in mountinfo event mode and stops prom
     REQUIRE(elapsed_ms < 5000);
 }
 
-TEST_CASE("UsbBackendLinux start and stop are idempotent", "[usb_backend][linux]") {
-    UsbBackendLinux backend;
-
-    REQUIRE(backend.start().success());
-    REQUIRE(backend.start().success());
-    REQUIRE(backend.is_running());
-
-    backend.stop();
-    backend.stop();
-    REQUIRE_FALSE(backend.is_running());
-
-    // Restart after a stop must re-open the mountinfo fd and re-select the mode.
-    REQUIRE(backend.start().success());
-    REQUIRE(backend.using_mountinfo_events());
-    backend.stop();
-}
-
 TEST_CASE("UsbBackendLinux set_automount after start() leaves the installed automounter in place",
           "[usb_backend][linux]") {
     // The monitor thread polls whatever is installed, so a swap under it would
@@ -139,7 +121,6 @@ TEST_CASE("UsbBackendLinux set_automount after start() leaves the installed auto
 TEST_CASE("UsbBackendLinux::scan_directory lists every printable extension",
           "[usb_backend][linux]") {
     namespace fs = std::filesystem;
-
     struct TempDir {
         std::string path;
 

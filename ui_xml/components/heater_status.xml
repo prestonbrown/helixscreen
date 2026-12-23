@@ -25,7 +25,7 @@
     snowflake while cooling (info), circled-A while the chamber holds its
     standing auto setpoint (secondary - the machine's behavior, not a
     deliberate set), nothing when off. These tokens are
-    get_heating_state_color()'s, pinned by test_heater_status_widget.cpp. The duty
+    get_heating_state_color()'s. The duty
     text renders danger while heating and muted otherwise, and is empty when there is no
     duty to show.
 

@@ -3,7 +3,6 @@
 
 #include "../test_helpers/gcode_error_router_test_access.h"
 #include "ams_backend_happy_hare_split_common.h"
-#include "error_classify.h"
 #include "fault_surface_correlation.h"
 #include "gcode_error_router.h"
 #include "rpc_error_correlation.h"
@@ -146,72 +145,6 @@ TEST_CASE("Happy Hare classify_error: which lines it claims, what it says, how t
     }
 }
 
-TEST_CASE(
-    "Happy Hare classify_error: its notices are toasts and a bare load header waits for the dialog",
-    "[ams][happy_hare][error_classify]") {
-    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> hh_reg;
-    AmsBackendHappyHareTestHelper& hh = *hh_reg;
-    hh.initialize_test_gates(4);
-
-    struct Row {
-        const char* line;
-        helix::ErrorSeverity severity;
-        const char* detail;
-    };
-    const Row rows[] = {
-        {"!! Alert: Automatically heating extruder to gatemap temp (230C)",
-         helix::ErrorSeverity::WARNING, "Automatically heating extruder to gatemap temp (230C)"},
-        {"!! Warning: Klipper reported out of range gcode position (x:1, y:2)! Adjusted to (x:1, "
-         "y:1) "
-         "to prevent move failure",
-         helix::ErrorSeverity::WARNING,
-         "Klipper reported out of range gcode position (x:1, y:2)! Adjusted to (x:1, y:1) to "
-         "prevent move failure"},
-        {"!! Load sequence failed because:", helix::ErrorSeverity::INFO,
-         "Load sequence failed because:"},
-    };
-    for (const auto& row : rows) {
-        for (const bool paused : {false, true}) {
-            INFO(row.line << " paused=" << paused);
-            helix::ClassifyContext ctx;
-            ctx.is_printing = true;
-            ctx.is_paused = paused;
-            const auto ev = hh.classify_error(row.line, ctx);
-            REQUIRE(ev.has_value());
-            CHECK(ev->severity == row.severity);
-            CHECK_FALSE(ev->sticky);
-            CHECK(ev->recovery_actions.empty());
-            CHECK(ev->detail == row.detail);
-        }
-    }
-}
-
-TEST_CASE("Happy Hare classify_error: a runout pause is a CRITICAL fault resumed first",
-          "[ams][happy_hare][error-center]") {
-    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> hh_reg;
-    AmsBackendHappyHareTestHelper& hh = *hh_reg;
-    hh.initialize_test_gates(4);
-    hh.test_parse_mmu_state({{"action", "Idle"},
-                             {"print_state", "pause_locked"},
-                             {"filament_pos", 8},
-                             {"reason_for_pause", "Runout detected on gate 0  EndlessSpool mode is "
-                                                  "off - manual intervention is required"}});
-    helix::ClassifyContext ctx;
-    ctx.is_paused = true;
-
-    const auto ev = hh.classify_error("!! Runout detected", ctx);
-    REQUIRE(ev.has_value());
-    // The runout fault the hook raises is what the trait claims.
-    CHECK(hh.traits().raises_runout_fault);
-    CHECK(hh.traits().raises_runout_fault_during_job);
-    CHECK(ev->source == helix::ErrorSource::HAPPY_HARE);
-    CHECK(ev->severity == helix::ErrorSeverity::CRITICAL);
-    REQUIRE_FALSE(ev->recovery_actions.empty());
-    CHECK(ev->recovery_actions.front().gcode == "RESUME");
-    // The detail is the descriptive reason, not the bare !! line.
-    CHECK(ev->detail.find("Runout detected on gate 0") != std::string::npos);
-}
-
 TEST_CASE("Happy Hare classify_error: the pause hint follows the reason",
           "[ams][happy_hare][error-center][pause_hint]") {
     struct Row {
@@ -264,25 +197,6 @@ TEST_CASE("Happy Hare classify_error: the pause hint follows the reason",
     if (row.raw_detail) {
         CHECK(ev->raw_detail == row.raw_detail);
     }
-}
-
-TEST_CASE("Happy Hare's pre-gate runout lights the gate's prep sensor",
-          "[ams][happy_hare][fault][sensor][prep]") {
-    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> hh_reg;
-    AmsBackendHappyHareTestHelper& hh = *hh_reg;
-    hh.initialize_test_gates(4);
-
-    nlohmann::json fault;
-    fault["action"] = "Idle";
-    fault["gate"] = 2;
-    fault["filament_pos"] = 3;
-    fault["print_state"] = "pause_locked";
-    fault["reason_for_pause"] = "Runout detected on T2 (gate 2) by mmu_entry_2\n"
-                                "No alternative gates available after checking Gate 3: empty";
-    hh.test_parse_mmu_state(fault);
-
-    REQUIRE(hh.get_slot_info(2).error.has_value());
-    CHECK(hh.get_slot_info(2).error->sensor == helix::LaneSensor::PREP);
 }
 
 TEST_CASE("Happy Hare pause_locked marks the slot and path, and cancel clears them",
@@ -499,22 +413,6 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
     CHECK(d.toolhead_sensor_to_nozzle == Catch::Approx(1.0f));
     CHECK(d.toolhead_entry_to_extruder == Catch::Approx(6.0f));
     CHECK(d.sync_to_extruder == 1);
-}
-
-TEST_CASE_METHOD(HhHelperWithClient,
-                 "Happy Hare v4 multi-unit reads unit parameters from the first unit's section",
-                 "[ams][happy_hare][hh_v4]") {
-    helper.initialize_test_gates(10);
-
-    connect_with_fixture(helper, client,
-                         helix::test::load_happy_hare_fixture("happy_hare_v4_two_unit.json"));
-
-    CHECK(helper.get_system_info().tip_method == TipMethod::TIP_FORM);
-    const auto& d = HappyHareTestAccess::config_defaults(helper);
-    CHECK(d.gear_from_spool_speed == Catch::Approx(90.0f));
-    CHECK(d.selector_move_speed == Catch::Approx(220.0f));
-    CHECK(d.extruder_unload_speed == Catch::Approx(20.0f));
-    CHECK(d.toolhead_ooze_reduction == Catch::Approx(1.5f));
 }
 
 TEST_CASE_METHOD(HhHelperWithClient,
@@ -753,27 +651,6 @@ TEST_CASE_METHOD(HhHelper, "Happy Hare v4 null telemetry clears the selected uni
     CHECK(info.flowguard_info.level == Catch::Approx(0.4f));
 }
 
-TEST_CASE_METHOD(HhHelper, "Happy Hare v4 shows the selected gate's eSpooler operation",
-                 "[ams][happy_hare][hh_v4]") {
-    const auto fx = helix::test::load_happy_hare_fixture("happy_hare_v4_two_unit.json");
-
-    // gate 7, list says "assist", deprecated espooler_active says "".
-    helper.test_parse_mmu_state(fx["mmu_status"]);
-    CHECK(helper.get_system_info().espooler_state == "assist");
-
-    // The gate moves without the list being resent.
-    helper.test_parse_mmu_state({{"gate", 9}});
-    CHECK(helper.get_system_info().espooler_state == "rewind");
-    CHECK(HappyHareTestAccess::espooler_active(helper) == "rewind");
-
-    // The deprecated alias no longer speaks once the list has.
-    helper.test_parse_mmu_state({{"espooler_active", "print"}});
-    CHECK(helper.get_system_info().espooler_state == "rewind");
-
-    helper.test_parse_mmu_state({{"gate", -1}});
-    CHECK(helper.get_system_info().espooler_state.empty());
-}
-
 // Multi-unit from mmu_machine
 
 TEST_CASE_METHOD(HhHelperWithClient,
@@ -816,92 +693,6 @@ TEST_CASE_METHOD(HhHelperWithClient,
         CHECK(helper.get_slot_info(9).color_rgb == 0x00FF00u);
         CHECK(helper.get_slot_info(3).status == SlotStatus::EMPTY);
     }
-}
-
-TEST_CASE_METHOD(HhHelperWithClient,
-                 "Happy Hare names a single v4 unit and its model from mmu_machine",
-                 "[ams][happy_hare][hh_multi_unit]") {
-    auto fx = helix::test::load_happy_hare_fixture("happy_hare_v4_single_unit.json");
-    // With no display_name the status arrives first, and the split is kept.
-    const bool unnamed = GENERATE(true, false);
-    CAPTURE(unnamed);
-
-    if (unnamed) {
-        fx["mmu_machine"]["unit_0"]["display_name"] = "";
-        helper.test_parse_mmu_state(fx["mmu_status"]);
-        REQUIRE(helper.get_system_info().units.size() == 1);
-        REQUIRE(helper.get_system_info().units[0].model.empty());
-        connect_with_fixture(helper, client, fx);
-    } else {
-        connect_with_fixture(helper, client, fx);
-        helper.test_parse_mmu_state(fx["mmu_status"]);
-    }
-
-    const auto units = helper.get_system_info().units;
-    REQUIRE(units.size() == 1);
-    CHECK(units[0].name == (unnamed ? "MMU" : "QIDI-0"));
-    if (unnamed) {
-        CHECK(units[0].model == "QIDI");
-    } else {
-        CHECK(units[0].display_name == "QIDI-0");
-        CHECK(units[0].topology == PathTopology::HUB);
-    }
-}
-
-TEST_CASE_METHOD(HhHelperWithClient,
-                 "Happy Hare reads every unit's enclosure heaters, not only unit 0's",
-                 "[ams][happy_hare][hh_multi_unit]") {
-    const auto fx = helix::test::load_happy_hare_fixture("happy_hare_v4_two_unit.json");
-    connect_with_fixture(helper, client, fx);
-    helper.test_parse_mmu_state(fx["mmu_status"]);
-
-    CHECK(helper.get_dryer_info().supported);
-    const auto& heaters = HappyHareTestAccess::filament_heaters(helper);
-    REQUIRE(heaters.size() == 10);
-    CHECK(heaters[0].empty());
-    CHECK(heaters[6] == "heater_generic bt_heat0");
-    CHECK(heaters[9] == "heater_generic bt_heat1");
-
-    const auto zones = helper.get_environment_zones(-1);
-    REQUIRE(zones.size() == 2);
-    CHECK(zones[0].gates == std::vector<int>{6, 7});
-    CHECK(zones[0].unit_index == 1);
-    CHECK(zones[1].gates == std::vector<int>{8, 9});
-    CHECK(helper.get_environment_zones(0).empty());
-}
-
-TEST_CASE_METHOD(HhHelper, "Happy Hare v4 reads clog detection mode from the encoder mode",
-                 "[ams][happy_hare][hh_v4][clog]") {
-    helper.test_parse_mmu_state({{"gate_status", {1, 1}}, {"clog_detection_enabled", false}});
-    CHECK(helper.get_system_info().encoder_info.detection_mode == 0);
-
-    // A unit with a buffer and an encoder: buffer FlowGuard plus the mode.
-    helper.test_parse_mmu_state(
-        {{"clog_detection_enabled", false},
-         {"flowguard", {{"enabled", true}, {"level", 0.1}, {"trigger", ""}, {"encoder_mode", 1}}}});
-    auto info = helper.get_system_info();
-    CHECK(info.clog_detection == 1);
-    CHECK(info.encoder_info.detection_mode == 1);
-    CHECK(info.encoder_info.enabled);
-    CHECK(info.flowguard_info.enabled);
-
-    // An encoder-only unit publishes flowguard as {active, enabled,
-    // encoder_mode}: the mode, but no buffer FlowGuard to meter.
-    helper.test_parse_mmu_state(
-        {{"flowguard", {{"active", false}, {"enabled", 1}, {"encoder_mode", 2}}},
-         {"encoder", {{"detection_mode", 1}, {"flow_rate", 100}}}});
-    info = helper.get_system_info();
-    CHECK(info.encoder_info.detection_mode == 2); // configured, not the runtime state
-    CHECK(info.encoder_info.enabled);
-    CHECK_FALSE(info.flowguard_info.enabled);
-    // A runtime encoder state on its own is not the configured mode.
-    helper.test_parse_mmu_state({{"encoder", {{"detection_mode", 0}}}});
-    CHECK(helper.get_system_info().encoder_info.detection_mode == 2);
-
-    // v3's integer wins whenever it is published.
-    helper.test_parse_mmu_state(
-        {{"clog_detection_enabled", 2}, {"flowguard", {{"encoder_mode", 1}}}});
-    CHECK(helper.get_system_info().encoder_info.detection_mode == 2);
 }
 
 TEST_CASE_METHOD(HhHelperWithClient,
@@ -1063,24 +854,6 @@ TEST_CASE_METHOD(HhHelperWithClient,
     CHECK_FALSE(helper.get_gate_sensor(8)->pre_gate_triggered);
     CHECK(helper.get_tool_mapping() == std::vector<int>{9, 8, 7, 6, 5, 4, 3, 2, 1, 0});
     CHECK(helper.get_slot_info(0).mapped_tool == 9);
-}
-
-TEST_CASE_METHOD(HhHelperWithClient,
-                 "Happy Hare v3 connect keeps the hub state of a split it already has",
-                 "[ams][happy_hare][hh_multi_unit]") {
-    helper.test_parse_mmu_state({{"gate_status", {1, 1, 1, 1}}, {"gate", 1}, {"filament_pos", 5}});
-    REQUIRE(helper.get_system_info().units[0].hub_sensor_triggered);
-    connect_with_fixture(helper, client,
-                         {{"configfile_settings",
-                           {{"mmu", {{"happy_hare_version", 3.42}}},
-                            {"mmu_machine", {{"selector_type", "LinearSelector"}}}}},
-                          {"mmu_machine",
-                           {{"unit_0", {{"name", "ERCF"}, {"num_gates", 4}, {"first_gate", 0}}},
-                            {"num_units", 1}}}});
-    const auto info = helper.get_system_info();
-    CHECK(info.version == "3.42");
-    REQUIRE(info.units.size() == 1);
-    CHECK(info.units[0].hub_sensor_triggered);
 }
 
 TEST_CASE_METHOD(HhFourGates,

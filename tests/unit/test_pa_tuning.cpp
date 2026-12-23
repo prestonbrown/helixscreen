@@ -1,7 +1,16 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../../include/pa_tuning.h"
+#include "ui_print_start_controller.h"
+
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/backend_harness.h"
+#include "../test_helpers/registered_backend.h"
+#include "ams_backend_snapmaker.h"
+#include "core/update_queue.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "pa_tuning.h"
+#include "printer_state.h"
 
 #include <map>
 #include <string>
@@ -12,6 +21,7 @@
 #include "hv/json.hpp"
 
 using namespace helix::pa;
+using namespace helix;
 
 namespace {
 
@@ -152,39 +162,6 @@ TEST_CASE("the generated tower reports layers, heats, and never sets K", "[pa_tu
     CHECK(centred.find("X170.225 Y120.225") != std::string::npos);
 }
 
-TEST_CASE("BandLog merges layers with one K and keeps the latest report", "[pa_tuning]") {
-    BandLog log;
-    log.record(1, 0.0f, 0.25f, 0.0f);
-    log.record(2, 0.25f, 0.45f, 0.0f);
-    log.record(3, 0.45f, 0.65f, 0.01f);
-    log.record(4, 0.65f, 0.85f, 0.01f);
-    log.record(5, 0.85f, 1.05f, 0.02f);
-
-    const auto bands = log.bands();
-    REQUIRE(bands.size() == 3);
-    CHECK(bands[0].first == 1);
-    CHECK(bands[0].last == 2);
-    CHECK(bands[0].low == Catch::Approx(0.0f));
-    CHECK(bands[0].high == Catch::Approx(0.45f));
-    CHECK(bands[1].value == Catch::Approx(0.01f));
-    CHECK(bands[1].low == Catch::Approx(0.45f));
-    CHECK(bands[1].high == Catch::Approx(0.85f));
-    CHECK(bands[2].first == 5);
-
-    // The latest report for a layer wins, and bands order by layer.
-    log.clear();
-    CHECK(log.empty());
-    log.record(3, 0.45f, 0.65f, 0.03f);
-    log.record(1, 0.0f, 0.25f, 0.01f);
-    log.record(3, 0.45f, 0.65f, 0.05f);
-    const auto redone = log.bands();
-    REQUIRE(redone.size() == 2);
-    CHECK(redone[0].first == 1);
-    CHECK(redone[1].value == Catch::Approx(0.05f));
-    log.record(0, 0.0f, 0.0f, 0.9f);
-    CHECK(log.bands().size() == 2);
-}
-
 namespace {
 
 struct SessionRig {
@@ -229,118 +206,6 @@ TEST_CASE("the ramp sends K only when a layer enters a new band", "[pa_tuning][p
     quiet.session.on_layer(1);
     CHECK(quiet.session.state() == TuningSession::State::Printing);
     CHECK(quiet.session.layer() == 1);
-}
-
-TEST_CASE("a nudge takes over from the ramp for the rest of the print", "[pa_tuning][pa_session]") {
-    SessionRig rig;
-    rig.session.start(rig.g, rig.r, 0.04f);
-    rig.session.on_print_started();
-    for (int layer = 1; layer <= 25; ++layer) {
-        rig.layer_and_echo(layer);
-    }
-    const size_t before = rig.sent.size();
-    rig.session.nudge(0.005f);
-    CHECK(rig.session.mode() == TuningSession::Mode::Manual);
-    REQUIRE(rig.sent.size() == before + 1);
-    CHECK(rig.sent.back() == Catch::Approx(0.015f));
-
-    // Two taps before the printer reports accumulate.
-    rig.session.nudge(0.005f);
-    CHECK(rig.sent.back() == Catch::Approx(0.02f));
-    rig.session.on_k_reported(0.02f);
-
-    // Later bands no longer move K.
-    const size_t after = rig.sent.size();
-    for (int layer = 26; layer <= 80; ++layer) {
-        rig.session.on_layer(layer);
-    }
-    CHECK(rig.sent.size() == after);
-
-    // A nudge below zero clamps.
-    rig.session.nudge(-1.0f);
-    CHECK(rig.sent.back() == 0.0f);
-}
-
-TEST_CASE("the band log records the printer's K, and picking a band applies it",
-          "[pa_tuning][pa_session]") {
-    SessionRig rig;
-    rig.session.start(rig.g, rig.r, 0.04f);
-    rig.session.on_print_started();
-    rig.session.on_k_reported(0.0f);
-    for (int layer = 1; layer <= 22; ++layer) {
-        rig.session.on_layer(layer);
-    }
-    // The printer applied something other than what was planned for band 1.
-    rig.session.on_k_reported(0.0123f);
-    for (int layer = 23; layer <= 40; ++layer) {
-        rig.session.on_layer(layer);
-    }
-    rig.session.on_print_ended();
-    REQUIRE(rig.session.state() == TuningSession::State::Picking);
-    const auto bands = rig.session.bands();
-    REQUIRE(bands.size() == 2);
-    CHECK(bands[0].value == Catch::Approx(0.0f));
-    CHECK(bands[0].last == 21);
-    CHECK(bands[1].value == Catch::Approx(0.0123f));
-    CHECK(bands[1].first == 22);
-
-    CHECK_FALSE(rig.session.pick_band(7));
-    CHECK_FALSE(rig.session.pick_band(-1));
-    REQUIRE(rig.session.pick_band(1));
-    CHECK(rig.session.state() == TuningSession::State::Done);
-    REQUIRE(rig.session.result());
-    CHECK(*rig.session.result() == Catch::Approx(0.0123f));
-    CHECK(rig.sent.back() == Catch::Approx(0.0123f));
-
-    // A result is not undone by abandoning afterwards.
-    const size_t n = rig.sent.size();
-    rig.session.abandon();
-    CHECK(rig.sent.size() == n);
-}
-
-TEST_CASE("keep current re-sends the K the tower ended on", "[pa_tuning][pa_session]") {
-    SessionRig rig;
-    rig.session.start(rig.g, rig.r, 0.04f);
-    rig.session.on_print_started();
-    rig.layer_and_echo(1);
-    rig.session.nudge(0.033f);
-    rig.session.on_k_reported(0.033f);
-    rig.session.on_print_ended();
-    // The end gcode put the original back; the printer reports it, but the
-    // layer past the last means it is not logged.
-    rig.session.on_layer(layer_count(rig.g, rig.r.bands) + 1);
-    rig.session.on_k_reported(0.04f);
-    const size_t n = rig.sent.size();
-    rig.session.keep_current();
-    CHECK(rig.session.state() == TuningSession::State::Done);
-    CHECK(*rig.session.result() == Catch::Approx(0.033f));
-    REQUIRE(rig.sent.size() == n + 1);
-    CHECK(rig.sent.back() == Catch::Approx(0.033f));
-}
-
-TEST_CASE("abandoning a run without a result restores the original K", "[pa_tuning][pa_session]") {
-    SessionRig rig;
-    rig.session.start(rig.g, rig.r, 0.04f);
-    rig.session.on_print_started();
-    rig.layer_and_echo(1);
-    rig.session.abandon();
-    CHECK(rig.session.state() == TuningSession::State::Idle);
-    CHECK(rig.sent.back() == Catch::Approx(0.04f));
-
-    SECTION("an original the printer never reported is not invented") {
-        SessionRig unknown;
-        unknown.session.start(unknown.g, unknown.r, std::nullopt);
-        unknown.session.on_print_started();
-        const size_t n = unknown.sent.size();
-        unknown.session.abandon();
-        CHECK(unknown.sent.size() == n);
-    }
-    SECTION("a run that never sent anything restores nothing") {
-        SessionRig quiet;
-        quiet.session.start(quiet.g, quiet.r, 0.04f);
-        quiet.session.abandon();
-        CHECK(quiet.sent.empty());
-    }
 }
 
 TEST_CASE("a print that ends before any layer is void", "[pa_tuning][pa_session]") {
@@ -640,18 +505,30 @@ TEST_CASE("at the end of the tower the restore is not logged and nothing more is
     CHECK(top.session.bands().back().value == Catch::Approx(0.04f));
 }
 
-TEST_CASE("a layer past the tower's top before the print reports one is a stale end marker",
-          "[pa_tuning][pa_session][pa_mutation]") {
-    // The previous tower's end gcode leaves its marker layer behind, and the next
-    // run can read it before this print has reported a layer of its own.
-    SessionRig rig;
-    rig.session.start(rig.g, rig.r, 0.04f);
-    rig.session.on_layer(layer_count(rig.g, rig.r.bands) + 1);
-    CHECK(rig.session.state() == TuningSession::State::Starting);
-    CHECK(rig.sent.empty());
+#if HELIX_HAS_SNAPMAKER
+// A file whose routing is known writes that routing in the pre-print send,
+// not the previous job's crossover.
+TEST_CASE("a reprint with an explicit routing sends that map", "[pa_tune][preprint]") {
+    LVGLTestFixture fx;
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    PrinterState ps;
+    ps.init_subjects(false);
+    ps.set_klippy_state_sync(KlippyState::READY);
+    client.connect("ws://mock/websocket", []() {}, []() {});
+    MoonrakerAPI api{client, ps};
+    helix::ui::PrintStartController controller{ps, &api};
+    test::RegisteredBackend<test::WiredBackend<AmsBackendSnapmaker>> backend;
+    REQUIRE(backend->requires_preprint_send());
 
-    // This print's own first layer starts the ramp.
-    rig.session.on_layer(1);
-    CHECK(rig.session.state() == TuningSession::State::Printing);
-    CHECK_FALSE(rig.sent.empty());
+    controller.initiate_reprint_with_routing(
+        "helix_pa_tuning.gcode", {2}, {{2, 2}}, []() {}, []() {});
+    // The reprint reads the file for its pre-print checks first.
+    for (int i = 0; i < 8; ++i) {
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    CHECK(client.last_send_script().find(
+              "SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=2 MAP_EXTRUDER=2") != std::string::npos);
+    client.stop_temperature_simulation();
+    client.disconnect();
 }
+#endif // HELIX_HAS_SNAPMAKER

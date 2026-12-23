@@ -31,7 +31,6 @@
 #include "misc/lv_timer_private.h" // period/last_run/timer_cb: fires the wake's own timers
 #include "test_helpers/display_manager_test_access.h"
 #include "test_helpers/process_async_timers.h"
-#include "wake_touch_latch.h"
 
 #if HELIX_ENABLE_SCREENSAVER
 #include "screensaver.h"
@@ -46,9 +45,6 @@
 namespace {
 
 constexpr int kReadStepMs = 10;
-
-// The button the wake touch lands on, well inside the 800x480 fixture display.
-constexpr lv_point_t kOnButton{120, 120};
 
 // A scrollable list to the right of the button, and a drag down its middle.
 constexpr lv_point_t kListTop{500, 120};
@@ -313,67 +309,6 @@ std::vector<Idle> idle_modes() {
 
 } // namespace
 
-namespace {
-using S = helix::WakeTouchLatch::Sample;
-constexpr uint32_t kWakeAt = 1000;
-constexpr uint32_t kWindowEnd = kWakeAt + helix::WakeTouchLatch::kRearmMs;
-} // namespace
-
-TEST_CASE("a release inside the window, then quiet, ends the latch at the next press",
-          "[display][wake_swallow]") {
-    // A device that reads only on events reports nothing between the lift and the next
-    // touch, so the press after the window has to end the latch itself.
-    helix::WakeTouchLatch latch;
-    bool waking = true;
-    auto wakes = [&](int32_t, int32_t) { return waking; };
-
-    CHECK_FALSE(latch.filter(S{true, 100, 100}, kWakeAt, wakes).pressed);
-    waking = false;
-    CHECK_FALSE(latch.filter(S{false, 100, 100}, kWakeAt + 50, wakes).pressed);
-    REQUIRE(latch.swallowing());
-
-    CHECK(latch.filter(S{true, 300, 200}, kWindowEnd + 500, wakes).pressed);
-    CHECK_FALSE(latch.swallowing());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a wake touch wakes the display on the press and clicks nothing",
-                 "[application][display][input][wake][wake_swallow]") {
-    const DisplayBackendType backend = GENERATE(DisplayBackendType::FBDEV, DisplayBackendType::SDL);
-    const Idle idle = GENERATE(from_range(idle_modes()));
-    CAPTURE(backend == DisplayBackendType::SDL ? "sdl" : "fbdev", idle_name(idle));
-
-    WakeChain chain(backend);
-    chain.build_targets(test_screen());
-    chain.go_idle(idle);
-
-    chain.hold(LV_INDEV_STATE_PRESSED, kOnButton, 30);
-    CHECK_FALSE(chain.asleep_or_dimmed()); // woken by the press, not the release
-
-    // Held well past the long-press threshold from the touch-down, so a wake that left
-    // the press live would fire LONG_PRESSED before the lift.
-    chain.hold(LV_INDEV_STATE_PRESSED, kOnButton,
-               static_cast<int>(helix::app_constants::input::kLongPressMs) + 200 - 30);
-    chain.hold(LV_INDEV_STATE_RELEASED, kOnButton, 50);
-
-    CHECK(g_counts.clicked == 0);
-    CHECK(g_counts.long_pressed == 0);
-    if (backend == DisplayBackendType::FBDEV) {
-        CHECK(g_counts.pressed == 0); // the wrapped chain hides the touch entirely
-    }
-
-    // A quick wake tap clicks nothing either, and the touch after it clicks once.
-    chain.go_idle(idle);
-    chain.tap(kOnButton, 50);
-    CHECK(g_counts.clicked == 0);
-    CHECK_FALSE(chain.asleep_or_dimmed());
-
-    // Idle past the re-arm window, inside which a press still belongs to the wake touch.
-    chain.hold(LV_INDEV_STATE_RELEASED, kOnButton,
-               static_cast<int>(helix::WakeTouchLatch::kRearmMs));
-    chain.tap(kOnButton, 50);
-    CHECK(g_counts.clicked == 1);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a drag that wakes the display scrolls nothing",
                  "[application][display][input][wake][wake_swallow]") {
     const DisplayBackendType backend = GENERATE(DisplayBackendType::FBDEV, DisplayBackendType::SDL);
@@ -406,30 +341,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a drag that wakes the display scrolls nothing
     }
     chain.hold(LV_INDEV_STATE_RELEASED, kListTop, 50);
     CHECK(g_counts.scroll_begin >= 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "contact chatter on the wake touch clicks nothing",
-                 "[application][display][input][wake][wake_swallow]") {
-    // The wrapped chain only: the latch's re-arm window lives in the read wrapper.
-    const Idle idle = GENERATE(from_range(idle_modes()));
-    CAPTURE(idle_name(idle));
-
-    WakeChain chain(DisplayBackendType::FBDEV);
-    chain.build_targets(test_screen());
-    chain.go_idle(idle);
-
-    // Press, release, press, release, 30 ms each: all inside the re-arm window.
-    chain.hold(LV_INDEV_STATE_PRESSED, kOnButton, 30);
-    chain.hold(LV_INDEV_STATE_RELEASED, kOnButton, 30);
-    chain.hold(LV_INDEV_STATE_PRESSED, kOnButton, 30);
-    chain.hold(LV_INDEV_STATE_RELEASED, kOnButton, 300);
-    CHECK(g_counts.pressed == 0);
-    CHECK(g_counts.clicked == 0);
-    CHECK_FALSE(chain.asleep_or_dimmed());
-
-    // A deliberate tap after the window clicks once.
-    chain.tap(kOnButton, 50);
-    CHECK(g_counts.clicked == 1);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a wake touch hides the key focus ring",

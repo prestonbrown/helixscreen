@@ -1,17 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Pins the size-flag treatment the 128MB-class boards depend on: ENABLE_MOCKS=no
 # and -DNDEBUG. -fno-rtti reaches our C++ on every device target but never the
-# submodules, and packaged builds leave the mocks out on every target.
-#
-# On these boards helix-screen's file-backed text competes for page cache with
-# Klipper, and a Klipper stalled on flash IO is a "Timer too close". The flags
-# are worth ~1.2MB of binary and ~1MB of resident file-backed pages, so losing
-# one to a cross.mk reshuffle is silent everywhere a build or a test suite can
-# see it. Both halves of the contract are asserted: the class targets carry the
-# flags, and the membership list is exactly this set, so adding a target to the
-# filter or forgetting one is a red test rather than a measurement months later.
 
 load helpers
 

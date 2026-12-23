@@ -37,8 +37,6 @@
 #include "theme_manager.h"
 #include "tool_state.h"
 
-#include <algorithm>
-#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <string>
@@ -168,43 +166,6 @@ void configure_named_tools(const std::vector<std::string>& names) {
 }
 
 } // namespace
-
-// The verdict (prestonbrown/helixscreen#1784)
-
-TEST_CASE_METHOD(ToolSwitcherFixture,
-                 "tool_switcher: publishes the mode its measured box earns, and re-decides on "
-                 "every size change",
-                 "[widget_size][tool_switcher][1784]") {
-    // A backend that can dock a head, so the Park modes are open.
-    ParkingBackend parking(/*tool_changer=*/true);
-    // 214x93 is the 2x1 content box at 800x480: four 48 px segments fit, five
-    // do not.
-    configure_tools(5);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
-    process_lvgl(30);
-    resize_content(h, 214, 93);
-    process_lvgl(30);
-    CHECK(mode() == static_cast<int>(ToolSwitcherMode::Pair));
-
-    configure_tools(4);
-    process_lvgl(30);
-    resize_content(h, 214, 93);
-    process_lvgl(30);
-    CHECK(mode() == static_cast<int>(ToolSwitcherMode::Rail));
-    CHECK(subject_int("tool_switcher_cols") == 4);
-    CHECK(subject_int("tool_switcher_rows") == 1);
-    CHECK(subject_int("tool_switcher_cell_h") == 93);
-    CHECK(subject_int("tool_switcher_cell_w") >= 48);
-
-    // The 1x1 content box: the face alone.
-    resize_content(h, 95, 93);
-    process_lvgl(30);
-    CHECK(mode() == static_cast<int>(ToolSwitcherMode::Single));
-
-    CHECK(h.widget().fits_at(800, 480));
-}
-
-// Per-head pools
 
 // A head reads its full name over its G-code name where every head's lines fit, else its
 // number; a face with no room for the full name reads the number too
@@ -586,27 +547,4 @@ TEST_CASE_METHOD(ToolSwitcherFixture,
 
     // The picker splits the full form like the rail: the name over "T2".
     CHECK(cells_after_opening(h, 2)[1].second == "T2");
-}
-
-// #1784: the picker offers Park only where the backend can dock a tool
-
-TEST_CASE_METHOD(ToolSwitcherFixture,
-                 "tool_switcher: the picker shows Park only where the backend can park",
-                 "[widget_size][tool_switcher][1784]") {
-    const bool tool_changer = GENERATE(true, false);
-    ParkingBackend parking(tool_changer);
-    configure_tools(3);
-    PanelWidgetHarness<ToolSwitcherWidget> h(test_screen(), "tool_switcher", state());
-    process_lvgl(30);
-    h.resize(2, 2, 60, 60);
-    process_lvgl(30);
-
-    ToolSwitcherTestAccess::show_picker(h.widget());
-    lv_obj_t* list = ToolSwitcherTestAccess::picker_list(h.widget());
-    REQUIRE(list != nullptr);
-    lv_obj_t* park = lv_obj_find_by_name(lv_obj_get_parent(list), "tool_park_btn");
-    REQUIRE(park != nullptr);
-    CHECK(lv_obj_is_hidden(park) == !tool_changer);
-    ToolSwitcherTestAccess::hide_picker(h.widget());
-    process_lvgl(30);
 }

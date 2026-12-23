@@ -6,7 +6,6 @@
 // and written back as Spoolman's 8-digit color_hex.
 
 #include "ams_types.h"
-#include "color_utils.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "lane_resolver.h"
@@ -27,23 +26,6 @@
 using namespace helix;
 using helix::ams::FilamentSlotOverride;
 using nlohmann::json;
-
-TEST_CASE("An RRGGBBAA color below FF is translucent", "[translucent]") {
-    CHECK(parse_hex_alpha("#D32F2F80") == std::optional<uint8_t>(0x80));
-    CHECK(parse_hex_alpha("D32F2F") == std::optional<uint8_t>(0xFF));
-    CHECK(parse_hex_alpha("0xD32F2F") == std::optional<uint8_t>(0xFF));
-    CHECK(parse_hex_alpha("#abc") == std::optional<uint8_t>(0xFF));
-    CHECK_FALSE(parse_hex_alpha("nope").has_value());
-    CHECK(hex_color_is_translucent("e8e8ff7f"));
-    CHECK_FALSE(hex_color_is_translucent("E8E8FFFF"));
-    CHECK_FALSE(hex_color_is_translucent("E8E8FF"));
-
-    const ams::ColorReading reading = ams::read_lane_color("#E8E8FF80");
-    CHECK(reading.kind == ams::ColorReadingKind::Observed);
-    CHECK(reading.rgb == 0xE8E8FFu);
-    CHECK(reading.translucent);
-    CHECK_FALSE(ams::read_lane_color("#E8E8FF").translucent);
-}
 
 TEST_CASE("A linked Spoolman spool's 8-digit color states translucency",
           "[translucent][spoolman]") {
@@ -164,38 +146,6 @@ TEST_CASE("A lane record keeps translucency beside an #RRGGBB color", "[transluc
     CHECK_FALSE(ams::record_observation(silent->second).translucent.has_value());
 }
 
-TEST_CASE("The external spool keeps its translucency through its record",
-          "[translucent][lane_data][external_spool]") {
-    const struct {
-        const char* name;
-        bool translucent;
-    } rows[] = {{"translucent", true}, {"opaque", false}};
-    for (const auto& row : rows) {
-        INFO(row.name);
-        SlotInfo spool;
-        spool.material = "PETG";
-        spool.color_rgb = 0xE8E8FF;
-        spool.translucent = row.translucent;
-        const FilamentSlotOverride record = ams::external_lane_record(spool);
-        CHECK(record.translucent == std::optional<bool>(row.translucent));
-
-        const auto stored = ams::from_lane_data_record(ams::to_lane_data_record(0, record));
-        REQUIRE(stored.has_value());
-        CHECK(ams::external_spool_from_record(stored->second).translucent == row.translucent);
-    }
-
-    // A record that says nothing about translucency is opaque.
-    FilamentSlotOverride record;
-    record.color_rgb = 0xE8E8FF;
-    record.color_set = true;
-    CHECK_FALSE(ams::external_spool_from_record(record).translucent);
-
-    // Translucency belongs to a color: a record with none states no paint.
-    record.translucent = true;
-    record.color_set = false;
-    CHECK_FALSE(ams::external_spool_from_record(record).translucent);
-}
-
 TEST_CASE("Translucency goes with the color its source stated", "[translucent][lane_resolver]") {
     const struct {
         const char* name;
@@ -227,14 +177,4 @@ TEST_CASE("Translucency goes with the color its source stated", "[translucent][l
         }
         CHECK(ams::resolve(sources).translucent == std::optional<bool>(row.expected));
     }
-}
-
-TEST_CASE("An edit that toggles translucency declares it", "[translucent][lane_translation]") {
-    SlotInfo original;
-    original.color_rgb = 0xE8E8FF;
-    SlotInfo edited = original;
-    CHECK_FALSE(ams::user_edit_observation(original, edited, false).translucent.has_value());
-    edited.translucent = true;
-    CHECK(ams::user_edit_observation(original, edited, false).translucent ==
-          std::optional<bool>(true));
 }

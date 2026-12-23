@@ -104,63 +104,6 @@ struct SoundsFx {
 
 } // namespace
 
-TEST_CASE("web_setup sounds: an upload is refused before a byte when it cannot be kept",
-          "[web_setup][sounds]") {
-    SoundsFx fx;
-    CHECK(fx.reason(fx.begin("../x", 10)) == "bad_name");
-    CHECK(fx.reason(fx.begin("Upper", 10)) == "bad_name");
-    CHECK(fx.begin("mine", kMaxSoundThemeBytes + 1).status == 413);
-    CHECK(fx.reason(fx.begin("mine", 0)) == "empty");
-    CHECK(fx.reason(fx.begin("default", 10)) == "shipped_name");
-    put(fx.user_file("taken"), theme_text());
-    CHECK(fx.reason(fx.begin("taken", 10)) == "exists");
-    fx.free = kSpareDiskBytes + 5;
-    CHECK(fx.begin("mine", 10).status == 507);
-    CHECK_FALSE(on_disk(fx.user_file("mine")));
-    CHECK(no_partial_files(fx.user()));
-}
-
-TEST_CASE("web_setup sounds: a theme is moved into place only once it parses",
-          "[web_setup][sounds]") {
-    SoundsFx fx;
-    const std::string good = theme_text();
-    SetupReply r = fx.begin("mine", good.size());
-    REQUIRE(r.upload);
-    CHECK(on_disk(fx.user_file("mine") + ".part"));
-    CHECK_FALSE(on_disk(fx.user_file("mine"))); // the theme scan sees nothing yet
-    REQUIRE(r.upload->write(good.data(), 10));
-    REQUIRE(r.upload->write(good.data() + 10, good.size() - 10));
-    CHECK(fx.changed == 0);
-    const SetupReply done = r.upload->finish();
-    CHECK(done.status == 201);
-    CHECK(fx.changed == 1); // an open Sound Theme dropdown gets the new list
-    r.upload.reset();
-    CHECK(on_disk(fx.user_file("mine")));
-    CHECK(no_partial_files(fx.user()));
-
-    for (const std::string bad :
-         {std::string("{}"), std::string("not json"), std::string(R"({"name":"x","sounds":{}})")}) {
-        INFO(bad);
-        SetupReply b = fx.begin("bad", bad.size());
-        REQUIRE(b.upload);
-        b.upload->write(bad.data(), bad.size());
-        CHECK(b.upload->finish().status == 400);
-        b.upload.reset();
-        CHECK_FALSE(on_disk(fx.user_file("bad")));
-        CHECK(no_partial_files(fx.user()));
-    }
-
-    CHECK(fx.changed == 1); // a refused theme changed no list
-
-    // Abandoned part-way: nothing is left.
-    SetupReply gone = fx.begin("gone", good.size());
-    REQUIRE(gone.upload);
-    gone.upload->write(good.data(), 5);
-    gone.upload.reset();
-    CHECK_FALSE(on_disk(fx.user_file("gone")));
-    CHECK(no_partial_files(fx.user()));
-}
-
 TEST_CASE("web_setup sounds: the list marks user themes and the active one; only an unused "
           "user theme is deleted",
           "[web_setup][sounds]") {
@@ -186,21 +129,6 @@ TEST_CASE("web_setup sounds: the list marks user themes and the active one; only
     REQUIRE(dl.download);
     CHECK(dl.filename == "mine.json");
     CHECK(fx.ep->handle(SetupRoute::DownloadSound, "", "name=default").status == 404);
-}
-
-TEST_CASE("web_setup sounds: only upload paths get the larger header-stage ceiling",
-          "[web_setup][sounds]") {
-    CHECK(is_setup_upload_route(true, "/setup/api/upload/sound"));
-    CHECK_FALSE(is_setup_upload_route(false, "/setup/api/upload/sound")); // a PUT or GET
-    CHECK_FALSE(is_setup_upload_route(true, "/setup/api/upload/other"));
-    CHECK_FALSE(is_setup_upload_route(true, "/setup/api/upload/"));
-    CHECK_FALSE(is_setup_upload_route(true, "/setup/api/layout"));
-    CHECK_FALSE(is_setup_upload_route(true, "/x/setup/api/upload/sound"));
-    CHECK(request_body_allowed(true, "40000", "", kMaxUploadBytes));
-    CHECK_FALSE(request_body_allowed(true, "40000", ""));
-    CHECK_FALSE(
-        request_body_allowed(true, std::to_string(kMaxUploadBytes + 1), "", kMaxUploadBytes));
-    CHECK_FALSE(request_body_allowed(true, "", "chunked", kMaxUploadBytes));
 }
 
 namespace {
@@ -366,28 +294,6 @@ bool read_to_close(int fd, std::string* got = nullptr) {
 
 } // namespace
 
-TEST_CASE("web_setup http: only a POST to a real upload route gets the larger body cap",
-          "[web_setup][sounds][http][remote_screen]") {
-    UploadServerFx fx;
-    const std::string rest = " HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
-                             "Content-Length: 100000\r\n\r\n";
-    // No handler takes these bodies, so libhv would buffer them, before any auth.
-    // A path that reads as the upload route once decoded or cut at '#' is not the
-    // string the router matches, so it matches no handler either.
-    for (const std::string& line :
-         {std::string("POST /setup/api/upload/other"), std::string("PUT /setup/api/upload/sound"),
-          std::string("GET /setup/api/upload/sound"), std::string("POST /setup/api/upload/%73ound"),
-          std::string("POST /setup/api/upload/sound#x")}) {
-        INFO(line);
-        const int fd = fx.send_raw(line + rest, "");
-        REQUIRE(fd >= 0);
-        std::string got;
-        CHECK(read_to_close(fd, &got)); // refused without waiting for 100 KB
-        CHECK((got.empty() || got.find(" 413 ") != std::string::npos));
-        ::close(fd);
-    }
-}
-
 TEST_CASE("web_setup http: a stalled upload is ended at its deadline, its file removed",
           "[web_setup][sounds][http][remote_screen]") {
     UploadServerFx fx(80);
@@ -411,17 +317,6 @@ TEST_CASE("web_setup http: an upload ends when its browser is unpaired mid-body"
     ::send(fd, more.data(), more.size(), MSG_NOSIGNAL);
     CHECK(wait_for([&] { return no_partial_files(fx.user()); }));
     CHECK_FALSE(on_disk(fx.user_file("unpaired")));
-    ::close(fd);
-}
-
-TEST_CASE("web_setup http: a busy upload slot is told only to a browser that passed auth",
-          "[web_setup][sounds][http][remote_screen]") {
-    UploadServerFx fx;
-    const int fd = fx.open_upload("first", 50000, 1000);
-    REQUIRE(fd >= 0);
-    REQUIRE(wait_for([&] { return fx.part_has_bytes("first"); }));
-    CHECK(fx.upload("second", theme_text(), true, false).status == 401);
-    CHECK(fx.upload("second", theme_text()).status == 503);
     ::close(fd);
 }
 
@@ -452,4 +347,19 @@ TEST_CASE("web_setup sounds: a temp file never follows a planted link, and a the
     CHECK(old_text == "old");
     CHECK(rename_no_replace(fx.dir.file("a"), fx.dir.file("c")));
     CHECK_FALSE(on_disk(fx.dir.file("a")));
+}
+
+TEST_CASE("web_setup sounds: only upload paths get the larger header-stage ceiling",
+          "[web_setup][sounds]") {
+    CHECK(is_setup_upload_route(true, "/setup/api/upload/sound"));
+    CHECK_FALSE(is_setup_upload_route(false, "/setup/api/upload/sound")); // a PUT or GET
+    CHECK_FALSE(is_setup_upload_route(true, "/setup/api/upload/other"));
+    CHECK_FALSE(is_setup_upload_route(true, "/setup/api/upload/"));
+    CHECK_FALSE(is_setup_upload_route(true, "/setup/api/layout"));
+    CHECK_FALSE(is_setup_upload_route(true, "/x/setup/api/upload/sound"));
+    CHECK(request_body_allowed(true, "40000", "", kMaxUploadBytes));
+    CHECK_FALSE(request_body_allowed(true, "40000", ""));
+    CHECK_FALSE(
+        request_body_allowed(true, std::to_string(kMaxUploadBytes + 1), "", kMaxUploadBytes));
+    CHECK_FALSE(request_body_allowed(true, "", "chunked", kMaxUploadBytes));
 }

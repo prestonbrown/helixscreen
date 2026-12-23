@@ -57,8 +57,6 @@ run_gate() {
         --src-root "$ROOT/src" --firmware-root "$ROOT/fw" "$@"
 }
 
-# the catch half
-
 @test "flags a virtual the stub's vtable names and only the excluded file defines" {
     stub 'Api::Api() {}
 void Api::fetch() {}'
@@ -68,8 +66,6 @@ void Api::fetch() {}'
     lacks "Api::helper" "$output"
 }
 
-# the quiet half
-
 @test "passes once every virtual has a stub" {
     stub 'Api::Api() {}
 void Api::fetch() {}
@@ -78,6 +74,3 @@ void Api::currency() {}'
     [ "$status" -eq 0 ]
     [[ "$output" == OK:* ]]
 }
-
-# the wiring
-

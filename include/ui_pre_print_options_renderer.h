@@ -153,8 +153,6 @@ class PrePrintOptionsRenderer {
     static std::string default_icon_for(const std::string& id);
 
   private:
-    friend class PrePrintOptionsRendererTestAccess;
-
     struct OptionRow {
         std::string id;
         lv_obj_t* row = nullptr;

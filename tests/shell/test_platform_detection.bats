@@ -19,11 +19,6 @@ setup() {
     INSTALL_DIR="/opt/helixscreen"
     TMP_DIR=""
 
-    # Source common.sh + host_profile.sh + platform.sh (skip source guards by
-    # unsetting them), in the bundle's module order. platform.sh's
-    # set_install_paths/detect_tmp_dir gates call common.sh's name validators
-    # AND host_profile.sh's mod-ownership guard; the bundled installer always
-    # carries all three.
     unset _HELIX_PLATFORM_SOURCED _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED
     . "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
     . "$WORKTREE_ROOT/scripts/lib/installer/host_profile.sh"
@@ -41,8 +36,6 @@ setup() {
 
 # Run a shipped detector from platform.sh against a fake root: every absolute
 # path it reads is moved under the root, and PATH holds only what a row provides.
-# Args: function arch kernel getconf-bits("-" = no getconf) item...
-# Items: /dir/  /file=content  /executable  cmd:dpkg  cmd:systemctl  cmd:file=BITS
 detect_on() {
     local fn="$1" arch="$2" kernel="$3" bits="$4" item path f
     local root="$BATS_TEST_TMPDIR/root" bin="$BATS_TEST_TMPDIR/detect-bin"
@@ -150,8 +143,6 @@ no evidence|detect_mod_flavor|||stock|
 ROWS
 }
 
-# AD5X platform detection tests
-
 @test "set_install_paths picks the root, service script and Klipper home per platform" {
     detect_tmp_dir() { TMP_DIR="/tmp/helixscreen-install"; }
     local platform flavor want got
@@ -172,16 +163,6 @@ k1|stock_klipper|/usr/data/helixscreen|*|/usr/data|*
 snapmaker-u1||/userdata/helixscreen|*|/home/lava|root|*
 ROWS
 }
-
-# Creator 5 / Creator 5 Pro board naming (issue 1714)
-#
-# The Creator 5 boards are MIPS FlashForge machines with the AD5X's exact
-# layout, payload and Z-Mod install shape, so detect_platform keeps returning
-# "ad5x" for them. The stock firmware names the board in
-# /usr/prog/app_startup.sh's MACHINE= line; ff_machine_id reads it so the
-# user-facing messages can name the actual board. Inside the Z-Mod chroot
-# (where the installer must run) that file is unreachable, and the name rides
-# in the first word of the chroot os-release's VERSION_CODENAME instead.
 
 @test "C5: ff_machine_id reads app_startup.sh first, then the chroot codename" {
     local machine codename want got
@@ -242,14 +223,6 @@ ROWS
         || fail "refusal names the wrong board: $output"
 }
 
-# AD5X Forge-X (mod-probed) detection tests
-#
-# A Forge-X AD5X carries none of the stock markers: no /ZMOD, no /usr/prog.
-# The host profile's probe (env-overridable candidate roots, same convention
-# as test_host_profile_guard.bats) is the evidence there, so these tests run
-# the REAL detect_platform / detect_mod_flavor / mod_check_chroot_context
-# against a sandboxed rig-shaped tree rather than mirroring their logic.
-
 # Sandbox a Forge-X AD5X the way the rig looks from the host side: the mod's
 # git tree plus the forge-x chroot, nothing else.
 _setup_forgex_ad5x_sandbox() {
@@ -280,43 +253,20 @@ _setup_zmod_ad5x_sandbox() {
     host_profile_probe
 }
 
-@test "AD5X Forge-X: probe evidence alone returns ad5x from detect_platform" {
+@test "AD5X Forge-X: the probed tree answers platform and flavor, and a host-side install is allowed" {
     _setup_forgex_ad5x_sandbox
     [ -n "$HOST_MOD_ROOT" ] || fail "probe did not find the sandbox tree"
     mock_command "uname" "mips"
     run detect_platform
-    [ "$status" -eq 0 ]
-    [ "$output" = "ad5x" ]
-}
-
-@test "AD5X Forge-X: detect_mod_flavor returns forge_x from the probed tree" {
-    _setup_forgex_ad5x_sandbox
+    [ "$status" -eq 0 ] && [ "$output" = "ad5x" ] || fail "platform: $output"
     run detect_mod_flavor
-    [ "$status" -eq 0 ]
-    [ "$output" = "forge_x" ]
-}
-
-@test "AD5X Forge-X: mod_check_chroot_context passes (host-side install is the Forge-X design)" {
-    _setup_forgex_ad5x_sandbox
-    [ "$HOST_CHROOT_STATE" = "outside:$SANDBOX/usr/data/.mod/.forge-x" ] \
-        || fail "probe did not see the forge-x chroot: $HOST_CHROOT_STATE"
+    [ "$output" = "forge_x" ] || fail "flavor: $output"
+    [ "$HOST_CHROOT_STATE" = "outside:$SANDBOX/usr/data/.mod/.forge-x" ] || fail "chroot: $HOST_CHROOT_STATE"
     run mod_check_chroot_context
-    [ "$status" -eq 0 ]
-}
-
-@test "AD5X Forge-X: the ad5x_check_chroot_context compat wrapper still answers" {
-    _setup_forgex_ad5x_sandbox
+    [ "$status" -eq 0 ] || fail "host-side install refused: $output"
     run ad5x_check_chroot_context
     [ "$status" -eq 0 ]
 }
-
-# Mod-host install root
-#
-# On a probed mod host the install IS the mod's payload tree: the mod owns the
-# service and its OTA, so the per-platform roots (/srv on a stock AD5X) are
-# not where a standalone install may write. A plain run is then refused by
-# the mod-owned guard in validate_install_dir -- only --mod-payload, whose
-# contract is an in-place update of that tree, proceeds.
 
 @test "mod host: set_install_paths targets the mod's payload root unless the user picks one" {
     _setup_forgex_ad5x_sandbox
@@ -351,49 +301,17 @@ ROWS
     [ "$STALE_CACHE_DIRS" = "/data/helixscreen/cache" ]
 }
 
-@test "AD5M gcodes sweep removes leftover release archives and install log" {
-    local root="$BATS_TEST_TMPDIR/data"
-    mkdir -p "$root"
-    touch "$root/helixscreen-ad5m-v0.99.118.tar.gz" \
-          "$root/helixscreen-ad5m-v1.0.0.zip" \
-          "$root/helixscreen-update.tar.gz.install.log" \
-          "$root/printer.gcode"
-
-    AD5M_GCODES_ROOT="$root" cleanup_ad5m_gcodes_root
-
-    [ ! -e "$root/helixscreen-ad5m-v0.99.118.tar.gz" ]
-    [ ! -e "$root/helixscreen-ad5m-v1.0.0.zip" ]
-    [ ! -e "$root/helixscreen-update.tar.gz.install.log" ]
-    # Only our names; the operator's files are the picker's real content.
-    [ -e "$root/printer.gcode" ]
-}
-
-@test "AD5M gcodes sweep never removes the archive this run installs from" {
-    local root="$BATS_TEST_TMPDIR/data"
-    mkdir -p "$root"
-    touch "$root/helixscreen-ad5m-v1.0.0.tar.gz" "$root/helixscreen-ad5m-v0.99.118.tar.gz"
-
-    local_tarball="$root/helixscreen-ad5m-v1.0.0.tar.gz"
-    AD5M_GCODES_ROOT="$root" cleanup_ad5m_gcodes_root
-
-    [ -e "$local_tarball" ]
-    [ ! -e "$root/helixscreen-ad5m-v0.99.118.tar.gz" ]
-}
-
-@test "AD5M gcodes sweep removes hx-clean only in its exact known shape" {
+@test "AD5M gcodes sweep removes leftovers, but not this run's archive or a hx-clean holding other things" {
     local root="$BATS_TEST_TMPDIR/data"
     mkdir -p "$root/hx-clean/helixscreen"
-    touch "$root/hx-clean/helixscreen/marker"
-
+    touch "$root/helixscreen-ad5m-v0.99.118.tar.gz" "$root/helixscreen-ad5m-v1.0.0.zip" \
+          "$root/helixscreen-ad5m-v1.0.0.tar.gz" "$root/helixscreen-update.tar.gz.install.log" "$root/printer.gcode"
+    local_tarball="$root/helixscreen-ad5m-v1.0.0.tar.gz"
     AD5M_GCODES_ROOT="$root" cleanup_ad5m_gcodes_root
-    [ ! -d "$root/hx-clean" ]
-
-    # Anything more than our own subtree is the operator's; it survives.
+    [ "$(ls "$root")" = "$(printf 'helixscreen-ad5m-v1.0.0.tar.gz\nprinter.gcode')" ] || fail "left: $(ls "$root")"
     mkdir -p "$root/hx-clean/helixscreen" "$root/hx-clean/keepme"
-    touch "$root/hx-clean/keepme/file"
     AD5M_GCODES_ROOT="$root" cleanup_ad5m_gcodes_root
-    [ -d "$root/hx-clean" ]
-    [ -e "$root/hx-clean/keepme/file" ]
+    [ -e "$root/hx-clean/keepme" ]
 }
 
 # Run _is_qidi_class_sbc against a fake root holding one hostname and a Klipper home.
@@ -409,27 +327,18 @@ qidi_class_for() {
     run sh -c 'unset _HELIX_PLATFORM_SOURCED; . "$1"; _is_qidi_class_sbc' sh "$patched"
 }
 
-@test "_is_qidi_class_sbc recognizes the Plus 5 hostname qidi-plus5 with the qidi home" {
-    qidi_class_for "qidi-plus5" "qidi"
-    [ "$status" -eq 0 ]
+@test "_is_qidi_class_sbc needs a QIDI hostname and a Klipper home" {
+    local host user want
+    while IFS='|' read -r host user want; do
+        qidi_class_for "$host" "$user"
+        [ "$status" -eq "$want" ] || { echo "row: $host/$user: status $status"; return 1; }
+    done <<'ROWS'
+qidi-plus5|qidi|0
+linaro-alip|mks|0
+artillery-m1|mks|1
+qidi-plus5||1
+ROWS
 }
-
-@test "_is_qidi_class_sbc still recognizes linaro-alip, and rejects a hostname that is no QIDI board" {
-    qidi_class_for "linaro-alip" "mks"
-    [ "$status" -eq 0 ]
-    qidi_class_for "artillery-m1" "mks"
-    [ "$status" -ne 0 ]
-}
-
-@test "_is_qidi_class_sbc needs a Klipper home as well as the hostname" {
-    qidi_class_for "qidi-plus5" ""
-    [ "$status" -ne 0 ]
-}
-
-# get_download_platform() — maps platforms without dedicated release artifacts
-# to a donor platform whose binary is ABI-compatible. Regression coverage for
-# prestonbrown/helixscreen#970 + #971 (Artillery M1 had no helixscreen-m1.zip,
-# so installer/updater hit 404s on every URL candidate).
 
 @test "get_download_platform names the released asset for each platform" {
     local platform bits want got
@@ -457,40 +366,21 @@ ROWS
     [ "$asset" = "helixscreen-pi.zip" ] || [ "$asset" = "helixscreen-pi32.zip" ]
 }
 
-# platform_hint: what an in-app update names for a host detection cannot
-
-@test "app platform: the running app's pi build is taken on aarch64" {
+@test "app platform: the running app's host build is taken when this CPU runs it, else refused" {
     unset HELIX_SELF_UPDATE
-    HELIX_APP_PLATFORM=pi run platform_hint aarch64
-    [ "$status" -eq 0 ]
-    [ "$output" = "pi the running HelixScreen" ]
-}
-
-@test "app platform: the running app's pi32 build is taken on armv7l and on aarch64" {
-    unset HELIX_SELF_UPDATE
-    HELIX_APP_PLATFORM=pi32 run platform_hint armv7l
-    [ "$output" = "pi32 the running HelixScreen" ]
-    HELIX_APP_PLATFORM=pi32 run platform_hint aarch64
-    [ "$output" = "pi32 the running HelixScreen" ]
-}
-
-@test "app platform: no hint and no self-update gives no answer" {
-    unset HELIX_APP_PLATFORM HELIX_SELF_UPDATE
-    local_tarball=""
-    run platform_hint aarch64
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-}
-
-@test "app platform: a key that is not a generic host build, or not for this CPU, is refused" {
-    unset HELIX_SELF_UPDATE
-    for hint in ad5m armv7 mips k1 cc1 snapmaker-u1 bogus "pi;rm"; do
-        HELIX_APP_PLATFORM="$hint" run platform_hint aarch64
-        [ "$output" = "- the running HelixScreen names $hint, which this installer does not install on aarch64" ] ||
-            fail "hint $hint gave $output"
-    done
-    HELIX_APP_PLATFORM=pi run platform_hint armv7l
-    [ "${output%% *}" = "-" ]
-    HELIX_APP_PLATFORM=x86 run platform_hint aarch64
-    [ "${output%% *}" = "-" ]
+    local hint cpu want
+    while IFS='|' read -r hint cpu want; do
+        HELIX_APP_PLATFORM="$hint" local_tarball="" run platform_hint "$cpu"
+        [ "$status" -eq 0 ] && [[ "$output" == $want ]] || { echo "row: $hint on $cpu: $output"; return 1; }
+    done <<'ROWS'
+pi|aarch64|pi the running HelixScreen
+pi32|armv7l|pi32 the running HelixScreen
+pi32|aarch64|pi32 the running HelixScreen
+pi|armv7l|- *
+x86|aarch64|- *
+ad5m|aarch64|- the running HelixScreen names ad5m, which this installer does not install on aarch64
+snapmaker-u1|aarch64|- *
+pi;rm|aarch64|- *
+|aarch64|
+ROWS
 }

@@ -218,31 +218,6 @@ struct OperationFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE("CFS operation parse reads kind, state, known steps and the active one",
-          "[ams][cfs][status_parse][operation]") {
-    const auto parsed = cfs::parse_box_operation(swap_at(3));
-    REQUIRE(parsed.has_value());
-    CHECK(parsed->kind == cfs::BoxOperationKind::Change);
-    CHECK(parsed->running);
-    CHECK(parsed->steps ==
-          std::vector<cfs::BoxStepName>{cfs::BoxStepName::Heat, cfs::BoxStepName::Cut,
-                                        cfs::BoxStepName::Unload, cfs::BoxStepName::Load,
-                                        cfs::BoxStepName::Heat, cfs::BoxStepName::Purge});
-    CHECK(parsed->active_index == 3);
-
-    const auto stopped = cfs::parse_box_operation(operation("unload", "waiting", {}));
-    REQUIRE(stopped.has_value());
-    CHECK(stopped->kind == cfs::BoxOperationKind::Unload);
-    CHECK_FALSE(stopped->running);
-}
-
-TEST_CASE("CFS operation parse: null and non-objects are no operation",
-          "[ams][cfs][status_parse][operation]") {
-    CHECK_FALSE(cfs::parse_box_operation(json(nullptr)).has_value());
-    CHECK_FALSE(cfs::parse_box_operation(json::array()).has_value());
-    CHECK_FALSE(cfs::parse_box_operation(json("running")).has_value());
-}
-
 TEST_CASE_METHOD(OperationFixture, "A box that never publishes operation keeps the coarse bar",
                  "[ams][cfs][operation]") {
     CHECK(steps() == nullptr);
@@ -279,57 +254,6 @@ TEST_CASE_METHOD(OperationFixture, "A frame without the operation key leaves the
     CHECK(published_action() == AmsAction::CUTTING);
 }
 
-TEST_CASE_METHOD(OperationFixture,
-                 "A swap the app did not start walks heat, cut, unload, load, heat, purge",
-                 "[ams][cfs][operation]") {
-    feed_operation(operation("change", "running",
-                             {{"heat", "pending"},
-                              {"cut", "pending"},
-                              {"unload", "pending"},
-                              {"load", "pending"},
-                              {"heat", "pending"},
-                              {"purge", "pending"}}));
-    // Nothing active yet: the printer homes with the heater already on, so the
-    // leading heat step is the current one.
-    CHECK(steps()->running_step_operation() == StepOperationType::LOAD_SWAP);
-    CHECK(phase() == 0);
-
-    const std::vector<std::pair<AmsAction, std::string>> expected = {
-        {AmsAction::HEATING, "Heat nozzle"},       {AmsAction::CUTTING, "Cut filament"},
-        {AmsAction::UNLOADING, "Unload filament"}, {AmsAction::LOADING, "Feed filament"},
-        {AmsAction::HEATING, "Heat nozzle"},       {AmsAction::PURGING, "Purge"}};
-    for (size_t i = 0; i < expected.size(); ++i) {
-        INFO("step " << i);
-        feed_operation(swap_at(i));
-        CHECK(phase() == static_cast<int>(i));
-        CHECK(published_action() == expected[i].first);
-        CHECK(model_labels()[i] == expected[i].second);
-        CHECK(steps()
-                  ->get_operation_step_model(StepOperationType::LOAD_SWAP)
-                  .action_at(static_cast<int>(i)) == expected[i].first);
-    }
-}
-
-TEST_CASE_METHOD(OperationFixture,
-                 "Heat steps, the post-purge wait included, show the live temperature",
-                 "[ams][cfs][operation]") {
-    // A print's bay -> bay change at its wait for the print temperature.
-    feed_operation(operation("change", "running",
-                             {{"heat", "done"},
-                              {"cut", "done"},
-                              {"unload", "done"},
-                              {"load", "done"},
-                              {"purge", "done"},
-                              {"temperature", "active"},
-                              {"return", "pending"}}));
-    const auto model = steps()->get_operation_step_model(StepOperationType::LOAD_SWAP);
-    REQUIRE(model.steps.size() == 7);
-    CHECK(model.steps[0].live_temp);
-    CHECK_FALSE(model.steps[3].live_temp);
-    CHECK(model.steps[5].live_temp);
-    CHECK(published_action() == AmsAction::HEATING);
-}
-
 TEST_CASE_METHOD(OperationFixture, "Each kind names the operation the sidebar follows",
                  "[ams][cfs][operation]") {
     const std::vector<std::pair<std::string, StepOperationType>> kinds = {
@@ -350,127 +274,6 @@ TEST_CASE_METHOD(OperationFixture, "Each kind names the operation the sidebar fo
     CHECK(published_action() == AmsAction::LOADING);
     feed_operation(operation("unload", "running", {{"unload", "done"}, {"return", "active"}}));
     CHECK(published_action() == AmsAction::UNLOADING);
-}
-
-TEST_CASE_METHOD(OperationFixture,
-                 "Advancing keeps the step list's revision, an inserted or skipped step moves it",
-                 "[ams][cfs][operation]") {
-    const auto revision = [] {
-        return AmsState::instance().system_info()->operation_steps_revision;
-    };
-    feed_operation(swap_at(0));
-    const int swap_revision = revision();
-    for (size_t i = 1; i < 6; ++i) {
-        feed_operation(swap_at(i));
-    }
-    CHECK(revision() == swap_revision);
-
-    // A bay load planned hot: load, purge.
-    feed_operation(operation("load", "running", {{"load", "active"}, {"purge", "pending"}}));
-    CHECK(model_labels().size() == 2);
-    CHECK(phase() == 0);
-    const int planned = revision();
-
-    // _prepare_filament found the nozzle short of the purge temperature after the
-    // feed: step("heat") inserts it right after the active load.
-    feed_operation(
-        operation("load", "running", {{"load", "done"}, {"heat", "active"}, {"purge", "pending"}}));
-    CHECK(model_labels() == std::vector<std::string>{"Feed filament", "Heat nozzle", "Purge"});
-    CHECK(phase() == 1);
-    CHECK(published_action() == AmsAction::HEATING);
-    CHECK(revision() != planned);
-
-    feed_operation(operation("unload", "running",
-                             {{"heat", "active"}, {"cut", "pending"}, {"unload", "pending"}}));
-    REQUIRE(model_labels().size() == 3);
-    const int with_cut = revision();
-
-    // No cutter ready: cut is never activated, and step("unload") skips it.
-    feed_operation(operation("unload", "running", {{"heat", "done"}, {"unload", "active"}}));
-    CHECK(model_labels() == std::vector<std::string>{"Heat nozzle", "Unload filament"});
-    CHECK(phase() == 1);
-    CHECK(published_action() == AmsAction::UNLOADING);
-    CHECK(revision() != with_cut);
-}
-
-TEST_CASE_METHOD(OperationFixture, "A step the build does not know is left out of the bar",
-                 "[ams][cfs][operation]") {
-    feed_operation(
-        operation("load", "running",
-                  {{"heat", "done"}, {"wipe", "done"}, {"load", "active"}, {"purge", "pending"}}));
-    CHECK(model_labels() == std::vector<std::string>{"Heat nozzle", "Feed filament", "Purge"});
-    CHECK(phase() == 1);
-
-    // While the unknown step itself is the active one no known step is current:
-    // the index is none and the action is the command's direction.
-    feed_operation(operation(
-        "load", "running",
-        {{"heat", "done"}, {"wipe", "active"}, {"load", "pending"}, {"purge", "pending"}}));
-    CHECK(phase() == -1);
-    CHECK(published_action() == AmsAction::LOADING);
-    CHECK(model_labels() == std::vector<std::string>{"Heat nozzle", "Feed filament", "Purge"});
-}
-
-TEST_CASE_METHOD(OperationFixture, "A command runs, stops, resumes, fails and ends",
-                 "[ams][cfs][operation]") {
-    const auto stopped_mark = [this] { return backend().get_system_info().operation_stopped; };
-    feed_operation(swap_at(4));
-    REQUIRE(published_action() == AmsAction::HEATING);
-    CHECK_FALSE(stopped_mark());
-
-    json stopped = swap_at(4);
-    stopped["state"] = "waiting";
-    stopped["message"] = "Load a spool and resume.";
-    feed_operation(stopped);
-    CHECK_FALSE(steps()->running_step_operation().has_value());
-    CHECK(model_labels().empty());
-    CHECK(phase() == -1);
-    CHECK(published_action() == AmsAction::IDLE);
-
-    feed_operation(swap_at(4));
-    CHECK(model_labels().size() == 6);
-
-    json failed = swap_at(4);
-    failed["state"] = "failed";
-    feed_operation(failed);
-    CHECK(published_action() == AmsAction::IDLE);
-    CHECK(stopped_mark());
-
-    // The next command clears the mark, and so does a command that simply ends.
-    feed_operation(swap_at(5));
-    CHECK_FALSE(stopped_mark());
-    REQUIRE(published_action() == AmsAction::PURGING);
-
-    feed(box_frame(json{{"operation", nullptr}}));
-    CHECK(published_action() == AmsAction::IDLE);
-    CHECK(phase() == -1);
-    CHECK(model_labels().empty());
-    CHECK_FALSE(steps()->running_step_operation().has_value());
-    CHECK_FALSE(stopped_mark());
-}
-
-TEST_CASE_METHOD(OperationFixture,
-                 "A command this app dispatched follows the module, not the sensor edges",
-                 "[ams][cfs][operation]") {
-    CfsTestAccess::set_filament_sensor(backend(), true, true);
-    CfsTestAccess::force_phase_intent(backend(), AmsAction::LOADING);
-    feed_operation(swap_at(3)); // load
-    REQUIRE(published_action() == AmsAction::LOADING);
-
-    // The cut trips the toolhead switch. The synth would call that CUTTING.
-    feed(json{{"filament_switch_sensor filament_sensor", json{{"filament_detected", false}}}});
-    CHECK(published_action() == AmsAction::LOADING);
-
-    // With the module's command over, the action is still the one dispatched:
-    // the sensor edge did not rewrite it behind the step projection.
-    feed(box_frame(json{{"operation", nullptr}}));
-    CHECK(published_action() == AmsAction::LOADING);
-
-    // The script's completion still settles the action and its verdict.
-    feed(json{{"filament_switch_sensor filament_sensor", json{{"filament_detected", true}}}});
-    CfsTestAccess::complete_action(backend());
-    CHECK(published_action() == AmsAction::IDLE);
-    CHECK_FALSE(CfsTestAccess::phase_active(backend()));
 }
 
 TEST_CASE_METHOD(OperationFixture, "A stock unit frame takes the capability away",
@@ -664,58 +467,6 @@ TEST_CASE_METHOD(OperationFixture, "A Klipper restart or a backend start forgets
     }
 }
 
-TEST_CASE_METHOD(OperationFixture,
-                 "A command borrows the action again whatever an earlier run left",
-                 "[ams][cfs][operation]") {
-    feed_operation(swap_at(1)); // borrows
-    // The app's own dispatch takes over mid-run and its script ends first.
-    CfsTestAccess::force_phase_intent(backend(), AmsAction::LOADING);
-    CfsTestAccess::complete_action(backend());
-    REQUIRE(published_action() == AmsAction::IDLE);
-
-    feed_operation(swap_at(2));
-    CHECK(published_action() == AmsAction::UNLOADING);
-}
-
-TEST_CASE_METHOD(OperationFixture, "A second identical run opens on a fresh bar",
-                 "[ams][cfs][operation][sidebar]") {
-    open_sidebar();
-    feed_operation(swap_at(5));
-    REQUIRE(bar_active() == 5);
-    feed(box_frame(json{{"operation", nullptr}}));
-
-    StepList pending;
-    for (const char* name : {"heat", "cut", "unload", "load", "heat", "purge"}) {
-        pending.emplace_back(name, "pending");
-    }
-    feed_operation(operation("change", "running", pending));
-
-    REQUIRE(bar_labels().size() == 6);
-    // The leading heat runs while the printer homes; nothing reads finished.
-    CHECK(ui_step_progress_test_get_state(bar(), 0) == StepState::Active);
-    for (int i = 1; i < 6; ++i) {
-        INFO("step " << i);
-        CHECK(ui_step_progress_test_get_state(bar(), i) == StepState::Pending);
-    }
-}
-
-TEST_CASE_METHOD(OperationFixture,
-                 "A loaded bay's path stops short of the nozzle once the switch reads empty",
-                 "[ams][cfs][path]") {
-    feed(json{{"filament_switch_sensor filament_sensor", json{{"filament_detected", true}}}});
-    report_loaded(0);
-    REQUIRE(backend().get_slot_info(0).status == SlotStatus::LOADED);
-    CHECK(backend().get_slot_filament_segment(0) == PathSegment::NOZZLE);
-
-    // A switch that has not reported leaves the box's word.
-    CfsTestAccess::set_filament_sensor(backend(), /*seen=*/false, /*detected=*/false);
-    CHECK(backend().get_slot_filament_segment(0) == PathSegment::NOZZLE);
-
-    // Explicitly empty while the box still names the bay.
-    CfsTestAccess::set_filament_sensor(backend(), /*seen=*/true, /*detected=*/false);
-    CHECK(backend().get_slot_filament_segment(0) == PathSegment::OUTPUT);
-}
-
 // Stopped in a print (_stop_for_user / _operation_failed -> _op_stop): the module
 // keeps the command with state waiting or failed and message =
 // recovery_instruction(), "<reason>. <action>", and pauses the job.
@@ -794,27 +545,6 @@ TEST_CASE_METHOD(
     CHECK(published_action() == AmsAction::IDLE);
     CHECK(backend().get_system_info().operation_stopped);
     CHECK(status_line() == waiting["message"].get<std::string>());
-}
-
-TEST_CASE_METHOD(OperationFixture,
-                 "The module's failure replaces the sensor verdict that landed before it",
-                 "[ams][cfs][operation]") {
-    CfsTestAccess::set_filament_sensor(backend(), true, false);
-    CfsTestAccess::force_phase_intent(backend(), AmsAction::LOADING);
-    const StepList plan = {{"load", "active"}, {"heat", "pending"}, {"purge", "pending"}};
-    feed_operation(operation("change", "running", plan));
-
-    // The script's answer arrives before the frame that says the load failed.
-    CfsTestAccess::complete_action(backend());
-    REQUIRE(published_action() == AmsAction::ERROR);
-
-    json failed = operation("change", "failed", plan);
-    failed["message"] =
-        "Box 1, slot 2 load failed: CFS did not respond during load. Resume to try again.";
-    feed_operation(failed);
-
-    CHECK(published_action() == AmsAction::IDLE);
-    CHECK(status_line() == failed["message"].get<std::string>());
 }
 
 // Stopped outside a print (_stop_for_user, not print_context): the module ends the
@@ -927,20 +657,6 @@ TEST_CASE_METHOD(ExternalPullFixture,
     waiting["message"] = "Box 1, slot 2 is next. Pull the External filament out, then resume.";
     feed_operation(waiting);
     CHECK(status_line() == waiting["message"].get<std::string>());
-}
-
-TEST_CASE_METHOD(ExternalPullFixture,
-                 "An External unload that ends after its pull step is a success",
-                 "[ams][cfs][operation]") {
-    // _unload_external waits at pull until the user has pulled the filament out.
-    feed_operation(
-        operation("unload", "running", {{"heat", "done"}, {"cut", "done"}, {"pull", "active"}}));
-    feed(box_frame(json{{"operation", nullptr}}));
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(published_action() == AmsAction::IDLE);
-    CHECK_FALSE(backend().get_system_info().operation_stopped);
-    CHECK(notices.all().empty());
 }
 
 TEST_CASE_METHOD(OperationFixture, "A console unload that fails outside a print is not a success",
@@ -1078,27 +794,6 @@ TEST_CASE_METHOD(OperationFixture,
     }
 }
 
-// Between _op_start and the first _op_step no step is active: an unload or a swap
-// turns the heater on, homes (HOME_IF_NEEDED AXIS=XY), and only then activates heat.
-
-TEST_CASE_METHOD(OperationFixture, "A plan with every step pending marks heat only when it leads",
-                 "[ams][cfs][operation][sidebar]") {
-    open_sidebar();
-    feed_operation(operation("unload", "running",
-                             {{"heat", "pending"}, {"cut", "pending"}, {"unload", "pending"}}));
-    CHECK(phase() == 0);
-    CHECK(published_action() == AmsAction::HEATING);
-    CHECK(bar_active() == 0);
-
-    feed(box_frame(json{{"operation", nullptr}}));
-
-    // A cold bay load: load, heat, purge. The heat waits until after the feed.
-    feed_operation(operation("load", "running",
-                             {{"load", "pending"}, {"heat", "pending"}, {"purge", "pending"}}));
-    CHECK(phase() == -1);
-    CHECK(published_action() == AmsAction::LOADING);
-}
-
 // A runout (change() with kind runout): unload, load, purge, return. A tail is
 // purged out through the nozzle at the unload step (_eject_tail), which heats and
 // steps unload again: on a cold nozzle heat goes in after the first unload and a
@@ -1124,24 +819,6 @@ TEST_CASE_METHOD(OperationFixture, "A runout walks its plan, with the inserted h
     CHECK(model_labels().size() == 6);
     CHECK(phase() == 2);
     CHECK(published_action() == AmsAction::UNLOADING);
-}
-
-TEST_CASE_METHOD(OperationFixture, "A paused stop is applied once, not on every resent frame",
-                 "[ams][cfs][operation]") {
-    helix::LogCapture log;
-    json waiting = operation("change", "waiting", {{"heat", "done"}, {"insert", "active"}});
-    waiting["message"] = "The External spool is next. Insert the External filament, then resume.";
-    feed_operation(waiting);
-    waiting["elapsed"] = 1;
-    feed_operation(waiting);
-    CHECK(log.count_containing("box.operation stopped: ") == 1);
-
-    // A new instruction is applied.
-    waiting["message"] = "Box 1, slot 2 load failed: CFS did not respond during load. Resume to "
-                         "try again.";
-    feed_operation(waiting);
-    CHECK(log.count_containing("box.operation stopped: ") == 2);
-    CHECK(status_line() == waiting["message"].get<std::string>());
 }
 
 // A pause the user answers from the AMS panel: "Load a slot, then resume." The

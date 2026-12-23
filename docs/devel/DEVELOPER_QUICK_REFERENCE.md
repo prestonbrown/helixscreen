@@ -539,7 +539,7 @@ auto data = helix::calibration::parse_shaper_csv("/tmp/calibration_data_x.csv", 
 // data.shaper_curves  - per-shaper filtered responses (name, freq, values)
 ```
 
-**Header:** `include/shaper_csv_parser.h` | **Tests:** `tests/unit/test_shaper_csv_parser.cpp`
+**Header:** `include/shaper_csv_parser.h` | **Tests:** `tests/unit/test_shaper_data.cpp`
 
 ---
 

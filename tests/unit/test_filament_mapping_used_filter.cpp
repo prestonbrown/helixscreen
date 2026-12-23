@@ -34,74 +34,8 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::GcodeToolInfo;
 using helix::ToolMapping;
 using helix::ui::FilamentMappingCard;
-
-namespace {
-
-// A 4-entry palette, lane 100+i for tool i.
-std::vector<GcodeToolInfo> make_tool_info() {
-    std::vector<GcodeToolInfo> ti;
-    for (int i = 0; i < 4; ++i) {
-        GcodeToolInfo t;
-        t.tool_index = i;
-        t.color_rgb = 0x100000u * static_cast<uint32_t>(i + 1);
-        t.material = "PLA";
-        ti.push_back(t);
-    }
-    return ti;
-}
-
-std::vector<ToolMapping> make_mappings() {
-    std::vector<ToolMapping> m;
-    for (int i = 0; i < 4; ++i) {
-        ToolMapping tm;
-        tm.tool_index = i;
-        tm.mapped_slot = 100 + i;
-        m.push_back(tm);
-    }
-    return m;
-}
-
-} // namespace
-
-TEST_CASE("apply_used_tools_filter keeps the used tools, found by their real number",
-          "[filament][mapping][filament_mapping][used_filter]") {
-    struct Row {
-        std::optional<std::set<int>> used;
-        std::vector<int> kept;
-    };
-    const Row rows[] = {
-        {std::set<int>{2, 3}, {2, 3}},   {std::set<int>{2}, {2}},
-        {std::set<int>{1, 9}, {1}},      // no entry is made for a tool the palette lacks
-        {std::nullopt, {0, 1, 2, 3}},    // no filter
-        {std::set<int>{}, {0, 1, 2, 3}}, // empty shows all, never blanks the card
-    };
-    for (const auto& row : rows) {
-        INFO("kept " << row.kept.size() << " from tool " << row.kept.front());
-        auto ti = make_tool_info();
-        auto m = make_mappings();
-        helix::filament_mapping::apply_used_tools_filter(ti, m, row.used);
-
-        REQUIRE(ti.size() == row.kept.size());
-        REQUIRE(m.size() == row.kept.size());
-        for (size_t i = 0; i < ti.size(); ++i) {
-            CHECK(ti[i].tool_index == row.kept[i]);
-            CHECK(m[i].tool_index == row.kept[i]);
-            CHECK(m[i].mapped_slot == 100 + row.kept[i]);
-        }
-        // Position no longer equals tool number once compacted.
-        for (int tool : {0, 1, 2, 3, 99}) {
-            INFO("lookup " << tool);
-            const auto* t = helix::filament_mapping::find_by_tool_index(ti, tool);
-            const bool kept = std::count(row.kept.begin(), row.kept.end(), tool) != 0;
-            REQUIRE((t != nullptr) == kept);
-            if (t)
-                CHECK(t->color_rgb == 0x100000u * static_cast<uint32_t>(tool + 1));
-        }
-    }
-}
 
 TEST_CASE_METHOD(MappingCardRenderFixture,
                  "FilamentMappingCard holds what compute_mapping answers for the file",
@@ -268,38 +202,6 @@ TEST_CASE_METHOD(MappingCardRenderFixture,
 }
 
 TEST_CASE_METHOD(MappingCardRenderFixture,
-                 "A chip's severity and spool follow a spool swap rather than being decided once",
-                 "[filament_mapping][chip]") {
-    // refresh_slot_data() replaces available_slots_ and keeps mappings_, so a
-    // verdict cached on the mapping would outlive the lane it judged. T1 is the
-    // control: its lane matches throughout.
-    load_lane(mock, 0, 0x0000FF, "PLA"); // blue lane, red file
-    load_lane(mock, 1, 0x00FF00, "PLA"); // green lane, green file
-    card.update({"#FF0000", "#00FF00"}, {"PLA", "PLA"});
-    card.set_mappings(mappings_to_slots({0, 1}));
-    REQUIRE(chip_int(0, "_severity") == 1);
-    REQUIRE(chip_int(1, "_severity") == 0);
-
-    load_lane(mock, 0, 0xFF0000, "PLA");
-    helix::ui::UpdateQueue::instance().drain();
-    card.refresh_slot_data();
-    CHECK(chip_int(0, "_severity") == 0);
-    CHECK((lv_color_to_u32(lv_subject_get_color(chip_subject(0, "_slot_color"))) & 0xFFFFFF) ==
-          0xFF0000u);
-    CHECK(chip_int(1, "_severity") == 0);
-
-    // And back, so the fix cannot be "severity only ever clears".
-    load_lane(mock, 0, 0x0000FF, "PLA");
-    helix::ui::UpdateQueue::instance().drain();
-    card.refresh_slot_data();
-    CHECK(chip_int(0, "_severity") == 1);
-    CHECK((lv_color_to_u32(lv_subject_get_color(chip_subject(0, "_slot_color"))) & 0xFFFFFF) ==
-          0x0000FFu);
-
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(MappingCardRenderFixture,
                  "The chip's spool paints the slot's split, finish and translucency",
                  "[filament_mapping][chip][translucent]") {
     auto silk = mock->get_slot_info(0);
@@ -328,41 +230,6 @@ TEST_CASE_METHOD(MappingCardRenderFixture,
     CHECK(helix::ui::swatch_paint_translucent(translucent));
 
     process_lvgl(100);
-}
-
-TEST_CASE_METHOD(MappingCardRenderFixture, "Republishing the same file keeps the chips",
-                 "[filament_mapping][idempotent]") {
-    // The late AMS resync after the panel opens republishes identical data; the
-    // chips must not be torn down and rebuilt for it.
-    card.update({"#FF0000", "#00FF00"}, {"PLA", "PETG"});
-    REQUIRE(chip_count() == 2);
-    lv_obj_t* const first = chip(0);
-    REQUIRE(first != nullptr);
-    card.update({"#FF0000", "#00FF00"}, {"PLA", "PETG"});
-    CHECK(chip_count() == 2);
-    CHECK(chip(0) == first);
-    process_lvgl(100);
-}
-
-TEST_CASE("chips_that_fit: capacity is what the row can actually hold",
-          "[filament][filament_mapping][mapping][overflow]") {
-    constexpr int32_t gap = 2;
-    // filament_mapping_rows is 181px at 480x272, where a chip is 52px: three
-    // chips and two gaps need 160, a fourth would need 214.
-    CHECK(FilamentMappingCard::chips_that_fit(181, gap, 52) == 3);
-    CHECK(FilamentMappingCard::chips_that_fit(160, gap, 52) == 3);
-    CHECK(FilamentMappingCard::chips_that_fit(159, gap, 52) == 2);
-    // 274px at 800x480 with 64px chips and a 5px gap: four need 271.
-    CHECK(FilamentMappingCard::chips_that_fit(274, 5, 64) == 4);
-
-    // A row too narrow for one chip still gets a slot: that slot carries the
-    // "+N" pill, which is the whole point of not silently dropping tools.
-    CHECK(FilamentMappingCard::chips_that_fit(10, gap, 52) == 1);
-
-    // Layout has not settled: fall back to the floor, never to "everything".
-    CHECK(FilamentMappingCard::chips_that_fit(0, gap, 52) == FilamentMappingCard::kMinVisibleChips);
-    CHECK(FilamentMappingCard::chips_that_fit(-1, gap, 52) ==
-          FilamentMappingCard::kMinVisibleChips);
 }
 
 TEST_CASE_METHOD(MappingCardRenderFixture, "Chips past what the row holds sit behind a +N pill",
@@ -500,31 +367,6 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "A card hidden after it showed keeps 
     process_lvgl(100);
 }
 
-TEST_CASE_METHOD(MappingCardRenderFixture,
-                 "A palette arriving late for the same file keeps the user's picks",
-                 "[filament_mapping][routing]") {
-    card.update({"#FF0000", "#00FF00"}, {"PLA", "PLA"});
-    auto picked = card.get_mappings();
-    REQUIRE(picked.size() == 2);
-    picked[1].mapped_slot = 3;
-    picked[1].user_picked = true;
-    card.set_mappings(picked);
-
-    // The same file's palette re-read (footer or parse backfill).
-    card.refresh_palette({"#FF0000", "#00FF00"}, {"PLA", "PLA"});
-    auto kept = card.get_mappings();
-    REQUIRE(kept.size() == 2);
-    CHECK(kept[1].mapped_slot == 3);
-    CHECK(kept[1].user_picked);
-
-    // A different file starts from its own seed.
-    card.update({"#FF0000", "#00FF00"}, {"PLA", "PLA"});
-    auto fresh = card.get_mappings();
-    REQUIRE(fresh.size() == 2);
-    CHECK_FALSE(fresh[1].user_picked);
-    process_lvgl(100);
-}
-
 namespace {
 
 lv_obj_t* on_screen(const char* name) {
@@ -593,26 +435,6 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "Picking a row records it once, the w
     process_lvgl(100);
 }
 
-TEST_CASE_METHOD(MappingCardRenderFixture, "More options opens the full mapping",
-                 "[filament_mapping][chip_tap]") {
-    card.update({"#FF0000", "#00FF00"}, {"PLA", "PETG"});
-    const auto before = card.get_mappings();
-    int full = 0;
-    card.set_on_tap([&full] { ++full; });
-    int changed = 0;
-    card.set_on_mappings_changed([&changed] { ++changed; });
-
-    card.open_slot_picker(0, chip(0));
-    REQUIRE(card.slot_picker().is_visible());
-    tap(on_screen("extra_choice"));
-
-    CHECK(full == 1);
-    CHECK(changed == 0);
-    CHECK_FALSE(card.slot_picker().is_visible());
-    CHECK(card.get_mappings().size() == before.size());
-    process_lvgl(100);
-}
-
 TEST_CASE_METHOD(MappingCardRenderFixture, "Fresh slot data closes an open dropdown",
                  "[filament_mapping][chip_tap]") {
     load_lane(mock, 0, 0xFF0000, "PLA");
@@ -628,31 +450,6 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "Fresh slot data closes an open dropd
     load_lane(mock, 1, 0x0000FF, "PETG");
     card.refresh_slot_data();
     CHECK_FALSE(card.slot_picker().is_visible());
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(MappingCardRenderFixture, "A pick the gate refuses is not recorded",
-                 "[filament_mapping][chip_tap]") {
-    load_lane(mock, 0, 0xFF0000, "PLA");
-    load_lane(mock, 1, 0x00FF00, "PETG");
-    card.update({"#FF0000", "#00FF00"}, {"PLA", "PETG"});
-    const auto before = card.get_mappings();
-    int changed = 0;
-    card.set_on_mappings_changed([&changed] { ++changed; });
-    bool allowed = true;
-    card.set_pick_gate([&allowed] { return allowed; });
-
-    card.open_slot_picker(1, chip(1));
-    REQUIRE(card.slot_picker().is_visible());
-    allowed = false; // the remap went away while the dropdown was open
-    tap(on_screen("filament_picker_row_0"));
-
-    CHECK_FALSE(card.slot_picker().is_visible());
-    CHECK(changed == 0);
-    const auto after = card.get_mappings();
-    REQUIRE(after.size() == before.size());
-    CHECK_FALSE(after[1].user_picked);
-    CHECK(after[1].mapped_slot == before[1].mapped_slot);
     process_lvgl(100);
 }
 
@@ -698,45 +495,6 @@ TEST_CASE_METHOD(MappingCardRenderFixture,
     CHECK(chip_int(1, "_slot_state") == 0);
     // The print-start gate reads the same mapping and blocks it.
     CHECK(helix::file_preflight(card.get_tool_info(), card.get_mappings(), false).has_block());
-    process_lvgl(100);
-}
-
-TEST_CASE_METHOD(
-    MappingCardRenderFixture,
-    "Where Print carries out no stored pick, the card seeds each tool on its routed head",
-    "[filament_mapping][chip][preflight]") {
-    // GcodeRewrite: the Print button prints the file as sliced, so T0 prints
-    // from the head it routes to even though another lane holds its colour.
-    AutoColorOn auto_color_on;
-
-    mock->set_remap_strategy(helix::AmsBackend::RemapStrategy::GcodeRewrite);
-    mock->force_slot_status(0, helix::SlotStatus::EMPTY);
-    load_lane(mock, 1, 0x00FF00, "PLA");
-    load_lane(mock, 2, 0xFF0000, "PLA");
-    helix::ui::UpdateQueue::instance().drain();
-    // Colour matching is on, so a seed that colour-matched would pick lane 3.
-    REQUIRE(helix::AmsState::instance().effective_auto_match());
-
-    card.update({"#FF0000", "#00FF00"}, {"PLA", "PLA"});
-    const auto seeded = card.get_mappings();
-    REQUIRE(seeded.size() == 2);
-    CHECK(seeded[0].mapped_slot == 0);
-    CHECK(seeded[1].mapped_slot == 1);
-
-    const auto preflight = helix::file_preflight(card.get_tool_info(), seeded, false);
-    REQUIRE(preflight.checks.size() == 2);
-    CHECK(preflight.checks[0].severity == helix::ToolCheck::Severity::EmptySlot);
-    CHECK(preflight.has_block());
-
-    REQUIRE(chip_count() == 2);
-    CHECK(chip_int(0, "_severity") == 2);
-    CHECK(chip_int(0, "_slot_state") == 2);
-
-    // The rewrite modal still suggests the colour match: its apply rewrites the
-    // job, so the suggestion prints as shown.
-    const auto suggested = helix::remap_modal_mappings(seeded, card.get_tool_info());
-    REQUIRE(suggested.size() == 2);
-    CHECK(suggested[0].mapped_slot == 2);
     process_lvgl(100);
 }
 

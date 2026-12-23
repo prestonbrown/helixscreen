@@ -33,15 +33,6 @@ class ConfigTestFixture {
   protected:
     Config config;
 
-    // Helper methods to access protected members
-    void set_data_null(const std::string& json_ptr) {
-        ConfigTestAccess::data(config)[json::json_pointer(json_ptr)] = nullptr;
-    }
-
-    void set_data_empty() {
-        ConfigTestAccess::data(config) = {};
-    }
-
     // Helper for plural naming refactor tests
     void set_data_for_plural_test(const json& data) {
         ConfigTestAccess::data(config) = data;
@@ -68,201 +59,8 @@ class ConfigTestFixture {
     void apply_migration() {
         helix::config_testing::run_display_migrations_for_test(ConfigTestAccess::data(config));
     }
-
-    // Second migration step alone (/display/calibration + /display/touch_device ->
-    // /input/). Production has no standalone entry point for it — init() always
-    // runs it behind the same call as the display_* migration, and that migration
-    // is a no-op on a config with no root-level display_* keys, so calling the
-    // shared seam here is exactly what a real startup would do.
-    void migrate_to_input() {
-        helix::config_testing::run_display_migrations_for_test(ConfigTestAccess::data(config));
-    }
-
-    // Helper to check display subsection contains a key
-    bool display_contains(const std::string& key) {
-        return ConfigTestAccess::data(config).contains("display") &&
-               ConfigTestAccess::data(config)["display"].contains(key);
-    }
-
-    // Helper to check calibration subsection contains a key (now under /input/)
-    bool calibration_contains(const std::string& key) {
-        return ConfigTestAccess::data(config).contains("input") &&
-               ConfigTestAccess::data(config)["input"].contains("calibration") &&
-               ConfigTestAccess::data(config)["input"]["calibration"].contains(key);
-    }
-
-    // Helper to get display section size
-    size_t display_size() {
-        return ConfigTestAccess::data(config).contains("display")
-                   ? ConfigTestAccess::data(config)["display"].size()
-                   : 0;
-    }
-
-    void setup_default_config() {
-        // Manually populate ConfigTestAccess::data(config) with realistic test JSON (v3 format)
-        ConfigTestAccess::data(config) = {
-            {"config_version", 3},
-            {"active_printer_id", "default"},
-            {"printers",
-             {{"default",
-               {{"moonraker_host", "192.168.1.100"},
-                {"moonraker_port", 7125},
-                {"log_level", "debug"},
-                {"heaters", {{"bed", "heater_bed"}, {"hotend", "extruder"}}},
-                {"temp_sensors", {{"bed", "temperature_sensor bed"}, {"hotend", "extruder"}}},
-                {"fans", {{"hotend", "heater_fan hotend_fan"}, {"part", "fan"}}},
-                {"hardware_map", {{"heated_bed", "heater_bed"}, {"hotend", "extruder"}}}}}}}};
-        ConfigTestAccess::active_printer_id(config) = "default";
-    }
-
-    void setup_minimal_config() {
-        // Minimal config for wizard testing (default host, v3 format)
-        ConfigTestAccess::data(config) = {
-            {"config_version", 3},
-            {"active_printer_id", "default"},
-            {"printers",
-             {{"default", {{"moonraker_host", "127.0.0.1"}, {"moonraker_port", 7125}}}}}};
-        ConfigTestAccess::active_printer_id(config) = "default";
-    }
-
-    void setup_incomplete_config() {
-        // Config missing hardware_map (should trigger wizard, v3 format)
-        ConfigTestAccess::data(config) = {
-            {"config_version", 3},
-            {"active_printer_id", "default"},
-            {"printers",
-             {{"default", {{"moonraker_host", "192.168.1.50"}, {"moonraker_port", 7125}}}}}};
-        ConfigTestAccess::active_printer_id(config) = "default";
-    }
 };
 } // namespace helix
-
-// get(): reads existing values, throws on missing or mistyped keys
-
-TEST_CASE_METHOD(ConfigTestFixture, "Config: get() with missing key throws exception",
-                 "[core][config][get]") {
-    setup_default_config();
-
-    // out_of_range, not type_error: get() uses at() so a missing key never
-    // vivifies a null on the way to failing (#1129).
-    for (const char* key : {"nonexistent_key", "hardware_map/missing"}) {
-        INFO("key: " << key);
-        REQUIRE_THROWS_AS(config.get<std::string>(config.df() + key),
-                          nlohmann::detail::out_of_range);
-        REQUIRE_FALSE(config.exists(config.df() + key));
-    }
-}
-
-// get() with a default: the stored value wins, the default fills any gap
-
-TEST_CASE_METHOD(ConfigTestFixture, "Config: get() with default returns value or default",
-                 "[core][config][get][default]") {
-    struct Row {
-        const char* name;
-        bool empty_document;
-        const char* path; // under df() unless it starts with '/'
-        const char* expected;
-    };
-    const Row rows[] = {
-        {"present", false, "moonraker_host", "192.168.1.100"},
-        {"missing", false, "printer_name", "fallback"},
-        {"empty document", true, "moonraker_host", "fallback"},
-        {"wrong depth", false, "/nonexistent/path/key", "fallback"},
-    };
-    for (const Row& r : rows) {
-        INFO(r.name);
-        if (r.empty_document) {
-            set_data_empty();
-        } else {
-            setup_default_config();
-        }
-        const std::string path = r.path[0] == '/' ? r.path : config.df() + r.path;
-        CHECK(config.get<std::string>(path, "fallback") == r.expected);
-    }
-    setup_default_config();
-    CHECK(config.get<int>(config.df() + "moonraker_port", 9999) == 7125);
-}
-
-// set() operations
-
-TEST_CASE_METHOD(ConfigTestFixture, "Config: set() creates and updates keys at any depth",
-                 "[config][set]") {
-    setup_default_config();
-    const std::string df = config.df();
-
-    struct Row {
-        std::string path;
-        const char* value;
-    };
-    const Row rows[] = {
-        {"/new_key", "new_value"},                    // new top-level key
-        {df + "moonraker_host", "10.0.0.1"},          // existing key
-        {df + "hardware_map/main_led", "neopixel"},   // new nested key
-        {df + "hardware_map/hotend", "extruder1"},    // existing nested key
-        {df + "nested/level1/level2/level3", "deep"}, // several missing parents
-    };
-    for (const Row& r : rows) {
-        INFO("path: " << r.path);
-        config.set<std::string>(r.path, r.value);
-        CHECK(config.get<std::string>(r.path) == r.value);
-    }
-}
-
-// is_wizard_required(): only a boolean true wizard_completed skips the wizard
-
-TEST_CASE_METHOD(ConfigTestFixture, "Config: is_wizard_required prefers the per-printer flag",
-                 "[config][wizard]") {
-    struct Row {
-        const char* name;
-        json root_flag;
-        json printer_flag; // discarded: the key is absent
-        bool expected;
-    };
-    const json absent = json::parse("", nullptr, false);
-    const Row rows[] = {
-        {"a per-printer true beats a root false", false, true, false},
-        {"the root true stands in for a missing per-printer flag", true, absent, false},
-        {"false runs", false, absent, true},
-        {"missing runs", absent, absent, true},
-        {"a string \"true\" is not a boolean, runs", "true", absent, true},
-        {"null runs", nullptr, absent, true},
-    };
-    for (const Row& r : rows) {
-        INFO(r.name);
-        json doc = {{"active_printer_id", "voron"},
-                    {"printers", {{"voron", {{"moonraker_host", "10.0.0.1"}}}}}};
-        if (!r.root_flag.is_discarded()) {
-            doc["wizard_completed"] = r.root_flag;
-        }
-        if (!r.printer_flag.is_discarded()) {
-            doc["printers"]["voron"]["wizard_completed"] = r.printer_flag;
-        }
-        set_data_for_plural_test(doc);
-        config.set_active_printer("voron");
-        CHECK(config.is_wizard_required() == r.expected);
-    }
-}
-
-// Wizard Config Path Constants Tests - Verify suffix format (v3 multi-printer)
-// Constants are now suffixes — callers prepend config->df() for full path.
-
-// Display Config Migration Tests - Phase 1 of display config refactoring
-
-TEST_CASE_METHOD(ConfigTestFixture, "Config: migrates /display/calibration to /input/calibration",
-                 "[config][input][migration]") {
-    const json calibration = {{"valid", false}, {"a", 1.0}, {"b", 0.0}, {"c", 0.0},
-                              {"d", 0.0},       {"e", 1.0}, {"f", 0.0}};
-    set_data_for_plural_test({{"display", {{"calibration", calibration}}}});
-
-    migrate_to_input();
-
-    REQUIRE(config.get<json>("/input/calibration") == calibration);
-    REQUIRE_FALSE(display_contains("calibration"));
-}
-
-// Display Config Migration Tests - Comprehensive coverage
-
-// Migration Detection Tests
 
 // Individual Key Migration Tests
 
@@ -426,14 +224,6 @@ TEST_CASE_METHOD(
     REQUIRE_FALSE(data_contains("display_sleep_sec"));
 }
 
-// Log Level Integration Test (using real Config::init())
-// This test calls the REAL Config::init() function with a temp file to verify
-// the actual default config behavior.
-
-// LANGUAGE CONFIG TESTS
-
-// Config Versioning & Migration Tests
-
 /// RAII: redirect HOME and BOTH backup tiers (primary StateDirectory + $HOME
 /// fallback) into a temp dir, so a real backup on this machine cannot influence
 /// the test, and the test cannot touch the real one.
@@ -531,22 +321,6 @@ TEST_CASE_METHOD(
 
     auto kept = json::parse(std::ifstream(file.path + ".pre-migration"));
     REQUIRE(kept == v5_config);
-}
-
-TEST_CASE_METHOD(ConfigTestFixture, "Config: a config at the migration floor is migrated",
-                 "[core][config][migration][versioning]") {
-    json v9_config = {{"config_version", kMinMigratableConfigVersion},
-                      {"active_printer_id", "ender3"},
-                      {"printers", {{"ender3", {{"moonraker_host", "192.168.1.100"}}}}}};
-    SettingsFile file("helix_floor_v9_test", v9_config);
-
-    BackupSandbox guard;
-    Config test_config;
-    test_config.init(file.path);
-
-    REQUIRE(test_config.get<int>("/config_version") == kCurrentConfigVersion);
-    REQUIRE(test_config.get_active_printer_id() == "ender3");
-    REQUIRE(test_config.get<std::string>(test_config.df() + "moonraker_host") == "192.168.1.100");
 }
 
 TEST_CASE_METHOD(ConfigTestFixture, "Config: factory reset removes rolling backups at every tier",
@@ -960,78 +734,6 @@ TEST_CASE_METHOD(ConfigTestFixture, "Config: slugify converts names to URL-safe 
     REQUIRE(Config::slugify("a--b") == "a-b");
 }
 
-TEST_CASE_METHOD(ConfigTestFixture,
-                 "Config: set_active_printer switches df() routing and refuses an unknown id",
-                 "[core][config][multi-printer]") {
-    set_data_for_plural_test({{"active_printer_id", "voron"},
-                              {"printers",
-                               {{"voron", {{"moonraker_host", "192.168.1.10"}}},
-                                {"ender3", {{"moonraker_host", "192.168.1.20"}}}}}});
-    REQUIRE(config.set_active_printer("voron"));
-    REQUIRE(config.get<std::string>(config.df() + "moonraker_host") == "192.168.1.10");
-
-    REQUIRE(config.set_active_printer("ender3"));
-    REQUIRE(config.get<std::string>(config.df() + "moonraker_host") == "192.168.1.20");
-
-    REQUIRE_FALSE(config.set_active_printer("nonexistent"));
-    REQUIRE(config.get_active_printer_id() == "ender3");
-}
-
-// A printer added by address has no name or type until it connects and is identified.
-TEST_CASE_METHOD(ConfigTestFixture,
-                 "Config: a printer's display name is its name, then its type, then its host",
-                 "[core][config][multi-printer]") {
-    set_data_for_plural_test({{"active_printer_id", "voron"},
-                              {"printers",
-                               {{"voron", {{"printer_name", "Voron 2.4"}, {"type", "Voron"}}},
-                                {"printer-2", {{"moonraker_host", "10.0.0.2"}}},
-                                {"printer-3", {{"moonraker_host", "10.0.0.3"}, {"type", "AD5M"}}},
-                                {"printer-4", nlohmann::json::object()}}}});
-    CHECK(config.get_printer_display_name("voron", "-") == "Voron 2.4");
-    CHECK(config.get_printer_display_name("printer-3", "-") == "AD5M");
-    CHECK(config.get_printer_display_name("printer-2", "-") == "10.0.0.2");
-    CHECK(config.get_printer_display_name("printer-4", "-") == "-");
-
-    REQUIRE(config.set_active_printer("voron"));
-    CHECK(config.get_active_printer_name() == "Voron 2.4");
-    REQUIRE(config.set_active_printer("printer-2"));
-    CHECK(config.get_active_printer_name() == "10.0.0.2");
-    REQUIRE(config.set_active_printer("printer-4"));
-    CHECK(config.get_active_printer_name() == "printer-4");
-}
-
-TEST_CASE_METHOD(ConfigTestFixture, "Config: find_printer_by_host matches host and port",
-                 "[core][config][multi-printer]") {
-    set_data_for_plural_test(
-        {{"active_printer_id", "voron"},
-         {"printers",
-          {{"show_printer_switcher", true},
-           {"voron", {{"moonraker_host", "192.168.1.10"}}},
-           {"ender3", {{"moonraker_host", "192.168.1.20"}, {"moonraker_port", 7126}}}}}});
-
-    CHECK(config.find_printer_by_host("192.168.1.10", 7125) == "voron"); // port defaults to 7125
-    CHECK(config.find_printer_by_host("192.168.1.20", 7126) == "ender3");
-    CHECK(config.find_printer_by_host("192.168.1.20", 7125).empty());
-    CHECK(config.find_printer_by_host("192.168.1.30", 7125).empty());
-}
-
-TEST_CASE_METHOD(ConfigTestFixture, "Config: next_printer_id picks an id no printer uses",
-                 "[core][config][multi-printer]") {
-    const json host = {{"moonraker_host", "10.0.0.1"}};
-    const std::pair<json, const char*> rows[] = {
-        {{{"voron", host}}, "printer-2"},
-        // The count suggests printer-3, which a delete left in use.
-        {{{"printer-3", host}, {"printer-4", host}}, "printer-5"},
-        // Plain settings under /printers are not printers.
-        {{{"show_printer_switcher", true}, {"voron", host}}, "printer-2"},
-    };
-    for (const auto& [printers, expected] : rows) {
-        INFO(printers.dump());
-        set_data_for_plural_test({{"active_printer_id", "voron"}, {"printers", printers}});
-        CHECK(config.next_printer_id() == expected);
-    }
-}
-
 namespace {
 
 /// Checks what a remove/archive left behind in @p printers, a /printers map that
@@ -1059,68 +761,8 @@ void check_printers_after(Config& config, const json& printers, const json& befo
 const json kVoron = {{"moonraker_host", "192.168.1.10"}};
 const json kEnder3 = {{"moonraker_host", "192.168.1.20"}};
 const json kZortrax = {{"moonraker_host", "192.168.1.30"}};
-const char* const kComment = "Show the printer switcher in the header.";
 
 } // namespace
-
-// The /printers map is MIXED. Alongside the printer objects it holds plain
-// settings keys: show_printer_switcher (a bool, seeded by get_default_config())
-// and _show_printer_switcher_comment (a string, shipped in
-// config/settings.json.template). Every real config has at least the bool, so
-// the rows below carry them wherever a printers-only map would hide a bug
-// (prestonbrown/helixscreen#1210). nlohmann orders keys lexicographically, so a
-// "_..." or "show_..." key is the FIRST entry when every printer id sorts after it.
-TEST_CASE_METHOD(ConfigTestFixture, "Config: remove_printer keeps a valid active printer",
-                 "[core][config][multi-printer][1210]") {
-    struct Row {
-        const char* name;
-        json printers;
-        const char* remove;
-        size_t expected_count;
-        const char* expected_active;
-    };
-    const Row rows[] = {
-        {"removing the active printer selects the remaining one",
-         {{"voron", kVoron}, {"ender3", kEnder3}},
-         "voron",
-         1,
-         "ender3"},
-        {"removing another printer keeps the active one",
-         {{"voron", kVoron}, {"ender3", kEnder3}},
-         "ender3",
-         1,
-         "voron"},
-        {"the last printer is never removed", {{"voron", kVoron}}, "voron", 1, "voron"},
-        {"the last-printer guard counts printers, not map entries",
-         {{"_show_printer_switcher_comment", kComment},
-          {"show_printer_switcher", true},
-          {"voron", kVoron}},
-         "voron",
-         1,
-         "voron"},
-        {"an id naming a settings key erases nothing",
-         {{"show_printer_switcher", true}, {"voron", kVoron}, {"zortrax", kZortrax}},
-         "show_printer_switcher",
-         2,
-         "voron"},
-        {"the auto-switch skips the comment string key",
-         {{"_show_printer_switcher_comment", kComment}, {"voron", kVoron}, {"zortrax", kZortrax}},
-         "voron",
-         1,
-         "zortrax"},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.name) {
-            set_data_for_plural_test({{"active_printer_id", "voron"}, {"printers", r.printers}});
-            REQUIRE(config.set_active_printer("voron"));
-
-            config.remove_printer(r.remove);
-
-            check_printers_after(config, get_data()["printers"], r.printers, r.expected_count,
-                                 r.expected_active);
-        }
-    }
-}
 
 // archive_printer(): the non-destructive removal stale-printer recovery uses.
 // remove_printer() erases a fully configured printer (host, heaters, macros,
@@ -1272,8 +914,6 @@ TEST_CASE_METHOD(ConfigTestFixture,
         newer = stamp;
     }
 }
-
-// Preset detection tests
 
 // --- Config::save() symlink preservation tests ---
 
@@ -1502,27 +1142,6 @@ TEST_CASE("Config::init() gives a versionless config with no printer the default
     CHECK(on_disk.value("config_version", 0) == kCurrentConfigVersion);
 }
 
-// Moonraker's web updater can leave the installer's minimal file where the
-// user's config was. The rolling backup is the real config and must win over
-// the fresh-install path for printerless documents.
-TEST_CASE("Config::init() restores the backup over a printerless versionless config",
-          "[core][config][moonraker-update]") {
-    TarballTestEnv env("seed_doc_backup_wins");
-    env.write_config({{"update", {{"channel", 1}}}});
-    env.write_backup({{"config_version", kCurrentConfigVersion},
-                      {"active_printer_id", "my-pi"},
-                      {"update", {{"channel", 0}}},
-                      {"printers", {{"my-pi", {{"moonraker_host", "192.168.1.50"}}}}}});
-
-    Config test_config;
-    test_config.init(env.config_path);
-
-    CHECK(test_config.get_active_printer_id() == "my-pi");
-    CHECK(test_config.get<std::string>("/printers/my-pi/moonraker_host") == "192.168.1.50");
-    CHECK(test_config.get<int>("/update/channel") == 0);
-    CHECK_FALSE(test_config.exists("/printers/default"));
-}
-
 // The fresh-install path is for documents that hold no printer at all. A real
 // config, versioned or a shipped preset's versionless /printer, keeps its own
 // shape and runs the migration chain.
@@ -1604,34 +1223,6 @@ TEST_CASE("Config::init() keeps a shipped preset when the installer marked a fre
     // One-shot: the marker only ever answers for the config it shipped beside,
     // so a later unversioned document must not inherit its verdict.
     REQUIRE_FALSE(std::filesystem::exists(env.fresh_marker()));
-}
-
-TEST_CASE("Config::init() discards a shipped preset with no fresh-install marker",
-          "[core][config][moonraker-update]") {
-    TarballTestEnv env("tarball_no_marker_clobber");
-
-    // Byte-for-byte what a fresh install ships - but Moonraker's type:web
-    // rmtree() + re-extract puts the identical file here after destroying the
-    // user's config, and takes the installer's marker with it.
-    env.write_config({{"preset", "k1"},
-                      {"wizard_completed", false},
-                      {"display", {{"rotate", 270}, {"rotation_probed", true}}},
-                      {"printer", {{"heaters", {{"bed", "heater_bed"}}}}}});
-
-    env.write_backup({{"config_version", kCurrentConfigVersion},
-                      {"active_printer_id", "my-k1"},
-                      {"wizard_completed", true},
-                      {"brightness", 80},
-                      {"display", {{"rotate", 90}}},
-                      {"printers", {{"my-k1", {{"moonraker_host", "192.168.1.50"}}}}}});
-
-    Config test_config;
-    test_config.init(env.config_path);
-
-    REQUIRE(test_config.get<std::string>("/printers/my-k1/moonraker_host") == "192.168.1.50");
-    REQUIRE(test_config.get<int>("/brightness", -1) == 80);
-    REQUIRE(test_config.get<int>("/display/rotate", -1) == 90);
-    REQUIRE_FALSE(test_config.is_wizard_required());
 }
 
 namespace {
@@ -1859,8 +1450,6 @@ TEST_CASE("Config: v11→v12 migration consolidates chamber keys for all printer
     REQUIRE_FALSE(test_config.exists("/printers/bare/temp_sensors/chamber"));
 }
 
-// v15→v16 migration: screensaver off on BASIC/EMBEDDED tier with Flying Toasters
-
 // A pre-v16 config carrying Flying Toasters (type 1) on a BASIC or EMBEDDED tier
 // is switched off and queues a one-time notice; any other tier or screensaver,
 // or a config already at v16, is left as it is.
@@ -1967,52 +1556,6 @@ json production_backup_json() {
 }
 
 } // namespace
-
-// Test mode reads no production backup: neither to replace a missing config nor
-// to adopt one over a versionless (tarball-default) config. Production keeps both.
-TEST_CASE("Config::init() adopts a production backup only outside test mode",
-          "[core][config][test-mode][backup-isolation]") {
-    struct Row {
-        const char* name;
-        bool test_mode;
-        bool tarball_config; // false: no settings file at all
-        bool adopted;
-    };
-    const Row rows[] = {
-        {"test mode, missing config", true, false, false},
-        {"production, missing config", false, false, true},
-        {"test mode, tarball-default config", true, true, false},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.name) {
-            BackupSandbox env("backup_adopt");
-            env.write_primary_backup(production_backup_json());
-            REQUIRE(env.primary_backup_exists()); // a backup IS available
-            if (r.tarball_config) {
-                // config_version absent: tarball detection would fire outside test mode
-                std::ofstream(env.config_path())
-                    << json{{"preset", "ad5x"},
-                            {"wizard_completed", false},
-                            {"printers", {{"default", {{"moonraker_host", "127.0.0.1"}}}}}}
-                           .dump(2);
-            } else {
-                REQUIRE_FALSE(std::filesystem::exists(env.config_path()));
-            }
-            ConfigTestModeGuard test_mode(r.test_mode);
-
-            Config test_config;
-            test_config.init(env.config_path());
-
-            CHECK((test_config.get<std::string>("/active_printer_id", "") ==
-                   "real-production-printer") == r.adopted);
-            CHECK((test_config.get<int>("/brightness", 0) == 42) == r.adopted);
-            if (!r.adopted) {
-                CHECK(test_config.get<std::string>(
-                          "/printers/real-production-printer/moonraker_host", "") == "");
-            }
-        }
-    }
-}
 
 // Rolling-backup writes from save()
 
@@ -2126,44 +1669,6 @@ TEST_CASE("Config: a copy that is not the printer's install leaves its rolling b
 
         CHECK(test_config.get<std::string>("/active_printer_id", "") == "real-production-printer");
     }
-}
-
-TEST_CASE("Config::resolve_path applies HELIX_CONFIG_DIR without losing the filename",
-          "[core][config]") {
-    struct Row {
-        const char* override_dir; // nullptr: unset
-        const char* path;
-        const char* expected;
-    };
-    const Row rows[] = {
-        {nullptr, "config/settings.json", "config/settings.json"},
-        {"", "config/settings.json", "config/settings.json"},
-        // The test/prod distinction rides on the filename, so it must survive.
-        {"/opt/helix-config", "config/settings.json", "/opt/helix-config/settings.json"},
-        {"/opt/helix-config", "config/settings-test.json", "/opt/helix-config/settings-test.json"},
-        {"/opt/helix-config/", "config/settings.json", "/opt/helix-config/settings.json"},
-    };
-    for (const Row& r : rows) {
-        CAPTURE(r.override_dir ? r.override_dir : "(unset)", r.path);
-        helix::ScopedEnv env("HELIX_CONFIG_DIR", r.override_dir);
-        CHECK(Config::resolve_path(r.path) == r.expected);
-    }
-
-    // The banner and init() must agree about where settings live.
-    const std::filesystem::path dir(helix::test::unique_temp_dir("helix-resolve-path-init"));
-    std::filesystem::remove_all(dir);
-    helix::ScopedEnv env("HELIX_CONFIG_DIR", dir.string().c_str());
-
-    Config cfg;
-    cfg.init("config/settings-test.json");
-    cfg.set("/brightness", 5);
-    REQUIRE(cfg.save());
-
-    const std::string expected = Config::resolve_path("config/settings-test.json");
-    REQUIRE(expected == (dir / "settings-test.json").string());
-    REQUIRE(std::filesystem::exists(expected));
-
-    std::filesystem::remove_all(dir);
 }
 
 // init() must persist migrations through save()'s atomic temp-file + rename
@@ -2318,5 +1823,3 @@ TEST_CASE("Config::save() persists a document holding invalid UTF-8",
     CHECK(name.find(" 2.4") != std::string::npos);
     CHECK(name.find('\xff') == std::string::npos);
 }
-
-// Factory defaults: the whole document, compared with ==

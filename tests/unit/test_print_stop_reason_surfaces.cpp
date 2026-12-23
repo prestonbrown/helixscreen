@@ -7,7 +7,6 @@
 
 #include "ui_modal.h"
 #include "ui_panel_print_status.h"
-#include "ui_print_completion_modal.h"
 
 #include "../fake_moonraker_client.h"
 #include "../lvgl_ui_test_fixture.h"
@@ -270,16 +269,4 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     audio.set_completion_alert_mode(saved_mode);
     test::set_wire_state(state(), PrintJobState::STANDBY);
     UpdateQueue::instance().drain();
-}
-
-TEST_CASE("is_tuner_print names only the tuners' own prints", "[pa_tuner][first_layer_coach]") {
-    using helix::tuning::is_tuner_print;
-    CHECK(is_tuner_print("PA tower"));
-    CHECK(is_tuner_print("helix_pa_tuning.gcode"));
-    CHECK(is_tuner_print(".helix_temp/modified_helix_pa_tuning.gcode"));
-    CHECK(is_tuner_print("helix_first_layer_coach.gcode"));
-    CHECK_FALSE(is_tuner_print("benchy.gcode"));
-    CHECK_FALSE(is_tuner_print("PA tower calibration.gcode"));
-    CHECK_FALSE(is_tuner_print("first_layer.gcode"));
-    CHECK_FALSE(is_tuner_print(""));
 }

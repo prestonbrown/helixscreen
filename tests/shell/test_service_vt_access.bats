@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The helixscreen.service ExecStartPre that lets the service user open its VT
 # (#955): group write on /dev/tty0 and the foreground VT, other untouched, and
 # startup goes on whatever the step hits.

@@ -25,8 +25,7 @@ namespace print_status_panel_test {
 
 using helix::ui::UpdateQueue;
 
-/// Owns a real PrintStatusPanel built from production XML (same shape as
-/// test_print_status_metadata_strip_fit.cpp's fixture).
+/// Owns a real PrintStatusPanel built from production XML.
 ///
 /// A local PrintStatusPanel whose destructor runs leaves its helix-xml
 /// subject registrations dangling for the rest of the process; poking

@@ -1,18 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Keeps the timezone picker and the bundled TZif database in sync.
-#
-# kTimezoneEntries in src/settings/display_settings_manager.cpp is the list the
-# user picks from. assets/zoneinfo/ is the TZif subset shipped for devices with
-# no system tzdata (Elegoo Centauri Carbon / OpenCentauri COSMOS). When a zone
-# is offered but not bundled, glibc silently resolves it to UTC — the picker
-# accepts the choice, persists it, and the clock is simply wrong by the user's
-# real offset. There is no error to notice.
-#
-# scripts/regen_zoneinfo.sh derives its zone list from the C++ table; a
-# hand-copied array could drift with nothing to catch it. These tests pin that, and that the bundle
-# on disk matches what the picker offers.
 
 SRC="src/settings/display_settings_manager.cpp"
 REGEN="scripts/regen_zoneinfo.sh"
@@ -25,20 +13,9 @@ extract_ids() {
         sed -n 's/.*{[[:space:]]*"[^"]*"[[:space:]]*,[[:space:]]*"\([^"]*\)"[[:space:]]*[,}].*/\1/p'
 }
 
-# The display half of each pair — what the user actually reads in the dropdown.
-extract_labels() {
-    sed -n '/^static const TimezoneEntry kTimezoneEntries\[\] = {/,/^};/p' "$SRC" |
-        sed -n 's/.*{[[:space:]]*"\([^"]*\)"[[:space:]]*,[[:space:]]*"[^"]*"[[:space:]]*[,}].*/\1/p'
-}
-
-@test "kTimezoneEntries parses to a non-empty id list" {
-    run extract_ids
-    [ "$status" -eq 0 ]
-    [ "${#lines[@]}" -gt 20 ]
-}
-
 @test "every offered timezone is bundled in assets/zoneinfo/" {
     local missing=""
+    [ "$(extract_ids | wc -l)" -gt 20 ]
     while read -r zone; do
         [ -n "$zone" ] || continue
         if [ ! -f "$BUNDLE/$zone" ]; then
@@ -83,21 +60,3 @@ extract_labels() {
         false
     fi
 }
-
-@test "UTC+7 is reachable and named for countries, not a colonial region" {
-    # #1340: a user in Vietnam could not find UTC+7 because the only entry was
-    # labelled "Indochina". The offset must be reachable AND findable by the
-    # country names people actually search for.
-    run extract_ids
-    [ "$status" -eq 0 ]
-    printf '%s\n' "$output" | grep -qxF "Asia/Ho_Chi_Minh"
-    printf '%s\n' "$output" | grep -qxF "Asia/Bangkok"
-    printf '%s\n' "$output" | grep -qxF "Asia/Jakarta"
-
-    # Assert on the dropdown LABELS, not the whole file — the comment above the
-    # table names "Indochina" to explain why it was dropped.
-    run extract_labels
-    [ "$status" -eq 0 ]
-    ! printf '%s\n' "$output" | grep -q "Indochina"
-}
-

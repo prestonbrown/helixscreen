@@ -61,15 +61,4 @@ inline BeltResponse windowed(const BeltResponse& full, BeltSweepWindow window, f
     return BeltResponse{windowed(full.xyz, window, floor), windowed(full.in_plane, window, floor)};
 }
 
-/// Every bin of both curves moved by `hz`: a capture's shape at another tension.
-inline BeltResponse shifted(const BeltResponse& r, float hz) {
-    BeltResponse out = r;
-    for (BeltCurve* c : {&out.xyz, &out.in_plane}) {
-        for (auto& bin : *c) {
-            bin.first += hz;
-        }
-    }
-    return out;
-}
-
 } // namespace helix::calibration::test

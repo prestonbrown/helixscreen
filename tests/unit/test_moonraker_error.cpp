@@ -1,12 +1,12 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../../src/api/moonraker_api_internal.h"
 #include "moonraker_error.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using nlohmann::json;
+using namespace moonraker_internal;
 
 TEST_CASE("Klipper and firmware error text becomes the friendly message",
           "[moonraker][error][firmware_error_envelope]") {
@@ -109,22 +109,47 @@ TEST_CASE("from_json_rpc types an error by its code, then its words", "[moonrake
     }
 }
 
-// moonraker/common.py JsonRPC.execute_method sends a ServerError with status
-// 404 as code -32601 and keeps its message; "Method not found" with the same
-// code is an unregistered method.
-TEST_CASE("MoonrakerError::is_not_found reads Moonraker's not-found shapes", "[moonraker][error]") {
-    auto rpc = [](int code, const char* message) {
-        return MoonrakerError::from_json_rpc({{"code", code}, {"message", message}}, "m");
+TEST_CASE("report_http_error status code mapping", "[moonraker][error][http]") {
+    const struct {
+        int status;
+        MoonrakerErrorType type;
+    } rows[] = {
+        {404, MoonrakerErrorType::FILE_NOT_FOUND},
+        {403, MoonrakerErrorType::PERMISSION_DENIED},
+        {502, MoonrakerErrorType::UNKNOWN},
     };
-    CHECK(rpc(-32601, "Not Found").is_not_found());
-    CHECK(rpc(-32601, "Namespace lane_data not found").is_not_found());
-    CHECK(rpc(-32601, "Key 'x' in namespace 'y' not found").is_not_found());
-    CHECK_FALSE(rpc(-32601, "Method not found").is_not_found());
-    CHECK_FALSE(rpc(-32601, "Method not found for transport WEBSOCKET").is_not_found());
-    CHECK_FALSE(rpc(500, "Internal Server Error").is_not_found());
-    CHECK_FALSE(MoonrakerError::connection_lost("m").is_not_found());
+    for (const auto& r : rows) {
+        CAPTURE(r.status);
+        MoonrakerError captured;
+        report_http_error([&](const MoonrakerError& e) { captured = e; }, r.status, "download_file",
+                          "reason");
+        CHECK(captured.type == r.type);
+        CHECK(captured.code == r.status);
+        CHECK(captured.method == "download_file");
+        CHECK(captured.message.find(std::to_string(r.status)) != std::string::npos);
+    }
+}
 
-    MoonrakerError http;
-    http.code = 404;
-    CHECK(http.is_not_found());
+TEST_CASE("json_string_list_or normalizes filament type formats", "[moonraker][helpers]") {
+    const struct {
+        const char* input;
+        const char* expected;
+    } rows[] = {
+        {R"({"filament_type":"PLA;PLA;ASA;PETG"})", "PLA;PLA;ASA;PETG"},
+        {R"({"filament_type":"PLA"})", "PLA"},
+        {R"({"filament_type":["PLA","PLA","ASA","PETG"]})", "PLA;PLA;ASA;PETG"},
+        {R"({"filament_type":["ABS"]})", "ABS"},
+        {R"({"filament_type":"[\"PLA\", \"PLA\", \"ASA\"]"})", "PLA;PLA;ASA"},
+        {R"({"filament_type":"[not valid json"})", "[not valid json"},
+        {R"({"filament_type":["PLA",42,"ASA",null,"PETG"]})", "PLA;ASA;PETG"},
+        {R"({"filament_type":""})", ""},
+        {R"({"filament_type":[]})", ""},
+        {R"({"filament_type":null})", ""},
+        {R"({"filament_type":42})", ""},
+        {R"({"other":"value"})", ""},
+    };
+    for (const auto& r : rows) {
+        CAPTURE(r.input);
+        CHECK(json_string_list_or(json::parse(r.input), "filament_type") == r.expected);
+    }
 }

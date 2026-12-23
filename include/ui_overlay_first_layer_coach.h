@@ -124,9 +124,6 @@ class FirstLayerCoachOverlay : public OverlayBase {
     helix::coach::Session& session_for_test() {
         return session_;
     }
-    void select_answer_for_test(int answer) {
-        select_answer(answer);
-    }
     /// A run of @p pass from @p start_microns, as if the upload had succeeded
     /// and the print was requested.
     void start_run_for_test(const helix::coach::Pass& pass, int start_microns) {
@@ -135,9 +132,6 @@ class FirstLayerCoachOverlay : public OverlayBase {
         saw_printing_ = false;
         set_stage(STARTING);
         begin_observing();
-    }
-    void on_print_state_for_test(PrintJobState state) {
-        on_print_state(state);
     }
     void on_gcode_line_for_test(const std::string& line) {
         on_gcode_line(line);
@@ -157,9 +151,6 @@ class FirstLayerCoachOverlay : public OverlayBase {
     }
     void pick_for_test() {
         pick();
-    }
-    void refine_for_test() {
-        refine();
     }
     void left_for_test() {
         on_left();

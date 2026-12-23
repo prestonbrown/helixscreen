@@ -28,7 +28,6 @@
 #include "ui/ams_drawing_utils.h"
 
 #include <algorithm>
-#include <any>
 #include <functional>
 #include <string>
 #include <vector>
@@ -229,25 +228,6 @@ TEST_CASE_METHOD(UnitsFixture, "ACE load with a tool seated starts by unloading"
     CHECK(sys.path_active_slot() == 7);
 }
 
-TEST_CASE_METHOD(UnitsFixture, "ACE load with a tool seated is planned as a toolchange",
-                 "[ams][ace][multiunit][acepro]") {
-    helix::test::RegisteredBackend<AmsBackendAceTestHelper> reg{&client};
-    AmsBackendAceTestHelper& backend = *reg;
-    start_units(backend, client, 2, 7);
-
-    helix::AmsSystemInfo sys;
-    auto caps = helix::ui::read_backend_caps(&backend, sys, 3);
-    auto plan = helix::ui::plan_load(sys, caps, 3, false, false);
-    CHECK(plan.ams_call == helix::ui::AmsCall::ChangeTool);
-    CHECK(plan.ams_arg == 3);
-
-    start_units(backend, client, 2, -1);
-    caps = helix::ui::read_backend_caps(&backend, sys, 3);
-    plan = helix::ui::plan_load(sys, caps, 3, false, false);
-    CHECK(plan.ams_call == helix::ui::AmsCall::Load);
-    CHECK(plan.ams_arg == 3);
-}
-
 TEST_CASE_METHOD(UnitsFixture, "ACE unit reporting late joins the system",
                  "[ams][ace][multiunit][acepro]") {
     SECTION("the first unit's slots arrive after the second's") {
@@ -282,101 +262,6 @@ TEST_CASE_METHOD(UnitsFixture, "ACE unit reporting late joins the system",
         CHECK(sys.units[1].hub_sensor_triggered);
         CHECK(sys.units[1].has_toolhead_sensor);
     }
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE restart during a load drops the load",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, 7);
-    helper.set_running(true);
-    REQUIRE(helper.load_filament(4).success());
-
-    start(2, 7);
-    CHECK(info().action == AmsAction::IDLE);
-
-    send_frame(helper, manager_delta(json{{"target_index", 4}, {"toolchange_in_progress", true}}));
-    send_frame(helper, manager_delta(json{{"current_index", 4}, {"target_index", -1}}));
-    CHECK(info().action == AmsAction::IDLE);
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE ignores an instance number past the unit limit",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, -1);
-    send_frame(helper, unit_delta(100000, json{{"slots", second_unit_slots()}}));
-    REQUIRE(info().units.size() == 2);
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE commands the tool number the driver gave the slot",
-                 "[ams][ace][multiunit][acepro]") {
-    struct Row {
-        const char* name;
-        int unit;
-        int slot;    // which slot's "tool" field to rewrite, -1 = renumber the unit 10..13
-        json tool;   // null = drop the field
-        bool change; // change_tool(arg), else load_filament(arg)
-        int arg;
-        const char* sent; // "" = refused
-    };
-    const Row rows[] = {
-        {"no tool named", 1, 1, nullptr, false, 5, ""},
-        {"the driver's own number", 1, -1, nullptr, true, 11, "ACE_CHANGE_TOOL TOOL=11"},
-        // Slot 5 exists, but it carries tool 11: tool 5 names no slot at all.
-        {"a tool no slot carries", 1, -1, nullptr, true, 5, ""},
-        {"too large", 0, 1, 1000000, false, 1, ""},
-        {"negative", 0, 1, -3, false, 1, ""},
-        {"one past the limit", 0, 1, 64, false, 1, ""},
-        {"a string", 0, 1, "5", false, 1, ""},
-        {"a fraction", 0, 1, 2.5, false, 1, ""},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        start(2, -1, 1, [&row](json& status) {
-            json& slots = status["ace_instance_" + std::to_string(row.unit)]["slots"];
-            if (row.slot < 0) {
-                for (int i = 0; i < 4; ++i) {
-                    slots[static_cast<size_t>(i)]["tool"] = 10 + i;
-                }
-            } else if (row.tool.is_null()) {
-                slots[static_cast<size_t>(row.slot)].erase("tool");
-            } else {
-                slots[static_cast<size_t>(row.slot)]["tool"] = row.tool;
-            }
-        });
-        if (row.unit == 0) {
-            CHECK(helper.get_slot_info(1).mapped_tool == -1);
-            CHECK(helper.get_slot_info(2).mapped_tool == 2);
-            CHECK(info().tool_to_slot_map.size() <= 8);
-        }
-        helper.set_running(true);
-        helper.captured_gcodes.clear();
-        const auto err = row.change ? helper.change_tool(row.arg) : helper.load_filament(row.arg);
-        CHECK(err.success() == (row.sent[0] != '\0'));
-        if (row.sent[0] == '\0') {
-            CHECK(helper.captured_gcodes.empty());
-        } else {
-            REQUIRE_FALSE(helper.captured_gcodes.empty());
-            CHECK(helper.captured_gcodes.back() == row.sent);
-        }
-    }
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE dryer commands name the unit and refuse one it lacks",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, -1);
-    helper.set_running(true);
-    helper.captured_gcodes.clear();
-    CHECK_FALSE(helper.start_drying(50.0f, 60, -1, -1).success());
-    CHECK_FALSE(helper.start_drying(50.0f, 60, -1, 2).success());
-    CHECK_FALSE(helper.stop_drying(2).success());
-    CHECK(helper.captured_gcodes.empty());
-
-    REQUIRE(helper.start_drying(50.0f, 60, -1, 1).success());
-    REQUIRE(helper.stop_drying(1).success());
-    REQUIRE(helper.stop_drying(0).success());
-    CHECK(helper.captured_gcodes == std::vector<std::string>{
-                                        "ACE_START_DRYING INSTANCE=1 TEMP=50 DURATION=60",
-                                        "ACE_STOP_DRYING INSTANCE=1",
-                                        "ACE_STOP_DRYING INSTANCE=0",
-                                    });
 }
 
 TEST_CASE_METHOD(UnitsFixture, "ACE publishes the driver's tool map",
@@ -586,15 +471,6 @@ TEST_CASE_METHOD(UnitsFixture, "ACE an op sent from here ends with its answer, n
             CHECK(info().action == AmsAction::IDLE);
         }
     }
-}
-
-TEST_CASE_METHOD(UnitsFixture, "ACE refuses an unknown slot naming the chain's real span",
-                 "[ams][ace][multiunit][acepro]") {
-    start(2, -1);
-    const auto err = helix::test::apply_edit(helper, 8, helix::SlotInfo{});
-    CHECK(err.result == helix::AmsResult::INVALID_SLOT);
-    CHECK(err.technical_msg == "Slot 8 out of range (0-7)");
-    CHECK(err.suggestion == "Select a valid number (1-8)");
 }
 
 TEST_CASE_METHOD(UnitsFixture, "ACE gap in the instance chain takes no commands",

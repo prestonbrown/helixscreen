@@ -39,19 +39,16 @@ manifest() {
     printf '{"assets":{"pi":{"url":"u","sha256":"x"}%s}}' "$1" > "$TEST_DIR/m.json"
 }
 
-@test "a matching entry passes" {
-    manifest "$(entry)"
-    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
 # The zip's entry alone, with a url and sha256 of the caller's choosing.
 bare() { printf ',"esp32-ktouch":{"url":"https://h/p/%s","sha256":"%s"}' "$1" "$2"; }
 
 # Each row breaks a good manifest or its files one way.
-@test "a manifest that disagrees with the built files fails, saying how" {
+@test "a matching manifest passes, and one that disagrees with the built files fails" {
     local row edit want zip=helixscreen-esp32-ktouch-v0.9.5.zip good
     good=$(entry)
+    manifest "$good"
+    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
+    [ "$status" -eq 0 ] || fail "$output"
     for row in \
         'manifest "$good"; rm "$STORAGE"|built no helixscreen-esp32-ktouch-storage-v0.9.5.bin' \
         'manifest "$good"; echo other > "$MAIN"|esp32-ktouch.main does not match' \

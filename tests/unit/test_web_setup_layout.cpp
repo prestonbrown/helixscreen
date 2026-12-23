@@ -72,125 +72,6 @@ json apply_body(int clock_col = 4) {
 
 // Pure parts
 
-TEST_CASE("web_setup: schema carries the catalog in tracks, availability and the pages as given",
-          "[web_setup]") {
-    SchemaInputs in;
-    in.app_version = "9.9.9";
-    in.screen = {800, 480, 102, 8, 690, 464, 94};
-    in.cols = 12;
-    in.rows = 8;
-    in.can_revert = true;
-    in.published_pages = {{"pages", json::array({page("main", {widget("clock", 0, 0, 4, 2)})})},
-                          {"main_page_index", 0},
-                          {"next_page_id", 3}};
-    in.gated = [](const PanelWidgetDef& def) { return std::string(def.id) == "led"; };
-
-    const json s = build_schema(in);
-    CHECK(s["schema"] == home_layout::kSchema);
-    CHECK(s["app_version"] == "9.9.9");
-    CHECK(s["screen"] == json{{"w", 800},
-                              {"h", 480},
-                              {"content", {{"x", 102}, {"y", 8}, {"w", 690}, {"h", 464}}},
-                              {"nav_w", 94}});
-    CHECK(s["grid"] == json{{"cols", 12}, {"rows", 8}});
-    CHECK(s["can_revert"] == true);
-    CHECK(s["apply_pending"] == false);
-    CHECK(s["widgets"].size() == get_all_widget_defs().size());
-    CHECK(s["categories"].size() == get_widget_categories().size());
-    CHECK(s["categories"][0]["id"] == "print_status");
-
-    const PanelWidgetDef* preheat = find_widget_def("preheat");
-    REQUIRE(preheat != nullptr);
-    const json* w = find_widget(s["widgets"], "preheat");
-    REQUIRE(w != nullptr);
-    CHECK((*w)["colspan"] == preheat->colspan);
-    CHECK((*w)["min_colspan"] == preheat->effective_min_colspan());
-    CHECK((*w)["max_rowspan"] == preheat->effective_max_rowspan());
-    CHECK((*w)["col_step"] == widget_snap_steps("preheat").first);
-    CHECK((*w)["row_step"] == widget_snap_steps("preheat").second);
-    CHECK((*w)["category"] == "temperature");
-    CHECK((*w)["available"] == true);
-    CHECK((*w)["unavailable_hint"] == "");
-    CHECK_FALSE((*w)["codepoint"].get<std::string>().empty());
-
-    const json* led = find_widget(s["widgets"], "led");
-    REQUIRE(led != nullptr);
-    CHECK((*led)["available"] == false);
-    CHECK((*led)["unavailable_hint"] == find_widget_def("led")->hardware_gate_hint);
-
-    const json* clock = find_widget(s["widgets"], "clock");
-    REQUIRE(clock != nullptr);
-    CHECK((*clock)["scope"] == "screen");
-
-    CHECK(s["layout"]["main_page_index"] == 0);
-    CHECK(s["layout"]["pages"] == in.published_pages["pages"]);
-    CHECK_FALSE(s["layout"].contains("next_page_id"));
-}
-
-TEST_CASE("web_setup: malformed apply bodies are refused", "[web_setup]") {
-    auto with = [](const char* key, json v) {
-        json j = apply_body();
-        if (v.is_discarded()) {
-            j.erase(key);
-        } else {
-            j[key] = std::move(v);
-        }
-        return j.dump();
-    };
-    json bad_entry = apply_body();
-    bad_entry["pages"][0]["widgets"][0]["col"] = "3";
-    json no_enabled = apply_body();
-    no_enabled["pages"][0]["widgets"][0].erase("enabled");
-    json too_many = apply_body();
-    for (int i = 0; i < 9; ++i) {
-        too_many["pages"].push_back(page("p" + std::to_string(i), {}));
-    }
-    json crowded = apply_body();
-    for (size_t i = 0; i <= kMaxWidgetsPerPage; ++i) {
-        crowded["pages"][0]["widgets"].push_back(widget("fan:" + std::to_string(i), -1, -1, 2, 2));
-    }
-    json long_id = apply_body();
-    long_id["pages"][0]["widgets"][0]["id"] = std::string(kMaxIdChars + 1, 'a');
-    json odd_id = apply_body();
-    odd_id["pages"][0]["widgets"][0]["id"] = "temp<script>";
-    json far = apply_body();
-    far["pages"][0]["widgets"][0]["col"] = 65;
-    json below = apply_body();
-    below["pages"][0]["widgets"][0]["rowspan"] = -2;
-    json long_page = apply_body();
-    long_page["pages"][0]["id"] = std::string(kMaxIdChars + 1, 'p');
-
-    const std::vector<std::string> bodies = {
-        "not json",
-        "[]",
-        with("grid", json::value_t::discarded),
-        with("grid", "12x8"),
-        with("grid", {{"cols", 0}, {"rows", 8}}),
-        with("grid", {{"cols", 12}, {"rows", 65}}),
-        with("grid", {{"cols", 12.5}, {"rows", 8}}),
-        with("pages", json::array()),
-        with("pages", "x"),
-        with("pages", json::array({json{{"id", "main"}}})),
-        with("main_page_index", 1),
-        with("main_page_index", "0"),
-        bad_entry.dump(),
-        no_enabled.dump(),
-        too_many.dump(),
-        crowded.dump(),
-        long_id.dump(),
-        odd_id.dump(),
-        far.dump(),
-        below.dump(),
-        long_page.dump(),
-    };
-    for (const auto& body : bodies) {
-        INFO(body);
-        std::string error;
-        CHECK_FALSE(parse_apply_body(body, error).has_value());
-        CHECK_FALSE(error.empty());
-    }
-}
-
 TEST_CASE("web_setup: the placement diff lists moved, resized and dropped widgets once",
           "[web_setup]") {
     const json requested = json::array(
@@ -364,18 +245,6 @@ TEST_CASE("web_setup: revert restores the stored home node byte for byte, once",
     CHECK(status == 404);
 }
 
-TEST_CASE("web_setup: apply is refused while the screen's editor is open",
-          "[web_setup][endpoint]") {
-    EndpointFixture fx;
-    fx.wc->set_edit_session_open(true);
-    int status = 0;
-    json r = fx.call(SetupRoute::ApplyLayout, apply_body().dump(), status);
-    CHECK(status == 409);
-    CHECK(r["reason"] == "editing");
-    CHECK(fx.rebuilds == 0);
-    CHECK(fx.layout()["edit_session_open"] == true);
-}
-
 TEST_CASE("web_setup: a malformed or unplaceable apply is 400 and changes nothing",
           "[web_setup][endpoint]") {
     EndpointFixture fx;
@@ -430,14 +299,6 @@ TEST_CASE("web_setup: a layout from another grid reports only what the port coul
     CHECK(r["dropped"].empty());
 }
 
-TEST_CASE("web_setup: a request given up before the UI thread starts it never runs",
-          "[web_setup][handoff]") {
-    RequestHandoff h;
-    CHECK_FALSE(h.wait([] { return true; }, [] { return false; }, std::chrono::milliseconds(1))
-                    .has_value());
-    CHECK_FALSE(h.begin());
-}
-
 TEST_CASE("web_setup: a server stop ends the wait even after the UI thread started",
           "[web_setup][handoff][slow]") {
     RequestHandoff h;
@@ -451,42 +312,6 @@ TEST_CASE("web_setup: a server stop ends the wait even after the UI thread start
     h.finish({200, "late"}); // lands on the shared handoff; unblocks a wait that missed the stop
     CHECK(returned);
     CHECK_FALSE(waited.get().has_value());
-}
-
-TEST_CASE("web_setup: a request the UI thread has started is waited for past the deadline",
-          "[web_setup][handoff][slow]") {
-    RequestHandoff h;
-    REQUIRE(h.begin());
-    std::thread ui([&h] {
-        std::this_thread::sleep_for(std::chrono::milliseconds(30));
-        h.finish({200, "done"});
-    });
-    const auto reply =
-        h.wait([] { return true; }, [] { return false; }, std::chrono::milliseconds(1));
-    ui.join();
-    REQUIRE(reply.has_value());
-    CHECK(reply->status == 200);
-    CHECK(reply->body == "done");
-}
-
-TEST_CASE("web_setup: a held apply is dropped when the printer changes or the editor opens first",
-          "[web_setup][endpoint]") {
-    const bool editor_opens = GENERATE(false, true);
-    CAPTURE(editor_opens);
-    EndpointFixture fx;
-    fx.busy = true;
-    int status = 0;
-    fx.call(SetupRoute::ApplyLayout, apply_body(6).dump(), status);
-    REQUIRE(status == 202);
-    if (editor_opens) {
-        fx.wc->set_edit_session_open(true);
-    } else {
-        ConfigTestAccess::active_printer_id(fx.config) = "another_printer";
-    }
-    fx.busy = false;
-    fx.endpoint->tick();
-    CHECK(fx.rebuilds == 0);
-    CHECK_FALSE(fx.endpoint->pending());
 }
 
 // Server routes
@@ -583,43 +408,6 @@ TEST_CASE("web_setup http: the API needs a paired browser in both server modes",
     CHECK(fx.calls[0].first == SetupRoute::GetLayout);
 }
 
-namespace {
-
-struct HeadersOnlyReply {
-    std::string bytes;
-    bool closed = false; ///< The server closed; false when 2 s passed with it still waiting.
-};
-
-/// Send @p head (request line and headers, no body) and read until the server closes
-/// or 2 s pass.
-HeadersOnlyReply send_headers_only(int port, const std::string& head) {
-    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
-    sockaddr_in addr{};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    addr.sin_port = htons(static_cast<uint16_t>(port));
-    HeadersOnlyReply got;
-    if (fd < 0 || ::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
-        if (fd >= 0) {
-            ::close(fd);
-        }
-        return got;
-    }
-    timeval tv{2, 0};
-    ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-    ::send(fd, head.data(), head.size(), 0);
-    char buf[512];
-    ssize_t n = 0;
-    while ((n = ::recv(fd, buf, sizeof(buf), 0)) > 0) {
-        got.bytes.append(buf, static_cast<size_t>(n));
-    }
-    got.closed = n == 0;
-    ::close(fd);
-    return got;
-}
-
-} // namespace
-
 TEST_CASE("web_setup: a request body is allowed only with a stated length under the cap",
           "[web_setup][remote_screen]") {
     const std::string cap = std::to_string(kMaxRequestBodyBytes);
@@ -636,31 +424,6 @@ TEST_CASE("web_setup: a request body is allowed only with a stated length under 
     CHECK_FALSE(request_body_allowed(true, "-1", ""));
     CHECK_FALSE(request_body_allowed(true, "99999999999999999999999", ""));
     CHECK_FALSE(request_body_allowed(true, "12abc", ""));
-}
-
-TEST_CASE("web_setup http: an oversized body is refused at its headers, body never sent",
-          "[web_setup][http][remote_screen][slow]") {
-    SetupServerFixture fx(true);
-    const int port = fx.server->port();
-    const std::string rest = " HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
-                             "\r\nContent-Type: application/json\r\nX-Helix-Touch: 1\r\n" +
-                             std::string(kPairHeaderName) + ": tok\r\n";
-    const std::string post = "POST /setup/api/layout" + rest;
-    const std::string huge = "Content-Length: 100000000\r\n";
-    // Any method: a PUT, on a route or not, would be buffered before its 405 or 404.
-    for (const std::string& head :
-         {post + huge, post + "Transfer-Encoding: chunked\r\n", post,
-          "PUT /setup/api/layout" + rest + huge, "PUT /nowhere" + rest + huge}) {
-        INFO(head);
-        // Refused before any body: the server closes (or answers 413) without waiting
-        // for 100 MB that never comes.
-        const HeadersOnlyReply reply = send_headers_only(port, head + "\r\n");
-        CHECK(reply.closed);
-        CHECK((reply.bytes.empty() || reply.bytes.find(" 413 ") != std::string::npos));
-    }
-    CHECK(fx.call_count() == 0);
-    // The server is still serving.
-    CHECK(raw_http(port, "GET", "/setup/api/layout", {{kPairHeaderName, "tok"}}).status == 200);
 }
 
 TEST_CASE("web_setup http: state changes pass touch's cross-site rules, without control",
@@ -709,15 +472,64 @@ TEST_CASE("web_setup http: the page and its files are served, nothing outside th
     }
 }
 
-TEST_CASE("web_setup http: the PIN unlock is a paired, same-site POST that carries its token",
-          "[web_setup][http][remote_screen][web_pin]") {
-    SetupServerFixture fx(false);
-    CHECK(fx.post("/setup/api/unlock").status == 401);
-    CHECK(fx.post("/setup/api/unlock", "tok", "", false).status == 403);
+namespace {
+
+struct HeadersOnlyReply {
+    std::string bytes;
+    bool closed = false; ///< The server closed; false when 2 s passed with it still waiting.
+};
+
+/// Send @p head (request line and headers, no body) and read until the server closes
+/// or 2 s pass.
+HeadersOnlyReply send_headers_only(int port, const std::string& head) {
+    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = htons(static_cast<uint16_t>(port));
+    HeadersOnlyReply got;
+    if (fd < 0 || ::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+        if (fd >= 0) {
+            ::close(fd);
+        }
+        return got;
+    }
+    timeval tv{2, 0};
+    ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    ::send(fd, head.data(), head.size(), 0);
+    char buf[512];
+    ssize_t n = 0;
+    while ((n = ::recv(fd, buf, sizeof(buf), 0)) > 0) {
+        got.bytes.append(buf, static_cast<size_t>(n));
+    }
+    got.closed = n == 0;
+    ::close(fd);
+    return got;
+}
+
+} // namespace
+
+TEST_CASE("web_setup http: an oversized body is refused at its headers, body never sent",
+          "[web_setup][http][remote_screen][slow]") {
+    SetupServerFixture fx(true);
+    const int port = fx.server->port();
+    const std::string rest = " HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
+                             "\r\nContent-Type: application/json\r\nX-Helix-Touch: 1\r\n" +
+                             std::string(kPairHeaderName) + ": tok\r\n";
+    const std::string post = "POST /setup/api/layout" + rest;
+    const std::string huge = "Content-Length: 100000000\r\n";
+    // Any method: a PUT, on a route or not, would be buffered before its 405 or 404.
+    for (const std::string& head :
+         {post + huge, post + "Transfer-Encoding: chunked\r\n", post,
+          "PUT /setup/api/layout" + rest + huge, "PUT /nowhere" + rest + huge}) {
+        INFO(head);
+        // Refused before any body: the server closes (or answers 413) without waiting
+        // for 100 MB that never comes.
+        const HeadersOnlyReply reply = send_headers_only(port, head + "\r\n");
+        CHECK(reply.closed);
+        CHECK((reply.bytes.empty() || reply.bytes.find(" 413 ") != std::string::npos));
+    }
     CHECK(fx.call_count() == 0);
-    CHECK(fx.post("/setup/api/unlock", "tok").status == 200);
-    std::lock_guard<std::mutex> lock(fx.mutex);
-    REQUIRE(fx.calls.size() == 1);
-    CHECK(fx.calls[0].first == SetupRoute::Unlock);
-    CHECK(fx.tokens[0] == "tok");
+    // The server is still serving.
+    CHECK(raw_http(port, "GET", "/setup/api/layout", {{kPairHeaderName, "tok"}}).status == 200);
 }

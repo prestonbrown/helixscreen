@@ -1,16 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/setup-worktree.sh — lib/ sharing policy.
-#
-# The script symlinks each lib/ submodule into the main tree so a worktree
-# builds in seconds instead of recompiling ~GB of submodules. That is right for
-# the submodules nothing rewrites, and wrong for the ones that are rewritten
-# per branch: lib/helix-xml is ours and is edited directly, and lib/lvgl,
-# lib/libhv and lib/lua are rewritten by patches/, which is per-branch. Sharing
-# one checkout between branches that disagree about either is unsatisfiable —
-# each tree's correct action invalidates the other's — so those get a private
-# checkout per worktree.
 
 load helpers
 
@@ -27,10 +17,6 @@ setup() {
 }
 
 @test "every submodule patches/ rewrites gets a private checkout" {
-    # A patched submodule left symlinked is the whole defect: patches/ is
-    # per-branch and the checkout would not be, so one tree's reapply-patches
-    # silently redefines what every other tree compiles.
-    # The submodule each list belongs to is its <NAME>_DIR in the Makefile.
     patched=$(grep -oE '^[A-Z0-9]+_PATCHED_FILES' mk/patches.mk | sort -u)
     [ "$(wc -w <<<"$patched")" -ge 3 ] || return 1
     private=$(grep -E '^LIB_PRIVATE_SUBMODULES=' "$SCRIPT")
@@ -42,22 +28,10 @@ setup() {
 }
 
 @test "--unlink does not touch private submodules" {
-    # lib_submodule_paths feeds --unlink, which replaces each entry with an
-    # EMPTY DIRECTORY. Applied to a real checkout that would discard any
-    # uncommitted engine work in it.
     run bash -c "sed -n '/^lib_submodule_paths/,/^}/p' '$SCRIPT' | grep -c 'is_private_submodule'"
     [ "$output" -ge 1 ]
 }
 
-# --- the private checkout, end to end -----------------------------------------
-#
-# The cases above read the script's text. These build a miniature repo with one
-# submodule named lib/lvgl — a name LIB_PRIVATE_SUBMODULES covers — run the real
-# script over it, and assert on what lands on disk.
-
-# Builds $1/upstream (two commits) and $1/main (a repo with it at lib/lvgl),
-# with just enough of the tree for the script to run. Echoes nothing; the caller
-# uses $1/main.
 build_fixture_repo() {
     local root="$1"
     git init -q "$root/upstream"
@@ -87,14 +61,6 @@ build_fixture_repo() {
     git -C "$root/main" commit -qm init
 }
 
-# A shared .git/modules/<name> gitdir has one core.worktree for every tree.
-# --unlink leaves an empty directory git may initialize, which aims that pointer
-# here; --relink puts the symlink back and must aim the pointer back too, or
-# the main tree's `git status` depends on this worktree existing
-# (prestonbrown/helixscreen#1621).
-#
-# lib/ftxui is a real shared submodule, so --relink leaves the worktree's
-# lib/ftxui a symlink into the main tree by the time pointers are checked.
 add_shared_submodule() {
     local root="$1"
     git -C "$root/main" -c protocol.file.allow=always submodule add -q "$root/upstream" lib/ftxui
@@ -145,10 +111,6 @@ add_shared_submodule() {
 }
 
 @test "a private submodule is not marked skip-worktree, before or after migration" {
-    # skip-worktree hides the symlink typechange for the shared submodules. On a
-    # private checkout there is no typechange to hide, and the mark would instead
-    # hide a real change of pinned revision from `git status`, `git add` and the
-    # revision check — the one thing that has to stay visible.
     tmp="$(mktemp -d)"
     export CCACHE_CONFIGPATH="$tmp/ccache.conf"
     build_fixture_repo "$tmp"
@@ -170,10 +132,6 @@ add_shared_submodule() {
 }
 
 @test "a branch whose patches differ gets a checkout free of the main tree's patches" {
-    # The private checkout is copied from the main tree, applied patches and all.
-    # reapply-patches resets only the files the BRANCH's patch list names, so a
-    # patch only the main tree carries - one hunk edited, one file created - has to
-    # be undone before it, or it ships in the branch's build.
     tmp="$(mktemp -d)"
     export CCACHE_CONFIGPATH="$tmp/ccache.conf"
     build_fixture_repo "$tmp"
@@ -266,15 +224,6 @@ exec \"$real_sed\" \"\$@\""
     rm -rf "$tmp"
 }
 
-# --- an existing worktree is somebody's -----------------------------------------
-#
-# The default path is .worktrees/<last segment of the branch>, so a new branch
-# can name a tree another session is working in. Every setup step rewrites what
-# it finds there (private submodule patches reset, mtimes synced, build outputs
-# pruned), so an existing directory stops the script unless it is a deliberate
-# --setup-only of the same branch by a session that does not collide with a
-# live claim on it.
-
 # Stamps the existing tree's private submodule so a test can tell whether setup
 # touched it.
 mark_tree() {
@@ -329,12 +278,6 @@ EOF
     rm -rf "$tmp"
 }
 
-# --- seeding build/obj ----------------------------------------------------------
-#
-# make links every object it finds. An object whose source this branch does not
-# have (or a source it adds) has no fresh mtime to force a rebuild, so it would
-# be linked into a binary that matches neither branch.
-
 @test "build/obj is not cloned when the base's source set differs from the main tree's" {
     tmp="$(mktemp -d)"
     export CCACHE_CONFIGPATH="$tmp/ccache.conf"
@@ -374,4 +317,3 @@ EOF
         || fail "objects built against another lvgl revision were seeded"
     rm -rf "$tmp"
 }
-

@@ -29,7 +29,7 @@ namespace helix {
 //
 // The grid divides each panel axis by the same cell edge, so a track is very
 // nearly the same number of pixels on every panel and these numbers are authored
-// once for all of them. tests/unit/test_registry_span_bands.cpp pins the pixel
+// once for all of them. tests/unit/test_ui_layout_helpers.cpp pins the pixel
 // band each span lands in, per shipping geometry.
 
 // Max colspan for a band-shaped widget — one that reads as a full-width strip

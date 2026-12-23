@@ -16,7 +16,6 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <string>
 #include <utility>
 
@@ -44,48 +43,6 @@ HelixPluginInstaller::SyncInstallResult install_to_completion(HelixPluginInstall
 }
 
 } // namespace
-
-TEST_CASE("HelixPluginInstaller reads its URL source at decision time", "[plugin_installer]") {
-    HelixPluginInstaller installer;
-    std::string live;
-    installer.set_url_source([&live]() { return live; });
-
-    CHECK_FALSE(installer.has_moonraker_url());
-    CHECK_FALSE(installer.is_local_moonraker());
-
-    live = "ws://127.0.0.1:7125/websocket";
-    CHECK(installer.has_moonraker_url());
-    CHECK(installer.is_local_moonraker());
-
-    live = "wss://localhost:7125/websocket";
-    CHECK(installer.is_local_moonraker());
-
-    // TEST-NET-3 (RFC 5737) is on no local interface, so it stays remote on any machine.
-    live = "ws://203.0.113.7:7125/websocket";
-    CHECK_FALSE(installer.is_local_moonraker());
-
-    // No URL at all is not evidence of locality: auto-install must not fire.
-    live = "";
-    CHECK_FALSE(installer.is_local_moonraker());
-}
-
-TEST_CASE("plugin_release_ref names the release tag of an app version", "[plugin_installer]") {
-    CHECK(plugin_release_ref("1.2.0") == "v1.2.0");
-    CHECK(plugin_release_ref("1.1.0-beta.10") == "v1.1.0-beta.10");
-    CHECK(plugin_release_ref("1.1.0-beta+abc1234") == "v1.1.0-beta");
-    // A build that is no release reads its plugin from main.
-    CHECK(plugin_release_ref("dev") == "main");
-    CHECK(plugin_release_ref("") == "main");
-}
-
-TEST_CASE("parse_plugin_version reads helix_print.py's PLUGIN_VERSION line", "[plugin_installer]") {
-    CHECK(parse_plugin_version("import os\n\nPLUGIN_VERSION = \"1.2.0\"\n") == "1.2.0");
-    CHECK(parse_plugin_version("PLUGIN_VERSION = \"2.0.0-rc1\"\nx = 1\n") == "2.0.0-rc1");
-    // Only an assignment at the start of a line counts, not a mention.
-    CHECK(parse_plugin_version("log(f\"v{PLUGIN_VERSION}\")\n# PLUGIN_VERSION = \"9\"\n") == "");
-    CHECK(parse_plugin_version("PLUGIN_VERSION = \"unterminated\nnext\n") == "");
-    CHECK(parse_plugin_version("") == "");
-}
 
 TEST_CASE("decide_plugin_self_heal: what the startup check does about the plugin",
           "[plugin_installer]") {

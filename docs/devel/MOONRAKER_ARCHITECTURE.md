@@ -369,7 +369,7 @@ client.gcode_script("EXCLUDE_OBJECT NAME=Part_1", ...);
 | Test File | Focus |
 |-----------|-------|
 | `test_moonraker_events.cpp` | Event emission, handler registration |
-| `test_moonraker_api_domain.cpp` | Domain method parity (API vs Client) |
+| `test_moonraker_api_guards.cpp` | Domain method parity (API vs Client) |
 | `test_moonraker_mock_behavior.cpp` | Mock client behavior |
 | `test_moonraker_full_stack.cpp` | Integration across all layers |
 
@@ -533,9 +533,9 @@ directory named two ways.
 
 **Code:** `include/moonraker_config_manager.h`, `include/system/moonraker_local_probe.h`,
 `src/ui/filament/ui_spoolman_overlay.cpp`.
-**Tests:** `tests/unit/test_config_path_candidates.cpp`,
-`test_moonraker_local_include_plan.cpp`, `test_local_config_append.cpp`,
-`test_moonraker_file_roots.cpp`.
+**Tests:** `tests/unit/test_config_storage.cpp`,
+`test_moonraker_local_probe.cpp`, `test_local_config_append.cpp`,
+`test_moonraker_api_wire_json.cpp`.
 
 ---
 

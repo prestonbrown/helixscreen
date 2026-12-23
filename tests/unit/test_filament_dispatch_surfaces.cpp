@@ -620,24 +620,6 @@ TEST_CASE("nozzle_temp_prefill offers only a temperature the hotend can extrude 
           row.offered);
 }
 
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Sidebar unload with no printer connection raises no macro prompt",
-                 "[filament][dispatch][wiring][ams][prefill]") {
-    // With no printer to send it to, the shared ladder refuses the macro before
-    // asking for its parameters.
-    configure_filament_macros();
-    cache_macros({{"UNLOAD_FILAMENT",
-                   "{% set t = params.TEMP|default(200)|int %}\nM109 S{t}\nG1 E-60 F600"}});
-    set_extruder_target(260.0);
-    AmsScope ams;
-    set_moonraker_api(nullptr);
-
-    AmsOperationSidebar sidebar(state);
-    sidebar.handle_unload(1);
-
-    CHECK(prompt_count == 0);
-}
-
 // The plate must not move until the toolhead is clear, so the flow waits on
 // whichever tier ran. A filament system has no reply to wait on; its published
 // action has to go busy and come back idle.

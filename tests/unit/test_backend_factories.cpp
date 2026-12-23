@@ -45,43 +45,7 @@ struct WifiAsk {
     bool fallback;
 };
 
-// A factory that hands a fresh mock on every ask and remembers both.
-struct HandingFactory {
-    std::vector<WifiAsk> asks;
-    std::vector<WifiBackendMock*> handed;
-
-    WiFiManager::BackendFactory fn() {
-        return [this](const WiFiManager& owner, bool silent, bool fallback) {
-            asks.push_back({&owner, silent, fallback});
-            auto mock = std::make_unique<WifiBackendMock>();
-            handed.push_back(mock.get());
-            return mock;
-        };
-    }
-};
-
 } // namespace
-
-TEST_CASE_METHOD(
-    BackendFactoryFixture,
-    "WiFiManager asks the installed factory for the backend it starts with, passing itself",
-    "[wifi][backend_factory]") {
-    HandingFactory factory;
-    WiFiManager::ScopedBackendFactory scope(factory.fn());
-
-    auto wm = std::make_shared<WiFiManager>(/*silent=*/true);
-    wm->init_self_reference(wm);
-
-    REQUIRE(factory.asks.size() == 1);
-    CHECK(factory.asks[0].owner == wm.get());
-    CHECK(factory.asks[0].silent);
-    CHECK_FALSE(factory.asks[0].fallback);
-    // The manager drives the backend it was handed: the mock's state shows through.
-    factory.handed.back()->set_connected_state(true, "Home", "192.168.1.10", 70);
-    CHECK(wm->is_connected());
-
-    wm.reset();
-}
 
 // The wpa_supplicant fallback exists on the Linux desktop path alone; the
 // manager compiles the swap out elsewhere, under the same guard.

@@ -1,20 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for the two source-level test-quality gates:
 #   scripts/check_test_tautology.py   assertions that cannot fail
 #   scripts/check_test_mirrors.py     signal 3, a test redefining shipped code;
-#                                     signal 4, a branching stub for a filtered object
-#
-# Both are narrow on purpose. The broad versions of these rules fire on good
-# tests: name-collision alone yields 109 mirror findings on this tree (mostly a
-# helper sharing a name with an unrelated class method), and a set/assert pair
-# without the trivial-accessor filter yields 37 (34 of them against setters that
-# validate or clamp, where the round-trip IS the behaviour under test).
-#
-# So the quiet half below is the more important half. Each "is NOT flagged"
-# case is a shape that a looser gate reported and that a reviewer confirmed was
-# a real test.
 
 load helpers
 
@@ -61,8 +49,6 @@ EOF
 taut() { (cd "$WORK" && python3 scripts/check_test_tautology.py --list); }
 mirror() { (cd "$WORK" && python3 scripts/check_test_mirrors.py --list); }
 
-# tautology: catch half
-
 @test "set-then-assert through a trivial accessor pair is flagged" {
     cat > "$WORK/tests/unit/test_a.cpp" <<'EOF'
 #include "led.h"
@@ -88,10 +74,6 @@ EOF
     [[ "$output" == *"self-fulfilling"* ]]
 }
 
-# tautology: quiet half
-
-# mirror signal 3: catch
-
 @test "a test redefining a shipped free function it asserts on is flagged" {
     cat > "$WORK/tests/unit/test_g.cpp" <<'EOF'
 #include "version.h"
@@ -104,10 +86,6 @@ EOF
     contains "redefined-symbol" "$output"
     [[ "$output" == *"strip_version_prefix"* ]]
 }
-
-# mirror signal 3: quiet
-
-# mirror signal 4: stub-logic
 
 stub_fixture() {
     mkdir -p "$WORK/mk" "$WORK/src/ui" "$WORK/src/ui/notify"
@@ -139,4 +117,3 @@ EOF
     [[ "$output" == *"tests/ui_test_utils.cpp:2: [stub-logic] ToastManager::show()"* ]] \
         || fail "$output"
 }
-

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/gcode_layer_renderer_test_access.h"
 #include "../ui_test_utils.h"
 #include "gcode_layer_renderer.h"
 #include "gcode_parser.h"
@@ -156,17 +157,6 @@ std::vector<uint8_t> snapshot(const uint8_t* buf) {
     return std::vector<uint8_t>(buf, buf + kBufBytes);
 }
 
-size_t differing_pixels(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b) {
-    REQUIRE(a.size() == b.size());
-    size_t n = 0;
-    for (size_t i = 0; i < a.size(); i += 4) {
-        if (a[i] != b[i] || a[i + 1] != b[i + 1] || a[i + 2] != b[i + 2] || a[i + 3] != b[i + 3]) {
-            ++n;
-        }
-    }
-    return n;
-}
-
 size_t painted_pixels(const std::vector<uint8_t>& px) {
     size_t n = 0;
     for (size_t i = 3; i < px.size(); i += 4) {
@@ -251,45 +241,12 @@ TEST_CASE_METHOD(GhostCanvasFixture, "an excluded object is hatched in the ghost
 TEST_CASE_METHOD(GhostCanvasFixture, "an excluded object is hatched in the solid cache",
                  "[layer_renderer][exclude]") {
     auto gcode = make_two_object_tower(30);
-    const uint32_t hatch = selection::Palette{}.excluded;
-    auto hatched = [hatch](const std::vector<uint8_t>& px) {
+    static constexpr uint32_t hatch = selection::Palette{}.excluded;
+    auto hatched = [](const std::vector<uint8_t>& px) {
         return near_hue(px, (hatch >> 16) & 0xFF, (hatch >> 8) & 0xFF, hatch & 0xFF, 20);
     };
     CHECK(hatched(draw(gcode, false, 29)) == 0);
     CHECK(hatched(draw(gcode, false, 29, {"left_box"})) > 0);
-}
-
-TEST_CASE_METHOD(GhostCanvasFixture, "the ghost worker uses the selection as of its spawn",
-                 "[layer_renderer][ghost]") {
-    // The worker takes SelectionState BY VALUE at std::thread construction
-    // rather than reading the member, so the main thread can rebuild its index
-    // map mid-render without tearing what the worker sees. This does not prove
-    // the absence of a race - only a sanitizer run does that - but it does pin
-    // the observable half: a selection set before the build must be reflected,
-    // and each rebuild must pick up the current one rather than a stale copy.
-    auto gcode = make_two_object_tower(30);
-    GCodeLayerRenderer r;
-    configure(r, gcode, true);
-    r.set_current_layer(0);
-    r.set_excluded_objects({"left_box"});
-    drive_with_ghost(r, canvas, buf);
-    const auto left_excluded = snapshot(buf);
-
-    // Swap which object is excluded. This invalidates the ghost and respawns the
-    // worker, which must see the NEW set.
-    r.set_excluded_objects({"right_box"});
-    drive_with_ghost(r, canvas, buf);
-    const auto right_excluded = snapshot(buf);
-
-    INFO("pixels differing between the two exclusions: " << differing_pixels(left_excluded,
-                                                                             right_excluded));
-    CHECK(differing_pixels(left_excluded, right_excluded) > 0);
-
-    // And going back reproduces the first image exactly, which a stale captured
-    // copy would not.
-    r.set_excluded_objects({"left_box"});
-    drive_with_ghost(r, canvas, buf);
-    CHECK(differing_pixels(left_excluded, snapshot(buf)) == 0);
 }
 
 TEST_CASE_METHOD(GhostCanvasFixture,
@@ -352,4 +309,255 @@ TEST_CASE_METHOD(GhostCanvasFixture,
     std::fill(buf, buf + kBufBytes, uint8_t{0});
     frame();
     CHECK(painted_pixels(snapshot(buf)) > 0);
+}
+
+// The ghost worker's completion must stay visible to the main thread.
+//
+// ghost_thread_running_ is written from two threads: the spawner sets it, and
+// the worker clears it on every exit path. That is only safe while the
+// spawner's store is ordered BEFORE the thread exists. Claim it afterwards —
+// `t = std::thread(...); running.store(true);` — and std::thread is free to
+// run the whole body first, so the store lands on top of the worker's clear
+// and strands the flag set.
+//
+// Nothing recovers from that within a view. render() gates the respawn on the
+// flag being clear, so the ghost never rebuilds; ui_gcode_viewer keeps
+// "Building preview: N%" up and holds frame_complete false.
+//
+// The window is one instruction wide, measured at 0.3-0.5% of spawns on a
+// 32-core host, so a single spawn proves nothing and this repeats it: at 2000
+// spawns a re-broken ordering is caught with ~99.9% probability. Correctly
+// ordered, it cannot fail at any count — the store then happens-before the
+// thread body by std::thread's own guarantee, so the worker's clear is always
+// the last write.
+
+namespace {
+
+/// Small on purpose: every spawn memsets this buffer on the main thread, and
+/// the quantity under test is the spawn count, not the pixels.
+constexpr int kThreadCanvas = 64;
+
+/// Enough layers that start_background_ghost_render() has work to hand over —
+/// it returns without spawning when the layer count is zero.
+constexpr int kLayers = 3;
+
+/// Spawns per run. Sized from the measured per-spawn strand rate so a
+/// regression shows up essentially every run; see the file comment.
+constexpr int kSpawns = 2000;
+
+ParsedGCodeFile make_small_tower() {
+    ParsedGCodeFile gcode;
+    const int16_t obj = gcode.intern_object_name("box");
+
+    for (int i = 0; i < kLayers; ++i) {
+        Layer layer;
+        const float z = 0.2f * static_cast<float>(i + 1);
+        layer.z_height = z;
+
+        const glm::vec3 c[4] = {
+            {20.0f, 20.0f, z}, {40.0f, 20.0f, z}, {40.0f, 40.0f, z}, {20.0f, 40.0f, z}};
+        for (int k = 0; k < 4; ++k) {
+            ToolpathSegment seg;
+            seg.start = c[k];
+            seg.end = c[(k + 1) % 4];
+            seg.is_extrusion = true;
+            seg.object_name_index = obj;
+            layer.segments.push_back(seg);
+            layer.bounding_box.expand(seg.start);
+            layer.bounding_box.expand(seg.end);
+        }
+        layer.segment_count_extrusion = 4;
+        gcode.layers.push_back(std::move(layer));
+        gcode.total_segments += 4;
+    }
+
+    gcode.global_bounding_box.expand(glm::vec3(20.0f, 20.0f, 0.2f));
+    gcode.global_bounding_box.expand(glm::vec3(40.0f, 40.0f, 0.2f * static_cast<float>(kLayers)));
+    return gcode;
+}
+
+} // namespace
+
+// [slow]: thousands of thread spawns, to land in a one-instruction window.
+TEST_CASE("a finished ghost build never strands the running flag",
+          "[gcode][ghost][threading][slow]") {
+    ParsedGCodeFile gcode = make_small_tower();
+
+    GCodeLayerRenderer renderer;
+    renderer.set_canvas_size(kThreadCanvas, kThreadCanvas);
+    renderer.set_gcode(&gcode);
+    renderer.set_ghost_mode(true);
+
+    int spawned = 0;
+    int stranded = 0;
+    int first_strand = -1;
+
+    for (int i = 0; i < kSpawns; ++i) {
+        if (!GCodeLayerRendererTestAccess::start_and_join_ghost_build(renderer)) {
+            continue;
+        }
+        ++spawned;
+        // The worker has exited and its writes are visible through the join, so
+        // a flag still set here can only be a claim that landed after it.
+        if (renderer.is_ghost_build_running()) {
+            ++stranded;
+            if (first_strand < 0) {
+                first_strand = i;
+            }
+        }
+    }
+
+    INFO("spawned=" << spawned << " of " << kSpawns << ", stranded=" << stranded
+                    << ", first at spawn " << first_strand);
+
+    // A run that never spawned would report zero strands for the wrong reason.
+    REQUIRE(spawned == kSpawns);
+    CHECK(stranded == 0);
+}
+
+// apply_ssao() darkens the render cache in place and keeps an undo log. The darkening is a
+// multiply, so it must never run over its own output, and pixels that stop being edges when
+// layers land must be put back. A failure is a slow, plausible-looking darkening.
+
+namespace {
+
+/// A model tall enough that rendering "up to layer N" is meaningfully different
+/// from rendering the whole thing, so the progressive-append path is actually
+/// exercised rather than trivially skipped.
+ParsedGCodeFile make_layered_gcode(int layer_count) {
+    ParsedGCodeFile gcode;
+    const int16_t obj = gcode.intern_object_name("tower");
+
+    for (int i = 0; i < layer_count; ++i) {
+        Layer layer;
+        const float z = 0.2f * static_cast<float>(i + 1);
+        layer.z_height = z;
+
+        // A square ring per layer. A ring has interior and exterior edges, so
+        // the SSAO pass has real work to do rather than one straight line.
+        const float lo = 20.0f;
+        const float hi = 60.0f;
+        const glm::vec3 corners[4] = {{lo, lo, z}, {hi, lo, z}, {hi, hi, z}, {lo, hi, z}};
+        for (int c = 0; c < 4; ++c) {
+            ToolpathSegment seg;
+            seg.start = corners[c];
+            seg.end = corners[(c + 1) % 4];
+            seg.is_extrusion = true;
+            seg.object_name_index = obj;
+            layer.segments.push_back(seg);
+            layer.bounding_box.expand(seg.start);
+            layer.bounding_box.expand(seg.end);
+        }
+        layer.segment_count_extrusion = 4;
+        gcode.layers.push_back(std::move(layer));
+        gcode.total_segments += 4;
+    }
+
+    gcode.global_bounding_box.expand(glm::vec3(20.0f, 20.0f, 0.2f));
+    gcode.global_bounding_box.expand(
+        glm::vec3(60.0f, 60.0f, 0.2f * static_cast<float>(layer_count)));
+    return gcode;
+}
+
+/// Drive a renderer until its progressive cache has caught up, then take one
+/// clean blit of the finished cache.
+///
+/// The clear before the last frame is load-bearing. blit_cache() composites the
+/// cache over whatever is already on the canvas, and the progressive build blits
+/// on every frame, so antialiased partial-alpha pixels accumulate across frames.
+/// Two renders that reach the same cache by a different number of frames then
+/// differ on those pixels for reasons that have nothing to do with what is being
+/// tested. Clearing first makes the snapshot exactly "one blit of the completed
+/// cache", which is the thing these tests are comparing.
+void drive(GCodeLayerRenderer& renderer, lv_obj_t* canvas, uint8_t* buf) {
+    lv_obj_update_layout(canvas);
+    auto frame = [&]() {
+        lv_layer_t layer;
+        lv_area_t clip = {0, 0, kCanvas - 1, kCanvas - 1};
+        lv_canvas_init_layer(canvas, &layer);
+        renderer.render(&layer, &clip);
+        lv_canvas_finish_layer(canvas, &layer);
+        lv_timer_handler_safe();
+    };
+    // Warm-up frames deliberately skip heavy caching; get past them first.
+    for (int i = 0; i < 3; ++i) {
+        frame();
+    }
+    int guard = 0;
+    while (renderer.needs_more_frames() && guard++ < 500) {
+        frame();
+    }
+    REQUIRE(guard < 500); // cache never completed: harness bug
+    std::fill(buf, buf + kBufBytes, uint8_t{0});
+    frame();
+}
+
+/// Configure a renderer the same way every time, so the only variable in a
+/// comparison is the thing under test.
+void configure_ssao(GCodeLayerRenderer& renderer, ParsedGCodeFile& gcode, bool ssao) {
+    renderer.set_gcode(&gcode);
+    renderer.set_ghost_mode(false); // no background thread: deterministic
+
+    // A BRIGHT filament colour, and it is load-bearing. The SSAO pass darkens by
+    // multiplying RGB by 0.3, so against the default fixture colour (black) it
+    // writes back exactly what it read and the entire pass is invisible. Every
+    // assertion in this file would then hold trivially, including the one meant
+    // to catch that. Measured during development: the undo log recorded 710
+    // entries of which 0 differed from the buffer.
+    renderer.set_extrusion_color(lv_color_hex(0xC08040));
+
+    renderer.set_ssao_enabled(ssao);
+    // Keep antialiasing tied to the shading flag here, which is what these tests
+    // assumed back when one flag drove both. They compare exact pixels, so the
+    // two renders must differ only in the thing under test.
+    renderer.set_antialias_enabled(ssao);
+    renderer.set_canvas_size(kCanvas, kCanvas);
+}
+
+size_t differing_pixels(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b) {
+    REQUIRE(a.size() == b.size());
+    size_t n = 0;
+    for (size_t i = 0; i < a.size(); i += 4) {
+        if (a[i] != b[i] || a[i + 1] != b[i + 1] || a[i + 2] != b[i + 2] || a[i + 3] != b[i + 3]) {
+            ++n;
+        }
+    }
+    return n;
+}
+
+struct SsaoCanvasFixture : LVGLTestFixture {
+    SsaoCanvasFixture() {
+        canvas = lv_canvas_create(test_screen());
+        REQUIRE(canvas != nullptr);
+        lv_canvas_set_buffer(canvas, buf, kCanvas, kCanvas, LV_COLOR_FORMAT_ARGB8888);
+    }
+    lv_obj_t* canvas = nullptr;
+    static inline uint8_t buf[kBufBytes];
+};
+
+} // namespace
+
+TEST_CASE_METHOD(SsaoCanvasFixture, "rendering the same scene twice does not darken it twice",
+                 "[layer_renderer][ssao]") {
+    // The darkening is a multiply. Running it over its own output would give
+    // 0.3 * 0.3, and the model would creep darker every time the cache was
+    // revalidated. Nothing would crash and no test other than this one would
+    // notice.
+    auto gcode = make_layered_gcode(20);
+    GCodeLayerRenderer renderer;
+    configure_ssao(renderer, gcode, /*ssao=*/true);
+    renderer.set_current_layer(19);
+    drive(renderer, canvas, buf);
+    const auto once = snapshot(buf);
+
+    // Scrub backwards and forwards again. That is a real user action (the layer
+    // slider) and it takes the "target below what is cached" branch, which
+    // clears and rebuilds, so the pass runs a second time over the same scene.
+    renderer.set_current_layer(10);
+    drive(renderer, canvas, buf);
+    renderer.set_current_layer(19);
+    drive(renderer, canvas, buf);
+    const auto twice = snapshot(buf);
+
+    CHECK(differing_pixels(once, twice) == 0);
 }

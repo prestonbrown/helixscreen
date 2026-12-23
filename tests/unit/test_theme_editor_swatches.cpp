@@ -4,9 +4,11 @@
 #include "ui_color_picker_view.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
+#include "ui_settings_appearance.h"
 #include "ui_swatch.h"
 #include "ui_theme_editor_overlay.h"
 
+#include "../../src/ui/theme/theme_manager_internal.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "border_radius_sizes.h"
 #include "color_picker_model.h"
@@ -15,6 +17,7 @@
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "theme_loader.h"
 #include "theme_manager.h"
 
@@ -55,6 +58,100 @@ class ThemeEditorSwatchFixture : public LVGLUITestFixture {
 uint32_t rgb(lv_color_t c) {
     return lv_color_to_u32(c) & 0xFFFFFF;
 }
+
+lv_obj_t* row_control(lv_obj_t* root, const char* row, const char* control) {
+    lv_obj_t* row_obj = lv_obj_find_by_name(root, row);
+    REQUIRE(row_obj != nullptr);
+    lv_obj_t* obj = lv_obj_find_by_name(row_obj, control);
+    REQUIRE(obj != nullptr);
+    return obj;
+}
+
+std::string subject_string(const char* name) {
+    lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
+    REQUIRE(subject != nullptr);
+    return lv_subject_get_string(subject);
+}
+
+int theme_apply_count() {
+    return helix::theme::detail::runtime().apply_count;
+}
+
+int theme_index(const std::string& filename) {
+    auto themes = helix::discover_themes(helix::get_themes_directory());
+    for (size_t i = 0; i < themes.size(); ++i) {
+        if (themes[i].filename == filename) {
+            return static_cast<int>(i);
+        }
+    }
+    FAIL("theme '" << filename << "' not found");
+    return -1;
+}
+
+/// Opens Appearance, then the explorer from its Theme row, and closes both after.
+class ThemeExplorerFixture : public LVGLUITestFixture {
+  protected:
+    ThemeExplorerFixture() {
+        for (auto& p : panels_)
+            p = lv_obj_create(lv_screen_active());
+        NavigationManager::instance().set_panels(panels_.data());
+
+        REQUIRE(overlay().show(lv_screen_active()));
+        settle();
+        reopen();
+    }
+
+    void reopen() {
+        overlay().handle_theme_settings_clicked();
+        settle();
+        dropdown_ = lv_obj_find_by_name(lv_screen_active(), "theme_preset_dropdown");
+        REQUIRE(dropdown_ != nullptr);
+    }
+
+    ~ThemeExplorerFixture() override {
+        for (int i = 0; i < 4 && NavigationManager::instance().has_open_overlays(); ++i) {
+            NavigationManager::instance().go_back();
+            settle();
+        }
+    }
+
+    static helix::settings::AppearanceSettingsOverlay& overlay() {
+        return helix::settings::get_appearance_settings_overlay();
+    }
+
+    void settle() {
+        for (int i = 0; i < 5; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+            process_lvgl(50);
+        }
+    }
+
+    /// The dropdown's value_changed event, as a tap on a row delivers it.
+    void pick(const std::string& filename) {
+        int index = theme_index(filename);
+        lv_dropdown_set_selected(dropdown_, static_cast<uint32_t>(index));
+        lv_obj_send_event(dropdown_, LV_EVENT_VALUE_CHANGED, nullptr);
+    }
+
+    /// The explorer's root: the overlay the preset dropdown lives in.
+    lv_obj_t* explorer() const {
+        lv_obj_t* obj = dropdown_;
+        while (obj && !NavigationManager::instance().is_panel_in_stack(obj)) {
+            obj = lv_obj_get_parent(obj);
+        }
+        return obj;
+    }
+
+    /// Back out of the explorer the way its header's back button does.
+    void close_explorer() {
+        REQUIRE(explorer() != nullptr);
+        NavigationManager::instance().go_back();
+        settle();
+    }
+
+    std::array<lv_obj_t*, kUiPanelCount> panels_{};
+    lv_obj_t* dropdown_ = nullptr;
+};
 
 } // namespace
 
@@ -196,35 +293,6 @@ TEST_CASE_METHOD(ThemeEditorSwatchFixture, "The back button asks before dropping
     theme_manager_preview(theme);
 }
 
-namespace {
-/// Save As New is behind the header's more button.
-void open_save_as(ThemeEditorOverlay& editor) {
-    lv_obj_send_event(lv_obj_find_by_name(editor.get_root(), "btn_theme_more"), LV_EVENT_CLICKED,
-                      nullptr);
-    lv_obj_t* item = lv_obj_find_by_name(lv_screen_active(), "btn_theme_save_as");
-    REQUIRE(item != nullptr);
-    lv_obj_send_event(item, LV_EVENT_CLICKED, nullptr);
-}
-} // namespace
-
-namespace {
-
-lv_obj_t* row_control(lv_obj_t* root, const char* row, const char* control) {
-    lv_obj_t* row_obj = lv_obj_find_by_name(root, row);
-    REQUIRE(row_obj != nullptr);
-    lv_obj_t* obj = lv_obj_find_by_name(row_obj, control);
-    REQUIRE(obj != nullptr);
-    return obj;
-}
-
-std::string subject_string(const char* name) {
-    lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
-    REQUIRE(subject != nullptr);
-    return lv_subject_get_string(subject);
-}
-
-} // namespace
-
 TEST_CASE_METHOD(ThemeEditorSwatchFixture, "Theme editor look controls edit the theme they show",
                  "[theme_editor][look_controls][slow]") {
     auto& editor = get_theme_editor_overlay();
@@ -298,4 +366,77 @@ TEST_CASE_METHOD(ThemeEditorSwatchFixture, "Theme editor look controls edit the 
     reload();
     CHECK(lv_slider_get_value(spacing) == 0);
     CHECK(lv_slider_get_value(button_radius) == loaded.effective_button_radius_size());
+}
+
+// The theme explorer's preset dropdown keeps its own event callback
+//
+// XML event callbacks are one global name -> function table, and a dropdown
+// binds whatever the name resolves to when it is created. The explorer is
+// rebuilt every time it opens, so any later registration of its callback name
+// silently rewires the next explorer.
+
+TEST_CASE_METHOD(ThemeExplorerFixture, "ThemeExplorer: a tree deleted with its screen is recreated",
+                 "[theme][ui][widget_handles]") {
+    lv_obj_delete(explorer());
+    settle();
+    reopen();
+    CHECK(explorer() != nullptr);
+}
+
+TEST_CASE_METHOD(ThemeExplorerFixture, "ThemeExplorer: one pick applies the theme once",
+                 "[theme][ui]") {
+    // A theme with both modes.
+    int before = theme_apply_count();
+    pick("nord");
+    REQUIRE(theme_apply_count() - before == 1);
+    REQUIRE(theme_manager_get_active_theme().filename == "nord");
+
+    // A dark-only theme picked while previewing light lands in dark mode.
+    overlay().handle_preview_dark_mode_toggled(false);
+    REQUIRE_FALSE(theme_manager_is_dark_mode());
+    before = theme_apply_count();
+    pick("dracula");
+    REQUIRE(theme_apply_count() - before == 1);
+    REQUIRE(theme_manager_get_active_theme().filename == "dracula");
+    REQUIRE(theme_manager_is_dark_mode());
+
+    // Apply commits the previewed theme with no further apply, counting the close.
+    pick("nord");
+    lv_obj_t* root = explorer();
+    REQUIRE(root != nullptr);
+    REQUIRE(helix::theme_preview_active());
+    before = theme_apply_count();
+    overlay().handle_apply_theme_clicked();
+    settle();
+    // Pointer comparison only: the explorer is deleted once it closes.
+    REQUIRE_FALSE(NavigationManager::instance().is_panel_in_stack(root));
+    REQUIRE_FALSE(helix::theme_preview_active());
+    REQUIRE(theme_apply_count() - before == 0);
+    REQUIRE(theme_manager_get_active_theme().filename == "nord");
+
+    // Closing without a change applies nothing.
+    reopen();
+    before = theme_apply_count();
+    close_explorer();
+    REQUIRE(theme_apply_count() - before == 0);
+}
+
+TEST_CASE_METHOD(ThemeExplorerFixture,
+                 "ThemeExplorer: cancelling restores the original theme in its original mode",
+                 "[theme][ui]") {
+    const std::string original = theme_manager_get_active_theme().filename;
+    const bool original_dark = theme_manager_is_dark_mode();
+    REQUIRE(theme_manager_supports_dark_mode());
+    REQUIRE(theme_manager_supports_light_mode());
+
+    pick("nord");
+    overlay().handle_preview_dark_mode_toggled(!original_dark);
+    REQUIRE(theme_manager_is_dark_mode() != original_dark);
+
+    int before = theme_apply_count();
+    close_explorer();
+
+    CHECK(theme_apply_count() - before == 1);
+    CHECK(theme_manager_get_active_theme().filename == original);
+    CHECK(theme_manager_is_dark_mode() == original_dark);
 }

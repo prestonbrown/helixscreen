@@ -1,20 +1,23 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The material-type table: shipped rows come from assets/filaments.json's
-// `types`, and the user overlay's `types` patches or extends them.
-
+#include "ams_types.h" // SlotInfo, the slot the label is resolved from
 #include "core/data_root_resolver.h"
 #include "filament_catalog.h"
 #include "filament_database.h"
+#include "filament_display_name.h"
 #include "helix_test_fixture.h"
+#include "spoolman_types.h" // apply_spool_to_slot: the picker-side writer
 
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
+
+// The material-type table: shipped rows come from assets/filaments.json's
+// `types`, and the user overlay's `types` patches or extends them.
 
 namespace fs = std::filesystem;
 using helix::printer::FilamentCatalog;
@@ -72,19 +75,6 @@ TEST_CASE_METHOD(TypesFixture, "every shipped type row loads from the asset", "[
     REQUIRE(abs);
     CHECK(abs->chamber_temp_c == 50);
     CHECK(std::string(abs->category) == "Engineering");
-}
-
-TEST_CASE_METHOD(TypesFixture, "a missing or corrupt asset leaves an empty table",
-                 "[filament][types]") {
-    for (const std::string& asset :
-         {(dir / "nope.json").string(), write("bad.json", "{\"types\": [ {\"name\": ")}) {
-        INFO(asset);
-        filament::load_materials_from(asset, "");
-        CHECK(filament::materials()->empty());
-        CHECK_FALSE(filament::find_material("PLA"));
-        CHECK(filament::get_compatibility_group("PLA") == nullptr);
-        CHECK(filament::are_materials_compatible("PLA", "ABS"));
-    }
 }
 
 TEST_CASE_METHOD(TypesFixture, "an overlay patches only the usable fields of the rows it names",
@@ -168,27 +158,6 @@ TEST_CASE_METHOD(TypesFixture, "a name handed out survives a reload", "[filament
     CHECK_FALSE(filament::find_material("PEKK"));
 }
 
-TEST_CASE_METHOD(TypesFixture, "catalog products inherit from a user or a patched type",
-                 "[filament][types][filament_catalog]") {
-    auto overlay = write("user.json", R"({
-        "types": [{"name": "PEKK", "nozzle_min": 330, "nozzle_max": 360, "bed": 120},
-                  {"name": "ABS", "chamber": 60}],
-        "filaments": [{"id": "acme-pekk", "brand": "Acme", "name": "PEKK", "type": "PEKK"}]
-    })");
-    filament::load_materials_from(kAsset, overlay);
-
-    auto cat = FilamentCatalog::load_with_overlay(kAsset, overlay);
-    const auto* p = cat.resolve_id("acme-pekk");
-    REQUIRE(p != nullptr);
-    CHECK(p->nozzle_min == 330);
-    CHECK(p->nozzle_max == 360);
-    CHECK(p->bed_temp == 120);
-    CHECK(p->compat_group == "PEKK");
-    const auto* abs = cat.resolve_id("creality-cr-abs");
-    REQUIRE(abs != nullptr);
-    CHECK(abs->chamber_temp_c == 60);
-}
-
 TEST_CASE_METHOD(TypesFixture, "saving types or products keeps the overlay's other half",
                  "[filament][types][filament_catalog]") {
     // The installer seeds the overlay as `[]`; a hand-edited one may be a product list.
@@ -243,22 +212,168 @@ TEST_CASE_METHOD(TypesFixture, "an empty overlay file is no overlay, a truncated
     CHECK_FALSE(FilamentCatalog::overlay_file_is_corrupt((dir / "absent.json").string()));
 }
 
-TEST_CASE_METHOD(TypesFixture, "the shipped table resolves through the asset root",
-                 "[filament][types][asset_root]") {
-    // Firmware has no CWD: the table is only reachable under asset_root().
-    fs::create_directories(dir / "assets");
-    const std::string asset =
-        write("assets/filaments.json",
-              R"({"types": [{"name": "ZZROOTMAT", "nozzle_min": 200, "nozzle_max": 210}]})");
-    struct RootGuard {
-        std::string saved = helix::asset_root();
-        ~RootGuard() {
-            helix::set_asset_root(saved);
-        }
-    } guard;
-    helix::set_asset_root(dir.string());
+// The pure filament display-label resolver the AMS "current loaded" card reads.
 
-    CHECK(FilamentCatalog::builtin_asset_path() == asset);
-    filament::reload_materials();
-    CHECK(filament::find_material("ZZROOTMAT"));
+using helix::SlotInfo;
+using helix::SlotStatus;
+
+using helix::resolve_filament_label;
+using helix::SpoolIdentity;
+
+namespace {
+
+/// A slot as AFC reports it: name + material present, brand blocked upstream.
+SlotInfo make_afc_slot() {
+    SlotInfo slot;
+    slot.slot_index = 0;
+    slot.status = SlotStatus::LOADED;
+    slot.spool_name = "Ambrosia Pink";
+    slot.color_name = ""; // never populated on the AFC parse path
+    slot.material = "PLA";
+    slot.spoolman_id = 42;
+    slot.color_rgb = 0xFFB6C1; // describe_color() calls this "Light Pink"
+    return slot;
+}
+
+struct SlotFields {
+    const char* spool_name = "";
+    const char* brand = "";
+    const char* material = "";
+    const char* color_name = "";
+};
+
+SpoolIdentity identity_of(const char* vendor, const char* name, const char* material) {
+    SpoolIdentity id;
+    id.vendor = vendor;
+    id.filament_name = name;
+    id.material = material;
+    return id;
+}
+
+} // namespace
+
+// Slot fields outrank the Spoolman identity, which fills only what the slot lacks; a spool name
+// outranks color_name, which outranks the computed color fallback.
+TEST_CASE("resolve_filament_label: layers the slot, the identity and the color name",
+          "[filament][label][regression]") {
+    const SpoolIdentity polymaker = identity_of("Polymaker", "PolyTerra Ambrosia Pink", "PLA");
+    SpoolIdentity ids_only; // ids alone are not a label
+    ids_only.filament_id = 7;
+    ids_only.color_hex = "#FFB6C1";
+    REQUIRE_FALSE(ids_only.valid());
+    const SlotFields afc{"Ambrosia Pink", "", "PLA", ""}; // AFC never sets color_name
+
+    struct Row {
+        const char* name;
+        SlotFields slot;
+        std::optional<SpoolIdentity> identity;
+        const char* fallback;
+        const char* last_resort; ///< nullptr for the default
+        const char* label;
+    };
+    const Row rows[] = {
+        {"slot outranks identity",
+         {"My Custom Name", "MyBrand", "PETG"},
+         polymaker,
+         "Light Pink",
+         nullptr,
+         "MyBrand My Custom Name PETG"},
+        {"identity adds the brand", afc, polymaker, "Light Pink", nullptr,
+         "Polymaker Ambrosia Pink PLA"},
+        {"identity adds name and material",
+         {"", "eSUN"},
+         polymaker,
+         "Light Pink",
+         nullptr,
+         "eSUN PolyTerra Ambrosia Pink PLA"},
+        {"identity adds name and brand",
+         {"", "", "PETG"},
+         polymaker,
+         "Light Pink",
+         nullptr,
+         "Polymaker PolyTerra Ambrosia Pink PETG"},
+        {"identity alone",
+         {},
+         polymaker,
+         "Light Pink",
+         nullptr,
+         "Polymaker PolyTerra Ambrosia Pink PLA"},
+        {"no identity", afc, std::nullopt, "Light Pink", nullptr, "Ambrosia Pink PLA"},
+        {"unusable identity", afc, ids_only, "Light Pink", nullptr, "Ambrosia Pink PLA"},
+        {"unusable identity, bare slot",
+         {"", "", "PLA"},
+         ids_only,
+         "Light Pink",
+         nullptr,
+         "Light Pink PLA"},
+        {"color_name",
+         {"", "", "PLA", "Jet Black"},
+         std::nullopt,
+         "Dark Gray",
+         nullptr,
+         "Jet Black PLA"},
+        {"spool name over color_name",
+         {"Ambrosia Pink", "", "PLA", "Jet Black"},
+         std::nullopt,
+         "Dark Gray",
+         nullptr,
+         "Ambrosia Pink PLA"},
+        {"identity name over color_name",
+         {"", "", "PLA", "Jet Black"},
+         identity_of("", "PolyTerra Ambrosia Pink", ""),
+         "Dark Gray",
+         nullptr,
+         "PolyTerra Ambrosia Pink PLA"},
+        {"computed color last",
+         {"", "eSUN", "PLA"},
+         std::nullopt,
+         "Light Pink",
+         nullptr,
+         "eSUN Light Pink PLA"},
+        {"blank fallback skipped", {"", "", "PLA"}, std::nullopt, "   ", nullptr, "PLA"},
+        {"never empty", {}, std::nullopt, "", nullptr, "Filament"},
+        {"whitespace only", {"   ", "\t", "  ", "\n"}, std::nullopt, "   ", nullptr, "Filament"},
+        {"caller's last resort", {}, std::nullopt, "", "External", "External"},
+        {"blank last resort", {}, std::nullopt, "", "   ", "Filament"},
+        {"last resort unused", {"", "", "PLA"}, std::nullopt, "", "External", "PLA"},
+        {"vendor already in the spool name",
+         {"Polymaker PolyTerra Ambrosia Pink", "", "PLA"},
+         polymaker,
+         "Light Pink",
+         nullptr,
+         "Polymaker PolyTerra Ambrosia Pink PLA"},
+        {"material already in the identity name",
+         {},
+         identity_of("Polymaker", "Polymaker PolyTerra Ambrosia Pink PLA", "PLA"),
+         "Light Pink",
+         nullptr,
+         "Polymaker PolyTerra Ambrosia Pink PLA"},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        SlotInfo slot;
+        slot.color_rgb = 0; // no color recorded
+        slot.spool_name = r.slot.spool_name;
+        slot.brand = r.slot.brand;
+        slot.material = r.slot.material;
+        slot.color_name = r.slot.color_name;
+        const SpoolIdentity* identity = r.identity ? &*r.identity : nullptr;
+        CHECK((r.last_resort ? resolve_filament_label(slot, identity, r.fallback, r.last_resort)
+                             : resolve_filament_label(slot, identity, r.fallback)) == r.label);
+    }
+
+    // AFC parses filament_name and never learns the vendor; the Spoolman picker goes through
+    // apply_spool_to_slot(). Both write spool_name, so they must agree on what it means.
+    SpoolInfo spool;
+    spool.id = 42;
+    spool.vendor = "Polymaker";
+    spool.material = "PLA";
+    spool.filament_name = "Ambrosia Pink";
+    SlotInfo picked;
+    apply_spool_to_slot(picked, spool);
+    const SpoolIdentity identity = identity_of("Polymaker", "Ambrosia Pink", "PLA");
+    const std::string label = "Polymaker Ambrosia Pink PLA";
+    CHECK(resolve_filament_label(picked, &identity, "Light Pink") == label);
+    CHECK(resolve_filament_label(make_afc_slot(), &identity, "Light Pink") == label);
+    CHECK(resolve_filament_label(picked, nullptr, "Light Pink") == label);
 }

@@ -345,15 +345,11 @@ Extends `lv_button`. A pooled row: its API props name subjects (`name_subject`, 
 | Test File | Coverage |
 |-----------|----------|
 | `test_helix_macro_manager.cpp` | Helper macro install/update |
-| `test_macro_param_cache.cpp` | Parameter caching |
-| `test_macro_param_defaults.cpp` | Saved-defaults store: set/get/clear, per-printer isolation |
-| `test_macro_param_modal_defaults.cpp` | Save-mode modal: prefill, toggle, Save hands back the record |
+| `test_macro_params.cpp` | Parameter caching; Saved-defaults store: set/get/clear, per-printer isolation; Save-mode modal: prefill, toggle, Save hands back the record; Jinja2 parameter parsing |
 | `test_macro_run_decision.cpp` | `decide_macro_run()`: saved values never complete a run |
-| `test_macro_param_parser.cpp` | Jinja2 parameter parsing |
 | `test_standard_macros.cpp` | Slot resolution and auto-detection |
-| `test_subject_macros.cpp` | XML subject bindings |
-| `test_macro_buttons_interaction.cpp` | Settings UI |
-| `test_led_macro_backend.cpp` | LED integration |
+| `test_macro_buttons.cpp` | Settings UI |
+| `test_led_devices.cpp` | LED integration |
 
 ---
 

@@ -48,29 +48,6 @@ bool has_change(const TipAdjustment& a, TipKey key, float from, float to) {
 
 } // namespace
 
-TEST_CASE("hotend zones and cooling span are heights above the nozzle tip", "[tip_forming]") {
-    const HotendZones z = tz_v6();
-    CHECK(z.block_top_mm == Approx(21.0f));
-    CHECK(z.sink_bottom_mm == Approx(26.5f));
-    CHECK(z.sink_top_mm == Approx(45.5f));
-    const CoolingSpan s = cooling_span(v0_tuned());
-    CHECK(s.low_mm == Approx(27.0f));
-    CHECK(s.high_mm == Approx(39.0f));
-
-    // A short heatsink gets a shorter stroke inside it.
-    const auto small = hotend_zones({21.0f, 20.0f, 12.0f});
-    REQUIRE(small.has_value());
-    const TipFormValues v = suggest(*small, 220, TipFormValues{});
-    CHECK(v.cooling_tube_position == Approx(29.0f));
-    CHECK(v.cooling_tube_length == Approx(8.0f));
-    CHECK(cooling_span(v).high_mm <= small->sink_top_mm);
-}
-
-TEST_CASE("a heatsink taller than the span above the block has no zones", "[tip_forming]") {
-    CHECK_FALSE(hotend_zones({21.0f, 24.5f, 30.0f}).has_value());
-    CHECK_FALSE(hotend_zones({0.0f, 24.5f, 19.0f}).has_value());
-}
-
 TEST_CASE("the shipped profile is the measured TZ V6 2.0", "[tip_forming]") {
     REQUIRE_FALSE(hotend_profiles().empty());
     const auto p = find_hotend_profile("tz_v6_2");

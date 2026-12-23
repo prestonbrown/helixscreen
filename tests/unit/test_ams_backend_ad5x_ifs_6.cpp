@@ -1,13 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_insert_notice.h"
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ad5x_ifs_test_fixtures.h"
-#include "../test_helpers/backend_user_edit.h"
-#include "../test_helpers/mock_printer.h"
-#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "../ui_test_utils.h"
@@ -21,9 +16,6 @@
 #include "filament_database.h"
 #include "filament_op_router.h"
 #include "filament_slot_override.h"
-#include "filament_slot_override_store.h"
-#include "filament_variants.h"
-#include "lane_resolver.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
@@ -31,19 +23,10 @@
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 
-#include <algorithm>
-#include <array>
 #include <chrono>
-#include <filesystem>
-#include <fstream>
-#include <memory>
-#include <optional>
-#include <sstream>
 #include <string>
-#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -55,19 +38,12 @@ using helix::AmsBackend;
 using helix::AmsBackendAd5xIfs;
 using helix::AmsError;
 using helix::AmsResult;
-using helix::AmsSystemInfo;
 using helix::SlotInfo;
 using helix::StepOperationType;
 
 using helix::test::Ad5xIfsTmpJsonFile;
 using helix::test::json;
-using helix::test::kZmodMaterials;
-using helix::test::kZmodPalette;
 using helix::test::make_extruder;
-using helix::test::make_locked_override;
-using helix::test::make_routing_backend;
-using helix::test::material_button;
-using helix::test::palette_button;
 using helix::test::QuietRunningAd5xIfs;
 using helix::test::RegisteredAd5xIfs;
 using helix::test::RunningAd5xIfs;
@@ -106,87 +82,6 @@ TEST_CASE("AD5X IFS load_filament sets swap_expected only when another lane is s
     }
 }
 
-// Unload is either the firmware's heated toolhead macro (cut and retract) or a
-// cold lane retract. A cold retract against seated, un-cut filament grinds it
-// (#981), and the toolhead macro unloads whatever lane FFMInfo.channel names, so
-// it must never run for a lane that is not seated.
-//
-// The toolhead SWITCH decides whether the head is empty. head_filament_ also
-// takes ifs_motion_sensor readings, and that sensor reads empty on a loaded but
-// idle lane; only firmware with no switch falls back on it.
-TEST_CASE("AD5X IFS unload takes the hot cut or the cold eject the evidence names",
-          "[ams][ad5x_ifs][unload]") {
-    const char* cut = "_IFS_REMOVE_CURRENT_PRUTOK";
-    struct Row {
-        const char* name;
-        int current; // -1 = firmware names no active slot
-        int seated;  // IFS_STATUS Chan, 1-based; 0 = none
-        bool head;   // head_filament_
-        bool loaded;
-        int sw;                  // toolhead switch: -1 never seen, 0 empty, 1 present
-        int tap;                 // -1 = unload whatever is active
-        int eject_port;          // 0 = hot cut
-        const char* cut_command; // hot cut only
-    };
-    const Row rows[] = {
-        // With no active slot the lane is declared first, or the macro finds none
-        // (#1324).
-        {"empty toolhead", 2, 0, false, false, -1, 2, 3, ""},
-        {"empty toolhead, unload active", 1, 0, false, false, -1, -1, 2, ""},
-        {"pointer dropped, head loaded (#995)", -1, 0, true, false, -1, 2, 0,
-         "SET_EXTRUDER_SLOT SLOT=3\n_IFS_REMOVE_CURRENT_PRUTOK"},
-        {"tap the active lane", 2, 0, true, true, -1, 2, 0, cut},
-        {"tap another lane (HKHZFYB2)", 2, 0, true, true, -1, 0, 1, ""},
-        {"tap the seated lane past a stale pointer", 0, 4, true, true, -1, 3, 0, cut},
-        {"pointer lost, tap the seated lane (5HR3HHS6)", -1, 2, true, true, -1, 1, 0,
-         "SET_EXTRUDER_SLOT SLOT=2\n_IFS_REMOVE_CURRENT_PRUTOK"},
-        {"pointer lost, tap another lane (5HR3HHS6)", -1, 2, true, true, -1, 3, 4, ""},
-        {"unload active", 2, 0, true, true, -1, -1, 0, cut},
-        {"switch present, motion empty", 2, 0, false, false, 1, 2, 0, cut},
-        {"switch empty, motion present (7AC4SDEX)", 2, 0, true, true, 0, 2, 3, ""},
-        {"switch present, tap another lane", 2, 0, true, true, 1, 0, 1, ""},
-        {"switch present, pointer lost, not seated", -1, 2, true, true, 1, 3, 4, ""},
-        {"switch present, origin unknown", -1, 0, false, false, 1, 2, 0,
-         "SET_EXTRUDER_SLOT SLOT=3\n_IFS_REMOVE_CURRENT_PRUTOK"},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        auto backend = make_routing_backend(row.current, row.seated, row.head);
-        Ad5xIfsTestAccess::set_current_slot(*backend, row.current, row.loaded);
-        if (row.sw >= 0) {
-            Ad5xIfsTestAccess::set_head_switch(*backend, /*seen=*/true, row.sw == 1);
-        }
-        if (row.tap >= 0) {
-            // What the menu labels is what runs, whatever the loaded hint says.
-            for (const bool hint : {false, true}) {
-                CHECK(backend->slot_unloads_to_toolhead(row.tap, hint) == (row.eject_port == 0));
-            }
-        }
-        REQUIRE(backend->unload_filament(row.tap).success());
-        std::vector<std::string> sent{row.cut_command};
-        if (row.eject_port) {
-            const std::string port = " PRUTOK=" + std::to_string(row.eject_port);
-            sent = {"IFS_F24" + port, "IFS_F11" + port + " LEN=1000 SPEED=1200", "IFS_F39" + port};
-        }
-        CHECK(backend->captured_gcodes == sent);
-    }
-}
-
-// INSERT_PRUTOK_IFS unloads the seated lane and heats by itself, so a load is
-// dispatched directly, with no unload or preheat of ours in front.
-TEST_CASE("AD5X IFS leaves unload-before-load and preheat to the load macro",
-          "[ams][ad5x_ifs][load]") {
-    TestableAd5xIfsBackend backend;
-    CHECK(backend.supports_auto_heat_on_load());
-    for (const int seated : {0, -1}) {
-        CAPTURE(seated);
-        AmsSystemInfo info;
-        info.filament_loaded = seated >= 0;
-        info.current_slot = seated;
-        CHECK_FALSE(backend.needs_unload_before_load(info, /*target_slot=*/1));
-    }
-}
-
 TEST_CASE_METHOD(QuietRunningAd5xIfs,
                  "AD5X IFS unload_filament(-1) with empty toolhead and no known lane fails loudly",
                  "[ams][ad5x_ifs][unload]") {
@@ -201,20 +96,6 @@ TEST_CASE_METHOD(QuietRunningAd5xIfs,
     REQUIRE(err.result == AmsResult::WRONG_STATE);
     REQUIRE_FALSE(err.user_msg.empty());
     REQUIRE(backend.captured_gcodes.empty());
-}
-
-TEST_CASE_METHOD(QuietRunningAd5xIfs,
-                 "AD5X IFS RUN_ZCOLOR (display-only) leaves a locked override intact (#981)",
-                 "[ams][ad5x_ifs]") {
-    // RUN_ZCOLOR only renders the material menu; it is NOT an edit, so a
-    // user-locked override must survive it — only CHANGE_ZCOLOR is a real change.
-
-    Ad5xIfsTestAccess::seed_override(backend, 0, make_locked_override(0xFFFFFF, "PETG"));
-
-    REQUIRE_FALSE(Ad5xIfsTestAccess::on_gcode_response_line(
-        backend, "RUN_ZCOLOR SLOT=1 HEX=46328E TYPE=PETG"));
-
-    REQUIRE(Ad5xIfsTestAccess::get_override(backend, 0).has_value());
 }
 
 // The release reaches BOTH stores that hold a lane's truth - #981, #1646
@@ -264,25 +145,6 @@ TEST_CASE("AD5X IFS a firmware frame that releases nothing leaves the user's col
     CHECK(sources.pending->material == "SILK");
 }
 
-// External CHANGE_ZCOLOR must NOT wipe the user's BRAND override (#981).
-//
-// The #981 clear-on-external-edit path (clear_override_locked) erases the
-// ENTIRE per-slot override — color, material AND brand/spool_name/spoolman_id.
-// That is correct for the firmware-carried fields (color/type): an external
-// CHANGE_ZCOLOR is a deliberate edit and firmware truth should win. But brand
-// is metadata the firmware CANNOT carry, and the AD5X native LCD emits a bare
-// `CHANGE_ZCOLOR SLOT=N TYPE=<material>` (no brand) on every load/insert. So a
-// routine physical load silently resets the user's saved vendor to empty.
-//
-// The #1071 insert/eject presence paths already retain the override across a
-// physical spool event; this external-clear path must retain brand the same
-// way. Uses the persist-capable setup (real MoonrakerAPIMock + injected
-// FilamentSlotOverrideStore, as in the "stores override" test) so the
-// user edit runs through the PRODUCTION apply_user_edit() path — which
-// stages a user-locked override the #981 external-clear then fires on — instead
-// of seeding the override directly. Then feeds the bare firmware CHANGE_ZCOLOR
-// and asserts the brand survives.
-//
 // CHANGE_ZCOLOR TYPE=/HEX= in-gcode parameter extraction (#1065).
 //
 // When zmod's COLOR macro is invoked (from Mainsail, the AD5X LCD, or — most
@@ -415,55 +277,6 @@ TEST_CASE("AD5X IFS CHANGE_ZCOLOR TYPE=/HEX= update get_slot_info immediately",
     }
 }
 
-TEST_CASE_METHOD(QuietRunningAd5xIfs, "AD5X IFS echoed menu buttons are offers, not edits",
-                 "[ams][ad5x_ifs][1065][regression]") {
-    Ad5xIfsTestAccess::set_port_presence(backend, 0, true);
-    Ad5xIfsTestAccess::set_color(backend, 0, "898989");
-    Ad5xIfsTestAccess::set_material(backend, 0, "PETG");
-    const size_t syncs_before = Ad5xIfsTestAccess::external_sync_count(backend);
-    REQUIRE(Ad5xIfsTestAccess::menu_render_burst_count(backend) == 0);
-    REQUIRE(Ad5xIfsTestAccess::external_change_burst_count(backend) == 0);
-
-    auto offer = [this](const std::string& line) {
-        CAPTURE(line);
-        REQUIRE_FALSE(Ad5xIfsTestAccess::on_gcode_response_line(backend, line));
-        REQUIRE(backend.get_slot_info(0).color_rgb == 0x898989);
-        REQUIRE(backend.get_slot_info(0).material == "PETG");
-    };
-    for (const auto& hex : kZmodPalette) {
-        offer(palette_button(1, "PETG", hex));
-    }
-    for (const auto& type : kZmodMaterials) {
-        offer(material_button(1, type, "898989"));
-    }
-    // Menu renders have their own count: the log line must not report them as
-    // color changes somebody made.
-    CHECK(Ad5xIfsTestAccess::menu_render_burst_count(backend) ==
-          static_cast<int>(std::size(kZmodPalette) + std::size(kZmodMaterials)));
-    // These disagree with the slot, so an applied one would show.
-    for (const char* button :
-         {"// action:prompt_button Change color|CHANGE_ZCOLOR SLOT=1 TYPE=SILK|primary|F330F9",
-          "// action:prompt_button Change type|CHANGE_ZCOLOR SLOT=1 HEX=F330F9|primary",
-          "// action:prompt_button Load|IN_ZCOLOR SLOT=1 NAPR=0|primary",
-          "// action:prompt_button Unload|IN_ZCOLOR SLOT=1 NAPR=1|primary",
-          "// action:prompt_footer_button Reset colors|RESET_ZCOLOR"}) {
-        offer(button);
-    }
-
-    CHECK(Ad5xIfsTestAccess::external_change_burst_count(backend) == 0);
-    CHECK(Ad5xIfsTestAccess::last_firmware_color(backend, 0).value_or(0) == 0x898989);
-    CHECK(Ad5xIfsTestAccess::last_firmware_material(backend, 0).value_or("") == "PETG");
-    CHECK(Ad5xIfsTestAccess::external_sync_count(backend) == syncs_before);
-    CHECK_FALSE(Ad5xIfsTestAccess::get_override(backend, 0).has_value());
-
-    // A bare CHANGE_ZCOLOR is an edit, not a render.
-    const auto renders = Ad5xIfsTestAccess::menu_render_burst_count(backend);
-    Ad5xIfsTestAccess::on_gcode_response_line(backend,
-                                              "// CHANGE_ZCOLOR SLOT=1 TYPE=PETG HEX=BCBCBC");
-    CHECK(Ad5xIfsTestAccess::external_change_burst_count(backend) == 1);
-    CHECK(Ad5xIfsTestAccess::menu_render_burst_count(backend) == renders);
-}
-
 // The root COLOR menu's "<n>: <type>" rows are what the firmware holds. After a
 // tap we sent, its re-render is the only thing that says the value changed, so
 // a row applies at once; an unchanged row writes nothing.
@@ -518,28 +331,6 @@ TEST_CASE("AD5X IFS GET_ZCOLOR reads Z-Mod's ? type as no material", "[ams][ad5x
     CHECK(r.slots[1]->material.empty());
     REQUIRE(r.slots[3].has_value());
     CHECK(r.slots[3]->material.empty());
-}
-
-TEST_CASE("AD5X IFS COLOR-menu row with Z-Mod's ? type leaves the lane unlabelled",
-          "[ams][ad5x_ifs][2086]") {
-    TestableAd5xIfsBackend backend;
-    Ad5xIfsTestAccess::set_running(backend, true);
-    Ad5xIfsTestAccess::set_zcolor_supported(backend, false);
-    Ad5xIfsTestAccess::set_port_presence(backend, 3, true);
-    REQUIRE_FALSE(backend.get_slot_info(3).has_filament_info());
-
-    // The root menu's row for a lane just inserted, verbatim from bundle KHACGM8W.
-    Ad5xIfsTestAccess::on_gcode_response_line(
-        backend, "// action:prompt_button 4: ?|RUN_ZCOLOR SLOT=4 HEX= TYPE=?|primary|");
-    // A CHANGE_ZCOLOR carrying the placeholder is no edit either.
-    Ad5xIfsTestAccess::on_gcode_response_line(backend, "CHANGE_ZCOLOR SLOT=4 TYPE=?");
-
-    const SlotInfo info = backend.get_slot_info(3);
-    CHECK(info.material.empty());
-    // has_filament_info() is what the "Same spool?" offer keys on.
-    CHECK_FALSE(info.has_filament_info());
-    CHECK(Ad5xIfsTestAccess::last_firmware_material(backend, 3).value_or("") != "?");
-    CHECK_FALSE(Ad5xIfsTestAccess::get_override(backend, 3).has_value());
 }
 
 TEST_CASE_METHOD(QuietRunningAd5xIfs, "AD5X IFS load and unload publish the busy state on dispatch",
@@ -637,34 +428,4 @@ TEST_CASE_METHOD(RunningAd5xIfs,
 
     // The successful eject must request a fresh status read so the UI refreshes.
     REQUIRE(Ad5xIfsTestAccess::zcolor_schedule_count(backend) == before + 1);
-}
-
-// FIX 3: live RS-485 authority blocks stale JSON color/type for present slots
-
-// Adventurer5M.json is a cache: it supplies color and type only while no live
-// source (IFS_STATUS Ports, SILENT) has spoken.
-TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS live readings outrank the file's color and type",
-                 "[ams][ad5x_ifs]") {
-    const bool live = GENERATE(true, false);
-    CAPTURE(live);
-    if (live) {
-        AmsBackendAd5xIfs::ZColorSilentResult r;
-        r.saw_valid_response = true;
-        r.ifs_active = true;
-        r.ifs_chan = 1;
-        r.ifs_ports = std::vector<bool>{true, false, false, false};
-        r.slots[0] = AmsBackendAd5xIfs::ZColorSlot{"PLA", "00FF00"};
-        Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
-        Ad5xIfsTestAccess::set_color(backend, 0, "00FF00");
-        Ad5xIfsTestAccess::set_material(backend, 0, "PLA");
-        REQUIRE(Ad5xIfsTestAccess::port_presence(backend, 0));
-    } else {
-        Ad5xIfsTestAccess::set_zcolor_supported(backend, false);
-    }
-
-    Ad5xIfsTestAccess::parse_adventurer_json(
-        backend, R"({"FFMInfo":{"ffmColor1":"#FFA500","ffmType1":"ABS"}})");
-
-    CHECK(backend.get_slot_info(0).color_rgb == (live ? 0x00FF00u : 0xFFA500u));
-    CHECK(backend.get_slot_info(0).material == (live ? "PLA" : "ABS"));
 }

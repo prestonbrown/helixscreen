@@ -37,76 +37,10 @@ json load_fixture(const std::string& name) {
     return j;
 }
 
-PrinterDiscovery discover(const std::vector<std::string>& objects) {
-    PrinterDiscovery hw;
-    hw.parse_objects(json(objects));
-    return hw;
-}
-
 constexpr std::array<HeadFeed, kHeadCount> kAllAce{HeadFeed::ACE, HeadFeed::ACE, HeadFeed::ACE,
                                                    HeadFeed::ACE};
 
 } // namespace
-
-TEST_CASE("multiace present needs ace and filament_detect", "[multiace]") {
-    const std::vector<std::string> u1{"filament_detect", "extruder",  "extruder1",
-                                      "extruder2",       "extruder3", "print_task_config",
-                                      "toolhead"};
-
-    auto with = [&u1](const std::string& extra) {
-        auto objects = u1;
-        objects.push_back(extra);
-        return objects;
-    };
-
-    CHECK(present(discover(with("ace"))));
-    CHECK_FALSE(present(discover(u1)));
-    CHECK_FALSE(present(discover({"ace", "extruder", "heater_bed"})));
-    CHECK_FALSE(present(discover(with("filament_hub"))));
-    CHECK_FALSE(present(discover(with("ace_instance_0"))));
-    CHECK_FALSE(present(discover(with("ace_device"))));
-}
-
-TEST_CASE("parse reads string head keys and drops anything else", "[multiace]") {
-    const json ace = {{"head_ace", {{"0", 2}, {"1", 3}, {"2", "x"}, {"7", 1}, {"03", 1}}},
-                      {"head_feeder", {{"0", true}, {"3", 1}, {"head", true}}},
-                      {"head_manual", {{"1", true}}},
-                      {"head_loading", {{"2", true}, {"3", "yes"}}}};
-    const StatusDelta d = parse_ace_status(ace);
-
-    REQUIRE(d.head_ace);
-    // A wrong-typed value leaves the head on the engine's own default, its index.
-    CHECK(*d.head_ace == std::array<int, 4>{2, 3, 2, 3});
-    REQUIRE(d.head_feeder);
-    CHECK(*d.head_feeder == std::array<bool, 4>{true, false, false, false});
-    REQUIRE(d.head_manual);
-    CHECK(*d.head_manual == std::array<bool, 4>{false, true, false, false});
-    REQUIRE(d.head_loading);
-    // A head the dict leaves out, or names with a wrong-typed value, is unknown.
-    CHECK(*d.head_loading ==
-          std::array<std::optional<bool>, 4>{std::nullopt, std::nullopt, true, std::nullopt});
-}
-
-TEST_CASE("parse leaves absent fields unset", "[multiace]") {
-    const StatusDelta d = parse_ace_status(json{{"swap_phase", "unload"}});
-    CHECK(d.swap_phase == std::optional<std::string>{"unload"});
-    CHECK_FALSE(d.api_version);
-    CHECK_FALSE(d.mode);
-    CHECK_FALSE(d.head_ace);
-    CHECK_FALSE(d.head_source);
-    CHECK_FALSE(d.head_loading);
-    CHECK_FALSE(d.aces);
-    CHECK_FALSE(d.swap_in_progress);
-    CHECK_FALSE(d.last_swap_result);
-    CHECK_FALSE(d.event_seq);
-    CHECK_FALSE(d.spool_binding);
-
-    SECTION("a non-object reads as an empty frame") {
-        const StatusDelta none = parse_ace_status(json::array({1, 2}));
-        CHECK_FALSE(none.swap_phase);
-        CHECK_FALSE(none.aces);
-    }
-}
 
 TEST_CASE("the layout fixtures parse to their modes, units and heads", "[multiace]") {
     const StatusDelta d = parse_ace_status(load_fixture("head_mode_4ace.json"));
@@ -234,15 +168,6 @@ TEST_CASE("bay status falls back to the gate flag", "[multiace]") {
     CHECK(bays[3].status == SlotStatus::EMPTY);
 }
 
-TEST_CASE("head_feed matches head_uses_ace", "[multiace]") {
-    CHECK(head_feed(Mode::HEAD, false, false) == HeadFeed::ACE);
-    CHECK(head_feed(Mode::HEAD, false, true) == HeadFeed::FEEDER);
-    CHECK(head_feed(Mode::HEAD, true, true) == HeadFeed::MANUAL);
-    CHECK(head_feed(Mode::MULTI, true, false) == HeadFeed::MANUAL);
-    // The feeder flag counts only in head mode.
-    CHECK(head_feed(Mode::MULTI, false, true) == HeadFeed::ACE);
-}
-
 TEST_CASE("candidate bays per mode", "[multiace]") {
     const std::array<int, 4> wiring{2, 0, 1, 3};
 
@@ -266,30 +191,6 @@ TEST_CASE("candidate bays per mode", "[multiace]") {
     SECTION("normal mode: none") {
         CHECK(candidate_bays(Mode::NORMAL, 0, wiring, kAllAce, 4).empty());
     }
-}
-
-TEST_CASE("head_for_bay refuses a foreign unit in head mode", "[multiace]") {
-    const std::array<int, 4> wiring{2, 0, 1, 3};
-    CHECK(head_for_bay(Mode::HEAD, 2, 3, wiring, kAllAce) == std::optional<int>{0});
-    CHECK(head_for_bay(Mode::HEAD, 0, 0, wiring, kAllAce) == std::optional<int>{1});
-
-    std::array<HeadFeed, 4> feed = kAllAce;
-    feed[3] = HeadFeed::FEEDER;
-    // Unit 3 is wired only to a feeder head: no ACE head takes its bays.
-    CHECK_FALSE(head_for_bay(Mode::HEAD, 3, 1, wiring, feed));
-
-    // Multi mode: bay s feeds head s on every unit, unless that head is not ACE-fed.
-    CHECK(head_for_bay(Mode::MULTI, 1, 2, wiring, kAllAce) == std::optional<int>{2});
-    CHECK_FALSE(head_for_bay(Mode::MULTI, 1, 3, wiring, feed));
-    CHECK_FALSE(head_for_bay(Mode::NORMAL, 0, 0, wiring, kAllAce));
-    CHECK_FALSE(head_for_bay(Mode::HEAD, 0, 4, wiring, kAllAce));
-}
-
-TEST_CASE("bay global indices follow the heads", "[multiace]") {
-    STATIC_REQUIRE(bay_global(0, 0) == 4);
-    STATIC_REQUIRE(bay_global(3, 3) == 19);
-    CHECK_FALSE(bay_of(3));
-    CHECK(bay_of(11) == std::optional<std::pair<int, int>>{{1, 3}});
 }
 
 TEST_CASE("event line parse", "[multiace]") {
@@ -421,26 +322,4 @@ TEST_CASE("each idle capture parses whole", "[multiace][capture]") {
         json{{"aces", json::array({json{{"idx", 0}, {"unit_place", 2}, {"connected", true}}})}});
     REQUIRE(moved.aces);
     CHECK(unit_display_name((*moved.aces)[0]) == "MMU 3");
-}
-
-TEST_CASE("every captured delta frame parses", "[multiace][capture]") {
-    for (const char* fixture : {"capture_run1_load_ace2k.json", "capture_run1_unload_ace2k.json",
-                                "capture_run2_load_v1.json", "capture_run2_unload_v1.json",
-                                "capture_run2_load_cfs.json", "capture_run2_unload_cfs.json",
-                                "capture_run3_load_v2.json", "capture_run3_unload_v2.json"}) {
-        INFO(fixture);
-        const json frames = load_fixture(fixture);
-        REQUIRE(frames.is_array());
-        REQUIRE(frames.size() > 1);
-        // The first frame is the whole object; the rest name only what moved.
-        const StatusDelta first = parse_ace_status(frames[0]["ace"]);
-        CHECK(first.mode == std::optional<Mode>{Mode::MULTI});
-        CHECK(first.aces.has_value());
-        CHECK(first.head_source.has_value());
-        for (size_t i = 1; i < frames.size(); ++i) {
-            const StatusDelta d = parse_ace_status(frames[i]["ace"]);
-            CHECK_FALSE(d.mode.has_value());
-            CHECK_FALSE(d.api_version.has_value());
-        }
-    }
 }

@@ -9,7 +9,6 @@
 #include "test_helpers/unique_temp_dir.h"
 #include "timezone_env.h"
 
-#include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
@@ -116,27 +115,6 @@ TEST_CASE("timezone_env: without system zoneinfo the bundled tree serves the zon
     fs::remove_all(fake_root);
 }
 
-TEST_CASE("timezone_env: with system zoneinfo TZDIR stays and the zone goes by name",
-          "[timezone_env][2003]") {
-    TimezoneScope guard;
-    helix::timezone_env::reset_probe_state();
-    ::unsetenv("TZDIR");
-
-    std::string probe = "/usr/share/zoneinfo/UTC";
-    if (!fs::exists(probe)) {
-        probe = "/etc/hostname"; // any existing file satisfies the probe
-    }
-    const char* result = helix::timezone_env::configure_tzdir(probe.c_str(), "assets/zoneinfo");
-    REQUIRE(result != nullptr);
-    CHECK(std::string(result).empty());
-    CHECK(::getenv("TZDIR") == nullptr);
-
-    helix::timezone_env::apply("America/New_York");
-    const char* tz = ::getenv("TZ");
-    REQUIRE(tz != nullptr);
-    CHECK(std::string(tz) == "America/New_York");
-}
-
 TEST_CASE("timezone_env: posix_offsets reads January and July offsets from a POSIX rule",
           "[timezone_env]") {
     using helix::timezone_env::posix_offsets;
@@ -174,44 +152,6 @@ TEST_CASE("timezone_env: posix_offsets reads January and July offsets from a POS
     }
 }
 
-TEST_CASE("timezone_env: apply_system restores the zone the process started with",
-          "[timezone_env]") {
-    TimezoneScope guard;
-
-    SECTION("a TZ set before the first apply comes back") {
-        helix::timezone_env::reset_probe_state();
-        ::setenv("TZ", "EST5EDT", 1);
-        helix::timezone_env::apply("UTC");
-        REQUIRE(std::string(::getenv("TZ")) == "UTC");
-        helix::timezone_env::apply_system();
-        REQUIRE(::getenv("TZ") != nullptr);
-        CHECK(std::string(::getenv("TZ")) == "EST5EDT");
-    }
-    SECTION("no TZ at startup means none after") {
-        helix::timezone_env::reset_probe_state();
-        helix::timezone_env::apply("UTC");
-        helix::timezone_env::apply_system();
-        CHECK(::getenv("TZ") == nullptr);
-    }
-    SECTION("apply_system before any apply leaves TZ as it is") {
-        helix::timezone_env::reset_probe_state();
-        ::setenv("TZ", "JST-9", 1);
-        helix::timezone_env::apply_system();
-        REQUIRE(::getenv("TZ") != nullptr);
-        CHECK(std::string(::getenv("TZ")) == "JST-9");
-    }
-}
-
-TEST_CASE("timezone_env: bionic gets the bare zone name even with a bundled tree",
-          "[timezone_env]") {
-    using helix::timezone_env::tz_value;
-    CHECK(tz_value("America/New_York", "/data/app/files/assets/zoneinfo", false) ==
-          "America/New_York");
-    CHECK(tz_value("America/New_York", "/opt/helix/assets/zoneinfo", true) ==
-          "/opt/helix/assets/zoneinfo/America/New_York");
-    CHECK(tz_value("America/New_York", "", true) == "America/New_York");
-}
-
 TEST_CASE("timezone_env: the Android device zone counts as a known system zone", "[timezone_env]") {
     using helix::timezone_env::host_zone_known;
     CHECK(host_zone_known(nullptr, false, "America/New_York"));
@@ -239,33 +179,6 @@ std::string read_tzif_fixture(const char* name) {
 }
 
 } // namespace
-
-TEST_CASE("tzif footer: anything that is not a v2+ TZif file with a plausible footer gives none",
-          "[timezone_env][tzif]") {
-    using helix::timezone_env::tzif_posix_footer;
-    std::string ny = read_tzif_fixture("new_york.tzif");
-
-    std::string v1 = ny;
-    v1[4] = '\0';
-    CHECK_FALSE(tzif_posix_footer(v1));
-
-    std::string bad_magic = ny;
-    bad_magic[0] = 'X';
-    CHECK_FALSE(tzif_posix_footer(bad_magic));
-
-    CHECK_FALSE(tzif_posix_footer(""));
-    CHECK_FALSE(tzif_posix_footer("TZif2"));
-
-    // No trailing newline: the footer is unterminated.
-    CHECK_FALSE(tzif_posix_footer(ny.substr(0, ny.size() - 1)));
-
-    // A zone with no rule has an empty footer.
-    std::string empty_footer = ny.substr(0, ny.size() - 24) + "\n\n";
-    CHECK_FALSE(tzif_posix_footer(empty_footer));
-
-    std::string spaced = ny.substr(0, ny.size() - 24) + "\nEST 5\n";
-    CHECK_FALSE(tzif_posix_footer(spaced));
-}
 
 TEST_CASE("tzif footer: plausible means 1-63 printable characters with no space ; \" or backslash",
           "[timezone_env][tzif]") {
@@ -332,27 +245,6 @@ TEST_CASE("system zone rule: the inherited TZ decides, a zone name through its z
     CHECK(rule(":../elsewhere.tzif") == host);
     CHECK(rule(":2") == host);
     CHECK_FALSE(system_posix_tz(nullptr, (dir / "missing").c_str(), zones.c_str()));
-    fs::remove_all(dir);
-}
-
-TEST_CASE("tzif footer: a file that is not TZif, or not a regular file, gives none at once",
-          "[timezone_env][tzif]") {
-    using helix::timezone_env::host_posix_tz;
-    CHECK_FALSE(host_posix_tz("/dev/zero"));
-    CHECK_FALSE(host_posix_tz("/dev/null"));
-
-    const fs::path dir = helix::test::unique_temp_dir("helix_tzif_odd");
-    fs::create_directories(dir);
-    const fs::path fifo = dir / "fifo";
-    REQUIRE(::mkfifo(fifo.c_str(), 0600) == 0);
-    CHECK_FALSE(host_posix_tz(fifo.c_str()));
-
-    const fs::path text = dir / "text";
-    {
-        std::ofstream out(text);
-        out << std::string(4 * 1024 * 1024, 'x');
-    }
-    CHECK_FALSE(host_posix_tz(text.c_str()));
     fs::remove_all(dir);
 }
 

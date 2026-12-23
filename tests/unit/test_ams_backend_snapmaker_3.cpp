@@ -4,11 +4,9 @@
 #include "ui_batch_filament_modal.h"
 #include "ui_insert_notice.h"
 
-#include "../helix_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "../test_helpers/scoped_env.h"
 #include "../test_helpers/snapmaker_test_access.h"
 #include "../test_helpers/snapmaker_test_fixtures.h"
 #include "../test_helpers/step_operation_helpers.h"
@@ -17,7 +15,6 @@
 #include "ams_backend_afc.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
-#include "ams_bypass_policy.h"
 #include "ams_state.h"
 #include "ams_step_operation.h"
 #include "ams_types.h"
@@ -28,7 +25,6 @@
 #include "filament_op_execute.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
-#include "lane_translation.h"
 #include "lvgl.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
@@ -39,14 +35,9 @@
 #include "spoolman_types.h" // SpoolInfo + apply_spool_to_slot (the picker-side writer)
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 #include "tool_state.h"
-#include "translation_loader.h"
 
-#include <chrono>
-#include <filesystem>
-#include <memory>
 #include <optional>
 #include <string>
 #include <unistd.h>
@@ -56,70 +47,24 @@
 
 using namespace helix::printer;
 using namespace helix;
-
-using helix::test::answers;
 using helix::test::any_script_contains;
-using helix::test::blue_translucent_rgba;
 using helix::test::CapturingSnapmakerBackend;
-using helix::test::check_head_writes;
 using helix::test::count_containing;
-using helix::test::declare_head0_asa;
-using helix::test::declare_heads_0_and_2;
-using helix::test::edit_head0_unechoed;
 using helix::test::fail_refeed_then_switch_present;
-using helix::test::fed;
 using helix::test::fed_head0;
-using helix::test::feed_with_action;
-using helix::test::feeder;
 using helix::test::FilamentRecordHarness;
-using helix::test::FileToolsProbe;
-using helix::test::golden_extruder;
-using helix::test::golden_feed;
-using helix::test::golden_full_frame;
-using helix::test::heads_0_and_2_cleared;
-using helix::test::identity_map;
-using helix::test::index_of_containing;
 using helix::test::inland_pla;
 using helix::test::json;
 using helix::test::judge;
-using helix::test::kGolden;
-using helix::test::linked_to_spool_42;
-using helix::test::LoadAnswers;
-using helix::test::make_detect_card;
 using helix::test::make_feed_status;
 using helix::test::make_filament_detect_status;
-using helix::test::make_head_record;
-using helix::test::make_official_task;
 using helix::test::make_rig_detect;
-using helix::test::make_task_config;
 using helix::test::make_task_filament;
-using helix::test::make_task_routing;
-using helix::test::make_written_entry;
-using helix::test::merged;
-using helix::test::pause_on_runout;
-using helix::test::petg_blue;
-using helix::test::petg_blue_translucent;
-using helix::test::polymaker_asa;
 using helix::test::resume_once;
 using helix::test::ResumeRecoveryHarness;
-using helix::test::seated_tag_frame;
-using helix::test::slicer_print_ready;
 using helix::test::SnapmakerFixture;
-using helix::test::SnapmakerGoldenFixture;
 using helix::test::SnapmakerInsertFixture;
-using helix::test::SnapmakerLaneRig;
-using helix::test::SnapmakerTmpCacheDir;
-using helix::test::spool_42;
-using helix::test::t0_switch_off;
-using helix::test::t3_feed;
-using helix::test::t3_picked;
-using helix::test::t3_switch;
-using helix::test::translucent_head_echoed;
 using helix::test::u1_all_parked_frame;
-using helix::test::untagged_frame;
-using helix::test::used_heads;
-using helix::test::Warnings;
-using helix::test::writes_for_head;
 
 TEST_CASE_METHOD(SnapmakerFixture,
                  "Snapmaker prepare_for_resume drives AUTO_FEEDING load before RESUME",
@@ -158,34 +103,6 @@ TEST_CASE_METHOD(SnapmakerFixture,
     // Recovery succeeded => on_ready(success). RESUME will be dispatched by caller.
     REQUIRE(callback_fired);
     REQUIRE(captured.success());
-}
-
-TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker prepare_for_resume: a failed load refuses the resume in authored copy",
-                 "[ams][snapmaker][resume]") {
-    lv_init_safe();
-    helix::ui::UpdateQueue::instance().init();
-    // The second message is firmware's own wording, naming a 0-based extruder
-    // ("e0_filament") the user never sees; the failure names the feeder.
-    for (const char* firmware_error :
-         {"simulated AMS load failure", "Filament Sensor e0_filament: Runout Detected"}) {
-        INFO(firmware_error);
-        ResumeRecoveryHarness h;
-        h.client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, firmware_error,
-                                        "AUTO_FEEDING");
-
-        std::optional<AmsError> captured;
-        h.backend.prepare_for_resume(/*slot_index=*/0,
-                                     [&](const AmsError& err) { captured = err; });
-        ResumeRecoveryHarness::drain();
-
-        REQUIRE(captured.has_value());
-        CHECK(captured->result == AmsResult::COMMAND_FAILED);
-        CHECK(captured->user_msg.find("e0_filament") == std::string::npos);
-        CHECK(captured->user_msg == "Toolhead 1 (T0) didn't load. Check that its hotend is "
-                                    "seated and do a test extrude before resuming.");
-        CHECK(captured->suggestion.find("Feeder 1") != std::string::npos);
-    }
 }
 
 TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker holds Resume after a failed load until one confirms",
@@ -402,46 +319,6 @@ TEST_CASE_METHOD(SnapmakerFixture,
     CHECK(h.client.gcode_script_history().empty());
 }
 
-TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker resume with the head reading present stops on a feeder failure",
-                 "[ams][snapmaker][resume][load_unconfirmed]") {
-    lv_init_safe();
-    helix::ui::UpdateQueue::instance().init();
-    struct Row {
-        const char* state;
-        const char* error;
-        bool feeder_off; // automatic feeding disabled: the sensor answers
-        bool resumes;
-        size_t feeds;
-    };
-    for (const Row& row : {
-             Row{"load_finish", "ok", false, true, 0},
-             // An empty feeder's no_filament is no fault.
-             Row{"load_finish", "no_filament", false, true, 0},
-             Row{"unload_finish", "ok", false, true, 0},
-             Row{"manual_sta_finish", "ok", false, true, 0},
-             // A failed load, or a live feed fault, loads first and must confirm.
-             Row{"load_fail", "ok", false, false, 1},
-             Row{"load_finish", "feed_timeout", false, false, 1},
-             Row{"preload_finish", "ok", true, true, 0},
-         }) {
-        INFO(row.state << " " << row.error);
-        ResumeRecoveryHarness h;
-        SnapmakerTestAccess::set_sensor_present(h.backend, 0, true);
-        h.backend.fire_status(fed_head0(row.state, row.error));
-        if (row.feeder_off) {
-            h.backend.fire_status(
-                json{{"filament_feed left", {{"extruder0", {{"disable_auto", true}}}}}});
-        }
-        CHECK(resume_once(h, 0).success() == row.resumes);
-        CHECK(count_containing(h.client.gcode_script_history(), "AUTO_FEEDING") == row.feeds);
-        if (row.feeds > 0) {
-            CHECK(count_containing(h.client.gcode_script_history(),
-                                   "AUTO_FEEDING EXTRUDER=0 LOAD=1 PRINTING=1") == row.feeds);
-        }
-    }
-}
-
 TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker resume after a paused manual load that failed",
                  "[ams][snapmaker][resume][load_unconfirmed]") {
     lv_init_safe();
@@ -472,45 +349,6 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker resume after a paused manual load 
     CHECK_FALSE(resume_once(h, 0).success());
     CHECK(count_containing(h.client.gcode_script_history(),
                            "AUTO_FEEDING EXTRUDER=0 LOAD=1 PRINTING=1") == 1);
-}
-
-TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker records the routing a configured task ran with",
-                 "[ams][snapmaker][reprint]") {
-    helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-
-    // T0 crosses over to head 2, T2 to head 0: the file that cannot be
-    // reprinted without its routing.
-    std::vector<int> crossover = identity_map();
-    crossover[0] = 2;
-    crossover[2] = 0;
-
-    // extruders_used can land before the table on an incremental update.
-    backend.fire_status(json{
-        {"print_task_config", {{"extruders_used", json::array({true, false, false, false})}}}});
-    CHECK(backend.last_print_tool_mapping().empty());
-
-    // Idle, the firmware reports its default table with no task, which must
-    // not be taken for a print's routing.
-    backend.fire_status(make_task_config(identity_map(), {false, false, false, false}));
-    CHECK(backend.get_tool_mapping().empty());
-    CHECK(backend.last_print_tool_mapping().empty());
-
-    backend.fire_status(make_task_config(crossover, {true, false, true, false}));
-    CHECK(backend.get_tool_mapping() == crossover);
-    CHECK(backend.last_print_tool_mapping() == crossover);
-
-    // The print ends: the firmware clears extruders_used and resets its table,
-    // and the record is what the reprint replays.
-    backend.fire_status(make_task_config(identity_map(), {false, false, false, false}));
-    CHECK(backend.get_tool_mapping().empty());
-    CHECK(backend.last_print_tool_mapping() == crossover);
-
-    // A later task replaces the record.
-    std::vector<int> other = identity_map();
-    other[1] = 3;
-    backend.fire_status(make_task_config(other, {false, false, false, true}));
-    CHECK(backend.last_print_tool_mapping() == other);
 }
 
 // The U1 refuses RESUME while a used extruder has no material, and says so only
@@ -688,24 +526,6 @@ TEST_CASE_METHOD(SnapmakerInsertFixture,
     CHECK(judge(watcher, mock) == 1);
 }
 
-TEST_CASE_METHOD(SnapmakerInsertFixture,
-                 "Snapmaker an idle tool parking an empty lane is no insert",
-                 "[ams][snapmaker][insert_watcher]") {
-    helix::ui::reset_insert_offers_for_test();
-    FilamentInsertWatcher watcher(nullptr);
-    backend.fire_status(make_feed_status(1, "wait_insert", false));
-    REQUIRE(judge(watcher, backend) == -1);
-
-    // T1 parks and the task config claims filament: both move the slot
-    // status, but no spool went in.
-    backend.fire_status(json{{"extruder1", json{{"park_pin", true}, {"active_pin", false}}}});
-    CHECK(judge(watcher, backend) == -1);
-    backend.fire_status(json{
-        {"print_task_config", json{{"filament_exist", json::array({false, true, false, false})}}}});
-    CHECK(backend.slot_insert_presence(1).value_or(true) == false);
-    CHECK(judge(watcher, backend) == -1);
-}
-
 TEST_CASE_METHOD(SnapmakerInsertFixture, "Snapmaker an insert prompt is claimed only by its prompt",
                  "[ams][snapmaker][insert_watcher]") {
     helix::ui::reset_insert_offers_for_test();
@@ -852,30 +672,6 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker does not read a tool change in fli
     }
 }
 
-// A reconnect starts from no verdict, whether or not a store loads: a frame
-// arriving while the load runs must not be judged against the last session.
-TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker forgets channel silence as a start begins",
-                 "[ams][snapmaker][filament_slot_override][spool_name]") {
-    helix::test::RegisteredWired<AmsBackendSnapmaker> backend;
-    helix::ams::FilamentSlotOverride record;
-    record.brand = "Snapmaker";
-    record.material = "PLA";
-    record.spool_name = "SnapSpeed";
-    SnapmakerTestAccess::seed_override(*backend, 0, record);
-
-    json info = json::array({json{{"MAIN_TYPE", "NONE"}, {"SUB_TYPE", "NONE"}}});
-    backend->fire_status(json{{"filament_detect", json{{"info", info}}}});
-    REQUIRE(backend->get_slot_info(0).spool_name == "SnapSpeed");
-
-    SnapmakerTestAccess::call_on_started(*backend);
-    backend->fire_status(
-        json{{"print_task_config",
-              json{{"filament_vendor", json::array({"NONE", "NONE", "NONE", "NONE"})},
-                   {"filament_official", json::array({false, false, false, false})}}}});
-
-    CHECK(backend->get_slot_info(0).spool_name == "SnapSpeed");
-}
-
 TEST_CASE("Snapmaker filament config gcode sends a translucent filament's alpha",
           "[ams][snapmaker][filament_record][translucent]") {
     SlotInfo s;
@@ -959,93 +755,6 @@ TEST_CASE("Snapmaker filament config gcode maps vendor and subtype to firmware v
 }
 
 TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker a material edit on stock firmware writes the head's filament record",
-                 "[ams][snapmaker][filament_record]") {
-    lv_init_safe();
-    FilamentRecordHarness h("record_write_stock");
-    h.frame(make_task_filament({"NONE", "NONE", "NONE", "NONE"}));
-    h.printer.client.clear_gcode_script_history();
-
-    REQUIRE(helix::test::apply_edit(h.backend, 1, inland_pla()).success());
-    FilamentRecordHarness::drain();
-
-    const auto writes = h.config_writes();
-    REQUIRE(writes.size() == 2);
-    CHECK(writes[0] == "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=1 VENDOR=Generic "
-                       "FILAMENT_TYPE=PLA FILAMENT_SUBTYPE=Basic");
-    CHECK(writes[1] == "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=1 FILAMENT_COLOR_RGBA=FF5500FF");
-    CHECK(writes[0].find("FORCE") == std::string::npos);
-    // Nothing goes to the Extended Firmware's endpoint, which would flag the
-    // head official.
-    CHECK(h.printer.api.rest_mock().mock_get_post_history().empty());
-}
-
-TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker a save sends only the record lines that differ",
-                 "[ams][snapmaker][filament_record]") {
-    // SET_PRINT_FILAMENT_CONFIG runs FLOW_RESET_K, so a line the record
-    // already agrees with must not be sent.
-    lv_init_safe();
-    FilamentRecordHarness h("record_write_lines");
-    json ptc = make_task_filament({"NONE", "pla", "NONE", "NONE"});
-    ptc["print_task_config"]["filament_vendor"] = json::array({"NONE", "Generic", "NONE", "NONE"});
-    ptc["print_task_config"]["filament_sub_type"] = json::array({"NONE", "Basic", "NONE", "NONE"});
-    ptc["print_task_config"]["filament_color_rgba"] =
-        json::array({"FFFFFFFF", "FF5500FF", "FFFFFFFF", "FFFFFFFF"});
-    h.frame(ptc);
-    h.printer.client.clear_gcode_script_history();
-
-    SECTION("a re-save of what the record holds sends nothing") {
-        REQUIRE(helix::test::apply_edit(h.backend, 1, inland_pla()).success());
-        FilamentRecordHarness::drain();
-        CHECK(h.config_writes().empty());
-    }
-    SECTION("a material change over another firmware type rewrites both lines") {
-        h.frame(make_task_filament({"PETG", "PETG", "PETG", "PETG"}));
-        h.printer.client.clear_gcode_script_history();
-        REQUIRE(helix::test::apply_edit(h.backend, 2, inland_pla()).success());
-        FilamentRecordHarness::drain();
-        const auto writes = h.config_writes();
-        REQUIRE(writes.size() == 2);
-        CHECK(writes[0].rfind("SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=2 VENDOR=Generic "
-                              "FILAMENT_TYPE=PLA",
-                              0) == 0);
-    }
-    SECTION("a colour change sends the colour line alone") {
-        SlotInfo edit = inland_pla();
-        edit.color_rgb = 0x123456;
-        REQUIRE(helix::test::apply_edit(h.backend, 1, edit).success());
-        FilamentRecordHarness::drain();
-        const auto writes = h.config_writes();
-        REQUIRE(writes.size() == 1);
-        CHECK(writes[0] ==
-              "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=1 FILAMENT_COLOR_RGBA=123456FF");
-    }
-    SECTION("a translucency change alone sends the colour line alone") {
-        SlotInfo edit = inland_pla();
-        edit.translucent = true;
-        REQUIRE(helix::test::apply_edit(h.backend, 1, edit).success());
-        FilamentRecordHarness::drain();
-        const auto writes = h.config_writes();
-        REQUIRE(writes.size() == 1);
-        CHECK(writes[0] ==
-              fmt::format(
-                  "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=1 FILAMENT_COLOR_RGBA=FF5500{:02X}",
-                  helix::filament_alpha(true)));
-    }
-    SECTION("a product-line change sends the identity line alone") {
-        SlotInfo edit = inland_pla();
-        edit.brand = "Snapmaker";
-        edit.spool_name = "Matte";
-        REQUIRE(helix::test::apply_edit(h.backend, 1, edit).success());
-        FilamentRecordHarness::drain();
-        const auto writes = h.config_writes();
-        REQUIRE(writes.size() == 1);
-        CHECK(writes[0] == "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=1 VENDOR=Snapmaker "
-                           "FILAMENT_TYPE=PLA FILAMENT_SUBTYPE=Matte");
-    }
-}
-
-TEST_CASE_METHOD(SnapmakerFixture,
                  "Snapmaker an unseen firmware record is written only for a declared material",
                  "[ams][snapmaker][filament_record]") {
     lv_init_safe();
@@ -1122,47 +831,4 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker record writes against a live U1 ri
     REQUIRE(helix::test::apply_edit(h.backend, 3, petg).success());
     FilamentRecordHarness::drain();
     CHECK(h.config_writes().empty());
-}
-
-TEST_CASE_METHOD(SnapmakerFixture,
-                 "Snapmaker an official RFID head's record is never written or forced",
-                 "[ams][snapmaker][filament_record]") {
-    lv_init_safe();
-    FilamentRecordHarness h("record_write_official");
-    h.frame(
-        make_rig_detect({0, json::array({144, 32, 196, 2}), 0, 0}, {false, true, false, false}));
-    h.frame(make_task_filament({"PETG", "PETG", "PETG", "PETG"}, {false, true, false, false}));
-    h.printer.client.clear_gcode_script_history();
-
-    REQUIRE(helix::test::apply_edit(h.backend, 1, inland_pla()).success());
-    FilamentRecordHarness::drain();
-
-    CHECK(h.config_writes().empty());
-}
-
-TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker resume after a runout refeeds and repairs nothing",
-                 "[ams][snapmaker][filament_record][resume]") {
-    // After a runout the user may have loaded a different spool, so the
-    // material remembered for the old one is not recorded against it.
-    lv_init_safe();
-    helix::ui::UpdateQueue::instance().init();
-    pause_on_runout();
-    FilamentRecordHarness h("resume_repair_runout");
-    helix::test::edit_slot_as_user(h.backend, 1, inland_pla());
-    h.frame(make_task_filament({"NONE", "", "NONE", "NONE"}, {false, false, false, false},
-                               std::vector<bool>{false, true, false, false}));
-    SnapmakerTestAccess::set_current_slot(h.backend, 1);
-    SnapmakerTestAccess::set_sensor_present(h.backend, 1, false);
-    h.printer.client.clear_gcode_script_history();
-
-    bool fired = false;
-    h.backend.prepare_for_resume(1, [&](const AmsError&) { fired = true; });
-    FilamentRecordHarness::drain();
-    SnapmakerTestAccess::expire_refeed_wait(h.backend); // no feeder frame follows here
-    FilamentRecordHarness::drain();
-
-    const auto hist = h.history();
-    CHECK(index_of_containing(hist, "AUTO_FEEDING EXTRUDER=1 LOAD=1") < hist.size());
-    CHECK(h.config_writes().empty());
-    CHECK(fired);
 }

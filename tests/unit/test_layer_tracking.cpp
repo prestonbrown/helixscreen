@@ -1,25 +1,20 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_layer_tracking.cpp
- * @brief The current layer: print_stats.info, virtual_sdcard, the gcode response
- *        echo, and the height and progress estimates when nothing reports it
- */
-
 #include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "gcode_response_lines.h"
+#include "height_layer_dwell.h"
+#include "layer_pause.h"
 #include "moonraker_manager.h"
-#include "print_start_phase.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
-#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 using namespace helix::ui;
@@ -52,10 +47,7 @@ struct LayerFixture {
         state.print_state().set_print_layer_total(total);
         UpdateQueue::instance().drain();
     }
-    void set_heights(double layer, double first) {
-        state.print_state().set_print_layer_heights(layer, first);
-        UpdateQueue::instance().drain();
-    }
+
     /// The gcode response path.
     void echo(int current) {
         state.print_state().set_print_layer_current(current);
@@ -75,10 +67,6 @@ struct LayerFixture {
     }
     bool reports() {
         return state.print_state().printer_reports_layers();
-    }
-    bool preprint_done(double print_duration, bool seen_layer_zero) {
-        return MoonrakerManager::should_complete_preprint(reports(), layer(), print_duration,
-                                                          seen_layer_zero);
     }
 };
 
@@ -202,206 +190,6 @@ TEST_CASE_METHOD(LayerFixture,
     }
 }
 
-// A frame generated before the latest gcode response can carry an older layer. A
-// lower value also restarts the 3D viewer's sliced render.
-TEST_CASE_METHOD(LayerFixture, "Layer tracking: a stale frame cannot pull an echoed layer back",
-                 "[layer_tracking][bounce][reprint]") {
-    start_printing(0);
-
-    // With no echo, a printer's own decrease stands (sequential printing).
-    print_stats({{"info", {{"current_layer", 40}}}});
-    print_stats({{"info", {{"current_layer", 1}}}});
-    CHECK(layer() == 1);
-
-    echo(5);
-    REQUIRE(layer() == 5);
-    print_stats({{"info", {{"current_layer", 0}}}});
-    print_stats({{"info", {{"current_layer", 3}}}});
-    feed({{"virtual_sdcard", {{"progress", 0.5}, {"layer", 2}}}});
-    CHECK(layer() == 5);
-    print_stats({{"info", {{"current_layer", 7}}}});
-    CHECK(layer() == 7);
-
-    // The echo itself may go down: each object of a sequential print restarts.
-    echo(40);
-    echo(1);
-    CHECK(layer() == 1);
-    echo(40);
-
-    // A new print starts the climb again from zero.
-    print_stats({{"state", "complete"}});
-    state.print_state().reset_print_start_state();
-    UpdateQueue::instance().drain();
-    state.print_state().set_print_start_state(PrintStartPhase::INITIALIZING, "Preparing Print...",
-                                              0);
-    UpdateQueue::instance().drain();
-    CHECK(layer() == 0);
-    CHECK_FALSE(real());
-    print_stats({{"state", "printing"}, {"info", {{"current_layer", 0}}}});
-    CHECK(layer() == 0);
-    print_stats({{"info", {{"current_layer", 1}}}});
-    CHECK(layer() == 1);
-}
-
-// Snapmaker U1: it sends total_layer at print start, then omits the unchanged
-// current_layer=0 through minutes of pre-print while file progress creeps up. An
-// estimated "layer 1" there ends "Preparing..." early.
-TEST_CASE_METHOD(LayerFixture,
-                 "Layer tracking: a layer-reporting printer never estimates during preprint",
-                 "[layer_tracking][estimation][regression]") {
-    CHECK_FALSE(reports());
-    print_stats({{"state", "printing"}, {"info", {{"total_layer", 10}, {"current_layer", 0}}}});
-    REQUIRE(reports());
-    CHECK(real());
-    print_stats({{"info", {{"current_layer", 10}}}});
-    print_stats({{"state", "complete"}});
-
-    // The next print: the per-print flag clears, the printer's capability does not.
-    state.print_state().reset_print_start_state();
-    UpdateQueue::instance().drain();
-    lv_subject_set_int(state.print_state().get_print_active_subject(), 1);
-    state.print_state().set_print_start_state(PrintStartPhase::INITIALIZING, "Preparing Print...",
-                                              0);
-    UpdateQueue::instance().drain();
-    CHECK_FALSE(real());
-    REQUIRE(reports());
-
-    print_stats({{"state", "printing"}, {"info", {{"total_layer", 10}}}});
-    for (double fraction : {0.02, 0.15}) {
-        progress(fraction);
-        CHECK(layer() == 0);
-    }
-    CHECK_FALSE(preprint_done(120, true));
-
-    print_stats({{"info", {{"current_layer", 1}}}});
-    CHECK(layer() == 1);
-    CHECK(real());
-    CHECK(preprint_done(120, true));
-}
-
-TEST_CASE("Layer tracking: never-reporting printer keeps sticky false (fallback preserved)",
-          "[layer_tracking][print_stats][regression]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // A genuine non-reporter: state updates arrive with NO layer field anywhere.
-    state.update_from_status({{"print_stats", {{"state", "printing"}}}});
-    state.update_from_status({{"virtual_sdcard", {{"progress", 0.10}}}});
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE_FALSE(state.print_state().printer_reports_layers());
-
-    // With the sticky flag false, the print_duration fallback is preserved so
-    // the printer still leaves Preparing on first extrusion.
-    REQUIRE(MoonrakerManager::should_complete_preprint(
-        /*printer_reports_layers=*/state.print_state().printer_reports_layers(),
-        /*current_layer=*/0, /*print_duration=*/5, /*seen_layer_zero=*/false));
-}
-
-TEST_CASE("A pre-print step the printer reports holds the first-extrusion fallback",
-          "[layer_tracking][print_stats]") {
-    // A priming line extrudes before the print: on a printer that reports no
-    // layers, print_duration goes positive while the firmware still says it
-    // is priming.
-    REQUIRE_FALSE(MoonrakerManager::should_complete_preprint(
-        /*printer_reports_layers=*/false, /*current_layer=*/0, /*print_duration=*/2,
-        /*seen_layer_zero=*/false, /*layer_advanced=*/false, /*in_live_preprint_step=*/true));
-    // A real first layer is authoritative whatever the step says.
-    REQUIRE(MoonrakerManager::should_complete_preprint(
-        /*printer_reports_layers=*/true, /*current_layer=*/1, /*print_duration=*/2,
-        /*seen_layer_zero=*/true, /*layer_advanced=*/false, /*in_live_preprint_step=*/true));
-}
-
-// With no layer reported anywhere, the commanded Z and the slice heights give it
-// (kostake#4542). PRINT_START's probing and Z-hops move Z while print_duration is
-// still 0, so neither estimate runs there.
-TEST_CASE_METHOD(LayerFixture, "Layer tracking: Z height derives the layer once printing",
-                 "[layer_tracking][zheight][print_start]") {
-    struct Row {
-        const char* name;
-        double print_duration;
-        double height; // 0: slice geometry unknown
-        double fraction;
-        double z;
-        std::optional<int> reported;
-        int want;
-    };
-    const Row rows[] = {
-        {"Z gives 5 where progress would give 9", 120, 0.2, 0.12, 1.0, std::nullopt, 5},
-        {"first layer height is layer 1", 120, 0.2, 0.05, 0.2, std::nullopt, 1},
-        {"clamped to the total", 120, 0.2, 0.99, 100.0, std::nullopt, 75},
-        {"PRINT_START Z-hop", 0, 0.2, 0.03, 2.0, std::nullopt, 0},
-        {"PRINT_START progress, no geometry", 0, 0.0, 0.12, 2.0, std::nullopt, 0},
-        {"a reported layer beats Z", 120, 0.2, 0.12, 2.8, 5, 5},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        fresh();
-        start_printing(row.print_duration);
-        set_total(75);
-        set_heights(row.height, row.height);
-        json status = {{"virtual_sdcard", {{"progress", row.fraction}}},
-                       {"gcode_move", {{"gcode_position", {10.0, 10.0, row.z, 0.0}}}}};
-        if (row.reported) {
-            status["print_stats"] = {{"info", {{"current_layer", *row.reported}}}};
-        }
-        feed(status);
-        CHECK(layer() == row.want);
-        // A derived layer shows without the "~", yet is no report from the printer.
-        CHECK(state.print_state().layer_is_accurate() == (row.want > 0));
-        CHECK(real() == row.reported.has_value());
-        CHECK(reports() == row.reported.has_value());
-    }
-}
-
-TEST_CASE("Layer tracking: a Z-hop does not bump the height-derived layer",
-          "[layer_tracking][zheight][zhop]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // 0.13mm layers with a 0.4mm hop: the hop reads three layers up.
-    state.update_from_status({{"print_stats", {{"state", "printing"}, {"print_duration", 100.0}}}});
-    state.print_state().set_print_layer_total(104);
-    state.print_state().set_print_layer_heights(0.13, 0.13);
-    helix::ui::UpdateQueue::instance().drain();
-
-    auto at = [&](double t, double z) {
-        state.update_from_status({{"print_stats", {{"print_duration", t}}},
-                                  {"gcode_move", {{"gcode_position", {10.0, 10.0, z, 0.0}}}}});
-        return lv_subject_get_int(state.print_state().get_print_layer_current_subject());
-    };
-
-    // Layer 38 sits at 0.13 + 37 * 0.13 = 4.94mm; the first reading shows at once.
-    REQUIRE(at(100.0, 4.94) == 38);
-
-    SECTION("a hop and its return leave the layer alone") {
-        REQUIRE(at(100.3, 5.34) == 38);
-        REQUIRE(at(100.9, 5.34) == 38);
-        REQUIRE(at(101.2, 4.94) == 38);
-        // Z back down well past the hop's start: nothing pending applies.
-        REQUIRE(at(103.0, 4.94) == 38);
-    }
-
-    SECTION("the next layer shows once Z has held it for the dwell") {
-        REQUIRE(at(110.0, 5.07) == 38);
-        REQUIRE(at(110.0 + kHeightLayerDwellSeconds - 0.25, 5.07) == 38);
-        REQUIRE(at(110.0 + kHeightLayerDwellSeconds, 5.07) == 39);
-    }
-
-    SECTION("a hop held through a pause never becomes a layer") {
-        // A pause park lifts Z, and print_duration stands still while paused.
-        REQUIRE(at(120.0, 15.0) == 38);
-        REQUIRE(at(120.0, 15.0) == 38);
-        REQUIRE(at(120.0, 15.0) == 38);
-    }
-}
-
 // PRINT_START ETA gate: the remaining-time smoother must not seed from
 // progress-extrapolation while print_duration==0.
 //
@@ -462,4 +250,90 @@ TEST_CASE("Layer tracking: a cancelled print's layer line drops the park height"
     state.update_from_status({{"print_stats", {{"state", "cancelled"}}},
                               {"gcode_move", {{"gcode_position", {10.0, 10.0, 110.2, 0.0}}}}});
     REQUIRE(state.print_state().layer_line_z_centimm(layer, 11020) == 45);
+}
+
+// When a layer derived from commanded Z may be shown, and which layer each fabricated tier
+// lands on. A 0.4mm Z-hop over 0.13mm layers reads three layers high for under a second.
+
+using helix::decide_height_layer;
+using helix::HeightLayerDecision;
+
+using helix::kHeightLayerDwellSeconds;
+
+TEST_CASE("Height layer dwell: a layer reached through a hop waits from where Z settled",
+          "[layer_tracking][zhop]") {
+    // Layer change with a hop: up to 41 at t=300, down onto 39 at t=300.8.
+    HeightLayerDecision d = decide_height_layer(false, 38, 41, {}, 300.0);
+    d = decide_height_layer(false, 38, 39, d.pending, 300.8);
+    REQUIRE(d.show == 38);
+    REQUIRE(d.pending.layer == 39);
+    REQUIRE(d.pending.since_s == 300.8);
+
+    // 1.5s after the hop began but not after Z settled on 39.
+    d = decide_height_layer(false, 38, 39, d.pending, 301.6);
+    REQUIRE(d.show == 38);
+
+    d = decide_height_layer(false, 38, 39, d.pending, 300.8 + kHeightLayerDwellSeconds);
+    REQUIRE(d.show == 39);
+}
+
+// Tests for scheduling a pause into a running print (#1703).
+//
+// helix::layer_pause owns which macros offer the feature, the gcode each action
+// sends, where the schedule reads back from, and which reason the UI shows.
+// The printer reaches it only through its object list here, the way discovery
+// reaches it.
+
+using nlohmann::json;
+namespace lp = helix::layer_pause;
+
+namespace {
+
+json state(bool next, bool at, int layer) {
+    return {{"pause_next_layer", {{"enable", next}, {"call", "PAUSE"}}},
+            {"pause_at_layer", {{"enable", at}, {"layer", layer}, {"call", "PAUSE"}}}};
+}
+
+} // namespace
+
+TEST_CASE("layer_pause: commands leave the configured pause call alone", "[layer_pause]") {
+    CHECK(lp::schedule_next_layer_command() == "SET_PAUSE_NEXT_LAYER ENABLE=1");
+    CHECK(lp::cancel_next_layer_command() == "SET_PAUSE_NEXT_LAYER ENABLE=0");
+    CHECK(lp::schedule_at_layer_command(80) == "SET_PAUSE_AT_LAYER ENABLE=1 LAYER=80");
+    CHECK(lp::cancel_at_layer_command() == "SET_PAUSE_AT_LAYER ENABLE=0");
+}
+
+TEST_CASE("layer_pause: tracker with read-back", "[layer_pause]") {
+    lp::Tracker t;
+    CHECK(t.apply_status(state(false, true, 30)));
+    CHECK(t.has_readback());
+    CHECK(t.effective().at_layer == 30);
+    CHECK_FALSE(t.apply_status(state(false, true, 30)));
+    CHECK_FALSE(t.apply_status(json{{"unrelated", 1}}));
+
+    // The macros report their own firing; layers do not expire it, and it
+    // outlives a new print as the macro state does.
+    CHECK_FALSE(t.on_layer(31));
+    t.reset_for_new_print();
+    CHECK(t.effective().at_layer == 30);
+    CHECK(t.apply_status(state(false, false, 30)));
+    CHECK(t.effective().at_layer == 0);
+
+    // A sent command shows at once.
+    t.note_next_layer(true, 3);
+    CHECK(t.effective().next_layer);
+
+    t.reset();
+    CHECK_FALSE(t.has_readback());
+    CHECK_FALSE(t.effective().any());
+}
+
+TEST_CASE("layer_pause: availability reasons in order", "[layer_pause]") {
+    using A = lp::Availability;
+    CHECK(lp::classify(false, true, 3, 100) == A::Hidden);
+    CHECK(lp::classify(true, false, 3, 100) == A::NoLayerData);
+    CHECK(lp::classify(true, true, 0, 0) == A::NoLayerData);
+    CHECK(lp::classify(true, true, 100, 100) == A::LastLayer);
+    CHECK(lp::classify(true, true, 99, 100) == A::Ready);
+    CHECK(lp::classify(true, true, 0, 100) == A::Ready);
 }

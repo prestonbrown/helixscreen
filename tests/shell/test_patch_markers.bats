@@ -3,18 +3,6 @@
 #
 # Tests for the patch marker precondition: scripts/gen_patch_markers.py
 # derives mk/patch-markers.tsv, scripts/check_patch_markers.py enforces it.
-#
-# A marker is one line a patch adds (or removes) that upstream never
-# contained, so "is this patch's effect in the checkout" becomes a plain text
-# search. It must fail when a wired patch's effect is missing from a tree the
-# patch stamp calls current, and it must stay silent on a healthy patched
-# tree where the three-way apply verdict only warns because sibling patches
-# moved shared context - the two checks answer different questions and must
-# not share failure modes.
-#
-# Fixtures are rewritten whole with printf rather than edited with sed: BSD
-# sed cannot insert newlines in a replacement, and these files are three
-# lines long.
 
 load helpers
 
@@ -120,11 +108,6 @@ check() {
 }
 
 @test "every compile rule gated on the patch stamp is gated on the marker stamp" {
-    # A rule whose target is itself a watched file is a source-ordering rule,
-    # not a compile: the marker stamp depends on the watched files, so such a
-    # rule waiting on the stamp closes a cycle that make breaks by dropping
-    # the edge (the dry-run test below pins that). Everything else gated on
-    # the patch stamp must also wait on the marker stamp.
     watched=$(awk -F'\t' 'NR>1 && !s[$4"/"$5]++ \
         {print ($4=="LVGL_DIR" ? "lib/lvgl" : $4=="LIBHV_DIR" ? "lib/libhv" : "lib/lua") "/" $5}' mk/patch-markers.tsv)
     [ -n "$watched" ]
@@ -139,10 +122,6 @@ check() {
 }
 
 @test "the drift stamp write is gated on the marker check" {
-    # A stanza that only warned must not have the tree it left behind recorded
-    # as the applied state: the marker check sits between the last apply stanza
-    # and the drift stamp write, so a tree missing a patch fails the recipe
-    # before any stamp blesses it.
     last_stanza=$(grep -nF '$(APPLY_PATCH)' mk/patches.mk | tail -1 | cut -d: -f1)
     gate_line=$(grep -nF '$(PATCH_MARKER_CHECK);' mk/patches.mk | tail -1 | cut -d: -f1)
     stamp_line=$(grep -nF -- '--write-stamp' mk/patches.mk | tail -1 | cut -d: -f1)
@@ -151,11 +130,6 @@ check() {
     [ "$stamp_line" -gt "$gate_line" ]
 }
 
-# A patch touching a header and a source file, applied, then one file reverted
-# while the other keeps its change: the half-applied lv_obj flag guard shape
-# (prestonbrown/helixscreen#1681). git diff lists src/obj.c first, so obj.c is
-# where a one-marker-per-patch table would look; the header is the file
-# reverted, which only a per-file row can see.
 @test "a half-applied two-file patch fails on the file that lost its change" {
     printf '%s\n' 'void obj_add_flag(obj_t* obj);' > "$LV/src/obj.h"
     printf '%s\n' 'void obj_add_flag(obj_t* obj) {' '    mark_dirty(parent(obj));' '}' \

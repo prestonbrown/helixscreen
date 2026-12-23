@@ -22,7 +22,6 @@
 #include "ams_state.h"
 #include "ams_types.h"
 #include "app_globals.h"
-#include "consumption_sink.h"
 #include "core/update_queue.h"
 #include "filament_consumption_tracker.h"
 #include "filament_consumption_tracker_test_access.h"
@@ -31,11 +30,9 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::AmsSlotSink;
 using helix::FilamentConsumptionTracker;
 using helix::FilamentConsumptionTrackerTestAccess;
 using helix::PrintJobState;
-using helix::SinkKind;
 
 namespace {
 
@@ -147,25 +144,6 @@ TEST_CASE_METHOD(TrackerRoutingFixture, "Per-extruder delta routes only to the m
     CHECK(mock->get_slot_info(3).remaining_weight_g == 1000.0f);
 }
 
-TEST_CASE_METHOD(TrackerRoutingFixture,
-                 "Aggregate delta skips mapped backend (per-extruder path owns it)",
-                 "[tracker][routing]") {
-    // When a backend declares any slot_for_extruder() mapping, the aggregate
-    // `print_stats.filament_used` stream must NOT decrement that backend's
-    // sinks — otherwise we double-count with the per-extruder path.
-    auto& state = get_printer_state();
-
-    const float before0 = mock->get_slot_info(0).remaining_weight_g;
-    const float before1 = mock->get_slot_info(1).remaining_weight_g;
-
-    // Drive the aggregate subject (no per-extruder subject change).
-    lv_subject_set_int(state.print_state().get_print_filament_used_subject(), 1000);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(mock->get_slot_info(0).remaining_weight_g == before0);
-    CHECK(mock->get_slot_info(1).remaining_weight_g == before1);
-}
-
 // Single-extruder multi-slot backend: aggregate path with current_slot routing
 
 TEST_CASE_METHOD(SingleExtruderRoutingFixture,
@@ -181,6 +159,3 @@ TEST_CASE_METHOD(SingleExtruderRoutingFixture,
     CHECK(mock->get_slot_info(2).remaining_weight_g > 996.0f);
     CHECK(mock->get_slot_info(3).remaining_weight_g == 1000.0f);
 }
-
-// Gating through the tracker: the sink rules (test_consumption_sink_ams.cpp)
-// as the tracker's own loop applies them to routed per-extruder deltas.

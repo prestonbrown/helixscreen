@@ -23,8 +23,8 @@ Code map:
 | `include/plr_profile.h`, `src/printer/plr_profile.cpp` | GENERIC: the printer database `plr` block, its resolution with the user's overrides, and the `plr_profile` / `plr_user` records. |
 | `src/mock/moonraker_client_mock_plr.cpp` | The mock plugin's endpoints (`HELIX_MOCK_PLR*`, `MOCK_ENVIRONMENT_VARIABLES.md`). |
 
-Tests: `tests/unit/test_plr_backend.cpp`, `test_plr_offer.cpp`, `test_plr_state.cpp`,
-`test_plr_prompt.cpp`, `test_firmware_error_envelope.cpp`, and for GENERIC
+Tests: `tests/unit/test_plr_backend.cpp`, `test_plr_state.cpp`,
+`test_plr_state.cpp`, and for GENERIC
 `test_plr_wizard.cpp`, `test_plr_wizard_overlay.cpp` and the
 plugin cases in `test_plr_offer_preparing.cpp` (tag `[plr]`).
 
@@ -52,7 +52,6 @@ means "Snapmaker firmware with a valid recovery snapshot".
 No printer-model or AMS-backend gate is needed, and none should be added — an
 earlier redundant "AMS backend == SNAPMAKER" gate wrongly suppressed the offer
 on an AFC-modded U1 (bundle UDZJQVQZ) whose backend is not the Snapmaker one.
-`tests/unit/test_plr_offer.cpp` pins that regression.
 
 | | |
 |---|---|

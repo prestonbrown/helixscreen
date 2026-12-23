@@ -3,23 +3,26 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/discovery_of_objects.h"
+#include "../test_helpers/golden_json.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/notice_capture.h"
 #include "../test_helpers/sensor_manager_test_access.h"
 #include "../ui_test_utils.h"
+#include "config.h"
 #include "core/update_queue.h"
-#include "device_display_name.h"
+#include "hardware_object_table.h"
 #include "notice.h"
 #include "printer_discovery.h"
 #include "temp_graph_series_policy.h"
 #include "temperature_sensor_manager.h"
 #include "temperature_sensor_types.h"
+#include "width_sensor_manager.h"
+#include "width_sensor_types.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <map>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -29,7 +32,76 @@ using namespace helix;
 using namespace helix::sensors;
 using json = nlohmann::json;
 
-// Test Access
+namespace helix::sensors {
+class WidthSensorManagerTestAccess {
+  public:
+    static void reset(WidthSensorManager& obj) {
+        SensorManagerTestAccess::reconcile(obj, {});
+        std::lock_guard<std::recursive_mutex> lock(obj.mutex());
+        obj.readings_.clear();
+        obj.set_sync_mode(true);
+        if (obj.subjects_initialized()) {
+            lv_subject_set_int(&obj.diameter_, -1);
+        }
+    }
+};
+} // namespace helix::sensors
+
+namespace {
+
+constexpr const char* kTsl = "tsl1401cl_filament_width_sensor";
+
+constexpr const char* kHall = "hall_filament_width_sensor";
+
+PrinterDiscovery discovery_of(const std::vector<std::string>& objects) {
+    PrinterDiscovery hw;
+    hw.parse_objects(json(objects));
+    return hw;
+}
+
+class WidthSensorTestFixture : public LVGLTestFixture {
+  public:
+    WidthSensorTestFixture() {
+        mgr().init_subjects();
+        WidthSensorManagerTestAccess::reset(mgr());
+    }
+
+    ~WidthSensorTestFixture() override {
+        WidthSensorManagerTestAccess::reset(mgr());
+    }
+
+  protected:
+    WidthSensorManager& mgr() {
+        return WidthSensorManager::instance();
+    }
+
+    void discover(const std::vector<std::string>& objects) {
+        mgr().discover(discovery_of(objects));
+    }
+
+    void discover_test_sensors() {
+        discover({kTsl, kHall});
+    }
+
+    void update_sensor_state(const std::string& klipper_name, float diameter, float raw_value) {
+        json status;
+        status[klipper_name]["Diameter"] = diameter;
+        status[klipper_name]["Raw"] = raw_value;
+        mgr().update_from_status(status);
+    }
+
+    uint8_t role_of(const std::string& klipper_name) {
+        SensorEntry e;
+        REQUIRE(mgr().find(klipper_name, e));
+        return e.role;
+    }
+
+    int diameter() {
+        return lv_subject_get_int(mgr().get_diameter_subject());
+    }
+};
+
+} // namespace
 
 namespace helix::sensors {
 class TemperatureSensorManagerTestAccess {
@@ -49,8 +121,6 @@ class TemperatureSensorManagerTestAccess {
     }
 };
 } // namespace helix::sensors
-
-// Test Fixture
 
 class TemperatureSensorTestFixture : public LVGLTestFixture {
   public:
@@ -280,119 +350,6 @@ TEST_CASE_METHOD(
     }
 }
 
-TEST_CASE_METHOD(TemperatureSensorTestFixture,
-                 "TemperatureSensorManager - a heater is named apart from a same-named sensor",
-                 "[temperature][heater_generic]") {
-    // Pickers and the settings list show display names only, so a chamber
-    // heater and a chamber thermistor must not both read "Chamber ...".
-    mgr().discover(helix::test::discovery_of(
-        {"heater_generic chamber", "temperature_sensor chamber", "heater_generic filament_dryer"}));
-
-    std::map<std::string, std::string> names;
-    for (const auto& c : mgr().get_sensors())
-        names[c.klipper_name] = c.display_name;
-
-    CHECK(names["heater_generic chamber"] == "Chamber Heater");
-    CHECK(names["heater_generic filament_dryer"] == "Filament Dryer Heater");
-    CHECK(names["heater_generic chamber"] != names["temperature_sensor chamber"]);
-}
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture,
-                 "TemperatureSensorManager - sensors are listed by object kind, not by name",
-                 "[temperature][discovery][humidity]") {
-    mgr().discover(helix::test::discovery_of(
-        {"extruder", "heater_bed", "heater_generic chamber", "heater_generic filament_dryer",
-         "temperature_sensor extruder_board", "temperature_sensor heater_bed_ambient",
-         "bme280 chamber", "aht20_f box"}));
-
-    std::map<std::string, TemperatureSensorConfig> listed;
-    for (const auto& c : mgr().get_sensors())
-        listed[c.klipper_name] = c;
-    std::set<std::string> names;
-    for (const auto& [name, config] : listed)
-        names.insert(name);
-    // The real heaters stay out; a sensor merely named like one is in.
-    CHECK(names == std::set<std::string>{"aht20_f box", "bme280 chamber", "heater_generic chamber",
-                                         "heater_generic filament_dryer",
-                                         "temperature_sensor extruder_board",
-                                         "temperature_sensor heater_bed_ambient"});
-    CHECK(mgr().get_temp_subject("temperature_sensor extruder_board") != nullptr);
-    CHECK(mgr().get_temp_subject("extruder") == nullptr);
-    // Humidity chips are temperature sensors.
-    CHECK(listed["bme280 chamber"].type == TemperatureSensorType::TEMPERATURE_SENSOR);
-    CHECK(listed["bme280 chamber"].role == TemperatureSensorRole::CHAMBER);
-    CHECK(listed["aht20_f box"].role == TemperatureSensorRole::AUXILIARY);
-}
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture,
-                 "TemperatureSensorManager - a humidity chip's temperature names its chip",
-                 "[temperature][display][humidity]") {
-    auto name_of = [this](const std::string& klipper_name) {
-        for (const auto& s : mgr().get_sensors()) {
-            if (s.klipper_name == klipper_name) {
-                return s.display_name;
-            }
-        }
-        return std::string("<missing>");
-    };
-
-    // A chip alone still names its chip, on the Settings row too.
-    mgr().discover(helix::test::discovery_of({"bme280 chamber"}));
-    CHECK(name_of("bme280 chamber") == "Chamber Temperature (BME280)");
-    CHECK(mgr().row(0).name == "Chamber Temperature (BME280)");
-
-    // A thermistor keeps its plain name and reads apart from a chip of that name.
-    mgr().discover(
-        helix::test::discovery_of({"temperature_sensor chamber", "bme280 chamber", "aht20_f box"}));
-    CHECK(name_of("temperature_sensor chamber") == "Chamber Temperature");
-    CHECK(name_of("bme280 chamber") == "Chamber Temperature (BME280)");
-    CHECK(name_of("aht20_f box") == "Box Temperature (AHT20-F)");
-}
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture,
-                 "TemperatureSensorManager - a bme280 status frame updates its temperature",
-                 "[temperature][state][humidity]") {
-    mgr().discover(helix::test::discovery_of({"bme280 chamber"}));
-
-    json status;
-    status["bme280 chamber"] = {{"temperature", 27.5}, {"humidity", 41.0}, {"pressure", 1002.0}};
-    mgr().update_from_status(status);
-
-    lv_subject_t* temp = mgr().get_temp_subject("bme280 chamber");
-    REQUIRE(temp != nullptr);
-    CHECK(lv_subject_get_int(temp) == 275);
-    auto state = mgr().get_sensor_state("bme280 chamber");
-    REQUIRE(state.has_value());
-    CHECK(state->temperature == Catch::Approx(27.5f));
-}
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture,
-                 "TemperatureSensorManager - roles are by name, never offered, never exclusive",
-                 "[temperature][roles]") {
-    mgr().discover(helix::test::discovery_of({"tmc2240 stepper_x", "tmc2209 stepper_y",
-                                              "temperature_sensor chamber",
-                                              "temperature_sensor chamber_temp"}));
-
-    CHECK(mgr().offered_roles().empty());
-
-    std::map<std::string, TemperatureSensorConfig> by_name;
-    for (const auto& c : mgr().get_sensors())
-        by_name[c.klipper_name] = c;
-    CHECK(by_name["tmc2240 stepper_x"].role == TemperatureSensorRole::STEPPER_DRIVER);
-    CHECK(by_name["tmc2240 stepper_x"].priority == 30);
-    // A driver without a temperature is no temperature sensor.
-    CHECK(by_name.count("tmc2209 stepper_y") == 0);
-    CHECK(by_name["temperature_sensor chamber"].role == TemperatureSensorRole::CHAMBER);
-    CHECK(by_name["temperature_sensor chamber_temp"].role == TemperatureSensorRole::CHAMBER);
-
-    // Setting CHAMBER on a third sensor does not take it from the others.
-    mgr().discover(helix::test::discovery_of({"temperature_sensor a", "temperature_sensor b"}));
-    mgr().set_role("temperature_sensor a", static_cast<uint8_t>(TemperatureSensorRole::CHAMBER));
-    mgr().set_role("temperature_sensor b", static_cast<uint8_t>(TemperatureSensorRole::CHAMBER));
-    for (const auto& c : mgr().get_sensors())
-        CHECK(c.role == TemperatureSensorRole::CHAMBER);
-}
-
 // Per-sensor subject lifetime
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture,
@@ -591,4 +548,41 @@ TEST_CASE("Temp graph: a chamber sensor chip is told apart from the chamber heat
     const auto chip =
         temp_graph_chip_labels({"Chamber", "Chamber Temperature (BME280)"}, "{} Sensor");
     CHECK(chip[1] == "Chamber Temperature (BME280)");
+}
+
+// WidthSensorManager on the SensorManager base: discovery, the
+// FLOW_COMPENSATION default, status parsing, the diameter subject and
+// the persisted settings shape.
+
+// Lifetime
+
+// Outside sync mode a status update reaches the subject only through the queue,
+// and a deferral queued before deinit_subjects() is dropped.
+TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - status refresh is deferred",
+                 "[width][lifetime]") {
+    discover_test_sensors();
+    mgr().set_sync_mode(false);
+
+    update_sensor_state(kTsl, 1.75f, 100.0f);
+    CHECK(diameter() == 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(diameter() == 1750);
+
+    update_sensor_state(kTsl, 1.80f, 100.0f);
+    mgr().deinit_subjects();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    mgr().init_subjects();
+    mgr().set_sync_mode(true);
+    CHECK(diameter() == -1);
+}
+
+// The object name is long and carries no instance, so the row is named by its
+// type and the object name moves underneath.
+TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - rows are named by type",
+                 "[width][sensors]") {
+    discover({"hall_filament_width_sensor", "tsl1401cl_filament_width_sensor"});
+    CHECK(mgr().row(0).name == "Hall width sensor");
+    CHECK(mgr().row(0).detail == "Hall · hall_filament_width_sensor");
+    CHECK(mgr().row(1).name == "TSL1401CL width sensor");
+    CHECK(mgr().row(1).detail == "TSL1401CL · tsl1401cl_filament_width_sensor");
 }

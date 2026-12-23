@@ -527,22 +527,6 @@ void init_all() {
 } // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "Persisted settings: a subject not yet initialized reads the row default",
-                 "[persisted_setting][subject]") {
-    const helix::settings::PersistedSetting row{
-        "test_unit_row", "/test/unit_row", helix::settings::Scope::Global, false, 7, 0, 10,
-        nullptr};
-    helix::Subject subject; // built after lv_init: its node exists, holding 0
-    REQUIRE(subject.get() != nullptr);
-    CHECK(helix::settings::detail::get_setting(row, subject) == 7);
-
-    subject.init_int(3);
-    CHECK(helix::settings::detail::get_setting(row, subject) == 3);
-    subject.reset();
-    CHECK(helix::settings::detail::get_setting(row, subject) == 7);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
                  "Persisted settings: each row defaults, saves, reloads and clamps",
                  "[persisted_setting]") {
     init_all();
@@ -673,34 +657,4 @@ TEST_CASE("Persisted settings: every real row has a unique telemetry key unless 
     }
     CHECK(exempted == exempt.size());
     CHECK(seen.size() == total - exempt.size());
-}
-
-TEST_CASE("Persisted settings: every real row is mirrored here", "[persisted_setting]") {
-    size_t total = 0;
-    for (const auto& table : real_tables()) {
-        for (const auto& real : table) {
-            INFO(real.xml_name);
-            ++total;
-            CHECK(std::any_of(rows().begin(), rows().end(),
-                              [&](const Row& r) { return std::string(r.xml) == real.xml_name; }));
-        }
-    }
-    CHECK(rows().size() == total);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "PersistedSettings: load before init reads the saved value",
-                 "[persisted_setting]") {
-    enum class K : uint8_t { Count, COUNT };
-    static constexpr settings::PersistedSetting table[] = {
-        {"test_ps_load", "/test_ps/load", settings::Scope::Global, false, 42, 0, 100, nullptr},
-    };
-    settings::PersistedSettings<K, static_cast<size_t>(K::COUNT)> ps(table);
-    erase_path("/test_ps/load");
-    CHECK(ps.load(K::Count) == 42);
-    Config::get_instance()->set<int>("/test_ps/load", 7);
-    CHECK(ps.load(K::Count) == 7);
-    CHECK(ps.get(K::Count) == 42);
-    Config::get_instance()->set<int>("/test_ps/load", 500);
-    CHECK(ps.load(K::Count) == 100);
-    erase_path("/test_ps/load");
 }

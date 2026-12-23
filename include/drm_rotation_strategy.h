@@ -71,7 +71,7 @@ struct PointerXY { // NAMESPACE_OK: matches DrmRotationStrategy, this file's glo
  *
  * The arithmetic deliberately mirrors `lv_display_rotate_point()`, which reads
  * the display's RAW hor_res/ver_res rather than the rotation-swapping getters -
- * so both take panel dimensions here. `tests/unit/test_display_rotation_source.cpp`
+ * so both take panel dimensions here. `tests/unit/test_display_rotation.cpp`
  * asserts the two agree at every angle rather than trusting that they do.
  *
  * @param p        raw point in the panel's native frame
@@ -88,7 +88,7 @@ PointerXY rotate_pointer_for_plane(PointerXY p, int degrees, int32_t panel_w, in
  *
  * The inverse of `lv_display_rotate_point()`. LVGL turns every pointer sample it
  * reads by its display rotation, so a sample handed over as this result lands
- * back on @p p. `tests/unit/test_display_rotation_source.cpp` asserts the round
+ * back on @p p. `tests/unit/test_display_rotation.cpp` asserts the round
  * trip at every angle.
  *
  * @param p        point in the rotated picture's frame

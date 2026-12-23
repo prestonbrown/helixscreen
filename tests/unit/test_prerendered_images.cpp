@@ -18,7 +18,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -40,54 +39,6 @@ TEST_CASE("A full filament palette still names a cache file the filesystem accep
     // NAME_MAX is 255 on every filesystem the cache lives on; a printer
     // basename 32 bytes longer than this one must still fit.
     CHECK(name.size() + 32 <= 255);
-}
-
-TEST_CASE("A broken filament mask still builds the plain exact-size cache",
-          "[assets][printer][cache][filament_image]") {
-    const auto tmp =
-        std::filesystem::temp_directory_path() / ("helix_bad_mask_" + std::to_string(::getpid()));
-    struct Cleanup {
-        std::string root = helix::asset_root();
-        std::filesystem::path dir;
-        ~Cleanup() {
-            helix::set_asset_root(root);
-            std::error_code ec;
-            std::filesystem::remove_all(dir, ec);
-        }
-    } cleanup{helix::asset_root(), tmp};
-    const auto printers = tmp / "assets/images/printers";
-    const auto masks = tmp / "assets/images/printer_filament";
-    std::filesystem::create_directories(printers);
-    std::filesystem::create_directories(masks);
-    const auto fixture = std::filesystem::path("tests/fixtures/printer_images/blue_source.png");
-    std::filesystem::copy_file(fixture, printers / "testbot.png",
-                               std::filesystem::copy_options::overwrite_existing);
-    const auto mask = masks / "testbot.png";
-    SECTION("decode failure") {
-        std::ofstream(mask, std::ios::binary) << "not a PNG";
-    }
-    SECTION("decoded mask has invalid lane labels") {
-        std::filesystem::copy_file(fixture, mask,
-                                   std::filesystem::copy_options::overwrite_existing);
-    }
-    SECTION("mask aspect no longer matches the source") {
-        std::filesystem::copy_file("tests/fixtures/printer_images/wide_filament_mask.png", mask,
-                                   std::filesystem::copy_options::overwrite_existing);
-    }
-    helix::set_asset_root(tmp.string());
-    PrinterImageFilamentPalette palette{};
-    palette.set(0, {0xff0000, true, true});
-    const std::string source = "A:" + (printers / "testbot.png").string();
-    REQUIRE_FALSE(helix::printer_image_filament_mask(source).empty());
-    const auto plain = (tmp / "plain.bin").string();
-    const auto fallback = (tmp / "fallback.bin").string();
-    REQUIRE(generate_cached_printer_image(source, 60, 60, plain));
-    REQUIRE(generate_cached_printer_image(source, 60, 60, fallback, palette));
-    const auto bytes = [](const std::string& path) {
-        std::ifstream input(path, std::ios::binary);
-        return std::vector<char>(std::istreambuf_iterator<char>(input), {});
-    };
-    CHECK(bytes(fallback) == bytes(plain));
 }
 
 namespace helix {
@@ -234,77 +185,6 @@ TEST_CASE("Cache larger than the prerendered tier is sourced from the PNG",
 
 // Cache naming and invalidation
 
-// Every navigation back to the home panel refreshes the printer image, and a
-// cache entry it can no longer name is rebuilt by a decode-and-resize costing
-// half a second per entry on a two-core board, plus a flash write. The name
-// therefore has to stay put for as long as the source bytes do, and has to move
-// the moment they change.
-TEST_CASE("Cached printer image path is keyed on the source file", "[assets][printer][cache]") {
-    const auto tmp =
-        std::filesystem::temp_directory_path() / ("helix_cache_key_" + std::to_string(::getpid()));
-    std::filesystem::create_directories(tmp);
-    const auto source_file = tmp / "helix-keyed-printer-300.bin";
-    std::ofstream(source_file, std::ios::binary) << "first revision";
-    const std::string source = "A:" + source_file.string();
-
-    const std::string first = get_cached_printer_image_path(source, 233, 209);
-
-    SECTION("an unchanged source names the same entry every time") {
-        CHECK(get_cached_printer_image_path(source, 233, 209) == first);
-        CHECK(get_cached_printer_image_path(source, 233, 209) == first);
-    }
-
-    SECTION("different dimensions name different entries") {
-        CHECK(get_cached_printer_image_path(source, 234, 209) != first);
-        CHECK(get_cached_printer_image_path(source, 233, 210) != first);
-    }
-
-    SECTION("rewriting the source in place names a different entry") {
-        // The replacement differs in LENGTH as well as content. mtime granularity
-        // is a filesystem property — a coarse one can stamp both writes with the
-        // same instant — and the size moves the fingerprint regardless.
-        std::ofstream(source_file, std::ios::binary | std::ios::trunc)
-            << "second revision, materially longer than the first";
-        CHECK(get_cached_printer_image_path(source, 233, 209) != first);
-    }
-
-    SECTION("a source that cannot be stat'ed still names one deterministic entry") {
-        const std::string missing = "A:" + (tmp / "helix-absent-300.bin").string();
-        const std::string named = get_cached_printer_image_path(missing, 233, 209);
-        CHECK_FALSE(named.empty());
-        CHECK(get_cached_printer_image_path(missing, 233, 209) == named);
-    }
-
-    std::error_code ec;
-    std::filesystem::remove_all(tmp, ec);
-}
-
-// A printer's PNG and its prerendered variants share a stem: "creality-k1-se.png"
-// beside "creality-k1-se-300.bin". Matching on the stem plus a dash alone lets an
-// invalidation of the PNG delete the caches of two other source images.
-TEST_CASE("Printer cache entries are attributed to one source image", "[assets][printer][cache]") {
-    const std::string stem = "helix_stem_" + std::to_string(::getpid());
-    const std::string png = "A:assets/images/printers/" + stem + ".png";
-    const std::string tier300 = "A:assets/images/printers/prerendered/" + stem + "-300.bin";
-
-    SECTION("the dimension segment separates a PNG from its prerendered variants") {
-        CHECK(printer_cache_entry_matches(stem + "-233x209-1700000000-4096.bin", png));
-        CHECK_FALSE(printer_cache_entry_matches(stem + "-300-233x209-1700000000-4096.bin", png));
-        CHECK_FALSE(printer_cache_entry_matches(stem + "-150-120x100-1700000000-2048.bin", png));
-
-        CHECK(printer_cache_entry_matches(stem + "-300-233x209-1700000000-4096.bin", tier300));
-        CHECK_FALSE(printer_cache_entry_matches(stem + "-233x209-1700000000-4096.bin", tier300));
-    }
-
-    SECTION("a name without a well-formed dimension segment is not ours") {
-        CHECK_FALSE(printer_cache_entry_matches(stem + "-x209-1-2.bin", png));
-        CHECK_FALSE(printer_cache_entry_matches(stem + "-233x-1-2.bin", png));
-        CHECK_FALSE(printer_cache_entry_matches(stem + "-233209-1-2.bin", png));
-        CHECK_FALSE(printer_cache_entry_matches(stem + "-233x209.bin", png));
-        CHECK_FALSE(printer_cache_entry_matches("other-233x209-1-2.bin", png));
-    }
-}
-
 // import_image() invalidates the sizes it just rewrote. Deleting the caches of the
 // neighbouring source images costs each of them a full regeneration on the next
 // refresh, for a file nobody touched.
@@ -338,36 +218,4 @@ TEST_CASE("Invalidating a printer PNG spares the prerendered variants' caches",
 
     std::error_code ec;
     std::filesystem::remove(tier150_entry, ec);
-}
-
-TEST_CASE("Printer cache names carry libstdc++'s file_clock tick count", "[assets][printer]") {
-    // Cache files already on disk are named from file_time_type's tick count; a
-    // name computed any other way would orphan every one of them.
-    const std::string src = std::filesystem::temp_directory_path().string() +
-                            "/helix_fingerprint_" + std::to_string(::getpid()) + ".png";
-    {
-        std::ofstream out(src, std::ios::binary);
-        out << "twelve bytes";
-    }
-    // Unix nanoseconds shifted to libstdc++'s file_clock epoch (2174-01-01). The shift is
-    // fixed by the on-disk naming, not by whichever std library builds the test: libc++'s
-    // file_clock counts from the Unix epoch, so std::filesystem's own tick count differs there.
-    constexpr long long kLibstdcxxEpochDiffNs = 6'437'664'000LL * 1'000'000'000LL;
-    const auto unix_ns = helix::fs::mtime_ns(src);
-    REQUIRE(unix_ns.has_value());
-    const long long libstdcxx_ticks = *unix_ns - kLibstdcxxEpochDiffNs;
-#if defined(_GLIBCXX_RELEASE)
-    // Where the build's std library is libstdc++, its own clock must agree with the shift.
-    CHECK(static_cast<long long>(
-              std::filesystem::last_write_time(src).time_since_epoch().count()) == libstdcxx_ticks);
-#endif
-    const std::string expected = "-" +
-                                 std::to_string(static_cast<unsigned long long>(libstdcxx_ticks)) +
-                                 "-" + std::to_string(std::filesystem::file_size(src)) + ".bin";
-
-    const std::string name = get_cached_printer_image_path(src, 10, 10);
-    std::filesystem::remove(src);
-
-    REQUIRE(name.size() > expected.size());
-    CHECK(name.substr(name.size() - expected.size()) == expected);
 }

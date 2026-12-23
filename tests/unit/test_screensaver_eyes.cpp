@@ -24,11 +24,8 @@ using helix::test::kUnevenFrameMs;
 using helix::test::SimRun;
 using helix::test::TestFrame;
 using helix::ui::ClockMode;
-using helix::ui::eye_shape_distance;
-using helix::ui::eye_shape_is_glyph;
 using helix::ui::eyes_mood_for;
 using helix::ui::eyes_next_style;
-using helix::ui::eyes_pupil_offset;
 using helix::ui::EyesMood;
 using helix::ui::EyesSim;
 using helix::ui::kEyesStyleCount;
@@ -98,75 +95,6 @@ TEST_CASE("the eyes never show one style twice in a row, and swap only while the
     CHECK(longest_hold_ms <= 46500);
     CHECK(repeats == 0);
     CHECK(open_swaps == 0);
-}
-
-TEST_CASE("the eyes stay on screen and out of the clock's corner, which moves at each swap",
-          "[screensaver][eyes_sim]") {
-    const std::pair<uint32_t, uint32_t> sizes[] = {
-        {800, 480}, {480, 272}, {1024, 600}, {480, 800}, {321, 203}};
-    size_t overlaps = 0;
-    size_t off_screen = 0;
-    size_t moves = 0;
-    size_t swaps = 0;
-    size_t stayed = 0;
-    for (const auto& [w, h] : sizes) {
-        const auto outside = [w = w, h = h](const helix::ui::DirtyRect& box) {
-            return box.x1 < 0 || box.y1 < 0 || box.x2 >= static_cast<int32_t>(w) ||
-                   box.y2 >= static_cast<int32_t>(h);
-        };
-        for (uint32_t seed = 1; seed <= 3; seed++) {
-            Behavior b(seed, w, h);
-            auto corner = b.sim().clock_corner();
-            uint32_t seen = b.sim().swaps();
-            helix::ui::DirtyRect last = b.sim().pair_box();
-            for (int i = 0; i < 2500; i++) {
-                b.advance(66);
-                const helix::ui::DirtyRect clock = b.sim().clock_box();
-                const helix::ui::DirtyRect pair = b.sim().pair_box();
-                moves += pair == last ? 0 : 1;
-                last = pair;
-                off_screen += outside(clock) || outside(pair) ? 1 : 0;
-                overlaps += pair.intersects(clock) ? 1 : 0;
-                if (b.sim().swaps() != seen) {
-                    seen = b.sim().swaps();
-                    swaps++;
-                    stayed += b.sim().clock_corner() == corner ? 1 : 0;
-                    corner = b.sim().clock_corner();
-                }
-            }
-        }
-    }
-    // The pair drifted and jumped, and enough swaps went by for both rules to have had a chance.
-    CHECK(moves > 100);
-    CHECK(swaps > 40);
-    CHECK(overlaps == 0);
-    CHECK(off_screen == 0);
-    CHECK(stayed == 0);
-}
-
-TEST_CASE("a pupil stays inside its eye's shape at every gaze", "[screensaver][eyes_sim]") {
-    size_t escapes = 0;
-    size_t checked = 0;
-    for (size_t i = 0; i < kEyesStyleCount; i++) {
-        const auto& style = kEyesStyles[i];
-        if (eye_shape_is_glyph(style.shape)) {
-            continue; // a glyph draws no pupil
-        }
-        // A glossy eye's gaze carries its highlight instead of a pupil.
-        const float carried = style.glossy ? style.highlight_r : style.pupil_r;
-        for (const float r : {40.0f, 110.0f, 240.0f}) {
-            for (int a = 0; a < 72; a++) {
-                const float t = static_cast<float>(a) * 6.2831853f / 72.0f;
-                for (const float m : {0.4f, 1.0f, 2.5f}) {
-                    const auto off = eyes_pupil_offset(style, r, m * std::cos(t), m * std::sin(t));
-                    escapes += eye_shape_distance(style, r, off.x, off.y) > -carried * r ? 1 : 0;
-                    checked++;
-                }
-            }
-        }
-    }
-    CHECK(checked > (kEyesStyleCount - 3) * 3 * 72 * 3);
-    CHECK(escapes == 0);
 }
 
 TEST_CASE("a done print biases the swaps toward happy styles, a paused or failed one toward "

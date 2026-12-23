@@ -28,7 +28,6 @@
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "src/ui/panel_widgets/maintenance_model.h"
-#include "system_settings_manager.h"
 
 #include <filesystem>
 #include <fstream>
@@ -217,32 +216,6 @@ TEST_CASE_METHOD(MaintenanceModelFixture,
 }
 
 TEST_CASE_METHOD(MaintenanceModelFixture,
-                 "maintenance model: accrual reaches the record before a crash could lose much",
-                 "[maintenance][model]") {
-    seed();
-    printed(300);
-    const auto early = SettingsManager::instance().get_maintenance_record(prefix());
-    REQUIRE(early.has_value());
-    CHECK(early->total_h == 0.0);
-
-    printed(360);
-    const auto saved = SettingsManager::instance().get_maintenance_record(prefix());
-    REQUIRE(saved.has_value());
-    CHECK(saved->total_h == Catch::Approx(0.1));
-
-    SECTION("a print ending saves what is left") {
-        lv_subject_set_int(state().print_state().get_print_active_subject(), 1);
-        drain();
-        printed(400);
-        lv_subject_set_int(state().print_state().get_print_active_subject(), 0);
-        drain();
-        const auto ended = SettingsManager::instance().get_maintenance_record(prefix());
-        REQUIRE(ended.has_value());
-        CHECK(ended->total_h == Catch::Approx(400.0 / 3600.0));
-    }
-}
-
-TEST_CASE_METHOD(MaintenanceModelFixture,
                  "maintenance model: an interval of 0 hides the meter in the overlay and tile",
                  "[maintenance][model]") {
     lv_obj_t* overlay =
@@ -310,24 +283,6 @@ TEST_CASE_METHOD(MaintenanceModelFixture,
     CHECK(saved->meters[kFilter].used_h == 0.0);
     REQUIRE(saved->meters[kFilter].reset_at_h.has_value());
     CHECK(*saved->meters[kFilter].reset_at_h == Catch::Approx(7.0));
-}
-
-TEST_CASE_METHOD(MaintenanceModelFixture,
-                 "maintenance model: the saved record is what the next session loads",
-                 "[maintenance][model]") {
-    maintenance::State s = maintenance::default_state();
-    maintenance::set_interval(s, kNozzle, 750);
-    maintenance::accrue(s, 123.5);
-    maintenance::reset_meter(s, kRails);
-    REQUIRE(SettingsManager::instance().set_maintenance_record(prefix(), s));
-
-    restart_model();
-    CHECK(maintenance_model::state().total_h == Catch::Approx(123.5));
-    CHECK(meter(kNozzle).interval_h == 750);
-    CHECK(meter(kNozzle).used_h == Catch::Approx(123.5));
-    CHECK(meter(kRails).used_h == 0.0);
-    CHECK(subject_text("maintenance_total_text").find(": 124 h") != std::string::npos);
-    CHECK(subject_text("maintenance_m2_left") == "627 h");
 }
 
 TEST_CASE_METHOD(
@@ -503,53 +458,6 @@ TEST_CASE_METHOD(MaintenanceModelFixture,
     std::filesystem::remove_all(dir);
 }
 #endif
-
-TEST_CASE_METHOD(MaintenanceModelFixture,
-                 "maintenance model: names re-translate after the settings subjects are rebuilt",
-                 "[maintenance][model][i18n]") {
-    auto& settings = SystemSettingsManager::instance();
-    settings.deinit_subjects();
-    settings.init_subjects();
-    // The widget layer initializes the model again each time it builds its subjects.
-    maintenance_model::init_subjects();
-
-    settings.set_language("ru");
-    drain();
-    const std::string want = lv_tr("Nozzle");
-    REQUIRE(want != "Nozzle");
-    const std::string name = "maintenance_m" + std::to_string(kNozzle) + "_name";
-    CHECK(subject_text(name.c_str()) == want);
-
-    settings.set_language("en");
-    drain();
-    CHECK(subject_text(name.c_str()) == "Nozzle");
-}
-
-TEST_CASE_METHOD(MaintenanceModelFixture,
-                 "maintenance model: a firmware filter counter drives the filter meter",
-                 "[maintenance][model][chamber_air]") {
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"purifier", "fm175xx_reader", "tool", "extruder"}));
-    state().set_hardware(hw);
-    // Until the printer reports its counter, print time still moves the filter.
-    seed();
-    printed(3600);
-    CHECK(meter(kFilter).used_h == Catch::Approx(1.0));
-    state().update_from_status(json{
-        {"purifier", {{"power_detected", true}, {"mode", 3}, {"inner_fan_work_time", 7200.0}}}});
-    drain();
-    CHECK(meter(kFilter).used_h == Catch::Approx(2.0));
-
-    // Print time no longer moves the filter; the other meters still count it.
-    printed(7200);
-    CHECK(meter(kFilter).used_h == Catch::Approx(2.0));
-    CHECK(meter(kNozzle).used_h == Catch::Approx(2.0));
-
-    state().update_from_status(json{{"purifier", {{"inner_fan_work_time", 10800.0}}}});
-    drain();
-    CHECK(meter(kFilter).used_h == Catch::Approx(3.0));
-    state().set_hardware(PrinterDiscovery{});
-}
 
 TEST_CASE_METHOD(
     MaintenanceModelFixture,

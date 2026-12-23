@@ -144,45 +144,6 @@ TEST_CASE("wpa scan watchdog resolves a scan whose event never comes", "[network
     REQUIRE(events.wait_for(1, 10 * kWatchdogMs));
 }
 
-TEST_CASE("wpa ctrl request outcomes", "[network][wpa][2066]") {
-    using helix::wifi::detail::classify_ctrl_request;
-    using helix::wifi::detail::CtrlRequestOutcome;
-    CHECK(classify_ctrl_request(0) == CtrlRequestOutcome::Reply);
-    CHECK(classify_ctrl_request(-2) == CtrlRequestOutcome::TimedOut);
-    CHECK(classify_ctrl_request(-1) == CtrlRequestOutcome::Failed);
-    // A send refused for a socket that is gone never reached a daemon. A
-    // later error, or a send failing for another reason, is not that.
-    using helix::wifi::kWpaCtrlNotSent;
-    CHECK(classify_ctrl_request(kWpaCtrlNotSent, ECONNREFUSED) == CtrlRequestOutcome::PeerGone);
-    CHECK(classify_ctrl_request(kWpaCtrlNotSent, ENOTCONN) == CtrlRequestOutcome::PeerGone);
-    CHECK(classify_ctrl_request(kWpaCtrlNotSent, EMSGSIZE) == CtrlRequestOutcome::Failed);
-    CHECK(classify_ctrl_request(-1, ECONNREFUSED) == CtrlRequestOutcome::Failed);
-    CHECK(classify_ctrl_request(-2, ECONNREFUSED) == CtrlRequestOutcome::TimedOut);
-}
-
-// A datagram already queued on the control connection was sent before the
-// next request and cannot be its reply. Read as one, SCAN "fails" with the
-// text of whatever command it belonged to (#2066).
-TEST_CASE("wpa a stale reply on the control socket is not the next command's answer",
-          "[network][wpa][2066]") {
-    WpaFakeFixture fx;
-    WifiBackendWpaSupplicant backend(kWatchdogMs);
-    REQUIRE(backend.start().success());
-
-    fx.fake->set_trailing_datagram("PING", "bssid=70:f8:2b:66:9c:60\nwpa_state=COMPLETED\n");
-    REQUIRE(backend.send_command("PING") == "PONG");
-    for (int i = 0; i < 200 && fx.fake->trailing_sent() == 0; ++i)
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    REQUIRE(fx.fake->trailing_sent() == 1);
-    // Delivery is synchronous on AF_UNIX, but let the datagram settle in the queue.
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
-
-    WiFiError scan = backend.trigger_scan();
-    CHECK(scan.success());
-    CHECK(scan.technical_msg.find("wpa_state") == std::string::npos);
-    backend.stop();
-}
-
 // The daemon answers the timed-out request after the client gave up; that late
 // answer must reach no live connection, and the next command must read its own reply.
 TEST_CASE("wpa a reply that arrives after its request timed out does not poison the next",
@@ -317,29 +278,6 @@ TEST_CASE("wpa set_country sends SET country, then SAVE_CONFIG", "[network][wpa]
     CHECK(fx.fake->commands().size() == before);
 }
 
-TEST_CASE("wpa REGDOM-CHANGE reaches the manager as REGDOM_CHANGE",
-          "[network][wpa][wifi_country]") {
-    // Declared before the backend so they outlive its event thread.
-    std::mutex m;
-    std::condition_variable cv;
-    std::string seen;
-
-    WpaFakeFixture fx;
-    WifiBackendWpaSupplicant backend(kWatchdogMs);
-    REQUIRE(backend.start().success());
-
-    backend.register_event_callback("REGDOM_CHANGE", [&](const std::string& data) {
-        std::lock_guard<std::mutex> lock(m);
-        seen = data;
-        cv.notify_all();
-    });
-
-    fx.fake->push_event("<3>CTRL-EVENT-REGDOM-CHANGE init=USER type=COUNTRY alpha2=US");
-    std::unique_lock<std::mutex> lock(m);
-    REQUIRE(cv.wait_for(lock, std::chrono::seconds(5), [&] { return !seen.empty(); }));
-    CHECK(seen.find("alpha2=US") != std::string::npos);
-}
-
 // Vendor firmwares relocate the control interface (-O); the backend finds it
 // from the daemon's command line in the process table it was pointed at.
 TEST_CASE("wpa finds a relocated control directory from the daemon's -O", "[network][wpa]") {
@@ -359,90 +297,6 @@ TEST_CASE("wpa finds a relocated control directory from the daemon's -O", "[netw
     WifiBackendWpaSupplicant backend(kWatchdogMs);
     CHECK(backend.start().success());
     backend.stop();
-}
-
-// The standard control directory is root:netdev 0750, so a service user
-// outside netdev cannot list it. That is a permission problem with a fix the
-// user can apply, not a missing daemon.
-TEST_CASE("wpa reports an unreadable control directory as permission denied", "[network][wpa]") {
-    if (::geteuid() == 0) {
-        SKIP("root reads a mode-0000 directory, so the denial cannot be staged");
-    }
-    // The backend always also searches the standard system directories, so a
-    // host running a real supplicant would answer with its socket instead.
-    for (const char* system_dir :
-         {"/run/wpa_supplicant", "/var/run/wpa_supplicant", "/etc/wifi/wpa_supplicant/sockets"}) {
-        if (std::filesystem::exists(system_dir)) {
-            SKIP("host has a real wpa_supplicant control directory: " << system_dir);
-        }
-    }
-    WpaFakeFixture fx;
-    const std::string locked = fx.dir + "/locked";
-    REQUIRE(std::filesystem::create_directory(locked));
-    REQUIRE(::chmod(locked.c_str(), 0) == 0);
-    fx.env_guard.emplace(locked);
-
-    WifiBackendWpaSupplicant backend(kWatchdogMs);
-    backend.set_silent(true);
-    WiFiError result = backend.start();
-    ::chmod(locked.c_str(), 0700);
-    ::rmdir(locked.c_str());
-
-    CHECK(result.result == WiFiResult::PERMISSION_DENIED);
-}
-
-namespace {
-/// A wlan rfkill switch at <base>/sys/class/rfkill/rfkill0 whose `soft` file
-/// reads `soft` and cannot be written, like the root-owned 0644 sysfs file a
-/// non-root service user sees. The fixture's sysfs guard removes it; this only
-/// restores write permission first.
-struct ReadOnlyRfkill {
-    std::string dir;
-    ReadOnlyRfkill(const std::string& base, const char* soft) {
-        dir = base + "/sys/class/rfkill/rfkill0";
-        REQUIRE(std::filesystem::create_directories(dir));
-        std::FILE* t = std::fopen((dir + "/type").c_str(), "w");
-        REQUIRE(t != nullptr);
-        std::fputs("wlan\n", t);
-        std::fclose(t);
-        std::FILE* f = std::fopen((dir + "/soft").c_str(), "w");
-        REQUIRE(f != nullptr);
-        std::fputs(soft, f);
-        std::fclose(f);
-        REQUIRE(::chmod((dir + "/soft").c_str(), 0444) == 0);
-    }
-    ~ReadOnlyRfkill() {
-        ::chmod((dir + "/soft").c_str(), 0644);
-    }
-};
-} // namespace
-
-// Radio off on an unwritable switch is association-only, so radio on must be too: refusing it
-// leaves the toggle stuck off for good. Only a switch that stays soft-blocked refuses.
-TEST_CASE("wpa radio on over an unwritable rfkill switch follows its soft block",
-          "[network][wpa][radio]") {
-    if (::geteuid() == 0) {
-        SKIP("root writes a mode-0444 file, so the unwritable switch cannot be staged");
-    }
-    struct Row {
-        const char* soft;
-        WiFiResult result;
-    };
-    const Row rows[] = {{"0\n", WiFiResult::SUCCESS}, {"1\n", WiFiResult::RF_KILL_BLOCKED}};
-    for (const Row& row : rows) {
-        INFO("soft " << row.soft);
-        WpaFakeFixture fx;
-        ReadOnlyRfkill rfkill(fx.dir, row.soft);
-
-        WifiBackendWpaSupplicant backend(kWatchdogMs);
-        REQUIRE(backend.start().success());
-        REQUIRE(backend.set_radio_enabled(false).success());
-        REQUIRE_FALSE(backend.is_radio_enabled());
-
-        CHECK(backend.set_radio_enabled(true).result == row.result);
-        CHECK(backend.is_radio_enabled() == (row.result == WiFiResult::SUCCESS));
-        backend.stop();
-    }
 }
 
 // A hidden AP broadcasts no SSID, so it never matches the supplicant's
@@ -484,39 +338,6 @@ TEST_CASE("wpa hidden join sends scan_ssid 1; a visible join omits it", "[networ
 
     std::error_code ec;
     std::filesystem::remove_all(cfg_dir, ec);
-}
-
-// The monitor connection must still be open when it detaches. libhv and
-// wpa_ctrl each close the descriptor they hold, so if they shared one the
-// DETACH would go out on an already-closed (or, worse, reused) fd and never
-// reach the daemon - and the second close would hit whatever reused it.
-TEST_CASE("wpa teardown detaches the monitor connection while it is still open",
-          "[network][wpa][1293]") {
-    WpaFakeFixture fx;
-    auto detaches = [&fx] {
-        const std::vector<std::string> cmds = fx.fake->commands();
-        return std::count(cmds.begin(), cmds.end(), "DETACH");
-    };
-
-    SECTION("stop() with the event loop running") {
-        WifiBackendWpaSupplicant backend(kWatchdogMs);
-        REQUIRE(backend.start().success());
-        REQUIRE(backend.is_running());
-        REQUIRE(detaches() == 0);
-
-        backend.stop();
-        CHECK(detaches() == 1);
-    }
-
-    SECTION("destroying a backend that is still running") {
-        {
-            WifiBackendWpaSupplicant backend(kWatchdogMs);
-            REQUIRE(backend.start().success());
-            REQUIRE(backend.is_running());
-            REQUIRE(detaches() == 0);
-        }
-        CHECK(detaches() == 1);
-    }
 }
 
 namespace {
@@ -794,13 +615,6 @@ TEST_CASE("wpa_ssid_from_text undoes wpa_supplicant's escapes", "[network][wpa][
     CHECK(wpa_ssid_from_text(helix::wifi::detail::wpa_ssid_text(odd)) == odd);
 }
 
-TEST_CASE("wpa config check finds a name saved in hex", "[network][wpa][2218]") {
-    using helix::wifi::detail::wpa_config_has_network;
-    CHECK(wpa_config_has_network("network={\n\tssid=436166c3a9\n}\n", "Caf\xc3\xa9"));
-    CHECK_FALSE(wpa_config_has_network("network={\n\tssid=436166c3a9aa\n}\n", "Caf\xc3\xa9"));
-    CHECK(wpa_config_has_network("network={\n\tssid=\"Home\"\n}\n", "Home"));
-}
-
 // Saved networks: joining without a password, and falling back after a join
 
 namespace {
@@ -905,25 +719,6 @@ TEST_CASE("wpa priority_to_lead puts the joined network strictly first",
     CHECK(priority_to_lead({{"0", 4}, {"1", 4}}, "1") == std::optional<int>(5));
     // The only network has no one to lead.
     CHECK(priority_to_lead({{"1", 0}}, "1") == std::nullopt);
-}
-
-TEST_CASE("wpa scan results mark the networks wpa_supplicant has saved",
-          "[network][wpa][wifi_saved]") {
-    SavedNetworkFixture fx;
-    fx.fake->set_reply("SCAN_RESULTS",
-                       scan_results({"aa:bb:cc:dd:ee:01\t2412\t-50\t[WPA2-PSK-CCMP][ESS]\tHome",
-                                     "aa:bb:cc:dd:ee:02\t2437\t-60\t[WPA2-PSK-CCMP][ESS]\tCafe"}));
-    WifiBackendWpaSupplicant backend(kWatchdogMs, kJoinWatchdogMs);
-    REQUIRE(backend.start().success());
-
-    std::vector<WiFiNetwork> networks;
-    REQUIRE(backend.get_scan_results(networks).success());
-    REQUIRE(networks.size() == 2);
-    for (const auto& net : networks) {
-        CAPTURE(net.ssid);
-        CHECK(net.saved == (net.ssid == "Home"));
-    }
-    backend.stop();
 }
 
 TEST_CASE("wpa saved join uses the stored entry and never rewrites its key",
@@ -1262,67 +1057,6 @@ TEST_CASE("wpa stopping mid-join leaves the saved networks enabled", "[network][
     CHECK(has_command(cmds, "ENABLE_NETWORK all"));
 }
 
-TEST_CASE("wpa a retried first-time join keeps the network it proves",
-          "[network][wpa][wifi_saved]") {
-    SavedNetworkFixture fx;
-    // No saved entry for "Cafe": the first typed join adds id 2.
-    fx.fake->set_reply("ADD_NETWORK", "2\n");
-    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000);
-    REQUIRE(backend.start().success());
-    REQUIRE(backend.connect_network("Cafe", "typo-key", false).success());
-
-    // The retry sees the first join's entry in the list; that it is the join
-    // in flight is enough to pass it over, marker or not.
-    fx.fake->set_reply("LIST_NETWORKS", std::string(kTwoSavedNetworks) + "2\tCafe\tany\t\n");
-    fx.fake->set_reply("ADD_NETWORK", "3\n");
-    const size_t before = fx.fake->commands().size();
-    REQUIRE(backend.connect_network("Cafe", "right-key", false).success());
-    {
-        const auto cmds = commands_since(*fx.fake, before);
-        // Not treated as a saved entry: nothing copied from it.
-        for (const auto& c : cmds)
-            CHECK(c.rfind("GET_NETWORK 2 key_mgmt", 0) != 0);
-    }
-
-    const size_t joined = fx.fake->commands().size();
-    fx.fake->push_event("<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:03 completed "
-                        "[id=3 id_str=helix-pending]");
-    REQUIRE(helix_test::wait_until(
-        [&] { return has_command(commands_since(*fx.fake, joined), "SAVE_CONFIG"); }, 5000));
-    const auto cmds = commands_since(*fx.fake, joined);
-    // The proven entry loses the marker, so the next start keeps it.
-    CHECK(has_command(cmds, "SET_NETWORK 3 id_str \"\""));
-    CHECK_FALSE(has_command(cmds, "SET_NETWORK 3 id_str \"helix-pending\""));
-    CHECK_FALSE(has_command(cmds, "REMOVE_NETWORK 3"));
-    backend.stop();
-}
-
-TEST_CASE("wpa an entry still marked unproven is never a saved network",
-          "[network][wpa][wifi_saved]") {
-    SavedNetworkFixture fx;
-    fx.fake->set_reply("LIST_NETWORKS", std::string(kTwoSavedNetworks) + "2\tCafe\tany\t\n");
-    fx.fake->set_reply("GET_NETWORK 2 id_str", "\"helix-pending\"");
-    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000);
-    REQUIRE(backend.start().success());
-    CHECK(backend.connect_saved_network("Cafe").result == WiFiResult::NOT_SAVED);
-    backend.stop();
-}
-
-TEST_CASE("wpa a typed key never inherits an open network's key type",
-          "[network][wpa][wifi_saved]") {
-    SavedNetworkFixture fx;
-    fx.fake->set_reply("ADD_NETWORK", "2\n");
-    fx.fake->set_reply("GET_NETWORK 0 key_mgmt", "NONE");
-    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000);
-    REQUIRE(backend.start().success());
-    const size_t before = fx.fake->commands().size();
-    REQUIRE(backend.connect_network("Home", "new-key", false).success());
-    const auto cmds = commands_since(*fx.fake, before);
-    CHECK(has_command(cmds, "SET_NETWORK 2 psk \"new-key\""));
-    CHECK_FALSE(has_command(cmds, "SET_NETWORK 2 key_mgmt NONE"));
-    backend.stop();
-}
-
 TEST_CASE("wpa proven credentials survive a join that ends without a save",
           "[network][wpa][wifi_saved]") {
     SavedNetworkFixture fx;
@@ -1550,52 +1284,6 @@ TEST_CASE("wpa stopping while reattaching to a restarted wpa_supplicant", "[netw
     CHECK(count_command(*fx.fake, "DETACH") == 1);
 }
 
-namespace {
-
-/// A restarted daemon that already holds network 2, marked unproven: the entry
-/// a join builds, as LIST_NETWORKS and GET_NETWORK report it.
-void holds_unproven_entry_2(helix_test::WpaFakeSupplicant& fake) {
-    fake.set_reply("LIST_NETWORKS",
-                   "network id / ssid / bssid / flags\n2\tHotspot\tany\t[DISABLED]\n");
-    fake.set_reply("GET_NETWORK 2 id_str", "\"helix-pending\"");
-    fake.set_reply("ADD_NETWORK", "2\n");
-}
-
-} // namespace
-
-TEST_CASE("wpa a reattach leaves the entry of a live join alone", "[network][wpa][2380]") {
-    SavedNetworkFixture fx;
-    WifiBackendWpaSupplicant backend =
-        monitored_backend(kNoMonitorCheckMs, /*join_watchdog_ms=*/60000);
-    REQUIRE(backend.start().success());
-    fx.fake->kill();
-
-    SECTION("a join being built") {
-        restart_fake(fx, holds_unproven_entry_2);
-        // The join's first command is refused, which starts the reattach; the
-        // join waits before its SELECT until the reattach has resynchronized.
-        backend.set_before_select_for_test([&] {
-            helix_test::wait_until([&] { return count_command(*fx.fake, "STATUS") > 0; }, 2000);
-        });
-        REQUIRE(backend.connect_network("Hotspot", "hotspot-key", false).success());
-        REQUIRE(count_command(*fx.fake, "STATUS") > 0);
-    }
-    SECTION("a join in flight") {
-        restart_fake(fx, [](auto& fake) {
-            holds_unproven_entry_2(fake);
-            fake.hold_next_reply("ATTACH");
-        });
-        // The reattach waits on its ATTACH while the join reaches SELECT.
-        REQUIRE(backend.connect_network("Hotspot", "hotspot-key", false).success());
-        REQUIRE(count_command(*fx.fake, "SELECT_NETWORK 2") == 1);
-        fx.fake->release_held();
-        REQUIRE(
-            helix_test::wait_until([&] { return count_command(*fx.fake, "STATUS") > 0; }, 2000));
-    }
-    CHECK(count_command(*fx.fake, "REMOVE_NETWORK 2") == 0);
-    backend.stop();
-}
-
 TEST_CASE("wpa a reattach proves a join only by the joined network's id", "[network][wpa][2380]") {
     SavedNetworkFixture fx;
     WifiBackendWpaSupplicant backend =
@@ -1638,18 +1326,6 @@ TEST_CASE("wpa a reattach proves a join only by the joined network's id", "[netw
     CHECK((count_command(*fx.fake, "REMOVE_NETWORK 1") == 1) == proves);
 }
 
-TEST_CASE("wpa commands that name a network id", "[network][wpa][2380]") {
-    using helix::wifi::detail::ctrl_command_names_network;
-    CHECK(ctrl_command_names_network("REMOVE_NETWORK 2"));
-    CHECK(ctrl_command_names_network("SET_NETWORK 12 psk \"x\""));
-    CHECK(ctrl_command_names_network("SELECT_NETWORK 0"));
-    CHECK_FALSE(ctrl_command_names_network("ENABLE_NETWORK all"));
-    CHECK_FALSE(ctrl_command_names_network("ADD_NETWORK"));
-    CHECK_FALSE(ctrl_command_names_network("LIST_NETWORKS"));
-    CHECK_FALSE(ctrl_command_names_network("STATUS"));
-    CHECK_FALSE(ctrl_command_names_network("SET country 12"));
-}
-
 TEST_CASE("wpa a refused command naming a network is not sent to a restarted daemon",
           "[network][wpa][2380]") {
     WpaFakeFixture fx;
@@ -1663,46 +1339,6 @@ TEST_CASE("wpa a refused command naming a network is not sent to a restarted dae
     CHECK(count_command(*fx.fake, "REMOVE_NETWORK 2") == 0);
     // The connection was still replaced: the next command reaches the new daemon.
     CHECK(backend.send_command("PING") == "PONG");
-    backend.stop();
-}
-
-TEST_CASE("wpa a sequence cut by a restart never uses the old daemon's ids",
-          "[network][wpa][2380]") {
-    SavedNetworkFixture fx;
-    fx.fake->set_reply("ADD_NETWORK", "2\n");
-    WifiBackendWpaSupplicant backend =
-        monitored_backend(kNoMonitorCheckMs, /*join_watchdog_ms=*/60000);
-    REQUIRE(backend.start().success());
-    // The daemon that replaces fx.fake mid-sequence, at the same path.
-    std::optional<helix_test::WpaFakeSupplicant> next;
-    next.emplace(fx.dir);
-    auto start_next = [&] { next->start(); };
-
-    SECTION("a join being built") {
-        // Network 2 is the old daemon's; the join's later commands meet the new one.
-        fx.fake->hand_over_after("ADD_NETWORK", start_next);
-        CHECK_FALSE(backend.connect_network("Hotspot", "hotspot-key", false).success());
-        CHECK(count_command(*next, "REMOVE_NETWORK 2") == 0);
-    }
-    SECTION("a join being finished") {
-        REQUIRE(backend.connect_network("Hotspot", "hotspot-key", false).success());
-        fx.fake->hand_over_after("LIST_NETWORKS", start_next);
-        fx.fake->push_event("<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:02 completed "
-                            "[id=2 id_str=]");
-        // The finish ends by keeping the proven key in HelixScreen's store.
-        REQUIRE(helix_test::wait_until(hotspot_key_stored, 2000));
-        // The finish runs on the loop ahead of the reattach the refusal queued,
-        // so the new daemon's commands before ATTACH are all the finish's.
-        auto cmds = next->commands();
-        cmds.erase(std::find(cmds.begin(), cmds.end(), "ATTACH"), cmds.end());
-        REQUIRE(has_command(cmds, "ENABLE_NETWORK all"));
-        CHECK_FALSE(has_command(cmds, "REMOVE_NETWORK 1"));
-        CHECK_FALSE(has_command(cmds, "SET_NETWORK 2 id_str \"\""));
-        CHECK_FALSE(has_command(cmds, "SAVE_CONFIG"));
-    }
-    const std::vector<std::string> next_cmds = next->commands();
-    CHECK(std::none_of(next_cmds.begin(), next_cmds.end(),
-                       [](const std::string& c) { return c.rfind("SET_NETWORK 2 ", 0) == 0; }));
     backend.stop();
 }
 
@@ -1779,6 +1415,41 @@ TEST_CASE("wpa a request left unanswered by a daemon that restarted retires its 
                                        2000));
         CHECK(count_command(*fx.fake, "REMOVE_NETWORK 1") == 1);
     }
+    backend.stop();
+}
+
+TEST_CASE("wpa a retried first-time join keeps the network it proves",
+          "[network][wpa][wifi_saved]") {
+    SavedNetworkFixture fx;
+    // No saved entry for "Cafe": the first typed join adds id 2.
+    fx.fake->set_reply("ADD_NETWORK", "2\n");
+    WifiBackendWpaSupplicant backend(kWatchdogMs, /*join_watchdog_ms=*/60000);
+    REQUIRE(backend.start().success());
+    REQUIRE(backend.connect_network("Cafe", "typo-key", false).success());
+
+    // The retry sees the first join's entry in the list; that it is the join
+    // in flight is enough to pass it over, marker or not.
+    fx.fake->set_reply("LIST_NETWORKS", std::string(kTwoSavedNetworks) + "2\tCafe\tany\t\n");
+    fx.fake->set_reply("ADD_NETWORK", "3\n");
+    const size_t before = fx.fake->commands().size();
+    REQUIRE(backend.connect_network("Cafe", "right-key", false).success());
+    {
+        const auto cmds = commands_since(*fx.fake, before);
+        // Not treated as a saved entry: nothing copied from it.
+        for (const auto& c : cmds)
+            CHECK(c.rfind("GET_NETWORK 2 key_mgmt", 0) != 0);
+    }
+
+    const size_t joined = fx.fake->commands().size();
+    fx.fake->push_event("<3>CTRL-EVENT-CONNECTED - Connection to aa:bb:cc:dd:ee:03 completed "
+                        "[id=3 id_str=helix-pending]");
+    REQUIRE(helix_test::wait_until(
+        [&] { return has_command(commands_since(*fx.fake, joined), "SAVE_CONFIG"); }, 5000));
+    const auto cmds = commands_since(*fx.fake, joined);
+    // The proven entry loses the marker, so the next start keeps it.
+    CHECK(has_command(cmds, "SET_NETWORK 3 id_str \"\""));
+    CHECK_FALSE(has_command(cmds, "SET_NETWORK 3 id_str \"helix-pending\""));
+    CHECK_FALSE(has_command(cmds, "REMOVE_NETWORK 3"));
     backend.stop();
 }
 

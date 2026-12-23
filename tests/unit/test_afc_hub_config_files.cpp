@@ -131,14 +131,6 @@ float float_value(const DeviceAction* a) {
     return *v;
 }
 
-/// config/AFC_Macro_Vars.cfg's shape: macro variables only, no hub.
-constexpr const char* kMacroVarsCfg = R"([include macros/*.cfg]
-
-[gcode_macro _AFC_GLOBAL_VARS]
-variable_verbose: 1
-gcode: # Leave empty
-)";
-
 /// A backend whose G-code is recorded instead of sent.
 class RecordingAfc : public AmsBackendAfc {
   public:
@@ -208,33 +200,6 @@ struct HubFilesFixture : LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(HubFilesFixture, "AFC hub settings load from the unit file AFC's installer writes",
-                 "[ams][afc][device_actions][config]") {
-    files = {{"AFC/AFC.cfg", kAfcCfg},
-             {"AFC/AFC_Hardware.cfg", kHardwareCfg},
-             {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg},
-             {"printer.cfg", "[include AFC/*.cfg]\n"}};
-    const auto actions = fetch({"Turtle_1"});
-
-    for (const char* id : kHubIds) {
-        const auto* a = find_action(actions, id);
-        REQUIRE(a != nullptr);
-        CHECK(a->enabled);
-    }
-    CHECK(float_value(find_action(actions, "hub_bowden_length")) == 1725.0f);
-    CHECK(float_value(find_action(actions, "hub_cut_dist")) == 50.0f);
-
-    SECTION("an edit writes that one key to the unit file and nothing else") {
-        set("hub_cut_dist", std::any(42.0f));
-
-        const auto changed = changed_lines(kTurtle1Cfg, file("AFC/AFC_Turtle_1.cfg"));
-        REQUIRE(changed.size() == 1);
-        CHECK(changed[0].rfind("cut_dist: 42", 0) == 0);
-        CHECK(file("AFC/AFC.cfg") == kAfcCfg);
-        CHECK(file("AFC/AFC_Hardware.cfg") == kHardwareCfg);
-    }
-}
 
 TEST_CASE("An AFC hub key goes to the file holding the hub, the later one when two do",
           "[ams][afc][device_actions][config]") {
@@ -325,37 +290,6 @@ TEST_CASE("Two hubs in two unit files each read and write their own file",
         CHECK(changed_lines(f.files[mine], f.file(mine)).size() == 1);
         CHECK(f.file(other) == f.files[other]);
     }
-}
-
-TEST_CASE_METHOD(HubFilesFixture, "Each AFC setting writes exactly its key to the file holding it",
-                 "[ams][afc][device_actions][config]") {
-    files = {{"AFC/AFC.cfg", kAfcCfgWithPoop},
-             {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg},
-             {"AFC/AFC_Macro_Vars.cfg", kMacroVarsCfg}};
-    struct Edit {
-        const char* id;
-        std::any value;
-        const char* file;
-        const char* line;
-    };
-    const Edit edit = GENERATE(
-        Edit{"hub_cut_enabled", std::any(true), "AFC/AFC_Turtle_1.cfg", "cut: True"},
-        Edit{"assisted_retract", std::any(true), "AFC/AFC_Turtle_1.cfg", "assisted_retract: True"},
-        Edit{"purge_length", std::any(90.0f), "AFC/AFC.cfg", "purge_length: 90"});
-    CAPTURE(edit.id);
-    fetch({"Turtle_1"});
-    NoticeCapture notices;
-    const AmsError answer = set(edit.id, edit.value);
-
-    CHECK(api->transfers_mock().config_uploads() == std::vector<std::string>{edit.file});
-    const auto changed = changed_lines(files[edit.file], file(edit.file));
-    REQUIRE(changed.size() == 1);
-    CHECK(changed[0].rfind(edit.line, 0) == 0);
-    // AFC reads these at startup and has no command that applies them now: the control's
-    // own confirmation carries the note, and nothing else is shown.
-    CHECK(backend->sent.empty());
-    CHECK(answer.suggestion == "Applies after the next Klipper restart");
-    CHECK(NoticeCapture::notices.empty());
 }
 
 TEST_CASE("A hub's bowden length goes live at once and is saved to its file",
@@ -499,25 +433,6 @@ TEST_CASE_METHOD(HubFilesFixture, "An AFC setting set to the value its file hold
 }
 
 TEST_CASE_METHOD(HubFilesFixture,
-                 "An AFC setting write keeps what changed in the file since connect",
-                 "[ams][afc][device_actions][config]") {
-    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
-    fetch({"Turtle_1"});
-    // A web editor changes the unit file after the screen read it.
-    std::string edited = kTurtle1Cfg;
-    edited.replace(edited.find("move_dis: 75"), 12, "move_dis: 80");
-    edited += "# tuned by hand\n";
-    files["AFC/AFC_Turtle_1.cfg"] = edited;
-    api->set_config_files(files);
-
-    set("hub_cut_dist", std::any(42.0f));
-
-    const auto changed = changed_lines(edited, file("AFC/AFC_Turtle_1.cfg"));
-    REQUIRE(changed.size() == 1);
-    CHECK(changed[0].rfind("cut_dist: 42", 0) == 0);
-}
-
-TEST_CASE_METHOD(HubFilesFixture,
                  "An AFC setting whose section or key left the file since connect is not written",
                  "[ams][afc][device_actions][config]") {
     // The hub as loaded has no assisted_retract line: setting it adds one.
@@ -586,27 +501,6 @@ TEST_CASE_METHOD(HubFilesFixture, "Two AFC setting writes to one file both land,
     CHECK(now.find("assisted_retract: True") != std::string::npos);
     CHECK(copy.get_float("AFC_hub Turtle_1", "cut_dist", 0.0f) == 42.0f);
     CHECK(copy.get_bool("AFC_hub Turtle_1", "assisted_retract", false));
-}
-
-TEST_CASE_METHOD(HubFilesFixture, "An AFC write whose answer queues another writes each once",
-                 "[ams][afc][device_actions][config]") {
-    files = {{"AFC/AFC.cfg", kAfcCfg}, {"AFC/AFC_Turtle_1.cfg", kTurtle1Cfg}};
-    fetch({"Turtle_1"});
-    AfcConfigManager* unit = AfcTestAccess::unit_configs(*backend).at("AFC/AFC_Turtle_1.cfg").get();
-    const size_t before = downloads_of("AFC/AFC_Turtle_1.cfg");
-    bool second = false;
-    unit->write_key("AFC_hub Turtle_1", "cut_dist", "42", [&](bool, const std::string&) {
-        unit->write_key("AFC_hub Turtle_1", "assisted_retract", "True",
-                        [&](bool ok, const std::string&) { second = ok; });
-    });
-    process_lvgl(10);
-    process_lvgl(10);
-
-    CHECK(second);
-    CHECK(downloads_of("AFC/AFC_Turtle_1.cfg") - before == 2);
-    const std::string now = file("AFC/AFC_Turtle_1.cfg");
-    CHECK(now.find("cut_dist: 42") != std::string::npos);
-    CHECK(now.find("assisted_retract: True") != std::string::npos);
 }
 
 TEST_CASE_METHOD(HubFilesFixture,

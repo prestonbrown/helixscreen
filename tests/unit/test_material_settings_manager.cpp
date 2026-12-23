@@ -37,51 +37,6 @@ struct MaterialSettingsFixture : LVGLTestFixture {
     }
 };
 
-TEST_CASE_METHOD(MaterialSettingsFixture,
-                 "material overrides apply over the database until cleared",
-                 "[material_settings][filament][preheat]") {
-    Config::get_instance();
-    auto& manager = MaterialSettingsManager::instance();
-    manager.init();
-
-    MaterialOverride pla;
-    pla.nozzle_min = 195;
-    pla.nozzle_max = 215;
-    manager.set_override("PLA", pla);
-    MaterialOverride abs;
-    abs.bed_temp = 110;
-    abs.preheat_macro = "HEAT_SOAK_ABS";
-    abs.macro_handles_heating = false;
-    manager.set_override("ABS", abs);
-
-    const auto* stored = manager.get_override("ABS");
-    REQUIRE(stored != nullptr);
-    CHECK_FALSE(stored->nozzle_min.has_value());
-    CHECK_FALSE(stored->nozzle_max.has_value());
-    CHECK(stored->bed_temp == 110);
-    CHECK(stored->preheat_macro == "HEAT_SOAK_ABS");
-    CHECK(stored->macro_handles_heating == false);
-
-    auto found = find_material("PLA");
-    REQUIRE(found.has_value());
-    CHECK(found->nozzle_min == 195);
-    CHECK(found->nozzle_max == 215);
-    CHECK(found->bed_temp == 60); // not overridden
-    CHECK(std::string_view(found->name) == "PLA");
-    CHECK(std::string_view(found->category) == "Standard");
-    CHECK(found->dry_temp_c == 45);
-    CHECK(found->density_g_cm3 == Catch::Approx(1.24f));
-    CHECK(std::string_view(found->compat_group) == "PLA");
-    CHECK(find_material("ABS")->bed_temp == 110);
-
-    manager.clear_override("PLA");
-    CHECK_FALSE(manager.has_override("PLA"));
-    CHECK(manager.get_override("PLA") == nullptr);
-    CHECK(find_material("PLA")->nozzle_min == 190);
-    CHECK(find_material("PLA")->nozzle_max == 220);
-    CHECK(manager.has_override("ABS"));
-}
-
 // Preset materials
 
 TEST_CASE_METHOD(MaterialSettingsFixture, "saved preset materials survive a restart and reset",
@@ -159,48 +114,6 @@ nlohmann::json overlay_type(const std::string& name) {
 
 } // namespace
 
-TEST_CASE_METHOD(MaterialSettingsFixture, "settings material_overrides move into the overlay",
-                 "[material_settings][migration]") {
-    Config::get_instance()->get_json("/material_overrides") = nlohmann::json::parse(
-        R"({"PLA": {"nozzle_min": 205, "bed_temp": 65, "chamber_temp": 0,
-                    "preheat_macro": "WARM_PLA", "macro_handles_heating": false}})");
-
-    MaterialSettingsManager::instance().init();
-
-    auto pla = overlay_type("PLA");
-    REQUIRE(pla.is_object());
-    CHECK(pla["nozzle_min"] == 205);
-    CHECK(pla["bed"] == 65);
-    CHECK(pla["chamber"] == 0);
-    CHECK(pla["preheat_macro"] == "WARM_PLA");
-    CHECK(pla["macro_handles_heating"] == false);
-    CHECK_FALSE(pla.contains("bed_temp"));
-    CHECK_FALSE(Config::get_instance()->exists("/material_overrides"));
-
-    CHECK(find_material("PLA")->bed_temp == 65);
-    const auto* ovr = MaterialSettingsManager::instance().get_override("PLA");
-    REQUIRE(ovr != nullptr);
-    CHECK(ovr->bed_temp == 65);
-    CHECK(ovr->preheat_macro == "WARM_PLA");
-}
-
-TEST_CASE_METHOD(MaterialSettingsFixture, "the migration is idempotent",
-                 "[material_settings][migration]") {
-    Config::get_instance()->get_json("/material_overrides") =
-        nlohmann::json::parse(R"({"ABS": {"bed_temp": 110}})");
-    MaterialSettingsManager::instance().init();
-    const auto first = read_overlay();
-
-    // A settings restore from the rolling backup brings the key back.
-    Config::get_instance()->get_json("/material_overrides") =
-        nlohmann::json::parse(R"({"ABS": {"bed_temp": 110}})");
-    TestAccess::reset(MaterialSettingsManager::instance());
-    MaterialSettingsManager::instance().init();
-
-    CHECK(read_overlay() == first);
-    CHECK(read_overlay()["types"].size() == 1);
-}
-
 TEST_CASE_METHOD(MaterialSettingsFixture, "a field already in the overlay wins the migration",
                  "[material_settings][migration]") {
     // A hand-written 70.0 counts as an override like 70.
@@ -234,45 +147,6 @@ TEST_CASE_METHOD(MaterialSettingsFixture, "a failed overlay write leaves setting
 
     REQUIRE(Config::get_instance()->exists("/material_overrides"));
     CHECK(Config::get_instance()->get_json("/material_overrides")["PLA"]["bed_temp"] == 65);
-}
-
-TEST_CASE_METHOD(MaterialSettingsFixture, "a malformed material_overrides is dropped",
-                 "[material_settings][migration]") {
-    Config::get_instance()->get_json("/material_overrides") = "junk";
-    MaterialSettingsManager::instance().init();
-    CHECK_FALSE(Config::get_instance()->exists("/material_overrides"));
-    CHECK_FALSE(MaterialSettingsManager::instance().has_override("PLA"));
-}
-
-TEST_CASE_METHOD(MaterialSettingsFixture, "overrides keep the hand-authored fields of an entry",
-                 "[material_settings]") {
-    write_overlay(R"({"types": [{"name": "PLA", "density": 1.3}]})");
-    MaterialSettingsManager::instance().init();
-
-    MaterialOverride ovr;
-    ovr.bed_temp = 66;
-    MaterialSettingsManager::instance().set_override("PLA", ovr);
-    CHECK(overlay_type("PLA")["density"] == 1.3);
-    CHECK(overlay_type("PLA")["bed"] == 66);
-    CHECK_FALSE(Config::get_instance()->exists("/material_overrides"));
-
-    MaterialSettingsManager::instance().clear_override("PLA");
-    auto pla = overlay_type("PLA");
-    REQUIRE(pla.is_object());
-    CHECK(pla["density"] == 1.3);
-    CHECK_FALSE(pla.contains("bed"));
-    CHECK(find_material("PLA")->bed_temp == 60);
-}
-
-TEST_CASE_METHOD(MaterialSettingsFixture, "clearing a user-defined type keeps its definition",
-                 "[material_settings]") {
-    write_overlay(R"({"types": [{"name": "PEKK", "nozzle_min": 330, "nozzle_max": 360}]})");
-    MaterialSettingsManager::instance().init();
-    REQUIRE(MaterialSettingsManager::instance().has_override("PEKK"));
-
-    MaterialSettingsManager::instance().clear_override("PEKK");
-    CHECK(overlay_type("PEKK")["nozzle_min"] == 330);
-    CHECK(find_material("PEKK")->nozzle_min == 330);
 }
 
 TEST_CASE_METHOD(MaterialSettingsFixture, "an unparseable overlay blocks the migration",

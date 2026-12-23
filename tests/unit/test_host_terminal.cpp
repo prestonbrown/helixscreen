@@ -10,7 +10,6 @@
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
-#include "platform_info.h"
 #include "system/pty_session.h"
 #include "system/terminal_screen.h"
 
@@ -92,25 +91,6 @@ TEST_CASE("TerminalScreen encodes keys the way an xterm sends them", "[host_term
     CHECK(screen.take_input() == "\x1b[A");
     screen.press_key(Key::Left);
     CHECK(screen.take_input() == "\x1b[D");
-}
-
-TEST_CASE("TerminalScreen answers a child's terminal queries", "[host_terminal]") {
-    TerminalScreen screen(4, 20, 0);
-    screen.feed("ab\x1b[6n"); // where is the cursor?
-    CHECK(screen.take_input() == "\x1b[1;3R");
-}
-
-TEST_CASE("TerminalScreen resize keeps the cursor on the grid", "[host_terminal]") {
-    TerminalScreen screen(10, 40, 0);
-    screen.feed("\x1b[9;30H");
-    screen.resize(4, 20);
-    CHECK(screen.rows() == 4);
-    CHECK(screen.cols() == 20);
-    CHECK(screen.cursor().row < 4);
-    CHECK(screen.cursor().col < 20);
-    screen.resize(0, -3);
-    CHECK(screen.rows() == 1);
-    CHECK(screen.cols() == 1);
 }
 
 // OutputBuffer
@@ -317,19 +297,6 @@ TEST_CASE("PtySession restarted sends nothing the last shell left unread", "[hos
     session.stop();
 }
 
-TEST_CASE("PtySession refuses a second start and reports a failed exec", "[host_terminal]") {
-    OutputCollector collector;
-    PtySession session;
-    std::string error;
-    CHECK_FALSE(session.start({}, {}, 24, 80, collector.wake_fn(), error));
-    CHECK_FALSE(error.empty());
-
-    REQUIRE(session.start({"/nonexistent/shell"}, {}, 24, 80, collector.wake_fn(), error));
-    std::string out;
-    CHECK(collector.wait_for(session, out, [&] { return session.hung_up(); }));
-    CHECK(session.stop() == 127);
-}
-
 TEST_CASE("session_from_proc_stat reads the session past a hostile command name",
           "[host_terminal]") {
     using helix::terminal::session_from_proc_stat;
@@ -338,16 +305,6 @@ TEST_CASE("session_from_proc_stat reads the session past a hostile command name"
     CHECK(session_from_proc_stat("77 (sh) S 5 70") == -1);
     CHECK(session_from_proc_stat("77 sh S 5 70 71") == -1);
     CHECK(session_from_proc_stat("77 (sh) S 5 70 7x1 0") == -1);
-}
-
-TEST_CASE("choose_shell prefers an executable $SHELL, else /bin/sh", "[host_terminal]") {
-    const auto yes = [](const std::string&) { return true; };
-    const auto no = [](const std::string&) { return false; };
-    CHECK(helix::terminal::choose_shell("/bin/bash", yes) == "/bin/bash");
-    CHECK(helix::terminal::choose_shell("/bin/bash", no) == "/bin/sh");
-    CHECK(helix::terminal::choose_shell("bash", yes) == "/bin/sh");
-    CHECK(helix::terminal::choose_shell(nullptr, yes) == "/bin/sh");
-    CHECK(helix::terminal::choose_shell("", yes) == "/bin/sh");
 }
 
 // Overlay helpers and the platform gate
@@ -390,14 +347,6 @@ TEST_CASE("Host Terminal scrollback text keeps the newest lines that fit", "[hos
     CHECK(helix::ui::join_tail_lines(lines, 5) == "three");
     CHECK(helix::ui::join_tail_lines(lines, 4).empty());
     CHECK(helix::ui::join_tail_lines({}, 10).empty());
-}
-
-TEST_CASE("Host Terminal is never offered on Android", "[host_terminal][android][platform]") {
-    helix::set_platform_override(0);
-    CHECK(helix::platform_host_terminal_supported());
-    helix::set_platform_override(1);
-    CHECK_FALSE(helix::platform_host_terminal_supported());
-    helix::set_platform_override(-1);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

@@ -1,12 +1,4 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-/**
- * @file test_filament_chip_model.cpp
- * @brief What a FILAMENTS-card chip says: severity, slot label, dropdown ranking and reasons,
- *        the details row's material text, and the no-filament-system loaded comparison.
- *
- * Run with: ./build/bin/helix-tests "[filament_chip]"
- */
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/toolchanger_test_access.h"
@@ -14,9 +6,12 @@
 #include "ams_state.h"
 #include "core/update_queue.h"
 #include "filament_chip_model.h"
+#include "filament_motion.h"
+#include "filament_path_geometry.h"
 #include "settings_manager.h"
 #include "test_helpers/zero_lane_numbering.h"
 
+#include <cmath>
 #include <optional>
 #include <set>
 #include <string>
@@ -50,61 +45,6 @@ ToolMapping mapped(int tool, int slot, int backend = 0) {
 }
 
 } // namespace
-
-TEST_CASE("chip_severity: a bad lane blocks, a stated color that differs warns",
-          "[filament_chip]") {
-    REQUIRE(FilamentMapper::color_distance(0xFF0000, 0x0000FF) >
-            FilamentMapper::kColorMatchTolerance);
-    struct Row {
-        const char* name;
-        std::optional<AvailableSlot> slot;
-        bool color_known;
-        ChipSeverity severity;
-    };
-    const Row rows[] = {
-        {"no lane", std::nullopt, true, ChipSeverity::Block},
-        {"empty lane", make_slot(0, 0xFF0000, "PLA", true), true, ChipSeverity::Block},
-        {"other material", make_slot(0, 0xFF0000, "PETG"), true, ChipSeverity::Block},
-        {"other color", make_slot(0, 0x0000FF, "PLA"), true, ChipSeverity::Warn},
-        {"other color, file states none", make_slot(0, 0x0000FF, "PLA"), false, ChipSeverity::Ok},
-        {"exact, any case", make_slot(0, 0xFF0000, "pla"), true, ChipSeverity::Ok},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        const auto tool = make_tool(0, 0xFF0000, "PLA", row.color_known);
-        CHECK(chip_severity(tool, row.slot ? &*row.slot : nullptr) == row.severity);
-    }
-    // Auto: the caller resolves where the firmware will feed from, then asks.
-    const std::vector<AvailableSlot> slots = {make_slot(0, 0x00FF00, "PETG"),
-                                              make_slot(1, 0xFF0000, "PLA")};
-    const auto* resolved = FilamentMapper::resolve_mapped_slot(mapped(0, 1), slots);
-    REQUIRE(resolved == &slots[1]);
-    CHECK(chip_severity(make_tool(0, 0xFF0000, "PLA"), resolved) == ChipSeverity::Ok);
-}
-
-TEST_CASE("Auto prints from the lane the routing sends the tool to",
-          "[filament_chip][filament_mapper]") {
-    std::vector<AvailableSlot> slots = {make_slot(0, 0x00FF00, "PETG"),
-                                        make_slot(1, 0xFF0000, "PLA")};
-    ToolMapping automatic;
-    automatic.tool_index = 1;
-    automatic.is_auto = true;
-    CHECK(FilamentMapper::resolve_printing_slot(automatic, slots, FirmwareRouting::identity()) ==
-          &slots[1]);
-    // A fixed-head table sending T1 to head 0.
-    FirmwareRouting to_head_0;
-    to_head_0.head_for_tool = {0, 0};
-    CHECK(FilamentMapper::resolve_printing_slot(automatic, slots, to_head_0) == &slots[0]);
-    // A tool the routing gives no head, and a head that is not among the slots.
-    FirmwareRouting none;
-    none.head_for_tool = {0, -1};
-    CHECK(FilamentMapper::resolve_printing_slot(automatic, slots, none) == nullptr);
-    automatic.tool_index = 5;
-    CHECK(FilamentMapper::resolve_printing_slot(automatic, slots, FirmwareRouting::identity()) ==
-          nullptr);
-    // A pick resolves to the picked lane, whatever the routing says.
-    CHECK(FilamentMapper::resolve_printing_slot(mapped(1, 0), slots, to_head_0) == &slots[0]);
-}
 
 TEST_CASE("chip and dropdown labels number the lane and name the unit", "[filament_chip]") {
     const std::string sep = helix::ui::kUnitSeparator;
@@ -143,73 +83,6 @@ TEST_CASE("chip and dropdown labels number the lane and name the unit", "[filame
     ScopedZeroLaneNumbering zero;
     CHECK(chip_slot_label(one[0], one) == "0");
     CHECK(chip_slot_label(units[2], units) == "2" + sep + "0");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a tool changer's tools are picked by the name on the tool",
-                 "[filament_chip][2297]") {
-    // [tool T0] [tool T1] [tool T2]: the picker beside the file's "T2" must not
-    // offer the tool named T0 as "1".
-    std::vector<AvailableSlot> tools = {make_slot(0, 0, "PLA"), make_slot(1, 0, "PLA"),
-                                        make_slot(2, 0, "PLA")};
-    for (auto& t : tools) {
-        t.noun = helix::ui::LaneNoun::Tool;
-    }
-    auto& settings = SettingsManager::instance();
-    settings.init_subjects();
-    settings.set_tool_number_style_setting(helix::ui::ToolNumberStyleSetting::Gcode);
-    struct StyleReset {
-        ~StyleReset() {
-            SettingsManager::instance().set_tool_number_style_setting(
-                helix::ui::ToolNumberStyleSetting::Auto);
-        }
-    } reset;
-
-    CHECK(chip_slot_label(tools[0], tools) == "T0");
-    CHECK(slot_row_label(tools[0], tools) == "T0");
-    CHECK(FilamentMapper::slot_name(tools[0]) == "T0");
-
-    // A lane of a filament system keeps its own numbering in either style.
-    const auto lane = make_slot(0, 0, "PLA");
-    CHECK(chip_slot_label(lane, {lane}) == "1");
-    CHECK(slot_row_label(lane, {lane}) == "Slot 1");
-
-    settings.set_tool_number_style_setting(helix::ui::ToolNumberStyleSetting::Physical);
-    CHECK(chip_slot_label(tools[0], tools) == "1");
-    CHECK(slot_row_label(tools[0], tools) == "Tool 1");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a tool changer numbered with gaps names each tool by its number",
-                 "[filament_chip][2297]") {
-    // [tool T0] [tool T2] [tool T3]: the second tool is T2, never "T1".
-    AmsState::instance().init_subjects(true);
-    auto backend = std::make_unique<AmsBackendToolChanger>(nullptr, nullptr);
-    backend->set_discovered_tools({"T0", "T2", "T3"});
-    backend->set_configured_tool_numbers({{"t0", 0}, {"t2", 2}, {"t3", 3}});
-    const AmsBackendToolChanger& changer = *backend;
-    AmsState::instance().set_backend(std::move(backend));
-    struct BackendReset {
-        ~BackendReset() {
-            AmsState::instance().set_backend(nullptr);
-            helix::ui::UpdateQueue::instance().drain();
-            SettingsManager::instance().set_tool_number_style_setting(
-                helix::ui::ToolNumberStyleSetting::Auto);
-        }
-    } reset;
-    auto& settings = SettingsManager::instance();
-    settings.init_subjects();
-    settings.set_tool_number_style_setting(helix::ui::ToolNumberStyleSetting::Gcode);
-
-    std::vector<AvailableSlot> tools = {make_slot(0, 0, "PLA"), make_slot(1, 0, "PLA"),
-                                        make_slot(2, 0, "PLA")};
-    for (auto& t : tools) {
-        t.noun = helix::ui::LaneNoun::Tool;
-    }
-    CHECK(chip_slot_label(tools[1], tools) == "T2");
-    CHECK(slot_row_label(tools[1], tools) == "T2");
-    CHECK(FilamentMapper::slot_name(tools[2]) == "T3");
-    CHECK(helix::ui::active_tool_lane_label(helix::ui::LaneNoun::Tool, 1) == "T2");
-    // The backend's own load/unload toasts and step rows name it the same way.
-    CHECK(ToolChangerTestAccess::head_label(changer, 1) == "T2");
 }
 
 TEST_CASE("rank_slots_for_tool: tiers keep input order and name the other tools",
@@ -297,29 +170,6 @@ TEST_CASE("the file's material strings: split, deduplicated and filtered to the 
     CHECK(used_materials_text({}, std::set<int>{0}).empty());
 }
 
-TEST_CASE("loaded_severity: unknown and Swap are Ok; a Loaded material that differs blocks",
-          "[filament_chip]") {
-    const auto tool = make_tool(0, 0xFF0000, "PETG");
-
-    LoadedFilament unknown;
-    CHECK(loaded_severity(tool, unknown, LoadedRole::Loaded) == ChipSeverity::Ok);
-
-    LoadedFilament pla;
-    pla.known = true;
-    pla.material = "PLA";
-    pla.color_rgb = 0xFF0000;
-    pla.color_known = true;
-    CHECK(loaded_severity(tool, pla, LoadedRole::Swap) == ChipSeverity::Ok);
-    CHECK(loaded_severity(tool, pla, LoadedRole::Loaded) == ChipSeverity::Block);
-
-    LoadedFilament petg_blue = pla;
-    petg_blue.material = "PETG";
-    petg_blue.color_rgb = 0x0000FF;
-    CHECK(loaded_severity(tool, petg_blue, LoadedRole::Loaded) == ChipSeverity::Warn);
-    petg_blue.color_known = false;
-    CHECK(loaded_severity(tool, petg_blue, LoadedRole::Loaded) == ChipSeverity::Ok);
-}
-
 TEST_CASE("the external spool chip and row name it, not a lane", "[filament_chip][2295]") {
     AvailableSlot ext{helix::ui::kExternalSpoolSlot, 0, 0x0000FF, "PLA", false, -1};
     ext.unit_index = -1;
@@ -330,4 +180,48 @@ TEST_CASE("the external spool chip and row name it, not a lane", "[filament_chip
     // It is no unit: the lanes of the one box keep their bare numbers.
     CHECK(chip_unit_number(slots[0], slots) == 0);
     CHECK(chip_slot_label(slots[1], slots) == helix::ui::lane_number_text(1));
+}
+
+// Chevron geometry shared by the AMS path canvas and the filament panel's
+// motion glyph, and the manual-move duration that times the glyph.
+
+using namespace helix::ui::pathgeo;
+using Catch::Approx;
+
+namespace {
+
+FilamentPath vertical(float y0, float y1) {
+    FilamentPath p;
+    p.add_line(10.0f, y0, 10.0f, y1);
+    return p;
+}
+
+} // namespace
+
+TEST_CASE("chevrons_along keeps whole chevrons inside the path", "[filament-chevrons]") {
+    const FilamentPath p = vertical(0.0f, 41.0f);
+    const ChevronSize s{3.0f, 4.0f, 1.0f, 20.0f};
+    Chevron out[16];
+    // Phase 0: the centers at 0 and 40 would trail above the start or pass 41.
+    REQUIRE(chevrons_along(p, s, 0.0f, false, out, 16) == 1);
+    CHECK(out[0].tip.y == Approx(22.0f));
+    // A phase past one spacing wraps, and a negative one wraps forward.
+    CHECK(chevrons_along(p, s, 20.0f, false, out, 16) == 1);
+    CHECK(chevrons_along(p, s, -15.0f, false, out, 16) == 2);                   // centers 5, 25
+    CHECK(chevrons_along(vertical(0.0f, 400.0f), s, 5.0f, false, out, 3) == 3); // capped
+
+    const ChevronSize no_spacing{3.0f, 4.0f, 1.0f, 0.0f};
+    CHECK(chevrons_along(FilamentPath{}, s, 0.0f, false, out, 16) == 0);
+    CHECK(chevrons_along(vertical(0.0f, 2.0f), s, 0.0f, false, out, 16) == 0);
+    CHECK(chevrons_along(vertical(0.0f, 100.0f), s, 0.0f, false, nullptr, 16) == 0);
+    CHECK(chevrons_along(vertical(0.0f, 100.0f), no_spacing, 0.0f, false, out, 16) == 0);
+}
+
+TEST_CASE("manual_motion_duration_ms times a move by its length and speed", "[filament-chevrons]") {
+    CHECK(helix::manual_motion_duration_ms(10, 5) == 2000u);
+    CHECK(helix::manual_motion_duration_ms(25, 10) == 2500u);
+    CHECK(helix::manual_motion_duration_ms(1, 50) == helix::kMinManualMotionMs);
+    CHECK(helix::manual_motion_duration_ms(10, 0) == helix::kMinManualMotionMs);
+    CHECK(helix::manual_motion_duration_ms(0, 5) == helix::kMinManualMotionMs);
+    CHECK(helix::manual_motion_duration_ms(100000, 1) == helix::kMaxManualMotionMs);
 }

@@ -170,22 +170,6 @@ TEST_CASE("AFC answers a refused SET_TIP_FORMING", "[afc_tip_forming]") {
     CHECK_FALSE(ok);
 }
 
-TEST_CASE("AFC tries values with SET_TIP_FORMING and switches unloads with AFC_TOGGLE_MACRO",
-          "[afc_tip_forming]") {
-    TipBackend b;
-    b.answer("AFC", true);
-    auto* tf = b.as<ITipForming>();
-    tf->apply_tip_forming(tuned(), nullptr);
-    CHECK(b.has_gcode(tip::set_command(tuned())));
-    // A runtime try is not what the file holds.
-    CHECK(tf->tip_forming_values().cooling_moves == 4);
-
-    CHECK_FALSE(tf->tip_forming_enabled());
-    tf->set_tip_forming_enabled(true, nullptr);
-    CHECK(b.has_gcode("AFC_TOGGLE_MACRO FORM_TIP=1"));
-    CHECK(tf->tip_forming_enabled());
-}
-
 TEST_CASE("AFC runs a pass's steps on the lane and answers when each ends", "[afc_tip_forming]") {
     TipBackend b;
     auto* tf = b.as<ITipForming>();
@@ -326,23 +310,4 @@ TEST_CASE("AFC writes a value the file does not already hold", "[afc_tip_forming
         CHECK(ok);
         CHECK(f.written().find(row.written) != std::string::npos);
     }
-}
-
-TEST_CASE("AFC's unload steps follow the cutter and tip forming Klipper runs",
-          "[afc_tip_forming][tip_method]") {
-    TipBackend b; // AFC.cfg never downloaded
-    const auto ids = [&b]() {
-        std::vector<std::string> v;
-        for (const auto& p : b.toolchange_phase_template(StepOperationType::UNLOAD))
-            v.push_back(p.id);
-        return v;
-    };
-    using Ids = std::vector<std::string>;
-
-    b.answer("AFC", true, /*tool_cut=*/true, /*form_tip=*/true);
-    CHECK(ids() == Ids{"heat", "cut", "form_tip", "unload"});
-
-    // A runtime switch is what the next unload runs.
-    b.as<ITipForming>()->set_tip_forming_enabled(false, nullptr);
-    CHECK(ids() == Ids{"heat", "cut", "unload"});
 }

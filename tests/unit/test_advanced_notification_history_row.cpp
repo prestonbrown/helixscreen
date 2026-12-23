@@ -41,10 +41,6 @@ nlohmann::json bell(bool enabled, int col, int row) {
             {"colspan", kTpc},       {"rowspan", kTpc}};
 }
 
-bool bell_placed() {
-    return PanelWidgetManager::instance().get_widget_config("home").is_placed("notifications");
-}
-
 /// A two-page home layout with @p second_page_widgets on the second page.
 nlohmann::json home_layout(nlohmann::json second_page_widgets) {
     return {{"main_page_index", 0},

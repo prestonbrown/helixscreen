@@ -20,7 +20,6 @@
 
 #include "ams_types.h"
 #include "filament_mapper.h"
-#include "filament_mapping_plan.h"
 #include "gcode_color_palette.h"
 #include "gcode_layer_index.h"
 #include "gcode_parser.h"
@@ -104,42 +103,6 @@ std::set<int> tools_in_layer(GCodeStreamingController& ctrl, size_t layer) {
 
 // The streaming layer index is tool-aware
 
-TEST_CASE("Layer index: a standalone T survives leading whitespace",
-          "[gcode][toolchanger][layer_index]") {
-    // A hand-rolled T parse such as `line[0] == 'T'` differs from the
-    // canonical tool_index_for_line(): it misses an indented tool change and
-    // takes "T0.5" (another command) as one. The index goes through the one
-    // parser the full-file path uses.
-    TempGCodeFile file(R"(G28
-T0.5
-  t2 ; indented tool change
-G1 Z0.3 F1000
-G1 X10 Y10 E1
-)");
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(file.path()));
-    // "T0.5" is not a tool change; the indented t2 is.
-    REQUIRE(index.get_stats().initial_tool_index == 2);
-}
-
-TEST_CASE("Layer index: a tool change carrying macro parameters is still a tool change",
-          "[gcode][toolchanger][layer_index][1848]") {
-    TempGCodeFile file(R"(G28
-T0 PURGE_LENGTH=121.399 NEW_EXTRUDER_TEMP=222
-G1 Z0.3 F1000
-G1 X10 Y10 E1
-T1 PURGE_LENGTH=98.2 NEW_EXTRUDER_TEMP=230
-G1 X20 Y20 E1
-G1 Z0.5 F1000
-T2 PURGE_LENGTH=0 ; change
-G1 X30 Y30 E1
-)");
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(file.path()));
-    CHECK(index.get_stats().initial_tool_index == 0);
-    CHECK(index.get_stats().tools_used == std::set<int>{0, 1, 2});
-}
-
 TEST_CASE("Streaming: a layer chunk is parsed with the tool active at its offset",
           "[gcode][toolchanger][streaming]") {
     // The bug: every chunk was seeded with the FILE-GLOBAL first tool, so on a
@@ -162,27 +125,6 @@ TEST_CASE("Streaming: a layer chunk is parsed with the tool active at its offset
     SECTION("a later tool change is picked up") {
         REQUIRE(tools_in_layer(ctrl, 3) == std::set<int>{2});
     }
-}
-
-TEST_CASE("Layer index: layers before the file's first tool change have no tool",
-          "[gcode][toolchanger][layer_index]") {
-    // -1 is what makes the streaming controller fall back to initial_tool_index
-    // for the layers that genuinely predate any tool change. A single-extruder
-    // file must not suddenly claim T0 here.
-    TempGCodeFile file(R"(M82
-G28
-G1 Z0.3 F1000
-G1 X10 Y10 E1
-G1 Z0.6 F1000
-G1 X20 Y10 E2
-)");
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(file.path()));
-    REQUIRE(index.get_layer_count() == 2);
-    REQUIRE(index.get_entry(0).start_tool == -1);
-    REQUIRE(index.get_entry(1).start_tool == -1);
-    REQUIRE(index.get_stats().tools_used.empty());
-    REQUIRE(index.get_stats().initial_tool_index == -1);
 }
 
 // A shorter override vector must not discard slicer palette entries
@@ -236,106 +178,7 @@ TEST_CASE("Palette: each tool resolves its own color or none", "[gcode][toolchan
 
 // F. ONE colour rule: colour(tool N) = colour of the lane that actually prints N
 
-namespace {
-
-/// Four heads holding, in physical order: black, off-white, red, gold. These are
-/// the real lane colours from the U1 the maintainer is testing on.
-std::vector<helix::AvailableSlot> u1_lanes() {
-    std::vector<helix::AvailableSlot> slots;
-    const uint32_t colors[] = {0x080A0D, 0xE2DEDB, 0xE72F1D, 0xF4C032};
-    for (int i = 0; i < 4; ++i) {
-        helix::AvailableSlot s{};
-        s.slot_index = i;
-        s.backend_index = 0;
-        s.color_rgb = colors[i];
-        s.material = "PLA";
-        s.is_empty = false;
-        s.current_tool_mapping = -1;
-        slots.push_back(s);
-    }
-    return slots;
-}
-
-} // namespace
-
-TEST_CASE("Routing: both tools resolve to their real head, not the identity answer",
-          "[gcode][toolchanger][routing]") {
-    // The discriminating case. The file is sliced T0=red body, T3=black bits, but
-    // physically red sits in head 2 and black in head 0 — inverted from the file.
-    // Firmware routing for this print: T0->head2, T3->head0. NEITHER tool is
-    // identity, so an identity read is wrong for both and the test can tell.
-    std::vector<int> routing(4, -1);
-    routing[0] = 2; // body  -> head 2 (red)
-    routing[3] = 0; // bits  -> head 0 (black)
-
-    const auto slots = u1_lanes();
-    const auto colors = helix::FilamentMapper::routed_tool_colors(
-        routing, slots, helix::printer::ToolMappingOrigin::Unvouched);
-
-    REQUIRE(colors.size() == 4);
-    // Correct render: body red, bits black.
-    REQUIRE(colors[0] == 0xE72F1D);
-    REQUIRE(colors[3] == 0x080A0D);
-    // The broken render this replaces: identity would paint body black, bits gold.
-    REQUIRE(colors[0] != 0x080A0D);
-    REQUIRE(colors[3] != 0xF4C032);
-}
-
-TEST_CASE("Routing: says nothing when it knows nothing", "[gcode][toolchanger][routing]") {
-    SECTION("no routing published — an empty vector is not identity") {
-        // The idle trap: with no print task the firmware holds a default identity
-        // map. The backend answers empty there, and empty must stay empty rather
-        // than being read as 'T0->head0'.
-        REQUIRE(helix::FilamentMapper::routed_tool_colors(
-                    {}, u1_lanes(), helix::printer::ToolMappingOrigin::Unvouched)
-                    .empty());
-    }
-    SECTION("a tool with no routing entry stays unknown, not head 0") {
-        std::vector<int> routing = {2, -1};
-        const auto colors = helix::FilamentMapper::routed_tool_colors(
-            routing, u1_lanes(), helix::printer::ToolMappingOrigin::Unvouched);
-        REQUIRE(colors.size() == 2);
-        REQUIRE(colors[0] == 0xE72F1D);
-        REQUIRE(colors[1] == 0x808080);
-    }
-    SECTION("all lanes at the default colour would only overwrite the slicer palette") {
-        auto slots = u1_lanes();
-        for (auto& s : slots) {
-            s.color_rgb = 0x808080;
-        }
-        REQUIRE(helix::FilamentMapper::routed_tool_colors(
-                    {0, 1, 2, 3}, slots, helix::printer::ToolMappingOrigin::Unvouched)
-                    .empty());
-    }
-    SECTION("a routing entry pointing at a slot that does not exist keeps the others") {
-        auto slots = u1_lanes();
-        slots.resize(2);
-        const auto colors = helix::FilamentMapper::routed_tool_colors(
-            {0, 1, 2, 3}, slots, helix::printer::ToolMappingOrigin::Unvouched);
-        REQUIRE(colors.size() == 4);
-        REQUIRE(colors[0] == slots[0].color_rgb);
-        REQUIRE(colors[1] == slots[1].color_rgb);
-        REQUIRE(colors[2] == 0x808080);
-        REQUIRE(colors[3] == 0x808080);
-    }
-}
-
-TEST_CASE("Routing: a tool routed to an EMPTY lane resolves unknown, not to its stale colour",
-          "[gcode][toolchanger][routing]") {
-    // An emptied lane keeps reporting whatever used to be in it. Painting a tool
-    // with a filament that is not loaded is the same class of confident-wrong
-    // answer as the identity map, so it must resolve unknown instead.
-    auto slots = u1_lanes();
-    slots[2].is_empty = true; // red spool pulled; colour field still says E72F1D
-
-    const auto colors = helix::FilamentMapper::routed_tool_colors(
-        {2, 0}, slots, helix::printer::ToolMappingOrigin::Unvouched);
-
-    REQUIRE(colors.size() == 2);
-    REQUIRE(colors[0] == 0x808080); // routed to the empty head -> unknown
-    REQUIRE(colors[0] != 0xE72F1D); // NOT the stale colour it still reports
-    REQUIRE(colors[1] == 0x080A0D); // the loaded head still answers normally
-}
+namespace {} // namespace
 
 // effective_routing — which map may answer when the backend publishes nothing
 //

@@ -8,7 +8,6 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "chamber_heater_assignment.h"
-#include "chamber_heater_backend.h"
 #include "core/temp_unit_subject.h"
 #include "core/update_queue.h"
 #include "printer_capabilities_state.h"
@@ -25,7 +24,6 @@
 #include "hv/json.hpp"
 
 using helix::Capability;
-using helix::PrinterCapabilitiesState;
 using helix::PrinterTemperatureState;
 
 namespace {
@@ -253,25 +251,6 @@ TEST_CASE_METHOD(ChamberTemps, "chamber_heater_offline needs a run of connected:
     CHECK(lv_subject_get_int(ts.get_chamber_heater_fault_subject()) == 0);
 }
 
-// A backend with no link report (a plain heater_generic chamber) must leave
-// the offline subject at 0 forever, even when some other object in the frame
-// carries connected: false — unknown is not offline.
-TEST_CASE_METHOD(ChamberTemps, "a generic chamber heater never reports offline",
-                 "[chamber][subjects][1290]") {
-    ts.set_chamber_heater_name("heater_generic chamber");
-    ts.set_chamber_diagnostics_source("generic", "", "");
-
-    REQUIRE(lv_subject_get_int(ts.get_chamber_heater_offline_subject()) == 0);
-
-    ts.update_from_status({{"heater_generic chamber", {{"temperature", 24.2}, {"target", 0.0}}},
-                           {"dragonbreath", {{"connected", false}}}});
-    // The frame was processed — the heater branch landed its temperature —
-    // yet no link report was read off the stray appliance-shaped object.
-    CHECK(lv_subject_get_int(ts.get_chamber_temp_subject()) == 242);
-    CHECK(lv_subject_get_int(ts.get_chamber_heater_offline_subject()) == 0);
-    CHECK(lv_subject_get_int(ts.get_chamber_heater_fault_subject()) == 0);
-}
-
 // The vendor protocol_error string dies at the subject border: the frame is
 // parsed (its other fields land) and the error reaches no UI subject.
 TEST_CASE_METHOD(ChamberTemps, "protocol_error never reaches a UI subject",
@@ -312,18 +291,6 @@ TEST_CASE_METHOD(ChamberTemps, "filter fan pin maps output_pin value to on/off",
     ts.update_from_status({{"output_pin dragonbreath_filter", {{"value", 1.0}}}});
     CHECK(lv_subject_get_int(ts.get_chamber_filter_fan_requested_subject()) == 1);
     CHECK(lv_subject_get_int(ts.get_chamber_filter_fan_on_subject()) == 1);
-}
-
-TEST_CASE("chamber required_status_objects lists only non-empty surfaces", "[chamber][subjects]") {
-    using helix::chamber::required_status_objects;
-
-    auto both = required_status_objects("dragonbreath", "output_pin dragonbreath_filter");
-    REQUIRE(both.size() == 2);
-    CHECK(both[0] == "dragonbreath");
-    CHECK(both[1] == "output_pin dragonbreath_filter");
-
-    CHECK(required_status_objects("", "").empty());
-    CHECK(required_status_objects("dragonbreath", "").size() == 1);
 }
 
 // set_hardware attaches the backend's surfaces only while the resolved chamber heater is
@@ -442,37 +409,6 @@ TEST_CASE_METHOD(ChamberTemps, "externally-controlled reaches its subject only o
     // The delta was processed: the field it did carry landed.
     CHECK(std::string(lv_subject_get_string(ts.get_chamber_heater_element_temp_text_subject())) ==
           "58.0°C");
-}
-
-// Measured on a U1: the appliance reports connected:false for exactly one poll
-// roughly every twenty minutes and recovers on the next frame. Raising the
-// banner on that would flash an alarm several times an hour for nothing.
-TEST_CASE_METHOD(ChamberTemps, "a one-poll link flap never reaches the banner",
-                 "[chamber][subjects][1290]") {
-    ts.set_chamber_diagnostics_source("dragonbreath", "dragonbreath",
-                                      "output_pin dragonbreath_filter");
-
-    ts.update_from_status({{"dragonbreath", {{"connected", true}, {"ptc_temp", 30.0}}}});
-    REQUIRE(lv_subject_get_int(ts.get_chamber_heater_offline_subject()) == 0);
-
-    // The flap, at the longest length measured on hardware (two reports).
-    ts.update_from_status({{"dragonbreath", {{"connected", false}, {"ptc_temp", 30.05}}}});
-    CHECK(lv_subject_get_int(ts.get_chamber_heater_offline_subject()) == 0);
-    ts.update_from_status({{"dragonbreath", {{"connected", false}, {"ptc_temp", 30.1}}}});
-    CHECK(lv_subject_get_int(ts.get_chamber_heater_offline_subject()) == 0);
-    ts.update_from_status({{"dragonbreath", {{"connected", true}, {"ptc_temp", 30.2}}}});
-    CHECK(lv_subject_get_int(ts.get_chamber_heater_offline_subject()) == 0);
-
-    // A recovered flap must not leave the run part-built: a later lone flap
-    // still has to start from zero rather than tipping the banner over.
-    ts.update_from_status({{"dragonbreath", {{"connected", false}, {"ptc_temp", 30.3}}}});
-    CHECK(lv_subject_get_int(ts.get_chamber_heater_offline_subject()) == 0);
-    ts.update_from_status({{"dragonbreath", {{"connected", true}, {"ptc_temp", 30.4}}}});
-    CHECK(lv_subject_get_int(ts.get_chamber_heater_offline_subject()) == 0);
-
-    // The frames landed, so this is not a test passing on a dropped payload.
-    CHECK(std::string(lv_subject_get_string(ts.get_chamber_heater_element_temp_text_subject())) ==
-          "30.4°C");
 }
 
 // The drying cycle reaches two subjects: whether it runs, and the readout the

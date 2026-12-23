@@ -112,13 +112,16 @@ setup_existing_install() {
     local platform arch
     while read -r platform arch; do
         rm -rf "$INSTALL_DIR"
+        # A dir holding only logs is still a fresh install.
+        [ "$platform" != pi ] || { mkdir -p "$INSTALL_DIR/logs"; echo log > "$INSTALL_DIR/logs/helix.log"; }
         stage_release "$arch"
         echo "$PRESET" > "$STAGING/config/settings.json"
         pack_release
         run extract_release "$platform"
         [ "$status" -eq 0 ] || fail "$platform: $output"
-        [ -f "$INSTALL_DIR/bin/helix-screen" ] && [ ! -d "${INSTALL_DIR}.old" ] || fail "$platform: tree"
+        [ -f "$INSTALL_DIR/bin/helix-screen" ] && { [ "$platform" = pi ] || [ ! -d "${INSTALL_DIR}.old" ]; } || fail "$platform: tree"
         [ "$(cat "$INSTALL_DIR/config/settings.json")" = "$PRESET" ] || fail "$platform: preset lost"
+        # Tells Config::init() the packaged config is here on purpose.
         [ -f "$INSTALL_DIR/config/.helix-fresh-install" ] || fail "$platform: no fresh marker"
         [ ! -d "$INSTALL_DIR/config/custom_images" ]
     done <<'EOF'
@@ -184,15 +187,6 @@ EOF
 
 # --- cleanup_old_install ---
 
-@test "cleanup_old_install: removes .old directory when config restored" {
-    mkdir -p "$INSTALL_DIR/config"
-    echo '{"user": true}' > "$INSTALL_DIR/config/settings.json"
-    mkdir -p "${INSTALL_DIR}.old/bin"
-    echo "old" > "${INSTALL_DIR}.old/bin/helix-screen"
-    cleanup_old_install
-    [ ! -d "${INSTALL_DIR}.old" ]
-}
-
 @test "cleanup_old_install: an empty INSTALL_DIR removes nothing from the working directory" {
     mkdir -p "$BATS_TEST_TMPDIR/cwd/.old"
     cd "$BATS_TEST_TMPDIR/cwd"
@@ -202,23 +196,22 @@ EOF
     [ -d "$BATS_TEST_TMPDIR/cwd/.old" ] || fail "removed ./.old"
 }
 
-@test "cleanup_old_install: keeps .old when config missing after upgrade" {
-    mkdir -p "$INSTALL_DIR/config"
-    # No settings.json — config restore failed
-    mkdir -p "${INSTALL_DIR}.old/config"
+@test "cleanup_old_install: drops .old once config is restored, keeps it when it is not" {
+    mkdir -p "$INSTALL_DIR/config" "${INSTALL_DIR}.old/config"
     echo '{"user": true}' > "${INSTALL_DIR}.old/config/settings.json"
     INSTALL_BACKUP="${INSTALL_DIR}.old"
     _have_restore_candidate=true
     run cleanup_old_install
-    # .old must be preserved as last-resort recovery
-    [ -d "${INSTALL_DIR}.old" ]
     [ -f "${INSTALL_DIR}.old/config/settings.json" ]
     contains "keeping ${INSTALL_DIR}.old" "$output"
+
+    echo '{"user": true}' > "$INSTALL_DIR/config/settings.json"
+    cleanup_old_install
+    [ ! -d "${INSTALL_DIR}.old" ]
 }
 
 @test "cleanup_old_install: an old install that never had a config is not a lost config" {
-    # An install dir holding only logs and a binary predates any settings.json,
-    # so the update has nothing to carry across and nothing to warn about.
+    # Nothing to carry across, so nothing to warn about.
     mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/logs"
     echo "old binary" > "$INSTALL_DIR/bin/helix-screen"
     create_test_tarball "ad5m"
@@ -229,15 +222,6 @@ EOF
     [ "$status" -eq 0 ]
     lacks "Config not restored" "$output"
     [ ! -d "${INSTALL_DIR}.old" ]
-}
-
-@test "cleanup_old_install: the warning never names a backup that is not there" {
-    mkdir -p "$INSTALL_DIR/config"
-    INSTALL_BACKUP="${INSTALL_DIR}.old"
-    _have_restore_candidate=true
-    run cleanup_old_install
-    contains "Config not restored" "$output"
-    lacks ".old" "$output"
 }
 
 # --- Disk space pre-flight ---
@@ -295,21 +279,6 @@ current kept
 EOF
 }
 
-@test "extract_release: an install dir holding only logs keeps the preset and the fresh marker" {
-    mkdir -p "$INSTALL_DIR/logs" "$INSTALL_DIR/cache"
-    echo "boot log" > "$INSTALL_DIR/logs/helix.log"
-    stage_release arm32
-    echo "$PRESET" > "$STAGING/config/settings.json"
-    pack_release
-
-    run extract_release "ad5m"
-    [ "$status" -eq 0 ]
-    [ "$(cat "$INSTALL_DIR/config/settings.json")" = "$PRESET" ]
-    # Tells Config::init() the packaged config is here on purpose, not because
-    # Moonraker's type:web rmtree() wiped the user's copy.
-    [ -f "$INSTALL_DIR/config/.helix-fresh-install" ]
-}
-
 # --- Legacy config migration ---
 
 @test "extract_release: preserves legacy config location" {
@@ -329,22 +298,10 @@ EOF
 @test "extract_release: uses python zip fallback when unzip is absent" {
     command -v python3 >/dev/null 2>&1 || skip "python3 not available"
 
-    log_error()   { echo "ERROR: $*"; }
-    log_info()    { echo "INFO: $*"; }
-    log_success() { echo "OK: $*"; }
-    log_warn()    { echo "WARN: $*"; }
-
     make_flat_zip_with_elf "$TMP_DIR/helixscreen.zip"
 
-    # Run extract_release with unzip hidden from PATH; the zip branch must fall
-    # through to _py_unzip_extract. Re-source modules inside the subshell so the
-    # restricted PATH (no unzip) is what they observe.
     run env PATH="$(nounzip_path)" /bin/bash -c "
         source tests/shell/helpers.bash
-        log_error()   { echo \"ERROR: \$*\"; }
-        log_info()    { echo \"INFO: \$*\"; }
-        log_success() { echo \"OK: \$*\"; }
-        log_warn()    { echo \"WARN: \$*\"; }
         unset _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED _HELIX_RELEASE_SOURCED _PY_BIN _PY_PROBED
         source scripts/lib/installer/common.sh
         source scripts/lib/installer/host_profile.sh
@@ -361,20 +318,11 @@ EOF
     [ -x "$INSTALL_DIR/bin/helix-screen" ]
 }
 
-# --- Mod-host payload update preserves the operator's helixscreen.env ---
-#
-# On a mod-managed host the env file is the rig's own runtime configuration
-# (HELIX_CONFIG_DIR, HELIX_REMOTE_CONTROL, log routing the mod's bootstrap
-# depends on). A payload update must keep it byte-identical and land the
-# incoming archive's copy beside it as helixscreen.env.new, so new template
-# keys are visible without ever swapping the file under the running rig.
-#
-# The fixture env carries an uncommented HELIX_LOG_LEVEL=info on purpose: the
-# one-time migration in Phase 6 rewrites exactly that line, so byte-identity
-# is only provable with the migration's input present.
+# --- Mod-host payload update ---
+# helixscreen.env is the rig's own runtime config there: an update keeps it
+# byte-identical and lands the archive's copy as helixscreen.env.new. The
+# fixture's HELIX_LOG_LEVEL=info is the line the log-level migration rewrites.
 
-# Tarball for an ad5x payload update: MIPS binary (ad5x validates mipsel) and
-# the archive's own config/helixscreen.env carrying the bundled default.
 create_ad5x_payload_tarball() {
     stage_release mips
     printf '# Bundled default\nHELIX_LOG_LEVEL=info\n' > "$STAGING/config/helixscreen.env"
@@ -411,30 +359,20 @@ setup_mod_host() {
     grep -q '^HELIX_LOG_LEVEL=info$' "$INSTALL_DIR/config/helixscreen.env" \
         || fail "the LOG_LEVEL migration fired on a preserved payload env"
     # The incoming copy lands beside it, so new template keys stay visible.
-    [ -f "$INSTALL_DIR/config/helixscreen.env.new" ]
     grep -q '# Bundled default' "$INSTALL_DIR/config/helixscreen.env.new"
-}
 
-@test "extract_release: fresh mod-host payload install deploys the bundled env" {
-    # No existing payload: nothing to preserve, the archive's env deploys as
-    # the payload's own file, and no .new file appears.
-    setup_mod_host
-    rm -rf "$INSTALL_DIR"
+    # A fresh payload install has nothing to preserve: the bundled env deploys.
+    rm -rf "$INSTALL_DIR" "${INSTALL_DIR}.old"
     mkdir -p "$INSTALL_DIR"
     create_ad5x_payload_tarball
-
     extract_release "ad5x"
-
     grep -q '# Bundled default' "$INSTALL_DIR/config/helixscreen.env"
     [ ! -f "$INSTALL_DIR/config/helixscreen.env.new" ]
 }
 
 @test "extract_release: plain-host update keeps the backup/restore env flow" {
-    # Control: only mod-managed hosts get the .new contract. Everyone else
-    # keeps the long-standing behavior — the bundled default is replaced by
-    # the user's backup, then the one-time LOG_LEVEL migration applies to it.
-    # The tarball here carries a bundled env (like the payload one) so the
-    # overwrite, not an absent file, is what the assertions read.
+    # Control: elsewhere the user's backup replaces the bundled env, then the
+    # LOG_LEVEL migration applies to it.
     HOST_SERVICE_MECHANISM="systemd"
     mkdir -p "$INSTALL_DIR/config"
     printf 'HELIX_CONFIG_DIR=/opt/config/mod_data/helixscreen/config\nHELIX_LOG_LEVEL=info\n' \

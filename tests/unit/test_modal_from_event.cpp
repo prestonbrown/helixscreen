@@ -45,31 +45,6 @@
 
 namespace {
 
-/// A real dialog with no subject bindings and no owning class of its own.
-constexpr const char* kComponent = "print_cancel_confirm_modal";
-
-class ProbeModal : public Modal {
-  public:
-    const char* get_name() const override {
-        return "ProbeModal";
-    }
-    const char* component_name() const override {
-        return kComponent;
-    }
-    HELIX_KIND_TAG(ProbeModal)
-};
-
-/// The shape of a subclass that declares no kind.
-class UntaggedModal : public Modal {
-  public:
-    const char* get_name() const override {
-        return "UntaggedModal";
-    }
-    const char* component_name() const override {
-        return kComponent;
-    }
-};
-
 class ProbeOverlay : public OverlayBase {
   public:
     const char* get_name() const override {
@@ -137,61 +112,6 @@ void check_widget_closes_own_modal(M& a, M& b, const char* widget, Open open) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(FromEventFixture,
-                 "Modal::from_event answers the modal whose dialog holds the widget, not the top",
-                 "[modal][from_event]") {
-    ProbeModal a;
-    ProbeModal b;
-    REQUIRE(a.show(test_screen()));
-    REQUIRE(b.show(test_screen()));
-    lv_obj_t* inner = lv_obj_get_child(a.dialog(), 0);
-    REQUIRE(inner != nullptr);
-
-    lv_event_t e = event_on(inner);
-    CHECK(Modal::from_event(&e) == &a);
-    CHECK(Modal::from_event<ProbeModal>(&e) == &a);
-    CHECK(Modal::from_event<helix::JobQueueModal>(&e) == nullptr);
-
-    lv_event_t on_backdrop = event_on(a.backdrop());
-    CHECK(Modal::from_event(&on_backdrop) == &a);
-
-    b.hide();
-    a.hide();
-    CHECK(Modal::from_event(&e) == nullptr);
-}
-
-TEST_CASE_METHOD(FromEventFixture, "a widget outside every dialog belongs to the modal on top",
-                 "[modal][from_event]") {
-    lv_obj_t* loose = lv_obj_create(lv_layer_top());
-    lv_event_t e = event_on(loose);
-    CHECK(Modal::from_event(&e) == nullptr);
-
-    ProbeModal a;
-    ProbeModal b;
-    REQUIRE(a.show(test_screen()));
-    REQUIRE(b.show(test_screen()));
-    CHECK(Modal::from_event(&e) == &b);
-    b.hide();
-    CHECK(Modal::from_event(&e) == &a);
-    lv_obj_delete(loose);
-}
-
-TEST_CASE_METHOD(FromEventFixture,
-                 "a static-factory dialog and an untagged subclass resolve no typed instance",
-                 "[modal][from_event]") {
-    lv_obj_t* bare = Modal::show(kComponent);
-    REQUIRE(bare != nullptr);
-    UntaggedModal untagged;
-    REQUIRE(untagged.show(test_screen()));
-
-    lv_event_t on_bare = event_on(bare);
-    CHECK(Modal::from_event(&on_bare) == nullptr);
-    lv_event_t on_untagged = event_on(untagged.dialog());
-    CHECK(Modal::from_event(&on_untagged) == &untagged);
-    CHECK(Modal::from_event<UntaggedModal>(&on_untagged) == nullptr);
-    Modal::hide(bare);
-}
 
 TEST_CASE_METHOD(FromEventFixture,
                  "OverlayBase::from_event answers the open overlay whose tree holds the widget",

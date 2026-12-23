@@ -1,9 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # pre-push trusting a make land-gate PASS (.githooks/lib/land-gate-stamp.sh).
-# The hook runs against a fixture repo whose gates are stand-ins that each
-# print their name, so a test reads which ones a push ran.
 
 load helpers
 
@@ -13,11 +10,6 @@ STAMP_LIB="$BATS_TEST_DIRNAME/../../.githooks/lib/land-gate-stamp.sh"
 setup() {
     export HELIX_LAND_GATE_STAMP_DIR="$BATS_TEST_TMPDIR/stamps"
     export HELIX_LAND_GATE_SHARED_STAMP_DIR="$BATS_TEST_TMPDIR/shared-stamps"
-    # Every ssh is this fake: it logs the host, and runs the remote command
-    # under sh as the host's login shell would, with that host's state
-    # directory at $BATS_TEST_TMPDIR/remote/<host>. down.* refuses, hang.*
-    # never answers, and quiet.* exits 0 without running anything, as a
-    # forced command would.
     mock_command_script ssh 'while [ $# -gt 0 ]; do case "$1" in -o) shift 2 ;; *) break ;; esac; done
 echo "$1" >> "$BATS_TEST_TMPDIR/ssh-calls"
 case "$1" in
@@ -35,7 +27,7 @@ XDG_STATE_HOME="$BATS_TEST_TMPDIR/remote/$1" exec sh -c "$2"'
     printf '#!/bin/sh\necho "ran: quality-checks"\n' >"$ROOT/scripts/quality-checks.sh"
     chmod +x "$ROOT/scripts/quality-checks.sh"
     local gate
-    for gate in check_clang_diagnostics esp32_syntax_check check_patch_drift; do
+    for gate in check_clang_diagnostics check_patch_drift; do
         printf 'print("ran: %s")\n' "$gate" >"$ROOT/scripts/$gate.py"
     done
     touch "$ROOT/lib/.keep"
@@ -73,7 +65,6 @@ run_hook() { # push TIP to a remote that has BASE
     [ "$status" -eq 0 ]
     contains "make land-gate passed ${TIP:0:9}" "$output"
     lacks "ran: quality-checks" "$output"
-    lacks "ran: esp32_syntax_check" "$output"
     contains "ran: check_patch_drift" "$output"
 }
 
@@ -166,29 +157,3 @@ run_hook() { # push TIP to a remote that has BASE
     [ ! -e "$BATS_TEST_TMPDIR/ssh-calls" ]
 }
 
-run_push() { # <stdin lines>: push whatever refs the lines name
-    run env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY \
-        bash -c 'cd "$1" && printf "%s" "$2" | bash "$3"' _ "$ROOT" "$1" "$HOOK"
-}
-
-# CI's esp32-build job is the ESP32 check: no push compiles firmware, gated or
-# not, from a clean tree or a throwaway checkout, to main, release/* or a tag.
-@test "no push runs the ESP32 firmware check" {
-    run_hook
-    [ "$status" -eq 0 ]
-    contains "ran: quality-checks" "$output"
-    lacks "ran: esp32_syntax_check" "$output"
-    echo in-flight >"$ROOT/f"
-    run_hook
-    [ "$status" -eq 0 ]
-    contains "throwaway checkout" "$output"
-    contains "ran: quality-checks" "$output"
-    lacks "ran: esp32_syntax_check" "$output"
-    stamp "$TIP"
-    for ref in refs/heads/release/1.1 refs/tags/v9.9.9; do
-        run_push "refs/heads/x $TIP $ref $BASE"$'\n'
-        [ "$status" -eq 0 ]
-        lacks "ran: quality-checks" "$output"
-        lacks "ran: esp32_syntax_check" "$output"
-    done
-}

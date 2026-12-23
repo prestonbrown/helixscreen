@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Wiring tests for the printer-identify step's selector: search filtering,
-// vendor drill-in and the auto-drill that lands a prior selection inside its
-// vendor bucket. The filter/group rules themselves are pinned headless in
-// test_ui_selector_model.cpp; these pin that the step's widgets follow them.
-
 #include "ui_selector_model.h"
 #include "ui_wizard.h"
 #include "ui_wizard_printer_identify.h"
@@ -26,17 +21,25 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 
+using helix::ui::filter_selector_entries;
+using helix::ui::group_selector_entries;
+using helix::ui::selector_group_name;
+using helix::ui::SelectorEntry;
 using helix::wizard::StepId;
 
 namespace {
 
 constexpr int kViewTiles = 0;
+
 constexpr int kViewVendor = 1;
+
 constexpr int kViewSearch = 2;
+
 constexpr int kViewCandidates = 3;
 
 std::vector<helix::ui::SelectorEntry> detector_entries() {
@@ -163,7 +166,159 @@ class WizardPrinterIdentifyUIFixture : public LVGLUITestFixture {
     bool ready_ = false;
 };
 
+// The step opened against a connected printer: the discovery it detects and
+// the type the config holds when it opens.
+class WizardPrinterIdentifyDetectFixture : public WizardPrinterIdentifyUIFixture {
+  protected:
+    WizardPrinterIdentifyDetectFixture(const std::vector<std::string>& objects,
+                                       const std::string& hostname, const std::string& kinematics,
+                                       const std::string& saved_type)
+        : WizardPrinterIdentifyUIFixture(DeferOpen{}) {
+        Config* config = Config::get_instance();
+        saved_type_ = config->get<std::string>(config->df() + helix::wizard::PRINTER_TYPE, "");
+        saved_name_ = config->get<std::string>(config->df() + helix::wizard::PRINTER_NAME, "");
+        config->set<std::string>(config->df() + helix::wizard::PRINTER_TYPE, saved_type);
+
+        helix::PrinterDiscovery& hardware = helix::writable_hardware(*api());
+        hardware.parse_objects(nlohmann::json(objects));
+        hardware.set_printer_objects(objects);
+        hardware.set_hostname(hostname);
+        hardware.parse_config_keys(nlohmann::json{{"printer", {{"kinematics", kinematics}}}});
+        set_moonraker_api(api());
+
+        // The step detects once per printer; make it detect this one. A saved
+        // type survives only a first detection, which a printer change is not.
+        WizardPrinterIdentifyStepTestAccess::forget_printer(*get_wizard_printer_identify_step(),
+                                                            !saved_type.empty());
+        open();
+    }
+
+  public:
+    ~WizardPrinterIdentifyDetectFixture() {
+        close_step();
+        set_moonraker_api(nullptr);
+        // The next fixture opens without a printer and must list every machine.
+        WizardPrinterIdentifyStepTestAccess::forget_printer(*get_wizard_printer_identify_step());
+        Config* config = Config::get_instance();
+        config->set<std::string>(config->df() + helix::wizard::PRINTER_TYPE, saved_type_);
+        config->set<std::string>(config->df() + helix::wizard::PRINTER_NAME, saved_name_);
+    }
+
+    // Leaves the step once, the way Back or Next does.
+    void close_step() {
+        if (ready_) {
+            get_wizard_printer_identify_step()->cleanup();
+            ready_ = false;
+        }
+    }
+
+    int selected_index() {
+        lv_subject_t* subject = lv_xml_get_subject(nullptr, "printer_type_selected");
+        REQUIRE(subject != nullptr);
+        return lv_subject_get_int(subject);
+    }
+
+    bool next_enabled() {
+        lv_subject_t* subject = lv_xml_get_subject(nullptr, "connection_test_passed");
+        REQUIRE(subject != nullptr);
+        return lv_subject_get_int(subject) == 1;
+    }
+
+    std::string saved_type_;
+    std::string saved_name_;
+};
+
+// A K2 whose hostname names neither model and whose config declares no bed:
+// the detector cannot tell the K2 Plus from the K2 Pro.
+class WizardPrinterIdentifyTiedFixture : public WizardPrinterIdentifyDetectFixture {
+  public:
+    WizardPrinterIdentifyTiedFixture() : WizardPrinterIdentifyTiedFixture({}, "") {}
+
+  protected:
+    /// @p extra_objects join the K2 discovery; @p saved_type is the type the
+    /// config holds when the step opens.
+    WizardPrinterIdentifyTiedFixture(const std::vector<std::string>& extra_objects,
+                                     const std::string& saved_type)
+        : WizardPrinterIdentifyDetectFixture(k2_objects(extra_objects), "creality-k2", "corexy",
+                                             saved_type) {}
+
+  private:
+    static std::vector<std::string> k2_objects(const std::vector<std::string>& extra_objects) {
+        std::vector<std::string> objects = {"extruder",
+                                            "heater_bed",
+                                            "box",
+                                            "motor_control",
+                                            "fan_feedback",
+                                            "load_ai",
+                                            "filament_rack",
+                                            "heater_generic chamber_heater",
+                                            "temperature_sensor chamber_temp"};
+        objects.insert(objects.end(), extra_objects.begin(), extra_objects.end());
+        return objects;
+    }
+};
+
+// A Kobra X saved as the Kobra 3 V2 it was set up as before the database knew
+// it, opened from the type mismatch review's Choose Model.
+class WizardPrinterIdentifyKobraXFixture : public WizardPrinterIdentifyDetectFixture {
+  public:
+    WizardPrinterIdentifyKobraXFixture()
+        : WizardPrinterIdentifyDetectFixture(capture_objects(), "kobrian-kx-000000", "cartesian",
+                                             "Anycubic Kobra 3 V2") {}
+
+  private:
+    static std::vector<std::string> capture_objects() {
+        const nlohmann::json capture =
+            helix::test::load_printer_capture("anycubic_kobra_x_kobrian");
+        std::vector<std::string> objects;
+        for (const auto& name : capture.at("printer_objects")) {
+            objects.push_back(name.get<std::string>());
+        }
+        return objects;
+    }
+};
+
+// The same K2 on k2-improvements, opened from the type mismatch review with the
+// stock K2 Plus saved: the mod entries tie, and the saved model names one.
+class WizardPrinterIdentifySavedTieFixture : public WizardPrinterIdentifyTiedFixture {
+  public:
+    WizardPrinterIdentifySavedTieFixture()
+        : WizardPrinterIdentifyTiedFixture(
+              {"gcode_macro _START_PRINT_VARS", "gcode_macro START_PRINT"}, "Creality K2 Plus") {}
+};
+
+// A slice of the real printer list shape: real machines carry a manufacturer,
+// the pseudo-machines ("Custom/Other", "Unknown") carry none. "PFA Micron"
+// stands in for the vendors whose model names do not contain the vendor
+// string (PrintersForAnts, Positron3D): label-only matching misses those.
+std::vector<SelectorEntry> sample_entries() {
+    return {
+        {"Anycubic Kobra 2", "Anycubic", 0},
+        {"Creality K1 Max", "Creality", 1},
+        {"Creality K2 Plus", "Creality", 2},
+        {"FlashForge Adventurer 5M", "FlashForge", 3},
+        {"PFA Micron", "PrintersForAnts", 4},
+        {"Qidi X-Max 3", "Qidi", 5},
+        {"Custom/Other", "", 6},
+        {"Unknown", "", 7},
+    };
+}
+
+std::vector<std::string> labels_of(const std::vector<const SelectorEntry*>& entries) {
+    std::vector<std::string> labels;
+    labels.reserve(entries.size());
+    for (const auto* e : entries) {
+        labels.push_back(e->label);
+    }
+    return labels;
+}
+
 } // namespace
+
+// Wiring tests for the printer-identify step's selector: search filtering,
+// vendor drill-in and the auto-drill that lands a prior selection inside its
+// vendor bucket. The filter/group rules themselves are pinned headless in
+// the selector model cases below; these pin that the step's widgets follow them.
 
 TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
                  "Wizard printer search lists the matches and clearing returns to the tiles",
@@ -336,131 +491,6 @@ TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
 
 // Ambiguous detection hands the choice to the user (#1606, #1607)
 
-namespace {
-
-// The step opened against a connected printer: the discovery it detects and
-// the type the config holds when it opens.
-class WizardPrinterIdentifyDetectFixture : public WizardPrinterIdentifyUIFixture {
-  protected:
-    WizardPrinterIdentifyDetectFixture(const std::vector<std::string>& objects,
-                                       const std::string& hostname, const std::string& kinematics,
-                                       const std::string& saved_type)
-        : WizardPrinterIdentifyUIFixture(DeferOpen{}) {
-        Config* config = Config::get_instance();
-        saved_type_ = config->get<std::string>(config->df() + helix::wizard::PRINTER_TYPE, "");
-        saved_name_ = config->get<std::string>(config->df() + helix::wizard::PRINTER_NAME, "");
-        config->set<std::string>(config->df() + helix::wizard::PRINTER_TYPE, saved_type);
-
-        helix::PrinterDiscovery& hardware = helix::writable_hardware(*api());
-        hardware.parse_objects(nlohmann::json(objects));
-        hardware.set_printer_objects(objects);
-        hardware.set_hostname(hostname);
-        hardware.parse_config_keys(nlohmann::json{{"printer", {{"kinematics", kinematics}}}});
-        set_moonraker_api(api());
-
-        // The step detects once per printer; make it detect this one. A saved
-        // type survives only a first detection, which a printer change is not.
-        WizardPrinterIdentifyStepTestAccess::forget_printer(*get_wizard_printer_identify_step(),
-                                                            !saved_type.empty());
-        open();
-    }
-
-  public:
-    ~WizardPrinterIdentifyDetectFixture() {
-        close_step();
-        set_moonraker_api(nullptr);
-        // The next fixture opens without a printer and must list every machine.
-        WizardPrinterIdentifyStepTestAccess::forget_printer(*get_wizard_printer_identify_step());
-        Config* config = Config::get_instance();
-        config->set<std::string>(config->df() + helix::wizard::PRINTER_TYPE, saved_type_);
-        config->set<std::string>(config->df() + helix::wizard::PRINTER_NAME, saved_name_);
-    }
-
-    // Leaves the step once, the way Back or Next does.
-    void close_step() {
-        if (ready_) {
-            get_wizard_printer_identify_step()->cleanup();
-            ready_ = false;
-        }
-    }
-
-    int selected_index() {
-        lv_subject_t* subject = lv_xml_get_subject(nullptr, "printer_type_selected");
-        REQUIRE(subject != nullptr);
-        return lv_subject_get_int(subject);
-    }
-
-    bool next_enabled() {
-        lv_subject_t* subject = lv_xml_get_subject(nullptr, "connection_test_passed");
-        REQUIRE(subject != nullptr);
-        return lv_subject_get_int(subject) == 1;
-    }
-
-    std::string saved_type_;
-    std::string saved_name_;
-};
-
-// A K2 whose hostname names neither model and whose config declares no bed:
-// the detector cannot tell the K2 Plus from the K2 Pro.
-class WizardPrinterIdentifyTiedFixture : public WizardPrinterIdentifyDetectFixture {
-  public:
-    WizardPrinterIdentifyTiedFixture() : WizardPrinterIdentifyTiedFixture({}, "") {}
-
-  protected:
-    /// @p extra_objects join the K2 discovery; @p saved_type is the type the
-    /// config holds when the step opens.
-    WizardPrinterIdentifyTiedFixture(const std::vector<std::string>& extra_objects,
-                                     const std::string& saved_type)
-        : WizardPrinterIdentifyDetectFixture(k2_objects(extra_objects), "creality-k2", "corexy",
-                                             saved_type) {}
-
-  private:
-    static std::vector<std::string> k2_objects(const std::vector<std::string>& extra_objects) {
-        std::vector<std::string> objects = {"extruder",
-                                            "heater_bed",
-                                            "box",
-                                            "motor_control",
-                                            "fan_feedback",
-                                            "load_ai",
-                                            "filament_rack",
-                                            "heater_generic chamber_heater",
-                                            "temperature_sensor chamber_temp"};
-        objects.insert(objects.end(), extra_objects.begin(), extra_objects.end());
-        return objects;
-    }
-};
-
-// A Kobra X saved as the Kobra 3 V2 it was set up as before the database knew
-// it, opened from the type mismatch review's Choose Model.
-class WizardPrinterIdentifyKobraXFixture : public WizardPrinterIdentifyDetectFixture {
-  public:
-    WizardPrinterIdentifyKobraXFixture()
-        : WizardPrinterIdentifyDetectFixture(capture_objects(), "kobrian-kx-000000", "cartesian",
-                                             "Anycubic Kobra 3 V2") {}
-
-  private:
-    static std::vector<std::string> capture_objects() {
-        const nlohmann::json capture =
-            helix::test::load_printer_capture("anycubic_kobra_x_kobrian");
-        std::vector<std::string> objects;
-        for (const auto& name : capture.at("printer_objects")) {
-            objects.push_back(name.get<std::string>());
-        }
-        return objects;
-    }
-};
-
-// The same K2 on k2-improvements, opened from the type mismatch review with the
-// stock K2 Plus saved: the mod entries tie, and the saved model names one.
-class WizardPrinterIdentifySavedTieFixture : public WizardPrinterIdentifyTiedFixture {
-  public:
-    WizardPrinterIdentifySavedTieFixture()
-        : WizardPrinterIdentifyTiedFixture(
-              {"gcode_macro _START_PRINT_VARS", "gcode_macro START_PRINT"}, "Creality K2 Plus") {}
-};
-
-} // namespace
-
 TEST_CASE_METHOD(WizardPrinterIdentifyTiedFixture,
                  "Wizard opens a tied detection on its candidates with nothing selected",
                  "[wizard][selector][1606]") {
@@ -551,4 +581,72 @@ TEST_CASE_METHOD(WizardPrinterIdentifyKobraXFixture,
     close_step();
     Config* config = Config::get_instance();
     CHECK(config->get<std::string>(config->df() + helix::wizard::PRINTER_TYPE, "") == kobra_x);
+}
+
+// Matching
+
+TEST_CASE("Selector: a query matches label, vendor or description, ignoring case", "[selector]") {
+    auto entries = sample_entries();
+    CHECK(filter_selector_entries(entries, "").size() == entries.size());
+    CHECK(filter_selector_entries(entries, "   ").size() == entries.size());
+
+    // The widget catalog's entries carry a description.
+    entries.push_back({"Camera", "Print & Status", 8, "Live view from your webcam"});
+    const struct {
+        const char* query;
+        std::vector<std::string> labels;
+    } rows[] = {
+        {"K2 PLUS", {"Creality K2 Plus"}},
+        {"5m", {"FlashForge Adventurer 5M"}}, // substring, not prefix
+        {"creality", {"Creality K1 Max", "Creality K2 Plus"}},
+        {"ants", {"PFA Micron"}}, // only in the vendor
+        {"custom", {"Custom/Other"}},
+        {"webcam", {"Camera"}}, // only in the description
+        {"prusa xl", {}},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.query);
+        CHECK(labels_of(filter_selector_entries(entries, row.query)) == row.labels);
+    }
+}
+
+// Grouping and the prior-selection drill-in target
+
+TEST_CASE("Selector: entries group by vendor, in alphabetical buckets", "[selector]") {
+    using Grouping = std::vector<std::pair<std::string, std::vector<std::string>>>;
+    Grouping grouping;
+    // The groups point into the entries, so those outlive the loop.
+    const auto entries = sample_entries();
+    for (const auto& g : group_selector_entries(entries)) {
+        grouping.emplace_back(g.name, labels_of(g.entries));
+    }
+    // An entry with no vendor is a bucket of its own, named for itself.
+    CHECK(grouping == Grouping{{"Anycubic", {"Anycubic Kobra 2"}},
+                               {"Creality", {"Creality K1 Max", "Creality K2 Plus"}},
+                               {"Custom/Other", {"Custom/Other"}},
+                               {"FlashForge", {"FlashForge Adventurer 5M"}},
+                               {"PrintersForAnts", {"PFA Micron"}},
+                               {"Qidi", {"Qidi X-Max 3"}},
+                               {"Unknown", {"Unknown"}}});
+    CHECK(group_selector_entries({}).empty());
+}
+
+TEST_CASE("Selector: a label resolves to the bucket that holds it", "[selector]") {
+    const struct {
+        const char* label;
+        const char* bucket;
+    } rows[] = {
+        {"Creality K2 Plus", "Creality"},
+        {"FlashForge Adventurer 5M", "FlashForge"},
+        {"PFA Micron", "PrintersForAnts"},
+        {"Custom/Other", "Custom/Other"},
+        {"Unknown", "Unknown"},
+        {"Bambu X1C", ""}, // absent
+    };
+    const auto entries = sample_entries();
+    for (const auto& row : rows) {
+        CAPTURE(row.label);
+        CHECK(selector_group_name(entries, row.label) == row.bucket);
+    }
+    CHECK(selector_group_name({}, "Creality K1").empty());
 }

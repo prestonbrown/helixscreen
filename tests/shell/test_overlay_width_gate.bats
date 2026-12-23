@@ -2,19 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Meta-tests for the overlay-width rule of scripts/check_xml_rules.py.
-#
-# The gate exists because the two overlay widths encode destination-vs-transient
-# layer, and which one an overlay gets depends on how the user reached it. The
-# same fan_control_overlay is a transient layer from Controls and a drill-down
-# from Settings > Fans, so no static XML attribute is correct for it. Authors
-# picking a constant by hand left 20 panels gapped and 36 full with no rule, and
-# made console_settings_overlay render wider than the console_panel it was
-# pushed from (#1178).
-#
-# These tests pin both halves of the contract. The silent cases matter as much
-# as the loud ones: hand-rolled overlay roots legitimately name the transient
-# constant, and widget_catalog_overlay legitimately sets width="70%". A gate
-# that fired on those would be noise on every XML commit and get switched off.
 
 load helpers
 

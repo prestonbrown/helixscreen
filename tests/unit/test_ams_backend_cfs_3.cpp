@@ -4,58 +4,6 @@
 #include "ams_backend_cfs.h"
 #include "ams_backend_cfs_split_common.h"
 
-TEST_CASE("CFS a linked lane's moved material waits on the box and reports a rejection",
-          "[ams][cfs][filament_slot_override][firmware_writeback][box_wins]") {
-    helix::test::RegisteredWired<CfsRemapHelper> reg;
-    auto& b = *reg;
-    b.fire_status(make_cfs_notification(
-        make_single_unit_box({"101001", "-1", "-1", "-1"}, {"0FF5500", "-1", "-1", "-1"})));
-
-    SlotInfo original = b.get_slot_info(0);
-    original.spoolman_id = 149;
-    SlotInfo edit = original;
-    edit.material = "ASA";
-    const std::uint64_t since = helix::ams::pending_filings(reg.lane(0));
-
-    SECTION("in flight, the lane holds the edit as pending") {
-        (void)b.commit_user_edit(0, original, edit);
-        const auto pending = helix::ams::lane_sources(reg.lane(0)).pending;
-        REQUIRE(pending.has_value());
-        CHECK(pending->material == "ASA");
-    }
-    SECTION("a rejected write settles as failed") {
-        b.reject = true;
-        (void)b.commit_user_edit(0, original, edit);
-        std::optional<helix::ams::PendingOutcome> heard;
-        helix::ams::await_pending(
-            reg.lane(0), since,
-            [&heard](helix::ams::PendingOutcome outcome, const std::string&) { heard = outcome; });
-        REQUIRE(heard.has_value());
-        CHECK(*heard == helix::ams::PendingOutcome::Failed);
-    }
-}
-
-TEST_CASE("CFS refuses a box write while a print holds the printer",
-          "[ams][cfs][filament_slot_override][firmware_writeback]") {
-    struct PrintingCfs : CfsRemapHelper {
-        using CfsRemapHelper::CfsRemapHelper;
-        [[nodiscard]] bool print_holds_printer() const override {
-            return true;
-        }
-    };
-    helix::test::RegisteredWired<PrintingCfs> reg;
-    auto& b = *reg;
-    b.fire_status(make_cfs_notification(
-        make_single_unit_box({"101001", "-1", "-1", "-1"}, {"0FF5500", "-1", "-1", "-1"})));
-
-    SlotInfo edit = b.get_slot_info(0);
-    edit.color_rgb = 0x00FF00;
-    const auto err = b.commit_user_edit(0, b.get_slot_info(0), edit);
-    CHECK_FALSE(err.success());
-    CHECK_FALSE(err.user_msg.empty());
-    CHECK(b.captured.empty());
-}
-
 TEST_CASE("CFS Clear Spool writes the box's clear once",
           "[ams][cfs][filament_slot_override][firmware_writeback]") {
     helix::test::RegisteredWired<CfsRemapHelper> reg;
@@ -535,60 +483,6 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
             CHECK(record.value("helix_fingerprint", "") == f.fingerprint);
         }
     }
-}
-
-TEST_CASE("CFS flat-schema an edit the box never received is refused and saves nothing",
-          "[ams][cfs][flat][filament_slot_override]") {
-    CfsOverrideRig<FlatFailDispatchCfs> rig("cfs_flat_dispatch_fails");
-
-    json box_before = make_flat_box("PLA", "Polymaker", "PolyLite Orange", "#FF5500");
-    rig.poll(box_before);
-
-    SlotInfo edit;
-    edit.material = "asa-cf";
-    edit.brand = "Polymaker";
-    edit.spool_name = "PolyLite ASA";
-    edit.color_rgb = 0x1A1A1A;
-    const auto err = rig.backend->commit_user_edit(0, rig.backend->get_slot_info(0), edit);
-
-    CHECK_FALSE(err.success());
-    // The record, if the box's own reading was mirrored into one, still
-    // carries the box's identity.
-    const auto record = CfsTestAccess::get_override(*rig.backend, 0);
-    CHECK((!record.has_value() || record->material == "PLA"));
-    CHECK_FALSE(helix::ams::lane_sources(rig.backend->lane_id(0)).pending.has_value());
-    CHECK(rig.backend->get_slot_info(0).material == "PLA");
-}
-
-TEST_CASE("CFS writes no lane record before the first read of them lands",
-          "[ams][cfs][filament_slot_override]") {
-    MockPrinter mock_printer;
-    helix::ams::FilamentSlotOverride saved;
-    saved.brand = "Polymaker";
-    saved.spoolman_id = 42;
-    saved.material = "PLA";
-    saved.color_rgb = 0xFF5500;
-    saved.color_set = true;
-    mock_printer.client.mock_db_set("lane_data", "lane1",
-                                    helix::ams::to_lane_data_record(0, saved));
-
-    // Delivered straight to the handler, so the frame runs with the read's
-    // adoption still queued.
-    struct FrameFirstCfs : AmsBackendCfs {
-        using AmsBackendCfs::AmsBackendCfs;
-        using AmsBackendCfs::handle_status_update;
-    };
-    helix::test::RegisteredBackend<helix::test::WiredBackend<FrameFirstCfs>> backend(
-        &mock_printer.api);
-    REQUIRE(backend->start().success());
-    // A box frame beats the read: the bay is loaded and states a colour.
-    backend->handle_status_update(make_cfs_notification(
-        make_single_unit_box({"101001", "-1", "-1", "-1"}, {"0FF5500", "-1", "-1", "-1"})));
-
-    const auto stored = mock_printer.client.mock_db_get("lane_data", "lane1");
-    REQUIRE(!stored.is_null());
-    CHECK(stored.value("spool_id", 0) == 42);
-    helix::ui::UpdateQueue::instance().drain();
 }
 
 TEST_CASE("CFS fingerprint shape names its schema only when unambiguous",

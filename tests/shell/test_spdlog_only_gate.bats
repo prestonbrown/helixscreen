@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/qc/spdlog_only.sh and the private-LVGL-API half of
 # scripts/qc/design_tokens.sh: src/ and include/ log through spdlog, never
 # printf/cout/cerr/LV_LOG_*, and call no _lv_* internal. Each case builds a
-# scratch tree and runs the gate function there.
 
 load helpers
 
@@ -47,4 +45,3 @@ CPP
     contains "Private LVGL API" "$output"
     [ "${output#*remote_control_server}" = "$output" ]
 }
-

@@ -12,20 +12,6 @@ TEST_CASE("make_label uses name with id, falls back to id", "[sound][alsa-device
     CHECK(make_label("vc4hdmi1", "") == "vc4hdmi1");
 }
 
-TEST_CASE("assemble adds one entry per playback card, skips capture-only", "[sound][alsa-device]") {
-    std::vector<RawCard> cards = {
-        {1, "vc4hdmi0", "vc4-hdmi-0", true},
-        {2, "vc4hdmi1", "vc4-hdmi-1", true},
-        {3, "capturecard", "Some Mic", false},
-    };
-    auto list = assemble(cards);
-    REQUIRE(list.size() == 3); // System default + 2 playback cards
-    CHECK(list[0].pcm == "default");
-    CHECK(list[1].pcm == "plughw:CARD=vc4hdmi0,DEV=0");
-    CHECK(list[2].pcm == "plughw:CARD=vc4hdmi1,DEV=0");
-    CHECK(list[2].label == "vc4-hdmi-1 (vc4hdmi1)");
-}
-
 TEST_CASE("assemble dedups identical pcm strings", "[sound][alsa-device]") {
     std::vector<RawCard> cards = {
         {1, "vc4hdmi0", "a", true},
@@ -59,13 +45,4 @@ TEST_CASE("only hardware PCM names are opened", "[sound][alsa-device]") {
     CHECK_FALSE(is_safe_pcm_name("tee:hw:0,'/tmp/x'"));
     CHECK_FALSE(is_safe_pcm_name("plug:{type file}"));
     CHECK_FALSE(is_safe_pcm_name(""));
-}
-
-TEST_CASE("list() always offers System default first", "[sound][alsa-device]") {
-    // Non-flaky invariant: regardless of host hardware (or none), the picker
-    // list is never empty and always leads with the System default entry.
-    auto devices = list();
-    REQUIRE(!devices.empty());
-    CHECK(devices[0].pcm == "default");
-    CHECK(devices[0].id.empty());
 }

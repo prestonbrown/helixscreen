@@ -8,7 +8,7 @@ Module: `include/max_flow.h` + `src/printer/max_flow.cpp` (the resolution rule, 
 formula, the field text, the per-head cap). Towers: `include/pa_tower_plan.h` +
 `src/printer/pa_tower_plan.cpp` (the firmware tower), `pa::hold_to_flow_limit()` in
 `src/printer/pa_tuning.cpp` (the classic tower). Tests: `tests/unit/test_max_flow.cpp`
-(`[max_flow]`), `tests/unit/test_pa_tower_plan.cpp` (`[pa_tower_plan]`), the
+(`[max_flow]`), `tests/unit/test_pa_tower.cpp` (`[pa_tower_plan]`), the
 `[material_temps][max_flow]` case in `tests/unit/test_material_temps_edit.cpp`, and the
 importer's cases in `tests/python/test_import_orca_filaments.py`.
 

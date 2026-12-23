@@ -5,6 +5,7 @@
 
 #include "build_plate.h"
 #include "gcode_file_modifier.h"
+#include "gcode_footer_summary.h"
 
 #include <unordered_set>
 
@@ -183,6 +184,21 @@ TEST_CASE("a start line another edit rewrites keeps both changes", "[build_plate
     other.add_modification(
         Modification::replace(7, "START_PRINT BED_TEMP=55").expecting("START_PRINT BED_TEMP=55"));
     CHECK_FALSE(other.change_bed_targets(*c.change));
+}
+
+TEST_CASE("the footer read names the plate and its temperatures", "[build_plate]") {
+    // An Orca file keeps them about 8 KB from its end, inside the default window.
+    const auto tail = helix::gcode::read_file_tail("assets/test_gcodes/vaso_voronoi_V2_abajo.gcode",
+                                                   helix::gcode::kGcodeTailWindowDefault);
+    REQUIRE_FALSE(tail.empty());
+    const FilePlate plate = helix::gcode::parse_gcode_footer_summary(tail).plate;
+    CHECK(plate.known());
+    CHECK(plate_from_slicer(plate.slicer_name) == Plate::SmoothPei);
+    const auto& hot = plate.temps[static_cast<size_t>(Plate::SmoothPei)];
+    CHECK(hot.first == std::vector<double>{55, 55, 55, 55});
+    CHECK(hot.rest == std::vector<double>{50, 50, 50, 50});
+    CHECK(plate.temps[static_cast<size_t>(Plate::TexturedCool)].first ==
+          std::vector<double>{40, 40, 40, 40});
 }
 
 TEST_CASE("a macro's own bed temperature is told from the one it is given", "[build_plate]") {

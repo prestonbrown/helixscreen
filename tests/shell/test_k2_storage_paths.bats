@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# The K2 keeps its bulk storage on /mnt/UDISK (27.5GB). Both /opt (where
-# HelixScreen installs) and /usr/data are on the root overlay, which is ~240MB
-# and 68% full before we add anything. Anything of ours that grows must live on
-# /mnt/UDISK, and the cache we used to write to /usr/data must be reclaimed.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 PLATFORM_SH="$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
@@ -24,8 +19,6 @@ setup() {
     log_error()   { echo "ERROR: $*"; }
     log_success() { echo "OK: $*"; }
 }
-
-# Reclaiming the cache the old builds left on the overlay
 
 @test "k2 declares the stale cache dir and the leaked scratch dirs for cleanup" {
     run platform_branch k2 "$PLATFORM_SH"

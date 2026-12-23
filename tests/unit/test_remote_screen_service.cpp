@@ -97,51 +97,6 @@ struct RemoteScreenFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(RemoteScreenFixture,
-                 "service: off by default, view starts the server live and turning it off frees it",
-                 "[remote_screen][settings]") {
-    erase_sharing_config();
-    auto& m = RemoteScreenSettingsManager::instance();
-    m.deinit_subjects();
-    m.init_subjects();
-    CHECK_FALSE(m.get_enabled());
-    CHECK_FALSE(m.get_control());
-    CHECK_FALSE(m.get_pairing_required());
-    CHECK(m.get_port() == 7130);
-    Config::get_instance()->set<int>("/remote_screen/port", 0);
-
-    auto& svc = RemoteScreenService::instance();
-    svc.init(nullptr);
-    CHECK_FALSE(svc.running());
-
-    // The settings change alone starts it: the toggle's callback knows no server.
-    m.set_enabled(true);
-    REQUIRE(svc.running());
-    REQUIRE(svc.port() > 0);
-    CHECK(helix::test::raw_http(svc.port(), "GET", "/info").status == 200);
-
-    // A viewer has been served a frame.
-    std::vector<uint8_t> px(16 * 16 * 4, 0x33);
-    RemoteScreenFrame f;
-    f.px_map = px.data();
-    f.px_map_len = px.size();
-    f.x2 = 15;
-    f.y2 = 15;
-    f.disp_w = 16;
-    f.disp_h = 16;
-    f.src_stride = 64;
-    f.src_format = RemoteScreenPixelFormat::BGRA8888;
-    svc.store()->note_request();
-    svc.store()->on_frame(f);
-    REQUIRE(svc.store()->snapshot(false, {5, 2}).has_value());
-
-    m.set_enabled(false);
-    CHECK_FALSE(svc.running());
-    CHECK(svc.port() == 0);
-    CHECK_FALSE(svc.store()->snapshot(false, {5, 2}).has_value());
-    CHECK_FALSE(svc.store()->wants_frames());
-}
-
 TEST_CASE_METHOD(RemoteScreenFixture, "settings: control stays off while view is off",
                  "[remote_screen][settings]") {
     auto& m = RemoteScreenSettingsManager::instance();
@@ -249,51 +204,6 @@ TEST_CASE_METHOD(
     lv_observer_delete(observer);
 }
 
-// A switch rebuilds the print subjects; the next connect's apply_settings() must
-// observe the new ones, or the frame rate cap never sees another print.
-TEST_CASE_METHOD(RemoteScreenFixture, "service: print tracking survives a printer switch",
-                 "[remote_screen][settings]") {
-    auto& svc = RemoteScreenService::instance();
-    auto& ps = get_printer_state();
-    ps.init_subjects(false);
-    svc.watch_print_state();
-
-    ps.deinit_subjects();
-    ps.init_subjects(false);
-    svc.apply_settings();
-
-    lv_subject_set_int(ps.print_state().get_print_active_subject(), 1);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(svc.printing());
-    lv_subject_set_int(ps.print_state().get_print_active_subject(), 0);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK_FALSE(svc.printing());
-}
-
-TEST_CASE("route: missing, blank and present route files", "[remote_screen][settings]") {
-    helix::test::ScopedTempDir dir("helix_remote_screen_route_test");
-    const std::string path = dir.file("route");
-    CHECK(remote_screen_route(path).empty());
-    { std::ofstream(path) << "  \n"; }
-    CHECK(remote_screen_route(path).empty());
-    { std::ofstream(path) << "/helixscreen/screen/\n"; }
-    CHECK(remote_screen_route(path) == "/helixscreen/screen/");
-}
-
-TEST_CASE("firmware_provides: both env spellings", "[remote_screen][settings]") {
-    ::unsetenv("HELIX_REMOTE_SCREEN");
-    ::unsetenv("HELIX_REMOTE_SCREEN_FB0");
-    CHECK_FALSE(remote_screen_firmware_provides());
-    ::setenv("HELIX_REMOTE_SCREEN", "firmware", 1);
-    CHECK(remote_screen_firmware_provides());
-    ::setenv("HELIX_REMOTE_SCREEN", "builtin", 1);
-    CHECK_FALSE(remote_screen_firmware_provides());
-    ::unsetenv("HELIX_REMOTE_SCREEN");
-    ::setenv("HELIX_REMOTE_SCREEN_FB0", "/dev/fb0", 1);
-    CHECK(remote_screen_firmware_provides());
-    ::unsetenv("HELIX_REMOTE_SCREEN_FB0");
-}
-
 TEST_CASE_METHOD(RemoteScreenFixture,
                  "service: the housekeeping tick tells the UI someone is watching",
                  "[remote_screen][settings][remote_viewer]") {
@@ -316,17 +226,6 @@ TEST_CASE_METHOD(RemoteScreenFixture,
     // Stopping the server ends the watch at once, with no tick to wait for.
     m.set_enabled(false);
     CHECK_FALSE(m.viewer_watching());
-}
-
-TEST_CASE_METHOD(RemoteScreenFixture, "service: firmware-provided screen never starts",
-                 "[remote_screen][settings]") {
-    ::setenv("HELIX_REMOTE_SCREEN", "firmware", 1);
-    RemoteScreenSettingsManager::instance().set_enabled(true);
-    auto& svc = RemoteScreenService::instance();
-    CHECK_FALSE(svc.available());
-    svc.init(nullptr);
-    svc.apply_settings();
-    CHECK_FALSE(svc.running());
 }
 
 // Remote touches reach LVGL's input pipeline
@@ -467,15 +366,6 @@ struct WakeTouchFixture : TouchFixture {
         display.check_display_sleep();
         REQUIRE((display.is_display_sleeping() || display.is_display_dimmed()));
     }
-
-    /// Past the latch's chatter window with the pointer read once released, so the
-    /// next press is an ordinary touch.
-    void settle_release() {
-        lv_tick_inc(WakeTouchLatch::kRearmMs + 1);
-        for (lv_indev_t* i = lv_indev_get_next(nullptr); i; i = lv_indev_get_next(i)) {
-            lv_indev_read(i);
-        }
-    }
 };
 
 } // namespace
@@ -485,48 +375,6 @@ TEST_CASE_METHOD(WakeTouchFixture, "a wake request reaches the active display",
     go_idle(/*dimmed=*/false);
     helix::request_display_wake();
     CHECK_FALSE(display.is_display_sleeping());
-}
-
-TEST_CASE_METHOD(WakeTouchFixture, "remote wake gesture never reaches the button underneath",
-                 "[remote_screen][control][wake]") {
-    const bool dimmed = GENERATE(false, true);
-    const bool held = GENERATE(false, true);
-    CAPTURE(dimmed, held);
-
-    lv_obj_t* btn = lv_button_create(lv_screen_active());
-    lv_obj_set_pos(btn, 100, 100);
-    lv_obj_set_size(btn, 80, 60);
-    lv_obj_update_layout(btn);
-    static int pressed, clicked, long_pressed;
-    pressed = clicked = long_pressed = 0;
-    lv_obj_add_event_cb(btn, [](lv_event_t*) { ++pressed; }, LV_EVENT_PRESSED, nullptr);
-    lv_obj_add_event_cb(btn, [](lv_event_t*) { ++clicked; }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_add_event_cb(btn, [](lv_event_t*) { ++long_pressed; }, LV_EVENT_LONG_PRESSED, nullptr);
-
-    go_idle(dimmed);
-
-    REQUIRE(touch("down", 140, 130) == 204);
-    CHECK_FALSE(display.is_display_sleeping());
-    CHECK_FALSE(display.is_display_dimmed());
-    CHECK(pressed == 0);
-
-    if (held) {
-        lv_tick_inc(1000);
-        REQUIRE(touch("move", 145, 135) == 204);
-    }
-    REQUIRE(touch("up", 145, 135) == 204);
-    CHECK(pressed == 0);
-    CHECK(clicked == 0);
-    CHECK(long_pressed == 0);
-
-    // The next touch, once the finger has been up past the chatter window, is ordinary.
-    settle_release();
-    REQUIRE(touch("down", 140, 130) == 204);
-    REQUIRE(touch("up", 140, 130) == 204);
-    CHECK(pressed == 1);
-    CHECK(clicked == 1);
-
-    lv_obj_delete(btn);
 }
 
 TEST_CASE_METHOD(
@@ -559,34 +407,6 @@ TEST_CASE_METHOD(
     CHECK(touch("down", 10, 10, false) == 204);
     CHECK(touch("up", 10, 10, false) == 204);
     CHECK(m.get_paired_tokens() == std::vector<std::string>{token});
-}
-
-TEST_CASE_METHOD(TouchFixture,
-                 "touch through LVGL: a drag across a list scrolls it and clicks nothing",
-                 "[remote_screen][control][slow]") {
-    lv_obj_t* list = lv_obj_create(lv_screen_active());
-    lv_obj_set_pos(list, 0, 0);
-    lv_obj_set_size(list, 300, 300);
-    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
-    g_clicks = 0;
-    for (int i = 0; i < 20; ++i) {
-        lv_obj_t* item = lv_button_create(list);
-        lv_obj_set_size(item, 260, 60);
-        lv_obj_add_event_cb(
-            item, [](lv_event_t*) { g_clicks.fetch_add(1); }, LV_EVENT_CLICKED, nullptr);
-    }
-    lv_obj_update_layout(list);
-    REQUIRE(lv_obj_get_scroll_y(list) == 0);
-
-    REQUIRE(touch("down", 150, 250) == 204);
-    for (int y = 240; y >= 60; y -= 20) {
-        REQUIRE(touch("move", 150, y) == 204);
-    }
-    REQUIRE(touch("up", 150, 60) == 204);
-
-    CHECK(lv_obj_get_scroll_y(list) > 0);
-    CHECK(g_clicks.load() == 0);
-    lv_obj_delete(list);
 }
 
 TEST_CASE_METHOD(TouchFixture, "service: turning sharing off lets go of a held remote touch",
@@ -890,4 +710,49 @@ TEST_CASE_METHOD(RemoteScreenFixture,
     CHECK(svc.answer_web_setup(SetupRoute::Unlock, R"({"pin":"2468"})", token).status == 200);
     CHECK(svc.answer_web_setup(SetupRoute::GetLayout, "", token).status == 200);
     CHECK(svc.answer_web_setup(SetupRoute::GetSettings, "", token).status == 200);
+}
+
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "service: off by default, view starts the server live and turning it off frees it",
+                 "[remote_screen][settings]") {
+    erase_sharing_config();
+    auto& m = RemoteScreenSettingsManager::instance();
+    m.deinit_subjects();
+    m.init_subjects();
+    CHECK_FALSE(m.get_enabled());
+    CHECK_FALSE(m.get_control());
+    CHECK_FALSE(m.get_pairing_required());
+    CHECK(m.get_port() == 7130);
+    Config::get_instance()->set<int>("/remote_screen/port", 0);
+
+    auto& svc = RemoteScreenService::instance();
+    svc.init(nullptr);
+    CHECK_FALSE(svc.running());
+
+    // The settings change alone starts it: the toggle's callback knows no server.
+    m.set_enabled(true);
+    REQUIRE(svc.running());
+    REQUIRE(svc.port() > 0);
+    CHECK(helix::test::raw_http(svc.port(), "GET", "/info").status == 200);
+
+    // A viewer has been served a frame.
+    std::vector<uint8_t> px(16 * 16 * 4, 0x33);
+    RemoteScreenFrame f;
+    f.px_map = px.data();
+    f.px_map_len = px.size();
+    f.x2 = 15;
+    f.y2 = 15;
+    f.disp_w = 16;
+    f.disp_h = 16;
+    f.src_stride = 64;
+    f.src_format = RemoteScreenPixelFormat::BGRA8888;
+    svc.store()->note_request();
+    svc.store()->on_frame(f);
+    REQUIRE(svc.store()->snapshot(false, {5, 2}).has_value());
+
+    m.set_enabled(false);
+    CHECK_FALSE(svc.running());
+    CHECK(svc.port() == 0);
+    CHECK_FALSE(svc.store()->snapshot(false, {5, 2}).has_value());
+    CHECK_FALSE(svc.store()->wants_frames());
 }

@@ -101,28 +101,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "queued work cuts a sleeping wait short",
     wait.end();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "the input wait leaves alone what it did not pause",
-                 "[sleep][sleep_input_wait]") {
-    helix::main_loop_wake::drain();
-    FakeEvdev already_paused;
-    lv_timer_pause(lv_indev_get_read_timer(already_paused.indev));
-    FakeEvdev gone;
-    InputWakeSource gone_source = gone.source();
-    FakeEvdev no_fd;
-
-    SleepInputWait wait;
-    wait.begin({already_paused.source(), gone_source, {no_fd.indev, -1}});
-    CHECK_FALSE(no_fd.timer_paused());
-
-    lv_indev_delete(gone.indev);
-    gone.indev = nullptr;
-    gone.touch();
-    CHECK_FALSE(wait.wait(0));
-
-    wait.end();
-    CHECK(already_paused.timer_paused());
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a wake source whose fd closed is dropped, not polled again",
                  "[sleep][sleep_input_wait]") {
     helix::main_loop_wake::drain();

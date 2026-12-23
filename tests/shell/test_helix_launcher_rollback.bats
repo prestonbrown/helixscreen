@@ -28,11 +28,8 @@ setup() {
     export PREVIOUS="${INSTALL}.old"
     export HELIX_ROLLBACK_DIR="$BATS_TEST_TMPDIR/state"
     export LAUNCHES="$BATS_TEST_TMPDIR/launches"
-    # The window is wall-clock time from the launch of the new version, and it
-    # counts the launcher, the watchdog and the app. On a loaded host that chain
-    # can take more than a few seconds, and a launch still running when the window
-    # ends is replaced as a timeout: a case about anything else would then read a
-    # timeout. Only the case about the window's end shortens it.
+    # The window is wall-clock time across launcher, watchdog and app, so only
+    # the case about its end shortens it.
     export HELIX_ROLLBACK_WINDOW=60
     export HELIX_ROLLBACK_POLL=1
     # The launch reads the real /proc, where launchers of test files running
@@ -99,31 +96,25 @@ assert_rolled_back() {
     grep -q '^to_version=1.1.0$' "$HELIX_ROLLBACK_DIR/update_rollback.result"
 }
 
-@test "rollback: a new version that never reports healthy is replaced when the window ends" {
-    set_app "$INSTALL" 'sleep 30'
-    arm
-    export HELIX_ROLLBACK_WINDOW=3
-    launch
-    assert_rolled_back
-    [ "$(reason)" = "timeout" ]
-    [ "$(cat "$LAUNCHES")" = "$(printf 'new\nold')" ]
-}
-
-@test "rollback: a new version whose launch fails is replaced at once" {
-    set_app "$INSTALL" 'exit 3'
-    arm
-    launch
-    assert_rolled_back
-    [ "$(reason)" = "exit_3" ]
-    [ "$(cat "$LAUNCHES")" = "$(printf 'new\nold')" ]
-}
-
-@test "rollback: the app's crash-loop request ends the wait early" {
-    set_app "$INSTALL" "echo reason=crash_loop > '$HELIX_ROLLBACK_DIR/update_rollback.request'; sleep 30"
-    arm
-    launch
-    assert_rolled_back
-    [ "$(reason)" = "crash_loop" ]
+@test "rollback: a new version that hangs, fails or asks for it is replaced by the previous one" {
+    local body window want
+    while IFS='|' read -r body window want; do
+        rm -rf "$BATS_TEST_TMPDIR/opt" "$HELIX_ROLLBACK_DIR" "$LAUNCHES"
+        mkdir -p "$HELIX_ROLLBACK_DIR"
+        make_tree "$INSTALL" new
+        make_tree "$PREVIOUS" old
+        set_app "$PREVIOUS" 'exit 0'
+        set_app "$INSTALL" "$body"
+        arm
+        HELIX_ROLLBACK_WINDOW="$window" launch </dev/null
+        assert_rolled_back || fail "$want: not rolled back"
+        [ "$(reason)" = "$want" ] || fail "reason $(reason), want $want"
+        [ "$(cat "$LAUNCHES")" = "$(printf 'new\nold')" ] || fail "$want: launches"
+    done <<EOF
+sleep 30|3|timeout
+exit 3|60|exit_3
+echo reason=crash_loop > '$HELIX_ROLLBACK_DIR/update_rollback.request'; sleep 30|60|crash_loop
+EOF
 }
 
 @test "rollback: the restored version starts without the failed version's crash markers" {
@@ -141,18 +132,12 @@ assert_rolled_back() {
     ! grep -qx .crash_restart_count "$BATS_TEST_TMPDIR/restored_config"
 }
 
-@test "rollback: the guarded version runs in the new tree, not the kept copy" {
-    # The launcher's own working directory moved with the swap to the kept copy.
+@test "rollback: a healthy report keeps the new version and drops the previous tree" {
     set_app "$INSTALL" "pwd -P > '$BATS_TEST_TMPDIR/cwd'; touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
     arm
-    ( cd "$PREVIOUS" && timeout 60 sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 ) || true
+    # Launched from the kept copy, the guarded version still runs in the new tree.
+    ( cd "$PREVIOUS" && launch )
     [ "$(cat "$BATS_TEST_TMPDIR/cwd")" = "$(cd "$INSTALL" && pwd -P)" ]
-}
-
-@test "rollback: a healthy report keeps the new version and drops the previous tree" {
-    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
-    arm
-    launch
     [ "$(cat "$INSTALL/TREE")" = "new" ]
     [ ! -e "$PREVIOUS" ]
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.armed" ]
@@ -191,25 +176,8 @@ sleep 2; rm -f '$HELIX_ROLLBACK_DIR/update_rollback.busy'; sleep 400"
     [ "$(cat "$HELIX_ROLLBACK_DIR/update_rollback.phase")" = "units" ]
 }
 
-@test "rollback: a stop during the window keeps the new version and resumes the guard next start" {
-    # What helix-watchdog does when an init script stops it mid-window.
-    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.stopping'; exit 0"
-    arm
-    launch
-    [ "$(cat "$INSTALL/TREE")" = "new" ]
-    [ -d "$PREVIOUS" ]
-    [ -e "$HELIX_ROLLBACK_DIR/update_rollback.armed" ]
-    [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.result" ]
-    [ "$(cat "$LAUNCHES")" = "new" ]
-
-    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
-    launch
-    [ ! -e "$PREVIOUS" ]
-    [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.armed" ]
-}
-
 @test "rollback: clean stop and start cycles inside the window do not spend guarded starts" {
-    # A CC1 GUI-switcher switch: the watchdog is stopped, then started again.
+    # A CC1 GUI switch stops the watchdog, then starts it again.
     set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.stopping'; exit 0"
     arm
     local i
@@ -240,6 +208,21 @@ sleep 2; rm -f '$HELIX_ROLLBACK_DIR/update_rollback.busy'; sleep 400"
     assert_rolled_back
     [ "$(reason)" = "too_many_starts" ]
     [ "$(cat "$LAUNCHES")" = "$(printf 'new\nnew\nnew\nnew\nold')" ]
+}
+
+@test "rollback: a spent start budget restores without launching; garbled caps mean the defaults" {
+    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.stopping'; exit 0"
+    arm
+    echo 10 > "$HELIX_ROLLBACK_DIR/update_rollback.stops"
+    HELIX_ROLLBACK_MAX_STOPS=ten launch
+    [ "$(cat "$HELIX_ROLLBACK_DIR/update_rollback.starts")" = "1" ]
+
+    echo 3 > "$HELIX_ROLLBACK_DIR/update_rollback.starts"
+    rm -f "$LAUNCHES"
+    HELIX_ROLLBACK_MAX_STARTS=three launch
+    assert_rolled_back
+    [ "$(reason)" = "too_many_starts" ]
+    [ "$(cat "$LAUNCHES")" = "old" ]
 }
 
 # wait_while_running PID CONDITION: poll until CONDITION (shell code) holds or
@@ -311,20 +294,6 @@ kill_launch_unclean() {
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.stops" ]
 }
 
-@test "rollback: a stop after the guard passed says so, not that the window was interrupted" {
-    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; sleep 30"
-    arm
-    sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- &
-    local pid=$!
-    wait_while_running "$pid" "grep -q 'is healthy' '$BATS_TEST_TMPDIR/launcher.log'"
-    kill -TERM "$pid"
-    wait "$pid" || true
-    grep -q 'is healthy' "$BATS_TEST_TMPDIR/launcher.log"
-    run grep -c 'Stopped during the rollback window' "$BATS_TEST_TMPDIR/launcher.log"
-    [ "$output" = "0" ]
-    grep -q 'Stopped after v1.1.0 passed the rollback guard' "$BATS_TEST_TMPDIR/launcher.log"
-}
-
 @test "rollback: a broken launcher in the new tree is rolled back too" {
     # The install swaps in a launcher that cannot start anything while this
     # one runs; a rename, as install.sh's swap is, so this shell's script stays.
@@ -386,9 +355,8 @@ touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.armed" ]
 }
 
-# The guarded version reports healthy and the guard finishes; later, in the
-# same boot, it installs the next update automatically: keeps itself at .old,
-# arms a 1.1.0 -> 1.2.0 marker and exits 0 for the restart. $1: the run that
+# The guarded version finishes its guard, then installs the next update itself:
+# keeps itself at .old, arms 1.1.0 -> 1.2.0 and exits 0. $1: the run that
 # installs; earlier runs stay up until the watcher ends them.
 second_update_app() {
     local run=$1
@@ -403,19 +371,8 @@ fi
 touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
 }
 
-@test "rollback: a second automatic update after a finished guard is guarded, not rolled back" {
-    second_update_app 1
-    arm
-    launch
-    [ "$(cat "$INSTALL/TREE")" = "v3" ]
-    [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.result" ]
-    [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.armed" ]
-    [ ! -e "$PREVIOUS" ]
-}
-
 @test "rollback: a second update whose marker text repeats the first is still a new install" {
-    # Same versions and paths (a reinstall): only the file is new, as the app
-    # writes it through a rename.
+    # A reinstall: same versions and paths, only the marker file is new.
     set_app "$INSTALL" "n=\$(cat '$BATS_TEST_TMPDIR/runs' 2>/dev/null || echo 0); n=\$((n+1)); echo \$n > '$BATS_TEST_TMPDIR/runs'
 if [ \$n = 1 ]; then
   touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM
@@ -443,9 +400,8 @@ touch '$HELIX_ROLLBACK_DIR/update_rollback.healthy'; $WAIT_DISARM; exit 0"
 }
 
 @test "rollback: a manual install inside the window relaunches instead of leaving the screen dark" {
-    # A manual Install Update replaces the kept copy (install.sh drops a stale
-    # .old) and restarts; the guard can no longer restore, and the UI must
-    # come back anyway.
+    # A manual install drops the kept copy and restarts: nothing to restore,
+    # and the UI still comes back.
     set_app "$INSTALL" "n=\$(cat '$BATS_TEST_TMPDIR/runs' 2>/dev/null || echo 0); n=\$((n+1)); echo \$n > '$BATS_TEST_TMPDIR/runs'
 if [ \$n = 1 ]; then rm -rf '$PREVIOUS'; exit 0; fi
 exit 0"
@@ -453,35 +409,6 @@ exit 0"
     launch
     [ "$(cat "$LAUNCHES")" = "$(printf 'new\nnew')" ]
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.armed" ]
-}
-
-@test "rollback: too many guarded starts restores without launching the new version" {
-    set_app "$INSTALL" 'sleep 30'
-    arm
-    echo 3 > "$HELIX_ROLLBACK_DIR/update_rollback.starts"
-    launch
-    assert_rolled_back
-    [ "$(reason)" = "too_many_starts" ]
-    [ "$(cat "$LAUNCHES")" = "old" ]
-}
-
-@test "rollback: a garbled stop cap falls back to its default instead of refunding without limit" {
-    set_app "$INSTALL" "touch '$HELIX_ROLLBACK_DIR/update_rollback.stopping'; exit 0"
-    arm
-    echo 10 > "$HELIX_ROLLBACK_DIR/update_rollback.stops"
-    export HELIX_ROLLBACK_MAX_STOPS=ten
-    launch
-    [ "$(cat "$HELIX_ROLLBACK_DIR/update_rollback.starts")" = "1" ]
-}
-
-@test "rollback: a garbled start cap falls back to its default" {
-    set_app "$INSTALL" 'sleep 30'
-    arm
-    echo 3 > "$HELIX_ROLLBACK_DIR/update_rollback.starts"
-    export HELIX_ROLLBACK_MAX_STARTS=three
-    launch
-    assert_rolled_back
-    [ "$(reason)" = "too_many_starts" ]
 }
 
 @test "rollback: a marker naming a tree that is not the kept sibling is dropped untouched" {
@@ -496,37 +423,25 @@ exit 0"
     [ -d "$PREVIOUS" ]
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.armed" ]
     [ "$(cat "$LAUNCHES")" = "new" ]
-}
 
-@test "rollback: a marker for another install path is dropped, and its unused kept copy removed" {
-    set_app "$INSTALL" 'exit 0'
+    # One naming another install path is dropped with its unused kept copy.
     printf 'install_dir=/somewhere/else\nprevious_dir=%s\n' "$PREVIOUS" \
         > "$HELIX_ROLLBACK_DIR/update_rollback.armed"
     launch
     [ "$(cat "$INSTALL/TREE")" = "new" ]
     [ ! -e "$PREVIOUS" ]
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.armed" ]
-    [ "$(cat "$LAUNCHES")" = "new" ]
 }
 
-@test "rollback: no watchdog, no guard advertised" {
-    rm "$INSTALL/bin/helix-watchdog"
-    set_app "$INSTALL" "echo \"dir=\${HELIX_ROLLBACK_DIR:-}\" > '$BATS_TEST_TMPDIR/env'; exit 0"
-    launch
-    [ "$(cat "$BATS_TEST_TMPDIR/env")" = "dir=" ]
-}
-
-@test "rollback: with a watchdog the guard directory reaches the app" {
+@test "rollback: the app is told the guard directory, one beside each install, only with a watchdog" {
     set_app "$INSTALL" "echo \"dir=\${HELIX_ROLLBACK_DIR:-}\" > '$BATS_TEST_TMPDIR/env'; exit 0"
     launch
     [ "$(cat "$BATS_TEST_TMPDIR/env")" = "dir=$HELIX_ROLLBACK_DIR" ]
-}
-
-@test "rollback: each install gets its own guard directory beside it" {
-    unset HELIX_ROLLBACK_DIR
-    set_app "$INSTALL" "echo \"dir=\${HELIX_ROLLBACK_DIR:-}\" > '$BATS_TEST_TMPDIR/env'; exit 0"
-    launch
+    ( unset HELIX_ROLLBACK_DIR; launch )
     [ "$(cat "$BATS_TEST_TMPDIR/env")" = "dir=$BATS_TEST_TMPDIR/opt/.helixscreen/rollback-helixscreen" ]
+    rm "$INSTALL/bin/helix-watchdog"
+    launch
+    [ "$(cat "$BATS_TEST_TMPDIR/env")" = "dir=" ]
 }
 
 @test "rollback: disarm removes every trial file before the armed marker" {

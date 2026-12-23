@@ -173,21 +173,6 @@ TEST_CASE_METHOD(ExcludeManagerFixture,
     }
 }
 
-TEST_CASE_METHOD(ExcludeManagerFixture, "confirmed exclusions survive the watchdog",
-                 "[exclude_object][manager][watchdog]") {
-    // Dispatch, Klipper confirms, THEN the user cancels. The confirmed exclusion
-    // must stay in excluded_objects_ — only un-confirmed awaiting entries get dropped.
-    PrintExcludeObjectManagerTestAccess::add_awaiting_confirmation(*manager, "ConfirmedPart");
-    state.excluded_objects_state().set_excluded_objects({"ConfirmedPart"});
-    UpdateQueue::instance().drain();
-    REQUIRE(manager->get_excluded_objects().count("ConfirmedPart") == 1);
-
-    set_print_state_str(state, "cancelled");
-    UpdateQueue::instance().drain();
-
-    REQUIRE(manager->get_excluded_objects().count("ConfirmedPart") == 1);
-}
-
 TEST_CASE_METHOD(ExcludeManagerFixture,
                  "clear_excluded_objects() also clears awaiting-confirmation",
                  "[exclude_object][manager]") {

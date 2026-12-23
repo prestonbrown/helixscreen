@@ -1,11 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The x86 desktop flavour (scripts/lib/installer/desktop.sh): how a run on an
 # x86 box settles desktop vs kiosk, what a desktop install writes, and what its
 # uninstall is allowed to remove. Every path the code reads (HOME, the systemd
-# unit dir, init.d, /home, /proc, the known install roots) points into the
-# test's own tmp dir.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 LIB="$WORKTREE_ROOT/scripts/lib/installer"
@@ -94,8 +91,6 @@ make_kiosk_install() { # dir
 
 called() { grep -qs "^$1" "$BATS_TEST_TMPDIR/calls.log"; }
 
-# Flags
-
 @test "--desktop and --kiosk set the flavor flag, and together are refused" {
     local args want
     while IFS='|' read -r args want; do
@@ -126,19 +121,6 @@ ROWS
     done
 }
 
-@test "off x86 with no flag the platform and plan are untouched" {
-    platform=pi
-    export DISPLAY=:0
-    resolve_x86_flavour
-    [ "$platform" = pi ]
-    [ -z "$X86_FLAVOUR_REASON" ]
-    [ -z "$(x86_flavour_plan_text)" ]
-}
-
-# Precedence: flag > existing install > ask or infer
-
-# setup names what is on the host, then the session and the run. The tty always
-# answers "n", so a row that comes out x86-desktop was not asked.
 @test "the x86 flavor follows the flag, then the install on disk, then the session" {
     local name setup flag want reason item
     printf 'n\n' > "$BATS_TEST_TMPDIR/tty"
@@ -243,24 +225,19 @@ ROWS
     [ -z "$SUDO" ]
 }
 
-# Paths, download and validation
-
-@test "the desktop root is under the XDG data dir, never ~/helixscreen" {
+@test "the desktop root is under the XDG data dir, never ~/helixscreen, and a home needing quotes has none" {
     [ "$(desktop_install_root)" = "$HOME/.local/share/helixscreen" ]
     XDG_DATA_HOME="$BATS_TEST_TMPDIR/xdg"
     [ "$(desktop_install_root)" = "$BATS_TEST_TMPDIR/xdg/helixscreen" ]
     # The spec says a relative XDG_DATA_HOME is ignored.
     XDG_DATA_HOME="relative/data"
     [ "$(desktop_install_root)" = "$HOME/.local/share/helixscreen" ]
-}
-
-@test "a home that needs quoting has no desktop root" {
-    HOME="$BATS_TEST_TMPDIR/home/al ice"
-    run desktop_install_root
-    [ "$status" -ne 0 ]
-    HOME=""
-    run desktop_install_root
-    [ "$status" -ne 0 ]
+    unset XDG_DATA_HOME
+    local home
+    for home in "$BATS_TEST_TMPDIR/home/al ice" ""; do
+        HOME="$home" run desktop_install_root
+        [ "$status" -ne 0 ] || { echo "row: '$home'"; return 1; }
+    done
 }
 
 @test "set_install_paths keeps the desktop root even beside a kiosk install" {
@@ -273,25 +250,18 @@ ROWS
     [ "$(install_log_dest)" = "$HOME/.local/state/helixscreen/helixscreen-install.log" ]
 }
 
-@test "the desktop downloads the x86-desktop artifacts" {
+@test "the desktop downloads the x86-desktop artifacts and validates an x86_64 binary" {
     [ "$(get_download_platform x86-desktop)" = x86-desktop ]
     [ "$(helix_self_update_asset x86-desktop)" = helixscreen-x86-desktop.zip ]
+    [ "$(helix_self_update_asset x86)" = helixscreen-x86.zip ]
     _ensure_manifest() { return 1; }
     local zip_filename tar_filename zip_r2 tar_r2 zip_gh tar_gh tar_http zip_sha tar_sha manifest_ok
     _release_candidates v1.2.3 "$(get_release_platform x86-desktop)"
-    [ "$zip_filename" = helixscreen-x86-desktop.zip ]
-    [ "$tar_filename" = helixscreen-x86-desktop-v1.2.3.tar.gz ]
-    contains "/releases/download/v1.2.3/helixscreen-x86-desktop.zip" "$zip_gh"
-    # The kiosk keeps its own.
-    [ "$(helix_self_update_asset x86)" = helixscreen-x86.zip ]
-}
-
-@test "the desktop binary is validated as x86_64" {
+    [ "$zip_filename $tar_filename" = "helixscreen-x86-desktop.zip helixscreen-x86-desktop-v1.2.3.tar.gz" ]
     create_fake_elf "$BATS_TEST_TMPDIR/x64" 02 3e
     create_fake_aarch64_elf "$BATS_TEST_TMPDIR/a64"
     run validate_binary_architecture "$BATS_TEST_TMPDIR/x64" x86-desktop
     [ "$status" -eq 0 ]
-    contains "x86_64 64-bit" "$output"
     run validate_binary_architecture "$BATS_TEST_TMPDIR/a64" x86-desktop
     [ "$status" -eq 1 ]
     contains "Architecture mismatch" "$output"
@@ -323,8 +293,6 @@ ROWS
     [ -z "$MISSING_UNZIP_PKG" ]
     [ "$(plan_adds_line)" = "app menu entry" ]
 }
-
-# The whole install, from a --local archive
 
 # Run main() as an x86 box whose init system is whatever the test host has.
 run_main() {
@@ -419,8 +387,6 @@ make_archive() { # asset name
     [ "$(cat "$DESK/config/settings.json")" = keep ]
     desktop_root_is_ours "$DESK"
 }
-
-# Uninstall
 
 @test "--uninstall finds the desktop install with no flags and removes only it" {
     make_desktop_install

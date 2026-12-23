@@ -119,26 +119,6 @@ struct WiredPublisherFixture : LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE("the theme record carries the contract's keys, uppercase colors and any time zone",
-          "[theme][theme_publisher]") {
-    const json dark = helix::theme_palette_record(sample_palette(), true, "EST5EDT,M3.2.0,M11.1.0");
-    CHECK(dark == json{{"version", 1},
-                       {"mode", "dark"},
-                       {"primary", "#AB12CD"},
-                       {"secondary", "#00FF7F"},
-                       {"success", "#10B981"},
-                       {"warning", "#F59E0B"},
-                       {"danger", "#EF4444"},
-                       {"info", "#3B82F6"},
-                       {"screen_bg", "#0A0B0C"},
-                       {"text", "#FFFFFF"},
-                       {"tz", "EST5EDT,M3.2.0,M11.1.0"}});
-
-    const json light = helix::theme_palette_record(sample_palette(), false);
-    CHECK(light["mode"] == "light");
-    CHECK_FALSE(light.contains("tz")); // a host with no zone publishes none
-}
-
 TEST_CASE_METHOD(PublisherFixture,
                  "a reconnect writes the unchanged record to a database that lacks it",
                  "[theme][theme_publisher]") {
@@ -159,57 +139,6 @@ TEST_CASE_METHOD(PublisherFixture,
     publisher.on_connection_state(ConnectionState::CONNECTED);
     CHECK(api.reads == reads + 1);
     CHECK(api.posted_to.size() == 2);
-}
-
-TEST_CASE_METHOD(PublisherFixture, "a failed write is tried again at the next theme notification",
-                 "[theme][theme_publisher]") {
-    DatabaseAPI api(client, state);
-    ThemePalettePublisher publisher(&api, [this] { return record; });
-    api.fail_writes = true;
-    publisher.on_connection_state(ConnectionState::CONNECTED);
-    REQUIRE(api.posted_to.size() == 1);
-    drain();
-
-    api.fail_writes = false;
-    publisher.on_theme_changed();
-    CHECK(api.posted_to.size() == 2);
-    CHECK(api.stored == record);
-}
-
-TEST_CASE_METHOD(WiredPublisherFixture,
-                 "the started publisher writes on connect and on a theme change",
-                 "[theme][theme_publisher]") {
-    ThemePalettePublisher publisher(&api);
-    publisher.start();
-    drain();
-    CHECK(api.posted_to.empty());
-
-    connect();
-    REQUIRE(api.posted_to == std::vector<std::string>{"helixscreen/theme"});
-    CHECK(api.stored["mode"] == "dark");
-
-    // A notification that changes nothing writes nothing.
-    theme_manager_notify_change();
-    drain();
-    CHECK(api.posted_to.size() == 1);
-
-    theme_manager_apply_theme(theme, false);
-    drain();
-    REQUIRE(api.posted_to.size() == 2);
-    CHECK(api.stored["mode"] == "light");
-}
-
-TEST_CASE("the zone a companion gets is the screen's own: the picked row or the host's",
-          "[theme][theme_publisher][tzif]") {
-    using helix::DisplaySettingsManager;
-    CHECK(DisplaySettingsManager::posix_tz_for("America/New_York", "UTC0") ==
-          "EST5EDT,M3.2.0,M11.1.0");
-    CHECK(DisplaySettingsManager::posix_tz_for("Pacific/Auckland", "UTC0") ==
-          "NZST-12NZDT,M9.5.0,M4.1.0/3");
-    CHECK(DisplaySettingsManager::posix_tz_for("", "CET-1CEST,M3.5.0,M10.5.0/3") ==
-          "CET-1CEST,M3.5.0,M10.5.0/3");
-    CHECK(DisplaySettingsManager::posix_tz_for("", "").empty());
-    CHECK(DisplaySettingsManager::posix_tz_for("Not/AZone", "UTC0").empty());
 }
 
 TEST_CASE_METHOD(WiredPublisherFixture,

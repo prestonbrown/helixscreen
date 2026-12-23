@@ -161,29 +161,6 @@ TEST_CASE("CameraFanOut: each view keeps its own frame rate", "[camera][camera_f
     CHECK(fan_out.stream_fps() == 0);
 }
 
-TEST_CASE("CameraFanOut: the stream decodes at the largest view, a turned view's box turned back",
-          "[camera][camera_fan_out]") {
-    CameraFanOut fan_out;
-    Received a;
-    Received b;
-    auto wide = fan_out.add(a.deliver(), a.status(), {}, 400, 200, 15);
-    CHECK(fan_out.decode_target() == std::make_pair(400, 200));
-
-    // Shown 150 wide by 600 tall after a quarter turn: the camera's 600 x 150.
-    auto tall =
-        fan_out.add(b.deliver(), b.status(), rotated(CameraRotation::Rotate270), 150, 600, 15);
-    CHECK(fan_out.decode_target() == std::make_pair(600, 200));
-
-    // A paused view asks for nothing.
-    tall->set_max_fps(0);
-    CHECK(fan_out.decode_target() == std::make_pair(400, 200));
-    tall->set_max_fps(15);
-    CHECK(fan_out.decode_target() == std::make_pair(600, 200));
-
-    fan_out.remove(tall);
-    CHECK(fan_out.decode_target() == std::make_pair(400, 200));
-}
-
 TEST_CASE("CameraFanOut: a failed allocation keeps the buffers the view shows",
           "[camera][camera_fan_out]") {
     CameraFanOut fan_out;

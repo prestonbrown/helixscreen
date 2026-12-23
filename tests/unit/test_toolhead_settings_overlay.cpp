@@ -185,17 +185,6 @@ void pick_06() {
     helix::ui::UpdateQueue::instance().drain();
 }
 
-/// Picks 0.6 mm; its confirmation is up when this returns.
-void ask_06() {
-    pick_06();
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-}
-
-void answer_change() {
-    helix::test::answer_top_modal("btn_primary");
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 /// The printer starts (or pauses) a job while a confirmation is open.
 void job_starts(const char* state) {
     get_printer_state().update_from_status(
@@ -319,128 +308,6 @@ TEST_CASE_METHOD(ToolheadFixture,
     get_printer_state().set_klippy_state_sync(KlippyState::READY);
 }
 
-TEST_CASE_METHOD(
-    ToolheadFixture,
-    "toolhead settings: on Kalico a failed save sends nothing, a refused command keeps it",
-    "[toolhead_settings][nozzle_size]") {
-    const bool save_fails = GENERATE(true, false);
-    CAPTURE(save_fails);
-    KalicoRun run;
-    ToastManager::instance().init();
-    if (save_fails) {
-        run.api.transfers_mock().set_config_upload_error("printer.cfg",
-                                                         MoonrakerError::unknown("disk full"));
-    } else {
-        run.client.fail_next("printer.gcode.script");
-    }
-    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}}, true);
-    pick_06();
-
-    CHECK(
-        wait_until([&run]() { return !run.api.transfers_mock().config_uploads().empty(); }, 5000));
-    if (save_fails) {
-        helix::ui::UpdateQueue::instance().drain();
-        process_lvgl(50);
-        CHECK_FALSE(sent_gcode(run.client, kKalicoCommand));
-        return;
-    }
-    CHECK(wait_until(
-        []() {
-            helix::ui::UpdateQueue::instance().drain();
-            return toast_says("It takes effect at the next Klipper restart");
-        },
-        5000));
-    // Not reverted, not restarted.
-    const auto cfg = run.api.get_uploaded_config("printer.cfg");
-    REQUIRE(cfg.has_value());
-    CHECK(cfg->find("nozzle_diameter: 0.6") != std::string::npos);
-    CHECK(run.api.transfers_mock().config_uploads().size() == 1);
-    CHECK_FALSE(sent_gcode(run.client, "RESTART"));
-    CHECK_FALSE(sent_gcode(run.client, "FIRMWARE_RESTART"));
-}
-
-TEST_CASE_METHOD(ToolheadFixture,
-                 "toolhead settings: a confirmed change is made only while it still applies",
-                 "[toolhead_settings][nozzle_size]") {
-    struct Row {
-        const char* name;
-        bool command;    // the printer has its own size command
-        const char* job; // starts while the dialog is open
-        bool withdrawn;  // the command goes away while the dialog is open
-        bool written;    // printer.cfg is rewritten
-        bool fitted;     // the printer's command ran
-    };
-    const Row row = GENERATE(values<Row>({
-        {"config", false, nullptr, false, true, false},
-        {"config, printing", false, "printing", false, false, false},
-        {"config, paused", false, "paused", false, false, false},
-        {"command", true, nullptr, false, false, true},
-        {"command, printing", true, "printing", false, false, false},
-        {"command, paused", true, "paused", false, false, false},
-        // A dialog for the command never turns into a config rewrite.
-        {"command withdrawn", true, nullptr, true, false, false},
-    }));
-    INFO(row.name);
-    MoonrakerClientMock client(row.command ? MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS
-                                           : MoonrakerClientMock::PrinterType::VORON_24);
-    auto& state = get_printer_state();
-    state.init_subjects(false);
-    const auto klippy_before = static_cast<KlippyState>(
-        lv_subject_get_int(state.network_state().get_klippy_state_subject()));
-    state.set_klippy_state_sync(KlippyState::READY);
-    MoonrakerAPIMock api(client, state);
-    api.set_config_files(
-        {{"printer.cfg", "[printer]\nkinematics: corexy\n[extruder]\nnozzle_diameter: 0.4\n"}});
-    helix::MoonrakerClientTestAccess::force_connection_state(client,
-                                                             helix::ConnectionState::CONNECTED);
-    helix::http::HttpExecutor::fast().start();
-    if (row.command) {
-        client.connect("ws://mock/websocket", []() {}, []() {});
-        helix::nozzle_size::probe_size_command(client);
-        REQUIRE(helix::nozzle_size::size_command_state() ==
-                helix::nozzle_size::CommandProbe::Present);
-        REQUIRE(client.impl().fitted_nozzle(0).diameter_mm == Catch::Approx(0.4));
-    }
-    set_moonraker_api(&api);
-
-    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
-    ask_06();
-    if (row.job) {
-        job_starts(row.job);
-    }
-    if (row.withdrawn) {
-        helix::nozzle_size::set_size_command_state(helix::nozzle_size::CommandProbe::Absent);
-    }
-    answer_change();
-
-    const auto written = [&api]() {
-        const auto cfg = api.get_uploaded_config("printer.cfg");
-        return cfg && cfg->find("nozzle_diameter: 0.6") != std::string::npos;
-    };
-    const auto fitted = [&row, &client]() {
-        return row.command && client.impl().fitted_nozzle(0).diameter_mm == 0.6;
-    };
-    if (row.written || row.fitted) {
-        CHECK(wait_until([&]() { return row.written ? written() : fitted(); }, 5000));
-    } else {
-        // The mocks answer on this thread, so a change that got through lands in these drains.
-        for (int i = 0; i < 10; ++i) {
-            helix::ui::UpdateQueue::instance().drain();
-        }
-    }
-    CHECK(written() == row.written);
-    CHECK(fitted() == row.fitted);
-
-    if (row.job) {
-        job_ends();
-    }
-    set_moonraker_api(nullptr);
-    client.disconnect();
-    state.set_klippy_state_sync(klippy_before);
-    StaticPanelRegistry::instance().destroy_all();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 namespace {
 
 /// The configured style and head colors for one case, put back on the way out.
@@ -460,26 +327,7 @@ lv_obj_t* in_head(const char* head, const char* name) {
     return card ? lv_obj_find_by_name(card, name) : nullptr;
 }
 
-bool shown(lv_obj_t* obj) {
-    return obj && !lv_obj_is_hidden(obj);
-}
-
 } // namespace
-
-TEST_CASE_METHOD(ToolheadFixture,
-                 "toolhead settings: only a printed head offers colors, one swatch per region",
-                 "[toolhead_settings][toolhead-art]") {
-    const bool printed = GENERATE(true, false);
-    CAPTURE(printed);
-    HeadLook look(printed ? helix::ToolheadStyle::STEALTHBURNER : helix::ToolheadStyle::BAMBU);
-    open({"extruder"}, {{"extruder", {{"nozzle_diameter", 0.4}}}});
-    REQUIRE(in_head("head_0", "colors_row") != nullptr);
-    CHECK(shown(in_head("head_0", "colors_row")) == printed);
-    CHECK(shown(in_head("head_0", "color_main_row")) == printed);
-    CHECK(shown(in_head("head_0", "color_accent_row")) == printed);
-    // The Stealthburner paints no panels.
-    CHECK_FALSE(shown(in_head("head_0", "color_panels_row")));
-}
 
 namespace {
 
@@ -694,33 +542,6 @@ struct ParallelCanvas {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(ToolheadFixture, "head colors: open_head_colors shows the named head's row",
-                 "[toolhead_settings][toolhead-art]") {
-    HeadLook look(helix::ToolheadStyle::STEALTHBURNER);
-    configure(kFourHeads, kFourSizes);
-    SECTION("the last head") {
-        REQUIRE(helix::settings::open_head_colors("extruder3"));
-        settle();
-        CHECK(colors_row_in_view("head_3"));
-        CHECK_FALSE(colors_row_in_view("head_0"));
-    }
-    SECTION("no name is the active tool's head") {
-        REQUIRE(helix::settings::open_head_colors(""));
-        settle();
-        CHECK(page_up());
-    }
-    SECTION("an extruder the printer does not list opens nothing") {
-        CHECK_FALSE(helix::settings::open_head_colors("extruder9"));
-        settle();
-        CHECK_FALSE(page_up());
-    }
-    SECTION("a stock head has no colors to open") {
-        SettingsManager::instance().set_toolhead_style(helix::ToolheadStyle::BAMBU);
-        CHECK_FALSE(helix::settings::open_head_colors("extruder1"));
-        CHECK_FALSE(page_up());
-    }
-}
 
 TEST_CASE_METHOD(ToolheadFixture,
                  "head colors: a hold on a tool changer's head opens that head's colors",

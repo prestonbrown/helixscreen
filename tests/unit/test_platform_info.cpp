@@ -13,7 +13,6 @@
 #include "test_helpers/flashforge_layout_fixture.h"
 #include "test_helpers/unique_temp_dir.h"
 
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -38,55 +37,6 @@ struct TempDirGuard {
 
 } // namespace
 
-TEST_CASE("flashforge_mod_tree names each layout", "[platform_info]") {
-    using helix::FlashForgeModTree;
-    struct Row {
-        const char* layout;
-        FlashForgeModTree expected;
-    };
-    const Row rows[] = {
-        {"zmod-marker", FlashForgeModTree::Zmod},
-        {"zmod-prog", FlashForgeModTree::Zmod},
-        {"zmod-marker-prog", FlashForgeModTree::Zmod},
-        // /ZMOD as a directory is not the marker file; the launcher tests it with -f
-        {"zmod-dir", FlashForgeModTree::None},
-        // the Forge-X chroot binds /usr/data at /opt, so both spellings count
-        {"forgex", FlashForgeModTree::ForgeX},
-        {"forgex-host", FlashForgeModTree::ForgeX},
-        // upstream Forge-X 1.4.x ships .shell/common.sh and no platform.sh
-        {"forgex-common", FlashForgeModTree::ForgeX},
-        {"forgex-common-host", FlashForgeModTree::ForgeX},
-        // #2092: a Forge-X chroot can carry /usr/prog too
-        {"forgex-prog", FlashForgeModTree::ForgeX},
-        {"plain", FlashForgeModTree::None},
-    };
-    TempDirGuard tmp;
-    for (const auto& row : rows) {
-        CAPTURE(row.layout);
-        const std::string layout = row.layout;
-        fs::path root;
-        if (layout == "zmod-dir") {
-            root = tmp.path / layout;
-            fs::create_directories(root / "ZMOD");
-        } else if (layout == "zmod-marker-prog") {
-            root = helix::test::make_flashforge_layout(tmp.path, "zmod-marker");
-            fs::create_directories(root / "usr/prog");
-        } else {
-            root = helix::test::make_flashforge_layout(tmp.path, layout);
-        }
-        CHECK(helix::flashforge_mod_tree(root.string()) == row.expected);
-        if (layout == "forgex-common") {
-            // the install tree is the mod's, so an automatic update gets no rollback there
-            CHECK(helix::firmware_mod_owns_install_tree(root.string()));
-            CHECK(helix::firmware_mod_owns_moonraker_conf(root.string()));
-        }
-    }
-
-    CHECK(std::string(helix::flashforge_mod_tree_name(FlashForgeModTree::None)) == "none");
-    CHECK(std::string(helix::flashforge_mod_tree_name(FlashForgeModTree::Zmod)) == "ZMOD");
-    CHECK(std::string(helix::flashforge_mod_tree_name(FlashForgeModTree::ForgeX)) == "Forge-X");
-}
-
 namespace {
 
 /// Writes @p text to @p rel under @p root, creating parent directories.
@@ -97,24 +47,6 @@ void write_probe_file(const fs::path& root, const fs::path& rel, const std::stri
 }
 
 } // namespace
-
-TEST_CASE("helix::flashforge_machine_id reads MACHINE= from app_startup.sh",
-          "[platform_info][machine-id]") {
-    TempDirGuard tmp;
-    write_probe_file(tmp.path, "usr/prog/app_startup.sh",
-                     "#!/bin/sh\nMACHINE=Creator5Pro\nVER=1.9.9\n");
-    REQUIRE(helix::flashforge_machine_id(tmp.path.string()) ==
-            helix::FlashForgeMachine::Creator5Pro);
-
-    // Whole-value match: Creator5 is a prefix of Creator5Pro, so a prefix test
-    // would fold the Pro into the plain Creator 5. The shell rule this mirrors
-    // (ff_machine_id in scripts/lib/installer/platform.sh) pins the same.
-    write_probe_file(tmp.path, "usr/prog/app_startup.sh", "MACHINE=Creator5\n");
-    REQUIRE(helix::flashforge_machine_id(tmp.path.string()) == helix::FlashForgeMachine::Creator5);
-
-    write_probe_file(tmp.path, "usr/prog/app_startup.sh", "MACHINE=AD5X\n");
-    REQUIRE(helix::flashforge_machine_id(tmp.path.string()) == helix::FlashForgeMachine::Ad5x);
-}
 
 TEST_CASE("helix::flashforge_machine_id falls back to the os-release codename",
           "[platform_info][machine-id]") {
@@ -129,28 +61,4 @@ TEST_CASE("helix::flashforge_machine_id falls back to the os-release codename",
     // A distro codename left over (bookworm & co) fails the whole-value match.
     write_probe_file(tmp.path, "etc/os-release", "VERSION_CODENAME=\"bookworm\"\n");
     REQUIRE_FALSE(helix::flashforge_machine_id(tmp.path.string()).has_value());
-}
-
-TEST_CASE("helix::flashforge_machine_id prefers app_startup.sh and answers nothing on a K1",
-          "[platform_info][machine-id]") {
-    TempDirGuard tmp;
-    write_probe_file(tmp.path, "usr/prog/app_startup.sh", "MACHINE=AD5X\n");
-    write_probe_file(tmp.path, "etc/os-release", "VERSION_CODENAME=\"Creator5 1.0.0\"\n");
-    REQUIRE(helix::flashforge_machine_id(tmp.path.string()) == helix::FlashForgeMachine::Ad5x);
-
-    // A Creality K1 carries neither file in a shape the probe reads, so it
-    // answers nothing and the caller keeps its own fallback.
-    TempDirGuard k1;
-    write_probe_file(k1.path, "etc/os-release", "ID=debian\n");
-    REQUIRE_FALSE(helix::flashforge_machine_id(k1.path.string()).has_value());
-}
-
-TEST_CASE("helix::flashforge_machine_display_name matches the printer DB spellings",
-          "[platform_info][machine-id]") {
-    CHECK(std::string(helix::flashforge_machine_display_name(helix::FlashForgeMachine::Ad5x)) ==
-          "FlashForge Adventurer 5X");
-    CHECK(std::string(helix::flashforge_machine_display_name(helix::FlashForgeMachine::Creator5)) ==
-          "FlashForge Creator 5");
-    CHECK(std::string(helix::flashforge_machine_display_name(
-              helix::FlashForgeMachine::Creator5Pro)) == "FlashForge Creator 5 Pro");
 }

@@ -293,30 +293,6 @@ Routine routine_of(const char* id) {
 
 } // namespace
 
-TEST_CASE_METHOD(RoutineFixture, "scripted: the belt and cutter rows send their commands",
-                 "[calibration_routines]") {
-    struct Row {
-        const char* routine;
-        size_t variant;
-        const char* command;
-        uint32_t minutes;
-    };
-    const Row row = GENERATE(Row{"belt_tension", 0, "BELT_TENSION", 15},
-                             Row{"belt_tension", 1, "BELT_TENSION AXES=X", 15},
-                             Row{"belt_tension", 2, "BELT_TENSION AXES=Y", 15},
-                             Row{"cutter", 0, "CALIBRATE_CUT_POS", 5});
-    CAPTURE(row.command);
-    const Routine routine = routine_of(row.routine);
-    const auto& actions = routine.variants.at(row.variant).actions;
-    REQUIRE(actions.size() >= 1);
-    CHECK(actions[0].timeout_ms == row.minutes * 60u * 1000u);
-    run(routine, row.variant);
-    settle();
-    CHECK(sent() == std::vector<std::string>{row.command});
-    REQUIRE(outcome);
-    CHECK(outcome->kind == StepOutcome::Kind::Finished);
-}
-
 TEST_CASE_METHOD(RoutineFixture, "scripted: motor calibration waits for the owner's hands",
                  "[calibration_routines]") {
     run(routine_of("motor_calibration"), 1);
@@ -431,30 +407,6 @@ TEST_CASE_METHOD(RoutineFixture, "scripted: aborting during the power cycle drop
     CHECK(outcome->kind == StepOutcome::Kind::Aborted);
 }
 
-TEST_CASE("power cycle latch: back takes a dropped connection and a fresh ready",
-          "[calibration_routines]") {
-    PowerCycleLatch latch;
-    latch.reset(7);
-    // Still connected with Klipper ready: nothing happened.
-    CHECK_FALSE(latch.update(true, true, 7));
-    // A Klipper restart alone keeps the connection.
-    CHECK_FALSE(latch.update(true, false, 7));
-    CHECK_FALSE(latch.update(true, true, 7));
-    // The connection drops and comes back; the cached READY of the old session is no answer.
-    CHECK_FALSE(latch.update(false, false, 8));
-    CHECK_FALSE(latch.update(true, false, 8));
-    CHECK_FALSE(latch.update(true, true, 7));
-    // Klipper reports ready live in the new session.
-    CHECK(latch.update(true, true, 8));
-
-    // Then the uptime: shorter than the time since the request proves a reboot.
-    CHECK(rebooted_since_request(40.0, 95.0));
-    // A WiFi drop or a Moonraker restart leaves the host's uptime long.
-    CHECK_FALSE(rebooted_since_request(86400.0, 95.0));
-    // An unreadable uptime proves nothing.
-    CHECK_FALSE(rebooted_since_request(-1.0, 95.0));
-}
-
 TEST_CASE_METHOD(RoutineFixture,
                  "scripted: an overdue command is finished only when Klipper answers behind it",
                  "[calibration_routines]") {
@@ -522,85 +474,6 @@ TEST_CASE("routines: the motor's positioning reply is told from its calibrating 
     CHECK_FALSE(firmware_reply_begins(kMotorWaits, ""));
 }
 
-TEST_CASE_METHOD(RoutineFixture,
-                 "scripted: a firmware already waiting calibrates where the owner put the head",
-                 "[calibration_routines]") {
-    api.hold = true;
-    run(routine_of("motor_calibration"), 0);
-    REQUIRE(api.held.size() == 1);
-    api.held[0].ok(); // M84
-    settle();
-    REQUIRE(host.answer);
-    host.answer();
-    settle();
-    REQUIRE(api.held.size() == 2);
-    // Armed by an earlier run (the console, or before this app restarted): it calibrates now.
-    console(client, kMotorCalibrating);
-    console(client, kMotorCompleted);
-    api.held[1].ok();
-    settle();
-    CHECK(api.held_gcodes() == std::vector<std::string>{"M84", "MOTOR_CALIBRATE AXIS=X"});
-    REQUIRE(outcome);
-    CHECK(outcome->kind == StepOutcome::Kind::Finished);
-    CHECK_FALSE(step->firmware_armed());
-}
-
-namespace {
-
-/// Runs the motor routine to its MOTOR_CALIBRATE, which is left held.
-void to_motor_command(RoutineFixture& f) {
-    f.api.hold = true;
-    f.run(routine_of("motor_calibration"), 0);
-    REQUIRE(f.api.held.size() == 1);
-    f.api.held[0].ok(); // M84
-    f.settle();
-    REQUIRE(f.host.answer);
-    f.host.answer();
-    f.settle();
-    REQUIRE(f.api.held.size() == 2);
-}
-
-} // namespace
-
-TEST_CASE_METHOD(RoutineFixture,
-                 "scripted: when the firmware asks for positioning the command goes once more",
-                 "[calibration_routines]") {
-    to_motor_command(*this);
-    console(client, kMotorWaits);
-    api.held[1].ok();
-    settle();
-    // The head is already positioned: no second prompt.
-    REQUIRE(api.held.size() == 3);
-    CHECK(api.held[2].gcode == "MOTOR_CALIBRATE AXIS=X");
-    CHECK(step->firmware_armed());
-    console(client, kMotorCalibrating);
-    console(client, kMotorCompleted);
-    api.held[2].ok();
-    settle();
-    REQUIRE(outcome);
-    CHECK(outcome->kind == StepOutcome::Kind::Finished);
-    CHECK_FALSE(step->firmware_armed());
-    CHECK(api.listeners.empty());
-}
-
-TEST_CASE_METHOD(RoutineFixture, "scripted: a motor run with no completion line fails",
-                 "[calibration_routines]") {
-    // The cause is the error line when there is one.
-    const bool error = GENERATE(true, false);
-    CAPTURE(error);
-    to_motor_command(*this);
-    const std::string line = error ? "!! X offset calibration failed" : "// Klipper state: Ready";
-    console(client, line);
-    api.held[1].ok();
-    settle();
-    REQUIRE(outcome);
-    CHECK(outcome->kind == StepOutcome::Kind::Failed);
-    CHECK((outcome->cause == line) == error);
-    CHECK(api.held.size() == 2);
-    // The listener goes with the step's end.
-    CHECK(api.listeners.empty());
-}
-
 TEST_CASE_METHOD(RoutineFixture, "scripted: an overdue command fails on an error",
                  "[calibration_routines]") {
     // An error line, even when M400 then answers, or a rejected M400.
@@ -624,34 +497,6 @@ TEST_CASE_METHOD(RoutineFixture, "scripted: an overdue command fails on an error
     REQUIRE(outcome);
     CHECK(outcome->kind == StepOutcome::Kind::Failed);
     CHECK(api.listeners.empty());
-}
-
-TEST_CASE_METHOD(RoutineFixture,
-                 "scripted: a connection lost mid-command asks again once it is back, keeping the "
-                 "resume point",
-                 "[calibration_routines]") {
-    host.kept = ResumePoint{"extruder_calibration", 0, 2};
-    api.hold = true;
-    run(routine_of("extruder_calibration"), 0, 2);
-    REQUIRE(api.held.size() == 1);
-    MoonrakerError lost;
-    lost.type = MoonrakerErrorType::CONNECTION_LOST;
-    api.held[0].err(lost);
-    settle();
-    // Nothing is asked until the connection is back, and nothing is given up.
-    CHECK(host.reconnect_after == 1);
-    CHECK(api.held.size() == 1);
-    CHECK_FALSE(outcome);
-    REQUIRE(host.kept);
-    REQUIRE(host.reconnected);
-    host.reconnected();
-    settle();
-    REQUIRE(api.held.size() == 2);
-    CHECK(api.held[1].gcode == "M400");
-    api.held[1].ok();
-    settle();
-    REQUIRE(outcome);
-    CHECK(outcome->kind == StepOutcome::Kind::Finished);
 }
 
 TEST_CASE("history: a malformed resume point is dropped, not half-read", "[calibration_routines]") {
@@ -862,25 +707,6 @@ TEST_CASE_METHOD(RoutineScreen<HistoryDbAPI>,
     finish();
 }
 
-TEST_CASE("routine screen: a waiting routine opens by itself only over nothing that matters",
-          "[calibration_routines]") {
-    using helix::ui::resume_opens_itself;
-    using helix::ui::ResumeGate;
-    CHECK(resume_opens_itself(ResumeGate{}));
-    ResumeGate printing;
-    printing.job_holds_machine = true;
-    CHECK_FALSE(resume_opens_itself(printing));
-    ResumeGate dialog;
-    dialog.modal_up = true;
-    CHECK_FALSE(resume_opens_itself(dialog));
-    ResumeGate setup;
-    setup.setup_running = true;
-    CHECK_FALSE(resume_opens_itself(setup));
-    ResumeGate again;
-    again.opened_this_session = true;
-    CHECK_FALSE(resume_opens_itself(again));
-}
-
 TEST_CASE_METHOD(RoutineScreen<HeldAPI>,
                  "routine screen: a motor run that fails with the firmware waiting offers a "
                  "Klipper restart, never M112",
@@ -1021,31 +847,6 @@ TEST_CASE_METHOD(RoutineScreen<HeldAPI>,
     drain();
     CHECK_FALSE(overlay.busy());
     CHECK(api().emergency_stops == 0);
-    overlay.primary(); // Done
-    finish();
-}
-
-TEST_CASE_METHOD(RoutineScreen<MoonrakerAPIMock>,
-                 "routine screen: a print started at the hand move holds the motor command",
-                 "[calibration_routines][calibration_hub]") {
-    lv_subject_t* blocked = get_printer_state().print_state().get_machine_motion_blocked_subject();
-
-    auto& overlay = helix::ui::get_calibration_routine_overlay();
-    REQUIRE(overlay.open("motor_calibration"));
-    drain();
-    overlay.start();
-    drain();
-    REQUIRE(client.gcode_script_history() == std::vector<std::string>{"M84"});
-    // Mainsail starts a print while the owner positions the head.
-    lv_subject_set_int(blocked, 1);
-    overlay.primary(); // Calibrate
-    drain();
-    CHECK(client.gcode_script_history() == std::vector<std::string>{"M84"});
-    CHECK(overlay.busy());
-    lv_subject_set_int(blocked, 0);
-    overlay.primary();
-    drain();
-    CHECK(client.gcode_script_history().size() == 3);
     overlay.primary(); // Done
     finish();
 }

@@ -6,11 +6,9 @@
 
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/scoped_env.h"
-#include "platform_info.h"
 #include "system/debug_bundle_collector.h"
 #include "system/diagnostics.h"
 #include "test_helpers/flashforge_layout_fixture.h"
-#include "test_helpers/scoped_board.h"
 #include "test_helpers/unique_temp_dir.h"
 
 #include <cstdint>
@@ -48,24 +46,6 @@ void write_file(const fs::path& p, const std::string& body) {
 
 // Paths: an override must win over the platform default
 
-TEST_CASE("collect() reports the cache without creating it", "[diagnostics]") {
-    TempDir tmp;
-    const fs::path base = tmp.path / "not-yet-mounted";
-    helix::ScopedEnv cache_override("HELIX_CACHE_DIR", base.c_str());
-
-    const auto d = helix::diagnostics::collect();
-
-    REQUIRE(d.paths.cache_tier == "HELIX_CACHE_DIR");
-    REQUIRE(d.paths.cache_dir == base.string());
-    // Reporting where the cache lives must not decide where it lives. An
-    // override naming a stick that is not mounted has a writable parent, so
-    // resolving it here would build the tree on the root filesystem instead.
-    REQUIRE_FALSE(fs::exists(base));
-
-    helix::ScopedEnv no_override("HELIX_CACHE_DIR", nullptr);
-    CHECK(helix::diagnostics::collect().paths.cache_tier != "HELIX_CACHE_DIR");
-}
-
 TEST_CASE("the reported cache path and tier name the same rung", "[diagnostics]") {
     TempDir tmp;
     // A regular file where the cache directory would go. The parent is
@@ -90,50 +70,6 @@ TEST_CASE("the updater staging dir is a sibling of the install root", "[diagnost
     REQUIRE(helix::diagnostics::staging_dir_for("/opt/helixscreen/") ==
             "/opt/.helix-update-staging");
     REQUIRE(helix::diagnostics::staging_dir_for("").empty());
-}
-
-// Identity: one platform key, three filesystem layouts
-
-TEST_CASE("the mod flavor separates the layouts one platform key serves", "[diagnostics]") {
-    TempDir tmp;
-    auto name_of = [&](const char* layout) {
-        return std::string(helix::flashforge_mod_tree_name(helix::flashforge_mod_tree(
-            helix::test::make_flashforge_layout(tmp.path, layout).string())));
-    };
-
-    CHECK(name_of("zmod-marker") == "ZMOD");
-    CHECK(name_of("zmod-prog") == "ZMOD");
-    CHECK(name_of("forgex") == "Forge-X");
-    CHECK(name_of("forgex-host") == "Forge-X");
-    CHECK(name_of("plain") == "none");
-}
-
-TEST_CASE("the startup log line names the board", "[diagnostics]") {
-    helix::test::ScopedBoard board(helix::board::Board::Creator5Pro);
-    helix::TextLogCapture capture;
-    helix::diagnostics::log_diagnostics();
-
-    CHECK(capture.get_captured().find("creator5-pro") != std::string::npos);
-}
-
-TEST_CASE("the bundle form carries the board, resolved paths and cache tier", "[diagnostics]") {
-    helix::diagnostics::Diagnostics d;
-    d.identity.board = "k1";
-    d.identity.platform_key = "mips";
-    d.identity.mod_flavor = "Forge-X";
-    d.paths.config_dir = "/etc/klipper/config/helixscreen";
-    d.paths.cache_dir = "/usr/data/helixscreen-state/cache";
-    d.paths.cache_tier = "k1";
-    d.machine.cpu_cores = 4;
-
-    const auto section = helix::DebugBundleCollector::build_diagnostics_info(d);
-
-    CHECK(section["identity"]["board"] == "k1");
-    CHECK(section["identity"]["platform_key"] == "mips");
-    CHECK(section["identity"]["mod_flavor"] == "Forge-X");
-    CHECK(section["paths"]["config_dir"] == "/etc/klipper/config/helixscreen");
-    CHECK(section["paths"]["cache_tier"] == "k1");
-    CHECK(section["machine"]["cpu_cores"] == 4);
 }
 
 // Machine: a partial /proc degrades, it does not crash

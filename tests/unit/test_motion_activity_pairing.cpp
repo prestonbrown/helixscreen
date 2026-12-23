@@ -17,7 +17,7 @@
  *   - a double note_done() under-counts concurrent sends.
  *
  * Existing coverage stamps the counter by hand and only verifies the guard
- * READS it (test_moonraker_api_busy_guard.cpp, test_printer_state_blocking_op.cpp).
+ * READS it (test_moonraker_api_guards.cpp, test_printer_state_features.cpp).
  * These tests assert execute_gcode WRITES it.
  */
 

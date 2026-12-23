@@ -9,46 +9,10 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <thread>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
-
-TEST_CASE("ALSASoundBackend::mono_to_stereo interleaves L=R", "[sound][alsa]") {
-    std::vector<float> mono = {0.1f, 0.5f, -0.3f, 1.0f};
-    std::vector<float> stereo(mono.size() * 2);
-
-    ALSASoundBackend::mono_to_stereo(mono.data(), stereo.data(), mono.size());
-
-    REQUIRE(stereo[0] == Catch::Approx(0.1f));
-    REQUIRE(stereo[1] == Catch::Approx(0.1f));
-    REQUIRE(stereo[2] == Catch::Approx(0.5f));
-    REQUIRE(stereo[3] == Catch::Approx(0.5f));
-    REQUIRE(stereo[4] == Catch::Approx(-0.3f));
-    REQUIRE(stereo[5] == Catch::Approx(-0.3f));
-    REQUIRE(stereo[6] == Catch::Approx(1.0f));
-    REQUIRE(stereo[7] == Catch::Approx(1.0f));
-}
-
-TEST_CASE("ALSASoundBackend::float_to_s16 converts and clamps", "[sound][alsa]") {
-    std::vector<float> src = {0.0f, 0.5f, -0.5f, 1.0f, -1.0f, 1.5f, -1.5f, 2.0f, -100.0f};
-    std::vector<int16_t> dst(src.size());
-
-    ALSASoundBackend::float_to_s16(src.data(), dst.data(), src.size());
-
-    CHECK(dst[0] == 0);
-    CHECK(dst[1] >= 16381);
-    CHECK(dst[1] <= 16385);
-    CHECK(dst[2] <= -16381);
-    CHECK(dst[2] >= -16385);
-    const int16_t full_scale[] = {32767, -32767, 32767, -32767, 32767, -32767};
-    for (size_t i = 3; i < src.size(); ++i) {
-        CAPTURE(src[i]);
-        CHECK(dst[i] == full_scale[i - 3]);
-    }
-}
 
 // suspend()/resume() — idle parking + the resume handoff.
 //

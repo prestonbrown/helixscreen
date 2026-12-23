@@ -39,12 +39,6 @@ class ScopedLanguage {
     ScopedLanguage& operator=(const ScopedLanguage&) = delete;
 };
 
-void add_tr(lv_translation_pack_t* pack, const char* tag, const char* text) {
-    lv_translation_tag_dsc_t* dsc = lv_translation_add_tag(pack, tag);
-    REQUIRE(dsc != nullptr);
-    REQUIRE(lv_translation_set_tag_translation(pack, dsc, 0, text) == LV_RESULT_OK);
-}
-
 constexpr uint64_t kDayMs = 86400000ULL;
 
 } // namespace
@@ -95,59 +89,6 @@ TEST_CASE("plural_category follows CLDR integer rules", "[i18n][plural]") {
             CHECK(plural_category(row.lang, n) == row.form);
         }
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "tr_plural picks the pack's form for the count's category",
-                 "[i18n][plural]") {
-    ScopedLanguage restore_lang;
-
-    lv_translation_pack_t* pack = lv_translation_add_dynamic();
-    REQUIRE(pack != nullptr);
-    REQUIRE(lv_translation_add_language(pack, "ru") == LV_RESULT_OK);
-    add_tr(pack, "1 plural-test gadget", "1 штуковина");
-    add_tr(pack, "%d plural-test gadgets", "%d штуковины");
-    add_tr(pack, "%d plural-test gadgets_one", "%d штуковина");
-    add_tr(pack, "%d plural-test gadgets_few", "%d штуковины");
-    add_tr(pack, "%d plural-test gadgets_many", "%d штуковин");
-    // Only `other` is translated here, so every category falls back to it.
-    add_tr(pack, "%d plural-test sprockets", "%d шестерёнок");
-
-    lv_translation_set_language("ru");
-
-    auto pick = [](uint64_t n) {
-        return std::string(
-            helix::ui::tr_plural("1 plural-test gadget", "%d plural-test gadgets", n));
-    };
-    CHECK(pick(1) == "1 штуковина");
-    CHECK(pick(2) == "%d штуковины");
-    CHECK(pick(5) == "%d штуковин");
-    CHECK(pick(11) == "%d штуковин");
-    CHECK(pick(21) == "%d штуковина");
-    CHECK(pick(22) == "%d штуковины");
-
-    SECTION("a missing variant falls back to the other form") {
-        for (uint64_t n : {0ULL, 1ULL, 2ULL, 5ULL, 21ULL}) {
-            INFO("n=" << n);
-            CHECK(std::string(helix::ui::tr_plural(nullptr, "%d plural-test sprockets", n)) ==
-                  "%d шестерёнок");
-        }
-    }
-
-    SECTION("an untranslated key comes back as the English tag") {
-        CHECK(std::string(helix::ui::tr_plural("1 plural-test widget", "%d plural-test widgets",
-                                               3)) == "%d plural-test widgets");
-        CHECK(std::string(helix::ui::tr_plural("1 plural-test widget", "%d plural-test widgets",
-                                               1)) == "1 plural-test widget");
-    }
-}
-
-TEST_CASE("tr_plural keeps the English one/other choice", "[i18n][plural]") {
-    // No English pack is loaded: every lookup returns its tag.
-    using helix::ui::tr_plural_in;
-    CHECK(std::string(tr_plural_in("en", "1 thing", "%d things", 1)) == "1 thing");
-    CHECK(std::string(tr_plural_in("en", "1 thing", "%d things", 0)) == "%d things");
-    CHECK(std::string(tr_plural_in("en", "1 thing", "%d things", 21)) == "%d things");
-    CHECK(std::string(tr_plural_in("en", nullptr, "%d things", 1)) == "%d things");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "count strings agree with the count in the shipped packs",

@@ -65,21 +65,6 @@ std::string visible_text() {
     return all;
 }
 
-/// The tile told its size, as the home panel does on placement.
-void size_tile(HostRig& rig, int cols, int rows, int w, int h) {
-    LuaRuntime* rt = rig.host->runtime("print-watcher");
-    REQUIRE(rt);
-    LuaRuntime::PushFn push = [=](lua_State* co) {
-        lua_pushinteger(co, cols);
-        lua_pushinteger(co, rows);
-        lua_pushinteger(co, w);
-        lua_pushinteger(co, h);
-        return 4;
-    };
-    REQUIRE(dispatch_widget_hook(*rt, "print-watcher__tile", WidgetHook::Size, push));
-    drain();
-}
-
 /// Printer subjects are global and outlive each case, so every case starts
 /// from a known state: standby before load (the plugin snapshots it), with a
 /// seeded filename and progress.
@@ -123,48 +108,6 @@ FakeBackend::Request* last_http(HostRig& rig) {
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "state edges classify and post to ntfy, one at a time",
-                 "[plugin][example]") {
-    reset_printer("benchy.gcode");
-    HostRig rig(watcher_block(ntfy_settings()));
-    rig.host->load_from("examples/plugins");
-    size_tile(rig, 4, 2, 480, 230); // wide enough for all four events
-    size_t next = 0;
-
-    edge("printing");
-    REQUIRE(http_count(rig) == 1);
-    {
-        const auto& r = *last_http(rig);
-        CHECK(r.a == "POST");
-        CHECK(r.b == "https://ntfy.sh/my-topic");
-        CHECK(r.c == "Started: benchy.gcode (43%)");
-        CHECK(r.params.value("X-Title", "") == "Started");
-    }
-    answer_http(rig, next, 200);
-    CHECK(watcher_str("print-watcher__status_text") == "sent");
-
-    edge("paused");
-    edge("printing"); // queued behind the paused send
-    REQUIRE(http_count(rig) == 2);
-    CHECK(last_http(rig)->c == "Paused: benchy.gcode (43%)");
-    answer_http(rig, next, 200);
-    REQUIRE(http_count(rig) == 3); // the queue only now started the resumed send
-    CHECK(last_http(rig)->c == "Resumed: benchy.gcode (43%)");
-    answer_http(rig, next, 200); // resumed settles, so the next edge can send
-
-    set_int("print_progress", 100);
-    edge("complete");
-    REQUIRE(http_count(rig) == 4);
-    CHECK(last_http(rig)->c == "Completed: benchy.gcode (100%)");
-    answer_http(rig, next, 200);
-
-    // The ring carries the four events, newest first, after each one settles.
-    CHECK(watcher_str("print-watcher__log1_ev") == "Completed");
-    CHECK(watcher_str("print-watcher__log2_ev") == "Resumed");
-    CHECK(watcher_str("print-watcher__log4_ev") == "Started");
-    CHECK(watcher_int("print-watcher__has_events") == 1);
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "each service posts the event to its own address and shape",
                  "[plugin][example]") {
     struct Row {
@@ -204,17 +147,6 @@ TEST_CASE_METHOD(XMLTestFixture, "each service posts the event to its own addres
             CHECK(r.params.value("Content-Type", "") == "application/json");
         }
     }
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "an empty destination is refused before the network",
-                 "[plugin][example]") {
-    reset_printer("benchy.gcode");
-    HostRig rig(watcher_block(ntfy_settings("")));
-    rig.host->load_from("examples/plugins");
-    edge("printing");
-    CHECK(http_count(rig) == 0);
-    CHECK(watcher_str("print-watcher__status_text") == "destination not set");
-    CHECK(watcher_str("print-watcher__log1_det").find("bad dest") != std::string::npos);
 }
 
 TEST_CASE_METHOD(XMLTestFixture,

@@ -2,14 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # The install swap must know whether it is renaming or copying.
-#
-# `mv` within one filesystem is a rename and needs no free space. Across
-# filesystems it is a copy-then-delete needing the whole tree's worth — and the
-# staging dir routinely lives on a different partition now (the K2 stages on
-# /mnt/UDISK and installs to /opt, because /opt is a 240MB overlay). Phase 4
-# sizes this before the old install is moved aside; its tight path then
-# relocates that old install off-partition and assumes the freed space is
-# enough, which is false when the new tree is much larger than the old one.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 RELEASE_SH="$WORKTREE_ROOT/scripts/lib/installer/release.sh"
@@ -50,8 +42,6 @@ setup() {
     [ -z "$(_tree_size_mb "$BATS_TEST_TMPDIR/no/such/dir")" ]
     [ -z "$(_fs_free_mb "$BATS_TEST_TMPDIR/no/such/dir")" ]
 }
-
-# _check_swap_space — the decision itself
 
 # filesystem: same, split, or unnamed (df cannot say, so a rename is unproven).
 # Unmeasured or non-numeric figures warn and proceed: under set -eu dash aborts
@@ -102,8 +92,6 @@ EOF
     [ -n "$check_line" ] && [ -n "$mv_line" ]
     [ "$check_line" -lt "$mv_line" ]
 }
-
-# _restore_install_backup
 
 @test "_restore_install_backup: puts the previous install back over a partial new one" {
     export INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"

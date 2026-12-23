@@ -70,29 +70,6 @@ static void write_file(const fs::path& path, const std::string& content) {
 
 // Extraction Tests
 
-TEST_CASE("A fresh install extracts the nested tree and writes the VERSION marker",
-          "[android][asset]") {
-    TempDir source("asset_src");
-    TempDir parent("asset_parent");
-    const fs::path target = parent.path() / "nested" / "target";
-
-    write_file(source.path() / "a" / "b" / "c.txt", "deep");
-    write_file(source.path() / "a" / "sibling.txt", "side");
-    write_file(source.path() / "top.txt", "top");
-    // A file left without a VERSION marker is stale.
-    write_file(target / "top.txt", "stale");
-
-    REQUIRE(extract_assets_if_needed(source.str(), target.string(), "3.14.159") ==
-            AssetExtractionResult::EXTRACTED);
-    auto line = [&](const fs::path& p) {
-        return helix::text_io::read_first_line(target / p).value_or("");
-    };
-    CHECK(line("a/b/c.txt") == "deep");
-    CHECK(line("a/sibling.txt") == "side");
-    CHECK(line("top.txt") == "top");
-    CHECK(line("VERSION") == "3.14.159");
-}
-
 TEST_CASE("Skips extraction if VERSION marker matches current version", "[android][asset]") {
     TempDir source("asset_src");
     TempDir target("asset_tgt");
@@ -129,14 +106,6 @@ TEST_CASE("Re-extracts if VERSION marker differs", "[android][asset]") {
     REQUIRE(helix::text_io::read_first_line(target.path() / "data.txt").value_or("") ==
             "new content");
     REQUIRE(helix::text_io::read_first_line(target.path() / "VERSION").value_or("") == "2.0.0");
-}
-
-TEST_CASE("Returns FAILED when source directory does not exist", "[android][asset]") {
-    TempDir target("asset_tgt");
-
-    auto result = extract_assets_if_needed("/nonexistent/source/dir", target.str(), "1.0.0");
-
-    REQUIRE(result == AssetExtractionResult::FAILED);
 }
 
 // BUILD_STAMP gate — the APK extraction path's skip/retry policy

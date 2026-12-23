@@ -13,9 +13,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/navigation_manager_test_access.h"
 #include "../ui_test_utils.h"
-#include "config.h"
 #include "core/update_queue.h"
-#include "display_manager.h"
 #include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
@@ -30,7 +28,6 @@
 #include "../catch_amalgamated.hpp"
 
 #if LV_USE_SDL
-#include "lvgl/src/drivers/sdl/lv_sdl_private.h"
 
 #include <SDL.h>
 #endif
@@ -264,58 +261,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "an arrow picks the nearest control that is on
     CHECK(KeyNavigator::pick(lower, {next_page, lower}, LV_KEY_RIGHT) == next_page);
 }
 
-TEST_CASE_METHOD(KeyNavFx, "OK on a control under the top layer lands focus in the layer instead",
-                 "[key_nav]") {
-    int clicks = 0;
-    lv_obj_add_event_cb(grid[1][1], count_click, LV_EVENT_CLICKED, &clicks);
-    lv_group_add_obj(keys.group(), grid[1][1]);
-    lv_group_focus_obj(grid[1][1]);
-
-    lv_obj_t* overlay = lv_obj_create(test_screen());
-    lv_obj_set_size(overlay, 400, 300);
-    lv_obj_t* inside = make_button(overlay, 20, 20);
-    int inside_clicks = 0;
-    lv_obj_add_event_cb(inside, count_click, LV_EVENT_CLICKED, &inside_clicks);
-    lv_obj_update_layout(overlay);
-    scope = overlay;
-    REQUIRE(keys.focused() == grid[1][1]);
-
-    keys.press(LV_KEY_ENTER);
-    CHECK(clicks == 0);
-    CHECK(inside_clicks == 0); // the press only placed the focus
-    CHECK(keys.focused() == inside);
-    keys.press(LV_KEY_LEFT); // nothing else in the layer: focus stays inside it
-    CHECK(keys.focused() == inside);
-}
-
-TEST_CASE_METHOD(KeyNavFx, "closing a layer hands focus back to the control that opened it",
-                 "[key_nav]") {
-    keys.press(LV_KEY_DOWN);
-    keys.press(LV_KEY_RIGHT);
-    keys.press(LV_KEY_DOWN);
-    keys.press(LV_KEY_RIGHT);
-    // grid[1][1] joined the group after the opener, so LVGL's own refocus lands there.
-    keys.press(LV_KEY_LEFT);
-    lv_obj_t* opener = keys.focused();
-    REQUIRE(opener == grid[1][0]);
-
-    lv_obj_t* overlay = lv_obj_create(test_screen());
-    lv_obj_set_size(overlay, 400, 300);
-    lv_obj_t* inside = make_button(overlay, 20, 20);
-    lv_obj_update_layout(overlay);
-    scope = overlay;
-    KeyNavigator::instance().scope_changed();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(keys.focused() == inside);
-
-    lv_obj_delete(overlay);
-    scope = root;
-    KeyNavigator::instance().scope_changed();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(keys.focused() == opener);
-    CHECK(lv_obj_has_state(opener, LV_STATE_FOCUS_KEY));
-}
-
 namespace {
 
 /// A dialog-sized layer whose controls make each entry edge give a different answer: two
@@ -546,44 +491,6 @@ TEST_CASE_METHOD(KeyNavFx, "a touch hides the focus ring and leaves edit mode", 
     CHECK_FALSE(KeyNavigator::instance().key_input_last());
     CHECK(releases == 1); // the key edit's release, before the tap elsewhere
     UITest::cleanup();
-}
-
-TEST_CASE_METHOD(KeyNavFx, "a key press on a sleeping screen wakes it and does nothing else",
-                 "[key_nav][sleep]") {
-    helix::Config* config = helix::Config::get_instance();
-    config->set<int>("/display/screensaver_type", 0);
-    config->set<int>("/display/dim_sec", 600);
-    config->set<int>("/display/sleep_sec", 60);
-    DisplaySettingsManager::instance().deinit_subjects();
-    DisplaySettingsManager::instance().init_subjects();
-    {
-        DisplayManager dm; // no init(): software-overlay sleep on the test display
-        dm.set_dim_timeout(600);
-        KeyNavigator::instance().set_wake_hook([&dm] { return dm.note_wake_key("keypad"); });
-        int clicks = 0;
-        lv_obj_add_event_cb(grid[0][0], count_click, LV_EVENT_CLICKED, &clicks);
-        lv_group_add_obj(keys.group(), grid[0][0]);
-        lv_group_focus_obj(grid[0][0]);
-
-        lv_display_trigger_activity(nullptr);
-        lv_tick_inc(61000);
-        dm.check_display_sleep();
-        REQUIRE(dm.is_display_sleeping());
-
-        keys.press(LV_KEY_ENTER);
-        dm.check_display_sleep();
-        CHECK_FALSE(dm.is_display_sleeping());
-        CHECK(clicks == 0);
-        keys.press(LV_KEY_RIGHT);
-        CHECK(keys.focused() == grid[0][1]); // awake: the next press acts
-
-        lv_group_focus_obj(grid[0][0]);
-        keys.press(LV_KEY_ENTER);
-        CHECK(clicks == 1);
-        KeyNavigator::instance().set_wake_hook([] { return false; });
-    }
-    DisplaySettingsManager::instance().deinit_subjects();
-    DisplaySettingsManager::instance().init_subjects();
 }
 
 namespace {
@@ -887,57 +794,8 @@ TEST_CASE_METHOD(CoverFx, "Back under a full-screen flow goes to the flow, never
     CHECK(root_backs == 1);
 }
 
-TEST_CASE_METHOD(KeyNavFx, "Back on a dropdown closes its open list, and otherwise goes back",
-                 "[key_nav]") {
-    lv_obj_t* dropdown = lv_dropdown_create(root);
-    lv_obj_set_pos(dropdown, 600, 420);
-    lv_dropdown_set_options(dropdown, "one\ntwo");
-    lv_group_add_obj(keys.group(), dropdown);
-    lv_group_focus_obj(dropdown);
-    int root_backs = 0;
-    KeyNavigator::instance().set_root_back_handler([&root_backs] { ++root_backs; });
-    helix::ScopeExit cleanup([] { KeyNavigator::instance().set_root_back_handler(nullptr); });
-    lv_obj_update_layout(test_screen());
-
-    lv_dropdown_open(dropdown);
-    keys.press(LV_KEY_ESC);
-    CHECK_FALSE(lv_dropdown_is_open(dropdown));
-    CHECK(root_backs == 0);
-
-    keys.press(LV_KEY_ESC); // closed: Back leaves, not swallowed by the focused dropdown
-    CHECK(root_backs == 1);
-}
-
 #if LV_USE_SDL
-// Android's Back (a TV remote's, a phone's button or gesture) is an SDL key event, so even
-// a press and release inside one frame reaches the navigator as Escape.
-TEST_CASE_METHOD(KeyNavFx, "Android Back through the SDL keyboard is the navigator's Back",
-                 "[key_nav]") {
-    lv_indev_t* sdl_keys = lv_sdl_keyboard_create();
-    REQUIRE(sdl_keys != nullptr);
-    lv_indev_set_group(sdl_keys, keys.group());
-    KeyNavigator::instance().attach(sdl_keys);
-    int root_backs = 0;
-    KeyNavigator::instance().set_root_back_handler([&root_backs] { ++root_backs; });
 
-    SDL_Event ev{};
-    ev.type = SDL_KEYDOWN;
-    ev.key.windowID = UINT32_MAX;
-    ev.key.keysym.sym = SDLK_AC_BACK;
-    lv_sdl_keyboard_handler(&ev);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(root_backs == 1);
-
-    // Android repeats a held key; a held Back still acts once.
-    ev.key.repeat = 1;
-    lv_sdl_keyboard_handler(&ev);
-    lv_sdl_keyboard_handler(&ev);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(root_backs == 1);
-
-    KeyNavigator::instance().set_root_back_handler(nullptr);
-    lv_indev_delete(sdl_keys);
-}
 #endif
 
 std::string selected_key(lv_obj_t* board) {

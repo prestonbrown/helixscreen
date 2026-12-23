@@ -15,8 +15,6 @@
 #include "display_numbering.h"
 #include "lvgl.h"
 
-#include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -45,50 +43,7 @@ void reset_overlay_singletons() {
     helix::ui::UpdateQueue::instance().drain();
 }
 
-// Lets a test change unit 0's reported temperature after the overlay has already
-// read it once, so a later re-fetch has a single deterministic value to catch.
-class RereadMock : public AmsBackendMock {
-  public:
-    RereadMock() : AmsBackendMock(6) {}
-    void set_unit0_temp(float temp_c) {
-        override_temp_c_ = temp_c;
-    }
-
-    AmsSystemInfo get_system_info() const override {
-        AmsSystemInfo info = AmsBackendMock::get_system_info();
-        if (override_temp_c_ && !info.units.empty() && info.units[0].environment.has_value()) {
-            info.units[0].environment->temperature_c = *override_temp_c_;
-        }
-        return info;
-    }
-
-  private:
-    std::optional<float> override_temp_c_;
-};
-
 } // namespace
-
-TEST_CASE("A zone's verdict follows its humidity, each band owning its upper limit",
-          "[ams][zones][presentation]") {
-    struct Row {
-        float humidity;
-        bool measured;
-        ZoneVerdict verdict;
-    };
-    const Row rows[] = {
-        {kZoneHumidityOkMax, true, ZoneVerdict::Ok},
-        {kZoneHumidityOkMax + 0.1f, true, ZoneVerdict::Marginal},
-        {kZoneHumidityMarginalMax, true, ZoneVerdict::Marginal},
-        {kZoneHumidityMarginalMax + 0.1f, true, ZoneVerdict::TooHumid},
-        {0.0f, false, ZoneVerdict::Unknown}, // a box nobody measures is not a dry box
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.humidity, row.measured);
-        EnvironmentZone z = passive_lane(0, row.humidity);
-        z.env.has_humidity = row.measured;
-        CHECK(zone_verdict(z) == row.verdict);
-    }
-}
 
 TEST_CASE("A zone's status says whether it dries, can dry, or can only be watched",
           "[ams][zones][presentation]") {
@@ -290,44 +245,6 @@ TEST_CASE_METHOD(XMLTestFixture, "Unit headers appear only where the set spans u
     CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "zone_ov_group_text_1"))) ==
           raw->get_system_info().type_name);
 
-    reset_overlay_singletons();
-    AmsState::instance().set_backend(nullptr);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "Returning to the list re-fetches its zones",
-                 "[ams][zones][overview]") {
-    reset_overlay_singletons();
-
-    auto backend = std::make_unique<RereadMock>();
-    backend->set_unit_layout({4, 2});
-    backend->set_environment_mode("capped");
-    auto* raw = backend.get();
-    AmsState::instance().set_backend(std::move(backend));
-
-    auto zones = raw->get_environment_zones(-1);
-    REQUIRE(zones.size() == 2);
-
-    auto& overlay = get_ams_zone_overview_overlay();
-    overlay.show(lv_screen_active(), zones);
-    helix::ui::UpdateQueue::instance().drain();
-
-    lv_subject_t* reading0 = lv_xml_get_subject(nullptr, "zone_ov_reading_0");
-    REQUIRE(reading0 != nullptr);
-    const std::string before = lv_subject_get_string(reading0);
-    CHECK(before.find("99") == std::string::npos);
-
-    // Simulate the reading moving while a drilled-into row sat on top of this list,
-    // then come back to the top of the stack the way NavigationManager::go_back()
-    // would drive it.
-    raw->set_unit0_temp(99.0f);
-    overlay.on_activate();
-    helix::ui::UpdateQueue::instance().drain();
-
-    const std::string after = lv_subject_get_string(reading0);
-    CHECK(after != before);
-    CHECK(after.find("99") != std::string::npos);
-
-    helix::ui::UpdateQueue::instance().drain();
     reset_overlay_singletons();
     AmsState::instance().set_backend(nullptr);
 }

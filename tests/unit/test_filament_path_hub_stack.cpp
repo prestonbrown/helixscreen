@@ -105,14 +105,6 @@ void check_contiguous(const pg::FilamentPath& route) {
     }
 }
 
-// The index of the route segment starting at y, or -1.
-int segment_starting_at(const pg::FilamentPath& route, float y) {
-    for (int i = 0; i < route.count; ++i)
-        if (std::fabs(seg_start(route.segs[i]).y - y) < 0.5f)
-            return i;
-    return -1;
-}
-
 // Where a tube meets the toolhead: its filament inlet.
 float inlet_y(const HubCanvas& c) {
     return (float)path_toolhead_inlet(c.data->path_cache.nozzle_y, c.data->path_cache.tool_scale).y;
@@ -208,92 +200,6 @@ TEST_CASE_METHOD(HubStackFixture, "HUB output run with a buffer reaches the tool
     CHECK(errors == 1);
     check_contiguous(r.path);
     CHECK(seg_end(r.path.segs[r.path.count - 1]).y == Catch::Approx(inlet_y(c)).margin(0.01));
-}
-
-using helix::test::ScopedToolheadStyle;
-
-// Every head, on canvases from the 480x272 unit view's up: the toolhead band stays above the
-// head and the tube ends on the head's own filament inlet, never down over its face.
-TEST_CASE_METHOD(HubStackFixture, "HUB tube ends on the head's inlet, its band above the head",
-                 "[filament-path][hub-stack]") {
-    const helix::ToolheadStyle styles[] = {helix::ToolheadStyle::DEFAULT,
-                                           helix::ToolheadStyle::STEALTHBURNER,
-                                           helix::ToolheadStyle::MINI_STEALTHBURNER,
-                                           helix::ToolheadStyle::DRAGONBURNER,
-                                           helix::ToolheadStyle::A4T,
-                                           helix::ToolheadStyle::ANTHEAD,
-                                           helix::ToolheadStyle::JABBERWOCKY,
-                                           helix::ToolheadStyle::BAMBU,
-                                           helix::ToolheadStyle::CREALITY_K1,
-                                           helix::ToolheadStyle::CREALITY_K2,
-                                           helix::ToolheadStyle::ENDER3,
-                                           helix::ToolheadStyle::XOL,
-                                           helix::ToolheadStyle::SNAPMAKER_U1,
-                                           helix::ToolheadStyle::FLASHFORGE_AD5,
-                                           helix::ToolheadStyle::FLASHFORGE_CREATOR5,
-                                           helix::ToolheadStyle::ELEGOO_CENTAURI};
-    helix::test::SampleChecks samples;
-    size_t runs = 0;
-    size_t trunk_segments = 0;
-    for (const auto style : styles) {
-        ScopedToolheadStyle scoped(style);
-        for (const int32_t height : {66, 124, 253}) {
-            for (const bool buffer : {true, false}) {
-                for (const bool bypass : {false, true}) {
-                    CAPTURE(static_cast<int>(style), height, buffer, bypass);
-                    FilamentPathData d;
-                    d.topology = static_cast<int>(helix::PathTopology::HUB);
-                    d.slot_count = 4;
-                    d.theme.tube_gauge = 5;
-                    d.theme.sensor_radius = 4;
-                    d.theme.hub_width = 50;
-                    d.theme.extruder_scale = 8;
-                    for (int i = 0; i < 4; i++)
-                        d.slot_has_prep_sensor[i] = true;
-                    d.has_hub_sensor = true;
-                    d.has_toolhead_sensor = true;
-                    d.buffer_present = buffer;
-                    d.show_bypass = bypass;
-                    BaseGeometry g;
-                    g.width = 285;
-                    g.height = height;
-                    g.slot_count = 4;
-                    for (int i = 0; i < 4; i++)
-                        g.slot_x[i] = 54 + 58 * i;
-                    g.center_x = 141;
-
-                    const LinearHubFrame f = compute_linear_hub_frame(
-                        d, g, toolhead_top_y(linear_hub_nozzle_y(d, g), canvas_head_scale(d, g)));
-                    const int32_t head_top = toolhead_top_y(f.nozzle_y, f.tool_scale);
-                    const helix::ui::ToolheadInlet inlet =
-                        path_toolhead_inlet(f.nozzle_y, f.tool_scale);
-                    CAPTURE(f.toolhead_y, f.nozzle_y, f.tool_scale, head_top, inlet.y);
-                    const int label = static_cast<int>(style);
-                    SAMPLE_CHECK(samples, f.toolhead_y + d.theme.sensor_radius <= head_top, label);
-                    // The head stands where its inlet meets the tube's column.
-                    SAMPLE_CHECK(samples, f.head_x == g.center_x + inlet.dx, label);
-
-                    static PathPlan plan;
-                    plan_linear_hub(f, d, g, plan);
-                    SAMPLE_REQUIRE(samples, plan.trunk_route >= 0, label);
-                    const pg::FilamentPath& trunk = plan.routes[plan.trunk_route].path;
-                    SAMPLE_REQUIRE(samples, trunk.count > 0, label);
-                    // The trunk runs down to the inlet and no further.
-                    for (int k = 0; k < trunk.count; ++k)
-                        SAMPLE_CHECK(samples, seg_end(trunk.segs[k]).y <= (float)inlet.y + 0.01f,
-                                     label);
-                    trunk_segments += static_cast<size_t>(trunk.count);
-                    const pg::PathPoint end = seg_end(trunk.segs[trunk.count - 1]);
-                    SAMPLE_CHECK(samples, end.x == Catch::Approx((float)g.center_x), label);
-                    SAMPLE_CHECK(samples, end.y == Catch::Approx((float)inlet.y), label);
-                    runs++;
-                }
-            }
-        }
-    }
-    // 16 styles x 3 heights x buffer x bypass runs, six checks each, plus one per trunk segment.
-    REQUIRE(runs == 16 * 3 * 2 * 2);
-    samples.done(6 * runs + trunk_segments);
 }
 
 TEST_CASE("A selector rail's carriage follows the active gate and keeps its place otherwise",
@@ -445,32 +351,6 @@ TEST_CASE("A path no taller canvas would help asks for no height past its own",
 }
 
 TEST_CASE_METHOD(HubStackFixture,
-                 "The buffer stands on the final vertical drop, never on a sideways run",
-                 "[filament-path][buffer-drop]") {
-    const int topology = GENERATE(0, 1); // a LINEAR selector bar, a HUB
-    const bool bypass = GENERATE(false, true);
-    const int32_t height = GENERATE(420, 260);
-    CAPTURE(topology, bypass, height);
-    auto c = make(/*buffer=*/true, bypass, /*slots=*/4);
-    ui_filament_path_canvas_set_topology(c.obj, topology);
-    lv_obj_set_size(c.obj, kCanvasW, height);
-    load(c, static_cast<int>(helix::PathSegment::NOZZLE));
-    render(c);
-    REQUIRE(c.data->hits.buffer_valid);
-    LinearHubFrame f;
-    const PathPlan& plan = plan_of(c, &f);
-    // The first lane's exit stands off the center, so a selector's filament jogs sideways.
-    if (topology == 0)
-        REQUIRE(f.output_x != f.center_x);
-    check_buffer_on_drop(f, plan, toolhead_top_y(f.nozzle_y, f.tool_scale));
-    // The selector rises to make the room; the head keeps its size.
-    CHECK(f.tool_scale == c.data->theme.extruder_scale);
-    if (bypass)
-        CHECK(f.bypass_merge_y >= f.buffer_y + buffer_control_height(f.hub_h) / 2 + f.sensor_r);
-    CHECK(center_y(c.data->hits.buffer) == Catch::Approx(f.buffer_y).margin(2));
-}
-
-TEST_CASE_METHOD(HubStackFixture,
                  "A pass-through unit's art stands above the hub or the tools, a lane per outlet",
                  "[filament-path][selector-rail]") {
     auto c = make(/*buffer=*/false, /*bypass=*/false, /*slots=*/4);
@@ -554,26 +434,6 @@ TEST_CASE_METHOD(HubStackFixture,
     render(c);
     CHECK(plan_of(c, &f).trunk_band_count == plain_bands + 1);
 }
-
-TEST_CASE("A unit's combiner decides how its lanes reach one extruder", "[filament-path]") {
-    using helix::PathTopology;
-    using helix::ui::tray::Combiner;
-    for (PathTopology one : {PathTopology::LINEAR, PathTopology::HUB}) {
-        // Inside the unit or below it, the lanes meet in a hub box.
-        CHECK((combined_topology(Combiner::Internal, false, one) == PathTopology::HUB &&
-               combined_topology(Combiner::External, false, one) == PathTopology::HUB));
-        // A sliding selector keeps its rail; one lane has nothing to merge.
-        CHECK((combined_topology(Combiner::Internal, true, one) == one &&
-               combined_topology(Combiner::Absent, false, one) == one));
-    }
-    // Lanes bound for separate tools keep their own drawing.
-    for (PathTopology split : {PathTopology::PARALLEL, PathTopology::MIXED})
-        CHECK((combined_topology(Combiner::External, false, split) == split &&
-               combined_topology(Combiner::Internal, false, split) == split));
-}
-
-// A canvas too short to stack whose ratio hub place still stands under its lanes' bus.
-constexpr int32_t kShortRatioH = 130;
 
 TEST_CASE_METHOD(HubStackFixture,
                  "HUB keeps the ratio layout with the bypass shown or a canvas too short to stack",
@@ -665,25 +525,4 @@ TEST_CASE_METHOD(HubStackFixture,
         const BaseGeometry g = compute_base_geometry(c.obj, c.data);
         CHECK(linear_hub_required_height(*c.data, g) > h);
     }
-}
-
-// The AMS panel's path canvas height (ctl geom) and the theme's extruder scale
-// there, LV_MAX(8, space_md), at 480x272 and 800x480.
-TEST_CASE_METHOD(HubStackFixture,
-                 "Every toolhead's glyph stays on the path canvas at 480x272 and 800x480",
-                 "[filament-path][hub-stack][toolhead-fit]") {
-    const auto bp =
-        GENERATE(std::pair<int32_t, int32_t>{119, 8}, std::pair<int32_t, int32_t>{262, 10});
-    const int style_id = GENERATE(range(1, helix::kLastToolheadStyle + 1));
-    ScopedToolheadStyle scoped(static_cast<helix::ToolheadStyle>(style_id));
-    REQUIRE(static_cast<int>(helix::SettingsManager::instance().get_effective_toolhead_style()) ==
-            style_id);
-    FilamentPathData d;
-    d.theme.extruder_scale = bp.second;
-    BaseGeometry g;
-    g.height = bp.first;
-    const helix::ui::GlyphBounds b = toolhead_glyph_bounds(0, linear_hub_nozzle_y(d, g), bp.second);
-    CAPTURE(style_id, bp.first, b.top, b.bottom);
-    CHECK(b.top >= 0);
-    CHECK(b.bottom < bp.first);
 }

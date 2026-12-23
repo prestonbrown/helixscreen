@@ -1,9 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# scripts/latest-green-sha.sh in a scratch repo, with a fake gh that answers
-# from files: $RUNS/pushes for the push list, $RUNS/<sha> for one commit's runs
-# (already in the script's --jq output shape, so nothing here needs a network).
 
 load helpers
 

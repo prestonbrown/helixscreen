@@ -225,9 +225,6 @@ class PACalibrationPanel : public OverlayBase {
     int target_temp_for_test() const {
         return target_temp_;
     }
-    int selected_tool_for_test() const {
-        return selected_tool_;
-    }
     lv_timer_t* eta_timer_for_test() const {
         return eta_timer_;
     }

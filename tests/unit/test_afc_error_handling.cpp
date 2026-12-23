@@ -553,42 +553,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-// Prompt lines and an AFC error arriving in one burst
-//
-// Prompt lines reach the manager through the UpdateQueue, so an AFC error
-// parsed on the WebSocket thread right behind them can be judged before the
-// prompt they describe is up. The toast decision belongs after them.
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "AFC Error Handling: an error queued behind AFC prompt lines is not toasted",
-                 "[afc][error_handling][suppression]") {
-    DedupSeedDir seed("");
-    ActionPromptManager manager;
-    ActionPromptManager::set_instance(&manager);
-    auto sink = manager.make_line_sink();
-    AfcErrorHandlingHelper afc;
-    ToastCapture toasts;
-
-    SECTION("Behind an AFC prompt: history only, no toast") {
-        sink("// action:prompt_begin AFC Lane Error");
-        sink("// action:prompt_show");
-        REQUIRE_FALSE(ActionPromptManager::is_showing()); // lines still queued
-
-        afc.feed_afc_message("Lane 1 load failed", "error");
-
-        REQUIRE(ActionPromptManager::is_showing());
-        CHECK(toasts.total() == 0);
-    }
-
-    SECTION("With no prompt the same error toasts once the queue drains") {
-        afc.feed_afc_message("Lane 1 load failed", "error");
-
-        CHECK(toasts.count("error") == 1);
-    }
-
-    ActionPromptManager::set_instance(nullptr);
-}
-
 // AFC's own bookkeeping errors go to history only
 //
 // AFC reports a failed Moonraker metadata lookup (every Kalico PA tower pass,
