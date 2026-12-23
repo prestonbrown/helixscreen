@@ -691,6 +691,7 @@ translations:
   Bed Screws: Bed Screws
   Bed Temp: Bed Temp
   Bed Temperature: Bed Temperature
+  Bed check sensitivity: Bed check sensitivity
   Bed check turned off: Bed check turned off
   Bed clear · Start next: Bed clear · Start next
   'Bed cooling, spools still on the bed:': 'Bed cooling, spools still on the bed:'
@@ -2655,9 +2656,12 @@ translations:
   Hide Firmware Noise: Hide Firmware Noise
   Hide Temperature Reports: Hide Temperature Reports
   Hide the on-screen keyboard while a USB keyboard is attached: Hide the on-screen keyboard while a USB keyboard is attached
+  High: High
   High Flow needs a 0.4 mm nozzle: High Flow needs a 0.4 mm nozzle
   High Fly: High Fly
   High Water Mark: High Water Mark
+  High flags a problem sooner: High flags a problem sooner
+  High flags objects on the bed sooner: High flags objects on the bed sooner
   High-temp: High-temp
   Hold anywhere to cancel: Hold anywhere to cancel
   Hold slicer prints that do not fit: Hold slicer prints that do not fit
@@ -3280,6 +3284,7 @@ translations:
   Loud: Loud
   Loud and hot at times.: Loud and hot at times.
   Loud at times.: Loud at times.
+  Low: Low
   Low Memory: Low Memory
   Lower: Lower
   Lower bed: Lower bed
@@ -5351,6 +5356,7 @@ translations:
   Spaghetti Detection: Spaghetti Detection
   Spaghetti detected: Spaghetti detected
   Spaghetti detected (%d%%): Spaghetti detected (%d%%)
+  Spaghetti sensitivity: Spaghetti sensitivity
   Speaker: Speaker
   Speed: Speed
   Speed & Flow in mm/s: Speed & Flow in mm/s
@@ -6048,6 +6054,8 @@ translations:
   The printer could not work out where to resume.: The printer could not work out where to resume.
   The printer did not change its bed check: The printer did not change its bed check
   'The printer did not change its bed check: {}': 'The printer did not change its bed check: {}'
+  The printer did not change its detection level: The printer did not change its detection level
+  'The printer did not change its detection level: {}': 'The printer did not change its detection level: {}'
   The printer did not confirm the calibration.: The printer did not confirm the calibration.
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.'

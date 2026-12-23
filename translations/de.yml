@@ -686,6 +686,7 @@ translations:
   Bed Screws: Bettschrauben
   Bed Temp: Betttemperatur
   Bed Temperature: Betttemperatur
+  Bed check sensitivity: "Empfindlichkeit der Bettprüfung"
   Bed check turned off: 'Bettprüfung ausgeschaltet'
   Bed clear · Start next: 'Bett frei · Nächstes starten'
   'Bed cooling, spools still on the bed:': 'Heizbett kühlt ab, Spulen liegen noch darauf:'
@@ -2665,9 +2666,12 @@ translations:
   Hide Firmware Noise: Firmware-Rauschen ausblenden
   Hide Temperature Reports: Temperaturberichte ausblenden
   Hide the on-screen keyboard while a USB keyboard is attached: Bildschirmtastatur ausblenden, solange eine USB-Tastatur angeschlossen ist
+  High: "Hoch"
   High Flow needs a 0.4 mm nozzle: "High Flow erfordert eine 0,4-mm-Düse"
   High Fly: 'Über den Wolken'
   High Water Mark: Höchststand
+  High flags a problem sooner: "Hoch erkennt ein Problem früher"
+  High flags objects on the bed sooner: "Hoch erkennt Objekte auf dem Bett früher"
   High-temp: 'Hochtemperatur'
   Hold anywhere to cancel: Zum Abbrechen an beliebiger Stelle gedrückt halten
   Hold slicer prints that do not fit: 'Slicer-Drucke zurückhalten, die nicht passen'
@@ -3303,6 +3307,7 @@ translations:
   Loud: "Laut"
   Loud and hot at times.: Zeitweise laut und heiß.
   Loud at times.: Zeitweise laut.
+  Low: "Niedrig"
   Low Memory: Wenig Speicher
   Lower: Senken
   Lower bed: "Heizbett senken"
@@ -5375,6 +5380,7 @@ translations:
   Spaghetti Detection: Spaghetti-Erkennung
   Spaghetti detected: Spaghetti erkannt
   Spaghetti detected (%d%%): Spaghetti erkannt (%d%%)
+  Spaghetti sensitivity: "Spaghetti-Empfindlichkeit"
   Speaker: Lautsprecher
   Speed: Geschwindigkeit
   Speed & Flow in mm/s: "Geschwindigkeit & Fluss in mm/s"
@@ -6084,6 +6090,8 @@ translations:
   The printer could not work out where to resume.: Der Drucker konnte nicht ermitteln, wo fortgesetzt werden soll.
   The printer did not change its bed check: 'Der Drucker hat seine Bettprüfung nicht geändert'
   'The printer did not change its bed check: {}': 'Der Drucker hat seine Bettprüfung nicht geändert: {}'
+  The printer did not change its detection level: "Der Drucker hat seine Erkennungsstufe nicht geändert"
+  'The printer did not change its detection level: {}': "Der Drucker hat seine Erkennungsstufe nicht geändert: {}"
   The printer did not confirm the calibration.: "Der Drucker hat die Kalibrierung nicht bestätigt."
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "Der Drucker hat die Änderung nicht bestätigt, sie ist daher möglicherweise gespeichert. Prüfe die Einstellung, bevor du erneut speicherst."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'Der Drucker hat den Druckstart nicht bestätigt ({}). Er kann trotzdem noch starten: Prüfe den Drucker, bevor du ihn erneut startest.'

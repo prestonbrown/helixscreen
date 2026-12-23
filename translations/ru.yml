@@ -686,6 +686,7 @@ translations:
   Bed Screws: Винты стола
   Bed Temp: Темп. стола
   Bed Temperature: Температура стола
+  Bed check sensitivity: "Чувствительность проверки стола"
   Bed check turned off: 'Проверка стола отключена'
   Bed clear · Start next: 'Стол свободен · Запустить следующую'
   'Bed cooling, spools still on the bed:': 'Стол остывает, катушки всё ещё на нём:'
@@ -2665,9 +2666,12 @@ translations:
   Hide Firmware Noise: Скрыть служебные сообщения прошивки
   Hide Temperature Reports: Скрыть отчёты о температуре
   Hide the on-screen keyboard while a USB keyboard is attached: Скрывать экранную клавиатуру, пока подключена USB-клавиатура
+  High: "Высокая"
   High Flow needs a 0.4 mm nozzle: "Для High Flow нужно сопло 0,4 мм"
   High Fly: 'Над облаками'
   High Water Mark: Пиковое значение
+  High flags a problem sooner: "Высокая замечает проблему раньше"
+  High flags objects on the bed sooner: "Высокая раньше замечает предметы на столе"
   High-temp: 'Высокотемп.'
   Hold anywhere to cancel: Удерживайте в любом месте для отмены
   Hold slicer prints that do not fit: 'Задерживать печать из слайсера, если файл не подходит'
@@ -3303,6 +3307,7 @@ translations:
   Loud: "Громко"
   Loud and hot at times.: Временами громко и горячо.
   Loud at times.: Временами громко.
+  Low: "Низкая"
   Low Memory: Мало памяти
   Lower: Опустить
   Lower bed: "Опустить стол"
@@ -5375,6 +5380,7 @@ translations:
   Spaghetti Detection: Обнаружение «спагетти»
   Spaghetti detected: Обнаружены «спагетти»
   Spaghetti detected (%d%%): Обнаружены «спагетти» (%d%%)
+  Spaghetti sensitivity: "Чувствительность к спагетти"
   Speaker: Динамик
   Speed: Скорость
   Speed & Flow in mm/s: "Скорость и поток в мм/с"
@@ -6084,6 +6090,8 @@ translations:
   The printer could not work out where to resume.: Принтер не смог определить, откуда продолжить.
   The printer did not change its bed check: 'Принтер не изменил проверку стола'
   'The printer did not change its bed check: {}': 'Принтер не изменил проверку стола: {}'
+  The printer did not change its detection level: "Принтер не изменил уровень обнаружения"
+  'The printer did not change its detection level: {}': "Принтер не изменил уровень обнаружения: {}"
   The printer did not confirm the calibration.: "Принтер не подтвердил калибровку."
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "Принтер не подтвердил изменение, поэтому оно могло сохраниться. Проверьте настройку перед повторным сохранением."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'Принтер не подтвердил начало печати ({}). Печать ещё может начаться: проверьте принтер, прежде чем запускать её снова.'

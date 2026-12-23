@@ -686,6 +686,7 @@ translations:
   Bed Screws: ベッドネジ
   Bed Temp: ベッド温度
   Bed Temperature: ベッド温度
+  Bed check sensitivity: "ベッドチェックの感度"
   Bed check turned off: 'ベッドチェックをオフにしました'
   Bed clear · Start next: 'ベッド空き · 次を開始'
   'Bed cooling, spools still on the bed:': 'ベッド冷却中、スプールはまだベッドの上です:'
@@ -2665,9 +2666,12 @@ translations:
   Hide Firmware Noise: ファームウェアノイズを非表示
   Hide Temperature Reports: 温度レポートを非表示
   Hide the on-screen keyboard while a USB keyboard is attached: USBキーボード接続中は画面キーボードを非表示にする
+  High: "高"
   High Flow needs a 0.4 mm nozzle: "High Flowには0.4 mmノズルが必要です"
   High Fly: '雲の上'
   High Water Mark: 最大値
+  High flags a problem sooner: "高いほど問題を早く検出します"
+  High flags objects on the bed sooner: "高いほどベッド上の物体を早く検出します"
   High-temp: '高温'
   Hold anywhere to cancel: どこかを長押ししてキャンセル
   Hold slicer prints that do not fit: '合わないスライサーの印刷を保留'
@@ -3303,6 +3307,7 @@ translations:
   Loud: "大きな音"
   Loud and hot at times.: ときどき大きな音がして高温になります。
   Loud at times.: ときどき大きな音がします。
+  Low: "低"
   Low Memory: メモリ不足
   Lower: 下げる
   Lower bed: "ベッドを下げる"
@@ -5375,6 +5380,7 @@ translations:
   Spaghetti Detection: スパゲッティ検出
   Spaghetti detected: スパゲッティを検出しました
   Spaghetti detected (%d%%): スパゲッティを検出しました（%d%%）
+  Spaghetti sensitivity: "スパゲッティ検出の感度"
   Speaker: スピーカー
   Speed: 速度
   Speed & Flow in mm/s: "速度とフローを mm/s で表示"
@@ -6084,6 +6090,8 @@ translations:
   The printer could not work out where to resume.: プリンターは再開位置を特定できませんでした。
   The printer did not change its bed check: 'プリンターはベッドチェックを変更しませんでした'
   'The printer did not change its bed check: {}': 'プリンターはベッドチェックを変更しませんでした：{}'
+  The printer did not change its detection level: "プリンターは検出レベルを変更しませんでした"
+  'The printer did not change its detection level: {}': "プリンターは検出レベルを変更しませんでした：{}"
   The printer did not confirm the calibration.: "プリンターがキャリブレーションを確認しませんでした。"
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "プリンターが変更を確認しなかったため、保存されている可能性があります。もう一度保存する前に設定を確認してください。"
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'プリンターが印刷開始を確認しませんでした ({})。まだ開始する可能性があります。もう一度開始する前にプリンターを確認してください。'
