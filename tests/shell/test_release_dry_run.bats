@@ -169,8 +169,10 @@ make_fixture() {
         --dir "$REL" --base-url "${BASE}releases/v$VERSION" \
         --output "$R2/beta/manifest.json" >/dev/null
     cp "$R2/beta/manifest.json" "$R2/dev/manifest.json"
-    echo sig > "$R2/beta/manifest.json.minisig"
-    echo sig > "$R2/dev/manifest.json.minisig"
+    for ch in beta dev; do
+        echo sig > "$R2/$ch/manifest.json.minisig"
+        echo sig > "$R2/$ch/manifest.json.pqsig"
+    done
 }
 
 verify() {
@@ -244,10 +246,10 @@ verify() {
 @test "verifier fails when a channel's manifest signature never reached R2" {
     command -v jq >/dev/null || skip "jq not installed"
     make_fixture
-    rm "$R2/dev/manifest.json.minisig"
+    rm "$R2/dev/manifest.json.pqsig"
     verify
     [ "$status" -eq 1 ]
-    [[ "$output" == *"dev/manifest.json.minisig missing from R2"* ]] || fail "$output"
+    [[ "$output" == *"dev/manifest.json.pqsig missing from R2"* ]] || fail "$output"
 }
 
 @test "verifier fails when a platform's zip never reached R2" {
