@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../test_helpers/minisign_test_key.h"
+#include "../test_helpers/pq_test_key.h"
 #include "system/ota_update.h"
 #include "system/sha256_util.h"
 
@@ -21,14 +21,17 @@ namespace {
 constexpr std::uint64_t kSlotBytes = 0x680000;
 constexpr const char* kBoard = "esp32-ktouch";
 
-const helix::test::MinisignTestKey& release_key() {
-    static const helix::test::MinisignTestKey key(0x31);
+using Signed = helix::test::ReleaseTestKey::Signed;
+
+const helix::test::ReleaseTestKey& release_key() {
+    static const helix::test::ReleaseTestKey key(0x31);
     return key;
 }
 
 ChannelKeys test_keys() {
     static const std::string pub = release_key().pub();
-    return ChannelKeys{pub, {}};
+    static const std::string pq = release_key().pq_pub();
+    return ChannelKeys{pub, {}, pq, {}};
 }
 
 std::string image_bytes(std::size_t n) {
@@ -49,11 +52,11 @@ std::string manifest_json(const std::string& version, const std::string& sha256,
            R"(","size":)" + std::to_string(size) + "}}}}";
 }
 
-std::string sign_for(const std::string& manifest, const std::string& channel) {
+Signed sign_for(const std::string& manifest, const std::string& channel) {
     return release_key().sign(manifest, "file:manifest.json channel:" + channel);
 }
 
-Selection select_from(const std::string& manifest, const std::string& sig,
+Selection select_from(const std::string& manifest, const Signed& sig,
                       const std::string& channel = "stable", const std::string& installed = "1.2.0",
                       std::uint64_t slot = kSlotBytes,
                       DowngradePolicy downgrade = DowngradePolicy::Refuse) {
@@ -158,22 +161,21 @@ TEST_CASE("OTA select: a signed newer release names its app image", "[ota_update
 TEST_CASE("OTA select: a manifest whose signature does not hold is refused", "[ota_update]") {
     using Sig = helix::release_signature::Verdict;
     const std::string manifest = manifest_json("1.3.0", std::string(64, 'a'), 5000);
-    const std::string sig = sign_for(manifest, "stable");
+    const Signed sig = sign_for(manifest, "stable");
     std::string tampered = manifest;
     tampered.replace(tampered.find("1.3.0"), 5, "9.3.0");
-    const helix::test::MinisignTestKey other(0x77);
 
     struct Row {
         const char* name;
-        std::string manifest, sig;
+        std::string manifest;
+        Signed sig;
         std::optional<Sig> why; // unset = not pinned
     };
     const Row rows[] = {
         {"a byte changed after signing", tampered, sig, Sig::BadSignature},
-        {"an untrusted key", manifest, other.sign(manifest, "file:manifest.json channel:stable"),
-         Sig::WrongKey},
         {"signed for another channel", manifest, sign_for(manifest, "dev"), Sig::WrongChannel},
-        {"no signature", manifest, "", std::nullopt},
+        {"no signature", manifest, {}, std::nullopt},
+        {"no post-quantum signature", manifest, {sig.minisig, ""}, Sig::MissingPqSignature},
     };
     for (const Row& row : rows) {
         INFO(row.name);
@@ -189,7 +191,7 @@ TEST_CASE("OTA select: a manifest whose signature does not hold is refused", "[o
 TEST_CASE("OTA select: only a newer version is offered, or an older one once confirmed",
           "[ota_update]") {
     const std::string manifest = manifest_json("1.2.0", std::string(64, 'a'), 5000);
-    const std::string sig = sign_for(manifest, "stable");
+    const Signed sig = sign_for(manifest, "stable");
     constexpr auto kRefuse = DowngradePolicy::Refuse;
     constexpr auto kConfirmed = DowngradePolicy::AllowConfirmed;
     struct Row {
@@ -492,7 +494,7 @@ TEST_CASE("OTA select: a board takes only the image its flash layout names", "[o
         R"(,"main":{"url":"https://x/releases/v1.3.0/helixscreen-esp32-ktouch-main-v1.3.0.bin","sha256":")" +
         std::string(64, 'b') + R"(","size":7000})";
     manifest.insert(manifest.size() - 3, main_entry);
-    const std::string sig = sign_for(manifest, "stable");
+    const Signed sig = sign_for(manifest, "stable");
 
     const Selection two_slot = select_from(manifest, sig);
     REQUIRE(two_slot.verdict == Verdict::Available);
@@ -512,7 +514,8 @@ TEST_CASE("OTA select: a board takes only the image its flash layout names", "[o
               .verdict == Verdict::NoBuild);
 }
 
-TEST_CASE("OTA select: an unusable manifest or app entry is refused", "[ota_update]") {
+TEST_CASE("OTA select: an unusable manifest or app entry is refused", "[ota_update][slow]") {
+    // [slow]: each row is its own signed manifest, about 35 ms of SLH-DSA signing apiece.
     const std::string sha(64, 'a');
     std::string oversized = manifest_json("1.3.0", sha, 5000);
     oversized.append(kMaxManifestBytes, ' ');

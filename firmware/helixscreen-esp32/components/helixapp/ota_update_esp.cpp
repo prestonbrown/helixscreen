@@ -127,15 +127,17 @@ void run_update(const char* channel) {
 
     const std::string mirror = CONFIG_HELIX_OTA_MIRROR_URL;
     const std::string manifest_url = channel_manifest_url(mirror, channel);
-    std::string manifest, signature, error;
+    std::string manifest, minisig, pqsig, error;
     if (!fetch_small(manifest_url, kMaxManifestBytes, manifest, error) ||
-        !fetch_small(manifest_url + ".minisig", kMaxSignatureBytes, signature, error)) {
+        !fetch_small(manifest_url + ".minisig", kMaxSignatureBytes, minisig, error) ||
+        !fetch_small(manifest_url + std::string(helix::release_signature::kPqSignatureSuffix),
+                     kMaxPqSignatureBytes, pqsig, error)) {
         spdlog::error("[OTA] {}: {}", manifest_url, error);
         return;
     }
 
     const Selection sel =
-        select_release(manifest, signature, channel, helix::esp::trusted_release_keys(),
+        select_release(manifest, {minisig, pqsig}, channel, helix::esp::trusted_release_keys(),
                        HELIX_VERSION, kBoardKey, slot->size, DowngradePolicy::Refuse, kImageKey);
     if (sel.verdict != Verdict::Available) {
         if (sel.verdict == Verdict::BadSignature) {

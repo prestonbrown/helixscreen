@@ -9,6 +9,7 @@
 //   GET  /install.sh  - Install script
 //   GET  /{channel}/manifest.json                    - Release manifest
 //   GET  /{channel}/manifest.json.minisig            - The manifest's minisign signature
+//   GET  /{channel}/manifest.json.pqsig              - The manifest's post-quantum signatures
 //   GET  /verify/{platform}/{sha256}/helix-verify    - install.sh's pinned signature checker
 //   GET  /{channel}/helixscreen-*.tar.gz             - Release tarball (by channel)
 //   GET  /releases/{version}/helixscreen-*.tar.gz    - Release tarball (by version)
@@ -174,10 +175,10 @@ function resolvePath(path: string): ResolvedPath | null {
       };
     }
 
-    // {channel}/manifest.json.minisig: replaced with the manifest, so cached no longer than it.
-    // install.sh fetches it over the same transport as the manifest and refuses a manifest
-    // whose signature is present and wrong.
-    if (filename === "manifest.json.minisig") {
+    // {channel}/manifest.json.minisig and .pqsig: replaced with the manifest, so cached no
+    // longer than it. install.sh fetches both over the same transport as the manifest and
+    // refuses a manifest whose signatures are present and wrong.
+    if (filename === "manifest.json.minisig" || filename === "manifest.json.pqsig") {
       return {
         r2Key: trimmed,
         contentType: "text/plain",

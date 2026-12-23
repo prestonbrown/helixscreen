@@ -163,15 +163,15 @@ bench-only values there, never in a committed file:
 | `CONFIG_HELIX_FAULT_CRASH_HOST` | Abort when connected to a matching host, to exercise the boot crash guard (#1750) |
 | `CONFIG_HELIX_NET_HIL` / `CONFIG_HELIX_HTTP_HIL` | Test-only transport and HTTP-lane probes |
 | `CONFIG_HELIX_ASSET_CHECK=n` | Mount whatever the asset partition holds instead of checking it against the app's built-in asset hash (section "Flashing") |
-| `CONFIG_HELIX_OTA_MIRROR_URL` / `CONFIG_HELIX_OTA_TEST_PUBKEY` | Point over-the-air updates at a local mirror and trust a throwaway minisign key, for a bench test (section "Over-the-air updates") |
+| `CONFIG_HELIX_OTA_MIRROR_URL` / `CONFIG_HELIX_OTA_TEST_PUBKEY` / `CONFIG_HELIX_OTA_TEST_PQ_PUBKEYS` | Point over-the-air updates at a local mirror and trust a throwaway minisign key and its post-quantum key lines (space-separated), for a bench test (section "Over-the-air updates") |
 | `CONFIG_HELIX_BENCH_ABORT_BEFORE_CONFIRM=y` | A newly installed image aborts instead of confirming itself, so the recovery app's fallback runs on the bench |
 
 `HELIX_SDKCONFIG_OVERLAY=<file>` layers one more file last; the debug-heap build uses it.
 
 A bench build without a local toolchain comes from the esp32-build workflow by hand, on any branch but `main` and
 `release/`: `gh workflow run esp32-build.yml --ref <branch> -f bench_pubkey=<RW... line> -f
-bench_mirror=http://<host>:<port> -f bench_version=<version> [-f bench_abort_before_confirm=true]`. It writes the
-key, the mirror and the abort into both apps' `sdkconfig.local` on the runner, builds the app to report
+bench_pq_pubkeys="<the two lines of its .pq.pub, space-separated>" -f bench_mirror=http://<host>:<port> -f bench_version=<version> [-f bench_abort_before_confirm=true]`. It writes the
+keys, the mirror and the abort into both apps' `sdkconfig.local` on the runner, builds the app to report
 `bench_version` (the label the mirror serves it under, as a release's image reports its tag), and uploads
 `esp32-flash-set-BENCH`, kept one day. The inputs show in the public run log: only the test public key and the
 mirror URL go there.

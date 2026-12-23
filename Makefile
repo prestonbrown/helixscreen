@@ -454,6 +454,15 @@ MONOCYPHER_INC := -isystem $(MONOCYPHER_DIR)
 MONOCYPHER_SRCS := $(wildcard $(MONOCYPHER_DIR)/*.c)
 MONOCYPHER_OBJS := $(patsubst $(MONOCYPHER_DIR)/%.c,$(OBJ_DIR)/monocypher/%.o,$(MONOCYPHER_SRCS))
 
+# ML-DSA-87 (mldsa-native) and SLH-DSA-SHAKE-256s (slhdsa-c): the post-quantum signatures on
+# release manifests. Verify only; lib/mldsa-native/helix_mldsa_config.h sets ML-DSA's options.
+MLDSA_DIR := lib/mldsa-native/mldsa
+SLHDSA_DIR := lib/slhdsa-c
+PQ_CFLAGS := -DMLD_CONFIG_FILE='"mldsa-native/helix_mldsa_config.h"' -isystem lib
+PQ_SRCS := $(MLDSA_DIR)/mldsa_native.c \
+           $(addprefix $(SLHDSA_DIR)/,slh_dsa.c slh_shake.c sha3_api.c sha3_f1600.c)
+PQ_OBJS := $(addprefix $(OBJ_DIR)/pq/,$(notdir $(PQ_SRCS:.c=.o)))
+
 # libyuv (YUV scale + convert): only the timelapse player's YUV converter uses it,
 # and only the Android app and the unit tests build that (mk/tests.mk). The C
 # row functions are enough for tests, so no SIMD files and no inline assembly.
@@ -1645,6 +1654,8 @@ PRINT_COMPILE_RULES := \
 	$(LV_MARKDOWN_DIR)/%.c=LV_MARKDOWN_COMPILE \
 	$(QUIRC_DIR)/%.c=QUIRC_COMPILE \
 	$(MONOCYPHER_DIR)/%.c=MONOCYPHER_COMPILE \
+	$(MLDSA_DIR)/%.c=PQ_COMPILE \
+	$(SLHDSA_DIR)/%.c=PQ_COMPILE \
 	$(LIBYUV_DIR)/%.cc=LIBYUV_COMPILE \
 	$(VTERM_DIR)/%.c=VTERM_COMPILE \
 	$(LUA_DIR)/%.c=LUA_COMPILE \

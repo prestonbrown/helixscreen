@@ -1170,8 +1170,16 @@ else
 # repeating it changes link order. $(SDL2_LIB) is the same (empty with a system
 # SDL2): the app's link builds it, and a tree that only runs tests never links
 # the app.
+# ML-DSA-87 with signing, under its own symbol prefix, for the test key that signs manifests at
+# run time (tests/test_helpers/pq_test_key.h).
+TEST_MLDSA_SIGNER_OBJ := $(OBJ_DIR)/pq/test_mldsa_signer.o
+$(TEST_MLDSA_SIGNER_OBJ): $(MLDSA_DIR)/mldsa_native.c $(TEST_DIR)/test_helpers/mldsa_test_signer_config.h $(ABI_STAMP) $(FLAGS_STAMP)
+	$(Q)mkdir -p $(dir $@)
+	$(ECHO) "$(CYAN)[CC]$(RESET) $< (test signer)"
+	$(Q)$(CC) $(SUBMODULE_CFLAGS) -DMLD_CONFIG_FILE='"mldsa_test_signer_config.h"' -I$(TEST_DIR)/test_helpers -isystem lib -c $< -o $@
+
 TEST_LINK_INPUTS = $(TEST_CORE_DEPS) $(TEST_LVGL_DEPS) $(TEST_APP_OBJS) $(TEST_TOOL_OBJS) \
-                   $(DNS_RESOLV_OBJ) $(TEST_EVDEV_OBJ) $(MOCK_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(MONOCYPHER_OBJS) $(VTERM_OBJS) \
+                   $(DNS_RESOLV_OBJ) $(TEST_EVDEV_OBJ) $(MOCK_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(MONOCYPHER_OBJS) $(PQ_OBJS) $(TEST_MLDSA_SIGNER_OBJ) $(VTERM_OBJS) \
                    $(LIBYUV_OBJS) $(LUA_OBJS) $(FONT_OBJS) $(OBJCPP_OBJS) \
                    $(SDL2_LIB) $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(TEST_PLATFORM_DEPS)
 

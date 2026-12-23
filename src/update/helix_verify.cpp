@@ -15,12 +15,12 @@ namespace helix::verify_cli {
 
 namespace {
 
-constexpr size_t kMaxFileBytes = 4u << 20; // a channel manifest is a few KB
+constexpr size_t kMaxFileBytes = 4u << 20; // a channel manifest is a few KB, a .pqsig ~28 KB
 
 void usage(const char* prog) {
     std::fprintf(stderr,
                  "usage: %s manifest <channel> <manifest.json> <manifest.json.minisig> "
-                 "[--key <base64>]\n"
+                 "<manifest.json.pqsig> [--key <base64> --pq-keys <file>]\n"
                  "       %s version-compare <A> <B>\n",
                  prog, prog);
 }
@@ -85,44 +85,56 @@ int version_compare(const char* prog, const char* a, const char* b, std::FILE* o
 int helix_verify_main(int argc, const char* const* argv, std::FILE* out) {
     const char* prog = argc > 0 && argv[0] ? argv[0] : "helix-verify";
     const char* key = nullptr;
+    const char* pq_keys_path = nullptr;
     std::vector<const char*> args;
     for (int i = 1; i < argc; ++i) {
-        if (std::strcmp(argv[i], "--key") == 0) {
-            if (i + 1 >= argc || key != nullptr) {
+        const bool is_key = std::strcmp(argv[i], "--key") == 0;
+        if (is_key || std::strcmp(argv[i], "--pq-keys") == 0) {
+            const char*& slot = is_key ? key : pq_keys_path;
+            if (i + 1 >= argc || slot != nullptr) {
                 usage(prog);
                 return kExitUsage;
             }
-            key = argv[++i];
+            slot = argv[++i];
             continue;
         }
         args.push_back(argv[i]);
     }
+    const bool own_keys = key != nullptr || pq_keys_path != nullptr;
 
-    if (args.size() == 3 && std::strcmp(args[0], "version-compare") == 0 && key == nullptr)
+    if (args.size() == 3 && std::strcmp(args[0], "version-compare") == 0 && !own_keys)
         return version_compare(prog, args[1], args[2], out);
 
-    if (args.size() != 4 || std::strcmp(args[0], "manifest") != 0 || args[1][0] == '\0') {
+    if (args.size() != 5 || std::strcmp(args[0], "manifest") != 0 || args[1][0] == '\0') {
         usage(prog);
         return kExitUsage;
     }
-    if (key != nullptr && key[0] == '\0') {
-        std::fprintf(stderr, "%s: --key is empty\n", prog);
+    // A test key replaces every compiled-in key, so it comes as a pair or not at all.
+    if (own_keys && (key == nullptr || key[0] == '\0' || pq_keys_path == nullptr)) {
+        std::fprintf(stderr, "%s: --key and --pq-keys go together\n", prog);
         return kExitUsage;
     }
 
     std::string manifest;
     std::string minisig;
+    std::string pqsig;
+    std::string pq_keys;
     bool done = false;
-    int rc = read_or_report(prog, args[2], manifest, &done);
-    if (done)
-        return rc;
-    rc = read_or_report(prog, args[3], minisig, &done);
-    if (done)
-        return rc;
+    for (const auto& [path, dest] :
+         {std::pair{args[2], &manifest}, std::pair{args[3], &minisig}, std::pair{args[4], &pqsig},
+          std::pair{pq_keys_path, &pq_keys}}) {
+        if (path == nullptr)
+            continue;
+        const int rc = read_or_report(prog, path, *dest, &done);
+        if (done)
+            return rc;
+    }
 
     namespace rs = helix::release_signature;
-    const rs::ChannelKeys keys = key != nullptr ? rs::ChannelKeys{key, {}} : rs::kTrustedKeys;
-    const rs::Verdict verdict = rs::verify_channel_manifest(manifest, minisig, args[1], keys);
+    const rs::ChannelKeys keys =
+        own_keys ? rs::ChannelKeys{key, {}, pq_keys, {}} : rs::kTrustedKeys;
+    const rs::Verdict verdict =
+        rs::verify_channel_manifest(manifest, {minisig, pqsig}, args[1], keys);
     if (verdict != rs::Verdict::Ok) {
         std::fprintf(stderr, "%s\n", rs::describe(verdict));
         return kExitRefused;

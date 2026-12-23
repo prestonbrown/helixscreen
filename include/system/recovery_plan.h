@@ -271,7 +271,8 @@ struct RequestSelection {
 /// app's decision, so the version is not ranked again against what ota_0 holds (a build between
 /// releases reports a version that ranks above the next prerelease); the manifest must verify
 /// and serve exactly the pinned image.
-RequestSelection select_requested(std::string_view manifest, std::string_view minisig,
+RequestSelection select_requested(std::string_view manifest,
+                                  const release_signature::Signatures& sigs,
                                   std::string_view channel,
                                   const release_signature::ChannelKeys& keys,
                                   std::string_view board_key, std::uint64_t slot_bytes,

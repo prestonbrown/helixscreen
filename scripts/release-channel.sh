@@ -38,6 +38,7 @@ DEFAULT_FILE="${SCRIPT_DIR}/../RELEASE_CHANNEL"
 
 FILE="$DEFAULT_FILE"
 DEV_PUBKEY="${SCRIPT_DIR}/../.github/release-minisign-dev.pub"
+DEV_PQ_PUBKEY="${SCRIPT_DIR}/../.github/release-pq-dev.pub"
 FIELD=""
 TAG=""
 
@@ -54,6 +55,9 @@ Options:
   --dev-pubkey PATH
                  The dev-channel public key file (default:
                  .github/release-minisign-dev.pub)
+  --dev-pq-pubkey PATH
+                 The dev-channel post-quantum public key file (default:
+                 .github/release-pq-dev.pub)
   --field FIELD  Print just one value: channel | channels | prerelease | signing
   -h, --help     Show this help
 
@@ -78,7 +82,7 @@ Stable does NOT publish to dev. The dev channel follows the devel line, whose
 alphas of the next minor outrank every stable release of the current one.
 
 Signing key (docs/devel/RELEASE_SIGNING.md):
-  dev   the channels are exactly "dev", the dev public key file holds a key,
+  dev   the channels are exactly "dev", both dev public key files hold keys,
         and the tag (when given) is an alpha, vX.Y.Z-alpha.N[.more]. Signed
         in the release-signing-dev environment, which needs no reviewer.
   main  everything else. Signed in release-signing, behind its reviewer.
@@ -100,6 +104,11 @@ while [ $# -gt 0 ]; do
         --dev-pubkey)
             DEV_PUBKEY="${2:-}"
             [ -n "$DEV_PUBKEY" ] || { echo "error: --dev-pubkey requires a path" >&2; exit 2; }
+            shift 2
+            ;;
+        --dev-pq-pubkey)
+            DEV_PQ_PUBKEY="${2:-}"
+            [ -n "$DEV_PQ_PUBKEY" ] || { echo "error: --dev-pq-pubkey requires a path" >&2; exit 2; }
             shift 2
             ;;
         --field)
@@ -190,13 +199,16 @@ fi
 
 # Which key signs the manifests. The dev key may sign only a release that
 # publishes to dev and nothing else: clients trust it on the dev channel alone,
-# and its environment admits alpha tags without a reviewer. Until the dev public
-# key is committed (a key line, RW plus 54 base64 characters), every release
-# signs with the release key, so clients learn the dev key before anything is
-# signed with it.
+# and its environment admits alpha tags without a reviewer. Until both dev
+# public key files are committed (a minisign key line, RW plus 54 base64
+# characters, and post-quantum key lines in place of the placeholder), every
+# release signs with the release key, so clients learn the dev keys before
+# anything is signed with them.
 SIGNING="main"
 if [ "$CHANNELS" = "dev" ] && [ -f "$DEV_PUBKEY" ] \
-    && sed -n 2p "$DEV_PUBKEY" | grep -Eq '^RW[A-Za-z0-9+/]{54}$'; then
+    && sed -n 2p "$DEV_PUBKEY" | grep -Eq '^RW[A-Za-z0-9+/]{54}$' \
+    && [ -f "$DEV_PQ_PUBKEY" ] && ! grep -q '^untrusted comment: placeholder' "$DEV_PQ_PUBKEY" \
+    && [ "$(grep -vc '^untrusted comment:' "$DEV_PQ_PUBKEY")" -ge 2 ]; then
     case "$TAG" in
         "") SIGNING="dev" ;;
         v*-alpha.*) SIGNING="dev" ;;

@@ -51,46 +51,78 @@ int run(std::vector<std::string> args) {
     return helix_verify_main(static_cast<int>(argv.size()), argv.data());
 }
 
-} // namespace
-
-TEST_CASE("helix-verify accepts a good prehashed signature by the given key", "[helix_verify]") {
-    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), fixture_path("good.minisig"),
-               "--key", key_of("test.pub")}) == kExitVerified);
-    // --key may come before the subcommand too.
-    CHECK(run({"--key", key_of("test.pub"), "manifest", "dev", fixture_path("manifest.json"),
-               fixture_path("good.minisig")}) == kExitVerified);
+// `manifest <channel> <manifest> <sig>.minisig <sig>.pqsig`, then @p keys' arguments.
+int verify(const std::string& channel, const std::string& manifest, const std::string& sig,
+           std::vector<std::string> keys) {
+    std::vector<std::string> args{"manifest", channel, manifest, fixture_path(sig + ".minisig"),
+                                  fixture_path(sig + ".pqsig")};
+    args.insert(args.end(), keys.begin(), keys.end());
+    return run(args);
 }
 
-TEST_CASE("helix-verify refuses a signature by another key", "[helix_verify]") {
-    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), fixture_path("other.minisig"),
-               "--key", key_of("test.pub")}) == kExitRefused);
-    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), fixture_path("good.minisig"),
-               "--key", key_of("other.pub")}) == kExitRefused);
+// `--key <line> --pq-keys <file>` for the fixture key pair @p name ("test").
+std::vector<std::string> keys(const std::string& name) {
+    return {"--key", key_of(name + ".pub"), "--pq-keys", fixture_path(name + ".pq.pub")};
+}
+
+} // namespace
+
+TEST_CASE("helix-verify accepts good signatures by the given keys", "[helix_verify]") {
+    const auto manifest = fixture_path("manifest.json");
+    CHECK(verify("dev", manifest, "good", keys("test")) == kExitVerified);
+    // The keys may come before the subcommand too.
+    auto args = keys("test");
+    for (const char* a : {"manifest", "dev"})
+        args.push_back(a);
+    args.push_back(manifest);
+    args.push_back(fixture_path("good.minisig"));
+    args.push_back(fixture_path("good.pqsig"));
+    CHECK(run(args) == kExitVerified);
+}
+
+TEST_CASE("helix-verify refuses signatures by other keys", "[helix_verify]") {
+    const auto manifest = fixture_path("manifest.json");
+    CHECK(verify("dev", manifest, "other", keys("test")) == kExitRefused);
+    CHECK(verify("dev", manifest, "good", keys("other")) == kExitRefused);
+    // The right minisign key with another post-quantum pair, and the other way round.
+    CHECK(verify("dev", manifest, "good",
+                 {"--key", key_of("test.pub"), "--pq-keys", fixture_path("other.pq.pub")}) ==
+          kExitRefused);
+    CHECK(verify("dev", manifest, "good",
+                 {"--key", key_of("other.pub"), "--pq-keys", fixture_path("test.pq.pub")}) ==
+          kExitRefused);
 }
 
 TEST_CASE("helix-verify trusts only its compiled-in keys without --key", "[helix_verify]") {
-    // Signed by a throwaway key, so the compiled-in release and dev keys refuse it.
-    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), fixture_path("good.minisig")}) ==
+    // Signed by throwaway keys, so the compiled-in release and dev keys refuse them.
+    CHECK(verify("dev", fixture_path("manifest.json"), "good", {}) == kExitRefused);
+    CHECK(verify("stable", fixture_path("stable_manifest.json"), "stable_manifest", {}) ==
           kExitRefused);
-    CHECK(run({"manifest", "stable", fixture_path("stable_manifest.json"),
-               fixture_path("stable_manifest.minisig")}) == kExitRefused);
 }
 
 TEST_CASE("helix-verify reports usage errors and unreadable files apart from refusals",
           "[helix_verify]") {
     const auto manifest = fixture_path("manifest.json");
     const auto sig = fixture_path("good.minisig");
+    const auto pqsig = fixture_path("good.pqsig");
     const auto key = key_of("test.pub");
+    const auto pq = fixture_path("test.pq.pub");
     CHECK(run({}) == kExitUsage);
-    CHECK(run({"verify", "dev", manifest, sig}) == kExitUsage);
-    CHECK(run({"manifest", "dev", manifest}) == kExitUsage);
-    CHECK(run({"manifest", "", manifest, sig, "--key", key}) == kExitUsage);
-    CHECK(run({"manifest", "dev", manifest, sig, "--key"}) == kExitUsage);
-    CHECK(run({"manifest", "dev", manifest, sig, "--key", ""}) == kExitUsage);
-    CHECK(run({"manifest", "dev", manifest, sig, "--key", key, "--key", key}) == kExitUsage);
-    CHECK(run({"manifest", "dev", "/nonexistent/manifest.json", sig, "--key", key}) == kExitUsage);
-    CHECK(run({"manifest", "dev", manifest, "/nonexistent/manifest.json.minisig", "--key", key}) ==
+    CHECK(run({"verify", "dev", manifest, sig, pqsig}) == kExitUsage);
+    CHECK(run({"manifest", "dev", manifest, sig}) == kExitUsage);
+    CHECK(run({"manifest", "", manifest, sig, pqsig, "--key", key, "--pq-keys", pq}) == kExitUsage);
+    CHECK(run({"manifest", "dev", manifest, sig, pqsig, "--key"}) == kExitUsage);
+    CHECK(run({"manifest", "dev", manifest, sig, pqsig, "--key", "", "--pq-keys", pq}) ==
           kExitUsage);
+    // A test key replaces every compiled-in key, so one without the other is refused.
+    CHECK(run({"manifest", "dev", manifest, sig, pqsig, "--key", key}) == kExitUsage);
+    CHECK(run({"manifest", "dev", manifest, sig, pqsig, "--pq-keys", pq}) == kExitUsage);
+    CHECK(run({"manifest", "dev", manifest, sig, pqsig, "--key", key, "--key", key, "--pq-keys",
+               pq}) == kExitUsage);
+    CHECK(run({"manifest", "dev", "/nonexistent/manifest.json", sig, pqsig, "--key", key,
+               "--pq-keys", pq}) == kExitUsage);
+    CHECK(run({"manifest", "dev", manifest, sig, "/nonexistent/manifest.json.pqsig", "--key", key,
+               "--pq-keys", pq}) == kExitUsage);
 }
 
 TEST_CASE("helix-verify version-compare orders by the app's semver precedence", "[helix_verify]") {
@@ -144,18 +176,21 @@ TEST_CASE("helix-verify refuses a manifest with one changed byte", "[helix_verif
     REQUIRE(manifest.size() > 10);
     manifest[10] = manifest[10] == 'x' ? 'y' : 'x';
     const auto tampered = dir.write("manifest.json", manifest);
-    CHECK(run({"manifest", "dev", tampered, fixture_path("good.minisig"), "--key",
-               key_of("test.pub")}) == kExitRefused);
+    CHECK(verify("dev", tampered, "good", keys("test")) == kExitRefused);
 }
 
 TEST_CASE("helix-verify refuses a malformed, legacy or other-channel signature", "[helix_verify]") {
     ScratchDir dir;
-    const auto garbage = dir.write("bad.minisig", "untrusted comment: x\nnot base64\n");
-    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), garbage, "--key",
-               key_of("test.pub")}) == kExitRefused);
-    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), fixture_path("legacy.minisig"),
-               "--key", key_of("test.pub")}) == kExitRefused);
-    // good.minisig names channel:dev in its trusted comment.
-    CHECK(run({"manifest", "stable", fixture_path("manifest.json"), fixture_path("good.minisig"),
-               "--key", key_of("test.pub")}) == kExitRefused);
+    const auto manifest = fixture_path("manifest.json");
+    const auto garbage = dir.write("bad.sig", "untrusted comment: x\nnot base64\n");
+    auto args = keys("test");
+    for (const auto& sigs : {std::vector<std::string>{garbage, fixture_path("good.pqsig")},
+                             std::vector<std::string>{fixture_path("good.minisig"), garbage}}) {
+        std::vector<std::string> call{"manifest", "dev", manifest, sigs[0], sigs[1]};
+        call.insert(call.end(), args.begin(), args.end());
+        CHECK(run(call) == kExitRefused);
+    }
+    CHECK(verify("dev", manifest, "legacy", keys("test")) == kExitRefused);
+    // good.minisig and good.pqsig name channel:dev in their trusted comment.
+    CHECK(verify("stable", manifest, "good", keys("test")) == kExitRefused);
 }

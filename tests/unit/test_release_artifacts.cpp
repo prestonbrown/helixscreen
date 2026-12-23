@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2025-2026 356C LLC
 
-#include "../test_helpers/minisign_test_key.h"
+#include "../test_helpers/pq_test_key.h"
 #include "core/file_io.h"
 #include "system/release_page.h"
 #include "system/release_signature.h"
@@ -13,14 +13,17 @@
 #include <sstream>
 #include <string>
 #include <system_error>
+#include <utility>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using helix::release_signature::ChannelKeys;
+using helix::release_signature::Signatures;
 using helix::release_signature::Verdict;
 using helix::release_signature::verify;
 using helix::release_signature::verify_channel_manifest;
-using TestKey = helix::test::MinisignTestKey;
+using TestKey = helix::test::ReleaseTestKey;
 using helix::release_page_url;
 
 namespace {
@@ -130,12 +133,108 @@ TEST_CASE("release signature: the compiled-in key is the one release.yml verifie
           std::string(helix::release_signature::kReleasePublicKey));
 }
 
-TEST_CASE("release signature: the dev key is trusted on the dev channel only",
+TEST_CASE(
+    "release signature: the compiled-in post-quantum keys are the ones release.yml signs with",
+    "[release_signature]") {
+    // sign-release-manifest.sh checks every .pqsig against these files; the header may stay
+    // empty only while a file is still the placeholder, and then nothing verifies.
+    for (const auto& [file, compiled] :
+         {std::pair{".github/release-pq.pub", helix::release_signature::kReleasePqKeys},
+          std::pair{".github/release-pq-dev.pub", helix::release_signature::kDevPqKeys}}) {
+        INFO(file);
+        const std::string pub = read_file(file);
+        if (pub.find("untrusted comment: placeholder") == std::string::npos) {
+            CHECK(pub == std::string(compiled));
+        } else {
+            CHECK(compiled.empty());
+        }
+    }
+}
+
+TEST_CASE("release signature: a manifest needs both post-quantum signatures by trusted keys",
           "[release_signature]") {
+    const TestKey release(1);
+    const TestKey other(3);
+    const std::string release_pub = release.pub();
+    const std::string release_pq = release.pq_pub();
+    const ChannelKeys keys{release_pub, "", release_pq, ""};
+    const std::string manifest = R"({"version":"9.9.9","assets":{}})";
+    const auto good = release.sign(manifest, channel_comment("stable"));
+    const auto lines = [](const std::string& text) {
+        std::vector<std::string> out;
+        std::stringstream ss(text);
+        for (std::string line; std::getline(ss, line);)
+            out.push_back(line);
+        return out;
+    };
+    const auto join = [](const std::vector<std::string>& ls) {
+        std::string out;
+        for (const auto& l : ls)
+            out += l + "\n";
+        return out;
+    };
+    const auto pq = lines(good.pqsig); // untrusted, trusted, M8, S1
+    REQUIRE(pq.size() == 4);
+    const auto other_pq = lines(other.pq().sign(manifest, channel_comment("stable")));
+
+    struct Row {
+        const char* name;
+        std::string pqsig;
+        Verdict verdict;
+    };
+    const Row rows[] = {
+        {"both signatures", good.pqsig, Verdict::Ok},
+        {"lines in either order, an unknown algorithm skipped",
+         join({pq[0], pq[1], "WFgAAAAAAAAAAA==", pq[3], pq[2]}), Verdict::Ok},
+        {"no .pqsig", "", Verdict::MissingPqSignature},
+        {"ML-DSA only", join({pq[0], pq[1], pq[2]}), Verdict::MissingPqSignature},
+        {"SLH-DSA only", join({pq[0], pq[1], pq[3]}), Verdict::MissingPqSignature},
+        {"ML-DSA by an untrusted key", join({pq[0], pq[1], other_pq[2], pq[3]}), Verdict::WrongKey},
+        {"SLH-DSA by an untrusted key", join({pq[0], pq[1], pq[2], other_pq[3]}),
+         Verdict::WrongKey},
+        {"a line repeated", join({pq[0], pq[1], pq[2], pq[2], pq[3]}),
+         Verdict::MalformedPqSignature},
+        {"made for another channel",
+         join({pq[0], "trusted comment: " + channel_comment("beta"), pq[2], pq[3]}),
+         Verdict::PqCommentMismatch},
+        {"an HTML error page", "<html>404</html>", Verdict::MalformedPqSignature},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(verify_channel_manifest(manifest, {good.minisig, row.pqsig}, "stable", keys) ==
+              row.verdict);
+    }
+    // One changed byte in either signature, by the trusted keys, in the trusted comment.
+    for (const size_t line : {size_t{2}, size_t{3}}) {
+        auto changed = pq;
+        auto& c = changed[line][changed[line].size() / 2];
+        c = c == 'A' ? 'B' : 'A';
+        INFO("line " << line);
+        CHECK(verify_channel_manifest(manifest, {good.minisig, join(changed)}, "stable", keys) ==
+              Verdict::BadSignature);
+    }
+    // Post-quantum signatures do not stand in for the minisign one.
+    CHECK(verify_channel_manifest(
+              manifest, {other.ed().sign(manifest, channel_comment("stable")), good.pqsig},
+              "stable", keys) == Verdict::WrongKey);
+    // Keys that lack an algorithm, or are not key lines, trust nothing.
+    const std::string ml_only = join({lines(release_pq)[0], lines(release_pq)[1]});
+    for (const std::string& bad : {std::string(), ml_only, std::string("RWQ=")}) {
+        CHECK(verify_channel_manifest(manifest, good, "stable",
+                                      ChannelKeys{release_pub, "", bad, ""}) ==
+              Verdict::MalformedPqKey);
+    }
+}
+
+TEST_CASE("release signature: the dev key is trusted on the dev channel only",
+          "[release_signature][slow]") {
+    // [slow]: six SLH-DSA signatures, about 35 ms each.
     const TestKey release(1);
     const TestKey dev(2);
     const std::string release_pub = release.pub();
     const std::string dev_pub = dev.pub();
+    const std::string release_pq = release.pq_pub();
+    const std::string dev_pq = dev.pq_pub();
     const std::string manifest = R"({"version":"9.9.9","assets":{}})";
     const std::string tampered = R"({"version":"9.9.8","assets":{}})";
     constexpr auto kOk = Verdict::Ok;
@@ -171,11 +270,21 @@ TEST_CASE("release signature: the dev key is trusted on the dev channel only",
         INFO((row.key == &dev ? "dev" : "release")
              << " key, signed for " << row.signed_for << ", checked on " << row.checked_on
              << (row.dev_trusted ? "" : ", no dev key"));
-        const ChannelKeys keys{release_pub,
-                               row.dev_trusted ? std::string_view(dev_pub) : std::string_view()};
-        const std::string sig = row.key->sign(manifest, channel_comment(row.signed_for));
+        const ChannelKeys keys{
+            release_pub, row.dev_trusted ? std::string_view(dev_pub) : std::string_view(),
+            release_pq, row.dev_trusted ? std::string_view(dev_pq) : std::string_view()};
+        const auto sig = row.key->sign(manifest, channel_comment(row.signed_for));
         CHECK(verify_channel_manifest(manifest, sig, row.checked_on, keys) == row.valid);
         CHECK(verify_channel_manifest(tampered, sig, row.checked_on, keys) == row.changed);
+    }
+    // The dev key's post-quantum halves beside a release-key minisig: dev only.
+    const ChannelKeys keys{release_pub, dev_pub, release_pq, dev_pq};
+    for (const char* channel : {"stable", "dev"}) {
+        INFO("release minisig, dev .pqsig, on " << channel);
+        const std::string minisig = release.sign(manifest, channel_comment(channel)).minisig;
+        const std::string pqsig = dev.pq().sign(manifest, channel_comment(channel));
+        CHECK(verify_channel_manifest(manifest, Signatures{minisig, pqsig}, channel, keys) ==
+              (std::string_view(channel) == "dev" ? kOk : kKey));
     }
 }
 
@@ -195,10 +304,12 @@ TEST_CASE("release signature: the compiled-in dev key is the one release.yml sig
 }
 
 TEST_CASE("release signature: a per-release manifest is bound to its tag and its channels",
-          "[release_signature][2237]") {
+          "[release_signature][2237][slow]") {
+    // [slow]: one SLH-DSA signature per trusted comment, about 35 ms each.
     const TestKey release(1);
     const std::string release_pub = release.pub();
-    const ChannelKeys keys{release_pub, ""};
+    const std::string release_pq = release.pq_pub();
+    const ChannelKeys keys{release_pub, "", release_pq, ""};
     const std::string manifest = R"({"version":"1.2.0","tag":"v1.2.0","assets":{}})";
     auto sign = [&](const std::string& comment) { return release.sign(manifest, comment); };
 
@@ -240,7 +351,9 @@ TEST_CASE("release signature: a per-release manifest takes the channel manifests
     const TestKey dev(2);
     const std::string release_pub = release.pub();
     const std::string dev_pub = dev.pub();
-    const ChannelKeys keys{release_pub, dev_pub};
+    const std::string release_pq = release.pq_pub();
+    const std::string dev_pq = dev.pq_pub();
+    const ChannelKeys keys{release_pub, dev_pub, release_pq, dev_pq};
     const std::string manifest = R"({"version":"1.2.0","tag":"v1.2.0","assets":{}})";
     const std::string comment = "file:release-manifest.json tag:v1.2.0 channels:stable,beta,dev";
 

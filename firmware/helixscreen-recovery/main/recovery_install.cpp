@@ -27,10 +27,12 @@ const char* const kTag = "recovery_install";
 using esp::handoff::kBoardKey;
 using esp::handoff::kImageKey;
 constexpr std::size_t kChunkBytes = 4096;
-// A manifest is parsed in internal RAM: its text, a JSON tree about as large again, and slack.
-// A read that would leave less than this much free per byte, plus kHeapFloor, is refused before
-// it starts, so a large reply from the network cannot exhaust the heap.
+// A manifest is parsed in internal RAM: its text, a JSON tree about as large again, and slack. A
+// signature file is held as text and decoded once. A read that would leave less than this much
+// free per byte, plus kHeapFloor, is refused before it starts, so a large reply from the network
+// cannot exhaust the heap.
 constexpr std::size_t kParseBytesPerByte = 3;
+constexpr std::size_t kDecodeBytesPerByte = 2;
 constexpr std::size_t kHeapFloor = 32 * 1024;
 
 constexpr char kNamespace[] = "recovery";
@@ -46,7 +48,8 @@ constexpr char kKeyRetryGrant[] = "retry_ok";
 constexpr char kKeyUnconfirmed[] = "unconfirmed";
 constexpr char kKeyDoing[] = "doing";
 
-bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std::string& error) {
+bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std::string& error,
+                 std::size_t bytes_per_byte = kParseBytesPerByte) {
     esp::EspHttpSource source;
     std::int64_t length = -1;
     if (!source.open(url, length, error))
@@ -61,7 +64,7 @@ bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std
         return false;
     }
     const std::size_t want = static_cast<std::size_t>(length);
-    if (heap_caps_get_free_size(MALLOC_CAP_8BIT) < want * kParseBytesPerByte + kHeapFloor ||
+    if (heap_caps_get_free_size(MALLOC_CAP_8BIT) < want * bytes_per_byte + kHeapFloor ||
         heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) <= want) {
         error = "not enough memory to read " + url;
         return false;
@@ -203,11 +206,17 @@ std::optional<recovery::InstallRecord> read_record(const char* key) {
 
 namespace {
 
-bool fetch_channel(const std::string& channel, std::string& manifest, std::string& signature,
-                   std::string& error) {
+struct ChannelFetch {
+    std::string manifest, minisig, pqsig;
+};
+
+bool fetch_channel(const std::string& channel, ChannelFetch& out, std::string& error) {
     const std::string url = ota::channel_manifest_url(CONFIG_HELIX_OTA_MIRROR_URL, channel);
-    return fetch_small(url, ota::kMaxRecoveryManifestBytes, manifest, error) &&
-           fetch_small(url + ".minisig", ota::kMaxSignatureBytes, signature, error);
+    return fetch_small(url, ota::kMaxRecoveryManifestBytes, out.manifest, error) &&
+           fetch_small(url + ".minisig", ota::kMaxSignatureBytes, out.minisig, error,
+                       kDecodeBytesPerByte) &&
+           fetch_small(url + std::string(release_signature::kPqSignatureSuffix),
+                       ota::kMaxPqSignatureBytes, out.pqsig, error, kDecodeBytesPerByte);
 }
 
 // The manifest is parsed in internal RAM (recovery has no PSRAM); the lowest free heap since boot
@@ -236,13 +245,13 @@ std::optional<ota::Selection> select_from_channel(const std::string& channel, st
         error = "the flash has no app slot";
         return std::nullopt;
     }
-    std::string manifest, signature;
-    if (!fetch_channel(channel, manifest, signature, error))
+    ChannelFetch f;
+    if (!fetch_channel(channel, f, error))
         return std::nullopt;
-    const ota::Selection sel =
-        ota::select_release(manifest, signature, channel, esp::trusted_release_keys(), "0.0.0",
-                            kBoardKey, slot->size, ota::DowngradePolicy::AllowConfirmed, kImageKey);
-    log_heap(channel, manifest.size());
+    const ota::Selection sel = ota::select_release(
+        f.manifest, {f.minisig, f.pqsig}, channel, esp::trusted_release_keys(), "0.0.0", kBoardKey,
+        slot->size, ota::DowngradePolicy::AllowConfirmed, kImageKey);
+    log_heap(channel, f.manifest.size());
     describe_refusal(channel, sel, error);
     return sel;
 }
@@ -254,13 +263,13 @@ select_requested(const std::string& channel, const recovery::RequestPin& pin, st
         error = "the flash has no app slot";
         return std::nullopt;
     }
-    std::string manifest, signature;
-    if (!fetch_channel(channel, manifest, signature, error))
+    ChannelFetch f;
+    if (!fetch_channel(channel, f, error))
         return std::nullopt;
-    recovery::RequestSelection sel =
-        recovery::select_requested(manifest, signature, channel, esp::trusted_release_keys(),
-                                   kBoardKey, slot->size, kImageKey, pin);
-    log_heap(channel, manifest.size());
+    recovery::RequestSelection sel = recovery::select_requested(
+        f.manifest, {f.minisig, f.pqsig}, channel, esp::trusted_release_keys(), kBoardKey,
+        slot->size, kImageKey, pin);
+    log_heap(channel, f.manifest.size());
     describe_refusal(channel, sel.selection, error);
     return sel;
 }

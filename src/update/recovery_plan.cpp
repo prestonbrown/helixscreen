@@ -313,14 +313,15 @@ ReinstallChoice choose_reinstall(const ReinstallFacts& facts) {
     return out;
 }
 
-RequestSelection select_requested(std::string_view manifest, std::string_view minisig,
+RequestSelection select_requested(std::string_view manifest,
+                                  const release_signature::Signatures& sigs,
                                   std::string_view channel,
                                   const release_signature::ChannelKeys& keys,
                                   std::string_view board_key, std::uint64_t slot_bytes,
                                   std::string_view image_key, const RequestPin& pin) {
     RequestSelection out;
     out.selection =
-        ota::select_release(manifest, minisig, channel, keys, "0.0.0", board_key, slot_bytes,
+        ota::select_release(manifest, sigs, channel, keys, "0.0.0", board_key, slot_bytes,
                             ota::DowngradePolicy::AllowConfirmed, image_key);
     if (out.selection.verdict != ota::Verdict::Available)
         out.check = RequestCheck::Refused;

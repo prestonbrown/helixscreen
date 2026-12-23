@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The update checker trusts a channel manifest only once its minisign signature verifies
-// (docs/devel/RELEASE_SIGNING.md). Fixtures: tests/fixtures/release_signing/README.md.
+// The update checker trusts a channel manifest only once its minisign and post-quantum signatures
+// verify (docs/devel/RELEASE_SIGNING.md). Fixtures: tests/fixtures/release_signing/README.md.
 
 #include "../test_helpers/loopback_http_server.h"
 #include "../test_helpers/minisign_test_key.h"
@@ -43,10 +43,33 @@ std::string test_key(const std::string& pub_file = "test.pub") {
     return pub.substr(first + 1, pub.find('\n', first + 1) - first - 1);
 }
 
-// The fixtures are signed for the dev channel by the test key, which stands in for the release
-// key; no dev key.
-helix::release_signature::ChannelKeys test_keys(const std::string& release) {
-    return {release, ""};
+// The text of the post-quantum .pub fixture paired with minisign key @p name ("test").
+const std::string& pq_keys(const std::string& name) {
+    static std::map<std::string, std::string> loaded;
+    auto& text = loaded[name];
+    if (text.empty())
+        text = fixture(name + ".pq.pub");
+    return text;
+}
+
+// The fixtures are signed for the dev channel by the test keys, which stand in for the release
+// keys; no dev keys.
+helix::release_signature::ChannelKeys test_keys(std::string_view release, std::string_view pq) {
+    return {release, "", pq, ""};
+}
+
+// Both signature files of fixture @p name ("good" for good.minisig and good.pqsig), served.
+helix::FetchedSignatures served(const std::string& name) {
+    return {200, fixture(name + ".minisig"), 200, fixture(name + ".pqsig")};
+}
+
+// update_urls.json naming the keys of fixture pair @p name, after @p url_fields.
+std::string update_urls_json(const std::string& url_fields, const std::string& name) {
+    std::string pq = pq_keys(name);
+    for (size_t at = 0; (at = pq.find('\n', at)) != std::string::npos; at += 2)
+        pq.replace(at, 1, "\\n");
+    return "{" + url_fields + R"(, "release_pubkey": ")" + test_key(name + ".pub") +
+           R"(", "release_pq_pubkeys": ")" + pq + R"("})";
 }
 
 // Waits for the started check to leave Checking.
@@ -70,35 +93,42 @@ TEST_CASE("signed manifest: unsigned or badly signed manifests are refused untou
     info.version = "sentinel";
     std::string error;
     const std::string key = test_key();
-    const auto keys = test_keys(key);
+    const auto keys = test_keys(key, pq_keys("test"));
 
     SECTION("no signature served") {
-        CHECK_FALSE(helix::parse_signed_release_manifest(manifest, 404, "Not Found", "dev", keys,
-                                                         info, error, kPi));
+        CHECK_FALSE(helix::parse_signed_release_manifest(
+            manifest, {404, "Not Found", 404, "Not Found"}, "dev", keys, info, error, kPi));
         CHECK(error.find("not signed") != std::string::npos);
     }
     SECTION("signature unreachable") {
         CHECK_FALSE(
-            helix::parse_signed_release_manifest(manifest, 0, "", "dev", keys, info, error, kPi));
+            helix::parse_signed_release_manifest(manifest, {}, "dev", keys, info, error, kPi));
+    }
+    SECTION("only the minisign signature served") {
+        auto sigs = served("good");
+        sigs.pqsig_status = 404;
+        CHECK_FALSE(
+            helix::parse_signed_release_manifest(manifest, sigs, "dev", keys, info, error, kPi));
+        CHECK(error.find("post-quantum signature HTTP 404") != std::string::npos);
     }
     SECTION("manifest changed after signing") {
         std::string tampered = manifest;
         tampered.replace(tampered.find(kPiZipSha), 64, std::string(64, 'f'));
-        CHECK_FALSE(helix::parse_signed_release_manifest(tampered, 200, fixture("good.minisig"),
-                                                         "dev", keys, info, error, kPi));
+        CHECK_FALSE(helix::parse_signed_release_manifest(tampered, served("good"), "dev", keys,
+                                                         info, error, kPi));
         CHECK(error.find("signature refused") != std::string::npos);
     }
     SECTION("signed by another key") {
-        CHECK_FALSE(helix::parse_signed_release_manifest(manifest, 200, fixture("other.minisig"),
-                                                         "dev", keys, info, error, kPi));
+        CHECK_FALSE(helix::parse_signed_release_manifest(manifest, served("other"), "dev", keys,
+                                                         info, error, kPi));
     }
     SECTION("legacy signature") {
-        CHECK_FALSE(helix::parse_signed_release_manifest(manifest, 200, fixture("legacy.minisig"),
-                                                         "dev", keys, info, error, kPi));
+        CHECK_FALSE(helix::parse_signed_release_manifest(manifest, served("legacy"), "dev", keys,
+                                                         info, error, kPi));
     }
     SECTION("signed for another channel") {
-        CHECK_FALSE(helix::parse_signed_release_manifest(manifest, 200, fixture("good.minisig"),
-                                                         "stable", keys, info, error, kPi));
+        CHECK_FALSE(helix::parse_signed_release_manifest(manifest, served("good"), "stable", keys,
+                                                         info, error, kPi));
         CHECK(error.find("another channel") != std::string::npos);
     }
     CHECK(info.version == "sentinel");
@@ -108,23 +138,25 @@ TEST_CASE("signed manifest: unsigned or badly signed manifests are refused untou
 TEST_CASE("update check verifies the served manifest's signature end to end",
           "[update_checker][signature][slow]") {
     std::string served_manifest = fixture("manifest.json");
-    std::string served_sig;
+    std::string served_sig = "good"; // the signature pair fixture served
     std::atomic<int> sig_requests{0};
     helix::test::LoopbackHttpServer server;
     server.service().GET("/manifest.json", [&served_manifest](HttpRequest*, HttpResponse* resp) {
         return resp->String(served_manifest);
     });
-    server.service().GET("/manifest.json.minisig", [&](HttpRequest*, HttpResponse* resp) {
-        ++sig_requests;
-        return resp->String(served_sig);
-    });
+    for (const std::string ext : {".minisig", ".pqsig"}) {
+        server.service().GET(("/manifest.json" + ext).c_str(),
+                             [&, ext](HttpRequest*, HttpResponse* resp) {
+                                 ++sig_requests;
+                                 return resp->String(fixture(served_sig + ext));
+                             });
+    }
     REQUIRE(server.start());
 
     auto* config = helix::Config::get_instance();
     config->set<int>("/update/channel", 2); // Dev: reads dev_url and skips the rate limiter
-    helix::test::ScopedUpdateUrls urls("helix_sig_check", R"({"dev_url": ")" + server.url("/") +
-                                                              R"(", "release_pubkey": ")" +
-                                                              test_key() + R"("})");
+    helix::test::ScopedUpdateUrls urls(
+        "helix_sig_check", update_urls_json(R"("dev_url": ")" + server.url("/") + "\"", "test"));
 
     auto& checker = UpdateChecker::instance();
     checker.init();
@@ -136,21 +168,19 @@ TEST_CASE("update check verifies the served manifest's signature end to end",
     };
 
     SECTION("a good signature offers the update") {
-        served_sig = fixture("good.minisig");
         REQUIRE(run_check() == UpdateChecker::Status::UpdateAvailable);
         const auto cached = checker.get_cached_update();
         REQUIRE(cached);
         CHECK(helix::release_is_verified(*cached));
     }
     SECTION("a signature by another key is an error") {
-        served_sig = fixture("other.minisig");
+        served_sig = "other";
         REQUIRE(run_check() == UpdateChecker::Status::Error);
         CHECK(checker.get_error_message().find("signature refused") != std::string::npos);
         CHECK_FALSE(checker.get_cached_update());
     }
     SECTION("a manifest over 4 MiB is refused before its signature is asked for") {
         served_manifest = fixture("manifest.json") + std::string(4u << 20, ' ');
-        served_sig = fixture("good.minisig");
         REQUIRE(run_check() == UpdateChecker::Status::Error);
         CHECK(checker.get_error_message().find("too large") != std::string::npos);
         CHECK(sig_requests == 0);
@@ -169,15 +199,17 @@ TEST_CASE("update check holds each published channel to its own signed channel",
                              [](HttpRequest*, HttpResponse* resp) {
                                  return resp->String(fixture("manifest.json"));
                              });
-        server.service().GET(
-            (std::string("/") + channel + "/manifest.json.minisig").c_str(),
-            [](HttpRequest*, HttpResponse* resp) { return resp->String(fixture("good.minisig")); });
+        for (const char* ext : {".minisig", ".pqsig"}) {
+            server.service().GET((std::string("/") + channel + "/manifest.json" + ext).c_str(),
+                                 [ext](HttpRequest*, HttpResponse* resp) {
+                                     return resp->String(fixture(std::string("good") + ext));
+                                 });
+        }
     }
     REQUIRE(server.start());
 
-    helix::test::ScopedUpdateUrls urls("helix_sig_channel", R"({"r2_url": ")" + server.url("/") +
-                                                                R"(", "release_pubkey": ")" +
-                                                                test_key() + R"("})");
+    helix::test::ScopedUpdateUrls urls(
+        "helix_sig_channel", update_urls_json(R"("r2_url": ")" + server.url("/") + "\"", "test"));
     auto* config = helix::Config::get_instance();
     auto& checker = UpdateChecker::instance();
     checker.init();
@@ -214,17 +246,18 @@ TEST_CASE("a Beta check offers the stable release when it is newer than the beta
                              [channel](HttpRequest*, HttpResponse* resp) {
                                  return resp->String(fixture(channel + "_manifest.json"));
                              });
-        server.service().GET(("/" + channel + "/manifest.json.minisig").c_str(),
-                             [channel](HttpRequest*, HttpResponse* resp) {
-                                 return resp->String(fixture(channel + "_manifest.minisig"));
-                             });
+        for (const std::string ext : {".minisig", ".pqsig"}) {
+            server.service().GET(("/" + channel + "/manifest.json" + ext).c_str(),
+                                 [channel, ext](HttpRequest*, HttpResponse* resp) {
+                                     return resp->String(fixture(channel + "_manifest" + ext));
+                                 });
+        }
     }
     REQUIRE(server.start());
 
-    helix::test::ScopedUpdateUrls urls("helix_beta_reads_stable",
-                                       R"({"r2_url": ")" + server.url("/") +
-                                           R"(", "release_pubkey": ")" + test_key("channels.pub") +
-                                           R"("})");
+    helix::test::ScopedUpdateUrls urls(
+        "helix_beta_reads_stable",
+        update_urls_json(R"("r2_url": ")" + server.url("/") + "\"", "channels"));
     auto* config = helix::Config::get_instance();
     config->set<int>("/update/channel", 1);
     auto& checker = UpdateChecker::instance();
@@ -283,10 +316,12 @@ struct FakeGithub {
         };
     }
 
+    /// @p manifest and the signature pair fixture @p sig ("release_manifest").
     void serve(const std::string& manifest, const std::string& sig,
                const std::string& url = kGithubV99) {
         files[url] = manifest;
-        files[url + ".minisig"] = sig;
+        files[url + ".minisig"] = fixture(sig + ".minisig");
+        files[url + ".pqsig"] = fixture(sig + ".pqsig");
     }
 };
 
@@ -294,7 +329,7 @@ struct FakeGithub {
 // string outlives every ChannelKeys viewing it.
 helix::release_signature::ChannelKeys release_keys() {
     static const std::string key = test_key("release.pub");
-    return test_keys(key);
+    return test_keys(key, pq_keys("release"));
 }
 
 } // namespace
@@ -302,7 +337,7 @@ helix::release_signature::ChannelKeys release_keys() {
 TEST_CASE("GitHub fallback: a release's signed manifest makes it installable",
           "[update_checker][signature][2237]") {
     FakeGithub github;
-    github.serve(fixture("release_manifest.json"), fixture("release_manifest.minisig"));
+    github.serve(fixture("release_manifest.json"), "release_manifest");
 
     for (const char* channel : {"stable", "beta"}) {
         CAPTURE(channel);
@@ -320,28 +355,30 @@ TEST_CASE("GitHub fallback: a release's signed manifest makes it installable",
     CHECK(github.requested.front() == kGithubV99);
     CHECK(github.limits ==
           std::map<std::string, size_t>{{kGithubV99, 4u << 20},
-                                        {std::string(kGithubV99) + ".minisig", 1024}});
+                                        {std::string(kGithubV99) + ".minisig", 1024},
+                                        {std::string(kGithubV99) + ".pqsig", 64 * 1024}});
 }
 
 TEST_CASE("GitHub fallback: a dev-key release manifest vouches on the dev channel only",
           "[update_checker][signature]") {
     static const std::string release_key = test_key("release.pub");
     static const std::string dev_key = test_key("dev.pub");
-    const helix::release_signature::ChannelKeys keys{release_key, dev_key};
+    const helix::release_signature::ChannelKeys keys{release_key, dev_key, pq_keys("release"),
+                                                     pq_keys("dev")};
     const auto check = [&keys](const char* sig, const char* channel) {
         FakeGithub github;
-        github.serve(fixture("release_manifest.json"), fixture(sig));
+        github.serve(fixture("release_manifest.json"), sig);
         return helix::verify_github_fallback_release(github_api_release(), "1.0.0", channel,
                                                      github.get(), keys, kPi)
             .signature_verified;
     };
-    CHECK(check("release_manifest_devkey.minisig", "dev"));
-    CHECK(check("release_manifest_devkey_stable.minisig", "dev"));
+    CHECK(check("release_manifest_devkey", "dev"));
+    CHECK(check("release_manifest_devkey_stable", "dev"));
     for (const char* channel : {"stable", "beta"}) {
         CAPTURE(channel);
-        CHECK_FALSE(check("release_manifest_devkey.minisig", channel));
+        CHECK_FALSE(check("release_manifest_devkey", channel));
         // The dev key naming stable and beta in its comment buys it nothing there.
-        CHECK_FALSE(check("release_manifest_devkey_stable.minisig", channel));
+        CHECK_FALSE(check("release_manifest_devkey_stable", channel));
     }
 }
 
@@ -500,31 +537,32 @@ TEST_CASE("GitHub fallback: a release without a good signed manifest stays refus
         github.files[kGithubV99] = manifest;
     }
     SECTION("signed for the dev channel only") {
-        github.serve(manifest, fixture("release_manifest_dev.minisig"));
+        github.serve(manifest, "release_manifest_dev");
     }
     SECTION("signed for stable and beta, checked on dev") {
-        github.serve(manifest, fixture("release_manifest.minisig"));
+        github.serve(manifest, "release_manifest");
         channel = "dev";
     }
     SECTION("signed for another release") {
-        github.serve(manifest, fixture("release_manifest_other_tag.minisig"));
+        github.serve(manifest, "release_manifest_other_tag");
     }
     SECTION("signed for this tag over a manifest describing another release") {
-        github.serve(fixture("release_manifest_v98.json"), fixture("release_manifest_v98.minisig"));
+        github.serve(fixture("release_manifest_v98.json"), "release_manifest_v98");
     }
     SECTION("sha256 changed after signing") {
         std::string tampered = manifest;
         const auto pos = tampered.find(kPiGithubZipSha);
         REQUIRE(pos != std::string::npos);
         tampered.replace(pos, 64, std::string(64, 'f'));
-        github.serve(tampered, fixture("release_manifest.minisig"));
+        github.serve(tampered, "release_manifest");
     }
     SECTION("signed by a key this build does not trust") {
-        github.serve(manifest, fixture("release_manifest.minisig"));
-        keys = test_keys(other_key);
+        github.serve(manifest, "release_manifest");
+        keys = test_keys(other_key, pq_keys("test"));
     }
     SECTION("an oversized signature") {
-        github.serve(manifest, fixture("release_manifest.minisig") + std::string(1100, '\n'));
+        github.serve(manifest, "release_manifest");
+        github.files[std::string(kGithubV99) + ".minisig"] += std::string(1100, '\n');
     }
 
     const auto info = helix::verify_github_fallback_release(github_api_release(), "1.0.0", channel,

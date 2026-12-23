@@ -46,6 +46,9 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `generate-whatsnew.sh` | Writes the Play Store "What's new" file from `android/whatsnew/<version>.txt` |
 | `changelog-section.sh` | Prints one version's `CHANGELOG.md` section; the one extractor every publisher uses |
 | `unwrap-markdown.py` | `[FILE]`: joins soft-wrapped markdown lines (stdin to stdout), leaving fences, tables, headings and blockquotes alone. Release.yml pipes the GitHub body, Discord post and manifest notes through it. Tests: `tests/python/test_unwrap_markdown.py` |
+| `sign-release-manifest.sh` | Signs each channel manifest and a release's own manifest (`.minisig` and `.pqsig`) in CI and checks every signature before upload |
+| `lib/pq_sign.sh` | The `.pqsig` post-quantum signer and key-line helpers (OpenSSL 3.5); sourced by the signing scripts |
+| `gen-pq-release-keys.sh` | Offline: a release or dev key's ML-DSA-87 and SLH-DSA-SHAKE-128f halves, their `.github/release-pq*.pub` and the header literal |
 | `generate-upload-keystore.sh` | One-time Android upload keystore generation; output in `~/.android-keystore/`, never the tree |
 
 ### Performance Measurement

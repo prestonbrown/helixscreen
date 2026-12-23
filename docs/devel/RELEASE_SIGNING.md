@@ -12,6 +12,40 @@ trusted comment (`file:manifest.json channel:<channel>`) is covered by the signa
 signature, and the update checker requires it to be exactly that, naming the channel it
 fetched, so a manifest signed for one channel (or for several) is refused on another.
 
+## Post-quantum signatures (#2434)
+
+Beside the `.minisig` every manifest carries `<manifest>.pqsig`, and clients from 1.2 on refuse a
+manifest unless **all three** signatures verify: the Ed25519 minisig, ML-DSA-87 (FIPS 204, module
+lattices) and SLH-DSA-SHAKE-128f (FIPS 205, hash functions only). The three rest on unrelated
+hard problems, so a forger must break all three. A spare key accepted *instead of* a broken one
+would protect nothing: the forger would keep signing with the broken key. Older clients read
+only the `.minisig`, which is unchanged.
+
+```
+untrusted comment: helixscreen post-quantum signatures
+trusted comment: <exactly the .minisig's trusted comment>
+<base64: "M8" | key id (8) | ML-DSA-87 signature (4627 bytes)>
+<base64: "S1" | key id (8) | SLH-DSA-SHAKE-128f signature (17088 bytes)>
+```
+
+- **What is signed:** SHA-512 of the manifest, then the trusted comment, with the FIPS context
+  string `helixscreen-release-v1`. A `.pqsig` whose comment differs from the `.minisig`'s is
+  refused, so the two cannot be paired across manifests.
+- **Key lines:** base64 of `M8` or `S1`, then the key id (the first 8 bytes of the public key's
+  SHA-512, checked when the key is read), then the public key (2592 or 32 bytes). Each key set
+  holds one line per algorithm; a set missing either trusts nothing.
+- **Unknown tags** are skipped, so a later client can add an algorithm without breaking this
+  one. A tag that appears twice is malformed.
+- **Signing:** OpenSSL 3.5 or later (`scripts/lib/pq_sign.sh`). **Verifying:** `lib/mldsa-native`
+  (verify-only build) and `lib/slhdsa-c` (SHAKE files only), vendored.
+- **SLH-DSA-SHAKE-128f, not a larger set:** its 17 KB signature fits the K-Touch recovery app's
+  heap (no PSRAM, ~132 KB free with WiFi up) and verifies in ~1.3 ms on a desktop; tests sign in
+  ~22 ms. 128-bit security against a quantum computer is the floor NIST sets for it.
+
+Measured on thelio: ML-DSA-87 verify-only is ~10.9 KB of code, 0.12 ms and ~12.5 KB of heap per
+verify; SLH-DSA is ~13.8 KB of code. Each key in § "Two keys" has its post-quantum halves, in the
+same environment, under the same rules.
+
 ## Two keys
 
 | Key | Signs | Trusted by clients on | Environment | Reviewer |
@@ -41,8 +75,11 @@ two steps (§ "Setting it up", step 5).
 | File | Role |
 |------|------|
 | `.github/release-minisign.pub` | The release public key. The release workflow verifies every release-key signature against it before upload |
-| `.github/release-minisign-dev.pub` | The dev public key, or a placeholder while there is none. Release-key signing is unaffected by it; a real key here switches alpha releases to the dev key |
-| `include/system/release_signature.h` | `kReleasePublicKey` and `kDevPublicKey`, the keys compiled into the app; tests pin each equal to its `.pub` once that holds a key |
+| `.github/release-minisign-dev.pub` | The dev public key, or a placeholder while there is none. Release-key signing is unaffected by it; a real key here, with `release-pq-dev.pub`, switches alpha releases to the dev key |
+| `.github/release-pq.pub`, `.github/release-pq-dev.pub` | The release and dev keys' post-quantum public key lines, written by `scripts/gen-pq-release-keys.sh`; placeholders until Preston generates the keys (§ "Setting it up", step 6) |
+| `scripts/lib/pq_sign.sh`, `scripts/gen-pq-release-keys.sh` | The `.pqsig` signer and key-line helpers (OpenSSL 3.5); the offline key generator |
+| `lib/mldsa-native/`, `lib/slhdsa-c/` | The post-quantum verifiers, vendored unmodified (Apache-2.0 / ISC / MIT); our build config is `lib/mldsa-native/helix_mldsa_config.h` |
+| `include/system/release_signature.h` | `kReleasePublicKey`, `kDevPublicKey`, `kReleasePqKeys` and `kDevPqKeys`, the keys compiled into the app; tests pin each equal to its `.pub` once that holds a key |
 | `src/update/release_signature.cpp` | The app's minisign verifier (Monocypher's BLAKE2b and Ed25519) and `verify_channel_manifest()`, the per-channel key and trusted-comment rule |
 | `lib/monocypher/` | Monocypher 4.0.2, vendored unmodified (CC0 / BSD-2) |
 | `src/update/helix_verify.cpp`, `src/helix_verify_main.cpp`, `mk/verify.mk` | `helix-verify`, the same verifier behind a stdio command line, built static per platform for `install.sh` (`make [PLATFORM_TARGET=<p>] verify`) |
@@ -335,6 +372,35 @@ succeeds, `publish-release` publishes the draft and posts to Discord, and only t
 `verify-release-assets`, `publish-android` and `notify-website` run. An alpha signed with the
 dev key does not wait: it runs in `release-signing-dev` straight through.
 
+### 6. The post-quantum keys
+
+Four new keys: an ML-DSA-87 and an SLH-DSA-SHAKE-128f key for the release key, and the same
+pair for the dev key. Generate them offline with OpenSSL 3.5 or later (`openssl version`),
+outside the repository:
+
+```bash
+scripts/gen-pq-release-keys.sh main ~/.helixscreen-release-key/pq
+scripts/gen-pq-release-keys.sh dev  ~/.helixscreen-release-key/pq
+```
+
+Each run writes the two private keys (mode 600), writes `.github/release-pq.pub` or
+`release-pq-dev.pub`, proves the pair by signing and verifying a probe, and prints the C++
+literal for `kReleasePqKeys` / `kDevPqKeys` in `include/system/release_signature.h`. Commit the
+two `.pub` files and the header together (the pin test fails on either alone), then set the
+secrets and back the four `.pem` files up offline beside the minisign keys:
+
+```bash
+R=prestonbrown/helixscreen; K=~/.helixscreen-release-key/pq
+gh secret set HELIX_RELEASE_MLDSA_KEY  --env release-signing     -R $R < $K/main-mldsa87.pem
+gh secret set HELIX_RELEASE_SLHDSA_KEY --env release-signing     -R $R < $K/main-slhdsa-shake-128f.pem
+gh secret set HELIX_DEV_MLDSA_KEY      --env release-signing-dev -R $R < $K/dev-mldsa87.pem
+gh secret set HELIX_DEV_SLHDSA_KEY     --env release-signing-dev -R $R < $K/dev-slhdsa-shake-128f.pem
+```
+
+Until `release-pq.pub` holds keys and the secrets are set, every release fails at "Generate and
+sign channel manifests" with nothing uploaded. `release/1.1` needs the same `.pub` files, signing
+script and workflow steps before it tags again (§ "Rollout order").
+
 ### 5. The dev key
 
 **a. Generate it**, offline, on the machine that holds the release key, with a password:
@@ -459,6 +525,19 @@ A client that requires a signature cannot update from a channel that serves none
    bundle), `HELIX_ALLOW_UNVERIFIED_HTTP=1` no longer overrides anything; use
    `HELIX_ALLOW_UNSIGNED=1` to install without the signature check.
 
+### Post-quantum rollout
+
+A 1.2 client requires a `.pqsig` on every channel it may read, so:
+
+1. The four keys and their secrets (§ "Setting it up", step 6), committed on `main` and
+   `release/1.1`.
+2. The download worker (`server/dl-worker`) deployed with its `manifest.json.pqsig` route.
+3. `release/1.1` gains the signing script and workflow steps (CI only; 1.1 clients keep reading
+   the `.minisig`), and a 1.1.x tag publishes a `.pqsig` on stable.
+4. A 1.2 beta publishes `.pqsig` on beta and dev. A 1.2 beta tagged before step 3 still publishes
+   them, but its users who switch to stable see "not signed" until step 3's tag.
+5. Then 1.2 rc. The easy installer adopts the format before its keys are filled in.
+
 ## Testing
 
 Tests use throwaway keys only (`tests/fixtures/release_signing/README.md`), never the release key.
@@ -469,7 +548,8 @@ Tests use throwaway keys only (`tests/fixtures/release_signing/README.md`), neve
 | `tests/unit/test_update_checker_signature.cpp` (`[update_checker][signature]`) | Unsigned, badly signed and other-channel manifests refused, a good one parsed as verified, a bare GitHub release never installable, and a full check against a loopback server. `[2237]`: the GitHub fallback made installable by a release's signed manifest; refused when missing, unsigned, for another channel or tag, tampered, by another key, oversized, mislabeled, or not newer than the install; the URL built from a release tag only |
 | `tests/unit/test_release_artifacts.cpp` (`[release_signature][2237]`) | `verify_release_manifest()`: the tag and channel binding of the trusted comment, and the channel key rule |
 | `tests/shell/test_release_manifest_signing.bats` | The release and recovery workflows' signing step, upload order, secret gating, and the environment and key for each run mode and signing key; the script's dev-key rules; a release's own manifest: its trusted comment, the flags it needs, never the dev key, attached before the release is public |
-| `tests/shell/test_release_channel.bats` | Which releases resolve to the dev key |
+| `tests/shell/test_release_channel.bats` | Which releases resolve to the dev key, and that both dev `.pub` files must hold keys first |
+| `tests/unit/test_release_artifacts.cpp` (post-quantum cases) | Both PQ signatures required, by trusted keys; either order; an unknown tag skipped, a repeated one malformed; a comment that differs from the `.minisig`'s; a signature over other bytes; key sets missing an algorithm; the compiled-in PQ keys equal their `.pub` files |
 | `tests/unit/test_helix_verify.cpp` (`[helix_verify]`) | helix-verify's exit status: good signature, one changed byte, another key, malformed, legacy and other-channel signatures, a padded oversized manifest refused, compiled-in keys, usage errors and unreadable files; `version-compare` |
 | `tests/shell/test_installer_signature.bats` | install.sh's verdicts, pinned and not, with a stub verifier pinned by hash; an HTTP 404 body read as missing; the latest-release gate; and end-to-end cases (good, one changed byte, compiled-in keys, the downgrade guard) with helix-verify compiled from source against the signing fixtures |
 | `tests/shell/test_detect_tmp_dir.bats` (ownership cases) | A pre-made scratch dir others can write, or a symlink, is never staged in |

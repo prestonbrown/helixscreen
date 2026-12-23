@@ -26,9 +26,11 @@
 /// back). Nothing in a manifest expires; a board that wants to notice would need a trusted clock.
 namespace helix::ota {
 
-/// The largest channel manifest and signature a check reads.
+/// The largest channel manifest and signature files a check reads.
 inline constexpr std::size_t kMaxManifestBytes = 256u * 1024u;
 inline constexpr std::size_t kMaxSignatureBytes = 1024;
+/// A `.pqsig` is two signatures in base64, about 28 KB.
+inline constexpr std::size_t kMaxPqSignatureBytes = 64u * 1024u;
 /// The largest channel manifest the K-Touch's recovery app reads. It has no PSRAM and parses
 /// the manifest in internal RAM, reading one only while the heap holds three times its size
 /// plus 32 KB; with WiFi up about 132 KB is free, so a manifest past about 33 KB would be refused
@@ -78,7 +80,7 @@ struct Selection {
     bool downgrade = false;
 };
 
-/// What a board should do with the manifest @p manifest, signed by @p minisig, of @p channel:
+/// What a board should do with the manifest @p manifest, signed by @p sigs, of @p channel:
 /// the signature must hold for @p channel by @p keys (release_signature::verify_channel_manifest),
 /// the served version must differ from @p installed_version and be newer unless @p downgrade
 /// allows an older one, and the manifest's
@@ -86,13 +88,14 @@ struct Selection {
 /// larger than @p slot_bytes. @p image_key names the image a board's flash layout takes: `app` for
 /// a two-slot board, `main` for the K-Touch's single app slot, so a board never selects an image
 /// built for the other layout.
-Selection select_release(std::string_view manifest, std::string_view minisig,
+Selection select_release(std::string_view manifest, const release_signature::Signatures& sigs,
                          std::string_view channel, const release_signature::ChannelKeys& keys,
                          std::string_view installed_version, std::string_view board_key,
                          std::uint64_t slot_bytes, DowngradePolicy downgrade,
                          std::string_view image_key = "app");
 
-/// `<mirror_base>/<channel>/manifest.json`; its signature is that plus ".minisig".
+/// `<mirror_base>/<channel>/manifest.json`; its signatures are that plus ".minisig" and
+/// ".pqsig".
 std::string channel_manifest_url(std::string_view mirror_base, std::string_view channel);
 
 /// `<mirror_base>/releases/<tag>/<file name>`: where the plain-HTTP mirror serves @p image.

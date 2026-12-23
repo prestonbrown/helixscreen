@@ -20,6 +20,18 @@ config HELIX_OTA_TEST_PUBKEY
         with it set also fetches its asset image from the mirror, as a
         release build does. Supply it
         via a git-ignored sdkconfig.local; empty in every committed config, so
-        it never ships.
+        it never ships. Set it together with HELIX_OTA_TEST_PQ_PUBKEYS:
+        either one alone trusts nothing.
+
+config HELIX_OTA_TEST_PQ_PUBKEYS
+    string "Replace the trusted post-quantum release keys (test only)"
+    default ""
+    help
+        Test-only. The ML-DSA-87 and SLH-DSA-SHAKE-128f key lines of a
+        throwaway key (the .pub file scripts/gen-pq-release-keys.sh writes,
+        without its comment line), separated by a space. They replace both
+        compiled-in post-quantum key sets on every channel, alongside
+        HELIX_OTA_TEST_PUBKEY. Supply it via a git-ignored sdkconfig.local;
+        empty in every committed config, so it never ships.
 
 endmenu

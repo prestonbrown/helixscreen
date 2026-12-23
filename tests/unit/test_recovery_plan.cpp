@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../test_helpers/minisign_test_key.h"
+#include "../test_helpers/pq_test_key.h"
 #include "system/recovery_plan.h"
 #include "system/request_note.h"
 
@@ -206,14 +206,15 @@ TEST_CASE("Recovery plan: only an app that handed off cleanly is promoted to goo
 
 namespace {
 
-const helix::test::MinisignTestKey& release_key() {
-    static const helix::test::MinisignTestKey key(0x31);
+const helix::test::ReleaseTestKey& release_key() {
+    static const helix::test::ReleaseTestKey key(0x31);
     return key;
 }
 
 helix::release_signature::ChannelKeys test_keys() {
     static const std::string pub = release_key().pub();
-    return {pub, {}};
+    static const std::string pq = release_key().pq_pub();
+    return {pub, {}, pq, {}};
 }
 
 std::string main_manifest(const std::string& version, const std::string& sha256,
@@ -227,7 +228,7 @@ std::string main_manifest(const std::string& version, const std::string& sha256,
 RequestSelection select_pinned(const std::string& served_version, const RequestPin& pin) {
     const std::string sha(64, 'a');
     const std::string manifest = main_manifest(served_version, sha, 6705248);
-    const std::string sig = release_key().sign(manifest, "file:manifest.json channel:beta");
+    const auto sig = release_key().sign(manifest, "file:manifest.json channel:beta");
     return select_requested(manifest, sig, "beta", test_keys(), "esp32-ktouch", 0xb80000, "main",
                             pin);
 }
@@ -235,7 +236,8 @@ RequestSelection select_pinned(const std::string& served_version, const RequestP
 } // namespace
 
 TEST_CASE("Recovery plan: a request installs its pinned image whatever build is running",
-          "[recovery_plan]") {
+          "[recovery_plan][slow]") {
+    // [slow]: four signed manifests, about 35 ms of SLH-DSA signing apiece.
     // The app that asked may be a build between releases ("v1.2.0-beta.1-12-gabc1234"), whose
     // version ranks above 1.2.0-beta.2. The pin is its decision; nothing ranks it again, so an
     // older pinned release installs too.
@@ -253,7 +255,7 @@ TEST_CASE("Recovery plan: a request installs its pinned image whatever build is 
 
     // A manifest that does not verify is refused, pin or no pin.
     const std::string manifest = main_manifest("1.2.0-beta.2", pin.sha256, pin.size);
-    const std::string sig = release_key().sign(manifest, "file:manifest.json channel:stable");
+    const auto sig = release_key().sign(manifest, "file:manifest.json channel:stable");
     CHECK(
         select_requested(manifest, sig, "beta", test_keys(), "esp32-ktouch", 0xb80000, "main", pin)
             .check == RequestCheck::Refused);
