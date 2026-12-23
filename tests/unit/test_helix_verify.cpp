@@ -52,8 +52,8 @@ int run(std::vector<std::string> args) {
 }
 
 // `manifest <channel> <manifest> <sig>.minisig <sig>.pqsig`, then @p keys' arguments.
-int verify(const std::string& channel, const std::string& manifest, const std::string& sig,
-           std::vector<std::string> keys) {
+int verify_manifest(const std::string& channel, const std::string& manifest, const std::string& sig,
+                    std::vector<std::string> keys) {
     std::vector<std::string> args{"manifest", channel, manifest, fixture_path(sig + ".minisig"),
                                   fixture_path(sig + ".pqsig")};
     args.insert(args.end(), keys.begin(), keys.end());
@@ -69,7 +69,7 @@ std::vector<std::string> keys(const std::string& name) {
 
 TEST_CASE("helix-verify accepts good signatures by the given keys", "[helix_verify]") {
     const auto manifest = fixture_path("manifest.json");
-    CHECK(verify("dev", manifest, "good", keys("test")) == kExitVerified);
+    CHECK(verify_manifest("dev", manifest, "good", keys("test")) == kExitVerified);
     // The keys may come before the subcommand too.
     auto args = keys("test");
     for (const char* a : {"manifest", "dev"})
@@ -82,14 +82,14 @@ TEST_CASE("helix-verify accepts good signatures by the given keys", "[helix_veri
 
 TEST_CASE("helix-verify refuses signatures by other keys", "[helix_verify]") {
     const auto manifest = fixture_path("manifest.json");
-    CHECK(verify("dev", manifest, "other", keys("test")) == kExitRefused);
-    CHECK(verify("dev", manifest, "good", keys("other")) == kExitRefused);
+    CHECK(verify_manifest("dev", manifest, "other", keys("test")) == kExitRefused);
+    CHECK(verify_manifest("dev", manifest, "good", keys("other")) == kExitRefused);
 }
 
 TEST_CASE("helix-verify trusts only its compiled-in keys without --key", "[helix_verify]") {
     // Signed by throwaway keys, so the compiled-in release and dev keys refuse them.
-    CHECK(verify("dev", fixture_path("manifest.json"), "good", {}) == kExitRefused);
-    CHECK(verify("stable", fixture_path("stable_manifest.json"), "stable_manifest", {}) ==
+    CHECK(verify_manifest("dev", fixture_path("manifest.json"), "good", {}) == kExitRefused);
+    CHECK(verify_manifest("stable", fixture_path("stable_manifest.json"), "stable_manifest", {}) ==
           kExitRefused);
 }
 
@@ -166,7 +166,7 @@ TEST_CASE("helix-verify refuses a manifest with one changed byte", "[helix_verif
     REQUIRE(manifest.size() > 10);
     manifest[10] = manifest[10] == 'x' ? 'y' : 'x';
     const auto tampered = dir.write("manifest.json", manifest);
-    CHECK(verify("dev", tampered, "good", keys("test")) == kExitRefused);
+    CHECK(verify_manifest("dev", tampered, "good", keys("test")) == kExitRefused);
 }
 
 TEST_CASE("helix-verify refuses a malformed, legacy or other-channel signature", "[helix_verify]") {
@@ -178,7 +178,7 @@ TEST_CASE("helix-verify refuses a malformed, legacy or other-channel signature",
     for (const auto& k : keys("test"))
         call.push_back(k);
     CHECK(run(call) == kExitRefused);
-    CHECK(verify("dev", manifest, "legacy", keys("test")) == kExitRefused);
+    CHECK(verify_manifest("dev", manifest, "legacy", keys("test")) == kExitRefused);
     // good.minisig and good.pqsig name channel:dev in their trusted comment.
-    CHECK(verify("stable", manifest, "good", keys("test")) == kExitRefused);
+    CHECK(verify_manifest("stable", manifest, "good", keys("test")) == kExitRefused);
 }
