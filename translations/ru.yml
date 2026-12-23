@@ -1918,6 +1918,7 @@ translations:
   Heat the bed to {}°C: Нагреть стол до {}°C
   Heat the chamber too: Нагреть и камеру
   Heat the extruder to at least {}°C before loading filament: Перед загрузкой филамента нагрейте экструдер минимум до {}°C
+  Heat to %d°C to purge or extrude: 'Нагрейте до %d°C для прочистки или выдавливания'
   Heat to at least %d°C for filament operations: Нагрейте минимум до %d°C для операций с филаментом
   Heat {} above {}°C before resuming: 'Перед возобновлением нагрейте {} выше {}°C'
   Heatbed Temperature: Температура стола

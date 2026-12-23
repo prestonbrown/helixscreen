@@ -3354,14 +3354,27 @@ TEST_CASE_METHOD(SnapmakerFixture,
     // Nothing at the port: the firmware would answer OK without feeding.
     json dry = make_feed_status(0, "wait_insert", /*filament_detected=*/false);
     dry["filament_feed left"]["extruder0"]["module_exist"] = true;
+    dry["filament_motion_sensor e0_filament"] = {{"enabled", true}};
     SnapmakerTestAccess::handle_status(h.backend, dry);
     AmsError empty = AmsErrorHelper::success();
     h.backend.prepare_for_resume(0, [&](const AmsError& err) { empty = err; });
     ResumeRecoveryHarness::drain();
     CHECK_FALSE(empty.success());
     CHECK(empty.suggestion.find("into Feeder 1") != std::string::npos);
+    // With the sensor turned off there is no runout to hold the print for.
+    dry["filament_motion_sensor e0_filament"]["enabled"] = false;
+    SnapmakerTestAccess::handle_status(h.backend, dry);
+    CHECK(h.backend.runout_reload(0) == AmsBackend::RunoutReload::Load);
+    AmsError off{AmsResult::COMMAND_FAILED};
+    h.backend.prepare_for_resume(0, [&](const AmsError& err) { off = err; });
+    ResumeRecoveryHarness::drain();
+    CHECK(off.success());
     CHECK_FALSE(any_script_contains(h.client.gcode_script_history(), "AUTO_FEEDING"));
+    SnapmakerTestAccess::handle_status(
+        h.backend, json{{"filament_motion_sensor e0_filament", {{"enabled", true}}}});
+    CHECK_FALSE(h.backend.feeder_refilled(0));
     SnapmakerTestAccess::handle_status(h.backend, make_feed_status(0, "preload_finish"));
+    CHECK(h.backend.feeder_refilled(0)); // a new spool, not a stuck sensor
 
     bool callback_fired = false;
     AmsError captured{AmsResult::RESUME_REQUIRES_RESTART}; // poison

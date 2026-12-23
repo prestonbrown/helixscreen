@@ -1746,6 +1746,7 @@
   <translation tag="Heat the bed to {}°C" pl="Podgrzej stół do {}°C"/>
   <translation tag="Heat the chamber too" pl="Grzej też komorę"/>
   <translation tag="Heat the extruder to at least {}°C before loading filament" pl="Przed ładowaniem filamentu podgrzej ekstruder do co najmniej {}°C"/>
+  <translation tag="Heat to %d°C to purge or extrude" pl="Nagrzej do %d°C, aby płukać lub wytłaczać"/>
   <translation tag="Heat to at least %d°C for filament operations" pl="Podgrzej do co najmniej %d°C, aby wykonywać operacje na filamencie"/>
   <translation tag="Heat {} above {}°C before resuming" pl="Przed wznowieniem podgrzej {} powyżej {}°C"/>
   <translation tag="Heatbed Temperature" pl="Temperatura stołu"/>

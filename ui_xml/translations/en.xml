@@ -1704,6 +1704,7 @@
   <translation tag="Heat the bed to {}°C" en="Heat the bed to {}°C"/>
   <translation tag="Heat the chamber too" en="Heat the chamber too"/>
   <translation tag="Heat the extruder to at least {}°C before loading filament" en="Heat the extruder to at least {}°C before loading filament"/>
+  <translation tag="Heat to %d°C to purge or extrude" en="Heat to %d°C to purge or extrude"/>
   <translation tag="Heat to at least %d°C for filament operations" en="Heat to at least %d°C for filament operations"/>
   <translation tag="Heat {} above {}°C before resuming" en="Heat {} above {}°C before resuming"/>
   <translation tag="Heatbed Temperature" en="Heatbed Temperature"/>

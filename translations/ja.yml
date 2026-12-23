@@ -1784,6 +1784,7 @@ translations:
   Heat the bed to {}°C: ベッドを {}°C に加熱
   Heat the chamber too: チャンバーも加熱
   Heat the extruder to at least {}°C before loading filament: フィラメントを装填する前に、エクストルーダーを最低 {}°C まで加熱してください
+  Heat to %d°C to purge or extrude: 'パージや押出には%d°Cまで加熱'
   Heat to at least %d°C for filament operations: フィラメント操作には少なくとも %d°C まで加熱してください
   Heat {} above {}°C before resuming: '再開前に{}を{}°C以上に加熱してください'
   Heatbed Temperature: ヒートベッド温度

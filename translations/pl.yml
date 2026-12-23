@@ -1839,6 +1839,7 @@ translations:
   Heat the bed to {}°C: Podgrzej stół do {}°C
   Heat the chamber too: Grzej też komorę
   Heat the extruder to at least {}°C before loading filament: Przed ładowaniem filamentu podgrzej ekstruder do co najmniej {}°C
+  Heat to %d°C to purge or extrude: 'Nagrzej do %d°C, aby płukać lub wytłaczać'
   Heat to at least %d°C for filament operations: Podgrzej do co najmniej %d°C, aby wykonywać operacje na filamencie
   Heat {} above {}°C before resuming: Przed wznowieniem podgrzej {} powyżej {}°C
   Heatbed Temperature: Temperatura stołu

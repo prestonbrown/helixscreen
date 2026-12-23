@@ -664,8 +664,9 @@ buttons and rows are even visible is driven by XML bindings on C++-owned global 
   The message is `runout_refill_message`, which names the head and the feeder to refill;
   `runout_refilled` is 1 once a feeder that read empty holds filament again. The handler sets it
   back to 0 when its dialog closes, so the home tile's dialog keeps the manual row.
-- `runout_by_hand` (0/1) - the head has no feeder in use (`RunoutReload::ByHand`): the message asks
-  for a hand push, over the manual row, and Resume is never held back.
+- `runout_manual_reload` (0/1) - Resume cannot load this head (`RunoutReload::ByHand`, or `Load` on a
+  backend whose other heads load on Resume): the message says how to, over the manual row, and Resume
+  is never held back.
 - `print_state_enum` - also hides the manual row while `== 1` (printing; Load/Unload/Purge mid-print
   destroys the print), and swaps the Close button row for a Cancel Print / Resume Print row while
   `== 2` (paused).

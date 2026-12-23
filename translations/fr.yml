@@ -1900,6 +1900,7 @@ translations:
   Heat the bed to {}°C: Chauffer le plateau à {}°C
   Heat the chamber too: "Chauffer aussi l'enceinte"
   Heat the extruder to at least {}°C before loading filament: Chauffez l'extrudeur à au moins {}°C avant de charger le filament
+  Heat to %d°C to purge or extrude: 'Chauffez à %d°C pour purger ou extruder'
   Heat to at least %d°C for filament operations: Chauffez à au moins %d°C pour les
     opérations sur le filament
   Heat {} above {}°C before resuming: 'Chauffez {} au-dessus de {}°C avant de reprendre'

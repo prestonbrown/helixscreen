@@ -4083,6 +4083,13 @@ class AmsBackend {
         ByHand,   ///< The user pushes filament into the head, then resumes
     };
 
+    /// @p head's feeder holds a spool put in since the head was last loaded, so a
+    /// runout there has new filament waiting rather than a stuck sensor.
+    [[nodiscard]] virtual bool feeder_refilled(int head) const {
+        (void)head;
+        return false;
+    }
+
     /// The runout dialog's question about @p head. recovers_filament_on_resume()
     /// speaks for the whole backend; one head can still have no feeder in use.
     [[nodiscard]] virtual RunoutReload runout_reload(int head) const {

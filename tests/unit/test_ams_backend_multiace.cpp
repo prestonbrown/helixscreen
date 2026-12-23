@@ -1051,6 +1051,8 @@ TEST_CASE_METHOD(MultiAceFixture, "a runout on an engine-fed head refuses Resume
     b.frame(ace_frame("head_mode_4ace.json"));
     b.frame(json{{"print_stats", {{"state", "paused"}}}});
     SnapmakerTestAccess::set_sensor_present(b, 1, false);
+    // The dialog asks for a load too, and holds Resume for no feeder.
+    CHECK(b.runout_reload(1) == AmsBackend::RunoutReload::Load);
     b.sent.clear();
 
     const AmsError held = resume_head(b, 1);

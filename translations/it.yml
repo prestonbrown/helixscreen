@@ -1873,6 +1873,7 @@ translations:
   Heat the bed to {}°C: Riscalda il piano a {}°C
   Heat the chamber too: Riscalda anche la camera
   Heat the extruder to at least {}°C before loading filament: Riscalda l'estrusore ad almeno {}°C prima di caricare il filamento
+  Heat to %d°C to purge or extrude: 'Riscalda a %d°C per spurgare o estrudere'
   Heat to at least %d°C for filament operations: Riscalda ad almeno %d°C per le operazioni
     sul filamento
   Heat {} above {}°C before resuming: 'Riscaldare {} sopra {}°C prima di riprendere'

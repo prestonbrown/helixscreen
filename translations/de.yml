@@ -1884,6 +1884,7 @@ translations:
   Heat the bed to {}°C: Bett auf {}°C heizen
   Heat the chamber too: Kammer ebenfalls heizen
   Heat the extruder to at least {}°C before loading filament: Erhitzen Sie den Extruder vor dem Laden von Filament auf mindestens {}°C
+  Heat to %d°C to purge or extrude: 'Zum Spülen oder Extrudieren auf %d°C heizen'
   Heat to at least %d°C for filament operations: Für Filamentvorgänge auf mindestens
     %d°C aufheizen
   Heat {} above {}°C before resuming: '{} vor dem Fortsetzen über {}°C aufheizen'

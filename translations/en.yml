@@ -1830,6 +1830,7 @@ translations:
   Heat the bed to {}°C: Heat the bed to {}°C
   Heat the chamber too: Heat the chamber too
   Heat the extruder to at least {}°C before loading filament: Heat the extruder to at least {}°C before loading filament
+  Heat to %d°C to purge or extrude: Heat to %d°C to purge or extrude
   Heat to at least %d°C for filament operations: Heat to at least %d°C for filament operations
   Heat {} above {}°C before resuming: Heat {} above {}°C before resuming
   Heatbed Temperature: Heatbed Temperature

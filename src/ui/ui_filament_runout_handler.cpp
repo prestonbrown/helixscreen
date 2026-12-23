@@ -201,13 +201,16 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
             backend ? backend->runout_reload(backend->head_for_slot(slot).value_or(slot))
                     : AmsBackend::RunoutReload::Load;
         const bool autofeed = reload == AmsBackend::RunoutReload::OnResume;
-        if (reload == AmsBackend::RunoutReload::ByHand) {
-            runout_modal_.set_hand_load_guidance(
-                fmt::format("{}: {}", active_slot_head_name_label(*backend, slot),
-                            lv_tr("Push filament into the toolhead by hand, then tap Resume.")));
-            // The push clears the sensor while the user still needs Purge and Resume.
-            user_took_manual_action_ = true;
+        const bool by_hand = reload == AmsBackend::RunoutReload::ByHand;
+        // The other heads of such a backend load on Resume, so this one says how it differs.
+        if (by_hand || (!autofeed && backend && backend->recovers_filament_on_resume())) {
+            runout_modal_.set_manual_reload_guidance(fmt::format(
+                "{}: {}", active_slot_head_name_label(*backend, slot),
+                by_hand ? lv_tr("Push filament into the toolhead by hand, then tap Resume.")
+                        : lv_tr("Load filament to the toolhead, then tap Resume.")));
         }
+        // A hand push clears the sensor while the user still needs Purge and Resume.
+        user_took_manual_action_ = by_hand;
         autofeed_context_ = autofeed;
         runout_modal_.set_autofeed_capable(autofeed);
         spdlog::debug("[FilamentRunoutHandler] Runout dialog autofeed_capable={}", autofeed);
@@ -223,7 +226,8 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
             // immediately on show, then keep it in sync via the observer.
             int present =
                 lv_subject_get_int(AmsState::instance().get_active_tool_port_present_subject());
-            port_was_empty_ = present == 0;
+            port_was_empty_ = present == 0 ||
+                              backend->feeder_refilled(backend->head_for_slot(slot).value_or(slot));
             publish_refill_guidance(present == 0);
             runout_modal_.set_resume_blocked(present == 0);
             // AmsState frees the subject in deinit_subjects(); hold its lifetime.
@@ -503,7 +507,7 @@ void FilamentRunoutHandler::end_guidance() {
     autofeed_context_ = false;
     port_was_empty_ = false;
     runout_modal_.set_resume_blocked(false);
-    runout_modal_.set_hand_load_guidance({});
+    runout_modal_.set_manual_reload_guidance({});
     // The home tile shows this dialog too, with Load, Unload and Purge.
     runout_modal_.set_autofeed_capable(false);
 }

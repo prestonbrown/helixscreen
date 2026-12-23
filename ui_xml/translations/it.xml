@@ -1704,6 +1704,7 @@
   <translation tag="Heat the bed to {}°C" it="Riscalda il piano a {}°C"/>
   <translation tag="Heat the chamber too" it="Riscalda anche la camera"/>
   <translation tag="Heat the extruder to at least {}°C before loading filament" it="Riscalda l&apos;estrusore ad almeno {}°C prima di caricare il filamento"/>
+  <translation tag="Heat to %d°C to purge or extrude" it="Riscalda a %d°C per spurgare o estrudere"/>
   <translation tag="Heat to at least %d°C for filament operations" it="Riscalda ad almeno %d°C per le operazioni sul filamento"/>
   <translation tag="Heat {} above {}°C before resuming" it="Riscaldare {} sopra {}°C prima di riprendere"/>
   <translation tag="Heatbed Temperature" it="Temperatura piano riscaldato"/>
