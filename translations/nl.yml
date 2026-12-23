@@ -1171,7 +1171,7 @@ translations:
   Choose display language: Kies de schermtaal
   Choose head: Kies kop
   Choose how frames are captured during printing: Kies hoe beelden worden vastgelegd tijdens het printen
-  Choose rendering mode for G-code visualization: Kies weergavemodus voor G-code-visualisatie
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "Hoe het G-codevoorbeeld wordt getekend. K1-printers tonen tijdens het printen de miniatuur."
   Choose rendering mode for bed mesh visualization: Kies weergavemodus voor bed mesh-visualisatie
   Choose sound style: Kies geluidsstijl
   ? Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses.
