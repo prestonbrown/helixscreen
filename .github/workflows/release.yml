@@ -72,6 +72,7 @@ jobs:
       uses: actions/download-artifact@v8
       with:
         pattern: helix-verify-*
+        merge-multiple: true
         path: verify-bins
 
     # The installer bundles are generated, never committed. Built once here: the
@@ -273,12 +274,16 @@ jobs:
         sudo chown -R "$(id -u):$(id -g)" build/
         ls -l "build/${{ matrix.platform }}/bin/helix-verify"
         sha256sum "build/${{ matrix.platform }}/bin/helix-verify"
+        mkdir -p "verify-artifact/helix-verify-${{ matrix.platform }}"
+        cp "build/${{ matrix.platform }}/bin/helix-verify" "verify-artifact/helix-verify-${{ matrix.platform }}/"
 
+    # The artifact holds its own helix-verify-<platform>/ folder and the readers merge them all
+    # into verify-bins, so one platform unpacks to the same layout as many.
     - name: Upload helix-verify artifact
       uses: actions/upload-artifact@v7
       with:
         name: helix-verify-${{ matrix.platform }}
-        path: build/${{ matrix.platform }}/bin/helix-verify
+        path: verify-artifact
         if-no-files-found: error
         retention-days: 7
 
@@ -429,6 +434,7 @@ jobs:
       uses: actions/download-artifact@v8
       with:
         pattern: helix-verify-*
+        merge-multiple: true
         path: verify-bins
 
     # The package carries this platform's helix-verify as bin/helix-verify, and its
@@ -1993,6 +1999,7 @@ jobs:
       uses: actions/download-artifact@v8
       with:
         pattern: helix-verify-*
+        merge-multiple: true
         path: verify-bins
 
     - name: Flatten release files
