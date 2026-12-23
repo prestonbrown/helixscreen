@@ -73,12 +73,12 @@ static void android_set_keep_screen_on(bool keep_on) {
     env->CallStaticVoidMethod(cls, method, static_cast<jboolean>(keep_on));
 }
 
-/// Read HelixActivity's onResume counter. Returns 0 when the bridge is
+/// Read HelixActivity's count of resumes and focus gains. Returns 0 when the bridge is
 /// unavailable; both the sleep-entry capture and the idle poll go through this
 /// same function, so a bridge that is uniformly broken reads 0 == 0 and simply
 /// never self-wakes. A bridge that breaks *between* the two reads costs one
 /// spurious wake, which is the harmless direction (the panel is already lit).
-static int android_get_resume_seq() {
+static int android_get_wake_seq() {
     JNIEnv* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
     if (!env)
         return 0;
@@ -87,7 +87,7 @@ static int android_get_resume_seq() {
     if (!cls)
         return 0;
 
-    jmethodID method = env->GetStaticMethodID(cls, "getResumeSeq", "()I");
+    jmethodID method = env->GetStaticMethodID(cls, "getWakeSeq", "()I");
     if (!method) {
         env->ExceptionClear();
         return 0;
@@ -182,6 +182,10 @@ void DisplaySleepController::enter_sleep(int timeout_sec) {
     }
 #endif
     m_display_sleeping = true;
+#ifdef __ANDROID__
+    // Read before anything darkens the screen, so a return during the entry still wakes it.
+    m_wake_seq_at_sleep = android_get_wake_seq();
+#endif
 
     // A tablet Android keeps awake ("Stay awake") would never be darkened by host sleep.
     bool host_never_sleeps = false;
@@ -224,12 +228,6 @@ void DisplaySleepController::enter_sleep(int timeout_sec) {
         // FLAG_KEEP_SCREEN_ON and let Android's own display timeout run. No
         // overlay: a lit black rect would keep the panel on and block the device
         // from ever sleeping, and the app is paused along with the panel.
-        //
-        // The resume counter tells the pause/resume round trip that follows apart
-        // from "still waiting for Android's timeout".
-#ifdef __ANDROID__
-        m_resume_seq_at_sleep = android_get_resume_seq();
-#endif
         set_keep_screen_on(false);
         break;
 
@@ -303,9 +301,6 @@ void DisplaySleepController::follow_host_never_sleeps(bool host_never_sleeps) {
     }
     if (next == SleepMechanism::HostSleep) {
         // The overlay and the dim stay up; Android's own timeout now powers the panel off.
-#ifdef __ANDROID__
-        m_resume_seq_at_sleep = android_get_resume_seq();
-#endif
         set_keep_screen_on(false);
     } else {
         // Android keeps the panel on from here, so darken it ourselves and let touch wake it.
@@ -512,26 +507,25 @@ void DisplaySleepController::tick_decide_and_act() {
     }
 #endif
 
-    // Android host sleep (#1245): Android pauses the app when it powers the panel
-    // down and resumes it when the panel comes back, and neither transition is a
-    // touch — so the activity check below never fires and the display would stay
-    // logically asleep with keep-screen-on still cleared, re-sleeping forever and
-    // never resuming the sleep callbacks. This function only runs while
-    // foregrounded (the run loop short-circuits on m_backgrounded), so a bumped
-    // resume counter means the panel is on again.
+    // The user coming back to the app wakes it, however it sleeps (#1245, #2370): the
+    // panel powered on again, a return from the home screen, the notification shade
+    // closed. None of these is a touch, and the activity on_enter_foreground() reports is
+    // older than kIdleActivityWindowMs by now on a slow tablet, so the check below cannot
+    // be relied on. This function only runs while foregrounded (the run loop
+    // short-circuits on m_backgrounded).
     //
     // The awake case is the matching invariant: the host must never be left free
-    // to sleep while we consider the display awake, whatever path cleared
-    // m_display_sleeping. set_keep_screen_on() is transition-guarded, so an awake
-    // tick costs one member compare.
-    bool resumed_from_host_sleep = false;
+    // to sleep, nor the window dimmed, while we consider the display awake, whatever
+    // path cleared m_display_sleeping. Both setters are transition-guarded, so an
+    // awake tick costs two member compares.
+    bool returned_to_app = false;
     if (!m_display_sleeping) {
         set_keep_screen_on(true);
+        set_window_dim(false);
     }
 #ifdef __ANDROID__
-    else if (m_last_sleep_mechanism == SleepMechanism::HostSleep) {
-        resumed_from_host_sleep =
-            host_sleep_needs_wake(true, m_resume_seq_at_sleep, android_get_resume_seq());
+    else {
+        returned_to_app = android_get_wake_seq() != m_wake_seq_at_sleep;
     }
 #endif
 
@@ -545,7 +539,7 @@ void DisplaySleepController::tick_decide_and_act() {
     in.inhibit_entry = inhibit_sleep_entry;
     in.can_dim = backlight && backlight->supports_dimming();
     in.wake_requested = m_wake_requested;
-    in.host_resumed = resumed_from_host_sleep;
+    in.host_resumed = returned_to_app;
     in.remote_viewer = m_host.remote_viewer_active && m_host.remote_viewer_active();
     in.remote_viewer_arrived = in.remote_viewer && !m_remote_viewer_seen;
     m_remote_viewer_seen = in.remote_viewer;
@@ -903,7 +897,7 @@ void DisplaySleepController::abandon_lvgl_state() {
     // initializes video, so a re-init must not think we still owe Android a release.
     m_last_sleep_mechanism = SleepMechanism::SoftwareOverlay;
     m_keep_screen_on = true;
-    m_resume_seq_at_sleep = 0;
+    m_wake_seq_at_sleep = 0;
 }
 
 } // namespace helix
