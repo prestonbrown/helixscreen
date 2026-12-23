@@ -464,7 +464,10 @@ TEST_CASE("the firmware mirror fills a blank record or follows firmware, by poli
     CHECK_FALSE(mirror(0, 0x00FF00, "PETG", true, kFill));
     CHECK(overrides[0].material == "PLA");
 
+    // The name restates the material on record, so it leaves with it.
+    overrides[0].spool_name = "PLA";
     CHECK(mirror(0, 0x0000FF, "PETG", true, kFollow));
+    CHECK(overrides[0].spool_name.empty());
     CHECK(overrides[0].material == "PETG");
     CHECK(printer.client.mock_db_get("lane_data", "lane1")["color"] == "#0000FF");
     CHECK_FALSE(mirror(0, 0x0000FF, "PETG", true, kFollow));  // steady: nothing to write
