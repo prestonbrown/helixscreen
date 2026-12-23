@@ -80,6 +80,7 @@ translations:
   : "The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
+  'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': 'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.'
   'Link to a {}': 'Link to a {}'
   'PRESETS: {}': 'PRESETS: {}'
   'Printing label on {}...': 'Printing label on {}...'
@@ -4650,7 +4651,9 @@ translations:
   Remaining distance: Remaining distance
   Remaining weight: Remaining weight
   Remap tools and Endless Spool backups: Remap tools and Endless Spool backups
+  Remember: Remember
   Remember slot spool details across an eject: Remember slot spool details across an eject
+  Remember this tag?: Remember this tag?
   Reminder Intervals: Reminder Intervals
   Reminder intervals: Reminder intervals
   Remove: Remove
@@ -6181,7 +6184,10 @@ translations:
   "The spool's record was saved, but not the lane: {}.": "The spool's record was saved, but not the lane: {}."
   The step didn't finish: The step didn't finish
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.
+  ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  : 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.
+  'The tag was not remembered: the spool changed': 'The tag was not remembered: the spool changed'
   The temperature was changed elsewhere.: The temperature was changed elsewhere.
   The tensioners pull each belt to its target: The tensioners pull each belt to its target
   The test tower is not in the printer's config yet.: The test tower is not in the printer's config yet.

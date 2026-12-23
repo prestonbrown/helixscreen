@@ -80,6 +80,7 @@ translations:
   : "プリンターは必要に応じてXとYを原点復帰し、ツールヘッドをカッターに当てて位置を検出します。先にフィラメントをアンロードしてください。"
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "プリンターはXとYを原点復帰し、ツールヘッドをベッド中央に移動して各ベルトをテンショナーで調整します。終了時にモーターが解放されるため、プリンターを動かす前に原点復帰してください。"
+  'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': '{} のタグを Spoolman スプール #{} にリンクしますか？タグを読み取ると、プリンターがスプールを認識します。'
   'Link to a {}': '{}にリンク'
   'PRESETS: {}': 'プリセット: {}'
   'Printing label on {}...': '{} でラベルを印刷中...'
@@ -4672,7 +4673,9 @@ translations:
   Remaining (g): 残量 (g)
   Remaining Weight (g): 残量（g）
   Remap tools and Endless Spool backups: "ツールとエンドレススプールの予備を割り当て直す"
+  Remember: '記憶する'
   Remember slot spool details across an eject: 取り出し後もスロットのスプール情報を記憶します
+  Remember this tag?: 'このタグを記憶しますか？'
   Reminder Intervals: "リマインダー間隔"
   Reminder intervals: "リマインダー間隔"
   Remove: 削除
@@ -6219,7 +6222,10 @@ translations:
   "The spool's record was saved, but not the lane: {}.": 'スプールの記録は保存されましたが、レーンは保存されていません: {}。'
   The step didn't finish: "ステップは完了しませんでした"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'サブネットマスクが無効です。255.255.255.0 や 24 のような形式で入力してください。'
+  ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  : '{} のタグは Spoolman スプール #{} のものです。スプール #{} に移しますか？移さない場合、次にタグを読み取ると元のスプールに戻ります。'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'このプリンターではタグリーダーがPressure Advanceを設定するため、スプールに保存した値は使用されません。'
+  'The tag was not remembered: the spool changed': 'タグは記憶されませんでした: スプールが変わりました'
   The temperature was changed elsewhere.: "温度が別の場所で変更されました。"
   The tensioners pull each belt to its target: 'テンショナーが各ベルトを目標まで引っ張ります'
   The test tower is not in the printer's config yet.: "テストタワーはまだプリンター設定にありません。"

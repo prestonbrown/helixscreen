@@ -17,6 +17,7 @@
 #include "ams_bypass_policy.h"
 #include "ams_dryer.h"
 #include "ams_feeder_control.h"
+#include "ams_firmware_spool_link.h"
 #include "ams_gate_selector.h"
 #include "ams_lane_empty_settle.h"
 #include "ams_lane_faults.h"
@@ -466,6 +467,7 @@ void AmsState::clear_backends() {
     runout_grace_.reset();
     // What each lane's tag last named belongs to the departing backend's lanes.
     tag_link_tracker_.clear();
+    firmware_link_tracker_.clear();
     tag_pairing_tracker_.clear();
     // A hold describes an operation on the departing backend.
     optimistic_action_until_.reset();
@@ -723,6 +725,7 @@ void AmsState::sync_from_backend() {
         // a removal: the spool in them never left.
         if (const SlotInfo* slot = info.get_slot_global(i); slot && !info.slot_absent(i)) {
             sync_tag_spool_link(*backend, i, *slot);
+            sync_firmware_spool_link(*backend, i);
         }
     }
 
@@ -1820,6 +1823,7 @@ void AmsState::update_slot(int slot_index) {
 
         if (const auto info = read_system_info(); info && !info->slot_absent(slot_index)) {
             sync_tag_spool_link(*backend, slot_index, slot);
+            sync_firmware_spool_link(*backend, slot_index);
         }
 
         spdlog::trace("[AMS State] Updated slot {} - color=0x{:06X}, status={}", slot_index,
@@ -2934,26 +2938,78 @@ void AmsState::sync_tag_spool_link(AmsBackend& backend, int slot_index, const Sl
     if (!api_ || !get_printer_state().is_spoolman_available()) {
         return;
     }
-    tag_link_tracker_.begin_lookup(slot_index, spool_id, slot.spoolman_id);
-    spdlog::info("[AMS State] Slot {} tag names Spoolman spool {}; looking it up", slot_index,
-                 spool_id);
+    look_up_wanted_spool(&AmsState::tag_link_tracker_, slot_index, spool_id, slot.spoolman_id,
+                         "tag", &AmsState::finish_tag_spool_link);
+}
+
+void AmsState::look_up_wanted_spool(helix::ams::TagSpoolLinkTracker AmsState::*tracker,
+                                    int slot_index, int spool_id, int lane_spoolman_id,
+                                    const char* source,
+                                    void (AmsState::*finish)(int, int,
+                                                             const std::optional<SpoolInfo>&)) {
+    (this->*tracker).begin_lookup(slot_index, spool_id, lane_spoolman_id);
+    spdlog::info("[AMS State] Slot {} {} names Spoolman spool {}; looking it up", slot_index,
+                 source, spool_id);
     auto tok = async_lifetime_.token();
     api_->spoolman().get_spoolman_spool(
         spool_id,
-        [tok, slot_index, spool_id](const std::optional<SpoolInfo>& spool) {
-            tok.defer("AmsState::tag_spool_link", [slot_index, spool_id, spool]() {
-                AmsState::instance().finish_tag_spool_link(slot_index, spool_id, spool);
+        [tok, slot_index, spool_id, finish](const std::optional<SpoolInfo>& spool) {
+            tok.defer("AmsState::wanted_spool", [slot_index, spool_id, spool, finish]() {
+                (AmsState::instance().*finish)(slot_index, spool_id, spool);
             });
         },
-        [tok, slot_index, spool_id](const MoonrakerError& err) {
-            spdlog::warn("[AMS State] Slot {} tag names Spoolman spool {}, and the lookup "
+        [tok, slot_index, spool_id, source, tracker](const MoonrakerError& err) {
+            spdlog::warn("[AMS State] Slot {} {} names Spoolman spool {}, and the lookup "
                          "failed: {}",
-                         slot_index, spool_id, err.message);
-            tok.defer("AmsState::tag_spool_link_failed", [slot_index, spool_id]() {
-                AmsState::instance().tag_link_tracker_.lookup_failed(slot_index, spool_id);
+                         slot_index, source, spool_id, err.message);
+            tok.defer("AmsState::wanted_spool_failed", [slot_index, spool_id, tracker]() {
+                (AmsState::instance().*tracker).lookup_failed(slot_index, spool_id);
             });
         },
         /*silent=*/true);
+}
+
+void AmsState::sync_firmware_spool_link(AmsBackend& backend, int slot_index) {
+    const auto* links = backend.as<helix::IFirmwareSpoolLink>();
+    if (links == nullptr) {
+        return;
+    }
+    // Shown to the tracker as a lane linked to nothing: the backend already
+    // judged that the firmware's spool replaces the lane's.
+    helix::ams::TagSpoolSighting sighting;
+    sighting.tag_spool_id = links->firmware_spool_to_link(slot_index);
+    sighting.occupied = sighting.tag_spool_id.has_value();
+    const std::optional<int> want = firmware_link_tracker_.observe(slot_index, sighting);
+    if (!want || !api_ || !get_printer_state().is_spoolman_available()) {
+        return;
+    }
+    look_up_wanted_spool(&AmsState::firmware_link_tracker_, slot_index, *want,
+                         sighting.lane_spoolman_id, "firmware",
+                         &AmsState::finish_firmware_spool_link);
+}
+
+void AmsState::finish_firmware_spool_link(int slot_index, int spool_id,
+                                          const std::optional<SpoolInfo>& spool) {
+    assert_main_thread();
+    AmsBackend* backend = get_backend();
+    const auto* links = backend ? backend->as<helix::IFirmwareSpoolLink>() : nullptr;
+    // The firmware moved on, or the user linked the lane, while the lookup ran.
+    if (!links || links->firmware_spool_to_link(slot_index) != spool_id) {
+        firmware_link_tracker_.settle(slot_index, spool_id);
+        return;
+    }
+    if (!spool) {
+        spdlog::warn("[AMS State] Slot {} firmware names Spoolman spool {}, which doesn't exist",
+                     slot_index, spool_id);
+        firmware_link_tracker_.settle(slot_index, spool_id);
+        return;
+    }
+    const SpoolLink link = link_spool_to_slot(slot_index, *spool);
+    if (!link.error.success() && !link.error.partially_applied) {
+        spdlog::warn("[AMS State] Slot {} could not follow the firmware to Spoolman spool {}: {}",
+                     slot_index, spool_id, link.error.technical_msg);
+        firmware_link_tracker_.lookup_failed(slot_index, spool_id);
+    }
 }
 
 void AmsState::set_spool_tag_pairings(std::shared_ptr<helix::ams::ISpoolTagPairings> pairings) {

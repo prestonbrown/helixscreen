@@ -80,6 +80,7 @@ translations:
   : "Принтер при необходимости паркует X и Y, затем подводит головку к резаку, чтобы определить его положение. Сначала выгрузите филамент."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "Принтер паркует X и Y, переводит головку в центр стола и настраивает каждый ремень его натяжителем. По окончании моторы отключаются, поэтому выполните парковку перед перемещением принтера."
+  'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': 'Привязать метку на {} к катушке Spoolman #{}? Тогда принтер узнает катушку, прочитав метку.'
   'Link to a {}': 'Связать с: {}'
   'PRESETS: {}': 'ПРЕСЕТЫ: {}'
   'Printing label on {}...': 'Печать этикетки на {}...'
@@ -4672,7 +4673,9 @@ translations:
   Remaining (g): Осталось (г)
   Remaining Weight (g): Оставшийся вес (г)
   Remap tools and Endless Spool backups: "Переназначить инструменты и резервы бесконечной катушки"
+  Remember: 'Запомнить'
   Remember slot spool details across an eject: Запоминать данные катушки слота после извлечения
+  Remember this tag?: 'Запомнить эту метку?'
   Reminder Intervals: "Интервалы напоминаний"
   Reminder intervals: "Интервалы напоминаний"
   Remove: Удалить
@@ -6219,7 +6222,10 @@ translations:
   "The spool's record was saved, but not the lane: {}.": 'Запись катушки сохранена, а канал нет: {}.'
   The step didn't finish: "Шаг не завершён"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Недопустимая маска подсети. Используйте формат вроде 255.255.255.0 или 24.'
+  ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  : 'Метка на {} принадлежит катушке Spoolman #{}. Перенести её на катушку #{}? Если нет, при следующем чтении метки принтер вернётся к прежней катушке.'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'На этом принтере Pressure Advance задаёт считыватель меток, поэтому значение, сохранённое на катушке, не использовалось бы.'
+  'The tag was not remembered: the spool changed': 'Метка не запомнена: катушка изменилась'
   The temperature was changed elsewhere.: "Температуру изменили в другом месте."
   The tensioners pull each belt to its target: 'Натяжители тянут каждый ремень до целевого натяжения'
   The test tower is not in the printer's config yet.: "Тестовой башни пока нет в конфигурации принтера."
