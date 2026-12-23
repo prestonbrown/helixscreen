@@ -18,7 +18,7 @@ name: Recover R2 Publish
 # Every regenerated manifest is signed with the release key exactly as release.yml
 # signs it (#1834): clients refuse a manifest whose manifest.json.minisig or .pqsig does
 # not verify, so an unsigned one would leave every install unable to update. The key is
-# a release-signing environment secret, and that environment admits only v* tags,
+# a release-signing environment secret, and that environment admits v* tags and main,
 # so run this FROM THE TAG and approve the deployment when it waits:
 #
 #   gh workflow run recover-r2.yml --ref v1.2.0 -f tag=v1.2.0
@@ -207,6 +207,17 @@ jobs:
             sleep $((attempt * 10)); attempt=$((attempt + 1))
           done
         }
+
+        # Every channel's manifest and both its signature files exist before anything uploads,
+        # so a signing step that made only some of them publishes nothing.
+        for CHANNEL in $UPLOAD_CHANNELS; do
+          for f in "manifest-${CHANNEL}.json" "manifest-${CHANNEL}.json.minisig" "manifest-${CHANNEL}.json.pqsig"; do
+            if [ ! -s "release-files/$f" ]; then
+              echo "::error::release-files/$f is missing; nothing is uploaded"
+              exit 1
+            fi
+          done
+        done
 
         # 1. Archives the manifest references: they must land before the manifest.
         echo "=== Uploading archives to releases/v${RELEASE_VERSION}/ ==="

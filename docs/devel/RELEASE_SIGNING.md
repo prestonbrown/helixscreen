@@ -24,7 +24,7 @@ signature, so it cannot be moved onto another channel's signature.
 | `scripts/sign-release-manifest.sh` | Signs and checks each channel manifest in CI (`.minisig` and `.pqsig`) |
 | `scripts/lib/pq_sign.sh` | The `.pqsig` signer (OpenSSL 3.5 or later) |
 | `.github/workflows/release.yml` (`upload-r2`) | Generates, signs, verifies and uploads each manifest, behind the `release-signing` environment |
-| `.github/workflows/recover-r2.yml` | Republishes a tag's R2 upload, signing its regenerated manifests the same way; dispatched from the tag (`--ref vX.Y.Z`), since the environment admits only tags |
+| `.github/workflows/recover-r2.yml` | Republishes a tag's R2 upload, signing its regenerated manifests the same way; dispatched from the tag (`--ref vX.Y.Z`); the environment admits `v*` tags and `main`. The run uses the tag's copy of the workflow with `main`'s scripts, and uploads nothing unless every manifest and both its signature files were made. Once `main` signs with the post-quantum keys, a tag whose workflow does not pass those secrets stops before uploading: re-run that release's `upload-r2` job instead, within the 30 days GitHub allows a re-run. That regenerates and re-signs the manifest (its `published_at` is new) without a `.pqsig`, so run the backfill workflow on `main` (backfill-pqsig.yml there) for that channel straight after |
 | helix-installer `crates/core/src/keys.rs` (`RELEASE_PUBKEY`) | The same key compiled into the easy installer |
 
 The release key is `RWRXImmr5YYfqd5aaV48WN+50k5e83NgKuEtxECC6agLUBkXG7t7AH9S` (key id

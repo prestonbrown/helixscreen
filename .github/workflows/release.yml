@@ -1504,7 +1504,7 @@ jobs:
     #
     # A release waits here for a reviewer to approve the release-signing environment,
     # which alone holds the release key's secrets (HELIX_RELEASE_MINISIGN_KEY and its
-    # password, HELIX_RELEASE_MLDSA_KEY, HELIX_RELEASE_SLHDSA_KEY) and admits only v* tags. A dry run uses no environment, never reads the
+    # password, HELIX_RELEASE_MLDSA_KEY, HELIX_RELEASE_SLHDSA_KEY) and admits v* tags and main. A dry run uses no environment, never reads the
     # key and signs with one made for the run. docs/devel/RELEASE_SIGNING.md.
     environment: ${{ needs.plan.outputs.mode == 'publish' && 'release-signing' || '' }}
     env:
