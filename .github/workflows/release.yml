@@ -188,6 +188,9 @@ jobs:
           scripts/release-channel.sh
           .github/release-minisign-dev.pub
           .github/release-pq-dev.pub
+          CHANGELOG.md
+          scripts/changelog-section.sh
+          scripts/unwrap-markdown.py
         sparse-checkout-cone-mode: false
 
     - name: Check the tag against RELEASE_CHANNEL
@@ -197,6 +200,23 @@ jobs:
         set -euo pipefail
         scripts/release-channel.sh --tag "$GITHUB_REF_NAME" > /dev/null
         echo "signing=$(scripts/release-channel.sh --tag "$GITHUB_REF_NAME" --field signing)" >> "$GITHUB_OUTPUT"
+
+    # The channel manifest carries this version's CHANGELOG.md section, and the K-Touch's
+    # recovery app reads a manifest of at most 20480 bytes (scripts/check-esp32-manifest.sh holds
+    # the whole manifest to it after the build). The images take up to about 8 KB of it, so notes
+    # past 12288 bytes as JSON stop the release here, before the platform matrix.
+    - name: Check the release notes fit the K-Touch manifest
+      if: ${{ env.RELEASE_MODE == 'publish' }}
+      env:
+        VERSION: ${{ steps.plan.outputs.version }}
+      run: |
+        set -euo pipefail
+        notes_bytes=$(scripts/changelog-section.sh "$VERSION" | python3 scripts/unwrap-markdown.py | jq -Rs . | wc -c | tr -d ' ')
+        if [ "$notes_bytes" -gt 12288 ]; then
+          echo "::error::the v${VERSION} release notes are ${notes_bytes} bytes as JSON; the K-Touch recovery app reads a manifest of at most 20480 bytes, which leaves 12288 for notes. Trim this version's CHANGELOG.md section."
+          exit 1
+        fi
+        echo "release notes: ${notes_bytes} of 12288 bytes"
 
   # ============================================================================
   # Build helix-verify, install.sh's manifest-signature checker, per platform

@@ -33,9 +33,10 @@ inline constexpr std::size_t kMaxSignatureBytes = 1024;
 inline constexpr std::size_t kMaxPqSignatureBytes = 64u * 1024u;
 /// The largest channel manifest the K-Touch's recovery app reads. It has no PSRAM and parses
 /// the manifest in internal RAM, reading one only while the heap holds three times its size
-/// plus 32 KB; with WiFi up about 132 KB is free, so a manifest past about 33 KB would be refused
-/// on the device. scripts/check-esp32-manifest.sh holds every release to this.
-inline constexpr std::size_t kMaxRecoveryManifestBytes = 32u * 1024u;
+/// plus 32 KB. With WiFi up about 132 KB is free, and the signatures it holds while it reads
+/// the manifest take about 30 KB, so a manifest past about 23 KB would be refused on the
+/// device. scripts/check-esp32-manifest.sh holds every release to this.
+inline constexpr std::size_t kMaxRecoveryManifestBytes = 20u * 1024u;
 
 /// One image a release publishes for a board.
 struct ImageEntry {

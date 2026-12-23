@@ -265,8 +265,8 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   has failed no start is retried on a count or flag that may not have stuck and nothing waits on a grant that may not
   be stored: an intact app starts, anything else is installed. The count clears when an install
   activates or the app hands off.
-- Recovery reads a manifest of at most 32 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
-  `check-esp32-manifest.sh`), only with a declared length and when the heap can hold it while it is parsed.
+- Recovery reads a manifest of at most 20 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
+  `check-esp32-manifest.sh`, and the release notes alone by the release's Plan job), only with a declared length and when the heap can hold it while it is parsed.
 - Recovery joins the WiFi network the app saved (NVS `wifi`, `ssid`/`psk`). With none, it opens the
   `HelixScreen-XXXX` access point and a form at `http://4.3.2.1`, saves the network the board joins, and the app
   then starts with it. It does this only before a download: a fresh install boots the app, whose own setup asks for
