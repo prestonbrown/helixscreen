@@ -1870,6 +1870,7 @@ translations:
   Emergency stop pressed: Notaus gedrückt
   Empty: Leer
   Empty slots disable the associated functionality: Leere Slots deaktivieren die zugehörige Funktionalität
+  'Empty: insert filament to load': 'Leer: Filament zum Laden einführen'
   Enable: Aktivieren
   Enable Brush Wipe: 'Bürstenreinigung aktivieren'
   Enable Bypass: Bypass aktivieren
@@ -3214,6 +3215,7 @@ translations:
   Live now, until Klipper restarts: "Sofort aktiv, bis Klipper neu startet"
   Live view from your webcam: Livebild Ihrer Webcam
   Load: Laden
+  Load & Resume: 'Laden & fortsetzen'
   Load Cell: 'Wägezelle'
   Load Cells: 'Wägezellen'
   Load Extruder: 'Extruder laden'
@@ -4524,6 +4526,7 @@ translations:
   Purging...: Spülen...
   Push it in by hand and extrude until it comes out: 'Schiebe es von Hand ein und extrudiere, bis es austritt'
   Push it in by hand and load until plastic comes out: 'Schiebe es von Hand ein und lade, bis Kunststoff austritt'
+  Push new filament into {}, then tap Resume.: 'Neues Filament in {} schieben, dann auf Fortsetzen tippen.'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Reinigungsfilament bis zum Anschlag in den Extruder schieben, dann Extrudieren antippen."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Schiebe das Filament bis zum Anschlag in den Extruder. Es wird automatisch gegriffen, oder tippe auf Extrudieren."
   Push the filament into the head until the extruder grabs it, then try again.: 'Filament in den Kopf schieben, bis der Extruder es greift, dann erneut versuchen.'
@@ -7426,6 +7429,7 @@ translations:
   : '{0} sind offen. {1} druckt am besten in einem warmen, geschlossenen Gehäuse; eine offene Tür kühlt den Bauraum und kann Verzug oder Schichtrisse verursachen. Schließen oder trotzdem starten.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} ist offen. {1} druckt am besten in einem warmen, geschlossenen Gehäuse; eine offene Tür kühlt den Bauraum und kann Verzug oder Schichtrisse verursachen. Schließen oder trotzdem starten.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} hat kein Filament mehr. Neues Filament in {1} schieben, dann auf „Laden & fortsetzen“ tippen.'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': '{0}-Motor, Kompensation ein: {1:.0f} mm/s ({2} von {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': '{0}-Motor: {1:.0f} mm/s ({2} von {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7522,6 +7526,7 @@ translations:
   '{} h of {} h': '{} Std von {} Std'
   "{} h {} min": "{} Std {} Min"
   '{} hand feed did not finish': '{}: manuelle Zuführung nicht abgeschlossen'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} hat wieder Filament. Auf „Laden & fortsetzen“ tippen, um es zu laden und den Druck fortzusetzen.'
   '{} has no filament': '{} hat kein Filament'
   '{} has no filament type set': '{} hat keinen Filamenttyp gesetzt'
   '{} has no hotend': "{} hat kein Hotend"

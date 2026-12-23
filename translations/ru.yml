@@ -1870,6 +1870,7 @@ translations:
   Emergency stop pressed: Нажата аварийная остановка
   Empty: Пусто
   Empty slots disable the associated functionality: Пустые слоты отключают связанный функционал
+  'Empty: insert filament to load': 'Пусто: вставьте филамент для загрузки'
   Enable: Включить
   Enable Brush Wipe: 'Включить очистку щёткой'
   Enable Bypass: Включить байпас
@@ -3214,6 +3215,7 @@ translations:
   Live now, until Klipper restarts: "Действует сейчас, до перезапуска Klipper"
   Live view from your webcam: Прямая трансляция с веб-камеры
   Load: Загрузить
+  Load & Resume: 'Загрузить и продолжить'
   Load Cell: 'Тензодатчик'
   Load Cells: 'Тензодатчики'
   Load Extruder: 'Загрузить экструдер'
@@ -4524,6 +4526,7 @@ translations:
   Purging...: Прочистка...
   Push it in by hand and extrude until it comes out: 'Вставьте его рукой и выдавливайте, пока не выйдет'
   Push it in by hand and load until plastic comes out: 'Вставьте его рукой и загружайте, пока не выйдет пластик'
+  Push new filament into {}, then tap Resume.: 'Вставьте новый филамент ({}), затем нажмите «Продолжить».'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Вставьте чистящий филамент в экструдер до упора и нажмите Экструзия."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Вставьте филамент в экструдер до упора. Он будет захвачен автоматически, или нажмите «Экструзия»."
   Push the filament into the head until the extruder grabs it, then try again.: 'Вставьте филамент в головку до захвата экструдером, затем попробуйте снова.'
@@ -7426,6 +7429,7 @@ translations:
   : '{0} открыты. {1} лучше всего печатается в тёплом закрытом корпусе; открытая дверь охлаждает камеру и может вызвать коробление или расслоение. Закройте их или начните всё равно.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} открыта. {1} лучше всего печатается в тёплом закрытом корпусе; открытая дверь охлаждает камеру и может вызвать коробление или расслоение. Закройте её или начните всё равно.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0}: закончился филамент. Вставьте новый филамент ({1}), затем нажмите «Загрузить и продолжить».'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': 'Мотор {0}, компенсация вкл.: {1:.0f} mm/s ({2} из {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': 'Мотор {0}: {1:.0f} mm/s ({2} из {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7522,6 +7526,7 @@ translations:
   '{} h of {} h': '{} ч из {} ч'
   "{} h {} min": "{} ч {} мин"
   '{} hand feed did not finish': '{}: ручная подача не завершилась'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{}: филамент снова есть. Нажмите «Загрузить и продолжить», чтобы загрузить его и продолжить печать.'
   '{} has no filament': '{}: нет филамента'
   '{} has no filament type set': '{}: не задан тип филамента'
   '{} has no hotend': "У {} нет хотэнда"

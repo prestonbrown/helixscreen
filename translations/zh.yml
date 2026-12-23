@@ -1870,6 +1870,7 @@ translations:
   Emergency stop pressed: 已按下紧急停止
   Empty: 空
   Empty slots disable the associated functionality: 空槽位将禁用相关功能
+  'Empty: insert filament to load': '空：插入耗材以加载'
   Enable: 启用
   Enable Brush Wipe: '启用刷子擦拭'
   Enable Bypass: 启用旁路
@@ -3214,6 +3215,7 @@ translations:
   Live now, until Klipper restarts: "立即生效，直到 Klipper 重启"
   Live view from your webcam: 摄像头实时画面
   Load: 加载
+  Load & Resume: '加载并恢复'
   Load Cell: '称重传感器'
   Load Cells: '称重传感器'
   Load Extruder: '加载挤出机'
@@ -4524,6 +4526,7 @@ translations:
   Purging...: 正在清料...
   Push it in by hand and extrude until it comes out: '用手推入并挤出，直到耗材流出'
   Push it in by hand and load until plastic comes out: '用手推入并装载，直到有耗材流出'
+  Push new filament into {}, then tap Resume.: '将新耗材推入{}，然后点按恢复。'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "将清洁耗材推入挤出机直到推不动,然后点击挤出。"
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "将耗材推入挤出机直到推不动为止。挤出机会自动咬入，或点击“挤出”。"
   Push the filament into the head until the extruder grabs it, then try again.: '请将耗材推入工具头直到挤出机咬住，然后重试。'
@@ -7426,6 +7429,7 @@ translations:
   : '{0} 已打开。{1} 在温暖、封闭的机箱中打印效果最好；打开的门会使腔室降温，可能导致变形或层间开裂。请关闭，或仍然开始。'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} 已打开。{1} 在温暖、封闭的机箱中打印效果最好；打开的门会使腔室降温，可能导致变形或层间开裂。请关闭，或仍然开始。'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0}的耗材已用完。将新耗材推入{1}，然后点按“加载并恢复”。'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': '{0} 电机，补偿开启：{1:.0f} mm/s（{2}/{3}）'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': '{0} 电机：{1:.0f} mm/s（{2}/{3}）'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7522,6 +7526,7 @@ translations:
   '{} h of {} h': '{} / {} 小时'
   "{} h {} min": "{} 小时 {} 分钟"
   '{} hand feed did not finish': '{} 手动送料未完成'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{}已有耗材。点按“加载并恢复”即可加载并继续打印。'
   '{} has no filament': '{} 没有耗材'
   '{} has no filament type set': '{} 未设置耗材类型'
   '{} has no hotend': "{} 没有热端"

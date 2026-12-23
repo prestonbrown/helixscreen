@@ -1759,6 +1759,7 @@
   <translation tag="Emergency stop pressed" es="Parada de emergencia pulsada"/>
   <translation tag="Empty" es="Vacío"/>
   <translation tag="Empty slots disable the associated functionality" es="Las ranuras vacías desactivan la funcionalidad asociada"/>
+  <translation tag="Empty: insert filament to load" es="Vacío: inserta filamento para cargar"/>
   <translation tag="Enable" es="Activar"/>
   <translation tag="Enable Brush Wipe" es="Activar limpieza con cepillo"/>
   <translation tag="Enable Bypass" es="Activar Bypass"/>
@@ -3063,6 +3064,7 @@
   <translation tag="Live now, until Klipper restarts" es="Activo ahora, hasta que Klipper se reinicie"/>
   <translation tag="Live view from your webcam" es="Vista en vivo de tu webcam"/>
   <translation tag="Load" es="Cargar"/>
+  <translation tag="Load &amp; Resume" es="Cargar y reanudar"/>
   <translation tag="Load Cell" es="Celda de carga"/>
   <translation tag="Load Cells" es="Celdas de carga"/>
   <translation tag="Load Extruder" es="Cargar extrusor"/>
@@ -4374,6 +4376,7 @@
   <translation tag="Push filament into the toolhead by hand, then tap Resume." es="Introduzca el filamento a mano en el cabezal y luego toque Reanudar."/>
   <translation tag="Push it in by hand and extrude until it comes out" es="Introdúcelo a mano y extruye hasta que salga"/>
   <translation tag="Push it in by hand and load until plastic comes out" es="Introdúcelo a mano y carga hasta que salga plástico"/>
+  <translation tag="Push new filament into {}, then tap Resume." es="Inserta filamento nuevo en {} y luego toca Reanudar."/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." es="Empuje el filamento de limpieza en el extrusor hasta el tope y pulse Extruir."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." es="Empuja el filamento dentro del extrusor hasta que se detenga. Se sujeta automáticamente, o pulsa Extruir."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." es="Empuja el filamento en el cabezal hasta que el extrusor lo agarre e inténtalo de nuevo."/>
@@ -7168,6 +7171,7 @@
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." es="{0} están abiertas. {1} imprime mejor en un cerramiento cálido y cerrado; una puerta abierta enfría la cámara y puede causar deformaciones o capas separadas. Ciérralas o inicia de todos modos."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" es="{0} está montado. Con una sonda compartida, calibra con {1}. ¿Continuar con {0}?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." es="{0} está abierta. {1} imprime mejor en un cerramiento cálido y cerrado; una puerta abierta enfría la cámara y puede causar deformaciones o capas separadas. Ciérrala o inicia de todos modos."/>
+  <translation tag="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume." es="{0} se quedó sin filamento. Inserta filamento nuevo en {1} y luego toca Cargar y reanudar."/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" es="Motor {0}, compensación activada: {1:.0f} mm/s ({2} de {3})"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" es="Motor {0}: {1:.0f} mm/s ({2} de {3})"/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." es="{0} resuena mucho más que {1} a {2:.0f} Hz. Eso apunta a una diferencia mecánica (prisioneros de la polea, rodamientos de las poleas locas, alineación de la correa), no a la tensión."/>
@@ -7263,6 +7267,7 @@
   <translation tag="{} h of {} h" es="{} h de {} h"/>
   <translation tag="{} h {} min" es="{} h {} min"/>
   <translation tag="{} hand feed did not finish" es="{}: la alimentación manual no terminó"/>
+  <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." es="{} vuelve a tener filamento. Toca Cargar y reanudar para cargarlo y continuar la impresión."/>
   <translation tag="{} has no filament" es="{} no tiene filamento"/>
   <translation tag="{} has no filament type set" es="{} no tiene tipo de filamento asignado"/>
   <translation tag="{} has no hotend" es="{} no tiene hotend"/>

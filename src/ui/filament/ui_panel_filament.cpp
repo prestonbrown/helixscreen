@@ -358,14 +358,19 @@ FilamentPanel::FilamentPanel(PrinterState& printer_state, IMoonrakerAPI* api)
     });
 
     // Re-evaluate Load/Unload/Purge gating whenever live AMS load state changes:
-    // the aggregate filament_loaded flag and the active-slot index.
-    // Both are static AmsState subjects — no SubjectLifetime token needed.
+    // the aggregate filament_loaded flag, the active-slot index, and a slot's
+    // presence or material, which a spool pushed in or pulled out changes alone.
+    // All are static AmsState subjects — no SubjectLifetime token needed.
     ams_loaded_observer_ = observe<int>(
         AmsState::instance().get_filament_loaded_subject(), this,
         [](FilamentPanel* self, int) { self->update_filament_op_buttons(); },
         AmsState::instance().get_subjects_lifetime());
     ams_current_slot_observer_ = observe<int>(
         AmsState::instance().get_current_slot_subject(), this,
+        [](FilamentPanel* self, int) { self->update_filament_op_buttons(); },
+        AmsState::instance().get_subjects_lifetime());
+    ams_slots_observer_ = observe<int>(
+        AmsState::instance().get_slots_version_subject(), this,
         [](FilamentPanel* self, int) { self->update_filament_op_buttons(); },
         AmsState::instance().get_subjects_lifetime());
 
@@ -432,6 +437,8 @@ void FilamentPanel::init_subjects() {
                                subjects_); // true (cold at start)
         UI_MANAGED_SUBJECT_STRING(warning_temps_subject_, warning_temps_buf_, warning_temps_buf_,
                                   "filament_warning_temps", subjects_);
+        UI_MANAGED_SUBJECT_INT(change_needs_heat_subject_, 1, "filament_change_needs_heat",
+                               subjects_);
         UI_MANAGED_SUBJECT_STRING(safety_warning_text_subject_, safety_warning_text_buf_,
                                   safety_warning_text_buf_, "filament_safety_warning_text",
                                   subjects_);
@@ -543,6 +550,7 @@ void FilamentPanel::deinit_subjects() {
     }
     ams_loaded_observer_.reset();
     ams_current_slot_observer_.reset();
+    ams_slots_observer_.reset();
     // Watches PrinterState's print_state_enum, a subject tests deinit between
     // cases — must be released alongside the AmsState guards above.
     print_active_observer_.reset();
@@ -1052,6 +1060,8 @@ void FilamentPanel::update_safety_state() {
 
     lv_subject_set_int(&extrusion_allowed_subject_, allowed ? 1 : 0);
     lv_subject_set_int(&safety_warning_visible_subject_, show_warning ? 1 : 0);
+    lv_subject_set_int(&change_needs_heat_subject_,
+                       show_warning && !filament_change_heats_itself() ? 1 : 0);
 
     spdlog::trace("[{}] Safety state updated: allowed={}, known_spool={} (temp={}°C)", get_name(),
                   allowed, has_known_spool, nozzle_current_);
@@ -2608,6 +2618,18 @@ bool FilamentPanel::is_extrusion_allowed() const {
         return true;
     }
     return helix::ui::temperature::is_extrusion_safe(nozzle_current_, min_extrude_temp_);
+}
+
+bool FilamentPanel::filament_change_heats_itself() const {
+    AmsBackend* backend = AmsState::instance().get_backend();
+    // A refused op sends nothing, so it waits for no heat either.
+    const auto self_heats = [backend](const helix::ui::FilamentOpPlan& plan,
+                                      StandardMacroSlot slot) {
+        return plan.tier == helix::ui::FilamentTier::Refused ||
+               helix::ui::preheat_skip_reason(plan, slot, backend) != helix::ui::PreheatSkip::None;
+    };
+    return self_heats(current_load_plan(), StandardMacroSlot::LoadFilament) &&
+           self_heats(current_unload_plan(), StandardMacroSlot::UnloadFilament);
 }
 
 bool FilamentPanel::has_known_op_material() const {

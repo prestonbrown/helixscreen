@@ -159,6 +159,12 @@ FilamentActionSet decide_filament_actions_ignoring_link(const FilamentHeadView& 
                 });
             out.load.reason =
                 no_source_reason(any_several ? SourceGap::SeveralLanes : SourceGap::Unassigned);
+        } else if (out.load.reason.empty() && view.heads.size() > 1 &&
+                   std::any_of(view.heads.begin(), view.heads.end(), [](const HeadState& head) {
+                       return automatic(head.ops.load) && head.source_slot.has_value() &&
+                              !head.source_present.value_or(true);
+                   })) {
+            out.load.reason = lv_tr("Empty: insert filament to load");
         }
     }
 

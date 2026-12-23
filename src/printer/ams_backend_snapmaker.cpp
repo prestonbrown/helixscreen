@@ -1196,6 +1196,7 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
     int unconfirmed = -1;
     bool may_refeed = false;
     bool hand_fed = false;
+    bool feeder_empty = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         hand_fed = slot >= 0 && slot < kNumTools && hand_fed_head_[slot];
@@ -1204,6 +1205,27 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
         }
         unconfirmed = unconfirmed_load_head_locked(slot);
         may_refeed = slot >= 0 && slot < kNumTools && !hand_fed && resume_may_refeed_locked(slot);
+        feeder_empty = may_refeed && feeder_serves_head(channel_snapshots_[slot]) &&
+                       feed_presence_seen_[slot] && !port_sensor_filament_present_[slot];
+    }
+    if (feeder_empty && !sensor_present) {
+        // FEED_AUTO answers a PRINTING=1 load OK without feeding while the port is empty.
+        spdlog::warn("{} prepare_for_resume: tool {} ran out and its feeder is empty — refusing "
+                     "RESUME",
+                     backend_log_tag(), slot);
+        if (on_ready) {
+            on_ready(AmsError(
+                AmsResult::COMMAND_FAILED, "runout: feeder empty",
+                helix::ui::tool_label_in_form(tool_noun(), display_tool_number_style(),
+                                              // HEAD_LABEL_OK: Snapmaker's tools are its heads
+                                              helix::ui::tool_label(slot), slot,
+                                              helix::ui::ToolLabelForm::Full) +
+                    ": " + lv_tr("Filament runout"),
+                fmt::format(
+                    fmt::runtime(lv_tr("Push new filament into {}, then tap Resume.")),
+                    AmsErrorHelper::position_label(helix::lane_noun_for(*this, slot), slot))));
+        }
+        return;
     }
     if (unconfirmed >= 0 && unconfirmed == slot && may_refeed) {
         spdlog::warn("{} prepare_for_resume: tool {} last load unconfirmed — retrying it "

@@ -1759,6 +1759,7 @@
   <translation tag="Emergency stop pressed" en="Emergency stop pressed"/>
   <translation tag="Empty" en="Empty"/>
   <translation tag="Empty slots disable the associated functionality" en="Empty slots disable the associated functionality"/>
+  <translation tag="Empty: insert filament to load" en="Empty: insert filament to load"/>
   <translation tag="Enable" en="Enable"/>
   <translation tag="Enable Brush Wipe" en="Enable Brush Wipe"/>
   <translation tag="Enable Bypass" en="Enable Bypass"/>
@@ -3063,6 +3064,7 @@
   <translation tag="Live now, until Klipper restarts" en="Live now, until Klipper restarts"/>
   <translation tag="Live view from your webcam" en="Live view from your webcam"/>
   <translation tag="Load" en="Load"/>
+  <translation tag="Load &amp; Resume" en="Load &amp; Resume"/>
   <translation tag="Load Cell" en="Load Cell"/>
   <translation tag="Load Cells" en="Load Cells"/>
   <translation tag="Load Extruder" en="Load Extruder"/>
@@ -4374,6 +4376,7 @@
   <translation tag="Push filament into the toolhead by hand, then tap Resume." en="Push filament into the toolhead by hand, then tap Resume."/>
   <translation tag="Push it in by hand and extrude until it comes out" en="Push it in by hand and extrude until it comes out"/>
   <translation tag="Push it in by hand and load until plastic comes out" en="Push it in by hand and load until plastic comes out"/>
+  <translation tag="Push new filament into {}, then tap Resume." en="Push new filament into {}, then tap Resume."/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." en="Push the cleaning filament into the extruder until it stops, then tap Extrude."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." en="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." en="Push the filament into the head until the extruder grabs it, then try again."/>
@@ -7168,6 +7171,7 @@
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." en="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" en="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." en="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway."/>
+  <translation tag="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume." en="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume."/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" en="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" en="{0} motor: {1:.0f} mm/s ({2} of {3})"/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." en="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension."/>
@@ -7263,6 +7267,7 @@
   <translation tag="{} h of {} h" en="{} h of {} h"/>
   <translation tag="{} h {} min" en="{} h {} min"/>
   <translation tag="{} hand feed did not finish" en="{} hand feed did not finish"/>
+  <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." en="{} has filament again. Tap Load &amp; Resume to load it and continue the print."/>
   <translation tag="{} has no filament" en="{} has no filament"/>
   <translation tag="{} has no filament type set" en="{} has no filament type set"/>
   <translation tag="{} has no hotend" en="{} has no hotend"/>

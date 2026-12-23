@@ -531,6 +531,14 @@ struct U1RunoutOnHead0 {
                            {"machine_state_manager", {{"action_code", 131}}}});
     }
 
+    void feeder0_reads(bool detected) {
+        u1->fire_status(
+            nlohmann::json{{"filament_feed left",
+                            {{"extruder0",
+                              {{"channel_state", detected ? "preload_finish" : "wait_insert"},
+                               {"filament_detected", detected}}}}}});
+    }
+
     void firmware_idle() {
         u1->fire_status(nlohmann::json{{"machine_state_manager", {{"action_code", 0}}}});
     }
@@ -630,6 +638,18 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
     REQUIRE(subject_int("runout_resume_blocked") == 1); // head 0's port is empty
     CHECK(FilamentSensorManager::instance().runout_explained(0));
 
+    // A new spool in the feeder is something to load, not a stuck sensor.
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "runout_refill_message")))
+              .find("Feeder 1") != std::string::npos);
+    rig.feeder0_reads(true);
+    settle();
+    CHECK_FALSE(widget_disabled(dialog, "btn_resume"));
+    CHECK_FALSE(widget_hidden(dialog, "dialog_message_autofeed"));
+    CHECK(widget_hidden(dialog, "dialog_message_motion_stuck"));
+    rig.feeder0_reads(false);
+    settle();
+    CHECK(widget_disabled(dialog, "btn_resume"));
+
     rig.firmware_switches_to_head3();
     settle();
     one_second_passes();
@@ -669,6 +689,8 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
     CHECK(stranded != dialog);
     CHECK(subject_int("runout_switch_in_progress") == 0);
     CHECK(subject_int("runout_resume_blocked") == 0);
+    // The home tile shows the same dialog, with its Load row.
+    CHECK(subject_int("runout_autofeed_capable") == 0);
 
     ModalStack::instance().clear();
     settle();

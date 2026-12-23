@@ -823,8 +823,10 @@ buttons and rows are even visible is driven by XML bindings on C++-owned global 
 
 - `runout_autofeed_capable` (0/1) - set from the active backend's `recovers_filament_on_resume()`.
   When 1 (autofeed, e.g. Snapmaker U1), the manual Load/Unload/Purge row is hidden entirely and
-  the message changes to "Refill the spool, then Resume." because Resume alone recovers the
-  runout.
+  Resume reads "Load & Resume" (`runout_resume_text`), because Resume alone recovers the runout.
+  The message is `runout_refill_message`, which names the head and the feeder to refill;
+  `runout_refilled` is 1 once a feeder that read empty holds filament again. The handler sets it
+  back to 0 when its dialog closes, so the home tile's dialog keeps the manual row.
 - `print_state_enum` - also hides the manual row while `== 1` (printing; Load/Unload/Purge mid-print
   destroys the print), and swaps the Close button row for a Cancel Print / Resume Print row while
   `== 2` (paused).

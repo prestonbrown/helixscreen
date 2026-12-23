@@ -73,6 +73,15 @@ TEST_CASE_METHOD(SnapmakerFixture,
     helix::ui::UpdateQueue::instance().init();
 
     ResumeRecoveryHarness h;
+    // Nothing at the port: the firmware would answer OK without feeding.
+    json dry = make_feed_status(0, "wait_insert", /*filament_detected=*/false);
+    dry["filament_feed left"]["extruder0"]["module_exist"] = true;
+    h.backend.fire_status(dry);
+    const AmsError empty = resume_once(h, 0);
+    CHECK_FALSE(empty.success());
+    CHECK(empty.suggestion.find("into Feeder 1") != std::string::npos);
+    CHECK_FALSE(any_script_contains(h.client.gcode_script_history(), "AUTO_FEEDING"));
+    h.backend.fire_status(make_feed_status(0, "preload_finish"));
     helix::test::ToastLog toasts;
 
     bool callback_fired = false;

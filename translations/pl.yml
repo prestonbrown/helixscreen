@@ -1869,6 +1869,7 @@ translations:
   Emergency stop pressed: Naciśnięto zatrzymanie awaryjne
   Empty: Pusty
   Empty slots disable the associated functionality: Puste sloty wyłączają powiązaną funkcję
+  'Empty: insert filament to load': 'Pusto: włóż filament, aby załadować'
   Enable: Włącz
   Enable Brush Wipe: Włącz wycieranie szczotką
   Enable Bypass: Włącz obejście
@@ -3252,6 +3253,7 @@ translations:
   Live now, until Klipper restarts: Aktywna teraz, do restartu Klippera
   Live view from your webcam: Obraz na żywo z kamery
   Load: Ładuj
+  Load & Resume: 'Załaduj i wznów'
   Load Cell: Tensometr
   Load Cells: Tensometry
   Load Extruder: Załaduj ekstruder
@@ -4607,6 +4609,7 @@ translations:
   Purging...: Płukanie...
   Push it in by hand and extrude until it comes out: 'Wsuń go ręcznie i wytłaczaj, aż wyjdzie'
   Push it in by hand and load until plastic comes out: 'Wsuń go ręcznie i ładuj, aż wyjdzie plastik'
+  Push new filament into {}, then tap Resume.: 'Wsuń nowy filament do: {}, potem dotknij Wznów.'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: Wsuń filament czyszczący do ekstrudera do oporu, potem dotknij Wytłocz.
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: Wsuń filament do ekstrudera do oporu. Zostanie chwycony automatycznie albo dotknij Wytłocz.
   Push the filament into the head until the extruder grabs it, then try again.: Wsuń filament do głowicy, aż ekstruder go chwyci, potem spróbuj ponownie.
@@ -7532,6 +7535,7 @@ translations:
   : '{0} są otwarte. {1} najlepiej drukuje się w ciepłej, zamkniętej obudowie; otwarte drzwi chłodzą komorę i mogą powodować wypaczanie lub rozwarstwienie. Zamknij je albo rozpocznij mimo to.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} jest otwarte. {1} najlepiej drukuje się w ciepłej, zamkniętej obudowie; otwarte drzwi chłodzą komorę i mogą powodować wypaczanie lub rozwarstwienie. Zamknij je albo rozpocznij mimo to.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0}: skończył się filament. Wsuń nowy filament do: {1}, potem dotknij Załaduj i wznów.'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': 'Silnik {0}, kompensacja włączona: {1:.0f} mm/s ({2} z {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': 'Silnik {0}: {1:.0f} mm/s ({2} z {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7628,6 +7632,7 @@ translations:
   '{} h of {} h': '{} h z {} h'
   '{} h {} min': '{} h {} min'
   '{} hand feed did not finish': '{}: ręczne podawanie się nie zakończyło'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{}: filament znów jest. Dotknij Załaduj i wznów, aby go załadować i kontynuować druk.'
   '{} has no filament': '{} nie ma filamentu'
   '{} has no filament type set': '{} nie ma ustawionego typu filamentu'
   '{} has no hotend': '{} nie ma hotendu'

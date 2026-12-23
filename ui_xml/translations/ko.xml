@@ -1759,6 +1759,7 @@
   <translation tag="Emergency stop pressed" ko="비상 정지 눌림"/>
   <translation tag="Empty" ko="비어 있음"/>
   <translation tag="Empty slots disable the associated functionality" ko="빈 슬롯은 해당 기능을 비활성화합니다"/>
+  <translation tag="Empty: insert filament to load" ko="비어 있음: 로드하려면 필라멘트를 넣으세요"/>
   <translation tag="Enable" ko="활성화"/>
   <translation tag="Enable Brush Wipe" ko="브러시 닦기 활성화"/>
   <translation tag="Enable Bypass" ko="바이패스 활성화"/>
@@ -3063,6 +3064,7 @@
   <translation tag="Live now, until Klipper restarts" ko="현재 즉시 적용됨 (Klipper 재시작 전까지 유지)"/>
   <translation tag="Live view from your webcam" ko="웹캠 실시간 화면"/>
   <translation tag="Load" ko="로드"/>
+  <translation tag="Load &amp; Resume" ko="로드 후 재개"/>
   <translation tag="Load Cell" ko="로드셀"/>
   <translation tag="Load Cells" ko="로드셀"/>
   <translation tag="Load Extruder" ko="익스트루더 로드"/>
@@ -4374,6 +4376,7 @@
   <translation tag="Push filament into the toolhead by hand, then tap Resume." ko="손으로 필라멘트를 툴헤드 안으로 밀어 넣은 후 재개를 누르세요."/>
   <translation tag="Push it in by hand and extrude until it comes out" ko="손으로 밀어 넣고 나올 때까지 압출하세요"/>
   <translation tag="Push it in by hand and load until plastic comes out" ko="손으로 밀어 넣고 플라스틱이 나올 때까지 로드하세요"/>
+  <translation tag="Push new filament into {}, then tap Resume." ko="{}에 새 필라멘트를 넣은 후 재개를 누르세요."/>
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." ko="클리닝 필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣은 후 압출을 누르세요."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." ko="필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣으세요. 자동으로 물리거나 압출을 눌러 공급할 수 있습니다."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ko="익스트루더가 필라멘트를 물릴 때까지 헤드 안으로 밀어 넣은 후 다시 시도하세요."/>
@@ -7168,6 +7171,7 @@
   <translation tag="{0} are open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close them, or start anyway." ko="{0}이(가) 열려 있습니다. {1}은(는) 따뜻하게 밀폐된 챔버에서 가장 잘 출력되며, 도어가 열려 있으면 챔버가 식어 수축 변형이나 레이어 갈라짐이 발생할 수 있습니다. 닫고 시작하거나 그래도 진행하세요."/>
   <translation tag="{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?" ko="현재 {0}이(가) 장착되어 있습니다. 단일 공유 프로브를 사용하는 경우 {1}(으)로 보정해야 합니다. {0}(으)로 계속 진행할까요?"/>
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." ko="{0}이(가) 열려 있습니다. {1}은(는) 따뜻하게 밀폐된 챔버에서 가장 잘 출력되며, 도어가 열려 있으면 챔버가 식어 수축 변형이나 레이어 갈라짐이 발생할 수 있습니다. 닫고 시작하거나 그래도 진행하세요."/>
+  <translation tag="{0} is out of filament. Push new filament into {1}, then tap Load &amp; Resume." ko="{0}의 필라멘트가 떨어졌습니다. {1}에 새 필라멘트를 넣은 후 &apos;로드 후 재개&apos;를 누르세요."/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" ko="{0} 모터, 보정 켜짐: {1:.0f} mm/s ({3} 중 {2})"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" ko="{0} 모터: {1:.0f} mm/s ({3} 중 {2})"/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." ko="{2:.0f} Hz에서 {0}의 공진이 {1}보다 훨씬 큽니다. 이는 장력이 아니라 기구부 상태 차이(풀리 고정 나사, 아이들러 베어링, 벨트 정렬 등)가 원인입니다."/>
@@ -7263,6 +7267,7 @@
   <translation tag="{} h of {} h" ko="{1}시간 중 {0}시간"/>
   <translation tag="{} h {} min" ko="{}시간 {}분"/>
   <translation tag="{} hand feed did not finish" ko="{} 수동 공급이 완료되지 않았습니다"/>
+  <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." ko="{}에 필라멘트가 다시 있습니다. &apos;로드 후 재개&apos;를 누르면 로드하고 출력을 계속합니다."/>
   <translation tag="{} has no filament" ko="{}에 필라멘트가 없습니다"/>
   <translation tag="{} has no filament type set" ko="{}에 필라멘트 종류가 설정되지 않았습니다"/>
   <translation tag="{} has no hotend" ko="{}에 핫엔드가 없습니다"/>
