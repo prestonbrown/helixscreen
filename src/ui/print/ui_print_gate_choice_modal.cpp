@@ -18,6 +18,8 @@ lv_obj_t* PrintGateChoiceModal::show_owned(Config config) {
         "proceed",       c.proceed.c_str(),
         "cancel",        cancel,
         "hide_second",   c.second_choice.empty() ? "true" : "false",
+        "first_variant", c.recommend_first ? "primary" : "secondary",
+        "first_solid",   c.recommend_first ? "true" : "false",
         nullptr,
     };
     if (!modal->show(lv_screen_active(), attrs)) {

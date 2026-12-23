@@ -7703,3 +7703,7 @@ translations:
   'Smooth PEI Plate': 'Placa PEI lisa'
   'Textured PEI Plate': 'Placa PEI texturizada'
   'SuperTack Plate': 'Placa SuperTack'
+  '{0} needs {1}.': '{0} necesita {1}.'
+  '{0} needs {1} for the first layer, then {2}.': '{0}: necesita {1} en la primera capa, luego {2}.'
+  'HelixScreen can''t change this file.': 'HelixScreen no puede cambiar este archivo.'
+  'Install the HelixPrint plugin to change it here.': 'Instala el plugin HelixPrint para cambiarlo aquí.'

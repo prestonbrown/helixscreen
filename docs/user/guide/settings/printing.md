@@ -140,7 +140,7 @@ With a plate set, a file sliced for another plate says so on its page. If the be
 
 ### When the temperature button is missing
 
-HelixScreen offers it only when it is sure it found everything in the file that sets the bed, and can change all of it. You get the warning without that button when:
+HelixScreen offers it only when it is sure it found everything in the file that sets the bed, and can change all of it. Without the button, the last line of the message says whether installing the plugin would help. It is missing when:
 
 - the plugin is not installed, or has not finished reading the file yet
 - the start macro picks its own bed temperature, or HelixScreen cannot tell

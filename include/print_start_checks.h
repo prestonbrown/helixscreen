@@ -234,6 +234,8 @@ struct CheckResult {
     /// Up to two further answers a Warn offers beside proceed_label and Cancel,
     /// the recommended one first.
     std::vector<GateAlternative> alternatives;
+    /// The first alternative is worth standing out; false when it is only a choice.
+    bool recommends_alternative = true;
     /// Set when the dialog is a system alert from the fixed list.
     std::optional<helix::alerts::Alert> alert;
 };
@@ -261,8 +263,8 @@ struct PrintStartGate {
 
 /// A warning when the file was sliced for another build plate than the one set
 /// for this printer and its bed temperatures differ. Offers the file's own
-/// temperatures for the plate on the printer when they can be put in safely, and
-/// saying the file's plate is the one on it.
+/// temperatures for the plate on the printer when they can be put in safely, else
+/// says why not, and offers saying the file's plate is the one on it.
 [[nodiscard]] CheckResult gate_build_plate(const PrintStartContext& ctx);
 
 /// The dialog for a file that does not fit the printer: a hard stop for a

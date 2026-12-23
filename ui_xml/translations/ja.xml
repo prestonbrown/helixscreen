@@ -2527,6 +2527,7 @@
   <translation tag="HelixScreen Crashed" ja="HelixScreen がクラッシュしました"/>
   <translation tag="HelixScreen Macros" ja="HelixScreenマクロ"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." ja="HelixScreen は printer.cfg に [include helix-plr/*.cfg] を追加し、再開時に印刷開始時のメッシュを読み込み直せるようにします。printer.cfg の横にバックアップが保存され、反映には Klipper の再起動が必要です。"/>
+  <translation tag="HelixScreen can&apos;t change this file." ja="HelixScreenはこのファイルを変更できません。"/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." ja="HelixScreenはこのプリンターのKlipperを再起動できません。プリンターの電源を一度切ってから入れ直して再起動してください。"/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." ja="HelixScreenはこのプリンターのMoonrakerを再起動できません。プリンターの電源を一度切ってから入れ直してください。"/>
   <translation tag="HelixScreen is detecting your display orientation" ja="HelixScreenがディスプレイの向きを検出しています"/>
@@ -2748,6 +2749,7 @@
   <translation tag="Install overnight restarts the screen at 3 AM when the printer is idle" ja="定時インストールは、プリンターが待機中のとき3:00に画面を再起動します"/>
   <translation tag="Install plugin" ja="プラグインをインストール"/>
   <translation tag="Install script not found. Use the remote install command instead." ja="インストールスクリプトが見つかりません。代わりにリモートインストールコマンドを使用してください。"/>
+  <translation tag="Install the HelixPrint plugin to change it here." ja="ここで変更するにはHelixPrintプラグインが必要です。"/>
   <translation tag="Install the HelixPrint plugin to enable fast G-code modifications. Run this command via SSH on your printer:" ja="高速 G-code 修正を有効にするために HelixPrint プラグインをインストールしてください。プリンターで SSH 経由でこのコマンドを実行してください:"/>
   <translation tag="Install the plugin it belongs to, or rename or remove the section, then restart Klipper." ja="そのセクションが属するプラグインをインストールするか、セクション名を変更または削除してから、Klipper を再起動してください。"/>
   <translation tag="Install the plugin, or remove the duplicate or unknown section, then restart Klipper." ja="プラグインをインストールするか、重複または不明なセクションを削除してから、Klipper を再起動してください。"/>
@@ -7182,6 +7184,8 @@
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." ja="{0}が開いています。{1}は暖かく閉じたエンクロージャーで最もよく印刷できます。ドアが開いているとチャンバーが冷え、反りやレイヤーの分離の原因になります。閉じるか、このまま開始してください。"/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" ja="{0} モーター、補正オン: {1:.0f} mm/s ({2} / {3})"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" ja="{0} モーター: {1:.0f} mm/s ({2} / {3})"/>
+  <translation tag="{0} needs {1} for the first layer, then {2}." ja="{0}は最初の層が{1}、その後{2}が必要です。"/>
+  <translation tag="{0} needs {1}." ja="{0}には{1}が必要です。"/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." ja="{0}は{2:.0f} Hzで{1}よりはるかに強く共振しています。張力ではなく機械的な違い(プーリーのイモネジ、アイドラーのベアリング、ベルトの走行)を示しています。"/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% less)" ja="{1:.0f} mm/s での {0}x リップル: 前 {2:.0f}、後 {3:.0f} ({4}% 減少)"/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% more)" ja="{1:.0f} mm/s での {0}x リップル: 前 {2:.0f}、後 {3:.0f} ({4}% 増加)"/>

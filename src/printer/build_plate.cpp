@@ -21,6 +21,8 @@ namespace {
 /// believed: slicers write a built-in default for a plate a profile never set.
 constexpr double kMaxStepC = 30.0;
 
+constexpr const char* kPluginMissing = "the HelixPrint plugin is not installed";
+
 struct PlateRow {
     Plate plate;
     const char* name;        ///< in running text; translated where shown
@@ -248,12 +250,7 @@ plan_change(const Inputs& in, const std::optional<BedTemps>& sliced,
     const auto no = [](std::string why) {
         return std::make_pair(std::optional<BedChange>{}, std::move(why));
     };
-    if (!in.can_rewrite) {
-        return no("the plugin cannot edit this file here");
-    }
-    if (!in.scan || !in.scan->complete) {
-        return no("no complete record of the file's bed lines");
-    }
+    // First what installing the plugin would not change.
     if (in.remap_rewrites_file) {
         return no("a filament mapping rewrites the same file");
     }
@@ -262,6 +259,13 @@ plan_change(const Inputs& in, const std::optional<BedTemps>& sliced,
     }
     if (!in.max_bed_temp || wanted->first > *in.max_bed_temp || wanted->rest > *in.max_bed_temp) {
         return no("past the bed's limit, or the limit is unknown");
+    }
+    if (in.edit_route != EditRoute::Plugin) {
+        return no(in.edit_route == EditRoute::PluginMissing ? kPluginMissing
+                                                            : "this start cannot carry edits");
+    }
+    if (!in.scan || !in.scan->complete) {
+        return no("no complete record of the file's bed lines");
     }
     // Without layers there is no telling a first-layer line from a later one.
     if (in.scan->layer_count <= 0) {
@@ -439,6 +443,7 @@ Check check(const Inputs& in) {
     auto [change, why] = plan_change(in, out.sliced, out.wanted);
     out.change = std::move(change);
     out.no_change_reason = std::move(why);
+    out.needs_plugin = !out.change && out.no_change_reason == kPluginMissing;
     return out;
 }
 

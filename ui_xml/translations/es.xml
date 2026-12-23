@@ -2527,6 +2527,7 @@
   <translation tag="HelixScreen Crashed" es="HelixScreen se Bloqueó"/>
   <translation tag="HelixScreen Macros" es="Macros de HelixScreen"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." es="HelixScreen agrega [include helix-plr/*.cfg] a printer.cfg para que una reanudación vuelva a cargar la malla con la que empezó la impresión. Junto a printer.cfg se guarda una copia de seguridad, y Klipper debe reiniciarse para que surta efecto."/>
+  <translation tag="HelixScreen can&apos;t change this file." es="HelixScreen no puede cambiar este archivo."/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." es="HelixScreen no puede reiniciar Klipper en esta impresora. Apague y vuelva a encender la impresora para reiniciarlo."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." es="HelixScreen no puede reiniciar Moonraker en esta impresora. Apague y vuelva a encender la impresora."/>
   <translation tag="HelixScreen is detecting your display orientation" es="HelixScreen está detectando la orientación de su pantalla"/>
@@ -2748,6 +2749,7 @@
   <translation tag="Install overnight restarts the screen at 3 AM when the printer is idle" es="Instalar por la noche reinicia la pantalla a las 3 AM cuando la impresora está inactiva"/>
   <translation tag="Install plugin" es="Instalar plugin"/>
   <translation tag="Install script not found. Use the remote install command instead." es="Script de instalación no encontrado. Use el comando de instalación remota en su lugar."/>
+  <translation tag="Install the HelixPrint plugin to change it here." es="Instala el plugin HelixPrint para cambiarlo aquí."/>
   <translation tag="Install the HelixPrint plugin to enable fast G-code modifications. Run this command via SSH on your printer:" es="Instale el plugin HelixPrint para habilitar modificaciones rápidas de G-code. Ejecute este comando vía SSH en su impresora:"/>
   <translation tag="Install the plugin it belongs to, or rename or remove the section, then restart Klipper." es="Instala el plugin al que pertenece, o renombra o elimina la sección, y reinicia Klipper."/>
   <translation tag="Install the plugin, or remove the duplicate or unknown section, then restart Klipper." es="Instala el plugin, o elimina la sección duplicada o desconocida, y reinicia Klipper."/>
@@ -7182,6 +7184,8 @@
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." es="{0} está abierta. {1} imprime mejor en un cerramiento cálido y cerrado; una puerta abierta enfría la cámara y puede causar deformaciones o capas separadas. Ciérrala o inicia de todos modos."/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" es="Motor {0}, compensación activada: {1:.0f} mm/s ({2} de {3})"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" es="Motor {0}: {1:.0f} mm/s ({2} de {3})"/>
+  <translation tag="{0} needs {1} for the first layer, then {2}." es="{0}: necesita {1} en la primera capa, luego {2}."/>
+  <translation tag="{0} needs {1}." es="{0} necesita {1}."/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." es="{0} resuena mucho más que {1} a {2:.0f} Hz. Eso apunta a una diferencia mecánica (prisioneros de la polea, rodamientos de las poleas locas, alineación de la correa), no a la tensión."/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% less)" es="Ondulación {0}x a {1:.0f} mm/s: {2:.0f} antes, {3:.0f} después ({4}% menos)"/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% more)" es="Ondulación {0}x a {1:.0f} mm/s: {2:.0f} antes, {3:.0f} después ({4}% más)"/>

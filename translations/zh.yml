@@ -7703,3 +7703,7 @@ translations:
   'Smooth PEI Plate': '光滑 PEI 板'
   'Textured PEI Plate': '纹理 PEI 板'
   'SuperTack Plate': 'SuperTack 板'
+  '{0} needs {1}.': '{0}需要 {1}。'
+  '{0} needs {1} for the first layer, then {2}.': '{0}首层需要 {1}，之后 {2}。'
+  'HelixScreen can''t change this file.': 'HelixScreen 无法更改此文件。'
+  'Install the HelixPrint plugin to change it here.': '安装 HelixPrint 插件后即可在此更改。'

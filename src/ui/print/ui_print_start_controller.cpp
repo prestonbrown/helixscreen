@@ -1236,6 +1236,7 @@ void PrintStartController::run_gates_from(size_t index) {
             config.title = result.title;
             config.message = result.body;
             config.first_choice = result.alternatives[0].label;
+            config.recommend_first = result.recommends_alternative;
             config.second_choice = two ? result.alternatives[1].label : std::string();
             config.proceed = result.proceed_label;
             config.on_first = guarded([this, first] { on_gate_choice(first); });

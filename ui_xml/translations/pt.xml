@@ -2527,6 +2527,7 @@
   <translation tag="HelixScreen Crashed" pt="HelixScreen Travou"/>
   <translation tag="HelixScreen Macros" pt="Macros do HelixScreen"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." pt="O HelixScreen adiciona [include helix-plr/*.cfg] ao printer.cfg para que uma retomada recarregue a malha com que a impressão começou. Uma cópia de segurança é mantida ao lado do printer.cfg, e o Klipper precisa ser reiniciado para a mudança ter efeito."/>
+  <translation tag="HelixScreen can&apos;t change this file." pt="O HelixScreen não pode alterar este arquivo."/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." pt="O HelixScreen não pode reiniciar o Klipper nesta impressora. Desligue e ligue novamente a impressora para reiniciá-lo."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." pt="O HelixScreen não pode reiniciar o Moonraker nesta impressora. Desligue e ligue novamente a impressora."/>
   <translation tag="HelixScreen is detecting your display orientation" pt="HelixScreen está detectando a orientação do seu ecrã"/>
@@ -2748,6 +2749,7 @@
   <translation tag="Install overnight restarts the screen at 3 AM when the printer is idle" pt="Instalar de madrugada reinicia a tela às 3h quando a impressora está ociosa"/>
   <translation tag="Install plugin" pt="Instalar plugin"/>
   <translation tag="Install script not found. Use the remote install command instead." pt="Script de instalação não encontrado. Use o comando de instalação remota."/>
+  <translation tag="Install the HelixPrint plugin to change it here." pt="Instale o plugin HelixPrint para alterar aqui."/>
   <translation tag="Install the HelixPrint plugin to enable fast G-code modifications. Run this command via SSH on your printer:" pt="Instale o plugin HelixPrint para habilitar modificações rápidas de G-code. Execute este comando via SSH na sua impressora:"/>
   <translation tag="Install the plugin it belongs to, or rename or remove the section, then restart Klipper." pt="Instale o plugin ao qual ela pertence, ou renomeie ou remova a seção, e reinicie o Klipper."/>
   <translation tag="Install the plugin, or remove the duplicate or unknown section, then restart Klipper." pt="Instale o plugin, ou remova a seção duplicada ou desconhecida, e reinicie o Klipper."/>
@@ -7182,6 +7184,8 @@
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." pt="{0} está aberta. {1} imprime melhor em um gabinete quente e fechado; uma porta aberta esfria a câmara e pode causar empenamento ou separação de camadas. Feche-a ou inicie mesmo assim."/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" pt="Motor {0}, compensação ligada: {1:.0f} mm/s ({2} de {3})"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" pt="Motor {0}: {1:.0f} mm/s ({2} de {3})"/>
+  <translation tag="{0} needs {1} for the first layer, then {2}." pt="{0}: {1} na primeira camada, depois {2}."/>
+  <translation tag="{0} needs {1}." pt="{0} precisa de {1}."/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." pt="{0} ressoa muito mais que {1} a {2:.0f} Hz. Isso indica uma diferença mecânica (parafusos da polia, rolamentos das polias livres, alinhamento da correia), não a tensão."/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% less)" pt="Ondulação {0}x a {1:.0f} mm/s: {2:.0f} antes, {3:.0f} depois ({4}% menos)"/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% more)" pt="Ondulação {0}x a {1:.0f} mm/s: {2:.0f} antes, {3:.0f} depois ({4}% mais)"/>

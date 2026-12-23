@@ -7639,3 +7639,7 @@ translations:
   'Smooth PEI Plate': 'Pürüzsüz PEI plaka'
   'Textured PEI Plate': 'Dokulu PEI plaka'
   'SuperTack Plate': 'SuperTack plaka'
+  '{0} needs {1}.': '{0} için {1} gerekir.'
+  '{0} needs {1} for the first layer, then {2}.': '{0}: ilk katmanda {1}, sonra {2} gerekir.'
+  'HelixScreen can''t change this file.': 'HelixScreen bu dosyayı değiştiremez.'
+  'Install the HelixPrint plugin to change it here.': 'Burada değiştirmek için HelixPrint eklentisini kurun.'

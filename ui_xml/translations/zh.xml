@@ -2527,6 +2527,7 @@
   <translation tag="HelixScreen Crashed" zh="HelixScreen 崩溃"/>
   <translation tag="HelixScreen Macros" zh="HelixScreen 宏"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." zh="HelixScreen 会在 printer.cfg 中添加 [include helix-plr/*.cfg]，使恢复时重新加载打印开始时的网格。printer.cfg 旁边会保留一份备份，且需要重启 Klipper 才能生效。"/>
+  <translation tag="HelixScreen can&apos;t change this file." zh="HelixScreen 无法更改此文件。"/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." zh="HelixScreen 无法在此打印机上重启 Klipper。请关闭打印机电源后重新开启以重启它。"/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." zh="HelixScreen 无法在此打印机上重启 Moonraker。请关闭打印机电源后重新开启。"/>
   <translation tag="HelixScreen is detecting your display orientation" zh="HelixScreen正在检测显示屏方向"/>
@@ -2748,6 +2749,7 @@
   <translation tag="Install overnight restarts the screen at 3 AM when the printer is idle" zh="定时安装会在打印机空闲时于 3:00 重启屏幕"/>
   <translation tag="Install plugin" zh="安装插件"/>
   <translation tag="Install script not found. Use the remote install command instead." zh="未找到安装脚本。请改用远程安装命令。"/>
+  <translation tag="Install the HelixPrint plugin to change it here." zh="安装 HelixPrint 插件后即可在此更改。"/>
   <translation tag="Install the HelixPrint plugin to enable fast G-code modifications. Run this command via SSH on your printer:" zh="安装 HelixPrint 插件以启用快速 G-code 修改。通过 SSH 在打印机上运行此命令："/>
   <translation tag="Install the plugin it belongs to, or rename or remove the section, then restart Klipper." zh="请安装它所属的插件，或重命名或删除该段，然后重启 Klipper。"/>
   <translation tag="Install the plugin, or remove the duplicate or unknown section, then restart Klipper." zh="请安装该插件，或删除重复或未知的段，然后重启 Klipper。"/>
@@ -7182,6 +7184,8 @@
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." zh="{0} 已打开。{1} 在温暖、封闭的机箱中打印效果最好；打开的门会使腔室降温，可能导致变形或层间开裂。请关闭，或仍然开始。"/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" zh="{0} 电机，补偿开启：{1:.0f} mm/s（{2}/{3}）"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" zh="{0} 电机：{1:.0f} mm/s（{2}/{3}）"/>
+  <translation tag="{0} needs {1} for the first layer, then {2}." zh="{0}首层需要 {1}，之后 {2}。"/>
+  <translation tag="{0} needs {1}." zh="{0}需要 {1}。"/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." zh="{0} 在 {2:.0f} Hz 处的共振远强于 {1}。这说明是机械差异(同步轮顶丝、惰轮轴承、皮带走向),而不是张力。"/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% less)" zh="{1:.0f} mm/s 下的 {0}x 纹波：之前 {2:.0f}，之后 {3:.0f}（减少 {4}%）"/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% more)" zh="{1:.0f} mm/s 下的 {0}x 纹波：之前 {2:.0f}，之后 {3:.0f}（增加 {4}%）"/>

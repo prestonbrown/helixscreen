@@ -69,13 +69,13 @@ struct FileStartFacts {
 
 /// @p file's plate against the one set for this printer, with what the live
 /// printer adds: its bed limit and its macros. @p scan is the plugin's
-/// whole-file read of the bed lines, and @p can_edit says the plugin can edit
-/// the file for this start; without either the answer only warns.
+/// whole-file read of the bed lines, and @p edit_route says whether the plugin
+/// edits the file for this start; without either the answer only warns.
 /// @p remap: the start's tool remap, which a rewriting backend puts in the file.
 [[nodiscard]] build_plate::Check
 current_plate_check(const build_plate::FilePlate& file, const std::set<int>& tools_used,
-                    const std::optional<build_plate::BedScan>& scan, bool can_edit,
-                    const std::map<int, int>& remap);
+                    const std::optional<build_plate::BedScan>& scan,
+                    build_plate::EditRoute edit_route, const std::map<int, int>& remap);
 
 /// A build plate is set for this printer, so a file's own is worth reading.
 [[nodiscard]] bool build_plate_is_set();

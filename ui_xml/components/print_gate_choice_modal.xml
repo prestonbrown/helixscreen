@@ -11,6 +11,8 @@
     <prop name="title" type="string" default=""/>
     <prop name="message" type="string" default=""/>
     <prop name="first_choice" type="string" default=""/>
+    <prop name="first_variant" type="string" default="primary"/>
+    <prop name="first_solid" type="string" default="true"/>
     <prop name="second_choice" type="string" default=""/>
     <prop name="hide_second" type="string" default="false"/>
     <prop name="proceed" type="string" default=""/>
@@ -28,7 +30,8 @@
       <modal_button_row hide_quaternary="false"
                         quaternary_name="btn_quaternary" quaternary_text="$cancel" hide_tertiary="false"
                         tertiary_name="btn_tertiary" tertiary_text="$proceed" secondary_text="$second_choice"
-                        hide_secondary="$hide_second" primary_text="$first_choice"/>
+                        hide_secondary="$hide_second" primary_text="$first_choice" primary_variant="$first_variant"
+                        primary_solid="$first_solid"/>
     </dialog_frame-footer>
   </view>
 </component>

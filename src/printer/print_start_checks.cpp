@@ -617,16 +617,22 @@ CheckResult gate_build_plate(const PrintStartContext& ctx) {
     }
     if (plate.wanted) {
         const auto [first, rest] = shown(*plate.wanted);
+        const char* one = plate.change ? lv_tr("For {0}, it is {1}.") : lv_tr("{0} needs {1}.");
+        const char* two = plate.change ? lv_tr("For {0}, it is {1} for the first layer, then {2}.")
+                                       : lv_tr("{0} needs {1} for the first layer, then {2}.");
         body += "\n";
-        body += first == rest
-                    ? fmt::format(fmt::runtime(lv_tr("For {0}, it is {1}.")), on_printer, first)
-                    : fmt::format(
-                          fmt::runtime(lv_tr("For {0}, it is {1} for the first layer, then {2}.")),
-                          on_printer, first, rest);
+        body += first == rest ? fmt::format(fmt::runtime(one), on_printer, first)
+                              : fmt::format(fmt::runtime(two), on_printer, first, rest);
+    }
+    if (!plate.change && plate.file_plate) {
+        body += "\n";
+        body += plate.needs_plugin ? lv_tr("Install the HelixPrint plugin to change it here.")
+                                   : lv_tr("HelixScreen can't change this file.");
     }
 
     CheckResult r =
         warn_result(lv_tr("Sliced for Another Plate"), std::move(body), lv_tr("Start Anyway"));
+    r.recommends_alternative = plate.change.has_value();
     if (plate.change) {
         const auto [first, rest] = shown(plate.change->temps);
         r.alternatives.push_back(

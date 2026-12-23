@@ -37,7 +37,7 @@ Inputs changeable() {
     in.file = sliced_for_smooth_pei();
     in.on_printer = Plate::TexturedPei;
     in.tools_used = {0, 1};
-    in.can_rewrite = true;
+    in.edit_route = EditRoute::Plugin;
     in.max_bed_temp = 120.0;
     in.scan = BedScan{true,
                       240,
@@ -81,7 +81,7 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
         void (*break_it)(Inputs&);
     };
     const Row rows[] = {
-        {"no plugin edits", [](Inputs& in) { in.can_rewrite = false; }},
+        {"no plugin edits", [](Inputs& in) { in.edit_route = EditRoute::None; }},
         {"no record", [](Inputs& in) { in.scan.reset(); }},
         {"a cut-short record", [](Inputs& in) { in.scan->complete = false; }},
         {"no layers", [](Inputs& in) { in.scan->layer_count = 0; }},
@@ -144,6 +144,13 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
         CHECK(c.temps_differ); // the warning stays
         CHECK_FALSE(c.change);
     }
+
+    // The dialog names the plugin only where installing it could help.
+    Inputs missing = changeable();
+    missing.edit_route = EditRoute::PluginMissing;
+    CHECK(check(missing).needs_plugin);
+    missing.max_bed_temp = 62.0;
+    CHECK_FALSE(check(missing).needs_plugin);
 
     // Nothing set, a plate the profile only defaults to, and a match say nothing.
     Inputs quiet = changeable();

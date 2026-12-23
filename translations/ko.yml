@@ -7642,3 +7642,7 @@ translations:
   'Smooth PEI Plate': '매끄러운 PEI 플레이트'
   'Textured PEI Plate': '텍스처 PEI 플레이트'
   'SuperTack Plate': 'SuperTack 플레이트'
+  '{0} needs {1}.': '{0}: {1} 필요.'
+  '{0} needs {1} for the first layer, then {2}.': '{0}: 첫 레이어 {1}, 이후 {2} 필요.'
+  'HelixScreen can''t change this file.': 'HelixScreen에서 이 파일을 변경할 수 없습니다.'
+  'Install the HelixPrint plugin to change it here.': '여기서 변경하려면 HelixPrint 플러그인을 설치하세요.'

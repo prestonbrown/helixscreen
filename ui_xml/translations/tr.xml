@@ -2527,6 +2527,7 @@
   <translation tag="HelixScreen Crashed" tr="HelixScreen Çöktü"/>
   <translation tag="HelixScreen Macros" tr="HelixScreen Makroları"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." tr="HelixScreen, baskıya devam edildiğinde başlangıçtaki tabla yüzey haritasının yeniden yüklenmesi için printer.cfg dosyasına [include helix-plr/*.cfg] ekler. printer.cfg yanında yedek tutulur; etkinleşmesi için Klipper yeniden başlatılmalıdır."/>
+  <translation tag="HelixScreen can&apos;t change this file." tr="HelixScreen bu dosyayı değiştiremez."/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." tr="HelixScreen bu yazıcıda Klipper’ı yeniden başlatamıyor. Klipper’ı yeniden başlatmak için yazıcıyı kapatıp açın."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." tr="HelixScreen bu yazıcıda Moonraker&apos;ı yeniden başlatamıyor. Yazıcıyı kapatıp açın."/>
   <translation tag="HelixScreen is detecting your display orientation" tr="HelixScreen ekran yönünü algılıyor"/>
@@ -2748,6 +2749,7 @@
   <translation tag="Install overnight restarts the screen at 3 AM when the printer is idle" tr="Gece kurulumu, yazıcı boşta olduğunda ekranı saat 03.00&apos;te yeniden başlatır"/>
   <translation tag="Install plugin" tr="Eklentiyi kur"/>
   <translation tag="Install script not found. Use the remote install command instead." tr="Kurulum betiği bulunamadı. Bunun yerine uzaktan kurulum komutunu kullanın."/>
+  <translation tag="Install the HelixPrint plugin to change it here." tr="Burada değiştirmek için HelixPrint eklentisini kurun."/>
   <translation tag="Install the HelixPrint plugin to enable fast G-code modifications. Run this command via SSH on your printer:" tr="Hızlı G-code değişikliklerini etkinleştirmek için HelixPrint eklentisini kurun. Yazıcıda SSH üzerinden şu komutu çalıştırın:"/>
   <translation tag="Install the plugin it belongs to, or rename or remove the section, then restart Klipper." tr="İlgili eklentiyi yükleyin veya bölümü yeniden adlandırıp kaldırın; ardından Klipper’ı yeniden başlatın."/>
   <translation tag="Install the plugin, or remove the duplicate or unknown section, then restart Klipper." tr="Eklentiyi yükleyin ya da yinelenen/bilinmeyen bölümü kaldırın; ardından Klipper’ı yeniden başlatın."/>
@@ -7182,6 +7184,8 @@
   <translation tag="{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway." tr="{0} açık. {1} sıcak ve kapalı bir haznede daha iyi yazdırılır; açık kapak hazneyi soğutup çarpılmaya veya katman ayrılmasına neden olabilir. Kapatın veya yine de başlatın."/>
   <translation tag="{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})" tr="{0} motoru, telafi açık: {1:.0f} mm/sn ({3} üzerinden {2})"/>
   <translation tag="{0} motor: {1:.0f} mm/s ({2} of {3})" tr="{0} motoru: {1:.0f} mm/sn ({3} üzerinden {2})"/>
+  <translation tag="{0} needs {1} for the first layer, then {2}." tr="{0}: ilk katmanda {1}, sonra {2} gerekir."/>
+  <translation tag="{0} needs {1}." tr="{0} için {1} gerekir."/>
   <translation tag="{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension." tr="{0}, {2:.0f} Hz&apos;de {1} değerinden çok daha fazla titreşiyor. Bu, gerginlikten ziyade mekanik bir farka (kasnak sabitleme vidaları, avare rulmanlar, kayış hizası) işaret eder."/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% less)" tr="{1:.0f} mm/sn hızda {0}x dalgalanma: önce {2:.0f}, sonra {3:.0f} ({4}% azalma)"/>
   <translation tag="{0}x ripple at {1:.0f} mm/s: {2:.0f} before, {3:.0f} after ({4}% more)" tr="{1:.0f} mm/sn hızda {0}x dalgalanma: önce {2:.0f}, sonra {3:.0f} (%{4} artış)"/>

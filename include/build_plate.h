@@ -106,13 +106,20 @@ struct BedChange {
     std::vector<BedEdit> edits;
 };
 
+/// Whether this start can carry edits of its file.
+enum class EditRoute {
+    Plugin,        ///< the plugin edits the file and starts the copy
+    PluginMissing, ///< it could, were the HelixPrint plugin installed
+    None,          ///< no edit reaches this file or this start
+};
+
 struct Inputs {
     FilePlate file;
     Plate on_printer = Plate::NotSet;
     std::set<int> tools_used; ///< empty when unknown: every filament then counts
     /// The rest decides only whether the temperatures can be changed.
     std::optional<BedScan> scan; ///< unset without the plugin's record
-    bool can_rewrite = false;    ///< the plugin can edit this file and start the copy
+    EditRoute edit_route = EditRoute::None;
     bool remap_rewrites_file = false;
     std::optional<double> max_bed_temp;
     std::function<MacroBedUse(const std::string& command)> macro_use;
@@ -128,6 +135,8 @@ struct Check {
     std::optional<BedTemps> wanted;  ///< the file's for the plate on the printer, when believable
     std::optional<BedChange> change; ///< set only when every check passed
     std::string no_change_reason;    ///< for the log, when change is unset
+    /// The missing plugin is the only thing known to stand in the way of a change.
+    bool needs_plugin = false;
 };
 
 /// Compare the file's plate with the printer's. Every field stays at its default

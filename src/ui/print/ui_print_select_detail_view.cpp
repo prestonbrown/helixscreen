@@ -2094,10 +2094,17 @@ bool PrintSelectDetailView::plate_settled() const {
 }
 
 helix::build_plate::Check PrintSelectDetailView::get_plate_check() const {
+    using helix::build_plate::EditRoute;
     // The plugin edits a file on the printer: not a stick's, not an archive's plate.
-    const bool can_edit = prep_manager_ && prep_manager_->plugin_can_edit() &&
-                          current_local_path_.empty() && !helix::gcode::is_3mf(current_filename_);
-    return helix::current_plate_check(file_plate_, get_tools_used(), bed_scan_, can_edit,
+    EditRoute route = EditRoute::None;
+    if (prep_manager_ && current_local_path_.empty() && !helix::gcode::is_3mf(current_filename_)) {
+        if (prep_manager_->plugin_can_edit()) {
+            route = EditRoute::Plugin;
+        } else if (prep_manager_->gcode_rewrite_block() == helix::GcodeRewriteBlock::NeedsPlugin) {
+            route = EditRoute::PluginMissing;
+        }
+    }
+    return helix::current_plate_check(file_plate_, get_tools_used(), bed_scan_, route,
                                       get_effective_remap());
 }
 

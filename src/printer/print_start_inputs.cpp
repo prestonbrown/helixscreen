@@ -147,7 +147,8 @@ void fill_file_context(PrintStartContext& ctx, const FileStartFacts& facts) {
     ctx.fit_file = fit_file_from_sources(facts.fit_record, nullptr, facts.metadata, std::nullopt,
                                          ctx.tools_used, facts.tools_sent);
     ctx.fit_file.sent_unreadable = gcode::is_3mf(facts.filename);
-    ctx.plate = current_plate_check(facts.plate, ctx.tools_used, std::nullopt, false, {});
+    ctx.plate = current_plate_check(facts.plate, ctx.tools_used, std::nullopt,
+                                    build_plate::EditRoute::None, {});
 }
 
 namespace {
@@ -241,7 +242,8 @@ bool build_plate_is_set() {
 build_plate::Check current_plate_check(const build_plate::FilePlate& file,
                                        const std::set<int>& tools_used,
                                        const std::optional<build_plate::BedScan>& scan,
-                                       bool can_edit, const std::map<int, int>& remap) {
+                                       build_plate::EditRoute edit_route,
+                                       const std::map<int, int>& remap) {
     build_plate::Inputs in;
     in.on_printer = SettingsManager::instance().get_build_plate();
     if (in.on_printer == build_plate::Plate::NotSet || !file.known()) {
@@ -250,7 +252,7 @@ build_plate::Check current_plate_check(const build_plate::FilePlate& file,
     in.file = file;
     in.tools_used = tools_used;
     in.scan = scan;
-    in.can_rewrite = can_edit;
+    in.edit_route = edit_route;
     const AmsBackend* backend = AmsState::instance().get_backend();
     in.remap_rewrites_file =
         !remap.empty() && backend != nullptr &&
