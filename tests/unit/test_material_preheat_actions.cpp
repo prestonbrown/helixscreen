@@ -332,13 +332,11 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     press(action, h);
 
     // ABS asks for a 45°C chamber. Off, the nozzle alone: the bed and the
-    // chamber keep the targets they had. The spool button sends no chamber.
+    // chamber keep the targets they had.
     Scripts expected{kAbsTargets[0]};
     if (heat_bed_and_chamber) {
         expected.push_back(kAbsTargets[1]);
-        if (action != PreheatAction::SPOOL_PRESET) {
-            expected.push_back("SET_HEATER_TEMPERATURE HEATER=chamber_heater TARGET=45");
-        }
+        expected.push_back("SET_HEATER_TEMPERATURE HEATER=chamber_heater TARGET=45");
     }
     CHECK(h.client.gcode_script_history() == expected);
     sm.set_material_presets_heat_bed_and_chamber(saved);
