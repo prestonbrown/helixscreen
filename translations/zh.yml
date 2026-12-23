@@ -686,7 +686,7 @@ translations:
   Bed Screws: 热床螺丝
   Bed Temp: 热床温度
   Bed Temperature: 热床温度
-  Bed check sensitivity: ''
+  Bed check sensitivity: "热床检查灵敏度"
   Bed check turned off: '热床检查已关闭'
   Bed clear · Start next: '热床已清空 · 开始下一个'
   'Bed cooling, spools still on the bed:': '热床正在冷却,料盘仍在上面:'
@@ -2666,12 +2666,12 @@ translations:
   Hide Firmware Noise: 隐藏固件噪声
   Hide Temperature Reports: 隐藏温度报告
   Hide the on-screen keyboard while a USB keyboard is attached: 连接 USB 键盘时隐藏屏幕键盘
-  High: ''
+  High: "高"
   High Flow needs a 0.4 mm nozzle: "High Flow 需要 0.4 mm 喷嘴"
   High Fly: '云端飞翔'
   High Water Mark: 峰值标记
-  High flags a problem sooner: ''
-  High flags objects on the bed sooner: ''
+  High flags a problem sooner: "高灵敏度会更早发现问题"
+  High flags objects on the bed sooner: "高灵敏度会更早发现热床上的物体"
   High-temp: '高温'
   Hold anywhere to cancel: 长按任意位置取消
   Hold slicer prints that do not fit: '暂缓不适合的切片软件打印'
@@ -3307,7 +3307,7 @@ translations:
   Loud: "噪音大"
   Loud and hot at times.: 有时噪音大且很烫。
   Loud at times.: 有时噪音大。
-  Low: ''
+  Low: "低"
   Low Memory: 内存不足
   Lower: 降低
   Lower bed: "降低热床"
@@ -5380,7 +5380,7 @@ translations:
   Spaghetti Detection: 拉丝故障检测
   Spaghetti detected: 检测到拉丝故障
   Spaghetti detected (%d%%): 检测到拉丝故障（%d%%）
-  Spaghetti sensitivity: ''
+  Spaghetti sensitivity: "拉丝检测灵敏度"
   Speaker: 扬声器
   Speed: 速度
   Speed & Flow in mm/s: "速度和流量以 mm/s 显示"
@@ -6090,8 +6090,8 @@ translations:
   The printer could not work out where to resume.: 打印机无法确定从哪里恢复。
   The printer did not change its bed check: '打印机未更改热床检查'
   'The printer did not change its bed check: {}': '打印机未更改热床检查：{}'
-  The printer did not change its detection level: ''
-  'The printer did not change its detection level: {}': ''
+  The printer did not change its detection level: "打印机未更改检测灵敏度"
+  'The printer did not change its detection level: {}': "打印机未更改检测灵敏度：{}"
   The printer did not confirm the calibration.: "打印机未确认校准。"
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "打印机未确认此更改,因此它可能已保存。再次保存前请检查该设置。"
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': '打印机未确认打印已开始 ({})。它仍可能开始：再次开始前请检查打印机。'

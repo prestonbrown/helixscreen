@@ -702,7 +702,7 @@
   <translation tag="Bed Screws" pl="Śruby stołu"/>
   <translation tag="Bed Temp" pl="Temp. stołu"/>
   <translation tag="Bed Temperature" pl="Temperatura stołu"/>
-  <translation tag="Bed check sensitivity"/>
+  <translation tag="Bed check sensitivity" pl="Czułość sprawdzania stołu"/>
   <translation tag="Bed check turned off" pl="Sprawdzanie stołu wyłączone"/>
   <translation tag="Bed clear · Start next" pl="Stół pusty · Start następnego"/>
   <translation tag="Bed cooling, spools still on the bed:" pl="Stół stygnie, szpule nadal na stole:"/>
@@ -2603,12 +2603,12 @@
   <translation tag="Hide Firmware Noise" pl="Ukryj szum firmware"/>
   <translation tag="Hide Temperature Reports" pl="Ukryj raporty temperatur"/>
   <translation tag="Hide the on-screen keyboard while a USB keyboard is attached" pl="Ukrywaj klawiaturę ekranową, gdy podłączona jest klawiatura USB"/>
-  <translation tag="High"/>
+  <translation tag="High" pl="Wysoka"/>
   <translation tag="High Flow needs a 0.4 mm nozzle" pl="High Flow wymaga dyszy 0,4 mm"/>
   <translation tag="High Fly" pl="High Fly"/>
   <translation tag="High Water Mark" pl="Najwyższy poziom"/>
-  <translation tag="High flags a problem sooner"/>
-  <translation tag="High flags objects on the bed sooner"/>
+  <translation tag="High flags a problem sooner" pl="Wysoka zgłasza problem wcześniej"/>
+  <translation tag="High flags objects on the bed sooner" pl="Wysoka wcześniej zgłasza przedmioty na stole"/>
   <translation tag="High-temp" pl="Wysoka temperatura"/>
   <translation tag="Hold anywhere to cancel" pl="Przytrzymaj gdziekolwiek, aby anulować"/>
   <translation tag="Hold slicer prints that do not fit" pl="Wstrzymuj wydruki ze slicera, które się nie mieszczą"/>
@@ -3231,7 +3231,7 @@
   <translation tag="Loud" pl="Głośno"/>
   <translation tag="Loud and hot at times." pl="Chwilami głośno i gorąco."/>
   <translation tag="Loud at times." pl="Chwilami głośno."/>
-  <translation tag="Low"/>
+  <translation tag="Low" pl="Niska"/>
   <translation tag="Low Memory" pl="Mało pamięci"/>
   <translation tag="Lower" pl="Niżej"/>
   <translation tag="Lower bed" pl="Opuść stół"/>
@@ -5286,7 +5286,7 @@
   <translation tag="Spaghetti Detection" pl="Wykrywanie spaghetti"/>
   <translation tag="Spaghetti detected" pl="Wykryto spaghetti"/>
   <translation tag="Spaghetti detected (%d%%)" pl="Wykryto spaghetti (%d%%)"/>
-  <translation tag="Spaghetti sensitivity"/>
+  <translation tag="Spaghetti sensitivity" pl="Czułość spaghetti"/>
   <translation tag="Speaker" pl="Głośnik"/>
   <translation tag="Speed" pl="Prędkość"/>
   <translation tag="Speed &amp; Flow in mm/s" pl="Prędkość i przepływ w mm/s"/>
@@ -5951,8 +5951,8 @@
   <translation tag="The printer could not work out where to resume." pl="Drukarka nie ustaliła, skąd wznowić."/>
   <translation tag="The printer did not change its bed check" pl="Drukarka nie zmieniła sprawdzania stołu"/>
   <translation tag="The printer did not change its bed check: {}" pl="Drukarka nie zmieniła sprawdzania stołu: {}"/>
-  <translation tag="The printer did not change its detection level"/>
-  <translation tag="The printer did not change its detection level: {}"/>
+  <translation tag="The printer did not change its detection level" pl="Drukarka nie zmieniła poziomu wykrywania"/>
+  <translation tag="The printer did not change its detection level: {}" pl="Drukarka nie zmieniła poziomu wykrywania: {}"/>
   <translation tag="The printer did not confirm the calibration." pl="Drukarka nie potwierdziła kalibracji."/>
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." pl="Drukarka nie potwierdziła zmiany, więc może być zapisana albo nie. Sprawdź ustawienie przed ponownym zapisem."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." pl="Drukarka nie potwierdziła rozpoczęcia druku ({}). Może jeszcze wystartować: sprawdź drukarkę, zanim uruchomisz go ponownie."/>

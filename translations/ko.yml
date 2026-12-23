@@ -687,7 +687,7 @@ translations:
   Bed Screws: 베드 나사
   Bed Temp: 베드 온도
   Bed Temperature: 베드 온도
-  Bed check sensitivity: ''
+  Bed check sensitivity: "베드 점검 민감도"
   Bed check turned off: 베드 확인 꺼짐
   Bed clear · Start next: 베드 비어 있음 · 다음 출력 시작
   'Bed cooling, spools still on the bed:': '베드 냉각 중, 스풀이 아직 베드 위에 있음:'
@@ -2652,12 +2652,12 @@ translations:
   Hide Firmware Noise: '펌웨어 불필요 로그 숨기기'
   Hide Temperature Reports: '온도 보고 숨기기'
   Hide the on-screen keyboard while a USB keyboard is attached: 'USB 키보드가 연결된 동안 화상 키보드 숨기기'
-  High: ''
+  High: "높음"
   High Flow needs a 0.4 mm nozzle: '고유량(High Flow) 모드에는 0.4 mm 노즐이 필요합니다'
   High Fly: '고공 비행'
   High Water Mark: '최대 사용량 기록'
-  High flags a problem sooner: ''
-  High flags objects on the bed sooner: ''
+  High flags a problem sooner: "높을수록 문제를 더 빨리 감지합니다"
+  High flags objects on the bed sooner: "높을수록 베드 위 물체를 더 빨리 감지합니다"
   High-temp: '고온용'
   Hold anywhere to cancel: '취소하려면 아무 곳이나 길게 누르세요'
   Hold slicer prints that do not fit: '크기가 맞지 않는 슬라이서 출력물 보류'
@@ -3281,7 +3281,7 @@ translations:
   Loud: '시끄러움'
   Loud and hot at times.: '간헐적으로 시끄럽고 뜨거움'
   Loud at times.: '간헐적으로 시끄러움'
-  Low: ''
+  Low: "낮음"
   Low Memory: '메모리 부족'
   Lower: '내리기'
   Lower bed: '베드 내리기'
@@ -5353,7 +5353,7 @@ translations:
   Spaghetti Detection: '스파게티 현상 감지'
   Spaghetti detected: '스파게티 현상 감지됨'
   Spaghetti detected (%d%%): '스파게티 현상 감지됨 (%d%%)'
-  Spaghetti sensitivity: ''
+  Spaghetti sensitivity: "스파게티 감지 민감도"
   Speaker: '스피커'
   Speed: '속도'
   Speed & Flow in mm/s: '속도 및 유량 (mm/s 단위)'
@@ -6055,8 +6055,8 @@ translations:
   The printer could not work out where to resume.: '프린터가 재개할 위치를 계산하지 못했습니다.'
   The printer did not change its bed check: '프린터의 베드 점검 설정이 변경되지 않았습니다'
   'The printer did not change its bed check: {}': '프린터의 베드 점검 설정이 변경되지 않았습니다: {}'
-  The printer did not change its detection level: ''
-  'The printer did not change its detection level: {}': ''
+  The printer did not change its detection level: "프린터의 감지 수준이 변경되지 않았습니다"
+  'The printer did not change its detection level: {}': "프린터의 감지 수준이 변경되지 않았습니다: {}"
   The printer did not confirm the calibration.: '프린터에서 보정 완료가 확인되지 않았습니다.'
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "프린터가 변경을 확인하지 않아 저장되었을 수도 있습니다. 다시 저장하기 전에 설정을 확인하세요."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': '프린터에서 출력 시작이 확인되지 않았습니다 ({}). 아직 시작 중일 수 있으니 다시 실행하기 전에 프린터 상태를 확인하세요.'

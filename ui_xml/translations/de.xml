@@ -651,7 +651,7 @@
   <translation tag="Bed Screws" de="Bettschrauben"/>
   <translation tag="Bed Temp" de="Betttemperatur"/>
   <translation tag="Bed Temperature" de="Betttemperatur"/>
-  <translation tag="Bed check sensitivity"/>
+  <translation tag="Bed check sensitivity" de="Empfindlichkeit der Bettprüfung"/>
   <translation tag="Bed check turned off" de="Bettprüfung ausgeschaltet"/>
   <translation tag="Bed clear · Start next" de="Bett frei · Nächstes starten"/>
   <translation tag="Bed cooling, spools still on the bed:" de="Heizbett kühlt ab, Spulen liegen noch darauf:"/>
@@ -2543,12 +2543,12 @@
   <translation tag="Hide Firmware Noise" de="Firmware-Rauschen ausblenden"/>
   <translation tag="Hide Temperature Reports" de="Temperaturberichte ausblenden"/>
   <translation tag="Hide the on-screen keyboard while a USB keyboard is attached" de="Bildschirmtastatur ausblenden, solange eine USB-Tastatur angeschlossen ist"/>
-  <translation tag="High"/>
+  <translation tag="High" de="Hoch"/>
   <translation tag="High Flow needs a 0.4 mm nozzle" de="High Flow erfordert eine 0,4-mm-Düse"/>
   <translation tag="High Fly" de="Über den Wolken"/>
   <translation tag="High Water Mark" de="Höchststand"/>
-  <translation tag="High flags a problem sooner"/>
-  <translation tag="High flags objects on the bed sooner"/>
+  <translation tag="High flags a problem sooner" de="Hoch erkennt ein Problem früher"/>
+  <translation tag="High flags objects on the bed sooner" de="Hoch erkennt Objekte auf dem Bett früher"/>
   <translation tag="High-temp" de="Hochtemperatur"/>
   <translation tag="Hold anywhere to cancel" de="Zum Abbrechen an beliebiger Stelle gedrückt halten"/>
   <translation tag="Hold slicer prints that do not fit" de="Slicer-Drucke zurückhalten, die nicht passen"/>
@@ -3171,7 +3171,7 @@
   <translation tag="Loud" de="Laut"/>
   <translation tag="Loud and hot at times." de="Zeitweise laut und heiß."/>
   <translation tag="Loud at times." de="Zeitweise laut."/>
-  <translation tag="Low"/>
+  <translation tag="Low" de="Niedrig"/>
   <translation tag="Low Memory" de="Wenig Speicher"/>
   <translation tag="Lower" de="Senken"/>
   <translation tag="Lower bed" de="Heizbett senken"/>
@@ -5214,7 +5214,7 @@
   <translation tag="Spaghetti Detection" de="Spaghetti-Erkennung"/>
   <translation tag="Spaghetti detected" de="Spaghetti erkannt"/>
   <translation tag="Spaghetti detected (%d%%)" de="Spaghetti erkannt (%d%%)"/>
-  <translation tag="Spaghetti sensitivity"/>
+  <translation tag="Spaghetti sensitivity" de="Spaghetti-Empfindlichkeit"/>
   <translation tag="Speaker" de="Lautsprecher"/>
   <translation tag="Speed" de="Geschwindigkeit"/>
   <translation tag="Speed &amp; Flow in mm/s" de="Geschwindigkeit &amp; Fluss in mm/s"/>
@@ -5879,8 +5879,8 @@
   <translation tag="The printer could not work out where to resume." de="Der Drucker konnte nicht ermitteln, wo fortgesetzt werden soll."/>
   <translation tag="The printer did not change its bed check" de="Der Drucker hat seine Bettprüfung nicht geändert"/>
   <translation tag="The printer did not change its bed check: {}" de="Der Drucker hat seine Bettprüfung nicht geändert: {}"/>
-  <translation tag="The printer did not change its detection level"/>
-  <translation tag="The printer did not change its detection level: {}"/>
+  <translation tag="The printer did not change its detection level" de="Der Drucker hat seine Erkennungsstufe nicht geändert"/>
+  <translation tag="The printer did not change its detection level: {}" de="Der Drucker hat seine Erkennungsstufe nicht geändert: {}"/>
   <translation tag="The printer did not confirm the calibration." de="Der Drucker hat die Kalibrierung nicht bestätigt."/>
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." de="Der Drucker hat die Änderung nicht bestätigt, sie ist daher möglicherweise gespeichert. Prüfe die Einstellung, bevor du erneut speicherst."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." de="Der Drucker hat den Druckstart nicht bestätigt ({}). Er kann trotzdem noch starten: Prüfe den Drucker, bevor du ihn erneut startest."/>

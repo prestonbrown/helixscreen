@@ -651,7 +651,7 @@
   <translation tag="Bed Screws" ja="ベッドネジ"/>
   <translation tag="Bed Temp" ja="ベッド温度"/>
   <translation tag="Bed Temperature" ja="ベッド温度"/>
-  <translation tag="Bed check sensitivity"/>
+  <translation tag="Bed check sensitivity" ja="ベッドチェックの感度"/>
   <translation tag="Bed check turned off" ja="ベッドチェックをオフにしました"/>
   <translation tag="Bed clear · Start next" ja="ベッド空き · 次を開始"/>
   <translation tag="Bed cooling, spools still on the bed:" ja="ベッド冷却中、スプールはまだベッドの上です:"/>
@@ -2543,12 +2543,12 @@
   <translation tag="Hide Firmware Noise" ja="ファームウェアノイズを非表示"/>
   <translation tag="Hide Temperature Reports" ja="温度レポートを非表示"/>
   <translation tag="Hide the on-screen keyboard while a USB keyboard is attached" ja="USBキーボード接続中は画面キーボードを非表示にする"/>
-  <translation tag="High"/>
+  <translation tag="High" ja="高"/>
   <translation tag="High Flow needs a 0.4 mm nozzle" ja="High Flowには0.4 mmノズルが必要です"/>
   <translation tag="High Fly" ja="雲の上"/>
   <translation tag="High Water Mark" ja="最大値"/>
-  <translation tag="High flags a problem sooner"/>
-  <translation tag="High flags objects on the bed sooner"/>
+  <translation tag="High flags a problem sooner" ja="高いほど問題を早く検出します"/>
+  <translation tag="High flags objects on the bed sooner" ja="高いほどベッド上の物体を早く検出します"/>
   <translation tag="High-temp" ja="高温"/>
   <translation tag="Hold anywhere to cancel" ja="どこかを長押ししてキャンセル"/>
   <translation tag="Hold slicer prints that do not fit" ja="合わないスライサーの印刷を保留"/>
@@ -3171,7 +3171,7 @@
   <translation tag="Loud" ja="大きな音"/>
   <translation tag="Loud and hot at times." ja="ときどき大きな音がして高温になります。"/>
   <translation tag="Loud at times." ja="ときどき大きな音がします。"/>
-  <translation tag="Low"/>
+  <translation tag="Low" ja="低"/>
   <translation tag="Low Memory" ja="メモリ不足"/>
   <translation tag="Lower" ja="下げる"/>
   <translation tag="Lower bed" ja="ベッドを下げる"/>
@@ -5214,7 +5214,7 @@
   <translation tag="Spaghetti Detection" ja="スパゲッティ検出"/>
   <translation tag="Spaghetti detected" ja="スパゲッティを検出しました"/>
   <translation tag="Spaghetti detected (%d%%)" ja="スパゲッティを検出しました（%d%%）"/>
-  <translation tag="Spaghetti sensitivity"/>
+  <translation tag="Spaghetti sensitivity" ja="スパゲッティ検出の感度"/>
   <translation tag="Speaker" ja="スピーカー"/>
   <translation tag="Speed" ja="速度"/>
   <translation tag="Speed &amp; Flow in mm/s" ja="速度とフローを mm/s で表示"/>
@@ -5879,8 +5879,8 @@
   <translation tag="The printer could not work out where to resume." ja="プリンターは再開位置を特定できませんでした。"/>
   <translation tag="The printer did not change its bed check" ja="プリンターはベッドチェックを変更しませんでした"/>
   <translation tag="The printer did not change its bed check: {}" ja="プリンターはベッドチェックを変更しませんでした：{}"/>
-  <translation tag="The printer did not change its detection level"/>
-  <translation tag="The printer did not change its detection level: {}"/>
+  <translation tag="The printer did not change its detection level" ja="プリンターは検出レベルを変更しませんでした"/>
+  <translation tag="The printer did not change its detection level: {}" ja="プリンターは検出レベルを変更しませんでした：{}"/>
   <translation tag="The printer did not confirm the calibration." ja="プリンターがキャリブレーションを確認しませんでした。"/>
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." ja="プリンターが変更を確認しなかったため、保存されている可能性があります。もう一度保存する前に設定を確認してください。"/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." ja="プリンターが印刷開始を確認しませんでした ({})。まだ開始する可能性があります。もう一度開始する前にプリンターを確認してください。"/>

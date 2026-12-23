@@ -651,7 +651,7 @@
   <translation tag="Bed Screws" ko="베드 나사"/>
   <translation tag="Bed Temp" ko="베드 온도"/>
   <translation tag="Bed Temperature" ko="베드 온도"/>
-  <translation tag="Bed check sensitivity"/>
+  <translation tag="Bed check sensitivity" ko="베드 점검 민감도"/>
   <translation tag="Bed check turned off" ko="베드 확인 꺼짐"/>
   <translation tag="Bed clear · Start next" ko="베드 비어 있음 · 다음 출력 시작"/>
   <translation tag="Bed cooling, spools still on the bed:" ko="베드 냉각 중, 스풀이 아직 베드 위에 있음:"/>
@@ -2543,12 +2543,12 @@
   <translation tag="Hide Firmware Noise" ko="펌웨어 불필요 로그 숨기기"/>
   <translation tag="Hide Temperature Reports" ko="온도 보고 숨기기"/>
   <translation tag="Hide the on-screen keyboard while a USB keyboard is attached" ko="USB 키보드가 연결된 동안 화상 키보드 숨기기"/>
-  <translation tag="High"/>
+  <translation tag="High" ko="높음"/>
   <translation tag="High Flow needs a 0.4 mm nozzle" ko="고유량(High Flow) 모드에는 0.4 mm 노즐이 필요합니다"/>
   <translation tag="High Fly" ko="고공 비행"/>
   <translation tag="High Water Mark" ko="최대 사용량 기록"/>
-  <translation tag="High flags a problem sooner"/>
-  <translation tag="High flags objects on the bed sooner"/>
+  <translation tag="High flags a problem sooner" ko="높을수록 문제를 더 빨리 감지합니다"/>
+  <translation tag="High flags objects on the bed sooner" ko="높을수록 베드 위 물체를 더 빨리 감지합니다"/>
   <translation tag="High-temp" ko="고온용"/>
   <translation tag="Hold anywhere to cancel" ko="취소하려면 아무 곳이나 길게 누르세요"/>
   <translation tag="Hold slicer prints that do not fit" ko="크기가 맞지 않는 슬라이서 출력물 보류"/>
@@ -3171,7 +3171,7 @@
   <translation tag="Loud" ko="시끄러움"/>
   <translation tag="Loud and hot at times." ko="간헐적으로 시끄럽고 뜨거움"/>
   <translation tag="Loud at times." ko="간헐적으로 시끄러움"/>
-  <translation tag="Low"/>
+  <translation tag="Low" ko="낮음"/>
   <translation tag="Low Memory" ko="메모리 부족"/>
   <translation tag="Lower" ko="내리기"/>
   <translation tag="Lower bed" ko="베드 내리기"/>
@@ -5214,7 +5214,7 @@
   <translation tag="Spaghetti Detection" ko="스파게티 현상 감지"/>
   <translation tag="Spaghetti detected" ko="스파게티 현상 감지됨"/>
   <translation tag="Spaghetti detected (%d%%)" ko="스파게티 현상 감지됨 (%d%%)"/>
-  <translation tag="Spaghetti sensitivity"/>
+  <translation tag="Spaghetti sensitivity" ko="스파게티 감지 민감도"/>
   <translation tag="Speaker" ko="스피커"/>
   <translation tag="Speed" ko="속도"/>
   <translation tag="Speed &amp; Flow in mm/s" ko="속도 및 유량 (mm/s 단위)"/>
@@ -5879,8 +5879,8 @@
   <translation tag="The printer could not work out where to resume." ko="프린터가 재개할 위치를 계산하지 못했습니다."/>
   <translation tag="The printer did not change its bed check" ko="프린터의 베드 점검 설정이 변경되지 않았습니다"/>
   <translation tag="The printer did not change its bed check: {}" ko="프린터의 베드 점검 설정이 변경되지 않았습니다: {}"/>
-  <translation tag="The printer did not change its detection level"/>
-  <translation tag="The printer did not change its detection level: {}"/>
+  <translation tag="The printer did not change its detection level" ko="프린터의 감지 수준이 변경되지 않았습니다"/>
+  <translation tag="The printer did not change its detection level: {}" ko="프린터의 감지 수준이 변경되지 않았습니다: {}"/>
   <translation tag="The printer did not confirm the calibration." ko="프린터에서 보정 완료가 확인되지 않았습니다."/>
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." ko="프린터가 변경을 확인하지 않아 저장되었을 수도 있습니다. 다시 저장하기 전에 설정을 확인하세요."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." ko="프린터에서 출력 시작이 확인되지 않았습니다 ({}). 아직 시작 중일 수 있으니 다시 실행하기 전에 프린터 상태를 확인하세요."/>

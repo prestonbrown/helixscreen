@@ -651,7 +651,7 @@
   <translation tag="Bed Screws" pt="Parafusos da Mesa"/>
   <translation tag="Bed Temp" pt="Temp. Mesa"/>
   <translation tag="Bed Temperature" pt="Temperatura da Mesa"/>
-  <translation tag="Bed check sensitivity"/>
+  <translation tag="Bed check sensitivity" pt="Sensibilidade da verificação da mesa"/>
   <translation tag="Bed check turned off" pt="Verificação da mesa desligada"/>
   <translation tag="Bed clear · Start next" pt="Mesa livre · Iniciar próximo"/>
   <translation tag="Bed cooling, spools still on the bed:" pt="A mesa está esfriando, os carretéis ainda estão sobre ela:"/>
@@ -2543,12 +2543,12 @@
   <translation tag="Hide Firmware Noise" pt="Ocultar Ruído do Firmware"/>
   <translation tag="Hide Temperature Reports" pt="Ocultar Relatórios de Temperatura"/>
   <translation tag="Hide the on-screen keyboard while a USB keyboard is attached" pt="Ocultar o teclado na tela enquanto um teclado USB estiver conectado"/>
-  <translation tag="High"/>
+  <translation tag="High" pt="Alta"/>
   <translation tag="High Flow needs a 0.4 mm nozzle" pt="High Flow requer um bico de 0,4 mm"/>
   <translation tag="High Fly" pt="Acima das nuvens"/>
   <translation tag="High Water Mark" pt="Marca de Pico"/>
-  <translation tag="High flags a problem sooner"/>
-  <translation tag="High flags objects on the bed sooner"/>
+  <translation tag="High flags a problem sooner" pt="Alta sinaliza um problema mais cedo"/>
+  <translation tag="High flags objects on the bed sooner" pt="Alta sinaliza objetos na mesa mais cedo"/>
   <translation tag="High-temp" pt="Alta temperatura"/>
   <translation tag="Hold anywhere to cancel" pt="Segure em qualquer lugar para cancelar"/>
   <translation tag="Hold slicer prints that do not fit" pt="Reter impressões do fatiador que não cabem"/>
@@ -3171,7 +3171,7 @@
   <translation tag="Loud" pt="Ruidoso"/>
   <translation tag="Loud and hot at times." pt="Barulhento e quente às vezes."/>
   <translation tag="Loud at times." pt="Barulhento às vezes."/>
-  <translation tag="Low"/>
+  <translation tag="Low" pt="Baixa"/>
   <translation tag="Low Memory" pt="Pouca Memória"/>
   <translation tag="Lower" pt="Descer"/>
   <translation tag="Lower bed" pt="Baixar mesa"/>
@@ -5214,7 +5214,7 @@
   <translation tag="Spaghetti Detection" pt="Detecção de espaguete"/>
   <translation tag="Spaghetti detected" pt="Espaguete detectado"/>
   <translation tag="Spaghetti detected (%d%%)" pt="Espaguete detectado (%d%%)"/>
-  <translation tag="Spaghetti sensitivity"/>
+  <translation tag="Spaghetti sensitivity" pt="Sensibilidade de espaguete"/>
   <translation tag="Speaker" pt="Alto-falante"/>
   <translation tag="Speed" pt="Velocidade"/>
   <translation tag="Speed &amp; Flow in mm/s" pt="Velocidade e fluxo em mm/s"/>
@@ -5879,8 +5879,8 @@
   <translation tag="The printer could not work out where to resume." pt="A impressora não conseguiu determinar onde retomar."/>
   <translation tag="The printer did not change its bed check" pt="A impressora não alterou a verificação da mesa"/>
   <translation tag="The printer did not change its bed check: {}" pt="A impressora não alterou a verificação da mesa: {}"/>
-  <translation tag="The printer did not change its detection level"/>
-  <translation tag="The printer did not change its detection level: {}"/>
+  <translation tag="The printer did not change its detection level" pt="A impressora não alterou o nível de detecção"/>
+  <translation tag="The printer did not change its detection level: {}" pt="A impressora não alterou o nível de detecção: {}"/>
   <translation tag="The printer did not confirm the calibration." pt="A impressora não confirmou a calibração."/>
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." pt="A impressora não confirmou a alteração, por isso pode estar guardada ou não. Verifique a definição antes de guardar novamente."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." pt="A impressora não confirmou o início da impressão ({}). Ela ainda pode começar: verifique a impressora antes de iniciar de novo."/>

@@ -651,7 +651,7 @@
   <translation tag="Bed Screws" nl="Bedschroeven"/>
   <translation tag="Bed Temp" nl="Bedtemp."/>
   <translation tag="Bed Temperature" nl="Bedtemperatuur"/>
-  <translation tag="Bed check sensitivity"/>
+  <translation tag="Bed check sensitivity" nl="Gevoeligheid bedcontrole"/>
   <translation tag="Bed check turned off" nl="Bedcontrole uitgeschakeld"/>
   <translation tag="Bed clear · Start next" nl="Bed leeg · Volgende starten"/>
   <translation tag="Bed cooling, spools still on the bed:" nl="Bed koelt af, spoelen liggen nog op het bed:"/>
@@ -2543,12 +2543,12 @@
   <translation tag="Hide Firmware Noise" nl="Firmwareruis verbergen"/>
   <translation tag="Hide Temperature Reports" nl="Temperatuurmeldingen verbergen"/>
   <translation tag="Hide the on-screen keyboard while a USB keyboard is attached" nl="Schermtoetsenbord verbergen als er een USB-toetsenbord is aangesloten"/>
-  <translation tag="High"/>
+  <translation tag="High" nl="Hoog"/>
   <translation tag="High Flow needs a 0.4 mm nozzle" nl="High Flow vereist een 0,4 mm-nozzle"/>
   <translation tag="High Fly" nl="Boven de wolken"/>
   <translation tag="High Water Mark" nl="Hoogste niveau"/>
-  <translation tag="High flags a problem sooner"/>
-  <translation tag="High flags objects on the bed sooner"/>
+  <translation tag="High flags a problem sooner" nl="Hoog meldt een probleem eerder"/>
+  <translation tag="High flags objects on the bed sooner" nl="Hoog meldt voorwerpen op het bed eerder"/>
   <translation tag="High-temp" nl="Hoge temp."/>
   <translation tag="Hold anywhere to cancel" nl="Houd ergens ingedrukt om te annuleren"/>
   <translation tag="Hold slicer prints that do not fit" nl="Slicerprints die niet passen vasthouden"/>
@@ -3171,7 +3171,7 @@
   <translation tag="Loud" nl="Luid"/>
   <translation tag="Loud and hot at times." nl="Soms luid en heet."/>
   <translation tag="Loud at times." nl="Soms luid."/>
-  <translation tag="Low"/>
+  <translation tag="Low" nl="Laag"/>
   <translation tag="Low Memory" nl="Weinig geheugen"/>
   <translation tag="Lower" nl="Verlagen"/>
   <translation tag="Lower bed" nl="Bed omlaag"/>
@@ -5214,7 +5214,7 @@
   <translation tag="Spaghetti Detection" nl="Spaghettidetectie"/>
   <translation tag="Spaghetti detected" nl="Spaghetti gedetecteerd"/>
   <translation tag="Spaghetti detected (%d%%)" nl="Spaghetti gedetecteerd (%d%%)"/>
-  <translation tag="Spaghetti sensitivity"/>
+  <translation tag="Spaghetti sensitivity" nl="Spaghettigevoeligheid"/>
   <translation tag="Speaker" nl="Luidspreker"/>
   <translation tag="Speed" nl="Snelheid"/>
   <translation tag="Speed &amp; Flow in mm/s" nl="Snelheid &amp; flow in mm/s"/>
@@ -5879,8 +5879,8 @@
   <translation tag="The printer could not work out where to resume." nl="De printer kon niet bepalen waar te hervatten."/>
   <translation tag="The printer did not change its bed check" nl="De printer heeft zijn bedcontrole niet gewijzigd"/>
   <translation tag="The printer did not change its bed check: {}" nl="De printer heeft zijn bedcontrole niet gewijzigd: {}"/>
-  <translation tag="The printer did not change its detection level"/>
-  <translation tag="The printer did not change its detection level: {}"/>
+  <translation tag="The printer did not change its detection level" nl="De printer heeft zijn detectieniveau niet gewijzigd"/>
+  <translation tag="The printer did not change its detection level: {}" nl="De printer heeft zijn detectieniveau niet gewijzigd: {}"/>
   <translation tag="The printer did not confirm the calibration." nl="De printer heeft de kalibratie niet bevestigd."/>
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." nl="De printer bevestigde de wijziging niet, dus mogelijk is die wel opgeslagen. Controleer de instelling voordat je opnieuw opslaat."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." nl="De printer bevestigde niet dat de print is gestart ({}). Hij kan nog starten: controleer de printer voordat je hem opnieuw start."/>

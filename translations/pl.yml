@@ -690,7 +690,7 @@ translations:
   Bed Screws: Śruby stołu
   Bed Temp: Temp. stołu
   Bed Temperature: Temperatura stołu
-  Bed check sensitivity: ''
+  Bed check sensitivity: "Czułość sprawdzania stołu"
   Bed check turned off: Sprawdzanie stołu wyłączone
   Bed clear · Start next: Stół pusty · Start następnego
   'Bed cooling, spools still on the bed:': 'Stół stygnie, szpule nadal na stole:'
@@ -2684,12 +2684,12 @@ translations:
   Hide Firmware Noise: Ukryj szum firmware
   Hide Temperature Reports: Ukryj raporty temperatur
   Hide the on-screen keyboard while a USB keyboard is attached: Ukrywaj klawiaturę ekranową, gdy podłączona jest klawiatura USB
-  High: ''
+  High: "Wysoka"
   High Flow needs a 0.4 mm nozzle: High Flow wymaga dyszy 0,4 mm
   High Fly: High Fly
   High Water Mark: Najwyższy poziom
-  High flags a problem sooner: ''
-  High flags objects on the bed sooner: ''
+  High flags a problem sooner: "Wysoka zgłasza problem wcześniej"
+  High flags objects on the bed sooner: "Wysoka wcześniej zgłasza przedmioty na stole"
   High-temp: 'Wysoka temperatura'
   Hold anywhere to cancel: Przytrzymaj gdziekolwiek, aby anulować
   Hold slicer prints that do not fit: Wstrzymuj wydruki ze slicera, które się nie mieszczą
@@ -3345,7 +3345,7 @@ translations:
   Loud: "Głośno"
   Loud and hot at times.: Chwilami głośno i gorąco.
   Loud at times.: Chwilami głośno.
-  Low: ''
+  Low: "Niska"
   Low Memory: Mało pamięci
   Lower: Niżej
   Lower bed: Opuść stół
@@ -5469,7 +5469,7 @@ translations:
   Spaghetti Detection: Wykrywanie spaghetti
   Spaghetti detected: Wykryto spaghetti
   Spaghetti detected (%d%%): Wykryto spaghetti (%d%%)
-  Spaghetti sensitivity: ''
+  Spaghetti sensitivity: "Czułość spaghetti"
   Speaker: Głośnik
   Speed: Prędkość
   Speed & Flow in mm/s: Prędkość i przepływ w mm/s
@@ -6174,8 +6174,8 @@ translations:
   The printer could not work out where to resume.: Drukarka nie ustaliła, skąd wznowić.
   The printer did not change its bed check: Drukarka nie zmieniła sprawdzania stołu
   'The printer did not change its bed check: {}': 'Drukarka nie zmieniła sprawdzania stołu: {}'
-  The printer did not change its detection level: ''
-  'The printer did not change its detection level: {}': ''
+  The printer did not change its detection level: "Drukarka nie zmieniła poziomu wykrywania"
+  'The printer did not change its detection level: {}': "Drukarka nie zmieniła poziomu wykrywania: {}"
   The printer did not confirm the calibration.: "Drukarka nie potwierdziła kalibracji."
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "Drukarka nie potwierdziła zmiany, więc może być zapisana albo nie. Sprawdź ustawienie przed ponownym zapisem."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'Drukarka nie potwierdziła rozpoczęcia druku ({}). Może jeszcze wystartować: sprawdź drukarkę, zanim uruchomisz go ponownie.'
