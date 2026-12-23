@@ -819,10 +819,10 @@ TEST_CASE("judge_restart_poll counts a READY or ERROR only once the restart show
         CHECK(judge_restart_poll(watch, KlippyState::READY, 1999) == RestartVerdict::Waiting);
         CHECK(judge_restart_poll(watch, KlippyState::READY, 2000) == RestartVerdict::Ready);
     }
-    SECTION("a Klippy still starting gets the allowance, then fails") {
-        RestartWatch watch = restart_watch_for(10000);
-        CHECK(judge_restart_poll(watch, KlippyState::STARTUP, 15000) == RestartVerdict::Waiting);
-        CHECK(judge_restart_poll(watch, KlippyState::STARTUP, 20000) == RestartVerdict::Failed);
+    SECTION("a slow board's 40 s startup is waited out, one that never ends fails") {
+        RestartWatch watch = restart_watch_for(15000);
+        CHECK(judge_restart_poll(watch, KlippyState::STARTUP, 40000) == RestartVerdict::Waiting);
+        CHECK(judge_restart_poll(watch, KlippyState::STARTUP, 120000) == RestartVerdict::Failed);
     }
     SECTION("a SHUTDOWN waits out the timeout, then fails") {
         RestartWatch watch = restart_watch_for(10000);

@@ -113,6 +113,11 @@ struct ExpectedSetting {
 bool settings_hold(const nlohmann::json& settings, const std::vector<ExpectedSetting>& expected,
                    std::string* mismatch = nullptr);
 
+/// The startup allowance as a multiple of the restart timeout: two minutes in all by default.
+/// Klippy itself turns a startup that cannot finish into ERROR (an MCU connect gives up after
+/// 90 s), and a FlashForge AD5X takes 30 to 40 s to reach READY on a good config.
+inline constexpr int kStartupAllowanceFactor = 7;
+
 /// What the FIRMWARE_RESTART monitor makes of one printer.info poll.
 enum class RestartVerdict {
     Waiting, ///< poll again
@@ -130,7 +135,7 @@ struct RestartWatch {
     int timeout_ms = 15000;
     /// Extra time a Klippy still starting up (or still away) is given past the
     /// timeout: a slow MCU handshake is not a failed config.
-    int startup_allowance_ms = 15000;
+    int startup_allowance_ms = 15000 * kStartupAllowanceFactor;
     bool saw_restart = false;
 };
 
