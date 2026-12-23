@@ -136,11 +136,25 @@
                       width="100%" bind_text="skew_ring_nominal" style_text_color="#text_muted">
             <bind_flag_if cond="skew_ring_stage ne 4 or skew_ring_choosing eq 1" flag="hidden"/>
           </text_small>
-          <text_heading name="skew_ring_readings_text" width="100%" bind_text="skew_ring_readings">
+          <!-- The spot's readings side by side: a number once typed, the one to take next filled. -->
+          <lv_obj name="skew_ring_reading_tiles"
+                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                  style_border_width="0" flex_flow="row" scrollable="false">
             <bind_flag_if cond="skew_ring_stage ne 4 or skew_ring_choosing eq 1" flag="hidden"/>
-          </text_heading>
+            <cal_intro_chip name="skew_ring_reading_1"
+                            bind_label="skew_ring_reading_1" no_detail="true" label_align="center"
+                            choice="skew_ring_slot" value="0" index="0" callback="on_skew_ring_reading"/>
+            <cal_intro_chip name="skew_ring_reading_2"
+                            bind_label="skew_ring_reading_2" no_detail="true" label_align="center"
+                            choice="skew_ring_slot" value="1" index="1" callback="on_skew_ring_reading"/>
+            <cal_intro_chip name="skew_ring_reading_3"
+                            bind_label="skew_ring_reading_3" no_detail="true" label_align="center"
+                            choice="skew_ring_slot" value="2" index="2" callback="on_skew_ring_reading">
+              <bind_flag_if cond="skew_ring_slots lt 3" flag="hidden"/>
+            </cal_intro_chip>
+          </lv_obj>
           <text_small name="skew_ring_why_text" width="100%" bind_text="skew_ring_why" long_mode="wrap">
-            <bind_flag_if cond="skew_ring_stage ne 4 or skew_ring_choosing eq 1" flag="hidden"/>
+            <bind_flag_if cond="skew_ring_stage ne 4 or skew_ring_choosing eq 1 or skew_ring_slot gt 2" flag="hidden"/>
           </text_small>
           <text_small name="skew_ring_message_text"
                       width="100%" bind_text="skew_ring_message" long_mode="wrap" style_text_color="#warning">
@@ -202,15 +216,11 @@
                       width="100%" bind_text="skew_ring_note" long_mode="wrap" style_text_color="#warning">
             <bind_flag_if cond="skew_ring_stage ne 5 or skew_ring_has_note eq 0" flag="hidden"/>
           </text_small>
-          <!-- The Save button goes here; skew_ring_can_save shows it. -->
-          <lv_obj name="skew_ring_save_slot"
-                  width="100%" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0"
-                  scrollable="false">
-            <bind_flag_if cond="skew_ring_stage ne 5 or skew_ring_can_save eq 0" flag="hidden"/>
-            <ui_button name="btn_skew_ring_save" width="100%" text="Save skew">
-              <event_cb trigger="clicked" callback="on_skew_ring_save"/>
-            </ui_button>
-          </lv_obj>
+          <text_small name="skew_ring_result_saved_text"
+                      width="100%" text="This skew is saved. Prints run with it." long_mode="wrap"
+                      style_text_color="#success">
+            <bind_flag_if cond="skew_ring_stage ne 5 or skew_ring_result_saved eq 0" flag="hidden"/>
+          </text_small>
         </lv_obj>
       </lv_obj>
       <wizard_frame_footer name="skew_ring_footer"

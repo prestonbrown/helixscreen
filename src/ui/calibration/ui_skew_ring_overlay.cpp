@@ -59,10 +59,12 @@ void SkewRingOverlay::register_callbacks() {
              const int ring = event_user_int(e).value_or(0);
              with_runner([ring](SkewRingRunner& r) { r.choose_ring(ring); });
          }},
-        {"on_skew_ring_save",
+        {"on_skew_ring_reading",
          [](lv_event_t*) {
-             rewind_save_list();
-             with_runner([](SkewRingRunner& r) { r.save_skew(); });
+             auto* runner = get_skew_ring_runner();
+             if (runner && runner->buttons().primary.act == SkewRingAct::EnterReading) {
+                 get_skew_ring_overlay().clicked(&SkewRingButtons::primary);
+             }
          }},
         {"on_skew_ring_remove",
          [](lv_event_t*) {
@@ -92,6 +94,10 @@ void SkewRingOverlay::clicked(SkewRingButton SkewRingButtons::*button) {
         break;
     case SkewRingAct::PrintAgain:
         runner->print_again();
+        break;
+    case SkewRingAct::SaveSkew:
+        rewind_save_list();
+        runner->save_skew();
         break;
     case SkewRingAct::SaveConfirm:
         rewind_save_list();

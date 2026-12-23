@@ -17,6 +17,7 @@
 #include "subject_managed_panel.h"
 #include "tuning_test_print.h"
 
+#include <array>
 #include <ctime>
 #include <functional>
 #include <lvgl.h>
@@ -65,6 +66,7 @@ enum class SkewRingAct {
     Next,
     Back,
     Clear,
+    SaveSkew,
     MeasureAgain,
     ToSetup,
     SaveConfirm,
@@ -150,14 +152,16 @@ class SkewRingRunner {
     void print_again();
     void skip_cooling();
     /// A caliper reading of the current spot.
+    /// Filling the spot keeps its readings on screen until next().
     void enter(double mm);
     void back();
+    /// On to the spot that wants a reading, or to the result once every spot is full.
     void next();
     void clear();
     /// From the result: the same ring, from the first spot.
     void measure_again();
 
-    /// From the result: list what saving its skew changes. Only where Save is offered.
+    /// From the result: list what saving its skew changes. Only where can_save().
     void save_skew();
     /// From setup: list what removing the saved skew changes.
     void remove_skew();
@@ -198,6 +202,8 @@ class SkewRingRunner {
     /// Why the ring cannot be printed now, or true after asking @p title / @p message.
     void confirm_print(const char* title, const char* message, std::function<void()> on_yes);
     [[nodiscard]] bool can_save() const;
+    /// The printer's config already holds the last result's skew.
+    [[nodiscard]] bool result_saved() const;
     void finish();
     void store();
     [[nodiscard]] int chosen_ring() const;
@@ -223,6 +229,8 @@ class SkewRingRunner {
     /// The page the save pages return to.
     SkewRingStage save_from_ = SkewRingStage::Setup;
     std::optional<SkewRingRecord> current_;
+    /// The spot next() goes to while the one just filled is still shown.
+    std::optional<size_t> next_spot_;
     std::optional<SkewRingRecord> last_;
     /// Why the last print did not end in a ring, shown on Setup and Failed.
     std::string error_text_;
@@ -270,7 +278,9 @@ class SkewRingRunner {
     helix::Subject ring_subject_{};
     helix::Subject has_walls_{};
     helix::Subject has_note_{};
-    helix::Subject can_save_{};
+    helix::Subject result_saved_{};
+    helix::Subject slot_{};
+    helix::Subject slots_{};
     helix::Subject back_hidden_{};
     helix::Subject skip_hidden_{};
     helix::Subject primary_hidden_{};
@@ -284,7 +294,7 @@ class SkewRingRunner {
     Text<192> detail_;
     Text<64> spot_;
     Text<48> nominal_;
-    Text<96> readings_;
+    std::array<Text<48>, skew_ring::kMostReadings> readings_;
     Text<160> why_;
     Text<192> message_;
     Text<48> skew_;

@@ -14,9 +14,6 @@ namespace {
 
 using nlohmann::json;
 
-constexpr size_t kReadingsWanted = 2;
-constexpr size_t kMostReadings = 3;
-
 Direction direction_of(size_t index) {
     return static_cast<Direction>(index % kDirections);
 }

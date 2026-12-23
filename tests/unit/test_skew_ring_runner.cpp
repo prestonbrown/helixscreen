@@ -136,10 +136,20 @@ template <class Base> struct SkewFixtureOn : Base {
         runner->enter(mm);
         runner->enter(mm);
     }
+    /// A full spot, and on to the one after it unless a contradiction already moved on.
+    void spot(double mm) {
+        twice(mm);
+        if (runner->buttons().primary.act == SkewRingAct::Next) {
+            runner->next();
+        }
+    }
     void fill(const std::array<double, 8>& mm) {
         for (const double v : mm) {
-            twice(v);
+            spot(v);
         }
+    }
+    [[nodiscard]] bool offers_save() const {
+        return runner->buttons().primary.act == SkewRingAct::SaveSkew;
     }
     [[nodiscard]] std::string text(const char* subject) const {
         lv_subject_t* s = lv_xml_get_subject(nullptr, subject);
@@ -305,7 +315,7 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: a refused reading says why and is not 
     refused(140.0, "Not close to 112 mm. Check it and zero the caliper.");
     runner->enter(112.0);
     CHECK(text("skew_ring_message").empty());
-    CHECK(text("skew_ring_why") == "Take a second reading.");
+    CHECK(number("skew_ring_slot") == 1);
 }
 
 TEST_CASE_METHOD(SkewFixture, "skew ring: footer follows the spot", "[calibration][skew_ring]") {
@@ -313,8 +323,21 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: footer follows the spot", "[calibratio
     CHECK(text("skew_ring_title") == "Measure 1 of 8");
     CHECK(runner->buttons().primary.act == SkewRingAct::EnterReading);
     CHECK(runner->buttons().skip.act == SkewRingAct::None);
-    twice(112.0);
+    runner->enter(112.0);
+    CHECK(text("skew_ring_reading_2") == "Reading 2");
+    runner->enter(112.02);
+    // Both stay on screen until Next.
+    CHECK(text("skew_ring_title") == "Measure 1 of 8");
+    CHECK(text("skew_ring_reading_1") == "112.00");
+    CHECK(text("skew_ring_reading_2") == "112.02");
+    CHECK(number("skew_ring_slots") == 2);
+    CHECK(runner->buttons().primary.act == SkewRingAct::Next);
+    runner->next();
     CHECK(text("skew_ring_title") == "Measure 2 of 8");
+    runner->enter(112.0);
+    runner->enter(112.2);
+    CHECK(number("skew_ring_slots") == 3);
+    CHECK(number("skew_ring_slot") == 2);
     runner->back();
     CHECK(runner->buttons().primary.act == SkewRingAct::Next);
     CHECK(runner->buttons().skip.act == SkewRingAct::Clear);
@@ -345,7 +368,7 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: the eighth spot gives the result",
     REQUIRE(runner->last());
     CHECK(text("skew_ring_skew_detail") == "The back leans to the right.");
     CHECK(text("skew_ring_size") == "100.00%");
-    CHECK(number("skew_ring_can_save") == 1);
+    CHECK(offers_save());
     CHECK(number("skew_ring_has_walls") == 0);
     CHECK(api->stored["last"]["session"].is_object());
     CHECK(api->stored["current"].is_null());
@@ -360,6 +383,7 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: the eighth spot gives the result",
 TEST_CASE_METHOD(SkewFixture, "skew ring: a restart loses nothing", "[calibration][skew_ring]") {
     measure_112();
     twice(111.9);
+    runner->next();
     runner->enter(111.8);
     make_runner();
     REQUIRE_FALSE(runner->current());
@@ -371,7 +395,7 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: a restart loses nothing", "[calibratio
         CHECK(number("skew_ring_has_session") == 1);
         runner->continue_measuring();
         CHECK(text("skew_ring_title") == "Measure 2 of 8");
-        CHECK(text("skew_ring_readings") == "111.80");
+        CHECK(text("skew_ring_reading_1") == "111.80");
     }
     SECTION("a ring started while the read was out is kept") {
         api->hold = true;
@@ -409,12 +433,12 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: Save is offered only for an establishe
     measure_112();
     SECTION("established") {
         fill(kLeaning);
-        CHECK(number("skew_ring_can_save") == 1);
+        CHECK(offers_save());
         CHECK_FALSE(runner->last()->session.uneven());
     }
     SECTION("too small to tell") {
         fill({112.0, 112.0, 112.0, 112.0, 88.0, 88.0, 88.0, 88.0});
-        CHECK(number("skew_ring_can_save") == 0);
+        CHECK_FALSE(offers_save());
         runner->save_skew();
         CHECK(runner->stage() == SkewRingStage::Result);
     }
@@ -422,11 +446,11 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: Save is offered only for an establishe
         fill({112.0, 112.4, 112.0, 112.0, 88.0, 88.0, 88.0, 88.0});
         REQUIRE(runner->stage() == SkewRingStage::Measuring);
         for (const double mm : {112.0, 112.4, 112.0, 112.0}) {
-            twice(mm);
+            spot(mm);
         }
         REQUIRE(runner->stage() == SkewRingStage::Result);
         REQUIRE(runner->last()->session.uneven());
-        CHECK(number("skew_ring_can_save") == 0);
+        CHECK_FALSE(offers_save());
         CHECK(text("skew_ring_skew_detail") == "Cannot tell from these readings.");
     }
 }
@@ -557,6 +581,11 @@ TEST_CASE_METHOD(SaveFixture, "skew save writes on confirm, shows it on setup an
     wait_page(SkewSavePage::Finished);
     CHECK(text("skew_ring_title") == "Saved");
     CHECK(api->get_uploaded_config("printer.cfg")->find("xy_skew: 0.002000") != std::string::npos);
+    wait_saved_line(true);
+    runner->close_save();
+    CHECK(runner->stage() == SkewRingStage::Result);
+    CHECK_FALSE(offers_save());
+    CHECK(number("skew_ring_result_saved") == 1);
 
     runner->prepare_setup();
     wait_saved_line(true);

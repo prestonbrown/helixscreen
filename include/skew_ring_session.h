@@ -23,6 +23,9 @@ namespace helix::skew_ring {
 
 inline constexpr size_t kSpots = kDirections * kSides;
 inline constexpr int kSessionFormatVersion = 1;
+/// Readings a spot takes, and the most it takes when they are worth_repeating().
+inline constexpr size_t kReadingsWanted = 2;
+inline constexpr size_t kMostReadings = 3;
 
 /// Why the current spot wants a reading beyond its first two, or wants them again.
 enum class Another {

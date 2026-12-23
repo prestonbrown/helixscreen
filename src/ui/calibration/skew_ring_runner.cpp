@@ -46,6 +46,7 @@
 #include <fstream>
 #include <map>
 #include <set>
+#include <utility>
 
 #include "hv/json.hpp"
 
@@ -69,6 +70,8 @@ constexpr double kSquareGantrySkew = 0.005;
 constexpr double kNoSkewMaxError = 0.0005;
 /// How far a configured filament may be from 1.75 mm and still print the ring.
 constexpr float kDiameterToleranceMm = 0.1f;
+/// The config holds a skew to six decimals.
+constexpr double kSameSkew = 1e-6;
 
 json record_to_json(const std::optional<SkewRingRecord>& r) {
     if (!r) {
@@ -235,7 +238,10 @@ void SkewRingRunner::init_subjects() {
     UI_MANAGED_SUBJECT_INT(ring_subject_, skew_ring::kRingSizesMm[0], "skew_ring_mm", subjects_);
     UI_MANAGED_SUBJECT_INT(has_walls_, 0, "skew_ring_has_walls", subjects_);
     UI_MANAGED_SUBJECT_INT(has_note_, 0, "skew_ring_has_note", subjects_);
-    UI_MANAGED_SUBJECT_INT(can_save_, 0, "skew_ring_can_save", subjects_);
+    UI_MANAGED_SUBJECT_INT(result_saved_, 0, "skew_ring_result_saved", subjects_);
+    UI_MANAGED_SUBJECT_INT(slot_, 0, "skew_ring_slot", subjects_);
+    UI_MANAGED_SUBJECT_INT(slots_, static_cast<int>(skew_ring::kReadingsWanted), "skew_ring_slots",
+                           subjects_);
     UI_MANAGED_SUBJECT_INT(back_hidden_, 0, "skew_ring_back_hidden", subjects_);
     UI_MANAGED_SUBJECT_INT(skip_hidden_, 1, "skew_ring_skip_hidden", subjects_);
     UI_MANAGED_SUBJECT_INT(primary_hidden_, 1, "skew_ring_primary_hidden", subjects_);
@@ -251,7 +257,9 @@ void SkewRingRunner::init_subjects() {
     SKEW_RING_TEXT(detail_, "skew_ring_detail");
     SKEW_RING_TEXT(spot_, "skew_ring_spot");
     SKEW_RING_TEXT(nominal_, "skew_ring_nominal");
-    SKEW_RING_TEXT(readings_, "skew_ring_readings");
+    SKEW_RING_TEXT(readings_[0], "skew_ring_reading_1");
+    SKEW_RING_TEXT(readings_[1], "skew_ring_reading_2");
+    SKEW_RING_TEXT(readings_[2], "skew_ring_reading_3");
     SKEW_RING_TEXT(why_, "skew_ring_why");
     SKEW_RING_TEXT(message_, "skew_ring_message");
     SKEW_RING_TEXT(skew_, "skew_ring_skew");
@@ -727,6 +735,7 @@ void SkewRingRunner::choose_ring(int ring_mm) {
 
 void SkewRingRunner::start_session(int ring_mm, const std::string& material) {
     current_ = SkewRingRecord{material, std::time(nullptr), skew_ring::Session(ring_mm)};
+    next_spot_.reset();
     choosing_ = false;
     error_text_.clear();
     message_text_.clear();
@@ -757,6 +766,7 @@ void SkewRingRunner::enter(double mm) {
     skew_ring::Session& session = current_->session;
     const bool redoing = session.another() == Another::Contradiction;
     const Side side = session.side();
+    const size_t spot = session.index();
     const ReadingCheck check = session.enter(mm);
     message_text_ = skew_ring_reading_refusal(check, session.ring_mm(), side, mm);
     if (check != ReadingCheck::Ok) {
@@ -765,16 +775,20 @@ void SkewRingRunner::enter(double mm) {
         return;
     }
     current_->time = std::time(nullptr);
-    if (session.done()) {
-        finish();
-        return;
-    }
     if (!redoing && session.another() == Another::Contradiction) {
         message_text_ = session.side() == Side::Outside
                             ? lv_tr("The readings contradict each other. Measure the four outside "
                                     "spots again.")
                             : lv_tr("The readings contradict each other. Measure the four inside "
                                     "spots again.");
+    } else {
+        const size_t next = session.index();
+        session.go_to(spot);
+        if (session.wanted() == 0) {
+            next_spot_ = next;
+        } else {
+            session.go_to(next);
+        }
     }
     store();
     publish();
@@ -801,6 +815,7 @@ void SkewRingRunner::back() {
         return;
     }
     message_text_.clear();
+    next_spot_.reset();
     if (choosing_ || !current_ || !current_->session.back()) {
         choosing_ = false;
         set_stage(SkewRingStage::Setup);
@@ -810,7 +825,16 @@ void SkewRingRunner::back() {
 }
 
 void SkewRingRunner::next() {
-    if (stage_ == SkewRingStage::Measuring && current_ && current_->session.forward()) {
+    if (stage_ != SkewRingStage::Measuring || !current_) {
+        return;
+    }
+    skew_ring::Session& session = current_->session;
+    const auto wanted = std::exchange(next_spot_, std::nullopt);
+    if (session.done() && (wanted || session.index() + 1 == session.count())) {
+        finish();
+        return;
+    }
+    if (wanted ? session.go_to(*wanted) : session.forward()) {
         message_text_.clear();
         publish();
     }
@@ -819,6 +843,7 @@ void SkewRingRunner::next() {
 void SkewRingRunner::clear() {
     if (stage_ == SkewRingStage::Measuring && current_) {
         current_->session.clear();
+        next_spot_.reset();
         message_text_.clear();
         store();
         publish();
@@ -838,7 +863,13 @@ bool SkewRingRunner::can_save() const {
         return false;
     }
     const auto result = last_->session.result();
-    return result && skew_ring::skew_established(*result);
+    return result && skew_ring::skew_established(*result) && !result_saved();
+}
+
+bool SkewRingRunner::result_saved() const {
+    const auto saved = save_.saved();
+    const auto result = last_ ? last_->session.result() : std::nullopt;
+    return saved && result && std::fabs(*saved - result->skew) < kSameSkew;
 }
 
 void SkewRingRunner::save_skew() {
@@ -915,7 +946,8 @@ SkewRingButtons SkewRingRunner::buttons() const {
                 b.skip = {Act::Clear, lv_tr("Measure again")};
             }
             if (s.wanted() > 0) {
-                b.primary = {Act::EnterReading, lv_tr("Enter reading")};
+                b.primary = {Act::EnterReading, fmt::format(fmt::runtime(lv_tr("Enter reading {}")),
+                                                            s.readings().size() + 1)};
             } else {
                 b.primary = {Act::Next, lv_tr("Next")};
             }
@@ -925,6 +957,10 @@ SkewRingButtons SkewRingRunner::buttons() const {
         b.back = {};
         b.skip = {Act::MeasureAgain, lv_tr("Measure again")};
         b.primary = {Act::Leave, lv_tr("Done")};
+        if (can_save()) {
+            b.back = {Act::Leave, lv_tr("Done")};
+            b.primary = {Act::SaveSkew, lv_tr("Save skew")};
+        }
         break;
     case SkewRingStage::Failed:
         b.primary = {Act::ToSetup, lv_tr("OK")};
@@ -984,7 +1020,6 @@ void SkewRingRunner::publish_measure() {
     std::string detail;
     std::string spot;
     std::string nominal;
-    std::string readings;
     std::string why;
     int direction = -1;
     if (stage_ == SkewRingStage::Preparing) {
@@ -1009,7 +1044,19 @@ void SkewRingRunner::publish_measure() {
         title = fmt::format(fmt::runtime(lv_tr("Measure {} of {}")), s.index() + 1, s.count());
         spot = spot_name(s.direction(), s.side());
         nominal = fmt::format(fmt::runtime(lv_tr("About {:.0f} mm")), s.nominal());
-        readings = readings_text(s.readings());
+        const auto& readings = s.readings();
+        for (size_t i = 0; i < readings_.size(); ++i) {
+            // Three tiles share the row, so the third's name is a short one.
+            readings_[i].set(i < readings.size() ? fmt::format("{:.2f}", readings[i])
+                             : i < skew_ring::kReadingsWanted
+                                 ? fmt::format(fmt::runtime(lv_tr("Reading {}")), i + 1)
+                                 : std::string(lv_tr("Third")));
+        }
+        // Past the last tile when the spot is full, so none is marked.
+        lv_subject_set_int(&slot_,
+                           static_cast<int>(s.wanted() == 0 ? readings_.size() : readings.size()));
+        lv_subject_set_int(&slots_, static_cast<int>(std::max(skew_ring::kReadingsWanted,
+                                                              readings.size() + s.wanted())));
         switch (s.another()) {
         case Another::Spread:
             why = lv_tr("These differ by more than 0.10 mm. Take one more.");
@@ -1019,11 +1066,8 @@ void SkewRingRunner::publish_measure() {
                               readings_text(s.earlier_readings()));
             break;
         case Another::None:
-            if (s.wanted() == 0) {
-                why = lv_tr("This spot is done.");
-            } else {
-                why = s.readings().empty() ? lv_tr("Take two readings.")
-                                           : lv_tr("Take a second reading.");
+            if (s.wanted() != 0) {
+                why = lv_tr("Lift the caliper off between readings.");
             }
             break;
         }
@@ -1035,7 +1079,6 @@ void SkewRingRunner::publish_measure() {
     detail_.set(detail);
     spot_.set(spot);
     nominal_.set(nominal);
-    readings_.set(readings);
     why_.set(why);
     message_.set(stage_ == SkewRingStage::Measuring ? message_text_ : std::string());
     lv_subject_set_int(&direction_, direction);
@@ -1053,7 +1096,7 @@ void SkewRingRunner::publish_cooling() {
 }
 
 void SkewRingRunner::publish_result() {
-    lv_subject_set_int(&can_save_, can_save() ? 1 : 0);
+    lv_subject_set_int(&result_saved_, result_saved() ? 1 : 0);
     SkewRingWords words;
     if (last_) {
         if (const auto result = last_->session.result()) {

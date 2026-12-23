@@ -44,7 +44,7 @@ enum class SkewSavePage {
 
 class SkewSaveRunner {
   public:
-    /// @p on_change is called whenever page() or heading() changes.
+    /// @p on_change is called whenever page(), heading() or saved() changes.
     SkewSaveRunner(PrinterState& state, std::function<void()> on_change);
     ~SkewSaveRunner();
     SkewSaveRunner(const SkewSaveRunner&) = delete;
@@ -63,6 +63,10 @@ class SkewSaveRunner {
     void refresh_saved();
     /// Drop what was read of another printer's config.
     void forget_saved();
+    /// The skew the config holds, as last read; nullopt for none or not read.
+    [[nodiscard]] std::optional<double> saved() const {
+        return saved_;
+    }
 
     [[nodiscard]] SkewSavePage page() const {
         return page_;
@@ -96,6 +100,7 @@ class SkewSaveRunner {
     double skew_ = 0.0;
     std::string heading_;
     std::optional<skew_save::Plan> plan_;
+    std::optional<double> saved_;
     /// A newer read or a close drops the one under way.
     uint64_t flow_gen_ = 0;
     uint64_t saved_gen_ = 0;

@@ -112,6 +112,9 @@ void on_draw(lv_event_t* e) {
         const float a = static_cast<float>(k) * kDegreesPerFace;
         quad(layer, f.at(a, outer, -outer * corner), f.at(a, outer, outer * corner),
              f.at(a, inner, inner * corner), f.at(a, inner, -inner * corner), plastic);
+        // Covers the seam where this face's antialiased end meets the next one's.
+        art::stroke(layer, f.at(a, outer, outer * corner), f.at(a, inner, inner * corner), plastic,
+                    2);
         art::stroke(layer, f.at(a, outer, -outer * corner), f.at(a, outer, outer * corner), edge,
                     1);
         art::stroke(layer, f.at(a, inner, -inner * corner), f.at(a, inner, inner * corner), edge,

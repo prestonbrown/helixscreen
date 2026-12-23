@@ -465,17 +465,20 @@ void SkewSaveRunner::refresh_saved() {
         if (gen != saved_gen_ || !config || !subjects_initialized_) {
             return;
         }
-        const auto saved = skew_save::saved_skew(*config);
+        saved_ = skew_save::saved_skew(*config);
         lv_subject_set_string(
             &saved_text_,
-            saved ? fmt::format(fmt::runtime(lv_tr("Saved skew: {}")), skew_amount(*saved)).c_str()
-                  : "");
-        lv_subject_set_int(&has_saved_, saved ? 1 : 0);
+            saved_
+                ? fmt::format(fmt::runtime(lv_tr("Saved skew: {}")), skew_amount(*saved_)).c_str()
+                : "");
+        lv_subject_set_int(&has_saved_, saved_ ? 1 : 0);
+        on_change_();
     });
 }
 
 void SkewSaveRunner::forget_saved() {
     ++saved_gen_;
+    saved_.reset();
     if (subjects_initialized_) {
         lv_subject_set_int(&has_saved_, 0);
     }
