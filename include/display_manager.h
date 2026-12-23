@@ -591,8 +591,9 @@ class DisplayManager : public helix::ICalibrationSink {
     /**
      * @brief The main loop's wait between passes
      *
-     * Awake, a plain delay(). While the display sleeps, waits on the input devices and
-     * the main-loop wake fd as well, returning early when one turns readable.
+     * While the display sleeps, or on a board that redraws at the panel's rate while
+     * touched, waits on the input devices and the main-loop wake fd as well, returning
+     * early when one turns readable. Otherwise a plain delay().
      */
     void wait_for_work(uint32_t ms);
 
@@ -718,7 +719,8 @@ class DisplayManager : public helix::ICalibrationSink {
     // m_settle_for_wake_frame through references, so it must be declared after them.
     helix::DisplaySleepController m_sleep;
 
-    // Pauses fd-backed input read timers while the display sleeps; wait_for_work() polls.
+    // Waits on fd-backed input devices for wait_for_work(): asleep, and awake while
+    // m_touch_pacer is enabled.
     helix::SleepInputWait m_input_wait;
 
     bool m_touch_calibration_active = false; // suppresses the debug-touches ripple (#943)
@@ -818,6 +820,9 @@ class DisplayManager : public helix::ICalibrationSink {
     /// creates the keyboard, then applies m_refresh_timing to the timers both
     /// devices just created.
     void finish_input_setup(int scroll_throw, int scroll_limit);
+
+    /// Keeps m_input_wait on the backend's devices while the pacer is enabled, off otherwise.
+    void watch_input_awake();
 
     /// Decides the redraw rate while touched and logs it. Needs m_backend and m_display.
     void start_touch_pacing();

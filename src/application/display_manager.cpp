@@ -895,17 +895,40 @@ void DisplayManager::setup_keyboard_group() {
 
 // Static Timing Functions
 
+void DisplayManager::watch_input_awake() {
+    if (!m_touch_pacer.enabled()) {
+        if (m_input_wait.active()) {
+            m_input_wait.end();
+        }
+        return;
+    }
+    // Devices come and go: a USB touch panel plugged in, the volume keys opened later.
+    const auto sources = m_backend->input_wake_sources();
+    if (!m_input_wait.active() || m_input_wait.device_count() != sources.size()) {
+        m_input_wait.begin_awake(sources, m_touch_pacer.period_ms());
+    }
+}
+
 void DisplayManager::wait_for_work(uint32_t ms) {
     m_touch_pacer.update(is_display_sleeping());
     if (m_touch_pacer.fast()) {
         // The pass before the touch worked out ms from the slower period.
         ms = std::min(ms, m_touch_pacer.period_ms());
     }
-    if (m_input_wait.active()) {
-        m_input_wait.wait(ms);
+    if (!is_display_sleeping() && m_backend) {
+        watch_input_awake();
+    }
+    if (!m_input_wait.active()) {
+        delay(ms);
         return;
     }
-    delay(ms);
+    m_input_wait.wait(ms);
+    if (m_touch_pacer.fast() && m_touch_pacer.frame_due()) {
+        // The frame about to be drawn cannot start until the last one is on the panel, so
+        // that wait comes first and the frame shows where the finger is after it.
+        m_backend->wait_frame_shown();
+        m_input_wait.read_arrived();
+    }
 }
 
 void DisplayManager::delay(uint32_t ms) {
