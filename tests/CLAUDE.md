@@ -260,6 +260,12 @@ recovers replaces the piecemeal cases for each step.
 `scripts/ratchet_report.py` counts these weekly and lists every waiver given for test growth; only
 the batch total and the ceiling stop a landing.
 
+**A new case catches something the older ones miss.** `make new-test-value` runs weekly on the test
+host: for each case added that week it switches on, one at a time, every code break the case
+reaches, and lists the breaks it fails while every older case reaching them passes. A case with
+none is a candidate to cut or fold into the case that already catches its breaks. It reports and
+never blocks a landing; `scripts/new_test_value.sh` says how it runs and what it costs.
+
 A case that buys nothing (`writing-tests` § "Before writing one") is the one to cut
 (prestonbrown/helixscreen#1965). These do not earn a place: a case that pins copy (label
 text, a translated string) rather than behavior, one that only constructs or renders something
