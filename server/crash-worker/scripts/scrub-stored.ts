@@ -99,7 +99,9 @@ function noteOnlyLosesCredentials(before: string, after: string): boolean {
   if (!before.startsWith(kept[0])) return false;
   for (let i = 1; i < kept.length; i++) {
     const word = /^\S+/.exec(before.slice(at))?.[0] ?? "";
-    if (word !== REDACTED && !(NAMED.test(kept[i - 1]) && /\d/.test(word) && /[a-z]/i.test(word))) return false;
+    const digitsOnly = /(?:lancode|pin_hash)["']?\s*[:=]\s*$/i.test(kept[i - 1]);
+    const credential = NAMED.test(kept[i - 1]) && /\d/.test(word) && (digitsOnly || /[a-z]/i.test(word));
+    if (word !== REDACTED && !credential) return false;
     at += word.length;
     if (!before.startsWith(kept[i], at)) return false;
     at += kept[i].length;

@@ -58,13 +58,13 @@ const QUERY = new RegExp(
 // when a separator, another key or the line's end follows. Any other value runs
 // to the end of the line: a password may hold `&`, spaces or `word:`, so nothing
 // in the line proves it is over. Left alone: a value already redacted, a lone
-// switch word (`enable_api_key = True`) and a count (`tokens: 12`, `token = 3`).
+// switch word (`enable_api_key = True`) and a short count (`tokens: 12`, `token = 3`).
 const AFTER_NAME = String.raw`["']?${WS}{0,8}[:=]${WS}{0,8}`;
 const KEY_VALUE = new RegExp(
   String.raw`((?:\b|[_.-])(${NAME})["']?${WS}{0,64}[:=]${WS}*)` +
     String.raw`(?!["']?\[REDACTED)` +
-    String.raw`(?!${SWITCH}(?:${WS}{0,64}(?:$|[}\])])|[,;](?:\s|$)))` +
-    String.raw`(?!(?:(?<=token${AFTER_NAME})\d{1,4}|(?<=tokens${AFTER_NAME})\d+)(?:$|[\s,;}\])]))` +
+    String.raw`(?!${SWITCH}(?:${WS}|[}\])]){0,64}(?:$|[,;](?:\s|$)))` +
+    String.raw`(?!(?:(?<=token${AFTER_NAME})\d|(?<=tokens${AFTER_NAME})\d{1,6})(?:$|[\s,;}\])]))` +
     String.raw`(?!(?<=auth(?:orization)?${AFTER_NAME})${SCHEME}${WS}{1,64}\[REDACTED\])` +
     String.raw`(?:(?:"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')` +
     String.raw`(?=${WS}{0,64}(?:$|[,;&}\])])|${WS}{1,64}["']?[\w.-]{1,64}["']?${WS}{0,64}[:=])` +
@@ -83,6 +83,12 @@ const HUE_USER = new RegExp(
 // and digits, so "the wifi password: does not work" is left as written.
 const NOTE_ASSIGNMENT = new RegExp(
   String.raw`((?:\b|[_.-])(${NAME})["']?${WS}{0,8}[:=]${WS}{0,8})(?=\S{0,64}[A-Za-z])(?=\S{0,64}\d)[^\s[]\S{5,}`,
+  "gi"
+);
+
+/** These two are often digits only, and neither is a word of prose. */
+const NOTE_DIGITS = new RegExp(
+  String.raw`((?:\b|[_.-])(lancode|pin_hash)["']?${WS}{0,8}[:=]${WS}{0,8})["']?\d{4,}\S*`,
   "gi"
 );
 
@@ -133,10 +139,11 @@ function scrubText(value: string, found: Found): string {
 
 /** Redact an unmistakable credential in the note a user typed. */
 export function scrubNote(note: string, found: Found = () => {}): string {
-  return note.replace(NOTE_ASSIGNMENT, (_match, head: string, key: string) => {
+  const keepHead = (_match: string, head: string, key: string) => {
     found(key.toLowerCase());
     return head + REDACTED;
-  });
+  };
+  return note.replace(NOTE_ASSIGNMENT, keepHead).replace(NOTE_DIGITS, keepHead);
 }
 
 /** Index just past the string literal that opens at `start`. */
@@ -176,7 +183,7 @@ function isCredential(key: string, raw: string): boolean {
   }
   if (/^(?:true|false|null|""|\{\s*\}|\[\s*\])$/.test(raw)) return false;
   if (/^"(?:\[REDACTED|(?:true|false|yes|no|none|null|on|off)"$)/i.test(raw)) return false;
-  return !(/token$/i.test(key) && /^\d{1,4}$/.test(raw)) && !(/tokens$/i.test(key) && /^\d+$/.test(raw));
+  return !(/token$/i.test(key) && /^\d$/.test(raw)) && !(/tokens$/i.test(key) && /^\d{1,6}$/.test(raw));
 }
 
 /**

@@ -122,6 +122,10 @@ describe("scrubBundle", () => {
     [`'user': '${HUE}'`, `'user': '[REDACTED]'`],
     ["password:\nport: 1", null],
     ["tokens: 12", null],
+    ["tokens = 987654321012", "tokens = [REDACTED]"],
+    ["token = 4821", "token = [REDACTED]"],
+    ["password = no)Secret9", "password = [REDACTED]"],
+    ["{'x': 1, 'token': None}", null],
     ["; token = 3", null],
     ["pwm: PB3\npwm_pin = PA1", null],
     ["enable_api_key = True", null],
@@ -158,6 +162,7 @@ describe("scrubBundle", () => {
   it.each([
     ["the wifi password: does not work, screen is black", null],
     ["token: 3 of 4 fail, auth: broken since 1.0.9", null],
+    ["lancode: 12345678, then it froze", "lancode: [REDACTED] then it froze"],
     ["it stopped. password: Hunter22, thanks", "it stopped. password: [REDACTED] thanks"],
   ])("user note: %j", (note, expected) => {
     const before = JSON.stringify({ user_note: note });
